@@ -12,6 +12,8 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
         app.left = LeftTab::Theme;
         ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("theme-open-custom-icons"), true));
     }
+    // Widget Styling › + Create Widget Style: the Theme panel (crate::theme_widgets::styles_popup).
+    if ui.ctx().data_mut(|d| d.remove_temp::<bool>(egui::Id::new(crate::theme_widgets::OPEN_THEME_WIDGETS))).unwrap_or(false) { app.left = LeftTab::Theme; }
     let target_id = app.selected.or_else(|| app.root().map(|node| node.id));
     // The head (name, tabs, search) stays put and only the properties scroll under it, as the
     // original (right/live/*: the head is the same on every scrolled capture).
@@ -64,13 +66,14 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                 if widget_head { gap(ui, 8.0); } else { ui.add_space(2.0); }
                 prop_search(ui, &mut app.prop_query);
             }
-            ui.add_space(if widget_head { 3.0 } else { 6.0 });
+            // Another tab's content starts 13 under the tabs (05-text/41…44: « Actions | Action Blocks » at 169).
+            ui.add_space(if !widget_head { 6.0 } else if app.right == RightTab::Properties { 3.0 } else { 2.0 });
             let mut scroll = egui::ScrollArea::vertical().id_salt(scroll_id).auto_shrink([false, false]);
             // Audit states scrolled like the original's captures (orig/07-properties).
             if let Some(offset) = ui.data(|d| d.get_temp::<f32>(egui::Id::new("audit_right_scroll"))) { scroll = scroll.vertical_scroll_offset(offset); }
             scroll.show(ui, |ui| {
             // The first section's head 15 under the search (its 14 above the head are the section's).
-            if widget_head { ui.add_space(-8.0); }
+            if widget_head && app.right == RightTab::Properties { ui.add_space(-8.0); }
             match app.right {
                 RightTab::Properties => {
                     if app_bar {
@@ -101,86 +104,6 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
             if app.title_selected() { if let Some(bar) = app.page_mut().and_then(|p| p.app_bar.as_mut()) { crate::app_bar_title::sync(bar); } }
         });
     }
-}
-
-fn page_header(app: &mut FlowApp, ui: &mut Ui) {
-    let Some(page) = app.page().cloned() else { return };
-    // One shared card holding the three rows, each with its value and pencil
-    // (builder tour videos, evidence/original-capture20261112).
-    let row = |ui: &mut Ui, title: &str, value: &str| -> bool {
-        // 41 px rows (right/pagetabs: Page Parameters, Route Settings, Page Imports at 58 / 100 / 141).
-        let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 41.0), Sense::click());
-        if resp.hovered() { ui.painter().rect_filled(r.shrink(2.0), CornerRadius::same(8), PANEL2); }
-        ui.painter().text(r.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, title, FontId::new(13.5, crate::render::bold_family()), TEXT);
-        ui.painter().text(r.right_center() - vec2(38.0, 0.0), Align2::RIGHT_CENTER, value, FontId::proportional(12.5), MUTED);
-        ui.painter().text(r.right_center() - vec2(18.0, 0.0), Align2::CENTER_CENTER, LUCIDE_PENCIL.to_string(),
-            FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
-        resp.clicked()
-    };
-    let id = ui.make_persistent_id("page_hdr_open");
-    let mut open: u8 = ui.data(|d| d.get_temp(id).unwrap_or(0));
-    // A lighter card 6 px in from the panel's edges; the Scaffold card below covers its rounded
-    // foot, starting right under Page Imports (orig/05-backend/17: 46, rows 41 apart, Scaffold 169).
-    let card_frame = egui::Frame::new().fill(Color32::from_rgb(0x23, 0x28, 0x2E)).corner_radius(12)
-        .inner_margin(egui::Margin { left: 0, right: 0, top: 0, bottom: 14 }).outer_margin(egui::Margin { left: 6, right: 6, top: 0, bottom: 0 });
-    let mut clicked = [false; 3];
-    card_frame.show(ui, |ui| {
-        ui.spacing_mut().item_spacing.y = 0.0;
-        clicked = [row(ui, "Page Parameters", ""), row(ui, "Route Settings", &page.route), row(ui, "Page Imports", "")];
-    });
-    if open == 0 && !clicked.iter().any(|c| *c) { ui.add_space(-14.0 - ui.spacing().item_spacing.y); } else { ui.add_space(4.0); }
-    if clicked[0] {
-        open = if open == 1 { 0 } else { 1 };
-    }
-    if open == 1 {
-        let mut types = crate::values::type_names(&app.project);
-        types.extend(crate::custom_classes::classes(&app.project).into_iter().filter(|c| !c.is_enum).map(|c| format!("class:{}", c.name)));
-        card(ui, |ui| {
-            if let Some(pg) = app.page_mut() {
-                crate::inspector::variables_ui(ui,&mut pg.params,&types,"parameter");
-            }
-        });
-    }
-    if clicked[1] {
-        open = if open == 2 { 0 } else { 2 };
-    }
-    if open == 2 {
-        card(ui, |ui| {
-            let route_id = egui::Id::new(("page_route", page.id));
-            let mut route = String::new();
-            let mut commit = false;
-            ui.horizontal(|ui| {
-                ui.label("Route");
-                (route, commit) = document_draft(ui, route_id, &page.route, ui.available_width(), true);
-            });
-            let error = if !route.starts_with('/') || route.chars().any(char::is_whitespace) {
-                Some("Start the route with / and omit spaces.")
-            } else if app.project.pages.iter().any(|p| p.id != page.id && p.route == route) {
-                Some("Another page already uses this route.")
-            } else { None };
-            if let Some(error) = error { ui.colored_label(RED, error); }
-            else if commit && route != page.route {
-                if let Some(pg) = app.page_mut() { pg.route = route.clone(); }
-                ui.data_mut(|d| d.insert_temp(route_id.with("draft"), (route.clone(), route)));
-            }
-            let initial = app.project.initial_page == page.id;
-            if !initial && ui.button("⌂ Make this the initial page").clicked() {
-                app.project.initial_page = page.id;
-            } else if initial {
-                ui.label(RichText::new("⌂ This is the page the app opens on.").color(MUTED));
-            }
-        });
-    }
-    if clicked[2] {
-        open = if open == 3 { 0 } else { 3 };
-    }
-    if open == 3 {
-        card(ui, |ui| {
-            let n = &crate::codegen::Names::STANDARD;
-            ui.label(RichText::new(format!("import 'package:flutter/material.dart';\nimport '{}';", n.support_import(n.theme_file))).monospace().size(11.0).color(MUTED));
-        });
-    }
-    ui.data_mut(|d| d.insert_temp(id, open));
 }
 
 // Keep incomplete/invalid edits in the field, never in the saved project.
@@ -281,6 +204,24 @@ pub(crate) fn head_button(ui: &mut Ui, glyph: char, title: &str, hint: &str) -> 
     let tip = if hint.is_empty() { title } else { hint };
     panel_tip(ui, &response, tip);
     response
+}
+
+/// A wrapped tooltip of the panel (lines 16 apart, wrapped at `wrap`), centred on `target`, under it (9 below) or above
+/// it (8 above) (03-column/50-hover-conditional, 52-hover-responsive-1), kept 11 inside the window's right edge.
+pub(crate) fn panel_tip_wrapped(ui: &Ui, id: egui::Id, target: egui::Rect, hovered: bool, text: &str, wrap: f32, above: bool) {
+    if text.is_empty() || !hovered { return; }
+    if ui.input(|i| i.pointer.time_since_last_movement()) < 0.5 { ui.ctx().request_repaint_after(std::time::Duration::from_millis(60)); return; }
+    let mut job = egui::text::LayoutJob::simple(text.to_string(), FontId::proportional(13.0), TEXT, wrap);
+    for section in &mut job.sections { section.format.line_height = Some(16.0); }
+    let galley = ui.fonts_mut(|f| f.layout_job(job));
+    let size = vec2(galley.size().x + 16.0, galley.size().y + 12.0);
+    let screen = ui.ctx().content_rect();
+    let x = (target.center().x - size.x / 2.0).clamp(screen.left() + 4.0, screen.right() - 11.0 - size.x);
+    let y = if above { target.top() - 8.0 - size.y } else { target.bottom() + 9.0 };
+    let tip = egui::Rect::from_min_size(egui::pos2(x.round(), y.round()), size);
+    let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, id.with("panel_tip")));
+    painter.rect(tip, 6, crate::left::CARD_FILL, Stroke::new(1.0, TIP_EDGE), StrokeKind::Inside);
+    painter.galley(egui::pos2(tip.left() + 8.0, tip.top() + 6.0), galley, TEXT);
 }
 
 /// A tooltip of the panel: under its target 6 below, centred, kept 11 inside the window's right edge, 13 white text
@@ -541,7 +482,8 @@ pub(crate) fn section_head(ui: &mut Ui, title: &str, open: bool) -> (egui::Respo
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
     let galley = ui.painter().text(rect.left_center(), Align2::LEFT_CENTER, title, FontId::new(SECTION_TITLE, crate::render::bold_family()), TEXT);
     let chevron = if open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT };
-    ui.painter().text(rect.right_center() - vec2(8.0, 0.0), Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
+    // The chevron lights up while the head is hovered (03-column/66-hover-value-key).
+    ui.painter().text(rect.right_center() - vec2(8.0, 0.0), Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), if response.hovered() { TEXT } else { MUTED });
     response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::CollapsingHeader, true, open, title));
     (response, rect, galley.width())
 }
@@ -551,7 +493,10 @@ pub(crate) const UNSET_RED: Color32 = Color32::from_rgb(0xCB, 0x4D, 0x3B);
 /// A label on the left and the switch at the content's right, on a 24-high row (Visibility › Conditional).
 pub(crate) fn toggle_row(ui: &mut Ui, label: &str, on: &mut bool) -> egui::Response {
     let (row, label_response) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
-    ui.painter().text(row.left_center(), Align2::LEFT_CENTER, label, FontId::proportional(ROW_LABEL), MUTED);
+    let text = ui.painter().text(row.left_center(), Align2::LEFT_CENTER, label, FontId::proportional(ROW_LABEL), MUTED);
+    // The label's tooltip above it (03-column/50-hover-conditional).
+    let tip = match label { "Conditional" => "Set when this widget is visible from a variable.\n\nYou will also be able to toggle this widgets visibility in the UI builder.", _ => "" };
+    panel_tip_wrapped(ui, label_response.id, text, ui.rect_contains_pointer(text), tip, 270.0, true);
     let mut response = ui.new_child(egui::UiBuilder::new().max_rect(row).layout(egui::Layout::right_to_left(egui::Align::Center))).scope(|ui| toggle(ui, on)).inner;
     if label_response.clicked() { *on = !*on; response.mark_changed(); }
     response
@@ -601,10 +546,6 @@ pub(crate) fn section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl
     if title == "Define Options" { ui.data_mut(|d| d.insert_temp(egui::Id::new("define_options_head"), (r, title_width))); }
     ui.data_mut(|d| d.insert_temp(egui::Id::new("section_head"), (r, title_width)));
     let kind: String = ui.data(|d| d.get_temp(egui::Id::new("right_panel_kind"))).unwrap_or_default();
-    if let Some(info) = section_info(&kind, title) {
-        let hovered = ui.rect_contains_pointer(r);
-        title_info(ui, r, hovered, title_width, info);
-    }
     if resp.clicked() { open = !open; ui.data_mut(|d| d.insert_temp(id, open)); }
     if open || !q.is_empty() {
         let top = ui.cursor().top();
@@ -620,6 +561,12 @@ pub(crate) fn section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl
         }
     } else {
         ui.add_space(15.0);
+    }
+    // ⓘ after the title while the pointer is anywhere in the section (03-column/56…59: « Padding ⓘ »).
+    if let Some(info) = section_info(&kind, title) {
+        let area = egui::Rect::from_min_max(r.min, egui::pos2(r.right(), ui.cursor().top()));
+        let hovered = ui.rect_contains_pointer(area);
+        title_info(ui, r, hovered, title_width, info);
     }
     if title != "Additional Flutter Properties" { section_rule(ui); }
     ui.spacing_mut().item_spacing.y = saved;
@@ -2187,108 +2134,6 @@ pub(crate) fn lucide_text(glyph: char, size: f32) -> RichText {
     RichText::new(glyph.to_string()).font(FontId::new(size, egui::FontFamily::Name("lucide-light".into())))
 }
 
-fn page_props(app: &mut FlowApp, ui: &mut Ui) {
-    let theme = app.project.theme.clone();
-    let q = app.prop_query.clone();
-    let show_nav = app.project.show_nav_bar;
-    let choices = crate::inspector::scoped_choices(app);
-    let Some(pg) = app.page_mut() else { return };
-    // "Visibility ⌄" with Opacity, as the live 7.2.41 capture (33-scaffold.png).
-    section(ui, &q, "Visibility", "opacity animated curve duration", |ui| {
-        crate::opacity::ui(ui, &mut pg.opacity, &choices);
-    });
-    // Original capture 250, tour videos and App strings 0x42ae420 / 0x3db3170;
-    // generator excerpts and provenance: evidence/completion-20261111.
-    section(ui, &q, "Page (Scaffold) Properties", "background safe independent edges top left right bottom keyboard accessibility android back resize bottom inset", |ui| {
-        // Background Color carries ⚙ (right/strips/page).
-        let page_id = pg.id;
-        let (background, page_bindings) = (&mut pg.background, &mut pg.bindings);
-        crate::bindings::row_keyed(ui, "Background Color", page_id, "background", VarType::Color, page_bindings, &choices, |ui| {
-            color_chip(ui, ("pbg", page_id), background, &theme, ColorRef::theme("Primary Background"));
-        });
-        // Safe Area: [independent edges] [all edges] mode icons, then the switch.
-        ui.horizontal(|ui| {
-            let label = ui.add(egui::Label::new(RichText::new("Safe Area").color(MUTED).size(12.5)).sense(Sense::click()));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let mut safe = pg.effective_safe_area_edges().any();
-                if toggle(ui, &mut safe).changed() || label.clicked() {
-                    if label.clicked() { safe = !safe; }
-                    pg.set_safe_area_enabled(safe);
-                }
-                ui.add_space(6.0);
-                let independent = pg.safe_area_edges.is_some();
-                egui::Frame::new().fill(PANEL2).corner_radius(8).inner_margin(egui::Margin::same(2)).show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.x = 2.0;
-                    for (glyph, tip, mode) in [(LUCIDE_SQUARE, "Safe Area", false), (LUCIDE_SCAN, "Independent Safe Area", true)] {
-                        let on = independent == mode;
-                        let b = egui::Button::new(lucide_text(glyph, 15.0).color(if on { TEXT } else { MUTED }))
-                            .fill(if on { Color32::from_rgb(0x2C, 0x2E, 0x34) } else { Color32::TRANSPARENT }).corner_radius(6.0).min_size(vec2(30.0, 28.0));
-                        let r = ui.add(b).on_hover_text(tip);
-                        r.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, on, tip));
-                        if r.clicked() && !on { pg.select_safe_area_mode(mode); }
-                    }
-                });
-            });
-        });
-        if let Some(edges) = &mut pg.safe_area_edges {
-            egui::Grid::new("page-safe-area-edges").num_columns(2).spacing(vec2(18.0, 6.0)).show(ui, |ui| {
-                ui.checkbox(&mut edges.top, "Top");
-                ui.checkbox(&mut edges.bottom, "Bottom");
-                ui.end_row();
-                ui.checkbox(&mut edges.left, "Left");
-                ui.checkbox(&mut edges.right, "Right");
-                ui.end_row();
-            });
-        }
-        page_toggle(ui, "Hide Keyboard on Tap", &mut pg.hide_keyboard_on_tap);
-        page_toggle(ui, "Exclude Background Dismiss from Accessibility", &mut pg.exclude_background_dismiss_from_accessibility);
-        page_toggle(ui, "Disable Android Back Button", &mut pg.disable_android_back_button);
-        page_toggle(ui, "Disable Resize To Avoid Bottom Inset", &mut pg.disable_resize_to_avoid_bottom_inset);
-    });
-    // 01-userlibrary-nothing-selected.png: Show on Nav Bar, Always Show Nav Bar on Page, the Label (translatable), the
-    // Nav Bar Icon (its icon, Icon Size, Different Active Icon), Custom Nav Bar Text Style.
-    section(ui, &q, "Nav Bar Item Properties", "nav bar icon label always show active text style", |ui| {
-        let mut on = pg.nav_item.is_some();
-        if page_toggle(ui, "Show on Nav Bar", &mut on).changed() {
-            pg.nav_item = if on { Some(NavItem { label: pg.name.clone(), icon: "home".into() }) } else { None };
-        }
-        let page_id = pg.id;
-        let style = &mut pg.nav_style;
-        if let Some(it) = pg.nav_item.as_mut() {
-            ui.add_space(6.0);
-            page_toggle(ui, "Always Show Nav Bar on Page", &mut style.always_show);
-            ui.add_space(6.0);
-            let top = ui.cursor().min;
-            let width = ui.available_width();
-            ui.label(RichText::new("Label").color(MUTED).size(12.5));
-            let r = egui::Rect::from_min_size(egui::pos2(top.x + width - 22.0, top.y), vec2(22.0, 18.0));
-            ui.painter().text(r.center(), Align2::CENTER_CENTER, '\u{e67b}'.to_string(), FontId::new(15.0, egui::FontFamily::Name("material".into())), MUTED);
-            ui.interact(r, ui.make_persistent_id(("nav-label-translate", page_id)), Sense::hover()).on_hover_text("Translate");
-            ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut it.label).vertical_align(egui::Align::Center));
-            ui.add_space(4.0);
-            if sub_section(ui, &q, "Nav Bar Icon") {
-                crate::icon_picker::button(ui, ("navico", page_id), &mut it.icon, &[]);
-                ui.label(RichText::new("Icon Size").color(MUTED).size(12.5));
-                let mut size = style.icon_size.unwrap_or(24.0);
-                ui.allocate_ui(vec2(132.0_f32.min(ui.available_width()), 30.0), |ui| if value_box(ui, ("nav-icon-size", page_id), &mut size) { style.icon_size = Some(size); });
-                ui.add_space(4.0);
-                page_toggle(ui, "Different Active Icon", &mut style.different_active_icon);
-                if style.different_active_icon {
-                    ui.label(RichText::new("Active Icon").color(MUTED).size(12.5));
-                    crate::icon_picker::button(ui, ("navactive", page_id), &mut style.active_icon, &[]);
-                }
-            }
-            ui.add_space(4.0);
-            ui.separator();
-            page_toggle(ui, "Custom Nav Bar Text Style", &mut style.custom_text_style);
-            let _ = show_nav;
-        }
-    });
-    section(ui, &q, "Additional Flutter Properties", "flutter", |ui| {
-        ui.label(RichText::new(format!("Route {}", pg.route)).color(MUTED).size(12.0));
-    });
-}
-
 /// Properties of a Scaffold page element selected in the widget tree. Labels are
 /// App strings: Background Color, Text Color, Center Title, Back Button,
 /// Elevation, Title, Icon.
@@ -2394,6 +2239,7 @@ pub(crate) fn color_chip(ui: &mut Ui, id: impl std::hash::Hash, c: &mut ColorRef
     });
 }
 
+#[cfg(test)]
 fn page_toggle(ui: &mut Ui, label: &str, on: &mut bool) -> egui::Response {
     // Rows 40 apart, as FlutterFlow's Scaffold switches (01-userlibrary-nothing-selected.png).
     ui.horizontal(|ui| {
@@ -2492,9 +2338,8 @@ mod scaffold_tests {
             // The mode icons carry the tooltips; e257 = independent edges, e167 = all edges.
             click(&ctx, &mut app, size, "\u{e257}");
             assert_eq!(app.page().unwrap().safe_area_edges, Some(SafeAreaEdges::all(true)));
-            click(&ctx, &mut app, size, "Top");
-            click(&ctx, &mut app, size, "Right");
-            assert_eq!(app.page().unwrap().effective_safe_area_edges(), SafeAreaEdges { left: true, top: false, right: false, bottom: true });
+            // The edges of the frame: crate::page_panel's tests.
+            app.page_mut().unwrap().safe_area_edges = Some(SafeAreaEdges { left: true, top: false, right: false, bottom: true });
             let saved = serde_json::to_string(&app.project).unwrap();
             let restored: Project = serde_json::from_str(&saved).unwrap();
             assert_eq!(restored.pages, app.project.pages);
@@ -2856,7 +2701,9 @@ pub(crate) fn action_blocks_view(app: &mut FlowApp, ui: &mut Ui) {
         ui.vertical_centered(|ui| {
             ui.add_space(4.0);
             ui.label(RichText::new("No Action Blocks").font(FontId::new(13.5, crate::render::bold_family())).color(TEXT));
-            ui.label(RichText::new("Create action blocks to easily use\nacross your application.").color(MUTED).size(12.0));
+            // 02-onglets-page/05: the note 21 under the title, on 14-high lines; the button 33 under it.
+            ui.add_space(6.0);
+            ui.label(RichText::new("Create action blocks to easily use\nacross your application.").color(MUTED).size(12.0).line_height(Some(14.0)));
         });
     } else {
         for b in blocks {
@@ -2865,8 +2712,8 @@ pub(crate) fn action_blocks_view(app: &mut FlowApp, ui: &mut Ui) {
             if r.clicked() { open = Some(b.id); }
         }
     }
-    ui.add_space(14.0);
-    if accent_wide(ui, Some(('\u{e13d}', "lucide-light")), "Create Action Block").clicked() {
+    ui.add_space(24.0);
+    if crate::page_tabs::accent(ui, "create-action-block", Some(('\u{e13d}', "lucide-light")), "Create Action Block").clicked() {
         ui.data_mut(|d| d.insert_temp(dialog_id, (true, String::new(), String::new())));
     }
     // "New action block": Action block name, Description (optional), Cancel, Create.

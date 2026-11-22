@@ -1008,3 +1008,16 @@ mod app_bar_panel_tests {
         assert!(texts(player.shapes()).iter().any(|(r, t)| r.center().x < 380.0 && t == "TopBar"));
     }
 }
+
+/// Plays the state `json` (its gestures included) for the tests of other modules: the app as it is left, the texts
+/// drawn.
+#[cfg(test)]
+pub(crate) fn play_json(json: &str) -> (FlowApp, Vec<(egui::Rect, String)>) {
+    let state: &'static State = Box::leak(Box::new(parse_state(&serde_json::from_str(json).unwrap()).unwrap()));
+    let dir = std::env::temp_dir().join("fullapp-play-json");
+    let mut player = start(state, &dir).unwrap();
+    for step in &state.steps { player.play(step).unwrap(); }
+    player.idle(4).unwrap();
+    let shown = texts(player.shapes());
+    (player.app, shown)
+}

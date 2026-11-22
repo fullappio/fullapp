@@ -74,7 +74,10 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
     t.push_str(&before);
     t.push_str("import 'package:flutter/material.dart';\n");
     t.push_str(&after);
-    t.push_str("import 'package:flutter/scheduler.dart';\nimport 'package:flutter/semantics.dart';\nimport 'package:flutter/services.dart';\nimport 'package:provider/provider.dart';\n\n");
+    t.push_str("import 'package:flutter/scheduler.dart';\nimport 'package:flutter/semantics.dart';\nimport 'package:flutter/services.dart';\nimport 'package:provider/provider.dart';\n");
+    // Page Imports › Add Import: the page's own, after the others (crate::page_panel).
+    for import in &page.imports { if !t.contains(import.as_str()) { t.push_str(&format!("{import}\n")); } }
+    t.push('\n');
     if !page.description.is_empty() {
         t.push_str(&format!("/// {}\n", page.description));
     }
@@ -130,6 +133,8 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
         t.push_str("      child: Scaffold(\n");
     }
     t.push_str("        key: scaffoldKey,\n");
+    // Additional Flutter Properties: the Scaffold's own arguments, as written (crate::page_panel::extra_arguments).
+    for argument in crate::page_panel::extra_arguments(&page.extra_properties) { t.push_str(&format!("        {argument}\n")); }
     if page.disable_resize_to_avoid_bottom_inset {
         t.push_str("        resizeToAvoidBottomInset: false,\n");
     }

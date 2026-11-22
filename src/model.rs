@@ -2523,6 +2523,12 @@ pub struct Page {
     /// Scaffold settings set from variables (Background Color ⚙: right/strips/page).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub bindings: crate::bindings::Bindings,
+    /// The page's own imports (Page Imports › Add Import), written after the others in its file.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub imports: Vec<String>,
+    /// Additional Flutter Properties: the Scaffold's own arguments (« name: value, » one per line), in its code only.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub extra_properties: String,
 }
 
 /// A photo as the original's palette gives a new image: picsum.photos with a random seed.
@@ -2565,6 +2571,8 @@ impl Page {
             drawer: false,
             end_drawer: false,
             bindings: Default::default(),
+            imports: vec![],
+            extra_properties: String::new(),
         }
     }
 
