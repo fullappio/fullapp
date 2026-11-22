@@ -28,6 +28,7 @@
 //! open page, its Scaffold) or a row's label (`"Column"`, `"AppBar"`, `"Text"`; `"Text#1"` for the second row of that
 //! label); `"tab"` opens a tab of that panel by its tooltip (`"Actions"`, `"Backend Query"`, `"Generate Dynamic
 //! Children"`, `"Animations"`, `"State Management"`, `"Documentation & Accessibility"`).
+//! `"project": {"add": "Container"}` adds a widget to the open page's Column and selects it (see `add_widgets`).
 use crate::app::{FlowApp, LeftTab, View};
 use egui::{pos2, ColorImage, Context, Event, Modifiers, Pos2, TextureId};
 use serde_json::Value;
@@ -464,6 +465,7 @@ fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
                 crate::left::set_folder_open(&ctx, name, open);
             }
         }
+        if let Some(add) = state.project.get("add") { add_widgets(&mut app, add).map_err(|e| format!("{}: {e}", state.capture))?; }
     } else {
         app.left = LeftTab::Settings;
         let section = section_index(&state.section).ok_or_else(|| format!("{}: no settings section {:?}", state.capture, state.section))?;
@@ -487,6 +489,43 @@ fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
         player.idle(20)?;
     }
     Ok(player)
+}
+
+/// `"project": {"add": "Container"}` (section « Widgets »): the widget added to the open page's first Column as the
+/// Widget Tree's « add a child » adds it (the palette's defaults, `FlowApp::add_kind`), then selected as the original's
+/// is once added. `["Row", "VerticalDivider"]`: each widget added inside the one before (a widget only a Row, a
+/// scrolling parent… accepts). A page element (`"FloatingActionButton"` or `"FAB"`, `"Drawer"`, `"End Drawer"` or
+/// `"EndDrawer"`) is turned on for the page as the palette's tile does. A name is the palette tile's (`"DataTable"`,
+/// `"Form Validation"`, `"GenUI Chat"`) or the widget's own.
+pub fn add_widgets(app: &mut FlowApp, spec: &Value) -> Result<(), String> {
+    let labels: Vec<&str> = match spec {
+        Value::String(s) => vec![s.as_str()],
+        Value::Array(a) => a.iter().filter_map(Value::as_str).collect(),
+        _ => return Err("\"add\" is a widget's name or a list of them".into()),
+    };
+    let root = app.root().ok_or("no page open")?;
+    let mut parent = { let mut found = None; root.walk(&mut |n| if found.is_none() && n.kind == crate::model::Kind::Column { found = Some(n.id) }); found.unwrap_or(root.id) };
+    for label in labels {
+        let element = match label { "FAB" => Some("FloatingActionButton"), "EndDrawer" => Some("End Drawer"), l if crate::model::PAGE_ELEMENTS.contains(&l) => Some(l), _ => None };
+        if let Some(key) = element {
+            crate::left::add_page_element(app, key);
+            continue;
+        }
+        let squeeze = |s: &str| s.replace(' ', "").to_lowercase();
+        let kind = crate::model::PALETTE.iter().flat_map(|c| c.kinds.iter().copied())
+            .find(|k| crate::model::palette_label(*k) == label || k.label() == label || squeeze(k.label()) == squeeze(label)
+                || (label == "Form Validation" && *k == crate::model::Kind::Form))
+            .ok_or_else(|| format!("no widget {label:?} in the palette"))?;
+        let at = app.root().and_then(|r| r.find(parent)).map(|n| n.children.len()).unwrap_or(0);
+        let before = app.selected;
+        app.selected = None;
+        app.add_kind(kind, Some((parent, at)));
+        match app.selected {
+            Some(id) => parent = id,
+            None => { app.selected = before; return Err(format!("{label} refused where it was added")); }
+        }
+    }
+    Ok(())
 }
 
 /// `"project"`'s pages as the original's project holds them: `"page_title"` (every app bar's title, « Page Title » for a
@@ -725,6 +764,27 @@ mod explorer_tests {
         assert_eq!(app.editing, crate::app::Editing::Page(app.project.pages[0].id));
         let shown = explorer(&player);
         for row in ["pages", "HomePage", "SecondPage", "Flutter", "Android", "iOS"] { assert!(shown.iter().any(|t| t == row), "{row}: {shown:?}"); }
+    }
+
+    #[test]
+    fn add_puts_widgets_in_the_open_pages_column_and_selects_the_last() {
+        use crate::model::Kind;
+        let json = r#"{"capture": "x/add-test", "panel": "explorer", "project": {"pages":["SecondPage"],"open":"SecondPage","add":["Row","VerticalDivider"]}}"#;
+        let state: &'static State = Box::leak(Box::new(parse_state(&serde_json::from_str(json).unwrap()).unwrap()));
+        let player = start(state, &std::env::temp_dir().join("fullapp-add-tests")).unwrap();
+        let page = &player.app.project.pages[1];
+        let column = &page.root.children[0];
+        assert_eq!(column.kind, Kind::Column);
+        assert_eq!(column.children.iter().map(|c| c.kind).collect::<Vec<_>>(), [Kind::Row]);
+        assert_eq!(column.children[0].children.iter().map(|c| c.kind).collect::<Vec<_>>(), [Kind::VerticalDivider]);
+        assert_eq!(player.app.selected, Some(column.children[0].children[0].id));
+        assert!(player.app.project.pages[0].root.children[0].children.is_empty(), "only the open page gets the widget");
+        // A page element is turned on for the page; a name the palette lacks is an error.
+        let mut app = player.app;
+        add_widgets(&mut app, &serde_json::json!("FAB")).unwrap();
+        assert!(app.page().unwrap().fab.is_some());
+        assert!(add_widgets(&mut app, &serde_json::json!("Nope")).is_err());
+        assert!(add_widgets(&mut app, &serde_json::json!("Form Validation")).is_ok());
     }
 
     #[test]
