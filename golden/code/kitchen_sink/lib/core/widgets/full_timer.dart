@@ -68,13 +68,14 @@ class _FullTimerState extends State<FullTimer> {
   String _text() {
     final s = ms ~/ 1000;
     String two(int v) => v.toString().padLeft(2, '0');
-    switch (widget.format) {
+    final hundredths = widget.format.endsWith('.SS') ? '.${two((ms % 1000) ~/ 10)}' : '';
+    switch (widget.format.replaceAll('.SS', '')) {
       case 'HH:mm:ss':
-        return '${two(s ~/ 3600)}:${two((s ~/ 60) % 60)}:${two(s % 60)}';
+        return '${two(s ~/ 3600)}:${two((s ~/ 60) % 60)}:${two(s % 60)}$hundredths';
       case 'ss':
-        return '$s';
+        return '$s$hundredths';
       default:
-        return '${two(s ~/ 60)}:${two(s % 60)}';
+        return '${two(s ~/ 60)}:${two(s % 60)}$hundredths';
     }
   }
 

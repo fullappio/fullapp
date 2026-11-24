@@ -159,7 +159,7 @@ class _TasksPageState extends State<TasksPage> {
 
   Widget _buildDropDown(BuildContext context) {
     return SizedBox(width: 200.0, child: DropdownButtonFormField<String>(
-                    hint: const Text('Please select...'),
+                    hint: Text('Please select...', style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText)),
                     style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                     elevation: 2,
                     icon: Icon(Icons.keyboard_arrow_down_rounded, color: context.appColors.secondaryText, size: 24.0),
@@ -191,7 +191,6 @@ class _TasksPageState extends State<TasksPage> {
                     obscureText: false,
                     decoration: InputDecoration(
                       labelText: 'Label here...',
-                      labelStyle: context.appTextStyles.labelMedium,
                       enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                       focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                       filled: true,

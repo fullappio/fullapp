@@ -148,8 +148,8 @@ class _UserRecordTextState extends State<UserRecordText> {
                       padding: const EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 10.0),
                       alignment: const AlignmentDirectional(-1.0, -1.0),
                       child:
-                        DropdownButtonFormField<String>(
-                          hint: Text(AppLocalizations.of(context)!.language),
+                        SizedBox(height: 20.0, child: DropdownButtonFormField<String>(
+                          hint: Text(AppLocalizations.of(context)!.language, style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText)),
                           style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                           elevation: 2,
                           icon: Icon(Icons.keyboard_arrow_down_rounded, color: context.appColors.secondaryText, size: 24.0),
@@ -188,7 +188,7 @@ class _UserRecordTextState extends State<UserRecordText> {
                             enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.accent1, width: 0.0), borderRadius: BorderRadius.circular(10.0)),
                             focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.accent1, width: 1.0), borderRadius: BorderRadius.circular(10.0)),
                           ),
-                        ),
+                        )),
                     ),
                   );
   }

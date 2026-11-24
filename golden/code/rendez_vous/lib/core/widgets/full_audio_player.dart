@@ -64,38 +64,42 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
         elevation: widget.elevation,
         borderRadius: BorderRadius.circular(8),
         child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (widget.title.isNotEmpty) Text(widget.title, style: widget.titleStyle, textAlign: widget.titleAlign, overflow: widget.titleOverflow),
-            Row(children: [
-              StreamBuilder<bool>(
-                stream: player.isPlaying,
-                builder: (context, state) {
-                  final playing = state.data ?? false;
-                  return IconButton(
-                    iconSize: 40,
-                    icon: Icon(playing ? Icons.pause_circle_filled : Icons.play_circle_fill, color: widget.playbackButtonColor),
-                    onPressed: player.playOrPause,
-                  );
-                },
-              ),
-              Expanded(
-                child: StreamBuilder<Duration>(
-                  stream: player.currentPosition,
-                  builder: (context, position) {
-                    final total = player.current.valueOrNull?.audio.duration ?? Duration.zero;
-                    final max = total.inMilliseconds == 0 ? 1.0 : total.inMilliseconds.toDouble();
-                    final value = (position.data ?? Duration.zero).inMilliseconds.toDouble().clamp(0.0, max);
-                    String fmt(Duration d) => '${d.inMinutes.remainder(60).toString().padLeft(2, '0')}:${d.inSeconds.remainder(60).toString().padLeft(2, '0')}';
-                    return Row(children: [
-                      Expanded(child: Slider(value: value, max: max, activeColor: widget.activeTrackColor, inactiveColor: widget.inactiveTrackColor, onChanged: (v) => player.seek(Duration(milliseconds: v.round())))),
-                      Text('${fmt(position.data ?? Duration.zero)} / ${fmt(total)}', style: widget.durationTextStyle),
-                    ]);
-                  },
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+          child: StreamBuilder<Duration>(
+            stream: player.currentPosition,
+            builder: (context, position) {
+              final total = player.current.valueOrNull?.audio.duration ?? Duration.zero;
+              final max = total.inMilliseconds == 0 ? 1.0 : total.inMilliseconds.toDouble();
+              final value = (position.data ?? Duration.zero).inMilliseconds.toDouble().clamp(0.0, max);
+              String fmt(Duration d) => '${d.inMinutes.remainder(60).toString().padLeft(2, '0')}:${d.inSeconds.remainder(60).toString().padLeft(2, '0')}';
+              // The title over the time, the play button at the row's end, the track under them.
+              return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  Expanded(
+                    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      if (widget.title.isNotEmpty) Text(widget.title, style: widget.titleStyle, textAlign: widget.titleAlign, overflow: widget.titleOverflow),
+                      Text('${fmt(position.data ?? Duration.zero)}/${fmt(total)}', style: widget.durationTextStyle),
+                    ]),
+                  ),
+                  StreamBuilder<bool>(
+                    stream: player.isPlaying,
+                    builder: (context, state) {
+                      final playing = state.data ?? false;
+                      return InkWell(
+                        onTap: player.playOrPause,
+                        child: Icon(playing ? Icons.pause_circle_filled : Icons.play_circle_fill, size: 34, color: widget.playbackButtonColor),
+                      );
+                    },
+                  ),
+                ]),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(2),
+                  child: LinearProgressIndicator(value: value / max, minHeight: 4, color: widget.activeTrackColor, backgroundColor: widget.inactiveTrackColor ?? const Color(0xFFE0E3E7)),
                 ),
-              ),
-            ]),
-          ]),
+              ]);
+            },
+          ),
         ),
       );
 }

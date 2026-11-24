@@ -123,7 +123,7 @@ class _UserUploadState extends State<UserUpload> {
                 padding: const EdgeInsetsDirectional.fromSTEB(20.0, 20.0, 20.0, 0.0),
                 alignment: const AlignmentDirectional(-1.0, -1.0),
                 child:
-                  LinearPercentIndicator(percent: 0.00, lineHeight: 30.0, animation: true, animateFromLastPercent: true, progressColor: context.appColors.primary, backgroundColor: context.appColors.secondaryBackground, barRadius: const Radius.circular(15.0), padding: EdgeInsets.zero),
+                  LinearPercentIndicator(percent: 0.00, width: 120.0, lineHeight: 30.0, animation: true, animateFromLastPercent: true, progressColor: context.appColors.primary, backgroundColor: context.appColors.secondaryBackground, barRadius: const Radius.circular(15.0), padding: EdgeInsets.zero),
               ),
             ),
           ],

@@ -153,11 +153,27 @@ impl Pass<'_, '_> {
         })
     }
 
+    /// Where the `const` expression that starts at `k` ends: after its constructor's `)` or its literal's bracket.
+    fn const_expression_end(&self, k: usize) -> Option<usize> {
+        let t = &self.t;
+        let start = k + 1;
+        let literal = t.type_args_end(start).unwrap_or(start);
+        if let Some((_, open)) = self.call(start) {
+            Some(t.pair[open]? + 1)
+        } else if t.is(literal, b'[') || t.is(literal, b'{') {
+            Some(t.pair[literal]? + 1)
+        } else {
+            Some(t.expression_end(start).max(start))
+        }
+    }
+
     /// Whether the tokens `lo..hi` are a constant expression.
     fn constant(&self, lo: usize, hi: usize) -> bool {
         let t = &self.t;
         if lo >= hi { return false; }
-        if t.ident(lo) == Some("const") { return true; }
+        // A `const` expression counts only when it is the whole range: `const TextStyle(...).merge(x)` is a
+        // method invocation, not a constant, and must not turn its `final` into `const` (or its parent with it).
+        if t.ident(lo) == Some("const") { return self.const_expression_end(lo) == Some(hi); }
         let all_strings = (lo..hi).all(|k| t.toks[k].kind == Kind::Str { interpolated: false });
         if all_strings { return true; }
         if hi - lo == 1 {
@@ -422,6 +438,12 @@ mod tests {
         assert_eq!(run("class T { const T({this.d = const Duration(seconds: 1)}); }"), "class T { const T({this.d = const Duration(seconds: 1)}); }");
         assert_eq!(run("f(d: c ? const Duration(minutes: 30) : Duration(seconds: 4))"), "f(d: c ? const Duration(minutes: 30) : const Duration(seconds: 4))");
         assert_eq!(run("W(effects: [<String, dynamic>{'a': 0, 'b': -1.0}], y: z)"), "W(effects: const [<String, dynamic>{'a': 0, 'b': -1.0}], y: z)");
+        // A method invoked on a constant object is not a constant (`TextStyle(...).merge(style)`): neither the
+        // enclosing constructor nor the `final` that holds it may become `const`.
+        assert_eq!(run("Text('a', style: const TextStyle(color: Color(0xFF000000)).merge(w.s))"),
+                   "Text('a', style: const TextStyle(color: Color(0xFF000000)).merge(w.s))");
+        assert_eq!(run("void f() { final s = const TextStyle(color: Color(0xFF000000)).merge(w.s); }"),
+                   "void f() { final s = const TextStyle(color: Color(0xFF000000)).merge(w.s); }");
     }
 
     #[test]

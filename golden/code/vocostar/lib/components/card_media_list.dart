@@ -155,7 +155,7 @@ class _CardMediaListState extends State<CardMediaList> {
             Stack(
               alignment: const AlignmentDirectional(-1.0, -1.0),
               children: <Widget>[
-                LinearPercentIndicator(percent: ((widget.progress ?? 0.0)).toDouble(), lineHeight: 20.0, animation: true, animateFromLastPercent: true, progressColor: context.appColors.primary, backgroundColor: const Color(0x00000000), barRadius: const Radius.circular(10.0), padding: EdgeInsets.zero),
+                LinearPercentIndicator(percent: ((widget.progress ?? 0.0)).toDouble(), width: 120.0, lineHeight: 20.0, animation: true, animateFromLastPercent: true, progressColor: context.appColors.primary, backgroundColor: const Color(0x00000000), barRadius: const Radius.circular(10.0), padding: EdgeInsets.zero),
               ],
             ),
           ],

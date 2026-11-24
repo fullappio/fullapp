@@ -7,11 +7,11 @@ import '/core/widgets/full_data_table.dart';
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import '/core/widgets/full_calendar.dart';
-import '/core/widgets/full_chat.dart';
 import '/core/widgets/full_checkbox_group.dart';
 import '/core/widgets/full_choice_chips.dart';
 import '/core/widgets/full_count_controller.dart';
 import '/core/widgets/full_credit_card_form.dart';
+import '/core/widgets/full_gen_u_i_chat.dart';
 import '/core/widgets/full_timer.dart';
 
 class PriseRendezVousPage extends StatefulWidget {
@@ -118,7 +118,7 @@ safeSetState(() { _values['581'] = c; });
               Lottie.network('https://example.com/animation.json', width: 200.0, height: 200.0, fit: BoxFit.contain, animate: true),
               _buildNamePaginatedDataTable(context),
               HtmlWidget(AppLocalizations.of(context)!.h2HelloH2P),
-              FullChat(ai: true, hintText: 'Ask me anything...', bubbleColor: context.appColors.primary, height: 420.0),
+              const FullGenUIChat(height: 420.0),
               ListTile(leading: const CircleAvatar(child: Text('S')), title: Text(AppLocalizations.of(context)!.sam, style: context.appTextStyles.titleMedium), subtitle: Text(AppLocalizations.of(context)!.seeYouTomorrow), trailing: const Text('12:30'), tileColor: context.appColors.secondaryBackground),
               FullCheckboxGroup(options: [AppLocalizations.of(context)!.option1, AppLocalizations.of(context)!.option2, AppLocalizations.of(context)!.option3], initiallySelected: const [], disabled: false, itemPadding: const EdgeInsets.all(0.0), labelPadding: const EdgeInsets.all(0.0), borderRadius: 4.0, textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primary), uncheckedTextStyle: context.appTextStyles.bodyMedium, activeColor: context.appColors.primary, checkboxBorderColor: context.appColors.secondaryText, checkColor: context.appColors.info, onChanged: (vals) => safeSetState(() { _values['590'] = vals; })),
               FullTimer(initialTime: 60000, style: context.appTextStyles.headlineSmall.override(color: context.appColors.primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000, controller: _timerControllers['593'] ??= FullTimerController()),
@@ -138,7 +138,7 @@ safeSetState(() { _values['581'] = c; });
 
   Widget _buildDropDown(BuildContext context) {
     return SizedBox(width: double.infinity, child: DropdownButtonFormField<String>(
-                    hint: Text(AppLocalizations.of(context)!.selectionnezUnService),
+                    hint: Text(AppLocalizations.of(context)!.selectionnezUnService, style: context.appTextStyles.bodyMedium),
                     style: context.appTextStyles.bodyMedium,
                     elevation: 2,
                     icon: Icon(Icons.keyboard_arrow_down_rounded, color: context.appColors.secondaryText, size: 24.0),
@@ -171,9 +171,8 @@ safeSetState(() { _values['581'] = c; });
                       obscureText: false,
                       decoration: InputDecoration(
                         labelText: AppLocalizations.of(context)!.nomComplet,
-                        labelStyle: context.appTextStyles.labelMedium,
                         hintText: AppLocalizations.of(context)!.exMarieDupont,
-                        enabledBorder: OutlineInputBorder(borderSide: const BorderSide(color: Colors.transparent, width: 0.0), borderRadius: BorderRadius.circular(0.0)),
+                        enabledBorder: OutlineInputBorder(borderSide: const BorderSide(color: Color(0x00000000), width: 0.0), borderRadius: BorderRadius.circular(0.0)),
                         focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 0.0), borderRadius: BorderRadius.circular(0.0)),
                         filled: true,
                         fillColor: Colors.transparent,
@@ -194,9 +193,8 @@ safeSetState(() { _values['581'] = c; });
                       obscureText: false,
                       decoration: InputDecoration(
                         labelText: AppLocalizations.of(context)!.telephone,
-                        labelStyle: context.appTextStyles.labelMedium,
                         hintText: AppLocalizations.of(context)!.ex061234,
-                        enabledBorder: OutlineInputBorder(borderSide: const BorderSide(color: Colors.transparent, width: 0.0), borderRadius: BorderRadius.circular(0.0)),
+                        enabledBorder: OutlineInputBorder(borderSide: const BorderSide(color: Color(0x00000000), width: 0.0), borderRadius: BorderRadius.circular(0.0)),
                         focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 0.0), borderRadius: BorderRadius.circular(0.0)),
                         filled: true,
                         fillColor: Colors.transparent,
@@ -217,9 +215,8 @@ safeSetState(() { _values['581'] = c; });
                       obscureText: false,
                       decoration: InputDecoration(
                         labelText: AppLocalizations.of(context)!.email,
-                        labelStyle: context.appTextStyles.labelMedium,
                         hintText: AppLocalizations.of(context)!.exMarieExempleFr,
-                        enabledBorder: OutlineInputBorder(borderSide: const BorderSide(color: Colors.transparent, width: 0.0), borderRadius: BorderRadius.circular(0.0)),
+                        enabledBorder: OutlineInputBorder(borderSide: const BorderSide(color: Color(0x00000000), width: 0.0), borderRadius: BorderRadius.circular(0.0)),
                         focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 0.0), borderRadius: BorderRadius.circular(0.0)),
                         filled: true,
                         fillColor: Colors.transparent,
@@ -240,9 +237,8 @@ safeSetState(() { _values['581'] = c; });
                       obscureText: false,
                       decoration: InputDecoration(
                         labelText: AppLocalizations.of(context)!.notesOptionnel,
-                        labelStyle: context.appTextStyles.labelMedium,
                         hintText: AppLocalizations.of(context)!.motifPrecisions,
-                        enabledBorder: OutlineInputBorder(borderSide: const BorderSide(color: Colors.transparent, width: 0.0), borderRadius: BorderRadius.circular(0.0)),
+                        enabledBorder: OutlineInputBorder(borderSide: const BorderSide(color: Color(0x00000000), width: 0.0), borderRadius: BorderRadius.circular(0.0)),
                         focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 0.0), borderRadius: BorderRadius.circular(0.0)),
                         filled: true,
                         fillColor: Colors.transparent,

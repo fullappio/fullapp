@@ -42,7 +42,7 @@ class HeaderOnBoarding extends StatelessWidget {
                           ),
                           alignment: const AlignmentDirectional(-1.0, -1.0),
                           child:
-                            LinearPercentIndicator(percent: 0.10, lineHeight: 7.0, animation: true, animateFromLastPercent: true, progressColor: context.appColors.tertiary, backgroundColor: const Color(0xFF747474), barRadius: const Radius.circular(3.5), padding: EdgeInsets.zero),
+                            LinearPercentIndicator(percent: 0.10, width: 120.0, lineHeight: 7.0, animation: true, animateFromLastPercent: true, progressColor: context.appColors.tertiary, backgroundColor: const Color(0xFF747474), barRadius: const Radius.circular(3.5), padding: EdgeInsets.zero),
                         ),
                       ),
                     ],

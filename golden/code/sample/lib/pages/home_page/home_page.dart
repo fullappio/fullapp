@@ -69,7 +69,7 @@ class _HomePageState extends State<HomePage> {
               _buildTextField(context),
               FullChoiceChips(options: const [FullChipData('Beaches'), FullChipData('Cities'), FullChipData('Mountains')], onChanged: (val) async {
 safeSetState(() { _values['9'] = val; });
-}, chipSpacing: 8.0, rowSpacing: 8.0, multiselect: false, requireSelection: false, initiallySelected: const ['Option 1'], alignment: WrapAlignment.start, selectedChipStyle: FullChipStyle(backgroundColor: context.appColors.primary, elevation: 0.0, borderRadius: BorderRadius.circular(8.0), labelPadding: const EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.info)), unselectedChipStyle: FullChipStyle(backgroundColor: context.appColors.secondaryBackground, elevation: 0.0, borderColor: context.appColors.alternate, borderWidth: 1.0, borderRadius: BorderRadius.circular(8.0), labelPadding: const EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText))),
+}, chipSpacing: 8.0, rowSpacing: 8.0, multiselect: false, requireSelection: false, initiallySelected: null, alignment: WrapAlignment.start, selectedChipStyle: FullChipStyle(backgroundColor: context.appColors.primary, iconColor: context.appColors.info, iconSize: 16.0, elevation: 0.0, borderRadius: BorderRadius.circular(8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.info)), unselectedChipStyle: FullChipStyle(backgroundColor: context.appColors.secondaryBackground, iconColor: context.appColors.secondaryText, iconSize: 16.0, elevation: 0.0, borderRadius: BorderRadius.circular(8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText))),
               ListView(
                 padding: EdgeInsets.zero,
                 primary: false,
@@ -99,9 +99,8 @@ safeSetState(() { _values['9'] = val; });
                     obscureText: false,
                     decoration: InputDecoration(
                       labelText: 'Search destinations',
-                      labelStyle: context.appTextStyles.labelMedium,
                       enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                      focusedBorder: OutlineInputBorder(borderSide: const BorderSide(color: Color(0x00000000), width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                       filled: true,
                       fillColor: context.appColors.secondaryBackground,
                       prefixIcon: const Icon(Icons.search),

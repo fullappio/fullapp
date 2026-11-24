@@ -93,7 +93,6 @@ class _ActionsPageState extends State<ActionsPage> {
                   obscureText: false,
                   decoration: InputDecoration(
                     labelText: 'Label here...',
-                    labelStyle: context.appTextStyles.labelMedium,
                     enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                     focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                     filled: true,

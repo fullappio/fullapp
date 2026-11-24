@@ -108,7 +108,6 @@ safeSetState(() { _values['11'] = val; });
                     obscureText: false,
                     decoration: InputDecoration(
                       labelText: 'Search destinations',
-                      labelStyle: context.appTextStyles.labelMedium,
                       enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                       focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                       filled: true,

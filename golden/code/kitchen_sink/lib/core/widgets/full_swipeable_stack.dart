@@ -79,14 +79,23 @@ class _FullSwipeableStackState extends State<FullSwipeableStack> {
 
   Widget card(int index) => Padding(padding: widget.cardPadding, child: widget.children[index]);
 
+  // The drag the Allowed Swipe Direction lets through: an axis (Horizontal, Vertical), one way (Left, Right, Up, Down)
+  // or any (All).
+  Offset _allowed(Offset o) {
+    final dir = widget.direction;
+    var dx = (dir == 'Vertical' || dir == 'Up' || dir == 'Down') ? 0.0 : o.dx;
+    var dy = (dir == 'Horizontal' || dir == 'Left' || dir == 'Right') ? 0.0 : o.dy;
+    if ((dir == 'Left' && dx > 0) || (dir == 'Right' && dx < 0)) dx = 0;
+    if ((dir == 'Up' && dy > 0) || (dir == 'Down' && dy < 0)) dy = 0;
+    return Offset(dx, dy);
+  }
+
   @override
   Widget build(BuildContext context) {
     final n = widget.children.length;
     if (n == 0 || (!widget.loop && top >= n)) return SizedBox(height: widget.height);
     final remaining = widget.loop ? n : n - top;
     final shown = remaining < widget.displayCount ? remaining : widget.displayCount;
-    final horizontal = widget.direction != 'Vertical';
-    final vertical = widget.direction != 'Horizontal';
     return SizedBox(
       height: widget.height,
       child: Padding(
@@ -102,7 +111,7 @@ class _FullSwipeableStackState extends State<FullSwipeableStack> {
                         child: Transform.scale(scale: math.pow(widget.nextCardScale, k).toDouble(), child: card((top + k) % n)),
                       )
                     : GestureDetector(
-                        onPanUpdate: (d) => setState(() => drag += Offset(horizontal ? d.delta.dx : 0, vertical ? d.delta.dy : 0)),
+                        onPanUpdate: (d) => setState(() => drag = _allowed(drag + d.delta)),
                         onPanEnd: (_) => drag.distance > w * widget.threshold ? _next() : setState(() => drag = Offset.zero),
                         child: Transform.translate(
                           offset: drag,

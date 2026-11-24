@@ -33,7 +33,7 @@ class FullCalendar extends StatefulWidget {
 
 class _FullCalendarState extends State<FullCalendar> {
   static const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  static const days = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  static const days = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
   late DateTime focused = widget.initialDate ?? DateTime.now();
   DateTime? start;
   DateTime? end;
@@ -115,8 +115,7 @@ class _FullCalendarState extends State<FullCalendar> {
                   margin: const EdgeInsets.all(2),
                   // Classic: round marks and today in a lighter one; Modern: the Cell Radius.
                   decoration: BoxDecoration(
-                    color: edge ? widget.color : (selected ? (widget.color ?? Colors.blue).withAlpha(64) : (widget.classic && today ? (widget.color ?? Colors.blue).withAlpha(115) : null)),
-                    border: !widget.classic && today && !selected ? Border.all(color: widget.color ?? Colors.blue) : null,
+                    color: edge ? widget.color : (selected ? (widget.color ?? Colors.blue).withAlpha(64) : (today ? (widget.color ?? Colors.blue).withAlpha(widget.classic ? 115 : 51) : null)),
                     shape: widget.classic ? BoxShape.circle : BoxShape.rectangle,
                     borderRadius: widget.classic ? null : BorderRadius.circular(widget.cellRadius),
                   ),

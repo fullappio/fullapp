@@ -148,7 +148,7 @@ class _CardCloneListState extends State<CardCloneList> {
                 Text(AppLocalizations.of(context)!.processing,
                   style: context.appTextStyles.bodyMedium.override(color: context.appColors.primary, fontSize: 16.0, fontWeight: FontWeight.w600),
                 ),
-                LinearPercentIndicator(percent: ((widget.progress ?? 0.0)).toDouble(), lineHeight: 20.0, animation: true, animateFromLastPercent: true, progressColor: context.appColors.tertiary, backgroundColor: context.appColors.primaryBackground, barRadius: const Radius.circular(10.0), padding: EdgeInsets.zero),
+                LinearPercentIndicator(percent: ((widget.progress ?? 0.0)).toDouble(), width: 120.0, lineHeight: 20.0, animation: true, animateFromLastPercent: true, progressColor: context.appColors.tertiary, backgroundColor: context.appColors.primaryBackground, barRadius: const Radius.circular(10.0), padding: EdgeInsets.zero),
               ],
             ),
           ),

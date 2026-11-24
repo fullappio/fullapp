@@ -22,13 +22,16 @@ class FullCheckboxGroup extends StatefulWidget {
 class _FullCheckboxGroupState extends State<FullCheckboxGroup> {
   late final selected = <String>{...widget.initiallySelected};
 
+  // As wide as its parent, a compact shrink-wrapped Checkbox a row (rows of 32).
   @override
-  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
+  Widget build(BuildContext context) => SizedBox(width: double.infinity, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         for (final o in widget.options)
           Padding(
             padding: widget.itemPadding,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Checkbox(
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 value: selected.contains(o),
                 activeColor: widget.activeColor,
                 checkColor: widget.checkColor,
@@ -44,5 +47,5 @@ class _FullCheckboxGroupState extends State<FullCheckboxGroup> {
               Padding(padding: widget.labelPadding, child: Text(o, style: selected.contains(o) || widget.uncheckedTextStyle == null ? widget.textStyle : widget.uncheckedTextStyle)),
             ]),
           ),
-      ]);
+      ]));
 }

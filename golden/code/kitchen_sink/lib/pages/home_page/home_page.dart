@@ -21,14 +21,14 @@ import '/core/widgets/full_ad_banner.dart';
 import '/core/widgets/full_audio_player.dart';
 import '/core/widgets/full_button.dart';
 import '/core/widgets/full_calendar.dart';
-import '/core/widgets/full_chat.dart';
 import '/core/widgets/full_checkbox_group.dart';
 import '/core/widgets/full_choice_chips.dart';
 import '/core/widgets/full_count_controller.dart';
 import '/core/widgets/full_credit_card_form.dart';
 import '/core/widgets/full_drop_down.dart';
-import '/core/widgets/full_embed.dart';
+import '/core/widgets/full_gen_u_i_chat.dart';
 import '/core/widgets/full_google_map.dart';
+import '/core/widgets/full_mux_broadcast.dart';
 import '/core/widgets/full_pdf_viewer.dart';
 import '/core/widgets/full_place_picker.dart';
 import '/core/widgets/full_radio_button.dart';
@@ -52,8 +52,8 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final Map<String, dynamic> _values = {'59': '', '60': '', '129': false, '167': '', '168': '', '169': true, '170': true, '171': true, '172': true, '173': '', '174': '', '175': 5, '176': 3, '178': 0, '179': '', '183': '', '184': ''};
-  final Map<String, FocusNode> _focus = {'59': FocusNode(), '60': FocusNode(), '167': FocusNode(), '174': FocusNode()};
+  final Map<String, dynamic> _values = {'122': false, '190': '', '191': '', '192': true, '193': true, '194': true, '195': true, '196': '', '197': '', '198': 5, '199': 3, '201': 0, '202': '', '206': '', '207': ''};
+  final Map<String, FocusNode> _focus = {'190': FocusNode(), '197': FocusNode()};
   final Map<String, dynamic> _signatures = {};
   final Map<String, dynamic> _eventSubscriptions = {};
   final Map<String, PageController> _pageControllers = {};
@@ -105,13 +105,21 @@ class _HomePageState extends State<HomePage> {
           centerTitle: false,
           elevation: 2.0,
         ),
-        drawer: Drawer(child: ListView(children: [
+        drawer: Drawer(elevation: 16.0, child: ListView(children: [
           ListTile(title: const Text('HomePage'), onTap: () => context.pushNamed(HomePage.routeName)),
         ])),
-        endDrawer: Drawer(child: ListView(children: [
+        endDrawer: Drawer(elevation: 16.0, child: ListView(children: [
           ListTile(title: const Text('HomePage'), onTap: () => context.pushNamed(HomePage.routeName)),
         ])),
-        floatingActionButton: FloatingActionButton(onPressed: () {}, backgroundColor: context.appColors.primary, child: const Icon(Icons.add)),
+        floatingActionButton: FloatingActionButton(
+          onPressed: () {
+            print('FloatingActionButton pressed ...');
+          },
+          backgroundColor: context.appColors.primary,
+          elevation: 8.0,
+          shape: const CircleBorder(),
+          child: Icon(Icons.add, color: context.appColors.info, size: 24.0),
+        ),
         body: SafeArea(
           top: true,
           child:
@@ -204,15 +212,27 @@ class _HomePageState extends State<HomePage> {
                     ),
                     _buildCarousel(context),
                     Expanded(flex: 1, child:
-                      _buildExpandable(context),
+                      _buildHeaderExpandable(context),
                     ),
-                    const Wrap(spacing: 8.0, runSpacing: 0.0, direction: Axis.horizontal, alignment: WrapAlignment.start, runAlignment: WrapAlignment.start, crossAxisAlignment: WrapCrossAlignment.start, verticalDirection: VerticalDirection.down, clipBehavior: Clip.none,
+                    const Wrap(spacing: 0.0, runSpacing: 0.0, direction: Axis.horizontal, alignment: WrapAlignment.start, runAlignment: WrapAlignment.start, crossAxisAlignment: WrapCrossAlignment.start, verticalDirection: VerticalDirection.down, clipBehavior: Clip.none,
                       children: <Widget>[
                       ],
                     ),
-                    _buildSubmitFormValidation(context),
-                    const Expanded(flex: 1, child:
-                      _StaggeredView(),
+                    Form(
+                      key: _formKeys['67'] ??= GlobalKey<FormState>(),
+                      autovalidateMode: AutovalidateMode.disabled,
+                      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                        ].divide(const SizedBox(height: 12.0)),
+                      ),
+                    ),
+                    Expanded(flex: 1, child:
+                      Builder(builder: (context) {
+                        final children =
+                          [
+                          ];
+                        return MasonryGridView.count(crossAxisCount: 2, mainAxisSpacing: 10.0, crossAxisSpacing: 10.0, shrinkWrap: false, itemCount: children.length, itemBuilder: (context,index) => children[index]);
+                      }),
                     ),
                     _buildFrontFlippableCard(context),
                     Expanded(flex: 1, child:
@@ -225,13 +245,13 @@ class _HomePageState extends State<HomePage> {
                       direction: Axis.vertical,
                       mainAxisSize: MainAxisSize.max,
                       mainAxisAlignment: MainAxisAlignment.start,
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: <Widget>[
                       ],
                     ),
                     const _RichText2(),
                     Container(width: 200.0, height: 200.0, clipBehavior: Clip.antiAlias, decoration: const BoxDecoration(shape: BoxShape.circle),
-                      child: Image.network('https://picsum.photos/seed/119/600', width: double.infinity, height: double.infinity, fit: BoxFit.cover),
+                      child: Image.network('https://picsum.photos/seed/112/600', width: double.infinity, height: double.infinity, fit: BoxFit.cover),
                     ),
                     Icon(Icons.arrow_back, color: context.appColors.primaryText, size: 24.0),
                     const _IconButton2(),
@@ -247,14 +267,15 @@ class _HomePageState extends State<HomePage> {
                     _buildSlidableListTile(context),
                     const FullVideoPlayer(path: 'https://assets.mixkit.co/videos/529/529-720.mp4', isAsset: false, width: null, height: null, aspectRatio: null, autoPlay: false, looping: true, showControls: true, allowFullScreen: true, allowPlaybackSpeedChanging: false),
                     const FullYoutubePlayer(url: 'https://www.youtube.com/watch?v=GpXjU-ieAKU', width: null, height: null, mute: false, showControls: true, showFullScreen: true, strictRelatedVideos: true),
-                    FullCalendar(rangeSelection: false, weekView: false, startOnMonday: false, rowHeight: 40.0, showHeader: true, monthsShown: 1, cellRadius: 8.0, showOutsideDays: true, fixedWeeks: false, showNavigation: true, showWeekNumbers: false, bookedDates: const [], titleStyle: context.appTextStyles.titleMedium, dayOfWeekStyle: context.appTextStyles.labelMedium, dateStyle: context.appTextStyles.bodyMedium, selectedDateStyle: context.appTextStyles.titleSmall.override(color: Colors.white), todayDateStyle: context.appTextStyles.bodyMedium, bookedDateStyle: context.appTextStyles.bodyMedium, inactiveDateStyle: context.appTextStyles.bodyMedium, color: context.appColors.primary, iconColor: context.appColors.secondaryText, onChange: (range) => safeSetState(() { _values['128'] = range; })),
+                    FullCalendar(rangeSelection: false, weekView: false, startOnMonday: false, rowHeight: 40.0, showHeader: true, monthsShown: 1, cellRadius: 8.0, showOutsideDays: true, fixedWeeks: false, showNavigation: true, showWeekNumbers: false, bookedDates: const [], titleStyle: context.appTextStyles.titleLarge, dayOfWeekStyle: context.appTextStyles.labelMedium, dateStyle: context.appTextStyles.bodyMedium, selectedDateStyle: context.appTextStyles.bodyLarge.override(color: Colors.white), todayDateStyle: context.appTextStyles.bodyMedium, bookedDateStyle: context.appTextStyles.bodyMedium, inactiveDateStyle: context.appTextStyles.bodyMedium, color: context.appColors.primary, iconColor: context.appColors.secondaryText, onChange: (range) => safeSetState(() { _values['121'] = range; })),
                     IconButton(
                       onPressed: () async {
-                        safeSetState(() { _values['129'] = !(_values['129'] as bool? ?? false); });
+                        safeSetState(() { _values['122'] = !(_values['122'] as bool? ?? false); });
                       },
-                      icon: (_values['129'] as bool? ?? false) ? Icon(Icons.check_box, color: context.appColors.primary, size: 24.0) : Icon(Icons.check_box_outline_blank, color: context.appColors.secondaryText, size: 24.0),
+                      icon: (_values['122'] as bool? ?? false) ? Icon(Icons.check_box, color: context.appColors.primary, size: 24.0) : Icon(Icons.check_box_outline_blank, color: context.appColors.secondaryText, size: 24.0),
+                      style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                     ),
-                    FullAudioPlayer(url: 'https://filesamples.com/samples/audio/mp3/sample3.mp3', isAsset: false, title: '', titleStyle: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText), elevation: 0.0, durationTextStyle: context.appTextStyles.labelMedium, fillColor: context.appColors.secondaryBackground, playbackButtonColor: context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate),
+                    FullAudioPlayer(url: 'https://filesamples.com/samples/audio/mp3/sample3.mp3', isAsset: false, title: 'Title', titleStyle: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText), elevation: 0.0, durationTextStyle: context.appTextStyles.labelMedium, fillColor: context.appColors.secondaryBackground, playbackButtonColor: context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate),
                     const FullWebView(url: 'https://flutter.dev', html: null, width: null, height: 500.0, verticalScroll: false, horizontalScroll: false),
                     ClipRRect(borderRadius: BorderRadius.circular(0.0), child: Image.network('https://api.mapbox.com/styles/v1/mapbox/light-v11/static/-79.891704,9.341465,12,0,0/300x300@2x?access_token=', width: 300.0, height: 300.0, fit: BoxFit.cover)),
                     const Expanded(flex: 1, child:
@@ -262,7 +283,7 @@ class _HomePageState extends State<HomePage> {
                     ),
                     const FullAdBanner(width: double.infinity, height: 50.0, showsTestAd: true),
                     Lottie.network('https://lottie.host/2498d03a-d775-4d85-8b19-bba628542fe7/Tp1aSFKrW9.json', width: 200.0, height: 200.0, fit: BoxFit.contain, animate: true),
-                    ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 4.0, sigmaY: 4.0),
+                    ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 2.0, sigmaY: 2.0),
                       child:
                         const SizedBox(),
                     ),
@@ -280,15 +301,15 @@ class _HomePageState extends State<HomePage> {
                       child:
                         const SizedBox(),
                     ),
-                    ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/141/600', width: 300.0, height: 300.0, fit: BoxFit.cover)),
-                    SizedBox(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.cover, controllers: _riveControllers['143'] ??= [OneShotAnimation('Main Loop', autoplay: true)])),
+                    ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/134/600', width: 300.0, height: 300.0, fit: BoxFit.cover)),
+                    SizedBox(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.cover, controllers: _riveControllers['136'] ??= [OneShotAnimation('Main Loop', autoplay: true)])),
                     const FullPdfViewer(path: 'http://www.pdf995.com/samples/pdf.pdf', isAsset: false, width: null, height: 300.0, horizontal: false),
                     CircularPercentIndicator(percent: 0.50, radius: 60.0, lineWidth: 12.0, animation: true, animateFromLastPercent: true, center: Text('50%', style: context.appTextStyles.headlineSmall), progressColor: context.appColors.primary, backgroundColor: context.appColors.accent4),
-                    Container(width: 200.0, height: 40.0, padding: const EdgeInsets.symmetric(horizontal: 12.0), decoration: BoxDecoration(color: context.appColors.secondaryBackground, borderRadius: BorderRadius.circular(8.0), border: Border.all(color: const Color(0x00000000))), child: DropdownButtonHideUnderline(child: DropdownButton<String>(isExpanded: true, style: context.appTextStyles.bodyMedium, value: AppLanguage.resolveCode(Localizations.localeOf(context)), onChanged: (v) { if (v != null) setAppLanguage(context, v); }, items: AppLanguage.supportedLocales.map((locale) => DropdownMenuItem(value: locale.toString(), child: Text(languageName(locale)))).toList()))),
+                    Container(width: 200.0, height: 40.0, padding: const EdgeInsets.symmetric(horizontal: 12.0), decoration: BoxDecoration(color: context.appColors.secondaryBackground, borderRadius: BorderRadius.circular(8.0), border: Border.all(color: const Color(0x00000000))), child: DropdownButtonHideUnderline(child: DropdownButton<String>(isExpanded: true, icon: Icon(Icons.keyboard_arrow_down_rounded, color: context.appColors.secondaryText), style: context.appTextStyles.bodyMedium, value: AppLanguage.resolveCode(Localizations.localeOf(context)), onChanged: (v) { if (v != null) setAppLanguage(context, v); }, items: AppLanguage.supportedLocales.map((locale) => DropdownMenuItem(value: locale.toString(), child: Text(languageName(locale)))).toList()))),
                     badges.Badge(badgeContent: Text('1', style: context.appTextStyles.titleSmall.override(color: const Color(0xFFFFFFFF))), showBadge: true, shape: badges.BadgeShape.circle, badgeColor: context.appColors.primary, elevation: 4.0, padding: const EdgeInsets.all(8.0), position: badges.BadgePosition.topEnd(), animationType: badges.BadgeAnimationType.scale, toAnimate: true),
-                    Container(width: 370.0, height: 230.0, color: null, child: LineChart(LineChartData(lineTouchData: const LineTouchData(enabled: false), backgroundColor: context.appColors.secondaryBackground, gridData: const FlGridData(show: false), borderData: FlBorderData(show: false), titlesData: const FlTitlesData(show: false), lineBarsData: [LineChartBarData(spots: const [FlSpot(0, 4.00), FlSpot(1, 7.00), FlSpot(2, 3.00), FlSpot(3, 8.00), FlSpot(4, 6.00), FlSpot(5, 9.00)], isCurved: true, preventCurveOverShooting: false, color: context.appColors.primary, barWidth: 2.0, dashArray: null, dotData: const FlDotData(show: false), belowBarData: BarAreaData(show: true, color: context.appColors.accent1))]))),
-                    const FullEmbed(kind: 'Live broadcast', url: '', height: 200.0),
-                    FullTimer(initialTime: 60000, style: context.appTextStyles.headlineSmall.override(color: context.appColors.primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000, controller: _timerControllers['150'] ??= FullTimerController()),
+                    Container(width: 370.0, height: 230.0, color: null, child: LineChart(LineChartData(lineTouchData: const LineTouchData(enabled: false), backgroundColor: context.appColors.secondaryBackground, gridData: const FlGridData(show: false), borderData: FlBorderData(show: false), titlesData: const FlTitlesData(show: false), lineBarsData: [LineChartBarData(spots: const [FlSpot(0, 2.00), FlSpot(1, 3.60), FlSpot(2, 0.00), FlSpot(3, 4.10), FlSpot(4, 6.10), FlSpot(5, 6.60), FlSpot(6, 9.20), FlSpot(7, 10.00), FlSpot(8, 7.10), FlSpot(9, 3.40)], isCurved: true, preventCurveOverShooting: false, color: context.appColors.primary, barWidth: 2.0, dashArray: null, dotData: const FlDotData(show: false), belowBarData: BarAreaData(show: true, color: context.appColors.accent1))]))),
+                    FullMuxBroadcast(startColor: context.appColors.primary),
+                    FullTimer(initialTime: 60000, style: context.appTextStyles.headlineSmall.override(color: context.appColors.primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000, controller: _timerControllers['143'] ??= FullTimerController()),
                     const MouseRegion(cursor: MouseCursor.defer, opaque: false,
                       child:
                         SizedBox(),
@@ -300,54 +321,54 @@ class _HomePageState extends State<HomePage> {
                       Container(),
                     ][0],
                     const _HeaderStickyHeader(),
-                    const Expanded(flex: 1, child:
+                    Expanded(flex: 1, child:
                       MarkdownBody(data: '# Header 1\n## Header 2\n### Header 3\n\n*This text will be italic*\n\n**This text will be bold**', selectable: true, styleSheet: MarkdownStyleSheet.fromTheme(ThemeData(useMaterial3: false, brightness: Theme.of(context).brightness))),
                     ),
                     const Draggable<String>(data: '',
                       feedback: SizedBox(),
                       child: SizedBox(),
                     ),
-                    DragTarget<Object>(
+                    DragTarget<String>(
                       onAcceptWithDetails: (details) {},
                       builder: (context, candidates, rejected) =>
                         Container(height: 100.0, decoration: BoxDecoration(border: Border.all(color: context.appColors.primary), borderRadius: BorderRadius.circular(12.0))),
                     ),
-                    FullChat(ai: true, hintText: 'Ask me anything...', bubbleColor: context.appColors.primary, height: 420.0),
+                    const FullGenUIChat(),
                     _buildTextField(context),
                     _buildDropDown2(context),
-                    Checkbox(value: (_values['169'] as bool? ?? true), onChanged: (v) async {
-    safeSetState(() { _values['169'] = v; });
+                    Checkbox(value: (_values['192'] as bool? ?? true), onChanged: (v) async {
+    safeSetState(() { _values['192'] = v; });
     }, activeColor: context.appColors.primary, checkColor: context.appColors.info, side: BorderSide(width: 2, color: context.appColors.alternate), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4.0)), visualDensity: VisualDensity.compact, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
                     _buildCheckboxListTile2(context),
-                    Switch.adaptive(value: (_values['171'] as bool? ?? true), onChanged: (v) async {
-    safeSetState(() { _values['171'] = v; });
+                    Switch.adaptive(value: (_values['194'] as bool? ?? true), onChanged: (v) async {
+    safeSetState(() { _values['194'] = v; });
     }, activeThumbColor: Theme.of(context).platform == TargetPlatform.iOS || Theme.of(context).platform == TargetPlatform.macOS ? null : context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate, inactiveThumbColor: context.appColors.secondaryBackground),
                     _buildSwitchListTile2(context),
                     FullRadioButton(options: ['Option 1', 'Option 2', 'Option 3'].toList(), onChanged: (val) async {
-    safeSetState(() { _values['173'] = val; });
-    }, radioButtonColor: context.appColors.primary, direction: Axis.vertical, initialValue: 'Option 1', textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primary), selectedTextStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText), inactiveRadioButtonColor: context.appColors.secondaryText, optionHeight: 32.0, margin: const EdgeInsets.all(0.0), alignment: WrapAlignment.start, buttonOnRight: false,),
+    safeSetState(() { _values['196'] = val; });
+    }, radioButtonColor: context.appColors.primary, direction: Axis.vertical, initialValue: 'Option 1', textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText), selectedTextStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText), inactiveRadioButtonColor: context.appColors.secondaryText, optionHeight: 32.0, margin: const EdgeInsets.all(0.0), alignment: WrapAlignment.start, buttonOnRight: false,),
                     _buildPinCode(context),
-                    Slider(min: 0.0, max: 10.0, value: ((_values['175'] as num?)?.toDouble() ?? 5), activeColor: context.appColors.primary, inactiveColor: context.appColors.alternate, onChanged: (v) => safeSetState(() { _values['175'] = double.parse(v.toStringAsFixed(2)); })),
+                    Slider(min: 0.0, max: 10.0, value: ((_values['198'] as num?)?.toDouble() ?? 5), activeColor: context.appColors.primary, inactiveColor: context.appColors.alternate, onChanged: (v) => safeSetState(() { _values['198'] = double.parse(v.toStringAsFixed(2)); })),
                     RatingBar.builder(onRatingUpdate: (v) async {
-    safeSetState(() { _values['176'] = v; });
-    }, itemBuilder: (context, index) => Icon(Icons.star_rounded, color: context.appColors.primary), direction: Axis.horizontal, initialRating: ((_values['176'] as num?)?.toDouble() ?? 3), unratedColor: context.appColors.accent1, itemCount: 5, itemSize: 24.0, glowColor: context.appColors.primary,),
-                    FullCreditCardForm(obscureNumber: true, obscureCvv: false, spacing: 12.0, textStyle: context.appTextStyles.bodyMedium, borderType: 'Outline', filled: true, fillColor: context.appColors.secondaryBackground, borderWidth: 1.0, borderRadius: 8.0, contentPadding: const EdgeInsets.all(12.0), dense: false),
-                    Container(width: 120.0, height: 40.0, decoration: BoxDecoration(color: context.appColors.secondaryBackground, borderRadius: BorderRadius.circular(8.0), border: Border.all(color: context.appColors.alternate, width: 2.0)), child:
-                      FullCountController(count: (_values['178'] as int?) ?? 0, updateCount: (c) async {
-    safeSetState(() { _values['178'] = c; });
-    }, stepSize: 1, decrementIcon: Icons.remove_rounded, incrementIcon: Icons.add_rounded, iconSize: 24.0, decrementColor: context.appColors.secondaryText, incrementColor: context.appColors.primary, disabledColor: context.appColors.alternate, textStyle: context.appTextStyles.titleLarge.override(color: context.appColors.primary, fontWeight: FontWeight.w600), contentPadding: const EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0)),
+    safeSetState(() { _values['199'] = v; });
+    }, itemBuilder: (context, index) => Icon(Icons.star_rounded, color: context.appColors.primary), direction: Axis.horizontal, initialRating: ((_values['199'] as num?)?.toDouble() ?? 3), unratedColor: context.appColors.accent1, itemCount: 5, itemSize: 24.0, glowColor: context.appColors.primary,),
+                    FullCreditCardForm(obscureNumber: true, obscureCvv: false, spacing: 12.0, textStyle: context.appTextStyles.bodyMedium, borderType: 'Outline', filled: true, fillColor: context.appColors.secondaryBackground, borderRadius: 8.0, dense: false),
+                    Container(width: 120.0, height: 40.0, decoration: BoxDecoration(color: context.appColors.secondaryBackground, borderRadius: BorderRadius.circular(8.0), border: Border.all(color: Colors.transparent, width: 0.0)), child:
+                      FullCountController(count: (_values['201'] as int?) ?? 0, updateCount: (c) async {
+    safeSetState(() { _values['201'] = c; });
+    }, stepSize: 1, decrementIcon: Icons.remove_rounded, incrementIcon: Icons.add_rounded, iconSize: 24.0, decrementColor: context.appColors.secondaryText, incrementColor: context.appColors.primary, disabledColor: context.appColors.alternate, textStyle: context.appTextStyles.titleLarge.override(fontWeight: FontWeight.w600), contentPadding: const EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0)),
                     ),
                     FullChoiceChips(options: const [FullChipData('Option 1'), FullChipData('Option 2'), FullChipData('Option 3')], onChanged: (val) async {
-    safeSetState(() { _values['179'] = val; });
-    }, chipSpacing: 8.0, rowSpacing: 8.0, multiselect: false, requireSelection: false, initiallySelected: const ['Option 1'], alignment: WrapAlignment.start, selectedChipStyle: FullChipStyle(backgroundColor: context.appColors.primary, elevation: 0.0, borderRadius: BorderRadius.circular(8.0), labelPadding: const EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.info)), unselectedChipStyle: FullChipStyle(backgroundColor: context.appColors.secondaryBackground, elevation: 0.0, borderColor: context.appColors.alternate, borderWidth: 1.0, borderRadius: BorderRadius.circular(8.0), labelPadding: const EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText))),
-                    FullPlacePicker(iOSGoogleMapsApiKey: '', androidGoogleMapsApiKey: '', webGoogleMapsApiKey: '', onSelect: (place) async { safeSetState(() => _values['180'] = place); }, defaultText: 'Select Location', icon: Icon(Icons.place, color: context.appColors.info, size: 16.0), buttonOptions: FullButtonOptions(width: 200.0, height: 40.0, color: context.appColors.primary, textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.info), elevation: 0.0, borderSide: const BorderSide(color: Color(0x00000000), width: 1.0), borderRadius: BorderRadius.circular(8.0), iconPadding: const EdgeInsets.all(0.0))),
-                    FullCheckboxGroup(options: const ['Option 1', 'Option 2', 'Option 3'], initiallySelected: const [], disabled: false, itemPadding: const EdgeInsets.all(0.0), labelPadding: const EdgeInsets.all(0.0), borderRadius: 4.0, textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primary), uncheckedTextStyle: context.appTextStyles.bodyMedium, activeColor: context.appColors.primary, checkboxBorderColor: context.appColors.secondaryText, checkColor: context.appColors.info, onChanged: (vals) => safeSetState(() { _values['181'] = vals; })),
-                    ClipRect(child: Signature(controller: _signatures['182'] ??= SignatureController(penStrokeWidth: 2.0, penColor: context.appColors.primaryText, exportBackgroundColor: const Color(0xFFFFFFFF),), backgroundColor: context.appColors.secondaryBackground, height: 120.0,),),
+    safeSetState(() { _values['202'] = val; });
+    }, chipSpacing: 8.0, rowSpacing: 8.0, multiselect: false, requireSelection: false, initiallySelected: null, alignment: WrapAlignment.start, selectedChipStyle: FullChipStyle(backgroundColor: context.appColors.primary, iconColor: context.appColors.info, iconSize: 16.0, elevation: 0.0, borderRadius: BorderRadius.circular(8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.info)), unselectedChipStyle: FullChipStyle(backgroundColor: context.appColors.secondaryBackground, iconColor: context.appColors.secondaryText, iconSize: 16.0, elevation: 0.0, borderRadius: BorderRadius.circular(8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText))),
+                    FullPlacePicker(iOSGoogleMapsApiKey: '', androidGoogleMapsApiKey: '', webGoogleMapsApiKey: '', onSelect: (place) async { safeSetState(() => _values['203'] = place); }, defaultText: 'Select Location', icon: Icon(Icons.place, color: context.appColors.info, size: 16.0), buttonOptions: FullButtonOptions(width: 200.0, height: 40.0, color: context.appColors.primary, textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.info), elevation: 0.0, borderSide: const BorderSide(color: Color(0x00000000), width: 1.0), borderRadius: BorderRadius.circular(8.0), iconPadding: const EdgeInsets.all(0.0))),
+                    FullCheckboxGroup(options: const ['Option 1', 'Option 2', 'Option 3'], initiallySelected: const [], disabled: false, itemPadding: const EdgeInsets.all(0.0), labelPadding: const EdgeInsets.all(0.0), borderRadius: 4.0, textStyle: context.appTextStyles.bodyMedium, uncheckedTextStyle: context.appTextStyles.bodyMedium, activeColor: context.appColors.primary, checkboxBorderColor: context.appColors.secondaryText, checkColor: context.appColors.info, onChanged: (vals) => safeSetState(() { _values['204'] = vals; })),
+                    ClipRect(child: Signature(controller: _signatures['205'] ??= SignatureController(penStrokeWidth: 2.0, penColor: context.appColors.primaryText, exportBackgroundColor: const Color(0xFFFFFFFF),), backgroundColor: context.appColors.secondaryBackground, height: 120.0,),),
                     _buildDropDown(context),
                     _buildDropDown3(context),
-                    FullCalendar(rangeSelection: true, weekView: false, startOnMonday: false, rowHeight: 40.0, showHeader: true, monthsShown: 2, cellRadius: 8.0, showOutsideDays: true, fixedWeeks: true, showNavigation: true, showWeekNumbers: false, bookedDates: const [], titleStyle: context.appTextStyles.titleMedium, dayOfWeekStyle: context.appTextStyles.labelMedium, dateStyle: context.appTextStyles.bodyMedium, selectedDateStyle: context.appTextStyles.titleSmall.override(color: Colors.white), todayDateStyle: context.appTextStyles.bodyMedium, bookedDateStyle: context.appTextStyles.bodyMedium, inactiveDateStyle: context.appTextStyles.bodyMedium, color: context.appColors.primary, iconColor: context.appColors.secondaryText, classic: true, onChange: (range) => safeSetState(() { _values['185'] = range; })),
-                    Container(width: 370.0, height: 230.0, color: null, child: Stack(children: [LineChart(LineChartData(lineTouchData: const LineTouchData(enabled: false), backgroundColor: context.appColors.secondaryBackground, gridData: const FlGridData(show: true), borderData: FlBorderData(show: true), titlesData: FlTitlesData(bottomTitles: AxisTitles(axisNameWidget: Text('Month', style: context.appTextStyles.bodyMedium.override(fontSize: 16.0)), axisNameSize: 28.0, sideTitles: SideTitles(showTitles: true, interval: 10.0, reservedSize: 32.0, getTitlesWidget: (value, meta) => Text(meta.formattedValue, style: context.appTextStyles.bodyMedium.override()))), leftTitles: AxisTitles(axisNameWidget: Text('Sales', style: context.appTextStyles.bodyMedium.override()), axisNameSize: 26.0, sideTitles: SideTitles(showTitles: true, interval: 10.0, reservedSize: 32.0, getTitlesWidget: (value, meta) => Text(meta.formattedValue, style: context.appTextStyles.bodyMedium.override()))), topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)), rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false))), lineBarsData: [LineChartBarData(spots: const [FlSpot(0, 4.00), FlSpot(1, 7.00), FlSpot(2, 3.00), FlSpot(3, 8.00), FlSpot(4, 6.00), FlSpot(5, 9.00)], isCurved: true, preventCurveOverShooting: false, color: context.appColors.primary, barWidth: 2.0, dashArray: null, dotData: const FlDotData(show: false), belowBarData: BarAreaData(show: true, color: context.appColors.accent1))])), Align(alignment: const AlignmentDirectional(1.0, -1.0), child: Container(padding: const EdgeInsets.all(5.0), decoration: BoxDecoration(border: Border.all(color: Colors.black, width: 1.0)), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 10.0, height: 10.0, color: context.appColors.primary), const Padding(padding: EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('2026'))])])))])),
-                    Container(width: 370.0, height: 230.0, color: null, child: Stack(children: [BarChart(BarChartData(barTouchData: const BarTouchData(enabled: false), backgroundColor: context.appColors.secondaryBackground, gridData: const FlGridData(show: false), borderData: FlBorderData(show: false), titlesData: const FlTitlesData(show: false), barGroups: [BarChartGroupData(x: 0, barRods: [BarChartRodData(toY: 4.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 1, barRods: [BarChartRodData(toY: 7.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 2, barRods: [BarChartRodData(toY: 3.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 3, barRods: [BarChartRodData(toY: 8.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 4, barRods: [BarChartRodData(toY: 6.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 5, barRods: [BarChartRodData(toY: 9.00, color: context.appColors.primary, width: 12.0)])])), Align(alignment: const AlignmentDirectional(1.0, -1.0), child: Container(padding: const EdgeInsets.all(5.0), decoration: BoxDecoration(border: Border.all(color: Colors.black, width: 1.0)), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 10.0, height: 10.0, color: context.appColors.primary), const Padding(padding: EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('Bars'))])])))])),
+                    FullCalendar(rangeSelection: true, weekView: false, startOnMonday: false, rowHeight: 40.0, showHeader: true, monthsShown: 2, cellRadius: 8.0, showOutsideDays: true, fixedWeeks: true, showNavigation: true, showWeekNumbers: false, bookedDates: const [], titleStyle: context.appTextStyles.titleLarge, dayOfWeekStyle: context.appTextStyles.labelMedium, dateStyle: context.appTextStyles.bodyMedium, selectedDateStyle: context.appTextStyles.bodyLarge.override(color: Colors.white), todayDateStyle: context.appTextStyles.bodyMedium, bookedDateStyle: context.appTextStyles.bodyMedium, inactiveDateStyle: context.appTextStyles.bodyMedium, color: context.appColors.primary, iconColor: context.appColors.secondaryText, classic: true, onChange: (range) => safeSetState(() { _values['208'] = range; })),
+                    Container(width: 370.0, height: 230.0, color: null, child: Stack(children: [LineChart(LineChartData(lineTouchData: const LineTouchData(enabled: false), backgroundColor: context.appColors.secondaryBackground, gridData: const FlGridData(show: true), borderData: FlBorderData(show: true, border: Border.all(color: context.appColors.secondaryText, width: 1.0)), titlesData: FlTitlesData(bottomTitles: AxisTitles(axisNameWidget: Text('Month', style: context.appTextStyles.bodyMedium.override(fontSize: 16.0)), axisNameSize: 28.0, sideTitles: SideTitles(showTitles: true, interval: 10.0, reservedSize: 32.0, getTitlesWidget: (value, meta) => Text(meta.formattedValue, style: context.appTextStyles.bodyMedium.override()))), leftTitles: AxisTitles(axisNameWidget: Text('Sales', style: context.appTextStyles.bodyMedium.override()), axisNameSize: 26.0, sideTitles: SideTitles(showTitles: true, interval: 10.0, reservedSize: 32.0, getTitlesWidget: (value, meta) => Text(meta.formattedValue, style: context.appTextStyles.bodyMedium.override()))), topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)), rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false))), lineBarsData: [LineChartBarData(spots: const [FlSpot(0, 2.00), FlSpot(1, 3.60), FlSpot(2, 0.00), FlSpot(3, 4.10), FlSpot(4, 6.10), FlSpot(5, 6.60), FlSpot(6, 9.20), FlSpot(7, 10.00), FlSpot(8, 7.10), FlSpot(9, 3.40)], isCurved: true, preventCurveOverShooting: false, color: context.appColors.primary, barWidth: 2.0, dashArray: null, dotData: const FlDotData(show: false), belowBarData: BarAreaData(show: true, color: context.appColors.accent1))])), Align(alignment: const AlignmentDirectional(1.0, 1.0), child: Container(width: 100.0, height: 50.0, padding: const EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 5.0, 0.0), decoration: BoxDecoration(borderRadius: BorderRadius.circular(0.0), border: Border.all(color: const Color(0xFF000000), width: 1.0)), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 10.0, height: 10.0, color: context.appColors.primary), Padding(padding: const EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('2026', style: context.appTextStyles.bodyMedium))])])))])),
+                    Container(width: 370.0, height: 230.0, color: null, child: Stack(children: [BarChart(BarChartData(barTouchData: const BarTouchData(enabled: false), backgroundColor: context.appColors.secondaryBackground, gridData: const FlGridData(show: false), borderData: FlBorderData(show: false), titlesData: const FlTitlesData(show: false), barGroups: [BarChartGroupData(x: 0, barRods: [BarChartRodData(toY: 2.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 1, barRods: [BarChartRodData(toY: 3.60, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 2, barRods: [BarChartRodData(toY: 0.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 3, barRods: [BarChartRodData(toY: 4.10, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 4, barRods: [BarChartRodData(toY: 6.10, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 5, barRods: [BarChartRodData(toY: 6.60, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 6, barRods: [BarChartRodData(toY: 9.20, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 7, barRods: [BarChartRodData(toY: 10.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 8, barRods: [BarChartRodData(toY: 7.10, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 9, barRods: [BarChartRodData(toY: 3.40, color: context.appColors.primary, width: 12.0)])])), Align(alignment: const AlignmentDirectional(1.0, 1.0), child: Container(width: 100.0, height: 50.0, padding: const EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 5.0, 0.0), decoration: BoxDecoration(borderRadius: BorderRadius.circular(0.0), border: Border.all(color: const Color(0xFF000000), width: 1.0)), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 10.0, height: 10.0, color: context.appColors.primary), Padding(padding: const EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('Bars', style: context.appTextStyles.bodyMedium))])])))])),
                     _buildButtonButton(context),
                   ],
                 );
@@ -451,94 +472,56 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildExpandable(BuildContext context) {
-    return ExpandableNotifier(
-      controller: _expandableControllers['57'] ??= ExpandableController(initialExpanded: false),
-      child: ExpandablePanel(
-        header: Text('Expandable header', style: context.appTextStyles.titleMedium),
-        collapsed: Container(),
-        expanded: const Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-          ],
-        ),
-        theme: const ExpandableThemeData(
-          tapHeaderToExpand: true,
-          tapBodyToExpand: false,
-          tapBodyToCollapse: false,
-          headerAlignment: ExpandablePanelHeaderAlignment.center,
-          hasIcon: true,
-          expandIcon: Icons.expand_more,
-          collapseIcon: Icons.expand_less,
+  Widget _buildHeaderExpandable(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      height: 200.0,
+      child: ExpandableNotifier(
+        controller: _expandableControllers['65'] ??= ExpandableController(initialExpanded: false),
+        child: ExpandablePanel(
+          header:
+            Text('Header',
+              style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText),
+            ),
+          collapsed:
+            Column(
+              mainAxisSize: MainAxisSize.max,
+              mainAxisAlignment: MainAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text('Collapsed body text',
+                  style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),
+                ),
+              ],
+            ),
+          expanded:
+            Column(
+              mainAxisSize: MainAxisSize.max,
+              mainAxisAlignment: MainAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text('Expanded body text',
+                  style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),
+                ),
+              ],
+            ),
+          theme: const ExpandableThemeData(
+            tapHeaderToExpand: true,
+            tapBodyToExpand: false,
+            tapBodyToCollapse: false,
+            headerAlignment: ExpandablePanelHeaderAlignment.center,
+            hasIcon: true,
+          ),
         ),
       ),
     );
-  }
-
-  Widget _buildSubmitFormValidation(BuildContext context) {
-    return Form(
-                      key: _formKeys['62'] ??= GlobalKey<FormState>(),
-                      autovalidateMode: AutovalidateMode.disabled,
-                      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          TextFormField(
-                            key: ValueKey('59-${_values['59#'] ?? 0}'),
-                            initialValue: (_values['59'] ?? '').toString(),
-                            focusNode: _focus['59'],
-                            onChanged: (v) async {
-    safeSetState(() { _values['59'] = v; });
-    },
-                            obscureText: false,
-                            decoration: InputDecoration(
-                              labelText: 'Name',
-                              labelStyle: context.appTextStyles.labelMedium,
-                              enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                              focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                              filled: true,
-                              fillColor: context.appColors.secondaryBackground,
-                            ),
-                            style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
-                          ),
-                          TextFormField(
-                            key: ValueKey('60-${_values['60#'] ?? 0}'),
-                            initialValue: (_values['60'] ?? '').toString(),
-                            focusNode: _focus['60'],
-                            onChanged: (v) async {
-    safeSetState(() { _values['60'] = v; });
-    },
-                            obscureText: false,
-                            decoration: InputDecoration(
-                              labelText: 'Email',
-                              labelStyle: context.appTextStyles.labelMedium,
-                              enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                              focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                              filled: true,
-                              fillColor: context.appColors.secondaryBackground,
-                            ),
-                            style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
-                          ),
-                          SizedBox(width: double.infinity, height: 40.0, child: ElevatedButton(
-                            onPressed: () async {
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: context.appColors.primary,
-                              foregroundColor: const Color(0xFFFFFFFF),
-                              elevation: 0.0,
-                              padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
-                            ),
-                            child: Text('Submit', style: context.appTextStyles.titleSmall.override(color: const Color(0xFFFFFFFF))),
-                          )),
-                        ].divide(const SizedBox(height: 12.0)),
-                      ),
-                    );
   }
 
   Widget _buildFrontFlippableCard(BuildContext context) {
     return SizedBox(
       width: 100.0,
       height: 100.0,
-      child: FlipCard(flipOnTouch: true, direction: FlipDirection.HORIZONTAL, speed: 400, controller: _flipCardControllers['86'] ??= FlipCardController(),
+      child: FlipCard(flipOnTouch: true, direction: FlipDirection.HORIZONTAL, speed: 400, controller: _flipCardControllers['75'] ??= FlipCardController(),
         front:
           [
             Container(
@@ -576,51 +559,35 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildSwipeableStack(BuildContext context) {
-    return FullSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _swipeableStackControllers['99'] ??= FullSwipeableStackController(), children:
+    return FullSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _swipeableStackControllers['92'] ??= FullSwipeableStackController(), children:
       [
-        Card(
-          clipBehavior: Clip.antiAliasWithSaveLayer,
-          color: context.appColors.secondaryBackground,
-          elevation: 4.0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
-          child:
-            ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/90/600',
-              width: double.infinity,
-              height: double.infinity,
-              fit: BoxFit.cover,
-            )),
-        ),
-        Card(
-          clipBehavior: Clip.antiAliasWithSaveLayer,
-          color: context.appColors.secondaryBackground,
-          elevation: 4.0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
-          child:
-            ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/94/600',
-              width: double.infinity,
-              height: double.infinity,
-              fit: BoxFit.cover,
-            )),
-        ),
-        Card(
-          clipBehavior: Clip.antiAliasWithSaveLayer,
-          color: context.appColors.secondaryBackground,
-          elevation: 4.0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
-          child:
-            ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/98/600',
-              width: double.infinity,
-              height: double.infinity,
-              fit: BoxFit.cover,
-            )),
-        ),
+        ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/79/600',
+          width: double.infinity,
+          height: double.infinity,
+          fit: BoxFit.cover,
+        )),
+        ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/83/600',
+          width: double.infinity,
+          height: double.infinity,
+          fit: BoxFit.cover,
+        )),
+        ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/87/600',
+          width: double.infinity,
+          height: double.infinity,
+          fit: BoxFit.cover,
+        )),
+        ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/91/600',
+          width: double.infinity,
+          height: double.infinity,
+          fit: BoxFit.cover,
+        )),
       ],
     );
   }
 
   Widget _buildEditHeader1PaginatedDataTable(BuildContext context) {
     return FullDataTable<dynamic>(
-      controller: _dataTableControllers['109'] ??= FullDataTableController<dynamic>(),
+      controller: _dataTableControllers['102'] ??= FullDataTableController<dynamic>(),
       data: List.generate(4, (index) => index),
       columnsBuilder: (onSortChanged) => [
         DataColumn2(
@@ -628,7 +595,7 @@ class _HomePageState extends State<HomePage> {
             softWrap: true,
             child:
               Text('Edit Header 1',
-                style: context.appTextStyles.labelLarge,
+                style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
               ),
           ),
         ),
@@ -637,7 +604,7 @@ class _HomePageState extends State<HomePage> {
             softWrap: true,
             child:
               Text('Edit Header 2',
-                style: context.appTextStyles.labelLarge,
+                style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
               ),
           ),
         ),
@@ -646,7 +613,7 @@ class _HomePageState extends State<HomePage> {
             softWrap: true,
             child:
               Text('Edit Header 3',
-                style: context.appTextStyles.labelLarge,
+                style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
               ),
           ),
         ),
@@ -707,7 +674,7 @@ class _HomePageState extends State<HomePage> {
           tileColor: context.appColors.secondaryBackground,
           dense: false,
           contentPadding: const EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
         ),
       ),
     );
@@ -715,18 +682,17 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildTextField(BuildContext context) {
     return TextFormField(
-                      key: ValueKey('167-${_values['167#'] ?? 0}'),
-                      initialValue: (_values['167'] ?? '').toString(),
-                      focusNode: _focus['167'],
+                      key: ValueKey('190-${_values['190#'] ?? 0}'),
+                      initialValue: (_values['190'] ?? '').toString(),
+                      focusNode: _focus['190'],
                       onChanged: (v) async {
-    safeSetState(() { _values['167'] = v; });
+    safeSetState(() { _values['190'] = v; });
     },
                       obscureText: false,
                       decoration: InputDecoration(
                         labelText: 'Label here...',
-                        labelStyle: context.appTextStyles.labelMedium,
                         enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                        focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                        focusedBorder: OutlineInputBorder(borderSide: const BorderSide(color: Color(0x00000000), width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                         filled: true,
                         fillColor: context.appColors.secondaryBackground,
                       ),
@@ -736,7 +702,7 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildDropDown2(BuildContext context) {
     return SizedBox(width: 200.0, child: DropdownButtonFormField<String>(
-                      hint: const Text('Select...'),
+                      hint: Text('Select...', style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText)),
                       style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                       elevation: 2,
                       icon: Icon(Icons.keyboard_arrow_down_rounded, color: context.appColors.secondaryText, size: 24.0),
@@ -746,7 +712,7 @@ class _HomePageState extends State<HomePage> {
                         DropdownMenuItem(value: 'Option 3', child: Text('Option 3')),
                       ],
                       onChanged: (val) async {
-    safeSetState(() { _values['168'] = val; });
+    safeSetState(() { _values['191'] = val; });
     },
                       decoration: InputDecoration(
                         filled: true,
@@ -761,9 +727,9 @@ class _HomePageState extends State<HomePage> {
   Widget _buildCheckboxListTile2(BuildContext context) {
     return Material(color: Colors.transparent, child:
                     CheckboxListTile(
-                      value: (_values['170'] as bool? ?? true),
+                      value: (_values['193'] as bool? ?? true),
                       onChanged: (v) async {
-    safeSetState(() { _values['170'] = v; });
+    safeSetState(() { _values['193'] = v; });
     },
                       title: Text('Title', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
                       subtitle: Text('Subtitle', style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
@@ -782,9 +748,9 @@ class _HomePageState extends State<HomePage> {
   Widget _buildSwitchListTile2(BuildContext context) {
     return Material(color: Colors.transparent, child:
                     SwitchListTile.adaptive(
-                      value: (_values['172'] as bool? ?? true),
+                      value: (_values['195'] as bool? ?? true),
                       onChanged: (v) async {
-    safeSetState(() { _values['172'] = v; });
+    safeSetState(() { _values['195'] = v; });
     },
                       title: Text('Title', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
                       subtitle: Text('Subtitle', style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
@@ -799,9 +765,9 @@ class _HomePageState extends State<HomePage> {
   Widget _buildPinCode(BuildContext context) {
     return PinCodeTextField(
                       appContext: context,
-                      focusNode: _focus['174'],
+                      focusNode: _focus['197'],
                       length: 6,
-                      textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
+                      textStyle: context.appTextStyles.bodyLarge.override(color: context.appColors.primaryText),
                       keyboardType: TextInputType.number,
                       animationType: AnimationType.slide,
                       obscureText: false,
@@ -816,10 +782,11 @@ class _HomePageState extends State<HomePage> {
                       useHapticFeedback: false,
                       enableActiveFill: false,
                       showCursor: true,
+                      cursorColor: context.appColors.primary,
                       errorTextSpace: 16.0,
                       pinTheme: PinTheme(shape: PinCodeFieldShape.box, fieldHeight: 44.0, fieldWidth: 44.0, borderRadius: BorderRadius.circular(12.0), borderWidth: 2.0, activeColor: context.appColors.primaryText, inactiveColor: context.appColors.alternate, selectedColor: context.appColors.primary),
                       onChanged: (v) async {
-    safeSetState(() { _values['174'] = v; });
+    safeSetState(() { _values['197'] = v; });
     },
                     );
   }
@@ -828,7 +795,7 @@ class _HomePageState extends State<HomePage> {
     return FullDropDown<String>(
                       options: const ['Option 1', 'Option 2', 'Option 3'],
                       onChanged: (val) async {
-    safeSetState(() { _values['183'] = val; });
+    safeSetState(() { _values['206'] = val; });
     },
                       width: 200.0,
                       hintText: 'Select...',
@@ -836,7 +803,7 @@ class _HomePageState extends State<HomePage> {
                       borderColor: context.appColors.alternate,
                       borderRadius: 8.0,
                       multiSelect: true,
-                      onMultiChanged: (vals) => safeSetState(() { _values['183'] = vals; }),
+                      onMultiChanged: (vals) => safeSetState(() { _values['206'] = vals; }),
                       searchable: true, searchHintText: 'Search...',
                       maxHeight: 240.0,
                       elevation: 2.0,
@@ -851,7 +818,7 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildDropDown3(BuildContext context) {
     return SizedBox(width: 200.0, child: DropdownButtonFormField<String>(
-                      hint: const Text('Select...'),
+                      hint: Text('Select...', style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText)),
                       style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                       elevation: 2,
                       icon: Icon(Icons.keyboard_arrow_down_rounded, color: context.appColors.secondaryText, size: 24.0),
@@ -861,7 +828,7 @@ class _HomePageState extends State<HomePage> {
                         DropdownMenuItem(value: 'Option 3', child: Text('Option 3')),
                       ],
                       onChanged: (val) async {
-    safeSetState(() { _values['184'] = val; });
+    safeSetState(() { _values['207'] = val; });
     },
                       decoration: InputDecoration(
                         filled: true,
@@ -930,8 +897,8 @@ class _HomePageState extends State<HomePage> {
         // Page View: no page view selected
         // Carousel: no carousel selected
         // Toggle Expandable: no expandable selected
-        safeSetState(() { _values['59'] = ''; _values['59#'] = ((_values['59#'] as int?) ?? 0) + 1; _values['60'] = ''; _values['60#'] = ((_values['60#'] as int?) ?? 0) + 1; _values['167'] = ''; _values['167#'] = ((_values['167#'] as int?) ?? 0) + 1; _values['174'] = ''; _values['174#'] = ((_values['174#'] as int?) ?? 0) + 1; });
-        safeSetState(() { _values.remove('59'); _values['59#'] = ((_values['59#'] as int?) ?? 0) + 1; _values.remove('60'); _values['60#'] = ((_values['60#'] as int?) ?? 0) + 1; _values.remove('167'); _values['167#'] = ((_values['167#'] as int?) ?? 0) + 1; _values.remove('168'); _values.remove('169'); _values.remove('171'); _values.remove('173'); _values.remove('174'); _values['174#'] = ((_values['174#'] as int?) ?? 0) + 1; _values.remove('175'); _values.remove('176'); _values.remove('178'); _values.remove('179'); _values.remove('181'); _values.remove('183'); _values.remove('184'); });
+        safeSetState(() { _values['190'] = ''; _values['190#'] = ((_values['190#'] as int?) ?? 0) + 1; _values['197'] = ''; _values['197#'] = ((_values['197#'] as int?) ?? 0) + 1; });
+        safeSetState(() { _values.remove('190'); _values['190#'] = ((_values['190#'] as int?) ?? 0) + 1; _values.remove('191'); _values.remove('192'); _values.remove('194'); _values.remove('196'); _values.remove('197'); _values['197#'] = ((_values['197#'] as int?) ?? 0) + 1; _values.remove('198'); _values.remove('199'); _values.remove('201'); _values.remove('202'); _values.remove('204'); _values.remove('206'); _values.remove('207'); });
         // ignore: unused_local_variable
         const formValid = false;
         FocusScope.of(context).unfocus();
@@ -1132,50 +1099,6 @@ class _TabBar2 extends StatelessWidget {
   }
 }
 
-class _StaggeredView extends StatelessWidget {
-  const _StaggeredView();
-
-  @override
-  Widget build(BuildContext context) {
-    return Builder(builder: (context) {
-      final children =
-        [
-          ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/65/600',
-            width: double.infinity,
-            height: 120.0,
-            fit: BoxFit.cover,
-          )),
-          ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/68/600',
-            width: double.infinity,
-            height: 180.0,
-            fit: BoxFit.cover,
-          )),
-          ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/71/600',
-            width: double.infinity,
-            height: 150.0,
-            fit: BoxFit.cover,
-          )),
-          ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/74/600',
-            width: double.infinity,
-            height: 110.0,
-            fit: BoxFit.cover,
-          )),
-          ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/77/600',
-            width: double.infinity,
-            height: 170.0,
-            fit: BoxFit.cover,
-          )),
-          ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/80/600',
-            width: double.infinity,
-            height: 130.0,
-            fit: BoxFit.cover,
-          )),
-        ];
-      return MasonryGridView.count(crossAxisCount: 2, mainAxisSpacing: 10.0, crossAxisSpacing: 10.0, shrinkWrap: false, itemCount: children.length, itemBuilder: (context,index) => children[index]);
-    });
-  }
-}
-
 class _RichText2 extends StatelessWidget {
   const _RichText2();
 
@@ -1292,7 +1215,7 @@ class _HeaderStickyHeader extends StatelessWidget {
             decoration: BoxDecoration(
               color: context.appColors.primaryBackground,
             ),
-            padding: const EdgeInsetsDirectional.fromSTEB(16.0, 10.0, 16.0, 10.0),
+            padding: const EdgeInsetsDirectional.fromSTEB(16.0, 12.0, 16.0, 12.0),
             alignment: const AlignmentDirectional(-1.0, 0.0),
             child:
               Text('Header',
@@ -1300,34 +1223,247 @@ class _HeaderStickyHeader extends StatelessWidget {
               ),
           ),
         ][0],
-      content: Column(mainAxisSize: MainAxisSize.min, children:
+      content: const Column(mainAxisSize: MainAxisSize.min, children:
         [
-          Material(color: Colors.transparent, child: ListTile(
-            title: Text('Item 1', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
-            trailing: Icon(Icons.arrow_forward_ios_rounded, color: context.appColors.secondaryText, size: 24.0),
-            tileColor: context.appColors.secondaryBackground,
-            dense: false,
-            contentPadding: const EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
-          )),
-          Material(color: Colors.transparent, child: ListTile(
-            title: Text('Item 2', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
-            trailing: Icon(Icons.arrow_forward_ios_rounded, color: context.appColors.secondaryText, size: 24.0),
-            tileColor: context.appColors.secondaryBackground,
-            dense: false,
-            contentPadding: const EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
-          )),
-          Material(color: Colors.transparent, child: ListTile(
-            title: Text('Item 3', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
-            trailing: Icon(Icons.arrow_forward_ios_rounded, color: context.appColors.secondaryText, size: 24.0),
-            tileColor: context.appColors.secondaryBackground,
-            dense: false,
-            contentPadding: const EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
-          )),
+          _StickyheaderContent(),
         ],
       ),
+    );
+  }
+}
+
+class _StickyheaderContent extends StatelessWidget {
+  const _StickyheaderContent();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.max,
+      mainAxisAlignment: MainAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        const _AContainer(),
+        const _AContainer2(),
+        const _AContainer3(),
+        const _AContainer4(),
+        Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: context.appColors.secondaryBackground,
+          ),
+          padding: const EdgeInsetsDirectional.fromSTEB(16.0, 12.0, 16.0, 12.0),
+          alignment: const AlignmentDirectional(0.0, 0.0),
+          child:
+            Row(
+              mainAxisSize: MainAxisSize.max,
+              mainAxisAlignment: MainAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: <Widget>[
+                Container(
+                  width: 44.0,
+                  height: 44.0,
+                  decoration: BoxDecoration(
+                    color: context.appColors.primary,
+                    borderRadius: BorderRadius.circular(22.0),
+                  ),
+                  alignment: const AlignmentDirectional(0.0, 0.0),
+                  child:
+                    Text('A',
+                      style: context.appTextStyles.titleLarge.override(color: context.appColors.info),
+                    ),
+                ),
+                Expanded(flex: 1, child:
+                  Padding(padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 0.0, 0.0), child:
+                    Text('List Item',
+                      style: context.appTextStyles.bodyLarge.override(color: context.appColors.primaryText),
+                    ),
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: context.appColors.secondaryText, size: 24.0),
+              ],
+            ),
+        ),
+      ].divide(const SizedBox(height: 4.0)),
+    );
+  }
+}
+
+class _AContainer extends StatelessWidget {
+  const _AContainer();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: context.appColors.secondaryBackground,
+      ),
+      padding: const EdgeInsetsDirectional.fromSTEB(16.0, 12.0, 16.0, 12.0),
+      alignment: const AlignmentDirectional(0.0, 0.0),
+      child:
+        Row(
+          mainAxisSize: MainAxisSize.max,
+          mainAxisAlignment: MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: <Widget>[
+            Container(
+              width: 44.0,
+              height: 44.0,
+              decoration: BoxDecoration(
+                color: context.appColors.primary,
+                borderRadius: BorderRadius.circular(22.0),
+              ),
+              alignment: const AlignmentDirectional(0.0, 0.0),
+              child:
+                Text('A',
+                  style: context.appTextStyles.titleLarge.override(color: context.appColors.info),
+                ),
+            ),
+            Expanded(flex: 1, child:
+              Padding(padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 0.0, 0.0), child:
+                Text('List Item',
+                  style: context.appTextStyles.bodyLarge.override(color: context.appColors.primaryText),
+                ),
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: context.appColors.secondaryText, size: 24.0),
+          ],
+        ),
+    );
+  }
+}
+
+class _AContainer2 extends StatelessWidget {
+  const _AContainer2();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: context.appColors.secondaryBackground,
+      ),
+      padding: const EdgeInsetsDirectional.fromSTEB(16.0, 12.0, 16.0, 12.0),
+      alignment: const AlignmentDirectional(0.0, 0.0),
+      child:
+        Row(
+          mainAxisSize: MainAxisSize.max,
+          mainAxisAlignment: MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: <Widget>[
+            Container(
+              width: 44.0,
+              height: 44.0,
+              decoration: BoxDecoration(
+                color: context.appColors.primary,
+                borderRadius: BorderRadius.circular(22.0),
+              ),
+              alignment: const AlignmentDirectional(0.0, 0.0),
+              child:
+                Text('A',
+                  style: context.appTextStyles.titleLarge.override(color: context.appColors.info),
+                ),
+            ),
+            Expanded(flex: 1, child:
+              Padding(padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 0.0, 0.0), child:
+                Text('List Item',
+                  style: context.appTextStyles.bodyLarge.override(color: context.appColors.primaryText),
+                ),
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: context.appColors.secondaryText, size: 24.0),
+          ],
+        ),
+    );
+  }
+}
+
+class _AContainer3 extends StatelessWidget {
+  const _AContainer3();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: context.appColors.secondaryBackground,
+      ),
+      padding: const EdgeInsetsDirectional.fromSTEB(16.0, 12.0, 16.0, 12.0),
+      alignment: const AlignmentDirectional(0.0, 0.0),
+      child:
+        Row(
+          mainAxisSize: MainAxisSize.max,
+          mainAxisAlignment: MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: <Widget>[
+            Container(
+              width: 44.0,
+              height: 44.0,
+              decoration: BoxDecoration(
+                color: context.appColors.primary,
+                borderRadius: BorderRadius.circular(22.0),
+              ),
+              alignment: const AlignmentDirectional(0.0, 0.0),
+              child:
+                Text('A',
+                  style: context.appTextStyles.titleLarge.override(color: context.appColors.info),
+                ),
+            ),
+            Expanded(flex: 1, child:
+              Padding(padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 0.0, 0.0), child:
+                Text('List Item',
+                  style: context.appTextStyles.bodyLarge.override(color: context.appColors.primaryText),
+                ),
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: context.appColors.secondaryText, size: 24.0),
+          ],
+        ),
+    );
+  }
+}
+
+class _AContainer4 extends StatelessWidget {
+  const _AContainer4();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: context.appColors.secondaryBackground,
+      ),
+      padding: const EdgeInsetsDirectional.fromSTEB(16.0, 12.0, 16.0, 12.0),
+      alignment: const AlignmentDirectional(0.0, 0.0),
+      child:
+        Row(
+          mainAxisSize: MainAxisSize.max,
+          mainAxisAlignment: MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: <Widget>[
+            Container(
+              width: 44.0,
+              height: 44.0,
+              decoration: BoxDecoration(
+                color: context.appColors.primary,
+                borderRadius: BorderRadius.circular(22.0),
+              ),
+              alignment: const AlignmentDirectional(0.0, 0.0),
+              child:
+                Text('A',
+                  style: context.appTextStyles.titleLarge.override(color: context.appColors.info),
+                ),
+            ),
+            Expanded(flex: 1, child:
+              Padding(padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 0.0, 0.0), child:
+                Text('List Item',
+                  style: context.appTextStyles.bodyLarge.override(color: context.appColors.primaryText),
+                ),
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: context.appColors.secondaryText, size: 24.0),
+          ],
+        ),
     );
   }
 }
