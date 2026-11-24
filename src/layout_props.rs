@@ -20,6 +20,8 @@ pub const MUTED: Color32 = crate::app_details::MUTED;
 /// A field's edge, a bar's well and its chosen segment (the panel's own fill).
 const EDGE: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
 const WELL: Color32 = Color32::from_rgb(0x23, 0x27, 0x2E);
+/// The darker well of Border Radius' lock and of Border Sides (02-container/03, 06-card/03: #1B1E22).
+const LOCK_WELL: Color32 = Color32::from_rgb(0x1B, 0x1E, 0x22);
 const CHOSEN: Color32 = crate::app_details::PANEL;
 const DARK: Color32 = crate::text_panel::DARK;
 const VARIABLE: Color32 = Color32::from_rgb(0xF0, 0x9A, 0x6A);
@@ -411,11 +413,12 @@ pub fn container(ui: &mut Ui, ctx: &mut PanelCtx) {
     if !circle {
         // Border Sides: top, right, bottom, left, each on or off.
         label_at(ui, x, top + 413.0, "Border Sides", MUTED);
-        let sides = Rect::from_min_max(pos2(at.right() - 136.0, top + 404.0), pos2(at.right(), top + 434.0));
-        ui.painter().rect_filled(sides, 8, WELL);
+        // A #1B1E22 well 136 × 32, its cells 30 wide, 4 apart (02-container/03-panneau-defile).
+        let sides = Rect::from_min_max(pos2(at.right() - 137.0, top + 403.0), pos2(at.right() - 1.0, top + 435.0));
+        ui.painter().rect_filled(sides, 8, LOCK_WELL);
         let c = p.container_mut();
         for (i, (glyph, tip_text)) in [('\u{e435}', SIDE_TIPS[0]), ('\u{e431}', SIDE_TIPS[1]), ('\u{e42c}', SIDE_TIPS[2]), ('\u{e12a}', SIDE_TIPS[3])].into_iter().enumerate() {
-            let cell = Rect::from_min_size(pos2(sides.left() + 2.0 + 33.0 * i as f32, sides.top() + 2.0), vec2(33.0, 26.0));
+            let cell = Rect::from_min_size(pos2(sides.left() + 2.0 + 34.0 * i as f32, sides.top() + 2.0), vec2(30.0, 28.0));
             let resp = ui.interact(cell, at.id(("side", i)), Sense::click());
             let on = c.border_sides[i];
             if on { ui.painter().rect_filled(cell, 6, CHOSEN); }
@@ -479,10 +482,11 @@ pub fn radius(ui: &mut Ui, at: At, ink: f32, p: &mut WidgetProps, bindings: &mut
     // The Container opens on its corners, the Card on one radius (06-card/03).
     let mut locked = ui.data(|d| d.get_temp::<bool>(lock_id)).unwrap_or(!container && corners.is_none());
     // Before Copy Style (the Card's, one radius) or the token (06-card/03, 07; 02-container/03).
-    let well = Rect::from_min_size(pos2(x + if locked && !container { 111.0 } else { 134.0 }, ink - 8.0), vec2(80.0, 28.0));
-    ui.painter().rect_filled(well, 8, WELL);
+    // A #1B1E22 well 80 × 24, its cells 36 × 20 (06-card/03: 1411–1490 × 552–575; 02-container/03: from 1433).
+    let well = Rect::from_min_size(pos2(x + if locked && !container { 110.0 } else { 132.0 }, ink - 6.0), vec2(80.0, 24.0));
+    ui.painter().rect_filled(well, 7, LOCK_WELL);
     for (i, (glyph, tip_text, value)) in [(icon::LOCK_OPEN, "Independent Radius", false), (icon::LOCK, "Uniform Radius", true)].into_iter().enumerate() {
-        let cell = Rect::from_min_size(pos2(well.left() + 2.0 + 38.0 * i as f32, well.top() + 2.0), vec2(38.0, 24.0));
+        let cell = Rect::from_min_size(pos2(well.left() + 2.0 + 40.0 * i as f32, well.top() + 2.0), vec2(36.0, 20.0));
         let resp = ui.interact(cell, at.id(("radius-mode", i)), Sense::click());
         let on = locked == value;
         if on { ui.painter().rect_filled(cell, 6, CHOSEN); }

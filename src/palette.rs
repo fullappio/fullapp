@@ -321,19 +321,25 @@ fn built_in(app: &mut FlowApp, ui: &mut Ui, width: f32, place: Place) {
         scored.into_iter().map(|(_, _, h)| h).collect()
     };
     let mut sections: Vec<(&str, Vec<Hit>)> = vec![];
+    // The Widget Tree's palette lists a VerticalDivider in its section only for a Row; the search's TOP RESULTS still
+    // has it (widgets/flutterflow/11-verticaldivider/00-refus-dans-column: TOP RESULTS alone).
+    let target = ui.ctx().data_mut(|d| d.get_temp::<u64>(egui::Id::new("palette_add_target")));
+    let off_row = place == Place::Popover && target.and_then(|t| app.root().and_then(|r| r.find(t))).is_some_and(|n| n.kind != Kind::Row);
+    let mut listed: Vec<Hit> = vec![];
     for category in PALETTE {
         if category.name == "Form Elements" { sections.push(("Page Elements", ranked(PAGE_TILES.iter().map(|(k, s, l)| Hit::Page(k, s, l)).collect()))); }
-        sections.push((category.name, ranked(category.kinds.iter().map(|k| Hit::Widget(*k)).collect())));
+        listed.extend(category.kinds.iter().map(|k| Hit::Widget(*k)));
+        sections.push((category.name, ranked(category.kinds.iter().filter(|k| !(off_row && **k == Kind::VerticalDivider)).map(|k| Hit::Widget(*k)).collect())));
     }
     let market = if query.is_empty() { vec![] } else { marketplace(&query) };
-    if !query.is_empty() && sections.iter().all(|(_, hits)| hits.is_empty()) && market.is_empty() {
+    if !query.is_empty() && sections.iter().all(|(_, hits)| hits.is_empty()) && ranked(listed.clone()).is_empty() && market.is_empty() {
         no_results(ui, width);
         return;
     }
     if !query.is_empty() {
         // TOP RESULTS: the three best widgets or page elements; they stay in their sections too.
         let mut seen = vec![];
-        let all: Vec<Hit> = sections.iter().flat_map(|(_, h)| h.iter().copied()).filter(|h| { let new = !seen.contains(h); seen.push(*h); new }).collect();
+        let all: Vec<Hit> = sections.iter().flat_map(|(_, h)| h.iter().copied()).chain(ranked(listed.clone())).filter(|h| { let new = !seen.contains(h); seen.push(*h); new }).collect();
         let top: Vec<Hit> = ranked(all).into_iter().take(3).collect();
         if section_title(ui, place, "Top Results", true) { hits_block(app, ui, "Top Results", &top, width, place, &query); }
     }
@@ -342,7 +348,8 @@ fn built_in(app: &mut FlowApp, ui: &mut Ui, width: f32, place: Place) {
         if section_title(ui, place, name, true) { hits_block(app, ui, name, &hits, width, place, &query); }
     }
     if !market.is_empty() && section_title(ui, place, "Marketplace", true) { market_block(app, ui, &market, width); }
-    if !query.is_empty() { request_footer(ui, width, 70.0); }
+    // In the Widget Tree's palette 32 under where another section would start (11-verticaldivider/00, 60-stickyheader/00).
+    if !query.is_empty() { request_footer(ui, width, if place == Place::Popover { 42.0 } else { 70.0 }); }
     // The list ends 56 under the last section (07-palette-defile, 88-vue-liste-defile).
     else { ui.add_space(56.0); }
 }
@@ -384,7 +391,12 @@ fn hit_icon(hit: Hit) -> Option<crate::widget_icons::WidgetIcon> {
 /// palette a click adds it.
 fn tile(app: &mut FlowApp, ui: &mut Ui, section: &str, rect: Rect, hit: Hit, place: Place, query: &str) {
     let response = ui.interact(rect, ui.id().with(("palette_tile", section, hit_key(hit))), Sense::click_and_drag());
-    let hovered = response.hovered() && !ui.input(|i| i.pointer.any_down());
+    // After a refusal the palette is drawn again: no hover until the pointer moves (11-verticaldivider/00).
+    let pointer = ui.input(|i| i.pointer.latest_pos());
+    let refused_at = ui.ctx().data(|d| d.get_temp::<egui::Pos2>(egui::Id::new(REFUSED_AT)));
+    let still = refused_at.is_some() && refused_at == pointer;
+    if refused_at.is_some() && !still { ui.ctx().data_mut(|d| d.remove::<egui::Pos2>(egui::Id::new(REFUSED_AT))); }
+    let hovered = response.hovered() && !ui.input(|i| i.pointer.any_down()) && !still;
     ui.painter().rect(rect, 8, if hovered { TILE_HOVER } else { CARD_FILL }, Stroke::new(1.0, TILE_EDGE), StrokeKind::Inside);
     let ink = if hovered { WHITE } else { INK };
     // The Widget Tree's palette draws its tiles smaller (65-appbar/00: glyph 18 at 23, name at 47).
@@ -393,7 +405,8 @@ fn tile(app: &mut FlowApp, ui: &mut Ui, section: &str, rect: Rect, hit: Hit, pla
     let label = hit.label(place);
     let ellipsis = !matches!(hit, Hit::Page(..)) || place != Place::Popover;
     // A page element's name is not marked by the search (65-appbar/00: « AppBar » plain), its long name only clipped.
-    let marked = if matches!(hit, Hit::Page(..)) { "" } else { query };
+    // Nor a widget's in the Widget Tree's palette (11-verticaldivider/00, 60-stickyheader/00: « VerticalDivider » plain, whole).
+    let marked = if matches!(hit, Hit::Page(..)) || place == Place::Popover { "" } else { query };
     let mut job = name_job(label, marked, name_size, ellipsis.then_some(rect.width() - 4.0), ellipsis);
     if hovered { for s in &mut job.sections { s.format.color = WHITE; } }
     let galley = ui.painter().layout_job(job);
@@ -424,6 +437,9 @@ fn hit_key(hit: Hit) -> String {
     match hit { Hit::Widget(kind) => format!("{kind:?}"), Hit::Page(key, _, _) => key.to_string() }
 }
 
+/// Where the pointer was when the Widget Tree's palette refused a widget (`activate`, `tile`).
+const REFUSED_AT: &str = "palette_refused_at";
+
 /// A drag carries the tile; a click adds it only in the Widget Tree's palette (02-arbre/33), a page element on the page
 /// (a 2nd AppBar refused: 65-appbar/00-refus-appbar-existe).
 fn activate(app: &mut FlowApp, ui: &Ui, response: &egui::Response, hit: Hit) {
@@ -436,8 +452,14 @@ fn activate(app: &mut FlowApp, ui: &Ui, response: &egui::Response, hit: Hit) {
         Hit::Widget(kind) => {
             let index = app.root().and_then(|r| r.find(target)).map(|n| n.children.len()).unwrap_or(0);
             app.add_kind(kind, Some((target, index)));
-            app.collapsed.remove(&target);
-            ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("palette_added"), true));
+            // Refused (« VerticalDivider can only be added to Row »): the page is selected, the palette stays open
+            // on its search (widgets/flutterflow/11-verticaldivider/00-refus-dans-column).
+            if app.selected.is_some() {
+                app.collapsed.remove(&target);
+                ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("palette_added"), true));
+            } else if let Some(at) = ui.input(|i| i.pointer.latest_pos()) {
+                ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(REFUSED_AT), at));
+            }
         }
         Hit::Page(key, _, _) => {
             if let Some(refused) = crate::page_elements::add(app, key) {

@@ -115,12 +115,20 @@ pub(crate) fn padding_bar(ui: &mut Ui, id: egui::Id, row: Rect, left: f32, p: &m
 pub(crate) fn padding_uniform(ui: &mut Ui, id: egui::Id, row: Rect, p: &mut [f32; 4]) {
     {
         let field = Rect::from_min_max(pos2(row.right() - 96.0, row.top()), pos2(row.right(), row.bottom()));
-        let rail = Rect::from_min_max(pos2(row.left() + 2.0, row.center().y - 10.0), pos2(field.left() - 5.0, row.center().y + 10.0));
+        // The rail from 9 in to 19 before the field, 2 high (#2F343B), the part done 4 high (03-column/76-padding-uniforme-16,
+        // widgets/flutterflow/12-tabbar/08: 1310–1462, the knob at 1411 for 16).
+        let track = Rect::from_min_max(pos2(row.left() + 9.0, row.center().y - 1.0), pos2(field.left() - 19.0, row.center().y + 1.0));
         let all = p[0];
-        let mut share = (all / UNIFORM_MAX).clamp(0.0, 1.0) as f64;
-        let before = share;
-        let slider = ui.new_child(egui::UiBuilder::new().max_rect(rail)).scope(|ui| { ui.spacing_mut().slider_width = rail.width(); crate::opacity::rail(ui, &mut share) }).inner;
-        if slider.changed() && share != before { *p = [(share as f32 * UNIFORM_MAX).round(); 4]; }
+        let slider = ui.interact(track.expand2(vec2(8.0, 10.0)), id.with("uniform-slider"), Sense::click_and_drag());
+        if let Some(pos) = slider.interact_pointer_pos().filter(|_| slider.dragged() || slider.clicked()) {
+            let v = (((pos.x - track.left()) / track.width()).clamp(0.0, 1.0) * UNIFORM_MAX).round();
+            if v != all { *p = [v; 4]; }
+        }
+        let knob = track.left() + track.width() * (p[0] / UNIFORM_MAX).clamp(0.0, 1.0);
+        ui.painter().rect_filled(track, 1, Color32::from_rgb(0x2F, 0x34, 0x3B));
+        ui.painter().rect_filled(Rect::from_min_max(pos2(track.left(), track.center().y - 2.0), pos2(knob, track.center().y + 2.0)), 2, ACCENT);
+        ui.painter().circle_filled(pos2(knob, track.center().y), 7.0, Color32::WHITE);
+        slider.widget_info(|| egui::WidgetInfo::slider(true, p[0] as f64, "Uniform Padding"));
         let shown = if all == 0.0 { String::new() } else { number(all) };
         if let (_, Some(text)) = value_field(ui, field, id.with("uniform-field"), &shown, "", true) {
             let v = text.trim().parse::<f32>().ok().filter(|v| v.is_finite()).map(|v| v.clamp(0.0, 999.0)).unwrap_or(0.0);

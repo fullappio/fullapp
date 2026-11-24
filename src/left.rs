@@ -1911,6 +1911,7 @@ fn tree_add_button(app: &mut FlowApp, ui: &mut Ui, painter: &egui::Painter, n: &
 }
 
 const TREE_ADD_POPOVER: &str = "tree_add_popover";
+const TREE_ADD_TARGET: Color32 = Color32::from_rgb(0x21, 0x20, 0x4F);
 
 /// The palette « Add a child to this widget » opens: a card 298 wide right of the Widget Tree, down to the column's
 /// end, its arrow pointing at the tree; Escape or a click outside closes it.
@@ -1988,6 +1989,11 @@ fn tree_node(app: &mut FlowApp, ui: &mut Ui, n: &Node, depth: usize, lines: &[bo
     // A widget the search found: its name in white semibold (captures 28, 30).
     let found = !query.is_empty() && format!("{} {} {} {}", n.kind.label(), n.name, n.props.text(), n.props.label()).to_lowercase().contains(query);
     let color = if found { ROW_SELECTED_TEXT } else { color };
+    // The row the open palette adds to, not selected (a refused widget selected the page): violet, its name grey
+    // (widgets/flutterflow/11-verticaldivider/00-refus-dans-column).
+    if !on && ui.ctx().data_mut(|d| d.get_temp::<u64>(egui::Id::new(TREE_ADD_POPOVER))) == Some(n.id) {
+        ui.painter().with_clip_rect(ui.clip_rect().expand2(vec2(10.0, 0.0))).rect_filled(r.expand2(vec2(10.0, 0.0)), 0, TREE_ADD_TARGET);
+    }
     let painter = tree_row_paint(ui, r, depth, lines, n.kind.icon(), &label, color, instance || found, on, resp.hovered() || app.hovered_tree == Some(n.id), in_selection_group(ui, n.id));
     if hover_drop {
         if insert_inside {
