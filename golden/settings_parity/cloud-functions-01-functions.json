@@ -1,0 +1,97 @@
+[
+ {
+  "capture": "01-functions/01-page",
+  "panel": "cloud-functions",
+  "size": [
+   1500,
+   1346
+  ]
+ },
+ {
+  "capture": "01-functions/02-hover-plus",
+  "panel": "cloud-functions",
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "hover": "x<400:+"
+   }
+  ]
+ },
+ {
+  "capture": "01-functions/03-hover-docs",
+  "panel": "cloud-functions",
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "hover": "x<400:"
+   }
+  ]
+ },
+ {
+  "capture": "01-functions/04-menu",
+  "panel": "cloud-functions",
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "click": "x<400:+"
+   }
+  ]
+ },
+ {
+  "capture": "01-functions/05-hover-firebase",
+  "panel": "cloud-functions",
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "hover_at": [
+     150,
+     150
+    ]
+   }
+  ]
+ },
+ {
+  "capture": "01-functions/06-hover-package",
+  "panel": "cloud-functions",
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "hover_at": [
+     120,
+     180
+    ]
+   }
+  ]
+ },
+ {
+  "capture": "01-functions/07-package-editor",
+  "panel": "cloud-functions",
+  "size": [
+   1500,
+   1346
+  ],
+  "settings": {
+   "cloud.package_json": ""
+  },
+  "steps": [
+   {
+    "click": "package.json"
+   }
+  ]
+ }
+]

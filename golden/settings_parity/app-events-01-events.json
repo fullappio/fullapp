@@ -1,0 +1,5 @@
+[
+  {"capture": "01-events/01-page", "panel": "app-events", "size": [1500, 1346]},
+  {"capture": "01-events/02-hover-plus", "panel": "app-events", "size": [1500, 1346], "steps": [{"hover": "x<400:+"}]},
+  {"capture": "01-events/03-hover-docs", "panel": "app-events", "size": [1500, 1346], "steps": [{"hover": "x<400:\ue05f"}]}
+]

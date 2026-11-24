@@ -29,6 +29,9 @@
 //! label); `"tab"` opens a tab of that panel by its tooltip (`"Actions"`, `"Backend Query"`, `"Generate Dynamic
 //! Children"`, `"Animations"`, `"State Management"`, `"Documentation & Accessibility"`).
 //! `"project": {"add": "Container"}` adds a widget to the open page's Column and selects it (see `add_widgets`).
+//! `"panel": "firestore"`, `"cloud-functions"` or `"app-events"` opens the editor's left panel of that name (the
+//! Firestore collections, the Cloud Functions list, the App Events list), its project emptied as the original's test
+//! project is (see `panel_parity`).
 use crate::app::{FlowApp, LeftTab, View};
 use egui::{pos2, ColorImage, Context, Event, Modifiers, Pos2, TextureId};
 use serde_json::Value;
@@ -50,7 +53,8 @@ pub struct State {
     /// The states file it comes from, without `.json` (`explorer-01-pages`): `--only` matches it too.
     pub file: String,
     pub section: String,
-    /// The editor's left panel the state opens instead of a settings page: `"explorer"` (File Explorer & Widget Tree).
+    /// The editor's left panel the state opens instead of a settings page: `"explorer"` (File Explorer & Widget Tree),
+    /// `"firestore"`, `"cloud-functions"` or `"app-events"`.
     pub panel: Option<String>,
     pub settings: Vec<(String, String)>,
     pub project: serde_json::Map<String, Value>,
@@ -181,13 +185,18 @@ pub fn load(folder: &Path) -> Result<Vec<State>, String> {
             let mut state = parse_state(s).map_err(|e| format!("{}: {e}", file.display()))?;
             state.file = stem.clone();
             if let Some(panel) = &state.panel {
-                if panel != "explorer" { return Err(format!("{}: {}: unknown panel {panel:?}", file.display(), state.capture)); }
+                if !matches!(panel.as_str(), "explorer" | "firestore" | "cloud-functions" | "app-events") {
+                    return Err(format!("{}: {}: unknown panel {panel:?}", file.display(), state.capture));
+                }
             }
             if let Some(tab) = &state.tab {
                 if right_tab(tab).is_none() { return Err(format!("{}: {}: unknown tab {tab:?}", file.display(), state.capture)); }
             }
             if (state.select.is_some() || state.tab.is_some()) && state.panel.is_none() {
                 return Err(format!("{}: {}: \"select\" and \"tab\" need \"panel\"", file.display(), state.capture));
+            }
+            if (state.select.is_some() || state.tab.is_some()) && state.panel.as_deref() != Some("explorer") {
+                return Err(format!("{}: {}: \"select\" and \"tab\" need the explorer", file.display(), state.capture));
             }
             out.push(state);
         }
@@ -454,29 +463,43 @@ fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
         app.projects.push(crate::app::ProjectEntry { path, project });
     }
     app.view = View::Editor;
-    if state.panel.is_some() {
-        // The File Explorer & Widget Tree, on the page the state opens (else the entry page) and its folders folded or
-        // not as the original's.
-        app.left = LeftTab::Pages;
-        if let Some(name) = state.project.get("open").and_then(Value::as_str) {
-            let id = app.project.pages.iter().find(|p| p.name == name).map(|p| p.id).ok_or_else(|| format!("{}: no page {name}", state.capture))?;
-            app.editing = crate::app::Editing::Page(id);
-        }
-        for folder in state.project.get("folders").and_then(Value::as_array).into_iter().flatten() {
-            if let (Some(name), Some(open)) = (folder.get("name").and_then(Value::as_str), folder.get("open").and_then(Value::as_bool)) {
-                crate::left::set_folder_open(&ctx, name, open);
+    match state.panel.as_deref() {
+        Some("explorer") => {
+            // The File Explorer & Widget Tree, on the page the state opens (else the entry page) and its folders folded
+            // or not as the original's.
+            app.left = LeftTab::Pages;
+            if let Some(name) = state.project.get("open").and_then(Value::as_str) {
+                let id = app.project.pages.iter().find(|p| p.name == name).map(|p| p.id).ok_or_else(|| format!("{}: no page {name}", state.capture))?;
+                app.editing = crate::app::Editing::Page(id);
             }
+            for folder in state.project.get("folders").and_then(Value::as_array).into_iter().flatten() {
+                if let (Some(name), Some(open)) = (folder.get("name").and_then(Value::as_str), folder.get("open").and_then(Value::as_bool)) {
+                    crate::left::set_folder_open(&ctx, name, open);
+                }
+            }
+            if let Some(add) = state.project.get("add") { add_widgets(&mut app, add).map_err(|e| format!("{}: {e}", state.capture))?; }
         }
-        if let Some(add) = state.project.get("add") { add_widgets(&mut app, add).map_err(|e| format!("{}: {e}", state.capture))?; }
-    } else {
-        app.left = LeftTab::Settings;
-        let section = section_index(&state.section).ok_or_else(|| format!("{}: no settings section {:?}", state.capture, state.section))?;
-        app.schema.settings_sel = section;
+        Some(panel) => {
+            // A resource panel, its project emptied as the original's test project is (panel_parity's P06, P11, P14).
+            app.left = match panel {
+                "firestore" => { app.project.collections.clear(); LeftTab::Firestore }
+                "cloud-functions" => { app.project.custom_code.retain(|f| f.category != "Cloud Functions"); app.schema.cloud_package_open = false; LeftTab::CloudFunctions }
+                "app-events" => { app.project.app_events.clear(); LeftTab::AppEvents }
+                other => return Err(format!("{}: unknown panel {other:?}", state.capture)),
+            };
+        }
+        None => {
+            app.left = LeftTab::Settings;
+            let section = section_index(&state.section).ok_or_else(|| format!("{}: no settings section {:?}", state.capture, state.section))?;
+            app.schema.settings_sel = section;
+        }
     }
     let size = [state.size[0] as f32, state.size[1] as f32];
     let mut player = Player { ctx, app, size, frame: 0, textures: HashMap::new(), last: None, pointer: None, capture: &state.capture, opened: vec![], modifiers: Modifiers::NONE, screenshot: None };
     player.idle(30)?;
+    let explorer = state.panel.as_deref() == Some("explorer");
     if let Some(select) = &state.select {
+        if !explorer { return Err(format!("{}: \"select\" needs the explorer", state.capture)); }
         // A click on the Widget Tree row (left of 380, under the tree's head), then the pointer leaves the window as the
         // original's did before each capture.
         let (label, nth) = match select.rsplit_once('#') { Some((l, n)) => (l, n.parse().unwrap_or(0)), None => (select.as_str(), 0) };
@@ -711,6 +734,20 @@ mod tests {
         for s in &states {
             assert!(s.panel.is_some() || section_index(&s.section).is_some(), "{}: section {:?}", s.capture, s.section);
             assert!(seen.insert(s.capture.clone()), "{} twice", s.capture);
+        }
+    }
+
+    #[test]
+    fn the_resource_panels_states_load() {
+        let states = load(&states_folder()).unwrap();
+        for (file, panel, count) in [
+            ("firestore-01-collections", "firestore", 5),
+            ("cloud-functions-01-functions", "cloud-functions", 7),
+            ("app-events-01-events", "app-events", 3),
+        ] {
+            let chosen: Vec<&State> = states.iter().filter(|s| s.file == file).collect();
+            assert_eq!(chosen.len(), count, "{file}");
+            assert!(chosen.iter().all(|s| s.panel.as_deref() == Some(panel)), "{file}");
         }
     }
 
