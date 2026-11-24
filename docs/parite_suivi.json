@@ -526,8 +526,9 @@
   },
   {
    "titre": "Settings › Live Activities : compiler l'extension iOS dans Xcode",
-   "statut": "a-faire",
-   "section": "settings"
+   "statut": "fait",
+   "section": "settings",
+   "note": "Extension LiveActivitiesWidget compilée par Xcode 26.6 (iphonesimulator, Debug, CODE_SIGNING_ALLOWED=NO) : BUILD SUCCEEDED, appex produit ; voir docs/mesures/live-activities-xcode-20261124.md."
   },
   {
    "titre": "Vérifier chaque page Settings dans la vraie fenêtre de FullApp",
