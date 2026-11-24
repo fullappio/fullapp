@@ -557,8 +557,8 @@ pub fn enum_editor(app: &mut FlowApp, ui: &mut Ui) {
             let (rect, _) = ui.allocate_exact_size(vec2(238.0, 200.0), egui::Sense::hover());
             crate::media::paint(ui.painter(), path, rect, ImageFit::Contain, 0.0);
             ui.label(RichText::new("No Enums Created").family(egui::FontFamily::Name("storyboard-bold".into())).size(15.0));
-            ui.add_space(8.0);
-            if ui.add(egui::Button::new("+ Create New Enum").fill(ACCENT)).clicked() {
+            ui.add_space(18.0);
+            if ui.add(egui::Button::new("+ Create New Enum").fill(ACCENT).min_size(vec2(170.0, 32.0))).clicked() {
                 project.enums.push(EnumDef { name: "Status1".into(), ..Default::default() });
                 schema.enum_sel = 0;
             }
@@ -741,24 +741,45 @@ fn import_api_dialog(project: &mut Project, ctx: &egui::Context) {
     if let Some(path) = dropped.into_iter().next() { picked = Some(path); }
     let frame = egui::Frame::new().fill(crate::app::PANEL).stroke(egui::Stroke::new(1.0, crate::app::BORDER)).corner_radius(12).inner_margin(egui::Margin::same(22));
     egui::Modal::new(egui::Id::new("import_api_modal")).frame(frame).show(ctx, |ui| {
-        ui.set_width(560.0);
+        ui.set_width(556.0);
         ui.label(RichText::new("Import API Definitions").strong().size(15.0));
-        ui.label(RichText::new("Upload a Swagger or OpenAPI file to add your first API calls.").color(MUTED));
-        ui.add_space(14.0);
-        let (zone, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 170.0), egui::Sense::hover());
-        ui.painter().rect_stroke(zone, 10, egui::Stroke::new(1.0, crate::app::BORDER), egui::StrokeKind::Inside);
-        ui.painter().text(zone.center() - egui::vec2(0.0, 34.0), egui::Align2::CENTER_CENTER, "Drag and drop your API definition", egui::FontId::new(13.0, crate::render::bold_family()), crate::app::TEXT);
-        ui.painter().text(zone.center() - egui::vec2(0.0, 12.0), egui::Align2::CENTER_CENTER, "Swagger or OpenAPI, as .json, .yaml or .yml", egui::FontId::proportional(12.5), MUTED);
-        let browse = egui::Rect::from_center_size(zone.center() + egui::vec2(0.0, 30.0), egui::vec2(120.0, 32.0));
-        if ui.put(browse, egui::Button::new("Browse files").corner_radius(8)).clicked() {
+        ui.add_space(4.0);
+        ui.label(RichText::new("Upload a Swagger or OpenAPI file to add your first API calls.").size(13.0).color(MUTED));
+        ui.add_space(8.0);
+        let (zone, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 276.0), egui::Sense::hover());
+        ui.painter().rect(zone, 10, egui::Color32::from_rgb(0x23, 0x28, 0x30),
+            egui::Stroke::new(1.0, egui::Color32::from_rgb(0x2E, 0x33, 0x3B)), egui::StrokeKind::Inside);
+        let icon_box = egui::Rect::from_center_size(zone.center() - egui::vec2(0.0, 47.0), egui::vec2(34.0, 34.0));
+        ui.painter().rect(icon_box, 8, egui::Color32::from_rgb(0x16, 0x18, 0x1B),
+            egui::Stroke::new(1.0, egui::Color32::from_rgb(0x2E, 0x33, 0x3B)), egui::StrokeKind::Inside);
+        ui.painter().text(icon_box.center(), egui::Align2::CENTER_CENTER, "\u{e26e}",
+            egui::FontId::new(20.0, egui::FontFamily::Name("material".into())), crate::app::TEXT);
+        ui.painter().text(zone.center() - egui::vec2(0.0, 4.0), egui::Align2::CENTER_CENTER, "Drag and drop your API definition", egui::FontId::new(13.0, crate::render::bold_family()), crate::app::TEXT);
+        ui.painter().text(zone.center() + egui::vec2(0.0, 29.0), egui::Align2::CENTER_CENTER, "Swagger or OpenAPI, as .json, .yaml or .yml", egui::FontId::proportional(12.5), MUTED);
+        let browse = egui::Rect::from_center_size(zone.center() + egui::vec2(0.0, 59.0), egui::vec2(124.0, 30.0));
+        let mut browse_job = egui::text::LayoutJob::default();
+        browse_job.append("\u{e2a3}", 0.0, egui::TextFormat::simple(
+            egui::FontId::new(14.0, egui::FontFamily::Name("material".into())), crate::app::TEXT));
+        browse_job.append("  Browse files", 0.0, egui::TextFormat::simple(
+            egui::FontId::new(13.0, egui::FontFamily::Name("storyboard".into())), crate::app::TEXT));
+        if ui.put(browse, egui::Button::new(browse_job).corner_radius(6)).clicked() {
             picked = crate::file_dialog::FileDialog::new().add_filter("API definition", &["json", "yaml", "yml"]).pick_file();
         }
         ui.add_space(14.0);
-        ui.label(RichText::new("✦  Import your first API calls").strong());
-        ui.label(RichText::new(if message.is_empty() { "Upload a file to add its API calls to this project." } else { message.as_str() }).color(MUTED));
-        ui.add_space(10.0);
+        egui::Frame::new().fill(egui::Color32::from_rgb(0x1A, 0x1D, 0x2E)).stroke(egui::Stroke::new(1.0, crate::app::ACCENT.gamma_multiply(0.7)))
+            .corner_radius(8).inner_margin(egui::Margin::symmetric(12, 9)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("\u{e4d2}").family(egui::FontFamily::Name("material".into())).size(17.0).color(crate::app::ACCENT_HI));
+                ui.vertical(|ui| {
+                    ui.label(RichText::new("Import your first API calls").strong().size(13.0));
+                    ui.label(RichText::new(if message.is_empty() { "Upload a file to add its API calls to this project." } else { message.as_str() }).size(12.5).color(MUTED));
+                });
+            });
+        });
+        ui.add_space(22.0);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.add(egui::Button::new("Cancel").corner_radius(8)).clicked() { close = true; }
+            if ui.add(egui::Button::new("Cancel").corner_radius(6).min_size(egui::vec2(86.0, 30.0))).clicked() { close = true; }
         });
     });
     if let Some(path) = picked {
@@ -795,23 +816,25 @@ pub fn api_calls(app: &mut FlowApp, ui: &mut Ui) {
     // "+" reads "Add API call or group": Create API Group, Create API Call (panels/09-api).
     let add = crate::workspace::nav_header_tip(ui, "API Calls", "Add API call or group");
     egui::Popup::menu(&add).show(|ui| {
-                if ui.button("Create API Group").clicked() {
+                if crate::workspace::menu_item(ui, '\u{e2a3}', "Create API Group", TEXT).clicked() {
                     let n = project.api_groups.len() + 1;
                     project.api_groups.push(ApiGroup { name: format!("NewGroup{n}"), ..Default::default() });
                     schema.group_open = Some(project.api_groups.len() - 1);
                     schema.api_open = None;
+                    ui.close();
                 }
-                if ui.button("Create API Call").clicked() {
+                if crate::workspace::menu_item(ui, '\u{e050}', "Create API Call", TEXT).clicked() {
                     let n = project.api_calls.len() + 1;
                     project.api_calls.push(ApiCall { name: format!("NewApiCall{n}"), ..Default::default() });
                     schema.api_open = Some(project.api_calls.len() - 1);
                     schema.group_open = None;
                     schema.api_tab = 0;
+                    ui.close();
                 }
     });
     // "Import OpenAPI" left of "+" (panels/09-api/hover-import, 02-import).
     let import_rect = egui::Rect::from_min_size(add.rect.min - egui::vec2(36.0, 0.0), egui::vec2(28.0, 32.0));
-    if ui.put(import_rect, egui::Button::new(RichText::new("\u{f05f9}").family(egui::FontFamily::Name("material".into())).size(17.0)).frame(false)).on_hover_text("Import OpenAPI").clicked() {
+    if ui.put(import_rect, egui::Button::new(RichText::new("\u{e26a}").family(egui::FontFamily::Name("material".into())).size(19.0).color(MUTED)).frame(false)).on_hover_text("Import OpenAPI").clicked() {
         ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(IMPORT_API), String::new()));
     }
     import_api_dialog(project, ui.ctx());

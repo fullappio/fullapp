@@ -41,13 +41,19 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
                 // "Define API Call" with Docs, then the empty state (panels/09-api/00-page).
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("Define API Call").family(egui::FontFamily::Name("storyboard-bold".into())).size(20.0));
-                    if ui.small_button("📖 Docs").clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab("https://docs.flutterflow.io/resources/backend-logic/rest-api/")); }
+                    ui.add_space(38.0);
+                    docs_pill(ui, "https://docs.flutterflow.io/resources/backend-logic/rest-api/");
                 });
                 ui.label(RichText::new("Provide the name and configuration for this API call.").color(MUTED));
                 if app.project.api_calls.is_empty() && app.project.api_groups.is_empty() {
-                    ui.add_space(190.0);
+                    ui.add_space(32.0);
                     ui.vertical_centered(|ui| {
+                        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/empty-api-calls.png");
+                        let (rect, _) = ui.allocate_exact_size(vec2(360.0, 190.0), egui::Sense::hover());
+                        crate::media::paint(ui.painter(), path, rect, ImageFit::Contain, 0.0);
+                        ui.add_space(2.0);
                         ui.label(RichText::new("You haven't defined an API call yet.").strong().size(15.0));
+                        ui.add_space(2.0);
                         ui.label(RichText::new("Click + in the API Calls panel to add your first one.").color(MUTED));
                     });
                 } else {
@@ -157,6 +163,18 @@ pub(crate) fn nav_header_tip(ui: &mut Ui, title: &str, tip: &str) -> egui::Respo
     response.unwrap()
 }
 
+/// The original's "Docs" pill: a book icon and the word in a rounded outline (App Values, API Calls).
+pub(crate) fn docs_pill(ui: &mut Ui, url: &str) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(vec2(64.0, 27.0), egui::Sense::click());
+    ui.painter().rect(rect, CornerRadius::same(14), Color32::TRANSPARENT, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
+    ui.painter().text(egui::pos2(rect.left() + 13.0, rect.center().y), egui::Align2::CENTER_CENTER,
+        "\u{e05f}", egui::FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
+    ui.painter().text(egui::pos2(rect.left() + 26.0, rect.center().y), egui::Align2::LEFT_CENTER,
+        "Docs", egui::FontId::new(12.5, egui::FontFamily::Name("storyboard".into())), MUTED);
+    if response.clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab(url)); }
+    response
+}
+
 /// A panel header with a documentation button left of "+" (the original's Cloud Functions, Agents
 /// and App Events panels).
 pub(crate) fn nav_header_docs(ui: &mut Ui, title: &str, url: &str) -> egui::Response {
@@ -235,6 +253,8 @@ fn card_frame() -> egui::Frame {
 /// The list on the left, the selected item's full editor on the right.
 fn two_columns(app: &mut FlowApp, ui: &mut Ui, body: Rect, list_w: f32, list: impl FnOnce(&mut FlowApp, &mut Ui), main: impl FnOnce(&mut FlowApp, &mut Ui)) {
     let resource = app.left != LeftTab::Settings;
+    // Data Schema and API Calls: the original's page starts 30 from the card's edge (408/410), not 20.
+    let wide = matches!(app.left, LeftTab::DataTypes | LeftTab::ApiCalls);
     let mut left = Rect::from_min_size(body.min, vec2(list_w.min(body.width() * 0.36), body.height()));
     let mut right = Rect::from_min_max(pos2(left.right() + 6.0, body.top()), body.max);
     if !resource {
@@ -263,9 +283,11 @@ fn two_columns(app: &mut FlowApp, ui: &mut Ui, body: Rect, list_w: f32, list: im
     ui.scope_builder(egui::UiBuilder::new().max_rect(right), |ui| {
         let margin = if resource { 20 } else { 12 };
         // Settings: the pages keep their content where it was (409 across, 61 down) in the moved card.
-        let inner = if resource { egui::Margin::same(margin) } else { egui::Margin { left: 8, right: 8, top: 13, bottom: 12 } };
+        let inner = if wide { egui::Margin { left: 30, right: 30, top: 20, bottom: 20 } }
+            else if resource { egui::Margin::same(margin) } else { egui::Margin { left: 8, right: 8, top: 13, bottom: 12 } };
         frame(false).inner_margin(inner).show(ui, |ui| {
-            let padding = if resource { vec2(margin as f32 * 2.0 + 2.0, margin as f32 * 2.0 + 2.0) } else { vec2(18.0, 27.0) };
+            let padding = if wide { vec2(62.0, 42.0) }
+                else if resource { vec2(margin as f32 * 2.0 + 2.0, margin as f32 * 2.0 + 2.0) } else { vec2(18.0, 27.0) };
             ui.set_min_size(right.size() - padding);
             ui.set_max_width(right.width() - padding.x);
             main(app, ui);
@@ -291,19 +313,20 @@ fn single(app: &mut FlowApp, ui: &mut Ui, body: Rect, max_w: f32, content: impl 
 
 fn list_row(ui: &mut Ui, on: bool, text: &str, sub: &str, bad: bool) -> egui::Response {
     let w = ui.available_width();
-    let (r, resp) = ui.allocate_exact_size(vec2(w, if sub.is_empty() { 28.0 } else { 40.0 }), egui::Sense::click());
+    // The Data Schema's rows are 40 high (text 210 in a row from 199 to 238), not the 28 of the other lists.
+    let (r, resp) = ui.allocate_exact_size(vec2(w, 40.0), egui::Sense::click());
     let p = ui.painter();
     if on {
-        p.rect_filled(r, CornerRadius::same(6), PANEL2);
+        p.rect_filled(r, CornerRadius::same(6), egui::Color32::from_rgb(0x1B, 0x1E, 0x22));
     } else if resp.hovered() {
         p.rect_filled(r, CornerRadius::same(6), PANEL2);
     }
-    let col = if bad { RED } else { TEXT };
+    let col = if bad { RED } else if on { TEXT } else { MUTED };
     if sub.is_empty() {
-        p.text(r.left_center() + vec2(10.0, 0.0), egui::Align2::LEFT_CENTER, text, egui::FontId::proportional(13.0), col);
+        p.text(r.left_center() + vec2(18.0, 0.0), egui::Align2::LEFT_CENTER, text, egui::FontId::proportional(13.0), col);
     } else {
-        p.text(pos2(r.left() + 10.0, r.top() + 13.0), egui::Align2::LEFT_CENTER, text, egui::FontId::proportional(13.0), col);
-        p.text(pos2(r.left() + 10.0, r.top() + 29.0), egui::Align2::LEFT_CENTER, sub, egui::FontId::proportional(11.0), MUTED);
+        p.text(pos2(r.left() + 18.0, r.top() + 13.0), egui::Align2::LEFT_CENTER, text, egui::FontId::proportional(13.0), col);
+        p.text(pos2(r.left() + 18.0, r.top() + 29.0), egui::Align2::LEFT_CENTER, sub, egui::FontId::proportional(11.0), MUTED);
     }
     resp
 }
@@ -315,22 +338,27 @@ fn schema_list(app: &mut FlowApp, ui: &mut Ui) {
     let add = nav_header_tip(ui, "Data Schema", "Add");
     egui::Popup::menu(&add).show(|ui| {
         if app.schema.schema_tab == 0 {
-            if ui.button("Add Data Type").clicked() { open_data_type_dialog(ui.ctx(), None, String::new(), String::new()); ui.close(); }
-            if ui.button("Create Data Type from JSON").clicked() { ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(FROM_JSON), String::new())); ui.close(); }
-        } else if ui.button("Add Enum").clicked() {
+            if menu_item(ui, '\u{e176}', "Add Data Type", TEXT).clicked() { open_data_type_dialog(ui.ctx(), None, String::new(), String::new()); ui.close(); }
+            if menu_item(ui, '\u{e190}', "Create Data Type from JSON", TEXT).clicked() { ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(FROM_JSON), String::new())); ui.close(); }
+        } else if menu_item(ui, '\u{e176}', "Add Enum", TEXT).clicked() {
             let name = (1..).map(|n| format!("Status{n}")).find(|name| !app.project.enums.iter().any(|e| &e.name == name)).unwrap();
             app.project.enums.push(crate::schema::EnumDef { name, ..Default::default() });
             app.schema.enum_sel = app.project.enums.len() - 1;
             app.schema.schema_tab = 1;
             ui.close();
         }
-        if ui.button("Add Folder").clicked() { app.schema.new_folder = Some(String::new()); ui.close(); }
+        if menu_item(ui, '\u{e2a3}', "Add Folder", TEXT).clicked() { app.schema.new_folder = Some(String::new()); ui.close(); }
     });
     data_type_dialogs(app, ui.ctx());
     segmented_full(ui, &mut app.schema.schema_tab, &["Data Types", "Enums"]);
-    ui.add_space(12.0);
-    crate::left::search_box(ui, &mut app.schema.schema_query, if app.schema.schema_tab == 1 { "Search Enums..." } else { "Search Data Types..." });
-    ui.add_space(8.0);
+    // The Enums tab has no search field in the original (panels/07-datatypes/04-enums).
+    if app.schema.schema_tab == 0 {
+        ui.add_space(12.0);
+        crate::left::search_box(ui, &mut app.schema.schema_query, "Search Data Types...");
+        ui.add_space(8.0);
+    } else {
+        ui.add_space(12.0);
+    }
     let mut create: Option<String> = None;
     if let Some(name) = app.schema.new_folder.as_mut() {
         ui.horizontal(|ui| {
@@ -366,8 +394,8 @@ fn schema_list(app: &mut FlowApp, ui: &mut Ui) {
         } else {
             app.project.data_types.iter().enumerate().map(|(i, d)| (i, d.name.clone(), format!("{} fields", d.fields.len()), d.folder.clone(), false)).collect()
         };
-        if items.is_empty() {
-            ui.label(RichText::new(if is_enum { "No enums yet." } else { "No data types yet." }).color(MUTED).size(12.0));
+        if items.is_empty() && !is_enum {
+            ui.label(RichText::new("No data types yet.").color(MUTED).size(12.0));
         }
         let groups: Vec<String> = std::iter::once(String::new()).chain(folders.iter().cloned()).collect();
         for g in groups {
@@ -413,12 +441,12 @@ fn schema_list(app: &mut FlowApp, ui: &mut Ui) {
                                 }
                             }
                         }); }
-                        if ui.button("Move to New Folder").clicked() {
+                        if menu_item(ui, '\u{e19e}', "Move to New Folder", TEXT).clicked() {
                             let n = (1..).map(|k| format!("Folder {k}")).find(|f| !folders.contains(f)).unwrap_or_default();
                             moves.push((is_enum, i, n));
                             ui.close();
                         }
-                        if !is_enum && ui.button(RichText::new("Delete Data Type").color(crate::app::RED)).clicked() {
+                        if !is_enum && menu_item(ui, '\u{e1b9}', "Delete Data Type", crate::app::RED).clicked() {
                             ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(DELETE_TYPE), i));
                             ui.close();
                         }
@@ -467,17 +495,31 @@ fn open_data_type_dialog(ctx: &egui::Context, index: Option<usize>, name: String
     ctx.data_mut(|d| d.insert_temp(egui::Id::new(DATA_TYPE_DIALOG), (index, name, description)));
 }
 
+/// A menu item with the original's leading line icon (panels/07-datatypes/01-rclick-type-b-after). The label is
+/// painted as its own text shape so a parity state can click it by name.
+pub(crate) fn menu_item(ui: &mut Ui, icon: char, text: &str, color: egui::Color32) -> egui::Response {
+    let font = egui::FontId::new(13.0, egui::FontFamily::Name("storyboard".into()));
+    let galley = ui.painter().layout_no_wrap(text.to_string(), font, color);
+    let width = (30.0 + galley.size().x + 46.0).max(235.0);
+    let (rect, response) = ui.allocate_exact_size(vec2(width, 26.0), egui::Sense::click());
+    if response.hovered() { ui.painter().rect_filled(rect, CornerRadius::same(4), PANEL2); }
+    ui.painter().text(egui::pos2(rect.left() + 10.0, rect.center().y), egui::Align2::CENTER_CENTER,
+        icon.to_string(), egui::FontId::new(14.0, egui::FontFamily::Name("material".into())), MUTED);
+    ui.painter().galley(egui::pos2(rect.left() + 30.0, rect.center().y - galley.size().y / 2.0), galley, color);
+    response
+}
+
 /// A data type's menu items shared by the list's right click and the editor's ⋮.
 fn data_type_menu(app: &mut FlowApp, ui: &mut Ui, i: usize, _kebab: bool) {
     let Some(dt) = app.project.data_types.get(i).cloned() else { return };
-    if ui.button("Edit Data Type").clicked() {
+    if menu_item(ui, '\u{e21a}', "Edit Data Type", TEXT).clicked() {
         let description = app.project.settings.get(&format!("datatype.{}.description", dt.name)).cloned().unwrap_or_default();
         open_data_type_dialog(ui.ctx(), Some(i), dt.name.clone(), description);
         ui.close();
     }
-    if ui.button("Copy Data Type").clicked() { ui.ctx().copy_text(serde_json::to_string(&dt).unwrap_or_default()); ui.close(); }
-    if ui.button("Copy AI Selector").clicked() { ui.ctx().copy_text(format!("[Data Type \"{}\"]", dt.name)); ui.close(); }
-    if ui.button("Duplicate Data Type").clicked() { ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(DUPLICATE_TYPE), i)); ui.close(); }
+    if menu_item(ui, '\u{e190}', "Copy Data Type", TEXT).clicked() { ui.ctx().copy_text(serde_json::to_string(&dt).unwrap_or_default()); ui.close(); }
+    if menu_item(ui, '\u{e0bb}', "Copy AI Selector", TEXT).clicked() { ui.ctx().copy_text(format!("[Data Type \"{}\"]", dt.name)); ui.close(); }
+    if menu_item(ui, '\u{e190}', "Duplicate Data Type", TEXT).clicked() { ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(DUPLICATE_TYPE), i)); ui.close(); }
 }
 
 /// "Create Data Type" / "Confirm Data Type", the JSON box and pending duplicate / delete.
@@ -498,26 +540,29 @@ fn data_type_dialogs(app: &mut FlowApp, ctx: &egui::Context) {
         let mut done = None;
         let frame = egui::Frame::new().fill(crate::app::PANEL).stroke(egui::Stroke::new(1.0, crate::app::BORDER)).corner_radius(12).inner_margin(egui::Margin::same(22));
         egui::Modal::new(egui::Id::new("data_type_modal")).frame(frame).show(ctx, |ui| {
-            ui.set_width(420.0);
+            ui.set_width(436.0);
             ui.label(RichText::new(if index.is_some() { "Confirm Data Type" } else { "Create Data Type" }).strong().size(15.0));
             ui.add_space(12.0);
-            egui::Frame::new().fill(crate::app::PANEL2).stroke(egui::Stroke::new(1.0, crate::app::ACCENT.gamma_multiply(0.4))).corner_radius(6).inner_margin(egui::Margin::symmetric(10, 8)).show(ui, |ui| {
+            egui::Frame::new().fill(egui::Color32::from_rgb(0x1C, 0x1D, 0x27)).stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(0x4B, 0x4C, 0x78))).corner_radius(6).inner_margin(egui::Margin::symmetric(10, 8)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.label("ⓘ  If you have existing Firestore data, make sure the names\n     match.");
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("\u{e33d}").family(egui::FontFamily::Name("material".into())).size(16.0).color(MUTED));
+                    ui.label(RichText::new("If you have existing Firestore data, make sure the names\nmatch.").size(13.0));
+                });
             });
             ui.add_space(12.0);
-            ui.label(RichText::new("Data Type Name").strong());
+            ui.label(RichText::new("Data Type Name").size(13.0));
             let field = ui.add_sized([ui.available_width(), 32.0], egui::TextEdit::singleline(&mut name).hint_text("DataType Name"));
             if ui.memory(|m| m.focused().is_none()) { field.request_focus(); }
             ui.add_space(8.0);
-            ui.horizontal(|ui| { ui.label(RichText::new("Description (optional)").strong()); ui.label(RichText::new("ⓘ").color(MUTED)); });
-            ui.add_sized([ui.available_width(), 32.0], egui::TextEdit::singleline(&mut description).hint_text("Enter description"));
+            ui.horizontal(|ui| { ui.label(RichText::new("Description (optional)").size(13.0)); ui.label(RichText::new("\u{e33d}").family(egui::FontFamily::Name("material".into())).size(15.0).color(MUTED)); });
+            ui.add_sized([ui.available_width(), 60.0], egui::TextEdit::multiline(&mut description).hint_text("Enter description"));
             ui.add_space(12.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let clash = app.project.data_types.iter().enumerate().any(|(i, d)| Some(i) != index && d.name == name.trim());
                 let valid = !name.trim().is_empty() && !clash;
-                if ui.add_enabled(valid, egui::Button::new(RichText::new(if index.is_some() { "Confirm" } else { "Create" }).color(egui::Color32::WHITE)).fill(crate::app::ACCENT).corner_radius(8)).clicked() { done = Some(true); }
-                if ui.add(egui::Button::new("Cancel").corner_radius(8)).clicked() { done = Some(false); }
+                if ui.add_enabled(valid, egui::Button::new(RichText::new(if index.is_some() { "Confirm" } else { "Create" }).color(egui::Color32::WHITE)).fill(crate::app::ACCENT).corner_radius(6).min_size(vec2(96.0, 32.0))).clicked() { done = Some(true); }
+                if ui.add(egui::Button::new("Cancel").corner_radius(6).min_size(vec2(86.0, 32.0))).clicked() { done = Some(false); }
             });
         });
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) { done = Some(false); }
@@ -579,22 +624,26 @@ fn data_type_editor(app: &mut FlowApp, ui: &mut Ui) {
     let names = crate::values::type_names(&app.project);
     let idx = app.selected_type.min(app.project.data_types.len() - 1);
     let mut remove = false;
+    let description = app.project.settings.get(&format!("datatype.{}.description", app.project.data_types[idx].name))
+        .cloned().unwrap_or_default();
     let dt = &mut app.project.data_types[idx];
+    ui.add_space(4.0);
     ui.horizontal(|ui| {
         ui.label(RichText::new(&dt.name).size(24.0).family(egui::FontFamily::Name("storyboard-bold".into())));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let menu = ui.button("⋮");
+            let menu = ui.add(egui::Button::new(RichText::new("\u{e404}")
+                .family(egui::FontFamily::Name("material".into())).size(18.0).color(MUTED)).frame(false));
             // Edit, Copy, Copy AI Selector, Duplicate, Delete (panels/07-datatypes/02-kebab).
             egui::Popup::menu(&menu).show(|ui| {
-                if ui.button("Edit Data Type").clicked() { open_data_type_dialog(ui.ctx(), Some(idx), dt.name.clone(), String::new()); ui.close(); }
-                if ui.button("Copy Data Type").clicked() { ui.ctx().copy_text(serde_json::to_string(&*dt).unwrap_or_default()); ui.close(); }
-                if ui.button("Copy AI Selector").clicked() { ui.ctx().copy_text(format!("[Data Type \"{}\"]", dt.name)); ui.close(); }
-                if ui.button("Duplicate Data Type").clicked() { ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(DUPLICATE_TYPE), idx)); ui.close(); }
-                if ui.button(RichText::new("Delete Data Type").color(crate::app::RED)).clicked() { remove = true; ui.close(); }
+                if menu_item(ui, '\u{e21a}', "Edit Data Type", TEXT).clicked() { open_data_type_dialog(ui.ctx(), Some(idx), dt.name.clone(),
+                    description.clone()); ui.close(); }
+                if menu_item(ui, '\u{e190}', "Copy Data Type", TEXT).clicked() { ui.ctx().copy_text(serde_json::to_string(&*dt).unwrap_or_default()); ui.close(); }
+                if menu_item(ui, '\u{e0bb}', "Copy AI Selector", TEXT).clicked() { ui.ctx().copy_text(format!("[Data Type \"{}\"]", dt.name)); ui.close(); }
+                if menu_item(ui, '\u{e190}', "Duplicate Data Type", TEXT).clicked() { ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(DUPLICATE_TYPE), idx)); ui.close(); }
+                if menu_item(ui, '\u{e1b9}', "Delete Data Type", crate::app::RED).clicked() { remove = true; ui.close(); }
             });
         });
     });
-    ui.add_space(8.0);
     crate::values::field_table(ui, &mut dt.fields, false, true, &names, &[], "");
     ui.add_space(12.0);
     if ui.button("+ Add Field").clicked() {

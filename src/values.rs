@@ -19,20 +19,8 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         if app.schema.values_tab != 1 {
             app.schema.values_tab = if tab == 1 { 2 } else { 0 };
         }
-        ui.hyperlink_to(
-            "Docs",
-            "https://docs.flutterflow.io/resources/data-representation/app-state/",
-        );
-        ui.menu_button("⋮", |ui| {
-            if ui.button("Environment Values").clicked() {
-                app.schema.values_tab = 1;
-                ui.close();
-            }
-            if app.schema.values_tab == 1 && ui.button("App State").clicked() {
-                app.schema.values_tab = 0;
-                ui.close();
-            }
-        });
+        ui.add_space(54.0);
+        crate::workspace::docs_pill(ui, "https://docs.flutterflow.io/resources/data-representation/app-state/");
     });
     if app.schema.values_tab == 1 {
         crate::schema::env_values(app, ui);
@@ -48,6 +36,8 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         .color(MUTED),
     );
     if !constant {
+        let interact = ui.spacing().interact_size.y;
+        ui.spacing_mut().interact_size.y = 20.0;
         ui.horizontal(|ui| {
             let mut secure =
                 crate::settings::get(&app.project, "state.secure_persisted", "false") == "true";
@@ -58,20 +48,30 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             }
             ui.label("Secure persisted fields");
             // ⚠ with the original's text (panels/08-appvalues/hover-warn).
-            ui.label(RichText::new("⚠").color(crate::app::YELLOW)).on_hover_text("Enable encrypted local storage for persisted app state fields.\n\nWarning: This only secures storage - values are exposed during network requests and should not contain API keys or secrets. This does not apply to Custom Authentication session data - see \"Store Auth Session Securely\" in Authentication settings.");
+            ui.label(RichText::new("⚠").color(crate::app::YELLOW)).on_hover_ui(|ui| {
+                ui.set_max_width(334.0);
+                ui.label(RichText::new("Enable encrypted local storage for persisted app\nstate fields.").size(13.0));
+                ui.add_space(6.0);
+                ui.label(RichText::new("⚠ Warning: This only secures storage - values are\nexposed during network requests and should\nnot contain API keys or secrets. This does not\napply to Custom Authentication session data -\nsee \"Store Auth Session Securely\" in\nAuthentication settings.").size(13.0));
+                ui.style_mut().visuals.hyperlink_color = egui::Color32::from_rgb(0xD6, 0x8A, 0x4A);
+                ui.hyperlink_to("Learn more about secure API practices.",
+                    "https://docs.flutterflow.io/resources/backend-logic/security-best-practices/");
+            });
         });
+        ui.spacing_mut().interact_size.y = interact;
     }
     ui.add_space(4.0);
     ui.horizontal(|ui| {
         let button_width = 132.0;
-        ui.add_sized(
-            [ui.available_width() - button_width - 12.0, 32.0],
-            egui::TextEdit::singleline(&mut app.schema.values_search).hint_text(if constant {
+        let search_width = (ui.available_width() - button_width - 12.0).max(80.0);
+        ui.allocate_ui_with_layout(vec2(search_width, 32.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.set_width(search_width);
+            crate::left::search_box(ui, &mut app.schema.values_search, if constant {
                 "Search for app constant..."
             } else {
                 "Search for app state variable..."
-            }),
-        );
+            });
+        });
         if ui
             .add_sized(
                 [button_width, 32.0],
@@ -96,7 +96,6 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             values.push(Variable::new(&format!("{base}{n}"), VarType::String, ""));
         }
     });
-    ui.add_space(12.0);
     let names = type_names(&app.project);
     let others: Vec<_> = if constant {
         &app.project.app_state
@@ -113,9 +112,14 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     };
     if constant && values.is_empty() {
         // panels/08-appvalues/02-constants.
-        ui.add_space((ui.available_height() / 2.0 - 60.0).max(20.0));
+        ui.add_space((ui.available_height() / 2.0 - 120.0).max(20.0));
         ui.vertical_centered(|ui| {
+            let path = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/empty-app-constants.png");
+            let (rect, _) = ui.allocate_exact_size(vec2(240.0, 195.0), egui::Sense::hover());
+            crate::media::paint(ui.painter(), path, rect, ImageFit::Contain, 0.0);
+            ui.add_space(15.0);
             ui.label(RichText::new("No App Constants").strong().size(15.0));
+            ui.add_space(2.0);
             ui.label(RichText::new("Add a constant to use across your app.").color(MUTED));
         });
         return;
@@ -206,61 +210,46 @@ pub(crate) fn field_table(
     egui::ScrollArea::horizontal()
         .id_salt("field_table_scroll")
         .show(ui, |ui| {
-            let width = ui.available_width().max(680.0);
-            let name_width = width * if persisted { 0.33 } else { 0.36 };
-            let type_width = width * if persisted { 0.16 } else { 0.25 };
-            let persisted_width = if persisted { width * 0.06 } else { 0.0 };
-            let actions_width = if duplicate { 100.0 } else { 72.0 };
-            let default_width = width
-                - name_width
-                - type_width
-                - persisted_width
-                - actions_width
-                - if persisted { 40.0 } else { 32.0 };
+            // App State's table starts 12 inside the page (the original's 86 for a content at 72).
+            if persisted { ui.add_space(12.0); }
+            let available = ui.available_width().max(680.0);
+            // Data types leave 28 free to the card's edge (the table ends at 1428, the content at 1456).
+            let table_width = if duplicate { (available - 28.0).max(680.0) } else { available };
+            let columns = if persisted { 5.0 } else { 4.0 };
+            let usable = table_width - 8.0 * (columns - 1.0);
+            let name_width = usable * if persisted { 0.33 } else { 0.40 };
+            let type_width = usable * if persisted { 0.16 } else { 0.245 };
+            let persisted_width = if persisted { usable * 0.075 } else { 0.0 };
+            let actions_width = if duplicate { 75.0 } else { 60.0 };
+            let default_width = usable - name_width - type_width - persisted_width - actions_width;
+            let table_x = ui.max_rect().x_range();
             egui::Grid::new("resource_fields")
                 .num_columns(if persisted { 5 } else { 4 })
-                .min_row_height(36.0)
+                .min_row_height(if persisted { 32.0 } else { 36.0 })
                 .spacing(vec2(8.0, 8.0))
                 .show(ui, |ui| {
                     // panels/07-datatypes/hover-fieldinfo.
                     // Data types show ⓘ beside Field Name and Default Value (panels/07-datatypes); app values don't (panels/08-appvalues).
-                    let name_label = table_label(ui, name_width, RichText::new(if duplicate { "Field Name  ⓘ" } else { "Field Name" }).color(MUTED));
+                    let name_label = table_header(ui, name_width, "Field Name", duplicate, false);
                     if duplicate { name_label.on_hover_text("Double click the field name to rename it."); }
                     table_label(ui, type_width, RichText::new("Data Type").color(MUTED));
                     if persisted {
                         table_label(ui, persisted_width, RichText::new("Persisted").color(MUTED));
                     }
-                    let default_label = table_label(
-                        ui,
-                        default_width,
-                        RichText::new(if duplicate { "Default Value  ⓘ" } else { "Default Value" }).color(MUTED),
-                    );
-                    if duplicate { default_label.on_hover_text("The default value returned when you try to read\na field that does not exist in the data.\nNote: This does not actually set the field when a\ndata type item is created."); }
-                    table_label(ui, actions_width, RichText::new("Actions").color(MUTED));
+                    let default_label = table_header(ui, default_width, "Default Value", duplicate, false);
+                    if duplicate { default_label.on_hover_text("The default value returned when you try to read\na field that does not exist in the data.\n\nNote: This does not actually set the field when a\ndata type item is created."); }
+                    table_header(ui, actions_width, "Actions", false, true);
                     ui.end_row();
                     for (i, value) in values.iter_mut().enumerate() {
                         if !value.name.to_lowercase().contains(&query) {
                             continue;
                         }
                         ui.push_id(i, |ui| {
-                            ui.allocate_ui_with_layout(
-                                vec2(name_width, 32.0),
-                                egui::Layout::left_to_right(egui::Align::Center),
-                                |ui| {
-                                    ui.set_min_width(name_width);
-                                    ui.label(
-                                        RichText::new("\u{eff6}")
-                                            .family(egui::FontFamily::Name("material".into()))
-                                            .size(14.0)
-                                            .color(MUTED),
-                                    );
-                                    ui.label(
-                                        RichText::new(&value.name).family(egui::FontFamily::Name(
-                                            "storyboard-bold".into(),
-                                        )),
-                                    );
-                                },
-                            );
+                            let (rect, _) = ui.allocate_exact_size(vec2(name_width, 32.0), egui::Sense::hover());
+                            ui.painter().text(rect.left_center() + vec2(6.0, 0.0), egui::Align2::CENTER_CENTER,
+                                "\u{eff6}", egui::FontId::new(14.0, egui::FontFamily::Name("material".into())), MUTED);
+                            ui.painter().text(rect.left_center() + vec2(21.0, 0.0), egui::Align2::LEFT_CENTER,
+                                &value.name, egui::FontId::new(13.0, egui::FontFamily::Name("storyboard-bold".into())), TEXT);
                         });
                         table_label(
                             ui,
@@ -284,12 +273,13 @@ pub(crate) fn field_table(
                             } else if !duplicate {
                                 default_cell(ui, value, default_width);
                             } else {
-                                ui.add_sized([default_width, 32.0], egui::TextEdit::singleline(&mut value.default));
+                                // The original's data type field stops 38 short of Actions (capture 00-page).
+                                ui.add_sized([default_width - 32.0, 32.0], egui::TextEdit::singleline(&mut value.default));
                             }
                         });
                         ui.push_id(("actions", i), |ui| {
                             ui.horizontal(|ui| {
-                                ui.spacing_mut().item_spacing.x = 2.0;
+                                ui.spacing_mut().item_spacing.x = 12.0;
                                 if duplicate
                                     && ui
                                         .add(
@@ -342,9 +332,9 @@ pub(crate) fn field_table(
                         ui.end_row();
                         let y = ui.cursor().top() - 4.0;
                         ui.painter().hline(
-                            ui.max_rect().x_range(),
+                            table_x,
                             y,
-                            egui::Stroke::new(1.0, BORDER.gamma_multiply(0.5)),
+                            egui::Stroke::new(1.0, egui::Color32::from_rgb(0x24, 0x27, 0x2C)),
                         );
                     }
                 });
@@ -450,6 +440,23 @@ fn table_label(ui: &mut Ui, width: f32, text: RichText) -> egui::Response {
             ui.label(text)
         },
     ).inner
+}
+
+/// A column title: « Field Name » starts after the drag handle, the ⓘ follows it, « Actions » is centred.
+fn table_header(ui: &mut Ui, width: f32, text: &str, info: bool, centre: bool) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(vec2(width, 32.0), egui::Sense::hover());
+    let font = egui::FontId::new(13.0, egui::FontFamily::Name("storyboard".into()));
+    let left = if text == "Field Name" { 22.0 } else { 0.0 };
+    let galley = ui.painter().layout_no_wrap(text.to_string(), font.clone(), MUTED);
+    let x = if centre { rect.center().x - galley.size().x / 2.0 } else { rect.left() + left };
+    let at = egui::pos2(x, rect.center().y - galley.size().y / 2.0);
+    let text_rect = egui::Rect::from_min_size(at, galley.size());
+    ui.painter().galley(at, galley, MUTED);
+    if info {
+        ui.painter().text(egui::pos2(text_rect.right() + 6.0, rect.center().y), egui::Align2::LEFT_CENTER,
+            "\u{e33d}", egui::FontId::new(14.0, egui::FontFamily::Name("material".into())), MUTED);
+    }
+    response
 }
 
 

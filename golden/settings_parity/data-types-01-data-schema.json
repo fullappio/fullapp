@@ -1,0 +1,388 @@
+[
+ {
+  "capture": "data-types/01-data-schema/00-page",
+  "panel": "datatypes",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ]
+ },
+ {
+  "capture": "data-types/01-data-schema/01-rclick-type-a-before",
+  "panel": "datatypes",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ]
+ },
+ {
+  "capture": "data-types/01-data-schema/01-rclick-type-b-after",
+  "panel": "datatypes",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "right_click": [
+     150,
+     219
+    ]
+   }
+  ]
+ },
+ {
+  "capture": "data-types/01-data-schema/02-kebab-a-before",
+  "panel": "datatypes",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ]
+ },
+ {
+  "capture": "data-types/01-data-schema/02-kebab-b-after",
+  "panel": "datatypes",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "click_at": [
+     1453,
+     85
+    ]
+   }
+  ]
+ },
+ {
+  "capture": "data-types/01-data-schema/03-plus-a-before",
+  "panel": "datatypes",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ]
+ },
+ {
+  "capture": "data-types/01-data-schema/03-plus-b-after",
+  "panel": "datatypes",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "click_at": [
+     345,
+     75
+    ]
+   }
+  ]
+ },
+ {
+  "capture": "data-types/01-data-schema/04-enums-a-before",
+  "panel": "datatypes",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ]
+ },
+ {
+  "capture": "data-types/01-data-schema/04-enums-b-after",
+  "panel": "datatypes",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "click": "Enums"
+   }
+  ]
+ },
+ {
+  "capture": "data-types/01-data-schema/05-edit-data-type-a-before",
+  "panel": "datatypes",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ]
+ },
+ {
+  "capture": "data-types/01-data-schema/05-edit-data-type-b-after",
+  "panel": "datatypes",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "right_click": [
+     150,
+     219
+    ]
+   },
+   {
+    "click": "Edit Data Type"
+   }
+  ]
+ },
+ {
+  "capture": "data-types/01-data-schema/06-add-data-type-a-before",
+  "panel": "datatypes",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "click_at": [
+     345,
+     75
+    ]
+   }
+  ]
+ },
+ {
+  "capture": "data-types/01-data-schema/06-add-data-type-b-after",
+  "panel": "datatypes",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "click_at": [
+     345,
+     75
+    ]
+   },
+   {
+    "click": "Add Data Type"
+   }
+  ]
+ },
+ {
+  "capture": "data-types/01-data-schema/07-from-json-a-before",
+  "panel": "datatypes",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "click_at": [
+     345,
+     75
+    ]
+   }
+  ]
+ },
+ {
+  "capture": "data-types/01-data-schema/07-from-json-b-after",
+  "panel": "datatypes",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "click_at": [
+     345,
+     75
+    ]
+   }
+  ]
+ },
+ {
+  "capture": "data-types/01-data-schema/08-from-json-with-clipboard",
+  "panel": "datatypes",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ]
+ },
+ {
+  "capture": "data-types/01-data-schema/_base",
+  "panel": "datatypes",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ]
+ },
+ {
+  "capture": "data-types/01-data-schema/hover-copy",
+  "panel": "datatypes",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "hover_at": [
+     1358,
+     166
+    ]
+   }
+  ]
+ },
+ {
+  "capture": "data-types/01-data-schema/hover-defaultinfo",
+  "panel": "datatypes",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "hover": "Default Value"
+   }
+  ]
+ },
+ {
+  "capture": "data-types/01-data-schema/hover-delete",
+  "panel": "datatypes",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "hover_at": [
+     1422,
+     166
+    ]
+   }
+  ]
+ },
+ {
+  "capture": "data-types/01-data-schema/hover-drag",
+  "panel": "datatypes",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "hover_at": [
+     411,
+     166
+    ]
+   }
+  ]
+ },
+ {
+  "capture": "data-types/01-data-schema/hover-edit",
+  "panel": "datatypes",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "hover_at": [
+     1390,
+     166
+    ]
+   }
+  ]
+ },
+ {
+  "capture": "data-types/01-data-schema/hover-fieldinfo",
+  "panel": "datatypes",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "hover": "Field Name"
+   }
+  ]
+ },
+ {
+  "capture": "data-types/01-data-schema/hover-plus",
+  "panel": "datatypes",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "hover": "x<400,y<100:+"
+   }
+  ]
+ }
+]
