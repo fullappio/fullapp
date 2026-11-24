@@ -66,6 +66,10 @@ pub struct State {
     pub select: Option<String>,
     /// The tab of that panel, by its tooltip (`"Actions"`…); none: Properties.
     pub tab: Option<String>,
+    /// The device the canvas shows (`"iPhone 17e"`), as the original's device menu had it.
+    pub device: Option<String>,
+    /// The canvas zoom (`0.8` = 80 %), as the original's toolbar showed it.
+    pub zoom: Option<f32>,
     /// Other local projects (files under the states folder, `"projects": ["projects/x.json"]`), listed as the
     /// dashboard lists this computer's projects (the library projects of Project Dependencies).
     pub projects: Vec<String>,
@@ -173,6 +177,8 @@ pub fn parse_state(v: &Value) -> Result<State, String> {
         panel: o.get("panel").and_then(Value::as_str).map(String::from),
         select: o.get("select").and_then(Value::as_str).map(String::from),
         tab: o.get("tab").and_then(Value::as_str).map(String::from),
+        device: o.get("device").and_then(Value::as_str).map(String::from),
+        zoom: o.get("zoom").and_then(Value::as_f64).map(|v| v as f32),
         file: String::new(),
         project: o.get("project").and_then(Value::as_object).cloned().unwrap_or_default(),
         projects: o.get("projects").and_then(Value::as_array).map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default(),
@@ -194,7 +200,7 @@ pub fn load(folder: &Path) -> Result<Vec<State>, String> {
             let mut state = parse_state(s).map_err(|e| format!("{}: {e}", file.display()))?;
             state.file = stem.clone();
             if let Some(panel) = &state.panel {
-                if !matches!(panel.as_str(), "explorer" | "theme" | "dashboard" | "datatypes" | "appvalues" | "api" | "firestore" | "cloud-functions" | "app-events") {
+                if !matches!(panel.as_str(), "explorer" | "theme" | "dashboard" | "test-mode" | "versions" | "datatypes" | "appvalues" | "api" | "firestore" | "cloud-functions" | "app-events") {
                     return Err(format!("{}: {}: unknown panel {panel:?}", file.display(), state.capture));
                 }
             }
@@ -502,6 +508,10 @@ fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
         app.projects.push(crate::app::ProjectEntry { path, project });
     }
     app.view = View::Editor;
+    if let Some(name) = &state.device {
+        if let Some(i) = crate::screen::DEVICES.iter().position(|d| d.name == name) { app.device = i; }
+    }
+    if let Some(zoom) = state.zoom { app.zoom = Some(zoom); }
     match state.panel.as_deref() {
         Some("explorer") => {
             // The File Explorer & Widget Tree, on the page the state opens (else the entry page) and its folders folded
@@ -520,6 +530,14 @@ fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
         }
 Some("theme") => app.left = LeftTab::Theme,
         Some("dashboard") => app.view = View::Dashboard,
+        Some("test-mode") => app.left = LeftTab::TestMode,
+        Some("versions") => {
+            // The versions panel reads the project file: save it here, then open the panel.
+            std::fs::create_dir_all(dir).ok();
+            app.path = Some(dir.join("versions.fullapp"));
+            app.save();
+            app.versions.open = true;
+        }
         Some("datatypes") => app.left = LeftTab::DataTypes,
         Some("appvalues") => app.left = LeftTab::AppState,
         Some("api") => app.left = LeftTab::ApiCalls,

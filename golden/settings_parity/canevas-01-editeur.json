@@ -1,0 +1,56 @@
+[
+ {
+  "capture": "01-editeur/00-page",
+  "panel": "explorer",
+  "size": [
+   1440,
+   868
+  ],
+  "steps": [
+   {
+    "wait": 5
+   }
+  ],
+  "device": "iPhone 17e",
+  "zoom": 0.8
+ },
+ {
+  "capture": "01-editeur/01-appareil-menu",
+  "panel": "explorer",
+  "size": [
+   1440,
+   868
+  ],
+  "steps": [
+   {
+    "click": "iPhone 17e"
+   },
+   {
+    "wait": 5
+   }
+  ],
+  "device": "iPhone 17e",
+  "zoom": 0.8
+ },
+ {
+  "capture": "01-editeur/03-zoom-plus",
+  "panel": "explorer",
+  "size": [
+   1440,
+   868
+  ],
+  "steps": [
+   {
+    "click_at": [
+     505,
+     64
+    ]
+   },
+   {
+    "wait": 5
+   }
+  ],
+  "device": "iPhone 17e",
+  "zoom": 0.8
+ }
+]

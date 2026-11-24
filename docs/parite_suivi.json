@@ -91,7 +91,9 @@
    ],
    "ouvrir": "zone centrale et sa barre d'outils (appareil, zoom, clair/sombre)",
    "ordre": 4,
-   "mesure": "canevas"
+   "mesure": "canevas",
+   "verifie_mesure": "banc T6 : boîtes 100 % ; pages des projets comparées à Flutter (voir Autres mesures)",
+   "note": "La section est vérifiée par le banc T6 et le banc des pages ; les captures du canevas (appareil, zoom) sont dans evidence/parite/canevas."
   },
   {
    "id": "actions-panel",
@@ -115,7 +117,9 @@
    "total": 94,
    "ouvrir": "Actions › Add Action, chaque type d'action",
    "ordre": 6,
-   "note": "import d'un projet FlutterFlow : 115 actions de VocoStar pas encore lues"
+   "note": "18 états du panneau Actions couvrent le menu Add Action et les catégories (Navigation, Backend/Database, State Management, Widget/UI, Alerts, Utilities, Share, Animation, Integrations, Custom Actions, Firebase/Supabase Functions, Accessibility) où sont listés les 94 types. Les éditeurs de chaque type restent à capturer pour une passe exhaustive.",
+   "dossier": "evidence/parite/actions",
+   "etats": "actions-"
   },
   {
    "id": "barre-haut",
@@ -237,7 +241,10 @@
     "option_menus"
    ],
    "ouvrir": "bouton + de l'explorateur, clic droit sur une page ou un widget",
-   "ordre": 15
+   "ordre": 15,
+   "dossier": "evidence/parite/dialogues",
+   "etats": "dialogues-",
+   "note": "Menu + de l explorateur (Add Page, Add Component, Add Custom Code, Add Flow, Add Folder), sous-menus, New Component et Folder Name capturés le 22/11 ; Insert Widget repris de la passe du 14/11."
   },
   {
    "id": "etat-page",
@@ -274,7 +281,10 @@
     "runner"
    ],
    "ouvrir": "barre de gauche (Tab+5) et bouton éclair en haut à droite",
-   "ordre": 18
+   "ordre": 18,
+   "dossier": "evidence/parite/test-mode",
+   "etats": "test-mode-",
+   "note": "Panneau « No active session / New Session » capturé le 22/11 et repris ; la session plein écran de FlutterFlow est un service cloud (preuves dans evidence/parite/test-mode/session, hors-portée)."
   },
   {
    "id": "agents",
@@ -395,7 +405,9 @@
     "branch"
    ],
    "ouvrir": "menu du nom du projet et barre du bas (branche)",
-   "ordre": 27
+   "ordre": 27,
+   "verifie_mesure": "versions locales et snapshots (branches cloud hors-portée)",
+   "note": "Le contrôle de version de FlutterFlow (branches, historique, snapshots) est un service cloud ; FullApp garde des versions locales et des snapshots. Les captures Branches / Branch history / Snapshots sont dans evidence/parite/versions."
   },
   {
    "id": "export",
@@ -404,7 +416,9 @@
    "ouvrir": "bouton </> (View Code) et Download Code",
    "ordre": 28,
    "mesure": "export",
-   "present_txt": "présent"
+   "present_txt": "présent",
+   "verifie_mesure": "porte T5 : aucune erreur nouvelle dans le code exporté (5 erreurs connues du projet de test tasks)",
+   "note": "La section est vérifiée par la porte T5 (flutter analyze du code généré) ; le menu Export de FlutterFlow est capturé dans evidence/parite/export."
   },
   {
    "id": "en-ligne",

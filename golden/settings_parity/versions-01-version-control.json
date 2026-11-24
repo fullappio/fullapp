@@ -1,0 +1,47 @@
+[
+ {
+  "capture": "01-version-control/00-branches",
+  "panel": "versions",
+  "size": [
+   1440,
+   868
+  ],
+  "steps": [
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-version-control/01-branch-history",
+  "panel": "versions",
+  "size": [
+   1440,
+   868
+  ],
+  "steps": [
+   {
+    "click": "Branch history"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-version-control/02-snapshots",
+  "panel": "versions",
+  "size": [
+   1440,
+   868
+  ],
+  "steps": [
+   {
+    "click": "Snapshots"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ }
+]

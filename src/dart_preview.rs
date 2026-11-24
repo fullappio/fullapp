@@ -300,10 +300,10 @@ pub fn test_mode_page(app: &mut FlowApp, ui: &mut egui::Ui) {
     } else {
         ui.add_space((ui.available_height() * 0.2).max(20.0));
         ui.vertical_centered(|ui| {
-            ui.heading("Test your app");
-            ui.label("Build and run your Flutter app in a browser or floating window.");
+            ui.heading("No active session");
+            ui.label("Click \"New Session\" to start a fresh test mode session");
             ui.add_space(12.0);
-            start = ui.add_enabled(!app.dart_preview.sdks.is_empty(), egui::Button::new("Start Test Mode").fill(ACCENT)).clicked();
+            start = ui.add_enabled(!app.dart_preview.sdks.is_empty(), egui::Button::new("New Session").fill(ACCENT)).clicked();
             if app.dart_preview.sdks.is_empty() {
                 ui.colored_label(YELLOW, "A Flutter SDK is required.");
                 if ui.button("Set up Flutter in Local Run").clicked() {

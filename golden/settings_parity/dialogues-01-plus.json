@@ -1,0 +1,152 @@
+[
+ {
+  "capture": "01-plus/01-plus-menu",
+  "panel": "explorer",
+  "size": [
+   1440,
+   868
+  ],
+  "steps": [
+   {
+    "wait": 5
+   },
+   {
+    "click_at": [
+     343,
+     75
+    ]
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-plus/02-add-page-sub",
+  "panel": "explorer",
+  "size": [
+   1440,
+   868
+  ],
+  "steps": [
+   {
+    "wait": 5
+   },
+   {
+    "click_at": [
+     343,
+     75
+    ]
+   },
+   {
+    "hover": "Add Page"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-plus/04-add-component-sub",
+  "panel": "explorer",
+  "size": [
+   1440,
+   868
+  ],
+  "steps": [
+   {
+    "wait": 5
+   },
+   {
+    "click_at": [
+     343,
+     75
+    ]
+   },
+   {
+    "hover": "Add Component"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-plus/05-new-component-dialog",
+  "panel": "explorer",
+  "size": [
+   1440,
+   868
+  ],
+  "steps": [
+   {
+    "wait": 5
+   },
+   {
+    "click_at": [
+     343,
+     75
+    ]
+   },
+   {
+    "hover": "Add Component"
+   },
+   {
+    "click": "Create Blank Component"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-plus/06-add-custom-code-sub",
+  "panel": "explorer",
+  "size": [
+   1440,
+   868
+  ],
+  "steps": [
+   {
+    "wait": 5
+   },
+   {
+    "click_at": [
+     343,
+     75
+    ]
+   },
+   {
+    "hover": "Add Custom Code"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-plus/07-add-folder-dialog",
+  "panel": "explorer",
+  "size": [
+   1440,
+   868
+  ],
+  "steps": [
+   {
+    "wait": 5
+   },
+   {
+    "click_at": [
+     343,
+     75
+    ]
+   },
+   {
+    "click": "Add Folder"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ }
+]

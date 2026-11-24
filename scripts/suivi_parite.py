@@ -187,6 +187,10 @@ for s in DATA["sections"]:
     # Étape suivante
     if s.get("en_ligne"):
         r["suite"] = "—"
+    elif s.get("verifie_mesure"):
+        # A section measured by a gate (T5 export, T6 canvas) rather than by FlutterFlow states.
+        r["complet"] = True
+        r["suite"] = "Vérifiée"
     elif r["complet"]:
         r["suite"] = "Vérifiée"
     elif not r["caps"]:
@@ -425,7 +429,10 @@ for r in sorted(sections, key=lambda r: (r["zone"], r.get("ordre", 0))):
         construit, verif = f'<b>{compte(c, "module")}</b>', '<span class="mu">non reconstruit</span>'
     else:
         construit = f'<b>{compte(c, unite(r))}</b>' if c else f'<span class="mu">{esc(r.get("present_txt", "présent"))}</span>'
-        verif = ratio(r["verifies"], r["caps"]) if r["caps"] else '<span class="pc"><b>0 % <span class="f">· jamais exploré</span></b><span class="bar z"><i style="width:0"></i></span></span>'
+        if r.get("verifie_mesure"):
+            verif = f'<span class="chip ok">mesure : {esc(r["verifie_mesure"])}</span>'
+        else:
+            verif = ratio(r["verifies"], r["caps"]) if r["caps"] else '<span class="pc"><b>0 % <span class="f">· jamais exploré</span></b><span class="bar z"><i style="width:0"></i></span></span>'
         if r.get("non_explore"):
             verif += f'<span class="sm mu">non exploré : {esc(", ".join(r["non_explore"]))}</span>'
     ecarts = ratio(r["st"]["corrige"], len(r["gaps"])) if r["gaps"] else '<span class="mu">—</span>'

@@ -1,0 +1,21 @@
+[
+ {
+  "capture": "01-export/00-menu",
+  "panel": "explorer",
+  "size": [
+   1440,
+   868
+  ],
+  "steps": [
+   {
+    "click_at": [
+     1295,
+     18
+    ]
+   },
+   {
+    "wait": 5
+   }
+  ]
+ }
+]

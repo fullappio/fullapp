@@ -1,0 +1,15 @@
+[
+ {
+  "capture": "01-panel/00-page",
+  "panel": "test-mode",
+  "size": [
+   1440,
+   868
+  ],
+  "steps": [
+   {
+    "wait": 5
+   }
+  ]
+ }
+]
