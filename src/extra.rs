@@ -669,7 +669,7 @@ pub fn default_children(k: Kind) -> Vec<Node> {
             ]
         }
         // 60-stickyheader/01: « StickyHeader Header » (a Container 12 / 16 in, « Header » in Title Medium) and
-        // « StickyHeader Content » (a Column of six rows 4 apart, more than the screen holds: a white Container 12 / 16 in holding a Row of the
+        // « StickyHeader Content » (a Column of five rows 4 apart: a white Container 12 / 16 in holding a Row of the
         // « A » circle 44 in Primary, « List Item » and a chevron).
         Kind::StickyHeader => {
             let slot = |name: &str, child: Node| { let mut s = Node::new(Kind::PlaceholderWidget).kids(vec![child]); s.name = name.into(); s };
@@ -691,7 +691,7 @@ pub fn default_children(k: Kind) -> Vec<Node> {
                     *p.radius_mut() = 22.0;
                     *p.align_mut() = Align9 { x: 0, y: 0 };
                 }).kids(vec![text("A", "Title Large").with(|p| *p.color_mut() = ColorRef::theme("Info"))]);
-                let label = text("List Item", "Body Large").with(|p| { p.padding = [16.0, 0.0, 0.0, 0.0]; p.flex = 1; });
+                let label = text("List Item", "Body Large").with(|p| { p.padding = [16.0, 0.0, 0.0, 0.0]; p.flex = 1; *p.color_mut() = ColorRef::theme("Primary Text"); });
                 let chevron = Node::new(Kind::Icon).with(|p| { *p.icon_mut() = "chevron_right_rounded".into(); *p.color_mut() = ColorRef::theme("Secondary Text"); *p.icon_size_mut() = 24.0; });
                 Node::new(Kind::Container).with(|p| {
                     p.width_mode = SizeMode::Fill;
@@ -700,7 +700,7 @@ pub fn default_children(k: Kind) -> Vec<Node> {
                     p.padding = [16.0, 12.0, 16.0, 12.0];
                 }).kids(vec![Node::new(Kind::Row).with(|p| *p.cross_axis_mut() = crate::model::CrossAxis::Center).kids(vec![circle, label, chevron])])
             };
-            let content = Node::new(Kind::Column).with(|p| *p.spacing_mut() = 4.0).kids((0..6).map(|_| item()).collect());
+            let content = Node::new(Kind::Column).with(|p| *p.spacing_mut() = 4.0).kids((0..5).map(|_| item()).collect());
             vec![slot("StickyHeader Header", header), slot("StickyHeader Content", content)]
         }
         // A new builder's THEN and ELSE read "Empty" (right/strips/conditionalbuilder): two empty slots.

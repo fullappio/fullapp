@@ -126,7 +126,7 @@ fn sticky_header_slots_and_dynamic_children() {
     let n = added(Kind::StickyHeader);
     let names: Vec<&str> = n.children.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(names, ["StickyHeader Header", "StickyHeader Content"]);
-    assert_eq!(n.children[1].children[0].children.len(), 6);
+    assert_eq!(n.children[1].children[0].children.len(), 5);
     assert!(crate::inspector::dynamic_supported(Kind::StickyHeader));
     let (_, code) = page_code(n);
     assert!(code.contains("StickyHeader(") && code.contains("'List Item'"), "{code}");

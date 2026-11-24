@@ -109,7 +109,8 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
             let ms = ctx.props.form().update_interval_ms.round() as i64;
             if let Some(v) = fine::number_field(ui, r, Id::new(("timer-interval", id)), &ms.to_string()) { ctx.props.form_mut().update_interval_ms = v.unwrap_or(0.0).max(0.0).round(); }
         }
-        lay.next(ROW);
+        // Timer Text Style's title 52 under the field's text (55-timer/03).
+        lay.next(ROW - 2.0);
     });
 }
 

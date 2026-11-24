@@ -301,7 +301,7 @@ class _HomePageState extends State<HomePage> {
                     ][0],
                     const _HeaderStickyHeader(),
                     const Expanded(flex: 1, child:
-                      MarkdownBody(data: '# Header 1\n## Header 2\n### Header 3\n\n*This text will be italic*\n\n**This text will be bold**', selectable: true),
+                      MarkdownBody(data: '# Header 1\n## Header 2\n### Header 3\n\n*This text will be italic*\n\n**This text will be bold**', selectable: true, styleSheet: MarkdownStyleSheet.fromTheme(ThemeData(useMaterial3: false, brightness: Theme.of(context).brightness))),
                     ),
                     const Draggable<String>(data: '',
                       feedback: SizedBox(),

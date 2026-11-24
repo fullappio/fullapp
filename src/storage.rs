@@ -169,7 +169,7 @@ fn format_7_defaults(kind: &str) -> Option<Value> {
         "Form" => json!({ "width_mode": "Fill" }),
         "GenUIChat" => json!({ "width_mode": "Fill", "height_mode": "Fixed", "height": 420.0, "fill": { "Theme": "Primary" }, "hint": "Ask me anything..." }),
         "LanguageSelector" => json!({ "spec": { "gap": "", "icon": "" } }),
-        "MuxBroadcast" => json!({ "width_mode": "Fill", "height_mode": "Fixed", "height": 200.0, "radius": 8.0 }),
+        "MuxBroadcast" => json!({ "width_mode": "Fill", "height_mode": "Fixed", "height": 200.0, "radius": 8.0, "spec": { "start_icon": "play_arrow" } }),
         "PinCode" => json!({ "style": "Body Medium", "spec": { "cursor_color": "" } }),
         "PlacePicker" => json!({ "width_mode": "Fixed", "width": 200.0, "height_mode": "Fixed", "height": 40.0 }),
         "RadioButton" => json!({ "color": { "Theme": "Primary" } }),

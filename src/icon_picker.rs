@@ -420,7 +420,8 @@ pub fn button(ui: &mut Ui, id: impl std::hash::Hash, value: &mut String, custom:
         let clip = Rect::from_min_max(rect.min, rect.max - vec2(if none { 28.0 } else { 8.0 }, 0.0));
         // A name too long for the button ends in « ... » (01-page/45-show-nav-bar-on-bas: « Home Outli... »).
         let mut name = label(value);
-        let room = clip.right() - rect.left() - 35.0;
+        // A clearable chip's name keeps 66.6 (54-muxbroadcast/05: « Play Arro... », « Stop Ro... »).
+        let room = clip.right() - rect.left() - 35.0 - if none { 2.4 } else { 0.0 };
         if painter.layout_no_wrap(name.clone(), FontId::proportional(13.0), TEXT).size().x > room {
             while name.chars().count() > 1 && painter.layout_no_wrap(format!("{name}..."), FontId::proportional(13.0), TEXT).size().x > room { name.pop(); }
             name = format!("{}...", name.trim_end());

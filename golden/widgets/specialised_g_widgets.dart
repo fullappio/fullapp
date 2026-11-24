@@ -1419,7 +1419,7 @@ class FullMuxBroadcast extends StatefulWidget {
     this.startRadius = 40,
     this.startText = 'Start Stream',
     this.startTextStyle,
-    this.startIcon = Icons.play_arrow,
+    this.startIcon = Icons.play_arrow_rounded,
     this.startIconSize = 24,
     this.startIconColor = Colors.white,
     this.stopIcon = Icons.stop_rounded,

@@ -20,6 +20,10 @@ pub const EDGE: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
 /// A segmented bar's well and its chosen segment (Badge's Position, the Padding modes).
 pub const WELL: Color32 = Color32::from_rgb(0x1B, 0x1E, 0x22);
 pub const CHOSEN: Color32 = Color32::from_rgb(0x11, 0x12, 0x15);
+/// A segmented bar's well and its chosen segment as the original paints them (52-badge/05: Position, the PX | % of a
+/// size): the well #23272E, the chosen segment the panel's own colour.
+pub const SEG_WELL: Color32 = Color32::from_rgb(0x23, 0x27, 0x2E);
+pub const SEG_CHOSEN: Color32 = Color32::from_rgb(0x15, 0x18, 0x1B);
 /// The orange of « Add Data », « Add Prompt » and a chart series' head.
 pub const ORANGE: Color32 = Color32::from_rgb(0xEE, 0x8B, 0x5A);
 pub const FIELD: f32 = 32.0;
@@ -134,7 +138,7 @@ pub fn select_marked(ui: &mut Ui, r: Rect, id: Id, shown: &str, options: &[&str]
     tp::frame(ui, r, tp::DARK, open);
     let square = Rect::from_center_size(pos2(r.left() + 16.5, r.center().y), vec2(11.0, 11.0));
     ui.painter().rect(square, 2, Color32::TRANSPARENT, Stroke::new(1.0, Color32::from_rgb(0x3A, 0x3F, 0x45)), StrokeKind::Inside);
-    ui.painter().text(pos2(r.left() + 30.0, r.center().y), Align2::LEFT_CENTER, shown, font(), TEXT);
+    ui.painter().text(pos2(r.left() + 30.0, r.center().y - 1.0), Align2::LEFT_CENTER, shown, font(), TEXT);
     ui.painter().text(pos2(r.right() - 16.0, r.center().y + 0.5), Align2::CENTER_CENTER, icon::CHEVRON_DOWN.to_string(), lucide(13.0), MUTED);
     if resp.clicked() { ui.data_mut(|d| d.insert_temp(id.with("open"), !open)); }
     let rows: Vec<String> = options.iter().map(|s| s.to_string()).collect();
@@ -170,7 +174,8 @@ pub fn color(ui: &mut Ui, r: Rect, id: Id, c: &mut ColorRef, theme: &Theme, defa
     let sw = Rect::from_center_size(pos2(r.left() + 17.0, r.center().y), vec2(15.0, 15.0));
     ui.painter().rect(sw, 4, swatch, Stroke::new(1.0, Color32::from_rgb(0x3A, 0x3F, 0x45)), StrokeKind::Inside);
     let shown = color_name(c);
-    let room = r.width() - 33.0 - if clear { 20.0 } else { 8.0 };
+    // With × the name keeps 75 (« Transparent × » whole, « Primary T… × », « Secondar… × »: 57-barcode/03, 58-tooltip/05).
+    let room = r.width() - 33.0 - if clear { 23.5 } else { 8.0 };
     let mut name = shown.clone();
     // A name that fits keeps its whole (54-muxbroadcast/03: « Transparent × »).
     if crate::setup_kit::width(ui, &name, font()) > room {
@@ -220,7 +225,9 @@ pub fn switch(ui: &mut Ui, id: Id, right: f32, top: f32, on: &mut bool, enabled:
 
 /// A switch row: the label (and ⚙) on the left, the switch at the right; true when switched.
 pub fn switch_row(ui: &mut Ui, lay: &mut Lay, ctx: &mut PanelCtx, text: &str, var: Option<(&'static str, VarType)>, on: &mut bool, enabled: bool) -> bool {
-    if lay.first { lay.y -= 5.0; }
+    // The first row of a section: its label 37 under the title's (56-mouseregion/02, 60-stickyheader/02, 62-draggable/05,
+    // 54-muxbroadcast/03).
+    if lay.first { lay.y -= if matches!(ctx.kind, Kind::MouseRegion | Kind::StickyHeader | Kind::Draggable | Kind::MuxBroadcast) { 1.0 } else { 5.0 }; }
     let top = lay.y + 7.0;
     let r = tp::label(ui, lay.x, top + 1.0, text);
     // Disabled: no ⚙ (57-barcode/03: a 2D code's Show Text); a variable set before still shows, to be removed.
@@ -234,7 +241,10 @@ pub fn switch_row(ui: &mut Ui, lay: &mut Lay, ctx: &mut PanelCtx, text: &str, va
         if let Some((key, _)) = var { tp::bound_chip(ui, chip, (ctx.id, key), ctx.bindings, key); }
     }
     lay.next(SWITCH_ROW);
-    if var.is_none() { lay.trim = 12.0; }
+    // A section ends 12 sooner after a switch without ⚙ (53-chart/05: Show Legend, set by spec_rows), not after a
+    // Barcode's Show Text (57-barcode/03), a Draggable's Enable (62-draggable/04) nor a chart series' Fill Below Line
+    // (53-chart/17).
+    if var.is_none() && !matches!(ctx.kind, Kind::Barcode | Kind::Draggable | Kind::Chart) { lay.trim = 12.0; }
     changed
 }
 
@@ -294,13 +304,13 @@ pub fn note(ui: &mut Ui, lay: &mut Lay, text: &str) {
 /// A bar of icon segments in `r` (the well, the chosen one darker 2 in), each with its tooltip under it; the one
 /// picked.
 pub fn icon_bar(ui: &mut Ui, r: Rect, id: Id, glyphs: &[(char, &str)], selected: usize) -> Option<usize> {
-    ui.painter().rect_filled(r, 8, WELL);
+    ui.painter().rect_filled(r, 8, SEG_WELL);
     let w = (r.width() - 4.0) / glyphs.len().max(1) as f32;
     let mut picked = None;
     for (i, (glyph, tip)) in glyphs.iter().enumerate() {
         let cell = Rect::from_min_size(pos2(r.left() + 2.0 + w * i as f32, r.top() + 2.0), vec2(w, r.height() - 4.0));
         let resp = ui.interact(cell, id.with(i), Sense::click());
-        if i == selected { ui.painter().rect_filled(cell, 6, CHOSEN); }
+        if i == selected { ui.painter().rect_filled(cell, 6, SEG_CHOSEN); }
         ui.painter().text(cell.center(), Align2::CENTER_CENTER, glyph.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), if i == selected || resp.hovered() { TEXT } else { MUTED });
         if resp.hovered() { tp::tip_under(ui, cell, tip); }
         if resp.clicked() && i != selected { picked = Some(i); }
@@ -326,12 +336,13 @@ pub fn padding_row(ui: &mut Ui, lay: &mut Lay, ctx: &mut PanelCtx, text: &str, s
 /// PX | % at a size label's right (its top `top`, the cell's right `right`); the unit picked.
 fn units(ui: &mut Ui, id: Id, right: f32, top: f32, percent: bool) -> Option<bool> {
     let seg = Rect::from_min_size(pos2(right - 52.0, top), vec2(52.0, 20.0));
-    ui.painter().rect_filled(seg, 6, WELL);
+    ui.painter().rect_filled(seg, 6, SEG_WELL);
     let mut picked = None;
     for (i, (text, pct)) in [("PX", false), ("%", true)].into_iter().enumerate() {
-        let r = Rect::from_min_size(seg.min + vec2(2.0 + i as f32 * 24.0, 2.0), vec2(24.0, 16.0));
+        // The chosen unit the panel's colour 3 in (51-languageselector/02).
+        let r = Rect::from_min_size(seg.min + vec2(3.0 + i as f32 * 24.0, 3.0), vec2(21.0, 14.0));
         let on = percent == pct;
-        if on { ui.painter().rect_filled(r, 4, Color32::from_rgb(0x2C, 0x2E, 0x34)); }
+        if on { ui.painter().rect_filled(r, 4, SEG_CHOSEN); }
         ui.painter().text(r.center(), Align2::CENTER_CENTER, text, crate::setup_kit::bold(10.5), if on { TEXT } else { MUTED });
         if ui.interact(r, id.with(("unit", i)), Sense::click()).clicked() && !on { picked = Some(pct); }
     }
@@ -352,7 +363,7 @@ pub fn size_cell_at(ui: &mut Ui, ctx: &mut PanelCtx, x: f32, w: f32, y: f32, tex
     let id = Id::new(("fine-size", ctx.id, text, x as i32, var.map(|v| v.0)));
     let l = label(ui, ctx, x, y, text, var);
     let mut changed = false;
-    let right = if inline { l.right() + if var.is_some() { 24.0 } else { 4.0 } + 52.0 } else { x + w };
+    let right = if inline { l.right() + if var.is_some() { 18.0 } else { 4.0 } + 52.0 } else { x + w };
     if let Some(p) = units(ui, id, right, y - 2.0, *percent) { *percent = p; changed = true; }
     let field = Rect::from_min_size(pos2(x, y + UNDER), vec2(w, FIELD));
     if var.is_some_and(|(key, _)| tp::bound_chip(ui, field, (ctx.id, key), ctx.bindings, key)) { return changed; }
@@ -412,7 +423,10 @@ pub fn text_block(ui: &mut Ui, lay: &mut Lay, ctx: &mut PanelCtx, opts: TextBloc
     let ff = t + 63.0;
     tp::label(ui, x, ff - 22.0, "Font Family");
     font_family(ui, Rect::from_min_size(pos2(x, ff), vec2(w, FIELD)), id, ctx.props, theme);
-    let fw = t + 127.0;
+    // Without Styling the rows are 63 apart (51-languageselector/04, 52-badge/03), with it 64 between Font Family, Font
+    // Weight and Font Size (55-timer/04); the Text widget's elsewhere.
+    let mine = matches!(ctx.kind, Kind::LanguageSelector | Kind::Badge | Kind::Timer | Kind::Tooltip);
+    let (fw, fs, lh, ta) = if mine && !opts.styling { (t + 126.0, t + 189.0, t + 256.0, t + 319.0) } else { (t + 127.0, t + 191.0, t + 258.0, t + 321.0) };
     tp::label(ui, x, fw - 22.0, "Font Weight");
     if opts.styling {
         tp::label(ui, x + 168.0, fw - 21.0, "Styling");
@@ -421,7 +435,6 @@ pub fn text_block(ui: &mut Ui, lay: &mut Lay, ctx: &mut PanelCtx, opts: TextBloc
     } else {
         tp::font_weight(ui, Rect::from_min_size(pos2(x, fw), vec2(w, FIELD)), id, ctx.props, theme);
     }
-    let fs = t + 191.0;
     label(ui, ctx, x, fs - 22.0, "Font Size", Some(("font_size", VarType::Double)));
     label(ui, ctx, right, fs - 22.0, "Text Color", Some(("color", VarType::Color)));
     let size_r = Rect::from_min_size(pos2(x, fs), vec2(HALF, FIELD));
@@ -443,7 +456,6 @@ pub fn text_block(ui: &mut Ui, lay: &mut Lay, ctx: &mut PanelCtx, opts: TextBloc
             *p.color_mut() = if c == default { ColorRef::None } else { c };
         }
     }
-    let lh = t + 258.0;
     label(ui, ctx, x, lh - 22.0, "Line Height", Some(("line_height", VarType::Double)));
     label(ui, ctx, right, lh - 22.0, "Letter Spacing", Some(("letter_spacing", VarType::Double)));
     let lr = Rect::from_min_size(pos2(x, lh), vec2(HALF, FIELD));
@@ -456,10 +468,11 @@ pub fn text_block(ui: &mut Ui, lay: &mut Lay, ctx: &mut PanelCtx, opts: TextBloc
         let v = ctx.props.button().letter_spacing;
         if let Some(v) = tp::number(ui, sr, Id::new(("text-letter-spacing", id)), (v != 0.0).then_some(v)) { ctx.props.button_mut().letter_spacing = v.unwrap_or(0.0); }
     }
-    let ta = t + 321.0;
     tp::label(ui, x, ta - 22.0, "Text Align");
     tp::text_align(ui, Rect::from_min_size(pos2(x, ta), vec2(HALF, FIELD)), id, ctx.props);
-    let shadows_top = t + 397.0;
+    // « Shadows » 69 under Text Align, Text Overflow Replacement 70 under it, its list 21 under its label (55-timer/04,
+    // 51-languageselector/04).
+    let shadows_top = if mine { ta + 75.0 } else { t + 397.0 };
     ui.painter().text(pos2(x, shadows_top - 28.0), Align2::LEFT_TOP, "Shadows", semibold(13.0), TEXT);
     let mut remove = None;
     let count = ctx.props.button().text_shadows.len();
@@ -480,9 +493,9 @@ pub fn text_block(ui: &mut Ui, lay: &mut Lay, ctx: &mut PanelCtx, opts: TextBloc
         b.text_shadows.push([2.0, 2.0, 2.0]);
         b.text_shadow_colors.push(ColorRef::theme("Secondary Text"));
     }
-    let overflow_label = add_top + 41.0;
+    let overflow_label = add_top + if mine { 42.0 } else { 41.0 };
     tp::label(ui, x, overflow_label, "Text Overflow Replacement");
-    let or = Rect::from_min_size(pos2(x, overflow_label + UNDER), vec2(w, FIELD));
+    let or = Rect::from_min_size(pos2(x, overflow_label + UNDER - if mine { 1.0 } else { 0.0 }), vec2(w, FIELD));
     let p = &mut *ctx.props;
     let shown = p.text_overflow().map(|m| if m == crate::model::TextOverflowMode::Ellipsis { "Ellipsis (...)" } else { m.label() }).unwrap_or("Unspecified");
     let options = ["Unspecified", "Clip", "Ellipsis (...)", "Fade", "Visible"];
@@ -503,7 +516,7 @@ pub fn font_family(ui: &mut Ui, r: Rect, id: u64, p: &mut WidgetProps, theme: &T
     let lid = Id::new(("text-font-family", id));
     let resp = ui.interact(r, lid, Sense::click());
     tp::frame(ui, r, Color32::TRANSPARENT, false);
-    ui.painter().text(pos2(r.left() + 11.0, r.center().y), Align2::LEFT_CENTER, &shown, font(), TEXT);
+    ui.painter().text(pos2(r.left() + 11.0, r.center().y - 1.0), Align2::LEFT_CENTER, &shown, font(), TEXT);
     ui.painter().text(pos2(r.right() - 16.0, r.center().y + 0.5), Align2::CENTER_CENTER, icon::CHEVRON_DOWN.to_string(), lucide(13.0), MUTED);
     if let Some(picked) = crate::nav_bar_settings::font_popup(ui, lid, r, resp.clicked(), &shown, theme, true) {
         p.button_mut().font_family = match picked.as_str() { "Primary Family" => theme.heading_font.clone(), "Secondary Family" => theme.body_font.clone(), f => f.to_string() };
@@ -534,6 +547,8 @@ pub fn spec_rows(ui: &mut Ui, lay: &mut Lay, ctx: &mut PanelCtx, rows: &[crate::
             i += 1;
             continue;
         }
+        // A chart axis' Show Labels and the rows after it aren't Title Text Properties' (53-chart/10: shown while it's folded).
+        if folded && k == Kind::Chart && row.key.ends_with("_labels") { folded = false; lay.y += 2.0; }
         if folded || !ws::visible(ctx.props, k, row) { i += 1; continue; }
         if row.half && row.cols == 4 {
             // Four side by side, 60 wide and 72 apart, their labels 18 over them (the chart's Axis Bounds: 53-chart/04).
@@ -541,11 +556,12 @@ pub fn spec_rows(ui: &mut Ui, lay: &mut Lay, ctx: &mut PanelCtx, rows: &[crate::
             for (c, r) in run.iter().enumerate() {
                 let x = lay.x + c as f32 * 72.0;
                 tp::label(ui, x, lay.y, r.label);
-                let field = Rect::from_min_size(pos2(x, lay.y + 18.0), vec2(60.0, FIELD));
+                // The field 22 under the label's top, as any (53-chart/05).
+                let field = Rect::from_min_size(pos2(x, lay.y + UNDER), vec2(60.0, FIELD));
                 let shown = spec_number(&ws::raw(ctx.props, k, r.key), false);
                 if let Some(v) = number_field(ui, field, Id::new(("fine-quarter", ctx.id, r.key)), &shown) { ctx.props.spec.insert(r.key.into(), v.map(|v| v.to_string()).unwrap_or_default()); }
             }
-            lay.next(18.0 + FIELD);
+            lay.next(UNDER + FIELD);
             i += run.len().max(1);
             continue;
         }
@@ -567,6 +583,8 @@ pub fn spec_rows(ui: &mut Ui, lay: &mut Lay, ctx: &mut PanelCtx, rows: &[crate::
                 let var = (ws::bindable(k, row) || ctx.bindings.contains_key(row.key)).then_some((row.key, VarType::Boolean));
                 let enabled = !(k == Kind::Barcode && row.key == "show_text" && ws::text(ctx.props, k, "dims") == "2D Barcode");
                 if switch_row(ui, lay, ctx, row.label, var, &mut v, enabled) { ctx.props.spec.insert(row.key.into(), v.to_string()); }
+                // Show Legend's section ends 12 sooner (53-chart/05).
+                if k == Kind::Chart && row.key == "legend_on" { lay.trim = 12.0; }
             }
             F::Check(_) => {
                 let mut v = ws::on(ctx.props, k, row.key);
@@ -608,8 +626,12 @@ fn spec_cell(ui: &mut Ui, lay: &mut Lay, ctx: &mut PanelCtx, row: &crate::widget
     let expected = match row.f { F::Int(_) => VarType::Integer, F::Color(_) => VarType::Color, F::Text(_) | F::Long(_) | F::Path(_) | F::Icon(_) => VarType::String, F::Switch(_) | F::Check(_) => VarType::Boolean, _ => VarType::Double };
     let var = ws::bindable(k, row).then_some((key, expected));
     let l = label(ui, ctx, x, lay.y, row.label, var);
-    let right = l.right() + if var.is_some() { 24.0 } else { 0.0 };
-    let field = Rect::from_min_size(pos2(x, lay.y + UNDER), vec2(w, FIELD));
+    // A long label pushes the right cell 12 past its ⚙ (51-languageselector/03), no further (58-tooltip/05: Offset, Show
+    // Duration at their column).
+    let right = l.right() + if var.is_some() { 16.0 } else { 0.0 };
+    // A Draggable's Value 3 lower (62-draggable/02).
+    let drop = if k == Kind::Draggable && key == "value" { 3.0 } else { 0.0 };
+    let field = Rect::from_min_size(pos2(x, lay.y + UNDER + drop), vec2(w, FIELD));
     if var.is_some_and(|(key, _)| tp::bound_chip(ui, field, (ctx.id, key), ctx.bindings, key)) { return right; }
     let id = Id::new(("fine-spec", ctx.id, key));
     if matches!(row.f, F::Num(_)) && matches!(row.label, "Width" | "Height") {
@@ -634,11 +656,15 @@ fn spec_cell(ui: &mut Ui, lay: &mut Lay, ctx: &mut PanelCtx, row: &crate::widget
             }
         }
         F::Text(_) | F::Path(_) | F::Long(_) => {
-            let hint = if k == Kind::Draggable && key == "value" { "Unset" } else { "" };
-            if let Some(s) = text_field(ui, field, id, &ws::text(ctx.props, k, key), hint) { ctx.props.spec.insert(key.into(), s); }
+            // The chat's welcome texts read as hints in grey while unset (64-genui-chat/09).
+            let unset_hint = k == Kind::GenUIChat && matches!(key, "welcome_title" | "welcome_subtitle") && !ctx.props.spec.contains_key(key);
+            let hint = if k == Kind::Draggable && key == "value" { "Unset".to_string() } else if unset_hint { ws::text(ctx.props, k, key) } else { String::new() };
+            let value = if unset_hint { String::new() } else { ws::text(ctx.props, k, key) };
+            if let Some(s) = text_field(ui, field, id, &value, &hint) { ctx.props.spec.insert(key.into(), s); }
         }
         F::Choice(options, _) => {
-            let current = ws::text(ctx.props, k, key);
+            // A chart text look's Font Family is empty until chosen (53-chart/06).
+            let current = if k == Kind::Chart && key.ends_with("_family") && !ctx.props.spec.contains_key(key) { String::new() } else { ws::text(ctx.props, k, key) };
             if let Some(i) = select(ui, field, id, &current, options) { ctx.props.spec.insert(key.into(), options[i].to_string()); }
         }
         F::Color(default) => {
@@ -669,10 +695,12 @@ fn spec_cell(ui: &mut Ui, lay: &mut Lay, ctx: &mut PanelCtx, row: &crate::widget
 }
 
 /// The data types a Draggable / DragTarget carries, as the original's Type list (62-draggable/06), with their type.
-pub const DATA_TYPES: [(&str, VarType); 15] = [("Integer", VarType::Integer), ("Double", VarType::Double), ("Boolean", VarType::Boolean),
+pub const DATA_TYPES: [(&str, VarType); 19] = [("Integer", VarType::Integer), ("Double", VarType::Double), ("Boolean", VarType::Boolean),
     ("String", VarType::String), ("ImagePath", VarType::ImagePath), ("VideoPath", VarType::VideoPath), ("AudioPath", VarType::AudioPath),
     ("Color", VarType::Color), ("DocumentReference", VarType::DocumentReference), ("Document", VarType::Document), ("JSON", VarType::Json),
-    ("DateTime", VarType::DateTime), ("TimestampRange", VarType::TimestampRange), ("LatLng", VarType::LatLng), ("GooglePlace", VarType::GooglePlace)];
+    ("DateTime", VarType::DateTime), ("TimestampRange", VarType::TimestampRange), ("LatLng", VarType::LatLng), ("GooglePlace", VarType::GooglePlace),
+    // 62-draggable/06: the list runs on to these four (the panel's names, without a space in SQLiteRow).
+    ("Data Type", VarType::DataType), ("Enum", VarType::Enum), ("SQLiteRow", VarType::SqliteRow), ("UploadedFile", VarType::UploadedFile)];
 
 /// The Dart type of a data type's value (Draggable<T>, DragTarget<T>).
 pub fn dart_type(label: &str) -> &'static str {
@@ -696,7 +724,7 @@ pub fn type_select(ui: &mut Ui, r: Rect, id: Id, current: &str) -> Option<usize>
     let resp = ui.interact(r, id, Sense::click());
     tp::frame(ui, r, tp::DARK, open);
     ui.painter().text(pos2(r.left() + 17.0, r.center().y), Align2::CENTER_CENTER, glyph(current).to_string(), lucide14.clone(), TEXT);
-    ui.painter().text(pos2(r.left() + 32.0, r.center().y), Align2::LEFT_CENTER, current, font(), TEXT);
+    ui.painter().text(pos2(r.left() + 32.0, r.center().y - 1.0), Align2::LEFT_CENTER, current, font(), TEXT);
     if open {
         let w = crate::setup_kit::width(ui, current, font());
         ui.painter().vline(r.left() + 32.5 + w, (r.center().y - 8.0)..=(r.center().y + 8.0), Stroke::new(1.0, TEXT));
@@ -706,7 +734,8 @@ pub fn type_select(ui: &mut Ui, r: Rect, id: Id, current: &str) -> Option<usize>
     }
     if resp.clicked() { ui.data_mut(|d| d.insert_temp(open_id, !open)); }
     if !(open || resp.clicked()) { return None; }
-    let rows = DATA_TYPES.len().min(13) as f32;
+    // All of them: the original's list runs under the panel (62-draggable/06, 19 rows).
+    let rows = DATA_TYPES.len() as f32;
     let rect = Rect::from_min_size(pos2(r.left(), r.bottom() + 5.0), vec2(r.width(), rows * 30.0 + 8.0));
     let mut picked = None;
     egui::Area::new(id.with("list")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ui.ctx(), |ui| {
@@ -807,11 +836,14 @@ pub fn text_box(ui: &mut Ui, r: Rect, id: Id, value: &str, hint: &str) -> Option
 
 /// A box showing `shown` without a chevron whose click opens `options` under it (64-genui-chat/09: the welcome
 /// icon, « Chat bubble (default) »); the option picked.
-pub fn plain_select(ui: &mut Ui, r: Rect, id: Id, shown: &str, options: &[&str]) -> Option<usize> {
+pub fn plain_select(ui: &mut Ui, r: Rect, id: Id, shown: &str, options: &[&str]) -> Option<usize> { plain_select_in(ui, r, id, shown, options, TEXT) }
+
+/// plain_select, its text in `color` (grey while the default stands: 64-genui-chat/09, 11).
+pub fn plain_select_in(ui: &mut Ui, r: Rect, id: Id, shown: &str, options: &[&str], color: Color32) -> Option<usize> {
     let open = ui.data(|d| d.get_temp::<bool>(id.with("open"))).unwrap_or(false);
     let resp = ui.interact(r, id, Sense::click());
     tp::frame(ui, r, Color32::TRANSPARENT, open);
-    ui.painter().with_clip_rect(r.shrink2(vec2(10.0, 0.0))).text(pos2(r.left() + 11.0, r.center().y), Align2::LEFT_CENTER, shown, font(), TEXT);
+    ui.painter().with_clip_rect(r.shrink2(vec2(10.0, 0.0))).text(pos2(r.left() + 11.0, r.center().y - 1.0), Align2::LEFT_CENTER, shown, font(), color);
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     if resp.clicked() { ui.data_mut(|d| d.insert_temp(id.with("open"), !open)); }
     let rows: Vec<String> = options.iter().map(|s| s.to_string()).collect();

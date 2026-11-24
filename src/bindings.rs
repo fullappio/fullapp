@@ -123,6 +123,9 @@ pub fn type_glyph(ty: VarType, list: bool) -> char {
         VarType::Integer => '\u{e0ef}', VarType::Double => '\u{e132}', VarType::Boolean => '\u{e18b}', VarType::String => '\u{e198}',
         VarType::ImagePath => '\u{e0f6}', VarType::VideoPath => '\u{e1a5}', VarType::AudioPath => '\u{e55a}', VarType::Color => '\u{e1dd}',
         VarType::Json | VarType::DataType => '\u{e36a}', VarType::DateTime => '\u{e24e}', VarType::LatLng => '\u{e111}',
+        // 62-draggable/06: the database, calendar-range, map-pin, database-list and file-up icons.
+        VarType::DocumentReference | VarType::Document => '\u{e0ad}', VarType::TimestampRange => '\u{e2bd}',
+        VarType::GooglePlace => '\u{e468}', VarType::SqliteRow => '\u{e58a}', VarType::UploadedFile => '\u{e32a}',
         VarType::Action => crate::app::LUCIDE_ZAP,
         _ => '\u{e36a}',
     }

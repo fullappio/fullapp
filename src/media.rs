@@ -591,6 +591,17 @@ pub fn error_text(source: &str, error: &str) -> String {
     }
 }
 
+/// A picture the app carries: the Mux Broadcast camera's place in the builder (the original's sample photo,
+/// 54-muxbroadcast/01 and 08).
+pub const MUX_CAMERA: &str = "fullapp:mux-camera.jpg";
+
+fn embedded(source: &str) -> Option<&'static [u8]> {
+    match source {
+        MUX_CAMERA => Some(include_bytes!("../assets/mux_camera.jpg")),
+        _ => None,
+    }
+}
+
 pub fn load(ctx: &Context, source: &str) -> ImageState {
     let cache = cache(ctx);
     {
@@ -599,7 +610,7 @@ pub fn load(ctx: &Context, source: &str) -> ImageState {
             *used = Instant::now();
             return state.clone();
         }
-        if ctx.data(|d| d.get_temp::<bool>(egui::Id::new("project_image_offline"))).unwrap_or(false) {
+        if embedded(source).is_none() && ctx.data(|d| d.get_temp::<bool>(egui::Id::new("project_image_offline"))).unwrap_or(false) {
             return ImageState::Loading;
         }
         if entries.len() >= 96 {
@@ -645,6 +656,11 @@ pub fn load(ctx: &Context, source: &str) -> ImageState {
             }
             Err(e) => ImageState::Error(e),
         };
+    if let Some(bytes) = embedded(source) {
+        let state = finish(Ok(bytes.to_vec()), ctx, source);
+        cache.lock().unwrap().insert(source.into(), (Instant::now(), state.clone()));
+        return state;
+    }
     if let Some(file) = test_network_file(source) {
         // The bench's network answers 404 for what it doesn't serve.
         set_http_status(source, (!file.is_file()).then_some(404));

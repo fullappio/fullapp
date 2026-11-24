@@ -144,6 +144,7 @@ mod tests {
         assert!(!crate::widget_specs::variable_switch(Kind::YoutubePlayer, "Show Full Screen Control"));
         assert!(crate::widget_specs::variable_switch(Kind::VideoPlayer, "Pause on Forward Navigation"));
         assert!(crate::widget_specs::variable_switch(Kind::VideoPlayer, "Auto Play"));
-        assert!(crate::widget_specs::variable_switch(Kind::Barcode, "Show Text"));
+        // A Barcode's Show Text has none in 7.2.44's panel, 2D or 1D (57-barcode/07, 09).
+        assert!(!crate::widget_specs::variable_switch(Kind::Barcode, "Show Text"));
     }
 }

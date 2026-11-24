@@ -511,8 +511,9 @@ pub(crate) fn sub_section(ui: &mut Ui, q: &str, title: &str) -> bool {
 pub(crate) fn section_head(ui: &mut Ui, title: &str, open: bool) -> (egui::Response, egui::Rect, f32) {
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
     // The icon sections' titles are FlutterFlow's grey, semibold (27-icon/03, 28-button/06: « Icon Properties »).
+    // Mux's « Start Button Icon ⚙ » too (54-muxbroadcast/05); not the Expandable's nor the TextField's panels.
     let kind: String = ui.data(|d| d.get_temp(egui::Id::new("right_panel_kind"))).unwrap_or_default();
-    let grey = title.ends_with("Icon Properties") && !matches!(kind.as_str(), "Expandable" | "TextField");
+    let grey = (title.ends_with("Icon Properties") && !matches!(kind.as_str(), "Expandable" | "TextField")) || title == "Start Button Icon";
     let galley = if grey {
         ui.painter().text(rect.left_center(), Align2::LEFT_CENTER, title, crate::setup_kit::semibold(SECTION_TITLE), MUTED)
     } else {
@@ -521,7 +522,8 @@ pub(crate) fn section_head(ui: &mut Ui, title: &str, open: bool) -> (egui::Respo
     // Expandable Properties doesn't fold (widgets/flutterflow/15-expandable/03: no chevron).
     // Nor do the Divider's, the VerticalDivider's and the Spacer's (widgets/flutterflow/09-spacer, 10-divider, 11-…).
     // Nor do Blur Properties and Transform Properties (widgets/flutterflow/42-blur, 46-transform).
-    if matches!(title, "Expandable Properties" | "Divider Properties" | "VerticalDivider Properties" | "Spacer Properties" | "Blur Properties" | "Transform Properties") { return (response, rect, galley.width()); }
+    // Nor Conditional Builder Properties (59-conditionalbuilder/02).
+    if matches!(title, "Expandable Properties" | "Divider Properties" | "VerticalDivider Properties" | "Spacer Properties" | "Blur Properties" | "Transform Properties" | "Conditional Builder Properties") { return (response, rect, galley.width()); }
     let chevron = if open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT };
     // The chevron lights up while the head is hovered (03-column/66-hover-value-key).
     ui.painter().text(rect.right_center() - vec2(8.0, 0.0), Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), if response.hovered() { TEXT } else { MUTED });
@@ -559,6 +561,17 @@ pub(crate) fn section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl
         ui.data_mut(|d| d.remove::<bool>(egui::Id::new("sub_section_first")));
         // The audio player's sections end the panel (36-audioplayer/07-panneau-bas: no rule under them).
         if name == "AudioPlayer Properties" { return; }
+        // The Chart's rows end without a rule (53-chart/03: Chart Properties under Add Data); the Markdown's and the
+        // Tooltip's with the sections' rule, the next title's cap 21 under it (61-markdown/02, 58-tooltip/06).
+        if name == "Chart Properties" { ui.add_space(14.0); return; }
+        if matches!(name, "Markdown Properties" | "Tooltip Properties") {
+            ui.add_space(4.0);
+            let spacing = ui.spacing().item_spacing.y;
+            ui.spacing_mut().item_spacing.y = 0.0;
+            section_rule(ui);
+            ui.spacing_mut().item_spacing.y = spacing;
+            return;
+        }
         ui.add_space(2.0);
         ui.separator();
         return;
@@ -574,7 +587,11 @@ pub(crate) fn section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl
     let saved = ui.spacing().item_spacing.y;
     ui.spacing_mut().item_spacing.y = 0.0;
     // Expandable Properties' head, without its chevron, sits 8 higher (widgets/flutterflow/15-expandable/02).
-    ui.add_space(if title == "Expandable Properties" { 6.0 } else { 14.0 });
+    // A chart's axis sections sit 3 lower (53-chart/05: their titles 57 apart), a Draggable's Child When Dragging and
+    // Feedback 5 (62-draggable/02).
+    let panel_kind: String = ui.data(|d| d.get_temp(egui::Id::new("right_panel_kind"))).unwrap_or_default();
+    let lower = match (panel_kind.as_str(), title) { ("Chart", "X Axis Properties" | "Y Axis Properties") => 3.0, ("Draggable", "Child When Dragging" | "Feedback") => 5.0, _ => 0.0 };
+    ui.add_space(if title == "Expandable Properties" { 6.0 } else { 14.0 + lower });
     let id = ui.make_persistent_id(("sec", title));
     // Canvas Settings › Keep Common Properties Collapsed (0x1e70fac): Visibility, Padding and
     // Alignment start folded.
@@ -604,7 +621,9 @@ pub(crate) fn section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl
             ui.add_space(5.0);
         }
     } else {
-        ui.add_space(15.0);
+        // Folded: the rule 31 under the title's cap, two folded titles 53 apart (54-muxbroadcast/05); a Draggable's
+        // Child When Dragging 7 more (62-draggable/02).
+        ui.add_space(if (panel_kind.as_str(), title) == ("Draggable", "Child When Dragging") { 21.0 } else { 14.0 });
     }
     // ⓘ after the title while the pointer is anywhere in the section (03-column/56…59: « Padding ⓘ »).
     if let Some(info) = section_info(&kind, title) {
