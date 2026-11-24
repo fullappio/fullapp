@@ -9,7 +9,7 @@
 //! Fixed (PLAN_MIGRATION.md, bugs): Load on Page Load (FullVideoPlayer's lazyLoad), Pause on Forward Navigation and its
 //! ⚙ (pauseOnNavigate) and a MediaDisplay's Cached (CachedNetworkImage) are exported; they were shown and saved only.
 
-use super::panel::{spec_rows, Editor, Row};
+use super::panel::{spec_rows, Editor, PanelCtx, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::{dart_str, Gen};
 use crate::dart::Call;
@@ -202,8 +202,15 @@ static MEDIA_PROPS: [PropSpec; 12] = [
     PAUSE_ON_NAVIGATION,
 ];
 
-/// The Video Player and Media Display sections: their rows.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(super::ff_rows::draw))];
+/// The Video Player's panel: its rows, then the 2 px the original leaves under the last switch.
+fn video_panel(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
+    super::ff_rows::draw(ui, ctx);
+    // The original leaves 2 px more under the panel's last switch than a section's rule does (32-videoplayer/04,
+    // 33-youtubeplayer/03, 37-webview/03: at the foot, after the last row).
+    ui.add_space(2.0);
+}
+
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(video_panel))];
 
 /// A source row as the agent reads it: true for Asset, false for Network, null while unset, else the text.
 fn is_asset_value(p: &WidgetProps) -> Value {

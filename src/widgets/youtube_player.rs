@@ -7,7 +7,7 @@
 //! exported. Pause on Forward Navigation (and its ⚙) is FullYoutubePlayer's pauseOnNavigate (it was shown and saved only);
 //! Show Full Screen Control has its ⚙ in the panel (the export read a variable nothing showed).
 
-use super::panel::{spec_rows, Editor, Row};
+use super::panel::{spec_rows, Editor, PanelCtx, Row};
 use super::video_player::{pause_on_navigation, PAUSE_ON_NAVIGATION};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::Gen;
@@ -52,8 +52,15 @@ static PROPS: [PropSpec; 6] = [
     spec_prop!("strictRelatedVideos", "Strict related videos", PropType::Bool, SpecValue::Bool, "strict", Some("strict"), "related videos from the same channel only; null: on"),
 ];
 
-/// The YouTube Player section: its rows.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(super::ff_rows::draw))];
+/// The YouTube Player's panel: its rows, then the 2 px the original leaves under the last switch.
+fn youtube_panel(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
+    super::ff_rows::draw(ui, ctx);
+    // The original leaves 2 px more under the panel's last switch than a section's rule does (32-videoplayer/04,
+    // 33-youtubeplayer/03, 37-webview/03: at the foot, after the last row).
+    ui.add_space(2.0);
+}
+
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(youtube_panel))];
 
 /// `FullYoutubePlayer(url: …, width: …, height: …, mute: …, showControls: …, showFullScreen: …, strictRelatedVideos: …)`
 /// on one line.

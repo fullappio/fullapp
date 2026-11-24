@@ -123,6 +123,33 @@ mod tree_rows_tests {
         let listed = rows(&app, &ctx, &page);
         assert_eq!(listed[listed.len() - 2..], [(1, "AppBar".to_string()), (2, "Text".to_string())]);
     }
+
+    /// A RichText's spans show while the RichText (or a span) is selected: beside a newly added Image the original's
+    /// RichText row is folded (25-image/01); its own capture (24-richtext/01) and a selected span (24-richtext/08) show
+    /// them.
+    #[test]
+    fn rich_text_spans_show_while_the_rich_text_or_one_of_its_spans_is_selected() {
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        let rich = Node::new(Kind::RichText).kids(vec![Node::new(Kind::RichTextSpan), Node::new(Kind::RichTextSpan)]);
+        let (rich_id, span_id) = (rich.id, rich.children[1].id);
+        let mut page = Page::new("SecondPage");
+        page.root = Node::new(Kind::Column).kids(vec![rich, Node::new(Kind::Image)]);
+        let image_id = page.root.children[1].id;
+        let names = |app: &FlowApp| rows(app, &ctx, &page).into_iter().map(|(_, row)| row).collect::<Vec<_>>();
+        app.selected = Some(image_id);
+        assert_eq!(names(&app), ["page", "Column", "RichText", "Image"]);
+        app.selected = Some(rich_id);
+        assert_eq!(names(&app), ["page", "Column", "RichText", "RichTextSpan", "RichTextSpan", "Image"]);
+        app.selected = Some(span_id);
+        assert_eq!(names(&app), ["page", "Column", "RichText", "RichTextSpan", "RichTextSpan", "Image"]);
+        // The chevron opens a folded RichText until it is folded again.
+        app.selected = Some(image_id);
+        set_spans_open(&ctx, rich_id, true);
+        assert_eq!(names(&app), ["page", "Column", "RichText", "RichTextSpan", "RichTextSpan", "Image"]);
+        set_spans_open(&ctx, rich_id, false);
+        assert_eq!(names(&app), ["page", "Column", "RichText", "Image"]);
+    }
 }
 
 #[cfg(test)]
@@ -1649,15 +1676,15 @@ fn tree_rows<'a>(app: &FlowApp, ctx: &egui::Context, root: &'a Node, page: Optio
         if title && !(folded && query.is_empty()) { rows.push((2, TreeRow::Element("Text"))); }
         // Background Properties › Add Background Widget: « AppBar Background » and its Image (crate::app_bar).
         if let Some(background) = bar.options.background.as_deref().filter(|_| !(folded && query.is_empty())) {
-            widgets(app, background, 2, query, None, rows);
+            widgets(app, ctx, background, 2, query, None, rows);
         }
     };
     let bar_last = page.and_then(|p| p.app_bar.as_ref()).is_some_and(|b| !b.template.is_empty() || b.after_body);
     if !bar_last { bar(&mut rows); }
-    fn widgets<'a>(app: &FlowApp, n: &'a Node, depth: usize, query: &str, branch: Option<(&'static str, bool)>, rows: &mut Vec<(usize, TreeRow<'a>)>) {
+    fn widgets<'a>(app: &FlowApp, ctx: &egui::Context, n: &'a Node, depth: usize, query: &str, branch: Option<(&'static str, bool)>, rows: &mut Vec<(usize, TreeRow<'a>)>) {
         if !query.is_empty() && !tree_matches(n, query) { return; }
         rows.push((depth, TreeRow::Widget(n, branch)));
-        if query.is_empty() && app.collapsed.contains(&n.id) { return; }
+        if query.is_empty() && (app.collapsed.contains(&n.id) || !span_rows_open(app, ctx, n)) { return; }
         let shown: usize = n.props.spec.get("cb_show").and_then(|v| v.parse().ok()).unwrap_or(0);
         let last = n.children.len().saturating_sub(1);
         for (i, child) in n.children.iter().enumerate() {
@@ -1667,19 +1694,19 @@ fn tree_rows<'a>(app: &FlowApp, ctx: &egui::Context, root: &'a Node, page: Optio
                 Some((label, on)) if child.kind != Kind::PlaceholderWidget => {
                     if !query.is_empty() && !tree_matches(child, query) { continue; }
                     rows.push((depth + 1, TreeRow::Branch(n, child, label, on)));
-                    if !(query.is_empty() && app.collapsed.contains(&branch_fold_id(child))) { widgets(app, child, depth + 2, query, None, rows); }
+                    if !(query.is_empty() && app.collapsed.contains(&branch_fold_id(child))) { widgets(app, ctx, child, depth + 2, query, None, rows); }
                 }
                 // A table's cell sits in its « DataTableCell » slot (21-datatable/01-ajout).
                 _ if n.kind == Kind::PaginatedDataTable && child.kind != Kind::DataTableHeader => {
                     if !query.is_empty() && !tree_matches(child, query) { continue; }
                     rows.push((depth + 1, TreeRow::Cell(child)));
-                    if !(query.is_empty() && app.collapsed.contains(&branch_fold_id(child))) { widgets(app, child, depth + 2, query, None, rows); }
+                    if !(query.is_empty() && app.collapsed.contains(&branch_fold_id(child))) { widgets(app, ctx, child, depth + 2, query, None, rows); }
                 }
-                _ => widgets(app, child, depth + 1, query, branch, rows),
+                _ => widgets(app, ctx, child, depth + 1, query, branch, rows),
             }
         }
     }
-    widgets(app, root, 1, query, None, &mut rows);
+    widgets(app, ctx, root, 1, query, None, &mut rows);
     if bar_last { bar(&mut rows); }
     // After the AppBar (66-fab/01-ajout, 67-drawer/01-ajout): the FAB with its Icon, the Drawer, the EndDrawer.
     if let Some(page) = page {
@@ -1915,6 +1942,23 @@ fn tree_add_button(app: &mut FlowApp, ui: &mut Ui, painter: &egui::Painter, n: &
 
 const TREE_ADD_POPOVER: &str = "tree_add_popover";
 
+/// A RichText's TextSpans are its builder's children: the tree shows them while the RichText (or one of its spans) is
+/// selected. Beside a newly added Image the original's RichText row is folded (25-image/01); the RichText's own capture
+/// (24-richtext/01) and a selected span (24-richtext/08) show them. A click on the chevron opens them until it is used
+/// again to fold the row.
+fn span_rows_open(app: &FlowApp, ctx: &egui::Context, n: &Node) -> bool {
+    if n.kind != Kind::RichText { return true; }
+    if app.selected.is_some_and(|sel| n.find(sel).is_some()) { return true; }
+    ctx.data(|d| d.get_temp::<std::collections::HashSet<u64>>(egui::Id::new("tree_spans_open"))).is_some_and(|open| open.contains(&n.id))
+}
+
+fn set_spans_open(ctx: &egui::Context, id: u64, open: bool) {
+    let key = egui::Id::new("tree_spans_open");
+    let mut rows = ctx.data(|d| d.get_temp::<std::collections::HashSet<u64>>(key)).unwrap_or_default();
+    if open { rows.insert(id); } else { rows.remove(&id); }
+    ctx.data_mut(|d| d.insert_temp(key, rows));
+}
+
 /// The palette « Add a child to this widget » opens: a card 298 wide right of the Widget Tree, down to the column's
 /// end, its arrow pointing at the tree; Escape or a click outside closes it.
 pub fn tree_add_popover(app: &mut FlowApp, ctx: &egui::Context) {
@@ -2005,12 +2049,18 @@ fn tree_node(app: &mut FlowApp, ui: &mut Ui, n: &Node, depth: usize, lines: &[bo
         }
     }
     let has_kids = !n.children.is_empty();
-    let collapsed = query.is_empty() && app.collapsed.contains(&n.id);
+    let collapsed = query.is_empty() && (app.collapsed.contains(&n.id) || !span_rows_open(app, ui.ctx(), n));
     let chevron = egui::pos2(r.right() - 2.0, r.center().y);
     if has_kids {
         paint_chevron(&painter, chevron, !collapsed);
         if resp.clicked() && ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| (p.x - chevron.x).abs() < 12.0) {
-            if collapsed { app.collapsed.remove(&n.id); } else { app.collapsed.insert(n.id); }
+            if collapsed {
+                app.collapsed.remove(&n.id);
+                if n.kind == Kind::RichText { set_spans_open(ui.ctx(), n.id, true); }
+            } else {
+                app.collapsed.insert(n.id);
+                if n.kind == Kind::RichText { set_spans_open(ui.ctx(), n.id, false); }
+            }
         }
     }
     let mut end = RowEnd::new(r, has_kids);
