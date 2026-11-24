@@ -357,22 +357,26 @@ pub fn logs(app: &mut FlowApp, ctx: &egui::Context) {
         return;
     }
     let mut open = true;
-    egui::Window::new("Logs").open(&mut open).default_size(vec2(420.0, 240.0)).show(ctx, |ui| {
-        ui.label(format!("Project: {}", app.project.name));
-        ui.label(format!("Saved to: {}", app.path.as_ref().map(|p| p.display().to_string()).unwrap_or("not saved yet".into())));
-        ui.label(format!("Undo steps: {}   Redo steps: {}", app.undo.len(), app.redo.len()));
-        for (lvl, msg, _) in app.issues() {
-            let (t, c) = match lvl {
-                2 => ("error", RED),
-                1 => ("warning", YELLOW),
-                _ => ("suggestion", MUTED),
-            };
-            ui.label(RichText::new(format!("[{t}] {msg}")).color(c));
-        }
+    // The bottom bar's Logs panel (barre du bas, 07-barre-du-bas/02-logs): the Flutter run's output, its filter and
+    // the log level, in a wide panel over the canvas.
+    egui::Window::new("Logs").open(&mut open).default_pos([380.0, 480.0]).default_size(vec2(720.0, 340.0)).resizable(true).show(ctx, |ui| {
+        ui.add(egui::TextEdit::singleline(&mut app.local.log_filter).hint_text("Filter logs…").desired_width(f32::INFINITY));
+        let q = app.local.log_filter.to_lowercase();
+        let lines: Vec<String> = app.local.sessions.iter()
+            .flat_map(|s| s.log.lock().map(|l| l.clone()).unwrap_or_default())
+            .filter(|l| q.is_empty() || l.to_lowercase().contains(&q))
+            .collect();
+        ui.separator();
+        egui::ScrollArea::vertical().stick_to_bottom(true).show(ui, |ui| {
+            if lines.is_empty() {
+                ui.label(RichText::new("No local run logs yet. Start a run in Test Mode or Local Run.").color(MUTED));
+            } else {
+                for line in lines { ui.monospace(line); }
+            }
+        });
     });
     app.show_logs = open;
 }
-
 /// The custom code the project's opening (or its import from FlutterFlow) said with the standard names
 /// (codegen::custom_rewrite): what changed, file by file, shown once; Undo puts the old code back.
 pub fn code_rewrites(app: &mut FlowApp, ctx: &egui::Context) {

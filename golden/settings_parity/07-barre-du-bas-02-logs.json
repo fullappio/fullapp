@@ -1,0 +1,18 @@
+[
+ {
+  "capture": "07-barre-du-bas/02-logs/00-page",
+  "panel": "explorer",
+  "size": [
+   1440,
+   868
+  ],
+  "steps": [
+   {
+    "click": "Logs"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ }
+]

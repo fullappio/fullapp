@@ -33,9 +33,7 @@
    "rubriques": [
     "07"
    ],
-   "non_explore": [
-    "panneau Logs"
-   ]
+   "note": "Barre du bas et panneau Logs capturés le 22/11 ; le panneau Logs est repris (titre, filtre, flux) ; le contenu du flux dépend d une session Flutter locale (hors-portée)."
   },
   {
    "id": "explorer",
