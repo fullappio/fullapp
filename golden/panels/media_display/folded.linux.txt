@@ -29,7 +29,7 @@ rect 1201 165 276 32 fill 121415ff stroke 1 2e333aff
 text 1215 174 969aa1ff "\u{e151}"
 text 1236 172.5 8a8b8c99 "Search properties..."
 text 1236 172.5 e6e7eaff ""
-rect 1201 198 276 1353 fill 00000000 stroke 0 00000000
+rect 1201 198 276 1350 fill 00000000 stroke 0 00000000
 text 1201 216 e6e7eaff "Visibility"
 text 1461.5 216.5 969aa1ff "\u{e06d}"
 text 1201 246 969aa1ff "Conditional"
@@ -122,24 +122,24 @@ text 1240 910 7b7d80ff "Add Animated Alignment"
 line 1189 943.5 1489 943.5 1 21252aff
 text 1201 962 e6e7eaff "Value Key"
 text 1461.5 962.5 969aa1ff "\u{e06f}"
-line 1189 997.5 1489 997.5 1 21252aff
-text 1201 1016 e6e7eaff "Media Display"
-text 1461.5 1016.5 969aa1ff "\u{e06d}"
-text 1201 1046 919aa4ff "Media Path"
-text 1275.2 1047 dd976dff "\u{e986}"
-rect 1201 1068 276 32 fill 00000000 stroke 1 23272dff
-text 1212 1075 cb4d3bff "Unset"
-text 1201 1109 919aa4ff "UI Builder View"
-rect 1201 1131 276 32 fill 111315ff stroke 1 2e333aff
-text 1211 1138 f3f5f7ff "Image"
-text 1455 1140 919aa4ff "\u{e06d}"
-line 1189 1173.5 1489 1173.5 1 21252aff
-text 1201 1192 e6e7eaff "Image Properties"
-text 1461.5 1192.5 969aa1ff "\u{e06f}"
-line 1189 1227.5 1489 1227.5 1 21252aff
-text 1201 1246 e6e7eaff "Video Player Properties"
-text 1461.5 1246.5 969aa1ff "\u{e06f}"
-line 1189 1281.5 1489 1281.5 1 21252aff
+line 1189 996.5 1489 996.5 1 21252aff
+text 1201 1015 e6e7eaff "Media Display"
+text 1461.5 1015.5 969aa1ff "\u{e06d}"
+text 1201 1045 919aa4ff "Media Path"
+text 1275.2 1046 dd976dff "\u{e986}"
+rect 1201 1067 276 32 fill 00000000 stroke 1 23272dff
+text 1212 1074 cb4d3bff "Unset"
+text 1201 1108 919aa4ff "UI Builder View"
+rect 1201 1130 276 32 fill 111315ff stroke 1 2e333aff
+text 1211 1137 f3f5f7ff "Image"
+text 1455 1139 919aa4ff "\u{e06d}"
+line 1189 1172.5 1489 1172.5 1 21252aff
+text 1201 1191 e6e7eaff "Image Properties"
+text 1461.5 1191.5 969aa1ff "\u{e06f}"
+line 1189 1225.5 1489 1225.5 1 21252aff
+text 1201 1244 e6e7eaff "Video Player Properties"
+text 1461.5 1244.5 969aa1ff "\u{e06f}"
+line 1189 1278.5 1489 1278.5 1 21252aff
 line 1182 45 1182 8972 0 00000000
 rect 1138.6 4167.4 6.7 150.5 fill 323232ff stroke 0 00000000
 circle 1151 67 18 17181cff

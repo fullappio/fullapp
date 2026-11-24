@@ -29,7 +29,7 @@ rect 1201 165 276 32 fill 121415ff stroke 1 2e333aff
 text 1215 174 969aa1ff "\u{e151}"
 text 1236 172.5 8a8b8c99 "Search properties..."
 text 1236 172.5 e6e7eaff ""
-rect 1201 198 276 1826 fill 00000000 stroke 0 00000000
+rect 1201 198 276 1825 fill 00000000 stroke 0 00000000
 text 1201 216 e6e7eaff "Visibility"
 text 1461.5 216.5 969aa1ff "\u{e06d}"
 text 1201 246 969aa1ff "Conditional"
@@ -122,107 +122,107 @@ text 1240 910 7b7d80ff "Add Animated Alignment"
 line 1189 943.5 1489 943.5 1 21252aff
 text 1201 962 e6e7eaff "Value Key"
 text 1461.5 962.5 969aa1ff "\u{e06f}"
-line 1189 997.5 1489 997.5 1 21252aff
-text 1201 1016 e6e7eaff "Static Map"
-text 1461.5 1016.5 969aa1ff "\u{e06d}"
-text 1201 1046 919aa4ff "Mapbox API Key"
-text 1306.8 1047 dd976dff "\u{e986}"
-rect 1201 1068 276 32 fill 00000000 stroke 1 2e333aff
-text 1211 1076 f3f5f7ff "pk.test"
-text 1201 1109 919aa4ff "Location (Lat, Lng)"
-text 1321.2 1110 dd976dff "\u{e986}"
-rect 1201 1131 132 32 fill 00000000 stroke 1 2e333aff
-text 1211 1139 f3f5f7ff "48.8566"
-rect 1345 1131 132 32 fill 00000000 stroke 1 2e333aff
-text 1355 1139 f3f5f7ff "2.3522"
-text 1201 1172 919aa4ff "Map Style"
-rect 1201 1194 276 32 fill 111315ff stroke 1 2e333aff
-text 1211 1201 f3f5f7ff "Dark"
-text 1455 1203 919aa4ff "\u{e06d}"
-text 1201 1235 919aa4ff "Map Zoom"
-text 1271.8 1236 dd976dff "\u{e986}"
-rect 1201 1257 60 32 fill 00000000 stroke 1 2e333aff
-text 1224.8 1265 f3f5f7ff "14"
-text 1296 1235 919aa4ff "Map Tilt"
-text 1351.2 1236 dd976dff "\u{e986}"
-rect 1296 1257 60 32 fill 00000000 stroke 1 2e333aff
-text 1318.9 1265 f3f5f7ff "30"
-text 1376 1235 919aa4ff "Map Rotation"
-text 1463.1 1236 dd976dff "\u{e986}"
-rect 1376 1257 60 32 fill 00000000 stroke 1 2e333aff
-text 1399 1265 f3f5f7ff "45"
-text 1201 1298 919aa4ff "Map Marker Color"
-text 1316.3 1299 dd976dff "\u{e986}"
-rect 1201 1320 160 30 fill 00000000 stroke 1 252a30ff
-rect 1210.5 1327.5 15 15 fill ff0000ff stroke 1 2a2c31ff
-text 1234 1327 e6e7eaff "#FF0000"
-text 1339.5 1328.5 969aa1ff "\u{e1b2}"
-text 1201 1361 919aa4ff "Map Marker URL"
-text 1308.8 1362 dd976dff "\u{e986}"
-rect 1201 1383 276 32 fill 00000000 stroke 1 2e333aff
-text 1211 1391 f3f5f7ff "https://example.com/pin.png"
-line 1189 1425.5 1489 1425.5 1 21252aff
-text 1201 1444 e6e7eaff "Static Map Image"
-text 1461.5 1444.5 969aa1ff "\u{e06d}"
-text 1201 1474 919aa4ff "Width"
-text 1242.2 1475 dd976dff "\u{e986}"
-rect 1283 1471 50 20 fill 23272eff stroke 0 00000000
-rect 1285 1473 24 16 fill 16181bff stroke 0 00000000
-text 1290.4 1475 f3f5f7ff "PX"
-text 1316.7 1475 919aa4ff "%"
-rect 1201 1497 132 32 fill 00000000 stroke 1 2e333aff
-text 1211 1505 f3f5f7ff "300.0"
-text 1312 1506 919aa4ff "\u{e1e7}"
-text 1345 1474 919aa4ff "Height"
-text 1391.2 1475 dd976dff "\u{e986}"
-rect 1427 1471 50 20 fill 23272eff stroke 0 00000000
-rect 1429 1473 24 16 fill 16181bff stroke 0 00000000
-text 1434.4 1475 f3f5f7ff "PX"
-text 1460.7 1475 919aa4ff "%"
-rect 1345 1497 132 32 fill 00000000 stroke 1 2e333aff
-text 1355 1505 f3f5f7ff "300.0"
-text 1456 1506 919aa4ff "\u{e1e7}"
-text 1201 1540 919aa4ff "Border Radius"
-text 1425 1541 919aa4ff "\u{e0f3}"
-text 1455 1541 919aa4ff "\u{e148}"
-rect 1333 1537 80 23 fill 1b1e22ff stroke 0 00000000
-rect 1334 1538 39 21 fill 16181bff stroke 0 00000000
-text 1346.5 1541 f3f5f7ff "\u{e10c}"
-text 1385.5 1541 919aa4ff "\u{e10b}"
-line 1314 1576 1333 1576 2 8a9098ff
-line 1314 1576 1314 1595 2 8a9098ff
-line 1363 1576 1344 1576 2 8a9098ff
-line 1363 1576 1363 1595 2 8a9098ff
-line 1314 1625 1333 1625 2 8a9098ff
-line 1314 1625 1314 1606 2 8a9098ff
-line 1363 1625 1344 1625 2 8a9098ff
-line 1363 1625 1363 1606 2 8a9098ff
-rect 1201 1565 106 32 fill 00000000 stroke 1 2e333aff
-text 1211 1573 f3f5f7ff "12.0"
-text 1279.5 1573.5 dd976dff "\u{e986}"
-rect 1371 1565 106 32 fill 00000000 stroke 1 2e333aff
-text 1381 1573 f3f5f7ff "12.0"
-text 1449.5 1573.5 dd976dff "\u{e986}"
-rect 1201 1605 106 32 fill 00000000 stroke 1 2e333aff
-text 1211 1613 f3f5f7ff "12.0"
-text 1279.5 1613.5 dd976dff "\u{e986}"
-rect 1371 1605 106 32 fill 00000000 stroke 1 2e333aff
-text 1381 1613 f3f5f7ff "12.0"
-text 1449.5 1613.5 dd976dff "\u{e986}"
-text 1201 1653 919aa4ff "Cached"
-rect 1447 1651.5 30 18 fill 4136e6ff stroke 0 00000000
-circle 1468 1660.5 7 ffffffff
-text 1201 1686 919aa4ff "Box Fit"
-rect 1201 1713 214 30 fill 23272eff stroke 0 00000000
-text 1211 1721 919aa4ff "\u{e121}"
-rect 1233 1715 30 26 fill 16181bff stroke 0 00000000
-text 1241 1721 f3f5f7ff "\u{e167}"
-text 1271 1721 919aa4ff "\u{e257}"
-text 1301 1721 919aa4ff "\u{e1c6}"
-text 1331 1721 919aa4ff "\u{e1c7}"
-text 1361 1721 919aa4ff "\u{e1b2}"
-text 1391 1721 919aa4ff "\u{e220}"
-line 1189 1754.5 1489 1754.5 1 21252aff
+line 1189 996.5 1489 996.5 1 21252aff
+text 1201 1015 e6e7eaff "Static Map"
+text 1461.5 1015.5 969aa1ff "\u{e06d}"
+text 1201 1045 919aa4ff "Mapbox API Key"
+text 1306.8 1046 dd976dff "\u{e986}"
+rect 1201 1067 276 32 fill 00000000 stroke 1 2e333aff
+text 1211 1075 f3f5f7ff "pk.test"
+text 1201 1108 919aa4ff "Location (Lat, Lng)"
+text 1321.2 1109 dd976dff "\u{e986}"
+rect 1201 1130 132 32 fill 00000000 stroke 1 2e333aff
+text 1211 1138 f3f5f7ff "48.8566"
+rect 1345 1130 132 32 fill 00000000 stroke 1 2e333aff
+text 1355 1138 f3f5f7ff "2.3522"
+text 1201 1171 919aa4ff "Map Style"
+rect 1201 1193 276 32 fill 111315ff stroke 1 2e333aff
+text 1211 1200 f3f5f7ff "Dark"
+text 1455 1202 919aa4ff "\u{e06d}"
+text 1201 1234 919aa4ff "Map Zoom"
+text 1271.8 1235 dd976dff "\u{e986}"
+rect 1201 1256 60 32 fill 00000000 stroke 1 2e333aff
+text 1224.8 1264 f3f5f7ff "14"
+text 1296 1234 919aa4ff "Map Tilt"
+text 1351.2 1235 dd976dff "\u{e986}"
+rect 1296 1256 60 32 fill 00000000 stroke 1 2e333aff
+text 1318.9 1264 f3f5f7ff "30"
+text 1376 1234 919aa4ff "Map Rotation"
+text 1463.1 1235 dd976dff "\u{e986}"
+rect 1376 1256 60 32 fill 00000000 stroke 1 2e333aff
+text 1399 1264 f3f5f7ff "45"
+text 1201 1297 919aa4ff "Map Marker Color"
+text 1316.3 1298 dd976dff "\u{e986}"
+rect 1201 1319 160 30 fill 00000000 stroke 1 252a30ff
+rect 1210.5 1326.5 15 15 fill ff0000ff stroke 1 2a2c31ff
+text 1234 1326 e6e7eaff "#FF0000"
+text 1339.5 1327.5 969aa1ff "\u{e1b2}"
+text 1201 1360 919aa4ff "Map Marker URL"
+text 1308.8 1361 dd976dff "\u{e986}"
+rect 1201 1382 276 32 fill 00000000 stroke 1 2e333aff
+text 1211 1390 f3f5f7ff "https://example.com/pin.png"
+line 1189 1424.5 1489 1424.5 1 21252aff
+text 1201 1443 e6e7eaff "Static Map Image"
+text 1461.5 1443.5 969aa1ff "\u{e06d}"
+text 1201 1473 919aa4ff "Width"
+text 1242.2 1474 dd976dff "\u{e986}"
+rect 1283 1470 50 20 fill 23272eff stroke 0 00000000
+rect 1285 1472 24 16 fill 16181bff stroke 0 00000000
+text 1290.4 1474 f3f5f7ff "PX"
+text 1316.7 1474 919aa4ff "%"
+rect 1201 1496 132 32 fill 00000000 stroke 1 2e333aff
+text 1211 1504 f3f5f7ff "300.0"
+text 1312 1505 919aa4ff "\u{e1e7}"
+text 1345 1473 919aa4ff "Height"
+text 1391.2 1474 dd976dff "\u{e986}"
+rect 1427 1470 50 20 fill 23272eff stroke 0 00000000
+rect 1429 1472 24 16 fill 16181bff stroke 0 00000000
+text 1434.4 1474 f3f5f7ff "PX"
+text 1460.7 1474 919aa4ff "%"
+rect 1345 1496 132 32 fill 00000000 stroke 1 2e333aff
+text 1355 1504 f3f5f7ff "300.0"
+text 1456 1505 919aa4ff "\u{e1e7}"
+text 1201 1539 919aa4ff "Border Radius"
+text 1425 1540 919aa4ff "\u{e0f3}"
+text 1455 1540 919aa4ff "\u{e148}"
+rect 1333 1536 80 23 fill 1b1e22ff stroke 0 00000000
+rect 1334 1537 39 21 fill 16181bff stroke 0 00000000
+text 1346.5 1540 f3f5f7ff "\u{e10c}"
+text 1385.5 1540 919aa4ff "\u{e10b}"
+line 1314 1575 1333 1575 2 8a9098ff
+line 1314 1575 1314 1594 2 8a9098ff
+line 1363 1575 1344 1575 2 8a9098ff
+line 1363 1575 1363 1594 2 8a9098ff
+line 1314 1624 1333 1624 2 8a9098ff
+line 1314 1624 1314 1605 2 8a9098ff
+line 1363 1624 1344 1624 2 8a9098ff
+line 1363 1624 1363 1605 2 8a9098ff
+rect 1201 1564 106 32 fill 00000000 stroke 1 2e333aff
+text 1211 1572 f3f5f7ff "12.0"
+text 1279.5 1572.5 dd976dff "\u{e986}"
+rect 1371 1564 106 32 fill 00000000 stroke 1 2e333aff
+text 1381 1572 f3f5f7ff "12.0"
+text 1449.5 1572.5 dd976dff "\u{e986}"
+rect 1201 1604 106 32 fill 00000000 stroke 1 2e333aff
+text 1211 1612 f3f5f7ff "12.0"
+text 1279.5 1612.5 dd976dff "\u{e986}"
+rect 1371 1604 106 32 fill 00000000 stroke 1 2e333aff
+text 1381 1612 f3f5f7ff "12.0"
+text 1449.5 1612.5 dd976dff "\u{e986}"
+text 1201 1652 919aa4ff "Cached"
+rect 1447 1650.5 30 18 fill 4136e6ff stroke 0 00000000
+circle 1468 1659.5 7 ffffffff
+text 1201 1685 919aa4ff "Box Fit"
+rect 1201 1712 214 30 fill 23272eff stroke 0 00000000
+text 1211 1720 919aa4ff "\u{e121}"
+rect 1233 1714 30 26 fill 16181bff stroke 0 00000000
+text 1241 1720 f3f5f7ff "\u{e167}"
+text 1271 1720 919aa4ff "\u{e257}"
+text 1301 1720 919aa4ff "\u{e1c6}"
+text 1331 1720 919aa4ff "\u{e1c7}"
+text 1361 1720 919aa4ff "\u{e1b2}"
+text 1391 1720 919aa4ff "\u{e220}"
+line 1189 1753.5 1489 1753.5 1 21252aff
 line 1182 45 1182 8972 0 00000000
 rect 1138.6 4167.4 6.7 150.5 fill 323232ff stroke 0 00000000
 circle 1151 67 18 17181cff

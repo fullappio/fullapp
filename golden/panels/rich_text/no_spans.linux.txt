@@ -126,51 +126,51 @@ text 1240 1002 7b7d80ff "Add Animated Alignment"
 line 1189 1035.5 1489 1035.5 1 21252aff
 text 1201 1054 e6e7eaff "Value Key"
 text 1461.5 1054.5 969aa1ff "\u{e06f}"
-line 1189 1089.5 1489 1089.5 1 21252aff
-text 1201 1101 919aa4ff "Theme Text Style"
-rect 1201 1123 276 32 fill 00000000 stroke 1 2e333aff
-rect 1212 1133 12 12 fill 14181bff stroke 1 2e333aff
-text 1231 1131 f3f5f7ff "Body Medium"
-text 1362.5 1131.5 919aa4ff "Normal, 14.0px"
-text 1454.5 1132.5 919aa4ff "\u{e06d}"
-text 1201 1164 919aa4ff "Font Family"
-rect 1201 1186 276 32 fill 00000000 stroke 1 2e333aff
-text 1212 1194 f3f5f7ff "Secondary Family"
-text 1454.5 1195.5 919aa4ff "\u{e06d}"
-text 1201 1227 919aa4ff "Font Weight"
-rect 1201 1249 276 32 fill 121415ff stroke 1 2e333aff
-text 1211 1257 f3f5f7ff "400 - Normal"
-text 1454.5 1258.5 919aa4ff "\u{e06d}"
-text 1201 1290 919aa4ff "Font Size"
-text 1263.1 1290.5 dd976dff "\u{e986}"
-text 1345 1290 919aa4ff "Text Color"
-text 1414.3 1290.5 dd976dff "\u{e986}"
-rect 1201 1312 132 32 fill 00000000 stroke 1 2e333aff
-text 1211 1320 f3f5f7ff "14.0"
-rect 1345 1312 132 32 fill 00000000 stroke 1 2e333aff
-rect 1354.5 1320.5 15 15 fill 14181bff stroke 1 3a3f45ff
-text 1378 1320 f3f5f7ff "Primary Text"
-text 1201 1357 919aa4ff "Line Height"
-text 1276.2 1357.5 dd976dff "\u{e986}"
-text 1345 1357 919aa4ff "Letter Spacing"
-text 1440.4 1357.5 dd976dff "\u{e986}"
-rect 1201 1379 132 32 fill 00000000 stroke 1 2e333aff
-text 1211 1387 f3f5f7ff ""
-rect 1345 1379 132 32 fill 00000000 stroke 1 2e333aff
-text 1355 1387 f3f5f7ff ""
-text 1201 1421 919aa4ff "Text Align"
-rect 1201 1443 132 32 fill 23282eff stroke 0 00000000
-text 1210.5 1452 919aa4ff "\u{e185}"
-text 1243.5 1452 919aa4ff "\u{e182}"
-text 1276.5 1452 919aa4ff "\u{e183}"
-text 1309.5 1452 919aa4ff "\u{e184}"
-text 1345 1421 919aa4ff "Max Lines"
-text 1412.3 1421.5 dd976dff "\u{e986}"
-rect 1345 1443 132 32 fill 00000000 stroke 1 2e333aff
-text 1355 1451 f3f5f7ff ""
-line 1201 1477 1477 1477 1 2a2c31ff
-text 1201 1504 e6e7eaff "Additional Flutter Properties"
-text 1461.5 1504.5 969aa1ff "\u{e06f}"
+line 1189 1088.5 1489 1088.5 1 21252aff
+text 1201 1100 919aa4ff "Theme Text Style"
+rect 1201 1122 276 32 fill 00000000 stroke 1 2e333aff
+rect 1212 1132 12 12 fill 14181bff stroke 1 2e333aff
+text 1231 1129 f3f5f7ff "Body Medium"
+text 1362.5 1129.5 919aa4ff "Normal, 14.0px"
+text 1454.5 1131.5 919aa4ff "\u{e06d}"
+text 1201 1163 919aa4ff "Font Family"
+rect 1201 1185 276 32 fill 00000000 stroke 1 2e333aff
+text 1212 1192 f3f5f7ff "Secondary Family"
+text 1454.5 1194.5 919aa4ff "\u{e06d}"
+text 1201 1226 919aa4ff "Font Weight"
+rect 1201 1248 276 32 fill 121415ff stroke 1 2e333aff
+text 1211 1255 f3f5f7ff "400 - Normal"
+text 1454.5 1257.5 919aa4ff "\u{e06d}"
+text 1201 1289 919aa4ff "Font Size"
+text 1263.1 1289.5 dd976dff "\u{e986}"
+text 1345 1289 919aa4ff "Text Color"
+text 1414.3 1289.5 dd976dff "\u{e986}"
+rect 1201 1311 132 32 fill 00000000 stroke 1 2e333aff
+text 1211 1319 f3f5f7ff "14.0"
+rect 1345 1311 132 32 fill 00000000 stroke 1 2e333aff
+rect 1354.5 1319.5 15 15 fill 14181bff stroke 1 3a3f45ff
+text 1378 1319 f3f5f7ff "Primary Text"
+text 1201 1356 919aa4ff "Line Height"
+text 1276.2 1356.5 dd976dff "\u{e986}"
+text 1345 1356 919aa4ff "Letter Spacing"
+text 1440.4 1356.5 dd976dff "\u{e986}"
+rect 1201 1378 132 32 fill 00000000 stroke 1 2e333aff
+text 1211 1386 f3f5f7ff ""
+rect 1345 1378 132 32 fill 00000000 stroke 1 2e333aff
+text 1355 1386 f3f5f7ff ""
+text 1201 1420 919aa4ff "Text Align"
+rect 1201 1442 132 32 fill 23282eff stroke 0 00000000
+text 1210.5 1451 919aa4ff "\u{e185}"
+text 1243.5 1451 919aa4ff "\u{e182}"
+text 1276.5 1451 919aa4ff "\u{e183}"
+text 1309.5 1451 919aa4ff "\u{e184}"
+text 1345 1420 919aa4ff "Max Lines"
+text 1412.3 1420.5 dd976dff "\u{e986}"
+rect 1345 1442 132 32 fill 00000000 stroke 1 2e333aff
+text 1355 1450 f3f5f7ff ""
+line 1189 1484.5 1489 1484.5 1 21252aff
+text 1201 1505 e6e7eaff "Additional Flutter Properties"
+text 1461.5 1505.5 969aa1ff "\u{e06f}"
 line 1182 45 1182 8972 0 00000000
 rect 1138.6 4167.4 6.7 150.5 fill 323232ff stroke 0 00000000
 circle 1151 67 18 17181cff

@@ -29,7 +29,7 @@ rect 1201 165 276 32 fill 121415ff stroke 1 2e333aff
 text 1215 174 969aa1ff "\u{e151}"
 text 1236 172.5 8a8b8c99 "Search properties..."
 text 1236 172.5 e6e7eaff ""
-rect 1201 198 276 2085 fill 00000000 stroke 0 00000000
+rect 1201 198 276 2084 fill 00000000 stroke 0 00000000
 text 1201 216 e6e7eaff "Visibility"
 text 1461.5 216.5 969aa1ff "\u{e06d}"
 text 1201 246 969aa1ff "Conditional"
@@ -122,91 +122,91 @@ text 1240 910 7b7d80ff "Add Animated Alignment"
 line 1189 943.5 1489 943.5 1 21252aff
 text 1201 962 e6e7eaff "Value Key"
 text 1461.5 962.5 969aa1ff "\u{e06f}"
-line 1189 997.5 1489 997.5 1 21252aff
-text 1201 1016 e6e7eaff "Google Map"
-text 1461.5 1016.5 969aa1ff "\u{e06d}"
-text 1201 1046 919aa4ff "Num Markers"
-rect 1201 1068 276 32 fill 111315ff stroke 1 2e333aff
-text 1211 1075 f3f5f7ff "Multiple"
-text 1455 1077 919aa4ff "\u{e06d}"
-text 1201 1109 919aa4ff "Marker Type"
-rect 1201 1131 276 32 fill 111315ff stroke 1 2e333aff
-text 1211 1138 f3f5f7ff "LatLng"
-text 1455 1140 919aa4ff "\u{e06d}"
-text 1201 1172 919aa4ff "Marker LatLngs"
-rect 1201 1194 276 32 fill 00000000 stroke 1 2e333aff
-text 1211 1203 a0a6adff "\u{e198}"
-text 1234 1202 df8959ff "value"
-text 1201 1235 919aa4ff "Marker Icon"
-rect 1201 1257 276 32 fill 111315ff stroke 1 2e333aff
-text 1211 1264 f3f5f7ff "Default"
-text 1455 1266 919aa4ff "\u{e06d}"
-text 1201 1298 919aa4ff "Marker Color"
-rect 1201 1320 276 32 fill 111315ff stroke 1 2e333aff
-text 1211 1327 f3f5f7ff "Violet"
-text 1455 1329 919aa4ff "\u{e06d}"
-text 1201 1361 919aa4ff "Map Type"
-rect 1201 1383 276 32 fill 111315ff stroke 1 2e333aff
-text 1211 1390 f3f5f7ff "Roadmap"
-text 1455 1392 919aa4ff "\u{e06d}"
-text 1201 1424 919aa4ff "Map Style"
-rect 1201 1446 276 32 fill 111315ff stroke 1 2e333aff
-text 1211 1453 f3f5f7ff "Standard"
-text 1455 1455 919aa4ff "\u{e06d}"
-text 1201 1487 919aa4ff "Initial Map Center (Lat, Lng)"
-text 1377.2 1488 dd976dff "\u{e986}"
-rect 1201 1509 132 32 fill 00000000 stroke 1 2e333aff
-text 1211 1518 a0a6adff "\u{e132}"
-text 1234 1517 df8959ff "value"
-rect 1345 1509 132 32 fill 00000000 stroke 1 2e333aff
-text 1355 1518 a0a6adff "\u{e132}"
-text 1378 1517 df8959ff "value"
-text 1201 1550 919aa4ff "Initial Map Zoom"
-text 1307.8 1551 dd976dff "\u{e986}"
-rect 1201 1572 132 32 fill 00000000 stroke 1 2e333aff
-text 1211 1581 a0a6adff "\u{e132}"
-text 1234 1580 df8959ff "value"
-text 1201 1620 919aa4ff "Allow Interacting with the Map"
-rect 1447 1618.5 30 18 fill 4136e6ff stroke 0 00000000
-circle 1468 1627.5 7 ffffffff
-text 1201 1660 919aa4ff "Allow Zooming the Map"
-rect 1447 1658.5 30 18 fill 4136e6ff stroke 0 00000000
-circle 1468 1667.5 7 ffffffff
-text 1201 1700 919aa4ff "Show Zoom Buttons on the Map"
-rect 1447 1698.5 30 18 fill 4136e6ff stroke 0 00000000
-circle 1468 1707.5 7 ffffffff
-text 1201 1740 919aa4ff "Map Takes Gesture Preference"
-text 1401.1 1741 dd976dff "\u{e986}"
-rect 1447 1738.5 30 18 fill 2e333aff stroke 0 00000000
-circle 1456 1747.5 7 ffffffff
-text 1201 1780 919aa4ff "Show User Location"
-text 1333.1 1781 dd976dff "\u{e986}"
-rect 1345 1772 132 32 fill 00000000 stroke 1 2e333aff
-text 1355 1781 a0a6adff "\u{e18b}"
-text 1378 1780 df8959ff "value"
-text 1201 1820 919aa4ff "Show Compass"
-text 1305.3 1821 dd976dff "\u{e986}"
-rect 1345 1812 132 32 fill 00000000 stroke 1 2e333aff
-text 1355 1821 a0a6adff "\u{e18b}"
-text 1378 1820 df8959ff "value"
-text 1201 1860 919aa4ff "Show Map Toolbar"
-text 1325.3 1861 dd976dff "\u{e986}"
-rect 1447 1858.5 30 18 fill 2e333aff stroke 0 00000000
-circle 1456 1867.5 7 ffffffff
-text 1201 1900 919aa4ff "Show Traffic on Map"
-text 1337.4 1901 dd976dff "\u{e986}"
-rect 1345 1892 132 32 fill 00000000 stroke 1 2e333aff
-text 1355 1901 a0a6adff "\u{e18b}"
-text 1378 1900 df8959ff "value"
-text 1201 1940 919aa4ff "Center Map on Marker Tap"
-text 1375.4 1941 dd976dff "\u{e986}"
-rect 1345 1932 132 32 fill 00000000 stroke 1 2e333aff
-text 1355 1941 a0a6adff "\u{e18b}"
-text 1378 1940 df8959ff "value"
-text 1201 1980 919aa4ff "Update Page On Map Move"
-rect 1447 1978.5 30 18 fill 2e333aff stroke 0 00000000
-circle 1456 1987.5 7 ffffffff
-line 1189 2013.5 1489 2013.5 1 21252aff
+line 1189 996.5 1489 996.5 1 21252aff
+text 1201 1015 e6e7eaff "Google Map"
+text 1461.5 1015.5 969aa1ff "\u{e06d}"
+text 1201 1045 919aa4ff "Num Markers"
+rect 1201 1067 276 32 fill 111315ff stroke 1 2e333aff
+text 1211 1074 f3f5f7ff "Multiple"
+text 1455 1076 919aa4ff "\u{e06d}"
+text 1201 1108 919aa4ff "Marker Type"
+rect 1201 1130 276 32 fill 111315ff stroke 1 2e333aff
+text 1211 1137 f3f5f7ff "LatLng"
+text 1455 1139 919aa4ff "\u{e06d}"
+text 1201 1171 919aa4ff "Marker LatLngs"
+rect 1201 1193 276 32 fill 00000000 stroke 1 2e333aff
+text 1211 1202 a0a6adff "\u{e198}"
+text 1234 1201 df8959ff "value"
+text 1201 1234 919aa4ff "Marker Icon"
+rect 1201 1256 276 32 fill 111315ff stroke 1 2e333aff
+text 1211 1263 f3f5f7ff "Default"
+text 1455 1265 919aa4ff "\u{e06d}"
+text 1201 1297 919aa4ff "Marker Color"
+rect 1201 1319 276 32 fill 111315ff stroke 1 2e333aff
+text 1211 1326 f3f5f7ff "Violet"
+text 1455 1328 919aa4ff "\u{e06d}"
+text 1201 1360 919aa4ff "Map Type"
+rect 1201 1382 276 32 fill 111315ff stroke 1 2e333aff
+text 1211 1389 f3f5f7ff "Roadmap"
+text 1455 1391 919aa4ff "\u{e06d}"
+text 1201 1423 919aa4ff "Map Style"
+rect 1201 1445 276 32 fill 111315ff stroke 1 2e333aff
+text 1211 1452 f3f5f7ff "Standard"
+text 1455 1454 919aa4ff "\u{e06d}"
+text 1201 1486 919aa4ff "Initial Map Center (Lat, Lng)"
+text 1377.2 1487 dd976dff "\u{e986}"
+rect 1201 1508 132 32 fill 00000000 stroke 1 2e333aff
+text 1211 1517 a0a6adff "\u{e132}"
+text 1234 1516 df8959ff "value"
+rect 1345 1508 132 32 fill 00000000 stroke 1 2e333aff
+text 1355 1517 a0a6adff "\u{e132}"
+text 1378 1516 df8959ff "value"
+text 1201 1549 919aa4ff "Initial Map Zoom"
+text 1307.8 1550 dd976dff "\u{e986}"
+rect 1201 1571 132 32 fill 00000000 stroke 1 2e333aff
+text 1211 1580 a0a6adff "\u{e132}"
+text 1234 1579 df8959ff "value"
+text 1201 1619 919aa4ff "Allow Interacting with the Map"
+rect 1447 1617.5 30 18 fill 4136e6ff stroke 0 00000000
+circle 1468 1626.5 7 ffffffff
+text 1201 1659 919aa4ff "Allow Zooming the Map"
+rect 1447 1657.5 30 18 fill 4136e6ff stroke 0 00000000
+circle 1468 1666.5 7 ffffffff
+text 1201 1699 919aa4ff "Show Zoom Buttons on the Map"
+rect 1447 1697.5 30 18 fill 4136e6ff stroke 0 00000000
+circle 1468 1706.5 7 ffffffff
+text 1201 1739 919aa4ff "Map Takes Gesture Preference"
+text 1401.1 1740 dd976dff "\u{e986}"
+rect 1447 1737.5 30 18 fill 2e333aff stroke 0 00000000
+circle 1456 1746.5 7 ffffffff
+text 1201 1779 919aa4ff "Show User Location"
+text 1333.1 1780 dd976dff "\u{e986}"
+rect 1345 1771 132 32 fill 00000000 stroke 1 2e333aff
+text 1355 1780 a0a6adff "\u{e18b}"
+text 1378 1779 df8959ff "value"
+text 1201 1819 919aa4ff "Show Compass"
+text 1305.3 1820 dd976dff "\u{e986}"
+rect 1345 1811 132 32 fill 00000000 stroke 1 2e333aff
+text 1355 1820 a0a6adff "\u{e18b}"
+text 1378 1819 df8959ff "value"
+text 1201 1859 919aa4ff "Show Map Toolbar"
+text 1325.3 1860 dd976dff "\u{e986}"
+rect 1447 1857.5 30 18 fill 2e333aff stroke 0 00000000
+circle 1456 1866.5 7 ffffffff
+text 1201 1899 919aa4ff "Show Traffic on Map"
+text 1337.4 1900 dd976dff "\u{e986}"
+rect 1345 1891 132 32 fill 00000000 stroke 1 2e333aff
+text 1355 1900 a0a6adff "\u{e18b}"
+text 1378 1899 df8959ff "value"
+text 1201 1939 919aa4ff "Center Map on Marker Tap"
+text 1375.4 1940 dd976dff "\u{e986}"
+rect 1345 1931 132 32 fill 00000000 stroke 1 2e333aff
+text 1355 1940 a0a6adff "\u{e18b}"
+text 1378 1939 df8959ff "value"
+text 1201 1979 919aa4ff "Update Page On Map Move"
+rect 1447 1977.5 30 18 fill 2e333aff stroke 0 00000000
+circle 1456 1986.5 7 ffffffff
+line 1189 2012.5 1489 2012.5 1 21252aff
 line 1182 45 1182 8972 0 00000000
 rect 1138.6 4167.4 6.7 150.5 fill 323232ff stroke 0 00000000
 circle 1151 67 18 17181cff

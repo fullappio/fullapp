@@ -29,7 +29,7 @@ rect 1201 165 276 32 fill 121415ff stroke 1 2e333aff
 text 1215 174 969aa1ff "\u{e151}"
 text 1236 172.5 8a8b8c99 "Search properties..."
 text 1236 172.5 e6e7eaff ""
-rect 1201 198 276 2948 fill 00000000 stroke 0 00000000
+rect 1201 198 276 2946 fill 00000000 stroke 0 00000000
 text 1201 216 e6e7eaff "Visibility"
 text 1461.5 216.5 969aa1ff "\u{e06d}"
 text 1201 246 969aa1ff "Conditional"
@@ -122,187 +122,187 @@ text 1240 910 7b7d80ff "Add Animated Alignment"
 line 1189 943.5 1489 943.5 1 21252aff
 text 1201 962 e6e7eaff "Value Key"
 text 1461.5 962.5 969aa1ff "\u{e06f}"
-line 1189 997.5 1489 997.5 1 21252aff
-text 1201 1016 e6e7eaff "Shader Fill"
-text 1461.5 1016.5 969aa1ff "\u{e06d}"
-text 1201 1046 919aa4ff "Width"
-rect 1427 1043 50 20 fill 23272eff stroke 0 00000000
-rect 1429 1045 24 16 fill 16181bff stroke 0 00000000
-text 1434.4 1047 f3f5f7ff "PX"
-text 1460.7 1047 919aa4ff "%"
-rect 1201 1069 276 32 fill 00000000 stroke 1 2e333aff
-text 1211 1077 f3f5f7ff "200.0"
-text 1456 1078 919aa4ff "\u{e1e7}"
-text 1201 1110 919aa4ff "Height"
-rect 1427 1107 50 20 fill 23272eff stroke 0 00000000
-rect 1429 1109 24 16 fill 16181bff stroke 0 00000000
-text 1434.4 1111 f3f5f7ff "PX"
-text 1460.7 1111 919aa4ff "%"
-rect 1201 1133 276 32 fill 00000000 stroke 1 2e333aff
-text 1211 1141 f3f5f7ff "200.0"
-text 1456 1142 919aa4ff "\u{e1e7}"
-text 1201 1174 919aa4ff "Shader Mode"
-rect 1201 1196 276 32 fill 111315ff stroke 1 2e333aff
-text 1211 1203 f3f5f7ff "Preset"
-text 1455 1205 919aa4ff "\u{e06d}"
-text 1201 1237 919aa4ff "Preset"
-rect 1201 1259 276 32 fill 111315ff stroke 1 2e333aff
-text 1211 1266 f3f5f7ff "Gritty Gradient"
-text 1455 1268 919aa4ff "\u{e06d}"
-text 1201 1300 919aa4ff "Angle"
-text 1241.1 1301 dd976dff "\u{e986}"
-rect 1210 1336 152 3 fill 2e333aff stroke 0 00000000
-rect 1210 1336 46.6 3 fill 4136e6ff stroke 0 00000000
-circle 1256.6 1337.5 7 ffffffff
-rect 1381 1322 96 32 fill 00000000 stroke 1 2e333aff
-text 1391 1330 f3f5f7ff "110.41"
-text 1201 1363 919aa4ff "Scale"
-text 1240.1 1364 dd976dff "\u{e986}"
-rect 1210 1399 152 3 fill 2e333aff stroke 0 00000000
-rect 1210 1399 6.1 3 fill 4136e6ff stroke 0 00000000
-circle 1216.1 1400.5 7 ffffffff
-rect 1381 1385 96 32 fill 00000000 stroke 1 2e333aff
-text 1391 1393 f3f5f7ff "0.6"
-text 1201 1426 919aa4ff "Offset"
-text 1244.2 1427 dd976dff "\u{e986}"
-rect 1210 1462 152 3 fill 2e333aff stroke 0 00000000
-rect 1210 1462 57.8 3 fill 4136e6ff stroke 0 00000000
-circle 1267.8 1463.5 7 ffffffff
-rect 1381 1448 96 32 fill 00000000 stroke 1 2e333aff
-text 1391 1456 f3f5f7ff "-0.24"
-text 1201 1489 919aa4ff "Density"
-text 1252.8 1490 dd976dff "\u{e986}"
-rect 1210 1525 152 3 fill 2e333aff stroke 0 00000000
-rect 1210 1525 4.9 3 fill 4136e6ff stroke 0 00000000
-circle 1214.9 1526.5 7 ffffffff
-rect 1381 1511 96 32 fill 00000000 stroke 1 2e333aff
-text 1391 1519 f3f5f7ff "160.7"
-text 1201 1552 919aa4ff "Intensity"
-text 1258.8 1553 dd976dff "\u{e986}"
-rect 1210 1588 152 3 fill 2e333aff stroke 0 00000000
-rect 1210 1588 98.8 3 fill 4136e6ff stroke 0 00000000
-circle 1308.8 1589.5 7 ffffffff
-rect 1381 1574 96 32 fill 00000000 stroke 1 2e333aff
-text 1391 1582 f3f5f7ff "0.65"
-text 1201 1615 919aa4ff "Stipple"
-text 1249.1 1616 dd976dff "\u{e986}"
-rect 1210 1651 152 3 fill 2e333aff stroke 0 00000000
-rect 1210 1651 0 3 fill 4136e6ff stroke 0 00000000
-circle 1210 1652.5 7 ffffffff
-rect 1381 1637 96 32 fill 00000000 stroke 1 2e333aff
-text 1391 1645 f3f5f7ff "0.0"
-text 1201 1678 919aa4ff "Dither"
-text 1243.3 1679 dd976dff "\u{e986}"
-rect 1210 1714 152 3 fill 2e333aff stroke 0 00000000
-rect 1210 1714 111.3 3 fill 4136e6ff stroke 0 00000000
-circle 1321.3 1715.5 7 ffffffff
-rect 1381 1700 96 32 fill 00000000 stroke 1 2e333aff
-text 1391 1708 f3f5f7ff "3.66"
-text 1201 1741 919aa4ff "Noise Scale"
-text 1278.1 1742 dd976dff "\u{e986}"
-rect 1210 1777 152 3 fill 2e333aff stroke 0 00000000
-rect 1210 1777 59.9 3 fill 4136e6ff stroke 0 00000000
-circle 1269.9 1778.5 7 ffffffff
-rect 1381 1763 96 32 fill 00000000 stroke 1 2e333aff
-text 1391 1771 f3f5f7ff "0.4"
-text 1201 1804 919aa4ff "Speed"
-text 1245.6 1805 dd976dff "\u{e986}"
-rect 1210 1840 152 3 fill 2e333aff stroke 0 00000000
-rect 1210 1840 0 3 fill 4136e6ff stroke 0 00000000
-circle 1210 1841.5 7 ffffffff
-rect 1381 1826 96 32 fill 00000000 stroke 1 2e333aff
-text 1391 1834 f3f5f7ff "0.0"
-text 1201 1867 919aa4ff "color0"
-text 1244.6 1868 dd976dff "\u{e986}"
-rect 1201 1890 132 30 fill 00000000 stroke 1 252a30ff
-rect 1210.5 1897.5 15 15 fill ebc8d8ff stroke 1 2a2c31ff
-text 1234 1897 e6e7eaff "#ebc8d8"
-text 1311.5 1898.5 969aa1ff "\u{e1b2}"
-text 1201 1930 919aa4ff "color1"
-text 1242.5 1931 dd976dff "\u{e986}"
-rect 1201 1953 132 30 fill 00000000 stroke 1 252a30ff
-rect 1210.5 1960.5 15 15 fill 738cbfff stroke 1 2a2c31ff
-text 1234 1960 e6e7eaff "#738cbf"
-text 1311.5 1961.5 969aa1ff "\u{e1b2}"
-text 1201 1993 919aa4ff "Color Count"
-text 1280.2 1994 dd976dff "\u{e986}"
-rect 1210 2029 152 3 fill 2e333aff stroke 0 00000000
-rect 1210 2029 0 3 fill 4136e6ff stroke 0 00000000
-circle 1210 2030.5 7 ffffffff
-rect 1381 2015 96 32 fill 00000000 stroke 1 2e333aff
-text 1391 2023 f3f5f7ff "2.0"
-text 1201 2056 919aa4ff "Softness"
-text 1260.3 2057 dd976dff "\u{e986}"
-rect 1210 2092 152 3 fill 2e333aff stroke 0 00000000
-rect 1210 2092 0 3 fill 4136e6ff stroke 0 00000000
-circle 1210 2093.5 7 ffffffff
-rect 1381 2078 96 32 fill 00000000 stroke 1 2e333aff
-text 1391 2086 f3f5f7ff "0.0"
-text 1201 2119 919aa4ff "Exposure"
-text 1263.1 2120 dd976dff "\u{e986}"
-rect 1210 2155 152 3 fill 2e333aff stroke 0 00000000
-rect 1210 2155 50.7 3 fill 4136e6ff stroke 0 00000000
-circle 1260.7 2156.5 7 ffffffff
-rect 1381 2141 96 32 fill 00000000 stroke 1 2e333aff
-text 1391 2149 f3f5f7ff "1.0"
-text 1201 2182 919aa4ff "Contrast"
-text 1259.2 2183 dd976dff "\u{e986}"
-rect 1210 2218 152 3 fill 2e333aff stroke 0 00000000
-rect 1210 2218 50.7 3 fill 4136e6ff stroke 0 00000000
-circle 1260.7 2219.5 7 ffffffff
-rect 1381 2204 96 32 fill 00000000 stroke 1 2e333aff
-text 1391 2212 f3f5f7ff "1.0"
-text 1201 2252 f3f5f7ff "Implicit Animated"
-rect 1425 2250.5 30 18 fill 2e333aff stroke 0 00000000
-circle 1434 2259.5 7 ffffffff
-text 1461.5 2252.5 919aa4ff "\u{e06f}"
-text 1201 2285 919aa4ff "Time Animation Behavior"
-rect 1201 2307 276 32 fill 111315ff stroke 1 2e333aff
-text 1211 2314 f3f5f7ff "Explicit"
-text 1455 2316 919aa4ff "\u{e06d}"
-text 1201 2348 919aa4ff "Animation Curve"
-rect 1201 2370 276 32 fill 111315ff stroke 1 2e333aff
-text 1211 2377 f3f5f7ff "Bounce Out"
-text 1455 2379 919aa4ff "\u{e06d}"
-text 1201 2411 919aa4ff "Duration (ms)"
-rect 1210 2447 152 3 fill 2e333aff stroke 0 00000000
-rect 1210 2447 22.8 3 fill 4136e6ff stroke 0 00000000
-circle 1232.8 2448.5 7 ffffffff
-rect 1381 2433 96 32 fill 00000000 stroke 1 2e333aff
-text 1391 2441 f3f5f7ff "1500.0"
-text 1201 2474 919aa4ff "Delay (ms)"
-rect 1210 2510 152 3 fill 2e333aff stroke 0 00000000
-rect 1210 2510 7.6 3 fill 4136e6ff stroke 0 00000000
-circle 1217.6 2511.5 7 ffffffff
-rect 1381 2496 96 32 fill 00000000 stroke 1 2e333aff
-text 1391 2504 f3f5f7ff "250.0"
-text 1201 2544 919aa4ff "Loop"
-rect 1447 2542.5 30 18 fill 4136e6ff stroke 0 00000000
-circle 1468 2551.5 7 ffffffff
-text 1201 2584 919aa4ff "Reverse"
-rect 1447 2582.5 30 18 fill 4136e6ff stroke 0 00000000
-circle 1468 2591.5 7 ffffffff
-text 1201 2624 919aa4ff "Invert"
-rect 1447 2622.5 30 18 fill 4136e6ff stroke 0 00000000
-circle 1468 2631.5 7 ffffffff
-text 1201 2657 919aa4ff "Range Start"
-rect 1210 2693 152 3 fill 2e333aff stroke 0 00000000
-rect 1210 2693 15.2 3 fill 4136e6ff stroke 0 00000000
-circle 1225.2 2694.5 7 ffffffff
-rect 1381 2679 96 32 fill 00000000 stroke 1 2e333aff
-text 1391 2687 f3f5f7ff "0.10000000149011612"
-text 1201 2720 919aa4ff "Range End"
-rect 1210 2756 152 3 fill 2e333aff stroke 0 00000000
-rect 1210 2756 121.6 3 fill 4136e6ff stroke 0 00000000
-circle 1331.6 2757.5 7 ffffffff
-rect 1381 2742 96 32 fill 00000000 stroke 1 2e333aff
-text 1391 2750 f3f5f7ff "0.800000011920929"
-text 1201 2790 919aa4ff "Cache"
-rect 1447 2788.5 30 18 fill 4136e6ff stroke 0 00000000
-circle 1468 2797.5 7 ffffffff
-line 1189 2823.5 1489 2823.5 1 21252aff
-text 1201 2842 e6e7eaff "Additional Flutter Properties"
-text 1461.5 2842.5 969aa1ff "\u{e06f}"
+line 1189 996.5 1489 996.5 1 21252aff
+text 1201 1015 e6e7eaff "Shader Fill"
+text 1461.5 1015.5 969aa1ff "\u{e06d}"
+text 1201 1045 919aa4ff "Width"
+rect 1427 1042 50 20 fill 23272eff stroke 0 00000000
+rect 1429 1044 24 16 fill 16181bff stroke 0 00000000
+text 1434.4 1046 f3f5f7ff "PX"
+text 1460.7 1046 919aa4ff "%"
+rect 1201 1068 276 32 fill 00000000 stroke 1 2e333aff
+text 1211 1076 f3f5f7ff "200.0"
+text 1456 1077 919aa4ff "\u{e1e7}"
+text 1201 1109 919aa4ff "Height"
+rect 1427 1106 50 20 fill 23272eff stroke 0 00000000
+rect 1429 1108 24 16 fill 16181bff stroke 0 00000000
+text 1434.4 1110 f3f5f7ff "PX"
+text 1460.7 1110 919aa4ff "%"
+rect 1201 1132 276 32 fill 00000000 stroke 1 2e333aff
+text 1211 1140 f3f5f7ff "200.0"
+text 1456 1141 919aa4ff "\u{e1e7}"
+text 1201 1173 919aa4ff "Shader Mode"
+rect 1201 1195 276 32 fill 111315ff stroke 1 2e333aff
+text 1211 1202 f3f5f7ff "Preset"
+text 1455 1204 919aa4ff "\u{e06d}"
+text 1201 1236 919aa4ff "Preset"
+rect 1201 1258 276 32 fill 111315ff stroke 1 2e333aff
+text 1211 1265 f3f5f7ff "Gritty Gradient"
+text 1455 1267 919aa4ff "\u{e06d}"
+text 1201 1299 919aa4ff "Angle"
+text 1241.1 1300 dd976dff "\u{e986}"
+rect 1210 1335 152 3 fill 2e333aff stroke 0 00000000
+rect 1210 1335 46.6 3 fill 4136e6ff stroke 0 00000000
+circle 1256.6 1336.5 7 ffffffff
+rect 1381 1321 96 32 fill 00000000 stroke 1 2e333aff
+text 1391 1329 f3f5f7ff "110.41"
+text 1201 1362 919aa4ff "Scale"
+text 1240.1 1363 dd976dff "\u{e986}"
+rect 1210 1398 152 3 fill 2e333aff stroke 0 00000000
+rect 1210 1398 6.1 3 fill 4136e6ff stroke 0 00000000
+circle 1216.1 1399.5 7 ffffffff
+rect 1381 1384 96 32 fill 00000000 stroke 1 2e333aff
+text 1391 1392 f3f5f7ff "0.6"
+text 1201 1425 919aa4ff "Offset"
+text 1244.2 1426 dd976dff "\u{e986}"
+rect 1210 1461 152 3 fill 2e333aff stroke 0 00000000
+rect 1210 1461 57.8 3 fill 4136e6ff stroke 0 00000000
+circle 1267.8 1462.5 7 ffffffff
+rect 1381 1447 96 32 fill 00000000 stroke 1 2e333aff
+text 1391 1455 f3f5f7ff "-0.24"
+text 1201 1488 919aa4ff "Density"
+text 1252.8 1489 dd976dff "\u{e986}"
+rect 1210 1524 152 3 fill 2e333aff stroke 0 00000000
+rect 1210 1524 4.9 3 fill 4136e6ff stroke 0 00000000
+circle 1214.9 1525.5 7 ffffffff
+rect 1381 1510 96 32 fill 00000000 stroke 1 2e333aff
+text 1391 1518 f3f5f7ff "160.7"
+text 1201 1551 919aa4ff "Intensity"
+text 1258.8 1552 dd976dff "\u{e986}"
+rect 1210 1587 152 3 fill 2e333aff stroke 0 00000000
+rect 1210 1587 98.8 3 fill 4136e6ff stroke 0 00000000
+circle 1308.8 1588.5 7 ffffffff
+rect 1381 1573 96 32 fill 00000000 stroke 1 2e333aff
+text 1391 1581 f3f5f7ff "0.65"
+text 1201 1614 919aa4ff "Stipple"
+text 1249.1 1615 dd976dff "\u{e986}"
+rect 1210 1650 152 3 fill 2e333aff stroke 0 00000000
+rect 1210 1650 0 3 fill 4136e6ff stroke 0 00000000
+circle 1210 1651.5 7 ffffffff
+rect 1381 1636 96 32 fill 00000000 stroke 1 2e333aff
+text 1391 1644 f3f5f7ff "0.0"
+text 1201 1677 919aa4ff "Dither"
+text 1243.3 1678 dd976dff "\u{e986}"
+rect 1210 1713 152 3 fill 2e333aff stroke 0 00000000
+rect 1210 1713 111.3 3 fill 4136e6ff stroke 0 00000000
+circle 1321.3 1714.5 7 ffffffff
+rect 1381 1699 96 32 fill 00000000 stroke 1 2e333aff
+text 1391 1707 f3f5f7ff "3.66"
+text 1201 1740 919aa4ff "Noise Scale"
+text 1278.1 1741 dd976dff "\u{e986}"
+rect 1210 1776 152 3 fill 2e333aff stroke 0 00000000
+rect 1210 1776 59.9 3 fill 4136e6ff stroke 0 00000000
+circle 1269.9 1777.5 7 ffffffff
+rect 1381 1762 96 32 fill 00000000 stroke 1 2e333aff
+text 1391 1770 f3f5f7ff "0.4"
+text 1201 1803 919aa4ff "Speed"
+text 1245.6 1804 dd976dff "\u{e986}"
+rect 1210 1839 152 3 fill 2e333aff stroke 0 00000000
+rect 1210 1839 0 3 fill 4136e6ff stroke 0 00000000
+circle 1210 1840.5 7 ffffffff
+rect 1381 1825 96 32 fill 00000000 stroke 1 2e333aff
+text 1391 1833 f3f5f7ff "0.0"
+text 1201 1866 919aa4ff "color0"
+text 1244.6 1867 dd976dff "\u{e986}"
+rect 1201 1889 132 30 fill 00000000 stroke 1 252a30ff
+rect 1210.5 1896.5 15 15 fill ebc8d8ff stroke 1 2a2c31ff
+text 1234 1896 e6e7eaff "#ebc8d8"
+text 1311.5 1897.5 969aa1ff "\u{e1b2}"
+text 1201 1929 919aa4ff "color1"
+text 1242.5 1930 dd976dff "\u{e986}"
+rect 1201 1952 132 30 fill 00000000 stroke 1 252a30ff
+rect 1210.5 1959.5 15 15 fill 738cbfff stroke 1 2a2c31ff
+text 1234 1959 e6e7eaff "#738cbf"
+text 1311.5 1960.5 969aa1ff "\u{e1b2}"
+text 1201 1992 919aa4ff "Color Count"
+text 1280.2 1993 dd976dff "\u{e986}"
+rect 1210 2028 152 3 fill 2e333aff stroke 0 00000000
+rect 1210 2028 0 3 fill 4136e6ff stroke 0 00000000
+circle 1210 2029.5 7 ffffffff
+rect 1381 2014 96 32 fill 00000000 stroke 1 2e333aff
+text 1391 2022 f3f5f7ff "2.0"
+text 1201 2055 919aa4ff "Softness"
+text 1260.3 2056 dd976dff "\u{e986}"
+rect 1210 2091 152 3 fill 2e333aff stroke 0 00000000
+rect 1210 2091 0 3 fill 4136e6ff stroke 0 00000000
+circle 1210 2092.5 7 ffffffff
+rect 1381 2077 96 32 fill 00000000 stroke 1 2e333aff
+text 1391 2085 f3f5f7ff "0.0"
+text 1201 2118 919aa4ff "Exposure"
+text 1263.1 2119 dd976dff "\u{e986}"
+rect 1210 2154 152 3 fill 2e333aff stroke 0 00000000
+rect 1210 2154 50.7 3 fill 4136e6ff stroke 0 00000000
+circle 1260.7 2155.5 7 ffffffff
+rect 1381 2140 96 32 fill 00000000 stroke 1 2e333aff
+text 1391 2148 f3f5f7ff "1.0"
+text 1201 2181 919aa4ff "Contrast"
+text 1259.2 2182 dd976dff "\u{e986}"
+rect 1210 2217 152 3 fill 2e333aff stroke 0 00000000
+rect 1210 2217 50.7 3 fill 4136e6ff stroke 0 00000000
+circle 1260.7 2218.5 7 ffffffff
+rect 1381 2203 96 32 fill 00000000 stroke 1 2e333aff
+text 1391 2211 f3f5f7ff "1.0"
+text 1201 2251 f3f5f7ff "Implicit Animated"
+rect 1425 2249.5 30 18 fill 2e333aff stroke 0 00000000
+circle 1434 2258.5 7 ffffffff
+text 1461.5 2251.5 919aa4ff "\u{e06f}"
+text 1201 2284 919aa4ff "Time Animation Behavior"
+rect 1201 2306 276 32 fill 111315ff stroke 1 2e333aff
+text 1211 2313 f3f5f7ff "Explicit"
+text 1455 2315 919aa4ff "\u{e06d}"
+text 1201 2347 919aa4ff "Animation Curve"
+rect 1201 2369 276 32 fill 111315ff stroke 1 2e333aff
+text 1211 2376 f3f5f7ff "Bounce Out"
+text 1455 2378 919aa4ff "\u{e06d}"
+text 1201 2410 919aa4ff "Duration (ms)"
+rect 1210 2446 152 3 fill 2e333aff stroke 0 00000000
+rect 1210 2446 22.8 3 fill 4136e6ff stroke 0 00000000
+circle 1232.8 2447.5 7 ffffffff
+rect 1381 2432 96 32 fill 00000000 stroke 1 2e333aff
+text 1391 2440 f3f5f7ff "1500.0"
+text 1201 2473 919aa4ff "Delay (ms)"
+rect 1210 2509 152 3 fill 2e333aff stroke 0 00000000
+rect 1210 2509 7.6 3 fill 4136e6ff stroke 0 00000000
+circle 1217.6 2510.5 7 ffffffff
+rect 1381 2495 96 32 fill 00000000 stroke 1 2e333aff
+text 1391 2503 f3f5f7ff "250.0"
+text 1201 2543 919aa4ff "Loop"
+rect 1447 2541.5 30 18 fill 4136e6ff stroke 0 00000000
+circle 1468 2550.5 7 ffffffff
+text 1201 2583 919aa4ff "Reverse"
+rect 1447 2581.5 30 18 fill 4136e6ff stroke 0 00000000
+circle 1468 2590.5 7 ffffffff
+text 1201 2623 919aa4ff "Invert"
+rect 1447 2621.5 30 18 fill 4136e6ff stroke 0 00000000
+circle 1468 2630.5 7 ffffffff
+text 1201 2656 919aa4ff "Range Start"
+rect 1210 2692 152 3 fill 2e333aff stroke 0 00000000
+rect 1210 2692 15.2 3 fill 4136e6ff stroke 0 00000000
+circle 1225.2 2693.5 7 ffffffff
+rect 1381 2678 96 32 fill 00000000 stroke 1 2e333aff
+text 1391 2686 f3f5f7ff "0.10000000149011612"
+text 1201 2719 919aa4ff "Range End"
+rect 1210 2755 152 3 fill 2e333aff stroke 0 00000000
+rect 1210 2755 121.6 3 fill 4136e6ff stroke 0 00000000
+circle 1331.6 2756.5 7 ffffffff
+rect 1381 2741 96 32 fill 00000000 stroke 1 2e333aff
+text 1391 2749 f3f5f7ff "0.800000011920929"
+text 1201 2789 919aa4ff "Cache"
+rect 1447 2787.5 30 18 fill 4136e6ff stroke 0 00000000
+circle 1468 2796.5 7 ffffffff
+line 1189 2822.5 1489 2822.5 1 21252aff
+text 1201 2841 e6e7eaff "Additional Flutter Properties"
+text 1461.5 2841.5 969aa1ff "\u{e06f}"
 line 1182 45 1182 8972 0 00000000
 rect 1138.6 4167.4 6.7 150.5 fill 323232ff stroke 0 00000000
 circle 1151 67 18 17181cff

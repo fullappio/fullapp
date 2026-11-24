@@ -4262,7 +4262,7 @@ mod compact_tests {
         bind(&mut audio, "title", "String");
         bind(&mut audio, "duration.color", "Color");
         nodes.push(audio);
-        let mut audio = with(Kind::AudioPlayer, &[("background", "Disabled"), ("duration.size", "13")]);
+        let mut audio = with(Kind::AudioPlayer, &[("background", "Disabled, pause"), ("duration.size", "13")]);
         audio.props.style_mut().clear();
         nodes.push(audio);
         nodes.push(with(Kind::YoutubePlayer, &[("url", "https://youtu.be/x"), ("mute", "true"), ("controls", "false"), ("fullscreen", "false"), ("pause_nav", "false"),

@@ -29,7 +29,7 @@ rect 1201 165 276 32 fill 121415ff stroke 1 2e333aff
 text 1215 174 969aa1ff "\u{e151}"
 text 1236 172.5 8a8b8c99 "Search properties..."
 text 1236 172.5 e6e7eaff ""
-rect 1201 198 276 1705 fill 00000000 stroke 0 00000000
+rect 1201 198 276 1703 fill 00000000 stroke 0 00000000
 text 1201 216 e6e7eaff "Visibility"
 text 1461.5 216.5 969aa1ff "\u{e06d}"
 text 1201 246 969aa1ff "Conditional"
@@ -122,65 +122,65 @@ text 1240 910 7b7d80ff "Add Animated Alignment"
 line 1189 943.5 1489 943.5 1 21252aff
 text 1201 962 e6e7eaff "Value Key"
 text 1461.5 962.5 969aa1ff "\u{e06f}"
-line 1189 997.5 1489 997.5 1 21252aff
-text 1201 1016 e6e7eaff "Rive Animation"
-text 1461.5 1016.5 969aa1ff "\u{e06d}"
-text 1201 1046 919aa4ff "Animation Source"
-rect 1201 1068 276 32 fill 111315ff stroke 1 2e333aff
-text 1211 1075 f3f5f7ff "Network"
-text 1455 1077 919aa4ff "\u{e06d}"
-text 1201 1109 919aa4ff "Path"
-text 1234.2 1110 dd976dff "\u{e986}"
-rect 1201 1131 276 32 fill 00000000 stroke 1 2e333aff
-text 1211 1139 e6e7eaff "missing-fingerprint.riv"
-text 1201 1172 919aa4ff "Artboard"
-rect 1201 1194 276 32 fill 111315ff stroke 1 2e333aff
-text 1211 1201 f3f5f7ff "New Artboard"
-text 1455 1203 919aa4ff "\u{e06d}"
-text 1201 1241 f3f5f7ff "Animations"
-text 1461.5 1241.5 919aa4ff "\u{e06d}"
-rect 1201 1277 276 36 fill 4136e5ff stroke 0 00000000
-text 1275.3 1287 ffffffff "Preview Animations"
-text 1201 1322 919aa4ff "Animation Type"
-rect 1201 1344 276 32 fill 111315ff stroke 1 2e333aff
-text 1211 1351 f3f5f7ff "Once"
-text 1455 1353 919aa4ff "\u{e06d}"
-text 1201 1385 919aa4ff "Auto Animate"
-text 1289.1 1386 dd976dff "\u{e986}"
-text 1223 1414 f3f5f7ff "Auto Animate"
-rect 1201 1414 16 16 fill 4136e6ff stroke 0 00000000
-text 1203 1416 ffffffff "\u{e06c}"
-text 1201 1448 919aa4ff "Width"
-text 1242.2 1449 dd976dff "\u{e986}"
-rect 1283 1445 50 20 fill 23272eff stroke 0 00000000
-rect 1285 1447 24 16 fill 16181bff stroke 0 00000000
-text 1290.4 1449 f3f5f7ff "PX"
-text 1316.7 1449 919aa4ff "%"
-rect 1201 1471 132 32 fill 00000000 stroke 1 2e333aff
-text 1211 1479 f3f5f7ff "150.0"
-text 1312 1480 919aa4ff "\u{e1e7}"
-text 1345 1448 919aa4ff "Height"
-text 1391.2 1449 dd976dff "\u{e986}"
-rect 1427 1445 50 20 fill 23272eff stroke 0 00000000
-rect 1429 1447 24 16 fill 16181bff stroke 0 00000000
-text 1434.4 1449 f3f5f7ff "PX"
-text 1460.7 1449 919aa4ff "%"
-rect 1345 1471 132 32 fill 00000000 stroke 1 2e333aff
-text 1355 1479 f3f5f7ff "130.0"
-text 1456 1480 919aa4ff "\u{e1e7}"
-text 1201 1512 919aa4ff "Box Fit"
-rect 1201 1539 214 30 fill 23272eff stroke 0 00000000
-text 1211 1547 919aa4ff "\u{e121}"
-text 1241 1547 919aa4ff "\u{e167}"
-rect 1263 1541 30 26 fill 16181bff stroke 0 00000000
-text 1271 1547 f3f5f7ff "\u{e257}"
-text 1301 1547 919aa4ff "\u{e1c6}"
-text 1331 1547 919aa4ff "\u{e1c7}"
-text 1361 1547 919aa4ff "\u{e1b2}"
-text 1391 1547 919aa4ff "\u{e220}"
-line 1189 1580.5 1489 1580.5 1 21252aff
-text 1201 1599 e6e7eaff "Additional Flutter Properties"
-text 1461.5 1599.5 969aa1ff "\u{e06f}"
+line 1189 996.5 1489 996.5 1 21252aff
+text 1201 1015 e6e7eaff "Rive Animation"
+text 1461.5 1015.5 969aa1ff "\u{e06d}"
+text 1201 1045 919aa4ff "Animation Source"
+rect 1201 1067 276 32 fill 111315ff stroke 1 2e333aff
+text 1211 1074 f3f5f7ff "Network"
+text 1455 1076 919aa4ff "\u{e06d}"
+text 1201 1108 919aa4ff "Path"
+text 1234.2 1109 dd976dff "\u{e986}"
+rect 1201 1130 276 32 fill 00000000 stroke 1 2e333aff
+text 1211 1138 e6e7eaff "missing-fingerprint.riv"
+text 1201 1171 919aa4ff "Artboard"
+rect 1201 1193 276 32 fill 111315ff stroke 1 2e333aff
+text 1211 1200 f3f5f7ff "New Artboard"
+text 1455 1202 919aa4ff "\u{e06d}"
+text 1201 1240 f3f5f7ff "Animations"
+text 1461.5 1240.5 919aa4ff "\u{e06d}"
+rect 1201 1276 276 36 fill 4136e5ff stroke 0 00000000
+text 1275.3 1286 ffffffff "Preview Animations"
+text 1201 1321 919aa4ff "Animation Type"
+rect 1201 1343 276 32 fill 111315ff stroke 1 2e333aff
+text 1211 1350 f3f5f7ff "Once"
+text 1455 1352 919aa4ff "\u{e06d}"
+text 1201 1384 919aa4ff "Auto Animate"
+text 1289.1 1385 dd976dff "\u{e986}"
+text 1223 1413 f3f5f7ff "Auto Animate"
+rect 1201 1413 16 16 fill 4136e6ff stroke 0 00000000
+text 1203 1415 ffffffff "\u{e06c}"
+text 1201 1447 919aa4ff "Width"
+text 1242.2 1448 dd976dff "\u{e986}"
+rect 1283 1444 50 20 fill 23272eff stroke 0 00000000
+rect 1285 1446 24 16 fill 16181bff stroke 0 00000000
+text 1290.4 1448 f3f5f7ff "PX"
+text 1316.7 1448 919aa4ff "%"
+rect 1201 1470 132 32 fill 00000000 stroke 1 2e333aff
+text 1211 1478 f3f5f7ff "150.0"
+text 1312 1479 919aa4ff "\u{e1e7}"
+text 1345 1447 919aa4ff "Height"
+text 1391.2 1448 dd976dff "\u{e986}"
+rect 1427 1444 50 20 fill 23272eff stroke 0 00000000
+rect 1429 1446 24 16 fill 16181bff stroke 0 00000000
+text 1434.4 1448 f3f5f7ff "PX"
+text 1460.7 1448 919aa4ff "%"
+rect 1345 1470 132 32 fill 00000000 stroke 1 2e333aff
+text 1355 1478 f3f5f7ff "130.0"
+text 1456 1479 919aa4ff "\u{e1e7}"
+text 1201 1511 919aa4ff "Box Fit"
+rect 1201 1538 214 30 fill 23272eff stroke 0 00000000
+text 1211 1546 919aa4ff "\u{e121}"
+text 1241 1546 919aa4ff "\u{e167}"
+rect 1263 1540 30 26 fill 16181bff stroke 0 00000000
+text 1271 1546 f3f5f7ff "\u{e257}"
+text 1301 1546 919aa4ff "\u{e1c6}"
+text 1331 1546 919aa4ff "\u{e1c7}"
+text 1361 1546 919aa4ff "\u{e1b2}"
+text 1391 1546 919aa4ff "\u{e220}"
+line 1189 1579.5 1489 1579.5 1 21252aff
+text 1201 1598 e6e7eaff "Additional Flutter Properties"
+text 1461.5 1598.5 969aa1ff "\u{e06f}"
 line 1182 45 1182 8972 0 00000000
 rect 1138.6 4167.4 6.7 150.5 fill 323232ff stroke 0 00000000
 circle 1151 67 18 17181cff

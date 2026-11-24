@@ -138,8 +138,9 @@ pub(crate) fn drop_target(ctx: &egui::Context, app: &FlowApp, parent: u64) -> Op
 /// page d'avant, rétablir le remet ; l'aperçu le montre sans paniquer.
 #[test]
 fn every_palette_widget_drops_selects_undoes_and_previews() {
-    // A VerticalDivider goes in a Row only (refused in a Column: every_parent_takes_dropped_widgets_coherently).
-    each(palette_kinds().into_iter().filter(|k| *k != Kind::VerticalDivider).collect::<Vec<_>>(), |&kind| {
+    // A VerticalDivider goes in a Row only and a StickyHeader needs a vertically scrolling parent (both refused in a
+    // plain Column: every_parent_takes_dropped_widgets_coherently, 60-stickyheader).
+    each(palette_kinds().into_iter().filter(|k| !matches!(k, Kind::VerticalDivider | Kind::StickyHeader)).collect::<Vec<_>>(), |&kind| {
         let ctx = egui::Context::default();
         let column = Node::new(Kind::Column);
         let column_id = column.id;

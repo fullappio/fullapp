@@ -935,7 +935,9 @@ mod explorer_tests {
     fn add_a_child_opens_the_palette_and_a_click_adds_the_widget() {
         let (player, shown) = play(r#"[{"click_at": [331, 658]}]"#);
         let column = player.app.project.pages[0].root.id;
-        assert_eq!(player.app.selected, Some(column));
+        // The panel stays on the page; the row it adds to is lit, not selected (31-slidablelisttile/00).
+        assert_eq!(player.app.selected, None);
+        assert_eq!(player.ctx.data_mut(|d| d.get_temp::<u64>(egui::Id::new("tree_add_popover"))), Some(column));
         assert!(shown.contains(":FREQUENTLY USED ELEMENTS") || shown.contains("Search widget..."), "{shown}");
         let (player, _) = play(r#"[{"click_at": [331, 658]}, {"click": "x>364,y>560,y<700:Text"}]"#);
         let root = &player.app.project.pages[0].root;

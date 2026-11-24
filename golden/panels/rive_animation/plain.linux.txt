@@ -29,7 +29,7 @@ rect 1201 165 276 32 fill 121415ff stroke 1 2e333aff
 text 1215 174 969aa1ff "\u{e151}"
 text 1236 172.5 8a8b8c99 "Search properties..."
 text 1236 172.5 e6e7eaff ""
-rect 1201 198 276 1713 fill 00000000 stroke 0 00000000
+rect 1201 198 276 1711 fill 00000000 stroke 0 00000000
 text 1201 216 e6e7eaff "Visibility"
 text 1461.5 216.5 969aa1ff "\u{e06d}"
 text 1201 246 969aa1ff "Conditional"
@@ -122,65 +122,65 @@ text 1240 910 7b7d80ff "Add Animated Alignment"
 line 1189 943.5 1489 943.5 1 21252aff
 text 1201 962 e6e7eaff "Value Key"
 text 1461.5 962.5 969aa1ff "\u{e06f}"
-line 1189 997.5 1489 997.5 1 21252aff
-text 1201 1016 e6e7eaff "Rive Animation"
-text 1461.5 1016.5 969aa1ff "\u{e06d}"
-text 1201 1046 919aa4ff "Animation Source"
-rect 1201 1068 276 32 fill 111315ff stroke 1 2e333aff
-text 1211 1075 f3f5f7ff "Network"
-text 1455 1077 919aa4ff "\u{e06d}"
-text 1201 1109 919aa4ff "Path"
-text 1234.2 1110 dd976dff "\u{e986}"
-rect 1201 1131 276 40 fill 00000000 stroke 1 2e333aff
-text 1211 1135 e6e7eaff "https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv"
-text 1201 1180 919aa4ff "Artboard"
-rect 1201 1202 276 32 fill 111315ff stroke 1 2e333aff
-text 1211 1209 f3f5f7ff "New Artboard"
-text 1455 1211 919aa4ff "\u{e06d}"
-text 1201 1249 f3f5f7ff "Animations"
-text 1461.5 1249.5 919aa4ff "\u{e06d}"
-rect 1201 1285 276 36 fill 4136e5ff stroke 0 00000000
-text 1275.3 1295 ffffffff "Preview Animations"
-text 1201 1330 919aa4ff "Animation Type"
-rect 1201 1352 276 32 fill 111315ff stroke 1 2e333aff
-text 1211 1359 f3f5f7ff "Once"
-text 1455 1361 919aa4ff "\u{e06d}"
-text 1201 1393 919aa4ff "Auto Animate"
-text 1289.1 1394 dd976dff "\u{e986}"
-text 1223 1422 f3f5f7ff "Auto Animate"
-rect 1201 1422 16 16 fill 4136e6ff stroke 0 00000000
-text 1203 1424 ffffffff "\u{e06c}"
-text 1201 1456 919aa4ff "Width"
-text 1242.2 1457 dd976dff "\u{e986}"
-rect 1283 1453 50 20 fill 23272eff stroke 0 00000000
-rect 1285 1455 24 16 fill 16181bff stroke 0 00000000
-text 1290.4 1457 f3f5f7ff "PX"
-text 1316.7 1457 919aa4ff "%"
-rect 1201 1479 132 32 fill 00000000 stroke 1 2e333aff
-text 1211 1487 f3f5f7ff "150.0"
-text 1312 1488 919aa4ff "\u{e1e7}"
-text 1345 1456 919aa4ff "Height"
-text 1391.2 1457 dd976dff "\u{e986}"
-rect 1427 1453 50 20 fill 23272eff stroke 0 00000000
-rect 1429 1455 24 16 fill 16181bff stroke 0 00000000
-text 1434.4 1457 f3f5f7ff "PX"
-text 1460.7 1457 919aa4ff "%"
-rect 1345 1479 132 32 fill 00000000 stroke 1 2e333aff
-text 1355 1487 f3f5f7ff "130.0"
-text 1456 1488 919aa4ff "\u{e1e7}"
-text 1201 1520 919aa4ff "Box Fit"
-rect 1201 1547 214 30 fill 23272eff stroke 0 00000000
-text 1211 1555 919aa4ff "\u{e121}"
-text 1241 1555 919aa4ff "\u{e167}"
-rect 1263 1549 30 26 fill 16181bff stroke 0 00000000
-text 1271 1555 f3f5f7ff "\u{e257}"
-text 1301 1555 919aa4ff "\u{e1c6}"
-text 1331 1555 919aa4ff "\u{e1c7}"
-text 1361 1555 919aa4ff "\u{e1b2}"
-text 1391 1555 919aa4ff "\u{e220}"
-line 1189 1588.5 1489 1588.5 1 21252aff
-text 1201 1607 e6e7eaff "Additional Flutter Properties"
-text 1461.5 1607.5 969aa1ff "\u{e06f}"
+line 1189 996.5 1489 996.5 1 21252aff
+text 1201 1015 e6e7eaff "Rive Animation"
+text 1461.5 1015.5 969aa1ff "\u{e06d}"
+text 1201 1045 919aa4ff "Animation Source"
+rect 1201 1067 276 32 fill 111315ff stroke 1 2e333aff
+text 1211 1074 f3f5f7ff "Network"
+text 1455 1076 919aa4ff "\u{e06d}"
+text 1201 1108 919aa4ff "Path"
+text 1234.2 1109 dd976dff "\u{e986}"
+rect 1201 1130 276 40 fill 00000000 stroke 1 2e333aff
+text 1211 1134 e6e7eaff "https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv"
+text 1201 1179 919aa4ff "Artboard"
+rect 1201 1201 276 32 fill 111315ff stroke 1 2e333aff
+text 1211 1208 f3f5f7ff "New Artboard"
+text 1455 1210 919aa4ff "\u{e06d}"
+text 1201 1248 f3f5f7ff "Animations"
+text 1461.5 1248.5 919aa4ff "\u{e06d}"
+rect 1201 1284 276 36 fill 4136e5ff stroke 0 00000000
+text 1275.3 1294 ffffffff "Preview Animations"
+text 1201 1329 919aa4ff "Animation Type"
+rect 1201 1351 276 32 fill 111315ff stroke 1 2e333aff
+text 1211 1358 f3f5f7ff "Once"
+text 1455 1360 919aa4ff "\u{e06d}"
+text 1201 1392 919aa4ff "Auto Animate"
+text 1289.1 1393 dd976dff "\u{e986}"
+text 1223 1421 f3f5f7ff "Auto Animate"
+rect 1201 1421 16 16 fill 4136e6ff stroke 0 00000000
+text 1203 1423 ffffffff "\u{e06c}"
+text 1201 1455 919aa4ff "Width"
+text 1242.2 1456 dd976dff "\u{e986}"
+rect 1283 1452 50 20 fill 23272eff stroke 0 00000000
+rect 1285 1454 24 16 fill 16181bff stroke 0 00000000
+text 1290.4 1456 f3f5f7ff "PX"
+text 1316.7 1456 919aa4ff "%"
+rect 1201 1478 132 32 fill 00000000 stroke 1 2e333aff
+text 1211 1486 f3f5f7ff "150.0"
+text 1312 1487 919aa4ff "\u{e1e7}"
+text 1345 1455 919aa4ff "Height"
+text 1391.2 1456 dd976dff "\u{e986}"
+rect 1427 1452 50 20 fill 23272eff stroke 0 00000000
+rect 1429 1454 24 16 fill 16181bff stroke 0 00000000
+text 1434.4 1456 f3f5f7ff "PX"
+text 1460.7 1456 919aa4ff "%"
+rect 1345 1478 132 32 fill 00000000 stroke 1 2e333aff
+text 1355 1486 f3f5f7ff "130.0"
+text 1456 1487 919aa4ff "\u{e1e7}"
+text 1201 1519 919aa4ff "Box Fit"
+rect 1201 1546 214 30 fill 23272eff stroke 0 00000000
+text 1211 1554 919aa4ff "\u{e121}"
+text 1241 1554 919aa4ff "\u{e167}"
+rect 1263 1548 30 26 fill 16181bff stroke 0 00000000
+text 1271 1554 f3f5f7ff "\u{e257}"
+text 1301 1554 919aa4ff "\u{e1c6}"
+text 1331 1554 919aa4ff "\u{e1c7}"
+text 1361 1554 919aa4ff "\u{e1b2}"
+text 1391 1554 919aa4ff "\u{e220}"
+line 1189 1587.5 1489 1587.5 1 21252aff
+text 1201 1606 e6e7eaff "Additional Flutter Properties"
+text 1461.5 1606.5 969aa1ff "\u{e06f}"
 line 1182 45 1182 8972 0 00000000
 rect 1138.6 4167.4 6.7 150.5 fill 323232ff stroke 0 00000000
 circle 1151 67 18 17181cff

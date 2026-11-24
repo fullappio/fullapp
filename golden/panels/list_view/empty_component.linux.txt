@@ -30,7 +30,7 @@ rect 1201 165 276 32 fill 121415ff stroke 1 2e333aff
 text 1215 174 969aa1ff "\u{e151}"
 text 1236 172.5 8a8b8c99 "Search properties..."
 text 1236 172.5 e6e7eaff ""
-rect 1201 198 276 2071 fill 00000000 stroke 0 00000000
+rect 1201 198 276 2069 fill 00000000 stroke 0 00000000
 text 1201 216 e6e7eaff "Visibility"
 text 1461.5 216.5 969aa1ff "\u{e06d}"
 text 1201 246 969aa1ff "Conditional"
@@ -123,80 +123,80 @@ text 1240 910 7b7d80ff "Add Animated Alignment"
 line 1189 943.5 1489 943.5 1 21252aff
 text 1201 962 e6e7eaff "Value Key"
 text 1461.5 962.5 969aa1ff "\u{e06f}"
-line 1189 997.5 1489 997.5 1 21252aff
-text 1201 1016 e6e7eaff "Empty List Widget"
-text 1461.5 1016.5 969aa1ff "\u{e06d}"
-text 1201 1051.5 e6e7eaff "Show Empty List Widget"
-rect 1443 1049 34 20 fill 4b39efff stroke 0 00000000
-circle 1467 1059 7 ffffffff
-text 1201 1082 e6e7eaff "Widget Type"
-rect 1201 1103 276 32 fill 00000000 stroke 1 333c43ff
-text 1211 1111 e6e7eaff "Component"
-text 1454 1112 969aa1ff "\u{e06d}"
-text 1201 1150.5 e6e7eaff "View in UI Builder"
-rect 1443 1148 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1453 1158 7 ffffffff
-text 1201 1181 e6e7eaff "Select Component"
-rect 1201 1202 276 32 fill 00000000 stroke 1 333c43ff
-text 1211 1210 e6e7eaff "NoItems"
-text 1454 1211 969aa1ff "\u{e06d}"
-text 1201 1240 e6e7eaff "Width"
-rect 1201 1261 134 30 fill 16191dff stroke 1 333c43ff
-text 1205 1268 e6e7eaff "200.0"
-text 1343 1240 e6e7eaff "Height"
-rect 1343 1261 134 30 fill 16191dff stroke 1 333c43ff
-text 1347 1268 e6e7eaff "120.5"
-text 1201 1306.5 e6e7eaff "Center Component"
-rect 1443 1304 34 20 fill 4b39efff stroke 0 00000000
-circle 1467 1314 7 ffffffff
-line 1189 1342.5 1489 1342.5 1 21252aff
-text 1201 1361 e6e7eaff "ListView Properties"
-text 1461.5 1361.5 969aa1ff "\u{e06d}"
-text 1201 1390 919aa4ff "Axis"
-rect 1201 1412 276 32 fill 121315ff stroke 1 2e333aff
-text 1212 1420 f3f5f7ff "Vertical"
-text 1455.5 1421 919aa4ff "\u{e06d}"
-text 1201 1453 919aa4ff "List Separator Type"
-rect 1201 1475 276 32 fill 121315ff stroke 1 2e333aff
-text 1212 1483 f3f5f7ff "Spacing"
-text 1455.5 1484 919aa4ff "\u{e06d}"
-text 1201 1516 919aa4ff "Items Spacing"
-text 1291.4 1517.5 dd976dff "\u{e986}"
-rect 1201 1538 132 32 fill 00000000 stroke 1 2e333aff
-text 1211 1546 f3f5f7ff "8.0"
-text 1201 1586 919aa4ff "Apply to Start & End"
-rect 1447 1584.5 30 18 fill 2e333aff stroke 0 00000000
-circle 1455 1593.5 7 ffffffff
-text 1201 1619 919aa4ff "Start Spacing"
-text 1287.4 1620.5 dd976dff "\u{e986}"
-text 1345 1619 919aa4ff "End Spacing"
-text 1424.4 1620.5 dd976dff "\u{e986}"
-rect 1201 1641 132 32 fill 00000000 stroke 1 2e333aff
-text 1211 1649 f3f5f7ff ""
-rect 1345 1641 132 32 fill 00000000 stroke 1 2e333aff
-text 1355 1649 f3f5f7ff ""
-text 1201 1689 919aa4ff "Shrink Wrap"
-rect 1447 1687.5 30 18 fill 4136e6ff stroke 0 00000000
-circle 1469 1696.5 7 ffffffff
-text 1201 1729 919aa4ff "Primary"
-rect 1447 1727.5 30 18 fill 4136e6ff stroke 0 00000000
-circle 1469 1736.5 7 ffffffff
-text 1201 1769 919aa4ff "Reverse"
-rect 1447 1767.5 30 18 fill 2e333aff stroke 0 00000000
-circle 1455 1776.5 7 ffffffff
-text 1201 1809 919aa4ff "Start at End"
-rect 1447 1807.5 30 18 fill 2e333aff stroke 0 00000000
-circle 1455 1816.5 7 ffffffff
-text 1201 1842 919aa4ff "Scroll Physics"
-rect 1201 1864 276 32 fill 121315ff stroke 1 2e333aff
-text 1212 1872 f3f5f7ff "Default"
-text 1455.5 1873 919aa4ff "\u{e06d}"
-text 1201 1912 919aa4ff "Reorderable"
-rect 1447 1910.5 30 18 fill 2e333aff stroke 0 00000000
-circle 1455 1919.5 7 ffffffff
-line 1189 1946.5 1489 1946.5 1 21252aff
-text 1201 1965 e6e7eaff "Additional Flutter Properties"
-text 1461.5 1965.5 969aa1ff "\u{e06f}"
+line 1189 996.5 1489 996.5 1 21252aff
+text 1201 1015 e6e7eaff "Empty List Widget"
+text 1461.5 1015.5 969aa1ff "\u{e06d}"
+text 1201 1050.5 e6e7eaff "Show Empty List Widget"
+rect 1443 1048 34 20 fill 4b39efff stroke 0 00000000
+circle 1467 1058 7 ffffffff
+text 1201 1081 e6e7eaff "Widget Type"
+rect 1201 1102 276 32 fill 00000000 stroke 1 333c43ff
+text 1211 1110 e6e7eaff "Component"
+text 1454 1111 969aa1ff "\u{e06d}"
+text 1201 1149.5 e6e7eaff "View in UI Builder"
+rect 1443 1147 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1453 1157 7 ffffffff
+text 1201 1180 e6e7eaff "Select Component"
+rect 1201 1201 276 32 fill 00000000 stroke 1 333c43ff
+text 1211 1209 e6e7eaff "NoItems"
+text 1454 1210 969aa1ff "\u{e06d}"
+text 1201 1239 e6e7eaff "Width"
+rect 1201 1260 134 30 fill 16191dff stroke 1 333c43ff
+text 1205 1267 e6e7eaff "200.0"
+text 1343 1239 e6e7eaff "Height"
+rect 1343 1260 134 30 fill 16191dff stroke 1 333c43ff
+text 1347 1267 e6e7eaff "120.5"
+text 1201 1305.5 e6e7eaff "Center Component"
+rect 1443 1303 34 20 fill 4b39efff stroke 0 00000000
+circle 1467 1313 7 ffffffff
+line 1189 1341.5 1489 1341.5 1 21252aff
+text 1201 1360 e6e7eaff "ListView Properties"
+text 1461.5 1360.5 969aa1ff "\u{e06d}"
+text 1201 1389 919aa4ff "Axis"
+rect 1201 1411 276 32 fill 121315ff stroke 1 2e333aff
+text 1212 1419 f3f5f7ff "Vertical"
+text 1455.5 1420 919aa4ff "\u{e06d}"
+text 1201 1452 919aa4ff "List Separator Type"
+rect 1201 1474 276 32 fill 121315ff stroke 1 2e333aff
+text 1212 1482 f3f5f7ff "Spacing"
+text 1455.5 1483 919aa4ff "\u{e06d}"
+text 1201 1515 919aa4ff "Items Spacing"
+text 1291.4 1516.5 dd976dff "\u{e986}"
+rect 1201 1537 132 32 fill 00000000 stroke 1 2e333aff
+text 1211 1545 f3f5f7ff "8.0"
+text 1201 1585 919aa4ff "Apply to Start & End"
+rect 1447 1583.5 30 18 fill 2e333aff stroke 0 00000000
+circle 1455 1592.5 7 ffffffff
+text 1201 1618 919aa4ff "Start Spacing"
+text 1287.4 1619.5 dd976dff "\u{e986}"
+text 1345 1618 919aa4ff "End Spacing"
+text 1424.4 1619.5 dd976dff "\u{e986}"
+rect 1201 1640 132 32 fill 00000000 stroke 1 2e333aff
+text 1211 1648 f3f5f7ff ""
+rect 1345 1640 132 32 fill 00000000 stroke 1 2e333aff
+text 1355 1648 f3f5f7ff ""
+text 1201 1688 919aa4ff "Shrink Wrap"
+rect 1447 1686.5 30 18 fill 4136e6ff stroke 0 00000000
+circle 1469 1695.5 7 ffffffff
+text 1201 1728 919aa4ff "Primary"
+rect 1447 1726.5 30 18 fill 4136e6ff stroke 0 00000000
+circle 1469 1735.5 7 ffffffff
+text 1201 1768 919aa4ff "Reverse"
+rect 1447 1766.5 30 18 fill 2e333aff stroke 0 00000000
+circle 1455 1775.5 7 ffffffff
+text 1201 1808 919aa4ff "Start at End"
+rect 1447 1806.5 30 18 fill 2e333aff stroke 0 00000000
+circle 1455 1815.5 7 ffffffff
+text 1201 1841 919aa4ff "Scroll Physics"
+rect 1201 1863 276 32 fill 121315ff stroke 1 2e333aff
+text 1212 1871 f3f5f7ff "Default"
+text 1455.5 1872 919aa4ff "\u{e06d}"
+text 1201 1911 919aa4ff "Reorderable"
+rect 1447 1909.5 30 18 fill 2e333aff stroke 0 00000000
+circle 1455 1918.5 7 ffffffff
+line 1189 1945.5 1489 1945.5 1 21252aff
+text 1201 1964 e6e7eaff "Additional Flutter Properties"
+text 1461.5 1964.5 969aa1ff "\u{e06f}"
 line 1182 45 1182 8972 0 00000000
 rect 1138.6 4167.4 6.7 150.5 fill 323232ff stroke 0 00000000
 circle 1151 67 18 17181cff

@@ -15,22 +15,21 @@ rect 1188 45 302 8921 fill 16181bff stroke 1 2e333aff
 text 1201 59.5 e6e7eaff "\u{e9ab}"
 text 1222 58.5 e6e7eaff "PaginatedDataTable"
 rect 1201 82 200 32 fill 121415ff stroke 1 2e333aff
-text 1211 90 e6e7eaff "PaginatedDataTable"
+text 1211 90 e6e7eaff "DataTable"
 text 1415.5 89.5 969aa1ff "\u{e915}"
 text 1454 90 969aa1ff "\u{e207}"
 rect 1201 125 276 32 fill 1b1e22ff stroke 1 23272dff
-rect 1204 128 40 26 fill 16181bff stroke 0 00000000
-text 1215 132 e6e7eaff "\u{e924}"
-text 1261 132 969aa1ff "\u{e906}"
-text 1307 132 969aa1ff "\u{e902}"
-text 1353 132 969aa1ff "\u{e90d}"
-text 1400 133 969aa1ff "\u{e13c}"
-text 1445 132 969aa1ff "\u{e99f}"
+rect 1204 128 49.2 26 fill 16181bff stroke 0 00000000
+text 1219.6 132 e6e7eaff "\u{e924}"
+text 1274.8 132 969aa1ff "\u{e906}"
+text 1330 132 969aa1ff "\u{e90d}"
+text 1386.2 133 969aa1ff "\u{e13c}"
+text 1440.4 132 969aa1ff "\u{e99f}"
 rect 1201 165 276 32 fill 121415ff stroke 1 2e333aff
 text 1215 174 969aa1ff "\u{e151}"
 text 1236 172.5 8a8b8c99 "Search properties..."
 text 1236 172.5 e6e7eaff ""
-rect 1201 198 276 2627 fill 00000000 stroke 0 00000000
+rect 1201 198 276 2626 fill 00000000 stroke 0 00000000
 text 1201 216 e6e7eaff "Visibility"
 text 1461.5 216.5 969aa1ff "\u{e06d}"
 text 1201 246 969aa1ff "Conditional"
@@ -123,183 +122,183 @@ text 1240 910 7b7d80ff "Add Animated Alignment"
 line 1189 943.5 1489 943.5 1 21252aff
 text 1201 962 e6e7eaff "Value Key"
 text 1461.5 962.5 969aa1ff "\u{e06f}"
-line 1189 997.5 1489 997.5 1 21252aff
-text 1201 1016 e6e7eaff "Paginated Data Table Properties"
-text 1461.5 1016.5 969aa1ff "\u{e06d}"
-text 1201 1046 919aa4ff "Number of Columns"
-text 1327.3 1047.5 dd976dff "\u{e986}"
-rect 1201 1069 132 32 fill 00000000 stroke 1 2e333aff
-text 1212 1076 f3f5f7ff "3"
-text 1201 1109 919aa4ff "Number of Rows (Optional)"
-text 1372.2 1110.5 dd976dff "\u{e986}"
-rect 1201 1132 132 32 fill 00000000 stroke 1 2e333aff
-text 1212 1139 f3f5f7ff "120.0"
-text 1201 1172 919aa4ff "UI Builder Number of Rows (Optional)"
-rect 1201 1195 132 32 fill 00000000 stroke 1 2e333aff
-text 1212 1202 f3f5f7ff "10.0"
-text 1201 1242 919aa4ff "Paginated"
-rect 1447 1241 30 18 fill 2e333aff stroke 0 00000000
-circle 1455 1250 7 ffffffff
-text 1201 1282 919aa4ff "Selectable"
-rect 1447 1281 30 18 fill 4136e6ff stroke 0 00000000
-circle 1469 1290 7 ffffffff
-text 1201 1322 919aa4ff "Rebuild Page on Select"
-rect 1447 1321 30 18 fill 4136e6ff stroke 0 00000000
-circle 1469 1330 7 ffffffff
-line 1189 1356.5 1489 1356.5 1 21252aff
-text 1201 1375 e6e7eaff "Layout Properties"
-text 1461.5 1375.5 969aa1ff "\u{e06d}"
-text 1201 1405 919aa4ff "Table Width"
-text 1279.2 1406.5 dd976dff "\u{e986}"
-rect 1283 1404 50 20 fill 23282eff stroke 0 00000000
-rect 1285 1407 24 14 fill 16181bff stroke 0 00000000
-text 1290.4 1407 f3f5f7ff "PX"
-text 1316.7 1407 919aa4ff "%"
-rect 1201 1428 132 32 fill 00000000 stroke 1 2e333aff
-text 1212 1436 f3f5f7ff ""
-text 1312 1435 919aa4ff "∞"
-text 1345 1405 919aa4ff "Table Height"
-text 1428.2 1406.5 dd976dff "\u{e986}"
-rect 1427 1404 50 20 fill 23282eff stroke 0 00000000
-rect 1429 1407 24 14 fill 16181bff stroke 0 00000000
-text 1434.4 1407 f3f5f7ff "PX"
-text 1460.7 1407 919aa4ff "%"
-rect 1345 1428 132 32 fill 00000000 stroke 1 2e333aff
-text 1356 1436 f3f5f7ff ""
-text 1456 1435 919aa4ff "∞"
-text 1201 1469 919aa4ff "Min Width"
-text 1267.2 1470.5 dd976dff "\u{e986}"
-rect 1427 1468 50 20 fill 23282eff stroke 0 00000000
-rect 1429 1471 24 14 fill 16181bff stroke 0 00000000
-text 1434.4 1471 f3f5f7ff "PX"
-text 1460.7 1471 919aa4ff "%"
-rect 1201 1492 276 32 fill 00000000 stroke 1 2e333aff
-text 1212 1500 f3f5f7ff ""
-text 1456 1499 919aa4ff "∞"
-text 1201 1533 919aa4ff "Header Row Height"
-text 1324.2 1534.5 dd976dff "\u{e986}"
-text 1345 1533 919aa4ff "Data Row Height"
-text 1452.2 1534.5 dd976dff "\u{e986}"
-rect 1201 1556 132 32 fill 00000000 stroke 1 2e333aff
-text 1212 1563 f3f5f7ff "56.0"
-rect 1345 1556 132 32 fill 00000000 stroke 1 2e333aff
-text 1356 1563 f3f5f7ff "48.0"
-text 1201 1596 919aa4ff "Column Spacing"
-text 1305.4 1597.5 dd976dff "\u{e986}"
-rect 1201 1619 132 32 fill 00000000 stroke 1 2e333aff
-text 1212 1626 f3f5f7ff "20.0"
-line 1189 1659.5 1489 1659.5 1 21252aff
-text 1201 1678 e6e7eaff "Style Properties"
-text 1461.5 1678.5 969aa1ff "\u{e06d}"
-text 1201 1708 919aa4ff "Header Row Color"
-text 1317.3 1709.5 dd976dff "\u{e986}"
-rect 1201 1730 132 32 fill 00000000 stroke 1 2e333aff
-rect 1210 1738 16 16 fill 4b39efff stroke 1 00000028
-text 1234 1737 f3f5f7ff "Primary"
-text 1310 1739 919aa4ff "\u{e1b2}"
-text 1201 1771 919aa4ff "Row Color"
-text 1268.3 1772.5 dd976dff "\u{e986}"
-rect 1201 1793 132 32 fill 00000000 stroke 1 2e333aff
-rect 1210 1801 16 16 fill ffffffff stroke 1 00000028
-text 1234 1800 f3f5f7ff "Secondar..."
-text 1310 1802 919aa4ff "\u{e1b2}"
-text 1201 1834 919aa4ff "Alternate Row Color"
-text 1328.3 1835.5 dd976dff "\u{e986}"
-rect 1201 1856 132 32 fill 00000000 stroke 1 2e333aff
-rect 1210 1864 16 16 fill f1f4f8ff stroke 1 00000028
-text 1234 1863 f3f5f7ff "Primary B..."
-text 1310 1865 919aa4ff "\u{e1b2}"
-text 1201 1897 919aa4ff "Sort Icon Color"
-text 1297.3 1898.5 dd976dff "\u{e986}"
-rect 1201 1919 132 32 fill 00000000 stroke 1 2e333aff
-rect 1210 1927 16 16 fill 4b39efff stroke 1 00000028
-text 1234 1926 f3f5f7ff "Primary"
-text 1310 1928 919aa4ff "\u{e1b2}"
-text 1201 1962 919aa4ff "Border Radius"
-text 1455 1963 969aa1ff "\u{e148}"
-text 1425 1963 969aa1ff "\u{e0f3}"
-text 1395 1963 969aa1ff "\u{e09e}"
-rect 1311 1958 80 24 fill 1b1e22ff stroke 0 00000000
-text 1323.5 1962.5 919aa4ff "\u{e10c}"
-rect 1353 1960 36 20 fill 16181bff stroke 0 00000000
-text 1363.5 1962.5 f3f5f7ff "\u{e10b}"
-rect 1211 2002 157 4 fill 333b44ff stroke 0 00000000
-rect 1211 2002 52.3 4 fill 4b39efff stroke 0 00000000
-circle 1263.3 2004 7 ffffffff
-rect 1381 1988 96 32 fill 00000000 stroke 1 2e333aff
-text 1392 1996 e6e7eaff "8.0"
-text 1454 1997 f09a6aff "\u{e986}"
-text 1453.5 1996.5 dd976dff "\u{e986}"
-text 1201 2034 919aa4ff "Add Horizontal Dividers"
-text 1354.3 2035.5 dd976dff "\u{e986}"
-rect 1447 2033 30 18 fill 4136e6ff stroke 0 00000000
-circle 1469 2042 7 ffffffff
-text 1201 2067 919aa4ff "Color"
-text 1238.3 2068.5 dd976dff "\u{e986}"
-text 1345 2067 919aa4ff "Thickness"
-text 1411.3 2068.5 dd976dff "\u{e986}"
-rect 1201 2089 132 32 fill 00000000 stroke 1 2e333aff
-rect 1210 2097 16 16 fill ffffffff stroke 1 00000028
-text 1234 2096 f3f5f7ff "Secondar..."
-text 1310 2098 919aa4ff "\u{e1b2}"
-rect 1345 2090 132 32 fill 00000000 stroke 1 2e333aff
-text 1356 2097 f3f5f7ff "1.0"
-text 1201 2137 919aa4ff "Add Bottom Horizontal Divider"
-text 1395.3 2138.5 dd976dff "\u{e986}"
-rect 1447 2136 30 18 fill 2e333aff stroke 0 00000000
-circle 1455 2145 7 ffffffff
-text 1201 2177 919aa4ff "Hide Default Dividers"
-text 1339.3 2178.5 dd976dff "\u{e986}"
-rect 1447 2176 30 18 fill 4136e6ff stroke 0 00000000
-circle 1469 2185 7 ffffffff
-text 1201 2217 919aa4ff "Add Vertical Dividers"
-text 1338.3 2218.5 dd976dff "\u{e986}"
-rect 1447 2216 30 18 fill 2e333aff stroke 0 00000000
-circle 1455 2225 7 ffffffff
-text 1201 2269 e6e7eaff "Selectable Checkbox Properties"
-text 1461.5 2269.5 969aa1ff "\u{e06d}"
-text 1201 2295 e6e7eaff "Selected Fill Color"
-rect 1201 2319 18 18 fill 00000000 stroke 1 2a2c31ff
-rect 1227 2316 138 24 fill 1e2024ff stroke 1 333c43ff
-shape 1345.1 2324.9 9.8 6.3
-text 1235 2320 b4b4b4ff "#000000"
-shape 1374.5 2317.5 38.3 21
-rect 1373 2316 40 24 fill 00000000 stroke 1 1e2024ff
-text 1201 2346 e6e7eaff "Unselected Fill Color"
-rect 1201 2370 18 18 fill 00000000 stroke 1 2a2c31ff
-rect 1227 2367 138 24 fill 1e2024ff stroke 1 333c43ff
-shape 1345.1 2375.9 9.8 6.3
-text 1235 2371 b4b4b4ff "#000000"
-shape 1374.5 2368.5 38.3 21
-rect 1373 2367 40 24 fill 00000000 stroke 1 1e2024ff
-text 1201 2397 e6e7eaff "Unselected Border Color"
-rect 1201 2421 18 18 fill 0000008a stroke 1 2a2c31ff
-rect 1227 2418 138 24 fill 1e2024ff stroke 1 333c43ff
-shape 1345.1 2426.9 9.8 6.3
-text 1235 2422 b4b4b4ff "#000000"
-shape 1374.5 2419.5 38.3 21
-rect 1374 2419 19 22 fill 0000008a stroke 0 00000000
-rect 1393 2419 19 22 fill 000000ff stroke 0 00000000
-rect 1373 2418 40 24 fill 00000000 stroke 1 1e2024ff
-text 1201 2448 e6e7eaff "Selected Border Color"
-rect 1201 2472 18 18 fill 0000008a stroke 1 2a2c31ff
-rect 1227 2469 138 24 fill 1e2024ff stroke 1 333c43ff
-shape 1345.1 2477.9 9.8 6.3
-text 1235 2473 b4b4b4ff "#000000"
-shape 1374.5 2470.5 38.3 21
-rect 1374 2470 19 22 fill 0000008a stroke 0 00000000
-rect 1393 2470 19 22 fill 000000ff stroke 0 00000000
-rect 1373 2469 40 24 fill 00000000 stroke 1 1e2024ff
-text 1201 2499 e6e7eaff "Check Color"
-rect 1201 2523 18 18 fill 0000008a stroke 1 2a2c31ff
-rect 1227 2520 138 24 fill 1e2024ff stroke 1 333c43ff
-shape 1345.1 2528.9 9.8 6.3
-text 1235 2524 b4b4b4ff "#000000"
-shape 1374.5 2521.5 38.3 21
-rect 1374 2521 19 22 fill 0000008a stroke 0 00000000
-rect 1393 2521 19 22 fill 000000ff stroke 0 00000000
-rect 1373 2520 40 24 fill 00000000 stroke 1 1e2024ff
-line 1189 2555.5 1489 2555.5 1 21252aff
+line 1189 996.5 1489 996.5 1 21252aff
+text 1201 1015 e6e7eaff "Paginated Data Table Properties"
+text 1461.5 1015.5 969aa1ff "\u{e06d}"
+text 1201 1045 919aa4ff "Number of Columns"
+text 1327.3 1046.5 dd976dff "\u{e986}"
+rect 1201 1068 132 32 fill 00000000 stroke 1 2e333aff
+text 1212 1075 f3f5f7ff "3"
+text 1201 1108 919aa4ff "Number of Rows (Optional)"
+text 1372.2 1109.5 dd976dff "\u{e986}"
+rect 1201 1131 132 32 fill 00000000 stroke 1 2e333aff
+text 1212 1138 f3f5f7ff "120.0"
+text 1201 1171 919aa4ff "UI Builder Number of Rows (Optional)"
+rect 1201 1194 132 32 fill 00000000 stroke 1 2e333aff
+text 1212 1201 f3f5f7ff "10.0"
+text 1201 1241 919aa4ff "Paginated"
+rect 1447 1240 30 18 fill 2e333aff stroke 0 00000000
+circle 1455 1249 7 ffffffff
+text 1201 1281 919aa4ff "Selectable"
+rect 1447 1280 30 18 fill 4136e6ff stroke 0 00000000
+circle 1469 1289 7 ffffffff
+text 1201 1321 919aa4ff "Rebuild Page on Select"
+rect 1447 1320 30 18 fill 4136e6ff stroke 0 00000000
+circle 1469 1329 7 ffffffff
+line 1189 1355.5 1489 1355.5 1 21252aff
+text 1201 1374 e6e7eaff "Layout Properties"
+text 1461.5 1374.5 969aa1ff "\u{e06d}"
+text 1201 1404 919aa4ff "Table Width"
+text 1279.2 1405.5 dd976dff "\u{e986}"
+rect 1294.7 1403 50 20 fill 23282eff stroke 0 00000000
+rect 1296.7 1406 24 14 fill 16181bff stroke 0 00000000
+text 1302.1 1406 f3f5f7ff "PX"
+text 1328.4 1406 919aa4ff "%"
+rect 1201 1427 132 32 fill 00000000 stroke 1 2e333aff
+text 1212 1435 f3f5f7ff ""
+text 1312 1434 919aa4ff "∞"
+text 1345 1404 919aa4ff "Table Height"
+text 1428.2 1405.5 dd976dff "\u{e986}"
+rect 1443.7 1403 50 20 fill 23282eff stroke 0 00000000
+rect 1445.7 1406 24 14 fill 16181bff stroke 0 00000000
+text 1451.1 1406 f3f5f7ff "PX"
+text 1477.4 1406 919aa4ff "%"
+rect 1345 1427 132 32 fill 00000000 stroke 1 2e333aff
+text 1356 1435 f3f5f7ff ""
+text 1456 1434 919aa4ff "∞"
+text 1201 1468 919aa4ff "Min Width"
+text 1267.2 1469.5 dd976dff "\u{e986}"
+rect 1427 1467 50 20 fill 23282eff stroke 0 00000000
+rect 1429 1470 24 14 fill 16181bff stroke 0 00000000
+text 1434.4 1470 f3f5f7ff "PX"
+text 1460.7 1470 919aa4ff "%"
+rect 1201 1491 276 32 fill 00000000 stroke 1 2e333aff
+text 1212 1499 f3f5f7ff ""
+text 1456 1498 919aa4ff "∞"
+text 1201 1532 919aa4ff "Header Row Height"
+text 1324.2 1533.5 dd976dff "\u{e986}"
+text 1345 1532 919aa4ff "Data Row Height"
+text 1452.2 1533.5 dd976dff "\u{e986}"
+rect 1201 1555 132 32 fill 00000000 stroke 1 2e333aff
+text 1212 1562 f3f5f7ff "56.0"
+rect 1345 1555 132 32 fill 00000000 stroke 1 2e333aff
+text 1356 1562 f3f5f7ff "48.0"
+text 1201 1595 919aa4ff "Column Spacing"
+text 1305.4 1596.5 dd976dff "\u{e986}"
+rect 1201 1618 132 32 fill 00000000 stroke 1 2e333aff
+text 1212 1625 f3f5f7ff "20.0"
+line 1189 1658.5 1489 1658.5 1 21252aff
+text 1201 1677 e6e7eaff "Style Properties"
+text 1461.5 1677.5 969aa1ff "\u{e06d}"
+text 1201 1707 919aa4ff "Header Row Color"
+text 1317.3 1708.5 dd976dff "\u{e986}"
+rect 1201 1729 132 32 fill 00000000 stroke 1 2e333aff
+rect 1210 1737 16 16 fill 4b39efff stroke 1 00000028
+text 1234 1736 f3f5f7ff "Primary"
+text 1310 1738 919aa4ff "\u{e1b2}"
+text 1201 1770 919aa4ff "Row Color"
+text 1268.3 1771.5 dd976dff "\u{e986}"
+rect 1201 1792 132 32 fill 00000000 stroke 1 2e333aff
+rect 1210 1800 16 16 fill ffffffff stroke 1 00000028
+text 1234 1799 f3f5f7ff "Secondar..."
+text 1310 1801 919aa4ff "\u{e1b2}"
+text 1201 1833 919aa4ff "Alternate Row Color"
+text 1328.3 1834.5 dd976dff "\u{e986}"
+rect 1201 1855 132 32 fill 00000000 stroke 1 2e333aff
+rect 1210 1863 16 16 fill f1f4f8ff stroke 1 00000028
+text 1234 1862 f3f5f7ff "Primary B..."
+text 1310 1864 919aa4ff "\u{e1b2}"
+text 1201 1896 919aa4ff "Sort Icon Color"
+text 1297.3 1897.5 dd976dff "\u{e986}"
+rect 1201 1918 132 32 fill 00000000 stroke 1 2e333aff
+rect 1210 1926 16 16 fill 4b39efff stroke 1 00000028
+text 1234 1925 f3f5f7ff "Primary"
+text 1310 1927 919aa4ff "\u{e1b2}"
+text 1201 1961 919aa4ff "Border Radius"
+text 1455 1962 969aa1ff "\u{e148}"
+text 1425 1962 969aa1ff "\u{e0f3}"
+text 1395 1962 969aa1ff "\u{e09e}"
+rect 1311 1957 80 24 fill 1b1e22ff stroke 0 00000000
+text 1323.5 1961.5 919aa4ff "\u{e10c}"
+rect 1353 1959 36 20 fill 16181bff stroke 0 00000000
+text 1363.5 1961.5 f3f5f7ff "\u{e10b}"
+rect 1210 2002 152 2 fill 2f343bff stroke 0 00000000
+rect 1210 2001 50.7 4 fill 4b39efff stroke 0 00000000
+circle 1260.7 2003 7 ffffffff
+rect 1381 1987 96 32 fill 00000000 stroke 1 2e333aff
+text 1392 1995 e6e7eaff "8.0"
+text 1454 1996 f09a6aff "\u{e986}"
+text 1453.5 1995.5 dd976dff "\u{e986}"
+text 1201 2033 919aa4ff "Add Horizontal Dividers"
+text 1354.3 2034.5 dd976dff "\u{e986}"
+rect 1447 2032 30 18 fill 4136e6ff stroke 0 00000000
+circle 1469 2041 7 ffffffff
+text 1201 2066 919aa4ff "Color"
+text 1238.3 2067.5 dd976dff "\u{e986}"
+text 1345 2066 919aa4ff "Thickness"
+text 1411.3 2067.5 dd976dff "\u{e986}"
+rect 1201 2088 132 32 fill 00000000 stroke 1 2e333aff
+rect 1210 2096 16 16 fill ffffffff stroke 1 00000028
+text 1234 2095 f3f5f7ff "Secondar..."
+text 1310 2097 919aa4ff "\u{e1b2}"
+rect 1345 2089 132 32 fill 00000000 stroke 1 2e333aff
+text 1356 2096 f3f5f7ff "1.0"
+text 1201 2136 919aa4ff "Add Bottom Horizontal Divider"
+text 1395.3 2137.5 dd976dff "\u{e986}"
+rect 1447 2135 30 18 fill 2e333aff stroke 0 00000000
+circle 1455 2144 7 ffffffff
+text 1201 2176 919aa4ff "Hide Default Dividers"
+text 1339.3 2177.5 dd976dff "\u{e986}"
+rect 1447 2175 30 18 fill 4136e6ff stroke 0 00000000
+circle 1469 2184 7 ffffffff
+text 1201 2216 919aa4ff "Add Vertical Dividers"
+text 1338.3 2217.5 dd976dff "\u{e986}"
+rect 1447 2215 30 18 fill 2e333aff stroke 0 00000000
+circle 1455 2224 7 ffffffff
+text 1201 2268 e6e7eaff "Selectable Checkbox Properties"
+text 1461.5 2268.5 969aa1ff "\u{e06d}"
+text 1201 2294 e6e7eaff "Selected Fill Color"
+rect 1201 2318 18 18 fill 00000000 stroke 1 2a2c31ff
+rect 1227 2315 138 24 fill 1e2024ff stroke 1 333c43ff
+shape 1345.1 2323.9 9.8 6.3
+text 1235 2319 b4b4b4ff "#000000"
+shape 1374.5 2316.5 38.3 21
+rect 1373 2315 40 24 fill 00000000 stroke 1 1e2024ff
+text 1201 2345 e6e7eaff "Unselected Fill Color"
+rect 1201 2369 18 18 fill 00000000 stroke 1 2a2c31ff
+rect 1227 2366 138 24 fill 1e2024ff stroke 1 333c43ff
+shape 1345.1 2374.9 9.8 6.3
+text 1235 2370 b4b4b4ff "#000000"
+shape 1374.5 2367.5 38.3 21
+rect 1373 2366 40 24 fill 00000000 stroke 1 1e2024ff
+text 1201 2396 e6e7eaff "Unselected Border Color"
+rect 1201 2420 18 18 fill 0000008a stroke 1 2a2c31ff
+rect 1227 2417 138 24 fill 1e2024ff stroke 1 333c43ff
+shape 1345.1 2425.9 9.8 6.3
+text 1235 2421 b4b4b4ff "#000000"
+shape 1374.5 2418.5 38.3 21
+rect 1374 2418 19 22 fill 0000008a stroke 0 00000000
+rect 1393 2418 19 22 fill 000000ff stroke 0 00000000
+rect 1373 2417 40 24 fill 00000000 stroke 1 1e2024ff
+text 1201 2447 e6e7eaff "Selected Border Color"
+rect 1201 2471 18 18 fill 0000008a stroke 1 2a2c31ff
+rect 1227 2468 138 24 fill 1e2024ff stroke 1 333c43ff
+shape 1345.1 2476.9 9.8 6.3
+text 1235 2472 b4b4b4ff "#000000"
+shape 1374.5 2469.5 38.3 21
+rect 1374 2469 19 22 fill 0000008a stroke 0 00000000
+rect 1393 2469 19 22 fill 000000ff stroke 0 00000000
+rect 1373 2468 40 24 fill 00000000 stroke 1 1e2024ff
+text 1201 2498 e6e7eaff "Check Color"
+rect 1201 2522 18 18 fill 0000008a stroke 1 2a2c31ff
+rect 1227 2519 138 24 fill 1e2024ff stroke 1 333c43ff
+shape 1345.1 2527.9 9.8 6.3
+text 1235 2523 b4b4b4ff "#000000"
+shape 1374.5 2520.5 38.3 21
+rect 1374 2520 19 22 fill 0000008a stroke 0 00000000
+rect 1393 2520 19 22 fill 000000ff stroke 0 00000000
+rect 1373 2519 40 24 fill 00000000 stroke 1 1e2024ff
+line 1189 2554.5 1489 2554.5 1 21252aff
 line 1182 45 1182 8972 0 00000000
 rect 1138.6 4167.4 6.7 150.5 fill 323232ff stroke 0 00000000
 circle 1151 67 18 17181cff

@@ -30,7 +30,7 @@ rect 1201 165 276 32 fill 121415ff stroke 1 2e333aff
 text 1215 174 969aa1ff "\u{e151}"
 text 1236 172.5 8a8b8c99 "Search properties..."
 text 1236 172.5 e6e7eaff ""
-rect 1201 198 276 1612 fill 00000000 stroke 0 00000000
+rect 1201 198 276 1610 fill 00000000 stroke 0 00000000
 text 1201 216 e6e7eaff "Visibility"
 text 1461.5 216.5 969aa1ff "\u{e06d}"
 text 1201 246 969aa1ff "Conditional"
@@ -123,44 +123,44 @@ text 1240 910 7b7d80ff "Add Animated Alignment"
 line 1189 943.5 1489 943.5 1 21252aff
 text 1201 962 e6e7eaff "Value Key"
 text 1461.5 962.5 969aa1ff "\u{e06f}"
-line 1189 997.5 1489 997.5 1 21252aff
-text 1201 1016 e6e7eaff "Wrap Properties"
-text 1461.5 1016.5 969aa1ff "\u{e06d}"
-text 1201 1046 919aa4ff "Spacing"
-text 1254.4 1047.5 dd976dff "\u{e986}"
-text 1345 1046 919aa4ff "Run Spacing"
-text 1425.4 1047.5 dd976dff "\u{e986}"
-rect 1201 1069 132 32 fill 00000000 stroke 1 2e333aff
-text 1212 1076 f3f5f7ff "12.5"
-rect 1345 1069 132 32 fill 00000000 stroke 1 2e333aff
-text 1356 1076 f3f5f7ff "4.0"
-text 1201 1109 919aa4ff "Direction"
-rect 1201 1131 276 32 fill 121315ff stroke 1 2e333aff
-text 1212 1138 f3f5f7ff "Vertical"
-text 1455.5 1140 919aa4ff "\u{e06d}"
-text 1201 1172 919aa4ff "Alignment"
-rect 1201 1194 276 32 fill 121315ff stroke 1 2e333aff
-text 1212 1201 f3f5f7ff "Space Between"
-text 1455.5 1203 919aa4ff "\u{e06d}"
-text 1201 1235 919aa4ff "Run Alignment"
-rect 1201 1257 276 32 fill 121315ff stroke 1 2e333aff
-text 1212 1264 f3f5f7ff "Center"
-text 1455.5 1266 919aa4ff "\u{e06d}"
-text 1201 1298 919aa4ff "Cross Axis Alignment"
-rect 1201 1320 276 32 fill 121315ff stroke 1 2e333aff
-text 1212 1327 f3f5f7ff "End"
-text 1455.5 1329 919aa4ff "\u{e06d}"
-text 1201 1361 919aa4ff "Vertical Direction"
-rect 1201 1383 276 32 fill 121315ff stroke 1 2e333aff
-text 1212 1390 f3f5f7ff "Up"
-text 1455.5 1392 919aa4ff "\u{e06d}"
-text 1201 1424 919aa4ff "Clip Behavior"
-rect 1201 1446 276 32 fill 121315ff stroke 1 2e333aff
-text 1212 1453 f3f5f7ff "Clip content"
-text 1455.5 1455 919aa4ff "\u{e06d}"
-line 1189 1487.5 1489 1487.5 1 21252aff
-text 1201 1506 e6e7eaff "Additional Flutter Properties"
-text 1461.5 1506.5 969aa1ff "\u{e06f}"
+line 1189 996.5 1489 996.5 1 21252aff
+text 1201 1015 e6e7eaff "Wrap Properties"
+text 1461.5 1015.5 969aa1ff "\u{e06d}"
+text 1201 1045 919aa4ff "Spacing"
+text 1254.4 1046.5 dd976dff "\u{e986}"
+text 1345 1045 919aa4ff "Run Spacing"
+text 1425.4 1046.5 dd976dff "\u{e986}"
+rect 1201 1068 132 32 fill 00000000 stroke 1 2e333aff
+text 1212 1075 f3f5f7ff "12.5"
+rect 1345 1068 132 32 fill 00000000 stroke 1 2e333aff
+text 1356 1075 f3f5f7ff "4.0"
+text 1201 1108 919aa4ff "Direction"
+rect 1201 1130 276 32 fill 121315ff stroke 1 2e333aff
+text 1212 1137 f3f5f7ff "Vertical"
+text 1455.5 1139 919aa4ff "\u{e06d}"
+text 1201 1171 919aa4ff "Alignment"
+rect 1201 1193 276 32 fill 121315ff stroke 1 2e333aff
+text 1212 1200 f3f5f7ff "Space Between"
+text 1455.5 1202 919aa4ff "\u{e06d}"
+text 1201 1234 919aa4ff "Run Alignment"
+rect 1201 1256 276 32 fill 121315ff stroke 1 2e333aff
+text 1212 1263 f3f5f7ff "Center"
+text 1455.5 1265 919aa4ff "\u{e06d}"
+text 1201 1297 919aa4ff "Cross Axis Alignment"
+rect 1201 1319 276 32 fill 121315ff stroke 1 2e333aff
+text 1212 1326 f3f5f7ff "End"
+text 1455.5 1328 919aa4ff "\u{e06d}"
+text 1201 1360 919aa4ff "Vertical Direction"
+rect 1201 1382 276 32 fill 121315ff stroke 1 2e333aff
+text 1212 1389 f3f5f7ff "Up"
+text 1455.5 1391 919aa4ff "\u{e06d}"
+text 1201 1423 919aa4ff "Clip Behavior"
+rect 1201 1445 276 32 fill 121315ff stroke 1 2e333aff
+text 1212 1452 f3f5f7ff "Clip content"
+text 1455.5 1454 919aa4ff "\u{e06d}"
+line 1189 1486.5 1489 1486.5 1 21252aff
+text 1201 1505 e6e7eaff "Additional Flutter Properties"
+text 1461.5 1505.5 969aa1ff "\u{e06f}"
 line 1182 45 1182 8972 0 00000000
 rect 1138.6 4167.4 6.7 150.5 fill 323232ff stroke 0 00000000
 circle 1151 67 18 17181cff

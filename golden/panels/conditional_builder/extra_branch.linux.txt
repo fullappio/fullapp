@@ -29,7 +29,7 @@ rect 1201 165 276 32 fill 121415ff stroke 1 2e333aff
 text 1215 174 969aa1ff "\u{e151}"
 text 1236 172.5 8a8b8c99 "Search properties..."
 text 1236 172.5 e6e7eaff ""
-rect 1201 198 276 1414 fill 00000000 stroke 0 00000000
+rect 1201 198 276 1419 fill 00000000 stroke 0 00000000
 text 1201 216 e6e7eaff "Visibility"
 text 1461.5 216.5 969aa1ff "\u{e06d}"
 text 1201 246 969aa1ff "Conditional"
@@ -122,38 +122,39 @@ text 1240 910 7b7d80ff "Add Animated Alignment"
 line 1189 943.5 1489 943.5 1 21252aff
 text 1201 962 e6e7eaff "Value Key"
 text 1461.5 962.5 969aa1ff "\u{e06f}"
-line 1189 997.5 1489 997.5 1 21252aff
-text 1201 1016 e6e7eaff "Conditional Builder Properties"
-text 1461.5 1016.5 969aa1ff "\u{e06d}"
-text 1201 1046 969aa1ff "First Condition"
-rect 1201 1062 48 32 fill 23272eff stroke 1 2e333aff
-text 1220.3 1071.5 9aa0a6ff "IF"
-rect 1261 1062 183 32 fill 00000000 stroke 1 2e333aff
-text 1273 1070 ff5963ff "Unset"
-text 1459 1088 969aa1ff "\u{e115}"
-rect 1201 1102 48 32 fill 1f223aff stroke 1 2e333aff
-text 1209.9 1111.5 5b4df5ff "THEN"
-rect 1261 1102 183 32 fill 00000000 stroke 1 2e333aff
-text 1273 1110 ff5963ff "Empty"
-text 1414 1110 969aa1ff "\u{e1f9}"
-line 1225 1094 1225 1102 1 3a3f45ff
-text 1285 1142 c4c8cdff "Show in UI Builder"
-rect 1261 1142 16 16 fill 4b39efff stroke 0 00000000
-text 1263 1143.5 ffffffff "\u{e06c}"
-line 1225 1134 1225 1182 1 3a3f45ff
-line 1201 1191 1477 1191 1 2a2e34ff
-circle 1225 1191 9 16181bff
-text 1217 1183 e6e7eaff "\u{e13d}"
-rect 1201 1218 48 32 fill 23272eff stroke 1 2e333aff
-text 1211.7 1227.5 9aa0a6ff "ELSE"
-rect 1261 1218 216 32 fill 00000000 stroke 1 2e333aff
-text 1273 1226 e6e7eaff "Text"
-text 1447 1226 969aa1ff "\u{e1f9}"
-text 1285 1258 c4c8cdff "Show in UI Builder"
-rect 1261 1258 16 16 fill 00000000 stroke 1 5a6068ff
-line 1189 1289.5 1489 1289.5 1 21252aff
-text 1201 1308 e6e7eaff "Additional Flutter Properties"
-text 1461.5 1308.5 969aa1ff "\u{e06f}"
+line 1189 996.5 1489 996.5 1 21252aff
+text 1201 1015 e6e7eaff "Conditional Builder Properties"
+text 1201 1044 969aa1ff "First Condition"
+rect 1201 1067 48 32 fill 23272eff stroke 1 2e333aff
+text 1220.3 1076.5 9aa0a6ff "IF"
+rect 1261 1067 183 32 fill 00000000 stroke 1 2e333aff
+text 1273 1075 ff5963ff "Unset"
+text 1459 1093 969aa1ff "\u{e115}"
+rect 1201 1105 48 32 fill 23272eff stroke 1 2e333aff
+text 1209.9 1114.5 4b39efff "THEN"
+rect 1261 1105 183 32 fill 00000000 stroke 1 2e333aff
+text 1273 1113 ff5963ff "Empty"
+text 1414 1113 969aa1ff "\u{e1f9}"
+line 1225 1099 1225 1105 1 1e2226ff
+text 1285 1145 c4c8cdff "Show in UI Builder"
+rect 1261 1145 16 16 fill 4b39efff stroke 0 00000000
+text 1263 1146.5 ffffffff "\u{e06c}"
+line 1225 1137 1225 1195 1 1e2226ff
+line 1201 1195 1477 1195 1 2a2e34ff
+line 1224.5 1195 1224.5 1221 1 1e2226ff
+circle 1224.5 1195 13.5 16181bff
+line 1218.5 1195 1230.5 1195 2 e6e7eaff
+line 1224.5 1189 1224.5 1201 2 e6e7eaff
+rect 1201 1221 48 32 fill 23272eff stroke 1 2e333aff
+text 1211.7 1230.5 9aa0a6ff "ELSE"
+rect 1261 1221 216 32 fill 00000000 stroke 1 2e333aff
+text 1273 1229 e6e7eaff "Text"
+text 1447 1229 969aa1ff "\u{e1f9}"
+text 1285 1261 c4c8cdff "Show in UI Builder"
+rect 1261 1261 16 16 fill 00000000 stroke 1 5a6068ff
+line 1189 1295.5 1489 1295.5 1 21252aff
+text 1201 1314 e6e7eaff "Additional Flutter Properties"
+text 1461.5 1314.5 969aa1ff "\u{e06f}"
 line 1182 45 1182 8972 0 00000000
 rect 1138.6 4167.4 6.7 150.5 fill 323232ff stroke 0 00000000
 circle 1151 67 18 17181cff

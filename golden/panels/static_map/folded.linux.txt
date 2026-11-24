@@ -29,7 +29,7 @@ rect 1201 165 276 32 fill 121415ff stroke 1 2e333aff
 text 1215 174 969aa1ff "\u{e151}"
 text 1236 172.5 8a8b8c99 "Search properties..."
 text 1236 172.5 e6e7eaff ""
-rect 1201 198 276 1551 fill 00000000 stroke 0 00000000
+rect 1201 198 276 1549 fill 00000000 stroke 0 00000000
 text 1201 216 e6e7eaff "Visibility"
 text 1461.5 216.5 969aa1ff "\u{e06d}"
 text 1201 246 969aa1ff "Conditional"
@@ -122,50 +122,50 @@ text 1240 910 7b7d80ff "Add Animated Alignment"
 line 1189 943.5 1489 943.5 1 21252aff
 text 1201 962 e6e7eaff "Value Key"
 text 1461.5 962.5 969aa1ff "\u{e06f}"
-line 1189 997.5 1489 997.5 1 21252aff
-text 1201 1016 e6e7eaff "Static Map"
-text 1461.5 1016.5 969aa1ff "\u{e06d}"
-text 1201 1046 919aa4ff "Mapbox API Key"
-text 1306.8 1047 dd976dff "\u{e986}"
-rect 1201 1068 276 32 fill 00000000 stroke 1 2e333aff
-text 1211 1076 8a8b8c99 "Get it from mapbox.com"
-text 1211 1076 f3f5f7ff ""
-text 1201 1109 919aa4ff "Location (Lat, Lng)"
-text 1321.2 1110 dd976dff "\u{e986}"
-rect 1201 1131 132 32 fill 00000000 stroke 1 2e333aff
-text 1211 1139 f3f5f7ff "9.341465"
-rect 1345 1131 132 32 fill 00000000 stroke 1 2e333aff
-text 1355 1139 f3f5f7ff "-79.891704"
-text 1201 1172 919aa4ff "Map Style"
-rect 1201 1194 276 32 fill 111315ff stroke 1 2e333aff
-text 1211 1201 f3f5f7ff "Light"
-text 1455 1203 919aa4ff "\u{e06d}"
-text 1201 1235 919aa4ff "Map Zoom"
-text 1271.8 1236 dd976dff "\u{e986}"
-rect 1201 1257 60 32 fill 00000000 stroke 1 2e333aff
-text 1225.1 1265 f3f5f7ff "12"
-text 1296 1235 919aa4ff "Map Tilt"
-text 1351.2 1236 dd976dff "\u{e986}"
-rect 1296 1257 60 32 fill 00000000 stroke 1 2e333aff
-text 1322.9 1265 f3f5f7ff "0"
-text 1376 1235 919aa4ff "Map Rotation"
-text 1463.1 1236 dd976dff "\u{e986}"
-rect 1376 1257 60 32 fill 00000000 stroke 1 2e333aff
-text 1402.9 1265 f3f5f7ff "0"
-text 1201 1298 919aa4ff "Map Marker Color"
-text 1316.3 1299 dd976dff "\u{e986}"
-rect 1201 1320 160 30 fill 00000000 stroke 1 252a30ff
-rect 1210.5 1327.5 15 15 fill 00000000 stroke 1 2a2c31ff
-text 1234 1327 969aa1ff "Unset"
-text 1201 1361 919aa4ff "Map Marker URL"
-text 1308.8 1362 dd976dff "\u{e986}"
-rect 1201 1383 276 32 fill 00000000 stroke 1 2e333aff
-text 1211 1391 8a8b8c99 "Marker will not be resized from URL"
-text 1211 1391 f3f5f7ff ""
-line 1189 1425.5 1489 1425.5 1 21252aff
-text 1201 1444 e6e7eaff "Static Map Image"
-text 1461.5 1444.5 969aa1ff "\u{e06f}"
-line 1189 1479.5 1489 1479.5 1 21252aff
+line 1189 996.5 1489 996.5 1 21252aff
+text 1201 1015 e6e7eaff "Static Map"
+text 1461.5 1015.5 969aa1ff "\u{e06d}"
+text 1201 1045 919aa4ff "Mapbox API Key"
+text 1306.8 1046 dd976dff "\u{e986}"
+rect 1201 1067 276 32 fill 00000000 stroke 1 2e333aff
+text 1211 1075 8a8b8c99 "Get it from mapbox.com"
+text 1211 1075 f3f5f7ff ""
+text 1201 1108 919aa4ff "Location (Lat, Lng)"
+text 1321.2 1109 dd976dff "\u{e986}"
+rect 1201 1130 132 32 fill 00000000 stroke 1 2e333aff
+text 1211 1138 f3f5f7ff "9.341465"
+rect 1345 1130 132 32 fill 00000000 stroke 1 2e333aff
+text 1355 1138 f3f5f7ff "-79.891704"
+text 1201 1171 919aa4ff "Map Style"
+rect 1201 1193 276 32 fill 111315ff stroke 1 2e333aff
+text 1211 1200 f3f5f7ff "Light"
+text 1455 1202 919aa4ff "\u{e06d}"
+text 1201 1234 919aa4ff "Map Zoom"
+text 1271.8 1235 dd976dff "\u{e986}"
+rect 1201 1256 60 32 fill 00000000 stroke 1 2e333aff
+text 1225.1 1264 f3f5f7ff "12"
+text 1296 1234 919aa4ff "Map Tilt"
+text 1351.2 1235 dd976dff "\u{e986}"
+rect 1296 1256 60 32 fill 00000000 stroke 1 2e333aff
+text 1322.9 1264 f3f5f7ff "0"
+text 1376 1234 919aa4ff "Map Rotation"
+text 1463.1 1235 dd976dff "\u{e986}"
+rect 1376 1256 60 32 fill 00000000 stroke 1 2e333aff
+text 1402.9 1264 f3f5f7ff "0"
+text 1201 1297 919aa4ff "Map Marker Color"
+text 1316.3 1298 dd976dff "\u{e986}"
+rect 1201 1319 160 30 fill 00000000 stroke 1 252a30ff
+rect 1210.5 1326.5 15 15 fill 00000000 stroke 1 2a2c31ff
+text 1234 1326 969aa1ff "Unset"
+text 1201 1360 919aa4ff "Map Marker URL"
+text 1308.8 1361 dd976dff "\u{e986}"
+rect 1201 1382 276 32 fill 00000000 stroke 1 2e333aff
+text 1211 1390 8a8b8c99 "Marker will not be resized from URL"
+text 1211 1390 f3f5f7ff ""
+line 1189 1424.5 1489 1424.5 1 21252aff
+text 1201 1443 e6e7eaff "Static Map Image"
+text 1461.5 1443.5 969aa1ff "\u{e06f}"
+line 1189 1477.5 1489 1477.5 1 21252aff
 line 1182 45 1182 8972 0 00000000
 rect 1138.6 4167.4 6.7 150.5 fill 323232ff stroke 0 00000000
 circle 1151 67 18 17181cff

@@ -5024,7 +5024,7 @@ mod tests {
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.open_project(p, None);
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
-        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| not_chart_data(message)).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
         "2 Navigate action for ChartOne set to page that doesn't exist. Some(9901)",
         "1 Visibility uses an unknown variable \"missing\" Some(9901)",
@@ -5185,8 +5185,7 @@ mod tests {
         // settings pages' own Issues (Mux's tokens and deployment) with the integrations (crate::integrations).
         let pages: Vec<String> = crate::integrations::issues(&app.project).into_iter().map(|(_, m)| m).collect();
         // GenUI Chat's own configuration issue (Firebase AI Logic, 64-genui-chat/14) is the widget's check.
-        let not_genui = |message: &str| !message.starts_with("Layout: ") && !message.starts_with("GenUI Chat Configuration: Firebase");
-        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| not_genui(message) && !pages.contains(message)).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ") && !pages.contains(message)).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
         "2 Navigate action for MuxBroadcastOne set to page that doesn't exist. Some(9901)",
         "2 Navigate action for AdBannerOne set to page that doesn't exist. Some(9902)",

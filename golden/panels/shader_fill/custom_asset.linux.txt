@@ -29,7 +29,7 @@ rect 1201 165 276 32 fill 121415ff stroke 1 2e333aff
 text 1215 174 969aa1ff "\u{e151}"
 text 1236 172.5 8a8b8c99 "Search properties..."
 text 1236 172.5 e6e7eaff ""
-rect 1201 198 276 1675 fill 00000000 stroke 0 00000000
+rect 1201 198 276 1673 fill 00000000 stroke 0 00000000
 text 1201 216 e6e7eaff "Visibility"
 text 1461.5 216.5 969aa1ff "\u{e06d}"
 text 1201 246 969aa1ff "Conditional"
@@ -122,54 +122,54 @@ text 1240 910 7b7d80ff "Add Animated Alignment"
 line 1189 943.5 1489 943.5 1 21252aff
 text 1201 962 e6e7eaff "Value Key"
 text 1461.5 962.5 969aa1ff "\u{e06f}"
-line 1189 997.5 1489 997.5 1 21252aff
-text 1201 1016 e6e7eaff "Shader Fill"
-text 1461.5 1016.5 969aa1ff "\u{e06d}"
-text 1201 1046 919aa4ff "Width"
-rect 1427 1043 50 20 fill 23272eff stroke 0 00000000
-rect 1429 1045 24 16 fill 16181bff stroke 0 00000000
-text 1434.4 1047 f3f5f7ff "PX"
-text 1460.7 1047 919aa4ff "%"
-rect 1201 1069 276 32 fill 00000000 stroke 1 2e333aff
-text 1211 1077 f3f5f7ff "200.0"
-text 1456 1078 919aa4ff "\u{e1e7}"
-text 1201 1110 919aa4ff "Height"
-rect 1427 1107 50 20 fill 23272eff stroke 0 00000000
-rect 1429 1109 24 16 fill 16181bff stroke 0 00000000
-text 1434.4 1111 f3f5f7ff "PX"
-text 1460.7 1111 919aa4ff "%"
-rect 1201 1133 276 32 fill 00000000 stroke 1 2e333aff
-text 1211 1141 f3f5f7ff "200.0"
-text 1456 1142 919aa4ff "\u{e1e7}"
-text 1201 1174 919aa4ff "Shader Mode"
-rect 1201 1196 276 32 fill 111315ff stroke 1 2e333aff
-text 1211 1203 f3f5f7ff "Custom"
-text 1455 1205 919aa4ff "\u{e06d}"
-text 1201 1237 919aa4ff "Shader Asset"
-rect 1201 1259 276 32 fill 111315ff stroke 1 2e333aff
-text 1211 1267 f3f5f7ff "glow.frag"
-text 1201 1300 919aa4ff "Uniform 1"
-rect 1210 1336 152 3 fill 2e333aff stroke 0 00000000
-rect 1210 1336 22.8 3 fill 4136e6ff stroke 0 00000000
-circle 1232.8 1337.5 7 ffffffff
-rect 1381 1322 96 32 fill 00000000 stroke 1 2e333aff
-text 1391 1330 f3f5f7ff "1.5"
-rect 1201 1366 120 32 fill 00000000 stroke 1 2e333aff
-text 1216.3 1374 f3f5f7ff "+ Add Uniform"
-text 1201 1414 f3f5f7ff "Implicit Animated"
-rect 1425 1412.5 30 18 fill 2e333aff stroke 0 00000000
-circle 1434 1421.5 7 ffffffff
-text 1461.5 1414.5 919aa4ff "\u{e06f}"
-text 1201 1447 919aa4ff "Time Animation Behavior"
-rect 1201 1469 276 32 fill 111315ff stroke 1 2e333aff
-text 1211 1476 f3f5f7ff "Continuous"
-text 1455 1478 919aa4ff "\u{e06d}"
-text 1201 1517 919aa4ff "Cache"
-rect 1447 1515.5 30 18 fill 4136e6ff stroke 0 00000000
-circle 1468 1524.5 7 ffffffff
-line 1189 1550.5 1489 1550.5 1 21252aff
-text 1201 1569 e6e7eaff "Additional Flutter Properties"
-text 1461.5 1569.5 969aa1ff "\u{e06f}"
+line 1189 996.5 1489 996.5 1 21252aff
+text 1201 1015 e6e7eaff "Shader Fill"
+text 1461.5 1015.5 969aa1ff "\u{e06d}"
+text 1201 1045 919aa4ff "Width"
+rect 1427 1042 50 20 fill 23272eff stroke 0 00000000
+rect 1429 1044 24 16 fill 16181bff stroke 0 00000000
+text 1434.4 1046 f3f5f7ff "PX"
+text 1460.7 1046 919aa4ff "%"
+rect 1201 1068 276 32 fill 00000000 stroke 1 2e333aff
+text 1211 1076 f3f5f7ff "200.0"
+text 1456 1077 919aa4ff "\u{e1e7}"
+text 1201 1109 919aa4ff "Height"
+rect 1427 1106 50 20 fill 23272eff stroke 0 00000000
+rect 1429 1108 24 16 fill 16181bff stroke 0 00000000
+text 1434.4 1110 f3f5f7ff "PX"
+text 1460.7 1110 919aa4ff "%"
+rect 1201 1132 276 32 fill 00000000 stroke 1 2e333aff
+text 1211 1140 f3f5f7ff "200.0"
+text 1456 1141 919aa4ff "\u{e1e7}"
+text 1201 1173 919aa4ff "Shader Mode"
+rect 1201 1195 276 32 fill 111315ff stroke 1 2e333aff
+text 1211 1202 f3f5f7ff "Custom"
+text 1455 1204 919aa4ff "\u{e06d}"
+text 1201 1236 919aa4ff "Shader Asset"
+rect 1201 1258 276 32 fill 111315ff stroke 1 2e333aff
+text 1211 1266 f3f5f7ff "glow.frag"
+text 1201 1299 919aa4ff "Uniform 1"
+rect 1210 1335 152 3 fill 2e333aff stroke 0 00000000
+rect 1210 1335 22.8 3 fill 4136e6ff stroke 0 00000000
+circle 1232.8 1336.5 7 ffffffff
+rect 1381 1321 96 32 fill 00000000 stroke 1 2e333aff
+text 1391 1329 f3f5f7ff "1.5"
+rect 1201 1365 120 32 fill 00000000 stroke 1 2e333aff
+text 1216.3 1373 f3f5f7ff "+ Add Uniform"
+text 1201 1413 f3f5f7ff "Implicit Animated"
+rect 1425 1411.5 30 18 fill 2e333aff stroke 0 00000000
+circle 1434 1420.5 7 ffffffff
+text 1461.5 1413.5 919aa4ff "\u{e06f}"
+text 1201 1446 919aa4ff "Time Animation Behavior"
+rect 1201 1468 276 32 fill 111315ff stroke 1 2e333aff
+text 1211 1475 f3f5f7ff "Continuous"
+text 1455 1477 919aa4ff "\u{e06d}"
+text 1201 1516 919aa4ff "Cache"
+rect 1447 1514.5 30 18 fill 4136e6ff stroke 0 00000000
+circle 1468 1523.5 7 ffffffff
+line 1189 1549.5 1489 1549.5 1 21252aff
+text 1201 1568 e6e7eaff "Additional Flutter Properties"
+text 1461.5 1568.5 969aa1ff "\u{e06f}"
 line 1182 45 1182 8972 0 00000000
 rect 1138.6 4167.4 6.7 150.5 fill 323232ff stroke 0 00000000
 circle 1151 67 18 17181cff

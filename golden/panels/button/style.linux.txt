@@ -30,7 +30,7 @@ rect 1201 165 276 32 fill 121415ff stroke 1 2e333aff
 text 1215 174 969aa1ff "\u{e151}"
 text 1236 172.5 8a8b8c99 "Search properties..."
 text 1236 172.5 e6e7eaff ""
-rect 1201 198 276 2718 fill 00000000 stroke 0 00000000
+rect 1201 198 276 2729 fill 00000000 stroke 0 00000000
 text 1201 210 e6e7eaff "Widget Styling"
 rect 1201 240 276 32 fill 00000000 stroke 1 21252aff
 text 1279 248 e6e7eaff "Theme Style Unset"
@@ -127,184 +127,184 @@ text 1240 994 7b7d80ff "Add Animated Alignment"
 line 1189 1027.5 1489 1027.5 1 21252aff
 text 1201 1046 e6e7eaff "Value Key"
 text 1461.5 1046.5 969aa1ff "\u{e06f}"
-line 1189 1081.5 1489 1081.5 1 21252aff
-text 1201 1100 e6e7eaff "Button Text"
-text 1461.5 1100.5 969aa1ff "\u{e06d}"
-text 1201 1129 919aa4ff "Text"
-text 1234.2 1129.5 dd976dff "\u{e986}"
-rect 1201 1151 276 32 fill 00000000 stroke 1 2e333aff
-text 1211 1159 f3f5f7ff "Button"
-text 1201 1192 919aa4ff "Theme Text Style"
-rect 1201 1214 276 32 fill 00000000 stroke 1 2e333aff
-rect 1212 1224 12 12 fill 14181bff stroke 1 2e333aff
-text 1231 1222 f3f5f7ff "Title Small"
-text 1346.5 1222.5 919aa4ff "Semi Bold, 16.0px"
-text 1454.5 1223.5 919aa4ff "\u{e06d}"
-text 1201 1255 919aa4ff "Font Family"
-rect 1201 1277 276 32 fill 00000000 stroke 1 2e333aff
-text 1212 1285 f3f5f7ff "Primary Family"
-text 1454.5 1286.5 919aa4ff "\u{e06d}"
-text 1201 1319 919aa4ff "Font Weight"
-text 1369 1320 919aa4ff "Styling"
-rect 1201 1341 154 32 fill 121415ff stroke 1 2e333aff
-text 1211 1349 f3f5f7ff "600 - Semi Bold"
-text 1332.5 1350.5 919aa4ff "\u{e06d}"
-rect 1369 1341 108 32 fill 1b1e22ff stroke 0 00000000
-text 1379.5 1349.5 919aa4ff "\u{e0fb}"
-text 1415.5 1349.5 919aa4ff "\u{e19a}"
-text 1451.5 1349.5 919aa4ff "\u{e177}"
-text 1201 1383 919aa4ff "Font Size"
-text 1263.1 1383.5 dd976dff "\u{e986}"
-text 1345 1383 919aa4ff "Text Color"
-text 1414.3 1383.5 dd976dff "\u{e986}"
-rect 1201 1405 132 32 fill 00000000 stroke 1 2e333aff
-text 1211 1413 f3f5f7ff "16.0"
-rect 1345 1405 132 32 fill 00000000 stroke 1 2e333aff
-rect 1354.5 1413.5 15 15 fill ffffffff stroke 1 3a3f45ff
-text 1378 1413 f3f5f7ff "White"
-text 1201 1450 919aa4ff "Line Height"
-text 1276.2 1450.5 dd976dff "\u{e986}"
-text 1345 1450 919aa4ff "Letter Spacing"
-text 1440.4 1450.5 dd976dff "\u{e986}"
-rect 1201 1472 132 32 fill 00000000 stroke 1 2e333aff
-text 1211 1480 f3f5f7ff ""
-rect 1345 1472 132 32 fill 00000000 stroke 1 2e333aff
-text 1355 1480 f3f5f7ff ""
-text 1201 1528 f3f5f7ff "Shadows"
-rect 1201 1556 133 32 fill 00000000 stroke 1 2e333aff
-text 1217.2 1565 f3f5f7ff "\u{e13d}"
-text 1238.7 1564 f3f5f7ff "Add Shadow"
-text 1201 1597 919aa4ff "Text Overflow Replacement"
-rect 1201 1619 276 32 fill 121415ff stroke 1 2e333aff
-text 1211 1627 f3f5f7ff "Unspecified"
-text 1454.5 1628.5 919aa4ff "\u{e06d}"
-line 1189 1661.5 1489 1661.5 1 21252aff
-text 1201 1680 e6e7eaff "Button Default Style"
-text 1461.5 1680.5 969aa1ff "\u{e06d}"
-text 1201 1710 919aa4ff "Width"
-text 1242.2 1711 dd976dff "\u{e986}"
-rect 1283 1707 50 20 fill 23272eff stroke 0 00000000
-rect 1285 1709 24 16 fill 16181bff stroke 0 00000000
-text 1290.4 1711 f3f5f7ff "PX"
-text 1316.7 1711 919aa4ff "%"
-rect 1201 1733 132 32 fill 00000000 stroke 1 2e333aff
-text 1211 1741 f3f5f7ff ""
-text 1312 1742 919aa4ff "\u{e1e7}"
-text 1345 1710 919aa4ff "Height"
-text 1391.2 1711 dd976dff "\u{e986}"
-rect 1427 1707 50 20 fill 23272eff stroke 0 00000000
-rect 1429 1709 24 16 fill 16181bff stroke 0 00000000
-text 1434.4 1711 f3f5f7ff "PX"
-text 1460.7 1711 919aa4ff "%"
-rect 1345 1733 132 32 fill 00000000 stroke 1 2e333aff
-text 1355 1741 f3f5f7ff "40.0"
-text 1456 1742 919aa4ff "\u{e1e7}"
-text 1201 1774 919aa4ff "Fill Color"
-text 1259.3 1775 dd976dff "\u{e986}"
-text 1345 1774 919aa4ff "Elevation"
-text 1406.1 1775 dd976dff "\u{e986}"
-rect 1201 1796 132 32 fill 00000000 stroke 1 2e333aff
-rect 1210.5 1804.5 15 15 fill 112233ff stroke 1 3a3f45ff
-text 1234 1804 f3f5f7ff "#112233"
-text 1311.5 1805 919aa4ff "\u{e1b2}"
-rect 1345 1796 132 32 fill 00000000 stroke 1 2e333aff
-text 1355 1804 f3f5f7ff "3.0"
-text 1201 1837 919aa4ff "Border Color"
-text 1284.3 1838 dd976dff "\u{e986}"
-text 1345 1837 919aa4ff "Border Width"
-text 1431.2 1838 dd976dff "\u{e986}"
-rect 1201 1859 132 32 fill 00000000 stroke 1 2e333aff
-rect 1210.5 1867.5 15 15 fill 39d2c0ff stroke 1 3a3f45ff
-text 1234 1867 f3f5f7ff "Secondary"
-text 1311.5 1868 919aa4ff "\u{e1b2}"
-rect 1345 1859 132 32 fill 00000000 stroke 1 2e333aff
-text 1355 1867 f3f5f7ff "2.0"
-text 1201 1902 919aa4ff "Border Radius"
-text 1395 1903 919aa4ff "\u{e09e}"
-text 1425 1903 919aa4ff "\u{e0f3}"
-text 1455 1903 919aa4ff "\u{e148}"
-rect 1312 1899 78 23 fill 1b1e22ff stroke 0 00000000
-text 1325 1903 919aa4ff "\u{e10c}"
-rect 1351 1900 38 21 fill 16181bff stroke 0 00000000
-text 1363 1903 f3f5f7ff "\u{e10b}"
-rect 1210 1940.5 152 3 fill 2e333aff stroke 0 00000000
-rect 1210 1940.5 101.3 3 fill 4136e6ff stroke 0 00000000
-circle 1311.3 1942 7 ffffffff
-rect 1382 1927 95 31 fill 00000000 stroke 1 2e333aff
-text 1392 1934.5 f3f5f7ff "16.0"
-text 1452.5 1935 dd976dff "\u{e986}"
-text 1201 1969 919aa4ff "Button"
-text 1201 1988 919aa4ff "Padding"
-rect 1260 1974 80 24 fill 1b1e22ff stroke 0 00000000
-rect 1262 1976 36 20 fill 16181bff stroke 0 00000000
-text 1272.5 1978.5 e6e7eaff "\u{e9df}"
-text 1312.5 1978.5 969aa1ff "\u{e9dd}"
-text 1454 1979 969aa1ff "\u{e148}"
-text 1424 1979 969aa1ff "\u{e0f3}"
-text 1394 1979 969aa1ff "\u{e09e}"
-rect 1201 2009 276 130 fill 00000000 stroke 1 2e333aff
-line 1333 2014.5 1345 2014.5 1 9099a3ff
-line 1333 2017.5 1345 2017.5 1 565c6299
-line 1333 2130.5 1345 2130.5 1 9099a3ff
-line 1333 2133.5 1345 2133.5 1 565c6299
-line 1206.5 2068 1206.5 2080 1 9099a3ff
-line 1209.5 2068 1209.5 2080 1 565c6299
-line 1468.5 2068 1468.5 2080 1 9099a3ff
-line 1471.5 2068 1471.5 2080 1 565c6299
-text 1334.7 2034 8a8b8c99 "T"
-text 1339 2034 e6e7eaff ""
-text 1229.4 2066 e6e7eaff "16.0"
-text 1423.4 2066 e6e7eaff "16.0"
-text 1334.7 2099 8a8b8c99 "B"
-text 1339 2099 e6e7eaff ""
-text 1201 2155 919aa4ff "Show Loading Indicator"
-text 1351.3 2156 dd976dff "\u{e986}"
-rect 1447 2153.5 30 18 fill 4136e6ff stroke 0 00000000
-circle 1468 2162.5 7 ffffffff
-line 1189 2189.5 1489 2189.5 1 21252aff
-text 1201 2208 e6e7eaff "Button Disable Options"
-rect 1447 2206.5 30 18 fill 2e333aff stroke 0 00000000
-circle 1456 2215.5 7 ffffffff
-line 1189 2241.5 1489 2241.5 1 21252aff
-text 1201 2261 e6e7eaff "Button Hover Style"
-rect 1447 2259.5 30 18 fill 2e333aff stroke 0 00000000
-circle 1456 2268.5 7 ffffffff
-line 1189 2294.5 1489 2294.5 1 21252aff
-text 1201 2313 969aa1ff "Icon Properties"
-text 1301.6 2313.5 dd976dff "\u{e986}"
-text 1461.5 2313.5 969aa1ff "\u{e06d}"
-text 1201 2343 919aa4ff "Icon"
-rect 1201 2368 132 30 fill 00000000 stroke 1 252a30ff
-text 1213 2375 969aa1ff "None"
-text 1201 2412 919aa4ff "Icon Position"
-rect 1201 2434 276 32 fill 111315ff stroke 1 2e333aff
-text 1211 2441 f3f5f7ff "Leading"
-text 1455 2443 919aa4ff "\u{e06d}"
-text 1201 2477 919aa4ff "Icon"
-text 1201 2496 919aa4ff "Padding"
-rect 1260 2482 80 24 fill 1b1e22ff stroke 0 00000000
-rect 1262 2484 36 20 fill 16181bff stroke 0 00000000
-text 1272.5 2486.5 e6e7eaff "\u{e9df}"
-text 1312.5 2486.5 969aa1ff "\u{e9dd}"
-text 1454 2487 969aa1ff "\u{e148}"
-text 1424 2487 969aa1ff "\u{e0f3}"
-rect 1201 2517 276 130 fill 00000000 stroke 1 2e333aff
-line 1333 2522.5 1345 2522.5 1 9099a3ff
-line 1333 2525.5 1345 2525.5 1 565c6299
-line 1333 2638.5 1345 2638.5 1 9099a3ff
-line 1333 2641.5 1345 2641.5 1 565c6299
-line 1206.5 2576 1206.5 2588 1 9099a3ff
-line 1209.5 2576 1209.5 2588 1 565c6299
-line 1468.5 2576 1468.5 2588 1 9099a3ff
-line 1471.5 2576 1471.5 2588 1 565c6299
-text 1334.7 2542 8a8b8c99 "T"
-text 1339 2542 e6e7eaff ""
-text 1238.3 2574 8a8b8c99 "L"
-text 1242 2574 e6e7eaff ""
-text 1431.7 2574 8a8b8c99 "R"
-text 1436 2574 e6e7eaff ""
-text 1334.7 2607 8a8b8c99 "B"
-text 1339 2607 e6e7eaff ""
+line 1189 1080.5 1489 1080.5 1 21252aff
+text 1201 1099 e6e7eaff "Button Text"
+text 1461.5 1099.5 969aa1ff "\u{e06d}"
+text 1201 1128 919aa4ff "Text"
+text 1234.2 1128.5 dd976dff "\u{e986}"
+rect 1201 1150 276 32 fill 00000000 stroke 1 2e333aff
+text 1211 1158 f3f5f7ff "Button"
+text 1201 1191 919aa4ff "Theme Text Style"
+rect 1201 1213 276 32 fill 00000000 stroke 1 2e333aff
+rect 1212 1223 12 12 fill 14181bff stroke 1 2e333aff
+text 1231 1220 f3f5f7ff "Title Small"
+text 1346.5 1220.5 919aa4ff "Semi Bold, 16.0px"
+text 1454.5 1222.5 919aa4ff "\u{e06d}"
+text 1201 1254 919aa4ff "Font Family"
+rect 1201 1276 276 32 fill 00000000 stroke 1 2e333aff
+text 1212 1283 f3f5f7ff "Primary Family"
+text 1454.5 1285.5 919aa4ff "\u{e06d}"
+text 1201 1318 919aa4ff "Font Weight"
+text 1369 1319 919aa4ff "Styling"
+rect 1201 1340 154 32 fill 121415ff stroke 1 2e333aff
+text 1211 1347 f3f5f7ff "600 - Semi Bold"
+text 1332.5 1349.5 919aa4ff "\u{e06d}"
+rect 1369 1340 108 32 fill 1b1e22ff stroke 0 00000000
+text 1379.5 1348.5 919aa4ff "\u{e0fb}"
+text 1415.5 1348.5 919aa4ff "\u{e19a}"
+text 1451.5 1348.5 919aa4ff "\u{e177}"
+text 1201 1382 919aa4ff "Font Size"
+text 1263.1 1382.5 dd976dff "\u{e986}"
+text 1345 1382 919aa4ff "Text Color"
+text 1414.3 1382.5 dd976dff "\u{e986}"
+rect 1201 1404 132 32 fill 00000000 stroke 1 2e333aff
+text 1211 1412 f3f5f7ff "16.0"
+rect 1345 1404 132 32 fill 00000000 stroke 1 2e333aff
+rect 1354.5 1412.5 15 15 fill ffffffff stroke 1 3a3f45ff
+text 1378 1412 f3f5f7ff "White"
+text 1201 1449 919aa4ff "Line Height"
+text 1276.2 1449.5 dd976dff "\u{e986}"
+text 1345 1449 919aa4ff "Letter Spacing"
+text 1440.4 1449.5 dd976dff "\u{e986}"
+rect 1201 1471 132 32 fill 00000000 stroke 1 2e333aff
+text 1211 1479 f3f5f7ff ""
+rect 1345 1471 132 32 fill 00000000 stroke 1 2e333aff
+text 1355 1479 f3f5f7ff ""
+text 1201 1527 f3f5f7ff "Shadows"
+rect 1201 1555 133 32 fill 00000000 stroke 1 2e333aff
+text 1217.2 1564 f3f5f7ff "\u{e13d}"
+text 1238.7 1563 f3f5f7ff "Add Shadow"
+text 1201 1596 919aa4ff "Text Overflow Replacement"
+rect 1201 1618 276 32 fill 121415ff stroke 1 2e333aff
+text 1211 1625 f3f5f7ff "Unspecified"
+text 1454.5 1627.5 919aa4ff "\u{e06d}"
+line 1189 1660.5 1489 1660.5 1 21252aff
+text 1201 1679 e6e7eaff "Button Default Style"
+text 1461.5 1679.5 969aa1ff "\u{e06d}"
+text 1201 1709 919aa4ff "Width"
+text 1242.2 1710 dd976dff "\u{e986}"
+rect 1283 1706 50 20 fill 23272eff stroke 0 00000000
+rect 1285 1708 24 16 fill 16181bff stroke 0 00000000
+text 1290.4 1710 f3f5f7ff "PX"
+text 1316.7 1710 919aa4ff "%"
+rect 1201 1732 132 32 fill 00000000 stroke 1 2e333aff
+text 1211 1740 f3f5f7ff ""
+text 1312 1741 919aa4ff "\u{e1e7}"
+text 1345 1709 919aa4ff "Height"
+text 1391.2 1710 dd976dff "\u{e986}"
+rect 1427 1706 50 20 fill 23272eff stroke 0 00000000
+rect 1429 1708 24 16 fill 16181bff stroke 0 00000000
+text 1434.4 1710 f3f5f7ff "PX"
+text 1460.7 1710 919aa4ff "%"
+rect 1345 1732 132 32 fill 00000000 stroke 1 2e333aff
+text 1355 1740 f3f5f7ff "40.0"
+text 1456 1741 919aa4ff "\u{e1e7}"
+text 1201 1773 919aa4ff "Fill Color"
+text 1259.3 1774 dd976dff "\u{e986}"
+text 1345 1773 919aa4ff "Elevation"
+text 1406.1 1774 dd976dff "\u{e986}"
+rect 1201 1795 132 32 fill 00000000 stroke 1 2e333aff
+rect 1210.5 1803.5 15 15 fill 112233ff stroke 1 3a3f45ff
+text 1234 1803 f3f5f7ff "#112233"
+text 1311.5 1804 919aa4ff "\u{e1b2}"
+rect 1345 1795 132 32 fill 00000000 stroke 1 2e333aff
+text 1355 1803 f3f5f7ff "3.0"
+text 1201 1836 919aa4ff "Border Color"
+text 1284.3 1837 dd976dff "\u{e986}"
+text 1345 1836 919aa4ff "Border Width"
+text 1431.2 1837 dd976dff "\u{e986}"
+rect 1201 1858 132 32 fill 00000000 stroke 1 2e333aff
+rect 1210.5 1866.5 15 15 fill 39d2c0ff stroke 1 3a3f45ff
+text 1234 1866 f3f5f7ff "Secondary"
+text 1311.5 1867 919aa4ff "\u{e1b2}"
+rect 1345 1858 132 32 fill 00000000 stroke 1 2e333aff
+text 1355 1866 f3f5f7ff "2.0"
+text 1201 1901 919aa4ff "Border Radius"
+text 1383 1902 919aa4ff "\u{e09e}"
+text 1413 1902 919aa4ff "\u{e0f3}"
+text 1443 1902 919aa4ff "\u{e148}"
+rect 1300 1898 78 23 fill 1b1e22ff stroke 0 00000000
+text 1313 1902 919aa4ff "\u{e10c}"
+rect 1339 1899 38 21 fill 16181bff stroke 0 00000000
+text 1351 1902 f3f5f7ff "\u{e10b}"
+rect 1210 1939.5 141 3 fill 2e333aff stroke 0 00000000
+rect 1210 1939.5 94 3 fill 4136e6ff stroke 0 00000000
+circle 1304 1941 7 ffffffff
+rect 1370 1926 95 31 fill 00000000 stroke 1 2e333aff
+text 1380 1933.5 f3f5f7ff "16.0"
+text 1440.5 1934 dd976dff "\u{e986}"
+text 1201 1968 919aa4ff "Button"
+text 1201 1987 919aa4ff "Padding"
+rect 1260 1973 80 24 fill 1b1e22ff stroke 0 00000000
+rect 1262 1975 36 20 fill 16181bff stroke 0 00000000
+text 1272.5 1977.5 e6e7eaff "\u{e9df}"
+text 1312.5 1977.5 969aa1ff "\u{e9dd}"
+text 1454 1978 969aa1ff "\u{e148}"
+text 1424 1978 969aa1ff "\u{e0f3}"
+text 1394 1978 969aa1ff "\u{e09e}"
+rect 1201 2008 276 130 fill 00000000 stroke 1 2e333aff
+line 1333 2013.5 1345 2013.5 1 9099a3ff
+line 1333 2016.5 1345 2016.5 1 565c6299
+line 1333 2129.5 1345 2129.5 1 9099a3ff
+line 1333 2132.5 1345 2132.5 1 565c6299
+line 1206.5 2067 1206.5 2079 1 9099a3ff
+line 1209.5 2067 1209.5 2079 1 565c6299
+line 1468.5 2067 1468.5 2079 1 9099a3ff
+line 1471.5 2067 1471.5 2079 1 565c6299
+text 1334.7 2033 8a8b8c99 "T"
+text 1339 2033 e6e7eaff ""
+text 1229.4 2065 e6e7eaff "16.0"
+text 1423.4 2065 e6e7eaff "16.0"
+text 1334.7 2098 8a8b8c99 "B"
+text 1339 2098 e6e7eaff ""
+text 1201 2154 919aa4ff "Show Loading Indicator"
+text 1351.3 2155 dd976dff "\u{e986}"
+rect 1447 2152.5 30 18 fill 4136e6ff stroke 0 00000000
+circle 1468 2161.5 7 ffffffff
+line 1189 2188.5 1489 2188.5 1 21252aff
+text 1201 2207 e6e7eaff "Button Disable Options"
+rect 1447 2205.5 30 18 fill 2e333aff stroke 0 00000000
+circle 1456 2214.5 7 ffffffff
+line 1189 2240.5 1489 2240.5 1 21252aff
+text 1201 2260 e6e7eaff "Button Hover Style"
+rect 1447 2258.5 30 18 fill 2e333aff stroke 0 00000000
+circle 1456 2267.5 7 ffffffff
+line 1189 2293.5 1489 2293.5 1 21252aff
+text 1201 2312 969aa1ff "Icon Properties"
+text 1301.6 2312.5 dd976dff "\u{e986}"
+text 1461.5 2312.5 969aa1ff "\u{e06d}"
+text 1201 2342 919aa4ff "Icon"
+rect 1201 2367 132 30 fill 00000000 stroke 1 252a30ff
+text 1213 2374 969aa1ff "None"
+text 1201 2411 919aa4ff "Icon Position"
+rect 1201 2433 276 32 fill 111315ff stroke 1 2e333aff
+text 1211 2440 f3f5f7ff "Leading"
+text 1455 2442 919aa4ff "\u{e06d}"
+text 1201 2476 919aa4ff "Icon"
+text 1201 2495 919aa4ff "Padding"
+rect 1260 2481 80 24 fill 1b1e22ff stroke 0 00000000
+rect 1262 2483 36 20 fill 16181bff stroke 0 00000000
+text 1272.5 2485.5 e6e7eaff "\u{e9df}"
+text 1312.5 2485.5 969aa1ff "\u{e9dd}"
+text 1454 2486 969aa1ff "\u{e148}"
+text 1424 2486 969aa1ff "\u{e0f3}"
+rect 1201 2516 276 130 fill 00000000 stroke 1 2e333aff
+line 1333 2521.5 1345 2521.5 1 9099a3ff
+line 1333 2524.5 1345 2524.5 1 565c6299
+line 1333 2637.5 1345 2637.5 1 9099a3ff
+line 1333 2640.5 1345 2640.5 1 565c6299
+line 1206.5 2575 1206.5 2587 1 9099a3ff
+line 1209.5 2575 1209.5 2587 1 565c6299
+line 1468.5 2575 1468.5 2587 1 9099a3ff
+line 1471.5 2575 1471.5 2587 1 565c6299
+text 1334.7 2541 8a8b8c99 "T"
+text 1339 2541 e6e7eaff ""
+text 1238.3 2573 8a8b8c99 "L"
+text 1242 2573 e6e7eaff ""
+text 1431.7 2573 8a8b8c99 "R"
+text 1436 2573 e6e7eaff ""
+text 1334.7 2606 8a8b8c99 "B"
+text 1339 2606 e6e7eaff ""
 line 1182 45 1182 8972 0 00000000
 rect 1138.6 4167.4 6.7 150.5 fill 323232ff stroke 0 00000000
 circle 1151 67 18 17181cff

@@ -29,7 +29,7 @@ rect 1201 165 276 32 fill 121415ff stroke 1 2e333aff
 text 1215 174 969aa1ff "\u{e151}"
 text 1236 172.5 8a8b8c99 "Search properties..."
 text 1236 172.5 e6e7eaff ""
-rect 1201 198 276 1449 fill 00000000 stroke 0 00000000
+rect 1201 198 276 1447 fill 00000000 stroke 0 00000000
 text 1201 216 e6e7eaff "Visibility"
 text 1461.5 216.5 969aa1ff "\u{e06d}"
 text 1201 246 969aa1ff "Conditional"
@@ -122,40 +122,41 @@ text 1240 910 7b7d80ff "Add Animated Alignment"
 line 1189 943.5 1489 943.5 1 21252aff
 text 1201 962 e6e7eaff "Value Key"
 text 1461.5 962.5 969aa1ff "\u{e06f}"
-line 1189 997.5 1489 997.5 1 21252aff
-text 1201 1016 e6e7eaff "Image"
-text 1461.5 1016.5 969aa1ff "\u{e06d}"
-text 1201 1046 919aa4ff "Diameter"
-text 1262.3 1047 dd976dff "\u{e986}"
-rect 1427 1043 50 20 fill 23272eff stroke 0 00000000
-rect 1429 1045 24 16 fill 16181bff stroke 0 00000000
-text 1434.4 1047 f3f5f7ff "PX"
-text 1460.7 1047 919aa4ff "%"
-rect 1201 1069 276 32 fill 00000000 stroke 1 2e333aff
-text 1211 1077 f3f5f7ff "200.0"
-text 1456 1078 919aa4ff "\u{e1e7}"
-text 1201 1110 919aa4ff "Image Type"
-rect 1201 1132 132 32 fill 111315ff stroke 1 2e333aff
-text 1211 1139 f3f5f7ff "Network"
-text 1311 1141 919aa4ff "\u{e06d}"
-text 1345 1110 919aa4ff "Cached"
-rect 1366 1134 30 18 fill 2e333aff stroke 0 00000000
-circle 1375 1143 7 ffffffff
-text 1201 1180 919aa4ff "Show Error Image on Failure"
-text 1379.1 1181 dd976dff "\u{e986}"
-rect 1447 1178.5 30 18 fill 2e333aff stroke 0 00000000
-circle 1456 1187.5 7 ffffffff
-text 1201 1213 919aa4ff "Path"
-text 1234.2 1214 dd976dff "\u{e986}"
-rect 1201 1235 235 40 fill 00000000 stroke 1 2e333aff
-text 1211 1239 f3f5f7ff "https://picsum.photos/seed/1/600"
-text 1453.5 1248 919aa4ff "\u{e151}"
-text 1201 1291 919aa4ff "Make Expandable"
-rect 1447 1289.5 30 18 fill 2e333aff stroke 0 00000000
-circle 1456 1298.5 7 ffffffff
-line 1189 1324.5 1489 1324.5 1 21252aff
-text 1201 1343 e6e7eaff "Additional Flutter Properties"
-text 1461.5 1343.5 969aa1ff "\u{e06f}"
+line 1189 996.5 1489 996.5 1 21252aff
+text 1201 1015 e6e7eaff "Image"
+text 1461.5 1015.5 969aa1ff "\u{e06d}"
+text 1201 1045 919aa4ff "Diameter"
+text 1262.3 1046 dd976dff "\u{e986}"
+rect 1427 1042 50 20 fill 23272eff stroke 0 00000000
+rect 1429 1044 24 16 fill 16181bff stroke 0 00000000
+text 1434.4 1046 f3f5f7ff "PX"
+text 1460.7 1046 919aa4ff "%"
+rect 1201 1068 276 32 fill 00000000 stroke 1 2e333aff
+text 1211 1076 f3f5f7ff "200.0"
+text 1456 1077 919aa4ff "\u{e1e7}"
+text 1201 1109 919aa4ff "Image Type"
+rect 1201 1131 132 32 fill 111315ff stroke 1 2e333aff
+text 1211 1138 f3f5f7ff "Network"
+text 1311 1140 919aa4ff "\u{e06d}"
+text 1345 1109 919aa4ff "Cached"
+rect 1395 1137 30 18 fill 2e333aff stroke 0 00000000
+circle 1404 1146 7 ffffffff
+text 1201 1179 919aa4ff "Show Error Image on Failure"
+text 1379.1 1180 dd976dff "\u{e986}"
+rect 1447 1177.5 30 18 fill 2e333aff stroke 0 00000000
+circle 1456 1186.5 7 ffffffff
+text 1201 1212 919aa4ff "Path"
+text 1234.2 1213 dd976dff "\u{e986}"
+rect 1201 1234 232 40 fill 00000000 stroke 1 2e333aff
+text 1211 1238 f3f5f7ff "https://picsum.photos/seed/1/600"
+rect 1445 1234 32 40 fill 00000000 stroke 1 2e333aff
+text 1453 1246 919aa4ff "\u{e151}"
+text 1201 1290 919aa4ff "Make Expandable"
+rect 1447 1288.5 30 18 fill 2e333aff stroke 0 00000000
+circle 1456 1297.5 7 ffffffff
+line 1189 1323.5 1489 1323.5 1 21252aff
+text 1201 1342 e6e7eaff "Additional Flutter Properties"
+text 1461.5 1342.5 969aa1ff "\u{e06f}"
 line 1182 45 1182 8972 0 00000000
 rect 1138.6 4167.4 6.7 150.5 fill 323232ff stroke 0 00000000
 circle 1151 67 18 17181cff

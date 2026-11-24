@@ -30,7 +30,7 @@ rect 1201 165 276 32 fill 121415ff stroke 1 2e333aff
 text 1215 174 969aa1ff "\u{e151}"
 text 1236 172.5 8a8b8c99 "Search properties..."
 text 1236 172.5 e6e7eaff ""
-rect 1201 198 276 1510 fill 00000000 stroke 0 00000000
+rect 1201 198 276 1506 fill 00000000 stroke 0 00000000
 text 1201 210 e6e7eaff "Widget Styling"
 rect 1201 240 276 32 fill 00000000 stroke 1 21252aff
 text 1279 248 e6e7eaff "Theme Style Unset"
@@ -127,29 +127,29 @@ text 1240 994 7b7d80ff "Add Animated Alignment"
 line 1189 1027.5 1489 1027.5 1 21252aff
 text 1201 1046 e6e7eaff "Value Key"
 text 1461.5 1046.5 969aa1ff "\u{e06f}"
-line 1189 1081.5 1489 1081.5 1 21252aff
-text 1201 1100 e6e7eaff "Timer"
-text 1461.5 1100.5 969aa1ff "\u{e06d}"
-text 1201 1130 919aa4ff "Type"
-rect 1201 1152 276 32 fill 121415ff stroke 1 2e333aff
-text 1211 1160 f3f5f7ff "Count Down"
-text 1454.5 1161.5 919aa4ff "\u{e06d}"
-text 1201 1193 919aa4ff "Format"
-rect 1201 1215 276 32 fill 121415ff stroke 1 2e333aff
-text 1211 1223 f3f5f7ff "mm:ss"
-text 1454.5 1224.5 919aa4ff "\u{e06d}"
-text 1201 1256 919aa4ff "Countdown Time (ms)"
-text 1342.2 1256.5 dd976dff "\u{e986}"
-rect 1201 1278 132 32 fill 00000000 stroke 1 2e333aff
-text 1211 1286 f3f5f7ff "60000"
-text 1201 1319 919aa4ff "Update Page Interval (ms)"
-text 1367.2 1319.5 dd976dff "\u{e986}"
-rect 1201 1341 132 32 fill 00000000 stroke 1 2e333aff
-text 1211 1349 f3f5f7ff "1000"
-line 1189 1384.5 1489 1384.5 1 21252aff
-text 1201 1403 e6e7eaff "Timer Text Style"
-text 1461.5 1403.5 969aa1ff "\u{e06f}"
-line 1189 1438.5 1489 1438.5 1 21252aff
+line 1189 1080.5 1489 1080.5 1 21252aff
+text 1201 1099 e6e7eaff "Timer"
+text 1461.5 1099.5 969aa1ff "\u{e06d}"
+text 1201 1129 919aa4ff "Type"
+rect 1201 1151 276 32 fill 121415ff stroke 1 2e333aff
+text 1211 1158 f3f5f7ff "Count Down"
+text 1454.5 1160.5 919aa4ff "\u{e06d}"
+text 1201 1192 919aa4ff "Format"
+rect 1201 1214 276 32 fill 121415ff stroke 1 2e333aff
+text 1211 1221 f3f5f7ff "mm:ss"
+text 1454.5 1223.5 919aa4ff "\u{e06d}"
+text 1201 1255 919aa4ff "Countdown Time (ms)"
+text 1342.2 1255.5 dd976dff "\u{e986}"
+rect 1201 1277 132 32 fill 00000000 stroke 1 2e333aff
+text 1211 1285 f3f5f7ff "60000"
+text 1201 1318 919aa4ff "Update Page Interval (ms)"
+text 1367.2 1318.5 dd976dff "\u{e986}"
+rect 1201 1340 132 32 fill 00000000 stroke 1 2e333aff
+text 1211 1348 f3f5f7ff "1000"
+line 1189 1381.5 1489 1381.5 1 21252aff
+text 1201 1400 e6e7eaff "Timer Text Style"
+text 1461.5 1400.5 969aa1ff "\u{e06f}"
+line 1189 1434.5 1489 1434.5 1 21252aff
 line 1182 45 1182 8972 0 00000000
 rect 1138.6 4167.4 6.7 150.5 fill 323232ff stroke 0 00000000
 circle 1151 67 18 17181cff

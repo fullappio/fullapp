@@ -29,7 +29,7 @@ rect 1201 165 276 32 fill 121415ff stroke 1 2e333aff
 text 1215 174 969aa1ff "\u{e151}"
 text 1236 172.5 8a8b8c99 "Search properties..."
 text 1236 172.5 e6e7eaff ""
-rect 1201 198 276 1756 fill 00000000 stroke 0 00000000
+rect 1201 198 276 1765 fill 00000000 stroke 0 00000000
 text 1201 216 e6e7eaff "Visibility"
 text 1461.5 216.5 969aa1ff "\u{e06d}"
 text 1201 246 969aa1ff "Conditional"
@@ -122,79 +122,78 @@ text 1240 910 7b7d80ff "Add Animated Alignment"
 line 1189 943.5 1489 943.5 1 21252aff
 text 1201 962 e6e7eaff "Value Key"
 text 1461.5 962.5 969aa1ff "\u{e06f}"
-line 1189 997.5 1489 997.5 1 21252aff
-text 1201 1008 919aa4ff "Chart Type"
-rect 1201 1030 276 32 fill 121415ff stroke 1 2e333aff
+line 1189 996.5 1489 996.5 1 21252aff
+text 1201 1009 919aa4ff "Chart Type"
+rect 1201 1031 276 32 fill 121415ff stroke 1 2e333aff
 text 1211 1038 f3f5f7ff "Line"
-text 1454.5 1039.5 919aa4ff "\u{e06d}"
-text 1201 1078 f3f5f7ff "Chart Data"
-text 1463.5 1079 919aa4ff "\u{e06f}"
-line 1201 1110 1477 1110 1 2a2c31ff
-text 1201 1137 e6e7eaff "Chart Properties"
-text 1461.5 1137.5 969aa1ff "\u{e06d}"
-text 1201 1167 919aa4ff "Width"
-text 1242.2 1167.5 dd976dff "\u{e986}"
-text 1201 1167 919aa4ff "Width"
-text 1242.2 1167.5 dd976dff "\u{e986}"
-rect 1281 1165 52 20 fill 1b1e22ff stroke 0 00000000
-rect 1283 1167 24 16 fill 2c2e34ff stroke 0 00000000
-text 1288.3 1168.5 f3f5f7ff "PX"
-text 1314.5 1168.5 919aa4ff "%"
-rect 1201 1189 132 32 fill 00000000 stroke 1 2e333aff
-text 1211 1197 f3f5f7ff "370.0"
-text 1312 1196 919aa4ff "∞"
-text 1345 1167 919aa4ff "Height"
-text 1391.2 1167.5 dd976dff "\u{e986}"
-text 1345 1167 919aa4ff "Height"
-text 1391.2 1167.5 dd976dff "\u{e986}"
-rect 1425 1165 52 20 fill 1b1e22ff stroke 0 00000000
-rect 1427 1167 24 16 fill 2c2e34ff stroke 0 00000000
-text 1432.3 1168.5 f3f5f7ff "PX"
-text 1458.5 1168.5 919aa4ff "%"
-rect 1345 1189 132 32 fill 00000000 stroke 1 2e333aff
-text 1355 1197 f3f5f7ff "230.0"
-text 1456 1196 919aa4ff "∞"
-text 1201 1238 919aa4ff "Show Legend"
-rect 1447 1237 30 18 fill 303439ff stroke 0 00000000
-circle 1456 1246 7 ffffffff
-line 1189 1260.5 1489 1260.5 1 21252aff
-text 1201 1279 e6e7eaff "Chart Styling Properties"
-text 1461.5 1279.5 969aa1ff "\u{e06d}"
-text 1201 1309 919aa4ff "Background Color"
-text 1316.3 1309.5 dd976dff "\u{e986}"
-rect 1201 1331 132 32 fill 00000000 stroke 1 2e333aff
-rect 1210.5 1339.5 15 15 fill ffffffff stroke 1 3a3f45ff
-text 1234 1339 f3f5f7ff "Secondary B…"
-text 1201 1380 919aa4ff "Show Grid"
-text 1269.6 1380.5 dd976dff "\u{e986}"
-rect 1447 1379 30 18 fill 303439ff stroke 0 00000000
-circle 1456 1388 7 ffffffff
-text 1201 1420 919aa4ff "Show Border"
-rect 1447 1419 30 18 fill 303439ff stroke 0 00000000
-circle 1456 1428 7 ffffffff
-text 1201 1460 919aa4ff "Enable Tooltip"
-rect 1447 1459 30 18 fill 303439ff stroke 0 00000000
-circle 1456 1468 7 ffffffff
-text 1201 1492 919aa4ff "Axis Bounds"
-text 1201 1515 919aa4ff "Min X"
-rect 1201 1533 60 32 fill 00000000 stroke 1 2e333aff
-text 1211 1541 f3f5f7ff ""
-text 1273 1515 919aa4ff "Min Y"
-rect 1273 1533 60 32 fill 00000000 stroke 1 2e333aff
-text 1283 1541 f3f5f7ff ""
-text 1345 1515 919aa4ff "Max X"
-rect 1345 1533 60 32 fill 00000000 stroke 1 2e333aff
-text 1355 1541 f3f5f7ff ""
-text 1417 1515 919aa4ff "Max Y"
-rect 1417 1533 60 32 fill 00000000 stroke 1 2e333aff
-text 1427 1541 f3f5f7ff ""
-line 1189 1576.5 1489 1576.5 1 21252aff
-text 1201 1595 e6e7eaff "X Axis Properties"
-text 1461.5 1595.5 969aa1ff "\u{e06f}"
-line 1189 1630.5 1489 1630.5 1 21252aff
-text 1201 1649 e6e7eaff "Y Axis Properties"
-text 1461.5 1649.5 969aa1ff "\u{e06f}"
-line 1189 1684.5 1489 1684.5 1 21252aff
+text 1454.5 1040.5 919aa4ff "\u{e06d}"
+text 1201 1079 f3f5f7ff "Chart Data"
+text 1463.5 1080 919aa4ff "\u{e06f}"
+text 1201 1138 e6e7eaff "Chart Properties"
+text 1461.5 1138.5 969aa1ff "\u{e06d}"
+text 1201 1168 919aa4ff "Width"
+text 1242.2 1168.5 dd976dff "\u{e986}"
+text 1201 1168 919aa4ff "Width"
+text 1242.2 1168.5 dd976dff "\u{e986}"
+rect 1281 1166 52 20 fill 23272eff stroke 0 00000000
+rect 1284 1169 21 14 fill 15181bff stroke 0 00000000
+text 1287.8 1169.5 f3f5f7ff "PX"
+text 1314 1169.5 919aa4ff "%"
+rect 1201 1190 132 32 fill 00000000 stroke 1 2e333aff
+text 1211 1198 f3f5f7ff "370.0"
+text 1312 1197 919aa4ff "∞"
+text 1345 1168 919aa4ff "Height"
+text 1391.2 1168.5 dd976dff "\u{e986}"
+text 1345 1168 919aa4ff "Height"
+text 1391.2 1168.5 dd976dff "\u{e986}"
+rect 1425 1166 52 20 fill 23272eff stroke 0 00000000
+rect 1428 1169 21 14 fill 15181bff stroke 0 00000000
+text 1431.8 1169.5 f3f5f7ff "PX"
+text 1458 1169.5 919aa4ff "%"
+rect 1345 1190 132 32 fill 00000000 stroke 1 2e333aff
+text 1355 1198 f3f5f7ff "230.0"
+text 1456 1197 919aa4ff "∞"
+text 1201 1239 919aa4ff "Show Legend"
+rect 1447 1238 30 18 fill 303439ff stroke 0 00000000
+circle 1456 1247 7 ffffffff
+line 1189 1261.5 1489 1261.5 1 21252aff
+text 1201 1280 e6e7eaff "Chart Styling Properties"
+text 1461.5 1280.5 969aa1ff "\u{e06d}"
+text 1201 1310 919aa4ff "Background Color"
+text 1316.3 1310.5 dd976dff "\u{e986}"
+rect 1201 1332 132 32 fill 00000000 stroke 1 2e333aff
+rect 1210.5 1340.5 15 15 fill ffffffff stroke 1 3a3f45ff
+text 1234 1340 f3f5f7ff "Secondary B…"
+text 1201 1381 919aa4ff "Show Grid"
+text 1269.6 1381.5 dd976dff "\u{e986}"
+rect 1447 1380 30 18 fill 303439ff stroke 0 00000000
+circle 1456 1389 7 ffffffff
+text 1201 1421 919aa4ff "Show Border"
+rect 1447 1420 30 18 fill 303439ff stroke 0 00000000
+circle 1456 1429 7 ffffffff
+text 1201 1461 919aa4ff "Enable Tooltip"
+rect 1447 1460 30 18 fill 303439ff stroke 0 00000000
+circle 1456 1469 7 ffffffff
+text 1201 1493 919aa4ff "Axis Bounds"
+text 1201 1516 919aa4ff "Min X"
+rect 1201 1538 60 32 fill 00000000 stroke 1 2e333aff
+text 1211 1546 f3f5f7ff ""
+text 1273 1516 919aa4ff "Min Y"
+rect 1273 1538 60 32 fill 00000000 stroke 1 2e333aff
+text 1283 1546 f3f5f7ff ""
+text 1345 1516 919aa4ff "Max X"
+rect 1345 1538 60 32 fill 00000000 stroke 1 2e333aff
+text 1355 1546 f3f5f7ff ""
+text 1417 1516 919aa4ff "Max Y"
+rect 1417 1538 60 32 fill 00000000 stroke 1 2e333aff
+text 1427 1546 f3f5f7ff ""
+line 1189 1581.5 1489 1581.5 1 21252aff
+text 1201 1603 e6e7eaff "X Axis Properties"
+text 1461.5 1603.5 969aa1ff "\u{e06f}"
+line 1189 1637.5 1489 1637.5 1 21252aff
+text 1201 1659 e6e7eaff "Y Axis Properties"
+text 1461.5 1659.5 969aa1ff "\u{e06f}"
+line 1189 1693.5 1489 1693.5 1 21252aff
 line 1182 45 1182 8972 0 00000000
 rect 1138.6 4167.4 6.7 150.5 fill 323232ff stroke 0 00000000
 circle 1151 67 18 17181cff

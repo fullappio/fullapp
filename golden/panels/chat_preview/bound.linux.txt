@@ -29,7 +29,7 @@ rect 1201 165 276 32 fill 121415ff stroke 1 2e333aff
 text 1215 174 969aa1ff "\u{e151}"
 text 1236 172.5 8a8b8c99 "Search properties..."
 text 1236 172.5 e6e7eaff ""
-rect 1201 198 276 1383 fill 00000000 stroke 0 00000000
+rect 1201 198 276 1382 fill 00000000 stroke 0 00000000
 text 1201 216 e6e7eaff "Visibility"
 text 1461.5 216.5 969aa1ff "\u{e06d}"
 text 1201 246 969aa1ff "Conditional"
@@ -122,29 +122,29 @@ text 1240 910 7b7d80ff "Add Animated Alignment"
 line 1189 943.5 1489 943.5 1 21252aff
 text 1201 962 e6e7eaff "Value Key"
 text 1461.5 962.5 969aa1ff "\u{e06f}"
-line 1189 997.5 1489 997.5 1 21252aff
-text 1201 1016 e6e7eaff "ChatPreview Properties"
-text 1461.5 1016.5 969aa1ff "\u{e06d}"
-text 1201 1046.5 e6e7eaff "Name"
-text 1239.8 1046.5 dd976dff "\u{e986}"
-rect 1201 1072 276 32 fill 00000000 stroke 1 2e333aff
-text 1211 1081 a0a6adff "\u{e198}"
-text 1234 1080 df8959ff "value"
-text 1201 1114.5 e6e7eaff "Last message"
-text 1286.8 1114.5 dd976dff "\u{e986}"
-rect 1201 1140 276 32 fill 00000000 stroke 1 2e333aff
-text 1211 1149 a0a6adff "\u{e198}"
-text 1234 1148 df8959ff "value"
-text 1201 1182.5 e6e7eaff "Time"
-text 1233.8 1182.5 dd976dff "\u{e986}"
-rect 1201 1210 276 20 fill 16191dff stroke 1 333c43ff
-text 1205 1212 e6e7eaff "12:30"
-text 1201 1242.5 e6e7eaff "Tile Color"
-text 1261.2 1242.5 dd976dff "\u{e986}"
-rect 1201 1268 276 32 fill 00000000 stroke 1 2e333aff
-text 1211 1277 a0a6adff "\u{e1dd}"
-text 1234 1276 df8959ff "value"
-line 1189 1311.5 1489 1311.5 1 21252aff
+line 1189 996.5 1489 996.5 1 21252aff
+text 1201 1015 e6e7eaff "ChatPreview Properties"
+text 1461.5 1015.5 969aa1ff "\u{e06d}"
+text 1201 1045.5 e6e7eaff "Name"
+text 1239.8 1045.5 dd976dff "\u{e986}"
+rect 1201 1071 276 32 fill 00000000 stroke 1 2e333aff
+text 1211 1080 a0a6adff "\u{e198}"
+text 1234 1079 df8959ff "value"
+text 1201 1113.5 e6e7eaff "Last message"
+text 1286.8 1113.5 dd976dff "\u{e986}"
+rect 1201 1139 276 32 fill 00000000 stroke 1 2e333aff
+text 1211 1148 a0a6adff "\u{e198}"
+text 1234 1147 df8959ff "value"
+text 1201 1181.5 e6e7eaff "Time"
+text 1233.8 1181.5 dd976dff "\u{e986}"
+rect 1201 1209 276 20 fill 16191dff stroke 1 333c43ff
+text 1205 1211 e6e7eaff "12:30"
+text 1201 1241.5 e6e7eaff "Tile Color"
+text 1261.2 1241.5 dd976dff "\u{e986}"
+rect 1201 1267 276 32 fill 00000000 stroke 1 2e333aff
+text 1211 1276 a0a6adff "\u{e1dd}"
+text 1234 1275 df8959ff "value"
+line 1189 1310.5 1489 1310.5 1 21252aff
 line 1182 45 1182 8972 0 00000000
 rect 1138.6 4167.4 6.7 150.5 fill 323232ff stroke 0 00000000
 circle 1151 67 18 17181cff

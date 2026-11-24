@@ -166,7 +166,7 @@
     },
     "circular": false,
     "color": {
-      "Theme": "Primary"
+      "Theme": "Secondary Text"
     },
     "columns": 2,
     "component": 0,

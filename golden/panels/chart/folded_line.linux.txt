@@ -29,7 +29,7 @@ rect 1201 165 276 32 fill 121415ff stroke 1 2e333aff
 text 1215 174 969aa1ff "\u{e151}"
 text 1236 172.5 8a8b8c99 "Search properties..."
 text 1236 172.5 e6e7eaff ""
-rect 1201 198 276 1984 fill 00000000 stroke 0 00000000
+rect 1201 198 276 1992 fill 00000000 stroke 0 00000000
 text 1201 216 e6e7eaff "Visibility"
 text 1461.5 216.5 969aa1ff "\u{e06d}"
 text 1201 246 969aa1ff "Conditional"
@@ -122,19 +122,19 @@ text 1240 910 7b7d80ff "Add Animated Alignment"
 line 1189 943.5 1489 943.5 1 21252aff
 text 1201 962 e6e7eaff "Value Key"
 text 1461.5 962.5 969aa1ff "\u{e06f}"
-line 1189 997.5 1489 997.5 1 21252aff
-text 1201 1008 919aa4ff "Chart Type"
-rect 1201 1030 276 32 fill 121415ff stroke 1 2e333aff
+line 1189 996.5 1489 996.5 1 21252aff
+text 1201 1009 919aa4ff "Chart Type"
+rect 1201 1031 276 32 fill 121415ff stroke 1 2e333aff
 text 1211 1038 f3f5f7ff "Line"
-text 1454.5 1039.5 919aa4ff "\u{e06d}"
-text 1201 1078 f3f5f7ff "Chart Data"
-text 1463.5 1079 919aa4ff "\u{e06d}"
-text 1214 1122 ee8b5aff "[Line] Chart Data 1"
-text 1450.5 1123 919aa4ff "\u{e06d}"
-text 1431 1120 919aa4ff "\u{e0b7}"
+text 1454.5 1040.5 919aa4ff "\u{e06d}"
+text 1201 1079 f3f5f7ff "Chart Data"
+text 1463.5 1080 919aa4ff "\u{e06d}"
+text 1214 1120 ee8b5aff "[Line] Chart Data 1"
+text 1450.5 1121 919aa4ff "\u{e06d}"
+text 1428 1118 919aa4ff "\u{e0b7}"
 text 1214 1149 919aa4ff "Data Source"
 rect 1214 1171 250 32 fill 121415ff stroke 1 2e333aff
-text 1224 1179 f3f5f7ff "Unset"
+text 1224 1178 f3f5f7ff "Unset"
 text 1441.5 1180.5 919aa4ff "\u{e06d}"
 text 1214 1212 919aa4ff "Legend Name"
 text 1305.1 1212.5 dd976dff "\u{e986}"
@@ -142,19 +142,18 @@ rect 1214 1234 250 32 fill 00000000 stroke 1 2e333aff
 text 1224 1242 f3f5f7ff ""
 text 1214 1278 ee8b5aff "Line Properties"
 text 1450.5 1279 919aa4ff "\u{e06f}"
-rect 1201 1108 276 204 fill 00000000 stroke 1 2e333aff
+rect 1201 1106 276 206 fill 00000000 stroke 1 2e333aff
 text 1209 1326 ee8b5aff "Add Data"
-line 1201 1338 1477 1338 1 2a2c31ff
 text 1201 1365 e6e7eaff "Chart Properties"
 text 1461.5 1365.5 969aa1ff "\u{e06d}"
 text 1201 1395 919aa4ff "Width"
 text 1242.2 1395.5 dd976dff "\u{e986}"
 text 1201 1395 919aa4ff "Width"
 text 1242.2 1395.5 dd976dff "\u{e986}"
-rect 1281 1393 52 20 fill 1b1e22ff stroke 0 00000000
-rect 1283 1395 24 16 fill 2c2e34ff stroke 0 00000000
-text 1288.3 1396.5 f3f5f7ff "PX"
-text 1314.5 1396.5 919aa4ff "%"
+rect 1281 1393 52 20 fill 23272eff stroke 0 00000000
+rect 1284 1396 21 14 fill 15181bff stroke 0 00000000
+text 1287.8 1396.5 f3f5f7ff "PX"
+text 1314 1396.5 919aa4ff "%"
 rect 1201 1417 132 32 fill 00000000 stroke 1 2e333aff
 text 1211 1425 f3f5f7ff "370.0"
 text 1312 1424 919aa4ff "∞"
@@ -162,10 +161,10 @@ text 1345 1395 919aa4ff "Height"
 text 1391.2 1395.5 dd976dff "\u{e986}"
 text 1345 1395 919aa4ff "Height"
 text 1391.2 1395.5 dd976dff "\u{e986}"
-rect 1425 1393 52 20 fill 1b1e22ff stroke 0 00000000
-rect 1427 1395 24 16 fill 2c2e34ff stroke 0 00000000
-text 1432.3 1396.5 f3f5f7ff "PX"
-text 1458.5 1396.5 919aa4ff "%"
+rect 1425 1393 52 20 fill 23272eff stroke 0 00000000
+rect 1428 1396 21 14 fill 15181bff stroke 0 00000000
+text 1431.8 1396.5 f3f5f7ff "PX"
+text 1458 1396.5 919aa4ff "%"
 rect 1345 1417 132 32 fill 00000000 stroke 1 2e333aff
 text 1355 1425 f3f5f7ff "230.0"
 text 1456 1424 919aa4ff "∞"
@@ -192,24 +191,24 @@ rect 1447 1687 30 18 fill 303439ff stroke 0 00000000
 circle 1456 1696 7 ffffffff
 text 1201 1720 919aa4ff "Axis Bounds"
 text 1201 1743 919aa4ff "Min X"
-rect 1201 1761 60 32 fill 00000000 stroke 1 2e333aff
-text 1211 1769 f3f5f7ff ""
+rect 1201 1765 60 32 fill 00000000 stroke 1 2e333aff
+text 1211 1773 f3f5f7ff ""
 text 1273 1743 919aa4ff "Min Y"
-rect 1273 1761 60 32 fill 00000000 stroke 1 2e333aff
-text 1283 1769 f3f5f7ff ""
+rect 1273 1765 60 32 fill 00000000 stroke 1 2e333aff
+text 1283 1773 f3f5f7ff ""
 text 1345 1743 919aa4ff "Max X"
-rect 1345 1761 60 32 fill 00000000 stroke 1 2e333aff
-text 1355 1769 f3f5f7ff ""
+rect 1345 1765 60 32 fill 00000000 stroke 1 2e333aff
+text 1355 1773 f3f5f7ff ""
 text 1417 1743 919aa4ff "Max Y"
-rect 1417 1761 60 32 fill 00000000 stroke 1 2e333aff
-text 1427 1769 f3f5f7ff ""
-line 1189 1804.5 1489 1804.5 1 21252aff
-text 1201 1823 e6e7eaff "X Axis Properties"
-text 1461.5 1823.5 969aa1ff "\u{e06f}"
-line 1189 1858.5 1489 1858.5 1 21252aff
-text 1201 1877 e6e7eaff "Y Axis Properties"
-text 1461.5 1877.5 969aa1ff "\u{e06f}"
-line 1189 1912.5 1489 1912.5 1 21252aff
+rect 1417 1765 60 32 fill 00000000 stroke 1 2e333aff
+text 1427 1773 f3f5f7ff ""
+line 1189 1808.5 1489 1808.5 1 21252aff
+text 1201 1830 e6e7eaff "X Axis Properties"
+text 1461.5 1830.5 969aa1ff "\u{e06f}"
+line 1189 1864.5 1489 1864.5 1 21252aff
+text 1201 1886 e6e7eaff "Y Axis Properties"
+text 1461.5 1886.5 969aa1ff "\u{e06f}"
+line 1189 1920.5 1489 1920.5 1 21252aff
 line 1182 45 1182 8972 0 00000000
 rect 1138.6 4167.4 6.7 150.5 fill 323232ff stroke 0 00000000
 circle 1151 67 18 17181cff

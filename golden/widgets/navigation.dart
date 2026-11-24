@@ -1184,43 +1184,6 @@ maintainState: true,
                             ],
                           ),
                       ),
-                      Container(
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          color: context.appColors.secondaryBackground,
-                        ),
-                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 12.0, 16.0, 12.0),
-                        alignment: AlignmentDirectional(0.0, 0.0),
-                        child:
-                          Row(
-                            mainAxisSize: MainAxisSize.max,
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: <Widget>[
-                              Container(
-                                width: 44.0,
-                                height: 44.0,
-                                decoration: BoxDecoration(
-                                  color: context.appColors.primary,
-                                  borderRadius: BorderRadius.circular(22.0),
-                                ),
-                                alignment: AlignmentDirectional(0.0, 0.0),
-                                child:
-                                  Text('A',
-                                    style: context.appTextStyles.titleLarge.override(color: context.appColors.info),
-                                  ),
-                              ),
-                              Expanded(flex: 1, child:
-                                Padding(padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 0.0, 0.0), child:
-                                  Text('List Item',
-                                    style: context.appTextStyles.bodyLarge.override(color: context.appColors.primaryText),
-                                  ),
-                                ),
-                              ),
-                              Icon(Icons.chevron_right_rounded, color: context.appColors.secondaryText, size: 24.0),
-                            ],
-                          ),
-                      ),
                     ].divide(SizedBox(height: 4.0)),
                   ),
                 ],
@@ -1250,43 +1213,6 @@ maintainState: true,
                       mainAxisAlignment: MainAxisAlignment.start,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Container(
-                          width: double.infinity,
-                          decoration: BoxDecoration(
-                            color: context.appColors.secondaryBackground,
-                          ),
-                          padding: EdgeInsetsDirectional.fromSTEB(16.0, 12.0, 16.0, 12.0),
-                          alignment: AlignmentDirectional(0.0, 0.0),
-                          child:
-                            Row(
-                              mainAxisSize: MainAxisSize.max,
-                              mainAxisAlignment: MainAxisAlignment.start,
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: <Widget>[
-                                Container(
-                                  width: 44.0,
-                                  height: 44.0,
-                                  decoration: BoxDecoration(
-                                    color: context.appColors.primary,
-                                    borderRadius: BorderRadius.circular(22.0),
-                                  ),
-                                  alignment: AlignmentDirectional(0.0, 0.0),
-                                  child:
-                                    Text('A',
-                                      style: context.appTextStyles.titleLarge.override(color: context.appColors.info),
-                                    ),
-                                ),
-                                Expanded(flex: 1, child:
-                                  Padding(padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 0.0, 0.0), child:
-                                    Text('List Item',
-                                      style: context.appTextStyles.bodyLarge.override(color: context.appColors.primaryText),
-                                    ),
-                                  ),
-                                ),
-                                Icon(Icons.chevron_right_rounded, color: context.appColors.secondaryText, size: 24.0),
-                              ],
-                            ),
-                        ),
                         Container(
                           width: double.infinity,
                           decoration: BoxDecoration(
@@ -1530,43 +1456,6 @@ reverse: true,
                     mainAxisAlignment: MainAxisAlignment.start,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Container(
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          color: context.appColors.secondaryBackground,
-                        ),
-                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 12.0, 16.0, 12.0),
-                        alignment: AlignmentDirectional(0.0, 0.0),
-                        child:
-                          Row(
-                            mainAxisSize: MainAxisSize.max,
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: <Widget>[
-                              Container(
-                                width: 44.0,
-                                height: 44.0,
-                                decoration: BoxDecoration(
-                                  color: context.appColors.primary,
-                                  borderRadius: BorderRadius.circular(22.0),
-                                ),
-                                alignment: AlignmentDirectional(0.0, 0.0),
-                                child:
-                                  Text('A',
-                                    style: context.appTextStyles.titleLarge.override(color: context.appColors.info),
-                                  ),
-                              ),
-                              Expanded(flex: 1, child:
-                                Padding(padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 0.0, 0.0), child:
-                                  Text('List Item',
-                                    style: context.appTextStyles.bodyLarge.override(color: context.appColors.primaryText),
-                                  ),
-                                ),
-                              ),
-                              Icon(Icons.chevron_right_rounded, color: context.appColors.secondaryText, size: 24.0),
-                            ],
-                          ),
-                      ),
                       Container(
                         width: double.infinity,
                         decoration: BoxDecoration(

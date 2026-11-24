@@ -223,6 +223,8 @@ mod tests {
         for page in &mut p.pages {
             page.root.walk_mut(&mut |n| {
                 if n.kind == crate::model::Kind::Barcode { n.props.spec.entry("value".into()).or_insert_with(|| "https://fullapp.dev".into()); }
+                // A TextField of an older file without a focus colour gets Primary (format 8 made it transparent).
+                if n.kind == crate::model::Kind::TextField { n.props.text_field_mut().focus_border_color = crate::model::ColorRef::theme("Primary"); }
                 for row in crate::widget_specs::rows(n.kind).iter().filter(|r| !r.key.is_empty() && !matches!(r.f, crate::widget_specs::F::Head)) {
                     let value = crate::widget_specs::raw(&n.props, n.kind, row.key);
                     n.props.spec.entry(row.key.into()).or_insert(value);
@@ -240,7 +242,14 @@ mod tests {
         whole["format_version"] = 1.into();
         std::fs::write(directory(&path).join("1-older.json"), serde_json::json!({ "created_ms": 1, "label": "Older", "automatic": true, "project": whole }).to_string()).unwrap();
         let versions = list(&path).unwrap();
-        assert!(versions.len() == 2 && versions[1].label == "Older" && versions[1].project == p);
+        let mut why = String::new();
+        if versions.len() == 2 {
+            for (a, b) in versions[1].project.pages.iter().zip(&p.pages) { why += &crate::widgets::node_diff(&a.root, &b.root); }
+            if why.is_empty() && versions[1].project.settings != p.settings {
+                why = format!("settings differ: {:?} vs {:?}", versions[1].project.settings, p.settings);
+            }
+        }
+        assert!(versions.len() == 2 && versions[1].label == "Older" && versions[1].project == p, "older project differs: {why}");
         std::fs::remove_dir_all(dir).unwrap();
     }
 
