@@ -487,6 +487,18 @@
    "resultat": "2 885 / 2 885 états capturés vérifiés, 29 / 30 sections (En ligne hors périmètre)",
    "ok": true,
    "version": "d76969d"
+  },
+  {
+   "quoi": "cargo test (main, 25/11, final)",
+   "resultat": "1 716 réussis, 0 échec, 42 ignorés (Mac, main 784d32ea)",
+   "ok": true,
+   "version": "784d32e"
+  },
+  {
+   "quoi": "Import FlutterFlow VocoStar (25/11)",
+   "resultat": "279 actions, 0 laissée de côté, 0 valeur non lue ; audit par déclencheur et par type ; ff_import_actions 8/8, ff_import 26/26",
+   "ok": true,
+   "version": "784d32e"
   }
  ],
  "reste": [
