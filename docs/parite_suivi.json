@@ -128,7 +128,10 @@
     "preview"
    ],
    "ouvrir": "barre en haut de la fenêtre",
-   "ordre": 7
+   "ordre": 7,
+   "dossier": "evidence/parite/barre-haut",
+   "etats": "barre-haut-",
+   "note": "Captures du 22/11 sur FlutterFlow 7.2.44 (barre, menu projet, recherche) ; les états rejoués ne sont pas encore validés (menu non reproduit par l outil), rendus à refaire."
   },
   {
    "id": "palette",
@@ -139,7 +142,10 @@
    ],
    "ouvrir": "barre de gauche, 1re icône (Tab+1)",
    "captures14": "01-palette",
-   "ordre": 8
+   "ordre": 8,
+   "dossier": "evidence/parite/palette",
+   "etats": "palette-",
+   "note": "Passe du 14/11 (FlutterFlow 7.2.41) : 25 états comparés et rendus dans evidence/original-screens20261114/panels/compare (états P01-Palette, P01-Palette-List, P01-Palette-Components…). Les rendus sont ceux de l époque ; ils n ont pas été rejoués sur la version actuelle."
   },
   {
    "id": "theme",
@@ -204,7 +210,10 @@
     "custom_code"
    ],
    "ouvrir": "barre de gauche, icône </> Custom Code",
-   "ordre": 14
+   "ordre": 14,
+   "dossier": "evidence/parite/custom-code",
+   "etats": "custom-code-",
+   "note": "Passe du 14/11 (FlutterFlow 7.2.41) : 26 états comparés (main.dart, Initial/Final Actions, variables, Manifest, Gradle, Info.plist, entitlements, AppDelegate, Podfile) ; rendus de l époque."
   },
   {
    "id": "dialogues",
@@ -226,7 +235,10 @@
     "state_management"
    ],
    "ouvrir": "panneau de droite, onglet State",
-   "ordre": 16
+   "ordre": 16,
+   "dossier": "evidence/parite/etat-page",
+   "etats": "etat-page-",
+   "note": "Passe du 14/11 (FlutterFlow 7.2.41) : 7 états du panneau State Management rejoués (page, brouillon de champ, menu de type, String, Is List, Add Item, Confirm, carte dépliée)."
   },
   {
    "id": "animations",
@@ -236,7 +248,10 @@
     "animations_panel"
    ],
    "ouvrir": "panneau de droite, onglet Animations",
-   "ordre": 17
+   "ordre": 17,
+   "dossier": "evidence/parite/animations",
+   "etats": "animations-",
+   "note": "Passe du 14/11 (FlutterFlow 7.2.41) : 9 états du panneau Animations rejoués (onglet Animations, Page, menu Add Animation, Fade, menu kebab, courbe, durée variable, carte repliée) ; les 695 captures d'origine restent dans evidence/rubriques20261114/orig/06-animations. Les 9 autres paires de la passe (copier/coller, apply same, cartes repliées) restent à rejouer."
   },
   {
    "id": "test-mode",
@@ -258,7 +273,10 @@
    ],
    "ouvrir": "barre de gauche, icône robot",
    "captures14": "13-agents",
-   "ordre": 19
+   "ordre": 19,
+   "dossier": "evidence/parite/agents",
+   "etats": "agents-",
+   "note": "Passe du 14/11 (FlutterFlow 7.2.41) : 3 états comparés et rendus dans evidence/original-screens20261114/panels/compare (états P13-Agents, P13-Hover-Plus, P13-Hover-Docs…). Les rendus sont ceux de l époque ; ils n ont pas été rejoués sur la version actuelle."
   },
   {
    "id": "dashboard",
@@ -268,7 +286,10 @@
     "dashboard_page"
    ],
    "ouvrir": "menu du nom du projet › Home",
-   "ordre": 20
+   "ordre": 20,
+   "dossier": "evidence/parite/dashboard",
+   "etats": "dashboard-",
+   "note": "Captures du 22/11 sur FlutterFlow 7.2.44 (accueil et liste des projets) ; états et rendus FullApp restent à faire."
   },
   {
    "id": "tests",
@@ -279,7 +300,10 @@
    ],
    "ouvrir": "barre de gauche, icône tests",
    "captures14": "12-tests",
-   "ordre": 21
+   "ordre": 21,
+   "dossier": "evidence/parite/tests",
+   "etats": "tests-",
+   "note": "Passe du 14/11 (FlutterFlow 7.2.41) : 2 états comparés et rendus dans evidence/original-screens20261114/panels/compare (états P12-Tests, P12-Hover-Plus…). Les rendus sont ceux de l époque ; ils n ont pas été rejoués sur la version actuelle."
   },
   {
    "id": "storyboard",
@@ -290,7 +314,10 @@
    ],
    "ouvrir": "barre de gauche (Tab+4)",
    "captures14": "04-storyboard",
-   "ordre": 22
+   "ordre": 22,
+   "dossier": "evidence/parite/storyboard",
+   "etats": "storyboard-",
+   "note": "Passe du 14/11 (FlutterFlow 7.2.41) : 9 états comparés et rendus dans evidence/original-screens20261114/panels/compare (états P04-Storyboard, P04-View, P04-Search…). Les rendus sont ceux de l époque ; ils n ont pas été rejoués sur la version actuelle."
   },
   {
    "id": "media",
@@ -301,7 +328,10 @@
    ],
    "ouvrir": "barre de gauche, icône images",
    "captures14": "10-media",
-   "ordre": 23
+   "ordre": 23,
+   "dossier": "evidence/parite/media",
+   "etats": "media-",
+   "note": "Passe du 14/11 (FlutterFlow 7.2.41) : 3 états comparés et rendus dans evidence/original-screens20261114/panels/compare (états P10-Media, P10-Team, P10-Hover-Upload…). Les rendus sont ceux de l époque ; ils n ont pas été rejoués sur la version actuelle."
   },
   {
    "id": "search",
@@ -312,7 +342,10 @@
    ],
    "ouvrir": "barre de gauche (Tab+3)",
    "captures14": "03-search",
-   "ordre": 24
+   "ordre": 24,
+   "dossier": "evidence/parite/search",
+   "etats": "search-",
+   "note": "Passe du 14/11 (FlutterFlow 7.2.41) : 5 états comparés et rendus dans evidence/original-screens20261114/panels/compare (états P03-Search, P03-Search-Filter, P03-Hover-Filter…). Les rendus sont ceux de l époque ; ils n ont pas été rejoués sur la version actuelle."
   },
   {
    "id": "cloud-functions",

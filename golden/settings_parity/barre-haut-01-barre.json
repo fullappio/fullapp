@@ -1,0 +1,53 @@
+[
+ {
+  "capture": "01-barre/00-page",
+  "panel": "explorer",
+  "size": [
+   1440,
+   868
+  ],
+  "steps": [
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-barre/01-menu-projet",
+  "panel": "explorer",
+  "size": [
+   1440,
+   868
+  ],
+  "steps": [
+   {
+    "click_at": [
+     127,
+     18
+    ]
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-barre/02-recherche",
+  "panel": "explorer",
+  "size": [
+   1440,
+   868
+  ],
+  "steps": [
+   {
+    "click_at": [
+     650,
+     18
+    ]
+   },
+   {
+    "wait": 5
+   }
+  ]
+ }
+]

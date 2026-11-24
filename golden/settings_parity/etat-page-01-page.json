@@ -1,0 +1,266 @@
+[
+ {
+  "capture": "01-page/R-page-state",
+  "panel": "explorer",
+  "select": "page",
+  "tab": "State Management",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-page-state-draft",
+  "panel": "explorer",
+  "select": "page",
+  "tab": "State Management",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click": "Add Field"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-page-state-type",
+  "panel": "explorer",
+  "select": "page",
+  "tab": "State Management",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click": "Add Field"
+   },
+   {
+    "click": "Select type"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-page-state-string",
+  "panel": "explorer",
+  "select": "page",
+  "tab": "State Management",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click": "Add Field"
+   },
+   {
+    "click_at": [
+     1300,
+     457
+    ]
+   },
+   {
+    "type": "parityTest"
+   },
+   {
+    "click": "Select type"
+   },
+   {
+    "click": "String"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-page-state-list",
+  "panel": "explorer",
+  "select": "page",
+  "tab": "State Management",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click": "Add Field"
+   },
+   {
+    "click_at": [
+     1300,
+     457
+    ]
+   },
+   {
+    "type": "parityTest"
+   },
+   {
+    "click": "Select type"
+   },
+   {
+    "click": "String"
+   },
+   {
+    "click": "Is List"
+   },
+   {
+    "click_at": [
+     1300,
+     707
+    ]
+   },
+   {
+    "click_at": [
+     1235,
+     752
+    ]
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-page-state-field",
+  "panel": "explorer",
+  "select": "page",
+  "tab": "State Management",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click": "Add Field"
+   },
+   {
+    "click_at": [
+     1300,
+     457
+    ]
+   },
+   {
+    "type": "parityTest"
+   },
+   {
+    "click": "Select type"
+   },
+   {
+    "click": "String"
+   },
+   {
+    "click": "Is List"
+   },
+   {
+    "click_at": [
+     1300,
+     707
+    ]
+   },
+   {
+    "click_at": [
+     1235,
+     752
+    ]
+   },
+   {
+    "click": "Confirm"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-page-state-expanded",
+  "panel": "explorer",
+  "select": "page",
+  "tab": "State Management",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click": "Add Field"
+   },
+   {
+    "click_at": [
+     1300,
+     457
+    ]
+   },
+   {
+    "type": "parityTest"
+   },
+   {
+    "click": "Select type"
+   },
+   {
+    "click": "String"
+   },
+   {
+    "click": "Is List"
+   },
+   {
+    "click_at": [
+     1300,
+     707
+    ]
+   },
+   {
+    "click_at": [
+     1235,
+     752
+    ]
+   },
+   {
+    "click": "Confirm"
+   },
+   {
+    "click_at": [
+     1461,
+     392
+    ]
+   },
+   {
+    "wait": 5
+   }
+  ]
+ }
+]

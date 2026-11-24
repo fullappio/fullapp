@@ -1,0 +1,425 @@
+[
+ {
+  "capture": "01-page/R-page-actions",
+  "panel": "explorer",
+  "select": "page",
+  "tab": "Actions",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-page-actions-blocks",
+  "panel": "explorer",
+  "select": "page",
+  "tab": "Actions",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click": "Action Blocks"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-page-actions-added",
+  "panel": "explorer",
+  "select": "page",
+  "tab": "Actions",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click": "Add Action"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-page-actions-trigger",
+  "panel": "explorer",
+  "select": "page",
+  "tab": "Actions",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click": "Add Action"
+   },
+   {
+    "click": "On Page Load"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-page-actions-kebab",
+  "panel": "explorer",
+  "select": "page",
+  "tab": "Actions",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click": "Add Action"
+   },
+   {
+    "click_at": [
+     1461,
+     557
+    ]
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-page-actions-navigation",
+  "panel": "explorer",
+  "select": "page",
+  "tab": "Actions",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click": "Add Action"
+   },
+   {
+    "click": "Navigation"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-page-actions-backend",
+  "panel": "explorer",
+  "select": "page",
+  "tab": "Actions",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click": "Add Action"
+   },
+   {
+    "click": "Backend/Database"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-page-actions-state",
+  "panel": "explorer",
+  "select": "page",
+  "tab": "Actions",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click": "Add Action"
+   },
+   {
+    "click": "State Management"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-page-actions-widgetui",
+  "panel": "explorer",
+  "select": "page",
+  "tab": "Actions",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click": "Add Action"
+   },
+   {
+    "click": "Widget/UI Interactions"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-page-actions-alerts",
+  "panel": "explorer",
+  "select": "page",
+  "tab": "Actions",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click": "Add Action"
+   },
+   {
+    "click": "Alerts/Notifications"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-page-actions-utilities",
+  "panel": "explorer",
+  "select": "page",
+  "tab": "Actions",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click": "Add Action"
+   },
+   {
+    "click": "Utilities"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-page-actions-share",
+  "panel": "explorer",
+  "select": "page",
+  "tab": "Actions",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click": "Add Action"
+   },
+   {
+    "click": "Share"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-page-actions-animation",
+  "panel": "explorer",
+  "select": "page",
+  "tab": "Actions",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click": "Add Action"
+   },
+   {
+    "click": "Animation"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-page-actions-integrations",
+  "panel": "explorer",
+  "select": "page",
+  "tab": "Actions",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click": "Add Action"
+   },
+   {
+    "click": "Integrations"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-page-actions-custom",
+  "panel": "explorer",
+  "select": "page",
+  "tab": "Actions",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click": "Add Action"
+   },
+   {
+    "click": "Custom Actions"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-page-actions-cloudfn",
+  "panel": "explorer",
+  "select": "page",
+  "tab": "Actions",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click": "Add Action"
+   },
+   {
+    "click": "Firebase Cloud Function"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-page-actions-edgefn",
+  "panel": "explorer",
+  "select": "page",
+  "tab": "Actions",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click": "Add Action"
+   },
+   {
+    "click": "Supabase Edge Function"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-page-actions-accessibility",
+  "panel": "explorer",
+  "select": "page",
+  "tab": "Actions",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click": "Add Action"
+   },
+   {
+    "click": "Accessibility"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ }
+]

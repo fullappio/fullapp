@@ -1,0 +1,686 @@
+[
+ {
+  "capture": "01-page/R-anim-pageload",
+  "panel": "explorer",
+  "select": "Container",
+  "tab": "Animations",
+  "project": {
+   "name": "My App",
+   "add": [
+    "Container"
+   ]
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click_at": [
+     1377,
+     305
+    ]
+   },
+   {
+    "click_at": [
+     1376,
+     141
+    ]
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-anim-trigger",
+  "panel": "explorer",
+  "select": "Container",
+  "tab": "Animations",
+  "project": {
+   "name": "My App",
+   "add": [
+    "Container"
+   ]
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click_at": [
+     1377,
+     305
+    ]
+   },
+   {
+    "click_at": [
+     1376,
+     141
+    ]
+   },
+   {
+    "click_at": [
+     1393,
+     184
+    ]
+   },
+   {
+    "click_at": [
+     1400,
+     186
+    ]
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-anim-menu",
+  "panel": "explorer",
+  "select": "Container",
+  "tab": "Animations",
+  "project": {
+   "name": "My App",
+   "add": [
+    "Container"
+   ]
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click_at": [
+     1377,
+     305
+    ]
+   },
+   {
+    "click_at": [
+     1376,
+     141
+    ]
+   },
+   {
+    "click_at": [
+     1393,
+     184
+    ]
+   },
+   {
+    "click_at": [
+     1400,
+     186
+    ]
+   },
+   {
+    "click_at": [
+     1312,
+     228
+    ]
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-anim-fade",
+  "panel": "explorer",
+  "select": "Container",
+  "tab": "Animations",
+  "project": {
+   "name": "My App",
+   "add": [
+    "Container"
+   ]
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click_at": [
+     1377,
+     305
+    ]
+   },
+   {
+    "click_at": [
+     1376,
+     141
+    ]
+   },
+   {
+    "click_at": [
+     1393,
+     184
+    ]
+   },
+   {
+    "click_at": [
+     1400,
+     186
+    ]
+   },
+   {
+    "click_at": [
+     1312,
+     228
+    ]
+   },
+   {
+    "hover_at": [
+     1250,
+     316
+    ]
+   },
+   {
+    "hover_at": [
+     1456,
+     348
+    ]
+   },
+   {
+    "hover_at": [
+     1250,
+     380
+    ]
+   },
+   {
+    "hover_at": [
+     1250,
+     412
+    ]
+   },
+   {
+    "click_at": [
+     1250,
+     316
+    ]
+   },
+   {
+    "hover_at": [
+     1300,
+     1000
+    ]
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-anim-kebab",
+  "panel": "explorer",
+  "select": "Container",
+  "tab": "Animations",
+  "project": {
+   "name": "My App",
+   "add": [
+    "Container"
+   ]
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click_at": [
+     1377,
+     305
+    ]
+   },
+   {
+    "click_at": [
+     1376,
+     141
+    ]
+   },
+   {
+    "click_at": [
+     1393,
+     184
+    ]
+   },
+   {
+    "click_at": [
+     1400,
+     186
+    ]
+   },
+   {
+    "click_at": [
+     1312,
+     228
+    ]
+   },
+   {
+    "hover_at": [
+     1250,
+     316
+    ]
+   },
+   {
+    "hover_at": [
+     1456,
+     348
+    ]
+   },
+   {
+    "hover_at": [
+     1250,
+     380
+    ]
+   },
+   {
+    "hover_at": [
+     1250,
+     412
+    ]
+   },
+   {
+    "click_at": [
+     1250,
+     316
+    ]
+   },
+   {
+    "hover_at": [
+     1300,
+     1000
+    ]
+   },
+   {
+    "click_at": [
+     1430,
+     408
+    ]
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-anim-curve",
+  "panel": "explorer",
+  "select": "Container",
+  "tab": "Animations",
+  "project": {
+   "name": "My App",
+   "add": [
+    "Container"
+   ]
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click_at": [
+     1377,
+     305
+    ]
+   },
+   {
+    "click_at": [
+     1376,
+     141
+    ]
+   },
+   {
+    "click_at": [
+     1393,
+     184
+    ]
+   },
+   {
+    "click_at": [
+     1400,
+     186
+    ]
+   },
+   {
+    "click_at": [
+     1312,
+     228
+    ]
+   },
+   {
+    "hover_at": [
+     1250,
+     316
+    ]
+   },
+   {
+    "hover_at": [
+     1456,
+     348
+    ]
+   },
+   {
+    "hover_at": [
+     1250,
+     380
+    ]
+   },
+   {
+    "hover_at": [
+     1250,
+     412
+    ]
+   },
+   {
+    "click_at": [
+     1250,
+     316
+    ]
+   },
+   {
+    "hover_at": [
+     1300,
+     1000
+    ]
+   },
+   {
+    "click_at": [
+     1430,
+     408
+    ]
+   },
+   {
+    "key": "Escape"
+   },
+   {
+    "hover_at": [
+     1222,
+     408
+    ]
+   },
+   {
+    "click_at": [
+     1310,
+     471
+    ]
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-anim-variable",
+  "panel": "explorer",
+  "select": "Container",
+  "tab": "Animations",
+  "project": {
+   "name": "My App",
+   "add": [
+    "Container"
+   ]
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click_at": [
+     1377,
+     305
+    ]
+   },
+   {
+    "click_at": [
+     1376,
+     141
+    ]
+   },
+   {
+    "click_at": [
+     1393,
+     184
+    ]
+   },
+   {
+    "click_at": [
+     1400,
+     186
+    ]
+   },
+   {
+    "click_at": [
+     1312,
+     228
+    ]
+   },
+   {
+    "hover_at": [
+     1250,
+     316
+    ]
+   },
+   {
+    "hover_at": [
+     1456,
+     348
+    ]
+   },
+   {
+    "hover_at": [
+     1250,
+     380
+    ]
+   },
+   {
+    "hover_at": [
+     1250,
+     412
+    ]
+   },
+   {
+    "click_at": [
+     1250,
+     316
+    ]
+   },
+   {
+    "hover_at": [
+     1300,
+     1000
+    ]
+   },
+   {
+    "click_at": [
+     1430,
+     408
+    ]
+   },
+   {
+    "key": "Escape"
+   },
+   {
+    "hover_at": [
+     1222,
+     408
+    ]
+   },
+   {
+    "click_at": [
+     1310,
+     471
+    ]
+   },
+   {
+    "key": "Escape"
+   },
+   {
+    "click_at": [
+     1258,
+     507
+    ]
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-anim-folded",
+  "panel": "explorer",
+  "select": "Container",
+  "tab": "Animations",
+  "project": {
+   "name": "My App",
+   "add": [
+    "Container"
+   ]
+  },
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "click_at": [
+     1377,
+     305
+    ]
+   },
+   {
+    "click_at": [
+     1376,
+     141
+    ]
+   },
+   {
+    "click_at": [
+     1393,
+     184
+    ]
+   },
+   {
+    "click_at": [
+     1400,
+     186
+    ]
+   },
+   {
+    "click_at": [
+     1312,
+     228
+    ]
+   },
+   {
+    "hover_at": [
+     1250,
+     316
+    ]
+   },
+   {
+    "hover_at": [
+     1456,
+     348
+    ]
+   },
+   {
+    "hover_at": [
+     1250,
+     380
+    ]
+   },
+   {
+    "hover_at": [
+     1250,
+     412
+    ]
+   },
+   {
+    "click_at": [
+     1250,
+     316
+    ]
+   },
+   {
+    "hover_at": [
+     1300,
+     1000
+    ]
+   },
+   {
+    "click_at": [
+     1430,
+     408
+    ]
+   },
+   {
+    "key": "Escape"
+   },
+   {
+    "hover_at": [
+     1222,
+     408
+    ]
+   },
+   {
+    "click_at": [
+     1310,
+     471
+    ]
+   },
+   {
+    "key": "Escape"
+   },
+   {
+    "click_at": [
+     1258,
+     507
+    ]
+   },
+   {
+    "key": "Escape"
+   },
+   {
+    "click_at": [
+     1461,
+     408
+    ]
+   },
+   {
+    "click_at": [
+     1461,
+     408
+    ]
+   },
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-page/R-page-anim",
+  "panel": "explorer",
+  "select": "page",
+  "tab": "Animations",
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [
+   {
+    "wait": 5
+   }
+  ],
+  "project": {
+   "name": "My App"
+  }
+ }
+]

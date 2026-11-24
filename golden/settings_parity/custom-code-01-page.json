@@ -1,0 +1,262 @@
+[
+ {
+  "capture": "01-page/F01-main",
+  "panel": "explorer",
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [],
+  "note": "Preuve de la passe du 14/11 (FlutterFlow 7.2.41), rendu FullApp de l epoque."
+ },
+ {
+  "capture": "01-page/F02-main-initial",
+  "panel": "explorer",
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [],
+  "note": "Preuve de la passe du 14/11 (FlutterFlow 7.2.41), rendu FullApp de l epoque."
+ },
+ {
+  "capture": "01-page/F03-main-final",
+  "panel": "explorer",
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [],
+  "note": "Preuve de la passe du 14/11 (FlutterFlow 7.2.41), rendu FullApp de l epoque."
+ },
+ {
+  "capture": "01-page/F04-main-variable",
+  "panel": "explorer",
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [],
+  "note": "Preuve de la passe du 14/11 (FlutterFlow 7.2.41), rendu FullApp de l epoque."
+ },
+ {
+  "capture": "01-page/F05-main-setvariable",
+  "panel": "explorer",
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [],
+  "note": "Preuve de la passe du 14/11 (FlutterFlow 7.2.41), rendu FullApp de l epoque."
+ },
+ {
+  "capture": "01-page/F06-main-discard",
+  "panel": "explorer",
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [],
+  "note": "Preuve de la passe du 14/11 (FlutterFlow 7.2.41), rendu FullApp de l epoque."
+ },
+ {
+  "capture": "01-page/F07-manifest",
+  "panel": "explorer",
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [],
+  "note": "Preuve de la passe du 14/11 (FlutterFlow 7.2.41), rendu FullApp de l epoque."
+ },
+ {
+  "capture": "01-page/F08-manifest-activity",
+  "panel": "explorer",
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [],
+  "note": "Preuve de la passe du 14/11 (FlutterFlow 7.2.41), rendu FullApp de l epoque."
+ },
+ {
+  "capture": "01-page/F09-manifest-application",
+  "panel": "explorer",
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [],
+  "note": "Preuve de la passe du 14/11 (FlutterFlow 7.2.41), rendu FullApp de l epoque."
+ },
+ {
+  "capture": "01-page/F10-manifest-component",
+  "panel": "explorer",
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [],
+  "note": "Preuve de la passe du 14/11 (FlutterFlow 7.2.41), rendu FullApp de l epoque."
+ },
+ {
+  "capture": "01-page/F11-manifest-variable",
+  "panel": "explorer",
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [],
+  "note": "Preuve de la passe du 14/11 (FlutterFlow 7.2.41), rendu FullApp de l epoque."
+ },
+ {
+  "capture": "01-page/F12-proguard",
+  "panel": "explorer",
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [],
+  "note": "Preuve de la passe du 14/11 (FlutterFlow 7.2.41), rendu FullApp de l epoque."
+ },
+ {
+  "capture": "01-page/F13-proguard-rule",
+  "panel": "explorer",
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [],
+  "note": "Preuve de la passe du 14/11 (FlutterFlow 7.2.41), rendu FullApp de l epoque."
+ },
+ {
+  "capture": "01-page/F14-gradle",
+  "panel": "explorer",
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [],
+  "note": "Preuve de la passe du 14/11 (FlutterFlow 7.2.41), rendu FullApp de l epoque."
+ },
+ {
+  "capture": "01-page/F15-gradle-dependency",
+  "panel": "explorer",
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [],
+  "note": "Preuve de la passe du 14/11 (FlutterFlow 7.2.41), rendu FullApp de l epoque."
+ },
+ {
+  "capture": "01-page/F16-gradle-plugin",
+  "panel": "explorer",
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [],
+  "note": "Preuve de la passe du 14/11 (FlutterFlow 7.2.41), rendu FullApp de l epoque."
+ },
+ {
+  "capture": "01-page/F17-gradle-repository",
+  "panel": "explorer",
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [],
+  "note": "Preuve de la passe du 14/11 (FlutterFlow 7.2.41), rendu FullApp de l epoque."
+ },
+ {
+  "capture": "01-page/F18-mainactivity",
+  "panel": "explorer",
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [],
+  "note": "Preuve de la passe du 14/11 (FlutterFlow 7.2.41), rendu FullApp de l epoque."
+ },
+ {
+  "capture": "01-page/F19-plist",
+  "panel": "explorer",
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [],
+  "note": "Preuve de la passe du 14/11 (FlutterFlow 7.2.41), rendu FullApp de l epoque."
+ },
+ {
+  "capture": "01-page/F20-plist-property",
+  "panel": "explorer",
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [],
+  "note": "Preuve de la passe du 14/11 (FlutterFlow 7.2.41), rendu FullApp de l epoque."
+ },
+ {
+  "capture": "01-page/F21-entitlements",
+  "panel": "explorer",
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [],
+  "note": "Preuve de la passe du 14/11 (FlutterFlow 7.2.41), rendu FullApp de l epoque."
+ },
+ {
+  "capture": "01-page/F22-entitlements-entitlement",
+  "panel": "explorer",
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [],
+  "note": "Preuve de la passe du 14/11 (FlutterFlow 7.2.41), rendu FullApp de l epoque."
+ },
+ {
+  "capture": "01-page/F23-appdelegate",
+  "panel": "explorer",
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [],
+  "note": "Preuve de la passe du 14/11 (FlutterFlow 7.2.41), rendu FullApp de l epoque."
+ },
+ {
+  "capture": "01-page/F24-appdelegate-import",
+  "panel": "explorer",
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [],
+  "note": "Preuve de la passe du 14/11 (FlutterFlow 7.2.41), rendu FullApp de l epoque."
+ },
+ {
+  "capture": "01-page/F25-appdelegate-snippet",
+  "panel": "explorer",
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [],
+  "note": "Preuve de la passe du 14/11 (FlutterFlow 7.2.41), rendu FullApp de l epoque."
+ },
+ {
+  "capture": "01-page/F26-podfile",
+  "panel": "explorer",
+  "size": [
+   1500,
+   1188
+  ],
+  "steps": [],
+  "note": "Preuve de la passe du 14/11 (FlutterFlow 7.2.41), rendu FullApp de l epoque."
+ }
+]
