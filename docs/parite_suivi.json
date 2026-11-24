@@ -451,6 +451,18 @@
    "resultat": "identique à la référence, aucun compte d'analyse en hausse",
    "ok": true,
    "version": "0c72771"
+  },
+  {
+   "quoi": "cargo test (main, 24/11)",
+   "resultat": "1 714 réussis, 0 échec, 42 ignorés (Mac, main eb14f06a)",
+   "ok": true,
+   "version": "eb14f06"
+  },
+  {
+   "quoi": "Export T5 (main, 24/11)",
+   "resultat": "Analyse T5 OK : aucune erreur dans le code généré, aucun compte en hausse (Flutter 3.38.9)",
+   "ok": true,
+   "version": "eb14f06"
   }
  ],
  "reste": [
