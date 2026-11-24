@@ -29,6 +29,8 @@
 //! label); `"tab"` opens a tab of that panel by its tooltip (`"Actions"`, `"Backend Query"`, `"Generate Dynamic
 //! Children"`, `"Animations"`, `"State Management"`, `"Documentation & Accessibility"`).
 //! `"project": {"add": "Container"}` adds a widget to the open page's Column and selects it (see `add_widgets`).
+//! `"panel": "datatypes" | "appvalues" | "api"` opens the left rail's Data Types, App Values or API Calls section on
+//! the original test project: `Appointment` and `Todo` data types, the persisted `appointments` list, no API call.
 use crate::app::{FlowApp, LeftTab, View};
 use egui::{pos2, ColorImage, Context, Event, Modifiers, Pos2, TextureId};
 use serde_json::Value;
@@ -189,13 +191,18 @@ pub fn load(folder: &Path) -> Result<Vec<State>, String> {
             let mut state = parse_state(s).map_err(|e| format!("{}: {e}", file.display()))?;
             state.file = stem.clone();
             if let Some(panel) = &state.panel {
-                if !matches!(panel.as_str(), "explorer" | "theme") { return Err(format!("{}: {}: unknown panel {panel:?}", file.display(), state.capture)); }
+if !matches!(panel.as_str(), "explorer" | "theme" | "datatypes" | "appvalues" | "api" | "firestore" | "cloud-functions" | "app-events") {
+                    return Err(format!("{}: {}: unknown panel {panel:?}", file.display(), state.capture));
+                }
             }
             if let Some(tab) = &state.tab {
                 if right_tab(tab).is_none() { return Err(format!("{}: {}: unknown tab {tab:?}", file.display(), state.capture)); }
             }
             if (state.select.is_some() || state.tab.is_some()) && state.panel.is_none() {
                 return Err(format!("{}: {}: \"select\" and \"tab\" need \"panel\"", file.display(), state.capture));
+            }
+            if (state.select.is_some() || state.tab.is_some()) && state.panel.as_deref() != Some("explorer") {
+                return Err(format!("{}: {}: \"select\" and \"tab\" need the explorer", file.display(), state.capture));
             }
             out.push(state);
         }
@@ -423,6 +430,29 @@ pub fn render(state: &State, dir: &Path) -> Result<PathBuf, String> {
     finish(player, state, dir, errors, opened)
 }
 
+/// The original test project's data, as the captures of panels 07 to 09 show it: `Appointment` (six fields) and
+/// `Todo` data types, the persisted `appointments` app state list, no enum and no API call.
+fn seed_panel(project: &mut crate::model::Project, panel: Option<&str>) {
+    use crate::model::{DataType, VarType, Variable};
+    if !matches!(panel, Some("datatypes" | "appvalues")) { return; }
+    let fields = [("service", VarType::String), ("date", VarType::DateTime), ("time", VarType::String),
+        ("clientName", VarType::String), ("phone", VarType::String), ("notes", VarType::String)]
+        .into_iter().map(|(name, ty)| Variable::new(name, ty, "")).collect();
+    project.data_types = vec![
+        DataType { name: "Appointment".into(), fields, folder: String::new() },
+        DataType { name: "Todo".into(), fields: vec![], folder: String::new() },
+    ];
+    project.enums.clear();
+    project.schema_folders.clear();
+    project.settings.insert("datatype.Appointment.description".into(), "Struct Appointment".into());
+    let mut appointments = Variable::new("appointments", VarType::DataType, "");
+    appointments.is_list = true;
+    appointments.persisted = true;
+    appointments.data_type = "Appointment".into();
+    project.app_state = vec![appointments];
+    project.constants.clear();
+}
+
 /// The state's project opened on its section, drawn for half a second.
 fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
     let ctx = Context::default();
@@ -452,6 +482,7 @@ fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
         }
     }
     prepare_pages(&mut project, &state.project)?;
+    seed_panel(&mut project, state.panel.as_deref());
     for (key, value) in &state.settings {
         // "@asset:test-asset.png": the media file the state's project holds under that name; "@page:SecondPage": the id
         // of the state's page of that name (a page chosen in a list).
@@ -468,27 +499,46 @@ fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
         app.projects.push(crate::app::ProjectEntry { path, project });
     }
     app.view = View::Editor;
-    if state.panel.as_deref() == Some("theme") {
-        // The Theme panel (the left rail's palette icon): the project's own theme, as the original opened it.
-        app.left = LeftTab::Theme;
-    } else if state.panel.is_some() {
-        // The File Explorer & Widget Tree, on the page the state opens (else the entry page) and its folders folded or
-        // not as the original's.
-        app.left = LeftTab::Pages;
-        if let Some(name) = state.project.get("open").and_then(Value::as_str) {
-            let id = app.project.pages.iter().find(|p| p.name == name).map(|p| p.id).ok_or_else(|| format!("{}: no page {name}", state.capture))?;
-            app.editing = crate::app::Editing::Page(id);
-        }
-        for folder in state.project.get("folders").and_then(Value::as_array).into_iter().flatten() {
-            if let (Some(name), Some(open)) = (folder.get("name").and_then(Value::as_str), folder.get("open").and_then(Value::as_bool)) {
-                crate::left::set_folder_open(&ctx, name, open);
+match state.panel.as_deref() {
+        Some("explorer") => {
+            // The File Explorer & Widget Tree, on the page the state opens (else the entry page) and its folders folded
+            // or not as the original's.
+            app.left = LeftTab::Pages;
+            if let Some(name) = state.project.get("open").and_then(Value::as_str) {
+                let id = app.project.pages.iter().find(|p| p.name == name).map(|p| p.id).ok_or_else(|| format!("{}: no page {name}", state.capture))?;
+                app.editing = crate::app::Editing::Page(id);
             }
+            for folder in state.project.get("folders").and_then(Value::as_array).into_iter().flatten() {
+                if let (Some(name), Some(open)) = (folder.get("name").and_then(Value::as_str), folder.get("open").and_then(Value::as_bool)) {
+                    crate::left::set_folder_open(&ctx, name, open);
+                }
+            }
+            if let Some(add) = state.project.get("add") { add_widgets(&mut app, add).map_err(|e| format!("{}: {e}", state.capture))?; }
         }
-        if let Some(add) = state.project.get("add") { add_widgets(&mut app, add).map_err(|e| format!("{}: {e}", state.capture))?; }
-    } else {
-        app.left = LeftTab::Settings;
-        let section = section_index(&state.section).ok_or_else(|| format!("{}: no settings section {:?}", state.capture, state.section))?;
-        app.schema.settings_sel = section;
+        Some("theme") => app.left = LeftTab::Theme,
+        Some("datatypes") => app.left = LeftTab::DataTypes,
+        Some("appvalues") => app.left = LeftTab::AppState,
+        Some("api") => app.left = LeftTab::ApiCalls,
+        Some("firestore") => {
+            // The original's test project has no collections.
+            app.project.collections.clear();
+            app.left = LeftTab::Firestore;
+        }
+        Some("cloud-functions") => {
+            app.project.custom_code.retain(|f| f.category != "Cloud Functions");
+            app.schema.cloud_package_open = false;
+            app.left = LeftTab::CloudFunctions;
+        }
+        Some("app-events") => {
+            app.project.app_events.clear();
+            app.left = LeftTab::AppEvents;
+        }
+        Some(other) => return Err(format!("{}: unknown panel {other:?}", state.capture)),
+        None => {
+            app.left = LeftTab::Settings;
+            let section = section_index(&state.section).ok_or_else(|| format!("{}: no settings section {:?}", state.capture, state.section))?;
+            app.schema.settings_sel = section;
+        }
     }
     let size = [state.size[0] as f32, state.size[1] as f32];
     let mut player = Player { ctx, app, size, frame: 0, textures: HashMap::new(), last: None, pointer: None, capture: &state.capture, opened: vec![], modifiers: Modifiers::NONE, screenshot: None };

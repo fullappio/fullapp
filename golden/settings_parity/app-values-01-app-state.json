@@ -1,0 +1,186 @@
+[
+ {
+  "capture": "app-values/01-app-state/00-page",
+  "panel": "appvalues",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ]
+ },
+ {
+  "capture": "app-values/01-app-state/01-rclick-row-a-before",
+  "panel": "appvalues",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ]
+ },
+ {
+  "capture": "app-values/01-app-state/01-rclick-row-b-after",
+  "panel": "appvalues",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "right_click": [
+     150,
+     278
+    ]
+   }
+  ]
+ },
+ {
+  "capture": "app-values/01-app-state/02-constants-a-before",
+  "panel": "appvalues",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ]
+ },
+ {
+  "capture": "app-values/01-app-state/02-constants-b-after",
+  "panel": "appvalues",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "click": "Constants"
+   }
+  ]
+ },
+ {
+  "capture": "app-values/01-app-state/_base",
+  "panel": "appvalues",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ]
+ },
+ {
+  "capture": "app-values/01-app-state/hover-delete",
+  "panel": "appvalues",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "hover_at": [
+     1450,
+     279
+    ]
+   }
+  ]
+ },
+ {
+  "capture": "app-values/01-app-state/hover-docs",
+  "panel": "appvalues",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "hover": "Docs"
+   }
+  ]
+ },
+ {
+  "capture": "app-values/01-app-state/hover-edit",
+  "panel": "appvalues",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "hover_at": [
+     1418,
+     279
+    ]
+   }
+  ]
+ },
+ {
+  "capture": "app-values/01-app-state/hover-toggle",
+  "panel": "appvalues",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "hover_at": [
+     90,
+     143
+    ]
+   }
+  ]
+ },
+ {
+  "capture": "app-values/01-app-state/hover-warn-full",
+  "panel": "appvalues",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "click": "Constants"
+   }
+  ]
+ },
+ {
+  "capture": "app-values/01-app-state/hover-warn",
+  "panel": "appvalues",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "hover": "⚠"
+   }
+  ]
+ }
+]

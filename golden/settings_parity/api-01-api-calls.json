@@ -1,0 +1,135 @@
+[
+ {
+  "capture": "api/01-api-calls/00-page",
+  "panel": "api",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ]
+ },
+ {
+  "capture": "api/01-api-calls/01-plus-a-before",
+  "panel": "api",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ]
+ },
+ {
+  "capture": "api/01-api-calls/01-plus-b-after",
+  "panel": "api",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "click_at": [
+     345,
+     68
+    ]
+   }
+  ]
+ },
+ {
+  "capture": "api/01-api-calls/02-import-a-before",
+  "panel": "api",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ]
+ },
+ {
+  "capture": "api/01-api-calls/02-import-b-after",
+  "panel": "api",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "click_at": [
+     296,
+     68
+    ]
+   }
+  ]
+ },
+ {
+  "capture": "api/01-api-calls/_base",
+  "panel": "api",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ]
+ },
+ {
+  "capture": "api/01-api-calls/hover-docs",
+  "panel": "api",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "hover": "Docs"
+   }
+  ]
+ },
+ {
+  "capture": "api/01-api-calls/hover-import",
+  "panel": "api",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "hover_at": [
+     296,
+     68
+    ]
+   }
+  ]
+ },
+ {
+  "capture": "api/01-api-calls/hover-plus",
+  "panel": "api",
+  "project": {
+   "name": "My App"
+  },
+  "size": [
+   1500,
+   1346
+  ],
+  "steps": [
+   {
+    "hover": "x<400,y<100:+"
+   }
+  ]
+ }
+]
