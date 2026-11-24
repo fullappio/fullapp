@@ -477,6 +477,18 @@
    "resultat": "Analyse T5 OK : aucune erreur dans le code généré, aucun compte en hausse (Flutter 3.38.9)",
    "ok": true,
    "version": "eb14f06"
+  },
+  {
+   "quoi": "cargo test (main, 24/11, final)",
+   "resultat": "1 714 réussis, 0 échec, 42 ignorés (Mac, main 856ee214)",
+   "ok": true,
+   "version": "856ee21"
+  },
+  {
+   "quoi": "Rendu des états (final, 24/11)",
+   "resultat": "2 885 / 2 885 états capturés vérifiés, 29 / 30 sections (En ligne hors périmètre)",
+   "ok": true,
+   "version": "856ee21"
   }
  ],
  "reste": [
