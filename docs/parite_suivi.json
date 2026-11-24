@@ -537,8 +537,9 @@
   },
   {
    "titre": "Import FlutterFlow : 115 actions de VocoStar pas encore lues",
-   "statut": "a-faire",
-   "section": "actions"
+   "statut": "fait",
+   "section": "actions",
+   "note": "Le relevé de 115 (19/11) était périmé : l'archive VocoStar lit 279 actions, 0 laissée de côté, 0 valeur non lue (audit par déclencheur et par type, commit abd46044/merge). Tests ff_import_actions 8/8, ff_import 26/26."
   },
   {
    "titre": "Export : 5 erreurs du projet de test « tasks »",

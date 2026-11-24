@@ -46,10 +46,9 @@ gardées en double.
 
 Reste (relevé le 19/11 sur VocoStar, import d'une archive FlutterFlow, `fullapp --import`) :
 
-- **Actions que l'import ne lit pas encore** : 115 dans VocoStar, comptées dans le compte rendu de l'import
-  (« N actions (M left out) ») : déclencheurs autres que On Tap, On Double Tap et On Long Press, branches
-  conditionnelles, et types d'action que la lecture des actions de `src/ff_import.rs` ne connaît pas. L'éditeur et l'export les gèrent tous
-  (94 actions) ; seule leur lecture depuis l'archive manque.
+- **Actions de l'import FlutterFlow : fait le 24/11.** Le relevé de 115 du 19/11 est périmé : l'archive VocoStar
+  lit **279 actions, 0 laissée de côté, 0 valeur non lue** (audit par déclencheur et par type ; tests
+  `ff_import_actions` 8/8 et `ff_import` 26/26). L'éditeur et l'export gèrent les 94 actions.
 - **Messages traduits non importés** : textes des demandes d'autorisation (caméra, micro…), messages prédéfinis de
   connexion et d'envoi de fichiers.
 - **Authentification personnalisée dans les appels d'API** : VocoStar signe ses appels avec le jeton de son propre
