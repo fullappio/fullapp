@@ -727,3 +727,35 @@ pub const ERROR: u32 = 0xFFB3_261E;
 /// The color scheme's `onSurfaceVariant` of `ThemeData()` (Material 3's seed colour 0xFF6750A4): hints and inline
 /// labels the style doesn't colour.
 pub const ON_SURFACE_VARIANT: u32 = 0xFF49_454F;
+
+#[cfg(test)]
+mod tests {
+    use crate::layout::{BuildCx, Constraints, Media, Mode, Platform, Size};
+    use crate::model::{Kind, Node, Project};
+
+    /// The canvas lays a widget out as FlutterFlow Studio does, in Material 2: a palette CheckboxListTile is 64
+    /// high, 56 when Dense (72-checkboxlisttile/01, 10), and the field is shorter than in the preview. The heights
+    /// below are the test fonts (a line as high as its font size); the app's Inter makes the field 41 high
+    /// (69-textfield/01), the tiles keep theirs.
+    fn canvas_height(kind: Kind, builder: bool, dense: bool) -> f64 {
+        let project = Project::blank("Canvas");
+        let mut n = Node::new(kind);
+        crate::widgets::palette_defaults(&mut n);
+        if dense { n.props.list_tile_mut().dense = true; }
+        let engine = crate::layout::text::fixed::FixedTextEngine;
+        let media = Media { size: Size::new(390.0, 844.0), padding: crate::layout::Edges::ZERO, text_scale: 1.0 };
+        let rt = crate::render::Runtime::default();
+        let mut cx = BuildCx::new(&project, &rt, media, Platform::Android, if builder { Mode::Builder } else { Mode::Exact }, false, &engine, egui::Context::default());
+        let root = crate::layout::wrap::node(&mut cx, &n, false).expect("the widget lays out");
+        crate::layout::layout_root(&mut cx.tree, root, Constraints::loose(Size::new(390.0, 844.0))).h
+    }
+
+    #[test]
+    fn the_canvas_lays_fields_and_tiles_out_in_material_2() {
+        // Builder, then preview (Material 3): the field 38 / 37 with the test font (41 on the canvas with Inter);
+        // the tile 64, 56 when Dense.
+        assert_eq!([canvas_height(Kind::TextField, true, false), canvas_height(Kind::TextField, false, false),
+            canvas_height(Kind::CheckboxListTile, true, false), canvas_height(Kind::CheckboxListTile, true, true)],
+            [38.0, 37.0, 64.0, 56.0]);
+    }
+}
