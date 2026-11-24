@@ -131,7 +131,7 @@
    "ordre": 7,
    "dossier": "evidence/parite/barre-haut",
    "etats": "barre-haut-",
-   "note": "Captures du 22/11 sur FlutterFlow 7.2.44 (barre, menu projet, recherche) ; les états rejoués ne sont pas encore validés (menu non reproduit par l outil), rendus à refaire."
+   "note": "Captures du 22/11 sur FlutterFlow 7.2.44 ; menu projet (Copy Project ID, Home, Light Mode, Classic UI, Need Help, raccourcis, lien, What's New, versions) et palette de commandes reproduits ; les commandes propres à FullApp restent sous un séparateur. Aide Undo et menu Edit History ajoutés."
   },
   {
    "id": "palette",
@@ -466,8 +466,9 @@
   },
   {
    "titre": "Menu « Edit History » (clic droit sur la flèche d'annulation)",
-   "statut": "a-faire",
-   "section": "barre-haut"
+   "statut": "fait",
+   "section": "barre-haut",
+   "note": "Tooltip Undo (Nothing to undo / clic droit pour l historique) et menu Edit History ajoutés dans la barre du haut."
   },
   {
    "titre": "Barre du bas : 32 px de haut comme l'original (panneau décalé de 9 px)",
