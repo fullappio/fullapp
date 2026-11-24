@@ -131,6 +131,16 @@ pub fn package_imports(file: &mut CodeFile) {
 /// they need added to its head.
 pub fn helpers(project: &Project, kinds: &HashSet<Kind>, head: &mut String, body: &mut String) {
     let n = &Names::STANDARD;
+    // A DropDown with its DropDown Label Text: the dropdown widget takes the label and its style into its decoration.
+    if roots(project).any(|root| root.any(&|w| w.kind == Kind::DropDown && super::drop_down::writes_label(&w.props))) {
+        for (from, to) in [
+            ("this.menuOffset = Offset.zero, this.textOverflow});", "this.menuOffset = Offset.zero, this.textOverflow, this.labelText, this.labelTextStyle});"),
+            ("  final TextOverflow? textOverflow;\n  final List<T> options;", "  final TextOverflow? textOverflow;\n  final String? labelText;\n  final TextStyle? labelTextStyle;\n  final List<T> options;"),
+            ("        contentPadding: widget.margin,\n", "        contentPadding: widget.margin,\n        labelText: widget.labelText,\n        labelStyle: widget.labelTextStyle,\n"),
+        ] {
+            *body = body.replacen(from, to, 1);
+        }
+    }
     if kinds.contains(&Kind::VideoPlayer) || kinds.contains(&Kind::MediaDisplay) {
         head.push_str("import 'package:video_player/video_player.dart';\nimport 'package:chewie/chewie.dart';\n");
         body.push_str(&n.apply(super::dart_helpers::VIDEO_HELPER));

@@ -217,8 +217,11 @@ fn text_field(ui: &mut Ui, rect: Rect, id: Id, shown: &str, hint: &str, end: f32
 }
 
 /// A double as Dart prints it, written as it is typed (an unreadable text leaves it).
+/// An f32 as the original writes it (0.9, not 0.8999999761581: 20-swipeablestack/03, Next Card Scale).
+fn shown_f32(v: f32) -> String { crate::shaders::dart_double(v.to_string().parse::<f64>().unwrap_or(v as f64)) }
+
 pub fn double_field(ui: &mut Ui, rect: Rect, id: Id, value: &mut f32) -> bool {
-    let shown = crate::shaders::dart_double(*value as f64);
+    let shown = shown_f32(*value);
     match text_field(ui, rect, id, &shown, "", 10.0, 1.0) {
         Some(t) => match crate::right::number_text(&t).trim().parse::<f32>() { Ok(v) if v.is_finite() => { *value = v; true } _ => false },
         None => false,
@@ -233,7 +236,7 @@ pub fn integer_field(ui: &mut Ui, rect: Rect, id: Id, value: &mut u32) -> bool {
 }
 
 pub fn optional_field(ui: &mut Ui, rect: Rect, id: Id, hint: &str, value: &mut Option<f32>) -> bool {
-    let shown = value.map(|v| crate::shaders::dart_double(v as f64)).unwrap_or_default();
+    let shown = value.map(shown_f32).unwrap_or_default();
     match text_field(ui, rect, id, &shown, hint, 10.0, 1.0) {
         Some(t) if t.trim().is_empty() => { *value = None; true }
         Some(t) => match crate::right::number_text(&t).trim().parse::<f32>() { Ok(v) if v.is_finite() && v >= 0.0 => { *value = Some(v); true } _ => false },
@@ -261,7 +264,7 @@ pub fn units(ui: &mut Ui, id: Id, right: f32, ink: f32, percent: bool) -> Option
 /// A width or height: "inf" while it fills, empty while unset, the number else; its ∞ at the end (sets it to fill,
 /// again: unset).
 pub fn size_field(ui: &mut Ui, rect: Rect, id: Id, label: &str, value: &mut Option<f32>) -> bool {
-    let shown = match value { Some(v) if v.is_infinite() => "inf".to_string(), Some(v) => crate::shaders::dart_double(*v as f64), None => String::new() };
+    let shown = match value { Some(v) if v.is_infinite() => "inf".to_string(), Some(v) => shown_f32(*v), None => String::new() };
     let mut changed = false;
     if let Some(t) = text_field(ui, rect, id, &shown, "", 30.0, 0.0) {
         let t = t.trim();
@@ -422,13 +425,15 @@ pub fn list(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], selected: usize) 
     let query = text.trim().to_lowercase();
     let shown: Vec<usize> = (0..options.len()).filter(|i| text == current || query.is_empty() || options[*i].to_lowercase().contains(&query)).collect();
     let visible = shown.len().min(8) as f32;
-    let area_rect = Rect::from_min_size(pos2(rect.left(), rect.bottom() + 4.0), vec2(rect.width(), visible * 30.0 + 12.0));
+    // 16-wrap/05, 06: the list 7 taller than its choices, the first one 5 under its top.
+    let area_rect = Rect::from_min_size(pos2(rect.left(), rect.bottom() + 4.0), vec2(rect.width(), visible * 30.0 + 7.0));
     let area = egui::Area::new(id.with("list")).order(egui::Order::Foreground).fixed_pos(area_rect.min).show(ui.ctx(), |ui| {
         let p = ui.painter();
         p.add(egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: Color32::from_black_alpha(80) }.as_shape(area_rect, 8));
         p.rect(area_rect, CornerRadius::same(8), crate::app_details::PANEL, Stroke::new(1.0, Color32::from_rgb(0x23, 0x28, 0x2D)), StrokeKind::Inside);
         let (inner, _) = ui.allocate_exact_size(area_rect.size(), Sense::hover());
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner.shrink2(vec2(4.0, 6.0))));
+        let rows = Rect::from_min_size(inner.min + vec2(4.0, 5.0), vec2(inner.width() - 8.0, visible * 30.0));
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rows));
         egui::ScrollArea::vertical().id_salt(id.with("scroll")).max_height(visible * 30.0).show(&mut child, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             for &i in &shown {

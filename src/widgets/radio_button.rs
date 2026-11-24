@@ -86,7 +86,7 @@ static PROPS: [PropSpec; 31] = [
     spec_prop!("radioButtonColor", "Selected Color", PropType::Color, SpecValue::Color, "selected_color", Some("selected_color"), "null: Primary; \"\": Flutter's own"),
     spec_prop!("inactiveRadioButtonColor", "Unselected Color", PropType::Color, SpecValue::Color, "unselected_color", Some("unselected_color"), "null: Secondary Text; \"\": Flutter's own"),
     spec_prop!("toggleable", "Allow Unselected", PropType::Bool, SpecValue::Bool, "allow_unselected", None, "a second tap unselects; null: off"),
-    spec_prop!("isDisabled", "Disable", PropType::Bool, SpecValue::Bool, "disable", None, "null: off"),
+    spec_prop!("isDisabled", "Disable", PropType::Bool, SpecValue::Bool, "disable", Some("disable"), "null: off; its condition (a variable) once on"),
 ];
 
 /// The Define Options section of a RadioButton (75-radiobutton/03), at the original's pixel (crate::form_kit).
@@ -229,9 +229,17 @@ fn property_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// Disable: a head of its own with its switch (75-radiobutton/10).
 fn disable_section(ui: &mut Ui, ctx: &mut PanelCtx) {
     let saved = ui.spacing().item_spacing.y;
-    kit::body(ui, 51.0, |ui, x, w, top| {
-        let mut on = crate::widget_specs::on(ctx.props, Kind::RadioButton, "disable");
+    let was_on = crate::widget_specs::on(ctx.props, Kind::RadioButton, "disable");
+    // On, its condition under it: « Unset » in red until a variable is set (75-radiobutton/10-disable-bascule).
+    kit::body(ui, if was_on { 51.0 + kit::FIELD + 10.0 } else { 51.0 }, |ui, x, w, top| {
+        let mut on = was_on;
         if kit::title_switch(ui, x, w, top + 21.0, (ctx.id, "rb-disable"), "Disable", &mut on) { ctx.props.spec.insert("disable".into(), on.to_string()); }
+        if !was_on { return; }
+        let r = egui::Rect::from_min_size(egui::pos2(x, top + 21.0 + 32.0), egui::vec2(w, kit::FIELD));
+        if !kit::bound(ui, r, ctx.id, "disable", ctx.bindings) {
+            let resp = kit::unset_box(ui, r, egui::Id::new(("rb-disable-condition", ctx.id)));
+            crate::page_panel::variable_popup(ui, &resp, r.left_center(), egui::Id::new(("rb-disable-popup", ctx.id)), VarType::Boolean, "disable", ctx.bindings, ctx.choices);
+        }
     });
     ui.spacing_mut().item_spacing.y = saved;
 }
@@ -276,7 +284,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         // Allow Unselected and Disable (right/strips/radiobutton).
         .arg_if(ws::on(p, k, "allow_unselected") || p.bindings.contains_key("allow_unselected"), "toggleable",
             || crate::bindings::dart_value(g.project, p, "allow_unselected").unwrap_or_else(|| "true".into()))
-        .arg_if(ws::on(p, k, "disable"), "isDisabled", || "true".into())
+        .arg_if(ws::on(p, k, "disable"), "isDisabled", || crate::bindings::dart_value(g.project, p, "disable").unwrap_or_else(|| "true".into()))
 }
 
 /// The option chosen in the canvas: picked in the preview, else Initial Value.
@@ -347,7 +355,7 @@ mod tests {
         assert_eq!(props["direction"]["choices"], json!(["vertical", "horizontal"]));
         assert_eq!(props["radioButtonColor"]["bindable"], json!("selected_color"));
         assert_eq!(props["optionHeight"]["nullable"], json!(true));
-        assert_eq!(props["color"]["default"], json!("Primary"));
+        assert_eq!(props["color"]["default"], json!("Secondary Text"));
     }
 
     #[test]
@@ -363,7 +371,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.spec.get("axis").map(String::as_str), n.props.spec.get("selected.custom").map(String::as_str), n.props.spec.get("width").map(String::as_str)), (Some("Horizontal"), Some("false"), Some("90.5")));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let expected = format!("            FullRadioButton(options: ['Yes', 'No'].toList(), onChanged: (val) async {{\nsafeSetState(() {{ _values['{id}'] = val; }});\n}}, radioButtonColor: context.appColors.secondary, direction: Axis.horizontal, initialValue: 'No', textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primary, fontSize: 16.0), optionHeight: 40.0, optionWidth: 90.5, spacing: 4.0, margin: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 4.0, 0.0), alignment: WrapAlignment.center, buttonOnRight: true, toggleable: true,),\n");
+        let expected = format!("            FullRadioButton(options: ['Yes', 'No'].toList(), onChanged: (val) async {{\nsafeSetState(() {{ _values['{id}'] = val; }});\n}}, radioButtonColor: context.appColors.secondary, direction: Axis.horizontal, initialValue: 'No', textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText, fontSize: 16.0), optionHeight: 40.0, optionWidth: 90.5, spacing: 4.0, margin: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 4.0, 0.0), alignment: WrapAlignment.center, buttonOnRight: true, toggleable: true,),\n");
         assert!(code.contains(&expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["direction"], &view["props"]["optionWidth"], &view["props"]["inactiveRadioButtonColor"]), (&json!("horizontal"), &json!(90.5), &json!("")));

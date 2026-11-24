@@ -172,6 +172,7 @@ fn format_7_defaults(kind: &str) -> Option<Value> {
         "MuxBroadcast" => json!({ "width_mode": "Fill", "height_mode": "Fixed", "height": 200.0, "radius": 8.0 }),
         "PinCode" => json!({ "style": "Body Medium", "spec": { "cursor_color": "" } }),
         "PlacePicker" => json!({ "width_mode": "Fixed", "width": 200.0, "height_mode": "Fixed", "height": 40.0 }),
+        "RadioButton" => json!({ "color": { "Theme": "Primary" } }),
         "Signature" | "Slider" => json!({ "width_mode": "Fill" }),
         "StaticMap" => json!({ "spec": { "radius": "0" } }),
         "Tooltip" => json!({ "spec": { "show": "", "wait": "" } }),
@@ -200,6 +201,15 @@ pub fn upgrade_to_format_8(node: &mut Value, compact: bool) {
         if let Some(s) = props.entry("spec").or_insert_with(|| serde_json::json!({})).as_object_mut() {
             if !s.contains_key("shadow_blur") { s.insert("shadow_blur".into(), Value::from(crate::shaders::dart_double(elevation * 3.0))); }
             if !s.contains_key("shadow_dy") { s.insert("shadow_dy".into(), Value::from(crate::shaders::dart_double(elevation))); }
+        }
+    }
+    // A TextField's unset Focus Border Color was exported in Primary; transparent since, as the original writes it
+    // (69-textfield/01-ajout): an older file keeps its Primary.
+    if kind == "TextField" {
+        let present = props.contains_key("text_field");
+        if let Some(t) = props.entry("text_field").or_insert_with(|| serde_json::json!({})).as_object_mut() {
+            let unset = match t.get("focus_border_color") { None => compact || !present, Some(v) => v.as_str() == Some("None") };
+            if unset { t.insert("focus_border_color".into(), serde_json::json!({ "Theme": "Primary" })); }
         }
     }
     if renamed.is_empty() && old.is_none() { return; }

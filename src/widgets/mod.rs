@@ -355,7 +355,7 @@ const OWN_BINDINGS: &[(Kind, &[&str])] = &[
     (Kind::CheckboxListTile, TILE_TEXTS), (Kind::CheckboxListTile, CORNERS), (Kind::CheckboxListTile, &["radius"]),
     (Kind::Row, &["main_axis_size"]), (Kind::Column, &["main_axis_size"]), (Kind::Flex, &["main_axis_size"]),
     (Kind::Badge, &["fill"]),
-    (Kind::DropDown, &["text_color", "option_<n>"]), (Kind::RadioButton, &["option_<n>"]), (Kind::CheckboxGroup, &["option_<n>"]),
+    (Kind::DropDown, &["text_color", "option_<n>", "label.line_height", "label.letter_spacing"]), (Kind::RadioButton, &["option_<n>"]), (Kind::CheckboxGroup, &["option_<n>"]),
     (Kind::ChoiceChips, &["option_<n>", "chip_border", "chip_border_width", "chip_elevation", "chip_icon", "chip_icon_size",
         "chip_unsel_border", "chip_unsel_border_width", "chip_unsel_elevation", "chip_unsel_icon", "chip_unsel_icon_size", "chip_unselected"]),
     (Kind::CreditCardForm, &["dense"]),

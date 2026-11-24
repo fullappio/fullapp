@@ -196,6 +196,13 @@ pub fn dart_text(cx: &mut BuildCx, style: &str, s: &str, inherit: Inherited) -> 
     text(cx, span, TextAlign::Start, None, true, TextOverflow::Clip)
 }
 
+/// The editor's canvas lays fields and list tiles out as the original's does, in Material 2 (FlutterFlow's themes:
+/// no inputGap, Material 2's paddings, text lines at their font's height, a tile's minimum vertical padding 4); the
+/// preview and the exact layout keep Material 3, as the exported app.
+pub fn canvas_m2(cx: &BuildCx) -> bool {
+    cx.mode == super::Mode::Builder && !cx.preview()
+}
+
 /// `ThemeData.materialTapTargetSize` of the emulated platform: `padded` on a phone, Android and iOS alike.
 pub fn tap_target_padded(cx: &BuildCx) -> bool {
     matches!(cx.platform, Platform::Android | Platform::Ios)
@@ -248,7 +255,9 @@ pub struct Tile {
 /// `Material(color: transparent)` › `ListTile.build`: InkWell › Ink(ShapeDecoration(tileColor, shape)) ›
 /// SafeArea(minimum: contentPadding, top: false, bottom: false) › `_ListTile`.
 pub fn list_tile(cx: &mut BuildCx, t: Tile) -> BoxId {
-    let spec = ListTileSpec::m3(t.leading.is_some(), t.subtitle.is_some(), t.trailing.is_some(), t.dense, t.density);
+    let mut spec = ListTileSpec::m3(t.leading.is_some(), t.subtitle.is_some(), t.trailing.is_some(), t.dense, t.density);
+    // Material 2's minimum vertical padding on the canvas (72-checkboxlisttile/01: 64 high, Dense 56).
+    if canvas_m2(cx) { spec.min_vertical_padding = 4.0; }
     let kids: Vec<BoxId> = [t.leading, Some(t.title), t.subtitle, t.trailing].into_iter().flatten().collect();
     let tile = compose::multi(&mut cx.tree, Prim::ListTile(spec), &kids, "ListTile");
     let p = t.padding.unwrap_or(Edges::ltrb(16.0, 0.0, 24.0, 0.0));
@@ -318,7 +327,20 @@ pub struct Field {
 pub fn input_decorator(cx: &mut BuildCx, f: Field) -> BoxId {
     let outline = f.border.is_outline();
     let label_size = f.label.as_ref().map_or(16.0, |l| l.font_size);
-    let (padding, floating) = if outline {
+    let m2 = canvas_m2(cx);
+    let (padding, floating) = if m2 {
+        // Material 2's paddings, as the original's canvas lays its fields out (69-textfield/01: 41 high dense and
+        // outlined, 17-dense-bascule 49, 19-enabled-bascule 25 filled): no gap before the input.
+        let p = match (outline, f.filled, f.dense) {
+            (true, _, true) => Edges::ltrb(12.0, 20.0, 12.0, 12.0),
+            (true, _, false) => Edges::ltrb(12.0, 24.0, 12.0, 16.0),
+            (false, true, true) => Edges::ltrb(12.0, 8.0, 12.0, 8.0),
+            (false, true, false) => Edges::all(12.0),
+            (false, false, true) => Edges::ltrb(0.0, 8.0, 0.0, 8.0),
+            (false, false, false) => Edges::ltrb(0.0, 12.0, 0.0, 12.0),
+        };
+        (p, if outline { 0.0 } else { (4.0 + 0.75 * label_size) * cx.media.text_scale })
+    } else if outline {
         (if f.dense { Edges::ltrb(12.0, 16.0, 12.0, 8.0) } else { Edges::ltrb(12.0, 20.0, 12.0, 12.0) }, 0.0)
     } else {
         let v = if f.dense { 4.0 } else { 8.0 };
@@ -327,6 +349,7 @@ pub fn input_decorator(cx: &mut BuildCx, f: Field) -> BoxId {
     };
     let content_padding = f.content_padding.unwrap_or(padding);
     let input_gap = match f.border {
+        _ if m2 => 0.0,
         FieldBorder::Outline(_, _, gap) => gap,
         _ if f.filled => 4.0,
         _ => 0.0,
@@ -592,8 +615,11 @@ pub fn rt_val<'a>(cx: &'a BuildCx, n: &Node) -> Option<&'a crate::render::RtVal>
 pub fn text_form_field(cx: &mut BuildCx, field: &Dart, value: &str, error: Option<String>, part_of: Option<u64>) -> BoxId {
     use super::style::{dart_color, BODY_LARGE};
     let style = field.get("style").map(str::to_string).unwrap_or_else(|| crate::codegen::style("bodyLarge"));
-    let base = dart_span(cx, &style, String::new(), BODY_LARGE);
-    let inherit = Inherited { size: base.font_size, letter_spacing: Some(base.letter_spacing.unwrap_or(0.5)), height: Some(base.height.unwrap_or(1.5)), ..BODY_LARGE };
+    // The canvas's Material 2 lines are as high as their font (69-textfield/01: the field 41 high).
+    let m2 = canvas_m2(cx);
+    let body = if m2 { Inherited { height: None, leading_distribution: None, ..BODY_LARGE } } else { BODY_LARGE };
+    let base = dart_span(cx, &style, String::new(), body);
+    let inherit = Inherited { size: base.font_size, letter_spacing: Some(base.letter_spacing.unwrap_or(0.5)), height: if m2 { base.height } else { Some(base.height.unwrap_or(1.5)) }, ..body };
     let obscure = field.flag("obscureText").unwrap_or(false);
     let shown = if obscure { "•".repeat(value.chars().count()) } else { value.to_string() };
     let align = match field.get("textAlign") {
@@ -688,7 +714,8 @@ fn suffix_glyph(cx: &mut BuildCx, code: &str, dense: bool) -> BoxId {
     let name = names.last().copied().unwrap_or("clear").to_string();
     let after = code.find("Icon(").map(|i| &code[i..]).unwrap_or(code);
     let size = after.split_once("size:").and_then(|(_, v)| v.trim_start().split(|c: char| c == ',' || c == ')').next()?.trim().parse::<f64>().ok()).unwrap_or(if dense { 18.0 } else { 24.0 });
-    let color = after.split_once("color:").and_then(|(_, v)| super::style::dart_color(cx, v.trim_start().split(',').next()?.trim().trim_end_matches(')'))).unwrap_or(ON_SURFACE_VARIANT);
+    // Without a colour, the original's canvas draws them in black54 (69-textfield/20, 21).
+    let color = after.split_once("color:").and_then(|(_, v)| super::style::dart_color(cx, v.trim_start().split(',').next()?.trim().trim_end_matches(')'))).unwrap_or(0x8A00_0000);
     let glyph = crate::widgets::icon::icon_box(cx, &name, size, color);
     let center = compose::center(&mut cx.tree, Some(glyph));
     compose::sized_box(&mut cx.tree, Some(40.0), Some(40.0), Some(center))
@@ -700,3 +727,35 @@ pub const ERROR: u32 = 0xFFB3_261E;
 /// The color scheme's `onSurfaceVariant` of `ThemeData()` (Material 3's seed colour 0xFF6750A4): hints and inline
 /// labels the style doesn't colour.
 pub const ON_SURFACE_VARIANT: u32 = 0xFF49_454F;
+
+#[cfg(test)]
+mod tests {
+    use crate::layout::{BuildCx, Constraints, Media, Mode, Platform, Size};
+    use crate::model::{Kind, Node, Project};
+
+    /// The canvas lays a widget out as FlutterFlow Studio does, in Material 2: a palette CheckboxListTile is 64
+    /// high, 56 when Dense (72-checkboxlisttile/01, 10), and the field is shorter than in the preview. The heights
+    /// below are the test fonts (a line as high as its font size); the app's Inter makes the field 41 high
+    /// (69-textfield/01), the tiles keep theirs.
+    fn canvas_height(kind: Kind, builder: bool, dense: bool) -> f64 {
+        let project = Project::blank("Canvas");
+        let mut n = Node::new(kind);
+        crate::widgets::palette_defaults(&mut n);
+        if dense { n.props.list_tile_mut().dense = true; }
+        let engine = crate::layout::text::fixed::FixedTextEngine;
+        let media = Media { size: Size::new(390.0, 844.0), padding: crate::layout::Edges::ZERO, text_scale: 1.0 };
+        let rt = crate::render::Runtime::default();
+        let mut cx = BuildCx::new(&project, &rt, media, Platform::Android, if builder { Mode::Builder } else { Mode::Exact }, false, &engine, egui::Context::default());
+        let root = crate::layout::wrap::node(&mut cx, &n, false).expect("the widget lays out");
+        crate::layout::layout_root(&mut cx.tree, root, Constraints::loose(Size::new(390.0, 844.0))).h
+    }
+
+    #[test]
+    fn the_canvas_lays_fields_and_tiles_out_in_material_2() {
+        // Builder, then preview (Material 3): the field 38 / 37 with the test font (41 on the canvas with Inter);
+        // the tile 64, 56 when Dense.
+        assert_eq!([canvas_height(Kind::TextField, true, false), canvas_height(Kind::TextField, false, false),
+            canvas_height(Kind::CheckboxListTile, true, false), canvas_height(Kind::CheckboxListTile, true, true)],
+            [38.0, 37.0, 64.0, 56.0]);
+    }
+}

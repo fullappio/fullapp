@@ -727,7 +727,12 @@ pub fn code(g: &Gen, n: &Node) -> Call {
 
 /// A custom style (label, hint, error) as Dart: its theme style with what the group set over it.
 fn custom_style_code(g: &Gen, p: &WidgetProps, k: Kind, prefix: &str) -> String {
-    let s = kit::spec_style(p, k, prefix);
+    let mut s = kit::spec_style(p, k, prefix);
+    // A Label style left without a colour is in its own Secondary Text, as the panel shows it (69-textfield/04…06)
+    // and the original's canvas draws the hint (69-textfield/01-ajout).
+    if *s.color() == ColorRef::None && !s.bindings.contains_key("color") && s.style().starts_with("Label") {
+        *s.color_mut() = kit::style_color(s.style());
+    }
     g.text_style_code(&s, s.style())
 }
 
@@ -967,8 +972,8 @@ mod tests {
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         for expected in ["selectedTextStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText, fontSize: (value).toDouble())",
             "uncheckedTextStyle: context.appTextStyles.bodyMedium.override(fontSize: (value).toDouble())",
-            "labelStyle: context.appTextStyles.labelMedium.override(fontSize: (value).toDouble())",
-            "hintStyle: context.appTextStyles.labelMedium.override(fontSize: (value).toDouble())",
+            "labelStyle: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText, fontSize: (value).toDouble())",
+            "hintStyle: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText, fontSize: (value).toDouble())",
             "errorStyle: context.appTextStyles.bodySmall.override(color: context.appColors.error, fontSize: (value).toDouble())"] {
             assert!(code.contains(expected), "{expected}\n{code}");
         }
@@ -1016,6 +1021,21 @@ mod tests {
     }
 
     /// A TextField from the palette has FlutterFlow's values (69-textfield/01…12) and writes them.
+    /// Format 8: an older TextField whose Focus Border Color was unset (exported in Primary then) keeps Primary.
+    #[test]
+    fn an_older_unset_focus_border_keeps_its_primary() {
+        let primary = serde_json::json!({ "Theme": "Primary" });
+        let mut full = serde_json::json!({ "kind": "TextField", "props": { "text_field": { "focus_border_color": "None" } } });
+        crate::storage::upgrade_to_format_8(&mut full, false);
+        assert_eq!(full["props"]["text_field"]["focus_border_color"], primary);
+        let mut compact = serde_json::json!({ "kind": "TextField", "props": {} });
+        crate::storage::upgrade_to_format_8(&mut compact, true);
+        assert_eq!(compact["props"]["text_field"]["focus_border_color"], primary);
+        let mut set = serde_json::json!({ "kind": "TextField", "props": { "text_field": { "focus_border_color": { "Theme": "Error" } } } });
+        crate::storage::upgrade_to_format_8(&mut set, true);
+        assert_eq!(set["props"]["text_field"]["focus_border_color"], serde_json::json!({ "Theme": "Error" }));
+    }
+
     #[test]
     fn the_palette_field_is_flutterflows() {
         let mut p = Project::blank("Palette");
@@ -1026,7 +1046,7 @@ mod tests {
         assert_eq!(crate::widget_specs::text(&field.props, Kind::TextField, "hint.style"), "Label Medium");
         p.pages[0].root.children.push(field);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        for expected in ["SizedBox(width: 200.0, child:", "labelStyle: context.appTextStyles.labelMedium,", "hintStyle: context.appTextStyles.labelMedium,", "hintText: 'TextField',",
+        for expected in ["SizedBox(width: 200.0, child:", "labelStyle: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),", "hintStyle: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),", "hintText: 'TextField',",
             "enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Color(0x00000000), width: 1.0), borderRadius: BorderRadius.circular(8.0)),",
             "focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: Color(0x00000000), width: 1.0), borderRadius: BorderRadius.circular(8.0)),",
             "errorBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.error, width: 1.0)", "isDense: true,", "fillColor: context.appColors.secondaryBackground,",

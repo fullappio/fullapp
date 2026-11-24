@@ -47,9 +47,13 @@ pub(crate) static ROWS: &[R] = &[
     h("Horizontal", "offset_x", F::Opt), h("Vertical", "offset_y", F::Opt),
     r("Icon", "icon", F::Icon("keyboard_arrow_down_rounded")),
     h("Icon Size", "icon_size", F::Num(24.0)), h("Icon Color", "icon_color", F::Color("Secondary Text")),
+    // DropDown Label Text, while the menu isn't fixed under the field (70-dropdown/14-fix-position-bascule).
+    r("Label Text", "label_text", F::Text("")),
+    r("Theme Text Style", "label.style", F::Style("Label Medium")),
+    h("Font Size", "label.size", F::Opt), h("Text Color", "label.color", F::Color("")),
 ];
 
-static PROPS: [PropSpec; 38] = [
+static PROPS: [PropSpec; 40] = [
     options::OPTIONS,
     spec_prop!("showOptionLabels", "Add Option Labels", PropType::Bool, SpecValue::Bool, "option_labels", None, "optionLabels is written while on; null: off"),
     PropSpec { name: "optionLabels", label: "Option N Label", ty: PropType::Object, optional: true,
@@ -98,6 +102,10 @@ static PROPS: [PropSpec; 38] = [
     spec_prop!("dropdownIcon", "Icon", PropType::Text, SpecValue::Text, "icon", Some("icon"), "Flutter's icon: a Material icon name; \"\" for none; null: keyboard_arrow_down_rounded (a String variable on it keeps the icon)"),
     spec_prop!("iconSize", "Icon Size", PropType::Number, SpecValue::Number, "icon_size", Some("icon_size"), "null: 24"),
     spec_prop!("iconColor", "Icon Color", PropType::Color, SpecValue::Color, "icon_color", Some("icon_color"), "null: Secondary Text; \"\": Secondary Text"),
+    spec_prop!("labelText", "Label Text", PropType::Text, SpecValue::Text, "label_text", Some("label_text"),
+        "the field's label (labelText) while Fix Position is off; null or \"\": none"),
+    spec_prop!("labelThemeStyle", "Label Theme Text Style", PropType::Text, SpecValue::Text, "label.style", None,
+        "the label's theme text style (labelTextStyle, with the label's Font Size / Text Color…); null: Label Medium"),
     PropSpec { name: "maxHeightUnit", label: "Max Height (%)", ty: PropType::Choice(&["%"]), optional: true, help: "\"%\": Max Height in % of the screen's height; null: pixels",
         binding: None, fields: &["spec.max_h_unit"],
         get: |p| p.spec.get("max_h_unit").map_or(serde_json::Value::Null, |u| json!(u)),
@@ -116,7 +124,7 @@ const THEME_STYLE_PROP: PropSpec = PropSpec { help: "a theme text style; empty f
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
 
 /// The sections after it (70-dropdown/04…08, 10…14).
-static SECTIONS: [Section; 8] = [
+static SECTIONS: [Section; 9] = [
     Section::Titled("Initial Configuration", "initial option value hint text", &[Row::Editor(Editor::Custom(initial_rows))]),
     Section::Always(&[Row::Editor(Editor::Custom(disable_section))]),
     Section::Titled("DropDown Multi Select", "allow multi select", &[Row::Editor(Editor::Custom(multi_rows))]),
@@ -125,6 +133,9 @@ static SECTIONS: [Section; 8] = [
     Section::Titled("DropDown Properties", "width height max height margin", &[Row::Editor(Editor::Custom(size_rows))]),
     Section::Titled("DropDown Style", "fill color menu elevation border width radius focus hides underline fix position menu offset", &[Row::Editor(Editor::Custom(style_rows))]),
     Section::Titled("Icon Properties", "icon size color", &[Row::Editor(Editor::Custom(icon_rows))]),
+    // 70-dropdown/14-fix-position-bascule: under Icon Properties once Fix Position is off.
+    Section::When(|p| !crate::widget_specs::on(p, Kind::DropDown, "fix_position"),
+        &[Section::Titled("DropDown Label Text", "label text style", &[Row::Editor(Editor::Custom(label_rows))])]),
 ];
 
 fn labels_on(p: &crate::model::WidgetProps) -> bool { p.spec.get("option_labels").is_some_and(|v| v == "true") }
@@ -286,6 +297,42 @@ fn search_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
         kit::style_group_with(ui, x, w, top + t, id, 5, &mut after, theme, ctx.bindings, choices, kit::prefixed("search"), false, false);
         kit::store_spec_style(ctx.props, "search", &before, &after);
     });
+}
+
+/// DropDown Label Text (70-dropdown/14): « Text ⚙ » and its field, then the label's text style group, as Search Hint
+/// Text's (its ⚙ under « label_text », « label.size »…).
+fn label_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let shadows = kit::spec_style(ctx.props, Kind::DropDown, "label").button().text_shadows.len();
+    let text = kit::FIRST;
+    let t = text + kit::PITCH + kit::UNDER;
+    kit::body(ui, t + kit::style_group_height_with(shadows, false, false) + kit::END_FIELD, |ui, x, w, top| {
+        let (id, theme, choices) = (ctx.id, ctx.theme, ctx.choices);
+        kit::labelled(ui, x, top + text, "Text", Some((id, "label_text", VarType::String)), ctx.bindings, choices);
+        let r = kit::field(x, top + text, w);
+        if !kit::bound(ui, r, id, "label_text", ctx.bindings) {
+            let mut label = crate::widget_specs::text(ctx.props, Kind::DropDown, "label_text");
+            if kit::text_field(ui, r, egui::Id::new(("dd-label-text", id)), &mut label, "") { ctx.props.spec.insert("label_text".into(), label); }
+        }
+        let before = kit::spec_style(ctx.props, Kind::DropDown, "label");
+        let mut after = before.clone();
+        kit::style_group_with(ui, x, w, top + t, id, 6, &mut after, theme, ctx.bindings, choices, kit::prefixed("label"), false, false);
+        kit::store_spec_style(ctx.props, "label", &before, &after);
+    });
+}
+
+/// Whether the field writes its label (DropDown Label Text): Fix Position off, and a label or one of its variables.
+pub(crate) fn writes_label(p: &crate::model::WidgetProps) -> bool {
+    use crate::widget_specs as ws;
+    !ws::on(p, Kind::DropDown, "fix_position")
+        && (!ws::text(p, Kind::DropDown, "label_text").trim().is_empty() || p.bindings.keys().any(|k| k == "label_text" || k.starts_with("label.")))
+}
+
+/// The label's style: its theme style (Label Medium) in its Secondary Text unless coloured, as the TextField's.
+fn label_style_code(g: &Gen, p: &crate::model::WidgetProps) -> String {
+    let mut s = kit::spec_style(p, Kind::DropDown, "label");
+    if *s.color() == ColorRef::None && !s.bindings.contains_key("color") && s.style().starts_with("Label") { *s.color_mut() = kit::style_color(s.style()); }
+    let style = if s.style().is_empty() { "Label Medium".to_string() } else { s.style().clone() };
+    g.text_style_code(&s, &style)
 }
 
 /// The options' text: the text style group without Styling nor Text Align (70-dropdown/05); Text Color's ⚙ is kept
@@ -534,7 +581,10 @@ fn standard_code(g: &Gen, n: &Node) -> Option<Call> {
         .arg("fillColor", fill)
         .arg("contentPadding", edge(&margin))
         .arg("enabledBorder", format!("OutlineInputBorder(borderSide: BorderSide(color: {border}, width: {border_w}), borderRadius: {radius})"))
-        .arg("focusedBorder", format!("OutlineInputBorder(borderSide: BorderSide(color: {focus}, width: {focus_w}), borderRadius: {radius})"));
+        .arg("focusedBorder", format!("OutlineInputBorder(borderSide: BorderSide(color: {focus}, width: {focus_w}), borderRadius: {radius})"))
+        // DropDown Label Text (70-dropdown/14).
+        .arg_if(writes_label(p), "labelText", || g.spec_text(p, k, "label_text"))
+        .arg_if(writes_label(p), "labelStyle", || label_style_code(g, p));
     let icon_name = ws::text(p, k, "icon");
     let mut field = Call::new("DropdownButtonFormField<String>")
         .arg_if(initial.is_some(), "initialValue", || initial.clone().unwrap_or_default())
@@ -618,6 +668,9 @@ pub fn full_code(g: &Gen, n: &Node) -> Call {
             format!("[{}]", labels.join(", "))
         })
         .arg_if(p.text_overflow().is_some(), "textOverflow", || p.text_overflow().map(|m| m.dart()).unwrap_or_default().to_string())
+        // DropDown Label Text (70-dropdown/14): the field's label and its style.
+        .arg_if(writes_label(p), "labelText", || g.spec_text(p, k, "label_text"))
+        .arg_if(writes_label(p), "labelTextStyle", || label_style_code(g, p))
         .arg("textStyle", g.text_style_code(&text_props(g, p), if p.style().is_empty() { "Body Medium" } else { p.style() }))
 }
 
@@ -838,6 +891,35 @@ mod tests {
         assert!(code.contains("SizedBox(height: 40.0") && code.contains("hint: Text('Select...', style: context.appTextStyles.bodyMedium"), "{code}");
     }
 
+    /// DropDown Label Text (70-dropdown/14): shown in the panel once Fix Position is off, saved and read back, written
+    /// into the field's decoration (FullDropDown taking it too); nothing while the menu is fixed or the label empty.
+    #[test]
+    fn the_label_text_is_saved_and_exported_while_the_position_is_not_fixed() {
+        let mut p = Project::blank("Label");
+        let mut dd = Node::new(Kind::DropDown);
+        super::palette_defaults(&mut dd);
+        let id = dd.id;
+        p.pages[0].root.children.push(dd);
+        let set = |p: &mut Project, props: serde_json::Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props }).unwrap();
+        set(&mut p, json!({ "labelText": "Size" }));
+        let fixed = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(!fixed.contains("labelText:"), "{fixed}");
+        set(&mut p, json!({ "fixPosition": false }));
+        let back = crate::model::project_from_json(&crate::model::project_to_json(&p)).unwrap();
+        let n = back.pages[0].root.find(id).unwrap();
+        assert_eq!(crate::widget_specs::text(&n.props, Kind::DropDown, "label_text"), "Size");
+        let code = crate::codegen::widgets_page_file(&back, &back.pages[0]).text;
+        assert!(code.contains("labelText: 'Size',") && code.contains("labelStyle: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),"), "{code}");
+        // FullDropDown (several choices) takes the label too, and widgets.dart's FullDropDown reads it.
+        let mut multi = back.clone();
+        multi.pages[0].root.find_mut(id).unwrap().props.spec.insert("multi".into(), "true".into());
+        let code = crate::codegen::widgets_page_file(&multi, &multi.pages[0]).text;
+        assert!(code.contains("labelText: 'Size',") && code.contains("labelTextStyle: context.appTextStyles.labelMedium"), "{code}");
+        let widgets = crate::codegen::widgets_file(&multi).text;
+        assert!(widgets.contains("this.labelText, this.labelTextStyle});") && widgets.contains("labelText: widget.labelText,"), "{widgets}");
+        assert!(!crate::codegen::widgets_file(&Project::blank("None")).text.contains("labelTextStyle"));
+    }
+
 }
 
 /// `code()` lowered (conception § 3.5, step 6): FullDropDown as widgets.dart builds it,
@@ -898,9 +980,12 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let padded = compose::padding(&mut cx.tree, Edges::ltrb(0.0, 0.0, 12.0, 0.0), Some(glyph));
     let suffix = compose::constrained_box(&mut cx.tree, Constraints::new(icon_size + 12.0, f64::INFINITY, icon_size, f64::INFINITY), Some(padded));
     let border_color = d.get("borderColor").and_then(|c| crate::layout::style::dart_color(cx, c)).unwrap_or(0xFF9E_9E9E);
+    // DropDown Label Text: the label floats over the outline once an option or the hint shows.
+    let label = d.get("labelText").and_then(|v| f::dart_shown(cx, v)).filter(|t| !t.is_empty())
+        .map(|t| crate::layout::style::dart_span(cx, d.get("labelTextStyle").unwrap_or(""), t, crate::layout::style::BODY_MEDIUM));
     let decorator = f::input_decorator(cx, Field {
         input: Some(input),
-        label: None,
+        label,
         hint: None,
         suffix_icon: Some(suffix),
         content_padding: d.get("margin").and_then(f::dart_edges),

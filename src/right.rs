@@ -247,9 +247,9 @@ fn default_name(project: &Project, n: &Node) -> String {
     match n.kind {
         Kind::ComponentRef => project.component(n.props.component()).map(|c| c.name.clone()).unwrap_or_else(|| n.kind.label().to_string()),
         Kind::CustomWidget if !n.props.custom_name().is_empty() => n.props.custom_name().clone(),
-        // A slidable ListTile is still « ListTile » (31-slidablelisttile/01-ajout).
-        Kind::SlidableListTile => "ListTile".into(),
-        _ => n.kind.label().to_string(),
+        // A slidable ListTile is still « ListTile » (31-slidablelisttile/01-ajout), a PaginatedDataTable « DataTable »
+        // (21-datatable/01-ajout).
+        _ => crate::model::default_name(n.kind).to_string(),
     }
 }
 
@@ -511,7 +511,9 @@ pub(crate) fn sub_section(ui: &mut Ui, q: &str, title: &str) -> bool {
 pub(crate) fn section_head(ui: &mut Ui, title: &str, open: bool) -> (egui::Response, egui::Rect, f32) {
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
     // The icon sections' titles are FlutterFlow's grey, semibold (27-icon/03, 28-button/06: « Icon Properties »).
-    let galley = if title.ends_with("Icon Properties") {
+    let kind: String = ui.data(|d| d.get_temp(egui::Id::new("right_panel_kind"))).unwrap_or_default();
+    let grey = title.ends_with("Icon Properties") && !matches!(kind.as_str(), "Expandable" | "TextField");
+    let galley = if grey {
         ui.painter().text(rect.left_center(), Align2::LEFT_CENTER, title, crate::setup_kit::semibold(SECTION_TITLE), MUTED)
     } else {
         ui.painter().text(rect.left_center(), Align2::LEFT_CENTER, title, FontId::new(SECTION_TITLE, crate::render::bold_family()), TEXT)

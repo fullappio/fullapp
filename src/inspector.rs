@@ -335,7 +335,8 @@ pub fn tabs(app: &FlowApp) -> Vec<(RightTab, &'static str, &'static str)> {
         (RightTab::Actions, "\u{e906}", "Actions")];
     // GenUI Chat has no Backend Query (64-genui-chat/01-ajout: four tabs).
     // A RichTextSpan neither (24-richtext/08-clic-style-span-selectionne: four tabs).
-    if !app.selected_node().is_some_and(|n| matches!(n.kind, Kind::GenUIChat | Kind::RichTextSpan)) { tabs.push((RightTab::BackendQuery, "\u{e902}", "Backend Query")); }
+    // A DataTable neither (21-datatable/01-ajout: its rows come from Generate Dynamic Children).
+    if !app.selected_node().is_some_and(|n| matches!(n.kind, Kind::GenUIChat | Kind::RichTextSpan | Kind::PaginatedDataTable)) { tabs.push((RightTab::BackendQuery, "\u{e902}", "Backend Query")); }
     if app.selected_node().is_some_and(dynamic_configurable) {
         tabs.push((RightTab::DynamicChildren, "\u{e90d}", "Generate Dynamic Children"));
     }
