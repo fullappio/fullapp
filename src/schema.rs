@@ -1212,7 +1212,7 @@ pub fn app_events(app: &mut FlowApp, ui: &mut Ui, editor: bool) {
     let blocks = crate::actions::custom_code_names(&app.project).1;
     let FlowApp { project, schema, .. } = app;
     if !editor {
-        if crate::workspace::nav_header_docs_tip(ui, "App Events", "https://docs.flutterflow.io/concepts/app-events", "App events docs").on_hover_text("New app event").clicked() {
+        if crate::workspace::nav_header_docs_tip(ui, "App Events", "https://docs.flutterflow.io/concepts/app-events", "App events docs", "New app event").clicked() {
             let names: Vec<_> = project.app_events.iter().map(|e| e.name.clone()).collect();
             let name = (1..).map(|n| format!("New app event {n}")).find(|name| event_name_error(name, &names).is_none()).unwrap();
             project.app_events.push(AppEvent { name, ..Default::default() });
@@ -1382,7 +1382,7 @@ fn unused_agent_name(agents: &[AiAgent]) -> String {
 
 pub fn ai_agents(app: &mut FlowApp, ui: &mut Ui) {
     let FlowApp { project, schema, .. } = app;
-    if crate::workspace::nav_header_docs_tip(ui, "AI Agents", "https://docs.flutterflow.io/integrations/ai-agents", "AI agents docs").on_hover_text("New agent").clicked() {
+    if crate::workspace::nav_header_docs_tip(ui, "AI Agents", "https://docs.flutterflow.io/integrations/ai-agents", "AI agents docs", "New agent").clicked() {
         let name = unused_agent_name(&project.ai_agents);
         project.ai_agents.push(AiAgent { name, ..Default::default() });
         schema.agent_open = Some(project.ai_agents.len() - 1);

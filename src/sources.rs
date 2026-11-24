@@ -166,7 +166,7 @@ fn cloud_list(app: &mut FlowApp, ui: &mut Ui, query: &str) {
     let firebase = app.project.custom_code.iter().filter(|f| f.category == "Cloud Functions").count();
     cloud_category(app, ui, "cloud_firebase_open", "Firebase Cloud Functions", firebase, CloudMark::Firebase, |app, ui| {
         if "package.json".contains(query) {
-            if cloud_row(ui, "package.json", 14.0, app.schema.cloud_package_open) {
+            if cloud_row(ui, "package.json", 18.0, app.schema.cloud_package_open) {
                 app.schema.cloud_package_open = true;
             }
         }
@@ -174,7 +174,7 @@ fn cloud_list(app: &mut FlowApp, ui: &mut Ui, query: &str) {
             .filter(|(_, f)| f.category == "Cloud Functions" && f.name.to_lowercase().contains(query)).map(|(i, _)| i).collect();
         for i in indices {
             let name = app.project.custom_code[i].name.clone();
-            if cloud_row(ui, &name, 14.0, app.schema.code_sel == i && !app.schema.cloud_package_open) {
+            if cloud_row(ui, &name, 18.0, app.schema.code_sel == i && !app.schema.cloud_package_open) {
                 app.schema.code_sel = i;
                 app.schema.cloud_package_open = false;
             }
@@ -187,7 +187,7 @@ fn cloud_list(app: &mut FlowApp, ui: &mut Ui, query: &str) {
             .filter(|(_, f)| f.category == edge && f.name.to_lowercase().contains(query)).map(|(i, _)| i).collect();
         for i in indices {
             let name = app.project.custom_code[i].name.clone();
-            if cloud_row(ui, &name, 14.0, app.schema.code_sel == i && !app.schema.cloud_package_open) {
+            if cloud_row(ui, &name, 18.0, app.schema.code_sel == i && !app.schema.cloud_package_open) {
                 app.schema.code_sel = i;
                 app.schema.cloud_package_open = false;
             }
@@ -202,20 +202,20 @@ fn cloud_category(app: &mut FlowApp, ui: &mut Ui, id: &str, title: &str, count: 
     let c = rect.left_center();
     if response.hovered() { ui.painter().rect_filled(rect, 5, Color32::from_rgb(0x23, 0x28, 0x2E)); }
     // The chevron of a collapsed list, the original's small filled triangle.
-    let (cx, cy) = (c.x + 8.0, c.y);
+    let (cx, cy) = (c.x + 11.0, c.y);
     let triangle = if open { vec![pos2(cx - 4.0, cy - 2.0), pos2(cx + 4.0, cy - 2.0), pos2(cx, cy + 3.0)] }
         else { vec![pos2(cx - 2.0, cy - 4.0), pos2(cx - 2.0, cy + 4.0), pos2(cx + 3.0, cy)] };
     ui.painter().add(egui::Shape::convex_polygon(triangle, MUTED, Stroke::NONE));
     match mark {
-        CloudMark::Firebase => firebase_flame(ui, pos2(c.x + 20.0, cy), 13.0),
-        CloudMark::Supabase => { ui.painter().text(pos2(c.x + 20.0, cy), Align2::CENTER_CENTER, '\u{eedd}', FontId::new(17.0, FontFamily::Name("material".into())), Color32::from_rgb(0x3E, 0xCF, 0x8E)); }
+        CloudMark::Firebase => firebase_flame(ui, pos2(c.x + 23.0, cy), 13.0),
+        CloudMark::Supabase => { ui.painter().text(pos2(c.x + 23.0, cy), Align2::CENTER_CENTER, '\u{eedd}', FontId::new(17.0, FontFamily::Name("material".into())), Color32::from_rgb(0x3E, 0xCF, 0x8E)); }
     }
     let mut job = egui::text::LayoutJob::default();
     let font = FontId::new(13.0, FontFamily::Name("storyboard-bold".into()));
     job.append(title, 0.0, egui::TextFormat::simple(font, crate::app::TEXT));
     job.append(&format!(" {count}"), 0.0, egui::TextFormat::simple(FontId::new(13.0, FontFamily::Name("storyboard".into())), crate::app::TEXT));
     let galley = ui.painter().layout_job(job);
-    ui.painter().galley(pos2(c.x + 35.0, cy - galley.size().y / 2.0), galley, crate::app::TEXT);
+    ui.painter().galley(pos2(c.x + 39.0, cy - galley.size().y / 2.0), galley, crate::app::TEXT);
     if response.clicked() {
         ui.ctx().data_mut(|d| d.insert_temp(open_id, !open));
     }
@@ -251,7 +251,7 @@ fn cloud_package_editor(app: &mut FlowApp, ui: &mut Ui) {
     let p = ui.painter().clone();
     let label_font = FontId::new(11.5, FontFamily::Name("storyboard".into()));
     let text_font = FontId::new(13.0, FontFamily::Name("storyboard".into()));
-    p.text(pos2(area.left(), area.top() + 18.0), Align2::LEFT_CENTER, "File Name", label_font, MUTED);
+    p.text(pos2(area.left(), area.top() + 16.0), Align2::LEFT_CENTER, "File Name", label_font, MUTED);
     let field = Rect::from_min_size(pos2(area.left() + 6.0, area.top() + 28.0), vec2(290.0, 32.0));
     p.rect(field, 6, Color32::TRANSPARENT, Stroke::new(1.0, crate::app::BORDER), egui::StrokeKind::Inside);
     p.text(pos2(field.left() + 12.0, field.center().y), Align2::LEFT_CENTER, "package.json", text_font.clone(), crate::app::TEXT);
