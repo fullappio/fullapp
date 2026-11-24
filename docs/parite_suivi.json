@@ -540,8 +540,9 @@
   },
   {
    "titre": "Export : 5 erreurs du projet de test « tasks »",
-   "statut": "a-faire",
-   "section": "export"
+   "statut": "fait",
+   "section": "export",
+   "note": "Fixture golden/projects/tasks.json nettoyée (custom_action1) ; le code exporté de tasks passe flutter analyze sans erreur."
   },
   {
    "titre": "scripts/menage.sh : « branch 'HEAD' not found »",

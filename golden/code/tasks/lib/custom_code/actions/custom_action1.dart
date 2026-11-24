@@ -5,5 +5,5 @@ Future<dynamic> customAction1(BuildContext context) async {
   return null;
   // END CUSTOM CODE
 
-è¨olpèok
+  // Custom code after the markers is kept verbatim.
 }

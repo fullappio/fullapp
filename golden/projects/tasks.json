@@ -8110,7 +8110,7 @@
       "name": "customAction1",
       "category": "Actions",
       "description": "",
-      "source": "import 'package:flutter/material.dart';\n\nFuture<dynamic> customAction1(BuildContext context) async {\n  // BEGIN CUSTOM CODE\n  return null;\n  // END CUSTOM CODE\n\nè¨olpèok\n}\n",
+      "source": "import 'package:flutter/material.dart';\n\nFuture<dynamic> customAction1(BuildContext context) async {\n  // BEGIN CUSTOM CODE\n  return null;\n  // END CUSTOM CODE\n\n  // Custom code after the markers is kept verbatim.\n}\n",
       "parameters": [],
       "return_type": "dynamic",
       "return_list": false,
