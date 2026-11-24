@@ -1265,6 +1265,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     // Show Legend, as the export writes it: `Align(Legend Alignment) › Container(Width, Height, Padding, its background,
     // radius and border) › Column(min, start)` of the series' rows (53-chart/08: 100 × 50 at the bottom right).
     let body = if ws::on(p, k, "legend_on") {
+        let g = crate::codegen::Gen::new(cx.project);
         let mut rows = Vec::new();
         for i in 0..drawn {
             let swatch = compose::container(&mut cx.tree, compose::ContainerSpec { width: Some(10.0), height: Some(10.0), color: Some(colours[i]), ..Default::default() });
@@ -1444,8 +1445,8 @@ mod tests {
             Align(alignment: const AlignmentDirectional(1.0, 1.0), child: Container(width: 100.0, height: 50.0, padding: EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 5.0, 0.0), \
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(0.0), border: Border.all(color: Color(0xFF000000), width: 1.0)), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: \
             CrossAxisAlignment.start, children: [Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 10.0, height: 10.0, color: Color(0xFF123456)), Padding(padding: const \
-            EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('A'))]), Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 10.0, height: 10.0, color: \
-            context.appColors.secondary), Padding(padding: const EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('B'))])])))])),");
+            EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('A', style: context.appTextStyles.bodyMedium))]), Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 10.0, height: 10.0, color: \
+            context.appColors.secondary), Padding(padding: const EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('B', style: context.appTextStyles.bodyMedium))])])))])),");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["moreSeries"], &view["props"]["chartWidth"], &view["props"]["seriesCount"]),
             (&json!([{ "values": "5, 6", "legendName": "B", "lineColor": "Secondary", "isCurved": false, "fillBelowLine": true, "belowBarColor": "#00FF00" }]), &json!("80%"), &json!(2)));
@@ -1499,7 +1500,7 @@ mod tests {
         let heading = p.theme.heading_font.clone();
         assert!(code.contains("Container(width: (appValue).toDouble(), height: 230.0, color: null, child: Stack(children: [LineChart(LineChartData("), "{code}");
         assert!(code.contains("gridData: FlGridData(show: flag),") && code.contains("preventCurveOverShooting: flag,")
-            && code.contains("barWidth: (appValue).toDouble(),") && code.contains("child: Text(name))"), "{code}");
+            && code.contains("barWidth: (appValue).toDouble(),") && code.contains("child: Text(name, style: context.appTextStyles.bodyMedium))"), "{code}");
         assert!(code.contains(&format!("axisNameWidget: Text(name, style: context.appTextStyles.bodyMedium.override(fontSize: (appValue).toDouble(), \
             fontFamily: '{heading}')), axisNameSize: (appValue).toDouble() + 12.0,")), "{code}");
         assert!(code.contains("SideTitles(showTitles: true, interval: (appValue).toDouble(), reservedSize: (appValue).toDouble(), getTitlesWidget: (value, meta) => \
@@ -1533,7 +1534,7 @@ mod tests {
             title: '2.5')])), Align(alignment: const AlignmentDirectional(1.0, 1.0), child: Container(width: 100.0, height: 50.0, padding: EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 5.0, 0.0), \
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(0.0), border: Border.all(color: Color(0xFF000000), width: 1.0)), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [Row(mainAxisSize: \
             MainAxisSize.min, children: [Container(width: 10.0, height: 10.0, color: context.appColors.primary), Padding(padding: const \
-            EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('A'))])])))])),"), "{code}");
+            EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('A', style: context.appTextStyles.bodyMedium))])])))])),"), "{code}");
     }
 
     /// Deleting a series moves the later series' variables up with their settings; an old chart's type (its hint) is the

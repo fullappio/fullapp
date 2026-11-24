@@ -3736,6 +3736,7 @@ mod tests {
             "2 Focus border width is not set Some(8703)",
             "2 Focus border color is not set Some(8703)",
             "1 TooltipOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(8703)",
+            "2 Widget Configuration: Tooltip must have a single child. Some(8703)",
             "1 Visibility uses an unknown variable \"missing\" Some(8704)",
             "2 Focus border width is not set Some(8704)",
             "2 Focus border color is not set Some(8704)",
@@ -4986,7 +4987,9 @@ mod tests {
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.open_project(full, None);
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
-        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        // Its own « Chart data source is not set. » is the chart's check (53-chart/02), not one of the checks around it.
+        let not_chart_data = |message: &str| !message.starts_with("Layout: ") && !message.starts_with("Widget Configuration: Chart data source");
+        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| not_chart_data(message)).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         assert_eq!(got, [] as [String; 0], "\n{got:#?}");
         let mut p = chart_project();
         p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
@@ -5002,7 +5005,7 @@ mod tests {
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.open_project(p, None);
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
-        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| not_chart_data(message)).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
         "2 Navigate action for ChartOne set to page that doesn't exist. Some(9901)",
         "1 Visibility uses an unknown variable \"missing\" Some(9901)",
@@ -5137,7 +5140,9 @@ mod tests {
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         // The settings pages' own Issues (Mux's tokens and deployment) are the integrations' tests' (crate::integrations).
         let pages: Vec<String> = crate::integrations::issues(&app.project).into_iter().map(|(_, m)| m).collect();
-        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ") && !pages.contains(message)).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        // GenUI Chat's own configuration issue (Firebase AI Logic, 64-genui-chat/14) is the widget's check.
+        let not_genui = |message: &str| !message.starts_with("Layout: ") && !message.starts_with("GenUI Chat Configuration: Firebase");
+        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| not_genui(message) && !pages.contains(message)).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         assert_eq!(got, [] as [String; 0], "\n{got:#?}");
         let mut p = specialised_g_project();
         p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
@@ -5159,7 +5164,9 @@ mod tests {
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs), the
         // settings pages' own Issues (Mux's tokens and deployment) with the integrations (crate::integrations).
         let pages: Vec<String> = crate::integrations::issues(&app.project).into_iter().map(|(_, m)| m).collect();
-        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ") && !pages.contains(message)).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        // GenUI Chat's own configuration issue (Firebase AI Logic, 64-genui-chat/14) is the widget's check.
+        let not_genui = |message: &str| !message.starts_with("Layout: ") && !message.starts_with("GenUI Chat Configuration: Firebase");
+        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| not_genui(message) && !pages.contains(message)).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
         "2 Navigate action for MuxBroadcastOne set to page that doesn't exist. Some(9901)",
         "2 Navigate action for AdBannerOne set to page that doesn't exist. Some(9902)",
@@ -5666,6 +5673,8 @@ mod tests {
         "1 Custom widget 'Hidden' is excluded from compilation: the export leaves an empty space. Some(9207)",
         "2 Component \"ProductCard\" on HomePage references child widget slot \"gone\" that no longer exists. Some(9313)",
         "2 A component instance points to a deleted component Some(9303)",
+        "2 Widget Configuration: ConditionalBuilder condition is not set. Some(9404)",
+        "2 Widget Configuration: ConditionalBuilder branch widget is empty. Some(9404)",
         ];
         assert_eq!(got, expected, "\n{got:#?}");
         let mut p = components_project();

@@ -695,10 +695,12 @@ fn spec_cell(ui: &mut Ui, lay: &mut Lay, ctx: &mut PanelCtx, row: &crate::widget
 }
 
 /// The data types a Draggable / DragTarget carries, as the original's Type list (62-draggable/06), with their type.
-pub const DATA_TYPES: [(&str, VarType); 15] = [("Integer", VarType::Integer), ("Double", VarType::Double), ("Boolean", VarType::Boolean),
+pub const DATA_TYPES: [(&str, VarType); 19] = [("Integer", VarType::Integer), ("Double", VarType::Double), ("Boolean", VarType::Boolean),
     ("String", VarType::String), ("ImagePath", VarType::ImagePath), ("VideoPath", VarType::VideoPath), ("AudioPath", VarType::AudioPath),
     ("Color", VarType::Color), ("DocumentReference", VarType::DocumentReference), ("Document", VarType::Document), ("JSON", VarType::Json),
-    ("DateTime", VarType::DateTime), ("TimestampRange", VarType::TimestampRange), ("LatLng", VarType::LatLng), ("GooglePlace", VarType::GooglePlace)];
+    ("DateTime", VarType::DateTime), ("TimestampRange", VarType::TimestampRange), ("LatLng", VarType::LatLng), ("GooglePlace", VarType::GooglePlace),
+    // 62-draggable/06: the list runs on to these four (the panel's names, without a space in SQLiteRow).
+    ("Data Type", VarType::DataType), ("Enum", VarType::Enum), ("SQLiteRow", VarType::SqliteRow), ("UploadedFile", VarType::UploadedFile)];
 
 /// The Dart type of a data type's value (Draggable<T>, DragTarget<T>).
 pub fn dart_type(label: &str) -> &'static str {
@@ -732,7 +734,8 @@ pub fn type_select(ui: &mut Ui, r: Rect, id: Id, current: &str) -> Option<usize>
     }
     if resp.clicked() { ui.data_mut(|d| d.insert_temp(open_id, !open)); }
     if !(open || resp.clicked()) { return None; }
-    let rows = DATA_TYPES.len().min(13) as f32;
+    // All of them: the original's list runs under the panel (62-draggable/06, 19 rows).
+    let rows = DATA_TYPES.len() as f32;
     let rect = Rect::from_min_size(pos2(r.left(), r.bottom() + 5.0), vec2(r.width(), rows * 30.0 + 8.0));
     let mut picked = None;
     egui::Area::new(id.with("list")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ui.ctx(), |ui| {

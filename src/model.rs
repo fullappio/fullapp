@@ -838,6 +838,13 @@ pub fn list_horizontal(n: &Node) -> bool {
     n.inspector.widget_fields.get("scrollDirection").is_some_and(|input| input.value == "horizontal")
 }
 
+/// Whether a widget scrolls vertically: the parents a StickyHeader may go in (60-stickyheader/00: refused in a
+/// Column, added in a ListView; the original's message, « StickyHeader can only be added in a widget that is
+/// vertically scrollable. »).
+pub fn scrolls_vertically(n: &Node) -> bool {
+    matches!(n.kind, Kind::ListView | Kind::GridView | Kind::StaggeredView) && !list_horizontal(n)
+}
+
 /// _isSeparatorComponentSetAndValid (0x45e4e8): a list that isn't reorderable, set to a
 /// component separator whose component exists.
 pub fn list_separator_component<'a>(project: &'a Project, n: &Node) -> Option<&'a Component> {
@@ -2382,6 +2389,8 @@ impl Node {
     pub fn can_take(&self, kind: Kind) -> bool {
         // A VerticalDivider goes in a Row only (widgets/flutterflow/11-verticaldivider/00-refus-dans-column).
         if kind == Kind::VerticalDivider && self.kind != Kind::Row { return false; }
+        // A StickyHeader goes in a vertically scrollable widget only (60-stickyheader/00-refus-dans-column).
+        if kind == Kind::StickyHeader && !scrolls_vertically(self) { return false; }
         match self.kind {
             Kind::RichText => kind == Kind::RichTextSpan,
             Kind::TabBar | Kind::PaginatedDataTable | Kind::SlidableListTile => false,
@@ -2397,6 +2406,8 @@ impl Node {
             Some("VerticalDivider can only be added to Row".into())
         } else if kind == Kind::RichTextSpan {
             Some("Text span can not be added to other widgets.".into())
+        } else if kind == Kind::StickyHeader {
+            Some("StickyHeader can only be added in a widget that is vertically scrollable.".into())
         } else if self.kind == Kind::SlidableListTile || kind == Kind::SlidableActionWidget {
             // FFListTileClass.shouldAddChildInternal (0xb9e424).
             Some("Add a SlidableActionWidget in the ListTile \"Slidable Properties\"".into())
