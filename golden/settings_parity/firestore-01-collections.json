@@ -1,0 +1,7 @@
+[
+  {"capture": "01-collections/01-page", "panel": "firestore", "size": [1500, 1346]},
+  {"capture": "01-collections/02-hover-plus", "panel": "firestore", "size": [1500, 1346], "steps": [{"hover": "x<400:+"}]},
+  {"capture": "01-collections/03-hover-settings", "panel": "firestore", "size": [1500, 1346], "steps": [{"hover": "x<400:\uf36e"}]},
+  {"capture": "01-collections/04-create-collection", "panel": "firestore", "size": [1500, 1346], "steps": [{"click": "x<400:+"}]},
+  {"capture": "01-collections/05-firestore-settings", "panel": "firestore", "size": [1500, 1346], "steps": [{"click": "x<400:\uf36e"}]}
+]

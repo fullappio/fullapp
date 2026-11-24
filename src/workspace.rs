@@ -63,15 +63,24 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         }),
         LeftTab::AppEvents => two_columns(app, ui, body, 320.0, |app, ui| crate::schema::app_events(app, ui, false), |app, ui| {
             if app.project.app_events.is_empty() {
-                // panels/14-appevents/00-page.
-                let mut create = false;
-                ui.add_space((ui.available_height() / 2.0 - 60.0).max(20.0));
-                ui.vertical_centered(|ui| {
-                    ui.label(RichText::new("No app events").family(egui::FontFamily::Name("storyboard-bold".into())).size(15.0));
-                    ui.label(RichText::new("App events let one part of your app notify others when\nsomething happens.").color(MUTED));
-                    ui.add_space(8.0);
-                    create = ui.add(egui::Button::new(RichText::new("+ New app event").color(Color32::WHITE)).fill(ACCENT)).clicked();
-                });
+                // panels/14-appevents/00-page: the bolt, then the title, its two lines and the button, as the original
+                // centres them (1600 × 1000 window: 617, 655, 681/702, 743).
+                let area = ui.available_rect_before_wrap();
+                let c = area.center();
+                let font = |size: f32, bold: bool| egui::FontId::new(size, egui::FontFamily::Name(if bold { "storyboard-bold" } else { "storyboard" }.into()));
+                let icon = pos2(c.x, c.y - 57.5);
+                let mut points = vec![
+                    pos2(icon.x - 8.0, icon.y - 16.0), pos2(icon.x + 8.0, icon.y - 16.0), pos2(icon.x + 1.0, icon.y - 2.0),
+                    pos2(icon.x + 9.0, icon.y - 2.0), pos2(icon.x - 7.0, icon.y + 16.0), pos2(icon.x + 1.0, icon.y + 2.0),
+                    pos2(icon.x - 9.0, icon.y + 2.0),
+                ];
+                points.push(points[0]);
+                ui.painter().add(egui::Shape::line(points, egui::Stroke::new(2.0, egui::Color32::from_rgb(0x6E, 0x73, 0x7B))));
+                ui.painter().text(pos2(c.x, c.y - 23.0), egui::Align2::CENTER_CENTER, "No app events", font(15.0, true), TEXT);
+                ui.painter().text(pos2(c.x, c.y + 3.5), egui::Align2::CENTER_CENTER, "App events let one part of your app notify others when", font(13.0, false), MUTED);
+                ui.painter().text(pos2(c.x, c.y + 22.0), egui::Align2::CENTER_CENTER, "something happens.", font(13.0, false), MUTED);
+                let button = Rect::from_center_size(pos2(c.x, c.y + 64.0), vec2(146.0, 32.0));
+                let create = ui.put(button, egui::Button::new(RichText::new("+ New app event").color(Color32::WHITE)).fill(ACCENT)).clicked();
                 if create {
                     let n = app.project.app_events.len() + 1;
                     app.project.app_events.push(crate::schema::AppEvent { name: format!("New app event {n}"), ..Default::default() });
@@ -156,7 +165,8 @@ pub(crate) fn nav_header_tip(ui: &mut Ui, title: &str, tip: &str) -> egui::Respo
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.spacing_mut().button_padding = vec2(0.0, 0.0);
             let add = ui.add_sized([32.0, 32.0], egui::Button::new(RichText::new("+").size(20.0)));
-            response = Some(if tip.is_empty() { add } else { add.on_hover_text(tip) });
+            if !tip.is_empty() { crate::setup_kit::hover_tip(ui, &add, tip); }
+            response = Some(add);
         });
     });
     ui.add_space(4.0);
@@ -178,20 +188,23 @@ pub(crate) fn docs_pill(ui: &mut Ui, url: &str) -> egui::Response {
 /// A panel header with a documentation button left of "+" (the original's Cloud Functions, Agents
 /// and App Events panels).
 pub(crate) fn nav_header_docs(ui: &mut Ui, title: &str, url: &str) -> egui::Response {
-    nav_header_docs_tip(ui, title, url, "Documentation")
+    nav_header_docs_tip(ui, title, url, "Documentation", "")
 }
 
-/// A panel header with a documentation button showing the original's tooltip.
-pub(crate) fn nav_header_docs_tip(ui: &mut Ui, title: &str, url: &str, docs_tip: &str) -> egui::Response {
+/// A panel header with a documentation button showing the original's tooltip; `plus_tip` is the "+" button's.
+pub(crate) fn nav_header_docs_tip(ui: &mut Ui, title: &str, url: &str, docs_tip: &str, plus_tip: &str) -> egui::Response {
     let mut response = None;
     ui.horizontal(|ui| {
         ui.set_height(32.0);
         ui.label(RichText::new(title).family(egui::FontFamily::Name("storyboard-bold".into())).size(14.0));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.spacing_mut().button_padding = vec2(0.0, 0.0);
-            response = Some(ui.add_sized([32.0, 32.0], egui::Button::new(RichText::new("+").size(20.0))));
+            let add = ui.add_sized([32.0, 32.0], egui::Button::new(RichText::new("+").size(20.0)));
+            if !plus_tip.is_empty() { crate::setup_kit::hover_tip(ui, &add, plus_tip); }
+            response = Some(add);
             let docs = ui.add_sized([32.0, 32.0], egui::Button::new(RichText::new('\u{e05f}'.to_string())
-                .font(egui::FontId::new(16.0, egui::FontFamily::Name("lucide-light".into())))).frame(false)).on_hover_text(docs_tip);
+                .font(egui::FontId::new(16.0, egui::FontFamily::Name("lucide-light".into())))).frame(false));
+            crate::setup_kit::hover_tip(ui, &docs, docs_tip);
             if docs.clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab(url)); }
         });
     });
@@ -282,11 +295,15 @@ fn two_columns(app: &mut FlowApp, ui: &mut Ui, body: Rect, list_w: f32, list: im
     });
     ui.scope_builder(egui::UiBuilder::new().max_rect(right), |ui| {
         let margin = if resource { 20 } else { 12 };
+        // package.json's editor starts at the card's top edge, its File Name row 5 down (panels/11-cloudfunctions/04).
+        let package_editor = app.left == LeftTab::CloudFunctions && app.schema.cloud_package_open;
         // Settings: the pages keep their content where it was (409 across, 61 down) in the moved card.
-        let inner = if wide { egui::Margin { left: 30, right: 30, top: 20, bottom: 20 } }
+let inner = if package_editor { egui::Margin { left: 16, right: 16, top: 5, bottom: 12 } }
+            else if wide { egui::Margin { left: 30, right: 30, top: 20, bottom: 20 } }
             else if resource { egui::Margin::same(margin) } else { egui::Margin { left: 8, right: 8, top: 13, bottom: 12 } };
         frame(false).inner_margin(inner).show(ui, |ui| {
-            let padding = if wide { vec2(62.0, 42.0) }
+            let padding = if package_editor { vec2(32.0, 17.0) }
+                else if wide { vec2(62.0, 42.0) }
                 else if resource { vec2(margin as f32 * 2.0 + 2.0, margin as f32 * 2.0 + 2.0) } else { vec2(18.0, 27.0) };
             ui.set_min_size(right.size() - padding);
             ui.set_max_width(right.width() - padding.x);
