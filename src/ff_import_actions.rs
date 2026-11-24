@@ -32,6 +32,30 @@ pub struct Outcome {
     /// Values (an action's setting, a condition) the reader couldn't express: the setting is left empty.
     pub values_unread: usize,
     pub notes: Vec<String>,
+    /// The actions read, by the trigger whose flow they are in (« On Tap », « On Page Load », « Callback (onEnd) »,
+    /// « Action block »), and by the action they are (« Navigate To », « Update Page State »…): their sum is `actions`.
+    /// The left-out ones, by the reason said (a trigger this build doesn't model, an action kind it doesn't have, a
+    /// widget the import didn't keep…): their sum is `left_out`. This is the import's action audit (`main`'s report):
+    /// a project where every chain was read shows a trigger for each flow and `left_out` at 0.
+    pub by_trigger: BTreeMap<String, usize>,
+    pub by_kind: BTreeMap<String, usize>,
+    pub left_out_by: BTreeMap<String, usize>,
+}
+
+impl Outcome {
+    /// An action read, in the flow of `trigger`: counted by its flow and by its kind (the catalogue's label).
+    fn read(&mut self, trigger: &str, kind: &str) {
+        self.actions += 1;
+        *self.by_trigger.entry(if trigger.is_empty() { "Unknown".into() } else { trigger.to_string() }).or_default() += 1;
+        let label = crate::actions::def(kind).map(|d| d.label).unwrap_or(kind);
+        *self.by_kind.entry(label.to_string()).or_default() += 1;
+    }
+
+    /// `n` actions left out, for `why`.
+    fn skip(&mut self, n: usize, why: &str) {
+        self.left_out += n;
+        *self.left_out_by.entry(why.to_string()).or_default() += n;
+    }
 }
 
 /// Where the archive's keys lead in the project being imported (`ff_import::Reader`).
@@ -99,6 +123,7 @@ fn slot(chain: &Value) -> Option<Slot> {
         "ON_REORDER" => Slot::Flow(Trigger::OnReorder),
         "ON_SCROLL_TO_END" | "ON_SCROLLED_TO_END" => Slot::Flow(Trigger::OnScrolledToEnd),
         "ON_SCROLL_TO_START" | "ON_SCROLLED_TO_START" => Slot::Flow(Trigger::OnScrolledToStart),
+        "ON_SCROLL_DIRECTION_CHANGED" => Slot::Flow(Trigger::OnScrollDirectionChanged),
         "ON_ACCEPT" => Slot::Flow(Trigger::OnAccept),
         "CALLBACK" => Slot::Callback(text_of(chain, "trigger.parameterIdentifier.key").or_else(|| text_of(chain, "trigger.parameterIdentifier.name"))?),
         _ => return None,
@@ -134,6 +159,9 @@ struct Reader<'a> {
     /// The action blocks made for custom actions' callbacks (`callback_block`).
     blocks: Vec<ActionBlock>,
     outcome: Outcome,
+    /// The flow being read, as the report names it (« On Tap », « On Page Load », « Callback (onEnd) »,
+    /// « Action block »): each action read is counted under it.
+    trigger: String,
     /// Where the action being read is (for the notes).
     at: String,
 }
@@ -231,7 +259,7 @@ impl<'a> Reader<'a> {
         }
         let languages = yaml(files, "languages.yaml").and_then(|l| l.get("languages").and_then(Value::as_array).cloned()).unwrap_or_default()
             .iter().filter_map(|l| text_of(l, "language")).collect();
-        let mut reader = Reader { files, keys, project, parameter_names, callback_inputs, inputs: vec![], widget_scopes, languages, generators: HashMap::new(), blocks: vec![], outcome: Outcome::default(), at: String::new() };
+        let mut reader = Reader { files, keys, project, parameter_names, callback_inputs, inputs: vec![], widget_scopes, languages, generators: HashMap::new(), blocks: vec![], outcome: Outcome::default(), trigger: String::new(), at: String::new() };
         reader.generators = reader.generated_lists();
         reader
     }
@@ -320,6 +348,12 @@ impl<'a> Reader<'a> {
                 }
                 other => other,
             };
+            self.trigger = match &slot {
+                Slot::PageLoad => "On Page Load".into(),
+                Slot::PageDispose => "On Dispose".into(),
+                Slot::Flow(t) => t.label().to_string(),
+                Slot::Callback(name) => format!("Callback ({name})"),
+            };
             let target = match (slot, owner) {
                 (Slot::PageLoad, Owner::Page(id)) if widget == owner_key => Target::PageLoad(id),
                 (Slot::PageDispose, Owner::Page(id)) if widget == owner_key => Target::PageDispose(id),
@@ -340,7 +374,7 @@ impl<'a> Reader<'a> {
     /// A chain that can't go anywhere: its actions are counted as left out.
     fn left_out_chain(&mut self, chain: &Value, folder: &str, why: &str) {
         let n = self.count(chain.get("rootAction"), Some(folder));
-        self.outcome.left_out += n;
+        self.outcome.skip(n, why);
         self.note(format!("{n} action(s) left out: {why}"));
     }
 
@@ -375,9 +409,14 @@ impl<'a> Reader<'a> {
                     _ => Some(a.clone()),
                 };
                 match body.as_ref().map(|b| self.action(b, owner)) {
-                    Some(Ok(actions)) => { self.outcome.actions += 1; out.extend(actions); }
-                    Some(Err(why)) => { self.outcome.left_out += 1; self.note(why); }
-                    None => { self.outcome.left_out += 1; self.note("an action's file is missing".into()); }
+                    Some(Ok(actions)) => {
+                        let kind = actions.iter().find_map(|a| match a { Action::Do(c) => Some(c.kind.as_str()), _ => None }).unwrap_or_default();
+                        let trigger = self.trigger.clone();
+                        self.outcome.read(&trigger, kind);
+                        out.extend(actions);
+                    }
+                    Some(Err(why)) => { self.outcome.skip(1, &why); self.note(why); }
+                    None => { self.outcome.skip(1, "an action's file is missing"); self.note("an action's file is missing".into()); }
                 }
             }
             step = s.get("followUpAction").cloned();
@@ -795,6 +834,7 @@ impl<'a> Reader<'a> {
                 Some(var)
             }).collect();
             self.inputs = params_names(&params);
+            self.trigger = "Action block".into();
             let actions = self.chain(v.pointer("/actions/rootAction"), None, owner);
             self.inputs.clear();
             out.push(ActionBlock { id: new_id(), name, description: text_of(&v, "description").unwrap_or_default(), params, actions, page });

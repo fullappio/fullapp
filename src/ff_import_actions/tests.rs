@@ -81,6 +81,12 @@ fn chains_with_conditions_and_the_page_triggers_come_over_in_order() {
     extra.extend(trigger("Scaffold_home", "ON_DISPOSE", "rootAction:\n  key: s1\n  action:\n    key: c1\ntrigger:\n  triggerType: ON_DISPOSE\n", &[("c1", "stopSound:\n  playSoundName: intro\n")]));
     let (project, report) = import(&extra);
     assert_eq!((report.actions_skipped, report.action_values_unread), (0, 0), "{:?}", report.action_notes);
+    // The audit: each flow's actions counted by trigger (the five of On Tap, the condition's branches with them), and
+    // the page's own triggers.
+    assert_eq!(report.actions, 8, "{:?}", report.action_triggers);
+    assert_eq!(report.action_triggers.get("On Tap"), Some(&5), "{:?}", report.action_triggers);
+    assert_eq!(report.action_triggers.get("On Page Load"), Some(&1), "{:?}", report.action_triggers);
+    assert_eq!(report.action_triggers.get("On Dispose"), Some(&1), "{:?}", report.action_triggers);
     let home = page(&project, "Home");
     let flow = &home.root.children[0].flows[0];
     assert_eq!(flow.trigger, Trigger::OnTap);
@@ -171,6 +177,9 @@ fn state_updates_custom_code_blocks_events_and_translated_texts_come_over() {
     ]);
     let (project, report) = import(&extra);
     assert_eq!((report.actions_skipped, report.action_values_unread), (0, 0), "{:?}", report.action_notes);
+    // The trigger's five actions and the action block's one, each in the audit.
+    assert_eq!((report.actions, report.action_triggers.get("On Long Press"), report.action_triggers.get("Action block")), (6, Some(&5), Some(&1)), "{:?}", report.action_triggers);
+    assert_eq!(report.action_triggers.values().sum::<usize>(), report.actions);
     let flow = &page(&project, "Home").root.children[0].flows[0];
     assert_eq!(flow.trigger, Trigger::OnLongPress);
     let c = calls(&flow.actions);
@@ -205,6 +214,42 @@ fn what_cant_be_placed_is_counted_and_said() {
     let (_, report) = import(&extra);
     assert_eq!(report.actions_skipped, 1);
     assert!(report.action_notes.iter().any(|n| n.contains("ON_SHAKE")), "{:?}", report.action_notes);
+    assert_eq!(report.action_skips.get("trigger ON_SHAKE isn't one this build has"), Some(&1), "{:?}", report.action_skips);
+    assert_eq!(report.action_skips.values().sum::<usize>(), report.actions_skipped);
+}
+
+/// An action kind this build doesn't model is left out on a trigger it knows, counted with the kind said.
+#[test]
+fn an_action_kind_this_build_doesnt_have_is_counted_by_reason() {
+    let extra = trigger("Button_b1", "ON_TAP", "rootAction:\n  key: s1\n  action:\n    key: a1\ntrigger:\n  triggerType: ON_TAP\n", &[("a1", "someNewAction:\n  field: 1\n")]);
+    let (_, report) = import(&extra);
+    assert_eq!(report.actions_skipped, 1);
+    assert_eq!(report.action_skips.get("someNewAction isn't an action this build has"), Some(&1), "{:?}", report.action_skips);
+}
+
+/// Every trigger of the editor is read into its flow, and the report counts the actions by trigger and by kind (the
+/// audit that shows a chain was not dropped): On Double Tap, On Toggled On / Off, On Page Swipe and On Scroll Direction
+/// Changed, whose archive key (`ON_SCROLL_DIRECTION_CHANGED`) the reader knows.
+#[test]
+fn every_trigger_is_read_and_counted_by_trigger_and_kind() {
+    let mut extra = vec![];
+    for (trigger_type, key, millis) in [("ON_DOUBLE_TAP", "d1", 100), ("ON_TOGGLE_ON", "t1", 200), ("ON_TOGGLE_OFF", "t2", 300),
+        ("ON_WIDGET_SWIPE", "s1", 400), ("ON_SCROLL_DIRECTION_CHANGED", "c1", 500)] {
+        let chain = format!("rootAction:\n  key: {key}1\n  action:\n    key: {key}\ntrigger:\n  triggerType: {trigger_type}\n");
+        let body = format!("waitAction:\n  durationMillisValue:\n    inputValue: {millis}\n");
+        extra.extend(trigger("Button_b1", trigger_type, &chain, &[(key, &body)]));
+    }
+    let (project, report) = import(&extra);
+    assert_eq!((report.actions_skipped, report.action_values_unread), (0, 0), "{:?}", report.action_notes);
+    assert_eq!(report.actions, 6, "{:?}", report.action_triggers);
+    for label in ["On Double Tap", "On Toggled On", "On Toggled Off", "On Page Swipe", "On Scroll Direction Changed"] {
+        assert_eq!(report.action_triggers.get(label), Some(&1), "{}: {:?}", label, report.action_triggers);
+        let trigger = Trigger::from_label(label).unwrap();
+        assert!(page(&project, "Home").root.children[0].flows.iter().any(|f| f.trigger == trigger), "{}", label);
+    }
+    assert_eq!(report.action_kinds.get("Wait (Delay)"), Some(&5), "{:?}", report.action_kinds);
+    assert_eq!(report.action_triggers.values().sum::<usize>(), report.actions);
+    assert_eq!(report.action_kinds.values().sum::<usize>(), report.actions);
 }
 
 /// The authenticated user (custom authentication) and its Log In: the session the export keeps and reads.

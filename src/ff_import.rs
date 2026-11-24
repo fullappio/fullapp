@@ -6,8 +6,8 @@
 //! theme styles, colours, sizes, paddings, radii, layout and the main settings of each widget are
 //! read; values bound to page state, generated lists or functions show as "[name]", component
 //! parameters stay bound to their parameter, and widget types the rebuild doesn't draw are kept
-//! as a labelled box. Actions aren't read. An archive this build wrote (`fullappFormat` in app-details.yaml) is read
-//! whole by `project_yaml_read` instead.
+//! as a labelled box. The actions of every trigger are read once the tree is (`ff_import_actions`). An archive this
+//! build wrote (`fullappFormat` in app-details.yaml) is read whole by `project_yaml_read` instead.
 
 use crate::bindings::{Binding, Input, Source};
 use crate::model::*;
@@ -34,6 +34,11 @@ pub struct Report {
     /// (`ff_import_actions::Outcome`).
     pub action_values_unread: usize,
     pub action_notes: Vec<String>,
+    /// The actions read, by trigger and by kind, and those left out with the reason said (`ff_import_actions::Outcome`):
+    /// the import's audit, shown after its line (each count's sum is `actions`, the left-out ones' `actions_skipped`).
+    pub action_triggers: BTreeMap<String, usize>,
+    pub action_kinds: BTreeMap<String, usize>,
+    pub action_skips: BTreeMap<String, usize>,
     /// The custom code files rewritten with the standard names (codegen::custom_rewrite), with their changes; the
     /// project keeps them too (`Project::code_rewrites`, shown when it is opened, with Undo).
     pub code_rewrites: Vec<(String, Vec<String>)>,
@@ -2081,6 +2086,9 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
     reader.report.actions_skipped = actions.left_out;
     reader.report.action_values_unread = actions.values_unread;
     reader.report.action_notes = actions.notes;
+    reader.report.action_triggers = actions.by_trigger;
+    reader.report.action_kinds = actions.by_kind;
+    reader.report.action_skips = actions.left_out_by;
     icon_fonts(&mut project, &reader.assets);
     text_fonts(&mut project, &reader.assets);
     // FlutterFlow's names in the custom code: the standard ones (PLAN_CODE_PROPRE.md phase 5), said in the report and
