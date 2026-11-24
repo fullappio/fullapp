@@ -187,6 +187,8 @@ for s in DATA["sections"]:
     # Étape suivante
     if s.get("en_ligne"):
         r["suite"] = "—"
+    elif r["complet"]:
+        r["suite"] = "Vérifiée"
     elif not r["caps"]:
         r["suite"] = "1. Explorer dans FlutterFlow"
     elif r["etats"] < r["caps"]:
