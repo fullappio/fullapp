@@ -35,9 +35,9 @@ Les plus grands écarts :
 | 14-also-www-off | No issues | 0 | 0 | 19 | 14 |
 | 15-hover-copier-dns | No issues | 0 | 0 | 19 | 14 |
 
-Les deux écarts > 5 px sont connus et globaux, pas propres à la page :
-- `No issues` (barre du bas) : la barre de FullApp a des commandes supplémentaires (Build/Design/Screen, Comments, Suggestions) qui décalent le texte de 19 px.
-- `#f1f4f8` (champ Status Bar Color) : le texte est 24 px plus à droite dans FullApp ; la valeur et le swatch sont identiques.
+Les deux écarts > 5 px :
+- `No issues` (barre du bas) : écart global, la barre de FullApp a des commandes supplémentaires (Build/Design/Screen, Comments, Suggestions) qui décalent le texte de 19 px.
+- `#f1f4f8` (champ Status Bar Color) : écart propre à la page, le texte est 24 px plus à droite dans FullApp ; la valeur et le swatch sont identiques.
 
 Les autres écarts (3–7 px) sont des largeurs de texte (`Branding`, `Options`, `Select asset`, `Issues`, `Warnings`) : la police/le rendu de texte diffère de quelques pixels, sans déplacement de bloc ni valeur manquante.
 
