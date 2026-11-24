@@ -427,6 +427,7 @@ fn main() -> eframe::Result<()> {
                 }
                 if let Err(e) = std::fs::write(out, model::project_to_json(&project)) { eprintln!("{out}: {e}"); std::process::exit(1); }
                 println!("{out}: {} — {} pages, {} components, {} widgets, {} actions ({} left out, {} values unread)", r.app_name, r.pages, r.components, r.widgets, r.actions, r.actions_skipped, r.action_values_unread);
+                print_action_audit(&r);
                 for note in &r.action_notes { println!("  actions: {note}"); }
                 for line in &r.data { println!("  {line}"); }
                 if !r.unknown.is_empty() { println!("  kept as labelled boxes: {:?}", r.unknown); }
@@ -450,6 +451,7 @@ fn main() -> eframe::Result<()> {
                             if save { format!(", {added} templates added") } else { String::new() });
                         if !r.unknown.is_empty() { println!("  kept as labelled boxes: {:?}", r.unknown); }
                         if r.action_values_unread > 0 { println!("  {} action values unread", r.action_values_unread); }
+                        print_action_audit(&r);
                         for note in &r.action_notes { println!("  actions: {note}"); }
                         for line in &r.data { println!("  {line}"); }
                         for (name, changes) in &r.code_rewrites { println!("  custom code {name}: {}", changes.join(", ")); }
@@ -671,4 +673,18 @@ fn main() -> eframe::Result<()> {
         ..Default::default()
     };
     eframe::run_native(brand::APP_ID, options, Box::new(move |cc| Ok(Box::new(app::FlowApp::new(cc, screenshot, args.iter().any(|a| a == "--preview"))))))
+}
+
+/// The import's action audit, after its line: the actions read in each kind of flow and of each action, then those left
+/// out with the reason said (`ff_import_actions::Outcome`). A flow this build doesn't model, an action kind it doesn't
+/// have or a widget the import didn't keep shows here by name and count, so none is dropped silently.
+fn print_action_audit(r: &ff_import::Report) {
+    fn counts(m: &std::collections::BTreeMap<String, usize>) -> String {
+        let mut rows: Vec<(&String, usize)> = m.iter().map(|(k, n)| (k, *n)).collect();
+        rows.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+        rows.iter().map(|(k, n)| format!("{k} {n}")).collect::<Vec<_>>().join(", ")
+    }
+    if !r.action_triggers.is_empty() { println!("  actions by trigger: {}", counts(&r.action_triggers)); }
+    if !r.action_kinds.is_empty() { println!("  actions by type: {}", counts(&r.action_kinds)); }
+    for (why, n) in &r.action_skips { println!("  actions left out by reason: {n} — {why}"); }
 }
