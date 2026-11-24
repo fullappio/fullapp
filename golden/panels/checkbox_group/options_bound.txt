@@ -11,7 +11,7 @@ text 1364 14.5 b4b4b4ff "\u{e999}"
 rect 1334 11.5 18 24 fill 00000000 stroke 0 00000000
 text 1334 14.5 b4b4b4ff "\u{e093}"
 rect 1182 45 318 8927 fill 131416ff stroke 0 00000000
-rect 1188 45 315.3 8921 fill 16181bff stroke 1 2e333aff
+rect 1188 45 302 8921 fill 16181bff stroke 1 2e333aff
 text 1201 59.5 e6e7eaff "\u{e952}"
 text 1222 58.5 e6e7eaff "CheckboxGroup"
 rect 1201 82 162 32 fill 121415ff stroke 1 2e333aff
@@ -30,260 +30,308 @@ rect 1201 165 276 32 fill 121415ff stroke 1 2e333aff
 text 1215 174 969aa1ff "\u{e151}"
 text 1236 172.5 8a8b8c99 "Search properties..."
 text 1236 172.5 e6e7eaff ""
-rect 1201 198 289.3 2761 fill 00000000 stroke 0 00000000
+rect 1201 198 276 3169 fill 00000000 stroke 0 00000000
 text 1201 210 e6e7eaff "Widget Styling"
-rect 1201 240 276 32 fill 00000000 stroke 1 252a30ff
+rect 1201 240 276 32 fill 00000000 stroke 1 21252aff
 text 1279 248 e6e7eaff "Theme Style Unset"
 line 1201 283 1477 283 1 2a2c31ff
-text 1201 310 e6e7eaff "Visibility"
-text 1461.5 310.5 969aa1ff "\u{e06d}"
-text 1201 340 969aa1ff "Conditional"
-rect 1443 338 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1453 348 7 ffffffff
-text 1201 377 969aa1ff "Responsive"
-rect 1320 369 32 32 fill 23282eff stroke 1 2a2e35ff
-text 1328 377 e6e7eaff "\u{e163}"
-rect 1360 369 32 32 fill 23282eff stroke 1 2a2e35ff
-text 1368 377 e6e7eaff "\u{e17e}"
-rect 1400 369 32 32 fill 23282eff stroke 1 2a2e35ff
-text 1408 377 e6e7eaff "\u{e50a}"
-rect 1440 369 32 32 fill 23282eff stroke 1 2a2e35ff
-text 1448 377 e6e7eaff "\u{e11d}"
-text 1201 411 b4b4b4ff "Opacity"
-rect 1254.3 411 13 16 fill 00000000 stroke 0 00000000
-text 1254.3 412.5 b4b4b4ff "\u{e986}"
-rect 1211 447 156 4 fill 333b44ff stroke 0 00000000
-rect 1211 447 156 4 fill 4b39efff stroke 0 00000000
-circle 1367 449 7 ffffffff
-rect 1380 433 96 32 fill 00000000 stroke 1 2e333aff
-text 1391 441 e6e7eaff "1.0"
-rect 1201 473 198 32 fill 00000000 stroke 1 212529ff
-text 1218.5 482.5 7b7d80ff "\u{e13d}"
-text 1240 481 7b7d80ff "Add Animated Opacity"
-line 1189 514.5 1489 514.5 1 21252aff
-text 1201 523 e6e7eaff "Expansion"
-rect 1385 519 92 30 fill 1e2024ff stroke 0 00000000
-text 1454 527 969aa1ff "\u{e1c7}"
-text 1424 527 969aa1ff "\u{e43e}"
-rect 1387 521 28 26 fill 141518ff stroke 0 00000000
-text 1394 527 e6e7eaff "\u{e43c}"
-rect 1323 519 54 30 fill 0b0d0f80 stroke 1 1a1e2280
-text 1327 526 4546464d "Flex"
-text 1327 526 73747580 ""
-line 1201 558 1477 558 1 2a2c31ff
-text 1201 585 e6e7eaff "Padding"
-text 1461.5 585.5 969aa1ff "\u{e06d}"
-rect 1201 614 80 24 fill 1b1e22ff stroke 0 00000000
-rect 1203 616 36 20 fill 16181bff stroke 0 00000000
-text 1213.5 618.5 e6e7eaff "\u{e9df}"
-text 1253.5 618.5 969aa1ff "\u{e9dd}"
-text 1454 619 969aa1ff "\u{e148}"
-text 1424 619 969aa1ff "\u{e0f3}"
-rect 1201 642 276 130 fill 00000000 stroke 1 2e333aff
-line 1333 647.5 1345 647.5 1 9099a3ff
-line 1333 650.5 1345 650.5 1 565c6299
-line 1333 763.5 1345 763.5 1 9099a3ff
-line 1333 766.5 1345 766.5 1 565c6299
-line 1206.5 701 1206.5 713 1 9099a3ff
-line 1209.5 701 1209.5 713 1 565c6299
-line 1468.5 701 1468.5 713 1 9099a3ff
-line 1471.5 701 1471.5 713 1 565c6299
-text 1334.7 667 8a8b8c99 "T"
-text 1339 667 e6e7eaff ""
-text 1238.3 699 8a8b8c99 "L"
-text 1242 699 e6e7eaff ""
-text 1431.7 699 8a8b8c99 "R"
-text 1436 699 e6e7eaff ""
-text 1334.7 732 8a8b8c99 "B"
-text 1339 732 e6e7eaff ""
-rect 1201 780 201 32 fill 00000000 stroke 1 212529ff
-text 1218.5 789.5 7b7d80ff "\u{e13d}"
-text 1240 788 7b7d80ff "Add Animated Padding"
-line 1189 821.5 1489 821.5 1 21252aff
-text 1201 840 e6e7eaff "Alignment"
-text 1461.5 840.5 969aa1ff "\u{e06d}"
-text 1201 870 969aa1ff "X"
-text 1211.8 871.5 f09a6aff "\u{e986}"
-rect 1201 892 169 32 fill 00000000 stroke 1 2e333aff
-text 1212 900 e6e7eaff ""
-text 1201 933 969aa1ff "Y"
-text 1212.2 934.5 f09a6aff "\u{e986}"
-rect 1201 955 169 32 fill 00000000 stroke 1 2e333aff
-text 1212 963 e6e7eaff ""
-text 1458 874 969aa1ff "\u{e148}"
-rect 1382 892 95 95 fill 22272cff stroke 0 00000000
-circle 1400.5 910.5 1.5 5a5c6199
-circle 1429.5 910.5 1.5 5a5c6199
-circle 1458.5 910.5 1.5 5a5c6199
-circle 1400.5 939.5 1.5 5a5c6199
-circle 1429.5 939.5 1.5 5a5c6199
-circle 1458.5 939.5 1.5 5a5c6199
-circle 1400.5 968.5 1.5 5a5c6199
-circle 1429.5 968.5 1.5 5a5c6199
-circle 1458.5 968.5 1.5 5a5c6199
-rect 1201 995 212 32 fill 00000000 stroke 1 212529ff
-text 1218.5 1004.5 7b7d80ff "\u{e13d}"
-text 1240 1003 7b7d80ff "Add Animated Alignment"
-line 1189 1036.5 1489 1036.5 1 21252aff
-text 1201 1055 e6e7eaff "Value Key"
-text 1461.5 1055.5 969aa1ff "\u{e06f}"
-line 1189 1090.5 1489 1090.5 1 21252aff
-text 1201 1109 e6e7eaff "Define Options"
-text 1461.5 1109.5 969aa1ff "\u{e06d}"
-text 1302.8 1109.5 dd976dff "\u{e986}"
-text 1201 1139.5 e6e7eaff "Options"
-text 1251 1139.5 dd976dff "\u{e986}"
-rect 1201 1165 276 32 fill 00000000 stroke 1 2e333aff
-text 1211 1174 a0a6adff "\u{e198}"
-text 1234 1173 df8959ff "value"
-line 1201 1206 1477 1206 1 2a2c31ff
-text 1201 1215 e6e7eaff "Initially Selected"
-text 1201 1237 b4b4b4ff "Add Selected"
-line 1201 1262 1477 1262 1 2a2c31ff
-text 1201 1280.5 e6e7eaff "Disable"
-rect 1443 1278 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1453 1288 7 ffffffff
-text 1201 1313 e6e7eaff "Item\nPadding"
-rect 1256.6 1311 78 34 fill 1e2024ff stroke 0 00000000
-rect 1258.6 1316 36 24 fill 141518ff stroke 0 00000000
-text 1270.1 1321.5 e6e7eaff "\u{e257}"
-text 1308.1 1321.5 969aa1ff "\u{e167}"
-rect 1464 1316 13 24 fill 00000000 stroke 0 00000000
-text 1464 1321.5 b4b4b4ff "\u{e148}"
-rect 1443 1316 13 24 fill 00000000 stroke 0 00000000
-text 1443 1321.5 b4b4b4ff "\u{e0f3}"
-rect 1201 1351 276 127 fill 00000000 stroke 1 252a30ff
-line 1333 1357 1345 1357 2 969aa1ff
-line 1333 1472 1345 1472 2 969aa1ff
-line 1207 1408.5 1207 1420.5 2 969aa1ff
-line 1471 1408.5 1471 1420.5 2 969aa1ff
-text 1334.8 1371 8a8b8c99 "T"
-text 1339 1371 e6e7eaff ""
-text 1233.3 1404.5 8a8b8c99 "L"
-text 1237 1404.5 e6e7eaff ""
-text 1436.8 1404.5 8a8b8c99 "R"
-text 1441 1404.5 e6e7eaff ""
-text 1334.8 1438 8a8b8c99 "B"
-text 1339 1438 e6e7eaff ""
-line 1201 1489 1477 1489 1 2a2c31ff
-text 1201 1506 e6e7eaff "Checkbox Style"
-text 1461.5 1506.5 969aa1ff "\u{e06d}"
-text 1201 1536.5 e6e7eaff "Checked Color"
-text 1294.7 1536.5 dd976dff "\u{e986}"
-rect 1201 1562 134 30 fill 00000000 stroke 1 252a30ff
-rect 1210.5 1569.5 15 15 fill 4b39efff stroke 1 2a2c31ff
-text 1234 1569 e6e7eaff "Primary"
-text 1313.5 1570.5 969aa1ff "\u{e1b2}"
-text 1343 1536.5 e6e7eaff "Check Border Color"
-text 1464.7 1536.5 dd976dff "\u{e986}"
-rect 1343 1562 140.7 30 fill 00000000 stroke 1 252a30ff
-rect 1352.5 1569.5 15 15 fill 57636cff stroke 1 2a2c31ff
-text 1376 1569 e6e7eaff "Secondary…"
-text 1462.2 1570.5 969aa1ff "\u{e1b2}"
-text 1201 1602.5 e6e7eaff "Check Color"
-text 1279.7 1602.5 dd976dff "\u{e986}"
-rect 1201 1628 140.7 30 fill 00000000 stroke 1 252a30ff
-rect 1210.5 1635.5 15 15 fill ffffffff stroke 1 2a2c31ff
-text 1234 1635 e6e7eaff "Info"
-text 1320.2 1636.5 969aa1ff "\u{e1b2}"
-text 1201 1668.5 e6e7eaff "Border Radius"
-text 1289.5 1668.5 dd976dff "\u{e986}"
-rect 1201 1694 140 30 fill 16191dff stroke 1 333c43ff
-text 1205 1701 e6e7eaff "4.0"
-line 1201 1735 1490.3 1735 1 2a2c31ff
-text 1201 1752 e6e7eaff "Label Style"
-text 1474.8 1752.5 969aa1ff "\u{e06d}"
-text 1201 1780 e6e7eaff "Label\nPadding"
-rect 1256.6 1778 78 34 fill 1e2024ff stroke 0 00000000
-rect 1258.6 1783 36 24 fill 141518ff stroke 0 00000000
-text 1270.1 1788.5 e6e7eaff "\u{e257}"
-text 1308.1 1788.5 969aa1ff "\u{e167}"
-rect 1477.3 1783 13 24 fill 00000000 stroke 0 00000000
-text 1477.3 1788.5 b4b4b4ff "\u{e148}"
-rect 1456.3 1783 13 24 fill 00000000 stroke 0 00000000
-text 1456.3 1788.5 b4b4b4ff "\u{e0f3}"
-rect 1201 1818 289.3 127 fill 00000000 stroke 1 252a30ff
-line 1339.7 1824 1351.7 1824 2 969aa1ff
-line 1339.7 1939 1351.7 1939 2 969aa1ff
-line 1207 1875.5 1207 1887.5 2 969aa1ff
-line 1484.3 1875.5 1484.3 1887.5 2 969aa1ff
-text 1341.5 1838 8a8b8c99 "T"
-text 1345.7 1838 e6e7eaff ""
-text 1233.3 1871.5 8a8b8c99 "L"
-text 1237 1871.5 e6e7eaff ""
-text 1450.2 1871.5 8a8b8c99 "R"
-text 1454.3 1871.5 e6e7eaff ""
-text 1341.4 1905 8a8b8c99 "B"
-text 1345.7 1905 e6e7eaff ""
-line 1201 1956 1490.3 1956 1 2a2c31ff
-text 1201 1973 e6e7eaff "Checked Label Text Style"
-text 1474.8 1973.5 969aa1ff "\u{e06d}"
-text 1201 1999 e6e7eaff "Theme Text Style"
-rect 1201 2020 289.3 32 fill 00000000 stroke 1 252a30ff
-rect 1211 2030 12 12 fill 14181bff stroke 1 5a5a5aff
-text 1231 2028 e6e7eaff "Body Medium"
-text 1379.1 2029 969aa1ff "Normal, 14.0px"
-text 1469.8 2029.5 969aa1ff "\u{e06d}"
-text 1201 2058 e6e7eaff "Font Family"
-rect 1201 2079 289.3 32 fill 00000000 stroke 1 333c43ff
-text 1211 2087 e6e7eaff "Primary Family"
-text 1467.3 2088 969aa1ff "\u{e06d}"
-text 1201 2117 e6e7eaff "Font Weight"
-rect 1201 2138 289.3 32 fill 00000000 stroke 1 333c43ff
-text 1211 2146 e6e7eaff "400 - Normal"
-text 1467.3 2147 969aa1ff "\u{e06d}"
-text 1201 2180.5 e6e7eaff "Font Size"
-text 1259.8 2180.5 dd976dff "\u{e986}"
-rect 1201 2206 140.7 30 fill 16191dff stroke 1 333c43ff
-text 1205 2213 e6e7eaff "14.0"
-text 1349.7 2180.5 e6e7eaff "Text Color"
-text 1415.8 2180.5 dd976dff "\u{e986}"
-rect 1349.7 2206 140.7 30 fill 00000000 stroke 1 252a30ff
-rect 1359.2 2213.5 15 15 fill 4b39efff stroke 1 2a2c31ff
-text 1382.7 2213 e6e7eaff "Primary"
-text 1468.8 2214.5 969aa1ff "\u{e1b2}"
-text 1201 2246.5 e6e7eaff "Line Height"
-text 1272 2246.5 dd976dff "\u{e986}"
-rect 1201 2272 140.7 30 fill 16191dff stroke 1 333c43ff
-text 1205 2279 e6e7eaff ""
-text 1349.7 2246.5 e6e7eaff "Letter Spacing"
-text 1439.8 2246.5 dd976dff "\u{e986}"
-rect 1349.7 2272 140.7 30 fill 16191dff stroke 1 333c43ff
-text 1353.7 2279 e6e7eaff ""
-text 1201 2308 e6e7eaff "Text Align"
-rect 1201 2329 132 32 fill 1c2026ff stroke 1 262c32ff
-rect 1204 2332 31.5 26 fill 111215ff stroke 1 22272dff
-text 1212.8 2338 e6e7eaff "\u{e185}"
-text 1244.3 2338 969aa1ff "\u{e182}"
-text 1275.8 2338 969aa1ff "\u{e183}"
-text 1307.3 2338 969aa1ff "\u{e184}"
-text 1201 2375 e6e7eaff "Shadows"
-rect 1201 2397 138 32 fill 00000000 stroke 1 212529ff
-text 1218.5 2406.5 e6e7eaff "\u{e13d}"
-text 1240 2405 e6e7eaff "Add Shadow"
-text 1201 2443 e6e7eaff "Text Overflow Replacement"
-rect 1201 2464 289.3 32 fill 00000000 stroke 1 333c43ff
-text 1211 2472 e6e7eaff "Unspecified"
-text 1467.3 2473 969aa1ff "\u{e06d}"
-line 1201 2507 1490.3 2507 1 2a2c31ff
-text 1201 2524 e6e7eaff "Unchecked Label Text Style"
-text 1474.8 2524.5 969aa1ff "\u{e06d}"
-text 1201 2554.5 e6e7eaff "Theme Text Style"
-rect 1201 2580 289.3 32 fill 00000000 stroke 1 252a30ff
-rect 1211 2590 12 12 fill 14181bff stroke 1 5a5a5aff
-text 1231 2588 e6e7eaff "Body Medium"
-text 1379.1 2589 969aa1ff "Normal, 14.0px"
-text 1469.8 2589.5 969aa1ff "\u{e06d}"
-text 1201 2622.5 e6e7eaff "Font Size"
-text 1261.3 2622.5 dd976dff "\u{e986}"
-rect 1201 2648 140.7 30 fill 16191dff stroke 1 333c43ff
-text 1205 2655 e6e7eaff ""
-text 1349.7 2622.5 e6e7eaff "Text Color"
-text 1417.3 2622.5 dd976dff "\u{e986}"
-rect 1349.7 2648 140.7 30 fill 00000000 stroke 1 252a30ff
-rect 1359.2 2655.5 15 15 fill 00000000 stroke 1 2a2c31ff
-text 1382.7 2655 969aa1ff "Unset"
-line 1189 2689.5 1502.3 2689.5 1 21252aff
+text 1201 300 e6e7eaff "Visibility"
+text 1461.5 300.5 969aa1ff "\u{e06d}"
+text 1201 330 969aa1ff "Conditional"
+rect 1443 328 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1453 338 7 ffffffff
+text 1201 367 969aa1ff "Responsive"
+rect 1320 359 32 32 fill 23282eff stroke 1 2a2e35ff
+text 1328 367 e6e7eaff "\u{e163}"
+rect 1360 359 32 32 fill 23282eff stroke 1 2a2e35ff
+text 1368 367 e6e7eaff "\u{e17e}"
+rect 1400 359 32 32 fill 23282eff stroke 1 2a2e35ff
+text 1408 367 e6e7eaff "\u{e50a}"
+rect 1440 359 32 32 fill 23282eff stroke 1 2a2e35ff
+text 1448 367 e6e7eaff "\u{e11d}"
+text 1201 401 b4b4b4ff "Opacity"
+rect 1254.3 401 13 16 fill 00000000 stroke 0 00000000
+text 1254.3 402.5 b4b4b4ff "\u{e986}"
+rect 1211 437 156 4 fill 333b44ff stroke 0 00000000
+rect 1211 437 156 4 fill 4b39efff stroke 0 00000000
+circle 1367 439 7 ffffffff
+rect 1380 423 96 32 fill 00000000 stroke 1 2e333aff
+text 1391 431 e6e7eaff "1.0"
+rect 1201 463 198 32 fill 00000000 stroke 1 212529ff
+text 1218.5 472.5 7b7d80ff "\u{e13d}"
+text 1240 471 7b7d80ff "Add Animated Opacity"
+line 1189 504.5 1489 504.5 1 21252aff
+text 1201 524 e6e7eaff "Expansion"
+rect 1383 516 94 32 fill 23282eff stroke 0 00000000
+rect 1386 519 28 26 fill 16181bff stroke 0 00000000
+text 1393 525 e6e7eaff "\u{e43c}"
+text 1422 525 969aa1ff "\u{e43e}"
+text 1451 525 969aa1ff "\u{e1c7}"
+rect 1319 516 56 32 fill 00000000 stroke 1 1e2226ff
+text 1329 524 8a8b8c99 "Flex"
+text 1329 524 e6e7eaff ""
+line 1189 557.5 1489 557.5 1 21252aff
+text 1201 576 e6e7eaff "Padding"
+text 1461.5 576.5 969aa1ff "\u{e06d}"
+rect 1201 605 80 24 fill 1b1e22ff stroke 0 00000000
+rect 1203 607 36 20 fill 16181bff stroke 0 00000000
+text 1213.5 609.5 e6e7eaff "\u{e9df}"
+text 1253.5 609.5 969aa1ff "\u{e9dd}"
+text 1454 610 969aa1ff "\u{e148}"
+text 1424 610 969aa1ff "\u{e0f3}"
+rect 1201 633 276 130 fill 00000000 stroke 1 2e333aff
+line 1333 638.5 1345 638.5 1 9099a3ff
+line 1333 641.5 1345 641.5 1 565c6299
+line 1333 754.5 1345 754.5 1 9099a3ff
+line 1333 757.5 1345 757.5 1 565c6299
+line 1206.5 692 1206.5 704 1 9099a3ff
+line 1209.5 692 1209.5 704 1 565c6299
+line 1468.5 692 1468.5 704 1 9099a3ff
+line 1471.5 692 1471.5 704 1 565c6299
+text 1334.7 658 8a8b8c99 "T"
+text 1339 658 e6e7eaff ""
+text 1238.3 690 8a8b8c99 "L"
+text 1242 690 e6e7eaff ""
+text 1431.7 690 8a8b8c99 "R"
+text 1436 690 e6e7eaff ""
+text 1334.7 723 8a8b8c99 "B"
+text 1339 723 e6e7eaff ""
+rect 1201 771 201 32 fill 00000000 stroke 1 212529ff
+text 1218.5 780.5 7b7d80ff "\u{e13d}"
+text 1240 779 7b7d80ff "Add Animated Padding"
+line 1189 812.5 1489 812.5 1 21252aff
+text 1201 831 e6e7eaff "Alignment"
+text 1461.5 831.5 969aa1ff "\u{e06d}"
+text 1201 861 969aa1ff "X"
+text 1211.8 862.5 f09a6aff "\u{e986}"
+rect 1201 883 169 32 fill 00000000 stroke 1 2e333aff
+text 1212 891 e6e7eaff ""
+text 1201 924 969aa1ff "Y"
+text 1212.2 925.5 f09a6aff "\u{e986}"
+rect 1201 946 169 32 fill 00000000 stroke 1 2e333aff
+text 1212 954 e6e7eaff ""
+text 1458 865 969aa1ff "\u{e148}"
+rect 1382 883 95 95 fill 22272cff stroke 0 00000000
+circle 1400.5 901.5 1.5 5a5c6199
+circle 1429.5 901.5 1.5 5a5c6199
+circle 1458.5 901.5 1.5 5a5c6199
+circle 1400.5 930.5 1.5 5a5c6199
+circle 1429.5 930.5 1.5 5a5c6199
+circle 1458.5 930.5 1.5 5a5c6199
+circle 1400.5 959.5 1.5 5a5c6199
+circle 1429.5 959.5 1.5 5a5c6199
+circle 1458.5 959.5 1.5 5a5c6199
+rect 1201 986 212 32 fill 00000000 stroke 1 212529ff
+text 1218.5 995.5 7b7d80ff "\u{e13d}"
+text 1240 994 7b7d80ff "Add Animated Alignment"
+line 1189 1027.5 1489 1027.5 1 21252aff
+text 1201 1046 e6e7eaff "Value Key"
+text 1461.5 1046.5 969aa1ff "\u{e06f}"
+line 1189 1080.5 1489 1080.5 1 21252aff
+text 1201 1099 e6e7eaff "Define Options"
+text 1461.5 1099.5 969aa1ff "\u{e06d}"
+text 1302.8 1099.5 dd976dff "\u{e986}"
+text 1201 1129.5 e6e7eaff "Options"
+text 1251 1129.5 dd976dff "\u{e986}"
+rect 1201 1155 276 32 fill 00000000 stroke 1 2e333aff
+text 1211 1164 a0a6adff "\u{e198}"
+text 1234 1163 df8959ff "value"
+line 1189 1198.5 1489 1198.5 1 21252aff
+text 1201 1217 e6e7eaff "Initially Selected"
+text 1461.5 1217.5 969aa1ff "\u{e06d}"
+text 1313.8 1217.5 dd976dff "\u{e986}"
+text 1209 1251 ee8b5aff "Add Selected"
+line 1189 1284.5 1489 1284.5 1 21252aff
+line 1189 1284.5 1489 1284.5 1 21252aff
+text 1201 1303 f3f5f7ff "Disable"
+rect 1447 1301.5 30 18 fill 2e333aff stroke 0 00000000
+circle 1455 1310.5 7 ffffffff
+line 1189 1337.5 1489 1337.5 1 21252aff
+text 1201 1348 919aa4ff "Item"
+text 1201 1367 919aa4ff "Padding"
+rect 1271 1353.5 80 24 fill 1b1e22ff stroke 0 00000000
+rect 1273 1355.5 36 20 fill 16181bff stroke 0 00000000
+text 1283.5 1358 e6e7eaff "\u{e9df}"
+text 1323.5 1358 969aa1ff "\u{e9dd}"
+text 1454 1358.5 969aa1ff "\u{e148}"
+text 1424 1358.5 969aa1ff "\u{e0f3}"
+rect 1201 1388 276 130 fill 00000000 stroke 1 2e333aff
+line 1333 1393.5 1345 1393.5 1 9099a3ff
+line 1333 1396.5 1345 1396.5 1 565c6299
+line 1333 1509.5 1345 1509.5 1 9099a3ff
+line 1333 1512.5 1345 1512.5 1 565c6299
+line 1206.5 1447 1206.5 1459 1 9099a3ff
+line 1209.5 1447 1209.5 1459 1 565c6299
+line 1468.5 1447 1468.5 1459 1 9099a3ff
+line 1471.5 1447 1471.5 1459 1 565c6299
+text 1334.7 1413 8a8b8c99 "T"
+text 1339 1413 e6e7eaff ""
+text 1238.3 1445 8a8b8c99 "L"
+text 1242 1445 e6e7eaff ""
+text 1431.7 1445 8a8b8c99 "R"
+text 1436 1445 e6e7eaff ""
+text 1334.7 1478 8a8b8c99 "B"
+text 1339 1478 e6e7eaff ""
+line 1189 1519.5 1489 1519.5 1 21252aff
+text 1201 1538 e6e7eaff "Checkbox Style"
+text 1461.5 1538.5 969aa1ff "\u{e06d}"
+text 1201 1568 919aa4ff "Checked Color"
+text 1297.3 1568.5 dd976dff "\u{e986}"
+rect 1201 1590 132 32 fill 00000000 stroke 1 2e333aff
+rect 1210.5 1598.5 15 15 fill 4b39efff stroke 1 3a3f45ff
+text 1234 1598 f3f5f7ff "Primary"
+text 1311.5 1599 919aa4ff "\u{e1b2}"
+text 1333 1568 919aa4ff "Check Border Color"
+text 1459.3 1568.5 dd976dff "\u{e986}"
+rect 1333 1590 132 32 fill 00000000 stroke 1 2e333aff
+rect 1342.5 1598.5 15 15 fill 57636cff stroke 1 3a3f45ff
+text 1366 1598 f3f5f7ff "Secondar…"
+text 1443.5 1599 919aa4ff "\u{e1b2}"
+text 1201 1631 919aa4ff "Check Color"
+text 1281.3 1631.5 dd976dff "\u{e986}"
+rect 1201 1653 132 32 fill 00000000 stroke 1 2e333aff
+rect 1210.5 1661.5 15 15 fill ffffffff stroke 1 3a3f45ff
+text 1234 1661 f3f5f7ff "Info"
+text 1311.5 1662 919aa4ff "\u{e1b2}"
+text 1201 1696 919aa4ff "Border Radius"
+rect 1311 1693 80 24 fill 1b1e22ff stroke 0 00000000
+text 1324 1697.5 919aa4ff "\u{e10c}"
+rect 1353 1695 36 20 fill 16181bff stroke 0 00000000
+text 1364 1697.5 f3f5f7ff "\u{e10b}"
+text 1455 1697.5 919aa4ff "\u{e148}"
+text 1425 1697.5 919aa4ff "\u{e0f3}"
+text 1395 1697.5 919aa4ff "\u{e09e}"
+rect 1211 1734 151 4 fill 303439ff stroke 0 00000000
+rect 1211 1734 25.2 4 fill 4b39efff stroke 0 00000000
+circle 1236.2 1736 7 ffffffff
+rect 1381 1720 96 32 fill 00000000 stroke 1 2e333aff
+text 1391 1728 f3f5f7ff "4.0"
+text 1453.5 1728.5 dd976dff "\u{e986}"
+line 1189 1761.5 1489 1761.5 1 21252aff
+text 1201 1780 e6e7eaff "Label Style"
+text 1461.5 1780.5 969aa1ff "\u{e06d}"
+text 1201 1810 919aa4ff "Label"
+text 1201 1829 919aa4ff "Padding"
+rect 1271 1815.5 80 24 fill 1b1e22ff stroke 0 00000000
+rect 1273 1817.5 36 20 fill 16181bff stroke 0 00000000
+text 1283.5 1820 e6e7eaff "\u{e9df}"
+text 1323.5 1820 969aa1ff "\u{e9dd}"
+text 1454 1820.5 969aa1ff "\u{e148}"
+text 1424 1820.5 969aa1ff "\u{e0f3}"
+rect 1201 1850 276 130 fill 00000000 stroke 1 2e333aff
+line 1333 1855.5 1345 1855.5 1 9099a3ff
+line 1333 1858.5 1345 1858.5 1 565c6299
+line 1333 1971.5 1345 1971.5 1 9099a3ff
+line 1333 1974.5 1345 1974.5 1 565c6299
+line 1206.5 1909 1206.5 1921 1 9099a3ff
+line 1209.5 1909 1209.5 1921 1 565c6299
+line 1468.5 1909 1468.5 1921 1 9099a3ff
+line 1471.5 1909 1471.5 1921 1 565c6299
+text 1334.7 1875 8a8b8c99 "T"
+text 1339 1875 e6e7eaff ""
+text 1238.3 1907 8a8b8c99 "L"
+text 1242 1907 e6e7eaff ""
+text 1431.7 1907 8a8b8c99 "R"
+text 1436 1907 e6e7eaff ""
+text 1334.7 1940 8a8b8c99 "B"
+text 1339 1940 e6e7eaff ""
+line 1189 1977.5 1489 1977.5 1 21252aff
+text 1201 1996 e6e7eaff "Checked Label Text Style"
+text 1461.5 1996.5 969aa1ff "\u{e06d}"
+text 1201 2026 919aa4ff "Theme Text Style"
+rect 1201 2048 276 32 fill 00000000 stroke 1 2e333aff
+rect 1212 2058 12 12 fill 14181bff stroke 1 2e333aff
+text 1231 2055 f3f5f7ff "Body Medium"
+text 1362.5 2055.5 919aa4ff "Normal, 14.0px"
+text 1454.5 2057.5 919aa4ff "\u{e06d}"
+text 1201 2089 919aa4ff "Font Family"
+rect 1201 2111 276 32 fill 00000000 stroke 1 2e333aff
+text 1212 2118 f3f5f7ff "Secondary Family"
+text 1454.5 2120.5 919aa4ff "\u{e06d}"
+text 1201 2153 919aa4ff "Font Weight"
+rect 1201 2175 276 32 fill 121415ff stroke 1 2e333aff
+text 1211 2182 f3f5f7ff "400 - Normal"
+text 1454.5 2184.5 919aa4ff "\u{e06d}"
+text 1201 2217 919aa4ff "Font Size"
+text 1263.1 2217.5 dd976dff "\u{e986}"
+text 1345 2217 919aa4ff "Text Color"
+text 1414.3 2217.5 dd976dff "\u{e986}"
+rect 1201 2239 132 32 fill 00000000 stroke 1 2e333aff
+text 1211 2247 f3f5f7ff "14.0"
+rect 1345 2239 132 32 fill 00000000 stroke 1 2e333aff
+rect 1354.5 2247.5 15 15 fill 14181bff stroke 1 3a3f45ff
+text 1378 2247 f3f5f7ff "Primary Text"
+text 1201 2284 919aa4ff "Line Height"
+text 1276.2 2284.5 dd976dff "\u{e986}"
+text 1345 2284 919aa4ff "Letter Spacing"
+text 1440.4 2284.5 dd976dff "\u{e986}"
+rect 1201 2306 132 32 fill 00000000 stroke 1 2e333aff
+text 1211 2314 f3f5f7ff ""
+rect 1345 2306 132 32 fill 00000000 stroke 1 2e333aff
+text 1355 2314 f3f5f7ff ""
+text 1201 2347 919aa4ff "Text Align"
+rect 1201 2369 132 32 fill 23282eff stroke 0 00000000
+text 1210.5 2378 919aa4ff "\u{e185}"
+text 1243.5 2378 919aa4ff "\u{e182}"
+text 1276.5 2378 919aa4ff "\u{e183}"
+text 1309.5 2378 919aa4ff "\u{e184}"
+text 1201 2417 f3f5f7ff "Shadows"
+rect 1201 2445 133 32 fill 00000000 stroke 1 2e333aff
+text 1217.2 2454 f3f5f7ff "\u{e13d}"
+text 1238.7 2453 f3f5f7ff "Add Shadow"
+text 1201 2486 919aa4ff "Text Overflow Replacement"
+rect 1201 2508 276 32 fill 121415ff stroke 1 2e333aff
+text 1211 2515 f3f5f7ff "Unspecified"
+text 1454.5 2517.5 919aa4ff "\u{e06d}"
+line 1189 2537.5 1489 2537.5 1 21252aff
+text 1201 2556 e6e7eaff "Unchecked Label Text Style"
+text 1461.5 2556.5 969aa1ff "\u{e06d}"
+text 1201 2586 919aa4ff "Theme Text Style"
+rect 1201 2608 276 32 fill 00000000 stroke 1 2e333aff
+rect 1212 2618 12 12 fill 14181bff stroke 1 2e333aff
+text 1231 2615 f3f5f7ff "Body Medium"
+text 1362.5 2615.5 919aa4ff "Normal, 14.0px"
+text 1454.5 2617.5 919aa4ff "\u{e06d}"
+text 1201 2649 919aa4ff "Font Family"
+rect 1201 2671 276 32 fill 00000000 stroke 1 2e333aff
+text 1212 2678 f3f5f7ff "Secondary Family"
+text 1454.5 2680.5 919aa4ff "\u{e06d}"
+text 1201 2713 919aa4ff "Font Weight"
+rect 1201 2735 276 32 fill 121415ff stroke 1 2e333aff
+text 1211 2742 f3f5f7ff "400 - Normal"
+text 1454.5 2744.5 919aa4ff "\u{e06d}"
+text 1201 2777 919aa4ff "Font Size"
+text 1263.1 2777.5 dd976dff "\u{e986}"
+text 1345 2777 919aa4ff "Text Color"
+text 1414.3 2777.5 dd976dff "\u{e986}"
+rect 1201 2799 132 32 fill 00000000 stroke 1 2e333aff
+text 1211 2807 f3f5f7ff "14.0"
+rect 1345 2799 132 32 fill 00000000 stroke 1 2e333aff
+rect 1354.5 2807.5 15 15 fill 14181bff stroke 1 3a3f45ff
+text 1378 2807 f3f5f7ff "Primary Text"
+text 1201 2844 919aa4ff "Line Height"
+text 1276.2 2844.5 dd976dff "\u{e986}"
+text 1345 2844 919aa4ff "Letter Spacing"
+text 1440.4 2844.5 dd976dff "\u{e986}"
+rect 1201 2866 132 32 fill 00000000 stroke 1 2e333aff
+text 1211 2874 f3f5f7ff ""
+rect 1345 2866 132 32 fill 00000000 stroke 1 2e333aff
+text 1355 2874 f3f5f7ff ""
+text 1201 2907 919aa4ff "Text Align"
+rect 1201 2929 132 32 fill 23282eff stroke 0 00000000
+text 1210.5 2938 919aa4ff "\u{e185}"
+text 1243.5 2938 919aa4ff "\u{e182}"
+text 1276.5 2938 919aa4ff "\u{e183}"
+text 1309.5 2938 919aa4ff "\u{e184}"
+text 1201 2977 f3f5f7ff "Shadows"
+rect 1201 3005 133 32 fill 00000000 stroke 1 2e333aff
+text 1217.2 3014 f3f5f7ff "\u{e13d}"
+text 1238.7 3013 f3f5f7ff "Add Shadow"
+text 1201 3046 919aa4ff "Text Overflow Replacement"
+rect 1201 3068 276 32 fill 121415ff stroke 1 2e333aff
+text 1211 3075 f3f5f7ff "Unspecified"
+text 1454.5 3077.5 919aa4ff "\u{e06d}"
+line 1189 3097.5 1489 3097.5 1 21252aff
 line 1182 45 1182 8972 0 00000000
 rect 1138.6 4167.4 6.7 150.5 fill 323232ff stroke 0 00000000
 circle 1151 67 18 17181cff
@@ -292,3 +340,9 @@ circle 1164 3795.1 15 17181cff
 text 1155.5 3786.6 969aa1ff "\u{e6de}"
 circle 1164 5231.9 15 17181cff
 text 1155.5 5223.4 969aa1ff "\u{e12e}"
+rect 1299.3 1096 22 22 fill 00000000 stroke 1 ff0000ff
+rect 1297.3 1118 218.2 18 fill 96969696 stroke 0 00000000
+text 1299.3 1120 ff0000ff "🔥 First use of widget ID EBFF"
+rect 1248.5 1126.5 20 21 fill 00000000 stroke 1 ff0000ff
+rect 1246.5 1147.5 225.2 18 fill 96969696 stroke 0 00000000
+text 1248.5 1149.5 ff0000ff "🔥 Second use of widget ID EBFF"
