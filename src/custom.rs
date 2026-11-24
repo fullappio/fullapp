@@ -1145,9 +1145,9 @@ pub fn sample_project() -> Project {
 mod tests {
     use super::*;
 
-    /// Custom code that isn't Dart is an error of the project that blocks the export (it said ok for tasks'
-    /// customAction1 and its stray « è¨olpèok » line), said with its line; every other custom file of the test projects
-    /// reads well (strings, raw strings, interpolations, nested comments).
+    /// Custom code that isn't Dart is an error of the project that blocks the export, said with its line (the
+    /// synthetic sources below); every custom file of the test projects reads well (strings, raw strings,
+    /// interpolations, nested comments).
     #[test]
     fn custom_code_that_isnt_dart_is_said() {
         assert_eq!(syntax_error("void f() {\n  return;\n\nè¨olpèok\n}\n").as_deref(), Some("line 4: « è » isn't Dart outside a string or a comment"));
@@ -1166,8 +1166,7 @@ mod tests {
                 if let Some(e) = syntax_error(&file.source) { found.push(format!("{} › {}: {e}", p.name, file.name)); }
             }
         }
-        assert_eq!(found.len(), 1, "{found:?}");
-        assert!(found[0].ends_with("customAction1: line 8: « è » isn't Dart outside a string or a comment"), "{found:?}");
+        assert!(found.is_empty(), "{found:?}");
     }
 
     #[test]

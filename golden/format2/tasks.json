@@ -97,7 +97,7 @@
       "return_list": false,
       "return_nullable": false,
       "return_type": "dynamic",
-      "source": "import 'package:flutter/material.dart';\n\nFuture<dynamic> customAction1(BuildContext context) async {\n  // BEGIN CUSTOM CODE\n  return null;\n  // END CUSTOM CODE\n\nè¨olpèok\n}\n"
+      "source": "import 'package:flutter/material.dart';\n\nFuture<dynamic> customAction1(BuildContext context) async {\n  // BEGIN CUSTOM CODE\n  return null;\n  // END CUSTOM CODE\n\n  // Custom code after the markers is kept verbatim.\n}\n"
     }
   ],
   "data_types": [
