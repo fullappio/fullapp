@@ -194,7 +194,7 @@ pub fn load(folder: &Path) -> Result<Vec<State>, String> {
             let mut state = parse_state(s).map_err(|e| format!("{}: {e}", file.display()))?;
             state.file = stem.clone();
             if let Some(panel) = &state.panel {
-                if !matches!(panel.as_str(), "explorer" | "theme" | "datatypes" | "appvalues" | "api" | "firestore" | "cloud-functions" | "app-events") {
+                if !matches!(panel.as_str(), "explorer" | "theme" | "dashboard" | "datatypes" | "appvalues" | "api" | "firestore" | "cloud-functions" | "app-events") {
                     return Err(format!("{}: {}: unknown panel {panel:?}", file.display(), state.capture));
                 }
             }
@@ -519,6 +519,7 @@ fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
             if let Some(add) = state.project.get("add") { add_widgets(&mut app, add).map_err(|e| format!("{}: {e}", state.capture))?; }
         }
 Some("theme") => app.left = LeftTab::Theme,
+        Some("dashboard") => app.view = View::Dashboard,
         Some("datatypes") => app.left = LeftTab::DataTypes,
         Some("appvalues") => app.left = LeftTab::AppState,
         Some("api") => app.left = LeftTab::ApiCalls,

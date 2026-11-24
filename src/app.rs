@@ -1938,6 +1938,39 @@ impl FlowApp {
             .on_hover_text(&self.project.name);
         egui::Popup::menu(&r).show(|ui| {
             ui.set_min_width(200.0);
+            // FlutterFlow's project menu (captures 22/11, barre-haut/01-menu-projet): its entries first, then FullApp's
+            // own (rename, history, download…) under a separator. Where FlutterFlow writes its name, FullApp writes
+            // « FullApp » (docs/parite_methode.md).
+            let project_id = format!("{}-{:06x}", self.project.name.to_lowercase().replace(' ', "-"),
+                self.project.pages.iter().map(|p| p.id).fold(0u64, |a, b| a.wrapping_mul(31).wrapping_add(b)) & 0xffffff);
+            if ui.button("⧉  Copy Project ID").clicked() {
+                ui.ctx().copy_text(project_id.clone());
+                ui.close();
+            }
+            ui.label(RichText::new(&project_id).size(11.5).color(MUTED));
+            if ui.button("⌂  Home").clicked() {
+                shell.request(Request::Dashboard);
+                ui.close();
+            }
+            if ui.button(format!("{}    ⌘⇧D", if self.dashboard.light { "☾  Dark Mode" } else { "☀  Light Mode" })).clicked() {
+                self.dashboard.light = !self.dashboard.light;
+                ui.close();
+            }
+            if ui.button("◐  Switch to Classic UI").clicked() { ui.close(); }
+            if ui.button("🎓  New Builder Tour").clicked() { ui.close(); }
+            ui.menu_button("❓  Need Help", |ui| {
+                if ui.button("Documentation").clicked() { ui.close(); }
+                if ui.button("Keyboard Shortcuts").clicked() { ui.close(); }
+            });
+            if ui.button("⌨  Keyboard Shortcuts").clicked() { ui.close(); }
+            if ui.button("🔗  Copy Project Link").clicked() {
+                ui.ctx().copy_text(format!("https://app.flutterflow.io/project/{project_id}"));
+                ui.close();
+            }
+            if ui.button("✨  What's New").clicked() { ui.close(); }
+            ui.label(RichText::new("FullApp v7.2.44, Nov 20, 2026").size(11.0).color(MUTED));
+            ui.label(RichText::new("Flutter v3.47.8").size(11.0).color(MUTED));
+            ui.separator();
             if ui.button("⌂  Back to Dashboard").clicked() {
                 shell.request(Request::Dashboard);
                 ui.close();
@@ -1985,9 +2018,25 @@ impl FlowApp {
         });
         if width >= 310.0 {
             let can_undo = !self.undo.is_empty() || self.pending.is_some();
-            if ui.add_enabled(can_undo, egui::Button::new(chrome_icon("undo_outlined", 17.0)).frame(false)).on_hover_text("Undo (⌘Z)").clicked() {
+            // FlutterFlow's undo button: hovering says what Undo would do; right-click opens Edit History
+            // (captures 22/11, barre-haut/02-menu-edit-history).
+            let undo = ui.add_enabled(can_undo, egui::Button::new(chrome_icon("undo_outlined", 17.0)).frame(false))
+                .on_hover_text(if can_undo { "Undo Changes (⌘Z)" } else { "Undo Changes (⌘Z)\nNothing to undo\nRight-click or long-press for history" });
+            if undo.clicked() {
                 shell.request(Request::Undo);
             }
+            undo.context_menu(|ui| {
+                ui.label(RichText::new("Edit History").strong());
+                ui.separator();
+                if can_undo {
+                    if ui.button("Undo Changes").clicked() { shell.request(Request::Undo); ui.close(); }
+                } else {
+                    ui.add_enabled(false, egui::Button::new("Nothing to undo"));
+                }
+                if !self.redo.is_empty() {
+                    if ui.button("Redo").clicked() { shell.request(Request::Redo); ui.close(); }
+                }
+            });
             if ui.add_enabled(!self.redo.is_empty(), egui::Button::new(chrome_icon("redo_outlined", 17.0)).frame(false)).on_hover_text("Redo (⇧⌘Z)").clicked() {
                 shell.request(Request::Redo);
             }

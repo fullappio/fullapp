@@ -1,0 +1,43 @@
+[
+ {
+  "capture": "01-home/00-page",
+  "panel": "dashboard",
+  "size": [
+   1440,
+   868
+  ],
+  "project": {
+   "name": "mytesta"
+  },
+  "projects": [
+   "../projects/vocostar.json"
+  ],
+  "steps": [
+   {
+    "wait": 5
+   }
+  ]
+ },
+ {
+  "capture": "01-home/01-projets",
+  "panel": "dashboard",
+  "size": [
+   1440,
+   868
+  ],
+  "project": {
+   "name": "mytesta"
+  },
+  "projects": [
+   "../projects/vocostar.json"
+  ],
+  "steps": [
+   {
+    "click": "Projects"
+   },
+   {
+    "wait": 5
+   }
+  ]
+ }
+]

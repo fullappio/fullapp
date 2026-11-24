@@ -301,7 +301,7 @@
    "ordre": 20,
    "dossier": "evidence/parite/dashboard",
    "etats": "dashboard-",
-   "note": "Captures du 22/11 sur FlutterFlow 7.2.44 (accueil et liste des projets) ; états et rendus FullApp restent à faire."
+   "note": "Captures du 22/11 sur FlutterFlow 7.2.44 ; états rejoués sur l espace local. Le nom de l équipe et la liste des projets viennent du compte en ligne (hors-portée) ; la mise en page est identique."
   },
   {
    "id": "tests",

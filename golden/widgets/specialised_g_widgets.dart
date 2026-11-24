@@ -1527,6 +1527,9 @@ class _FullMuxBroadcastState extends State<FullMuxBroadcast> {
   Widget build(BuildContext context) {
     const camera = [Color(0xFF4F7D92), Color(0xFFC8CED1), Color(0xFF1C262B), Color(0xFF1A242A)];
     final w = widget;
+    final liveStyle = const TextStyle(color: red, fontSize: 16, fontWeight: FontWeight.w500).merge(w.liveTextStyle);
+    final durationStyle = const TextStyle(color: red, fontSize: 16, fontWeight: FontWeight.w500).merge(w.durationTextStyle);
+    final startStyle = const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600).merge(w.startTextStyle);
     final view = Stack(fit: StackFit.expand, children: [
       DecoratedBox(
         decoration: BoxDecoration(
@@ -1545,13 +1548,13 @@ class _FullMuxBroadcastState extends State<FullMuxBroadcast> {
           child: tag(w.liveColor, Row(mainAxisSize: MainAxisSize.min, children: [
             Container(width: 10, height: 10, decoration: BoxDecoration(color: w.liveDotColor, shape: BoxShape.circle)),
             const SizedBox(width: 8),
-            Text('Live', style: const TextStyle(color: red, fontSize: 16, fontWeight: FontWeight.w500).merge(w.liveTextStyle)),
+            Text('Live', style: liveStyle),
           ])),
         ),
         Positioned(
           right: 16,
           top: 16,
-          child: tag(w.durationColor, Text(onAir, style: const TextStyle(color: red, fontSize: 16, fontWeight: FontWeight.w500).merge(w.durationTextStyle))),
+          child: tag(w.durationColor, Text(onAir, style: durationStyle)),
         ),
         Positioned(left: 0, right: 0, bottom: 16, child: Center(child: round(64, w.stopColor, w.stopIcon, w.stopIconSize, w.stopIconColor, stop))),
       ] else ...[
@@ -1575,7 +1578,7 @@ class _FullMuxBroadcastState extends State<FullMuxBroadcast> {
                 child: Center(
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     if (w.startIcon != null) ...[Icon(w.startIcon, size: w.startIconSize, color: w.startIconColor), const SizedBox(width: 8)],
-                    Text(w.startText, maxLines: 1, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600).merge(w.startTextStyle)),
+                    Text(w.startText, maxLines: 1, style: startStyle),
                   ]),
                 ),
               ),

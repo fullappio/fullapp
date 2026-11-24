@@ -21,10 +21,7 @@
   ],
   "steps": [
    {
-    "click_at": [
-     127,
-     18
-    ]
+    "click": "mytesta"
    },
    {
     "wait": 5
@@ -40,10 +37,7 @@
   ],
   "steps": [
    {
-    "click_at": [
-     650,
-     18
-    ]
+    "click": "Search or run a command…"
    },
    {
     "wait": 5

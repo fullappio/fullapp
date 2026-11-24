@@ -566,55 +566,74 @@ pub fn command_palette(app: &mut FlowApp, ctx: &egui::Context) {
     if !app.command_open {
         return;
     }
-    let mut items: Vec<(String, Cmd)> = vec![];
-    for p in &app.project.pages {
-        items.push((format!("▤  Go to page  {}", p.name), Cmd::Page(p.id)));
-    }
-    for c in &app.project.components {
-        items.push((format!("Edit component  {}", c.name), Cmd::Comp(c.id)));
-    }
-    let mut seen = std::collections::HashSet::new();
-    for cat in PALETTE {
-        for k in cat.kinds {
-            if seen.insert(*k) {
-                items.push((format!("Add {}", k.label()), Cmd::Add(*k)));
+    // FlutterFlow's command palette, in its order (captures 01-palette/40-search-command, 22/11): the settings,
+    // theme and Add commands first, the page and widget commands below them.
+    let mut items: Vec<(String, Cmd)> = vec![
+        ("</>  View Code".into(), Cmd::Code),
+        ("App Settings: AI Skills".into(), Cmd::Tab(LeftTab::Settings)),
+        ("App Settings: App Details".into(), Cmd::Tab(LeftTab::Settings)),
+        ("App Settings: Gemini".into(), Cmd::Tab(LeftTab::Settings)),
+        (if app.dashboard.light { "☾  Dark Mode".into() } else { "☀  Light Mode".into() }, Cmd::BuilderTheme),
+        ("Tabs: Custom Code".into(), Cmd::Tab(LeftTab::CustomCode)),
+        ("Tabs: Theme Settings".into(), Cmd::Tab(LeftTab::Theme)),
+        ("Theme Settings: Design Tokens".into(), Cmd::Tab(LeftTab::Theme)),
+        ("+  Add: Component".into(), Cmd::NewPage),
+        ("+  Add: Component from Figma".into(), Cmd::NewPage),
+        ("+  Add: Component with Designer".into(), Cmd::NewPage),
+        ("+  Add: Custom Action".into(), Cmd::Tab(LeftTab::CustomCode)),
+        ("+  Add: Custom Code File".into(), Cmd::Tab(LeftTab::CustomCode)),
+        ("+  Add: Custom Function".into(), Cmd::Tab(LeftTab::CustomCode)),
+    ];
+    let q = app.command_query.to_lowercase();
+    if !q.is_empty() {
+        for p in &app.project.pages {
+            items.push((format!("▤  Go to page  {}", p.name), Cmd::Page(p.id)));
+        }
+        for c in &app.project.components {
+            items.push((format!("Edit component  {}", c.name), Cmd::Comp(c.id)));
+        }
+        let mut seen = std::collections::HashSet::new();
+        for cat in PALETTE {
+            for k in cat.kinds {
+                if seen.insert(*k) {
+                    items.push((format!("Add {}", k.label()), Cmd::Add(*k)));
+                }
             }
         }
+        for (t, name) in [
+            (LeftTab::Theme, "Theme Settings"),
+            (LeftTab::AppState, "App State"),
+            (LeftTab::DataTypes, "Data Schema"),
+            (LeftTab::Firestore, "Firestore Collections"),
+            (LeftTab::CloudFunctions, "Cloud Functions"),
+            (LeftTab::CustomCode, "Custom Code"),
+            (LeftTab::ApiCalls, "API Calls"),
+            (LeftTab::AppEvents, "App Events"),
+            (LeftTab::AiAgents, "AI Agents"),
+            (LeftTab::TestPilot, "Test Pilot"),
+            (LeftTab::Storyboard, "Storyboard"),
+            (LeftTab::TestMode, "Test Mode"),
+            (LeftTab::Settings, "Settings and Integrations"),
+            (LeftTab::Palette, "Widget Palette"),
+            (LeftTab::Pages, "Widget Tree"),
+        ] {
+            items.push((format!("☰  Open {name}"), Cmd::Tab(t)));
+        }
+        items.push(("▶  Preview the app".into(), Cmd::Preview));
+        items.push(("⚡  Local Run (Flutter on your devices)".into(), Cmd::LocalRun));
+        items.push(("</>  View code".into(), Cmd::Code));
+        items.push(("⬇  Download code".into(), Cmd::Download));
+        items.push(("+  New page".into(), Cmd::NewPage));
+        // viewAllPages (0x13e7204) opens the page browser; App string 0x3f10170.
+        items.push(("View All Pages".into(), Cmd::ViewAllPages));
+        items.push(("↶  Undo".into(), Cmd::Undo));
+        items.push(("↷  Redo".into(), Cmd::Redo));
+        items.push(("☾  Toggle dark canvas".into(), Cmd::Dark));
+        // The builder's own look (round13/cmd-dark.png): "Light Mode" while dark, "Dark Mode" while light.
+        items.push((if app.dashboard.light { "☾  Dark Mode".into() } else { "☀  Light Mode".into() }, Cmd::BuilderTheme));
+        items.push(("⌂  Back to dashboard".into(), Cmd::Dashboard));
     }
-    for (t, name) in [
-        (LeftTab::Theme, "Theme Settings"),
-        (LeftTab::AppState, "App State"),
-        (LeftTab::DataTypes, "Data Schema"),
-        (LeftTab::Firestore, "Firestore Collections"),
-        (LeftTab::CloudFunctions, "Cloud Functions"),
-        (LeftTab::CustomCode, "Custom Code"),
-        (LeftTab::ApiCalls, "API Calls"),
-        (LeftTab::AppEvents, "App Events"),
-        (LeftTab::AiAgents, "AI Agents"),
-        (LeftTab::TestPilot, "Test Pilot"),
-        (LeftTab::Storyboard, "Storyboard"),
-        (LeftTab::TestMode, "Test Mode"),
-        (LeftTab::Settings, "Settings and Integrations"),
-        (LeftTab::Palette, "Widget Palette"),
-        (LeftTab::Pages, "Widget Tree"),
-    ] {
-        items.push((format!("☰  Open {name}"), Cmd::Tab(t)));
-    }
-    items.push(("▶  Preview the app".into(), Cmd::Preview));
-    items.push(("⚡  Local Run (Flutter on your devices)".into(), Cmd::LocalRun));
-    items.push(("</>  View code".into(), Cmd::Code));
-    items.push(("⬇  Download code".into(), Cmd::Download));
-    items.push(("+  New page".into(), Cmd::NewPage));
-    // viewAllPages (0x13e7204) opens the page browser; App string 0x3f10170.
-    items.push(("View All Pages".into(), Cmd::ViewAllPages));
-    items.push(("↶  Undo".into(), Cmd::Undo));
-    items.push(("↷  Redo".into(), Cmd::Redo));
-    items.push(("☾  Toggle dark canvas".into(), Cmd::Dark));
-    // The builder's own look (round13/cmd-dark.png): "Light Mode" while dark, "Dark Mode" while light.
-    items.push((if app.dashboard.light { "☾  Dark Mode".into() } else { "☀  Light Mode".into() }, Cmd::BuilderTheme));
-    items.push(("⌂  Back to dashboard".into(), Cmd::Dashboard));
-    let q = app.command_query.to_lowercase();
-    let filtered: Vec<usize> = items.iter().enumerate().filter(|(_, (t, _))| q.is_empty() || t.to_lowercase().contains(&q)).map(|(i, _)| i).take(12).collect();
+    let filtered: Vec<usize> = items.iter().enumerate().filter(|(_, (t, _))| q.is_empty() || t.to_lowercase().contains(&q)).map(|(i, _)| i).take(15).collect();
     let mut chosen: Option<usize> = None;
     let mut close = false;
     egui::Modal::new(egui::Id::new("cmd")).frame(egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(egui::Margin::same(12))).show(ctx, |ui| {
@@ -639,6 +658,8 @@ pub fn command_palette(app: &mut FlowApp, ctx: &egui::Context) {
         if filtered.is_empty() {
             ui.label(RichText::new("No matches").color(MUTED));
         }
+        ui.add_space(4.0);
+        ui.label(RichText::new("TAB  or  ↑↓  to navigate     ENTER  to select     ESC  to close").size(11.0).color(MUTED));
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             close = true;
         }
