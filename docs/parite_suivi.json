@@ -156,7 +156,10 @@
    ],
    "ouvrir": "barre de gauche, icône palette de couleurs (en bas)",
    "captures14": "15-theme",
-   "ordre": 9
+   "ordre": 9,
+   "dossier": "evidence/parite/theme",
+   "etats": "theme-",
+   "note": "Panneau Theme rejoué sur les captures du 14/11 (7.2.41) : en-tête, recherche, Start from, Fonts Inter Tight/Inter, couleurs, Typography."
   },
   {
    "id": "api",
@@ -167,7 +170,9 @@
    ],
    "ouvrir": "barre de gauche (Tab+9)",
    "captures14": "09-api",
-   "ordre": 10
+   "ordre": 10,
+   "dossier": "evidence/parite/api",
+   "note": "Panneau API Calls rejoué sur les captures du 14/11 (7.2.41) : page vide, menus et infobulles."
   },
   {
    "id": "app-values",
@@ -178,7 +183,9 @@
    ],
    "ouvrir": "barre de gauche (Tab+8)",
    "captures14": "08-appvalues",
-   "ordre": 11
+   "ordre": 11,
+   "dossier": "evidence/parite/app-values",
+   "note": "Panneau App Values rejoué sur les captures du 14/11 (7.2.41) : App State vide, Constants, infobulles."
   },
   {
    "id": "data-types",
@@ -189,7 +196,9 @@
    ],
    "ouvrir": "barre de gauche (Tab+7)",
    "captures14": "07-datatypes",
-   "ordre": 12
+   "ordre": 12,
+   "dossier": "evidence/parite/data-types",
+   "note": "Panneau Data Types/Data Schema rejoué sur les captures du 14/11 (7.2.41) : types Appointment/Todo, menus, formulaire et infobulles."
   },
   {
    "id": "firestore",
@@ -200,7 +209,10 @@
    ],
    "ouvrir": "barre de gauche (Tab+6)",
    "captures14": "06-firestore",
-   "ordre": 13
+   "ordre": 13,
+   "dossier": "evidence/parite/firestore",
+   "etats": "firestore-",
+   "note": "Panneau Firestore rejoué sur les captures du 14/11 (7.2.41) : état vide, Create Collection, Firestore Settings."
   },
   {
    "id": "custom-code",
@@ -354,7 +366,10 @@
    "ouvrir": "barre de gauche, icône nuage",
    "captures14": "11-cloudfunctions",
    "ordre": 25,
-   "present_txt": "présent"
+   "present_txt": "présent",
+   "dossier": "evidence/parite/cloud-functions",
+   "etats": "cloud-functions-",
+   "note": "Panneau Cloud Functions rejoué sur les captures du 14/11 (7.2.41) : état vide, menus Firebase/Supabase, éditeur package.json."
   },
   {
    "id": "app-events",
@@ -365,7 +380,10 @@
    ],
    "ouvrir": "barre de gauche, icône éclair",
    "captures14": "14-appevents",
-   "ordre": 26
+   "ordre": 26,
+   "dossier": "evidence/parite/app-events",
+   "etats": "app-events-",
+   "note": "Panneau App Events rejoué sur les captures du 14/11 (7.2.41) : état vide, menus et infobulles."
   },
   {
    "id": "versions",
