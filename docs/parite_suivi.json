@@ -478,15 +478,15 @@
   },
   {
    "quoi": "cargo test (main, 24/11, final)",
-   "resultat": "1 714 réussis, 0 échec, 42 ignorés (Mac, main 856ee214)",
+   "resultat": "1 714 réussis, 0 échec, 42 ignorés (Mac, main d76969d9)",
    "ok": true,
-   "version": "856ee21"
+   "version": "d76969d"
   },
   {
    "quoi": "Rendu des états (final, 24/11)",
    "resultat": "2 885 / 2 885 états capturés vérifiés, 29 / 30 sections (En ligne hors périmètre)",
    "ok": true,
-   "version": "856ee21"
+   "version": "d76969d"
   }
  ],
  "reste": [
