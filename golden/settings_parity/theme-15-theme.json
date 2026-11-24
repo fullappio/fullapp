@@ -1,0 +1,17 @@
+[
+  {"capture": "15-theme/00-page", "panel": "theme", "size": [1500, 1346]},
+  {"capture": "15-theme/01-start-from-a-before", "panel": "theme", "size": [1500, 1346]},
+  {"capture": "15-theme/01-start-from-b-after", "panel": "theme", "size": [1500, 1346], "steps": [{"click": "Start from..."}]},
+  {"capture": "15-theme/02-colors-plus-a-before", "panel": "theme", "size": [1500, 1346], "steps": [{"hover": "Start from...", "frames": 10}]},
+  {"capture": "15-theme/02-colors-plus-b-after", "panel": "theme", "size": [1500, 1346], "steps": [{"click": "x<400:"}]},
+  {"capture": "15-theme/03-rclick-primary-a-before", "panel": "theme", "size": [1500, 1346], "steps": [{"click": "x<400:"}]},
+  {"capture": "15-theme/03-rclick-primary-b-after", "panel": "theme", "size": [1500, 1346], "steps": [{"click": "x<400:"}, {"right_click": "Primary"}]},
+  {"capture": "15-theme/04-history-added-color", "panel": "theme", "size": [1500, 1346], "steps": [{"click": "x<400:"}, {"right_click": "Primary"}]},
+  {"capture": "15-theme/05-history-after-undo", "panel": "theme", "size": [1500, 1346], "steps": [{"click": "x<400:"}, {"key": "Cmd+Z"}, {"hover_at": [120, 845]}]},
+  {"capture": "15-theme/_base", "panel": "theme", "size": [1500, 1346], "steps": [{"hover_at": [751, 1287]}]},
+  {"capture": "15-theme/hover-colorsplus", "panel": "theme", "size": [1500, 1346], "steps": [{"hover": "x<400:"}]},
+  {"capture": "15-theme/hover-darkmode", "panel": "theme", "size": [1500, 1346], "steps": [{"hover": "x<400:", "frames": 10}]},
+  {"capture": "15-theme/hover-darkmode2", "panel": "theme", "size": [1500, 1346], "steps": [{"hover": "x<400:"}]},
+  {"capture": "15-theme/hover-primaryrow", "panel": "theme", "size": [1500, 1346], "steps": [{"hover": "Primary"}]},
+  {"capture": "15-theme/hover-startfrom", "panel": "theme", "size": [1500, 1346], "steps": [{"hover": "Start from...", "frames": 10}]}
+]

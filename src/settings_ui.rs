@@ -502,6 +502,17 @@ pub fn select_box(ui: &mut Ui, width: f32, glyph: Option<char>, text: &str, mute
     response
 }
 
+/// The font picker's box: the chosen family's name in its own font when the editor has it (the capture's
+/// "Inter Tight" is narrower than Inter), else in Inter. 13 points, as the Theme panel's.
+pub fn font_box(ui: &mut Ui, width: f32, name: &str) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(vec2(width, 30.0), egui::Sense::click());
+    ui.painter().rect(rect, 6, if response.hovered() { PANEL2 } else { Color32::TRANSPARENT }, Stroke::new(1.0, crate::setup_kit::FIELD_EDGE), egui::StrokeKind::Inside);
+    let variant = if name.eq_ignore_ascii_case("Inter Tight") { crate::render::inter_tight_family() } else { egui::FontFamily::Proportional };
+    ui.painter().text(rect.left_center() + vec2(7.0, 0.0), egui::Align2::LEFT_CENTER, name, FontId::new(13.0, variant), TEXT);
+    ui.painter().text(rect.right_center() - vec2(16.0, 0.0), egui::Align2::CENTER_CENTER, LUCIDE_CHEVRON_DOWN.to_string(), crate::setup_kit::lucide(12.0), MUTED);
+    response
+}
+
 /// A full-width filled button ("+ Add Field", "Add Query" in the right panel).
 pub fn primary_wide(ui: &mut Ui, glyph: Option<char>, label: &str) -> egui::Response {
     let galley = ui.painter().layout_no_wrap(label.to_string(), bold(13.0), Color32::WHITE);

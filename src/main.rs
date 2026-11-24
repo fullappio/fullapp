@@ -255,6 +255,8 @@ pub(crate) fn setup_style_at(ctx: &egui::Context, scale: f32, studio_fonts: bool
     // Inter ("ui", "storyboard", "storyboard-bold", "bold"), Lucide and the Material icons
     // (Apache-2.0, the icon font the original ships in flutter_assets/fonts), shared with the studios.
     fullapp_kit::ui::register_fonts(&mut fonts);
+    fonts.font_data.insert("inter-tight".into(), Arc::new(FontData::from_static(include_bytes!("../assets/InterTight-Regular.ttf"))));
+    fonts.families.insert(FontFamily::Name("inter-tight".into()), vec!["inter-tight".into()]);
     fonts.font_data.insert("navigation-material".into(), Arc::new(FontData::from_static(nav_icons::FONT_BYTES)));
     fonts.families.insert(FontFamily::Name("navigation-material".into()), vec!["navigation-material".into()]);
     fonts.font_data.insert("flutterflow-icons".into(), Arc::new(FontData::from_static(include_bytes!("../assets/NewFFIcons.ttf"))));

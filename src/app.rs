@@ -2792,9 +2792,11 @@ impl FlowApp {
             let split = explorer && crate::left::explorer_separated(ctx);
             // The palette's card 2 wider than the explorer's (52-373 against 52-371, widgets/01-palette/01-palette-haut).
             let palette = matches!(self.left, LeftTab::Palette | LeftTab::Components) && !code_open;
+            // Theme's card is the palette's width (52-374 in the original's 1500 x 1346 captures).
+            let theme = self.left == LeftTab::Theme && !code_open;
             let width = if code_open { 332.0 } else if explorer { crate::left::panel_width(ctx.content_rect().width()).min(crate::left::EXPLORER_PANEL_WIDTH) + if split { 2.0 } else { 0.0 } }
-                else if palette { crate::left::panel_width(ctx.content_rect().width()).min(crate::left::EXPLORER_PANEL_WIDTH) + 2.0 } else { crate::left::panel_width(ctx.content_rect().width()) };
-            egui::SidePanel::left(if code_open { "left_code" } else if split { "left_explorer_split" } else if explorer { "left_explorer" } else if palette { "left_palette" } else { "left" }).default_width(width).width_range(260.0..=460.0).show_separator_line(false).frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 4, right: 6, top: 0, bottom: 6 })).show(ctx, |ui| {
+                else if palette || theme { crate::left::panel_width(ctx.content_rect().width()).min(crate::left::EXPLORER_PANEL_WIDTH) + 2.0 } else { crate::left::panel_width(ctx.content_rect().width()) };
+            egui::SidePanel::left(if code_open { "left_code" } else if split { "left_explorer_split" } else if explorer { "left_explorer" } else if palette { "left_palette" } else if theme { "left_theme" } else { "left" }).default_width(width).width_range(260.0..=460.0).show_separator_line(false).frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 4, right: 6, top: 0, bottom: 6 })).show(ctx, |ui| {
                 let bounds = ui.available_rect_before_wrap();
                 let mut content = ui.new_child(egui::UiBuilder::new().id_salt("content").max_rect(bounds));
                 content.set_clip_rect(bounds);

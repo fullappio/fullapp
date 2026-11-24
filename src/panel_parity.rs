@@ -473,7 +473,7 @@ pub fn steps(name: &str) -> Vec<(u32, Step)> {
         "P03-Search-Filter" => vec![(50, Click("x<400:\u{e986}"))],
         "P04-View" => vec![(60, Click("View"))],
         "P10-Team" => vec![(50, Click("Team"))],
-        "P15-StartFrom" => vec![(50, Click("      Start from..."))],
+        "P15-StartFrom" => vec![(50, Click("Start from..."))],
         "P15-Hover-Dark" => vec![(50, Hover("x<400:\u{e178}"))],
         "P15-Hover-AddColor" => vec![(50, Hover("x<400:\u{e13d}"))],
         "P10-Hover-Upload" => vec![(50, Hover("⇪  Upload Media"))],

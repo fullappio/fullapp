@@ -285,6 +285,12 @@ pub fn bold_family() -> FontFamily {
     FontFamily::Name("bold".into())
 }
 
+/// Inter Tight, the theme's default heading font: the font picker draws a family's name in that family
+/// (the Theme panel's "Inter Tight" is narrower than Inter, capture 15-theme/00-page).
+pub fn inter_tight_family() -> FontFamily {
+    FontFamily::Name("inter-tight".into())
+}
+
 pub fn hsv(h: f32, s: f32, v: f32) -> Color32 {
     let c = v * s;
     let x = c * (1.0 - ((h / 60.0) % 2.0 - 1.0).abs());
