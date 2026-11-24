@@ -19,7 +19,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         if app.schema.values_tab != 1 {
             app.schema.values_tab = if tab == 1 { 2 } else { 0 };
         }
-        ui.add_space(54.0);
+        ui.add_space(4.0);
         crate::workspace::docs_pill(ui, "https://docs.flutterflow.io/resources/data-representation/app-state/");
     });
     if app.schema.values_tab == 1 {
