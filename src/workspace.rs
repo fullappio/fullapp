@@ -41,7 +41,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
                 // "Define API Call" with Docs, then the empty state (panels/09-api/00-page).
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("Define API Call").family(egui::FontFamily::Name("storyboard-bold".into())).size(20.0));
-                    ui.add_space(38.0);
+                    ui.add_space(0.0);
                     docs_pill(ui, "https://docs.flutterflow.io/resources/backend-logic/rest-api/");
                 });
                 ui.label(RichText::new("Provide the name and configuration for this API call.").color(MUTED));
