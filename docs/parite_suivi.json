@@ -520,8 +520,9 @@
   },
   {
    "titre": "Settings › Web Deployment : remesurer les 94 états au pixel",
-   "statut": "a-faire",
-   "section": "settings"
+   "statut": "fait",
+   "section": "settings",
+   "note": "94/94 états remesurés au pixel (docs/mesures/web-deployment-20261124.md) ; 0 échec de rendu, aucun écart de contenu ; écarts résiduels de rendu de texte 1–7 px et deux positions globales (barre du bas, champ couleur)."
   },
   {
    "titre": "Settings › Live Activities : compiler l'extension iOS dans Xcode",
