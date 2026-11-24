@@ -11,7 +11,7 @@
 //! as it is; taken back the same day: the setting was then shown and saved but did nothing, which the original doesn't
 //! do.)
 
-use super::panel::{spec_rows, Editor, Row};
+use super::panel::{spec_rows, Editor, PanelCtx, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
@@ -55,8 +55,15 @@ static PROPS: [PropSpec; 6] = [
     spec_prop!("horizontalScroll", "Force Allow Horizontal Scrolling", PropType::Bool, SpecValue::Bool, "horizontal", Some("horizontal"), "null: off"),
 ];
 
-/// The WebView section: its rows.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(super::ff_rows::draw))];
+/// The WebView's panel: its rows, then the 2 px the original leaves under the last switch.
+fn webview_panel(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
+    super::ff_rows::draw(ui, ctx);
+    // The original leaves 2 px more under the panel's last switch than a section's rule does (32-videoplayer/04,
+    // 33-youtubeplayer/03, 37-webview/03: at the foot, after the last row).
+    ui.add_space(2.0);
+}
+
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(webview_panel))];
 
 /// `FullWebView(url: …, html: …, width: …, height: …, verticalScroll: …, horizontalScroll: …)` on one line: html null
 /// unless the content comes from HTML, a height of 500 when it has none.

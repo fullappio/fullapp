@@ -22,8 +22,8 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
-    // Its panel's Image Type, Image Format, Cache Fade Duration, BlurHash, Image Alignment and Hero Tag (spec).
-    stored: &["image_seed", "spec.image_type", "spec.image_format", "spec.cache_fade", "spec.blur_hash_string", "spec.image_align", "spec.hero_tag"],
+    // Its panel's Image Type, Image Format, Cache Fade Duration, BlurHash, Image Alignment, Hero Tag and Set Dark Mode.
+    stored: &["image_seed", "spec.image_type", "spec.image_format", "spec.cache_fade", "spec.blur_hash_string", "spec.image_align", "spec.hero_tag", "spec.dark_mode"],
     description: "A picture from the network, an asset of the project or a variable, clipped to its corners; its size is the common width / height.",
     props: &PROPS,
     rules: image_rules,
@@ -38,8 +38,8 @@ pub static CIRCLE: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
-    // Its panel's Image Type and Cache Fade Duration (spec).
-    stored: &["image_seed", "spec.image_type", "spec.cache_fade"],
+    // Its panel's Image Type, Image Format, Cache Fade Duration, Hero Tag and Set Dark Mode.
+    stored: &["image_seed", "spec.image_type", "spec.image_format", "spec.cache_fade", "spec.hero_tag", "spec.dark_mode"],
     description: "A picture in a circle of one diameter, from the network, an asset of the project or a variable.",
     props: &CIRCLE_PROPS,
     rules: circle_rules,
@@ -313,11 +313,15 @@ fn circle_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
         }
     }
     let kind = image_type(ui, ctx, &mut f, Some("Cached"));
-    if kind == 0 && ctx.props.form().cached { cache_fade_row(ui, ctx, &mut f); }
     match kind {
         1 => asset_rows(ui, ctx, &mut f),
         2 => { uploaded_rows(ui, ctx, &mut f); error_switch(ui, ctx, &mut f); }
-        _ => { error_switch(ui, ctx, &mut f); path_rows(ui, ctx, &mut f); }
+        // Cache Fade Duration under Show Error Image on Failure (26-circleimage/04-cached-on).
+        _ => {
+            error_switch(ui, ctx, &mut f);
+            if ctx.props.form().cached { cache_fade_row(ui, ctx, &mut f); }
+            path_rows_boxed(ui, ctx, &mut f, true);
+        }
     }
     switch_row(ui, ctx, &mut f, "Make Expandable", None, "form.expandable");
     load_error_at(ui, ctx, &mut f);
@@ -354,12 +358,13 @@ fn image_type(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut super::ff_rows::Form, bes
         }
     }
     if let Some(name) = beside {
-        // Cached in the other half: its label over the switch (26-circleimage/03: the switch 30 under the capitals).
+        // Cached in the other half: its label over the switch (26-circleimage/03: the switch 34 under the capitals, its
+        // right end 80 in).
         let x = f.right_x();
         fr::label(ui, x, cap, name, fr::MUTED);
         if kind == 0 {
             let mut on = ctx.props.form().cached;
-            if fr::switch(ui, Id::new(("img-cached-beside", id)), x + 51.0, cap + 30.0, &mut on).changed() { ctx.props.form_mut().cached = on; }
+            if fr::switch(ui, Id::new(("img-cached-beside", id)), x + 80.0, cap + 34.0, &mut on).changed() { ctx.props.form_mut().cached = on; }
         }
     }
     image_type_of(ctx.props, ctx.assets)
@@ -431,10 +436,13 @@ fn blur_rows(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut super::ff_rows::Form) {
 }
 
 /// Path ⚙: the URL on as many lines as it needs (40 high for two), 🔍 after it to pick a picture from the disk.
-fn path_rows(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut super::ff_rows::Form) {
+fn path_rows(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut super::ff_rows::Form) { path_rows_boxed(ui, ctx, f, false) }
+
+/// Path; CircleImage's 🔍 is a button 32 wide beside the field (26-circleimage/03), the Image's the icon alone.
+fn path_rows_boxed(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut super::ff_rows::Form, boxed: bool) {
     use super::ff_rows::{self as fr};
     let id = ctx.id;
-    let w = f.w - 41.0;
+    let w = f.w - if boxed { 44.0 } else { 41.0 };
     let seed = ctx.props.image_seed();
     let mut text = if ctx.props.image_path().is_empty() { format!("https://picsum.photos/seed/{seed}/600") } else { ctx.props.image_path().clone() };
     // Wrapped as the original's (« https://picsum.photos/seed/ » on the first line): 52 short of the field.
@@ -453,7 +461,13 @@ fn path_rows(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut super::ff_rows::Form) {
     }
     let c = pos2(f.x + f.w - 16.5, cell.center().y);
     let pick = ui.interact(Rect::from_center_size(c, vec2(24.0, 24.0)), Id::new(("img-pick", id)), egui::Sense::click()).on_hover_text("Choose an image");
+    if boxed {
+        let b = Rect::from_min_max(pos2(f.x + f.w - 32.0, cell.top()), pos2(f.x + f.w, cell.bottom()));
+        fr::frame(ui, b, egui::Color32::TRANSPARENT, false);
+        ui.painter().text(b.center(), egui::Align2::CENTER_CENTER, '\u{e151}'.to_string(), fr::lucide(16.0), if pick.hovered() { fr::TEXT } else { fr::MUTED });
+    } else {
     ui.painter().text(c, egui::Align2::CENTER_CENTER, '\u{e151}'.to_string(), fr::lucide(14.0), if pick.hovered() { fr::TEXT } else { fr::MUTED });
+    }
     if pick.clicked() {
         if let Some(file) = crate::media::pick_files().and_then(|v| v.into_iter().next()) {
             let imported = crate::media::import_file(&file, ctx.media_directory);
@@ -513,6 +527,7 @@ fn uploaded_rows(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut super::ff_rows::Form) 
     ui.painter().text(pos2(cell.right() - 16.0, cell.center().y), egui::Align2::CENTER_CENTER, '\u{e1f9}'.to_string(), fr::lucide(14.0), if response.hovered() { fr::TEXT } else { fr::MUTED });
     if ui.data_mut(|d| d.remove_temp::<bool>(Id::new(("img-uploaded-open", id)))).unwrap_or(false) {
         egui::Popup::open_id(ui.ctx(), egui::Popup::default_response_id(&response));
+        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("variable_search_autofocus"), true));
     }
     crate::bindings::variable_popup(ui, &response, id, "uploaded_file", VarType::UploadedFile, ctx.bindings, ctx.choices);
 }

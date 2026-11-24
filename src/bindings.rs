@@ -371,9 +371,11 @@ pub fn condition_box(ui: &mut egui::Ui, id: u64, key: &str, bindings: &mut Bindi
     ui.painter().rect(rect, 8, egui::Color32::TRANSPARENT, egui::Stroke::new(1.0, edge), egui::StrokeKind::Inside);
     let (text, color) = match &bound {
         Some(b) => (format!("{} · {}", b.source.label(), b.name), crate::app::ACCENT_HI),
-        None => ("Unset".to_string(), egui::Color32::from_rgb(0xE5, 0x48, 0x4D)),
+        None => ("Unset".to_string(), crate::right::UNSET_RED),
     };
-    ui.painter().text(rect.left_center() + egui::vec2(10.0, 0.0), egui::Align2::LEFT_CENTER, &text, egui::FontId::proportional(13.5), color);
+    // « Unset » as the original's: #CB4D3B, 13, 12 in (28-button/07, 29-iconbutton/06); a variable's name as before.
+    let (dx, size) = if bound.is_some() { (10.0, 13.5) } else { (12.0, 13.0) };
+    ui.painter().text(rect.left_center() + egui::vec2(dx, 0.0), egui::Align2::LEFT_CENTER, &text, egui::FontId::proportional(size), color);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("Disabled condition: {text}")));
     if bound.is_some() {
         let x = egui::Rect::from_center_size(rect.right_center() - egui::vec2(16.0, 0.0), egui::vec2(20.0, 20.0));
@@ -448,8 +450,9 @@ pub fn variable_popup(ui: &mut egui::Ui, response: &egui::Response, id: u64, key
     let popup_frame = egui::Frame::popup(ui.style()).inner_margin(12).corner_radius(12);
     // Beside the panel, to its left (orig/06-animations/18).
     let gap = (response.rect.left() - ui.clip_rect().left() + 6.0).max(4.0);
-    // Its top 67 above the button (orig/06-animations/18: title at 459 for a button at 507).
-    let anchor = response.rect.translate(egui::vec2(0.0, -67.0));
+    // Its top 67 above the button (orig/06-animations/18: title at 459 for a button at 507); 49 above an Uploaded File's
+    // box (25-image/14: the menu's top at 507 for the box at 556).
+    let anchor = response.rect.translate(egui::vec2(0.0, if key == "uploaded_file" { -49.0 } else { -67.0 }));
     egui::Popup::menu(response).anchor(egui::PopupAnchor::ParentRect(anchor)).frame(popup_frame).align(egui::RectAlign::LEFT_START).gap(gap).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
         if response.clicked() { ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new("variable_search_autofocus"), true)); }
         variable_dialog_body(ui, id, key, popup_frame.total_margin(), |ui| {

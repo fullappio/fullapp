@@ -501,7 +501,16 @@ pub fn picker(ui: &mut Ui, expected: VarType, key: &str, bindings: &mut Bindings
                 let response = ui.push_id("Conditions", |ui| plain_row(ui, "Conditions", '\u{e1c4}', Trail::Chevron(false))).inner;
                 if response.clicked() { draft = Some(Draft { choice: conditions_choice(), error: String::new() }); }
             }
-            for source in Source::ALL {
+            // An Uploaded File (Bytes) has neither Responsive Value nor Inline Function, and Design Tokens after the custom
+            // classes (25-image/14-type-uploaded-file).
+            let uploaded = expected == VarType::UploadedFile;
+            let order: Vec<Source> = if uploaded {
+                let mut o: Vec<Source> = Source::ALL.iter().copied().filter(|s| !matches!(s, Source::Responsive | Source::InlineFunction | Source::DesignToken)).collect();
+                let at = o.iter().position(|s| *s == Source::Constant).unwrap_or(o.len());
+                o.insert(at, Source::DesignToken);
+                o
+            } else { Source::ALL.to_vec() };
+            for source in order {
                 if matches!(source, Source::ComponentParameter | Source::ComponentState | Source::PageState | Source::AppState | Source::Environment | Source::BackendQuery | Source::DynamicItem
                     | Source::WidgetState | Source::WidgetFocus)
                     && !choices.iter().any(|c| c.binding.source == source) { continue; }
@@ -510,7 +519,7 @@ pub fn picker(ui: &mut Ui, expected: VarType, key: &str, bindings: &mut Bindings
                 if source == Source::RevenueCat && !choices.iter().any(|c| c.binding.source == source && c.available) { continue; }
                 if source == Source::Internationalization && expected != VarType::String { continue; }
                 // Custom Enum and Custom Class Static Fields/Methods come before Constants (01-page/78-variable-liste-bas).
-                if source == Source::Constant {
+                if source == (if uploaded { Source::DesignToken } else { Source::Constant }) {
                     for (name, glyph) in [("Custom Enum", '\u{e093}'), ("Custom Class Static Fields/Methods", '\u{e093}')] {
                         if !query.is_empty() && !crate::palette_search::variable_matches(name, &query) { continue; }
                         found += 1;

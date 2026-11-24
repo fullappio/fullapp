@@ -572,6 +572,13 @@ pub(crate) fn section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl
             ui.spacing_mut().item_spacing.y = spacing;
             return;
         }
+        // RichText's and ToggleIcon's rule is the sections' (24-richtext/05, 35-toggleicon/04: #21252A at 622).
+        if matches!(name, "RichText Properties" | "ToggleIcon Properties") {
+            ui.add_space(5.0);
+            section_rule(ui);
+            if name == "RichText Properties" { ui.add_space(-4.0); }
+            return;
+        }
         ui.add_space(2.0);
         ui.separator();
         return;
@@ -634,7 +641,10 @@ pub(crate) fn section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl
     }
     // The last section of a panel without Additional Flutter Properties has no rule either (widgets/flutterflow/
     // 20-swipeablestack/04, 21-datatable/06).
-    let last = matches!((kind.as_str(), title), ("SwipeableStack", "SwipeableStack Properties") | ("PaginatedDataTable", "Style Properties"));
+    // Nor after Video Player, YouTube Player, WebView and Calendar (32-videoplayer/04, 33-youtubeplayer/03, 37-webview/03,
+    // 34-calendar/05).
+    let last = matches!((kind.as_str(), title), ("SwipeableStack", "SwipeableStack Properties") | ("PaginatedDataTable", "Style Properties")
+        | ("VideoPlayer", "Video Player") | ("YoutubePlayer", "YouTube Player") | ("WebView", "WebView") | ("Calendar", "Calendar"));
     if title != "Additional Flutter Properties" && !last { section_rule(ui); }
     ui.spacing_mut().item_spacing.y = saved;
 }
@@ -2167,6 +2177,8 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     // 47-mediadisplay, 49-pdfviewer: their last section ends the panel).
     let no_flutter_properties = matches!(n.kind, Kind::StaticMap | Kind::GoogleMap | Kind::AdBanner | Kind::MediaDisplay | Kind::PdfViewer | Kind::Button | Kind::IconButton | Kind::VideoPlayer | Kind::YoutubePlayer | Kind::WebView | Kind::AudioPlayer);
     if !no_flutter_properties && matches_query(&q, "Additional Flutter Properties") { crate::inspector::additional_ui(ui, &q, n); }
+    // The Button's panel ends 12 lower (28-button/06-panneau-bas: scrolled to its end, Icon Padding ends at 664).
+    if n.kind == Kind::Button && q.is_empty() { ui.add_space(12.0); }
     if let Some(source) = imported_image { if !app.project.assets.contains(&source) { app.project.assets.push(source); } }
     if let Some(error) = image_error { app.toast(error); }
     // The change undone: the warning with the widget that couldn't be rendered and « Layout docs », the page selected

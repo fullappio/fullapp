@@ -102,8 +102,8 @@ pub fn for_kind(kind: Kind) -> WidgetIcon {
         Kind::Tooltip => WidgetIcon::new("material", '\u{e155}'),
         Kind::Timer => WidgetIcon::new("flutterflow-icons", '\u{e988}'),
         Kind::ToggleIcon => WidgetIcon::new("material", '\u{e958}'),
-        // ▤ (right/00-explorer: box, a left column and rows): view_list outlined.
-        Kind::ListTile => WidgetIcon::new("material", '\u{f498}'),
+        // ▤ (right/00-explorer, 30-listtile/01: a left column and rows of filled cells): view_list.
+        Kind::ListTile => WidgetIcon::new("material", '\u{e6b5}'),
         Kind::ComponentRef => WidgetIcon::new("flutterflow-icons", '\u{e915}'),
         Kind::CustomWidget => WidgetIcon::new("widget-lucide", '\u{e29c}'),
         Kind::Carousel => WidgetIcon::new("flutterflow-icons", '\u{e9d8}'),

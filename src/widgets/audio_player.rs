@@ -32,7 +32,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     description: "An audio player («audio_player», over FlutterFlow's assets_audio_player) for a network address or an asset: a title in its text style, the player's \
         colours and elevation, and the playback duration's style.",
     props: &PROPS,
-    rules: super::no_rules,
+    rules: audio_rules,
     panel: &PANEL,
     sections: &[],
     build: Some(build),
@@ -45,7 +45,8 @@ pub(crate) static ROWS: &[R] = &[
     r("Audio Type", "source", F::Choice(SOURCE, "Network")),
     r("Path", "path", F::Path("https://filesamples.com/samples/audio/mp3/sample3.mp3")),
     r("Pause on Forward Navigation", "pause_nav", F::Switch(true)),
-    r("Play in Background", "background", F::Choice(&["Disabled, restore on foreground", "Disabled", "Enabled"], "Disabled, restore on foreground")),
+    // 36-audioplayer/10-play-in-background-liste: Enabled, Disabled restore on foreground, Disabled pause (« Disabled » before).
+    r("Play in Background", "background", F::Choice(&["Enabled", "Disabled, restore on foreground", "Disabled, pause"], "Disabled, restore on foreground")),
     head("Audio Player Properties"),
     h("Fill Color", "fill", F::Color("Secondary Background")), h("Playback Button Color", "button", F::Color("Primary")),
     h("Active Track Color", "active", F::Color("Primary")), h("Inactive Track Color", "inactive", F::Color("Alternate")),
@@ -57,15 +58,24 @@ pub(crate) static ROWS: &[R] = &[
     h("Font Size", "duration.size", F::Opt), h("Text Color", "duration.color", F::Color("")),
 ];
 
+/// An empty Path (no variable on it) is an error, as the original's (36-audioplayer/10: « 1 Error »).
+fn audio_rules(_: &crate::model::Project, n: &Node) -> Vec<(u8, String)> {
+    let p = &n.props;
+    if crate::widget_specs::text(p, n.kind, "path").trim().is_empty() && !p.bindings.contains_key("path") {
+        return vec![(2, "AudioPlayer's Path is empty: set the audio file's address or asset.".into())];
+    }
+    vec![]
+}
+
 /// Play in Background (label, the agent's name).
-const BACKGROUND: &[(&str, &str)] = &[("Disabled, restore on foreground", "disabledRestoreOnForeground"), ("Disabled", "disabled"), ("Enabled", "enabled")];
+const BACKGROUND: &[(&str, &str)] = &[("Disabled, restore on foreground", "disabledRestoreOnForeground"), ("Disabled, pause", "disabledPause"), ("Enabled", "enabled")];
 
 static PROPS: [PropSpec; 24] = [
     spec_prop!("title", "Title", PropType::Text, SpecValue::Text, "title", Some("title"), "the title above the track; null: none"),
     PropSpec { label: "Audio Type", help: "the url is an asset of the app (Audio Type Asset); false: a network address (Network); null: false", ..IS_ASSET },
     spec_prop!("url", "Path", PropType::Text, SpecValue::Text, "path", Some("path"), "the audio file's address or asset path; null: a sample file"),
     PAUSE_ON_NAVIGATION,
-    spec_prop!("playInBackground", "Play in Background", PropType::Choice(&["disabledRestoreOnForeground", "disabled", "enabled"]), SpecValue::Choice(BACKGROUND),
+    spec_prop!("playInBackground", "Play in Background", PropType::Choice(&["disabledRestoreOnForeground", "disabledPause", "enabled"]), SpecValue::Choice(BACKGROUND),
         "background", None, "assets_audio_player's PlayInBackground; null: disabledRestoreOnForeground"),
     spec_prop!("fillColor", "Fill Color", PropType::Color, SpecValue::Color, "fill", Some("fill"), "the player's background; null: Secondary Background; \"\": none"),
     spec_prop!("playbackButtonColor", "Playback Button Color", PropType::Color, SpecValue::Color, "button", Some("button"), "null: Primary; \"\": the helper's own"),
@@ -108,7 +118,7 @@ fn audio_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
     ui.add_space(-6.0);
     let mut f = Form::begin(ui);
     // The first head sits on Value Key's rule.
-    f.end = f.end - 10.0 + 5.0 - 1.0;
+    f.end = f.end - 10.0 + 5.0 - 2.0;
     let open = fr::head(ui, &mut f, id, "Audio Options");
     // ↺: the options as a new player has them.
     let reset = egui::pos2(f.x + f.w - 30.0, f.end - 1.0 - 6.0 - 12.0 + 1.0 + 5.0);
@@ -120,6 +130,8 @@ fn audio_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
         let rows: Vec<crate::widget_specs::R> = ["title", "source", "path", "pause_nav", "background"].iter().filter_map(|key| row(key)).collect();
         fr::rows_in(ui, ctx, &mut f, &rows);
     }
+    // The heads 53 apart, as the original's (36-audioplayer/03 … 06).
+    f.end -= 1.0;
     if fr::head(ui, &mut f, id, "Audio Player Properties") {
         for (label, key) in [("Fill Color", "fill"), ("Playback Button Color", "button"), ("Active Track Color", "active"), ("Inactive Track Color", "inactive")] {
             let cap = f.line();
@@ -141,6 +153,7 @@ fn audio_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
         }
     }
     let rows = |color: &'static str, keys: [Option<&'static str>; 5]| Rows { styling: false, align: true, max_lines: false, shadows: true, overflow: true, color, keys };
+    f.end -= 1.0;
     if fr::head(ui, &mut f, id, "Title Text Style") {
         let t = f.end + 12.0 + 19.0;
         let mut q = ctx.props.clone();
@@ -150,6 +163,7 @@ fn audio_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
         if q != *ctx.props { *ctx.props = q; }
         f.end = bottom;
     }
+    f.end -= 1.0;
     if fr::head(ui, &mut f, id, "Playback Duration Text Style") {
         let t = f.end + 12.0 + 19.0;
         let before = crate::form_kit::spec_style(ctx.props, k, "duration");

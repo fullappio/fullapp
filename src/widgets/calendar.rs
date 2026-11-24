@@ -129,8 +129,13 @@ fn calendar_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
     let date_box = |ui: &mut egui::Ui, r: egui::Rect, text: &str, dim: bool| {
         ui.painter().rect_stroke(r, 8, egui::Stroke::new(1.0, egui::Color32::from_rgb(0x23, 0x27, 0x2C)), egui::StrokeKind::Inside);
         ui.painter().text(egui::pos2(r.left() + 17.0, r.center().y), egui::Align2::CENTER_CENTER, crate::render::icon_glyph("calendar_month"), crate::nav_icons::font(15.0), fr::MUTED);
-        let font = fr::font(13.0);
-        ui.painter().text(egui::pos2(r.left() + 33.0, r.center().y), egui::Align2::LEFT_CENTER, text, font, if text == "Unset" { fr::MUTED } else { fr::TEXT });
+        // Initial Date's « Unset » in italic (34-calendar/03), Booked Dates' upright.
+        // Booked Dates' dimmer (34-calendar/05).
+        let color = if text != "Unset" { fr::TEXT } else if dim { egui::Color32::from_rgb(0x5D, 0x63, 0x6A) } else { fr::MUTED };
+        let mut job = egui::text::LayoutJob::default();
+        job.append(text, 0.0, egui::TextFormat { font_id: fr::font(13.0), color, italics: text == "Unset" && !dim, ..Default::default() });
+        let galley = ui.fonts_mut(|f| f.layout_job(job));
+        ui.painter().galley(egui::pos2(r.left() + 33.0, r.center().y - galley.size().y / 2.0), galley, color);
     };
     let cap = f.line();
     fr::label_var(ui, f.x, cap, "Initial Date", Some(("initial", VarType::DateTime)), id, ctx.bindings, ctx.choices);
@@ -145,7 +150,19 @@ fn calendar_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
             ctx.props.spec.insert("initial".into(), text);
         }
     }
-    fr::rows_in(ui, ctx, &mut f, &pick(&["color", "icon_color", "week", "monday"]));
+    // Color ⚙ | Icon Colors ⚙, their names in regular (34-calendar/03).
+    let cap = f.line();
+    for (c, (label, key)) in [("Color", "color"), ("Icon Colors", "icon_color")].into_iter().enumerate() {
+        let x = if c == 0 { f.x } else { f.right_x() };
+        fr::label_var(ui, x, cap, label, Some((key, VarType::Color)), id, ctx.bindings, ctx.choices);
+        let cell = if c == 0 { f.left(cap + 19.0) } else { f.right(cap + 19.0) };
+        if fr::bound_chip(ui, cell, key, VarType::Color, ctx.bindings) { continue; }
+        let mut color = ws::color(ctx.props, k, key);
+        if super::fine::color(ui, cell, egui::Id::new(("calendar-color", id, key)), &mut color, ctx.theme, crate::model::ColorRef::None, true) {
+            ctx.props.spec.insert(key.into(), ws::encode_color(&color));
+        }
+    }
+    fr::rows_in(ui, ctx, &mut f, &pick(&["week", "monday"]));
     // Row Height ⚙, a half.
     let cap = f.line();
     fr::label_var(ui, f.x, cap, "Row Height", Some(("row_h", VarType::Double)), id, ctx.bindings, ctx.choices);
@@ -165,6 +182,8 @@ fn calendar_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
     for (title, key) in STYLE_SECTIONS {
         let hid = egui::Id::new(("ff-head", id, title));
         if ui.data(|d| d.get_temp::<bool>(hid)).is_none() { ui.data_mut(|d| d.insert_temp(hid, false)); }
+        // The heads 53 apart (34-calendar/05-panneau-bas).
+        f.end -= 1.0;
         if !fr::head(ui, &mut f, id, title) { continue; }
         f.end -= 6.0 - 5.0;
         let t = f.end + 12.0 + 19.0;

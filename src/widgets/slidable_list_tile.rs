@@ -431,6 +431,8 @@ mod tests {
         plain.children[0].id = 0;
         let mut fresh = Node::new(Kind::SlidableListTile);
         fresh.id = 0;
+        // Its Border Radius is format 7's, 0 (storage::format_7_defaults); a new tile's is 8.
+        *fresh.props.radius_mut() = 0.0;
         fresh.children[0].id = 0;
         assert_eq!(plain, fresh);
         // The theme styles are the looks', with a new tile's colours; the rest as it was.
