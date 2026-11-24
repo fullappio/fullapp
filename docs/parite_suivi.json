@@ -471,10 +471,10 @@
    "version": "eb14f06"
   },
   {
-   "quoi": "Export T5 (main, 24/11)",
-   "resultat": "Analyse T5 OK : aucune erreur dans le code généré, aucun compte en hausse (Flutter 3.38.9)",
+   "quoi": "Export T5 (main, 24/11, final)",
+   "resultat": "Analyse T5 OK : 8 projets de test, 0 erreur (tasks nettoyé), aucun compte en hausse (Flutter 3.38.9)",
    "ok": true,
-   "version": "eb14f06"
+   "version": "14128fe"
   },
   {
    "quoi": "cargo test (main, 24/11, final)",
