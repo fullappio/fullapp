@@ -45,9 +45,9 @@ fn section(ui: &mut Ui, id: &str, title: &str, count: Option<usize>, icons: &[(c
     if let Some(count) = count {
         ui.painter().text(egui::pos2(rect.left() + 12.0 + width, rect.center().y + 0.5), egui::Align2::LEFT_CENTER, count.to_string(), egui::FontId::proportional(13.0), MUTED);
     }
-    let chevron = egui::pos2(rect.right() - 10.5, rect.center().y);
+    let chevron = egui::pos2(rect.right() - 11.0, rect.center().y);
     let open_chevron = if icons.is_empty() && count.is_some() && !open { LUCIDE_CHEVRON_RIGHT } else if open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT };
-    ui.painter().text(chevron, egui::Align2::CENTER_CENTER, open_chevron.to_string(), lucide(13.0), MUTED);
+    ui.painter().text(chevron, egui::Align2::CENTER_CENTER, open_chevron.to_string(), lucide(15.0), MUTED);
     let now = ui.input(|i| i.time);
     let mut x = rect.right() - 41.5;
     for (i, (glyph, tip, accent)) in icons.iter().enumerate().rev() {
@@ -98,7 +98,7 @@ fn group(ui: &mut Ui, id: &str, title: &str, colors: &[[u8; 4]], default_open: b
     let key = ui.make_persistent_id(("theme-group", id));
     let mut open = ui.data(|d| d.get_temp::<bool>(key).unwrap_or(default_open));
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), egui::Sense::click());
-    ui.painter().text(rect.left_center() - vec2(4.5, 0.0), egui::Align2::CENTER_CENTER, if open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT }.to_string(), lucide(11.0), MUTED);
+    ui.painter().text(rect.left_center() - vec2(4.5, 0.0), egui::Align2::CENTER_CENTER, if open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT }.to_string(), lucide(12.0), MUTED);
     ui.painter().text(rect.left_center() + vec2(4.0, 0.5), egui::Align2::LEFT_CENTER, title, crate::setup_kit::semibold(12.0), TEXT);
     ui.painter().text(rect.right_center() - vec2(4.0, 0.0), egui::Align2::RIGHT_CENTER, colors.len().to_string(), egui::FontId::proportional(12.5), MUTED);
     if !open {
@@ -109,6 +109,18 @@ fn group(ui: &mut Ui, id: &str, title: &str, colors: &[[u8; 4]], default_open: b
     }
     if response.clicked() { open = !open; ui.data_mut(|d| d.insert_temp(key, open)); }
     open
+}
+
+/// The text cut to `width` with a trailing "...", as a Flutter row's ellipsis.
+fn ellipsized(ui: &Ui, text: &str, font: &egui::FontId, width: f32) -> String {
+    if ui.painter().layout_no_wrap(text.to_owned(), font.clone(), MUTED).size().x <= width { return text.to_owned(); }
+    let mut cut = text.to_owned();
+    while !cut.is_empty() {
+        cut.pop();
+        let shown = format!("{}...", cut.trim_end());
+        if ui.painter().layout_no_wrap(shown.clone(), font.clone(), MUTED).size().x <= width { return shown; }
+    }
+    "...".into()
 }
 
 /// "Name ………… [■ #4B39EF  100%]": a colour row; the box opens a picker.
@@ -125,7 +137,10 @@ fn color_row(ui: &mut Ui, name: &mut String, editable: bool, rgba: &mut [u8; 4],
         } else {
             let (r, resp) = ui.allocate_exact_size(vec2(label_w, 28.0), egui::Sense::hover());
             let clip = ui.painter().with_clip_rect(r);
-            clip.text(r.left_center() + vec2(4.0, 0.0), egui::Align2::LEFT_CENTER, name.as_str(), egui::FontId::proportional(13.0), MUTED);
+            // The original ends a long name with "..." ("Secondary Backgr...", 00-page).
+            let font = egui::FontId::proportional(13.0);
+            let shown = ellipsized(ui, name, &font, label_w - 4.0);
+            clip.text(r.left_center() + vec2(4.0, 0.0), egui::Align2::LEFT_CENTER, &shown, font, MUTED);
             resp.on_hover_text(name.as_str());
         }
         let (rect, response) = ui.allocate_exact_size(vec2(field_w, 29.0), egui::Sense::click());
@@ -335,7 +350,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
     ui.painter().rect(start_rect, 6, if start.hovered() { crate::app_details::MENU_HIGHLIGHT } else { Color32::TRANSPARENT }, Stroke::new(1.0, crate::setup_kit::FIELD_EDGE), egui::StrokeKind::Inside);
     ui.painter().text(start_rect.left_center() + vec2(17.0, 0.0), egui::Align2::CENTER_CENTER, '\u{e412}'.to_string(), lucide(15.0), ACCENT_HI);
     ui.painter().text(start_rect.left_center() + vec2(33.0, 0.0), egui::Align2::LEFT_CENTER, "Start from...", egui::FontId::proportional(13.2), TEXT);
-    ui.painter().text(start_rect.right_center() - vec2(16.5, 0.0), egui::Align2::CENTER_CENTER, LUCIDE_CHEVRON_DOWN.to_string(), lucide(12.0), MUTED);
+    ui.painter().text(start_rect.right_center() - vec2(17.5, 0.0), egui::Align2::CENTER_CENTER, LUCIDE_CHEVRON_DOWN.to_string(), lucide(14.0), MUTED);
     let start_open_id = egui::Id::new("theme-start-open");
     let mut start_open = ui.data(|d| d.get_temp::<bool>(start_open_id).unwrap_or(false));
     if start.clicked() { start_open = !start_open; ui.data_mut(|d| d.insert_temp(start_open_id, start_open)); }
@@ -410,8 +425,8 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                     let mut style_open = ui.data(|d| d.get_temp::<bool>(key).unwrap_or(false));
                     // Typography rows are 32 apart on the capture.
                     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), egui::Sense::click());
-                    ui.painter().text(rect.left_center() - vec2(4.5, 0.0), egui::Align2::CENTER_CENTER, if style_open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT }.to_string(), lucide(11.0), MUTED);
-                    ui.painter().text(rect.left_center() + vec2(4.0, 0.0), egui::Align2::LEFT_CENTER, &style.name,
+                    ui.painter().text(rect.left_center() - vec2(4.5, 0.0), egui::Align2::CENTER_CENTER, if style_open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT }.to_string(), lucide(12.0), MUTED);
+                    ui.painter().text(rect.left_center() + vec2(3.0, 0.0), egui::Align2::LEFT_CENTER, &style.name,
                         if style.bold { crate::setup_kit::semibold(12.0) } else { egui::FontId::proportional(13.0) }, TEXT);
                     let family = if style.heading_font { &heading } else { &body };
                     ui.painter().text(rect.right_center() - vec2(4.0, 0.0), egui::Align2::RIGHT_CENTER, format!("{family} · {}", style.size.round()), egui::FontId::proportional(12.0), MUTED);
