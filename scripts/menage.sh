@@ -17,7 +17,7 @@ if [[ "${1:-}" != "--voir" ]]; then
   git worktree prune
   for w in .claude/worktrees/*/; do
     [[ -d "$w" ]] || continue
-    branche=$(git -C "$w" rev-parse --abbrev-ref HEAD)
+    branche=$(git -C "$w" symbolic-ref --short -q HEAD) || continue
     if git merge-base --is-ancestor "$branche" main && [[ -z "$(git -C "$w" status --porcelain --untracked-files=no)" ]]; then
       git worktree remove --force "$w"
       git branch -D "$branche" > /dev/null

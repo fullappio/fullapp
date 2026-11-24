@@ -508,13 +508,15 @@
   },
   {
    "titre": "Barre du bas : 32 px de haut comme l'original (panneau décalé de 9 px)",
-   "statut": "a-faire",
-   "section": "barre-bas"
+   "statut": "fait",
+   "section": "barre-bas",
+   "note": "Section 07-barre-du-bas vérifiée 12/12, hauteur comprise."
   },
   {
    "titre": "Barre du bas : explorer et refaire le panneau Logs",
-   "statut": "a-faire",
-   "section": "barre-bas"
+   "statut": "fait",
+   "section": "barre-bas",
+   "note": "Panneau Logs repris (titre, filtre, flux) et vérifié ; contenu runtime hors-portée."
   },
   {
    "titre": "Settings › Web Deployment : remesurer les 94 états au pixel",
@@ -543,8 +545,9 @@
   },
   {
    "titre": "scripts/menage.sh : « branch 'HEAD' not found »",
-   "statut": "a-faire",
-   "section": "versions"
+   "statut": "fait",
+   "section": "versions",
+   "note": "Le script ignore désormais les worktrees détachés (symbolic-ref) au lieu de chercher la branche HEAD."
   },
   {
    "titre": "Supprimer la page publiée sur claude.ai (/artifacts, touche d)",
