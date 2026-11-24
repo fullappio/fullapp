@@ -171,20 +171,16 @@ pub fn constructor(code: &str) -> &'static str {
     if positioned_code(code) { "ScrollablePositionedList." } else { Kind::ListView.dart_name() }
 }
 
-/// The ListView Properties section (right/strips/listview): Axis, List Separator Type (its component and size),
-/// Items Spacing ⚙, Apply to Start & End, Start | End Spacing ⚙, Shrink Wrap, Primary, Reverse, Start at End, Scroll
-/// Physics, Reorderable (its drag handle and component).
-static PANEL: [Row; 9] = [
-    Row::Editor(Editor::Custom(axis)),
-    Row::Editor(Editor::Custom(separator)),
-    Row::Property("Items Spacing", Editor::Number("spacing", "list-spacing")),
-    Row::Switch("applyToStartEnd", "Apply to Start & End", "Applies the same spacing to the start and end of the ListView."),
-    super::flex::ENDS,
-    Row::Editor(Editor::Custom(scroll_fields)),
-    Row::Editor(Editor::Custom(start_at_end_switch)),
-    Row::Editor(Editor::Custom(|ui, ctx| physics_choice(ui, "list-physics", ctx.id, ctx.fields))),
-    Row::Editor(Editor::Custom(reordering)),
-];
+/// The ListView Properties section (07-listview): Axis, List Separator Type (Items Spacing ⚙ and Apply to Start & End,
+/// or Select Component), Start | End Spacing ⚙, Shrink Wrap, Primary, Reverse, Start at End, Scroll Physics,
+/// Reorderable (its Drag Handle); drawn at the original's pixels by crate::layout_props::list_view.
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(crate::layout_props::list_view))];
+
+/// What the palette's tile gives a new ListView (07-listview/01-ajout): no Items Spacing, Primary on.
+pub fn palette_defaults(node: &mut Node) {
+    *node.props.spacing_mut() = 0.0;
+    node.inspector.widget_fields.insert("primary".into(), crate::bindings::Input::literal(VarType::Boolean, "true"));
+}
 
 /// The Empty List Widget section, after Value Key and before the ListView Properties (right/listview/lv-empty*.png):
 /// drawn by right.rs at its place.

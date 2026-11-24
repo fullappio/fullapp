@@ -70,6 +70,10 @@ pub fn substitute(cx: &mut BuildCx, n: &Node) -> Option<super::tree::BoxId> {
         // An empty Wrap is a blank 100 × 100 on the original's canvas (WidgetsTest capture).
         return Some(super::wrap::hint_leaf(cx, n, Some(Size::new(100.0, 100.0))));
     }
+    if n.kind == Kind::Form {
+        // An empty Form a blank 200 × 200 (widgets/flutterflow/17-form-validation/01-ajout).
+        return Some(super::wrap::hint_leaf(cx, n, Some(Size::new(200.0, 200.0))));
+    }
     crate::render::builder_hint(n)?;
     // A scrollable one shrinks to its content: the small « Example ↓ Column » at its start (03-column/32).
     if cx.depth == 0 && matches!(n.kind, Kind::Column | Kind::Flex) && !crate::model::lays_out_horizontally(n) && !n.props.scroll().scrollable {

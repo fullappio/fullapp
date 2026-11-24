@@ -9,12 +9,12 @@
 //! Fixed (PLAN_MIGRATION.md, bugs): Load on Page Load (FullVideoPlayer's lazyLoad), Pause on Forward Navigation and its
 //! ⚙ (pauseOnNavigate) and a MediaDisplay's Cached (CachedNetworkImage) are exported; they were shown and saved only.
 
-use super::panel::{spec_rows, Editor, Row};
+use super::panel::{spec_rows, Editor, PanelCtx, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::{dart_str, Gen};
 use crate::dart::Call;
 use crate::model::{Kind, Node, WidgetProps};
-use crate::widget_specs::{head, r, F, R, SOURCE};
+use crate::widget_specs::{h, head, r, F, R, SOURCE};
 use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -43,9 +43,9 @@ pub static MEDIA: WidgetSpec = WidgetSpec {
     description: "A media path shown as a picture (Image.network in a ClipRRect: radius and box fit) or, for a video file (.mp4, .mov, .webm, .m3u8), in «video_player» \
         with the video options. Width and Height are the widget's stored width / height; with no path, a sample photo (the stored image_seed).",
     props: &MEDIA_PROPS,
-    rules: super::no_rules,
-    panel: &PANEL,
-    sections: &[],
+    rules: media_rules,
+    panel: &MEDIA_PANEL,
+    sections: &MEDIA_SECTIONS,
     build: Some(build_media),
 };
 
@@ -64,16 +64,18 @@ pub(crate) static ROWS: &[R] = &[
     r("Pause on Forward Navigation", "pause_nav", F::Switch(true)),
 ];
 
-/// The Media Display rows (right/strips/mediadisplay), drawn by right::spec_ui.
+/// The Media Display rows (47-mediadisplay), drawn by crate::widgets::ff_rows: Media Path (a variable, « Unset » in
+/// red until set) and UI Builder View; Image Properties; Video Player Properties (the video's own Width | Height).
 pub(crate) static MEDIA_ROWS: &[R] = &[
     r("Media Path", "path", F::Text("")),
-    r("UI Builder View", "view", F::Choice(&["Image", "Video"], "Image")),
+    r("UI Builder View", "view", F::Choice(&["Image", "Video Player"], "Image")),
     head("Image Properties"),
     r("", "", F::Size),
     r("Border Radius", "radius", F::Num(8.0)),
     r("Box Fit", "fit", F::Fit("Cover")),
     r("Cached", "cached", F::Switch(false)),
     head("Video Player Properties"),
+    h("Width", "video_w", F::Num(300.0)), h("Height", "video_h", F::Opt),
     r("Aspect Ratio", "aspect", F::Opt),
     r("Auto Play", "autoplay", F::Switch(false)),
     r("Loop Video", "loop", F::Switch(true)),
@@ -83,12 +85,68 @@ pub(crate) static MEDIA_ROWS: &[R] = &[
     r("Pause on Forward Navigation", "pause_nav", F::Switch(true)),
 ];
 
+/// The Media Display section (Media Path, UI Builder View), Image Properties and Video Player Properties.
+static MEDIA_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(media_panel))];
+static MEDIA_IMAGE: [Row; 1] = [Row::Editor(Editor::Custom(media_image))];
+static MEDIA_VIDEO: [Row; 1] = [Row::Editor(Editor::Custom(media_video))];
+static MEDIA_SECTIONS: [super::panel::Section; 2] = [
+    super::panel::Section::Titled("Image Properties", "width height border radius box fit cached", &MEDIA_IMAGE),
+    super::panel::Section::Titled("Video Player Properties", "width height aspect ratio auto play loop controls full screen speed pause", &MEDIA_VIDEO),
+];
+
+/// Media Path: its ⚙ only (47-mediadisplay/03: a box « Unset » in red, a click sets it from a variable; a path typed by
+/// the agent or an older project shows in it); UI Builder View.
+fn media_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
+    use super::ff_rows as ff;
+    use crate::model::VarType;
+    let mut f = ff::Form::begin(ui);
+    let cap = f.line();
+    ff::label_var(ui, f.x, cap, "Media Path", Some(("path", VarType::String)), ctx.id, ctx.bindings, ctx.choices);
+    let cell = f.full(cap + 19.0);
+    if !ff::bound_chip(ui, cell, "path", VarType::String, ctx.bindings) {
+        let path = crate::widget_specs::text(ctx.props, ctx.kind, "path");
+        if path.trim().is_empty() {
+            ff::unset_box(ui, cell);
+        } else {
+            ff::frame(ui, cell, egui::Color32::TRANSPARENT, false);
+            ui.painter().with_clip_rect(cell.shrink(2.0)).text(egui::pos2(cell.left() + 11.0, cell.center().y), egui::Align2::LEFT_CENTER, path, ff::font(13.0), ff::TEXT);
+        }
+        let response = ui.interact(cell, egui::Id::new(("media-path-box", ctx.id)), egui::Sense::click());
+        crate::bindings::variable_popup(ui, &response, ctx.id, "path", VarType::String, ctx.bindings, ctx.choices);
+    }
+    let rows: Vec<R> = MEDIA_ROWS.iter().filter(|r| r.key == "view").copied().collect();
+    ff::rows_in(ui, ctx, &mut f, &rows);
+    f.finish(ui);
+}
+
+/// Image Properties: Width | Height, Border Radius (all corners, its slider and value, Copy), Box Fit, Cached.
+fn media_image(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
+    use super::ff_rows as ff;
+    let mut f = ff::Form::begin(ui);
+    ff::stored_size(ui, ctx, &mut f, true);
+    ff::border_radius(ui, ctx, &mut f, "radius", true, true);
+    let rows: Vec<R> = MEDIA_ROWS.iter().filter(|r| matches!(r.key, "fit" | "cached")).copied().collect();
+    ff::rows_in(ui, ctx, &mut f, &rows);
+    f.finish(ui);
+}
+
+fn media_video(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) { super::ff_rows::group(ui, ctx, 2); }
+
+/// A Media Display's Media Path left unset (no path, no variable): an error, as the original's (« 1 Error »).
+fn media_rules(_: &crate::model::Project, n: &Node) -> Vec<(u8, String)> {
+    let p = &n.props;
+    if crate::widget_specs::text(p, n.kind, "path").trim().is_empty() && !p.bindings.contains_key("path") {
+        return vec![(2, "MediaDisplay's Media Path is unset: set it from a variable.".into())];
+    }
+    vec![]
+}
+
 /// Box Fit (label, BoxFit's name), in the panel's order (widget_specs::FIT_ICONS).
 pub(super) const FITS: &[(&str, &str)] = &[("Fill", "fill"), ("Contain", "contain"), ("Cover", "cover"), ("Fit Width", "fitWidth"), ("Fit Height", "fitHeight"), ("None", "none"),
     ("Scale Down", "scaleDown")];
 pub(super) const FIT_NAMES: &[&str] = &["fill", "contain", "cover", "fitWidth", "fitHeight", "none", "scaleDown"];
 /// UI Builder View (label, the agent's name).
-const VIEWS: &[(&str, &str)] = &[("Image", "image"), ("Video", "video")];
+const VIEWS: &[(&str, &str)] = &[("Image", "image"), ("Video Player", "video")];
 
 /// A source row (Video Type, Audio Type, PDF Source: spec "source", "Network" or "Asset") as the helper class's
 /// `isAsset`; its label and help are the widget's.
@@ -144,8 +202,15 @@ static MEDIA_PROPS: [PropSpec; 12] = [
     PAUSE_ON_NAVIGATION,
 ];
 
-/// The Video Player and Media Display sections: their rows.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
+/// The Video Player's panel: its rows, then the 2 px the original leaves under the last switch.
+fn video_panel(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
+    super::ff_rows::draw(ui, ctx);
+    // The original leaves 2 px more under the panel's last switch than a section's rule does (32-videoplayer/04,
+    // 33-youtubeplayer/03, 37-webview/03: at the foot, after the last row).
+    ui.add_space(2.0);
+}
+
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(video_panel))];
 
 /// A source row as the agent reads it: true for Asset, false for Network, null while unset, else the text.
 fn is_asset_value(p: &WidgetProps) -> Value {
@@ -179,8 +244,12 @@ pub fn video_code(g: &Gen, n: &Node) -> Call {
     use crate::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;
-    let w = g.dimension(p, "width", p.width_mode, p.width).unwrap_or_else(|| "null".into());
-    let h = g.dimension(p, "height", p.height_mode, p.height).unwrap_or_else(|| "null".into());
+    // A Media Display's video: the Video Player Properties' own Width | Height.
+    let (w, h) = if k == Kind::MediaDisplay {
+        (ws::bound_dim(g.project, p, k, "video_w").unwrap_or_else(|| "null".into()), ws::bound_dim(g.project, p, k, "video_h").unwrap_or_else(|| "null".into()))
+    } else {
+        (g.dimension(p, "width", p.width_mode, p.width).unwrap_or_else(|| "null".into()), g.dimension(p, "height", p.height_mode, p.height).unwrap_or_else(|| "null".into()))
+    };
     let aspect = ws::opt(p, k, "aspect").map(|a| format!("{a:.3}")).unwrap_or_else(|| "null".into());
     // A MediaDisplay's video: an asset for a path of the app's assets (it was always a network one).
     let source = if k == Kind::VideoPlayer { ws::text(p, k, "source") } else if media_asset(&ws::text(p, k, "path")) { "Asset".into() } else { "Network".into() };
@@ -250,15 +319,29 @@ pub fn media_code(g: &Gen, n: &Node) -> Call {
         .arg("width", g.dimension(p, "width", p.width_mode, p.width).unwrap_or_else(|| "null".into()))
         .arg("height", g.dimension(p, "height", p.height_mode, p.height).unwrap_or_else(|| "null".into()))
         .arg("fit", format!("BoxFit.{}", crate::codegen::fit_dart(&ws::text(p, k, "fit"))));
-    Call::new("ClipRRect").one_line().arg("borderRadius", format!("BorderRadius.circular({:.1})", g.number(p, "radius", ws::num(p, k, "radius")))).arg_call("child", image)
+    let all = format!("{:.1}", g.number(p, "radius", ws::num(p, k, "radius")));
+    Call::new("ClipRRect").one_line().arg("borderRadius", super::ff_rows::radius_dart(g, p, k, "radius", &all)).arg_call("child", image)
 }
 
 /// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FullVideoPlayer` = `SizedBox(width:,
 /// height:)` around chewie 1.11.3's player, which takes the room it is given (player_with_controls.dart:86-98; an
 /// unbounded side is a constraint error, as in the app once the video has loaded). The player is reserved.
 pub fn build_video(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    use crate::layout::{prim::LeafRule, reserved};
+    use crate::layout::{compose, prim::LeafRule, reserved};
     let (w, h) = reserved::dims(cx, &n.props);
+    // No height: the width it has at the aspect ratio (Aspect Ratio, else the video's own once read, else 16:9 — the
+    // player FlutterFlow draws in a Column, 32-videoplayer/01-ajout), not the whole column's height.
+    if h.is_none() && n.kind == Kind::VideoPlayer {
+        let ratio = crate::widget_specs::opt(&n.props, n.kind, "aspect").map(f64::from).filter(|r| *r > 0.0)
+            .or_else(|| match crate::video::poster(&cx.ctx, &crate::widgets::platform_paint::video_source(&n.props)) {
+                crate::video::State::Ready(poster) if poster.size[1] > 0 => Some(poster.size[0] as f64 / poster.size[1] as f64),
+                _ => None,
+            })
+            .unwrap_or(16.0 / 9.0);
+        let leaf = reserved::painted_sized(cx, n, None, None, LeafRule::Biggest);
+        let boxed = compose::aspect_ratio(&mut cx.tree, ratio, Some(leaf));
+        return compose::sized_box(&mut cx.tree, w, None, Some(boxed));
+    }
     reserved::painted_sized(cx, n, w, h, LeafRule::Biggest)
 }
 
@@ -340,10 +423,11 @@ mod tests {
         assert!(code.contains("ClipRRect(borderRadius: BorderRadius.circular(12.0), child: CachedNetworkImage(imageUrl: 'https://example.com/a.jpg', width: 300.0, \
             height: 300.0, fit: BoxFit.fitWidth)),"), "{code}");
         let stored = &p.pages[0].root.find(id).unwrap().props;
-        assert_eq!((stored.spec.get("fit").map(String::as_str), stored.spec.get("view").map(String::as_str)), (Some("Fit Width"), Some("Video")));
+        assert_eq!((stored.spec.get("fit").map(String::as_str), stored.spec.get("view").map(String::as_str)), (Some("Fit Width"), Some("Video Player")));
         set(&mut p, json!({ "path": "https://example.com/a.mp4", "aspectRatio": 2, "autoPlay": true, "allowPlaybackSpeedChanging": true })).unwrap();
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FullVideoPlayer(path: 'https://example.com/a.mp4', isAsset: false, width: 300.0, height: 300.0, aspectRatio: 2.000, autoPlay: true, \
+        // The Video Player Properties' own size: 300 wide, no height (47-mediadisplay/04).
+        assert!(code.contains("FullVideoPlayer(path: 'https://example.com/a.mp4', isAsset: false, width: 300.0, height: null, aspectRatio: 2.000, autoPlay: true, \
             looping: true, showControls: true, allowFullScreen: true, allowPlaybackSpeedChanging: true),"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["uiBuilderView"], &view["props"]["borderRadius"], &view["props"]["cached"]), (&json!("video"), &json!(12), &json!(true)));

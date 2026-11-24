@@ -689,8 +689,14 @@ pub const SOURCES: &[(&str, Option<&str>)] = &[
     ("SQLite Configuration", Some("SQLite")),
     ("Algolia Config", Some("Algolia")),
     ("Mux Broadcast Config", Some("Mux Livestream")),
+    // A GenUI Chat without Firebase (crate::widgets::genui_chat, 64-genui-chat/14).
+    ("GenUI Chat Configuration", Some("Firebase")),
+    ("AdMob Config", Some("AdMob")),
     ("One Signal Config", Some("OneSignal")),
     ("Payments", None),
+    // A widget's own problems (58-tooltip/11, 64-genui-chat/14).
+    ("Widget Configuration", None),
+    ("GenUI Chat Configuration", None),
 ];
 
 /// Messages of a settings check that don't start with their source: (start of the message, source).
@@ -716,6 +722,10 @@ pub fn entry(p: &Project, d: &Diagnostic) -> Entry {
         }
     }
     if let Some((owner, node)) = d.at {
+        // A table's problems are « Data Table Config » (widgets/flutterflow/21-datatable/15-erreurs-ouvertes).
+        if crate::widgets::data_table::ISSUES.contains(&message) {
+            return Entry { title: "Data Table Config".into(), message: message.to_string(), place: Place::Widget(owner, node) };
+        }
         // A widget's problem: its page or component, as the original names it.
         let name = p.page(owner).map(|pg| pg.name.clone()).or_else(|| p.component(owner).map(|c| c.name.clone())).unwrap_or_else(|| "Project".into());
         let message = message.strip_prefix("Layout: ").unwrap_or(message);
@@ -898,13 +908,20 @@ mod tests {
         // A colour of every new theme, which the generator writes itself where a widget leaves it unset (a text
         // field's focused border), taken out of the theme by a file or the agent: said at the widget that writes it.
         let mut q = crate::model::Project::blank("Theme");
-        let field = Node::new(Kind::TextField);
-        let field_id = field.id;
-        q.pages[0].root.children = vec![field];
-        q.theme.colors.retain(|c| c.name != "Primary");
-        let errors: Vec<String> = of_project(&q).iter().filter(|d| d.blocks_export && d.message.contains("theme")).map(|d| describe(&q, d)).collect();
-        assert!(errors.contains(&format!("HomePage › TextField #{field_id}: the theme color « Primary » doesn't exist and the code uses it: add it to the theme again")), "{errors:?}");
-        assert!(errors.iter().all(|e| !e.contains("Column")), "{errors:?}");
+        // Every widget of the palette, new, and each colour of the theme taken out in turn: those whose code writes it
+        // without naming it are said, at themselves.
+        q.pages[0].root.children = crate::model::PALETTE.iter().flat_map(|c| c.kinds.iter()).map(|k| Node::new(*k)).collect();
+        let mut at_widgets = vec![];
+        for color in crate::model::Theme::default().colors {
+            let mut r = q.clone();
+            r.theme.colors.retain(|c| c.name != color.name);
+            let errors: Vec<String> = of_project(&r).iter().filter(|d| d.blocks_export && d.message.contains("theme")).map(|d| describe(&r, d)).collect();
+            let suffix = format!(": the theme color « {} » doesn't exist and the code uses it: add it to the theme again", color.name);
+            at_widgets.extend(errors.into_iter().filter(|e| e.starts_with("HomePage › ") && e.ends_with(&suffix)));
+        }
+        assert!(!at_widgets.is_empty());
+        // Not a parent for what its children write.
+        assert!(at_widgets.iter().all(|e| !e.contains("Column")), "{at_widgets:?}");
     }
 
     #[test]

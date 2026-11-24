@@ -28,6 +28,7 @@
 //! open page, its Scaffold) or a row's label (`"Column"`, `"AppBar"`, `"Text"`; `"Text#1"` for the second row of that
 //! label); `"tab"` opens a tab of that panel by its tooltip (`"Actions"`, `"Backend Query"`, `"Generate Dynamic
 //! Children"`, `"Animations"`, `"State Management"`, `"Documentation & Accessibility"`).
+//! `"project": {"add": "Container"}` adds a widget to the open page's Column and selects it (see `add_widgets`).
 use crate::app::{FlowApp, LeftTab, View};
 use egui::{pos2, ColorImage, Context, Event, Modifiers, Pos2, TextureId};
 use serde_json::Value;
@@ -273,6 +274,8 @@ struct Player<'a> {
 impl Player<'_> {
     fn run(&mut self, events: Vec<Event>) -> Result<(), String> {
         self.ctx.data_mut(|d| d.insert_temp(egui::Id::new("title_bar_inset"), TITLE_BAR_INSET));
+        // Rendered without a GPU: the canvas draws a shader's stand-in instead of its GL callback (crate::shader_canvas).
+        self.ctx.data_mut(|d| d.insert_temp(egui::Id::new(crate::shader_canvas::SOFTWARE_RASTER), true));
         let app = &mut self.app;
         let out = self.ctx.run(egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(self.size[0], self.size[1]))),
@@ -464,6 +467,7 @@ fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
                 crate::left::set_folder_open(&ctx, name, open);
             }
         }
+        if let Some(add) = state.project.get("add") { add_widgets(&mut app, add).map_err(|e| format!("{}: {e}", state.capture))?; }
     } else {
         app.left = LeftTab::Settings;
         let section = section_index(&state.section).ok_or_else(|| format!("{}: no settings section {:?}", state.capture, state.section))?;
@@ -487,6 +491,43 @@ fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
         player.idle(20)?;
     }
     Ok(player)
+}
+
+/// `"project": {"add": "Container"}` (section « Widgets »): the widget added to the open page's first Column as the
+/// Widget Tree's « add a child » adds it (the palette's defaults, `FlowApp::add_kind`), then selected as the original's
+/// is once added. `["Row", "VerticalDivider"]`: each widget added inside the one before (a widget only a Row, a
+/// scrolling parent… accepts). A page element (`"FloatingActionButton"` or `"FAB"`, `"Drawer"`, `"End Drawer"` or
+/// `"EndDrawer"`) is turned on for the page as the palette's tile does. A name is the palette tile's (`"DataTable"`,
+/// `"Form Validation"`, `"GenUI Chat"`) or the widget's own.
+pub fn add_widgets(app: &mut FlowApp, spec: &Value) -> Result<(), String> {
+    let labels: Vec<&str> = match spec {
+        Value::String(s) => vec![s.as_str()],
+        Value::Array(a) => a.iter().filter_map(Value::as_str).collect(),
+        _ => return Err("\"add\" is a widget's name or a list of them".into()),
+    };
+    let root = app.root().ok_or("no page open")?;
+    let mut parent = { let mut found = None; root.walk(&mut |n| if found.is_none() && n.kind == crate::model::Kind::Column { found = Some(n.id) }); found.unwrap_or(root.id) };
+    for label in labels {
+        let element = match label { "FAB" => Some("FloatingActionButton"), "EndDrawer" => Some("End Drawer"), l if crate::model::PAGE_ELEMENTS.contains(&l) => Some(l), _ => None };
+        if let Some(key) = element {
+            crate::left::add_page_element(app, key);
+            continue;
+        }
+        let squeeze = |s: &str| s.replace(' ', "").to_lowercase();
+        let kind = crate::model::PALETTE.iter().flat_map(|c| c.kinds.iter().copied())
+            .find(|k| crate::model::palette_label(*k) == label || k.label() == label || squeeze(k.label()) == squeeze(label)
+                || (label == "Form Validation" && *k == crate::model::Kind::Form))
+            .ok_or_else(|| format!("no widget {label:?} in the palette"))?;
+        let at = app.root().and_then(|r| r.find(parent)).map(|n| n.children.len()).unwrap_or(0);
+        let before = app.selected;
+        app.selected = None;
+        app.add_kind(kind, Some((parent, at)));
+        match app.selected {
+            Some(id) => parent = id,
+            None => { app.selected = before; return Err(format!("{label} refused where it was added")); }
+        }
+    }
+    Ok(())
 }
 
 /// `"project"`'s pages as the original's project holds them: `"page_title"` (every app bar's title, « Page Title » for a
@@ -534,8 +575,10 @@ pub fn prepare_pages(project: &mut crate::model::Project, spec: &serde_json::Map
 }
 
 /// The image and the texts of the last frame.
-fn finish(mut player: Player, state: &State, dir: &Path, errors: Vec<String>, mut opened: Vec<String>) -> Result<PathBuf, String> {
+fn finish(mut player: Player, state: &State, dir: &Path, mut errors: Vec<String>, mut opened: Vec<String>) -> Result<PathBuf, String> {
     player.idle(4)?;
+    // What the state's gestures set is kept: saved and opened again, the same project.
+    if let Some(changed) = changed_once_saved(&player.app.project) { errors.push(format!("{}: saved and opened again, {changed}", state.capture)); }
     opened.extend(player.opened.drain(..));
     let out = player.last.take().ok_or("nothing drawn")?;
     let found = texts(&out.shapes);
@@ -553,6 +596,32 @@ fn finish(mut player: Player, state: &State, dir: &Path, errors: Vec<String>, mu
     let txt = txt + &opened.iter().map(|u| format!("open_url\t{u}\n")).collect::<String>() + &errors.iter().map(|e| format!("error\t{e}\n")).collect::<String>();
     std::fs::write(file.with_extension("txt"), txt).map_err(|e| e.to_string())?;
     if errors.is_empty() { Ok(file) } else { Err(errors.join("\n")) }
+}
+
+/// What differs in a project saved then opened again (the first values that changed, by their JSON path), or None.
+fn changed_once_saved(project: &crate::model::Project) -> Option<String> {
+    let back = match crate::model::project_from_json(&crate::model::project_to_json(project)) {
+        Ok(back) if back == *project => return None,
+        Ok(back) => back,
+        Err(e) => return Some(format!("it no longer opens: {e}")),
+    };
+    fn walk(a: &Value, b: &Value, at: String, out: &mut Vec<String>) {
+        if out.len() >= 4 || a == b { return; }
+        match (a, b) {
+            (Value::Object(x), Value::Object(y)) => {
+                for k in x.keys().chain(y.keys().filter(|k| !x.contains_key(*k))) {
+                    walk(x.get(k).unwrap_or(&Value::Null), y.get(k).unwrap_or(&Value::Null), format!("{at}/{k}"), out);
+                }
+            }
+            (Value::Array(x), Value::Array(y)) if x.len() == y.len() => {
+                for (i, (p, q)) in x.iter().zip(y).enumerate() { walk(p, q, format!("{at}/{i}"), out); }
+            }
+            _ => out.push(format!("{at}: {a} → {b}")),
+        }
+    }
+    let mut out = vec![];
+    walk(&serde_json::to_value(project).unwrap_or_default(), &serde_json::to_value(&back).unwrap_or_default(), String::new(), &mut out);
+    Some(if out.is_empty() { "the project changed".into() } else { out.join("; ") })
 }
 
 /// The test images a state's project holds (`"project": {"assets": ["test-asset.png"]}`): 512 × 512 PNGs of the blue the
@@ -579,6 +648,9 @@ pub fn states_folder() -> PathBuf {
 pub fn run(dir: &Path, only: Option<&str>) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     RENDERING.store(true, std::sync::atomic::Ordering::Relaxed);
+    // A web picture, a Lottie or a Rive file is downloaded before the frame is drawn (one pass per state), as the
+    // original's capture shows it once loaded (widgets: 41-lottieanimation, 47-mediadisplay, 48-riveanimation).
+    if std::env::var_os("FULLAPP_SYNC_MEDIA").is_none() { std::env::set_var("FULLAPP_SYNC_MEDIA", "1"); }
     let states = load(&states_folder())?;
     // The motif matches the capture's name or the states file's (`--only explorer-` : every state of that section).
     let chosen: Vec<&State> = states.iter().filter(|s| only.is_none_or(|o| s.capture.contains(o) || s.file.contains(o))).collect();
@@ -728,6 +800,30 @@ mod explorer_tests {
     }
 
     #[test]
+    fn add_puts_widgets_in_the_open_pages_column_and_selects_the_last() {
+        use crate::model::Kind;
+        let json = r#"{"capture": "x/add-test", "panel": "explorer", "project": {"pages":["SecondPage"],"open":"SecondPage","add":["Row","VerticalDivider"]}}"#;
+        let state: &'static State = Box::leak(Box::new(parse_state(&serde_json::from_str(json).unwrap()).unwrap()));
+        let player = start(state, &std::env::temp_dir().join("fullapp-add-tests")).unwrap();
+        let page = &player.app.project.pages[1];
+        // A blank page's root is its Column.
+        let column = &page.root;
+        assert_eq!(column.kind, Kind::Column);
+        assert_eq!(column.children.iter().map(|c| c.kind).collect::<Vec<_>>(), [Kind::Row]);
+        assert_eq!(column.children[0].children.iter().map(|c| c.kind).collect::<Vec<_>>(), [Kind::VerticalDivider]);
+        assert_eq!(player.app.selected, Some(column.children[0].children[0].id));
+        let mut elsewhere = 0;
+        player.app.project.pages[0].root.walk(&mut |n| elsewhere += usize::from(matches!(n.kind, Kind::Row | Kind::VerticalDivider)));
+        assert_eq!(elsewhere, 0, "only the open page gets the widget");
+        // A page element is turned on for the page; a name the palette lacks is an error.
+        let mut app = player.app;
+        add_widgets(&mut app, &serde_json::json!("FAB")).unwrap();
+        assert!(app.page().unwrap().fab.is_some());
+        assert!(add_widgets(&mut app, &serde_json::json!("Nope")).is_err());
+        assert!(add_widgets(&mut app, &serde_json::json!("Form Validation")).is_ok());
+    }
+
+    #[test]
     fn prepare_pages_adds_folders_titles_and_children() {
         let mut project = start_project("mytesta");
         project.pages.push(crate::model::page_from_template("Blank", "SecondPage"));
@@ -839,7 +935,9 @@ mod explorer_tests {
     fn add_a_child_opens_the_palette_and_a_click_adds_the_widget() {
         let (player, shown) = play(r#"[{"click_at": [331, 658]}]"#);
         let column = player.app.project.pages[0].root.id;
-        assert_eq!(player.app.selected, Some(column));
+        // The panel stays on the page; the row it adds to is lit, not selected (31-slidablelisttile/00).
+        assert_eq!(player.app.selected, None);
+        assert_eq!(player.ctx.data_mut(|d| d.get_temp::<u64>(egui::Id::new("tree_add_popover"))), Some(column));
         assert!(shown.contains(":FREQUENTLY USED ELEMENTS") || shown.contains("Search widget..."), "{shown}");
         let (player, _) = play(r#"[{"click_at": [331, 658]}, {"click": "x>364,y>560,y<700:Text"}]"#);
         let root = &player.app.project.pages[0].root;

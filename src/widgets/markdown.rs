@@ -63,14 +63,32 @@ static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
 /// The HtmlView Properties section: the HTML in a code editor.
 static HTML_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(html_panel))];
 
+/// Data ⚙ in a box 104 high that scrolls its text (61-markdown/02: five lines show), Selectable ⚙ (on); at the
+/// original's measures (crate::widgets::fine).
 fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (id, choices) = (ctx.id, ctx.choices);
-    let p = &mut *ctx.props;
-    crate::bindings::row_keyed(ui, "Data", id, "text", VarType::String, ctx.bindings, choices, |ui| {
-        ui.add(egui::TextEdit::multiline(p.text_mut()).desired_rows(5).desired_width(f32::INFINITY));
-    });
-    crate::bindings::row_inline(ui, "Selectable", id, "selectable", VarType::Boolean, ctx.bindings, choices, |ui| {
-        crate::right::toggle(ui, &mut p.form_mut().selectable);
+    use super::fine;
+    use egui::{pos2, vec2, Id, Rect};
+    let id = ctx.id;
+    fine::body(ui, |ui, lay| {
+        fine::label(ui, ctx, lay.x, lay.y, "Data", Some(("text", VarType::String)));
+        let r = Rect::from_min_size(pos2(lay.x, lay.y + fine::UNDER), vec2(lay.w, 104.0));
+        if !crate::text_panel::bound_chip(ui, Rect::from_min_size(r.min, vec2(lay.w, fine::FIELD)), (id, "text"), ctx.bindings, "text") {
+            let edit = Id::new(("markdown-data", id));
+            let focused = ui.memory(|m| m.has_focus(edit));
+            crate::text_panel::frame(ui, r, egui::Color32::TRANSPARENT, focused);
+            let inner = Rect::from_min_max(pos2(r.left() + 10.0, r.top() + 4.0), pos2(r.right() - 4.0, r.bottom() - 4.0));
+            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::top_down(egui::Align::Min)));
+            child.set_clip_rect(inner.intersect(ui.clip_rect()));
+            egui::ScrollArea::vertical().id_salt(("markdown-scroll", id)).max_height(inner.height()).auto_shrink([false, false]).show(&mut child, |ui| {
+                ui.add(egui::TextEdit::multiline(ctx.props.text_mut()).id(edit).frame(false).font(crate::setup_kit::regular(13.0)).text_color(fine::TEXT)
+                    .margin(egui::Margin { left: 0, right: 0, top: 0, bottom: 4 }).desired_width(f32::INFINITY));
+            });
+        }
+        lay.next(fine::UNDER + 104.0);
+        // Selectable's label 179 under Data's (61-markdown/02).
+        lay.y += 3.0;
+        let mut on = ctx.props.form().selectable;
+        if fine::switch_row(ui, lay, ctx, "Selectable", Some(("selectable", VarType::Boolean)), &mut on, true) { ctx.props.form_mut().selectable = on; }
     });
 }
 
@@ -83,10 +101,16 @@ fn html_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     });
 }
 
-/// `MarkdownBody(data: …, selectable: …)` on one line.
+/// The Markdown sheet of FlutterFlow's apps (Material 2), whatever the app's own theme.
+const MARKDOWN_SHEET: &str = "MarkdownStyleSheet.fromTheme(ThemeData(useMaterial3: false, brightness: Theme.of(context).brightness))";
+
+/// `MarkdownBody(data: …, selectable: …, styleSheet: …)` on one line.
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     Call::new("MarkdownBody").one_line().arg("data", g.bound_text(p, "text", p.text())).arg("selectable", crate::bindings::dart_value(g.project, p, "selectable").unwrap_or_else(|| p.form().selectable.to_string()))
+        // FlutterFlow's apps run under `ThemeData(useMaterial3: false)`: its Markdown has the Material 2 sheet, as its
+        // builder draws it (61-markdown/01).
+        .arg("styleSheet", MARKDOWN_SHEET)
 }
 
 /// `HtmlWidget(…)` on one line.
@@ -104,7 +128,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let text = crate::render::resolve_text(cx.project, cx.rt, p.text());
     match n.kind {
         Kind::HtmlView => crate::layout::html::html_widget(cx, &text),
-        _ => crate::layout::markdown::markdown_body(cx, &text, p.form().selectable),
+        _ => crate::layout::markdown::markdown_body_m2(cx, &text, p.form().selectable),
     }
 }
 
@@ -137,7 +161,7 @@ mod tests {
         set(&mut p, md_id, json!({ "data": "**Hi**", "selectableText": false })).unwrap();
         set(&mut p, html_id, json!({ "html": "<b>Hi</b>" })).unwrap();
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("MarkdownBody(data: '**Hi**', selectable: false),") && code.contains("HtmlWidget('<b>Hi</b>'),"), "{code}");
+        assert!(code.contains(&format!("MarkdownBody(data: '**Hi**', selectable: false, styleSheet: {}),", super::MARKDOWN_SHEET)) && code.contains("HtmlWidget('<b>Hi</b>'),"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(md_id).unwrap());
         assert_eq!((&view["props"]["data"], &view["props"]["selectableText"]), (&json!("**Hi**"), &json!(false)));
         assert!(!view["props"].as_object().unwrap().contains_key("text"), "{view}");
@@ -162,6 +186,6 @@ mod tests {
         bind(&mut md, "selectable", "flag", "Boolean");
         p.pages[0].root.children.push(md);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("selectable: flag)"), "{code}");
+        assert!(code.contains("selectable: flag, styleSheet:"), "{code}");
     }
 }

@@ -46,10 +46,10 @@ class _SpecialGState extends State<SpecialG> {
       mainAxisAlignment: MainAxisAlignment.start,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        FullEmbed(kind: 'Live broadcast', url: '', height: 200.0),
+        FullMuxBroadcast(startColor: context.appColors.primary),
         FullAdBanner(width: double.infinity, height: 50.0, showsTestAd: true),
         FullChat(hintText: 'Type message here', bubbleColor: context.appColors.primary, height: 420.0),
-        FullChat(ai: true, hintText: 'Ask me anything...', bubbleColor: context.appColors.primary, height: 420.0),
+        FullGenUIChat(),
         ListTile(leading: CircleAvatar(child: Text((name).toString().characters.take(1).toString())), title: Text(name, style: context.appTextStyles.titleMedium), subtitle: Text('See you tomorrow!'), trailing: const Text('12:30'), tileColor: context.appColors.secondaryBackground),
       ],
     );

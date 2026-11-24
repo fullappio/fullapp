@@ -186,7 +186,7 @@
       "min_width": 0.0,
       "safe_area": false
     },
-    "cross_axis": "Start",
+    "cross_axis": "Center",
     "custom_args": {},
     "custom_name": "",
     "data_table": {

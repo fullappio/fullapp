@@ -93,7 +93,7 @@ class _HomePageState extends State<HomePage> {
                     softWrap: true,
                     child:
                       Text('Edit Header 1',
-                        style: context.appTextStyles.labelLarge,
+                        style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                       ),
                   ),
                 ),
@@ -102,7 +102,7 @@ class _HomePageState extends State<HomePage> {
                     softWrap: true,
                     child:
                       Text('Edit Header 2',
-                        style: context.appTextStyles.labelLarge,
+                        style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                       ),
                   ),
                 ),
@@ -111,7 +111,7 @@ class _HomePageState extends State<HomePage> {
                     softWrap: true,
                     child:
                       Text('Edit Header 3',
-                        style: context.appTextStyles.labelLarge,
+                        style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                       ),
                   ),
                 ),
@@ -157,7 +157,7 @@ class _HomePageState extends State<HomePage> {
                     softWrap: true,
                     child:
                       Text('Edit Header 1',
-                        style: context.appTextStyles.labelLarge,
+                        style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                       ),
                   ),
                   onSort: onSortChanged,
@@ -167,7 +167,7 @@ class _HomePageState extends State<HomePage> {
                     softWrap: true,
                     child:
                       Text('Edit Header 2',
-                        style: context.appTextStyles.labelLarge,
+                        style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                       ),
                   ),
                   fixedWidth: 120.0,
@@ -177,7 +177,7 @@ class _HomePageState extends State<HomePage> {
                     softWrap: true,
                     child:
                       Text('Edit Header 3',
-                        style: context.appTextStyles.labelLarge,
+                        style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                       ),
                   ),
                 ),
@@ -230,7 +230,7 @@ class _HomePageState extends State<HomePage> {
                     softWrap: true,
                     child:
                       Text('Edit Header 1',
-                        style: context.appTextStyles.labelLarge,
+                        style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                       ),
                   ),
                 ),
@@ -239,7 +239,7 @@ class _HomePageState extends State<HomePage> {
                     softWrap: true,
                     child:
                       Text('Edit Header 2',
-                        style: context.appTextStyles.labelLarge,
+                        style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                       ),
                   ),
                 ),
@@ -248,7 +248,7 @@ class _HomePageState extends State<HomePage> {
                     softWrap: true,
                     child:
                       Text('Edit Header 3',
-                        style: context.appTextStyles.labelLarge,
+                        style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                       ),
                   ),
                 ),
@@ -294,7 +294,7 @@ class _HomePageState extends State<HomePage> {
                     softWrap: true,
                     child:
                       Text('Edit Header 1',
-                        style: context.appTextStyles.labelLarge,
+                        style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                       ),
                   ),
                 ),
@@ -303,7 +303,7 @@ class _HomePageState extends State<HomePage> {
                     softWrap: true,
                     child:
                       Text('Edit Header 2',
-                        style: context.appTextStyles.labelLarge,
+                        style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                       ),
                   ),
                 ),
@@ -312,7 +312,7 @@ class _HomePageState extends State<HomePage> {
                     softWrap: true,
                     child:
                       Text('Edit Header 3',
-                        style: context.appTextStyles.labelLarge,
+                        style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                       ),
                   ),
                 ),
@@ -361,7 +361,7 @@ class _HomePageState extends State<HomePage> {
                     softWrap: true,
                     child:
                       Text('Edit Header 1',
-                        style: context.appTextStyles.labelLarge,
+                        style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                       ),
                   ),
                 ),
@@ -370,7 +370,7 @@ class _HomePageState extends State<HomePage> {
                     softWrap: true,
                     child:
                       Text('Edit Header 2',
-                        style: context.appTextStyles.labelLarge,
+                        style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                       ),
                   ),
                 ),
@@ -379,7 +379,7 @@ class _HomePageState extends State<HomePage> {
                     softWrap: true,
                     child:
                       Text('Edit Header 3',
-                        style: context.appTextStyles.labelLarge,
+                        style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                       ),
                   ),
                   onSort: onSortChanged,
@@ -434,7 +434,7 @@ class _HomePageState extends State<HomePage> {
                     softWrap: true,
                     child:
                       Text('Edit Header 1',
-                        style: context.appTextStyles.labelLarge,
+                        style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                       ),
                   ),
                 ),
@@ -443,7 +443,7 @@ class _HomePageState extends State<HomePage> {
                     softWrap: true,
                     child:
                       Text('Edit Header 2',
-                        style: context.appTextStyles.labelLarge,
+                        style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                       ),
                   ),
                 ),
@@ -452,7 +452,7 @@ class _HomePageState extends State<HomePage> {
                     softWrap: true,
                     child:
                       Text('Edit Header 3',
-                        style: context.appTextStyles.labelLarge,
+                        style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                       ),
                   ),
                 ),
@@ -501,7 +501,7 @@ class _HomePageState extends State<HomePage> {
                     softWrap: true,
                     child:
                       Text(((columnIndex).toString())?.toString() ?? '',
-                        style: context.appTextStyles.labelLarge,
+                        style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                       ),
                   ),
                   onSort: onSortChanged,
@@ -546,7 +546,7 @@ class _HomePageState extends State<HomePage> {
                     softWrap: true,
                     child:
                       Text('Edit Header 1',
-                        style: context.appTextStyles.labelLarge,
+                        style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                       ),
                   ),
                 ),
@@ -555,7 +555,7 @@ class _HomePageState extends State<HomePage> {
                     softWrap: true,
                     child:
                       Text('Edit Header 2',
-                        style: context.appTextStyles.labelLarge,
+                        style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                       ),
                   ),
                 ),
@@ -564,7 +564,7 @@ class _HomePageState extends State<HomePage> {
                     softWrap: true,
                     child:
                       Text('Edit Header 3',
-                        style: context.appTextStyles.labelLarge,
+                        style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                       ),
                   ),
                 ),
@@ -604,7 +604,7 @@ class _HomePageState extends State<HomePage> {
                     softWrap: true,
                     child:
                       Text('Edit Header 1',
-                        style: context.appTextStyles.labelLarge,
+                        style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                       ),
                   ),
                 ),
@@ -613,7 +613,7 @@ class _HomePageState extends State<HomePage> {
                     softWrap: true,
                     child:
                       Text('Edit Header 2',
-                        style: context.appTextStyles.labelLarge,
+                        style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                       ),
                   ),
                 ),
@@ -656,7 +656,7 @@ class _HomePageState extends State<HomePage> {
                     softWrap: true,
                     child:
                       Text('Edit Header 1',
-                        style: context.appTextStyles.labelLarge,
+                        style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                       ),
                   ),
                 ),
@@ -672,7 +672,7 @@ class _HomePageState extends State<HomePage> {
                     softWrap: true,
                     child:
                       Text('Edit Header 3',
-                        style: context.appTextStyles.labelLarge,
+                        style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                       ),
                   ),
                 ),

@@ -8,11 +8,13 @@
 //! weren't exported); the Flippable Card action reaches the card's FlipCardController (`_flipCardControllers`; it was
 //! exported as a comment).
 
-use super::panel::{spec_rows, Editor, Row};
+use super::panel::{Editor, PanelCtx, Row};
+use super::strip::{Strip, HALF};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
-use crate::model::{Kind, Node};
+use crate::model::{Kind, Node, VarType};
+use egui::Ui;
 use crate::widget_specs::{r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -50,8 +52,30 @@ static PROPS: [PropSpec; 4] = [
         "the flip's duration in milliseconds (whole); null: 400"),
 ];
 
-/// The Flippable Card Properties section: its rows.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
+/// The Flippable Card Properties section (19-flippablecard/02…06): Edit Back of Card, Flip on Tap ⚙, Flip Direction
+/// (Vertical, Horizontal), Flip Animation Duration (ms) ⚙; the inks 36, 40, 33 and 63 apart.
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(properties))];
+
+fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
+    use crate::widget_specs as ws;
+    let k = ctx.kind;
+    let p = &mut *ctx.props;
+    let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, 13.0);
+    let mut back = ws::on(p, k, "back");
+    if s.switch(ui, "Edit Back of Card", None, "", &mut back) { p.spec.insert("back".into(), back.to_string()); }
+    s.ink += 40.0;
+    let mut tap = ws::on(p, k, "flip_tap");
+    if s.switch(ui, "Flip on Tap", Some(("flip_tap", VarType::Boolean)), "", &mut tap) { p.spec.insert("flip_tap".into(), tap.to_string()); }
+    s.ink += 33.0;
+    s.label(ui, s.x, "Flip Direction", None, "");
+    let vertical = ws::text(p, k, "direction") == "Vertical";
+    if let Some(i) = s.select(ui, "direction", &["Vertical", "Horizontal"], usize::from(!vertical)) { p.spec.insert("direction".into(), if i == 0 { "Vertical" } else { "Horizontal" }.into()); }
+    s.ink += 63.0;
+    s.label(ui, s.x, "Flip Animation Duration (ms)", Some(("duration", VarType::Integer)), "");
+    let mut ms = ws::num(p, k, "duration").max(0.0).round() as u32;
+    if s.integer(ui, s.x, HALF, Some("duration"), "duration", &mut ms) { p.spec.insert("duration".into(), ms.to_string()); }
+    s.finish(ui, 60.0);
+}
 
 /// `FlipCard(flipOnTouch: …, direction: …, speed: …,` then `front:` and `back:` (`[child][0]`, or `const SizedBox()`),
 /// for a call written at `ind`.

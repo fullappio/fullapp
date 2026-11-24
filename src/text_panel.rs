@@ -30,12 +30,12 @@ const RULE: Color32 = Color32::from_rgb(0x23, 0x27, 0x2D);
 /// The ⚙ « Set from Variable » orange.
 const COLUMN: f32 = 132.0;
 const GAP: f32 = 12.0;
-const FIELD: f32 = 32.0;
+pub(crate) const FIELD: f32 = 32.0;
 
 fn font() -> FontId { regular(13.0) }
 
 /// A label at `x`, its text's top at `top` (ink of the capitals 3 lower).
-fn label(ui: &Ui, x: f32, top: f32, s: &str) -> Rect {
+pub(crate) fn label(ui: &Ui, x: f32, top: f32, s: &str) -> Rect {
     ui.painter().text(pos2(x, top), Align2::LEFT_TOP, s, font(), MUTED)
 }
 
@@ -56,7 +56,7 @@ pub fn line(ui: &mut Ui, r: Rect, id: Id, text: &mut String, hint: &str) -> egui
 }
 
 /// A number field: its text kept while typed, the value written when it parses (empty: None).
-fn number(ui: &mut Ui, r: Rect, id: Id, value: Option<f32>) -> Option<Option<f32>> {
+pub(crate) fn number(ui: &mut Ui, r: Rect, id: Id, value: Option<f32>) -> Option<Option<f32>> {
     let shown = value.map(crate::codegen::dart_f32).unwrap_or_default();
     let key = id.with("draft");
     let mut text = ui.data(|d| d.get_temp::<String>(key)).unwrap_or_else(|| shown.clone());
@@ -77,13 +77,14 @@ pub(crate) fn select(ui: &mut Ui, r: Rect, id: Id, fill: Color32, shown: &str) -
     let resp = ui.interact(r, id, Sense::click());
     frame(ui, r, fill, open);
     if open {
-        ui.painter().text(pos2(r.left() + 10.0, r.center().y), Align2::LEFT_CENTER, shown, font(), TEXT);
+        // A list's text 1 above the box's middle (05-text/03: « 600 - Semi Bold »).
+        ui.painter().text(pos2(r.left() + 10.0, r.center().y - 1.0), Align2::LEFT_CENTER, shown, font(), TEXT);
         // The caret at the end of the text, then × (35-overflow-liste: « Unspecified| ×»).
         let w = ui.painter().layout_no_wrap(shown.to_string(), font(), TEXT).size().x;
-        ui.painter().vline(r.left() + 10.5 + w, (r.center().y - 8.0)..=(r.center().y + 8.0), Stroke::new(1.0, TEXT));
+        ui.painter().vline(r.left() + 10.5 + w, (r.center().y - 9.0)..=(r.center().y + 7.0), Stroke::new(1.0, TEXT));
         ui.painter().text(pos2(r.right() - 14.0, r.center().y), Align2::CENTER_CENTER, icon::X.to_string(), lucide(13.0), MUTED);
     } else {
-        ui.painter().with_clip_rect(r.shrink2(vec2(10.0, 0.0))).text(pos2(r.left() + 10.0, r.center().y), Align2::LEFT_CENTER, shown, font(), TEXT);
+        ui.painter().with_clip_rect(r.shrink2(vec2(10.0, 0.0))).text(pos2(r.left() + 10.0, r.center().y - 1.0), Align2::LEFT_CENTER, shown, font(), TEXT);
         ui.painter().text(pos2(r.right() - 16.0, r.center().y + 0.5), Align2::CENTER_CENTER, icon::CHEVRON_DOWN.to_string(), lucide(13.0), MUTED);
     }
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
@@ -97,16 +98,20 @@ pub(crate) fn list(ui: &mut Ui, id: Id, anchor: Rect, width: f32, rows: &[String
     let open_id = id.with("open");
     if !ui.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false) { return None; }
     let shown = rows.len().min(visible) as f32;
-    let h = shown * 30.0 + 8.0 + if rows.len() > visible { 5.0 } else { 0.0 };
+    // Longer than `visible`: half a row more shows (56-mouseregion/05: 8 rows and a half).
+    let h = shown * 30.0 + 8.0 + if rows.len() > visible { 10.0 } else { 0.0 };
     let screen = ui.ctx().content_rect();
-    let below = anchor.bottom() + 4.0 + h < screen.bottom() - 30.0;
-    let top = if below { anchor.bottom() + 5.0 } else { anchor.top() - 5.0 - h };
+    // The room asked under the box (the form widgets' lists: 300, crate::form_kit::select), else the list's own.
+    let room = ui.data(|d| d.get_temp::<f32>(Id::new("list_room_under"))).unwrap_or(h);
+    let below = anchor.bottom() + 4.0 + room < screen.bottom() - 30.0;
+    // 4 under the box (55-timer/07, 58-tooltip/08), its rows where they were.
+    let top = if below { anchor.bottom() + 4.0 } else { anchor.top() - 5.0 - h };
     let rect = Rect::from_min_size(pos2(anchor.left(), top), vec2(width, h));
     let mut picked = None;
     egui::Area::new(id.with("list")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ui.ctx(), |ui| {
         ui.allocate_rect(rect, Sense::click());
         ui.painter().rect(rect, 8, POPUP, Stroke::new(1.0, POPUP_EDGE), StrokeKind::Inside);
-        let inner = rect.shrink2(vec2(1.0, 4.0));
+        let inner = Rect::from_min_max(rect.min + vec2(1.0, if below { 5.0 } else { 4.0 }), rect.max - vec2(1.0, if below { 3.0 } else { 4.0 }));
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::top_down(egui::Align::Min)));
         child.set_clip_rect(inner);
         egui::ScrollArea::vertical().id_salt(id.with("scroll")).max_height(inner.height()).auto_shrink([false, false]).show(&mut child, |ui| {
@@ -128,13 +133,13 @@ pub(crate) fn list(ui: &mut Ui, id: Id, anchor: Rect, width: f32, rows: &[String
 
 /// A label's ⚙ « Set from Variable » just after it.
 #[allow(clippy::too_many_arguments)]
-fn variable(ui: &mut Ui, after: Rect, name: &str, id: u64, key: &'static str, ty: VarType, bindings: &mut Bindings, choices: &[Choice]) {
+pub(crate) fn variable(ui: &mut Ui, after: Rect, name: &str, id: u64, key: &'static str, ty: VarType, bindings: &mut Bindings, choices: &[Choice]) {
     let at = Rect::from_center_size(pos2(after.right() + 13.0, after.center().y), vec2(20.0, 20.0));
     crate::bindings::variable_button_at(ui, at, name, id, key, ty, bindings, choices);
 }
 
 /// The field shown instead of a value set from a variable: the variable's chip.
-fn bound_chip(ui: &mut Ui, r: Rect, salt: (u64, &str), bindings: &mut Bindings, key: &str) -> bool {
+pub(crate) fn bound_chip(ui: &mut Ui, r: Rect, salt: (u64, &str), bindings: &mut Bindings, key: &str) -> bool {
     let Some(b) = bindings.get(key).cloned() else { return false };
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(r).layout(egui::Layout::left_to_right(egui::Align::Center)));
     let chip = crate::bindings::chip(&mut child, salt, crate::bindings::type_glyph(b.ty.unwrap_or(VarType::String), false), &crate::bindings::describe(&b), false);
@@ -165,31 +170,36 @@ pub fn text_row(ui: &mut Ui, id: u64, p: &mut WidgetProps, bindings: &mut Bindin
 }
 
 /// The style's weight and size as the list says them: « Semi Bold, 28.0px ».
-fn summary(theme: &Theme, name: &str) -> String {
+pub(crate) fn summary(theme: &Theme, name: &str) -> String {
     theme.styles.iter().find(|s| s.name == name).map(|s| format!("{}, {:.1}px", if s.bold { "Semi Bold" } else { "Normal" }, s.size)).unwrap_or_default()
 }
 
 /// The square of a style's colour (Label styles: Secondary Text).
-fn swatch(theme: &Theme, name: &str) -> Color32 {
-    let c = theme.color(if name.starts_with("Label") || name.starts_with("Body") { "Secondary Text" } else { "Primary Text" }, false);
+pub(crate) fn swatch(theme: &Theme, name: &str) -> Color32 {
+    // widgets/flutterflow/23-text/03: Body Medium's square is Primary Text (#14181B) as the titles'.
+    let c = theme.color(if name.starts_with("Label") { "Secondary Text" } else { "Primary Text" }, false);
     crate::render::c32(c)
 }
 
-fn style_square(ui: &Ui, center: Pos2, color: Color32) {
-    let r = Rect::from_center_size(center, vec2(11.0, 11.0));
-    ui.painter().rect(r, 2, color, Stroke::new(1.0, Color32::from_rgb(0x3A, 0x3F, 0x45)), StrokeKind::Inside);
+pub(crate) fn style_square(ui: &Ui, center: Pos2, color: Color32) {
+    // 12 wide, its edge #2E333A (23-text/03: x 1312 to 1323).
+    let r = Rect::from_min_size(pos2((center.x - 6.0).round(), (center.y - 6.0).round()), vec2(12.0, 12.0));
+    ui.painter().rect(r, 2, color, Stroke::new(1.0, EDGE), StrokeKind::Inside);
 }
 
 /// Theme Text Style: the style's square, its name in bold, its weight and size; its list over the box, wider (19).
-fn theme_style(ui: &mut Ui, r: Rect, id: u64, p: &mut WidgetProps, theme: &Theme) {
+pub(crate) fn theme_style(ui: &mut Ui, r: Rect, id: u64, p: &mut WidgetProps, theme: &Theme) {
     let lid = Id::new(("text-theme-style", id));
     let open = ui.data(|d| d.get_temp::<bool>(lid.with("open"))).unwrap_or(false);
     let resp = ui.interact(r, lid, Sense::click());
     frame(ui, r, Color32::TRANSPARENT, false);
     let name = p.style().clone();
     style_square(ui, pos2(r.left() + 16.5, r.center().y), swatch(theme, &name));
-    ui.painter().text(pos2(r.left() + 30.0, r.center().y), Align2::LEFT_CENTER, &name, semibold(13.0), TEXT);
-    ui.painter().text(pos2(r.right() - 30.0, r.center().y), Align2::RIGHT_CENTER, summary(theme, &name), regular(12.0), MUTED);
+    // The name in the style's own weight (widgets/flutterflow/23-text/03: « Body Medium » regular, « Title Small »
+    // semibold).
+    let heavy = theme.styles.iter().find(|s| s.name == name).is_none_or(|s| s.bold);
+    ui.painter().text(pos2(r.left() + 30.0, r.center().y - 1.0), Align2::LEFT_CENTER, &name, if heavy { semibold(13.0) } else { regular(13.0) }, TEXT);
+    ui.painter().text(pos2(r.right() - 30.0, r.center().y - 1.0), Align2::RIGHT_CENTER, summary(theme, &name), regular(12.0), MUTED);
     ui.painter().text(pos2(r.right() - 16.0, r.center().y + 0.5), Align2::CENTER_CENTER, icon::CHEVRON_DOWN.to_string(), lucide(13.0), MUTED);
     if resp.clicked() { ui.data_mut(|d| d.insert_temp(lid.with("open"), !open)); }
     if !(open || resp.clicked()) { return; }
@@ -224,16 +234,16 @@ fn theme_style(ui: &mut Ui, r: Rect, id: u64, p: &mut WidgetProps, theme: &Theme
     if ui.data(|d| d.get_temp::<bool>(lid.with("open"))).unwrap_or(false) && p.style() != &name { ui.data_mut(|d| d.insert_temp(lid.with("open"), false)); }
 }
 
-fn picked_or(outside: bool, ui: &Ui) -> bool { outside || ui.input(|i| i.key_pressed(egui::Key::Escape)) }
+pub(crate) fn picked_or(outside: bool, ui: &Ui) -> bool { outside || ui.input(|i| i.key_pressed(egui::Key::Escape)) }
 
 /// Font Weight: « 600 - Semi Bold » (the style's weight while unset), its list of 100 to 900 (21).
 const WEIGHTS: [(u16, &str); 9] = [(100, "Thin"), (200, "Extra Light"), (300, "Light"), (400, "Normal"), (500, "Medium"), (600, "Semi Bold"), (700, "Bold"), (800, "Extra Bold"), (900, "Black")];
 
-fn weight_label(w: u16) -> String {
+pub(crate) fn weight_label(w: u16) -> String {
     WEIGHTS.iter().find(|(v, _)| *v == w).map(|(v, n)| format!("{v} - {n}")).unwrap_or_else(|| w.to_string())
 }
 
-fn font_weight(ui: &mut Ui, r: Rect, id: u64, p: &mut WidgetProps, theme: &Theme) {
+pub(crate) fn font_weight(ui: &mut Ui, r: Rect, id: u64, p: &mut WidgetProps, theme: &Theme) {
     let theme_weight = if theme.styles.iter().find(|s| s.name == *p.style()).is_some_and(|s| s.bold) { 600 } else { 400 };
     let set = p.button().font_weight;
     let shown = if p.bold() { 600 } else if matches!(set, 0 | 400) { theme_weight } else { set };
@@ -250,7 +260,7 @@ fn font_weight(ui: &mut Ui, r: Rect, id: u64, p: &mut WidgetProps, theme: &Theme
 }
 
 /// Styling: italic, underline, strikethrough in a bar (22-24: « Italic », « Underline », « Strikethrough »).
-fn styling(ui: &mut Ui, r: Rect, id: u64, p: &mut WidgetProps) {
+pub(crate) fn styling(ui: &mut Ui, r: Rect, id: u64, p: &mut WidgetProps) {
     ui.painter().rect(r, 8, BAR, Stroke::NONE, StrokeKind::Inside);
     let (mut italic, mut underline, mut strike) = (p.italic(), p.underline(), p.button().strikethrough);
     let w = r.width() / 3.0;
@@ -268,10 +278,10 @@ fn styling(ui: &mut Ui, r: Rect, id: u64, p: &mut WidgetProps) {
 }
 
 /// A tooltip under a small control, centred on it (22: « Italic » under its icon).
-fn tip_under(ui: &Ui, anchor: Rect, tip: &str) { tip_below(ui, anchor, tip, 6.0) }
+pub(crate) fn tip_under(ui: &Ui, anchor: Rect, tip: &str) { tip_below(ui, anchor, tip, 6.0) }
 
 /// The same `dy` under the control (the align bar's: 14, the gradient's icons: 16).
-fn tip_below(ui: &Ui, anchor: Rect, tip: &str, dy: f32) {
+pub(crate) fn tip_below(ui: &Ui, anchor: Rect, tip: &str, dy: f32) {
     let hovered_for = ui.ctx().data_mut(|d| {
         let key = Id::new(("text-panel-tip", tip));
         let t = d.get_temp::<u32>(key).unwrap_or(0) + 1;
@@ -283,7 +293,7 @@ fn tip_below(ui: &Ui, anchor: Rect, tip: &str, dy: f32) {
 }
 
 /// Text Align: left, centre, right, justify (26-29: « Align Left », « Align Center », « Align Right », « Justify »).
-fn text_align(ui: &mut Ui, r: Rect, id: u64, p: &mut WidgetProps) {
+pub(crate) fn text_align(ui: &mut Ui, r: Rect, id: u64, p: &mut WidgetProps) {
     ui.painter().rect(r, 8, ALIGN_BAR, Stroke::NONE, StrokeKind::Inside);
     let w = r.width() / 4.0;
     for (i, (a, glyph, tip)) in [(TextAlignment::Start, '\u{e185}', "Align Left"), (TextAlignment::Center, '\u{e182}', "Align Center"), (TextAlignment::End, '\u{e183}', "Align Right"), (TextAlignment::Justify, '\u{e184}', "Justify")].into_iter().enumerate() {
@@ -302,7 +312,7 @@ fn text_align(ui: &mut Ui, r: Rect, id: u64, p: &mut WidgetProps) {
 
 /// A switch row: its label at `x`, the 30 × 18 switch at the column's end; greyed and inert when `enabled` is false
 /// (Animate Changes under a gradient or Auto Size, 32 and 36).
-fn switch(ui: &mut Ui, r: Rect, salt: (u64, &str), name: &str, on: &mut bool, enabled: bool) -> bool {
+pub(crate) fn switch(ui: &mut Ui, r: Rect, salt: (u64, &str), name: &str, on: &mut bool, enabled: bool) -> bool {
     ui.painter().text(pos2(r.left(), r.center().y), Align2::LEFT_CENTER, name, font(), MUTED);
     let s = Rect::from_min_size(pos2(r.right() - 30.0, r.center().y - 9.0), vec2(30.0, 18.0));
     let resp = ui.interact(s.expand(3.0), Id::new(("text-switch", salt)), if enabled { Sense::click() } else { Sense::hover() });
@@ -311,7 +321,7 @@ fn switch(ui: &mut Ui, r: Rect, salt: (u64, &str), name: &str, on: &mut bool, en
     false
 }
 
-fn paint_switch(ui: &Ui, s: Rect, on: bool, enabled: bool) {
+pub(crate) fn paint_switch(ui: &Ui, s: Rect, on: bool, enabled: bool) {
     let p = ui.painter();
     let track = if !enabled { Color32::from_rgb(0x2C, 0x30, 0x35) } else if on { Color32::from_rgb(0x4B, 0x39, 0xEF) } else { Color32::from_rgb(0x30, 0x34, 0x39) };
     p.rect_filled(s, 9, track);
@@ -320,7 +330,7 @@ fn paint_switch(ui: &Ui, s: Rect, on: bool, enabled: bool) {
 }
 
 /// The heights the section takes: its rows depend on the switches (Auto Size, Gradient) and the shadows.
-fn shadow_card_height() -> f32 { 191.0 }
+pub(crate) fn shadow_card_height() -> f32 { 191.0 }
 
 /// Text Properties (03-panneau-milieu-2, 05-panneau-bas): the rows, their lists and the switches under them.
 pub fn properties(ui: &mut Ui, ctx: &mut crate::widgets::panel::PanelCtx) {
@@ -470,7 +480,7 @@ pub fn properties(ui: &mut Ui, ctx: &mut crate::widgets::panel::PanelCtx) {
 
 /// One shadow (38): « Shadow 1 » with its trash and chevron, Color ⚙ | Blur Radius ⚙, Offset X ⚙ | Offset Y ⚙.
 /// True when its trash is clicked.
-fn shadow_card(ui: &mut Ui, card: Rect, id: u64, i: usize, p: &mut WidgetProps, theme: &Theme) -> bool {
+pub(crate) fn shadow_card(ui: &mut Ui, card: Rect, id: u64, i: usize, p: &mut WidgetProps, theme: &Theme) -> bool {
     let painter = ui.painter();
     painter.rect(card, 8, Color32::TRANSPARENT, Stroke::new(1.0, EDGE), StrokeKind::Inside);
     painter.text(pos2(card.left() + 13.0, card.top() + 19.0), Align2::LEFT_CENTER, format!("Shadow {}", i + 1), semibold(13.0), TEXT);
@@ -504,7 +514,7 @@ fn shadow_card(ui: &mut Ui, card: Rect, id: u64, i: usize, p: &mut WidgetProps, 
 }
 
 /// An outlined button with « + » before its label (Add Shadow, Add Color).
-fn outlined(ui: &mut Ui, r: Rect, id: Id, name: &str) -> egui::Response {
+pub(crate) fn outlined(ui: &mut Ui, r: Rect, id: Id, name: &str) -> egui::Response {
     let resp = ui.interact(r, id, Sense::click());
     ui.painter().rect(r, 8, if resp.hovered() { BAR } else { Color32::TRANSPARENT }, Stroke::new(1.0, EDGE), StrokeKind::Inside);
     let tw = ui.painter().layout_no_wrap(name.to_string(), font(), TEXT).size().x;
@@ -516,17 +526,24 @@ fn outlined(ui: &mut Ui, r: Rect, id: Id, name: &str) -> egui::Response {
 
 /// Font Family: « Primary Family » (the theme's heading font), « Secondary Family » or a Google font; the
 /// Google | Custom pop-up to the panel's left (20).
-fn font_family(ui: &mut Ui, r: Rect, id: u64, p: &mut WidgetProps, theme: &Theme) {
+pub(crate) fn font_family(ui: &mut Ui, r: Rect, id: u64, p: &mut WidgetProps, theme: &Theme) {
     let family = p.button().font_family.clone();
-    let shown = if family.is_empty() || family == theme.heading_font { "Primary Family".to_string() } else if family == theme.body_font { "Secondary Family".to_string() } else { family.clone() };
+    // Unset, the theme style's own family (23-text/02: Body Medium → « Secondary Family »).
+    let heading = theme.styles.iter().find(|s| s.name == *p.style()).is_none_or(|s| s.heading_font);
+    let shown = if family.is_empty() { if heading { "Primary Family" } else { "Secondary Family" }.to_string() }
+        else if family == theme.heading_font { "Primary Family".to_string() } else if family == theme.body_font { "Secondary Family".to_string() } else { family.clone() };
     let lid = Id::new(("text-font-family", id));
     let resp = ui.interact(r, lid, Sense::click());
     frame(ui, r, Color32::TRANSPARENT, false);
-    ui.painter().text(pos2(r.left() + 11.0, r.center().y), Align2::LEFT_CENTER, &shown, font(), TEXT);
+    ui.painter().text(pos2(r.left() + 11.0, r.center().y - 1.0), Align2::LEFT_CENTER, &shown, font(), TEXT);
     ui.painter().text(pos2(r.right() - 16.0, r.center().y + 0.5), Align2::CENTER_CENTER, icon::CHEVRON_DOWN.to_string(), lucide(13.0), MUTED);
-    let value = if family.is_empty() { "Primary Family".to_string() } else { family };
+    let value = if family.is_empty() { shown.clone() } else { family };
     if let Some(picked) = crate::nav_bar_settings::font_popup(ui, lid, r, resp.clicked(), &value, theme, true) {
-        p.button_mut().font_family = match picked.as_str() { "Primary Family" => String::new(), "Secondary Family" => theme.body_font.clone(), f => f.to_string() };
+        p.button_mut().font_family = match picked.as_str() {
+            "Primary Family" => if heading { String::new() } else { theme.heading_font.clone() },
+            "Secondary Family" => if heading { theme.body_font.clone() } else { String::new() },
+            f => f.to_string(),
+        };
     }
 }
 
@@ -611,7 +628,7 @@ pub fn gradient(ui: &mut Ui, ctx: &mut crate::widgets::panel::PanelCtx) {
 }
 
 /// A colour chip the whole width of its cell (the gradient's colours).
-fn wide_color(ui: &mut Ui, salt: impl std::hash::Hash, c: &mut ColorRef, theme: &Theme) {
+pub(crate) fn wide_color(ui: &mut Ui, salt: impl std::hash::Hash, c: &mut ColorRef, theme: &Theme) {
     let shown = c.clone();
     ui.data_mut(|d| { d.insert_temp(Id::new("color_chip_wide"), true); d.insert_temp(Id::new("color_chip_inherit"), true); });
     crate::right::color_chip(ui, salt, c, theme, shown);

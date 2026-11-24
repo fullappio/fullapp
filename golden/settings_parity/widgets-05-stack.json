@@ -1,0 +1,5 @@
+[
+{"capture": "05-stack/01-ajout", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "page_title_color": "Primary Text", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": "Stack"}},
+{"capture": "05-stack/02-panneau-defile", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "page_title_color": "Primary Text", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": "Stack"}, "steps": [{"scroll": -400, "at": [1440, 600]}, {"hover_at": [1100, 500]}]},
+{"capture": "05-stack/03-panneau-bas", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "page_title_color": "Primary Text", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": "Stack"}, "steps": [{"scroll": -3000, "at": [1440, 600]}, {"hover_at": [1100, 500]}]}
+]

@@ -11,14 +11,14 @@
 //! are spec rows (`ROWS`, drawn by right::spec_ui); Active View is the editor's only (the canvas shows that view).
 //! Additional Flutter Properties go into the ExpandablePanel.
 
-use super::panel::{Editor, PanelCtx, Row};
+use super::panel::{Editor, PanelCtx, Row, Section};
+use super::strip::{Strip, HALF};
 use super::{from, spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::{icon, Gen};
 use crate::dart::Call;
-use crate::model::{Kind, Node, WidgetProps};
-use crate::right::spec_ui;
+use crate::model::{ColorRef, Kind, Node, VarType, WidgetProps};
 use crate::widget_specs::{h, head, r, F, R};
-use egui::Ui;
+use egui::{Rect, Ui};
 use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -32,11 +32,11 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
-    sections: &[],
+    sections: &SECTIONS,
     build: Some(build),
 };
 
-/// Its rows (right/strips/expandable), drawn by right::spec_ui after Header.
+/// Its rows (15-expandable): their defaults and their keys (the panel draws them, `properties`, `style`, `icons`).
 pub(crate) static ROWS: &[R] = &[
     r("Active View", "view", F::Choice(&["Collapsed", "Expanded"], "Collapsed")),
     r("Initially Expanded", "initial", F::Switch(false)),
@@ -49,9 +49,10 @@ pub(crate) static ROWS: &[R] = &[
     r("Header Alignment", "header_align", F::Choice(&["Center", "Start", "End"], "Center")),
     head("Icon Properties"),
     r("Has Icon", "has_icon", F::Switch(true)),
-    r("Collapsed Icon", "collapsed_icon", F::Icon("expand_more")).when("has_icon"),
-    r("Expanded Icon", "expanded_icon", F::Icon("expand_less")).when("has_icon"),
+    r("Collapsed Icon", "collapsed_icon", F::Icon("")).when("has_icon"),
+    r("Expanded Icon", "expanded_icon", F::Icon("")).when("has_icon"),
     h("Icon Size", "icon_size", F::Opt).when("has_icon"), h("Icon Color", "icon_color", F::Color("")).when("has_icon"),
+    r("Icon Padding", "icon_padding", F::Pad(0.0, 0.0, 0.0, 0.0)).when("has_icon"),
 ];
 
 const VIEWS: &[(&str, &str)] = &[("Collapsed", "collapsed"), ("Expanded", "expanded")];
@@ -83,11 +84,107 @@ static PROPS: [PropSpec; 13] = [
         "the arrow's colour, open or closed; null or \"\": the theme's"),
 ];
 
-/// The Expandable Properties section (right/strips/expandable): Header ⚙ (a one-line field), then the rows.
-static PANEL: [Row; 2] = [Row::Property("Header", Editor::TextLine("title")), Row::Editor(Editor::Custom(rows))];
+/// The Expandable Properties section (its head without a chevron), then Style Properties and Icon Properties
+/// (15-expandable/02…12).
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(properties))];
+static SECTIONS: [Section; 2] = [
+    Section::Titled("Style Properties", "width height background color header alignment", &[Row::Editor(Editor::Custom(style))]),
+    Section::Titled("Icon Properties", "icon collapsed expanded size color padding", &[Row::Editor(Editor::Custom(icons))]),
+];
 
-fn rows(ui: &mut Ui, ctx: &mut PanelCtx) {
-    spec_ui(ui, ctx.kind, ctx.id, ctx.props, ctx.theme, ctx.bindings, ctx.choices, ctx.custom_icons, ctx.spacing_tokens, 0..usize::MAX);
+/// A spec switch on the strip's row (its key, its label, its ⚙).
+fn spec_switch(ui: &mut Ui, s: &mut Strip, p: &mut WidgetProps, kind: Kind, key: &'static str, label: &str, bound: bool) {
+    let mut on = crate::widget_specs::on(p, kind, key);
+    if s.switch(ui, label, bound.then_some((key, VarType::Boolean)), "", &mut on) { p.spec.insert(key.into(), on.to_string()); }
+}
+
+/// Active View (Collapsed, Expanded: the view the canvas shows), Initially Expanded, Tap Header to Toggle ⚙, Tap Body
+/// to Expand ⚙, Tap Body to Collapse ⚙ (the inks 31, 72 and 42 apart).
+fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let k = ctx.kind;
+    let p = &mut *ctx.props;
+    let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, 8.0);
+    s.label(ui, s.x, "Active View", None, "");
+    let expanded = crate::widget_specs::text(p, k, "view") == "Expanded";
+    if let Some(i) = s.select(ui, "view", &["Collapsed", "Expanded"], usize::from(expanded)) { p.spec.insert("view".into(), VIEWS[i].0.into()); }
+    s.ink += 72.0;
+    spec_switch(ui, &mut s, p, k, "initial", "Initially Expanded", false);
+    s.ink += 42.0;
+    spec_switch(ui, &mut s, p, k, "tap_header", "Tap Header to Toggle", true);
+    s.ink += 42.0;
+    spec_switch(ui, &mut s, p, k, "tap_expand", "Tap Body to Expand", true);
+    s.ink += 42.0;
+    spec_switch(ui, &mut s, p, k, "tap_collapse", "Tap Body to Collapse", true);
+    s.finish(ui, 30.0);
+}
+
+/// Width | Height ⚙, Background Color ⚙, Header Alignment (Center, Start, End).
+fn style(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let (k, theme) = (ctx.kind, ctx.theme);
+    let p = &mut *ctx.props;
+    let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, 7.0);
+    s.size_pair(ui, p, true);
+    s.ink += 64.0;
+    s.label(ui, s.x, "Background Color", Some(("background", VarType::Color)), "");
+    let mut c = crate::widget_specs::color(p, k, "background");
+    if s.color(ui, s.x, Some("background"), "background", &mut c, theme, ColorRef::None, true) { p.spec.insert("background".into(), crate::widget_specs::encode_color(&c)); }
+    s.ink += 63.0;
+    s.label(ui, s.x, "Header Alignment", None, "");
+    let at = ALIGNS.iter().position(|(l, _)| *l == crate::widget_specs::text(p, k, "header_align")).unwrap_or(0);
+    let names: Vec<&str> = ALIGNS.iter().map(|(l, _)| *l).collect();
+    if let Some(i) = s.select(ui, "header-align", &names, at) { p.spec.insert("header_align".into(), ALIGNS[i].0.into()); }
+    s.finish(ui, 60.0);
+}
+
+/// Has Icon and, while on, Collapsed Icon and Expanded Icon (« None » until chosen), Icon Size ⚙ | Icon Color ⚙ and Icon
+/// Padding (15-expandable/03…06).
+fn icons(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let (k, theme, custom, tokens) = (ctx.kind, ctx.theme, ctx.custom_icons, ctx.spacing_tokens);
+    let p = &mut *ctx.props;
+    let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, 14.0);
+    spec_switch(ui, &mut s, p, k, "has_icon", "Has Icon", false);
+    if !crate::widget_specs::on(p, k, "has_icon") { s.finish(ui, 30.0); return; }
+    for (label, key) in [("Collapsed Icon", "collapsed_icon"), ("Expanded Icon", "expanded_icon")] {
+        s.ink += if key == "collapsed_icon" { 33.0 } else { 63.0 };
+        s.label(ui, s.x, label, None, "");
+        let rect = Rect::from_min_size(egui::pos2(s.x, s.ink + 18.0), egui::vec2(HALF, 32.0));
+        let mut value = crate::widget_specs::text(p, k, key);
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::top_down(egui::Align::Min)));
+        if crate::icon_picker::button_clearable(&mut child, ("expandable-icon", s.node, key), &mut value, custom) { p.spec.insert(key.into(), value); }
+    }
+    s.ink += 63.0;
+    let right = s.right();
+    s.label(ui, s.x, "Icon Size", Some(("icon_size", VarType::Double)), "");
+    s.label(ui, right, "Icon Color", Some(("icon_color", VarType::Color)), "");
+    let mut size = crate::widget_specs::opt(p, k, "icon_size");
+    if s.optional(ui, s.x, HALF, Some("icon_size"), "icon-size", "", &mut size) {
+        match size { Some(v) => { p.spec.insert("icon_size".into(), v.to_string()); } None => { p.spec.remove("icon_size"); } }
+    }
+    let mut c = crate::widget_specs::color(p, k, "icon_color");
+    if s.color(ui, right, Some("icon_color"), "icon-color", &mut c, theme, ColorRef::None, true) { p.spec.insert("icon_color".into(), crate::widget_specs::encode_color(&c)); }
+    s.ink += 63.0;
+    let mut pad = crate::widget_specs::pad(p, k, "icon_padding");
+    let before = pad;
+    let bar_x = s.x + 70.0;
+    let bottom = s.padding(ui, &["Icon", "Padding"], "icon-padding", bar_x, 38.0, &mut pad, tokens);
+    if pad != before { p.spec.insert("icon_padding".into(), format!("{},{},{},{}", pad[0], pad[1], pad[2], pad[3])); }
+    s.ink = bottom;
+    s.finish(ui, 9.0);
+}
+
+/// The names of a new Expandable's slots (15-expandable/01-ajout): its header, its collapsed and expanded views, each
+/// a PlaceholderWidget holding its widget.
+pub const HEADER: &str = "Header";
+pub const COLLAPSED: &str = "Collapsed View";
+pub const EXPANDED: &str = "Expanded View";
+
+/// The header, collapsed and expanded slots of an Expandable made of them (a new one: three PlaceholderWidgets); an
+/// older one has its header's text (`text`) and its children as the expanded view.
+pub fn slots(n: &Node) -> Option<[&Node; 3]> {
+    match n.children.as_slice() {
+        [h, c, e] if [h, c, e].iter().all(|s| s.kind == Kind::PlaceholderWidget) => Some([h, c, e]),
+        _ => None,
+    }
 }
 
 /// The page state's map of the Expandables' controllers (Toggle Expandable reaches one by the widget's id).
@@ -119,11 +216,15 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     use crate::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;
+    // An icon left at None (15-expandable/05) keeps the package's (expand_more, expand_less): not written.
     let icon_of = |g: &Gen, key: &str| {
         let name = ws::text(p, k, key);
+        let bound = p.bindings.contains_key(key);
+        if name.is_empty() && !bound { return None; }
         let name = if name.is_empty() { if key == "collapsed_icon" { "expand_more".to_string() } else { "expand_less".to_string() } } else { name };
-        if p.bindings.contains_key(key) { g.bound_icon(p, key, &name) } else { icon(&name) }
+        Some(if bound { g.bound_icon(p, key, &name) } else { icon(&name) })
     };
+    let (expand_icon, collapse_icon) = (icon_of(g, "collapsed_icon"), icon_of(g, "expanded_icon"));
     let alignment = match ws::text(p, k, "header_align").as_str() { "Start" => "top", "End" => "bottom", _ => "center" };
     let theme = Call::new("ExpandableThemeData")
         .arg("tapHeaderToExpand", g.spec_on(p, k, "tap_header"))
@@ -131,13 +232,28 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         .arg("tapBodyToCollapse", g.spec_on(p, k, "tap_collapse"))
         .arg("headerAlignment", format!("ExpandablePanelHeaderAlignment.{alignment}"))
         .arg("hasIcon", g.spec_on(p, k, "has_icon"))
-        .arg("expandIcon", icon_of(g, "collapsed_icon"))
-        .arg("collapseIcon", icon_of(g, "expanded_icon"))
+        .arg_if(expand_icon.is_some(), "expandIcon", || expand_icon.clone().unwrap_or_default())
+        .arg_if(collapse_icon.is_some(), "collapseIcon", || collapse_icon.clone().unwrap_or_default())
         .arg_if(ws::opt(p, k, "icon_size").is_some() || p.bindings.contains_key("icon_size"), "iconSize", || format!("{:.1}", g.number(p, "icon_size", ws::opt(p, k, "icon_size").unwrap_or(0.0))))
-        .arg_if(g.spec_color(p, k, "icon_color").is_some(), "iconColor", || g.spec_color(p, k, "icon_color").unwrap_or_default());
-    // The Container at `ind`, the notifier at + 1, the panel at + 2, the Column at + 3.
-    let expanded = Call::new("Column").arg("mainAxisSize", "MainAxisSize.min").children(g.children_block(n, ind + 3, None));
-    let panel = Call::new("ExpandablePanel")
+        .arg_if(g.spec_color(p, k, "icon_color").is_some(), "iconColor", || g.spec_color(p, k, "icon_color").unwrap_or_default())
+        .arg_if(ws::pad(p, k, "icon_padding") != [0.0; 4], "iconPadding", || crate::codegen::edge(&ws::pad(p, k, "icon_padding")));
+    let (w, h, color) = (g.dimension(p, "width", p.width_mode, p.width), g.dimension(p, "height", p.height_mode, p.height), g.spec_color(p, k, "background"));
+    let boxed = w.is_some() || h.is_some() || color.is_some();
+    // The Container at `ind` (when it has a size or a colour), the notifier under it, the panel under the notifier, its
+    // arguments one further.
+    let at = ind + if boxed { 3 } else { 2 };
+    let panel = if let Some([header, collapsed, expanded]) = slots(n) {
+        // A new Expandable: each slot's widget (or Container()).
+        let views = g.block(at, |g, at| {
+            for (name, slot) in [("header", header), ("collapsed", collapsed), ("expanded", expanded)] {
+                g.line(at, &format!("{name}:"));
+                g.node(slot, at + 1);
+            }
+        });
+        Call::new("ExpandablePanel").arg_block(views)
+    } else {
+    let expanded = Call::new("Column").arg("mainAxisSize", "MainAxisSize.min").children(g.children_block(n, at + 1, None));
+    Call::new("ExpandablePanel")
         .arg("header", {
             let (props, pad) = header(p);
             let mut text_node = n.clone();
@@ -148,13 +264,13 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         })
         .arg("collapsed", "Container()")
         .arg_call("expanded", expanded)
-        .arg_call("theme", theme);
+    };
+    let panel = panel.arg_call("theme", theme);
     let notifier = Call::new("ExpandableNotifier")
         .arg("controller", format!("{} ??= ExpandableController(initialExpanded: {})", controller(n.id), g.spec_on(p, k, "initial")))
         .arg_call("child", panel);
-    let (w, h, color) = (g.dimension(p, "width", p.width_mode, p.width), g.dimension(p, "height", p.height_mode, p.height), g.spec_color(p, k, "background"));
     // A Container with nothing but its child builds only its child (`avoid_unnecessary_containers`).
-    if w.is_none() && h.is_none() && color.is_none() { return notifier; }
+    if !boxed { return notifier; }
     let mut c = Call::new("Container");
     if let Some(w) = w { c = c.arg("width", w); }
     if let Some(h) = h { c = c.arg("height", h); }
@@ -176,17 +292,30 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;
-    // The header: the panel's text in Title Medium, as `Text(…, style: titleMedium)` writes it.
-    let (header_props, pad) = header(p);
-    let text = crate::render::resolve_text(cx.project, cx.rt, p.text());
-    let header = reserved::text(cx, &header_props, text);
-    let header = if pad == [0.0; 4] { header } else {
-        compose::padding(&mut cx.tree, Edges::ltrb(pad[0] as f64, pad[1] as f64, pad[2] as f64, pad[3] as f64), Some(header))
+    let slotted = slots(n);
+    // The header: its slot's widget, or (an older Expandable) the panel's text in Title Medium, as `Text(…, style:
+    // titleMedium)` writes it.
+    let header = match slotted {
+        Some([h, _, _]) => cx.child(h),
+        None => {
+            let (header_props, pad) = header(p);
+            let text = crate::render::resolve_text(cx.project, cx.rt, p.text());
+            let header = reserved::text(cx, &header_props, text);
+            if pad == [0.0; 4] { header } else {
+                compose::padding(&mut cx.tree, Edges::ltrb(pad[0] as f64, pad[1] as f64, pad[2] as f64, pad[3] as f64), Some(header))
+            }
+        }
     };
     let mut row = vec![compose::expanded(&mut cx.tree, 1, header)];
-    // Open or not: the header's icon shows it, and the body below.
-    let open = cx.rt.vals.get(&n.id).and_then(|v| v.on).filter(|_| cx.preview()).unwrap_or_else(|| ws::on(p, k, "initial"));
-    if ws::on(p, k, "has_icon") {
+    // Open or not: the header's icon shows it, and the body below. In the preview the running state (from Initially
+    // Expanded); in the editor the Active View (15-expandable/12-vue-expanded).
+    let open = if cx.preview() {
+        cx.rt.vals.get(&n.id).and_then(|v| v.on).unwrap_or_else(|| ws::on(p, k, "initial"))
+    } else {
+        ws::text(p, k, "view") == "Expanded"
+    };
+    // The editor shows the Expanded view without the header's icon (15-expandable/12-vue-expanded).
+    if ws::on(p, k, "has_icon") && (cx.preview() || !open) {
         let size = ws::opt(p, k, "icon_size").unwrap_or(24.0) as f64;
         // `ExpandableIcon`: the Collapsed (else Expanded) Icon, in Icon Color, else the theme's black54. Its box was
         // laid out, its glyph not drawn: the canvas showed no chevron where Flutter and FlutterFlow do (T6
@@ -195,7 +324,9 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         let name = Some(ws::text(p, k, key)).filter(|v| !v.trim().is_empty()).unwrap_or_else(|| if open { "expand_less".into() } else { "expand_more".into() });
         let color = match ws::color(p, k, "icon_color") { crate::model::ColorRef::None => 0x8A00_0000, c => cx.color(&c) };
         let icon = crate::widgets::icon::icon_box(cx, &name, size, color);
-        row.push(compose::padding(&mut cx.tree, Edges::all(8.0), Some(icon)));
+        let ip = ws::pad(p, k, "icon_padding");
+        let edges = if ip == [0.0; 4] { Edges::all(8.0) } else { Edges::ltrb(ip[0] as f64, ip[1] as f64, ip[2] as f64, ip[3] as f64) };
+        row.push(compose::padding(&mut cx.tree, edges, Some(icon)));
     }
     let cross = match ws::text(p, k, "header_align").as_str() {
         "Start" => CrossAxisAlignment::Start,
@@ -207,10 +338,15 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     // The header a tap toggles in the preview (Tap Header to Toggle).
     cx.part(n.id, row);
     // The body: both children are in the tree, the hidden one positioned and invisible.
-    let collapsed = compose::container(&mut cx.tree, compose::ContainerSpec::default());
-    let kids = cx.children(n);
-    let column = FlexSpec { direction: Axis::Vertical, main_axis_size: MainAxisSize::Min, ..FlexSpec::default() };
-    let expanded = compose::flex(&mut cx.tree, column, &kids);
+    let (collapsed, expanded) = match slotted {
+        Some([_, c, e]) => (cx.child(c), cx.child(e)),
+        None => {
+            let collapsed = compose::container(&mut cx.tree, compose::ContainerSpec::default());
+            let kids = cx.children(n);
+            let column = FlexSpec { direction: Axis::Vertical, main_axis_size: MainAxisSize::Min, ..FlexSpec::default() };
+            (collapsed, compose::flex(&mut cx.tree, column, &kids))
+        }
+    };
     let (shown, hidden) = if open { (expanded, collapsed) } else { (collapsed, expanded) };
     let shown = compose::align(&mut cx.tree, Alignment::TOP_LEFT, Some(shown));
     let hidden = compose::align(&mut cx.tree, Alignment::TOP_LEFT, Some(hidden));
@@ -311,7 +447,7 @@ mod tests {
         p.pages[0].root.children = vec![expandable, button];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         for line in ["width: 240.0,", "ExpandableController(initialExpanded: flag),", "tapBodyToExpand: flag,", "hasIcon: flag,",
-            "expandIcon: glyph,", "collapseIcon: Icons.expand_less,", "iconSize: (value).toDouble(),", "controller: null,",
+            "expandIcon: glyph,", "iconSize: (value).toDouble(),", "controller: null,",
             &format!("_expandableControllers['{id}']?.toggle();")] {
             assert!(code.contains(line), "{line}\n{code}");
         }

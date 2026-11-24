@@ -9,13 +9,13 @@
 //! Kept as it was (PLAN_MIGRATION.md, bugs): the stored `label` of a new viewer has no row and is never exported. Use
 //! Proxy and the Proxy URL's ⚙ are exported (useProxy, proxyUrl; they were shown and saved only).
 
-use super::panel::{spec_rows, Editor, Row};
+use super::panel::{Editor, Row};
 use super::video_player::IS_ASSET;
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::{dart_str, Gen};
 use crate::dart::Call;
 use crate::model::{Kind, Node};
-use crate::widget_specs::{head, r, F, R, SOURCE};
+use crate::widget_specs::{head, r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::PdfViewer,
@@ -29,20 +29,21 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
-    sections: &[],
+    sections: &SECTIONS,
     build: Some(build),
 };
 
-/// The PDF Viewer rows (right/strips/pdfviewer), drawn by right::spec_ui.
+/// The PDF Viewer rows (49-pdfviewer), drawn by crate::widgets::ff_rows; Proxy Settings in their own section, Use Custom
+/// Proxy URL greyed while Use Proxy is off, Proxy Prefix URL under it once on.
 pub(crate) static ROWS: &[R] = &[
-    r("PDF Source", "source", F::Choice(SOURCE, "Network")),
+    r("PDF Source", "source", F::Choice(super::animation::SOURCE3, "Network")),
     r("Network Path", "path", F::Path("http://www.pdf995.com/samples/pdf.pdf")),
     r("", "", F::Size),
     r("Horizontal Scroll", "horizontal", F::Switch(false)),
     head("Proxy Settings"),
     r("Use Proxy", "proxy", F::Switch(true)),
     r("Use Custom Proxy URL", "custom_proxy", F::Switch(false)),
-    r("Proxy URL", "proxy_url", F::Text("")).when("custom_proxy"),
+    r("Proxy Prefix URL", "proxy_url", F::Text("")).when("proxy&custom_proxy"),
 ];
 
 static PROPS: [PropSpec; 6] = [
@@ -57,7 +58,12 @@ static PROPS: [PropSpec; 6] = [
 ];
 
 /// The PDF Viewer section: its rows.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
+static PROXY: [Row; 1] = [Row::Editor(Editor::Custom(proxy_panel))];
+static SECTIONS: [super::panel::Section; 1] = [super::panel::Section::Titled("Proxy Settings", "proxy custom url prefix", &PROXY)];
+
+fn panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) { super::ff_rows::group(ui, ctx, 0); }
+fn proxy_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) { super::ff_rows::group(ui, ctx, 1); }
 
 /// `FullPdfViewer(path: …, isAsset: …, width: …, height: …, horizontal: …)` on one line, then `useProxy: false` without a
 /// proxy, or the custom `proxyUrl` (written or from its ⚙); FlutterFlow's regional proxy is the app's choice.
@@ -75,7 +81,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     Call::new(g.names.pdf_viewer)
         .one_line()
         .arg("path", g.spec_text(p, k, "path"))
-        .arg("isAsset", (ws::text(p, k, "source") == "Asset").to_string())
+        .arg("isAsset", matches!(ws::text(p, k, "source").as_str(), "Asset" | "Uploaded file").to_string())
         .arg("width", w)
         .arg("height", h)
         .arg("horizontal", g.spec_on(p, k, "horizontal"))

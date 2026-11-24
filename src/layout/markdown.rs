@@ -61,6 +61,24 @@ impl Scheme {
     }
 }
 
+impl Scheme {
+    /// `ThemeData(useMaterial3: false)`'s: the theme FlutterFlow's apps run under, whose sheet the export gives a
+    /// MarkdownBody (61-markdown/01: the builder draws it so). Black 87 % (white dark), the M2 card and divider.
+    pub fn m2(dark: bool) -> Scheme {
+        if dark {
+            Scheme { on_surface: 0xFFFF_FFFF, primary: 0xFF21_96F3, surface: 0xFF42_4242, outline: 0x1FFF_FFFF }
+        } else {
+            Scheme { on_surface: 0xDD00_0000, primary: 0xFF21_96F3, surface: 0xFFFF_FFFF, outline: 0x1F00_0000 }
+        }
+    }
+}
+
+/// A style of `ThemeData(useMaterial3: false).textTheme` (Typography 2018 `englishLike`): Roboto, the colour of
+/// `Scheme::m2`, no height of its own (the font's line).
+fn m2_style(scheme: Scheme, size: f64, weight: u16, letter_spacing: f64) -> Span {
+    Span { height: None, leading_distribution: None, ..m3_style(scheme, size, weight, letter_spacing, 1.0) }
+}
+
 /// A style of `ThemeData().textTheme` (Typography 2021 `englishLike`, `inherit: false`): Roboto, the onSurface colour
 /// and decoration colour, `leadingDistribution: even`. Its text is empty (a span is `with_text`).
 pub(crate) fn m3_style(scheme: Scheme, size: f64, weight: u16, letter_spacing: f64, height: f64) -> Span {
@@ -347,6 +365,16 @@ struct Sheet {
 }
 
 impl Sheet {
+    /// The sheet of `ThemeData(useMaterial3: false)` (Typography 2018): `p` body2 14, `h1` headline5 24, `h2` headline6
+    /// 20 medium, `h3` subtitle1 16, `h4`…`h6` body1 16.
+    fn m2(scheme: Scheme) -> Sheet {
+        let p = m2_style(scheme, 14.0, 400, 0.25);
+        let body_large = m2_style(scheme, 16.0, 400, 0.5);
+        let h = [m2_style(scheme, 24.0, 400, 0.0), m2_style(scheme, 20.0, 500, 0.15), m2_style(scheme, 16.0, 400, 0.15), body_large.clone(), body_large.clone(), body_large];
+        let code = Span { font_family: "monospace".into(), font_size: 14.0 * 0.85, ..p.clone() };
+        Sheet { scheme, p, h, code }
+    }
+
     fn new(scheme: Scheme) -> Sheet {
         let p = body_medium(scheme);
         let body_large = m3_style(scheme, 16.0, 400, 0.5, 1.5);
@@ -742,9 +770,20 @@ fn column(cx: &mut BuildCx, children: &[BoxId]) -> BoxId {
 
 /// `MarkdownBody(data: data, selectable: selectable)`: its one block, or a `Column(min, start)` of them.
 pub fn markdown_body(cx: &mut BuildCx, data: &str, selectable: bool) -> BoxId {
+    let sheet = Sheet::new(Scheme::of(cx.dark));
+    markdown_with(cx, data, selectable, sheet)
+}
+
+/// `MarkdownBody(…, styleSheet: MarkdownStyleSheet.fromTheme(ThemeData(useMaterial3: false, brightness: …)))`: the
+/// Markdown widget as exported, with FlutterFlow's sheet (Material 2: 61-markdown/01).
+pub fn markdown_body_m2(cx: &mut BuildCx, data: &str, selectable: bool) -> BoxId {
+    let sheet = Sheet::m2(Scheme::m2(cx.dark));
+    markdown_with(cx, data, selectable, sheet)
+}
+
+fn markdown_with(cx: &mut BuildCx, data: &str, selectable: bool, sheet: Sheet) -> BoxId {
     let nodes = parse(data);
     let text_scale = cx.media.text_scale;
-    let sheet = Sheet::new(Scheme::of(cx.dark));
     let mut b = Builder {
         cx: &mut *cx,
         sheet,

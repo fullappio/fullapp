@@ -39,7 +39,9 @@ pub static SPAN: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
-    stored: &[],
+    // Its Text Style rows' font family, weight, line height, letter spacing and strikethrough (text_rows, read by
+    // `span_style`); the span panel's Font Family, Font Weight, Styling, Line Height and Letter Spacing (24-richtext/08).
+    stored: &["button"],
     description: "One span of a RichText (only as its child): a text with its theme text style, colour, size, bold, italic and underline; On Tap actions make it tappable.",
     props: &SPAN_PROPS,
     rules: super::no_rules,
@@ -78,140 +80,32 @@ static SPAN_PROPS: [PropSpec; 7] = [
 ];
 
 /// The RichText Properties block, without a title, after Value Key (FFRichTextClass.internalPropertyEditors 0xd7dd00,
-/// right/strips/richtext): Theme Text Style, Font Family, Font Weight, Font Size ⚙ | Text Color ⚙, Line Height ⚙ |
-/// Letter Spacing ⚙, Text Align, Max Lines ⚙ (the spans hold the rest).
-static PANEL: [Row; 7] = [
-    Row::Editor(Editor::Custom(theme_style)),
-    Row::Labeled("Font Family", "", Editor::Custom(font_family)),
-    Row::Labeled("Font Weight", "", Editor::Custom(font_weight)),
-    Row::Editor(Editor::Custom(size_and_color)),
-    Row::Columns([
-        Cell::bound("Line Height", "line_height", VarType::Double, Editor::Number("lineHeight", "rt-lh")),
-        Cell::bound("Letter Spacing", "letter_spacing", VarType::Double, Editor::Number("letterSpacing", "rt-ls")),
-    ]),
-    Row::Labeled("Text Align", "", Editor::Custom(text_align)),
-    Row::Editor(Editor::Custom(max_lines)),
-];
+/// 24-richtext/04-panneau-defile): Theme Text Style, Font Family, Font Weight, Font Size ⚙ | Text Color ⚙, Line
+/// Height ⚙ | Letter Spacing ⚙, Text Align | Max Lines ⚙ (the spans hold the rest), the first box 27 under the rule.
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(rich_rows))];
 
-/// "Theme Text Style", Body Medium while unset (shown, written only when chosen).
-fn theme_style(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let p = &mut *ctx.props;
-    let mut chosen = if p.style().is_empty() { "Body Medium".to_string() } else { p.style().clone() };
-    let shown = chosen.clone();
-    ui.label(RichText::new("Theme Text Style").color(MUTED).size(12.5));
-    style_combo(ui, ("rt-style", ctx.id), &mut chosen, ctx.theme);
-    if chosen != shown { *p.style_mut() = chosen; }
+fn rich_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
+    use super::text_rows::{self as tr, Rows};
+    let top = ui.cursor().top();
+    let (x, w) = (ui.max_rect().left(), ui.available_width());
+    let t = top + 27.0;
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_min_size(egui::pos2(x, top), vec2(w, 2000.0))));
+    // Body Medium while unset (shown, written only when chosen).
+    let unset = ctx.props.style().is_empty();
+    let mut q = ctx.props.clone();
+    if unset { *q.style_mut() = "Body Medium".into(); }
+    let rows = Rows { styling: false, align: true, max_lines: true, shadows: false, overflow: false, color: "Primary Text",
+        keys: [Some("font_size"), Some("text_color"), Some("line_height"), Some("letter_spacing"), Some("max_lines")] };
+    let bottom = tr::draw(&mut child, x, w, t, ctx.id, 0, &mut q, ctx.theme, ctx.bindings, ctx.choices, rows);
+    if unset && q.style() == "Body Medium" { q.style_mut().clear(); }
+    if q != *ctx.props { *ctx.props = q; }
+    // The rule 11 under Text Align (the section's own spacing and rule after it: right::section).
+    ui.allocate_exact_size(vec2(w, bottom - 1.0 - top), egui::Sense::hover());
 }
 
-/// Secondary Family while unset; choosing it unsets the family again.
-fn font_family(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let b = ctx.props.button_mut();
-    let family = if b.font_family.is_empty() { "Secondary Family".to_string() } else { b.font_family.clone() };
-    dropdown(ui, &family, |ui| {
-        for name in ["Primary Family", "Secondary Family"] { if ui.selectable_label(family == name, name).clicked() { b.font_family = if name == "Secondary Family" { String::new() } else { name.into() }; ui.close(); } }
-        for name in crate::left::FONTS { if ui.selectable_label(b.font_family == *name, *name).clicked() { b.font_family = name.to_string(); ui.close(); } }
-    });
-}
-
-/// 600 while bold, 400 while unset; choosing a weight turns bold off.
-fn font_weight(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let p = &mut *ctx.props;
-    let weight = if p.bold() { 600 } else if p.button().font_weight == 0 { 400 } else { p.button().font_weight };
-    dropdown(ui, &font_weight_label(weight), |ui| {
-        for w in [100u16, 200, 300, 400, 500, 600, 700, 800, 900] { if ui.selectable_label(weight == w, font_weight_label(w)).clicked() { *p.bold_mut() = false; p.button_mut().font_weight = w; ui.close(); } }
-    });
-}
-
-/// Font Size ⚙ (the style's size while unset) | Text Color ⚙ (Primary Text while unset, on "text_color").
-fn size_and_color(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (id, theme, choices) = (ctx.id, ctx.theme, ctx.choices);
-    let bindings = &mut *ctx.bindings;
-    let p = &mut *ctx.props;
-    let def_size = theme.styles.iter().find(|s| s.name == *p.style()).map(|s| s.size).unwrap_or(14.0);
-    ui.columns(2, |cols| {
-        crate::bindings::row_keyed(&mut cols[0], "Font Size", id, "font_size", VarType::Double, bindings, choices, |ui| {
-            let mut size = if p.font_size() > 0.0 { p.font_size() } else { def_size };
-            if value_box(ui, ("rt-size", id), &mut size) { *p.font_size_mut() = size; }
-        });
-        crate::bindings::row_keyed(&mut cols[1], "Text Color", id, "text_color", VarType::Color, bindings, choices, |ui| {
-            ui.data_mut(|d| d.insert_temp(egui::Id::new("color_chip_inherit"), true));
-            let default = ColorRef::theme("Primary Text");
-            let mut colour = if *p.color() == ColorRef::None { default.clone() } else { p.color().clone() };
-            color_chip(ui, ("rt-color", id), &mut colour, theme, default.clone());
-            if colour != default || *p.color() != ColorRef::None { *p.color_mut() = colour; }
-            ui.data_mut(|d| d.remove::<bool>(egui::Id::new("color_chip_inherit")));
-        });
-    });
-}
-
-fn text_align(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (id, p) = (ctx.id, &mut *ctx.props);
-    ui.allocate_ui(vec2(132.0, 32.0), |ui| {
-        let aligns = [(TextAlignment::Start, '\u{e185}', "Left"), (TextAlignment::Center, '\u{e182}', "Center"), (TextAlignment::End, '\u{e183}', "Right"), (TextAlignment::Justify, '\u{e184}', "Justify")];
-        let options: Vec<(char, &str)> = aligns.iter().map(|(_, g, t)| (*g, *t)).collect();
-        let at = aligns.iter().position(|(a, _, _)| *a == p.text_align()).unwrap_or(0);
-        if let Some(i) = seg_bar(ui, ("rt-align", id), &options, at) { *p.text_align_mut() = aligns[i].0; }
-    });
-}
-
-/// Max Lines ⚙, half the width.
-fn max_lines(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (id, choices) = (ctx.id, ctx.choices);
-    let bindings = &mut *ctx.bindings;
-    let p = &mut *ctx.props;
-    ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| {
-        crate::bindings::row_keyed(ui, "Max Lines", id, "max_lines", VarType::Integer, bindings, choices, |ui| {
-            let mut v = p.max_lines() as f32;
-            if number_box(ui, ("rt-max", id), &mut v) { *p.max_lines_mut() = v.max(0.0) as _; }
-        });
-    });
-}
-
-/// The span's panel, after "Back to RichText" (FFRichTextSpanClass.priorityPropertyEditors 0xe45090): "TextSpan" and
-/// its text.
-static SPAN_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(span_text))];
-
-/// Text Style, then Testing (internalPropertyEditors 0xd7e40c).
-static SPAN_SECTIONS: [Section; 2] = [
-    Section::Titled("Text Style", "text style font color size bold italic underline", &[
-        Row::Editor(Editor::Custom(|ui, _| { ui.label(RichText::new("Change the text style for this text span.").color(MUTED).size(12.0)); })),
-        Row::Editor(Editor::Custom(|ui, ctx| row(ui, "Theme Text Style", |ui| style_combo(ui, ("span-style", ctx.id), ctx.props.style_mut(), ctx.theme)))),
-        Row::Editor(Editor::Custom(|ui, ctx| {
-            let (id, theme, color) = (ctx.id, ctx.theme, ctx.props.color_mut());
-            crate::bindings::row_keyed(ui, "Color", id, "color", VarType::Color, ctx.bindings, ctx.choices, |ui| color_field(ui, ("span-color", id), color, theme, true));
-        })),
-        Row::Editor(Editor::Custom(span_font_size)),
-        Row::Editor(Editor::Custom(|ui, ctx| row(ui, "Bold", |ui| { ui.checkbox(ctx.props.bold_mut(), ""); }))),
-        Row::Editor(Editor::Custom(|ui, ctx| row(ui, "Italic", |ui| { ui.checkbox(ctx.props.italic_mut(), ""); }))),
-        Row::Editor(Editor::Custom(|ui, ctx| row(ui, "Underline", |ui| { ui.checkbox(ctx.props.underline_mut(), ""); }))),
-    ]),
-    Section::Titled("Testing", "key identifier", &[Row::Editor(Editor::Custom(value_key))]),
-];
-
-/// "TextSpan" ⚙ and its text, or the variable it comes from.
-fn span_text(ui: &mut Ui, ctx: &mut PanelCtx) {
-    ui.label(RichText::new("TextSpan").strong().color(TEXT_COLOR));
-    let text = ctx.props.text_mut();
-    crate::bindings::row_keyed(ui, "Text", ctx.id, "text", VarType::String, ctx.bindings, ctx.choices, |ui| {
-        ui.add(egui::TextEdit::multiline(text).hint_text("Type something...").desired_rows(2).desired_width(f32::INFINITY));
-    });
-    ui.add_space(6.0);
-}
-
-/// Font Size ⚙: 0 to 120 px; 0 keeps the theme style's size.
-fn span_font_size(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let p = &mut *ctx.props;
-    crate::bindings::row_keyed(ui, "Font Size", ctx.id, "font_size", VarType::Double, ctx.bindings, ctx.choices, |ui| {
-        ui.add(egui::DragValue::new(p.font_size_mut()).range(0.0..=120.0).suffix(" px"));
-        ui.label(RichText::new("0 = style").color(MUTED).size(11.0));
-    });
-}
-
-fn value_key(ui: &mut Ui, ctx: &mut PanelCtx) {
-    ui.label(RichText::new("Value Key").color(MUTED).size(12.0))
-        .on_hover_text("A key that uniquely identifies this widget. This is primarily used for testing but will be present in the generated application code.");
-    ui.add(egui::TextEdit::singleline(&mut *ctx.testing_key).desired_width(f32::INFINITY));
-}
+/// The span's panel is drawn whole by `span_panel` (24-richtext/08-clic-style-span-selectionne).
+static SPAN_PANEL: [Row; 0] = [];
+static SPAN_SECTIONS: [Section; 0] = [];
 
 const SPAN_DELETE_RED: Color32 = Color32::from_rgb(0xFF, 0x59, 0x63);
 
@@ -219,49 +113,90 @@ fn material_text(glyph: char, size: f32) -> RichText {
     RichText::new(glyph.to_string()).family(egui::FontFamily::Name("material".into())).size(size)
 }
 
-/// FFRichTextClass.priorityPropertyEditors (0xe43f54), above Visibility: one row per span with a drag handle, its
-/// text, a style button that selects it and a delete button; then "Add TextSpan".
+/// The orange of « Add TextSpan » (24-richtext/01-ajout).
+const ADD_ORANGE: Color32 = Color32::from_rgb(0xEE, 0x8B, 0x5A);
+/// The trash's red (#EE645A).
+const TRASH_RED: Color32 = Color32::from_rgb(0xEE, 0x64, 0x5A);
+
+/// FFRichTextClass.priorityPropertyEditors (0xe43f54), above Visibility (24-richtext/01-ajout): for each span
+/// « TextSpan n ⚙ » 32 in, its field under it (191 wide, its text wrapped on lines of 16, × in its middle) with the
+/// drag handle before it and the style « A » and the red trash after it; then « Add TextSpan » in orange.
 pub fn spans_editor(app: &mut FlowApp, ui: &mut Ui) {
+    use crate::text_panel as tp;
     let Some(rich) = app.selected_node() else { return };
     let rich_id = rich.id;
     let spans: Vec<u64> = rich.children.iter().filter(|c| c.kind == Kind::RichTextSpan).map(|c| c.id).collect();
     let q = app.prop_query.clone();
+    let choices = crate::inspector::scoped_choices(app);
     let mut select = None;
     let mut delete = None;
     let mut add = false;
     let mut moved: Option<(u64, u64)> = None;
     section(ui, &q, "Rich Text Content", "text span spans add textspan", |ui| {
-        ui.label(RichText::new("Define the text spans of the rich text. Each text span can have its own styling and actions.").color(MUTED).size(12.0));
-        ui.add_space(4.0);
-        let field_w = (ui.available_width() - 84.0).max(60.0);
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let top = ui.cursor().top();
+        let (x, w) = (ui.max_rect().left(), ui.available_width());
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_min_size(egui::pos2(x, top), vec2(w, 20000.0))));
+        let height = { let ui = &mut child;
+        let fx = x + 32.0;
+        let field_w = 191.0;
+        let mut cap = top + 7.0;
         for (i, span_id) in spans.iter().enumerate() {
             let Some(span) = app.selected_node_mut().and_then(|n| n.children.iter_mut().find(|c| c.id == *span_id)) else { continue };
-            ui.label(RichText::new(format!("TextSpan {}", i + 1)).color(MUTED).size(12.0));
-            let row = ui.horizontal(|ui| {
-                ui.dnd_drag_source(egui::Id::new(("rich-span-drag", *span_id)), *span_id, |ui| {
-                    ui.label(material_text('\u{e904}', 18.0).color(MUTED));
-                })
-                .response
-                .on_hover_cursor(egui::CursorIcon::Grab);
-                ui.add_sized([field_w, 22.0], egui::TextEdit::singleline(span.props.text_mut()).hint_text("Type something..."));
-                if ui.add(egui::Button::new(material_text('\u{e64a}', 18.0).color(MUTED)).frame(false)).on_hover_text("Text Style").clicked() {
-                    select = Some(*span_id);
-                }
-                if ui.add(egui::Button::new(lucide_text(LUCIDE_TRASH, 16.0).color(SPAN_DELETE_RED)).frame(false)).on_hover_text("Delete").clicked() {
-                    delete = Some(*span_id);
-                }
-            });
-            if let Some(source) = row.response.dnd_release_payload::<u64>() {
+            let name = format!("TextSpan {}", i + 1);
+            let l = tp::label(ui, fx, cap - 3.0, &name);
+            let mut bindings = span.props.bindings.clone();
+            tp::variable(ui, l, &name, *span_id, "text", VarType::String, &mut bindings, &choices);
+            if bindings != span.props.bindings { span.props.bindings = bindings.clone(); }
+            let field_top = cap + 18.0;
+            // The text wraps inside the field (10 in, the × 32 from its end), lines of 16.
+            let wrap = field_w - 42.0;
+            let galley = ui.painter().layout(span.props.text().clone(), egui::FontId::proportional(13.0), TEXT_COLOR, wrap);
+            let lines = galley.rows.len().max(1) as f32;
+            let h = (16.0 * lines + 8.0).max(32.0);
+            let field = egui::Rect::from_min_size(egui::pos2(fx, field_top), vec2(field_w, h));
+            if !tp::bound_chip(ui, field, (*span_id, "text"), &mut bindings, "text") {
+                let edit_id = egui::Id::new(("rich-span-text", *span_id));
+                let focused = ui.memory(|m| m.has_focus(edit_id));
+                tp::frame(ui, field, Color32::TRANSPARENT, focused);
+                let inner = egui::Rect::from_min_max(egui::pos2(field.left() + 10.0, field.top() + if lines > 1.0 { 4.0 } else { 8.0 }), egui::pos2(field.left() + 10.0 + wrap, field.bottom() - 4.0));
+                let mut text = span.props.text().clone();
+                ui.put(inner, egui::TextEdit::multiline(&mut text).id(edit_id).frame(false).font(egui::FontId::proportional(13.0)).text_color(TEXT_COLOR)
+                    .margin(egui::Margin::ZERO).desired_rows(1).desired_width(wrap).hint_text("Type something..."));
+                if text != *span.props.text() { *span.props.text_mut() = text.replace(['\n', '\r'], ""); }
+                let clear = egui::Rect::from_center_size(egui::pos2(field.right() - 17.0, field.center().y), vec2(20.0, 20.0));
+                let cr = ui.interact(clear, egui::Id::new(("rich-span-clear", *span_id)), egui::Sense::click());
+                ui.painter().text(clear.center(), egui::Align2::CENTER_CENTER, crate::setup_kit::icon::X.to_string(), crate::setup_kit::lucide(14.0), if cr.hovered() { TEXT_COLOR } else { MUTED });
+                if cr.clicked() { span.props.text_mut().clear(); }
+            }
+            // The handle (six dots), the « A » and the trash on the field's first line.
+            let row_y = field_top + 14.0;
+            let handle = egui::Rect::from_center_size(egui::pos2(x + 12.5, row_y), vec2(16.0, 22.0));
+            let drag = ui.interact(handle, egui::Id::new(("rich-span-drag", *span_id)), egui::Sense::drag()).on_hover_cursor(egui::CursorIcon::Grab);
+            if drag.drag_started() { egui::DragAndDrop::set_payload(ui.ctx(), *span_id); }
+            for (dx, dy) in [(-3.0, -5.5), (3.0, -5.5), (-3.0, 0.0), (3.0, 0.0), (-3.0, 5.5), (3.0, 5.5)] {
+                ui.painter().circle_filled(handle.center() + vec2(dx, dy), 1.7, MUTED);
+            }
+            let row_rect = egui::Rect::from_min_max(egui::pos2(x, field_top), egui::pos2(x + w, field_top + h));
+            if let Some(source) = ui.interact(row_rect, egui::Id::new(("rich-span-row", *span_id)), egui::Sense::hover()).dnd_release_payload::<u64>() {
                 moved = Some((*source, *span_id));
             }
+            let a = egui::Rect::from_center_size(egui::pos2(x + 241.5, row_y), vec2(22.0, 22.0));
+            let ar = ui.interact(a, egui::Id::new(("rich-span-style", *span_id)), egui::Sense::click());
+            ui.painter().text(a.center(), egui::Align2::CENTER_CENTER, '\u{e64a}'.to_string(), egui::FontId::new(18.0, egui::FontFamily::Name("material".into())), TEXT_COLOR);
+            if ar.clicked() { select = Some(*span_id); }
+            let t = egui::Rect::from_center_size(egui::pos2(x + 268.0, row_y), vec2(22.0, 22.0));
+            let trash = ui.interact(t, egui::Id::new(("rich-span-delete", *span_id)), egui::Sense::click());
+            ui.painter().text(t.center(), egui::Align2::CENTER_CENTER, LUCIDE_TRASH.to_string(), crate::setup_kit::lucide(16.0), TRASH_RED);
+            if trash.clicked() { delete = Some(*span_id); }
+            cap = field.bottom() + 9.0;
         }
-        ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            ui.add_space(24.0);
-            if ui.button(RichText::new("Add TextSpan").color(ACCENT_HI)).clicked() {
-                add = true;
-            }
-        });
+        // « Add TextSpan » 22 under the last field, the rule 28 under its capitals.
+        let add_cap = cap + 12.0;
+        let g = ui.painter().text(egui::pos2(fx, add_cap - 3.0), egui::Align2::LEFT_TOP, "Add TextSpan", crate::setup_kit::semibold(13.0), ADD_ORANGE);
+        if ui.interact(g.expand(3.0), egui::Id::new(("rich-add-span", rich_id)), egui::Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() { add = true; }
+        add_cap + 28.0 - top };
+        ui.allocate_exact_size(vec2(w, height), egui::Sense::hover());
     });
     if let Some(rich) = app.selected_node_mut() {
         if let Some((from, to)) = moved {
@@ -283,42 +218,80 @@ pub fn spans_editor(app: &mut FlowApp, ui: &mut Ui) {
     }
     if let Some(id) = select {
         app.selected = Some(id);
+        // Its TextSpan field takes the focus (08-clic-style-span-selectionne).
+        ui.data_mut(|d| d.insert_temp(egui::Id::new("rich-span-focus"), id));
     }
-    ui.add_space(6.0);
 }
 
-/// The whole properties panel of a span: "Back to RichText" (to its parent), then the registry's panel and sections.
+/// The whole properties panel of a span (24-richtext/08): « ← Back to RichText » 21 under the panel's top, a rule;
+/// « TextSpan ⚙ » and its field; a rule; Text Style (Theme Text Style, Font Family, Font Weight | Styling, Font Size ⚙ |
+/// Text Color ⚙, Line Height ⚙ | Letter Spacing ⚙); Additional Flutter Properties.
 pub fn span_panel(app: &mut FlowApp, ui: &mut Ui) {
+    use crate::text_panel as tp;
     let parent = app.selected.and_then(|id| app.root().and_then(|r| r.parent_of(id))).map(|(p, _)| p);
-    if let Some(parent) = parent {
-        let back = ui.horizontal(|ui| {
-            let icon = ui.add(egui::Button::new(material_text('\u{e092}', 16.0).color(TEXT_COLOR)).frame(false)).clicked();
-            icon | ui.add(egui::Button::new(RichText::new("Back to RichText").color(TEXT_COLOR)).frame(false)).clicked()
-        });
-        if back.inner {
-            app.selected = Some(parent);
-            return;
-        }
-        ui.add_space(4.0);
-    }
     let theme = app.project.theme.clone();
     let q = app.prop_query.clone();
-    // The variables its Text, Color and Font Size ⚙ offer, as any widget's.
     let mut choices = crate::inspector::scoped_choices(app);
     if app.page().is_none() {
         crate::variable_sources::extend_widget_choices(app.root(), &mut choices);
     }
-    let Some(n) = app.selected_node_mut() else { return };
-    let mut bindings = n.props.bindings.clone();
-    let mut ctx = PanelCtx { kind: Kind::RichTextSpan, id: n.id, props: &mut n.props, theme: &theme, bindings: &mut bindings, choices: &choices, assets: &[], custom_icons: &[],
-        spacing_tokens: &[], fields: &mut n.inspector.widget_fields, children: &n.children, media_directory: std::path::Path::new(""), imported: None, undone: false,
-        testing_key: &mut n.inspector.testing_key, query: &q, components: &[], paginated: false, index_host: None, name: "", columns: None, select_parent: false, vars: &[],
-        custom_code: &[], component_definitions: &[], component_arguments: &mut n.inspector.component_arguments, open_custom: None, open_flow: None, flows: &[] };
-    super::panel::draw(ui, SPAN.panel, &mut ctx);
-    super::panel::draw_sections(ui, &q, SPAN.sections, &mut ctx);
-    if n.props.bindings != bindings {
-        n.props.bindings = bindings;
+    ui.spacing_mut().item_spacing.y = 0.0;
+    let top = ui.cursor().top();
+    let (x, w) = (ui.max_rect().left(), ui.available_width());
+    let mut back = false;
+    {
+        let row = egui::Rect::from_min_size(egui::pos2(x, top + 9.0), vec2(w, 24.0));
+        ui.allocate_exact_size(vec2(w, 41.0), egui::Sense::hover());
+        let arrow = ui.painter().text(egui::pos2(x + 9.0, row.center().y), egui::Align2::CENTER_CENTER, '\u{e048}'.to_string(), crate::setup_kit::lucide(16.0), TEXT_COLOR);
+        let label = ui.painter().text(egui::pos2(x + 24.0, row.center().y), egui::Align2::LEFT_CENTER, "Back to RichText", crate::setup_kit::semibold(13.0), TEXT_COLOR);
+        if parent.is_some() && ui.interact(arrow.union(label).expand(4.0), egui::Id::new("rich-span-back"), egui::Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() { back = true; }
+        crate::right::section_rule(ui);
     }
+    if back { app.selected = parent; return; }
+    let focus = ui.data_mut(|d| d.remove_temp::<u64>(egui::Id::new("rich-span-focus")));
+    let Some(n) = app.selected_node_mut() else { return };
+    let id = n.id;
+    let mut bindings = n.props.bindings.clone();
+    // TextSpan ⚙ and its field (17 under the rule), the rule 11 under the field.
+    {
+        let (r, _) = ui.allocate_exact_size(vec2(w, 75.0), egui::Sense::hover());
+        let l = tp::label(ui, x, r.top() + 11.0, "TextSpan");
+        tp::variable(ui, l, "TextSpan", id, "text", VarType::String, &mut bindings, &choices);
+        let field = egui::Rect::from_min_size(egui::pos2(x, r.top() + 33.0), vec2(w, 32.0));
+        if !tp::bound_chip(ui, field, (id, "text"), &mut bindings, "text") {
+            let edit_id = egui::Id::new(("rich-span-field", id));
+            if focus == Some(id) { ui.memory_mut(|m| m.request_focus(edit_id)); }
+            let mut text = n.props.text().clone();
+            if tp::line(ui, field, edit_id, &mut text, "Type something...").changed() { *n.props.text_mut() = text; }
+        }
+        // The rule 11 under the field (24-richtext/08: at 315), wherever the field left the cursor.
+        let gap = field.bottom() + 11.0 - ui.cursor().top();
+        ui.add_space(gap);
+        crate::right::section_rule(ui);
+    }
+    // Text Style: the rows 25 under the section's body top; the span's Bold is Font Weight 700.
+    let mut sp = n.props.clone();
+    if sp.bold() { *sp.bold_mut() = false; sp.button_mut().font_weight = 700; }
+    if sp.style().is_empty() { *sp.style_mut() = "Body Medium".into(); }
+    crate::right::section(ui, &q, "Text Style", "text style font color size bold italic underline", |ui| {
+        use super::text_rows::{self as tr, Rows};
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let top = ui.cursor().top();
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_min_size(egui::pos2(x, top), vec2(w, 2000.0))));
+        let rows = Rows { styling: true, align: false, max_lines: false, shadows: false, overflow: false, color: "Primary Text",
+            keys: [Some("font_size"), Some("color"), Some("line_height"), Some("letter_spacing"), None] };
+        let bottom = tr::draw(&mut child, x, w, top + 25.0, id, 0, &mut sp, &theme, &mut bindings, &choices, rows);
+        ui.allocate_exact_size(vec2(w, bottom + 11.0 - top), egui::Sense::hover());
+    });
+    let weight = sp.button().font_weight;
+    // A bold span keeps its stored weight: only showing the panel changes nothing (24-richtext/08).
+    let (bold, weight) = if weight == 700 { (true, if n.props.bold() { n.props.button().font_weight } else { 0 }) } else { (false, weight) };
+    *sp.bold_mut() = bold;
+    sp.button_mut().font_weight = weight;
+    if n.props.style().is_empty() && sp.style() == "Body Medium" { sp.style_mut().clear(); }
+    sp.bindings = bindings;
+    if sp != n.props { n.props = sp; }
+    crate::right::section(ui, &q, "Additional Flutter Properties", "additional flutter properties", |ui| { let _ = ui; });
 }
 
 /// A span's text style: its theme style, overridden by what the span changes (the default "bold" span is
@@ -331,14 +304,31 @@ fn span_style(g: &Gen, sp: &WidgetProps) -> String {
     if sp.font_size() > 0.0 || sp.bindings.contains_key("font_size") {
         extra.push(format!("fontSize: {:.1}", g.number(sp, "font_size", sp.font_size())));
     }
+    let b = sp.button();
+    let theme = &g.project.theme;
+    let family = match b.font_family.as_str() { "Primary Family" => theme.heading_font.as_str(), "Secondary Family" => theme.body_font.as_str(), f => f };
+    if !family.is_empty() {
+        extra.push(format!("fontFamily: '{}'", family.replace('\'', "")));
+    }
     if sp.bold() {
         extra.push("fontWeight: FontWeight.w700".into());
+    } else if b.font_weight != 0 && b.font_weight != 400 {
+        extra.push(format!("fontWeight: FontWeight.w{}", b.font_weight));
+    }
+    if b.letter_spacing != 0.0 || sp.bindings.contains_key("letter_spacing") {
+        extra.push(format!("letterSpacing: {:.1}", g.number(sp, "letter_spacing", b.letter_spacing)));
     }
     if sp.italic() {
         extra.push("fontStyle: FontStyle.italic".into());
     }
-    if sp.underline() {
-        extra.push("decoration: TextDecoration.underline".into());
+    match (sp.underline(), b.strikethrough) {
+        (true, true) => extra.push("decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough])".into()),
+        (true, false) => extra.push("decoration: TextDecoration.underline".into()),
+        (false, true) => extra.push("decoration: TextDecoration.lineThrough".into()),
+        _ => {}
+    }
+    if b.line_height > 0.0 || sp.bindings.contains_key("line_height") {
+        extra.push(format!("lineHeight: {:.2}", g.number(sp, "line_height", b.line_height)));
     }
     if extra.is_empty() { style(sp.style()) } else { format!("{}.override({})", style(sp.style()), extra.join(", ")) }
 }

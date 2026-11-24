@@ -19,29 +19,17 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
     // original (right/live/*: the head is the same on every scrolled capture).
     // The page's AppBar has the panel of a widget (crate::app_bar).
     let app_bar = crate::app_bar::selected(app, ui.ctx());
-    let scroll_id = ("object_inspector_scroll", target_id, app.right as u8, app_bar);
+    // The FAB, the Drawer and the EndDrawer have a widget's panel too (crate::page_elements).
+    let element_panel = crate::page_elements::selected(app, ui.ctx());
+    let scroll_id = ("object_inspector_scroll", target_id, app.right as u8, (app_bar, element_panel));
     {
         let page_id = match app.editing { Editing::Page(id) => Some(id), _ => None };
         if let Some(id) = page_id.filter(|_| app.selected.is_some()) { select_page_element(ui.ctx(), id, None); }
         let element = page_id.and_then(|id| page_element(ui.ctx(), id)).filter(|e| app.page().is_some_and(|pg| match e.as_str() {
             "AppBar" => pg.app_bar.is_some(), "Drawer" => pg.drawer, "End Drawer" => pg.end_drawer,
             "FloatingActionButton" => pg.fab.is_some(), _ => false }));
-        if let Some(element) = element.filter(|e| e != "AppBar") {
-            egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                if let Some(icon) = crate::widget_icons::page_element(&element) {
-                    let mut title = icon.text(&element, 14.0, TEXT);
-                    if let Some(label) = title.sections.last_mut() { label.format.font_id.family = egui::FontFamily::Name("bold".into()); }
-                    ui.label(title);
-                } else {
-                    ui.label(RichText::new(&element).strong().size(14.0).color(TEXT));
-                }
-                ui.add_space(8.0);
-                egui::ScrollArea::vertical().id_salt(scroll_id).auto_shrink([false, false]).show(ui, |ui| page_element_props(app, ui, &element));
-            });
-            return;
-        }
-        if page_id.is_some() && app.selected.is_none() && !app_bar {
+        let _ = element;
+        if page_id.is_some() && app.selected.is_none() && !app_bar && element_panel.is_none() {
             crate::page_panel::header_cards(app, ui);
         }
         egui::Frame::new().fill(crate::left::CARD_FILL).stroke(Stroke::new(1.0, crate::left::CARD_EDGE)).corner_radius(12).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
@@ -58,7 +46,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
             }
             title_block(app, ui);
             // A widget's head (03-column/01-panneau-haut): name field 82–114, tabs 125–157, search 165–197.
-            let widget_head = app_bar || app.selected.is_some();
+            let widget_head = app_bar || element_panel.is_some() || app.selected.is_some();
             let gap = |ui: &mut Ui, g: f32| ui.add_space(g - ui.spacing().item_spacing.y);
             if widget_head { gap(ui, 11.0); } else { ui.add_space(5.0); }
             tabs(app, ui);
@@ -83,6 +71,8 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                 RightTab::Properties => {
                     if app_bar {
                         crate::app_bar::properties(app, ui);
+                    } else if let Some(element) = element_panel {
+                        crate::page_elements::properties(app, ui, element);
                     } else if app.selected.is_some() {
                         widget_props(app, ui);
                     } else if matches!(app.editing, Editing::Page(_)) {
@@ -91,6 +81,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                         component_props(app, ui);
                     }
                 }
+                tab if element_panel.is_some() => crate::page_elements::other_tab(app, ui, tab),
                 RightTab::Actions if app_bar => crate::app_bar::actions(app, ui),
                 RightTab::Animations if app_bar => crate::app_bar::animations(ui),
                 RightTab::Actions => actions(app, ui),
@@ -256,17 +247,22 @@ fn default_name(project: &Project, n: &Node) -> String {
     match n.kind {
         Kind::ComponentRef => project.component(n.props.component()).map(|c| c.name.clone()).unwrap_or_else(|| n.kind.label().to_string()),
         Kind::CustomWidget if !n.props.custom_name().is_empty() => n.props.custom_name().clone(),
-        _ => n.kind.label().to_string(),
+        // A slidable ListTile is still « ListTile » (31-slidablelisttile/01-ajout), a PaginatedDataTable « DataTable »
+        // (21-datatable/01-ajout).
+        _ => crate::model::default_name(n.kind).to_string(),
     }
 }
 
 fn title_block(app: &mut FlowApp, ui: &mut Ui) {
     let app_bar = crate::app_bar::selected(app, ui.ctx());
+    if let Some(element) = crate::page_elements::selected(app, ui.ctx()) { element_head(app, ui, element); return; }
     // The page's head (its Scaffold): crate::page_panel.
     if !app_bar && app.selected.is_none() && matches!(app.editing, Editing::Page(_)) { crate::page_panel::head(app, ui); return; }
     let (glyph, kind) = match app.selected_node() {
         _ if app_bar => (crate::widget_icons::page_element("AppBar").unwrap_or(crate::widget_icons::PAGE), "AppBar".to_string()),
         Some(n) if matches!(n.kind, Kind::ComponentRef | Kind::CustomWidget) => (n.kind.icon(), default_name(&app.project, n)),
+        // A slidable ListTile's head is ListTile's (31-slidablelisttile/01-ajout).
+        Some(n) if n.kind == Kind::SlidableListTile => (Kind::ListTile.icon(), "ListTile".to_string()),
         Some(n) => (n.kind.icon(), n.kind.label().to_string()),
         None => match app.editing {
             Editing::Page(_) => (crate::widget_icons::SCAFFOLD, "Scaffold".to_string()),
@@ -304,7 +300,8 @@ fn title_block(app: &mut FlowApp, ui: &mut Ui) {
             // without theme widgets, none on Divider, Spacer, VerticalDivider (head_buttons.json).
             let kind = app.selected_node().map(|n| n.kind);
             // A component's or a custom widget's instance has no buttons (04-, 05-…-rightpanel.png).
-            let bare = matches!(kind, Some(Kind::Divider | Kind::Spacer | Kind::VerticalDivider | Kind::ComponentRef | Kind::CustomWidget));
+            // A RichTextSpan neither (24-richtext/08: its name over the whole width).
+            let bare = matches!(kind, Some(Kind::Divider | Kind::Spacer | Kind::VerticalDivider | Kind::ComponentRef | Kind::CustomWidget | Kind::RichTextSpan));
             let themed = kind.is_some_and(crate::theme_widgets::supports);
             let buttons = if bare { 0.0 } else if themed { 3.0 } else { 2.0 };
             let w = (ui.available_width() - buttons * 38.0).max(80.0);
@@ -378,11 +375,29 @@ fn title_block(app: &mut FlowApp, ui: &mut Ui) {
     }
 }
 
+/// The head of the FAB's or a drawer's panel (66-fab/01-ajout): its glyph and name, its name field across the card (no
+/// ◇ nor layout button).
+fn element_head(app: &mut FlowApp, ui: &mut Ui, element: &str) {
+    let glyph = crate::widget_icons::page_element(element).unwrap_or(crate::widget_icons::PAGE);
+    let id_text = app.page().map(|p| format!("{}_{}", crate::page_elements::label(element), crate::project_yaml::key(p.id)));
+    head_title(ui, glyph, crate::page_elements::label(element), id_text.as_deref());
+    ui.add_space(7.0 - ui.spacing().item_spacing.y);
+    crate::settings_ui::row(ui, 32.0, |ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        let mut name = app.page().map(|p| crate::page_elements::name(p, element)).unwrap_or_default();
+        let w = ui.available_width();
+        let r = name_field(ui, w, |ui, w| ui.add(egui::TextEdit::singleline(&mut name).frame(false).desired_width(w)));
+        if r.changed() { crate::page_elements::rename(app, element, &name); }
+    });
+    ui.add_space(2.0);
+}
+
 const TAB_BAR_FILL: Color32 = Color32::from_rgb(0x1B, 0x1E, 0x22);
 const TAB_BAR_EDGE: Color32 = Color32::from_rgb(0x23, 0x27, 0x2D);
 
 fn tabs(app: &mut FlowApp, ui: &mut Ui) {
-    let items = if crate::app_bar::selected(app, ui.ctx()) { crate::app_bar::tabs() } else { crate::inspector::tabs(app) };
+    let items = if crate::app_bar::selected(app, ui.ctx()) { crate::app_bar::tabs() }
+        else if crate::page_elements::selected(app, ui.ctx()).is_some() { crate::page_elements::tabs() } else { crate::inspector::tabs(app) };
     if app.right != RightTab::Code && !items.iter().any(|(tab, _, _)| *tab == app.right) {
         app.right = RightTab::Properties;
     }
@@ -449,7 +464,6 @@ pub(crate) fn section_info(kind: &str, title: &str) -> Option<&'static str> {
         ("Image", "Image") => "Image source and layout properties for this image.",
         ("CircleImage", "Image") => "Path and layout properties for this image.",
         ("VideoPlayer", "Video Player") => "Video source and layout properties for this video player.",
-        ("StaticMap", "Static Map") => "Layout and Metadata properties for this Static Map image",
         ("Button", "Button Default Style") => "Style and dimension properties for this button.",
         ("Form", _) if title.starts_with("Form") => "Validation properties for this form.",
         ("SlidableActionWidget", _) => "Appearance properties for this Slidable Action Widget.",
@@ -496,7 +510,20 @@ pub(crate) fn sub_section(ui: &mut Ui, q: &str, title: &str) -> bool {
 /// a 24-high row (03-column/01-panneau-haut: « Visibility », « Padding »…).
 pub(crate) fn section_head(ui: &mut Ui, title: &str, open: bool) -> (egui::Response, egui::Rect, f32) {
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
-    let galley = ui.painter().text(rect.left_center(), Align2::LEFT_CENTER, title, FontId::new(SECTION_TITLE, crate::render::bold_family()), TEXT);
+    // The icon sections' titles are FlutterFlow's grey, semibold (27-icon/03, 28-button/06: « Icon Properties »).
+    // Mux's « Start Button Icon ⚙ » too (54-muxbroadcast/05); not the Expandable's nor the TextField's panels.
+    let kind: String = ui.data(|d| d.get_temp(egui::Id::new("right_panel_kind"))).unwrap_or_default();
+    let grey = (title.ends_with("Icon Properties") && !matches!(kind.as_str(), "Expandable" | "TextField")) || title == "Start Button Icon";
+    let galley = if grey {
+        ui.painter().text(rect.left_center(), Align2::LEFT_CENTER, title, crate::setup_kit::semibold(SECTION_TITLE), MUTED)
+    } else {
+        ui.painter().text(rect.left_center(), Align2::LEFT_CENTER, title, FontId::new(SECTION_TITLE, crate::render::bold_family()), TEXT)
+    };
+    // Expandable Properties doesn't fold (widgets/flutterflow/15-expandable/03: no chevron).
+    // Nor do the Divider's, the VerticalDivider's and the Spacer's (widgets/flutterflow/09-spacer, 10-divider, 11-…).
+    // Nor do Blur Properties and Transform Properties (widgets/flutterflow/42-blur, 46-transform).
+    // Nor Conditional Builder Properties (59-conditionalbuilder/02).
+    if matches!(title, "Expandable Properties" | "Divider Properties" | "VerticalDivider Properties" | "Spacer Properties" | "Blur Properties" | "Transform Properties" | "Conditional Builder Properties") { return (response, rect, galley.width()); }
     let chevron = if open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT };
     // The chevron lights up while the head is hovered (03-column/66-hover-value-key).
     ui.painter().text(rect.right_center() - vec2(8.0, 0.0), Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), if response.hovered() { TEXT } else { MUTED });
@@ -532,6 +559,26 @@ pub(crate) fn section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl
         if name == "AudioPlayer Properties" { ui.data_mut(|d| d.insert_temp(egui::Id::new("sub_section_first"), true)); }
         add(ui);
         ui.data_mut(|d| d.remove::<bool>(egui::Id::new("sub_section_first")));
+        // The audio player's sections end the panel (36-audioplayer/07-panneau-bas: no rule under them).
+        if name == "AudioPlayer Properties" { return; }
+        // The Chart's rows end without a rule (53-chart/03: Chart Properties under Add Data); the Markdown's and the
+        // Tooltip's with the sections' rule, the next title's cap 21 under it (61-markdown/02, 58-tooltip/06).
+        if name == "Chart Properties" { ui.add_space(14.0); return; }
+        if matches!(name, "Markdown Properties" | "Tooltip Properties") {
+            ui.add_space(4.0);
+            let spacing = ui.spacing().item_spacing.y;
+            ui.spacing_mut().item_spacing.y = 0.0;
+            section_rule(ui);
+            ui.spacing_mut().item_spacing.y = spacing;
+            return;
+        }
+        // RichText's and ToggleIcon's rule is the sections' (24-richtext/05, 35-toggleicon/04: #21252A at 622).
+        if matches!(name, "RichText Properties" | "ToggleIcon Properties") {
+            ui.add_space(5.0);
+            section_rule(ui);
+            if name == "RichText Properties" { ui.add_space(-4.0); }
+            return;
+        }
         ui.add_space(2.0);
         ui.separator();
         return;
@@ -546,7 +593,12 @@ pub(crate) fn section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl
     // rows, 6 above them and 11 under them. The item spacing is the caller's again after the section.
     let saved = ui.spacing().item_spacing.y;
     ui.spacing_mut().item_spacing.y = 0.0;
-    ui.add_space(14.0);
+    // Expandable Properties' head, without its chevron, sits 8 higher (widgets/flutterflow/15-expandable/02).
+    // A chart's axis sections sit 3 lower (53-chart/05: their titles 57 apart), a Draggable's Child When Dragging and
+    // Feedback 5 (62-draggable/02).
+    let panel_kind: String = ui.data(|d| d.get_temp(egui::Id::new("right_panel_kind"))).unwrap_or_default();
+    let lower = match (panel_kind.as_str(), title) { ("Chart", "X Axis Properties" | "Y Axis Properties") => 3.0, ("Draggable", "Child When Dragging" | "Feedback") => 5.0, _ => 0.0 };
+    ui.add_space(if title == "Expandable Properties" { 6.0 } else { 14.0 + lower });
     let id = ui.make_persistent_id(("sec", title));
     // Canvas Settings › Keep Common Properties Collapsed (0x1e70fac): Visibility, Padding and
     // Alignment start folded.
@@ -554,15 +606,15 @@ pub(crate) fn section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl
     // "Additional Flutter Properties" and "Value Key" start folded on the live captures.
     // "Additional Properties" opens with the TextField's settings showing (right/strips/textfield).
     // "Platform" too (right/live/switchlisttile-0: folded under Opacity).
-    let folded = (matches!(title, "Additional Flutter Properties" | "Value Key" | "Empty List Widget" | "Platform") || labels == "prefix icon") && q.is_empty();
+    let folded = (matches!(title, "Additional Flutter Properties" | "Value Key" | "Empty List Widget" | "Platform") || labels == "prefix icon" || labels.starts_with("folded ")) && q.is_empty();
     let mut open = ui.data(|d| d.get_temp::<bool>(id).unwrap_or(!folded && !(keep_collapsed && matches!(title, "Visibility" | "Padding" | "Alignment"))));
     let (resp, r, title_width) = section_head(ui, title, open);
     // The body puts the options' ⚙ beside this title (options_from_variable), or another ⚙
     // (title_variable_button).
-    if title == "Define Options" { ui.data_mut(|d| d.insert_temp(egui::Id::new("define_options_head"), (r, title_width))); }
+    if matches!(title, "Define Options" | "Define Options Values") { ui.data_mut(|d| d.insert_temp(egui::Id::new("define_options_head"), (r, title_width))); }
     ui.data_mut(|d| d.insert_temp(egui::Id::new("section_head"), (r, title_width)));
     let kind: String = ui.data(|d| d.get_temp(egui::Id::new("right_panel_kind"))).unwrap_or_default();
-    if resp.clicked() { open = !open; ui.data_mut(|d| d.insert_temp(id, open)); }
+    if resp.clicked() && title != "Expandable Properties" { open = !open; ui.data_mut(|d| d.insert_temp(id, open)); }
     if open || !q.is_empty() {
         let top = ui.cursor().top();
         ui.add_space(6.0);
@@ -576,15 +628,24 @@ pub(crate) fn section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl
             ui.add_space(5.0);
         }
     } else {
-        ui.add_space(15.0);
+        // Folded: the rule 31 under the title's cap, two folded titles 53 apart (54-muxbroadcast/05); a Draggable's
+        // Child When Dragging 7 more (62-draggable/02).
+        ui.add_space(if (panel_kind.as_str(), title) == ("Draggable", "Child When Dragging") { 21.0 } else { 14.0 });
     }
     // ⓘ after the title while the pointer is anywhere in the section (03-column/56…59: « Padding ⓘ »).
     if let Some(info) = section_info(&kind, title) {
         let area = egui::Rect::from_min_max(r.min, egui::pos2(r.right(), ui.cursor().top()));
-        let hovered = ui.rect_contains_pointer(area);
+        // Not while a searchable list covers the panel (widgets/flutterflow/07-listview/11, 08-gridview/07).
+        let hovered = ui.rect_contains_pointer(area) && !crate::column_props::search_dropdown_open(ui.ctx());
         title_info(ui, r, hovered, title_width, info);
     }
-    if title != "Additional Flutter Properties" { section_rule(ui); }
+    // The last section of a panel without Additional Flutter Properties has no rule either (widgets/flutterflow/
+    // 20-swipeablestack/04, 21-datatable/06).
+    // Nor after Video Player, YouTube Player, WebView and Calendar (32-videoplayer/04, 33-youtubeplayer/03, 37-webview/03,
+    // 34-calendar/05).
+    let last = matches!((kind.as_str(), title), ("SwipeableStack", "SwipeableStack Properties") | ("PaginatedDataTable", "Style Properties")
+        | ("VideoPlayer", "Video Player") | ("YoutubePlayer", "YouTube Player") | ("WebView", "WebView") | ("Calendar", "Calendar"));
+    if title != "Additional Flutter Properties" && !last { section_rule(ui); }
     ui.spacing_mut().item_spacing.y = saved;
 }
 
@@ -1859,6 +1920,8 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     let Some(n) = app.selected_node_mut() else { return };
     // Sections read the kind for their ⓘ descriptions (section_info).
     ui.data_mut(|d| d.insert_temp(egui::Id::new("right_panel_kind"), n.kind.label().to_string()));
+    // A ListView's panel undoes what would crash it in a Column (crate::layout_props::list_view).
+    ui.data_mut(|d| d.insert_temp(egui::Id::new("right_panel_parent"), parent_kind.map(|k| k.label().to_string()).unwrap_or_default()));
     crate::theme_widgets::selector(ui, &theme.widgets, n);
     let id = n.id;
     let k = n.kind;
@@ -1933,52 +1996,58 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     // round13/platform: "Platform › Platform Type" (Adaptive or Android) of the adaptive widgets.
     if matches!(k, Kind::Switch | Kind::SwitchListTile | Kind::Slider) {
         section(ui, &q, "Platform", "platform type adaptive android", |ui| {
-            ui.label(RichText::new("Platform Type").color(MUTED).size(12.5));
+            // Platform Type and its list (73-switch/06), at the original's pixel (crate::form_kit).
             let f = p.form_mut();
-            dropdown(ui, if f.platform_android { "Android" } else { "Adaptive" }, |ui| {
-                for (android, label) in [(false, "Adaptive"), (true, "Android")] {
-                    if ui.selectable_label(f.platform_android == android, label).clicked() { f.platform_android = android; ui.close(); }
-                }
+            crate::form_kit::body(ui, crate::form_kit::FIRST + crate::form_kit::UNDER + crate::form_kit::FIELD + crate::form_kit::END_FIELD, |ui, x, w, top| {
+                let ink = top + crate::form_kit::FIRST;
+                crate::form_kit::label(ui, x, ink, "Platform Type");
+                let current = usize::from(f.platform_android);
+                if let Some(i) = crate::form_kit::select(ui, crate::form_kit::field(x, ink, w), egui::Id::new(("platform-type", id)), ["Adaptive", "Android"][current], &["Adaptive", "Android"], Some(current), 2) { f.platform_android = i == 1; }
             });
         });
     }
     let bare_layout = matches!(k, Kind::Divider | Kind::VerticalDivider | Kind::Spacer);
     if !bare_layout && matches!(parent_kind, Some(Kind::Row) | Some(Kind::Column) | Some(Kind::Flex)) && k != Kind::Spacer && matches_query(&q, "Expansion flex expanded flexible") {
-        // "Expansion ⓘ  [Flex]  [fold | unfold | move]" (right/hover/exp-*, i-exp).
+        // "Expansion ⓘ  [Flex]  [fold | unfold | move]" (right/hover/exp-*, i-exp). widgets/flutterflow/23-text/01-ajout:
+        // a row 32 high 10 under the previous rule and 10 above its own; the bar of 94 (#23282E, its cells 28 × 26
+        // three in, the chosen one #16181B) at the content's end, the Flex box 56 wide 9 before it.
         let vertical = parent_kind != Some(Kind::Row);
         let axis = if vertical { "vertical" } else { "horizontal" };
-        ui.add_space(4.0);
-        let row = ui.horizontal(|ui| {
-            let title = ui.label(RichText::new("Expansion").font(FontId::new(13.5, crate::render::bold_family())).color(TEXT));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                egui::Frame::new().fill(PANEL2).corner_radius(7).inner_margin(egui::Margin::same(2)).show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.x = 2.0;
-                    let mode = if p.flex == 0 { 0 } else if p.flexible { 1 } else { 2 };
-                    // Lucide fold / unfold / move, vertical in a Column and horizontal in a Row.
-                    let glyphs = if vertical { ['\u{e43c}', '\u{e43e}', '\u{e1c7}'] } else { ['\u{e43b}', '\u{e43d}', '\u{e1c6}'] };
-                    let tips = [format!("Default: don't fill the {axis} axis"), format!("Flexible: take up to the available {axis} space"), format!("Expanded: fill the {axis} space")];
-                    for i in (0..3).rev() {
-                        let (r, resp) = ui.allocate_exact_size(vec2(28.0, 26.0), Sense::click());
-                        if mode == i { ui.painter().rect_filled(r, 5, Color32::from_rgb(0x14, 0x15, 0x18)); }
-                        ui.painter().text(r.center(), Align2::CENTER_CENTER, glyphs[i].to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), if mode == i { TEXT } else { MUTED });
-                        if resp.on_hover_text(&tips[i]).clicked() {
-                            match i { 0 => { p.flex = 0; p.flexible = false; } 1 => { p.flex = p.flex.max(1); p.flexible = true; } _ => { p.flex = p.flex.max(1); p.flexible = false; } }
-                        }
-                    }
-                });
-                // "Flex" stays a hint while the widget doesn't flex.
-                let key = ui.make_persistent_id(("expansion-flex", id));
-                let mut text: String = ui.data(|d| d.get_temp(key)).unwrap_or_else(|| if p.flex > 1 { p.flex.to_string() } else { String::new() });
-                let response = ui.add_enabled(p.flex > 0, egui::TextEdit::singleline(&mut text).hint_text("Flex").desired_width(40.0).vertical_align(egui::Align::Center).min_size(vec2(54.0, 30.0)));
-                let response = if p.flex > 0 { response } else { response.on_disabled_hover_text("Disabled.\nOnly applicable when Expansion is set to Flexible or Expanded.") };
-                if response.changed() { if let Ok(v) = text.trim().parse::<u32>() { if (1..=99).contains(&v) { p.flex = v as _; } } }
-                if response.has_focus() { ui.data_mut(|d| d.insert_temp(key, text)); } else { ui.data_mut(|d| d.remove::<String>(key)); }
-            });
-            title
-        });
-        let title = row.inner;
-        title_info(ui, row.response.rect, ui.rect_contains_pointer(row.response.rect), title.rect.width(), "If multiple widgets inside a Row/Column are Expanded, the \"Flex\" dictates the amount of space each widget takes up.\nFor example, if widget A has Flex = 1 and widget B has Flex = 2, then A will be given 1/3 of the available space, and B will be given 2/3 of it.");
-        ui.separator();
+        let saved_spacing = ui.spacing().item_spacing.y;
+        ui.spacing_mut().item_spacing.y = 0.0;
+        ui.add_space(11.0);
+        let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
+        let title = ui.painter().text(egui::pos2(row.left(), row.center().y), Align2::LEFT_CENTER, "Expansion", FontId::new(SECTION_TITLE, crate::render::bold_family()), TEXT);
+        let bar = egui::Rect::from_min_size(egui::pos2(row.right() - 94.0, row.top()), vec2(94.0, 32.0));
+        ui.painter().rect_filled(bar, 8, Color32::from_rgb(0x23, 0x28, 0x2E));
+        let mode = if p.flex == 0 { 0 } else if p.flexible { 1 } else { 2 };
+        // Lucide fold / unfold / move, vertical in a Column and horizontal in a Row.
+        let glyphs = if vertical { ['\u{e43c}', '\u{e43e}', '\u{e1c7}'] } else { ['\u{e43b}', '\u{e43d}', '\u{e1c6}'] };
+        let tips = [format!("Default: don't fill the {axis} axis"), format!("Flexible: take up to the available {axis} space"), format!("Expanded: fill the {axis} space")];
+        for i in 0..3 {
+            let cell = egui::Rect::from_min_size(egui::pos2(bar.left() + 3.0 + 29.0 * i as f32, bar.top() + 3.0), vec2(28.0, 26.0));
+            let resp = ui.interact(cell, ui.make_persistent_id(("expansion-mode", id, i)), Sense::click());
+            if mode == i { ui.painter().rect_filled(cell, 6, Color32::from_rgb(0x16, 0x18, 0x1B)); }
+            ui.painter().text(cell.center(), Align2::CENTER_CENTER, glyphs[i].to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), if mode == i || resp.hovered() { TEXT } else { MUTED });
+            if resp.on_hover_text(&tips[i]).clicked() {
+                match i { 0 => { p.flex = 0; p.flexible = false; } 1 => { p.flex = p.flex.max(1); p.flexible = true; } _ => { p.flex = p.flex.max(1); p.flexible = false; } }
+            }
+        }
+        // "Flex" stays a hint while the widget doesn't flex (its box dimmer, inert).
+        let flex_box = egui::Rect::from_min_size(egui::pos2(bar.left() - 64.0, row.top()), vec2(56.0, 32.0));
+        ui.painter().rect_stroke(flex_box, 8, Stroke::new(1.0, if p.flex > 0 { Color32::from_rgb(0x2E, 0x33, 0x3A) } else { Color32::from_rgb(0x1E, 0x22, 0x26) }), StrokeKind::Inside);
+        let key = ui.make_persistent_id(("expansion-flex", id));
+        let mut text: String = ui.data(|d| d.get_temp(key)).unwrap_or_else(|| if p.flex > 1 { p.flex.to_string() } else { String::new() });
+        let inner = egui::Rect::from_min_max(egui::pos2(flex_box.left() + 10.0, flex_box.top() + 1.0), egui::pos2(flex_box.right() - 4.0, flex_box.bottom() - 1.0));
+        let response = ui.put(inner, egui::TextEdit::singleline(&mut text).frame(false).interactive(p.flex > 0).font(FontId::proportional(13.0)).text_color(TEXT).margin(egui::Margin::ZERO)
+            .vertical_align(egui::Align::Center).hint_text(RichText::new("Flex").size(13.0).color(MUTED)));
+        let response = if p.flex > 0 { response } else { response.on_hover_text("Disabled.\nOnly applicable when Expansion is set to Flexible or Expanded.") };
+        if response.changed() { if let Ok(v) = text.trim().parse::<u32>() { if (1..=99).contains(&v) { p.flex = v as _; } } }
+        if response.has_focus() { ui.data_mut(|d| d.insert_temp(key, text)); } else { ui.data_mut(|d| d.remove::<String>(key)); }
+        title_info(ui, row, ui.rect_contains_pointer(row), title.width(), "If multiple widgets inside a Row/Column are Expanded, the \"Flex\" dictates the amount of space each widget takes up.\nFor example, if widget A has Flex = 1 and widget B has Flex = 2, then A will be given 1/3 of the available space, and B will be given 2/3 of it.");
+        ui.add_space(10.0);
+        section_rule(ui);
+        ui.spacing_mut().item_spacing.y = saved_spacing;
     }
     if !bare_layout {
     section(ui, &q, "Padding", "padding spacing", |ui| {
@@ -2015,8 +2084,9 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     let p = &mut n.props;
     let k = n.kind;
 
-    // ListView: its Empty List Widget section first (crate::widgets::list_view::EMPTY).
-    if k == Kind::ListView {
+    // ListView: its Empty List Widget section first (crate::widgets::list_view::EMPTY), once its children are generated
+    // (a new list has none: widgets/flutterflow/07-listview).
+    if k == Kind::ListView && n.inspector.dynamic.is_some() {
         let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
             custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
             media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
@@ -2036,7 +2106,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     }
     // RichText, Markdown and Chart rows follow Value Key without a title (right/strips).
     // The audio player's sections start right after Value Key (right/live/audioplayer-0: "Audio Options").
-    let title = if matches!(k, Kind::RichText | Kind::Markdown | Kind::Chart | Kind::ToggleIcon | Kind::AudioPlayer) { format!("\0{} Properties", k.label()) } else if let Some(t) = crate::widget_specs::title(k) { t.to_string() } else if matches!(k, Kind::ChoiceChips | Kind::DropDown | Kind::RadioButton | Kind::CheckboxGroup) { "Define Options".to_string() } else if k == Kind::GridView { "GridView Properties".to_string() } else if k == Kind::Tooltip { "Tooltip Properties".to_string() } else if k == Kind::RatingBar { "Rating Bar Properties".to_string() } else if k == Kind::CountController { "Count Controller Properties".to_string() } else if k == Kind::CheckboxListTile { "Checkbox List Tile Properties".to_string() } else if k == Kind::SwitchListTile { "Switch List Tile Properties".to_string() } else if matches!(k, Kind::ListTile | Kind::SlidableListTile) { "Style Properties".to_string() } else if k == Kind::IconButton { "Button Default Style".to_string() } else if k == Kind::ProgressBar { "Progress Bar Properties".to_string() } else if k == Kind::Image || k == Kind::CircleImage { "Image".to_string() } else if k == Kind::Signature { "Signature".to_string() } else if k == Kind::Button { "Button Text".to_string() } else if k == Kind::TextField { "Text Field Properties".to_string() } else if k == Kind::PageView { "Page View Properties".to_string() } else if matches!(k, Kind::RichText | Kind::Markdown | Kind::Chart) { format!("\0{} Properties", k.label()) } else if k == Kind::ConditionalBuilder { "Conditional Builder Properties".to_string() } else if k == Kind::AspectRatio { "Aspect Ratio".to_string() } else if k == Kind::Timer { "Timer".to_string() } else { format!("{} Properties", k.label()) };
+    let title = if matches!(k, Kind::RichText | Kind::Markdown | Kind::Chart | Kind::ToggleIcon | Kind::AudioPlayer | Kind::Tooltip | Kind::Form | Kind::CreditCardForm) { format!("\0{} Properties", k.label()) } else if let Some(t) = crate::widget_specs::title(k) { t.to_string() } else if k == Kind::DropDown && p.spec.get("option_labels").is_some_and(|v| v == "true") { "Define Options Values".to_string() } else if matches!(k, Kind::ChoiceChips | Kind::DropDown | Kind::RadioButton | Kind::CheckboxGroup) { "Define Options".to_string() } else if k == Kind::GridView { "GridView Properties".to_string() } else if k == Kind::Tooltip { "Tooltip Properties".to_string() } else if k == Kind::RatingBar { "Rating Bar Properties".to_string() } else if k == Kind::CountController { "Count Controller Properties".to_string() } else if k == Kind::CheckboxListTile { "Checkbox List Tile Properties".to_string() } else if k == Kind::SwitchListTile { "Switch List Tile Properties".to_string() } else if matches!(k, Kind::ListTile | Kind::SlidableListTile) { "Style Properties".to_string() } else if k == Kind::IconButton { "Button Default Style".to_string() } else if k == Kind::ProgressBar { "Progress Bar Properties".to_string() } else if k == Kind::Image || k == Kind::CircleImage { "Image".to_string() } else if k == Kind::Signature { "Signature".to_string() } else if k == Kind::Button { "Button Text".to_string() } else if k == Kind::TextField { "Text Field Properties".to_string() } else if k == Kind::PageView { "Page View Properties".to_string() } else if matches!(k, Kind::RichText | Kind::Markdown | Kind::Chart) { format!("\0{} Properties", k.label()) } else if k == Kind::ConditionalBuilder { "Conditional Builder Properties".to_string() } else if k == Kind::AspectRatio { "Aspect Ratio".to_string() } else if k == Kind::Timer { "Timer".to_string() } else { format!("{} Properties", k.label()) };
     // A custom widget's section holds its size and parameters (« Custom Widget Properties », 05-…-camerarecord).
     let words = if k == Kind::CustomWidget { "width height size enforce parameters callbacks text style color icon value options" } else { "text style color icon value options" };
     if !matches!(k, Kind::TabBar | Kind::PaginatedDataTable) { section(ui, &q, &title, words, |ui| match k {
@@ -2103,10 +2173,20 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     // settings sit in their own sections.
     // Nor do Image, CircleImage, GridView and Stack (right/strips).
     if !matches!(k, Kind::Row | Kind::Column | Kind::Flex | Kind::ListView | Kind::Text | Kind::Image | Kind::CircleImage | Kind::GridView | Kind::Stack) && matches_query(&q,"Additional Properties keyboard input scroll axis overflow") {crate::inspector::advanced_ui(ui,&q,n,&binding_choices);}
-    if matches_query(&q, "Additional Flutter Properties") { crate::inspector::additional_ui(ui, &q, n); }
+    // StaticMap, GoogleMap, AdBanner, MediaDisplay and PdfViewer have none (38-staticmap, 39-googlemap, 40-adbanner,
+    // 47-mediadisplay, 49-pdfviewer: their last section ends the panel).
+    let no_flutter_properties = matches!(n.kind, Kind::StaticMap | Kind::GoogleMap | Kind::AdBanner | Kind::MediaDisplay | Kind::PdfViewer | Kind::Button | Kind::IconButton | Kind::VideoPlayer | Kind::YoutubePlayer | Kind::WebView | Kind::AudioPlayer);
+    if !no_flutter_properties && matches_query(&q, "Additional Flutter Properties") { crate::inspector::additional_ui(ui, &q, n); }
+    // The Button's panel ends 12 lower (28-button/06-panneau-bas: scrolled to its end, Icon Padding ends at 664).
+    if n.kind == Kind::Button && q.is_empty() { ui.add_space(12.0); }
     if let Some(source) = imported_image { if !app.project.assets.contains(&source) { app.project.assets.push(source); } }
     if let Some(error) = image_error { app.toast(error); }
-    if layout_undone { app.toast("Change undone\nThat change would have crashed the layout, so it was undone."); }
+    // The change undone: the warning with the widget that couldn't be rendered and « Layout docs », the page selected
+    // (widgets/flutterflow/07-listview/05, 14).
+    if layout_undone {
+        app.toast(format!("{}\n{}\n\n{} could not be rendered.", crate::app::UNDONE_TITLE, crate::app::UNDONE_BODY, k.label()));
+        app.selected = None;
+    }
     if let Some((id, trigger)) = open_custom_flow {
         app.flow_editor = Some(crate::actions::FlowEditor::new(crate::actions::FlowTarget::Widget(id), trigger));
         app.right = RightTab::Actions;
@@ -2180,6 +2260,10 @@ pub(crate) fn color_chip(ui: &mut Ui, id: impl std::hash::Hash, c: &mut ColorRef
         ColorRef::Custom([255, 255, 255, 255]) => "White".into(),
         ColorRef::Custom([0, 0, 0, 255]) => "Black".into(),
         ColorRef::Custom([_, _, _, 0]) => "Transparent".into(),
+        // Not opaque: its alpha first (widgets/flutterflow/02-container/14-box-shadow-on: « #33000000 »).
+        ColorRef::Custom([r, g, b, a]) if *a != 255 => format!("#{a:02X}{r:02X}{g:02X}{b:02X}"),
+        // In lower case where the original writes it so (a shader's colours: 44-shaderwrapper, 45-shaderfill).
+        ColorRef::Custom(v) if ui.data(|d| d.get_temp::<bool>(egui::Id::new("color_chip_lower"))).unwrap_or(false) => format!("#{:02x}{:02x}{:02x}", v[0], v[1], v[2]),
         ColorRef::Custom(v) => format!("#{:02X}{:02X}{:02X}", v[0], v[1], v[2]),
         // An unset colour reads "Unset" with no × (captures: Icon Color, Border Color…).
         ColorRef::None => "Unset".into(),

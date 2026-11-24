@@ -404,8 +404,8 @@
     "gradient_to": {
       "Theme": "Secondary"
     },
-    "height": 200.0,
-    "height_mode": "Fixed",
+    "height": 100.0,
+    "height_mode": "Auto",
     "hint": "",
     "icon": "star",
     "icon_inline": false,
@@ -535,7 +535,7 @@
     "password_icon_traversal": true,
     "password_toggle": false,
     "pen_stroke_width": 0.0,
-    "radius": 8.0,
+    "radius": 0.0,
     "responsive_visibility": {
       "desktop": true,
       "mobile": true,
@@ -715,6 +715,6 @@
     "visible_if": "",
     "widget_theme": 0,
     "width": 100.0,
-    "width_mode": "Fill"
+    "width_mode": "Auto"
   }
 }

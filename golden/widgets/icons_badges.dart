@@ -52,18 +52,21 @@
                 );
               },
               icon: flag ? Icon(Icons.check_box, color: context.appColors.primary, size: 24.0) : Icon(Icons.check_box_outline_blank, color: context.appColors.secondaryText, size: 24.0),
+              style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
             ),
             IconButton(
               onPressed: () async {
                 safeSetState(() { _values['9005'] = !(_values['9005'] as bool? ?? true); });
               },
               icon: (_values['9005'] as bool? ?? true) ? Icon(Icons.star, color: context.appColors.primary, size: 30.0) : Icon(Icons.star_border, color: context.appColors.secondaryText, size: 30.0),
+              style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
             ),
             IconButton(
               onPressed: () async {
                 safeSetState(() { _values['9006'] = !(_values['9006'] as bool? ?? false); });
               },
               icon: (_values['9006'] as bool? ?? false) ? Icon(Icons.check_box, color: context.appColors.primary, size: 24.0) : Icon(Icons.check_box_outline_blank, color: tint, size: (value).toDouble()),
+              style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
             ),
             badges.Badge(
               badgeContent: Text((value).toString(), style: context.appTextStyles.bodySmall.override(color: Color(0xFFFFFFFF), fontSize: 11.0)),

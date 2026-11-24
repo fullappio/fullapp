@@ -123,6 +123,9 @@ pub fn type_glyph(ty: VarType, list: bool) -> char {
         VarType::Integer => '\u{e0ef}', VarType::Double => '\u{e132}', VarType::Boolean => '\u{e18b}', VarType::String => '\u{e198}',
         VarType::ImagePath => '\u{e0f6}', VarType::VideoPath => '\u{e1a5}', VarType::AudioPath => '\u{e55a}', VarType::Color => '\u{e1dd}',
         VarType::Json | VarType::DataType => '\u{e36a}', VarType::DateTime => '\u{e24e}', VarType::LatLng => '\u{e111}',
+        // 62-draggable/06: the database, calendar-range, map-pin, database-list and file-up icons.
+        VarType::DocumentReference | VarType::Document => '\u{e0ad}', VarType::TimestampRange => '\u{e2bd}',
+        VarType::GooglePlace => '\u{e468}', VarType::SqliteRow => '\u{e58a}', VarType::UploadedFile => '\u{e32a}',
         VarType::Action => crate::app::LUCIDE_ZAP,
         _ => '\u{e36a}',
     }
@@ -368,9 +371,11 @@ pub fn condition_box(ui: &mut egui::Ui, id: u64, key: &str, bindings: &mut Bindi
     ui.painter().rect(rect, 8, egui::Color32::TRANSPARENT, egui::Stroke::new(1.0, edge), egui::StrokeKind::Inside);
     let (text, color) = match &bound {
         Some(b) => (format!("{} · {}", b.source.label(), b.name), crate::app::ACCENT_HI),
-        None => ("Unset".to_string(), egui::Color32::from_rgb(0xE5, 0x48, 0x4D)),
+        None => ("Unset".to_string(), crate::right::UNSET_RED),
     };
-    ui.painter().text(rect.left_center() + egui::vec2(10.0, 0.0), egui::Align2::LEFT_CENTER, &text, egui::FontId::proportional(13.5), color);
+    // « Unset » as the original's: #CB4D3B, 13, 12 in (28-button/07, 29-iconbutton/06); a variable's name as before.
+    let (dx, size) = if bound.is_some() { (10.0, 13.5) } else { (12.0, 13.0) };
+    ui.painter().text(rect.left_center() + egui::vec2(dx, 0.0), egui::Align2::LEFT_CENTER, &text, egui::FontId::proportional(size), color);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("Disabled condition: {text}")));
     if bound.is_some() {
         let x = egui::Rect::from_center_size(rect.right_center() - egui::vec2(16.0, 0.0), egui::vec2(20.0, 20.0));
@@ -436,13 +441,19 @@ pub fn variable_button_at(ui: &mut egui::Ui, rect: egui::Rect, label: &str, id: 
         egui::FontId::new(15.0, egui::FontFamily::Name("flutterflow-icons".into())), orange);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("Set from Variable: {label}")));
     // No tooltip on ⚙: the original shows none (04-appbar/10-hover-variable-couleur).
-    let response = response;
+    variable_popup(ui, &response, id, key, expected, bindings, choices);
+}
+
+/// The « Set Variable » dialog of a ⚙, opened by a click on `response` (a box standing for the ⚙: Marker Documents).
+#[allow(clippy::too_many_arguments)]
+pub fn variable_popup(ui: &mut egui::Ui, response: &egui::Response, id: u64, key: &'static str, expected: VarType, bindings: &mut Bindings, choices: &[Choice]) {
     let popup_frame = egui::Frame::popup(ui.style()).inner_margin(12).corner_radius(12);
     // Beside the panel, to its left (orig/06-animations/18).
     let gap = (response.rect.left() - ui.clip_rect().left() + 6.0).max(4.0);
-    // Its top 67 above the button (orig/06-animations/18: title at 459 for a button at 507).
-    let anchor = response.rect.translate(egui::vec2(0.0, -67.0));
-    egui::Popup::menu(&response).anchor(egui::PopupAnchor::ParentRect(anchor)).frame(popup_frame).align(egui::RectAlign::LEFT_START).gap(gap).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+    // Its top 67 above the button (orig/06-animations/18: title at 459 for a button at 507); 49 above an Uploaded File's
+    // box (25-image/14: the menu's top at 507 for the box at 556).
+    let anchor = response.rect.translate(egui::vec2(0.0, if key == "uploaded_file" { -49.0 } else { -67.0 }));
+    egui::Popup::menu(response).anchor(egui::PopupAnchor::ParentRect(anchor)).frame(popup_frame).align(egui::RectAlign::LEFT_START).gap(gap).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
         if response.clicked() { ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new("variable_search_autofocus"), true)); }
         variable_dialog_body(ui, id, key, popup_frame.total_margin(), |ui| {
             crate::variable_sources::picker(ui, expected, key, bindings, choices, VARIABLE_DIALOG_TITLE);
@@ -760,7 +771,8 @@ mod tests {
     #[test]
     fn palette_uses_original_names_and_categories() {
         assert_eq!(Kind::ConditionalBuilder.label(), "ConditionalBuilder");
-        assert_eq!(Kind::Form.label(), "Form Validation");
+        // The Form's tile reads « Form Validation », the widget « Form » (17-form-validation/01-ajout).
+        assert_eq!((Kind::Form.label(), crate::model::palette_label(Kind::Form)), ("Form", "Form Validation"));
         assert!(!PALETTE.iter().any(|c| matches!(c.name, "Media & Maps" | "Chat & AI")));
         let kinds: std::collections::HashSet<_> = PALETTE.iter().flat_map(|c| c.kinds.iter()).collect();
         assert_eq!(kinds.len(), palette_widget_count(""));

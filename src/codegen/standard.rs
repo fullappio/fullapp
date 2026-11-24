@@ -237,6 +237,8 @@ const WIDGET_FILES: &[&[&str]] = &[
     &["tooltip_on_focus"],
     &["pdf_viewer"],
     &["chat"],
+    &["genui_chat"],
+    &["mux_broadcast"],
     &["ad_banner", "ad_mob_supported", "ad_mob_initialize"],
     &["google_map", "move_google_map", "google_map_controllers"],
     // In the standard style the button's options are only the Place Picker's (crate::widgets::support).

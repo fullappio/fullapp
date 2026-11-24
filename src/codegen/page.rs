@@ -55,6 +55,12 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
         g.node(node, 5);
         g.out.split_off(start).trim().trim_end_matches(',').to_string()
     });
+    // The FAB's Icon, written by the same Gen (crate::page_elements).
+    let fab_child = page.fab.as_ref().and(page.fab_options.child.as_ref()).map(|node| {
+        let start = g.out.len();
+        g.node(node, 5);
+        g.out.split_off(start).trim().trim_end_matches(',').to_string()
+    });
     let mut t = String::new();
     t.push_str(&n.support_imports());
     t.push_str("import '/app_state.dart';\n");
@@ -199,9 +205,13 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
         t.push_str(&code);
         sliver_bar = sliver;
     }
-    for (on, field) in [(page.drawer, "drawer"), (page.end_drawer, "endDrawer")] {
+    for (on, field, options) in [(page.drawer, "drawer", &page.drawer_options), (page.end_drawer, "endDrawer", &page.end_drawer_options)] {
         if on {
-            t.push_str(&format!("        {field}: Drawer(child: ListView(children: [\n"));
+            // Its Elevation and Width (crate::page_elements::drawer_args); its content the app's pages.
+            let args: String = crate::page_elements::drawer_args(options).into_iter().map(|a| format!("{a}, ")).collect();
+            let opacity = options.opacity.value.value.parse::<f64>().unwrap_or(1.0);
+            if (opacity - 1.0).abs() > f64::EPSILON { t.push_str(&format!("        {field}: Opacity(opacity: {}, child: Drawer({args}child: ListView(children: [\n", crate::shaders::dart_double(opacity))); }
+            else { t.push_str(&format!("        {field}: Drawer({args}child: ListView(children: [\n")); }
             for other in &project.pages {
                 t.push_str(&format!(
                     "          ListTile(title: Text({}), onTap: () => context.pushNamed({}.routeName)),\n",
@@ -209,11 +219,13 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
                     n.page_class(&other.name)
                 ));
             }
-            t.push_str("        ])),\n");
+            let opacity = options.opacity.value.value.parse::<f64>().unwrap_or(1.0);
+            t.push_str(if (opacity - 1.0).abs() > f64::EPSILON { "        ]))),\n" } else { "        ])),\n" });
         }
     }
-    if let Some(icon) = &page.fab {
-        t.push_str(&format!("        floatingActionButton: FloatingActionButton(onPressed: () {{}}, backgroundColor: {}, child: Icon(Icons.{icon})),\n", theme_color("primary")));
+    let fab_icon = |_: &Node| fab_child.clone().unwrap_or_default();
+    if let Some(code) = crate::page_elements::fab_code(page, &fab_icon, &|c: &ColorRef| color(c)) {
+        t.push_str(&format!("        floatingActionButton: {code},\n"));
     }
     // Original ScaffoldCodeGen.generateBodyCode 0x46facc: an independent mask
     // takes precedence over the uniform flag, including an all-false mask.

@@ -325,7 +325,7 @@ pub fn setup(name: &str, app: &mut FlowApp, ctx: &egui::Context) {
                     "googlemap" => { set("map_style", "Night"); set("markers", "Single"); set("marker_color", "Green"); set("traffic", "true"); set("user_location", "true"); set("zoom", "16"); }
                     "staticmap" => { set("style", "Dark"); set("rotation", "30"); set("tilt", "40"); set("marker_color", "#e53935ff"); set("radius", "16"); }
                     "videoplayer" => { set("aspect", "1.6"); set("speed", "true"); }
-                    "mediadisplay" => { set("view", "Video"); set("radius", "20"); set("speed", "true"); }
+                    "mediadisplay" => { set("view", "Video Player"); set("radius", "20"); set("speed", "true"); }
                     "swipeablestack" => { set("count", "3"); set("scale", "0.9"); set("offset_x", "20"); set("offset_y", "24"); }
                     "webview" => { set("html_on", "true"); set("html", "<h1>Hello</h1><p>Some <b>HTML</b> shown as text.</p>"); }
                     "pdfviewer" => { set("horizontal", "true"); }

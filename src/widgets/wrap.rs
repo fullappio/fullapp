@@ -1,11 +1,13 @@
 //! Wrap in the widget registry (PLAN_MIGRATION.md, phase 4, family 1): children in runs, its code holding theirs
 //! (crate::dart::Child::Lines).
 
-use super::panel::{Cell, Editor, Row};
+use super::panel::{Editor, PanelCtx, Row};
+use super::strip::{Strip, HALF};
 use super::{choice_from, choice_value, from, PropSpec, PropType, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
 use crate::model::{Kind, Node, VarType};
+use egui::Ui;
 use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -28,7 +30,8 @@ const DIRECTIONS: &[(&str, &str)] = &[("Horizontal", "horizontal"), ("Vertical",
 const ALIGNMENTS: &[(&str, &str)] = &[("Start", "start"), ("End", "end"), ("Center", "center"), ("Space Between", "spaceBetween"), ("Space Around", "spaceAround"), ("Space Evenly", "spaceEvenly")];
 const CROSS: &[(&str, &str)] = &[("Start", "start"), ("End", "end"), ("Center", "center")];
 const VERTICAL_DIRECTIONS: &[(&str, &str)] = &[("Down", "down"), ("Up", "up")];
-const CLIPS: &[(&str, &str)] = &[("No clip", "none"), ("Hard Edge", "hardEdge"), ("Anti Alias", "antiAlias"), ("Anti Alias With Save Layer", "antiAliasWithSaveLayer")];
+/// The panel offers « Clip content » and « No clip » (16-wrap/10); the other clips are an agent's or an older project's.
+const CLIPS: &[(&str, &str)] = &[("No clip", "none"), ("Clip content", "hardEdge"), ("Hard Edge", "hardEdge"), ("Anti Alias", "antiAlias"), ("Anti Alias With Save Layer", "antiAliasWithSaveLayer")];
 
 const DIRECTION_NAMES: &[&str] = &["horizontal", "vertical"];
 const ALIGNMENT_NAMES: &[&str] = &["start", "end", "center", "spaceBetween", "spaceAround", "spaceEvenly"];
@@ -48,7 +51,7 @@ fn two_from(name: &str, choices: &[(&str, &'static str)], v: serde_json::Value) 
 static PROPS: [PropSpec; 8] = [
     PropSpec { name: "spacing", label: "Spacing", ty: PropType::Number, optional: false, help: "the space between children in a run", binding: Some("spacing"), fields: &["spacing"],
         get: |p| json!(p.spacing()), set: |p, v| { *p.spacing_mut() = from("spacing", v)?; Ok(()) } },
-    PropSpec { name: "runSpacing", label: "Run Spacing", ty: PropType::Number, optional: false, help: "the space between runs", binding: None, fields: &["form.run_spacing"],
+    PropSpec { name: "runSpacing", label: "Run Spacing", ty: PropType::Number, optional: false, help: "the space between runs", binding: Some("run_spacing"), fields: &["form.run_spacing"],
         get: |p| json!(p.form().run_spacing), set: |p, v| { p.form_mut().run_spacing = from("runSpacing", v)?; Ok(()) } },
     PropSpec { name: "direction", label: "Direction", ty: PropType::Choice(DIRECTION_NAMES), optional: false, help: "the axis of the runs", binding: None, fields: &["form.wrap_vertical"],
         get: |p| two(DIRECTIONS, p.form().wrap_vertical), set: |p, v| { p.form_mut().wrap_vertical = two_from("direction", DIRECTIONS, v)?; Ok(()) } },
@@ -64,17 +67,48 @@ static PROPS: [PropSpec; 8] = [
         get: |p| choice_value(CLIPS, &p.form().clip), set: |p, v| { p.form_mut().clip = choice_from("clipBehavior", CLIPS, v)?; Ok(()) } },
 ];
 
-/// The Wrap Properties section (right/wrap): Spacing ⚙ | Run Spacing, Direction, Alignment, Run Alignment, Cross
-/// Axis Alignment, Vertical Direction, Clip Behavior.
-static PANEL: [Row; 7] = [
-    Row::Columns([Cell::bound("Spacing", "spacing", VarType::Double, Editor::Value("spacing", "wrap-spacing")), Cell::new("Run Spacing", Editor::Value("runSpacing", "wrap-run"))]),
-    Row::Labeled("Direction", "", Editor::Choice("direction", DIRECTIONS)),
-    Row::Labeled("Alignment", "", Editor::Choice("alignment", ALIGNMENTS)),
-    Row::Labeled("Run Alignment", "", Editor::Choice("runAlignment", ALIGNMENTS)),
-    Row::Labeled("Cross Axis Alignment", "", Editor::Choice("crossAxisAlignment", CROSS)),
-    Row::Labeled("Vertical Direction", "", Editor::Choice("verticalDirection", VERTICAL_DIRECTIONS)),
-    Row::Labeled("Clip Behavior", "", Editor::Choice("clipBehavior", CLIPS)),
-];
+/// The Wrap Properties section (16-wrap/02…10): Spacing ⚙ | Run Spacing ⚙, then Direction, Alignment, Run Alignment,
+/// Cross Axis Alignment, Vertical Direction and Clip Behavior, each a searchable list in the original's order, their
+/// labels' inks 63 apart.
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(properties))];
+
+/// The lists' options as the original orders them.
+const DIRECTION_LIST: [&str; 2] = ["Vertical", "Horizontal"];
+const ALIGNMENT_LIST: [&str; 6] = ["Start", "Center", "End", "Space Evenly", "Space Around", "Space Between"];
+const CROSS_LIST: [&str; 3] = ["Start", "Center", "End"];
+const VERTICAL_LIST: [&str; 2] = ["Down", "Up"];
+const CLIP_LIST: [&str; 2] = ["Clip content", "No clip"];
+
+fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let p = &mut *ctx.props;
+    let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, 7.0);
+    let right = s.right();
+    s.label(ui, s.x, "Spacing", Some(("spacing", VarType::Double)), "");
+    s.label(ui, right, "Run Spacing", Some(("run_spacing", VarType::Double)), "");
+    let mut spacing = p.spacing();
+    if s.double(ui, s.x, HALF, Some("spacing"), "spacing", &mut spacing) { *p.spacing_mut() = spacing.max(0.0); }
+    let f = p.form_mut();
+    let mut run = f.run_spacing;
+    if s.double(ui, right, HALF, Some("run_spacing"), "run-spacing", &mut run) { f.run_spacing = run.max(0.0); }
+    // Each list: its label, its options, the option shown (a value not listed shows the first).
+    let mut list = |ui: &mut Ui, s: &mut Strip, label: &str, options: &[&str], current: &str| -> Option<usize> {
+        s.ink += 63.0;
+        s.label(ui, s.x, label, None, "");
+        let at = options.iter().position(|o| *o == current).unwrap_or(0);
+        s.select(ui, label, options, at)
+    };
+    if let Some(i) = list(ui, &mut s, "Direction", &DIRECTION_LIST, if f.wrap_vertical { "Vertical" } else { "Horizontal" }) { f.wrap_vertical = i == 0; }
+    let alignment = f.wrap_alignment.clone();
+    if let Some(i) = list(ui, &mut s, "Alignment", &ALIGNMENT_LIST, &alignment) { f.wrap_alignment = ALIGNMENT_LIST[i].into(); }
+    let run_alignment = f.run_alignment.clone();
+    if let Some(i) = list(ui, &mut s, "Run Alignment", &ALIGNMENT_LIST, &run_alignment) { f.run_alignment = ALIGNMENT_LIST[i].into(); }
+    let cross = f.wrap_cross.clone();
+    if let Some(i) = list(ui, &mut s, "Cross Axis Alignment", &CROSS_LIST, &cross) { f.wrap_cross = CROSS_LIST[i].into(); }
+    if let Some(i) = list(ui, &mut s, "Vertical Direction", &VERTICAL_LIST, if f.vertical_up { "Up" } else { "Down" }) { f.vertical_up = i == 1; }
+    let clip = if dart(CLIPS, &f.clip) == "none" { "No clip" } else { "Clip content" };
+    if let Some(i) = list(ui, &mut s, "Clip Behavior", &CLIP_LIST, clip) { f.clip = CLIP_LIST[i].into(); }
+    s.finish(ui, 60.0);
+}
 
 /// The Flutter name the code writes for a stored label: the first choice's when it isn't listed.
 fn dart(choices: &[(&str, &'static str)], label: &str) -> &'static str {
@@ -121,7 +155,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let f = p.form();
     Call::new("Wrap")
         .inline(format!("spacing: {:.1}", g.number(p, "spacing", p.spacing())))
-        .inline(format!("runSpacing: {:.1}", f.run_spacing))
+        .inline(format!("runSpacing: {:.1}", g.number(p, "run_spacing", f.run_spacing)))
         .inline(format!("direction: Axis.{}", DIRECTIONS[usize::from(f.wrap_vertical)].1))
         .inline(format!("alignment: WrapAlignment.{}", dart(ALIGNMENTS, &f.wrap_alignment)))
         .inline(format!("runAlignment: WrapAlignment.{}", dart(ALIGNMENTS, &f.run_alignment)))
@@ -140,10 +174,11 @@ mod tests {
         let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Wrap).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
-        assert_eq!(props["spacing"]["default"], serde_json::json!(8.0));
+        assert_eq!(props["spacing"]["default"], serde_json::json!(0.0));
         assert_eq!(props["spacing"]["bindable"], serde_json::json!("spacing"));
         assert_eq!(props["alignment"]["default"], serde_json::json!("start"));
         assert_eq!(props["clipBehavior"]["default"], serde_json::json!("none"));
+        assert_eq!(props["runSpacing"]["bindable"], serde_json::json!("run_spacing"));
         assert_eq!(props["clipBehavior"]["choices"], serde_json::json!(["none", "hardEdge", "antiAlias", "antiAliasWithSaveLayer"]));
         assert_eq!(props["direction"]["default"], serde_json::json!("horizontal"));
     }

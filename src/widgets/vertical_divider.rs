@@ -1,12 +1,12 @@
 //! VerticalDivider in the widget registry (PLAN_MIGRATION.md, phase 4, family 1); its props and panel rows are
 //! mostly Divider's (crate::widgets::divider).
 
-use super::divider::{styled, COLOR, COLOR_THICKNESS, END_INDENT, INDENT, INDENTS, LINE_STYLE, LINE_STYLE_PROP, THICKNESS, WIDTH};
-use super::panel::{Cell, Editor, Row};
+use super::divider::{styled, COLOR, END_INDENT, INDENT, LINE_STYLE_PROP, THICKNESS, WIDTH};
+use super::panel::{Editor, Row};
 use super::{from, PropSpec, PropType, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
-use crate::model::{Kind, Node, VarType};
+use crate::model::{Kind, Node};
 use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -35,13 +35,9 @@ static PROPS: [PropSpec; 7] = [
     END_INDENT,
 ];
 
-/// The VerticalDivider Properties section (right/divider): as Divider's, with Width (optional) | Height.
-static PANEL: [Row; 4] = [
-    LINE_STYLE,
-    COLOR_THICKNESS,
-    Row::Columns([Cell::new("Width", Editor::OptionalBox("lineWidth", "div-width")), Cell::bound("Height", "height", VarType::Double, Editor::Value("height", "div-height"))]),
-    INDENTS,
-];
+/// The VerticalDivider Properties section (11-verticaldivider): as Divider's, with Width ⚙ | Height ⚙; drawn at the
+/// original's pixels by crate::layout_props::divider.
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(crate::layout_props::divider))];
 
 /// `code()` lowered, with Material's `VerticalDivider.build` (material/divider.dart): SizedBox(height) ›
 /// SizedBox(width: lineWidth ?? 16) › Center › Container(width: thickness, margin: indent / endIndent, left border).
@@ -61,9 +57,13 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = p.form();
     let divider = styled(p, "VerticalDivider", "StyledVerticalDivider", |mut divider| {
-        if let Some(w) = f.line_width { divider = divider.arg("width", format!("{w:.1}")); }
-        if let Some(v) = f.indent { divider = divider.arg("indent", format!("{v:.1}")); }
-        if let Some(v) = f.end_indent { divider = divider.arg("endIndent", format!("{v:.1}")); }
+        // Each from its variable (⚙) when it has one.
+        for (arg, key, value) in [("width", "line_width", f.line_width), ("indent", "indent", f.indent), ("endIndent", "end_indent", f.end_indent)] {
+            match crate::bindings::dart_value(g.project, p, key) {
+                Some(v) => divider = divider.arg(arg, format!("({v}).toDouble()")),
+                None => if let Some(v) = value { divider = divider.arg(arg, format!("{v:.1}")); },
+            }
+        }
         divider.arg("thickness", format!("{:.1}", g.number(p, "border_width", p.border_width()))).arg("color", g.bound_color(p, "color", p.color()))
     });
     Call::new("SizedBox").one_line().arg("height", format!("{:.1}", g.number(p, "height", p.height))).child_inline(divider)

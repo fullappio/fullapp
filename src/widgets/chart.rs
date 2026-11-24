@@ -15,13 +15,12 @@
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::{from, spec_prop, spec_size_prop, spec_value, set_spec_value, PropSpec, PropType, SpecValue, WidgetSpec};
-use crate::app::{BORDER, LUCIDE_CHEVRON_DOWN, LUCIDE_CHEVRON_RIGHT, MUTED};
+use crate::app::MUTED;
 use crate::codegen::{dart_str, style, Gen};
 use crate::dart::Call;
 use crate::model::{Kind, Node, WidgetProps, VarType};
-use crate::right::{lucide_text, spec_cell, spec_ui, sub_section};
 use crate::widget_specs::{h, head, r, F, R};
-use egui::{Color32, FontId, RichText, Sense, Stroke, Ui};
+use egui::{FontId, RichText, Sense, Ui};
 use serde_json::{Map, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -34,9 +33,16 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     description: "A chart (fl_chart): a line chart (one line per series), a bar chart or a pie chart, from typed points or a list variable of \
         numbers, with its line look, size, legend, background, grid, border, tooltip, axis bounds and both axes' names and labels.",
     props: &PROPS,
-    rules: super::no_rules,
+    // 53-chart/02: 1 error while a series has no data source (« Unset »).
+    rules: |_, n| if chart_unsourced(n) { vec![(2, "Widget Configuration: Chart data source is not set.".into())] } else { vec![] },
     panel: &PANEL,
-    sections: &[],
+    sections: &[
+        super::panel::Section::Titled("Chart Properties", "width height legend", &[Row::Editor(Editor::Custom(|ui, ctx| chart_section(ui, ctx, "Chart Properties")))]),
+        super::panel::Section::When(|p| crate::widget_specs::on(p, Kind::Chart, "legend_on"), &[super::panel::Section::Titled("Legend Properties", "legend alignment", &[Row::Editor(Editor::Custom(|ui, ctx| chart_section(ui, ctx, "Legend Properties")))])]),
+        super::panel::Section::Titled("Chart Styling Properties", "background grid border tooltip axis bounds", &[Row::Editor(Editor::Custom(|ui, ctx| chart_section(ui, ctx, "Chart Styling Properties")))]),
+        super::panel::Section::Titled("X Axis Properties", "folded x axis title labels", &[Row::Editor(Editor::Custom(|ui, ctx| chart_section(ui, ctx, "X Axis Properties")))]),
+        super::panel::Section::Titled("Y Axis Properties", "folded y axis title labels", &[Row::Editor(Editor::Custom(|ui, ctx| chart_section(ui, ctx, "Y Axis Properties")))]),
+    ],
     build: Some(build),
 };
 
@@ -63,6 +69,8 @@ pub(crate) static ROWS: &[R] = &[
     r("Prevent overshooting", "overshoot", F::Switch(false)).when("curved"),
     r("Dashed Line", "dashed", F::Switch(false)),
     r("Show Dots", "dots", F::Switch(false)),
+    // 53-chart/16: Dot Size ⚙, half wide and empty, under Show Dots while on.
+    R { cols: 1, ..h("Dot Size", "dot_size", F::Opt) }.when("dots"),
     r("Fill Below Line", "fill_below", F::Switch(true)),
     h("Fill Color", "fill", F::Color("Accent 1")).when("fill_below"),
     head("Chart Properties"),
@@ -72,15 +80,19 @@ pub(crate) static ROWS: &[R] = &[
     h("Background Color", "background", F::Color("Secondary Background")),
     r("Show Grid", "grid", F::Switch(false)),
     r("Show Border", "border", F::Switch(false)),
+    // 53-chart/10: the border's colour and width under Show Border while on.
+    h("Border Color", "border_color", F::Color("Secondary Text")).when("border"), h("Border Width", "border_width", F::Num(1.0)).when("border"),
     // right/strips/chart: off on a new chart.
     r("Enable Tooltip", "tooltip", F::Switch(false)),
+    // 53-chart/11: the tooltip's colour, half wide, while on.
+    R { cols: 1, ..h("Tooltip Background Color", "tooltip_color", F::Color("")) }.when("tooltip"),
     r("Axis Bounds", "", F::Note),
     // right/compare/R-chart: one line of four, Min X | Min Y | Max X | Max Y.
     q("Min X", "min_x", F::Opt), q("Min Y", "min_y", F::Opt), q("Max X", "max_x", F::Opt), q("Max Y", "max_y", F::Opt),
     // right/live/chart-xaxis-open: each axis has a title, Show Labels, Label Interval | Reserved
     // Size and the labels' text look (theme style, size, colour shown here).
     head("X Axis Properties"),
-    r("Title Text Properties", "", F::Note),
+    head("Title Text Properties"),
     r("Text", "x_title", F::Text("")),
     r("Theme Text Style", "x_title_style", F::Style("Body Medium")),
     r("Font Family", "x_title_family", F::Choice(FAMILY_LABELS, "Secondary Family")),
@@ -90,8 +102,9 @@ pub(crate) static ROWS: &[R] = &[
     r("Shadows", "x_title_shadows", F::Shadows),
     r("Text Overflow Replacement", "x_title_overflow", F::Choice(OVERFLOW_LABELS, "Unspecified")),
     r("Show Labels", "x_labels", F::Switch(false)),
-    h("Label Interval", "x_interval", F::Num(10.0)), h("Reserved Size", "x_reserved", F::Num(32.0)),
-    r("Label Text Properties", "", F::Note),
+    // 53-chart/10: Label Interval and Reserved Size each on its line, half wide, without ⚙.
+    R { cols: 1, ..h("Label Interval", "x_interval", F::Num(10.0)) }, R { cols: 1, ..h("Reserved Size", "x_reserved", F::Num(32.0)) },
+    head("Label Text Properties"),
     r("Theme Text Style", "x_label_style", F::Style("Body Medium")),
     r("Font Family", "x_label_family", F::Choice(FAMILY_LABELS, "Secondary Family")),
     r("Font Weight", "x_label_weight", F::Choice(WEIGHT_LABELS, "400 - Normal")),
@@ -100,7 +113,7 @@ pub(crate) static ROWS: &[R] = &[
     r("Shadows", "x_label_shadows", F::Shadows),
     r("Text Overflow Replacement", "x_label_overflow", F::Choice(OVERFLOW_LABELS, "Unspecified")),
     head("Y Axis Properties"),
-    r("Title Text Properties", "", F::Note),
+    head("Title Text Properties"),
     r("Text", "y_title", F::Text("")),
     r("Theme Text Style", "y_title_style", F::Style("Body Medium")),
     r("Font Family", "y_title_family", F::Choice(FAMILY_LABELS, "Secondary Family")),
@@ -110,8 +123,8 @@ pub(crate) static ROWS: &[R] = &[
     r("Shadows", "y_title_shadows", F::Shadows),
     r("Text Overflow Replacement", "y_title_overflow", F::Choice(OVERFLOW_LABELS, "Unspecified")),
     r("Show Labels", "y_labels", F::Switch(false)),
-    h("Label Interval", "y_interval", F::Num(10.0)), h("Reserved Size", "y_reserved", F::Num(32.0)),
-    r("Label Text Properties", "", F::Note),
+    R { cols: 1, ..h("Label Interval", "y_interval", F::Num(10.0)) }, R { cols: 1, ..h("Reserved Size", "y_reserved", F::Num(32.0)) },
+    head("Label Text Properties"),
     r("Theme Text Style", "y_label_style", F::Style("Body Medium")),
     r("Font Family", "y_label_family", F::Choice(FAMILY_LABELS, "Secondary Family")),
     r("Font Weight", "y_label_weight", F::Choice(WEIGHT_LABELS, "400 - Normal")),
@@ -119,6 +132,22 @@ pub(crate) static ROWS: &[R] = &[
     r("Text Align", "y_label_align", F::Seg(ALIGN4, "Left")),
     r("Shadows", "y_label_shadows", F::Shadows),
     r("Text Overflow Replacement", "y_label_overflow", F::Choice(OVERFLOW_LABELS, "Unspecified")),
+    // 53-chart/08: Legend Properties while Show Legend is on.
+    head("Legend Properties"),
+    h("Width", "legend_w", F::Num(100.0)), h("Height", "legend_h", F::Num(50.0)),
+    // Legend Alignment: X ⚙ / Y ⚙ and the grid (crate::common_props::alignment), bottom right.
+    h("X", "legend_x", F::Num(1.0)), h("Y", "legend_y", F::Num(1.0)),
+    R { cols: 1, ..h("Background Color", "legend_bg", F::Color("")) },
+    h("Border Color", "legend_border", F::Color("#000000ff")), h("Border Width", "legend_border_w", F::Num(1.0)),
+    r("Border Radius", "legend_radius", F::Num(0.0)),
+    // 53-chart/08: the four corners, each with its ⚙ (drawn by `legend_radius`; « legend_radius » is the four's while
+    // none of them is set, as an older project keeps it).
+    r("Top Left", "legend_radius_tl", F::Opt), r("Top Right", "legend_radius_tr", F::Opt),
+    r("Bottom Left", "legend_radius_bl", F::Opt), r("Bottom Right", "legend_radius_br", F::Opt),
+    r("Padding", "legend_padding", F::Pad(5.0, 0.0, 5.0, 0.0)),
+    head("Legend Text Properties"),
+    r("Theme Text Style", "legend_text_style", F::Style("Body Medium")),
+    h("Font Size", "legend_text_size", F::Opt), h("Text Color", "legend_text_color", F::Color("")),
 ];
 
 /// Chart Type (label, the agent's name).
@@ -137,9 +166,9 @@ const OVERFLOW_NAMES: &[&str] = &["unspecified", "clip", "ellipsis", "fade", "vi
 /// A series' settings: its spec key (series i ≥ 1 under "key@i"), the agent's name and how it reads.
 const SERIES: &[(&str, &str, SpecValue)] = &[("values", "values", SpecValue::Text), ("legend", "legendName", SpecValue::Text), ("color", "lineColor", SpecValue::Color),
     ("thickness", "barWidth", SpecValue::Number), ("curved", "isCurved", SpecValue::Bool), ("overshoot", "preventCurveOverShooting", SpecValue::Bool),
-    ("dashed", "dashed", SpecValue::Bool), ("dots", "showDots", SpecValue::Bool), ("fill_below", "fillBelowLine", SpecValue::Bool), ("fill", "belowBarColor", SpecValue::Color)];
+    ("dashed", "dashed", SpecValue::Bool), ("dots", "showDots", SpecValue::Bool), ("dot_size", "dotSize", SpecValue::Number), ("fill_below", "fillBelowLine", SpecValue::Bool), ("fill", "belowBarColor", SpecValue::Color)];
 
-static PROPS: [PropSpec; 64] = [
+static PROPS: [PropSpec; 65] = [
     spec_prop!("chartType", "Chart Type", PropType::Choice(&["line", "bar", "pie"]), SpecValue::Choice(TYPES), "type", None,
         "LineChart, BarChart or PieChart; null: line, or an old chart's type kept in the stored `hint` (Bar, Pie; another one is a line)"),
     // The first series (Chart Data 1).
@@ -157,6 +186,8 @@ static PROPS: [PropSpec; 64] = [
         "shown while the line is curved; null: off"),
     spec_prop!("dashed", "Dashed Line", PropType::Bool, SpecValue::Bool, "dashed", None, "a dashed line (dashArray [6, 4]); null: off"),
     spec_prop!("showDots", "Show Dots", PropType::Bool, SpecValue::Bool, "dots", None, "a dot on each point (FlDotData show); null: off"),
+    spec_prop!("dotSize", "Dot Size", PropType::Number, SpecValue::Number, "dot_size", Some("dot_size"),
+        "the dots' radius (FlDotCirclePainter radius), shown while Show Dots is on; null: fl_chart's 4"),
     spec_prop!("fillBelowLine", "Fill Below Line", PropType::Bool, SpecValue::Bool, "fill_below", None, "the area under the line filled (belowBarData show); null: on"),
     // Not `fill`: the stored one is a background colour.
     spec_prop!("belowBarColor", "Fill Color", PropType::Color, SpecValue::Color, "fill", Some("fill"),
@@ -169,7 +200,7 @@ static PROPS: [PropSpec; 64] = [
             lineColor, barWidth, isCurved, preventCurveOverShooting, dashed, showDots, fillBelowLine, belowBarColor), each null or left out for the first \
             series' row default; a series without values reuses the first one's points; their variables are ⚙ \"values@1\", \"color@1\"…; null: none",
         binding: None,
-        fields: &["spec.values@*", "spec.legend@*", "spec.color@*", "spec.thickness@*", "spec.curved@*", "spec.overshoot@*", "spec.dashed@*", "spec.dots@*",
+        fields: &["spec.values@*", "spec.legend@*", "spec.color@*", "spec.thickness@*", "spec.curved@*", "spec.overshoot@*", "spec.dashed@*", "spec.dots@*", "spec.dot_size@*",
             "spec.fill_below@*", "spec.fill@*"],
         get: more_series, set: set_more_series },
     // Chart Properties.
@@ -276,6 +307,13 @@ fn set_more_series(p: &mut WidgetProps, v: Value) -> Result<(), String> {
 }
 
 /// Whether a row is a series' Data Source ("values", "values@1"…), whose variables are in its own list (no ⚙).
+/// A series without its data source (Data Source « Unset »: no values typed nor variable on it).
+fn chart_unsourced(n: &Node) -> bool {
+    let p = &n.props;
+    let empty = |key: &str| p.spec.get(key).is_none_or(|v| v.trim().is_empty()) && !p.bindings.contains_key(key);
+    std::iter::once("values".to_string()).chain(p.spec.keys().filter(|k| k.starts_with("values@")).cloned()).any(|k| empty(&k))
+}
+
 pub(crate) fn is_data_source(kind: Kind, key: &str) -> bool {
     kind == Kind::Chart && (key == "values" || key.starts_with("values@"))
 }
@@ -326,43 +364,41 @@ fn intern(name: String) -> &'static str {
     *keys.entry(name.clone()).or_insert_with(|| Box::leak(name.into_boxed_str()))
 }
 
-/// The Chart's "Chart Data" (right/strips/chart): one block per series — "[Line] Chart Data N ⋮",
-/// Data Source, Legend Name, Line Properties — then "Add Data". Series i keeps its rows under
-/// "key@i"; the rest of the chart's rows follow.
+/// The Chart's rows after Value Key, without a title (53-chart/02, 03): Chart Type, then « Chart Data » folding one card
+/// per series — « [Line] Chart Data N ⋮ », Data Source, Legend Name ⚙, Line Properties (orange) — and « Add Data »;
+/// Chart Properties, Legend Properties (Show Legend on), Chart Styling Properties, X and Y Axis Properties are sections
+/// after it (`SECTIONS`). At the original's measures (crate::widgets::fine). Series i keeps its rows under "key@i".
 fn series_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
-    use crate::widget_specs::{self as ws};
-    let (k, id, theme, choices, custom_icons, tokens) = (Kind::Chart, ctx.id, ctx.theme, ctx.choices, ctx.custom_icons, ctx.spacing_tokens);
-    let p = &mut *ctx.props;
-    let bindings = &mut *ctx.bindings;
-    let rows = ws::rows(k);
+    use super::fine::{self, Lay};
+    use crate::widget_specs as ws;
+    use egui::{pos2, vec2, Id, Rect};
+    let rows = ws::rows(Kind::Chart);
     let head_at = |label: &str| rows.iter().position(|r| matches!(r.f, F::Head) && r.label == label).unwrap_or(rows.len());
     let (data_at, props_at) = (head_at("Chart Data"), head_at("Chart Properties"));
-    spec_ui(ui, k, id, p, theme, bindings, choices, custom_icons, tokens, 0..data_at);
+    let id = ctx.id;
+    let mut remove = None;
+    let count = series_count(ctx.props);
     let series_rows: Vec<&R> = rows[data_at + 1..props_at].iter().collect();
     let base_keys: Vec<&'static str> = series_rows.iter().map(|r| r.key).filter(|k| !k.is_empty()).collect();
-    let count = p.spec.get("series").and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).max(1);
-    let mut remove = None;
-    if sub_section(ui, "", "Chart Data") {
-        let kind_name = ws::text(p, k, "type");
-        let orange = Color32::from_rgb(0xF0, 0x9A, 0x6A);
+    fine::body(ui, |ui, lay| {
+        // Chart Type 49 under Value Key's title, the first card 41 under Chart Data's (53-chart/02, 03).
+        lay.y += 2.0;
+        fine::spec_rows(ui, lay, ctx, &rows[..data_at]);
+        if !fine::sub_head(ui, lay, Id::new(("chart-data", id)), "Chart Data", fine::TEXT, true) { return; }
+        lay.y -= 3.0;
+        let kind_name = ws::text(ctx.props, Kind::Chart, "type");
         for i in 0..count {
-            // A framed block per series, its title in orange, ⋮ and a fold (right/strips/chart).
-            egui::Frame::new().stroke(Stroke::new(1.0, BORDER)).corner_radius(8).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                let fold = ui.make_persistent_id(("chart-series", id, i));
-                let mut open = ui.data(|d| d.get_temp::<bool>(fold)).unwrap_or(true);
-                ui.horizontal(|ui| {
-                    if ui.add(egui::Label::new(RichText::new(format!("[{kind_name}] Chart Data {}", i + 1)).font(FontId::new(13.0, crate::render::bold_family())).color(orange)).sense(Sense::click())).clicked() { open = !open; }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.add(egui::Button::new(lucide_text(if open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT }, 14.0).color(MUTED)).frame(false)).clicked() { open = !open; }
-                        let menu = ui.add(egui::Button::new(lucide_text('\u{e0b7}', 14.0).color(MUTED)).frame(false));
-                        egui::Popup::menu(&menu).show(|ui| {
-                            if ui.add_enabled(count > 1, egui::Button::new("Delete")).clicked() { remove = Some(i); ui.close(); }
-                        });
-                    });
-                });
-                ui.data_mut(|d| d.insert_temp(fold, open));
-                if !open { return; }
+            // The series' card: 13 in, its title like a sub-head with ⋮ before the chevron (53-chart/03).
+            let top = lay.y;
+            let mut inner = Lay { x: lay.x + 13.0, w: lay.w - 26.0, y: top + 7.0, ..Lay::new(ui) };
+            inner.first = false;
+            let open = fine::sub_head(ui, &mut inner, Id::new(("chart-series", id, i)), &format!("[{kind_name}] Chart Data {}", i + 1), fine::ORANGE, true);
+            inner.y -= 1.0;
+            let menu = Rect::from_center_size(pos2(lay.x + lay.w - 42.0, top + 19.0), vec2(20.0, 20.0));
+            ui.painter().text(menu.center(), egui::Align2::CENTER_CENTER, '\u{e0b7}'.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), fine::MUTED);
+            let resp = ui.interact(menu, Id::new(("chart-series-menu", id, i)), Sense::click());
+            egui::Popup::menu(&resp).show(|ui| { if ui.add_enabled(count > 1, egui::Button::new("Delete")).clicked() { remove = Some(i); ui.close(); } });
+            if open {
                 let rows: Vec<R> = series_rows.iter().map(|row| {
                     let mut r = **row;
                     if !r.key.is_empty() { r.key = series_key(r.key, i); }
@@ -373,49 +409,223 @@ fn series_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
                     }
                     r
                 }).collect();
-                let mut j = 0;
-                let mut folded = false;
+                // Data Source: « Unset » until a list variable or typed values (`data_source`), then the rest.
+                let source = &rows[0];
+                crate::text_panel::label(ui, inner.x, inner.y, source.label);
+                let field = Rect::from_min_size(pos2(inner.x, inner.y + fine::UNDER), vec2(inner.w, fine::FIELD));
+                data_source_box(ui, field, ctx, source.key, i);
+                inner.next(fine::ROW);
+                let mut j = 1;
                 while j < rows.len() {
-                    let r = &rows[j];
-                    if matches!(r.f, F::Head) {
-                        // "Line Properties" in orange with its own fold.
-                        let sub = ui.make_persistent_id(("chart-series-sub", id, i, r.label));
-                        let mut sub_open = ui.data(|d| d.get_temp::<bool>(sub)).unwrap_or(true);
-                        ui.horizontal(|ui| {
-                            if ui.add(egui::Label::new(RichText::new(r.label).font(FontId::new(12.5, crate::render::bold_family())).color(orange)).sense(Sense::click())).clicked() { sub_open = !sub_open; }
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                if ui.add(egui::Button::new(lucide_text(if sub_open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT }, 14.0).color(MUTED)).frame(false)).clicked() { sub_open = !sub_open; }
-                            });
-                        });
-                        ui.data_mut(|d| d.insert_temp(sub, sub_open));
-                        folded = !sub_open;
+                    if matches!(rows[j].f, F::Head) {
+                        // « Line Properties » in orange, 4 closer than a sub-head of the panel.
+                        inner.y -= 4.0;
+                        let open = fine::sub_head(ui, &mut inner, Id::new(("chart-series-sub", id, i, rows[j].label)), rows[j].label, fine::ORANGE, true);
+                        let end = rows[j + 1..].iter().position(|r| matches!(r.f, F::Head)).map_or(rows.len(), |e| j + 1 + e);
+                        if open { fine::spec_rows(ui, &mut inner, ctx, &rows[j + 1..end]); }
+                        j = end;
+                    } else {
+                        fine::spec_rows(ui, &mut inner, ctx, std::slice::from_ref(&rows[j]));
                         j += 1;
-                        continue;
                     }
-                    if folded || !ws::visible(p, k, r) { j += 1; continue; }
-                    if r.half {
-                        let next = rows.get(j + 1).filter(|n| n.half && ws::visible(p, k, n));
-                        ui.columns(2, |cols| {
-                            spec_cell(&mut cols[0], k, id, p, theme, bindings, choices, custom_icons, tokens, r);
-                            if let Some(n) = next { spec_cell(&mut cols[1], k, id, p, theme, bindings, choices, custom_icons, tokens, n); }
-                        });
-                        j += if next.is_some() { 2 } else { 1 };
-                        continue;
-                    }
-                    spec_cell(ui, k, id, p, theme, bindings, choices, custom_icons, tokens, r);
-                    j += 1;
                 }
-            });
-            ui.add_space(6.0);
+            }
+            let bottom = inner.end() + 13.0;
+            ui.painter().rect_stroke(Rect::from_min_max(pos2(lay.x, top), pos2(lay.x + lay.w, bottom)), 8, egui::Stroke::new(1.0, fine::EDGE), egui::StrokeKind::Inside);
+            lay.y = bottom + 9.0;
         }
-        let accent = Color32::from_rgb(0xF0, 0x9A, 0x6A);
-        if ui.add(egui::Label::new(RichText::new("Add Data").font(FontId::new(13.5, crate::render::bold_family())).color(accent)).sense(Sense::click())).clicked() {
-            p.spec.insert("series".into(), (count + 1).to_string());
+        // « Add Data » in orange (53-chart/03).
+        let add = ui.painter().text(pos2(lay.x + 8.0, lay.y + 5.0), egui::Align2::LEFT_TOP, "Add Data", crate::setup_kit::semibold(13.5), fine::ORANGE);
+        if ui.interact(add.expand(3.0), Id::new(("chart-add-data", id)), Sense::click()).clicked() { ctx.props.spec.insert("series".into(), (count + 1).to_string()); }
+        lay.next(6.0);
+    });
+    if let Some(i) = remove { remove_series(ctx.props, ctx.bindings, &base_keys, i, count); }
+}
+
+/// A series' Data Source box: « Unset », its list variable or « Values » (then the typed values in a field under it).
+fn data_source_box(ui: &mut Ui, field: egui::Rect, ctx: &mut PanelCtx, key: &'static str, i: usize) {
+    use crate::widget_specs as ws;
+    let current = ws::text(ctx.props, Kind::Chart, key);
+    let bound = ctx.bindings.get(key).map(|b| b.name.clone());
+    let typed = bound.is_none() && !current.trim().is_empty();
+    let shown = bound.clone().unwrap_or_else(|| if typed { "Values".into() } else { "Unset".into() });
+    let lists: Vec<crate::bindings::Choice> = ctx.choices.iter().filter(|c| c.is_list && matches!(c.ty, VarType::Double | VarType::Integer)).cloned().collect();
+    let mut options: Vec<String> = vec!["Unset".into()];
+    options.extend(lists.iter().map(|c| c.label.clone()));
+    options.push("Values".into());
+    let labels: Vec<&str> = options.iter().map(String::as_str).collect();
+    if let Some(picked) = super::fine::select(ui, field, egui::Id::new(("chart-source", ctx.id, i)), &shown, &labels) {
+        if picked == 0 { ctx.props.spec.remove(key); ctx.bindings.remove(key); }
+        else if picked == options.len() - 1 {
+            ctx.bindings.remove(key);
+            if !typed { ctx.props.spec.insert(key.into(), if ctx.props.options().is_empty() { "3, 7, 4, 9, 6".into() } else { ctx.props.options().join(", ") }); }
+        } else { ctx.bindings.insert(key.into(), lists[picked - 1].binding.clone()); }
+    }
+}
+
+/// The legend's corners: `BorderRadius.circular(r)` while the four are one value, else `BorderRadius.only(…)` (each
+/// corner's ⚙ read).
+fn legend_radius_code(g: &Gen, p: &WidgetProps) -> String {
+    let corners = legend_corners(p);
+    let bound = CORNERS.iter().any(|key| p.bindings.contains_key(*key));
+    if !bound && corners.iter().all(|c| *c == corners[0]) { return format!("BorderRadius.circular({:.1})", corners[0]); }
+    let parts: Vec<String> = ["topLeft", "topRight", "bottomLeft", "bottomRight"].iter().zip(CORNERS).zip(corners)
+        .map(|((name, key), v)| format!("{name}: Radius.circular({:.1})", g.number(p, key, v))).collect();
+    format!("BorderRadius.only({})", parts.join(", "))
+}
+
+/// A legend entry's text: the theme's Body Medium, or Legend Text Properties' style, size and colour (53-chart/08).
+fn legend_text(g: &Gen, p: &WidgetProps, text: Call) -> Call {
+    use crate::widget_specs as ws;
+    let k = Kind::Chart;
+    let style = p.spec.get("legend_text_style").cloned();
+    let size = ws::opt(p, k, "legend_text_size");
+    let color = g.spec_color(p, k, "legend_text_color");
+    let base = g.text_style_code(&WidgetProps::default(), style.as_deref().unwrap_or("Body Medium"));
+    // Unset, the theme's Body Medium (53-chart/08: « Legend 1 » in Primary Text).
+    if style.is_none() && size.is_none() && color.is_none() { return text.arg("style", base); }
+    let mut over = vec![];
+    if let Some(s) = size { over.push(format!("fontSize: {s:.1}")); }
+    if let Some(c) = color { over.push(format!("color: {c}")); }
+    text.arg("style", if over.is_empty() { base } else { format!("{base}.override({})", over.join(", ")) })
+}
+
+/// The chart's sections after its rows: Chart Properties, Legend Properties (Show Legend on), Chart Styling Properties,
+/// X and Y Axis Properties (folded) — 53-chart/04…11.
+fn chart_section(ui: &mut Ui, ctx: &mut PanelCtx, head: &str) {
+    use crate::widget_specs as ws;
+    let rows = ws::rows(Kind::Chart);
+    let Some(at) = rows.iter().position(|r| matches!(r.f, F::Head) && r.label == head) else { return };
+    // Its rows: up to the next section's head (the sub-heads of the axes stay in).
+    let end = rows[at + 1..].iter().position(|r| matches!(r.f, F::Head) && SECTION_HEADS.contains(&r.label)).map_or(rows.len(), |e| at + 1 + e);
+    let rows = &rows[at + 1..end];
+    // An axis' Title Text Properties 47 under its title (53-chart/06, 10).
+    if matches!(head, "X Axis Properties" | "Y Axis Properties") {
+        return super::fine::body(ui, |ui, lay| { lay.y += 10.0; super::fine::spec_rows(ui, lay, ctx, rows) });
+    }
+    if head != "Legend Properties" { return super::fine::spec(ui, ctx, rows); }
+    // Legend Properties (53-chart/08): Width | Height, « Legend Alignment » over X ⚙ / Y ⚙ and the grid, Background Color,
+    // Border Color | Border Width, Border Radius (the corners), Padding, Legend Text Properties.
+    let find = |key: &str| rows.iter().position(|r| r.key == key).unwrap_or(0);
+    super::fine::body(ui, |ui, lay| {
+        use egui::{pos2, vec2, Id, Rect};
+        // Width | Height 42 under the title (53-chart/08).
+        lay.y += 12.0;
+        super::fine::spec_rows(ui, lay, ctx, &rows[..find("legend_x")]);
+        // « Legend Alignment », X ⚙ and Y ⚙ fields 169 wide, the 3 × 3 grid beside them, ↻ (53-chart/08).
+        let y0 = lay.y;
+        crate::text_panel::label(ui, lay.x, y0, "Legend Alignment");
+        let (lx, ly) = (ws::num(ctx.props, Kind::Chart, "legend_x"), ws::num(ctx.props, Kind::Chart, "legend_y"));
+        for (i, (name, key, v)) in [("X", "legend_x", lx), ("Y", "legend_y", ly)].into_iter().enumerate() {
+            let top = y0 + 23.0 + 63.0 * i as f32;
+            super::fine::label(ui, ctx, lay.x, top, name, Some((key, VarType::Double)));
+            let field = Rect::from_min_size(pos2(lay.x, top + super::fine::UNDER), vec2(169.0, super::fine::FIELD));
+            if let Some(v) = super::fine::number_field(ui, field, Id::new(("chart-legend-align", ctx.id, i)), &super::fine::decimal(v)) {
+                ctx.props.spec.insert(key.into(), v.unwrap_or(0.0).clamp(-1.0, 1.0).to_string());
+            }
+        }
+        let reset = Rect::from_center_size(pos2(lay.x + lay.w - 11.0, y0 + 33.0), vec2(20.0, 20.0));
+        ui.painter().text(reset.center(), egui::Align2::CENTER_CENTER, '\u{e149}'.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
+        if ui.interact(reset, Id::new(("chart-legend-reset", ctx.id)), Sense::click()).clicked() { ctx.props.spec.remove("legend_x"); ctx.props.spec.remove("legend_y"); }
+        let grid = Rect::from_min_max(pos2(lay.x + lay.w - 95.0, y0 + 44.0), pos2(lay.x + lay.w, y0 + 139.0));
+        ui.painter().rect_filled(grid, 8, egui::Color32::from_rgb(0x23, 0x27, 0x2E));
+        for r in 0..3 {
+            for c in 0..3 {
+                let at = pos2(grid.left() + grid.width() * (c as f32 + 0.5) / 3.0, grid.top() + grid.height() * (r as f32 + 0.5) / 3.0);
+                let (vx, vy) = (c as f32 - 1.0, r as f32 - 1.0);
+                if (vx - lx).abs() < 0.01 && (vy - ly).abs() < 0.01 {
+                    ui.painter().rect_filled(Rect::from_center_size(at, vec2(12.0, 3.0)), 1, egui::Color32::from_rgb(0x4B, 0x39, 0xEF));
+                } else {
+                    ui.painter().circle_filled(at, 1.5, egui::Color32::from_rgb(0x5A, 0x60, 0x68));
+                }
+                if ui.interact(Rect::from_center_size(at, vec2(24.0, 24.0)), Id::new(("chart-legend-dot", ctx.id, r, c)), Sense::click()).clicked() {
+                    ctx.props.spec.insert("legend_x".into(), vx.to_string());
+                    ctx.props.spec.insert("legend_y".into(), vy.to_string());
+                }
+            }
+        }
+        lay.y = y0 + 148.0;
+    });
+    super::fine::body(ui, |ui, lay| super::fine::spec_rows(ui, lay, ctx, &rows[find("legend_bg")..find("legend_radius")]));
+    super::fine::body(ui, |ui, lay| legend_radius(ui, lay, ctx));
+    super::fine::body(ui, |ui, lay| super::fine::spec_rows(ui, lay, ctx, &rows[find("legend_padding")..]));
+}
+
+/// The legend's corners' keys: top left, top right, bottom left, bottom right (the panel's order).
+const CORNERS: [&str; 4] = ["legend_radius_tl", "legend_radius_tr", "legend_radius_bl", "legend_radius_br"];
+
+/// The legend's corners: each one's value, else the four's (« legend_radius », an older project's); 0 unset.
+fn legend_corners(p: &WidgetProps) -> [f32; 4] {
+    use crate::widget_specs as ws;
+    let all = ws::num(p, Kind::Chart, "legend_radius");
+    CORNERS.map(|key| ws::opt(p, Kind::Chart, key).unwrap_or(all))
+}
+
+/// Legend Properties › Border Radius (53-chart/08): the label 3 under the row's top; on its row the locks on an 80 × 24
+/// well (unlocked: the first lit), the design token and reset; under it the four corners' fields 106 wide, each with its
+/// ⚙ (empty while 0), 40 apart, the corners' sign between them. Locked, a value typed goes to the four.
+fn legend_radius(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx) {
+    use super::fine::{self, FIELD};
+    use crate::setup_kit::{icon, lucide};
+    use egui::{pos2, vec2, Align2, Color32, Id, Rect, Stroke};
+    let (x, w, id) = (lay.x, lay.w, ctx.id);
+    let right = x + w;
+    let top = lay.y + 3.0;
+    crate::text_panel::label(ui, x, top, "Border Radius");
+    let cy = top + 8.0;
+    let lock_id = Id::new(("chart-legend-lock", id));
+    let mut locked = ui.data(|d| d.get_temp::<bool>(lock_id)).unwrap_or(false);
+    let well = Rect::from_min_size(pos2(right - 145.0, cy - 12.0), vec2(80.0, 24.0));
+    ui.painter().rect_filled(well, 6, fine::WELL);
+    let seg = |i: usize| Rect::from_min_size(well.min + vec2(2.0 + 40.0 * i as f32, 2.0), vec2(36.0, 20.0));
+    ui.painter().rect_filled(seg(usize::from(locked)), 5, crate::left::CARD_FILL);
+    for (i, glyph) in [icon::LOCK_OPEN, icon::LOCK].into_iter().enumerate() {
+        let r = seg(i);
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), lucide(14.0), if (i == 1) == locked { fine::TEXT } else { fine::MUTED });
+        if ui.interact(r, lock_id.with(i), Sense::click()).clicked() { locked = i == 1; ui.data_mut(|d| d.insert_temp(lock_id, locked)); }
+    }
+    let rid = Id::new(("chart-legend-radius", id));
+    crate::common_props::icon_button(ui, pos2(right - 46.0, cy), '\u{e0f3}', lucide(14.0), rid.with("token"), "Set from radius design token");
+    let reset = crate::common_props::icon_button(ui, pos2(right - 15.0, cy), '\u{e148}', lucide(14.0), rid.with("reset"), "Reset").clicked();
+    let corners = legend_corners(ctx.props);
+    let mut typed: Option<(usize, Option<f32>)> = None;
+    for (i, key) in CORNERS.into_iter().enumerate() {
+        let (col, row) = (i % 2, i / 2);
+        let fx = if col == 0 { x } else { right - 106.0 };
+        let fr = Rect::from_min_size(pos2(fx, top + 23.0 + 40.0 * row as f32), vec2(106.0, FIELD));
+        if crate::text_panel::bound_chip(ui, fr, (id, key), ctx.bindings, key) { continue; }
+        let shown = if corners[i] > 0.0 { fine::decimal(corners[i]) } else { String::new() };
+        if let (_, Some(text)) = crate::common_props::value_field(ui, fr, rid.with(i), &shown, "", false) {
+            let t = text.trim();
+            if t.is_empty() { typed = Some((i, None)); } else if let Ok(v) = t.parse::<f32>() { if v.is_finite() { typed = Some((i, Some(v.max(0.0)))); } }
+        }
+        let at = Rect::from_center_size(pos2(fr.right() - 16.0, fr.center().y), vec2(20.0, 20.0));
+        crate::bindings::variable_button_at(ui, at, "Border Radius", id, key, VarType::Double, ctx.bindings, ctx.choices);
+    }
+    // The corners' sign: four L's between the fields.
+    let (gx0, gx1, gy0, gy1) = (x + 113.0, right - 114.0, top + 34.0, top + 83.0);
+    let ink = Stroke::new(2.0, Color32::from_rgb(0x8B, 0x91, 0x99));
+    for (cx, cy, dx, dy) in [(gx0, gy0, 1.0, 1.0), (gx1, gy0, -1.0, 1.0), (gx0, gy1, 1.0, -1.0), (gx1, gy1, -1.0, -1.0)] {
+        ui.painter().line_segment([pos2(cx, cy), pos2(cx + 17.0 * dx, cy)], ink);
+        ui.painter().line_segment([pos2(cx, cy), pos2(cx, cy + 20.0 * dy)], ink);
+    }
+    let p = &mut *ctx.props;
+    if reset {
+        p.spec.remove("legend_radius");
+        for key in CORNERS { p.spec.remove(key); }
+    } else if let Some((i, v)) = typed {
+        // The four's value becomes each corner's, then the corner typed (all four while locked).
+        for (j, key) in CORNERS.into_iter().enumerate() { if corners[j] > 0.0 { p.spec.insert(key.into(), corners[j].to_string()); } }
+        p.spec.remove("legend_radius");
+        for (j, key) in CORNERS.into_iter().enumerate() {
+            if locked || j == i { match v { Some(v) => { p.spec.insert(key.into(), v.to_string()); } None => { p.spec.remove(key); } } }
         }
     }
-    if let Some(i) = remove { remove_series(p, bindings, &base_keys, i, count); }
-    spec_ui(ui, k, id, p, theme, bindings, choices, custom_icons, tokens, props_at..usize::MAX);
+    lay.y = top + 23.0 + 40.0 + FIELD + 7.0;
+    lay.first = false;
 }
+
+const SECTION_HEADS: [&str; 6] = ["Chart Properties", "Chart Styling Properties", "X Axis Properties", "Y Axis Properties", "Legend Properties", "Chart Data"];
 
 /// Series i deleted (⋮ › Delete) out of `count`: the later series move up one place, their settings and their variables
 /// (⚙ "values@2", "color@2"…) alike; the last place is emptied.
@@ -545,7 +755,10 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let values = points(&raw_values);
     let line_color = g.spec_color(p, k, "color").unwrap_or_else(|| "Colors.indigo".into());
     let grid = format!("FlGridData(show: {})", g.spec_on(p, k, "grid"));
-    let border = format!("FlBorderData(show: {})", ws::on(p, k, "border"));
+    // Show Border with its colour and width (53-chart/10).
+    let border = if ws::on(p, k, "border") {
+        format!("FlBorderData(show: true, border: Border.all(color: {}, width: {:.1}))", g.spec_color(p, k, "border_color").unwrap_or_else(|| "Colors.black".into()), g.number(p, "border_width", ws::num(p, k, "border_width")))
+    } else { "FlBorderData(show: false)".to_string() };
     let background = g.spec_color(p, k, "background");
     // Series i: its colour, its typed points (a series whose Data Source is Unset reuses the first series' points), its
     // list variable.
@@ -631,7 +844,15 @@ pub fn code(g: &Gen, n: &Node) -> Call {
                     .arg("preventCurveOverShooting", g.spec_on(p, k, &skey("overshoot", i))).arg("color", colour(i))
                     .arg("barWidth", format!("{:.1}", g.number(p, &skey("thickness", i), ws::num(p, k, &skey("thickness", i)))))
                     .arg("dashArray", if ws::on(p, k, &skey("dashed", i)) { "[6, 4]" } else { "null" })
-                    .arg("dotData", format!("FlDotData(show: {})", ws::on(p, k, &skey("dots", i))))
+                    .arg("dotData", {
+                        // Dot Size set (or its ⚙): the dots' radius in the line's colour.
+                        let key = skey("dot_size", i);
+                        let set = ws::opt(p, k, &key);
+                        if set.is_some() || p.bindings.contains_key(&key) {
+                            format!("FlDotData(show: {}, getDotPainter: (spot, percent, barData, index) => FlDotCirclePainter(radius: {:.1}, color: {}, strokeWidth: 0.0))",
+                                ws::on(p, k, &skey("dots", i)), g.number(p, &key, set.unwrap_or(4.0)), colour(i))
+                        } else { format!("FlDotData(show: {})", ws::on(p, k, &skey("dots", i))) }
+                    })
                     .arg("belowBarData", format!("BarAreaData(show: {}, color: {fill})", ws::on(p, k, &skey("fill_below", i)))).flat()
             }).collect();
             let mut data = Call::new("LineChartData");
@@ -640,6 +861,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
                 if let Some(v) = ws::opt(p, k, key) { data = data.arg(arg, format!("{v:.1}")); }
             }
             if !ws::on(p, k, "tooltip") { data = data.arg("lineTouchData", "const LineTouchData(enabled: false)"); }
+            else if let Some(c) = g.spec_color(p, k, "tooltip_color") { data = data.arg("lineTouchData", format!("LineTouchData(touchTooltipData: LineTouchTooltipData(getTooltipColor: (_) => {c}))")); }
             if let Some(c) = &background { data = data.arg("backgroundColor", c.clone()); }
             Call::new("LineChart").inline(data.arg("gridData", grid).arg("borderData", border).arg("titlesData", titles).arg("lineBarsData", format!("[{}]", bars.join(", "))).flat())
         }
@@ -649,16 +871,26 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let body = if ws::on(p, k, "legend_on") {
         let entries: Vec<Call> = (0..drawn).map(|i| {
             let key = skey("legend", i);
-            let name = if p.bindings.contains_key(&key) { g.bound_text(p, &key, "") } else { dart_str(ws::text(p, k, &key).trim()) };
+            // Without a Legend Name the entry reads « Legend 1 », « Legend 2 »… (53-chart/08).
+            let typed = ws::text(p, k, &key).trim().to_string();
+            let name = if p.bindings.contains_key(&key) { g.bound_text(p, &key, "") } else if typed.is_empty() { dart_str(&format!("Legend {}", i + 1)) } else { dart_str(&typed) };
             Call::new("Row").arg("mainAxisSize", "MainAxisSize.min").arg_list("children", vec![
                 Call::new("Container").arg("width", "10.0").arg("height", "10.0").arg("color", colour(i)),
-                Call::new("Padding").arg("padding", "const EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0)").child_inline(Call::new("Text").inline(name)),
+                Call::new("Padding").arg("padding", "const EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0)").child_inline(legend_text(g, p, Call::new("Text").inline(name))),
             ])
         }).collect();
         let column = Call::new("Column").arg("mainAxisSize", "MainAxisSize.min").arg("crossAxisAlignment", "CrossAxisAlignment.start").arg_list("children", entries);
-        let legend = Call::new("Container").arg("padding", "const EdgeInsets.all(5.0)")
-            .arg("decoration", "BoxDecoration(border: Border.all(color: Colors.black, width: 1.0))").child_inline(column);
-        Call::new("Stack").arg_list("children", vec![chart, Call::new("Align").arg("alignment", "const AlignmentDirectional(1.0, -1.0)").child_inline(legend)])
+        // Legend Properties (53-chart/08): its size, place, background, border and padding.
+        let bg = g.spec_color(p, k, "legend_bg").map(|c| format!("color: {c}, ")).unwrap_or_default();
+        let mut legend = Call::new("Container");
+        for (key, arg) in [("legend_w", "width"), ("legend_h", "height")] {
+            if let Some(v) = ws::opt(p, k, key) { legend = legend.arg(arg, format!("{v:.1}")); }
+        }
+        let legend = legend.arg("padding", crate::codegen::edge(&ws::pad(p, k, "legend_padding")))
+            .arg("decoration", format!("BoxDecoration({bg}borderRadius: {}, border: Border.all(color: {}, width: {:.1}))", legend_radius_code(g, p), g.spec_color(p, k, "legend_border").unwrap_or_else(|| "Colors.black".into()), ws::num(p, k, "legend_border_w")))
+            .child_inline(column);
+        let at = format!("const AlignmentDirectional({:.1}, {:.1})", ws::num(p, k, "legend_x"), ws::num(p, k, "legend_y"));
+        Call::new("Stack").arg_list("children", vec![chart, Call::new("Align").arg("alignment", at).child_inline(legend)])
     } else {
         chart
     };
@@ -823,6 +1055,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
             overshoot: bool,
             dashed: bool,
             dots: bool,
+            dot: f64,
             below: Option<u32>,
         }
         let lines: Vec<Line> = (0..drawn).map(|i| Line {
@@ -833,6 +1066,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
             overshoot: ws::on(p, k, &skey("overshoot", i)),
             dashed: ws::on(p, k, &skey("dashed", i)),
             dots: ws::on(p, k, &skey("dots", i)),
+            dot: ws::opt(p, k, &skey("dot_size", i)).map(f64::from).unwrap_or(4.0),
             below: ws::on(p, k, &skey("fill_below", i)).then(|| color_or(ws::color(p, k, &skey("fill", i)), 0)),
         }).collect();
         let painter: sketch::SketchFn = Rc::new(move |rect: Rect| {
@@ -928,7 +1162,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
                 if l.dots {
                     for p in &pts {
                         let mut dot = Path::new();
-                        dot.add_circle(*p, 4.0);
+                        dot.add_circle(*p, l.dot);
                         ops.push(sketch::path(dot, SketchPaint::fill(l.colour)));
                     }
                 }
@@ -1028,21 +1262,37 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         }
         compose::stack(&mut cx.tree, StackSpec { clip: false, ..StackSpec::default() }, &layers)
     };
-    // Show Legend: `Align(1, -1) › Container(padding: 5, border: black 1) › Column(min, start)` of the series' rows.
+    // Show Legend, as the export writes it: `Align(Legend Alignment) › Container(Width, Height, Padding, its background,
+    // radius and border) › Column(min, start)` of the series' rows (53-chart/08: 100 × 50 at the bottom right).
     let body = if ws::on(p, k, "legend_on") {
+        let g = crate::codegen::Gen::new(cx.project);
         let mut rows = Vec::new();
         for i in 0..drawn {
             let swatch = compose::container(&mut cx.tree, compose::ContainerSpec { width: Some(10.0), height: Some(10.0), color: Some(colours[i]), ..Default::default() });
             let name = ws::text(p, k, &skey("legend", i)).trim().to_string();
-            let span = style::material_span(name, style::BODY_MEDIUM, None, 400, None);
+            let name = if name.is_empty() { format!("Legend {}", i + 1) } else { name };
+            // In its style as the export writes it (the theme's Body Medium unset).
+            let code = legend_text(&g, p, Call::new("Text").inline("''".to_string())).flat();
+            let style_code = crate::layout::forms::Dart::parse(&code).and_then(|t| t.get("style").map(str::to_string)).unwrap_or_default();
+            let span = style::dart_span(cx, &style_code, name, style::BODY_MEDIUM);
             let text = reserved::span_text(cx, span, TextAlign::Start, None);
             let text = compose::padding(&mut cx.tree, Edges::ltrb(5.0, 0.0, 0.0, 0.0), Some(text));
             rows.push(compose::flex(&mut cx.tree, FlexSpec { direction: Axis::Horizontal, main_axis_size: MainAxisSize::Min, ..FlexSpec::default() }, &[swatch, text]));
         }
         let column = compose::flex(&mut cx.tree, FlexSpec { direction: Axis::Vertical, main_axis_size: MainAxisSize::Min, cross_axis_alignment: CrossAxisAlignment::Start, ..FlexSpec::default() }, &rows);
-        let frame = Decoration { border: Some(Border::all(1.0, 0xFF00_0000)), ..Decoration::default() };
-        let legend = compose::container(&mut cx.tree, compose::ContainerSpec { padding: Some(Edges::all(5.0)), decoration: Some(frame), child: Some(column), ..Default::default() });
-        let legend = compose::align(&mut cx.tree, Alignment::TOP_RIGHT, Some(legend));
+        let fill = ws::color(p, k, "legend_bg");
+        let fill = (fill != crate::model::ColorRef::None).then(|| cx.color(&fill));
+        let edge = ws::color(p, k, "legend_border");
+        let edge = if edge == crate::model::ColorRef::None { 0xFF00_0000 } else { cx.color(&edge) };
+        // Top left, top right, bottom right, bottom left (the panel's corners: tl, tr, bl, br).
+        let c = legend_corners(p).map(f64::from);
+        let pad = ws::pad(p, k, "legend_padding");
+        let frame = Decoration { color: fill, border: Some(Border::all(ws::num(p, k, "legend_border_w") as f64, edge)), border_radius: c.iter().any(|v| *v > 0.0).then_some([c[0], c[1], c[3], c[2]]), ..Decoration::default() };
+        let side = |key: &str| ws::opt(p, k, key).map(f64::from);
+        let legend = compose::container(&mut cx.tree, compose::ContainerSpec { width: side("legend_w"), height: side("legend_h"),
+            padding: Some(Edges::ltrb(pad[0] as f64, pad[1] as f64, pad[2] as f64, pad[3] as f64)), decoration: Some(frame), child: Some(column), ..Default::default() });
+        let at = Alignment { x: ws::num(p, k, "legend_x") as f64, y: ws::num(p, k, "legend_y") as f64 };
+        let legend = compose::align(&mut cx.tree, at, Some(legend));
         compose::stack(&mut cx.tree, StackSpec { clip: false, ..StackSpec::default() }, &[body, legend])
     } else {
         body
@@ -1182,7 +1432,7 @@ mod tests {
             "yAxisLabelColor": "Primary", "yAxisLabelStyle": "Label Small" })).unwrap();
         assert_eq!(chart_code(&p), "Container(width: MediaQuery.sizeOf(context).width * 0.80, height: double.infinity, color: null, child: Stack(children: [\
             LineChart(LineChartData(minX: 0.0, maxY: 10.5, backgroundColor: context.appColors.secondaryBackground, gridData: FlGridData(show: true), \
-            borderData: FlBorderData(show: true), titlesData: FlTitlesData(bottomTitles: AxisTitles(axisNameWidget: Text('Month', style: \
+            borderData: FlBorderData(show: true, border: Border.all(color: context.appColors.secondaryText, width: 1.0)), titlesData: FlTitlesData(bottomTitles: AxisTitles(axisNameWidget: Text('Month', style: \
             context.appTextStyles.bodyMedium.override(fontSize: 16.0, fontWeight: FontWeight.w700, shadows: [Shadow(color: Color(0x40000000), offset: \
             Offset(1.0, 1.0), blurRadius: 2.0)]), textAlign: TextAlign.end, overflow: TextOverflow.ellipsis), axisNameSize: 28.0, sideTitles: const \
             SideTitles(showTitles: false)), leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, interval: 5.0, reservedSize: 40.0, getTitlesWidget: \
@@ -1192,11 +1442,11 @@ mod tests {
             barWidth: 3.0, dashArray: [6, 4], dotData: FlDotData(show: true), belowBarData: BarAreaData(show: false, color: context.appColors.tertiary)), \
             LineChartBarData(spots: [FlSpot(0, 5.00), FlSpot(1, 6.00)], isCurved: false, preventCurveOverShooting: false, color: context.appColors.secondary, \
             barWidth: 2.0, dashArray: null, dotData: FlDotData(show: false), belowBarData: BarAreaData(show: true, color: Color(0xFF00FF00)))])), \
-            Align(alignment: const AlignmentDirectional(1.0, -1.0), child: Container(padding: const EdgeInsets.all(5.0), decoration: \
-            BoxDecoration(border: Border.all(color: Colors.black, width: 1.0)), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: \
+            Align(alignment: const AlignmentDirectional(1.0, 1.0), child: Container(width: 100.0, height: 50.0, padding: EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 5.0, 0.0), \
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(0.0), border: Border.all(color: Color(0xFF000000), width: 1.0)), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: \
             CrossAxisAlignment.start, children: [Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 10.0, height: 10.0, color: Color(0xFF123456)), Padding(padding: const \
-            EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('A'))]), Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 10.0, height: 10.0, color: \
-            context.appColors.secondary), Padding(padding: const EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('B'))])])))])),");
+            EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('A', style: context.appTextStyles.bodyMedium))]), Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 10.0, height: 10.0, color: \
+            context.appColors.secondary), Padding(padding: const EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('B', style: context.appTextStyles.bodyMedium))])])))])),");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["moreSeries"], &view["props"]["chartWidth"], &view["props"]["seriesCount"]),
             (&json!([{ "values": "5, 6", "legendName": "B", "lineColor": "Secondary", "isCurved": false, "fillBelowLine": true, "belowBarColor": "#00FF00" }]), &json!("80%"), &json!(2)));
@@ -1204,14 +1454,14 @@ mod tests {
         // A bar chart from a pie's settings, then everything back to the rows' defaults.
         set(&mut p, json!({ "chartType": "bar", "showLegend": null, "chartWidth": 200, "chartHeight": null, "backgroundColor": "" })).unwrap();
         assert!(chart_code(&p).starts_with("Container(width: 200.0, height: 230.0, color: null, child: BarChart(BarChartData(maxY: 10.5, gridData: FlGridData(show: true), \
-            borderData: FlBorderData(show: true), titlesData: FlTitlesData(bottomTitles: AxisTitles(axisNameWidget: Text('Month',"), "{}", chart_code(&p));
+            borderData: FlBorderData(show: true, border: Border.all(color: context.appColors.secondaryText, width: 1.0)), titlesData: FlTitlesData(bottomTitles: AxisTitles(axisNameWidget: Text('Month',"), "{}", chart_code(&p));
         let names: serde_json::Map<String, Value> = super::SPEC.props.iter().map(|prop| (prop.name.to_string(), Value::Null)).collect();
         set(&mut p, Value::Object(names)).unwrap();
         assert!(p.pages[0].root.find(id).unwrap().props.spec.is_empty());
         assert_eq!(chart_code(&p), "Container(width: 370.0, height: 230.0, color: null, child: LineChart(LineChartData(lineTouchData: const LineTouchData(enabled: false), \
             backgroundColor: context.appColors.secondaryBackground, gridData: FlGridData(show: false), borderData: FlBorderData(show: false), titlesData: const \
-            FlTitlesData(show: false), lineBarsData: [LineChartBarData(spots: [FlSpot(0, 4.00), FlSpot(1, 7.00), FlSpot(2, 3.00), FlSpot(3, 8.00), FlSpot(4, 6.00), \
-            FlSpot(5, 9.00)], isCurved: true, preventCurveOverShooting: false, color: context.appColors.primary, barWidth: 2.0, dashArray: null, dotData: \
+            FlTitlesData(show: false), lineBarsData: [LineChartBarData(spots: [FlSpot(0, 2.00), FlSpot(1, 3.60), FlSpot(2, 0.00), FlSpot(3, 4.10), FlSpot(4, 6.10), \
+            FlSpot(5, 6.60), FlSpot(6, 9.20), FlSpot(7, 10.00), FlSpot(8, 7.10), FlSpot(9, 3.40)], isCurved: true, preventCurveOverShooting: false, color: context.appColors.primary, barWidth: 2.0, dashArray: null, dotData: \
             FlDotData(show: false), belowBarData: BarAreaData(show: true, color: context.appColors.accent1))]))),");
         let e = set(&mut p, json!({ "moreSeries": [{ "color": "Primary" }] })).unwrap_err();
         assert!(e.contains("\"moreSeries\" has no \"color\" (series 2)"), "{e}");
@@ -1250,7 +1500,7 @@ mod tests {
         let heading = p.theme.heading_font.clone();
         assert!(code.contains("Container(width: (appValue).toDouble(), height: 230.0, color: null, child: Stack(children: [LineChart(LineChartData("), "{code}");
         assert!(code.contains("gridData: FlGridData(show: flag),") && code.contains("preventCurveOverShooting: flag,")
-            && code.contains("barWidth: (appValue).toDouble(),") && code.contains("child: Text(name))"), "{code}");
+            && code.contains("barWidth: (appValue).toDouble(),") && code.contains("child: Text(name, style: context.appTextStyles.bodyMedium))"), "{code}");
         assert!(code.contains(&format!("axisNameWidget: Text(name, style: context.appTextStyles.bodyMedium.override(fontSize: (appValue).toDouble(), \
             fontFamily: '{heading}')), axisNameSize: (appValue).toDouble() + 12.0,")), "{code}");
         assert!(code.contains("SideTitles(showTitles: true, interval: (appValue).toDouble(), reservedSize: (appValue).toDouble(), getTitlesWidget: (value, meta) => \
@@ -1281,10 +1531,10 @@ mod tests {
             BarChartGroupData(x: 2, barRods: [BarChartRodData(toY: 5.00, color: Color(0xFF00FF00), width: 12.0)])]))"), "{code}");
         assert!(code.contains("PieChart(PieChartData(pieTouchData: PieTouchData(enabled: false), sections: [PieChartSectionData(value: 1.00, color: \
             context.appColors.primary.withAlpha(255), title: '1'), PieChartSectionData(value: 2.50, color: context.appColors.primary.withAlpha(225), \
-            title: '2.5')])), Align(alignment: const AlignmentDirectional(1.0, -1.0), child: Container(padding: const EdgeInsets.all(5.0), decoration: BoxDecoration(border: \
-            Border.all(color: Colors.black, width: 1.0)), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [Row(mainAxisSize: \
+            title: '2.5')])), Align(alignment: const AlignmentDirectional(1.0, 1.0), child: Container(width: 100.0, height: 50.0, padding: EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 5.0, 0.0), \
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(0.0), border: Border.all(color: Color(0xFF000000), width: 1.0)), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [Row(mainAxisSize: \
             MainAxisSize.min, children: [Container(width: 10.0, height: 10.0, color: context.appColors.primary), Padding(padding: const \
-            EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('A'))])])))])),"), "{code}");
+            EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('A', style: context.appTextStyles.bodyMedium))])])))])),"), "{code}");
     }
 
     /// Deleting a series moves the later series' variables up with their settings; an old chart's type (its hint) is the

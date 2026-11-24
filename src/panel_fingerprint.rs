@@ -272,9 +272,11 @@ mod tests {
         *node.props.bold_mut() = true;
         let id = node.id;
         assert!(fingerprint_selected(node, id, &[]).contains("\"600 - Semi Bold\""));
+        // Unset, its theme style's weight (widgets/flutterflow/28-button).
         let node = Node::new(Kind::Button);
         let id = node.id;
-        assert!(fingerprint_selected(node, id, &[]).contains("\"400 - Normal\""));
+        let weight = if crate::model::Theme::default().style(node.props.style()).bold { "600 - Semi Bold" } else { "400 - Normal" };
+        assert!(fingerprint_selected(node, id, &[]).contains(&format!("\"{weight}\"")));
     }
 
     /// A Button's common Padding section shows the padding around it (spec "outer_padding": 4 / 8 / 4 / 8), not
@@ -987,18 +989,24 @@ mod tests {
             }
         }
         // The switches sit at the right end of their rows.
-        for label in ["Apply to Start & End", "Start at End", "Reorderable", "Shrink Wrap"] {
-            let output = crate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
+        let mut click = |app: &mut FlowApp, label: &str| {
+            let output = crate::audit::ui_test::frame(&ctx, app, size, vec![]);
             let y = output.shapes.iter().find_map(|s| find(&s.shape, label)).unwrap_or_else(|| panic!("the {label} row"));
-            crate::audit::ui_test::click_at(&ctx, &mut app, size, egui::pos2(1475.0, y));
-        }
+            crate::audit::ui_test::click_at(&ctx, app, size, egui::pos2(1475.0, y));
+        };
+        for label in ["Apply to Start & End", "Start at End", "Reorderable"] { click(&mut app, label); }
         let n = app.project.pages[0].root.find(id).unwrap();
         let lv = n.props.list_view();
         assert_eq!((lv.apply_to_start_end, lv.start_at_end, lv.reorderable), (true, true, true));
-        assert_eq!(n.inspector.widget_fields.get("shrinkWrap").map(|i| i.value.as_str()), Some("false"));
         // Reorderable shows the drag handle.
         let output = crate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
         assert!(output.shapes.iter().any(|s| find(&s.shape, "Drag Handle").is_some()));
+        // In the page's Column, Shrink Wrap stays on (off, the list would take an unbounded height: layout_props, the
+        // page selected as in the original, 07-listview/05).
+        click(&mut app, "Shrink Wrap");
+        let n = app.project.pages[0].root.find(id).unwrap();
+        assert_eq!(n.inspector.widget_fields.get("shrinkWrap").map(|i| i.value.as_str()), Some("true"));
+        assert_ne!(app.selected, Some(id));
     }
 
     /// A GridView or StaggeredView with two Text children, changed by `f`.
@@ -1107,6 +1115,8 @@ mod tests {
             app.screenshot = None;
             let mut project = Project::blank("Panels");
             let mut node = grid(kind, |_| {});
+            // As the palette drops it (08-gridview: Shrink Wrap off, Primary on).
+            crate::widgets::palette_defaults(&mut node);
             node.id = crate::model::new_id();
             let id = node.id;
             declare_bound_variables(&mut project, &node);
@@ -1123,8 +1133,9 @@ mod tests {
             }
             let n = app.project.pages[0].root.find(id).unwrap();
             if kind == Kind::GridView {
-                assert_eq!(n.inspector.widget_fields.get("shrinkWrap").map(|i| i.value.as_str()), Some("false"));
-                assert_eq!(n.inspector.widget_fields.get("primary").map(|i| i.value.as_str()), Some("true"));
+                // Each click turns its switch over (08-gridview/05, 06).
+                assert_eq!(n.inspector.widget_fields.get("shrinkWrap").map(|i| i.value.as_str()), Some("true"));
+                assert_eq!(n.inspector.widget_fields.get("primary").map(|i| i.value.as_str()), Some("false"));
             } else {
                 assert_eq!(n.props.spec.get("shrink_wrap").map(String::as_str), Some("true"));
             }
@@ -2516,7 +2527,7 @@ mod tests {
             ("still", paged(Kind::RiveAnimation, |n| spec(&mut n.props, &[("path", READY), ("artboard", "Still"), ("animations", "")])), &[]),
             ("missing", paged(Kind::RiveAnimation, |n| spec(&mut n.props, &[("path", "missing-fingerprint.riv")])), &[]),
             ("no_path", paged(Kind::RiveAnimation, |n| spec(&mut n.props, &[("path", "")])), &[]),
-            ("options", paged(Kind::RiveAnimation, |n| spec(&mut n.props, &[("path", READY), ("source", "Asset"), ("type", "Loop"), ("auto", "false"), ("w", "300"),
+            ("options", paged(Kind::RiveAnimation, |n| spec(&mut n.props, &[("path", READY), ("source", "Asset"), ("type", "Continuous"), ("auto", "false"), ("w", "300"),
                 ("h", "inf"), ("fit", "Contain"), ("preview", "true"), ("animations", "Intro, Idle")])), &[]),
             ("folded", paged(Kind::RiveAnimation, |n| spec(&mut n.props, &[("path", READY)])), &["Animations"]),
             ("bound", paged(Kind::RiveAnimation, |n| {
@@ -2618,7 +2629,7 @@ mod tests {
                 spec(&mut n.props, &[("path", "https://example.com/photo.jpg"), ("radius", "16"), ("fit", "Contain"), ("cached", "true")]);
                 sized(&mut n.props, Some(240.0), Some(180.0), false);
             }), &[]),
-            ("video", paged(Kind::MediaDisplay, |n| spec(&mut n.props, &[("path", "https://example.com/clip.mp4"), ("view", "Video"), ("aspect", "1.5"), ("autoplay", "true"),
+            ("video", paged(Kind::MediaDisplay, |n| spec(&mut n.props, &[("path", "https://example.com/clip.mp4"), ("view", "Video Player"), ("aspect", "1.5"), ("autoplay", "true"),
                 ("loop", "false"), ("controls", "false"), ("fullscreen", "false"), ("speed", "true"), ("pause_nav", "false")])), &[]),
             ("percent", paged(Kind::MediaDisplay, |n| sized(&mut n.props, Some(50.0), Some(f32::INFINITY), true)), &[]),
             ("emptied", paged(Kind::MediaDisplay, |n| spec(&mut n.props, &[("radius", ""), ("aspect", ""), ("path", "")])), &[]),
@@ -2682,7 +2693,7 @@ mod tests {
     fn calendar_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", paged(Kind::Calendar, |_| {})),
-            ("options", paged(Kind::Calendar, |n| spec(&mut n.props, &[("style", "Classic"), ("selection", "Date Range"), ("initial", "2026-11-13"), ("color", "#123456ff"),
+            ("options", paged(Kind::Calendar, |n| spec(&mut n.props, &[("style", "Material"), ("selection", "Date Range"), ("initial", "2026-11-13"), ("color", "#123456ff"),
                 ("icon_color", "Tertiary"), ("week", "true"), ("monday", "true"), ("row_h", "48"), ("header", "Hidden"), ("months", "2"), ("cell_radius", "4.5"), ("outside", "false"),
                 ("fixed", "true"), ("week_numbers", "true"), ("nav", "false"), ("booked", "2026-11-20, 2026-11-21")]))),
             ("styles", paged(Kind::Calendar, |n| spec(&mut n.props, &[("title_style", "Headline Small"), ("dow_style", "Label Small"), ("date_style", "Body Large"),
@@ -2723,7 +2734,8 @@ mod tests {
     /// The GoogleMap panel before it moved to the registry: new; each Num Markers / Marker Type pair (a single LatLng,
     /// Document and Data Type; multiple of each); every other option changed (an asset icon, a colour, the map type and
     /// style, the centre, the zoom, every switch); an emptied centre and zoom; every ⚙ (its section has no size row);
-    /// the marker's "Set from Variable" menu open (the harness gives this widget LatLng variables); an asset icon with
+    /// the marker's variable menu open (Marker LatLngs is a variable box, « Unset » in red, without ⚙: a click on the
+    /// box lists the variables; the harness gives this widget LatLng variables); an asset icon with
     /// its Marker Image chosen (decided 17/11); Marker Document from a variable (17/11: Marker Document(s) is a variable
     /// box, "Unset" in red while it has none, as the original's).
     fn google_map_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
@@ -2735,7 +2747,7 @@ mod tests {
             ("multiple_latlng", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("markers", "Multiple"), ("marker_type", "LatLng"), ("marker_latlngs", "13.1, -59.6\n13.2, -59.7")])), &[]),
             ("multiple_document", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("markers", "Multiple"), ("marker_documents", "a\nb")])), &[]),
             ("multiple_data", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("markers", "Multiple"), ("marker_type", "Data Type"), ("marker_datas", "places")])), &[]),
-            ("options", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("marker_icon", "Asset"), ("marker_color", "Azure"), ("map_type", "Hybrid"), ("map_style", "Night"),
+            ("options", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("marker_icon", "Image"), ("marker_color", "Azure"), ("map_type", "Hybrid"), ("map_style", "Night"),
                 ("lat", "48.8566"), ("lng", "2.3522"), ("zoom", "11"), ("interact", "false"), ("zooming", "false"), ("zoom_buttons", "false"), ("gestures", "true"),
                 ("user_location", "true"), ("compass", "true"), ("toolbar", "true"), ("traffic", "true"), ("center_tap", "false"), ("update_move", "true")])), &[]),
             ("emptied", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("lat", ""), ("lng", ""), ("zoom", "")])), &[]),
@@ -2746,8 +2758,8 @@ mod tests {
                     bind(&mut n.props, key, ty);
                 }
             }), &[]),
-            ("marker_menu", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("markers", "Multiple"), ("marker_type", "LatLng")])), &["Set from Variable"]),
-            ("marker_image", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("marker_icon", "Asset"), ("marker_image", "assets/pin_0123456789abcdef.png")])), &[]),
+            ("marker_menu", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("markers", "Multiple"), ("marker_type", "LatLng")])), &["Unset"]),
+            ("marker_image", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("marker_icon", "Image"), ("marker_image", "assets/pin_0123456789abcdef.png")])), &[]),
             // Marker Document from a variable (17/11: a variable box, as the original's).
             ("document_bound", paged(Kind::GoogleMap, |n| {
                 spec(&mut n.props, &[("markers", "Single")]);

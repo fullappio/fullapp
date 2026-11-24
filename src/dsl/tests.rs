@@ -862,7 +862,7 @@ fn a_binding_under_a_key_the_widget_lacks_is_refused_where_it_is() {
     assert!(e.ends_with("did you mean 'color'?"), "{e}");
     // Nothing near: the keys the widget has.
     let e = read("Divider(bindings: {'zzz': {'source': 'AppState', 'name': 'userName'}})").unwrap_err();
-    assert!(e.contains("2:22: Divider (new): bindings: a Divider has no binding 'zzz', it would do nothing; a Divider binds border_width, color, and what every widget does: visible, width, height, flex"), "{e}");
+    assert!(e.contains("2:22: Divider (new): bindings: a Divider has no binding 'zzz', it would do nothing; a Divider binds border_width, color, end_indent, indent, line_width, and what every widget does: visible, width, height, flex"), "{e}");
     // A prop that can't come from a variable says so.
     let e = read("Text('Hi', bindings: {'textAlign': {'source': 'AppState', 'name': 'userName'}})").unwrap_err();
     assert!(e.contains("textAlign can't come from a variable; a Text binds"), "{e}");

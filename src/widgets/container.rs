@@ -3,14 +3,11 @@
 //! Card (crate::widgets::card) shares `Gen::radius_code`, `Gen::bound_color`, the "Border Radius" prop and its editor
 //! (`Editor::Radius`).
 
-use super::panel::{Cell, Editor, PanelCtx, Row};
+use super::panel::{Editor, Row};
 use super::{choice_from, choice_value, color_from, color_value, from, PropSpec, PropType, WidgetSpec};
-use crate::app::{LUCIDE_CHEVRON_DOWN, LUCIDE_CHEVRON_RIGHT, LUCIDE_SCAN, LUCIDE_SQUARE, MUTED, PANEL2, TEXT};
 use crate::codegen::{edge, Gen};
 use crate::dart::Call;
-use crate::model::{ColorRef, Kind, Node, WidgetProps, VarType};
-use crate::right::{align_grid_keyed, color_chip, dropdown, lucide_text, size_cell, square_check, sub_section, switch_line, toggle};
-use egui::{vec2, Align2, Color32, FontId, RichText, Sense, Ui};
+use crate::model::{ColorRef, Kind, Node, WidgetProps};
 use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -19,7 +16,11 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
-    stored: &[],
+    // The panel's own entries (crate::layout_props): the gradient's colours, stops, type and angle, the shadow, the
+    // background image, the child's alignment and the implicit animation.
+    stored: &["spec.gradient_colors", "spec.gradient_stops", "spec.gradient_type", "spec.gradient_angle", "spec.gradient_radius",
+        "spec.shadow_color", "spec.shadow_blur", "spec.shadow_spread", "spec.shadow_dx", "spec.shadow_dy",
+        "spec.bg_type", "spec.bg_path", "spec.bg_fit", "spec.bg_cached", "spec.bg_align", "spec.child_align", "spec.anim_curve", "spec.anim_duration"],
     description: "A box: its size and limits, a fill colour or a gradient, a border, corners, a shadow and a background image; one child placed by alignment, inside the padding.",
     props: &PROPS,
     rules: super::no_rules,
@@ -161,7 +162,7 @@ static PROPS: [PropSpec; 21] = [
     BORDER_RADIUS,
     PropSpec { name: "elevation", label: "Elevation", ty: PropType::Number, optional: false, help: "the shadow's offset (its blur is 3×); 0 for no shadow", binding: Some("elevation"), fields: &["elevation"],
         get: |p| json!(p.elevation()), set: |p, v| { *p.elevation_mut() = from("elevation", v)?; Ok(()) } },
-    PropSpec { name: "boxShadow", label: "Box Shadow", ty: PropType::Bool, optional: false, help: "a shadow even at elevation 0 (as at elevation 2)", binding: None, fields: &["container.box_shadow"],
+    PropSpec { name: "boxShadow", label: "Box Shadow", ty: PropType::Bool, optional: false, help: "its own shadow, whatever the elevation (blur 4, offset 0 × 2 until set in the panel)", binding: None, fields: &["container.box_shadow"],
         get: |p| json!(p.container().box_shadow), set: |p, v| { p.container_mut().box_shadow = from("boxShadow", v)?; Ok(()) } },
     PropSpec { name: "minWidth", label: "Min W", ty: PropType::Number, optional: true, help: "a number, \"infinity\" or \"<n>%\" of the screen; 0 for none", binding: Some("min_width"),
         fields: &["container.min_width", "spec.min_width_unit"],
@@ -207,208 +208,70 @@ static PROPS: [PropSpec; 21] = [
         } },
 ];
 
-/// The Container Properties section (right/strips/container): shape; Width | Height with ⚙, PX | % and ∞; Fill |
-/// Border Color ⚙; the corner editor with ⚙ in each corner; Border Width | Elevation ⚙; Border Style; Border Sides;
-/// Min / Max W and H with ⚙, PX | % and ∞; Clip Content; Box Shadow, Gradient, Background Image; Child Alignment;
-/// Implicit Animated; Safe Area.
-static PANEL: [Row; 20] = [
-    Row::Editor(Editor::Custom(shape)),
-    Row::Editor(Editor::Size),
-    Row::Columns([
-        Cell::bound("Fill Color", "fill", VarType::Color, Editor::Color("fillColor", "cf", "")),
-        Cell::bound("Border Color", "border_color", VarType::Color, Editor::Color("borderColor", "cb", "")),
-    ]),
-    Row::Editor(Editor::Radius("container-radius")),
-    Row::Columns([
-        Cell::bound("Border Width", "border_width", VarType::Double, Editor::Number("borderWidth", "border-width")),
-        Cell::bound("Elevation", "elevation", VarType::Double, Editor::Number("elevation", "elevation")),
-    ]),
-    Row::Labeled("Border Style", "", Editor::Choice("borderStyle", BORDER_STYLES)),
-    Row::Editor(Editor::Custom(border_sides)),
-    Row::Editor(Editor::Custom(limits)),
-    Row::Editor(Editor::Custom(clip)),
-    Row::Separator,
-    Row::Editor(Editor::Custom(box_shadow)),
-    Row::Separator,
-    Row::Editor(Editor::Custom(gradient)),
-    Row::Separator,
-    Row::Editor(Editor::Custom(background_image)),
-    // Child: foldable, with the child's alignment (X ⚙, Y ⚙, reset, grid).
-    Row::Editor(Editor::Custom(child_alignment)),
-    Row::Separator,
-    Row::Editor(Editor::Custom(implicit_animated)),
-    Row::Separator,
-    Row::Editor(Editor::Custom(safe_area)),
-];
+/// The Container Properties section and the Container's own sections after it, drawn at the original's pixels by
+/// crate::layout_props::container (widgets/flutterflow/02-container).
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(crate::layout_props::container))];
 
-/// Rectangle | Circle.
-fn shape(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let p = &mut *ctx.props;
-    egui::Frame::new().fill(PANEL2).corner_radius(7).inner_margin(egui::Margin::same(2)).show(ui, |ui| {
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 2.0;
-            for (glyph, tip, circle) in [(LUCIDE_SQUARE, "Rectangle", false), ('\u{e076}', "Circle", true)] {
-                let on = p.circular() == circle;
-                let (r, resp) = ui.allocate_exact_size(vec2(36.0, 24.0), Sense::click());
-                if on { ui.painter().rect_filled(r, 5, Color32::from_rgb(0x2C, 0x2E, 0x34)); }
-                ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), if on { TEXT } else { MUTED });
-                if resp.on_hover_text(tip).clicked() { *p.circular_mut() = circle; }
-            }
-        });
-    });
+/// Each corner as stored (top left, top right, bottom left, bottom right), when they are set one by one.
+pub(crate) fn corners_of(p: &WidgetProps) -> Option<[f32; 4]> {
+    corners(p).map(|v| [v[0], v[1], v[2], v[3]])
 }
 
-/// Border Sides: four panel icons, each side on or off (lucide panel-top e435, panel-right e431, panel-bottom e42c,
-/// panel-left e12a).
-fn border_sides(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let c = ctx.props.container_mut();
-    ui.horizontal(|ui| {
-        ui.label(RichText::new("Border Sides").color(MUTED).size(12.5));
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            egui::Frame::new().fill(PANEL2).corner_radius(7).inner_margin(egui::Margin::same(2)).show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 2.0;
-                    // Laid out from the right: listed in reverse.
-                    for (i, glyph, tip) in [(0usize, '\u{e435}', "Top"), (1, '\u{e431}', "Right"), (2, '\u{e42c}', "Bottom"), (3, '\u{e12a}', "Left")].into_iter().rev() {
-                        let on = c.border_sides[i];
-                        let (r, resp) = ui.allocate_exact_size(vec2(30.0, 24.0), Sense::click());
-                        if on { ui.painter().rect_filled(r, 5, Color32::from_rgb(0x14, 0x15, 0x18)); }
-                        ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), if on { TEXT } else { MUTED });
-                        if resp.on_hover_text(tip).clicked() { c.border_sides[i] = !on; }
-                    }
-                });
-            });
-        });
-    });
+/// The Box Shadow's values (14-box-shadow-on): its colour (#33000000), blur 4, spread (unset), offset 0 × 2.
+fn shadow_values(p: &WidgetProps) -> (ColorRef, f32, Option<f32>, f32, f32) {
+    let f = |k: &str| crate::layout_props::spec_f32(p, k);
+    (crate::layout_props::spec_color(p, "shadow_color", ColorRef::Custom([0, 0, 0, 0x33])), f("shadow_blur").unwrap_or(4.0), f("shadow_spread"), f("shadow_dx").unwrap_or(0.0), f("shadow_dy").unwrap_or(2.0))
 }
 
-/// Min / Max with ⚙, PX | % and ∞ (spec "<key>_unit"); 0 is unset.
-fn limits(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let id = ctx.id;
-    let (b, ch) = (&mut *ctx.bindings, ctx.choices);
-    for row in [[("Min W", "min_width"), ("Min H", "min_height")], [("Max W", "max_width"), ("Max H", "max_height")]] {
-        let p = &mut *ctx.props;
-        ui.columns(2, |cols| {
-            for (col, (label, key)) in row.into_iter().enumerate() {
-                let value = limit(p, key);
-                let mut v = (value != 0.0).then_some(value);
-                let unit_key = format!("{key}_unit");
-                let mut percent = p.spec.get(&unit_key).is_some_and(|u| u == "%");
-                let expected = VarType::Double;
-                if size_cell(&mut cols[col], ("container-limit", id, key), label, &mut v, &mut percent, |ui| crate::bindings::variable_button(ui, label, id, key, expected, b, ch)) {
-                    *limit_mut(p, key) = v.unwrap_or(0.0);
-                    if percent { p.spec.insert(unit_key, "%".into()); } else { p.spec.remove(&unit_key); }
-                }
-            }
-        });
+/// `BoxShadow(…)` of the Box Shadow switch (Copy Style copies it).
+pub(crate) fn shadow_code(p: &WidgetProps) -> String {
+    let (c, blur, spread, dx, dy) = shadow_values(p);
+    let spread = spread.map(|s| format!(", spreadRadius: {s:.1}")).unwrap_or_default();
+    format!("BoxShadow(blurRadius: {blur:.1}, color: {}, offset: Offset({dx:.1}, {dy:.1}){spread})", crate::codegen::color(&c))
+}
+
+/// The gradient: `LinearGradient(colors: …, stops: …, begin: …, end: …)` turned by Angle (Degrees) (0: top to
+/// bottom), or `RadialGradient(colors: …, stops: …, radius: …)`.
+pub(crate) fn gradient_code(_: &crate::codegen::Names, p: &WidgetProps) -> String {
+    gradient_with(p, &|_, c| crate::codegen::color(c))
+}
+
+fn gradient_with(p: &WidgetProps, color: &dyn Fn(usize, &ColorRef) -> String) -> String {
+    let colors = crate::layout_props::gradient_colors(p);
+    let list: Vec<String> = colors.iter().enumerate().map(|(i, c)| color(i, c)).collect();
+    let set = p.spec.contains_key("gradient_stops");
+    let stops: Vec<f32> = crate::layout_props::gradient_stops(p, colors.len()).iter().enumerate()
+        .map(|(i, s)| s.unwrap_or(if colors.len() > 1 { i as f32 / (colors.len() - 1) as f32 } else { 0.0 })).collect();
+    let stops = if set { format!(", stops: [{}]", stops.iter().map(|s| format!("{s:.1}")).collect::<Vec<_>>().join(", ")) } else { String::new() };
+    if p.spec.get("gradient_type").is_some_and(|t| t == "radial") {
+        let radius = crate::layout_props::spec_f32(p, "gradient_radius").map(|r| format!(", radius: {r:.1}")).unwrap_or_default();
+        return format!("RadialGradient(colors: [{}]{stops}{radius})", list.join(", "));
+    }
+    match crate::layout_props::spec_f32(p, "gradient_angle").filter(|a| *a != 0.0) {
+        Some(a) => {
+            let r = (a as f64).to_radians();
+            let (sx, cy) = (r.sin(), r.cos());
+            format!("LinearGradient(colors: [{}]{stops}, begin: AlignmentDirectional({:.2}, {:.2}), end: AlignmentDirectional({:.2}, {:.2}))", list.join(", "), -sx, -cy, sx, cy)
+        }
+        None => format!("LinearGradient(colors: [{}]{stops}, begin: AlignmentDirectional(0.0, -1.0), end: AlignmentDirectional(0, 1.0))", list.join(", ")),
     }
 }
 
-fn clip(ui: &mut Ui, ctx: &mut PanelCtx) {
-    switch_line(ui, "Clip Content", false, &mut ctx.props.container_mut().clip);
-}
-
-/// Box Shadow and Gradient: bold, an icon, the switch (right/strips/container).
-fn bold_switch(ui: &mut Ui, label: &str, glyph: char, tip: &str, value: &mut bool) {
-    ui.horizontal(|ui| {
-        ui.label(RichText::new(label).font(FontId::new(13.5, crate::render::bold_family())).color(TEXT));
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            toggle(ui, value);
-            ui.add_space(6.0);
-            ui.label(lucide_text(glyph, 14.0).color(MUTED)).on_hover_text(tip);
-        });
-    });
-}
-
-fn box_shadow(ui: &mut Ui, ctx: &mut PanelCtx) {
-    bold_switch(ui, "Box Shadow", '\u{e0f3}', "Shadow design tokens", &mut ctx.props.container_mut().box_shadow);
-}
-
-/// The Gradient switch, then Gradient To ⚙ while it is on.
-fn gradient(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (id, theme) = (ctx.id, ctx.theme);
-    let p = &mut *ctx.props;
-    bold_switch(ui, "Gradient", '\u{e1dd}', "Gradient colors", p.gradient_mut());
-    if p.gradient() {
-        crate::bindings::row_keyed(ui, "Gradient To", id, "gradient_to", VarType::Color, ctx.bindings, ctx.choices, |ui| color_chip(ui, ("cg", id), p.gradient_to_mut(), theme, ColorRef::None));
-    }
-}
-
-/// "Background Image" folding over the project's assets (open while one is set).
-fn background_image(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let p = &mut *ctx.props;
-    let bg_open = ui.make_persistent_id(("background-image", ctx.id));
-    let mut open = ui.data(|d| d.get_temp::<bool>(bg_open).unwrap_or(!p.container().background_image.is_empty()));
-    ui.horizontal(|ui| {
-        if ui.add(egui::Label::new(RichText::new("Background Image").font(FontId::new(13.5, crate::render::bold_family())).color(TEXT)).sense(Sense::click())).clicked() { open = !open; }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.add(egui::Button::new(lucide_text(if open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT }, 14.0).color(MUTED)).frame(false)).clicked() { open = !open; }
-        });
-    });
-    ui.data_mut(|d| d.insert_temp(bg_open, open));
-    if open {
-        let c = p.container_mut();
-        let shown = if c.background_image.is_empty() { "None".to_string() } else { crate::media::name(&c.background_image) };
-        dropdown(ui, &shown, |ui| {
-            if ui.selectable_label(c.background_image.is_empty(), "None").clicked() { c.background_image.clear(); ui.close(); }
-            for asset in ctx.assets { if ui.selectable_label(c.background_image == *asset, crate::media::name(asset)).clicked() { c.background_image = asset.clone(); ui.close(); } }
-        });
-    }
-}
-
-fn child_alignment(ui: &mut Ui, ctx: &mut PanelCtx) {
-    if sub_section(ui, "", "Child") {
-        ui.label(RichText::new("Child Alignment").color(MUTED).size(12.5));
-        align_grid_keyed(ui, "child-align-dot", ctx.props.align_mut());
-    }
-}
-
-fn implicit_animated(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let c = ctx.props.container_mut();
-    ui.horizontal(|ui| {
-        ui.label(RichText::new("Implicit Animated").font(FontId::new(13.5, crate::render::bold_family())).color(TEXT));
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { toggle(ui, &mut c.implicit_animated); });
-    });
-}
-
-/// Safe Area: [each edge | all edges], then the switch, as the page's (spec "safe_edges": top, left, right, bottom).
-fn safe_area(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let p = &mut *ctx.props;
-    let mut edges: [bool; 4] = p.spec.get("safe_edges").map(|s| {
-        let v: Vec<bool> = s.split(',').map(|x| x.trim() == "1").collect();
-        [v.first() == Some(&true), v.get(1) == Some(&true), v.get(2) == Some(&true), v.get(3) == Some(&true)]
-    }).unwrap_or([true; 4]);
-    let mut each = p.spec.contains_key("safe_edges");
-    let before = (edges, each);
-    let c = p.container_mut();
-    ui.horizontal(|ui| {
-        ui.label(RichText::new("Safe Area").color(MUTED).size(12.5));
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            toggle(ui, &mut c.safe_area);
-            ui.add_space(6.0);
-            egui::Frame::new().fill(PANEL2).corner_radius(7).inner_margin(egui::Margin::same(2)).show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 2.0;
-                    for (glyph, tip, value) in [(LUCIDE_SCAN, "Independent edges", true), (LUCIDE_SQUARE, "All edges", false)].into_iter().rev() {
-                        let on = each == value;
-                        let (r, resp) = ui.allocate_exact_size(vec2(30.0, 24.0), Sense::click());
-                        if on { ui.painter().rect_filled(r, 5, Color32::from_rgb(0x14, 0x15, 0x18)); }
-                        ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), if on { TEXT } else { MUTED });
-                        if resp.on_hover_text(tip).clicked() { each = value; }
-                    }
-                });
-            });
-        });
-    });
-    if each && c.safe_area {
-        ui.horizontal(|ui| {
-            for (i, name) in ["Top", "Left", "Right", "Bottom"].into_iter().enumerate() { square_check(ui, &mut edges[i], name, MUTED); }
-        });
-    }
-    if (edges, each) != before {
-        if each { p.spec.insert("safe_edges".into(), edges.iter().map(|e| if *e { "1" } else { "0" }).collect::<Vec<_>>().join(",")); }
-        else { p.spec.remove("safe_edges"); }
-    }
+/// The background image's provider: a network picture (cached or not) or an asset.
+fn background_code(p: &WidgetProps) -> Option<String> {
+    let x = p.container();
+    if x.background_image.is_empty() { return None; }
+    let fit = p.spec.get("bg_fit").cloned().unwrap_or_else(|| "cover".into());
+    let asset = p.spec.get("bg_type").is_some_and(|t| t == "asset") || !x.background_image.contains("://");
+    let image = if asset {
+        format!("Image.asset('assets/images/{}').image", crate::media::name(&x.background_image).replace('\'', ""))
+    } else if p.spec.get("bg_cached").is_some_and(|v| v == "true") {
+        format!("CachedNetworkImageProvider('{}')", x.background_image.replace('\'', "\\'"))
+    } else {
+        format!("Image.network('{}').image", x.background_image.replace('\'', "\\'"))
+    };
+    let align = crate::layout_props::spec_align(p, "bg_align").map(|(ax, ay)| format!(", alignment: AlignmentDirectional({ax:.1}, {ay:.1})")).unwrap_or_default();
+    Some(format!("DecorationImage(fit: BoxFit.{fit}{align}, image: {image})"))
 }
 
 /// `BoxDecoration(…)`: the background image, the circle, the gradient or the colour, the shadow, the corners, the
@@ -416,17 +279,20 @@ fn safe_area(ui: &mut Ui, ctx: &mut PanelCtx) {
 fn decoration(g: &Gen, p: &WidgetProps) -> Call {
     let x = p.container();
     let mut d = Call::new("BoxDecoration");
-    if !x.background_image.is_empty() {
-        d = d.arg("image", format!("DecorationImage(fit: BoxFit.cover, image: Image.asset('assets/images/{}').image)", crate::media::name(&x.background_image).replace('\'', "")));
-    }
+    if let Some(image) = background_code(p) { d = d.arg("image", image); }
     d = d.arg_if(p.circular(), "shape", || "BoxShape.circle".into());
     d = if p.gradient() {
-        d.arg("gradient", format!("LinearGradient(colors: [{}, {}], begin: AlignmentDirectional(0.0, -1.0), end: AlignmentDirectional(0, 1.0))", g.bound_color(p, "fill", p.fill()), g.bound_color(p, "gradient_to", p.gradient_to())))
+        // A gradient made before the colours' list: the fill and Gradient To, their variables kept.
+        let listed = p.spec.contains_key("gradient_colors");
+        d.arg("gradient", gradient_with(p, &|i, c| if listed { crate::codegen::color(c) } else if i == 0 { g.bound_color(p, "fill", p.fill()) } else { g.bound_color(p, "gradient_to", p.gradient_to()) }))
     } else {
         d.arg("color", g.bound_color(p, "fill", p.fill()))
     };
-    if p.elevation() > 0.0 || p.bindings.contains_key("elevation") || x.box_shadow {
-        let elevation = if p.elevation() > 0.0 { p.elevation() } else { 2.0 };
+    // Box Shadow: its own values; else the Elevation's shadow.
+    if x.box_shadow {
+        d = d.arg("boxShadow", format!("[{}]", shadow_code(p)));
+    } else if p.elevation() > 0.0 || p.bindings.contains_key("elevation") {
+        let elevation = p.elevation();
         d = d.arg("boxShadow", format!("[BoxShadow(blurRadius: {:.1}, color: Color(0x33000000), offset: Offset(0.0, {:.1}))]", elevation * 3.0, g.number(p, "elevation", elevation)));
     }
     // Each corner (spec "radii") or its variable, else all of them.
@@ -512,8 +378,12 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         let on = |i: usize| if x.border_sides[i] { side } else { BorderSide::default() };
         Border { top: on(0), right: on(1), bottom: on(2), left: on(3) }
     });
-    let shadows = if p.elevation() > 0.0 || x.box_shadow {
-        let elevation = if p.elevation() > 0.0 { p.elevation() } else { 2.0 } as f64;
+    let shadows = if x.box_shadow {
+        let (c, blur, spread, dx, dy) = shadow_values(p);
+        let c = cx.color(&c);
+        vec![BoxShadow { color: c, dx: dx as f64, dy: dy as f64, blur_radius: blur as f64, spread_radius: spread.unwrap_or(0.0) as f64 }]
+    } else if p.elevation() > 0.0 {
+        let elevation = p.elevation() as f64;
         vec![BoxShadow { color: 0x3300_0000, dx: 0.0, dy: elevation, blur_radius: elevation * 3.0, spread_radius: 0.0 }]
     } else {
         vec![]
@@ -524,7 +394,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         border_radius: radius,
         shape: if p.circular() { BoxShape::Circle } else { BoxShape::Rectangle },
         shadows,
-        gradient: p.gradient().then(|| vec![cx.color(p.fill()), cx.color(p.gradient_to())]),
+        gradient: p.gradient().then(|| crate::layout_props::gradient_colors(p).iter().map(|c| cx.color(c)).collect()),
     };
     let (width, height) = (cx.dimension(p, "width", p.width_mode, p.width), cx.dimension(p, "height", p.height_mode, p.height));
     let mut b = compose::container(&mut cx.tree, ContainerSpec {
@@ -558,7 +428,10 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let x = p.container();
     let mut c = Call::new(if x.implicit_animated { "AnimatedContainer" } else { "Container" });
     if x.implicit_animated {
-        c = c.arg("duration", "const Duration(milliseconds: 100)").arg("curve", "Curves.easeInOut");
+        // Duration (ms) and Animation Curve (07-implicit-animated-on: 100, Unset = easeInOut).
+        let ms = crate::layout_props::spec_f32(p, "anim_duration").unwrap_or(100.0).round() as i64;
+        let curve = p.spec.get("anim_curve").map(|c| format!("Curves.{}", crate::actions::curve_name(c))).unwrap_or_else(|| "Curves.easeInOut".into());
+        c = c.arg("duration", format!("const Duration(milliseconds: {ms})")).arg("curve", curve);
     }
     if let Some(w) = g.dimension(p, "width", p.width_mode, p.width) { c = c.arg("width", w); }
     if let Some(h) = g.dimension(p, "height", p.height_mode, p.height) { c = c.arg("height", h); }
@@ -644,7 +517,7 @@ mod tests {
               decoration: BoxDecoration(
                 image: DecorationImage(fit: BoxFit.cover, image: Image.asset('assets/images/photo.png').image),
                 color: Color(0xFFFF5722),
-                boxShadow: [BoxShadow(blurRadius: 9.0, color: Color(0x33000000), offset: Offset(0.0, 3.0))],
+                boxShadow: [BoxShadow(blurRadius: 4.0, color: Color(0x33000000), offset: Offset(0.0, 2.0))],
                 borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(8.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(16.0)),
                 border: FullStyledBorder(side: BorderSide(color: context.appColors.primary, width: 2.0), style: FullDashStyle.dashed, dashLength: 6.0, dashGap: 4.0, showRight: false, showLeft: false),
               ),

@@ -240,7 +240,9 @@ pub fn dynamic_supported(kind: Kind) -> bool {
     // Verified multi-child families; Form, TabBar, ConditionalBuilder, and the
     // two-sided FlippableCard are deliberately not treated as list builders.
     matches!(kind, Kind::Column | Kind::Row | Kind::Flex | Kind::Stack | Kind::ListView | Kind::GridView |
-        Kind::PageView | Kind::Wrap | Kind::StaggeredView | Kind::Carousel | Kind::SwipeableStack | Kind::PaginatedDataTable)
+        Kind::PageView | Kind::Wrap | Kind::StaggeredView | Kind::Carousel | Kind::SwipeableStack | Kind::PaginatedDataTable
+        // 60-stickyheader/01: its content can be generated (the tab bar has the tab).
+        | Kind::StickyHeader)
 }
 
 /// Original inspector predicate 0x1f9cecc: allowDynamicChildren(node) &&
@@ -330,8 +332,11 @@ pub fn tabs(app: &FlowApp) -> Vec<(RightTab, &'static str, &'static str)> {
     // Glyphs of the original's tab bar (NewFFIcons, the play sign is Lucide); right::tabs picks
     // each tab's font.
     let mut tabs = vec![(RightTab::Properties, "\u{e924}", "Properties"),
-        (RightTab::Actions, "\u{e906}", "Actions"),
-        (RightTab::BackendQuery, "\u{e902}", "Backend Query")];
+        (RightTab::Actions, "\u{e906}", "Actions")];
+    // GenUI Chat has no Backend Query (64-genui-chat/01-ajout: four tabs).
+    // A RichTextSpan neither (24-richtext/08-clic-style-span-selectionne: four tabs).
+    // A DataTable neither (21-datatable/01-ajout: its rows come from Generate Dynamic Children).
+    if !app.selected_node().is_some_and(|n| matches!(n.kind, Kind::GenUIChat | Kind::RichTextSpan | Kind::PaginatedDataTable)) { tabs.push((RightTab::BackendQuery, "\u{e902}", "Backend Query")); }
     if app.selected_node().is_some_and(dynamic_configurable) {
         tabs.push((RightTab::DynamicChildren, "\u{e90d}", "Generate Dynamic Children"));
     }
@@ -1551,10 +1556,12 @@ pub fn additional_supported(kind: Kind) -> bool {
     // ToggleIcon, Transform).
     matches!(kind, Kind::Text | Kind::Container | Kind::Card | Kind::Image | Kind::CircleImage | Kind::Icon |
         Kind::Row | Kind::Column | Kind::Stack | Kind::ListView | Kind::GridView | Kind::Wrap | Kind::Divider | Kind::VerticalDivider | Kind::Spacer
-        | Kind::AspectRatio | Kind::Badge | Kind::Barcode | Kind::Blur | Kind::Carousel | Kind::Checkbox | Kind::ConditionalBuilder
+        | Kind::AspectRatio | Kind::Badge | Kind::Barcode | Kind::DragTarget | Kind::Blur | Kind::Carousel | Kind::Checkbox | Kind::ConditionalBuilder
         | Kind::Draggable | Kind::Expandable | Kind::Flex | Kind::FlippableCard | Kind::IconButton | Kind::LottieAnimation | Kind::Markdown
         | Kind::MouseRegion | Kind::ProgressBar | Kind::RatingBar | Kind::RichText | Kind::RiveAnimation | Kind::Signature | Kind::Slider
-        | Kind::StaggeredView | Kind::StickyHeader | Kind::Switch | Kind::TextField | Kind::ToggleIcon | Kind::Transform | Kind::SlidableListTile | Kind::ListTile | Kind::PageView | Kind::PinCode | Kind::TabBar | Kind::CheckboxListTile | Kind::SwitchListTile | Kind::Tooltip)
+        | Kind::StaggeredView | Kind::Form | Kind::StickyHeader | Kind::Switch | Kind::TextField | Kind::ToggleIcon | Kind::Transform | Kind::SlidableListTile | Kind::ListTile | Kind::PageView | Kind::PinCode | Kind::TabBar | Kind::CheckboxListTile | Kind::SwitchListTile | Kind::Tooltip
+        // widgets/flutterflow/44-shaderwrapper, 45-shaderfill.
+        | Kind::ShaderWrapper | Kind::ShaderFill)
 }
 pub fn additional_errors(kind: Kind, code: &str) -> Vec<String> {
     let mut errors = vec![]; let mut names = vec![];
@@ -1592,11 +1599,10 @@ pub fn advanced_fields(kind:Kind)->Vec<AdvancedField> {
 }
 pub fn advanced_ui(ui:&mut Ui,q:&str,node:&mut Node,choices:&[Choice]) {
     let fields=advanced_fields(node.kind);if fields.is_empty(){return;}
+    // The TextField draws its own (crate::widgets::text_field: its Additional Properties section).
+    if node.kind==Kind::TextField { return; }
     crate::right::section(ui,q,"Additional Properties","keyboard input scroll axis overflow",|ui| {
         for (key,label,ty,default,options,_) in fields {
-            if node.kind==Kind::TextField && crate::widgets::text_field::drawn_by_panel(key) { continue; }
-            // Password Field follows Enabled (right/strips/textfield).
-            if node.kind==Kind::TextField && key=="showClearIcon" { crate::widgets::text_field::password_rows(ui,&mut node.props); }
             // Auto Fill Hint is off until Autocomplete is on.
             if key=="autofillHints" && !node.inspector.widget_fields.get("autocomplete").is_some_and(|i| i.value=="true") { ui.add_enabled_ui(false, |ui| select(ui,label,&mut String::new(),options)); continue; }
             if ty==crate::model::VarType::Boolean && options.is_empty() {
@@ -1621,6 +1627,8 @@ pub fn apply_advanced(code:&str,node:&Node,project:&Project)->String {
         let Some(input)=node.inspector.widget_fields.get(key) else{continue};
         // TextField's (crate::widgets::text_field).
         if prefix=="special" {
+            // A special field set from a variable writes the variable (a TextField's Cursor Color ⚙).
+            if input.variable.is_some() && key=="cursorColor" { arguments.push(format!("{key}: {},", input_dart(input,project))); continue; }
             if let Some(argument)=crate::widgets::text_field::special_argument(key,&input.value,&mut code) { arguments.push(argument); }
             continue;
         }
@@ -2104,7 +2112,9 @@ mod tests {
         for kind in crate::model::PALETTE.iter().flat_map(|category|category.kinds.iter()).copied()
             .chain([Kind::ComponentRef,Kind::CustomWidget,Kind::DataTable]) {
             let supported=matches!(kind,Kind::Column|Kind::Row|Kind::Flex|Kind::Stack|Kind::ListView|Kind::GridView|
-                Kind::PageView|Kind::Wrap|Kind::StaggeredView|Kind::Carousel|Kind::SwipeableStack|Kind::PaginatedDataTable);
+                Kind::PageView|Kind::Wrap|Kind::StaggeredView|Kind::Carousel|Kind::SwipeableStack|Kind::PaginatedDataTable|
+                // Its content (widgets/flutterflow/60-stickyheader/01).
+                Kind::StickyHeader);
             let node=Node::new(kind);let id=node.id;
             app.project.pages[0].root.children=vec![node];app.selected=Some(id);
             app.right=RightTab::DynamicChildren;

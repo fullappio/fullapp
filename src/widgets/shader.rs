@@ -14,22 +14,21 @@
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::{choice_from, choice_value, color_from, color_value, from, PropSpec, PropType, WidgetSpec};
-use crate::app::MUTED;
 use crate::codegen::{color, esc, Gen};
 use crate::dart::Call;
-use crate::model::{Kind, Node, WidgetProps};
-use crate::right::{color_field, row, toggle};
+use crate::model::{ColorRef, Kind, Node, WidgetProps};
 use crate::shaders::{dart_double, default_params, preset, presets_for, AnimationMode, Preset, ShaderSettings, TapAnimation, PRESETS};
-use egui::{RichText, Ui};
+use egui::Ui;
 use serde_json::{json, Value};
 
 pub static WRAPPER: WidgetSpec = WidgetSpec {
     kind: Kind::ShaderWrapper,
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
-    title: None,
+    title: Some("Shader Wrapper"),
     packages: &["material_palette"],
-    stored: &[],
+    // Implicit Animated, its Curve and Duration (the panel's, 44-shaderwrapper/06).
+    stored: &["spec.implicit", "spec.implicit_curve", "spec.implicit_ms"],
     description: "A material_palette effect drawn over its one child (<Preset>ShaderWrap: Ripple, Burn, Smoke, Pixel Dissolve…, the tap \
         presets react to taps), or a custom fragment shader of the project (shaderMode asset: ShaderWrap with its uniforms); \
         without a child it wraps an empty Container. Its parameters, animation (continuous, implicit time or an explicit \
@@ -45,9 +44,10 @@ pub static FILL: WidgetSpec = WidgetSpec {
     kind: Kind::ShaderFill,
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
-    title: None,
+    title: Some("Shader Fill"),
     packages: &["material_palette"],
-    stored: &[],
+    // Implicit Animated, its Curve and Duration (the panel's, 44-shaderwrapper/06).
+    stored: &["spec.implicit", "spec.implicit_curve", "spec.implicit_ms"],
     description: "A material_palette effect filling its area (<Preset>ShaderFill in a LayoutBuilder: gradients, Marble Smear, Fur, Liquid \
         Patina, Metal Smoke…), or a custom fragment shader of the project (shaderMode asset: ShaderFill with its uniforms). Its \
         size is the widget's stored width / height (200 × 200 when new): a fixed one (a number, a share of the screen or its \
@@ -261,183 +261,251 @@ macro_rules! shader_props {
 static WRAPPER_PROPS: [PropSpec; 26] = shader_props!(WRAP_PRESETS);
 static FILL_PROPS: [PropSpec; 26] = shader_props!(FILL_PRESETS);
 
-/// The ShaderWrapper / ShaderFill Properties section (FFShaderWrapperClass / FFShaderFillClass.internalPropertyEditors
-/// 0xcb36a4 / 0xc9bec0): Shader Mode; Shader Asset and its uniforms, or Preset and its parameters; Interactive; Time
-/// Animation Behavior and its rows; Persist Taps and Tap Animation; Cache.
+/// The Shader Wrapper / Shader Fill section (44-shaderwrapper, 45-shaderfill; FFShaderWrapperClass /
+/// FFShaderFillClass.internalPropertyEditors 0xcb36a4 / 0xc9bec0): the fill's Width and Height first (each the
+/// panel's width, PX | % on its label's line); Shader Mode (Custom, Preset); Shader Asset and its uniforms, or Preset
+/// and its parameters (sliders and their values, the colours in lower case, each with ⚙); Implicit Animated (Curve,
+/// Duration (ms) ⚙ once on); Interactive; Time Animation Behavior and its rows; Persist Taps and Tap Animation; Cache.
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
+static FILL_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
 
-/// The ShaderFill's: Width and Height first (FFShaderFillClass.internalPropertyEditors 0xc9bec0), then the rest.
-static FILL_PANEL: [Row; 2] = [Row::Editor(Editor::Size), Row::Editor(Editor::Custom(panel))];
+/// The order the panel lists a preset's parameters in: Ripple's colour then its origins first (its Origin Scale has
+/// no row, 44-shaderwrapper/02); a gradient's colours, as many as its Color Count, just before Color Count
+/// (45-shaderfill/03); the colours first otherwise. (false, i): values[i]; (true, i): colors[i].
+fn param_order(s: &ShaderSettings) -> Vec<(bool, usize)> {
+    let mut out = Vec::new();
+    if s.preset == "RIPPLE" {
+        out.extend((0..s.colors.len()).map(|i| (true, i)));
+        for key in ["origin1X", "origin1Y", "origin2X", "origin2Y", "frequency", "numWaves", "amplitude", "speed"] {
+            if let Some(i) = s.values.iter().position(|(k, _)| k == key) { out.push((false, i)); }
+        }
+        return out;
+    }
+    if let Some(at) = s.values.iter().position(|(k, _)| k == "colorCount") {
+        let count = (s.values[at].1.round().max(0.0) as usize).min(s.colors.len());
+        out.extend((0..at).map(|i| (false, i)));
+        out.extend((0..count).map(|i| (true, i)));
+        out.extend((at..s.values.len()).map(|i| (false, i)));
+        return out;
+    }
+    out.extend((0..s.colors.len()).map(|i| (true, i)));
+    out.extend((0..s.values.len()).map(|i| (false, i)));
+    out
+}
 
 fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
+    use super::ff_rows as ff;
+    use crate::model::VarType;
+    use egui::Id;
     let (k, id, theme) = (ctx.kind, ctx.id, ctx.theme);
     let fill = k == Kind::ShaderFill;
+    let mut f = ff::Form::begin(ui);
+    if fill {
+        // Width and Height, each across the panel (45-shaderfill/02).
+        for (c, (label, key)) in [("Width", "width"), ("Height", "height")].into_iter().enumerate() {
+            let cap = f.line_of(20.0, ff::FIELD);
+            let bind = crate::bindings::field(k, label);
+            ff::label_var(ui, f.x, cap, label, None, id, ctx.bindings, ctx.choices);
+            let unit_key = format!("{key}_unit");
+            let mut percent = ctx.props.spec.get(&unit_key).is_some_and(|u| u == "%");
+            if ff::units(ui, Id::new(("shader-units", id, key)), f.x + f.w, cap, &mut percent) {
+                if percent { ctx.props.spec.insert(unit_key.clone(), "%".into()); } else { ctx.props.spec.remove(&unit_key); }
+            }
+            let cell = egui::Rect::from_min_size(egui::pos2(f.x, cap + 20.0), egui::vec2(f.w, ff::FIELD));
+            if let Some((bkey, ty)) = bind { if ff::bound_chip(ui, cell, bkey, ty, ctx.bindings) { continue; } }
+            use crate::model::SizeMode;
+            let p = &mut *ctx.props;
+            let (mode, v) = if c == 0 { (p.width_mode, p.width) } else { (p.height_mode, p.height) };
+            let value = match mode { SizeMode::Auto => None, SizeMode::Fixed => Some(v), SizeMode::Fill => Some(f32::INFINITY) };
+            let tip = if c == 0 { "Set to infinity (fill the available width)" } else { "Set to infinity (fill the available height)" };
+            if let Some(new) = ff::size_field(ui, cell, Id::new(("shader-size", id, key)), value, true, tip) {
+                let (m, val) = match new { None => (SizeMode::Auto, v), Some(x) if x.is_infinite() => (SizeMode::Fill, v), Some(x) => (SizeMode::Fixed, x) };
+                if c == 0 { p.width_mode = m; p.width = val; } else { p.height_mode = m; p.height = val; }
+            }
+        }
+    }
+    // Shader Mode: Custom (the project's .frag file) or Preset.
+    let cap = f.line();
+    ff::label(ui, f.x, cap, "Shader Mode", ff::MUTED);
+    let modes = ["Custom", "Preset"];
+    let custom = ctx.props.shader().custom;
+    if let Some(i) = ff::dropdown(ui, Id::new(("shader-mode", id)), f.full(cap + 19.0), &modes, if custom { 0 } else { 1 }) { ctx.props.shader_mut().custom = i == 0; }
+    if ctx.props.shader().custom {
+        // The project's .frag file and buildCustomUniformEditors (0xca03e0): « Uniform <n> », 0 … 10.
+        let cap = f.line();
+        ff::label(ui, f.x, cap, "Shader Asset", ff::MUTED);
+        let cell = f.full(cap + 19.0);
+        let s = ctx.props.shader_mut();
+        let name = std::path::Path::new(&s.asset).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "Unset".into());
+        let response = ui.interact(cell, Id::new(("shader-asset", id)), egui::Sense::click());
+        ff::frame(ui, cell, ff::LIST_FILL, false);
+        ui.painter().text(egui::pos2(cell.left() + 10.0, cell.center().y), egui::Align2::LEFT_CENTER, &name, ff::font(13.0), if s.asset.is_empty() { ff::MUTED } else { ff::TEXT });
+        if response.on_hover_text(&s.asset).clicked() {
+            if let Some(file) = crate::file_dialog::FileDialog::new().add_filter("Fragment shader", &["frag"]).pick_file() { s.asset = file.to_string_lossy().to_string(); }
+        }
+        let count = s.uniforms.len();
+        for i in 0..count {
+            let v = ctx.props.shader().uniforms[i] as f64;
+            if let Some(v) = ff::slider_row(ui, &mut f, id, &format!("uniform{i}"), &format!("Uniform {}", i + 1), None, Some(v), 0.0..=10.0, ctx.bindings, ctx.choices) {
+                ctx.props.shader_mut().uniforms[i] = v.unwrap_or(0.0) as f32;
+            }
+        }
+        let top = f.custom(12.0, ff::FIELD, 10.0);
+        let add = egui::Rect::from_min_size(egui::pos2(f.x, top), egui::vec2(120.0, ff::FIELD));
+        let response = ui.interact(add, Id::new(("shader-add-uniform", id)), egui::Sense::click());
+        ff::frame(ui, add, egui::Color32::TRANSPARENT, false);
+        ui.painter().text(add.center(), egui::Align2::CENTER_CENTER, "+ Add Uniform", ff::font(13.0), ff::TEXT);
+        if response.clicked() { ctx.props.shader_mut().uniforms.push(0.0); }
+    } else {
+        let cap = f.line();
+        ff::label(ui, f.x, cap, "Preset", ff::MUTED);
+        let options: Vec<&Preset> = presets_for(fill).collect();
+        let names: Vec<&str> = options.iter().map(|p| p.label).collect();
+        let current = options.iter().position(|o| o.id == ctx.props.shader().preset);
+        let shown = if current.is_none() { Some("Unset") } else { None };
+        if let Some(i) = ff::dropdown_shown(ui, Id::new(("shader-preset", id)), f.full(cap + 19.0), &names, current.unwrap_or(0), shown) {
+            crate::shaders::set_preset(ctx.props.shader_mut(), options[i].id);
+        }
+        // The preset's parameters (FFShaderParam): a slider over the definition's range and its value, a colour.
+        if let Some(defs) = crate::shaders::params(&ctx.props.shader().preset) {
+            for (is_color, i) in param_order(ctx.props.shader()) {
+                if is_color {
+                    let key = defs.colors.get(i).map(|(k, _)| k.as_str()).unwrap_or("");
+                    let cap = f.line();
+                    let bind: Option<(&'static str, VarType)> = (!key.is_empty()).then_some((key, VarType::Color));
+                    ff::label_var(ui, f.x, cap, key, bind, id, ctx.bindings, ctx.choices);
+                    let cell = f.left(cap + 19.0);
+                    if !key.is_empty() && ff::bound_chip(ui, cell, key, VarType::Color, ctx.bindings) { continue; }
+                    let c = ctx.props.shader().colors[i].1.clone();
+                    let default = crate::shaders::default_params(&ctx.props.shader().preset).1.get(i).map(|(_, c)| c.clone()).unwrap_or(ColorRef::None);
+                    if let Some(c) = ff::color_cell(ui, cell, ("shader-color", id, i), &c, theme, default, true) { ctx.props.shader_mut().colors[i].1 = c; }
+                } else {
+                    let key = defs.values.get(i).map(|(k, _)| k.as_str()).unwrap_or("");
+                    let value = ctx.props.shader().values[i].1;
+                    let (label, range) = match defs.ranges.get(key) { Some((label, min, max)) => (label.as_str(), *min..=*max), None => (key, value.min(0.0)..=value.max(1.0)) };
+                    let bind: Option<(&'static str, VarType)> = (!key.is_empty()).then_some((key, VarType::Double));
+                    if let Some(v) = ff::slider_row(ui, &mut f, id, key, label, bind, Some(value), range, ctx.bindings, ctx.choices) {
+                        ctx.props.shader_mut().values[i].1 = v.unwrap_or(0.0);
+                    }
+                }
+            }
+        }
+    }
+    // Implicit Animated (44-shaderwrapper/06): Curve and Duration (ms) ⚙ once on.
+    let on = ctx.props.spec.get("implicit").is_some_and(|v| v == "true");
+    let cap_before = f.end;
+    if let Some(v) = ff::bold_switch(ui, &mut f, Id::new(("shader-implicit", id)), "Implicit Animated", on, true) { ctx.props.spec.insert("implicit".into(), v.to_string()); }
+    let _ = cap_before;
+    if on {
+        f.end -= 4.0;
+        let cap = f.line();
+        ff::label(ui, f.x, cap, "Curve", ff::MUTED);
+        let curves = ["Linear", "Ease", "Ease In", "Ease Out", "Ease In Out", "Fast Out Slow In", "Bounce In", "Bounce Out", "Elastic In", "Elastic Out"];
+        let current = ctx.props.spec.get("implicit_curve").cloned().unwrap_or_else(|| "Linear".into());
+        let at = curves.iter().position(|c| *c == current).unwrap_or(0);
+        if let Some(i) = ff::dropdown(ui, Id::new(("shader-implicit-curve", id)), f.full(cap + 19.0), &curves, at) { ctx.props.spec.insert("implicit_curve".into(), curves[i].into()); }
+        let ms = ctx.props.spec.get("implicit_ms").and_then(|v| v.parse::<f64>().ok()).unwrap_or(500.0);
+        if let Some(v) = ff::slider_row(ui, &mut f, id, "implicit_ms", "Duration (ms)", Some(("implicit_ms", VarType::Double)), Some(ms), 0.0..=5000.0, ctx.bindings, ctx.choices) {
+            ctx.props.spec.insert("implicit_ms".into(), v.map(ff::decimal).unwrap_or_default());
+        }
+    }
     let s = ctx.props.shader_mut();
-    row(ui, "Shader Mode", |ui| {
-        egui::ComboBox::from_id_salt(("shader-mode", id)).selected_text(if s.custom { "Shader Asset" } else { "Preset" }).show_ui(ui, |ui| {
-            ui.selectable_value(&mut s.custom, true, "Shader Asset");
-            ui.selectable_value(&mut s.custom, false, "Preset");
-        });
-    });
-    if s.custom {
-        // The project's .frag file and buildCustomUniformEditors (0xca03e0): "Uniform <n>", 0-10.
-        row(ui, "Shader Asset", |ui| {
-            let name = std::path::Path::new(&s.asset).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "Unset".into());
-            ui.label(name);
-            if ui.button("…").on_hover_text(&s.asset).clicked() {
-                if let Some(file) = crate::file_dialog::FileDialog::new().add_filter("Fragment shader", &["frag"]).pick_file() {
-                    s.asset = file.to_string_lossy().to_string();
-                }
-            }
-        });
-        let mut remove = None;
-        for (i, value) in s.uniforms.iter_mut().enumerate() {
-            row(ui, &format!("Uniform {}", i + 1), |ui| {
-                ui.add(egui::Slider::new(value, 0.0..=10.0));
-                if ui.small_button("×").clicked() { remove = Some(i); }
-            });
-        }
-        if let Some(i) = remove { s.uniforms.remove(i); }
-        if ui.small_button("+").clicked() { s.uniforms.push(0.0); }
-    }
-    if !s.custom {
-    row(ui, "Preset", |ui| {
-        let current = preset(&s.preset).map(|p| p.label).unwrap_or("Unset");
-        egui::ComboBox::from_id_salt(("shader-preset", id)).selected_text(current).show_ui(ui, |ui| {
-            for option in presets_for(fill) {
-                // ShaderPresetCodegenInfo: the package's shader file for this preset.
-                if ui.selectable_label(s.preset == option.id, option.label).on_hover_text(format!("packages/material_palette/shaders/{}", option.frag)).clicked() && s.preset != option.id {
-                    crate::shaders::set_preset(s, option.id);
-                }
-            }
-        });
-    });
-    // The preset's parameters (FFShaderParam): a slider over the definition's range, or the
-    // value as a number when it has none; colours with the colour picker.
-    if let Some(defs) = crate::shaders::params(&s.preset) {
-        for (key, value) in s.values.iter_mut() {
-            let (label, range) = match defs.ranges.get(key.as_str()) {
-                Some((label, min, max)) => (label.clone(), Some(*min..=*max)),
-                None => (key.clone(), None),
-            };
-            row(ui, &label, |ui| {
-                match &range {
-                    Some(range) => { ui.add(egui::Slider::new(value, range.clone())); }
-                    None => { ui.add(egui::DragValue::new(value).speed(0.01)); }
-                }
-            });
-            if let Some(text) = defs.descriptions.get(key.as_str()) {
-                ui.label(RichText::new(text).color(MUTED).size(11.0));
-            }
-        }
-        for (key, color) in s.colors.iter_mut() {
-            row(ui, key, |ui| color_field(ui, ("shader-color", id, key.as_str()), color, theme, false));
-            if let Some(text) = defs.descriptions.get(key.as_str()) {
-                ui.label(RichText::new(text).color(MUTED).size(11.0));
-            }
-        }
-    }
-    }
     let taps = !s.custom && preset(&s.preset).is_some_and(|p| p.taps);
     if taps {
-        row(ui, "Interactive", |ui| {
-            let mut on = s.interactive.unwrap_or(true);
-            if toggle(ui, &mut on).on_hover_text("Enable touch interaction").changed() {
-                s.interactive = Some(on);
-            }
-        });
+        let cap = f.switch();
+        ff::label(ui, f.x, cap, "Interactive", ff::MUTED);
+        let mut v = s.interactive.unwrap_or(true);
+        if ff::switch(ui, Id::new(("shader-interactive", id)), f.x + f.w, cap + 4.5, &mut v).changed() { s.interactive = Some(v); }
     }
-    row(ui, "Time Animation Behavior", |ui| {
-        egui::ComboBox::from_id_salt(("shader-anim", id)).selected_text(s.animation_mode.label()).show_ui(ui, |ui| {
-            for mode in AnimationMode::ALL {
-                ui.selectable_value(&mut s.animation_mode, mode, mode.label());
-            }
-        });
-    });
-    ui.label(RichText::new("Implicit to set animation time like another widget parameter, Continuous to run the default animation constantly, Explicit to set the exact animation curve and duration.").color(MUTED).size(11.0));
+    // Time Animation Behavior: Implicit, Continuous, Explicit.
+    let cap = f.line();
+    ff::label(ui, f.x, cap, "Time Animation Behavior", ff::MUTED);
+    let labels: Vec<&str> = AnimationMode::ALL.iter().map(|m| m.label()).collect();
+    let at = AnimationMode::ALL.iter().position(|m| *m == s.animation_mode).unwrap_or(1);
+    if let Some(i) = ff::dropdown(ui, Id::new(("shader-anim", id)), f.full(cap + 19.0), &labels, at) { s.animation_mode = AnimationMode::ALL[i]; }
     match s.animation_mode {
-        // SliderOptions from the editors (0xcb36a4): Time 0-10, Duration 0-10000 ms, Delay 0-5000 ms,
-        // Range 0-1.
-        AnimationMode::Implicit => row(ui, "Time", |ui| {
-            ui.add(egui::Slider::new(&mut s.time, 0.0..=10.0));
-        }),
+        AnimationMode::Implicit => {
+            let t = s.time as f64;
+            if let Some(v) = ff::slider_row(ui, &mut f, id, "time", "Time", None, Some(t), 0.0..=10.0, ctx.bindings, ctx.choices) { ctx.props.shader_mut().time = v.unwrap_or(0.0) as f32; }
+        }
         AnimationMode::Explicit => {
-            row(ui, "Animation Curve", |ui| {
-                let shown = s.curve.clone().unwrap_or_else(|| "Unset".into());
-                egui::ComboBox::from_id_salt(("shader-curve", id)).selected_text(shown).show_ui(ui, |ui| {
-                    for curve in crate::actions::CURVE_CHOICES {
-                        let value = (*curve != "Unset").then(|| curve.to_string());
-                        ui.selectable_value(&mut s.curve, value, *curve);
-                    }
-                });
-            });
-            for (label, value, default, max) in [("Duration (ms)", &mut s.duration_ms, 2000.0, 10000.0), ("Delay (ms)", &mut s.delay_ms, 0.0, 5000.0)] {
-                row(ui, label, |ui| {
-                    let mut v = value.unwrap_or(default);
-                    if ui.add(egui::Slider::new(&mut v, 0.0..=max)).changed() {
-                        *value = Some(v);
-                    }
-                });
+            let cap = f.line();
+            ff::label(ui, f.x, cap, "Animation Curve", ff::MUTED);
+            let curves = crate::actions::CURVE_CHOICES;
+            let current = s.curve.clone().unwrap_or_else(|| "Unset".into());
+            let at = curves.iter().position(|c| *c == current).unwrap_or(0);
+            if let Some(i) = ff::dropdown(ui, Id::new(("shader-curve", id)), f.full(cap + 19.0), curves, at) { s.curve = (curves[i] != "Unset").then(|| curves[i].to_string()); }
+            for (key, label, default, max) in [("duration", "Duration (ms)", 2000.0, 10000.0), ("delay", "Delay (ms)", 0.0, 5000.0)] {
+                let v = if key == "duration" { ctx.props.shader().duration_ms } else { ctx.props.shader().delay_ms }.unwrap_or(default) as f64;
+                if let Some(v) = ff::slider_row(ui, &mut f, id, key, label, None, Some(v), 0.0..=max, ctx.bindings, ctx.choices) {
+                    let s = ctx.props.shader_mut();
+                    if key == "duration" { s.duration_ms = v.map(|v| v as f32); } else { s.delay_ms = v.map(|v| v as f32); }
+                }
             }
-            row(ui, "Loop", |ui| { toggle(ui, &mut s.looping); });
-            row(ui, "Reverse", |ui| { toggle(ui, &mut s.reverse); });
-            row(ui, "Invert", |ui| { toggle(ui, &mut s.invert); });
-            for (label, value, default) in [("Range Start", &mut s.range_start, 0.0), ("Range End", &mut s.range_end, 1.0)] {
-                row(ui, label, |ui| {
-                    let mut v = value.unwrap_or(default);
-                    if ui.add(egui::Slider::new(&mut v, 0.0..=1.0)).changed() {
-                        *value = Some(v);
-                    }
-                });
+            for (i, label) in ["Loop", "Reverse", "Invert"].into_iter().enumerate() {
+                let cap = f.switch();
+                ff::label(ui, f.x, cap, label, ff::MUTED);
+                let s = ctx.props.shader_mut();
+                let value = [&mut s.looping, &mut s.reverse, &mut s.invert];
+                let v = value.into_iter().nth(i).unwrap();
+                ff::switch(ui, Id::new(("shader-explicit", id, i)), f.x + f.w, cap + 4.5, v);
+            }
+            for (key, label, default) in [("range_start", "Range Start", 0.0), ("range_end", "Range End", 1.0)] {
+                let v = if key == "range_start" { ctx.props.shader().range_start } else { ctx.props.shader().range_end }.unwrap_or(default) as f64;
+                if let Some(v) = ff::slider_row(ui, &mut f, id, key, label, None, Some(v), 0.0..=1.0, ctx.bindings, ctx.choices) {
+                    let s = ctx.props.shader_mut();
+                    if key == "range_start" { s.range_start = v.map(|v| v as f32); } else { s.range_end = v.map(|v| v as f32); }
+                }
             }
         }
         AnimationMode::Continuous => {}
     }
     if taps {
-        row(ui, "Persist Taps", |ui| {
-            let mut on = s.persist_taps.unwrap_or(false);
-            if toggle(ui, &mut on).on_hover_text("Keep tap effects visible after touch ends").changed() {
-                s.persist_taps = Some(on);
-            }
-        });
+        let cap = f.switch();
+        ff::label(ui, f.x, cap, "Persist Taps", ff::MUTED);
+        let s = ctx.props.shader_mut();
+        let mut v = s.persist_taps.unwrap_or(false);
+        if ff::switch(ui, Id::new(("shader-persist", id)), f.x + f.w, cap + 4.5, &mut v).changed() { s.persist_taps = Some(v); }
         // buildTapAnimationEditors (0xc9da9c): every row starts unset.
-        ui.label(RichText::new("Tap Animation").strong());
-        ui.label(RichText::new("Configure the animation played for each tap on interactive shaders.").color(MUTED).size(11.0));
-        let tap = &mut s.tap;
-        row(ui, "Curve", |ui| {
-            let shown = tap.curve.clone().unwrap_or_else(|| "Unset".into());
-            egui::ComboBox::from_id_salt(("shader-tap-curve", id)).selected_text(shown).show_ui(ui, |ui| {
-                for curve in crate::actions::CURVE_CHOICES {
-                    let value = (*curve != "Unset").then(|| curve.to_string());
-                    ui.selectable_value(&mut tap.curve, value, *curve);
-                }
-            });
-        });
-        for (label, value, max) in [("Duration (ms)", &mut tap.duration_ms, 10000.0), ("Delay (ms)", &mut tap.delay_ms, 5000.0)] {
-            row(ui, label, |ui| {
-                let mut v = value.unwrap_or(0.0);
-                if ui.add(egui::Slider::new(&mut v, 0.0..=max)).changed() { *value = Some(v); }
-            });
+        let (_, _) = ff::sub_title(ui, &mut f, id, "Tap Animation", 19.0, false);
+        let cap = f.line();
+        ff::label(ui, f.x, cap, "Curve", ff::MUTED);
+        let curves = crate::actions::CURVE_CHOICES;
+        let tap = &mut ctx.props.shader_mut().tap;
+        let current = tap.curve.clone().unwrap_or_else(|| "Unset".into());
+        let at = curves.iter().position(|c| *c == current).unwrap_or(0);
+        if let Some(i) = ff::dropdown(ui, Id::new(("shader-tap-curve", id)), f.full(cap + 19.0), curves, at) { tap.curve = (curves[i] != "Unset").then(|| curves[i].to_string()); }
+        for (key, label, max) in [("tap_duration", "Duration (ms)", 10000.0), ("tap_delay", "Delay (ms)", 5000.0)] {
+            let t = &ctx.props.shader().tap;
+            let v = if key == "tap_duration" { t.duration_ms } else { t.delay_ms }.map(|v| v as f64);
+            if let Some(v) = ff::slider_row(ui, &mut f, id, key, label, None, v, 0.0..=max, ctx.bindings, ctx.choices) {
+                let t = &mut ctx.props.shader_mut().tap;
+                if key == "tap_duration" { t.duration_ms = v.map(|v| v as f32); } else { t.delay_ms = v.map(|v| v as f32); }
+            }
         }
-        for (label, value) in [("Reverse", &mut tap.reverse), ("Invert", &mut tap.invert)] {
-            row(ui, label, |ui| {
-                let mut on = value.unwrap_or(false);
-                if toggle(ui, &mut on).changed() { *value = Some(on); }
-            });
+        for (i, label) in ["Reverse", "Invert"].into_iter().enumerate() {
+            let cap = f.switch();
+            ff::label(ui, f.x, cap, label, ff::MUTED);
+            let t = &mut ctx.props.shader_mut().tap;
+            let mut v = if i == 0 { t.reverse } else { t.invert }.unwrap_or(false);
+            if ff::switch(ui, Id::new(("shader-tap-switch", id, i)), f.x + f.w, cap + 4.5, &mut v).changed() { if i == 0 { t.reverse = Some(v); } else { t.invert = Some(v); } }
         }
-        for (label, value, default) in [("Range Start", &mut tap.range_start, 0.0), ("Range End", &mut tap.range_end, 1.0)] {
-            row(ui, label, |ui| {
-                let mut v = value.unwrap_or(default);
-                if ui.add(egui::Slider::new(&mut v, 0.0..=1.0)).changed() { *value = Some(v); }
-            });
+        for (key, label, default) in [("tap_range_start", "Range Start", 0.0), ("tap_range_end", "Range End", 1.0)] {
+            let t = &ctx.props.shader().tap;
+            let v = if key == "tap_range_start" { t.range_start } else { t.range_end }.unwrap_or(default) as f64;
+            if let Some(v) = ff::slider_row(ui, &mut f, id, key, label, None, Some(v), 0.0..=1.0, ctx.bindings, ctx.choices) {
+                let t = &mut ctx.props.shader_mut().tap;
+                if key == "tap_range_start" { t.range_start = v.map(|v| v as f32); } else { t.range_end = v.map(|v| v as f32); }
+            }
         }
     }
-    row(ui, "Cache", |ui| {
-        let mut on = s.cache.unwrap_or(false);
-        if toggle(ui, &mut on).on_hover_text("Cache the shader output to improve performance").changed() {
-            s.cache = Some(on);
-        }
-    });
+    // Cache: on for a new fill (0xedfbdc), off for a wrapper.
+    let cap = f.switch();
+    ff::label(ui, f.x, cap, "Cache", ff::MUTED);
+    let s = ctx.props.shader_mut();
+    let mut v = s.cache.unwrap_or(false);
+    if ff::switch(ui, Id::new(("shader-cache", id)), f.x + f.w, cap + 4.5, &mut v).on_hover_text("Cache the shader output to improve performance").changed() { s.cache = Some(v); }
+    f.finish(ui);
 }
 
 /// generateShaderTapConfigProp (0x471d68): `ShaderAnimationConfig(…)` with only the fields that are set, None when none is.
@@ -466,8 +534,10 @@ fn custom_uniform_lines(s: &ShaderSettings, fill: bool) -> Vec<String> {
 /// generateShaderParamsCode (0x472a30): `ShaderParams(values: {…}, colors: {…})`, `'<name>': <value>` joined with ", ";
 /// None when both are empty.
 fn params(s: &ShaderSettings) -> Option<String> {
-    let values: Vec<String> = s.values.iter().map(|(k, v)| format!("'{k}': {}", dart_double(*v))).collect();
-    let colors: Vec<String> = s.colors.iter().map(|(k, c)| format!("'{k}': {}", color(c))).collect();
+    // A parameter set from a variable (its ⚙, keyed by the parameter's name): the variable's value.
+    let bound = |k: &str| BOUND.with(|b| b.borrow().iter().find(|(key, _)| key == k).map(|(_, v)| v.clone()));
+    let values: Vec<String> = s.values.iter().map(|(k, v)| format!("'{k}': {}", bound(k).map(|v| format!("({v}).toDouble()")).unwrap_or_else(|| dart_double(*v)))).collect();
+    let colors: Vec<String> = s.colors.iter().map(|(k, c)| format!("'{k}': {}", bound(k).unwrap_or_else(|| color(c)))).collect();
     let mut parts = Vec::new();
     if !values.is_empty() {
         parts.push(format!("values: {{{}}}", values.join(", ")));
@@ -560,6 +630,11 @@ fn short(v: f32) -> String {
     dart_double(v.to_string().parse::<f64>().unwrap_or(v as f64))
 }
 
+thread_local! {
+    /// The parameters of the shader being written that are set from variables: (name, Dart value).
+    static BOUND: std::cell::RefCell<Vec<(String, String)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
 /// For a call written at `ind`. A wrapper: ShaderWrapperCodeGen._generatePresetCode (0x47421c), `<Class>(`, the settings
 /// and `child:` then the child (`child: Container(),` when empty), or _generateCustomCode (0x473f74) for a custom shader
 /// with its file: `ShaderWrap(shaderPath: …, uniformsCallback: …,` first. A fill: ShaderFillCodeGen._generatePresetCode
@@ -568,6 +643,9 @@ fn short(v: f32) -> String {
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let s = p.shader();
+    let bound: Vec<(String, String)> = s.values.iter().map(|(k, _)| k).chain(s.colors.iter().map(|(k, _)| k))
+        .filter_map(|k| crate::bindings::dart_value(g.project, p, k).map(|v| (k.clone(), v))).collect();
+    BOUND.with(|b| *b.borrow_mut() = bound);
     let running = crate::actions::shader_animation_targets(g.project).contains(&n.id.to_string()).then(|| format!("(_shaderAnimRunning['{}'] ?? false)", n.id));
     let custom = s.custom && !s.asset.trim().is_empty();
     let path = || format!("'{}'", esc(&crate::media::export_path(s.asset.trim())));

@@ -97,7 +97,7 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
             let radius = ws::num(p, k, "radius");
             let path = if p.spec.contains_key("path") { ws::text(p, k, "path") } else { p.label().clone() };
             let seed = if p.spec.contains_key("path") { path.bytes().fold(2166136261u32, |h, b| (h ^ b as u32).wrapping_mul(16777619)) } else { p.image_seed() };
-            let video = if p.spec.contains_key("view") { ws::text(p, k, "view") == "Video" } else { path.ends_with(".mp4") };
+            let video = if p.spec.contains_key("view") { matches!(ws::text(p, k, "view").as_str(), "Video" | "Video Player") } else { path.ends_with(".mp4") };
             let hue = (seed.wrapping_mul(2654435761) >> 8) % 360;
             if video {
                 painter.rect_filled(rect, rr(r, radius), Color32::from_rgb(0x12, 0x14, 0x18));
@@ -142,6 +142,18 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
         // The original's builder can't play YouTube on macOS: a white 16:9 box (WidgetsTest capture).
         Kind::YoutubePlayer if !r.preview => {
             painter.rect_filled(rect, CornerRadius::ZERO, Color32::WHITE);
+        }
+        // Auto Play on: the builder shows « Video Player Placeholder » over the box's diagonals in Primary
+        // (32-videoplayer/05-auto-play-bascule).
+        Kind::VideoPlayer if !r.preview && crate::widget_specs::on(p, Kind::VideoPlayer, "autoplay") => {
+            let primary = BUILDER_PLACEHOLDER_BLUE;
+            let clip = painter.with_clip_rect(rect.intersect(painter.clip_rect()));
+            clip.line_segment([rect.left_top(), rect.right_bottom()], Stroke::new(1.5 * s, primary));
+            clip.line_segment([rect.right_top(), rect.left_bottom()], Stroke::new(1.5 * s, primary));
+            let g = painter.layout_no_wrap("Video Player Placeholder".into(), FontId::proportional(26.0 * s), primary);
+            clip.rect_filled(Rect::from_center_size(rect.center(), g.size() + vec2(8.0 * s, 24.0 * s)), CornerRadius::ZERO, r.tc("Primary Background"));
+            clip.rect_stroke(rect, CornerRadius::ZERO, Stroke::new(1.5 * s, primary), StrokeKind::Inside);
+            clip.galley(rect.center() - g.size() / 2.0, g, primary);
         }
         // The video itself (its first frame on the canvas, playing in a preview) under the
         // original's player controls (Chewie's desktop controls, WidgetsTest capture).
@@ -216,6 +228,27 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
                     painter.text(pos2(rect.left() + 42.0 * s, bar_y), Align2::CENTER_CENTER, crate::render::icon_glyph(speaker), crate::icon_picker::font(speaker, 14.0 * s), white);
                     if ws::on(p, k, "fullscreen") { painter.text(pos2(rect.right() - 20.0 * s, bar_y), Align2::CENTER_CENTER, "⛶", FontId::proportional(13.0 * s), white); }
                 }
+            } else if k == Kind::VideoPlayer {
+                // The player before its video is read (32-videoplayer/01-ajout without the network's first frame):
+                // Chewie's controls as over the picture, the clock at 00:00 / 00:00.
+                if ws::on(p, k, "controls") && !playing {
+                    painter.circle_filled(rect.center(), 27.0 * s, Color32::from_black_alpha(120));
+                    painter.text(rect.center(), Align2::CENTER_CENTER, crate::render::icon_glyph("play_arrow"), crate::nav_icons::font(30.0 * s), Color32::WHITE);
+                }
+                if ws::on(p, k, "controls") {
+                    let white = Color32::WHITE;
+                    let bar_y = rect.bottom() - 58.0 * s;
+                    let (l, rgt) = (rect.left() + 12.0 * s, rect.right() - 12.0 * s);
+                    let track = Rect::from_min_max(pos2(l, bar_y - 5.0 * s), pos2(rgt, bar_y + 5.0 * s));
+                    painter.rect_filled(track, CornerRadius::same((5.0 * s) as u8), Color32::from_white_alpha(90));
+                    painter.circle_filled(pos2(l + 6.0 * s + (rgt - l - 12.0 * s) * prog, bar_y), 6.0 * s, Color32::from_rgb(0x42, 0x8E, 0xF4));
+                    let row_y = rect.bottom() - 28.0 * s;
+                    let icon = |x: f32, name: &str, size: f32| { painter.text(pos2(x, row_y), Align2::CENTER_CENTER, crate::render::icon_glyph(name), crate::nav_icons::font(size * s), white); };
+                    icon(rect.left() + 31.0 * s, if playing { "pause" } else { "play_arrow" }, 24.0);
+                    icon(rect.left() + 70.0 * s, "volume_off", 22.0);
+                    painter.text(pos2(rect.left() + 97.0 * s, row_y), Align2::LEFT_CENTER, "00:00 / 00:00", FontId::proportional(14.0 * s), white);
+                    icon(rect.right() - 18.0 * s, "settings", 22.0);
+                }
             } else {
                 if !playing { play_button(r, rect.center(), 26.0, Color32::from_white_alpha(50)); }
                 // Show Controls (on by default), with the speed menu and full screen buttons it allows.
@@ -272,9 +305,13 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
         }
         // The original renders the document; the editor has no PDF engine: the page (A4, fitted to
         // the height as the capture shows it), blank rather than with lines of its own.
+        // The file's first page as tall as the viewer, centred (49-pdfviewer/01); a blank page while it loads.
         Kind::PdfViewer if !r.preview => {
-            let page = Rect::from_center_size(rect.center(), vec2(rect.height() / 1.414, rect.height()));
-            painter.rect_filled(page.intersect(rect), CornerRadius::ZERO, Color32::WHITE);
+            let source = crate::widget_specs::text(p, Kind::PdfViewer, "path");
+            if !crate::pdf_page::paint(&painter, rect, r.rt.resolve(&source).trim()) {
+                let page = Rect::from_center_size(rect.center(), vec2(rect.height() / 1.414, rect.height()));
+                painter.rect_filled(page.intersect(rect), CornerRadius::ZERO, Color32::WHITE);
+            }
         }
         Kind::PdfViewer => {
             painter.rect_filled(rect, CornerRadius::ZERO, Color32::from_gray(0x52));
@@ -458,7 +495,7 @@ fn video_controls(r: &Renderer, rect: Rect, playing: bool, progress: f32, speed:
 
 /// The Video Player's source: its Path (the original's sample video for a new one), an asset
 /// imported from a project, or the legacy label.
-fn video_source(p: &WidgetProps) -> String {
+pub(crate) fn video_source(p: &WidgetProps) -> String {
     if p.spec.contains_key("path") { crate::widget_specs::text(p, Kind::VideoPlayer, "path") }
     else if (p.label().starts_with("http") || std::path::Path::new(p.label()).exists()) && !p.label().contains("example.com") { p.label().clone() }
     else { crate::widget_specs::text(p, Kind::VideoPlayer, "path") }

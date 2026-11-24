@@ -89,12 +89,12 @@ class _HomePageState extends State<HomePage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             CircularPercentIndicator(percent: 0.50, radius: 60.0, lineWidth: 12.0, animation: true, animateFromLastPercent: true, center: Text('50%', style: context.appTextStyles.headlineSmall), progressColor: context.appColors.primary, backgroundColor: context.appColors.accent4),
-            LinearPercentIndicator(percent: 0.30, lineHeight: 8.0, animation: false, center: Text('50%', style: context.appTextStyles.headlineSmall), progressColor: Color(0xFF123456), backgroundColor: context.appColors.secondary, barRadius: Radius.circular(4.0), padding: EdgeInsets.zero),
+            LinearPercentIndicator(percent: 0.30, width: 120.0, lineHeight: 8.0, animation: false, center: Text('50%', style: context.appTextStyles.headlineSmall), progressColor: Color(0xFF123456), backgroundColor: context.appColors.secondary, barRadius: Radius.circular(4.0), padding: EdgeInsets.zero),
             CircularPercentIndicator(percent: 0.50, radius: MediaQuery.sizeOf(context).width * 0.2000, lineWidth: 12.0, animation: true, animateFromLastPercent: true, startAngle: 90.0, center: Text('50%', style: context.appTextStyles.titleMedium.override(fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis), progressColor: Color(0xFFFF5722), backgroundColor: context.appColors.accent4),
             CircularPercentIndicator(percent: 0.50, radius: 32.0, lineWidth: 12.0, animation: true, animateFromLastPercent: true, center: Text('50%', style: context.appTextStyles.headlineSmall.override(fontWeight: FontWeight.w600)), progressColor: context.appColors.primary, backgroundColor: context.appColors.accent4),
             CircularPercentIndicator(percent: 0.50, radius: 60.0, lineWidth: 12.0, animation: false, progressColor: context.appColors.primary, backgroundColor: context.appColors.accent4),
             CircularPercentIndicator(percent: (value).toDouble(), radius: (value) / 2, lineWidth: (value).toDouble(), animation: flag, animateFromLastPercent: true, startAngle: value, center: Text(name, style: context.appTextStyles.headlineSmall.override(fontSize: (value).toDouble(), letterSpacing: (value).toDouble(), lineHeight: (value).toDouble())), progressColor: tint, backgroundColor: tint),
-            LinearPercentIndicator(percent: (value).toDouble(), lineHeight: (value).toDouble(), animation: flag, animateFromLastPercent: true, center: Text((count).toString(), style: context.appTextStyles.headlineSmall), progressColor: tint, backgroundColor: tint, barRadius: Radius.circular((value).toDouble() / 2), padding: EdgeInsets.zero),
+            LinearPercentIndicator(percent: (value).toDouble(), width: 120.0, lineHeight: (value).toDouble(), animation: flag, animateFromLastPercent: true, center: Text((count).toString(), style: context.appTextStyles.headlineSmall), progressColor: tint, backgroundColor: tint, barRadius: Radius.circular((value).toDouble() / 2), padding: EdgeInsets.zero),
             FullTimer(initialTime: 60000, style: context.appTextStyles.headlineSmall.override(color: context.appColors.primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000, controller: _timerControllers['8101'] ??= FullTimerController()),
             FullTimer(initialTime: 90500, style: context.appTextStyles.titleMedium.override(color: Color(0xFFFF5722), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), countUp: true, format: 'HH:mm:ss', updateInterval: 16, controller: _timerControllers['8102'] ??= FullTimerController(), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis),
             FullTimer(initialTime: 60000, style: context.appTextStyles.headlineSmall.override(color: tint, fontSize: (value).toDouble(), letterSpacing: (value).toDouble(), lineHeight: (value).toDouble()), countUp: false, format: 'ss', updateInterval: 1000, controller: _timerControllers['8103'] ??= FullTimerController()),
@@ -184,9 +184,8 @@ safeSetState(() { _values['82041'] = v; });
                   obscureText: false,
                   decoration: InputDecoration(
                     labelText: 'Label here...',
-                    labelStyle: context.appTextStyles.labelMedium,
                     enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                    focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                    focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: Color(0x00000000), width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                     filled: true,
                     fillColor: context.appColors.secondaryBackground,
                   ),
@@ -278,7 +277,7 @@ safeSetState(() { _values['82041'] = v; });
               child:
                 const SizedBox(),
             ),
-            ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 4.0, sigmaY: 4.0),
+            ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 2.0, sigmaY: 2.0),
               child:
                 [
                   Text('Blurred',
@@ -291,25 +290,23 @@ safeSetState(() { _values['82041'] = v; });
                 style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
               ),
             ][0],
-            ClipRRect(borderRadius: BorderRadius.circular(12.0), child: BackdropFilter(
+            ClipRRect(borderRadius: BorderRadius.circular(0.0), child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 10.0, sigmaY: 2.5),
-              child: Container(color: Color(0x3CFFFFFF),
-                child:
-                  [
-                    Text('Frosted',
-                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
-                    ),
-                  ][0],
-              ),
+              child:
+                [
+                  Text('Frosted',
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
+                  ),
+                ][0],
             )),
             ClipRRect(borderRadius: BorderRadius.circular(0.0), child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 4.0, sigmaY: 4.0),
+              filter: ImageFilter.blur(sigmaX: 2.0, sigmaY: 2.0),
               child: Container(color: context.appColors.primary,
                 child:
                   const SizedBox(),
               ),
             )),
-            ClipRRect(borderRadius: BorderRadius.circular((value).toDouble()), child: BackdropFilter(
+            ClipRRect(borderRadius: BorderRadius.circular(0.0), child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: (value).toDouble(), sigmaY: (value).toDouble()),
               child: Container(color: tint,
                 child:

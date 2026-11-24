@@ -6,13 +6,12 @@
 //! help says so. The package (pin_code_fields) stays
 //! in its registry entry (`WidgetSpec::packages`).
 
-use super::panel::{Editor, PanelCtx, Row};
+use super::panel::{Editor, PanelCtx, Row, Section};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
 use super::{from, spec_prop, value, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::{curve_dart, dart_str, main_axis_name, Gen};
 use crate::dart::Call;
 use crate::model::{Kind, Node, Trigger, VarType};
-use crate::right::{number_box, spec_ui};
 use crate::widget_specs::{h, r, CURVES, F, MAIN6, R};
 use egui::Ui;
 use serde_json::json;
@@ -28,13 +27,13 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
-    sections: &[],
+    sections: &SECTIONS,
     build: Some(build),
 };
 
 /// The Pin Code Properties rows after Pin Length (right/strips/pincode), the Pin Code Text Style last.
 pub(crate) static ROWS: &[R] = &[
-    r("Keyboard Type", "keyboard", F::Choice(&["Number", "Text", "Phone", "Email"], "Number")),
+    r("Keyboard Type", "keyboard", F::Choice(&["Number", "Visible Password"], "Number")),
     r("Animation", "animation", F::Choice(&["Slide", "Fade", "Scale", "None"], "Slide")),
     r("Animation Curve", "curve", F::Choice(CURVES, "Unset")),
     r("Animation Duration (ms)", "duration", F::Opt),
@@ -47,7 +46,7 @@ pub(crate) static ROWS: &[R] = &[
     r("Auto Focus", "autofocus", F::Switch(true)),
     r("Auto Fill", "autofill", F::Switch(false)),
     r("Pin Code Alignment", "align", F::Seg(MAIN6, "Space Evenly")),
-    r("Pin Field Shape", "shape", F::Choice(&["Box", "Underline", "Circle"], "Box")),
+    r("Pin Field Shape", "shape", F::Choice(&["Box", "Circle", "Underline"], "Box")),
     h("Field Height", "field_h", F::Num(44.0)), h("Field Width", "field_w", F::Num(44.0)),
     h("Border Radius", "radius", F::Num(12.0)), h("Border Width", "border_w", F::Num(2.0)),
     h("Active Color", "active", F::Color("Primary Text")), h("Inactive Color", "inactive", F::Color("Alternate")),
@@ -57,13 +56,16 @@ pub(crate) static ROWS: &[R] = &[
     r("Read Only", "read_only", F::Switch(false)),
     r("Haptic Feedback", "haptic", F::Switch(false)),
     r("Enable Active Fill", "active_fill", F::Switch(false)),
+    // 76-pincode/15: the fill colours under Enable Active Fill, Unset.
+    h("Active Fill Color", "active_fill_color", F::Color("")).when("active_fill"), h("Inactive Fill Color", "inactive_fill_color", F::Color("")).when("active_fill"),
+    h("Selected Fill Color", "selected_fill_color", F::Color("")).when("active_fill"),
     r("Show Cursor", "cursor", F::Switch(true)),
-    h("Cursor Color", "cursor_color", F::Color("")).when("cursor"),
+    h("Cursor Color", "cursor_color", F::Color("Primary")).when("cursor"),
     // right/strips/pincode: its own text style section.
     r("Pin Code Text Style", "", F::TextBlock),
 ];
 
-const KEYBOARDS: &[(&str, &str)] = &[("Number", "number"), ("Text", "text"), ("Phone", "phone"), ("Email", "emailAddress")];
+const KEYBOARDS: &[(&str, &str)] = &[("Number", "number"), ("Visible Password", "visiblePassword"), ("Text", "text"), ("Phone", "phone"), ("Email", "emailAddress")];
 const ANIMATIONS: &[(&str, &str)] = &[("Slide", "slide"), ("Fade", "fade"), ("Scale", "scale"), ("None", "none")];
 /// The curve rows' labels (widget_specs::CURVES) and Flutter's Curves names; "Unset" writes none.
 const CURVE_NAMES: &[(&str, &str)] = &[("Unset", "unset"), ("Linear", "linear"), ("Ease", "ease"), ("Ease In", "easeIn"), ("Ease Out", "easeOut"), ("Ease In Out", "easeInOut"),
@@ -71,7 +73,7 @@ const CURVE_NAMES: &[(&str, &str)] = &[("Unset", "unset"), ("Linear", "linear"),
 const OBSCURING: &[(&str, &str)] = &[("*", "*"), ("●", "●"), ("•", "•"), ("#", "#")];
 const HINTS: &[(&str, &str)] = &[("●", "●"), ("*", "*"), ("-", "-"), ("_", "_")];
 const ALIGNMENTS: &[(&str, &str)] = &[("Start", "start"), ("Center", "center"), ("End", "end"), ("Space Evenly", "spaceEvenly"), ("Space Around", "spaceAround"), ("Space Between", "spaceBetween")];
-const SHAPES: &[(&str, &str)] = &[("Box", "box"), ("Underline", "underline"), ("Circle", "circle")];
+const SHAPES: &[(&str, &str)] = &[("Box", "box"), ("Circle", "circle"), ("Underline", "underline")];
 
 const NOT_EXPORTED: &str = "Pin Code Text Style: shown in the panel and saved, but no effect on a PinCode: PinCodeTextField has no such argument (not exported)";
 
@@ -80,11 +82,11 @@ const fn not_exported(p: PropSpec) -> PropSpec {
     PropSpec { help: NOT_EXPORTED, ..p }
 }
 
-static PROPS: [PropSpec; 45] = [
+static PROPS: [PropSpec; 48] = [
     // Not `columns`: Flutter's name (the stored `columns` is where Pin Length is kept).
     PropSpec { name: "length", label: "Pin Length", ty: PropType::Integer, optional: false, help: "the number of boxes", binding: Some("columns"), fields: &["columns"],
         get: |p| json!(p.columns()), set: |p, v| { *p.columns_mut() = from("length", v)?; Ok(()) } },
-    spec_prop!("keyboardType", "Keyboard Type", PropType::Choice(&["number", "text", "phone", "emailAddress"]), SpecValue::Choice(KEYBOARDS), "keyboard", None, "TextInputType; null: number"),
+    spec_prop!("keyboardType", "Keyboard Type", PropType::Choice(&["number", "visiblePassword", "text", "phone", "emailAddress"]), SpecValue::Choice(KEYBOARDS), "keyboard", None, "TextInputType; null: number"),
     spec_prop!("animationType", "Animation", PropType::Choice(&["slide", "fade", "scale", "none"]), SpecValue::Choice(ANIMATIONS), "animation", None, "AnimationType; null: slide"),
     spec_prop!("animationCurve", "Animation Curve", PropType::Choice(&["unset", "linear", "ease", "easeIn", "easeOut", "easeInOut", "fastOutSlowIn", "bounceIn", "bounceOut", "elasticIn", "elasticOut"]),
         SpecValue::Choice(CURVE_NAMES), "curve", None, "Flutter's Curves; null or unset: not written"),
@@ -108,19 +110,21 @@ static PROPS: [PropSpec; 45] = [
     spec_prop!("activeColor", "Active Color", PropType::Color, SpecValue::Color, "active", Some("active"), "PinTheme's border of a filled box; null: Primary Text; \"\": Flutter's own"),
     spec_prop!("inactiveColor", "Inactive Color", PropType::Color, SpecValue::Color, "inactive", Some("inactive"), "PinTheme's border of an empty box; null: Alternate; \"\": Flutter's own"),
     spec_prop!("selectedColor", "Selected Color", PropType::Color, SpecValue::Color, "selected", Some("selected"), "PinTheme's border of the current box; null: Primary; \"\": Flutter's own"),
-    // One colour for PinTheme's activeFillColor, inactiveFillColor and selectedFillColor.
-    spec_prop!("backgroundColor", "Background Color", PropType::Color, SpecValue::Color, "background", Some("background"),
-        "PinTheme's activeFillColor, inactiveFillColor and selectedFillColor (filled with enableActiveFill); null or \"\": none"),
+    spec_prop!("backgroundColor", "Background Color", PropType::Color, SpecValue::Color, "background", Some("background"), "PinCodeTextField's, behind the boxes; null or \"\": none"),
+    // 76-pincode/15: PinTheme's fill colours, shown under Enable Active Fill.
+    spec_prop!("activeFillColor", "Active Fill Color", PropType::Color, SpecValue::Color, "active_fill_color", Some("active_fill_color"), "PinTheme's, a filled box (with enableActiveFill); null or \"\": Flutter's own"),
+    spec_prop!("inactiveFillColor", "Inactive Fill Color", PropType::Color, SpecValue::Color, "inactive_fill_color", Some("inactive_fill_color"), "PinTheme's, an empty box (with enableActiveFill); null or \"\": Flutter's own"),
+    spec_prop!("selectedFillColor", "Selected Fill Color", PropType::Color, SpecValue::Color, "selected_fill_color", Some("selected_fill_color"), "PinTheme's, the current box (with enableActiveFill); null or \"\": Flutter's own"),
     spec_prop!("errorTextSpace", "Error Text Height", PropType::Number, SpecValue::Number, "error_h", Some("error_h"), "null: 16"),
     spec_prop!("errorBorderWidth", "Error Border Width", PropType::Number, SpecValue::Number, "error_w", Some("error_w"), "PinTheme's; null or \"\": not written"),
     spec_prop!("errorBorderColor", "Error Border Color", PropType::Color, SpecValue::Color, "error_color", Some("error_color"), "PinTheme's; null or \"\": not written"),
     spec_prop!("readOnly", "Read Only", PropType::Bool, SpecValue::Bool, "read_only", Some("read_only"), "null: off"),
     spec_prop!("useHapticFeedback", "Haptic Feedback", PropType::Bool, SpecValue::Bool, "haptic", Some("haptic"), "null: off"),
-    spec_prop!("enableActiveFill", "Enable Active Fill", PropType::Bool, SpecValue::Bool, "active_fill", Some("active_fill"), "the boxes filled with backgroundColor; null: off"),
+    spec_prop!("enableActiveFill", "Enable Active Fill", PropType::Bool, SpecValue::Bool, "active_fill", Some("active_fill"), "the boxes filled with their fill colours; null: off"),
     spec_prop!("showCursor", "Show Cursor", PropType::Bool, SpecValue::Bool, "cursor", None, "null: on"),
-    spec_prop!("cursorColor", "Cursor Color", PropType::Color, SpecValue::Color, "cursor_color", Some("cursor_color"), "null or \"\": Flutter's own"),
+    spec_prop!("cursorColor", "Cursor Color", PropType::Color, SpecValue::Color, "cursor_color", Some("cursor_color"), "null: Primary; \"\": Flutter's own"),
     // Pin Code Text Style: PinCodeTextField's textStyle.
-    PropSpec { help: "a theme text style; empty for Body Medium", ..THEME_STYLE },
+    PropSpec { help: "a theme text style; Body Large for a new PinCode, empty for Body Medium", ..THEME_STYLE },
     FONT_FAMILY,
     FONT_WEIGHT,
     BOLD,
@@ -136,15 +140,116 @@ static PROPS: [PropSpec; 45] = [
     SHADOWS,
 ];
 
-/// The Pin Code Properties section (right/strips/pincode).
+/// The Pin Code Properties section (76-pincode/02…08), then the Pin Code Text Style (07).
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
+static SECTIONS: [Section; 1] = [Section::Titled("Pin Code Text Style", "text style font", &[Row::Editor(Editor::Custom(text_style))])];
 
-/// "Pin Length ⚙" (its variable is exported through "columns"), then the rows and the Pin Code Text Style.
+/// The rows as 76-pincode/02…08 show them: Pin Length ⚙, the lists, Animation Duration (ms) ⚙ as a slider and its
+/// value, the switches (⚙ where the original has it), Pin Code Alignment's bar, the sizes and colours by halves, the
+/// fill colours while Enable Active Fill is on, Cursor Color while Show Cursor is.
 fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (k, id) = (Kind::PinCode, ctx.id);
-    let p = &mut *ctx.props;
-    crate::bindings::row_keyed(ui, "Pin Length", id, "columns", VarType::Integer, ctx.bindings, ctx.choices, |ui| { number_box(ui, ("pin-length", id), p.columns_mut()); });
-    spec_ui(ui, k, id, p, ctx.theme, ctx.bindings, ctx.choices, ctx.custom_icons, ctx.spacing_tokens, 0..usize::MAX);
+    use super::fine::{self, HALF, ROW};
+    use super::form_b as b;
+    use crate::widget_specs as ws;
+    let k = Kind::PinCode;
+    fine::body(ui, |ui, lay| {
+        let len = ctx.props.columns() as f32;
+        if let Some(Some(v)) = b::number(ui, lay, ctx, lay.x, HALF, "Pin Length", Some(("columns", VarType::Integer)), Some(len), true) { *ctx.props.columns_mut() = v.max(1.0) as _; }
+        lay.next(ROW);
+        for (label, key, options) in [("Keyboard Type", "keyboard", &["Number", "Visible Password"][..]), ("Animation", "animation", &["Slide", "Fade", "Scale", "None"][..]), ("Animation Curve", "curve", CURVES)] {
+            choice(ui, lay, ctx, label, key, options);
+        }
+        let duration = ws::opt(ctx.props, k, "duration");
+        if let Some(v) = b::slider_row(ui, lay, ctx, "Animation Duration (ms)", Some(("duration", VarType::Integer)), duration, 2000.0) {
+            ctx.props.spec.insert("duration".into(), v.map(|v| (v as i64).to_string()).unwrap_or_default());
+        }
+        switch(ui, lay, ctx, "Obscure Text", "obscure", true);
+        choice(ui, lay, ctx, "Obscuring Character", "obscuring", &["*", "●", "•", "#"]);
+        switch(ui, lay, ctx, "Blink When Obscuring", "blink", true);
+        number(ui, lay, ctx, lay.x, "Blink Duration", "blink_ms", true, true);
+        lay.next(ROW);
+        switch(ui, lay, ctx, "Hint Text", "hint", false);
+        if ws::on(ctx.props, k, "hint") { choice(ui, lay, ctx, "Hint Character", "hint_char", &["●", "*", "-", "_"]); }
+        switch(ui, lay, ctx, "Auto Focus", "autofocus", false);
+        switch(ui, lay, ctx, "Auto Fill", "autofill", false);
+        crate::text_panel::label(ui, lay.x, lay.y, "Pin Code Alignment");
+        let current = ws::text(ctx.props, k, "align");
+        let at = MAIN6.iter().position(|(_, l)| *l == current).unwrap_or(3);
+        let bar = egui::Rect::from_min_size(egui::pos2(lay.x, lay.y + 18.0), egui::vec2(lay.w, 30.0));
+        if let Some(i) = fine::icon_bar(ui, bar, egui::Id::new(("pin-align", ctx.id)), MAIN6, at) { ctx.props.spec.insert("align".into(), MAIN6[i].1.into()); }
+        lay.next(58.0);
+        choice(ui, lay, ctx, "Pin Field Shape", "shape", &["Box", "Circle", "Underline"]);
+        let r = b::right(lay);
+        number(ui, lay, ctx, lay.x, "Field Height", "field_h", true, false);
+        number(ui, lay, ctx, r, "Field Width", "field_w", true, false);
+        lay.next(ROW);
+        number(ui, lay, ctx, lay.x, "Border Radius", "radius", true, false);
+        number(ui, lay, ctx, r, "Border Width", "border_w", true, false);
+        lay.next(ROW);
+        color(ui, lay, ctx, lay.x, "Active Color", "active");
+        color(ui, lay, ctx, r, "Inactive Color", "inactive");
+        lay.next(ROW);
+        color(ui, lay, ctx, lay.x, "Selected Color", "selected");
+        color(ui, lay, ctx, r, "Background Color", "background");
+        lay.next(ROW);
+        number(ui, lay, ctx, lay.x, "Error Text Height", "error_h", false, false);
+        number(ui, lay, ctx, r, "Error Border Width", "error_w", true, false);
+        lay.next(ROW);
+        color(ui, lay, ctx, lay.x, "Error Border Color", "error_color");
+        lay.next(ROW);
+        switch(ui, lay, ctx, "Read Only", "read_only", true);
+        switch(ui, lay, ctx, "Haptic Feedback", "haptic", true);
+        switch(ui, lay, ctx, "Enable Active Fill", "active_fill", true);
+        if ws::on(ctx.props, k, "active_fill") {
+            color(ui, lay, ctx, lay.x, "Active Fill Color", "active_fill_color");
+            color(ui, lay, ctx, r, "Inactive Fill Color", "inactive_fill_color");
+            lay.next(ROW);
+            color(ui, lay, ctx, lay.x, "Selected Fill Color", "selected_fill_color");
+            lay.next(ROW);
+        }
+        switch(ui, lay, ctx, "Show Cursor", "cursor", false);
+        if ws::on(ctx.props, k, "cursor") {
+            color(ui, lay, ctx, lay.x, "Cursor Color", "cursor_color");
+            lay.next(ROW);
+            lay.space(-2.0);
+        } else {
+            // 76-pincode/16: Pin Code Text Style 52 under Show Cursor.
+            lay.space(10.0);
+        }
+    });
+}
+
+/// A list row of a spec key.
+fn choice(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx, label: &str, key: &str, options: &[&str]) {
+    let current = crate::widget_specs::text(ctx.props, Kind::PinCode, key);
+    let at = options.iter().position(|o| *o == current).unwrap_or(0);
+    if let Some(i) = super::form_b::list_row(ui, lay, ctx, label, None, options, at) { ctx.props.spec.insert(key.into(), options[i].into()); }
+}
+
+/// A switch row of a spec key, with its ⚙ when `var`.
+fn switch(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx, label: &str, key: &'static str, var: bool) {
+    let mut on = crate::widget_specs::on(ctx.props, Kind::PinCode, key);
+    if super::form_b::switch(ui, lay, ctx, label, var.then_some((key, VarType::Boolean)), &mut on) { ctx.props.spec.insert(key.into(), on.to_string()); }
+}
+
+/// A half number cell of a spec key at `x` (the row is moved on by the caller).
+fn number(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx, x: f32, label: &str, key: &'static str, var: bool, whole: bool) {
+    let value = crate::widget_specs::opt(ctx.props, Kind::PinCode, key);
+    let ty = if whole { VarType::Integer } else { VarType::Double };
+    if let Some(v) = super::form_b::number(ui, lay, ctx, x, super::fine::HALF, label, var.then_some((key, ty)), value, whole) {
+        ctx.props.spec.insert(key.into(), v.map(|v| if whole { (v as i64).to_string() } else { v.to_string() }).unwrap_or_default());
+    }
+}
+
+/// A half colour cell of a spec key at `x`.
+fn color(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx, x: f32, label: &str, key: &'static str) {
+    let mut c = crate::widget_specs::color(ctx.props, Kind::PinCode, key);
+    if super::form_b::color(ui, lay, ctx, x, label, Some((key, VarType::Color)), &mut c) { ctx.props.spec.insert(key.into(), crate::widget_specs::encode_color(&c)); }
+}
+
+/// Pin Code Text Style (76-pincode/06, 07): the text block with Styling, Body Large for a new PinCode.
+fn text_style(ui: &mut Ui, ctx: &mut PanelCtx) {
+    super::fine::body(ui, |ui, lay| super::fine::text_block(ui, lay, ctx, super::fine::TextBlock { styling: true, color: "Primary Text" }));
 }
 
 /// PinCodeTextField over several lines (right/pincode): On Completed's actions on the first line, then the context,
@@ -155,7 +260,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let k = n.kind;
     let s = |key: &str| ws::text(p, k, key);
-    let keyboard = match s("keyboard").as_str() { "Text" => "TextInputType.text", "Phone" => "TextInputType.phone", "Email" => "TextInputType.emailAddress", _ => "TextInputType.number" };
+    let keyboard = match s("keyboard").as_str() { "Visible Password" => "TextInputType.visiblePassword", "Text" => "TextInputType.text", "Phone" => "TextInputType.phone", "Email" => "TextInputType.emailAddress", _ => "TextInputType.number" };
     let animation = match s("animation").as_str() { "Fade" => "fade", "Scale" => "scale", "None" => "none", _ => "slide" };
     let shape = match s("shape").as_str() { "Underline" => "underline", "Circle" => "circle", _ => "box" };
     let mut theme = format!("shape: PinCodeFieldShape.{shape}, fieldHeight: {:.1}, fieldWidth: {:.1}, borderRadius: BorderRadius.circular({:.1}), borderWidth: {:.1}",
@@ -163,7 +268,10 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     for (key, arg) in [("active", "activeColor"), ("inactive", "inactiveColor"), ("selected", "selectedColor"), ("error_color", "errorBorderColor")] {
         if let Some(c) = g.spec_color(p, k, key) { theme.push_str(&format!(", {arg}: {c}")); }
     }
-    if let Some(bg) = g.spec_color(p, k, "background") { theme.push_str(&format!(", activeFillColor: {bg}, inactiveFillColor: {bg}, selectedFillColor: {bg}")); }
+    for (key, arg) in [("active_fill_color", "activeFillColor"), ("inactive_fill_color", "inactiveFillColor"), ("selected_fill_color", "selectedFillColor")] {
+        if let Some(c) = g.spec_color(p, k, key) { theme.push_str(&format!(", {arg}: {c}")); }
+    }
+    let background = g.spec_color(p, k, "background");
     if p.bindings.contains_key("error_w") { theme.push_str(&format!(", errorBorderWidth: {}", g.number(p, "error_w", 0.0))); }
     else if let Some(w) = ws::opt(p, k, "error_w") { theme.push_str(&format!(", errorBorderWidth: {w:.1}")); }
     let mut call = Call::new("PinCodeTextField");
@@ -203,6 +311,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("showCursor", g.spec_on(p, k, "cursor"))
         .arg_if(cursor.is_some(), "cursorColor", || cursor.clone().unwrap_or_default())
         .arg("errorTextSpace", format!("{:.1}", g.number(p, "error_h", ws::num(p, k, "error_h"))))
+        .arg_if(background.is_some(), "backgroundColor", || background.clone().unwrap_or_default())
         .arg("pinTheme", format!("PinTheme({theme})"))
         .arg_callback("onChanged", head, body)
 }
@@ -219,7 +328,7 @@ mod tests {
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["length"]["default"], json!(6));
         assert_eq!(props["length"]["bindable"], json!("columns"));
-        assert_eq!(props["keyboardType"]["choices"], json!(["number", "text", "phone", "emailAddress"]));
+        assert_eq!(props["keyboardType"]["choices"], json!(["number", "visiblePassword", "text", "phone", "emailAddress"]));
         assert_eq!(props["keyboardType"]["default"], json!(null));
         assert_eq!(props["fieldHeight"]["bindable"], json!("field_h"));
         assert_eq!(props["textAlign"]["help"], json!(super::NOT_EXPORTED));
@@ -250,7 +359,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.columns(), n.props.spec.get("keyboard").map(String::as_str), n.props.spec.get("active").map(String::as_str), n.props.font_size()), (4, Some("Phone"), Some("#ff5722ff"), 20.0));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let expected = format!("            PinCodeTextField(\n              appContext: context,\n              focusNode: _focus['{id}'],\n              length: 4,\n              textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText, fontSize: 20.0),\n              keyboardType: TextInputType.phone,\n              animationType: AnimationType.fade,\n              animationCurve: Curves.easeIn,\n              animationDuration: const Duration(milliseconds: 300),\n              obscureText: true,\n              obscuringCharacter: '•',\n              blinkWhenObscuring: false,\n              blinkDuration: const Duration(milliseconds: 500),\n              autoFocus: false,\n              enablePinAutofill: false,\n              mainAxisAlignment: MainAxisAlignment.center,\n              readOnly: true,\n              useHapticFeedback: false,\n              enableActiveFill: true,\n              showCursor: true,\n              cursorColor: context.appColors.primary,\n              errorTextSpace: 16.0,\n              pinTheme: PinTheme(shape: PinCodeFieldShape.circle, fieldHeight: 56.0, fieldWidth: 48.5, borderRadius: BorderRadius.circular(8.0), borderWidth: 1.5, activeColor: Color(0xFFFF5722), inactiveColor: context.appColors.secondary, errorBorderColor: context.appColors.error, activeFillColor: context.appColors.accent1, inactiveFillColor: context.appColors.accent1, selectedFillColor: context.appColors.accent1, errorBorderWidth: 3.0),\n              onChanged: (v) async {{\nsafeSetState(() {{ _values['{id}'] = v; }});\n}},\n            ),\n");
+        let expected = format!("            PinCodeTextField(\n              appContext: context,\n              focusNode: _focus['{id}'],\n              length: 4,\n              textStyle: context.appTextStyles.bodyLarge.override(color: context.appColors.primaryText, fontSize: 20.0),\n              keyboardType: TextInputType.phone,\n              animationType: AnimationType.fade,\n              animationCurve: Curves.easeIn,\n              animationDuration: const Duration(milliseconds: 300),\n              obscureText: true,\n              obscuringCharacter: '•',\n              blinkWhenObscuring: false,\n              blinkDuration: const Duration(milliseconds: 500),\n              autoFocus: false,\n              enablePinAutofill: false,\n              mainAxisAlignment: MainAxisAlignment.center,\n              readOnly: true,\n              useHapticFeedback: false,\n              enableActiveFill: true,\n              showCursor: true,\n              cursorColor: context.appColors.primary,\n              errorTextSpace: 16.0,\n              backgroundColor: context.appColors.accent1,\n              pinTheme: PinTheme(shape: PinCodeFieldShape.circle, fieldHeight: 56.0, fieldWidth: 48.5, borderRadius: BorderRadius.circular(8.0), borderWidth: 1.5, activeColor: Color(0xFFFF5722), inactiveColor: context.appColors.secondary, errorBorderColor: context.appColors.error, errorBorderWidth: 3.0),\n              onChanged: (v) async {{\nsafeSetState(() {{ _values['{id}'] = v; }});\n}},\n            ),\n");
         assert!(code.contains(&expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["length"], &view["props"]["keyboardType"], &view["props"]["selectedColor"], &view["props"]["activeColor"]), (&json!(4), &json!("phone"), &json!(""), &json!("#FF5722")));
@@ -285,9 +394,9 @@ mod tests {
         bind(&mut bound, "font_size", "value", "Double");
         bind(&mut bound, "color", "tint", "Color");
         let code = bug_code(vec![plain, styled, bound]);
-        for expected in ["textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),",
+        for expected in ["textStyle: context.appTextStyles.bodyLarge.override(color: context.appColors.primaryText),",
             "textStyle: context.appTextStyles.titleMedium.override(color: context.appColors.primaryText, fontSize: 18.0, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic),",
-            "textStyle: context.appTextStyles.bodyMedium.override(color: tint, fontSize: (value).toDouble()),"] {
+            "textStyle: context.appTextStyles.bodyLarge.override(color: tint, fontSize: (value).toDouble()),"] {
             assert!(code.contains(expected), "{expected}\n{code}");
         }
     }
@@ -316,15 +425,16 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::prim::Prim;
     let d = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
     let h = d.call("pinTheme").and_then(|t| t.num("fieldHeight")).unwrap_or(50.0);
-    let leaf = crate::layout::compose::single(&mut cx.tree, Prim::Custom(std::rc::Rc::new(f::MaxOr { w: 0.0, h })), None, "PinCodeTextField");
+    // Its height is the boxes' and the error text's space under them (76-pincode/01: 60 for 44 and 16).
+    let space = d.num("errorTextSpace").unwrap_or(16.0);
+    let leaf = crate::layout::compose::single(&mut cx.tree, Prim::Custom(std::rc::Rc::new(f::MaxOr { w: 0.0, h: h + space })), None, "PinCodeTextField");
     cx.special.insert(leaf, crate::layout::build::Special::Paint(std::rc::Rc::new(n.clone()), 0));
-    crate::layout::compose::sized_box(&mut cx.tree, None, Some(h), Some(leaf))
+    crate::layout::compose::sized_box(&mut cx.tree, None, Some(h + space), Some(leaf))
 }
 
 /// The fields of a PinCode in its rectangle (moved from render.rs).
 pub fn paint(this: &crate::render::Renderer, n: &Node, _part: u8, rect: egui::Rect) {
     use crate::model::ColorRef;
-    use crate::render::bold_family;
     use egui::{pos2, vec2, Align2, CornerRadius, FontId, Rect, Stroke, StrokeKind};
     let p = &n.props;
     let s = this.s;
@@ -351,7 +461,8 @@ pub fn paint(this: &crate::render::Renderer, n: &Node, _part: u8, rect: egui::Re
             _ => (free / (count as f32 + 1.0), free / (count as f32 + 1.0)),
         };
         let background = ws::color(p, k, "background");
-        let font_px = if p.font_size() > 0.0 { p.font_size() } else { 20.0 } * s;
+        // The Pin Code Text Style's size (Body Large: 16), the hint in Flutter's grey (76-pincode/01).
+        let font_px = if p.font_size() > 0.0 { p.font_size() } else if p.style().is_empty() || p.style() == "Body Medium" { 14.0 } else { 16.0 } * s;
         let text_col = if *p.color() == ColorRef::None { this.tc("Primary Text") } else { this.color(p.color()) };
         for i in 0..count {
             let r = Rect::from_min_size(pos2(rect.left() + start.max(0.0) + i as f32 * (fw + gap), rect.top()), vec2(fw, fh));
@@ -383,8 +494,10 @@ pub fn paint(this: &crate::render::Renderer, n: &Node, _part: u8, rect: egui::Re
                 None => None,
             };
             if let Some(t) = shown {
-                let c = if ch.is_some() { text_col } else { this.tc("Secondary Text") };
-                painter.text(r.center(), Align2::CENTER_CENTER, t, crate::render::atlas_safe_font(painter.ctx(), FontId::new(font_px, bold_family())), c);
+                let c = if ch.is_some() { text_col } else { egui::Color32::from_rgb(0x9E, 0x9E, 0x9E) };
+                // The hint « ● » as the original draws it: a dot 12 across (76-pincode/01).
+                if ch.is_none() && t == "●" { painter.circle_filled(r.center(), 6.0 * s, c); }
+                else { painter.text(r.center(), Align2::CENTER_CENTER, t, crate::render::atlas_safe_font(painter.ctx(), FontId::proportional(font_px)), c); }
             }
             // Show Cursor: the field being typed in blinks a caret (Cursor Color, else the
             // Selected Color), unless the code is Read Only.
@@ -396,4 +509,46 @@ pub fn paint(this: &crate::render::Renderer, n: &Node, _part: u8, rect: egui::Re
                 }
             }
         }
+}
+
+#[cfg(test)]
+mod parity_tests {
+    use crate::model::{Kind, Node, Project};
+
+    fn page_code(nodes: Vec<Node>) -> String {
+        let mut p = Project::blank("Pins");
+        p.pages[0].root.children = nodes;
+        crate::codegen::widgets_page_file(&p, &p.pages[0]).text
+    }
+
+    /// A new PinCode as 76-pincode shows it: Body Large, Cursor Color Primary, its height the boxes' and the error
+    /// text's; exported so.
+    #[test]
+    fn a_new_pin_code_has_the_originals_defaults() {
+        let n = Node::new(Kind::PinCode);
+        assert_eq!(n.props.style().as_str(), "Body Large");
+        assert_eq!(crate::widget_specs::text(&n.props, Kind::PinCode, "cursor_color"), "Primary");
+        assert_eq!(crate::widget_specs::text(&n.props, Kind::PinCode, "keyboard"), "Number");
+        let code = page_code(vec![n]);
+        for expected in ["textStyle: context.appTextStyles.bodyLarge", "cursorColor: context.appColors.primary,", "errorTextSpace: 16.0,"] {
+            assert!(code.contains(expected), "{expected}\n{code}");
+        }
+    }
+
+    /// 76-pincode/15: the fill colours are PinTheme's, the Background Color PinCodeTextField's own; Visible Password
+    /// is TextInputType.visiblePassword. Saved and read back with the project.
+    #[test]
+    fn the_fill_colours_are_pin_theme_ones() {
+        let mut n = Node::new(Kind::PinCode);
+        for (k, v) in [("active_fill", "true"), ("active_fill_color", "Primary"), ("inactive_fill_color", "Alternate"), ("selected_fill_color", "Accent 1"), ("background", "Secondary"), ("keyboard", "Visible Password")] {
+            n.props.spec.insert(k.into(), v.into());
+        }
+        let back: Node = serde_json::from_str(&serde_json::to_string(&n).unwrap()).unwrap();
+        assert_eq!(back.props.spec, n.props.spec);
+        let code = page_code(vec![back]);
+        for expected in ["activeFillColor: context.appColors.primary, inactiveFillColor: context.appColors.alternate, selectedFillColor: context.appColors.accent1",
+            "backgroundColor: context.appColors.secondary,", "keyboardType: TextInputType.visiblePassword,", "enableActiveFill: true,"] {
+            assert!(code.contains(expected), "{expected}\n{code}");
+        }
+    }
 }

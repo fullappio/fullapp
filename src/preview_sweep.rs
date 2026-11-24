@@ -33,6 +33,8 @@ fn a_tap_goes_to_the_deepest_widget_that_takes_it() {
             Kind::Container => { parent.children = vec![button]; parent = parent.on_tap(Action::ShowSnackBar { message: "outer".into(), millis: 4000 }); }
             Kind::PageView | Kind::Carousel => { parent.children[0].children = vec![button]; }
             Kind::FlippableCard => { parent.children[0].children = vec![button]; }
+            // In its Collapsed View, the one shown (the Expanded View is laid out unseen: it takes no tap).
+            Kind::Expandable => { parent.children[1].children = vec![button]; }
             _ => { parent.children = vec![button]; }
         }
         let pid = parent.id;

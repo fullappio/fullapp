@@ -360,7 +360,7 @@ mod tests {
         assert_eq!(rect(&rows, id), [0.0, 0.0, 160.0, 90.0]);
     }
 
-    /// FullAudioPlayer without a title: 12 + 56 + 12 high, the room's width; a ChatPreview's two-line ListTile with
+    /// FullAudioPlayer without a title: 64 high (widgets/flutterflow/36-audioplayer), the room's width; a ChatPreview's two-line ListTile with
     /// short texts: 72 (longer ones wrap and make it taller, T6 `chat/preview_wraps`).
     #[test]
     fn audio_player_and_chat_preview_heights() {
@@ -371,8 +371,8 @@ mod tests {
         *preview.props.label_mut() = "Hi".into();
         let ids = [audio.id, preview.id];
         let rows = boxes(vec![audio, preview], [240.0, 400.0]);
-        assert_eq!(rect(&rows, ids[0]), [0.0, 0.0, 240.0, 80.0]);
-        assert_eq!(rect(&rows, ids[1]), [0.0, 80.0, 240.0, 72.0]);
+        assert_eq!(rect(&rows, ids[0]), [0.0, 0.0, 240.0, 64.0]);
+        assert_eq!(rect(&rows, ids[1]), [0.0, 64.0, 240.0, 72.0]);
     }
 
     /// A Static Map and a Media Display's picture: `Image.network(width:, height:)`, tight.

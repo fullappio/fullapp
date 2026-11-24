@@ -87,22 +87,22 @@ class _HomePageState extends State<HomePage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Expanded(flex: 1, child:
-              MarkdownBody(data: '# Header 1\n## Header 2\n### Header 3\n\n*This text will be italic*\n\n**This text will be bold**', selectable: true),
+              MarkdownBody(data: '# Header 1\n## Header 2\n### Header 3\n\n*This text will be italic*\n\n**This text will be bold**', selectable: true, styleSheet: MarkdownStyleSheet.fromTheme(ThemeData(useMaterial3: false, brightness: Theme.of(context).brightness))),
             ),
             Expanded(flex: 1, child:
-              MarkdownBody(data: 'It\'s *here*\n- one\n- two', selectable: false),
+              MarkdownBody(data: 'It\'s *here*\n- one\n- two', selectable: false, styleSheet: MarkdownStyleSheet.fromTheme(ThemeData(useMaterial3: false, brightness: Theme.of(context).brightness))),
             ),
             Expanded(flex: 1, child:
-              MarkdownBody(data: name, selectable: true),
+              MarkdownBody(data: name, selectable: true, styleSheet: MarkdownStyleSheet.fromTheme(ThemeData(useMaterial3: false, brightness: Theme.of(context).brightness))),
             ),
             Expanded(flex: 1, child:
-              MarkdownBody(data: (count).toString(), selectable: true),
+              MarkdownBody(data: (count).toString(), selectable: true, styleSheet: MarkdownStyleSheet.fromTheme(ThemeData(useMaterial3: false, brightness: Theme.of(context).brightness))),
             ),
             Expanded(flex: 1, child:
-              MarkdownBody(data: '# Header 1\n## Header 2\n### Header 3\n\n*This text will be italic*\n\n**This text will be bold**', selectable: flag),
+              MarkdownBody(data: '# Header 1\n## Header 2\n### Header 3\n\n*This text will be italic*\n\n**This text will be bold**', selectable: flag, styleSheet: MarkdownStyleSheet.fromTheme(ThemeData(useMaterial3: false, brightness: Theme.of(context).brightness))),
             ),
             Expanded(flex: 1, child:
-              MarkdownBody(data: '', selectable: true),
+              MarkdownBody(data: '', selectable: true, styleSheet: MarkdownStyleSheet.fromTheme(ThemeData(useMaterial3: false, brightness: Theme.of(context).brightness))),
             ),
             HtmlWidget('<h2>Hello</h2><p>Some <b>HTML</b> content.</p><ul><li>One</li><li>Two</li></ul>'),
             HtmlWidget('<p class=\'x\'>It\'s</p>'),

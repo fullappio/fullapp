@@ -146,10 +146,48 @@ unsafe fn compile(gl: &glow::Context, frag: &str) -> Option<Program> {
     }
 }
 
+/// Set in a context rendered without a GPU (the settings-parity tool's CPU rasteriser): the effects are drawn by
+/// `stand_in`, a GL callback having nowhere to run.
+pub const SOFTWARE_RASTER: &str = "software_raster";
+
+/// The effect drawn without its GLSL, where no GPU runs it (`SOFTWARE_RASTER`): a gradient's two first colours along
+/// its Angle in cells of 3 logical points, a grit of hashed noise mixing them across the middle as the Gritty
+/// Gradient's dithering does (45-shaderfill/01); the first colour for another effect.
+pub fn stand_in(painter: &egui::Painter, rect: Rect, frag: &str, logical: egui::Vec2, values: &[(String, f64)], colors: &[(String, [f32; 4])]) {
+    let value = |k: &str, d: f64| values.iter().find(|(n, _)| n == k).map_or(d, |(_, v)| *v);
+    let c = |i: usize| colors.get(i).map(|(_, v)| egui::Color32::from_rgba_unmultiplied((v[0] * 255.0) as u8, (v[1] * 255.0) as u8, (v[2] * 255.0) as u8, (v[3] * 255.0) as u8));
+    let (Some(a), b) = (c(0), c(1)) else { return };
+    let b = b.unwrap_or(a);
+    let scale = rect.width() / logical.x.max(1.0);
+    let cell = 3.0 * scale;
+    let angle = (value("gradientAngle", 90.0) as f32).to_radians();
+    let (dx, dy) = (angle.cos(), angle.sin());
+    let grit = frag.contains("gritty");
+    let (cols, rows) = ((rect.width() / cell).ceil() as i32, (rect.height() / cell).ceil() as i32);
+    let mut mesh = egui::Mesh::default();
+    for j in 0..rows {
+        for i in 0..cols {
+            let (u, v) = ((i as f32 + 0.5) / cols as f32 - 0.5, (j as f32 + 0.5) / rows as f32 - 0.5);
+            // Along the gradient's direction (0 … 1), the second colour beyond its middle.
+            let t = u * dx + v * dy + 0.5;
+            let noise = ((i as u32).wrapping_mul(73_856_093) ^ (j as u32).wrapping_mul(19_349_663)).wrapping_mul(2_654_435_761) >> 8;
+            let n = (noise % 1000) as f32 / 1000.0 - 0.5;
+            let color = if grit { if t + n * 0.45 > 0.5 { b } else { a } } else { a.lerp_to_gamma(b, t.clamp(0.0, 1.0)) };
+            let r = Rect::from_min_size(rect.min + egui::vec2(i as f32 * cell, j as f32 * cell), egui::vec2(cell, cell)).intersect(rect);
+            mesh.add_colored_rect(r, color);
+        }
+    }
+    painter.add(egui::Shape::mesh(mesh));
+}
+
 /// Paint the effect over `rect` (screen points) for a widget `logical` points large. Returns
 /// false when the canvas can't run it, so the caller draws its stand-in.
 pub fn paint(painter: &egui::Painter, rect: Rect, frag: &str, logical: egui::Vec2, time: f32, values: &[(String, f64)], colors: &[(String, [f32; 4])]) -> bool {
     if !(supported(frag) || supported_wrapper(frag)) || rect.width() < 1.0 || rect.height() < 1.0 { return false; }
+    if painter.ctx().data(|d| d.get_temp::<bool>(egui::Id::new(SOFTWARE_RASTER))).unwrap_or(false) {
+        stand_in(painter, rect, frag, logical, values, colors);
+        return true;
+    }
     let data = floats(frag, logical, time, values, colors);
     let frag = frag.to_string();
     let callback = eframe::egui_glow::CallbackFn::new(move |info, glow_painter| {

@@ -27,8 +27,7 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final Map<String, dynamic> _values = {'90010': '', '90011': '', '90020': '', '90021': '', '90030': '', '90031': ''};
-  final Map<String, FocusNode> _focus = {'90010': FocusNode(), '90011': FocusNode(), '90020': FocusNode(), '90021': FocusNode(), '90030': FocusNode(), '90031': FocusNode()};
+  final Map<String, FocusNode> _focus = {};
   final Map<String, dynamic> _signatures = {};
   final Map<String, dynamic> _eventSubscriptions = {};
   final Map<String, PageController> _pageControllers = {};
@@ -97,52 +96,6 @@ class _HomePageState extends State<HomePage> {
               autovalidateMode: AutovalidateMode.disabled,
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  TextFormField(
-                    initialValue: (_values['90010'] ?? '').toString(),
-                    focusNode: _focus['90010'],
-                    onChanged: (v) async {
-safeSetState(() { _values['90010'] = v; });
-},
-                    obscureText: false,
-                    decoration: InputDecoration(
-                      labelText: 'Name',
-                      labelStyle: context.appTextStyles.labelMedium,
-                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                      filled: true,
-                      fillColor: context.appColors.secondaryBackground,
-                    ),
-                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
-                  ),
-                  TextFormField(
-                    initialValue: (_values['90011'] ?? '').toString(),
-                    focusNode: _focus['90011'],
-                    onChanged: (v) async {
-safeSetState(() { _values['90011'] = v; });
-},
-                    obscureText: false,
-                    decoration: InputDecoration(
-                      labelText: 'Email',
-                      labelStyle: context.appTextStyles.labelMedium,
-                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                      filled: true,
-                      fillColor: context.appColors.secondaryBackground,
-                    ),
-                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
-                  ),
-                  SizedBox(width: double.infinity, height: 40.0, child: ElevatedButton(
-                    onPressed: () async {
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: context.appColors.primary,
-                      foregroundColor: Color(0xFFFFFFFF),
-                      elevation: 0.0,
-                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
-                    ),
-                    child: Text('Submit', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
-                  )),
                 ].divide(SizedBox(height: 12.0)),
               ),
             ),
@@ -151,52 +104,6 @@ safeSetState(() { _values['90011'] = v; });
               autovalidateMode: AutovalidateMode.disabled,
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  TextFormField(
-                    initialValue: (_values['90020'] ?? '').toString(),
-                    focusNode: _focus['90020'],
-                    onChanged: (v) async {
-safeSetState(() { _values['90020'] = v; });
-},
-                    obscureText: false,
-                    decoration: InputDecoration(
-                      labelText: 'Name',
-                      labelStyle: context.appTextStyles.labelMedium,
-                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                      filled: true,
-                      fillColor: context.appColors.secondaryBackground,
-                    ),
-                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
-                  ),
-                  TextFormField(
-                    initialValue: (_values['90021'] ?? '').toString(),
-                    focusNode: _focus['90021'],
-                    onChanged: (v) async {
-safeSetState(() { _values['90021'] = v; });
-},
-                    obscureText: false,
-                    decoration: InputDecoration(
-                      labelText: 'Email',
-                      labelStyle: context.appTextStyles.labelMedium,
-                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                      filled: true,
-                      fillColor: context.appColors.secondaryBackground,
-                    ),
-                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
-                  ),
-                  SizedBox(width: double.infinity, height: 40.0, child: ElevatedButton(
-                    onPressed: () async {
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: context.appColors.primary,
-                      foregroundColor: Color(0xFFFFFFFF),
-                      elevation: 0.0,
-                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
-                    ),
-                    child: Text('Submit', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
-                  )),
                 ],
               ),
             ),
@@ -205,52 +112,6 @@ safeSetState(() { _values['90021'] = v; });
               autovalidateMode: AutovalidateMode.disabled,
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  TextFormField(
-                    initialValue: (_values['90030'] ?? '').toString(),
-                    focusNode: _focus['90030'],
-                    onChanged: (v) async {
-safeSetState(() { _values['90030'] = v; });
-},
-                    obscureText: false,
-                    decoration: InputDecoration(
-                      labelText: 'Name',
-                      labelStyle: context.appTextStyles.labelMedium,
-                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                      filled: true,
-                      fillColor: context.appColors.secondaryBackground,
-                    ),
-                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
-                  ),
-                  TextFormField(
-                    initialValue: (_values['90031'] ?? '').toString(),
-                    focusNode: _focus['90031'],
-                    onChanged: (v) async {
-safeSetState(() { _values['90031'] = v; });
-},
-                    obscureText: false,
-                    decoration: InputDecoration(
-                      labelText: 'Email',
-                      labelStyle: context.appTextStyles.labelMedium,
-                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                      filled: true,
-                      fillColor: context.appColors.secondaryBackground,
-                    ),
-                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
-                  ),
-                  SizedBox(width: double.infinity, height: 40.0, child: ElevatedButton(
-                    onPressed: () async {
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: context.appColors.primary,
-                      foregroundColor: Color(0xFFFFFFFF),
-                      elevation: 0.0,
-                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
-                    ),
-                    child: Text('Submit', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
-                  )),
                 ].divide(SizedBox(height: (value).toDouble())),
               ),
             ),
@@ -443,12 +304,12 @@ safeSetState(() { _values['90031'] = v; });
                 child: draggableChild,
               );
             }),
-            DragTarget<Object>(
+            DragTarget<String>(
               onAcceptWithDetails: (details) {},
               builder: (context, candidates, rejected) =>
                 Container(height: 100.0, decoration: BoxDecoration(border: Border.all(color: context.appColors.primary), borderRadius: BorderRadius.circular(12.0))),
             ),
-            DragTarget<Object>(
+            DragTarget<String>(
               onAcceptWithDetails: (details) {},
               builder: (context, candidates, rejected) =>
                 [
@@ -457,12 +318,12 @@ safeSetState(() { _values['90031'] = v; });
                   ),
                 ][0],
             ),
-            DragTarget<Object>(
+            DragTarget<String>(
               onAcceptWithDetails: (details) {},
               builder: (context, candidates, rejected) =>
                 Container(height: 100.0, decoration: BoxDecoration(border: Border.all(color: Colors.transparent), borderRadius: BorderRadius.circular(0.0))),
             ),
-            DragTarget<Object>(
+            DragTarget<String>(
               onAcceptWithDetails: (details) {},
               builder: (context, candidates, rejected) =>
                 Container(height: (value).toDouble(), decoration: BoxDecoration(border: Border.all(color: tint), borderRadius: BorderRadius.circular((value).toDouble()))),
@@ -470,168 +331,104 @@ safeSetState(() { _values['90031'] = v; });
             Expanded(flex: 1, child:
               FullSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _swipeableStackControllers['9501'] ??= FullSwipeableStackController(), children:
                 [
-                  Card(
-                    clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: context.appColors.secondaryBackground,
-                    elevation: 4.0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
-                    child:
-                      ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/11/600',
-                        width: double.infinity,
-                        height: double.infinity,
-                        fit: BoxFit.cover,
-                      )),
-                  ),
-                  Card(
-                    clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: context.appColors.secondaryBackground,
-                    elevation: 4.0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
-                    child:
-                      ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/13/600',
-                        width: double.infinity,
-                        height: double.infinity,
-                        fit: BoxFit.cover,
-                      )),
-                  ),
-                  Card(
-                    clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: context.appColors.secondaryBackground,
-                    elevation: 4.0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
-                    child:
-                      ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/15/600',
-                        width: double.infinity,
-                        height: double.infinity,
-                        fit: BoxFit.cover,
-                      )),
-                  ),
+                  ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/11/600',
+                    width: double.infinity,
+                    height: double.infinity,
+                    fit: BoxFit.cover,
+                  )),
+                  ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/13/600',
+                    width: double.infinity,
+                    height: double.infinity,
+                    fit: BoxFit.cover,
+                  )),
+                  ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/15/600',
+                    width: double.infinity,
+                    height: double.infinity,
+                    fit: BoxFit.cover,
+                  )),
+                  ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/17/600',
+                    width: double.infinity,
+                    height: double.infinity,
+                    fit: BoxFit.cover,
+                  )),
                 ],
               ),
             ),
             Expanded(flex: 1, child:
               FullSwipeableStack(height: 280.0, loop: true, direction: 'Vertical', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _swipeableStackControllers['9502'] ??= FullSwipeableStackController(), children:
                 [
-                  Card(
-                    clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: context.appColors.secondaryBackground,
-                    elevation: 4.0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
-                    child:
-                      ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/21/600',
-                        width: double.infinity,
-                        height: double.infinity,
-                        fit: BoxFit.cover,
-                      )),
-                  ),
-                  Card(
-                    clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: context.appColors.secondaryBackground,
-                    elevation: 4.0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
-                    child:
-                      ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/23/600',
-                        width: double.infinity,
-                        height: double.infinity,
-                        fit: BoxFit.cover,
-                      )),
-                  ),
-                  Card(
-                    clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: context.appColors.secondaryBackground,
-                    elevation: 4.0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
-                    child:
-                      ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/25/600',
-                        width: double.infinity,
-                        height: double.infinity,
-                        fit: BoxFit.cover,
-                      )),
-                  ),
+                  ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/21/600',
+                    width: double.infinity,
+                    height: double.infinity,
+                    fit: BoxFit.cover,
+                  )),
+                  ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/23/600',
+                    width: double.infinity,
+                    height: double.infinity,
+                    fit: BoxFit.cover,
+                  )),
+                  ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/25/600',
+                    width: double.infinity,
+                    height: double.infinity,
+                    fit: BoxFit.cover,
+                  )),
+                  ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/27/600',
+                    width: double.infinity,
+                    height: double.infinity,
+                    fit: BoxFit.cover,
+                  )),
                 ],
               ),
             ),
             Expanded(flex: 1, child:
               FullSwipeableStack(height: 320.0, loop: false, direction: 'All', displayCount: 5, nextCardScale: 0.80, maxAngle: 20.0, threshold: 0.30, backCardOffset: const Offset(4.0, -8.0), cardPadding: EdgeInsetsDirectional.fromSTEB(4.0, 8.0, 4.0, 8.0), controller: _swipeableStackControllers['9503'] ??= FullSwipeableStackController(), children:
                 [
-                  Card(
-                    clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: context.appColors.secondaryBackground,
-                    elevation: 4.0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
-                    child:
-                      ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/31/600',
-                        width: double.infinity,
-                        height: double.infinity,
-                        fit: BoxFit.cover,
-                      )),
-                  ),
-                  Card(
-                    clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: context.appColors.secondaryBackground,
-                    elevation: 4.0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
-                    child:
-                      ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/33/600',
-                        width: double.infinity,
-                        height: double.infinity,
-                        fit: BoxFit.cover,
-                      )),
-                  ),
-                  Card(
-                    clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: context.appColors.secondaryBackground,
-                    elevation: 4.0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
-                    child:
-                      ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/35/600',
-                        width: double.infinity,
-                        height: double.infinity,
-                        fit: BoxFit.cover,
-                      )),
-                  ),
+                  ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/31/600',
+                    width: double.infinity,
+                    height: double.infinity,
+                    fit: BoxFit.cover,
+                  )),
+                  ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/33/600',
+                    width: double.infinity,
+                    height: double.infinity,
+                    fit: BoxFit.cover,
+                  )),
+                  ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/35/600',
+                    width: double.infinity,
+                    height: double.infinity,
+                    fit: BoxFit.cover,
+                  )),
+                  ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/37/600',
+                    width: double.infinity,
+                    height: double.infinity,
+                    fit: BoxFit.cover,
+                  )),
                 ],
               ),
             ),
             Expanded(flex: 1, child:
               FullSwipeableStack(height: (value).toDouble(), loop: flag, direction: appName, displayCount: (count).round(), nextCardScale: (value).toDouble(), maxAngle: (value).toDouble(), threshold: (value).toDouble(), backCardOffset: Offset((value).toDouble(), (value).toDouble()), controller: _swipeableStackControllers['9504'] ??= FullSwipeableStackController(), children:
                 [
-                  Card(
-                    clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: context.appColors.secondaryBackground,
-                    elevation: 4.0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
-                    child:
-                      ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/41/600',
-                        width: double.infinity,
-                        height: double.infinity,
-                        fit: BoxFit.cover,
-                      )),
-                  ),
-                  Card(
-                    clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: context.appColors.secondaryBackground,
-                    elevation: 4.0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
-                    child:
-                      ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/43/600',
-                        width: double.infinity,
-                        height: double.infinity,
-                        fit: BoxFit.cover,
-                      )),
-                  ),
-                  Card(
-                    clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: context.appColors.secondaryBackground,
-                    elevation: 4.0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
-                    child:
-                      ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/45/600',
-                        width: double.infinity,
-                        height: double.infinity,
-                        fit: BoxFit.cover,
-                      )),
-                  ),
+                  ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/41/600',
+                    width: double.infinity,
+                    height: double.infinity,
+                    fit: BoxFit.cover,
+                  )),
+                  ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/43/600',
+                    width: double.infinity,
+                    height: double.infinity,
+                    fit: BoxFit.cover,
+                  )),
+                  ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/45/600',
+                    width: double.infinity,
+                    height: double.infinity,
+                    fit: BoxFit.cover,
+                  )),
+                  ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/47/600',
+                    width: double.infinity,
+                    height: double.infinity,
+                    fit: BoxFit.cover,
+                  )),
                 ],
               ),
             ),

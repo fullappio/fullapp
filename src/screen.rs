@@ -320,15 +320,17 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
             let mut x = row.left() + 16.0 * s;
             let back_style = crate::settings::get(a.project, "appbar.back", "Arrow");
             let show_back = toolbar && back_style != "Hidden" && (ab.back_button || (a.preview && a.can_go_back));
-            if page.drawer && !show_back {
+            // The Drawer's menu button only with Show Default Button (the original writes automaticallyImplyLeading:
+            // false without it: 67-drawer/03-hide-drawer); the EndDrawer's always (68-enddrawer/02-hide-drawer).
+            if page.drawer && !show_back && toolbar && ab.back_button {
                 let b = Rect::from_center_size(pos2(x + 12.0 * s, row.center().y), Vec2::splat(40.0 * s));
-                clip.text(b.center(), Align2::CENTER_CENTER, "☰", FontId::proportional(20.0 * s), tc);
+                clip.text(b.center(), Align2::CENTER_CENTER, icon_glyph("menu"), crate::icon_picker::font("menu", 24.0 * s), tc);
                 out.drawer_button = Some(b);
                 x += 56.0 * s;
             }
             if page.end_drawer {
                 let b = Rect::from_center_size(pos2(row.right() - 28.0 * s, row.center().y), Vec2::splat(40.0 * s));
-                clip.text(b.center(), Align2::CENTER_CENTER, "☰", FontId::proportional(20.0 * s), tc);
+                clip.text(b.center(), Align2::CENTER_CENTER, icon_glyph("menu"), crate::icon_picker::font("menu", 24.0 * s), Color32::WHITE);
                 out.end_drawer_button = Some(b);
             }
             if show_back {
@@ -521,14 +523,8 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
 
     // Floating action button
     if let Some(page) = a.page {
-        if let Some(icon) = &page.fab {
-            let f = Rect::from_center_size(pos2(body.right() - 44.0 * s, body.bottom() - 44.0 * s), Vec2::splat(56.0 * s));
-            let sh = egui::epaint::Shadow { offset: [0, 3], blur: 10, spread: 0, color: Color32::from_black_alpha(60) };
-            clip.add(sh.as_shape(f, CornerRadius::same((16.0 * s) as u8)));
-            clip.rect_filled(f, CornerRadius::same((16.0 * s) as u8), theme_color("Primary"));
-            clip.text(f.center(), Align2::CENTER_CENTER, icon_glyph(icon), crate::nav_icons::font(24.0 * s), Color32::WHITE);
-            out.fab = Some(f);
-        }
+        // Round, in its colour, its Icon centred (crate::page_elements, 66-fab/01-ajout).
+        if let Some(f) = crate::page_elements::paint_fab(&clip, body, s, page, a.project, a.dark) { out.fab = Some(f); }
     }
     out
 }

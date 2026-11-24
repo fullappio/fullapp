@@ -165,9 +165,7 @@
       }
     },
     "circular": false,
-    "color": {
-      "Theme": "Primary"
-    },
+    "color": "None",
     "columns": 2,
     "component": 0,
     "container": {

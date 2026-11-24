@@ -272,6 +272,8 @@ pub fn palette_label(kind: Kind) -> &'static str {
     match kind {
         Kind::PaginatedDataTable => "DataTable",
         Kind::CountController => "Counter Button",
+        Kind::Form => "Form Validation",
+        Kind::GenUIChat => "GenUI Chat",
         _ => kind.label(),
     }
 }
@@ -296,13 +298,18 @@ pub fn palette_score(label: &str, query: &str) -> Option<f64> {
 /// CheckboxGroup; "list" CheckboxGroup; "imag" StaticMap; "but" Counter Button). With them the
 /// scorer gives the original's three top results on 14 of the 16 searches; "dr" and "live" differ
 /// only in how ties are ordered. Inferred: the original's own list of these names wasn't found.
+///
+/// FlutterFlow Studio 7.2.44 (widgets/01-palette/89-recherche-button): « Button » finds ToggleIcon after IconButton,
+/// and Checkbox, Switch, CheckboxListTile, SwitchListTile after RadioButton and Counter Button (which no longer ranks
+/// with Button itself): button names that only contain the word, longer than the widgets' own.
 pub const PALETTE_ALIASES: &[(&str, &[&str])] = &[
-    ("Checkbox", &["switch", "toggle"]),
-    ("Switch", &["toggle", "checkbox"]),
-    ("ToggleIcon", &["toggle", "switch"]),
+    ("Checkbox", &["switch", "toggle", "check box button"]),
+    ("Switch", &["toggle", "checkbox", "switch toggle button"]),
+    ("CheckboxListTile", &["checkbox list tile button"]),
+    ("SwitchListTile", &["switch list tile toggle button"]),
+    ("ToggleIcon", &["toggle", "switch", "toggle icon button"]),
     ("Signature", &["draw"]),
     ("MuxBroadcast", &["mux"]),
-    ("Counter Button", &["button"]),
     ("StaticMap", &["image"]),
     ("CheckboxGroup", &["list", "multi select"]),
     ("ChoiceChips", &["multi select"]),
@@ -317,7 +324,8 @@ pub fn palette_widget_count(query: &str) -> usize {
 pub fn page_element_matches(label: &str, query: &str) -> bool {
     // The tiles read FAB and EndDrawer (panels/01-palette/39-search-fab); they are what's scored.
     let tile = match label { "FloatingActionButton" => "FAB", "End Drawer" => "EndDrawer", other => other };
-    palette_score(tile, query).is_some()
+    // The FAB is found by its whole name too (01-palette/89-recherche-button: « Button » lists FAB under PAGE ELEMENTS).
+    palette_score(tile, query).is_some() || (label == "FloatingActionButton" && palette_score(label, query).is_some())
 }
 
 pub fn palette_summary(query: &str) -> String {
@@ -828,6 +836,13 @@ impl SeparatorType {
 /// A ListView's axis (Additional Properties "scrollDirection").
 pub fn list_horizontal(n: &Node) -> bool {
     n.inspector.widget_fields.get("scrollDirection").is_some_and(|input| input.value == "horizontal")
+}
+
+/// Whether a widget scrolls vertically: the parents a StickyHeader may go in (60-stickyheader/00: refused in a
+/// Column, added in a ListView; the original's message, « StickyHeader can only be added in a widget that is
+/// vertically scrollable. »).
+pub fn scrolls_vertically(n: &Node) -> bool {
+    matches!(n.kind, Kind::ListView | Kind::GridView | Kind::StaggeredView) && !list_horizontal(n)
 }
 
 /// _isSeparatorComponentSetAndValid (0x45e4e8): a list that isn't reorderable, set to a
@@ -1996,8 +2011,12 @@ impl Node {
             Kind::Row => {
                 *p.cross_axis_mut() = CrossAxis::Center;
             }
-            Kind::Column | Kind::Flex => {
+            Kind::Column => {
                 *p.cross_axis_mut() = CrossAxis::Start;
+            }
+            // 22-flex/03: Cross Axis Alignment Center.
+            Kind::Flex => {
+                *p.cross_axis_mut() = CrossAxis::Center;
             }
             Kind::Stack => *p.align_mut() = Align9::TOP_LEFT,
             Kind::ListView => {
@@ -2008,7 +2027,8 @@ impl Node {
                 *p.spacing_mut() = 10.0;
                 *p.aspect_mut() = 1.0;
             }
-            Kind::Wrap => *p.spacing_mut() = 8.0,
+            // 16-wrap/03: Spacing 0.0.
+            Kind::Wrap => *p.spacing_mut() = 0.0,
             Kind::Spacer => p.flex = 1,
             // round14/pageview: Width inf, Height 500.
             Kind::PageView => {
@@ -2026,8 +2046,13 @@ impl Node {
                 *p.text_mut() = "Example Tab".into();
                 *p.icon_mut() = String::new();
             }
+            // 15-expandable/03: Width inf, Height 200 (its header and views are its slots, extra::default_children;
+            // `text` is an older Expandable's header).
             Kind::Expandable => {
                 *p.text_mut() = "Expandable header".into();
+                p.width_mode = SizeMode::Fill;
+                p.height_mode = SizeMode::Fixed;
+                p.height = 200.0;
             }
             Kind::Text => {
                 *p.text_mut() = "Hello World".into();
@@ -2150,12 +2175,12 @@ impl Node {
                 *p.color_mut() = ColorRef::theme("Primary");
                 *p.checked_mut() = true;
             }
+            // 77-slider/02: Width empty (the slider takes its parent's width).
             Kind::Slider => {
                 *p.min_mut() = 0.0;
                 *p.max_mut() = 10.0;
                 *p.value_mut() = 5.0;
                 *p.color_mut() = ColorRef::theme("Primary");
-                p.width_mode = SizeMode::Fill;
             }
             Kind::DropDown => {
                 *p.options_mut() = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
@@ -2173,15 +2198,25 @@ impl Node {
                 *p.options_mut() = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
                 // WidgetsTest capture: a new one shows Option 1 chosen.
                 p.form_mut().initial_option = "Option 1".into();
-                *p.color_mut() = ColorRef::theme("Primary");
+                // 75-radiobutton/01-ajout: the options not chosen in Secondary Text.
+                *p.color_mut() = ColorRef::theme("Secondary Text");
             }
+            // 81-choicechips/03…07: Initial Option empty (the canvas shows the first chip chosen), Icon Color Info and
+            // Secondary Text, Icon Size 16, no border on the unselected chips, Label Padding empty.
             Kind::ChoiceChips => {
                 *p.options_mut() = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
-                // WidgetsTest capture: a new one shows Option 1 chosen.
-                p.chips_mut().initial_option = "Option 1".into();
                 *p.fill_mut() = ColorRef::theme("Primary");
                 *p.color_mut() = ColorRef::theme("Primary Text");
                 *p.spacing_mut() = 8.0;
+                let c = p.chips_mut();
+                c.selected.icon_color = ColorRef::theme("Info");
+                c.selected.icon_size = Some(16.0);
+                c.selected.padding = [0.0; 4];
+                c.unselected.icon_color = ColorRef::theme("Secondary Text");
+                c.unselected.icon_size = Some(16.0);
+                c.unselected.border_color = ColorRef::None;
+                c.unselected.border_width = None;
+                c.unselected.padding = [0.0; 4];
             }
             Kind::RatingBar => {
                 // round19/code/RatingBar.dart: star_rounded in Primary, 5 of them, 24.0.
@@ -2198,15 +2233,19 @@ impl Node {
                 *p.step_mut() = 1.0;
                 *p.min_mut() = 0.0;
                 *p.max_mut() = 10.0;
+                // 80-counter-button/04…07: the count in Primary Text, the box 120 × 40, Border Color, Border Width and
+                // Elevation empty.
                 *p.fill_mut() = ColorRef::theme("Secondary Background");
-                *p.color_mut() = ColorRef::theme("Primary");
                 *p.radius_mut() = 8.0;
-                *p.border_color_mut() = ColorRef::theme("Alternate");
-                *p.border_width_mut() = 2.0;
+                p.width_mode = SizeMode::Fixed;
+                p.width = 120.0;
+                p.height_mode = SizeMode::Fixed;
+                p.height = 40.0;
             }
             Kind::PinCode => {
-                // right/pincode: Pin Length 6.
+                // right/pincode: Pin Length 6; 76-pincode/06: the Pin Code Text Style in Body Large.
                 *p.columns_mut() = 6;
+                *p.style_mut() = "Body Large".into();
                 *p.border_color_mut() = ColorRef::theme("Alternate");
                 *p.color_mut() = ColorRef::theme("Primary Text");
                 *p.border_width_mut() = 2.0;
@@ -2274,11 +2313,7 @@ impl Node {
     }
 
     pub fn display_name(&self) -> String {
-        if self.name.is_empty() {
-            self.kind.label().to_string()
-        } else {
-            self.name.clone()
-        }
+        if self.name.is_empty() { default_name(self.kind).to_string() } else { self.name.clone() }
     }
 
     pub fn walk(&self, f: &mut dyn FnMut(&Node)) {
@@ -2353,6 +2388,10 @@ impl Node {
     /// A TabBar gets its tabs and pages only from its "Active Tab" selector
     /// (shouldAddChildInternal 0xb9eb1c) and a Tab only lives in a TabBar (0x121c908).
     pub fn can_take(&self, kind: Kind) -> bool {
+        // A VerticalDivider goes in a Row only (widgets/flutterflow/11-verticaldivider/00-refus-dans-column).
+        if kind == Kind::VerticalDivider && self.kind != Kind::Row { return false; }
+        // A StickyHeader goes in a vertically scrollable widget only (60-stickyheader/00-refus-dans-column).
+        if kind == Kind::StickyHeader && !scrolls_vertically(self) { return false; }
         match self.kind {
             Kind::RichText => kind == Kind::RichTextSpan,
             Kind::TabBar | Kind::PaginatedDataTable | Kind::SlidableListTile => false,
@@ -2364,8 +2403,12 @@ impl Node {
     pub fn refusal(&self, kind: Kind) -> Option<String> {
         if self.can_take(kind) {
             None
+        } else if kind == Kind::VerticalDivider && self.kind != Kind::Row {
+            Some("VerticalDivider can only be added to Row".into())
         } else if kind == Kind::RichTextSpan {
             Some("Text span can not be added to other widgets.".into())
+        } else if kind == Kind::StickyHeader {
+            Some("StickyHeader can only be added in a widget that is vertically scrollable.".into())
         } else if self.kind == Kind::SlidableListTile || kind == Kind::SlidableActionWidget {
             // FFListTileClass.shouldAddChildInternal (0xb9e424).
             Some("Add a SlidableActionWidget in the ListTile \"Slidable Properties\"".into())
@@ -2536,6 +2579,13 @@ pub struct Page {
     pub drawer: bool,
     #[serde(default)]
     pub end_drawer: bool,
+    /// The FloatingActionButton's, the Drawer's and the EndDrawer's settings (crate::page_elements).
+    #[serde(default, skip_serializing_if = "crate::page_elements::FabOptions::is_default")]
+    pub fab_options: crate::page_elements::FabOptions,
+    #[serde(default, skip_serializing_if = "crate::page_elements::DrawerOptions::is_default")]
+    pub drawer_options: crate::page_elements::DrawerOptions,
+    #[serde(default, skip_serializing_if = "crate::page_elements::DrawerOptions::is_default")]
+    pub end_drawer_options: crate::page_elements::DrawerOptions,
     /// Scaffold settings set from variables (Background Color ⚙: right/strips/page).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub bindings: crate::bindings::Bindings,
@@ -2555,6 +2605,18 @@ pub fn default_photo() -> String {
 
 /// What a new page's root has that a new widget of its kind hasn't: the page's whole size. The agent's views compare
 /// a page's root with it (storage::page_root_template).
+/// The name a widget of the kind shows while it has none of its own (`Node::display_name`).
+pub fn default_name(kind: Kind) -> &'static str {
+    match kind {
+        // The paginated table is « DataTable » in the tree and on the canvas, its panel's head « PaginatedDataTable »
+        // (21-datatable/01-ajout).
+        Kind::PaginatedDataTable => palette_label(kind),
+        // A slidable ListTile is « ListTile » in the tree, on the canvas and in the panel's head (31-slidablelisttile).
+        Kind::SlidableListTile => "ListTile",
+        _ => kind.label(),
+    }
+}
+
 pub fn new_page_root(p: &mut WidgetProps) {
     p.width_mode = SizeMode::Fill;
     p.height_mode = SizeMode::Fill;
@@ -2587,6 +2649,9 @@ impl Page {
             state: vec![],
             drawer: false,
             end_drawer: false,
+            fab_options: Default::default(),
+            drawer_options: Default::default(),
+            end_drawer_options: Default::default(),
             bindings: Default::default(),
             imports: vec![],
             extra_properties: String::new(),
@@ -2938,7 +3003,7 @@ impl Theme {
 /// custom code says the standard names (codegen::custom_rewrite, PLAN_CODE_PROPRE.md phase 5). Format 7: the export has
 /// one code style (the setting `export.code_style` is dropped), and a new Barcode's value is https://fullapp.dev (an
 /// older one keeps https://flutterflow.io/; PLAN_CODE_PROPRE.md phase 6).
-pub const PROJECT_FORMAT: u32 = 7;
+pub const PROJECT_FORMAT: u32 = 8;
 
 fn first_format() -> u32 { 1 }
 
@@ -3034,6 +3099,11 @@ pub fn upgrade_keeping_trees(v: &mut serde_json::Value) -> Result<bool, String> 
             settings.remove(crate::codegen::OLD_CODE_STYLE_SETTING);
         }
         crate::storage::each_widget(v, &mut crate::widgets::barcode::upgrade_to_format_7);
+    }
+    // Format 7 → 8: the defaults and choice labels the « Widgets » parity took from the original; an older widget that
+    // left one out keeps format 7's (crate::storage::upgrade_to_format_8).
+    if format < 8 {
+        crate::storage::each_widget(v, &mut |w| crate::storage::upgrade_to_format_8(w, format >= 2));
     }
     if let Some(o) = v.as_object_mut() { o.insert("format_version".into(), PROJECT_FORMAT.into()); }
     Ok(format >= 2)

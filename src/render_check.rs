@@ -73,7 +73,9 @@ mod tests {
         let project = crate::model::project_from_template("Travel App", "Check");
         let ctx = egui::Context::default();
         crate::setup_style(&ctx);
-        let stack = Node::new(Kind::SwipeableStack);
+        // Cards that draw something (a new stack's slots are empty placeholders).
+        let mut stack = Node::new(Kind::SwipeableStack);
+        stack.children = (0..3).map(|_| Node::new(Kind::Card)).collect();
         let count = stack.children.len();
         let drawn = |swiped: usize, looping: bool| {
             let mut n = stack.clone();

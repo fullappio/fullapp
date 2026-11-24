@@ -2181,7 +2181,11 @@ pub fn paint(painter: &egui::Painter, rect: egui::Rect, zoom: f32, source: &str,
     let mut hasher = DefaultHasher::new();
     (Arc::as_ptr(&riv) as usize, spec.artboard, spec.animations, spec.once, spec.autoplay, spec.fit, elapsed.map(f64::to_bits)).hash(&mut hasher);
     (k.to_bits(), off.0.to_bits(), off.1.to_bits(), size.0.to_bits(), size.1.to_bits(), w as usize, h as usize).hash(&mut hasher);
-    (ctx as *const egui::Context as usize, images::generation()).hash(&mut hasher);
+    // The context's own number (a context made after another one was dropped may sit at its address, its textures
+    // gone: one render per state of the settings-parity tool).
+    static CONTEXTS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let context = ctx.data_mut(|d| *d.get_temp_mut_or_insert_with(egui::Id::new("rive-paint-context"), || CONTEXTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1));
+    (context, images::generation()).hash(&mut hasher);
     let key = hasher.finish();
     let pass = ctx.cumulative_pass_nr();
     let mut playing = false;

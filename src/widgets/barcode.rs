@@ -9,7 +9,7 @@
 //! Fixed (PLAN_MIGRATION.md, bugs): the ⚙ of Width and Height are exported (they were shown and saved only), and an
 //! emptied Width or Height is left out (it was written 0.0).
 
-use super::panel::{spec_rows, Editor, Row};
+use super::panel::{Editor, Row};
 use super::{spec_prop, spec_size_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
@@ -56,16 +56,17 @@ pub fn upgrade_to_format_7(node: &mut serde_json::Value) {
 }
 
 /// Barcode Dimensions (label, the agent's name).
-const DIMENSIONS: &[(&str, &str)] = &[("2D Barcode", "2D"), ("1D Barcode", "1D")];
+const DIMENSIONS: &[(&str, &str)] = &[("1D Barcode", "1D"), ("2D Barcode", "2D")];
 /// The 2D Barcode Types (label, Barcode's constructor).
-const TWO_D: &[(&str, &str)] = &[("QR-Code", "qrCode"), ("Data Matrix", "dataMatrix"), ("PDF417", "pdf417"), ("Aztec", "aztec")];
+const TWO_D: &[(&str, &str)] = &[("RM4SCC", "rm4scc"), ("QR-Code", "qrCode"), ("PDF417", "pdf417"), ("Data Matrix", "dataMatrix"), ("Aztec", "aztec")];
 /// The 1D Barcode Types (label, Barcode's constructor).
 const ONE_D: &[(&str, &str)] = &[("Code 128", "code128"), ("Code 39", "code39"), ("Code 93", "code93"), ("EAN-13", "ean13"), ("EAN-8", "ean8"), ("UPC-A", "upcA"), ("ITF", "itf")];
 
 /// Its rows (right/strips/barcode), drawn by right::spec_ui.
 pub(crate) static ROWS: &[R] = &[
-    r("Barcode Dimensions", "dims", F::Choice(&["2D Barcode", "1D Barcode"], "2D Barcode")),
-    r("Barcode Type", "type", F::Choice(&["QR-Code", "Data Matrix", "PDF417", "Aztec"], "QR-Code")).when("dims=2D Barcode"),
+    r("Barcode Dimensions", "dims", F::Choice(&["1D Barcode", "2D Barcode"], "2D Barcode")),
+    // 57-barcode/06: RM4SCC first, then QR-Code (checked), PDF417, Data Matrix, Aztec.
+    r("Barcode Type", "type", F::Choice(&["RM4SCC", "QR-Code", "PDF417", "Data Matrix", "Aztec"], "QR-Code")).when("dims=2D Barcode"),
     r("Barcode Type", "type1", F::Choice(&["Code 128", "Code 39", "Code 93", "EAN-13", "EAN-8", "UPC-A", "ITF"], "Code 128")).when("dims=1D Barcode"),
     r("Barcode Value", "value", F::Text(NEW_VALUE)),
     h("Width", "w", F::Num(200.0)), h("Height", "h", F::Num(200.0)),
@@ -75,9 +76,9 @@ pub(crate) static ROWS: &[R] = &[
 ];
 
 static PROPS: [PropSpec; 9] = [
-    spec_prop!("dimensions", "Barcode Dimensions", PropType::Choice(&["2D", "1D"]), SpecValue::Choice(DIMENSIONS), "dims", None,
+    spec_prop!("dimensions", "Barcode Dimensions", PropType::Choice(&["1D", "2D"]), SpecValue::Choice(DIMENSIONS), "dims", None,
         "a 2D code (barcode2D) or a 1D one (barcode1D); null: 2D"),
-    spec_prop!("barcode2D", "Barcode Type", PropType::Choice(&["qrCode", "dataMatrix", "pdf417", "aztec"]), SpecValue::Choice(TWO_D), "type", None,
+    spec_prop!("barcode2D", "Barcode Type", PropType::Choice(&["rm4scc", "qrCode", "pdf417", "dataMatrix", "aztec"]), SpecValue::Choice(TWO_D), "type", None,
         "Barcode's constructor while dimensions is 2D (Barcode.qrCode()…); null: qrCode"),
     spec_prop!("barcode1D", "Barcode Type", PropType::Choice(&["code128", "code39", "code93", "ean13", "ean8", "upcA", "itf"]), SpecValue::Choice(ONE_D), "type1", None,
         "Barcode's constructor while dimensions is 1D (Barcode.code128()…); null: code128"),
@@ -96,7 +97,7 @@ static PROPS: [PropSpec; 9] = [
 ];
 
 /// The Barcode section: its rows.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(|ui, ctx| super::fine::spec(ui, ctx, ROWS)))];
 
 /// `BarcodeWidget(barcode: Barcode.…(), data: …, width: …, height: …, color: …, backgroundColor: …, drawText: …)` on
 /// one line.
@@ -299,7 +300,7 @@ mod tests {
             backgroundColor: Color(0x00000000), drawText: true),"), "{code}");
         assert!(!p.pages[0].root.find(id).unwrap().props.spec.contains_key("w_unit"));
         let e = set(&mut p, json!({ "barcode2D": "code128" })).unwrap_err();
-        assert!(e.contains("\"barcode2D\" is one of qrCode, dataMatrix, pdf417, aztec"), "{e}");
+        assert!(e.contains("\"barcode2D\" is one of rm4scc, qrCode, pdf417, dataMatrix, aztec"), "{e}");
         let e = set(&mut p, json!({ "barcodeWidth": "wide%" })).unwrap_err();
         assert!(e.contains("\"barcodeWidth\" can't be"), "{e}");
     }

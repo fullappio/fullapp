@@ -6,14 +6,12 @@
 //! (Initial Value's ⚙) the thumb starts there and follows the value the page keeps; limits from variables count the
 //! divisions in Dart.
 
-use super::panel::{Cell, Editor, PanelCtx, Row};
+use super::panel::{Editor, PanelCtx, Row, Section};
 use super::{color_from, color_value, from, toggle, value, PropSpec, PropType, WidgetSpec};
-use crate::app::MUTED;
 use crate::codegen::Gen;
 use crate::dart::Call;
 use crate::model::{Kind, Node, SizeMode, VarType};
-use crate::right::{number_box, optional_box};
-use egui::{vec2, RichText, Ui};
+use egui::Ui;
 use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -27,7 +25,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
-    sections: &[],
+    sections: &SECTIONS,
     build: Some(build),
 };
 
@@ -61,56 +59,59 @@ static PROPS: [PropSpec; 11] = [
     toggle::PLATFORM_TYPE,
 ];
 
-/// right/slider (right/strips/slider): Initial Value ⚙, Minimum ⚙ | Maximum ⚙, Step Size | Width ⚙ (∞ only), Active
-/// Color ⚙ | Inactive Color ⚙, Show Value, Round Value, Num Decimal Places while rounding; "Disable" below.
-static PANEL: [Row; 9] = [
-    Row::Editor(Editor::Custom(initial_value)),
-    Row::Columns([Cell::property("Minimum", Editor::Value("min", "sl-min")), Cell::property("Maximum", Editor::Number("max", "sl-max"))]),
-    Row::Editor(Editor::Custom(step_width)),
-    Row::Columns([
-        Cell::bound("Active Color", "color", VarType::Color, Editor::Color("activeColor", "slc", "")),
-        Cell::bound("Inactive Color", "inactive_color", VarType::Color, Editor::Color("inactiveColor", "sli", "")),
-    ]),
-    Row::Switch("showValue", "Show Value", ""),
-    Row::Switch("roundValue", "Round Value", ""),
-    Row::When(|p| p.form().round_value, &[Row::Editor(Editor::Custom(decimals))]),
-    Row::Separator,
-    Row::BoldSwitch("disabled", "Disable"),
-];
+/// The Slider Properties (77-slider/02…04): Initial Value ⚙, Minimum ⚙ | Maximum ⚙, Step Size | Width ⚙ (∞), Active
+/// Color ⚙ | Inactive Color ⚙, Show Value, Round Value, Num Decimal Places while rounding; then Disable, a section of
+/// its own (07: its condition under it while on).
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
+static SECTIONS: [Section; 1] = [Section::Untitled("Disable", &[Row::Editor(Editor::Custom(disable))])];
 
-/// "Initial Value ⚙" in the left half.
-fn initial_value(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (kind, id, choices) = (ctx.kind, ctx.id, ctx.choices);
-    let (bindings, value) = (&mut *ctx.bindings, ctx.props.value_mut());
-    ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| {
-        crate::bindings::row(ui, "Initial Value", kind, id, bindings, choices, |ui| { number_box(ui, ("sl-value", id), value); });
-    });
-}
-
-/// Step Size (empty while unset) | Width ⚙, fixed, ∞ or unset, without PX | %.
-fn step_width(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let id = ctx.id;
-    let (b, ch) = (&mut *ctx.bindings, ctx.choices);
-    let p = &mut *ctx.props;
-    let mut step = p.form().step;
-    let (mode, width) = (&mut p.width_mode, &mut p.width);
-    ui.columns(2, |cols| {
-        cols[0].label(RichText::new("Step Size").color(MUTED).size(12.5));
-        optional_box(&mut cols[0], ("sl-step", id), &mut step);
-        let mut value = match *mode { SizeMode::Auto => None, SizeMode::Fixed => Some(*width), SizeMode::Fill => Some(f32::INFINITY) };
-        if crate::right::size_cell_plain(&mut cols[1], ("sl-width", id), "Width", &mut value, |ui| crate::bindings::variable_button(ui, "Width", id, "width", VarType::Double, b, ch)) {
-            match value { None => *mode = SizeMode::Auto, Some(v) if v.is_infinite() => *mode = SizeMode::Fill, Some(v) => { *mode = SizeMode::Fixed; *width = v; } }
+fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
+    use super::fine::{self, HALF, ROW};
+    use super::form_b as b;
+    fine::body(ui, |ui, lay| {
+        let r = b::right(lay);
+        let v = ctx.props.value();
+        if let Some(Some(v)) = b::number(ui, lay, ctx, lay.x, HALF, "Initial Value", Some(("value", VarType::Double)), Some(v), false) { *ctx.props.value_mut() = v; }
+        lay.next(ROW);
+        let (min, max) = (ctx.props.min(), ctx.props.max());
+        if let Some(Some(v)) = b::number(ui, lay, ctx, lay.x, HALF, "Minimum", Some(("min", VarType::Double)), Some(min), false) { *ctx.props.min_mut() = v; }
+        if let Some(Some(v)) = b::number(ui, lay, ctx, r, HALF, "Maximum", Some(("max", VarType::Double)), Some(max), false) { *ctx.props.max_mut() = v; }
+        lay.next(ROW);
+        let step = ctx.props.form().step;
+        if let Some(v) = b::number(ui, lay, ctx, lay.x, HALF, "Step Size", None, step, false) { ctx.props.form_mut().step = v.filter(|v| *v > 0.0); }
+        // Width ⚙ without PX | %: its value, ∞ while it fills, empty while unset.
+        fine::label(ui, ctx, r, lay.y, "Width", Some(("width", VarType::Double)));
+        let field = b::field(lay, r, HALF);
+        if !crate::text_panel::bound_chip(ui, field, (ctx.id, "width"), ctx.bindings, "width") {
+            let p = &mut *ctx.props;
+            let value = match p.width_mode { SizeMode::Auto => None, SizeMode::Fixed => Some(p.width), SizeMode::Fill => Some(f32::INFINITY) };
+            if let Some(nv) = crate::layout_props::infinite_number(ui, field, egui::Id::new(("slider-width", ctx.id)), value, "Set to infinity (fill the available width)") {
+                match nv { None => p.width_mode = SizeMode::Auto, Some(w) if w.is_infinite() => p.width_mode = SizeMode::Fill, Some(w) => { p.width_mode = SizeMode::Fixed; p.width = w; } }
+            }
+        }
+        lay.next(ROW);
+        let mut active = ctx.props.color().clone();
+        if b::color(ui, lay, ctx, lay.x, "Active Color", Some(("color", VarType::Color)), &mut active) { *ctx.props.color_mut() = active; }
+        let mut inactive = ctx.props.form().inactive_color.clone();
+        if b::color(ui, lay, ctx, r, "Inactive Color", Some(("inactive_color", VarType::Color)), &mut inactive) { ctx.props.form_mut().inactive_color = inactive; }
+        lay.next(ROW);
+        let mut on = ctx.props.form().show_value;
+        if b::switch(ui, lay, ctx, "Show Value", None, &mut on) { ctx.props.form_mut().show_value = on; }
+        let mut on = ctx.props.form().round_value;
+        if b::switch(ui, lay, ctx, "Round Value", None, &mut on) { ctx.props.form_mut().round_value = on; }
+        if ctx.props.form().round_value {
+            let d = ctx.props.form().decimals as f32;
+            if let Some(Some(v)) = b::number(ui, lay, ctx, lay.x, HALF, "Num Decimal Places", None, Some(d), true) { ctx.props.form_mut().decimals = v.clamp(0.0, 255.0) as u8; }
+            lay.next(ROW);
         }
     });
-    if step != p.form().step { p.form_mut().step = step; }
 }
 
-/// "Num Decimal Places" in the left half.
-fn decimals(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let id = ctx.id;
-    let decimals = &mut ctx.props.form_mut().decimals;
-    ui.label(RichText::new("Num Decimal Places").color(MUTED).size(12.5));
-    ui.allocate_ui(vec2(ui.available_width() / 2.0, 30.0), |ui| { number_box(ui, ("sl-dec", id), decimals); });
+/// Disable (77-slider/07): the switch; on, its condition (a Boolean variable, red « Unset » until one is set).
+fn disable(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let mut on = ctx.props.form().disabled;
+    super::form_b::switch_section(ui, ctx, "Disable", "disabled", &mut on, |_, _, _| 0.0);
+    if on != ctx.props.form().disabled { ctx.props.form_mut().disabled = on; }
 }
 
 /// The Slider on one line (right/slider): its limits, value and colours, the divisions of a step, the value's label,
@@ -141,9 +142,12 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         c = c.arg("label", format!("({value}).toStringAsFixed({})", f.decimals));
     }
     let (head, body) = value::on_changed(g, n, "v");
-    c = if f.disabled {
+    // Disable on: its condition (a Boolean variable) turns the slider off while true; none set, always off.
+    let condition = if f.disabled { crate::bindings::dart_value(g.project, p, "disabled") } else { None };
+    let (head, body) = match &condition { Some(cond) => (format!("({cond}) ? null : {head}"), body), None => (head, body) };
+    c = if f.disabled && condition.is_none() {
         c.arg("onChanged", "null")
-    } else if f.round_value && body.len() == 1 {
+    } else if f.round_value && body.len() == 1 && condition.is_none() {
         c.arg("onChanged", format!("(v) => safeSetState(() {{ _values['{}'] = double.parse(v.toStringAsFixed({})); }})", n.id, f.decimals))
     } else if f.round_value {
         // Rounded, kept, then the actions (round19/code/Slider.dart rounds `newValue` first).
@@ -276,4 +280,28 @@ pub fn paint(r: &crate::render::Renderer, n: &Node, _part: u8, rect: egui::Rect)
     painter.rect_filled(Rect::from_min_max(pos2(x, y - 2.0 * s), pos2(right, y + 2.0 * s)), round(4.0 * s), inactive);
     painter.rect_filled(Rect::from_min_max(pos2(l, y - 3.0 * s), pos2(x, y + 3.0 * s)), round(6.0 * s), col);
     painter.circle_filled(pos2(x, y), 10.0 * s, col);
+}
+
+#[cfg(test)]
+mod parity_tests {
+    use crate::model::{Kind, Node, Project, SizeMode};
+    use serde_json::json;
+
+    /// 77-slider/02: a new Slider's width is unset (no SizedBox); 07: Disable takes its condition, a Boolean variable
+    /// (onChanged null while it holds), and is always off without one.
+    #[test]
+    fn disable_takes_its_condition() {
+        let mut p = Project::blank("Slider");
+        p.app_state.push(crate::model::Variable::new("locked", crate::model::VarType::Boolean, "false"));
+        let mut slider = Node::new(Kind::Slider);
+        assert_eq!(slider.props.width_mode, SizeMode::Auto);
+        slider.props.form_mut().disabled = true;
+        let plain = slider.clone();
+        slider.props.bindings.insert("disabled".into(), serde_json::from_value(json!({ "source": "AppState", "name": "locked", "ty": "Boolean" })).unwrap());
+        p.pages[0].root.children = vec![plain, slider];
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(!code.contains("SizedBox(width"), "{code}");
+        assert!(code.contains("onChanged: null)"), "{code}");
+        assert!(code.contains("onChanged: (FFAppState().locked) ? null : (v) async {") || code.contains("? null : (v) async {"), "{code}");
+    }
 }

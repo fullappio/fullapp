@@ -23,9 +23,10 @@ use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
 use crate::app::{FlowApp, MUTED};
 use crate::codegen::{color, Gen};
 use crate::dart::Call;
-use crate::model::{ColorRef, DataTableSettings, Kind, Node, WidgetProps, SizeMode};
-use crate::right::{color_chip, color_field, corner_radius_editor, number_box, row, size_cell, switch_line, toggle, value_box};
-use egui::{vec2, RichText, Ui};
+use crate::model::{ColorRef, DataTableSettings, Kind, Node, WidgetProps, SizeMode, VarType};
+use crate::right::{color_field, row, toggle};
+use super::strip::{Strip, HALF};
+use egui::{RichText, Ui};
 use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -211,122 +212,209 @@ static SECTIONS: [Section; 4] = [
     Section::When(|p| p.data_table().selectable, &[Section::Titled("Selectable Checkbox Properties", "checkbox fill border check", &[Row::Editor(Editor::Custom(checkbox_colors))])]),
 ];
 
+/// The variable keys of the table's settings (their ⚙), as the export reads them.
+pub const KEYS: [&str; 21] = ["num_columns", "num_rows", "hide_paginator", "show_first_last", "table_width", "table_height", "min_width", "heading_row_height",
+    "data_row_height", "column_spacing", "heading_row_color", "row_color", "alternate_row_color", "sort_icon_color", "add_horizontal_dividers",
+    "horizontal_divider_color", "horizontal_divider_thickness", "add_bottom_divider", "hide_default_dividers", "add_vertical_dividers", "radius"];
+
 /// Number of Columns ⚙ (the headers' count; a change is applied to the children once the panel is drawn:
-/// `PanelCtx::columns`), the row counts, UI Builder Number of Columns while the columns come from a variable
-/// (0xd6f048), then the switches with their help in the tooltips (right/live/datatable-0).
+/// `PanelCtx::columns`), Number of Rows (Optional) ⚙ (« Unset »), UI Builder Number of Rows (Optional), UI Builder
+/// Number of Columns while the columns come from a variable (0xd6f048), then Paginated, Selectable (Rebuild Page on
+/// Select while on), Hide Paginator ⚙ and Show First And Last Buttons ⚙ while paginated (21-datatable/02…10: the inks
+/// 63, 63, 70 and 40 apart).
 fn table_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let id = ctx.id;
     let headers = ctx.children.iter().filter(|c| c.kind == Kind::DataTableHeader).count();
-    let mut columns = headers;
-    // Three half-width boxes, the help texts as tooltips.
-    let half = |ui: &Ui| (ui.available_width() / 2.0 - 4.0).max(80.0);
-    crate::bindings::row(ui, "Number of Columns", Kind::PaginatedDataTable, id, ctx.bindings, ctx.choices, |ui| {
-        let w = half(ui);
-        ui.scope(|ui| { ui.set_max_width(w); number_box(ui, ("dt-columns", id), &mut columns); })
-            .response.on_hover_text("If the number of Columns is set from a variable, this Data Table will generate its columns dynamically. Simply edit the first column in this Data Table to set how each column will look.\n\nTip: Use the \"Dynamic Column Index\" variable to show the right information for the given column.");
-    });
-    let dynamic = ctx.bindings.contains_key("num_columns");
+    let mut columns = headers as u32;
+    let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, 7.0);
+    s.label(ui, s.x, "Number of Columns", Some(("num_columns", VarType::Integer)), "If the number of Columns is set from a variable, this Data Table will generate its columns dynamically. Simply edit the first column in this Data Table to set how each column will look.\n\nTip: Use the \"Dynamic Column Index\" variable to show the right information for the given column.");
+    s.integer(ui, s.x, HALF, Some("num_columns"), "columns", &mut columns);
+    let dynamic = s.bindings.contains_key("num_columns");
     let t = ctx.props.data_table_mut();
-    ui.add_space(4.0);
-    ui.label(RichText::new("Number of Rows (Optional)").color(MUTED).size(12.5))
-        .on_hover_text("Specify the total number of rows in order to indicate that more should be loaded. Otherwise, the total number of rows will be assumed to be the generated list length.");
-    let mut total = t.num_rows.unwrap_or(0);
-    let w = half(ui);
-    ui.scope(|ui| {
-        ui.set_max_width(w);
-        let key = ui.make_persistent_id(("dt-rows", id));
-        let mut text: String = ui.data(|d| d.get_temp(key)).unwrap_or_else(|| if total == 0 { String::new() } else { total.to_string() });
-        let r = ui.add_sized([w, 30.0], egui::TextEdit::singleline(&mut text).hint_text("Unset").vertical_align(egui::Align::Center));
-        if r.changed() { total = text.trim().parse().unwrap_or(0); t.num_rows = (total > 0).then_some(total); }
-        if r.has_focus() { ui.data_mut(|d| d.insert_temp(key, text)); } else { ui.data_mut(|d| d.remove::<String>(key)); }
-    });
-    ui.add_space(4.0);
-    ui.label(RichText::new("UI Builder Number of Rows (Optional)").color(MUTED).size(12.5))
-        .on_hover_text("In order to visualize, you can edit the number of rows to display in the builder (defaults to 4). This does not affect the actual application.");
+    s.ink += 63.0;
+    s.label(ui, s.x, "Number of Rows (Optional)", Some(("num_rows", VarType::Integer)), "Specify the total number of rows in order to indicate that more should be loaded. Otherwise, the total number of rows will be assumed to be the generated list length.");
+    let mut total = t.num_rows.map(|v| v as f32);
+    if s.optional(ui, s.x, HALF, Some("num_rows"), "rows", "Unset", &mut total) { t.num_rows = total.map(|v| v.round() as u32).filter(|v| *v > 0); }
+    s.ink += 63.0;
+    s.label(ui, s.x, "UI Builder Number of Rows (Optional)", None, "In order to visualize, you can edit the number of rows to display in the builder (defaults to 4). This does not affect the actual application.");
     // Empty while it's the default 4, as the original's capture.
-    let mut shown = if t.builder_rows == 4 { 0 } else { t.builder_rows };
-    ui.scope(|ui| { ui.set_max_width(w); if number_box(ui, ("dt-builder-rows", id), &mut shown) { t.builder_rows = if shown == 0 { 4 } else { shown.min(50) }; } });
+    let mut shown = (t.builder_rows != 4).then_some(t.builder_rows as f32);
+    if s.optional(ui, s.x, HALF, None, "builder-rows", "", &mut shown) { t.builder_rows = shown.map(|v| (v.round() as u32).clamp(1, 50)).unwrap_or(4); }
     // 0xd6f048: only when the columns come from a variable.
     if dynamic {
-        let mut set = t.builder_columns.is_some();
-        row(ui, "UI Builder Number of Columns (Optional)", |ui| {
-            if ui.checkbox(&mut set, "").changed() {
-                t.builder_columns = set.then_some(4);
-            }
-            if let Some(v) = t.builder_columns.as_mut() {
-                ui.add(egui::DragValue::new(v).range(0..=50));
-            }
-        });
+        s.ink += 63.0;
+        s.label(ui, s.x, "UI Builder Number of Columns (Optional)", None, "");
+        let mut builder_columns = t.builder_columns.map(|v| v as f32);
+        if s.optional(ui, s.x, HALF, None, "builder-columns", "", &mut builder_columns) { t.builder_columns = builder_columns.map(|v| (v.round() as u32).min(50)); }
     }
-    // Switches on their label's row; help in the tooltips (right/strips/datatable).
-    switch_line(ui, "Paginated", false, &mut t.paginated).on_hover_text("Whether this table is paginated. Despite the name, this table works for non-paginated use cases as well.");
-    switch_line(ui, "Selectable", false, &mut t.selectable).on_hover_text("Whether rows are selectable via a checkbox.");
-    if t.selectable { switch_line(ui, "Rebuild Page on Select", false, &mut t.rebuild_on_select).on_hover_text("Whether to rebuild the page when a row is selected."); }
-    switch_line(ui, "Hide Paginator", false, &mut t.hide_paginator).on_hover_text("Whether to hide the pagination widget at the bottom.");
-    switch_line(ui, "Show First And Last Buttons", false, &mut t.show_first_last).on_hover_text("Whether to also show first and last page buttons alongside the previous and next buttons.");
-    if columns != headers {
-        ctx.columns = Some(columns);
+    s.ink += 70.0;
+    s.switch(ui, "Paginated", None, "Whether this table is paginated. Despite the name, this table works for non-paginated use cases as well.", &mut t.paginated);
+    s.ink += 40.0;
+    s.switch(ui, "Selectable", None, "Whether rows are selectable via a checkbox.", &mut t.selectable);
+    if t.selectable {
+        s.ink += 40.0;
+        s.switch(ui, "Rebuild Page on Select", None, "Whether to rebuild the page when a row is selected.", &mut t.rebuild_on_select);
+    }
+    if t.paginated {
+        s.ink += 40.0;
+        s.switch(ui, "Hide Paginator", Some(("hide_paginator", VarType::Boolean)), "Whether to hide the pagination widget at the bottom.", &mut t.hide_paginator);
+        s.ink += 40.0;
+        s.switch(ui, "Show First And Last Buttons", Some(("show_first_last", VarType::Boolean)), "Whether to also show first and last page buttons alongside the previous and next buttons.", &mut t.show_first_last);
+    }
+    s.finish(ui, 31.0);
+    if columns as usize != headers && columns > 0 {
+        ctx.columns = Some(columns.min(50) as usize);
     }
 }
 
-/// Table Width | Table Height and Min Width, each PX | % (spec "<key>_unit", exported as a share of the screen) and
-/// ∞; Header Row Height | Data Row Height; Column Spacing on half the width.
+/// A size of the table (`key` its field and its unit's spec entry) on the strip's row at `x`, `w` wide: « Label ⚙ »,
+/// PX | % at its end, the value ("inf" when it fills) and its ∞.
+#[allow(clippy::too_many_arguments)]
+fn table_size(ui: &mut Ui, s: &mut Strip, x: f32, w: f32, label: &str, key: &'static str, value: &mut Option<f32>, spec: &mut std::collections::BTreeMap<String, String>, tip: &str) {
+    let l = s.label(ui, x, label, Some((key, VarType::Double)), tip);
+    let unit_key = format!("{key}_unit");
+    let percent = spec.get(&unit_key).is_some_and(|u| u == "%");
+    // The well ends at the field's end, or 8 after the ⚙ when that is further (Table Width ⚙ PX %, 21-datatable/04).
+    let end = (x + w).max(l.right() + super::strip::GEAR + 58.0);
+    if let Some(pct) = super::strip::units(ui, egui::Id::new(("dt-units", s.node, key)), end, s.ink, percent) {
+        if pct { spec.insert(unit_key, "%".into()); } else { spec.remove(&unit_key); }
+    }
+    let rect = s.field_rect(x, w);
+    if !s.bound(ui, rect, key) { super::strip::size_field(ui, rect, egui::Id::new(("dt-size", s.node, key)), label, value); }
+}
+
+/// Table Width ⚙ | Table Height ⚙ and Min Width ⚙, each PX | % (spec "<key>_unit", exported as a share of the screen)
+/// and ∞; Header Row Height ⚙ | Data Row Height ⚙; Column Spacing ⚙ on half the width (21-datatable/03…04).
 fn layout(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let id = ctx.id;
     let p = &mut *ctx.props;
+    let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, 7.0);
+    let (left, right) = (s.x, s.right());
     // The table's group edited as a copy next to the spec table, written back when changed.
     let mut table = p.data_table().clone();
     let (t, spec) = (&mut table, &mut p.spec);
-    let unit = |spec: &std::collections::BTreeMap<String, String>, key: &str| spec.get(&format!("{key}_unit")).is_some_and(|u| u == "%");
-    let (mut pa, mut pb, mut pm) = (unit(spec, "table_width"), unit(spec, "table_height"), unit(spec, "min_width"));
-    ui.columns(2, |cols| {
-        size_cell(&mut cols[0], ("dt-w", id), "Table Width", &mut t.table_width, &mut pa, |_| {});
-        size_cell(&mut cols[1], ("dt-h", id), "Table Height", &mut t.table_height, &mut pb, |_| {});
-    });
-    ui.scope(|ui| size_cell(ui, ("dt-min", id), "Min Width", &mut t.min_width, &mut pm, |_| {})).response
-        .on_hover_text("The minimum width of the data table. If set and the contents exceed this width, the table will become horizontally scrollable.");
-    for (key, on) in [("table_width", pa), ("table_height", pb), ("min_width", pm)] {
-        if on { spec.insert(format!("{key}_unit"), "%".into()); } else { spec.remove(&format!("{key}_unit")); }
-    }
-    ui.columns(2, |cols| {
-        row(&mut cols[0], "Header Row Height", |ui| { value_box(ui, ("dt-hrh", id), &mut t.heading_row_height); });
-        row(&mut cols[1], "Data Row Height", |ui| { value_box(ui, ("dt-drh", id), &mut t.data_row_height); });
-    });
-    ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| { row(ui, "Column Spacing", |ui| { value_box(ui, ("dt-cs", id), &mut t.column_spacing); }); });
+    table_size(ui, &mut s, left, HALF, "Table Width", "table_width", &mut t.table_width, spec, "");
+    table_size(ui, &mut s, right, HALF, "Table Height", "table_height", &mut t.table_height, spec, "");
+    s.ink += 64.0;
+    let w = s.w;
+    table_size(ui, &mut s, left, w, "Min Width", "min_width", &mut t.min_width, spec, "The minimum width of the data table. If set and the contents exceed this width, the table will become horizontally scrollable.");
+    s.ink += 64.0;
+    s.label(ui, s.x, "Header Row Height", Some(("heading_row_height", VarType::Double)), "");
+    s.label(ui, right, "Data Row Height", Some(("data_row_height", VarType::Double)), "");
+    s.double(ui, s.x, HALF, Some("heading_row_height"), "heading-height", &mut t.heading_row_height);
+    s.double(ui, right, HALF, Some("data_row_height"), "row-height", &mut t.data_row_height);
+    s.ink += 63.0;
+    s.label(ui, s.x, "Column Spacing", Some(("column_spacing", VarType::Double)), "");
+    s.double(ui, s.x, HALF, Some("column_spacing"), "column-spacing", &mut t.column_spacing);
+    s.finish(ui, 60.0);
     if table != *p.data_table() { *p.data_table_mut() = table; }
 }
 
-/// The row colours, Border Radius (one value for every corner), then the dividers: their switches, the colour and
-/// thickness of each kind while it is on.
-fn style(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (id, theme) = (ctx.id, ctx.theme);
-    let t = ctx.props.data_table_mut();
-    ui.columns(2, |cols| {
-        row(&mut cols[0], "Header Row Color", |ui| color_chip(ui, ("dt-head", id), &mut t.heading_row_color, theme, ColorRef::None));
-        row(&mut cols[1], "Row Color", |ui| color_chip(ui, ("dt-row", id), &mut t.row_color, theme, ColorRef::None));
-    });
-    ui.columns(2, |cols| {
-        cols[0].scope(|ui| row(ui, "Alternate Row Color", |ui| color_chip(ui, ("dt-alt", id), &mut t.alternate_row_color, theme, ColorRef::None))).response.on_hover_text("If set, the rows will alternate colors.");
-        cols[1].scope(|ui| row(ui, "Sort Icon Color", |ui| color_chip(ui, ("dt-sort", id), &mut t.sort_icon_color, theme, ColorRef::None))).response.on_hover_text("The color of the sort icon for any columns that are sortable.");
-    });
-    let mut radius = Some([t.border_radius; 4]);
-    corner_radius_editor(ui, ("dt-radius", id), &mut radius);
-    t.border_radius = radius.map(|r| r[0]).unwrap_or(0.0);
-    switch_line(ui, "Add Horizontal Dividers", false, &mut t.add_horizontal_dividers);
-    if t.add_horizontal_dividers {
-        ui.columns(2, |cols| {
-            row(&mut cols[0], "Color", |ui| color_chip(ui, ("dt-hdiv", id), &mut t.horizontal_divider_color, theme, ColorRef::None));
-            row(&mut cols[1], "Thickness", |ui| { value_box(ui, ("dt-hth", id), &mut t.horizontal_divider_thickness); });
-        });
+/// Border Radius (21-datatable/05, 02-container/03): its label, the lock pair (each corner | all corners, 80 × 24),
+/// copy (once set), token and reset at the row's end; locked, the rail and the value ⚙ in a 96-wide box 23 under the
+/// label's ink; unlocked, the four corners ⚙ (top left, top right; bottom left, bottom right) around the corners'
+/// glyph. The rows it adds under the locked layout's, and whether the corners are each their own.
+fn border_radius(ui: &mut Ui, s: &mut Strip, radius: &mut ([f32; 4], bool)) -> (f32, bool) {
+    use egui::{pos2, vec2, Align2, Rect, Sense};
+    let id = egui::Id::new(("dt-radius", s.node));
+    let mid = s.ink + 5.0;
+    s.label(ui, s.x, "Border Radius", None, "");
+    let (r, unlocked) = radius;
+    let set = r.iter().any(|v| *v != 0.0);
+    let end = s.x + s.w;
+    if crate::common_props::icon_button(ui, pos2(end - 15.0, mid), '\u{e148}', fullapp_kit::ui::lucide(14.0), id.with("reset"), "Reset Border Radius").clicked() { *r = [0.0; 4]; }
+    crate::common_props::icon_button(ui, pos2(end - 45.0, mid), '\u{e0f3}', fullapp_kit::ui::lucide(14.0), id.with("token"), "Set from radius design token");
+    if set && crate::common_props::icon_button(ui, pos2(end - 75.0, mid), '\u{e09e}', fullapp_kit::ui::lucide(14.0), id.with("copy"), "Copy").clicked() {
+        ui.ctx().copy_text(format!("BorderRadius.only(topLeft: Radius.circular({}), topRight: Radius.circular({}), bottomLeft: Radius.circular({}), bottomRight: Radius.circular({}))", r[0], r[1], r[2], r[3]));
     }
-    switch_line(ui, "Add Bottom Horizontal Divider", false, &mut t.add_bottom_divider).on_hover_text("Whether to also add the horizontal divider below the last row.");
-    switch_line(ui, "Hide Default Dividers", false, &mut t.hide_default_dividers).on_hover_text("Whether to hide the default dividers typically present in the data table.");
-    switch_line(ui, "Add Vertical Dividers", false, &mut t.add_vertical_dividers);
+    let track = Rect::from_min_size(pos2(end - if set { 166.0 } else { 144.0 }, mid - 12.0), vec2(80.0, 24.0));
+    ui.painter().rect_filled(track, 6, egui::Color32::from_rgb(0x1B, 0x1E, 0x22));
+    for (i, (glyph, tip, each)) in [('\u{e10c}', "Each corner", true), ('\u{e10b}', "All corners", false)].into_iter().enumerate() {
+        let cell = Rect::from_min_size(track.min + vec2(2.0 + 40.0 * i as f32, 2.0), vec2(36.0, 20.0));
+        let response = ui.interact(cell, id.with(("lock", i)), Sense::click());
+        let on = *unlocked == each;
+        if on { ui.painter().rect_filled(cell, 5, crate::left::CARD_FILL); }
+        ui.painter().text(cell.center(), Align2::CENTER_CENTER, glyph, fullapp_kit::ui::lucide(15.0), if on || response.hovered() { super::strip::TEXT } else { super::strip::MUTED });
+        crate::right::panel_tip(ui, &response, tip);
+        if response.clicked() && !on { *unlocked = each; if !each { *r = [r[0]; 4]; } }
+    }
+    if !*unlocked {
+        let row = Rect::from_min_size(pos2(s.x, s.ink + 23.0), vec2(s.w, 32.0));
+        let mut all = *r;
+        crate::common_props::padding_uniform(ui, id.with("all"), row, &mut all);
+        if all != *r { *r = all; }
+        // The value's ⚙ over the glyph the box draws.
+        let gear = Rect::from_center_size(pos2(row.right() - 16.0, row.center().y), vec2(20.0, 21.0));
+        crate::bindings::variable_button_at(ui, gear, "Border Radius", s.node, "radius", VarType::Double, s.bindings, s.choices);
+        return (0.0, false);
+    }
+    // Each corner: 105-wide boxes, 40 apart, the corners' glyph between them.
+    let glyph = Rect::from_center_size(pos2(s.x + s.w / 2.0, s.ink + 55.0), vec2(50.0, 50.0));
+    let stroke = egui::Stroke::new(1.5, egui::Color32::from_rgb(0x90, 0x99, 0xA3));
+    for (a, b, c) in [(glyph.left_top() + vec2(0.0, 18.0), glyph.left_top(), glyph.left_top() + vec2(18.0, 0.0)), (glyph.right_top() - vec2(18.0, 0.0), glyph.right_top(), glyph.right_top() + vec2(0.0, 18.0)),
+        (glyph.left_bottom() - vec2(0.0, 18.0), glyph.left_bottom(), glyph.left_bottom() + vec2(18.0, 0.0)), (glyph.right_bottom() - vec2(18.0, 0.0), glyph.right_bottom(), glyph.right_bottom() - vec2(0.0, 18.0))] {
+        ui.painter().line(vec![a, b, c], stroke);
+    }
+    for (i, key) in crate::right::RADIUS_KEYS.iter().enumerate() {
+        let x = if i % 2 == 0 { s.x } else { s.x + s.w - 105.0 };
+        let field = Rect::from_min_size(pos2(x, s.ink + 19.0 + 40.0 * (i / 2) as f32), vec2(105.0, 32.0));
+        if !s.bound(ui, field, key) {
+            let mut v = Some(r[i]).filter(|v| *v != 0.0);
+            if super::strip::optional_field(ui, Rect::from_min_max(field.min, pos2(field.right() - 24.0, field.bottom())), id.with(("corner", i)), "", &mut v) { r[i] = v.unwrap_or(0.0); }
+            ui.painter().rect_stroke(field, 8, egui::Stroke::new(1.0, super::strip::EDGE), egui::StrokeKind::Inside);
+        }
+        let gear = Rect::from_center_size(pos2(field.right() - 16.0, field.center().y), vec2(20.0, 21.0));
+        crate::bindings::variable_button_at(ui, gear, "Border Radius", s.node, key, VarType::Double, s.bindings, s.choices);
+    }
+    (48.0, true)
+}
+
+/// The row colours ⚙ (each on its own row, with its ×), Border Radius (all corners or each, its ⚙), then the dividers:
+/// their switches ⚙, the colour ⚙ and thickness ⚙ of each kind while it is on (21-datatable/04…14).
+fn style(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let theme = ctx.theme;
+    let p = &mut *ctx.props;
+    let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, 7.0);
+    let right = s.right();
+    // Each corner its own while spec "radii" holds them.
+    let corners = p.spec.get("radii").and_then(|v| {
+        let v: Vec<f32> = v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+        (v.len() == 4).then(|| [v[0], v[1], v[2], v[3]])
+    });
+    let mut radius = (corners.unwrap_or([p.data_table().border_radius; 4]), corners.is_some());
+    let t = p.data_table_mut();
+    for (i, (label, key, tip)) in [("Header Row Color", "heading_row_color", ""), ("Row Color", "row_color", ""), ("Alternate Row Color", "alternate_row_color", "If set, the rows will alternate colors."),
+        ("Sort Icon Color", "sort_icon_color", "The color of the sort icon for any columns that are sortable.")].into_iter().enumerate() {
+        if i > 0 { s.ink += 63.0; }
+        s.label(ui, s.x, label, Some((key, VarType::Color)), tip);
+        let c = match i { 0 => &mut t.heading_row_color, 1 => &mut t.row_color, 2 => &mut t.alternate_row_color, _ => &mut t.sort_icon_color };
+        s.color(ui, s.x, Some(key), key, c, theme, ColorRef::None, true);
+    }
+    s.ink += 65.0;
+    let (extra, unlocked) = border_radius(ui, &mut s, &mut radius);
+    let r = radius.0;
+    p.data_table_mut().border_radius = r[0];
+    if unlocked { p.spec.insert("radii".into(), format!("{},{},{},{}", r[0], r[1], r[2], r[3])); } else { p.spec.remove("radii"); }
+    let t = p.data_table_mut();
+    s.ink += 72.0 + extra;
+    s.switch(ui, "Add Horizontal Dividers", Some(("add_horizontal_dividers", VarType::Boolean)), "", &mut t.add_horizontal_dividers);
+    let divider = |ui: &mut Ui, s: &mut Strip, color_key: &'static str, thickness_key: &'static str, c: &mut ColorRef, thickness: &mut f32| {
+        s.ink += 33.0;
+        s.label(ui, s.x, "Color", Some((color_key, VarType::Color)), "");
+        s.label(ui, right, "Thickness", Some((thickness_key, VarType::Double)), "");
+        s.color(ui, s.x, Some(color_key), color_key, c, theme, ColorRef::None, true);
+        s.double(ui, right, HALF, Some(thickness_key), thickness_key, thickness);
+        s.ink += 70.0;
+    };
+    if t.add_horizontal_dividers { divider(ui, &mut s, "horizontal_divider_color", "horizontal_divider_thickness", &mut t.horizontal_divider_color, &mut t.horizontal_divider_thickness); } else { s.ink += 40.0; }
+    s.switch(ui, "Add Bottom Horizontal Divider", Some(("add_bottom_divider", VarType::Boolean)), "Whether to also add the horizontal divider below the last row.", &mut t.add_bottom_divider);
+    s.ink += 40.0;
+    s.switch(ui, "Hide Default Dividers", Some(("hide_default_dividers", VarType::Boolean)), "Whether to hide the default dividers typically present in the data table.", &mut t.hide_default_dividers);
+    s.ink += 40.0;
+    s.switch(ui, "Add Vertical Dividers", Some(("add_vertical_dividers", VarType::Boolean)), "", &mut t.add_vertical_dividers);
     if t.add_vertical_dividers {
-        ui.columns(2, |cols| {
-            row(&mut cols[0], "Color", |ui| color_chip(ui, ("dt-vdiv", id), &mut t.vertical_divider_color, theme, ColorRef::None));
-            row(&mut cols[1], "Thickness", |ui| { value_box(ui, ("dt-vth", id), &mut t.vertical_divider_thickness); });
-        });
+        divider(ui, &mut s, "vertical_divider_color", "vertical_divider_thickness", &mut t.vertical_divider_color, &mut t.vertical_divider_thickness);
+        s.finish(ui, -9.0);
+    } else {
+        s.finish(ui, 31.0);
     }
 }
 
@@ -394,6 +482,9 @@ fn columns_and_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
     });
 }
 
+/// The messages of `issues`, which the Issues panel heads « Data Table Config ».
+pub const ISSUES: [&str; 3] = ["Data Table must have at least 1 header.", "Data Table rows must be generated dynamically.", "Column headers and data are not properly set in Data Table."];
+
 /// paginatedDataTableErrors (0x4e058c): at least one header, rows generated from a list, as many cells as headers.
 /// `project_issues` checks it at its place (after ListView's checks, before the action inputs and the focus border),
 /// so it stays there rather than in the kind's rules.
@@ -404,13 +495,13 @@ pub fn issues(n: &Node) -> Vec<(u8, String)> {
     }
     let (headers, cells) = crate::model::data_table_parts(n);
     if headers.is_empty() {
-        v.push((2, "Data Table must have at least 1 header.".into()));
+        v.push((2, ISSUES[0].into()));
     }
     if !n.inspector.dynamic.as_ref().is_some_and(|d| d.value.is_some()) {
-        v.push((2, "Data Table rows must be generated dynamically.".into()));
+        v.push((2, ISSUES[1].into()));
     }
     if headers.len() != cells.len() {
-        v.push((2, "Column headers and data are not properly set in Data Table.".into()));
+        v.push((2, ISSUES[2].into()));
     }
     v
 }
@@ -425,6 +516,12 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let t: &DataTableSettings = p.data_table();
     let (headers, cells) = crate::model::data_table_parts(n);
     let rows = t.num_rows.unwrap_or(t.builder_rows).max(1);
+    // A setting's variable (its ⚙) or its value: a colour (null while unset), a switch, a number.
+    let project = g.project;
+    let bound = |key: &str| crate::bindings::dart_value(project, p, key);
+    let colour = |key: &str, c: &ColorRef| match bound(key) { Some(v) => v, None if *c == ColorRef::None => "null".to_string(), None => color(c) };
+    let flag = |key: &str, v: bool| bound(key).unwrap_or_else(|| v.to_string());
+    let number = |key: &str, v: f32| bound(key).map(|v| format!("({v}).toDouble()")).unwrap_or_else(|| format!("{v:.1}"));
     let optional = |c: &ColorRef| if *c == ColorRef::None { "null".to_string() } else { color(c) };
     // Rows generated from a list: `data: <list>` and the item / index names (dynamicVariableName 0x18788c).
     let generated = g.dynamic_items(n);
@@ -456,7 +553,9 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
             g.line(at, "],");
         }
     });
-    let alternate = if t.alternate_row_color == ColorRef::None { color(&t.row_color) } else { color(&t.alternate_row_color) };
+    let row_color = colour("row_color", &t.row_color);
+    let row_color = if row_color == "null" { color(&t.row_color) } else { row_color };
+    let alternate = if t.alternate_row_color == ColorRef::None && bound("alternate_row_color").is_none() { row_color.clone() } else { colour("alternate_row_color", &t.alternate_row_color) };
     let cells_block = g.block(ind + 2, |g, at| {
         if dynamic_columns {
             g.line(at, "cells: List.generate(");
@@ -479,44 +578,50 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         }
     });
     let data_row = Call::new(&format!("({item}, {index}, selected, onSelectChanged) => DataRow"))
-        .arg("color", format!("WidgetStateProperty.all({index} % 2 == 0 ? {} : {alternate},)", color(&t.row_color)))
+        .arg("color", format!("WidgetStateProperty.all({index} % 2 == 0 ? {row_color} : {alternate},)"))
         .arg("selected", "selected")
         .arg("onSelectChanged", if t.rebuild_on_select { "onSelectChanged != null ? (val) { onSelectChanged(val); safeSetState(() {}); } : null" } else { "onSelectChanged" })
         .arg_block(cells_block);
     let size = |key: &str, axis: &str, v: f32| {
+        if let Some(b) = bound(key) { return format!("({b}).toDouble()"); }
         // ∞ fills whatever the unit (the PX | % switch stays on % with ∞).
         if v.is_infinite() { "double.infinity".into() } else if p.spec.get(&format!("{key}_unit")).is_some_and(|u| u == "%") { format!("MediaQuery.sizeOf(context).{axis} * {:.4}", v / 100.0) } else { format!("{v:.1}") }
     };
     let sortable = headers.iter().any(|h| h.props.sortable());
+    // Every corner (its ⚙: "radius"), or each one (spec "radii", the Border Radius unlocked).
+    let radius = match p.spec.get("radii").map(|v| v.split(',').filter_map(|x| x.trim().parse::<f32>().ok()).collect::<Vec<_>>()).filter(|v| v.len() == 4) {
+        Some(r) if bound("radius").is_none() => format!("BorderRadius.only(topLeft: Radius.circular({:.1}), topRight: Radius.circular({:.1}), bottomLeft: Radius.circular({:.1}), bottomRight: Radius.circular({:.1}))", r[0], r[1], r[2], r[3]),
+        _ => format!("BorderRadius.circular({})", number("radius", t.border_radius)),
+    };
     Call::new(&g.names.apply("«data_table»<dynamic>"))
         .arg("controller", format!("_dataTableControllers['{}'] ??= {data_table_controller}<dynamic>()", n.id, data_table_controller = g.names.data_table_controller))
         .arg("data", data)
-        .arg_if(t.num_rows.is_some(), "numRows", || t.num_rows.unwrap_or_default().to_string())
+        .arg_if(t.num_rows.is_some() || bound("num_rows").is_some(), "numRows", || g.integer(p, "num_rows", t.num_rows.unwrap_or_default()))
         .arg_block(columns_builder)
         .arg_call("dataRowBuilder", data_row)
         .arg("paginated", t.paginated.to_string())
         .arg("selectable", t.selectable.to_string())
-        .arg("hidePaginator", t.hide_paginator.to_string())
-        .arg("showFirstLastButtons", t.show_first_last.to_string())
-        .arg_if(t.table_width.is_some(), "width", || size("table_width", "width", t.table_width.unwrap_or_default()))
-        .arg_if(t.table_height.is_some(), "height", || size("table_height", "height", t.table_height.unwrap_or_default()))
-        .arg_if(t.min_width.is_some(), "minWidth", || size("min_width", "width", t.min_width.unwrap_or_default()))
-        .arg("headingRowHeight", format!("{:.1}", t.heading_row_height))
-        .arg("dataRowHeight", format!("{:.1}", t.data_row_height))
-        .arg("columnSpacing", format!("{:.1}", t.column_spacing))
-        .arg("headingRowColor", optional(&t.heading_row_color))
+        .arg("hidePaginator", flag("hide_paginator", t.hide_paginator))
+        .arg("showFirstLastButtons", flag("show_first_last", t.show_first_last))
+        .arg_if(t.table_width.is_some() || bound("table_width").is_some(), "width", || size("table_width", "width", t.table_width.unwrap_or_default()))
+        .arg_if(t.table_height.is_some() || bound("table_height").is_some(), "height", || size("table_height", "height", t.table_height.unwrap_or_default()))
+        .arg_if(t.min_width.is_some() || bound("min_width").is_some(), "minWidth", || size("min_width", "width", t.min_width.unwrap_or_default()))
+        .arg("headingRowHeight", number("heading_row_height", t.heading_row_height))
+        .arg("dataRowHeight", number("data_row_height", t.data_row_height))
+        .arg("columnSpacing", number("column_spacing", t.column_spacing))
+        .arg("headingRowColor", colour("heading_row_color", &t.heading_row_color))
         // round20/code/DataTable.dart: the sort icon, vertical divider and checkbox colours are left out of a new
         // table (no sortable column, no vertical divider, not selectable).
-        .arg_if(sortable, "sortIconColor", || optional(&t.sort_icon_color))
-        .arg("borderRadius", format!("BorderRadius.circular({:.1})", t.border_radius))
-        .arg("addHorizontalDivider", t.add_horizontal_dividers.to_string())
-        .arg("addTopAndBottomDivider", t.add_bottom_divider.to_string())
-        .arg("hideDefaultHorizontalDivider", t.hide_default_dividers.to_string())
-        .arg("horizontalDividerColor", optional(&t.horizontal_divider_color))
-        .arg("horizontalDividerThickness", format!("{:.1}", t.horizontal_divider_thickness))
-        .arg("addVerticalDivider", t.add_vertical_dividers.to_string())
-        .arg_if(t.add_vertical_dividers, "verticalDividerColor", || optional(&t.vertical_divider_color))
-        .arg_if(t.add_vertical_dividers, "verticalDividerThickness", || format!("{:.1}", t.vertical_divider_thickness))
+        .arg_if(sortable, "sortIconColor", || colour("sort_icon_color", &t.sort_icon_color))
+        .arg("borderRadius", radius)
+        .arg("addHorizontalDivider", flag("add_horizontal_dividers", t.add_horizontal_dividers))
+        .arg("addTopAndBottomDivider", flag("add_bottom_divider", t.add_bottom_divider))
+        .arg("hideDefaultHorizontalDivider", flag("hide_default_dividers", t.hide_default_dividers))
+        .arg("horizontalDividerColor", colour("horizontal_divider_color", &t.horizontal_divider_color))
+        .arg("horizontalDividerThickness", number("horizontal_divider_thickness", t.horizontal_divider_thickness))
+        .arg("addVerticalDivider", flag("add_vertical_dividers", t.add_vertical_dividers))
+        .arg_if(t.add_vertical_dividers || bound("add_vertical_dividers").is_some(), "verticalDividerColor", || colour("vertical_divider_color", &t.vertical_divider_color))
+        .arg_if(t.add_vertical_dividers || bound("add_vertical_dividers").is_some(), "verticalDividerThickness", || number("vertical_divider_thickness", t.vertical_divider_thickness))
         .arg_if(t.selectable, "checkboxUnselectedFillColor", || optional(&t.checkbox_unselected_fill))
         .arg_if(t.selectable, "checkboxSelectedFillColor", || optional(&t.checkbox_selected_fill))
         .arg_if(t.selectable, "checkboxCheckColor", || optional(&t.checkbox_check))
@@ -897,7 +1002,8 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         _ => (t.num_rows.unwrap_or(t.builder_rows).max(1) as usize, None),
     };
     let row_count = t.num_rows.map_or(data, |r| r as usize);
-    let rows_per_page = if t.paginated { 10 } else { row_count.max(1) };
+    // The editor's paginator offers 5 rows a page (21-datatable/01-ajout: « Rows per page: 5 »), the app 10.
+    let rows_per_page = if !t.paginated { row_count.max(1) } else if cx.mode == Mode::Builder { 5 } else { 10 };
     let pages = row_count.div_ceil(rows_per_page).max(1);
     let page = crate::layout::forms::rt_val(cx, n).and_then(|v| v.sel).unwrap_or(0) % pages;
     let first_row = page * rows_per_page;
@@ -999,6 +1105,10 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
                     }
                     None => compose::sized_box(&mut cx.tree, None, None, None),
                 };
+                // The editor shows the rows after the first faded, as copies of it (21-datatable/01-ajout).
+                let label = if cx.mode == Mode::Builder && variable.is_none() && index > first_row {
+                    compose::opacity(&mut cx.tree, crate::render::BUILDER_COPY_OPACITY as f64, Some(label))
+                } else { label };
                 let b = compose::container(&mut cx.tree, ContainerSpec {
                     alignment: Some(Alignment::new(-1.0, 0.0)),
                     padding: Some(padding(i)),
@@ -1065,7 +1175,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         // The items: `availableRowsPerPage` (10, 20, 50, 100) up to the row count, and the value; the IndexedStack is as
         // big as the biggest and paints the value's alone.
         let mut items = Vec::new();
-        for value in [10, 20, 50, 100].into_iter().filter(|v| *v <= row_count || *v == rows_per_page) {
+        for value in [5, 10, 20, 50, 100].into_iter().filter(|v| (*v <= row_count && *v >= 10) || *v == rows_per_page) {
             let item = footer_text(cx, value.to_string());
             let item = compose::align(&mut cx.tree, Alignment::new(-1.0, 0.0), Some(item));
             let item = compose::constrained_box(&mut cx.tree, Constraints { min_w: 0.0, max_w: f64::INFINITY, min_h: 48.0, max_h: f64::INFINITY }, Some(item));

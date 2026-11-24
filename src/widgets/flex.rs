@@ -165,43 +165,21 @@ pub(super) const ENDS: Row = Row::When(|p| !p.list_view().apply_to_start_end, &[
     Cell::bound("End Spacing", "end_spacing", VarType::Double, Editor::OptionalBox("endSpacing", "end-spacing")),
 ])]);
 
-/// The Row Properties section (right/strips/row): Main Axis Size ⚙, Main Axis Alignment ⚙, Cross Axis Alignment ⚙,
-/// Scrollable (Scroll Physics while on), Items Spacing ⚙, Apply to Start & End, Start | End Spacing ⚙, Use
-/// Intrinsic Height.
-static ROW_PANEL: [Row; 8] = [
-    Row::Editor(Editor::Custom(main_axis_size)),
-    Row::Editor(Editor::Custom(main_axis_alignment)),
-    Row::Editor(Editor::Custom(cross_axis_alignment)),
-    Row::Editor(Editor::Custom(scrolling)),
-    ITEMS_SPACING, APPLY_TO_ENDS, ENDS,
-    Row::Switch("intrinsicHeight", "Use Intrinsic Height", "Wraps the row in an IntrinsicHeight widget, making all children match the height of the tallest child. This can be expensive performance-wise."),
-];
+/// The Row Properties section (widgets/flutterflow/03-row): Main Axis Size ⚙ (hidden while scrollable), Main Axis
+/// Alignment ⚙, Cross Axis Alignment ⚙, Scrollable (Scroll Physics while on), Items Spacing ⚙, Apply to Start & End,
+/// Start | End Spacing ⚙, Use Intrinsic Height; drawn at the original's pixels by crate::column_props.
+static ROW_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(crate::column_props::panel))];
 
 /// The Column Properties section: as Row's, Primary while scrollable, Use Intrinsic Width.
 /// Drawn at the original's pixels by crate::column_props (FlutterFlow 7.2.44, captures 03-column).
 static COLUMN_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(crate::column_props::panel))];
 
-/// The Flex Properties section (right/strips/flex): Is Horizontal ⚙, then Row's without an intrinsic size.
-static FLEX_PANEL: [Row; 8] = [
-    Row::Editor(Editor::Custom(is_horizontal)),
-    Row::Editor(Editor::Custom(main_axis_size)),
-    Row::Editor(Editor::Custom(main_axis_alignment)),
-    Row::Editor(Editor::Custom(cross_axis_alignment)),
-    Row::Editor(Editor::Custom(scrolling)),
-    ITEMS_SPACING, APPLY_TO_ENDS, ENDS,
-];
+/// The Flex Properties section (22-flex): crate::widgets::flex_panel.
+static FLEX_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(super::flex_panel::panel))];
 
 /// Whether the panel lays the widget out in a row (its glyphs follow the axis).
 fn horizontal(ctx: &PanelCtx) -> bool {
     ctx.kind == Kind::Row || (ctx.kind == Kind::Flex && ctx.props.flex_horizontal())
-}
-
-/// FFFlexClass.internalPropertyEditors 0xd39f5c: "Is Horizontal ⚙ …… ●", its help in the tooltip.
-fn is_horizontal(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let p = &mut *ctx.props;
-    crate::bindings::row_inline(ui, "Is Horizontal", ctx.id, "flex_horizontal", VarType::Boolean, ctx.bindings, ctx.choices, |ui| {
-        toggle(ui, p.flex_horizontal_mut()).on_hover_text("Indicates whether the flex widget is horizontal (true) or vertical (false).");
-    });
 }
 
 /// Main Axis Size ⚙ (right/strips/row): min | max, kept in the Additional Properties field "mainAxisSize".
@@ -455,7 +433,8 @@ mod tests {
             assert_eq!(props.len(), spec.props.len());
             assert_eq!(props["mainAxisAlignment"]["default"], json!("start"));
             assert_eq!(props["mainAxisAlignment"]["bindable"], json!("main_axis"));
-            assert_eq!(props["crossAxisAlignment"]["default"], json!(if kind == Kind::Row { "center" } else { "start" }));
+            // A Flex starts centred across (22-flex/03).
+            assert_eq!(props["crossAxisAlignment"]["default"], json!(if kind == Kind::Column { "start" } else { "center" }));
             assert_eq!(props["crossAxisAlignment"]["choices"], json!(["start", "end", "center", "stretch"]));
             assert_eq!(props["spacing"]["default"], json!(0.0));
             assert_eq!(props["scrollable"]["default"], json!(false));

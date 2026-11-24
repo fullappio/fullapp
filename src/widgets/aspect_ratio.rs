@@ -7,12 +7,10 @@
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::{from, spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
-use crate::app::MUTED;
 use crate::codegen::Gen;
 use crate::dart::Call;
 use crate::model::{Kind, Node, VarType};
-use crate::right::{dropdown, value_box};
-use egui::{vec2, RichText, Ui};
+use egui::Ui;
 use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -30,8 +28,8 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
-/// The panel's presets (right/strips/aspectratio), "Custom" being none of them.
-const RATIOS: &[(&str, f32)] = &[("1:1", 1.0), ("16:9", 16.0 / 9.0), ("9:16", 9.0 / 16.0), ("4:3", 4.0 / 3.0), ("3:4", 0.75), ("3:2", 1.5), ("2:3", 2.0 / 3.0)];
+/// The panel's presets in the original's order (43-aspectratio/04), "Custom" being none of them.
+const RATIOS: &[(&str, f32)] = &[("1:1", 1.0), ("4:3", 4.0 / 3.0), ("3:2", 1.5), ("16:9", 16.0 / 9.0), ("9:16", 9.0 / 16.0), ("3:4", 0.75), ("2:3", 2.0 / 3.0)];
 
 static PROPS: [PropSpec; 2] = [
     PropSpec { name: "aspectRatio", label: "Value", ty: PropType::Number, optional: false, help: "the width divided by the height", binding: Some("aspect"), fields: &["aspect"],
@@ -43,22 +41,31 @@ static PROPS: [PropSpec; 2] = [
 /// The Aspect Ratio section: Ratio [Custom…], then Value while Custom.
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
 
-/// right/strips/aspectratio: "Aspect Ratio" › Ratio [Custom…], Value.
+/// 43-aspectratio: « Aspect Ratio » › Ratio [Custom ⌄] (its searchable list), then Value ⚙ (half wide) while Custom.
 fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (id, choices) = (ctx.id, ctx.choices);
-    let bindings = &mut *ctx.bindings;
-    let p = &mut *ctx.props;
-    let preset = p.spec.get("ratio").cloned().unwrap_or_else(|| "Custom".into());
-    ui.label(RichText::new("Ratio").color(MUTED).size(12.5));
-    dropdown(ui, &preset, |ui| {
-        if ui.selectable_label(preset == "Custom", "Custom").clicked() { p.spec.remove("ratio"); ui.close(); }
-        for (name, v) in RATIOS { if ui.selectable_label(preset == *name, *name).clicked() { p.spec.insert("ratio".into(), name.to_string()); *p.aspect_mut() = *v; ui.close(); } }
-    });
-    if preset == "Custom" {
-        ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| {
-            crate::bindings::row_keyed(ui, "Value", id, "aspect", VarType::Double, bindings, choices, |ui| { value_box(ui, ("ar-value", id), p.aspect_mut()); });
-        });
+    use super::ff_rows as ff;
+    let id = ctx.id;
+    let mut f = ff::Form::begin(ui);
+    let preset = ctx.props.spec.get("ratio").cloned().unwrap_or_else(|| "Custom".into());
+    let cap = f.line();
+    ff::label(ui, f.x, cap, "Ratio", ff::MUTED);
+    let mut names = vec!["Custom"];
+    names.extend(RATIOS.iter().map(|(n, _)| *n));
+    let at = names.iter().position(|n| *n == preset).unwrap_or(0);
+    if let Some(i) = ff::dropdown(ui, egui::Id::new(("ar-ratio", id)), f.full(cap + 19.0), &names, at) {
+        if i == 0 { ctx.props.spec.remove("ratio"); } else { ctx.props.spec.insert("ratio".into(), names[i].to_string()); *ctx.props.aspect_mut() = RATIOS[i - 1].1; }
     }
+    if ctx.props.spec.get("ratio").is_none() {
+        let cap = f.line();
+        ff::label_var(ui, f.x, cap, "Value", Some(("aspect", VarType::Double)), id, ctx.bindings, ctx.choices);
+        let cell = f.left(cap + 19.0);
+        if !ff::bound_chip(ui, cell, "aspect", VarType::Double, ctx.bindings) {
+            if let Some(t) = ff::number_field(ui, cell, egui::Id::new(("ar-value", id)), &ff::decimal(ctx.props.aspect() as f64), 0.0) {
+                if let Ok(v) = t.parse::<f32>() { if v > 0.0 { *ctx.props.aspect_mut() = v; } }
+            }
+        }
+    }
+    f.finish(ui);
 }
 
 /// `AspectRatio(aspectRatio: …,` then its child, for a call written at `ind`.

@@ -1,0 +1,6 @@
+[
+{"capture": "17-form-validation/01-ajout", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": "Form Validation"}},
+{"capture": "17-form-validation/02-panneau-defile", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": "Form Validation"}, "steps": [{"scroll": -400, "at": [1440, 600]}, {"wait": 30}, {"hover_at": [1100, 500]}]},
+{"capture": "17-form-validation/03-panneau-bas", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": "Form Validation"}, "steps": [{"scroll": -3000, "at": [1440, 600]}, {"wait": 30}, {"hover_at": [1100, 500]}]},
+{"capture": "17-form-validation/04-automatically-validate-on", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": "Form Validation"}, "steps": [{"scroll": -3000, "at": [1440, 600]}, {"wait": 30}, {"click": "x>1290:Automatically Validate", "dx": 192}, {"hover_at": [1100, 500]}]}
+]

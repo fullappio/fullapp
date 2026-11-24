@@ -2,11 +2,11 @@
 //! and corners, one child inside the padding. It shares with Container the corner editor (`Editor::Radius`), the
 //! "Border Radius" prop and `Gen::radius_code` / `Gen::bound_color`.
 
-use super::panel::{Cell, Editor, Row};
+use super::panel::{Editor, Row};
 use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
-use crate::model::{Kind, Node, VarType};
+use crate::model::{Kind, Node};
 use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -33,15 +33,9 @@ static PROPS: [PropSpec; 3] = [
     super::container::BORDER_RADIUS,
 ];
 
-/// The Card Properties section (right/strips/card): Color ⚙ | Elevation ⚙, then the corner editor with ⚙ in each
-/// corner.
-static PANEL: [Row; 2] = [
-    Row::Columns([
-        Cell::bound("Color", "fill", VarType::Color, Editor::Color("fillColor", "cf", "")),
-        Cell::bound("Elevation", "elevation", VarType::Double, Editor::Value("elevation", "card-elevation")),
-    ]),
-    Row::Editor(Editor::Radius("card-radius")),
-];
+/// The Card Properties section (06-card): Color ⚙ | Elevation ⚙, then Border Radius (one radius and its slider, or
+/// each corner with ⚙); drawn at the original's pixels by crate::layout_props::card.
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(crate::layout_props::card))];
 
 /// `Card(…)` (round19/code/Card.dart: clipBehavior Clip.antiAliasWithSaveLayer) for a call written at `ind`, its
 /// first child in a Padding when the Card has one (the padding is inside the Card, not around it).

@@ -242,7 +242,16 @@ pub enum Hint {
     Grid,
     /// A wrapper's own sentence, centred (orange or grey, its size).
     Lines(&'static str, bool, f32),
+    /// StaggeredView: its sample photos faded in two columns under « Drag Widgets Here ».
+    Staggered,
 }
+
+/// The sample tiles of an empty StaggeredView (18-staggeredview/01-ajout): in each column (10 and 210 in, 170 wide)
+/// from 41 under its top, 31 apart, their heights and the faded photos' average colours.
+const STAGGERED_TILES: [(usize, f32, [u8; 3]); 7] = [
+    (0, 255.0, [0x77, 0x82, 0x80]), (0, 255.0, [0x82, 0x7C, 0x77]), (0, 112.0, [0x89, 0x76, 0x77]),
+    (1, 128.0, [0x72, 0x7C, 0x6E]), (1, 254.0, [0x63, 0x68, 0x6A]), (1, 128.0, [0x70, 0x73, 0x6E]), (1, 254.0, [0xAA, 0x9E, 0x90]),
+];
 
 pub fn builder_hint(n: &Node) -> Option<Hint> {
     if !n.children.is_empty() { return None; }
@@ -262,6 +271,7 @@ pub fn builder_hint(n: &Node) -> Option<Hint> {
         Kind::Blur => Hint::Lines("Add child\nhere\nto blur", true, 20.0),
         Kind::ShaderWrapper => Hint::Lines("Add child\nhere\nfor shader", true, 20.0),
         Kind::AspectRatio => Hint::Lines("Add child", true, 20.0),
+        Kind::StaggeredView => Hint::Staggered,
         _ => return None,
     })
 }
@@ -473,10 +483,15 @@ impl<'a> Renderer<'a> {
                 if down {
                     let width = if full { wf } else { tw("Example").max(tw(label)) + 18.0 * s };
                     vec2(width, if full { 87.0 } else { 77.0 } * s)
-                } else { vec2(tw("Example") + tw(label) + (18.0 + 28.0) * s, 33.0 * s) }
+                } else if matches!(n.kind, Kind::Row | Kind::Flex) && !n.props.scroll().scrollable && n.inspector.widget_fields.get("mainAxisSize").is_none_or(|i| i.value != "min") {
+                    // A Row takes the width it's given (Main Axis Size max): « Example → Row » at its start
+                    // (widgets/flutterflow/03-row/01-ajout).
+                    vec2(wf, 33.0 * s)
+                } else { vec2(tw("Example") + tw(label) + (18.0 + 30.0) * s, 33.0 * s) }
             }
             Hint::Corners => vec2(wf, 17.0 * s),
             Hint::Grid => vec2(wf, (129.0 * 2.0 + 12.0) * s),
+            Hint::Staggered => vec2(wf, 700.0 * s),
             Hint::Lines(_, _, _) if n.kind == Kind::AspectRatio => vec2(wf, wf / n.props.aspect().max(0.1)),
             Hint::Lines(..) => Vec2::splat(100.0 * s),
         })
@@ -495,7 +510,8 @@ impl<'a> Renderer<'a> {
             Hint::Example(label, down, full) => {
                 let arrow = if down { "arrow_downward" } else { "arrow_forward" };
                 if down {
-                    let icon = if full { 24.0 } else { 16.0 } * s;
+                    // The arrow 20 high in a list, 13 in a Column (07-listview/01-ajout, 04-column/01-ajout).
+                    let icon = if full { 32.0 } else { 20.0 } * s;
                     let cx = r.center().x;
                     p.text(pos2(cx, r.top() + 8.0 * s), Align2::CENTER_TOP, "Example", font.clone(), grey);
                     let iy = r.top() + if full { 42.0 } else { 37.0 } * s;
@@ -505,8 +521,9 @@ impl<'a> Renderer<'a> {
                     let y = r.top() + 8.0 * s;
                     let first = p.text(pos2(r.left() + 9.0 * s, y), Align2::LEFT_TOP, "Example", font.clone(), grey);
                     let ax = first.right() + 6.0 * s;
-                    p.text(pos2(ax + 8.0 * s, first.center().y + 1.0 * s), Align2::CENTER_CENTER, icon_glyph(arrow), crate::nav_icons::font(16.0 * s), grey);
-                    p.text(pos2(ax + 22.0 * s, y), Align2::LEFT_TOP, label, font, grey);
+                    // The arrow 13 wide, 8 after « Example », the label 8 after it (03-row/01-ajout).
+                    p.text(pos2(ax + 10.0 * s, first.center().y + 1.0 * s), Align2::CENTER_CENTER, icon_glyph(arrow), crate::nav_icons::font(20.0 * s), grey);
+                    p.text(pos2(ax + 24.0 * s, y), Align2::LEFT_TOP, label, font, grey);
                 }
             }
             Hint::Corners => {
@@ -514,15 +531,30 @@ impl<'a> Renderer<'a> {
                 p.text(pos2(r.right() - 18.0 * s, r.top()), Align2::RIGHT_TOP, "Bottom End", font, grey);
             }
             Hint::Grid => {
-                let (cw, ch) = (r.width() / 3.0, 129.0 * s);
-                let cells = [["GridView", "→", "GridView"], ["→", "GridView", "→"]];
+                // Three rows (08-gridview/01-ajout), as far as the grid goes; a horizontal one in three rows the
+                // grid's height, its square cells along it (08-gridview/04-is-horizontal-on).
+                let horizontal = n.inspector.widget_fields.get("scrollDirection").is_some_and(|i| i.value == "horizontal");
+                let (cw, ch, gap) = if horizontal { let c = (r.height() - 24.0 * s) / 3.0; (c + 12.0 * s, c, 12.0 * s) } else { (r.width() / 3.0, 129.0 * s, 12.0 * s) };
+                let cells = [["GridView", "→", "GridView"], ["→", "GridView", "→"], ["GridView", "→", "GridView"]];
+                let p = &p.with_clip_rect(r.intersect(p.clip_rect()));
                 for (row, labels) in cells.iter().enumerate() {
                     for (col, t) in labels.iter().enumerate() {
-                        let c = pos2(r.left() + cw * (col as f32 + 0.5), r.top() + ch / 2.0 + row as f32 * (ch + 12.0 * s));
-                        if *t == "→" { p.text(c, Align2::CENTER_CENTER, icon_glyph("arrow_forward"), crate::nav_icons::font(24.0 * s), grey); }
+                        let c = pos2(r.left() + cw * (col as f32 + 0.5) - if horizontal { gap / 2.0 } else { 0.0 }, r.top() + ch / 2.0 + row as f32 * (ch + gap));
+                        // 20 wide (08-gridview/01-ajout).
+                        if *t == "→" { p.text(c, Align2::CENTER_CENTER, icon_glyph("arrow_forward"), crate::nav_icons::font(32.0 * s), grey); }
                         else { p.text(c, Align2::CENTER_CENTER, *t, font.clone(), grey); }
                     }
                 }
+            }
+            Hint::Staggered => {
+                let clip = p.with_clip_rect(r.intersect(p.clip_rect()));
+                let mut y = [r.top() + 41.0 * s; 2];
+                for (column, height, [red, green, blue]) in STAGGERED_TILES {
+                    let tile = Rect::from_min_size(pos2(r.left() + (10.0 + 200.0 * column as f32) * s, y[column]), vec2(170.0 * s, height * s));
+                    clip.rect_filled(tile, CornerRadius::same((16.0 * s) as u8), Color32::from_rgb(red, green, blue));
+                    y[column] += (height + 31.0) * s;
+                }
+                clip.text(pos2(r.right() - 22.0 * s, r.top() + 1.0 * s), Align2::RIGHT_TOP, "Drag Widgets Here", FontId::proportional(18.0 * s), grey);
             }
             Hint::Lines(text, orange, size) => {
                 let col = if orange { HINT_ORANGE } else { grey };

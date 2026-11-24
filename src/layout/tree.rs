@@ -542,6 +542,17 @@ impl BoxTree {
     }
     /// `getTransformTo(null)` when a `Transform` box is among the ancestors (the matrix from the box's coordinates to
     /// the root's); `None` when only offsets are (then [`Self::global_offset`] is the whole story).
+    /// Whether the box is under a `FadeTransition` faded out: an Expandable's hidden view, in the tree but not seen.
+    pub fn faded_out(&self, id: BoxId) -> bool {
+        let mut cur = self.nodes[id.index()].parent;
+        while let Some(c) = cur {
+            let n = &self.nodes[c.index()];
+            if matches!(n.paint, Paint::Opacity(o) if o <= 0.0) && n.origin.flutter == "FadeTransition" { return true; }
+            cur = n.parent;
+        }
+        false
+    }
+
     pub fn transform_to_root(&self, id: BoxId) -> Option<[f64; 6]> {
         let mut m = Transform::IDENTITY;
         let mut transformed = false;

@@ -18,7 +18,7 @@ fn ff(size: f32) -> FontId { FontId::new(size, FontFamily::Name("flutterflow-ico
 fn lucide(size: f32) -> FontId { FontId::new(size, FontFamily::Name("lucide-light".into())) }
 
 /// A 30 × 30 icon button centred at `center`, its hover behind it, its tooltip under it.
-fn icon_button(ui: &mut Ui, center: egui::Pos2, glyph: char, font: FontId, id: egui::Id, tip: &str) -> egui::Response {
+pub(crate) fn icon_button(ui: &mut Ui, center: egui::Pos2, glyph: char, font: FontId, id: egui::Id, tip: &str) -> egui::Response {
     let rect = Rect::from_center_size(center, vec2(28.0, 28.0));
     let response = ui.interact(rect, id, Sense::click());
     if response.hovered() { ui.painter().rect_filled(rect, 6, HOVER); }
@@ -29,7 +29,7 @@ fn icon_button(ui: &mut Ui, center: egui::Pos2, glyph: char, font: FontId, id: e
 
 /// The text field of the panel: 32 high, edged #2E333A, its text 11 in; `hint` while empty. Returns the text when it
 /// was edited (the value is written as it is typed, an unreadable text leaves it).
-fn value_field(ui: &mut Ui, rect: Rect, id: egui::Id, shown: &str, hint: &str, variable: bool) -> (egui::Response, Option<String>) {
+pub(crate) fn value_field(ui: &mut Ui, rect: Rect, id: egui::Id, shown: &str, hint: &str, variable: bool) -> (egui::Response, Option<String>) {
     let edit_id = id.with("text");
     let focused = ui.memory(|m| m.has_focus(edit_id));
     ui.painter().rect_stroke(rect, 8, Stroke::new(1.0, if focused { ACCENT } else { EDGE }), StrokeKind::Inside);
@@ -53,13 +53,33 @@ fn number(v: f32) -> String { crate::shaders::dart_double(v as f64) }
 /// frame with T / L / R / B and their handles, or the uniform slider and its field; « + Add Animated Padding » 8 under.
 pub fn padding(ui: &mut Ui, salt: impl std::hash::Hash, p: &mut [f32; 4], tokens: &[(String, f32)]) {
     let id = ui.make_persistent_id(("common-padding", salt));
-    let mode_id = id.with("uniform");
-    // A padding set the same on every side opens Uniform once it was chosen; Independent by default.
-    let mut uniform = ui.data(|d| d.get_temp::<bool>(mode_id)).unwrap_or(false);
     // 9 under the head, 6 of them the section's.
     ui.add_space(3.0);
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::hover());
-    let track = Rect::from_min_size(row.min, vec2(80.0, 24.0));
+    let uniform = padding_bar(ui, id, row, row.left(), p, tokens);
+    ui.add_space(4.0);
+    if uniform {
+        let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
+        padding_uniform(ui, id, row, p);
+    } else {
+        let (frame, _) = ui.allocate_exact_size(vec2(ui.available_width(), 130.0), Sense::hover());
+        padding_frame(ui, id, frame, p);
+    }
+    ui.add_space(8.0);
+    // Its tooltip centred under it (03-column/62-hover-animated-padding).
+    let button = crate::settings_ui::add_animated(ui, "Add Animated Padding", false);
+    crate::right::panel_tip_wrapped(ui, button.id, button.rect, button.hovered(), "Only padding values set from variables can be animated", 400.0, false);
+    ui.add_space(9.0);
+}
+
+/// The padding's bar on `row` (24 high): Independent / Uniform from `left`, the copy button (once a side is set), the
+/// spacing token and the reset at the row's right. Whether Uniform is chosen (kept under `id`). A TextField's Content
+/// Padding has it beside its label (69-textfield/08).
+pub(crate) fn padding_bar(ui: &mut Ui, id: egui::Id, row: Rect, left: f32, p: &mut [f32; 4], tokens: &[(String, f32)]) -> bool {
+    let mode_id = id.with("uniform");
+    // A padding set the same on every side opens Uniform once it was chosen; Independent by default.
+    let mut uniform = ui.data(|d| d.get_temp::<bool>(mode_id)).unwrap_or(false);
+    let track = Rect::from_min_size(pos2(left, row.top()), vec2(80.0, 24.0));
     ui.painter().rect_filled(track, 6, TRACK);
     for (i, (glyph, tip, value)) in [('\u{e9df}', "Independent Padding", false), ('\u{e9dd}', "Uniform Padding", true)].into_iter().enumerate() {
         let cell = Rect::from_min_size(track.min + vec2(2.0 + 40.0 * i as f32, 2.0), vec2(36.0, 20.0));
@@ -88,24 +108,38 @@ pub fn padding(ui: &mut Ui, salt: impl std::hash::Hash, p: &mut [f32; 4], tokens
         ui.ctx().copy_text(format!("EdgeInsetsDirectional.fromSTEB({}, {}, {}, {})", number(p[0]), number(p[1]), number(p[2]), number(p[3])));
     }
     ui.data_mut(|d| d.insert_temp(mode_id, uniform));
-    ui.add_space(4.0);
-    if uniform {
-        // The rail from 10 in to 13 before the 96-wide field (the Opacity's), grey until the value.
-        let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
+    uniform
+}
+
+/// Uniform: the rail from 10 in to 13 before the 96-wide field (the Opacity's), grey until the value, on `row`.
+pub(crate) fn padding_uniform(ui: &mut Ui, id: egui::Id, row: Rect, p: &mut [f32; 4]) {
+    {
         let field = Rect::from_min_max(pos2(row.right() - 96.0, row.top()), pos2(row.right(), row.bottom()));
-        let rail = Rect::from_min_max(pos2(row.left() + 2.0, row.center().y - 10.0), pos2(field.left() - 5.0, row.center().y + 10.0));
+        // The rail from 9 in to 19 before the field, 2 high (#2F343B), the part done 4 high (03-column/76-padding-uniforme-16,
+        // widgets/flutterflow/12-tabbar/08: 1310–1462, the knob at 1411 for 16).
+        let track = Rect::from_min_max(pos2(row.left() + 9.0, row.center().y - 1.0), pos2(field.left() - 19.0, row.center().y + 1.0));
         let all = p[0];
-        let mut share = (all / UNIFORM_MAX).clamp(0.0, 1.0) as f64;
-        let before = share;
-        let slider = ui.new_child(egui::UiBuilder::new().max_rect(rail)).scope(|ui| { ui.spacing_mut().slider_width = rail.width(); crate::opacity::rail(ui, &mut share) }).inner;
-        if slider.changed() && share != before { *p = [(share as f32 * UNIFORM_MAX).round(); 4]; }
+        let slider = ui.interact(track.expand2(vec2(8.0, 10.0)), id.with("uniform-slider"), Sense::click_and_drag());
+        if let Some(pos) = slider.interact_pointer_pos().filter(|_| slider.dragged() || slider.clicked()) {
+            let v = (((pos.x - track.left()) / track.width()).clamp(0.0, 1.0) * UNIFORM_MAX).round();
+            if v != all { *p = [v; 4]; }
+        }
+        let knob = track.left() + track.width() * (p[0] / UNIFORM_MAX).clamp(0.0, 1.0);
+        ui.painter().rect_filled(track, 1, Color32::from_rgb(0x2F, 0x34, 0x3B));
+        ui.painter().rect_filled(Rect::from_min_max(pos2(track.left(), track.center().y - 2.0), pos2(knob, track.center().y + 2.0)), 2, ACCENT);
+        ui.painter().circle_filled(pos2(knob, track.center().y), 7.0, Color32::WHITE);
+        slider.widget_info(|| egui::WidgetInfo::slider(true, p[0] as f64, "Uniform Padding"));
         let shown = if all == 0.0 { String::new() } else { number(all) };
         if let (_, Some(text)) = value_field(ui, field, id.with("uniform-field"), &shown, "", true) {
             let v = text.trim().parse::<f32>().ok().filter(|v| v.is_finite()).map(|v| v.clamp(0.0, 999.0)).unwrap_or(0.0);
             *p = [v; 4];
         }
-    } else {
-        let (frame, _) = ui.allocate_exact_size(vec2(ui.available_width(), 130.0), Sense::hover());
+    }
+}
+
+/// Independent: the 130-high `frame` with T / L / R / B and their handles.
+pub(crate) fn padding_frame(ui: &mut Ui, id: egui::Id, frame: Rect, p: &mut [f32; 4]) {
+    {
         ui.painter().rect_stroke(frame, 8, Stroke::new(1.0, EDGE), StrokeKind::Inside);
         // The handles: a double line on each edge.
         let handle = Color32::from_rgb(0x90, 0x99, 0xA3);
@@ -132,11 +166,6 @@ pub fn padding(ui: &mut Ui, salt: impl std::hash::Hash, p: &mut [f32; 4], tokens
             if response.has_focus() { ui.data_mut(|d| d.insert_temp(cell_id, text)); } else { ui.data_mut(|d| d.remove::<String>(cell_id)); }
         }
     }
-    ui.add_space(8.0);
-    // Its tooltip centred under it (03-column/62-hover-animated-padding).
-    let button = crate::settings_ui::add_animated(ui, "Add Animated Padding", false);
-    crate::right::panel_tip_wrapped(ui, button.id, button.rect, button.hovered(), "Only padding values set from variables can be animated", 400.0, false);
-    ui.add_space(9.0);
 }
 
 /// The Alignment section's body (03-column/01-panneau-haut, 79…81): « X ⚙ » 13 under the head, its field 169 × 32,
@@ -145,8 +174,20 @@ pub fn padding(ui: &mut Ui, salt: impl std::hash::Hash, p: &mut [f32; 4], tokens
 pub fn alignment(ui: &mut Ui, salt: impl std::hash::Hash, value: &mut Option<(f32, f32)>) {
     let id = ui.make_persistent_id(("common-alignment", salt));
     ui.add_space(-1.0);
-    let top = ui.cursor().top();
     let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), 122.0), Sense::hover());
+    alignment_area(ui, id, area, value);
+    ui.add_space(8.0);
+    // Its tooltip centred under it (03-column/62-hover-animated-padding).
+    let button = crate::settings_ui::add_animated(ui, "Add Animated Alignment", false);
+    crate::right::panel_tip_wrapped(ui, button.id, button.rect, button.hovered(), "Only alignment values set from variables can be animated", 400.0, false);
+    ui.add_space(9.0);
+}
+
+/// The X / Y fields, the reset and the grid of an alignment in `area` (122 high: X's line 13 under its top, the
+/// fields and the grid 27 under it), as the Alignment section draws them; a Container's Child Alignment and a Stack's
+/// Default Child Alignment too (crate::layout_props).
+pub(crate) fn alignment_area(ui: &mut Ui, id: egui::Id, area: Rect, value: &mut Option<(f32, f32)>) {
+    let top = area.top();
     let left = area.left();
     let field_w = 169.0;
     let grid = Rect::from_min_size(pos2(area.right() - 95.0, top + 27.0), vec2(95.0, 95.0));
@@ -193,11 +234,6 @@ pub fn alignment(ui: &mut Ui, salt: impl std::hash::Hash, value: &mut Option<(f3
             if response.clicked() { *value = Some((dx as f32, dy as f32)); }
         }
     }
-    ui.add_space(8.0);
-    // Its tooltip centred under it (03-column/62-hover-animated-padding).
-    let button = crate::settings_ui::add_animated(ui, "Add Animated Alignment", false);
-    crate::right::panel_tip_wrapped(ui, button.id, button.rect, button.hovered(), "Only alignment values set from variables can be animated", 400.0, false);
-    ui.add_space(9.0);
 }
 
 /// A widget's alignment in its spec (`align_self`: "x,y"); None while unset.

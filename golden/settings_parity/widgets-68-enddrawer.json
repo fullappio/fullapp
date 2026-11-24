@@ -1,0 +1,4 @@
+[
+{"capture": "68-enddrawer/01-ajout", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "page_title_color": "Primary Text", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": "EndDrawer"}, "select": "EndDrawer"},
+{"capture": "68-enddrawer/02-hide-drawer", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "page_title_color": "Primary Text", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": "EndDrawer"}, "select": "EndDrawer", "steps": [{"click": "x>1290:Hide Drawer"}, {"hover_at": [1100, 500]}]}
+]

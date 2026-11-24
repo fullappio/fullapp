@@ -1260,7 +1260,7 @@
     "password_icon_traversal": true,
     "password_toggle": false,
     "pen_stroke_width": 0.0,
-    "radius": 0.0,
+    "radius": 8.0,
     "responsive_visibility": {
       "desktop": true,
       "mobile": true,

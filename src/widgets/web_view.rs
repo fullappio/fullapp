@@ -11,7 +11,7 @@
 //! as it is; taken back the same day: the setting was then shown and saved but did nothing, which the original doesn't
 //! do.)
 
-use super::panel::{spec_rows, Editor, Row};
+use super::panel::{spec_rows, Editor, PanelCtx, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
@@ -37,10 +37,11 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 /// The WebView rows (right/strips/webview), drawn by right::spec_ui.
 pub(crate) static ROWS: &[R] = &[
     r("", "", F::Size),
-    r("Webview URL", "url", F::Path("https://flutter.dev")),
+    // 37-webview/03, 04: the HTML's field takes the URL's place over the switch; Bypass Domain Restrictions goes.
+    r("Webview URL", "url", F::Path("https://flutter.dev")).when("html_on!=true"),
+    r("Webview HTML Content", "html", F::Text("")).when("html_on"),
     r("Load content from HTML", "html_on", F::Switch(false)),
-    r("HTML", "html", F::Long("")).when("html_on"),
-    r("Bypass Domain Restrictions", "bypass", F::Switch(false)),
+    r("Bypass Domain Restrictions", "bypass", F::Switch(false)).when("html_on!=true"),
     r("Force Allow Vertical Scrolling", "vertical", F::Switch(false)),
     r("Force Allow Horizontal Scrolling", "horizontal", F::Switch(false)),
 ];
@@ -54,8 +55,15 @@ static PROPS: [PropSpec; 6] = [
     spec_prop!("horizontalScroll", "Force Allow Horizontal Scrolling", PropType::Bool, SpecValue::Bool, "horizontal", Some("horizontal"), "null: off"),
 ];
 
-/// The WebView section: its rows.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
+/// The WebView's panel: its rows, then the 2 px the original leaves under the last switch.
+fn webview_panel(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
+    super::ff_rows::draw(ui, ctx);
+    // The original leaves 2 px more under the panel's last switch than a section's rule does (32-videoplayer/04,
+    // 33-youtubeplayer/03, 37-webview/03: at the foot, after the last row).
+    ui.add_space(2.0);
+}
+
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(webview_panel))];
 
 /// `FullWebView(url: …, html: …, width: …, height: …, verticalScroll: …, horizontalScroll: …)` on one line: html null
 /// unless the content comes from HTML, a height of 500 when it has none.

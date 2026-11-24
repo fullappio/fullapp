@@ -215,6 +215,12 @@ pub struct ProjectEntry {
     pub project: Project,
 }
 
+/// The mark of a refusal's toast (`FlowApp::toast_error`), not shown.
+pub const TOAST_ERROR: &str = "\u{1}";
+/// The warning of a change undone (the layout would have crashed), its title and body.
+pub const UNDONE_TITLE: &str = "Change undone";
+pub const UNDONE_BODY: &str = "That change would have crashed the layout,\nso it was undone.";
+
 pub struct FlowApp {
     pub view: View,
     pub(crate) modules: crate::shell::Modules,
@@ -855,6 +861,11 @@ impl FlowApp {
         self.toasts.push((msg.into(), self.time + 3.0));
     }
 
+    /// A refusal's toast: the red ⓘ before its line (widgets/flutterflow/11-verticaldivider/00-refus-dans-column).
+    pub fn toast_error(&mut self, msg: impl Into<String>) {
+        self.toasts.push((format!("{TOAST_ERROR}{}", msg.into()), self.time + 3.0));
+    }
+
     pub fn select_palette_view(&mut self, list: bool) {
         self.palette_list = list;
         self.palette_preferences.select(self.path.as_deref(), list);
@@ -909,12 +920,17 @@ impl FlowApp {
     pub fn find_widget(&self, id: u64) -> Option<&Node> {
         self.root()?.find(id).or_else(|| self.page().and_then(|p| crate::app_bar_title::find(p, id)))
             .or_else(|| self.page().and_then(|p| crate::app_bar::find_background(p, id)))
+            .or_else(|| self.page().and_then(|p| crate::page_elements::find(p, id)))
     }
 
     pub fn find_widget_mut(&mut self, id: u64) -> Option<&mut Node> {
         if self.root()?.find(id).is_some() { return self.root_mut()?.find_mut(id); }
         if self.page().is_some_and(|p| crate::app_bar::find_background(p, id).is_some()) {
             return crate::app_bar::find_background_mut(self.page_mut()?, id);
+        }
+        // The FAB's Icon (crate::page_elements).
+        if self.page().is_some_and(|p| crate::page_elements::find(p, id).is_some()) {
+            return crate::page_elements::find_mut(self.page_mut()?, id);
         }
         crate::app_bar_title::find_mut(self.page_mut()?, id)
     }
@@ -998,7 +1014,9 @@ impl FlowApp {
             }
         }
         if let Some(why) = refused {
-            self.toast(why);
+            // The page is selected again, as in the original (widgets/flutterflow/11-verticaldivider/00).
+            self.toast_error(why);
+            self.selected = None;
             return;
         }
         self.selected = Some(id);
@@ -1006,6 +1024,8 @@ impl FlowApp {
 
     pub fn add_kind(&mut self, kind: Kind, target: Option<(u64, usize)>) {
         let mut node = Node::new(kind);
+        // What the palette's tile gives the widget in FlutterFlow (crate::widgets::palette_defaults).
+        crate::widgets::palette_defaults(&mut node);
         crate::theme::apply_widget_defaults(&self.project, &mut node);
         self.insert_node(node, target);
     }
@@ -2344,16 +2364,55 @@ impl FlowApp {
     fn toasts_ui(&mut self, ctx: &egui::Context) {
         let t = self.time;
         self.toasts.retain(|x| x.1 > t);
-        for (i, (msg, _)) in self.toasts.iter().enumerate() {
-            egui::Area::new(egui::Id::new(("toast", i)))
-                .anchor(egui::Align2::CENTER_BOTTOM, vec2(0.0, -48.0 - i as f32 * 44.0))
-                .order(egui::Order::Tooltip)
-                .show(ctx, |ui| {
-                    egui::Frame::new().fill(PANEL2).stroke(Stroke::new(1.0, BORDER)).corner_radius(8).inner_margin(egui::Margin::symmetric(14, 9)).show(ui, |ui| {
-                        ui.label(RichText::new(msg).color(TEXT));
-                    });
-                });
+        // FlutterFlow's toasts (widgets/flutterflow/11-verticaldivider/00, 07-listview/05): 360 wide at the window's
+        // bottom right, 17 from its edge and 43 from its bottom, stacked upwards. A refusal (`toast_error`): a red ⓘ and
+        // its line; « Change undone »: an orange ⚠, the title, the body and « Layout docs »; another: its lines.
+        let screen = ctx.content_rect();
+        let mut bottom = screen.bottom() - 43.0;
+        let mut closed = None;
+        for (i, (msg, _)) in self.toasts.iter().enumerate().rev() {
+            let error = msg.starts_with(TOAST_ERROR);
+            let text = msg.trim_start_matches(TOAST_ERROR);
+            let warning = text.starts_with(UNDONE_TITLE);
+            let lines: Vec<&str> = text.lines().collect();
+            let body_lines = if warning { lines.len().saturating_sub(1) } else { lines.len() };
+            let h = if warning { 155.0 + 19.0 * (body_lines as f32 - 4.0) } else { 43.0 + 19.0 * (body_lines.max(1) as f32 - 1.0) };
+            let rect = egui::Rect::from_min_max(egui::pos2(screen.right() - 376.0, bottom - h), egui::pos2(screen.right() - 16.0, bottom));
+            bottom = rect.top() - 8.0;
+            egui::Area::new(egui::Id::new(("toast", i))).order(egui::Order::Tooltip).fixed_pos(rect.min).show(ctx, |ui| {
+                let (r, _) = ui.allocate_exact_size(rect.size(), egui::Sense::hover());
+                let edge = if warning { Color32::from_rgb(0x5D, 0x4A, 0x2D) } else if error { Color32::from_rgb(0x2D, 0x25, 0x2A) } else { BORDER };
+                ui.painter().rect(r, 8, crate::app_details::PANEL, Stroke::new(1.0, edge), egui::StrokeKind::Inside);
+                let lucide = |size: f32| egui::FontId::new(size, egui::FontFamily::Name("lucide-light".into()));
+                let regular = egui::FontId::proportional(13.0);
+                let body = Color32::from_rgb(0xB9, 0xBE, 0xC4);
+                if warning {
+                    ui.painter().text(egui::pos2(r.left() + 19.0, r.top() + 23.0), egui::Align2::CENTER_CENTER, '\u{e193}'.to_string(), lucide(16.0), Color32::from_rgb(0xEB, 0x8A, 0x22));
+                    ui.painter().text(egui::pos2(r.left() + 38.0, r.top() + 21.0), egui::Align2::LEFT_CENTER, lines[0], egui::FontId::new(13.0, crate::render::bold_family()), TEXT);
+                    for (k, line) in lines.iter().skip(1).enumerate() {
+                        ui.painter().text(egui::pos2(r.left() + 38.0, r.top() + 34.0 + 19.0 * k as f32), egui::Align2::LEFT_TOP, *line, regular.clone(), body);
+                    }
+                    let close = egui::Rect::from_center_size(egui::pos2(r.right() - 20.0, r.top() + 23.0), vec2(20.0, 20.0));
+                    let resp = ui.interact(close, egui::Id::new(("toast-close", i)), egui::Sense::click());
+                    ui.painter().text(close.center(), egui::Align2::CENTER_CENTER, '\u{e1b2}'.to_string(), lucide(14.0), if resp.hovered() { TEXT } else { MUTED });
+                    if resp.clicked() { closed = Some(i); }
+                    let docs = egui::Rect::from_min_size(egui::pos2(r.left() + 38.0, r.bottom() - 37.0), vec2(94.0, 27.0));
+                    let resp = ui.interact(docs, egui::Id::new(("toast-docs", i)), egui::Sense::click());
+                    ui.painter().rect_filled(docs, 6, if resp.hovered() { Color32::from_rgb(0x3A, 0x30, 0x1E) } else { Color32::from_rgb(0x2A, 0x24, 0x19) });
+                    ui.painter().text(docs.center(), egui::Align2::CENTER_CENTER, "Layout docs", regular.clone(), Color32::from_rgb(0xEC, 0x8B, 0x22));
+                    if resp.clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab("https://docs.flutterflow.io/resources/ui/widgets/layout-elements/")); }
+                } else {
+                    let x = if error { r.left() + 38.0 } else { r.left() + 16.0 };
+                    if error {
+                        ui.painter().text(egui::pos2(r.left() + 19.0, r.top() + 21.5), egui::Align2::CENTER_CENTER, '\u{e077}'.to_string(), lucide(16.0), Color32::from_rgb(0xD0, 0x4B, 0x3C));
+                    }
+                    for (k, line) in lines.iter().enumerate() {
+                        ui.painter().text(egui::pos2(x, r.top() + 21.5 + 19.0 * k as f32), egui::Align2::LEFT_CENTER, *line, regular.clone(), TEXT);
+                    }
+                }
+            });
         }
+        if let Some(i) = closed { self.toasts.remove(i); }
     }
 
     fn handle_screenshot(&mut self, ctx: &egui::Context) {
@@ -2731,8 +2790,11 @@ impl FlowApp {
             let explorer = self.left == LeftTab::Pages && !code_open;
             // Separate views: 2 wider (card 52-374, 03-vue-separee).
             let split = explorer && crate::left::explorer_separated(ctx);
-            let width = if code_open { 332.0 } else if explorer { crate::left::panel_width(ctx.content_rect().width()).min(crate::left::EXPLORER_PANEL_WIDTH) + if split { 2.0 } else { 0.0 } } else { crate::left::panel_width(ctx.content_rect().width()) };
-            egui::SidePanel::left(if code_open { "left_code" } else if split { "left_explorer_split" } else if explorer { "left_explorer" } else { "left" }).default_width(width).width_range(260.0..=460.0).show_separator_line(false).frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 4, right: 6, top: 0, bottom: 6 })).show(ctx, |ui| {
+            // The palette's card 2 wider than the explorer's (52-373 against 52-371, widgets/01-palette/01-palette-haut).
+            let palette = matches!(self.left, LeftTab::Palette | LeftTab::Components) && !code_open;
+            let width = if code_open { 332.0 } else if explorer { crate::left::panel_width(ctx.content_rect().width()).min(crate::left::EXPLORER_PANEL_WIDTH) + if split { 2.0 } else { 0.0 } }
+                else if palette { crate::left::panel_width(ctx.content_rect().width()).min(crate::left::EXPLORER_PANEL_WIDTH) + 2.0 } else { crate::left::panel_width(ctx.content_rect().width()) };
+            egui::SidePanel::left(if code_open { "left_code" } else if split { "left_explorer_split" } else if explorer { "left_explorer" } else if palette { "left_palette" } else { "left" }).default_width(width).width_range(260.0..=460.0).show_separator_line(false).frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 4, right: 6, top: 0, bottom: 6 })).show(ctx, |ui| {
                 let bounds = ui.available_rect_before_wrap();
                 let mut content = ui.new_child(egui::UiBuilder::new().id_salt("content").max_rect(bounds));
                 content.set_clip_rect(bounds);
@@ -2766,7 +2828,7 @@ impl FlowApp {
         crate::left::explorer_dialogs(self, ctx);
         crate::left::widget_picker_dialog(self, ctx);
         crate::left::request_widget_dialog(ctx);
-        crate::left::floating_palette(self, ctx);
+        crate::palette::floating(self, ctx);
         crate::left::tree_add_popover(self, ctx);
         crate::dialogs::rename_project(self, ctx);
         crate::dialogs::logs(self, ctx);

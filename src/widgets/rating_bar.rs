@@ -3,12 +3,11 @@
 //! times, rated / unrated colours (the glow is the rated colour), no half ratings, ignoreGestures only when not
 //! interactive.
 
-use super::panel::{Cell, Editor, PanelCtx, Row};
+use super::panel::{Editor, PanelCtx, Row};
 use super::{color_from, color_value, from, value, PropSpec, PropType, WidgetSpec};
 use crate::codegen::{edge, icon, Gen};
 use crate::dart::Call;
 use crate::model::{Kind, Node, VarType};
-use crate::right::{number_box, switch_line};
 use egui::Ui;
 use serde_json::json;
 
@@ -60,48 +59,43 @@ static PROPS: [PropSpec; 9] = [
         } },
 ];
 
-/// right/ratingbar (right/strips/ratingbar): Initial Rating ⚙, Interactive, Icon Count ⚙ | Icon Size ⚙, Icon
-/// Selector, Rated Color ⚙ | Unrated Color ⚙, Icon Padding, Axis.
-static PANEL: [Row; 7] = [
-    Row::Columns([Cell::bound("Initial Rating", "value", VarType::Double, Editor::Value("initialRating", "rb-value")), Cell::none()]),
-    Row::Editor(Editor::Custom(interactive)),
-    Row::Editor(Editor::Custom(count_size)),
-    Row::Labeled("Icon Selector", "", Editor::Custom(icon_selector)),
-    Row::Columns([
-        Cell::bound("Rated Color", "color", VarType::Color, Editor::Color("ratedColor", "rc", "")),
-        Cell::bound("Unrated Color", "unrated_color", VarType::Color, Editor::Color("unratedColor", "ruc", "")),
-    ]),
-    Row::Editor(Editor::Custom(|ui, ctx| crate::right::padding_editor_labeled(ui, Some("Icon\nPadding"), &mut ctx.props.form_mut().icon_padding, ctx.spacing_tokens))),
-    Row::Labeled("Axis", "", Editor::Choice("direction", &[("Horizontal", "horizontal"), ("Vertical", "vertical")])),
-];
+/// The Rating Bar Properties (78-ratingbar/02…06): Initial Rating ⚙ (« Rating » while not interactive), Interactive,
+/// Icon Count ⚙ | Icon Size ⚙, Icon Selector, Rated Color ⚙ | Unrated Color ⚙, Icon Padding, Axis.
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
 
-fn interactive(ui: &mut Ui, ctx: &mut PanelCtx) {
-    switch_line(ui, "Interactive", false, &mut ctx.props.form_mut().interactive);
-}
-
-/// Icon Count ⚙ (a whole number, at least 1) | Icon Size ⚙.
-fn count_size(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let id = ctx.id;
-    let (b, ch) = (&mut *ctx.bindings, ctx.choices);
-    let p = &mut *ctx.props;
-    // Edited as copies (two of the kind's values at once), written back when changed.
-    let (mut max, mut icon_size) = (p.max(), p.icon_size());
-    ui.columns(2, |cols| {
-        crate::bindings::row_keyed(&mut cols[0], "Icon Count", id, "max", VarType::Integer, b, ch, |ui| {
-            let mut count = max.round() as i64;
-            if number_box(ui, ("rb-count", id), &mut count) { max = count.max(1) as f32; }
-        });
-        crate::bindings::row_keyed(&mut cols[1], "Icon Size", id, "icon_size", VarType::Double, b, ch, |ui| { number_box(ui, ("rb-size", id), &mut icon_size); });
+fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
+    use super::fine::{self, HALF, ROW};
+    use super::form_b as b;
+    fine::body(ui, |ui, lay| {
+        let r = b::right(lay);
+        let interactive = ctx.props.form().interactive;
+        let v = ctx.props.value();
+        let name = if interactive { "Initial Rating" } else { "Rating" };
+        if let Some(Some(v)) = b::number(ui, lay, ctx, lay.x, HALF, name, Some(("value", VarType::Double)), Some(v), false) { *ctx.props.value_mut() = v; }
+        lay.next(ROW);
+        let mut on = interactive;
+        if b::switch(ui, lay, ctx, "Interactive", None, &mut on) { ctx.props.form_mut().interactive = on; }
+        let (count, size) = (ctx.props.max(), ctx.props.icon_size());
+        if let Some(Some(v)) = b::number(ui, lay, ctx, lay.x, HALF, "Icon Count", Some(("max", VarType::Integer)), Some(count), true) { *ctx.props.max_mut() = v.max(1.0); }
+        if let Some(Some(v)) = b::number(ui, lay, ctx, r, HALF, "Icon Size", Some(("icon_size", VarType::Double)), Some(size), false) { *ctx.props.icon_size_mut() = v; }
+        lay.next(ROW);
+        crate::text_panel::label(ui, lay.x, lay.y, "Icon Selector");
+        let mut glyph = if ctx.props.icon().is_empty() { "star_rounded".to_string() } else { ctx.props.icon().clone() };
+        if b::icon(ui, b::field(lay, lay.x, HALF), ("rating-icon", ctx.id), &mut glyph, ctx.custom_icons, false) { *ctx.props.icon_mut() = glyph; }
+        lay.next(ROW + 3.0);
+        let mut rated = ctx.props.color().clone();
+        if b::color(ui, lay, ctx, lay.x, "Rated Color", Some(("color", VarType::Color)), &mut rated) { *ctx.props.color_mut() = rated; }
+        let mut unrated = ctx.props.form().unrated_color.clone();
+        if b::color(ui, lay, ctx, r, "Unrated Color", Some(("unrated_color", VarType::Color)), &mut unrated) { ctx.props.form_mut().unrated_color = unrated; }
+        lay.next(ROW);
+        let mut pad = ctx.props.form().icon_padding;
+        if b::padding(ui, lay, ctx, &["Icon", "Padding"], "rating-icon-padding", &mut pad) { ctx.props.form_mut().icon_padding = pad; }
+        lay.space(2.0);
+        // Axis: the original's list (06-axis-liste: Vertical, Horizontal).
+        let vertical = ctx.props.form().vertical;
+        if let Some(i) = b::list_row(ui, lay, ctx, "Axis", None, &["Vertical", "Horizontal"], if vertical { 0 } else { 1 }) { ctx.props.form_mut().vertical = i == 0; }
+        lay.space(-2.0);
     });
-    if max != p.max() { *p.max_mut() = max; }
-    if icon_size != p.icon_size() { *p.icon_size_mut() = icon_size; }
-}
-
-/// The icon picker, showing the star while no icon is chosen.
-fn icon_selector(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let p = &mut *ctx.props;
-    let mut glyph = if p.icon().is_empty() { "star_rounded".to_string() } else { p.icon().clone() };
-    if crate::icon_picker::button(ui, ("rating-icon", ctx.id), &mut glyph, ctx.custom_icons) { *p.icon_mut() = glyph; }
 }
 
 /// RatingBar.builder on one line (right/ratingbar, round19/code/RatingBar.dart), a comma after its last argument as

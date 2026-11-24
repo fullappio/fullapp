@@ -870,6 +870,9 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
         }
     }
 
+    // The FAB and the drawers (crate::page_elements).
+    crate::page_elements::canvas(app, ui, &painter, screen_rect, out.fab, s);
+
     // Outlines: tree hover, canvas hover, selection
     let outline = |r: Rect, col: Color32, w: f32| painter.rect_stroke(r, CornerRadius::same(2), Stroke::new(w, col), StrokeKind::Outside);
     let body_clip = painter.with_clip_rect(out.body.expand(2.0));
@@ -888,15 +891,22 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
     });
     if let Some(sel) = outlined.and_then(|id| out.placed.iter().find(|p| p.id == id)) {
         // round13/canvas-settings.png, image-selected.png: a 1 px outline and a tag in SELECTION_TEAL.
-        body_clip.rect_stroke(sel.rect, CornerRadius::same(2), Stroke::new(1.0, SELECTION_TEAL), StrokeKind::Outside);
+        // widgets/flutterflow/23-text, 28-button/01-ajout: a square 1 px outline (#3C877E) and the name on a tag 17.5
+        // high sitting on the outline's top left corner, above the widget (over the app bar for the body's first
+        // widget), its top corners rounded, the name in white semibold 12, 7 in.
+        // A widget without width or height (a Spacer in a Column): its tag alone (widgets/flutterflow/09-spacer/01-ajout).
+        if sel.rect.width() >= 1.0 && sel.rect.height() >= 1.0 { body_clip.rect_stroke(sel.rect, CornerRadius::ZERO, Stroke::new(1.0, SELECTION_TEAL), StrokeKind::Outside); }
         let node = app.root().and_then(|r| r.find(app.selected.unwrap_or(sel.id)));
         if let Some(node) = node {
             let label = node.display_name();
-            let g = painter.layout_no_wrap(label, FontId::proportional(11.0), Color32::WHITE);
-            let tag = Rect::from_min_size(pos2(sel.rect.left(), sel.rect.top() - g.size().y - 6.0), g.size() + vec2(10.0, 4.0));
-            let tag = if tag.top() < out.body.top() { tag.translate(vec2(0.0, sel.rect.height() + g.size().y + 8.0).min(vec2(0.0, 30.0))) } else { tag };
-            body_clip.rect_filled(tag, CornerRadius::same(3), SELECTION_TEAL);
-            body_clip.galley(tag.min + vec2(5.0, 2.0), g, Color32::WHITE);
+            let g = painter.layout_no_wrap(label, FontId::new(12.0, crate::render::bold_family()), Color32::WHITE);
+            let tag_h = 17.5;
+            let mut tag = Rect::from_min_size(pos2(sel.rect.left() - 1.0, sel.rect.top() - 1.0 - tag_h), vec2(g.size().x + 14.0, tag_h));
+            // No room above the screen's top: inside the widget's corner.
+            if tag.top() < screen_rect.top() { tag = tag.translate(vec2(0.0, tag_h + 1.0)); }
+            let tag_clip = painter.with_clip_rect(screen_rect.intersect(painter.clip_rect()));
+            tag_clip.rect_filled(tag, CornerRadius { nw: 3, ne: 3, sw: 0, se: 0 }, SELECTION_TEAL);
+            tag_clip.galley(pos2(tag.left() + 7.0, tag.center().y - g.size().y / 2.0), g, Color32::WHITE);
         }
     }
     let _ = outline;
@@ -1169,7 +1179,7 @@ pub const OVERFLOW_LABEL_SIZE: f32 = 7.5;
 
 /// The canvas selection's outline and name tag (measured on the live captures, converted from the
 /// display profile to sRGB: #239689, the theme's Success #249689).
-pub const SELECTION_TEAL: Color32 = Color32::from_rgb(0x24, 0x96, 0x89);
+pub const SELECTION_TEAL: Color32 = Color32::from_rgb(0x3C, 0x87, 0x7E);
 
 /// Snap grid width and height: ↳ Width / ↳ Height 1.0 on round13/snapping-on.png.
 pub const SNAP_DEFAULT: f32 = 1.0;
@@ -1358,7 +1368,22 @@ fn widget_resize_handles(app: &mut FlowApp, ui: &mut Ui, placed: &[crate::render
     let Some(root) = app.root() else { return };
     if root.id == id { return; }
     let Some(node) = root.find(id) else { return };
-    let fixed = [node.props.width_mode == SizeMode::Fixed, node.props.height_mode == SizeMode::Fixed];
+    // A divider's height is its space, not a size the handles drag (widgets/flutterflow/11-verticaldivider: none); a
+    // TextField's width is set in its panel only (69-textfield/01: none).
+    // Nor do PageView, Expandable, FlippableCard and SwipeableStack (13-pageview, 15-expandable, 19-flippablecard,
+    // 20-swipeablestack/01-ajout: none).
+    if matches!(node.kind, Kind::Divider | Kind::VerticalDivider | Kind::TextField | Kind::PageView | Kind::Expandable | Kind::FlippableCard | Kind::SwipeableStack
+        // Nor a map, a shader fill, a media display or a progress bar (widgets/flutterflow/38, 39, 45, 47, 50: none).
+        | Kind::StaticMap | Kind::GoogleMap | Kind::ShaderFill | Kind::MediaDisplay | Kind::ProgressBar
+        // Nor a CountController (80-counter-button/01: its box's size is set in Container Properties only).
+        | Kind::CountController) { return; }
+    // An IconButton's size is its width (one handle at its right), a CircleImage's diameter has none
+    // (widgets/flutterflow/29-iconbutton, 26-circleimage/01-ajout).
+    let fixed = match node.kind {
+        Kind::IconButton => [true, false],
+        Kind::CircleImage => [false, false],
+        _ => [node.props.width_mode == SizeMode::Fixed, node.props.height_mode == SizeMode::Fixed],
+    };
     let parent_rect = root.parent_of(id).and_then(|(pid, _)| placed.iter().find(|p| p.id == pid)).map(|p| p.rect);
     let centred = [parent_rect.is_some_and(|r| (r.center().x - sel.rect.center().x).abs() < 1.0), parent_rect.is_some_and(|r| (r.center().y - sel.rect.center().y).abs() < 1.0)];
     let rect = sel.rect;
@@ -1871,8 +1896,9 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                 let ended = !looping && v.sel.unwrap_or(0) >= n;
                 if resp.dragged() && !ended {
                     let d = resp.drag_delta() / s;
-                    if direction != "Vertical" { v.num = Some(v.num.unwrap_or(0.0) + d.x); }
-                    if direction != "Horizontal" { v.drag_y += d.y; }
+                    let (x, y) = crate::widgets::swipeable_stack::allowed_drag(&direction, v.num.unwrap_or(0.0) + d.x, v.drag_y + d.y);
+                    v.num = Some(x);
+                    v.drag_y = y;
                 }
                 if resp.drag_stopped() {
                     let width = (pl.rect.width() - 2.0 * crate::extra::SWIPE_PAD_X * s) / s;

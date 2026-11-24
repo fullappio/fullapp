@@ -78,7 +78,7 @@
                   direction: (wide) ? Axis.horizontal : Axis.vertical,
                   mainAxisSize: MainAxisSize.max,
                   mainAxisAlignment: MainAxisAlignment.start,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: <Widget>[
                     Text('G',
                       style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),

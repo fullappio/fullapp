@@ -48,7 +48,7 @@ class _SpecialCState extends State<SpecialC> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Expanded(flex: 1, child:
-          MarkdownBody(data: name, selectable: true),
+          MarkdownBody(data: name, selectable: true, styleSheet: MarkdownStyleSheet.fromTheme(ThemeData(useMaterial3: false, brightness: Theme.of(context).brightness))),
         ),
         HtmlWidget('<h2>Hello</h2><p>Some <b>HTML</b> content.</p><ul><li>One</li><li>Two</li></ul>'),
         BarcodeWidget(barcode: Barcode.qrCode(), data: 'component', width: 200.0, height: 200.0, color: context.appColors.primaryText, backgroundColor: Color(0x00000000), drawText: true),

@@ -4,7 +4,7 @@
 //!
 //! Fixed (PLAN_MIGRATION.md, bugs): the ⚙ of Opaque is exported (it was shown and saved only).
 
-use super::panel::{spec_rows, Editor, Row};
+use super::panel::{Editor, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
@@ -27,13 +27,13 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 };
 
 /// Mouse Cursor (label, SystemMouseCursors' name; Automatic is MouseCursor.defer).
-const CURSORS: &[(&str, &str)] = &[("Automatic", "defer"), ("Basic", "basic"), ("Click", "click"), ("Text", "text"), ("Forbidden", "forbidden"), ("Grab", "grab"),
-    ("Grabbing", "grabbing"), ("Move", "move"), ("Help", "help"), ("Wait", "wait"), ("Precise", "precise"), ("None", "none")];
+/// Mouse Cursor's list in the original's order (56-mouseregion/05…07: SystemMouseCursors).
+const CURSORS: &[(&str, &str)] = &[("Automatic", "defer"), ("Basic", "basic"), ("Click", "click"), ("None", "none"), ("Forbidden", "forbidden"), ("Wait", "wait"), ("Progress", "progress"), ("Context Menu", "contextMenu"), ("Help", "help"), ("Text", "text"), ("Vertical Text", "verticalText"), ("Cell", "cell"), ("Precise", "precise"), ("Move", "move"), ("Grab", "grab"), ("Grabbing", "grabbing"), ("No Drop", "noDrop"), ("Alias", "alias"), ("Copy", "copy"), ("Disappearing", "disappearing"), ("All Scroll", "allScroll"), ("Resize Left Right", "resizeLeftRight"), ("Resize Up Down", "resizeUpDown"), ("Resize Up Left Down Right", "resizeUpLeftDownRight"), ("Resize Up Right Down Left", "resizeUpRightDownLeft"), ("Resize Up", "resizeUp"), ("Resize Down", "resizeDown"), ("Resize Left", "resizeLeft"), ("Resize Right", "resizeRight"), ("Resize Up Left", "resizeUpLeft"), ("Resize Up Right", "resizeUpRight"), ("Resize Down Left", "resizeDownLeft"), ("Resize Down Right", "resizeDownRight"), ("Resize Column", "resizeColumn"), ("Resize Row", "resizeRow"), ("Zoom In", "zoomIn"), ("Zoom Out", "zoomOut")];
 
 /// Its rows (right/strips/mouseregion), drawn by right::spec_ui.
 pub(crate) static ROWS: &[R] = &[
     r("Opaque", "opaque", F::Switch(false)),
-    r("Mouse Cursor", "cursor", F::Choice(&["Automatic", "Basic", "Click", "Text", "Forbidden", "Grab", "Grabbing", "Move", "Help", "Wait", "Precise", "None"], "Automatic")),
+    r("Mouse Cursor", "cursor", F::Choice(&["Automatic", "Basic", "Click", "None", "Forbidden", "Wait", "Progress", "Context Menu", "Help", "Text", "Vertical Text", "Cell", "Precise", "Move", "Grab", "Grabbing", "No Drop", "Alias", "Copy", "Disappearing", "All Scroll", "Resize Left Right", "Resize Up Down", "Resize Up Left Down Right", "Resize Up Right Down Left", "Resize Up", "Resize Down", "Resize Left", "Resize Right", "Resize Up Left", "Resize Up Right", "Resize Down Left", "Resize Down Right", "Resize Column", "Resize Row", "Zoom In", "Zoom Out"], "Automatic")),
 ];
 
 static PROPS: [PropSpec; 2] = [
@@ -44,7 +44,7 @@ static PROPS: [PropSpec; 2] = [
 ];
 
 /// The Mouse Region Properties section: Opaque ⚙, Mouse Cursor.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(|ui, ctx| super::fine::spec(ui, ctx, ROWS)))];
 
 /// `MouseRegion(cursor: …, opaque: …,` then its child, for a call written at `ind`.
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {

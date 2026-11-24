@@ -73,17 +73,21 @@ pub(super) const fn ends(start: &'static str, end: &'static str) -> Row {
     ])
 }
 
-/// The GridView Properties section (right/gridview, right/strips/gridview): Is Horizontal ⚙, Cross Axis Count ⚙ |
-/// Cross Axis Spacing ⚙, Main Axis Spacing ⚙ | Child Aspect Ratio ⚙, Start | End Spacing ⚙, Shrink Wrap ⚙, Primary
-/// ⚙, Scroll Physics.
-static PANEL: [Row; 6] = [
-    Row::Editor(Editor::Custom(is_horizontal)),
-    Row::Editor(Editor::Custom(count_and_cross_spacing)),
-    Row::Editor(Editor::Custom(main_spacing_and_ratio)),
-    ends("grid-start", "grid-end"),
-    Row::Editor(Editor::Custom(scroll_fields)),
-    Row::Editor(Editor::Custom(|ui, ctx| super::list_view::physics_choice(ui, "grid-physics", ctx.id, ctx.fields))),
-];
+/// The GridView Properties section (08-gridview): Is Horizontal ⚙, Cross Axis Count ⚙ | Cross Axis Spacing ⚙, Main
+/// Axis Spacing ⚙ | Child Aspect Ratio ⚙, Start | End Spacing ⚙, Shrink Wrap ⚙, Primary ⚙, Scroll Physics; drawn at the
+/// original's pixels by crate::layout_props::grid_view.
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(crate::layout_props::grid_view))];
+
+/// What the palette's tile gives a new GridView (08-gridview/01-ajout): 3 columns, Shrink Wrap off, Primary on,
+/// Expanded in its Row / Column.
+pub fn palette_defaults(node: &mut Node) {
+    *node.props.columns_mut() = 3;
+    node.props.flex = 1;
+    node.props.flexible = false;
+    for (key, value) in [("shrinkWrap", "false"), ("primary", "true")] {
+        node.inspector.widget_fields.insert(key.into(), crate::bindings::Input::literal(VarType::Boolean, value));
+    }
+}
 
 /// Is Horizontal ⚙: the Additional Properties field "scrollDirection" (horizontal / vertical), its ⚙ the binding
 /// "scroll_horizontal".

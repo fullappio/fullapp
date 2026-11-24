@@ -280,14 +280,7 @@
         255
       ]
     },
-    "fill": {
-      "Custom": [
-        255,
-        255,
-        255,
-        60
-      ]
-    },
+    "fill": "None",
     "flex": 0,
     "flex_horizontal": false,
     "flexible": false,
@@ -542,7 +535,7 @@
     "password_icon_traversal": true,
     "password_toggle": false,
     "pen_stroke_width": 0.0,
-    "radius": 12.0,
+    "radius": 0.0,
     "responsive_visibility": {
       "desktop": true,
       "mobile": true,
@@ -717,7 +710,7 @@
     "text_gradient": null,
     "text_overflow": null,
     "underline": false,
-    "value": 4.0,
+    "value": 2.0,
     "visible": true,
     "visible_if": "",
     "widget_theme": 0,

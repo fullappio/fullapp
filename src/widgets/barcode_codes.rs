@@ -2084,6 +2084,7 @@ mod aztec {
     }
 
     pub fn matrix(data: &[u8]) -> Result<Matrix, String> {
+        if data.is_empty() { return Err("Data too short for an aztec code".into()); }
         let text: Vec<u32> = data.iter().map(|b| *b as u32).collect();
         let bits = high_level(&text);
         let ecc_bits = (bits.len() * MIN_ECC_PERCENT) / 100 + 11;

@@ -4,10 +4,10 @@ use egui::{vec2, RichText, Ui};
 
 // The widgets whose name row carries "Save As Theme Widget" on the live captures
 // (evidence/original-screens20261113/right/head_buttons.json and the panels).
-const KINDS: [Kind; 34] = [Kind::Divider, Kind::VerticalDivider, Kind::Button, Kind::Text, Kind::TextField, Kind::Card, Kind::Container, Kind::Icon, Kind::ChoiceChips,
+const KINDS: [Kind; 35] = [Kind::Divider, Kind::VerticalDivider, Kind::Button, Kind::Text, Kind::TextField, Kind::Card, Kind::Container, Kind::Icon, Kind::ChoiceChips,
     Kind::IconButton, Kind::Checkbox, Kind::CheckboxGroup, Kind::CheckboxListTile, Kind::Switch, Kind::SwitchListTile, Kind::DropDown,
     Kind::Slider, Kind::RadioButton, Kind::RatingBar, Kind::CountController, Kind::PinCode, Kind::ProgressBar, Kind::ToggleIcon,
-    Kind::ListTile, Kind::Badge, Kind::Calendar, Kind::Timer, Kind::Tooltip, Kind::AudioPlayer, Kind::Transform, Kind::Signature,
+    Kind::ListTile, Kind::SlidableListTile, Kind::Badge, Kind::Calendar, Kind::Timer, Kind::Tooltip, Kind::AudioPlayer, Kind::Transform, Kind::Signature,
     Kind::CreditCardForm, Kind::LanguageSelector, Kind::PlacePicker];
 
 /// Widgets that take theme widgets: they show "Widget Styling" and "Save As Theme Widget".
@@ -129,17 +129,23 @@ pub fn selector(ui: &mut Ui, themes: &[WidgetTheme], node: &mut Node) {
     let mut chosen = node.props.widget_theme;
     // "Widget Styling" over a full-width outlined button (live captures; 05-text/01: its ink 17 under the search box,
     // the button 38 under it).
+    // widgets/flutterflow/23-text/01-ajout: the title's ink 25 under the search box, semibold; the button's edge #21252A,
+    // the rule 11 under it.
     ui.add_space(12.0);
-    ui.label(RichText::new("Widget Styling").font(egui::FontId::new(13.5, crate::render::bold_family())).color(TEXT));
+    ui.label(RichText::new("Widget Styling").font(crate::setup_kit::semibold(13.5)).color(TEXT));
     ui.add_space(8.0);
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), egui::Sense::click());
     ui.painter().rect(rect, 8, if response.hovered() { PANEL2 } else { egui::Color32::TRANSPARENT },
-        egui::Stroke::new(1.0, crate::settings_ui::FIELD_BORDER), egui::StrokeKind::Inside);
+        egui::Stroke::new(1.0, egui::Color32::from_rgb(0x21, 0x25, 0x2A)), egui::StrokeKind::Inside);
     ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, name, egui::FontId::new(13.0, crate::render::bold_family()), TEXT);
     let styles: Vec<(u64, String)> = themes.iter().filter(|s| s.kind == node.kind).map(|s| (s.id, s.name.clone())).collect();
     if let Some(picked) = styles_popup(ui, &response, rect, &styles, chosen) { chosen = picked; }
     ui.add_space(2.0);
     ui.separator();
+    // A section right under it (Visibility: 50-progressbar, 46-transform/01) has its head 21 under the rule, as under
+    // any section's rule: the separator's own spacing taken back.
+    // So does every widget's (34-calendar, 28-button, 35-toggleicon/01) but Text's, whose Text field follows.
+    if node.kind != Kind::Text { ui.add_space(-10.0); }
     if chosen != node.props.widget_theme {
         if let Some(style) = themes.iter().find(|s| s.id == chosen) { apply(style, node); }
         else { node.props.widget_theme = 0; }

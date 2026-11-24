@@ -119,6 +119,7 @@ pub fn package_imports(file: &mut CodeFile) {
         ("CachedNetworkImageProvider(", "package:cached_network_image/", "import 'package:cached_network_image/cached_network_image.dart';"),
         ("CachedNetworkImage(", "package:cached_network_image/", "import 'package:cached_network_image/cached_network_image.dart';"),
         ("FontAwesomeIcons.", "package:font_awesome_flutter/", "import 'package:font_awesome_flutter/font_awesome_flutter.dart';"),
+        ("SvgPicture.", "package:flutter_svg/", "import 'package:flutter_svg/flutter_svg.dart';"),
     ] {
         if file.text.contains(used) && !file.text.contains(package) {
             file.text = file.text.replacen("import 'package:flutter/material.dart';", &format!("import 'package:flutter/material.dart';\n{imports}"), 1);
@@ -130,6 +131,16 @@ pub fn package_imports(file: &mut CodeFile) {
 /// they need added to its head.
 pub fn helpers(project: &Project, kinds: &HashSet<Kind>, head: &mut String, body: &mut String) {
     let n = &Names::STANDARD;
+    // A DropDown with its DropDown Label Text: the dropdown widget takes the label and its style into its decoration.
+    if roots(project).any(|root| root.any(&|w| w.kind == Kind::DropDown && super::drop_down::writes_label(&w.props))) {
+        for (from, to) in [
+            ("this.menuOffset = Offset.zero, this.textOverflow});", "this.menuOffset = Offset.zero, this.textOverflow, this.labelText, this.labelTextStyle});"),
+            ("  final TextOverflow? textOverflow;\n  final List<T> options;", "  final TextOverflow? textOverflow;\n  final String? labelText;\n  final TextStyle? labelTextStyle;\n  final List<T> options;"),
+            ("        contentPadding: widget.margin,\n", "        contentPadding: widget.margin,\n        labelText: widget.labelText,\n        labelStyle: widget.labelTextStyle,\n"),
+        ] {
+            *body = body.replacen(from, to, 1);
+        }
+    }
     if kinds.contains(&Kind::VideoPlayer) || kinds.contains(&Kind::MediaDisplay) {
         head.push_str("import 'package:video_player/video_player.dart';\nimport 'package:chewie/chewie.dart';\n");
         body.push_str(&n.apply(super::dart_helpers::VIDEO_HELPER));
@@ -179,9 +190,16 @@ pub fn helpers(project: &Project, kinds: &HashSet<Kind>, head: &mut String, body
     }
     // ChatPage and GenUI Chat (FullChat), a ChatPreview's time from a DateTime variable (chatTime), AdBanner
     // (FlutterFlowAdBanner and ffAdMobInitialize): crate::widgets::chat, crate::widgets::embed.
-    if kinds.contains(&Kind::ChatPage) || kinds.contains(&Kind::GenUIChat) {
+    if kinds.contains(&Kind::ChatPage) {
         head.push_str(&n.apply("import '«theme_file»';\n"));
         body.push_str(&n.apply(super::dart_helpers::CHAT_HELPER));
+    }
+    // GenUI Chat and MuxBroadcast: their looks and local behaviour (crate::widgets::genui_chat, mux_panel).
+    if kinds.contains(&Kind::GenUIChat) {
+        body.push_str(&n.apply(super::genui_chat::HELPER));
+    }
+    if kinds.contains(&Kind::MuxBroadcast) {
+        body.push_str(&n.apply(super::mux_panel::HELPER));
     }
     if super::chat::uses_date_time(project) {
         head.push_str("import 'package:intl/intl.dart' show DateFormat;\n");
@@ -551,14 +569,23 @@ class _«swipeable_stack»State extends State<«swipeable_stack»> {
 
   Widget card(int index) => Padding(padding: widget.cardPadding, child: widget.children[index]);
 
+  // The drag the Allowed Swipe Direction lets through: an axis (Horizontal, Vertical), one way (Left, Right, Up, Down)
+  // or any (All).
+  Offset _allowed(Offset o) {
+    final dir = widget.direction;
+    var dx = (dir == 'Vertical' || dir == 'Up' || dir == 'Down') ? 0.0 : o.dx;
+    var dy = (dir == 'Horizontal' || dir == 'Left' || dir == 'Right') ? 0.0 : o.dy;
+    if ((dir == 'Left' && dx > 0) || (dir == 'Right' && dx < 0)) dx = 0;
+    if ((dir == 'Up' && dy > 0) || (dir == 'Down' && dy < 0)) dy = 0;
+    return Offset(dx, dy);
+  }
+
   @override
   Widget build(BuildContext context) {
     final n = widget.children.length;
     if (n == 0 || (!widget.loop && top >= n)) return SizedBox(height: widget.height);
     final remaining = widget.loop ? n : n - top;
     final shown = remaining < widget.displayCount ? remaining : widget.displayCount;
-    final horizontal = widget.direction != 'Vertical';
-    final vertical = widget.direction != 'Horizontal';
     return SizedBox(
       height: widget.height,
       child: Padding(
@@ -574,7 +601,7 @@ class _«swipeable_stack»State extends State<«swipeable_stack»> {
                         child: Transform.scale(scale: math.pow(widget.nextCardScale, k).toDouble(), child: card((top + k) % n)),
                       )
                     : GestureDetector(
-                        onPanUpdate: (d) => setState(() => drag += Offset(horizontal ? d.delta.dx : 0, vertical ? d.delta.dy : 0)),
+                        onPanUpdate: (d) => setState(() => drag = _allowed(drag + d.delta)),
                         onPanEnd: (_) => drag.distance > w * widget.threshold ? _next() : setState(() => drag = Offset.zero),
                         child: Transform.translate(
                           offset: drag,
@@ -631,13 +658,16 @@ class «checkbox_group» extends StatefulWidget {
 class _«checkbox_group»State extends State<«checkbox_group»> {
   late final selected = <String>{...widget.initiallySelected};
 
+  // As wide as its parent, a compact shrink-wrapped Checkbox a row (rows of 32).
   @override
-  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
+  Widget build(BuildContext context) => SizedBox(width: double.infinity, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         for (final o in widget.options)
           Padding(
             padding: widget.itemPadding,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Checkbox(
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 value: selected.contains(o),
                 activeColor: widget.activeColor,
                 checkColor: widget.checkColor,
@@ -653,7 +683,7 @@ class _«checkbox_group»State extends State<«checkbox_group»> {
               Padding(padding: widget.labelPadding, child: Text(o, style: selected.contains(o) || widget.uncheckedTextStyle == null ? widget.textStyle : widget.uncheckedTextStyle)),
             ]),
           ),
-      ]);
+      ]));
 }
 
 class «credit_card_form» extends StatelessWidget {
@@ -1070,7 +1100,7 @@ class _«choice_chips»State extends State<«choice_chips»> {
 }
 
 class «count_controller» extends StatefulWidget {
-  const «count_controller»({super.key, required this.count, required this.updateCount, this.stepSize = 1, this.minimum, this.maximum, this.decrementIcon = Icons.remove_rounded, this.incrementIcon = Icons.add_rounded, this.iconSize = 24, this.decrementColor, this.incrementColor, this.disabledColor, this.textStyle, this.textAlign, this.overflow, this.contentPadding = const EdgeInsets.symmetric(horizontal: 12.0)});
+  const «count_controller»({super.key, required this.count, required this.updateCount, this.stepSize = 1, this.minimum, this.maximum, this.decrementIcon = Icons.remove_rounded, this.incrementIcon = Icons.add_rounded, this.iconSize = 24, this.incrementIconSize, this.decrementColor, this.incrementColor, this.disabledColor, this.textStyle, this.textAlign, this.overflow, this.contentPadding = const EdgeInsets.symmetric(horizontal: 12.0)});
   final int count;
   final void Function(int) updateCount;
   final int stepSize;
@@ -1079,6 +1109,7 @@ class «count_controller» extends StatefulWidget {
   final IconData decrementIcon;
   final IconData incrementIcon;
   final double iconSize;
+  final double? incrementIconSize;
   final Color? decrementColor;
   final Color? incrementColor;
   final Color? disabledColor;
@@ -1102,15 +1133,13 @@ class _«count_controller»State extends State<«count_controller»> {
     widget.updateCount(v);
   }
 
+  // The icons as they are, the count in its padding, spread evenly across the box.
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: widget.contentPadding,
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          IconButton(icon: Icon(widget.decrementIcon, size: widget.iconSize, color: canDecrement ? widget.decrementColor : widget.disabledColor), onPressed: canDecrement ? () => _set(count - widget.stepSize) : null),
-          Text('$count', style: widget.textStyle, textAlign: widget.textAlign, overflow: widget.overflow),
-          IconButton(icon: Icon(widget.incrementIcon, size: widget.iconSize, color: canIncrement ? widget.incrementColor : widget.disabledColor), onPressed: canIncrement ? () => _set(count + widget.stepSize) : null),
-        ]),
-      );
+  Widget build(BuildContext context) => Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+        InkWell(onTap: canDecrement ? () => _set(count - widget.stepSize) : null, child: Icon(widget.decrementIcon, size: widget.iconSize, color: canDecrement ? widget.decrementColor : widget.disabledColor)),
+        Padding(padding: widget.contentPadding, child: Text('$count', style: widget.textStyle, textAlign: widget.textAlign, overflow: widget.overflow)),
+        InkWell(onTap: canIncrement ? () => _set(count + widget.stepSize) : null, child: Icon(widget.incrementIcon, size: widget.incrementIconSize ?? widget.iconSize, color: canIncrement ? widget.incrementColor : widget.disabledColor)),
+      ]);
 }
 
 class «timer» extends StatefulWidget {
@@ -1180,13 +1209,14 @@ class _«timer»State extends State<«timer»> {
   String _text() {
     final s = ms ~/ 1000;
     String two(int v) => v.toString().padLeft(2, '0');
-    switch (widget.format) {
+    final hundredths = widget.format.endsWith('.SS') ? '.${two((ms % 1000) ~/ 10)}' : '';
+    switch (widget.format.replaceAll('.SS', '')) {
       case 'HH:mm:ss':
-        return '${two(s ~/ 3600)}:${two((s ~/ 60) % 60)}:${two(s % 60)}';
+        return '${two(s ~/ 3600)}:${two((s ~/ 60) % 60)}:${two(s % 60)}$hundredths';
       case 'ss':
-        return '$s';
+        return '$s$hundredths';
       default:
-        return '${two(s ~/ 60)}:${two(s % 60)}';
+        return '${two(s ~/ 60)}:${two(s % 60)}$hundredths';
     }
   }
 

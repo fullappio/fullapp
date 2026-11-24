@@ -10,13 +10,12 @@
 //! 1 is written as 1.
 
 use super::panel::{Editor, PanelCtx, Row};
+use super::strip::{Strip, HALF};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
-use crate::app::MUTED;
 use crate::codegen::Gen;
 use crate::dart::Call;
 use crate::model::{Kind, Node, VarType};
-use crate::right::{seg_bar, switch_line, value_box};
-use egui::{vec2, RichText, Ui};
+use egui::Ui;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::StaggeredView,
@@ -45,55 +44,46 @@ static PROPS: [PropSpec; 7] = [
         None, "false: not scrollable (NeverScrollableScrollPhysics); null: true, scrolls vertically"),
 ];
 
-/// The StaggeredView Properties section (right/strips/staggeredview): Cross Axis Count ⚙ | Cross Axis Spacing ⚙,
-/// Main Axis Spacing ⚙ (half the width), Start | End Spacing ⚙, Shrink Wrap, Scrollable.
-static PANEL: [Row; 4] = [
-    Row::Editor(Editor::Custom(count_and_cross_spacing)),
-    Row::Editor(Editor::Custom(main_spacing)),
-    super::grid_view::ends("sv-start", "sv-end"),
-    Row::Editor(Editor::Custom(shrink_wrap_and_scrollable)),
-];
+/// The StaggeredView Properties section (18-staggeredview/02…06): Cross Axis Count ⚙ | Cross Axis Spacing ⚙, Main
+/// Axis Spacing ⚙ (half the width), Start | End Spacing ⚙, Shrink Wrap, Scrollable (Not scrollable | Scroll
+/// vertically); the labels' inks 63, 63, 70 and 33 apart.
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(properties))];
 
-/// Cross Axis Count ⚙ (a number box, rounded, 1 or more) | Cross Axis Spacing ⚙.
-fn count_and_cross_spacing(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let id = ctx.id;
-    let (bindings, binding_choices) = (&mut *ctx.bindings, ctx.choices);
+fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
-    ui.columns(2, |cols| {
-        crate::bindings::row_keyed(&mut cols[0], "Cross Axis Count", id, "cross_axis_count", VarType::Integer, bindings, binding_choices, |ui| {
-            let mut v = p.columns() as f32;
-            if value_box(ui, ("sv-count", id), &mut v) { *p.columns_mut() = (v.round() as i64).max(1) as _; }
-        });
-        crate::bindings::row_keyed(&mut cols[1], "Cross Axis Spacing", id, "cross_axis_spacing", VarType::Double, bindings, binding_choices, |ui| { value_box(ui, ("sv-cross", id), p.spacing_mut()); });
-    });
-}
-
-/// Main Axis Spacing ⚙ in half the width: the cross one while unset, stored once typed.
-fn main_spacing(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let id = ctx.id;
-    let (bindings, binding_choices) = (&mut *ctx.bindings, ctx.choices);
-    let p = &mut *ctx.props;
+    let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, 7.0);
+    // The right half 140 in here (18-staggeredview/03: Cross Axis Spacing at 1442).
+    let right = s.x + 140.0;
+    s.label(ui, s.x, "Cross Axis Count", Some(("cross_axis_count", VarType::Integer)), "");
+    s.label(ui, right, "Cross Axis Spacing", Some(("cross_axis_spacing", VarType::Double)), "");
+    let mut count = p.columns().max(1) as u32;
+    if s.integer(ui, s.x, HALF, Some("cross_axis_count"), "count", &mut count) { *p.columns_mut() = count.max(1) as _; }
+    let mut cross = p.spacing();
+    if s.double(ui, right, HALF, Some("cross_axis_spacing"), "cross", &mut cross) { *p.spacing_mut() = cross.max(0.0); }
+    s.ink += 63.0;
+    s.label(ui, s.x, "Main Axis Spacing", Some(("main_axis_spacing", VarType::Double)), "");
+    // The cross spacing while unset, stored once typed.
     let mut main = p.form().main_spacing.unwrap_or(p.spacing());
-    let mut changed = false;
-    ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| {
-        crate::bindings::row_keyed(ui, "Main Axis Spacing", id, "main_axis_spacing", VarType::Double, bindings, binding_choices, |ui| {
-            changed = value_box(ui, ("sv-main", id), &mut main);
-        });
-    });
-    if changed { p.form_mut().main_spacing = Some(main); }
-}
-
-/// Shrink Wrap (off unless set) and Scrollable (Not scrollable | Scroll vertically, on unless set): spec entries,
-/// written only when changed.
-fn shrink_wrap_and_scrollable(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (id, p) = (ctx.id, &mut *ctx.props);
+    if s.double(ui, s.x, HALF, Some("main_axis_spacing"), "main", &mut main) { p.form_mut().main_spacing = Some(main.max(0.0)); }
+    s.ink += 63.0;
+    // End Spacing the usual 144 in.
+    let end = s.right();
+    s.label(ui, s.x, "Start Spacing", Some(("start_spacing", VarType::Double)), crate::column_props::START_TIP);
+    s.label(ui, end, "End Spacing", Some(("end_spacing", VarType::Double)), crate::column_props::END_TIP);
+    let lv = p.list_view_mut();
+    s.optional(ui, s.x, HALF, Some("start_spacing"), "start", "", &mut lv.start_spacing);
+    s.optional(ui, end, HALF, Some("end_spacing"), "end", "", &mut lv.end_spacing);
+    s.ink += 70.0;
     let mut shrink = p.spec.get("shrink_wrap").map(|v| v == "true").unwrap_or(false);
-    if switch_line(ui, "Shrink Wrap", false, &mut shrink).changed() { p.spec.insert("shrink_wrap".into(), shrink.to_string()); }
-    ui.label(RichText::new("Scrollable").color(MUTED).size(12.5));
+    if s.switch(ui, "Shrink Wrap", None, "", &mut shrink) { p.spec.insert("shrink_wrap".into(), shrink.to_string()); }
+    s.ink += 33.0;
+    s.label(ui, s.x, "Scrollable", None, "");
     let scroll = p.spec.get("scrollable").map(|v| v != "false").unwrap_or(true);
-    if let Some(i) = seg_bar(ui, ("sv-scroll", id), &[('\u{e1b7}', "Not scrollable"), ('\u{e1c7}', "Scroll vertically")], usize::from(scroll)) {
+    let bar = egui::Rect::from_min_size(egui::pos2(s.x, s.ink + 23.0), egui::vec2(s.w, 32.0));
+    if let Some(i) = super::strip::icon_bar(ui, egui::Id::new(("sv-scroll", s.node)), bar, &['\u{e175}', '\u{e1c7}'], &["Not scrollable", "Scroll vertically"], usize::from(scroll), false) {
         p.spec.insert("scrollable".into(), (i == 1).to_string());
     }
+    s.finish(ui, 63.0);
 }
 
 /// `Builder(builder: (context) {`, `final children =` its children (or the generated list) `;`, then `return

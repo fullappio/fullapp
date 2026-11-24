@@ -1,0 +1,6 @@
+[
+{"capture": "27-icon/01-ajout", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "page_title_color": "Primary Text", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": "Icon"}},
+{"capture": "27-icon/02-panneau-defile", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "page_title_color": "Primary Text", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": "Icon"}, "steps": [{"scroll": -400, "at": [1440, 600]}, {"hover_at": [1100, 500]}]},
+{"capture": "27-icon/03-panneau-bas", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "page_title_color": "Primary Text", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": "Icon"}, "steps": [{"scroll": -3000, "at": [1440, 600]}, {"hover_at": [1100, 500]}]},
+{"capture": "27-icon/04-choix-icone", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "page_title_color": "Primary Text", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": "Icon"}, "steps": [{"scroll": -3000, "at": [1440, 600]}, {"click": "x>1290:Arrow Back"}, {"hover_at": [1153, 808]}]}
+]

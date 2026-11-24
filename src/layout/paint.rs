@@ -1020,6 +1020,8 @@ pub fn placed(cx: &BuildCx, origin: egui::Pos2, s: f32, base_depth: usize) -> Ve
         .filter_map(|n| {
             let rect = screen_rect(cx, n.placed, &to_screen);
             if !finite(&rect) { return None; }
+            // An Expandable's hidden view is laid out but not seen: it can't be hovered, picked nor dropped on.
+            if cx.tree.faded_out(n.placed) { return None; }
             let parts = n.parts.iter().map(|b| screen_rect(cx, *b, &to_screen)).map(|r| if finite(&r) { r } else { egui::Rect::from_min_size(rect.min, egui::Vec2::ZERO) }).collect();
             let (extent, horizontal) = scroll_of(cx, n.id, n.own);
             Some(Placed {
