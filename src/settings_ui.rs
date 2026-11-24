@@ -509,7 +509,7 @@ pub fn font_box(ui: &mut Ui, width: f32, name: &str) -> egui::Response {
     ui.painter().rect(rect, 6, if response.hovered() { PANEL2 } else { Color32::TRANSPARENT }, Stroke::new(1.0, crate::setup_kit::FIELD_EDGE), egui::StrokeKind::Inside);
     let variant = if name.eq_ignore_ascii_case("Inter Tight") { crate::render::inter_tight_family() } else { egui::FontFamily::Proportional };
     ui.painter().text(rect.left_center() + vec2(7.0, 0.0), egui::Align2::LEFT_CENTER, name, FontId::new(13.0, variant), TEXT);
-    ui.painter().text(rect.right_center() - vec2(16.0, 0.0), egui::Align2::CENTER_CENTER, LUCIDE_CHEVRON_DOWN.to_string(), crate::setup_kit::lucide(12.0), MUTED);
+    ui.painter().text(rect.right_center() - vec2(16.0, 0.0), egui::Align2::CENTER_CENTER, LUCIDE_CHEVRON_DOWN.to_string(), crate::setup_kit::lucide(14.0), MUTED);
     response
 }
 
