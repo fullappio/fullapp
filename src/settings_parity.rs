@@ -50,7 +50,8 @@ pub struct State {
     /// The states file it comes from, without `.json` (`explorer-01-pages`): `--only` matches it too.
     pub file: String,
     pub section: String,
-    /// The editor's left panel the state opens instead of a settings page: `"explorer"` (File Explorer & Widget Tree).
+    /// The editor's left panel the state opens instead of a settings page: `"explorer"` (File Explorer & Widget Tree),
+    /// `"theme"` (Theme).
     pub panel: Option<String>,
     pub settings: Vec<(String, String)>,
     pub project: serde_json::Map<String, Value>,
@@ -78,6 +79,8 @@ pub enum Step {
     ScrollAt { dy: f32, at: Pos2 },
     Click { target: Target, count: u8, secondary: bool },
     Hover(Target),
+    /// `{"hover": "text", "frames": 20}`: the pointer rests `frames` frames, before egui shows a tooltip (half a second).
+    HoverFor(Target, u32),
     Type(String),
     Key { key: egui::Key, modifiers: Modifiers, times: u32 },
     Wait(u32),
@@ -136,7 +139,12 @@ pub fn parse_step(v: &Value) -> Result<Step, String> {
         if let Some(target) = target(o, key) { return Ok(Step::Click { target, count, secondary }); }
     }
     for key in ["hover", "hover_at"] {
-        if let Some(target) = target(o, key) { return Ok(Step::Hover(target)); }
+        if let Some(target) = target(o, key) {
+            return Ok(match o.get("frames").and_then(Value::as_u64) {
+                Some(frames) => Step::HoverFor(target, frames.min(600) as u32),
+                None => Step::Hover(target),
+            });
+        }
     }
     if let Some(s) = o.get("type") { return Ok(Step::Type(text(s))); }
     if let Some(k) = o.get("key").and_then(Value::as_str) {
@@ -181,7 +189,7 @@ pub fn load(folder: &Path) -> Result<Vec<State>, String> {
             let mut state = parse_state(s).map_err(|e| format!("{}: {e}", file.display()))?;
             state.file = stem.clone();
             if let Some(panel) = &state.panel {
-                if panel != "explorer" { return Err(format!("{}: {}: unknown panel {panel:?}", file.display(), state.capture)); }
+                if !matches!(panel.as_str(), "explorer" | "theme") { return Err(format!("{}: {}: unknown panel {panel:?}", file.display(), state.capture)); }
             }
             if let Some(tab) = &state.tab {
                 if right_tab(tab).is_none() { return Err(format!("{}: {}: unknown tab {tab:?}", file.display(), state.capture)); }
@@ -355,6 +363,12 @@ impl Player<'_> {
                 // Tooltips wait for a still pointer (egui: half a second); the original's stayed until it moved.
                 self.idle(70)
             }
+            Step::HoverFor(target, frames) => {
+                let pos = self.resolve(target)?;
+                self.pointer = Some(pos);
+                self.run(vec![Event::PointerMoved(pos)])?;
+                self.idle(*frames)
+            }
             Step::Type(s) => {
                 for c in s.chars() { self.run(vec![Event::Text(c.to_string())])?; }
                 self.idle(6)
@@ -454,7 +468,10 @@ fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
         app.projects.push(crate::app::ProjectEntry { path, project });
     }
     app.view = View::Editor;
-    if state.panel.is_some() {
+    if state.panel.as_deref() == Some("theme") {
+        // The Theme panel (the left rail's palette icon): the project's own theme, as the original opened it.
+        app.left = LeftTab::Theme;
+    } else if state.panel.is_some() {
         // The File Explorer & Widget Tree, on the page the state opens (else the entry page) and its folders folded or
         // not as the original's.
         app.left = LeftTab::Pages;
@@ -1237,5 +1254,62 @@ mod common_props_tests {
         player.play(&parse_step(&serde_json::json!({"type": "myKey"})).unwrap()).unwrap();
         player.idle(4).unwrap();
         assert_eq!(column(&player).inspector.testing_key, "myKey");
+    }
+}
+
+
+#[cfg(test)]
+mod theme_tests {
+    //! The Theme panel (section « Theme »), driven as its parity states drive it (15-theme).
+    use super::*;
+
+    fn play(capture: &str) -> (Player<'static>, PathBuf) {
+        let states = load(&states_folder()).unwrap();
+        let state: &'static State = Box::leak(Box::new(states.into_iter().find(|s| s.capture == capture).expect(capture)));
+        let dir = std::env::temp_dir().join("fullapp-theme-tests");
+        let mut player = start(state, &dir).unwrap();
+        for step in &state.steps { player.play(step).unwrap(); }
+        player.idle(4).unwrap();
+        (player, dir)
+    }
+
+    #[test]
+    fn the_start_menu_lists_the_three_sources() {
+        let (player, dir) = play("15-theme/01-start-from-b-after");
+        let shown: Vec<String> = texts(player.shapes()).into_iter().map(|(_, t)| t).collect();
+        for label in ["Explore theme presets", "Import from Coolors", "Extract from image"] {
+            assert!(shown.iter().any(|t| t == label), "{label} missing: {shown:?}");
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_plus_adds_the_originals_custom_colour() {
+        let (player, dir) = play("15-theme/02-colors-plus-b-after");
+        let color = player.app.project.theme.colors.last().unwrap();
+        assert_eq!(color.name, "Custom Color 1");
+        assert_eq!(color.light, [0x85, 0x2C, 0xB0, 0xFF]);
+        assert_eq!(player.app.project.theme.colors.len(), 17);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn undo_removes_the_added_colour_and_its_row() {
+        let (player, dir) = play("15-theme/05-history-after-undo");
+        assert_eq!(player.app.project.theme.colors.len(), 16);
+        assert!(player.app.project.theme.colors.iter().all(|c| c.name != "Custom Color 1"));
+        let shown: Vec<String> = texts(player.shapes()).into_iter().map(|(_, t)| t).collect();
+        assert!(!shown.iter().any(|t| t == "Custom Color 1"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn every_theme_state_renders() {
+        let states = load(&states_folder()).unwrap();
+        let dir = std::env::temp_dir().join("fullapp-theme-render-tests");
+        for state in states.iter().filter(|s| s.capture.starts_with("15-theme/")) {
+            render(state, &dir).unwrap_or_else(|e| panic!("{}: {e}", state.capture));
+        }
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

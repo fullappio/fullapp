@@ -434,7 +434,9 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
         palette(app, ui);
         return;
     }
-    egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
+    // The Theme panel's card: its texts start 12 points in and 20 under the card's edge (captures 15-theme).
+    let margin = if app.left == LeftTab::Theme { egui::Margin { left: 12, right: 12, top: 20, bottom: 10 } } else { egui::Margin::same(10) };
+    egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(margin).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.set_min_height(ui.available_height());
         match app.left {
