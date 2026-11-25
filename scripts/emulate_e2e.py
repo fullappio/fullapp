@@ -62,9 +62,19 @@ def github():
     _, repo = request("GET", GITHUB + "/repos/fullapp-test/fullapp-test", headers=h)
     assert repo["full_name"] == "fullapp-test/fullapp-test", repo
     content = base64.b64encode(b"FullApp emulate end-to-end\n").decode()
-    request("PUT", GITHUB + "/repos/fullapp-test/fullapp-test/contents/e2e/hello.txt",
-            {"message": "FullApp emulate end-to-end", "content": content}, h)
-    _, got = request("GET", GITHUB + "/repos/fullapp-test/fullapp-test/contents/e2e/hello.txt", headers=h)
+    path = GITHUB + "/repos/fullapp-test/fullapp-test/contents/e2e/hello.txt"
+    sha = None
+    try:
+        _, existing = request("GET", path, headers=h)
+        sha = existing.get("sha")
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            raise
+    payload = {"message": "FullApp emulate end-to-end", "content": content}
+    if sha:
+        payload["sha"] = sha
+    request("PUT", path, payload, h)
+    _, got = request("GET", path, headers=h)
     assert got.get("content", "").replace("\n", "") == content, got
 
 
