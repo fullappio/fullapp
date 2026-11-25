@@ -2199,7 +2199,11 @@ impl FlowApp {
                 self.code_file = 0;
                 ui.close();
             }
-            ui.add_enabled(false, egui::Button::new("Connect GitHub Repo"));
+            if ui.button("Connect GitHub Repo").clicked() {
+                self.left = LeftTab::Settings;
+                self.schema.settings_sel = crate::settings::SECTIONS.iter().position(|s| s.name == "GitHub").unwrap_or(0);
+                ui.close();
+            }
             if ui.button("Download Code").clicked() {
                 self.download_code();
                 ui.close();

@@ -94,7 +94,7 @@ pub fn flag(p: &crate::model::Project, field: &str, default: bool) -> bool { get
 pub(crate) fn put(p: &mut crate::model::Project, field: &str, value: impl Into<String>) { let k = key(p, field); p.settings.insert(k, value.into()); }
 
 /// Web is on in Platforms (`platform.web`, on in a new project; the test project has it off, as mytesta).
-pub fn web_enabled(p: &crate::model::Project) -> bool { crate::settings::get(p, "platform.web", "true") == "true" }
+pub fn web_enabled(p: &crate::model::Project) -> bool { crate::settings::get(p, "platform.web", "false") == "true" }
 
 /// The site's sub-domain: the one set, else the project's name in lower case with dashes (« My Shop » → my-shop).
 pub fn subdomain(p: &crate::model::Project) -> String {
@@ -761,6 +761,13 @@ fn wrap_at(ui: &Ui, s: &str, width: f32) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn web_is_off_by_default() {
+        let p = crate::model::Project::blank("Blank");
+        assert!(!web_enabled(&p));
+        assert_eq!(crate::settings::get(&p, "platform.web", "false"), "false");
+    }
 
     #[test]
     fn validations() {

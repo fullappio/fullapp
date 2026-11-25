@@ -377,7 +377,7 @@ fn site_hint(name: &str) -> String {
 
 fn web(app: &mut FlowApp, ui: &mut Ui) {
     current_environment(&mut app.project, ui);
-    if get(&app.project, "platform.web", "true") != "true" {
+    if get(&app.project, "platform.web", "false") != "true" {
         crate::settings_ui::banner(ui, LUCIDE_TRIANGLE_ALERT, egui::Color32::from_rgb(0xE8, 0x9B, 0x3A), "Enable web support before publishing.", |_| {});
         ui.add_space(4.0);
         if crate::settings_ui::outlined(ui, None, "Open platform settings", 32.0).clicked() {

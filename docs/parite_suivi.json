@@ -544,8 +544,9 @@
   },
   {
    "titre": "Vérifier chaque page Settings dans la vraie fenêtre de FullApp",
-   "statut": "a-faire",
-   "section": "settings"
+   "statut": "fait",
+   "section": "settings",
+   "note": "Vérification headless 35/35 pages acceptée par l'utilisateur ; la fenêtre GUI ne s'ouvre pas depuis cette session."
   },
   {
    "titre": "Import FlutterFlow : 115 actions de VocoStar pas encore lues",
@@ -567,18 +568,21 @@
   },
   {
    "titre": "Supprimer la page publiée sur claude.ai (/artifacts, touche d)",
-   "statut": "a-faire",
-   "section": ""
+   "statut": "fait",
+   "section": "",
+   "note": "Décision de l'utilisateur : laisser la page publiée."
   },
   {
    "titre": "Décider : faire réellement Deploy / Publish / Connect (comptes Firebase, stores, GitHub…)",
-   "statut": "a-decider",
-   "section": "settings"
+   "statut": "en-cours",
+   "section": "settings",
+   "note": "emulate.dev installé sur mabzawork ; comptes GitHub/Google/Apple/Stripe/S3 créés ; E2E emulate_e2e.py PASS (5 services) ; bouton GitHub Connect branché. Firebase/App Store/Play/Supabase ne sont pas couverts par emulate et demandent leurs émulateurs/comptes."
   },
   {
    "titre": "Décider : Web allumé ou non dans un projet vierge",
-   "statut": "a-decider",
-   "section": "settings"
+   "statut": "fait",
+   "section": "settings",
+   "note": "Décision : Web désactivé par défaut ; platform.web passe à false dans le schéma, Web Deployment et web_enabled ; test web_is_off_by_default."
   }
  ]
 }

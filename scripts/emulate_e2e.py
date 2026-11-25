@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""End-to-end checks against the local emulate services (https://emulate.dev).
+
+    FULLAPP_EMULATE=http://mabzawork:4000 python3 scripts/emulate_e2e.py
+
+The services listen on consecutive ports from the base port (4000):
+GitHub 4001, Google 4002, Apple 4004, AWS 4007, Stripe 4009.
+The seed (emulate/fullapp.yaml on mabzawork) creates the GitHub account
+`fullapp-test` and its repository, the Google/Apple users and the Stripe
+customer. No real account, network or API key is used.
+"""
+import base64
+import json
+import os
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+BASE = os.environ.get("FULLAPP_EMULATE", "http://mabzawork:4000").rstrip("/")
+HOST = BASE.rsplit(":", 1)[0]
+GITHUB = HOST + ":4001"
+GOOGLE = HOST + ":4002"
+APPLE = HOST + ":4004"
+AWS = HOST + ":4007"
+STRIPE = HOST + ":4009"
+TOKEN = os.environ.get("FULLAPP_GITHUB_TOKEN", "test_token_fullapp")
+
+
+def request(method, url, data=None, headers=None, timeout=10):
+    body = None
+    h = dict(headers or {})
+    if data is not None:
+        if isinstance(data, dict):
+            body = json.dumps(data).encode()
+            h.setdefault("Content-Type", "application/json")
+        elif isinstance(data, str):
+            body = data.encode()
+        else:
+            body = data
+    req = urllib.request.Request(url, data=body, headers=h, method=method)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        raw = r.read()
+        ctype = r.headers.get("Content-Type", "")
+        return r.status, (json.loads(raw) if "json" in ctype and raw else raw)
+
+
+def check(name, fn):
+    try:
+        fn()
+    except Exception as e:  # noqa: BLE001 - the report wants the failing service
+        print(f"FAIL {name}: {e}")
+        return False
+    print(f"PASS {name}")
+    return True
+
+
+def github():
+    h = {"Authorization": f"Bearer {TOKEN}", "Accept": "application/vnd.github+json"}
+    _, user = request("GET", GITHUB + "/user", headers=h)
+    assert user["login"] == "fullapp-test", user
+    _, repo = request("GET", GITHUB + "/repos/fullapp-test/fullapp-test", headers=h)
+    assert repo["full_name"] == "fullapp-test/fullapp-test", repo
+    content = base64.b64encode(b"FullApp emulate end-to-end\n").decode()
+    request("PUT", GITHUB + "/repos/fullapp-test/fullapp-test/contents/e2e/hello.txt",
+            {"message": "FullApp emulate end-to-end", "content": content}, h)
+    _, got = request("GET", GITHUB + "/repos/fullapp-test/fullapp-test/contents/e2e/hello.txt", headers=h)
+    assert got.get("content", "").replace("\n", "") == content, got
+
+
+def stripe():
+    auth = "Basic " + base64.b64encode(b"sk_test_fullapp:").decode()
+    h = {"Authorization": auth, "Content-Type": "application/x-www-form-urlencoded"}
+    form = urllib.parse.urlencode({"email": "fullapp-e2e@example.com", "name": "FullApp E2E"})
+    _, customer = request("POST", STRIPE + "/v1/customers", form, h)
+    assert customer["email"] == "fullapp-e2e@example.com", customer
+    form = urllib.parse.urlencode({"amount": "2000", "currency": "usd", "customer": customer["id"]})
+    _, intent = request("POST", STRIPE + "/v1/payment_intents", form, h)
+    assert intent["amount"] == 2000 and intent["currency"] == "usd", intent
+    _, again = request("GET", STRIPE + "/v1/payment_intents/" + intent["id"], headers=h)
+    assert again["id"] == intent["id"], again
+
+
+def google():
+    _, d = request("GET", GOOGLE + "/.well-known/openid-configuration")
+    assert "accounts.google.com" in d["issuer"] or "4002" in d["issuer"], d
+    assert d["authorization_endpoint"].endswith("/o/oauth2/v2/auth"), d
+    _, jwks = request("GET", GOOGLE + "/oauth2/v3/certs")
+    assert jwks.get("keys"), jwks
+
+
+def apple():
+    _, d = request("GET", APPLE + "/.well-known/openid-configuration")
+    assert "4004" in d["issuer"], d
+    _, jwks = request("GET", APPLE + "/auth/keys")
+    assert jwks.get("keys"), jwks
+
+
+def aws():
+    status, body = request("GET", AWS + "/fullapp-e2e")
+    assert status == 200, (status, body[:80])
+    request("PUT", AWS + "/fullapp-e2e/e2e.txt", b"FullApp emulate end-to-end\n")
+    status, body = request("GET", AWS + "/fullapp-e2e/e2e.txt")
+    assert status == 200 and b"FullApp emulate" in body, (status, body[:80])
+
+
+def main():
+    print(f"emulate: {HOST}")
+    results = [
+        check("GitHub", github),
+        check("Stripe", stripe),
+        check("Google OIDC", google),
+        check("Apple Sign In OIDC", apple),
+        check("AWS S3", aws),
+    ]
+    if not all(results):
+        sys.exit(1)
+    print("All emulate end-to-end checks passed.")
+
+
+if __name__ == "__main__":
+    main()

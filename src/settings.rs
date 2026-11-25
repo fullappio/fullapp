@@ -102,7 +102,7 @@ pub fn warnings(p: &Project, section: &str) -> Vec<&'static str> {
             }
             w.push("Your Firebase project must be on the Blaze plan in order to successfully deploy.");
         }
-        "Web Deployment" if get(p, "platform.web", "true") != "true" => w.push("You must enable the web platform in settings\nin order to publish to the web."),
+        "Web Deployment" if get(p, "platform.web", "false") != "true" => w.push("You must enable the web platform in settings\nin order to publish to the web."),
         // Original App.framework message data 0x3d7af40 states both requirements.
         "Custom Domain" if crate::schema::env_name(&p.current_env) != "Production"
             || get(p, "collab.current_branch", "main") != "main" => {
@@ -295,7 +295,7 @@ pub const SECTIONS: &[Section] = &[
         fields: &[
             f("platform.android", "Android", F::Bool, "true", ""),
             f("platform.ios", "iOS", F::Bool, "true", ""),
-            f("platform.web", "Web", F::Bool, "true", "Web (enables deep linking)"),
+            f("platform.web", "Web", F::Bool, "false", "Web (enables deep linking)"),
             f("platform.macos", "macOS (alpha)", F::Bool, "false", ""),
             f("platform.windows", "Windows (alpha)", F::Bool, "false", ""),
             f("platform.linux", "Linux", F::Bool, "false", ""),

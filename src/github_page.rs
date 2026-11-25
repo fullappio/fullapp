@@ -23,6 +23,21 @@ pub fn valid_repository(url: &str) -> bool {
     parts.len() == 2 && ok(parts[0]) && ok(parts[1].trim_end_matches(".git"))
 }
 
+
+/// When `FULLAPP_EMULATE` is set (http://mabzawork:4000), check the repository against the local GitHub emulator
+/// (https://emulate.dev) instead of only saving the URL. The token is the one seeded there for `fullapp-test`.
+fn emulated_repository(url: &str) -> Result<(), String> {
+    let Ok(base) = std::env::var("FULLAPP_EMULATE") else { return Ok(()) };
+    let base = base.trim_end_matches('/');
+    let host = base.rsplit_once(':').map(|(h, _)| h).unwrap_or(base);
+    let path = url.trim().trim_end_matches(".git").strip_prefix("https://github.com/").ok_or("not a GitHub URL")?;
+    let api = format!("{host}:4001/repos/{path}");
+    let token = std::env::var("FULLAPP_GITHUB_TOKEN").unwrap_or_else(|_| "test_token_fullapp".into());
+    let auth = format!("Authorization: Bearer {token}");
+    let out = std::process::Command::new("curl").args(["-fsS", "-H", &auth, &api]).output().map_err(|e| e.to_string())?;
+    if out.status.success() { Ok(()) } else { Err(String::from_utf8_lossy(&out.stderr).trim().to_string()) }
+}
+
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     kit::page(ui, "github-scroll", |ui, _card, x| {
         let o = ui.cursor().top() - 48.5;
@@ -45,8 +60,13 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             let valid = valid_repository(&value);
             let b = Rect::from_min_max(pos2(right - 129.0, top + 77.0), pos2(right - 24.0, top + 108.5));
             if kit::accent_button(ui, b, '\u{e103}', "Connect", Id::new("github-connect"), valid, body(BODY)).clicked() {
-                kit::set(p, "github.repo", value.trim().to_string());
-                crate::setup_kit::show_toast(ui.ctx(), "Repository connected. Push the downloaded code to it with git.");
+                match emulated_repository(&value) {
+                    Ok(()) => {
+                        kit::set(p, "github.repo", value.trim().to_string());
+                        crate::setup_kit::show_toast(ui.ctx(), "Repository connected (emulate). Push the downloaded code to it with git.");
+                    }
+                    Err(error) => crate::setup_kit::show_toast(ui.ctx(), &format!("GitHub emulator: {error}")),
+                }
             }
             if !value.trim().is_empty() && !valid {
                 text(ui, pos2(x + 24.0, top + 126.5), Align2::LEFT_CENTER, INVALID, body(NOTE), ERROR_TEXT);
@@ -73,6 +93,14 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Run with FULLAPP_EMULATE=http://mabzawork:4000 to exercise the local emulator:
+    /// `FULLAPP_EMULATE=... cargo test github_page::tests::the_emulated_repository_is_reachable`.
+    #[test]
+    fn the_emulated_repository_is_reachable() {
+        if std::env::var("FULLAPP_EMULATE").is_err() { return; }
+        assert!(emulated_repository("https://github.com/fullapp-test/fullapp-test").is_ok());
+    }
 
     #[test]
     fn the_url_is_checked_as_the_original() {
