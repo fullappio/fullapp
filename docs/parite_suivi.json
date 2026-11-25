@@ -517,6 +517,12 @@
    "resultat": "1 718 réussis, 0 échec, 42 ignorés (Mac, main 5eb0790e)",
    "ok": true,
    "version": "5eb0790"
+  },
+  {
+   "quoi": "Export T5 (25/11, Web off)",
+   "resultat": "T5 OK : code généré et résultats identiques à la référence ; 8 projets, 0 erreur (tasks nettoyé) ; aucun compte en hausse",
+   "ok": true,
+   "version": "72c25fd"
   }
  ],
  "reste": [
