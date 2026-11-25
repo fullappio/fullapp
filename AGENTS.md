@@ -20,3 +20,199 @@ Budgets (au-delà, faire le ménage avant de continuer) :
   principal (`cp -Rc`, sans coût disque) ; sous Linux, compilez à neuf (la copie prendrait toute la place).
 - Les compilations lourdes et les agents tournent sur mabzawork (`/home/mabza/.t3/projects/uncode/app`, distant git
   `mabzawork`) ; le Mac mini sert à voir le résultat.
+
+## Émulateurs locaux (développement et E2E)
+
+Les services externes branchables de FullApp (GitHub, Google, Apple, Stripe, AWS, Firebase, Supabase, App Store Connect,
+Google Play) sont émulés localement : **aucun compte réel, aucune clé réelle, aucune publication réelle** pendant le
+développement. Les émulateurs tournent sur **mabzawork** ; le Mac les joint par le réseau, sauf Supabase (loopback,
+voir plus bas). Le détail de la dernière campagne et les résultats sont dans
+[`docs/mesures/emulate-e2e-20261125.md`](docs/mesures/emulate-e2e-20261125.md).
+
+### Ports, services et comptes
+
+| Service | Port | Émulateur | Compte / clé de test |
+|---|---:|---|---|
+| GitHub | 4001 | emulate.dev | `fullapp-test/fullapp-test`, jeton `test_token_fullapp` |
+| Google (OAuth/Workspace) | 4002 | emulate.dev | `fullapp@example.com`, client `example-client-id.apps.googleusercontent.com` |
+| Apple Sign In | 4004 | emulate.dev | `fullapp@icloud.com`, client `com.example.app` |
+| AWS (S3) | 4007 | emulate.dev | bucket `fullapp-e2e`, région `us-east-1` |
+| Stripe | 4009 | emulate.dev | clients `test@example.com` et `fullapp@example.com` (le test crée `fullapp-e2e@example.com`) ; toute clé `sk_test_…` est acceptée |
+| Firebase Auth | 9099 | Firebase Emulator Suite | `fullapp@example.com` / `test1234`, projet `demo-fullapp` |
+| Firestore | 8080 | Firebase Emulator Suite | document `e2e/fullapp` dans `demo-fullapp` |
+| Supabase GoTrue + PostgREST | 4200 | `@pleaseai/emulate` | `fullapp@example.com` / `test1234`, `supabase_anon_key_example`, table `todos` |
+| App Store Connect | 4300 | `@emulates/app-store-connect` | clé `mock-key`, issuer `mock-issuer`, rôle `ADMIN` (JWT ES256 généré par le test) |
+| Google Play Developer | 4600 | WireMock (spec Android Publisher) | package `com.fullapp.test`, édition `fullapp-e2e-edit` |
+
+Les autres services d’emulate.dev restent disponibles sur les ports voisins : Vercel 4000, Slack 4003, Microsoft 4005,
+Okta 4006, Resend 4008, MongoDB Atlas 4010, Clerk 4011, Linear 4012, Twilio 4013, AI 4014. Le Hub Firebase occupe
+4400 et 4500 ; WireMock est donc sur 4600.
+
+Comptes par défaut également présents : GitHub `octocat/hello-world` (`test_token_admin` = admin, `test_token_user1` =
+octocat), Google `testuser@example.com`, Stripe `test@example.com`, Supabase `todos` (ligne 1), Firebase
+`fullapp@example.com`. Les seeds sont versionnés :
+
+- [`scripts/emulate.fullapp.yaml`](scripts/emulate.fullapp.yaml) — comptes emulate.dev ;
+- [`scripts/supabase.emulate.yaml`](scripts/supabase.emulate.yaml) — Supabase ;
+- [`scripts/wiremock/`](scripts/wiremock/) — mappings Android Publisher.
+
+### Installation (mabzawork, une fois)
+
+Node **24** est requis par emulate (`registerHooks`) ; Java **21** est requis par Firestore.
+
+```sh
+# Node 24 local
+mkdir -p ~/tools
+curl -fsSL https://nodejs.org/dist/v24.22.3/node-v24.22.3-linux-x64.tar.xz -o /tmp/node24.tar.xz
+tar -xJf /tmp/node24.tar.xz -C ~/tools
+export PATH=$HOME/tools/node-v24.22.3-linux-x64/bin:$PATH
+
+REPO=/home/mabza/.t3/projects/uncode/app
+
+# emulate.dev
+mkdir -p ~/tools/emulate && cd ~/tools/emulate
+npm init -y && npm install emulate
+cp "$REPO/scripts/emulate.fullapp.yaml" fullapp.yaml
+
+# Firebase Emulator Suite + JDK 21
+mkdir -p ~/tools/firebase && cd ~/tools/firebase
+npm init -y && npm install firebase-tools
+mkdir -p ~/tools/jdk21
+curl -fsSL "https://api.adoptium.net/v3/binary/latest/21/ga/linux/x64/jdk/hotspot/normal/eclipse" -o /tmp/jdk21.tar.gz
+tar -xzf /tmp/jdk21.tar.gz -C ~/tools/jdk21 --strip-components=1
+cat > firebase.json <<'JSON'
+{"emulators":{"auth":{"host":"0.0.0.0","port":9099},"firestore":{"host":"0.0.0.0","port":8080},"ui":{"enabled":false}},"firestore":{"rules":"firestore.rules"}}
+JSON
+cat > firestore.rules <<'RULES'
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} { allow read, write: if true; }
+  }
+}
+RULES
+
+# Supabase (pleaseai/emulate)
+mkdir -p ~/tools/pleaseai && cd ~/tools/pleaseai
+npm init -y && npm install @pleaseai/emulate
+cp "$REPO/scripts/supabase.emulate.yaml" supabase.config.yaml
+
+# App Store Connect
+mkdir -p ~/tools/appstore && cd ~/tools/appstore
+npm init -y && npm install @emulates/app-store-connect jose
+
+# WireMock pour Play
+mkdir -p ~/tools/wiremock/mappings
+cd ~/tools/wiremock
+curl -fsSL https://repo1.maven.org/maven2/org/wiremock/wiremock-standalone/3.13.2/wiremock-standalone-3.13.2.jar -o wiremock-standalone-3.13.2.jar
+cp "$REPO"/scripts/wiremock/*.json mappings/
+```
+
+### Démarrage
+
+Chaque émulateur est indépendant ; les ports doivent être libres. Lancés au premier plan, ils s’arrêtent avec `Ctrl-C`.
+Sinon `ss -ltnp | grep ':4001'` donne le PID à arrêter (`kill <pid>`). Éviter `pkill -f emulate` depuis un shell dont
+la ligne de commande contient « emulate ».
+
+```sh
+# emulate.dev (GitHub, Google, Apple, AWS, Stripe, …)
+cd ~/tools/emulate
+export PATH=$HOME/tools/node-v24.22.3-linux-x64/bin:$PATH
+npx emulate start --host 0.0.0.0 --port 4000 --seed /home/mabza/tools/emulate/fullapp.yaml
+
+# Firebase Auth + Firestore
+cd ~/tools/firebase
+export PATH=$HOME/tools/node-v24.22.3-linux-x64/bin:$HOME/tools/jdk21/bin:$PATH
+./node_modules/.bin/firebase emulators:start --only auth,firestore --project demo-fullapp
+
+# Supabase (loopback 127.0.0.1 uniquement)
+cd ~/tools/pleaseai
+export PATH=$HOME/tools/node-v24.22.3-linux-x64/bin:$PATH
+npx emulate start --service supabase --port 4200 --seed /home/mabza/tools/pleaseai/supabase.config.yaml
+
+# Google Play Developer (mock WireMock)
+cd ~/tools/wiremock
+export PATH=$HOME/tools/jdk21/bin:$PATH
+java -jar wiremock-standalone-3.13.2.jar --port 4600 --bind-address 0.0.0.0 --root-dir /home/mabza/tools/wiremock
+```
+
+App Store Connect n’a pas besoin d’un serveur permanent : le test démarre le serveur sur 4300 (loopback, donc à lancer
+sur mabzawork), vérifie le JWT ES256, crée un beta tester et s’arrête (`scripts/appstore_connect_e2e.mjs`).
+
+### Tests E2E
+
+```sh
+# sur mabzawork : Supabase écoute en loopback
+cd /home/mabza/.t3/projects/uncode/app
+FULLAPP_EMULATE=http://127.0.0.1:4000 python3 scripts/emulate_e2e.py
+
+# App Store Connect (JWT ES256 + beta tester)
+APPSTORE_DIR=/home/mabza/tools/appstore node scripts/appstore_connect_e2e.mjs
+
+# le bouton Settings › GitHub Connect de l’app (Mac)
+FULLAPP_EMULATE=http://mabzawork:4000 cargo test github_page::tests::the_emulated_repository_is_reachable
+```
+
+Résultat attendu de `emulate_e2e.py` : `PASS GitHub`, `PASS Stripe`, `PASS Google OIDC`, `PASS Apple Sign In OIDC`,
+`PASS Firebase Auth/Firestore`, `PASS Supabase Auth/PostgREST`, `PASS Google Play Developer mock`, `PASS AWS S3`.
+App Store Connect : `PASS App Store Connect (ES256 JWT, beta tester create/read)`.
+
+Variables utilisées :
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `FULLAPP_EMULATE` | `http://mabzawork:4000` (scripts) | base emulate.dev ; GitHub = base + `:4001` |
+| `FULLAPP_GITHUB_TOKEN` | `test_token_fullapp` | jeton GitHub émulé |
+| `FULLAPP_SUPABASE` | `<hôte>:4200` | base Supabase (loopback sur mabzawork) |
+| `FULLAPP_PLAY` | `<hôte>:4600` | base du mock Play |
+| `APPSTORE_DIR` | répertoire courant | dossier où `@emulates/app-store-connect` et `jose` sont installés |
+| `APPSTORE_PORT` | `4300` | port du serveur App Store Connect de test |
+
+Le Mac ne peut pas joindre `127.0.0.1:4200` de mabzawork : lancer le script E2E sur mabzawork, ou ouvrir un tunnel
+`ssh -N -L 4200:127.0.0.1:4200 mabza@mabzawork` et utiliser `FULLAPP_SUPABASE=http://127.0.0.1:4200`.
+
+### Code et documentation
+
+- `src/github_page.rs` : `emulated_repository()` vérifie le dépôt sur GitHub émulé quand `FULLAPP_EMULATE` est posé ;
+  le bouton Settings › GitHub `Connect` l’utilise.
+- `src/app.rs` : Developer Menu › `Connect GitHub Repo` ouvre la page GitHub.
+- `scripts/emulate_e2e.py` : GitHub, Stripe, Google, Apple, Firebase, Supabase, Play, S3.
+- `scripts/appstore_connect_e2e.mjs` : App Store Connect, JWT ES256, beta tester.
+- [`docs/mesures/emulate-e2e-20261125.md`](docs/mesures/emulate-e2e-20261125.md) : installation, résultats, limites.
+- [`docs/mesures/live-activities-xcode-20261124.md`](docs/mesures/live-activities-xcode-20261124.md) :
+  compilation de l’extension Live Activities.
+- [`docs/mesures/web-deployment-20261124.md`](docs/mesures/web-deployment-20261124.md) : remesure pixel.
+
+### Limites à connaître
+
+- **App Store** : l’API et TestFlight sont émulées (apps, users, beta groups/testers, JWT ES256) ; l’**upload binaire
+  et la publication App Store** demandent un vrai compte Apple. Le paquet ne modélise pas les builds, les emails
+  d’invitation ni la review TestFlight.
+- **Google Play** : WireMock ne couvre que le contrat Android Publisher utilisé (`edits`, `reviews`) ; ce n’est pas un
+  émulateur Play complet. La publication réelle et la facturation demandent un compte Play Developer (ou un mock
+  billing séparé, `google-billing-mock` n’étant pas disponible sur npm).
+- **Supabase** : GoTrue et PostgREST sont émulés ; **RLS n’est pas émulé** (anon et service_role ont les mêmes
+  droits). `supabase start` officiel demanderait Docker/root, indisponible sur mabzawork.
+- **Firebase** : Auth et Firestore sont émulés ; Functions/Hosting de production ne le sont pas.
+- Le marketplace FlutterFlow, les comptes et la publication App Store/Play restent hors émulateurs : ce sont des
+  services réels, à brancher avec les comptes de la personne qui développe.
+- Les clés de ces émulateurs sont **fausses et locales** : ne jamais y mettre une vraie clé Apple, Google, Stripe,
+  Firebase ou AWS, et ne jamais committer de secret.
+
+## Commandes de développement
+
+```sh
+source ~/.cargo/env
+export CARGO_INCREMENTAL=0
+cargo build                  # binaire target/debug/fullapp
+cargo test                   # suite complète (1 718 tests au 25/11)
+cargo test settings_parity   # porte des états de parité
+
+# Mac : porte T5 (code Flutter exporté) et page de suivi
+golden/export.sh
+python3 scripts/suivi_parite.py   # → evidence/suivi-parite.html
+```
+
+Les états de parité sont dans `golden/settings_parity/` ; les preuves (captures FlutterFlow, rendus FullApp, écarts)
+sont hors git dans `evidence/` (lien symbolique dans les worktrees). Les commits restent en français et sans
+attribution à une IA.
