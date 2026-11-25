@@ -71,6 +71,8 @@ pub struct RunVersion {
     pub at: String,
     /// The loopback link the session serves.
     pub url: String,
+    /// The same build on the local network (phone), when one is reachable.
+    pub share_url: Option<String>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
@@ -141,11 +143,24 @@ impl DartPreview {
 
     pub fn versions(&self) -> &[RunVersion] { &self.versions }
 
+    /// The link a phone on the same network can open (falls back to the loopback link).
+    pub fn share_link(&self) -> Option<String> {
+        self.server.as_ref().and_then(|s| s.share_url.clone()).or_else(|| self.url.clone())
+    }
+
+    /// Whether the running compiled session was built from the current project.
+    pub fn is_synced(&self, project: &Project) -> bool {
+        self.snapshot == serde_json::to_string(project).unwrap_or_default()
+    }
+
+    pub fn building(&self) -> bool { self.state.lock().unwrap().running }
+
     /// Test Mode's floating-window button: the compiled app in its own window (macOS).
     pub fn open_floating(&mut self) { self.open_native(); }
 
     fn record_version(&mut self) {
         let Some(url) = self.url.clone() else { return };
+        let share_url = self.server.as_ref().and_then(|s| s.share_url.clone());
         let at = std::process::Command::new("date")
             .arg("+%a, %b %e, %I:%M %p")
             .output()
@@ -154,7 +169,7 @@ impl DartPreview {
             .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| "Just now".into());
-        self.versions.insert(0, RunVersion { at, url });
+        self.versions.insert(0, RunVersion { at, url, share_url });
         self.versions.truncate(8);
     }
 
@@ -351,6 +366,11 @@ pub fn test_mode_page(app: &mut FlowApp, ui: &mut egui::Ui) {
                 .corner_radius(7).min_size(vec2(118.0, 30.0))).clicked() {
                 start = true;
             }
+            if (app.dart_preview.url.is_some() || app.dart_preview.building())
+                && ui.add(egui::Button::new(RichText::new("Resume session").size(12.5))
+                    .corner_radius(7).min_size(vec2(126.0, 30.0))).clicked() {
+                app.start_test_preview();
+            }
         });
     });
     let area = ui.available_rect_before_wrap();
@@ -389,13 +409,6 @@ fn session(app: &mut FlowApp, ui: &mut egui::Ui) {
     let panel = ui.painter().clone();
     panel.rect_filled(bar, 0.0, BG);
     panel.line_segment([egui::pos2(full.left(), bar.bottom()), egui::pos2(full.right(), bar.bottom())], egui::Stroke::new(1.0, BORDER));
-    let icon_btn = |ui: &mut egui::Ui, center: egui::Pos2, ch: char, tip: &str| -> bool {
-        let r = egui::Rect::from_center_size(center, egui::vec2(28.0, 28.0));
-        let resp = ui.interact(r, egui::Id::new(("test-session-icon", center.x as i32, tip)), egui::Sense::click());
-        if resp.hovered() { ui.painter().rect_filled(r, 6, PANEL2); }
-        ui.painter().text(center, egui::Align2::CENTER_CENTER, ch.to_string(), egui::FontId::new(17.0, egui::FontFamily::Name("lucide-light".into())), TEXT);
-        resp.on_hover_text(tip).clicked()
-    };
 
     // "Pauses in ∞" (paid sessions do not expire), as the original's session pill.
     let pause = egui::Rect::from_min_size(egui::pos2(full.left() + 12.0, cy - 15.0), egui::vec2(136.0, 30.0));
@@ -412,13 +425,12 @@ fn session(app: &mut FlowApp, ui: &mut egui::Ui) {
         ui.label(RichText::new("Test session").strong().color(TEXT));
         ui.label(RichText::new("Paying users' sessions don't expire while in use.").size(12.0).color(MUTED));
     });
-    if icon_btn(ui, egui::pos2(pause.right() + 26.0, cy), crate::nav_icons::glyph("desktop_windows"), "Open the running app in a floating window") {
-        if let Some(url) = app.dart_preview.url.clone() {
+    if session_icon(ui, egui::pos2(pause.right() + 26.0, cy), crate::nav_icons::glyph("desktop_windows"), "Open the running app in a floating window", false) {
+        if app.dart_preview.url.is_some() {
             #[cfg(target_os = "macos")]
             app.dart_preview.open_floating();
             #[cfg(not(target_os = "macos"))]
-            ui.ctx().open_url(egui::OpenUrl::new_tab(url));
-            let _ = url;
+            if let Some(url) = app.dart_preview.url.clone() { ui.ctx().open_url(egui::OpenUrl::new_tab(url)); }
         } else {
             app.toast("Start a session first: the compiled app is not ready yet.");
         }
@@ -465,27 +477,90 @@ fn session(app: &mut FlowApp, ui: &mut egui::Ui) {
         app.preview_zoom = (app.preview_zoom + 0.25).min(2.0);
     }
     right -= 34.0;
-    if icon_btn(ui, egui::pos2(right - 14.0, cy), if app.canvas_dark { crate::app::LUCIDE_SUN } else { crate::app::LUCIDE_MOON }, if app.canvas_dark { "Switch to light mode" } else { "Switch to dark mode" }) {
+    if session_icon(ui, egui::pos2(right - 14.0, cy), if app.canvas_dark { crate::app::LUCIDE_SUN } else { crate::app::LUCIDE_MOON }, if app.canvas_dark { "Switch to light mode" } else { "Switch to dark mode" }, app.canvas_dark) {
         app.canvas_dark = !app.canvas_dark;
     }
     right -= 34.0;
-    if icon_btn(ui, egui::pos2(right - 14.0, cy), crate::app::LUCIDE_ROTATE_CW, "Hot restart") {
+    if session_icon(ui, egui::pos2(right - 14.0, cy), crate::app::LUCIDE_ROTATE_CW, "Hot restart", false) {
         app.start_test_preview();
         app.dart_preview.begin(&app.project, ui.ctx(), &app.local.custom_sdk, OpenWhenBuilt::None);
     }
     right -= 34.0;
     let hot = running;
-    if icon_btn(ui, egui::pos2(right - 14.0, cy), crate::app::LUCIDE_ZAP, if hot { "Building…" } else { "Hot reload" }) && !hot {
-        // The local session is a compiled web build: a reload is a fresh build of the changed project.
-        app.start_test_preview();
+    if session_icon(ui, egui::pos2(right - 14.0, cy), crate::app::LUCIDE_ZAP, if hot { "Building…" } else { "Hot reload" }, hot) && !hot {
+        // Keep the running device and its navigation; only the compiled web build is refreshed.
         app.dart_preview.begin(&app.project, ui.ctx(), &app.local.custom_sdk, OpenWhenBuilt::None);
         app.toast("Hot reload: rebuilding the local session…");
     }
 
     // The device, without Preview Mode's header.
     let body = egui::Rect::from_min_max(egui::pos2(full.left(), bar.bottom() + 1.0), full.max);
+    // Inspect Mode: a click in the running app selects the widget under the pointer and jumps to the builder.
+    // Checked before the preview handles the click, using the previous frame's placed widgets.
+    if app.test_inspect && ui.ctx().input(|i| i.pointer.primary_clicked()) {
+        if let Some(pos) = ui.ctx().input(|i| i.pointer.interact_pos()).filter(|p| body.contains(*p)) {
+            let hit = ui.ctx().data(|d| d.get_temp::<Vec<crate::render::Placed>>(egui::Id::new("canvas_placed")))
+                .and_then(|placed| placed.into_iter().filter(|p| p.rect.contains(pos)).max_by_key(|p| p.depth));
+            if let Some(hit) = hit {
+                app.selected = Some(hit.id);
+                app.test_highlight = Some(hit.id);
+            }
+            app.preview = None;
+            app.preview_kind = PreviewKind::Preview;
+            app.left = LeftTab::Pages;
+            app.test_inspect = false;
+            app.toast("Widget selected in the UI Builder.");
+            return;
+        }
+    }
     ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| crate::canvas::preview_body(app, ui));
     crate::canvas::preview_quick_toggles(app, ui, full);
+    // Secondary toolbar: Widget Tree, Inspect, Debug Info, Errors, Info, Settings, QR.
+    let tools_width = 7.0 * 31.0 + 16.0;
+    let tools_y = bar.bottom() + 22.0;
+    let tools_bg = egui::Rect::from_center_size(egui::pos2(full.left() + 12.0 + tools_width / 2.0, tools_y), egui::vec2(tools_width, 34.0));
+    panel.rect(tools_bg, egui::CornerRadius::same(17), PANEL2, egui::Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
+    let mut tx = tools_bg.left() + 15.0;
+    let mut tool = |ui: &mut egui::Ui, glyph: &str, tip: &str, active: bool| -> bool {
+        let ch = crate::nav_icons::glyph(glyph);
+        let hit = session_icon(ui, egui::pos2(tx, tools_y), ch, tip, active);
+        tx += 31.0;
+        hit
+    };
+    if tool(ui, "account_tree", "Widget Tree", app.test_panel == TestPanel::Tree) {
+        app.test_panel = if app.test_panel == TestPanel::Tree { TestPanel::None } else { TestPanel::Tree };
+    }
+    if tool(ui, "my_location", "Inspect Mode", app.test_inspect) {
+        app.test_inspect = !app.test_inspect;
+    }
+    if tool(ui, "bug_report", "Debug Info", app.test_panel == TestPanel::Debug) {
+        app.test_panel = if app.test_panel == TestPanel::Debug { TestPanel::None } else { TestPanel::Debug };
+    }
+    if tool(ui, "warning_amber", "Errors", app.test_panel == TestPanel::Errors) {
+        app.test_panel = if app.test_panel == TestPanel::Errors { TestPanel::None } else { TestPanel::Errors };
+    }
+    if tool(ui, "info_outline", "Session info", app.test_panel == TestPanel::Info) {
+        app.test_panel = if app.test_panel == TestPanel::Info { TestPanel::None } else { TestPanel::Info };
+    }
+    if tool(ui, "settings", "Session settings", app.test_panel == TestPanel::Settings) {
+        app.test_panel = if app.test_panel == TestPanel::Settings { TestPanel::None } else { TestPanel::Settings };
+    }
+    if tool(ui, "qr_code_2", "Test Mode on your phone", app.test_panel == TestPanel::Qr) {
+        app.test_panel = if app.test_panel == TestPanel::Qr { TestPanel::None } else { TestPanel::Qr };
+    }
+
+
+    if let Some(id) = app.test_highlight {
+        let rect = ui.ctx().data(|d| d.get_temp::<Vec<crate::render::Placed>>(egui::Id::new("canvas_placed")))
+            .and_then(|placed| placed.into_iter().filter(|p| p.id == id).max_by_key(|p| p.depth).map(|p| p.rect));
+        if let Some(rect) = rect {
+            ui.painter().rect_stroke(rect.expand(1.0), egui::CornerRadius::same(2), egui::Stroke::new(2.0, ACCENT_HI), egui::StrokeKind::Outside);
+        }
+    }
+
+    if app.test_panel != TestPanel::None {
+        test_panel(app, ui, full, tools_bg.bottom() + 8.0);
+    }
 
     if app.test_mode_confirm_end {
         let mut keep = false;
@@ -512,13 +587,240 @@ fn session(app: &mut FlowApp, ui: &mut egui::Ui) {
             app.test_mode_confirm_end = false;
             app.preview = None;
             app.preview_kind = PreviewKind::Preview;
+            app.test_panel = TestPanel::None;
+            app.test_highlight = None;
+            app.test_sync_due = None;
             app.dart_preview.stop();
         }
-        // The original's Esc / backdrop close backs out of the confirmation.
         if ui.ctx().input(|i| i.key_pressed(egui::Key::Escape)) {
             app.test_mode_confirm_end = false;
         }
     }
+}
+
+fn session_icon(ui: &mut egui::Ui, center: egui::Pos2, ch: char, tip: &str, active: bool) -> bool {
+    let r = egui::Rect::from_center_size(center, egui::vec2(28.0, 28.0));
+    let resp = ui.interact(r, egui::Id::new(("test-session-icon", center.x as i32, tip)), egui::Sense::click());
+    if active { ui.painter().rect_filled(r, 6, ACCENT); } else if resp.hovered() { ui.painter().rect_filled(r, 6, PANEL2); }
+    ui.painter().text(center, egui::Align2::CENTER_CENTER, ch.to_string(), crate::nav_icons::font(17.0), if active { Color32::WHITE } else { TEXT });
+    resp.on_hover_text(tip).clicked()
+}
+
+fn test_panel(app: &mut FlowApp, ui: &mut egui::Ui, full: egui::Rect, top: f32) {
+    let rect = egui::Rect::from_min_max(egui::pos2(full.left() + 12.0, top), egui::pos2(full.left() + 332.0, full.bottom() - 62.0));
+    ui.painter().rect(rect, egui::CornerRadius::same(10), PANEL, egui::Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
+    let inner = rect.shrink(12.0);
+    let title = match app.test_panel {
+        TestPanel::Tree => "Widget Tree",
+        TestPanel::Debug => "Debug Info",
+        TestPanel::Errors => "Errors & Logs",
+        TestPanel::Info => "Session Info",
+        TestPanel::Settings => "Session Settings",
+        TestPanel::Qr => "Test Mode on Mobile",
+        TestPanel::None => return,
+    };
+    let mut close = false;
+    ui.scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
+        ui.set_clip_rect(inner);
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(title).size(13.5).strong().color(TEXT));
+            if app.test_panel == TestPanel::Tree {
+                if ui.small_button("Open in UI Builder").clicked() {
+                    app.preview = None;
+                    app.preview_kind = PreviewKind::Preview;
+                    app.left = LeftTab::Pages;
+                }
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.add(egui::Button::new(RichText::new(crate::app::LUCIDE_X.to_string()).font(egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())))).frame(false)).clicked() { close = true; }
+            });
+        });
+        ui.separator();
+        match app.test_panel {
+            TestPanel::Tree => tree_panel(app, ui),
+            TestPanel::Debug => debug_panel(app, ui),
+            TestPanel::Errors => errors_panel(app, ui),
+            TestPanel::Info => info_panel(app, ui),
+            TestPanel::Settings => settings_panel(app, ui),
+            TestPanel::Qr => qr_panel(app, ui),
+            TestPanel::None => {}
+        }
+    });
+    if close { app.test_panel = TestPanel::None; }
+}
+
+fn tree_rows(node: &crate::model::Node, depth: usize, query: &str, out: &mut Vec<(u64, usize, String)>) {
+    let name = node.display_name();
+    if query.is_empty() || name.to_lowercase().contains(query) {
+        out.push((node.id, depth, name));
+    }
+    for child in &node.children { tree_rows(child, depth + 1, query, out); }
+}
+
+fn tree_panel(app: &mut FlowApp, ui: &mut egui::Ui) {
+    let page = app.preview.as_ref().and_then(|p| p.stack.last().copied()).unwrap_or(app.project.initial_page);
+    let Some((page_name, root)) = app.project.page(page).map(|p| (p.name.clone(), p.root.clone())) else { return };
+    ui.add(egui::TextEdit::singleline(&mut app.test_tree_query).hint_text("Search widgets…").desired_width(f32::INFINITY));
+    let query = app.test_tree_query.trim().to_lowercase();
+    let page_row = u64::MAX;
+    let mut rows = vec![(page_row, 0, page_name)];
+    tree_rows(&root, 1, &query, &mut rows);
+    egui::ScrollArea::vertical().id_salt("test-widget-tree").auto_shrink([false, false]).show(ui, |ui| {
+        for (id, depth, name) in rows {
+            let target = if id == page_row { root.id } else { id };
+            let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 26.0), egui::Sense::click());
+            if resp.hovered() || app.test_highlight == Some(target) {
+                ui.painter().rect_filled(rect, 5, PANEL2);
+            }
+            if app.selected == Some(target) { ui.painter().rect_filled(rect, 5, ACCENT.gamma_multiply(0.18)); }
+            ui.painter().text(rect.left_center() + egui::vec2(6.0 + 13.0 * depth as f32, 0.0), egui::Align2::LEFT_CENTER,
+                &name, egui::FontId::proportional(12.5), TEXT);
+            if resp.hovered() { app.test_highlight = Some(target); }
+            if resp.clicked() { app.selected = Some(target); app.test_highlight = Some(target); }
+            resp.context_menu(|ui| {
+                if ui.button("Open in UI Builder").clicked() {
+                    app.selected = Some(target);
+                    app.preview = None;
+                    app.preview_kind = PreviewKind::Preview;
+                    app.left = LeftTab::Pages;
+                    app.test_panel = TestPanel::None;
+                    ui.close();
+                }
+                if ui.button("Add to Agent Chat").clicked() {
+                    app.ai.open = true;
+                    app.ai.prompt = format!("Look at the widget \"{name}\" (id {target}) in this project.");
+                    ui.close();
+                }
+                if ui.button("Ask Agent").clicked() {
+                    app.ai.open = true;
+                    app.ai.prompt = format!("Explain the widget \"{name}\" (id {target}) and what I should change about it.");
+                    ui.close();
+                }
+            });
+        }
+    });
+}
+
+fn debug_panel(app: &mut FlowApp, ui: &mut egui::Ui) {
+    ui.add(egui::TextEdit::singleline(&mut app.test_debug_query).hint_text("Search variables…").desired_width(f32::INFINITY));
+    let query = app.test_debug_query.trim().to_lowercase();
+    let page = app.preview.as_ref().and_then(|p| p.stack.last().copied()).unwrap_or(app.project.initial_page);
+    let mut rows: Vec<(String, String, String)> = vec![];
+    if let Some(pv) = app.preview.as_ref() {
+        for v in &app.project.app_state {
+            rows.push(("App State".into(), format!("{} · {}", v.name, v.ty.label()), pv.rt.app_state.get(&v.name).cloned().unwrap_or_default()));
+        }
+        if let Some(p) = app.project.page(page) {
+            for v in &p.state {
+                rows.push(("Page State".into(), format!("{} · {}", v.name, v.ty.label()), pv.rt.page_state.get(&v.name).cloned().unwrap_or_default()));
+            }
+        }
+        for (id, _) in pv.rt.vals.iter() {
+            if let Some(node) = crate::app::find_node(&app.project, *id) {
+                rows.push(("Widget".into(), node.display_name(), pv.rt.widget_value(*id).unwrap_or_default()));
+            }
+        }
+    }
+    egui::ScrollArea::vertical().id_salt("test-debug-info").auto_shrink([false, false]).show(ui, |ui| {
+        if rows.is_empty() {
+            ui.label(RichText::new("No variables in this session yet.").color(MUTED).size(12.0));
+        }
+        for (kind, name, value) in rows {
+            if !query.is_empty() && !format!("{kind} {name}").to_lowercase().contains(&query) { continue; }
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new(kind).size(10.5).color(MUTED));
+                ui.label(RichText::new(name).size(12.0).color(TEXT));
+                ui.label(RichText::new(value).size(12.0).color(ACCENT_HI).monospace());
+            });
+        }
+    });
+}
+
+fn errors_panel(app: &mut FlowApp, ui: &mut egui::Ui) {
+    let issues = app.issues();
+    let messages: Vec<String> = issues.iter().map(|(_, m, _)| m.clone()).collect();
+    if issues.is_empty() {
+        ui.label(RichText::new("No project errors or warnings.").color(GREEN).size(12.5));
+    }
+    for (severity, message, _) in issues.iter().take(80) {
+        let color = match severity { 2 => RED, 1 => YELLOW, _ => MUTED };
+        ui.label(RichText::new(message).size(12.0).color(color));
+    }
+    if !messages.is_empty() && ui.button("✧ Fix with AI").clicked() {
+        app.ai.open = true;
+        app.ai.prompt = format!("Fix these Test Mode errors in the project:\n\n{}", messages.join("\n"));
+    }
+    if let Some(pv) = app.preview.as_ref() {
+        ui.add_space(8.0);
+        ui.label(RichText::new("Runtime activity").strong().size(12.5).color(TEXT));
+        egui::ScrollArea::vertical().id_salt("test-runtime-log").max_height(280.0).show(ui, |ui| {
+            for line in pv.log.iter().rev() { ui.label(RichText::new(line).size(11.5).color(MUTED)); }
+        });
+    }
+}
+
+fn info_panel(app: &mut FlowApp, ui: &mut egui::Ui) {
+    let running = app.dart_preview.state.lock().unwrap().running;
+    ui.label(RichText::new(format!("Project: {}", app.project.name)).size(12.5).color(TEXT));
+    ui.label(RichText::new(format!("Session: {}", if running { "building" } else if app.dart_preview.url.is_some() { "running" } else { "starting" })).size(12.5).color(if running { YELLOW } else { GREEN }));
+    ui.label(RichText::new(format!("Synced: {}", if app.dart_preview.is_synced(&app.project) { "yes" } else { "changes pending" })).size(12.5).color(MUTED));
+    let link = app.dart_preview.share_link().unwrap_or_default();
+    if !link.is_empty() {
+        ui.add_space(6.0);
+        ui.label(RichText::new("Phone link (local network)").size(12.0).color(MUTED));
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new(&link).size(11.5).color(ACCENT_HI));
+            if ui.small_button("Copy").clicked() { ui.ctx().copy_text(link.clone()); }
+        });
+    }
+    if app.dart_preview.url.is_some() {
+        ui.add_space(6.0);
+        if ui.button("Open the compiled app").clicked() {
+            if let Some(url) = app.dart_preview.url.clone() { ui.ctx().open_url(egui::OpenUrl::new_tab(url)); }
+        }
+    }
+}
+
+fn settings_panel(app: &mut FlowApp, ui: &mut egui::Ui) {
+    ui.checkbox(&mut app.test_auto_sync, "Sync changes automatically")
+        .on_hover_text("Rebuild the local web session after edits (FlutterFlow's Hot Reload equivalent here).");
+    ui.checkbox(&mut app.canvas_settings.show_overflows, "Show overflows");
+    ui.checkbox(&mut app.canvas_frame, "Show device frame");
+    ui.checkbox(&mut app.canvas_status_bar, "Show system UI");
+    ui.checkbox(&mut app.canvas_safe_area, "Safe area");
+    ui.checkbox(&mut app.canvas_keyboard, "Show keyboard");
+    ui.checkbox(&mut app.canvas_dark, "Dark mode");
+}
+
+fn qr_panel(app: &mut FlowApp, ui: &mut egui::Ui) {
+    let Some(link) = app.dart_preview.share_link() else {
+        ui.label(RichText::new("Start a session to get a phone link.").color(MUTED).size(12.5));
+        return;
+    };
+    ui.label(RichText::new("Scan to open this session on your phone.").size(12.5).color(MUTED));
+    ui.add_space(8.0);
+    let Ok(code) = qrcode::QrCode::new(link.as_bytes()) else {
+        ui.label(RichText::new("Could not build the QR code.").color(RED).size(12.0));
+        return;
+    };
+    let modules = code.to_colors();
+    let n = code.width();
+    let side = ui.available_width().min(232.0);
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(side, side), egui::Sense::hover());
+    ui.painter().rect_filled(rect, 8, Color32::WHITE);
+    let quiet = 4usize;
+    let cell = side / (n + quiet * 2) as f32;
+    for y in 0..n {
+        for x in 0..n {
+            if matches!(modules[y * n + x], qrcode::Color::Dark) {
+                let p = rect.min + egui::vec2((x + quiet) as f32 * cell, (y + quiet) as f32 * cell);
+                ui.painter().rect_filled(egui::Rect::from_min_size(p, egui::vec2(cell, cell)), 0.0, Color32::BLACK);
+            }
+        }
+    }
+    ui.add_space(8.0);
+    ui.label(RichText::new(&link).size(11.0).color(ACCENT_HI));
+    if ui.button("Copy link").clicked() { ui.ctx().copy_text(link); }
 }
 
 fn build_error_page(app: &mut FlowApp, ui: &mut egui::Ui, error: &str) {
@@ -847,15 +1149,23 @@ fn run(
 
 /// Loopback-only static server, kept alive exactly as long as its preview.
 pub struct PreviewServer {
+    /// Loopback link, used by the editor and the tests.
     pub url: String,
+    /// The same session on the local network, when one is reachable (Test Mode's phone link).
+    pub share_url: Option<String>,
     stop: Arc<AtomicBool>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
 impl PreviewServer {
     pub fn start(root: &Path) -> std::io::Result<Self> {
         let root = root.canonicalize()?;
-        let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))?;
+        // Bind every interface so the QR/phone link works on the same network; the editor keeps the
+        // loopback URL. The server is ephemeral and stops with the session.
+        let listener = TcpListener::bind((std::net::Ipv4Addr::UNSPECIFIED, 0))?;
         let address = listener.local_addr()?;
+        let port = address.port();
+        let lan = lan_ip();
+        let share_url = lan.map(|ip| format!("http://{ip}:{port}"));
         listener.set_nonblocking(true)?;
         let stop = Arc::new(AtomicBool::new(false));
         let flag = stop.clone();
@@ -866,7 +1176,7 @@ impl PreviewServer {
                         let root = root.clone();
                         // Concurrent reads are needed for Flutter's JS, fonts and CanvasKit.
                         std::thread::spawn(move || {
-                            let _ = serve(stream, &root, address.port());
+                            let _ = serve(stream, &root, port, lan);
                         });
                     }
                     Err(_) => std::thread::sleep(Duration::from_millis(10)),
@@ -874,11 +1184,20 @@ impl PreviewServer {
             }
         });
         Ok(Self {
-            url: format!("http://{address}"),
+            url: format!("http://127.0.0.1:{port}"),
+            share_url,
             stop,
             thread: Some(thread),
         })
     }
+}
+
+/// The machine's address on the local network, learned without sending a packet (a UDP connect only picks the route).
+fn lan_ip() -> Option<std::net::IpAddr> {
+    let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect("8.8.8.8:80").ok()?;
+    let ip = socket.local_addr().ok()?.ip();
+    (!ip.is_loopback() && !ip.is_unspecified()).then_some(ip)
 }
 impl Drop for PreviewServer {
     fn drop(&mut self) {
@@ -889,7 +1208,7 @@ impl Drop for PreviewServer {
     }
 }
 
-fn serve(mut stream: TcpStream, root: &Path, port: u16) -> std::io::Result<()> {
+fn serve(mut stream: TcpStream, root: &Path, port: u16, lan: Option<std::net::IpAddr>) -> std::io::Result<()> {
     // macOS accepts inherit the listener's nonblocking flag. Each worker must
     // block while sending large JS/WASM files instead of stopping at WouldBlock.
     stream.set_nonblocking(false)?;
@@ -920,8 +1239,9 @@ fn serve(mut stream: TcpStream, root: &Path, port: u16) -> std::io::Result<()> {
     let mut fields = request.split_whitespace();
     let method = fields.next().unwrap_or("");
     let path = fields.next().unwrap_or("");
+    let lan_host = lan.map(|ip| format!("{ip}:{port}"));
     let (status, body, content) =
-        if host != format!("127.0.0.1:{port}") && host != format!("localhost:{port}") {
+        if host != format!("127.0.0.1:{port}") && host != format!("localhost:{port}") && Some(&host) != lan_host.as_ref() {
             (
                 "403 Forbidden",
                 b"Local preview only".to_vec(),

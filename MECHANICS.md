@@ -1186,9 +1186,25 @@ Tests: `canvas_settings_show_overflows_and_scale_text`, `password_icon_follows_t
   − Fit +, and the red "End session" with the "End this test session?" confirmation. The device
   is the builder's live renderer; the compiled Flutter web app opens in a browser or in its
   floating window. The bottom quick toggles are shared with the canvas.
+- Test Mode secondary toolbar: **Widget Tree** (search, hover/click highlight, right-click
+  "Open in UI Builder" / "Add to Agent Chat" / "Ask Agent"), **Inspect Mode** (a click in the app
+  selects the widget and jumps to the UI Builder), **Debug Info** (App State / Page State / widget
+  values, search), **Errors & Logs** (project issues, runtime activity, "Fix with AI"), **Session
+  Info** (state, sync, local-network link, open compiled app), **Session Settings** (auto sync,
+  overflows, frame, system UI, safe area, keyboard, dark) and **Test Mode on Mobile** (real QR
+  code for the local-network URL, copy link). The compiled web server binds the LAN interface and
+  still accepts only loopback/LAN Host headers; the editor keeps its loopback URL.
+- Test Mode sync: "Sync changes automatically" rebuilds the compiled web app 1.5 s after a project
+  edit (the in-app device keeps its current page and state); Hot Reload refreshes the compiled
+  build, Hot Restart resets the device too. A running session shows "Resume session" after
+  Inspect Mode jumps to the builder.
 - Preview App (eye, `_PreviewProjectButtonState` 0x14a0784): "Preview App" header, device pill,
   Light/Dark, Restart, Exit Preview and the same bottom quick toggles; the same device frame as
   Test Mode.
+- Top-right toolbar: the purple split button (bolt = Test Mode, chevron = Test, Run & Publish),
+  the Version Control branch, Developer Menu, Share, and Preview App. The Run Mode triangle builds
+  the local web app and opens it in the default browser; Project Run Versions lists its date,
+  local/LAN link and a copy button.
 - Canvas pill (PreviewQuickToggles.build **0x2808cc0**): "bezel" Hide/Show device frame (Lucide
   0xe163), "system_ui" Hide/Show system UI (0xe435), "safe_area" Disable/Enable safe area (0xe1cb),
   a divider, "keyboard" Hide/Show keyboard (0xe284), a divider, "app_brightness" Switch to light

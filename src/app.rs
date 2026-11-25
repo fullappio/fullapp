@@ -164,6 +164,19 @@ pub enum PreviewKind {
     Test,
 }
 
+/// Test Mode's left panel, opened from the session toolbar (Widget Tree, Inspect, Debug Info, Errors, Info).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum TestPanel {
+    #[default]
+    None,
+    Tree,
+    Debug,
+    Errors,
+    Info,
+    Settings,
+    Qr,
+}
+
 pub struct Preview {
     pub rt: Runtime,
     pub stack: Vec<u64>,
@@ -287,6 +300,16 @@ pub struct FlowApp {
     pub test_mode_autostart: bool,
     /// "End this test session?" is open.
     pub test_mode_confirm_end: bool,
+    /// Test Mode's left panel and its search fields.
+    pub test_panel: TestPanel,
+    pub test_tree_query: String,
+    pub test_debug_query: String,
+    pub test_highlight: Option<u64>,
+    /// FlutterFlow's Inspect Mode: clicks in the running app select the widget in the builder.
+    pub test_inspect: bool,
+    /// FlutterFlow's "Sync changes automatically": rebuild the local web session after edits.
+    pub test_auto_sync: bool,
+    pub test_sync_due: Option<f64>,
     pub show_code: bool,
     pub code_file: usize,
     pub code_cache: CodeCache,
@@ -490,6 +513,13 @@ impl FlowApp {
             preview_zoom: 1.0,
             test_mode_autostart: false,
             test_mode_confirm_end: false,
+            test_panel: TestPanel::None,
+            test_tree_query: String::new(),
+            test_debug_query: String::new(),
+            test_highlight: None,
+            test_inspect: false,
+            test_auto_sync: true,
+            test_sync_due: None,
             show_code: false,
             code_file: 0,
             code_cache: Default::default(),
@@ -866,6 +896,12 @@ impl FlowApp {
         self.preview = None;
         self.preview_kind = PreviewKind::Preview;
         self.test_mode_confirm_end = false;
+        self.test_panel = TestPanel::None;
+        self.test_sync_due = None;
+        self.test_highlight = None;
+        self.test_inspect = false;
+        self.test_tree_query.clear();
+        self.test_debug_query.clear();
         self.story = Default::default();
         self.page_overview.close_for_project_change();
         self.view = View::Editor;
@@ -1708,6 +1744,25 @@ impl FlowApp {
         }
     }
 
+    /// Test Mode's "Sync changes automatically": while a session is open, edits rebuild its compiled web app
+    /// after a short debounce, even when the person went back to the builder to make them.
+    fn test_mode_sync(&mut self, ctx: &egui::Context) {
+        if !self.test_auto_sync || self.preview_kind != PreviewKind::Test || self.preview.is_none() {
+            self.test_sync_due = None;
+            return;
+        }
+        if self.dart_preview.building() || self.dart_preview.is_synced(&self.project) {
+            self.test_sync_due = None;
+            return;
+        }
+        let due = *self.test_sync_due.get_or_insert(self.time + 1.5);
+        if self.time >= due {
+            self.test_sync_due = None;
+            self.dart_preview.begin(&self.project, ctx, &self.local.custom_sdk, crate::dart_preview::OpenWhenBuilt::None);
+            self.toast("Test Mode synced your changes.");
+        }
+    }
+
     pub fn run_preview_actions(&mut self, ctx: &egui::Context) {
         let time = self.time;
         let Some(pv) = self.preview.as_mut() else { return };
@@ -2252,12 +2307,13 @@ impl FlowApp {
                             ui.horizontal(|ui| {
                                 ui.vertical(|ui| {
                                     ui.label(RichText::new(&v.at).size(12.5).strong().color(TEXT));
-                                    ui.label(RichText::new(&v.url).size(11.5).color(ACCENT_HI));
+                                    let link = v.share_url.as_deref().unwrap_or(&v.url);
+                                    ui.label(RichText::new(link).size(11.5).color(ACCENT_HI));
                                 });
                                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                     if ui.add(egui::Button::new(chrome_icon("content_copy", 15.0).color(MUTED)).frame(false))
                                         .on_hover_text("Copy link").clicked() {
-                                        ui.ctx().copy_text(v.url.clone());
+                                        ui.ctx().copy_text(v.share_url.clone().unwrap_or_else(|| v.url.clone()));
                                     }
                                 });
                             });
@@ -2351,6 +2407,12 @@ impl FlowApp {
         });
         if local_controls && compact && ui.button("Local Run").clicked() {
             self.local.panel = true;
+        }
+        // Version control: the branch beside the developer menu in the original's toolbar.
+        let branch = ui.add(egui::Button::new(lucide(LUCIDE_GIT_BRANCH, 18.0).color(TEXT)).frame(false)).on_hover_text("Version control");
+        if branch.clicked() {
+            if self.path.is_none() { self.save(); }
+            self.versions.open = true;
         }
         self.create_commit_dialog(ui.ctx());
         crate::yaml_edit::window(self, ui.ctx());
@@ -2946,6 +3008,7 @@ impl FlowApp {
     }
 
     fn draw_build(&mut self, ctx: &egui::Context) {
+        self.test_mode_sync(ctx);
         egui::TopBottomPanel::bottom("status").exact_height(28.0).frame(egui::Frame::new().fill(BG)).show(ctx, |ui| self.status_bar(ui));
         if self.preview.is_some() && self.preview_kind == PreviewKind::Preview {
             egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::canvas::preview(self, ui));
