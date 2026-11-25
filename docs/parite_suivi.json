@@ -523,6 +523,18 @@
    "resultat": "T5 OK : code généré et résultats identiques à la référence ; 8 projets, 0 erreur (tasks nettoyé) ; aucun compte en hausse",
    "ok": true,
    "version": "72c25fd"
+  },
+  {
+   "quoi": "emulate E2E (25/11, 6 services)",
+   "resultat": "GitHub, Stripe, Google OIDC, Apple OIDC, Firebase Auth/Firestore, AWS S3 : PASS",
+   "ok": true,
+   "version": "75008ff"
+  },
+  {
+   "quoi": "Firebase Auth/Firestore (25/11)",
+   "resultat": "compte fullapp@example.com créé, document Firestore e2e/fullapp écrit et relu",
+   "ok": true,
+   "version": "75008ff"
   }
  ],
  "reste": [
@@ -600,7 +612,7 @@
    "titre": "Décider : faire réellement Deploy / Publish / Connect (comptes Firebase, stores, GitHub…)",
    "statut": "fait",
    "section": "settings",
-   "note": "Décision : oui. emulate.dev est installé sur mabzawork (Node 24 + paquet emulate), seed scripts/emulate.fullapp.yaml ; comptes GitHub fullapp-test, Google, Apple, Stripe, S3. E2E scripts/emulate_e2e.py : GitHub, Stripe, Google OIDC, Apple OIDC, AWS S3 PASS. Bouton Settings › GitHub Connect branché sur l'émulateur. Firebase/App Store/Play/Supabase ne sont pas couverts par emulate (comptes/émulateurs réels pour la production)."
+   "note": "Décision : oui. emulate.dev + Firebase Emulator Suite installés sur mabzawork ; comptes GitHub fullapp-test, Google, Apple, Stripe, Firebase (fullapp@example.com) et S3 fullapp-e2e. E2E scripts/emulate_e2e.py : GitHub, Stripe, Google OIDC, Apple OIDC, Firebase Auth/Firestore, AWS S3 PASS. Bouton Settings › GitHub Connect branché. Restent App Store Connect, Google Play (comptes réels) et Supabase local (Docker/root indisponible sur mabzawork)."
   },
   {
    "titre": "Décider : Web allumé ou non dans un projet vierge",
