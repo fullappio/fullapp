@@ -1,7 +1,7 @@
 //! Compiled Flutter preview. The Rust canvas remains an instant layout preview;
 //! this path runs the project's actual Dart, including custom code.
 use crate::{app::*, localrun::Sdk, model::Project};
-use egui::RichText;
+use egui::{vec2, Color32, RichText};
 use std::{
     io::{BufRead, BufReader, Read, Write},
     net::{TcpListener, TcpStream},
@@ -65,6 +65,14 @@ struct BuildState {
     result: Option<Result<PathBuf, String>>,
 }
 
+#[derive(Clone)]
+pub struct RunVersion {
+    /// Local date and time of the build, as the menu lists it.
+    pub at: String,
+    /// The loopback link the session serves.
+    pub url: String,
+}
+
 #[derive(Default)]
 pub struct DartPreview {
     pub open: bool,
@@ -75,6 +83,11 @@ pub struct DartPreview {
     server: Option<PreviewServer>,
     directory: Option<PathBuf>,
     pub url: Option<String>,
+    /// Run versions of this process, newest first (RunModeMenu's list).
+    pub versions: Vec<RunVersion>,
+    /// Open the compiled app in its floating window when the build finishes (Run Mode), or keep it in the
+    /// Test Mode session page only.
+    auto_open: bool,
     error: Option<String>,
     zoom: f64,
     snapshot: String,
@@ -105,6 +118,36 @@ impl DartPreview {
         if self.zoom == 0.0 {
             self.zoom = DEFAULT_PAGE_ZOOM;
         }
+    }
+
+    /// Run Mode starts the same local web build without switching the workspace to Test Mode.
+    pub fn begin(&mut self, project: &Project, ctx: &egui::Context, custom_sdk: &str, open_when_built: bool) -> bool {
+        if self.sdks.is_empty() {
+            self.sdks = crate::localrun::detect_sdks(custom_sdk);
+        }
+        if self.sdks.is_empty() { return false; }
+        self.auto_open = open_when_built;
+        self.start(project, ctx);
+        true
+    }
+
+    pub fn versions(&self) -> &[RunVersion] { &self.versions }
+
+    /// Test Mode's floating-window button: the compiled app in its own window (macOS).
+    pub fn open_floating(&mut self) { self.open_native(); }
+
+    fn record_version(&mut self) {
+        let Some(url) = self.url.clone() else { return };
+        let at = std::process::Command::new("date")
+            .arg("+%a, %b %e, %I:%M %p")
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "Just now".into());
+        self.versions.insert(0, RunVersion { at, url });
+        self.versions.truncate(8);
     }
 
     fn start(&mut self, project: &Project, ctx: &egui::Context) {
@@ -199,7 +242,8 @@ impl DartPreview {
                     self.url = Some(server.url.clone());
                     self.server = Some(server);
                     self.snapshot = self.building_snapshot.clone();
-                    self.open_native();
+                    if self.auto_open { self.open_native(); }
+                    self.record_version();
                 }
             },
         }
@@ -216,6 +260,7 @@ impl DartPreview {
         self.url = Some(server.url.clone());
         self.server = Some(server);
         self.open_native();
+        self.record_version();
         Ok(())
     }
 
@@ -243,8 +288,8 @@ impl Drop for DartPreview {
     }
 }
 
-/// Test Mode is a workspace entry. This build uses the existing local Dart
-/// compiler/server and shows their actual output and failures.
+/// Test Mode is a workspace entry. The purple Test button starts a local session: the device below is the
+/// builder's live renderer, and the compiled Flutter web build runs beside it (browser or floating window).
 pub fn test_mode_page(app: &mut FlowApp, ui: &mut egui::Ui) {
     app.dart_preview.tick();
     if app.dart_preview.zoom == 0.0 { app.dart_preview.zoom = DEFAULT_PAGE_ZOOM; }
@@ -252,87 +297,202 @@ pub fn test_mode_page(app: &mut FlowApp, ui: &mut egui::Ui) {
         app.dart_preview.sdks = crate::localrun::detect_sdks(&app.local.custom_sdk);
     }
     let running = app.dart_preview.state.lock().unwrap().running;
-    let active = app.dart_preview.url.is_some();
+    // The toolbar's Test button asked for a session: start it now that the page is laid out.
+    let autostart = std::mem::take(&mut app.test_mode_autostart);
+    if autostart && app.preview.is_none() && !running && app.dart_preview.error.is_none() {
+        if app.dart_preview.sdks.is_empty() {
+            app.local.open = true;
+            app.local.step = 0;
+        } else {
+            app.start_test_preview();
+            app.dart_preview.begin(&app.project, ui.ctx(), &app.local.custom_sdk, false);
+        }
+    }
     if let Some(error) = app.dart_preview.error.clone().filter(|_| !running) {
         build_error_page(app, ui, &error);
         return;
     }
+    if app.preview.is_some() && app.preview_kind == PreviewKind::Test {
+        session(app, ui);
+        return;
+    }
+
+    // No active session (Test Mode's entry panel): New Session at the top right and the two centred lines.
     let mut start = false;
-    let mut stop = false;
-    ui.horizontal_wrapped(|ui| {
-        ui.heading("Test Mode");
-        ui.hyperlink_to("Docs", "https://docs.flutterflow.io/testing/run-your-app/");
+    ui.horizontal(|ui| {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if active || running {
-                stop = ui.add(egui::Button::new("End session").fill(RED)).clicked();
+            if ui.add(egui::Button::new(RichText::new("New Session").color(Color32::WHITE).size(13.0)).fill(ACCENT)
+                .corner_radius(7).min_size(vec2(118.0, 30.0))).clicked() {
+                start = true;
             }
         });
     });
-    ui.separator();
-    if running {
-        ui.horizontal(|ui| {
-            ui.spinner();
-            ui.label("Building your app…");
-        });
-        ui.ctx().request_repaint_after(Duration::from_millis(100));
-    } else if let Some(error) = &app.dart_preview.error {
-        ui.add_space(28.0);
-        ui.heading("Unable to start Test Mode");
-        ui.colored_label(RED, error);
-        start = ui.button("Retry").clicked();
-    } else if let Some(url) = app.dart_preview.url.clone() {
-        ui.horizontal_wrapped(|ui| {
-            if ui.button("Open in browser").clicked() {
-                ui.ctx().open_url(egui::OpenUrl::new_tab(url));
-            }
-            #[cfg(target_os = "macos")]
-            if ui.button("Floating Window").clicked() {
-                app.dart_preview.open_native();
-            }
-            start = ui.button("Rebuild app").clicked();
-            ui.add_enabled(false, egui::Button::new("Hot Reload"))
-                .on_disabled_hover_text("This local session uses a compiled web build. Rebuild app to sync changes.");
-        });
-        if app.dart_preview.snapshot != serde_json::to_string(&app.project).unwrap_or_default() {
-            ui.colored_label(YELLOW, "Project changes are ready to sync. Rebuild app to update this session.");
-        }
-        ui.label("This session runs the exported Flutter app on this computer.");
-    } else {
-        ui.add_space((ui.available_height() * 0.2).max(20.0));
+    let area = ui.available_rect_before_wrap();
+    let cy = area.top() + (area.height() * 0.38).max(70.0);
+    let font = |size: f32, bold: bool| egui::FontId::new(size, egui::FontFamily::Name(if bold { "storyboard-bold" } else { "storyboard" }.into()));
+    ui.painter().text(egui::pos2(area.center().x, cy), egui::Align2::CENTER_CENTER, "No active session", font(15.0, true), TEXT);
+    ui.painter().text(egui::pos2(area.center().x, cy + 25.0), egui::Align2::CENTER_CENTER,
+        "Click \"New Session\" to start a fresh test mode session", font(13.0, false), MUTED);
+    if app.dart_preview.sdks.is_empty() {
+        ui.add_space((cy - ui.cursor().min.y).max(0.0) + 52.0);
         ui.vertical_centered(|ui| {
-            ui.heading("No active session");
-            ui.label("Click \"New Session\" to start a fresh test mode session");
-            ui.add_space(12.0);
-            start = ui.add_enabled(!app.dart_preview.sdks.is_empty(), egui::Button::new("New Session").fill(ACCENT)).clicked();
-            if app.dart_preview.sdks.is_empty() {
-                ui.colored_label(YELLOW, "A Flutter SDK is required.");
-                if ui.button("Set up Flutter in Local Run").clicked() {
-                    app.local.open = true;
-                    app.local.step = 0;
-                }
+            ui.colored_label(YELLOW, "A Flutter SDK is required.");
+            if ui.button("Set up Flutter in Local Run").clicked() {
+                app.local.open = true;
+                app.local.step = 0;
             }
         });
     }
-    if !app.dart_preview.sdks.is_empty() && !running && !active {
-        ui.add_space(16.0);
-        egui::ComboBox::from_id_salt("test_mode_sdk")
-            .selected_text(format!("Flutter {}", app.dart_preview.sdks[app.dart_preview.sdk].version))
-            .show_ui(ui, |ui| {
-                for (i, sdk) in app.dart_preview.sdks.iter().enumerate() {
-                    ui.selectable_value(&mut app.dart_preview.sdk, i, format!("{} · {}", sdk.version, sdk.path.display()));
+    if start {
+        if app.dart_preview.sdks.is_empty() {
+            app.local.open = true;
+            app.local.step = 0;
+        } else {
+            app.start_test_preview();
+            app.dart_preview.begin(&app.project, ui.ctx(), &app.local.custom_sdk, false);
+        }
+    }
+}
+
+/// The running Test Mode session: FlutterFlow's session toolbar, then the device and its app.
+fn session(app: &mut FlowApp, ui: &mut egui::Ui) {
+    let running = app.dart_preview.state.lock().unwrap().running;
+    let full = ui.available_rect_before_wrap();
+    let bar = egui::Rect::from_min_size(full.min, egui::vec2(full.width(), 52.0));
+    let cy = bar.center().y;
+    let panel = ui.painter().clone();
+    panel.rect_filled(bar, 0.0, BG);
+    panel.line_segment([egui::pos2(full.left(), bar.bottom()), egui::pos2(full.right(), bar.bottom())], egui::Stroke::new(1.0, BORDER));
+    let icon_btn = |ui: &mut egui::Ui, center: egui::Pos2, ch: char, tip: &str| -> bool {
+        let r = egui::Rect::from_center_size(center, egui::vec2(28.0, 28.0));
+        let resp = ui.interact(r, egui::Id::new(("test-session-icon", center.x as i32, tip)), egui::Sense::click());
+        if resp.hovered() { ui.painter().rect_filled(r, 6, PANEL2); }
+        ui.painter().text(center, egui::Align2::CENTER_CENTER, ch.to_string(), egui::FontId::new(17.0, egui::FontFamily::Name("lucide-light".into())), TEXT);
+        resp.on_hover_text(tip).clicked()
+    };
+
+    // "Pauses in ∞" (paid sessions do not expire), as the original's session pill.
+    let pause = egui::Rect::from_min_size(egui::pos2(full.left() + 12.0, cy - 15.0), egui::vec2(136.0, 30.0));
+    panel.rect(pause, egui::CornerRadius::same(15), PANEL2, egui::Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
+    panel.text(pause.left_center() + egui::vec2(13.0, 0.0), egui::Align2::LEFT_CENTER,
+        crate::nav_icons::glyph("timer").to_string(), crate::nav_icons::font(14.0), MUTED);
+    panel.text(pause.left_center() + egui::vec2(32.0, 0.0), egui::Align2::LEFT_CENTER,
+        "Pauses in ∞", egui::FontId::proportional(12.5), TEXT);
+    panel.text(pause.right_center() - egui::vec2(12.0, 0.0), egui::Align2::RIGHT_CENTER,
+        crate::app::LUCIDE_CHEVRON_DOWN.to_string(), egui::FontId::new(12.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
+    let pause_resp = ui.interact(pause, egui::Id::new("test-session-pauses"), egui::Sense::click());
+    egui::Popup::menu(&pause_resp).show(|ui| {
+        ui.set_min_width(250.0);
+        ui.label(RichText::new("Test session").strong().color(TEXT));
+        ui.label(RichText::new("Paying users' sessions don't expire while in use.").size(12.0).color(MUTED));
+    });
+    if icon_btn(ui, egui::pos2(pause.right() + 26.0, cy), crate::nav_icons::glyph("desktop_windows"), "Open the running app in a floating window") {
+        if let Some(url) = app.dart_preview.url.clone() {
+            #[cfg(target_os = "macos")]
+            app.dart_preview.open_floating();
+            #[cfg(not(target_os = "macos"))]
+            ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+            let _ = url;
+        } else {
+            app.toast("Start a session first: the compiled app is not ready yet.");
+        }
+    }
+
+    // Device pill, centred like the original's.
+    let dev = app.current_device();
+    let devrect = egui::Rect::from_center_size(egui::pos2(full.center().x, cy), egui::vec2(196.0, 30.0));
+    panel.rect(devrect, egui::CornerRadius::same(15), PANEL2, egui::Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
+    panel.text(devrect.left_center() + egui::vec2(14.0, 0.0), egui::Align2::LEFT_CENTER,
+        crate::nav_icons::glyph("phone_iphone").to_string(), crate::nav_icons::font(15.0), TEXT);
+    panel.text(devrect.left_center() + egui::vec2(34.0, 0.0), egui::Align2::LEFT_CENTER,
+        dev.name, egui::FontId::proportional(12.5), TEXT);
+    panel.text(devrect.right_center() - egui::vec2(13.0, 0.0), egui::Align2::RIGHT_CENTER,
+        crate::app::LUCIDE_CHEVRON_DOWN.to_string(), egui::FontId::new(12.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
+    let dev_resp = ui.interact(devrect, egui::Id::new("test-session-device"), egui::Sense::click());
+    egui::Popup::menu(&dev_resp).show(|ui| crate::canvas::device_menu(app, ui));
+
+    // Right controls: hot reload, hot restart, brightness, zoom, then the red End session.
+    let mut right = full.right() - 12.0;
+    let end = egui::Rect::from_min_size(egui::pos2(right - 128.0, cy - 15.0), egui::vec2(128.0, 30.0));
+    panel.rect(end, egui::CornerRadius::same(15), RED, egui::Stroke::NONE, egui::StrokeKind::Inside);
+    panel.text(end.left_center() + egui::vec2(17.0, 0.0), egui::Align2::LEFT_CENTER,
+        crate::app::LUCIDE_X.to_string(), egui::FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), Color32::WHITE);
+    panel.text(end.left_center() + egui::vec2(35.0, 0.0), egui::Align2::LEFT_CENTER,
+        "End session", egui::FontId::proportional(12.5), Color32::WHITE);
+    if ui.interact(end, egui::Id::new("test-session-end"), egui::Sense::click()).on_hover_text("End session").clicked() {
+        app.test_mode_confirm_end = true;
+    }
+    right = end.left() - 14.0;
+    let zoom_out = egui::Rect::from_center_size(egui::pos2(right - 12.0, cy), egui::vec2(24.0, 26.0));
+    panel.text(zoom_out.center(), egui::Align2::CENTER_CENTER, "−", egui::FontId::proportional(15.0), TEXT);
+    if ui.interact(zoom_out, egui::Id::new("test-session-zoom-out"), egui::Sense::click()).on_hover_text("Zoom out").clicked() {
+        app.preview_zoom = (app.preview_zoom - 0.25).max(0.25);
+    }
+    right -= 26.0;
+    let fit = egui::Rect::from_center_size(egui::pos2(right - 20.0, cy), egui::vec2(40.0, 26.0));
+    panel.text(fit.center(), egui::Align2::CENTER_CENTER, "Fit", egui::FontId::proportional(12.0), TEXT);
+    if ui.interact(fit, egui::Id::new("test-session-fit"), egui::Sense::click()).clicked() { app.preview_zoom = 1.0; }
+    right -= 40.0;
+    let zoom_in = egui::Rect::from_center_size(egui::pos2(right - 12.0, cy), egui::vec2(24.0, 26.0));
+    panel.text(zoom_in.center(), egui::Align2::CENTER_CENTER, "+", egui::FontId::proportional(15.0), TEXT);
+    if ui.interact(zoom_in, egui::Id::new("test-session-zoom-in"), egui::Sense::click()).on_hover_text("Zoom in").clicked() {
+        app.preview_zoom = (app.preview_zoom + 0.25).min(2.0);
+    }
+    right -= 34.0;
+    if icon_btn(ui, egui::pos2(right - 14.0, cy), if app.canvas_dark { crate::app::LUCIDE_SUN } else { crate::app::LUCIDE_MOON }, if app.canvas_dark { "Switch to light mode" } else { "Switch to dark mode" }) {
+        app.canvas_dark = !app.canvas_dark;
+    }
+    right -= 34.0;
+    if icon_btn(ui, egui::pos2(right - 14.0, cy), crate::app::LUCIDE_ROTATE_CW, "Hot restart") {
+        app.start_test_preview();
+        app.dart_preview.begin(&app.project, ui.ctx(), &app.local.custom_sdk, false);
+    }
+    right -= 34.0;
+    let hot = running;
+    if icon_btn(ui, egui::pos2(right - 14.0, cy), crate::app::LUCIDE_ZAP, if hot { "Building…" } else { "Hot reload" }) && !hot {
+        // The local session is a compiled web build: a reload is a fresh build of the changed project.
+        app.start_test_preview();
+        app.dart_preview.begin(&app.project, ui.ctx(), &app.local.custom_sdk, false);
+        app.toast("Hot reload: rebuilding the local session…");
+    }
+
+    // The device, without Preview Mode's header.
+    let body = egui::Rect::from_min_max(egui::pos2(full.left(), bar.bottom() + 1.0), full.max);
+    ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| crate::canvas::preview_body(app, ui));
+    crate::canvas::preview_quick_toggles(app, ui, full);
+
+    if app.test_mode_confirm_end {
+        let mut keep = false;
+        let mut end_now = false;
+        egui::Modal::new(egui::Id::new("test-mode-end")).frame(egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(egui::Margin::same(20))).show(ui.ctx(), |ui| {
+            ui.set_width(360.0);
+            ui.label(RichText::new("End this test session?").size(15.0).strong().color(TEXT));
+            ui.add_space(6.0);
+            ui.label(RichText::new("The running app stops, and its phone link stops working.").size(12.5).color(MUTED));
+            ui.add_space(14.0);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.add(egui::Button::new(RichText::new("End session").color(Color32::WHITE)).fill(RED).corner_radius(7)).clicked() {
+                    end_now = true;
+                }
+                if ui.button("Keep testing").clicked() {
+                    keep = true;
                 }
             });
-    }
-    ui.add_space(16.0);
-    egui::CollapsingHeader::new("Build Output").default_open(running || app.dart_preview.error.is_some()).show(ui, |ui| {
-        egui::ScrollArea::vertical().max_height(320.0).stick_to_bottom(true).show(ui, |ui| {
-            for line in &app.dart_preview.state.lock().unwrap().lines {
-                ui.monospace(line);
-            }
         });
-    });
-    if stop { app.dart_preview.stop(); }
-    if start { app.dart_preview.start(&app.project, ui.ctx()); }
+        if keep {
+            app.test_mode_confirm_end = false;
+        }
+        if end_now {
+            app.test_mode_confirm_end = false;
+            app.preview = None;
+            app.preview_kind = PreviewKind::Preview;
+            app.dart_preview.stop();
+        }
+        // The original's Esc / backdrop close backs out of the confirmation.
+        if ui.ctx().input(|i| i.key_pressed(egui::Key::Escape)) {
+            app.test_mode_confirm_end = false;
+        }
+    }
 }
 
 fn build_error_page(app: &mut FlowApp, ui: &mut egui::Ui, error: &str) {

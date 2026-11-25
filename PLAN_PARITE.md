@@ -195,7 +195,9 @@ Un module « présent » n'a pas forcément tous ses réglages. Ordre : les plus
 ## Phase D · Éditeur
 
 - ☑ Bouton au logo, bouton ↗ et réglages du canevas : logo vers le tableau de bord (0x1cd1ad8), ↗ = « Share Project » (0x1cb964c, partage public en ligne grisé), menu « Canvas Settings » (0x1e6f4e8 : taille du texte, débordements, couleur, sections repliées ; aimantation et barres de redimensionnement grisées) — fait, testé.
-- ☑ Menu du bouton violet d'exécution (`RunModeMenuState` 0x1d0d3a8) : « Test, Run & Publish », légendes, Test / Run / Publish, avis web avec « Go to Settings », « Project Run Versions » — fait.
+- ☑ Menu du bouton violet d'exécution (`RunModeMenuState` 0x1d0d3a8) : « Test, Run & Publish », légendes, Test / Run / Publish, Local Run, avis web avec « Go to Settings », « Project Run Versions » avec dates, liens et copie, info-bulle — fait.
+- ☑ Session Test Mode (`test_mode_page`) : pastille « Pauses in ∞ », sélecteur d'appareil, hot restart/reload, clair/sombre, zoom, « End session » avec confirmation ; rendu de l'app dans le cadre et build Flutter web local — fait.
+- ☑ Preview App (œil) : en-tête « Preview App », sélecteur d'appareil, clair/sombre, Restart, Exit et pastille des bascules rapides — fait.
 - ☑ Icônes de l'arbre des widgets (0x14aa1d4 : verrou, vues séparées / empilées, vue repliée / dépliée ; « Add a child to this widget » 0x1c28bc4) et icône « Set from variable » (0x2540948) — fait.
 - ☑ Barre de titre macOS dans la barre du haut : boutons de fenêtre centrés dans la bande de 48 points (0x100009f10), barre du haut déplaçable, double-clic (0x100006f64) — fait.
 - ☑ Pastille du bas du canevas (`PreviewQuickToggles` 0x2808cc0) : cadre, interface système, zone sûre, clavier, clair/sombre avec leurs icônes et bulles — fait, testé.

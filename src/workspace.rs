@@ -29,7 +29,9 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         Rect::from_min_max(full.min + vec2(if matches!(app.left, LeftTab::AppState | LeftTab::Media) { 10.0 } else { 4.0 }, -2.0), full.max - vec2(10.0, 6.0))
     };
     match app.left {
-        LeftTab::TestMode => single(app, ui, body, f32::INFINITY, crate::dart_preview::test_mode_page),
+        LeftTab::TestMode => {
+            ui.scope_builder(egui::UiBuilder::new().max_rect(full), |ui| crate::dart_preview::test_mode_page(app, ui));
+        }
         LeftTab::Firestore => two_columns(app, ui, body, 322.0, crate::sources::collections_list, crate::sources::collection_editor),
         LeftTab::CloudFunctions | LeftTab::CustomCode => two_columns(app, ui, body, 322.0, crate::sources::list, crate::sources::editor),
         LeftTab::ApiCalls => two_columns(app, ui, body, 320.0, |app, ui| crate::schema::api_calls(app, ui), |app, ui| {

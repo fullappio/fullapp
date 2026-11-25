@@ -1176,9 +1176,19 @@ Tests: `canvas_settings_show_overflows_and_scale_text`, `password_icon_follows_t
   platform in settings in order to publish to the web." with "Go to Settings" (closure
   **0x1d100b4**: App Settings › Platforms), then "Project Run Versions", "Below are the versions of
   your past builds or “run modes”. You can copy and share links." and "No builds yet. Use Run to
-  create one.". Rebuilt: Test opens the preview, Run the Local Run panel, Publish the Web
-  Deployment page (hosted builds are online-only). Dart Preview and "Stop all local runs" stay
-  below as rebuild additions.
+  create one.". Rebuilt: the violet bolt starts Test Mode (workspace and local session), the
+  chevron opens the menu, Test starts a session, the play triangle builds Run Mode, the Local Run
+  row opens its panel and Publish the Web Deployment page (hosted builds are online-only). The
+  versions list follows a local build: date, loopback link and copy button. Dart Preview and
+  "Stop all local runs" stay below as rebuild additions.
+- Test Mode session (`dart_preview::test_mode_page`): the "Pauses in ∞" pill and floating-window
+  button, the device pill (`canvas::device_menu`), hot restart, hot reload, light/dark, zoom
+  − Fit +, and the red "End session" with the "End this test session?" confirmation. The device
+  is the builder's live renderer; the compiled Flutter web app opens in a browser or in its
+  floating window. The bottom quick toggles are shared with the canvas.
+- Preview App (eye, `_PreviewProjectButtonState` 0x14a0784): "Preview App" header, device pill,
+  Light/Dark, Restart, Exit Preview and the same bottom quick toggles; the same device frame as
+  Test Mode.
 - Canvas pill (PreviewQuickToggles.build **0x2808cc0**): "bezel" Hide/Show device frame (Lucide
   0xe163), "system_ui" Hide/Show system UI (0xe435), "safe_area" Disable/Enable safe area (0xe1cb),
   a divider, "keyboard" Hide/Show keyboard (0xe284), a divider, "app_brightness" Switch to light

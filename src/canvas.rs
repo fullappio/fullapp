@@ -1459,46 +1459,111 @@ fn mouse_cursor(name: &str) -> Option<egui::CursorIcon> {
     })
 }
 
-pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
+pub fn preview(app: &mut FlowApp, ui: &mut Ui) { preview_with_header(app, ui, true); }
+
+/// The device without Preview Mode's header: Test Mode draws its own session toolbar above it.
+pub fn preview_body(app: &mut FlowApp, ui: &mut Ui) { preview_with_header(app, ui, false); }
+
+/// PreviewQuickToggles (0x2808cc0), shared by Preview Mode and Test Mode's session.
+pub(crate) fn preview_quick_toggles(app: &mut FlowApp, ui: &mut Ui, full: Rect) {
+    let buttons = if app.canvas_frame { 6.0 } else { 5.0 };
+    let bb = Rect::from_center_size(pos2(full.center().x, full.bottom() - 28.0), vec2(buttons * 32.0 + 3.0 * 9.0 + 14.0, 34.0));
+    pill(ui, bb);
+    let mut bx = bb.left() + 8.0;
+    let lucide = |glyph: char| (glyph.to_string(), FontId::new(17.0, egui::FontFamily::Name("lucide-light".into())));
+    let btn = |ui: &mut Ui, bx: &mut f32, key: &str, (glyph, font): (String, FontId), on: bool, tip: &str| -> bool {
+        let r = Rect::from_min_size(pos2(*bx, bb.top() + 3.0), vec2(30.0, 28.0));
+        *bx += 32.0;
+        let resp = ui.interact(r, ui.id().with(("preview_quick", key)), Sense::click());
+        if on { ui.painter().rect_filled(r, 6, PANEL2); }
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph, font, if on { Color32::WHITE } else { MUTED });
+        resp.on_hover_text(tip).clicked()
+    };
+    let divider = |ui: &mut Ui, bx: &mut f32| {
+        let x = *bx + 3.0;
+        ui.painter().line_segment([pos2(x, bb.top() + 9.0), pos2(x, bb.bottom() - 9.0)], Stroke::new(1.0, BORDER));
+        *bx += 9.0;
+    };
+    if btn(ui, &mut bx, "frame", lucide('\u{e163}'), app.canvas_frame, if app.canvas_frame { "Hide device frame" } else { "Show device frame" }) {
+        app.canvas_frame = !app.canvas_frame;
+    }
+    if app.canvas_frame && btn(ui, &mut bx, "status", lucide('\u{e435}'), app.canvas_status_bar, if app.canvas_status_bar { "Hide system UI" } else { "Show system UI" }) {
+        app.canvas_status_bar = !app.canvas_status_bar;
+    }
+    if btn(ui, &mut bx, "safe_area", lucide('\u{e1cb}'), app.canvas_safe_area, if app.canvas_safe_area { "Disable safe area" } else { "Enable safe area" }) {
+        app.canvas_safe_area = !app.canvas_safe_area;
+    }
+    divider(ui, &mut bx);
+    if btn(ui, &mut bx, "keyboard", lucide('\u{e284}'), app.canvas_keyboard, if app.canvas_keyboard { "Hide keyboard" } else { "Show keyboard" }) {
+        app.canvas_keyboard = !app.canvas_keyboard;
+    }
+    divider(ui, &mut bx);
+    if btn(ui, &mut bx, "dark", lucide(if app.canvas_dark { '\u{e178}' } else { '\u{e11e}' }), app.canvas_dark, if app.canvas_dark { "Switch to light mode" } else { "Switch to dark mode" }) {
+        app.canvas_dark = !app.canvas_dark;
+    }
+}
+
+fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
     let full = ui.max_rect();
     ui.painter().rect_filled(full, CornerRadius::ZERO, Color32::from_rgb(0x10, 0x11, 0x14));
-    let dev = &app.current_device();
-    let dsize = device_size(dev, app.landscape);
-    let s = fit_scale(full, dsize).min(1.2);
+    // Leave the header and the quick toggles their bands: the device fits between them.
+    let area = Rect::from_min_max(
+        pos2(full.left(), if header { full.top() + 72.0 } else { full.top() }),
+        pos2(full.right(), full.bottom() - 52.0),
+    );
+    let dev = app.current_device();
+    let dsize = device_size(&dev, app.landscape);
+    let s = (fit_scale(area, dsize).min(1.2) * app.preview_zoom).clamp(0.1, 3.0);
 
-    // header
-    let hb = Rect::from_center_size(pos2(full.center().x, full.top() + 30.0), vec2(470.0, 38.0));
-    pill(ui, hb);
-    let hbtn = |ui: &mut Ui, x: f32, w: f32, text: &str| -> bool {
-        let r = Rect::from_min_size(pos2(x, hb.top() + 5.0), vec2(w, 28.0));
-        let resp = ui.interact(r, ui.id().with(("pvh", text)), Sense::click());
-        if resp.hovered() {
-            ui.painter().rect_filled(r, CornerRadius::same(6), PANEL2);
+    // header: Preview Mode, the device, light/dark, restart and exit.
+    if header {
+        let hb = Rect::from_center_size(pos2(full.center().x, full.top() + 30.0), vec2(660.0, 38.0));
+        pill(ui, hb);
+        let hbtn = |ui: &mut Ui, x: f32, w: f32, text: &str| -> bool {
+            let r = Rect::from_min_size(pos2(x, hb.top() + 5.0), vec2(w, 28.0));
+            let resp = ui.interact(r, ui.id().with(("pvh", text)), Sense::click());
+            if resp.hovered() {
+                ui.painter().rect_filled(r, CornerRadius::same(6), PANEL2);
+            }
+            ui.painter().text(r.center(), Align2::CENTER_CENTER, text, FontId::proportional(13.0), TEXT);
+            resp.clicked()
+        };
+        let x = hb.left() + 10.0;
+        ui.painter().text(pos2(x + 8.0, hb.center().y), Align2::LEFT_CENTER, "●", FontId::proportional(12.0), GREEN);
+        ui.painter().text(pos2(x + 22.0, hb.center().y), Align2::LEFT_CENTER, "Preview App", FontId::new(13.5, crate::render::bold_family()), TEXT);
+        // The device pill (canvas::device_menu, as the original).
+        let dr = Rect::from_min_size(pos2(hb.left() + 136.0, hb.top() + 5.0), vec2(186.0, 28.0));
+        ui.painter().rect(dr, CornerRadius::same(7), PANEL2, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
+        ui.painter().text(dr.left_center() + vec2(10.0, 0.0), Align2::LEFT_CENTER,
+            crate::nav_icons::glyph("phone_iphone").to_string(), crate::nav_icons::font(14.0), TEXT);
+        ui.painter().text(dr.left_center() + vec2(29.0, 0.0), Align2::LEFT_CENTER, dev.name, FontId::proportional(12.5), TEXT);
+        ui.painter().text(dr.right_center() - vec2(10.0, 0.0), Align2::RIGHT_CENTER, "⏷", FontId::proportional(11.0), MUTED);
+        let dr = ui.interact(dr, ui.id().with("preview-device"), Sense::click()).on_hover_text("Device");
+        egui::Popup::menu(&dr).show(|ui| device_menu(app, ui));
+        let x = hb.left() + 334.0;
+        let dark = app.preview.as_ref().map(|p| p.dark).unwrap_or(false);
+        if hbtn(ui, x, 86.0, if dark { "☾ Dark" } else { "☀ Light" }) {
+            if let Some(p) = app.preview.as_mut() {
+                p.dark = !p.dark;
+            }
         }
-        ui.painter().text(r.center(), Align2::CENTER_CENTER, text, FontId::proportional(13.0), TEXT);
-        resp.clicked()
-    };
-    let x = hb.left() + 10.0;
-    ui.painter().text(pos2(x + 8.0, hb.center().y), Align2::LEFT_CENTER, "●", FontId::proportional(12.0), GREEN);
-    ui.painter().text(pos2(x + 22.0, hb.center().y), Align2::LEFT_CENTER, "Preview Mode", FontId::new(13.5, crate::render::bold_family()), TEXT);
-    let x = x + 132.0;
-    let dark = app.preview.as_ref().map(|p| p.dark).unwrap_or(false);
-    if hbtn(ui, x, 86.0, if dark { "☾ Dark" } else { "☀ Light" }) {
-        if let Some(p) = app.preview.as_mut() {
-            p.dark = !p.dark;
+        if hbtn(ui, x + 90.0, 86.0, "⟳ Restart") {
+            app.start_preview();
         }
-    }
-    if hbtn(ui, x + 90.0, 86.0, "⟳ Restart") {
-        app.start_preview();
-    }
-    if hbtn(ui, x + 180.0, 120.0, "✕ Exit Preview") {
-        app.preview = None;
-        return;
+        if hbtn(ui, x + 180.0, 120.0, "✕ Exit Preview") {
+            app.preview = None;
+            app.preview_kind = crate::app::PreviewKind::Preview;
+            return;
+        }
     }
 
-    let center = pos2(full.center().x, full.top() + 60.0 + (full.height() - 110.0) / 2.0 + 10.0);
+    if header {
+        preview_quick_toggles(app, ui, full);
+    }
+
+    let center = area.center();
     let painter = ui.painter().clone();
-    let screen_rect = draw_frame(&painter, center, dsize * s, dev, s);
+    let screen_rect = draw_frame(&painter, center, dsize * s, &dev, s);
     ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(crate::light_editor::KEEP_RECT), screen_rect));
 
     let Some(mut pv) = app.preview.take() else { return };
@@ -1507,6 +1572,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
     let page_id = *pv.stack.last().unwrap_or(&app.project.initial_page);
     let Some(page) = app.project.page(page_id).cloned() else {
         app.preview = None;
+        app.preview_kind = crate::app::PreviewKind::Preview;
         return;
     };
     let args = ScreenArgs {
@@ -1524,7 +1590,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
         // A page never scrolls as a whole (its scroll views do, in the runtime).
         scroll: 0.0,
         can_go_back: pv.stack.len() > 1,
-        device: dev,
+        device: &dev,
     };
     // page transition (TransitionInfo: fade by default, 300 ms)
     let (tkind, tms) = pv.transition.clone();
@@ -2366,7 +2432,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
     // snack bar and alert dialog
     let clip = painter.with_clip_rect(screen_rect);
     if let Some(end) = pv.drawer {
-        clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(dev, s) as u8), Color32::from_black_alpha(110));
+        clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(&dev, s) as u8), Color32::from_black_alpha(110));
         let w = screen_rect.width() * 0.75;
         let panel = if end { Rect::from_min_max(pos2(screen_rect.right() - w, screen_rect.top()), screen_rect.max) } else { Rect::from_min_size(screen_rect.min, vec2(w, screen_rect.height())) };
         let bg = crate::render::c32(app.project.theme.color("Secondary Background", pv.dark));
@@ -2403,7 +2469,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
         clip.text(r.left_center() + vec2(14.0 * s, 0.0), Align2::LEFT_CENTER, msg, FontId::proportional(14.0 * s), Color32::WHITE);
     }
     if let Some((title, msg)) = pv.dialog.clone() {
-        clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(dev, s) as u8), Color32::from_black_alpha(120));
+        clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(&dev, s) as u8), Color32::from_black_alpha(120));
         let r = Rect::from_center_size(screen_rect.center(), vec2(screen_rect.width() * 0.78, 170.0 * s));
         let bg = crate::render::c32(app.project.theme.color("Secondary Background", pv.dark));
         let fg = crate::render::c32(app.project.theme.color("Primary Text", pv.dark));
@@ -2420,7 +2486,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
 
     // confirm dialog (awaited by the action flow)
     if let Some(cf) = pv.confirm.clone() {
-        clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(dev, s) as u8), Color32::from_black_alpha(120));
+        clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(&dev, s) as u8), Color32::from_black_alpha(120));
         let r = Rect::from_center_size(screen_rect.center(), vec2(screen_rect.width() * 0.8, 180.0 * s));
         let bg = crate::render::c32(app.project.theme.color("Secondary Background", pv.dark));
         let fg = crate::render::c32(app.project.theme.color("Primary Text", pv.dark));
@@ -2453,7 +2519,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
     // bottom sheet / custom dialog showing a component
     if let Some((cid, centred, dismissible)) = pv.sheet {
         if let Some(comp) = app.project.component(cid) {
-            clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(dev, s) as u8), Color32::from_black_alpha(110));
+            clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(&dev, s) as u8), Color32::from_black_alpha(110));
             let bg = crate::render::c32(app.project.theme.color("Secondary Background", pv.dark));
             let rt_copy = pv.rt.clone();
             let mut rd = Renderer::new(&app.project, &rt_copy, clip.clone(), pv.dark, s, true, app.time);

@@ -47,6 +47,8 @@ pub const LUCIDE_SLIDERS_HORIZONTAL: char = '\u{e29a}';
 pub const LUCIDE_BRAIN: char = '\u{e3c6}';
 pub const LUCIDE_PENCIL: char = '\u{e1f9}';
 pub const LUCIDE_SCAN: char = '\u{e257}';
+pub const LUCIDE_SUN: char = '\u{e178}';
+pub const LUCIDE_MOON: char = '\u{e11e}';
 pub const LUCIDE_SQUARE: char = '\u{e167}';
 pub const LUCIDE_X: char = '\u{e1b2}';
 pub const LUCIDE_CHEVRON_RIGHT: char = '\u{e06f}';
@@ -151,6 +153,15 @@ pub enum DragItem {
     Move(u64),
     /// AppBar, FloatingActionButton, Drawer or End Drawer from the palette's PAGE ELEMENTS.
     PageElement(&'static str),
+}
+
+/// Which screen the device preview belongs to. FlutterFlow's eye opens Preview Mode (a quick, non-compiled
+/// device); the purple Test button opens Test Mode (a session with its own toolbar and End session).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum PreviewKind {
+    #[default]
+    Preview,
+    Test,
 }
 
 pub struct Preview {
@@ -269,6 +280,13 @@ pub struct FlowApp {
     pub sync_status: crate::status_rules::SyncStatus,
     pub clipboard: Option<Node>,
     pub preview: Option<Preview>,
+    pub preview_kind: PreviewKind,
+    /// The session toolbar's zoom (Fit = 1.0); Preview Mode keeps FlutterFlow's fit scale.
+    pub preview_zoom: f32,
+    /// The Test button asked for a session; the Test Mode page starts it once it has a layout.
+    pub test_mode_autostart: bool,
+    /// "End this test session?" is open.
+    pub test_mode_confirm_end: bool,
     pub show_code: bool,
     pub code_file: usize,
     pub code_cache: CodeCache,
@@ -468,6 +486,10 @@ impl FlowApp {
             sync_status: Default::default(),
             clipboard: None,
             preview: None,
+            preview_kind: PreviewKind::Preview,
+            preview_zoom: 1.0,
+            test_mode_autostart: false,
+            test_mode_confirm_end: false,
             show_code: false,
             code_file: 0,
             code_cache: Default::default(),
@@ -842,6 +864,8 @@ impl FlowApp {
         self.frame_start = None;
         self.revision += 1;
         self.preview = None;
+        self.preview_kind = PreviewKind::Preview;
+        self.test_mode_confirm_end = false;
         self.story = Default::default();
         self.page_overview.close_for_project_change();
         self.view = View::Editor;
@@ -1655,6 +1679,33 @@ impl FlowApp {
             pv.rt.page_state = page_state_defaults(p);
         }
         self.preview = Some(pv);
+        self.preview_kind = PreviewKind::Preview;
+        self.preview_zoom = 1.0;
+    }
+
+    /// The purple Test button: Test Mode owns the workspace and starts the local session (FlutterFlow's Test Mode
+    /// opens its own tab and gets the session ready). The page starts it on its first frame, once it can lay out.
+    pub fn open_test_mode(&mut self) {
+        self.left = LeftTab::TestMode;
+        self.test_mode_autostart = true;
+        self.test_mode_confirm_end = false;
+    }
+
+    /// The same device screen, drawn by Test Mode's page: no Preview Mode header, its toolbar is above it.
+    pub fn start_test_preview(&mut self) {
+        self.start_preview();
+        self.preview_kind = PreviewKind::Test;
+    }
+
+    /// The run triangle in the menu: build the local web app (FlutterFlow's Run Mode opens it in a browser).
+    pub fn start_run_mode(&mut self, ctx: &egui::Context) {
+        if self.dart_preview.begin(&self.project, ctx, &self.local.custom_sdk, true) {
+            self.toast("Building Run Mode…");
+        } else {
+            self.local.open = true;
+            self.local.step = 0;
+            self.toast("Set up Flutter in Local Run before running the app.");
+        }
     }
 
     pub fn run_preview_actions(&mut self, ctx: &egui::Context) {
@@ -1867,6 +1918,8 @@ impl FlowApp {
                 self.show_code = false;
             } else if self.preview.is_some() {
                 self.preview = None;
+                self.preview_kind = PreviewKind::Preview;
+                self.test_mode_confirm_end = false;
             } else {
                 self.selected = None;
             }
@@ -2086,74 +2139,143 @@ impl FlowApp {
 
     fn build_toolbar_right(&mut self, ui: &mut Ui) {
         ui.add_space(10.0);
-        // Purple split button: run icon and a separate menu chevron, as in the
-        // builder tour videos. Both open the run menu.
+        // Purple split button: the bolt starts Test Mode; the chevron opens the Test, Run & Publish menu.
         ui.spacing_mut().item_spacing.x = 0.0;
         let running = self.local.running_count();
+        let test_active = self.preview.is_some() && self.preview_kind == PreviewKind::Test;
         let chevron = egui::Button::new(lucide(LUCIDE_CHEVRON_DOWN, 16.0).color(Color32::WHITE)).fill(ACCENT)
             .corner_radius(CornerRadius { nw: 0, sw: 0, ne: 8, se: 8 }).min_size(vec2(30.0, 30.0));
-        let chevron = ui.add(chevron);
+        let chevron = ui.add(chevron).on_hover_text("Test, Run & Publish");
         let (sep, _) = ui.allocate_exact_size(vec2(1.0, 30.0), egui::Sense::hover());
         ui.painter().rect_filled(sep, 0.0, ACCENT);
         ui.painter().rect_filled(sep.shrink2(vec2(0.0, 7.0)), 0.0, Color32::from_white_alpha(70));
         let zap = egui::Button::new(chrome_icon("bolt", 19.0).color(Color32::WHITE)).fill(ACCENT)
             .corner_radius(CornerRadius { nw: 8, sw: 8, ne: 0, se: 0 }).min_size(vec2(36.0, 30.0));
-        let zap = ui.add(zap).on_hover_text(if running > 0 { format!("Run your app ({running} running)") } else { "Run your app".into() });
-        let r = zap.union(chevron);
+        let zap = ui.add(zap).on_hover_text(if test_active { "Test Mode running" } else { "Test Mode" });
+        // The bolt starts Test Mode; only the chevron opens the menu (the original's split button).
+        if zap.clicked() {
+            self.open_test_mode();
+        }
         ui.spacing_mut().item_spacing.x = 8.0;
-        egui::Popup::menu(&r).show(|ui| {
-            // RunModeMenuState.build (0x1d0d3a8): the title, one caption per mode, the
-            // Test / Run / Publish buttons, the web platform notice and "Project Run
-            // Versions". Test opens the preview, Run the Local Run panel and Publish
-            // the Web Deployment page (the hosted builds are online-only).
-            ui.set_min_width(340.0);
-            ui.label(RichText::new("Test, Run & Publish").size(15.0).strong().color(TEXT));
+        let versions = self.dart_preview.versions().to_vec();
+        let web = self.project.settings.get("platform.web").map(String::as_str).unwrap_or("true") == "true";
+        egui::Popup::menu(&chevron).show(|ui| {
+            // RunModeMenuState.build (0x1d0d3a8): "Test, Run & Publish", the mode buttons, Local Run,
+            // the web platform notice and "Project Run Versions". Test opens the Test Mode workspace,
+            // the play triangle builds a Run Mode, the Local Run row opens the Local Run panel and
+            // Publish the Web Deployment page (the hosted builds are online-only).
+            ui.set_min_width(392.0);
             ui.add_space(2.0);
-            for caption in ["Use test mode for faster iteration.", "Use run mode to share stable version.", "Publish your app to the web."] {
-                ui.label(RichText::new(caption).size(12.5).color(MUTED));
+            ui.horizontal(|ui| {
+                ui.label(chrome_icon("play_circle_outline", 18.0).color(MUTED));
+                ui.label(RichText::new("Test, Run & Publish").size(15.0).strong().color(TEXT));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    // _LargeRunModeMenuButtonState (0x1d11920): "Test".
+                    if ui.add(egui::Button::new(RichText::new("Test").color(Color32::WHITE).size(13.0)).fill(ACCENT)
+                        .corner_radius(7).min_size(vec2(58.0, 28.0))).clicked() {
+                        self.open_test_mode();
+                        ui.close();
+                    }
+                    let run = ui.add(egui::Button::new(chrome_icon("play_arrow", 17.0).color(TEXT)).frame(true)
+                        .stroke(Stroke::new(1.0, BORDER)).corner_radius(7)
+                        .min_size(vec2(30.0, 28.0))).on_hover_text("Run Mode");
+                    if run.clicked() {
+                        self.start_run_mode(ui.ctx());
+                        ui.close();
+                    }
+                });
+            });
+            ui.add_space(2.0);
+            ui.label(RichText::new("Use test mode for faster iteration.").size(12.5).color(MUTED));
+            ui.label(RichText::new("Use run mode to share stable version.").size(12.5).color(MUTED));
+            ui.label(RichText::new("Publish your app to the web.").size(12.5).color(MUTED));
+            ui.add_space(8.0);
+            // FlutterFlow Local Run: the desktop app's local devices, not a hosted build.
+            egui::Frame::new().fill(PANEL2).corner_radius(8).inner_margin(egui::Margin::symmetric(10, 8)).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    ui.label(chrome_icon("desktop_windows", 20.0).color(ACCENT_HI));
+                    ui.vertical(|ui| {
+                        ui.label(RichText::new("FlutterFlow Local Run").size(13.5).strong().color(TEXT));
+                        ui.label(RichText::new("Run your app on your local devices with hot reload.").size(12.0).color(MUTED));
+                    });
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.add(egui::Button::new(chrome_icon("open_in_new", 16.0).color(TEXT)).frame(false)).clicked() {
+                            self.local.panel = true;
+                            ui.close();
+                        }
+                    });
+                });
+            });
+            ui.add_space(8.0);
+            if web {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Publish your app to the web.").size(12.5).color(MUTED));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.add(egui::Button::new(RichText::new("Publish").color(Color32::WHITE).size(12.0)).fill(ACCENT)
+                            .corner_radius(7).min_size(vec2(86.0, 28.0))).clicked() {
+                            self.left = LeftTab::Settings;
+                            self.schema.settings_sel = crate::settings::SECTIONS.iter().position(|s| s.name == "Web Deployment").unwrap_or(0);
+                            ui.close();
+                        }
+                    });
+                });
+            } else {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(RichText::new("You must enable the web platform in settings in order to publish to the web.").size(12.0).color(MUTED));
+                    // Closure 0x1d100b4: App Settings › Platforms.
+                    if ui.add(egui::Button::new(RichText::new("Go to Settings").color(Color32::WHITE).size(12.0)).fill(ACCENT)
+                        .corner_radius(7).min_size(vec2(118.0, 28.0))).clicked() {
+                        self.left = LeftTab::Settings;
+                        self.schema.settings_sel = crate::settings::SECTIONS.iter().position(|s| s.name == "Platforms").unwrap_or(0);
+                        ui.close();
+                    }
+                });
             }
             ui.add_space(8.0);
-            let web = self.project.settings.get("platform.web").map(String::as_str).unwrap_or("true") == "true";
+            ui.separator();
             ui.horizontal(|ui| {
-                // _LargeRunModeMenuButtonState (0x1d11920): "Test".
-                if ui.button("Test").clicked() {
-                    self.start_preview();
+                ui.label(RichText::new("Project Run Versions").size(13.5).strong().color(TEXT));
+                ui.add(egui::Button::new(chrome_icon("info_outline", 14.0).color(MUTED)).frame(false)).on_hover_text(
+                    "Note: Due to security concerns, run mode links can only be viewed by users with access to the project (for now). In order to share publicly, please use web publishing instead.",
+                );
+            });
+            ui.label(RichText::new("Below are the versions of your past builds or “run modes”. You can copy and share links.").size(12.0).color(MUTED));
+            if versions.is_empty() {
+                ui.label(RichText::new("No previous builds. Hit the \"Run\" button to start a build.").size(12.0).color(MUTED));
+            } else {
+                ui.add_space(4.0);
+                for v in versions.iter().take(4) {
+                    egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(8)
+                        .inner_margin(egui::Margin::symmetric(10, 7)).show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.horizontal(|ui| {
+                                ui.vertical(|ui| {
+                                    ui.label(RichText::new(&v.at).size(12.5).strong().color(TEXT));
+                                    ui.label(RichText::new(&v.url).size(11.5).color(ACCENT_HI));
+                                });
+                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                    if ui.add(egui::Button::new(chrome_icon("content_copy", 15.0).color(MUTED)).frame(false))
+                                        .on_hover_text("Copy link").clicked() {
+                                        ui.ctx().copy_text(v.url.clone());
+                                    }
+                                });
+                            });
+                        });
+                }
+            }
+            // Rebuild additions: custom Dart code runs in Dart Preview; local runs stop here.
+            ui.separator();
+            ui.horizontal(|ui| {
+                if ui.button("Dart Preview").clicked() {
+                    self.dart_preview.show(&self.local.custom_sdk);
                     ui.close();
                 }
-                if ui.button("Run").clicked() {
-                    self.local.panel = true;
-                    ui.close();
-                }
-                if ui.add_enabled(web, egui::Button::new("Publish")).clicked() {
-                    self.left = LeftTab::Settings;
-                    self.schema.settings_sel = crate::settings::SECTIONS.iter().position(|s| s.name == "Web Deployment").unwrap_or(0);
+                if running > 0 && ui.button("■  Stop all local runs").clicked() {
+                    self.local.stop_all();
                     ui.close();
                 }
             });
-            if !web {
-                ui.add_space(6.0);
-                ui.label(RichText::new("You must enable the web platform in settings in order to publish to the web.").size(12.0).color(MUTED));
-                // Closure 0x1d100b4: App Settings › Platforms.
-                if ui.button("Go to Settings").clicked() {
-                    self.left = LeftTab::Settings;
-                    self.schema.settings_sel = crate::settings::SECTIONS.iter().position(|s| s.name == "Platforms").unwrap_or(0);
-                    ui.close();
-                }
-            }
-            ui.separator();
-            ui.label(RichText::new("Project Run Versions").size(13.5).strong().color(TEXT));
-            ui.label(RichText::new("Below are the versions of your past builds or “run modes”. You can copy and share links.").size(12.0).color(MUTED));
-            ui.label(RichText::new("No builds yet. Use Run to create one.").size(12.0).color(MUTED));
-            // Rebuild additions: custom Dart code runs in Dart Preview; local runs stop here.
-            ui.separator();
-            if ui.button("Dart Preview").clicked() {
-                self.dart_preview.show(&self.local.custom_sdk);
-                ui.close();
-            }
-            if self.local.running_count() > 0 && ui.button("■  Stop all local runs").clicked() {
-                self.local.stop_all();
-                ui.close();
-            }
         });
         ui.add_space(8.0);
         // Local Run's top bar controls (_localRunTopBarControls 0x414e490) only
@@ -2825,7 +2947,7 @@ impl FlowApp {
 
     fn draw_build(&mut self, ctx: &egui::Context) {
         egui::TopBottomPanel::bottom("status").exact_height(28.0).frame(egui::Frame::new().fill(BG)).show(ctx, |ui| self.status_bar(ui));
-        if self.preview.is_some() {
+        if self.preview.is_some() && self.preview_kind == PreviewKind::Preview {
             egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::canvas::preview(self, ui));
         } else {
             egui::SidePanel::left("rail").exact_width(48.0).resizable(false).show_separator_line(false).frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::left::rail(self, ui));
