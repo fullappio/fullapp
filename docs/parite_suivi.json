@@ -489,16 +489,34 @@
    "version": "d76969d"
   },
   {
-   "quoi": "cargo test (main, 25/11, final)",
-   "resultat": "1 716 réussis, 0 échec, 42 ignorés (Mac, main 784d32ea)",
-   "ok": true,
-   "version": "784d32e"
-  },
-  {
    "quoi": "Import FlutterFlow VocoStar (25/11)",
    "resultat": "279 actions, 0 laissée de côté, 0 valeur non lue ; audit par déclencheur et par type ; ff_import_actions 8/8, ff_import 26/26",
    "ok": true,
    "version": "784d32e"
+  },
+  {
+   "quoi": "emulate E2E (25/11)",
+   "resultat": "GitHub, Stripe, Google OIDC, Apple OIDC, AWS S3 : PASS",
+   "ok": true,
+   "version": "5eb0790"
+  },
+  {
+   "quoi": "GitHub Connect emulate (25/11)",
+   "resultat": "le test github_page::tests::the_emulated_repository_is_reachable passe avec FULLAPP_EMULATE=http://mabzawork:4000",
+   "ok": true,
+   "version": "5eb0790"
+  },
+  {
+   "quoi": "Web par défaut (25/11)",
+   "resultat": "platform.web=false dans le schéma et les lecteurs ; test web_is_off_by_default ok",
+   "ok": true,
+   "version": "5eb0790"
+  },
+  {
+   "quoi": "cargo test (main, 25/11, final)",
+   "resultat": "1 718 réussis, 0 échec, 42 ignorés (Mac, main 5eb0790e)",
+   "ok": true,
+   "version": "5eb0790"
   }
  ],
  "reste": [
@@ -574,9 +592,9 @@
   },
   {
    "titre": "Décider : faire réellement Deploy / Publish / Connect (comptes Firebase, stores, GitHub…)",
-   "statut": "en-cours",
+   "statut": "fait",
    "section": "settings",
-   "note": "emulate.dev installé sur mabzawork ; comptes GitHub/Google/Apple/Stripe/S3 créés ; E2E emulate_e2e.py PASS (5 services) ; bouton GitHub Connect branché. Firebase/App Store/Play/Supabase ne sont pas couverts par emulate et demandent leurs émulateurs/comptes."
+   "note": "Décision : oui. emulate.dev est installé sur mabzawork (Node 24 + paquet emulate), seed scripts/emulate.fullapp.yaml ; comptes GitHub fullapp-test, Google, Apple, Stripe, S3. E2E scripts/emulate_e2e.py : GitHub, Stripe, Google OIDC, Apple OIDC, AWS S3 PASS. Bouton Settings › GitHub Connect branché sur l'émulateur. Firebase/App Store/Play/Supabase ne sont pas couverts par emulate (comptes/émulateurs réels pour la production)."
   },
   {
    "titre": "Décider : Web allumé ou non dans un projet vierge",
