@@ -1,0 +1,1 @@
+{"request":{"method":"GET","urlPath":"/androidpublisher/v3/applications/com.fullapp.test/reviews"},"response":{"status":200,"headers":{"Content-Type":"application/json"},"jsonBody":{"kind":"androidpublisher#reviewsList","reviews":[]}}}

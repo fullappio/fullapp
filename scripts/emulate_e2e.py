@@ -25,6 +25,8 @@ APPLE = HOST + ":4004"
 AWS = HOST + ":4007"
 FIREBASE = HOST + ":9099"
 FIRESTORE = HOST + ":8080"
+SUPABASE = os.environ.get("FULLAPP_SUPABASE", HOST + ":4200")
+PLAY = os.environ.get("FULLAPP_PLAY", HOST + ":4600")
 STRIPE = HOST + ":4009"
 TOKEN = os.environ.get("FULLAPP_GITHUB_TOKEN", "test_token_fullapp")
 
@@ -109,6 +111,20 @@ def apple():
 
 
 
+
+def supabase():
+    key = "supabase_anon_key_example"
+    h = {"apikey": key, "Authorization": "Bearer " + key}
+    _, rows = request("GET", SUPABASE + "/rest/v1/todos?select=*", headers=h)
+    assert any(r.get("title") == "FullApp E2E" for r in rows), rows
+    _, token = request("POST", SUPABASE + "/auth/v1/token?grant_type=password", {"email": "fullapp@example.com", "password": "test1234"}, h)
+    assert token.get("access_token"), token
+    row = {"id": 9001, "title": "FullApp Supabase E2E", "completed": False}
+    h2 = dict(h); h2["Prefer"] = "resolution=merge-duplicates"
+    request("POST", SUPABASE + "/rest/v1/todos", row, h2)
+    _, rows = request("GET", SUPABASE + "/rest/v1/todos?id=eq.9001&select=*", headers=h)
+    assert rows and rows[0]["title"] == "FullApp Supabase E2E", rows
+
 def firebase():
     email, password = "fullapp@example.com", "test1234"
     base = FIREBASE + "/identitytoolkit.googleapis.com/v1/accounts:"
@@ -122,6 +138,16 @@ def firebase():
     request("PATCH", doc, {"fields": {"name": {"stringValue": "FullApp"}, "ok": {"booleanValue": True}}}, h)
     _, got = request("GET", doc, headers=h)
     assert got["fields"]["name"]["stringValue"] == "FullApp" and got["fields"]["ok"]["booleanValue"] is True, got
+
+
+def play():
+    base = PLAY + "/androidpublisher/v3/applications/com.fullapp.test"
+    _, edit = request("GET", base + "/edits")
+    assert edit.get("id") == "fullapp-e2e-edit", edit
+    status, _ = request("POST", base + "/edits")
+    assert status == 200, status
+    _, reviews = request("GET", base + "/reviews")
+    assert reviews.get("kind") == "androidpublisher#reviewsList", reviews
 
 def aws():
     status, body = request("GET", AWS + "/fullapp-e2e")
@@ -139,6 +165,8 @@ def main():
         check("Google OIDC", google),
         check("Apple Sign In OIDC", apple),
         check("Firebase Auth/Firestore", firebase),
+        check("Supabase Auth/PostgREST", supabase),
+        check("Google Play Developer mock", play),
         check("AWS S3", aws),
     ]
     if not all(results):

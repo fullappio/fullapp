@@ -1,0 +1,14 @@
+tokens:
+  test_token_admin:
+    login: admin
+supabase:
+  anon_key: supabase_anon_key_example
+  service_role_key: supabase_service_role_key_example
+  users:
+    - email: fullapp@example.com
+      password: test1234
+  tables:
+    todos:
+      - id: 1
+        title: FullApp E2E
+        completed: false

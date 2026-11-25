@@ -1,0 +1,1 @@
+{"request":{"method":"GET","urlPath":"/androidpublisher/v3/applications/com.fullapp.test/edits"},"response":{"status":200,"headers":{"Content-Type":"application/json"},"jsonBody":{"kind":"androidpublisher#appEdit","id":"fullapp-e2e-edit","expiryTimeSeconds":"9999999999"}}}

@@ -535,6 +535,30 @@
    "resultat": "compte fullapp@example.com créé, document Firestore e2e/fullapp écrit et relu",
    "ok": true,
    "version": "75008ff"
+  },
+  {
+   "quoi": "Supabase Auth/PostgREST (25/11)",
+   "resultat": "pleaseai/emulate : table todos lue/écrite, compte fullapp@example.com connecté",
+   "ok": true,
+   "version": "9faf2ae"
+  },
+  {
+   "quoi": "App Store Connect ES256 (25/11)",
+   "resultat": "@emulates/app-store-connect : JWT ES256 vérifié, beta tester créé et relu",
+   "ok": true,
+   "version": "9faf2ae"
+  },
+  {
+   "quoi": "Google Play mock (25/11)",
+   "resultat": "WireMock Android Publisher : edits GET/POST, reviews GET",
+   "ok": true,
+   "version": "9faf2ae"
+  },
+  {
+   "quoi": "emulate E2E (25/11, 9 services/endpoints)",
+   "resultat": "8 PASS Python + PASS App Store Connect Node",
+   "ok": true,
+   "version": "9faf2ae"
   }
  ],
  "reste": [
@@ -612,7 +636,7 @@
    "titre": "Décider : faire réellement Deploy / Publish / Connect (comptes Firebase, stores, GitHub…)",
    "statut": "fait",
    "section": "settings",
-   "note": "Décision : oui. emulate.dev + Firebase Emulator Suite installés sur mabzawork ; comptes GitHub fullapp-test, Google, Apple, Stripe, Firebase (fullapp@example.com) et S3 fullapp-e2e. E2E scripts/emulate_e2e.py : GitHub, Stripe, Google OIDC, Apple OIDC, Firebase Auth/Firestore, AWS S3 PASS. Bouton Settings › GitHub Connect branché. Restent App Store Connect, Google Play (comptes réels) et Supabase local (Docker/root indisponible sur mabzawork)."
+   "note": "Décision : oui. emulate.dev, Firebase Emulator Suite, @pleaseai/emulate (Supabase) et @emulates/app-store-connect installés ; Play mock WireMock. Comptes GitHub/Google/Apple/Stripe/Firebase/Supabase/S3. E2E : 8 PASS (GitHub, Stripe, Google, Apple, Firebase, Supabase, Play mock, S3) + PASS App Store Connect (JWT ES256). Bouton GitHub Connect branché. Limites : publication App Store/Play réelle, RLS Supabase, Functions/Hosting de production (comptes/Docker/root requis)."
   },
   {
    "titre": "Décider : Web allumé ou non dans un projet vierge",
