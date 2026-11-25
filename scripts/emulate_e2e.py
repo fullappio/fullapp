@@ -23,6 +23,8 @@ GITHUB = HOST + ":4001"
 GOOGLE = HOST + ":4002"
 APPLE = HOST + ":4004"
 AWS = HOST + ":4007"
+FIREBASE = HOST + ":9099"
+FIRESTORE = HOST + ":8080"
 STRIPE = HOST + ":4009"
 TOKEN = os.environ.get("FULLAPP_GITHUB_TOKEN", "test_token_fullapp")
 
@@ -106,6 +108,21 @@ def apple():
     assert jwks.get("keys"), jwks
 
 
+
+def firebase():
+    email, password = "fullapp@example.com", "test1234"
+    base = FIREBASE + "/identitytoolkit.googleapis.com/v1/accounts:"
+    try:
+        _, who = request("POST", base + "signInWithPassword?key=test", {"email": email, "password": password, "returnSecureToken": True})
+    except urllib.error.HTTPError:
+        _, who = request("POST", base + "signUp?key=test", {"email": email, "password": password, "returnSecureToken": True})
+    assert who.get("idToken") and who.get("email") == email, who
+    doc = FIRESTORE + "/v1/projects/demo-fullapp/databases/(default)/documents/e2e/fullapp"
+    h = {"Authorization": "Bearer owner", "Content-Type": "application/json"}
+    request("PATCH", doc, {"fields": {"name": {"stringValue": "FullApp"}, "ok": {"booleanValue": True}}}, h)
+    _, got = request("GET", doc, headers=h)
+    assert got["fields"]["name"]["stringValue"] == "FullApp" and got["fields"]["ok"]["booleanValue"] is True, got
+
 def aws():
     status, body = request("GET", AWS + "/fullapp-e2e")
     assert status == 200, (status, body[:80])
@@ -121,6 +138,7 @@ def main():
         check("Stripe", stripe),
         check("Google OIDC", google),
         check("Apple Sign In OIDC", apple),
+        check("Firebase Auth/Firestore", firebase),
         check("AWS S3", aws),
     ]
     if not all(results):
