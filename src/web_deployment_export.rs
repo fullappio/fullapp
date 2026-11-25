@@ -115,7 +115,7 @@ mod tests {
     #[test]
     fn web_settings_reach_the_exported_code() {
         let mut p = crate::model::project_from_template("Blank", "mytesta");
-        for (k, v) in [("web.pwa", "true"), ("web.orientation", "Landscape Secondary"), ("web.status_bar_color", "#123456"), ("web.description", "Fresh \"food\""),
+        for (k, v) in [("platform.web", "true"), ("web.pwa", "true"), ("web.orientation", "Landscape Secondary"), ("web.status_bar_color", "#123456"), ("web.description", "Fresh \"food\""),
             ("web.emoji", "false"), ("web.bundle_canvaskit", "true"), ("web.canvaskit_base_url", "/ck/"), ("web.wasm", "true"), ("web.url_strategy", "none"),
             ("web.individual_titles", "true")] { set(&mut p, k, v); }
         let manifest = file(&p, MANIFEST);
