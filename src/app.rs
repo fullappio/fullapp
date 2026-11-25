@@ -1699,7 +1699,7 @@ impl FlowApp {
 
     /// The run triangle in the menu: build the local web app (FlutterFlow's Run Mode opens it in a browser).
     pub fn start_run_mode(&mut self, ctx: &egui::Context) {
-        if self.dart_preview.begin(&self.project, ctx, &self.local.custom_sdk, true) {
+        if self.dart_preview.begin(&self.project, ctx, &self.local.custom_sdk, crate::dart_preview::OpenWhenBuilt::Browser) {
             self.toast("Building Run Mode…");
         } else {
             self.local.open = true;

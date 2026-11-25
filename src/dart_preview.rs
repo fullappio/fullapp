@@ -73,6 +73,15 @@ pub struct RunVersion {
     pub url: String,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub enum OpenWhenBuilt {
+    /// Test Mode shows the device in its own session page.
+    #[default]
+    None,
+    /// The default browser, as FlutterFlow's Run Mode.
+    Browser,
+}
+
 #[derive(Default)]
 pub struct DartPreview {
     pub open: bool,
@@ -85,9 +94,8 @@ pub struct DartPreview {
     pub url: Option<String>,
     /// Run versions of this process, newest first (RunModeMenu's list).
     pub versions: Vec<RunVersion>,
-    /// Open the compiled app in its floating window when the build finishes (Run Mode), or keep it in the
-    /// Test Mode session page only.
-    auto_open: bool,
+    /// What to do with the compiled app when the build finishes.
+    auto_open: OpenWhenBuilt,
     error: Option<String>,
     zoom: f64,
     snapshot: String,
@@ -121,7 +129,7 @@ impl DartPreview {
     }
 
     /// Run Mode starts the same local web build without switching the workspace to Test Mode.
-    pub fn begin(&mut self, project: &Project, ctx: &egui::Context, custom_sdk: &str, open_when_built: bool) -> bool {
+    pub fn begin(&mut self, project: &Project, ctx: &egui::Context, custom_sdk: &str, open_when_built: OpenWhenBuilt) -> bool {
         if self.sdks.is_empty() {
             self.sdks = crate::localrun::detect_sdks(custom_sdk);
         }
@@ -242,7 +250,10 @@ impl DartPreview {
                     self.url = Some(server.url.clone());
                     self.server = Some(server);
                     self.snapshot = self.building_snapshot.clone();
-                    if self.auto_open { self.open_native(); }
+                    match self.auto_open {
+                        OpenWhenBuilt::Browser => self.open_in_browser(),
+                        OpenWhenBuilt::None => {}
+                    }
                     self.record_version();
                 }
             },
@@ -276,6 +287,21 @@ impl DartPreview {
             }
         }
     }
+
+    /// Run Mode's outcome: the default browser, not the editor's floating window.
+    fn open_in_browser(&self) {
+        let Some(url) = &self.url else { return };
+        #[cfg(target_os = "macos")]
+        let mut command = Command::new("open");
+        #[cfg(target_os = "linux")]
+        let mut command = Command::new("xdg-open");
+        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+        return;
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        {
+            let _ = command.arg(url).spawn();
+        }
+    }
 }
 impl Drop for DartPreview {
     fn drop(&mut self) {
@@ -305,7 +331,7 @@ pub fn test_mode_page(app: &mut FlowApp, ui: &mut egui::Ui) {
             app.local.step = 0;
         } else {
             app.start_test_preview();
-            app.dart_preview.begin(&app.project, ui.ctx(), &app.local.custom_sdk, false);
+            app.dart_preview.begin(&app.project, ui.ctx(), &app.local.custom_sdk, OpenWhenBuilt::None);
         }
     }
     if let Some(error) = app.dart_preview.error.clone().filter(|_| !running) {
@@ -349,7 +375,7 @@ pub fn test_mode_page(app: &mut FlowApp, ui: &mut egui::Ui) {
             app.local.step = 0;
         } else {
             app.start_test_preview();
-            app.dart_preview.begin(&app.project, ui.ctx(), &app.local.custom_sdk, false);
+            app.dart_preview.begin(&app.project, ui.ctx(), &app.local.custom_sdk, OpenWhenBuilt::None);
         }
     }
 }
@@ -445,14 +471,14 @@ fn session(app: &mut FlowApp, ui: &mut egui::Ui) {
     right -= 34.0;
     if icon_btn(ui, egui::pos2(right - 14.0, cy), crate::app::LUCIDE_ROTATE_CW, "Hot restart") {
         app.start_test_preview();
-        app.dart_preview.begin(&app.project, ui.ctx(), &app.local.custom_sdk, false);
+        app.dart_preview.begin(&app.project, ui.ctx(), &app.local.custom_sdk, OpenWhenBuilt::None);
     }
     right -= 34.0;
     let hot = running;
     if icon_btn(ui, egui::pos2(right - 14.0, cy), crate::app::LUCIDE_ZAP, if hot { "Building…" } else { "Hot reload" }) && !hot {
         // The local session is a compiled web build: a reload is a fresh build of the changed project.
         app.start_test_preview();
-        app.dart_preview.begin(&app.project, ui.ctx(), &app.local.custom_sdk, false);
+        app.dart_preview.begin(&app.project, ui.ctx(), &app.local.custom_sdk, OpenWhenBuilt::None);
         app.toast("Hot reload: rebuilding the local session…");
     }
 
