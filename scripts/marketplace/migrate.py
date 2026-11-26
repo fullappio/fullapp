@@ -87,8 +87,11 @@ def default_name(key):
 class Migration:
     def __init__(self, project):
         self.report = Report()
-        # Components by name, for the oldest references (`legacyFfWidgetClass: "NavBarWithMiddleButton"`).
-        self.components = {w.get("name"): k for k, w in (project.get("widgetClasses") or {}).items() if isinstance(w, dict)}
+        # Components by name, for the oldest references (`legacyFfWidgetClass: "NavBarWithMiddleButton"`), as the key
+        # of their root widget: the archive names a component by it (`component/id-<root key>`), and the oldest
+        # projects key their classes by name (`widgetClasses: {messagePreview: {node: {key: Container_dr31gpj7}}}`).
+        self.components = {w.get("name"): (w.get("node") or {}).get("key") or k
+                           for k, w in (project.get("widgetClasses") or {}).items() if isinstance(w, dict)}
 
     # ------------------------------------------------------------------ types
 
@@ -419,6 +422,123 @@ def lift(d, migration, project):
             lift(x, migration, project)
 
 
+LIST_OPERATIONS = ("listContains", "listNumItems", "listItemAtIndex", "listHasValueOperation", "listTakeOperation",
+                   "listMapOperation", "listFilterOperation", "listSortOperation", "listUniqueOperation", "indexInList")
+LIST_UPDATES = ("addToList", "removeFromList", "removeFromListAtIndex", "updateAtIndex", "insertAtIndex", "clearList")
+
+
+def state_kinds(data, report):
+    """A state variable an old template reads without saying whose it is (`localState: {fieldIdentifier}` without
+    `stateVariableType`): the page's or component's own when it declares one of that name
+    (`classModel.stateFields`), else the app's (iMessage's « messageReaction »).
+
+    A variable declared nowhere (a page or component template of the marketplace, which comes without the project's
+    app state: BMW APP's « Blue », Dynamic item selector's « itemsSelected ») is declared: the page's or component's
+    when its updates say so (`updateType: WIDGET`), else the app's (FlutterFlow's former « Local State »), with the
+    type its uses give it: a list when it is read or updated as one, of the values it is given (Boolean when they are
+    true or false, or none is given)."""
+    app = {((f.get("parameter") or {}).get("identifier") or {}).get("name") for f in (data.get("appState") or {}).get("fields") or []}
+
+    def kind_of(use):
+        if not use["values"] and use.get("hint"):
+            return use["hint"]
+        # A list nothing types: of texts (a generated list's items, compared with them).
+        if not use["values"] and use["list"]:
+            return "String"
+        return scalar(use["values"])
+
+    def scalar(values):
+        def number(x, kind):
+            try:
+                kind(x)
+                return True
+            except ValueError:
+                return False
+        if values <= {"true", "false"}:
+            return "Boolean"
+        if all(number(x, int) for x in values):
+            return "Integer"
+        if all(number(x, float) for x in values):
+            return "Double"
+        return "String"
+
+    def hint(key):
+        """The type of the value a property `key` takes (the variable set on it)."""
+        key = (key or "").lower()
+        return ("Color" if "color" in key else "Boolean" if any(k in key for k in ("visible", "condition", "toggle", "value_value", "valuevalue", "checked"))
+                else "Double" if any(k in key for k in ("pixels", "width", "height", "size", "opacity")) else "ImagePath" if "path" in key
+                else "String" if "text" in key else None)
+
+    def walk(v, refs, uses, update_type=None, prop=None):
+        if isinstance(v, dict):
+            update_type = v.get("updateType", update_type)
+            base = v.get("baseVariable") if isinstance(v.get("baseVariable"), dict) else {}
+            local = base.get("localState")
+            if isinstance(local, dict) and "stateVariableType" not in local and isinstance(local.get("fieldIdentifier"), dict):
+                name = local["fieldIdentifier"].get("name")
+                if name:
+                    refs.append(local)
+                    use = uses.setdefault(name, {"values": set(), "list": False, "types": set()})
+                    operations = [o for o in v.get("operations") or [] if isinstance(o, dict)]
+                    # A list when read as one, or when a list is generated from it.
+                    if any(any(k in o for k in LIST_OPERATIONS) for o in operations) or prop == "generatorVariable":
+                        use["list"] = True
+                    # Read as it is, or as a list's item: the type of the property it is set on.
+                    if hint(prop) and (not operations or all("listItemAtIndex" in o for o in operations)):
+                        use.setdefault("hint", hint(prop))
+            field = v.get("fieldIdentifier") or v.get("localStateField")
+            if isinstance(field, dict) and field.get("name") and any(k in v for k in ("setValue", "clearValue") + LIST_UPDATES):
+                use = uses.setdefault(field["name"], {"values": set(), "list": False, "types": set()})
+                use["types"].add(update_type)
+                if any(k in v for k in LIST_UPDATES):
+                    use["list"] = True
+                for k in ("setValue",) + LIST_UPDATES:
+                    value = ((v.get(k) or {}).get("inputValue") or {}).get("serializedValue") if isinstance(v.get(k), dict) else None
+                    if value is not None:
+                        use["values"].add(str(value))
+            for k, x in v.items():
+                walk(x, refs, uses, update_type, prop if k in ("variable", "baseVariable", "inputValue", "value") else k)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x, refs, uses, update_type, prop)
+
+    missing_app = {}
+    for widget in (data.get("widgetClasses") or {}).values():
+        if not isinstance(widget, dict):
+            continue
+        model = widget.setdefault("classModel", {}) if isinstance(widget.get("classModel", {}), dict) else {}
+        own = {((f.get("parameter") or {}).get("identifier") or {}).get("name") for f in model.get("stateFields") or []}
+        refs, uses = [], {}
+        walk(widget, refs, uses)
+        for local in refs:
+            name = local["fieldIdentifier"]["name"]
+            use = uses.get(name, {"values": set(), "list": False, "types": set()})
+            if name not in own and name not in app:
+                if "WIDGET" in use["types"]:
+                    data_type = {"listType": {"scalarType": kind_of(use)}} if use["list"] else {"scalarType": kind_of(use)}
+                    model.setdefault("stateFields", []).append({"parameter": {"identifier": {"name": name}, "dataType": data_type}})
+                    own.add(name)
+                    report.migrated["page or component state added for an undeclared local state"] += 1
+                else:
+                    known = missing_app.setdefault(name, {"values": set(), "list": False})
+                    known["values"] |= use["values"]
+                    known["list"] |= use["list"]
+                    if use.get("hint"):
+                        known.setdefault("hint", use["hint"])
+            kind = "WIDGET_CLASS_STATE" if name in own else "APP_STATE"
+            local["stateVariableType"] = kind
+            report.migrated[f"localState → stateVariableType {kind}"] += 1
+        if not model and "classModel" in widget:
+            widget.pop("classModel")
+    if missing_app:
+        fields = data.setdefault("appState", {}).setdefault("fields", [])
+        for name in sorted(missing_app):
+            use = missing_app[name]
+            data_type = {"listType": {"scalarType": kind_of(use)}} if use["list"] else {"scalarType": kind_of(use)}
+            fields.append({"parameter": {"identifier": {"name": name}, "dataType": data_type}, "persisted": False})
+            report.migrated["app state added for an undeclared local state"] += 1
+
+
 def project(data, report=None):
     """The project (FFProject, as native.py wraps the other schemas) in the current format; `report` accumulates."""
     m = Migration(data)
@@ -438,6 +558,7 @@ def project(data, report=None):
     if isinstance(schema, dict):
         data["backend"]["dataSchemaConfig"] = m.tree(schema, ["dataSchemaConfig"])
     lift(data, m, data)
+    state_kinds(data, m.report)
     if report is not None:
         report.merge(m.report)
     return data
