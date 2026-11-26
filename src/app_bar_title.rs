@@ -186,7 +186,7 @@ mod tests {
         assert!(before.contains("title: Text('Page Title', style: "), "{before}");
         let page = p.pages[1].id;
         let id = ensure(&mut p, page).unwrap();
-        let n = find_mut(&mut p.pages[1], id).unwrap();
+        let n = p.pages[1].find_in_slots_mut(id).unwrap();
         n.props.button_mut().text_shadows = vec![[2.0, 3.0, 4.0]];
         n.props.button_mut().text_shadow_colors = vec![ColorRef::theme("Secondary Text")];
         *n.props.max_lines_mut() = 2;
@@ -194,7 +194,7 @@ mod tests {
         let title = &code[code.find("title: ").unwrap()..];
         assert!(title.starts_with("title: Text(") && title.contains("'Page Title'") && title.contains("maxLines: 2"), "{code}");
         assert!(title.contains("fontSize: 22.0") && title.contains("shadows: [Shadow(color: ") && !title[..title.find("actions:").unwrap()].contains("0x40000000"), "{code}");
-        crate::model::set_text_gradient(&mut find_mut(&mut p.pages[1], id).unwrap().props, true);
+        crate::model::set_text_gradient(&mut p.pages[1].find_in_slots_mut(id).unwrap().props, true);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[1]).text;
         assert!(code.contains("title: GradientText(") && code.contains("simple_gradient_text"), "{code}");
     }
@@ -205,7 +205,7 @@ mod tests {
         let mut p = project();
         let page = p.pages[1].id;
         let id = ensure(&mut p, page).unwrap();
-        *find_mut(&mut p.pages[1], id).unwrap().props.text_mut() = String::new();
+        *p.pages[1].find_in_slots_mut(id).unwrap().props.text_mut() = String::new();
         sync(p.pages[1].app_bar.as_mut().unwrap());
         assert!(has_title(p.pages[1].app_bar.as_ref().unwrap()), "an empty Text stays the title");
         let ctx = egui::Context::default();
@@ -225,7 +225,7 @@ mod tests {
         let mut p = project();
         let page = p.pages[1].id;
         let id = ensure(&mut p, page).unwrap();
-        *find_mut(&mut p.pages[1], id).unwrap().props.selectable_mut() = true;
+        *p.pages[1].find_in_slots_mut(id).unwrap().props.selectable_mut() = true;
         let text = crate::dsl::page_to_dart(&p, &p.pages[1]);
         let (back, _) = crate::dsl::page_from_dart(&text, &p, Some(page)).unwrap_or_else(|e| panic!("{e:?}\n{text}"));
         assert_eq!(back.app_bar, p.pages[1].app_bar, "{text}");
@@ -243,7 +243,7 @@ mod tests {
         for i in 0..p.pages.len() {
             let page = p.pages[i].id;
             let id = ensure(&mut p, page).unwrap();
-            let n = find_mut(&mut p.pages[i], id).unwrap();
+            let n = p.pages[i].find_in_slots_mut(id).unwrap();
             match i {
                 1 => {
                     n.props.button_mut().text_shadows = vec![[2.0, 2.0, 2.0]];
@@ -269,7 +269,7 @@ mod tests {
         let page = p.pages[1].id;
         let id = ensure(&mut p, page).unwrap();
         {
-            let n = find_mut(&mut p.pages[1], id).unwrap();
+            let n = p.pages[1].find_in_slots_mut(id).unwrap();
             *n.props.text_mut() = "Hello".into();
             *n.props.selectable_mut() = true;
             *n.props.color_mut() = ColorRef::theme("Primary Text");
