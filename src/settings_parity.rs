@@ -73,6 +73,9 @@ pub struct State {
     /// Other local projects (files under the states folder, `"projects": ["projects/x.json"]`), listed as the
     /// dashboard lists this computer's projects (the library projects of Project Dependencies).
     pub projects: Vec<String>,
+    /// The dashboard/account state: `"page"`, `"profile_name"`, `"profile_email"`, `"sign_in"`, `"appearance"`,
+    /// `"interface_size"`, `"new_ui"`, `"user_menu"`, `"account_dialog"`.
+    pub dashboard: serde_json::Map<String, Value>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -182,6 +185,7 @@ pub fn parse_state(v: &Value) -> Result<State, String> {
         file: String::new(),
         project: o.get("project").and_then(Value::as_object).cloned().unwrap_or_default(),
         projects: o.get("projects").and_then(Value::as_array).map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default(),
+        dashboard: o.get("dashboard").and_then(Value::as_object).cloned().unwrap_or_default(),
         capture, settings, steps, size,
     })
 }
@@ -301,7 +305,7 @@ impl Player<'_> {
         // Rendered without a GPU: the canvas draws a shader's stand-in instead of its GL callback (crate::shader_canvas).
         self.ctx.data_mut(|d| d.insert_temp(egui::Id::new(crate::shader_canvas::SOFTWARE_RASTER), true));
         let app = &mut self.app;
-        let out = self.ctx.run(egui::RawInput {
+        let mut out = self.ctx.run(egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(self.size[0], self.size[1]))),
             time: Some(self.frame as f64 / 60.0),
             predicted_dt: 1.0 / 60.0,
@@ -310,6 +314,10 @@ impl Player<'_> {
             events: self.screenshot.take().into_iter().chain(events).collect(),
             ..Default::default()
         }, |ctx| app.draw_ui(ctx));
+        if self.app.dashboard.light && self.app.view == View::Editor && self.app.modules.active() == fullapp_kit::ModuleId::Build {
+            let keep = self.ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new(crate::light_editor::KEEP_RECT)));
+            crate::light_editor::apply_to_shapes(&mut out.shapes, keep);
+        }
         self.frame += 1;
         for cmd in &out.platform_output.commands {
             if let egui::OutputCommand::OpenUrl(u) = cmd { self.opened.push(u.url.clone()); }
@@ -525,6 +533,43 @@ fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
         if let Some(i) = crate::screen::DEVICES.iter().position(|d| d.name == name) { app.device = i; }
     }
     if let Some(zoom) = state.zoom { app.zoom = Some(zoom); }
+    // The user space (profile, menu, account page) can be set for any panel: the editor's rail avatar
+    // shows the same menu as the dashboard.
+    {
+        let d = &state.dashboard;
+        if let Some(page) = d.get("page").and_then(Value::as_str) {
+            app.dashboard.page = match page {
+                "templates" => crate::dashboard::Page::Templates,
+                "resources" => crate::dashboard::Page::Resources,
+                "account" => crate::dashboard::Page::Account,
+                "billing" => crate::dashboard::Page::Billing,
+                _ => crate::dashboard::Page::Projects,
+            };
+        }
+        if let Some(name) = d.get("profile_name").and_then(Value::as_str) { app.dashboard.profile_name = name.into(); }
+        if let Some(email) = d.get("profile_email").and_then(Value::as_str) { app.dashboard.profile_email = email.into(); }
+        if let Some(sign) = d.get("sign_in").and_then(Value::as_str) { app.dashboard.sign_in = sign.into(); }
+        if let Some(mode) = d.get("appearance").and_then(Value::as_str) {
+            app.dashboard.appearance = match mode {
+                "light" => crate::dashboard::Appearance::Light,
+                "system" => crate::dashboard::Appearance::System,
+                _ => crate::dashboard::Appearance::Dark,
+            };
+            app.dashboard.light = app.dashboard.appearance.light(&ctx);
+        }
+        if let Some(size) = d.get("interface_size").and_then(Value::as_u64) { app.dashboard.interface_size = size as usize; }
+        if let Some(on) = d.get("new_ui").and_then(Value::as_bool) { app.dashboard.new_ui = on; }
+        if d.get("user_menu").and_then(Value::as_bool) == Some(true) { app.dashboard.user_menu = true; }
+        if let Some(dialog) = d.get("account_dialog").and_then(Value::as_str) {
+            app.dashboard.account_dialog = match dialog {
+                "email" => crate::dashboard::AccountDialog::Email,
+                "password" => crate::dashboard::AccountDialog::Password,
+                "signout" => crate::dashboard::AccountDialog::SignOut,
+                "billing" => crate::dashboard::AccountDialog::Billing,
+                _ => crate::dashboard::AccountDialog::None,
+            };
+        }
+    }
     match state.panel.as_deref() {
         Some("explorer") => {
             // The File Explorer & Widget Tree, on the page the state opens (else the entry page) and its folders folded

@@ -299,6 +299,20 @@
    "note": "Passe du 14/11 (FlutterFlow 7.2.41) : 3 états comparés et rendus dans evidence/original-screens20261114/panels/compare (états P13-Agents, P13-Hover-Plus, P13-Hover-Docs…). Les rendus sont ceux de l époque ; ils n ont pas été rejoués sur la version actuelle."
   },
   {
+   "id": "espace-utilisateur",
+   "zone": "Accueil",
+   "nom": "Espace utilisateur (menu du compte, Account, Billing)",
+   "modules": [
+    "dashboard",
+    "left"
+   ],
+   "ouvrir": "avatar en bas à gauche (barre de gauche du constructeur ou ligne utilisateur du tableau de bord)",
+   "dossier": "evidence/parite/espace-utilisateur",
+   "etats": "espace-utilisateur-",
+   "ordre": 9,
+   "note": "Captures du 26/11 sur FlutterFlow 7.2.44 : menu de l'avatar (00), thème clair (01), page Account (02), bas de la page (03), dialogues Sign out / Update Email / Add a password (04–06) et page Billing (07). Le profil et le plan sont des données locales ; la confirmation Google, l'authentification, Stripe et les invitations restent hors portée."
+  },
+  {
    "id": "dashboard",
    "zone": "Accueil",
    "nom": "Accueil (projets, modèles, équipe)",
@@ -577,6 +591,24 @@
    "resultat": "7 / 7 états (00-page, 01-menu-projet, 02-recherche, 03-menu-run, 04-menu-run-test-off, 05-menu-run-more, 07-menu-run-info) ; 0 échec",
    "ok": true,
    "version": "26/11"
+  },
+  {
+   "quoi": "cargo test (main, 26/11, espace utilisateur)",
+   "resultat": "1 718 réussis, 0 échec, 42 ignorés ; dashboard 7/7, settings_parity 37/37, panneaux 110/110",
+   "ok": true,
+   "version": "26/11"
+  },
+  {
+   "quoi": "Export T5 (26/11, espace utilisateur)",
+   "resultat": "Analyse T5 OK : 8 projets, 0 erreur, aucun compte en hausse (Flutter 3.38.9)",
+   "ok": true,
+   "version": "26/11"
+  },
+  {
+   "quoi": "Rendu des états Espace utilisateur (26/11)",
+   "resultat": "8 / 8 états (menu, thème clair, Account, bas de page, Sign out, Update Email, Add a password, Billing) ; 0 échec",
+   "ok": true,
+   "version": "26/11"
   }
  ],
  "reste": [
@@ -667,6 +699,12 @@
    "statut": "fait",
    "section": "barre-haut",
    "note": "Captures FlutterFlow 03-menu-run, 04-menu-run-test-off, 05-menu-run-more et 07-menu-run-info comparées aux rendus FullApp du même nom (evidence/parite/barre-haut) : panneau 430 px aux bords 999/1428, séparateurs 44/108/163/420/471, bas 565 ; titre en Product Sans Medium (police de l'original) ; interrupteur 30 × 17 et sous-titre d'état ; Local run Ready ; appareils (macOS, Chrome, iPhone en avertissement) avec icônes et versions ; simulateurs ; avis web ; Project Run Versions ; sous-menu ⋯ à la position de l'original (1412/205/523) ; info-bulle à gauche (1008/504). Écarts résiduels : 0–2 px de rasterisation des textes."
+  },
+  {
+   "titre": "Espace utilisateur : menu, Account et Billing",
+   "statut": "fait",
+   "section": "espace-utilisateur",
+   "note": "Captures FlutterFlow 00-menu à 07-billing comparées aux rendus FullApp : menu de 262 px depuis l'avatar, Theme System/Light/Dark, page Account (Profile, Sign in, Appearance, Interface size, New UI), dialogues Sign out / Update Email / Add a password et page Billing statique. Écarts résiduels 0–5 px sur le menu, 4–6 px sur les champs Account, 6–30 px sur les sections après défilement ; Google/Stripe/invitations hors portée."
   }
  ]
 }

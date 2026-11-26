@@ -1,0 +1,222 @@
+[
+ {
+  "capture": "01-menu/00-menu",
+  "panel": "explorer",
+  "size": [
+   1440,
+   868
+  ],
+  "project": {
+   "name": "mytesta"
+  },
+  "dashboard": {
+   "profile_name": "Createurs",
+   "profile_email": "createurswork@gmail.com",
+   "sign_in": "Google",
+   "appearance": "dark",
+   "user_menu": true
+  },
+  "steps": [
+   {
+    "wait": 10
+   }
+  ]
+ },
+ {
+  "capture": "01-menu/01-theme-clair",
+  "panel": "explorer",
+  "size": [
+   1440,
+   868
+  ],
+  "project": {
+   "name": "mytesta"
+  },
+  "dashboard": {
+   "profile_name": "Createurs",
+   "profile_email": "createurswork@gmail.com",
+   "sign_in": "Google",
+   "appearance": "light",
+   "user_menu": true
+  },
+  "steps": [
+   {
+    "wait": 10
+   }
+  ]
+ },
+ {
+  "capture": "01-menu/02-account",
+  "panel": "dashboard",
+  "size": [
+   1440,
+   868
+  ],
+  "project": {
+   "name": "mytesta"
+  },
+  "dashboard": {
+   "profile_name": "Createurs",
+   "profile_email": "createurswork@gmail.com",
+   "sign_in": "Google",
+   "page": "account",
+   "appearance": "dark",
+   "interface_size": 3,
+   "new_ui": true
+  },
+  "steps": [
+   {
+    "wait": 10
+   }
+  ]
+ },
+ {
+  "capture": "01-menu/03-account-bas",
+  "panel": "dashboard",
+  "size": [
+   1440,
+   868
+  ],
+  "project": {
+   "name": "mytesta"
+  },
+  "dashboard": {
+   "profile_name": "Createurs",
+   "profile_email": "createurswork@gmail.com",
+   "sign_in": "Google",
+   "page": "account",
+   "appearance": "dark",
+   "interface_size": 3,
+   "new_ui": true
+  },
+  "steps": [
+   {
+    "scroll": -900
+   },
+   {
+    "wait": 10
+   }
+  ]
+ },
+ {
+  "capture": "01-menu/04-sign-out",
+  "panel": "dashboard",
+  "size": [
+   1440,
+   868
+  ],
+  "project": {
+   "name": "mytesta"
+  },
+  "dashboard": {
+   "profile_name": "Createurs",
+   "profile_email": "createurswork@gmail.com",
+   "sign_in": "Google",
+   "page": "account",
+   "appearance": "dark",
+   "interface_size": 3,
+   "new_ui": true
+  },
+  "steps": [
+   {
+    "scroll": -900
+   },
+   {
+    "wait": 5
+   },
+   {
+    "click": "Sign out"
+   },
+   {
+    "wait": 10
+   }
+  ]
+ },
+ {
+  "capture": "01-menu/05-change-email",
+  "panel": "dashboard",
+  "size": [
+   1440,
+   868
+  ],
+  "project": {
+   "name": "mytesta"
+  },
+  "dashboard": {
+   "profile_name": "Createurs",
+   "profile_email": "createurswork@gmail.com",
+   "sign_in": "Google",
+   "page": "account",
+   "appearance": "dark",
+   "interface_size": 3,
+   "new_ui": true
+  },
+  "steps": [
+   {
+    "click": "Change email"
+   },
+   {
+    "wait": 10
+   }
+  ]
+ },
+ {
+  "capture": "01-menu/06-add-password",
+  "panel": "dashboard",
+  "size": [
+   1440,
+   868
+  ],
+  "project": {
+   "name": "mytesta"
+  },
+  "dashboard": {
+   "profile_name": "Createurs",
+   "profile_email": "createurswork@gmail.com",
+   "sign_in": "Google",
+   "page": "account",
+   "appearance": "dark",
+   "interface_size": 3,
+   "new_ui": true
+  },
+  "steps": [
+   {
+    "scroll": -900
+   },
+   {
+    "wait": 5
+   },
+   {
+    "click": "Add a password"
+   },
+   {
+    "wait": 10
+   }
+  ]
+ },
+ {
+  "capture": "01-menu/07-billing",
+  "panel": "dashboard",
+  "size": [
+   1440,
+   868
+  ],
+  "project": {
+   "name": "mytesta"
+  },
+  "dashboard": {
+   "profile_name": "Createurs",
+   "profile_email": "createurswork@gmail.com",
+   "sign_in": "Google",
+   "page": "billing",
+   "appearance": "dark",
+   "interface_size": 3,
+   "new_ui": true
+  },
+  "steps": [
+   {
+    "wait": 10
+   }
+  ]
+ }
+]

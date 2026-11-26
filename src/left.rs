@@ -49,10 +49,15 @@ pub fn rail(app: &mut FlowApp, ui: &mut Ui) {
         ui.add_space(rest.max(0.0));
         rail_button(app, ui, LeftTab::Theme, "material", '\u{f24f}', "Theme Settings");
         rail_button(app, ui, LeftTab::Settings, "flutterflow-icons", '\u{e903}', "Settings and Integrations");
-        let (r, _) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::hover());
+        let (r, user) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::click());
+        if user.hovered() { ui.painter().rect_filled(r, 8, CARD_FILL); }
         ui.painter().circle_filled(r.center(), 14.0, Color32::from_rgb(15, 16, 17));
-        ui.painter().text(r.center(), Align2::CENTER_CENTER, "CR",
+        let name = app.dashboard.profile_name.clone();
+        let short: String = name.chars().filter(|c| c.is_alphanumeric()).take(2).collect::<String>().to_uppercase();
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, &short,
             FontId::new(15.0, egui::FontFamily::Name("storyboard-bold".into())), Color32::WHITE);
+        if user.clicked() { app.dashboard.user_menu = !app.dashboard.user_menu; }
+        crate::dashboard::user_menu(app, ui, egui::pos2(r.right() + 1.0, r.bottom()), Align2::LEFT_BOTTOM);
     });
 }
 

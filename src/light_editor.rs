@@ -15,7 +15,7 @@ pub const KEEP_RECT: &str = "light_editor_keep_rect";
 
 pub use fullapp_kit::chrome::recolour;
 
-fn recolour_shape(shape: &mut Shape) {
+pub fn recolour_shape(shape: &mut Shape) {
     match shape {
         Shape::Vec(shapes) => shapes.iter_mut().for_each(recolour_shape),
         Shape::Rect(r) => { r.fill = recolour(r.fill); r.stroke.color = recolour(r.stroke.color); }
@@ -120,6 +120,61 @@ pub fn apply(ctx: &egui::Context, keep: Option<Rect>) {
             });
         }
     });
+}
+
+/// The same recolouring for shapes already taken out of a context (the headless state renderer):
+/// the app's own screen (`keep`) is left as drawn, white text on a coloured fill stays white.
+pub fn apply_to_shapes(shapes: &mut [egui::epaint::ClippedShape], keep: Option<Rect>) {
+    let mut coloured: Vec<Rect> = Vec::new();
+    let mut fills: Vec<(Rect, Color32)> = Vec::new();
+    for clipped in shapes.iter_mut() {
+        apply_shape(&mut clipped.shape, keep, &mut coloured, &mut fills);
+    }
+}
+
+fn apply_shape(shape: &mut Shape, keep: Option<Rect>, coloured: &mut Vec<Rect>, fills: &mut Vec<(Rect, Color32)>) {
+    if let Shape::Vec(shapes) = shape {
+        for s in shapes { apply_shape(s, keep, coloured, fills); }
+        return;
+    }
+    if let Some(keep) = keep {
+        let bounds = shape.visual_bounding_rect();
+        if keep.expand(1.0).contains_rect(bounds) { return; }
+    }
+    match shape {
+        Shape::Rect(r) => {
+            fills.push((r.rect, r.fill));
+            if saturated(r.fill) { coloured.push(r.rect); }
+        }
+        Shape::Circle(c) => {
+            let r = Rect::from_center_size(c.center, egui::Vec2::splat(c.radius * 2.0));
+            fills.push((r, c.fill));
+            if saturated(c.fill) { coloured.push(r); }
+        }
+        Shape::Text(t) => {
+            let bounds = t.visual_bounding_rect();
+            // A surface already drawn light (the user menu's white panel while the builder is light) keeps its
+            // dark text: recolouring it again would turn it white.
+            let light_surface = fills.iter().rev().take(48)
+                .find(|(r, _)| r.expand(2.0).contains_rect(bounds))
+                .is_some_and(|(_, c)| c.a() > 0 && c.r() > 200 && c.g() > 200 && c.b() > 200);
+            if light_surface { return; }
+            let on_colour = coloured.iter().rev().take(48).any(|r| r.expand(2.0).contains_rect(bounds));
+            let white_to_text = |c: Color32| if !on_colour && c.r() >= 0xF6 && c.g() >= 0xF6 && c.b() >= 0xF6 && c.a() > 0 { LIGHT_TEXT } else { recolour(c) };
+            if let Some(c) = t.override_text_color {
+                t.override_text_color = Some(white_to_text(c));
+                return;
+            }
+            let first = t.galley.job.sections.first().map(|s| s.format.color).unwrap_or(Color32::PLACEHOLDER);
+            if first != Color32::PLACEHOLDER {
+                let next = white_to_text(first);
+                if next != first { t.override_text_color = Some(next); }
+            }
+            return;
+        }
+        _ => {}
+    }
+    recolour_shape(shape);
 }
 
 #[cfg(test)]

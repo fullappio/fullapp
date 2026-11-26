@@ -1167,6 +1167,32 @@ Color" with its tooltip; the slider 116 wide. Tests: `overflow_pixels_follow_for
 Tests: `canvas_settings_show_overflows_and_scale_text`, `password_icon_follows_the_original`,
 `radio_focus_border_follows_the_original`, `semantic_widget_warnings_follow_the_original`; T2 0 errors.
 
+# User space: avatar menu, Account, Billing · 26 November 2026
+
+- Menu (captures `espace-utilisateur/00-menu` and `01-theme-clair`): 262 px, opened above the avatar of the
+  builder's rail (x 48, bottom 830) and from the dashboard's user row. Header (32 avatar, name, email),
+  Account settings, FlutterFlow Studio Docs, Help & support, Theme (System / Light / Dark, the original's
+  three-icon control) and Sign out. Account settings opens the dashboard's Account page; Docs and Help open
+  docs.flutterflow.io; Sign out asks "Do you want to sign out?".
+- Account page (`02-account`, `03-account-bas`): a dashboard page reached from the menu. Billing button;
+  Profile (CR avatar, Name, read-only Email + Change email, Change photo, Save changes); Sign in (Google row,
+  "This is how you sign in. Add another method before removing it.", Add a password, Sign out); Appearance
+  (System / Light / Dark); Interface size (75, 80, 90, 100, 110, 125, 150, 175, 200 %, applied with egui's
+  zoom factor); New UI (On / Off). The local profile is editable; the real account, Google authentication and
+  billing stay online (out of scope).
+- Dialogs (`04-sign-out`, `05-change-email`, `06-add-password`): Sign out; Update Email (Current Email,
+  New Email, the Google note, Confirm with Google & Log Out); Add a password (New password, 8+ characters,
+  Confirm new password, Confirm with Google and add).
+- Billing page (`07-billing`): workspace header, Invite members, tabs Members / Libraries / Assets / Best
+  practices / Billing / Activity / Settings, PLAN Growth, PAYMENT Managed in Stripe, Seats and Add-ons
+  (Custom Domain, Dynamic Links, Test Pilot Credits Pass, Collaborator Pass). Plans, payments, seats and
+  invitations are online; the local buttons say so.
+- Dashboard sidebar: the workspace is "{name}'s Team", the bottom card is Growth plan / 1 of 1 seats /
+  Manage plan, and the user row is the profile name with the sign-out icon (the row opens the menu).
+- Light builder: the headless state renderer recolours the already-drawn shapes with
+  `light_editor::apply_to_shapes`, keeping the device screen and already-light surfaces (the white user menu)
+  untouched, so `01-theme-clair` can be compared without a window.
+
 # Editor buttons: run menu, canvas pill, home mark · 13 November 2026
 
 - Run menu (RunModeMenuState.build **0x1d0d3a8**; captures 26/11, `barre-haut/03-menu-run`,

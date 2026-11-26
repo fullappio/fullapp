@@ -572,7 +572,7 @@ impl FlowApp {
             schema: Default::default(),
             ai: Default::default(),
             home_ai: Default::default(),
-            dashboard: Default::default(),
+            dashboard: crate::dashboard::Dashboard::new(),
             story: Default::default(),
             dart_preview: Default::default(),
             code_check: Default::default(),

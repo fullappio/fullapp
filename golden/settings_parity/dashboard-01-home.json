@@ -16,7 +16,12 @@
    {
     "wait": 5
    }
-  ]
+  ],
+  "dashboard": {
+   "profile_name": "Createurs",
+   "profile_email": "createurswork@gmail.com",
+   "sign_in": "Google"
+  }
  },
  {
   "capture": "01-home/01-projets",
@@ -38,6 +43,11 @@
    {
     "wait": 5
    }
-  ]
+  ],
+  "dashboard": {
+   "profile_name": "Createurs",
+   "profile_email": "createurswork@gmail.com",
+   "sign_in": "Google"
+  }
  }
 ]

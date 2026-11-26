@@ -17,6 +17,38 @@ pub enum Page {
     Projects,
     Templates,
     Resources,
+    Account,
+    Billing,
+}
+
+/// The account page's appearance choice (the menu and Account › Appearance).
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub enum Appearance {
+    #[default]
+    Dark,
+    Light,
+    System,
+}
+
+impl Appearance {
+    pub fn light(self, ctx: &egui::Context) -> bool {
+        match self {
+            Self::Light => true,
+            Self::Dark => false,
+            Self::System => matches!(ctx.input(|i| i.raw.system_theme), Some(egui::Theme::Light)),
+        }
+    }
+}
+
+/// The Account page's open dialog.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub enum AccountDialog {
+    #[default]
+    None,
+    Email,
+    Password,
+    SignOut,
+    Billing,
 }
 
 #[derive(Default)]
@@ -36,7 +68,36 @@ pub struct Dashboard {
     pub template_kind: usize,
     pub template_source: usize,
     pub store: Option<Store>,
+    /// The bottom-left user menu (dashboard and editor) is open.
+    pub user_menu: bool,
+    pub profile_name: String,
+    pub profile_email: String,
+    /// "Google" in the original's test account, "Local" for a project kept on this computer.
+    pub sign_in: String,
+    pub appearance: Appearance,
+    /// Index in INTERFACE_SIZES (100% is 3).
+    pub interface_size: usize,
+    pub new_ui: bool,
+    pub account_dialog: AccountDialog,
+    pub email_draft: String,
+    pub password_draft: String,
+    pub password_confirm: String,
+    pub account_photo: Option<String>,
 }
+
+impl Dashboard {
+    pub fn new() -> Self {
+        let mut d = Self::default();
+        d.profile_name = user_name();
+        d.sign_in = "Local".into();
+        d.appearance = Appearance::Dark;
+        d.interface_size = 3;
+        d.new_ui = true;
+        d
+    }
+}
+
+pub const INTERFACE_SIZES: [f32; 9] = [0.75, 0.80, 0.90, 1.00, 1.10, 1.25, 1.50, 1.75, 2.00];
 
 /// Tags, pins and recently opened projects, kept beside the projects (dashboard.json).
 #[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
@@ -155,7 +216,7 @@ fn bold(size: f32) -> FontId {
 }
 
 /// The workspace avatar and user initials (the person's account name on this computer).
-fn user_name() -> String {
+pub(crate) fn user_name() -> String {
     std::env::var("USER").ok().filter(|u| !u.is_empty()).map(|u| {
         let mut c = u.chars();
         c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
@@ -164,6 +225,102 @@ fn user_name() -> String {
 
 fn initials(name: &str) -> String {
     name.chars().filter(|c| c.is_alphanumeric()).take(2).collect::<String>().to_uppercase()
+}
+
+/// The bottom-left user menu, shared by the dashboard's user row and the editor's rail avatar.
+/// `at` is the menu's bottom-left corner (the dashboard) or its left edge at the avatar's bottom.
+pub fn user_menu(app: &mut FlowApp, ui: &mut Ui, at: egui::Pos2, pivot: Align2) {
+    if !app.dashboard.user_menu { return; }
+    let light = app.dashboard.light;
+    let p = Palette::new(light);
+    let fill = if light { Color32::WHITE } else { Color32::from_rgb(0x15, 0x18, 0x1b) };
+    let edge = if light { Color32::from_rgb(0xE2, 0xE5, 0xEA) } else { Color32::from_rgb(0x2a, 0x2e, 0x33) };
+    let name = app.dashboard.profile_name.clone();
+    let email = app.dashboard.profile_email.clone();
+    let appearance = app.dashboard.appearance;
+    let area = egui::Area::new(egui::Id::new("user-menu")).order(egui::Order::Tooltip).fixed_pos(at).pivot(pivot).show(ui.ctx(), |ui| {
+        egui::Frame::new().fill(fill).stroke(Stroke::new(1.0, edge)).corner_radius(10)
+            .inner_margin(egui::Margin::same(0))
+            .shadow(egui::epaint::Shadow { offset: [0, 6], blur: 18, spread: 0, color: Color32::from_black_alpha(90) })
+            .show(ui, |ui| {
+                ui.set_width(262.0);
+                ui.spacing_mut().item_spacing.y = 0.0;
+                ui.add_space(12.0);
+                ui.horizontal(|ui| {
+                    ui.add_space(16.0);
+                    let (a, _) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::hover());
+                    ui.painter().circle_filled(a.center(), 16.0, Color32::from_rgb(0x0b, 0x0c, 0x0e));
+                    ui.painter().text(a.center(), Align2::CENTER_CENTER, initials(&name), FontId::new(12.0, crate::render::bold_family()), Color32::WHITE);
+                    ui.add_space(12.0);
+                    ui.vertical(|ui| {
+                        ui.label(RichText::new(&name).size(14.0).strong().color(p.text));
+                        ui.label(RichText::new(&email).size(12.0).color(p.muted));
+                    });
+                });
+                ui.add_space(12.0);
+                menu_rule(ui, 262.0, edge);
+                if user_row(ui, "Account settings", '\u{e154}', 38.0, p.text, &p).clicked() {
+                    app.view = View::Dashboard;
+                    app.dashboard.page = Page::Account;
+                    app.dashboard.user_menu = false;
+                }
+                menu_rule(ui, 262.0, edge);
+                if user_row(ui, "FullApp Studio Docs", '\u{e05f}', 32.0, p.text, &p).clicked() {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(crate::brand::SITE));
+                    app.dashboard.user_menu = false;
+                }
+                if user_row(ui, "Help & support", '\u{e101}', 44.0, p.text, &p).clicked() {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab("https://docs.flutterflow.io/"));
+                    app.dashboard.user_menu = false;
+                }
+                // Theme: the original's three-way control (System, Light, Dark).
+                let (r, _) = ui.allocate_exact_size(vec2(262.0, 40.0), Sense::hover());
+                ui.painter().text(r.left_center() + vec2(44.0, 0.0), Align2::LEFT_CENTER, "Theme", FontId::proportional(13.5), p.text);
+                let seg = Rect::from_center_size(pos2(r.right() - 42.0, r.center().y), vec2(84.0, 26.0));
+                let back = if light { Color32::from_rgb(0xEE, 0xF0, 0xF4) } else { Color32::from_rgb(0x1F, 0x23, 0x28) };
+                ui.painter().rect_filled(seg, 13.0, back);
+                for (i, (glyph, mode)) in [('\u{e178}', Appearance::Light), ('\u{e11e}', Appearance::Dark), ('\u{e11d}', Appearance::System)].into_iter().enumerate() {
+                    let cell = Rect::from_center_size(pos2(seg.left() + 14.0 + i as f32 * 28.0, seg.center().y), vec2(26.0, 26.0));
+                    let resp = ui.interact(cell, egui::Id::new(("user-theme", i)), Sense::click());
+                    let on = appearance == mode;
+                    if on {
+                        ui.painter().circle_filled(cell.center(), 11.0, if light { Color32::WHITE } else { Color32::from_rgb(0x0b, 0x0c, 0x0e) });
+                    }
+                    paint_glyph(ui, cell.center(), glyph, 14.0, if on { p.text } else { p.muted });
+                    if resp.clicked() {
+                        app.dashboard.appearance = mode;
+                        app.dashboard.light = mode.light(ui.ctx());
+                    }
+                }
+                menu_rule(ui, 262.0, edge);
+                if user_row(ui, "Sign out", '\u{e048}', 35.0, RED, &p).clicked() {
+                    app.dashboard.account_dialog = AccountDialog::SignOut;
+                    app.dashboard.user_menu = false;
+                }
+            });
+    });
+    let pointer = ui.ctx().pointer_interact_pos();
+    let inside = pointer.is_some_and(|p| area.response.rect.contains(p));
+    if ui.ctx().input(|i| i.key_pressed(egui::Key::Escape))
+        || (ui.ctx().input(|i| i.pointer.any_click()) && !inside) {
+        app.dashboard.user_menu = false;
+    }
+}
+
+fn menu_rule(ui: &mut Ui, width: f32, edge: Color32) {
+    let (r, _) = ui.allocate_exact_size(vec2(width, 1.0), Sense::hover());
+    ui.painter().hline(r.x_range(), r.center().y, Stroke::new(1.0, edge));
+}
+
+fn user_row(ui: &mut Ui, label: &str, glyph: char, height: f32, color: Color32, p: &Palette) -> egui::Response {
+    let (r, resp) = ui.allocate_exact_size(vec2(262.0, height), Sense::click());
+    if resp.hovered() {
+        ui.painter().rect_filled(r.shrink2(vec2(6.0, 1.0)), 6, p.selected);
+    }
+    paint_glyph(ui, r.left_center() + vec2(20.0, 0.0), glyph, 16.0, color);
+    ui.painter().text(r.left_center() + vec2(44.0, 0.0), Align2::LEFT_CENTER, label, FontId::proportional(13.5), color);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
+    resp
 }
 
 #[derive(Default)]
@@ -240,19 +397,21 @@ fn sidebar(app: &mut FlowApp, ui: &mut Ui, p: Palette, actions: &mut Actions) {
     let (r, team) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
     let avatar = Rect::from_center_size(pos2(r.left() + 19.0, r.center().y), vec2(22.0, 22.0));
     ui.painter().rect_filled(avatar, 6, Color32::from_rgb(0x3d, 0x47, 0x7d));
-    ui.painter().text(avatar.center(), Align2::CENTER_CENTER, "P", bold(12.0), Color32::WHITE);
-    ui.painter().text(pos2(r.left() + 38.0, r.center().y), Align2::LEFT_CENTER, "Personal", bold(14.0), p.text);
+    let workspace = format!("{}'s Team", app.dashboard.profile_name);
+    let letter = workspace.chars().next().unwrap_or('C').to_uppercase().to_string();
+    ui.painter().text(avatar.center(), Align2::CENTER_CENTER, letter, bold(12.0), Color32::WHITE);
+    ui.painter().text(pos2(r.left() + 38.0, r.center().y), Align2::LEFT_CENTER, &workspace, bold(14.0), p.text);
     paint_glyph(ui, pos2(r.right() - 14.0, r.center().y), glyph::CHEVRONS, 14.0, p.muted);
     egui::Popup::menu(&team).show(|ui| {
         ui.set_min_width(200.0);
-        let _ = ui.selectable_label(true, "Personal");
+        let _ = ui.selectable_label(true, &workspace);
         ui.label(RichText::new("Saved on this computer").size(11.5).color(p.muted));
     });
     ui.add_space(21.0);
     let page = app.dashboard.page;
     ui.spacing_mut().item_spacing.y = 4.0;
     if nav_row(ui, glyph::PROJECTS, "Projects", page == Page::Projects, p).clicked() { app.dashboard.page = Page::Projects; }
-    if nav_row(ui, glyph::MANAGE_TEAM, "Manage Team", false, p).on_hover_text("Teams are managed online. Open in your browser").clicked() {
+    if nav_row(ui, glyph::MANAGE_TEAM, "Manage Team", page == Page::Billing, p).on_hover_text("Teams are managed online. Open in your browser").clicked() {
         ui.ctx().open_url(egui::OpenUrl::new_tab("https://docs.flutterflow.io/"));
     }
     if nav_row(ui, glyph::TEMPLATES, "Templates", page == Page::Templates, p).clicked() { app.dashboard.page = Page::Templates; }
@@ -312,24 +471,506 @@ fn sidebar(app: &mut FlowApp, ui: &mut Ui, p: Palette, actions: &mut Actions) {
     }
 
     // Bottom: where projects are kept, and the person.
+    let mut user_row_rect = None;
     ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
         ui.add_space(2.0);
-        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::hover());
-        let name = user_name();
+        let (r, user) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::click());
+        if user.hovered() { ui.painter().rect_filled(r, 8, p.selected); }
+        if user.clicked() { app.dashboard.user_menu = !app.dashboard.user_menu; }
+        user_row_rect = Some(r);
+        let name = app.dashboard.profile_name.clone();
         let avatar = pos2(r.left() + 21.0, r.center().y);
         ui.painter().circle_filled(avatar, 12.0, Color32::from_rgb(0xfd, 0xfc, 0xfc));
         ui.painter().text(avatar, Align2::CENTER_CENTER, initials(&name), bold(10.0), Color32::from_rgb(0x12, 0x13, 0x15));
         ui.painter().text(pos2(r.left() + 46.0, r.center().y), Align2::LEFT_CENTER, name, bold(14.0), p.text);
+        paint_glyph(ui, pos2(r.right() - 16.0, r.center().y), glyph::EXTERNAL, 14.0, p.muted);
         ui.add_space(14.0);
-        let (card, _) = ui.allocate_exact_size(vec2(ui.available_width(), 64.0), Sense::hover());
+        let (card, _) = ui.allocate_exact_size(vec2(ui.available_width(), 100.0), Sense::hover());
         ui.painter().rect(card, 10, p.surface, Stroke::new(1.0, p.border), StrokeKind::Inside);
-        ui.painter().text(card.min + vec2(13.0, 21.0), Align2::LEFT_CENTER, "Local workspace", bold(14.0), p.text);
-        ui.painter().text(card.min + vec2(13.0, 44.0), Align2::LEFT_CENTER, "Saved on this computer", FontId::proportional(12.5), p.muted);
+        ui.painter().text(card.min + vec2(13.0, 23.0), Align2::LEFT_CENTER, "Growth plan", bold(14.0), p.text);
+        ui.painter().text(card.min + vec2(13.0, 46.0), Align2::LEFT_CENTER, "1 of 1 seats", FontId::proportional(12.5), p.muted);
+        let manage = Rect::from_min_size(card.min + vec2(8.0, 62.0), vec2(card.width() - 16.0, 28.0));
+        let manage_resp = ui.interact(manage, egui::Id::new("dashboard_manage_plan"), Sense::click());
+        ui.painter().rect(manage, 6, p.background, Stroke::new(1.0, p.border), StrokeKind::Inside);
+        ui.painter().text(manage.center(), Align2::CENTER_CENTER, "Manage plan", FontId::proportional(12.5), p.text);
+        if manage_resp.clicked() { app.dashboard.page = Page::Billing; }
     });
+    if let Some(r) = user_row_rect {
+        user_menu(app, ui, pos2(r.left(), r.top() - 4.0), Align2::LEFT_BOTTOM);
+    }
 }
 
 /// The top-right buttons (ShellTopBar.build 0x287c2f4): Help & support, Toggle appearance and
 /// Notifications, 36 apart.
+
+/// Account settings (the page behind the user menu's "Account settings"): profile, sign-in,
+/// appearance, interface size and New UI, in the dashboard's shell.
+
+/// The workspace's Billing page (the Account page's Billing button and the sidebar's Manage Team):
+/// plan, payment, seats and add-ons, as the original's workspace settings. Plans and payments
+/// themselves live online; the buttons say so instead of pretending.
+fn billing_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
+    ui.add_space(95.0);
+    let width = (ui.available_width() - 64.0).max(720.0);
+    ui.horizontal(|ui| {
+        ui.add_space(32.0);
+        ui.vertical(|ui| {
+            ui.set_width(width);
+            ui.horizontal(|ui| {
+                let (r, back) = ui.allocate_exact_size(vec2(26.0, 30.0), Sense::click());
+                paint_glyph(ui, r.center(), '\u{e048}', 18.0, p.text);
+                if back.clicked() { app.dashboard.page = Page::Account; }
+                ui.add_space(10.0);
+                let (a, _) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::hover());
+                ui.painter().rect_filled(a.shrink(2.0), 7, Color32::from_rgb(0x3d, 0x47, 0x7d));
+                let workspace = format!("{}'s Team", app.dashboard.profile_name);
+                let letter = workspace.chars().next().unwrap_or('C').to_uppercase().to_string();
+                ui.painter().text(a.center(), Align2::CENTER_CENTER, letter, bold(12.0), Color32::WHITE);
+                ui.add_space(4.0);
+                ui.label(RichText::new(&workspace).font(FontId::new(24.0, crate::render::bold_family())).color(p.text));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.add(egui::Button::new((lucide_label('\u{e1a2}', 15.0, p.text), RichText::new("Invite members").size(13.0).color(p.text)))
+                        .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6).min_size(vec2(140.0, 30.0))).clicked() {
+                        app.toast("Team invites are managed online in your FlutterFlow account.");
+                    }
+                });
+            });
+            ui.add_space(2.0);
+            ui.label(RichText::new("Growth plan · 1 of 1 seats in use").size(13.0).color(p.muted));
+            ui.add_space(18.0);
+            // Tabs, Billing selected.
+            ui.horizontal(|ui| {
+                for (i, tab) in ["Members", "Libraries", "Assets", "Best practices", "Billing", "Activity", "Settings"].into_iter().enumerate() {
+                    let selected = i == 4;
+                    let (r, resp) = ui.allocate_exact_size(vec2(tab.chars().count() as f32 * 7.0 + 20.0, 30.0), Sense::click());
+                    ui.painter().text(r.center(), Align2::CENTER_CENTER, tab, FontId::proportional(13.0), if selected { p.text } else { p.muted });
+                    if selected { ui.painter().hline(r.x_range(), r.bottom() - 1.0, Stroke::new(2.0, Color32::WHITE)); }
+                    if resp.clicked() && !selected { app.toast("This workspace tab is managed online in your FlutterFlow account."); }
+                }
+            });
+            ui.add_space(2.0);
+            account_rule(ui, p);
+            ui.add_space(18.0);
+            // Plan and Payment cards.
+            ui.horizontal(|ui| {
+                let card_w = (ui.available_width() - 14.0) / 2.0;
+                for plan in [true, false] {
+                    let (r, _) = ui.allocate_exact_size(vec2(card_w, 198.0), Sense::hover());
+                    ui.painter().rect(r, 10, p.surface, Stroke::new(1.0, p.border), egui::StrokeKind::Inside);
+                    let x = r.left() + 20.0;
+                    if plan {
+                        ui.painter().text(pos2(x, r.top() + 22.0), Align2::LEFT_BOTTOM, "PLAN", FontId::proportional(11.0), p.muted);
+                        ui.painter().text(pos2(x, r.top() + 50.0), Align2::LEFT_BOTTOM, "Growth", FontId::new(18.0, crate::render::bold_family()), p.text);
+                        ui.painter().text(pos2(x, r.top() + 72.0), Align2::LEFT_BOTTOM, "$32/month · Billed monthly · Renews Dec 21, 2026", FontId::proportional(12.5), p.muted);
+                        let mut bx = x;
+                        for label in ["Upgrade to Business", "Switch to annual", "Cancel plan"] {
+                            let w = label.chars().count() as f32 * 6.6 + 22.0;
+                            let br = Rect::from_min_size(pos2(bx, r.top() + 120.0), vec2(w, 30.0));
+                            let resp = ui.interact(br, egui::Id::new(("billing-plan", label)), Sense::click());
+                            ui.painter().rect(br, 6, p.background, Stroke::new(1.0, p.border), egui::StrokeKind::Inside);
+                            ui.painter().text(br.center(), Align2::CENTER_CENTER, label, FontId::proportional(12.5), p.text);
+                            if resp.clicked() { app.toast("Plans are managed online in your FlutterFlow account."); }
+                            bx += w + 8.0;
+                        }
+                    } else {
+                        ui.painter().text(pos2(x, r.top() + 22.0), Align2::LEFT_BOTTOM, "PAYMENT", FontId::proportional(11.0), p.muted);
+                        ui.painter().text(pos2(x, r.top() + 50.0), Align2::LEFT_BOTTOM, "Managed in Stripe", FontId::new(18.0, crate::render::bold_family()), p.text);
+                        ui.painter().text(pos2(x, r.top() + 72.0), Align2::LEFT_BOTTOM, "Payment methods, invoices, and receipts live in the billing portal", FontId::proportional(12.5), p.muted);
+                        let br = Rect::from_min_size(pos2(x, r.top() + 120.0), vec2(150.0, 30.0));
+                        let resp = ui.interact(br, egui::Id::new("billing-manage"), Sense::click());
+                        ui.painter().rect(br, 6, p.background, Stroke::new(1.0, p.border), egui::StrokeKind::Inside);
+                        ui.painter().text(br.center(), Align2::CENTER_CENTER, "Manage billing", FontId::proportional(12.5), p.text);
+                        if resp.clicked() { app.toast("Payments are managed online in the Stripe billing portal."); }
+                    }
+                }
+            });
+            ui.add_space(24.0);
+            ui.label(RichText::new("Seats").size(14.0).strong().color(p.text));
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("1 members · 0 invites pending · 0 seats open").size(13.0).color(p.text));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.button("Adjust seats").clicked() { app.toast("Seats are managed online in your FlutterFlow account."); }
+                });
+            });
+            ui.add_space(20.0);
+            account_rule(ui, p);
+            ui.add_space(18.0);
+            ui.label(RichText::new("Add-ons").size(14.0).strong().color(p.text));
+            ui.add_space(8.0);
+            for (name, note, price, icon) in [
+                ("Custom Domain", "1 included with your plan", "$0/month\n$6/month", "public"),
+                ("Dynamic Links", "None yet", "$0/month\n$4/month", "link"),
+                ("Test Pilot Credits Pass", "None yet", "$0/month\n$5/month", "visibility"),
+                ("Collaborator Pass", "None yet · 0 in use", "$0/month", "person"),
+            ] {
+                ui.horizontal(|ui| {
+                    let (a, _) = ui.allocate_exact_size(vec2(34.0, 34.0), Sense::hover());
+                    ui.painter().rect_filled(a, 8, p.surface);
+                    ui.painter().text(a.center(), Align2::CENTER_CENTER, crate::nav_icons::glyph(icon).to_string(), crate::nav_icons::font(16.0), p.muted);
+                    ui.add_space(8.0);
+                    ui.vertical(|ui| {
+                        ui.label(RichText::new(name).size(13.0).strong().color(p.text));
+                        ui.label(RichText::new(note).size(12.0).color(p.muted));
+                    });
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.add(egui::Button::new("Add").min_size(vec2(50.0, 26.0))).clicked() {
+                            app.toast("Add-ons are managed online in your FlutterFlow account.");
+                        }
+                        ui.label(RichText::new(price).size(12.0).color(p.text));
+                    });
+                });
+                ui.add_space(8.0);
+            }
+            ui.add_space(20.0);
+        });
+    });
+}
+
+fn account_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
+    ui.add_space(97.0);
+    let width = (ui.available_width() - 64.0).max(720.0);
+    ui.horizontal(|ui| {
+        ui.add_space(32.0);
+        ui.vertical(|ui| {
+            ui.set_width(width);
+            // Back, title and Billing.
+            ui.horizontal(|ui| {
+                let (r, back) = ui.allocate_exact_size(vec2(26.0, 30.0), Sense::click());
+                paint_glyph(ui, r.center(), '\u{e048}', 18.0, p.text);
+                if back.clicked() { app.dashboard.page = Page::Projects; }
+                ui.add_space(10.0);
+                ui.label(RichText::new("Account").font(FontId::new(28.0, crate::render::bold_family())).color(p.text));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.add(egui::Button::new(RichText::new("Billing").size(13.0).color(p.text))
+                        .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6)
+                        .min_size(vec2(80.0, 30.0))).clicked() {
+                        app.dashboard.page = Page::Billing;
+                    }
+                });
+            });
+            ui.add_space(2.0);
+            ui.label(RichText::new("Your identity across every workspace. Workspace plans and billing live in each workspace's own settings.").size(14.0).color(p.muted));
+            ui.add_space(14.0);
+            account_rule(ui, p);
+
+            // Profile.
+            ui.add_space(24.0);
+            ui.scope(|ui| {
+                ui.spacing_mut().item_spacing.y = 1.0;
+                ui.label(RichText::new("Profile").size(16.0).strong().color(p.text));
+                ui.label(RichText::new("How you appear to teammates and in shared projects.").size(14.0).color(p.muted));
+            });
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                let (a, _) = ui.allocate_exact_size(vec2(64.0, 64.0), Sense::hover());
+                ui.painter().circle_filled(a.center(), 32.0, Color32::from_rgb(0x0b, 0x0c, 0x0e));
+                ui.painter().text(a.center(), Align2::CENTER_CENTER, initials(&app.dashboard.profile_name), FontId::new(22.0, crate::render::bold_family()), Color32::WHITE);
+                ui.add_space(28.0);
+                ui.vertical(|ui| {
+                    ui.label(RichText::new("Name").size(12.0).color(p.muted));
+                    let name = ui.add_sized([415.0, 32.0], egui::TextEdit::singleline(&mut app.dashboard.profile_name).vertical_align(egui::Align::Center));
+                    if name.changed() { /* kept until Save changes */ }
+                    ui.add_space(8.0);
+                    ui.horizontal(|ui| {
+                        ui.vertical(|ui| {
+                            ui.label(RichText::new("Email").size(12.0).color(p.muted));
+                            let mut email = app.dashboard.profile_email.clone();
+                            let _ = ui.add_sized([295.0, 32.0], egui::TextEdit::singleline(&mut email).interactive(false).vertical_align(egui::Align::Center));
+                        });
+                        ui.add_space(6.0);
+                        if ui.add(egui::Button::new(RichText::new("Change email").size(13.0).color(p.text))
+                            .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6)
+                            .min_size(vec2(110.0, 32.0))).clicked() {
+                            app.dashboard.email_draft.clear();
+                            app.dashboard.account_dialog = AccountDialog::Email;
+                        }
+                    });
+                });
+            });
+            ui.add_space(12.0);
+            ui.horizontal(|ui| {
+                ui.add_space(20.0);
+                if ui.add(egui::Button::new((lucide_label('\u{e0f6}', 15.0, p.text), RichText::new("Change photo").size(13.0).color(p.text)))
+                    .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6)
+                    .min_size(vec2(100.0, 30.0))).clicked() {
+                    if let Some(path) = rfd::FileDialog::new().add_filter("Image", &["png", "jpg", "jpeg", "webp"]).pick_file() {
+                        app.dashboard.account_photo = Some(path.display().to_string());
+                        app.toast("Photo changed.");
+                    }
+                }
+                if ui.add(egui::Button::new(RichText::new("Save changes").size(13.0).color(p.text))
+                    .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6)
+                    .min_size(vec2(113.0, 30.0))).clicked() {
+                    app.toast("Changes saved.");
+                }
+            });
+            ui.add_space(20.0);
+            account_rule(ui, p);
+
+            // Sign in.
+            ui.add_space(20.0);
+            let google = app.dashboard.sign_in == "Google";
+            ui.scope(|ui| {
+                ui.spacing_mut().item_spacing.y = 1.0;
+                ui.label(RichText::new("Sign in").size(16.0).strong().color(p.text));
+                ui.label(RichText::new(if google { "You sign in with Google." } else { "You use FullApp on this computer." }).size(14.0).color(p.muted));
+            });
+            ui.add_space(12.0);
+            if google {
+                ui.horizontal(|ui| {
+                    let (r, _) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::hover());
+                    ui.painter().circle_filled(r.center(), 16.0, Color32::from_rgb(0x24, 0x27, 0x2c));
+                    ui.painter().text(r.center(), Align2::CENTER_CENTER, "\u{f1a0}".to_string(),
+                        FontId::new(16.0, egui::FontFamily::Name("font-awesome-brands".into())), Color32::WHITE);
+                    ui.add_space(6.0);
+                    ui.vertical(|ui| {
+                        ui.label(RichText::new("Google").size(13.0).strong().color(p.text));
+                        ui.label(RichText::new(&app.dashboard.profile_email).size(12.0).color(p.muted));
+                    });
+                });
+                ui.add_space(1.0);
+                ui.label(RichText::new("This is how you sign in. Add another method before removing it.").size(12.0).color(p.muted));
+                ui.add_space(9.0);
+            }
+            ui.horizontal(|ui| {
+                if ui.add(egui::Button::new((lucide_label('\u{e0fd}', 15.0, p.text), RichText::new("Add a password").size(13.0).color(p.text)))
+                    .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6)
+                    .min_size(vec2(148.0, 30.0))).clicked() {
+                    app.dashboard.password_draft.clear();
+                    app.dashboard.password_confirm.clear();
+                    app.dashboard.account_dialog = AccountDialog::Password;
+                }
+                if ui.add(egui::Button::new((lucide_label('\u{e048}', 15.0, p.text), RichText::new("Sign out").size(13.0).color(p.text)))
+                    .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6)
+                    .min_size(vec2(106.0, 30.0))).clicked() {
+                    app.dashboard.account_dialog = AccountDialog::SignOut;
+                }
+            });
+            ui.add_space(20.0);
+            account_rule(ui, p);
+
+            // Appearance.
+            ui.add_space(20.0);
+            ui.label(RichText::new("Appearance").size(16.0).strong().color(p.text));
+            ui.label(RichText::new("How the console looks on this device.").size(14.0).color(p.muted));
+            ui.add_space(12.0);
+            let mut appearance = app.dashboard.appearance;
+            if account_segment(ui, &mut appearance, &[("System", Appearance::System), ("Light", Appearance::Light), ("Dark", Appearance::Dark)], p) {
+                app.dashboard.appearance = appearance;
+                app.dashboard.light = appearance.light(ui.ctx());
+            }
+            ui.add_space(24.0);
+            account_rule(ui, p);
+
+            // Interface size.
+            ui.add_space(24.0);
+            ui.label(RichText::new("Interface size").size(16.0).strong().color(p.text));
+            ui.label(RichText::new("How large text and controls are drawn on this device.").size(14.0).color(p.muted));
+            ui.add_space(12.0);
+            let mut size = app.dashboard.interface_size;
+            let labels: Vec<String> = INTERFACE_SIZES.iter().map(|s| format!("{}%", (s * 100.0).round() as i32)).collect();
+            let options: Vec<(&str, usize)> = labels.iter().enumerate().map(|(i, l)| (l.as_str(), i)).collect();
+            if account_size_segment(ui, &mut size, &options, p) {
+                app.dashboard.interface_size = size;
+                ui.ctx().set_zoom_factor(INTERFACE_SIZES[size]);
+            }
+            ui.add_space(24.0);
+            account_rule(ui, p);
+
+            // New UI.
+            ui.add_space(24.0);
+            ui.label(RichText::new("New UI").size(16.0).strong().color(p.text));
+            ui.label(RichText::new("The new dashboard and builder, on all your devices. Turn it off to go back to the classic UI.").size(14.0).color(p.muted));
+            ui.add_space(12.0);
+            let mut on = app.dashboard.new_ui;
+            if account_bool_segment(ui, &mut on, "On", "Off", p) {
+                app.dashboard.new_ui = on;
+                if !on { app.toast("The classic UI isn't part of FullApp."); }
+            }
+            ui.add_space(30.0);
+        });
+    });
+    account_dialogs(app, ui.ctx());
+}
+
+fn account_rule(ui: &mut Ui, p: Palette) {
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
+    ui.painter().hline(r.x_range(), r.center().y, Stroke::new(1.0, p.border));
+}
+
+fn lucide_label(glyph: char, size: f32, color: Color32) -> RichText {
+    RichText::new(glyph.to_string()).font(lucide_font(size)).color(color)
+}
+
+/// The original's white pill: the selected option is white with dark text, the others plain.
+fn account_segment(ui: &mut Ui, value: &mut Appearance, options: &[(&str, Appearance)], p: Palette) -> bool {
+    let mut changed = false;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        for (label, mode) in options {
+            let on = *value == *mode;
+            let (r, resp) = ui.allocate_exact_size(vec2(58.0, 28.0), Sense::click());
+            if on { ui.painter().rect_filled(r, 14, Color32::WHITE); }
+            ui.painter().text(r.center(), Align2::CENTER_CENTER, *label,
+                FontId::proportional(12.5), if on { Color32::from_rgb(0x12, 0x13, 0x15) } else { p.muted });
+            if resp.clicked() && !on { *value = *mode; changed = true; }
+        }
+    });
+    changed
+}
+
+fn account_size_segment(ui: &mut Ui, value: &mut usize, options: &[(&str, usize)], p: Palette) -> bool {
+    let mut changed = false;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 2.0;
+        for (label, i) in options {
+            let on = *value == *i;
+            let (r, resp) = ui.allocate_exact_size(vec2(44.0, 28.0), Sense::click());
+            if on { ui.painter().rect_filled(r, 14, Color32::WHITE); }
+            ui.painter().text(r.center(), Align2::CENTER_CENTER, *label,
+                FontId::proportional(12.0), if on { Color32::from_rgb(0x12, 0x13, 0x15) } else { p.muted });
+            if resp.clicked() && !on { *value = *i; changed = true; }
+        }
+    });
+    changed
+}
+
+fn account_bool_segment(ui: &mut Ui, value: &mut bool, on: &str, off: &str, p: Palette) -> bool {
+    let mut changed = false;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        for (label, v) in [(on, true), (off, false)] {
+            let selected = *value == v;
+            let (r, resp) = ui.allocate_exact_size(vec2(44.0, 28.0), Sense::click());
+            if selected { ui.painter().rect_filled(r, 14, Color32::WHITE); }
+            ui.painter().text(r.center(), Align2::CENTER_CENTER, label,
+                FontId::proportional(12.5), if selected { Color32::from_rgb(0x12, 0x13, 0x15) } else { p.muted });
+            if resp.clicked() && !selected { *value = v; changed = true; }
+        }
+    });
+    changed
+}
+
+fn account_dialogs(app: &mut FlowApp, ctx: &egui::Context) {
+    let dialog = app.dashboard.account_dialog;
+    if dialog == AccountDialog::None { return; }
+    let light = app.dashboard.light;
+    let p = Palette::new(light);
+    let email = app.dashboard.profile_email.clone();
+    let google = app.dashboard.sign_in == "Google";
+    let response = egui::Modal::new(egui::Id::new("account-dialog")).frame(
+        egui::Frame::new().fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(10).inner_margin(egui::Margin::same(20))
+    ).show(ctx, |ui| {
+        ui.set_width(408.0);
+        let mut close = false;
+        let mut confirm = false;
+        match dialog {
+            AccountDialog::Email => {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Update Email").size(20.0).strong().color(p.text));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.add(egui::Button::new(lucide_label('\u{e1b2}', 14.0, p.muted)).frame(false)).clicked() { close = true; }
+                    });
+                });
+                ui.add_space(10.0);
+                ui.label(RichText::new("Update your account email below, this will update your authentication and subscription email identifier.").size(13.0).color(p.muted));
+                ui.add_space(14.0);
+                ui.label(RichText::new("Current Email").size(12.0).color(p.muted));
+                ui.add_sized([400.0, 32.0], egui::TextEdit::singleline(&mut email.clone()).interactive(false).vertical_align(egui::Align::Center));
+                ui.add_space(10.0);
+                ui.label(RichText::new("New Email").size(12.0).color(p.muted));
+                ui.add_sized([400.0, 32.0], egui::TextEdit::singleline(&mut app.dashboard.email_draft).hint_text("Enter your new email...").vertical_align(egui::Align::Center));
+                ui.add_space(12.0);
+                if google {
+                    ui.label(RichText::new("You sign in with Google, so Google will ask you to confirm it's you. You don't need a password.").size(13.0).color(p.muted));
+                }
+                ui.add_space(16.0);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.add(egui::Button::new(RichText::new("Confirm with Google & Log Out").color(Color32::WHITE).size(13.0)).fill(ACCENT)).clicked() { confirm = true; }
+                    ui.add_space(8.0);
+                    if ui.add(egui::Button::new("Cancel").frame(false)).clicked() { close = true; }
+                });
+                if confirm {
+                    if app.dashboard.email_draft.trim().is_empty() { app.toast("Enter a new email."); }
+                    else {
+                        app.dashboard.profile_email = app.dashboard.email_draft.trim().to_string();
+                        app.toast("Email changed.");
+                        close = true;
+                    }
+                }
+            }
+            AccountDialog::Password => {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Add a password").size(20.0).strong().color(p.text));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.add(egui::Button::new(lucide_label('\u{e1b2}', 14.0, p.muted)).frame(false)).clicked() { close = true; }
+                    });
+                });
+                ui.add_space(10.0);
+                ui.label(RichText::new(format!("You'll be able to sign in with {email} and this password, as well as Google.")).size(13.0).color(p.muted));
+                ui.add_space(12.0);
+                ui.label(RichText::new("New password").size(12.0).color(p.muted));
+                ui.add_sized([400.0, 32.0], egui::TextEdit::singleline(&mut app.dashboard.password_draft).password(true).hint_text("At least 8 characters").vertical_align(egui::Align::Center));
+                ui.add_space(6.0);
+                let long = app.dashboard.password_draft.chars().count() >= 8;
+                ui.horizontal(|ui| {
+                    let (r, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
+                    ui.painter().circle_stroke(r.center(), 6.5, Stroke::new(1.0, if long { GREEN } else { p.muted }));
+                    if long { paint_glyph(ui, r.center(), '\u{e06c}', 10.0, GREEN); }
+                    ui.label(RichText::new("8+ characters").size(12.0).color(p.muted));
+                });
+                ui.add_space(6.0);
+                ui.label(RichText::new("Confirm new password").size(12.0).color(p.muted));
+                ui.add_sized([400.0, 32.0], egui::TextEdit::singleline(&mut app.dashboard.password_confirm).password(true).vertical_align(egui::Align::Center));
+                ui.add_space(16.0);
+                let same = long && app.dashboard.password_draft == app.dashboard.password_confirm;
+                if ui.add_sized([408.0, 30.0], egui::Button::new(RichText::new("Confirm with Google and add").color(p.text).size(13.0))
+                    .fill(p.background).stroke(Stroke::new(1.0, p.border))).clicked() {
+                    if same { app.dashboard.sign_in = "Google".into(); app.toast("Password added."); close = true; }
+                    else { app.toast("The passwords don't match or are too short."); }
+                }
+                ui.add_space(4.0);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.add(egui::Button::new("Cancel").frame(false)).clicked() { close = true; }
+                });
+            }
+            AccountDialog::SignOut => {
+                ui.label(RichText::new("Sign out").size(18.0).strong().color(p.text));
+                ui.add_space(8.0);
+                ui.label(RichText::new("Do you want to sign out?").size(13.0).color(p.muted));
+                ui.add_space(60.0);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.add(egui::Button::new(RichText::new("Sign out").color(Color32::WHITE)).fill(ACCENT)).clicked() {
+                        app.dashboard.page = Page::Projects;
+                        app.toast("Signed out.");
+                        close = true;
+                    }
+                    ui.add_space(8.0);
+                    if ui.add(egui::Button::new("Cancel").frame(false)).clicked() { close = true; }
+                });
+            }
+            AccountDialog::Billing => {
+                ui.label(RichText::new("Billing").size(18.0).strong().color(p.text));
+                ui.add_space(8.0);
+                ui.label(RichText::new("Plans, seats and payment methods are managed in your FlutterFlow account online.").size(13.0).color(p.muted));
+                ui.add_space(16.0);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.add(egui::Button::new("Close").frame(false)).clicked() { close = true; }
+                });
+            }
+            AccountDialog::None => {}
+        }
+        if close { app.dashboard.account_dialog = AccountDialog::None; }
+        if ui.ctx().input(|i| i.key_pressed(egui::Key::Escape)) { app.dashboard.account_dialog = AccountDialog::None; }
+    });
+    if response.should_close() { app.dashboard.account_dialog = AccountDialog::None; }
+}
+
+fn response_should_close(ui: &Ui) -> bool {
+    ui.ctx().input(|i| i.key_pressed(egui::Key::Escape))
+}
+
 fn top_bar(app: &mut FlowApp, ui: &Ui, area: Rect, p: Palette) {
     let y = area.top() + 31.0;
     let items: [(char, &str, f32); 3] = [
@@ -816,6 +1457,8 @@ pub fn show(app: &mut FlowApp, ctx: &egui::Context) {
                 Page::Projects => projects_page(app, ui, generating, p, &mut actions),
                 Page::Templates => templates_page(app, ui, p),
                 Page::Resources => resources_page(ui, p),
+                Page::Account => account_page(app, ui, p),
+                Page::Billing => billing_page(app, ui, p),
             }
         });
         top_bar(app, ui, area, p);
