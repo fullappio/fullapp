@@ -2521,7 +2521,7 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
         let placed = reader.widget_keys.get(key).is_some_and(|id| crate::app::find_node(&project, *id).is_some());
         if !placed { *reader.report.unplaced.entry(ty.to_string()).or_default() += 1; }
     }
-    icon_fonts(&mut project, &reader.assets);
+    icon_fonts(&mut project, &files, &reader.assets, &|p| reader.asset(p));
     custom_fonts(&mut project, &files, &|p| reader.asset(p));
     for file in reader.used.take() {
         let lower = file.to_lowercase();
@@ -2634,17 +2634,35 @@ fn animations(file: &Value) -> Vec<Animation> {
     out
 }
 
-/// The project's own icon fonts ("custom:<family>:…" icons) found beside the archive as
-/// <family>.ttf / .otf, kept in "theme.icon_fonts" for the canvas to draw them.
-fn icon_fonts(project: &mut Project, assets: &HashMap<String, String>) {
+/// The project's own icon fonts ("custom:<family>:…" icons), kept in "theme.icon_fonts" for the canvas, the preview
+/// and the export (`fonts:` of the pubspec) to draw them: the theme's (theme.yaml `customIconFamilys`: a family, its
+/// file, its icons, as FlutterFlow's Theme › Custom Icons lists them; their file on this computer, the marketplace's
+/// media cache), else a <family>.ttf / .otf beside the archive. The theme's icons are the picker's (« theme.icons »).
+/// Before, only a font beside the archive was found: ShopApp's « Menu » icon of its AppBar's Leading was its initial.
+fn icon_fonts(project: &mut Project, files: &BTreeMap<String, String>, assets: &HashMap<String, String>, asset: &dyn Fn(&str) -> String) {
+    let mut fonts: BTreeMap<String, String> = project.settings.get("theme.icon_fonts").and_then(|t| serde_json::from_str(t).ok()).unwrap_or_default();
+    let mut rows = crate::settings::rows(project, "theme.icons");
+    for family in yaml(files, "theme.yaml").and_then(|t| t.get("customIconFamilys").and_then(Value::as_array).cloned()).unwrap_or_default() {
+        let Some(name) = text_of(&family, "familyName").filter(|n| !n.trim().is_empty()) else { continue };
+        if let Some(file) = text_of(&family, "iconFilePath").map(|p| asset(&p)).filter(|f| !f.starts_with("http") && Path::new(f).is_file()) {
+            fonts.entry(name.clone()).or_insert(file);
+        }
+        for icon in family.get("icons").and_then(Value::as_array).cloned().unwrap_or_default() {
+            let (Some(icon_name), Some(code)) = (text_of(&icon, "iconName"), num(&icon, "codePoint")) else { continue };
+            let row = vec![icon_name, name.clone(), format!("{:x}", code as u32)];
+            if !rows.contains(&row) { rows.push(row); }
+        }
+    }
     let mut families = std::collections::BTreeSet::new();
-    let mut look = |n: &Node| if let Some(rest) = n.props.icon().strip_prefix("custom:") { families.insert(rest.split(':').next().unwrap_or("").to_string()); };
-    for page in &project.pages { page.root.walk(&mut look); }
-    for c in &project.components { c.root.walk(&mut look); }
-    let fonts: BTreeMap<String, String> = families.into_iter().filter_map(|f| {
-        [".ttf", ".otf"].iter().find_map(|ext| assets.get(&format!("{f}{ext}")).cloned()).map(|path| (f, path))
-    }).collect();
+    for root in project.roots() {
+        root.walk(&mut |n: &Node| if let Some(rest) = n.props.icon().strip_prefix("custom:") { families.insert(rest.split(':').next().unwrap_or("").to_string()); });
+    }
+    for f in families {
+        if fonts.contains_key(&f) { continue; }
+        if let Some(path) = [".ttf", ".otf"].iter().find_map(|ext| assets.get(&format!("{f}{ext}")).cloned()) { fonts.insert(f, path); }
+    }
     if !fonts.is_empty() { project.settings.insert("theme.icon_fonts".into(), serde_json::to_string(&fonts).unwrap_or_default()); }
+    if !rows.is_empty() { crate::settings::set_rows(project, "theme.icons", &rows); }
 }
 
 /// The theme's own fonts (theme.yaml `customFonts`: a family, its files by weight) on this computer, kept in
@@ -2743,6 +2761,35 @@ fn first_text_node(n: &Node) -> Option<&Node> {
 mod tests {
     use super::*;
 
+    /// The theme's own icon fonts (theme.yaml `customIconFamilys`, ShopApp's « Menu »): their file from the cache,
+    /// declared for the canvas and the export, their icons the picker's; an icon of the AppBar's Leading draws its
+    /// glyph, not its initial.
+    #[test]
+    fn a_templates_icon_fonts_come_from_its_theme() {
+        let cache = std::env::temp_dir().join(format!("fullapp-template-icons-{}", std::process::id()));
+        std::fs::create_dir_all(cache.join("cb")).unwrap();
+        std::fs::write(cache.join("cb/menu.ttf"), b"ttf").unwrap();
+        std::fs::write(cache.join("index.json"), r#"{"projects/p/assets/k/Menu.ttf": "cb/menu.ttf"}"#).unwrap();
+        let mut files = BTreeMap::new();
+        let mut put = |path: &str, text: &str| { files.insert(path.to_string(), text.to_string()); };
+        put("app-details.yaml", r#"{"name": "T"}"#);
+        put("fullapp-marketplace.json", r#"{"item": "x", "schema": "FFProject"}"#);
+        put("theme.yaml", r#"{"customIconFamilys": [{"familyName": "Menu", "iconFilePath": "projects/p/assets/k/Menu.ttf", "icons": [{"iconName": "menu4", "codePoint": 59404}]}]}"#);
+        put("page/id-Scaffold_a.yaml", r#"{"name": "Home"}"#);
+        put("page/id-Scaffold_a/page-widget-tree-outline.yaml", r#"{"node": {"key": "Scaffold_a", "appBar": {"key": "AppBar_b", "children": [{"key": "IconButton_l"}]}, "body": {"key": "Column_b"}}}"#);
+        let dir = "page/id-Scaffold_a/page-widget-tree-outline/node";
+        put(&format!("{dir}/id-Scaffold_a.yaml"), r#"{"key": "Scaffold_a", "type": "Scaffold"}"#);
+        put(&format!("{dir}/id-AppBar_b.yaml"), r#"{"key": "AppBar_b", "type": "AppBar", "props": {"appBar": {}}}"#);
+        put(&format!("{dir}/id-IconButton_l.yaml"), r#"{"key": "IconButton_l", "type": "IconButton", "props": {"iconButton": {"icon": {"iconDataValue": {"inputValue": {"codePoint": 59404, "family": "Menu", "isCustom": true, "name": "menu4"}}}}}}"#);
+        put(&format!("{dir}/id-Column_b.yaml"), r#"{"key": "Column_b", "type": "Column"}"#);
+        let (project, _) = marketplace_project_at(&files, Some(&cache)).unwrap();
+        let fonts = crate::media::icon_fonts(&project);
+        assert_eq!(fonts, vec![("Menu".to_string(), cache.join("cb/menu.ttf").to_string_lossy().to_string())], "{:?}", project.settings);
+        assert_eq!(crate::icon_picker::custom_icons(&project), ["custom:Menu:e80c:menu4"]);
+        let pubspec = crate::codegen::all_files(&project).into_iter().find(|f| f.path == "pubspec.yaml").unwrap().text;
+        assert!(pubspec.contains("family: \"Menu\""), "{pubspec}");
+        let _ = std::fs::remove_dir_all(&cache);
+    }
 
     /// A marketplace template in the current format (scripts/marketplace/migrate.py): its pictures from the cache
     /// (no network), the widgets ff_import_widgets reads, a text FlutterFlow left out as empty, a button's text in
