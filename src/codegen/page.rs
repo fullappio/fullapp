@@ -12,6 +12,25 @@ fn slot_code(g: &mut Gen, node: &Node) -> String {
     g.out.split_off(start).trim().trim_end_matches(',').to_string()
 }
 
+/// A page's or component's own action blocks (`ActionBlock::page`, Action Blocks › Scope › Page Level): methods of its
+/// State, as FlutterFlow writes them in the page's model, which read and change its state and its widgets' values.
+fn block_methods(project: &Project, owner: u64, component: bool) -> String {
+    let mut t = String::new();
+    // A callback's block is written where it is given (`actions::inline_callback`).
+    for block in project.action_blocks.iter().filter(|b| b.page == Some(owner) && !b.callback) {
+        let mut g = if component { Gen { component: Some(owner), ..Gen::new(project) } } else { Gen { page: Some(owner), ..Gen::new(project) } };
+        g.actions(2, &block.actions);
+        if !block.description.trim().is_empty() { t.push_str(&format!("  /// {}\n", block.description.trim().replace('\n', "\n  /// "))); }
+        t.push_str(&format!("  Future {}(BuildContext context, {{{}dynamic data}}) async {{\n{}  }}\n\n", crate::actions::ident(&block.name), super::files::block_params(block), g.out));
+    }
+    t
+}
+
+/// The actions of a page's or component's own action blocks.
+fn block_actions(project: &Project, owner: u64) -> Vec<Action> {
+    project.action_blocks.iter().filter(|b| b.page == Some(owner)).flat_map(|b| b.actions.iter().cloned()).collect()
+}
+
 pub fn page_file(project: &Project, page: &Page) -> CodeFile {
     let mut file = page_file_inner(project, page, true);
     file.text = drop_unused_values(file.text);
@@ -99,7 +118,7 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
     t.push_str("\nimport '/actions/action_blocks.dart' as action_blocks;\n");
     t.push_str(&crate::action_exports::page_imports(project));
     // requiredImports 0x112d8ec: the files declaring the custom classes the actions use.
-    let mut used: Vec<Action> = page.on_load.iter().chain(&page.on_dispose).cloned().collect();
+    let mut used: Vec<Action> = page.on_load.iter().chain(&page.on_dispose).cloned().chain(block_actions(project, page.id)).collect();
     all.walk(&mut |n| for f in &n.flows { used.extend(f.actions.iter().cloned()); });
     for import in crate::custom_classes::imports(project, &[&used]) {
         t.push_str(&format!("{import}\n"));
@@ -151,6 +170,7 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
     if !page.state.is_empty() {
         t.push('\n');
     }
+    t.push_str(&block_methods(project, page.id, false));
     {
         let mut lg = Gen { page: Some(page.id), ..Gen::new(project) };
         lg.actions(3, &page.on_load);
@@ -349,14 +369,18 @@ fn component_file_written(project: &Project, c: &Component, rules: bool) -> Code
     let (before, after) = crate::widgets::support::component_imports(n, &c.root, &g.imports.borrow());
     // The pages its actions open and the components they show (a bottom sheet, a dialog).
     let (mut pages, mut shown) = (std::collections::BTreeSet::new(), std::collections::BTreeSet::new());
-    c.root.walk(&mut |node| for f in &node.flows {
-        crate::actions::walk(&f.actions, &mut |a| match a {
+    let own_blocks = block_actions(project, c.id);
+    let flows = std::iter::once(own_blocks.as_slice()).chain(std::iter::once(c.root.inspector.component_on_init.as_slice()));
+    let mut lists: Vec<Vec<Action>> = flows.map(|l| l.to_vec()).collect();
+    c.root.walk(&mut |node| for f in &node.flows { lists.push(f.actions.clone()); });
+    for list in &lists {
+        crate::actions::walk(list, &mut |a| match a {
             Action::Do(call) if call.kind == "navigate_to" => { pages.insert(call.get("page").parse::<u64>().unwrap_or(0)); }
             Action::Do(call) if matches!(call.kind.as_str(), "bottom_sheet" | "custom_dialog") => { shown.insert(call.get("component").parse::<u64>().unwrap_or(0)); }
             Action::NavigateTo { page } => { pages.insert(*page); }
             _ => {}
         });
-    });
+    }
     let mut others: String = project.pages.iter().filter(|p| pages.contains(&p.id)).map(|p| format!("import '/{}';\n", n.page_path(&p.name))).collect();
     others.extend(project.components.iter().filter(|o| o.id != c.id && shown.contains(&o.id)).map(|o| crate::widgets::component_ref::import(n, o)));
     let text = text.replacen("import 'package:flutter/material.dart';\n", &format!("{before}{others}import 'package:flutter/material.dart';\n{after}"), 1);
@@ -384,7 +408,8 @@ fn component_file_written(project: &Project, c: &Component, rules: bool) -> Code
     text = text.replace("({super.key})", &format!("({{super.key{args}}})"));
     let fields = parameters.iter().map(|v| format!("  final {} {};\n", nullable(&if v.ty == VarType::Action { v.action_dart() } else if v.is_list { format!("List<{}>", v.ty.dart()) } else { v.ty.dart().into() }), camel(&v.name))).collect::<String>();
     text = text.replace("  @override\n  State<", &format!("{fields}\n  @override\n  State<"));
-    let state = c.root.inspector.component_state.iter().map(|v| format!("  {} {} = {};\n", if v.is_list { format!("List<{}>", v.ty.dart()) } else { v.ty.dart().into() }, camel(&v.name), if v.is_list { list_literal(v.ty, &v.default) } else { state_literal(v.ty, &v.default) })).collect::<String>();
+    let mut state = c.root.inspector.component_state.iter().map(|v| format!("  {} {} = {};\n", if v.is_list { format!("List<{}>", v.ty.dart()) } else { v.ty.dart().into() }, camel(&v.name), if v.is_list { list_literal(v.ty, &v.default) } else { state_literal(v.ty, &v.default) })).collect::<String>();
+    state.push_str(&block_methods(project, c.id, true));
     text = text.replace(&marker, &format!("{marker}{state}"));
     let referenced = crate::widgets::support::referenced_components(&c.root);
     let imports = project.components.iter().filter(|other| other.id != c.id && referenced.contains(&other.id))

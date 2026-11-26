@@ -662,7 +662,10 @@ fn main() -> eframe::Result<()> {
         // --flutterflow <archive>: a FlutterFlow "Download Project YAMLs" archive, imported.
         let imported = args.iter().position(|a| a == "--flutterflow").and_then(|i| args.get(i + 1)).and_then(|f| {
             let path = std::path::Path::new(f);
-            ff_import::read_archive(path).and_then(|files| ff_import::project_from_at(&files, Some(path))).map(|(p, _)| p).map_err(|e| eprintln!("{e}")).ok()
+            // A template of the local marketplace: imported as Clone for Free and Test Live do (its cached media).
+            let template = path.parent().and_then(|p| p.parent()).is_some_and(|root| root.join("catalog.json").is_file());
+            let imported = if template { dashboard::local_marketplace::import(path) } else { ff_import::read_archive(path).and_then(|files| ff_import::project_from_at(&files, Some(path))) };
+            imported.map(|(p, _)| p).map_err(|e| eprintln!("{e}")).ok()
         });
         let saved = saved.or(imported);
         let p = if let Some(p) = saved { p } else if args.iter().any(|a| a == "--custom-sample") { custom::sample_project() } else if args.iter().any(|a| a == "--all") { codegen::kitchen_sink() } else { model::project_from_template("Travel App", "My App") };

@@ -51,6 +51,14 @@ pub(super) fn app_events_file(project: &Project) -> CodeFile {
     CodeFile { path: "lib/app_events/app_events.dart".into(), text: t }
 }
 
+/// An action block's parameters as the named arguments of its function (`Type? name, `).
+pub(super) fn block_params(block: &ActionBlock) -> String {
+    block.params.iter().map(|v| {
+        let ty = if v.is_list { format!("List<{}>", v.ty.dart()) } else { v.ty.dart().to_string() };
+        format!("{ty}? {}, ", crate::actions::ident(&v.name))
+    }).collect()
+}
+
 pub fn all_files(project: &Project) -> Vec<CodeFile> {
     // The FullApp libraries it depends on (Project Dependencies): their pages, components, custom code, packages.
     let merged = crate::dependencies_model::with_libraries(project);
@@ -105,13 +113,11 @@ pub(super) fn unfinished_files(project: &Project) -> Vec<CodeFile> {
         b.push_str(&crate::action_exports::page_imports(project));
     }
     b.push_str("\n// Action blocks: reusable groups of actions.\n");
-    // Defined blocks: their parameters as named arguments and their actions as the body.
-    for block in &project.action_blocks {
+    // Defined blocks: their parameters as named arguments and their actions as the body. A page's or component's own
+    // block is a method of its State (`page::block_methods`).
+    for block in project.action_blocks.iter().filter(|b| b.page.is_none()) {
         let name = crate::actions::ident(&block.name);
-        let params: String = block.params.iter().map(|v| {
-            let ty = if v.is_list { format!("List<{}>", v.ty.dart()) } else { v.ty.dart().to_string() };
-            format!("{ty}? {}, ", crate::actions::ident(&v.name))
-        }).collect();
+        let params = block_params(block);
         let mut g = Gen { in_action_block: true, ..Gen::new(project) };
         g.actions(1, &block.actions);
         if !block.description.trim().is_empty() { b.push_str(&format!("\n/// {}", block.description.trim().replace('\n', "\n/// "))); }

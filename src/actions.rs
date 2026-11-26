@@ -1377,6 +1377,50 @@ pub fn query_cache_id(project: &Project, name: &str) -> Option<String> {
 /// The Dart identifier the export uses for a name (blocks, timers, outputs).
 pub fn ident_public(s: &str) -> String { ident(s) }
 
+/// The action block `name` the code of `scope` (the page or component being written, None for the app's blocks)
+/// calls: its own block first (a Page Level one), else the app's.
+pub fn block_named<'a>(project: &'a Project, name: &str, scope: Option<u64>) -> Option<&'a crate::model::ActionBlock> {
+    let named = |b: &&crate::model::ActionBlock| b.name == name || ident(&b.name) == ident(name);
+    project.action_blocks.iter().filter(named).find(|b| b.page.is_some() && b.page == scope)
+        .or_else(|| project.action_blocks.iter().filter(named).find(|b| b.page.is_none()))
+        .or_else(|| project.action_blocks.iter().find(named))
+}
+
+/// A page's or component's callback block (`ActionBlock::callback`) written where it is given, as FlutterFlow writes
+/// a callback: `(index) async { … }`, its actions reading what the code around reads (a generated list's item, the
+/// widgets' values). None for another block (a function, `block_callee`).
+pub fn inline_callback(g: &crate::codegen::Gen, name: &str) -> Option<String> {
+    let block = block_named(g.project, name, g.page.or(g.component)).filter(|b| b.callback && b.page.is_some())?;
+    let params: Vec<String> = block.params.iter().map(|v| ident(&v.name)).collect();
+    let mut child = g.child();
+    child.actions(1, &block.actions);
+    g.imports.borrow_mut().extend(child.imports.borrow().iter().copied());
+    if child.uses_state.get() { g.uses_state.set(true); }
+    Some(format!("({}) async {{\n  if (!context.mounted) return;\n{}}}", params.join(", "), child.out))
+}
+
+/// A custom action's call with its callbacks written where they are given (`inline_callback`): the argument
+/// `{{block:<name>}}` becomes the callback's Dart (`{{dart:…}}`, read by `custom::value_dart`).
+fn with_inline_callbacks(c: &ActionCall, g: &crate::codegen::Gen) -> ActionCall {
+    let mut c = c.clone();
+    for value in c.params.values_mut() {
+        let Some(name) = value.strip_prefix("{{block:").and_then(|v| v.strip_suffix("}}")) else { continue };
+        if let Some(code) = inline_callback(g, name.trim()) { *value = format!("{{{{dart:{code}}}}}"); }
+    }
+    c
+}
+
+/// How the code calls the action block `name`: a page's or component's own block is a method of its State
+/// (`ActionBlock::page`, as FlutterFlow writes it in the page's model), the app's a function of
+/// lib/actions/action_blocks.dart.
+pub fn block_callee(project: &Project, name: &str, scope: Option<u64>) -> String {
+    match block_named(project, name, scope) {
+        Some(b) if b.page.is_some() => ident(&b.name),
+        Some(b) => format!("action_blocks.{}", ident(&b.name)),
+        None => format!("action_blocks.{}", ident(name)),
+    }
+}
+
 pub fn ident(s: &str) -> String {
     let c = crate::codegen::camel(s);
     if c.is_empty() {
@@ -1800,25 +1844,31 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
         }
         "custom_action" if c.get("non_blocking") == "true" => {
             // Not waited for (FlutterFlow's nonBlocking): started, the flow goes on.
-            let expression = crate::custom::action_dart(c, project);
+            let expression = crate::custom::action_dart(&with_inline_callbacks(c, g), project);
             vec![format!("{};", expression.strip_prefix("await ").unwrap_or(&expression))]
         }
         "custom_action" | "custom_function" => {
-            let expression = crate::custom::action_dart(c, project);
+            let expression = crate::custom::action_dart(&with_inline_callbacks(c, g), project);
             let file = crate::custom::find(project, if c.kind == "custom_action" { "Actions" } else { "Functions" }, c.get("name"));
             if !c.output.is_empty() && file.is_some_and(|f| f.return_type != "void") { vec![format!("final {out} = {expression};")] }
             else { vec![format!("{expression};")] }
         }
         kind if crate::custom_classes::is_class_action(kind) => crate::custom_classes::dart_lines(c, project),
         "action_block" => {
-            let block = project.action_blocks.iter().find(|b| b.name == c.get("name"));
+            let scope = g.page.or(g.component);
+            let block = block_named(project, c.get("name"), scope);
+            let callee = block_callee(project, c.get("name"), scope);
             let args: Vec<String> = block.map(|b| b.params.iter().filter_map(|v| {
                 let value = c.params.get(&format!("arg:{}", v.name)).map(|s| s.trim()).filter(|s| !s.is_empty())?;
-                Some(format!(" {}: {}", ident(&v.name), if v.ty == VarType::String && !value.starts_with(['\'', '"']) { crate::codegen::dart_str(value) } else { value.to_string() }))
+                // A value set from a variable source (an import's): its Dart, not its text.
+                let bound = crate::bindings::bound(value).is_some() || value.starts_with("{{");
+                let code = if bound { crate::custom::value_dart(value, &crate::custom::Parameter { name: v.name.clone(), ty: "dynamic".into(), is_list: v.is_list, nullable: true }, project) }
+                    else if v.ty == VarType::String && !value.starts_with(['\'', '"']) { crate::codegen::dart_str(value) } else { value.to_string() };
+                Some(format!(" {}: {code}", ident(&v.name)))
             }).collect()).unwrap_or_default();
             // The value its Return Value gives back, when the flow reads it (the action's output).
-            if c.output.trim().is_empty() { vec![format!("await action_blocks.{}(context,{});", ident(c.get("name")), args.join(","))] }
-            else { vec![format!("final {out} = await action_blocks.{}(context,{});", ident(c.get("name")), args.join(","))] }
+            if c.output.trim().is_empty() { vec![format!("await {callee}(context,{});", args.join(","))] }
+            else { vec![format!("final {out} = await {callee}(context,{});", args.join(","))] }
         }
         "custom_code_call" => c.get("code").lines().map(String::from).collect(),
         "return_value" => vec![format!("return {};", crate::custom::value_dart(c.get("value").trim(), &crate::custom::Parameter { name: "value".into(), ty: "dynamic".into(), is_list: false, nullable: true }, project))],
@@ -1875,7 +1925,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
             let class = crate::codegen::pascal(&event.name);
             let block = c.get("block").trim();
             let data = if event.data_type.is_empty() { "" } else { " data: event.data," };
-            let body = if block.is_empty() { String::new() } else { format!(" await action_blocks.{}(context,{data});", ident(block)) };
+            let body = if block.is_empty() { String::new() } else { format!(" await {}(context,{data});", block_callee(project, block, g.page.or(g.component))) };
             vec![
                 format!("_eventSubscriptions['{class}']?.cancel();"),
                 format!("_eventSubscriptions['{class}'] = {app_event_service}.instance.localEventsStream.where((event) => event is {class}).cast<{class}>().listen(({class} event) async {{{body} }});", app_event_service = g.names.app_event_service),
@@ -1888,7 +1938,8 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
             let name = ident(c.get("name"));
             let ms = c.get("interval").trim().parse::<f64>().unwrap_or(1000.0).max(1.0) as i64;
             let block = c.get("block").trim();
-            let body = if block.is_empty() { String::new() } else { format!(" await action_blocks.{}(context);", ident(block)) };
+            // A page's own periodic actions run in the timer's callback (`inline_callback`).
+            let body = if block.is_empty() { String::new() } else if let Some(code) = inline_callback(g, block) { format!(" await ({code})();") } else { format!(" await {}(context);", block_callee(project, block, g.page.or(g.component))) };
             vec![
                 format!("{periodic_timers}['{name}']?.cancel();", periodic_timers = g.names.periodic_timers),
                 format!("{periodic_timers}['{name}'] = InstantTimer.periodic(duration: Duration(milliseconds: {ms}), callback: (timer) async {{{body} }}, startImmediately: {},);", c.get("start_immediately") != "false", periodic_timers = g.names.periodic_timers),
@@ -4740,7 +4791,7 @@ mod tests {
         project.action_blocks.push(crate::model::ActionBlock {
             id: crate::model::new_id(), name: "myActionBlock".into(), description: "Shows a message.".into(),
             params: vec![count, crate::model::Variable::new("label", crate::model::VarType::String, "")],
-            actions: vec![Action::ShowSnackBar { message: "Block ran".into(), millis: 2000 }], page: None,
+            actions: vec![Action::ShowSnackBar { message: "Block ran".into(), millis: 2000 }], page: None, callback: false,
         });
         for a in project.pages[0].on_load.iter_mut() {
             if let Action::Do(c) = a { if c.kind == "action_block" { c.params.insert("arg:count".into(), "3".into()); c.params.insert("arg:label".into(), "Hi".into()); } }

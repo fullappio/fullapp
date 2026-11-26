@@ -3386,6 +3386,11 @@ pub struct ActionBlock {
     /// A Page Level block belongs to this page (Action Blocks › Scope: orig/04-actions/09).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page: Option<u64>,
+    /// The actions of a callback (a custom action's Action argument, a periodic action's, `ff_import_actions`): a
+    /// page's or component's is written where it is given, as FlutterFlow writes a callback (`(index) async { … }`),
+    /// so that it reads what the widget giving it reads (the item of a generated list), not as a function of its own.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub callback: bool,
 }
 
 impl Project {

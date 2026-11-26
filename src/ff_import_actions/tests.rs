@@ -299,3 +299,45 @@ fn template_kinds_loops_and_undeclared_state_come_over() {
     assert_eq!((update.kind.as_str(), update.get("variable")), ("update_app_state", "ticks"));
     assert!(project.app_state.iter().any(|v| v.name == "ticks" && v.ty == VarType::Integer));
 }
+
+/// A custom action's callback that changes the page's state (CartComponent's findIndexAndUpdate, its `index`): the
+/// page's own action block, written where it is given as FlutterFlow writes a callback, reading the page's state.
+#[test]
+fn a_callback_changing_the_page_state_is_the_pages_and_written_where_given() {
+    let action = "identifier:\n  name: withCallback\n  key: act2\narguments:\n  - identifier:\n      name: onDone\n      key: ca2\n    dataType:\n      scalarType: Action\n      nestedParams:\n        - identifier:\n            name: index\n          dataType:\n            scalarType: Integer\n";
+    let mut extra = vec![
+        ("custom-actions/id-act2.yaml".to_string(), action.to_string()),
+        ("custom-actions/id-act2/action-code.dart".to_string(), "Future withCallback(Future Function(int index) onDone) async {\n  await onDone(0);\n}\n".to_string()),
+    ];
+    extra.extend(trigger("Button_b1", "ON_TAP", "rootAction:\n  key: s1\n  action:\n    key: a1\ntrigger:\n  triggerType: ON_TAP\n", &[
+        ("a1", "customAction:\n  customActionIdentifier:\n    name: withCallback\n    key: act2\n  argumentValues:\n    arguments:\n      ca2:\n        action:\n          rootAction:\n            key: k1\n            action:\n              key: k2\n              localStateUpdate:\n                updates:\n                  - fieldIdentifier:\n                      key: ps1\n                    toggle: {}\n                stateVariableType: WIDGET_CLASS_STATE\n"),
+    ]));
+    let (project, report) = import(&extra);
+    assert_eq!((report.actions_skipped, report.action_values_unread), (0, 0), "{:?}", report.action_notes);
+    let home = page(&project, "Home");
+    let block = project.action_blocks.iter().find(|b| b.name.starts_with("withCallbackOnDone")).unwrap();
+    assert_eq!((block.page, block.callback), (Some(home.id), true));
+    let update = calls(&block.actions)[0];
+    assert_eq!((update.kind.as_str(), update.get("variable"), update.get("op")), ("update_page_state", "busy", "Toggle Value"));
+    let files = crate::codegen::all_files(&project);
+    let code = &files.iter().find(|f| f.path.ends_with("pages/home/home.dart")).unwrap().text;
+    assert!(code.contains("await actions.withCallback((index) async {") && code.contains("busy = !busy"), "{code}");
+    let blocks = &files.iter().find(|f| f.path == "lib/actions/action_blocks.dart").unwrap().text;
+    assert!(!blocks.contains(&block.name), "{blocks}");
+}
+
+/// A disabled action pointing at a widget or component deleted since (Fitness Onboarding's animation, buzzlyo's
+/// dialog): kept, disabled, as FlutterFlow keeps it; its code leaves it out.
+#[test]
+fn a_disabled_action_on_a_deleted_widget_is_kept_disabled() {
+    let extra = trigger("Button_b1", "ON_TAP", "rootAction:\n  key: s1\n  action:\n    key: a1\n  followUpAction:\n    key: s2\n    action:\n      key: a2\ntrigger:\n  triggerType: ON_TAP\n", &[
+        ("a1", "animation:\n  widgetAnimation:\n    actionType: START_ANIMATION\n    animationNodeKeyRef:\n      key: Container_gone\ndisableAction: true\n"),
+        ("a2", "alertDialog:\n  customDialog:\n    componentClassNodeKeyRef:\n      key: Container_gone2\ndisableAction: true\n"),
+    ]);
+    let (project, report) = import(&extra);
+    assert_eq!(report.actions_skipped, 0, "{:?}", report.action_notes);
+    let c = calls(&page(&project, "Home").root.children[0].flows[0].actions).into_iter().cloned().collect::<Vec<_>>();
+    assert_eq!(c.iter().map(|c| (c.kind.as_str(), c.disabled)).collect::<Vec<_>>(), [("widget_animation", true), ("custom_dialog", true)]);
+    let code = crate::codegen::page_file(&project, page(&project, "Home")).text;
+    assert!(code.contains("(disabled)"), "{code}");
+}

@@ -1429,7 +1429,7 @@ pub fn sample_project() -> Project {
         Action::Do(c)
     };
     for (id, name, message) in [(9101, "onChunk", "Chunk: {{data.serverSentEvent.data}}"), (9102, "onStreamError", "Stream error: {{data}}"), (9103, "onStreamClosed", "Stream closed")] {
-        p.action_blocks.push(ActionBlock { id, name: name.into(), description: String::new(), params: vec![], actions: vec![log(message)], page: None });
+        p.action_blocks.push(ActionBlock { id, name: name.into(), description: String::new(), params: vec![], actions: vec![log(message)], page: None, callback: false });
     }
     let call = |kind: &str, params: &[(&str, &str)], output: Option<&str>| {
         let mut c = crate::actions::new_call(crate::actions::def(kind).unwrap());

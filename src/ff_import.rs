@@ -429,6 +429,26 @@ fn query_inputs(n: &mut Node) -> Vec<&mut Input> {
 }
 
 /// A binding and the variables of its arguments, deep (a custom function's arguments).
+/// A generated list whose items couldn't be read (`ff_import_actions::RAW_GENERATOR`): the fields its template bound
+/// to its item go back to their labels, as those of a list this reader can't generate (no item exists in the code).
+pub(crate) fn unbind_items(list: &mut Node) {
+    let id = list.id;
+    let ours = |b: &Binding| b.source == Source::DynamicItem && b.page == Some(id);
+    for child in list.children.iter_mut() {
+        child.walk_mut(&mut |c| {
+            c.props.bindings.retain(|_, b| { let mut uses = false; each_binding(b, &mut |b| uses |= ours(b)); !uses });
+            for (name, input) in c.inspector.component_arguments.iter_mut() {
+                let mut uses = false;
+                if let Some(b) = input.variable.as_deref_mut() { each_binding(b, &mut |b| uses |= ours(b)); }
+                if uses {
+                    input.variable = None;
+                    if input.value.is_empty() && input.ty == VarType::String { input.value = format!("[{name}]"); }
+                }
+            }
+        });
+    }
+}
+
 fn each_binding(b: &mut Binding, f: &mut dyn FnMut(&mut Binding)) {
     f(b);
     for input in b.args.values_mut() {
@@ -1412,10 +1432,16 @@ impl Reader<'_> {
                     // What the panel shows: FlutterFlow's description of the list and its operations.
                     b.shown = self.describe_variable(&var).unwrap_or_default();
                     n.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: name.clone(), value: Some(b), max_items: 0 });
+                } else if !var.is_null() {
+                    // A list this reader can't say as an expression (a custom function over a query's documents, a
+                    // search's results, a widget's value…): kept as the archive has it, for the actions' reader to make
+                    // it a value (`ff_import_actions::RAW_GENERATOR`); its template's fields are bound to its item
+                    // meanwhile, and go back to their labels if it can't (`unbind_items`).
+                    n.props.spec.insert(crate::ff_import_actions::RAW_GENERATOR.into(), var.to_string());
                 }
             }
             let id = n.id;
-            let generates = n.inspector.dynamic.is_some();
+            let generates = n.inspector.dynamic.is_some() || n.props.spec.contains_key(crate::ff_import_actions::RAW_GENERATOR);
             // The fields of the item its template shows (« item@<this list's key>.title », `item_binding`): bound to this
             // list's item, in the widgets' props, the values passed to components and the lists nested in it.
             let prefix = format!("item@{key}");
@@ -2716,6 +2742,7 @@ fn first_text_node(n: &Node) -> Option<&Node> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
 
     /// A marketplace template in the current format (scripts/marketplace/migrate.py): its pictures from the cache
     /// (no network), the widgets ff_import_widgets reads, a text FlutterFlow left out as empty, a button's text in

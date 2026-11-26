@@ -812,7 +812,7 @@ mod tests {
         assert!(found.iter().any(|m| m.contains("Action Block has no action block selected")), "{found:?}");
         assert!(found.iter().any(|m| m.contains("Start Periodic Action runs the action block tick that doesn't exist")), "{found:?}");
         for name in ["saveAll", "tick"] {
-            p.action_blocks.push(crate::model::ActionBlock { id: crate::model::new_id(), name: name.into(), description: String::new(), params: vec![], actions: vec![], page: None });
+            p.action_blocks.push(crate::model::ActionBlock { id: crate::model::new_id(), name: name.into(), description: String::new(), params: vec![], actions: vec![], page: None, callback: false });
         }
         let found = messages(&p);
         assert!(!found.iter().any(|m| m.contains("action block")), "{found:?}");

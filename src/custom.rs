@@ -517,6 +517,19 @@ fn quote(value: &str) -> String {
             .replace('\r', "\\r")
     )
 }
+/// A value given to an argument typed with one of the project's data structs (`CartItemStruct`,
+/// `List<CartItemStruct>`): the struct, from the map the app state keeps or as it is (a page's or component's state
+/// holds `dynamic` values), as FlutterFlow's typed state gives it. A `List<dynamic>` given as is didn't compile
+/// (CartComponent's findIndexAndUpdate).
+fn struct_argument(code: String, p: &Parameter, project: &Project) -> String {
+    let ty = p.ty.trim().trim_end_matches('?');
+    let (inner, list) = match ty.strip_prefix("List<").and_then(|t| t.strip_suffix('>')) { Some(t) => (t.trim().trim_end_matches('?'), true), None => (ty, p.is_list) };
+    if !project.data_types.iter().any(|d| format!("{}Struct", crate::codegen::pascal(&d.name)) == inner) { return code; }
+    let one = format!("(e is {inner} ? e : {inner}.fromMap(Map<String, dynamic>.from(e as Map)))");
+    if list { format!("((({code}) as List?) ?? const []).map((e) => {one}).toList()") }
+    else { format!("((e) => e == null ? null : {one})({code})") }
+}
+
 pub fn value_dart(value: &str, p: &Parameter, project: &Project) -> String {
     let n = &crate::codegen::Names::STANDARD;
     // A value set from a variable source (crate::bindings::bound_value).
@@ -528,13 +541,17 @@ pub fn value_dart(value: &str, p: &Parameter, project: &Project) -> String {
     }
     if let Some(key) = value.strip_prefix("{{").and_then(|v| v.strip_suffix("}}")) {
         let key = key.trim();
+        // A callback written where it is given (`actions::inline_callback`): its Dart.
+        if let Some(code) = key.strip_prefix("dart:") { return code.to_string(); }
         // An action block given as a callback (a custom action's Action argument): a function running it with its
         // arguments.
         if let Some(name) = key.strip_prefix("block:") {
+            // A callback's block is named for it alone (`ff_import_actions::callback_block`): a page's or component's
+            // own is a method of its State.
             let Some(block) = project.action_blocks.iter().find(|b| b.name == name.trim()) else { return "null".into() };
             let params: Vec<String> = block.params.iter().map(|v| crate::codegen::camel(&v.name)).collect();
             let passed: String = params.iter().map(|p| format!(", {p}: {p}")).collect();
-            return format!("({}) async {{ await action_blocks.{}(context{passed}); }}", params.join(", "), crate::actions::ident(&block.name));
+            return format!("({}) async {{ await {}(context{passed}); }}", params.join(", "), crate::actions::block_callee(project, &block.name, block.page));
         }
         // A code expression (crate::code_expr): its names read as `{{name}}` is; one that can't be read is an error of
         // the project (crate::diagnostics), written null.
@@ -651,7 +668,11 @@ pub fn action_dart(call: &ActionCall, project: &Project) -> String {
     args.extend(
         file.parameters
             .iter()
-            .map(|p| value_dart(call.get(&format!("arg:{}", p.name)), p, project)),
+            .map(|p| {
+                let value = call.get(&format!("arg:{}", p.name));
+                let code = value_dart(value, p, project);
+                if value.trim().is_empty() || code == "null" { code } else { struct_argument(code, p, project) }
+            }),
     );
     format!(
         "{}{}.{}({})",

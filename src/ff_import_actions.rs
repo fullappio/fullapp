@@ -80,6 +80,11 @@ fn raw_bind_target(key: &str) -> Option<(String, VarType)> {
 
 fn is_raw(key: &str) -> bool { key == RAW_VISIBLE || key.starts_with(RAW_CONDITION) || key.starts_with(RAW_BIND) }
 
+/// A generated list's source the tree's reader couldn't say as an expression (`generatorVariable.variable`, as JSON):
+/// `import` makes it the list's value set from a variable source (`Reader::generators_kept`) before the actions are
+/// read, so that they read its item, and takes the key away.
+pub const RAW_GENERATOR: &str = "ff_import.generator";
+
 /// Where the archive's keys lead in the project being imported (`ff_import::Reader`).
 pub struct Keys<'a> {
     /// A page's id by its Scaffold key, a component's by its root key, a widget's by its key.
@@ -254,15 +259,25 @@ mod kinds;
 /// app events, the custom functions and the authentication are read before, by `ff_import_data`; a block it didn't
 /// make is made here).
 pub fn import(project: &mut Project, files: &BTreeMap<String, String>, keys: &Keys) -> Outcome {
-    let (targets, blocks, conditions, outcome) = {
+    let (targets, blocks, conditions, generated, outcome) = {
         let mut reader = Reader::new(files, keys, project);
+        let generated = reader.generators_kept();
         let mut blocks = reader.action_blocks();
         let targets = reader.triggers();
         // The blocks made for custom actions' callbacks while the triggers were read.
         blocks.append(&mut reader.blocks);
         let conditions = reader.conditions();
-        (targets, blocks, conditions, std::mem::take(&mut reader.outcome))
+        (targets, blocks, conditions, generated, std::mem::take(&mut reader.outcome))
     };
+    // The lists generated from what the tree's reader couldn't say: their value, else their items unbound.
+    for (id, list) in generated {
+        let Some(n) = node_mut(project, id) else { continue };
+        n.props.spec.remove(RAW_GENERATOR);
+        match list {
+            Some((variable, b)) => n.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable, value: Some(b), max_items: 0 }),
+            None => crate::ff_import::unbind_items(n),
+        }
+    }
     // The conditions kept as the archive had them: values set from a variable source.
     let constants: HashMap<String, String> = project.constants.iter().map(|c| (c.name.clone(), c.default.clone())).collect();
     let roots = project.pages.iter_mut().flat_map(|p| p.trees_mut())
@@ -373,6 +388,8 @@ fn declare_updated_state(project: &mut Project, outcome: &mut Outcome) {
         let page = &project.pages[i];
         wanted(&page.on_load, &["update_app_state", "update_page_state"], &mut found);
         wanted(&page.on_dispose, &["update_app_state", "update_page_state"], &mut found);
+        // Its own action blocks (a callback's, Page Level).
+        for b in project.action_blocks.iter().filter(|b| b.page == Some(page.id)) { wanted(&b.actions, &["update_app_state", "update_page_state"], &mut found); }
         page.walk_all(&mut |n| for f in &n.flows { wanted(&f.actions, &["update_app_state", "update_page_state"], &mut found) });
         for (kind, var) in found {
             if kind == "update_app_state" { app.push(var); continue; }
@@ -384,6 +401,7 @@ fn declare_updated_state(project: &mut Project, outcome: &mut Outcome) {
         let mut found = vec![];
         let c = &project.components[i];
         for list in [&c.root.inspector.component_on_init, &c.root.inspector.component_on_dispose] { wanted(list, &["update_app_state", "update_component_state"], &mut found); }
+        for b in project.action_blocks.iter().filter(|b| b.page == Some(c.id)) { wanted(&b.actions, &["update_app_state", "update_component_state"], &mut found); }
         c.root.walk(&mut |n| for f in &n.flows { wanted(&f.actions, &["update_app_state", "update_component_state"], &mut found) });
         for (kind, var) in found {
             if kind == "update_app_state" { app.push(var); continue; }
@@ -391,7 +409,7 @@ fn declare_updated_state(project: &mut Project, outcome: &mut Outcome) {
             if !c.root.inspector.component_state.iter().any(|v| v.name == var.name) { notes.push(format!("component state {} of {} declared: its actions update it", var.name, c.name)); c.root.inspector.component_state.push(var); }
         }
     }
-    for block in &project.action_blocks { let mut found = vec![]; wanted(&block.actions, &["update_app_state"], &mut found); app.extend(found.into_iter().map(|(_, v)| v)); }
+    for block in project.action_blocks.iter().filter(|b| b.page.is_none()) { let mut found = vec![]; wanted(&block.actions, &["update_app_state"], &mut found); app.extend(found.into_iter().map(|(_, v)| v)); }
     for var in app {
         if !project.app_state.iter().any(|v| v.name == var.name) { notes.push(format!("app state {} declared: the actions update it", var.name)); project.app_state.push(var); }
     }
@@ -502,6 +520,39 @@ impl<'a> Reader<'a> {
         };
         match v.get("params") { Some(Value::Object(o)) => for (k, p) in o { add(p, k) }, Some(Value::Array(a)) => for p in a { add(p, "") }, _ => {} }
         for list in ["parameters", "arguments"] { if let Some(Value::Array(a)) = v.get(list) { for p in a { add(p, "") } } }
+        out
+    }
+
+    /// The generated lists the tree's reader kept as the archive had them (`RAW_GENERATOR`), outer lists first: each
+    /// one's item name and value, now one of the generated lists the actions read (`generators`), else None (its items
+    /// can't be read: counted).
+    fn generators_kept(&mut self) -> Vec<(u64, Option<(String, Binding)>)> {
+        let mut raw = vec![];
+        let roots = self.project.pages.iter().flat_map(|p| std::iter::once(&p.root).chain(p.slots()).map(|r| (Owner::Page(p.id), r)).collect::<Vec<_>>())
+            .chain(self.project.components.iter().map(|c| (Owner::Component(c.id), &c.root)));
+        for (owner, root) in roots {
+            root.walk(&mut |n| if let Some(v) = n.props.spec.get(RAW_GENERATOR) {
+                raw.push((owner, n.id, n.kind, n.props.spec.get("generator").cloned().unwrap_or_else(|| "item".into()), !n.children.is_empty(), v.clone()));
+            });
+        }
+        let key_of: HashMap<u64, String> = self.keys.widgets.iter().map(|(k, id)| (*id, k.clone())).collect();
+        let mut out = vec![];
+        for (owner, id, kind, name, children, text) in raw {
+            self.at = format!("the generated list of widget {id}");
+            let usable = children && crate::inspector::dynamic_supported(kind) && crate::inspector::dynamic_name_error(&name).is_none();
+            let b = serde_json::from_str::<Value>(&text).ok().filter(|_| usable).and_then(|v| self.bound(&v, owner, Some(VarType::Json)));
+            match b {
+                Some(b) => {
+                    if let Some(key) = key_of.get(&id) { self.generators.insert(key.clone(), (name.clone(), Some(b.clone()))); }
+                    out.push((id, Some((name, b))));
+                }
+                None => {
+                    self.outcome.values_unread += 1;
+                    self.note("a generated list's items couldn't be read: its template shows once".into());
+                    out.push((id, None));
+                }
+            }
+        }
         out
     }
 
@@ -884,7 +935,7 @@ impl<'a> Reader<'a> {
                     let value = if let Some(chain) = arg.get("action") {
                         // A callback: an action block of its own, given as `{{block:<name>}}` (custom::value_dart).
                         let inputs = scope.as_ref().and_then(|s| self.callback_inputs.get(s)).and_then(|m| m.get(&key)).cloned().unwrap_or_default();
-                        let block = self.callback_block(&name, &param, chain, inputs);
+                        let block = self.callback_block(&name, &param, chain, inputs, owner);
                         format!("{{{{block:{block}}}}}")
                     } else { self.value(arg.get("value"), owner, None) };
                     c.params.insert(format!("arg:{param}"), value);
@@ -932,8 +983,11 @@ impl<'a> Reader<'a> {
                     // A component in a dialog, with the values given to its parameters.
                     let mut c = call("custom_dialog")?;
                     let component = text_of(d, "componentClassNodeKeyRef.key").or_else(|| text_of(d, "passedParameters.widgetClassNodeKeyRef.key"))
-                        .and_then(|k| self.keys.components.get(&k)).ok_or("its component isn't in the archive")?;
-                    c.params.insert("component".into(), component.to_string());
+                        .and_then(|k| self.keys.components.get(&k)).copied();
+                    // A disabled action showing a component deleted since: FlutterFlow keeps it, disabled (its code
+                    // leaves it out); the import too, without a component.
+                    let component = match component { Some(id) => id.to_string(), None if flag(body, "disableAction") == Some(true) => { self.note("a disabled dialog whose component was deleted: kept, disabled".into()); String::new() } None => return Err("its component isn't in the archive".into()) };
+                    c.params.insert("component".into(), component);
                     if let Some(x) = flag(d, "barrierDismissible").or_else(|| flag(d, "isDismissible")) { c.params.insert("dismissible".into(), x.to_string()); }
                     self.passed(&mut c, d, owner);
                     c.output = output.clone();
@@ -1044,8 +1098,9 @@ impl<'a> Reader<'a> {
             "bottomSheet" => {
                 let mut c = call("bottom_sheet")?;
                 let component = text_of(v, "componentClassNodeKeyRef.key").or_else(|| text_of(v, "passedParameters.widgetClassNodeKeyRef.key"))
-                    .and_then(|k| self.keys.components.get(&k)).ok_or("its component isn't in the archive")?;
-                c.params.insert("component".into(), component.to_string());
+                    .and_then(|k| self.keys.components.get(&k)).copied();
+                let component = match component { Some(id) => id.to_string(), None if flag(body, "disableAction") == Some(true) => { self.note("a disabled bottom sheet whose component was deleted: kept, disabled".into()); String::new() } None => return Err("its component isn't in the archive".into()) };
+                c.params.insert("component".into(), component);
                 if let Some(d) = flag(v, "isDismissible") { c.params.insert("dismissible".into(), d.to_string()); }
                 if let Some(h) = text_of(v, "dimensions.height.pixelsValue.inputValue") { c.params.insert("height".into(), h); }
                 c.output = output.clone();
@@ -1269,8 +1324,8 @@ impl<'a> Reader<'a> {
             let statement = if let Some(x) = f.get("setValue").filter(|x| empty(x)) { let _ = x; format!("{field} = null;") }
                 else if let Some(x) = f.get("setValue") { format!("{field} = {};", operand(self, x)?) }
                 else if f.get("clearValue").is_some() { format!("{field} = null;") }
-                else if let Some(x) = f.get("increment") { format!("{field} = ({field} ?? 0) + {};", operand(self, x)?) }
-                else if let Some(x) = f.get("decrement") { format!("{field} = ({field} ?? 0) - {};", operand(self, x)?) }
+                else if let Some(x) = f.get("increment") { format!("{field} = ({field} ?? 0) + {};", number(operand(self, x)?)) }
+                else if let Some(x) = f.get("decrement") { format!("{field} = ({field} ?? 0) - {};", number(operand(self, x)?)) }
                 else if f.get("toggle").is_some() { format!("{field} = !({field} ?? false);") }
                 else if let Some(x) = f.get("addToList") { format!("{field} = [...({field} ?? const []), {}];", operand(self, x)?) }
                 else if let Some(x) = f.get("removeFromList") { format!("{field} = List.of({field} ?? const [])..remove({});", operand(self, x)?) }
@@ -1318,17 +1373,21 @@ impl<'a> Reader<'a> {
     }
 
     /// A custom action's callback argument: its chain as an action block of its own (« wsSubscribeCallbackAction »),
-    /// its arguments the block's parameters.
-    fn callback_block(&mut self, action: &str, param: &str, chain: &Value, inputs: Vec<String>) -> String {
+    /// its arguments the block's parameters. The chain is its page's or component's (`owner`): it reads and changes
+    /// their state (CartComponent's `cartQuantityList`), so the block is theirs (a Page Level block, a method of their
+    /// State in the code); an app block's callback is an app block.
+    fn callback_block(&mut self, action: &str, param: &str, chain: &Value, inputs: Vec<String>, owner: Owner) -> String {
         let base = format!("{}{}", ident(action), crate::codegen::pascal(param));
         let mut name = base.clone();
         let mut i = 2;
         while self.blocks.iter().any(|b| b.name == name) || self.project.action_blocks.iter().any(|b| b.name == name) { name = format!("{base}{i}"); i += 1; }
         let saved = std::mem::replace(&mut self.inputs, inputs.clone());
-        let actions = self.chain(chain.get("rootAction"), None, Owner::Block);
+        let actions = self.chain(chain.get("rootAction"), None, owner);
         self.inputs = saved;
         let params = inputs.iter().map(|i| Variable::new(i, VarType::Json, "")).collect();
-        self.blocks.push(ActionBlock { id: new_id(), name: name.clone(), description: format!("The callback {param} given to the custom action {action}."), params, actions, page: None });
+        let page = match owner { Owner::Page(id) | Owner::Component(id) => Some(id), Owner::Block => None };
+        let description = if action == "periodic" { format!("The actions of the periodic action {param}.") } else { format!("The callback {param} given to the custom action {action}.") };
+        self.blocks.push(ActionBlock { id: new_id(), name: name.clone(), description, params, actions, page, callback: true });
         name
     }
 
@@ -1357,7 +1416,7 @@ impl<'a> Reader<'a> {
             self.trigger = "Action block".into();
             let actions = self.chain(v.pointer("/actions/rootAction"), None, owner);
             self.inputs.clear();
-            out.push(ActionBlock { id: new_id(), name, description: text_of(&v, "description").unwrap_or_default(), params, actions, page });
+            out.push(ActionBlock { id: new_id(), name, description: text_of(&v, "description").unwrap_or_default(), params, actions, page, callback: false });
         }
         out
     }
@@ -1735,6 +1794,10 @@ impl<'a> Reader<'a> {
                 format!("(({code} as dynamic)?.id ?? '')")
             } else if op.get("negate").is_some() {
                 format!("!{}", truthy(&code))
+            } else if op.get("dateTimeRangeStart").is_some() || op.get("dateTimeRangeEnd").is_some() {
+                // A date range's start or end (a Calendar's selection); a single date is both.
+                let end = op.get("dateTimeRangeEnd").is_some();
+                format!("((x) => x is DateTimeRange ? x.{} : x as DateTime?)({code})", if end { "end" } else { "start" })
             } else if op.get("listHasValueOperation").is_some() {
                 format!("((({code}) as List? ?? const []).isNotEmpty)")
             } else if let Some(t) = op.get("listTakeOperation") {
@@ -1939,6 +2002,15 @@ fn literal(input: &Value) -> String {
 }
 
 /// A typed value in Dart, as text (comparisons go through text: `truthy`, `toString()`).
+/// A value added to a number: a number typed as text (« '1' », an increment's serialized value) is that number, any
+/// other value read as one.
+fn number(code: String) -> String {
+    let typed = code.trim_matches('\'');
+    if code.starts_with('\'') && typed.parse::<f64>().is_ok() { return typed.to_string(); }
+    if code.parse::<f64>().is_ok() { return code; }
+    format!("(num.tryParse(({code}).toString()) ?? 0)")
+}
+
 fn literal_dart(input: &Value) -> String {
     match input {
         Value::Number(n) => n.to_string(),

@@ -103,14 +103,15 @@ impl Reader<'_> {
                 } else {
                     return Some(Err("an animation of another kind".into()));
                 };
-                let Some(id) = id else { return Some(Err("its animated widget isn't in the imported tree".into())) };
+                // A disabled action on a widget deleted since: kept, disabled, as FlutterFlow keeps it (its code leaves it out).
+                let id = match id { Some(id) => id.to_string(), None if flag(body, "disableAction") == Some(true) => { self.note("a disabled animation of a widget deleted since: kept, disabled".into()); String::new() } None => return Some(Err("its animated widget isn't in the imported tree".into())) };
                 let mut c = a;
-                c.params.insert("widget".into(), id.to_string());
+                c.params.insert("widget".into(), id);
                 c
             }
             "setFormField" => {
                 let info = v.get("formFieldInfo").cloned().unwrap_or(Value::Null);
-                let key = path_key(info.get("nodeKeyPath")).or_else(|| path_key(info.get("nodeKeyRef"))).or_else(|| text_of(&info, "legacyNodeKey"));
+                let key = path_key(info.get("nodeKeyPath")).or_else(|| path_key(info.get("nodeKeyRef"))).or_else(|| path_key(info.get("legacyNodeKeyRef"))).or_else(|| text_of(&info, "legacyNodeKey"));
                 let Some(id) = self.widget_id(key) else { return Some(Err("its form field isn't in the imported tree".into())) };
                 let mut c = match call("set_form_field") { Ok(c) => c, Err(e) => return Some(Err(e)) };
                 c.params.insert("widget".into(), id.to_string());
@@ -268,7 +269,7 @@ impl Reader<'_> {
                 // Its actions: an action block of its own, run at each tick.
                 if let Some(chain) = v.get("actions").or_else(|| v.get("periodicAction")) {
                     let name = text_of(v, "periodicTimerName").unwrap_or_else(|| "periodicAction".into());
-                    let block = self.callback_block("periodic", &name, chain, vec![]);
+                    let block = self.callback_block("periodic", &name, chain, vec![], owner);
                     c.params.insert("block".into(), block);
                 }
                 c

@@ -351,7 +351,7 @@ pub fn action_blocks(files: &BTreeMap<String, String>, project: &mut Project, ke
         skipped += left;
         project.action_blocks.push(ActionBlock {
             id: new_id(), name, description: text_of(&v, "description").unwrap_or_default(),
-            params: params(&v, keys), actions, page: scope,
+            params: params(&v, keys), actions, page: scope, callback: false,
         });
     }
     (read, skipped)
