@@ -119,7 +119,8 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
     for import in &page.imports { if !t.contains(import.as_str()) { t.push_str(&format!("{import}\n")); } }
     t.push('\n');
     if !page.description.is_empty() {
-        t.push_str(&format!("/// {}\n", page.description));
+        // Every line of it a doc comment (a template's page description is a whole brief: TrendVibe's Login_02).
+        t.push_str(&format!("/// {}\n", page.description.trim_end().replace('\n', "\n/// ")));
     }
     let parameter_args = page.params.iter().map(|v| format!(", this.{}", camel(&v.name))).collect::<String>();
     let parameter_fields = page.params.iter().map(|v| {

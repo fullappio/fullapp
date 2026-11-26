@@ -1472,7 +1472,8 @@ pub fn passed_arguments(c: &ActionCall, params: &[Variable], project: &Project, 
         let dart = match value {
             Some(value) => variable_value_dart(value, v, project),
             None if !map && v.required => match v.ty {
-                VarType::Action => "() async {}".into(),
+                // A callback taking its action parameters (Huber Eats' AvailableCountry: `(country) async {}`).
+                VarType::Action => format!("({}) async {{}}", (0..v.action_args.len()).map(|i| "_".repeat(i + 1)).collect::<Vec<_>>().join(", ")),
                 VarType::ChildWidget => "const SizedBox.shrink()".into(),
                 _ if v.is_list => crate::codegen::list_literal(v.ty, &v.default),
                 _ => crate::codegen::state_literal(v.ty, &v.default),
@@ -1953,7 +1954,8 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
                 Some(param) => {
                     let args: Vec<String> = param.action_args.iter().map(|a| {
                         let v = c.params.get(&format!("arg:{}", a.name)).cloned().unwrap_or_default();
-                        if v.trim().is_empty() { if a.required { crate::codegen::state_literal(a.ty, "") } else { "null".into() } } else { v }
+                        // A value set from a variable as its Dart, a typed one as a literal of the argument's type.
+                        if v.trim().is_empty() { if a.required { crate::codegen::state_literal(a.ty, "") } else { "null".into() } } else { variable_value_dart(&v, a, project) }
                     }).collect();
                     vec![format!("await widget.{}?.call({});", ident(name), args.join(", "))]
                 }

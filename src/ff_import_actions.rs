@@ -422,7 +422,9 @@ impl<'a> Reader<'a> {
             let mut add = |p: &Value, fallback: &str| {
                 if let Some(name) = text_of(p, "identifier.name") {
                     let key = text_of(p, "identifier.key").unwrap_or_else(|| fallback.to_string());
-                    if let Some(Value::Array(nested)) = p.pointer("/dataType/nestedParams") {
+                    // A custom widget's callback lists its arguments in `nestedParams`, a component's in
+                    // `actionParamsValue` (Huber Eats' TipItem: buttonName).
+                    if let Some(Value::Array(nested)) = p.pointer("/dataType/nestedParams").or_else(|| p.pointer("/actionParamsValue/inputValue")) {
                         inputs.insert(key.clone(), nested.iter().filter_map(|n| text_of(n, "identifier.name")).collect());
                         // An Execute Callback passes its arguments by their keys.
                         for n in nested {
@@ -1836,10 +1838,18 @@ impl<'a> Reader<'a> {
             return Some(code);
         }
         if let Some(cv) = call.get("conditionalValue") {
-            let mut code = self.dart(cv.get("elseValue")?, owner, args, lambdas)?;
+            // Each value of the type the conditional value returns: a typed « true » is a Boolean, « 4 » a number (as
+            // texts, a visibility read 'false' and didn't compile: Huber Eats' PickHowToPay).
+            let typed = |code: String| match text_of(cv, "returnParameter.dataType.scalarType").as_deref() {
+                Some("Boolean") => truthy(&code),
+                Some("Integer") => format!("(num.tryParse(({code}).toString()) ?? 0).toInt()"),
+                Some("Double") => format!("(num.tryParse(({code}).toString()) ?? 0).toDouble()"),
+                _ => code,
+            };
+            let mut code = typed(self.dart(cv.get("elseValue")?, owner, args, lambdas)?);
             for case in cv.get("ifConditionalValues")?.as_array()?.iter().rev() {
                 let c = self.dart(case.get("condition")?, owner, args, lambdas)?;
-                let value = self.dart(case.get("value")?, owner, args, lambdas)?;
+                let value = typed(self.dart(case.get("value")?, owner, args, lambdas)?);
                 code = format!("({} ? {value} : {code})", truthy(&c));
             }
             return Some(code);

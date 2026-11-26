@@ -201,10 +201,24 @@ pub(super) fn used_packages(project: &Project) -> Vec<&'static Pkg> {
         .collect()
 }
 
-/// Whether any widget shows a Font Awesome icon (the export then depends on font_awesome_flutter).
+/// Whether the app shows a Font Awesome icon (the export then depends on font_awesome_flutter): a widget's icon, a nav
+/// bar item's (Royal Tresses' « circleUser »), or one kept elsewhere by its Font Awesome name (« fab:chrome:f268 » given to
+/// a component's icon parameter, a spec row).
 pub fn uses_font_awesome(project: &Project) -> bool {
-    fn walk(n: &Node) -> bool { crate::icon_picker::is_font_awesome(n.props.icon()) || n.children.iter().any(walk) }
-    project.roots().into_iter().any(walk)
+    // A value named by its Font Awesome prefix (a text is never one: « user » is a word, not the icon).
+    let named = |v: &str| ["fa:", "fab:", "fas:", "far:"].iter().any(|p| v.starts_with(p)) && crate::icon_picker::is_font_awesome(v);
+    fn walk(n: &Node, named: &dyn Fn(&str) -> bool) -> bool {
+        let f = n.props.form();
+        crate::icon_picker::is_font_awesome(n.props.icon())
+            // A Count Controller's buttons (Font Awesome's minus and plus by default), a ToggleIcon's off icon.
+            || (n.kind == Kind::CountController && [&f.decrement_icon, &f.increment_icon].iter().any(|i| crate::icon_picker::is_font_awesome(i)))
+            || (n.kind == Kind::ToggleIcon && crate::icon_picker::is_font_awesome(&f.off_icon))
+            || n.inspector.component_arguments.values().any(|a| named(&a.value))
+            || n.props.custom_args().values().any(|v| named(v)) || n.props.spec.values().any(|v| named(v))
+            || n.children.iter().any(|c| walk(c, named))
+    }
+    project.roots().into_iter().any(|r| walk(r, &named))
+        || project.pages.iter().any(|p| p.nav_item.as_ref().is_some_and(|i| crate::icon_picker::is_font_awesome(&i.icon)) || crate::icon_picker::is_font_awesome(&p.nav_style.active_icon))
 }
 
 /// App Details › Project Description in the pubspec (« A new Flutter project. » without one), quoted for YAML.

@@ -231,6 +231,9 @@ $PY legacy_tags.py                                # réapprend legacy_tags.json 
 FULLAPP_TEMPLATE_ASSETS=/home/mabza/marketplace-data/template-assets $PY assets.py   # médias des modèles, reprenable
 $PY -m unittest test_migrate.py
 cd ../.. && ./target/debug/fullapp --marketplace-pages-bench marketplace-local/fullapp --assets <cache> [--json rapport.json]
+# erreurs du panneau des problèmes, comme « Clone for Free » ; --export écrit le code Flutter de chaque modèle
+# (dans un projet fait avant par `flutter create --platforms=web --empty`) pour flutter analyze / build web
+./target/debug/fullapp --marketplace-bench marketplace-local/fullapp [--only <id>,…] [--json rapport.json] [--export <dossier>]
 ```
 
 Le cache des médias (`index.json`, `errors.json` des adresses mortes) est lu au clonage depuis

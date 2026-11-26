@@ -45,7 +45,7 @@
             ),
             IconButton(
               onPressed: () async {
-                safeSetState(() => flag = !flag);
+                safeSetState(() => context.read<AppState>().flag = !flag);
                 ScaffoldMessenger.of(context).hideCurrentSnackBar();
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text('Toggled'), duration: Duration(milliseconds: 4000)),

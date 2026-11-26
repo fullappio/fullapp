@@ -153,7 +153,11 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     // reads (the original: "ToggleIcon requires its value to be set from a Firestore or Local State variable.").
     let toggled = p.bindings.get("checked")
         .filter(|b| matches!(b.source, Source::AppState | Source::PageState | Source::ComponentState) && b.operation.is_empty())
-        .map(|_| format!("safeSetState(() => {value} = !{value});"))
+        // An app state value is read in the build as a selected local (`final liked = context.select…`): the tap
+        // writes the state itself (Huber Eats' « Liked »: assigning the local didn't compile).
+        .map(|b| if b.source == Source::AppState {
+            format!("safeSetState(() => {} = !{value});", crate::codegen::app_state_target(&crate::codegen::camel(&b.name)))
+        } else { format!("safeSetState(() => {value} = !{value});") })
         .unwrap_or_else(|| format!("safeSetState(() {{ _values['{}'] = !(_values['{}'] as bool? ?? {}); }});", n.id, n.id, p.checked()));
     let actions: Vec<crate::model::Action> = n.flows.iter().filter(|f| f.trigger == Trigger::OnToggle).flat_map(|f| f.actions.clone()).collect();
     let on_pressed = g.block(ind + 1, |g, at| {
@@ -234,8 +238,9 @@ mod tests {
         assert!(code.contains(&expected), "{code}");
     }
 
-    /// Bound to an app or page state variable, a tap toggles that variable (which `value` reads); bound to something
-    /// that can't be written (a page parameter), it toggles its own value as an unbound one does.
+    /// Bound to an app or page state variable, a tap toggles that variable (which `value` reads: an app state value is
+    /// the build's selected local, the tap writes the state itself); bound to something that can't be written (a page
+    /// parameter), it toggles its own value as an unbound one does.
     #[test]
     fn a_bound_toggle_flips_its_variable() {
         let mut p = Project::blank("Toggle");
@@ -248,7 +253,7 @@ mod tests {
         };
         p.pages[0].root.children.extend([bound("AppState", "liked"), bound("PageState", "open")]);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("onPressed: () async {\n                safeSetState(() => liked = !liked);\n              },\n              icon: liked ? "), "{code}");
+        assert!(code.contains("onPressed: () async {\n                safeSetState(() => context.read<AppState>().liked = !liked);\n              },\n              icon: liked ? "), "{code}");
         assert!(code.contains("onPressed: () async {\n                safeSetState(() => open = !open);\n              },\n              icon: open ? "), "{code}");
     }
 }

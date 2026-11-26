@@ -456,6 +456,19 @@ fn parameters(meta: &Value, text: Option<&str>) -> Vec<Variable> {
         var.is_list = list;
         var.data_type = structure;
         var.required = flag(v, "dataType.nonNullable").unwrap_or(false);
+        // An Action parameter's own arguments (« actionParamsValue »: Huber Eats' TipItem calls its action with
+        // buttonName): the callback's parameters, which the instances' actions read.
+        if ty == VarType::Action {
+            for a in v.pointer("/actionParamsValue/inputValue").and_then(Value::as_array).cloned().unwrap_or_default() {
+                let Some(arg) = text_of(&a, "identifier.name") else { continue };
+                let (ty, structure, list) = declared_type(a.get("dataType").unwrap_or(&Value::Null));
+                let mut x = Variable::new(&arg, ty, "");
+                x.is_list = list;
+                x.data_type = structure;
+                x.required = flag(&a, "dataType.nonNullable").unwrap_or(false);
+                var.action_args.push(x);
+            }
+        }
         Some(var)
     }).collect()
 }
@@ -738,10 +751,21 @@ impl Reader<'_> {
             "FUNCTION_CALL" => {
                 let call = v.get("functionCall")?;
                 if let Some(cv) = call.get("conditionalValue") {
-                    let mut out = self.code_of(cv.get("elseValue")?, owner, lambda, args)?;
+                    // Its values of the type it returns: a typed « false » is a Boolean, not a text (a visibility
+                    // read 'false' and didn't compile: Huber Eats' PickHowToPay).
+                    // (A code expression of its own language, crate::code_expr: a typed literal unquoted.)
+                    let typed = |code: String| {
+                        let literal = code.strip_prefix('\'').and_then(|c| c.strip_suffix('\'')).map(str::to_string);
+                        match (text_of(cv, "returnParameter.dataType.scalarType").as_deref(), literal) {
+                            (Some("Boolean"), Some(l)) if l == "true" || l == "false" => l,
+                            (Some("Integer" | "Double"), Some(l)) if l.trim().parse::<f64>().is_ok() => l.trim().to_string(),
+                            _ => code,
+                        }
+                    };
+                    let mut out = typed(self.code_of(cv.get("elseValue")?, owner, lambda, args)?);
                     for case in cv.get("ifConditionalValues")?.as_array()?.iter().rev() {
                         let c = self.code_of(case.get("condition")?, owner, lambda, args)?;
-                        let value = self.code_of(case.get("value")?, owner, lambda, args)?;
+                        let value = typed(self.code_of(case.get("value")?, owner, lambda, args)?);
                         out = format!("({c} ? {value} : {out})");
                     }
                     out
