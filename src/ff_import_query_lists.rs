@@ -1,0 +1,223 @@
+//! FlutterFlow's lists generated from their own backend query: a ListView, GridView, Column, Row, Wrap or PageView
+//! whose Firestore (or Supabase) query returns a list repeats its only child for each document, without a « Generate
+//! Dynamic Children » variable; the child reads the document through `FIRESTORE_REQUEST` (`nodeKeyRef`: the list).
+//! Before, the export wrote that child once with nothing in it (Meal Planner's meals grid `MealCard(mealRef: null)`,
+//! Threads' feed « A document path must point to a valid document »), so no data of the local backend
+//! (crate::local_backend) showed in a list.
+//!
+//! [`rewrite`] turns such a list into an explicit generator before the archive is read: the list gets a
+//! `generatorVariable` (named as FlutterFlow names it: `gridViewMealsRecord`) over its own query, and its child's reads
+//! of the query become reads of that item (`GENERATOR_VARIABLE`, the document's fields as the item's): the reader's
+//! generated lists (`Reader::node`, `ff_import_actions`) do the rest.
+
+use serde_json::{json, Value};
+use std::collections::{BTreeMap, HashMap};
+
+const LISTS: &[&str] = &["ListView", "GridView", "Column", "Row", "Wrap", "PageView", "Carousel", "StaggeredView"];
+const QUERY_SOURCES: &[&str] = &["FIRESTORE_REQUEST", "POSTGRES_QUERY", "SUPABASE_REQUEST"];
+
+fn text<'a>(v: &'a Value, path: &str) -> Option<&'a str> {
+    v.pointer(path).and_then(Value::as_str)
+}
+
+/// Each node's children keys and its descendants, from a widget tree outline.
+fn tree(outline: &Value, children: &mut HashMap<String, Vec<String>>) {
+    fn walk(v: &Value, children: &mut HashMap<String, Vec<String>>) -> Option<String> {
+        match v {
+            Value::Object(o) => {
+                let key = o.get("key").and_then(Value::as_str).map(str::to_string);
+                let mut own = vec![];
+                for (k, x) in o {
+                    if k == "children" {
+                        if let Value::Array(a) = x {
+                            for c in a {
+                                if let Some(ck) = walk(c, children) {
+                                    own.push(ck);
+                                }
+                            }
+                        }
+                    } else if k != "key" {
+                        // Other slots (body, appBar…) are nodes too, not children of a list.
+                        walk(x, children);
+                    }
+                }
+                if let Some(key) = &key {
+                    children.insert(key.clone(), own);
+                }
+                key
+            }
+            Value::Array(a) => {
+                for x in a {
+                    walk(x, children);
+                }
+                None
+            }
+            _ => None,
+        }
+    }
+    walk(outline, children);
+}
+
+fn descendants(key: &str, children: &HashMap<String, Vec<String>>, out: &mut Vec<String>) {
+    out.push(key.to_string());
+    for c in children.get(key).cloned().unwrap_or_default() {
+        descendants(&c, children, out);
+    }
+}
+
+/// `ListView` + `meals` → `listViewMealsRecord` (Supabase: `…Row`).
+fn item_name(kind: &str, source: &str, supabase: bool) -> String {
+    let mut s: String = kind.chars().next().map(|c| c.to_ascii_lowercase()).into_iter().chain(kind.chars().skip(1)).collect();
+    s.push_str(&crate::codegen::pascal(source));
+    s.push_str(if supabase { "Row" } else { "Record" });
+    s
+}
+
+/// The parameters' types (pages' and components' `params`): parameter key → scalar type.
+fn parameter_types(files: &BTreeMap<String, String>) -> HashMap<String, String> {
+    let mut out = HashMap::new();
+    for (_, body) in files.iter().filter(|(p, _)| (p.starts_with("component/") || p.starts_with("page/")) && p.matches('/').count() == 1) {
+        let Ok(v) = crate::yaml_edit::to_json(body) else { continue };
+        if let Some(params) = v.get("params").and_then(Value::as_object) {
+            for (key, p) in params {
+                if let Some(t) = text(p, "/dataType/scalarType") {
+                    out.insert(key.clone(), t.to_string());
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The reads of `list`'s query in a node of its template: the item's (its fields the item's fields; the document
+/// given to a DocumentReference parameter, its `reference`). Whether something changed.
+fn point_at_item(v: &mut Value, list: &str, parameter: Option<&str>, types: &HashMap<String, String>) -> bool {
+    let mut changed = false;
+    match v {
+        Value::Object(o) => {
+            let ours = o.get("source").and_then(Value::as_str).is_some_and(|s| QUERY_SOURCES.contains(&s))
+                && o.get("nodeKeyRef").and_then(|k| k.get("key")).and_then(Value::as_str) == Some(list);
+            if ours {
+                o.insert("source".into(), json!("GENERATOR_VARIABLE"));
+                o.insert("baseVariable".into(), json!({ "generatorVariable": {} }));
+                let mut ops: Vec<Value> = o.get("operations").and_then(Value::as_array).cloned().unwrap_or_default();
+                for op in ops.iter_mut() {
+                    let field = op.get("accessDocumentField").or_else(|| op.get("accessPostgresRowField")).cloned();
+                    if let Some(f) = field {
+                        let name = if text(&f, "/documentProperty") == Some("REFERENCE") { Some("reference".to_string()) } else { text(&f, "/fieldIdentifier/name").map(str::to_string) };
+                        if let Some(name) = name {
+                            *op = json!({ "accessDataStructField": { "fieldIdentifier": { "name": name } } });
+                        }
+                    }
+                }
+                // The whole document given to a document reference parameter (FlutterFlow passes its reference).
+                if ops.is_empty() && parameter.and_then(|k| types.get(k)).is_some_and(|t| t == "DocumentReference") {
+                    ops.push(json!({ "accessDataStructField": { "fieldIdentifier": { "name": "reference" } } }));
+                }
+                o.insert("operations".into(), Value::Array(ops));
+                changed = true;
+            }
+            let pass_key = o.get("paramIdentifier").and_then(|p| p.get("key")).and_then(Value::as_str).map(str::to_string);
+            for (_, x) in o.iter_mut() {
+                changed |= point_at_item(x, list, pass_key.as_deref().or(parameter), types);
+            }
+        }
+        Value::Array(a) => {
+            for x in a {
+                changed |= point_at_item(x, list, parameter, types);
+            }
+        }
+        _ => {}
+    }
+    changed
+}
+
+/// Rewrites the archive's lists generated from their own query (see the module's documentation): how many.
+pub fn rewrite(files: &mut BTreeMap<String, String>) -> usize {
+    let outlines: Vec<String> = files.keys().filter(|k| k.ends_with("-widget-tree-outline.yaml")).cloned().collect();
+    let types = parameter_types(files);
+    let mut count = 0;
+    for outline_path in outlines {
+        let Some(outline) = files.get(&outline_path).and_then(|t| crate::yaml_edit::to_json(t).ok()) else { continue };
+        let dir = format!("{}/node/", outline_path.trim_end_matches(".yaml"));
+        let mut children = HashMap::new();
+        tree(&outline, &mut children);
+        for (key, kids) in children.clone() {
+            if kids.len() != 1 {
+                continue;
+            }
+            let path = format!("{dir}id-{key}.yaml");
+            let Some(mut node) = files.get(&path).and_then(|t| crate::yaml_edit::to_json(t).ok()) else { continue };
+            let kind = node.get("type").and_then(Value::as_str).unwrap_or("").to_string();
+            let request = node.get("databaseRequest").cloned().unwrap_or(Value::Null);
+            if !LISTS.contains(&kind.as_str()) || node.get("generatorVariable").is_some() || request.get("apiCall").is_some() || request.pointer("/returnParameter/dataType/listType").is_none() {
+                continue;
+            }
+            let supabase = request.get("postgres").is_some() || request.get("postgresQuery").is_some() || request.get("supabaseQuery").is_some();
+            let firestore = request.get("firestore").is_some() || request.get("firestoreQuery").is_some();
+            if !supabase && !firestore {
+                continue;
+            }
+            let source = text(&request, "/returnParameter/dataType/subType/collectionIdentifier/name")
+                .or_else(|| text(&request, "/returnParameter/dataType/subType/tableIdentifier/name"))
+                .or_else(|| text(&request, "/firestore/collectionIdentifier/name"))
+                .or_else(|| text(&request, "/postgres/tableIdentifier/name"))
+                .unwrap_or("item")
+                .to_string();
+            let item = item_name(&kind, &source, supabase);
+            let query_source = if supabase { "POSTGRES_QUERY" } else { "FIRESTORE_REQUEST" };
+            node["generatorVariable"] = json!({ "identifier": { "name": item }, "variable": { "source": query_source, "baseVariable": { "firestore": {} }, "nodeKeyRef": { "key": key } } });
+            files.insert(path, node.to_string());
+            // The template and everything in it: its own file, its folder (its actions).
+            let mut inside = vec![];
+            descendants(&kids[0], &children, &mut inside);
+            for d in inside {
+                let own = format!("{dir}id-{d}.yaml");
+                let folder = format!("{dir}id-{d}/");
+                let paths: Vec<String> = files.keys().filter(|p| **p == own || p.starts_with(&folder)).cloned().collect();
+                for p in paths {
+                    let Some(mut v) = files.get(&p).and_then(|t| crate::yaml_edit::to_json(t).ok()) else { continue };
+                    if point_at_item(&mut v, &key, None, &types) {
+                        files.insert(p, v.to_string());
+                    }
+                }
+            }
+            count += 1;
+        }
+    }
+    count
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Meal Planner's dashboard: a GridView querying `meals`, its MealCard given the document (`mealRef`).
+    #[test]
+    fn a_list_of_its_own_query_generates_its_child() {
+        let mut files = BTreeMap::new();
+        let dir = "page/id-Scaffold_d/page-widget-tree-outline";
+        files.insert(format!("{dir}.yaml"), r#"{"node":{"key":"Scaffold_d","body":{"key":"Column_c","children":[{"key":"GridView_g","children":[{"key":"Container_m"}]}]}}}"#.to_string());
+        files.insert(format!("{dir}/node/id-GridView_g.yaml"), r#"{"key":"GridView_g","type":"GridView","databaseRequest":{"returnParameter":{"dataType":{"listType":{"scalarType":"Document"},"subType":{"collectionIdentifier":{"name":"meals"}}}},"firestore":{"collectionIdentifier":{"name":"meals"}}}}"#.to_string());
+        files.insert(format!("{dir}/node/id-Container_m.yaml"), r#"{"key":"Container_m","type":"Container","parameterValues":{"parameterPasses":{"k1":{"paramIdentifier":{"name":"mealRef","key":"k1"},"variable":{"source":"FIRESTORE_REQUEST","baseVariable":{"firestore":{}},"nodeKeyRef":{"key":"GridView_g"}}},"k2":{"paramIdentifier":{"name":"meal","key":"k2"},"variable":{"source":"FIRESTORE_REQUEST","baseVariable":{"firestore":{}},"nodeKeyRef":{"key":"GridView_g"}}}}}}"#.to_string());
+        // The component's parameters: a reference, a document.
+        files.insert("component/id-Container_card.yaml".into(), r#"{"params":{"k1":{"identifier":{"name":"mealRef","key":"k1"},"dataType":{"scalarType":"DocumentReference"}},"k2":{"identifier":{"name":"meal","key":"k2"},"dataType":{"scalarType":"Document"}}}}"#.to_string());
+        files.insert(format!("{dir}/node/id-Container_m/trigger_actions/id-0.yaml"), r#"{"x":{"source":"FIRESTORE_REQUEST","operations":[{"accessDocumentField":{"fieldIdentifier":{"name":"meal_name"}}}],"nodeKeyRef":{"key":"GridView_g"}}}"#.to_string());
+        // A Column of one child without a query: unchanged.
+        files.insert(format!("{dir}/node/id-Column_c.yaml"), r#"{"key":"Column_c","type":"Column"}"#.to_string());
+        assert_eq!(rewrite(&mut files), 1);
+        let grid: Value = serde_json::from_str(&files[&format!("{dir}/node/id-GridView_g.yaml")]).unwrap();
+        assert_eq!(grid.pointer("/generatorVariable/identifier/name").and_then(Value::as_str), Some("gridViewMealsRecord"));
+        let card: Value = serde_json::from_str(&files[&format!("{dir}/node/id-Container_m.yaml")]).unwrap();
+        let pass = card.pointer("/parameterValues/parameterPasses/k1/variable").unwrap();
+        assert_eq!(pass["source"], "GENERATOR_VARIABLE");
+        assert_eq!(pass.pointer("/operations/0/accessDataStructField/fieldIdentifier/name").and_then(Value::as_str), Some("reference"));
+        // A Document parameter (Meal Planner's MealCard « mealRef »): the document itself.
+        assert_eq!(card.pointer("/parameterValues/parameterPasses/k2/variable/operations").and_then(Value::as_array).map(Vec::len), Some(0));
+        let action: Value = serde_json::from_str(&files[&format!("{dir}/node/id-Container_m/trigger_actions/id-0.yaml")]).unwrap();
+        assert_eq!(action.pointer("/x/operations/0/accessDataStructField/fieldIdentifier/name").and_then(Value::as_str), Some("meal_name"));
+        assert!(!files[&format!("{dir}/node/id-Column_c.yaml")].contains("generatorVariable"));
+        // Read again: nothing more to rewrite.
+        assert_eq!(rewrite(&mut files), 0);
+    }
+}

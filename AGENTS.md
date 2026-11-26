@@ -282,3 +282,29 @@ Drawers) sont dans `Page::slots` : chercher, parcourir ou exporter les widgets d
 `Project::roots`/`Page::walk_all`, pas seulement par `page.root`.
 
 Sous Xvfb sur mabzawork, la fenêtre a besoin de `libxkbcommon-x11` (voir `.agents/feedback/2026-11-26-xkbcommon-x11.md`).
+
+## Backend local des projets (`src/local_backend*`)
+
+Un modèle cloné (ou un Test Live) n'a pas le Firebase ni le Supabase de son auteur : `ff_import::marketplace_project_at`
+le branche sur le backend local (`local.firebase`, `local.supabase`, `local.services` dans les réglages du projet).
+
+- **Firebase** : la suite d'émulateurs (Auth, Firestore, Storage) que FullApp lance et arrête lui-même
+  (`<data>/local-backend/firebase`, une suite pour la machine, ports 9399/8399/9398 sinon des ports libres, données
+  gardées entre deux lancements). Il faut Node.js ≥ 20, Java ≥ 21 (Firestore) et `firebase-tools` ; FullApp les cherche
+  (PATH, Homebrew, nvm, JDK installés, Android Studio) et sait les installer dans son dossier
+  (`fullapp --local-backend install`, ou le bouton « Install the local backend tools »).
+- **Supabase** : un serveur intégré à FullApp (GoTrue, PostgREST, stockage, temps réel), rien à installer ; tables
+  déduites des requêtes et actions du modèle.
+- **Données d'exemple** : `local_backend::seed` remplit chaque collection d'après ses champs, crée le compte
+  `demo@fullapp.dev / fullapp123` et les comptes que le modèle utilise lui-même ; un compte créé dans l'app reçoit ses
+  propres enregistrements.
+- L'app lit les ports dans `fullapp_backend.json` à côté de l'app web ; Google Maps sans clé (carte de démonstration),
+  RevenueCat et les notifications push sont simulés dans l'app.
+- Brancher son propre projet (Réglages › Firebase / Supabase) coupe le backend local du service.
+
+```sh
+./target/debug/fullapp --local-backend status     # outils trouvés, émulateurs lancés ou non
+./target/debug/fullapp --local-backend install    # Node.js, JDK 21, firebase-tools dans <data>/local-backend/tools
+./target/debug/fullapp --local-backend start      # la suite d'émulateurs (reste lancée) ; stop pour l'arrêter
+FULLAPP_LOCAL_BACKEND=<dossier>                   # un autre dossier que <data>/local-backend (tests, harnais)
+```

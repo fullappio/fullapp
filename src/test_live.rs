@@ -147,16 +147,18 @@ pub enum Step {
     Export,
     Packages,
     Compile,
+    Backend,
     Serve,
     Ready,
 }
 
-const STEPS: [(Step, &str); 6] = [
+const STEPS: [(Step, &str); 7] = [
     (Step::Import, "Import the template"),
     (Step::Prepare, "Prepare the Flutter project"),
     (Step::Export, "Export the Flutter code"),
     (Step::Packages, "Get packages"),
     (Step::Compile, "Compile the web app"),
+    (Step::Backend, "Start the local backend"),
     (Step::Serve, "Open it in the browser"),
 ];
 
@@ -204,6 +206,14 @@ pub struct TestLive {
     began: Instant,
     elapsed: Option<Duration>,
     show_log: bool,
+    /// The local backend (crate::local_backend) of a template without its own Firebase or Supabase: starting, then
+    /// running while the window is open.
+    backend_starting: Option<crate::local_backend::Starting>,
+    pub backend: Option<crate::local_backend::Session>,
+    /// The web app compiled, served once the backend has started.
+    pending_web: Option<(PathBuf, bool)>,
+    /// The web app served (its folder).
+    web_dir: Option<PathBuf>,
 }
 
 impl TestLive {
@@ -247,6 +257,10 @@ impl TestLive {
             began: Instant::now(),
             elapsed: None,
             show_log: true,
+            backend_starting: None,
+            backend: None,
+            pending_web: None,
+            web_dir: None,
         }
     }
 
@@ -305,6 +319,11 @@ impl TestLive {
         };
         self.cancel = Arc::new(AtomicBool::new(false));
         self.job.lock().unwrap().result = None;
+        self.pending_web = None;
+        // The local backend starts while Flutter compiles (crate::local_backend).
+        if self.backend.is_none() && self.backend_starting.is_none() && (crate::local_backend::firebase(project) || crate::local_backend::supabase(project)) {
+            self.start_backend(project, false);
+        }
         let (job, cancel, project, id, ctx) = (self.job.clone(), self.cancel.clone(), project.clone(), self.id.clone(), ctx.clone());
         say(&job, format!("{SDK_LINE}{}", sdk.display()));
         self.worker = std::thread::Builder::new()
@@ -315,6 +334,31 @@ impl TestLive {
                 ctx.request_repaint();
             })
             .ok();
+    }
+
+    /// Starts the local backend in the background (`install_first`: its tools installed before).
+    fn start_backend(&mut self, project: &Project, install_first: bool) {
+        let job = self.job.clone();
+        self.backend = None;
+        self.backend_starting = Some(crate::local_backend::Starting::spawn(project.clone(), Arc::new(move |line| say(&job, line)), install_first));
+    }
+
+    /// Whether the backend is still starting (taken in when it has).
+    fn backend_pending(&mut self) -> bool {
+        if let Some(starting) = &self.backend_starting {
+            match starting.take() {
+                Some(session) => {
+                    self.backend = Some(session);
+                    self.backend_starting = None;
+                    if let (Some(session), Some(web)) = (&self.backend, &self.web_dir) {
+                        // Started again (the tools installed): the app served reads the new ports at its next load.
+                        let _ = session.write_config(web);
+                    }
+                }
+                None => return true,
+            }
+        }
+        false
     }
 
     /// Takes in the import and the build when they finish (every frame).
@@ -354,7 +398,21 @@ impl TestLive {
             ctx.request_repaint();
             return;
         }
-        let result = live.job.lock().unwrap().result.take();
+        let mut result = live.job.lock().unwrap().result.take();
+        // The compiled app waits for the local backend: its ports go beside it before it is served.
+        if let Some(Ok(web)) = &result {
+            if live.backend_pending() {
+                live.pending_web = Some(web.clone());
+                live.job.lock().unwrap().step = Some(Step::Backend);
+                result = None;
+            }
+        }
+        if result.is_none() && live.pending_web.is_some() && !live.backend_pending() {
+            result = live.pending_web.take().map(Ok);
+        }
+        if result.is_none() && live.backend_starting.is_some() && !live.building() {
+            live.backend_pending();
+        }
         match result {
             None => {}
             Some(Err(error)) => {
@@ -374,6 +432,16 @@ impl TestLive {
             }
             Some(Ok((web, cached))) => {
                 live.job.lock().unwrap().step = Some(Step::Serve);
+                live.web_dir = Some(web.clone());
+                // A configuration left by an earlier run: not this one's ports.
+                if live.backend.is_none() {
+                    let _ = std::fs::remove_file(web.join(crate::local_backend::CONFIG_FILE));
+                }
+                if let Some(session) = &live.backend {
+                    if let Err(error) = session.write_config(&web) {
+                        say(&live.job, format!("Local backend: its configuration wasn't written beside the app ({error})."));
+                    }
+                }
                 match crate::dart_preview::PreviewServer::start(&web) {
                     Err(error) => live.fail(FailureKind::Build, "The app couldn't be served", error.to_string()),
                     Ok(server) => {
@@ -391,7 +459,7 @@ impl TestLive {
                 }
             }
         }
-        if live.import.is_some() || live.building() {
+        if live.import.is_some() || live.building() || live.backend_starting.is_some() || live.pending_web.is_some() {
             ctx.request_repaint_after(Duration::from_millis(100));
         }
     }
@@ -408,6 +476,9 @@ impl TestLive {
     fn shut_down(&mut self) {
         self.cancel.store(true, Ordering::Relaxed);
         self.server = None;
+        // The emulators stop with the last window using them; the local Supabase with this one.
+        self.backend = None;
+        self.backend_starting = None;
         if let Some(worker) = self.worker.take() {
             // Flutter is stopped by the worker when it sees the cancel flag (at most a few tenths of a second).
             let began = Instant::now();
@@ -676,6 +747,9 @@ fn prune(current: &Path) {
 // ---------------------------------------------------------------- the window
 
 fn step_label(step: Step) -> &'static str {
+    if step == Step::Backend {
+        return "Starting the local backend";
+    }
     match step {
         Step::Waiting => "Waiting for another Test Live window",
         s => STEPS.iter().find(|(x, _)| *x == s).map(|(_, l)| *l).unwrap_or("Running"),
@@ -734,6 +808,7 @@ pub fn draw(app: &mut FlowApp, ctx: &egui::Context) {
             });
         });
     let mut sdk_choice: Option<PathBuf> = None;
+    let mut install_backend = false;
     let mut sdk_field = live.sdk_field.clone();
     let mut show_log = live.show_log;
     egui::SidePanel::right("test-live-build")
@@ -782,6 +857,30 @@ pub fn draw(app: &mut FlowApp, ctx: &egui::Context) {
             }
             if let Some(summary) = &live.imported {
                 ui.label(RichText::new(format!("Imported: {summary}")).size(12.0).color(MUTED));
+            }
+            // The local backend (crate::local_backend): what runs, or what is missing and how to get it.
+            if live.backend.is_some() || live.backend_starting.is_some() {
+                ui.add_space(10.0);
+                let (fill, stroke) = match &live.backend { Some(b) if b.problem.is_some() => (Color32::from_rgb(38, 32, 20), YELLOW.gamma_multiply(0.4)), _ => (Color32::from_rgb(22, 30, 38), BORDER) };
+                egui::Frame::new().fill(fill).stroke(egui::Stroke::new(1.0, stroke)).corner_radius(8).inner_margin(12).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.label(RichText::new("Local backend").strong().color(TEXT));
+                    match &live.backend {
+                        None => { ui.label(RichText::new("Starting the template's backend on this computer (no account needed)…").size(12.0).color(MUTED)); }
+                        Some(b) => {
+                            for line in &b.summary {
+                                ui.add(egui::Label::new(RichText::new(line).size(12.0).color(TEXT)).wrap().selectable(true));
+                            }
+                            if let Some(problem) = &b.problem {
+                                ui.add_space(4.0);
+                                ui.add(egui::Label::new(RichText::new(problem).size(12.0).color(YELLOW)).wrap().selectable(true));
+                                if b.needs_tools && ui.button("Install the local backend tools").on_hover_text("Downloads Node.js, Java and the Firebase CLI into FullApp's folder (no administrator rights), then starts the backend.").clicked() {
+                                    install_backend = true;
+                                }
+                            }
+                        }
+                    }
+                });
             }
             if let Some(failure) = &live.failure {
                 ui.add_space(10.0);
@@ -885,6 +984,9 @@ pub fn draw(app: &mut FlowApp, ctx: &egui::Context) {
         }
         if rebuild && live.imported.is_some() {
             live.start_build(&project, ctx);
+        }
+        if install_backend {
+            live.start_backend(&project, true);
         }
     }
     if close {

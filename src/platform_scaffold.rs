@@ -56,6 +56,11 @@ pub fn web_index(project: &crate::model::Project) -> String {
     if packages.iter().any(|p| p == "google_maps_flutter") {
         head.push_str(&format!("  <script src=\"https://maps.googleapis.com/maps/api/js?key={}\"></script>\n", html(&crate::settings::get(project, "maps.web", "").trim().replace(' ', "%20"))));
     }
+    // The local backend (crate::local_backend): the Auth emulator's banner would cover the app's bottom bar; FullApp's
+    // window says the app runs on local services.
+    if crate::local_backend::firebase(project) {
+        head.push_str("  <style>.firebase-emulator-warning { display: none !important; }</style>\n");
+    }
     if packages.iter().any(|p| p == "pdfx") {
         head.push_str("  <script src='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.min.mjs' type='module'></script>\n  <script type='module'>\n  var { pdfjsLib } = globalThis;\n  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.worker.mjs';\n\n  var pdfRenderOptions = {\n    cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/cmaps/',\n    cMapPacked: true,\n  }\n  </script>\n");
     }

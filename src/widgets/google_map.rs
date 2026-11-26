@@ -314,8 +314,13 @@ pub fn uses_firestore(project: &Project) -> bool {
 /// can't be read (the original shows "Unset" in red: « 3 Errors »).
 fn rules(project: &Project, n: &Node) -> Vec<(u8, String)> {
     let mut v = vec![];
-    for (key, platform) in [("maps.android", "Android"), ("maps.ios", "iOS")] {
-        if crate::settings::get(project, key, "").trim().is_empty() {
+    let missing: Vec<&str> = [("maps.android", "Android"), ("maps.ios", "iOS")].into_iter()
+        .filter(|(key, _)| crate::settings::get(project, key, "").trim().is_empty()).map(|(_, platform)| platform).collect();
+    if crate::local_backend::services(project) && !missing.is_empty() {
+        // On the local backend the map is a demonstration map until a key is given (crate::local_backend).
+        v.push((1, format!("Google Map shows a demonstration map: add a Google Maps API key for {} in Settings › Google Maps to show Google's map.", missing.join(" and "))));
+    } else {
+        for platform in missing {
             v.push((2, format!("Google Map requires a Google Maps API key for {platform}. Please add it in Settings › Google Maps, or remove the GoogleMap widget from your project.")));
         }
     }

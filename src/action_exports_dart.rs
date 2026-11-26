@@ -54,6 +54,14 @@ pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<S
         }
         // The RevenueCat generator (pool 0x6aa48…0x6ab28).
         "revenuecat" => {
+            // On the local backend without RevenueCat keys: the purchase confirmed in a dialog (crate::local_backend).
+            if crate::local_backend::simulates_purchases(p) {
+                return Some(match c.get("action") {
+                    "Restore Purchases" => vec!["await LocalBackend.simulatedRestore(context);".into()],
+                    "Get Offerings" => vec![],
+                    _ => vec![format!("final {out} = await LocalBackend.simulatedPurchase(context, {});", t("package"))],
+                });
+            }
             if !on(p, "revenuecat.enabled") {
                 return Some(vec![]);
             }

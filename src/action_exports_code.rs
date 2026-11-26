@@ -193,7 +193,8 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
                 v.push("Razorpay Payment action for {owner} cannot be used if Razorpay integration is not enabled.".into());
             }
         }
-        "revenuecat" if !on(p, "revenuecat.enabled") => v.push("RevenueCat action for {owner} cannot be used if RevenueCat integration is not enabled.".into()),
+        // On the local backend, purchases are simulated in the app (crate::local_backend).
+        "revenuecat" if !on(p, "revenuecat.enabled") && !crate::local_backend::services(p) => v.push("RevenueCat action for {owner} cannot be used if RevenueCat integration is not enabled.".into()),
         "admob" => {
             if !on(p, "admob.enabled") {
                 v.push("AdMob action for {owner} cannot be used if AdMob integration is not enabled.".into());
@@ -381,12 +382,12 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
                 }
                 "logout" => vec!["await authManager.signOut();".into()],
                 "create_account" => vec![
-                    format!("if ({} != {}) {{ showSnackbar(context, 'Passwords don\\'t match!',); return; }}", t("password"), t("confirm")),
+                    format!("if ({} != {}) {{ showSnackbar(context, 'Passwords don\\'t match!',); return; }}", grouped(&t("password")), grouped(&t("confirm"))),
                     format!("final user = await authManager.createAccountWithEmail(context, {}, {},);", t("email"), t("password")),
                     "if (user == null) { return; }".into(),
                 ],
                 "reset_password" => vec![
-                    format!("if ({}.isEmpty) {{ showSnackbar(context, 'Email required!',); return; }}", t("email")),
+                    format!("if ({}.isEmpty) {{ showSnackbar(context, 'Email required!',); return; }}", grouped(&t("email"))),
                     format!("await authManager.resetPassword(email: {}, context: context,);", t("email")),
                 ],
                 "phone_sign_in" => {
@@ -538,7 +539,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
             } else {
                 format!("await uploadSupabaseStorageFiles(bucketName: {}, selectedFiles: selectedMedia,)", dart_str(&get(p, "supabase.bucket", "")))
             };
-            let keep = if block { String::new() } else { format!(" safeSetState(() => {uploaded_file_urls}['{out}'] = {out});", uploaded_file_urls = g.names.uploaded_file_urls) };
+            let keep = if block { format!(" {uploaded_file_urls}['{out}'] = {out};", uploaded_file_urls = g.names.uploaded_file_urls) } else { format!(" safeSetState(() => {uploaded_file_urls}['{out}'] = {out});", uploaded_file_urls = g.names.uploaded_file_urls) };
             vec![
                 format!("String {out} = '';"),
                 "{".into(),
@@ -563,6 +564,10 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
         ],
         // Trigger Push Notification (pool 0x6a3b0…0x6a3e0): triggerPushNotification, the users being every user.
         "trigger_push_notification" => {
+            // On the local backend nothing sends notifications: the app shows it (crate::local_backend).
+            if crate::local_backend::simulates_push(p) {
+                return Some(vec![format!("await LocalBackend.simulatedPush(context, {}, {});", t("title"), t("message"))]);
+            }
             if !on(p, "push.enabled") || !firebase_auth(p) {
                 return Some(vec![]);
             }
@@ -571,6 +576,12 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
         }
         _ => return integration_lines(c, p, out),
     })
+}
+
+/// An expression in parentheses when an operator after it would bind to its last part only (a widget's value
+/// `x?.toString() ?? ''`).
+fn grouped(e: &str) -> String {
+    if e.contains("??") || e.contains(" : ") { format!("({e})") } else { e.to_string() }
 }
 
 /// A Query Collection's filters: « field op value », one per line.

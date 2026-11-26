@@ -487,6 +487,96 @@ class _«calendar»State extends State<«calendar»> {
 }
 "#;
 
+/// The start of the map's build, and its local backend version: the demonstration map where the platform has no key.
+pub const GOOGLE_MAP_BUILD: &str = "  Widget build(BuildContext context) => SizedBox(\n        width: widget.width,\n        height: widget.height,\n        child: gm.GoogleMap(";
+pub const GOOGLE_MAP_DEMO_BUILD: &str = "  Widget build(BuildContext context) => SizedBox(\n        width: widget.width,\n        height: widget.height,\n        child: kDemoGoogleMap ? DemoGoogleMap(lat: widget.lat, lng: widget.lng, zoom: widget.zoom, markers: widget.markers, onMarkerTap: widget.onMarkerTap) : gm.GoogleMap(";
+
+/// The local backend's demonstration map (crate::local_backend): streets and blocks drawn around the centre, the
+/// markers where they are, and how to show Google's map. WEB_KEY, ANDROID_KEY, IOS_KEY: whether each has a key.
+pub const GOOGLE_MAP_DEMO: &str = r##"
+/// Whether this platform has no Google Maps API key: the map is FullApp's demonstration map (Settings › Google Maps).
+bool get kDemoGoogleMap => map_platform.kIsWeb
+    ? !WEB_KEY
+    : switch (map_platform.defaultTargetPlatform) { map_platform.TargetPlatform.android => !ANDROID_KEY, map_platform.TargetPlatform.iOS => !IOS_KEY, _ => true };
+
+class DemoGoogleMap extends StatelessWidget {
+  const DemoGoogleMap({super.key, required this.lat, required this.lng, required this.zoom, this.markers = const <LatLng>[], this.onMarkerTap});
+  final double lat;
+  final double lng;
+  final double zoom;
+  final List<LatLng> markers;
+  final Future<void> Function(LatLng)? onMarkerTap;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
+        final width = constraints.hasBoundedWidth ? constraints.maxWidth : 360.0;
+        final height = constraints.hasBoundedHeight ? constraints.maxHeight : 240.0;
+        // Web Mercator: 256 pixels for the world at zoom 0.
+        final scale = 256 * demo_math.pow(2, zoom.clamp(1, 20)) / 360;
+        Offset place(LatLng p) {
+          double y(double lat) => demo_math.log(demo_math.tan(demo_math.pi / 4 + lat.clamp(-85, 85) * demo_math.pi / 360)) * 180 / demo_math.pi;
+          return Offset(width / 2 + (p.longitude - lng) * scale, height / 2 - (y(p.latitude) - y(lat)) * scale);
+        }
+        return ClipRect(
+          child: Stack(children: [
+            Positioned.fill(child: CustomPaint(painter: _DemoMapPainter(seed: (lat * 1000 + lng * 1000).round()))),
+            for (final m in markers)
+              if (place(m).dx >= 0 && place(m).dx <= width && place(m).dy >= 0 && place(m).dy <= height)
+                Positioned(
+                  left: place(m).dx - 18,
+                  top: place(m).dy - 36,
+                  child: GestureDetector(onTap: () => onMarkerTap?.call(m), child: const Icon(Icons.location_on, size: 36, color: Color(0xFFE53935))),
+                ),
+            if (markers.isEmpty) Center(child: Icon(Icons.location_on, size: 36, color: const Color(0xFFE53935).withValues(alpha: 0.85))),
+            Positioned(
+              left: 8,
+              right: 8,
+              bottom: 8,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.92), borderRadius: BorderRadius.circular(8)),
+                child: const Text('Demo map · add a Google Maps API key in Settings › Google Maps', style: TextStyle(fontSize: 11, color: Color(0xFF444746)), textAlign: TextAlign.center),
+              ),
+            ),
+          ]),
+        );
+      });
+}
+
+class _DemoMapPainter extends CustomPainter {
+  _DemoMapPainter({required this.seed});
+  final int seed;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final random = demo_math.Random(seed);
+    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFFF1F3F4));
+    // Parks and water.
+    for (var i = 0; i < 3; i++) {
+      final r = Rect.fromLTWH(random.nextDouble() * size.width, random.nextDouble() * size.height, 60 + random.nextDouble() * 120, 40 + random.nextDouble() * 90);
+      canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(18)), Paint()..color = i == 0 ? const Color(0xFFAADAFF) : const Color(0xFFCDEBC5));
+    }
+    // Streets: a grid, slightly turned, and two avenues.
+    final street = Paint()..color = Colors.white..strokeWidth = 6;
+    final avenue = Paint()..color = const Color(0xFFFFE8A3)..strokeWidth = 10;
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.rotate((random.nextDouble() - 0.5) * 0.35);
+    final extent = size.longestSide;
+    for (double d = -extent; d <= extent; d += 46 + random.nextDouble() * 20) {
+      canvas.drawLine(Offset(d, -extent), Offset(d, extent), street);
+      canvas.drawLine(Offset(-extent, d), Offset(extent, d), street);
+    }
+    canvas.drawLine(Offset(-extent, extent * 0.1), Offset(extent, -extent * 0.2), avenue);
+    canvas.drawLine(Offset(-extent * 0.3, -extent), Offset(extent * 0.2, extent), avenue);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _DemoMapPainter oldDelegate) => oldDelegate.seed != seed;
+}
+"##;
+
 pub const GOOGLE_MAP_HELPER: &str = r##"
 /// Google Map (right/googlemap): google_maps_flutter with the panel's settings; the map styles
 /// are the original's (Silver, Retro, Dark, Night, Aubergine).

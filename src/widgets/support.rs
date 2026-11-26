@@ -175,7 +175,17 @@ pub fn helpers(project: &Project, kinds: &HashSet<Kind>, head: &mut String, body
     }
     if kinds.contains(&Kind::GoogleMap) {
         head.push_str(&n.apply("import 'package:google_maps_flutter/google_maps_flutter.dart' as gm;\nexport 'package:google_maps_flutter/google_maps_flutter.dart' show MapType, BitmapDescriptor;\nimport '/«support_dir»/lat_lng.dart';\n"));
-        body.push_str(&n.apply(super::dart_helpers::GOOGLE_MAP_HELPER));
+        let helper = n.apply(super::dart_helpers::GOOGLE_MAP_HELPER);
+        if crate::local_backend::demo_maps(project) {
+            // The local backend: a demonstration map on the platforms without a Google Maps API key.
+            let key = |k: &str| !crate::settings::get(project, k, "").trim().is_empty();
+            head.push_str("import 'dart:math' as demo_math;\nimport 'package:flutter/foundation.dart' as map_platform;\n");
+            body.push_str(&helper.replacen(super::dart_helpers::GOOGLE_MAP_BUILD, super::dart_helpers::GOOGLE_MAP_DEMO_BUILD, 1));
+            body.push_str(&n.apply(&super::dart_helpers::GOOGLE_MAP_DEMO
+                .replace("WEB_KEY", &key("maps.web").to_string()).replace("ANDROID_KEY", &key("maps.android").to_string()).replace("IOS_KEY", &key("maps.ios").to_string())));
+        } else {
+            body.push_str(&helper);
+        }
     }
     if kinds.contains(&Kind::PlacePicker) {
         head.push_str("import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;\n");

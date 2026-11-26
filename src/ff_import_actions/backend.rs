@@ -47,7 +47,7 @@ impl Reader<'_> {
                 }
             } else if u.get("uploadVariableNodeKey").is_some() || u.get("uploadVariableNodeKeyRef").is_some() {
                 // The file the page's last Upload Media action uploaded (its output).
-                self.expression("uploadedFileUrl".into(), BTreeMap::new(), Some(VarType::String))
+                self.expression("(uploadedFileUrls['uploadedFileUrl'] ?? '')".into(), BTreeMap::new(), Some(VarType::String))
             } else if u.get("datePickerNodeKey").is_some() || u.get("datePickerNodeKeyRef").is_some() {
                 self.expression("datePicked".into(), BTreeMap::new(), Some(VarType::DateTime))
             } else if let Some(x) = u.get("dataStructFieldUpdate") {

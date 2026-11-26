@@ -102,6 +102,8 @@ pub struct DartPreview {
     zoom: f64,
     snapshot: String,
     building_snapshot: String,
+    /// The project being compiled (its local backend's configuration goes beside the app).
+    building_project: Option<Project>,
     #[cfg(target_os = "macos")]
     native: Option<native::Window>,
 }
@@ -195,6 +197,11 @@ impl DartPreview {
         let cancel = self.cancel.clone();
         let project = project.clone();
         self.building_snapshot = serde_json::to_string(&project).unwrap_or_default();
+        // The local backend starts while the app compiles (crate::local_backend).
+        if crate::local_backend::firebase(&project) || crate::local_backend::supabase(&project) {
+            crate::local_backend::shared::start(&project, false);
+        }
+        self.building_project = Some(project.clone());
         let ctx = ctx.clone();
         std::thread::spawn(move || {
             let dir = std::env::temp_dir().join(format!(
@@ -254,7 +261,11 @@ impl DartPreview {
         };
         match result {
             Err(error) => self.error = Some(error),
-            Ok(web) => match PreviewServer::start(&web) {
+            Ok(web) => match {
+                // The local backend's ports beside the app (crate::local_backend).
+                if let Some(project) = &self.building_project { crate::local_backend::shared::give_config(project, &web); }
+                PreviewServer::start(&web)
+            } {
                 Err(error) => {
                     self.error = Some(format!("Could not start preview: {error}"));
                     let _ = std::fs::remove_dir_all(web.parent().and_then(Path::parent).unwrap());

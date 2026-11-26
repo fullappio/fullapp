@@ -52,7 +52,8 @@ pub fn issues(p: &Project) -> Vec<(u8, String)> {
         v.push((2, ERROR_CONFIG.into()));
     }
     // Deploy (the Firebase functions) needs the person's Firebase account: the functions are never deployed from here.
-    v.push((2, ERROR_NOT_DEPLOYED.into()));
+    // On the local backend, notifications are shown in the app instead (crate::local_backend).
+    if !crate::local_backend::services(p) { v.push((2, ERROR_NOT_DEPLOYED.into())); }
     v
 }
 

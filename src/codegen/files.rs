@@ -136,6 +136,7 @@ pub(super) fn unfinished_files(project: &Project) -> Vec<CodeFile> {
     v.extend(crate::localization::export_files(project));
     v.extend(crate::project_settings::extra_export_files(project));
     v.extend(crate::firebase_export::files(project));
+    v.extend(crate::local_backend::dart_file(project));
     v.extend(crate::dynamic_links_page::files(project));
     v.extend(crate::file_editor::export_files(project));
     crate::live_activities::export::patch(project, &mut v);
@@ -151,6 +152,8 @@ pub(super) fn unfinished_files(project: &Project) -> Vec<CodeFile> {
     let util = format!("lib/{}", names.support(names.util_file));
     for file in &mut v {if file.path == util {file.text.insert_str(0,"export '/app_events/app_events.dart';\nexport 'internationalization.dart';\nexport '/environment_values.dart';\nexport 'variable_sources.dart';\nexport 'inspector_runtime.dart';\nexport 'lat_lng.dart';\n");}}
     if web_image_proxy.is_some() { for file in &mut v { if file.path == util { file.text.insert_str(0, "export 'web_image_proxy.dart';\n"); } } }
+    // The local backend's simulated services (purchases, notifications) for the pages' actions (crate::local_backend).
+    if crate::local_backend::any(project) { for file in &mut v { if file.path == util { file.text.insert_str(0, "export '/backend/local_backend.dart' show LocalBackend;\n"); } } }
     // Settings › Google Analytics: logFirebaseEvent for the pages' and components' code.
     // Not when the actions' support library already exports it: a second export makes its imports unnecessary.
     const ANALYTICS_EXPORT: &str = "export '/backend/firebase_analytics/analytics.dart';";

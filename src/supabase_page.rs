@@ -273,6 +273,13 @@ fn content(app: &mut FlowApp, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
     let origin = ui.cursor().top();
     kit::header_chips(ui, x, "Supabase", &[(glyph::BOOK_OPEN, "Docs", DOCS)], &[(SUBTITLE, None)]);
     kit::goto(ui, origin + 92.0);
+    // The local backend (crate::local_backend): its block above the connection.
+    if crate::local_backend::supabase(&app.project) {
+        let top = ui.cursor().top();
+        let area = Rect::from_min_size(egui::pos2(x, top), vec2(crate::setup_kit::flow::WIDE, 600.0));
+        let used = ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| crate::local_backend::settings_block(ui, &mut app.project, true)).response.rect.height();
+        kit::goto(ui, top + used + 16.0);
+    }
     let right = x + crate::setup_kit::flow::WIDE;
     kit::fold_card(ui, Id::new("supabase-connection"), x, right, "Connection", None, |ui, top| {
         if let Some(t) = kit::tabs(ui, top + 79.0, Id::new("supabase-tabs"), &[(x + 36.0, "Supabase OAuth"), (x + 163.0, "Self-hosted")], v.tab) { v.tab = t; }

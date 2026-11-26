@@ -26,6 +26,8 @@ mod payments_page;
 mod dynamic_links_page;
 mod collab_page;
 mod firebase_export;
+mod local_backend;
+mod ff_import_query_lists;
 mod firebase_page;
 mod languages_page;
 mod platforms_page;
@@ -404,6 +406,11 @@ fn main() -> eframe::Result<()> {
             None => model::project_from_template("Travel App", "My App"),
         };
         if let Err(e) = std::fs::write(out, project_yaml::zip(&project_yaml::files(&project))) { eprintln!("can't write {out}: {e}"); std::process::exit(1); }
+        return Ok(());
+    }
+    // --local-backend status|install|start|stop: the local Firebase's tools and emulators (crate::local_backend).
+    if let Some(i) = args.iter().position(|a| a == "--local-backend") {
+        if let Err(e) = local_backend::cli(&args[i + 1..]) { eprintln!("{e}"); std::process::exit(1); }
         return Ok(());
     }
     // --marketplace-pages-bench <folder of template zips> [--assets <cache>] [--json <report>] [--only <id>]: every local

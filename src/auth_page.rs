@@ -150,7 +150,7 @@ pub fn resolve_library_pages(merged: &mut Project) {
 /// Whether Firebase has been set up (Settings › Firebase: a project), and whether its config files are there.
 pub fn firebase_set_up(p: &Project) -> bool { crate::online_actions::firebase(p) }
 fn firebase_files(p: &Project) -> bool {
-    firebase_set_up(p) && (!get(p, "firebase.android_config", "").trim().is_empty() || !get(p, "firebase.ios_config", "").trim().is_empty())
+    firebase_set_up(p) && (crate::local_backend::firebase(p) || !get(p, "firebase.android_config", "").trim().is_empty() || !get(p, "firebase.ios_config", "").trim().is_empty())
 }
 pub fn supabase_set_up(p: &Project) -> bool { crate::online_actions::supabase(p) }
 

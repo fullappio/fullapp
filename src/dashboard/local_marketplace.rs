@@ -276,7 +276,9 @@ pub(super) fn show(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
             .unwrap_or_else(|_| Err("The template importer stopped.".into()));
         match result {
             Err(e) => state.error = e,
-            Ok((project, report)) => {
+            Ok((mut project, report)) => {
+                // A clone keeps its own local data, apart from the template's Test Live and from other clones.
+                crate::local_backend::fresh_namespace(&mut project);
                 let stamp = std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
                     .unwrap_or_default()

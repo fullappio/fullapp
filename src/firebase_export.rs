@@ -26,6 +26,10 @@ pub fn options(p: &Project) -> BTreeMap<String, BTreeMap<String, String>> {
 }
 
 pub fn set_options(p: &mut Project, platform: &str, fields: BTreeMap<String, String>) {
+    // The person's own project: the local backend's options go first (crate::local_backend).
+    if crate::local_backend::firebase(p) && !fields.is_empty() {
+        crate::local_backend::detach_firebase(p);
+    }
     let mut all = options(p);
     if fields.is_empty() { all.remove(platform); } else { all.insert(platform.into(), fields); }
     p.settings.insert("firebase.options".into(), serde_json::to_string(&all).unwrap_or_default());
@@ -203,7 +207,12 @@ pub fn main_init(p: &Project) -> Option<(String, String)> {
     if options { imports.push_str("import 'firebase_options.dart';\n"); }
     let mut body = String::from("  try {\n");
     body.push_str(if options { "    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);\n" } else { "    await Firebase.initializeApp();\n" });
-    if on(p, "firebase.app_check") {
+    // The local backend: Authentication, Firestore and Storage on the emulators FullApp runs (crate::local_backend).
+    if crate::local_backend::firebase(p) {
+        imports.push_str("import 'backend/local_backend.dart';\n");
+        body.push_str("    await LocalBackend.connectFirebase();\n");
+    }
+    if on(p, "firebase.app_check") && !crate::local_backend::firebase(p) {
         imports.push_str("import 'package:firebase_app_check/firebase_app_check.dart';\n");
         let token = get(p, "firebase.app_check_debug_token", "").trim().to_string();
         let debug = |class: &str| if token.is_empty() { format!("{class}()") } else { format!("{class}(debugToken: {})", dart(&token)) };

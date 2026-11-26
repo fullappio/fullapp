@@ -1689,7 +1689,8 @@ impl<'a> Reader<'a> {
             // The results of the flow's Simple Search, Algolia search, uploaded file.
             "SIMPLE_SEARCH" => "searchResults".into(),
             "ALGOLIA_SEARCH" => "algoliaResults".into(),
-            "UPLOADED_MEDIA" => "uploadedFileUrl".into(),
+            // The file uploaded last (kept in uploadedFileUrls by the upload, read from any of the page's actions).
+            "UPLOADED_MEDIA" => "(uploadedFileUrls['uploadedFileUrl'] ?? '')".into(),
             // The item (or its index) of the list a loop goes over (`loop_over_list`).
             "LOOP_OVER_LIST" => {
                 let l = var.pointer("/baseVariable/loopOverList")?;

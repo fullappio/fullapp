@@ -67,7 +67,7 @@ pub fn files(project: &Project) -> Vec<CodeFile> {
     let supabase = uses_query(project, QueryKind::Supabase);
     let algolia = uses_query(project, QueryKind::Algolia);
     let sqlite = uses_sqlite(project);
-    if firestore { text.insert_str(0,"import 'package:cloud_firestore/cloud_firestore.dart';\n"); text.push_str(&names.apply(FIRESTORE)); }
+    if firestore { text.insert_str(0,"import 'dart:collection';\nimport 'package:cloud_firestore/cloud_firestore.dart';\n"); text.push_str(&names.apply(FIRESTORE)); }
     if supabase { text.insert_str(0,"import 'package:supabase_flutter/supabase_flutter.dart';\n"); text.push_str(&names.apply(SUPABASE)); }
     if algolia { text.insert_str(0,"import 'package:http/http.dart' as http;\n"); text.push_str(&names.apply(ALGOLIA)); }
     if sqlite { text.insert_str(0,"import 'sqlite_stub.dart' if (dart.library.io) 'sqlite_native.dart';\n"); }
@@ -125,12 +125,19 @@ pub fn files(project: &Project) -> Vec<CodeFile> {
 }
 
 const FIRESTORE: &str = r#"
+/// A document of a query: its fields (`doc['name']`, its `'reference'` too) and its reference as the record classes
+/// have it (`doc.reference`): the imported templates read a document both ways.
+class FirestoreDocumentData extends MapView<String, dynamic> {
+  FirestoreDocumentData(this.reference, Map<String, dynamic> data) : super(<String, dynamic>{...data, 'reference': reference});
+  final DocumentReference reference;
+}
+
 Stream<dynamic> «firestore_query»(Map<String, dynamic> q, Map<String, dynamic> values, int pageLimit) {
   if (q['kind'] == 'Document') {
     final reference = values['reference'];
-    final doc = reference is DocumentReference ? reference : FirebaseFirestore.instance.doc(reference.toString().contains('/') ? reference.toString() : '${q['source']}/$reference');
+    final doc = reference is DocumentReference ? reference : reference is FirestoreDocumentData ? reference.reference : FirebaseFirestore.instance.doc(reference.toString().contains('/') ? reference.toString() : '${q['source']}/$reference');
     final stream = q['single_time'] == true ? Stream.fromFuture(doc.get()) : doc.snapshots();
-    return stream.map((snap) => snap.exists ? <String, dynamic>{...(snap.data() as Map).cast<String, dynamic>(), 'reference': snap.reference} : null);
+    return stream.map((snap) => snap.exists ? FirestoreDocumentData(snap.reference, (snap.data() as Map).cast<String, dynamic>()) : null);
   }
   Query<Map<String, dynamic>> query = FirebaseFirestore.instance.collection(q['source'] as String);
   final conditions = <Filter>[];
@@ -163,7 +170,7 @@ Stream<dynamic> «firestore_query»(Map<String, dynamic> q, Map<String, dynamic>
   }
   final stream = q['single_time'] == true ? Stream.fromFuture(query.get()) : query.snapshots();
   return stream.map((snapshot) {
-    final docs = snapshot.docs.map((doc) => <String, dynamic>{...doc.data(), 'reference': doc.reference}).toList();
+    final docs = snapshot.docs.map((doc) => FirestoreDocumentData(doc.reference, doc.data())).toList();
     return q['single'] == true ? (docs.isEmpty ? null : docs.first) : docs;
   });
 }
@@ -178,14 +185,14 @@ Stream<dynamic> «listen_to_loaded_documents»(Query<Map<String,dynamic>> query,
     try {
       final initial = await query.get();
       if (cancelled) return;
-      final rows = initial.docs.map((doc) => <String,dynamic>{...doc.data(), 'reference': doc.reference}).toList();
+      final rows = initial.docs.map((doc) => FirestoreDocumentData(doc.reference, doc.data())).toList();
       controller.add(List<Map<String,dynamic>>.of(rows));
       if (!listen || initial.docs.isEmpty) { await controller.close(); return; }
       for (var index = 0; index < initial.docs.length; index++) {
         final slot = index;
         subscriptions.add(initial.docs[index].reference.snapshots().listen((snapshot) {
           if (cancelled || !snapshot.exists) return;
-          rows[slot] = <String,dynamic>{...snapshot.data()!, 'reference': snapshot.reference};
+          rows[slot] = FirestoreDocumentData(snapshot.reference, snapshot.data()!);
           controller.add(List<Map<String,dynamic>>.of(rows));
         }, onError: (Object error, StackTrace stack) { if (!cancelled) controller.addError(error, stack); }));
       }
