@@ -29,10 +29,10 @@ Branche `marketplace-local-backend`. Module `src/local_backend*` (voir `AGENTS.m
 
 ## Banc `fullapp --marketplace-bench` (629 modèles)
 
-| | avant | après |
-|---|---:|---:|
-| erreurs | 1 442 | 702 |
-| modèles sans erreur ni action ignorée | 313 | 362 |
+| | avant (main du 26/11 matin) | après (même base) | après rebase sur main (emplacements fusionnés) |
+|---|---:|---:|---:|
+| erreurs | 1 442 | 702 | 717 |
+| erreurs de configuration de compte | 744 | 0 | 0 |
 | « Firebase Auth or Supabase must be properly configured… » | 217 | 0 |
 | « In order to use Firebase… » | 217 | 0 |
 | « Firebase Setup — … config files are not uploaded » | 155 | 0 |
@@ -40,7 +40,8 @@ Branche `marketplace-local-backend`. Module `src/local_backend*` (voir `AGENTS.m
 | Supabase (non activé, table absente du schéma, Auth) | 52 | 0 |
 | RevenueCat / « Firebase functions not deployed » (push) | 10 | 0 |
 
-Les 5 « Email required! » restants (Journeasy, Balanced Being) viennent des constantes lues par leur seule clé : la
+Les erreurs ajoutées par la base rebasée (dimensions de Custom Widgets, styles « Custom », icônes fa:thin) viennent
+des widgets d'AppBar et de Drawer que la branche « emplacements » lit désormais. Les 5 « Email required! » restants (Journeasy, Balanced Being) viennent des constantes lues par leur seule clé : la
 correction est sur la branche de l'agent widgets (« Constantes par clé »). Une erreur visible désormais
 (ElectroStock, « Update Row … needs its matching rows ») est un défaut du modèle lui-même (`matchingRowsQuery: {}`).
 
@@ -51,9 +52,13 @@ correction est sur la branche de l'agent widgets (« Constantes par clé »). Un
 | Meal Planner `NKc7J3P074sJZWolBNzv` | création (onboarding → Create Account) et connexion démo | grille « This week's meals » : 8 plats de Firestore | MealDetails lit son document (favori coché pour le compte démo) |
 | Legacy `88oEwYGT97fLNjuC1zkF` | création + profil, connexion | PageView « eras » : 8 ères de Firestore | page « entries » : 8 questions de Firestore |
 | FirestoreToCSV `Gli4Cq5Y6BXPIGqXIBUK` | — | produits semés (Smart Watch, Desk Lamp…) | — |
-| Threads `458zYG19Mc3X9Ux8s5UZ` | « Get Started » = connexion avec le compte du modèle (créé localement) | fil d'accueil | voir captures |
+| Threads `458zYG19Mc3X9Ux8s5UZ` | « Get Started » = connexion avec le compte du modèle (créé localement) | fil d'accueil généré depuis Firestore | — |
+| MovieApp `iltmelbvgnDIUTwtvYF8` | connexion démo | carrousel + grille « Movie For You » (City of Lights, Midnight Express…) | page « details » ouverte (son filtre vient d'un paramètre non lu par l'import) |
+| SimpleBlog `Uk9cmjDqtpcFUz2puFaa` | création de compte puis connexion | 8 articles (titres dans l'arbre d'accessibilité ; image de carte non importée) | page de l'article ouverte |
 | Replicate Drawing `43jZGI4gyqWPE4kplm4v` | invité (connexion anonyme de l'émulateur) | — (sa barre d'onglets ne navigue pas) | — |
 | Supabase (client `supabase_flutter` 2.16 réel) | signUp, signIn, mot de passe refusé | select/filtres/tri, `.stream()` en direct | `single`, `maybeSingle`, insert/update/delete |
+
+Captures : `evidence/backend-local-20261126/` (hors git). Code exporté de ces 7 modèles : `dart analyze` sans erreur.
 
 Les textes liés à un paramètre de composant (« [meal_name] »), les textes « Hello World » et la navigation de
 Replicate Drawing relèvent de l'import (agents widgets et compilation).
