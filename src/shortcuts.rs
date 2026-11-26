@@ -71,10 +71,12 @@ pub fn next(node: &Node) -> u8 {
     used + 1
 }
 
-/// The activator of `CallbackShortcuts.bindings` for these keys.
+/// The activator of `CallbackShortcuts.bindings` for these keys: `LogicalKeySet(k1, k2…)` (a set literal of keys would
+/// be made `const` by the export's const pass, which Dart refuses for a type overriding `==`); more than four keys from
+/// a list.
 pub fn dart_activator(keys: &[u64]) -> String {
     let keys: Vec<String> = keys.iter().map(|k| format!("LogicalKeyboardKey(0x{k:x})")).collect();
-    format!("LogicalKeySet.fromSet({{{}}})", keys.join(", "))
+    if keys.len() <= 4 { format!("LogicalKeySet({})", keys.join(", ")) } else { format!("LogicalKeySet.fromSet(Set.of([{}]))", keys.join(", ")) }
 }
 
 /// The keys as egui reads them: a key and the modifiers held, None for one the preview can't see.
@@ -144,7 +146,7 @@ mod tests {
         assert_eq!(describe(&[4294967309]), "Enter");
         assert_eq!(describe(&[4294968065]), "Arrow Down");
         assert_eq!(parse("Enter + Nope"), None);
-        assert_eq!(dart_activator(&[4294967309]), "LogicalKeySet.fromSet({LogicalKeyboardKey(0x10000000d)})");
+        assert_eq!(dart_activator(&[4294967309]), "LogicalKeySet(LogicalKeyboardKey(0x10000000d))");
     }
 
     #[test]

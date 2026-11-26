@@ -2663,7 +2663,7 @@ mod tests {
         assert_eq!(crate::shortcuts::keys(&page.root, 1), vec![8589935094, 8589935090, 103]);
         // The page's code: its bar's slots, its drawers' content, its shortcut.
         let code = crate::codegen::page_file(&project, page).text;
-        for part in ["leading: ", "actions: [", "bottom: PreferredSize(", "preferredSize: Size.fromHeight(40.0)", "drawer: Drawer(elevation: 8.0, child: ", "endDrawer: Drawer(", "CallbackShortcuts(", "LogicalKeySet.fromSet({LogicalKeyboardKey(0x2000001f6), LogicalKeyboardKey(0x2000001f2), LogicalKeyboardKey(0x67)})", "Focus(autofocus: true"] {
+        for part in ["leading: ", "actions: [", "bottom: PreferredSize(", "preferredSize: Size.fromHeight(40.0)", "drawer: Drawer(elevation: 8.0, child: ", "endDrawer: Drawer(", "CallbackShortcuts(", "LogicalKeySet(LogicalKeyboardKey(0x2000001f6), LogicalKeyboardKey(0x2000001f2), LogicalKeyboardKey(0x67))", "Focus(autofocus: true"] {
             assert!(code.contains(part), "{part} in\n{code}");
         }
         assert!(!code.contains("ListTile(title: Text("), "a drawer with its own content doesn't list the pages: {code}");

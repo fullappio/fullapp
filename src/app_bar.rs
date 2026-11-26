@@ -162,15 +162,6 @@ pub fn new_background() -> Node {
 /// The background's row in the Widget Tree.
 pub const BACKGROUND_NAME: &str = "AppBar Background";
 
-/// The widget `id` in the bar's background (the « AppBar Background » slot or a widget under it).
-pub fn find_background(page: &Page, id: u64) -> Option<&Node> {
-    page.app_bar.as_ref()?.options.background.as_deref()?.find(id)
-}
-
-pub fn find_background_mut(page: &mut Page, id: u64) -> Option<&mut Node> {
-    page.app_bar.as_mut()?.options.background.as_deref_mut()?.find_mut(id)
-}
-
 // ---------------------------------------------------------------- panel
 
 /// Whether the panel on the right shows the page's AppBar (its row picked in the Widget Tree).
@@ -522,7 +513,18 @@ pub fn convert_to_component(app: &mut FlowApp) {
     *root.props.fill_mut() = bar.fill.clone();
     root.props.padding = [16.0, 0.0, 16.0, 0.0];
     *root.props.align_mut() = Align9 { x: -1, y: 0 };
-    if let Some(title) = crate::app_bar_title::node(&app.project, bar) { root.children.push(title.into_owned().cloned_fresh()); }
+    let title = crate::app_bar_title::node(&app.project, bar).map(|t| t.into_owned().cloned_fresh());
+    if bar.leading.is_none() && bar.actions.is_empty() {
+        root.children.extend(title);
+    } else {
+        // Its Leading, its title taking the room left, its Actions, in a Row as the toolbar places them.
+        let mut row = Node::new(Kind::Row);
+        row.props.width_mode = SizeMode::Fill;
+        row.children.extend(bar.leading.as_deref().map(Node::cloned_fresh));
+        row.children.extend(title.map(|mut t| { t.props.flex = 1; t }));
+        row.children.extend(bar.actions.iter().map(Node::cloned_fresh));
+        root.children.push(row);
+    }
     let name = crate::document_names::unique(&app.project, "AppBarComponent", "Component", false);
     app.project.components.push(Component { id: new_id(), name: name.clone(), root });
     app.toast(format!("Converted the AppBar to {name}"));

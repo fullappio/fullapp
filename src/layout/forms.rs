@@ -755,6 +755,40 @@ mod tests {
         crate::layout::layout_root(&mut cx.tree, root, Constraints::loose(Size::new(390.0, 844.0))).h
     }
 
+    /// A TextField with a label and a hint (FinWallet's loginPage): the label floats above the hint, scaled to 0.75
+    /// (across the outline's top) on the canvas and in the app; a label alone stays inline, in the input's place.
+    #[test]
+    fn a_fields_label_floats_above_its_hint() {
+        use crate::layout::prim::Prim;
+        let project = Project::blank("Canvas");
+        let engine = crate::layout::text::fixed::FixedTextEngine;
+        let media = Media { size: Size::new(390.0, 844.0), padding: crate::layout::Edges::ZERO, text_scale: 1.0 };
+        let rt = crate::render::Runtime::default();
+        // The label's and the hint's tops in the decorator (the hint's None when it isn't laid out), and whether the
+        // label is scaled.
+        let tops = |hint: &str, builder: bool| -> (f64, Option<f64>, bool) {
+            let mut n = Node::new(Kind::TextField);
+            crate::widgets::palette_defaults(&mut n);
+            *n.props.label_mut() = "Email Address".into();
+            *n.props.hint_mut() = hint.into();
+            let mut cx = BuildCx::new(&project, &rt, media, Platform::Android, if builder { Mode::Builder } else { Mode::Exact }, false, &engine, egui::Context::default());
+            let root = crate::layout::wrap::node(&mut cx, &n, false).expect("the widget lays out");
+            crate::layout::layout_root(&mut cx.tree, root, Constraints::loose(Size::new(390.0, 844.0)));
+            let decorator = (0..cx.tree.nodes.len()).map(|i| crate::layout::BoxId(i as u32)).find(|b| matches!(cx.tree.node(*b).prim, Prim::InputDecorator(_))).expect("a decorator");
+            let Prim::InputDecorator(spec) = cx.tree.node(decorator).prim.clone() else { unreachable!() };
+            let kids = cx.tree.node(decorator).children.clone();
+            let label = kids[if spec.input { 2 } else { 1 }];
+            let hint = spec.hint.then(|| cx.tree.node(kids[if spec.input { 3 } else { 2 }]).offset.y);
+            (cx.tree.node(label).offset.y, hint, matches!(cx.tree.node(label).paint, crate::layout::tree::Paint::Transform(_)))
+        };
+        for builder in [true, false] {
+            let (label, hint, scaled) = tops("Enter your email...", builder);
+            assert!(scaled && hint.is_some_and(|h| label < h), "floating above the hint: {label} {hint:?}");
+            let (label, hint, scaled) = tops("", builder);
+            assert!(!scaled && hint.is_none() && label > 0.0, "inline: {label} {hint:?}");
+        }
+    }
+
     #[test]
     fn the_canvas_lays_fields_and_tiles_out_in_material_2() {
         // Builder, then preview (Material 3): the field 38 / 37 with the test font (41 on the canvas with Inter);

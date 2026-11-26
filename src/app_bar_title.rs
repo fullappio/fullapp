@@ -80,7 +80,8 @@ pub fn ensure(project: &mut Project, page: u64) -> Option<u64> {
 
 /// The fields an older reader looks at, from the Text: `title`, `title_style` and `text_color` (its colour when set).
 pub fn sync(bar: &mut AppBar) {
-    let Some(n) = bar.title_widget.as_deref() else { return };
+    // A title that isn't a Text (a Row with a logo) keeps the text the import mirrored.
+    let Some(n) = bar.title_widget.as_deref().filter(|n| n.kind == Kind::Text) else { return };
     let (text, style, color) = (n.props.text().clone(), n.props.style().clone(), n.props.color().clone());
     if bar.title != text { bar.title = text; }
     if bar.title_style != style { bar.title_style = style; }
@@ -98,10 +99,6 @@ pub fn set_text(bar: &mut AppBar, text: &str) {
 /// The title Text of id `id` among the page's (its bar's, or a widget under it).
 pub fn find(page: &Page, id: u64) -> Option<&Node> {
     page.app_bar.as_ref()?.title_widget.as_deref()?.find(id)
-}
-
-pub fn find_mut(page: &mut Page, id: u64) -> Option<&mut Node> {
-    page.app_bar.as_mut()?.title_widget.as_deref_mut()?.find_mut(id)
 }
 
 /// The page whose bar holds the title Text `id`.

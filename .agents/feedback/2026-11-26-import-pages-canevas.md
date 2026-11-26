@@ -2,7 +2,7 @@
 date: 2026-11-26
 type: fonctionnalite
 cible: src/layout/forms.rs, src/layout/editor.rs, src/model.rs (AppBar, Page)
-statut: ouvert
+statut: integre
 ---
 
 ## Observation
@@ -37,3 +37,11 @@ Vérification visuelle de Meal Planner, FinWallet, Treads.io, UpHomes, Blurred S
 
 `fullapp --marketplace-pages-bench` ne signale plus de contenu de Drawer non rangé ; FinWallet loginPage montre
 « Email Address » au-dessus de « Enter your email… » ; EditPreferences de Meal Planner montre quatre lignes de régime.
+
+## Suite
+
+Fait sur la branche `marketplace-slots` : libellé flottant (0,75, ouvert dans la bordure d’un contour) au-dessus de
+l’indication et `FloatingLabelBehavior.always` à l’export ; listes générées depuis une requête ou un champ de document
+répétées sur le canevas (`generator_query`), un composant qui reçoit leur élément montrant le libellé de son paramètre
+(« [dietType] ») ; `AppBar::leading/actions/bottom`, titre de tout type, `DrawerOptions::child` et `Page::slots`.
+`--marketplace-pages-bench` compte les widgets de l’archive absents du projet : 0.

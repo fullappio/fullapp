@@ -1028,7 +1028,8 @@ impl FlowApp {
 
     /// Whether the widget selected is the page's app bar title (crate::app_bar_title).
     pub fn title_selected(&self) -> bool {
-        self.selected.is_some_and(|id| self.page().is_some_and(|p| crate::app_bar_title::find(p, id).is_some()))
+        // A title that isn't a Text is selected as any widget (`Page::slots`).
+        self.selected.is_some_and(|id| self.page().is_some_and(|p| crate::app_bar_title::find(p, id).is_some_and(|n| n.kind == crate::model::Kind::Text)))
     }
 
     /// Reveal a canvas selection in the same tree used for editing its hierarchy.

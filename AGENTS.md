@@ -267,6 +267,15 @@ la clé est le code exporté et le SDK) ; le journal de chaque lancement est `�
 # vérifier sans écran : l’instance dans le harnais (captures frame-NNN.png, état test_live dans trace.json)
 ./target/debug/fullapp --audit-browser <dossier> --test-live NKc7J3P074sJZWolBNzv --marketplace-root "$PWD/marketplace-local"
 # puis POST /action {"kind":"wait_test_live","until":"done"}
+
+# une page d'un modèle sur le canevas (captures avant/après, comparaison aux captures officielles du catalogue)
+./target/debug/fullapp --audit-browser <dossier>
+# POST /action {"kind":"open_template","id":"QGCIxsGZCLvcnDz1aM0l","page":"HomePage","element":"Drawer"}
+# puis {"kind":"capture"} → <dossier>/downloaded-canvas.png ; "widget": "<nom ou texte>" sélectionne un widget
 ```
+
+Les widgets hors du corps d'une page (titre, Leading, Actions, fond et bas de l'AppBar, icône du FAB, contenu des
+Drawers) sont dans `Page::slots` : chercher, parcourir ou exporter les widgets d'un projet passe par
+`Project::roots`/`Page::walk_all`, pas seulement par `page.root`.
 
 Sous Xvfb sur mabzawork, la fenêtre a besoin de `libxkbcommon-x11` (voir `.agents/feedback/2026-11-26-xkbcommon-x11.md`).

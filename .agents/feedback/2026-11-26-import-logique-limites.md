@@ -2,7 +2,7 @@
 date: 2026-11-26
 type: fonctionnalite
 cible: src/model.rs (AppBar, Page), src/ff_import.rs, src/ff_import_actions.rs, src/codegen/tree.rs
-statut: ouvert
+statut: integre
 ---
 
 ## Observation
@@ -31,3 +31,10 @@ que pour les listes à « Generate Dynamic Children » (la branche pages crée a
 
 `fullapp --marketplace-bench <zips>` : 0 action « isn't in the imported tree », 0 « ON_SHORTCUT_PRESS », 0 « an
 update of a list item that couldn't be read ».
+
+## Suite
+
+Fait sur la branche `marketplace-slots` : 0 action « isn't in the imported tree » due à un emplacement, 0
+« ON_SHORTCUT_PRESS » (`Trigger::OnShortcut`, `src/shortcuts.rs`), 36 des 44 mises à jour d’élément de liste lues
+(constantes intégrées TRUE/FALSE…, map identité, chemins JSON). Les 8 restantes : voir
+`2026-11-26-callbacks-etat-composant.md`.

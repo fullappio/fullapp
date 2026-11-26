@@ -143,17 +143,6 @@ pub fn rename(app: &mut FlowApp, key: &str, name: &str) {
     match key { "FloatingActionButton" => page.fab_options.name = own, "Drawer" => page.drawer_options.name = own, _ => page.end_drawer_options.name = own }
 }
 
-/// The FAB's Icon, a widget of the page (selected by its row; its panel an Icon's).
-pub fn find(page: &Page, id: u64) -> Option<&Node> {
-    page.fab.as_ref()?;
-    page.fab_options.child.as_ref()?.find(id)
-}
-
-pub fn find_mut(page: &mut Page, id: u64) -> Option<&mut Node> {
-    page.fab.as_ref()?;
-    page.fab_options.child.as_mut()?.find_mut(id)
-}
-
 /// The tabs of their panel (66-fab/01-ajout): Properties, Actions, Backend Query, Animations, Documentation &
 /// Accessibility.
 pub fn tabs() -> Vec<(RightTab, &'static str, &'static str)> {

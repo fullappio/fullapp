@@ -2799,6 +2799,53 @@ mod exact_canvas {
 
     const LONG: &str = "The quick brown fox jumps over the lazy dog, then naps in the warm afternoon sun.";
 
+    /// The AppBar's slots drawn in its toolbar (`Page::slots`): the Leading 56 wide from its start, in place of the
+    /// default button; the Actions at its end, side by side; a title that isn't a Text (a Row with a logo) between
+    /// them; each placed for the canvas to pick it (`ScreenOut::slots`), none in the body.
+    #[test]
+    fn the_app_bars_slots_are_drawn_in_its_toolbar() {
+        let mut p = page(vec![text("Body")]);
+        let mut bar = AppBar { title: String::new(), back_button: true, ..AppBar::default() };
+        let leading = Node::new(Kind::IconButton);
+        let (a1, a2) = (boxed(40.0, 40.0), boxed(30.0, 30.0));
+        let title = with_children(Kind::Row, vec![boxed(24.0, 24.0), text("Wallet")]);
+        let ids = (leading.id, a1.id, a2.id, title.id);
+        bar.leading = Some(Box::new(leading));
+        bar.actions = vec![a1, a2];
+        bar.title_widget = Some(Box::new(title));
+        p.pages[0].app_bar = Some(bar);
+        for preview in [false, true] {
+            let (out, _) = draw(&p, [400.0, 800.0], preview);
+            let slot = |id: u64| out.slots.iter().find(|q| q.id == id).unwrap_or_else(|| panic!("{id} drawn")).rect;
+            let bar = out.app_bar.expect("a bar");
+            let (lead, first, second, title) = (slot(ids.0), slot(ids.1), slot(ids.2), slot(ids.3));
+            assert_eq!((lead.left(), lead.width(), lead.height()), (0.0, 56.0, bar.height()), "the Leading takes the toolbar's 56 × its height");
+            assert!(out.back_button.is_none(), "no default button beside its own Leading");
+            assert_eq!((second.right(), first.right()), (400.0, second.left()), "the Actions end the toolbar in their order");
+            assert_eq!(first.height(), bar.height(), "an action is as tall as the toolbar");
+            assert!(title.left() >= lead.right() + 16.0 && title.right() <= first.left(), "the title between them: {title:?}");
+            assert!(out.placed.iter().all(|q| ![ids.0, ids.1, ids.2, ids.3].contains(&q.id)), "not the body's");
+        }
+    }
+
+    /// FlutterFlow repeats on its canvas a list generated from a query or a document's field even without data (Meal
+    /// Planner's four diets, an import's « generator_query »); a list whose generator wasn't read shows its child once.
+    #[test]
+    fn a_list_from_a_query_is_repeated_on_the_canvas() {
+        let item = text("[dietType]");
+        let mut list = with_children(Kind::Column, vec![item.clone()]);
+        list.props.spec.insert("generator".into(), "diet".into());
+        let once = page(vec![list.clone()]);
+        // The template's boxes (its copies keep its id).
+        let count = |p: &Project, preview: bool| draw(p, [400.0, 800.0], preview).0.placed.iter().filter(|q| q.id == item.id).count();
+        assert_eq!(count(&once, false), 1);
+        list.props.spec.insert("generator_query".into(), "true".into());
+        let repeated = page(vec![list]);
+        assert_eq!(count(&repeated, false), crate::render::BUILDER_COPIES);
+        assert_eq!(count(&repeated, true), 1, "the app has no data: no copies");
+    }
+
+
     /// A Text in a Row gets an unbounded width in Flutter (`_constraintsForNonFlexChild`): a long one doesn't wrap
     /// but overflows the Row, with the yellow and black band (the app's, in the preview). The old canvas gave it the
     /// Row's room and wrapped it.
