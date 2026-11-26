@@ -32,6 +32,25 @@ fn a_theme_style_override_loads_the_font_of_its_weight() {
     assert!(balanced(helper) && helper.matches('{').count() == helper.matches('}').count(), "{helper}");
 }
 
+/// A family google_fonts doesn't have (a template's own « SF Pro ») is the app's font asset, declared in pubspec.yaml
+/// with its files: `GoogleFonts.sFPro` didn't compile (Test Live of Apartment Rental and Hotel UI/UX).
+#[test]
+fn a_theme_font_of_its_own_is_an_asset_font() {
+    let mut p = Project::blank("Fonts");
+    p.theme.body_font = "SF Pro".into();
+    let dir = std::env::temp_dir().join(format!("fullapp-font-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (regular, bold) = (dir.join("SF-Pro-Regular.otf"), dir.join("SF-Pro-Bold.otf"));
+    std::fs::write(&regular, b"otf").unwrap();
+    std::fs::write(&bold, b"otf").unwrap();
+    p.settings.insert("theme.text_fonts".into(), serde_json::json!({"SF Pro": [regular.to_string_lossy(), bold.to_string_lossy()]}).to_string());
+    let theme = theme_file(&p).text;
+    assert!(theme.contains("TextStyle(fontFamily: 'SF Pro',") && !theme.contains("GoogleFonts.sF"), "{theme}");
+    let pubspec = pubspec(&p).text;
+    assert!(pubspec.contains("    - family: \"SF Pro\"\n      fonts:\n        - asset: ") && pubspec.contains("          weight: 700\n"), "{pubspec}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A callback's body, written on a generator of its own, gives its use of the app state (and its imports) to the
 /// generator of the page: a Switch's On Toggled On updating the app state.
 #[test]

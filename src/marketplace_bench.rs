@@ -27,7 +27,8 @@ const READ: &[&str] = &[
     "slider", "badge", "blur", "transform", "toggleIcon", "carousel", "staggeredView", "countController", "videoPlayer",
     "mediaDisplay", "timer", "pinCode", "tooltip", "radioButton", "checkboxGroup", "barcode", "calendar", "signature",
     "aspectRatio", "floatingActionButton", "drawer", "htmlView", "placePicker", "youtubePlayer", "flippableCard", "swipeableStack",
-    "languageSelector", "audioPlayer", "pdfViewer", "staticMap", "stickyHeader", "googleMap", "chart",
+    "languageSelector", "audioPlayer", "pdfViewer", "staticMap", "stickyHeader", "googleMap", "chart", "shaderFill",
+    "shaderWrapper", "riveAnimation", "creditCardForm", "draggable", "dragTarget", "slidableActionWidget",
 ];
 /// Groups that hold nothing the canvas shows (where it's visible on which screen size, a placeholder's slot…).
 const NEUTRAL: &[&str] = &["placeholderWidget", "platformType", "queryLoadingWidget", "emptyListWidget", "themeOverrides", "conditionalBuilder", "mouseRegion", "form", "flex", "animatedAlignment"];

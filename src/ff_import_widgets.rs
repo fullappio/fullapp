@@ -495,6 +495,78 @@ impl Reader<'_> {
                 if let Some(t) = g.get("textStyle") { style(p, t); }
                 for (k, val) in rows { p.spec.insert(k.into(), val); }
             }
+            Kind::ShaderFill | Kind::ShaderWrapper => {
+                let props = at(v, if kind == Kind::ShaderFill { "shaderFill.shaderProperties" } else { "shaderWrapper.shaderProperties" }).cloned().unwrap_or(Value::Null);
+                let sh = p.shader_mut();
+                if let Some(preset) = text_of(&props, "presetType").and_then(|t| t.strip_prefix("FF_SHADER_PRESET_").map(str::to_string)) { crate::shaders::set_preset(sh, &preset); }
+                for param in props.get("params").and_then(Value::as_array).cloned().unwrap_or_default() {
+                    let Some(key) = text_of(&param, "key") else { continue };
+                    if let Some(x) = num(&param, "doubleValue.inputValue") {
+                        match sh.values.iter_mut().find(|(k, _)| *k == key) { Some(slot) => slot.1 = x as f64, None => sh.values.push((key, x as f64)) }
+                    } else if let Some(c) = colour(&param, "colorValue") {
+                        match sh.colors.iter_mut().find(|(k, _)| *k == key) { Some(slot) => slot.1 = c, None => sh.colors.push((key, c)) }
+                    }
+                }
+                match text_of(&props, "animationMode").as_deref() {
+                    Some(m) if m.contains("IMPLICIT") => sh.animation_mode = crate::shaders::AnimationMode::Implicit,
+                    Some(m) if m.contains("EXPLICIT") => sh.animation_mode = crate::shaders::AnimationMode::Explicit,
+                    Some(_) => sh.animation_mode = crate::shaders::AnimationMode::Continuous,
+                    None => {}
+                }
+                if text_of(&props, "shaderMode").is_some_and(|m| m.contains("ASSET") || m.contains("CUSTOM")) {
+                    sh.custom = true;
+                    if let Some(path) = text_of(&props, "pathValue.inputValue").or_else(|| text_of(&props, "assetPath")) { sh.asset = path; }
+                }
+            }
+            Kind::RiveAnimation => {
+                let r = group("riveAnimation");
+                if let Some(path) = text_of(&r, "pathValue.inputValue") { p.spec.insert("path".into(), self.asset(&path)); }
+                if text_of(&r, "source").is_some_and(|t| t.contains("ASSET")) { p.spec.insert("source".into(), "Asset".into()); }
+                if let Some(Value::Array(names)) = r.get("selectedAnimations") {
+                    p.spec.insert("animations".into(), names.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", "));
+                }
+                if let Some(a) = text_of(&r, "selectedArtboardValue.inputValue") { p.spec.insert("artboard".into(), a); }
+                if let Some(b) = flag(&r, "autoplay") { p.spec.insert("auto".into(), b.to_string()); }
+                if let Some(t) = text_of(&r, "simpleAnimationType") { p.spec.insert("type".into(), if t.ends_with("ONCE") { "Once" } else { "Continuous" }.into()); }
+                if let Some(fit) = text_of(&r, "fit").and_then(|f| f.strip_prefix("FF_BOX_FIT_").map(|f| words(f))) { p.spec.insert("fit".into(), fit); }
+                dimensions(p, &r, "dimensions");
+                for (axis, key, mode, size) in [("width", "w", p.width_mode, p.width), ("height", "h", p.height_mode, p.height)] {
+                    let _ = axis;
+                    match mode { SizeMode::Fixed => { p.spec.insert(key.into(), size.to_string()); } SizeMode::Fill => { p.spec.insert(key.into(), "inf".into()); } _ => {} }
+                }
+            }
+            Kind::CreditCardForm => {
+                let c = group("creditCardForm");
+                if let Some(t) = c.get("textStyle") { style(p, t); }
+                let mut rows: Vec<(&str, String)> = vec![];
+                for (key, path) in [("obscure_number", "obscureCardValue.inputValue"), ("obscure_cvv", "obscureCvvValue.inputValue"), ("filled", "inputDecoration.filledValue.inputValue"), ("dense", "inputDecoration.denseValue.inputValue")] {
+                    if let Some(b) = flag(&c, path) { rows.push((key, b.to_string())); }
+                }
+                if let Some(x) = num(&c, "spacingValue.inputValue") { rows.push(("spacing", x.to_string())); }
+                if let Some(t) = text_of(&c, "inputDecoration.inputBorderType") { rows.push(("border_type", words(&t))); }
+                for (key, path) in [("border", "inputDecoration.borderColorValue"), ("fill", "inputDecoration.fillColorValue")] {
+                    if let Some(col) = colour(&c, path) { rows.push((key, crate::widget_specs::encode_color(&col))); }
+                }
+                if let Some(w) = num(&c, "inputDecoration.borderWidthValue.inputValue") { rows.push(("border_w", w.to_string())); }
+                if let Some(r) = radius(&c, "inputDecoration.borderRadius") { rows.push(("radius", r.to_string())); }
+                for (k, val) in rows { p.spec.insert(k.into(), val); }
+            }
+            Kind::Draggable | Kind::DragTarget => {
+                // The type of the data dragged (its value is bound to the list's item: the actions read it).
+                let d = group(if kind == Kind::Draggable { "draggable" } else { "dragTarget" });
+                let ty = at(&d, "dataType.dataType").map(|t| { let (vt, structure, _) = super::declared_type(t); if structure.is_empty() { format!("{vt:?}") } else { structure } })
+                    .or_else(|| text_of(&d, "dataType.dataType.subType.collectionIdentifier.name"));
+                if let Some(ty) = ty { p.spec.insert("type".into(), ty); }
+            }
+            Kind::SlidableActionWidget => {
+                let a = group("slidableActionWidget");
+                if let Some(s) = self.text(p, "text", a.get("text"), owner) { *p.text_mut() = s; }
+                if let Some(c) = colour(&a, "colorValue") { *p.fill_mut() = c; }
+                let (icon, size, c) = icon_of(&a, "iconValue");
+                if let Some(icon) = icon { *p.icon_mut() = icon; }
+                if let Some(size) = size { *p.icon_size_mut() = size; }
+                if let Some(c) = c { *p.color_mut() = c; }
+            }
             _ => {}
         }
         // A colour bound to the component's caller keeps its binding (as `apply` does for Text and Icon).

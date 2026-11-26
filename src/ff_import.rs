@@ -2438,6 +2438,59 @@ fn first_text_node(n: &Node) -> Option<&Node> {
 mod tests {
     use super::*;
 
+    /// A marketplace template in the current format (scripts/marketplace/migrate.py): its pictures from the cache
+    /// (no network), the widgets ff_import_widgets reads, a text FlutterFlow left out as empty, a button's text in
+    /// its style's colour, a gradient, a phone-hidden widget, a FloatingActionButton, and a theme font of its own.
+    #[test]
+    fn a_marketplace_template_comes_over_with_its_cached_files_and_widgets() {
+        let cache = std::env::temp_dir().join(format!("fullapp-template-assets-{}", std::process::id()));
+        std::fs::create_dir_all(cache.join("ab")).unwrap();
+        std::fs::write(cache.join("ab/photo.png"), b"png").unwrap();
+        std::fs::write(cache.join("ab/font.otf"), b"otf").unwrap();
+        std::fs::write(cache.join("index.json"), r#"{"projects/p/assets/k/photo.png": "ab/photo.png", "projects/p/assets/f/SF Pro.otf": "ab/font.otf"}"#).unwrap();
+        let mut files = BTreeMap::new();
+        let mut put = |path: &str, text: &str| { files.insert(path.to_string(), text.to_string()); };
+        put("app-details.yaml", r#"{"name": "T"}"#);
+        put("fullapp-marketplace.json", r#"{"item": "x", "schema": "FFProject"}"#);
+        put("theme.yaml", r#"{"customFonts": [{"fontFamily": "SF Pro", "fontFileData": [{"fontFilePath": "projects/p/assets/f/SF Pro.otf", "weight": "w400"}]}]}"#);
+        put("page/id-Scaffold_a.yaml", r#"{"name": "Home"}"#);
+        put("page/id-Scaffold_a/page-widget-tree-outline.yaml", r#"{"node": {"key": "Scaffold_a", "body": {"key": "Column_b", "children": [{"key": "Image_i"}, {"key": "Tab_t"}, {"key": "Text_e"}, {"key": "Button_n"}, {"key": "Container_g"}]}, "children": [{"key": "FloatingActionButton_f", "children": [{"key": "Icon_c"}]}]}}"#);
+        let dir = "page/id-Scaffold_a/page-widget-tree-outline/node";
+        put(&format!("{dir}/id-Scaffold_a.yaml"), r#"{"key": "Scaffold_a", "type": "Scaffold"}"#);
+        put(&format!("{dir}/id-Column_b.yaml"), r#"{"key": "Column_b", "type": "Column", "props": {"column": {}}}"#);
+        put(&format!("{dir}/id-Image_i.yaml"), r#"{"key": "Image_i", "type": "Image", "props": {"image": {"pathValue": {"inputValue": "https://storage.googleapis.com/flutterflow-io-6f20.appspot.com/projects/p/assets/k/photo.png"}}, "responsiveVisibility": {"phoneHidden": true}}}"#);
+        put(&format!("{dir}/id-Tab_t.yaml"), r#"{"key": "Tab_t", "type": "Tab", "props": {"tab": {"text": {"textValue": {"inputValue": "Posts"}}}}}"#);
+        put(&format!("{dir}/id-Text_e.yaml"), r#"{"key": "Text_e", "type": "Text", "props": {"text": {"themeStyle": "BODY_MEDIUM", "textValue": {}}}}"#);
+        put(&format!("{dir}/id-Button_n.yaml"), r#"{"key": "Button_n", "type": "Button", "props": {"button": {"text": {"themeStyle": "LABEL_MEDIUM", "textValue": {"inputValue": "Go"}}}}}"#);
+        put(&format!("{dir}/id-Container_g.yaml"), r#"{"key": "Container_g", "type": "Container", "props": {"container": {"boxDecoration": {"gradient": {"colors": [{"color": {"inputValue": {"color": {"themeColor": "PRIMARY"}}}, "transitionPoint": {"inputValue": {"serializedValue": "0"}}}, {"color": {"inputValue": {"color": {"themeColor": "SECONDARY"}}}, "transitionPoint": {"inputValue": {"serializedValue": "1"}}}], "angleValue": {"inputValue": 45}}, "image": {"pathValue": {"inputValue": "projects/p/assets/k/photo.png"}}}}}}"#);
+        put(&format!("{dir}/id-FloatingActionButton_f.yaml"), r#"{"key": "FloatingActionButton_f", "type": "FloatingActionButton", "props": {"floatingActionButton": {"elevationValue": {"inputValue": 4}}}}"#);
+        put(&format!("{dir}/id-Icon_c.yaml"), r#"{"key": "Icon_c", "type": "Icon", "props": {"icon": {"iconDataValue": {"inputValue": {"name": "edit"}}}}}"#);
+        let (project, _) = marketplace_project_at(&files, Some(&cache)).unwrap();
+        let photo = cache.join("ab/photo.png").to_string_lossy().to_string();
+        let page = &project.pages[0];
+        let kids = &page.root.children;
+        assert_eq!((kids[0].props.image_path(), kids[0].props.responsive_visibility.mobile), (&photo, false));
+        assert_eq!(kids[1].props.text(), "Posts");
+        assert_eq!(kids[2].props.text(), "", "a text FlutterFlow didn't write is empty, not « Hello World »");
+        assert_eq!(*kids[3].props.color(), ColorRef::theme(Theme::style_default_color("Label Medium")));
+        assert!(kids[4].props.gradient());
+        assert_eq!((kids[4].props.spec.get("gradient_angle").map(String::as_str), kids[4].props.container().background_image.as_str()), (Some("45"), photo.as_str()));
+        assert!(project.assets.contains(&photo), "a cached picture is in the project's Media");
+        assert_eq!((page.fab.as_deref(), page.fab_options.elevation), (Some("edit"), 4.0));
+        let fonts: BTreeMap<String, Vec<String>> = serde_json::from_str(&project.settings["theme.text_fonts"]).unwrap();
+        assert_eq!(fonts["SF Pro"][0], cache.join("ab/font.otf").to_string_lossy());
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    /// The storage bucket's files are one reference whatever their form (its address, a stray backslash, %-escapes).
+    #[test]
+    fn a_bucket_file_is_one_reference_in_any_form() {
+        for form in ["https://storage.googleapis.com/flutterflow-io-6f20.appspot.com/projects/p/assets/k/a%402x.png", "projects/p/assets/k/a%402x.png", "projects/p/assets/k/a@2x.png\\"] {
+            assert_eq!(asset_reference(form), "projects/p/assets/k/a@2x.png", "{form}");
+        }
+        assert_eq!(asset_reference("https://picsum.photos/600"), "https://picsum.photos/600");
+    }
+
     /// The rebuild's own "Download Project YAMLs" archive reads back: same pages, components,
     /// texts and the start page.
     #[test]
