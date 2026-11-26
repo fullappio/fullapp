@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 export 'dart:ui' show ImageFilter;
 export 'package:percent_indicator/percent_indicator.dart';
 export 'package:aligned_tooltip/aligned_tooltip.dart' show AlignedTooltip;
+export '/auth/auth_stub.dart';
 import 'package:aligned_tooltip/aligned_tooltip.dart';
 
 

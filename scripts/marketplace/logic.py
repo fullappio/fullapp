@@ -310,6 +310,12 @@ def migrate(data):
         if isinstance(authentication.get("firebase"), dict):
             for k in ("legacyConfigFileInfo", "configFileInfo"):
                 authentication["firebase"].pop(k, None)
+    # The permissions' messages kept as old texts (`legacyText`).
+    for perm in (((data.get("appSettings") or {}).get("permissionsSettings") or {}).get("userDefinedPermissions") or []):
+        message = perm.get("message")
+        if isinstance(message, dict) and "legacyText" in message:
+            text = message.pop("legacyText")
+            message.setdefault("textValue", {"inputValue": text})
     # The authentication's pages.
     auth = data.get("authPageInfo")
     if isinstance(auth, dict):

@@ -915,6 +915,16 @@ impl Session {
         Ok(())
     }
 
+    /// The actions of the project open (its pages', components' and blocks'), as the marketplace bench counts them.
+    fn project_actions(&self) -> usize {
+        let mut n = 0usize;
+        let mut count = |l: &[crate::model::Action]| crate::actions::walk(l, &mut |_| n += 1);
+        for p in &self.app.project.pages { count(&p.on_load); count(&p.on_dispose); p.root.walk(&mut |x| for f in &x.flows { count(&f.actions) }); }
+        for c in &self.app.project.components { count(&c.root.inspector.component_on_init); c.root.walk(&mut |x| for f in &x.flows { count(&f.actions) }); }
+        for b in &self.app.project.action_blocks { count(&b.actions); }
+        n
+    }
+
     fn state(&self) -> Value {
         let inspector_text_visible=|label:&str|self.output.as_ref().is_some_and(|output|
             output.shapes.iter().any(|shape|matches!(&shape.shape,egui::Shape::Text(text)
@@ -990,6 +1000,13 @@ impl Session {
                 .and_then(|text|crate::model::project_from_json(&text).ok())
                 .and_then(|project|file_path.as_ref().map(|path|crate::file_editor::configuration(&project).files.get(path).cloned().unwrap_or_default())),
             "project_toasts":self.app.toasts.iter().map(|(text,_)|text).collect::<Vec<_>>(),
+            // The project open: its name, the page it shows, its actions and the problems panel's errors (marketplace
+            // clones, crate::marketplace_bench).
+            "project_name":&self.app.project.name,
+            "project_page":match self.app.editing { crate::app::Editing::Page(id) => self.app.project.page(id).map(|p| p.name.clone()), _ => None },
+            "project_initial_page":self.app.project.page(self.app.project.initial_page).map(|p| p.name.clone()),
+            "project_actions":self.project_actions(),
+            "project_errors":self.app.issues().into_iter().filter(|(s,_,_)| *s == 2).map(|(_,m,_)| m).collect::<Vec<_>>(),
             "project_save_failed":self.app.toasts.last().is_some_and(|(text,_)|text.starts_with("Could not save project:")),
             "file_success_toasts":self.app.toasts.iter().filter(|(text,_)|text=="File settings updated").count(),
             "file_lock_confirmation":self.app.file_editor.lock_confirmation,

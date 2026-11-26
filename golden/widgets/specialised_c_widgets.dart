@@ -8,6 +8,7 @@ export 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart
 export 'package:barcode_widget/barcode_widget.dart';
 export 'package:lottie/lottie.dart' show Lottie, FrameRate;
 export 'package:rive/rive.dart' show RiveAnimation, RiveAnimationController, SimpleAnimation, OneShotAnimation;
+export '/auth/auth_stub.dart';
 import 'package:lottie/lottie.dart' show LottieComposition;
 
 

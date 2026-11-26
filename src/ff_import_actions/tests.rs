@@ -273,3 +273,29 @@ fn custom_authentication_logs_in_and_its_values_are_read() {
     let services = &files.iter().find(|f| f.path.ends_with("variable_sources.dart")).unwrap().text;
     assert!(services.contains("String authToken = '';") && services.contains("void signIn("), "{services}");
 }
+
+/// The marketplace templates' kinds (crate::marketplace_bench): a Dismiss Bottom Sheet with its result, a loop with a
+/// parallel step, an action left empty, the flow's own Dart, a Terminate with a value, and an update of an app state
+/// field the archive doesn't declare (declared with the type its update says).
+#[test]
+fn template_kinds_loops_and_undeclared_state_come_over() {
+    let chain = "rootAction:\n  key: s1\n  action:\n    key: a1\n  followUpAction:\n    key: s2\n    loopAction:\n      condition:\n        variable:\n          source: CONSTANTS\n          baseVariable:\n            constants:\n              value: 'TRUE'\n      action:\n        key: s3\n        parallelActions:\n          actions:\n            - key: s4\n              action:\n                key: a2\n            - key: s5\n              action:\n                key: a3\n    followUpAction:\n      key: s6\n      action:\n        key: a4\n      followUpAction:\n        key: s7\n        terminate: {}\ntrigger:\n  triggerType: ON_TAP\n";
+    let extra = trigger("Button_b1", "ON_TAP", chain, &[
+        ("a1", "bottomSheet:\n  isDismiss: true\n  hasResult: true\n  resultValue:\n    inputValue:\n      serializedValue: done\n"),
+        ("a2", "customCodeCall:\n  code: debugPrint('tick');\n"),
+        ("a3", "localStateUpdate:\n  updates:\n    - fieldIdentifier:\n        name: ticks\n      increment:\n        inputValue:\n          serializedValue: '1'\n"),
+        ("a4", "hapticFeedback:\n  type: FF_HAPTIC_FEEDBACK_MEDIUM\n"),
+    ]);
+    let (project, report) = import(&extra);
+    assert_eq!(report.actions_skipped, 0, "{:?}", report.action_notes);
+    let flow = &page(&project, "Home").root.children[0].flows[0];
+    let [Action::Do(dismiss), Action::Loop { body, .. }, Action::Do(haptic), Action::Terminate] = flow.actions.as_slice() else { panic!("{:#?}", flow.actions) };
+    assert_eq!((dismiss.kind.as_str(), dismiss.get("result")), ("dismiss_dialog", "done"));
+    assert_eq!((haptic.kind.as_str(), haptic.get("type")), ("haptic_feedback", "Medium"));
+    let [Action::Parallel { branches }] = body.as_slice() else { panic!("{body:#?}") };
+    let [code, update] = [&branches[0][0], &branches[1][0]].map(|a| match a { Action::Do(c) => c.clone(), other => panic!("{other:?}") });
+    assert_eq!((code.kind.as_str(), code.get("code")), ("custom_code_call", "debugPrint('tick');"));
+    // No kind of state: the app state's; `ticks` isn't declared, so it is, as the integer its increment says.
+    assert_eq!((update.kind.as_str(), update.get("variable")), ("update_app_state", "ticks"));
+    assert!(project.app_state.iter().any(|v| v.name == "ticks" && v.ty == VarType::Integer));
+}

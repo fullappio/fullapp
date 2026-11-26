@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 export 'dart:ui' show ImageFilter;
 export 'package:flip_card/flip_card.dart';
 export 'package:flip_card/flip_card_controller.dart';
+export '/auth/auth_stub.dart';
 
 
 class ApiResponse {

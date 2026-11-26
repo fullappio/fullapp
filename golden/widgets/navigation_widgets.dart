@@ -6,6 +6,7 @@ export 'dart:ui' show ImageFilter;
 export 'package:carousel_slider/carousel_slider.dart';
 export 'package:expandable/expandable.dart';
 export 'package:sticky_headers/sticky_headers.dart';
+export '/auth/auth_stub.dart';
 
 
 class ApiResponse {

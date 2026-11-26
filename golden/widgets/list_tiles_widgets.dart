@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 export 'dart:ui' show ImageFilter;
 export 'package:flutter_slidable/flutter_slidable.dart';
+export '/auth/auth_stub.dart';
 
 
 class ApiResponse {

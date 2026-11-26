@@ -176,8 +176,10 @@ pub fn issues(p: &crate::model::Project) -> Vec<String> {
         }
     }
     for row in customs(p) {
-        let name = if !row[1].trim().is_empty() { row[1].trim() } else { android_name(&row[2]) };
-        if !name.is_empty() && row[3].trim().is_empty() {
+        // The message is iOS's usage description: an Android-only permission has none to give.
+        if row[1].trim().is_empty() { continue; }
+        let name = row[1].trim();
+        if row[3].trim().is_empty() {
             v.push(format!("Permission message is missing for {name}. Tap to add a message."));
         }
     }
