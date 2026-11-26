@@ -1203,6 +1203,20 @@ fn random_dart(b: &Binding, project: &Project) -> String {
     }
 }
 
+thread_local! {
+    static OUTSIDE_BODY: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// While a page's App Bar, drawers or other slots are written (outside the builder of its body's query).
+pub struct OutsideBody;
+impl OutsideBody {
+    pub fn enter() -> Self { OUTSIDE_BODY.with(|c| c.set(c.get() + 1)); OutsideBody }
+    pub fn active() -> bool { OUTSIDE_BODY.with(|c| c.get() > 0) }
+}
+impl Drop for OutsideBody {
+    fn drop(&mut self) { OUTSIDE_BODY.with(|c| c.set(c.get().saturating_sub(1))); }
+}
+
 pub fn dart(b: &Binding, project: &Project) -> String {
     let names = &crate::codegen::Names::STANDARD;
     use VarType::*;
@@ -1214,6 +1228,8 @@ pub fn dart(b: &Binding, project: &Project) -> String {
         // The result of a widget's query (`query<id>`, declared by its builder): null for a widget that has none (an
         // imported value naming a query this build doesn't make), whose name no code declares.
         Source::BackendQuery => match b.page.and_then(|id| crate::app::find_node(project, id)) {
+            // A page's own query read from its App Bar or drawers (outside its body's builder): its last result.
+            Some(n) if n.inspector.backend.is_some() && OutsideBody::active() && project.pages.iter().any(|p| p.root.id == n.id) => format!("{}.lastResults['{}']", names.backend_query, n.id),
             Some(n) if n.inspector.backend.is_some() => format!("query{}", n.id),
             _ => "null".into(),
         },

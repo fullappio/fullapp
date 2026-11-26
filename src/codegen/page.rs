@@ -6,6 +6,8 @@ use super::*;
 /// A slot's widget (`Page::slots`) written by the page's Gen, as an argument's value.
 fn slot_code(g: &mut Gen, node: &Node) -> String {
     let start = g.out.len();
+    // Outside the body: the page's own query (its root's builder) isn't in scope there (crate::variable_sources::dart).
+    let _outside = crate::variable_sources::OutsideBody::enter();
     g.node(node, 5);
     g.out.split_off(start).trim().trim_end_matches(',').to_string()
 }

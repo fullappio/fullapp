@@ -27,6 +27,9 @@ void «clear_query_cache_named»(String id, {String? uniqueKey}) =>
   _queryCache.removeWhere((key, _) => key.contains(':$id:') && (uniqueKey == null || key.contains(uniqueKey)));
 
 class «backend_query» extends StatefulWidget {
+  /// The last result of each widget's query, by its id: read where its builder's value isn't in scope (a page's
+  /// query, on its Scaffold, read by an App Bar action).
+  static final Map<String, dynamic> lastResults = {};
   const «backend_query»({super.key, required this.requestKey, required this.stream, required this.builder,
     this.loading = const Center(child: CircularProgressIndicator()), this.empty,
     this.cache = false, this.overrideCache = false, this.hideIfEmpty = false,
@@ -68,6 +71,7 @@ class _«backend_query»State extends State<«backend_query»> {
       try {
         subscription = widget.stream(_limit).listen((data) {
           if (widget.cache) _queryCache[cacheKey] = data;
+          «backend_query».lastResults[widget.requestKey.split(':')[1]] = data;
           _loadingMore = false;
           if (data is List && widget.pageSize > 0) _hasMore = data.length >= _limit && (widget.maxItems <= 0 || data.length < widget.maxItems);
           sink.add(data);
