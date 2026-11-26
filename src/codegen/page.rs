@@ -293,7 +293,7 @@ fn component_file_written(project: &Project, c: &Component, rules: bool) -> Code
     let n = g.names;
     let class = n.component_class(&c.name);
     let text = format!(
-        "{support}import '/app_state.dart';\nimport '/custom_code/actions/index.dart' as actions;\nimport '/custom_code/functions/index.dart' as functions;\n{custom_widgets}\nimport '/actions/action_blocks.dart' as action_blocks;\nimport 'package:flutter/material.dart';\nimport 'package:flutter/services.dart';\n\nclass {class} extends StatefulWidget {{\n  const {class}({{super.key}});\n\n  @override\n  State<{class}> createState() => _{class}State();\n}}\n\nclass _{class}State extends State<{class}> {{\n  @override\n  Widget build(BuildContext context) {{\n    return\n{};\n  }}\n}}\n",
+        "{support}import '/app_state.dart';\nimport '/custom_code/actions/index.dart' as actions;\nimport '/custom_code/functions/index.dart' as functions;\n{custom_widgets}\nimport '/actions/action_blocks.dart' as action_blocks;\nimport 'package:flutter/material.dart';\nimport 'package:flutter/scheduler.dart';\nimport 'package:flutter/services.dart';\n\nclass {class} extends StatefulWidget {{\n  const {class}({{super.key}});\n\n  @override\n  State<{class}> createState() => _{class}State();\n}}\n\nclass _{class}State extends State<{class}> {{\n  @override\n  Widget build(BuildContext context) {{\n    return\n{};\n  }}\n}}\n",
         g.out.trim_end().trim_end_matches(','),
         custom_widgets = crate::widgets::custom_widget::IMPORT,
         support = n.support_imports(),
@@ -314,7 +314,22 @@ fn component_file_written(project: &Project, c: &Component, rules: bool) -> Code
     others.extend(project.components.iter().filter(|o| o.id != c.id && shown.contains(&o.id)).map(|o| crate::widgets::component_ref::import(n, o)));
     let text = text.replacen("import 'package:flutter/material.dart';\n", &format!("{before}{others}import 'package:flutter/material.dart';\n{after}"), 1);
     let marker = format!("class _{class}State extends State<{class}> {{\n");
-    let replacement = format!("{marker}{}  @override\n  void initState() {{ super.initState(); {}.addListener(_variableChanged); for (final node in _focus.values) {{ node.addListener(_variableChanged); }} }}\n", crate::variable_sources::widget_fields(&c.root, project), n.variable_services);
+    // On Initialization and On Dispose (the component's ON_INIT_STATE / ON_DISPOSE, crate::inspector): as a page's On
+    // Page Load (after the first frame) and On Dispose (started as it goes).
+    let on_init = if c.root.inspector.component_on_init.is_empty() { String::new() } else {
+        let mut lg = Gen { component: Some(c.id), ..Gen::new(project) };
+        lg.actions(3, &c.root.inspector.component_on_init);
+        format!(" SchedulerBinding.instance.addPostFrameCallback((_) async {{\n{}    }});", lg.out)
+    };
+    let mut fields = crate::variable_sources::widget_fields(&c.root, project);
+    if !c.root.inspector.component_on_dispose.is_empty() {
+        let mut dg = Gen { component: Some(c.id), ..Gen::new(project) };
+        dg.actions(3, &c.root.inspector.component_on_dispose);
+        let read = format!("final {} = context.read<{}>();", super::state_access::STATE_LOCAL, n.app_state);
+        let code = dg.out.replace(&read, &format!("final {} = {}.instance;", super::state_access::STATE_LOCAL, n.app_state));
+        fields = fields.replacen("    super.dispose();\n", &format!("    () async {{\n{code}    }}();\n    super.dispose();\n"), 1);
+    }
+    let replacement = format!("{marker}{fields}  @override\n  void initState() {{ super.initState(); {}.addListener(_variableChanged); for (final node in _focus.values) {{ node.addListener(_variableChanged); }}{on_init} }}\n", n.variable_services);
     let mut text = text.replace(&marker, &replacement);
     let parameters = &c.root.inspector.component_parameters;
     // "Required" parameters are required named arguments (their fields stay nullable).

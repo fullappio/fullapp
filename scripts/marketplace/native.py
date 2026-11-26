@@ -1,10 +1,14 @@
 """Prepare local covers and FullApp import archives from the decoded marketplace."""
+import argparse
+import os
 import json
+from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from PIL import Image, ImageOps
 from metadata import details
 from download import ROOT, media_path
+import logic
 
 
 def identifier(value, fallback):
@@ -41,6 +45,7 @@ def project_files(data, item, schema):
         data = {"name": item["name"], "widgetClasses": {key: data}, "pageKeys": pages}
     elif schema == "FFCustomCode":
         data = {"name": item["name"], "customCode": data}
+    added = logic.migrate(data)
     classes = data.get("widgetClasses", {})
     pages = data.get("pageKeys") or data.get("legacyPages") or []
     initial = data.get("initialPageKeyRef", {}).get("key")
@@ -99,15 +104,16 @@ def project_files(data, item, schema):
             if folder == "api-group":
                 for j, endpoint in enumerate(entry.get("endpoints", [])):
                     files[f"{base}/api-group-endpoint/id-{identifier(endpoint, j)}.yaml"] = endpoint
+    files.update(added)
     return {k: v for k, v in files.items() if v is not None}
 
 
-def build_native():
+def build_native(output=None):
     catalog = json.loads((ROOT / "catalog.json").read_text())
     sources = {s["id"]: s for s in json.loads((ROOT / "free-sources.json").read_text())}
     reports = json.loads((ROOT / "decode-report.json").read_text())
-    output = ROOT / "fullapp"
-    output.mkdir(exist_ok=True)
+    output = Path(output or os.environ.get("FULLAPP_MARKETPLACE_OUT") or ROOT / "fullapp")
+    output.mkdir(parents=True, exist_ok=True)
     entries = []
     for item in catalog["items"]:
         key = item["objectID"]
@@ -142,4 +148,6 @@ def build_native():
 
 
 if __name__ == "__main__":
-    build_native()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", help="Folder for the archives, covers and catalog.json (default: $FULLAPP_MARKETPLACE_OUT, else marketplace-local/fullapp)")
+    build_native(parser.parse_args().output)

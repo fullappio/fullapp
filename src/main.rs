@@ -103,6 +103,7 @@ mod marketplace;
 mod ff_import;
 mod ff_import_actions;
 mod ff_import_data;
+mod marketplace_bench;
 mod panel_dump;
 mod custom_classes;
 mod document_names;
@@ -352,6 +353,12 @@ fn main() -> eframe::Result<()> {
         Ok(request) => request,
         Err(error) => { eprintln!("{error}"); std::process::exit(2); }
     };
+    // --marketplace-bench <folder of zips>: every marketplace template imported as « Clone for Free » does, with its
+    // actions left out and the problems panel's errors (crate::marketplace_bench).
+    if args.iter().any(|a| a == "--marketplace-bench") {
+        if let Err(e) = marketplace_bench::run(&args) { eprintln!("{e}"); std::process::exit(2); }
+        return Ok(());
+    }
     // Exercise the same compiler and local server used by the native preview.
     if let Some(dir) = args.iter().position(|a| a == "--audit-browser").and_then(|i| args.get(i + 1)) {
         audit_browser::run(std::path::Path::new(dir)).expect("browser validation adapter failed");

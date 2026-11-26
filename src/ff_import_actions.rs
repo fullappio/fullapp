@@ -134,6 +134,8 @@ fn slot(chain: &Value) -> Option<Slot> {
 enum Target {
     PageLoad(u64),
     PageDispose(u64),
+    ComponentInit(u64),
+    ComponentDispose(u64),
     Widget(u64, Slot),
 }
 
@@ -164,7 +166,20 @@ struct Reader<'a> {
     trigger: String,
     /// Where the action being read is (for the notes).
     at: String,
+    /// The widget whose trigger is read (an Expand Image shows its image).
+    widget: Option<u64>,
+    /// The Validate Form actions read so far (each one's result has a name of its own).
+    forms: usize,
+    /// The names of the query caches, of the periodic actions (by their Start Periodic Action's key), of the
+    /// walkthroughs, and of the data structs' fields, by their keys.
+    query_caches: HashMap<String, String>,
+    periodic_names: HashMap<String, String>,
+    walkthroughs: HashMap<String, String>,
+    struct_fields: HashMap<String, String>,
 }
+
+mod backend;
+mod kinds;
 
 /// The actions of the archive put in the project: the widgets' flows, the pages' On Page Load and On Dispose, the
 /// callbacks given to custom widgets and component instances, and the actions of the action blocks (the blocks, the
@@ -191,6 +206,8 @@ pub fn import(project: &mut Project, files: &BTreeMap<String, String>, keys: &Ke
         match target {
             Target::PageLoad(id) => if let Some(p) = project.pages.iter_mut().find(|p| p.id == id) { p.on_load.extend(actions) },
             Target::PageDispose(id) => if let Some(p) = project.pages.iter_mut().find(|p| p.id == id) { p.on_dispose.extend(actions) },
+            Target::ComponentInit(id) => if let Some(c) = project.components.iter_mut().find(|c| c.id == id) { c.root.inspector.component_on_init.extend(actions) },
+            Target::ComponentDispose(id) => if let Some(c) = project.components.iter_mut().find(|c| c.id == id) { c.root.inspector.component_on_dispose.extend(actions) },
             Target::Widget(id, slot) => {
                 let Some(n) = node_mut(project, id) else { continue };
                 let trigger = match slot {
@@ -237,6 +254,7 @@ impl<'a> Reader<'a> {
             let Ok(v) = crate::yaml_edit::to_json(text) else { continue };
             let scope = path.rsplit('/').next().unwrap_or_default().trim_start_matches("id-").trim_end_matches(".yaml").to_string();
             if path.starts_with("custom-widgets/") { if let Some(name) = text_of(&v, "identifier.name") { widget_scopes.insert(name, scope.clone()); } }
+            let mut nested_names: Vec<(String, String)> = vec![];
             let names = parameter_names.entry(scope.clone()).or_default();
             let inputs = callback_inputs.entry(scope).or_default();
             let mut add = |p: &Value, fallback: &str| {
@@ -244,6 +262,10 @@ impl<'a> Reader<'a> {
                     let key = text_of(p, "identifier.key").unwrap_or_else(|| fallback.to_string());
                     if let Some(Value::Array(nested)) = p.pointer("/dataType/nestedParams") {
                         inputs.insert(key.clone(), nested.iter().filter_map(|n| text_of(n, "identifier.name")).collect());
+                        // An Execute Callback passes its arguments by their keys.
+                        for n in nested {
+                            if let (Some(k), Some(name)) = (text_of(n, "identifier.key"), text_of(n, "identifier.name")) { nested_names.push((k, name)); }
+                        }
                     }
                     names.insert(key, name);
                 }
@@ -256,12 +278,68 @@ impl<'a> Reader<'a> {
             for list in ["parameters", "arguments", "variables"] {
                 if let Some(Value::Array(params)) = v.get(list) { for p in params { add(p, "") } }
             }
+            for (k, name) in nested_names { names.entry(k).or_insert(name); }
         }
         let languages = yaml(files, "languages.yaml").and_then(|l| l.get("languages").and_then(Value::as_array).cloned()).unwrap_or_default()
             .iter().filter_map(|l| text_of(l, "language")).collect();
-        let mut reader = Reader { files, keys, project, parameter_names, callback_inputs, inputs: vec![], widget_scopes, languages, generators: HashMap::new(), blocks: vec![], outcome: Outcome::default(), trigger: String::new(), at: String::new() };
+        let mut reader = Reader { files, keys, project, parameter_names, callback_inputs, inputs: vec![], widget_scopes, languages, generators: HashMap::new(), blocks: vec![], outcome: Outcome::default(), trigger: String::new(), at: String::new(),
+            widget: None, forms: 0, query_caches: HashMap::new(), periodic_names: HashMap::new(), walkthroughs: HashMap::new(), struct_fields: HashMap::new() };
+        reader.names();
         reader.generators = reader.generated_lists();
         reader
+    }
+
+    /// The names the actions point at by key: query caches, periodic actions, walkthroughs, data struct fields.
+    fn names(&mut self) {
+        if let Some(Value::Array(managers)) = yaml(self.files, "app-query-cache.yaml").and_then(|v| v.get("databaseRequestManagers").cloned()) {
+            for m in managers {
+                if let (Some(k), Some(n)) = (text_of(&m, "identifier.key"), text_of(&m, "identifier.name")) { self.query_caches.insert(k, n); }
+            }
+        }
+        for (path, text) in self.files {
+            if path.starts_with("data-structs/") {
+                let Ok(v) = crate::yaml_edit::to_json(text) else { continue };
+                for f in v.get("fields").and_then(Value::as_array).cloned().unwrap_or_default() {
+                    if let (Some(k), Some(n)) = (text_of(&f, "identifier.key"), text_of(&f, "identifier.name")) { self.struct_fields.insert(k, n); }
+                }
+            } else if text.contains("startPeriodic") || text.contains("walkthroughIdentifier") || path.contains("walkthrough") {
+                let Ok(v) = crate::yaml_edit::to_json(text) else { continue };
+                let mut stack = vec![v];
+                while let Some(x) = stack.pop() {
+                    match x {
+                        Value::Object(o) => {
+                            if let Some(timer) = o.get("startPeriodic") {
+                                if let (Some(k), Some(n)) = (o.get("key").and_then(Value::as_str), text_of(timer, "periodicTimerName")) { self.periodic_names.insert(k.to_string(), n); }
+                            }
+                            if let (Some(k), Some(n)) = (o.get("identifier").and_then(|i| text_of(i, "key")), o.get("identifier").and_then(|i| text_of(i, "name"))) {
+                                if o.contains_key("steps") || path.contains("walkthrough") { self.walkthroughs.insert(k, n); }
+                            }
+                            stack.extend(o.into_iter().map(|(_, y)| y));
+                        }
+                        Value::Array(a) => stack.extend(a),
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+
+    /// The class of a custom class instance (`interfaceInstance`'s declared type), for a method call that doesn't
+    /// name it.
+    fn instance_class(&self, v: Option<&Value>) -> Option<String> {
+        let v = v?;
+        let mut stack = vec![v.clone()];
+        while let Some(x) = stack.pop() {
+            match x {
+                Value::Object(o) => {
+                    if let Some(n) = o.get("customInterfaceIdentifier").and_then(|i| text_of(i, "name")) { return Some(n); }
+                    stack.extend(o.into_iter().map(|(_, y)| y));
+                }
+                Value::Array(a) => stack.extend(a),
+                _ => {}
+            }
+        }
+        None
     }
 
     fn note(&mut self, what: String) {
@@ -357,6 +435,9 @@ impl<'a> Reader<'a> {
             let target = match (slot, owner) {
                 (Slot::PageLoad, Owner::Page(id)) if widget == owner_key => Target::PageLoad(id),
                 (Slot::PageDispose, Owner::Page(id)) if widget == owner_key => Target::PageDispose(id),
+                // A component's On Initialization and On Dispose are its root's.
+                (Slot::PageLoad, Owner::Component(id)) if widget == owner_key => Target::ComponentInit(id),
+                (Slot::PageDispose, Owner::Component(id)) if widget == owner_key => Target::ComponentDispose(id),
                 (slot @ (Slot::Flow(_) | Slot::Callback(_)), _) => match self.keys.widgets.get(&widget).filter(|id| crate::app::find_node(self.project, **id).is_some()) {
                     Some(id) => Target::Widget(*id, slot),
                     None => { self.left_out_chain(&chain, &folder, &format!("widget {widget} isn't in the imported tree")); continue }
@@ -364,8 +445,10 @@ impl<'a> Reader<'a> {
                 _ => { self.left_out_chain(&chain, &folder, "a page trigger on a widget"); continue }
             };
             self.inputs = inputs;
+            self.widget = self.keys.widgets.get(&widget).copied();
             let actions = self.chain(chain.get("rootAction"), Some(&folder), owner);
             self.inputs.clear();
+            self.widget = None;
             if !actions.is_empty() { out.push((target, actions)); }
         }
         out
@@ -502,7 +585,7 @@ impl<'a> Reader<'a> {
 
     /// One action of the archive as the project's action(s) (a state update with several fields gives one per field).
     fn action(&mut self, body: &Value, owner: Owner) -> Result<Vec<Action>, String> {
-        let kind = body.as_object().and_then(|o| o.keys().find(|k| !matches!(k.as_str(), "key" | "outputVariableName" | "disableAction" | "nonBlocking" | "actionName" | "shouldSetState")).cloned())
+        let kind = body.as_object().and_then(|o| o.keys().find(|k| !matches!(k.as_str(), "key" | "outputVariableName" | "disableAction" | "nonBlocking" | "actionName" | "shouldSetState" | "trigger" | "legacyHasBeenUpdated" | "legacyNonBlocking")).cloned())
             .ok_or("an action without a kind")?;
         let v = &body[kind.as_str()];
         let output = text_of(body, "outputVariableName").unwrap_or_default();
@@ -564,6 +647,21 @@ impl<'a> Reader<'a> {
                     }
                     c.output = if output.is_empty() { "confirmDialogResponse".into() } else { output.clone() };
                     c
+                } else if let Some(d) = v.get("customDialog") {
+                    // A component in a dialog, with the values given to its parameters.
+                    let mut c = call("custom_dialog")?;
+                    let component = text_of(d, "componentClassNodeKeyRef.key").or_else(|| text_of(d, "passedParameters.widgetClassNodeKeyRef.key"))
+                        .and_then(|k| self.keys.components.get(&k)).ok_or("its component isn't in the archive")?;
+                    c.params.insert("component".into(), component.to_string());
+                    if let Some(x) = flag(d, "barrierDismissible").or_else(|| flag(d, "isDismissible")) { c.params.insert("dismissible".into(), x.to_string()); }
+                    self.passed(&mut c, d, owner);
+                    c.output = output.clone();
+                    c
+                } else if let Some(d) = v.get("dismissDialog") {
+                    // Close the dialog (or the bottom sheet), with the value it gives back.
+                    let mut c = call("dismiss_dialog")?;
+                    if flag(d, "hasResult") == Some(true) { c.params.insert("result".into(), self.value(d.get("resultValue"), owner, None)); }
+                    c
                 } else {
                     let d = v.get("informationalDialog").or_else(|| v.get("informDialog")).ok_or("an alert dialog of another kind")?;
                     let mut c = call("informational_dialog")?;
@@ -618,6 +716,7 @@ impl<'a> Reader<'a> {
                 c.params.insert("filename".into(), self.value(v.get("filename"), owner, Some(VarType::String)));
                 c
             }
+            "database" if v.get("apiCall").is_none() => return self.database(v, owner, body, &output),
             "database" => {
                 let api = v.get("apiCall").ok_or("a database action other than an API call")?;
                 let mut c = call("api_call")?;
@@ -645,14 +744,28 @@ impl<'a> Reader<'a> {
                     if kind == "LOGIN" { c.params.insert("then".into(), String::new()); }
                     c
                 }
-                Some("LOGOUT") => call("logout")?,
-                other => return Err(format!("authentication action {} isn't one this build has", other.unwrap_or("?"))),
+                Some("LOGOUT") => {
+                    let mut c = call("logout")?;
+                    c.params.insert("then".into(), self.auth_page(v, "signInPageNodeKeyRef"));
+                    c
+                }
+                Some(kind) => self.auth(kind, v, owner)?,
+                None => return Err("an authentication action without its kind".into()),
             },
+            // `isDismiss`: « Dismiss Bottom Sheet » (it closes the sheet it is in, with the value it gives back).
+            "bottomSheet" if flag(v, "isDismiss") == Some(true) && text_of(v, "componentClassNodeKeyRef.key").is_none() => {
+                let mut c = call("dismiss_dialog")?;
+                if flag(v, "hasResult") == Some(true) { c.params.insert("result".into(), self.value(v.get("resultValue"), owner, None)); }
+                c
+            }
             "bottomSheet" => {
                 let mut c = call("bottom_sheet")?;
-                let component = text_of(v, "componentClassNodeKeyRef.key").and_then(|k| self.keys.components.get(&k)).ok_or("its component isn't in the archive")?;
+                let component = text_of(v, "componentClassNodeKeyRef.key").or_else(|| text_of(v, "passedParameters.widgetClassNodeKeyRef.key"))
+                    .and_then(|k| self.keys.components.get(&k)).ok_or("its component isn't in the archive")?;
                 c.params.insert("component".into(), component.to_string());
-                if let Some(d) = flag(v, "isDismiss") { c.params.insert("dismissible".into(), d.to_string()); }
+                if let Some(d) = flag(v, "isDismissible") { c.params.insert("dismissible".into(), d.to_string()); }
+                if let Some(h) = text_of(v, "dimensions.height.pixelsValue.inputValue") { c.params.insert("height".into(), h); }
+                c.output = output.clone();
                 for (key, field) in [("background", "backgroundColor"), ("barrier", "barrierColor")] {
                     if v.get(field).is_some_and(|x| x.as_object().is_some_and(|o| !o.is_empty())) { c.params.insert(key.into(), self.value(v.get(field), owner, Some(VarType::Color))); }
                 }
@@ -688,7 +801,10 @@ impl<'a> Reader<'a> {
                 c.params.insert("url".into(), self.value(v.get("url"), owner, Some(VarType::String)));
                 c
             }
-            other => return Err(format!("{other} isn't an action this build has")),
+            other => return match self.more(other, v, body, owner, &output) {
+                Some(result) => result,
+                None => Err(format!("{other} isn't an action this build has")),
+            },
         };
         if flag(body, "disableAction") == Some(true) { c.disabled = true; }
         Ok(vec![Action::Do(c)])
@@ -698,6 +814,8 @@ impl<'a> Reader<'a> {
     fn navigate(&mut self, v: &Value, owner: Owner) -> Result<ActionCall, String> {
         let call = |id: &str| crate::actions::def(id).map(crate::actions::new_call).ok_or_else(|| format!("{id} isn't in the catalogue"));
         if flag(v, "isNavigateBack") == Some(true) { return call("navigate_back"); }
+        // « Close Dialog » (a navigation without a page that closes what is open).
+        if flag(v, "closeDialog") == Some(true) && text_of(v, "pageNodeKeyRef.key").is_none() { return call("dismiss_dialog"); }
         let mut c = call("navigate_to")?;
         match (text_of(v, "pageNodeKeyRef.key").and_then(|k| self.keys.pages.get(&k)), text_of(v, "pageNodeKeyRef.dependencyProjectId")) {
             (Some(page), _) => { c.params.insert("page".into(), page.to_string()); }
@@ -775,6 +893,36 @@ impl<'a> Reader<'a> {
                 else if let Some(x) = u.get("insertAtIndex") { (StateOp::InsertAtIndex, x.get("value"), x.get("index")) }
                 else if let Some(x) = u.get("updateAtIndex").or_else(|| u.get("setAtIndex")) { (StateOp::SetAtIndex, x.get("value"), x.get("index")) }
                 else if u.get("clearList").is_some() { (StateOp::ClearList, None, None) }
+                else if let Some(x) = u.get("removeFromListAtIndex") { (StateOp::RemoveAtIndex, None, Some(x)) }
+                // A field of a data struct changed, or an item of a list (its value, or fields of it): the new value as
+                // an expression over the current one.
+                else if let Some(x) = u.get("dataStructUpdate") {
+                    let base = self.state_dart(u, v, owner);
+                    let value = base.and_then(|(code, args)| self.struct_update(code, args, x, owner));
+                    match value { Some(value) => { c.params.insert("op".into(), StateOp::Set.label().into()); c.params.insert("value".into(), value); fields.push(c.params.into_iter().filter(|(k, _)| matches!(k.as_str(), "variable" | "op" | "value" | "index")).collect()); continue; }
+                        None => return Err("a data struct's update that couldn't be read".into()) }
+                }
+                else if let Some(x) = u.get("updateItemAtIndex") {
+                    let index = self.value(x.get("index"), owner, Some(VarType::Integer));
+                    let update = x.get("update").cloned().unwrap_or(Value::Null);
+                    let value = if let Some(d) = update.get("dataStructUpdate") {
+                        let mut args = BTreeMap::new();
+                        let item = self.state_dart(u, v, owner).and_then(|(list, a)| {
+                            args = a;
+                            let i = self.dart(x.get("index")?, owner, &mut args, &mut vec![])?;
+                            Some(format!("(({list}) as List)[(num.tryParse(({i}).toString()) ?? 0).toInt()]"))
+                        });
+                        item.and_then(|code| self.struct_update(code, args, d, owner))
+                    } else {
+                        Some(self.value(update.get("setValue").or(Some(&update)), owner, None))
+                    };
+                    let Some(value) = value else { return Err("an update of a list item that couldn't be read".into()) };
+                    c.params.insert("op".into(), StateOp::SetAtIndex.label().into());
+                    c.params.insert("value".into(), value);
+                    c.params.insert("index".into(), index);
+                    fields.push(c.params.into_iter().filter(|(k, _)| matches!(k.as_str(), "variable" | "op" | "value" | "index")).collect());
+                    continue;
+                }
                 else { return Err(format!("a state update of another kind ({})", u.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>().join(", ")).unwrap_or_default())) };
             c.params.insert("op".into(), op.label().into());
             if let Some(x) = value { c.params.insert("value".into(), self.value(Some(x), owner, None)); }
@@ -788,6 +936,51 @@ impl<'a> Reader<'a> {
         if !more.is_empty() { c.params.insert("more".into(), serde_json::to_string(&more).unwrap_or_default()); }
         if flag(body, "disableAction") == Some(true) { c.disabled = true; }
         Ok(vec![Action::Do(c)])
+    }
+
+    /// The state variable an update changes, as Dart (with the variables it reads), to build its new value from.
+    fn state_dart(&mut self, u: &Value, update: &Value, owner: Owner) -> Option<(String, BTreeMap<String, Input>)> {
+        let var = serde_json::json!({ "source": "LOCAL_STATE", "baseVariable": { "localState": { "fieldIdentifier": u.get("fieldIdentifier").cloned().unwrap_or(Value::Null),
+            "stateVariableType": text_of(update, "stateVariableType").unwrap_or_else(|| "WIDGET_CLASS_STATE".into()) } } });
+        let mut args = BTreeMap::new();
+        let code = self.dart(&var, owner, &mut args, &mut vec![])?;
+        Some((code, args))
+    }
+
+    /// A data struct with some of its fields changed (`dataStructUpdate.fieldUpdates`), as a code expression over
+    /// `base` (the struct before).
+    fn struct_update(&mut self, base: String, mut args: BTreeMap<String, Input>, update: &Value, owner: Owner) -> Option<String> {
+        let mut body = String::new();
+        for f in update.get("fieldUpdates").and_then(Value::as_array).cloned().unwrap_or_default() {
+            let key = text_of(&f, "fieldIdentifier.key").unwrap_or_default();
+            let name = self.struct_fields.get(&key).cloned().or_else(|| text_of(&f, "fieldIdentifier.name"))?;
+            let field = format!("s.{}", crate::codegen::camel(&name));
+            let operand = |this: &mut Self, x: &Value, args: &mut BTreeMap<String, Input>| this.dart(x, owner, args, &mut vec![]);
+            let statement = if let Some(x) = f.get("setValue") { format!("{field} = {};", operand(self, x, &mut args)?) }
+                else if f.get("clearValue").is_some() { format!("{field} = null;") }
+                else if let Some(x) = f.get("increment") { format!("{field} = ({field} ?? 0) + {};", operand(self, x, &mut args)?) }
+                else if let Some(x) = f.get("decrement") { format!("{field} = ({field} ?? 0) - {};", operand(self, x, &mut args)?) }
+                else if f.get("toggle").is_some() { format!("{field} = !({field} ?? false);") }
+                else if let Some(x) = f.get("addToList") { format!("{field} = [...({field} ?? const []), {}];", operand(self, x, &mut args)?) }
+                else if let Some(x) = f.get("removeFromList") { format!("{field} = List.of({field} ?? const [])..remove({});", operand(self, x, &mut args)?) }
+                else if f.get("clearList").is_some() { format!("{field} = [];") }
+                else { return None };
+            body.push_str(&statement);
+            body.push(' ');
+        }
+        Some(self.expression(format!("(() {{ final dynamic s = {base}; {body}return s; }})()"), args, None))
+    }
+
+    /// A named JSON path of an API call (`jsonPathDefinitions`), by its key.
+    fn json_path(&self, key: &str) -> Option<String> {
+        for (path, text) in self.files.iter().filter(|(p, _)| p.contains("api-") && p.ends_with(".yaml")) {
+            if !text.contains(key) { continue }
+            let Some(v) = yaml(self.files, path) else { continue };
+            for d in v.get("jsonPathDefinitions").and_then(Value::as_array).cloned().unwrap_or_default() {
+                if text_of(&d, "identifier.key").as_deref() == Some(key) { return text_of(&d, "jsonPath.jsonPath").or_else(|| text_of(&d, "jsonPath")); }
+            }
+        }
+        None
     }
 
     /// An API endpoint's name by its key.
@@ -1032,6 +1225,116 @@ impl<'a> Reader<'a> {
                 }
             }
             "FUNCTION_CALL" => self.function(var.get("functionCall")?, owner, args, lambdas)?,
+            // The signed-in user of Firebase or Supabase authentication (the export's auth_util).
+            "FIREBASE_AUTH_USER" | "SUPABASE_AUTH_USER" => {
+                let firebase = source == "FIREBASE_AUTH_USER";
+                let user = if firebase { "FirebaseAuth.instance.currentUser" } else { "Supabase.instance.client.auth.currentUser" };
+                match text_of(var, "baseVariable.auth.property").as_deref() {
+                    Some("USER_ID") | Some("UID") => "currentUserUid".into(),
+                    Some("EMAIL") => "currentUserEmail".into(),
+                    Some("USER_REFERENCE") => "currentUserReference".into(),
+                    Some("DISPLAY_NAME") if firebase => format!("({user}?.displayName ?? '')"),
+                    Some("PHOTO_URL") if firebase => format!("({user}?.photoURL ?? '')"),
+                    Some("PHONE_NUMBER") => format!("({user}?.{} ?? '')", if firebase { "phoneNumber" } else { "phone" }),
+                    Some("EMAIL_VERIFIED") if firebase => format!("({user}?.emailVerified ?? false)"),
+                    Some("JWT_TOKEN") if !firebase => "(Supabase.instance.client.auth.currentSession?.accessToken ?? '')".into(),
+                    // A field of the users collection's document: the signed-in user's own (FlutterFlow keeps its email,
+                    // name, photo and phone as the user's).
+                    Some("USERS_DATA_FIELD") | Some("USER_DATA_FIELD") => match text_of(var, "baseVariable.auth.usersDataField.name").as_deref() {
+                        Some("email") => "currentUserEmail".into(),
+                        Some("uid") => "currentUserUid".into(),
+                        Some("display_name") if firebase => format!("({user}?.displayName ?? '')"),
+                        Some("photo_url") if firebase => format!("({user}?.photoURL ?? '')"),
+                        Some("phone_number") if firebase => format!("({user}?.phoneNumber ?? '')"),
+                        // Another field of the users document: read only by a query of that document.
+                        _ => return None,
+                    },
+                    _ => return None,
+                }
+            }
+            // An element of one of the project's enums.
+            "ENUMS" => format!("{}.{}", crate::codegen::pascal(&text_of(var, "baseVariable.enumVariable.enumIdentifier.name")?), text_of(var, "baseVariable.enumVariable.enumElementIdentifier.name")?),
+            // What a widget's backend query gave (its document or documents, its API response, its rows).
+            "FIRESTORE_REQUEST" | "API_CALL" | "POSTGRES_QUERY" | "SQLITE_QUERY" => {
+                let key = text_of(var, "nodeKeyRef.key")?;
+                // The item of a list it generates, in that list.
+                if ops.first().is_some_and(|o| o.get("itemAtCurrentIndex").is_some()) {
+                    ops.remove(0);
+                    match self.generators.get(&key).cloned() { Some((item, _)) => ident(&item), None => {
+                        let mut b = Binding::new(Source::BackendQuery, "query");
+                        b.page = self.keys.widgets.get(&key).copied();
+                        let list = self.argument(b, "query", args);
+                        format!("({list} as dynamic)")
+                    } }
+                } else {
+                    let id = *self.keys.widgets.get(&key)?;
+                    let mut b = Binding::new(Source::BackendQuery, "query");
+                    b.page = Some(id);
+                    self.argument(b, "query", args)
+                }
+            }
+            // A data struct made from values given to its fields.
+            "DATA_STRUCTS" => {
+                let d = var.pointer("/baseVariable/createDataStruct")?;
+                let name = text_of(d, "dataStructIdentifier.name")?;
+                let mut fields = vec![];
+                for f in d.get("fields").and_then(Value::as_array).cloned().unwrap_or_default() {
+                    let key = text_of(&f, "fieldIdentifier.key").unwrap_or_default();
+                    let field = self.struct_fields.get(&key).cloned().or_else(|| text_of(&f, "fieldIdentifier.name"))?;
+                    let value = self.dart(f.get("value")?, owner, args, lambdas)?;
+                    fields.push(format!("{}: {value}", crate::codegen::camel(&field)));
+                }
+                format!("{}Struct({})", crate::codegen::pascal(&name), fields.join(", "))
+            }
+            // A parameter of the action block being read.
+            "ACTION_COMPONENT_PARAMETER" => ident(&text_of(var, "baseVariable.actionComponentParameter.paramIdentifier.name")?),
+            // Random data (FlutterFlow's « Random Data » and « Sample Data »).
+            "RANDOM_DATA" | "SAMPLE_DATA" => {
+                let r = var.pointer("/baseVariable/randomData")?;
+                let input = |x: Option<&Value>, d: &str| Input::literal(VarType::Double, x.and_then(|x| text_of(x, "inputValue.serializedValue")).unwrap_or_else(|| d.to_string()));
+                let mut b = if let Some(i) = r.get("integer") {
+                    let mut b = Binding::new(Source::Random, "Random Integer");
+                    b.args.insert("min".into(), input(i.get("min"), "0"));
+                    b.args.insert("max".into(), input(i.get("max"), "10"));
+                    b
+                } else if let Some(i) = r.get("double").or_else(|| r.get("doubleValue")) {
+                    let mut b = Binding::new(Source::Random, "Random Double");
+                    b.args.insert("min".into(), input(i.get("min"), "0"));
+                    b.args.insert("max".into(), input(i.get("max"), "1"));
+                    b
+                } else if r.get("color").is_some() {
+                    Binding::new(Source::Random, "Random Color")
+                } else if let Some(i) = r.get("image") {
+                    let mut b = Binding::new(Source::Random, "Random Image");
+                    b.args.insert("width".into(), Input::literal(VarType::Integer, text_of(i, "width").unwrap_or_else(|| "100".into())));
+                    b.args.insert("height".into(), Input::literal(VarType::Integer, text_of(i, "height").unwrap_or_else(|| "100".into())));
+                    b
+                } else if r.get("dateTime").is_some() || r.get("date").is_some() {
+                    Binding::new(Source::Random, "Random Date")
+                } else if r.get("name").is_some() {
+                    Binding::new(Source::Random, "Random Name")
+                } else {
+                    let mut b = Binding::new(Source::Random, "Random String");
+                    for (k, d) in [("min_length", "minLength"), ("max_length", "maxLength")] { b.args.insert(k.into(), input(r.get(d), "8")); }
+                    for k in ["lowercase", "uppercase", "digits"] { b.args.insert(k.into(), Input::literal(VarType::Boolean, "true")); }
+                    b
+                };
+                b.ty = Some(VarType::Json);
+                self.argument(b, "random", args)
+            }
+            // Whether a text field has the focus.
+            "WIDGET_FOCUS_STATE" => {
+                let id = *self.keys.widgets.get(&text_of(var, "nodeKeyRef.key")?)?;
+                let mut b = Binding::new(Source::WidgetFocus, id.to_string());
+                b.ty = Some(VarType::Boolean);
+                self.argument(b, "focused", args)
+            }
+            // Dart written in the project (a custom code expression).
+            "CUSTOM_CODE_EXPRESSION" => format!("({})", text_of(var, "baseVariable.customCodeExpression.code")?),
+            // The results of the flow's Simple Search, Algolia search, uploaded file.
+            "SIMPLE_SEARCH" => "searchResults".into(),
+            "ALGOLIA_SEARCH" => "algoliaResults".into(),
+            "UPLOADED_MEDIA" => "uploadedFileUrl".into(),
             "CREATE_JSON_MAP" => {
                 let entries = var.pointer("/baseVariable/createJsonMap/entries").and_then(Value::as_array).cloned().unwrap_or_default();
                 let mut parts = vec![];
@@ -1048,8 +1351,51 @@ impl<'a> Reader<'a> {
         let inner = format!("e{}", lambdas.len() + 1);
         for op in ops.drain(..) {
             let field = |base: &str, name: &str| format!("({base} as dynamic)?[{}]", quote(name));
-            code = if let Some(name) = text_of(&op, "accessDataStructField.fieldIdentifier.name") {
+            let struct_field = |this: &Self, o: &Value, path: &str| text_of(o, &format!("{path}.fieldIdentifier.key")).and_then(|k| this.struct_fields.get(&k).cloned())
+                .or_else(|| text_of(o, &format!("{path}.fieldIdentifier.name")));
+            code = if let Some(name) = struct_field(self, &op, "accessDataStructField") {
                 field(&code, &name)
+            } else if let Some(d) = op.get("accessDocumentField") {
+                // A document's field, or its reference.
+                match text_of(d, "documentProperty").as_deref() {
+                    Some("REFERENCE") => format!("({code} as dynamic).reference"),
+                    _ => field(&code, &text_of(d, "fieldIdentifier.name")?),
+                }
+            } else if let Some(name) = text_of(&op, "accessPostgresRowField.fieldIdentifier.name").or_else(|| text_of(&op, "accessCustomInterfaceField.fieldIdentifier.name")) {
+                if op.get("accessCustomInterfaceField").is_some() { format!("({code} as dynamic).{name}") } else { field(&code, &name) }
+            } else if op.get("documentReferenceId").is_some() {
+                format!("(({code} as dynamic)?.id ?? '')")
+            } else if op.get("negate").is_some() {
+                format!("!{}", truthy(&code))
+            } else if op.get("listHasValueOperation").is_some() {
+                format!("((({code}) as List? ?? const []).isNotEmpty)")
+            } else if let Some(t) = op.get("listTakeOperation") {
+                let n = self.dart(t.get("count")?, owner, args, lambdas)?;
+                format!("(({code}) as List? ?? const []).take((num.tryParse(({n}).toString()) ?? 0).toInt()).toList()")
+            } else if let Some(m) = op.get("listMapOperation") {
+                lambdas.push(inner.clone());
+                let x = self.dart(m.get("listMapVariable")?, owner, args, lambdas);
+                lambdas.pop();
+                format!("(({code}) as List? ?? const []).map(({inner}) => {}).toList()", x?)
+            } else if let Some(j) = op.get("jsonToDataStruct") {
+                let name = crate::codegen::pascal(&text_of(j, "dataStructIdentifier.name")?);
+                if flag(j, "isList") == Some(true) { format!("(({code}) as List? ?? const []).map((e) => {name}Struct.fromMap(e as Map<String, dynamic>)).toList()") }
+                else { format!("{name}Struct.fromMap(({code}) as Map<String, dynamic>)") }
+            } else if op.get("dataStructToJson").is_some() {
+                format!("(({code}) as dynamic)?.toMap()")
+            } else if let Some(f) = op.get("dateTimeFormat") {
+                let format = text_of(f, "format").unwrap_or_else(|| "yMMMd".into());
+                format!("{}({code} as DateTime?, {})", crate::codegen::Names::STANDARD.format_date, quote(&format))
+            } else if op.get("numberFormat").is_some() {
+                format!("({code}).toString()")
+            } else if let Some(c) = op.get("checkHasField") {
+                let name = text_of(c, "fieldIdentifier.name")?;
+                format!("((({code}) as dynamic)?[{}] != null)", quote(&name))
+            } else if op.get("itemAtCurrentIndex").is_some() {
+                code
+            } else if let Some(p) = op.get("predefinedJsonPathOperation") {
+                let path = text_of(p, "definedPathIdentifier.key").and_then(|k| self.json_path(&k)).or_else(|| text_of(p, "definedPathIdentifier.name").map(|n| format!("$.{n}")))?;
+                format!("{}({code}, {})", crate::codegen::Names::STANDARD.json_field, quote(&path))
             } else if let Some(path) = text_of(&op, "jsonPathOperation.jsonPath") {
                 format!("{}({code}, {})", crate::codegen::Names::STANDARD.json_field, quote(&path))
             } else if let Some(f) = op.get("apiResponseField") {

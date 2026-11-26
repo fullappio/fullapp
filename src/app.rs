@@ -447,6 +447,18 @@ pub fn find_node(p: &Project, id: u64) -> Option<&Node> {
     p.pages.iter().find_map(|pg| pg.root.find(id)).or_else(|| p.components.iter().find_map(|c| c.root.find(id)))
 }
 
+/// What opening a project does to it before it is shown (`FlowApp::open_project`): older shapes brought up to date.
+/// The marketplace bench (crate::marketplace_bench) checks a cloned template after the same steps.
+pub fn prepare_opened(p: &mut Project) {
+    crate::extra::upgrade_rich_text_spans(p);
+    crate::extra::upgrade_tab_bars(p);
+    crate::extra::upgrade_data_tables(p);
+    crate::extra::upgrade_slidable_tiles(p);
+    crate::extra::sync_child_slots(p);
+    // Settings › Gemini isn't a page of the original 7.2.44: its keys become Dev Environments values.
+    crate::integrations::upgrade(p);
+}
+
 impl FlowApp {
     /// The device the canvas shows: the menu's choice, or a custom size.
     pub fn current_device(&self) -> crate::screen::Device {
@@ -897,13 +909,7 @@ impl FlowApp {
         self.dart_preview.stop();
         bump_ids(&p);
         let mut p = p;
-        crate::extra::upgrade_rich_text_spans(&mut p);
-        crate::extra::upgrade_tab_bars(&mut p);
-        crate::extra::upgrade_data_tables(&mut p);
-        crate::extra::upgrade_slidable_tiles(&mut p);
-        crate::extra::sync_child_slots(&mut p);
-        // Settings › Gemini isn't a page of the original 7.2.44: its keys become Dev Environments values.
-        crate::integrations::upgrade(&mut p);
+        prepare_opened(&mut p);
         // The custom code rewritten with the standard names (an older project, an import): said once, undoable.
         let rewritten = std::mem::take(&mut p.code_rewrites);
         let first = p.page(p.initial_page).map(|x| x.id).or(p.pages.first().map(|x| x.id)).unwrap_or(0);

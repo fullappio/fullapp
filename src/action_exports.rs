@@ -22,16 +22,16 @@ fn on(p: &Project, key: &str) -> bool {
 
 /// The kinds of this module.
 pub const KINDS: &[&str] = &[
-    "create_document", "update_document", "delete_document", "insert_row", "update_row", "delete_row", "query_rows", "sqlite_query",
+    "create_document", "update_document", "delete_document", "read_document", "query_collection", "insert_row", "update_row", "delete_row", "query_rows", "sqlite_query",
     "refresh_database_request", "algolia_search", "simple_search", "login", "logout", "create_account", "reset_password", "phone_sign_in",
-    "verify_sms_code", "update_email", "update_password", "delete_user", "expand_image", "map_launcher", "tab_bar", "clear_text_fields",
+    "verify_sms_code", "update_email", "update_password", "delete_user", "send_email_verification", "expand_image", "map_launcher", "tab_bar", "clear_text_fields",
     "set_form_field", "reset_form_fields", "multiselect", "color_picker", "walkthrough", "google_map", "update_text_scaling",
     "update_app_badge_count", "download_file", "firebase_analytics", "upload_save_media", "clear_uploaded_data", "start_audio_recording",
     "stop_audio_recording", "trigger_push_notification", "onesignal", "stripe_payment", "braintree", "razorpay", "revenuecat", "admob",
     "gemini", "ai_agent", "image_gen", "video_gen", "text_to_speech", "speech_to_text",
 ];
 
-const AUTH: &[&str] = &["login", "logout", "create_account", "reset_password", "phone_sign_in", "verify_sms_code", "update_email", "update_password", "delete_user"];
+const AUTH: &[&str] = &["login", "logout", "create_account", "reset_password", "phone_sign_in", "verify_sms_code", "update_email", "update_password", "delete_user", "send_email_verification"];
 
 /// The text form fields (cleared and set through their key and the page's `_values`).
 const TEXT_FIELDS: &[Kind] = &[Kind::TextField, Kind::PinCode];
@@ -111,7 +111,21 @@ pub fn table<'a>(p: &'a Project, name: &str) -> Option<&'a DataType> {
 
 /// A filter "column op value" (=, !=, <, <=, >, >=) as the original's matching-rows function.
 fn filter_dart(filter: &str, t: &DataType, p: &Project) -> Option<String> {
+    // Several filters, one per line: each one in turn (`eqOrNull(…).eqOrNull(…)`).
+    let lines: Vec<&str> = filter.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    if lines.len() > 1 {
+        return lines.iter().map(|l| filter_dart(l, t, p)).collect::<Option<Vec<_>>>().map(|parts| parts.join("."));
+    }
     let f = filter.trim();
+    // « column op value » with spaces around the operator: the value may hold operators of its own (an expression).
+    let ops = [("!=", "neqOrNull"), (">=", "gteOrNull"), ("<=", "lteOrNull"), ("==", "eqOrNull"), ("=", "eqOrNull"), (">", "gtOrNull"), ("<", "ltOrNull")];
+    let mut words = f.splitn(3, ' ');
+    if let (Some(col), Some(op), Some(value)) = (words.next(), words.next(), words.next()) {
+        if let Some((_, method)) = ops.iter().find(|(o, _)| *o == op) {
+            let field = t.fields.iter().find(|x| x.name == col)?;
+            return Some(format!("{method}({}, {})", dart_str(col), field_value(value, field.ty, false, p)));
+        }
+    }
     for (op, method) in [("!=", "neqOrNull"), (">=", "gteOrNull"), ("<=", "lteOrNull"), ("==", "eqOrNull"), ("=", "eqOrNull"), (">", "gtOrNull"), ("<", "ltOrNull")] {
         if let Some((col, value)) = f.split_once(op) {
             let col = col.trim();

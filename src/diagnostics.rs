@@ -189,6 +189,8 @@ fn generation_failures(p: &Project) -> Vec<Diagnostic> {
         pg.root.walk(&mut |n| for f in &n.flows { check(&f.actions, pg.id, n.id, &n.display_name()) });
     }
     for c in &p.components {
+        check(&c.root.inspector.component_on_init, c.id, 0, &c.name);
+        check(&c.root.inspector.component_on_dispose, c.id, 0, &c.name);
         c.root.walk(&mut |n| for f in &n.flows { check(&f.actions, c.id, n.id, &n.display_name()) });
     }
     v

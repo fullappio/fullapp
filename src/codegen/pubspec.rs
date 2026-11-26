@@ -169,6 +169,9 @@ pub(super) fn usage(project: &Project) -> (std::collections::HashSet<Kind>, std:
     }
     for c in &project.components {
         c.root.walk(&mut |n| visit_node(n, &mut kinds, &mut acts));
+        for list in [&c.root.inspector.component_on_init, &c.root.inspector.component_on_dispose] {
+            crate::actions::walk(list, &mut |a| if let Action::Do(c) = a { acts.insert(c.kind.clone()); });
+        }
     }
     (kinds, acts)
 }

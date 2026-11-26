@@ -343,6 +343,10 @@ pub const CATALOG: &[ActionDef] = &[
     a("create_document", "Create Document", "Backend/Database", "🗋", &[p("collection", "Collection", P::Text, "items"), p("fields", "Fields (name: value)", P::Multiline, "name: ")], Some("createdDocument")),
     a("update_document", "Update Document", "Backend/Database", "🗋", &[p("document", "Document reference", P::Text, ""), p("fields", "Fields (name: value)", P::Multiline, ""), p("collection", "Collection (typed fields)", P::Text, "")], None),
     a("delete_document", "Delete Document", "Backend/Database", "🗑", &[p("document", "Document reference", P::Text, "")], None),
+    // FlutterFlow's Read Document and Query Collection (Firestore): a document from its reference, the documents of a
+    // collection matching filters (« field = value », one per line).
+    a("read_document", "Read Document", "Backend/Database", "🗋", &[p("document", "Document reference", P::Text, ""), p("collection", "Collection", P::Text, "")], Some("readDocument")),
+    a("query_collection", "Query Collection", "Backend/Database", "🔍", &[p("collection", "Collection", P::Text, "items"), p("filter", "Filters (field = value, one per line)", P::Multiline, ""), p("limit", "Limit (0 = all)", P::Number, "0"), p("single", "Single document", P::Bool, "false")], Some("queryResult")),
     a("insert_row", "Insert Row", "Backend/Database", "▤", &[p("table", "Table", P::Text, "items"), p("fields", "Fields (name: value)", P::Multiline, "")], Some("insertedRow")),
     a("update_row", "Update Row", "Backend/Database", "▤", &[p("table", "Table", P::Text, "items"), p("filter", "Matching rows (filter)", P::Text, "id = 1"), p("fields", "Fields (name: value)", P::Multiline, "")], None),
     a("delete_row", "Delete Row", "Backend/Database", "▤", &[p("table", "Table", P::Text, "items"), p("filter", "Matching rows (filter)", P::Text, "id = 1")], None),
@@ -377,6 +381,7 @@ pub const CATALOG: &[ActionDef] = &[
     a("update_email", "Update Email", "Authentication", "✉", &[p("email", "New email", P::Text, "")], None),
     a("update_password", "Update Password", "Authentication", "🔑", &[p("password", "New password", P::Text, "")], None),
     a("delete_user", "Delete User", "Authentication", "🗑", &[], None),
+    a("send_email_verification", "Send Email Verification", "Authentication", "✉", &[], None),
     // Navigation
     a("navigate_to", "Navigate To", "Navigation", "➡", &[p("page", "Page", P::Page, ""), p("allow_back", "Allow navigation back", P::Bool, "true"), p("transition", "Transition", P::Choice(TRANSITIONS), "Fade"), p("duration", "Duration (ms)", P::Number, "300"), p("replace", "Replace route", P::Bool, "false")], None),
     a("navigate_back", "Navigate Back", "Navigation", "⬅", &[], None),
@@ -1537,14 +1542,24 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
                 let colour = |key: &str| (!c.get(key).trim().is_empty()).then(|| crate::custom::value_dart(c.get(key), &crate::custom::Parameter { name: key.into(), ty: "Color".into(), is_list: false, nullable: false }, project));
                 let colours: String = [("backgroundColor", colour("background")), ("barrierColor", colour("barrier"))].into_iter()
                     .filter_map(|(k, v)| v.map(|v| format!("{k}: {v}, "))).collect();
-                vec![format!("await showModalBottomSheet(isScrollControlled: true, {colours}isDismissible: {}, enableDrag: {}, context: context, builder: (context) => Padding(padding: MediaQuery.viewInsetsOf(context), child: {n}({args})));", c.get("dismissible") != "false", c.get("dismissible") != "false")]
+                // The value its Dismiss gives back, when the flow reads it (the action's output).
+                let result = if c.output.trim().is_empty() { String::new() } else { format!("final {out} = ") };
+                vec![format!("{result}await showModalBottomSheet(isScrollControlled: true, {colours}isDismissible: {}, enableDrag: {}, context: context, builder: (context) => Padding(padding: MediaQuery.viewInsetsOf(context), child: {n}({args})));", c.get("dismissible") != "false", c.get("dismissible") != "false")]
             }
             None => vec!["// Bottom Sheet: no component selected".into()],
         },
         "custom_dialog" => match comp("component") {
-            Some(n) => vec![format!("await showDialog(barrierDismissible: {}, context: context, builder: (dialogContext) => Dialog(child: {n}()));", c.get("dismissible") != "false")],
+            Some(n) => {
+                // The values given to the component's parameters, and the value its Dismiss gives back.
+                let params = project.component(c.get("component").parse().unwrap_or(0)).map(|x| x.root.inspector.component_parameters.clone()).unwrap_or_default();
+                let args = passed_arguments(c, &params, project, false).join(", ");
+                let result = if c.output.trim().is_empty() { String::new() } else { format!("final {out} = ") };
+                vec![format!("{result}await showDialog(barrierDismissible: {}, context: context, builder: (dialogContext) => Dialog(child: {n}({args})));", c.get("dismissible") != "false")]
+            }
             None => vec!["// Custom Dialog: no component selected".into()],
         },
+        // Close the dialog or bottom sheet, with the value it gives back (FlutterFlow's « Dismiss » with a result).
+        "dismiss_dialog" if !c.get("result").trim().is_empty() => vec![format!("Navigator.pop(context, {});", crate::custom::value_dart(c.get("result").trim(), &crate::custom::Parameter { name: "result".into(), ty: "dynamic".into(), is_list: false, nullable: true }, project))],
         "dismiss_dialog" => vec!["Navigator.pop(context);".into()],
         "hide_snack_bar" => vec!["ScaffoldMessenger.of(context).hideCurrentSnackBar();".into()],
         "open_drawer" => vec![if c.get("drawer") == "End Drawer" { "scaffoldKey.currentState!.openEndDrawer();".into() } else { "scaffoldKey.currentState!.openDrawer();".into() }],

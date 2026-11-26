@@ -31,6 +31,21 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
                 v.push(format!("{label} action data must contain at least one field."));
             }
         }
+        "read_document" => {
+            needs_firebase(&mut v);
+            if empty("document") {
+                v.push("Document reference in Read Document action is not properly set.".into());
+            }
+        }
+        "query_collection" => {
+            needs_firebase(&mut v);
+            match collection(p, c.get("collection")) {
+                None => v.push(format!("Non-existent Collection specified in {label} action for {{owner}}.")),
+                Some(col) => if query_filters(c.get("filter")).iter().any(|(f, _, _)| !col.fields.iter().any(|x| x.name == *f)) {
+                    v.push(format!("{label} for {} filters on a non-existent field.", col.name));
+                },
+            }
+        }
         "delete_document" => {
             needs_firebase(&mut v);
             if empty("document") {
@@ -89,8 +104,11 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
             }
         }
         kind if AUTH.contains(&kind) => {
-            if auth_type(p).is_none() {
+            if !on(p, "auth.enabled") {
                 v.push(format!("{label} cannot be used because authentication is not enabled."));
+            } else if auth_type(p).is_none() {
+                // Turned on but its service not set up yet: that is the service's own error (Firebase Setup, Supabase
+                // Setup), said once for the project, not at each action.
             } else {
                 let supa = auth_type(p) == Some("Supabase");
                 match kind {
@@ -214,7 +232,12 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
             let class = record_class(&col.name);
             let data = create_data(c, col, p);
             let reference = format!("{}Reference", camel(out));
-            let mut v = vec![format!("var {reference} = {class}.collection.doc();"), format!("await {reference}.set({data});")];
+            // In a parent document's subcollection, under the id given, when the action says so.
+            let parent = c.get("parent").trim();
+            let collection_ref = if parent.is_empty() { format!("{class}.collection") } else { format!("{}.collection({})", reference_dart(parent, p), dart_str(&col.name)) };
+            let id = c.get("document_id").trim();
+            let id = if id.is_empty() { String::new() } else { crate::custom::value_dart(id, &param("id", "String", false), p) };
+            let mut v = vec![format!("var {reference} = {collection_ref}.doc({id});"), format!("await {reference}.set({data});")];
             if has_out {
                 v.push(format!("final {out} = {class}.getDocumentFromData({data}, {reference});"));
             }
@@ -235,6 +258,32 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
                 return Some(vec![]);
             }
             vec![format!("await {}.delete();", reference_dart(c.get("document"), p))]
+        }
+        // A document from its reference (its collection's record when it is known), the documents of a collection
+        // matching the filters.
+        "read_document" => {
+            if !firebase(p) || c.get("document").trim().is_empty() {
+                return Some(vec![format!("dynamic {out};")]);
+            }
+            let reference = reference_dart(c.get("document"), p);
+            match collection(p, c.get("collection")) {
+                Some(col) => vec![format!("final {out} = await {}.getDocumentOnce({reference});", record_class(&col.name))],
+                None => vec![format!("final {out} = (await {reference}.get()).data();")],
+            }
+        }
+        "query_collection" => {
+            let Some(col) = collection(p, c.get("collection")).filter(|_| firebase(p)) else { return Some(vec![format!("dynamic {out};")]) };
+            let class = record_class(&col.name);
+            let mut query = format!("{class}.collection");
+            for (field, op, value) in query_filters(c.get("filter")) {
+                let Some(f) = col.fields.iter().find(|x| x.name == field) else { continue };
+                let method = match op.as_str() { "!=" => "isNotEqualTo", ">" => "isGreaterThan", "<" => "isLessThan", ">=" => "isGreaterThanOrEqualTo", "<=" => "isLessThanOrEqualTo", _ => "isEqualTo" };
+                query.push_str(&format!(".where({}, {method}: {})", dart_str(&field), field_value(&value, f.ty, false, p)));
+            }
+            if let Some(n) = c.get("limit").trim().parse::<i64>().ok().filter(|n| *n > 0) { query.push_str(&format!(".limit({n})")); }
+            let docs = format!("(await {query}.get()).docs.map((d) => {class}.getDocumentFromData(d.data() as Map<String, dynamic>, d.reference)).toList()");
+            if c.get("single") == "true" { vec![format!("final {out}List = {docs};"), format!("final {out} = {out}List.isEmpty ? null : {out}List.first;")] }
+            else { vec![format!("final {out} = {docs};")] }
         }
         // The Supabase row calls (pool 0x6b4a0…0x6b4d0): XTable().insert / update(data:, matchingRows:) /
         // delete(matchingRows:) / queryRows(queryFn:, limit:).
@@ -332,6 +381,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
                 ],
                 "update_email" => vec![format!("await authManager.updateEmail(email: {}, context: context,);", t("email"))],
                 "update_password" => vec![format!("await authManager.updatePassword(newPassword: {}, context: context,);", t("password"))],
+                "send_email_verification" => vec!["await authManager.sendEmailVerification();".into()],
                 _ if supa => return Some(vec![]),
                 _ => vec!["await authManager.deleteUser(context);".into()],
             };
@@ -497,6 +547,15 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
         }
         _ => return integration_lines(c, p, out),
     })
+}
+
+/// A Query Collection's filters: « field op value », one per line.
+fn query_filters(text: &str) -> Vec<(String, String, String)> {
+    text.lines().filter_map(|l| {
+        let mut words = l.trim().splitn(3, ' ');
+        let (field, op, value) = (words.next()?, words.next()?, words.next().unwrap_or(""));
+        matches!(op, "=" | "==" | "!=" | ">" | "<" | ">=" | "<=").then(|| (field.to_string(), op.to_string(), value.to_string()))
+    }).collect()
 }
 
 /// `createXRecordData(field: value, …)` from the Fields setting.

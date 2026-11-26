@@ -30,6 +30,12 @@ pub struct Inspector {
     pub component_state: Vec<Variable>,
     pub component_parameters: Vec<Variable>,
     pub component_arguments: BTreeMap<String, Input>,
+    /// A component's On Initialization and On Dispose (FlutterFlow's ON_INIT_STATE and ON_DISPOSE on its root): the
+    /// actions its state runs once it is built and as it goes, as a page's On Page Load and On Dispose.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub component_on_init: Vec<crate::model::Action>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub component_on_dispose: Vec<crate::model::Action>,
     pub animation_options: [AnimationOptions; 2],
 }
 

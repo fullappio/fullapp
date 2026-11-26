@@ -473,6 +473,8 @@ class FirebaseAuthManager {
     }
   }
 
+  Future sendEmailVerification() async => FirebaseAuth.instance.currentUser?.sendEmailVerification();
+
   Future updatePassword({required String newPassword, required BuildContext context}) async {
     try {
       await FirebaseAuth.instance.currentUser?.updatePassword(newPassword);
@@ -602,6 +604,9 @@ class SupabaseAuthManager {
       _error(context, e);
     }
   }
+
+  // Supabase confirms the address with the link of its sign-up email: nothing more to send from the app.
+  Future sendEmailVerification() async {}
 
   Future updatePassword({required String newPassword, required BuildContext context}) async {
     try {
