@@ -165,7 +165,9 @@ pub fn backend_query(request: &Value, keys: &Keys, value: &mut dyn FnMut(&Value)
         if let Some(w) = f.get("where").or_else(|| f.get("legacyWhere")).or_else(|| f.get("filters")) { filters(w, value, &mut q.filters, &mut any); }
         q.orders = orders(f);
         q.limit = num(f, "limit").or_else(|| num(f, "limitValue.inputValue")).unwrap_or(0.0).max(0.0) as u32;
-        q.single = flag(f, "returnSingleDocument").or_else(|| flag(f, "isSingleDocument")).unwrap_or(false);
+        // « Single Document »: the query's flag, or what it returns (a Document, not a list of them).
+        let returns_one = request.pointer("/returnParameter/dataType").is_some_and(|t| t.get("listType").is_none() && text_of(t, "scalarType").as_deref() == Some("Document"));
+        q.single = flag(f, "returnSingleDocument").or_else(|| flag(f, "isSingleDocument")).unwrap_or(returns_one);
         q.single_time = flag(f, "singleTimeQuery").unwrap_or(false);
         q.ignore_empty = flag(f, "ignoreEmptyValues").unwrap_or(false);
         q.filter_null = flag(f, "filterOnNull").unwrap_or(false);
@@ -174,7 +176,11 @@ pub fn backend_query(request: &Value, keys: &Keys, value: &mut dyn FnMut(&Value)
     } else if let Some(d) = request.get("document") {
         q.kind = QueryKind::Document;
         q.source = text_of(d, "collectionIdentifier.name").unwrap_or_default();
-        if let Some(input) = d.get("reference").or_else(|| d.get("documentReference")).and_then(|r| value(r)) { q.reference = input; }
+        // The reference: a value (`{variable: …}`), or the variable itself (Meal Planner's MealDetails: its parameter's
+        // REFERENCE).
+        let reference = d.get("reference").or_else(|| d.get("documentReference")).cloned()
+            .map(|r| if r.get("source").is_some() { serde_json::json!({ "variable": r }) } else { r });
+        if let Some(input) = reference.as_ref().and_then(|r| value(r)) { q.reference = input; }
         q.single_time = flag(d, "singleTimeQuery").unwrap_or(false);
     } else if let Some(p) = request.get("postgres").or_else(|| request.get("postgresQuery")).or_else(|| request.get("supabaseQuery")) {
         q.kind = QueryKind::Supabase;
@@ -818,6 +824,17 @@ mod tests {
 
     fn archive(files: &[(&str, &str)]) -> BTreeMap<String, String> {
         files.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+    }
+
+    #[test]
+    fn a_query_returning_one_document_is_a_single_document_query() {
+        // Meal Planner's Profile: « company_information », a Document (not a list of them): its fields read from the
+        // document, not from a list (« Invalid argument (index): "email" » in the browser).
+        let one: Value = crate::yaml_edit::to_json("returnParameter:\n  dataType:\n    scalarType: Document\n    subType:\n      collectionIdentifier:\n        name: company_information\nfirestore:\n  collectionIdentifier:\n    name: company_information\n").unwrap();
+        let list: Value = crate::yaml_edit::to_json("returnParameter:\n  dataType:\n    listType:\n      scalarType: Document\nfirestore:\n  collectionIdentifier:\n    name: meals\n").unwrap();
+        let mut value = |_: &Value| None;
+        assert!(backend_query(&one, &Keys::default(), &mut value).unwrap().single);
+        assert!(!backend_query(&list, &Keys::default(), &mut value).unwrap().single);
     }
 
     #[test]

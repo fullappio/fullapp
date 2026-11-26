@@ -210,7 +210,8 @@ pub fn uses_media(p: &Project) -> bool {
 }
 /// Whether the media go to Firebase Storage (rather than Supabase Storage).
 pub fn media_to_firebase(p: &Project) -> bool {
-    firebase_auth(p) && firebase(p)
+    // The local Firebase's Storage takes uploads with or without a signed-in user (crate::local_backend).
+    (firebase_auth(p) || crate::local_backend::firebase(p)) && firebase(p)
 }
 /// Whether the SQLite helpers are needed by an action.
 pub fn uses_sqlite(p: &Project) -> bool {
@@ -319,7 +320,7 @@ extension NullSafePostgrestFilters on PostgrestFilterBuilder {
 
 /// The users collection whose devices Trigger Push Notification reaches, when the app keeps their tokens.
 pub fn push_users_collection(p: &Project) -> Option<String> {
-    (uses(p, &["trigger_push_notification"]) && firebase(p) && on(p, "push.enabled") && firebase_auth(p)).then(|| get(p, "auth.users_collection", "users").trim().to_string())
+    (uses(p, &["trigger_push_notification"]) && firebase(p) && on(p, "push.enabled") && firebase_auth(p) && !crate::local_backend::firebase(p)).then(|| get(p, "auth.users_collection", "users").trim().to_string())
 }
 
 /// Whether a widget is a step of a walkthrough (its export is keyed for it).

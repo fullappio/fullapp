@@ -1148,7 +1148,8 @@ impl Session {
                 "imported":live.imported,"url":live.url,"cached":live.cached,
                 "failure":live.failure.as_ref().map(|f|json!({"kind":format!("{:?}",f.kind),"title":f.title,"detail":f.detail})),
                 "log_tail":live.lines().iter().rev().take(40).rev().cloned().collect::<Vec<_>>(),
-                "preview":self.app.preview.is_some(),"project_pages":self.app.project.pages.len(),"no_save":self.app.no_save});
+                "preview":self.app.preview.is_some(),"project_pages":self.app.project.pages.len(),"no_save":self.app.no_save,
+                "backend":live.backend.as_ref().map(|b|json!({"summary":b.summary,"problem":b.problem,"needs_tools":b.needs_tools,"config":b.config()}))});
         }
         state
     }

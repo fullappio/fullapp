@@ -63,7 +63,8 @@ pub fn firestore_project_issues(p: &Project) -> Vec<(u8, String)> {
     let mut v = vec![];
     if p.collections.is_empty() { return v; }
     if !fx::connected(p) { v.push((2, "Firebase Setup — Project uses Firestore but Firebase config files are not uploaded.".to_string())); }
-    v.push((1, "Firestore Rules Setup — Firestore rules not deployed.".to_string()));
+    // The local emulators' rules let the app read and write everything: nothing to deploy (crate::local_backend).
+    if !crate::local_backend::firebase(p) { v.push((1, "Firestore Rules Setup — Firestore rules not deployed.".to_string())); }
     v
 }
 
@@ -176,7 +177,12 @@ fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, v: &mut View, card: Rect,
     k::hover_tip(ui, &response, "Project Setup Wizard");
     if response.clicked() { v.wizard = Some(new_wizard(&app.project, 1)); }
     let mut y = cy + 130.0;
-    if connected {
+    // The local backend (crate::local_backend): its block in place of « Connected to ».
+    if crate::local_backend::firebase(&app.project) {
+        let area = Rect::from_min_size(pos2(x, y - 6.0), vec2(width - 8.0, 600.0));
+        let used = ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| crate::local_backend::settings_block(ui, &mut app.project, false)).response.rect.height();
+        y += used + 6.0;
+    } else if connected {
         let id = get(&app.project, "firebase.project_id", "");
         let platforms: Vec<&str> = fx::options(&app.project).keys().map(|p| match p.as_str() { "android" => "Android", "ios" => "iOS", _ => "Web" }).collect();
         k::glyph(ui, pos2(x + 7.0, y + 4.0), icon::CIRCLE_CHECK, 13.0, k::GREEN);

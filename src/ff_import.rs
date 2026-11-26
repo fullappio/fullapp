@@ -373,6 +373,15 @@ fn item_binding(var: &Value, ty: VarType) -> Option<Binding> {
     Some(b)
 }
 
+/// The values a widget's backend query is given (its reference, search, filters' values, arguments).
+fn query_inputs(n: &mut Node) -> Vec<&mut Input> {
+    let Some(q) = n.inspector.backend.as_mut() else { return vec![] };
+    let mut v: Vec<&mut Input> = vec![&mut q.reference, &mut q.search];
+    v.extend(q.filters.iter_mut().map(|f| &mut f.value));
+    v.extend(q.arguments.values_mut());
+    v
+}
+
 /// A binding and the variables of its arguments, deep (a custom function's arguments).
 fn each_binding(b: &mut Binding, f: &mut dyn FnMut(&mut Binding)) {
     f(b);
@@ -875,7 +884,10 @@ impl Reader<'_> {
         }
         let name = text_of(var, "baseVariable.widgetClass.paramIdentifier.name").or_else(|| self.local_name(var))
             .or_else(|| text_of(var, "operations.0.accessDataStructField.fieldIdentifier.name"))?;
-        let plain = var.get("operations").is_none_or(|o| o.as_array().is_some_and(|a| a.is_empty()));
+        // A document's reference (« mealRef → reference », a Document from Reference's): the document itself, whose
+        // reference the query takes (crate::inspector_export's FirestoreDocumentData).
+        let reference_only = var.get("operations").and_then(Value::as_array).is_some_and(|a| a.len() == 1 && text_of(&a[0], "accessDocumentField.documentProperty").as_deref() == Some("REFERENCE"));
+        let plain = reference_only || var.get("operations").is_none_or(|o| o.as_array().is_some_and(|a| a.is_empty()));
         let binding = match source.as_str() {
             "WIDGET_CLASS_PARAMETER" => match (owner, self.parameter_of(var, owner)) {
                 (Some(component), Some((param, _))) => { let mut b = Binding::new(Source::ComponentParameter, &param); b.page = Some(component); Some(b) }
@@ -1271,6 +1283,12 @@ impl Reader<'_> {
                 let mut b = Binding::new(Source::AppState, &state);
                 b.ty = Some(VarType::String);
                 n.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: name.clone(), value: Some(b), max_items: 0 });
+            } else if let (Some("FIRESTORE_REQUEST" | "POSTGRES_QUERY"), Some(true)) = (text_of(&var, "source").as_deref(), text_of(&var, "nodeKeyRef.key").map(|k| k == key)) {
+                // Its own query's documents or rows (crate::ff_import_query_lists).
+                let mut b = Binding::new(Source::BackendQuery, format!("query{}", n.id));
+                b.page = Some(n.id);
+                b.ty = Some(VarType::Json);
+                n.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: name.clone(), value: Some(b), max_items: 0 });
             } else if let (Some("API_CALL"), Some(query)) = (text_of(&var, "source").as_deref(), text_of(&var, "nodeKeyRef.key")) {
                 // The response of the query of a widget around it (« apiResponseField: DATA_STRUCT », the call's
                 // list): pointed at once that widget is built (above).
@@ -1324,6 +1342,12 @@ impl Reader<'_> {
                                 if input.value.is_empty() && input.ty == VarType::String { input.value = format!("[{name}]"); }
                             }
                         }
+                        // The values of its queries too (a Document from Reference given the item's reference).
+                        for input in query_inputs(c) {
+                            let mut uses = false;
+                            if let Some(b) = input.variable.as_deref_mut() { each_binding(b, &mut |b| uses |= ours(b)); }
+                            if uses { input.variable = None; }
+                        }
                         return;
                     }
                     for b in c.props.bindings.values_mut() { each_binding(b, &mut |b| bind(b)); }
@@ -1335,6 +1359,9 @@ impl Reader<'_> {
                         for input in d.args.values_mut() {
                             if let Some(b) = input.variable.as_deref_mut() { bind(b); }
                         }
+                    }
+                    for input in query_inputs(c) {
+                        if let Some(b) = input.variable.as_deref_mut() { each_binding(b, &mut |b| bind(b)); }
                     }
                 });
             }
@@ -1876,7 +1903,15 @@ pub fn marketplace_project(files: &BTreeMap<String, String>) -> Result<(Project,
 /// The same, its pictures, animations and fonts taken from the marketplace's cache `assets` (else
 /// `$FULLAPP_TEMPLATE_ASSETS`; scripts/marketplace/assets.py), without network.
 pub fn marketplace_project_at(files: &BTreeMap<String, String>, assets: Option<&Path>) -> Result<(Project, Report), String> {
-    read_project_cached(files, None, true, cached_assets(assets))
+    let (mut project, report) = read_project_cached(files, None, true, cached_assets(assets))?;
+    // The author's Firebase and Supabase projects aren't the clone's: what it needs runs on the local backend, its
+    // data kept under the template's identifier (crate::local_backend).
+    let item = files.iter().find(|(k, _)| k.ends_with("fullapp-marketplace.json"))
+        .and_then(|(_, v)| serde_json::from_str::<Value>(v).ok()).and_then(|v| v.get("item").and_then(Value::as_str).map(str::to_lowercase));
+    let namespace = item.map(|id| format!("tl-{id}")).unwrap_or_else(|| project.name.clone());
+    crate::local_backend::attach(&mut project, &namespace);
+    crate::local_backend::seed::keep_references(&mut project, files);
+    Ok((project, report))
 }
 
 fn read_project(files: &BTreeMap<String, String>, archive: Option<&Path>, local_marketplace: bool) -> Result<(Project, Report), String> {
@@ -1887,7 +1922,9 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
     // The archive may sit in a folder of its own inside the ZIP.
     let prefix = files.keys().find(|k| k.ends_with("app-details.yaml")).map(|k| k.trim_end_matches("app-details.yaml").to_string())
         .ok_or("This archive has no app-details.yaml: it isn't a FlutterFlow \"Download Project YAMLs\" archive.")?;
-    let files: BTreeMap<String, String> = files.iter().filter_map(|(k, v)| k.strip_prefix(&prefix).map(|k| (k.to_string(), v.clone()))).collect();
+    let mut files: BTreeMap<String, String> = files.iter().filter_map(|(k, v)| k.strip_prefix(&prefix).map(|k| (k.to_string(), v.clone()))).collect();
+    // The lists generated from their own backend query, made explicit generators (crate::ff_import_query_lists).
+    crate::ff_import_query_lists::rewrite(&mut files);
     // An archive this build wrote: read back whole, ids and every setting (crate::project_yaml_read).
     if crate::project_yaml_read::is_fullapp(&files) {
         let mut project = crate::project_yaml_read::read(&files)?;

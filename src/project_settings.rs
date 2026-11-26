@@ -809,6 +809,7 @@ pub fn detected_dependencies(p: &Project) -> Vec<Dependency> {
     }
     if get(p, "firebase.remote_config", "false") == "true" { add("firebase_remote_config", "any", "Firebase Remote Config".into()); }
     for (name, version, reason) in crate::firebase_export::packages(p) { add(name, version, reason.into()); }
+    for (name, version, reason) in crate::local_backend::packages(p) { add(name, version, reason.into()); }
     if get(p, "auth.enabled", "false") == "true" && get(p, "auth.type", "Firebase Auth") == "Firebase Auth" { add("firebase_auth", "any", "Global authentication properties".into()); }
     // IN APP PURCHASES: each service turned on (crate::payments).
     for (name, version, reason) in crate::payments::packages(p) { add(name, version, reason.into()); }
@@ -2025,6 +2026,14 @@ pub fn extra_export_files(p: &Project) -> Vec<crate::codegen::CodeFile> {
             } else {
                 code.push_str(&format!("\n// Table: {}\nclass {}Table {{\n  static SupabaseQueryBuilder get query => SupaFlow.client.from({});\n}}\n",table.name,crate::codegen::pascal(&table.name),q(&table.name)));
             }
+        }
+        // The local backend: the URL and key FullApp's Supabase server gives at launch (crate::local_backend).
+        if crate::local_backend::supabase(p) {
+            code = code
+                .replacen("import 'package:supabase_flutter/supabase_flutter.dart';\n", "import 'package:supabase_flutter/supabase_flutter.dart';\nimport '/backend/local_backend.dart';\n", 1)
+                .replace("  static const projectUrl = String.fromEnvironment(", "  static String get projectUrl => LocalBackend.supabaseUrl;\n  static const configuredUrl = String.fromEnvironment(")
+                .replace("  static const publicKey = String.fromEnvironment(", "  static String get publicKey => LocalBackend.supabaseKey;\n  static const configuredKey = String.fromEnvironment(")
+                .replace("  static Future<void> initialize() async {\n", "  static Future<void> initialize() async {\n    await LocalBackend.load();\n");
         }
         files.push(crate::codegen::CodeFile {
             path: "lib/backend/supabase/supabase.dart".into(),
