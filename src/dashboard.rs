@@ -10,12 +10,14 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 mod project_files;
+mod local_marketplace;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub enum Page {
     #[default]
     Projects,
     Templates,
+    TemplateDetail,
     Resources,
     Account,
     Billing,
@@ -64,6 +66,8 @@ pub struct Dashboard {
     /// A tag being typed in the sidebar ("Add a tag").
     pub new_tag: Option<String>,
     pub template_query: String,
+    pub(crate) marketplace: local_marketplace::State,
+    personal_templates: bool,
     /// The Templates page's kind tab (Apps, Pages, Components, UI Elements) and source filter.
     pub template_kind: usize,
     pub template_source: usize,
@@ -1214,6 +1218,16 @@ fn page_header(ui: &Ui, area: Rect, title: &str, subtitle: &str, p: Palette) {
 /// the app, by kind and source, searchable. An app opens as a new project; a page, component or
 /// element goes into the open project.
 fn templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
+    if app.dashboard.personal_templates {
+        ui.add_space(54.0);
+        if ui.button("‹ Templates").clicked() { app.dashboard.personal_templates = false; }
+        personal_templates_page(app, ui, p);
+    } else {
+        local_marketplace::show(app, ui, p);
+    }
+}
+
+fn personal_templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
     use crate::marketplace::{self as market, ItemKind};
     let full = ui.max_rect();
     let kinds = [ItemKind::App, ItemKind::Page, ItemKind::Component, ItemKind::Element];
@@ -1244,11 +1258,6 @@ fn templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
         resp.on_hover_text(tip).clicked()
     };
-    // FlutterFlow's marketplace stays on FlutterFlow's site: opened in the browser, nothing copied
-    // (its templates belong to FlutterFlow and to the creators who publish or sell them).
-    if button(ui, "FlutterFlow Marketplace ↗", "Opens FlutterFlow's online marketplace in your browser. Its templates belong to FlutterFlow and their creators and aren't copied here. One you get there joins your FlutterFlow account; if its licence allows using it outside FlutterFlow, export it with Download Project YAMLs and bring it in with Import from FlutterFlow.") {
-        ui.ctx().open_url(egui::OpenUrl::new_tab("https://marketplace.flutterflow.io/"));
-    }
     if button(ui, "Import from FlutterFlow…", "A project you exported from your FlutterFlow account: Developer Menu › Download Project YAMLs (the _yamls.zip file, or its unzipped folder).") {
         if let Some(path) = crate::file_dialog::FileDialog::new().set_title("Choose a FlutterFlow \"Download Project YAMLs\" archive").add_filter("FlutterFlow YAMLs", &["zip"]).pick_file() {
             match market::import_flutterflow(&path) {
@@ -1434,6 +1443,17 @@ pub fn show(app: &mut FlowApp, ctx: &egui::Context) {
         app.dashboard.store = Some(if app.screenshot.is_some() { Store::default() } else { Store::load() });
     }
     let mut actions = Actions::default();
+    if app.dashboard.page == Page::TemplateDetail {
+        egui::CentralPanel::default().frame(egui::Frame::new().fill(p.background)).show(ctx, |ui| {
+            p.style(ui, app.dashboard.light);
+            let id = app.dashboard.marketplace.detail_id();
+            egui::ScrollArea::vertical().id_salt(("template-detail", id)).show(ui, |ui| {
+                ui.set_min_width(ui.available_width());
+                local_marketplace::show(app, ui, p);
+            });
+        });
+        return;
+    }
     egui::SidePanel::left("dash_side").exact_width(SIDEBAR_WIDTH - 1.0).resizable(false)
         .show_separator_line(false)
         .frame(egui::Frame::new().fill(p.background).inner_margin(egui::Margin { left: 16, right: 17, top: 0, bottom: 14 })).show(ctx, |ui| {
@@ -1451,11 +1471,12 @@ pub fn show(app: &mut FlowApp, ctx: &egui::Context) {
     egui::CentralPanel::default().frame(egui::Frame::new().fill(p.background)).show(ctx, |ui| {
         p.style(ui, app.dashboard.light);
         let area = ui.max_rect();
-        egui::ScrollArea::vertical().id_salt("dashboard_projects").show(ui, |ui| {
+        egui::ScrollArea::vertical().id_salt(if app.dashboard.page == Page::Templates { "dashboard_templates" } else { "dashboard_projects" }).show(ui, |ui| {
             ui.set_min_width(area.width());
             match app.dashboard.page {
                 Page::Projects => projects_page(app, ui, generating, p, &mut actions),
                 Page::Templates => templates_page(app, ui, p),
+                Page::TemplateDetail => unreachable!(),
                 Page::Resources => resources_page(ui, p),
                 Page::Account => account_page(app, ui, p),
                 Page::Billing => billing_page(app, ui, p),

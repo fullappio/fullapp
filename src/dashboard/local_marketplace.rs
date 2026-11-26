@@ -1,0 +1,300 @@
+use super::{FlowApp, Palette};
+use crate::{
+    app::{projects_dir, Editing, LeftTab},
+    ff_import,
+    model::{ImageFit, Project},
+};
+use egui::{vec2, Align2, FontId, Sense, Stroke, StrokeKind, Ui};
+use serde::Deserialize;
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+    thread::JoinHandle,
+    time::Duration,
+};
+
+mod browse;
+mod detail;
+const PAGE_SIZE: usize = 18;
+
+#[derive(Deserialize)]
+struct Listing {
+    id: String,
+    name: String,
+    kind: String,
+    category: String,
+    price: Option<u64>,
+    description: String,
+    available: bool,
+    #[serde(default)]
+    starter: bool,
+    #[serde(default)]
+    featured: bool,
+    #[serde(default)]
+    platforms: Vec<String>,
+    #[serde(default)]
+    features: Vec<String>,
+    #[serde(default)]
+    services: Vec<String>,
+    #[serde(default)]
+    tags: Vec<String>,
+    #[serde(default)]
+    objects: std::collections::BTreeMap<String, usize>,
+    #[serde(default)]
+    ratings: Ratings,
+    #[serde(default)]
+    downloads: usize,
+    #[serde(default)]
+    version: Option<u32>,
+    #[serde(default)]
+    updated: String,
+    #[serde(default)]
+    demo: String,
+    #[serde(default)]
+    documentation: String,
+    #[serde(default)]
+    instructions: String,
+    #[serde(default)]
+    images: Vec<PathBuf>,
+    /// How many of `images` are the cover and gallery photos; the rest are screenshots.
+    #[serde(default)]
+    gallery: usize,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Ratings {
+    avg_rating: f64,
+    total_count: u64,
+    five_count: u64,
+    four_count: u64,
+    three_count: u64,
+    two_count: u64,
+    one_count: u64,
+}
+
+impl Listing {
+    fn kind_label(&self) -> &str {
+        match self.kind.as_str() {
+            "SAMPLE_APP" => "App",
+            "LIBRARY" => "Library",
+            "TEMPLATE" => "Page / component",
+            _ => &self.kind,
+        }
+    }
+
+    fn price_label(&self) -> String {
+        if self.available {
+            "Free".into()
+        } else if let Some(cents) = self.price {
+            format!("${:.2}", cents as f64 / 100.0)
+        } else {
+            "Listing".into()
+        }
+    }
+}
+
+struct Catalog {
+    root: PathBuf,
+    listings: Vec<Listing>,
+}
+
+impl Catalog {
+    fn read(root: &Path) -> Result<Self, String> {
+        let bytes = std::fs::read(root.join("fullapp/catalog.json")).map_err(|e| e.to_string())?;
+        let listings: Vec<Listing> = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+        if listings
+            .iter()
+            .any(|l| l.id.is_empty() || !l.id.bytes().all(|b| b.is_ascii_alphanumeric()))
+        {
+            return Err("Invalid marketplace item identifier".into());
+        }
+        Ok(Self {
+            root: root.to_owned(),
+            listings,
+        })
+    }
+
+    fn locate() -> Result<Self, String> {
+        let support = crate::brand::data_dir();
+        let saved = std::fs::read_to_string(support.join("marketplace-path"))
+            .ok()
+            .map(PathBuf::from);
+        let bundled = std::env::current_exe()
+            .ok()
+            .and_then(|p| Some(p.parent()?.parent()?.join("Resources/marketplace-local")));
+        let roots = [
+            saved,
+            Some(support.join("marketplace-local")),
+            bundled,
+            Some(Path::new(env!("CARGO_MANIFEST_DIR")).join("marketplace-local")),
+        ];
+        for root in roots.into_iter().flatten() {
+            if root.join("fullapp/catalog.json").is_file() {
+                return Self::read(&root);
+            }
+        }
+        Err("Choose the marketplace-local folder to load the catalog.".into())
+    }
+}
+
+type Imported = Result<(Project, ff_import::Report), String>;
+
+fn import(path: &Path) -> Imported {
+    let files = ff_import::read_archive(path)?;
+    ff_import::marketplace_project(&files)
+}
+
+#[derive(Default)]
+pub(crate) struct State {
+    catalog: Option<Result<Arc<Catalog>, String>>,
+    query: String,
+    kind: String,
+    section: String,
+    platform: String,
+    feature: String,
+    detail_tab: usize,
+    page: usize,
+    selected: Option<usize>,
+    importing: Option<JoinHandle<Imported>>,
+    error: String,
+}
+
+impl State {
+    pub(super) fn detail_id(&self) -> Option<usize> {
+        self.selected
+    }
+
+    /// Clears the catalogue's search and filters and shows `section`.
+    fn reset(&mut self, section: &str) {
+        self.query.clear();
+        self.kind.clear();
+        self.platform.clear();
+        self.feature.clear();
+        self.section = section.into();
+        self.page = 0;
+    }
+}
+
+pub(super) fn show(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
+    let state = &mut app.dashboard.marketplace;
+    let catalog = state
+        .catalog
+        .get_or_insert_with(|| Catalog::locate().map(Arc::new))
+        .clone();
+    match catalog {
+        Ok(catalog) if app.dashboard.page == super::Page::TemplateDetail => {
+            if let Some(item) = state.selected.and_then(|i| catalog.listings.get(i)) {
+                let nav = detail::draw(state, ui, p, &catalog, item);
+                let browse = !matches!(nav, detail::Nav::Stay | detail::Nav::Projects);
+                match nav {
+                    detail::Nav::Stay | detail::Nav::Back => {}
+                    detail::Nav::Projects => app.dashboard.page = super::Page::Projects,
+                    detail::Nav::Home => state.reset(""),
+                    detail::Nav::Apps => {
+                        state.reset("All");
+                        state.kind = "SAMPLE_APP".into();
+                    }
+                    detail::Nav::Libraries => {
+                        state.reset("All");
+                        state.kind = "LIBRARY".into();
+                    }
+                    detail::Nav::Search(tag) => {
+                        state.reset("All");
+                        state.query = tag;
+                    }
+                }
+                if browse {
+                    app.dashboard.page = super::Page::Templates;
+                }
+            } else {
+                app.dashboard.page = super::Page::Templates;
+            }
+        }
+        Ok(catalog) => match browse::draw(state, ui, p, &catalog) {
+            browse::Destination::Item(index) => {
+                state.selected = Some(index);
+                state.detail_tab = 0;
+                state.error.clear();
+                app.dashboard.page = super::Page::TemplateDetail;
+            }
+            browse::Destination::Personal => app.dashboard.personal_templates = true,
+            browse::Destination::Stay => {}
+        },
+        Err(message) => {
+            ui.add_space(88.0);
+            ui.label(message);
+            if ui.button("Choose marketplace folder…").clicked() {
+                if let Some(path) = crate::file_dialog::FileDialog::new().pick_folder() {
+                    let result = Catalog::read(&path);
+                    if result.is_ok() {
+                        if let Err(e) = std::fs::write(
+                            crate::brand::data_dir().join("marketplace-path"),
+                            path.to_string_lossy().as_bytes(),
+                        ) {
+                            ui.label(e.to_string());
+                        }
+                    }
+                    state.catalog = Some(result.map(Arc::new));
+                }
+            }
+        }
+    }
+    if state
+        .importing
+        .as_ref()
+        .is_some_and(|job| job.is_finished())
+    {
+        let result = state
+            .importing
+            .take()
+            .unwrap()
+            .join()
+            .unwrap_or_else(|_| Err("The template importer stopped.".into()));
+        match result {
+            Err(e) => state.error = e,
+            Ok((project, report)) => {
+                let stamp = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_nanos();
+                let path =
+                    projects_dir().join(format!("marketplace-{stamp}-{}.json", std::process::id()));
+                let component = if report.pages == 0 {
+                    project.components.first().map(|c| c.id)
+                } else {
+                    None
+                };
+                let open_code =
+                    report.pages == 0 && component.is_none() && !project.custom_code.is_empty();
+                app.open_project(project, Some(path));
+                if let Some(id) = component {
+                    app.editing = Editing::Component(id);
+                }
+                if open_code {
+                    app.left = LeftTab::CustomCode;
+                }
+                if app.save() {
+                    app.toast(format!(
+                        "Imported {} pages, {} components, {} actions ({} skipped)",
+                        report.pages, report.components, report.actions, report.actions_skipped
+                    ));
+                }
+            }
+        }
+    }
+}
+
+fn paint_cover(ui: &Ui, catalog: &Catalog, item: &Listing, rect: egui::Rect) {
+    let path = catalog
+        .root
+        .join("fullapp")
+        .join(format!("{}.jpg", item.id));
+    crate::media::paint(
+        ui.painter(),
+        &path.to_string_lossy(),
+        rect,
+        ImageFit::Cover,
+        5.0,
+    );
+}

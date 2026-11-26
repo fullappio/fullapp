@@ -89,7 +89,9 @@ fn the_page_left_stays_under_the_transition() {
     fn fills(out: &egui::FullOutput, color: egui::Color32) -> usize {
         fn walk(s: &egui::Shape, color: egui::Color32, n: &mut usize) {
             match s {
-                egui::Shape::Rect(r) if r.fill == color && r.rect.width() > 300.0 => *n += 1,
+                // Une page entière : le cadre de l'appareil, réduit par l'en-tête Preview (110 px) et les bascules
+                // du bas, fait ~291 px de large à SIZE. 200 garde une page et exclut un simple trait.
+                egui::Shape::Rect(r) if r.fill == color && r.rect.width() > 200.0 => *n += 1,
                 egui::Shape::Vec(v) => for s in v { walk(s, color, n) },
                 _ => {}
             }

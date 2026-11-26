@@ -1508,56 +1508,146 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
     ui.painter().rect_filled(full, CornerRadius::ZERO, Color32::from_rgb(0x10, 0x11, 0x14));
     // Leave the header and the quick toggles their bands: the device fits between them.
     let area = Rect::from_min_max(
-        pos2(full.left(), if header { full.top() + 72.0 } else { full.top() }),
+        pos2(full.left(), if header { if app.preview_screenshot_mode { full.top() + 8.0 } else { full.top() + 110.0 } } else { full.top() }),
         pos2(full.right(), full.bottom() - 52.0),
     );
     let dev = app.current_device();
     let dsize = device_size(&dev, app.landscape);
     let s = (fit_scale(area, dsize).min(1.2) * app.preview_zoom).clamp(0.1, 3.0);
 
-    // header: Preview Mode, the device, light/dark, restart and exit.
-    if header {
-        let hb = Rect::from_center_size(pos2(full.center().x, full.top() + 30.0), vec2(660.0, 38.0));
-        pill(ui, hb);
-        let hbtn = |ui: &mut Ui, x: f32, w: f32, text: &str| -> bool {
-            let r = Rect::from_min_size(pos2(x, hb.top() + 5.0), vec2(w, 28.0));
-            let resp = ui.interact(r, ui.id().with(("pvh", text)), Sense::click());
-            if resp.hovered() {
-                ui.painter().rect_filled(r, CornerRadius::same(6), PANEL2);
-            }
-            ui.painter().text(r.center(), Align2::CENTER_CENTER, text, FontId::proportional(13.0), TEXT);
-            resp.clicked()
+    // Preview App as FlutterFlow's preview page: breadcrumb and Share above, Known Issues/Screenshot
+    // Mode/zoom below, the preview rail on the left, then the device.
+    if header && !app.preview_screenshot_mode {
+        let bar = Rect::from_min_size(full.min, vec2(full.width(), 98.0));
+        ui.painter().rect_filled(bar, 0.0, BG);
+        let icon = |ui: &mut Ui, r: Rect, glyph: char, tip: &str, active: bool| -> bool {
+            let resp = ui.interact(r, ui.id().with(("preview-chrome", tip)), Sense::click());
+            if active || resp.hovered() { ui.painter().rect_filled(r, 6, PANEL2); }
+            ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), crate::nav_icons::font(17.0), if active { Color32::WHITE } else { MUTED });
+            resp.on_hover_text(tip).clicked()
         };
-        let x = hb.left() + 10.0;
-        ui.painter().text(pos2(x + 8.0, hb.center().y), Align2::LEFT_CENTER, "●", FontId::proportional(12.0), GREEN);
-        ui.painter().text(pos2(x + 22.0, hb.center().y), Align2::LEFT_CENTER, "Preview App", FontId::new(13.5, crate::render::bold_family()), TEXT);
-        // The device pill (canvas::device_menu, as the original).
-        let dr = Rect::from_min_size(pos2(hb.left() + 136.0, hb.top() + 5.0), vec2(186.0, 28.0));
-        ui.painter().rect(dr, CornerRadius::same(7), PANEL2, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
-        ui.painter().text(dr.left_center() + vec2(10.0, 0.0), Align2::LEFT_CENTER,
-            crate::nav_icons::glyph("phone_iphone").to_string(), crate::nav_icons::font(14.0), TEXT);
-        ui.painter().text(dr.left_center() + vec2(29.0, 0.0), Align2::LEFT_CENTER, dev.name, FontId::proportional(12.5), TEXT);
-        ui.painter().text(dr.right_center() - vec2(10.0, 0.0), Align2::RIGHT_CENTER, "⏷", FontId::proportional(11.0), MUTED);
-        let dr = ui.interact(dr, ui.id().with("preview-device"), Sense::click()).on_hover_text("Device");
-        egui::Popup::menu(&dr).show(|ui| device_menu(app, ui));
-        let x = hb.left() + 334.0;
-        let dark = app.preview.as_ref().map(|p| p.dark).unwrap_or(false);
-        if hbtn(ui, x, 86.0, if dark { "☾ Dark" } else { "☀ Light" }) {
-            if let Some(p) = app.preview.as_mut() {
-                p.dark = !p.dark;
-            }
-        }
-        if hbtn(ui, x + 90.0, 86.0, "⟳ Restart") {
-            app.start_preview();
-        }
-        if hbtn(ui, x + 180.0, 120.0, "✕ Exit Preview") {
+        // Row 1: back, project › Preview, device, Share.
+        let row1 = Rect::from_min_size(full.min, vec2(full.width(), 52.0));
+        let back = Rect::from_center_size(pos2(full.left() + 30.0, row1.center().y), vec2(28.0, 28.0));
+        ui.painter().text(back.center(), Align2::CENTER_CENTER, crate::nav_icons::glyph("arrow_back").to_string(), crate::nav_icons::font(17.0), MUTED);
+        if ui.interact(back, ui.id().with("preview-back"), Sense::click()).on_hover_text("Back to the builder").clicked() {
             app.preview = None;
             app.preview_kind = crate::app::PreviewKind::Preview;
             return;
         }
+        let x = full.left() + 56.0;
+        let mut cx = x;
+        let text = |ui: &Ui, at: f32, s: String, color: Color32, size: f32| {
+            ui.painter().text(pos2(at, row1.center().y), Align2::LEFT_CENTER, &s, FontId::proportional(size), color);
+        };
+        text(ui, cx, app.project.name.clone(), TEXT, 13.0);
+        cx += 12.0 + app.project.name.len() as f32 * 7.0;
+        text(ui, cx, "›".into(), MUTED, 14.0);
+        cx += 18.0;
+        ui.painter().text(pos2(cx + 6.0, row1.center().y), Align2::CENTER_CENTER, crate::nav_icons::glyph("visibility").to_string(), crate::nav_icons::font(15.0), MUTED);
+        text(ui, cx + 18.0, "Preview".into(), TEXT, 13.0);
+        // Device pill, centred.
+        let dr = Rect::from_center_size(pos2(full.center().x, row1.center().y), vec2(196.0, 32.0));
+        ui.painter().rect(dr, CornerRadius::same(16), PANEL2, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
+        ui.painter().text(dr.left_center() + vec2(14.0, 0.0), Align2::LEFT_CENTER,
+            crate::nav_icons::glyph("phone_iphone").to_string(), crate::nav_icons::font(15.0), TEXT);
+        ui.painter().text(dr.left_center() + vec2(34.0, 0.0), Align2::LEFT_CENTER, dev.name, FontId::proportional(12.5), TEXT);
+        ui.painter().text(dr.right_center() - vec2(13.0, 0.0), Align2::RIGHT_CENTER, "⏷", FontId::proportional(11.0), MUTED);
+        let dr = ui.interact(dr, ui.id().with("preview-device"), Sense::click());
+        egui::Popup::menu(&dr).show(|ui| device_menu(app, ui));
+        let bezel = Rect::from_center_size(pos2(dr.rect.right() + 24.0, row1.center().y), vec2(28.0, 28.0));
+        if icon(ui, bezel, crate::nav_icons::glyph("stay_current_portrait"), if app.canvas_frame { "Hide device frame" } else { "Show device frame" }, app.canvas_frame) {
+            app.canvas_frame = !app.canvas_frame;
+        }
+        let share = Rect::from_min_size(pos2(full.right() - 100.0, row1.center().y - 15.0), vec2(86.0, 30.0));
+        ui.painter().rect(share, CornerRadius::same(8), PANEL2, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
+        ui.painter().text(share.center(), Align2::CENTER_CENTER, "Share", FontId::proportional(12.5), TEXT);
+        let share = ui.interact(share, ui.id().with("preview-share"), Sense::click());
+        egui::Popup::menu(&share).show(|ui| {
+            ui.set_min_width(280.0);
+            ui.label(RichText::new("Share Preview").strong().color(TEXT));
+            ui.label(RichText::new("Preview links are local. Use the Run Mode link to open the compiled app.").size(11.5).color(MUTED));
+            if let Some(link) = app.dart_preview.share_link() {
+                ui.label(RichText::new(&link).size(11.5).color(ACCENT_HI));
+                if ui.button("Copy link").clicked() { ui.ctx().copy_text(link); ui.close(); }
+            }
+        });
+        // Row 2: Known Issues, Screenshot Mode, zoom, fullscreen, settings.
+        let row2 = Rect::from_min_size(pos2(full.left(), full.top() + 52.0), vec2(full.width(), 42.0));
+        let issues = app.issues();
+        let errors = issues.iter().filter(|(s, _, _)| *s == 2).count();
+        let warnings = issues.iter().filter(|(s, _, _)| *s == 1).count();
+        let known = Rect::from_min_size(pos2(full.left() + 56.0, row2.center().y - 15.0), vec2(190.0, 30.0));
+        ui.painter().rect(known, CornerRadius::same(15), PANEL2, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
+        ui.painter().text(known.left_center() + vec2(13.0, 0.0), Align2::LEFT_CENTER, crate::nav_icons::glyph("info_outline").to_string(), crate::nav_icons::font(14.0), MUTED);
+        ui.painter().text(known.left_center() + vec2(32.0, 0.0), Align2::LEFT_CENTER, "Known Issues", FontId::proportional(12.0), TEXT);
+        ui.painter().text(known.right_center() - vec2(16.0, 0.0), Align2::RIGHT_CENTER, format!("{}  {}   {}", warnings, errors, "›"), FontId::proportional(11.5), MUTED);
+        let known = ui.interact(known, ui.id().with("preview-known"), Sense::click());
+        egui::Popup::menu(&known).show(|ui| {
+            ui.set_min_width(340.0);
+            if issues.is_empty() { ui.label(RichText::new("No issues in this project.").color(GREEN).size(12.0)); }
+            for (severity, message, _) in issues.iter().take(20) {
+                let color = match severity { 2 => RED, 1 => YELLOW, _ => MUTED };
+                ui.label(RichText::new(message).size(11.5).color(color));
+            }
+        });
+        let mut rx = full.right() - 16.0;
+        let settings = Rect::from_center_size(pos2(rx - 14.0, row2.center().y), vec2(28.0, 28.0));
+        let settings = ui.interact(settings, ui.id().with("preview-settings"), Sense::click());
+        let settings_rect = settings.rect;
+        if settings.hovered() { ui.painter().rect_filled(settings.rect, 6, PANEL2); }
+        ui.painter().text(settings.rect.center(), Align2::CENTER_CENTER, crate::nav_icons::glyph("settings").to_string(), crate::nav_icons::font(17.0), MUTED);
+        egui::Popup::menu(&settings.on_hover_text("Preview settings")).show(|ui| {
+            ui.set_min_width(240.0);
+            ui.checkbox(&mut app.canvas_frame, "Device frame");
+            ui.checkbox(&mut app.canvas_status_bar, "System UI");
+            ui.checkbox(&mut app.canvas_safe_area, "Safe area");
+            ui.checkbox(&mut app.canvas_keyboard, "Keyboard");
+            ui.checkbox(&mut app.canvas_dark, "Dark mode");
+            if ui.button("Restart preview").clicked() { app.start_preview(); ui.close(); }
+        });
+        rx = settings_rect.left() - 10.0;
+        let fullscreen = Rect::from_center_size(pos2(rx - 14.0, row2.center().y), vec2(28.0, 28.0));
+        if icon(ui, fullscreen, crate::nav_icons::glyph("fullscreen"), "Full screen", app.preview_fullscreen) {
+            app.preview_fullscreen = !app.preview_fullscreen;
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Fullscreen(app.preview_fullscreen));
+        }
+        rx = fullscreen.left() - 10.0;
+        let zoom_in = Rect::from_center_size(pos2(rx - 12.0, row2.center().y), vec2(26.0, 26.0));
+        if icon(ui, zoom_in, crate::nav_icons::glyph("add"), "Zoom in", false) { app.preview_zoom = (app.preview_zoom + 0.25).min(2.0); }
+        rx = zoom_in.left() - 2.0;
+        let fit = Rect::from_center_size(pos2(rx - 20.0, row2.center().y), vec2(38.0, 26.0));
+        ui.painter().text(fit.center(), Align2::CENTER_CENTER, "Fit", FontId::proportional(12.0), TEXT);
+        if ui.interact(fit, ui.id().with("preview-fit"), Sense::click()).clicked() { app.preview_zoom = 1.0; }
+        rx = fit.left() - 2.0;
+        let zoom_out = Rect::from_center_size(pos2(rx - 12.0, row2.center().y), vec2(26.0, 26.0));
+        if icon(ui, zoom_out, crate::nav_icons::glyph("remove"), "Zoom out", false) { app.preview_zoom = (app.preview_zoom - 0.25).max(0.25); }
+        rx = zoom_out.left() - 14.0;
+        let shot = Rect::from_min_size(pos2(rx - 136.0, row2.center().y - 14.0), vec2(136.0, 28.0));
+        ui.painter().text(shot.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, "▣", FontId::proportional(13.0), MUTED);
+        ui.painter().text(shot.left_center() + vec2(28.0, 0.0), Align2::LEFT_CENTER, "Screenshot Mode", FontId::proportional(12.0), TEXT);
+        if ui.interact(shot, ui.id().with("preview-screenshot-mode"), Sense::click()).clicked() {
+            app.preview_screenshot_mode = true;
+        }
+        // The preview rail (icons of the original's preview page).
+        let rail = [
+            ("file_download", "Save the preview"), ("view_list", "Pages"), ("visibility", "Preview"),
+            ("edit", "Inspect"), ("build", "Tools"), ("layers", "Widgets"), ("style", "Theme"),
+            ("bug_report", "Debug"), ("check_circle", "Tests"), ("sync", "Refresh"),
+            ("auto_fix_high", "Designer"), ("description", "Logs"), ("grid_view", "Layout"),
+        ];
+        for (i, (glyph, tip)) in rail.iter().enumerate() {
+            let r = Rect::from_center_size(pos2(full.left() + 22.0, full.top() + 120.0 + 34.0 * i as f32), vec2(28.0, 28.0));
+            let _ = icon(ui, r, crate::nav_icons::glyph(glyph), tip, false);
+        }
+    } else if header && app.preview_screenshot_mode {
+        let done = Rect::from_min_size(pos2(full.left() + 16.0, full.top() + 16.0), vec2(150.0, 30.0));
+        ui.painter().rect(done, CornerRadius::same(8), PANEL2, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
+        ui.painter().text(done.center(), Align2::CENTER_CENTER, "Exit screenshot mode", FontId::proportional(12.0), TEXT);
+        if ui.interact(done, ui.id().with("preview-exit-shot"), Sense::click()).clicked() { app.preview_screenshot_mode = false; }
     }
 
-    if header {
+    if header && !app.preview_screenshot_mode {
         preview_quick_toggles(app, ui, full);
     }
 
@@ -2545,25 +2635,6 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
         }
     }
 
-    // side info: app state values
-    let info = Rect::from_min_size(pos2(full.right() - 260.0, full.top() + 70.0), vec2(240.0, 30.0 + 24.0 * app.project.app_state.len().max(1) as f32));
-    if full.width() > 900.0 {
-        ui.painter().rect(info, CornerRadius::same(10), PANEL, Stroke::new(1.0, BORDER), StrokeKind::Inside);
-        ui.painter().text(info.left_top() + vec2(12.0, 10.0), Align2::LEFT_TOP, "App State", FontId::new(13.0, crate::render::bold_family()), TEXT);
-        if app.project.app_state.is_empty() {
-            ui.painter().text(info.left_top() + vec2(12.0, 32.0), Align2::LEFT_TOP, "none", FontId::proportional(12.0), MUTED);
-        }
-        for (i, v) in app.project.app_state.iter().enumerate() {
-            let val = pv.rt.app_state.get(&v.name).cloned().unwrap_or_default();
-            ui.painter().text(info.left_top() + vec2(12.0, 34.0 + 24.0 * i as f32), Align2::LEFT_TOP, format!("{} = {}", v.name, val), FontId::monospace(12.0), MUTED);
-        }
-        let lg = Rect::from_min_size(pos2(full.left() + 20.0, full.top() + 70.0), vec2(240.0, 200.0));
-        ui.painter().rect(lg, CornerRadius::same(10), PANEL, Stroke::new(1.0, BORDER), StrokeKind::Inside);
-        ui.painter().text(lg.left_top() + vec2(12.0, 10.0), Align2::LEFT_TOP, "Activity", FontId::new(13.0, crate::render::bold_family()), TEXT);
-        for (i, l) in pv.log.iter().rev().take(7).enumerate() {
-            ui.painter().text(lg.left_top() + vec2(12.0, 34.0 + 22.0 * i as f32), Align2::LEFT_TOP, l, FontId::proportional(12.0), MUTED);
-        }
-    }
     app.preview = Some(pv);
     ui.ctx().request_repaint();
 }

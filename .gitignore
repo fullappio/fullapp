@@ -7,3 +7,10 @@
 # Agents' worktrees
 /.claude/
 /target-*/
+# Local marketplace snapshot (≈ 9 GB): catalogue, media, template sources and their conversions
+/marketplace-local/*
+!/marketplace-local/index.html
+!/marketplace-local/template.html
+!/marketplace-local/gallery.js
+!/marketplace-local/templates.css
+/scripts/marketplace/__pycache__/

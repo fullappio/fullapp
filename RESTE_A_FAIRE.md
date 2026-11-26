@@ -14,7 +14,7 @@ reconstruits.
 | Élément de l'original | Pourquoi c'est impossible hors ligne |
 |---|---|
 | Connexion au compte FlutterFlow et limites des offres payantes (`auth_v2`, `restricted_feature_widgets`) | Le compte et l'offre sont tenus par les serveurs de FlutterFlow ; un projet local n'a pas de compte. |
-| Communauté, marketplace et partage public d'un projet (`community`, `marketplace_page`, `marketplace`, `share`) | Les modèles et projets publiés sont sur les serveurs de FlutterFlow et appartiennent à leurs auteurs. La bibliothèque locale (`src/marketplace.rs`) ne contient que les projets et modèles de la personne. |
+| Communauté, marketplace et partage public d'un projet (`community`, `marketplace_page`, `marketplace`, `share`) | Les modèles et projets publiés sont sur les serveurs de FlutterFlow et appartiennent à leurs auteurs. La [galerie locale du 26/11](marketplace-local/index.html) contient les fiches publiques et les sources des modèles gratuits. Dans FullApp, Templates → Marketplace ouvre les fiches et crée un projet depuis un modèle gratuit. Les écarts de conversion et les services de partage sont suivis dans le [plan de parité cloud](PLAN_PARITE_CLOUD.md). |
 | Éditeur de contenu Firestore (`firestore_content_manager`) | Il modifie les données de la base Firestore hébergée du projet, en ligne, avec le compte. |
 | Commentaires du projet et du canevas (`comments`, `annotations`) | Ils sont stockés en ligne et partagés entre les collaborateurs du compte. |
 | Génération de pages, de composants et d'applications par l'IA FlutterFlow (`genie`, `page_generator`, `component_generator`) | Ce sont les modèles hébergés par FlutterFlow. La reconstruction passe par l'agent de code de la personne (AI Builder), qui travaille en local. |

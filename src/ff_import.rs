@@ -1705,6 +1705,18 @@ pub fn project_from(files: &BTreeMap<String, String>) -> Result<(Project, Report
 /// The same, with the archive's place on this computer: the project's pictures and animations
 /// are looked for beside it (`asset_index`).
 pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>) -> Result<(Project, Report), String> {
+    if files.contains_key("fullapp-marketplace.json") {
+        return marketplace_project(files);
+    }
+    read_project(files, archive, false)
+}
+
+/// Import a locally archived marketplace item, including a library containing only code.
+pub fn marketplace_project(files: &BTreeMap<String, String>) -> Result<(Project, Report), String> {
+    read_project(files, None, true)
+}
+
+fn read_project(files: &BTreeMap<String, String>, archive: Option<&Path>, local_marketplace: bool) -> Result<(Project, Report), String> {
     // The archive may sit in a folder of its own inside the ZIP.
     let prefix = files.keys().find(|k| k.ends_with("app-details.yaml")).map(|k| k.trim_end_matches("app-details.yaml").to_string())
         .ok_or("This archive has no app-details.yaml: it isn't a FlutterFlow \"Download Project YAMLs\" archive.")?;
@@ -1730,7 +1742,7 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
     // The project's uploaded files (pictures, animations, fonts): fetched, then known by name too
     // (fonts and icon fonts are looked up by file name), and listed in its Media.
     let referenced = referenced_assets(&files);
-    reader.fetched = fetch_assets(&referenced);
+    if !local_marketplace { reader.fetched = fetch_assets(&referenced); }
     for (path, file) in &reader.fetched {
         if let Some(name) = path.rsplit('/').next() { reader.assets.insert(name.to_string(), file.clone()); }
     }
@@ -1985,7 +1997,7 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
         page_ids.insert(key.clone(), page.id);
         pages.push(page);
     }
-    if pages.is_empty() && components.is_empty() { return Err("No pages or components were found in this archive.".into()); }
+    if !local_marketplace && pages.is_empty() && components.is_empty() { return Err("No pages or components were found in this archive.".into()); }
     reader.report.pages = pages.len();
     reader.report.components = components.len();
     if !pages.is_empty() {

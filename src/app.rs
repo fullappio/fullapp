@@ -853,6 +853,10 @@ impl FlowApp {
                 app.reload_projects();
             }
         }
+        if std::env::args().any(|arg| arg == "--marketplace") {
+            app.view = View::Dashboard;
+            app.dashboard.page = crate::dashboard::Page::Templates;
+        }
         app
     }
 

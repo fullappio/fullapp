@@ -2,6 +2,24 @@
 
 Plan et portes de test : `PLAN_MIGRATION.md`. Messages de commit en français, sans aucune attribution à une IA.
 
+## Skills de l’agent
+
+### Suivi des tickets
+
+Les tickets sont des fichiers Markdown sous `.scratch/<feature>/` — une spec et un fichier par ticket. Voir `docs/agents/issue-tracker.md`.
+
+### Étiquettes de triage
+
+Les cinq rôles canoniques gardent leurs noms par défaut (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). Voir `docs/agents/triage-labels.md`.
+
+### Documentation du domaine
+
+Contexte unique : `CONTEXT.md` et `docs/adr/` à la racine du dépôt. Voir `docs/agents/domain.md`.
+
+### Journal d’amélioration
+
+Lorsqu’une discussion révèle une friction, une idée non mise en œuvre ou une piste écartée, capturez-la immédiatement sous `.agents/feedback/` au format décrit dans son README — ne corrigez rien en silence. `/improve-mabza` intègre les entrées ouvertes.
+
 ## Taille des dossiers
 
 Budgets (au-delà, faire le ménage avant de continuer) :
