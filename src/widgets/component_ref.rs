@@ -297,6 +297,14 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     // The parameters' values in the caller's scope (Renderer::with_component).
     let mut runtime = cx.rt.clone();
     for parameter in &component.root.inspector.component_parameters {
+        // An item of a generated list without data on the canvas (a list from a query, Meal Planner's diets): the builder
+        // shows the component's own label for it (« [dietType] »), as FlutterFlow's canvas does.
+        let input = n.inspector.component_arguments.get(&parameter.name);
+        if !cx.preview() && input.is_some_and(|i| i.value.is_empty() && i.variable.as_deref().is_some_and(|b| b.source == crate::bindings::Source::DynamicItem
+            && crate::variable_sources::evaluate(b, Some(project), cx.rt, cx.viewport(), cx.dark).is_none_or(|v| v.trim().is_empty()))) {
+            runtime.constants.insert(format!("component.{id}.parameter.{}", parameter.name), format!("[{}]", parameter.name));
+            continue;
+        }
         let value = n.inspector.component_arguments.get(&parameter.name)
             .and_then(|input| match &input.variable {
                 Some(_) if !cx.preview() && input.value.starts_with('[') && input.value.ends_with(']') => Some(input.value.clone()),

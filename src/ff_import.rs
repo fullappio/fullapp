@@ -48,6 +48,9 @@ pub struct Report {
     /// What the rest of the archive gave (ff_import_data): action blocks, app events, backend queries, folders, media,
     /// and what was left out.
     pub data: Vec<String>,
+    /// The archive's widgets that aren't anywhere in the project (its pages' bodies and slots, its components), by
+    /// type: a widget the import read but couldn't place (`Page::slots`).
+    pub unplaced: BTreeMap<String, usize>,
 }
 
 impl Report {
@@ -1151,24 +1154,23 @@ impl Reader<'_> {
         self.apply(&mut n, &props, owner);
         self.apply_more(&mut n, &props, owner);
         if n.kind == Kind::Expandable {
-            // The header's text is the Expandable's; the expanded view (else the collapsed one) its body.
-            let mut slot = |name: &str| entry.get(name).and_then(|v| self.node(v, dir, owner));
-            // The header's text with its own style, colour and padding, as the panel draws it
-            // (VocoStar SettingsSupport: 16 regular grey questions, 10 above and below).
-            if let Some(head) = slot("header") {
-                if let Some(t) = first_text_node(&head) {
-                    *n.props.text_mut() = t.props.text().clone();
-                    // Kept as the Expandable's own header settings (an Expandable has no style of its own: these
-                    // were dropped on saving, and the header was exported in Title Medium).
-                    n.props.spec.insert("header_style".into(), t.props.style().clone());
-                    if t.props.font_size() > 0.0 { n.props.spec.insert("header_size".into(), t.props.font_size().to_string()); }
-                    if t.props.bold() { n.props.spec.insert("header_bold".into(), "true".into()); }
-                    if *t.props.color() != ColorRef::None { n.props.spec.insert("header_color".into(), crate::widget_specs::encode_color(t.props.color())); }
-                    if t.props.spec.contains_key("weight_regular") { n.props.spec.insert("weight_regular".into(), "1".into()); }
-                    n.props.spec.insert("header_padding".into(), t.props.padding.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(","));
-                }
-            }
-            n.children = slot("expanded").or_else(|| slot("collapsed")).into_iter().collect();
+            // Its three slots as FlutterFlow has them (`widgets::expandable::slots`): the Header, the Collapsed View and
+            // the Expanded View, each a PlaceholderWidget holding its widget with its settings and actions (VocoStar's
+            // questions, the templates' FAQ rows). The header's first text is mirrored as the Expandable's own.
+            let mut slot = |name: &str, label: &str| {
+                let read = entry.get(name).and_then(|v| self.node(v, dir, owner));
+                let mut holder = match read {
+                    Some(p) if p.kind == Kind::PlaceholderWidget => p,
+                    other => { let mut p = Node::new(Kind::PlaceholderWidget); p.children.extend(other); p }
+                };
+                holder.name = label.into();
+                holder
+            };
+            let header = slot("header", crate::widgets::expandable::HEADER);
+            if let Some(t) = first_text_node(&header) { *n.props.text_mut() = t.props.text().clone(); }
+            n.children = vec![header, slot("collapsed", crate::widgets::expandable::COLLAPSED), slot("expanded", crate::widgets::expandable::EXPANDED)];
+            if let Some(key) = text_of(entry, "key") { self.widget_keys.insert(key, n.id); }
+            n.animations = animations(&file);
             return Some(n);
         }
         if !kids.is_empty() || matches!(n.kind, Kind::Column | Kind::Row | Kind::Stack | Kind::ListView | Kind::GridView | Kind::Wrap | Kind::Container) {
@@ -1312,10 +1314,15 @@ impl Reader<'_> {
                         // the generated code.
                         let ours = |b: &Binding| b.source == Source::DynamicItem && (b.name.strip_prefix(&prefix).is_some_and(|r| r.is_empty() || r.starts_with('.')) || (b.page.is_none() && b.name.starts_with("item.")));
                         c.props.bindings.retain(|_, b| { let mut uses = false; each_binding(b, &mut |b| uses |= ours(b)); !uses });
-                        for input in c.inspector.component_arguments.values_mut() {
+                        // A component given one shows its parameter's label (« [dietType] »: Meal Planner's diets, as
+                        // FlutterFlow's canvas shows them).
+                        for (name, input) in c.inspector.component_arguments.iter_mut() {
                             let mut uses = false;
                             if let Some(b) = input.variable.as_deref_mut() { each_binding(b, &mut |b| uses |= ours(b)); }
-                            if uses { input.variable = None; }
+                            if uses {
+                                input.variable = None;
+                                if input.value.is_empty() && input.ty == VarType::String { input.value = format!("[{name}]"); }
+                            }
                         }
                         return;
                     }
@@ -2300,6 +2307,38 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
     reader.report.action_triggers = actions.by_trigger;
     reader.report.action_kinds = actions.by_kind;
     reader.report.action_skips = actions.left_out_by;
+    // The widgets of the archive left out of the project: their files (`…/node/id-<Type>_<key>.yaml`) whose key isn't
+    // a widget of the project; the Scaffold's own parts (AppBar, drawers, FAB) are the page's.
+    // What FlutterFlow itself doesn't show: a widget left among the Scaffold's children outside its slots (no drawer,
+    // no button: 3 templates), and the PlaceholderWidgets that only hold a branch's or a slot's widget (counted by
+    // their content).
+    let mut orphans = std::collections::HashSet::new();
+    for (path, text) in files.iter().filter(|(p, _)| p.starts_with("page/") && p.ends_with("/page-widget-tree-outline.yaml")) {
+        let _ = path;
+        let Ok(outline) = crate::yaml_edit::to_json(text) else { continue };
+        for c in outline.pointer("/node/children").and_then(Value::as_array).cloned().unwrap_or_default() {
+            let ty = text_of(&c, "key").and_then(|k| k.rsplit_once('_').map(|(t, _)| t.to_string())).unwrap_or_default();
+            if matches!(ty.as_str(), "Drawer" | "EndDrawer" | "FloatingActionButton") { continue; }
+            fn keys(v: &Value, out: &mut std::collections::HashSet<String>) {
+                match v {
+                    Value::Object(o) => { if let Some(Value::String(k)) = o.get("key") { out.insert(k.clone()); } o.values().for_each(|x| keys(x, out)) }
+                    Value::Array(a) => a.iter().for_each(|x| keys(x, out)),
+                    _ => {}
+                }
+            }
+            keys(&c, &mut orphans);
+        }
+    }
+    for path in files.keys().filter(|p| (p.starts_with("page/") || p.starts_with("component/")) && p.contains("/node/id-") && p.ends_with(".yaml") && !p.contains("/trigger_actions/")) {
+        let key = path.rsplit("/id-").next().unwrap_or_default().trim_end_matches(".yaml");
+        // The type before the key (« Scaffold_container1_50 »: a Scaffold).
+        let ty = key.split('_').next().unwrap_or(key);
+        if matches!(ty, "Scaffold" | "AppBar" | "Drawer" | "EndDrawer" | "FloatingActionButton" | "PlaceholderWidget") || orphans.contains(key) { continue; }
+        // A component's root is the component.
+        if path.starts_with("component/") && path.split('/').nth(1).is_some_and(|c| c == format!("id-{key}")) { continue; }
+        let placed = reader.widget_keys.get(key).is_some_and(|id| crate::app::find_node(&project, *id).is_some());
+        if !placed { *reader.report.unplaced.entry(ty.to_string()).or_default() += 1; }
+    }
     icon_fonts(&mut project, &reader.assets);
     custom_fonts(&mut project, &files, &|p| reader.asset(p));
     for file in reader.used.take() {

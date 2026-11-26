@@ -90,6 +90,30 @@ pub struct DisplayList {
     pub ops: Vec<Op>,
 }
 
+/// The border of an outlined field (`InputDecorator`'s `_BorderContainer`) whose label floats: the three parts it is
+/// drawn in around its gap (`OutlineInputBorder.paint`: from 4 before the label to 4 after its 0.75 scaled width, on its
+/// top edge), in the same coordinates as `rect`.
+fn outline_gap(cx: &BuildCx, id: BoxId, rect: Rect) -> Option<[Rect; 3]> {
+    let b = cx.tree.node(id);
+    if b.origin.flutter != "_BorderContainer" { return None; }
+    let parent = cx.tree.node(b.parent?);
+    let Prim::InputDecorator(spec) = &parent.prim else { return None };
+    if !spec.outline || !spec.label || spec.floating_label_progress < 1.0 { return None; }
+    let label = *parent.children.get(if spec.input { 2 } else { 1 })?;
+    let l = cx.tree.node(label);
+    let (gap_x, gap_w) = (l.offset.x - b.offset.x - 4.0, l.size.w * 0.75 + 8.0);
+    let band = spec.border_weight.max(1.0) * 2.0 + 1.0;
+    let (x0, y0, w, h) = (rect.x, rect.y, rect.w, rect.h);
+    let gx0 = (x0 + gap_x).max(x0);
+    let gx1 = (x0 + gap_x + gap_w).min(x0 + w);
+    let big = 1.0e4;
+    Some([
+        Rect::new(x0 - big, y0 + band, w + 2.0 * big, h + big),
+        Rect::new(x0 - big, y0 - big, gx0 - (x0 - big), big + band),
+        Rect::new(gx1, y0 - big, (x0 + w + big) - gx1, big + band),
+    ])
+}
+
 fn rect_at(cx: &BuildCx, id: BoxId, at: Offset) -> Rect {
     Rect::from_origin_size(at, cx.tree.node(id).size)
 }
@@ -131,7 +155,16 @@ fn visit(cx: &BuildCx, id: BoxId, parent: Offset, errors: &HashMap<BoxId, ()>, o
                 ops.push(Op::Fill { rect, radius, circle, color: c });
             }
             if let Some(border) = d.border {
-                ops.push(Op::Border { rect, radius, circle, border });
+                match outline_gap(cx, id, rect) {
+                    // An outlined field's border opens under its floating label (`OutlineInputBorder`'s gap): drawn in the
+                    // three parts around it.
+                    Some(gap) => for part in gap {
+                        ops.push(Op::ClipPush(part));
+                        ops.push(Op::Border { rect, radius, circle, border });
+                        ops.push(Op::ClipPop);
+                    },
+                    None => ops.push(Op::Border { rect, radius, circle, border }),
+                }
             }
             match pos {
                 DecorationPosition::Background => out.ops.extend(ops),

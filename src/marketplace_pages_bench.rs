@@ -52,6 +52,8 @@ struct Bench {
     streamed: usize,
     dead: BTreeSet<String>,
     error: Option<String>,
+    /// The archive's widgets the import left out of the project, by type (`ff_import::Report::unplaced`).
+    unplaced: BTreeMap<String, usize>,
 }
 
 fn walk_json(v: &Value, parent: &str, f: &mut dyn FnMut(&str, &str, &Value)) {
@@ -107,6 +109,7 @@ fn bench(path: &Path, assets: Option<&Path>, dead: &BTreeSet<String>) -> Bench {
     b.actions_left_out = report.actions_skipped;
     b.unknown = report.unknown.clone();
     b.bound_labels = report.placeholders;
+    b.unplaced = report.unplaced.clone();
     let all_text: String = files.values().map(String::as_str).collect();
     let check = |b: &mut Bench, path: &str| {
         if path.is_empty() { return; }
@@ -173,7 +176,9 @@ pub fn run(dir: &Path, assets: Option<&Path>, json_out: Option<&Path>, only: Opt
     let mut unknown: BTreeMap<String, usize> = BTreeMap::new();
     let mut unread: BTreeMap<String, usize> = BTreeMap::new();
     let mut legacy: BTreeMap<String, usize> = BTreeMap::new();
+    let mut unplaced: BTreeMap<String, usize> = BTreeMap::new();
     for r in &results {
+        for (k, n) in &r.unplaced { *unplaced.entry(k.clone()).or_default() += n; }
         for (k, n) in &r.unknown { *unknown.entry(k.clone()).or_default() += n; }
         for (k, n) in &r.unread { *unread.entry(k.clone()).or_default() += n; }
         for (k, n) in &r.legacy_left { *legacy.entry(k.clone()).or_default() += n; }
@@ -183,6 +188,7 @@ pub fn run(dir: &Path, assets: Option<&Path>, json_out: Option<&Path>, only: Opt
         sum(&|r| r.pages), sum(&|r| r.components), sum(&|r| r.widgets), sum(&|r| r.actions), sum(&|r| r.actions_left_out));
     println!("widgets kept as labelled boxes: {} ({})", unknown.values().sum::<usize>(), top(&unknown));
     println!("property groups unread: {} ({})", unread.values().sum::<usize>(), top(&unread));
+    println!("widgets left out of the project: {} in {} templates ({})", unplaced.values().sum::<usize>(), results.iter().filter(|r| !r.unplaced.is_empty()).count(), top(&unplaced));
     println!("old fields left outside actions: {} ({})", legacy.values().sum::<usize>(), top(&legacy));
     println!("values the migration couldn't place: {}", sum(&|r| r.lost.values().sum()));
     println!("texts left at a new widget's default: {} in {} templates", sum(&|r| r.default_texts.len()), results.iter().filter(|r| !r.default_texts.is_empty()).count());
@@ -195,7 +201,7 @@ pub fn run(dir: &Path, assets: Option<&Path>, json_out: Option<&Path>, only: Opt
         let rows: Vec<Value> = results.iter().map(|r| json!({
             "id": r.name, "error": r.error, "pages": r.pages, "components": r.components, "widgets": r.widgets, "actions": r.actions,
             "actions_left_out": r.actions_left_out, "unknown": r.unknown, "unread": r.unread, "legacy_left": r.legacy_left, "lost": r.lost,
-            "default_texts": r.default_texts, "bound_labels": r.bound_labels, "images": r.images, "missing": r.missing, "dead": r.dead, "streamed": r.streamed,
+            "default_texts": r.default_texts, "unplaced": r.unplaced, "bound_labels": r.bound_labels, "images": r.images, "missing": r.missing, "dead": r.dead, "streamed": r.streamed,
         })).collect();
         std::fs::write(out, serde_json::to_string_pretty(&rows).unwrap_or_default()).map_err(|e| format!("{}: {e}", out.display()))?;
     }

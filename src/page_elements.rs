@@ -493,10 +493,16 @@ pub fn canvas(app: &mut FlowApp, ui: &Ui, painter: &egui::Painter, screen: Rect,
     let key = open_drawer(app, ui.ctx())?;
     let clip = painter.with_clip_rect(screen);
     let rect = paint_drawer(&clip, screen, s, &page, &app.project, app.canvas_dark, key == "End Drawer");
-    if selected(app, ui.ctx()) == Some(key) { crate::app_bar::paint_selection(&clip, rect, &name(&page, key)); }
+    // Its outline and tag once its content is drawn (`paint_drawer_selection`).
     // The drawer takes the clicks on it (its content's widgets above it); the scrim gives the page back.
     let _ = ui.interact(rect, ui.id().with("page_drawer"), Sense::click());
     Some((rect, key))
+}
+
+/// The drawer `key` picked in the tree: its outline and its tag, over its content.
+pub fn paint_drawer_selection(app: &FlowApp, ctx: &egui::Context, painter: &egui::Painter, rect: Rect, key: &str) {
+    let Some(page) = app.page() else { return };
+    if selected(app, ctx) == Some(key) { crate::app_bar::paint_selection(painter, rect, &name(page, key)); }
 }
 
 /// The drawer's content (`DrawerOptions::child`) of the drawer `key`.

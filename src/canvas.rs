@@ -880,6 +880,7 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
             let cx = crate::screen::SlotCx { project: &app.project, rt: &rt, painter: painter.with_clip_rect(screen_rect), dark: app.canvas_dark, s, preview: false, time: app.time, viewport: dsize, device: dev };
             slots.extend(crate::screen::draw_drawer_child(&cx, child, panel));
         }
+        crate::page_elements::paint_drawer_selection(app, ui.ctx(), &painter.with_clip_rect(screen_rect), panel, key);
     }
     let slot_hit = |pos: egui::Pos2| slots.iter().enumerate().filter(|(_, p)| p.in_component.is_none() && p.rect.contains(pos)).max_by_key(|(i, p)| (p.depth, *i)).map(|(_, p)| p.id);
     if let Some(area) = slots.iter().filter(|p| p.depth <= 1).map(|p| p.rect).reduce(|a, b| a.union(b)) {

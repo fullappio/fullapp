@@ -624,6 +624,11 @@ impl<'a> Reader<'a> {
                     Some(page) => Target::Widget(page.root.id, slot),
                     None => { self.left_out_chain(&chain, &folder, "its page isn't in the imported project"); continue }
                 },
+                // A component's: on its root.
+                (slot @ Slot::Shortcut(_), Owner::Component(id)) if widget == owner_key && !self.keys.widgets.get(&widget).is_some_and(|w| crate::app::find_node(self.project, *w).is_some()) => match self.project.component(id) {
+                    Some(c) => Target::Widget(c.root.id, slot),
+                    None => { self.left_out_chain(&chain, &folder, "its component isn't in the imported project"); continue }
+                },
                 (slot @ (Slot::Flow(_) | Slot::Callback(_) | Slot::Shortcut(_)), _) => match self.keys.widgets.get(&widget).filter(|id| crate::app::find_node(self.project, **id).is_some()) {
                     Some(id) => Target::Widget(*id, slot),
                     None => { self.left_out_chain(&chain, &folder, &format!("widget {widget} isn't in the imported tree")); continue }

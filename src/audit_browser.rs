@@ -770,6 +770,37 @@ impl Session {
                 self.type_at(point, action["value"].as_str().unwrap_or(""));
             }
             // Draws until the Test Live run reaches `until` ("imported", "ready", or "done": ready or failed).
+            // A template of the local marketplace opened as « Clone for Free » does (its archive `<root>/fullapp/<id>.zip`,
+            // its media from `<root>/template-assets` or $FULLAPP_TEMPLATE_ASSETS), on the page named `page`; `element`
+            // picks one of its Scaffold's parts (« AppBar », « Drawer », « End Drawer »), `widget` a widget by its name.
+            "open_template" => {
+                let root = std::path::PathBuf::from(action["root"].as_str().unwrap_or("marketplace-local"));
+                let id = action["id"].as_str().ok_or("Missing template id")?;
+                let files = crate::ff_import::read_archive(&root.join("fullapp").join(format!("{id}.zip")))?;
+                let assets = Some(root.join("template-assets")).filter(|a| a.join("index.json").is_file());
+                let (mut project, _) = crate::ff_import::marketplace_project_at(&files, assets.as_deref())?;
+                crate::app::prepare_opened(&mut project);
+                self.original = project.clone();
+                self.app.open_project(project, None);
+                if let Some(name) = action["page"].as_str() {
+                    let page = self.app.project.pages.iter().find(|p| p.name == name).ok_or(format!("No page {name}"))?.id;
+                    self.app.editing = Editing::Page(page);
+                }
+                self.app.selected = None;
+                for _ in 0..4 { self.draw(vec![]); }
+                // The canvas, not the notice of the custom code said with the standard names.
+                self.app.code_rewrite_notice.clear();
+                if let Some(element) = action["element"].as_str() {
+                    let page = self.app.page().map(|p| p.id).ok_or("No page open")?;
+                    if element == "AppBar" { crate::right::select_page_element(&self.ctx, page, Some("AppBar")); }
+                    else { crate::page_elements::select(&mut self.app, &self.ctx, element); }
+                }
+                if let Some(name) = action["widget"].as_str() {
+                    let id = self.app.page().and_then(|p| { let mut found = None; p.walk_all(&mut |n| if found.is_none() && (n.name == name || n.props.text() == name) { found = Some(n.id) }); found });
+                    self.app.selected = Some(id.ok_or(format!("No widget {name}"))?);
+                }
+                for _ in 0..8 { self.draw(vec![]); }
+            }
             "wait_test_live" => {
                 let until = action["until"].as_str().unwrap_or("done").to_string();
                 let timeout = std::time::Duration::from_secs(action["timeout"].as_u64().unwrap_or(900));
