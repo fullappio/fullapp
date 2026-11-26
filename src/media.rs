@@ -280,8 +280,19 @@ pub fn sources(project: &Project) -> BTreeSet<String> {
     }
     // The project's own icon fonts (« theme.icon_fonts »: the VocoStar crown), declared under `fonts:` (codegen::pubspec).
     for (_, file) in icon_fonts(project) { sources.insert(file); }
+    // The theme's own text fonts (« theme.text_fonts »: a template's SF Pro), declared under `fonts:` too.
+    for (_, files) in text_fonts(project) { sources.extend(files); }
     sources.retain(|s| !s.is_empty() && !is_remote(s));
     sources
+}
+
+/// The project's text fonts that google_fonts doesn't have: family → its files, regular then bold (« theme.text_fonts »,
+/// an import's), those on this computer.
+pub fn text_fonts(project: &Project) -> Vec<(String, Vec<String>)> {
+    project.settings.get("theme.text_fonts")
+        .and_then(|map| serde_json::from_str::<std::collections::BTreeMap<String, Vec<String>>>(map).ok())
+        .map(|m| m.into_iter().filter(|(family, files)| crate::text_engine::fonts::google_family(family).is_none() && !files.is_empty() && files.iter().all(|f| Path::new(f).is_file())).collect())
+        .unwrap_or_default()
 }
 
 /// The project's icon fonts: family → file (« theme.icon_fonts », an import's).

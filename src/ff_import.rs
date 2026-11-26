@@ -9,6 +9,9 @@
 //! as a labelled box. The actions of every trigger are read once the tree is (`ff_import_actions`). An archive this
 //! build wrote (`fullappFormat` in app-details.yaml) is read whole by `project_yaml_read` instead.
 
+#[path = "ff_import_widgets.rs"]
+mod widgets;
+
 use crate::bindings::{Binding, Input, Source};
 use crate::model::*;
 use serde_json::Value;
@@ -448,6 +451,10 @@ struct Reader<'a> {
     data_keys: crate::ff_import_data::Keys,
     /// Backend queries read.
     queries: usize,
+    /// A marketplace template's files in the local cache, by reference (`cached_assets`).
+    cached: HashMap<String, String>,
+    /// The cached files the import used, in order: listed in the project's Media.
+    used: std::cell::RefCell<Vec<String>>,
 }
 
 /// The project's files (images, animations) beside the archive: the archive doesn't carry them,
@@ -486,8 +493,9 @@ fn referenced_assets(files: &BTreeMap<String, String>) -> std::collections::BTre
         let mut rest = text.as_str();
         while let Some(i) = rest.find("projects/") {
             let tail = &rest[i..];
-            let end = tail.find(|c: char| c == '"' || c == '\'' || c.is_whitespace()).unwrap_or(tail.len());
-            let path = &tail[..end];
+            // A path ends with its quote or its line (a font's name may hold spaces: « Cera Pro Medium.otf »).
+            let end = tail.find(|c: char| c == '"' || c == '\'' || c == '\n' || c == '\r' || c == '\\').unwrap_or(tail.len());
+            let path = tail[..end].trim_end();
             let parts: Vec<&str> = path.split('/').collect();
             if parts.len() >= 5 && parts[2] == "assets" && !parts[4].is_empty() && !path.contains("..") { out.insert(path.to_string()); }
             rest = &tail[end.max(1)..];
@@ -519,6 +527,43 @@ fn fetch_assets(paths: &std::collections::BTreeSet<String>) -> HashMap<String, S
         out.insert(path.clone(), file.to_string_lossy().to_string());
     }
     out
+}
+
+/// A reference to a file as `scripts/marketplace/assets.py` keys it: trimmed, the storage bucket's own files as
+/// « projects/… » (percent-decoded), web addresses as written.
+pub(crate) fn asset_reference(path: &str) -> String {
+    if path.starts_with("data:") { return path.to_string(); }
+    let path = path.trim().trim_end_matches('\\').trim();
+    match path.strip_prefix(FF_ASSET_BUCKET).or_else(|| (path.starts_with("projects/") || path.starts_with("teams/")).then_some(path)) {
+        Some(rest) => {
+            let b = rest.as_bytes();
+            let mut out = Vec::with_capacity(b.len());
+            let mut i = 0;
+            while i < b.len() {
+                let hex = |c: u8| (c as char).to_digit(16).map(|d| d as u8);
+                if let (b'%', Some(Some(hi)), Some(Some(lo))) = (b[i], b.get(i + 1).map(|c| hex(*c)), b.get(i + 2).map(|c| hex(*c))) {
+                    out.push(hi << 4 | lo);
+                    i += 3;
+                    continue;
+                }
+                out.push(b[i]);
+                i += 1;
+            }
+            String::from_utf8_lossy(&out).to_string()
+        }
+        None => path.to_string(),
+    }
+}
+
+/// The marketplace's cache of the templates' files (`<cache>/index.json`: reference → file, written by
+/// scripts/marketplace/assets.py): each reference with its file on this computer, those present only. The cache is
+/// `assets`, else `$FULLAPP_TEMPLATE_ASSETS`.
+fn cached_assets(assets: Option<&Path>) -> HashMap<String, String> {
+    let dir = assets.map(Path::to_path_buf).or_else(|| std::env::var_os("FULLAPP_TEMPLATE_ASSETS").map(std::path::PathBuf::from));
+    let Some(dir) = dir else { return HashMap::new() };
+    let Some(index) = std::fs::read_to_string(dir.join("index.json")).ok().and_then(|t| serde_json::from_str::<HashMap<String, String>>(&t).ok()) else { return HashMap::new() };
+    index.into_iter().filter(|(_, file)| !file.contains("..")).map(|(r, file)| (r, dir.join(file)))
+        .filter(|(_, file)| file.is_file()).map(|(r, file)| (r, file.to_string_lossy().to_string())).collect()
 }
 
 impl Reader<'_> {
@@ -623,6 +668,13 @@ impl Reader<'_> {
                 };
                 arg(args, &name, b)
             }
+            // A global property (Is Dark Mode, Is Web…): FinWallet's logos, one for each mode.
+            "GLOBAL_PROPERTIES" => {
+                let name = global_property(&text_of(v, "baseVariable.globalProperties.property")?)?;
+                let mut b = Binding::new(Source::Global, name);
+                b.ty = Some(if name.starts_with("Is ") { VarType::Boolean } else { VarType::String });
+                arg(args, name, b)
+            }
             "LIST_MAP" => lambda?.to_string(),
             // The item of a list around this one: bound once that list is built (`node`).
             "GENERATOR_VARIABLE" => {
@@ -692,6 +744,8 @@ impl Reader<'_> {
             } else if let Some(contains) = op.get("listContains") {
                 let element = self.code_of(contains.get("element")?, owner, lambda, args)?;
                 code = format!("{code}.contains({element})");
+            } else if op.get("negate").is_some() {
+                code = format!("!({code})");
             } else {
                 return None;
             }
@@ -723,6 +777,13 @@ impl Reader<'_> {
     /// An asset path of the original ("projects/<id>/assets/<key>/logo.png") as a file on this
     /// computer when one of that name was found; web addresses stay as they are.
     fn asset(&self, path: &str) -> String {
+        // A marketplace template's file, from the local cache (cloning needs no network).
+        if let Some(file) = self.cached.get(&asset_reference(path)) {
+            // Listed in the project's Media too: a Container's background is drawn and exported by its asset name.
+            let mut used = self.used.borrow_mut();
+            if !used.contains(file) { used.push(file.clone()); }
+            return file.clone();
+        }
         if path.starts_with("http") { return path.to_string(); }
         // The project's own file, downloaded; else one of that name beside the archive; else
         // where FlutterFlow keeps it.
@@ -927,7 +988,13 @@ impl Reader<'_> {
             }
             (_, parameter, state, _) => {
                 self.report.placeholders += 1;
-                let name = parameter.or(state).or_else(|| text_of(var, "operations.0.accessDataStructField.fieldIdentifier.name")).unwrap_or_else(|| words(&source).to_lowercase());
+                // As FlutterFlow's builder labels it: the field read last (« [meal_name] » for mealRef → meal_name),
+                // a signed-in user's field or property (« [diet] », « [Display Name] »), else the variable.
+                let field = var.get("operations").and_then(Value::as_array).and_then(|ops| ops.iter().rev().find_map(|op|
+                    text_of(op, "accessDataStructField.fieldIdentifier.name").or_else(|| text_of(op, "accessDocumentField.fieldIdentifier.name"))));
+                let user = (source.trim_end_matches('+') == "FIREBASE_AUTH_USER").then(|| text_of(var, "baseVariable.auth.usersDataField.name")
+                    .or_else(|| text_of(var, "baseVariable.auth.property").map(|p| words(&p)))).flatten();
+                let name = field.or(user).or(parameter).or(state).unwrap_or_else(|| words(&source).to_lowercase());
                 Some(fallback.unwrap_or(format!("[{name}]")))
             }
         }
@@ -1065,6 +1132,7 @@ impl Reader<'_> {
         // The palette's sample media for a new widget isn't the archive's: none unless it says.
         if matches!(n.kind, Kind::MediaDisplay | Kind::VideoPlayer) { n.props.label_mut().clear(); }
         self.apply(&mut n, &props, owner);
+        self.apply_more(&mut n, &props, owner);
         if n.kind == Kind::Expandable {
             // The header's text is the Expandable's; the expanded view (else the collapsed one) its body.
             let mut slot = |name: &str| entry.get(name).and_then(|v| self.node(v, dir, owner));
@@ -1134,6 +1202,19 @@ impl Reader<'_> {
             if let Some(query) = crate::ff_import_data::backend_query(request, &keys, &mut |v| self.passed_value(v, owner)) { n.inspector.backend = Some(query); }
         }
         if n.inspector.backend.is_some() { self.queries += 1; }
+        // A list query (Firestore, Supabase…) on a list generates its children without a « generatorVariable »: the
+        // builder shows its template and faded copies (Meal Planner's meals grid), its items named as FlutterFlow does
+        // (« gridViewMealsRecord »).
+        if n.inspector.backend.is_some() && file.get("generatorVariable").is_none() && n.children.len() == 1
+            && matches!(n.kind, Kind::ListView | Kind::GridView | Kind::Column | Kind::Row | Kind::Wrap)
+            && at(&file, "databaseRequest.returnParameter.dataType.listType").is_some() {
+            let collection = text_of(&file, "databaseRequest.returnParameter.dataType.subType.collectionIdentifier.name")
+                .or_else(|| text_of(&file, "databaseRequest.returnParameter.dataType.subType.tableIdentifier.name")).unwrap_or_default();
+            let mut item: String = ty.chars().next().map(|c| c.to_ascii_lowercase()).into_iter().chain(ty.chars().skip(1)).collect();
+            item.push_str(&crate::codegen::pascal(&collection));
+            item.push_str("Record");
+            n.props.spec.insert("generator".into(), item);
+        }
         // Generated children ("generatorVariable"): from an app state list, kept as the list's
         // source; the fields its template shows point at this list.
         if let Some(generator) = file.get("generatorVariable") {
@@ -1219,6 +1300,11 @@ impl Reader<'_> {
     /// and opacity.
     fn common(&mut self, p: &mut WidgetProps, v: &Value) {
         if let Some(pad) = v.get("padding").and_then(padding_of) { p.padding = pad; }
+        // The screen sizes it's hidden on (Treads.io's side rail and desktop header, hidden on phones).
+        if let Some(r) = v.get("responsiveVisibility") {
+            let shown = |k: &str| flag(r, k) != Some(true);
+            p.responsive_visibility = crate::responsive::Visibility { mobile: shown("phoneHidden"), tablet: shown("tabletHidden"), tablet_landscape: shown("tabletLandscapeHidden"), desktop: shown("desktopHidden") };
+        }
         // A visibility setting of any kind: the Widget Tree's eye (FlutterFlow 7.2.44, VocoStar captures 05 and 07).
         if at(v, "visibility.visibleValue").is_some() { p.spec.insert("conditional_visibility".into(), "1".into()); }
         // Conditional visibility: the builder hides a widget bound to a condition whose most recent
@@ -1267,6 +1353,15 @@ impl Reader<'_> {
         p.bindings.insert("visible".into(), b);
         p.visible_if.clear();
         p.show_in_builder = value.get("mostRecentInputValue").and_then(Value::as_bool) != Some(false);
+        // Shown by the mode alone (Is Dark Mode, or its negation): FlutterFlow's canvas, in light mode, shows the light
+        // one only (FinWallet's two logos were drawn side by side).
+        let var = value.get("variable").unwrap_or(&Value::Null);
+        if value.get("mostRecentInputValue").is_none() && text_of(var, "source").as_deref() == Some("GLOBAL_PROPERTIES") {
+            let property = text_of(var, "baseVariable.globalProperties.property").unwrap_or_default();
+            let negated = var.get("operations").and_then(Value::as_array).is_some_and(|o| o.len() == 1 && o[0].get("negate").is_some());
+            let dark = match property.as_str() { "IS_DARK_MODE" | "DARK_MODE" => Some(true), "IS_LIGHT_MODE" | "LIGHT_MODE" => Some(false), _ => None };
+            if let Some(dark) = dark { p.show_in_builder = dark == negated; }
+        }
     }
 
     /// A condition as FlutterFlow's chip writes it: « type == 'home' », « job is true », else the value's description.
@@ -1368,7 +1463,16 @@ impl Reader<'_> {
                     p.spec.insert("shadow_blur".into(), crate::shaders::dart_double(e * 3.0));
                     p.spec.insert("shadow_dy".into(), crate::shaders::dart_double(e));
                 }
-                if let Some(path) = text_of(&c, "boxDecoration.image.pathValue.inputValue") { p.container_mut().background_image = self.asset(&path); }
+                if let Some(path) = text_of(&c, "boxDecoration.image.pathValue.inputValue")
+                    .or_else(|| text_of(&c, "boxDecoration.image.pathValue.variable.uiBuilderValue.serializedValue"))
+                    .or_else(|| text_of(&c, "boxDecoration.image.pathValue.variable.defaultValue.serializedValue"))
+                    .or_else(|| text_of(&c, "boxDecoration.image.pathValue.mostRecentInputValue")).filter(|v| !v.trim().is_empty()) {
+                    p.container_mut().background_image = self.asset(&path);
+                    if let Some(fit) = text_of(&c, "boxDecoration.image.fit").and_then(|f| f.strip_prefix("FF_BOX_FIT_").map(str::to_lowercase)) {
+                        let fit = match fit.as_str() { "fit_width" => "fitWidth".to_string(), "fit_height" => "fitHeight".to_string(), "scale_down" => "scaleDown".to_string(), f => f.to_string() };
+                        p.spec.insert("bg_fit".into(), fit);
+                    }
+                }
                 if let Some(w) = num(&c, "minDimensions.width.pixelsValue.inputValue").filter(|v| v.is_finite()) { p.container_mut().min_width = w; }
                 if let Some(h) = num(&c, "minDimensions.height.pixelsValue.inputValue").filter(|v| v.is_finite()) { p.container_mut().min_height = h; }
                 if let Some(w) = num(&c, "maxDimensions.width.pixelsValue.inputValue").filter(|v| v.is_finite()) { p.container_mut().max_width = w; }
@@ -1446,7 +1550,10 @@ impl Reader<'_> {
                     // A path from a variable: the original's builder draws nothing until it has one
                     // (VocoStar onboard00 and UserClone captures, 2026-11-15).
                     // Its UI Builder value is what the builder shows meanwhile (VocoStar CardVocalList).
-                    match text_of(&i, "pathValue.variable.uiBuilderValue.serializedValue").filter(|v| !v.trim().is_empty()) {
+                    // Else the last picture typed before the binding (`mostRecentInputValue`), which FlutterFlow's builder
+                    // keeps showing (UpHomes' and Meal Planner's photos of a bound document).
+                    match ["pathValue.variable.uiBuilderValue.serializedValue", "pathValue.variable.defaultValue.serializedValue", "pathValue.mostRecentInputValue"].iter()
+                        .find_map(|k| text_of(&i, k).filter(|v| !v.trim().is_empty())) {
                         Some(shown) => { p.spec.insert("builder_image".into(), self.asset(&shown)); }
                         // No path at all draws nothing either (VocoStar index: an empty network image).
                         None => { p.spec.insert("image_unset".into(), "1".into()); }
@@ -1693,7 +1800,7 @@ fn kinds() -> HashMap<&'static str, Kind> {
     // The original's type names where the rebuild's label differs.
     for (name, k) in [("Form", Kind::Form), ("RichTextSpan", Kind::RichTextSpan), ("Switch", Kind::Switch), ("ToggleIcon", Kind::ToggleIcon),
         // The archive's own name where the label is the tree's (« GenUIChatWidget »).
-        ("GenUIChat", Kind::GenUIChat)] { map.insert(name, k); }
+        ("GenUIChat", Kind::GenUIChat), ("HtmlView", Kind::HtmlView)] { map.insert(name, k); }
     map
 }
 
@@ -1713,10 +1820,20 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
 
 /// Import a locally archived marketplace item, including a library containing only code.
 pub fn marketplace_project(files: &BTreeMap<String, String>) -> Result<(Project, Report), String> {
-    read_project(files, None, true)
+    marketplace_project_at(files, None)
+}
+
+/// The same, its pictures, animations and fonts taken from the marketplace's cache `assets` (else
+/// `$FULLAPP_TEMPLATE_ASSETS`; scripts/marketplace/assets.py), without network.
+pub fn marketplace_project_at(files: &BTreeMap<String, String>, assets: Option<&Path>) -> Result<(Project, Report), String> {
+    read_project_cached(files, None, true, cached_assets(assets))
 }
 
 fn read_project(files: &BTreeMap<String, String>, archive: Option<&Path>, local_marketplace: bool) -> Result<(Project, Report), String> {
+    read_project_cached(files, archive, local_marketplace, HashMap::new())
+}
+
+fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>, local_marketplace: bool, cached: HashMap<String, String>) -> Result<(Project, Report), String> {
     // The archive may sit in a folder of its own inside the ZIP.
     let prefix = files.keys().find(|k| k.ends_with("app-details.yaml")).map(|k| k.trim_end_matches("app-details.yaml").to_string())
         .ok_or("This archive has no app-details.yaml: it isn't a FlutterFlow \"Download Project YAMLs\" archive.")?;
@@ -1738,11 +1855,13 @@ fn read_project(files: &BTreeMap<String, String>, archive: Option<&Path>, local_
     let mut project = project_from_template("Blank", &name);
     let mut reader = Reader { files: &files, components: HashMap::new(), parameters: HashMap::new(), parameter_keys: HashMap::new(), kinds: kinds(), style_colours: HashMap::new(),
         assets: asset_index(archive), fetched: HashMap::new(), page_ids: HashMap::new(), state_keys: HashMap::new(), state_types: HashMap::new(), widget_keys: HashMap::new(), report: Report { app_name: name.clone(), ..Default::default() },
-        data_keys: crate::ff_import_data::keys(&files), queries: 0 };
+        data_keys: crate::ff_import_data::keys(&files), queries: 0, cached, used: Default::default() };
     // The project's uploaded files (pictures, animations, fonts): fetched, then known by name too
     // (fonts and icon fonts are looked up by file name), and listed in its Media.
     let referenced = referenced_assets(&files);
     if !local_marketplace { reader.fetched = fetch_assets(&referenced); }
+    // A marketplace template's own uploads, from the cache (fonts are found by their file name, below).
+    else { reader.fetched = referenced.iter().filter_map(|p| Some((p.clone(), reader.cached.get(&asset_reference(p))?.clone()))).collect(); }
     for (path, file) in &reader.fetched {
         if let Some(name) = path.rsplit('/').next() { reader.assets.insert(name.to_string(), file.clone()); }
     }
@@ -1981,6 +2100,8 @@ fn read_project(files: &BTreeMap<String, String>, archive: Option<&Path>, local_
             None => None,
         };
         let body = scaffold.get("body").and_then(|b| reader.node(b, &dir, None));
+        // Its FloatingActionButton and drawers (ff_import_widgets).
+        reader.page_elements(&mut page, &scaffold, &dir);
         page.root = match body {
             Some(mut root) => {
                 if root.props.width_mode == SizeMode::Auto { root.props.width_mode = SizeMode::Fill; }
@@ -2102,6 +2223,11 @@ fn read_project(files: &BTreeMap<String, String>, archive: Option<&Path>, local_
     reader.report.action_kinds = actions.by_kind;
     reader.report.action_skips = actions.left_out_by;
     icon_fonts(&mut project, &reader.assets);
+    custom_fonts(&mut project, &files, &|p| reader.asset(p));
+    for file in reader.used.take() {
+        let lower = file.to_lowercase();
+        if !project.assets.contains(&file) && !lower.ends_with(".ttf") && !lower.ends_with(".otf") { project.assets.push(file); }
+    }
     text_fonts(&mut project, &reader.assets);
     // FlutterFlow's names in the custom code: the standard ones (PLAN_CODE_PROPRE.md phase 5), said in the report and
     // kept in the project to be shown when it is opened (with Undo).
@@ -2216,12 +2342,30 @@ fn icon_fonts(project: &mut Project, assets: &HashMap<String, String>) {
     if !fonts.is_empty() { project.settings.insert("theme.icon_fonts".into(), serde_json::to_string(&fonts).unwrap_or_default()); }
 }
 
+/// The theme's own fonts (theme.yaml `customFonts`: a family, its files by weight) on this computer, kept in
+/// "theme.text_fonts" as [regular, bold] for each family, which the theme's styles and the texts' own families name
+/// (Meal Planner: SF Pro, SF-Pro-Text-*.otf).
+fn custom_fonts(project: &mut Project, files: &BTreeMap<String, String>, asset: &dyn Fn(&str) -> String) {
+    let Some(Value::Array(fonts)) = yaml(files, "theme.yaml").and_then(|t| t.get("customFonts").cloned()) else { return };
+    let mut out: BTreeMap<String, Vec<String>> = project.settings.get("theme.text_fonts").and_then(|t| serde_json::from_str(t).ok()).unwrap_or_default();
+    for font in &fonts {
+        let Some(family) = text_of(font, "fontFamily") else { continue };
+        let weighted: Vec<(u32, bool, String)> = font.get("fontFileData").and_then(Value::as_array).cloned().unwrap_or_default().iter().filter_map(|f| {
+            let file = asset(&text_of(f, "fontFilePath")?);
+            (!file.starts_with("http") && Path::new(&file).is_file()).then(|| (text_of(f, "weight").and_then(|w| w.trim_start_matches('w').parse().ok()).unwrap_or(400), flag(f, "italic").unwrap_or(false), file))
+        }).filter(|(_, italic, _)| !italic).collect();
+        let nearest = |target: u32| weighted.iter().min_by_key(|(w, _, _)| (*w as i64 - target as i64).abs()).map(|(_, _, f)| f.clone());
+        if let (Some(regular), Some(bold)) = (nearest(400), nearest(700)) { out.insert(family, vec![regular, bold]); }
+    }
+    if !out.is_empty() { project.settings.insert("theme.text_fonts".into(), serde_json::to_string(&out).unwrap_or_default()); }
+}
+
 /// The theme's text fonts found beside the archive (<Family>-Regular.ttf, <Family>-Bold.ttf…),
 /// kept in "theme.text_fonts" so the canvas writes with them (VocoStar: Rubik).
 fn text_fonts(project: &mut Project, assets: &HashMap<String, String>) {
     let mut fonts: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for family in [&project.theme.heading_font, &project.theme.body_font] {
-        if family.is_empty() || fonts.contains_key(family) { continue; }
+        if family.is_empty() || fonts.contains_key(family) || project.settings.get("theme.text_fonts").is_some_and(|t| t.contains(&format!("\"{family}\""))) { continue; }
         let file = family.replace(' ', "");
         let find = |weights: &[&str]| weights.iter().find_map(|w| [".ttf", ".otf"].iter().find_map(|e| assets.get(&format!("{file}-{w}{e}")).cloned()));
         if let Some(regular) = find(&["Regular", "Medium"]) {
@@ -2229,7 +2373,11 @@ fn text_fonts(project: &mut Project, assets: &HashMap<String, String>) {
             fonts.insert(family.clone(), vec![regular, bold]);
         }
     }
-    if !fonts.is_empty() { project.settings.insert("theme.text_fonts".into(), serde_json::to_string(&fonts).unwrap_or_default()); }
+    if !fonts.is_empty() {
+        let mut all: BTreeMap<String, Vec<String>> = project.settings.get("theme.text_fonts").and_then(|t| serde_json::from_str(t).ok()).unwrap_or_default();
+        all.extend(fonts);
+        project.settings.insert("theme.text_fonts".into(), serde_json::to_string(&all).unwrap_or_default());
+    }
 }
 
 /// nav-bar.yaml: shown or not, its style, colours, labels and the pages' order, into the Nav Bar
@@ -2262,6 +2410,12 @@ fn nav_bar(project: &mut Project, files: &BTreeMap<String, String>, page_ids: &H
         ("navbar.unselected", bar.get("unselectedIconColor")), ("navbar.indicator", at(&bar, "floatingNavBarSettings.selectedBackgroundColor"))];
     let colours: Vec<(&str, String)> = colours.iter().filter_map(|(k, v)| hex(project, *v).map(|h| (*k, h))).collect();
     for (k, h) in colours { project.settings.insert(k.into(), h); }
+    // No selected colour: FlutterFlow paints the selected item in the theme's Primary (Meal Planner's green « Meals »),
+    // not the settings' default.
+    if !project.settings.contains_key("navbar.selected") {
+        let c = project.theme.color("Primary", false);
+        project.settings.insert("navbar.selected".into(), format!("#{:02X}{:02X}{:02X}", c[0], c[1], c[2]));
+    }
     for (key, field) in [("navbar.labels_selected", "showSelectedLabels"), ("navbar.labels_unselected", "showUnselectedLabels")] {
         if let Some(on) = flag(&bar, field) { project.settings.insert(key.into(), on.to_string()); }
     }
@@ -2567,7 +2721,7 @@ mod tests {
         let files = BTreeMap::new();
         let mut reader = Reader { files: &files, components: HashMap::new(), parameters: HashMap::new(), parameter_keys: HashMap::new(), kinds: kinds(), style_colours: HashMap::new(),
             assets: HashMap::new(), fetched: HashMap::new(), page_ids: HashMap::new(), state_keys: HashMap::new(), state_types: HashMap::new(), widget_keys: HashMap::new(), report: Report::default(),
-            data_keys: Default::default(), queries: 0 };
+            data_keys: Default::default(), queries: 0, cached: HashMap::new(), used: Default::default() };
         reader.common(&mut p, &v);
         assert_eq!((p.flex, p.flexible), (1, true));
     }

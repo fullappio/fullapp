@@ -101,6 +101,7 @@ mod gen_cache;
 mod widget_templates;
 mod marketplace;
 mod ff_import;
+mod marketplace_bench;
 mod ff_import_actions;
 mod ff_import_data;
 mod panel_dump;
@@ -395,6 +396,14 @@ fn main() -> eframe::Result<()> {
             None => model::project_from_template("Travel App", "My App"),
         };
         if let Err(e) = std::fs::write(out, project_yaml::zip(&project_yaml::files(&project))) { eprintln!("can't write {out}: {e}"); std::process::exit(1); }
+        return Ok(());
+    }
+    // --marketplace-bench <folder of template zips> [--assets <cache>] [--json <report>] [--only <id>]: every local
+    // marketplace template imported as « Clone for Free » does, and what it gave or missed (marketplace_bench).
+    if let Some(dir) = args.iter().position(|a| a == "--marketplace-bench").and_then(|i| args.get(i + 1)) {
+        let opt = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).map(std::path::PathBuf::from);
+        let only = args.iter().position(|a| a == "--only").and_then(|i| args.get(i + 1)).cloned();
+        if let Err(e) = marketplace_bench::run(std::path::Path::new(dir), opt("--assets").as_deref(), opt("--json").as_deref(), only.as_deref()) { eprintln!("{e}"); std::process::exit(1); }
         return Ok(());
     }
     // --dump-flutterflow <archive> <page or component>: its imported widget tree, one widget a line.

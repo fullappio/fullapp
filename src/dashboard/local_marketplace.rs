@@ -157,7 +157,10 @@ type Imported = Result<(Project, ff_import::Report), String>;
 /// A template's archive read as a FullApp project (Clone for Free, Test Live).
 pub(crate) fn import(path: &Path) -> Imported {
     let files = ff_import::read_archive(path)?;
-    ff_import::marketplace_project(&files)
+    // The templates' pictures, animations and fonts cached beside the catalogue (scripts/marketplace/assets.py),
+    // else in $FULLAPP_TEMPLATE_ASSETS.
+    let cache = path.parent().and_then(Path::parent).map(|root| root.join("template-assets")).filter(|c| c.join("index.json").is_file());
+    ff_import::marketplace_project_at(&files, cache.as_deref())
 }
 
 #[derive(Default)]

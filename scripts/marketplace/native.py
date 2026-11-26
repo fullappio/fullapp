@@ -1,10 +1,14 @@
 """Prepare local covers and FullApp import archives from the decoded marketplace."""
+import argparse
+import os
 import json
+from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from PIL import Image, ImageOps
 from metadata import details
 from download import ROOT, media_path
+import migrate
 
 
 def identifier(value, fallback):
@@ -26,7 +30,9 @@ def node_files(node, directory, files):
         entry = node_files(child, directory, files)
         slot = slots.get(child["key"])
         if node.get("type") == "Scaffold" and not slot:
-            slot = "appBar" if child.get("type") == "AppBar" else "body"
+            # The Scaffold's other elements (FloatingActionButton, Drawer, EndDrawer) stay among its children.
+            kinds = {"AppBar": "appBar", "FloatingActionButton": None, "Drawer": None, "EndDrawer": None}
+            slot = kinds.get(child.get("type"), "body")
         if slot in ("body", "appBar", "header", "collapsed", "expanded", "front", "back", "content", "title") and slot not in outline:
             outline[slot] = entry
         else:
@@ -41,6 +47,8 @@ def project_files(data, item, schema):
         data = {"name": item["name"], "widgetClasses": {key: data}, "pageKeys": pages}
     elif schema == "FFCustomCode":
         data = {"name": item["name"], "customCode": data}
+    migration = migrate.Report()
+    data = migrate.project(data, migration)
     classes = data.get("widgetClasses", {})
     pages = data.get("pageKeys") or data.get("legacyPages") or []
     initial = data.get("initialPageKeyRef", {}).get("key")
@@ -53,7 +61,8 @@ def project_files(data, item, schema):
     details["name"] = details.get("name") or item["name"]
     if initial:
         details["initialPageKeyRef"] = {"key": initial}
-    files = {"app-details.yaml": details, "fullapp-marketplace.json": {"item": item["id"], "schema": schema}}
+    files = {"app-details.yaml": details, "fullapp-marketplace.json": {"item": item["id"], "schema": schema},
+             "fullapp-migration.json": migration.as_dict()}
     for ref, widget in classes.items():
         root = widget["node"]
         kind = "page" if ref in pages or root["key"] in pages or (root.get("type") == "Scaffold" and not data.get("componentKeys")) else "component"
@@ -78,6 +87,11 @@ def project_files(data, item, schema):
         "permissions.yaml": settings.get("permissionsSettings"), "languages.yaml": settings.get("internationalizationSettings"),
         "push-notifications.yaml": settings.get("pushNotificationSettings"), "app-query-cache.yaml": state,
     })
+    # The translations, one file a text as the export writes them (languages/translation/id-<key>.yaml).
+    languages = dict(settings.get("internationalizationSettings") or {})
+    for key, entry in (languages.pop("textTranslations", None) or {}).items():
+        files[f"languages/translation/id-{key}.yaml"] = {k: v for k, v in entry.items() if k != "editMetadata"}
+    files["languages.yaml"] = languages or None
     for field, folder, source in [("customFunctions", "custom-functions", "function-code.dart"),
                                   ("customActions", "custom-actions", "action-code.dart"),
                                   ("customWidgets", "custom-widgets", "widget-code.dart")]:
@@ -102,12 +116,12 @@ def project_files(data, item, schema):
     return {k: v for k, v in files.items() if v is not None}
 
 
-def build_native():
+def build_native(output=None):
     catalog = json.loads((ROOT / "catalog.json").read_text())
     sources = {s["id"]: s for s in json.loads((ROOT / "free-sources.json").read_text())}
     reports = json.loads((ROOT / "decode-report.json").read_text())
-    output = ROOT / "fullapp"
-    output.mkdir(exist_ok=True)
+    output = Path(output or os.environ.get("FULLAPP_MARKETPLACE_OUT") or ROOT / "fullapp")
+    output.mkdir(parents=True, exist_ok=True)
     entries = []
     for item in catalog["items"]:
         key = item["objectID"]
@@ -142,4 +156,6 @@ def build_native():
 
 
 if __name__ == "__main__":
-    build_native()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", help="Folder for the archives, covers and catalog.json (default: $FULLAPP_MARKETPLACE_OUT, else marketplace-local/fullapp)")
+    build_native(parser.parse_args().output)

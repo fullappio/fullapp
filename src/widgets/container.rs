@@ -388,8 +388,12 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     } else {
         vec![]
     };
+    // A background picture (`DecorationImage`): painted over the fill, under the child, so the fill goes under it
+    // (below). The canvas didn't draw it (Treads.io's and UpHomes' sign-in photos).
+    let picture = !x.background_image.is_empty();
+    let fill_under = (picture && !p.gradient()).then(|| cx.color(p.fill()));
     let decoration = Decoration {
-        color: (!p.gradient()).then(|| cx.color(p.fill())),
+        color: (!p.gradient() && !picture).then(|| cx.color(p.fill())),
         border,
         border_radius: radius,
         shape: if p.circular() { BoxShape::Circle } else { BoxShape::Rectangle },
@@ -409,6 +413,26 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         ..ContainerSpec::default()
     });
     cx.tree.node_mut(b).origin.flutter = if x.implicit_animated { "AnimatedContainer" } else { "Container" };
+    if picture {
+        use crate::layout::prim::StackSpec;
+        use crate::layout::tree::Positioned;
+        let corner = radius.map(|r| r[0]).unwrap_or(if p.circular() { 9999.0 } else { 0.0 });
+        let fit = match p.spec.get("bg_fit").map(String::as_str) {
+            Some("contain") => crate::model::ImageFit::Contain, Some("fill") => crate::model::ImageFit::Fill, _ => crate::model::ImageFit::Cover,
+        };
+        let mut layers = vec![];
+        if let Some(color) = fill_under {
+            let under = compose::container(&mut cx.tree, ContainerSpec {
+                decoration: Some(Decoration { color: Some(color), border_radius: radius, shape: if p.circular() { BoxShape::Circle } else { BoxShape::Rectangle }, ..Decoration::default() }),
+                ..ContainerSpec::default()
+            });
+            layers.push(compose::positioned(&mut cx.tree, Positioned::FILL, under));
+        }
+        let image = crate::layout::reserved::image(cx, &x.background_image, None, None, fit, corner);
+        layers.push(compose::positioned(&mut cx.tree, Positioned::FILL, image));
+        layers.push(b);
+        b = compose::stack(&mut cx.tree, StackSpec::default(), &layers);
+    }
     if x.safe_area {
         // `SafeArea(top:, left:, right:, bottom:)`: the MediaQuery padding of the edges kept (all when unset).
         let on: Vec<bool> = p.spec.get("safe_edges").map(|e| e.split(',').map(|v| v.trim() == "1").collect()).unwrap_or_default();
