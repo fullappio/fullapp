@@ -4,7 +4,11 @@
 //! one gives: the actions read and left out (by kind and by reason), the values left unread, and the errors of the
 //! problems panel (`diagnostics::of_project`).
 //!
-//! `fullapp --marketplace-bench <folder of zips> [--only <id>,<id>…] [--json <report.json>] [--verbose]`
+//! `fullapp --marketplace-bench <folder of zips> [--only <id>,<id>…] [--json <report.json>] [--verbose] [--export <folder>]`
+//!
+//! `--export <folder>`: each project's Flutter code written as Test Live writes it (`codegen::export`) in
+//! `<folder>/<id>` (a Flutter project made beforehand, `flutter create --platforms=web --empty`, keeps its files),
+//! for `flutter analyze` and `flutter build web`.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -31,12 +35,19 @@ pub struct Entry {
 
 /// One archive imported and checked.
 pub fn measure(path: &Path) -> Entry {
+    measure_project(path).1
+}
+
+/// One archive imported and checked, with the project it gives (none when the import failed).
+pub fn measure_project(path: &Path) -> (Option<crate::model::Project>, Entry) {
     let id = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
     let mut e = Entry { id, ..Default::default() };
-    let result = crate::ff_import::read_archive(path).and_then(|files| crate::ff_import::marketplace_project(&files));
+    // As « Clone for Free » imports it: with the templates' media cached beside the catalogue (`template-assets`), else
+    // in $FULLAPP_TEMPLATE_ASSETS (a template's picture outside the cache is an error of its project).
+    let result = crate::dashboard::local_marketplace::import(path);
     let (mut project, report) = match result {
         Ok(x) => x,
-        Err(why) => { e.failed = Some(why); return e }
+        Err(why) => { e.failed = Some(why); return (None, e) }
     };
     crate::app::prepare_opened(&mut project);
     e.name = report.app_name.clone();
@@ -56,7 +67,7 @@ pub fn measure(path: &Path) -> Entry {
             _ => {}
         }
     }
-    e
+    (Some(project), e)
 }
 
 pub fn run(args: &[String]) -> Result<(), String> {
@@ -69,9 +80,20 @@ pub fn run(args: &[String]) -> Result<(), String> {
         .filter(|p| only.is_empty() || p.file_stem().is_some_and(|s| only.iter().any(|o| o == &*s.to_string_lossy())))
         .collect();
     paths.sort();
+    let export = value("--export").map(std::path::PathBuf::from);
     let entries: Vec<Entry> = paths.iter().map(|p| {
         // A panic in one import is that archive's failure, not the bench's.
-        std::panic::catch_unwind(|| measure(p)).unwrap_or_else(|_| Entry { id: p.file_stem().unwrap_or_default().to_string_lossy().to_string(), failed: Some("the import panicked".into()), ..Default::default() })
+        let (project, mut entry) = std::panic::catch_unwind(|| measure_project(p)).unwrap_or_else(|_| (None, Entry { id: p.file_stem().unwrap_or_default().to_string_lossy().to_string(), failed: Some("the import panicked".into()), ..Default::default() }));
+        if let (Some(dir), Some(project)) = (&export, project) {
+            let app = dir.join(&entry.id);
+            let _ = std::fs::remove_dir_all(app.join("lib"));
+            if let Err(why) = crate::dart_preview::validate(&project).and_then(|_| crate::codegen::export(&project, &app).map(|_| ()).map_err(|e| e.to_string())) {
+                entry.notes.push(format!("export: {why}"));
+                println!("  export of {} failed: {why}", entry.id);
+            }
+            let _ = std::fs::remove_file(app.join("test/widget_test.dart"));
+        }
+        entry
     }).collect();
     let mut kinds: BTreeMap<String, usize> = BTreeMap::new();
     let mut skips: BTreeMap<String, (usize, usize)> = BTreeMap::new();
