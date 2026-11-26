@@ -217,6 +217,17 @@ impl Reader<'_> {
                 let image = if !image.trim().is_empty() { image } else {
                     self.widget_file.as_ref().and_then(|f| yaml(self.files, f)).and_then(|w| text_of(&w, "props.image.pathValue.inputValue").or_else(|| text_of(&w, "props.image.legacyPath"))).unwrap_or_default()
                 };
+                // Else its picture set from a variable the tree's reader left unbound (a component's parameter, a
+                // list's item, a state variable with operations): that value, as FlutterFlow's code passes it.
+                let image = if !image.trim().is_empty() { image } else {
+                    let path = self.widget_file.as_ref().and_then(|f| yaml(self.files, f)).and_then(|w| at(&w, "props.image.pathValue").filter(|p| p.get("variable").is_some()).cloned());
+                    let value = path.as_ref().map(|p| self.value(Some(p), owner, Some(VarType::ImagePath))).unwrap_or_default();
+                    // A variable this build can't name (the item of a list it doesn't generate): the picture the
+                    // builder shows, as the widget itself does.
+                    if !value.is_empty() { value } else {
+                        path.as_ref().and_then(|p| text_of(p, "mostRecentInputValue").or_else(|| text_of(p, "variable.uiBuilderValue.serializedValue"))).unwrap_or_default()
+                    }
+                };
                 if image.trim().is_empty() { self.note("Expand Image on a widget without an image".into()); }
                 c.params.insert("image".into(), image);
                 c
@@ -353,9 +364,14 @@ impl Reader<'_> {
             }
             "simpleSearchAction" => {
                 let mut c = match call("simple_search") { Ok(c) => c, Err(e) => return Some(Err(e)) };
-                let list = v.get("strings").or_else(|| v.get("documents")).map(|x| self.value(Some(x), owner, None))
-                    .or_else(|| text_of(v, "collection.collectionIdentifier.name")).unwrap_or_default();
+                // The list searched: strings, documents (a query's), or a whole collection, with the fields it
+                // searches in the documents.
+                let list = v.get("strings").or_else(|| v.pointer("/documents/variable").map(|_| &v["documents"])).map(|x| self.value(Some(x), owner, None)).unwrap_or_default();
                 c.params.insert("list".into(), list);
+                if let Some(collection) = text_of(v, "collection.collectionIdentifier.name") { c.params.insert("collection".into(), collection); }
+                let fields: Vec<String> = v.pointer("/collection/searchableFields").or_else(|| v.pointer("/documents/searchableFields"))
+                    .and_then(Value::as_array).map(|a| a.iter().filter_map(|f| f.as_str().map(str::to_string)).collect()).unwrap_or_default();
+                if !fields.is_empty() { c.params.insert("fields".into(), fields.join(",")); }
                 let term = self.value(v.get("searchTerm"), owner, Some(VarType::String));
                 c.params.insert("term".into(), term);
                 c.output = if output.is_empty() { "searchResults".into() } else { output.to_string() };

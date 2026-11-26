@@ -142,6 +142,13 @@ pub(crate) fn num(v: &Value, path: &str) -> Option<f32> {
 pub(crate) fn flag(v: &Value, path: &str) -> Option<bool> { at(v, path).and_then(Value::as_bool) }
 
 /// PRIMARY_TEXT → "Primary Text", ACCENT_1 → "Accent 1", HEADLINE_MEDIUM → "Headline Medium".
+/// A widget's text style (`themeStyle`): the theme's style of that name. « CUSTOM » (a style written on the widget
+/// itself, or one of the theme's custom styles copied onto it: `customStyleName`) has its size, weight, colour and
+/// family on the widget, over FlutterFlow's default text style: Body Medium.
+pub(crate) fn theme_style(constant: &str) -> String {
+    if constant == "CUSTOM" { "Body Medium".into() } else { words(constant) }
+}
+
 pub(crate) fn words(constant: &str) -> String {
     constant.split('_').filter(|w| !w.is_empty()).map(|w| { let mut c = w.chars(); c.next().map(|f| f.to_uppercase().collect::<String>() + &c.as_str().to_lowercase()).unwrap_or_default() }).collect::<Vec<_>>().join(" ")
 }
@@ -207,6 +214,19 @@ fn dimensions(p: &mut WidgetProps, v: &Value, path: &str) {
         } else if let Some(pct) = num(d, &format!("{axis}.percentOfScreenSizeValue.inputValue")) {
             p.spec.insert(format!("{axis}_unit"), "%".into());
             (SizeMode::Fixed, pct)
+        } else if let Some(value) = at(d, &format!("{axis}.pixelsValue")).filter(|v| v.get("variable").is_some()) {
+            // Set from a variable: bound once the project's variables are known (`ff_import_actions::import`); the
+            // constant NULL is FlutterFlow's « no size » given on purpose (a custom widget's `height: null`).
+            if text_of(value, "variable.source").as_deref() == Some("CONSTANTS") && text_of(value, "variable.baseVariable.constants.value").as_deref() == Some("NULL") {
+                p.spec.insert(format!("{axis}_null"), "1".into());
+            } else {
+                p.spec.insert(crate::ff_import_actions::raw_bind_key(axis, VarType::Double), value.to_string());
+                // The size the builder shows it at (its most recent value, else its UI Builder value).
+                let shown = num(value, "mostRecentInputValue").or_else(|| text_of(value, "variable.uiBuilderValue.serializedValue").and_then(|v| v.trim().parse::<f32>().ok()))
+                    .or_else(|| text_of(value, "variable.defaultValue.serializedValue").and_then(|v| v.trim().parse::<f32>().ok())).filter(|x| x.is_finite() && *x > 0.0);
+                if let Some(x) = shown { if wide { p.width = x; } else { p.height = x; } }
+            }
+            continue;
         } else { continue };
         if wide { p.width_mode = mode; if mode == SizeMode::Fixed { p.width = size; } } else { p.height_mode = mode; if mode == SizeMode::Fixed { p.height = size; } }
     }
@@ -230,6 +250,13 @@ fn icon_value(icon: &Value) -> Option<String> {
         let name = text_of(icon, "packageIcon.fontAwesome").or_else(|| text_of(icon, "name")).unwrap_or_default();
         return Some(format!("{prefix}:{name}:{:x}", code as u32));
     }
+    // Font Awesome Pro's thin style (« thinHeart »): font_awesome_flutter, the export's package, has the free styles only.
+    // The same icon in the regular style, else in the solid one, else the nearest free one (`free_font_awesome`).
+    if family == "FontAwesomeThin" {
+        let name = text_of(icon, "name").unwrap_or_default();
+        let base = name.strip_prefix("thin").map(|b| { let mut c = b.chars(); c.next().map(|f| f.to_lowercase().chain(c).collect::<String>()).unwrap_or_default() }).unwrap_or(name);
+        return Some(free_font_awesome(&base));
+    }
     if let Some(fa) = text_of(icon, "packageIcon.fontAwesome") { return Some(format!("fa:{fa}")); }
     if family.starts_with("FontAwesome") || package == "font_awesome_flutter" { return text_of(icon, "name").map(|n| format!("fa:{n}")); }
     if flag(icon, "isCustom").unwrap_or(false) || (!family.is_empty() && family != "MaterialIcons") {
@@ -237,6 +264,22 @@ fn icon_value(icon: &Value) -> Option<String> {
         return Some(format!("custom:{family}:{code:x}:{}", text_of(icon, "name").unwrap_or_default()));
     }
     text_of(icon, "name")
+}
+
+/// The free Font Awesome icon nearest to `name` (a Pro icon's, « houseChimneyBlank »): itself, else its regular or solid
+/// one, else the name without its last words (« houseChimney », « house »), else its singular (« messages »), else a
+/// circle.
+fn free_font_awesome(name: &str) -> String {
+    let known = |n: &str| ["", "solid"].iter().map(|p| if p.is_empty() { n.to_string() } else { format!("{p}{}", { let mut c = n.chars(); c.next().map(|f| f.to_uppercase().chain(c).collect::<String>()).unwrap_or_default() }) })
+        .map(|n| format!("fa:{n}")).find(|v| crate::icon_picker::known(v));
+    let mut current = name.to_string();
+    loop {
+        if let Some(found) = known(&current).or_else(|| current.strip_suffix('s').and_then(known)) { return found; }
+        match current.rfind(|c: char| c.is_ascii_uppercase()) {
+            Some(at) if at > 0 => current.truncate(at),
+            _ => return "fa:circle".into(),
+        }
+    }
 }
 
 fn main_axis(s: &str) -> MainAxis {
@@ -804,12 +847,21 @@ impl Reader<'_> {
             if !used.contains(file) { used.push(file.clone()); }
             return file.clone();
         }
-        if path.starts_with("http") { return path.to_string(); }
+        if path.starts_with("http") || crate::media::is_data_uri(path) { return path.to_string(); }
         // The project's own file, downloaded; else one of that name beside the archive; else
-        // where FlutterFlow keeps it.
+        // where FlutterFlow keeps it (a project's or a team's files).
         if let Some(file) = self.fetched.get(path) { return file.clone(); }
         let name = path.rsplit('/').next().unwrap_or(path);
-        self.assets.get(name).cloned().unwrap_or_else(|| if path.starts_with("projects/") { format!("{FF_ASSET_BUCKET}{path}") } else { path.to_string() })
+        if let Some(file) = self.assets.get(name) { return file.clone(); }
+        if path.starts_with("projects/") || path.starts_with("teams/") { return format!("{FF_ASSET_BUCKET}{path}"); }
+        // A network picture's address as an old template kept it: a web address after the words of a search
+        // (« 400x400?futuris» then « https://images.unsplash.com/… »), or the search alone of FlutterFlow's former
+        // random pictures (« 500x500?paris cafe#4 »: source.unsplash.com/random/500x500?paris cafe#4). FlutterFlow
+        // loads it from the network, never from the project's files.
+        if let Some(at) = path.find("https://").or_else(|| path.find("http://")) { return self.asset(&path[at..]); }
+        let size = path.split_once('?').map(|(size, _)| size).filter(|size| size.split_once('x').is_some_and(|(w, h)| !w.is_empty() && !h.is_empty() && w.chars().chain(h.chars()).all(|c| c.is_ascii_digit())));
+        if size.is_some() { return format!("https://source.unsplash.com/random/{path}"); }
+        path.to_string()
     }
 
     /// A value given to a query (a filter's, a cache key): its `variable` or its `inputValue`.
@@ -1176,6 +1228,16 @@ impl Reader<'_> {
         if !kids.is_empty() || matches!(n.kind, Kind::Column | Kind::Row | Kind::Stack | Kind::ListView | Kind::GridView | Kind::Wrap | Kind::Container) {
             n.children = kids;
         }
+        // A TabBar's pages are its PlaceholderWidgets (Tab, page, Tab, page…), which the reader replaced by what they
+        // hold: put back, as FlutterFlow's tree has them (FFTabBarClass.createDefaultTabView).
+        if n.kind == Kind::TabBar {
+            for (i, c) in n.children.iter_mut().enumerate() {
+                if i % 2 == 1 && c.kind != Kind::PlaceholderWidget {
+                    let content = std::mem::replace(c, Node::new(Kind::PlaceholderWidget));
+                    c.children = vec![content];
+                }
+            }
+        }
         if n.kind == Kind::ConditionalBuilder {
             // The branch the canvas shows: the first whose visibility's mostRecentInputValue is
             // true (not its uiBuilderValue nor the ELSE's inputValue). Checked on VocoStar's 17
@@ -1446,7 +1508,7 @@ impl Reader<'_> {
             Kind::Text => {
                 let t = v.get("text").cloned().unwrap_or(Value::Null);
                 // The theme style (Body Medium when none) with the colour the project's theme gives it.
-                *p.style_mut() = text_of(&t, "themeStyle").map(|s| words(&s)).unwrap_or_else(|| "Body Medium".into());
+                *p.style_mut() = text_of(&t, "themeStyle").map(|s| theme_style(&s)).unwrap_or_else(|| "Body Medium".into());
                 *p.color_mut() = self.style_colours.get(p.style()).cloned().unwrap_or_else(|| ColorRef::theme(Theme::style_default_color(p.style())));
                 if let Some(s) = self.text(p, "text", Some(&t), owner) { *p.text_mut() = s; }
                 if let Some(c) = colour(&t, "colorValue") { *p.color_mut() = c; } else { self.bind_parameter(p, "color", t.get("colorValue"), owner, VarType::Color); }
@@ -1460,6 +1522,10 @@ impl Reader<'_> {
                     if weight < 600 { p.spec.insert("weight_regular".into(), "1".into()); }
                 }
                 if let Some(italic) = flag(&t, "italicValue.inputValue") { *p.italic_mut() = italic; }
+                // A style written on the widget: its own family too.
+                if text_of(&t, "themeStyle").as_deref() == Some("CUSTOM") {
+                    if let Some(f) = text_of(&t, "fontFamily").filter(|f| !f.is_empty()) { p.button_mut().font_family = f; }
+                }
                 *p.text_align_mut() = match text_of(&t, "textAlignValue.inputValue").as_deref() { Some("ALIGN_CENTER") => TextAlignment::Center, Some("ALIGN_END") | Some("ALIGN_RIGHT") => TextAlignment::End, Some("ALIGN_JUSTIFY") => TextAlignment::Justify, _ => TextAlignment::Start };
             }
             Kind::Button => {
@@ -1467,7 +1533,7 @@ impl Reader<'_> {
                 if let Some(s) = self.text(p, "text", b.get("text"), owner) { *p.text_mut() = s; }
                 // No style of its own: 14 dp regular in the original's builder (AppointmentDetailPage,
                 // "Annuler le rendez-vous"), i.e. Body Medium, not the new-button Title Small.
-                match text_of(&b, "text.themeStyle") { Some(style) => *p.style_mut() = words(&style), None => { *p.style_mut() = "Body Medium".into(); *p.bold_mut() = false; } }
+                match text_of(&b, "text.themeStyle") { Some(style) => *p.style_mut() = theme_style(&style), None => { *p.style_mut() = "Body Medium".into(); *p.bold_mut() = false; } }
                 if let Some(c) = colour(&b, "text.colorValue") { *p.color_mut() = c; }
                 self.bind_conditional_colour(p, "color", at(&b, "text.colorValue"), owner);
                 if let Some(size) = num(&b, "text.fontSizeValue.inputValue") { *p.font_size_mut() = size; }
@@ -1663,7 +1729,7 @@ impl Reader<'_> {
             }
             Kind::RichTextSpan => {
                 let t = at(v, "richTextSpan.textSpan").cloned().unwrap_or(Value::Null);
-                if let Some(style) = text_of(&t, "themeStyle") { *p.style_mut() = words(&style); }
+                if let Some(style) = text_of(&t, "themeStyle") { *p.style_mut() = theme_style(&style); }
                 if let Some(s) = self.text(p, "text", Some(&t), owner) { *p.text_mut() = s; }
                 if let Some(c) = colour(&t, "colorValue") { *p.color_mut() = c; }
                 if let Some(size) = num(&t, "fontSizeValue.inputValue") { *p.font_size_mut() = size; }
@@ -1676,7 +1742,7 @@ impl Reader<'_> {
                 if let Some(i) = flag(&t, "italicValue.inputValue") { *p.italic_mut() = i; }
                 if let Some(u) = flag(&t, "underline") { *p.underline_mut() = u; }
             }
-            Kind::RichText => { if let Some(style) = text_of(v, "richText.textStyle.themeStyle") { *p.style_mut() = words(&style); } }
+            Kind::RichText => { if let Some(style) = text_of(v, "richText.textStyle.themeStyle") { *p.style_mut() = theme_style(&style); } }
             Kind::Spacer => { if let Some(f) = num(v, "spacer.flexValue.inputValue") { p.flex = f as u32; } }
             Kind::Wrap => {
                 // FFWrap (ff_protos, evidence/scaffold-deep/snapshot/text/classes.txt and objs.txt): spacingValue,
@@ -1729,7 +1795,7 @@ impl Reader<'_> {
                     p.width_mode = SizeMode::Fixed; p.width = share; p.spec.insert("width_unit".into(), "%".into());
                 }
                 if let Some(thick) = num(&b, "size.height.pixelsValue.inputValue") { p.height = thick; }
-                if let Some(style) = text_of(&b, "text.themeStyle") { *p.style_mut() = words(&style); }
+                if let Some(style) = text_of(&b, "text.themeStyle") { *p.style_mut() = theme_style(&style); }
                 if let Some(c) = colour(&b, "progressColorValue") { *p.color_mut() = c; }
                 if let Some(c) = colour(&b, "backgroundColorValue") { *p.fill_mut() = c; }
                 if let Some(s) = self.text(p, "text", b.get("text"), owner) { *p.text_mut() = s; }
@@ -2298,6 +2364,7 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
     }
     // The actions: every trigger's chain, with its conditions and values, once everything they point at is read
     // (crate::ff_import_actions).
+    crate::ff_import_data::walkthroughs(&files, &mut project, &reader.page_ids, &reader.components, &reader.widget_keys);
     let keys = crate::ff_import_actions::Keys { pages: &reader.page_ids, components: &reader.components, widgets: &reader.widget_keys, state: &reader.state_keys };
     let actions = crate::ff_import_actions::import(&mut project, &files, &keys);
     reader.report.actions = actions.actions;
@@ -2351,6 +2418,12 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
     let rewritten = crate::codegen::custom_rewrite::upgrade_project(&mut project);
     reader.report.code_rewrites = rewritten.iter().map(|r| (r.name.clone(), r.changes.clone())).collect();
     project.code_rewrites = rewritten;
+    // A package name the app depends on (the « in_app_review » library uses package:in_app_review): pub refuses a
+    // package that depends on itself, so the clone's own name takes « _app » (« in_app_review_app »).
+    let mut other = project.clone();
+    other.package_name.clear();
+    let needed = crate::project_settings::detected_dependencies(&other);
+    while needed.iter().any(|d| d.name == project.package_name) { project.package_name.push_str("_app"); }
     Ok((project, reader.report))
 }
 

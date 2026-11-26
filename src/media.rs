@@ -26,8 +26,32 @@ pub fn asset_kind(source: &str) -> AssetKind {
     }
 }
 
+/// A picture's address rather than a file of the project: a web address, or a `data:` URI (the picture itself, which
+/// FlutterFlow's network image takes as it is: ecomhomepage's base64 JPEGs).
 pub fn is_remote(source: &str) -> bool {
-    source.starts_with("https://") || source.starts_with("http://")
+    source.starts_with("https://") || source.starts_with("http://") || is_data_uri(source)
+}
+
+/// A `data:<type>;base64,<bytes>` URI.
+pub fn is_data_uri(source: &str) -> bool {
+    source.starts_with("data:")
+}
+
+/// The bytes a base64 `data:` URI holds.
+pub fn data_uri_bytes(source: &str) -> Option<Vec<u8>> {
+    let (head, body) = source.strip_prefix("data:")?.split_once(',')?;
+    if !head.ends_with(";base64") { return Some(body.as_bytes().to_vec()); }
+    let val = |c: u8| -> Option<u32> { Some(match c { b'A'..=b'Z' => c - b'A', b'a'..=b'z' => c - b'a' + 26, b'0'..=b'9' => c - b'0' + 52, b'+' | b'-' => 62, b'/' | b'_' => 63, _ => return None } as u32) };
+    let clean: Vec<u8> = body.bytes().filter(|c| !c.is_ascii_whitespace() && *c != b'=').collect();
+    let mut out = Vec::with_capacity(clean.len() * 3 / 4);
+    for chunk in clean.chunks(4) {
+        let mut acc = 0u32;
+        for (i, c) in chunk.iter().enumerate() { acc |= val(*c)? << (18 - 6 * i); }
+        out.push((acc >> 16) as u8);
+        if chunk.len() > 2 { out.push((acc >> 8) as u8); }
+        if chunk.len() > 3 { out.push(acc as u8); }
+    }
+    Some(out)
 }
 
 pub fn name(source: &str) -> String {
@@ -667,8 +691,8 @@ pub fn load(ctx: &Context, source: &str) -> ImageState {
             }
             Err(e) => ImageState::Error(e),
         };
-    if let Some(bytes) = embedded(source) {
-        let state = finish(Ok(bytes.to_vec()), ctx, source);
+    if let Some(bytes) = embedded(source).map(<[u8]>::to_vec).or_else(|| data_uri_bytes(source)) {
+        let state = finish(Ok(bytes), ctx, source);
         cache.lock().unwrap().insert(source.into(), (Instant::now(), state.clone()));
         return state;
     }

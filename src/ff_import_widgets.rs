@@ -17,7 +17,7 @@ fn icon_of(v: &Value, path: &str) -> (Option<String>, Option<f32>, Option<ColorR
 
 /// A text style (`{themeStyle, colorValue, fontSizeValue, fontWeightValue}`) on a widget's own text.
 fn style(p: &mut WidgetProps, v: &Value) {
-    if let Some(s) = text_of(v, "themeStyle") { *p.style_mut() = words(&s); }
+    if let Some(s) = text_of(v, "themeStyle") { *p.style_mut() = super::theme_style(&s); }
     if let Some(c) = colour(v, "colorValue") { *p.color_mut() = c; }
     if let Some(size) = num(v, "fontSizeValue.inputValue") { *p.font_size_mut() = size; }
     if let Some(w) = text_of(v, "fontWeightValue.inputValue") { *p.bold_mut() = w.trim_start_matches('w').parse::<u32>().unwrap_or(400) >= 600; }
@@ -108,7 +108,7 @@ impl Reader<'_> {
             Kind::TabBar => {
                 let t = group("tabBar");
                 if let Some(c) = colour(&t, "labelColorValue") { *p.color_mut() = c; }
-                if let Some(label) = t.get("labelStyle") { if let Some(s) = text_of(label, "themeStyle") { *p.style_mut() = words(&s); } if let Some(size) = num(label, "fontSizeValue.inputValue") { *p.font_size_mut() = size; } }
+                if let Some(label) = t.get("labelStyle") { if let Some(s) = text_of(label, "themeStyle") { *p.style_mut() = super::theme_style(&s); } if let Some(size) = num(label, "fontSizeValue.inputValue") { *p.font_size_mut() = size; } }
                 let tb = p.tab_bar_mut();
                 if let Some(c) = colour(&t, "unselectedLabelColorValue") { tb.unselected_label_color = c; }
                 if let Some(c) = colour(&t, "indicatorColorValue") { tb.indicator_color = c; }
@@ -238,7 +238,12 @@ impl Reader<'_> {
             }
             Kind::ToggleIcon => {
                 let t = group("toggleIcon");
-                if let Some(on) = flag(&t, "valueValue.inputValue") { *p.checked_mut() = on; }
+                if let Some(on) = flag(&t, "valueValue.inputValue").or_else(|| flag(&t, "valueValue.mostRecentInputValue")) { *p.checked_mut() = on; }
+                // Its value set from a variable (a page state, a list that contains the item…): bound once the
+                // project's variables are known (`ff_import_actions::import`).
+                if let Some(value) = t.get("valueValue").filter(|v| v.get("variable").is_some()) {
+                    p.spec.insert(crate::ff_import_actions::raw_bind_key("checked", VarType::Boolean), value.to_string());
+                }
                 let (icon, size, c) = icon_of(&t, "iconOnValue");
                 if let Some(icon) = icon { *p.icon_mut() = icon; }
                 if let Some(size) = size { *p.icon_size_mut() = size; }
@@ -302,6 +307,11 @@ impl Reader<'_> {
             Kind::VideoPlayer | Kind::MediaDisplay => {
                 let vp = if kind == Kind::VideoPlayer { group("videoPlayer") } else { group("mediaDisplay") };
                 if let Some(path) = text_of(&vp, "pathValue.inputValue") { *p.label_mut() = self.asset(&path); }
+                // Its media set from a variable (a document's photo, an uploaded file): bound once the project's
+                // variables are known (`ff_import_actions::import`).
+                else if let Some(value) = vp.get("pathValue").filter(|v| v.get("variable").is_some()) {
+                    p.spec.insert(crate::ff_import_actions::raw_bind_key("path", VarType::String), value.to_string());
+                }
                 if text_of(&vp, "type").is_some_and(|t| t.contains("ASSET")) { p.spec.insert("source".into(), "Asset".into()); }
                 dimensions(p, &vp, "dimensions");
                 for (key, path) in [("autoplay", "autoPlayValue.inputValue"), ("looping", "loopingValue.inputValue"), ("controls", "showControlsValue.inputValue"), ("fullscreen", "allowFullScreenValue.inputValue")] {
@@ -488,6 +498,27 @@ impl Reader<'_> {
                         }
                         for (key, axis) in [("w", "width"), ("h", "height")] {
                             if let Some(x) = num(&g, &format!("dimensions.{axis}.pixelsValue.inputValue")) { rows.push((key, if x.is_finite() { x.to_string() } else { "inf".into() })); }
+                        }
+                        // Its series (`data`): each one's values (a list of numbers from a variable, or a field of the
+                        // documents its query gives), legend and colour. The values are bound once the project's
+                        // variables are known (`ff_import_actions::import`).
+                        let series = g.get("data").and_then(Value::as_array).cloned().unwrap_or_default();
+                        if series.len() > 1 { p.spec.insert("series".into(), series.len().to_string()); }
+                        for (i, s) in series.iter().enumerate() {
+                            let key = |base: &str| if i == 0 { base.to_string() } else { format!("{base}@{i}") };
+                            let values = match text_of(s, "firestoreDocuments.yField.name") {
+                                Some(field) => at(s, "firestoreDocuments.documents").filter(|d| d.get("source").is_some()).map(|docs| {
+                                    let mut docs = docs.clone();
+                                    let map = serde_json::json!({"listMapOperation": {"listMapVariable": {"source": "LIST_MAP",
+                                        "operations": [{"accessDocumentField": {"fieldIdentifier": {"name": field}}}]}}});
+                                    if let Some(o) = docs.as_object_mut() { o.entry("operations").or_insert_with(|| Value::Array(vec![])).as_array_mut().map(|ops| ops.push(map)); }
+                                    docs
+                                }),
+                                None => at(s, "numbersList.yData").filter(|d| d.get("source").is_some()).cloned(),
+                            };
+                            if let Some(values) = values { p.spec.insert(crate::ff_import_actions::raw_bind_key(&key("values"), VarType::Double), values.to_string()); }
+                            if let Some(legend) = text_of(s, "legendName.textValue.inputValue").filter(|l| !l.is_empty()) { p.spec.insert(key("legend"), legend); }
+                            if i > 0 { if let Some(c) = colour(s, "colorValue") { p.spec.insert(key("color"), crate::widget_specs::encode_color(&c)); } }
                         }
                     }
                 }

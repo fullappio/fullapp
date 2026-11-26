@@ -100,6 +100,12 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
         }
         // The list searched: an app state list, or a list set from a variable (an action's output, a query's documents).
         "simple_search" if crate::bindings::bound(c.get("list")).is_some() => {}
+        // A Firestore collection's documents, searched in the fields it names.
+        "simple_search" if !c.get("collection").trim().is_empty() => {
+            if !p.collections.iter().any(|x| x.name == c.get("collection").trim()) {
+                v.push(format!("The collection \"{}\" searched by the Simple search action for {{owner}} isn't in the project's Firestore schema.", c.get("collection").trim()));
+            }
+        }
         "simple_search" => {
             if !p.app_state.iter().any(|x| x.name == c.get("list") && x.is_list) {
                 v.push("The list to search in the Simple search action for {owner} is not properly set (an app state list).".into());
@@ -331,6 +337,18 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
             vec![format!("final {out} = await {algolia_search}(index: {}, term: {}, maxResults: {max},).onError((_, __) => []);", dart_str(c.get("index").trim()), t("term"), algolia_search = g.names.algolia_search)]
         }
         // createSimpleSearchCode (pool 0x6a718…0x6a7a8): TextSearch over the list's strings.
+        // Documents (a query's, a collection's): each searched in the fields the action names, the documents kept.
+        "simple_search" if !c.get("fields").trim().is_empty() && (crate::bindings::bound(c.get("list")).is_some() || !c.get("collection").trim().is_empty()) => {
+            let terms = c.get("fields").split(',').map(str::trim).filter(|f| !f.is_empty())
+                .map(|f| format!("((e as dynamic)[{}] ?? '').toString()", dart_str(f))).collect::<Vec<_>>().join(", ");
+            let list = if crate::bindings::bound(c.get("list")).is_some() {
+                format!("(({}) as List? ?? const [])", crate::custom::value_dart(c.get("list").trim(), &param("list", "dynamic", false), p))
+            } else {
+                let class = crate::action_exports::record_class(c.get("collection").trim());
+                format!("(await {class}.collection.get()).docs.map((d) => {class}.getDocumentFromData(d.data() as Map<String, dynamic>, d.reference)).toList()")
+            };
+            vec![format!("final {out} = TextSearch({list}.map((e) => TextSearchItem.fromTerms(e, [{terms}])).toList(),).search({}).map((r) => r.object).toList();", t("term"))]
+        }
         "simple_search" if crate::bindings::bound(c.get("list")).is_some() => {
             let items = format!("(({}) as List? ?? const []).map((e) => e.toString())", crate::custom::value_dart(c.get("list").trim(), &param("list", "dynamic", false), p));
             vec![format!("final {out} = TextSearch({items}.map((str) => TextSearchItem.fromTerms(str, [str])).toList(),).search({}).map((r) => r.object).toList();", t("term"))]

@@ -63,6 +63,22 @@ impl Outcome {
 /// makes them values set from a variable source and takes the keys away.
 pub const RAW_VISIBLE: &str = "ff_import.visible";
 pub const RAW_CONDITION: &str = "ff_import.condition@";
+/// Any other property set from a variable the tree's reader couldn't bind (a ToggleIcon's value read from a list's
+/// contents): `RAW_BIND` + the property + `#` + its type (`VarType`'s JSON name), the archive's value as JSON.
+pub const RAW_BIND: &str = "ff_import.bind@";
+
+/// The key that keeps property `prop`'s raw value of type `ty` until `import` binds it.
+pub fn raw_bind_key(prop: &str, ty: VarType) -> String {
+    format!("{RAW_BIND}{prop}#{}", serde_json::to_string(&ty).unwrap_or_default().trim_matches('"'))
+}
+
+/// The property and type a `RAW_BIND` key names.
+fn raw_bind_target(key: &str) -> Option<(String, VarType)> {
+    let (prop, ty) = key.strip_prefix(RAW_BIND)?.split_once('#')?;
+    Some((prop.to_string(), serde_json::from_str(&format!("\"{ty}\"")).ok()?))
+}
+
+fn is_raw(key: &str) -> bool { key == RAW_VISIBLE || key.starts_with(RAW_CONDITION) || key.starts_with(RAW_BIND) }
 
 /// Where the archive's keys lead in the project being imported (`ff_import::Reader`).
 pub struct Keys<'a> {
@@ -248,15 +264,25 @@ pub fn import(project: &mut Project, files: &BTreeMap<String, String>, keys: &Ke
         (targets, blocks, conditions, std::mem::take(&mut reader.outcome))
     };
     // The conditions kept as the archive had them: values set from a variable source.
+    let constants: HashMap<String, String> = project.constants.iter().map(|c| (c.name.clone(), c.default.clone())).collect();
     let roots = project.pages.iter_mut().flat_map(|p| p.trees_mut())
         .chain(project.components.iter_mut().map(|c| &mut c.root));
     for root in roots {
         root.walk_mut(&mut |n| {
-            let keys: Vec<String> = n.props.spec.keys().filter(|k| k.as_str() == RAW_VISIBLE || k.starts_with(RAW_CONDITION)).cloned().collect();
+            let keys: Vec<String> = n.props.spec.keys().filter(|k| is_raw(k)).cloned().collect();
             for key in keys {
                 n.props.spec.remove(&key);
                 let Some(b) = conditions.get(&(n.id, key.clone())) else { continue };
                 if key == RAW_VISIBLE { n.props.bindings.insert("visible".into(), b.clone()); n.props.visible_if.clear(); }
+                else if let Some((prop, _)) = raw_bind_target(&key) {
+                    // A size from a constant: drawn at the constant's value (« Plant shop »'s maxwidth, 500).
+                    if b.source == Source::Constant && (prop == "width" || prop == "height") {
+                        if let Some(x) = constants.get(&b.name).and_then(|v| v.trim().parse::<f32>().ok()).filter(|x| x.is_finite() && *x > 0.0) {
+                            if prop == "width" { n.props.width = x; } else { n.props.height = x; }
+                        }
+                    }
+                    n.props.bindings.insert(prop, b.clone());
+                }
                 else if let Ok(i) = key[RAW_CONDITION.len()..].parse::<usize>() { n.props.bindings.insert(crate::widgets::conditional_builder::condition_key(i), b.clone()); }
             }
         });
@@ -485,16 +511,21 @@ impl<'a> Reader<'a> {
             .chain(self.project.components.iter().map(|c| (Owner::Component(c.id), &c.root)));
         for (owner, root) in roots {
             root.walk(&mut |n| for (k, v) in &n.props.spec {
-                if k == RAW_VISIBLE || k.starts_with(RAW_CONDITION) { raw.push((owner, n.id, k.clone(), v.clone())); }
+                if is_raw(k) { raw.push((owner, n.id, k.clone(), v.clone())); }
             });
         }
         let mut out = HashMap::new();
         for (owner, id, key, text) in raw {
-            self.at = format!("the condition of widget {id}");
+            let target = raw_bind_target(&key);
+            self.at = match &target { Some((prop, _)) => format!("the {prop} of widget {id}"), None => format!("the condition of widget {id}") };
             let Ok(v) = serde_json::from_str::<Value>(&text) else { continue };
-            match self.bound(&v, owner, Some(VarType::Boolean)) {
+            match self.bound(&v, owner, Some(target.as_ref().map(|(_, ty)| *ty).unwrap_or(VarType::Boolean))) {
                 Some(b) => { out.insert((id, key), b); }
-                None => { self.outcome.values_unread += 1; self.note("a widget's condition couldn't be read".into()); }
+                None => {
+                    self.outcome.values_unread += 1;
+                    let source = text_of(v.get("variable").unwrap_or(&v), "source").unwrap_or_default();
+                    self.note(if target.is_some() { format!("a widget's value from {source} couldn't be read") } else { "a widget's condition couldn't be read".into() });
+                }
             }
         }
         out
@@ -1408,7 +1439,12 @@ impl<'a> Reader<'a> {
                     Owner::Block => return None,
                 }
             }
-            "CONSTANTS" => Binding::new(Source::Constant, text_of(var, "baseVariable.constants.identifier.name")?),
+            // A constant by its name, else by its key (« Plant shop »'s maxwidth: `{key: d1p6rc}` only).
+            "CONSTANTS" => Binding::new(Source::Constant, text_of(var, "baseVariable.constants.identifier.name").or_else(|| {
+                let key = text_of(var, "baseVariable.constants.identifier.key")?;
+                yaml(self.files, "app-constants.yaml")?.get("fields")?.as_array()?.iter()
+                    .find(|f| text_of(f, "parameter.identifier.key").as_deref() == Some(key.as_str())).and_then(|f| text_of(f, "parameter.identifier.name"))
+            })?),
             "CUSTOM_AUTH_USER" | "AUTHENTICATED_USER" => {
                 let (name, field) = match text_of(var, "baseVariable.auth.property")?.as_str() {
                     "AUTH_TOKEN" => ("Auth Token", None),
@@ -1472,6 +1508,15 @@ impl<'a> Reader<'a> {
         // A text in the app's languages comes as INTERNATIONALIZATION with its function call.
         let source = if var.get("functionCall").is_some() { "FUNCTION_CALL".to_string() } else { source };
         let mut code = match source.as_str() {
+            // A share of the screen (« Fraction of Screen Width »: its fraction, itself a value).
+            "GLOBAL_PROPERTIES" if text_of(var, "baseVariable.globalProperties.property").is_some_and(|p| p.starts_with("FRACTION_SCREEN_")) => {
+                let axis = if text_of(var, "baseVariable.globalProperties.property").is_some_and(|p| p.ends_with("HEIGHT")) { "Screen Height" } else { "Screen Width" };
+                let fraction = self.dart(var.pointer("/baseVariable/globalProperties/fractionOfScreen")?, owner, args, lambdas)?;
+                let mut b = Binding::new(Source::Global, axis);
+                b.ty = Some(VarType::Double);
+                let screen = self.argument(b, &crate::codegen::camel(axis), args);
+                format!("(({screen}) * (num.tryParse(({fraction}).toString()) ?? 1))")
+            }
             "LOCAL_STATE" | "WIDGET_CLASS_PARAMETER" | "CONSTANTS" | "CUSTOM_AUTH_USER" | "AUTHENTICATED_USER" | "INTERNATIONALIZATION" | "GLOBAL_PROPERTIES" => {
                 let b = self.source(var, owner)?;
                 let name = if b.source == Source::Global && b.name.starts_with("Auth ") { "auth".to_string() } else { b.name.clone() };

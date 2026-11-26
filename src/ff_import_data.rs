@@ -159,9 +159,12 @@ pub fn query_cache(request: &Value, keys: &Keys, value: &mut dyn FnMut(&Value) -
 pub fn backend_query(request: &Value, keys: &Keys, value: &mut dyn FnMut(&Value) -> Option<Input>) -> Option<BackendQuery> {
     let mut q = BackendQuery::default();
     let mut any = false;
+    // The collection or table its result names, for a query that doesn't name it itself (a Supabase query keeps it in
+    // `returnParameter` only: ElectroStock's products).
+    let returned = |k: &str| text_of(request, &format!("returnParameter.dataType.subType.{k}.name"));
     if let Some(f) = request.get("firestore").or_else(|| request.get("firestoreQuery")) {
         q.kind = QueryKind::Collection;
-        q.source = text_of(f, "collectionIdentifier.name").or_else(|| text_of(f, "collection.name"))?;
+        q.source = text_of(f, "collectionIdentifier.name").or_else(|| text_of(f, "collection.name")).or_else(|| returned("collectionIdentifier"))?;
         if let Some(w) = f.get("where").or_else(|| f.get("legacyWhere")).or_else(|| f.get("filters")) { filters(w, value, &mut q.filters, &mut any); }
         q.orders = orders(f);
         q.limit = num(f, "limit").or_else(|| num(f, "limitValue.inputValue")).unwrap_or(0.0).max(0.0) as u32;
@@ -173,12 +176,12 @@ pub fn backend_query(request: &Value, keys: &Keys, value: &mut dyn FnMut(&Value)
         if let Some(p) = f.get("pagination").or_else(|| f.get("infiniteScroll")) { q.infinite_scroll = true; q.page_size = num(p, "pageSize").unwrap_or(25.0) as u32; }
     } else if let Some(d) = request.get("document") {
         q.kind = QueryKind::Document;
-        q.source = text_of(d, "collectionIdentifier.name").unwrap_or_default();
+        q.source = text_of(d, "collectionIdentifier.name").or_else(|| returned("collectionIdentifier")).unwrap_or_default();
         if let Some(input) = d.get("reference").or_else(|| d.get("documentReference")).and_then(|r| value(r)) { q.reference = input; }
         q.single_time = flag(d, "singleTimeQuery").unwrap_or(false);
     } else if let Some(p) = request.get("postgres").or_else(|| request.get("postgresQuery")).or_else(|| request.get("supabaseQuery")) {
         q.kind = QueryKind::Supabase;
-        q.source = text_of(p, "tableIdentifier.name").or_else(|| text_of(p, "table.name"))?;
+        q.source = text_of(p, "tableIdentifier.name").or_else(|| text_of(p, "table.name")).or_else(|| returned("tableIdentifier"))?;
         for key in ["filters", "filter", "where", "legacyFilters"] {
             if let Some(w) = p.get(key) { filters(w, value, &mut q.filters, &mut any); break; }
         }
@@ -257,6 +260,33 @@ pub fn folders(files: &BTreeMap<String, String>, project: &mut Project, page_ids
 }
 
 /// storyboard.yaml: where each page and component card sits; the components placed on it are on the storyboard.
+/// The walkthroughs (`walkthrough/id-<key>.yaml`, App Settings › Walkthroughs): each one's page and steps (the widget
+/// it shows, the component it shows it with, where and in what shape), kept as the Walkthroughs page keeps them.
+pub fn walkthroughs(files: &BTreeMap<String, String>, project: &mut Project, page_ids: &HashMap<String, u64>, component_ids: &HashMap<String, u64>, widget_ids: &HashMap<String, u64>) {
+    use crate::settings_visual::{Tour, TourStep};
+    let mut tours = crate::settings_visual::tours(project);
+    for (_, w) in defs(files, "walkthrough") {
+        let Some(name) = text_of(&w, "name") else { continue };
+        if tours.iter().any(|t| t.name == name) { continue; }
+        let mut tour = Tour { name, page: text_of(&w, "pageKeyRef.key").and_then(|k| page_ids.get(&k).copied()).unwrap_or(0), ..Default::default() };
+        let hex = |v: Option<&Value>| v.and_then(|c| text_of(c, "value")).and_then(|c| argb(&c)).map(|c| format!("#{:02X}{:02X}{:02X}", c[0], c[1], c[2]));
+        for s in w.get("steps").and_then(Value::as_array).cloned().unwrap_or_default() {
+            let mut step = TourStep {
+                target: text_of(&s, "target.keyRef.key").and_then(|k| widget_ids.get(&k).copied()).unwrap_or(0),
+                content: text_of(&s, "componentKeyRef.key").and_then(|k| component_ids.get(&k).copied()).unwrap_or(0),
+                placement: text_of(&s, "contentAlignment").map(|a| words(&a)).unwrap_or_default(),
+                ..Default::default()
+            };
+            if let Some(shape) = text_of(&s, "focusShape") { step.shape = words(&shape); }
+            if let Some(a) = text_of(&s, "skipAlignment") { step.skip_alignment = words(&a); }
+            if let Some(c) = hex(s.get("overlayColor")) { step.overlay = c.clone(); tour.overlay = c; }
+            tour.steps.push(step);
+        }
+        tours.push(tour);
+    }
+    if !tours.is_empty() { project.settings.insert("walk.tours".into(), serde_json::to_string(&tours).unwrap_or_default()); }
+}
+
 pub fn storyboard(files: &BTreeMap<String, String>, project: &mut Project, page_ids: &HashMap<String, u64>, component_ids: &HashMap<String, u64>) {
     let Some(Value::Object(positions)) = yaml(files, "storyboard.yaml").and_then(|v| v.get("storyboardPositions").cloned()) else { return };
     for (key, p) in positions {
@@ -615,7 +645,10 @@ pub fn settings(files: &BTreeMap<String, String>, project: &mut Project, keys: &
         };
         let settings = config.files.entry(target.to_string()).or_default();
         for a in v.get("actions").and_then(Value::as_array).cloned().unwrap_or_default() {
-            let Some(name) = text_of(&a, "identifier.name") else { continue };
+            // By its key: the reference keeps the name the action had when it was added (PNTA's
+            // « pntaInitializeMain », now « pntaInitialize »).
+            let current = text_of(&a, "identifier.key").and_then(|k| yaml(files, &format!("custom-actions/id-{k}.yaml"))).and_then(|d| text_of(&d, "identifier.name"));
+            let Some(name) = current.or_else(|| text_of(&a, "identifier.name")) else { continue };
             let list = if text_of(&a, "type").as_deref() == Some("FINAL_ACTION") { &mut settings.final_actions } else { &mut settings.initial_actions };
             if !list.contains(&name) { list.push(name); }
         }
@@ -625,8 +658,21 @@ pub fn settings(files: &BTreeMap<String, String>, project: &mut Project, keys: &
                 Some("APP_COMPONENT_TAG") => "component", Some("PROGUARD_RULE") => "rule", Some("GRADLE_DEPENDENCY") => "dependency", Some("GRADLE_PLUGIN") => "plugin",
                 Some("GRADLE_REPOSITORY") => "repository", Some("APP_DELEGATE_IMPORT") => "import", Some("APP_DELEGATE_SNIPPET") => "snippet", _ => continue,
             };
-            let entry = crate::file_editor::FileEntry { kind: kind.into(), name: text_of(&h, "identifier.name").unwrap_or_default(), value: text_of(&h, "content").unwrap_or_default() };
+            let mut value = text_of(&h, "content").unwrap_or_default();
+            // An entitlement written as its key alone (« Waveform Display »'s audio-input): a capability's switch,
+            // whose value is true; a plist key needs one.
+            if kind == "entitlement" && value.trim_end().ends_with("</key>") && value.matches("<key>").count() == 1 { value = format!("{}\n<true/>", value.trim_end()); }
+            let entry = crate::file_editor::FileEntry { kind: kind.into(), name: text_of(&h, "identifier.name").unwrap_or_default(), value };
             if !settings.entries.iter().any(|e| e.kind == entry.kind && e.name == entry.name) { settings.entries.push(entry); }
+        }
+        // The {{variables}} its hooks use: a typed value, else one the library's user sets (a Library Value, which a
+        // clone of the library itself leaves empty: Branch's « branchKey »).
+        for p in v.get("parameters").and_then(Value::as_object).map(|o| o.values().cloned().collect::<Vec<_>>()).unwrap_or_default() {
+            let Some(name) = text_of(&p, "parameter.identifier.name") else { continue };
+            if settings.variables.iter().any(|x| x.name == name) { continue; }
+            let ty = match text_of(&p, "parameter.dataType.scalarType").as_deref() { Some("Integer") => "Integer", Some("Double") => "Double", Some("Boolean") => "Boolean", _ => "String" };
+            let value = text_of(&p, "value.inputValue.serializedValue").unwrap_or_default();
+            settings.variables.push(crate::file_editor::FileVariable { name, ty: ty.into(), value });
         }
     }
     if !config.files.is_empty() { crate::file_editor::store(project, &config); }
