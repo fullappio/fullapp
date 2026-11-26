@@ -19,9 +19,17 @@ modélise pas encore :
 3. « Refresh Database Request action for unfavorited refers to a widget without a backend query » (E-Commerce Sample
    Application) : la requête est sur un Container du Drawer, contenu que le modèle ne range pas.
 
-De plus, 721 tailles de widgets liées à une expression restent non lues (« the width of widget N: a widget's value
+De plus, 691 tailles de widgets liées à une expression restent non lues (« the width of widget N: a widget's value
 from FUNCTION_CALL couldn't be read ») : des valeurs conditionnelles sur l’élément d’une liste générée par une requête.
 Avant ce travail, ces tailles étaient perdues sans être comptées.
+
+Sur l'échantillon de 50 modèles compilés (`flutter analyze` + `flutter build web`), 44 passent ; 6 échouent encore :
+GemLuxe `DjZQaTrJLlDGJkpFGTHu` (116 : blocs d'actions dont la valeur liée est prise pour un nom d'App State,
+`safeSetState` hors d'un State), StoryBot AI `KgLuBT115irDXqu4sm2T` (36 : variables de blocs d'actions et TTS
+non déclarées, `GoogleFonts`), Aumadi ShadCN `qXTzl2mTuEBvhZY6ngwU` (15 : callbacks requis passés `null` dans un
+constructeur const), Treads.io `PNl6DAxgJx1703oO4RNx` (3 : sorties d'actions laissées de côté), SoftHouse
+`WTia2vocFBedGeNC49J4` (4 : Push Notifications non branché, sortie d'action absente), ElectroStock
+`KgPBP1JKG9tkTM9jFfdc` (Supabase non branché : l'export refuse la requête).
 
 ## Contexte
 
