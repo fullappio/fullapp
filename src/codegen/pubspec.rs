@@ -67,10 +67,18 @@ pub fn pubspec(project: &Project) -> CodeFile {
     // The project's icon fonts (an import's custom icons: IconData(0xe801, fontFamily: 'MyFlutterApp')): without them
     // the app drew an empty box for each.
     let icon_fonts = crate::media::icon_fonts(project);
-    if !icon_fonts.is_empty() {
+    // And its own text fonts (a template's « SF Pro »: regular, then bold at 700), which the theme names by family.
+    let text_fonts = crate::media::text_fonts(project);
+    if !icon_fonts.is_empty() || !text_fonts.is_empty() {
         text.push_str("  fonts:\n");
         for (family, file) in icon_fonts {
             text.push_str(&format!("    - family: {}\n      fonts:\n        - asset: {}\n", serde_json::to_string(&family).unwrap(), crate::media::export_path(&file)));
+        }
+        for (family, files) in text_fonts {
+            text.push_str(&format!("    - family: {}\n      fonts:\n        - asset: {}\n", serde_json::to_string(&family).unwrap(), crate::media::export_path(&files[0])));
+            if let Some(bold) = files.get(1).filter(|b| **b != files[0]) {
+                text.push_str(&format!("        - asset: {}\n          weight: 700\n", crate::media::export_path(bold)));
+            }
         }
     }
     text.push_str(&launcher_icons);

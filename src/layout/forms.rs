@@ -653,7 +653,9 @@ pub fn text_form_field(cx: &mut BuildCx, field: &Dart, value: &str, error: Optio
             s
         }
     });
-    let label = deco.get("labelText").and_then(dart_string).map(|t| {
+    // Translated ones (a project with languages: `AppLocalizations.of(context)!.emailAddress`) shown in the canvas's
+    // language, as a Text's: they were dropped (FinWallet's login fields had neither label nor hint).
+    let label = deco.get("labelText").and_then(|v| dart_shown(cx, v)).map(|t| {
         let mut s = match deco.get("labelStyle") {
             // `bodyLarge` (16) comes after the base style: a label style without a size keeps 16.
             Some(ls) => dart_span(cx, ls, t, Inherited { size: 16.0, ..inherit }),
@@ -672,7 +674,7 @@ pub fn text_form_field(cx: &mut BuildCx, field: &Dart, value: &str, error: Optio
         s
     });
     // Without a hint style, the field's own style (FlutterFlow's canvas: 69-textfield/15, the hint as dark as a text).
-    let hint = deco.get("hintText").and_then(dart_string).map(|t| match deco.get("hintStyle") {
+    let hint = deco.get("hintText").and_then(|v| dart_shown(cx, v)).map(|t| match deco.get("hintStyle") {
         Some(hs) => dart_span(cx, hs, t, inherit),
         None => {
             let mut s = base.clone();

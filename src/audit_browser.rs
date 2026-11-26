@@ -760,9 +760,13 @@ impl Session {
                 self.click(point);
             }
             "click" => { let point = self.point(action["label"].as_str().unwrap_or(""))?; self.click(point); }
-            // Types `value` into the field at x, y (the marketplace's search, Test Live's Flutter SDK folder).
+            // Types `value` into the field at x, y, or the one showing `label` (its hint or value): the marketplace's search,
+            // Test Live's Flutter SDK folder.
             "type" => {
-                let point = Pos2::new(action["x"].as_f64().ok_or("Missing x")? as f32, action["y"].as_f64().ok_or("Missing y")? as f32);
+                let point = match action["label"].as_str() {
+                    Some(label) => self.point(label)?,
+                    None => Pos2::new(action["x"].as_f64().ok_or("Missing x")? as f32, action["y"].as_f64().ok_or("Missing y")? as f32),
+                };
                 self.type_at(point, action["value"].as_str().unwrap_or(""));
             }
             // Draws until the Test Live run reaches `until` ("imported", "ready", or "done": ready or failed).

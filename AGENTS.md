@@ -217,6 +217,25 @@ Le Mac ne peut pas joindre `127.0.0.1:4200` de mabzawork : lancer le script E2E 
 - Les clés de ces émulateurs sont **fausses et locales** : ne jamais y mettre une vraie clé Apple, Google, Stripe,
   Firebase ou AWS, et ne jamais committer de secret.
 
+## Marketplace locale : archives des modèles
+
+Chaîne : `templates/<id>.pbtxt` → `decoded/<id>.json` (`scripts/marketplace/decode.dart`) → `native.py` (migration
+`migrate.py` des champs `legacy*` au format de l’export, actions par `logic.py`) → `fullapp/<id>.zip`, importé par
+`ff_import::marketplace_project_at` (bouton « Clone for Free »).
+
+```sh
+PY=/home/mabza/marketplace-data/venv/bin/python   # Pillow, PyYAML (mabzawork)
+cd scripts/marketplace
+$PY native.py --output <dossier>                  # ou FULLAPP_MARKETPLACE_OUT ; défaut marketplace-local/fullapp
+$PY legacy_tags.py                                # réapprend legacy_tags.json (numéros de champs des props)
+FULLAPP_TEMPLATE_ASSETS=/home/mabza/marketplace-data/template-assets $PY assets.py   # médias des modèles, reprenable
+$PY -m unittest test_migrate.py
+cd ../.. && ./target/debug/fullapp --marketplace-pages-bench marketplace-local/fullapp --assets <cache> [--json rapport.json]
+```
+
+Le cache des médias (`index.json`, `errors.json` des adresses mortes) est lu au clonage depuis
+`<marketplace-local>/template-assets` (lien symbolique vers le cache) ou `$FULLAPP_TEMPLATE_ASSETS` : aucun réseau.
+
 ## Commandes de développement
 
 ```sh

@@ -71,7 +71,15 @@ fn standard_theme(project: &Project, t: &mut String) {
     for s in &styles { t.push_str(&format!("  final TextStyle {s};\n")); }
     t.push_str("\n  /// The styles in the colours of a mode.\n  factory AppTextStyles.inColors(AppColors colors) => AppTextStyles(\n");
     for (name, s) in styles.iter().zip(&th.styles) {
-        t.push_str(&format!("        {name}: GoogleFonts.{}(color: {primary_text}, fontSize: {:.1}, fontWeight: FontWeight.{}),\n", camel(style_font(project, s)), s.size, if s.bold { "w600" } else { "normal" }));
+        let font = style_font(project, s);
+        let weight = if s.bold { "w600" } else { "normal" };
+        // A family google_fonts doesn't have (a template's own font: « SF Pro », « Brazila ») is the app's font asset
+        // (codegen::pubspec, `fonts:`): `GoogleFonts.sFPRO` didn't compile.
+        if crate::text_engine::fonts::google_family(font).is_some() || font.is_empty() {
+            t.push_str(&format!("        {name}: GoogleFonts.{}(color: {primary_text}, fontSize: {:.1}, fontWeight: FontWeight.{weight}),\n", camel(font), s.size));
+        } else {
+            t.push_str(&format!("        {name}: TextStyle(fontFamily: {}, color: {primary_text}, fontSize: {:.1}, fontWeight: FontWeight.{weight}),\n", serde_json::to_string(font).unwrap_or_default().replace('"', "'"), s.size));
+        }
     }
     t.push_str("      );\n\n  static final light = AppTextStyles.inColors(AppColors.light);\n  static final dark = AppTextStyles.inColors(AppColors.dark);\n");
     t.push_str(&format!("\n  @override\n  AppTextStyles copyWith({{{}}}) => AppTextStyles(\n{}      );\n", styles.iter().map(|s| format!("TextStyle? {s}")).collect::<Vec<_>>().join(", "), styles.iter().map(|s| format!("        {s}: {s} ?? this.{s},\n")).collect::<String>()));

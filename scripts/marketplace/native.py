@@ -9,6 +9,7 @@ from PIL import Image, ImageOps
 from metadata import details
 from download import ROOT, media_path
 import logic
+import migrate
 
 
 def identifier(value, fallback):
@@ -30,7 +31,9 @@ def node_files(node, directory, files):
         entry = node_files(child, directory, files)
         slot = slots.get(child["key"])
         if node.get("type") == "Scaffold" and not slot:
-            slot = "appBar" if child.get("type") == "AppBar" else "body"
+            # The Scaffold's other elements (FloatingActionButton, Drawer, EndDrawer) stay among its children.
+            kinds = {"AppBar": "appBar", "FloatingActionButton": None, "Drawer": None, "EndDrawer": None}
+            slot = kinds.get(child.get("type"), "body")
         if slot in ("body", "appBar", "header", "collapsed", "expanded", "front", "back", "content", "title") and slot not in outline:
             outline[slot] = entry
         else:
@@ -45,6 +48,8 @@ def project_files(data, item, schema):
         data = {"name": item["name"], "widgetClasses": {key: data}, "pageKeys": pages}
     elif schema == "FFCustomCode":
         data = {"name": item["name"], "customCode": data}
+    migration = migrate.Report()
+    data = migrate.project(data, migration)
     added = logic.migrate(data)
     classes = data.get("widgetClasses", {})
     pages = data.get("pageKeys") or data.get("legacyPages") or []
@@ -58,7 +63,8 @@ def project_files(data, item, schema):
     details["name"] = details.get("name") or item["name"]
     if initial:
         details["initialPageKeyRef"] = {"key": initial}
-    files = {"app-details.yaml": details, "fullapp-marketplace.json": {"item": item["id"], "schema": schema}}
+    files = {"app-details.yaml": details, "fullapp-marketplace.json": {"item": item["id"], "schema": schema},
+             "fullapp-migration.json": migration.as_dict()}
     for ref, widget in classes.items():
         root = widget["node"]
         kind = "page" if ref in pages or root["key"] in pages or (root.get("type") == "Scaffold" and not data.get("componentKeys")) else "component"
@@ -83,6 +89,11 @@ def project_files(data, item, schema):
         "permissions.yaml": settings.get("permissionsSettings"), "languages.yaml": settings.get("internationalizationSettings"),
         "push-notifications.yaml": settings.get("pushNotificationSettings"), "app-query-cache.yaml": state,
     })
+    # The translations, one file a text as the export writes them (languages/translation/id-<key>.yaml).
+    languages = dict(settings.get("internationalizationSettings") or {})
+    for key, entry in (languages.pop("textTranslations", None) or {}).items():
+        files[f"languages/translation/id-{key}.yaml"] = {k: v for k, v in entry.items() if k != "editMetadata"}
+    files["languages.yaml"] = languages or None
     for field, folder, source in [("customFunctions", "custom-functions", "function-code.dart"),
                                   ("customActions", "custom-actions", "action-code.dart"),
                                   ("customWidgets", "custom-widgets", "widget-code.dart")]:
