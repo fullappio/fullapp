@@ -272,7 +272,9 @@ pub fn dimension_error(node: &Node) -> Option<&'static str> {
     if node.kind != Kind::CustomWidget || !node.props.enforce_custom_widget_dimensions() {
         return None;
     }
-    match (node.props.width_mode == SizeMode::Auto, node.props.height_mode == SizeMode::Auto) {
+    // A size set from a variable, or given as null on purpose (FlutterFlow's constant NULL), is set.
+    let unset = |axis: &str, mode: SizeMode| mode == SizeMode::Auto && !node.props.bindings.contains_key(axis) && !node.props.spec.contains_key(&format!("{axis}_null"));
+    match (unset("width", node.props.width_mode), unset("height", node.props.height_mode)) {
         (true, true) => Some("Dimensions not specified for custom code widget. Set a width and height, or uncheck 'Enforce Width and Height'."),
         (true, false) => Some("Width not specified for custom code widget. Set a width, or uncheck 'Enforce Width and Height'."),
         (false, true) => Some("Height not specified for custom code widget. Set a height, or uncheck 'Enforce Width and Height'."),

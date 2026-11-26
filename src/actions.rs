@@ -868,7 +868,9 @@ pub fn problems(a: &Action, project: &Project) -> Vec<String> {
                 "navigate_to" if project.page(c.get("page").parse().unwrap_or(0)).is_none() => v.push("Navigate action for {owner} set to page that doesn't exist.".into()),
                 "custom_auth_login" | "custom_auth_update" if !crate::variable_sources::custom_auth(project) => v.push(format!("{label} needs Custom authentication (Settings › Authentication)")),
                 "api_call" if !c.get("call").is_empty() => {}
-                "api_call" | "launch_url" | "download_file" if need("url") => v.push(format!("{label} needs a URL")),
+                // Launch URL with no address isn't an error of FlutterFlow's (it opens nothing: HealthCare's share
+                // button); a call or a download can't run without one.
+                "api_call" | "download_file" if need("url") => v.push(format!("{label} needs a URL")),
                 "bottom_sheet" | "custom_dialog" if project.component(c.get("component").parse().unwrap_or(0)).is_none() => v.push(format!("{label} needs a component")),
                 // dataTableActionErrors 0x11b99a0, in the original's order.
                 "data_table" if !project.roots().into_iter()

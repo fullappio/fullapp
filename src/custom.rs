@@ -400,7 +400,11 @@ pub fn definition_error(file: &SourceFile) -> Option<&'static str> {
         if !names.insert(&p.name) {
             return Some("Argument names must be unique.");
         }
-        if ["context", "width", "height", "key"].contains(&p.name.as_str()) {
+        // A widget's constructor has its key, width and height; an action may be given the BuildContext. A function's
+        // arguments, and an action's width, height or key, are plain Dart parameters (« Caption Generator »'s
+        // getPicsumUrlFromId(id, width, height), « supabase - storage »'s download(…, width, height)).
+        let reserved: &[&str] = match file.category.as_str() { "Widgets" => &["context", "width", "height", "key"], "Actions" => &["context"], _ => &[] };
+        if reserved.contains(&p.name.as_str()) {
             return Some("context, width, height and key are reserved argument names.");
         }
         if p.ty == "Action" && (file.category != "Widgets" || p.is_list) {
