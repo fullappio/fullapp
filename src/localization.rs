@@ -269,12 +269,42 @@ pub fn codes(p: &Project) -> Vec<String> {
 }
 
 pub fn translation(p: &Project, source: &SourceText, locale: &str) -> String {
-    crate::settings::rows(p, "lang.translations")
-        .iter()
-        .rev()
-        .find(|r| r.len() >= 3 && (r[0] == source.key || r[0] == source.text) && r[1].replace('-', "_") == locale.replace('-', "_"))
-        .map(|r| r[2].clone())
-        .unwrap_or_default()
+    let locale = locale.replace('-', "_");
+    with_translations(p, |index| {
+        // The last row that names the text (by its key or its text itself) in this language, as the table keeps them.
+        let by_key = index.get(&(source.key.clone(), locale.clone()));
+        let by_text = index.get(&(source.text.clone(), locale.clone()));
+        match (by_key, by_text) {
+            (Some(a), Some(b)) => if a.0 >= b.0 { a.1.clone() } else { b.1.clone() },
+            (Some(a), None) | (None, Some(a)) => a.1.clone(),
+            (None, None) => String::new(),
+        }
+    })
+}
+
+/// The translations table (`lang.translations`) by (text or key, language): the row's place and its translation.
+type TranslationIndex = std::collections::HashMap<(String, String), (usize, String)>;
+
+thread_local! {
+    /// The index of the last table read, with the table's text: an export asks for each text in each language (a
+    /// marketplace template's 1 314 texts in 15 languages, 18 398 rows: the table was read again for each, and the
+    /// export never finished).
+    static TRANSLATIONS: std::cell::RefCell<Option<(String, std::rc::Rc<TranslationIndex>)>> = const { std::cell::RefCell::new(None) };
+}
+
+fn with_translations<T>(p: &Project, f: impl FnOnce(&TranslationIndex) -> T) -> T {
+    let raw = p.settings.get("lang.translations").map(String::as_str).unwrap_or("");
+    let cached = TRANSLATIONS.with(|t| t.borrow().as_ref().filter(|(text, _)| text == raw).map(|(_, index)| index.clone()));
+    let index = cached.unwrap_or_else(|| {
+        let mut index = TranslationIndex::new();
+        for (i, r) in crate::settings::rows(p, "lang.translations").into_iter().enumerate() {
+            if r.len() >= 3 { index.insert((r[0].clone(), r[1].replace('-', "_")), (i, r[2].clone())); }
+        }
+        let index = std::rc::Rc::new(index);
+        TRANSLATIONS.with(|t| *t.borrow_mut() = Some((raw.to_string(), index.clone())));
+        index
+    });
+    f(&index)
 }
 
 pub fn set_translation(p: &mut Project, key: &str, locale: &str, value: String) {
