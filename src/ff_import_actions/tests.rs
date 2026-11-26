@@ -129,12 +129,13 @@ fn navigations_pass_their_parameters_and_transition() {
     let [Action::Do(nav), Action::Do(sheet)] = flow.actions.as_slice() else { panic!("{:#?}", flow.actions) };
     assert_eq!((nav.get("page"), nav.get("transition"), nav.get("duration")), (page(&project, "Next").id.to_string().as_str(), "Fade", "0"));
     assert_eq!(bound(nav.get("arg:vid")).map(|b| (b.source, b.name)), Some((Source::AppState, "credits".into())));
-    assert_eq!((sheet.get("arg:title"), sheet.get("dismissible")), ("Hello", "false"));
+    // `isDismiss` says a Dismiss Bottom Sheet (false on one that shows a component): not whether it can be dismissed.
+    assert_eq!((sheet.get("arg:title"), sheet.get("dismissible")), ("Hello", "true"));
     // The export: the route's arguments, read by the page's route (main.dart), and the sheet's component with its value.
     let files = crate::codegen::all_files(&project);
     let home = &files.iter().find(|f| f.path.ends_with("pages/home/home.dart")).unwrap().text;
     assert!(home.contains("duration: Duration(milliseconds: 0)), arguments: {'vid': appState.credits});"), "{home}");
-    assert!(home.contains("isDismissible: false, enableDrag: false, context: context, builder: (context) => Padding(padding: MediaQuery.viewInsetsOf(context), child: const CardWidget(title: 'Hello'))"), "{home}");
+    assert!(home.contains("isDismissible: true, enableDrag: true, context: context, builder: (context) => Padding(padding: MediaQuery.viewInsetsOf(context), child: const CardWidget(title: 'Hello'))"), "{home}");
     let main = &files.iter().find(|f| f.path == "lib/main.dart").unwrap().text;
     assert!(main.contains("Next.routeName: (context) => Next(vid: RouteArguments.string(context, 'vid')),"), "{main}");
 }

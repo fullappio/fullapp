@@ -335,7 +335,7 @@ pub const CATEGORIES: &[&str] = &[
 ];
 
 /// Action types in the picker (the original's FF*Action messages plus the sign-in and database variants).
-pub const ACTION_COUNT: usize = 127;
+pub const ACTION_COUNT: usize = 133;
 
 pub const CATALOG: &[ActionDef] = &[
     // Backend / database
@@ -1656,6 +1656,8 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
                 _ => q(s),
             };
             let stmt = match op_of(c.get("op")) {
+                // A list set to nothing (a value the import couldn't read): its default, not a text.
+                StateOp::Set if c.get("value").trim().is_empty() && variable.is_some_and(|v| v.is_list) => format!("{var} = {};", variable.map(|v| crate::codegen::list_literal(v.ty, &v.default)).unwrap_or_default()),
                 StateOp::Set => format!("{var} = {};", lit(c.get("value"))),
                 StateOp::Toggle => format!("{var} = !{var};"),
                 StateOp::Increment => format!("{var} = {var} + {};", lit(c.get("value"))),

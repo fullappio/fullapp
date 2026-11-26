@@ -1547,6 +1547,8 @@ fn add_all_actions(p: &mut Project) {
             call("create_document", &[("collection", "items"), ("fields", "name: Apple\ncount: 3\nowner: {{currentOwner}}")], Some("createdItem")),
             call("update_document", &[("document", "{{createdItem.reference}}"), ("collection", "items"), ("fields", "count: 4")], None),
             call("delete_document", &[("document", "items/old")], None),
+            call("read_document", &[("document", "items/old"), ("collection", "items")], Some("readItem")),
+            call("query_collection", &[("collection", "items"), ("filter", "count > 2"), ("limit", "5")], Some("bigItems")),
         ]),
         button(9502, "Supabase", vec![
             call("insert_row", &[("table", "notes"), ("fields", "title: Hello")], Some("insertedRow")),
@@ -1569,6 +1571,7 @@ fn add_all_actions(p: &mut Project) {
             call("update_email", &[("email", "new@example.com")], None),
             call("update_password", &[("password", "newsecret")], None),
             call("delete_user", &[], None),
+            call("send_email_verification", &[], None),
             call("logout", &[("then", &home.to_string())], None),
         ]),
         button(9505, "Widgets", vec![

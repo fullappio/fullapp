@@ -1479,27 +1479,25 @@ impl<'a> Reader<'a> {
             "FUNCTION_CALL" => self.function(var.get("functionCall")?, owner, args, lambdas)?,
             // The signed-in user of Firebase or Supabase authentication (the export's auth_util).
             "FIREBASE_AUTH_USER" | "SUPABASE_AUTH_USER" => {
-                let firebase = source == "FIREBASE_AUTH_USER";
-                let user = if firebase { "FirebaseAuth.instance.currentUser" } else { "Supabase.instance.client.auth.currentUser" };
+                // The export's auth_util getters (a stub giving nobody while no authentication is set up).
                 match text_of(var, "baseVariable.auth.property").as_deref() {
                     Some("USER_ID") | Some("UID") => "currentUserUid".into(),
                     Some("EMAIL") => "currentUserEmail".into(),
                     Some("USER_REFERENCE") => "currentUserReference".into(),
-                    Some("DISPLAY_NAME") if firebase => format!("({user}?.displayName ?? '')"),
-                    Some("PHOTO_URL") if firebase => format!("({user}?.photoURL ?? '')"),
-                    Some("PHONE_NUMBER") => format!("({user}?.{} ?? '')", if firebase { "phoneNumber" } else { "phone" }),
-                    Some("EMAIL_VERIFIED") if firebase => format!("({user}?.emailVerified ?? false)"),
-                    Some("JWT_TOKEN") if !firebase => "(Supabase.instance.client.auth.currentSession?.accessToken ?? '')".into(),
+                    Some("DISPLAY_NAME") => "currentUserDisplayName".into(),
+                    Some("PHOTO_URL") => "currentUserPhoto".into(),
+                    Some("PHONE_NUMBER") => "currentUserPhoneNumber".into(),
+                    Some("EMAIL_VERIFIED") => "currentUserEmailVerified".into(),
                     // A field of the users collection's document: the signed-in user's own (FlutterFlow keeps its email,
-                    // name, photo and phone as the user's).
+                    // name, photo and phone as the user's), else its document's.
                     Some("USERS_DATA_FIELD") | Some("USER_DATA_FIELD") => match text_of(var, "baseVariable.auth.usersDataField.name").as_deref() {
                         Some("email") => "currentUserEmail".into(),
                         Some("uid") => "currentUserUid".into(),
-                        Some("display_name") if firebase => format!("({user}?.displayName ?? '')"),
-                        Some("photo_url") if firebase => format!("({user}?.photoURL ?? '')"),
-                        Some("phone_number") if firebase => format!("({user}?.phoneNumber ?? '')"),
-                        // Another field of the users document: read only by a query of that document.
-                        _ => return None,
+                        Some("display_name") => "currentUserDisplayName".into(),
+                        Some("photo_url") => "currentUserPhoto".into(),
+                        Some("phone_number") => "currentUserPhoneNumber".into(),
+                        Some(field) => format!("currentUserDocument?[{}]", quote(field)),
+                        None => return None,
                     },
                     _ => return None,
                 }

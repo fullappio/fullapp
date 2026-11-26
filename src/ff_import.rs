@@ -401,9 +401,11 @@ fn parameters(meta: &Value, text: Option<&str>) -> Vec<Variable> {
     entries.sort_by_key(|(k, _)| order.iter().position(|o| o == *k).unwrap_or(usize::MAX));
     entries.into_iter().map(|(_, v)| v).filter_map(|v| {
         let name = text_of(v, "identifier.name")?;
-        let ty = var_type(&text_of(v, "dataType.scalarType").unwrap_or_default());
+        // Its type as declared: a list's item type (`listType.scalarType`), a data struct's or an enum's name.
+        let (ty, structure, list) = declared_type(v.get("dataType").unwrap_or(&Value::Null));
         let mut var = Variable::new(&name, ty, &text_of(v, "defaultValue.serializedValue").unwrap_or_default());
-        var.is_list = at(v, "dataType.listType").is_some();
+        var.is_list = list;
+        var.data_type = structure;
         var.required = flag(v, "dataType.nonNullable").unwrap_or(false);
         Some(var)
     }).collect()

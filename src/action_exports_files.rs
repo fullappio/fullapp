@@ -61,6 +61,10 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
     if uses_auth(p) {
         let users = dart_str(get(p, "auth.users_collection", "users").trim());
         add(true, "lib/auth/auth_util.dart", if auth_type(p) == Some("Supabase") { SUPABASE_AUTH.into() } else { FIREBASE_AUTH.replace("USERS_COLLECTION", &users) });
+    } else {
+        // No authentication written (none set up yet): the signed-in user the values read is nobody, so that what reads
+        // it (an import's conditions and values) compiles.
+        add(true, "lib/auth/auth_stub.dart", AUTH_STUB.into());
     }
     add(uses_cloud_calls(p), "lib/backend/cloud_functions/cloud_functions.dart", CLOUD_FUNCTIONS.into());
     add(uses(p, &["expand_image"]), &names.apply("lib/«support_dir»/«expanded_image_view_file»"), names.apply(EXPANDED_IMAGE));
@@ -402,6 +406,28 @@ String get currentUserEmail => FirebaseAuth.instance.currentUser?.email ?? '';
 DocumentReference? get currentUserReference => currentUserUid.isEmpty
     ? null
     : FirebaseFirestore.instance.collection(USERS_COLLECTION).doc(currentUserUid);
+String get currentUserDisplayName => FirebaseAuth.instance.currentUser?.displayName ?? '';
+String get currentUserPhoto => FirebaseAuth.instance.currentUser?.photoURL ?? '';
+String get currentUserPhoneNumber => FirebaseAuth.instance.currentUser?.phoneNumber ?? '';
+bool get currentUserEmailVerified => FirebaseAuth.instance.currentUser?.emailVerified ?? false;
+
+/// The signed-in user's document of the users collection (the original's currentUserDocument), kept up to date once
+/// it is first read.
+Map<String, dynamic>? _currentUserDocument;
+bool _watchingUserDocument = false;
+StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userDocumentSubscription;
+Map<String, dynamic>? get currentUserDocument {
+  if (!_watchingUserDocument) {
+    _watchingUserDocument = true;
+    FirebaseAuth.instance.authStateChanges().listen((user) {
+      _userDocumentSubscription?.cancel();
+      _currentUserDocument = null;
+      if (user == null) return;
+      _userDocumentSubscription = FirebaseFirestore.instance.collection(USERS_COLLECTION).doc(user.uid).snapshots().listen((s) => _currentUserDocument = s.data());
+    });
+  }
+  return _currentUserDocument;
+}
 
 class FirebaseAuthManager {
   String? _phoneVerificationId;
@@ -535,6 +561,18 @@ class FirebaseAuthManager {
 }
 "#;
 
+/// The signed-in user's getters when no authentication is written (`export_files`): nobody.
+const AUTH_STUB: &str = r#"/// No authentication is set up: the signed-in user is nobody (Settings › Authentication).
+String get currentUserUid => '';
+String get currentUserEmail => '';
+dynamic get currentUserReference => null;
+Map<String, dynamic>? get currentUserDocument => null;
+String get currentUserDisplayName => '';
+String get currentUserPhoto => '';
+String get currentUserPhoneNumber => '';
+bool get currentUserEmailVerified => false;
+"#;
+
 const SUPABASE_AUTH: &str = r#"import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -543,6 +581,13 @@ final authManager = SupabaseAuthManager();
 
 String get currentUserUid => Supabase.instance.client.auth.currentUser?.id ?? '';
 String get currentUserEmail => Supabase.instance.client.auth.currentUser?.email ?? '';
+// Firestore's user document and reference don't exist with Supabase: none.
+dynamic get currentUserReference => null;
+Map<String, dynamic>? get currentUserDocument => null;
+String get currentUserDisplayName => (Supabase.instance.client.auth.currentUser?.userMetadata?['full_name'] ?? '').toString();
+String get currentUserPhoto => (Supabase.instance.client.auth.currentUser?.userMetadata?['avatar_url'] ?? '').toString();
+String get currentUserPhoneNumber => Supabase.instance.client.auth.currentUser?.phone ?? '';
+bool get currentUserEmailVerified => Supabase.instance.client.auth.currentUser?.emailConfirmedAt != null;
 
 class SupabaseAuthManager {
   GoTrueClient get _auth => Supabase.instance.client.auth;

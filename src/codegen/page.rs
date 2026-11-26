@@ -252,6 +252,7 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
     t.push_str("    )");
     if opacity.is_some() { t.push_str(",\n    )"); }
     t.push_str(";\n  }\n}\n");
+    let t = struct_imports(project, t);
     CodeFile { path: format!("lib/{}", n.page_path(&page.name)), text: t }
 }
 
@@ -293,10 +294,12 @@ fn component_file_written(project: &Project, c: &Component, rules: bool) -> Code
     let n = g.names;
     let class = n.component_class(&c.name);
     let text = format!(
-        "{support}import '/app_state.dart';\nimport '/custom_code/actions/index.dart' as actions;\nimport '/custom_code/functions/index.dart' as functions;\n{custom_widgets}\nimport '/actions/action_blocks.dart' as action_blocks;\nimport 'package:flutter/material.dart';\nimport 'package:flutter/scheduler.dart';\nimport 'package:flutter/services.dart';\n\nclass {class} extends StatefulWidget {{\n  const {class}({{super.key}});\n\n  @override\n  State<{class}> createState() => _{class}State();\n}}\n\nclass _{class}State extends State<{class}> {{\n  @override\n  Widget build(BuildContext context) {{\n    return\n{};\n  }}\n}}\n",
+        "{support}import '/app_state.dart';\nimport '/custom_code/actions/index.dart' as actions;\nimport '/custom_code/functions/index.dart' as functions;\n{custom_widgets}\nimport '/actions/action_blocks.dart' as action_blocks;\nimport 'package:flutter/material.dart';\n{scheduler}import 'package:flutter/services.dart';\n\nclass {class} extends StatefulWidget {{\n  const {class}({{super.key}});\n\n  @override\n  State<{class}> createState() => _{class}State();\n}}\n\nclass _{class}State extends State<{class}> {{\n  @override\n  Widget build(BuildContext context) {{\n    return\n{};\n  }}\n}}\n",
         g.out.trim_end().trim_end_matches(','),
         custom_widgets = crate::widgets::custom_widget::IMPORT,
         support = n.support_imports(),
+        // On Initialization runs after the first frame (SchedulerBinding).
+        scheduler = if c.root.inspector.component_on_init.is_empty() { "" } else { "import 'package:flutter/scheduler.dart';\n" },
     );
     // The imports the widgets need, around Material's (crate::widgets::support).
     let (before, after) = crate::widgets::support::component_imports(n, &c.root, &g.imports.borrow());
@@ -343,7 +346,20 @@ fn component_file_written(project: &Project, c: &Component, rules: bool) -> Code
     let imports = project.components.iter().filter(|other| other.id != c.id && referenced.contains(&other.id))
         .map(|other| crate::widgets::component_ref::import(n, other)).collect::<String>();
     text.insert_str(0,&imports);
+    let text = struct_imports(project, text);
     CodeFile { path: format!("lib/{}", n.component_path(&c.name)), text }
+}
+
+/// The data structs a page or component file builds (`XStruct(…)`, an import's values): their files imported.
+fn struct_imports(project: &Project, text: String) -> String {
+    let mut imports = String::new();
+    for d in &project.data_types {
+        let class = format!("{}Struct", crate::codegen::pascal(&d.name));
+        let line = format!("import '/backend/schema/structs/{}_struct.dart';\n", snake(&d.name));
+        let used = text.match_indices(&class).any(|(i, _)| !text[..i].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_'));
+        if used && !text.contains(line.trim_end()) { imports.push_str(&line); }
+    }
+    if imports.is_empty() { text } else { format!("{imports}{text}") }
 }
 
 /// A parameter's nullable type: `dynamic` already is (`dynamic?` was an unnecessary_question_mark warning, VocoStar's

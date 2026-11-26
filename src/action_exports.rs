@@ -172,6 +172,8 @@ pub fn calls(p: &Project) -> Vec<ActionCall> {
         page.root.walk(&mut |n| n.flows.iter().for_each(|f| visit(&f.actions)));
     }
     for component in &p.components {
+        visit(&component.root.inspector.component_on_init);
+        visit(&component.root.inspector.component_on_dispose);
         component.root.walk(&mut |n| n.flows.iter().for_each(|f| visit(&f.actions)));
     }
     for block in &p.action_blocks {
@@ -196,7 +198,7 @@ fn writes_code(c: &ActionCall, p: &Project) -> bool {
 
 /// Whether the project's Firestore records are written (lib/backend/backend.dart).
 pub fn uses_records(p: &Project) -> bool {
-    firebase(p) && (uses(p, &["create_document", "update_document", "delete_document"]) || uses(p, &["group_chat"]))
+    firebase(p) && (uses(p, &["create_document", "update_document", "delete_document", "read_document", "query_collection"]) || uses(p, &["group_chat"]))
 }
 /// Whether lib/auth/auth_util.dart is written.
 pub fn uses_auth(p: &Project) -> bool {
