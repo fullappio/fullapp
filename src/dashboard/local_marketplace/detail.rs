@@ -377,7 +377,17 @@ fn info(ui: &mut Ui, state: &mut State, catalog: &Catalog, item: &Listing, p: Pa
         {
             ui.ctx().open_url(egui::OpenUrl::new_tab(listing_url(item)));
         }
-        if item.demo.starts_with("https://")
+        if item.available {
+            // Run on this computer: a FullApp window of its own imports the template, compiles it and opens it.
+            let running = test_live_running(state, item);
+            let test = ui
+                .add_enabled(!running, outlined("▶   Test Live", p))
+                .on_hover_text("Runs this template on this computer, in a new FullApp window.")
+                .on_disabled_hover_text("This template's Test Live window is open.");
+            if test.clicked() {
+                start_test_live(state, catalog, item);
+            }
+        } else if item.demo.starts_with("https://")
             && ui
                 .add(outlined("▶   Test Live", p))
                 .on_hover_text("Opens the creator's live demo in your browser.")
@@ -386,6 +396,15 @@ fn info(ui: &mut Ui, state: &mut State, catalog: &Catalog, item: &Listing, p: Pa
             ui.ctx().open_url(egui::OpenUrl::new_tab(&item.demo));
         }
     });
+    if test_live_running(state, item) {
+        ui.add_space(8.0);
+        ui.label(
+            RichText::new("Test Live is running in its own window.")
+                .size(13.0)
+                .color(p.muted),
+        );
+        ui.ctx().request_repaint_after(Duration::from_millis(500));
+    }
     if state.importing.is_some() {
         ui.add_space(8.0);
         ui.horizontal(|ui| {
@@ -970,6 +989,25 @@ fn start_import(state: &mut State, catalog: &Catalog, item: &Listing) {
     {
         Ok(job) => state.importing = Some(job),
         Err(e) => state.error = e.to_string(),
+    }
+}
+
+/// Whether this template's Test Live window is open. One that stopped on its own says why here.
+fn test_live_running(state: &mut State, item: &Listing) -> bool {
+    let Some(instance) = state.test_live.get(&item.id) else { return false };
+    if let Some(failure) = instance.take_failure() {
+        state.error = failure;
+    }
+    instance.running()
+}
+
+fn start_test_live(state: &mut State, catalog: &Catalog, item: &Listing) {
+    state.error.clear();
+    match crate::test_live::launch(&item.id, &catalog.root, &state.flutter_sdk) {
+        Ok(running) => {
+            state.test_live.insert(item.id.clone(), running);
+        }
+        Err(error) => state.error = error,
     }
 }
 

@@ -173,6 +173,7 @@ mod open_with;
 mod platform_scaffold;
 mod platform_scaffold_files;
 mod test_pilot;
+mod test_live;
 #[cfg(test)]
 mod fuzz_tests;
 #[cfg(test)]
@@ -346,6 +347,11 @@ fn main() -> eframe::Result<()> {
             media::set_project_file(Some(std::path::Path::new(f)));
         }
     }
+    // --test-live <id>: a marketplace template run in a FullApp window of its own (the template page starts it).
+    let test_live = match test_live::configure(&args) {
+        Ok(request) => request,
+        Err(error) => { eprintln!("{error}"); std::process::exit(2); }
+    };
     // Exercise the same compiler and local server used by the native preview.
     if let Some(dir) = args.iter().position(|a| a == "--audit-browser").and_then(|i| args.get(i + 1)) {
         audit_browser::run(std::path::Path::new(dir)).expect("browser validation adapter failed");
@@ -663,13 +669,19 @@ fn main() -> eframe::Result<()> {
     }
     // --window-size WxH: the inner size to draw at (for comparing with the original's captures).
     let mut viewport = native_window::viewport();
+    if let Some(request) = test_live {
+        let name = crate::dashboard::local_marketplace::listing_name(&request.root, &request.id).unwrap_or_else(|| request.id.clone());
+        viewport = viewport.with_title(format!("Test Live — {name}")).with_inner_size([1360.0, 900.0]);
+    }
     if let Some((w, h)) = args.iter().position(|a| a == "--window-size").and_then(|i| args.get(i + 1))
         .and_then(|s| s.split_once('x')).and_then(|(w, h)| Some((w.parse::<f32>().ok()?, h.parse::<f32>().ok()?))) {
         viewport = viewport.with_inner_size([w, h]).with_min_inner_size([w, h]).with_max_inner_size([w, h]);
     }
     let options = eframe::NativeOptions {
         viewport,
-        persist_window: screenshot.is_none(),
+        persist_window: screenshot.is_none() && test_live.is_none(),
+        // A Test Live window keeps its state apart: it would otherwise overwrite the main window's.
+        persistence_path: test_live.map(|_| test_live::window_state_path()),
         ..Default::default()
     };
     eframe::run_native(brand::APP_ID, options, Box::new(move |cc| Ok(Box::new(app::FlowApp::new(cc, screenshot, args.iter().any(|a| a == "--preview"))))))

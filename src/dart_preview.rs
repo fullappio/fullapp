@@ -305,16 +305,29 @@ impl DartPreview {
 
     /// Run Mode's outcome: the default browser, not the editor's floating window.
     fn open_in_browser(&self) {
-        let Some(url) = &self.url else { return };
-        #[cfg(target_os = "macos")]
-        let mut command = Command::new("open");
-        #[cfg(target_os = "linux")]
-        let mut command = Command::new("xdg-open");
-        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-        return;
-        #[cfg(any(target_os = "macos", target_os = "linux"))]
-        {
-            let _ = command.arg(url).spawn();
+        if let Some(url) = &self.url {
+            open_in_browser(url);
+        }
+    }
+}
+
+/// The default browser on `url` (Run Mode, Test Live).
+pub(crate) fn open_in_browser(url: &str) -> bool {
+    #[cfg(target_os = "macos")]
+    let mut command = Command::new("open");
+    #[cfg(target_os = "linux")]
+    let mut command = Command::new("xdg-open");
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    return false;
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    {
+        // Reaped by a thread of its own: an opener left unwaited stays a zombie until FullApp quits.
+        match command.arg(url).stdout(Stdio::null()).stderr(Stdio::null()).spawn() {
+            Ok(mut child) => {
+                std::thread::spawn(move || child.wait());
+                true
+            }
+            Err(_) => false,
         }
     }
 }
@@ -988,6 +1001,21 @@ pub fn window(app: &mut FlowApp, ctx: &egui::Context) {
     }
 }
 
+/// What must hold before Flutter runs: no unresolved definitions become stubs.
+pub(crate) fn validate(project: &Project) -> Result<(), String> {
+    let mut errors = crate::custom::project_errors(project);
+    errors.extend(crate::file_editor::project_errors(project));
+    if !errors.is_empty() {
+        return Err(errors.join("\n"));
+    }
+    for file in &project.custom_code {
+        if let Some(error) = crate::sources::source_error(file, &project.custom_code) {
+            return Err(format!("{}: {error}", file.name));
+        }
+    }
+    Ok(())
+}
+
 /// Shared by the UI and CLI verification. Export and compile a fresh snapshot,
 /// so removed/renamed sources and old successful JS cannot mask Dart errors.
 pub fn build(
@@ -1000,17 +1028,7 @@ pub fn build(
     if dir.exists() {
         return Err("The preview build folder must be new.".into());
     }
-    // Validate before invoking Flutter; no unresolved definitions become stubs.
-    let mut errors = crate::custom::project_errors(project);
-    errors.extend(crate::file_editor::project_errors(project));
-    if !errors.is_empty() {
-        return Err(errors.join("\n"));
-    }
-    for file in &project.custom_code {
-        if let Some(error) = crate::sources::source_error(file, &project.custom_code) {
-            return Err(format!("{}: {error}", file.name));
-        }
-    }
+    validate(project)?;
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     run(
         sdk,
@@ -1060,7 +1078,8 @@ pub fn build(
     Ok(web)
 }
 
-fn run(
+/// One `flutter` command in `dir`, its output sent line by line to `log`; stopped by `cancel` or after 10 minutes.
+pub(crate) fn run(
     sdk: &Path,
     dir: &Path,
     args: &[&str],

@@ -363,6 +363,8 @@ pub struct FlowApp {
     pub schema: crate::schema::SchemaUi,
     pub story: crate::storyboard::StoryUi,
     pub dart_preview: crate::dart_preview::DartPreview,
+    /// A Test Live instance's template run (`--test-live`): the window shows only it.
+    pub test_live: Option<crate::test_live::TestLive>,
     /// The custom code checked by Dart's analyzer when it is saved (crate::code_check).
     pub code_check: crate::code_check::Checker,
     pub versions: crate::versions::VersionsUi,
@@ -575,6 +577,7 @@ impl FlowApp {
             dashboard: crate::dashboard::Dashboard::new(),
             story: Default::default(),
             dart_preview: Default::default(),
+            test_live: None,
             code_check: Default::default(),
             versions: Default::default(),
             page_overview: Default::default(),
@@ -844,6 +847,10 @@ impl FlowApp {
                     _ => {}
                 }
             }
+        } else if let Some(request) = crate::test_live::request() {
+            // A Test Live instance: the template's temporary project only, never the person's projects.
+            app.no_save = true;
+            app.test_live = Some(crate::test_live::TestLive::start(request));
         } else {
             app.reload_projects();
             if app.projects.is_empty() {
@@ -3167,6 +3174,13 @@ impl FlowApp {
         crate::icon_picker::register_project_fonts(ctx, &self.project);
         self.time = ctx.input(|i| i.time);
         self.frame_start = Some(self.project.clone());
+        if self.test_live.is_some() {
+            self.run_preview_actions(ctx);
+            crate::localization::set_running_language(self.preview.as_ref().and_then(|pv| pv.language.clone()));
+            crate::test_live::draw(self, ctx);
+            self.toasts_ui(ctx);
+            return;
+        }
         let mut shell = Shell::new(self.dashboard.light);
         if !self.home_ai.creation.as_ref().is_some_and(|creation| creation.visible) {
             if self.view == View::Editor {
@@ -3422,6 +3436,8 @@ impl eframe::App for FlowApp {
         self.local.stop_all();
         self.dart_preview.stop();
         self.ai.stop();
+        // Stops the template's build and server and removes its temporary project.
+        self.test_live = None;
     }
 }
 

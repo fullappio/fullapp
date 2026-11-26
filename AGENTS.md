@@ -234,3 +234,20 @@ python3 scripts/suivi_parite.py   # → evidence/suivi-parite.html
 Les états de parité sont dans `golden/settings_parity/` ; les preuves (captures FlutterFlow, rendus FullApp, écarts)
 sont hors git dans `evidence/` (lien symbolique dans les worktrees). Les commits restent en français et sans
 attribution à une IA.
+
+## Test Live (marketplace locale)
+
+Sur la fiche d’un modèle importable, « ▶ Test Live » lance une seconde instance :
+`fullapp --test-live <id> --marketplace-root <marketplace-local> [--flutter-sdk <dossier>]` (`src/test_live.rs`).
+Elle importe le modèle dans un projet temporaire (`$TMPDIR/fullapp-test-live-<pid>`, jamais dans la liste des
+projets, supprimé à la fermeture), l’affiche dans l’aperçu intégré, compile le build web avec Flutter et l’ouvre dans
+le navigateur. Les builds sont gardés par modèle dans `~/Library/Caches/fullapp/test-live/<id>` (5 modèles au plus ;
+la clé est le code exporté et le SDK) ; le journal de chaque lancement est `…/test-live/<id>.log`.
+
+```sh
+# vérifier sans écran : l’instance dans le harnais (captures frame-NNN.png, état test_live dans trace.json)
+./target/debug/fullapp --audit-browser <dossier> --test-live NKc7J3P074sJZWolBNzv --marketplace-root "$PWD/marketplace-local"
+# puis POST /action {"kind":"wait_test_live","until":"done"}
+```
+
+Sous Xvfb sur mabzawork, la fenêtre a besoin de `libxkbcommon-x11` (voir `.agents/feedback/2026-11-26-xkbcommon-x11.md`).

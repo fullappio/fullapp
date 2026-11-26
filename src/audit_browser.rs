@@ -70,6 +70,12 @@ impl Session {
             app.open_project(project.clone(), Some(dir.join("project-a.json")));
             project
         };
+        // --test-live <id>: the Test Live instance's window, run as that instance runs it (import, build, server).
+        if let Some(request) = crate::test_live::request() {
+            app.view = crate::app::View::Dashboard;
+            app.no_save = true;
+            app.test_live = Some(crate::test_live::TestLive::start(request));
+        }
         let mut storage = PreferenceStorage::load(dir.join("preferences.json"));
         app.modules.load_preferences(&storage);
         app.sync_palette_view(&mut storage);
@@ -754,6 +760,30 @@ impl Session {
                 self.click(point);
             }
             "click" => { let point = self.point(action["label"].as_str().unwrap_or(""))?; self.click(point); }
+            // Types `value` into the field at x, y (the marketplace's search, Test Live's Flutter SDK folder).
+            "type" => {
+                let point = Pos2::new(action["x"].as_f64().ok_or("Missing x")? as f32, action["y"].as_f64().ok_or("Missing y")? as f32);
+                self.type_at(point, action["value"].as_str().unwrap_or(""));
+            }
+            // Draws until the Test Live run reaches `until` ("imported", "ready", or "done": ready or failed).
+            "wait_test_live" => {
+                let until = action["until"].as_str().unwrap_or("done").to_string();
+                let timeout = std::time::Duration::from_secs(action["timeout"].as_u64().unwrap_or(900));
+                let began = std::time::Instant::now();
+                loop {
+                    self.draw(vec![]);
+                    let live = self.app.test_live.as_ref().ok_or("No Test Live run")?;
+                    let ready = live.url.is_some();
+                    let reached = match until.as_str() {
+                        "imported" => live.imported.is_some() || live.failure.is_some(),
+                        "ready" => ready,
+                        _ => ready || live.failure.is_some(),
+                    };
+                    if reached { break; }
+                    if began.elapsed() > timeout { return Err(format!("Test Live didn't reach {until} in time")); }
+                    std::thread::sleep(std::time::Duration::from_millis(200));
+                }
+            }
             "toolbar" | "toolbar_hover" => {
                 let label = match action["control"].as_str().unwrap_or("") {
                     "search" => "Search or run a command…".to_string(),
@@ -1061,6 +1091,13 @@ impl Session {
         state.as_object_mut().unwrap().extend(dynamic_observations.as_object().unwrap().clone());
         state.as_object_mut().unwrap().extend(file_observations.as_object().unwrap().clone());
         state.as_object_mut().unwrap().extend(parity_observations.as_object().unwrap().clone());
+        if let Some(live) = &self.app.test_live {
+            state["test_live"] = json!({"id":live.id,"name":live.name,"step":live.step().map(|s|format!("{s:?}")),
+                "imported":live.imported,"url":live.url,"cached":live.cached,
+                "failure":live.failure.as_ref().map(|f|json!({"kind":format!("{:?}",f.kind),"title":f.title,"detail":f.detail})),
+                "log_tail":live.lines().iter().rev().take(40).rev().cloned().collect::<Vec<_>>(),
+                "preview":self.app.preview.is_some(),"project_pages":self.app.project.pages.len(),"no_save":self.app.no_save});
+        }
         state
     }
 

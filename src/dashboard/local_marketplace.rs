@@ -115,7 +115,8 @@ impl Catalog {
         })
     }
 
-    fn locate() -> Result<Self, String> {
+    /// The marketplace folder: the one chosen, else the one in FullApp's data, beside the app, or in the sources.
+    fn root() -> Option<PathBuf> {
         let support = crate::brand::data_dir();
         let saved = std::fs::read_to_string(support.join("marketplace-path"))
             .ok()
@@ -129,18 +130,32 @@ impl Catalog {
             bundled,
             Some(Path::new(env!("CARGO_MANIFEST_DIR")).join("marketplace-local")),
         ];
-        for root in roots.into_iter().flatten() {
-            if root.join("fullapp/catalog.json").is_file() {
-                return Self::read(&root);
-            }
-        }
-        Err("Choose the marketplace-local folder to load the catalog.".into())
+        roots.into_iter().flatten().find(|root| root.join("fullapp/catalog.json").is_file())
     }
+
+    fn locate() -> Result<Self, String> {
+        match Self::root() {
+            Some(root) => Self::read(&root),
+            None => Err("Choose the marketplace-local folder to load the catalog.".into()),
+        }
+    }
+}
+
+/// The marketplace folder found as the Templates page finds it (Test Live's instance, when not given one).
+pub(crate) fn catalog_root() -> Option<PathBuf> {
+    Catalog::root()
+}
+
+/// The name of template `id` in the catalogue of `root`.
+pub(crate) fn listing_name(root: &Path, id: &str) -> Option<String> {
+    let catalog = Catalog::read(root).ok()?;
+    catalog.listings.into_iter().find(|l| l.id == id).map(|l| l.name)
 }
 
 type Imported = Result<(Project, ff_import::Report), String>;
 
-fn import(path: &Path) -> Imported {
+/// A template's archive read as a FullApp project (Clone for Free, Test Live).
+pub(crate) fn import(path: &Path) -> Imported {
     let files = ff_import::read_archive(path)?;
     ff_import::marketplace_project(&files)
 }
@@ -158,6 +173,10 @@ pub(crate) struct State {
     selected: Option<usize>,
     importing: Option<JoinHandle<Imported>>,
     error: String,
+    /// The Test Live windows started from here, by template: true while each runs.
+    test_live: std::collections::HashMap<String, Arc<crate::test_live::Instance>>,
+    /// The custom Flutter SDK of Local Run, handed to Test Live.
+    flutter_sdk: String,
 }
 
 impl State {
@@ -177,6 +196,7 @@ impl State {
 }
 
 pub(super) fn show(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
+    app.dashboard.marketplace.flutter_sdk.clone_from(&app.local.custom_sdk);
     let state = &mut app.dashboard.marketplace;
     let catalog = state
         .catalog
