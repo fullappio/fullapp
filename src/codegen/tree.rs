@@ -258,6 +258,12 @@ impl<'a> Gen<'a> {
                 if query.infinite_scroll { query.effective_page_size() } else { 0 }, query.limit));
             self.line(ind + 1, &format!("loading: {},", crate::inspector_export::query_widget(&query.loading,self.project,true)));
             if query.show_empty { self.line(ind + 1, &format!("empty: {},", crate::inspector_export::query_widget(&query.empty,self.project,false))); }
+            // On Data Change: its actions after each new result.
+            if let Some(flow) = n.flows.iter().find(|f| f.trigger == Trigger::OnDataChange && !f.actions.is_empty()) {
+                self.line(ind + 1, &format!("onData: (query{}) async {{", n.id));
+                self.actions(ind + 2, &flow.actions);
+                self.line(ind + 1, "},");
+            }
             self.line(ind + 1, &format!("builder: (context, query{}) =>",n.id));
             ind += 1;
         }

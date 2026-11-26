@@ -145,6 +145,12 @@ fn slot(chain: &Value) -> Option<Slot> {
         "ON_VERTICAL_DRAG_UPDATE" => Slot::Flow(Trigger::OnVerticalDragUpdate),
         "ON_VERTICAL_DRAG_END" => Slot::Flow(Trigger::OnVerticalDragEnd),
         "ON_PAN_UPDATE" => Slot::Flow(Trigger::OnPanUpdate),
+        "ON_HORIZONTAL_DRAG_START" => Slot::Flow(Trigger::OnHorizontalDragStart),
+        "ON_DATA_CHANGE" => Slot::Flow(Trigger::OnDataChange),
+        // A Tab Bar's « On Tab Change » and a map's « On Marker Tap »: their own change and tap (`widgets::tab_bar`,
+        // `widgets::google_map`).
+        "ON_TAB_CHANGE" => Slot::Flow(Trigger::OnChanged),
+        "ON_MARKER_TAP" => Slot::Flow(Trigger::OnSelected),
         // A callback names its Action parameter; an old one doesn't (its widget's only Action parameter).
         "CALLBACK" | "TRIGGER_UNDEFINED" => Slot::Callback(text_of(chain, "trigger.parameterIdentifier.key").or_else(|| text_of(chain, "trigger.parameterIdentifier.name"))
             .or_else(|| (text_of(chain, "trigger.triggerType").as_deref() != Some("TRIGGER_UNDEFINED")).then(String::new))?),
@@ -188,8 +194,9 @@ struct Reader<'a> {
     trigger: String,
     /// Where the action being read is (for the notes).
     at: String,
-    /// The widget whose trigger is read (an Expand Image shows its image).
+    /// The widget whose trigger is read (an Expand Image shows its image), and its file in the archive.
     widget: Option<u64>,
+    widget_file: Option<String>,
     /// The Validate Form actions read so far (each one's result has a name of its own).
     forms: usize,
     /// The names of the query caches, of the periodic actions (by their Start Periodic Action's key), of the
@@ -198,6 +205,8 @@ struct Reader<'a> {
     periodic_names: HashMap<String, String>,
     walkthroughs: HashMap<String, String>,
     struct_fields: HashMap<String, String>,
+    /// The names state fields go by in the archive's references, by key (a field an update names by key only).
+    state_names: HashMap<String, String>,
 }
 
 mod backend;
@@ -268,7 +277,71 @@ pub fn import(project: &mut Project, files: &BTreeMap<String, String>, keys: &Ke
             }
         }
     }
+    let mut outcome = outcome;
+    declare_updated_state(project, &mut outcome);
     outcome
+}
+
+/// The state variables the template's actions update but its archive doesn't declare (a page template without the app
+/// state it uses, a field deleted since): declared, with the type the update says, so the actions work.
+fn declare_updated_state(project: &mut Project, outcome: &mut Outcome) {
+    fn wanted(list: &[Action], kinds: &[&str], out: &mut Vec<(String, Variable)>) {
+        crate::actions::walk(list, &mut |a| {
+            let Action::Do(c) = a else { return };
+            if !kinds.contains(&c.kind.as_str()) { return; }
+            for field in std::iter::once(c.params.clone()).chain(crate::actions::more_fields(c)) {
+                let name = field.get("variable").cloned().unwrap_or_default();
+                if name.trim().is_empty() { continue; }
+                let op = field.get("op").map(String::as_str).unwrap_or("Set Value");
+                let value = field.get("value").cloned().unwrap_or_default();
+                let list = matches!(op, "Add to List" | "Remove from List" | "Remove from Index" | "Insert at Index" | "Update Item at Index" | "Clear List");
+                let ty = match op {
+                    "Toggle Value" => VarType::Boolean,
+                    "Increment Value" | "Decrement Value" => if value.trim().parse::<i64>().is_ok() { VarType::Integer } else { VarType::Double },
+                    _ => match crate::bindings::bound(&value).and_then(|b| b.ty) {
+                        Some(t) => t,
+                        None if value == "true" || value == "false" => VarType::Boolean,
+                        None if value.trim().parse::<i64>().is_ok() => VarType::Integer,
+                        None if value.trim().parse::<f64>().is_ok() => VarType::Double,
+                        None => VarType::String,
+                    },
+                };
+                let mut var = Variable::new(&name, if list && ty == VarType::String && value.starts_with("{{") { VarType::Json } else { ty }, "");
+                var.is_list = list;
+                out.push((c.kind.clone(), var));
+            }
+        });
+    }
+    let mut notes = vec![];
+    let mut app = vec![];
+    for i in 0..project.pages.len() {
+        let mut found = vec![];
+        let page = &project.pages[i];
+        wanted(&page.on_load, &["update_app_state", "update_page_state"], &mut found);
+        wanted(&page.on_dispose, &["update_app_state", "update_page_state"], &mut found);
+        page.root.walk(&mut |n| for f in &n.flows { wanted(&f.actions, &["update_app_state", "update_page_state"], &mut found) });
+        for (kind, var) in found {
+            if kind == "update_app_state" { app.push(var); continue; }
+            let page = &mut project.pages[i];
+            if !page.state.iter().any(|v| v.name == var.name) { notes.push(format!("page state {} of {} declared: its actions update it", var.name, page.name)); page.state.push(var); }
+        }
+    }
+    for i in 0..project.components.len() {
+        let mut found = vec![];
+        let c = &project.components[i];
+        for list in [&c.root.inspector.component_on_init, &c.root.inspector.component_on_dispose] { wanted(list, &["update_app_state", "update_component_state"], &mut found); }
+        c.root.walk(&mut |n| for f in &n.flows { wanted(&f.actions, &["update_app_state", "update_component_state"], &mut found) });
+        for (kind, var) in found {
+            if kind == "update_app_state" { app.push(var); continue; }
+            let c = &mut project.components[i];
+            if !c.root.inspector.component_state.iter().any(|v| v.name == var.name) { notes.push(format!("component state {} of {} declared: its actions update it", var.name, c.name)); c.root.inspector.component_state.push(var); }
+        }
+    }
+    for block in &project.action_blocks { let mut found = vec![]; wanted(&block.actions, &["update_app_state"], &mut found); app.extend(found.into_iter().map(|(_, v)| v)); }
+    for var in app {
+        if !project.app_state.iter().any(|v| v.name == var.name) { notes.push(format!("app state {} declared: the actions update it", var.name)); project.app_state.push(var); }
+    }
+    outcome.notes.extend(notes);
 }
 
 /// A widget anywhere in the project, to change it.
@@ -319,7 +392,7 @@ impl<'a> Reader<'a> {
         let languages = yaml(files, "languages.yaml").and_then(|l| l.get("languages").and_then(Value::as_array).cloned()).unwrap_or_default()
             .iter().filter_map(|l| text_of(l, "language")).collect();
         let mut reader = Reader { files, keys, project, parameter_names, callback_inputs, inputs: vec![], widget_scopes, languages, generators: HashMap::new(), blocks: vec![], outcome: Outcome::default(), trigger: String::new(), at: String::new(),
-            widget: None, forms: 0, query_caches: HashMap::new(), periodic_names: HashMap::new(), walkthroughs: HashMap::new(), struct_fields: HashMap::new() };
+            widget: None, widget_file: None, forms: 0, query_caches: HashMap::new(), periodic_names: HashMap::new(), walkthroughs: HashMap::new(), struct_fields: HashMap::new(), state_names: HashMap::new() };
         reader.names();
         reader.generators = reader.generated_lists();
         reader
@@ -338,12 +411,15 @@ impl<'a> Reader<'a> {
                 for f in v.get("fields").and_then(Value::as_array).cloned().unwrap_or_default() {
                     if let (Some(k), Some(n)) = (text_of(&f, "identifier.key"), text_of(&f, "identifier.name")) { self.struct_fields.insert(k, n); }
                 }
-            } else if text.contains("startPeriodic") || text.contains("walkthroughIdentifier") || path.contains("walkthrough") {
+            } else if text.contains("startPeriodic") || text.contains("walkthroughIdentifier") || path.contains("walkthrough") || text.contains("\"localState\"") {
                 let Ok(v) = crate::yaml_edit::to_json(text) else { continue };
                 let mut stack = vec![v];
                 while let Some(x) = stack.pop() {
                     match x {
                         Value::Object(o) => {
+                            if let Some(field) = o.get("localState").and_then(|l| l.get("fieldIdentifier")) {
+                                if let (Some(k), Some(n)) = (text_of(field, "key"), text_of(field, "name")) { self.state_names.entry(k).or_insert(n); }
+                            }
                             if let Some(timer) = o.get("startPeriodic") {
                                 if let (Some(k), Some(n)) = (o.get("key").and_then(Value::as_str), text_of(timer, "periodicTimerName")) { self.periodic_names.insert(k.to_string(), n); }
                             }
@@ -522,6 +598,7 @@ impl<'a> Reader<'a> {
             };
             self.inputs = inputs;
             self.widget = self.keys.widgets.get(&widget).copied();
+            self.widget_file = Some(format!("{before}.yaml"));
             let actions = self.chain(chain.get("rootAction"), Some(&folder), owner);
             self.inputs.clear();
             self.widget = None;
@@ -593,9 +670,16 @@ impl<'a> Reader<'a> {
             } else if let Some(a) = s.get("action") {
                 // The action's own file, or the action itself (an action block's, a callback's).
                 let body = match (text_of(a, "key"), folder) {
-                    (Some(k), Some(folder)) if a.as_object().is_some_and(|o| o.len() == 1) => yaml(self.files, &format!("{folder}/action/id-{k}.yaml")),
+                    (Some(k), Some(folder)) if a.as_object().is_some_and(|o| o.len() == 1) => yaml(self.files, &format!("{folder}/action/id-{k}.yaml"))
+                        // An action left empty in the editor (nothing chosen): FlutterFlow runs nothing for it.
+                        .or_else(|| Some(serde_json::json!({ "key": k }))),
                     _ => Some(a.clone()),
                 };
+                if body.as_ref().and_then(Value::as_object).is_some_and(|o| o.keys().all(|k| matches!(k.as_str(), "key" | "actionName" | "disableAction" | "nonBlocking" | "legacyHasBeenUpdated" | "trigger"))) {
+                    self.note("an empty action (none chosen in the template): nothing to run".into());
+                    step = s.get("followUpAction").cloned();
+                    continue;
+                }
                 match body.as_ref().map(|b| self.action(b, owner)) {
                     Some(Ok(actions)) => {
                         let kind = actions.iter().find_map(|a| match a { Action::Do(c) => Some(c.kind.as_str()), _ => None }).unwrap_or_default();
@@ -809,7 +893,9 @@ impl<'a> Reader<'a> {
             }
             "setAppLanguage" => {
                 let mut c = call("set_app_language")?;
-                c.params.insert("language".into(), text_of(v, "language.language").ok_or("Set App Language without a language")?);
+                // The language typed, or the value it is set from.
+                let language = match text_of(v, "language.language") { Some(l) => l, None if v.get("variable").is_some() => self.value(Some(v), owner, Some(VarType::String)), None => return Err("Set App Language without a language".into()) };
+                c.params.insert("language".into(), language);
                 c
             }
             "pageView" | "carousel" => {
@@ -955,7 +1041,14 @@ impl<'a> Reader<'a> {
                 c.disabled = true;
                 self.note(format!("Navigate To page {page} of the FlutterFlow library {library}, which isn't available outside FlutterFlow: kept, disabled, without a page"));
             }
-            (None, None) => return Err("its page isn't in the archive".into()),
+            // A page the template doesn't hold (a page template's link to the app it came from): kept, disabled, until a
+            // page is chosen.
+            (None, None) => {
+                let page = text_of(v, "pageNodeKeyRef.key").unwrap_or_default();
+                c.params.insert("page".into(), String::new());
+                c.disabled = true;
+                self.note(format!("Navigate To page {page}, which the template doesn't hold: kept, disabled, without a page"));
+            }
         }
         c.params.insert("allow_back".into(), (flag(v, "allowBack") != Some(false)).to_string());
         c.params.insert("replace".into(), (flag(v, "replaceRoute") == Some(true)).to_string());
@@ -963,6 +1056,10 @@ impl<'a> Reader<'a> {
         let (transition, ms) = match text_of(v, "transition.transitionType").as_deref() {
             None => ("None", 300),
             Some("INSTANT") => ("Fade", 0),
+            Some("SLIDE_LEFT") => ("Right to Left", 300),
+            Some("SLIDE_RIGHT") => ("Left to Right", 300),
+            Some("SLIDE_UP") => ("Bottom to Top", 300),
+            Some("SLIDE_DOWN") => ("Top to Bottom", 300),
             Some("SCALE") => ("Scale", 300),
             Some("RIGHT_TO_LEFT") => ("Right to Left", 300),
             Some("LEFT_TO_RIGHT") => ("Left to Right", 300),
@@ -993,10 +1090,10 @@ impl<'a> Reader<'a> {
         // An old update (« Update Local State ») names no kind of state: the app state's, when its field is one.
         let app_field = |u: &Value| self.keys.state.get(&text_of(u, "fieldIdentifier.key").unwrap_or_default()).cloned().or_else(|| text_of(u, "fieldIdentifier.name"))
             .is_some_and(|n| self.project.app_state.iter().any(|x| x.name == n));
-        let old_app = text_of(v, "stateVariableType").is_none() && v.get("updates").and_then(Value::as_array).is_some_and(|a| !a.is_empty() && a.iter().all(app_field));
+        // The proto leaves its first value out: no kind of state is the app state's (FlutterFlow's former « Local State »).
+        let _ = app_field;
         let kind = match (text_of(v, "stateVariableType").as_deref(), owner) {
-            (Some("APP_STATE"), _) => "update_app_state",
-            (None, _) if old_app => "update_app_state",
+            (Some("APP_STATE") | None, _) => "update_app_state",
             (_, Owner::Component(_)) => "update_component_state",
             _ => "update_page_state",
         };
@@ -1011,7 +1108,7 @@ impl<'a> Reader<'a> {
         let mut fields: Vec<BTreeMap<String, String>> = vec![];
         for u in &updates {
             let key = text_of(u, "fieldIdentifier.key").unwrap_or_default();
-            let name = self.keys.state.get(&key).cloned().or_else(|| text_of(u, "fieldIdentifier.name")).ok_or("a state update without its field")?;
+            let name = self.keys.state.get(&key).cloned().or_else(|| text_of(u, "fieldIdentifier.name")).or_else(|| self.state_names.get(&key).cloned()).ok_or("a state update without its field")?;
             let mut c = crate::actions::new_call(crate::actions::def(kind).ok_or("no state update in the catalogue")?);
             c.params.insert("variable".into(), name);
             let (op, value, index) = if let Some(x) = u.get("setValue") { (StateOp::Set, Some(x), None) }
@@ -1082,25 +1179,48 @@ impl<'a> Reader<'a> {
     /// A data struct with some of its fields changed (`dataStructUpdate.fieldUpdates`), as a code expression over
     /// `base` (the struct before).
     fn struct_update(&mut self, base: String, mut args: BTreeMap<String, Input>, update: &Value, owner: Owner) -> Option<String> {
+        let code = self.struct_code(base, &mut args, update, owner)?;
+        Some(self.expression(code, args, None))
+    }
+
+    /// The Dart of `struct_update` (nested in an update of a list item of a field, it is called again on that item).
+    fn struct_code(&mut self, base: String, args: &mut BTreeMap<String, Input>, update: &Value, owner: Owner) -> Option<String> {
         let mut body = String::new();
+        let depth = args.len();
         for f in update.get("fieldUpdates").and_then(Value::as_array).cloned().unwrap_or_default() {
             let key = text_of(&f, "fieldIdentifier.key").unwrap_or_default();
             let name = self.struct_fields.get(&key).cloned().or_else(|| text_of(&f, "fieldIdentifier.name"))?;
             let field = format!("s.{}", crate::codegen::camel(&name));
-            let operand = |this: &mut Self, x: &Value, args: &mut BTreeMap<String, Input>| this.dart(x, owner, args, &mut vec![]);
-            let statement = if let Some(x) = f.get("setValue") { format!("{field} = {};", operand(self, x, &mut args)?) }
+            let mut operand = |this: &mut Self, x: &Value| this.dart(x, owner, args, &mut vec![]);
+            let statement = if let Some(x) = f.get("setValue") { format!("{field} = {};", operand(self, x)?) }
                 else if f.get("clearValue").is_some() { format!("{field} = null;") }
-                else if let Some(x) = f.get("increment") { format!("{field} = ({field} ?? 0) + {};", operand(self, x, &mut args)?) }
-                else if let Some(x) = f.get("decrement") { format!("{field} = ({field} ?? 0) - {};", operand(self, x, &mut args)?) }
+                else if let Some(x) = f.get("increment") { format!("{field} = ({field} ?? 0) + {};", operand(self, x)?) }
+                else if let Some(x) = f.get("decrement") { format!("{field} = ({field} ?? 0) - {};", operand(self, x)?) }
                 else if f.get("toggle").is_some() { format!("{field} = !({field} ?? false);") }
-                else if let Some(x) = f.get("addToList") { format!("{field} = [...({field} ?? const []), {}];", operand(self, x, &mut args)?) }
-                else if let Some(x) = f.get("removeFromList") { format!("{field} = List.of({field} ?? const [])..remove({});", operand(self, x, &mut args)?) }
+                else if let Some(x) = f.get("addToList") { format!("{field} = [...({field} ?? const []), {}];", operand(self, x)?) }
+                else if let Some(x) = f.get("removeFromList") { format!("{field} = List.of({field} ?? const [])..remove({});", operand(self, x)?) }
+                else if let Some(x) = f.get("removeFromListAtIndex") { format!("{field} = List.of({field} ?? const [])..removeAt((num.tryParse(({}).toString()) ?? 0).toInt());", operand(self, x)?) }
+                else if let Some(x) = f.get("insertAtIndex") {
+                    let (i, v) = (operand(self, x.get("index")?)?, operand(self, x.get("value")?)?);
+                    format!("{field} = List.of({field} ?? const [])..insert((num.tryParse(({i}).toString()) ?? 0).toInt(), {v});")
+                }
+                else if let Some(x) = f.get("updateItemAtIndex") {
+                    // An item of a list field: set, or its own fields changed.
+                    let i = operand(self, x.get("index")?)?;
+                    let (list, index) = (format!("l{depth}"), format!("i{depth}"));
+                    let update = x.get("update")?;
+                    let item = match update.get("dataStructUpdate") {
+                        Some(d) => self.struct_code(format!("{list}[{index}]"), args, d, owner)?,
+                        None => self.dart(update.get("setValue").unwrap_or(update), owner, args, &mut vec![])?,
+                    };
+                    format!("{{ final {list} = List.of({field} ?? const []); final {index} = (num.tryParse(({i}).toString()) ?? 0).toInt(); if ({index} >= 0 && {index} < {list}.length) {{ {list}[{index}] = {item}; }} {field} = {list}; }}")
+                }
                 else if f.get("clearList").is_some() { format!("{field} = [];") }
                 else { return None };
             body.push_str(&statement);
             body.push(' ');
         }
-        Some(self.expression(format!("(() {{ final dynamic s = {base}; {body}return s; }})()"), args, None))
+        Some(format!("(() {{ final dynamic s = {base}; {body}return s; }})()"))
     }
 
     /// A named JSON path of an API call (`jsonPathDefinitions`), by its key.
@@ -1227,7 +1347,7 @@ impl<'a> Reader<'a> {
         let mut b = match text_of(var, "source")?.as_str() {
             "LOCAL_STATE" => {
                 let key = text_of(var, "baseVariable.localState.fieldIdentifier.key").unwrap_or_default();
-                let name = self.keys.state.get(&key).cloned().or_else(|| text_of(var, "baseVariable.localState.fieldIdentifier.name"))?;
+                let name = self.keys.state.get(&key).cloned().or_else(|| text_of(var, "baseVariable.localState.fieldIdentifier.name")).or_else(|| self.state_names.get(&key).cloned())?;
                 match (text_of(var, "baseVariable.localState.stateVariableType").as_deref(), owner) {
                     (Some("APP_STATE"), _) => Binding::new(Source::AppState, name),
                     (_, Owner::Page(id)) => { let mut b = Binding::new(Source::PageState, name); b.page = Some(id); b }
@@ -1399,7 +1519,9 @@ impl<'a> Reader<'a> {
                         format!("({list} as dynamic)")
                     } }
                 } else {
-                    let id = *self.keys.widgets.get(&key)?;
+                    // A page's own query (on its Scaffold): its body's.
+                    let id = self.keys.widgets.get(&key).copied()
+                        .or_else(|| self.keys.pages.get(&key).and_then(|p| self.project.page(*p)).map(|p| p.root.id))?;
                     let mut b = Binding::new(Source::BackendQuery, "query");
                     b.page = Some(id);
                     self.argument(b, "query", args)

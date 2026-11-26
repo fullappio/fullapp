@@ -414,6 +414,9 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         // Marker Icon "Asset": the chosen image, as the app's asset (media::export_path).
         .arg_if(marker_image_source(p).is_some(), "markerImage", || format!("'{}'", crate::media::export_path(&marker_image_source(p).unwrap_or_default())))
         .arg("centerOnMarkerTap", g.spec_on(p, k, "center_tap"));
+    // On Marker Tap (`Trigger::OnSelected`, an import's): its actions, the marker's position given to them.
+    let body = g.callback_body(n, &[crate::model::Trigger::OnSelected], "");
+    let c = if body.is_empty() { c } else { c.arg_callback("onMarkerTap", "(marker) async {".into(), body.lines().map(String::from).collect()) };
     // Update Page On Map Move: the page is rebuilt each time the camera stops (onCameraIdle).
     if ws::on(p, k, "update_move") { c.arg("onCameraIdle", "() => safeSetState(() {})") } else { c }
 }

@@ -212,6 +212,10 @@ impl Reader<'_> {
                         found
                     }))
                     .unwrap_or_default();
+                // Else the picture its file names (an asset or a URL, as the archive keeps it).
+                let image = if !image.trim().is_empty() { image } else {
+                    self.widget_file.as_ref().and_then(|f| yaml(self.files, f)).and_then(|w| text_of(&w, "props.image.pathValue.inputValue").or_else(|| text_of(&w, "props.image.legacyPath"))).unwrap_or_default()
+                };
                 if image.trim().is_empty() { self.note("Expand Image on a widget without an image".into()); }
                 c.params.insert("image".into(), image);
                 c
@@ -429,6 +433,12 @@ impl Reader<'_> {
                     c.params.insert(format!("arg:{key}"), value);
                 }
                 c.output = output.to_string();
+                c
+            }
+            // Dart written in the flow (FlutterFlow's Custom Code action).
+            "customCodeCall" => {
+                let mut c = match call("custom_code_call") { Ok(c) => c, Err(e) => return Some(Err(e)) };
+                c.params.insert("code".into(), text_of(v, "code").unwrap_or_default());
                 c
             }
             _ => return None,

@@ -17,7 +17,10 @@ for what the actions read (`ff_import_actions`, `ff_import_data`): the widgets' 
 - declared types: `legacyType`, `legacyIsList`, `legacyCollectionIdentifier`, `legacyDataStructIdentifier`,
   `legacyNonNullable` → `dataType`;
 - queries: `legacyWhere` → `where.filters`, `legacyFilters` → `filters`;
-- the project: `authPageInfo`'s pages (by key, or by name in the oldest templates), the nav bar's page order, the API calls kept in `legacyEndpoints`, the Firestore collections (`collections/id-<key>.yaml`).
+- the project: `authPageInfo`'s pages (by key, or by name in the oldest templates), the nav bar's page order, the
+  template author's Firebase configuration left out (the clone connects its own), the API calls kept in
+  `legacyEndpoints`, the Firestore collections (`collections/id-<key>.yaml`) and the pages' and components' own
+  action blocks (`…/widget-class-action-components/`).
 """
 
 # The widget, page or component an action or a variable names: the old field (a key, or a name) → the current one.
@@ -298,6 +301,15 @@ def migrate(data):
                 api.setdefault("endpoints", []).append(e)
     walk(api.get("endpoints"))
     walk(api.get("apiGroups"))
+    # The template author's Firebase project (its configuration files, web config with keys): never the clone's, which
+    # connects its own (Settings › Firebase), as FlutterFlow's clone does.
+    authentication = data.get("authentication")
+    if isinstance(authentication, dict):
+        for k in ("firebaseConfigFileInfos", "legacyFirebaseConfigFileInfo"):
+            authentication.pop(k, None)
+        if isinstance(authentication.get("firebase"), dict):
+            for k in ("legacyConfigFileInfo", "configFileInfo"):
+                authentication["firebase"].pop(k, None)
     # The authentication's pages.
     auth = data.get("authPageInfo")
     if isinstance(auth, dict):

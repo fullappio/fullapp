@@ -1615,6 +1615,9 @@ pub enum Trigger {
     OnVerticalDragUpdate,
     OnVerticalDragEnd,
     OnPanUpdate,
+    OnHorizontalDragStart,
+    /// A widget's backend query gave a new result (FlutterFlow's « On Data Change »).
+    OnDataChange,
     /// The flow given to an Action parameter of a custom widget or a component instance (FlutterFlow's CALLBACK
     /// trigger, `trigger.parameterIdentifier`): the parameter is connected to it by its label (« Callback 2 »,
     /// `custom_args` or `component_arguments`), its arguments are the flow's action inputs (`{{position}}`). Numbered
@@ -1627,20 +1630,20 @@ const CALLBACK_LABELS: [&str; 16] = ["Callback 1", "Callback 2", "Callback 3", "
     "Callback 9", "Callback 10", "Callback 11", "Callback 12", "Callback 13", "Callback 14", "Callback 15", "Callback 16"];
 
 impl Trigger {
-    pub const ALL: [Trigger; 29] = [Trigger::OnTap, Trigger::OnDoubleTap, Trigger::OnLongPress, Trigger::OnChanged,
+    pub const ALL: [Trigger; 31] = [Trigger::OnTap, Trigger::OnDoubleTap, Trigger::OnLongPress, Trigger::OnChanged,
         Trigger::OnSubmit, Trigger::OnFocusChange, Trigger::OnSelected, Trigger::OnToggledOn, Trigger::OnToggledOff,
         Trigger::OnCompleted, Trigger::OnPageSwipe, Trigger::OnToggle, Trigger::OnReorder,
         Trigger::OnScrolledToEnd, Trigger::OnScrolledToStart, Trigger::OnScrollDirectionChanged, Trigger::OnAccept,
         Trigger::OnDragEnter, Trigger::OnDragExit, Trigger::OnPullToRefresh, Trigger::OnTapDown, Trigger::OnTapUp, Trigger::OnTapCancel,
         Trigger::OnHorizontalDragDown, Trigger::OnHorizontalDragUpdate, Trigger::OnHorizontalDragEnd, Trigger::OnVerticalDragUpdate,
-        Trigger::OnVerticalDragEnd, Trigger::OnPanUpdate];
+        Trigger::OnVerticalDragEnd, Trigger::OnPanUpdate, Trigger::OnHorizontalDragStart, Trigger::OnDataChange];
     /// The gestures a GestureDetector around the widget answers (`codegen::tree`), with its callback and the argument
     /// it gets.
-    pub const GESTURES: [(Trigger, &'static str, &'static str); 9] = [(Trigger::OnTapDown, "onTapDown", "details"), (Trigger::OnTapUp, "onTapUp", "details"),
+    pub const GESTURES: [(Trigger, &'static str, &'static str); 10] = [(Trigger::OnTapDown, "onTapDown", "details"), (Trigger::OnTapUp, "onTapUp", "details"),
         (Trigger::OnTapCancel, "onTapCancel", ""), (Trigger::OnHorizontalDragDown, "onHorizontalDragDown", "details"),
         (Trigger::OnHorizontalDragUpdate, "onHorizontalDragUpdate", "details"), (Trigger::OnHorizontalDragEnd, "onHorizontalDragEnd", "details"),
         (Trigger::OnVerticalDragUpdate, "onVerticalDragUpdate", "details"), (Trigger::OnVerticalDragEnd, "onVerticalDragEnd", "details"),
-        (Trigger::OnPanUpdate, "onPanUpdate", "details")];
+        (Trigger::OnPanUpdate, "onPanUpdate", "details"), (Trigger::OnHorizontalDragStart, "onHorizontalDragStart", "details")];
     pub fn label(self) -> &'static str {
         match self {
             Trigger::OnTap => "On Tap",
@@ -1672,6 +1675,8 @@ impl Trigger {
             Trigger::OnVerticalDragUpdate => "On Vertical Drag Update",
             Trigger::OnVerticalDragEnd => "On Vertical Drag End",
             Trigger::OnPanUpdate => "On Pan Update",
+            Trigger::OnHorizontalDragStart => "On Horizontal Drag Start",
+            Trigger::OnDataChange => "On Data Change",
             Trigger::Callback(i) => CALLBACK_LABELS[(i.max(1) as usize - 1).min(CALLBACK_LABELS.len() - 1)],
         }
     }

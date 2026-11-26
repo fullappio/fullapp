@@ -558,6 +558,8 @@ pub const CATALOG: &[ActionDef] = &[
     // FlutterFlow's Terminate with a return value: an action block gives it back to the action that ran it (its
     // output), a flow stops there.
     a("return_value", "Return Value", "Custom Code", "↵", &[p("value", "Value", P::Text, "")], None),
+    // FlutterFlow's Custom Code action: Dart statements written in the flow as they are.
+    a("custom_code_call", "Custom Code", "Custom Code", "</>", &[p("code", "Dart code", P::Multiline, "")], None),
     // A loop over a list's items (FlutterFlow's Loop › Loop Over List): its counter, a local of the flow (`var name =
     // value;`, then `name = value;` at each turn).
     a("loop_counter", "Loop Counter", "Utilities", "#", &[p("name", "Counter", P::Text, "loopIndex"), p("value", "Value (Dart)", P::Text, "0"), p("assign", "Change it (not declare it)", P::Bool, "false")], None),
@@ -1808,6 +1810,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
             if c.output.trim().is_empty() { vec![format!("await action_blocks.{}(context,{});", ident(c.get("name")), args.join(","))] }
             else { vec![format!("final {out} = await action_blocks.{}(context,{});", ident(c.get("name")), args.join(","))] }
         }
+        "custom_code_call" => c.get("code").lines().map(String::from).collect(),
         "return_value" => vec![format!("return {};", crate::custom::value_dart(c.get("value").trim(), &crate::custom::Parameter { name: "value".into(), ty: "dynamic".into(), is_list: false, nullable: true }, project))],
         "loop_counter" => {
             let name = ident(c.get("name"));

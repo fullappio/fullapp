@@ -675,6 +675,8 @@ fn bar(g: &mut Gen, n: &Node, ind: usize) -> Call {
             g.line(at + 2, "},");
         }
         g.line(at + 1, "][i]();");
+        // The Tab Bar's own On Tab Change (an import's), after the tab's.
+        if let Some(flow) = n.flows.iter().find(|f| f.trigger == Trigger::OnChanged && !f.actions.is_empty()) { g.actions(at + 1, &flow.actions); }
         g.line(at, "},");
     });
     Call::new("Align").arg("alignment", format!("Alignment({:.1}, 0)", t.alignment)).arg_call("child", c.arg_block(on_tap))

@@ -98,6 +98,8 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
                 v.push("Algolia search {owner} must specify either a search term or location".into());
             }
         }
+        // The list searched: an app state list, or a list set from a variable (an action's output, a query's documents).
+        "simple_search" if crate::bindings::bound(c.get("list")).is_some() => {}
         "simple_search" => {
             if !p.app_state.iter().any(|x| x.name == c.get("list") && x.is_list) {
                 v.push("The list to search in the Simple search action for {owner} is not properly set (an app state list).".into());
@@ -329,6 +331,10 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
             vec![format!("final {out} = await {algolia_search}(index: {}, term: {}, maxResults: {max},).onError((_, __) => []);", dart_str(c.get("index").trim()), t("term"), algolia_search = g.names.algolia_search)]
         }
         // createSimpleSearchCode (pool 0x6a718…0x6a7a8): TextSearch over the list's strings.
+        "simple_search" if crate::bindings::bound(c.get("list")).is_some() => {
+            let items = format!("(({}) as List? ?? const []).map((e) => e.toString())", crate::custom::value_dart(c.get("list").trim(), &param("list", "dynamic", false), p));
+            vec![format!("final {out} = TextSearch({items}.map((str) => TextSearchItem.fromTerms(str, [str])).toList(),).search({}).map((r) => r.object).toList();", t("term"))]
+        }
         "simple_search" => {
             let Some(list) = p.app_state.iter().find(|x| x.name == c.get("list") && x.is_list) else { return Some(vec![]) };
             let items = if list.ty == VarType::String { crate::codegen::app_state_value(&camel(&list.name)) } else { format!("{}.map((e) => e.toString())", crate::codegen::app_state_value(&camel(&list.name))) };
