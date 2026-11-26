@@ -147,6 +147,16 @@ pub fn hover_tip(ui: &Ui, response: &Response, tip: &str) {
     tooltip_under(ui, response.rect, response.id, tip);
 }
 
+/// A hover area's rich tooltip at a fixed place (the run menu's info button), after the pointer rests on it.
+pub fn hover_tip_at(ui: &Ui, response: &Response, at: Pos2, align: Align2, parts: &[(&str, Color32)], wrap: f32) {
+    let since_id = response.id.with("tip-since");
+    if !response.hovered() { ui.ctx().data_mut(|d| d.remove::<f64>(since_id)); return; }
+    let now = ui.input(|i| i.time);
+    let since = ui.ctx().data_mut(|d| *d.get_temp_mut_or_insert_with(since_id, || now));
+    if now - since < 0.5 { ui.ctx().request_repaint(); return; }
+    tooltip_rich(ui.ctx(), at, align, response.id, parts, wrap);
+}
+
 /// A hover area's rich tooltip, centred under it, after the pointer rests on it.
 pub fn hover_tip_rich(ui: &Ui, response: &Response, parts: &[(&str, Color32)], wrap: f32) {
     let since_id = response.id.with("tip-since");

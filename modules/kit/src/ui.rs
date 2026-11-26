@@ -50,6 +50,10 @@ pub static INTER_SEMIBOLD: &[u8] = include_bytes!("../../../assets/Inter-SemiBol
 pub static INTER_BOLD: &[u8] = include_bytes!("../../../assets/Inter-Bold.ttf");
 pub static LUCIDE_LIGHT: &[u8] = include_bytes!("../../../assets/Lucide300.ttf");
 pub static MATERIAL_ICONS: &[u8] = include_bytes!("../../../assets/MaterialIcons-Regular.otf");
+/// Product Sans Medium: the original's headings (the run menu's "Test, Run & Publish", its dialogs).
+/// Copied byte for byte from its bundle (`flutter_assets/assets/fonts/Product-Sans-Medium.ttf`,
+/// SHA-256 54021008b8cb8f6e8c7da9dc22408ddff27dbb0c2d71b5d7d34ce08d064022b0), as Inter and Lucide are.
+pub static PRODUCT_SANS_MEDIUM: &[u8] = include_bytes!("../../../assets/Product-Sans-Medium.ttf");
 
 /// Inter, regular: the text of the whole interface.
 pub fn body_family() -> FontFamily {
@@ -108,6 +112,13 @@ pub fn register_fonts(fonts: &mut FontDefinitions) {
     fonts.families.insert(lucide_family(), vec!["lucide-light".into()]);
     fonts.font_data.insert("material".into(), data(MATERIAL_ICONS));
     fonts.families.insert(FontFamily::Name("material".into()), vec!["material".into()]);
+    fonts.font_data.insert("product-sans".into(), data(PRODUCT_SANS_MEDIUM));
+    fonts.families.insert(FontFamily::Name("product-sans".into()), vec!["product-sans".into()]);
+}
+
+/// Product Sans Medium, the original's heading face.
+pub fn product_sans(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Name("product-sans".into()))
 }
 
 /// A colour of the dark palette, or its light counterpart in a light `ui`.

@@ -1171,11 +1171,13 @@ Tests: `canvas_settings_show_overflows_and_scale_text`, `password_icon_follows_t
 
 - Run menu (RunModeMenuState.build **0x1d0d3a8**; captures 26/11, `barre-haut/03-menu-run`,
   `04-menu-run-test-off`, `05-menu-run-more`, `07-menu-run-info`): a 430-px panel under the chevron,
-  its right edge on the button's right edge, square corners and a 1-px #23262c border. Title "Test,
-  Run & Publish" (Product Sans), an outlined play button and the violet "Test" button
-  (_LargeRunModeMenuButtonState **0x1d11920**) on the right, caption "Use test mode for faster
-  iteration.". Section "Use new test mode" with a 30 × 17 switch and "Faster sandbox-based test
-  runs." (off: "Currently using the legacy test mode."). Section "Local run" with a green "Ready"
+  its borders at x 999/1428 and y 44/565 in the 1440 × 868 window, square corners, 1-px #23262c
+  edge and separators at y 108, 163, 420 and 471. Title "Test, Run & Publish" in Product Sans
+  Medium (the original's `Product-Sans-Medium.ttf`, copied to `assets/`), an outlined play button
+  and the violet "Test" button (_LargeRunModeMenuButtonState **0x1d11920**) on the right, caption
+  "Use test mode for faster iteration.". Section "Use new test mode" with a 30 × 17 switch and
+  "Faster sandbox-based test runs." (off: "Currently using the legacy test mode."). Section "Local
+  run" with a green "Ready"
   and play / bolt (hot reload) / restart / stop / logs / separator / ⋯. "Devices": macOS ("macOS
   26.6.2 25G83 darwin-arm64"), Chrome ("Google Chrome 157.0.8103.80"), App Monster's iPhone with a
   warning (each with a checkbox, the version right), then "Start iOS Simulator" and "Start Android
@@ -1186,11 +1188,12 @@ Tests: `canvas_settings_show_overflows_and_scale_text`, `password_icon_follows_t
   instead.", "Below are the versions of your past builds or “run modes”. You can copy and share
   links." and "No builds yet. Use Run to create one." The ⋯ menu: Project (Open project folder,
   Open in VS Code, Open in Xcode), Devices (Start iOS Simulator, Start Android Emulator), Setup
-  (Local run settings). Rebuilt: the violet bolt starts Test Mode (workspace and local session),
-  the chevron opens the menu, Test starts a session, the play button builds Run Mode, the ⋯ menu
-  keeps the panel open, "Open settings" opens Platforms and the versions list follows a local
-  build (date, loopback link and copy button). Dart Preview and "Stop all local runs" stay below as
-  rebuild additions.
+  (Local run settings); it is a 232-px submenu whose panel sits at x 1193–1412, y 205–523. The ⓘ
+  tooltip is 300 wide, left 1008, top 504. Rebuilt: the violet bolt starts Test Mode (workspace and
+  local session), the chevron opens the menu, Test starts a session, the play button builds Run
+  Mode, the ⋯ menu keeps the panel open, "Open settings" opens Platforms and the versions list
+  follows a local build (date, loopback link and copy button). Dart Preview and "Stop all local
+  runs" stay below as rebuild additions.
 - Test Mode session (`dart_preview::test_mode_page`): the "Pauses in ∞" pill and floating-window
   button, the device pill (`canvas::device_menu`), hot restart, hot reload, light/dark, zoom
   − Fit +, and the red "End session" with the "End this test session?" confirmation. The device

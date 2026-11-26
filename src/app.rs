@@ -25,6 +25,15 @@ fn chrome_icon(name: &str, size: f32) -> RichText {
     RichText::new(crate::nav_icons::glyph(name).to_string()).font(crate::nav_icons::font(size))
 }
 
+/// Draw `add` `dy` points higher than the cursor, then put the cursor back where it would have been:
+/// a label that sits above its row without moving the rest of the panel.
+fn shifted_up(ui: &mut Ui, dy: f32, add: impl FnOnce(&mut Ui)) {
+    let start = ui.cursor().min;
+    let rect = egui::Rect::from_min_size(start - vec2(0.0, dy), vec2(ui.available_width(), 64.0));
+    ui.scope_builder(egui::UiBuilder::new().max_rect(rect), add);
+    ui.add_space(dy);
+}
+
 // Codepoints in the original's Lucide300.ttf, identified on rendered glyph sheets
 // (evidence/original-capture20261112/tools/lucide-*.png) and matched to the
 // icons in the original's builder tour videos.
@@ -313,6 +322,8 @@ pub struct FlowApp {
     /// FlutterFlow's "Sync changes automatically": rebuild the local web session after edits.
     pub test_auto_sync: bool,
     pub test_sync_due: Option<f64>,
+    /// The run menu's ⋯ submenu (Project, Devices, Setup) is open.
+    pub run_more_open: bool,
     /// "Use new test mode" in the Run menu (the original's switch, on by default).
     pub test_new_mode: bool,
     pub show_code: bool,
@@ -527,6 +538,7 @@ impl FlowApp {
             test_inspect: false,
             test_auto_sync: true,
             test_sync_due: None,
+            run_more_open: false,
             test_new_mode: true,
             show_code: false,
             code_file: 0,
@@ -906,6 +918,7 @@ impl FlowApp {
         self.test_mode_confirm_end = false;
         self.test_panel = TestPanel::None;
         self.test_sync_due = None;
+        self.run_more_open = false;
         self.test_highlight = None;
         self.test_inspect = false;
         self.test_tree_query.clear();
@@ -2210,6 +2223,7 @@ impl FlowApp {
         let chevron = egui::Button::new(lucide(LUCIDE_CHEVRON_DOWN, 16.0).color(Color32::WHITE)).fill(ACCENT)
             .corner_radius(CornerRadius { nw: 0, sw: 0, ne: 8, se: 8 }).min_size(vec2(30.0, 30.0));
         let chevron = ui.add(chevron).on_hover_text("Test, Run & Publish");
+        if chevron.clicked() { self.run_more_open = false; }
         let (sep, _) = ui.allocate_exact_size(vec2(1.0, 30.0), egui::Sense::hover());
         ui.painter().rect_filled(sep, 0.0, ACCENT);
         ui.painter().rect_filled(sep.shrink2(vec2(0.0, 7.0)), 0.0, Color32::from_white_alpha(70));
@@ -2247,15 +2261,16 @@ impl FlowApp {
             ("Ready".to_string(), GREEN)
         } else { (local_status.clone(), local_color) };
         let menu_subtitle = if self.test_new_mode { "Faster sandbox-based test runs." } else { "Currently using the legacy test mode." };
-        let row_w = menu_width - 22.0;
+        let row_w = menu_width - 24.0;
         egui::Popup::menu(&chevron)
-            .align(egui::RectAlign { parent: egui::Align2::RIGHT_BOTTOM, child: egui::Align2::RIGHT_TOP })
+            .at_position(egui::pos2(chevron.rect.right() - 1.0, chevron.rect.bottom() + 5.0))
+            .align(egui::RectAlign { parent: egui::Align2::RIGHT_TOP, child: egui::Align2::RIGHT_TOP })
             .align_alternatives(&[])
-            .gap(5.0)
+            .gap(0.0)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
             .width(menu_width)
             .frame(egui::Frame::new().fill(menu_fill).stroke(Stroke::new(1.0, menu_edge)).corner_radius(0)
-                .inner_margin(egui::Margin { left: 11, right: 11, top: 10, bottom: 14 })
+                .inner_margin(egui::Margin { left: 11, right: 11, top: 10, bottom: 1 })
                 .shadow(egui::epaint::Shadow { offset: [0, 6], blur: 18, spread: 0, color: Color32::from_black_alpha(90) }))
             .show(|ui| {
                 // RunModeMenuState.build (0x1d0d3a8) as FlutterFlow 7.2.44 draws it: Test/Run, the new-test-mode
@@ -2265,7 +2280,7 @@ impl FlowApp {
                 ui.set_max_width(row_w);
                 ui.spacing_mut().item_spacing.y = 0.0;
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Test, Run & Publish").size(15.0).strong().color(TEXT));
+                    ui.label(RichText::new("Test, Run & Publish").font(fullapp_kit::ui::product_sans(15.4)).color(TEXT));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.add(egui::Button::new(RichText::new("Test").color(Color32::WHITE).size(13.0)).fill(ACCENT)
                             .corner_radius(6).min_size(vec2(58.0, 29.0))).clicked() {
@@ -2281,28 +2296,33 @@ impl FlowApp {
                         }
                     });
                 });
-                ui.add_space(0.0);
-                ui.label(RichText::new("Use test mode for faster iteration.").size(12.5).color(MUTED));
-                ui.add_space(10.0);
+                shifted_up(ui, 4.0, |ui| {
+                    ui.label(RichText::new("Use test mode for faster iteration.").size(12.0).color(MUTED));
+                });
+                ui.add_space(9.0);
                 rule(ui);
-                ui.add_space(12.0);
+                ui.add_space(8.0);
                 // Use new test mode: the original's 30 × 17 pill at the right, its label at the left.
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
                         if ui.add(egui::Label::new(RichText::new("Use new test mode").size(13.0).strong().color(TEXT)).sense(egui::Sense::click())).clicked() {
                             self.test_new_mode = !self.test_new_mode;
                         }
-                        if ui.add(egui::Label::new(RichText::new(menu_subtitle).size(11.5).color(MUTED)).sense(egui::Sense::click())).clicked() {
-                            self.test_new_mode = !self.test_new_mode;
-                        }
+                        ui.add_space(6.0);
+                        shifted_up(ui, 2.5, |ui| {
+                            if ui.add(egui::Label::new(RichText::new(menu_subtitle).size(12.0).color(MUTED)).sense(egui::Sense::click())).clicked() {
+                                self.test_new_mode = !self.test_new_mode;
+                            }
+                        });
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.add_space(4.0);
                         crate::settings_ui::switch(ui, &mut self.test_new_mode, "Use new test mode");
                     });
                 });
-                ui.add_space(11.0);
+                ui.add_space(9.0);
                 rule(ui);
-                ui.add_space(18.0);
+                ui.add_space(16.0);
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("Local run").size(13.0).strong().color(TEXT));
                     ui.label(RichText::new("●").size(8.0).color(menu_color));
@@ -2312,49 +2332,83 @@ impl FlowApp {
                             ui.add(egui::Button::new(chrome_icon(glyph, 16.0).color(MUTED)).frame(false))
                                 .on_hover_text(tip).clicked()
                         };
-                        ui.menu_button(chrome_icon("more_vert", 16.0).color(MUTED), |ui| {
-                            ui.set_min_width(232.0);
-                            ui.spacing_mut().item_spacing.y = 2.0;
-                            let item = |ui: &mut Ui, glyph: &str, text: &str| -> bool {
-                                ui.add_sized([232.0, 28.0], egui::Button::new((
-                                    chrome_icon(glyph, 16.0).color(TEXT),
-                                    RichText::new(text).size(13.0).color(TEXT),
-                                )).frame(false)).clicked()
-                            };
-                            ui.label(RichText::new("Project").size(11.0).color(MUTED));
-                            if item(ui, "folder_open", "Open project folder") {
-                                if let Err(e) = crate::open_with::open_folder(&self.local.project_dir()) { self.toast(e); }
-                                ui.close();
+                        let more = ui.add(egui::Button::new(chrome_icon("more_vert", 16.0).color(MUTED)).frame(false));
+                        if more.clicked() { self.run_more_open = !self.run_more_open; }
+                        if self.run_more_open {
+                            let at = egui::pos2(more.rect.right() - 8.0, more.rect.bottom() + 1.0);
+                            let area = egui::Area::new(egui::Id::new("run-more-menu"))
+                                .order(egui::Order::Tooltip)
+                                .fixed_pos(at)
+                                .pivot(egui::Align2::RIGHT_TOP)
+                                .show(ui.ctx(), |ui| {
+                                    egui::Frame::new().fill(menu_fill).stroke(Stroke::new(1.0, menu_edge)).corner_radius(8)
+                                        .inner_margin(egui::Margin { left: 12, right: 12, top: 10, bottom: 18 })
+                                        .show(ui, |ui| {
+                                            ui.set_width(193.0);
+                                            ui.spacing_mut().item_spacing.y = 0.0;
+                                            let header = |ui: &mut Ui, text: &str| {
+                                                ui.add_space(5.0);
+                                                ui.label(RichText::new(text).size(11.0).color(MUTED));
+                                                ui.add_space(5.0);
+                                            };
+                                            let item = |ui: &mut Ui, glyph: &str, text: &str| -> bool {
+                                                ui.add_sized([193.0, 33.0], egui::Button::new((
+                                                    chrome_icon(glyph, 16.0).color(TEXT),
+                                                    RichText::new(text).size(13.0).color(TEXT),
+                                                )).frame(false)).clicked()
+                                            };
+                                            header(ui, "Project");
+                                            if item(ui, "folder_open", "Open project folder") {
+                                                if let Err(e) = crate::open_with::open_folder(&self.local.project_dir()) { self.toast(e); }
+                                                self.run_more_open = false;
+                                                ui.close();
+                                            }
+                                            if item(ui, "code", "Open in VS Code") {
+                                                if let Err(e) = crate::open_with::open_in_ide("Visual Studio Code", &self.local.project_dir()) { self.toast(e); }
+                                                self.run_more_open = false;
+                                                ui.close();
+                                            }
+                                            if item(ui, "build", "Open in Xcode") {
+                                                crate::localrun::open_in_xcode(&self.local.project_dir(), false);
+                                                self.run_more_open = false;
+                                                ui.close();
+                                            }
+                                            ui.add_space(5.0);
+                                            rule(ui);
+                                            ui.add_space(5.0);
+                                            header(ui, "Devices");
+                                            if ui.add_sized([193.0, 33.0], egui::Button::new(RichText::new("Start iOS Simulator").size(13.0).color(TEXT)).frame(false)).clicked() {
+                                                if sim_sdk.is_empty() { self.toast(crate::localrun::NO_SIMULATOR); }
+                                                else { crate::localrun::start_ios_simulator(&self.local.sim_task, ui.ctx(), sim_sdk.clone()); }
+                                                self.run_more_open = false;
+                                                ui.close();
+                                            }
+                                            if ui.add_sized([193.0, 33.0], egui::Button::new(RichText::new("Start Android Emulator").size(13.0).color(TEXT)).frame(false)).clicked() {
+                                                crate::localrun::list_android_emulators(&self.local.emulators_task, ui.ctx());
+                                                self.toast("Listing Android emulators…");
+                                                self.run_more_open = false;
+                                                ui.close();
+                                            }
+                                            ui.add_space(5.0);
+                                            rule(ui);
+                                            ui.add_space(5.0);
+                                            header(ui, "Setup");
+                                            if ui.add_sized([193.0, 33.0], egui::Button::new(RichText::new("Local run settings").size(13.0).color(TEXT)).frame(false)).clicked() {
+                                                self.local.panel = true;
+                                                self.local.tab = 1;
+                                                self.local.step = 0;
+                                                self.run_more_open = false;
+                                                ui.close();
+                                            }
+                                        });
+                                });
+                            let pointer = ui.ctx().pointer_interact_pos();
+                            let inside = pointer.is_some_and(|p| area.response.rect.contains(p));
+                            if (ui.ctx().input(|i| i.pointer.any_click()) && !inside && !more.contains_pointer())
+                                || ui.ctx().input(|i| i.key_pressed(egui::Key::Escape)) {
+                                self.run_more_open = false;
                             }
-                            if item(ui, "code", "Open in VS Code") {
-                                if let Err(e) = crate::open_with::open_in_ide("Visual Studio Code", &self.local.project_dir()) { self.toast(e); }
-                                ui.close();
-                            }
-                            if item(ui, "build", "Open in Xcode") {
-                                crate::localrun::open_in_xcode(&self.local.project_dir(), false);
-                                ui.close();
-                            }
-                            ui.separator();
-                            ui.label(RichText::new("Devices").size(11.0).color(MUTED));
-                            if ui.add_sized([232.0, 26.0], egui::Button::new(RichText::new("Start iOS Simulator").size(13.0).color(TEXT)).frame(false)).clicked() {
-                                if sim_sdk.is_empty() { self.toast(crate::localrun::NO_SIMULATOR); }
-                                else { crate::localrun::start_ios_simulator(&self.local.sim_task, ui.ctx(), sim_sdk.clone()); }
-                                ui.close();
-                            }
-                            if ui.add_sized([232.0, 26.0], egui::Button::new(RichText::new("Start Android Emulator").size(13.0).color(TEXT)).frame(false)).clicked() {
-                                crate::localrun::list_android_emulators(&self.local.emulators_task, ui.ctx());
-                                self.toast("Listing Android emulators…");
-                                ui.close();
-                            }
-                            ui.separator();
-                            ui.label(RichText::new("Setup").size(11.0).color(MUTED));
-                            if ui.add_sized([232.0, 26.0], egui::Button::new(RichText::new("Local run settings").size(13.0).color(TEXT)).frame(false)).clicked() {
-                                self.local.panel = true;
-                                self.local.tab = 1;
-                                self.local.step = 0;
-                                ui.close();
-                            }
-                        });
+                        }
                         let (sepline, _) = ui.allocate_exact_size(vec2(9.0, 18.0), egui::Sense::hover());
                         ui.painter().vline(sepline.center().x, (sepline.top() + 2.0)..=(sepline.bottom() - 2.0), Stroke::new(1.0, menu_edge));
                         if icon(ui, "description", "Open the run logs") {
@@ -2378,9 +2432,9 @@ impl FlowApp {
                         }
                     });
                 });
-                ui.add_space(11.0);
+                ui.add_space(13.0);
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Devices").size(11.5).color(MUTED));
+                    ui.label(RichText::new("Devices").size(12.0).color(MUTED));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.add(egui::Button::new(chrome_icon("refresh", 15.0).color(MUTED)).frame(false)).on_hover_text("Refresh devices").clicked() {
                             crate::localrun::refresh_devices(self, ui.ctx());
@@ -2390,13 +2444,13 @@ impl FlowApp {
                         }
                     });
                 });
-                ui.add_space(8.0);
+                ui.add_space(2.5);
                 if devices.is_empty() {
                     ui.label(RichText::new("No devices found. Connect a device or start a simulator, then refresh.").size(11.5).color(MUTED));
                 }
                 for d in devices.iter() {
                     let mut on = self.local.selected.contains(&d.id);
-                    let (rect, response) = ui.allocate_exact_size(vec2(row_w, 36.0), if d.supported { egui::Sense::click() } else { egui::Sense::hover() });
+                    let (rect, response) = ui.allocate_exact_size(vec2(row_w, 34.0), if d.supported { egui::Sense::click() } else { egui::Sense::hover() });
                     if d.supported && response.clicked() {
                         on = !on;
                         if on { self.local.selected.insert(d.id.clone()); } else { self.local.selected.remove(&d.id); }
@@ -2404,16 +2458,16 @@ impl FlowApp {
                     if d.supported && on { ui.painter().rect_filled(rect, 4, Color32::from_rgb(0x24, 0x21, 0x4a)); }
                     else if response.hovered() { ui.painter().rect_filled(rect, 4, PANEL2); }
                     let warn = !d.supported;
-                    let check_x = rect.left() + if warn { 31.0 } else { 0.0 };
-                    let icon_x = rect.left() + if warn { 51.0 } else { 35.0 };
-                    let name_x = rect.left() + if warn { 70.0 } else { 53.0 };
+                    let check_x = rect.left() + if warn { 27.5 } else { 1.5 };
+                    let icon_x = rect.left() + if warn { 47.0 } else { 31.0 };
+                    let name_x = rect.left() + 51.0;
                     let cy = rect.center().y;
                     let color = if d.supported { TEXT } else { MUTED };
                     if warn {
                         ui.painter().text(egui::pos2(rect.left() + 4.0, cy), egui::Align2::LEFT_CENTER,
                             crate::nav_icons::glyph("warning").to_string(), crate::nav_icons::font(14.0), YELLOW);
                     }
-                    let check = egui::Rect::from_center_size(egui::pos2(check_x + 7.0, cy), vec2(14.0, 14.0));
+                    let check = egui::Rect::from_center_size(egui::pos2(check_x + 8.0, cy), vec2(16.0, 16.0));
                     ui.painter().rect(check, 3,
                         if on { ACCENT } else { Color32::TRANSPARENT },
                         Stroke::new(1.0, if on { ACCENT } else { Color32::from_rgb(0x4a, 0x4f, 0x57) }), egui::StrokeKind::Inside);
@@ -2421,40 +2475,42 @@ impl FlowApp {
                         ui.painter().text(check.center(), egui::Align2::CENTER_CENTER,
                             crate::nav_icons::glyph("check").to_string(), crate::nav_icons::font(11.0), Color32::WHITE);
                     }
-                    let glyph = match d.platform.split('-').next().unwrap_or("") {
-                        "darwin" | "macos" => "computer",
-                        "web" | "chrome" => "public",
-                        "android" => "android",
-                        "ios" => "phone_iphone",
-                        _ => "devices",
+                    let (glyph, font) = match d.platform.split('-').next().unwrap_or("") {
+                        "darwin" | "macos" => (Some(crate::nav_icons::glyph("laptop_mac").to_string()), crate::nav_icons::font(15.0)),
+                        "web" | "chrome" => (Some(crate::nav_icons::glyph("public").to_string()), crate::nav_icons::font(15.0)),
+                        "android" => (Some('\u{f17b}'.to_string()), FontId::new(15.0, egui::FontFamily::Name("font-awesome-brands".into()))),
+                        // The original's unavailable iPhone has no device icon, only its warning and checkbox.
+                        "ios" => (None, crate::nav_icons::font(15.0)),
+                        _ => (Some(crate::nav_icons::glyph("devices").to_string()), crate::nav_icons::font(15.0)),
                     };
-                    ui.painter().text(egui::pos2(icon_x, cy), egui::Align2::LEFT_CENTER,
-                        crate::nav_icons::glyph(glyph).to_string(), crate::nav_icons::font(15.0), color);
+                    if let Some(glyph) = glyph {
+                        ui.painter().text(egui::pos2(icon_x, cy), egui::Align2::LEFT_CENTER, glyph, font, color);
+                    }
                     ui.painter().text(egui::pos2(name_x, cy), egui::Align2::LEFT_CENTER,
-                        &d.name, FontId::proportional(12.5), color);
-                    ui.painter().text(egui::pos2(rect.right(), cy), egui::Align2::RIGHT_CENTER,
-                        &d.detail, FontId::proportional(11.5), MUTED);
+                        &d.name, FontId::proportional(13.0), color);
+                    ui.painter().text(egui::pos2(rect.right() - 1.0, cy), egui::Align2::RIGHT_CENTER,
+                        &d.detail, FontId::proportional(12.0), MUTED);
                 }
-                let ios = ui.allocate_exact_size(vec2(row_w, 36.0), egui::Sense::click());
+                let ios = ui.allocate_exact_size(vec2(row_w, 34.0), egui::Sense::click());
                 if ios.1.hovered() { ui.painter().rect_filled(ios.0, 4, PANEL2); }
                 ui.painter().text(egui::pos2(ios.0.left() + 3.0, ios.0.center().y), egui::Align2::LEFT_CENTER,
                     crate::nav_icons::glyph("play_arrow").to_string(), crate::nav_icons::font(15.0), MUTED);
                 ui.painter().text(egui::pos2(ios.0.left() + 30.0, ios.0.center().y), egui::Align2::LEFT_CENTER,
-                    crate::nav_icons::glyph("phone_iphone").to_string(), crate::nav_icons::font(15.0), TEXT);
+                    "\u{f179}".to_string(), FontId::new(15.0, egui::FontFamily::Name("font-awesome-brands".into())), TEXT);
                 ui.painter().text(egui::pos2(ios.0.left() + 53.0, ios.0.center().y), egui::Align2::LEFT_CENTER,
-                    "Start iOS Simulator", FontId::proportional(12.5), TEXT);
+                    "Start iOS Simulator", FontId::proportional(13.0), TEXT);
                 if ios.1.clicked() {
                     if sim_sdk.is_empty() { self.toast(crate::localrun::NO_SIMULATOR); }
                     else { crate::localrun::start_ios_simulator(&self.local.sim_task, ui.ctx(), sim_sdk.clone()); }
                 }
-                let android = ui.allocate_exact_size(vec2(row_w, 28.0), egui::Sense::click());
+                let android = ui.allocate_exact_size(vec2(row_w, 35.0), egui::Sense::click());
                 if android.1.hovered() { ui.painter().rect_filled(android.0, 4, PANEL2); }
                 ui.painter().text(egui::pos2(android.0.left() + 3.0, android.0.center().y), egui::Align2::LEFT_CENTER,
                     crate::nav_icons::glyph("play_arrow").to_string(), crate::nav_icons::font(15.0), MUTED);
                 ui.painter().text(egui::pos2(android.0.left() + 30.0, android.0.center().y), egui::Align2::LEFT_CENTER,
-                    crate::nav_icons::glyph("android").to_string(), crate::nav_icons::font(15.0), TEXT);
+                    "\u{f17b}".to_string(), FontId::new(15.0, egui::FontFamily::Name("font-awesome-brands".into())), TEXT);
                 ui.painter().text(egui::pos2(android.0.left() + 53.0, android.0.center().y), egui::Align2::LEFT_CENTER,
-                    "Start Android Emulator", FontId::proportional(12.5), TEXT);
+                    "Start Android Emulator", FontId::proportional(13.0), TEXT);
                 ui.painter().text(egui::pos2(android.0.right() - 4.0, android.0.center().y), egui::Align2::RIGHT_CENTER,
                     crate::nav_icons::glyph("expand_more").to_string(), crate::nav_icons::font(14.0), MUTED);
                 egui::Popup::menu(&android.1).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
@@ -2478,16 +2534,17 @@ impl FlowApp {
                     // First open: ask the Android SDK for its AVDs; the next frame fills the submenu.
                     crate::localrun::list_android_emulators(&self.local.emulators_task, ui.ctx());
                 }
-                ui.add_space(0.0);
+                ui.add_space(6.0);
                 rule(ui);
-                ui.add_space(8.0);
+                ui.add_space(7.0);
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
                         if web {
                             ui.label(RichText::new("Your app is ready to publish to the web.").size(11.5).color(MUTED));
                         } else {
-                            ui.label(RichText::new("Turn on the web platform in settings to publish").size(11.5).color(MUTED));
-                            ui.label(RichText::new("to the web.").size(11.5).color(MUTED));
+                            ui.label(RichText::new("Turn on the web platform in settings to publish").size(12.0).color(MUTED));
+                            ui.add_space(4.0);
+                            ui.label(RichText::new("to the web.").size(12.0).color(MUTED));
                         }
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -2499,21 +2556,23 @@ impl FlowApp {
                         }
                     });
                 });
-                ui.add_space(11.0);
-                rule(ui);
                 ui.add_space(9.0);
+                rule(ui);
+                ui.add_space(6.5);
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("Project Run Versions").size(13.0).strong().color(TEXT));
                     ui.add_space(2.0);
                     let info = ui.add(egui::Button::new(chrome_icon("info_outline", 15.0).color(MUTED)).frame(false));
-                    crate::setup_kit::hover_tip_rich(ui, &info, &[("Note: Due to security concerns, run mode links can only be viewed by users with access to the project (for now). In order to share publicly, please use web publishing instead.", TEXT)], 300.0);
+                    crate::setup_kit::hover_tip_at(ui, &info,
+                        egui::pos2(menu_left + 9.0, info.rect.bottom() + 6.0), egui::Align2::LEFT_TOP,
+                        &[("Note: Due to security concerns, run mode links can only be viewed by users with access to the project (for now). In order to share publicly, please use web publishing instead.", TEXT)], 280.0);
                 });
                 ui.add_space(3.0);
-                ui.label(RichText::new("Below are the versions of your past builds or “run modes”.").size(11.5).color(MUTED));
-                ui.label(RichText::new("You can copy and share links.").size(11.5).color(MUTED));
-                ui.add_space(1.0);
+                ui.label(RichText::new("Below are the versions of your past builds or “run modes”.").size(12.0).color(MUTED));
+                ui.label(RichText::new("You can copy and share links.").size(12.0).color(MUTED));
+                ui.add_space(13.0);
                 if versions.is_empty() {
-                    ui.label(RichText::new("No builds yet. Use Run to create one.").size(11.5).color(MUTED));
+                    ui.label(RichText::new("No builds yet. Use Run to create one.").size(12.0).color(MUTED));
                 } else {
                     for v in versions.iter().take(4) {
                         egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(8)
