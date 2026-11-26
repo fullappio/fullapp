@@ -2885,8 +2885,14 @@ fn actions(app: &mut FlowApp, ui: &mut Ui) {
         };
         // The page's triggers (orig/04-actions/91): On Page Load and On Dispose are part of this version.
         let pid = pg.id;
-        let triggers = [(Trigger::OnTap, "On Page Load", true), (crate::actions::PAGE_DISPOSE, "On Dispose", true), (Trigger::OnLongPress, "On Phone Shake", false), (Trigger::OnChanged, "On Shortcut Press", false)];
+        // On Shortcut Press: kept on the body's root, around which its code goes (crate::shortcuts).
+        let mut triggers = vec![(Trigger::OnTap, "On Page Load", true), (crate::actions::PAGE_DISPOSE, "On Dispose", true), (Trigger::OnLongPress, "On Phone Shake", false)];
+        let root = &pg.root;
+        for f in &root.flows { if let Trigger::OnShortcut(_) = f.trigger { triggers.push((f.trigger, f.trigger.label(), true)); } }
+        let more = Trigger::OnShortcut(crate::shortcuts::next(root));
+        triggers.push((more, more.label(), true));
         if let Some(t) = crate::actions::define_action_panel(app, ui, FlowTarget::PageLoad(pid), &triggers) { app.flow_editor = Some(FlowEditor::new(FlowTarget::PageLoad(pid), t)); }
+        if let Some(page) = app.project.pages.iter_mut().find(|p| p.id == pid) { crate::shortcuts::editor(ui, &mut page.root); }
         let _ = (&open_card, &project);
     } else {
         let Some(n) = app.selected_node().cloned() else { return };
@@ -2894,6 +2900,7 @@ fn actions(app: &mut FlowApp, ui: &mut Ui) {
         if triggers.is_empty(){ui.label(RichText::new("This widget has no action triggers.").color(MUTED));return;}
         let triggers: Vec<(Trigger, &'static str, bool)> = triggers.into_iter().map(|t| (t, t.label(), true)).collect();
         if let Some(trigger) = crate::actions::define_action_panel(app, ui, FlowTarget::Widget(n.id), &triggers) { app.flow_editor = Some(FlowEditor::new(FlowTarget::Widget(n.id), trigger)); }
+        if let Some(node) = app.find_widget_mut(n.id) { crate::shortcuts::editor(ui, node); }
     }
 }
 

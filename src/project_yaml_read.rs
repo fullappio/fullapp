@@ -189,7 +189,7 @@ impl Reader<'_> {
         if !inspector.is_empty() { n.insert("inspector".into(), Value::Object(inspector)); }
         if let Some(a) = file.get("animations") { n.insert("animations".into(), a.clone()); }
         let flows: Vec<Value> = chains(self.files, &format!("{dir}/id-{full}")).into_iter().filter_map(|(trigger, actions, _)| {
-            let t = Trigger::ALL.into_iter().chain(Trigger::callbacks(16)).find(|t| crate::project_yaml::trigger_name(*t) == trigger)?;
+            let t = Trigger::ALL.into_iter().chain(Trigger::callbacks(16)).chain(Trigger::shortcuts(16)).find(|t| crate::project_yaml::trigger_name(*t) == trigger)?;
             Some(serde_json::to_value(ActionFlow { trigger: t, actions }).unwrap_or_default())
         }).collect();
         if !flows.is_empty() { n.insert("flows".into(), Value::Array(flows)); }

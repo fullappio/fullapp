@@ -608,13 +608,16 @@ impl Reader<'_> {
                     if let Some(w) = num(&d, "width.pixelsValue.inputValue") { if w.is_finite() { o.width = Some(w); } else { o.width_infinite = true; } }
                     else if let Some(w) = num(&d, "width.percentOfScreenSizeValue.inputValue") { o.width = Some(w); o.width_percent = true; }
                     if end { page.end_drawer = true; } else { page.drawer = true; }
-                    let mut count = 0;
-                    for slot in ["children", "body"] {
-                        for c in entry.get(slot).map(|v| match v { Value::Array(a) => a.clone(), other => vec![other.clone()] }).unwrap_or_default() {
-                            if let Some(n) = self.node(&c, dir, None) { n.walk(&mut |_| count += 1); }
-                        }
-                    }
-                    if count > 0 { self.report.data.push(format!("{}: the {} holds {count} widgets, which the rebuild's page doesn't keep (a drawer is a switch here)", page.name, if end { "End Drawer" } else { "Drawer" })); }
+                    if let Some(name) = text_of(&file, "name") { o.name = name; }
+                    // What it holds (a Drawer takes one child; more are put in a Column, in their order).
+                    let mut kids: Vec<Node> = ["children", "body"].iter().filter_map(|s| entry.get(*s))
+                        .flat_map(|v| match v { Value::Array(a) => a.clone(), other => vec![other.clone()] })
+                        .filter_map(|c| self.node(&c, dir, None)).collect();
+                    o.child = match kids.len() {
+                        0 => None,
+                        1 => kids.pop(),
+                        _ => { let mut column = Node::new(Kind::Column).with(|p| { p.width_mode = SizeMode::Fill; }); column.children = kids; Some(column) }
+                    };
                 }
                 _ => {}
             }

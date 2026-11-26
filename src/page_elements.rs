@@ -54,11 +54,15 @@ pub struct DrawerOptions {
     pub width_infinite: bool,
     pub elevation: f32,
     pub additional: String,
+    /// What the drawer holds (FlutterFlow's `childPropertyMap` of the Drawer: a Container, a Column…); None: the
+    /// app's pages listed, as a new drawer shows them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub child: Option<Node>,
 }
 
 impl Default for DrawerOptions {
     fn default() -> Self {
-        Self { name: String::new(), opacity: Default::default(), width: None, width_percent: false, width_infinite: false, elevation: 16.0, additional: String::new() }
+        Self { name: String::new(), opacity: Default::default(), width: None, width_percent: false, width_infinite: false, elevation: 16.0, additional: String::new(), child: None }
     }
 }
 
@@ -430,15 +434,19 @@ pub fn paint_fab(painter: &egui::Painter, body: Rect, s: f32, page: &Page, proje
     Some(f)
 }
 
+/// A drawer's width on a screen `screen_w` wide: its Width (px or %), ∞, else Flutter's 304.
+pub fn drawer_width(o: &DrawerOptions, screen_w: f32, s: f32) -> f32 {
+    if o.width_infinite { return screen_w; }
+    match o.width { Some(v) if o.width_percent => screen_w * (v / 100.0).clamp(0.0, 1.0), Some(v) => (v * s).min(screen_w), None => (304.0 * s).min(screen_w) }
+}
+
 const SCRIM: Color32 = Color32::from_rgba_premultiplied(0, 0, 0, 149);
 
 /// A drawer picked in the tree, open on the canvas (67-drawer/01-ajout): the page under a scrim, the drawer 304 wide
 /// (its Width) from its side, white, outlined and tagged as a selected widget. `end`: the EndDrawer, on the right.
 pub fn paint_drawer(painter: &egui::Painter, screen: Rect, s: f32, page: &Page, project: &Project, dark: bool, end: bool) -> Rect {
     let o = if end { &page.end_drawer_options } else { &page.drawer_options };
-    let w = if o.width_infinite { screen.width() } else {
-        match o.width { Some(v) if o.width_percent => screen.width() * (v / 100.0).clamp(0.0, 1.0), Some(v) => (v * s).min(screen.width()), None => (304.0 * s).min(screen.width()) }
-    };
+    let w = drawer_width(o, screen.width(), s);
     painter.rect_filled(screen, 0, SCRIM);
     let rect = if end { Rect::from_min_max(pos2(screen.right() - w, screen.top()), screen.max) } else { Rect::from_min_size(screen.min, vec2(w, screen.height())) };
     let shadow = egui::epaint::Shadow { offset: [0, 0], blur: (o.elevation.max(0.0) * s).min(255.0) as u8, spread: 0, color: Color32::from_black_alpha(60) };
@@ -458,22 +466,42 @@ pub fn paint_fab_selection(painter: &egui::Painter, rect: Rect, name: &str) {
     painter.galley(pos2(tag.left() + 6.0, tag.center().y - g.size().y / 2.0), g, Color32::WHITE);
 }
 
-/// The page elements on the editor's canvas: a click on the FAB picks it; the picked FAB outlined and tagged; a picked
-/// drawer open over the page until Hide Drawer.
-pub fn canvas(app: &mut FlowApp, ui: &Ui, painter: &egui::Painter, screen: Rect, fab: Option<Rect>, s: f32) {
-    let Some(page) = app.page().cloned() else { return };
+/// The drawer open on the editor's canvas: the one picked in the tree, or the one holding the widget selected
+/// (`DrawerOptions::child`), until Hide Drawer.
+pub fn open_drawer(app: &FlowApp, ctx: &egui::Context) -> Option<&'static str> {
+    let page = app.page()?;
+    let key = match selected(app, ctx) {
+        Some(k) if k != "FloatingActionButton" => k,
+        Some(_) => return None,
+        None => match page.find_in_slots(app.selected?)?.0 {
+            Slot::Drawer => "Drawer",
+            Slot::EndDrawer => "End Drawer",
+            _ => return None,
+        },
+    };
+    (!drawer_hidden(ctx, page.id, key)).then_some(key)
+}
+
+/// The page elements on the editor's canvas: a click on the FAB picks it; the picked FAB outlined and tagged; an open
+/// drawer (`open_drawer`) over the page: its panel, for its content to be drawn in (None: no drawer open).
+pub fn canvas(app: &mut FlowApp, ui: &Ui, painter: &egui::Painter, screen: Rect, fab: Option<Rect>, s: f32) -> Option<(Rect, &'static str)> {
+    let page = app.page().cloned()?;
     if let Some(f) = fab {
         if ui.interact(f, ui.id().with("page_fab"), Sense::click()).clicked() { select(app, ui.ctx(), "FloatingActionButton"); }
         if selected(app, ui.ctx()) == Some("FloatingActionButton") { paint_fab_selection(painter, f, &name(&page, "FloatingActionButton")); }
     }
-    if let Some(key) = selected(app, ui.ctx()).filter(|k| *k != "FloatingActionButton") {
-        if drawer_hidden(ui.ctx(), page.id, key) { return; }
-        let clip = painter.with_clip_rect(screen);
-        let rect = paint_drawer(&clip, screen, s, &page, &app.project, app.canvas_dark, key == "End Drawer");
-        crate::app_bar::paint_selection(&clip, rect, &name(&page, key));
-        // The drawer takes the clicks on it; the scrim gives the page back.
-        let _ = ui.interact(rect, ui.id().with("page_drawer"), Sense::click());
-    }
+    let key = open_drawer(app, ui.ctx())?;
+    let clip = painter.with_clip_rect(screen);
+    let rect = paint_drawer(&clip, screen, s, &page, &app.project, app.canvas_dark, key == "End Drawer");
+    if selected(app, ui.ctx()) == Some(key) { crate::app_bar::paint_selection(&clip, rect, &name(&page, key)); }
+    // The drawer takes the clicks on it (its content's widgets above it); the scrim gives the page back.
+    let _ = ui.interact(rect, ui.id().with("page_drawer"), Sense::click());
+    Some((rect, key))
+}
+
+/// The drawer's content (`DrawerOptions::child`) of the drawer `key`.
+pub fn drawer_child<'a>(page: &'a Page, key: &str) -> Option<&'a Node> {
+    if key == "End Drawer" { page.end_drawer_options.child.as_ref() } else { page.drawer_options.child.as_ref() }
 }
 
 // ---------------------------------------------------------------- code
@@ -481,14 +509,18 @@ pub fn canvas(app: &mut FlowApp, ui: &Ui, painter: &egui::Painter, screen: Rect,
 /// `floatingActionButton: FloatingActionButton(…)` as FlutterFlow writes it: its colour, elevation, autofocus and
 /// child Icon (`.extended` with the child as its label and the Icon section's icon), wrapped as its Visibility,
 /// Opacity, Padding and Alignment ask.
-pub fn fab_code(page: &Page, icon_code: &dyn Fn(&Node) -> String, color: &dyn Fn(&ColorRef) -> String) -> Option<String> {
+pub fn fab_code(page: &Page, icon_code: &dyn Fn(&Node) -> String, color: &dyn Fn(&ColorRef) -> String, on_pressed: Option<&str>) -> Option<String> {
     page.fab.as_ref()?;
     let o = &page.fab_options;
     let child = match o.child.as_ref() {
         Some(c) => icon_code(c),
         None => format!("Icon(Icons.{}, color: {}, size: 24.0)", page.fab.as_deref().unwrap_or("add"), color(&ColorRef::theme("Info"))),
     };
-    let mut args = vec!["onPressed: () {\n            print('FloatingActionButton pressed ...');\n          }".to_string()];
+    // Its actions (On Tap), else FlutterFlow's placeholder.
+    let mut args = vec![match on_pressed {
+        Some(code) => format!("onPressed: () async {{\n{code}          }}"),
+        None => "onPressed: () {\n            print('FloatingActionButton pressed ...');\n          }".to_string(),
+    }];
     args.push(format!("backgroundColor: {}", color(&o.color)));
     args.push(format!("elevation: {}", crate::shaders::dart_double(o.elevation as f64)));
     if o.autofocus { args.push("autofocus: true".into()); }
@@ -606,14 +638,14 @@ mod tests {
         add(&mut app, "FloatingActionButton");
         let icon = |n: &Node| format!("Icon(Icons.{})", n.props.icon());
         let color = |c: &ColorRef| format!("{c:?}");
-        let code = fab_code(app.page().unwrap(), &icon, &color).unwrap();
+        let code = fab_code(app.page().unwrap(), &icon, &color, None).unwrap();
         assert!(code.starts_with("FloatingActionButton("), "{code}");
         assert!(code.contains("elevation: 8.0") && code.contains("child: Icon(Icons.add)") && code.contains("CircleBorder"), "{code}");
         let page = app.page_mut().unwrap();
         page.fab_options.extended = true;
         page.fab_options.autofocus = true;
         page.fab_options.elevation = 2.0;
-        let code = fab_code(app.page().unwrap(), &icon, &color).unwrap();
+        let code = fab_code(app.page().unwrap(), &icon, &color, None).unwrap();
         assert!(code.starts_with("FloatingActionButton.extended(") && code.contains("label: Icon(Icons.add)") && code.contains("autofocus: true") && code.contains("elevation: 2.0"), "{code}");
         let page = app.page_mut().unwrap();
         page.drawer_options.width = Some(50.0);

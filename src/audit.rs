@@ -1444,7 +1444,7 @@ pub(crate) mod ui_test {
             return Some(r.center());
         }
         let placed: Vec<crate::render::Placed> = ctx.data(|d| d.get_temp(egui::Id::new("canvas_placed"))).unwrap_or_default();
-        let roots = app.project.pages.iter().map(|p| &p.root).chain(app.project.components.iter().map(|c| &c.root));
+        let roots = app.project.roots().into_iter();
         let mut ids = vec![];
         for root in roots {
             root.walk(&mut |n: &crate::model::Node| {

@@ -37,9 +37,12 @@ fn copies(n: &Node) -> Option<Node> {
     if n.children.len() != 1 || !matches!(n.kind, Kind::ListView | Kind::GridView | Kind::Column | Kind::Row | Kind::Wrap) {
         return None;
     }
-    // Only a list that generates its children: Generate Dynamic Children or a Backend Query on it. An import's mark
-    // (« generator ») alone isn't one: a list whose generator couldn't be read shows its child once.
-    if n.inspector.dynamic.is_none() && n.inspector.backend.is_none() {
+    // Only a list that generates its children: Generate Dynamic Children or a Backend Query on it, or an imported list
+    // generated from a query or a document's field (« generator_query »: FlutterFlow repeats it on its canvas, Meal
+    // Planner's four diets). An import's mark (« generator ») alone isn't one: a list whose generator couldn't be read
+    // shows its child once.
+    let from_query = n.props.spec.get("generator_query").is_some_and(|v| v == "true");
+    if n.inspector.dynamic.is_none() && n.inspector.backend.is_none() && !from_query {
         return None;
     }
     let imported = n.props.spec.contains_key("generator");
@@ -49,6 +52,7 @@ fn copies(n: &Node) -> Option<Node> {
     let mut c = n.clone();
     c.inspector.dynamic = None;
     c.props.spec.remove("generator");
+    c.props.spec.remove("generator_query");
     c.children = (0..crate::render::BUILDER_COPIES)
         .map(|i| {
             let mut child = n.children[0].clone();

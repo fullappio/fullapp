@@ -182,7 +182,7 @@ pub fn index_scroll_host(project: &Project, list: u64) -> Option<String> {
             return Some(page.name.clone());
         }
     }
-    let roots = project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root));
+    let roots = project.roots().into_iter();
     for root in roots {
         let mut host = None;
         root.walk(&mut |n| {
@@ -871,7 +871,7 @@ pub fn problems(a: &Action, project: &Project) -> Vec<String> {
                 "api_call" | "launch_url" | "download_file" if need("url") => v.push(format!("{label} needs a URL")),
                 "bottom_sheet" | "custom_dialog" if project.component(c.get("component").parse().unwrap_or(0)).is_none() => v.push(format!("{label} needs a component")),
                 // dataTableActionErrors 0x11b99a0, in the original's order.
-                "data_table" if !project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root))
+                "data_table" if !project.roots().into_iter()
                     .any(|root| root.find(c.get("widget").parse().unwrap_or(0)).is_some_and(|n| n.kind == Kind::PaginatedDataTable)) =>
                     v.push("Data Table action for {owner} is trying to update a data table that doesn't exist or is dynamic. Simply tap on this issue to fix.".into()),
                 "data_table" if matches!(c.get("type"), "" | "Control Page") && c.get("action") == "Page With Row" && c.get("row").trim().parse::<i64>().is_err() =>
@@ -885,7 +885,7 @@ pub fn problems(a: &Action, project: &Project) -> Vec<String> {
                 // ClearSignatureActionCodeGen.projectErrorsInternal 0x11b5ccc.
                 // "{owner}" is replaced by the page or component name where the issue is listed.
                 "clear_signatures" if c.get("widget").trim().is_empty() => v.push("{owner} has a Clear Signatures action but no signature fields have been selected.".into()),
-                "clear_signatures" if !project.pages.iter().map(|page| &page.root).chain(project.components.iter().map(|component| &component.root))
+                "clear_signatures" if !project.roots().into_iter()
                     .any(|root| root.find(c.get("widget").parse().unwrap_or(0)).is_some_and(|n| n.kind == Kind::Signature)) =>
                     v.push("Clear Signatures action for {owner} is trying to clear a signature field that doesn't exist. Simply tap on this issue to fix.".into()),
                 "update_app_state" if !project.app_state.iter().any(|x| x.name == c.get("variable")) => {
@@ -1764,7 +1764,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
         // rows per page; nothing when the table is gone.
         "data_table" => {
             let target = c.get("widget");
-            let exists = project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root))
+            let exists = project.roots().into_iter()
                 .any(|root| root.find(target.parse().unwrap_or(0)).is_some_and(|n| n.kind == Kind::PaginatedDataTable));
             if !exists {
                 return vec![];
@@ -2094,7 +2094,9 @@ fn load(app: &FlowApp, ed: &FlowEditor) -> Option<Vec<Action>> {
         }
         FlowTarget::PageLoad(pid) if ed.trigger == PAGE_DISPOSE => Some(app.project.page(pid)?.on_dispose.clone()),
         FlowTarget::PageLoad(pid) if ed.trigger == PAGE_LOAD => Some(app.project.page(pid)?.on_load.clone()),
-        // On Phone Shake and On Shortcut Press (right.rs) keep no actions yet: none of On Page Load's.
+        // On Shortcut Press: on the body's root (crate::shortcuts).
+        FlowTarget::PageLoad(pid) if matches!(ed.trigger, Trigger::OnShortcut(_)) => Some(app.project.page(pid)?.root.flows.iter().find(|f| f.trigger == ed.trigger).map(|f| f.actions.clone()).unwrap_or_default()),
+        // On Phone Shake (right.rs) keeps no actions yet: none of On Page Load's.
         FlowTarget::PageLoad(_) => Some(vec![]),
         FlowTarget::Block(id) => Some(app.project.action_blocks.iter().find(|b| b.id == id)?.actions.clone()),
     }
@@ -2118,6 +2120,15 @@ fn store(app: &mut FlowApp, ed: &FlowEditor, list: Vec<Action>) {
         FlowTarget::PageLoad(pid) => {
             if let Some(p) = app.project.pages.iter_mut().find(|p| p.id == pid) {
                 if ed.trigger == PAGE_DISPOSE { p.on_dispose = list; } else if ed.trigger == PAGE_LOAD { p.on_load = list; }
+                else if let Trigger::OnShortcut(_) = ed.trigger {
+                    let flows = &mut p.root.flows;
+                    match flows.iter().position(|f| f.trigger == ed.trigger) {
+                        Some(i) if list.is_empty() => { flows.remove(i); }
+                        Some(i) => flows[i].actions = list,
+                        None if !list.is_empty() => flows.push(ActionFlow { trigger: ed.trigger, actions: list }),
+                        None => {}
+                    }
+                }
             }
         }
         FlowTarget::Block(id) => {

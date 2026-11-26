@@ -52,7 +52,7 @@ pub(super) fn line_style_name(p: &WidgetProps) -> &'static str {
 /// The project has a divider whose line isn't solid (the styled_divider package).
 pub fn uses_styled_divider(project: &Project) -> bool {
     fn walk(n: &Node) -> bool { (matches!(n.kind, Kind::Divider | Kind::VerticalDivider) && line_style_name(&n.props) != "solid") || n.children.iter().any(walk) }
-    project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)).any(walk)
+    project.roots().into_iter().any(walk)
 }
 
 /// The dashes and gaps of a line that isn't solid, in logical pixels: styled_divider's `_dashPattern` (1.0.6,

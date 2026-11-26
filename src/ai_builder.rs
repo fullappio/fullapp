@@ -3290,7 +3290,7 @@ mod compact_tests {
         }
         let (mut full, mut short) = (0, 0);
         for p in &projects {
-            for root in p.pages.iter().map(|pg| &pg.root).chain(p.components.iter().map(|c| &c.root)) {
+            for root in p.roots().into_iter() {
                 let mut v = compact_node(root);
                 short += v.to_string().len();
                 full += serde_json::to_string(root).unwrap().len();

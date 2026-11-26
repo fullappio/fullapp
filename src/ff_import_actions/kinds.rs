@@ -32,13 +32,14 @@ impl Reader<'_> {
 
     /// The widgets of `kind` of the page or component whose actions are read.
     fn owner_widgets(&self, owner: Owner, kinds: &[Kind]) -> Vec<u64> {
-        let root = match owner {
-            Owner::Page(id) => self.project.pages.iter().find(|p| p.id == id).map(|p| &p.root),
-            Owner::Component(id) => self.project.components.iter().find(|c| c.id == id).map(|c| &c.root),
-            Owner::Block => None,
+        // A page's body and slots (its AppBar's, FAB's and drawers' widgets: `Page::slots`).
+        let roots: Vec<&Node> = match owner {
+            Owner::Page(id) => self.project.pages.iter().find(|p| p.id == id).map(|p| std::iter::once(&p.root).chain(p.slots()).collect()).unwrap_or_default(),
+            Owner::Component(id) => self.project.components.iter().find(|c| c.id == id).map(|c| vec![&c.root]).unwrap_or_default(),
+            Owner::Block => vec![],
         };
         let mut out = vec![];
-        if let Some(root) = root { root.walk(&mut |n| if kinds.contains(&n.kind) { out.push(n.id) }); }
+        for root in roots { root.walk(&mut |n| if kinds.contains(&n.kind) { out.push(n.id) }); }
         out
     }
 

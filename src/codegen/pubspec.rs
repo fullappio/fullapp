@@ -204,7 +204,7 @@ pub(super) fn used_packages(project: &Project) -> Vec<&'static Pkg> {
 /// Whether any widget shows a Font Awesome icon (the export then depends on font_awesome_flutter).
 pub fn uses_font_awesome(project: &Project) -> bool {
     fn walk(n: &Node) -> bool { crate::icon_picker::is_font_awesome(n.props.icon()) || n.children.iter().any(walk) }
-    project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)).any(walk)
+    project.roots().into_iter().any(walk)
 }
 
 /// App Details › Project Description in the pubspec (« A new Flutter project. » without one), quoted for YAML.

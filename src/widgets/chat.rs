@@ -148,7 +148,7 @@ pub fn uses_date_time(project: &Project) -> bool {
     fn walk(project: &Project, n: &Node) -> bool {
         (n.kind == Kind::ChatPreview && n.props.bindings.get("chat_time").is_some_and(|b| date_time(project, b))) || n.children.iter().any(|c| walk(project, c))
     }
-    project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)).any(|root| walk(project, root))
+    project.roots().into_iter().any(|root| walk(project, root))
 }
 
 /// The ListTile's trailing time: `const Text('12:30')` for a stored time, `Text(chatTime(…))` for a DateTime

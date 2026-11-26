@@ -220,6 +220,51 @@ pub struct ScreenOut {
     pub overflows: Vec<String>,
     /// The parts a tap of the preview acts on (`RootOut::hits`: a calendar's days, a paginated table's page buttons).
     pub hits: Vec<(u64, i64, Rect)>,
+    /// The boxes of the widgets of the page's slots drawn on the screen (`Page::slots`: the AppBar's Leading, Actions,
+    /// title, Bottom), outside the body: the canvas selects them, the preview runs their actions.
+    pub slots: Vec<Placed>,
+}
+
+/// What laying out a slot's widget needs (`draw_slot`).
+pub struct SlotCx<'a> {
+    pub project: &'a Project,
+    pub rt: &'a Runtime,
+    pub painter: Painter,
+    pub dark: bool,
+    pub s: f32,
+    pub preview: bool,
+    pub time: f64,
+    pub viewport: Vec2,
+    pub device: &'a Device,
+}
+
+/// A widget of one of the page's slots (`Page::slots`) laid out by the exact engine in `constraints` (dp) with its top
+/// left at `origin`, painted or only measured: its size (dp) and its boxes.
+pub fn draw_slot(cx: &SlotCx, node: &Node, constraints: crate::layout::Constraints, origin: egui::Pos2, paint: bool) -> (crate::layout::Size, Vec<Placed>) {
+    let mut r = Renderer::new(cx.project, cx.rt, cx.painter.clone(), cx.dark, cx.s, cx.preview, cx.time);
+    r.viewport = cx.viewport;
+    let out = crate::layout::canvas::draw_root(&mut r, node, &crate::layout::canvas::RootArgs {
+        constraints,
+        media: crate::layout::Media { size: crate::layout::Size::new(cx.viewport.x as f64, cx.viewport.y as f64), padding: crate::layout::Edges::ZERO, text_scale: cx.rt.text_scale.unwrap_or(1.0) as f64 },
+        platform: crate::layout::Platform::of_device(cx.device.name),
+        mode: if cx.preview { crate::layout::Mode::Exact } else { crate::layout::Mode::Builder },
+        depth: 1,
+        origin,
+        screen: origin,
+        paint,
+    });
+    (out.size, out.placed)
+}
+
+/// A drawer's content (`DrawerOptions::child`) in the drawer's `panel`, as tall as the screen: its boxes.
+pub fn draw_drawer_child(cx: &SlotCx, child: &Node, panel: Rect) -> Vec<Placed> {
+    use crate::layout::Constraints;
+    let dp = |v: f32| v as f64 / cx.s as f64;
+    // Drawer: its child gets the drawer's width and the screen's height (Drawer › ConstrainedBox › child).
+    let constraints = Constraints::new(dp(panel.width()), dp(panel.width()), 0.0, dp(panel.height()));
+    let clip = cx.painter.with_clip_rect(panel.intersect(cx.painter.clip_rect()));
+    let cx = SlotCx { painter: clip, ..*cx };
+    draw_slot(&cx, child, constraints, panel.min, true).1
 }
 
 #[derive(Clone, Copy)]
@@ -251,7 +296,7 @@ pub struct ScreenArgs<'a> {
 /// Paint one app screen (a page, or a component on its own) into `screen`.
 pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut {
     let s = a.s;
-    let mut out = ScreenOut { placed: vec![], body: Rect::NOTHING, content_h: 0.0, back_button: None, nav: vec![], fab: None, app_bar: None, drawer_button: None, end_drawer_button: None, rows: vec![], errors: vec![], overflows: vec![], hits: vec![] };
+    let mut out = ScreenOut { placed: vec![], body: Rect::NOTHING, content_h: 0.0, back_button: None, nav: vec![], fab: None, app_bar: None, drawer_button: None, end_drawer_button: None, rows: vec![], errors: vec![], overflows: vec![], hits: vec![], slots: vec![] };
     let theme_color = |n: &str| crate::render::c32(a.project.theme.color(n, a.dark));
     let resolve = |c: &ColorRef| match c {
         ColorRef::Theme(n) => theme_color(n),
@@ -319,16 +364,39 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
             let toolbar = !ab.options.edit_background || ab.options.background.is_none();
             let mut x = row.left() + 16.0 * s;
             let back_style = crate::settings::get(a.project, "appbar.back", "Arrow");
-            let show_back = toolbar && back_style != "Hidden" && (ab.back_button || (a.preview && a.can_go_back));
+            // A Leading widget takes the default button's place (Flutter's AppBar: `leading` before
+            // `automaticallyImplyLeading`).
+            let own_leading = ab.leading.is_some() && toolbar;
+            let show_back = toolbar && !own_leading && back_style != "Hidden" && (ab.back_button || (a.preview && a.can_go_back));
+            let slot_cx = SlotCx { project: a.project, rt: a.rt, painter: clip.clone(), dark: a.dark, s, preview: a.preview, time: a.time, viewport: a.viewport, device: a.device };
+            let row_dp = row.height() as f64 / s as f64;
+            if let Some(leading) = ab.leading.as_deref().filter(|_| toolbar) {
+                // NavigationToolbar: the leading 56 wide (leadingWidth), as tall as the toolbar.
+                let c = crate::layout::Constraints::new(56.0, 56.0, row_dp, row_dp);
+                out.slots.extend(draw_slot(&slot_cx, leading, c, row.left_top(), true).1);
+                x += 56.0 * s;
+            }
+            // The Actions at the toolbar's end, side by side, each as tall as the toolbar (a Row, stretched).
+            let mut actions_left = row.right();
+            if toolbar && !ab.actions.is_empty() {
+                let c = crate::layout::Constraints::new(0.0, f64::INFINITY, row_dp, row_dp);
+                let widths: Vec<f32> = ab.actions.iter().map(|n| draw_slot(&slot_cx, n, c, row.left_top(), false).0.w as f32 * s).collect();
+                actions_left = row.right() - widths.iter().sum::<f32>();
+                let mut at = actions_left;
+                for (n, w) in ab.actions.iter().zip(&widths) {
+                    out.slots.extend(draw_slot(&slot_cx, n, c, pos2(at, row.top()), true).1);
+                    at += w;
+                }
+            }
             // The Drawer's menu button only with Show Default Button (the original writes automaticallyImplyLeading:
             // false without it: 67-drawer/03-hide-drawer); the EndDrawer's always (68-enddrawer/02-hide-drawer).
-            if page.drawer && !show_back && toolbar && ab.back_button {
+            if page.drawer && !show_back && !own_leading && toolbar && ab.back_button {
                 let b = Rect::from_center_size(pos2(x + 12.0 * s, row.center().y), Vec2::splat(40.0 * s));
                 clip.text(b.center(), Align2::CENTER_CENTER, icon_glyph("menu"), crate::icon_picker::font("menu", 24.0 * s), tc);
                 out.drawer_button = Some(b);
                 x += 56.0 * s;
             }
-            if page.end_drawer {
+            if page.end_drawer && ab.actions.is_empty() {
                 let b = Rect::from_center_size(pos2(row.right() - 28.0 * s, row.center().y), Vec2::splat(40.0 * s));
                 clip.text(b.center(), Align2::CENTER_CENTER, icon_glyph("menu"), crate::icon_picker::font("menu", 24.0 * s), Color32::WHITE);
                 out.end_drawer_button = Some(b);
@@ -353,11 +421,28 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
             }
             // Centred, after the leading button, or in its flexible space (crate::app_bar::title_anchor).
             let (at, align) = crate::app_bar::title_anchor(ab, row, bar, x, s);
-            if toolbar {
+            let other_title = ab.title_widget.as_deref().filter(|t| t.kind != Kind::Text);
+            if let (true, Some(title)) = (toolbar, other_title) {
+                // A title that isn't a Text (a Row with a logo and a name, a Column): laid out as the toolbar's middle,
+                // between the leading and the actions, in its own size.
+                let room = if ab.center_title { (row.width() - 2.0 * (x - row.left()).max(row.right() - actions_left)).max(0.0) } else { (actions_left - x - 16.0 * s).max(0.0) };
+                let c = crate::layout::Constraints::new(0.0, room as f64 / s as f64, 0.0, row_dp);
+                let size = draw_slot(&slot_cx, title, c, row.left_top(), false).0;
+                let size = vec2(size.w as f32 * s, size.h as f32 * s);
+                let origin = align.anchor_size(at, size).min;
+                out.slots.extend(draw_slot(&slot_cx, title, c, origin, true).1);
+                clip.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("app_bar_title_rect", page.id)), Rect::NOTHING));
+            } else if toolbar {
                 // The title is a Text widget (crate::app_bar_title): its own style, colour, shadows…; « [Text Widget] »
                 // while empty. Its box is kept for the canvas to select it.
                 let drawn = crate::app_bar_title::paint(&clip, a.project, ab, at, align, s, a.dark, tc);
                 clip.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("app_bar_title_rect", page.id)), drawn.unwrap_or(Rect::NOTHING)));
+            }
+            // The Bottom slot's widget under the toolbar, in its Bottom Height.
+            if let Some(bottom) = ab.bottom.as_deref().filter(|_| bottom_h > 0.0) {
+                let area = Rect::from_min_max(pos2(screen.left(), row.bottom()), pos2(screen.right(), row.bottom() + bottom_h));
+                let c = crate::layout::Constraints::new(area.width() as f64 / s as f64, area.width() as f64 / s as f64, 0.0, area.height() as f64 / s as f64);
+                out.slots.extend(draw_slot(&slot_cx, bottom, c, area.min, true).1);
             }
             out.app_bar = Some(bar);
             top = bar.bottom();

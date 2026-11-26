@@ -126,6 +126,7 @@ ScaffoldMessenger.of(context).showSnackBar(
               decoration: InputDecoration(
                 labelText: 'Email',
                 hintText: 'you@example.com',
+                floatingLabelBehavior: FloatingLabelBehavior.always,
                 enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                 focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: Color(0x00000000), width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                 filled: true,
@@ -323,6 +324,7 @@ safeSetState(() { _values['9411'] = v; });
                   labelText: name,
                   labelStyle: context.appTextStyles.labelMedium.override(color: tint, fontSize: (appValue).toDouble()),
                   hintText: (appValue).toString(),
+                  floatingLabelBehavior: FloatingLabelBehavior.always,
                   enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: tint, width: (appValue).toDouble()), borderRadius: BorderRadius.circular((appValue).toDouble())),
                   focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: tint, width: (appValue).toDouble()), borderRadius: BorderRadius.circular((appValue).toDouble())),
                   errorBorder: OutlineInputBorder(borderSide: BorderSide(color: tint, width: (appValue).toDouble()), borderRadius: BorderRadius.circular((appValue).toDouble())),

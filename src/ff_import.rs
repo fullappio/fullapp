@@ -739,6 +739,11 @@ impl Reader<'_> {
         for op in v.get("operations").and_then(Value::as_array).cloned().unwrap_or_default() {
             if let Some(field) = text_of(&op, "accessDataStructField.fieldIdentifier.name") {
                 code = format!("{code}.{field}");
+            } else if let Some(path) = text_of(&op, "jsonPathOperation.jsonPath") {
+                // A field of a JSON value by a plain path (« $.variation_items », « $.a.b »).
+                let fields: Vec<&str> = path.trim_start_matches('$').trim_start_matches('.').split('.').collect();
+                if fields.iter().any(|f| f.is_empty() || !f.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') || f.starts_with(|c: char| c.is_ascii_digit())) { return None; }
+                for f in fields { code = format!("{code}.{f}"); }
             } else if let Some(cond) = op.get("listWhereOperation").and_then(|w| w.get("conditionVariable")) {
                 let c = self.code_of(cond, owner, Some(&inner), args)?;
                 code = format!("{code}.where({inner} => {c})");
@@ -754,6 +759,10 @@ impl Reader<'_> {
                 code = format!("{code}.contains({element})");
             } else if op.get("negate").is_some() {
                 code = format!("!({code})");
+            } else if let Some(m) = op.get("listMapOperation").and_then(|m| m.get("listMapVariable")) {
+                // Each item mapped to itself (FlutterFlow writes it for a list of structs it shows as they are): the list.
+                let identity = text_of(m, "source").as_deref() == Some("LIST_MAP") && m.get("operations").is_none_or(|o| o.as_array().is_some_and(|a| a.is_empty()));
+                if !identity { return None; }
             } else {
                 return None;
             }
@@ -1249,6 +1258,11 @@ impl Reader<'_> {
             // Marks the builder's template-and-copies view (render::builder_copies).
             n.props.spec.insert("generator".into(), name.clone());
             let var = generator.get("variable").cloned().unwrap_or(Value::Null);
+            // From a backend query or a field of its document (Meal Planner's « Select your diet »: the page's document's
+            // diet_options): FlutterFlow's canvas repeats the template without data.
+            if matches!(text_of(&var, "source").as_deref(), Some("FIRESTORE_REQUEST" | "SUPABASE_REQUEST" | "POSTGRES_QUERY" | "SQLITE_QUERY" | "API_CALL" | "ALGOLIA_REQUEST")) {
+                n.props.spec.insert("generator_query".into(), "true".into());
+            }
             let plain = var.get("operations").is_none_or(|o| o.as_array().is_some_and(|a| a.is_empty()));
             let state = self.local_name(&var);
             if let (Some(state), true, Some("APP_STATE")) = (state, plain, text_of(&var, "baseVariable.localState.stateVariableType").as_deref()) {
@@ -1871,7 +1885,7 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
     if crate::project_yaml_read::is_fullapp(&files) {
         let mut project = crate::project_yaml_read::read(&files)?;
         let mut widgets = 0;
-        for root in project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)) { root.walk(&mut |_| widgets += 1); }
+        for root in project.roots().into_iter() { root.walk(&mut |_| widgets += 1); }
         // An archive written before the custom code said the standard names: as an older project file (format 6).
         let rewritten = crate::codegen::custom_rewrite::upgrade_project(&mut project);
         let report = Report { app_name: project.name.clone(), pages: project.pages.len(), components: project.components.len(), widgets,
@@ -2114,14 +2128,48 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
                 // The outline's order is the Widget Tree's: a bar written after the body is listed after it.
                 let outline_text = files.get(&format!("page/id-{key}/page-widget-tree-outline.yaml")).map(String::as_str).unwrap_or("");
                 app_bar.after_body = matches!((outline_text.find("\n  body:"), outline_text.find("\n  appBar:")), (Some(b), Some(a)) if b < a);
-                // The title: the first text of the bar's own widgets, with its style and colour
-                // (AppointmentDetailPage in the original: Title Large in Primary Text).
-                if let Some(title) = scaffold.get("appBar").and_then(|a| reader.node(a, &dir, None)).and_then(|n| first_text_node(&n).cloned()) {
-                    app_bar.title = title.props.text().clone();
-                    app_bar.title_style = title.props.style().clone();
-                    if *title.props.color() != ColorRef::None { app_bar.text_color = title.props.color().clone(); }
-                    // The title is that Text itself, with all its settings (crate::app_bar_title).
-                    app_bar.title_widget = Some(Box::new(title));
+                // The bar's widgets by their slot (its file's `childPropertyMap`: title, leading, actions, background,
+                // bottom); the outline lists the title under `title` and the others under `children`. Each slot keeps its
+                // widget with its settings and actions (`Page::slots`).
+                let bar_file = yaml(&files, &format!("{dir}/id-{bar_key}.yaml")).unwrap_or(Value::Null);
+                let slot_of = |key: &str| -> Option<String> {
+                    bar_file.get("childPropertyMap")?.as_object()?.iter()
+                        .find(|(_, v)| v.get("keyRefs").and_then(Value::as_array).is_some_and(|refs| refs.iter().any(|r| text_of(r, "key").as_deref() == Some(key))))
+                        .map(|(slot, _)| slot.clone())
+                };
+                let entry = scaffold.get("appBar").cloned().unwrap_or(Value::Null);
+                let mut entries: Vec<(String, Value)> = vec![];
+                if let Some(t) = entry.get("title") { entries.push(("title".into(), t.clone())); }
+                for c in entry.get("children").map(|v| match v { Value::Array(a) => a.clone(), other => vec![other.clone()] }).unwrap_or_default() {
+                    let slot = text_of(&c, "key").and_then(|k| slot_of(&k)).unwrap_or_else(|| "actions".into());
+                    entries.push((slot, c));
+                }
+                for (slot, e) in entries {
+                    let Some(node) = reader.node(&e, &dir, None) else { continue };
+                    match slot.as_str() {
+                        "title" => {
+                            // A Text: the title with its style and colour (AppointmentDetailPage in the original: Title
+                            // Large in Primary Text), the Text itself with all its settings (crate::app_bar_title). Any
+                            // other widget (a Row with a logo, a Column) is the title as it is, its first text mirrored.
+                            if let Some(title) = first_text_node(&node) {
+                                app_bar.title = title.props.text().clone();
+                                app_bar.title_style = title.props.style().clone();
+                                if *title.props.color() != ColorRef::None { app_bar.text_color = title.props.color().clone(); }
+                            }
+                            app_bar.title_widget = Some(Box::new(node));
+                        }
+                        "leading" => app_bar.leading = Some(Box::new(node)),
+                        "background" => {
+                            let mut node = node;
+                            if node.kind == Kind::PlaceholderWidget && node.name.is_empty() { node.name = crate::app_bar::BACKGROUND_NAME.into(); }
+                            app_bar.options.background = Some(Box::new(node));
+                        }
+                        "bottom" => {
+                            if app_bar.options.bottom_height.is_none() { app_bar.options.bottom_height = num(&bar, "appBar.bottomHeight.pixelsValue.inputValue").or(Some(crate::app_bar::BOTTOM_HEIGHT)); }
+                            app_bar.bottom = Some(Box::new(node));
+                        }
+                        _ => app_bar.actions.push(node),
+                    }
                 }
                 reader.report.widgets += 1;
                 Some(app_bar)
@@ -2510,6 +2558,90 @@ mod tests {
         let fonts: BTreeMap<String, Vec<String>> = serde_json::from_str(&project.settings["theme.text_fonts"]).unwrap();
         assert_eq!(fonts["SF Pro"][0], cache.join("ab/font.otf").to_string_lossy());
         let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    /// The AppBar's widgets by their slot (Leading, title, Actions, Bottom), the Drawer's and EndDrawer's content, and
+    /// their actions read onto them; a page's On Shortcut Press on its body's root, with its keys; the page exported
+    /// with them all (`leading:`, `actions: [...]`, `bottom:`, `Drawer(child:)`, `CallbackShortcuts`).
+    #[test]
+    fn the_app_bar_drawer_and_shortcuts_of_a_template_come_over() {
+        let mut files = BTreeMap::new();
+        let mut put = |path: &str, text: &str| { files.insert(path.to_string(), text.to_string()); };
+        put("app-details.yaml", r#"{"name": "T"}"#);
+        put("fullapp-marketplace.json", r#"{"item": "x", "schema": "FFProject"}"#);
+        put("page/id-Scaffold_a.yaml", r#"{"name": "Home"}"#);
+        put("page/id-Scaffold_b.yaml", r#"{"name": "Other"}"#);
+        put("page/id-Scaffold_b/page-widget-tree-outline.yaml", r#"{"node": {"key": "Scaffold_b", "body": {"key": "Column_o"}}}"#);
+        put("page/id-Scaffold_b/page-widget-tree-outline/node/id-Column_o.yaml", r#"{"key": "Column_o", "type": "Column"}"#);
+        put("page/id-Scaffold_a/page-widget-tree-outline.yaml", r#"{"node": {"key": "Scaffold_a", "appBar": {"key": "AppBar_r", "title": {"key": "Row_t", "children": [{"key": "Image_l"}, {"key": "Text_t"}]}, "children": [{"key": "IconButton_m"}, {"key": "IconButton_s"}, {"key": "Row_x", "children": [{"key": "Text_x"}]}]}, "body": {"key": "Column_b"}, "children": [{"key": "Drawer_d", "children": [{"key": "Column_d", "children": [{"key": "Text_d"}]}]}, {"key": "EndDrawer_e", "children": [{"key": "Container_e"}]}]}}"#);
+        let dir = "page/id-Scaffold_a/page-widget-tree-outline/node";
+        put(&format!("{dir}/id-Scaffold_a.yaml"), r#"{"key": "Scaffold_a", "type": "Scaffold"}"#);
+        put(&format!("{dir}/id-AppBar_r.yaml"), r#"{"key": "AppBar_r", "type": "AppBar", "props": {"appBar": {"bottomHeight": {"pixelsValue": {"inputValue": 40}}}}, "childPropertyMap": {"title": {"keyRefs": [{"key": "Row_t"}]}, "leading": {"keyRefs": [{"key": "IconButton_m"}]}, "actions": {"keyRefs": [{"key": "IconButton_s"}]}, "bottom": {"keyRefs": [{"key": "Row_x"}]}}}"#);
+        put(&format!("{dir}/id-Row_t.yaml"), r#"{"key": "Row_t", "type": "Row"}"#);
+        put(&format!("{dir}/id-Image_l.yaml"), r#"{"key": "Image_l", "type": "Image"}"#);
+        put(&format!("{dir}/id-Text_t.yaml"), r#"{"key": "Text_t", "type": "Text", "props": {"text": {"textValue": {"inputValue": "Wallet"}}}}"#);
+        put(&format!("{dir}/id-IconButton_m.yaml"), r#"{"key": "IconButton_m", "type": "IconButton", "props": {"iconButton": {"iconValue": {"inputValue": {"iconDataValue": {"inputValue": {"name": "menu"}}}}}}}"#);
+        put(&format!("{dir}/id-IconButton_s.yaml"), r#"{"key": "IconButton_s", "type": "IconButton", "props": {"iconButton": {"iconValue": {"inputValue": {"iconDataValue": {"inputValue": {"name": "search"}}}}}}}"#);
+        put(&format!("{dir}/id-Row_x.yaml"), r#"{"key": "Row_x", "type": "Row"}"#);
+        put(&format!("{dir}/id-Text_x.yaml"), r#"{"key": "Text_x", "type": "Text", "props": {"text": {"textValue": {"inputValue": "Tabs"}}}}"#);
+        put(&format!("{dir}/id-Column_b.yaml"), r#"{"key": "Column_b", "type": "Column"}"#);
+        put(&format!("{dir}/id-Drawer_d.yaml"), r#"{"key": "Drawer_d", "type": "Drawer", "props": {"drawer": {"elevationValue": {"inputValue": 8}}}}"#);
+        put(&format!("{dir}/id-Column_d.yaml"), r#"{"key": "Column_d", "type": "Column"}"#);
+        put(&format!("{dir}/id-Text_d.yaml"), r#"{"key": "Text_d", "type": "Text", "props": {"text": {"textValue": {"inputValue": "Profile"}}}}"#);
+        put(&format!("{dir}/id-EndDrawer_e.yaml"), r#"{"key": "EndDrawer_e", "type": "EndDrawer"}"#);
+        put(&format!("{dir}/id-Container_e.yaml"), r#"{"key": "Container_e", "type": "Container"}"#);
+        // Actions: the leading button opens… a page, the action button and the drawer's text navigate, the page has a
+        // shortcut (Meta + Shift + G) going back.
+        let navigate = |trigger: &str, to: &str| format!(r#"{{"rootAction": {{"key": "r1", "action": {{"key": "a1", "navigate": {{"isNavigateBack": false, "pageNodeKeyRef": {{"key": "{to}"}}}}}}}}, "trigger": {trigger}}}"#);
+        put(&format!("{dir}/id-IconButton_m/trigger_actions/id-ON_TAP.yaml"), &navigate(r#"{"triggerType": "ON_TAP"}"#, "Scaffold_b"));
+        put(&format!("{dir}/id-IconButton_s/trigger_actions/id-ON_TAP.yaml"), &navigate(r#"{"triggerType": "ON_TAP"}"#, "Scaffold_b"));
+        put(&format!("{dir}/id-Text_d/trigger_actions/id-ON_TAP.yaml"), &navigate(r#"{"triggerType": "ON_TAP"}"#, "Scaffold_b"));
+        put(&format!("{dir}/id-Text_t/trigger_actions/id-ON_TAP.yaml"), &navigate(r#"{"triggerType": "ON_TAP"}"#, "Scaffold_b"));
+        put(&format!("{dir}/id-Scaffold_a/trigger_actions/id-0.yaml"), &navigate(r#"{"triggerType": "ON_SHORTCUT_PRESS", "shortcutInfo": {"keyboardKeys": ["8589935094", "8589935090", "103"]}}"#, "Scaffold_b"));
+        let (project, report) = marketplace_project(&files).unwrap();
+        assert_eq!((report.actions, report.actions_skipped), (5, 0), "{:?}", report.action_notes);
+        let page = project.pages.iter().find(|p| p.name == "Home").unwrap();
+        let bar = page.app_bar.as_ref().unwrap();
+        let tapped = |n: &Node| n.flows.iter().any(|f| f.trigger == Trigger::OnTap && !f.actions.is_empty());
+        let title = bar.title_widget.as_deref().unwrap();
+        assert_eq!((title.kind, title.children.len(), bar.title.as_str()), (Kind::Row, 2, "Wallet"), "a Row title stays a Row, its text mirrored");
+        assert!(tapped(&title.children[1]));
+        let leading = bar.leading.as_deref().unwrap();
+        assert_eq!((leading.kind, leading.props.icon().as_str()), (Kind::IconButton, "menu"));
+        assert!(tapped(leading));
+        assert_eq!(bar.actions.len(), 1);
+        assert!(tapped(&bar.actions[0]));
+        assert_eq!((bar.bottom.as_ref().map(|b| b.kind), bar.options.bottom_height), (Some(Kind::Row), Some(40.0)));
+        let drawer = page.drawer_options.child.as_ref().unwrap();
+        assert_eq!((page.drawer, drawer.kind, page.drawer_options.elevation), (true, Kind::Column, 8.0));
+        assert!(tapped(&drawer.children[0]));
+        assert_eq!(page.end_drawer_options.child.as_ref().map(|c| c.kind), Some(Kind::Container));
+        // Every slot's widget is found as the body's are.
+        for slot in page.slots() { assert!(crate::app::find_node(&project, slot.id).is_some()); }
+        // The page's shortcut on its body's root, its keys with it.
+        let shortcut = page.root.flows.iter().find(|f| f.trigger == Trigger::OnShortcut(1)).unwrap();
+        assert_eq!(shortcut.actions.len(), 1);
+        assert_eq!(crate::shortcuts::keys(&page.root, 1), vec![8589935094, 8589935090, 103]);
+        // The page's code: its bar's slots, its drawers' content, its shortcut.
+        let code = crate::codegen::page_file(&project, page).text;
+        for part in ["leading: ", "actions: [", "bottom: PreferredSize(", "preferredSize: Size.fromHeight(40.0)", "drawer: Drawer(elevation: 8.0, child: ", "endDrawer: Drawer(", "CallbackShortcuts(", "LogicalKeySet.fromSet({LogicalKeyboardKey(0x2000001f6), LogicalKeyboardKey(0x2000001f2), LogicalKeyboardKey(0x67)})", "Focus(autofocus: true"] {
+            assert!(code.contains(part), "{part} in\n{code}");
+        }
+        assert!(!code.contains("ListTile(title: Text("), "a drawer with its own content doesn't list the pages: {code}");
+        // Saved and read back (the project's file, the YAML archive) with its slots and its shortcut.
+        let json = crate::model::project_to_json(&project);
+        let back = crate::model::project_from_json(&json).unwrap();
+        let again = back.pages.iter().find(|p| p.name == "Home").unwrap();
+        assert_eq!(again.app_bar, page.app_bar);
+        assert_eq!((&again.drawer_options, &again.end_drawer_options), (&page.drawer_options, &page.end_drawer_options));
+        assert_eq!(crate::shortcuts::keys(&again.root, 1), vec![8589935094, 8589935090, 103]);
+        let archive = crate::project_yaml::files(&project);
+        let read = crate::project_yaml_read::read(&archive.into_iter().collect()).unwrap();
+        let read_page = read.pages.iter().find(|p| p.name == "Home").unwrap();
+        assert_eq!(read_page.app_bar.as_ref().map(|b| (b.leading.is_some(), b.actions.len(), b.bottom.is_some())), Some((true, 1, true)));
+        assert!(read_page.drawer_options.child.is_some());
+        assert!(read_page.root.flows.iter().any(|f| f.trigger == Trigger::OnShortcut(1)));
+        assert_eq!(crate::shortcuts::keys(&read_page.root, 1), vec![8589935094, 8589935090, 103]);
     }
 
     /// The storage bucket's files are one reference whatever their form (its address, a stray backslash, %-escapes).

@@ -367,7 +367,7 @@ mod tests {
             let Ok(entries) = std::fs::read_dir(dir) else { continue };
             for f in entries.flatten().map(|e| e.path()).filter(|f| f.extension().is_some_and(|x| x == "json")) {
                 let Ok(p) = crate::model::project_from_json(&std::fs::read_to_string(&f).unwrap()) else { continue };
-                p.pages.iter().map(|pg| &pg.root).chain(p.components.iter().map(|c| &c.root)).for_each(|r| walk(r, &mut out));
+                p.roots().into_iter().for_each(|r| walk(r, &mut out));
             }
         }
         out

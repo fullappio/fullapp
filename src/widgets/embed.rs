@@ -141,7 +141,7 @@ fn ad_rules(p: &Project, n: &Node) -> Vec<(u8, String)> {
 /// Whether a page or component of the project has an AdBanner (google_mobile_ads, FlutterFlowAdBanner, the app keys).
 pub fn uses_ad_banner(project: &Project) -> bool {
     fn walk(n: &Node) -> bool { n.kind == Kind::AdBanner || n.children.iter().any(walk) }
-    project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)).any(walk)
+    project.roots().into_iter().any(walk)
 }
 
 /// main.dart's start of the Mobile Ads SDK when the project has an AdBanner: `adMobInitialize(…)` with the

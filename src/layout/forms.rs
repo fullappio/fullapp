@@ -10,7 +10,8 @@ use super::prim::forms::{DecoratorSpec, ListTileSpec};
 use super::prim::{LeafRule, ParagraphBox, Prim, TextOverflow, TextWidthBasis};
 use super::style::{dart_span, Inherited};
 use super::text::{ParagraphSpec, Span, TextAlign};
-use super::tree::{Border, BorderSide, BoxId, Decoration, DecorationPosition, Paint};
+use super::geom::Alignment;
+use super::tree::{Border, BorderSide, BoxId, Decoration, DecorationPosition, Paint, Transform};
 use crate::model::Node;
 use std::rc::Rc;
 
@@ -360,6 +361,7 @@ pub fn input_decorator(cx: &mut BuildCx, f: Field) -> BoxId {
         FieldBorder::Underline(s) => (Some(Border { bottom: s, ..Border::default() }), None),
         FieldBorder::Outline(s, r, _) => (Some(Border::all(s.width, s.color)), Some([r; 4])),
     };
+    let border_weight = match f.border { FieldBorder::None => 0.0, FieldBorder::Underline(s) | FieldBorder::Outline(s, _, _) => s.width };
     let decoration = Decoration { color: if f.filled { f.fill } else { None }, border, border_radius: radius, ..Decoration::default() };
     let container = compose::leaf(&mut cx.tree, LeafRule::Smallest);
     {
@@ -367,14 +369,14 @@ pub fn input_decorator(cx: &mut BuildCx, f: Field) -> BoxId {
         b.paint = Paint::Decoration(decoration, DecorationPosition::Background);
         b.origin.flutter = "_BorderContainer";
     }
-    // The label, inline (not floating: the field is empty and not focused in the canvas); the hint while empty.
-    // A floating label (the field has text) keeps its layout but isn't drawn yet (it would be scaled to 0.75 over
-    // the border).
-    let label = f.label.map(|mut s| {
-        if !f.is_empty {
-            s.color = Some(0);
-        }
-        text(cx, s, TextAlign::Start, Some(1), true, TextOverflow::Ellipsis)
+    // The label floats (scaled to 0.75, over the border's top for an outline, `_RenderDecoration.paint`) once the field
+    // has text, and while it shows a hint too: FlutterFlow writes such a field with `FloatingLabelBehavior.always`
+    // (crate::widgets::text_field), its captures show the label above the hint (FinWallet's loginPage, Blurred Shapes
+    // Login). Otherwise it is inline, in the input's place, and the hint hidden under it (`_hasInlineLabel`).
+    let floats = !f.is_empty || (f.label.is_some() && f.hint.is_some());
+    let label = f.label.map(|s| {
+        let t = text(cx, s, TextAlign::Start, Some(1), true, TextOverflow::Ellipsis);
+        if floats { compose::transform(&mut cx.tree, Transform::scale(0.75, 0.75, Alignment::TOP_LEFT), Some(t)) } else { t }
     });
     let hint = f.hint.filter(|_| f.is_empty).map(|s| text(cx, s, TextAlign::Start, None, true, TextOverflow::Clip));
     // `_HelperError._buildError`: `Text(errorText, style: errorStyle, overflow: ellipsis)`.
@@ -389,7 +391,8 @@ pub fn input_decorator(cx: &mut BuildCx, f: Field) -> BoxId {
         is_empty: f.is_empty,
         maintain_hint_size: true,
         density_dy: f.density_dy,
-        floating_label_progress: if f.is_empty { 0.0 } else { 1.0 },
+        floating_label_progress: if floats { 1.0 } else { 0.0 },
+        border_weight,
         align_label_with_hint: false,
         expands: false,
         input: f.input.is_some(),

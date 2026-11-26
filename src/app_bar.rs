@@ -594,6 +594,11 @@ pub struct Parts<'a> {
     pub leading_lines: &'a str,
     pub has_back: bool,
     pub settings_toolbar: Option<f32>,
+    /// The Leading widget's code (`AppBar::leading`), the Actions' (`AppBar::actions`) and the Bottom's
+    /// (`AppBar::bottom`).
+    pub leading: Option<&'a str>,
+    pub actions: &'a [String],
+    pub bottom: Option<&'a str>,
 }
 
 /// The bar as the Scaffold's `appBar:` lines, or, collapsible, as the SliverAppBar of the body's NestedScrollView
@@ -612,10 +617,11 @@ pub fn scaffold_code(project: &Project, page: &Page, ab: &AppBar, parts: &Parts)
     args.push(format!("backgroundColor: {}", bound(FILL).unwrap_or_else(|| color(&ab.fill))));
     args.push(format!("automaticallyImplyLeading: {}", bound(BACK_BUTTON).unwrap_or_else(|| parts.has_back.to_string())));
     let mut lines: Vec<String> = args.iter().map(|a| format!("{a},\n")).collect();
+    if let Some(code) = parts.leading { lines.push(format!("leading: {code},\n")); }
     for line in parts.leading_lines.lines() { lines.push(format!("{},\n", line.trim_start().trim_end_matches(','))); }
     let mut rest = vec![];
     if !o.flexible_space { rest.push(format!("title: {}", parts.title)); }
-    rest.push("actions: []".into());
+    rest.push(format!("actions: [{}]", parts.actions.iter().map(|a| format!("\n  {},", a.replace('\n', "\n  "))).collect::<String>() + if parts.actions.is_empty() { "" } else { "\n" }));
     let centred = bound(CENTER_TITLE).unwrap_or_else(|| ab.center_title.to_string());
     if o.flexible_space || o.background.is_some() {
         let mut space = vec![];
@@ -639,7 +645,9 @@ pub fn scaffold_code(project: &Project, page: &Page, ab: &AppBar, parts: &Parts)
     let toolbar = height(ab, "toolbar").map(|h| match h { Height::Px(v) => format!("{v:.1}"), h => h.dart() })
         .or_else(|| parts.settings_toolbar.map(|h| format!("{h:.1}")));
     if let Some(h) = toolbar { rest.push(format!("toolbarHeight: {h}")); }
-    if let Some(h) = height(ab, "bottom") {
+    if let (Some(h), Some(child)) = (height(ab, "bottom").or(Some(Height::Px(BOTTOM_HEIGHT))), parts.bottom) {
+        rest.push(format!("bottom: PreferredSize(\n  preferredSize: Size.fromHeight({}),\n  child: {},\n)", h.dart(), child.replace('\n', "\n  ")));
+    } else if let Some(h) = height(ab, "bottom") {
         let constant = matches!(h, Height::Px(_));
         rest.push(format!("bottom: {}PreferredSize(\n  preferredSize: Size.fromHeight({}),\n  child: {}SizedBox(),\n)",
             if constant { "const " } else { "" }, h.dart(), if constant { "" } else { "const " }));

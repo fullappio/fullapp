@@ -444,7 +444,7 @@ pub fn project_meta_line(updated: u64) -> String {
 
 /// Find a widget anywhere in the project (pages, then components).
 pub fn find_node(p: &Project, id: u64) -> Option<&Node> {
-    p.pages.iter().find_map(|pg| pg.root.find(id)).or_else(|| p.components.iter().find_map(|c| c.root.find(id)))
+    p.pages.iter().find_map(|pg| pg.find_any(id)).or_else(|| p.components.iter().find_map(|c| c.root.find(id)))
 }
 
 /// What opening a project does to it before it is shown (`FlowApp::open_project`): older shapes brought up to date.
@@ -1016,21 +1016,14 @@ impl FlowApp {
 
     /// A widget of what is being edited: under its root, or the page's app bar title (crate::app_bar_title).
     pub fn find_widget(&self, id: u64) -> Option<&Node> {
-        self.root()?.find(id).or_else(|| self.page().and_then(|p| crate::app_bar_title::find(p, id)))
-            .or_else(|| self.page().and_then(|p| crate::app_bar::find_background(p, id)))
-            .or_else(|| self.page().and_then(|p| crate::page_elements::find(p, id)))
+        // The page's other widgets: its AppBar's title, Leading, Actions, background and Bottom, its FAB's Icon, its
+        // drawers' content (`Page::slots`).
+        self.root()?.find(id).or_else(|| self.page().and_then(|p| p.find_in_slots(id)).map(|(_, n)| n))
     }
 
     pub fn find_widget_mut(&mut self, id: u64) -> Option<&mut Node> {
         if self.root()?.find(id).is_some() { return self.root_mut()?.find_mut(id); }
-        if self.page().is_some_and(|p| crate::app_bar::find_background(p, id).is_some()) {
-            return crate::app_bar::find_background_mut(self.page_mut()?, id);
-        }
-        // The FAB's Icon (crate::page_elements).
-        if self.page().is_some_and(|p| crate::page_elements::find(p, id).is_some()) {
-            return crate::page_elements::find_mut(self.page_mut()?, id);
-        }
-        crate::app_bar_title::find_mut(self.page_mut()?, id)
+        self.page_mut()?.find_in_slots_mut(id)
     }
 
     /// Whether the widget selected is the page's app bar title (crate::app_bar_title).
@@ -1167,6 +1160,12 @@ impl FlowApp {
         let is_root = self.root().map(|r| r.id == id).unwrap_or(false);
         if is_root {
             self.toast("The page's top widget can't be deleted");
+            return;
+        }
+        // A widget of the page's slots (its AppBar's Leading, Actions, title, Bottom, a drawer's content: `Page::slots`).
+        if self.root().is_some_and(|r| r.find(id).is_none()) {
+            if let Some(page) = self.page_mut() { page.remove_from_slots(id); }
+            self.selected = None;
             return;
         }
         let parent = self.root().and_then(|r| r.parent_of(id));

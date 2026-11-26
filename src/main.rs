@@ -2,6 +2,7 @@
 //! Run with `--screenshot <file.png>` to draw about 120 frames, save the window and quit.
 
 mod brand;
+mod shortcuts;
 mod common_props;
 mod status_rules;
 mod code_expr;

@@ -114,7 +114,7 @@ fn widget_weight() {
     println!("| projet | widgets | mémoire par widget | fichier par widget |");
     println!("|---|---|---|---|");
     for (name, p) in projects() {
-        let roots: Vec<&Node> = p.pages.iter().map(|pg| &pg.root).chain(p.components.iter().map(|c| &c.root)).collect();
+        let roots: Vec<&Node> = p.roots().into_iter().collect();
         let count: usize = roots.iter().map(|r| widgets(r)).sum();
         let before = counting::allocated();
         let copy: Vec<Node> = roots.iter().map(|r| (*r).clone()).collect();
@@ -163,7 +163,7 @@ fn props_inventory() {
             diff(&serde_json::to_value(&n.props).unwrap(), &default, "", &mut s);
             seen.entry(n.kind).or_default().extend(s);
         };
-        for root in p.pages.iter().map(|pg| &pg.root).chain(p.components.iter().map(|c| &c.root)) {
+        for root in p.roots().into_iter() {
             fn each(n: &Node, f: &mut impl FnMut(&Node)) { f(n); n.children.iter().for_each(|c| each(c, f)); }
             each(root, &mut walk);
         }

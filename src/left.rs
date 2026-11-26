@@ -1677,10 +1677,20 @@ fn tree_rows<'a>(app: &FlowApp, ctx: &egui::Context, root: &'a Node, page: Optio
     if query.is_empty() && ctx.data_mut(|d| d.get_temp::<bool>(tree_folded_id(app)).unwrap_or(false)) { return rows; }
     let element = |label: &str| query.is_empty() || label.to_lowercase().contains(query);
     let bar = |rows: &mut Vec<(usize, TreeRow<'a>)>| if let Some(bar) = page.and_then(|p| p.app_bar.as_ref()) {
-        let title = crate::app_bar_title::has_title(bar) && element("Text");
-        if element("AppBar") || title { rows.push((1, TreeRow::Element("AppBar"))); }
+        // A title that isn't a Text (a Row with a logo) is listed as the widgets it is.
+        let other_title = bar.title_widget.as_deref().filter(|t| t.kind != Kind::Text);
+        let title = other_title.is_none() && crate::app_bar_title::has_title(bar) && element("Text");
+        let slot_widgets: Vec<&'a Node> = bar.leading.as_deref().into_iter().chain(other_title).chain(bar.actions.iter()).chain(bar.bottom.as_deref()).collect();
+        let found = slot_widgets.iter().any(|n| !query.is_empty() && tree_matches(n, query));
+        if element("AppBar") || title || found { rows.push((1, TreeRow::Element("AppBar"))); }
         let folded = ctx.data_mut(|d| d.get_temp::<bool>(egui::Id::new(("tree_app_bar_folded", page.map(|p| p.id))))).unwrap_or(false);
-        if title && !(folded && query.is_empty()) { rows.push((2, TreeRow::Element("Text"))); }
+        // Its Leading, its title, its Actions and its Bottom, in the bar's order (`AppBar::leading`, `actions`, `bottom`).
+        let open = !(folded && query.is_empty());
+        if let Some(leading) = bar.leading.as_deref().filter(|_| open) { widgets(app, ctx, leading, 2, query, None, rows); }
+        if title && open { rows.push((2, TreeRow::Element("Text"))); }
+        if let Some(t) = other_title.filter(|_| open) { widgets(app, ctx, t, 2, query, None, rows); }
+        if open { for a in &bar.actions { widgets(app, ctx, a, 2, query, None, rows); } }
+        if let Some(bottom) = bar.bottom.as_deref().filter(|_| open) { widgets(app, ctx, bottom, 2, query, None, rows); }
         // Background Properties › Add Background Widget: « AppBar Background » and its Image (crate::app_bar).
         if let Some(background) = bar.options.background.as_deref().filter(|_| !(folded && query.is_empty())) {
             widgets(app, ctx, background, 2, query, None, rows);
@@ -1722,6 +1732,13 @@ fn tree_rows<'a>(app: &FlowApp, ctx: &egui::Context, root: &'a Node, page: Optio
             if on && (element(crate::page_elements::label(label)) || icon) { rows.push((1, TreeRow::Element(label))); }
             let folded = ctx.data_mut(|d| d.get_temp::<bool>(egui::Id::new(("tree_fab_folded", page.id)))).unwrap_or(false);
             if on && icon && !(folded && query.is_empty()) { rows.push((2, TreeRow::Element("FabIcon"))); }
+            // A drawer's content (`DrawerOptions::child`) under its row.
+            let content = match label { "Drawer" if page.drawer => page.drawer_options.child.as_ref(), "End Drawer" if page.end_drawer => page.end_drawer_options.child.as_ref(), _ => None };
+            if let Some(child) = content {
+                let folded = ctx.data_mut(|d| d.get_temp::<bool>(drawer_fold_id(page.id, label))).unwrap_or(false);
+                if !query.is_empty() && !element(crate::page_elements::label(label)) && tree_matches(child, query) { rows.push((1, TreeRow::Element(label))); }
+                if !(folded && query.is_empty()) { widgets(app, ctx, child, 2, query, None, &mut rows); }
+            }
         }
     }
     rows
@@ -1809,7 +1826,7 @@ fn tree_element_row(app: &mut FlowApp, ui: &mut Ui, page: &Page, label: &'static
     let shown = match page.app_bar.as_ref().filter(|_| label == "AppBar") { Some(bar) => crate::app_bar::name(bar), None => label };
     let painter = tree_row_paint(ui, rect, depth, lines, icon, shown, if found { ROW_SELECTED_TEXT } else { ROW_TEXT }, found, selected, response.hovered(), false);
     // The AppBar folds over its title.
-    let titled = label == "AppBar" && page.app_bar.as_ref().is_some_and(|b| crate::app_bar_title::has_title(b) || b.options.background.is_some());
+    let titled = label == "AppBar" && page.app_bar.as_ref().is_some_and(|b| crate::app_bar_title::has_title(b) || b.options.background.is_some() || b.leading.is_some() || !b.actions.is_empty() || b.bottom.is_some());
     let folded_id = egui::Id::new(("tree_app_bar_folded", Some(page.id)));
     let folded = ui.ctx().data_mut(|d| d.get_temp::<bool>(folded_id).unwrap_or(false));
     let chevron = egui::pos2(rect.right() - 2.0, rect.center().y);
@@ -1843,10 +1860,11 @@ fn tree_page_element_row(app: &mut FlowApp, ui: &mut Ui, page: &Page, label: &'s
     let found = !query.is_empty() && shown.to_lowercase().contains(query);
     let painter = tree_row_paint(ui, rect, depth, lines, glyph, shown, if found { ROW_SELECTED_TEXT } else { ROW_TEXT }, found, selected, response.hovered(), false);
     let fab = label == "FloatingActionButton";
-    let folded_id = egui::Id::new(("tree_fab_folded", page.id));
+    let folded_id = if fab { egui::Id::new(("tree_fab_folded", page.id)) } else { drawer_fold_id(page.id, label) };
     let folded = ui.ctx().data_mut(|d| d.get_temp::<bool>(folded_id).unwrap_or(false));
     let chevron = egui::pos2(rect.right() - 2.0, rect.center().y);
-    let has_child = fab && icon_node.is_some();
+    let drawer_child = match label { "Drawer" => page.drawer_options.child.as_ref(), "End Drawer" => page.end_drawer_options.child.as_ref(), _ => None };
+    let has_child = (fab && icon_node.is_some()) || drawer_child.is_some();
     if has_child { paint_chevron(&painter, chevron, !folded); }
     if label != "FabIcon" {
         // « Add a child to this widget »: the drawers take one; the FAB holds its Icon already.
@@ -1869,6 +1887,9 @@ fn tree_page_element_row(app: &mut FlowApp, ui: &mut Ui, page: &Page, label: &'s
         }
     }
 }
+
+/// The fold of a drawer's row over its content.
+fn drawer_fold_id(page: u64, label: &str) -> egui::Id { egui::Id::new(("tree_drawer_folded", page, label.to_string())) }
 
 fn in_selection_group(ui: &Ui, id: u64) -> bool {
     ui.ctx().data(|d| d.get_temp::<std::sync::Arc<std::collections::HashSet<u64>>>(egui::Id::new("tree_selection_group"))).is_some_and(|g| g.contains(&id))

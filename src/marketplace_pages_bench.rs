@@ -70,11 +70,8 @@ fn local(path: &str) -> bool {
 
 fn nodes(project: &Project) -> Vec<&Node> {
     let mut out = vec![];
-    for page in &project.pages {
-        page.root.walk(&mut |n| out.push(n as *const Node));
-        if let Some(t) = page.app_bar.as_ref().and_then(|b| b.title_widget.as_deref()) { out.push(t as *const Node); }
-    }
-    for c in &project.components { c.root.walk(&mut |n| out.push(n as *const Node)); }
+    // The pages' bodies and slots (AppBar, FAB, drawers: `Page::slots`), the components.
+    for root in project.roots() { root.walk(&mut |n| out.push(n as *const Node)); }
     // SAFETY: the pointers are into `project`, borrowed for the result's lifetime and not changed meanwhile.
     out.into_iter().map(|n| unsafe { &*n }).collect()
 }

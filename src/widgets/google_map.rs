@@ -248,7 +248,7 @@ pub fn map_markers(p: &WidgetProps) -> Vec<(f64, f64)> {
 pub(crate) fn document_source(project: &Project, b: &crate::bindings::Binding) -> Result<(bool, String), String> {
     use crate::bindings::Source;
     use crate::inspector::QueryKind;
-    let node = |id: Option<u64>| id.and_then(|id| project.pages.iter().find_map(|p| p.root.find(id)).or_else(|| project.components.iter().find_map(|c| c.root.find(id))));
+    let node = |id: Option<u64>| id.and_then(|id| crate::app::find_node(project, id));
     match b.source {
         Source::BackendQuery => {
             let query = node(b.page).and_then(|n| n.inspector.backend.as_ref()).ok_or("its Backend Query no longer exists")?;

@@ -92,6 +92,23 @@ fn flag(v: &Value, path: &str) -> Option<bool> {
 
 fn ident(name: &str) -> String { crate::actions::ident(name) }
 
+/// One of FlutterFlow's own constants (`baseVariable.constants.value`: TRUE, FALSE, EMPTY_STRING, NULL, INFINITY, the
+/// breakpoints of its responsive values) as Dart and as a value typed in a field.
+fn builtin_constant(var: &Value) -> Option<(&'static str, &'static str)> {
+    if text_of(var, "source").as_deref() != Some("CONSTANTS") { return None; }
+    Some(match text_of(var, "baseVariable.constants.value")?.as_str() {
+        "TRUE" => ("true", "true"),
+        "FALSE" => ("false", "false"),
+        "EMPTY_STRING" => ("''", ""),
+        "NULL" => ("null", ""),
+        "INFINITY" => ("double.infinity", "Infinity"),
+        "BREAKPOINT_SMALL" => ("479.0", "479"),
+        "BREAKPOINT_MEDIUM" => ("767.0", "767"),
+        "BREAKPOINT_LARGE" => ("991.0", "991"),
+        _ => return None,
+    })
+}
+
 fn quote(s: &str) -> String { crate::codegen::state_literal(VarType::String, s) }
 
 /// Whose actions a chain is: a page's, a component's, or an action block's (its parameters are its inputs).
@@ -108,6 +125,8 @@ enum Slot {
     PageDispose,
     Flow(Trigger),
     Callback(String),
+    /// « On Shortcut Press » with its keys (`shortcutInfo.keyboardKeys`, crate::shortcuts).
+    Shortcut(Vec<u64>),
 }
 
 fn slot(chain: &Value) -> Option<Slot> {
@@ -147,6 +166,8 @@ fn slot(chain: &Value) -> Option<Slot> {
         "ON_PAN_UPDATE" => Slot::Flow(Trigger::OnPanUpdate),
         "ON_HORIZONTAL_DRAG_START" => Slot::Flow(Trigger::OnHorizontalDragStart),
         "ON_DATA_CHANGE" => Slot::Flow(Trigger::OnDataChange),
+        "ON_SHORTCUT_PRESS" => Slot::Shortcut(chain.pointer("/trigger/shortcutInfo/keyboardKeys").and_then(Value::as_array)
+            .map(|keys| keys.iter().filter_map(|k| k.as_str().and_then(|s| s.parse().ok()).or_else(|| k.as_u64())).collect()).unwrap_or_default()),
         // A Tab Bar's « On Tab Change » and a map's « On Marker Tap »: their own change and tap (`widgets::tab_bar`,
         // `widgets::google_map`).
         "ON_TAB_CHANGE" => Slot::Flow(Trigger::OnChanged),
@@ -227,7 +248,8 @@ pub fn import(project: &mut Project, files: &BTreeMap<String, String>, keys: &Ke
         (targets, blocks, conditions, std::mem::take(&mut reader.outcome))
     };
     // The conditions kept as the archive had them: values set from a variable source.
-    let roots = project.pages.iter_mut().map(|p| &mut p.root).chain(project.components.iter_mut().map(|c| &mut c.root));
+    let roots = project.pages.iter_mut().flat_map(|p| p.trees_mut())
+        .chain(project.components.iter_mut().map(|c| &mut c.root));
     for root in roots {
         root.walk_mut(&mut |n| {
             let keys: Vec<String> = n.props.spec.keys().filter(|k| k.as_str() == RAW_VISIBLE || k.starts_with(RAW_CONDITION)).cloned().collect();
@@ -266,6 +288,12 @@ pub fn import(project: &mut Project, files: &BTreeMap<String, String>, keys: &Ke
                         } else {
                             n.props.custom_args_mut().insert(name, trigger.label().to_string());
                         }
+                        trigger
+                    }
+                    // Each shortcut a trigger of its own, its keys with it.
+                    Slot::Shortcut(keys) => {
+                        let trigger = Trigger::OnShortcut(crate::shortcuts::next(n));
+                        if let Trigger::OnShortcut(i) = trigger { crate::shortcuts::set_keys(n, i, &keys); }
                         trigger
                     }
                     Slot::PageLoad | Slot::PageDispose => continue,
@@ -319,7 +347,7 @@ fn declare_updated_state(project: &mut Project, outcome: &mut Outcome) {
         let page = &project.pages[i];
         wanted(&page.on_load, &["update_app_state", "update_page_state"], &mut found);
         wanted(&page.on_dispose, &["update_app_state", "update_page_state"], &mut found);
-        page.root.walk(&mut |n| for f in &n.flows { wanted(&f.actions, &["update_app_state", "update_page_state"], &mut found) });
+        page.walk_all(&mut |n| for f in &n.flows { wanted(&f.actions, &["update_app_state", "update_page_state"], &mut found) });
         for (kind, var) in found {
             if kind == "update_app_state" { app.push(var); continue; }
             let page = &mut project.pages[i];
@@ -346,9 +374,8 @@ fn declare_updated_state(project: &mut Project, outcome: &mut Outcome) {
 
 /// A widget anywhere in the project, to change it.
 fn node_mut(project: &mut Project, id: u64) -> Option<&mut Node> {
-    let pages = project.pages.iter_mut().map(|p| &mut p.root);
-    let components = project.components.iter_mut().map(|c| &mut c.root);
-    pages.chain(components).find_map(|root| root.find_mut(id))
+    if let Some(page) = project.pages.iter().position(|p| p.find_any(id).is_some()) { return project.pages[page].find_any_mut(id); }
+    project.components.iter_mut().find_map(|c| c.root.find_mut(id))
 }
 
 impl<'a> Reader<'a> {
@@ -454,7 +481,8 @@ impl<'a> Reader<'a> {
     /// Boolean value set from a variable source, by its widget and key.
     fn conditions(&mut self) -> HashMap<(u64, String), Binding> {
         let mut raw = vec![];
-        let roots = self.project.pages.iter().map(|p| (Owner::Page(p.id), &p.root)).chain(self.project.components.iter().map(|c| (Owner::Component(c.id), &c.root)));
+        let roots = self.project.pages.iter().flat_map(|p| std::iter::once(&p.root).chain(p.slots()).map(|r| (Owner::Page(p.id), r)).collect::<Vec<_>>())
+            .chain(self.project.components.iter().map(|c| (Owner::Component(c.id), &c.root)));
         for (owner, root) in roots {
             root.walk(&mut |n| for (k, v) in &n.props.spec {
                 if k == RAW_VISIBLE || k.starts_with(RAW_CONDITION) { raw.push((owner, n.id, k.clone(), v.clone())); }
@@ -583,6 +611,7 @@ impl<'a> Reader<'a> {
                 Slot::PageDispose => "On Dispose".into(),
                 Slot::Flow(t) => t.label().to_string(),
                 Slot::Callback(name) => format!("Callback ({name})"),
+                Slot::Shortcut(keys) => format!("On Shortcut Press ({})", crate::shortcuts::describe(keys)),
             };
             let target = match (slot, owner) {
                 (Slot::PageLoad, Owner::Page(id)) if widget == owner_key => Target::PageLoad(id),
@@ -590,7 +619,12 @@ impl<'a> Reader<'a> {
                 // A component's On Initialization and On Dispose are its root's.
                 (Slot::PageLoad, Owner::Component(id)) if widget == owner_key => Target::ComponentInit(id),
                 (Slot::PageDispose, Owner::Component(id)) if widget == owner_key => Target::ComponentDispose(id),
-                (slot @ (Slot::Flow(_) | Slot::Callback(_)), _) => match self.keys.widgets.get(&widget).filter(|id| crate::app::find_node(self.project, **id).is_some()) {
+                // A page's shortcut: on its body's root, around which its code goes.
+                (slot @ Slot::Shortcut(_), Owner::Page(id)) if widget == owner_key => match self.project.page(id) {
+                    Some(page) => Target::Widget(page.root.id, slot),
+                    None => { self.left_out_chain(&chain, &folder, "its page isn't in the imported project"); continue }
+                },
+                (slot @ (Slot::Flow(_) | Slot::Callback(_) | Slot::Shortcut(_)), _) => match self.keys.widgets.get(&widget).filter(|id| crate::app::find_node(self.project, **id).is_some()) {
                     Some(id) => Target::Widget(*id, slot),
                     None => { self.left_out_chain(&chain, &folder, &format!("widget {widget} isn't in the imported tree")); continue }
                 },
@@ -1192,7 +1226,10 @@ impl<'a> Reader<'a> {
             let name = self.struct_fields.get(&key).cloned().or_else(|| text_of(&f, "fieldIdentifier.name"))?;
             let field = format!("s.{}", crate::codegen::camel(&name));
             let mut operand = |this: &mut Self, x: &Value| this.dart(x, owner, args, &mut vec![]);
-            let statement = if let Some(x) = f.get("setValue") { format!("{field} = {};", operand(self, x)?) }
+            // A value left empty in FlutterFlow's panel sets the field to nothing.
+            let empty = |x: &Value| x.as_object().is_some_and(|o| o.is_empty());
+            let statement = if let Some(x) = f.get("setValue").filter(|x| empty(x)) { let _ = x; format!("{field} = null;") }
+                else if let Some(x) = f.get("setValue") { format!("{field} = {};", operand(self, x)?) }
                 else if f.get("clearValue").is_some() { format!("{field} = null;") }
                 else if let Some(x) = f.get("increment") { format!("{field} = ({field} ?? 0) + {};", operand(self, x)?) }
                 else if let Some(x) = f.get("decrement") { format!("{field} = ({field} ?? 0) - {};", operand(self, x)?) }
@@ -1303,6 +1340,8 @@ impl<'a> Reader<'a> {
             // A bare literal (`volume: 1`) or nothing.
             return match v { Value::String(s) => s.clone(), Value::Number(n) => n.to_string(), Value::Bool(b) => b.to_string(), _ => String::new() };
         }
+        // FlutterFlow's own constants (True, False, Empty String…): their value.
+        if let Some((_, typed)) = builtin_constant(var).filter(|_| var.get("operations").is_none_or(|o| o.as_array().is_some_and(|a| a.is_empty()))) { return typed.to_string(); }
         match self.bound(v, owner, ty) {
             Some(b) => bound_value(&b),
             None => {
@@ -1423,6 +1462,8 @@ impl<'a> Reader<'a> {
         let var = v.get("variable").unwrap_or(v);
         let mut ops = var.get("operations").and_then(Value::as_array).cloned().unwrap_or_default();
         let source = text_of(var, "source")?;
+        // FlutterFlow's own constants (True, False, Empty String, Null, Infinity, the breakpoints).
+        if let Some((dart, _)) = builtin_constant(var).filter(|_| ops.is_empty()) { return Some(dart.to_string()); }
         // A text in the app's languages comes as INTERNATIONALIZATION with its function call.
         let source = if var.get("functionCall").is_some() { "FUNCTION_CALL".to_string() } else { source };
         let mut code = match source.as_str() {

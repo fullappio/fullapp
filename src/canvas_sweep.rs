@@ -39,7 +39,7 @@ pub(crate) fn placed(ctx: &egui::Context) -> Vec<crate::render::Placed> {
 pub(crate) fn tree_problems(app: &FlowApp) -> Vec<String> {
     let mut problems = vec![];
     let mut ids = std::collections::HashSet::new();
-    let roots: Vec<&Node> = app.project.pages.iter().map(|p| &p.root).chain(app.project.components.iter().map(|c| &c.root)).collect();
+    let roots: Vec<&Node> = app.project.roots().into_iter().collect();
     for root in &roots {
         root.walk(&mut |n| {
             if !ids.insert(n.id) { problems.push(format!("identifiant {} en double ({:?})", n.id, n.kind)); }

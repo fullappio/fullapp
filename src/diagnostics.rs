@@ -265,7 +265,7 @@ fn variable_name_errors(p: &Project) -> Vec<Diagnostic> {
 /// which doesn't compile, and the canvas drew nothing.
 fn unknown_icon_errors(p: &Project) -> Vec<Diagnostic> {
     let mut v = vec![];
-    let owners = p.pages.iter().map(|pg| (pg.id, &pg.root)).chain(p.components.iter().map(|c| (c.id, &c.root)));
+    let owners = p.owned_roots().into_iter();
     for (owner, root) in owners {
         root.walk(&mut |n| {
             if !crate::icon_picker::known(n.props.icon()) {
@@ -315,7 +315,7 @@ fn theme_reference_errors(p: &Project) -> Vec<Diagnostic> {
     };
     let message = |color: bool, name: &str| format!("the theme {} « {name} » doesn't exist: choose it again", if color { "color" } else { "text style" });
     let mut v = vec![];
-    let owners = p.pages.iter().map(|pg| (pg.id, &pg.root)).chain(p.components.iter().map(|c| (c.id, &c.root)));
+    let owners = p.owned_roots().into_iter();
     for (owner, root) in owners {
         root.walk(&mut |n| {
             let missing = unknown(node_theme_names(p, n));
@@ -586,7 +586,7 @@ impl serde::ser::SerializeStructVariant for &mut ThemeNames {
 fn missing_variable_errors(p: &Project) -> Vec<Diagnostic> {
     use crate::bindings::Source;
     let mut v = vec![];
-    let owners = p.pages.iter().map(|pg| (pg.id, &pg.root)).chain(p.components.iter().map(|c| (c.id, &c.root)));
+    let owners = p.owned_roots().into_iter();
     for (owner, root) in owners {
         root.walk(&mut |n| {
             for (key, b) in &n.props.bindings {
@@ -628,7 +628,7 @@ fn code_expression_errors(p: &Project) -> Vec<Diagnostic> {
         found
     };
     let mut v = vec![];
-    let owners = p.pages.iter().map(|pg| (pg.id, &pg.root)).chain(p.components.iter().map(|c| (c.id, &c.root)));
+    let owners = p.owned_roots().into_iter();
     for (owner, root) in owners {
         root.walk(&mut |n| {
             for message in errors(serde_json::to_value(&n.flows).unwrap_or_default()) {

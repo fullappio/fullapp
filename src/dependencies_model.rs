@@ -558,7 +558,7 @@ pub fn with_libraries(project: &Project) -> Cow<'_, Project> {
     p.settings.insert(MERGED.into(), "true".into());
     // Ids after every id of the app: two projects number their pages, components and widgets from the same start.
     let mut next = 1;
-    for (id, root) in p.pages.iter().map(|pg| (pg.id, &pg.root)).chain(p.components.iter().map(|c| (c.id, &c.root))) {
+    for (id, root) in p.owned_roots().into_iter() {
         next = next.max(id + 1);
         root.walk(&mut |n: &Node| next = next.max(n.id + 1));
     }

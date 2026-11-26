@@ -82,7 +82,7 @@ pub fn uses_blur(p: &WidgetProps) -> bool {
 /// Whether any image uses Blur Hash (the export then depends on octo_image and flutter_blurhash).
 pub fn uses_blur_hash(project: &Project) -> bool {
     fn walk(n: &Node) -> bool { (n.kind == Kind::Image && uses_blur(&n.props)) || n.children.iter().any(walk) }
-    project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)).any(walk)
+    project.roots().into_iter().any(walk)
 }
 
 /// Whether any image keeps network pictures in the cache (the export then depends on cached_network_image).
@@ -95,7 +95,7 @@ pub fn uses_cached_images(project: &Project) -> bool {
             || (n.kind == Kind::StaticMap && crate::widget_specs::on(&n.props, n.kind, "cached"))
             || n.children.iter().any(walk)
     }
-    project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)).any(walk)
+    project.roots().into_iter().any(walk)
 }
 
 const PATH: PropSpec = PropSpec { name: "path", label: "Path", ty: PropType::Text, optional: false,
@@ -579,7 +579,7 @@ pub fn uses_svg(project: &Project) -> bool {
     fn walk(n: &Node) -> bool {
         (matches!(n.kind, Kind::Image | Kind::CircleImage) && n.props.spec.get("image_format").is_some_and(|f| f == "SVG")) || n.children.iter().any(walk)
     }
-    project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)).any(walk)
+    project.roots().into_iter().any(walk)
 }
 
 fn image_rules(_: &Project, n: &Node) -> Vec<(u8, String)> {

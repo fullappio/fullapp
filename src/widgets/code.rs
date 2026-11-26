@@ -55,9 +55,8 @@ pub fn uses_text(root: &Node, test: impl Fn(&WidgetProps) -> bool) -> bool {
 
 /// Whether any page or component has a Text with one of these settings.
 pub fn project_uses_text(project: &Project, test: impl Fn(&WidgetProps) -> bool) -> bool {
-    // The app bars' titles are Texts too (crate::app_bar_title).
-    let titles = project.pages.iter().filter_map(|p| p.app_bar.as_ref()?.title_widget.as_deref());
-    project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)).chain(titles).any(|root| uses_text(root, &test))
+    // The app bars' titles are Texts too (crate::app_bar_title): among the pages' slots.
+    project.roots().into_iter().any(|root| uses_text(root, &test))
 }
 
 impl Gen<'_> {
@@ -84,7 +83,7 @@ impl Gen<'_> {
     fn passed_icon(&self, p: &WidgetProps, key: &str, b: &crate::bindings::Binding, name: &str) -> Option<String> {
         if b.source != crate::bindings::Source::ComponentParameter { return None; }
         let mut names: Vec<String> = vec![];
-        let roots = self.project.pages.iter().map(|pg| &pg.root).chain(self.project.components.iter().map(|c| &c.root));
+        let roots = self.project.roots().into_iter();
         for root in roots {
             root.walk(&mut |n| {
                 if n.kind != Kind::ComponentRef || b.page.is_some_and(|c| n.props.component() != c) { return; }

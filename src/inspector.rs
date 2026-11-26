@@ -331,6 +331,8 @@ pub fn triggers(node: &Node) -> Vec<Trigger> {
     };
     // Keep previously saved callbacks reachable after refining availability.
     for flow in &node.flows { if !result.contains(&flow.trigger) { result.push(flow.trigger); } }
+    // « On Shortcut Press » on a widget with gestures: one more than it has (crate::shortcuts).
+    if result.contains(&OnTap) { result.push(OnShortcut(crate::shortcuts::next(node))); }
     result
 }
 
@@ -999,7 +1001,7 @@ pub fn project_errors(project: &Project) -> Vec<String> {
 /// "Column: Select an existing data source.", which didn't say which of a project's Columns.
 pub fn widget_errors(project: &Project) -> Vec<(u64, u64, String)> {
     let mut errors = vec![];
-    let owners = project.pages.iter().map(|pg| (pg.id, &pg.root)).chain(project.components.iter().map(|c| (c.id, &c.root)));
+    let owners = project.owned_roots().into_iter();
     for (owner, root) in owners {
         root.walk(&mut |node| errors.extend(node_errors(project, node).into_iter().map(|e| (owner, node.id, e))));
     }

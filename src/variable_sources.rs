@@ -210,7 +210,7 @@ pub fn root_reads(root: &Node, list: u64, states: &[&str]) -> bool {
 
 /// Whether the page or component holding the list binds one of these values.
 pub fn list_reads(project: &Project, list: u64, states: &[&str]) -> bool {
-    project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root))
+    project.roots().into_iter()
         .find(|root| root.find(list).is_some())
         .is_some_and(|root| root_reads(root, list, states))
 }
@@ -994,7 +994,7 @@ pub fn validate(b: &Binding) -> Option<String> {
 }
 
 fn node(project: &Project, id: u64) -> Option<&Node> {
-    project.pages.iter().find_map(|p| p.root.find(id)).or_else(|| project.components.iter().find_map(|p| p.root.find(id)))
+    crate::app::find_node(project, id)
 }
 fn input_value(input: &Input, p: Option<&Project>, rt: &Runtime, viewport: Vec2, dark: bool) -> Option<String> {
     if let Some(b) = &input.variable { evaluate(b, p, rt, viewport, dark) } else { Some(rt.resolve(&input.value)) }
@@ -1847,7 +1847,7 @@ pub fn uses_global(project: &Project, name: &str) -> bool {
             || binding.args.values().any(|value| value.variable.as_ref().is_some_and(|b| has(b, name)))
     }
     let mut found = false;
-    for root in project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)) {
+    for root in project.roots().into_iter() {
         root.walk(&mut |n| { found |= n.props.bindings.values().any(|b| has(b, name)); });
     }
     found

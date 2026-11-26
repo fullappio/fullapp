@@ -11,7 +11,7 @@ fn uses_kind(root: &Node, kind: Kind) -> bool {
 }
 
 fn roots(project: &Project) -> impl Iterator<Item = &Node> {
-    project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root))
+    project.roots().into_iter()
 }
 
 /// Imports of the tree under `root` (`declared`: those its code declared, crate::dart::Call::imports), one per line:

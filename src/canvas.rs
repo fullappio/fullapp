@@ -871,7 +871,31 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
     }
 
     // The FAB and the drawers (crate::page_elements).
-    crate::page_elements::canvas(app, ui, &painter, screen_rect, out.fab, s);
+    let drawer = crate::page_elements::canvas(app, ui, &painter, screen_rect, out.fab, s);
+    // The widgets of the page's slots (`Page::slots`): the AppBar's Leading, Actions, title and Bottom, an open drawer's
+    // content. A click selects the one under the pointer (the deepest), its outline and tag while selected or hovered.
+    let mut slots = out.slots.clone();
+    if let Some((panel, key)) = drawer {
+        if let Some(child) = page.as_ref().and_then(|p| crate::page_elements::drawer_child(p, key)) {
+            let cx = crate::screen::SlotCx { project: &app.project, rt: &rt, painter: painter.with_clip_rect(screen_rect), dark: app.canvas_dark, s, preview: false, time: app.time, viewport: dsize, device: dev };
+            slots.extend(crate::screen::draw_drawer_child(&cx, child, panel));
+        }
+    }
+    let slot_hit = |pos: egui::Pos2| slots.iter().enumerate().filter(|(_, p)| p.in_component.is_none() && p.rect.contains(pos)).max_by_key(|(i, p)| (p.depth, *i)).map(|(_, p)| p.id);
+    if let Some(area) = slots.iter().filter(|p| p.depth <= 1).map(|p| p.rect).reduce(|a, b| a.union(b)) {
+        let resp = ui.interact(area, ui.id().with("page_slots"), Sense::click());
+        let at = ui.input(|i| i.pointer.interact_pos());
+        if resp.clicked() || resp.secondary_clicked() {
+            if let Some(id) = at.and_then(slot_hit) { app.select_canvas_widget(ui.ctx(), id); crate::right::select_page_element(ui.ctx(), page.as_ref().map(|p| p.id).unwrap_or(0), None); }
+        }
+        if let Some(r) = resp.hover_pos().and_then(slot_hit).and_then(|id| slots.iter().find(|p| p.id == id)).map(|p| p.rect) {
+            painter.rect_stroke(r, CornerRadius::same(2), Stroke::new(1.0, Color32::from_rgb(0x8C, 0x82, 0xF8)), StrokeKind::Outside);
+        }
+    }
+    if let Some(sel) = app.selected.and_then(|id| slots.iter().find(|p| p.id == id)) {
+        let name = app.selected_node().map(|n| n.display_name()).unwrap_or_default();
+        crate::page_elements::paint_fab_selection(&painter, sel.rect, &name);
+    }
 
     // Outlines: tree hover, canvas hover, selection
     let outline = |r: Rect, col: Color32, w: f32| painter.rect_stroke(r, CornerRadius::same(2), Stroke::new(w, col), StrokeKind::Outside);
@@ -2467,9 +2491,14 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
     }
     if let Some(f) = out.fab {
         if ui.interact(f, ui.id().with("pvfab"), Sense::click()).clicked() {
-            pv.snack = Some(("Floating button tapped".into(), app.time + 2.0));
+            // The FAB runs its actions (kept on its child, `ff_import_widgets`), else says it was tapped.
+            let flows: Vec<Action> = page.fab_options.child.as_ref().map(|c| c.flows.iter().filter(|f| f.trigger == Trigger::OnTap).flat_map(|f| f.actions.clone()).collect()).unwrap_or_default();
+            if flows.is_empty() { pv.snack = Some(("Floating button tapped".into(), app.time + 2.0)); } else { to_run.extend(flows); }
         }
     }
+    // The widgets of the AppBar's slots (Leading, Actions, title, Bottom): their taps run their actions, the deepest
+    // first registered last (it wins the tap, as in the body).
+    slot_taps(ui, &app.project, &out.slots, "pv-slot", &mut to_run);
     // Keyboard focus: Tab / Shift+Tab through the widgets that take focus (Focus Order first, then
     // reading order), Enter or Space runs On Tap; the focus border as FullFocusIndicator draws it.
     {
@@ -2517,19 +2546,40 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
             }
         }
     }
+    // On Shortcut Press: the shortcuts of the page (its body's root) and of its widgets run as their keys are pressed,
+    // while no field is being typed in (crate::shortcuts).
+    if !ui.ctx().wants_keyboard_input() {
+        let mut shortcuts: Vec<(Vec<u64>, Vec<Action>)> = vec![];
+        page.walk_all(&mut |n| for f in &n.flows {
+            if let Trigger::OnShortcut(i) = f.trigger { shortcuts.push((crate::shortcuts::keys(n, i), f.actions.clone())); }
+        });
+        for (keys, actions) in shortcuts {
+            if !keys.is_empty() && ui.input(|i| crate::shortcuts::pressed(i, &keys)) { to_run.extend(actions); }
+        }
+    }
     pv.queue.extend(to_run);
 
     // snack bar and alert dialog
     let clip = painter.with_clip_rect(screen_rect);
     if let Some(end) = pv.drawer {
         clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(&dev, s) as u8), Color32::from_black_alpha(110));
-        let w = screen_rect.width() * 0.75;
+        let w = crate::page_elements::drawer_width(if end { &page.end_drawer_options } else { &page.drawer_options }, screen_rect.width(), s);
         let panel = if end { Rect::from_min_max(pos2(screen_rect.right() - w, screen_rect.top()), screen_rect.max) } else { Rect::from_min_size(screen_rect.min, vec2(w, screen_rect.height())) };
         let bg = crate::render::c32(app.project.theme.color("Secondary Background", pv.dark));
         let fg = crate::render::c32(app.project.theme.color("Primary Text", pv.dark));
         clip.rect_filled(panel, CornerRadius::same((16.0 * s) as u8), bg);
-        clip.text(panel.left_top() + vec2(24.0 * s, 70.0 * s), Align2::LEFT_CENTER, &app.project.name, FontId::new(22.0 * s, crate::render::bold_family()), fg);
         let block = ui.interact(screen_rect, ui.id().with("pvdrawerbg"), Sense::click());
+        // The drawer's own content (`DrawerOptions::child`), its taps running its actions; else the app's pages.
+        if let Some(child) = crate::page_elements::drawer_child(&page, if end { "End Drawer" } else { "Drawer" }) {
+            let cx = crate::screen::SlotCx { project: &app.project, rt: &pv.rt, painter: clip.clone(), dark: pv.dark, s, preview: true, time: app.time, viewport: dsize, device: &dev };
+            let placed = crate::screen::draw_drawer_child(&cx, child, panel);
+            let mut run = vec![];
+            slot_taps(ui, &app.project, &placed, "pv-drawer-slot", &mut run);
+            let outside = block.clicked() && !pointer.is_some_and(|q| panel.contains(q));
+            if !run.is_empty() || outside { pv.drawer = None; }
+            pv.queue.extend(run);
+        } else {
+        clip.text(panel.left_top() + vec2(24.0 * s, 70.0 * s), Align2::LEFT_CENTER, &app.project.name, FontId::new(22.0 * s, crate::render::bold_family()), fg);
         let mut picked = None;
         for (i, pg) in app.project.pages.iter().enumerate() {
             let item = Rect::from_min_size(panel.left_top() + vec2(12.0 * s, 110.0 * s + i as f32 * 48.0 * s), vec2(panel.width() - 24.0 * s, 44.0 * s));
@@ -2551,6 +2601,7 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
             } else if !pointer.map(|q| panel.contains(q)).unwrap_or(false) {
                 pv.drawer = None;
             }
+        }
         }
     }
     if let Some((msg, _)) = &pv.snack {
@@ -2940,5 +2991,26 @@ mod exact_canvas {
             v.scroll_fraction = Some(1.0);
         });
         assert_eq!(rect(&out, ids[0]), egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(240.0, 10.0)));
+    }
+}
+
+/// The taps of the widgets drawn outside the body (`ScreenOut::slots`, a drawer's content): On Tap, On Double Tap and
+/// On Long Press run their actions; the deepest widget, registered last, wins the tap.
+fn slot_taps(ui: &Ui, project: &crate::model::Project, placed: &[crate::render::Placed], salt: &str, to_run: &mut Vec<Action>) {
+    let mut order: Vec<&crate::render::Placed> = placed.iter().collect();
+    order.sort_by_key(|p| p.depth);
+    for pl in order {
+        let Some(node) = crate::app::find_node(project, pl.id) else { continue };
+        if node.flows.is_empty() || !pl.rect.is_positive() { continue; }
+        let resp = ui.interact(pl.rect, ui.id().with((salt, pl.id)), Sense::click());
+        for f in &node.flows {
+            let fire = match f.trigger {
+                Trigger::OnTap => resp.clicked(),
+                Trigger::OnDoubleTap => resp.double_clicked(),
+                Trigger::OnLongPress => resp.secondary_clicked() || resp.long_touched(),
+                _ => false,
+            };
+            if fire { to_run.extend(f.actions.clone()); }
+        }
     }
 }

@@ -25,7 +25,7 @@ pub fn bump_ids(project: &Project) {
     for p in &project.pages {
         max = max.max(p.id);
         p.root.walk(&mut |n| max = max.max(n.id));
-        if let Some(t) = p.app_bar.as_ref().and_then(|b| b.title_widget.as_deref()) { t.walk(&mut |n| max = max.max(n.id)); }
+        for slot in p.slots() { slot.walk(&mut |n| max = max.max(n.id)); }
     }
     for c in &project.components {
         max = max.max(c.id);
@@ -1623,7 +1623,16 @@ pub enum Trigger {
     /// `custom_args` or `component_arguments`), its arguments are the flow's action inputs (`{{position}}`). Numbered
     /// from 1, one per parameter of the widget; not a gesture, so not in `ALL`.
     Callback(u8),
+    /// FlutterFlow's « On Shortcut Press » (ON_SHORTCUT_PRESS): keys pressed together run the flow while the widget (or
+    /// the page, on its body's root) is shown. Numbered from 1, one per shortcut of the widget; its keys in
+    /// `spec["shortcut@<n>"]` (crate::shortcuts). Not a gesture, so not in `ALL`.
+    OnShortcut(u8),
 }
+
+/// The labels of the shortcut triggers (`Trigger::OnShortcut`).
+const SHORTCUT_LABELS: [&str; 16] = ["On Shortcut Press", "On Shortcut Press 2", "On Shortcut Press 3", "On Shortcut Press 4", "On Shortcut Press 5",
+    "On Shortcut Press 6", "On Shortcut Press 7", "On Shortcut Press 8", "On Shortcut Press 9", "On Shortcut Press 10", "On Shortcut Press 11",
+    "On Shortcut Press 12", "On Shortcut Press 13", "On Shortcut Press 14", "On Shortcut Press 15", "On Shortcut Press 16"];
 
 /// The labels of the callback triggers (`Trigger::Callback`), from « Callback 1 ».
 const CALLBACK_LABELS: [&str; 16] = ["Callback 1", "Callback 2", "Callback 3", "Callback 4", "Callback 5", "Callback 6", "Callback 7", "Callback 8",
@@ -1678,6 +1687,7 @@ impl Trigger {
             Trigger::OnHorizontalDragStart => "On Horizontal Drag Start",
             Trigger::OnDataChange => "On Data Change",
             Trigger::Callback(i) => CALLBACK_LABELS[(i.max(1) as usize - 1).min(CALLBACK_LABELS.len() - 1)],
+            Trigger::OnShortcut(i) => SHORTCUT_LABELS[(i.max(1) as usize - 1).min(SHORTCUT_LABELS.len() - 1)],
         }
     }
 
@@ -1685,6 +1695,12 @@ impl Trigger {
     pub fn from_label(label: &str) -> Option<Trigger> {
         Trigger::ALL.iter().copied().find(|t| t.label() == label)
             .or_else(|| CALLBACK_LABELS.iter().position(|l| *l == label).map(|i| Trigger::Callback(i as u8 + 1)))
+            .or_else(|| SHORTCUT_LABELS.iter().position(|l| *l == label).map(|i| Trigger::OnShortcut(i as u8 + 1)))
+    }
+
+    /// The shortcut triggers (« On Shortcut Press »…), `count` of them.
+    pub fn shortcuts(count: usize) -> impl Iterator<Item = Trigger> {
+        (1..=count.min(SHORTCUT_LABELS.len())).map(|i| Trigger::OnShortcut(i as u8))
     }
 
     /// The callback triggers a widget with `count` Action parameters offers (« Callback 1 »…).
@@ -2510,6 +2526,17 @@ pub struct AppBar {
     /// `title_style` and `text_color`, made into a Text when it is selected); `title` and the two others mirror it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title_widget: Option<Box<Node>>,
+    /// The widget of the bar's Leading slot (FlutterFlow's `childPropertyMap.leading`: an IconButton opening the
+    /// drawer, a logo…), in place of the default button; its own settings and actions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub leading: Option<Box<Node>>,
+    /// The widgets of the bar's Actions slot, at its end in their order (`AppBar(actions: [...])`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub actions: Vec<Node>,
+    /// The widget of the bar's Bottom slot (`AppBar(bottom: PreferredSize(child: …))`), under the toolbar in its Bottom
+    /// Height.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bottom: Option<Box<Node>>,
     /// What the AppBar's panel sets besides the above (crate::app_bar: name, visibility, collapsing, heights, bottom
     /// section, flexible space, background, additional properties); left out of the project while unchanged.
     #[serde(default, skip_serializing_if = "crate::app_bar::Options::is_default")]
@@ -2536,6 +2563,9 @@ impl Default for AppBar {
             template: String::new(),
             after_body: false,
             title_widget: None,
+            leading: None,
+            actions: vec![],
+            bottom: None,
             options: Default::default(),
         }
     }
@@ -2665,7 +2695,107 @@ pub fn new_page_root(p: &mut WidgetProps) {
     p.height_mode = SizeMode::Fill;
 }
 
+/// Where a widget sits outside a page's body (`Page::slots`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Slot {
+    Title,
+    Leading,
+    /// The bar's actions, by their place.
+    Action(usize),
+    Background,
+    Bottom,
+    Fab,
+    Drawer,
+    EndDrawer,
+}
+
 impl Page {
+    /// The page's widgets outside its body, each the root of its own tree: the AppBar's title, Leading, Actions,
+    /// background and Bottom, the FloatingActionButton's child, the Drawer's and the EndDrawer's content (only those the
+    /// page shows). Finding a widget, reading or exporting a page's widgets goes through them as through `root`.
+    pub fn slots(&self) -> Vec<&Node> {
+        self.slots_with().into_iter().map(|(_, n)| n).collect()
+    }
+
+    /// `slots` with where each one sits.
+    pub fn slots_with(&self) -> Vec<(Slot, &Node)> {
+        let mut out = vec![];
+        if let Some(bar) = &self.app_bar {
+            if let Some(n) = bar.title_widget.as_deref() { out.push((Slot::Title, n)); }
+            if let Some(n) = bar.leading.as_deref() { out.push((Slot::Leading, n)); }
+            out.extend(bar.actions.iter().enumerate().map(|(i, n)| (Slot::Action(i), n)));
+            if let Some(n) = bar.options.background.as_deref() { out.push((Slot::Background, n)); }
+            if let Some(n) = bar.bottom.as_deref() { out.push((Slot::Bottom, n)); }
+        }
+        if let Some(n) = self.fab_options.child.as_ref().filter(|_| self.fab.is_some()) { out.push((Slot::Fab, n)); }
+        if let Some(n) = self.drawer_options.child.as_ref().filter(|_| self.drawer) { out.push((Slot::Drawer, n)); }
+        if let Some(n) = self.end_drawer_options.child.as_ref().filter(|_| self.end_drawer) { out.push((Slot::EndDrawer, n)); }
+        out
+    }
+
+    pub fn slots_mut(&mut self) -> Vec<&mut Node> {
+        let mut trees = self.trees_mut();
+        trees.remove(0);
+        trees
+    }
+
+    /// The page's body, then its slots (`slots`): every tree of its widgets, to change them.
+    pub fn trees_mut(&mut self) -> Vec<&mut Node> {
+        let Page { root, app_bar, fab, fab_options, drawer, drawer_options, end_drawer, end_drawer_options, .. } = self;
+        let mut out: Vec<&mut Node> = vec![root];
+        if let Some(bar) = app_bar {
+            if let Some(n) = bar.title_widget.as_deref_mut() { out.push(n); }
+            if let Some(n) = bar.leading.as_deref_mut() { out.push(n); }
+            out.extend(bar.actions.iter_mut());
+            if let Some(n) = bar.options.background.as_deref_mut() { out.push(n); }
+            if let Some(n) = bar.bottom.as_deref_mut() { out.push(n); }
+        }
+        if fab.is_some() { if let Some(n) = fab_options.child.as_mut() { out.push(n); } }
+        if *drawer { if let Some(n) = drawer_options.child.as_mut() { out.push(n); } }
+        if *end_drawer { if let Some(n) = end_drawer_options.child.as_mut() { out.push(n); } }
+        out
+    }
+
+    /// The widget `id` in one of the page's slots (`slots`), and the slot.
+    pub fn find_in_slots(&self, id: u64) -> Option<(Slot, &Node)> {
+        self.slots_with().into_iter().find_map(|(slot, root)| root.find(id).map(|n| (slot, n)))
+    }
+
+    pub fn find_in_slots_mut(&mut self, id: u64) -> Option<&mut Node> {
+        self.slots_mut().into_iter().find_map(|root| root.find_mut(id))
+    }
+
+    /// Takes the widget `id` out of the page's slots: a slot's own widget empties the slot (the bar's title too), one
+    /// under it leaves its parent.
+    pub fn remove_from_slots(&mut self, id: u64) -> Option<Node> {
+        if let Some(bar) = &mut self.app_bar {
+            if bar.leading.as_ref().is_some_and(|n| n.id == id) { return bar.leading.take().map(|b| *b); }
+            if bar.bottom.as_ref().is_some_and(|n| n.id == id) { return bar.bottom.take().map(|b| *b); }
+            if bar.title_widget.as_ref().is_some_and(|n| n.id == id) { bar.title.clear(); return bar.title_widget.take().map(|b| *b); }
+            if let Some(i) = bar.actions.iter().position(|n| n.id == id) { return Some(bar.actions.remove(i)); }
+        }
+        for o in [&mut self.drawer_options, &mut self.end_drawer_options] {
+            if o.child.as_ref().is_some_and(|n| n.id == id) { return o.child.take(); }
+        }
+        self.slots_mut().into_iter().find_map(|root| root.remove(id))
+    }
+
+    /// The widget `id` anywhere in the page: its body, then its slots.
+    pub fn find_any(&self, id: u64) -> Option<&Node> {
+        self.root.find(id).or_else(|| self.find_in_slots(id).map(|(_, n)| n))
+    }
+
+    pub fn find_any_mut(&mut self, id: u64) -> Option<&mut Node> {
+        if self.root.find(id).is_some() { return self.root.find_mut(id); }
+        self.find_in_slots_mut(id)
+    }
+
+    /// Every widget of the page, its body's then its slots'.
+    pub fn walk_all(&self, f: &mut dyn FnMut(&Node)) {
+        self.root.walk(&mut |n| f(n));
+        for slot in self.slots() { slot.walk(&mut |n| f(n)); }
+    }
+
     pub fn new(name: &str) -> Page {
         Page {
             id: new_id(),
@@ -3259,6 +3389,23 @@ pub struct ActionBlock {
 }
 
 impl Project {
+    /// Every tree of widgets of the project: each page's body and slots (`Page::slots`: its AppBar's, FAB's and
+    /// drawers' widgets), then each component's root.
+    pub fn roots(&self) -> Vec<&Node> {
+        let mut out = vec![];
+        for p in &self.pages { out.push(&p.root); out.extend(p.slots()); }
+        out.extend(self.components.iter().map(|c| &c.root));
+        out
+    }
+
+    /// `roots` with the page or component holding each.
+    pub fn owned_roots(&self) -> Vec<(u64, &Node)> {
+        let mut out = vec![];
+        for p in &self.pages { out.push((p.id, &p.root)); out.extend(p.slots().into_iter().map(|n| (p.id, n))); }
+        out.extend(self.components.iter().map(|c| (c.id, &c.root)));
+        out
+    }
+
     pub fn blank(name: &str) -> Project {
         let mut home = Page::new("HomePage");
         home.app_bar = Some(AppBar { after_body: true, ..AppBar::default() });

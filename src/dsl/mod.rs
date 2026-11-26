@@ -558,7 +558,7 @@ struct Reader<'a> {
 impl<'a> Reader<'a> {
     fn new(project: &'a Project, current: Option<u64>) -> Reader<'a> {
         let mut elsewhere = HashSet::new();
-        let roots = project.pages.iter().map(|p| (p.id, &p.root)).chain(project.components.iter().map(|c| (c.id, &c.root)));
+        let roots = project.owned_roots().into_iter();
         for (_, root) in roots.filter(|(id, _)| Some(*id) != current) {
             root.walk(&mut |n| { elsewhere.insert(n.id); });
         }

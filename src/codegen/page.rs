@@ -3,6 +3,13 @@
 
 use super::*;
 
+/// A slot's widget (`Page::slots`) written by the page's Gen, as an argument's value.
+fn slot_code(g: &mut Gen, node: &Node) -> String {
+    let start = g.out.len();
+    g.node(node, 5);
+    g.out.split_off(start).trim().trim_end_matches(',').to_string()
+}
+
 pub fn page_file(project: &Project, page: &Page) -> CodeFile {
     let mut file = page_file_inner(project, page, true);
     file.text = drop_unused_values(file.text);
@@ -55,12 +62,32 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
         g.node(node, 5);
         g.out.split_off(start).trim().trim_end_matches(',').to_string()
     });
-    // The FAB's Icon, written by the same Gen (crate::page_elements).
+    // The FAB's Icon, written by the same Gen (crate::page_elements); its On Tap is the button's onPressed (the import
+    // keeps the button's actions on its child).
+    let fab_tap: Vec<Action> = page.fab_options.child.as_ref().map(|c| c.flows.iter().filter(|f| f.trigger == Trigger::OnTap).flat_map(|f| f.actions.clone()).collect()).unwrap_or_default();
     let fab_child = page.fab.as_ref().and(page.fab_options.child.as_ref()).map(|node| {
-        let start = g.out.len();
-        g.node(node, 5);
-        g.out.split_off(start).trim().trim_end_matches(',').to_string()
+        let mut node = node.clone();
+        node.flows.retain(|f| f.trigger != Trigger::OnTap);
+        slot_code(&mut g, &node)
     });
+    let fab_pressed = (page.fab.is_some() && !fab_tap.is_empty()).then(|| {
+        let start = g.out.len();
+        g.actions(6, &fab_tap);
+        g.out.split_off(start)
+    });
+    // The other slots' widgets (`Page::slots`): the AppBar's Leading, Actions and Bottom, the drawers' content.
+    let bar = page.app_bar.as_ref();
+    let leading_code = bar.and_then(|b| b.leading.as_deref()).map(|n| slot_code(&mut g, n));
+    let action_codes: Vec<String> = bar.map(|b| b.actions.iter().map(|n| slot_code(&mut g, n)).collect()).unwrap_or_default();
+    let bottom_code = bar.and_then(|b| b.bottom.as_deref()).map(|n| slot_code(&mut g, n));
+    let drawer_codes: Vec<Option<String>> = [(page.drawer, &page.drawer_options), (page.end_drawer, &page.end_drawer_options)].into_iter()
+        .map(|(on, o)| o.child.as_ref().filter(|_| on).map(|n| slot_code(&mut g, n))).collect();
+    // The page's widgets with its slots', for what is declared once for them all (controllers, imports, classes).
+    let all = {
+        let mut all = Node::new(Kind::Column);
+        all.children = std::iter::once(page.root.clone()).chain(page.slots().into_iter().cloned()).collect();
+        all
+    };
     let mut t = String::new();
     t.push_str(&n.support_imports());
     t.push_str("import '/app_state.dart';\n");
@@ -71,7 +98,7 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
     t.push_str(&crate::action_exports::page_imports(project));
     // requiredImports 0x112d8ec: the files declaring the custom classes the actions use.
     let mut used: Vec<Action> = page.on_load.iter().chain(&page.on_dispose).cloned().collect();
-    page.root.walk(&mut |n| for f in &n.flows { used.extend(f.actions.iter().cloned()); });
+    all.walk(&mut |n| for f in &n.flows { used.extend(f.actions.iter().cloned()); });
     for import in crate::custom_classes::imports(project, &[&used]) {
         t.push_str(&format!("{import}\n"));
     }
@@ -83,7 +110,7 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
         t.push_str(&format!("import '/{}';\n", n.page_path(&other.name)));
     }
     // The imports the widgets need, around Material's (crate::widgets::support).
-    let (before, after) = crate::widgets::support::page_imports(n, &page.root, &g.imports.borrow());
+    let (before, after) = crate::widgets::support::page_imports(n, &all, &g.imports.borrow());
     t.push_str(&before);
     t.push_str("import 'package:flutter/material.dart';\n");
     t.push_str(&after);
@@ -101,7 +128,7 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
     }).collect::<String>();
     t.push_str(&format!("class {class} extends StatefulWidget {{\n  const {class}({{super.key{parameter_args}}});\n{parameter_fields}\n\n  static String routeName = '{}';\n  static String routePath = '{}';\n\n  @override\n  State<{class}> createState() => _{class}State();\n}}\n\n", pascal(&page.name), page.route));
     t.push_str(&format!("class _{class}State extends State<{class}> {{\n  final scaffoldKey = GlobalKey<ScaffoldState>();\n\n"));
-    let mut fields = crate::variable_sources::widget_fields(&page.root, project);
+    let mut fields = crate::variable_sources::widget_fields(&all, project);
     // On Dispose (FlutterFlow's ON_DISPOSE): its actions start as the page closes, before its own things are let go,
     // as FlutterFlow writes them (`() async { … }();`). The page's context is leaving the tree: the app state is the
     // instance's (`AppState.instance`), not the context's.
@@ -169,9 +196,14 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
         let icon_color = button_color.unwrap_or(icon_color);
         // round20/code/AppBar.dart: no leading, iconTheme or toolbarHeight on a new bar.
         let has_back = ab.back_button && back != "Hidden";
-        let leading_lines = if has_back {
+        // The bar's own Leading widget (several lines: `Parts::leading`), else the default button.
+        let leading_lines = if leading_code.is_some() {
+            format!("          iconTheme: IconThemeData(color: {icon_color}),\n")
+        } else if has_back {
             format!("          leading: {leading},\n          iconTheme: IconThemeData(color: {icon_color}),\n")
         } else { String::new() };
+        // The bar's own Leading widget takes the default button's place.
+        let has_back = has_back && leading_code.is_none();
         let settings_toolbar = project.settings.contains_key("appbar.height").then(|| crate::settings_visual::number(project, "appbar.height", 56.0, 40.0, 120.0));
         // A walkthrough step on the App Bar's title (crate::walkthroughs::app_bar_title_id): its key.
         let title_id = crate::walkthroughs::app_bar_title_id(page);
@@ -200,12 +232,21 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
             None => format!("{title_key_open}Text({}, style: {title_style}){title_key_close}", crate::localization::expression(project, &ab.title)),
         };
         // The bar's code, and a collapsible bar's sliver for the body (crate::app_bar).
-        let parts = crate::app_bar::Parts { title: &title, leading_lines: &leading_lines, has_back, settings_toolbar };
+        let parts = crate::app_bar::Parts { title: &title, leading_lines: &leading_lines, has_back, settings_toolbar, leading: leading_code.as_deref(), actions: &action_codes, bottom: bottom_code.as_deref() };
         let (code, sliver) = crate::app_bar::scaffold_code(project, page, ab, &parts);
         t.push_str(&code);
         sliver_bar = sliver;
     }
-    for (on, field, options) in [(page.drawer, "drawer", &page.drawer_options), (page.end_drawer, "endDrawer", &page.end_drawer_options)] {
+    for (i, (on, field, options)) in [(page.drawer, "drawer", &page.drawer_options), (page.end_drawer, "endDrawer", &page.end_drawer_options)].into_iter().enumerate() {
+        if let (true, Some(child)) = (on, &drawer_codes[i]) {
+            // Its own content (`DrawerOptions::child`).
+            let args: String = crate::page_elements::drawer_args(options).into_iter().map(|a| format!("{a}, ")).collect();
+            let drawer = format!("Drawer({args}child: {child})");
+            let opacity = options.opacity.value.value.parse::<f64>().unwrap_or(1.0);
+            let drawer = if (opacity - 1.0).abs() > f64::EPSILON { format!("Opacity(opacity: {}, child: {drawer})", crate::shaders::dart_double(opacity)) } else { drawer };
+            t.push_str(&format!("        {field}: {drawer},\n"));
+            continue;
+        }
         if on {
             // Its Elevation and Width (crate::page_elements::drawer_args); its content the app's pages.
             let args: String = crate::page_elements::drawer_args(options).into_iter().map(|a| format!("{a}, ")).collect();
@@ -224,7 +265,7 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
         }
     }
     let fab_icon = |_: &Node| fab_child.clone().unwrap_or_default();
-    if let Some(code) = crate::page_elements::fab_code(page, &fab_icon, &|c: &ColorRef| color(c)) {
+    if let Some(code) = crate::page_elements::fab_code(page, &fab_icon, &|c: &ColorRef| color(c), fab_pressed.as_deref()) {
         t.push_str(&format!("        floatingActionButton: {code},\n"));
     }
     // Original ScaffoldCodeGen.generateBodyCode 0x46facc: an independent mask

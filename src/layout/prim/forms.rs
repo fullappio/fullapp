@@ -186,6 +186,8 @@ pub struct DecoratorSpec {
     /// `visualDensity.baseSizeAdjustment.dy`.
     pub density_dy: f64,
     pub floating_label_progress: f64,
+    /// The border's width: an outline's floating label sits across its top (`floatingY`).
+    pub border_weight: f64,
     pub align_label_with_hint: bool,
     pub expands: bool,
     pub input: bool,
@@ -332,7 +334,13 @@ pub fn decorator_perform(t: &mut BoxTree, id: BoxId, s: &DecoratorSpec, c: Const
         None => start += s.input_gap,
     }
     if let Some(l) = label {
-        if s.align_label_with_hint {
+        if s.floating_label_progress >= 1.0 {
+            // Floating (`_RenderDecoration.paint`'s `floatingY`): across an outline's top, else at the content's top; its
+            // box keeps its size, scaled to 0.75 from its top left when painted (`layout::forms::input_decorator`).
+            let h = t.nodes[l.index()].size.h;
+            let y = if s.outline { -h * 0.75 / 2.0 + s.border_weight / 2.0 } else { p.top + s.density_dy / 2.0 };
+            t.nodes[l.index()].offset = Offset::new(start, y);
+        } else if s.align_label_with_hint {
             on_baseline(t, l, start);
         } else {
             center(t, l, start);

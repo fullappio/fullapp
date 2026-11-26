@@ -176,7 +176,7 @@ impl<'a> Gen<'a> {
     /// Whether the widget `id` is a child of a Row, Column or Flex (where Expanded / Flexible apply); a widget the
     /// project doesn't hold (one the generator makes) keeps its wrapper.
     fn in_flex(&self, id: u64) -> bool {
-        let roots = self.project.pages.iter().map(|p| &p.root).chain(self.project.components.iter().map(|c| &c.root));
+        let roots = self.project.roots().into_iter();
         for root in roots {
             if let Some((parent, _)) = root.parent_of(id) {
                 return root.find(parent).is_none_or(|p| matches!(p.kind, Kind::Row | Kind::Column | Kind::Flex));
@@ -352,6 +352,26 @@ impl<'a> Gen<'a> {
                 self.line(ind + 1, &line);
             }
             self.line(ind + 1, "child:");
+            ind += 1;
+        }
+        // On Shortcut Press: its keys bound to its actions around the widget, which takes the keyboard's focus to get
+        // them (crate::shortcuts).
+        let shortcuts: Vec<(Vec<u64>, &ActionFlow)> = n.flows.iter().filter_map(|f| match f.trigger {
+            Trigger::OnShortcut(i) if !f.actions.is_empty() => Some((crate::shortcuts::keys(n, i), f)).filter(|(k, _)| !k.is_empty()),
+            _ => None,
+        }).collect();
+        if !shortcuts.is_empty() {
+            self.line(ind, "CallbackShortcuts(");
+            self.line(ind + 1, "bindings: {");
+            for (keys, flow) in shortcuts {
+                self.line(ind + 2, &format!("{}: () async {{", crate::shortcuts::dart_activator(&keys)));
+                self.actions(ind + 3, &flow.actions);
+                self.line(ind + 2, "},");
+            }
+            self.line(ind + 1, "},");
+            self.line(ind + 1, "child:");
+            ind += 1;
+            self.line(ind, "Focus(autofocus: true, child:");
             ind += 1;
         }
         // The finer gestures (On Tap Down… On Pan Update): a GestureDetector around it, the gesture's details given to

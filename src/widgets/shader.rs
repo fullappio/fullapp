@@ -70,7 +70,7 @@ pub const IMPORT: &str = "package:material_palette/material_palette.dart";
 /// Flutter takes a dependency's `lib/` file under that name when the app names it so.
 pub fn package_shaders(project: &crate::model::Project) -> Vec<String> {
     let mut out = std::collections::BTreeSet::new();
-    for root in project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)) {
+    for root in project.roots().into_iter() {
         root.walk(&mut |n| {
             if !matches!(n.kind, Kind::ShaderWrapper | Kind::ShaderFill) { return; }
             let s = n.props.shader();
