@@ -218,6 +218,10 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
 /// The names of the arguments a custom widget's code gives its callback `name` (`final Future Function(String position,
 /// int total)? onPositionUpdate;` → position, total); none for `Future Function()?` or a declaration it doesn't find.
 pub fn callback_arguments(source: &str, name: &str) -> Vec<String> {
+    // Flutter's one-argument callbacks (`final ValueChanged<bool>? onChanged;`: « Custom Switch toggle widget »).
+    if let Ok(single) = regex::Regex::new(&format!(r"\b(ValueChanged|ValueSetter)\s*<[^;]*>\s*\??\s+{}\s*;", regex::escape(name))) {
+        if single.is_match(source) { return vec!["value".into()]; }
+    }
     let Ok(declaration) = regex::Regex::new(&format!(r"Function\s*\(([^()]*)\)\s*\??\s+{}\s*;", regex::escape(name))) else { return vec![] };
     let Some(found) = declaration.captures(source) else { return vec![] };
     found[1].split(',').filter_map(|a| a.trim().trim_start_matches(['{', '[']).trim_end_matches(['}', ']']).split_whitespace().last().map(str::to_string))

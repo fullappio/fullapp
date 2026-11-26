@@ -739,7 +739,10 @@ fn bound_list(g: &Gen, p: &WidgetProps, key: &str) -> Option<String> {
         _ => crate::bindings::declared(project, b).map(|v| v.is_list),
     };
     if is_list == Some(false) { return None; }
-    crate::bindings::dart_value(project, p, key)
+    let list = crate::bindings::dart_value(project, p, key)?;
+    // A list of numbers as it is; any other (texts, an expression's values: « AI Fitness »'s listViewChart) read as numbers.
+    let numbers = crate::bindings::declared(project, b).is_some_and(|v| matches!(v.ty, VarType::Integer | VarType::Double));
+    Some(if numbers { list } else { format!("(({list}) as List? ?? const []).map((e) => num.tryParse(e.toString()) ?? 0).toList()") })
 }
 
 /// `Container(width: …, height: …, color: …, child: …)` on one line: the chart (LineChart, BarChart or PieChart), in a

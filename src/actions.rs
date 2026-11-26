@@ -1573,7 +1573,12 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
         "dismiss_dialog" if !c.get("result").trim().is_empty() => vec![format!("Navigator.pop(context, {});", crate::custom::value_dart(c.get("result").trim(), &crate::custom::Parameter { name: "result".into(), ty: "dynamic".into(), is_list: false, nullable: true }, project))],
         "dismiss_dialog" => vec!["Navigator.pop(context);".into()],
         "hide_snack_bar" => vec!["ScaffoldMessenger.of(context).hideCurrentSnackBar();".into()],
-        "open_drawer" => vec![if c.get("drawer") == "End Drawer" { "scaffoldKey.currentState!.openEndDrawer();".into() } else { "scaffoldKey.currentState!.openDrawer();".into() }],
+        // A page opens its own Scaffold's drawer; a component (which has no scaffoldKey: E-Commerce Sample
+        // Application's Modal07) the Scaffold around it.
+        "open_drawer" => {
+            let scaffold = if g.component.is_some() { "Scaffold.of(context)" } else { "scaffoldKey.currentState!" };
+            vec![if c.get("drawer") == "End Drawer" { format!("{scaffold}.openEndDrawer();") } else { format!("{scaffold}.openDrawer();") }]
+        }
         "close_drawer" => vec!["if (scaffoldKey.currentState!.isDrawerOpen || scaffoldKey.currentState!.isEndDrawerOpen) {".into(), "  Navigator.pop(context);".into(), "}".into()],
         "haptic_feedback" => vec![match c.get("type") {
             "Medium" => "HapticFeedback.mediumImpact();".into(),

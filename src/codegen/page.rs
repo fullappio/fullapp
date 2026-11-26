@@ -401,6 +401,11 @@ fn struct_imports(project: &Project, text: String) -> String {
         let used = text.match_indices(&class).any(|(i, _)| !text[..i].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_'));
         if used && !text.contains(line.trim_end()) { imports.push_str(&line); }
     }
+    // An enum the code names (`ScheduleEnum.Requested`, an import's condition: Shift Squad's ScheduleDetail).
+    let enums = "import '/backend/schema/enums/enums.dart';\n";
+    let names_enum = project.enums.iter().map(|e| format!("{}.", crate::codegen::pascal(&e.name)))
+        .any(|e| text.match_indices(&e).any(|(i, _)| !text[..i].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_')));
+    if names_enum && !text.contains(enums.trim_end()) { imports.push_str(enums); }
     if imports.is_empty() { text } else { format!("{imports}{text}") }
 }
 

@@ -1211,7 +1211,12 @@ pub fn dart(b: &Binding, project: &Project) -> String {
     let q = |s: &str| crate::codegen::state_literal(String, s);
     let raw = match b.source {
         Source::AppState | Source::Constant => crate::codegen::app_state_value(&name),
-        Source::BackendQuery => format!("query{}", b.page.unwrap_or(0)),
+        // The result of a widget's query (`query<id>`, declared by its builder): null for a widget that has none (an
+        // imported value naming a query this build doesn't make), whose name no code declares.
+        Source::BackendQuery => match b.page.and_then(|id| crate::app::find_node(project, id)) {
+            Some(n) if n.inspector.backend.is_some() => format!("query{}", n.id),
+            _ => "null".into(),
+        },
         Source::DynamicItem => crate::inspector::dynamic_item_dart(b),
         Source::PageState | Source::ComponentState => name,
         Source::PageParameter | Source::ComponentParameter => {

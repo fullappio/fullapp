@@ -1627,6 +1627,16 @@ impl<'a> Reader<'a> {
                     let key = text_of(&f, "fieldIdentifier.key").unwrap_or_default();
                     let field = self.struct_fields.get(&key).cloned().or_else(|| text_of(&f, "fieldIdentifier.name"))?;
                     let value = self.dart(f.get("value")?, owner, args, lambdas)?;
+                    // A typed number or switch as that (« quanity: '1' » to an int field didn't compile: E-Commerce
+                    // Sample Application's CartItem).
+                    let ty = self.project.data_types.iter().find(|t| t.name == name).and_then(|t| t.fields.iter().find(|x| x.name == field)).filter(|x| !x.is_list).map(|x| x.ty);
+                    let literal = f.get("value").and_then(|v| v.get("inputValue")).map(literal);
+                    let value = match (ty, literal) {
+                        (Some(VarType::Integer), Some(l)) if l.trim().parse::<i64>().is_ok() => l.trim().to_string(),
+                        (Some(VarType::Double), Some(l)) if l.trim().parse::<f64>().is_ok() => l.trim().to_string(),
+                        (Some(VarType::Boolean), Some(l)) if l == "true" || l == "false" => l,
+                        _ => value,
+                    };
                     fields.push(format!("{}: {value}", crate::codegen::camel(&field)));
                 }
                 format!("{}Struct({})", crate::codegen::pascal(&name), fields.join(", "))
@@ -1742,7 +1752,8 @@ impl<'a> Reader<'a> {
                 format!("(({code}) as dynamic)?.toMap()")
             } else if let Some(f) = op.get("dateTimeFormat") {
                 let format = text_of(f, "format").unwrap_or_else(|| "yMMMd".into());
-                format!("{}({code} as DateTime?, {})", crate::codegen::Names::STANDARD.format_date, quote(&format))
+                // No date: no text (formatDate takes a DateTime; a field of a document is a DateTime? — Shift Squad's dob).
+                format!("((({code}) as DateTime?) == null ? '' : {}((({code}) as DateTime?)!, {}))", crate::codegen::Names::STANDARD.format_date, quote(&format))
             } else if op.get("numberFormat").is_some() {
                 format!("({code}).toString()")
             } else if let Some(c) = op.get("checkHasField") {
@@ -1890,7 +1901,18 @@ impl<'a> Reader<'a> {
         }
         if let Some(name) = call.get("customFunction").and_then(|f| self.named("custom-functions", f)) {
             let parts = each(self, &values)?;
-            if crate::custom::find(self.project, "Functions", &name).is_none() { self.note(format!("custom function {name} isn't in the project")); return None; }
+            let Some(function) = crate::custom::find(self.project, "Functions", &name) else { self.note(format!("custom function {name} isn't in the project")); return None; };
+            // A typed value of a number or a switch given as that (« '23' » to multiply(int x1, int y1) didn't compile:
+            // Calendar Layout's hourHeight × 23).
+            let parts: Vec<String> = parts.into_iter().enumerate().map(|(i, part)| {
+                let literal = values.get(i).and_then(|v| v.get("inputValue")).map(literal);
+                match (function.parameters.get(i).map(|p| p.ty.as_str()), literal) {
+                    (Some("int"), Some(l)) if l.trim().parse::<i64>().is_ok() => l.trim().to_string(),
+                    (Some("double" | "num"), Some(l)) if l.trim().parse::<f64>().is_ok() => l.trim().to_string(),
+                    (Some("bool"), Some(l)) if l == "true" || l == "false" => l,
+                    _ => part,
+                }
+            }).collect();
             return Some(format!("functions.{name}({})", parts.join(", ")));
         }
         self.note(format!("function {} isn't one this build reads", call.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>().join(", ")).unwrap_or_default()));

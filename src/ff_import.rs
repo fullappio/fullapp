@@ -305,6 +305,9 @@ pub(crate) fn declared_type(t: &Value) -> (VarType, String, bool) {
     if scalar == "Enum" {
         if let Some(e) = text_of(t, "subType.enumIdentifier.name").or_else(|| text_of(t, "listType.subType.enumIdentifier.name")) { return (VarType::Enum, e, list); }
     }
+    // A widget property passed to a component (« WidgetProperty » of a colour: the « Responsive Dashboard »'s nav
+    // colours, written `Color?`); an icon stays its name.
+    if scalar == "WidgetProperty" && text_of(t, "subType.widgetPropertyType").is_some_and(|w| w.ends_with("COLOR")) { return (VarType::Color, String::new(), list); }
     (var_type(&scalar), String::new(), list)
 }
 
@@ -692,6 +695,14 @@ impl Reader<'_> {
             .unwrap_or_default().iter().filter_map(|a| text_of(a, "identifier.name")).collect()
     }
 
+    /// The types of a custom function's arguments, in order (`custom-functions/id-<key>.yaml`).
+    fn custom_function_types(&self, name: &str) -> Vec<VarType> {
+        self.files.iter().filter(|(path, _)| path.starts_with("custom-functions/id-") && path.ends_with(".yaml") && !path["custom-functions/".len()..].contains('/'))
+            .filter_map(|(path, _)| yaml(self.files, path)).find(|f| text_of(f, "identifier.name").as_deref() == Some(name))
+            .and_then(|f| f.get("arguments").and_then(Value::as_array).cloned())
+            .unwrap_or_default().iter().map(|a| { let (ty, _, list) = declared_type(a.get("dataType").unwrap_or(&Value::Null)); if list { VarType::String } else { ty } }).collect()
+    }
+
     /// The name a widget gives its generated children ("generatorVariable.identifier.name").
     fn generator_name(&self, key: &str) -> Option<String> {
         let suffix = format!("/id-{key}.yaml");
@@ -851,6 +862,39 @@ impl Reader<'_> {
         }
     }
 
+    /// A widget's backend query (« databaseRequest »): calling an API (VocoStar's clones), kept with the values passed to
+    /// the call, what reads its response (« query@<key> ») pointed at it; or another backend query (Firestore,
+    /// Supabase, SQLite, Algolia, a document: ff_import_data).
+    fn read_query(&mut self, n: &mut Node, file: &Value, key: &str, owner: Option<u64>) {
+        if let Some(call) = file.get("databaseRequest").and_then(|d| d.get("apiCall")) {
+            if let Some(source) = text_of(call, "endpointIdentifier.name") {
+                let mut arguments = BTreeMap::new();
+                for x in call.get("variables").and_then(Value::as_array).cloned().unwrap_or_default() {
+                    let Some(name) = text_of(&x, "variableIdentifier.name") else { continue };
+                    let declared = VarType::String;
+                    if let Some(input) = x.get("variable").and_then(|var| self.passed_variable(var, owner, declared)) { arguments.insert(name, input); }
+                    else if let Some(value) = text_of(&x, "inputValue.serializedValue") { arguments.insert(name, Input::literal(declared, value)); }
+                }
+                let request = file.get("databaseRequest").cloned().unwrap_or(Value::Null);
+                let cache = crate::ff_import_data::query_cache(&request, &self.data_keys.clone(), &mut |v| self.passed_value(v, owner));
+                n.inspector.backend = Some(crate::inspector::BackendQuery { kind: crate::inspector::QueryKind::Api, source, arguments, cache, ..Default::default() });
+                let (id, placeholder) = (n.id, format!("query@{key}"));
+                for child in n.children.iter_mut() {
+                    child.walk_mut(&mut |c| {
+                        let mut point = |b: &mut Binding| if b.source == Source::BackendQuery && b.name == placeholder { b.name = format!("query{id}"); b.page = Some(id); };
+                        c.props.bindings.values_mut().for_each(&mut point);
+                        if let Some(b) = c.inspector.dynamic.as_mut().and_then(|d| d.value.as_mut()) { point(b); }
+                    });
+                }
+            }
+        }
+        // Another backend query (Firestore, Supabase, SQLite, Algolia, a document): ff_import_data.
+        if let Some(request) = file.get("databaseRequest").filter(|d| d.get("apiCall").is_none()) {
+            let keys = self.data_keys.clone();
+            if let Some(query) = crate::ff_import_data::backend_query(request, &keys, &mut |v| self.passed_value(v, owner)) { n.inspector.backend = Some(query); }
+        }
+    }
+
     /// The component parameter a variable points at, by its key (else its name), with its type.
     fn parameter_of(&self, var: &Value, owner: Option<u64>) -> Option<(String, VarType)> {
         let name = text_of(var, "baseVariable.widgetClass.paramIdentifier.name")?;
@@ -940,10 +984,12 @@ impl Reader<'_> {
             let arguments = self.custom_function_arguments(&function);
             let mut b = Binding::new(Source::CustomFunction, &function);
             b.ty = Some(ty);
-            for (argument, value) in arguments.iter().zip(call.get("values").and_then(Value::as_array).cloned().unwrap_or_default()) {
+            let types = self.custom_function_types(&function);
+            for ((argument, value), ty) in arguments.iter().zip(call.get("values").and_then(Value::as_array).cloned().unwrap_or_default()).zip(types.into_iter().chain(std::iter::repeat(VarType::String))) {
+                // A typed value of the argument's type (« 23 » to multiply(int, int): Calendar Layout).
                 let input = match value.get("variable") {
                     Some(v) => self.passed_variable(v, owner, VarType::String)?,
-                    None => Input::literal(VarType::String, text_of(&value, "inputValue.serializedValue").unwrap_or_default()),
+                    None => Input::literal(ty, text_of(&value, "inputValue.serializedValue").unwrap_or_default()),
                 };
                 b.args.insert(argument.clone(), input);
             }
@@ -1296,35 +1342,7 @@ impl Reader<'_> {
             *n.props.label_mut() = shown.first().cloned().unwrap_or_default();
             if n.children.len() > 2 { n.props.spec.insert("else_if".into(), shown[1..].join("\n")); }
         }
-        // A backend query calling an API (« databaseRequest.apiCall »: VocoStar's clones): kept with the values passed to
-        // the call; what reads its response (« query@<this widget's key> ») points at it.
-        if let Some(call) = file.get("databaseRequest").and_then(|d| d.get("apiCall")) {
-            if let Some(source) = text_of(call, "endpointIdentifier.name") {
-                let mut arguments = BTreeMap::new();
-                for x in call.get("variables").and_then(Value::as_array).cloned().unwrap_or_default() {
-                    let Some(name) = text_of(&x, "variableIdentifier.name") else { continue };
-                    let declared = VarType::String;
-                    if let Some(input) = x.get("variable").and_then(|var| self.passed_variable(var, owner, declared)) { arguments.insert(name, input); }
-                    else if let Some(value) = text_of(&x, "inputValue.serializedValue") { arguments.insert(name, Input::literal(declared, value)); }
-                }
-                let request = file.get("databaseRequest").cloned().unwrap_or(Value::Null);
-                let cache = crate::ff_import_data::query_cache(&request, &self.data_keys.clone(), &mut |v| self.passed_value(v, owner));
-                n.inspector.backend = Some(crate::inspector::BackendQuery { kind: crate::inspector::QueryKind::Api, source, arguments, cache, ..Default::default() });
-                let (id, placeholder) = (n.id, format!("query@{key}"));
-                for child in n.children.iter_mut() {
-                    child.walk_mut(&mut |c| {
-                        let mut point = |b: &mut Binding| if b.source == Source::BackendQuery && b.name == placeholder { b.name = format!("query{id}"); b.page = Some(id); };
-                        c.props.bindings.values_mut().for_each(&mut point);
-                        if let Some(b) = c.inspector.dynamic.as_mut().and_then(|d| d.value.as_mut()) { point(b); }
-                    });
-                }
-            }
-        }
-        // Another backend query (Firestore, Supabase, SQLite, Algolia, a document): ff_import_data.
-        if let Some(request) = file.get("databaseRequest").filter(|d| d.get("apiCall").is_none()) {
-            let keys = self.data_keys.clone();
-            if let Some(query) = crate::ff_import_data::backend_query(request, &keys, &mut |v| self.passed_value(v, owner)) { n.inspector.backend = Some(query); }
-        }
+        self.read_query(&mut n, &file, &key, owner);
         if n.inspector.backend.is_some() { self.queries += 1; }
         // A list query (Firestore, Supabase…) on a list generates its children without a « generatorVariable »: the
         // builder shows its template and faded copies (Meal Planner's meals grid), its items named as FlutterFlow does
@@ -2184,13 +2202,14 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
             if let Some(size) = num(&item, "navIcon.sizeValue.inputValue") { nav_icon_size = Some(size); }
             page.nav_item = Some(NavItem {
                 label: text_of(&item, "label.textValue.inputValue").unwrap_or_else(|| page_name.clone()),
-                icon: text_of(&item, "navIcon.iconDataValue.inputValue.name").unwrap_or_else(|| "home".into()),
+                // By its family too: an icon of the project's own font (Balanced Being's « workout ») isn't Material's.
+                icon: at(&item, "navIcon.iconDataValue.inputValue").and_then(icon_value).unwrap_or_else(|| "home".into()),
             });
             page.nav_style = crate::model::NavItemStyle {
                 always_show: flag(&item, "alwaysShowNavBar").unwrap_or(false),
                 icon_size: num(&item, "navIcon.sizeValue.inputValue"),
                 different_active_icon: flag(&item, "differentActiveIcon").unwrap_or(false),
-                active_icon: text_of(&item, "navActiveIcon.iconDataValue.inputValue.name").unwrap_or_default(),
+                active_icon: at(&item, "navActiveIcon.iconDataValue.inputValue").and_then(icon_value).unwrap_or_default(),
                 active_icon_size: num(&item, "navActiveIcon.sizeValue.inputValue"),
                 custom_text_style: flag(&item, "floatingNavBarItem.customTextStyle").unwrap_or(false),
             };
@@ -2288,6 +2307,15 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
             }
             None => Node::new(Kind::Column).with(|p| { p.width_mode = SizeMode::Fill; p.height_mode = SizeMode::Fill; }),
         };
+        // A query on the Scaffold (the page's own: FinWallet's profile reads its user): its body's, as the actions'
+        // reader takes it (`ff_import_actions`, « A page's own query »).
+        if page.root.inspector.backend.is_none() {
+            let scaffold_file = yaml(&files, &format!("{dir}/id-{key}.yaml")).unwrap_or(Value::Null);
+            if scaffold_file.get("databaseRequest").is_some() {
+                reader.read_query(&mut page.root, &scaffold_file, key, None);
+                if page.root.inspector.backend.is_some() { reader.queries += 1; }
+            }
+        }
         if let Some(id) = reader.page_ids.get(key) { page.id = *id; }
         page_ids.insert(key.clone(), page.id);
         pages.push(page);
