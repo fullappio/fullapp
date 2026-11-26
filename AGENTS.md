@@ -230,7 +230,7 @@ $PY native.py --output <dossier>                  # ou FULLAPP_MARKETPLACE_OUT ;
 $PY legacy_tags.py                                # réapprend legacy_tags.json (numéros de champs des props)
 FULLAPP_TEMPLATE_ASSETS=/home/mabza/marketplace-data/template-assets $PY assets.py   # médias des modèles, reprenable
 $PY -m unittest test_migrate.py
-cd ../.. && ./target/debug/fullapp --marketplace-bench marketplace-local/fullapp --assets <cache> [--json rapport.json]
+cd ../.. && ./target/debug/fullapp --marketplace-pages-bench marketplace-local/fullapp --assets <cache> [--json rapport.json]
 ```
 
 Le cache des médias (`index.json`, `errors.json` des adresses mortes) est lu au clonage depuis

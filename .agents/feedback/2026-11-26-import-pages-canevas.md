@@ -35,5 +35,5 @@ Vérification visuelle de Meal Planner, FinWallet, Treads.io, UpHomes, Blurred S
 
 ## Critère de vérification
 
-`fullapp --marketplace-bench` ne signale plus de contenu de Drawer non rangé ; FinWallet loginPage montre
+`fullapp --marketplace-pages-bench` ne signale plus de contenu de Drawer non rangé ; FinWallet loginPage montre
 « Email Address » au-dessus de « Enter your email… » ; EditPreferences de Meal Planner montre quatre lignes de régime.

@@ -1,4 +1,4 @@
-//! The local marketplace's import bench (`fullapp --marketplace-bench <folder of zips> [--json <report.json>]`):
+//! The local marketplace's pages import bench (`fullapp --marketplace-pages-bench <folder of zips> [--json <report.json>]`):
 //! every template archive `scripts/marketplace/native.py` wrote, imported as « Clone for Free » does
 //! (`ff_import::marketplace_project_at`), and what the import gave or missed, by template:
 //!
@@ -150,7 +150,7 @@ fn bench(path: &Path, assets: Option<&Path>, dead: &BTreeSet<String>) -> Bench {
     b
 }
 
-/// `fullapp --marketplace-bench <folder> [--assets <folder>] [--json <file>] [--only <id>]`.
+/// `fullapp --marketplace-pages-bench <folder> [--assets <folder>] [--json <file>] [--only <id>]`.
 pub fn run(dir: &Path, assets: Option<&Path>, json_out: Option<&Path>, only: Option<&str>) -> Result<(), String> {
     let mut zips: Vec<_> = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?.flatten().map(|e| e.path())
         .filter(|p| p.extension().is_some_and(|e| e == "zip") && only.is_none_or(|o| p.file_stem().is_some_and(|s| s == o))).collect();
