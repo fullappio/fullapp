@@ -1169,18 +1169,28 @@ Tests: `canvas_settings_show_overflows_and_scale_text`, `password_icon_follows_t
 
 # Editor buttons: run menu, canvas pill, home mark · 13 November 2026
 
-- Run menu (RunModeMenuState.build **0x1d0d3a8**): title "Test, Run & Publish" (Product Sans),
-  captions "Use test mode for faster iteration.", "Use run mode to share stable version.",
-  "Publish your app to the web.", the mode buttons (_LargeRunModeMenuButtonState **0x1d11920**:
-  "Test"; the "Run" and "Publish" labels are estimated), the notice "You must enable the web
-  platform in settings in order to publish to the web." with "Go to Settings" (closure
-  **0x1d100b4**: App Settings › Platforms), then "Project Run Versions", "Below are the versions of
-  your past builds or “run modes”. You can copy and share links." and "No builds yet. Use Run to
-  create one.". Rebuilt: the violet bolt starts Test Mode (workspace and local session), the
-  chevron opens the menu, Test starts a session, the play triangle builds Run Mode, the Local Run
-  row opens its panel and Publish the Web Deployment page (hosted builds are online-only). The
-  versions list follows a local build: date, loopback link and copy button. Dart Preview and
-  "Stop all local runs" stay below as rebuild additions.
+- Run menu (RunModeMenuState.build **0x1d0d3a8**; captures 26/11, `barre-haut/03-menu-run`,
+  `04-menu-run-test-off`, `05-menu-run-more`, `07-menu-run-info`): a 430-px panel under the chevron,
+  its right edge on the button's right edge, square corners and a 1-px #23262c border. Title "Test,
+  Run & Publish" (Product Sans), an outlined play button and the violet "Test" button
+  (_LargeRunModeMenuButtonState **0x1d11920**) on the right, caption "Use test mode for faster
+  iteration.". Section "Use new test mode" with a 30 × 17 switch and "Faster sandbox-based test
+  runs." (off: "Currently using the legacy test mode."). Section "Local run" with a green "Ready"
+  and play / bolt (hot reload) / restart / stop / logs / separator / ⋯. "Devices": macOS ("macOS
+  26.6.2 25G83 darwin-arm64"), Chrome ("Google Chrome 157.0.8103.80"), App Monster's iPhone with a
+  warning (each with a checkbox, the version right), then "Start iOS Simulator" and "Start Android
+  Emulator" (chevron). The web notice "Turn on the web platform in settings to publish to the web."
+  with "Open settings" (closure **0x1d100b4**: App Settings › Platforms). "Project Run Versions"
+  with its ⓘ tooltip "Note: Due to security concerns, run mode links can only be viewed by users
+  with access to the project (for now). In order to share publicly, please use web publishing
+  instead.", "Below are the versions of your past builds or “run modes”. You can copy and share
+  links." and "No builds yet. Use Run to create one." The ⋯ menu: Project (Open project folder,
+  Open in VS Code, Open in Xcode), Devices (Start iOS Simulator, Start Android Emulator), Setup
+  (Local run settings). Rebuilt: the violet bolt starts Test Mode (workspace and local session),
+  the chevron opens the menu, Test starts a session, the play button builds Run Mode, the ⋯ menu
+  keeps the panel open, "Open settings" opens Platforms and the versions list follows a local
+  build (date, loopback link and copy button). Dart Preview and "Stop all local runs" stay below as
+  rebuild additions.
 - Test Mode session (`dart_preview::test_mode_page`): the "Pauses in ∞" pill and floating-window
   button, the device pill (`canvas::device_menu`), hot restart, hot reload, light/dark, zoom
   − Fit +, and the red "End session" with the "End this test session?" confirmation. The device
@@ -1201,10 +1211,11 @@ Tests: `canvas_settings_show_overflows_and_scale_text`, `password_icon_follows_t
 - Preview App (eye, `_PreviewProjectButtonState` 0x14a0784): "Preview App" header, device pill,
   Light/Dark, Restart, Exit Preview and the same bottom quick toggles; the same device frame as
   Test Mode.
-- Top-right toolbar: the purple split button (bolt = Test Mode, chevron = Test, Run & Publish),
-  the Version Control branch, Developer Menu, Share, and Preview App. The Run Mode triangle builds
-  the local web app and opens it in the default browser; Project Run Versions lists its date,
-  local/LAN link and a copy button.
+- Top-right toolbar: the coloured mark (the original's FlutterFlow logo button, drawn as FullApp's
+  own mark; it opens the Designer menu), the purple split button (bolt = Test Mode, chevron = Test,
+  Run & Publish), Developer Menu, Share, and Preview App. The Run Mode triangle builds the local web
+  app and opens it in the default browser; Project Run Versions lists its date, local/LAN link and a
+  copy button.
 - Canvas pill (PreviewQuickToggles.build **0x2808cc0**): "bezel" Hide/Show device frame (Lucide
   0xe163), "system_ui" Hide/Show system UI (0xe435), "safe_area" Disable/Enable safe area (0xe1cb),
   a divider, "keyboard" Hide/Show keyboard (0xe284), a divider, "app_brightness" Switch to light

@@ -97,3 +97,7 @@ Reste (relevé le 19/11 sur VocoStar, import d'une archive FlutterFlow, `fullapp
 - Le thème clair de l'éditeur recolore l'éditeur sombre avec les couleurs relevées sur les captures de l'original.
 - L'élément caché de l'éditeur (le widget « FrostyFun » et la fenêtre promotionnelle de la conférence FlutterFlow 2024)
   n'est pas repris.
+- La barre du haut garde les onglets **Build / Design / Screen** et le lien de route de l'hôte FullApp (absents de FlutterFlow) :
+  ce sont les entrées des modules de FullApp. La barre du constructeur elle-même (menu projet, annuler/historique, recherche,
+  Test/Run/Publish, code, partage, aperçu) suit l'original ; le menu Test, Run & Publish est comparé image par image dans
+  `evidence/parite/barre-haut` (états 03 à 05 et 07).

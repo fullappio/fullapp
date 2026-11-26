@@ -43,5 +43,224 @@
     "wait": 5
    }
   ]
+ },
+ {
+  "capture": "01-barre/03-menu-run",
+  "panel": "explorer",
+  "size": [
+   1440,
+   868
+  ],
+  "steps": [
+   {
+    "click_at": [
+     1414,
+     23
+    ]
+   },
+   {
+    "wait": 10
+   }
+  ],
+  "settings": {
+   "platform.web": "false"
+  },
+  "project": {
+   "name": "mytesta",
+   "devices": [
+    {
+     "id": "macos",
+     "name": "macOS",
+     "platform": "darwin-arm64",
+     "detail": "macOS 26.6.2 25G83 darwin-arm64",
+     "supported": true
+    },
+    {
+     "id": "chrome",
+     "name": "Chrome",
+     "platform": "web-javascript",
+     "detail": "Google Chrome 157.0.8103.80",
+     "supported": true
+    },
+    {
+     "id": "iphone",
+     "name": "App Monster's iPhone",
+     "platform": "ios",
+     "detail": "",
+     "supported": false
+    }
+   ]
+  }
+ },
+ {
+  "capture": "01-barre/04-menu-run-test-off",
+  "panel": "explorer",
+  "size": [
+   1440,
+   868
+  ],
+  "settings": {
+   "platform.web": "false"
+  },
+  "project": {
+   "name": "mytesta",
+   "devices": [
+    {
+     "id": "macos",
+     "name": "macOS",
+     "platform": "darwin-arm64",
+     "detail": "macOS 26.6.2 25G83 darwin-arm64",
+     "supported": true
+    },
+    {
+     "id": "chrome",
+     "name": "Chrome",
+     "platform": "web-javascript",
+     "detail": "Google Chrome 157.0.8103.80",
+     "supported": true
+    },
+    {
+     "id": "iphone",
+     "name": "App Monster's iPhone",
+     "platform": "ios",
+     "detail": "",
+     "supported": false
+    }
+   ]
+  },
+  "steps": [
+   {
+    "click_at": [
+     1414,
+     23
+    ]
+   },
+   {
+    "wait": 10
+   },
+   {
+    "click_at": [
+     1404,
+     135
+    ]
+   },
+   {
+    "wait": 10
+   }
+  ]
+ },
+ {
+  "capture": "01-barre/05-menu-run-more",
+  "panel": "explorer",
+  "size": [
+   1440,
+   868
+  ],
+  "settings": {
+   "platform.web": "false"
+  },
+  "project": {
+   "name": "mytesta",
+   "devices": [
+    {
+     "id": "macos",
+     "name": "macOS",
+     "platform": "darwin-arm64",
+     "detail": "macOS 26.6.2 25G83 darwin-arm64",
+     "supported": true
+    },
+    {
+     "id": "chrome",
+     "name": "Chrome",
+     "platform": "web-javascript",
+     "detail": "Google Chrome 157.0.8103.80",
+     "supported": true
+    },
+    {
+     "id": "iphone",
+     "name": "App Monster's iPhone",
+     "platform": "ios",
+     "detail": "",
+     "supported": false
+    }
+   ]
+  },
+  "steps": [
+   {
+    "click_at": [
+     1414,
+     23
+    ]
+   },
+   {
+    "wait": 10
+   },
+   {
+    "click_at": [
+     1409,
+     193
+    ]
+   },
+   {
+    "wait": 10
+   }
+  ]
+ },
+ {
+  "capture": "01-barre/07-menu-run-info",
+  "panel": "explorer",
+  "size": [
+   1440,
+   868
+  ],
+  "settings": {
+   "platform.web": "false"
+  },
+  "project": {
+   "name": "mytesta",
+   "devices": [
+    {
+     "id": "macos",
+     "name": "macOS",
+     "platform": "darwin-arm64",
+     "detail": "macOS 26.6.2 25G83 darwin-arm64",
+     "supported": true
+    },
+    {
+     "id": "chrome",
+     "name": "Chrome",
+     "platform": "web-javascript",
+     "detail": "Google Chrome 157.0.8103.80",
+     "supported": true
+    },
+    {
+     "id": "iphone",
+     "name": "App Monster's iPhone",
+     "platform": "ios",
+     "detail": "",
+     "supported": false
+    }
+   ]
+  },
+  "steps": [
+   {
+    "click_at": [
+     1414,
+     23
+    ]
+   },
+   {
+    "wait": 10
+   },
+   {
+    "hover_at": [
+     1158,
+     493
+    ]
+   },
+   {
+    "wait": 50
+   }
+  ]
  }
 ]

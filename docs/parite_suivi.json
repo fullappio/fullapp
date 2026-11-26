@@ -133,7 +133,7 @@
    "ordre": 7,
    "dossier": "evidence/parite/barre-haut",
    "etats": "barre-haut-",
-   "note": "Captures du 22/11 sur FlutterFlow 7.2.44 ; menu projet (Copy Project ID, Home, Light Mode, Classic UI, Need Help, raccourcis, lien, What's New, versions) et palette de commandes reproduits ; les commandes propres à FullApp restent sous un séparateur. Aide Undo et menu Edit History ajoutés."
+   "note": "Captures du 22/11 et du 26/11 sur FlutterFlow 7.2.44 : menu projet, palette de commandes, Edit History et menu « Test, Run & Publish » (03 à 05 et 07-menu-run-info : interrupteur, appareils, sous-menu ⋯, info-bulle). Les commandes propres à FullApp restent sous un séparateur ; l'onglet Test, Run & Publish, l'interrupteur, la liste des appareils et les lignes de simulateurs sont repris. Les onglets Build/Design/Screen et le lien de route de la barre sont des ajouts de l'hôte FullApp."
   },
   {
    "id": "palette",
@@ -559,6 +559,24 @@
    "resultat": "8 PASS Python + PASS App Store Connect Node",
    "ok": true,
    "version": "9faf2ae"
+  },
+  {
+   "quoi": "cargo test (main, 26/11, barre du haut)",
+   "resultat": "1 718 réussis, 0 échec, 42 ignorés (Mac) ; panneaux 110/110 après mise à jour des références du chrome",
+   "ok": true,
+   "version": "26/11"
+  },
+  {
+   "quoi": "Export T5 (26/11, barre du haut)",
+   "resultat": "T5 OK : code généré et résultats d'export identiques à la référence",
+   "ok": true,
+   "version": "26/11"
+  },
+  {
+   "quoi": "Rendu des états Barre du haut (26/11)",
+   "resultat": "7 / 7 états (00-page, 01-menu-projet, 02-recherche, 03-menu-run, 04-menu-run-test-off, 05-menu-run-more, 07-menu-run-info) ; 0 échec",
+   "ok": true,
+   "version": "26/11"
   }
  ],
  "reste": [
@@ -643,6 +661,12 @@
    "statut": "fait",
    "section": "settings",
    "note": "Décision : Web désactivé par défaut ; platform.web passe à false dans le schéma, Web Deployment et web_enabled ; test web_is_off_by_default."
+  },
+  {
+   "titre": "Barre du haut : comparer le menu Test, Run & Publish image par image",
+   "statut": "fait",
+   "section": "barre-haut",
+   "note": "Captures FlutterFlow 03-menu-run, 04-menu-run-test-off, 05-menu-run-more et 07-menu-run-info comparées aux rendus FullApp du même nom (evidence/parite/barre-haut) : panneau de 430 px, en-tête, interrupteur 30 × 17 et sous-titre d'état, Local run Ready, appareils (macOS, Chrome, iPhone en avertissement), simulateurs, avis web, Project Run Versions et info-bulle sur quatre lignes ; sous-menu ⋯ et pastille colorée repris. Écarts résiduels : 1 à 4 px de position de texte, titre en Inter au lieu de Product Sans, sous-menu 18 px plus haut (ancrage egui)."
   }
  ]
 }

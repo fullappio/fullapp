@@ -501,6 +501,19 @@ fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
         project.settings.insert(key.clone(), value);
     }
     app.open_project(project, None);
+    // `"project": {"devices": [...]}`: the run menu's Local run list, as FlutterFlow's own machine showed it
+    // (`flutter devices` can't run inside the headless renderer).
+    if let Some(devices) = state.project.get("devices").and_then(Value::as_array) {
+        app.local.detected = true;
+        app.local.devices = devices.iter().filter_map(|d| Some(crate::localrun::FDevice {
+            id: d.get("id")?.as_str()?.into(),
+            name: d.get("name")?.as_str()?.into(),
+            platform: d.get("platform").and_then(Value::as_str).unwrap_or("").into(),
+            detail: d.get("detail").and_then(Value::as_str).unwrap_or("").into(),
+            emulator: d.get("emulator").and_then(Value::as_bool).unwrap_or(false),
+            supported: d.get("supported").and_then(Value::as_bool).unwrap_or(true),
+        })).collect();
+    }
     for file in &state.projects {
         let path = states_folder().join(file);
         let project = std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|t| crate::model::project_from_json(&t))

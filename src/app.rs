@@ -296,6 +296,9 @@ pub struct FlowApp {
     pub preview_kind: PreviewKind,
     /// The session toolbar's zoom (Fit = 1.0); Preview Mode keeps FlutterFlow's fit scale.
     pub preview_zoom: f32,
+    /// FlutterFlow's preview page: a clean screenshot mode (no header/rails) and full-screen toggle.
+    pub preview_screenshot_mode: bool,
+    pub preview_fullscreen: bool,
     /// The Test button asked for a session; the Test Mode page starts it once it has a layout.
     pub test_mode_autostart: bool,
     /// "End this test session?" is open.
@@ -310,6 +313,8 @@ pub struct FlowApp {
     /// FlutterFlow's "Sync changes automatically": rebuild the local web session after edits.
     pub test_auto_sync: bool,
     pub test_sync_due: Option<f64>,
+    /// "Use new test mode" in the Run menu (the original's switch, on by default).
+    pub test_new_mode: bool,
     pub show_code: bool,
     pub code_file: usize,
     pub code_cache: CodeCache,
@@ -511,6 +516,8 @@ impl FlowApp {
             preview: None,
             preview_kind: PreviewKind::Preview,
             preview_zoom: 1.0,
+            preview_screenshot_mode: false,
+            preview_fullscreen: false,
             test_mode_autostart: false,
             test_mode_confirm_end: false,
             test_panel: TestPanel::None,
@@ -520,6 +527,7 @@ impl FlowApp {
             test_inspect: false,
             test_auto_sync: true,
             test_sync_due: None,
+            test_new_mode: true,
             show_code: false,
             code_file: 0,
             code_cache: Default::default(),
@@ -1717,6 +1725,7 @@ impl FlowApp {
         self.preview = Some(pv);
         self.preview_kind = PreviewKind::Preview;
         self.preview_zoom = 1.0;
+        self.preview_screenshot_mode = false;
     }
 
     /// The purple Test button: Test Mode owns the workspace and starts the local session (FlutterFlow's Test Mode
@@ -2214,125 +2223,319 @@ impl FlowApp {
         ui.spacing_mut().item_spacing.x = 8.0;
         let versions = self.dart_preview.versions().to_vec();
         let web = self.project.settings.get("platform.web").map(String::as_str).unwrap_or("true") == "true";
-        egui::Popup::menu(&chevron).show(|ui| {
-            // RunModeMenuState.build (0x1d0d3a8): "Test, Run & Publish", the mode buttons, Local Run,
-            // the web platform notice and "Project Run Versions". Test opens the Test Mode workspace,
-            // the play triangle builds a Run Mode, the Local Run row opens the Local Run panel and
-            // Publish the Web Deployment page (the hosted builds are online-only).
-            ui.set_min_width(392.0);
-            ui.add_space(2.0);
-            ui.horizontal(|ui| {
-                ui.label(chrome_icon("play_circle_outline", 18.0).color(MUTED));
-                ui.label(RichText::new("Test, Run & Publish").size(15.0).strong().color(TEXT));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    // _LargeRunModeMenuButtonState (0x1d11920): "Test".
-                    if ui.add(egui::Button::new(RichText::new("Test").color(Color32::WHITE).size(13.0)).fill(ACCENT)
-                        .corner_radius(7).min_size(vec2(58.0, 28.0))).clicked() {
-                        self.open_test_mode();
-                        ui.close();
-                    }
-                    let run = ui.add(egui::Button::new(chrome_icon("play_arrow", 17.0).color(TEXT)).frame(true)
-                        .stroke(Stroke::new(1.0, BORDER)).corner_radius(7)
-                        .min_size(vec2(30.0, 28.0))).on_hover_text("Run Mode");
-                    if run.clicked() {
-                        self.start_run_mode(ui.ctx());
-                        ui.close();
-                    }
-                });
-            });
-            ui.add_space(2.0);
-            ui.label(RichText::new("Use test mode for faster iteration.").size(12.5).color(MUTED));
-            ui.label(RichText::new("Use run mode to share stable version.").size(12.5).color(MUTED));
-            ui.label(RichText::new("Publish your app to the web.").size(12.5).color(MUTED));
-            ui.add_space(8.0);
-            // FlutterFlow Local Run: the desktop app's local devices, not a hosted build.
-            egui::Frame::new().fill(PANEL2).corner_radius(8).inner_margin(egui::Margin::symmetric(10, 8)).show(ui, |ui| {
-                ui.set_width(ui.available_width());
+        if !self.local.detected {
+            self.local.refresh_detection();
+        }
+        let devices = self.local.devices.clone();
+        let (local_status, local_color) = crate::localrun::status_line(&self.local);
+        let sim_sdk = self.local.xcode.lock().unwrap().sim_sdk.clone();
+        let emulator_lines = self.local.emulators_task.lock().unwrap().lines.clone();
+        let emulator_busy = self.local.emulators_task.lock().unwrap().running;
+        // The original's run panel: a 430-wide menu whose right edge sits under the split button's
+        // chevron, square corners and a 1 px #23262c edge (capture 03-menu-run).
+        let menu_fill = Color32::from_rgb(0x15, 0x18, 0x1b);
+        let menu_edge = Color32::from_rgb(0x23, 0x26, 0x2c);
+        let menu_width = 430.0;
+        let menu_left = chevron.rect.right() - menu_width;
+        let menu_right = chevron.rect.right();
+        let rule = |ui: &mut Ui| {
+            let y = ui.cursor().top();
+            ui.painter().hline(menu_left..=menu_right, y, Stroke::new(1.0, menu_edge));
+            ui.add_space(1.0);
+        };
+        let (menu_status, menu_color) = if !devices.is_empty() && matches!(local_status.as_str(), "Not running on devices" | "Set up local run") {
+            ("Ready".to_string(), GREEN)
+        } else { (local_status.clone(), local_color) };
+        let menu_subtitle = if self.test_new_mode { "Faster sandbox-based test runs." } else { "Currently using the legacy test mode." };
+        let row_w = menu_width - 22.0;
+        egui::Popup::menu(&chevron)
+            .align(egui::RectAlign { parent: egui::Align2::RIGHT_BOTTOM, child: egui::Align2::RIGHT_TOP })
+            .align_alternatives(&[])
+            .gap(5.0)
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+            .width(menu_width)
+            .frame(egui::Frame::new().fill(menu_fill).stroke(Stroke::new(1.0, menu_edge)).corner_radius(0)
+                .inner_margin(egui::Margin { left: 11, right: 11, top: 10, bottom: 14 })
+                .shadow(egui::epaint::Shadow { offset: [0, 6], blur: 18, spread: 0, color: Color32::from_black_alpha(90) }))
+            .show(|ui| {
+                // RunModeMenuState.build (0x1d0d3a8) as FlutterFlow 7.2.44 draws it: Test/Run, the new-test-mode
+                // switch, Local run with its devices and simulators, web publishing, and the run versions.
+                crate::localrun::auto_probe_devices(self, ui.ctx());
+                ui.set_min_width(row_w);
+                ui.set_max_width(row_w);
+                ui.spacing_mut().item_spacing.y = 0.0;
                 ui.horizontal(|ui| {
-                    ui.label(chrome_icon("desktop_windows", 20.0).color(ACCENT_HI));
+                    ui.label(RichText::new("Test, Run & Publish").size(15.0).strong().color(TEXT));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.add(egui::Button::new(RichText::new("Test").color(Color32::WHITE).size(13.0)).fill(ACCENT)
+                            .corner_radius(6).min_size(vec2(58.0, 29.0))).clicked() {
+                            if self.test_new_mode { self.open_test_mode(); } else { self.start_preview(); }
+                            ui.close();
+                        }
+                        ui.add_space(2.0);
+                        if ui.add(egui::Button::new(chrome_icon("play_arrow", 17.0).color(TEXT)).frame(true)
+                            .stroke(Stroke::new(1.0, menu_edge)).corner_radius(6)
+                            .min_size(vec2(32.0, 29.0))).on_hover_text("Run Mode").clicked() {
+                            self.start_run_mode(ui.ctx());
+                            ui.close();
+                        }
+                    });
+                });
+                ui.add_space(0.0);
+                ui.label(RichText::new("Use test mode for faster iteration.").size(12.5).color(MUTED));
+                ui.add_space(10.0);
+                rule(ui);
+                ui.add_space(12.0);
+                // Use new test mode: the original's 30 × 17 pill at the right, its label at the left.
+                ui.horizontal(|ui| {
                     ui.vertical(|ui| {
-                        ui.label(RichText::new("FlutterFlow Local Run").size(13.5).strong().color(TEXT));
-                        ui.label(RichText::new("Run your app on your local devices with hot reload.").size(12.0).color(MUTED));
-                    });
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.add(egui::Button::new(chrome_icon("open_in_new", 16.0).color(TEXT)).frame(false)).clicked() {
-                            self.local.panel = true;
-                            ui.close();
+                        if ui.add(egui::Label::new(RichText::new("Use new test mode").size(13.0).strong().color(TEXT)).sense(egui::Sense::click())).clicked() {
+                            self.test_new_mode = !self.test_new_mode;
+                        }
+                        if ui.add(egui::Label::new(RichText::new(menu_subtitle).size(11.5).color(MUTED)).sense(egui::Sense::click())).clicked() {
+                            self.test_new_mode = !self.test_new_mode;
                         }
                     });
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        crate::settings_ui::switch(ui, &mut self.test_new_mode, "Use new test mode");
+                    });
                 });
-            });
-            ui.add_space(8.0);
-            if web {
+                ui.add_space(11.0);
+                rule(ui);
+                ui.add_space(18.0);
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Publish your app to the web.").size(12.5).color(MUTED));
+                    ui.label(RichText::new("Local run").size(13.0).strong().color(TEXT));
+                    ui.label(RichText::new("●").size(8.0).color(menu_color));
+                    ui.label(RichText::new(&menu_status).size(12.0).color(menu_color));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.add(egui::Button::new(RichText::new("Publish").color(Color32::WHITE).size(12.0)).fill(ACCENT)
-                            .corner_radius(7).min_size(vec2(86.0, 28.0))).clicked() {
-                            self.left = LeftTab::Settings;
-                            self.schema.settings_sel = crate::settings::SECTIONS.iter().position(|s| s.name == "Web Deployment").unwrap_or(0);
+                        let icon = |ui: &mut Ui, glyph: &str, tip: &str| -> bool {
+                            ui.add(egui::Button::new(chrome_icon(glyph, 16.0).color(MUTED)).frame(false))
+                                .on_hover_text(tip).clicked()
+                        };
+                        ui.menu_button(chrome_icon("more_vert", 16.0).color(MUTED), |ui| {
+                            ui.set_min_width(232.0);
+                            ui.spacing_mut().item_spacing.y = 2.0;
+                            let item = |ui: &mut Ui, glyph: &str, text: &str| -> bool {
+                                ui.add_sized([232.0, 28.0], egui::Button::new((
+                                    chrome_icon(glyph, 16.0).color(TEXT),
+                                    RichText::new(text).size(13.0).color(TEXT),
+                                )).frame(false)).clicked()
+                            };
+                            ui.label(RichText::new("Project").size(11.0).color(MUTED));
+                            if item(ui, "folder_open", "Open project folder") {
+                                if let Err(e) = crate::open_with::open_folder(&self.local.project_dir()) { self.toast(e); }
+                                ui.close();
+                            }
+                            if item(ui, "code", "Open in VS Code") {
+                                if let Err(e) = crate::open_with::open_in_ide("Visual Studio Code", &self.local.project_dir()) { self.toast(e); }
+                                ui.close();
+                            }
+                            if item(ui, "build", "Open in Xcode") {
+                                crate::localrun::open_in_xcode(&self.local.project_dir(), false);
+                                ui.close();
+                            }
+                            ui.separator();
+                            ui.label(RichText::new("Devices").size(11.0).color(MUTED));
+                            if ui.add_sized([232.0, 26.0], egui::Button::new(RichText::new("Start iOS Simulator").size(13.0).color(TEXT)).frame(false)).clicked() {
+                                if sim_sdk.is_empty() { self.toast(crate::localrun::NO_SIMULATOR); }
+                                else { crate::localrun::start_ios_simulator(&self.local.sim_task, ui.ctx(), sim_sdk.clone()); }
+                                ui.close();
+                            }
+                            if ui.add_sized([232.0, 26.0], egui::Button::new(RichText::new("Start Android Emulator").size(13.0).color(TEXT)).frame(false)).clicked() {
+                                crate::localrun::list_android_emulators(&self.local.emulators_task, ui.ctx());
+                                self.toast("Listing Android emulators…");
+                                ui.close();
+                            }
+                            ui.separator();
+                            ui.label(RichText::new("Setup").size(11.0).color(MUTED));
+                            if ui.add_sized([232.0, 26.0], egui::Button::new(RichText::new("Local run settings").size(13.0).color(TEXT)).frame(false)).clicked() {
+                                self.local.panel = true;
+                                self.local.tab = 1;
+                                self.local.step = 0;
+                                ui.close();
+                            }
+                        });
+                        let (sepline, _) = ui.allocate_exact_size(vec2(9.0, 18.0), egui::Sense::hover());
+                        ui.painter().vline(sepline.center().x, (sepline.top() + 2.0)..=(sepline.bottom() - 2.0), Stroke::new(1.0, menu_edge));
+                        if icon(ui, "description", "Open the run logs") {
+                            self.local.panel = true;
+                            self.local.tab = 0;
+                            self.local.show_logs = true;
+                            ui.close();
+                        }
+                        if icon(ui, "stop", "Stop all runs") {
+                            self.local.stop_all();
+                        }
+                        if icon(ui, "refresh", "Hot restart") {
+                            crate::localrun::restart_all(self, ui.ctx());
+                        }
+                        if icon(ui, "bolt", "Hot reload") {
+                            crate::localrun::hot_reload_all(self, ui.ctx());
+                        }
+                        if icon(ui, "play_arrow", "Run the selected devices") {
+                            crate::localrun::run_selected(self, ui.ctx());
                             ui.close();
                         }
                     });
                 });
-            } else {
-                ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new("You must enable the web platform in settings in order to publish to the web.").size(12.0).color(MUTED));
-                    // Closure 0x1d100b4: App Settings › Platforms.
-                    if ui.add(egui::Button::new(RichText::new("Go to Settings").color(Color32::WHITE).size(12.0)).fill(ACCENT)
-                        .corner_radius(7).min_size(vec2(118.0, 28.0))).clicked() {
-                        self.left = LeftTab::Settings;
-                        self.schema.settings_sel = crate::settings::SECTIONS.iter().position(|s| s.name == "Platforms").unwrap_or(0);
-                        ui.close();
+                ui.add_space(11.0);
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Devices").size(11.5).color(MUTED));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.add(egui::Button::new(chrome_icon("refresh", 15.0).color(MUTED)).frame(false)).on_hover_text("Refresh devices").clicked() {
+                            crate::localrun::refresh_devices(self, ui.ctx());
+                        }
+                        if ui.add(egui::Button::new(chrome_icon("list", 15.0).color(MUTED)).frame(false)).on_hover_text("Show unavailable devices").clicked() {
+                            self.local.show_unavailable = !self.local.show_unavailable;
+                        }
+                    });
+                });
+                ui.add_space(8.0);
+                if devices.is_empty() {
+                    ui.label(RichText::new("No devices found. Connect a device or start a simulator, then refresh.").size(11.5).color(MUTED));
+                }
+                for d in devices.iter() {
+                    let mut on = self.local.selected.contains(&d.id);
+                    let (rect, response) = ui.allocate_exact_size(vec2(row_w, 36.0), if d.supported { egui::Sense::click() } else { egui::Sense::hover() });
+                    if d.supported && response.clicked() {
+                        on = !on;
+                        if on { self.local.selected.insert(d.id.clone()); } else { self.local.selected.remove(&d.id); }
+                    }
+                    if d.supported && on { ui.painter().rect_filled(rect, 4, Color32::from_rgb(0x24, 0x21, 0x4a)); }
+                    else if response.hovered() { ui.painter().rect_filled(rect, 4, PANEL2); }
+                    let warn = !d.supported;
+                    let check_x = rect.left() + if warn { 31.0 } else { 0.0 };
+                    let icon_x = rect.left() + if warn { 51.0 } else { 35.0 };
+                    let name_x = rect.left() + if warn { 70.0 } else { 53.0 };
+                    let cy = rect.center().y;
+                    let color = if d.supported { TEXT } else { MUTED };
+                    if warn {
+                        ui.painter().text(egui::pos2(rect.left() + 4.0, cy), egui::Align2::LEFT_CENTER,
+                            crate::nav_icons::glyph("warning").to_string(), crate::nav_icons::font(14.0), YELLOW);
+                    }
+                    let check = egui::Rect::from_center_size(egui::pos2(check_x + 7.0, cy), vec2(14.0, 14.0));
+                    ui.painter().rect(check, 3,
+                        if on { ACCENT } else { Color32::TRANSPARENT },
+                        Stroke::new(1.0, if on { ACCENT } else { Color32::from_rgb(0x4a, 0x4f, 0x57) }), egui::StrokeKind::Inside);
+                    if on {
+                        ui.painter().text(check.center(), egui::Align2::CENTER_CENTER,
+                            crate::nav_icons::glyph("check").to_string(), crate::nav_icons::font(11.0), Color32::WHITE);
+                    }
+                    let glyph = match d.platform.split('-').next().unwrap_or("") {
+                        "darwin" | "macos" => "computer",
+                        "web" | "chrome" => "public",
+                        "android" => "android",
+                        "ios" => "phone_iphone",
+                        _ => "devices",
+                    };
+                    ui.painter().text(egui::pos2(icon_x, cy), egui::Align2::LEFT_CENTER,
+                        crate::nav_icons::glyph(glyph).to_string(), crate::nav_icons::font(15.0), color);
+                    ui.painter().text(egui::pos2(name_x, cy), egui::Align2::LEFT_CENTER,
+                        &d.name, FontId::proportional(12.5), color);
+                    ui.painter().text(egui::pos2(rect.right(), cy), egui::Align2::RIGHT_CENTER,
+                        &d.detail, FontId::proportional(11.5), MUTED);
+                }
+                let ios = ui.allocate_exact_size(vec2(row_w, 36.0), egui::Sense::click());
+                if ios.1.hovered() { ui.painter().rect_filled(ios.0, 4, PANEL2); }
+                ui.painter().text(egui::pos2(ios.0.left() + 3.0, ios.0.center().y), egui::Align2::LEFT_CENTER,
+                    crate::nav_icons::glyph("play_arrow").to_string(), crate::nav_icons::font(15.0), MUTED);
+                ui.painter().text(egui::pos2(ios.0.left() + 30.0, ios.0.center().y), egui::Align2::LEFT_CENTER,
+                    crate::nav_icons::glyph("phone_iphone").to_string(), crate::nav_icons::font(15.0), TEXT);
+                ui.painter().text(egui::pos2(ios.0.left() + 53.0, ios.0.center().y), egui::Align2::LEFT_CENTER,
+                    "Start iOS Simulator", FontId::proportional(12.5), TEXT);
+                if ios.1.clicked() {
+                    if sim_sdk.is_empty() { self.toast(crate::localrun::NO_SIMULATOR); }
+                    else { crate::localrun::start_ios_simulator(&self.local.sim_task, ui.ctx(), sim_sdk.clone()); }
+                }
+                let android = ui.allocate_exact_size(vec2(row_w, 28.0), egui::Sense::click());
+                if android.1.hovered() { ui.painter().rect_filled(android.0, 4, PANEL2); }
+                ui.painter().text(egui::pos2(android.0.left() + 3.0, android.0.center().y), egui::Align2::LEFT_CENTER,
+                    crate::nav_icons::glyph("play_arrow").to_string(), crate::nav_icons::font(15.0), MUTED);
+                ui.painter().text(egui::pos2(android.0.left() + 30.0, android.0.center().y), egui::Align2::LEFT_CENTER,
+                    crate::nav_icons::glyph("android").to_string(), crate::nav_icons::font(15.0), TEXT);
+                ui.painter().text(egui::pos2(android.0.left() + 53.0, android.0.center().y), egui::Align2::LEFT_CENTER,
+                    "Start Android Emulator", FontId::proportional(12.5), TEXT);
+                ui.painter().text(egui::pos2(android.0.right() - 4.0, android.0.center().y), egui::Align2::RIGHT_CENTER,
+                    crate::nav_icons::glyph("expand_more").to_string(), crate::nav_icons::font(14.0), MUTED);
+                egui::Popup::menu(&android.1).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+                    ui.set_min_width(250.0);
+                    let avds = crate::localrun::parse_emulators(&emulator_lines);
+                    if avds.is_empty() {
+                        ui.label(RichText::new(if emulator_busy { "Listing emulators…" } else { "No Android emulators found. Create one in Android Studio." }).size(11.5).color(MUTED));
+                        if ui.button("Refresh emulators").clicked() {
+                            crate::localrun::list_android_emulators(&self.local.emulators_task, ui.ctx());
+                        }
+                    } else {
+                        for (id, name) in avds {
+                            if ui.button(name).clicked() {
+                                crate::localrun::start_android_emulator(&self.local.sim_task, ui.ctx(), id);
+                                ui.close();
+                            }
+                        }
                     }
                 });
-            }
-            ui.add_space(8.0);
-            ui.separator();
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("Project Run Versions").size(13.5).strong().color(TEXT));
-                ui.add(egui::Button::new(chrome_icon("info_outline", 14.0).color(MUTED)).frame(false)).on_hover_text(
-                    "Note: Due to security concerns, run mode links can only be viewed by users with access to the project (for now). In order to share publicly, please use web publishing instead.",
-                );
-            });
-            ui.label(RichText::new("Below are the versions of your past builds or “run modes”. You can copy and share links.").size(12.0).color(MUTED));
-            if versions.is_empty() {
-                ui.label(RichText::new("No previous builds. Hit the \"Run\" button to start a build.").size(12.0).color(MUTED));
-            } else {
-                ui.add_space(4.0);
-                for v in versions.iter().take(4) {
-                    egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(8)
-                        .inner_margin(egui::Margin::symmetric(10, 7)).show(ui, |ui| {
-                            ui.set_width(ui.available_width());
-                            ui.horizontal(|ui| {
-                                ui.vertical(|ui| {
-                                    ui.label(RichText::new(&v.at).size(12.5).strong().color(TEXT));
-                                    let link = v.share_url.as_deref().unwrap_or(&v.url);
-                                    ui.label(RichText::new(link).size(11.5).color(ACCENT_HI));
-                                });
-                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                    if ui.add(egui::Button::new(chrome_icon("content_copy", 15.0).color(MUTED)).frame(false))
-                                        .on_hover_text("Copy link").clicked() {
-                                        ui.ctx().copy_text(v.share_url.clone().unwrap_or_else(|| v.url.clone()));
-                                    }
+                if emulator_lines.is_empty() && !emulator_busy {
+                    // First open: ask the Android SDK for its AVDs; the next frame fills the submenu.
+                    crate::localrun::list_android_emulators(&self.local.emulators_task, ui.ctx());
+                }
+                ui.add_space(0.0);
+                rule(ui);
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    ui.vertical(|ui| {
+                        if web {
+                            ui.label(RichText::new("Your app is ready to publish to the web.").size(11.5).color(MUTED));
+                        } else {
+                            ui.label(RichText::new("Turn on the web platform in settings to publish").size(11.5).color(MUTED));
+                            ui.label(RichText::new("to the web.").size(11.5).color(MUTED));
+                        }
+                    });
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.add(egui::Button::new(RichText::new(if web { "Publish" } else { "Open settings" }).color(Color32::WHITE).size(12.0))
+                            .fill(ACCENT).corner_radius(6).min_size(vec2(104.0, 30.0))).clicked() {
+                            self.left = LeftTab::Settings;
+                            self.schema.settings_sel = crate::settings::SECTIONS.iter().position(|s| s.name == if web { "Web Deployment" } else { "Platforms" }).unwrap_or(0);
+                            ui.close();
+                        }
+                    });
+                });
+                ui.add_space(11.0);
+                rule(ui);
+                ui.add_space(9.0);
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Project Run Versions").size(13.0).strong().color(TEXT));
+                    ui.add_space(2.0);
+                    let info = ui.add(egui::Button::new(chrome_icon("info_outline", 15.0).color(MUTED)).frame(false));
+                    crate::setup_kit::hover_tip_rich(ui, &info, &[("Note: Due to security concerns, run mode links can only be viewed by users with access to the project (for now). In order to share publicly, please use web publishing instead.", TEXT)], 300.0);
+                });
+                ui.add_space(3.0);
+                ui.label(RichText::new("Below are the versions of your past builds or “run modes”.").size(11.5).color(MUTED));
+                ui.label(RichText::new("You can copy and share links.").size(11.5).color(MUTED));
+                ui.add_space(1.0);
+                if versions.is_empty() {
+                    ui.label(RichText::new("No builds yet. Use Run to create one.").size(11.5).color(MUTED));
+                } else {
+                    for v in versions.iter().take(4) {
+                        egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(8)
+                            .inner_margin(egui::Margin::symmetric(10, 7)).show(ui, |ui| {
+                                ui.set_width(ui.available_width());
+                                ui.horizontal(|ui| {
+                                    ui.vertical(|ui| {
+                                        ui.label(RichText::new(&v.at).size(12.0).strong().color(TEXT));
+                                        let link = v.share_url.as_deref().unwrap_or(&v.url);
+                                        ui.label(RichText::new(link).size(11.0).color(ACCENT_HI));
+                                    });
+                                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                        if ui.add(egui::Button::new(chrome_icon("content_copy", 15.0).color(MUTED)).frame(false))
+                                            .on_hover_text("Copy link").clicked() {
+                                            ui.ctx().copy_text(v.share_url.clone().unwrap_or_else(|| v.url.clone()));
+                                        }
+                                    });
                                 });
                             });
-                        });
-                }
-            }
-            // Rebuild additions: custom Dart code runs in Dart Preview; local runs stop here.
-            ui.separator();
-            ui.horizontal(|ui| {
-                if ui.button("Dart Preview").clicked() {
-                    self.dart_preview.show(&self.local.custom_sdk);
-                    ui.close();
-                }
-                if running > 0 && ui.button("■  Stop all local runs").clicked() {
-                    self.local.stop_all();
-                    ui.close();
+                    }
                 }
             });
-        });
         ui.add_space(8.0);
         // Local Run's top bar controls (_localRunTopBarControls 0x414e490) only
         // while it is open or running; the tour videos show none otherwise.
@@ -2408,12 +2611,24 @@ impl FlowApp {
         if local_controls && compact && ui.button("Local Run").clicked() {
             self.local.panel = true;
         }
-        // Version control: the branch beside the developer menu in the original's toolbar.
-        let branch = ui.add(egui::Button::new(lucide(LUCIDE_GIT_BRANCH, 18.0).color(TEXT)).frame(false)).on_hover_text("Version control");
-        if branch.clicked() {
-            if self.path.is_none() { self.save(); }
-            self.versions.open = true;
-        }
+        // The coloured mark beside the developer menu (the original's FlutterFlow logo button): the Designer
+        // menu, drawn with FullApp's own mark in the original's colours.
+        let (mark_rect, mark) = ui.allocate_exact_size(vec2(30.0, 30.0), egui::Sense::click());
+        if mark.hovered() { ui.painter().rect_filled(mark_rect, 6, PANEL2); }
+        crate::brand::paint_mark(ui.painter(), egui::Rect::from_center_size(mark_rect.center(), vec2(18.0, 18.0)),
+            Color32::from_rgb(0xF2, 0x9B, 0x4B), Color32::from_rgb(0xF3, 0xF5, 0xF7));
+        let wand = mark.on_hover_text("FlutterFlow Designer");
+        egui::Popup::menu(&wand).show(|ui| {
+            ui.set_min_width(230.0);
+            if ui.button("Export to Designer").clicked() {
+                self.toast("Export to Designer requires the FlutterFlow Designer app.");
+                ui.close();
+            }
+            if ui.button("Paste from Designer").clicked() {
+                self.toast("Paste from Designer requires the FlutterFlow Designer app.");
+                ui.close();
+            }
+        });
         self.create_commit_dialog(ui.ctx());
         crate::yaml_edit::window(self, ui.ctx());
         crate::refactor::window(self, ui.ctx());

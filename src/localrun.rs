@@ -53,6 +53,9 @@ pub struct FDevice {
     pub id: String,
     pub name: String,
     pub platform: String,
+    /// The run menu's right column: "macOS 26.6.2 25G83 darwin-arm64", "Google Chrome 157.0.8103.80" (the
+    /// original shows the device's OS and browser versions, not just its target platform).
+    pub detail: String,
     pub emulator: bool,
     pub supported: bool,
 }
@@ -463,7 +466,7 @@ fn adb_serials(sdk: &Path) -> Vec<String> {
 }
 
 /// `listAndroidEmulators` (0x41133d0): `<sdk>/emulator/emulator -list-avds` (0x422b400).
-fn list_android_emulators(task: &Shared<Task>, ctx: &egui::Context) {
+pub fn list_android_emulators(task: &Shared<Task>, ctx: &egui::Context) {
     *task.lock().unwrap() = Task { running: true, ..Default::default() };
     let (task, ctx) = (task.clone(), ctx.clone());
     std::thread::spawn(move || {
@@ -486,7 +489,7 @@ fn list_android_emulators(task: &Shared<Task>, ctx: &egui::Context) {
 
 /// `startAndroidEmulator` (0x428a6a0, "Start Android Emulator" 0x3d487a0): `emulator -avd <name>`, then wait for its
 /// "emulator-" serial in `adb devices` (up to 90 s, estimated).
-fn start_android_emulator(task: &Shared<Task>, ctx: &egui::Context, avd: String) {
+pub fn start_android_emulator(task: &Shared<Task>, ctx: &egui::Context, avd: String) {
     let shown = format_android_emulator_name(&avd);
     *task.lock().unwrap() = Task { running: true, lines: vec![format!("Starting {shown}...")], code: None };
     let (task, ctx) = (task.clone(), ctx.clone());
@@ -540,7 +543,7 @@ fn close_android_emulator(task: &Shared<Task>, ctx: &egui::Context, serial: Stri
 pub const NO_SIMULATOR: &str = "No iPhone simulator found. Add one in Xcode, or check that Xcode is installed.";
 
 /// "Start iOS Simulator" (0x40e3bb0): boot the default simulator and show the Simulator app.
-fn start_ios_simulator(task: &Shared<Task>, ctx: &egui::Context, sdk: String) {
+pub fn start_ios_simulator(task: &Shared<Task>, ctx: &egui::Context, sdk: String) {
     *task.lock().unwrap() = Task { running: true, lines: vec!["Launching iOS Simulator...".into()], code: None };
     let (task, ctx) = (task.clone(), ctx.clone());
     std::thread::spawn(move || {
@@ -960,13 +963,13 @@ impl LocalRun {
 
     /// Test scene: sample devices and a run that failed the way it does when the iOS platform is missing.
     pub fn demo_run(&mut self) {
-        let dev = |id: &str, name: &str, platform: &str, emulator: bool| FDevice { id: id.into(), name: name.into(), platform: platform.into(), emulator, supported: true };
+        let dev = |id: &str, name: &str, platform: &str, emulator: bool| FDevice { id: id.into(), name: name.into(), platform: platform.into(), detail: platform.into(), emulator, supported: true };
         self.devices = vec![
             dev("D48ABBC7-A752-42AA-AA93-EFE44268DD5C", "iPhone 16e", "ios", true),
             dev("macos", "macOS", "darwin", false),
             dev("chrome", "Chrome", "web-javascript", false),
         ];
-        self.devices.push(FDevice { id: "emulator-5554".into(), name: "sdk gphone16k arm64".into(), platform: "android-arm64".into(), emulator: true, supported: true });
+        self.devices.push(FDevice { id: "emulator-5554".into(), name: "sdk gphone16k arm64".into(), platform: "android-arm64".into(), detail: "android-arm64".into(), emulator: true, supported: true });
         self.selected.insert(self.devices[0].id.clone());
         self.selected.insert("macos".into());
         let log = [
@@ -1314,6 +1317,28 @@ fn start_export(app: &mut FlowApp, ctx: &egui::Context) {
     });
 }
 
+/// The output of a small system query, trimmed; empty when the tool is missing (not every platform has it).
+fn command_text(command: &str, args: &[&str]) -> String {
+    Command::new(command).args(args).output().ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default()
+}
+
+/// The run menu's right column (the original shows the device's OS or browser version beside its name).
+fn device_detail(platform: &str) -> String {
+    if platform.contains("darwin") {
+        let version = command_text("sw_vers", &["-productVersion"]);
+        let kernel = command_text("uname", &["-r"]);
+        if version.is_empty() { return platform.into(); }
+        return format!("macOS {version}{} {platform}", if kernel.is_empty() { String::new() } else { format!(" {kernel}") });
+    }
+    if platform.contains("web") {
+        let version = command_text("defaults", &["read", "/Applications/Google Chrome.app/Contents/Info.plist", "CFBundleShortVersionString"]);
+        if !version.is_empty() { return format!("Google Chrome {version}"); }
+    }
+    platform.into()
+}
+
 fn parse_devices(lines: &[String]) -> Vec<FDevice> {
     let text = lines.iter().filter(|l| !l.starts_with("$ ")).cloned().collect::<Vec<_>>().join("\n");
     // warnings before the JSON can hold brackets too ("[!]"): the list starts at a line beginning with '['
@@ -1335,19 +1360,23 @@ fn parse_devices(lines: &[String]) -> Vec<FDevice> {
     v.as_array()
         .map(|a| {
             a.iter()
-                .map(|d| FDevice {
-                    id: d.get("id").and_then(|x| x.as_str()).unwrap_or("").into(),
-                    name: d.get("name").and_then(|x| x.as_str()).unwrap_or("").into(),
-                    platform: d.get("targetPlatform").and_then(|x| x.as_str()).unwrap_or("").into(),
-                    emulator: d.get("emulator").and_then(|x| x.as_bool()).unwrap_or(false),
-                    supported: d.get("isSupported").and_then(|x| x.as_bool()).unwrap_or(true),
+                .map(|d| {
+                    let platform = d.get("targetPlatform").and_then(|x| x.as_str()).unwrap_or("");
+                    FDevice {
+                        id: d.get("id").and_then(|x| x.as_str()).unwrap_or("").into(),
+                        name: d.get("name").and_then(|x| x.as_str()).unwrap_or("").into(),
+                        platform: platform.into(),
+                        detail: device_detail(platform),
+                        emulator: d.get("emulator").and_then(|x| x.as_bool()).unwrap_or(false),
+                        supported: d.get("isSupported").and_then(|x| x.as_bool()).unwrap_or(true),
+                    }
                 })
                 .collect()
         })
         .unwrap_or_default()
 }
 
-fn parse_emulators(lines: &[String]) -> Vec<(String, String)> {
+pub fn parse_emulators(lines: &[String]) -> Vec<(String, String)> {
     lines
         .iter()
         .filter(|l| l.contains('•'))
@@ -2682,7 +2711,7 @@ fn alive(st: &str) -> bool {
 }
 
 /// "Local Run Status: " (0x3d82ef0) with the original's wording.
-fn status_line(lr: &LocalRun) -> (String, Color32) {
+pub fn status_line(lr: &LocalRun) -> (String, Color32) {
     let sts: Vec<String> = lr.sessions.iter().map(|s| s.status.lock().unwrap().clone()).collect();
     let running = sts.iter().filter(|s| matches!(s.as_str(), "Running" | "Reloading" | "Restarting")).count();
     if lr.clean_task.lock().unwrap().running {
@@ -2705,6 +2734,54 @@ fn status_line(lr: &LocalRun) -> (String, Color32) {
 }
 
 /// Run on these devices, warning first when iOS can't build (see the iOS platform check).
+/// Refresh the device list from `flutter devices`. One probe at a time: a click while it runs is ignored.
+pub fn refresh_devices(app: &mut FlowApp, ctx: &egui::Context) {
+    if app.local.devices_task.lock().unwrap().running {
+        return;
+    }
+    apply_fix(&mut app.local, ctx, &Fix::RefreshDevices, cfg!(target_os = "macos"));
+}
+
+/// The last automatic `flutter devices` of this process. The editor and the panel tests build many `FlowApp`s, and
+/// each one used to start its own probe: hundreds of Flutter processes, all waiting for the startup lock, then the
+/// machine ran out of memory (the panel tests died with SIGKILL). A probe every `AUTO_PROBE_EVERY` is enough to fill
+/// an empty list when the Run menu opens.
+static LAST_AUTO_PROBE: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+const AUTO_PROBE_EVERY: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// Probe the devices on a Run menu opening when the list is still empty, at most once every `AUTO_PROBE_EVERY` for
+/// the whole process. The explicit refresh button (`refresh_devices`) is not limited.
+pub fn auto_probe_devices(app: &mut FlowApp, ctx: &egui::Context) {
+    if !app.local.devices.is_empty() || app.local.devices_task.lock().unwrap().running {
+        return;
+    }
+    let mut last = LAST_AUTO_PROBE.lock().unwrap();
+    if last.map(|t| t.elapsed() < AUTO_PROBE_EVERY).unwrap_or(false) {
+        return;
+    }
+    *last = Some(std::time::Instant::now());
+    drop(last);
+    refresh_devices(app, ctx);
+}
+
+/// The Run menu's play button: run the selected devices (all when none is checked).
+pub fn run_selected(app: &mut FlowApp, ctx: &egui::Context) {
+    let targets: Vec<String> = app.local.devices.iter()
+        .filter(|d| d.supported && app.local.selected.contains(&d.id))
+        .map(|d| d.id.clone()).collect();
+    if targets.is_empty() {
+        app.local.panel = true;
+        app.local.tab = 0;
+        return;
+    }
+    request_run(app, ctx, targets);
+}
+
+/// The Run menu's restart button: Flutter's "R" hot restart on every running session.
+pub fn restart_all(app: &mut FlowApp, ctx: &egui::Context) {
+    push_and_send(app, ctx, "R", None);
+}
+
 fn request_run(app: &mut FlowApp, ctx: &egui::Context, targets: Vec<String>) {
     let missing = app.local.xcode.lock().unwrap().missing_ios();
     let ios = app.local.devices.iter().any(|d| targets.contains(&d.id) && d.platform.starts_with("ios"));
@@ -2719,6 +2796,11 @@ fn request_run(app: &mut FlowApp, ctx: &egui::Context, targets: Vec<String>) {
 
 /// Hot reload / hot restart from a button: write the latest generated code first (without it a manual reload
 /// has nothing new to load), run pub get when packages changed, then send the key to every running app.
+/// Hot reload every running app ("r" to the Flutter tool), the run menu's lightning button.
+pub fn hot_reload_all(app: &mut FlowApp, ctx: &egui::Context) {
+    push_and_send(app, ctx, "r", None);
+}
+
 fn push_and_send(app: &mut FlowApp, ctx: &egui::Context, key: &'static str, only: Option<usize>) {
     let lr = &app.local;
     for (i, s) in lr.sessions.iter().enumerate() {
@@ -3525,9 +3607,9 @@ mod tests {
         let l = vec!["The Flutter DevTools debugger and profiler on macOS is available at: http://127.0.0.1:9100?uri=http://127.0.0.1:52011/abc=/".to_string()];
         assert_eq!(devtools_url(&l).as_deref(), Some("http://127.0.0.1:9100?uri=http://127.0.0.1:52011/abc=/"));
         assert_eq!(devtools_url(&["Running".to_string()]), None);
-        assert!(device_matches(0, &FDevice { id: "a".into(), name: "x".into(), platform: "ios".into(), emulator: true, supported: true }));
-        assert!(device_matches(2, &FDevice { id: "a".into(), name: "x".into(), platform: "android-arm64".into(), emulator: true, supported: true }));
-        assert!(!device_matches(1, &FDevice { id: "a".into(), name: "x".into(), platform: "android-arm64".into(), emulator: true, supported: true }));
+        assert!(device_matches(0, &FDevice { id: "a".into(), name: "x".into(), platform: "ios".into(), detail: String::new(), emulator: true, supported: true }));
+        assert!(device_matches(2, &FDevice { id: "a".into(), name: "x".into(), platform: "android-arm64".into(), detail: String::new(), emulator: true, supported: true }));
+        assert!(!device_matches(1, &FDevice { id: "a".into(), name: "x".into(), platform: "android-arm64".into(), detail: String::new(), emulator: true, supported: true }));
     }
 
     #[test]
