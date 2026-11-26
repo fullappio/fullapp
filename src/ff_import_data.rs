@@ -349,6 +349,24 @@ pub fn app_events(files: &BTreeMap<String, String>, project: &mut Project, keys:
 // ---------------------------------------------------------------- enums, environment values
 
 /// The enums (enums/id-<key>.yaml: FFEnumDefinition, its elements).
+/// The Firestore collections (`collections/id-<key>.yaml`: name and fields with their types), as the Firestore page
+/// lists them (`Project::collections`).
+pub fn collections(files: &BTreeMap<String, String>, project: &mut Project) {
+    for (_, v) in defs(files, "collections") {
+        let Some(name) = text_of(&v, "identifier.name") else { continue };
+        let fields: Vec<Value> = match v.get("fields") { Some(Value::Object(o)) => o.values().cloned().collect(), Some(Value::Array(a)) => a.clone(), _ => vec![] };
+        let fields = fields.iter().filter_map(|f| {
+            let field = text_of(f, "identifier.name")?;
+            let (ty, structure, list) = crate::ff_import::declared_type(f.get("dataType").unwrap_or(&Value::Null));
+            let mut var = Variable::new(&field, ty, "");
+            var.is_list = list;
+            var.data_type = structure;
+            Some(var)
+        }).collect();
+        if !project.collections.iter().any(|c| c.name == name) { project.collections.push(DataType { name, fields, folder: String::new() }); }
+    }
+}
+
 pub fn enums(files: &BTreeMap<String, String>, project: &mut Project) {
     for dir in ["enums", "enum", "custom-enums"] {
         for (_, v) in defs(files, dir) {

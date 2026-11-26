@@ -45,7 +45,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 static PROPS: [PropSpec; 3] = [
     // Not `label`: the stored field holds the condition.
     PropSpec { name: "condition", label: "First Condition", ty: PropType::Text, optional: false, help: "the Boolean app state variable of the first branch (IF); \"\": always true",
-        binding: None, fields: &["label"], get: |p| json!(p.label()), set: |p, v| { *p.label_mut() = from("condition", v)?; Ok(()) } },
+        binding: Some("condition"), fields: &["label"], get: |p| json!(p.label()), set: |p, v| { *p.label_mut() = from("condition", v)?; Ok(()) } },
     PropSpec { name: "elseIfConditions", label: "Else If", ty: PropType::Object, optional: true,
         help: "the Else If conditions in order, each a Boolean app state variable (\"\": always true); null: none", binding: None, fields: &["spec.else_if"],
         get: |p| spec_lines(p, "else_if"), set: |p, v| set_spec_lines(p, "else_if", "elseIfConditions", v) },
@@ -61,6 +61,11 @@ static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
 /// exported, kept.
 pub(crate) fn else_branch(conditions: usize, children: usize) -> usize {
     conditions.max(children.saturating_sub(1))
+}
+
+/// The binding key of condition `i` (0: IF, then the Else Ifs): `condition`, `condition@1`…
+pub(crate) fn condition_key(i: usize) -> String {
+    if i == 0 { "condition".into() } else { format!("condition@{i}") }
 }
 
 /// The conditions: the first (IF), then the Else If ones.
@@ -243,6 +248,12 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     });
     let mut pick = format!("{}", conditions.len());
     for (i, c) in conditions.iter().enumerate().rev() {
+        // A condition set from variables (an import's: `condition`, then `condition@1`… for the Else Ifs): its value;
+        // the shown text is its description.
+        if let Some(value) = crate::bindings::dart_value(g.project, &n.props, &condition_key(i)) {
+            pick = format!("({value}) == true ? {i} : {pick}");
+            continue;
+        }
         // An empty condition always holds: its branch, without a constant test (dead code in the app).
         pick = if c.is_empty() { i.to_string() } else { format!("{} ? {i} : {pick}", condition_dart(g.project, c)) };
     }

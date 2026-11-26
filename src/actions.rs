@@ -555,6 +555,12 @@ pub const CATALOG: &[ActionDef] = &[
     a("custom_action", "Custom Action", "Custom Code", "</>", &[p("name", "Action name", P::Text, "myCustomAction"), p("arguments", "Arguments (name: value)", P::Multiline, ""), p("non_blocking", "Non-blocking (don't wait for it)", P::Bool, "false")], Some("")),
     a("custom_function", "Custom Function", "Custom Code", "ƒ", &[p("name", "Function name", P::Text, "")], Some("")),
     a("action_block", "Action Block", "Custom Code", "▦", &[p("name", "Action block", P::Text, "myActionBlock")], None),
+    // FlutterFlow's Terminate with a return value: an action block gives it back to the action that ran it (its
+    // output), a flow stops there.
+    a("return_value", "Return Value", "Custom Code", "↵", &[p("value", "Value", P::Text, "")], None),
+    // A loop over a list's items (FlutterFlow's Loop › Loop Over List): its counter, a local of the flow (`var name =
+    // value;`, then `name = value;` at each turn).
+    a("loop_counter", "Loop Counter", "Utilities", "#", &[p("name", "Counter", P::Text, "loopIndex"), p("value", "Value (Dart)", P::Text, "0"), p("assign", "Change it (not declare it)", P::Bool, "false")], None),
     a("execute_callback", "Execute Callback", "Custom Code", "↩", &[p("name", "Callback parameter", P::Text, "onSubmit")], None),
     // CustomInterfaceMethodCallActionClass.hierarchyItemsInternal 0x244c680; settings in
     // custom_classes::editor_ui (0x204f5d8).
@@ -1798,7 +1804,16 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
                 let value = c.params.get(&format!("arg:{}", v.name)).map(|s| s.trim()).filter(|s| !s.is_empty())?;
                 Some(format!(" {}: {}", ident(&v.name), if v.ty == VarType::String && !value.starts_with(['\'', '"']) { crate::codegen::dart_str(value) } else { value.to_string() }))
             }).collect()).unwrap_or_default();
-            vec![format!("await action_blocks.{}(context,{});", ident(c.get("name")), args.join(","))]
+            // The value its Return Value gives back, when the flow reads it (the action's output).
+            if c.output.trim().is_empty() { vec![format!("await action_blocks.{}(context,{});", ident(c.get("name")), args.join(","))] }
+            else { vec![format!("final {out} = await action_blocks.{}(context,{});", ident(c.get("name")), args.join(","))] }
+        }
+        "return_value" => vec![format!("return {};", crate::custom::value_dart(c.get("value").trim(), &crate::custom::Parameter { name: "value".into(), ty: "dynamic".into(), is_list: false, nullable: true }, project))],
+        "loop_counter" => {
+            let name = ident(c.get("name"));
+            let value = c.get("value").trim();
+            let value = if value.is_empty() { "0" } else { value };
+            vec![if c.get("assign") == "true" { format!("{name} = {value};") } else { format!("var {name} = {value};") }]
         }
         // Dart from the original's generators (MECHANICS.md, "Decompiled action code generators").
         "call_number" => vec![format!("await launchUrl(Uri(scheme: 'tel', path: {},));", q(c.get("number")))],

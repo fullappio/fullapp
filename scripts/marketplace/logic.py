@@ -315,4 +315,24 @@ def migrate(data):
                 order = [k for k in (page_key(p, classes) for p in nav.pop(old) or []) if k]
                 if order and "pageKeyRefOrder" not in nav:
                     nav["pageKeyRefOrder"] = [{"key": k} for k in order]
-    return collections(data)
+    added = collections(data)
+    added.update(own_blocks(data))
+    return added
+
+
+def own_blocks(data):
+    """The action blocks of a page or component (`classModel.actionComponentsConfig`) as the export writes them:
+    `<page|component>/id-<root key>/widget-class-action-components/id-<key>.yaml` (native.project_files' folders)."""
+    out = {}
+    classes = data.get("widgetClasses") or {}
+    pages = data.get("pageKeys") or data.get("legacyPages") or []
+    for ref, widget in classes.items():
+        blocks = ((widget.get("classModel") or {}).get("actionComponentsConfig") or {}).get("actionComponents") or []
+        if not blocks:
+            continue
+        root = widget["node"]
+        kind = "page" if ref in pages or root["key"] in pages or (root.get("type") == "Scaffold" and not data.get("componentKeys")) else "component"
+        for i, block in enumerate(blocks):
+            key = (block.get("identifier") or {}).get("key") or str(i)
+            out[f"{kind}/id-{root['key']}/widget-class-action-components/id-{key}.yaml"] = block
+    return out

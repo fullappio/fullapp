@@ -63,6 +63,11 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let c = Call::new(&format!("DragTarget<{}>", super::fine::dart_type(&crate::widget_specs::text(p, n.kind, "type"))));
     let c = if body.is_empty() { c.arg("onAcceptWithDetails", "(details) {}") }
         else { c.arg_callback("onAcceptWithDetails", "(details) async {".into(), body.lines().map(String::from).collect()) };
+    // On Drag Enter (it accepts what comes over it) and On Drag Exit.
+    let enter = g.callback_body(n, &[crate::model::Trigger::OnDragEnter], "");
+    let c = if enter.is_empty() { c } else { c.arg_callback("onWillAcceptWithDetails", "(details) {".into(), [format!("() async {{\n{enter}}}();"), "return true;".into()].into_iter().flat_map(|l| l.lines().map(String::from).collect::<Vec<_>>()).collect()) };
+    let exit = g.callback_body(n, &[crate::model::Trigger::OnDragExit], "");
+    let c = if exit.is_empty() { c } else { c.arg_callback("onLeave", "(data) async {".into(), exit.lines().map(String::from).collect()) };
     c.children(builder)
 }
 

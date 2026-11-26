@@ -203,9 +203,13 @@ impl Reader<'_> {
             "expandImage" => {
                 let mut c = match call("expand_image") { Ok(c) => c, Err(e) => return Some(Err(e)) };
                 let image = v.get("imagePath").or_else(|| v.get("image")).map(|x| self.value(Some(x), owner, Some(VarType::ImagePath)))
-                    .or_else(|| self.widget.and_then(|id| crate::app::find_node(self.project, id)).map(|n| match n.props.bindings.get("image_path") {
-                        Some(b) => bound_value(b),
-                        None => n.props.image_path().clone(),
+                    .or_else(|| self.widget.and_then(|id| crate::app::find_node(self.project, id)).and_then(|n| {
+                        // The widget's own picture, else the first one it holds (an image in a container).
+                        let mut found = None;
+                        n.walk(&mut |x| if found.is_none() && (x.props.bindings.contains_key("image_path") || !x.props.image_path().trim().is_empty()) && matches!(x.kind, Kind::Image | Kind::CircleImage) {
+                            found = Some(match x.props.bindings.get("image_path") { Some(b) => bound_value(b), None => x.props.image_path().clone() });
+                        });
+                        found
                     }))
                     .unwrap_or_default();
                 if image.trim().is_empty() { self.note("Expand Image on a widget without an image".into()); }

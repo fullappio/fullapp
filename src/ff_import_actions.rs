@@ -58,6 +58,12 @@ impl Outcome {
     }
 }
 
+/// A widget's visibility condition the tree's reader couldn't say as an expression (`ff_import::Reader::visibility`),
+/// kept in its `spec` as the archive's JSON; and a Conditional Builder's condition `i` (`RAW_CONDITION` + i). `import`
+/// makes them values set from a variable source and takes the keys away.
+pub const RAW_VISIBLE: &str = "ff_import.visible";
+pub const RAW_CONDITION: &str = "ff_import.condition@";
+
 /// Where the archive's keys lead in the project being imported (`ff_import::Reader`).
 pub struct Keys<'a> {
     /// A page's id by its Scaffold key, a component's by its root key, a widget's by its key.
@@ -124,8 +130,24 @@ fn slot(chain: &Value) -> Option<Slot> {
         "ON_SCROLL_TO_END" | "ON_SCROLLED_TO_END" => Slot::Flow(Trigger::OnScrolledToEnd),
         "ON_SCROLL_TO_START" | "ON_SCROLLED_TO_START" => Slot::Flow(Trigger::OnScrolledToStart),
         "ON_SCROLL_DIRECTION_CHANGED" => Slot::Flow(Trigger::OnScrollDirectionChanged),
-        "ON_ACCEPT" => Slot::Flow(Trigger::OnAccept),
-        "CALLBACK" => Slot::Callback(text_of(chain, "trigger.parameterIdentifier.key").or_else(|| text_of(chain, "trigger.parameterIdentifier.name"))?),
+        "ON_ACCEPT" | "ON_DRAG_ACCEPT" => Slot::Flow(Trigger::OnAccept),
+        "ON_DRAG_ENTER" => Slot::Flow(Trigger::OnDragEnter),
+        "ON_DRAG_EXIT" => Slot::Flow(Trigger::OnDragExit),
+        "ON_PINCODE_COMPLETE" => Slot::Flow(Trigger::OnCompleted),
+        "ON_DATE_SELECTED" => Slot::Flow(Trigger::OnChanged),
+        "ON_PULL_TO_REFRESH" => Slot::Flow(Trigger::OnPullToRefresh),
+        "ON_TAP_DOWN" => Slot::Flow(Trigger::OnTapDown),
+        "ON_TAP_UP" => Slot::Flow(Trigger::OnTapUp),
+        "ON_TAP_CANCEL" => Slot::Flow(Trigger::OnTapCancel),
+        "ON_HORIZONTAL_DRAG_DOWN" => Slot::Flow(Trigger::OnHorizontalDragDown),
+        "ON_HORIZONTAL_DRAG_UPDATE" => Slot::Flow(Trigger::OnHorizontalDragUpdate),
+        "ON_HORIZONTAL_DRAG_END" => Slot::Flow(Trigger::OnHorizontalDragEnd),
+        "ON_VERTICAL_DRAG_UPDATE" => Slot::Flow(Trigger::OnVerticalDragUpdate),
+        "ON_VERTICAL_DRAG_END" => Slot::Flow(Trigger::OnVerticalDragEnd),
+        "ON_PAN_UPDATE" => Slot::Flow(Trigger::OnPanUpdate),
+        // A callback names its Action parameter; an old one doesn't (its widget's only Action parameter).
+        "CALLBACK" | "TRIGGER_UNDEFINED" => Slot::Callback(text_of(chain, "trigger.parameterIdentifier.key").or_else(|| text_of(chain, "trigger.parameterIdentifier.name"))
+            .or_else(|| (text_of(chain, "trigger.triggerType").as_deref() != Some("TRIGGER_UNDEFINED")).then(String::new))?),
         _ => return None,
     })
 }
@@ -186,14 +208,28 @@ mod kinds;
 /// app events, the custom functions and the authentication are read before, by `ff_import_data`; a block it didn't
 /// make is made here).
 pub fn import(project: &mut Project, files: &BTreeMap<String, String>, keys: &Keys) -> Outcome {
-    let (targets, blocks, outcome) = {
+    let (targets, blocks, conditions, outcome) = {
         let mut reader = Reader::new(files, keys, project);
         let mut blocks = reader.action_blocks();
         let targets = reader.triggers();
         // The blocks made for custom actions' callbacks while the triggers were read.
         blocks.append(&mut reader.blocks);
-        (targets, blocks, std::mem::take(&mut reader.outcome))
+        let conditions = reader.conditions();
+        (targets, blocks, conditions, std::mem::take(&mut reader.outcome))
     };
+    // The conditions kept as the archive had them: values set from a variable source.
+    let roots = project.pages.iter_mut().map(|p| &mut p.root).chain(project.components.iter_mut().map(|c| &mut c.root));
+    for root in roots {
+        root.walk_mut(&mut |n| {
+            let keys: Vec<String> = n.props.spec.keys().filter(|k| k.as_str() == RAW_VISIBLE || k.starts_with(RAW_CONDITION)).cloned().collect();
+            for key in keys {
+                n.props.spec.remove(&key);
+                let Some(b) = conditions.get(&(n.id, key.clone())) else { continue };
+                if key == RAW_VISIBLE { n.props.bindings.insert("visible".into(), b.clone()); n.props.visible_if.clear(); }
+                else if let Ok(i) = key[RAW_CONDITION.len()..].parse::<usize>() { n.props.bindings.insert(crate::widgets::conditional_builder::condition_key(i), b.clone()); }
+            }
+        });
+    }
     // A block's actions go in the block of that name and place (an app block, or a page's or component's own).
     for block in blocks {
         match project.action_blocks.iter_mut().find(|b| b.name == block.name && b.page == block.page) {
@@ -324,6 +360,42 @@ impl<'a> Reader<'a> {
         }
     }
 
+    /// The Action parameters of a definition (a custom widget, a component) by its key: their keys.
+    fn action_parameters(&self, scope: &str) -> Vec<String> {
+        let Some(path) = self.files.keys().find(|p| p.ends_with(&format!("/id-{scope}.yaml")) && p.matches('/').count() == 1) else { return vec![] };
+        let Some(v) = yaml(self.files, path) else { return vec![] };
+        let mut out = vec![];
+        let mut add = |p: &Value, fallback: &str| {
+            let action = text_of(p, "dataType.scalarType").as_deref() == Some("Action") || text_of(p, "legacyType").as_deref() == Some("Action");
+            if action { out.push(text_of(p, "identifier.key").or_else(|| text_of(p, "identifier.name")).unwrap_or_else(|| fallback.to_string())); }
+        };
+        match v.get("params") { Some(Value::Object(o)) => for (k, p) in o { add(p, k) }, Some(Value::Array(a)) => for p in a { add(p, "") }, _ => {} }
+        for list in ["parameters", "arguments"] { if let Some(Value::Array(a)) = v.get(list) { for p in a { add(p, "") } } }
+        out
+    }
+
+    /// The conditions the tree's reader kept as the archive had them (`RAW_VISIBLE`, `RAW_CONDITION`): each one as a
+    /// Boolean value set from a variable source, by its widget and key.
+    fn conditions(&mut self) -> HashMap<(u64, String), Binding> {
+        let mut raw = vec![];
+        let roots = self.project.pages.iter().map(|p| (Owner::Page(p.id), &p.root)).chain(self.project.components.iter().map(|c| (Owner::Component(c.id), &c.root)));
+        for (owner, root) in roots {
+            root.walk(&mut |n| for (k, v) in &n.props.spec {
+                if k == RAW_VISIBLE || k.starts_with(RAW_CONDITION) { raw.push((owner, n.id, k.clone(), v.clone())); }
+            });
+        }
+        let mut out = HashMap::new();
+        for (owner, id, key, text) in raw {
+            self.at = format!("the condition of widget {id}");
+            let Ok(v) = serde_json::from_str::<Value>(&text) else { continue };
+            match self.bound(&v, owner, Some(VarType::Boolean)) {
+                Some(b) => { out.insert((id, key), b); }
+                None => { self.outcome.values_unread += 1; self.note("a widget's condition couldn't be read".into()); }
+            }
+        }
+        out
+    }
+
     /// The class of a custom class instance (`interfaceInstance`'s declared type), for a method call that doesn't
     /// name it.
     fn instance_class(&self, v: Option<&Value>) -> Option<String> {
@@ -420,6 +492,10 @@ impl<'a> Reader<'a> {
                     let widget = |path: &str| text_of(&file, &format!("{path}.key")).filter(|k| self.callback_inputs.contains_key(k))
                         .or_else(|| text_of(&file, &format!("{path}.name")).and_then(|n| self.widget_scopes.get(&n).cloned()));
                     let scope = text_of(&file, "componentClassKeyRef.key").or_else(|| widget("customWidgetIdentifier")).or_else(|| widget("parameterValues.customWidgetIdentifier"));
+                    let scope = scope.or_else(|| text_of(&file, "customWidgetName").and_then(|n| self.widget_scopes.get(&n).cloned()))
+                        .or_else(|| text_of(&file, "parameterValues.customWidgetName").and_then(|n| self.widget_scopes.get(&n).cloned()));
+                    // An old callback without its parameter: the widget's only Action parameter.
+                    let key = if key.is_empty() { scope.as_ref().and_then(|s| self.action_parameters(s).into_iter().next()).unwrap_or_default() } else { key };
                     inputs = scope.as_ref().and_then(|s| self.callback_inputs.get(s)).and_then(|m| m.get(&key)).cloned()
                         .or_else(|| self.callback_inputs.values().find_map(|m| m.get(&key).cloned())).unwrap_or_default();
                     Slot::Callback(self.parameter_by_key(scope.as_deref(), &key).or_else(|| text_of(&chain, "trigger.parameterIdentifier.name")).unwrap_or(key))
@@ -469,6 +545,10 @@ impl<'a> Reader<'a> {
             if let Some(c) = s.get("conditionActions") {
                 for t in c.get("trueActions").and_then(Value::as_array).cloned().unwrap_or_default() { n += self.count(t.get("trueAction"), folder); }
                 n += self.count(c.get("falseAction"), folder);
+            } else if let Some(l) = s.get("loopAction") {
+                n += self.count(l.get("action"), folder);
+            } else if let Some(p) = s.get("parallelActions") {
+                for b in p.get("actions").and_then(Value::as_array).cloned().unwrap_or_default() { n += self.count(Some(&b), folder); }
             } else if s.get("action").is_some() {
                 n += 1;
             }
@@ -485,6 +565,31 @@ impl<'a> Reader<'a> {
         while let Some(s) = step {
             if let Some(c) = s.get("conditionActions") {
                 out.extend(self.conditional(c, folder, owner));
+            } else if let Some(l) = s.get("loopAction") {
+                // A loop: while its condition holds, or over the items of a list.
+                let body = self.chain(l.get("action"), folder, owner);
+                if let Some(over) = l.get("loopOverList") {
+                    out.extend(self.loop_over_list(over, body, owner));
+                } else {
+                    let condition = self.condition(l.get("condition"), owner);
+                    out.push(Action::Loop { condition, body });
+                }
+            } else if let Some(p) = s.get("parallelActions") {
+                // Actions run together: each of its chains a branch.
+                let branches: Vec<Vec<Action>> = p.get("actions").and_then(Value::as_array).cloned().unwrap_or_default().iter().map(|b| self.chain(Some(b), folder, owner)).collect();
+                if !branches.is_empty() { out.push(Action::Parallel { branches }); }
+            } else if let Some(t) = s.get("terminate") {
+                // The flow ends here; an action block's with the value it gives back.
+                if flag(t, "returnValue.hasReturnValue") == Some(true) || t.pointer("/returnValue/value").is_some() {
+                    let mut c = crate::actions::new_call(crate::actions::def("return_value").expect("return_value is in the catalogue"));
+                    let value = self.value(t.pointer("/returnValue/value"), owner, None);
+                    c.params.insert("value".into(), value);
+                    let trigger = self.trigger.clone();
+                    self.outcome.read(&trigger, "return_value");
+                    out.push(Action::Do(c));
+                } else {
+                    out.push(Action::Terminate);
+                }
             } else if let Some(a) = s.get("action") {
                 // The action's own file, or the action itself (an action block's, a callback's).
                 let body = match (text_of(a, "key"), folder) {
@@ -520,6 +625,26 @@ impl<'a> Reader<'a> {
         if branches.is_empty() { return None; }
         let first = branches.remove(0);
         Some(Action::Conditional { condition: first.condition, then: first.actions, else_ifs: branches, otherwise })
+    }
+
+    /// A loop over a list's items (FlutterFlow's `loopOverList`): a counter in the flow's own Dart walks the list, the
+    /// body reads the item and its index (`LOOP_OVER_LIST`).
+    fn loop_over_list(&mut self, over: &Value, body: Vec<Action>, owner: Owner) -> Vec<Action> {
+        let key = text_of(over, "key").unwrap_or_default();
+        let index = format!("loopIndex{}", crate::codegen::pascal(&key));
+        let mut args = BTreeMap::new();
+        let list = over.get("list").and_then(|l| self.dart(l, owner, &mut args, &mut vec![])).unwrap_or_else(|| "const []".into());
+        let condition = self.expression(format!("{index} < (({list}) as List? ?? const []).length"), args, Some(VarType::Boolean));
+        let mut start = crate::actions::new_call(crate::actions::def("loop_counter").expect("loop_counter is in the catalogue"));
+        start.params.insert("name".into(), index.clone());
+        start.params.insert("value".into(), "0".into());
+        let mut next = crate::actions::new_call(crate::actions::def("loop_counter").expect("loop_counter is in the catalogue"));
+        next.params.insert("name".into(), index.clone());
+        next.params.insert("value".into(), format!("{index} + 1"));
+        next.params.insert("assign".into(), "true".into());
+        let mut body = body;
+        body.push(Action::Do(next));
+        vec![Action::Do(start), Action::Loop { condition: Condition { left: condition, op: CondOp::IsTrue, ..Default::default() }, body }]
     }
 
     /// A condition: the whole check as one Boolean value (`(…) == true`).
@@ -798,7 +923,9 @@ impl<'a> Reader<'a> {
             }
             "launchUrl" | "launchURL" => {
                 let mut c = call("launch_url")?;
-                c.params.insert("url".into(), self.value(v.get("url"), owner, Some(VarType::String)));
+                // The URL typed, or the value it is set from (`launchUrl.variable`).
+                let url = if v.get("url").is_some() { v.get("url") } else { Some(v) };
+                c.params.insert("url".into(), self.value(url, owner, Some(VarType::String)));
                 c
             }
             other => return match self.more(other, v, body, owner, &output) {
@@ -863,8 +990,13 @@ impl<'a> Reader<'a> {
     /// Update App State / Page State / Component State: one action, as FlutterFlow's, its first field in `variable`,
     /// `op`, `value`, `index` and the others after it in `more` (`actions::more_fields`).
     fn state_update(&mut self, v: &Value, owner: Owner, body: &Value) -> Result<Vec<Action>, String> {
+        // An old update (« Update Local State ») names no kind of state: the app state's, when its field is one.
+        let app_field = |u: &Value| self.keys.state.get(&text_of(u, "fieldIdentifier.key").unwrap_or_default()).cloned().or_else(|| text_of(u, "fieldIdentifier.name"))
+            .is_some_and(|n| self.project.app_state.iter().any(|x| x.name == n));
+        let old_app = text_of(v, "stateVariableType").is_none() && v.get("updates").and_then(Value::as_array).is_some_and(|a| !a.is_empty() && a.iter().all(app_field));
         let kind = match (text_of(v, "stateVariableType").as_deref(), owner) {
             (Some("APP_STATE"), _) => "update_app_state",
+            (None, _) if old_app => "update_app_state",
             (_, Owner::Component(_)) => "update_component_state",
             _ => "update_page_state",
         };
@@ -1335,6 +1467,18 @@ impl<'a> Reader<'a> {
             "SIMPLE_SEARCH" => "searchResults".into(),
             "ALGOLIA_SEARCH" => "algoliaResults".into(),
             "UPLOADED_MEDIA" => "uploadedFileUrl".into(),
+            // The item (or its index) of the list a loop goes over (`loop_over_list`).
+            "LOOP_OVER_LIST" => {
+                let l = var.pointer("/baseVariable/loopOverList")?;
+                let index = format!("loopIndex{}", crate::codegen::pascal(&text_of(l, "loopOverListKeyRef.key")?));
+                if ops.first().is_some_and(|o| o.get("indexInList").is_some()) {
+                    ops.remove(0);
+                    index
+                } else {
+                    let list = self.dart(l.get("listVariable")?, owner, args, lambdas)?;
+                    format!("(({list}) as List)[{index}]")
+                }
+            }
             "CREATE_JSON_MAP" => {
                 let entries = var.pointer("/baseVariable/createJsonMap/entries").and_then(Value::as_array).cloned().unwrap_or_default();
                 let mut parts = vec![];

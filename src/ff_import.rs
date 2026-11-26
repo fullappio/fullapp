@@ -242,7 +242,8 @@ fn cross_axis(s: &str) -> CrossAxis {
 }
 
 pub(crate) fn var_type(scalar: &str) -> VarType {
-    match scalar { "Integer" => VarType::Integer, "Double" => VarType::Double, "Boolean" => VarType::Boolean, "Color" => VarType::Color, "DateTime" => VarType::DateTime, "ImagePath" => VarType::ImagePath, "VideoPath" => VarType::VideoPath, "AudioPath" => VarType::AudioPath, "LatLng" => VarType::LatLng, "JSON" => VarType::Json, "Action" => VarType::Action, "Widget" | "WidgetBuilder" => VarType::ChildWidget, _ => VarType::String }
+    match scalar { "Integer" => VarType::Integer, "Double" => VarType::Double, "Boolean" => VarType::Boolean, "Color" => VarType::Color, "DateTime" => VarType::DateTime, "ImagePath" => VarType::ImagePath, "VideoPath" => VarType::VideoPath, "AudioPath" => VarType::AudioPath, "LatLng" => VarType::LatLng, "JSON" => VarType::Json, "Action" => VarType::Action, "Widget" | "WidgetBuilder" => VarType::ChildWidget,
+        "DocumentReference" => VarType::DocumentReference, "Document" => VarType::Document, "Enum" => VarType::Enum, _ => VarType::String }
 }
 
 /// A declared type (`dataType`): its scalar type, the data struct it names, and whether it's a list.
@@ -250,7 +251,12 @@ pub(crate) fn declared_type(t: &Value) -> (VarType, String, bool) {
     let list = t.get("listType").is_some();
     let scalar = text_of(t, "scalarType").or_else(|| text_of(t, "listType.scalarType")).unwrap_or_default();
     let structure = text_of(t, "subType.dataStructIdentifier.name").or_else(|| text_of(t, "listType.subType.dataStructIdentifier.name")).unwrap_or_default();
-    if scalar == "DataStruct" && !structure.is_empty() { (VarType::DataType, structure, list) } else { (var_type(&scalar), String::new(), list) }
+    if scalar == "DataStruct" && !structure.is_empty() { return (VarType::DataType, structure, list); }
+    // An enum's value: the enum's name with it.
+    if scalar == "Enum" {
+        if let Some(e) = text_of(t, "subType.enumIdentifier.name").or_else(|| text_of(t, "listType.subType.enumIdentifier.name")) { return (VarType::Enum, e, list); }
+    }
+    (var_type(&scalar), String::new(), list)
 }
 
 /// The API groups (`api-group/id-<key>.yaml`: name, base URL) and their calls (`api-group-endpoint/`), with the
@@ -1101,8 +1107,27 @@ impl Reader<'_> {
                 at(&file, "props.visibility.visibleValue.mostRecentInputValue").and_then(Value::as_bool).unwrap_or(false)
             });
             if let Some(i) = shown.filter(|i| *i > 0) { n.props.spec.insert("cb_show".into(), i.to_string()); }
-            // One condition per branch but the last (ELSE), so the panel lists them all.
-            if n.children.len() > 2 { n.props.spec.insert("else_if".into(), vec![String::new(); n.children.len() - 2].join("\n")); }
+            // One condition per branch but the last (ELSE), so the panel lists them all. Each branch's condition is its
+            // visibility in the archive: the builder's condition (its value, and its description as the shown text).
+            let mut shown = vec![];
+            let count = n.children.len().saturating_sub(1).max(1);
+            for i in 0..count {
+                let Some(child) = n.children.get_mut(i) else { break };
+                // The branch's own visibility, else its placeholder's in the archive (the placeholder isn't kept).
+                let b = child.props.bindings.remove("visible").or_else(|| {
+                    let file = branches.get(i).and_then(|b| text_of(b, "key")).and_then(|k| yaml(self.files, &format!("{dir}/id-{k}.yaml")))?;
+                    let mut props = WidgetProps::default();
+                    self.visibility(&mut props, file.get("props")?, owner);
+                    if let Some(raw) = props.spec.remove(crate::ff_import_actions::RAW_VISIBLE) { n.props.spec.insert(format!("{}{i}", crate::ff_import_actions::RAW_CONDITION), raw); }
+                    props.bindings.remove("visible")
+                });
+                let b = b.or_else(|| { child.props.spec.remove(crate::ff_import_actions::RAW_VISIBLE).map(|raw| { n.props.spec.insert(format!("{}{i}", crate::ff_import_actions::RAW_CONDITION), raw); }); None });
+                let raw = n.props.spec.contains_key(&format!("{}{i}", crate::ff_import_actions::RAW_CONDITION));
+                shown.push(b.as_ref().map(|b| if b.shown.is_empty() { "condition".to_string() } else { b.shown.clone() }).unwrap_or_else(|| if raw { "condition".into() } else { String::new() }));
+                if let Some(b) = b { n.props.bindings.insert(crate::widgets::conditional_builder::condition_key(i), b); }
+            }
+            *n.props.label_mut() = shown.first().cloned().unwrap_or_default();
+            if n.children.len() > 2 { n.props.spec.insert("else_if".into(), shown[1..].join("\n")); }
         }
         // A backend query calling an API (« databaseRequest.apiCall »: VocoStar's clones): kept with the values passed to
         // the call; what reads its response (« query@<this widget's key> ») points at it.
@@ -1258,7 +1283,9 @@ impl Reader<'_> {
     fn visibility(&mut self, p: &mut WidgetProps, v: &Value, owner: Option<u64>) {
         let Some(value) = at(v, "visibility.visibleValue").filter(|value| value.get("variable").is_some()) else { return };
         let mut args = BTreeMap::new();
-        let Some(code) = self.code_of(value, owner, None, &mut args) else { return };
+        // A condition this reader can't say as an expression: kept as it is, for the actions' reader to make it a value
+        // (`ff_import_actions::conditions`).
+        let Some(code) = self.code_of(value, owner, None, &mut args) else { p.spec.insert(crate::ff_import_actions::RAW_VISIBLE.into(), value.to_string()); return };
         args.insert("expression".into(), Input { ty: VarType::String, value: code, variable: None });
         let mut b = Binding::new(Source::CustomExpression, crate::variable_sources::CODE);
         b.args = args;
@@ -2014,6 +2041,7 @@ fn read_project(files: &BTreeMap<String, String>, archive: Option<&Path>, local_
         let keys = reader.data_keys.clone();
         let component_ids = reader.components.clone();
         crate::ff_import_data::enums(&files, &mut project);
+        crate::ff_import_data::collections(&files, &mut project);
         crate::ff_import_data::environment(&files, &mut project);
         let asset = |p: &str| reader.asset(p);
         let mut notes = vec![];

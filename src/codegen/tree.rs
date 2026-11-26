@@ -348,6 +348,28 @@ impl<'a> Gen<'a> {
             self.line(ind + 1, "child:");
             ind += 1;
         }
+        // The finer gestures (On Tap Down… On Pan Update): a GestureDetector around it, the gesture's details given to
+        // its actions.
+        let gestures: Vec<_> = Trigger::GESTURES.iter().filter_map(|(t, callback, arg)| n.flows.iter().find(|f| f.trigger == *t && !f.actions.is_empty()).map(|f| (*callback, *arg, f))).collect();
+        if !gestures.is_empty() {
+            self.line(ind, "GestureDetector(");
+            for (callback, arg, flow) in gestures {
+                self.line(ind + 1, &format!("{callback}: ({arg}) async {{"));
+                self.actions(ind + 2, &flow.actions);
+                self.line(ind + 1, "},");
+            }
+            self.line(ind + 1, "child:");
+            ind += 1;
+        }
+        // On Pull To Refresh: a RefreshIndicator around the scrollable.
+        if let Some(flow) = n.flows.iter().find(|f| f.trigger == Trigger::OnPullToRefresh && !f.actions.is_empty()) {
+            self.line(ind, "RefreshIndicator(");
+            self.line(ind + 1, "onRefresh: () async {");
+            self.actions(ind + 2, &flow.actions);
+            self.line(ind + 1, "},");
+            self.line(ind + 1, "child:");
+            ind += 1;
+        }
         // The widget's own alignment: an Align around it, outside its padding (as FlutterFlow writes it).
         if let Some((x, y)) = crate::render::align_self(n) {
             self.line(ind, &format!("Align(alignment: AlignmentDirectional({x:.1}, {y:.1}), child:"));
