@@ -35,7 +35,7 @@ pub struct Entry {
 }
 
 /// What a bench imports: a template of the marketplace folder, or an archive.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub enum Source {
     Template(std::path::PathBuf, String),
     Archive(std::path::PathBuf),

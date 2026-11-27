@@ -10,15 +10,22 @@
 //! widget does; exported when the code of its page or component does. Each comparison is first made between two
 //! imports of the unchanged archive: what differs between them (an animation, a time) can't be told and says so.
 //!
-//! `fullapp --conformity <folder of zips> [--only <id>,…] [--jobs <n>] [--json <report.json>] [--markdown <file.md>]
-//!  [--no-ui] [--limit <n>]`
+//! A property is measured where its value isn't the one most templates give it (often FlutterFlow's default, which
+//! changes nothing), changed to another value the templates give it, then perturbed, then removed; one that isn't read
+//! there is measured again in up to two other templates. A source is measured in up to three of the places it is used
+//! (a padding, a text, an action's value). The canvas and the preview are compared with the pictures they draw (the
+//! texts and layers FullApp rasterizes into textures), not only their shapes.
+//!
+//! `fullapp --conformity <marketplace-local | folder of zips> [--only <id>,…] [--jobs <n>] [--json <report.json>]
+//!  [--markdown <file.md>] [--no-ui] [--limit <n>]`
 //!
 //! `--no-ui` leaves out (b) and (c) (no frames drawn); `--limit <n>` measures the first n properties only.
 
 use crate::model::{Kind, Node, Project};
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use crate::marketplace_bench::Source;
+use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
@@ -61,7 +68,7 @@ pub struct Row {
 /// An occurrence of something of the archives: the file it is in, the path to it there, the widget's key.
 #[derive(Clone, Debug)]
 struct Site {
-    template: PathBuf,
+    template: Source,
     /// Files in the template (the smallest template is measured).
     size: usize,
     file: String,
@@ -76,14 +83,70 @@ struct Tally {
     templates: BTreeSet<String>,
     occurrences: usize,
     site: Option<Site>,
+    /// The values it is given (a property's) or the places it is used in (a source's), with how many times.
+    values: BTreeMap<String, usize>,
+    /// The smallest template's site for each of those values.
+    by_value: BTreeMap<String, Site>,
 }
 
+/// The distinct values kept for a row (the others are counted with the first ones).
+const VALUES_KEPT: usize = 24;
+
 impl Tally {
-    fn add(&mut self, template: &str, site: Site) {
+    fn add(&mut self, template: &str, site: Site, value: Option<String>) {
         self.templates.insert(template.to_string());
         self.occurrences += 1;
+        if let Some(value) = value {
+            if self.values.len() < 4 * VALUES_KEPT || self.values.contains_key(&value) { *self.values.entry(value.clone()).or_default() += 1; }
+            match self.by_value.get(&value) {
+                Some(s) if s.size <= site.size => {}
+                _ if self.by_value.len() >= VALUES_KEPT && !self.by_value.contains_key(&value) => {}
+                _ => { self.by_value.insert(value, site.clone()); }
+            }
+        }
         if self.site.as_ref().is_none_or(|s| site.size < s.size) { self.site = Some(site); }
     }
+
+    /// The value most occurrences have (for a property, mostly FlutterFlow's default).
+    fn mode(&self) -> Option<&String> {
+        self.values.iter().max_by_key(|(_, n)| **n).map(|(v, _)| v)
+    }
+
+    /// Where to measure it: up to three sites of templates whose value isn't the most common one (the smallest
+    /// templates first), else the smallest template's.
+    fn sites(&self) -> Vec<Site> {
+        let mode = self.mode();
+        let mut others: Vec<&Site> = self.by_value.iter().filter(|(v, _)| Some(*v) != mode).map(|(_, s)| s).collect();
+        others.sort_by_key(|s| (s.size, s.template.id()));
+        let mut out: Vec<Site> = vec![];
+        for s in others {
+            if out.len() >= 3 { break }
+            if !out.iter().any(|o| o.template.id() == s.template.id()) { out.push(s.clone()) }
+        }
+        if out.is_empty() { out.extend(self.site.clone()); }
+        out
+    }
+
+    /// The values the templates give it, the most common first: what a measure changes a value to.
+    fn observed(&self) -> Vec<Value> {
+        let mut v: Vec<(&String, &usize)> = self.values.iter().collect();
+        v.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
+        v.into_iter().take(6).filter_map(|(k, _)| serde_json::from_str(k).ok()).collect()
+    }
+}
+
+/// What a measure compares of a value: its typed value (`inputValue`), else the value itself, as JSON.
+fn value_key(v: &Value) -> String {
+    let v = v.as_object().filter(|o| is_value(o)).and_then(|o| o.get("inputValue")).unwrap_or(v);
+    let text = v.to_string();
+    if text.len() <= 300 { return text }
+    let end = (0..=300).rev().find(|i| text.is_char_boundary(*i)).unwrap_or(0);
+    format!("{}…", &text[..end])
+}
+
+/// The value at `path` in `v`.
+fn value_at<'a>(v: &'a Value, path: &[String]) -> Option<&'a Value> {
+    path.iter().try_fold(v, |x, p| match x { Value::Array(a) => a.get(p.parse::<usize>().ok()?), Value::Object(o) => o.get(p), _ => None })
 }
 
 #[derive(Default)]
@@ -131,34 +194,35 @@ fn action_name(a: &Map<String, Value>) -> Option<(String, String)> {
     Some((ty.map(|t| format!("{k}:{t}")).unwrap_or_else(|| k.clone()), k.clone()))
 }
 
-fn scan(path: &Path, inv: &Mutex<Inventory>) {
-    let Ok(files) = crate::ff_import::read_archive(path) else { return };
-    let template = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+fn scan(path: &Source, inv: &Mutex<Inventory>) {
+    let Ok(files) = path.files() else { return };
+    let template = path.id();
     let size = files.len();
     let mut local = Inventory::default();
     for name in files.keys().filter(|n| n.ends_with(".yaml")) {
         let Some(v) = crate::ff_import::yaml(&files, name) else { continue };
         let in_tree = name.contains("/node/") && !name.contains("/trigger_actions/");
         let key = name.rsplit("/node/id-").next().and_then(|r| r.split(['/', '.']).next()).unwrap_or_default().to_string();
-        let at = |p: Vec<String>| Site { template: path.to_path_buf(), size, file: name.clone(), path: p, key: key.clone() };
+        let at = |p: Vec<String>| Site { template: path.clone(), size, file: name.clone(), path: p, key: key.clone() };
         if in_tree {
             if let Some(ty) = v.get("type").and_then(Value::as_str) {
-                local.widgets.entry(ty.to_string()).or_default().add(&template, at(vec![]));
+                local.widgets.entry(ty.to_string()).or_default().add(&template, at(vec![]), None);
                 let mut paths = vec![];
                 if let Some(props) = v.get("props") { property_paths(props, &mut vec![], &mut paths); }
                 let mut seen = BTreeSet::new();
                 for p in paths {
                     let name = path_name(&p);
                     if !seen.insert(name.clone()) { continue }
+                    let value = v.get("props").and_then(|props| value_at(props, &p)).map(value_key);
                     let mut full = vec!["props".to_string()];
                     full.extend(p);
-                    local.props.entry((ty.to_string(), name)).or_default().add(&template, at(full));
+                    local.props.entry((ty.to_string(), name)).or_default().add(&template, at(full), value);
                 }
             }
         }
         if name.contains("/trigger_actions/") {
             if let Some(t) = v.pointer("/trigger/triggerType").and_then(Value::as_str) {
-                local.triggers.entry(t.to_string()).or_default().add(&template, at(vec![]));
+                local.triggers.entry(t.to_string()).or_default().add(&template, at(vec![]), None);
             }
         }
         // The actions (in the triggers, the action blocks) and the value sources, anywhere.
@@ -170,12 +234,14 @@ fn scan(path: &Path, inv: &Mutex<Inventory>) {
                         if let Some((n, kind)) = action_name(a) {
                             let mut q = p.clone();
                             q.extend(["action".to_string(), kind]);
-                            local.actions.entry(n).or_default().add(&template, at(q));
+                            local.actions.entry(n).or_default().add(&template, at(q), None);
                         }
                     }
                     if let Some(Value::String(s)) = o.get("source") {
                         if s.chars().all(|c| c.is_ascii_uppercase() || c == '_') && o.len() > 1 && p.last().is_some_and(|l| l == "variable") {
-                            local.sources.entry(s.clone()).or_default().add(&template, at(p.clone()));
+                            // Where it is used (« padding/leftValue », « textValue », an action's value): its places.
+                            let place = p.iter().rev().skip(1).filter(|x| x.parse::<usize>().is_err()).take(2).cloned().collect::<Vec<_>>().join("/");
+                            local.sources.entry(s.clone()).or_default().add(&template, at(p.clone()), Some(json!(place).to_string()));
                         }
                     }
                     for (k, y) in o { let mut q = p.clone(); q.push(k.clone()); stack.push((q, y)); }
@@ -192,6 +258,16 @@ fn scan(path: &Path, inv: &Mutex<Inventory>) {
             e.templates.extend(t.templates);
             e.occurrences += t.occurrences;
             if let Some(s) = t.site { if e.site.as_ref().is_none_or(|x| s.size < x.size) { e.site = Some(s); } }
+            for (v, n) in t.values {
+                if e.values.len() < 4 * VALUES_KEPT || e.values.contains_key(&v) { *e.values.entry(v).or_default() += n; }
+            }
+            for (v, s) in t.by_value {
+                match e.by_value.get(&v) {
+                    Some(x) if x.size <= s.size => {}
+                    _ if e.by_value.len() >= VALUES_KEPT && !e.by_value.contains_key(&v) => {}
+                    _ => { e.by_value.insert(v, s); }
+                }
+            }
         }
     }
     merge(&mut all.widgets, local.widgets);
@@ -327,15 +403,30 @@ fn drawn(p: &Project, owner: Owner, id: Option<u64>, tab: crate::app::RightTab, 
         app.selected = id;
         app.right = tab;
         if preview { app.start_preview(); }
+        // What each texture holds (the texts and layers FullApp rasterizes, the pictures), from every frame's uploads:
+        // a text drawn in another colour is another picture on the same rectangle.
+        let mut pictures: std::collections::HashMap<egui::TextureId, u64> = std::collections::HashMap::new();
+        let keep = |out: &egui::FullOutput, pictures: &mut std::collections::HashMap<egui::TextureId, u64>| {
+            for (id, delta) in &out.textures_delta.set {
+                if *id == egui::TextureId::default() { continue }
+                let egui::ImageData::Color(image) = &delta.image;
+                let mut h = std::collections::hash_map::DefaultHasher::new();
+                if delta.pos.is_some() { pictures.get(id).hash(&mut h); }
+                (delta.pos, image.size).hash(&mut h);
+                for p in image.pixels.iter().step_by(3) { p.to_array().hash(&mut h); }
+                pictures.insert(*id, h.finish());
+            }
+        };
         let mut out = frame(&ctx, &mut app);
-        for _ in 0..2 { out = frame(&ctx, &mut app); }
+        keep(&out, &mut pictures);
+        for _ in 0..2 { out = frame(&ctx, &mut app); keep(&out, &mut pictures); }
         let (mut canvas, mut panel) = (std::collections::hash_map::DefaultHasher::new(), std::collections::hash_map::DefaultHasher::new());
         let dump = std::env::var("FULLAPP_CONFORMITY_DUMP").ok();
         let mut lines = vec![];
         for s in &out.shapes {
             let r = s.shape.visual_bounding_rect();
             if !r.is_finite() { continue }
-            let text = blank_ids(&fingerprint(&s.shape));
+            let text = blank_ids(&fingerprint(&s.shape, &pictures));
             if dump.is_some() { lines.push(format!("{} {text}", r.center().x)); }
             if r.center().x >= PANEL_X && !preview { text.hash(&mut panel) } else if r.center().x > 260.0 || preview { text.hash(&mut canvas) }
         }
@@ -350,22 +441,25 @@ fn drawn(p: &Project, owner: Owner, id: Option<u64>, tab: crate::app::RightTab, 
 
 /// What a shape draws, without what changes from one drawing to the next: where the font atlas placed its glyphs, the
 /// textures' numbers (pictures loaded in another order).
-fn fingerprint(shape: &egui::Shape) -> String {
+fn fingerprint(shape: &egui::Shape, pictures: &std::collections::HashMap<egui::TextureId, u64>) -> String {
+    // A texture by what it holds (the font atlas, laid out anew each time, is left out).
+    let picture = |id: &egui::TextureId| if *id == egui::TextureId::default() { String::new() } else { format!(" P{:?}", pictures.get(id)) };
     match shape {
-        egui::Shape::Vec(v) => v.iter().map(fingerprint).collect::<Vec<_>>().join(";"),
+        egui::Shape::Vec(v) => v.iter().map(|s| fingerprint(s, pictures)).collect::<Vec<_>>().join(";"),
         egui::Shape::Text(t) => {
             let formats: Vec<String> = t.galley.job.sections.iter().map(|s| format!("{:?}/{:?}/{:?}", s.format.font_id, s.format.color, s.format.underline)).collect();
             format!("T{:?} {:?} {:?} {:?} {:?} {}", t.pos, t.galley.job.text, t.galley.size(), t.override_text_color, t.angle, formats.join(","))
         }
         egui::Shape::Mesh(m) => {
             let v: Vec<String> = m.vertices.iter().map(|v| format!("{:.1},{:.1},{:?}", v.pos.x, v.pos.y, v.color)).collect();
-            format!("M{} {}", m.indices.len(), v.join(" "))
+            format!("M{} {}{}", m.indices.len(), v.join(" "), picture(&m.texture_id))
         }
         egui::Shape::Callback(c) => format!("C{:?}", c.rect),
         other => {
             let d = format!("{other:?}");
-            // A rectangle's picture: its texture's number left out.
-            match d.find("fill_texture_id") { Some(i) => d[..i].to_string(), None => d }
+            // A rectangle's picture: its texture's number left out, what it holds kept.
+            let texture = match other { egui::Shape::Rect(r) => r.brush.as_ref().map(|b| picture(&b.fill_texture_id)).unwrap_or_default(), _ => String::new() };
+            match d.find("fill_texture_id") { Some(i) => format!("{}{texture}", &d[..i]), None => d }
         }
     }
 }
@@ -373,6 +467,8 @@ fn fingerprint(shape: &egui::Shape) -> String {
 /// How one occurrence is changed.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Change {
+    /// Its value changed to another one the templates give it (`Job::observed`).
+    Observed,
     /// Its value moved (a number, a flag, a colour, a text).
     Perturb,
     /// Its value removed.
@@ -420,11 +516,11 @@ fn perturb(v: &mut Value) -> bool {
 }
 
 /// `files` with the occurrence at `site` changed: None when it can't be.
-fn mutate(files: &BTreeMap<String, String>, site: &Site, change: Change) -> Option<BTreeMap<String, String>> {
+fn mutate(files: &BTreeMap<String, String>, site: &Site, change: Change, observed: &[Value]) -> Option<BTreeMap<String, String>> {
     let mut out = files.clone();
     if site.path.is_empty() {
         // The whole file (a trigger): removed.
-        if change == Change::Perturb { return None }
+        if change != Change::Remove { return None }
         out.remove(&site.file);
         return Some(out);
     }
@@ -435,6 +531,19 @@ fn mutate(files: &BTreeMap<String, String>, site: &Site, change: Change) -> Opti
         parent = match parent { Value::Array(a) => a.get_mut(p.parse::<usize>().ok()?)?, Value::Object(o) => o.get_mut(p)?, _ => return None };
     }
     match (change, parent) {
+        (Change::Observed, parent) => {
+            let target = match parent { Value::Array(a) => a.get_mut(last.parse::<usize>().ok()?)?, Value::Object(o) => o.get_mut(last)?, _ => return None };
+            let now = value_key(target);
+            let other = observed.iter().find(|x| x.to_string() != now)?.clone();
+            match target {
+                // A typed value: the other one typed (a binding left as it is).
+                Value::Object(o) if is_value(o) => {
+                    if o.contains_key("mostRecentInputValue") { o.insert("mostRecentInputValue".into(), other.clone()); }
+                    o.insert("inputValue".into(), other);
+                }
+                t => *t = other,
+            }
+        }
         (Change::Perturb, Value::Object(o)) => { if !perturb(o.get_mut(last)?) { return None } }
         (Change::Perturb, Value::Array(a)) => { if !perturb(a.get_mut(last.parse::<usize>().ok()?)?) { return None } }
         (Change::Remove, Value::Object(o)) => { o.remove(last)?; }
@@ -448,7 +557,10 @@ fn mutate(files: &BTreeMap<String, String>, site: &Site, change: Change) -> Opti
 /// What to measure of one row.
 struct Job {
     row: usize,
-    site: Site,
+    /// Where to measure it, in order: the next one when the first isn't read (`Tally::sites`).
+    sites: Vec<Site>,
+    /// The values the templates give it, the most common first (`Change::Observed`).
+    observed: Vec<Value>,
     /// The changes to try, in order, until one is read.
     changes: &'static [Change],
     /// Drawn on the canvas (widgets' properties, sources), shown in the panel's `tab`.
@@ -457,37 +569,37 @@ struct Job {
 }
 
 /// The states of each job of one template.
-fn measure(template: &Path, jobs: &[&Job], ui: bool, results: &Mutex<Vec<(usize, [State; 5], String)>>) {
-    let Ok(files) = crate::ff_import::read_archive(template) else { return };
-    let cache = template.parent().and_then(Path::parent).map(|root| root.join("template-assets")).filter(|c| c.join("index.json").is_file());
+fn measure(template: &Source, jobs: &[(&Job, &Site)], ui: bool, results: &Mutex<Vec<(usize, [State; 5], String)>>) {
+    let Ok(files) = template.files() else { return };
+    let cache = template.cache();
     let cache = cache.as_deref();
     let (Some(base), Some(again)) = (import(&files, cache), import(&files, cache)) else {
-        for j in jobs { results.lock().unwrap().push((j.row, [State::Na; 5], "the template doesn't import".into())) }
+        for (j, _) in jobs { results.lock().unwrap().push((j.row, [State::Na; 5], "the template doesn't import".into())) }
         return;
     };
     let whole_stable = base.whole == again.whole;
-    for job in jobs {
+    for &(job, site) in jobs {
         let mut states = [State::Na; 5];
         let mut note = String::new();
-        let Some((owner, id)) = locate(&base, &job.site.key) else {
+        let Some((owner, id)) = locate(&base, &site.key) else {
             // Outside the widgets (the app state, an action block, the authentication): the project and all its code.
-            results.lock().unwrap().push((job.row, app_level(&files, cache, &base, &again, whole_stable, job), format!("{}: {} (the app's)", stem(template), job.site.file)));
+            results.lock().unwrap().push((job.row, app_level(&files, cache, &base, &again, whole_stable, job, site), format!("{}: {} (the app's)", template.id(), site.file)));
             continue;
         };
         let name = owner_name(&base.project, owner);
         let node_of = |s: &Snapshot| -> String {
-            let Some((_, Some(id))) = locate(s, &job.site.key) else { return String::new() };
+            let Some((_, Some(id))) = locate(s, &site.key) else { return String::new() };
             crate::app::find_node(&s.project, id).and_then(|n| { let mut v = serde_json::to_value(n).ok()?; v.as_object_mut()?.remove("children"); Some(normal(&v)) }).unwrap_or_default()
         };
         let base_code = code(&base.project, owner);
         let code_stable = same_owner(&again.project, &name).is_some_and(|o| code(&again.project, o) == base_code);
         let mut read = None;
         for change in job.changes {
-            let Some(files2) = mutate(&files, &job.site, *change) else { continue };
-            let Some(m) = import(&files2, cache) else { note = format!("{}: {change:?} makes the import fail", stem(template)); continue };
+            let Some(files2) = mutate(&files, site, *change, &job.observed) else { continue };
+            let Some(m) = import(&files2, cache) else { note = format!("{}: {change:?} makes the import fail", template.id()); continue };
             let differs = if whole_stable { m.whole != base.whole } else { node_of(&m) != node_of(&base) };
             if differs { read = Some((*change, m)); break }
-            note = format!("{}: {:?} changes nothing", stem(template), job.changes);
+            note = format!("{}: {:?} changes nothing at {}", template.id(), job.changes, site.key);
         }
         let Some((change, m)) = read else {
             states[0] = if whole_stable || id.is_some() { State::No } else { State::Unstable };
@@ -495,7 +607,7 @@ fn measure(template: &Path, jobs: &[&Job], ui: bool, results: &Mutex<Vec<(usize,
             continue;
         };
         states[0] = State::Yes;
-        note = format!("{}: {change:?} at {} ({name})", stem(template), job.site.key);
+        note = format!("{}: {change:?} at {} ({name})", template.id(), site.key);
         let m_owner = same_owner(&m.project, &name);
         states[4] = match m_owner {
             None => State::Yes,
@@ -503,10 +615,10 @@ fn measure(template: &Path, jobs: &[&Job], ui: bool, results: &Mutex<Vec<(usize,
             Some(o) => if code(&m.project, o) != base_code { State::Yes } else { State::No },
         };
         if ui {
-            let m_id = locate(&m, &job.site.key).and_then(|(_, i)| i);
+            let m_id = locate(&m, &site.key).and_then(|(_, i)| i);
             let pair = |s: &Snapshot, o: Owner, i: Option<u64>, preview: bool| drawn(&s.project, o, i, job.tab, preview);
             let again_owner = same_owner(&again.project, &name).unwrap_or(owner);
-            let again_id = locate(&again, &job.site.key).and_then(|(_, i)| i);
+            let again_id = locate(&again, &site.key).and_then(|(_, i)| i);
             if let (Some(b1), Some(b2), Some(mo)) = (pair(&base, owner, id, false), pair(&again, again_owner, again_id, false), m_owner) {
                 if let Some(mm) = pair(&m, mo, m_id, false) {
                     if job.canvas { states[1] = if b1.0 != b2.0 { State::Unstable } else if mm.0 != b1.0 { State::Yes } else { State::No }; }
@@ -526,10 +638,10 @@ fn measure(template: &Path, jobs: &[&Job], ui: bool, results: &Mutex<Vec<(usize,
 }
 
 /// The states of something outside the widgets: read when the project differs, exported when its code does.
-fn app_level(files: &BTreeMap<String, String>, cache: Option<&Path>, base: &Snapshot, again: &Snapshot, whole_stable: bool, job: &Job) -> [State; 5] {
+fn app_level(files: &BTreeMap<String, String>, cache: Option<&Path>, base: &Snapshot, again: &Snapshot, whole_stable: bool, job: &Job, site: &Site) -> [State; 5] {
     let all = |p: &Project| blank_ids(&std::panic::catch_unwind(|| crate::codegen::all_files(p).into_iter().map(|f| f.text).collect::<Vec<_>>().join("\n")).unwrap_or_default());
     for change in job.changes {
-        let Some(files2) = mutate(files, &job.site, *change) else { continue };
+        let Some(files2) = mutate(files, site, *change, &job.observed) else { continue };
         let Some(m) = import(&files2, cache) else { continue };
         if m.whole == base.whole { continue }
         let code = all(&base.project);
@@ -537,10 +649,6 @@ fn app_level(files: &BTreeMap<String, String>, cache: Option<&Path>, base: &Snap
         return [State::Yes, State::Na, State::Na, State::Na, export];
     }
     [if whole_stable { State::No } else { State::Unstable }, State::Na, State::Na, State::Na, State::Na]
-}
-
-fn stem(p: &Path) -> String {
-    p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()
 }
 
 // ---------------------------------------------------------------- the widget types
@@ -565,18 +673,14 @@ fn widget_states(ty: &str, kinds: &std::collections::HashMap<&'static str, Kind>
 
 pub fn run(args: &[String]) -> Result<(), String> {
     let value = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned();
-    let dir = value("--conformity").ok_or("--conformity <folder of zips>")?;
+    let dir = value("--conformity").ok_or("--conformity <marketplace-local | folder of zips>")?;
     let only: Vec<String> = value("--only").map(|s| s.split(',').map(str::to_string).collect()).unwrap_or_default();
     let ui = !args.iter().any(|a| a == "--no-ui");
     let limit: usize = value("--limit").and_then(|l| l.parse().ok()).unwrap_or(usize::MAX);
     // The editor drawn for each measure holds a template's pictures: a few at a time (12 ran this machine out of memory).
     let jobs_n: usize = value("--jobs").and_then(|j| j.parse().ok())
         .unwrap_or_else(|| (std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4) / 3).clamp(1, 6));
-    let mut paths: Vec<_> = std::fs::read_dir(&dir).map_err(|e| format!("{dir}: {e}"))?.flatten().map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x == "zip"))
-        .filter(|p| only.is_empty() || p.file_stem().is_some_and(|s| only.iter().any(|o| o == &*s.to_string_lossy())))
-        .collect();
-    paths.sort();
+    let paths: Vec<Source> = Source::all(Path::new(&dir))?.into_iter().filter(|s| only.is_empty() || only.contains(&s.id())).collect();
     crate::model::ids_from(ID_FLOOR);
     let began = std::time::Instant::now();
     // 1. What the archives hold.
@@ -598,49 +702,60 @@ pub fn run(args: &[String]) -> Result<(), String> {
         (r.read, r.canvas, r.preview, r.panel, r.export, r.note) = (a, b, p, c, d, note);
         rows.push(r);
     }
-    const PROPERTY: &[Change] = &[Change::Perturb, Change::Remove];
+    const PROPERTY: &[Change] = &[Change::Observed, Change::Perturb, Change::Remove];
     const REMOVE: &[Change] = &[Change::Remove];
     for ((ty, name), t) in &inv.props {
         if jobs.len() >= limit { break }
-        jobs.push(Job { row: rows.len(), site: t.site.clone().unwrap(), changes: PROPERTY, canvas: true, tab: crate::app::RightTab::Properties });
+        jobs.push(Job { row: rows.len(), sites: t.sites(), observed: t.observed(), changes: PROPERTY, canvas: true, tab: crate::app::RightTab::Properties });
         rows.push(row("property", format!("{ty}.{name}"), t));
     }
     for (name, t) in &inv.triggers {
-        jobs.push(Job { row: rows.len(), site: t.site.clone().unwrap(), changes: REMOVE, canvas: false, tab: crate::app::RightTab::Actions });
+        jobs.push(Job { row: rows.len(), sites: t.site.clone().into_iter().collect(), observed: vec![], changes: REMOVE, canvas: false, tab: crate::app::RightTab::Actions });
         rows.push(row("trigger", name.clone(), t));
     }
     for (name, t) in &inv.actions {
-        jobs.push(Job { row: rows.len(), site: t.site.clone().unwrap(), changes: REMOVE, canvas: false, tab: crate::app::RightTab::Actions });
+        jobs.push(Job { row: rows.len(), sites: t.site.clone().into_iter().collect(), observed: vec![], changes: REMOVE, canvas: false, tab: crate::app::RightTab::Actions });
         rows.push(row("action", name.clone(), t));
     }
     for (name, t) in &inv.sources {
-        // The bound value removed: what it gave is gone.
-        let mut site = t.site.clone().unwrap();
-        let canvas = site.file.contains("/node/") && !site.file.contains("/trigger_actions/");
-        let _ = &mut site;
-        jobs.push(Job { row: rows.len(), site, changes: REMOVE, canvas, tab: if canvas { crate::app::RightTab::Properties } else { crate::app::RightTab::Actions } });
+        // The bound value removed: what it gave is gone. In up to three of the places it is used.
+        let sites = t.sites();
+        let canvas = sites.first().is_some_and(|site| site.file.contains("/node/") && !site.file.contains("/trigger_actions/"));
+        jobs.push(Job { row: rows.len(), sites, observed: vec![], changes: REMOVE, canvas, tab: if canvas { crate::app::RightTab::Properties } else { crate::app::RightTab::Actions } });
         rows.push(row("source", name.clone(), t));
     }
-    // 3. Measured, by template (its imports made once).
-    let mut by_template: BTreeMap<PathBuf, Vec<&Job>> = BTreeMap::new();
-    for j in &jobs { by_template.entry(j.site.template.clone()).or_default().push(j); }
-    let groups: Vec<_> = by_template.into_iter().collect();
-    let results = Mutex::new(vec![]);
-    let next = AtomicUsize::new(0);
-    let done = AtomicUsize::new(0);
-    std::thread::scope(|s| for _ in 0..jobs_n {
-        s.spawn(|| while let Some((t, js)) = groups.get(next.fetch_add(1, Ordering::SeqCst)) {
-            // A template that panics is that template's rows left unmeasured, not the inventory's end.
-            if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| measure(t, js, ui, &results))).is_err() {
-                for j in js { results.lock().unwrap().push((j.row, [State::Na; 5], format!("{}: the measure panicked", stem(t)))); }
-            }
-            let n = done.fetch_add(js.len(), Ordering::SeqCst) + js.len();
-            if n * 20 / jobs.len().max(1) != (n - js.len()) * 20 / jobs.len().max(1) { println!("  {n}/{} measured ({:.0} s)", jobs.len(), began.elapsed().as_secs_f32()); }
+    // 3. Measured, by template (its imports made once); what isn't read at its first site, at the next one.
+    let mut pending: Vec<&Job> = jobs.iter().collect();
+    for attempt in 0..3 {
+        let mut by_template: BTreeMap<String, (Source, Vec<(&Job, &Site)>)> = BTreeMap::new();
+        for j in &pending {
+            let Some(site) = j.sites.get(attempt) else { continue };
+            by_template.entry(site.template.id()).or_insert_with(|| (site.template.clone(), vec![])).1.push((*j, site));
+        }
+        if by_template.is_empty() { break }
+        let groups: Vec<_> = by_template.into_values().collect();
+        let total: usize = groups.iter().map(|(_, js)| js.len()).sum();
+        let results = Mutex::new(vec![]);
+        let next = AtomicUsize::new(0);
+        let done = AtomicUsize::new(0);
+        std::thread::scope(|s| for _ in 0..jobs_n {
+            s.spawn(|| while let Some((t, js)) = groups.get(next.fetch_add(1, Ordering::SeqCst)) {
+                // A template that panics is that template's rows left unmeasured, not the inventory's end.
+                if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| measure(t, js, ui, &results))).is_err() {
+                    for (j, _) in js { results.lock().unwrap().push((j.row, [State::Na; 5], format!("{}: the measure panicked", t.id()))); }
+                }
+                let n = done.fetch_add(js.len(), Ordering::SeqCst) + js.len();
+                if n * 20 / total.max(1) != (n - js.len()) * 20 / total.max(1) { println!("  {n}/{total} measured, pass {} ({:.0} s)", attempt + 1, began.elapsed().as_secs_f32()); }
+            });
         });
-    });
-    for (i, [a, b, p, c, d], note) in results.into_inner().unwrap() {
-        let r = &mut rows[i];
-        (r.read, r.canvas, r.preview, r.panel, r.export, r.note) = (a, b, p, c, d, note);
+        for (i, [a, b, p, c, d], note) in results.into_inner().unwrap() {
+            let r = &mut rows[i];
+            // Another site's measure counts once it reads the change (the first one's stays otherwise).
+            if attempt == 0 || a == State::Yes {
+                (r.read, r.canvas, r.preview, r.panel, r.export, r.note) = (a, b, p, c, d, note);
+            }
+        }
+        pending.retain(|j| rows[j.row].read == State::No && matches!(rows[j.row].family, "property" | "source"));
     }
     // 4. The table.
     let mut md = String::from("| family | name | templates | occurrences | a read | b canvas | b preview | c panel | d export | note |\n|---|---|---:|---:|:-:|:-:|:-:|:-:|:-:|---|\n");
@@ -710,6 +825,34 @@ mod tests {
         assert_eq!(c, json!({"inputValue": {"themeColor": "ERROR"}}));
         let mut e = json!("SOME_ENUM");
         assert!(!perturb(&mut e));
+    }
+
+    #[test]
+    fn a_property_is_measured_where_its_value_isnt_the_common_one() {
+        let site = |id: &str, size: usize| Site { template: Source::Template(std::path::PathBuf::from("/x"), id.into()), size, file: "f.yaml".into(),
+            path: vec!["props".into(), "a".into()], key: "k".into() };
+        let mut t = Tally::default();
+        t.add("a", site("a", 3), Some("1".into()));
+        t.add("b", site("b", 5), Some("1".into()));
+        t.add("c", site("c", 9), Some("2".into()));
+        let sites = t.sites();
+        assert_eq!(sites.len(), 1);
+        assert_eq!(sites[0].template.id(), "c");
+        assert_eq!(t.observed(), vec![json!(1), json!(2)]);
+        let mut files = BTreeMap::new();
+        files.insert("f.yaml".to_string(), json!({"props": {"a": {"inputValue": 2}}}).to_string());
+        let out = mutate(&files, &sites[0], Change::Observed, &t.observed()).unwrap();
+        assert_eq!(crate::ff_import::yaml(&out, "f.yaml").unwrap(), json!({"props": {"a": {"inputValue": 1}}}));
+    }
+
+    #[test]
+    fn a_picture_is_told_by_what_it_holds() {
+        let mut m = egui::Mesh::with_texture(egui::TextureId::Managed(3));
+        m.add_rect_with_uv(egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(4.0, 4.0)), egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
+        let shape = egui::Shape::mesh(m);
+        let a: std::collections::HashMap<egui::TextureId, u64> = [(egui::TextureId::Managed(3), 1u64)].into();
+        let b: std::collections::HashMap<egui::TextureId, u64> = [(egui::TextureId::Managed(3), 2u64)].into();
+        assert_ne!(fingerprint(&shape, &a), fingerprint(&shape, &b));
     }
 
     #[test]

@@ -1,10 +1,11 @@
 //! The marketplace compile check: every archive of the local marketplace imported as « Clone for Free » does, its
 //! Flutter code exported as Test Live exports it (`codegen::export`), then its packages resolved from the pub cache
 //! and the code analysed (`dart analyze`), several templates at a time; `--build-web` also compiles the web app of
-//! some of them (`flutter build web`, as Test Live does). Each template's Flutter project is removed once measured
+//! some of them (`flutter build web`, as Test Live does). The templates are those of a marketplace folder (their
+//! sources, `marketplace_bench::Source::all`), else the archives of a folder of zips. Each template's Flutter project is removed once measured
 //! (the code of one that doesn't compile is kept, without its packages and build, to read its errors).
 //!
-//! `fullapp --marketplace-compile <folder of zips> [--only <id>,…] [--jobs <n>] [--build-web all|<every n>|<id>,…]
+//! `fullapp --marketplace-compile <marketplace-local | folder of zips> [--only <id>,…] [--jobs <n>] [--build-web all|<every n>|<id>,…]
 //!  [--work <folder>] [--json <report.json>] [--flutter-sdk <folder>] [--keep]`
 //!
 //! It ends with a non-zero status when any template has a Dart error (or didn't import, export, resolve or build).
@@ -105,11 +106,11 @@ struct Setup {
 
 /// One template: imported, exported in a copy of the empty Flutter project, its packages resolved, analysed (and its
 /// web app built when `web`).
-fn check(setup: &Setup, path: &Path, web: bool) -> Outcome {
+fn check(setup: &Setup, source: &crate::marketplace_bench::Source, web: bool) -> Outcome {
     let began = Instant::now();
-    let id = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+    let id = source.id();
     let mut out = Outcome { id: id.clone(), ..Default::default() };
-    let imported = std::panic::catch_unwind(|| crate::marketplace_bench::measure_project(&crate::marketplace_bench::Source::Archive(path.to_path_buf())));
+    let imported = std::panic::catch_unwind(|| crate::marketplace_bench::measure_project(source));
     let project = match imported {
         Ok((Some(p), e)) => { out.name = e.name; p }
         Ok((None, e)) => { out.failed = Some(format!("import: {}", e.failed.unwrap_or_default())); return out }
@@ -181,13 +182,10 @@ fn kind(p: &Problem) -> String {
 
 pub fn run(args: &[String]) -> Result<bool, String> {
     let value = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned();
-    let dir = value("--marketplace-compile").ok_or("--marketplace-compile <folder of zips>")?;
+    let dir = value("--marketplace-compile").ok_or("--marketplace-compile <marketplace-local | folder of zips>")?;
     let only: Vec<String> = value("--only").map(|s| s.split(',').map(str::to_string).collect()).unwrap_or_default();
-    let mut paths: Vec<_> = std::fs::read_dir(&dir).map_err(|e| format!("{dir}: {e}"))?.flatten().map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x == "zip"))
-        .filter(|p| only.is_empty() || p.file_stem().is_some_and(|s| only.iter().any(|o| o == &*s.to_string_lossy())))
-        .collect();
-    paths.sort();
+    let paths: Vec<crate::marketplace_bench::Source> = crate::marketplace_bench::Source::all(Path::new(&dir))?.into_iter()
+        .filter(|s| only.is_empty() || only.contains(&s.id())).collect();
     let sdk = value("--flutter-sdk").map(PathBuf::from)
         .or_else(|| crate::localrun::detect_sdks("").first().map(|s| s.path.clone()))
         .ok_or("Flutter SDK not found: install Flutter or give it with --flutter-sdk <folder>")?;
@@ -227,9 +225,8 @@ pub fn run(args: &[String]) -> Result<bool, String> {
         for _ in 0..jobs.min(paths.len().max(1)) {
             s.spawn(|| loop {
                 let i = next.fetch_add(1, Ordering::SeqCst);
-                let Some(path) = paths.get(i) else { break };
-                let id = path.file_stem().unwrap_or_default().to_string_lossy().to_string();
-                let o = check(&setup, path, builds(i, &id));
+                let Some(source) = paths.get(i) else { break };
+                let o = check(&setup, source, builds(i, &source.id()));
                 let flag = if o.failed.is_none() && o.errors.is_empty() && !matches!(o.web, Some(Err(_))) { "✓" } else { "✗" };
                 let web = match &o.web { None => String::new(), Some(Ok(())) => ", web built".into(), Some(Err(e)) => format!(", web FAILED: {e}") };
                 println!("{flag} {} {} — {} errors, {} warnings{web}{} ({:.0} s)", o.id, o.name, o.errors.len(), o.warnings,
