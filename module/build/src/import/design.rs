@@ -71,7 +71,7 @@ pub(crate) fn convert(
     let mut index = 0;
     expanded.walk_mut_ref(&mut |node| {
         if let Some(Some([w, h])) = sizes.get(index) {
-            measures.insert(std::ptr::from_ref(node), egui::vec2(*w, *h));
+            measures.insert(std::ptr::from_ref(node), [*w, *h]);
         }
         index += 1;
     });
@@ -438,7 +438,7 @@ fn diagnose_slots(source: &design::Node, expanded: &design::Node, imported: &mut
 struct Converter<'a> {
     design: &'a design::Design,
     imported: ThemeImport<'a>,
-    measures: BTreeMap<*const design::Node, egui::Vec2>,
+    measures: BTreeMap<*const design::Node, [f32; 2]>,
     occupied: HashSet<u64>,
 }
 
@@ -963,7 +963,7 @@ impl Converter<'_> {
 
     fn measured(&self, node: &design::Node, horizontal: bool) -> Option<f32> {
         let size = self.measures.get(&std::ptr::from_ref(node))?;
-        let value = if horizontal { size.x } else { size.y };
+        let value = if horizontal { size[0] } else { size[1] };
         value.is_finite().then_some(nonnegative(value))
     }
 

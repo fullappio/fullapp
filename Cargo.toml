@@ -20,9 +20,9 @@ rfd = "0.16"
 fullapp-build = { path = "module/build" }
 fullapp-design = { path = "module/design" }
 fullapp-screen = { path = "module/screen" }
-fullapp-module = { path = "lib/module" }
+fullapp-module = { path = "lib/module", default-features = false }
 fullapp-ui = { path = "lib/ui" }
-fullapp-platform = { path = "lib/platform" }
+fullapp-platform = { path = "lib/platform", default-features = false }
 fullapp-agent = { path = "lib/agent" }
 fullapp-store = { path = "lib/store" }
 

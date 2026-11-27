@@ -760,6 +760,24 @@ pub fn describe(p: &Project, d: &Diagnostic) -> String {
     }
 }
 
+pub trait DocDiagnostics {
+    fn diagnostics(&self) -> std::rc::Rc<Vec<Diagnostic>>;
+}
+
+impl DocDiagnostics for crate::core::edit::Doc {
+    fn diagnostics(&self) -> std::rc::Rc<Vec<Diagnostic>> {
+        let key = (self.revision(), crate::editor::code::check::generation());
+        if let Some((revision, checked, at, v)) = &*self.state.diagnostics.borrow() {
+            if (*revision, *checked) == key && at.elapsed() < crate::core::edit::DISK_CHECK {
+                return v.clone();
+            }
+        }
+        let v = std::rc::Rc::new(of_project(self));
+        *self.state.diagnostics.borrow_mut() = Some((key.0, key.1, std::time::Instant::now(), v.clone()));
+        v
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

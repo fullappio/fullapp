@@ -1,5 +1,6 @@
 use crate::studio::{now_secs_pub, projects_dir, save_project, Editing, LeftTab, NewPageDialog, RightTab, TOAST_ERROR};
 use crate::core::model::*;
+use crate::core::diagnostics::DocDiagnostics;
 use crate::editor::property::inspector::Fresh;
 use fullapp_module::ModuleResult;
 use std::collections::HashSet;

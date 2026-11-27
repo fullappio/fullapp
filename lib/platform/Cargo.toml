@@ -4,9 +4,13 @@ version = "0.1.0"
 edition = "2021"
 description = "FullApp's ties to the computer it runs on: the native window, sounds, the clipboard, the colour sampler, opening folders, HTTP, and finding command-line tools when the app starts from the Dock."
 
+[features]
+default = ["ui"]
+ui = ["dep:egui", "dep:eframe"]
+
 [dependencies]
-egui.workspace = true
-eframe.workspace = true
+egui = { workspace = true, optional = true }
+eframe = { workspace = true, optional = true }
 fullapp-store.workspace = true
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls", "rustls-tls-native-roots"] }
 

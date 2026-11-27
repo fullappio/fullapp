@@ -215,7 +215,15 @@ pub fn theme_colors(p: &crate::core::model::Project) -> Vec<(String, [u8; 4])> {
 }
 
 pub fn color_of(p: &crate::core::model::Project, value: &str) -> Option<Color32> {
-    control::named_color(&theme_colors(p), value)
+    let v = value.trim();
+    if v.is_empty() { return None; }
+    if v == "Transparent" { return Some(Color32::TRANSPARENT); }
+    if let Some((_, [r, g, b, a])) = theme_colors(p).into_iter().find(|(n, _)| n == v) { return Some(Color32::from_rgba_unmultiplied(r, g, b, a)); }
+    let h = v.trim_start_matches('#');
+    if !(h.len() == 6 || h.len() == 8) || !h.chars().all(|c| c.is_ascii_hexdigit()) { return None; }
+    let n = u32::from_str_radix(h, 16).ok()?;
+    let a = if h.len() == 8 { (n >> 24) as u8 } else { 255 };
+    Some(Color32::from_rgba_unmultiplied((n >> 16) as u8, (n >> 8) as u8, n as u8, a))
 }
 
 pub fn color_name(p: &crate::core::model::Project, value: &str, unset: &str) -> String {

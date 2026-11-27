@@ -8,14 +8,14 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 const UNDO_STEPS: usize = 200;
-const DISK_CHECK: Duration = Duration::from_secs(2);
+pub(crate) const DISK_CHECK: Duration = Duration::from_secs(2);
 
 pub struct Doc {
     project: Project,
-    state: State,
+    pub(crate) state: State,
 }
 
-struct State {
+pub(crate) struct State {
     base: Project,
     history: History<Project>,
     revision: Cell<u64>,
@@ -25,7 +25,7 @@ struct State {
     stale_base: Cell<bool>,
     in_frame: Cell<bool>,
     lent: Option<(bool, bool)>,
-    diagnostics: RefCell<Option<(u64, u64, Instant, Rc<Vec<Diagnostic>>)>>,
+    pub(crate) diagnostics: RefCell<Option<(u64, u64, Instant, Rc<Vec<Diagnostic>>)>>,
 }
 
 impl State {
@@ -286,17 +286,6 @@ impl Doc {
         self.state.unsaved.replace(false)
     }
 
-    pub fn diagnostics(&self) -> Rc<Vec<Diagnostic>> {
-        let key = (self.revision(), crate::editor::code::check::generation());
-        if let Some((revision, checked, at, v)) = &*self.state.diagnostics.borrow() {
-            if (*revision, *checked) == key && at.elapsed() < DISK_CHECK {
-                return v.clone();
-            }
-        }
-        let v = Rc::new(crate::core::diagnostics::of_project(&self.project));
-        *self.state.diagnostics.borrow_mut() = Some((key.0, key.1, Instant::now(), v.clone()));
-        v
-    }
 }
 
 pub struct Part<'a, T: PartialEq> {

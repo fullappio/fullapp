@@ -7,5 +7,5 @@ description = "FullApp's interface components shared by its studios: colours of 
 [dependencies]
 egui.workspace = true
 image = { version = "0.25", default-features = false }
-fullapp-platform.workspace = true
+fullapp-platform = { workspace = true, features = ["ui"] }
 unicode-linebreak = "0.1.5"

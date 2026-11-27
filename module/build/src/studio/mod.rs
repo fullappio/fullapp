@@ -3,6 +3,7 @@
 use crate::editor::property::inspector::Fresh;
 use crate::action::ActionTitle;
 use crate::core::model::*;
+use crate::core::diagnostics::DocDiagnostics;
 use crate::editor::preview::PreviewKind;
 use crate::editor::canvas::screen::DEVICES;
 use egui::{vec2, Align, Color32, CornerRadius, FontId, Layout, RichText, Stroke, Ui};

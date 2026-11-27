@@ -41,6 +41,7 @@ pub enum ModuleId {
     Screen,
 }
 
+#[cfg(feature = "ui")]
 pub struct ModuleInfo {
     pub id: ModuleId,
     pub label: &'static str,
@@ -140,6 +141,7 @@ pub trait Companions {
     fn close(&mut self);
 }
 
+#[cfg(feature = "ui")]
 pub trait Module {
     /// Load saved state on first access. A demo has no path and uses the factory's initial state.
     fn open(&mut self, _dirs: &ProjectDirs) -> ModuleResult {

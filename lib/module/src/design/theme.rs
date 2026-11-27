@@ -3,7 +3,7 @@
 //! radii, radius_scale, shadows). The 15 preset themes are the original's own values, read
 //! from it one by one (tools/theme_data.py, MECHANICS.md §17).
 
-use egui::Color32;
+use ecolor::Color32;
 use serde::{Deserialize, Serialize};
 
 pub const COLOR_TOKENS: &[&str] = &[
