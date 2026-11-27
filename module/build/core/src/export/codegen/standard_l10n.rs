@@ -168,7 +168,7 @@ fn rewrite(src: &str, class: &str, names: &BTreeMap<String, String>, texts: &BTr
 
 /// The translations of the custom code, each text by its name and the language's members `AppLanguage`'s; a file that
 /// reads the texts imports what gen-l10n makes (a step of `standard::finish`).
-pub(crate) fn finish(project: &Project, files: &mut [CodeFile]) {
+pub fn finish(project: &Project, files: &mut [CodeFile]) {
     let class = Names::STANDARD.localizations;
     let names = crate::localization::standard_names(project);
     let texts: BTreeMap<String, String> = crate::localization::sources(project).into_iter().map(|s| (s.key, s.text)).collect();

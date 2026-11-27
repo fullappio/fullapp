@@ -8,7 +8,7 @@ pub struct KeyValue {
     pub value: String,
 }
 
-pub(crate) fn kv(k: &str, v: &str) -> KeyValue {
+pub fn kv(k: &str, v: &str) -> KeyValue {
     KeyValue { key: k.into(), value: v.into() }
 }
 

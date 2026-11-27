@@ -1,7 +1,7 @@
 use crate::export::codegen::*;
 use crate::core::model::*;
 
-pub(crate) fn text_look_style(look: &crate::core::model::TextLook) -> String {
+pub fn text_look_style(look: &crate::core::model::TextLook) -> String {
     let full = text_look_widget("''", look);
     let inner = &full["Text('', style: ".len()..full.len() - 1];
     let mut depth = 0i32;
@@ -11,7 +11,7 @@ pub(crate) fn text_look_style(look: &crate::core::model::TextLook) -> String {
     inner.to_string()
 }
 
-pub(crate) fn text_look_widget(text: &str, look: &crate::core::model::TextLook) -> String {
+pub fn text_look_widget(text: &str, look: &crate::core::model::TextLook) -> String {
     let mut extra = String::new();
     if look.color != ColorRef::None { extra.push_str(&format!("color: {}, ", color(&look.color))); }
     if look.size > 0.0 { extra.push_str(&format!("fontSize: {:.1}, ", look.size)); }
@@ -87,11 +87,11 @@ pub fn dart_type(label: &str) -> &'static str {
 }
 
 impl Gen<'_> {
-    pub(crate) fn icon_code(&self, p: &WidgetProps) -> String {
+    pub fn icon_code(&self, p: &WidgetProps) -> String {
         self.bound_icon(p, "icon", p.icon())
     }
 
-    pub(crate) fn bound_icon(&self, p: &WidgetProps, key: &str, name: &str) -> String {
+    pub fn bound_icon(&self, p: &WidgetProps, key: &str, name: &str) -> String {
         if let Some(b) = p.bindings.get(key).filter(|b| b.ty == Some(VarType::String)) {
             return self.passed_icon(p, key, b, name).unwrap_or_else(|| icon(name));
         }
@@ -121,7 +121,7 @@ impl Gen<'_> {
         Some(format!("(<String, IconData>{{{}}}[{value}] ?? {})", entries.join(", "), icon(name)))
     }
 
-    pub(crate) fn radius_code(&self, p: &WidgetProps) -> String {
+    pub fn radius_code(&self, p: &WidgetProps) -> String {
         let corners: Option<Vec<f32>> = p.spec.get("radii").map(|s| s.split(',').filter_map(|x| x.trim().parse().ok()).collect()).filter(|v: &Vec<f32>| v.len() == 4);
         let corner_bound = crate::widget::RADIUS_KEYS.iter().any(|k| p.bindings.contains_key(*k));
         if corners.is_some() || corner_bound {
@@ -134,7 +134,7 @@ impl Gen<'_> {
         }
     }
 
-    pub(crate) fn bound_look(&self, p: &WidgetProps, text: &str, look: &crate::core::model::TextLook, text_key: &str) -> String {
+    pub fn bound_look(&self, p: &WidgetProps, text: &str, look: &crate::core::model::TextLook, text_key: &str) -> String {
         let keys = look_keys(text_key);
         let names = ["fontSize", "color", "lineHeight", "letterSpacing"];
         let values = keys.map(|k| crate::core::bindings::dart_value(self.project, p, k));
@@ -156,21 +156,21 @@ impl Gen<'_> {
         }
     }
 
-    pub(crate) fn spec_color(&self, p: &WidgetProps, kind: Kind, key: &str) -> Option<String> {
+    pub fn spec_color(&self, p: &WidgetProps, kind: Kind, key: &str) -> Option<String> {
         if let Some(v) = crate::core::bindings::dart_value(self.project, p, key) { return Some(v); }
         let c = crate::editor::property::widget_specs::color(p, kind, key);
         (c != ColorRef::None).then(|| color(&c))
     }
 
-    pub(crate) fn spec_on(&self, p: &WidgetProps, kind: Kind, key: &str) -> String {
+    pub fn spec_on(&self, p: &WidgetProps, kind: Kind, key: &str) -> String {
         crate::core::bindings::dart_value(self.project, p, key).unwrap_or_else(|| crate::editor::property::widget_specs::on(p, kind, key).to_string())
     }
 
-    pub(crate) fn spec_text(&self, p: &WidgetProps, kind: Kind, key: &str) -> String {
+    pub fn spec_text(&self, p: &WidgetProps, kind: Kind, key: &str) -> String {
         crate::core::bindings::dart_value(self.project, p, key).unwrap_or_else(|| dart_str(&crate::editor::property::widget_specs::text(p, kind, key)))
     }
 
-    pub(crate) fn spec_style(&self, p: &WidgetProps, kind: Kind, prefix: &str) -> String {
+    pub fn spec_style(&self, p: &WidgetProps, kind: Kind, prefix: &str) -> String {
         use crate::editor::property::widget_specs as ws;
         let mut extra = vec![];
         let size_key = format!("{prefix}.size");
@@ -181,7 +181,7 @@ impl Gen<'_> {
         if extra.is_empty() { base } else { format!("{base}.override({})", extra.join(", ")) }
     }
 
-    pub(crate) fn text_style_code(&self, p: &WidgetProps, base: &str) -> String {
+    pub fn text_style_code(&self, p: &WidgetProps, base: &str) -> String {
         let mut extra = String::new();
         if *p.color() != ColorRef::None || p.bindings.contains_key("color") { extra.push_str(&format!("color: {}, ", self.bound_color(p, "color", p.color()))); }
         if p.font_size() > 0.0 || p.bindings.contains_key("font_size") { extra.push_str(&format!("fontSize: {:.1}, ", self.number(p, "font_size", p.font_size()))); }
@@ -205,7 +205,7 @@ impl Gen<'_> {
     }
 }
 
-pub(crate) fn look_keys(text_key: &str) -> [&'static str; 4] {
+pub fn look_keys(text_key: &str) -> [&'static str; 4] {
     if text_key == "label" { ["subtitle_font_size", "subtitle_text_color", "subtitle_line_height", "subtitle_letter_spacing"] }
     else { ["title_font_size", "title_text_color", "title_line_height", "title_letter_spacing"] }
 }

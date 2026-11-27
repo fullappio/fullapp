@@ -64,11 +64,11 @@ macro_rules! view_color {
     };
 }
 
-pub(super) fn axis_value(vertical: bool) -> Value {
+pub fn axis_value(vertical: bool) -> Value {
     json!(if vertical { "vertical" } else { "horizontal" })
 }
 
-pub(super) fn axis_from(name: &str, v: Value) -> Result<bool, String> {
+pub fn axis_from(name: &str, v: Value) -> Result<bool, String> {
     let s: String = from(name, v)?;
     match s.as_str() {
         "horizontal" => Ok(false),
@@ -77,7 +77,7 @@ pub(super) fn axis_from(name: &str, v: Value) -> Result<bool, String> {
     }
 }
 
-pub(super) const ACTIVE_PAGE: PropSpec = spec_prop!("activePage", "Active Page", PropType::Integer, SpecValue::Number, "active_page", None,
+pub const ACTIVE_PAGE: PropSpec = spec_prop!("activePage", "Active Page", PropType::Integer, SpecValue::Number, "active_page", None,
     "the page the editor's canvas shows, 0 for the first; null: the first; not exported");
 
 static PROPS: [PropSpec; 18] = [

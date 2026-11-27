@@ -55,7 +55,7 @@ fn new_children() -> Vec<crate::core::model::Node> {
         .collect()
 }
 
-pub(crate) const DIRECTIONS: &[(&str, &str)] = &[("All", "all"), ("Down", "down"), ("Up", "up"), ("Left", "left"), ("Right", "right"), ("Horizontal", "horizontal"), ("Vertical", "vertical")];
+pub const DIRECTIONS: &[(&str, &str)] = &[("All", "all"), ("Down", "down"), ("Up", "up"), ("Left", "left"), ("Right", "right"), ("Horizontal", "horizontal"), ("Vertical", "vertical")];
 
 pub fn allowed_drag(direction: &str, dx: f32, dy: f32) -> (f32, f32) {
     let mut x = if matches!(direction, "Vertical" | "Up" | "Down") { 0.0 } else { dx };
@@ -65,7 +65,7 @@ pub fn allowed_drag(direction: &str, dx: f32, dy: f32) -> (f32, f32) {
     (x, y)
 }
 
-pub(crate) static ROWS: &[R] = &[
+pub static ROWS: &[R] = &[
     r("Loop", "loop", F::Switch(false)),
     r("Allowed Swipe Direction", "direction", F::Choice(&["All", "Down", "Up", "Left", "Right", "Horizontal", "Vertical"], "All")),
     h("Card Display Count", "count", F::Int(3)), h("Next Card Scale", "scale", F::Num(0.9)),

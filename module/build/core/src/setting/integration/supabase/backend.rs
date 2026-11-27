@@ -39,7 +39,7 @@ pub fn schema_tables(schema: &Value) -> Vec<DataType> {
         .collect()
 }
 
-pub(crate) fn apply_schema(p: &mut Project, schema: &Value) -> Result<usize, String> {
+pub fn apply_schema(p: &mut Project, schema: &Value) -> Result<usize, String> {
     let tables = schema_tables(schema);
     if tables.is_empty() {
         return Err("No table definitions were found. Import an OpenAPI schema containing definitions or components/schemas.".into());

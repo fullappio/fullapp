@@ -221,7 +221,7 @@ static TAB_PROPS: [PropSpec; 6] = [
         fields: &["padding"], get: |p| json!(p.padding), set: |p, v| { p.padding = from("iconMargin", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
-pub(crate) fn theme_weight(theme: &Theme, style: &str) -> u16 {
+pub fn theme_weight(theme: &Theme, style: &str) -> u16 {
     if theme.styles.iter().any(|s| s.name == style && s.bold) { 600 } else { 400 }
 }
 
@@ -291,7 +291,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         .arg_call("child", Call::new("Column").arg_if(crate::action::export::targets(g.project, &["tab_bar"]).contains(&n.id), "key", || format!("{tab_key}('{}')", n.id, tab_key = g.names.tab_key)).arg_list("children", children))
 }
 
-pub(crate) fn bar(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub fn bar(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let t = p.tab_bar();
     let (tabs, _) = crate::core::model::tab_bar_parts(n);
@@ -348,7 +348,7 @@ pub(crate) fn bar(g: &mut Gen, n: &Node, ind: usize) -> Call {
     Call::new("Align").arg("alignment", format!("Alignment({:.1}, 0)", t.alignment)).arg_call("child", c.arg_block(on_tap))
 }
 
-pub(crate) fn unselected_style(g: &Gen, p: &WidgetProps) -> String {
+pub fn unselected_style(g: &Gen, p: &WidgetProps) -> String {
     let t = p.tab_bar();
     let mut extra = String::new();
     if !t.unselected_family.is_empty() { extra.push_str(&format!("fontFamily: '{}', ", t.unselected_family.replace('\'', ""))); }
@@ -393,13 +393,13 @@ fn tab_code(g: &Gen, tab: &Node) -> Call {
     }
 }
 
-pub(crate) const M3_INDICATOR_THICKNESS: f64 = 3.0;
+pub const M3_INDICATOR_THICKNESS: f64 = 3.0;
 
-pub(crate) fn material3(project: &crate::core::model::Project) -> bool {
+pub fn material3(project: &crate::core::model::Project) -> bool {
     crate::core::project_setting::theme::MATERIAL3.on(project)
 }
 
-pub(crate) const M3_OUTLINE_VARIANT: u32 = 0xFFCA_C4D0;
+pub const M3_OUTLINE_VARIANT: u32 = 0xFFCA_C4D0;
 
 pub fn default_tab(index: usize) -> Node {
     Node::new(Kind::Tab).with(|p| *p.text_mut() = format!("Tab {}", index + 1))

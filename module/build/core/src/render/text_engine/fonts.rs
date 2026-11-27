@@ -207,9 +207,9 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 /// The google_fonts files the editor carries anyway (its UI font): Inter 400, 600 and 700.
 fn bundled(sha256: &str) -> Option<&'static [u8]> {
     const INTER: [(&str, &[u8]); 3] = [
-        ("ecdb53099b1a68cd24c6900ea5beeafec81bd3c8cb9d0f3c51b9986583ba3982", include_bytes!("../../../../../asset/Inter-Regular.ttf")),
-        ("d7ba633bab7f40576e539a7e934a1301d7618dceea59c743de477c2c493462fc", include_bytes!("../../../../../asset/Inter-SemiBold.ttf")),
-        ("b7e339223d56e8c4210c86f1ba87b3d43d6c47e03956ea56f0a7a938ae61b2a3", include_bytes!("../../../../../asset/Inter-Bold.ttf")),
+        ("ecdb53099b1a68cd24c6900ea5beeafec81bd3c8cb9d0f3c51b9986583ba3982", include_bytes!("../../../../../../asset/Inter-Regular.ttf")),
+        ("d7ba633bab7f40576e539a7e934a1301d7618dceea59c743de477c2c493462fc", include_bytes!("../../../../../../asset/Inter-SemiBold.ttf")),
+        ("b7e339223d56e8c4210c86f1ba87b3d43d6c47e03956ea56f0a7a938ae61b2a3", include_bytes!("../../../../../../asset/Inter-Bold.ttf")),
     ];
     INTER.iter().find(|(h, _)| *h == sha256).map(|(_, b)| *b)
 }
@@ -304,7 +304,7 @@ impl FontStore {
 // ------------------------------------------------------------------------------------------------ background
 
 /// Whether a missing file is downloaded on the spot (tests, the layout dump) or in the background (the canvas).
-static BLOCKING: AtomicBool = AtomicBool::new(cfg!(test));
+static BLOCKING: AtomicBool = AtomicBool::new(cfg!(any(test, feature = "test-support")));
 /// Bumped each time a background download ends.
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 

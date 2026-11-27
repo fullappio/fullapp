@@ -4,11 +4,11 @@ use std::borrow::Cow;
 use std::ops::Deref;
 use std::str::FromStr;
 
-mod app_setting;
-mod general;
-mod integration;
-mod payment;
-mod project_setup;
+pub mod app_setting;
+pub mod general;
+pub mod integration;
+pub mod payment;
+pub mod project_setup;
 
 pub use app_setting::*;
 pub use general::*;

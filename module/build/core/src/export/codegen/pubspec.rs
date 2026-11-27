@@ -4,8 +4,8 @@
 use super::*;
 use crate::core::project_setting as setting;
 
-pub(super) fn valid_package(name:&str) -> bool {name.chars().next().is_some_and(|c|c.is_ascii_lowercase()) && name.chars().all(|c|c.is_ascii_lowercase() || c.is_ascii_digit() || c=='_')}
-pub(super) fn yaml_version(version:&str) -> String {
+pub fn valid_package(name:&str) -> bool {name.chars().next().is_some_and(|c|c.is_ascii_lowercase()) && name.chars().all(|c|c.is_ascii_lowercase() || c.is_ascii_digit() || c=='_')}
+pub fn yaml_version(version:&str) -> String {
     let version=version.trim();
     // A range like ">=0.13.4 <2.0.0" must be quoted: YAML reads a leading '>' as a folded block.
     if version.is_empty() {"any".into()} else if version=="*" {"'any'".into()} else if version.starts_with(['>','<','=']) || version.contains(' ') {format!("'{version}'")} else if version.chars().all(|c|c.is_ascii_alphanumeric() || "^.+<>= -_*".contains(c)) {version.into()} else {serde_json::to_string(version).unwrap()}
@@ -114,14 +114,14 @@ pub fn pubspec(project: &Project) -> CodeFile {
 }
 
 /// A package the generated app adds only when the project uses it (like the original's pubspec).
-pub(super) struct Pkg {
-    pub(super) name: &'static str,
-    pub(super) version: &'static str,
-    pub(super) export: &'static str,
-    pub(super) actions: &'static [&'static str],
+pub struct Pkg {
+    pub name: &'static str,
+    pub version: &'static str,
+    pub export: &'static str,
+    pub actions: &'static [&'static str],
 }
 
-pub(super) const PACKAGES: &[Pkg] = &[
+pub const PACKAGES: &[Pkg] = &[
     Pkg { name: "permission_handler", version: "^12.0.1", export: "export 'package:permission_handler/permission_handler.dart' show Permission, PermissionActions;", actions: &["request_permissions"] },
     Pkg { name: "flutter_rating_bar", version: "4.0.1", export: "export 'package:flutter_rating_bar/flutter_rating_bar.dart';", actions: &[] },
     Pkg { name: "percent_indicator", version: "4.2.2", export: "export 'package:percent_indicator/percent_indicator.dart';", actions: &[] },
@@ -178,7 +178,7 @@ pub(super) const PACKAGES: &[Pkg] = &[
 ];
 
 /// Widget kinds and action kinds the project uses.
-pub(super) fn usage(project: &Project) -> (std::collections::HashSet<Kind>, std::collections::HashSet<String>) {
+pub fn usage(project: &Project) -> (std::collections::HashSet<Kind>, std::collections::HashSet<String>) {
     let mut kinds = std::collections::HashSet::new();
     let mut acts = std::collections::HashSet::new();
     let visit_node = |n: &Node, kinds: &mut std::collections::HashSet<Kind>, acts: &mut std::collections::HashSet<String>| {
@@ -227,7 +227,7 @@ pub fn widget_dependencies(project: &Project) -> Vec<(String,String)> {
     used_packages(project).into_iter().map(|p|(p.name.into(),p.version.into())).collect()
 }
 
-pub(super) fn used_packages(project: &Project) -> Vec<&'static Pkg> {
+pub fn used_packages(project: &Project) -> Vec<&'static Pkg> {
     let (kinds, acts) = usage(project);
     PACKAGES
         .iter()

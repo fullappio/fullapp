@@ -23,7 +23,7 @@ use std::collections::HashSet;
 
 /// What is constant: the SDK's and the packages' (const_names.rs), with the project's own classes in place of any
 /// class of the same name.
-pub(crate) struct Known {
+pub struct Known {
     ctors: HashSet<String>,
     statics: HashSet<String>,
     enums: HashSet<String>,
@@ -33,7 +33,7 @@ pub(crate) struct Known {
 fn words(s: &str) -> HashSet<String> { s.split_whitespace().map(str::to_string).collect() }
 
 impl Known {
-    pub(crate) fn sdk() -> Known {
+    pub fn sdk() -> Known {
         let mut statics = words(STATIC_CONSTANTS);
         // gen-l10n's class (lot 4d), made at `pub get`, not in the export: `static const delegate`.
         statics.insert("AppLocalizations.delegate".into());
@@ -42,7 +42,7 @@ impl Known {
 
     /// The classes and enums the export declares (its pages, components, widgets, the custom code): their constant
     /// constructors, static constants and values, in place of the SDK's classes of the same name.
-    pub(crate) fn of(files: &[CodeFile]) -> Known {
+    pub fn of(files: &[CodeFile]) -> Known {
         let mut known = Known::sdk();
         let mut ctors = HashSet::new();
         let mut statics = HashSet::new();
@@ -362,7 +362,7 @@ impl Pass<'_, '_> {
 }
 
 /// `src` with `const` wherever Dart allows it (see the top of this file).
-pub(crate) fn constants(known: &Known, src: &str) -> String {
+pub fn constants(known: &Known, src: &str) -> String {
     let mut pass = Pass { t: tokens(src), known, inserts: vec![], removes: vec![], replaces: vec![] };
     let n = pass.t.toks.len();
     pass.visit(0, n, false, false);
@@ -385,7 +385,7 @@ pub(crate) fn constants(known: &Known, src: &str) -> String {
 
 /// A `Container` that only gives a size (`width`, `height`, `child`, `key`) is a `SizedBox`
 /// (`sized_box_for_whitespace`): the same box, as Flutter lays out both (`BoxConstraints.tightFor`).
-pub(crate) fn sized_boxes(src: &str) -> String {
+pub fn sized_boxes(src: &str) -> String {
     let t = tokens(src);
     let mut out = String::with_capacity(src.len());
     let mut at = 0;
@@ -403,7 +403,7 @@ pub(crate) fn sized_boxes(src: &str) -> String {
 }
 
 /// The step of `standard::finish`: every Dart file but the custom code and the translations gen-l10n makes.
-pub(crate) fn finish(files: &mut [CodeFile]) {
+pub fn finish(files: &mut [CodeFile]) {
     let known = Known::of(files);
     for file in files.iter_mut().filter(|f| f.path.ends_with(".dart") && !f.path.starts_with("lib/custom_code/")) {
         file.text = constants(&known, &sized_boxes(&file.text));

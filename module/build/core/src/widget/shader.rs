@@ -105,7 +105,7 @@ const ANIMATION_MODES: &[(&str, &str)] = &[("Implicit", "implicit"), ("Continuou
 const CURVES: &[(&str, &str)] = &[("Ease In", "easeIn"), ("Ease Out", "easeOut"), ("Ease In Out", "easeInOut"), ("Ease In Out Quint", "easeInOutQuint"),
     ("Linear", "linear"), ("Bounce Out", "bounceOut"), ("Elastic Out", "elasticOut")];
 
-pub(crate) fn set_preset(p: &mut WidgetProps, v: Value) -> Result<(), String> {
+pub fn set_preset(p: &mut WidgetProps, v: Value) -> Result<(), String> {
     let name: String = from("preset", v)?;
     if !name.is_empty() && preset(&name).is_none() {
         return Err(format!("\"preset\": {name:?} isn't a shader preset"));
@@ -257,7 +257,7 @@ static WRAPPER_PROPS: [PropSpec; 26] = shader_props!(WRAP_PRESETS);
 
 static FILL_PROPS: [PropSpec; 26] = shader_props!(FILL_PRESETS);
 
-pub(crate) fn param_order(s: &ShaderSettings) -> Vec<(bool, usize)> {
+pub fn param_order(s: &ShaderSettings) -> Vec<(bool, usize)> {
     let mut out = Vec::new();
     if s.preset == "RIPPLE" {
         out.extend((0..s.colors.len()).map(|i| (true, i)));
@@ -298,7 +298,7 @@ fn custom_uniform_lines(s: &ShaderSettings, fill: bool) -> Vec<String> {
     }).collect()
 }
 
-pub(crate) fn params(s: &ShaderSettings) -> Option<String> {
+pub fn params(s: &ShaderSettings) -> Option<String> {
     let bound = |k: &str| BOUND.with(|b| b.borrow().iter().find(|(key, _)| key == k).map(|(_, v)| v.clone()));
     let values: Vec<String> = s.values.iter().map(|(k, v)| format!("'{k}': {}", bound(k).map(|v| format!("({v}).toDouble()")).unwrap_or_else(|| dart_double(*v)))).collect();
     let colors: Vec<String> = s.colors.iter().map(|(k, c)| format!("'{k}': {}", bound(k).unwrap_or_else(|| color(c)))).collect();
@@ -445,9 +445,9 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     Call::new("LayoutBuilder").children(body)
 }
 
-pub(crate) struct ShaderFillBox {
-    pub(crate) w: Option<f64>,
-    pub(crate) h: Option<f64>,
+pub struct ShaderFillBox {
+    pub w: Option<f64>,
+    pub h: Option<f64>,
 }
 
 #[cfg(test)]

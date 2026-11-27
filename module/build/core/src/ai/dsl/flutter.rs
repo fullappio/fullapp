@@ -26,7 +26,7 @@ fn num(pos: Pos, v: f64) -> Expr {
     ex(pos, ExprKind::Num(number_text(v)))
 }
 
-pub(crate) fn number_text(v: f64) -> String {
+pub fn number_text(v: f64) -> String {
     if v.fract() == 0.0 && v.abs() < 1e15 { format!("{}", v as i64) } else { format!("{v}") }
 }
 
@@ -57,7 +57,7 @@ fn str_of(e: &Expr) -> Option<&str> {
 }
 
 /// The registry kind a name is, if it is one.
-pub(crate) fn registry_kind(name: &str) -> Option<Kind> {
+pub fn registry_kind(name: &str) -> Option<Kind> {
     serde_json::from_value::<Kind>(json!(name)).ok().filter(|k| crate::widget::spec(*k).is_some())
 }
 
@@ -189,7 +189,7 @@ fn is_theme_of(e: &Expr) -> bool {
 /// builder's, except where Flutter's widget of that name looks otherwise, so that `Container(child: …)` is
 /// Flutter's Container: no colour and the size of its child; an Image has square corners; an IconButton no fill;
 /// a tile or a text field no placeholder text.
-pub(crate) fn dart_template(kind: Kind) -> crate::core::model::Node {
+pub fn dart_template(kind: Kind) -> crate::core::model::Node {
     crate::widget::dart_template(kind)
 }
 
@@ -205,9 +205,9 @@ enum Param {
 }
 
 /// The widget value of the widget whose flow holds it, made its id once ids are given (`super::link_self_refs`).
-pub(crate) const SELF_REF: &str = "{{widget:@self}}";
+pub const SELF_REF: &str = "{{widget:@self}}";
 
-pub(crate) struct Lower<'a> {
+pub struct Lower<'a> {
     pub project: &'a Project,
     pub errors: Vec<DslError>,
     pub warnings: Vec<String>,
@@ -3260,7 +3260,7 @@ fn set_bindings(w: &mut Call, key: &str, variable: &str, pos: Pos) {
 }
 
 /// A JSON value as an expression of the text, at `pos`.
-pub(crate) fn json_expr(pos: Pos, v: &Value) -> Expr {
+pub fn json_expr(pos: Pos, v: &Value) -> Expr {
     let kind = match v {
         Value::Null => ExprKind::Null,
         Value::Bool(b) => ExprKind::Bool(*b),
@@ -3290,7 +3290,7 @@ fn stored_color(pos: Pos, c: &str) -> Expr {
 
 /// A short Dart text of an expression made of names and calls (for app state reads and messages):
 /// `context.watch<AppState>().count`, `Theme.of(context).colorScheme.primary`.
-pub(crate) fn expr_text(e: &Expr) -> Option<String> {
+pub fn expr_text(e: &Expr) -> Option<String> {
     match &e.kind {
         ExprKind::Name(n) => Some(n.clone()),
         ExprKind::Member(t, m) => Some(format!("{}.{m}", expr_text(t)?)),
@@ -3316,14 +3316,14 @@ pub(crate) fn expr_text(e: &Expr) -> Option<String> {
 
 /// A value the writer writes as Dart code, as it is (`Colors…`, `EdgeInsets.all(8.0)`, a callback): a JSON string
 /// with this mark in front, which no text of a page holds.
-pub(crate) const RAW: &str = "\u{0}dart:";
+pub const RAW: &str = "\u{0}dart:";
 
 fn raw(code: impl Into<String>) -> Value {
     Value::String(format!("{RAW}{}", code.into()))
 }
 
 /// The Dart code of a value marked `RAW`.
-pub(crate) fn raw_code(v: &Value) -> Option<&str> {
+pub fn raw_code(v: &Value) -> Option<&str> {
     v.as_str().and_then(|s| s.strip_prefix(RAW))
 }
 
@@ -3382,7 +3382,7 @@ fn show_padding(v: &Value) -> Option<String> {
 /// reads them back the same: colours `Color(0xFF…)`, choices `MainAxisAlignment.center`, `FontWeight.w600`,
 /// paddings `EdgeInsets…`, icons `Icons.home`, a Text's text first and unnamed (`Text('Hi', …)`, an argument named
 /// ''), sizes (a width given is a fixed one), and the flows as callbacks when each reads back the same.
-pub(crate) fn show_args(kind_name: &str, args: &mut Vec<(String, Value)>, project: &Project, root: bool, id: Option<u64>) {
+pub fn show_args(kind_name: &str, args: &mut Vec<(String, Value)>, project: &Project, root: bool, id: Option<u64>) {
     let Some(kind) = registry_kind(kind_name) else { return };
     // Sizes: `width: 72.0` is a fixed width; another mode is written beside it.
     let template = match root {
@@ -3546,7 +3546,7 @@ fn app_bar_code(bar: &Value) -> Option<String> {
 /// The page's settings a `Scaffold(…)` says (`appBar`, `backgroundColor`, `floatingActionButton`,
 /// `resizeToAvoidBottomInset`), taken out of `fields` (the page's fields that differ from a new page's): the
 /// arguments of the Scaffold, its body aside. Those it can't say stay in `fields` (written `app_bar: {…}`).
-pub(crate) fn show_scaffold(fields: &mut serde_json::Map<String, Value>) -> Vec<(String, String)> {
+pub fn show_scaffold(fields: &mut serde_json::Map<String, Value>) -> Vec<(String, String)> {
     let mut out = vec![];
     if let Some(code) = fields.get("app_bar").filter(|b| b.is_object()).and_then(app_bar_code) {
         fields.remove("app_bar");

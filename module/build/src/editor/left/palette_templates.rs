@@ -5,7 +5,6 @@
 //! widget blocks and components (« Save this widget block as a template », crate::marketplace), filed under the
 //! section their group names, else under UI ELEMENTS. A click on a card adds it to the page with the components it uses.
 
-use crate::studio::*;
 use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Sense, Stroke, StrokeKind, Ui};
 use crate::editor::Editor;
 use crate::editor::left::palette::PaletteState;

@@ -39,15 +39,15 @@ fn new_props(p: &mut crate::core::model::WidgetProps) {
     p.flex = 1;
 }
 
-pub(super) const CROSS_AXIS_COUNT: PropSpec = PropSpec { name: "crossAxisCount", label: "Cross Axis Count", ty: PropType::Integer, optional: false,
+pub const CROSS_AXIS_COUNT: PropSpec = PropSpec { name: "crossAxisCount", label: "Cross Axis Count", ty: PropType::Integer, optional: false,
     help: "the number of columns (rows on a horizontal grid); the panel keeps it at 1 or more", binding: Some("columns"), fields: &["columns"],
     get: |p| json!(p.columns()), set: |p, v| { *p.columns_mut() = from("crossAxisCount", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const CROSS_AXIS_SPACING: PropSpec = PropSpec { name: "crossAxisSpacing", label: "Cross Axis Spacing", ty: PropType::Number, optional: false,
+pub const CROSS_AXIS_SPACING: PropSpec = PropSpec { name: "crossAxisSpacing", label: "Cross Axis Spacing", ty: PropType::Number, optional: false,
     help: "the space between two columns (rows on a horizontal grid)", binding: Some("spacing"), fields: &["spacing"],
     get: |p| json!(p.spacing()), set: |p, v| { *p.spacing_mut() = from("crossAxisSpacing", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const MAIN_AXIS_SPACING: PropSpec = PropSpec { name: "mainAxisSpacing", label: "Main Axis Spacing", ty: PropType::Number, optional: true,
+pub const MAIN_AXIS_SPACING: PropSpec = PropSpec { name: "mainAxisSpacing", label: "Main Axis Spacing", ty: PropType::Number, optional: true,
     help: "the space between two rows (columns on a horizontal grid); null: crossAxisSpacing", binding: Some("main_spacing"), fields: &["form.main_spacing"],
     get: |p| json!(p.form().main_spacing), set: |p, v| { p.form_mut().main_spacing = from("mainAxisSpacing", v)?; Ok(()) }, ff: None, dart: None };
 

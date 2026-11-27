@@ -130,21 +130,21 @@ static TILE_PROPS: [PropSpec; 18] = [
     toggle::DISABLED_CHECK_COLOR,
 ];
 
-pub(crate) const DENSITY_LIST: [(&str, &str); 3] = [("Dense", "Dense"), ("Padded", "Standard"), ("Platform Default", "Platform")];
+pub const DENSITY_LIST: [(&str, &str); 3] = [("Dense", "Dense"), ("Padded", "Standard"), ("Platform Default", "Platform")];
 
-pub(crate) fn check_corners(p: &WidgetProps) -> [f32; 4] {
+pub fn check_corners(p: &WidgetProps) -> [f32; 4] {
     p.spec.get("check_radii").and_then(|s| {
         let v: Vec<f32> = s.split(',').filter_map(|x| x.trim().parse().ok()).collect();
         (v.len() == 4).then(|| [v[0], v[1], v[2], v[3]])
     }).unwrap_or([p.form().check_radius; 4])
 }
 
-pub(crate) fn set_check_corners(p: &mut WidgetProps, r: [f32; 4]) {
+pub fn set_check_corners(p: &mut WidgetProps, r: [f32; 4]) {
     p.form_mut().check_radius = r[0];
     if r.iter().all(|v| *v == r[0]) { p.spec.remove("check_radii"); } else { p.spec.insert("check_radii".into(), format!("{},{},{},{}", r[0], r[1], r[2], r[3])); }
 }
 
-pub(crate) fn density(f: &crate::core::model::FormExtras) -> &'static str {
+pub fn density(f: &crate::core::model::FormExtras) -> &'static str {
     match f.density.as_str() { "Standard" => "VisualDensity.standard", "Platform" => "VisualDensity.adaptivePlatformDensity", _ => "VisualDensity.compact" }
 }
 

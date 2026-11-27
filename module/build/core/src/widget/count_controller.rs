@@ -113,7 +113,7 @@ static PROPS: [PropSpec; 30] = [
         get: |p| json!(p.elevation()), set: |p, v| { *p.elevation_mut() = from("elevation", v)?; Ok(()) }, ff: Some("countController.containerProps.elevationValue"), dart: None },
 ];
 
-pub(crate) fn increment_size(p: &crate::core::model::WidgetProps) -> f32 {
+pub fn increment_size(p: &crate::core::model::WidgetProps) -> f32 {
     p.spec.get("inc_icon_size").and_then(|v| v.parse().ok()).unwrap_or(p.form().control_icon_size)
 }
 

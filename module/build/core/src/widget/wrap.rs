@@ -37,13 +37,13 @@ fn new_props(p: &mut crate::core::model::WidgetProps) {
 
 const DIRECTIONS: &[(&str, &str)] = &[("Horizontal", "horizontal"), ("Vertical", "vertical")];
 
-pub(crate) const ALIGNMENTS: &[(&str, &str)] = &[("Start", "start"), ("End", "end"), ("Center", "center"), ("Space Between", "spaceBetween"), ("Space Around", "spaceAround"), ("Space Evenly", "spaceEvenly")];
+pub const ALIGNMENTS: &[(&str, &str)] = &[("Start", "start"), ("End", "end"), ("Center", "center"), ("Space Between", "spaceBetween"), ("Space Around", "spaceAround"), ("Space Evenly", "spaceEvenly")];
 
-pub(crate) const CROSS: &[(&str, &str)] = &[("Start", "start"), ("End", "end"), ("Center", "center")];
+pub const CROSS: &[(&str, &str)] = &[("Start", "start"), ("End", "end"), ("Center", "center")];
 
 const VERTICAL_DIRECTIONS: &[(&str, &str)] = &[("Down", "down"), ("Up", "up")];
 
-pub(crate) const CLIPS: &[(&str, &str)] = &[("No clip", "none"), ("Clip content", "hardEdge"), ("Hard Edge", "hardEdge"), ("Anti Alias", "antiAlias"), ("Anti Alias With Save Layer", "antiAliasWithSaveLayer")];
+pub const CLIPS: &[(&str, &str)] = &[("No clip", "none"), ("Clip content", "hardEdge"), ("Hard Edge", "hardEdge"), ("Anti Alias", "antiAlias"), ("Anti Alias With Save Layer", "antiAliasWithSaveLayer")];
 
 const DIRECTION_NAMES: &[&str] = &["horizontal", "vertical"];
 
@@ -82,17 +82,17 @@ static PROPS: [PropSpec; 8] = [
         get: |p| choice_value(CLIPS, &p.form().clip), set: |p, v| { p.form_mut().clip = choice_from("clipBehavior", CLIPS, v)?; Ok(()) }, ff: None, dart: None },
 ];
 
-pub(crate) const DIRECTION_LIST: [&str; 2] = ["Vertical", "Horizontal"];
+pub const DIRECTION_LIST: [&str; 2] = ["Vertical", "Horizontal"];
 
-pub(crate) const ALIGNMENT_LIST: [&str; 6] = ["Start", "Center", "End", "Space Evenly", "Space Around", "Space Between"];
+pub const ALIGNMENT_LIST: [&str; 6] = ["Start", "Center", "End", "Space Evenly", "Space Around", "Space Between"];
 
-pub(crate) const CROSS_LIST: [&str; 3] = ["Start", "Center", "End"];
+pub const CROSS_LIST: [&str; 3] = ["Start", "Center", "End"];
 
-pub(crate) const VERTICAL_LIST: [&str; 2] = ["Down", "Up"];
+pub const VERTICAL_LIST: [&str; 2] = ["Down", "Up"];
 
-pub(crate) const CLIP_LIST: [&str; 2] = ["Clip content", "No clip"];
+pub const CLIP_LIST: [&str; 2] = ["Clip content", "No clip"];
 
-pub(crate) fn dart(choices: &[(&str, &'static str)], label: &str) -> &'static str {
+pub fn dart(choices: &[(&str, &'static str)], label: &str) -> &'static str {
     choices.iter().find(|(l, _)| *l == label).map_or(choices[0].1, |(_, name)| *name)
 }
 

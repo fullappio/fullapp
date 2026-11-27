@@ -43,9 +43,9 @@ fn new_props(p: &mut crate::core::model::WidgetProps) {
     p.width_mode = SizeMode::Fill;
 }
 
-pub(crate) const DEFAULT_PADDING: [f32; 4] = [12.0, 0.0, 12.0, 0.0];
+pub const DEFAULT_PADDING: [f32; 4] = [12.0, 0.0, 12.0, 0.0];
 
-pub(super) static PROPS: [PropSpec; 13] = [
+pub static PROPS: [PropSpec; 13] = [
     TITLE,
     SUBTITLE,
     TITLE_STYLE,
@@ -75,35 +75,35 @@ pub(super) static PROPS: [PropSpec; 13] = [
         binding: Some("color"), fields: &["color"], get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("trailingIconColor", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
-pub(super) const TITLE: PropSpec = PropSpec { name: "title", label: "Title › Text", ty: PropType::Text, optional: false, help: "the title's text", binding: Some("text"), fields: &["text"],
+pub const TITLE: PropSpec = PropSpec { name: "title", label: "Title › Text", ty: PropType::Text, optional: false, help: "the title's text", binding: Some("text"), fields: &["text"],
     get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("title", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const SUBTITLE: PropSpec = PropSpec { name: "subtitle", label: "Subtitle › Text", ty: PropType::Text, optional: false, help: "the subtitle's text; empty for none", binding: Some("label"), fields: &["label"],
+pub const SUBTITLE: PropSpec = PropSpec { name: "subtitle", label: "Subtitle › Text", ty: PropType::Text, optional: false, help: "the subtitle's text; empty for none", binding: Some("label"), fields: &["label"],
     get: |p| json!(p.label()), set: |p, v| { *p.label_mut() = from("subtitle", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const TITLE_STYLE: PropSpec = PropSpec { name: "titleStyle", label: "Title", ty: PropType::Object, optional: false, help: LOOK_HELP, binding: None, fields: &["list_tile.title"],
+pub const TITLE_STYLE: PropSpec = PropSpec { name: "titleStyle", label: "Title", ty: PropType::Object, optional: false, help: LOOK_HELP, binding: None, fields: &["list_tile.title"],
     get: |p| look_value(&p.list_tile().title), set: |p, v| set_look(&mut p.list_tile_mut().title, "titleStyle", v), ff: None, dart: None };
 
-pub(super) const SUBTITLE_STYLE: PropSpec = PropSpec { name: "subtitleStyle", label: "Subtitle", ty: PropType::Object, optional: false, help: LOOK_HELP, binding: None, fields: &["list_tile.subtitle"],
+pub const SUBTITLE_STYLE: PropSpec = PropSpec { name: "subtitleStyle", label: "Subtitle", ty: PropType::Object, optional: false, help: LOOK_HELP, binding: None, fields: &["list_tile.subtitle"],
     get: |p| look_value(&p.list_tile().subtitle), set: |p, v| set_look(&mut p.list_tile_mut().subtitle, "subtitleStyle", v), ff: None, dart: None };
 
-pub(super) const TILE_COLOR: PropSpec = PropSpec { name: "tileColor", label: "Tile Color", ty: PropType::Color, optional: true, help: "", binding: Some("fill"), fields: &["fill"],
+pub const TILE_COLOR: PropSpec = PropSpec { name: "tileColor", label: "Tile Color", ty: PropType::Color, optional: true, help: "", binding: Some("fill"), fields: &["fill"],
     get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("tileColor", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const CONTENT_PADDING: PropSpec = PropSpec { name: "contentPadding", label: "Content Padding", ty: PropType::Object, optional: true, help: "[start, top, end, bottom], or null for ListTile's own",
+pub const CONTENT_PADDING: PropSpec = PropSpec { name: "contentPadding", label: "Content Padding", ty: PropType::Object, optional: true, help: "[start, top, end, bottom], or null for ListTile's own",
     binding: None, fields: &["list_tile.content_padding"],
     get: |p| json!(p.list_tile().content_padding), set: |p, v| { p.list_tile_mut().content_padding = from("contentPadding", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const BORDER_RADIUS: PropSpec = PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: true,
+pub const BORDER_RADIUS: PropSpec = PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: true,
     help: "the tile's corners (Flutter's shape): every corner, {\"topLeft\": …, \"topRight\": …, \"bottomLeft\": …, \"bottomRight\": …} for each one, or null for none; a corner can come from a variable (bindings \"radius_tl\", \"radius_tr\", \"radius_bl\", \"radius_br\")",
     binding: None, fields: &["list_tile.radius"],
     get: |p| corners_value(&p.list_tile().radius),
     set: |p, v| { p.list_tile_mut().radius = set_corners("borderRadius", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const DENSE: PropSpec = PropSpec { name: "dense", label: "Dense", ty: PropType::Bool, optional: false, help: "", binding: None, fields: &["list_tile.dense"],
+pub const DENSE: PropSpec = PropSpec { name: "dense", label: "Dense", ty: PropType::Bool, optional: false, help: "", binding: None, fields: &["list_tile.dense"],
     get: |p| json!(p.list_tile().dense), set: |p, v| { p.list_tile_mut().dense = from("dense", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const CONTROL_AFFINITY: PropSpec = PropSpec { name: "controlAffinity", label: "Leading", ty: PropType::Choice(&["trailing", "leading"]), optional: false,
+pub const CONTROL_AFFINITY: PropSpec = PropSpec { name: "controlAffinity", label: "Leading", ty: PropType::Choice(&["trailing", "leading"]), optional: false,
     help: "where the control sits: leading (the panel's Leading switch) or trailing", binding: None, fields: &["list_tile.leading"],
     get: |p| json!(if p.list_tile().leading { "leading" } else { "trailing" }),
     set: |p, v| {
@@ -114,7 +114,7 @@ pub(super) const CONTROL_AFFINITY: PropSpec = PropSpec { name: "controlAffinity"
 
 const CORNERS: [&str; 4] = ["topLeft", "topRight", "bottomLeft", "bottomRight"];
 
-pub(super) fn corners_value(r: &Option<[f32; 4]>) -> Value {
+pub fn corners_value(r: &Option<[f32; 4]>) -> Value {
     match *r {
         None => Value::Null,
         Some(r) if r.iter().all(|v| *v == r[0]) => json!(r[0]),
@@ -122,7 +122,7 @@ pub(super) fn corners_value(r: &Option<[f32; 4]>) -> Value {
     }
 }
 
-pub(super) fn set_corners(name: &str, v: Value) -> Result<Option<[f32; 4]>, String> {
+pub fn set_corners(name: &str, v: Value) -> Result<Option<[f32; 4]>, String> {
     Ok(match v {
         Value::Null => None,
         Value::Object(o) => {
@@ -139,13 +139,13 @@ pub(super) fn set_corners(name: &str, v: Value) -> Result<Option<[f32; 4]>, Stri
 
 const LOOK_HELP: &str = "{\"themeStyle\": a theme text style, \"fontFamily\": \"\" for the style's, \"fontWeight\": 0 for the style's or 100–900, \"italic\", \"underline\", \"lineThrough\": bool, \"fontSize\": 0 for the style's, \"color\": colour or null, \"lineHeight\", \"letterSpacing\": number, \"textAlign\": start|center|end|justify, \"shadows\": [[x, y, blur]…], \"overflow\": clip|ellipsis|fade|visible or null}; keys left out stay as they are. Font size, colour, line height and letter spacing can come from variables (bindings \"title_font_size\", \"title_text_color\", \"title_line_height\", \"title_letter_spacing\", \"subtitle_…\")";
 
-pub(super) fn look_value(l: &TextLook) -> Value {
+pub fn look_value(l: &TextLook) -> Value {
     json!({ "themeStyle": l.style, "fontFamily": l.family, "fontWeight": l.weight, "italic": l.italic, "underline": l.underline, "lineThrough": l.strike,
         "fontSize": l.size, "color": color_value(&l.color), "lineHeight": l.line_height, "letterSpacing": l.letter_spacing,
         "textAlign": ALIGNS[l.align as usize], "shadows": l.shadows, "overflow": l.overflow.map(|m| OVERFLOWS[m as usize]) })
 }
 
-pub(crate) fn set_look(l: &mut TextLook, name: &str, v: Value) -> Result<(), String> {
+pub fn set_look(l: &mut TextLook, name: &str, v: Value) -> Result<(), String> {
     let Value::Object(o) = v else { return Err(format!("\"{name}\" is an object of themeStyle, fontFamily, fontWeight, italic, underline, lineThrough, fontSize, color, lineHeight, letterSpacing, textAlign, shadows, overflow")) };
     for (key, v) in o {
         let at = format!("{name}.{key}");
@@ -178,7 +178,7 @@ pub(crate) fn set_look(l: &mut TextLook, name: &str, v: Value) -> Result<(), Str
     Ok(())
 }
 
-pub(crate) fn code(g: &Gen, n: &Node, name: &str, control: impl FnOnce(Call) -> Call) -> Call {
+pub fn code(g: &Gen, n: &Node, name: &str, control: impl FnOnce(Call) -> Call) -> Call {
     let p = &n.props;
     let lt = p.list_tile();
     let (head, body) = toggle::on_changed(g, n);
@@ -209,7 +209,7 @@ pub fn list_tile_code(g: &Gen, n: &Node) -> Call {
     Call::new("Material").inline("color: Colors.transparent").child_open(tile_call(g, n))
 }
 
-pub(super) fn tile_call(g: &Gen, n: &Node) -> Call {
+pub fn tile_call(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let lt = p.list_tile();
     let mut tile = Call::new("ListTile")

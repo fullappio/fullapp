@@ -4,7 +4,7 @@
 //! included), and one token per other character; comments and spaces are left out.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Kind {
+pub enum Kind {
     Ident,
     Number,
     /// A string literal; `interpolated` when it holds a `$name` or `${…}` (never in a raw string).
@@ -14,13 +14,13 @@ pub(crate) enum Kind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Tok {
+pub struct Tok {
     pub kind: Kind,
     pub start: usize,
     pub end: usize,
 }
 
-pub(crate) struct Tokens<'a> {
+pub struct Tokens<'a> {
     pub src: &'a str,
     pub toks: Vec<Tok>,
     /// For each opening `(`, `[` or `{`, the index of its closing token (and the other way round); None elsewhere.
@@ -77,7 +77,7 @@ fn code_end(b: &[u8], mut i: usize) -> usize {
     i
 }
 
-pub(crate) fn tokens(src: &str) -> Tokens<'_> {
+pub fn tokens(src: &str) -> Tokens<'_> {
     let b = src.as_bytes();
     let mut toks = vec![];
     let mut i = 0;
@@ -163,25 +163,25 @@ pub(crate) fn tokens(src: &str) -> Tokens<'_> {
 }
 
 impl<'a> Tokens<'a> {
-    pub(crate) fn text(&self, k: usize) -> &'a str { &self.src[self.toks[k].start..self.toks[k].end] }
+    pub fn text(&self, k: usize) -> &'a str { &self.src[self.toks[k].start..self.toks[k].end] }
 
-    pub(crate) fn is(&self, k: usize, c: u8) -> bool { self.toks.get(k).is_some_and(|t| t.kind == Kind::Punct(c)) }
+    pub fn is(&self, k: usize, c: u8) -> bool { self.toks.get(k).is_some_and(|t| t.kind == Kind::Punct(c)) }
 
-    pub(crate) fn ident(&self, k: usize) -> Option<&'a str> {
+    pub fn ident(&self, k: usize) -> Option<&'a str> {
         self.toks.get(k).filter(|t| t.kind == Kind::Ident).map(|t| &self.src[t.start..t.end])
     }
 
     /// Whether the tokens `k` and `k + 1` touch (`=>`, `?.`, `..`).
-    pub(crate) fn joined(&self, k: usize) -> bool {
+    pub fn joined(&self, k: usize) -> bool {
         k + 1 < self.toks.len() && self.toks[k].end == self.toks[k + 1].start
     }
 
     /// Whether `k` starts `=>`.
-    pub(crate) fn arrow(&self, k: usize) -> bool { self.is(k, b'=') && self.is(k + 1, b'>') && self.joined(k) }
+    pub fn arrow(&self, k: usize) -> bool { self.is(k, b'=') && self.is(k + 1, b'>') && self.joined(k) }
 
     /// The index after the type arguments `<…>` that start at `k` (a `<`), when they are type arguments (names, dots,
     /// commas, `?` and nested `<…>` only).
-    pub(crate) fn type_args_end(&self, k: usize) -> Option<usize> {
+    pub fn type_args_end(&self, k: usize) -> Option<usize> {
         if !self.is(k, b'<') { return None; }
         let mut depth = 0usize;
         let mut i = k;
@@ -199,7 +199,7 @@ impl<'a> Tokens<'a> {
     }
 
     /// The end (exclusive) of the expression that starts at `k`: the first `,`, `;` or closing bracket at its level.
-    pub(crate) fn expression_end(&self, k: usize) -> usize {
+    pub fn expression_end(&self, k: usize) -> usize {
         let mut i = k;
         while i < self.toks.len() {
             match self.toks[i].kind {
@@ -220,7 +220,7 @@ impl<'a> Tokens<'a> {
 
     /// The items of the bracket that opens at `open`: each item's token range, split at the commas of its level (a
     /// trailing comma gives no empty item).
-    pub(crate) fn items(&self, open: usize) -> Vec<(usize, usize)> {
+    pub fn items(&self, open: usize) -> Vec<(usize, usize)> {
         let Some(close) = self.pair[open] else { return vec![] };
         let mut out = vec![];
         let mut start = open + 1;

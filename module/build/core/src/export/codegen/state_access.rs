@@ -22,7 +22,7 @@ use std::cell::Cell;
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Access {
+pub enum Access {
     Instance,
     Flow,
     Build,
@@ -35,10 +35,10 @@ thread_local! {
 }
 
 /// The local an action flow keeps the state in.
-pub(crate) const STATE_LOCAL: &str = "appState";
+pub const STATE_LOCAL: &str = "appState";
 
 /// `write` with the state reached as `access` says; whether a flow's code read it.
-pub(crate) fn with_access<R>(access: Access, write: impl FnOnce() -> R) -> (R, bool) {
+pub fn with_access<R>(access: Access, write: impl FnOnce() -> R) -> (R, bool) {
     let before = ACCESS.with(|a| a.replace(access));
     let read_before = FLOW_READ.with(|r| r.replace(false));
     let out = write();
@@ -49,7 +49,7 @@ pub(crate) fn with_access<R>(access: Access, write: impl FnOnce() -> R) -> (R, b
 
 /// The state itself, as the code being written reaches it: `AppState.instance`, `appState`, or (a build's write or
 /// call) `context.read<AppState>()`.
-pub(crate) fn app_state_object() -> String {
+pub fn app_state_object() -> String {
     let n = &Names::STANDARD;
     match ACCESS.with(Cell::get) {
         Access::Instance => format!("{}.instance", n.app_state),
@@ -63,7 +63,7 @@ pub(crate) fn app_state_object() -> String {
 
 /// A value of the state the code reads (`count`): `AppState.instance.count`, `appState.count`, or in a build the mark
 /// of a selected value (`/*@state count*/`).
-pub(crate) fn app_state_value(name: &str) -> String {
+pub fn app_state_value(name: &str) -> String {
     match ACCESS.with(Cell::get) {
         Access::Build => format!("{BUILD_MARK_START}{name}{BUILD_MARK_END}"),
         _ => format!("{}.{name}", app_state_object()),
@@ -71,19 +71,19 @@ pub(crate) fn app_state_value(name: &str) -> String {
 }
 
 /// A value of the state the code writes (`count = …`): never a selected value.
-pub(crate) fn app_state_target(name: &str) -> String {
+pub fn app_state_target(name: &str) -> String {
     format!("{}.{name}", app_state_object())
 }
 
 /// The mark of a value a build reads, resolved by the page's assembly.
-pub(crate) const BUILD_MARK_START: &str = "/*@state ";
-pub(crate) const BUILD_MARK_END: &str = "*/";
+pub const BUILD_MARK_START: &str = "/*@state ";
+pub const BUILD_MARK_END: &str = "*/";
 
 // ---------------------------------------------------------------- the builds' selected values
 
 /// The type of each value of the state (`count` → `int`), as lib/app_state.dart declares its getter: the variables,
 /// then the constants (a constant of the same name is the getter that counts).
-pub(crate) fn state_types(project: &Project) -> HashMap<String, String> {
+pub fn state_types(project: &Project) -> HashMap<String, String> {
     let mut types = HashMap::new();
     for v in project.app_state.iter().chain(&project.constants) {
         let ty = if v.is_list { format!("List<{}>", v.ty.dart()) } else { v.ty.dart().to_string() };
@@ -94,14 +94,14 @@ pub(crate) fn state_types(project: &Project) -> HashMap<String, String> {
 
 
 /// Whether `code` is only the mark of a value a build reads (a name, once the build selects it).
-pub(crate) fn is_build_mark(code: &str) -> bool {
+pub fn is_build_mark(code: &str) -> bool {
     code.strip_prefix(BUILD_MARK_START).and_then(|m| m.strip_suffix(BUILD_MARK_END)).is_some_and(|name| !name.contains(BUILD_MARK_END) && !name.contains(' '))
 }
 
 /// The mark of the order in which some code names the values a build reads (`/*@order a b*/`), when it writes them
 /// in another order: a translated text's arguments go in its placeholders' order, but the build selects the values in
 /// the order the text names them. Empty when `code` names none. The page's assembly takes it out.
-pub(crate) fn read_order(code: &str) -> String {
+pub fn read_order(code: &str) -> String {
     let names = marked_values(code);
     if names.is_empty() { return String::new(); }
     format!("{ORDER_MARK_START}{}{BUILD_MARK_END}", names.join(" "))
@@ -121,4 +121,4 @@ fn marked_values(code: &str) -> Vec<&str> {
 }
 
 /// The mark of the order of some values a build reads (`read_order`).
-pub(crate) const ORDER_MARK_START: &str = "/*@order ";
+pub const ORDER_MARK_START: &str = "/*@order ";

@@ -183,7 +183,7 @@ pub fn calls(p: &Project) -> Vec<ActionCall> {
 
 /// Whether an action of these kinds writes code (an action missing its service or settings writes none, and needs
 /// neither files nor packages).
-pub(crate) fn uses(p: &Project, kinds: &[&str]) -> bool {
+pub fn uses(p: &Project, kinds: &[&str]) -> bool {
     calls(p).iter().any(|c| kinds.contains(&c.kind.as_str()) && writes_code(c, p))
 }
 
@@ -256,13 +256,13 @@ pub fn text_field_is_reset(p: &Project, id: u64) -> bool {
     t.contains(&id) || t.contains(&0)
 }
 
-mod dart;
+pub mod dart;
 pub use dart::*;
 
-mod code;
+pub mod code;
 pub use code::*;
 
-mod files;
+pub mod files;
 pub use files::*;
 
 /// Whether an action writes or reads this Supabase table (its class is then the original's SupabaseTable).

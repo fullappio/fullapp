@@ -52,7 +52,7 @@ fn new_children() -> Vec<crate::core::model::Node> {
     ]
 }
 
-pub(crate) static ROWS: &[R] = &[
+pub static ROWS: &[R] = &[
     r("Active View", "view", F::Choice(&["Collapsed", "Expanded"], "Collapsed")),
     r("Initially Expanded", "initial", F::Switch(false)),
     r("Tap Header to Toggle", "tap_header", F::Switch(true)),
@@ -70,9 +70,9 @@ pub(crate) static ROWS: &[R] = &[
     r("Icon Padding", "icon_padding", F::Pad(0.0, 0.0, 0.0, 0.0)).when("has_icon"),
 ];
 
-pub(crate) const VIEWS: &[(&str, &str)] = &[("Collapsed", "collapsed"), ("Expanded", "expanded")];
+pub const VIEWS: &[(&str, &str)] = &[("Collapsed", "collapsed"), ("Expanded", "expanded")];
 
-pub(crate) const ALIGNS: &[(&str, &str)] = &[("Center", "center"), ("Start", "start"), ("End", "end")];
+pub const ALIGNS: &[(&str, &str)] = &[("Center", "center"), ("Start", "start"), ("End", "end")];
 
 static PROPS: [PropSpec; 13] = [
     PropSpec { name: "title", label: "Header", ty: PropType::Text, optional: false, help: "the header's text (ExpandablePanel's header: Text(…) in Title Medium)", binding: Some("text"),
@@ -116,7 +116,7 @@ pub fn controller(id: impl std::fmt::Display) -> String {
     format!("_expandableControllers['{id}']")
 }
 
-pub(crate) fn header(p: &WidgetProps) -> (WidgetProps, [f32; 4]) {
+pub fn header(p: &WidgetProps) -> (WidgetProps, [f32; 4]) {
     let spec = |k: &str| p.spec.get(k).map(|v| v.trim()).filter(|v| !v.is_empty());
     let mut h = WidgetProps::default();
     *h.style_mut() = spec("header_style").unwrap_or("Title Medium").into();

@@ -24,7 +24,7 @@ use super::*;
 
 /// The rules over a page's or component's file (`class`: its widget class, `root`: its widget tree, `state`: the
 /// names of its state variables).
-pub(super) fn apply(class: &str, root: &Node, state: &[String], text: String) -> String {
+pub fn apply(class: &str, root: &Node, state: &[String], text: String) -> String {
     let n = &Names::STANDARD;
     let text = split_builds(class, root, state, text);
     let text = MARK.replace_all(&text, "").into_owned();
@@ -187,9 +187,9 @@ fn stateless(class: &str, text: String) -> String {
 // ---------------------------------------------------------------- rule 4: big builds cut into named widgets
 
 /// A build longer than this (in lines) has its biggest parts taken out, until it fits (when its parts allow it).
-pub(crate) const BUILD_LINES: usize = 60;
+pub const BUILD_LINES: usize = 60;
 /// A part shorter than this stays where it is.
-pub(crate) const PART_LINES: usize = 10;
+pub const PART_LINES: usize = 10;
 
 /// The mark `Gen` writes before each widget's code (`Gen::mark_nodes`), with its line.
 static MARK: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"[ ]*/\*@node (\d+)\*/\n?").unwrap());

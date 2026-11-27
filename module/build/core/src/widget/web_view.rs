@@ -38,7 +38,7 @@ fn new_props(p: &mut crate::core::model::WidgetProps) {
     *p.label_mut() = "https://example.com".into();
 }
 
-pub(crate) static ROWS: &[R] = &[
+pub static ROWS: &[R] = &[
     r("", "", F::Size),
     r("Webview URL", "url", F::Path("https://flutter.dev")).when("html_on!=true"),
     r("Webview HTML Content", "html", F::Text("")).when("html_on"),

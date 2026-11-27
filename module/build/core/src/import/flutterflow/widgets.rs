@@ -81,7 +81,7 @@ fn spec_style_of(p: &mut WidgetProps, key: &str, v: &Value) {
 
 impl Reader<'_> {
     /// The settings of the widgets `apply` leaves out (see the module).
-    pub(super) fn apply_more(&mut self, n: &mut Node, v: &Value, owner: Option<u64>) {
+    pub fn apply_more(&mut self, n: &mut Node, v: &Value, owner: Option<u64>) {
         let kind = n.kind;
         let p = &mut n.props;
         // A picture's Hero (any widget may carry one in the old templates: Container, Image).
@@ -96,7 +96,7 @@ impl Reader<'_> {
         if let Some(sh) = at(v, "container.boxDecoration.boxShadow").filter(|_| kind == Kind::Container) {
             if num(sh, "blurRadiusValue.inputValue").is_some_and(|b| b > 0.0) || colour(sh, "colorValue").is_some() {
                 p.container_mut().box_shadow = true;
-                if let Some(c) = colour(sh, "colorValue") { crate::editor::property::layout_props::set_spec_color(p, "shadow_color", &c); }
+                if let Some(c) = colour(sh, "colorValue") { crate::editor::property::widget_specs::set_spec_color(p, "shadow_color", &c); }
                 for (key, path) in [("shadow_blur", "blurRadiusValue"), ("shadow_spread", "spreadRadiusValue"), ("shadow_dx", "dxValue"), ("shadow_dy", "dyValue")] {
                     if let Some(x) = num(sh, &format!("{path}.inputValue")) { p.spec.insert(key.into(), crate::render::shaders::dart_double(x as f64)); }
                 }
@@ -110,7 +110,7 @@ impl Reader<'_> {
             if stops.len() >= 2 {
                 *p.gradient_mut() = true;
                 *p.fill_mut() = stops[0].0.clone();
-                crate::editor::property::layout_props::set_gradient_colors(p, &stops.iter().map(|(c, _)| c.clone()).collect::<Vec<_>>());
+                crate::editor::property::widget_specs::set_gradient_colors(p, &stops.iter().map(|(c, _)| c.clone()).collect::<Vec<_>>());
                 if stops.iter().any(|(_, s)| s.is_some()) {
                     p.spec.insert("gradient_stops".into(), stops.iter().map(|(_, s)| s.map(|x| x.to_string()).unwrap_or_default()).collect::<Vec<_>>().join(","));
                 }
@@ -656,7 +656,7 @@ impl Reader<'_> {
     /// The Scaffold's own elements besides its app bar and body (the outline's other entries): its
     /// FloatingActionButton (colour, elevation, extended, its child), Drawer and EndDrawer (width, elevation). A drawer's
     /// content has no place in the rebuild's page (`Page::drawer` is a switch): it is said in the report.
-    pub(super) fn page_elements(&mut self, page: &mut Page, scaffold: &Value, dir: &str) {
+    pub fn page_elements(&mut self, page: &mut Page, scaffold: &Value, dir: &str) {
         let entries: Vec<Value> = scaffold.get("children").and_then(Value::as_array).cloned().unwrap_or_default();
         for entry in entries {
             let Some(key) = text_of(&entry, "key") else { continue };

@@ -1,18 +1,4 @@
-//! Text engine (phase 5, step 2): Flutter's text layout, reproduced with SkParagraph.
-//!
-//! Flutter lays text out with SkParagraph on every renderer (engine `txt/src/skia/paragraph_builder_skia.cc`);
-//! [`skia::SkiaTextEngine`] builds the same paragraphs with the same settings, so line breaks, widths, heights and
-//! baselines are Flutter's to the bit (golden/text: 48 + 33 cases against Flutter 3.38.9).
-//!
-//! It implements the layout's interface, `crate::render::layout::text::{TextEngine, ShapedText, TextLines}`; TextPainter's
-//! rules stay in `layout/prim/paragraph.rs`. The paint handle (`TextLines::as_any`) is a [`skia::SkiaLines`], whose
-//! [`skia::SkiaLines::raster`] draws the paragraph into an RGBA image for an egui texture (wired in step 3).
-//!
-//! Fonts are the exported app's: see [`fonts`].
-// Wired into the canvas through crate::render::layout::text::app (phase 5, step 3); some of it serves only the tests.
-#![allow(dead_code)]
-
-pub mod fonts;
+pub use fullapp_build_core::render::text_engine::*;
 pub mod skia;
 #[cfg(test)]
 mod tests;

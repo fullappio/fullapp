@@ -36,7 +36,7 @@ fn new_props(p: &mut crate::core::model::WidgetProps) {
     *p.color_mut() = ColorRef::theme("Primary Text");
 }
 
-pub(super) const ICON_HELP: &str = "a Material icon's name (\"arrow_back\"), \"fa:<name>\" for Font Awesome, or a project icon as the icon picker writes it";
+pub const ICON_HELP: &str = "a Material icon's name (\"arrow_back\"), \"fa:<name>\" for Font Awesome, or a project icon as the icon picker writes it";
 
 static PROPS: [PropSpec; 3] = [
     PropSpec { name: "icon", label: "Icon", ty: PropType::Text, optional: false, help: ICON_HELP, binding: Some("icon"), fields: &["icon"],
@@ -47,7 +47,7 @@ static PROPS: [PropSpec; 3] = [
         get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("color", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
-pub(super) fn icon_call(g: &Gen, p: &WidgetProps) -> Call {
+pub fn icon_call(g: &Gen, p: &WidgetProps) -> Call {
     Call::new("Icon").one_line().inline(g.icon_code(p))
         .arg("color", g.bound_color(p, "color", p.color()))
         .arg("size", format!("{:.1}", g.number(p, "icon_size", p.icon_size())))

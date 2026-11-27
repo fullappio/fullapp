@@ -26,13 +26,13 @@ const DIGITS: &[u8; 36] = b"0123456789abcdefghijklmnopqrstuvwxyz";
 
 /// An 8-character key like the original's ("cix4ym67"), stable for an id, and the id back from it (`id_of_key`) for
 /// the ids of a project (below 36⁸): a permutation of the keys' space, so the archive reads back with its ids.
-pub(crate) fn key(id: u64) -> String {
+pub fn key(id: u64) -> String {
     let mut v = if id < KEY_SPACE { ((id as u128 * KEY_MULT + KEY_ADD) % KEY_SPACE as u128) as u64 } else { id.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0x5bd1_e995 };
     (0..8).map(|_| { let c = DIGITS[(v % 36) as usize] as char; v /= 36; c }).collect()
 }
 
 /// The id a `key` was made from (None for a key that isn't one of `key`'s: FlutterFlow's own, or a hash).
-pub(crate) fn id_of_key(k: &str) -> Option<u64> {
+pub fn id_of_key(k: &str) -> Option<u64> {
     if k.len() != 8 { return None; }
     let mut v: u128 = 0;
     for c in k.bytes().rev() { v = v * 36 + DIGITS.iter().position(|d| *d == c)? as u128; }
@@ -41,7 +41,7 @@ pub(crate) fn id_of_key(k: &str) -> Option<u64> {
 }
 
 /// A YAML scalar for a string that reads back as the same string: plain when it can't be read as anything else.
-pub(crate) fn yaml_string(s: &str) -> String {
+pub fn yaml_string(s: &str) -> String {
     let plain = !s.is_empty() && s.trim() == s
         && s.chars().next().is_some_and(|c| c.is_alphabetic() || c == '_' || c == '/')
         && s.chars().all(|c| c.is_alphanumeric() || " _./-()".contains(c))
@@ -106,7 +106,7 @@ fn yaml_block(out: &mut String, indent: usize, v: &serde_json::Value) {
 }
 
 /// A YAML document of a JSON value (a map or a list).
-pub(crate) fn yaml_doc(v: &serde_json::Value) -> String {
+pub fn yaml_doc(v: &serde_json::Value) -> String {
     let mut out = String::new();
     match yaml_inline(v) {
         Some(inline) => { out.push_str(&inline); out.push('\n'); }
@@ -115,7 +115,7 @@ pub(crate) fn yaml_doc(v: &serde_json::Value) -> String {
     out
 }
 
-pub(crate) fn name_key(name: &str) -> String {
+pub fn name_key(name: &str) -> String {
     key(name.bytes().fold(1469598103934665603u64, |h, b| (h ^ b as u64).wrapping_mul(1099511628211)))
 }
 
@@ -125,7 +125,7 @@ fn quote(s: &str) -> String {
     } else { s.to_string() }
 }
 
-pub(crate) fn scalar(ty: VarType) -> &'static str {
+pub fn scalar(ty: VarType) -> &'static str {
     match ty {
         VarType::String => "String", VarType::Integer => "Integer", VarType::Double => "Double", VarType::Boolean => "Boolean",
         VarType::Color => "Color", VarType::DateTime => "DateTime", VarType::ImagePath => "ImagePath", VarType::DataType => "DataStruct",
@@ -136,18 +136,18 @@ pub(crate) fn scalar(ty: VarType) -> &'static str {
     }
 }
 
-pub(crate) fn style_name(style: &str) -> String {
+pub fn style_name(style: &str) -> String {
     style.trim().to_uppercase().replace(' ', "_")
 }
 
-pub(crate) fn type_name(n: &Node) -> String {
+pub fn type_name(n: &Node) -> String {
     // A component instance is written as its component's root (a Container) pointing at it.
     if n.kind == crate::core::model::Kind::ComponentRef { return "Container".into(); }
     kind_name(n.kind)
 }
 
 /// A widget kind's name in the archive: the model's (Text, TextField, PageView…).
-pub(crate) fn kind_name(kind: crate::core::model::Kind) -> String {
+pub fn kind_name(kind: crate::core::model::Kind) -> String {
     serde_json::to_value(kind).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_else(|| kind.label().replace(' ', ""))
 }
 
@@ -321,7 +321,7 @@ fn camel_key(name: &str) -> String {
 }
 
 /// A colour as the YAML's ARGB number ("4283120111").
-pub(crate) fn argb(c: [u8; 4]) -> String {
+pub fn argb(c: [u8; 4]) -> String {
     (((c[3] as u32) << 24) | ((c[0] as u32) << 16) | ((c[1] as u32) << 8) | c[2] as u32).to_string()
 }
 
@@ -407,7 +407,7 @@ fn settings_files(files: &mut Vec<(String, String)>, project: &Project) {
 }
 
 /// "On Tap" → ON_TAP.
-pub(crate) fn trigger_name(trigger: crate::core::model::Trigger) -> String {
+pub fn trigger_name(trigger: crate::core::model::Trigger) -> String {
     trigger.label().trim().to_uppercase().replace([' ', '-'], "_")
 }
 
@@ -428,19 +428,19 @@ use serde_json::{json, Map, Value};
 pub const FORMAT_KEY: &str = "fullappFormat";
 
 /// "TextField" → "textField".
-pub(crate) fn lower_first(s: &str) -> String {
+pub fn lower_first(s: &str) -> String {
     let mut c = s.chars();
     c.next().map(|f| f.to_lowercase().collect::<String>() + c.as_str()).unwrap_or_default()
 }
 
 /// "textField" → "TextField".
-pub(crate) fn upper_first(s: &str) -> String {
+pub fn upper_first(s: &str) -> String {
     let mut c = s.chars();
     c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
 }
 
 /// A stored field's name camelCased as the original's ("width_mode" → "widthMode"); a camelCase name stays.
-pub(crate) fn camel_name(name: &str) -> String {
+pub fn camel_name(name: &str) -> String {
     let mut out = String::new();
     let mut up = false;
     for c in name.chars() {
@@ -451,7 +451,7 @@ pub(crate) fn camel_name(name: &str) -> String {
 }
 
 /// Back: "widthMode" → "width_mode".
-pub(crate) fn snake_name(name: &str) -> String {
+pub fn snake_name(name: &str) -> String {
     let mut out = String::new();
     for c in name.chars() {
         if c.is_ascii_uppercase() { out.push('_'); out.push(c.to_ascii_lowercase()); } else { out.push(c); }
@@ -460,7 +460,7 @@ pub(crate) fn snake_name(name: &str) -> String {
 }
 
 /// A colour in the original's shape: `{themeColor: PRIMARY_TEXT}` or `{value: "<ARGB>"}`; null for none.
-pub(crate) fn ff_color(c: &crate::core::model::ColorRef) -> Value {
+pub fn ff_color(c: &crate::core::model::ColorRef) -> Value {
     match c {
         crate::core::model::ColorRef::Theme(n) => json!({ "themeColor": style_name(n) }),
         crate::core::model::ColorRef::Custom(v) => json!({ "value": argb(*v) }),
@@ -506,7 +506,7 @@ fn data_type_json(v: &Variable) -> Value {
 
 /// A variable (app state, constant, parameter, state, field) as the original declares one: its identifier, type and
 /// default, then what else it has.
-pub(crate) fn variable_json(v: &Variable) -> Value {
+pub fn variable_json(v: &Variable) -> Value {
     let mut o = Map::new();
     o.insert("identifier".into(), json!({ "name": v.name, "key": name_key(&v.name) }));
     o.insert("dataType".into(), data_type_json(v));
@@ -609,7 +609,7 @@ fn own_name(path: &str, name: &str) -> bool {
     keys.len() != 2 || keys[1].strip_suffix("Value").is_none_or(|x| x == name)
 }
 
-pub(crate) fn declared_props(n: &Node) -> Value {
+pub fn declared_props(n: &Node) -> Value {
     let mut out = Map::new();
     let Some(spec) = crate::widget::spec(n.kind) else { return Value::Object(out) };
     let fresh = crate::widget::template(n.kind);
@@ -660,11 +660,11 @@ fn known_action(a: &crate::core::model::Action) -> Option<(&'static str, Value)>
 }
 
 /// The keys of `known_action`'s shapes.
-pub(crate) const KNOWN_ACTIONS: [&str; 5] = ["navigate", "snackBar", "waitAction", "alertDialog", "localStateUpdate"];
+pub const KNOWN_ACTIONS: [&str; 5] = ["navigate", "snackBar", "waitAction", "alertDialog", "localStateUpdate"];
 
 /// One action's file: the original's shape where known, and the action whole under its type's name (a call of the
 /// builder's catalogue under its kind's: `launchUrl: {kind: launch_url, params: {…}}`).
-pub(crate) fn action_json(a: &crate::core::model::Action, action_key: &str) -> Value {
+pub fn action_json(a: &crate::core::model::Action, action_key: &str) -> Value {
     let mut o = Map::new();
     if let Some((k, v)) = known_action(a) { o.insert(k.into(), v); }
     let (variant, fields) = match serde_json::to_value(a).unwrap_or_default() {
@@ -778,7 +778,7 @@ fn indexed(mut v: Value, i: usize) -> Value {
 
 /// The folder and code file of a custom code category (as the original: custom-actions/id-<key>.yaml with
 /// action-code.dart).
-pub(crate) fn code_folder(category: &str) -> (String, String) {
+pub fn code_folder(category: &str) -> (String, String) {
     match category {
         "Actions" => ("custom-actions".into(), "action-code.dart".into()),
         "Widgets" => ("custom-widgets".into(), "widget-code.dart".into()),

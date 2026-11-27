@@ -499,12 +499,12 @@ pub fn template_references(sources: &super::Sources, id: &str, decoded: &J) -> B
 
 /// Whether a clone may fetch the media its template misses (not in tests, nor with FULLAPP_NO_ASSET_DOWNLOAD).
 pub fn may_download() -> bool {
-    !cfg!(test) && std::env::var_os("FULLAPP_NO_ASSET_DOWNLOAD").is_none()
+    !cfg!(any(test, feature = "test-support")) && std::env::var_os("FULLAPP_NO_ASSET_DOWNLOAD").is_none()
 }
 
 /// `fullapp --marketplace-assets <marketplace-local> [--workers N] [--refresh] [--retry-dead]`: every template's
 /// media fetched into the cache.
-pub fn cli(args: &crate::cli::Args) -> Result<(), String> {
+pub fn cli(args: &fullapp_module::cli::Args) -> Result<(), String> {
     let root = PathBuf::from(args.first().ok_or("--marketplace-assets <marketplace-local> [--workers N] [--refresh] [--retry-dead]")?);
     let workers = args.parsed("--workers").unwrap_or(16);
     let how = Fetch { attempts: 3, workers, refresh: args.has("--refresh"), retry_dead: args.has("--retry-dead") };

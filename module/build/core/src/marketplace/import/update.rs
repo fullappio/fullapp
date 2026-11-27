@@ -873,7 +873,7 @@ pub fn update(root: &Path, how: &Options, progress: &Progress) -> Result<Report,
 /// `fullapp --marketplace-update [<marketplace-local>] [--workers N] [--rate R] [--refresh] [--no-media] [--json <file>]`:
 /// the folder (else the Templates page's, else `<data>/marketplace-local`) brought up to date; true when every check
 /// passed.
-pub fn cli(args: &crate::cli::Args, default_root: Option<PathBuf>) -> Result<bool, String> {
+pub fn cli(args: &fullapp_module::cli::Args, default_root: Option<PathBuf>) -> Result<bool, String> {
     let root = args.first().filter(|a| !a.starts_with("--")).map(PathBuf::from).or(default_root)
         .unwrap_or_else(|| crate::brand::data_dir().join("marketplace-local"));
     let mut how = Options { refresh: args.has("--refresh"), media: !args.has("--no-media"), ..Default::default() };
@@ -942,7 +942,7 @@ mod tests {
 
     #[test]
     fn the_fixtures_pass_the_checks() {
-        let root = crate::repo::root().join("module/build/src/marketplace/import/fixture");
+        let root = crate::repo::root().join("module/build/core/src/marketplace/import/fixture");
         let items = json::loads(&std::fs::read_to_string(root.join("catalog.json")).unwrap()).unwrap().sub("items").items().to_vec();
         let sources: Vec<J> = items.iter().filter(|i| root.join(format!("templates/{}.pbtxt", i.str_at("objectID").unwrap())).is_file())
             .map(|i| obj([("id", i.get("objectID").unwrap().clone())])).collect();
@@ -1049,7 +1049,7 @@ mod tests {
 
     #[test]
     fn an_update_fetches_the_catalogue_its_sources_and_pictures_then_only_what_changed() {
-        let fixtures = crate::repo::root().join("module/build/src/marketplace/import/fixture/templates");
+        let fixtures = crate::repo::root().join("module/build/core/src/marketplace/import/fixture/templates");
         // Sources of the oldest kind (a widget class alone), as the stand-in's listings say (a TEMPLATE, not a project).
         let proto = std::fs::read(fixtures.join("Swc1cs83qkMvJjHGawqx.pbtxt")).unwrap();
         let other = std::fs::read(fixtures.join("u9m557EOUlYPZae2U88C.pbtxt")).unwrap();

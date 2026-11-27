@@ -170,7 +170,7 @@ mod tests {
 
 /// The sample project of the Flutter check (`cargo test write_web_deployment_sample -- --ignored`): every setting that
 /// changes the code, a network image through the proxy, two pages with their titles.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub fn sample() -> Project {
     use crate::core::model::*;
     let mut p = crate::core::model::project_from_template("Blank", "mytesta");
@@ -189,7 +189,7 @@ pub fn sample() -> Project {
     p
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 #[test]
 #[ignore = "writes the sample project for the Flutter build check (FULLAPP_SAMPLE_OUT=<file.json>)"]
 fn write_web_deployment_sample() {

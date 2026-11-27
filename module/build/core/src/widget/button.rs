@@ -114,7 +114,7 @@ static PROPS: [PropSpec; 35] = [
         get: |p| json!(p.button().hover_elevation), set: |p, v| { p.button_mut().hover_elevation = from("hoverElevation", v)?; Ok(()) }, ff: Some("button.hoverElevationValue"), dart: None },
 ];
 
-pub(crate) fn weight(bold: bool, font_weight: u16) -> Option<u16> {
+pub fn weight(bold: bool, font_weight: u16) -> Option<u16> {
     match font_weight {
         0 | 400 => bold.then_some(600),
         w => Some(w),

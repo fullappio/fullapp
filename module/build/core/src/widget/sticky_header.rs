@@ -71,7 +71,7 @@ fn new_children() -> Vec<crate::core::model::Node> {
     vec![slot("StickyHeader Header", header), slot("StickyHeader Content", content)]
 }
 
-pub(crate) static ROWS: &[R] = &[
+pub static ROWS: &[R] = &[
     r("Allow Header Overlap", "overlap", F::Switch(false)),
 ];
 

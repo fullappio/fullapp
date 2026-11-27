@@ -2,7 +2,6 @@
 
 use crate::render::widget_icons::IconPaint;
 use crate::studio::*;
-use crate::core::model::*;
 use crate::render::Runtime;
 use crate::editor::canvas::screen::{draw_frame, draw_screen, ScreenArgs, DEVICES};
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Ui};

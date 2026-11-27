@@ -4,9 +4,9 @@ use crate::core::model::{ColorRef, Node, Project, TextAlignment, TextOverflowMod
 use serde_json::json;
 use super::{PropSpec, PropType, WidgetSpec, color_from, color_value, from};
 
-pub(super) const ALIGNS: &[&str] = &["start", "center", "end", "justify"];
+pub const ALIGNS: &[&str] = &["start", "center", "end", "justify"];
 
-pub(super) fn align_overflow(p: &WidgetProps) -> Vec<(&'static str, String)> {
+pub fn align_overflow(p: &WidgetProps) -> Vec<(&'static str, String)> {
     let mut args = vec![];
     if p.text_align() != TextAlignment::Start {
         args.push(("textAlign", format!("TextAlign.{}", match p.text_align() { TextAlignment::Center => "center", TextAlignment::Justify => "justify", _ => "end" })));
@@ -15,11 +15,11 @@ pub(super) fn align_overflow(p: &WidgetProps) -> Vec<(&'static str, String)> {
     args
 }
 
-pub(super) fn align_overflow_tail(p: &WidgetProps) -> String {
+pub fn align_overflow_tail(p: &WidgetProps) -> String {
     align_overflow(p).into_iter().map(|(name, value)| format!(", {name}: {value}")).collect()
 }
 
-pub(super) const OVERFLOWS: &[&str] = &["clip", "ellipsis", "fade", "visible"];
+pub const OVERFLOWS: &[&str] = &["clip", "ellipsis", "fade", "visible"];
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: crate::core::model::Kind::Text,
@@ -53,43 +53,43 @@ fn new_props(p: &mut crate::core::model::WidgetProps) {
     *p.color_mut() = ColorRef::theme("Primary Text");
 }
 
-pub(super) const TEXT: PropSpec = PropSpec { name: "text", label: "Text", ty: PropType::Text, optional: false, help: "", binding: Some("text"), fields: &["text"],
+pub const TEXT: PropSpec = PropSpec { name: "text", label: "Text", ty: PropType::Text, optional: false, help: "", binding: Some("text"), fields: &["text"],
     get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("text", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const THEME_STYLE: PropSpec = PropSpec { name: "themeStyle", label: "Theme Text Style", ty: PropType::Text, optional: false, help: "a theme text style: Display Large, Headline Medium, Title Small, Body Medium, Label Small…", binding: None, fields: &["style"],
+pub const THEME_STYLE: PropSpec = PropSpec { name: "themeStyle", label: "Theme Text Style", ty: PropType::Text, optional: false, help: "a theme text style: Display Large, Headline Medium, Title Small, Body Medium, Label Small…", binding: None, fields: &["style"],
     get: |p| json!(p.style()), set: |p, v| { *p.style_mut() = from("themeStyle", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const COLOR: PropSpec = PropSpec { name: "color", label: "Text Color", ty: PropType::Color, optional: true, help: "", binding: Some("color"), fields: &["color"],
+pub const COLOR: PropSpec = PropSpec { name: "color", label: "Text Color", ty: PropType::Color, optional: true, help: "", binding: Some("color"), fields: &["color"],
     get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("color", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const FONT_SIZE: PropSpec = PropSpec { name: "fontSize", label: "Font Size", ty: PropType::Number, optional: false, help: "0 keeps the theme style's size", binding: Some("font_size"), fields: &["font_size"],
+pub const FONT_SIZE: PropSpec = PropSpec { name: "fontSize", label: "Font Size", ty: PropType::Number, optional: false, help: "0 keeps the theme style's size", binding: Some("font_size"), fields: &["font_size"],
     get: |p| json!(p.font_size()), set: |p, v| { *p.font_size_mut() = from("fontSize", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const FONT_WEIGHT: PropSpec = PropSpec { name: "fontWeight", label: "Font Weight", ty: PropType::Integer, optional: false, help: "100 to 900; 400 keeps the theme style's weight", binding: None, fields: &["button.font_weight"],
+pub const FONT_WEIGHT: PropSpec = PropSpec { name: "fontWeight", label: "Font Weight", ty: PropType::Integer, optional: false, help: "100 to 900; 400 keeps the theme style's weight", binding: None, fields: &["button.font_weight"],
     get: |p| json!(p.button().font_weight), set: |p, v| { p.button_mut().font_weight = from("fontWeight", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const BOLD: PropSpec = PropSpec { name: "bold", label: "Bold", ty: PropType::Bool, optional: false, help: "the same as fontWeight 600 (kept from imported projects)", binding: None, fields: &["bold"],
+pub const BOLD: PropSpec = PropSpec { name: "bold", label: "Bold", ty: PropType::Bool, optional: false, help: "the same as fontWeight 600 (kept from imported projects)", binding: None, fields: &["bold"],
     get: |p| json!(p.bold()), set: |p, v| { *p.bold_mut() = from("bold", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const FONT_FAMILY: PropSpec = PropSpec { name: "fontFamily", label: "Font Family", ty: PropType::Text, optional: false, help: "empty keeps the theme's family", binding: None, fields: &["button.font_family"],
+pub const FONT_FAMILY: PropSpec = PropSpec { name: "fontFamily", label: "Font Family", ty: PropType::Text, optional: false, help: "empty keeps the theme's family", binding: None, fields: &["button.font_family"],
     get: |p| json!(p.button().font_family), set: |p, v| { p.button_mut().font_family = from("fontFamily", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const ITALIC: PropSpec = PropSpec { name: "italic", label: "Italic", ty: PropType::Bool, optional: false, help: "", binding: None, fields: &["italic"],
+pub const ITALIC: PropSpec = PropSpec { name: "italic", label: "Italic", ty: PropType::Bool, optional: false, help: "", binding: None, fields: &["italic"],
     get: |p| json!(p.italic()), set: |p, v| { *p.italic_mut() = from("italic", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const UNDERLINE: PropSpec = PropSpec { name: "underline", label: "Underline", ty: PropType::Bool, optional: false, help: "", binding: None, fields: &["underline"],
+pub const UNDERLINE: PropSpec = PropSpec { name: "underline", label: "Underline", ty: PropType::Bool, optional: false, help: "", binding: None, fields: &["underline"],
     get: |p| json!(p.underline()), set: |p, v| { *p.underline_mut() = from("underline", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const LINE_THROUGH: PropSpec = PropSpec { name: "lineThrough", label: "Strikethrough", ty: PropType::Bool, optional: false, help: "", binding: None, fields: &["button.strikethrough"],
+pub const LINE_THROUGH: PropSpec = PropSpec { name: "lineThrough", label: "Strikethrough", ty: PropType::Bool, optional: false, help: "", binding: None, fields: &["button.strikethrough"],
     get: |p| json!(p.button().strikethrough), set: |p, v| { p.button_mut().strikethrough = from("lineThrough", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const LETTER_SPACING: PropSpec = PropSpec { name: "letterSpacing", label: "Letter Spacing", ty: PropType::Number, optional: false, help: "", binding: Some("letter_spacing"), fields: &["button.letter_spacing"],
+pub const LETTER_SPACING: PropSpec = PropSpec { name: "letterSpacing", label: "Letter Spacing", ty: PropType::Number, optional: false, help: "", binding: Some("letter_spacing"), fields: &["button.letter_spacing"],
     get: |p| json!(p.button().letter_spacing), set: |p, v| { p.button_mut().letter_spacing = from("letterSpacing", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const LINE_HEIGHT: PropSpec = PropSpec { name: "lineHeight", label: "Line Height", ty: PropType::Number, optional: false, help: "a multiple of the font size; 0 keeps the theme's", binding: Some("line_height"), fields: &["button.line_height"],
+pub const LINE_HEIGHT: PropSpec = PropSpec { name: "lineHeight", label: "Line Height", ty: PropType::Number, optional: false, help: "a multiple of the font size; 0 keeps the theme's", binding: Some("line_height"), fields: &["button.line_height"],
     get: |p| json!(p.button().line_height), set: |p, v| { p.button_mut().line_height = from("lineHeight", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const TEXT_ALIGN: PropSpec = PropSpec { name: "textAlign", label: "Text Align", ty: PropType::Choice(ALIGNS), optional: false, help: "", binding: None, fields: &["text_align"],
+pub const TEXT_ALIGN: PropSpec = PropSpec { name: "textAlign", label: "Text Align", ty: PropType::Choice(ALIGNS), optional: false, help: "", binding: None, fields: &["text_align"],
     get: |p| json!(ALIGNS[p.text_align() as usize]),
     set: |p, v| {
         let s: String = from("textAlign", v)?;
@@ -98,7 +98,7 @@ pub(super) const TEXT_ALIGN: PropSpec = PropSpec { name: "textAlign", label: "Te
         Ok(())
     }, ff: None, dart: None };
 
-pub(super) const OVERFLOW: PropSpec = PropSpec { name: "overflow", label: "Text Overflow Replacement", ty: PropType::Choice(OVERFLOWS), optional: true, help: "", binding: None, fields: &["text_overflow"],
+pub const OVERFLOW: PropSpec = PropSpec { name: "overflow", label: "Text Overflow Replacement", ty: PropType::Choice(OVERFLOWS), optional: true, help: "", binding: None, fields: &["text_overflow"],
     get: |p| p.text_overflow().map(|m| json!(OVERFLOWS[m as usize])).unwrap_or(serde_json::Value::Null),
     set: |p, v| {
         if v.is_null() { *p.text_overflow_mut() = None; return Ok(()); }
@@ -108,7 +108,7 @@ pub(super) const OVERFLOW: PropSpec = PropSpec { name: "overflow", label: "Text 
         Ok(())
     }, ff: None, dart: None };
 
-pub(super) const SHADOWS: PropSpec = PropSpec { name: "shadows", label: "Shadows", ty: PropType::Object, optional: false, help: "a list of [x, y, blur]", binding: None, fields: &["button.text_shadows"],
+pub const SHADOWS: PropSpec = PropSpec { name: "shadows", label: "Shadows", ty: PropType::Object, optional: false, help: "a list of [x, y, blur]", binding: None, fields: &["button.text_shadows"],
     get: |p| json!(p.button().text_shadows), set: |p, v| { p.button_mut().text_shadows = from("shadows", v)?; Ok(()) }, ff: None, dart: None };
 
 static PROPS: [PropSpec; 21] = [
@@ -219,7 +219,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     c.arg("style", text_style(g, n))
 }
 
-pub(crate) fn text_style(g: &Gen, n: &Node) -> String {
+pub fn text_style(g: &Gen, n: &Node) -> String {
     let p = &n.props;
     let b = p.button();
     let mut extra: Vec<String> = vec![];

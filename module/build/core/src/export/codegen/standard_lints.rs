@@ -11,7 +11,7 @@
 use super::standard::{parts, Part};
 use super::CodeFile;
 
-pub(super) fn finish(files: &mut [CodeFile]) {
+pub fn finish(files: &mut [CodeFile]) {
     for file in files.iter_mut().filter(|f| f.path.ends_with(".dart") && !f.path.starts_with("lib/custom_code/")) {
         let text = simple_interpolations(&file.text);
         let text = no_null_initializers(&text);
@@ -27,7 +27,7 @@ fn is_name(code: &str) -> bool {
 }
 
 /// `${name}` → `$name` when what follows can't continue the name; `'${name}'` alone → `name.toString()`.
-pub(crate) fn simple_interpolations(src: &str) -> String {
+pub fn simple_interpolations(src: &str) -> String {
     if !src.contains("${") { return src.to_string(); }
     let mut parts: Vec<(String, Part)> = parts(src).into_iter().map(|(r, p)| (src[r].to_string(), p)).collect();
     for i in 0..parts.len() {
@@ -50,7 +50,7 @@ pub(crate) fn simple_interpolations(src: &str) -> String {
 }
 
 /// A field or a variable declared nullable (`dynamic`, `T?`) with `= null`: the same without it.
-pub(crate) fn no_null_initializers(src: &str) -> String {
+pub fn no_null_initializers(src: &str) -> String {
     static NULL_INIT: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"(?m)^(\s*(?:late\s+)?(?:dynamic|[A-Za-z_][\w<>, ]*\?)\s+[A-Za-z_]\w*)\s*=\s*null;").unwrap());
     if !src.contains(" = null;") { return src.to_string(); }
     NULL_INIT.replace_all(src, "$1;").into_owned()

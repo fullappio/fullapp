@@ -2,7 +2,7 @@
 //! These images check layout, not native-window integration or original-app parity.
 use crate::studio::{Editing, FlowApp, LeftTab, View};
 use crate::core::project_setting as setting;
-use egui::{ColorImage, Context, TextureId};
+use egui::{ColorImage, Context};
 use std::{collections::HashMap, path::Path};
 
 // Synthetic protocol replay for layout review, never a live agent execution.

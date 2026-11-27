@@ -13,7 +13,7 @@ fn relation_op(relation: &str) -> &'static str {
 
 impl Reader<'_> {
     /// A value as a code expression (`Source::CustomExpression`) over the variables its code reads.
-    pub(super) fn expression(&mut self, code: String, args: BTreeMap<String, Input>, ty: Option<VarType>) -> String {
+    pub fn expression(&mut self, code: String, args: BTreeMap<String, Input>, ty: Option<VarType>) -> String {
         let mut args = args;
         args.insert("expression".into(), Input::literal(VarType::String, code));
         let mut b = Binding::new(Source::CustomExpression, crate::editor::data::variable_sources::DART);
@@ -77,7 +77,7 @@ impl Reader<'_> {
     }
 
     /// `database: {createDocument | updateDocument | deleteDocument | readDocument | firestoreQuery | postgresAction}`.
-    pub(super) fn database(&mut self, v: &Value, owner: Owner, body: &Value, output: &str) -> Result<Vec<Action>, String> {
+    pub fn database(&mut self, v: &Value, owner: Owner, body: &Value, output: &str) -> Result<Vec<Action>, String> {
         let call = |id: &str| crate::action::def(id).map(crate::action::new_call).ok_or_else(|| format!("{id} isn't in the catalogue"));
         let reference = |this: &mut Self, r: Option<&Value>| -> String {
             match r {
@@ -183,14 +183,14 @@ impl Reader<'_> {
 
     /// The page an authentication action opens after it (FlutterFlow's « auto navigate »: the logged-in page after a
     /// sign-in, the entry page after a sign-out), unless it says not to.
-    pub(super) fn auth_page(&self, v: &Value, page: &str) -> String {
+    pub fn auth_page(&self, v: &Value, page: &str) -> String {
         if flag(v, "disableAutoNavigate") == Some(true) { return String::new(); }
         yaml(self.files, "app-details.yaml").and_then(|d| text_of(&d, &format!("authPageInfo.{page}.key")))
             .and_then(|k| self.keys.pages.get(&k)).map(|id| id.to_string()).unwrap_or_default()
     }
 
     /// The authentication actions besides Log Out and custom authentication's.
-    pub(super) fn auth(&mut self, kind: &str, v: &Value, owner: Owner) -> Result<ActionCall, String> {
+    pub fn auth(&mut self, kind: &str, v: &Value, owner: Owner) -> Result<ActionCall, String> {
         let call = |id: &str| crate::action::def(id).map(crate::action::new_call).ok_or_else(|| format!("{id} isn't in the catalogue"));
         let provider = match text_of(v, "provider").as_deref() {
             Some("GOOGLE") => "Google", Some("APPLE") => "Apple", Some("ANONYMOUS") => "Anonymous", Some("GITHUB") => "GitHub", Some("JWT") | Some("JWT_TOKEN") => "JWT Token",

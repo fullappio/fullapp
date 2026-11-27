@@ -47,7 +47,7 @@ fn rules(project: &crate::core::model::Project, n: &Node) -> Vec<(u8, String)> {
     vec![(0, "Signature: what is drawn is lost unless an Upload Signature action saves it (Actions › Upload Signature).".into())]
 }
 
-pub(crate) const STATIC: &str = "Colors in the signature widget are static. This means they will not change once the widget has initialized.";
+pub const STATIC: &str = "Colors in the signature widget are static. This means they will not change once the widget has initialized.";
 
 static PROPS: [PropSpec; 4] = [
     PropSpec { name: "penColor", label: "Pen Color", ty: PropType::Color, optional: true, help: "SignatureController's; null: transparent", binding: Some("color"), fields: &["color"],
@@ -61,7 +61,7 @@ static PROPS: [PropSpec; 4] = [
         get: |p| color_value(p.export_background()), set: |p, v| { *p.export_background_mut() = color_from("exportBackgroundColor", v)?; Ok(()) }, ff: Some("signature.exportBackgroundColorValue"), dart: None },
 ];
 
-pub(crate) const EXPORT_TIP: &str = "Change the color of the signature PNG that is saved.  Colors in the signature widget are static. This means they will not change once the widget has initialized.";
+pub const EXPORT_TIP: &str = "Change the color of the signature PNG that is saved.  Colors in the signature widget are static. This means they will not change once the widget has initialized.";
 
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;

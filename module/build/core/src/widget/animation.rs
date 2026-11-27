@@ -77,7 +77,7 @@ fn new_rive_animation_props(p: &mut crate::core::model::WidgetProps) {
 
 const SOURCES: &[(&str, &str)] = &[("Network", "network"), ("Asset", "asset"), ("Uploaded file", "uploadedFile")];
 
-pub(crate) const SOURCE3: &[&str] = &["Network", "Asset", "Uploaded file"];
+pub const SOURCE3: &[&str] = &["Network", "Asset", "Uploaded file"];
 
 const FITS: &[(&str, &str)] = &[("Fill", "fill"), ("Contain", "contain"), ("Cover", "cover"), ("Fit Width", "fitWidth"), ("Fit Height", "fitHeight"), ("None", "none"),
     ("Scale Down", "scaleDown")];
@@ -86,7 +86,7 @@ const FIT_NAMES: &[&str] = &["fill", "contain", "cover", "fitWidth", "fitHeight"
 
 const RIVE_TYPES: &[(&str, &str)] = &[("Once", "once"), ("Continuous", "loop")];
 
-pub(crate) static LOTTIE_ROWS: &[R] = &[
+pub static LOTTIE_ROWS: &[R] = &[
     r("Animation Source", "source", F::Choice(SOURCE3, "Network")),
     r("Path", "path", F::Path("https://lottie.host/2498d03a-d775-4d85-8b19-bba628542fe7/Tp1aSFKrW9.json")),
     r("Auto Animate", "auto", F::Check(true)),
@@ -96,7 +96,7 @@ pub(crate) static LOTTIE_ROWS: &[R] = &[
     r("Box Fit", "fit", F::Fit("Contain")),
 ];
 
-pub(crate) static RIVE_ROWS: &[R] = &[
+pub static RIVE_ROWS: &[R] = &[
     r("Animation Source", "source", F::Choice(SOURCE3, "Network")),
     r("Path", "path", F::Path("https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv")),
     r("Artboard", "artboard", F::RiveArtboard("New Artboard")),
@@ -183,7 +183,7 @@ fn set_animations(p: &mut WidgetProps, v: Value) -> Result<(), String> {
     Ok(())
 }
 
-pub(crate) fn path(p: &WidgetProps, kind: Kind) -> String {
+pub fn path(p: &WidgetProps, kind: Kind) -> String {
     if !p.spec.contains_key("path") && !p.label().is_empty() { p.label().clone() } else { crate::editor::property::widget_specs::text(p, kind, "path") }
 }
 
@@ -194,7 +194,7 @@ fn path_code(g: &Gen, p: &WidgetProps, kind: Kind) -> String {
     })
 }
 
-pub(crate) fn asset_path(p: &WidgetProps, kind: Kind) -> Option<String> {
+pub fn asset_path(p: &WidgetProps, kind: Kind) -> Option<String> {
     let file = path(p, kind).trim().to_string();
     (constructor(p, kind) == "asset" && !file.is_empty() && !crate::render::media::is_remote(&file) && !file.starts_with("assets/")).then_some(file)
 }
@@ -260,12 +260,12 @@ pub fn rive_code(g: &Gen, n: &Node) -> Call {
     c.arg_call("child", rive)
 }
 
-pub(crate) struct LottieBox {
-    pub(crate) w: Option<f64>,
-    pub(crate) h: Option<f64>,
+pub struct LottieBox {
+    pub w: Option<f64>,
+    pub h: Option<f64>,
 }
 
-pub(crate) fn lottie_error(p: &WidgetProps, kind: Kind, path: &str) -> String {
+pub fn lottie_error(p: &WidgetProps, kind: Kind, path: &str) -> String {
     if path.starts_with("http") {
         format!("ClientException: Request to {path} failed with status 404: Not Found., uri={path}")
     } else if constructor(p, kind) == "network" {

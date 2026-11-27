@@ -1398,6 +1398,7 @@ dependencies = [
  "eframe",
  "egui",
  "fullapp-agent",
+ "fullapp-build-core",
  "fullapp-module",
  "fullapp-platform",
  "fullapp-store",
@@ -1427,6 +1428,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "fullapp-build-core"
+version = "0.1.0"
+dependencies = [
+ "ecolor",
+ "fullapp-module",
+ "fullapp-platform",
+ "fullapp-store",
+ "image",
+ "indexmap",
+ "miniz_oxide 0.8.9",
+ "regex",
+ "resvg",
+ "roxmltree",
+ "serde",
+ "serde_ignored",
+ "serde_json",
+ "sha1",
+ "sha2",
+ "yaml-rust2",
+]
+
+[[package]]
 name = "fullapp-design"
 version = "0.1.0"
 dependencies = [
@@ -1447,6 +1470,7 @@ dependencies = [
 name = "fullapp-module"
 version = "0.1.0"
 dependencies = [
+ "ecolor",
  "egui",
  "serde",
  "serde_json",

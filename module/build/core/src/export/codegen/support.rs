@@ -59,7 +59,7 @@ pub fn widgets_file(project: &Project) -> CodeFile {
     CodeFile { path: format!("lib/{}", n.support(n.widgets_file)), text: head + &body }
 }
 
-pub(super) const API_HELPER: &str = r#"
+pub const API_HELPER: &str = r#"
 /// API Call action: sends the request and returns status code and decoded JSON body.
 class «api» {
   static Future<«api_response»> call(String method, String url, {String body = ''}) async {

@@ -117,7 +117,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     container.arg_call("child", slider)
 }
 
-pub(crate) fn ease_out(t: f64) -> f64 {
+pub fn ease_out(t: f64) -> f64 {
     let cubic = |a: f64, b: f64, m: f64| 3.0 * a * (1.0 - m) * (1.0 - m) * m + 3.0 * b * (1.0 - m) * m * m + m * m * m;
     if t <= 0.0 || t >= 1.0 {
         return t.clamp(0.0, 1.0);

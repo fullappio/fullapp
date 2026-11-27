@@ -35,11 +35,11 @@ fn new_props(p: &mut crate::core::model::WidgetProps) {
     *p.align_mut() = Align9::TOP_LEFT;
 }
 
-pub(super) const ALIGNMENTS: &[&str] = &["topStart", "topCenter", "topEnd", "centerStart", "center", "centerEnd", "bottomStart", "bottomCenter", "bottomEnd"];
+pub const ALIGNMENTS: &[&str] = &["topStart", "topCenter", "topEnd", "centerStart", "center", "centerEnd", "bottomStart", "bottomCenter", "bottomEnd"];
 
 static PROPS: [PropSpec; 1] = [ALIGNMENT];
 
-pub(super) const ALIGNMENT: PropSpec =
+pub const ALIGNMENT: PropSpec =
     PropSpec { name: "alignment", label: "Default Child Alignment", ty: PropType::Choice(ALIGNMENTS), optional: false,
         help: "where the children sit; {\"x\": …, \"y\": …} for another AlignmentDirectional", binding: None, fields: &["align"],
         get: |p| {

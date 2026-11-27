@@ -69,7 +69,7 @@ impl Reader<'_> {
     }
 
     /// One of the kinds of actions `action` leaves to this; None for a kind no FlutterFlow template has.
-    pub(super) fn more(&mut self, kind: &str, v: &Value, body: &Value, owner: Owner, output: &str) -> Option<Result<Vec<Action>, String>> {
+    pub fn more(&mut self, kind: &str, v: &Value, body: &Value, owner: Owner, output: &str) -> Option<Result<Vec<Action>, String>> {
         let call = |id: &str| crate::action::def(id).map(crate::action::new_call).ok_or_else(|| format!("{id} isn't in the catalogue"));
         let mut c = match kind {
             // Execute Callback: the component's Action parameter, with the values given to its arguments.

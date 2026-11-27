@@ -52,9 +52,9 @@ static PROPS: [PropSpec; 3] = [
         }, ff: None, dart: None },
 ];
 
-pub(crate) const FIRST: f32 = 8.0;
+pub const FIRST: f32 = 8.0;
 
-pub(crate) const LAST: f32 = 25.0;
+pub const LAST: f32 = 25.0;
 
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;

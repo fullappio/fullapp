@@ -23,7 +23,7 @@ fn ident_char(c: u8) -> bool { c.is_ascii_alphanumeric() || c == b'_' || c == b'
 
 /// The custom code's `AppState()` (FlutterFlow's `FFAppState()`, already renamed): `AppState.instance`; strings' text
 /// and comments are kept.
-pub(crate) fn custom_code_instance(names: &Names, src: &str) -> String {
+pub fn custom_code_instance(names: &Names, src: &str) -> String {
     let call = format!("{}()", names.app_state);
     if !src.contains(&call) { return src.to_string(); }
     let mut out = String::with_capacity(src.len());
@@ -157,7 +157,7 @@ fn build_body(src: &str, start: usize) -> Option<std::ops::Range<usize>> {
 /// method selects the values it reads at its top, in the order it first reads them (`types`: crate::export::codegen::
 /// state_access::state_types), and reads its locals; a value read outside the build methods is
 /// `AppState.instance.x`.
-pub(crate) fn select_in_builds(names: &Names, types: &HashMap<String, String>, src: &str) -> String {
+pub fn select_in_builds(names: &Names, types: &HashMap<String, String>, src: &str) -> String {
     if !src.contains(BUILD_MARK_START) { return src.to_string(); }
     let mut taken = bare_identifiers(src);
     // The types the selections write (`context.select<AppState, int>`): a local `int` would hide the type.
@@ -231,7 +231,7 @@ const DART_RESERVED: &[&str] = &[
 
 /// A file that reads the state through its `BuildContext` imports Provider (a step of `standard::finish`, over the
 /// export's files: what a file imports).
-pub(crate) fn finish(names: &Names, files: &mut [CodeFile]) {
+pub fn finish(names: &Names, files: &mut [CodeFile]) {
     let provider = "import 'package:provider/provider.dart';\n";
     let reads = [format!("context.read<{}>()", names.app_state), format!("context.select<{}", names.app_state), format!("context.select(({}", names.app_state)];
     for file in files.iter_mut().filter(|f| f.path.ends_with(".dart")) {

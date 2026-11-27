@@ -1,7 +1,4 @@
-//! FullApp: an offline visual builder for Flutter apps.
-//! Run with `--screenshot <file.png>` to draw about 120 frames, save the window and quit.
-
-
+pub use fullapp_build_core::*;
 use egui::{Color32, FontData, FontDefinitions, FontFamily};
 use std::sync::Arc;
 
@@ -16,7 +13,6 @@ mod verified {
     // 0x10000409c..0x1000040a8; accepted only when elapsed > interval.
 #[cfg(target_os = "macos")]
     pub const SYNTHETIC_PASTE_INTERVAL: f64 = 0.3;
-    pub const RADIANS_PER_DEGREE: f64 = 0.017453292519943295;
     pub const STORYBOARD_ZOOM_MIN: f32 = 0.05;
     pub const STORYBOARD_ARROW_HALF_WIDTH: f32 = 5.4;
     pub const PALETTE_TILE_ASPECT: f32 = 1.15;
@@ -148,7 +144,6 @@ pub mod import;
 pub mod localization;
 pub mod marketplace;
 pub mod render;
-pub mod repo;
 pub mod run;
 pub mod setting;
 pub mod studio;

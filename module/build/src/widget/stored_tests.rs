@@ -178,7 +178,7 @@ fn painted_parts_read_their_kinds_fields() {
 #[ignore = "audit for doc/phase4/props_par_type.md (--nocapture)"]
 fn module_reads() {
     let fields: Vec<String> = serde_json::to_value(WidgetProps::default()).unwrap().as_object().unwrap().keys().cloned().collect();
-    for entry in std::fs::read_dir(crate::repo::root().join("module/build/src/widget")).unwrap().flatten() {
+    for entry in std::fs::read_dir(crate::repo::root().join("module/build/core/src/widget")).unwrap().flatten() {
         let path = entry.path();
         let text = std::fs::read_to_string(&path).unwrap();
         let code = text.split("#[cfg(test)]").next().unwrap_or(&text);

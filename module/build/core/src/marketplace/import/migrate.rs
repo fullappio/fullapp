@@ -78,7 +78,7 @@ impl Report {
     }
 }
 
-pub(super) fn lower(name: &str) -> String {
+pub fn lower(name: &str) -> String {
     let mut c = name.chars();
     match c.next() {
         Some(first) => first.to_lowercase().chain(c).collect(),

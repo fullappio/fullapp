@@ -43,7 +43,7 @@ fn mounted_of(t: &Tokens, open: usize) -> &'static str {
     "context.mounted"
 }
 
-pub(super) fn finish(files: &mut [CodeFile]) {
+pub fn finish(files: &mut [CodeFile]) {
     for file in files.iter_mut().filter(|f| f.path.ends_with(".dart") && !f.path.starts_with("lib/custom_code/")) {
         if file.text.contains("await") && file.text.contains("context") {
             file.text = guarded(&file.text);
@@ -52,7 +52,7 @@ pub(super) fn finish(files: &mut [CodeFile]) {
 }
 
 /// `src` with the guard before each statement that reads `context` after an `await` (see the top of this file).
-pub(crate) fn guarded(src: &str) -> String {
+pub fn guarded(src: &str) -> String {
     let t = tokens(src);
     let mut inserts: Vec<(usize, String)> = vec![];
     let mut k = 0;

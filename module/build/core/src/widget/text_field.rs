@@ -44,7 +44,7 @@ fn new_props(p: &mut crate::core::model::WidgetProps) {
     *p.color_mut() = ColorRef::theme("Primary Text");
 }
 
-pub(crate) static ROWS: &[R] = &[
+pub static ROWS: &[R] = &[
     r("Custom Label Style", "label.custom", F::Switch(false)),
     r("Theme Text Style", "label.style", F::Style("Label Medium")).when("label.custom"),
     h("Font Size", "label.size", F::Opt).when("label.custom"), h("Text Color", "label.color", F::Color("")).when("label.custom"),
@@ -167,17 +167,17 @@ static PROPS: [PropSpec; 50] = [
     bool_prop!("passwordIconAllowKeyboardTraversal", "Allow Keyboard Traversal", "with showPasswordToggle: the eye icon can take keyboard focus (and then a focus border)", password_icon_traversal/password_icon_traversal_mut).with_ff("textField.passwordIconAllowKeyboardTraversal"),
 ];
 
-pub(crate) fn field_value(p: &WidgetProps, key: &str) -> String {
+pub fn field_value(p: &WidgetProps, key: &str) -> String {
     super::field::Fields { kind: Kind::TextField, props: p }.value(key)
 }
 
-pub(crate) fn field_on(p: &WidgetProps, key: &str) -> bool { field_value(p, key) == "true" }
+pub fn field_on(p: &WidgetProps, key: &str) -> bool { field_value(p, key) == "true" }
 
-pub(crate) fn set_field(p: &mut WidgetProps, key: &str, value: impl Into<String>) {
+pub fn set_field(p: &mut WidgetProps, key: &str, value: impl Into<String>) {
     super::field::set_value(p, key, value)
 }
 
-pub(crate) const BORDER_LIST: [&str; 3] = ["Underline", "Outline", "None"];
+pub const BORDER_LIST: [&str; 3] = ["Underline", "Outline", "None"];
 
 fn trailing_icon(p: &WidgetProps) -> Option<&str> {
     p.spec.get("trailing_icon").map(String::as_str).filter(|i| !i.trim().is_empty())
@@ -191,41 +191,41 @@ fn decoration_icon(name: &str, p: &WidgetProps, prefix: &str) -> String {
     format!("Icon({}{look})", icon(name))
 }
 
-pub(crate) fn autocomplete_options(spec: &super::field::Spec) -> Vec<String> {
+pub fn autocomplete_options(spec: &super::field::Spec) -> Vec<String> {
     spec.get("autocompleteOptions").and_then(|v| serde_json::from_str(v).ok()).unwrap_or_else(|| vec!["Option 1".to_string()])
 }
 
-pub(crate) fn autocomplete_style(p: &WidgetProps, kind: Kind, prefix: &str) -> WidgetProps {
+pub fn autocomplete_style(p: &WidgetProps, kind: Kind, prefix: &str) -> WidgetProps {
     let mut s = crate::editor::property::widget_specs::spec_style(p, kind, prefix);
     if s.style().is_empty() { *s.style_mut() = "Body Medium".into(); }
     s
 }
 
-pub(crate) const KEYBOARD: &[(&str, &str)] = &[("text", "Text"), ("multiline", "Multiline"), ("number", "Number"), ("numberWithOptions(decimal: true)", "Number (with decimal)"),
+pub const KEYBOARD: &[(&str, &str)] = &[("text", "Text"), ("multiline", "Multiline"), ("number", "Number"), ("numberWithOptions(decimal: true)", "Number (with decimal)"),
     ("numberWithOptions(signed: true, decimal: true)", "Number (+/- and decimal)"), ("phone", "Phone"), ("datetime", "Date Time"), ("emailAddress", "Email Address"),
     ("url", "URL"), ("visiblePassword", "Visible Password"), ("name", "Name"), ("streetAddress", "Street Address"), ("none", "None")];
 
-pub(crate) const MASKS: &[(&str, &str)] = &[("", "None"), ("+# (###) ###-##-##", "+# (###) ###-##-##"), ("(###) ###-####", "(###) ###-####"), ("##.##.####", "##.##.####"), ("##/##/####", "##/##/####"), ("custom", "Custom")];
+pub const MASKS: &[(&str, &str)] = &[("", "None"), ("+# (###) ###-##-##", "+# (###) ###-##-##"), ("(###) ###-####", "(###) ###-####"), ("##.##.####", "##.##.####"), ("##/##/####", "##/##/####"), ("custom", "Custom")];
 
-pub(crate) const FILTERS: &[(&str, &str)] = &[("", "None"), ("[a-zA-Z0-9]", "Alphanumeric"), ("[0-9]", "Digits"), ("[a-zA-Z]", "English Letters"), ("custom", "Custom Regexp")];
+pub const FILTERS: &[(&str, &str)] = &[("", "None"), ("[a-zA-Z0-9]", "Alphanumeric"), ("[0-9]", "Digits"), ("[a-zA-Z]", "English Letters"), ("custom", "Custom Regexp")];
 
-pub(crate) const CAPITALIZATION: &[(&str, &str)] = &[("none", "None"), ("words", "Words"), ("sentences", "Sentences"), ("characters", "Characters")];
+pub const CAPITALIZATION: &[(&str, &str)] = &[("none", "None"), ("words", "Words"), ("sentences", "Sentences"), ("characters", "Characters")];
 
-pub(crate) const SUBMIT: &[(&str, &str)] = &[("", "None"), ("done", "Done"), ("next", "Next"), ("previous", "Previous"), ("send", "Send"), ("search", "Search"), ("go", "Go")];
+pub const SUBMIT: &[(&str, &str)] = &[("", "None"), ("done", "Done"), ("next", "Next"), ("previous", "Previous"), ("send", "Send"), ("search", "Search"), ("go", "Go")];
 
-pub(crate) const ENFORCEMENT: &[(&str, &str)] = &[("none", "Not Enforced"), ("enforced", "Enforced")];
+pub const ENFORCEMENT: &[(&str, &str)] = &[("none", "Not Enforced"), ("enforced", "Enforced")];
 
-pub(crate) const AUTOFILL: &[(&str, &str)] = &[("AutofillHints.email", "Email"), ("AutofillHints.name", "Name"), ("AutofillHints.username", "Username"), ("AutofillHints.password", "Password"),
+pub const AUTOFILL: &[(&str, &str)] = &[("AutofillHints.email", "Email"), ("AutofillHints.name", "Name"), ("AutofillHints.username", "Username"), ("AutofillHints.password", "Password"),
     ("AutofillHints.newPassword", "New Password"), ("AutofillHints.telephoneNumber", "Telephone Number"), ("AutofillHints.streetAddressLine1", "Street Address"),
     ("AutofillHints.postalCode", "Postal Code"), ("AutofillHints.oneTimeCode", "One Time Code")];
 
-pub(crate) struct AdditionalLayout { pub(crate) rows: Vec<(&'static str, f32)>, pub(crate) end: f32 }
+pub struct AdditionalLayout { pub rows: Vec<(&'static str, f32)>, pub end: f32 }
 
 pub fn code(g: &Gen, n: &Node) -> Call {
     code_with(g, n, true)
 }
 
-pub(crate) fn code_with(g: &Gen, n: &Node, autocomplete: bool) -> Call {
+pub fn code_with(g: &Gen, n: &Node, autocomplete: bool) -> Call {
     let p = &n.props;
     let auto = autocomplete && field_on(&n.props, "autocomplete");
     let mut call = Call::new("TextFormField");
@@ -377,7 +377,7 @@ fn decoration(g: &Gen, n: &Node, visible: Option<&str>) -> Call {
         .arg_if(suffix_free && trailing_icon(p).is_some(), "suffixIcon", || decoration_icon(trailing_icon(p).unwrap_or_default(), p, "trailing"))
 }
 
-pub(crate) const ADVANCED: &[super::Field] = {
+pub const ADVANCED: &[super::Field] = {
     use super::Field;
     use VarType::*;
     &[
@@ -436,7 +436,7 @@ pub fn palette_defaults(n: &mut Node) {
     n.props.spec.insert("cursorColor".into(), "Primary Text".into());
 }
 
-pub(crate) fn special_argument(key: &str, value: &str, _code: &mut String) -> Option<String> {
+pub fn special_argument(key: &str, value: &str, _code: &mut String) -> Option<String> {
     match key {
         "hideCounter" if value == "true" => Some("buildCounter: (context, {required currentLength, required isFocused, maxLength}) => null,".into()),
         "filter" if !value.is_empty() && value != "custom" => Some(format!("inputFormatters: [FilteringTextInputFormatter.allow(RegExp('{value}'))],")),
@@ -446,7 +446,7 @@ pub(crate) fn special_argument(key: &str, value: &str, _code: &mut String) -> Op
     }
 }
 
-pub(crate) fn join_formatters(arguments: &mut Vec<String>) {
+pub fn join_formatters(arguments: &mut Vec<String>) {
     const MASK: &str = "inputFormatters: [MaskTextInputFormatter(";
     const FILTER: &str = "inputFormatters: [FilteringTextInputFormatter.";
     let (Some(mask), Some(filter)) = (arguments.iter().position(|a| a.starts_with(MASK)), arguments.iter().position(|a| a.starts_with(FILTER))) else { return };
@@ -457,7 +457,7 @@ pub(crate) fn join_formatters(arguments: &mut Vec<String>) {
     arguments.remove(second);
 }
 
-pub(crate) fn insert_advanced(code: &str, id: u64, arguments: &str) -> String {
+pub fn insert_advanced(code: &str, id: u64, arguments: &str) -> String {
     let Some(marker) = code.find(&format!("focusNode: _focus['{id}']")) else { return code.into() };
     let field = code[..marker].rmatch_indices("TextFormField(").map(|(i, _)| i + "TextFormField".len())
         .find(|&open| crate::editor::property::inspector::closing_paren(code, open).is_some_and(|close| close > marker));

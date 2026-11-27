@@ -39,7 +39,7 @@ fn new_props(p: &mut crate::core::model::WidgetProps) {
     *p.color_mut() = ColorRef::theme("Secondary Text");
 }
 
-pub(crate) static ROWS: &[R] = &[
+pub static ROWS: &[R] = &[
     r("Change Selected Text Style", "selected.custom", F::Switch(true)),
     head("Radio Button Selected Text Style"),
     r("Theme Text Style", "selected.style", F::Style("Body Medium")).when("selected.custom"),
@@ -133,7 +133,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg_if(ws::on(p, k, "disable"), "isDisabled", || crate::core::bindings::dart_value(g.project, p, "disable").unwrap_or_else(|| "true".into()))
 }
 
-pub(crate) fn selected(cx_sel: Option<usize>, options: &[String], initial: Option<String>) -> Option<usize> {
+pub fn selected(cx_sel: Option<usize>, options: &[String], initial: Option<String>) -> Option<usize> {
     cx_sel.or_else(|| initial.and_then(|i| options.iter().position(|o| *o == i)))
 }
 

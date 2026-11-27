@@ -62,7 +62,7 @@ pub fn first_file_difference(ours: &BTreeMap<String, String>, theirs: &BTreeMap<
     theirs.keys().find(|p| !ours.contains_key(*p)).map(|p| format!("{p}: only in the archive"))
 }
 
-pub fn cli(args: &crate::cli::Args) -> Result<(), String> {
+pub fn cli(args: &fullapp_module::cli::Args) -> Result<(), String> {
     let (Some(root), Some(dir)) = (args.first(), args.get(1)) else {
         return Err("--marketplace-parity <marketplace-local> <folder of archives> [--only <id>,…]".into());
     };

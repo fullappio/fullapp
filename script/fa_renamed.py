@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Les icônes renommées de font_awesome_flutter (PLAN_CODE_PROPRE.md, phase 6) -> module/build/src/render/fa_renamed.rs.
+"""Les icônes renommées de font_awesome_flutter (PLAN_CODE_PROPRE.md, phase 6) -> module/build/core/src/render/fa_renamed.rs.
 
     script/fa_renamed.py [<dossier du paquet>]   (défaut : ~/.pub-cache/hosted/pub.dev/font_awesome_flutter-11.0.0)
 
@@ -27,5 +27,5 @@ pub fn current(name: &str) -> &str {{
     RENAMED.binary_search_by(|(old, _)| (*old).cmp(name)).map_or(name, |i| RENAMED[i].1)
 }}
 """
-Path(__file__).resolve().parents[1].joinpath("module/build/src/render/fa_renamed.rs").write_text(out)
+Path(__file__).resolve().parents[1].joinpath("module/build/core/src/render/fa_renamed.rs").write_text(out)
 print(len(pairs), "renamed icons")

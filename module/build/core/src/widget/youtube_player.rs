@@ -38,7 +38,7 @@ fn new_props(p: &mut crate::core::model::WidgetProps) {
     *p.label_mut() = "https://www.youtube.com/watch?v=example".into();
 }
 
-pub(crate) static ROWS: &[R] = &[
+pub static ROWS: &[R] = &[
     r("", "", F::Size),
     r("URL", "url", F::Path("https://www.youtube.com/watch?v=GpXjU-ieAKU")),
     r("Mute Video", "mute", F::Switch(false)),
@@ -75,8 +75,8 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg_if(pause_on_navigation(g, p, k).is_some(), "pauseOnNavigate", || pause_on_navigation(g, p, k).unwrap_or_default())
 }
 
-pub(crate) struct YoutubeBox {
-    pub(crate) screen: f64,
+pub struct YoutubeBox {
+    pub screen: f64,
 }
 
 #[cfg(test)]

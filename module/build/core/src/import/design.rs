@@ -13,7 +13,7 @@ type Rgba = [u8; 4];
 
 /// Réserve des identifiants Build neufs. Le filtre couvre aussi un projet construit en mémoire
 /// dont les identifiants n'ont pas encore été enregistrés auprès de l'allocateur.
-pub(crate) fn convert(
+pub fn convert(
     project: &Project,
     design: &design::Design,
     frame_id: u64,
@@ -91,7 +91,7 @@ pub(crate) fn convert(
 }
 
 /// Ajoute les couleurs et styles de texte Design au thème Build existant.
-pub(crate) fn share_theme_to_build(
+pub fn share_theme_to_build(
     build: &Theme,
     source: &design_theme::Theme,
 ) -> (Theme, Vec<String>) {
@@ -102,7 +102,7 @@ pub(crate) fn share_theme_to_build(
 /// Applique les valeurs Build compatibles aux rôles Design. Conserve les données Design
 /// spécifiques du thème fourni, dont les hauteurs de ligne et les échelles.
 
-pub(crate) fn theme_for_design(source: &Theme) -> (fullapp_module::SharedTheme, Vec<String>) {
+pub fn theme_for_design(source: &Theme) -> (fullapp_module::SharedTheme, Vec<String>) {
     let mut diagnostics = Vec::new();
     let mut tokens = BTreeSet::new();
     let colors = source
@@ -165,7 +165,7 @@ pub(crate) fn theme_for_design(source: &Theme) -> (fullapp_module::SharedTheme, 
     )
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 fn share_theme_to_design(
     source: &Theme,
     target: &design_theme::Theme,
@@ -1628,7 +1628,7 @@ mod tests {
 
     #[test]
     fn mediconnect_frames_convert_and_export_as_build_pages() {
-        let design: design::Design = serde_json::from_str(include_str!("../../../design/data/mediconnect_design.json"))
+        let design: design::Design = serde_json::from_str(include_str!("../../../../design/data/mediconnect_design.json"))
         .unwrap();
         let mut project = Project::blank("MediConnect");
         for frame in &design.frames {

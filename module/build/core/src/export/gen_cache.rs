@@ -50,13 +50,13 @@ thread_local! {
 }
 
 /// How many page and component files the last generation on this thread made instead of reusing them.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub fn last_made() -> usize {
     LAST_MADE.with(|m| m.get())
 }
 
 /// Run `f` without the cache on this thread: every page and component generated from scratch (tests, measures).
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub fn without<R>(f: impl FnOnce() -> R) -> R {
     let before = DISABLED.with(|d| d.replace(true));
     let r = f();

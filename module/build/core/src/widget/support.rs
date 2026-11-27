@@ -254,7 +254,7 @@ pub fn body(n: &Names) -> String {
 }
 
 /// The Place Picker's button (`PLACE_PICKER_BUTTON`) as a private widget of the Place Picker's file.
-pub(crate) fn place_picker_button(n: &Names) -> String {
+pub fn place_picker_button(n: &Names) -> String {
     // A private widget: no key, and the spinner is always on (the Place Picker gives neither).
     let text = PLACE_PICKER_BUTTON.replace("_«button»State", "_PlacePickerButtonState").replace("«button»", "_PlacePickerButton")
         .replace("{super.key, required this.text", "{required this.text").replace(", this.showLoadingIndicator = true});", "});")
@@ -353,7 +353,7 @@ class _«button»State extends State<«button»> {
 
 
 
-pub(crate) const WIDGETS_BODY: &str = r#"
+pub const WIDGETS_BODY: &str = r#"
 
 class «api_response» {
   const «api_response»(this.jsonBody, this.statusCode);

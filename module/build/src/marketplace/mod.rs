@@ -1,11 +1,4 @@
-//! The local template marketplace. FlutterFlow keeps its templates and its marketplace on its
-//! servers (collections `marketplace_items` and `user_templates`, loaded once signed in); they
-//! belong to FlutterFlow and to the creators who publish or sell them, and aren't copied here.
-//! The marketplace holds what is the person's: projects they exported from their own FlutterFlow
-//! account with "Download Project YAMLs" (each as an app, its pages and its components, read by
-//! `ff_import`), the templates they save from their projects here, template files they import,
-//! and the few starter templates that come with the app. Everything lives on this computer.
-
+pub use fullapp_build_core::marketplace::*;
 use crate::editor::property::inspector::Fresh;
 use crate::core::model::*;
 use serde::{Deserialize, Serialize};
@@ -426,7 +419,5 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
-
-pub mod import;
 pub mod template_page;
 pub mod test_live;

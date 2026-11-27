@@ -36,7 +36,7 @@ fn new_props(p: &mut crate::core::model::WidgetProps) {
     *p.options_mut() = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
 }
 
-pub(crate) static ROWS: &[R] = &[
+pub static ROWS: &[R] = &[
     r("Disable", "disabled", F::Switch(false)),
     r("Item Padding", "item_pad", F::Pad(0.0, 0.0, 0.0, 0.0)),
     head("Checkbox Style"),

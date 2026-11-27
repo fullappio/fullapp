@@ -51,7 +51,7 @@ pub fn set_parameters(p: &mut WidgetProps, name: &str, v: Value) -> Result<(), S
     Ok(())
 }
 
-pub(crate) static PROPS: [PropSpec; 2] = [
+pub static PROPS: [PropSpec; 2] = [
     PropSpec { name: "component", label: "Component", ty: PropType::Integer, optional: false, help: "the id of the component placed (0 or a deleted one: an empty placeholder)", binding: None,
         fields: &["component"], get: |p| json!(p.component()), set: |p, v| { *p.component_mut() = from("component", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "parameters", label: "Parameters", ty: PropType::Object, optional: true,
@@ -153,7 +153,7 @@ pub fn missing(n: &Node) -> String {
     format!("const SizedBox.shrink() /* Missing component {} */,", n.props.component())
 }
 
-pub(crate) fn default_args(component: &Component) -> String {
+pub fn default_args(component: &Component) -> String {
     component.root.inspector.component_parameters.iter().map(|v| {
         if v.ty == VarType::ChildWidget {
             return format!("{}: const SizedBox.shrink()", camel(&v.name));

@@ -58,15 +58,15 @@ static PROPS: [PropSpec; 3] = [
         "the branch the editor's canvas shows, 0 for the first (the ELSE branch is the last); null: the first; not exported"),
 ];
 
-pub(crate) fn else_branch(conditions: usize, children: usize) -> usize {
+pub fn else_branch(conditions: usize, children: usize) -> usize {
     conditions.max(children.saturating_sub(1))
 }
 
-pub(crate) fn condition_key(i: usize) -> String {
+pub fn condition_key(i: usize) -> String {
     if i == 0 { "condition".into() } else { format!("condition@{i}") }
 }
 
-pub(crate) fn conditions(p: &WidgetProps) -> Vec<String> {
+pub fn conditions(p: &WidgetProps) -> Vec<String> {
     std::iter::once(p.label().clone()).chain(p.spec.get("else_if").into_iter().flat_map(|s| s.split('\n').map(str::to_string))).collect()
 }
 

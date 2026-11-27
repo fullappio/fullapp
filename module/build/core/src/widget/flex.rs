@@ -154,19 +154,19 @@ const PHYSICS: PropSpec = PropSpec { name: "physics", label: "Scroll Physics", t
         Ok(())
     }, ff: None, dart: None };
 
-pub(super) const SPACING: PropSpec = PropSpec { name: "spacing", label: "Items Spacing", ty: PropType::Number, optional: false,
+pub const SPACING: PropSpec = PropSpec { name: "spacing", label: "Items Spacing", ty: PropType::Number, optional: false,
     help: "the space between two children", binding: Some("spacing"), fields: &["spacing"],
     get: |p| json!(p.spacing()), set: |p, v| { *p.spacing_mut() = from("spacing", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const APPLY_TO_START_END: PropSpec = PropSpec { name: "applyToStartEnd", label: "Apply to Start & End", ty: PropType::Bool, optional: false,
+pub const APPLY_TO_START_END: PropSpec = PropSpec { name: "applyToStartEnd", label: "Apply to Start & End", ty: PropType::Bool, optional: false,
     help: "the spacing before the first child and after the last too", binding: None, fields: &["list_view.apply_to_start_end"],
     get: |p| json!(p.list_view().apply_to_start_end), set: |p, v| { p.list_view_mut().apply_to_start_end = from("applyToStartEnd", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const START_SPACING: PropSpec = PropSpec { name: "startSpacing", label: "Start Spacing", ty: PropType::Number, optional: true,
+pub const START_SPACING: PropSpec = PropSpec { name: "startSpacing", label: "Start Spacing", ty: PropType::Number, optional: true,
     help: "the space before the first child, while applyToStartEnd is off; null for none", binding: Some("start_spacing"), fields: &["list_view.start_spacing"],
     get: |p| json!(p.list_view().start_spacing), set: |p, v| { p.list_view_mut().start_spacing = from("startSpacing", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const END_SPACING: PropSpec = PropSpec { name: "endSpacing", label: "End Spacing", ty: PropType::Number, optional: true,
+pub const END_SPACING: PropSpec = PropSpec { name: "endSpacing", label: "End Spacing", ty: PropType::Number, optional: true,
     help: "the space after the last child, while applyToStartEnd is off; null for none", binding: Some("end_spacing"), fields: &["list_view.end_spacing"],
     get: |p| json!(p.list_view().end_spacing), set: |p, v| { p.list_view_mut().end_spacing = from("endSpacing", v)?; Ok(()) }, ff: None, dart: None };
 

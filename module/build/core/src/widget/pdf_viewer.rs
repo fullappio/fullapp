@@ -39,7 +39,7 @@ fn new_props(p: &mut crate::core::model::WidgetProps) {
     *p.label_mut() = "https://example.com/file.pdf".into();
 }
 
-pub(crate) static ROWS: &[R] = &[
+pub static ROWS: &[R] = &[
     r("PDF Source", "source", F::Choice(super::animation::SOURCE3, "Network")),
     r("Network Path", "path", F::Path("http://www.pdf995.com/samples/pdf.pdf")),
     r("", "", F::Size),

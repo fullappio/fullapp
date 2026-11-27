@@ -2,6 +2,7 @@
 //! Steps and wording follow the original's Local Run (RunnerDialog: Setup Flutter, Flutter Doctor,
 //! Code Export, Configure IDE, run on devices; see MECHANICS.md).
 
+pub use fullapp_build_core::run::localrun::*;
 use crate::studio::*;
 use egui::{vec2, Color32, RichText, Stroke, Ui};
 use std::collections::HashSet;
@@ -1075,16 +1076,6 @@ fn spawn_task(task: &Shared<Task>, ctx: &egui::Context, program: PathBuf, args: 
         t.running = false;
         ctx.request_repaint();
     });
-}
-
-/// FNV-1a over the Podfile's bytes, as hex (the original's hash function isn't readable; estimated).
-pub fn podfile_hash(bytes: &[u8]) -> String {
-    let mut h: u64 = 0xcbf29ce484222325;
-    for b in bytes {
-        h ^= *b as u64;
-        h = h.wrapping_mul(0x100000001b3);
-    }
-    format!("{h:016x}")
 }
 
 /// Write the generated files; files changed since FullApp last wrote them are kept (see codegen::write_generated)

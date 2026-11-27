@@ -29,7 +29,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     dart_new: &[],
 };
 
-pub(crate) static PROPS: [PropSpec; 3] = [
+pub static PROPS: [PropSpec; 3] = [
     PropSpec { name: "widgetName", label: "Custom Widget", ty: PropType::Text, optional: false, help: "the name of the custom code widget (Custom Code › Widgets); one without a definition exports const SizedBox.shrink()",
         binding: None, fields: &["custom_name"], get: |p| json!(p.custom_name()), set: |p, v| { *p.custom_name_mut() = from("widgetName", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "parameters", label: "Parameters", ty: PropType::Object, optional: true,
@@ -41,14 +41,14 @@ pub(crate) static PROPS: [PropSpec; 3] = [
         set: |p, v| { *p.enforce_custom_widget_dimensions_mut() = from("enforceWidthAndHeight", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
-pub(crate) fn var_type(arg: &crate::editor::code::custom::Parameter) -> VarType {
+pub fn var_type(arg: &crate::editor::code::custom::Parameter) -> VarType {
     match arg.ty.as_str() {
         "double" => VarType::Double, "int" => VarType::Integer, "bool" => VarType::Boolean, "Color" => VarType::Color, "DateTime" => VarType::DateTime,
         "ImagePath" => VarType::ImagePath, "JSON" | "dynamic" => VarType::Json, _ => VarType::String,
     }
 }
 
-pub(crate) fn configured(list: &[crate::core::model::Action]) -> usize {
+pub fn configured(list: &[crate::core::model::Action]) -> usize {
     use crate::core::model::Action;
     let state = |a: &Action| match a { Action::Do(call) if call.kind.starts_with("update_") && call.kind.ends_with("_state") => Some(call.kind.clone()), _ => None };
     let mut n = 0;
@@ -161,7 +161,7 @@ pub fn callback_triggers(project: &Project, n: &Node) -> Vec<Trigger> {
         .collect()
 }
 
-pub(crate) fn rules(project: &Project, n: &Node) -> Vec<(u8, String)> {
+pub fn rules(project: &Project, n: &Node) -> Vec<(u8, String)> {
     match crate::editor::code::custom::find(project, "Widgets", n.props.custom_name()) {
         Some(file) if file.exclude => vec![(1, format!("Custom widget '{}' is excluded from compilation: the export leaves an empty space.", file.name))],
         _ => vec![],

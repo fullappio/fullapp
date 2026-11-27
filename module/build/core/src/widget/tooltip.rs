@@ -38,7 +38,7 @@ fn new_props(p: &mut crate::core::model::WidgetProps) {
     *p.style_mut() = "Body Large".into();
 }
 
-pub(crate) static ROWS: &[R] = &[
+pub static ROWS: &[R] = &[
     r("Show Tooltip on Focus", "focus", F::Switch(false)),
     h("Tail Width", "tail_w", F::Num(24.0)), h("Tail Length", "tail_l", F::Num(12.0)),
     h("Background Color", "background", F::Color("Secondary Background")), h("Offset", "offset", F::Num(4.0)),

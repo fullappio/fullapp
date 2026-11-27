@@ -67,7 +67,7 @@ fn new_children() -> Vec<crate::core::model::Node> {
 
 const DIRECTIONS: &[(&str, &str)] = &[("Horizontal", "horizontal"), ("Vertical", "vertical")];
 
-pub(crate) static ROWS: &[R] = &[
+pub static ROWS: &[R] = &[
     r("Edit Back of Card", "back", F::Switch(false)),
     r("Flip on Tap", "flip_tap", F::Switch(true)),
     r("Flip Direction", "direction", F::Choice(&["Horizontal", "Vertical"], "Horizontal")),

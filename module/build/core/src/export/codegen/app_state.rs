@@ -2,7 +2,7 @@
 
 use super::*;
 
-pub(super) fn state_decode(n: &Names, ty: VarType, value: &str) -> String {
+pub fn state_decode(n: &Names, ty: VarType, value: &str) -> String {
     match ty {
         VarType::Integer => format!("({value} as num).toInt()"),
         VarType::Double => format!("({value} as num).toDouble()"),
@@ -15,7 +15,7 @@ pub(super) fn state_decode(n: &Names, ty: VarType, value: &str) -> String {
     }
 }
 
-pub(super) fn state_encode(ty: VarType, value: &str) -> String {
+pub fn state_encode(ty: VarType, value: &str) -> String {
     match ty {
         VarType::Color => format!("{value}.toARGB32()"),
         VarType::DateTime => format!("{value}.toIso8601String()"),

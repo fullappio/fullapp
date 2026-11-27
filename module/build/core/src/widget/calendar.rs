@@ -40,7 +40,7 @@ fn new_props(p: &mut crate::core::model::WidgetProps) {
     *p.radius_mut() = 12.0;
 }
 
-pub(crate) static ROWS: &[R] = &[
+pub static ROWS: &[R] = &[
     r("Style", "style", F::Choice(&["Modern", "Material"], "Modern")),
     r("Selection", "selection", F::Choice(&["Single Date", "Date Range"], "Single Date")),
     r("Initial Date", "initial", F::Text("")),
@@ -103,7 +103,7 @@ static PROPS: [PropSpec; 23] = [
     spec_prop!("inactiveDateStyle", "Inactive Date Style", PropType::Text, SpecValue::Text, "inactive_style", None, "the outside days' theme text style; null: Body Medium"),
 ];
 
-pub(crate) const STYLE_SECTIONS: [(&str, &str); 7] = [("Title Style", "title_style"), ("Day of Week Style", "dow_style"), ("Date Style", "date_style"),
+pub const STYLE_SECTIONS: [(&str, &str); 7] = [("Title Style", "title_style"), ("Day of Week Style", "dow_style"), ("Date Style", "date_style"),
     ("Selected Date Style", "selected_style"), ("Today Date Style", "today_style"), ("Booked Date Style", "booked_style"), ("Inactive Date Style", "inactive_style")];
 
 fn look(g: &Gen, p: &WidgetProps, key: &str, extra: &str) -> String {
@@ -195,7 +195,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     c.arg("onChange", format!("(range) => safeSetState(() {{ _values['{}'] = range; }})", n.id))
 }
 
-pub(crate) fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+pub fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     let (y, m) = (y + (m - 1).div_euclid(12), (m - 1).rem_euclid(12) + 1);
     let y = if m <= 2 { y - 1 } else { y };
     let era = y.div_euclid(400);
@@ -205,7 +205,7 @@ pub(crate) fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     era * 146097 + doe - 719468 + d - 1
 }
 
-pub(crate) fn civil_from_days(z: i64) -> (i64, i64, i64) {
+pub fn civil_from_days(z: i64) -> (i64, i64, i64) {
     let z = z + 719468;
     let era = z.div_euclid(146097);
     let doe = z - era * 146097;
@@ -217,16 +217,16 @@ pub(crate) fn civil_from_days(z: i64) -> (i64, i64, i64) {
     (yoe + era * 400 + i64::from(m <= 2), m, d)
 }
 
-pub(crate) fn weekday(days: i64) -> i64 {
+pub fn weekday(days: i64) -> i64 {
     (days + 3).rem_euclid(7) + 1
 }
 
-pub(crate) fn today() -> i64 {
+pub fn today() -> i64 {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
     now.div_euclid(86400)
 }
 
-pub(crate) fn parse_date(t: &str) -> Option<i64> {
+pub fn parse_date(t: &str) -> Option<i64> {
     let t = t.trim();
     let b = t.as_bytes();
     if b.len() < 10 || b[4] != b'-' || b[7] != b'-' || (b.len() > 10 && !matches!(b[10], b'T' | b't' | b' ')) {
@@ -236,14 +236,14 @@ pub(crate) fn parse_date(t: &str) -> Option<i64> {
     ((1..=12).contains(&m) && (1..=31).contains(&d)).then(|| days_from_civil(y, m, d))
 }
 
-pub(crate) fn iso_week(days: i64) -> i64 {
+pub fn iso_week(days: i64) -> i64 {
     let thursday = days + 4 - weekday(days);
     let (y, _, _) = civil_from_days(thursday);
     let first = days_from_civil(y, 1, 4);
     1 + (thursday - (first + 4 - weekday(first))) / 7
 }
 
-pub(crate) fn month_grid(year: i64, month: i64, monday: bool, fixed: bool, week_view: bool, focused_day: i64) -> (i64, i64, i64) {
+pub fn month_grid(year: i64, month: i64, monday: bool, fixed: bool, week_view: bool, focused_day: i64) -> (i64, i64, i64) {
     let first = days_from_civil(year, month, 1);
     let count = days_from_civil(year, month + 1, 1) - first;
     let wd = weekday(first);
@@ -260,8 +260,8 @@ pub(crate) fn month_grid(year: i64, month: i64, monday: bool, fixed: bool, week_
     (offset, start_cell, weeks)
 }
 
-pub(crate) fn with_opacity(c: u32, opacity: f64) -> u32 {
+pub fn with_opacity(c: u32, opacity: f64) -> u32 {
     ((255.0 * opacity).round() as u32) << 24 | (c & 0x00FF_FFFF)
 }
 
-pub(crate) const MAX_MONTHS_DRAWN: i64 = 36;
+pub const MAX_MONTHS_DRAWN: i64 = 36;

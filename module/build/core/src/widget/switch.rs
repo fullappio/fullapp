@@ -124,7 +124,7 @@ static TILE_PROPS: [PropSpec; 21] = [
     DISABLED_INACTIVE_TRACK_COLOR,
 ];
 
-pub(crate) fn state_colors(f: &FormExtras, active: &str) -> Option<(String, String)> {
+pub fn state_colors(f: &FormExtras, active: &str) -> Option<(String, String)> {
     if !f.disable_options || f.disabled_colors.iter().all(|c| *c == ColorRef::None) { return None; }
     let opt = |c: &ColorRef| if *c == ColorRef::None { "null".to_string() } else { color(c) };
     let [d_thumb, d_track, d_itrack, d_ithumb] = &f.disabled_colors;

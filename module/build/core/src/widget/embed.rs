@@ -61,7 +61,7 @@ fn new_ad_banner_props(p: &mut crate::core::model::WidgetProps) {
     p.height = 50.0;
 }
 
-pub(crate) static AD_PROPS: [PropSpec; 2] = [
+pub static AD_PROPS: [PropSpec; 2] = [
     spec_prop!("iOSAdUnitID", "iOS Ad Unit ID", PropType::Text, SpecValue::Text, "ios_ad_unit", Some("ios_ad_unit"), "the AdMob banner ad unit shown on iOS while test ads are off (Settings › AdMob › Show Test Ads); null or \"\": none"),
     spec_prop!("androidAdUnitID", "Android Ad Unit ID", PropType::Text, SpecValue::Text, "android_ad_unit", Some("android_ad_unit"), "the AdMob banner ad unit shown on Android while test ads are off; null or \"\": none"),
 ];
@@ -74,7 +74,7 @@ fn test_ads(p: &Project) -> bool {
     crate::core::project_setting::admob::TEST_ADS.on(p)
 }
 
-pub(crate) fn ad_rules(p: &Project, n: &Node) -> Vec<(u8, String)> {
+pub fn ad_rules(p: &Project, n: &Node) -> Vec<(u8, String)> {
     let key = |k: &crate::core::project_setting::Key| crate::core::project_setting::admob::ENABLED.on(p) && !k.is_blank(p);
     let (android, ios) = (key(&crate::core::project_setting::admob::ANDROID_APP), key(&crate::core::project_setting::admob::IOS_APP));
     if !android && !ios {
@@ -135,7 +135,7 @@ pub fn ad_code(g: &Gen, n: &Node) -> Call {
     c
 }
 
-pub(super) fn ad_banner_dropped(node: &mut Node) {
+pub fn ad_banner_dropped(node: &mut Node) {
     node.props.width_mode = crate::core::model::SizeMode::Fixed;
     node.props.width = 100.0;
     node.props.spec.insert("width_unit".into(), "%".into());

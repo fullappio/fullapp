@@ -1,11 +1,4 @@
-//! AI Builder: build and edit the exported Flutter project by chatting with a coding agent the person already
-//! uses (Claude Code, Codex, Gemini CLI or Antigravity), as the original's agent_chat does ("Build and edit this
-//! project by chatting with a coding agent, powered by your own Claude or Codex.", 0x3dfcd50).
-//!
-//! Each message runs the agent's own command line once, non-interactively, in the project folder; its output is
-//! read line by line (JSON events where the agent offers them). Nothing is sent anywhere else: the agent uses its
-//! own sign-in and plan. See MECHANICS.md, "AI Builder".
-
+pub use fullapp_build_core::ai::builder::*;
 use crate::studio::*;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};

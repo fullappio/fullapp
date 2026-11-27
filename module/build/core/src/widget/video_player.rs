@@ -76,7 +76,7 @@ fn new_media_display_props(p: &mut crate::core::model::WidgetProps) {
     *p.label_mut() = crate::core::model::default_photo();
 }
 
-pub(crate) static ROWS: &[R] = &[
+pub static ROWS: &[R] = &[
     r("", "", F::Size),
     r("Aspect Ratio", "aspect", F::Opt),
     r("Video Type", "source", F::Choice(SOURCE, "Network")),
@@ -90,7 +90,7 @@ pub(crate) static ROWS: &[R] = &[
     r("Pause on Forward Navigation", "pause_nav", F::Switch(true)),
 ];
 
-pub(crate) static MEDIA_ROWS: &[R] = &[
+pub static MEDIA_ROWS: &[R] = &[
     r("Media Path", "path", F::Text("")),
     r("UI Builder View", "view", F::Choice(&["Image", "Video Player"], "Image")),
     head("Image Properties"),
@@ -117,14 +117,14 @@ fn media_rules(_: &crate::core::model::Project, n: &Node) -> Vec<(u8, String)> {
     vec![]
 }
 
-pub(super) const FITS: &[(&str, &str)] = &[("Fill", "fill"), ("Contain", "contain"), ("Cover", "cover"), ("Fit Width", "fitWidth"), ("Fit Height", "fitHeight"), ("None", "none"),
+pub const FITS: &[(&str, &str)] = &[("Fill", "fill"), ("Contain", "contain"), ("Cover", "cover"), ("Fit Width", "fitWidth"), ("Fit Height", "fitHeight"), ("None", "none"),
     ("Scale Down", "scaleDown")];
 
-pub(super) const FIT_NAMES: &[&str] = &["fill", "contain", "cover", "fitWidth", "fitHeight", "none", "scaleDown"];
+pub const FIT_NAMES: &[&str] = &["fill", "contain", "cover", "fitWidth", "fitHeight", "none", "scaleDown"];
 
 const VIEWS: &[(&str, &str)] = &[("Image", "image"), ("Video Player", "video")];
 
-pub(super) const IS_ASSET: PropSpec = PropSpec { name: "isAsset", label: "Video Type", ty: PropType::Bool, optional: true, help: "", binding: None, fields: &["spec.source"],
+pub const IS_ASSET: PropSpec = PropSpec { name: "isAsset", label: "Video Type", ty: PropType::Bool, optional: true, help: "", binding: None, fields: &["spec.source"],
     get: is_asset_value, set: set_is_asset, ff: None, dart: None };
 
 const ASPECT_RATIO: PropSpec = spec_prop!("aspectRatio", "Aspect Ratio", PropType::Number, SpecValue::Number, "aspect", None,
@@ -141,10 +141,10 @@ const ALLOW_FULL_SCREEN: PropSpec = spec_prop!("allowFullScreen", "Allow Full Sc
 const ALLOW_SPEED: PropSpec = spec_prop!("allowPlaybackSpeedChanging", "Include Playback Speed Menu", PropType::Bool, SpecValue::Bool, "speed", Some("speed"),
     "the playback speed menu; null: off");
 
-pub(super) const PAUSE_ON_NAVIGATION: PropSpec = spec_prop!("pauseOnForwardNavigation", "Pause on Forward Navigation", PropType::Bool, SpecValue::Bool, "pause_nav",
+pub const PAUSE_ON_NAVIGATION: PropSpec = spec_prop!("pauseOnForwardNavigation", "Pause on Forward Navigation", PropType::Bool, SpecValue::Bool, "pause_nav",
     Some("pause_nav"), "pauses when another page opens over this one; null: on");
 
-pub(super) fn pause_on_navigation(g: &Gen, p: &WidgetProps, k: Kind) -> Option<String> {
+pub fn pause_on_navigation(g: &Gen, p: &WidgetProps, k: Kind) -> Option<String> {
     let value = g.spec_on(p, k, "pause_nav");
     (value != "true").then_some(value)
 }
@@ -246,7 +246,7 @@ fn media_asset(path: &str) -> bool {
     !path.is_empty() && !crate::render::media::is_remote(path) && !path.starts_with("data:")
 }
 
-pub(crate) fn media_sample(p: &WidgetProps) -> String {
+pub fn media_sample(p: &WidgetProps) -> String {
     if p.label().trim().is_empty() { format!("https://picsum.photos/seed/{}/600", p.image_seed()) } else { p.label().trim().to_string() }
 }
 

@@ -10,7 +10,7 @@ thread_local! {
 
 impl Gen<'_> {
     /// A flow's Dart; its numbered outputs (crate::action::numbered_outputs) hold while it is written.
-    pub(crate) fn actions(&mut self, ind: usize, actions: &[Action]) {
+    pub fn actions(&mut self, ind: usize, actions: &[Action]) {
         let top = self.output_names.is_none();
         if top {
             self.output_names = Some(crate::action::numbered_outputs(actions));
@@ -190,7 +190,7 @@ impl Gen<'_> {
 /// An action's output declared in a branch (a parallel branch, an If's) and read after it — as FlutterFlow's outputs
 /// are the flow's, whatever branch set them — declared at the flow's start (`dynamic currencyAdd;`), the branch
 /// assigning it: `final currencyAdd = …` inside `Future(() async { … })` wasn't seen by the next action.
-pub(crate) fn hoist_outputs(flow: &str, ind: usize) -> String {
+pub fn hoist_outputs(flow: &str, ind: usize) -> String {
     static DECLARATION: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"^(\s*)final ([a-z_]\w*) = (.*)$").unwrap());
     let lines: Vec<&str> = flow.lines().collect();
     let base = ind * 2;
@@ -225,7 +225,7 @@ pub(crate) fn hoist_outputs(flow: &str, ind: usize) -> String {
     out
 }
 
-pub(crate) fn unread_outputs_allowed(flow: &str) -> String {
+pub fn unread_outputs_allowed(flow: &str) -> String {
     static DECLARATION: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
         regex::Regex::new(r"^(\s*)(?:final|var|(?:[A-Z]\w*|bool|int|double|num|dynamic)(?:<[^=;]*>)?\??)\s+([a-z_]\w*)\s*(?:=[^=>].*|;)$").unwrap()
     });

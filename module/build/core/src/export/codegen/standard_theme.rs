@@ -77,7 +77,7 @@ fn text_uses(src: &str, name: &str) -> bool {
 }
 
 /// The custom code's theme, and `AppThemeNames` when some code reads it (a step of `standard::finish`).
-pub(crate) fn finish(project: &Project, files: &mut [CodeFile]) {
+pub fn finish(project: &Project, files: &mut [CodeFile]) {
     let n = &Names::STANDARD;
     let theme_path = format!("lib/{}", n.support(n.theme_file));
     let mut by_name = false;

@@ -36,7 +36,7 @@ fn new_props(p: &mut crate::core::model::WidgetProps) {
     *p.aspect_mut() = 1.0;
 }
 
-pub(crate) const RATIOS: &[(&str, f32)] = &[("1:1", 1.0), ("4:3", 4.0 / 3.0), ("3:2", 1.5), ("16:9", 16.0 / 9.0), ("9:16", 9.0 / 16.0), ("3:4", 0.75), ("2:3", 2.0 / 3.0)];
+pub const RATIOS: &[(&str, f32)] = &[("1:1", 1.0), ("4:3", 4.0 / 3.0), ("3:2", 1.5), ("16:9", 16.0 / 9.0), ("9:16", 9.0 / 16.0), ("3:4", 0.75), ("2:3", 2.0 / 3.0)];
 
 static PROPS: [PropSpec; 2] = [
     PropSpec { name: "aspectRatio", label: "Value", ty: PropType::Number, optional: false, help: "the width divided by the height", binding: Some("aspect"), fields: &["aspect"],

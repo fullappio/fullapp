@@ -68,7 +68,7 @@ fn initial_time(seconds: f32) -> Value {
     if ms / 1000.0 == seconds { json!(ms) } else { json!(seconds as f64 * 1000.0) }
 }
 
-pub(crate) fn seconds(ms: f64) -> f32 {
+pub fn seconds(ms: f64) -> f32 {
     let candidates = [(ms as f32) / 1000.0, (ms / 1000.0) as f32];
     candidates.into_iter().find(|s| initial_time(*s).as_f64() == Some(ms)).unwrap_or(candidates[1])
 }

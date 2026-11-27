@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 /// Fields taken whole, never field by field: a colour is one value.
-pub(crate) const WHOLE_FIELDS: [&str; 4] = ["color", "fill", "border_color", "background"];
+pub const WHOLE_FIELDS: [&str; 4] = ["color", "fill", "border_color", "background"];
 
 /// A new widget of the kind as JSON (`widgets::template`), made once per kind. Its ids (its own and its children's)
 /// are whatever the first call gave: they are never compared.
@@ -60,12 +60,12 @@ fn is_variant(v: &Value) -> bool {
 /// field (WHOLE_FIELDS), or any enum's value. Merged field by field, a colour of another variant than the template's
 /// (Hex for a Theme default: a Checkbox's check colour, a TabBar's indicator…) was saved `{"Hex": …, "Theme": ""}`,
 /// and the project no longer opened ("invalid value: map, expected map with a single key").
-pub(crate) fn taken_whole(key: &str, a: &Value, b: &Value) -> bool {
+pub fn taken_whole(key: &str, a: &Value, b: &Value) -> bool {
     WHOLE_FIELDS.contains(&key) || is_variant(a) || is_variant(b)
 }
 
 /// Fill what an object is missing from a template (recursively for objects); lists and values are kept.
-pub(crate) fn fill_missing(v: &mut Value, template: &Value) {
+pub fn fill_missing(v: &mut Value, template: &Value) {
     if let (Some(o), Some(t)) = (v.as_object_mut(), template.as_object()) {
         for (k, tv) in t {
             match o.get_mut(k) {
@@ -91,7 +91,7 @@ pub(crate) fn fill_missing(v: &mut Value, template: &Value) {
 }
 
 /// The inverse of `fill_missing`: leave out what the template already says, so that `fill_missing` gives `v` back.
-pub(crate) fn strip_defaults(v: &mut Value, template: &Value) {
+pub fn strip_defaults(v: &mut Value, template: &Value) {
     let (Some(o), Some(t)) = (v.as_object_mut(), template.as_object()) else { return };
     // A field the template has but `v` left out (saved as empty) must be said empty, or reading it back would
     // take the template's value.
@@ -246,7 +246,7 @@ pub fn compact_tree(v: &mut Value) {
 }
 
 /// A widget tree as saved.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub fn compact_node(n: &crate::core::model::Node) -> Value {
     let mut v = serde_json::to_value(n).unwrap_or_default();
     compact_tree(&mut v);
@@ -308,7 +308,7 @@ fn trees(v: &mut Value) -> Vec<(String, &mut Value)> {
 }
 
 /// Every widget of a project's JSON as saved (compact or whole), each before its children, changed by `f` in place.
-pub(crate) fn each_widget(v: &mut Value, f: &mut impl FnMut(&mut Value)) {
+pub fn each_widget(v: &mut Value, f: &mut impl FnMut(&mut Value)) {
     fn walk(v: &mut Value, f: &mut impl FnMut(&mut Value)) {
         f(v);
         for c in v.get_mut("children").and_then(|c| c.as_array_mut()).into_iter().flatten() {

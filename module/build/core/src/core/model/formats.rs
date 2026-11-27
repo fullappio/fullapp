@@ -56,7 +56,7 @@ pub fn upgrade_keeping_trees(v: &mut serde_json::Value) -> Result<bool, String> 
 
 thread_local! {
     /// Tests: read files without the props-by-kind step, to compare with what it gives.
-    pub(crate) static SKIP_PROPS_STEP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    pub static SKIP_PROPS_STEP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// The project setting that held the code style of phase 4 (« FlutterFlow » or « Standard »): an older project's

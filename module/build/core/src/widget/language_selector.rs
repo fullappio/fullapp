@@ -44,7 +44,7 @@ fn new_props(p: &mut crate::core::model::WidgetProps) {
     *p.fill_mut() = ColorRef::theme("Secondary Background");
 }
 
-pub(crate) static ROWS: &[R] = &[
+pub static ROWS: &[R] = &[
     r("", "", F::Size),
     R { cols: 1, ..h("Background Color", "background", F::Color("Secondary Background")) },
     h("Border Color", "border", F::Color("#00000000")), h("Border Radius", "radius", F::Num(8.0)),
@@ -80,7 +80,7 @@ static PROPS: [PropSpec; 22] = [
 
 fn languages_table() -> &'static serde_json::Value {
     static TABLE: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
-    TABLE.get_or_init(|| serde_json::from_str(include_str!("../../../../asset/language-flags.json")).expect("valid bundled language table"))
+    TABLE.get_or_init(|| serde_json::from_str(include_str!("../../../../../asset/language-flags.json")).expect("valid bundled language table"))
 }
 
 pub fn language_name(code: &str) -> String {

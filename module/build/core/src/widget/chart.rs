@@ -54,7 +54,7 @@ const FAMILY_LABELS: &[&str] = &["Secondary Family", "Primary Family"];
 
 const fn q(label: &'static str, key: &'static str, f: F) -> R { R { label, key, f, half: true, cols: 4, when: "" } }
 
-pub(crate) static ROWS: &[R] = &[
+pub static ROWS: &[R] = &[
     r("Chart Type", "type", F::Choice(&["Line", "Bar", "Pie"], "Line")),
     head("Chart Data"),
     r("Data Source", "values", F::Text("")),
@@ -286,16 +286,16 @@ fn chart_unsourced(n: &Node) -> bool {
     std::iter::once("values".to_string()).chain(p.spec.keys().filter(|k| k.starts_with("values@")).cloned()).any(|k| empty(&k))
 }
 
-pub(crate) fn is_data_source(kind: Kind, key: &str) -> bool {
+pub fn is_data_source(kind: Kind, key: &str) -> bool {
     kind == Kind::Chart && (key == "values" || key.starts_with("values@"))
 }
 
-pub(crate) fn series_key(base: &'static str, i: usize) -> &'static str {
+pub fn series_key(base: &'static str, i: usize) -> &'static str {
     if i == 0 { return base; }
     intern(format!("{base}@{i}"))
 }
 
-pub(crate) fn intern(name: String) -> &'static str {
+pub fn intern(name: String) -> &'static str {
     static KEYS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, &'static str>>> = std::sync::OnceLock::new();
     let mut keys = KEYS.get_or_init(Default::default).lock().unwrap();
     *keys.entry(name.clone()).or_insert_with(|| Box::leak(name.into_boxed_str()))
@@ -310,7 +310,7 @@ fn legend_radius_code(g: &Gen, p: &WidgetProps) -> String {
     format!("BorderRadius.only({})", parts.join(", "))
 }
 
-pub(crate) fn legend_text(g: &Gen, p: &WidgetProps, text: Call) -> Call {
+pub fn legend_text(g: &Gen, p: &WidgetProps, text: Call) -> Call {
     use crate::editor::property::widget_specs as ws;
     let k = Kind::Chart;
     let style = p.spec.get("legend_text_style").cloned();
@@ -324,17 +324,17 @@ pub(crate) fn legend_text(g: &Gen, p: &WidgetProps, text: Call) -> Call {
     text.arg("style", if over.is_empty() { base } else { format!("{base}.override({})", over.join(", ")) })
 }
 
-pub(crate) const CORNERS: [&str; 4] = ["legend_radius_tl", "legend_radius_tr", "legend_radius_bl", "legend_radius_br"];
+pub const CORNERS: [&str; 4] = ["legend_radius_tl", "legend_radius_tr", "legend_radius_bl", "legend_radius_br"];
 
-pub(crate) fn legend_corners(p: &WidgetProps) -> [f32; 4] {
+pub fn legend_corners(p: &WidgetProps) -> [f32; 4] {
     use crate::editor::property::widget_specs as ws;
     let all = ws::num(p, Kind::Chart, "legend_radius");
     CORNERS.map(|key| ws::opt(p, Kind::Chart, key).unwrap_or(all))
 }
 
-pub(crate) const SECTION_HEADS: [&str; 6] = ["Chart Properties", "Chart Styling Properties", "X Axis Properties", "Y Axis Properties", "Legend Properties", "Chart Data"];
+pub const SECTION_HEADS: [&str; 6] = ["Chart Properties", "Chart Styling Properties", "X Axis Properties", "Y Axis Properties", "Legend Properties", "Chart Data"];
 
-pub(crate) fn remove_series(p: &mut WidgetProps, bindings: &mut crate::core::bindings::Bindings, base_keys: &[&'static str], i: usize, count: usize) {
+pub fn remove_series(p: &mut WidgetProps, bindings: &mut crate::core::bindings::Bindings, base_keys: &[&'static str], i: usize, count: usize) {
     for j in i..count - 1 {
         for base in base_keys {
             let (to, from) = (series_key(base, j), series_key(base, j + 1));
@@ -349,15 +349,15 @@ pub(crate) fn remove_series(p: &mut WidgetProps, bindings: &mut crate::core::bin
     p.spec.insert("series".into(), (count - 1).to_string());
 }
 
-pub(crate) fn series_count(p: &WidgetProps) -> usize {
+pub fn series_count(p: &WidgetProps) -> usize {
     p.spec.get("series").and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).max(1)
 }
 
-pub(crate) fn skey(base: &str, i: usize) -> String {
+pub fn skey(base: &str, i: usize) -> String {
     if i == 0 { base.to_string() } else { format!("{base}@{i}") }
 }
 
-pub(crate) fn axis_code(g: &Gen, p: &WidgetProps, a: &str) -> Call {
+pub fn axis_code(g: &Gen, p: &WidgetProps, a: &str) -> Call {
     use crate::editor::property::widget_specs as ws;
     let k = Kind::Chart;
     let key = |s: &str| format!("{a}_{s}");
@@ -414,7 +414,7 @@ pub(crate) fn axis_code(g: &Gen, p: &WidgetProps, a: &str) -> Call {
     }
 }
 
-pub(crate) fn points(raw: &str) -> Vec<f64> {
+pub fn points(raw: &str) -> Vec<f64> {
     raw.split(',').filter_map(|v| v.trim().parse::<f64>().ok()).filter(|v| v.is_finite()).collect()
 }
 
@@ -569,7 +569,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     Call::new("Container").one_line().arg("width", size("w")).arg("height", size("h")).arg("color", box_colour).child_inline(body)
 }
 
-pub(crate) fn format_number(min: f64, max: f64, value: f64) -> String {
+pub fn format_number(min: f64, max: f64, value: f64) -> String {
     let negative = value < 0.0;
     let v = value.abs();
     let (mut s, symbol) = if v >= 1e9 {
@@ -589,7 +589,7 @@ pub(crate) fn format_number(min: f64, max: f64, value: f64) -> String {
     format!("{}{s}{symbol}", if negative { "-" } else { "" })
 }
 
-pub(crate) fn efficient_interval(view: f64, diff: f64) -> f64 {
+pub fn efficient_interval(view: f64, diff: f64) -> f64 {
     let allowed = ((view / 40.0).floor() as i64).max(1);
     if diff == 0.0 {
         return 1.0;
@@ -627,7 +627,7 @@ fn round_interval(input: f64) -> f64 {
     }
 }
 
-pub(crate) fn axis_values(min: f64, max: f64, interval: f64, included: bool) -> Vec<f64> {
+pub fn axis_values(min: f64, max: f64, interval: f64, included: bool) -> Vec<f64> {
     let mut out = Vec::new();
     if !(interval > 0.0) || !min.is_finite() || !max.is_finite() {
         return out;

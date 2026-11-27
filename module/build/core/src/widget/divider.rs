@@ -37,29 +37,29 @@ fn new_props(p: &mut crate::core::model::WidgetProps) {
     *p.color_mut() = ColorRef::theme("Alternate");
 }
 
-pub(super) const COLOR: PropSpec = PropSpec { name: "color", label: "Color", ty: PropType::Color, optional: true, help: "", binding: Some("color"), fields: &["color"],
+pub const COLOR: PropSpec = PropSpec { name: "color", label: "Color", ty: PropType::Color, optional: true, help: "", binding: Some("color"), fields: &["color"],
     get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("color", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const THICKNESS: PropSpec = PropSpec { name: "thickness", label: "Thickness", ty: PropType::Number, optional: false, help: "the line's thickness", binding: Some("border_width"), fields: &["border_width"],
+pub const THICKNESS: PropSpec = PropSpec { name: "thickness", label: "Thickness", ty: PropType::Number, optional: false, help: "the line's thickness", binding: Some("border_width"), fields: &["border_width"],
     get: |p| json!(p.border_width()), set: |p, v| { *p.border_width_mut() = from("thickness", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const WIDTH: PropSpec = PropSpec { name: "lineWidth", label: "Width", ty: PropType::Number, optional: true, help: "null for none", binding: None, fields: &["form.line_width"],
+pub const WIDTH: PropSpec = PropSpec { name: "lineWidth", label: "Width", ty: PropType::Number, optional: true, help: "null for none", binding: None, fields: &["form.line_width"],
     get: |p| json!(p.form().line_width), set: |p, v| { p.form_mut().line_width = from("lineWidth", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const INDENT: PropSpec = PropSpec { name: "indent", label: "Indent", ty: PropType::Number, optional: true, help: "space before the line; null for none", binding: None, fields: &["form.indent"],
+pub const INDENT: PropSpec = PropSpec { name: "indent", label: "Indent", ty: PropType::Number, optional: true, help: "space before the line; null for none", binding: None, fields: &["form.indent"],
     get: |p| json!(p.form().indent), set: |p, v| { p.form_mut().indent = from("indent", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const END_INDENT: PropSpec = PropSpec { name: "endIndent", label: "End-Indent", ty: PropType::Number, optional: true, help: "space after the line; null for none", binding: None, fields: &["form.end_indent"],
+pub const END_INDENT: PropSpec = PropSpec { name: "endIndent", label: "End-Indent", ty: PropType::Number, optional: true, help: "space after the line; null for none", binding: None, fields: &["form.end_indent"],
     get: |p| json!(p.form().end_indent), set: |p, v| { p.form_mut().end_indent = from("endIndent", v)?; Ok(()) }, ff: None, dart: None };
 
-pub(super) const LINE_STYLES: &[(&str, &str)] = &[("Solid", "solid"), ("Dashed", "dashed"), ("Dotted", "dotted"), ("Dash Dotted", "dashdotted")];
+pub const LINE_STYLES: &[(&str, &str)] = &[("Solid", "solid"), ("Dashed", "dashed"), ("Dotted", "dotted"), ("Dash Dotted", "dashdotted")];
 
 pub const STYLED_IMPORT: &str = "package:styled_divider/styled_divider.dart";
 
-pub(super) const LINE_STYLE_PROP: PropSpec = spec_prop!("lineStyle", "Line Style", PropType::Choice(&["solid", "dashed", "dotted", "dashdotted"]), SpecValue::Choice(LINE_STYLES),
+pub const LINE_STYLE_PROP: PropSpec = spec_prop!("lineStyle", "Line Style", PropType::Choice(&["solid", "dashed", "dotted", "dashdotted"]), SpecValue::Choice(LINE_STYLES),
     "line_style", None, "null: solid; another style writes the styled_divider package's StyledDivider");
 
-pub(super) fn line_style_name(p: &WidgetProps) -> &'static str {
+pub fn line_style_name(p: &WidgetProps) -> &'static str {
     p.spec.get("line_style").and_then(|l| LINE_STYLES.iter().find(|(label, _)| label == l)).map_or("solid", |(_, name)| *name)
 }
 
@@ -79,7 +79,7 @@ pub fn dash_pattern(p: &WidgetProps) -> Option<Vec<f32>> {
     Some(units.iter().map(|u| (u * unit).round()).collect())
 }
 
-pub(super) fn styled(p: &WidgetProps, name: &str, styled: &str, args: impl FnOnce(Call) -> Call) -> Call {
+pub fn styled(p: &WidgetProps, name: &str, styled: &str, args: impl FnOnce(Call) -> Call) -> Call {
     match line_style_name(p) {
         "solid" => args(Call::new(name)),
         style => args(Call::new(styled)).arg("lineStyle", format!("DividerLineStyle.{style}")).import(STYLED_IMPORT),

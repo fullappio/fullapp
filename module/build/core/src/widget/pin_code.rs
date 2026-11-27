@@ -39,7 +39,7 @@ fn new_props(p: &mut crate::core::model::WidgetProps) {
     *p.color_mut() = ColorRef::theme("Primary Text");
 }
 
-pub(crate) static ROWS: &[R] = &[
+pub static ROWS: &[R] = &[
     r("Keyboard Type", "keyboard", F::Choice(&["Number", "Visible Password"], "Number")),
     r("Animation", "animation", F::Choice(&["Slide", "Fade", "Scale", "None"], "Slide")),
     r("Animation Curve", "curve", F::Choice(CURVES, "Unset")),

@@ -43,7 +43,7 @@ fn new_props(p: &mut crate::core::model::WidgetProps) {
     p.flex = 1;
 }
 
-pub(crate) static ROWS: &[R] = &[
+pub static ROWS: &[R] = &[
     r("Num Markers", "markers", F::Choice(&["Multiple", "Single", "None"], "None")),
     r("Marker Type", "marker_type", F::Choice(&["Document", "LatLng", "Data Type"], "Document")).when("markers!=None"),
     r("Marker Document", "marker_document", F::Long("")).when("markers=Single&marker_type=Document"),
@@ -150,7 +150,7 @@ pub fn map_markers(p: &WidgetProps) -> Vec<(f64, f64)> {
     }).take(if text(p, k, "markers") == "Single" { 1 } else { usize::MAX }).collect()
 }
 
-pub(crate) fn document_source(project: &Project, b: &crate::core::bindings::Binding) -> Result<(bool, String), String> {
+pub fn document_source(project: &Project, b: &crate::core::bindings::Binding) -> Result<(bool, String), String> {
     use crate::core::bindings::Source;
     use crate::editor::property::inspector::QueryKind;
     let node = |id: Option<u64>| id.and_then(|id| project.pages.iter().find_map(|pg| pg.find_any(id)).or_else(|| project.components.iter().find_map(|c| c.root.find(id))));

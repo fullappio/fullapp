@@ -206,7 +206,7 @@ pub fn main_file(project: &Project) -> CodeFile {
 /// A page parameter's value in its route's builder: what the navigation gave, or a link's text converted to the
 /// parameter's type (`/DetailPage?count=3` → `count: 3`); a type a link can't give (a widget, an action, a record)
 /// only from a navigation.
-pub(crate) fn route_argument(v: &crate::core::model::Variable) -> String {
+pub fn route_argument(v: &crate::core::model::Variable) -> String {
     let name = dart_str(&v.name);
     let parse = match v.ty.dart() {
         "String" => Some(("string", "RouteArguments.parseString")),
@@ -225,7 +225,7 @@ pub(crate) fn route_argument(v: &crate::core::model::Variable) -> String {
     }
 }
 
-pub(super) fn navigation_bar_code(project: &Project, pages: &[&Page]) -> String {
+pub fn navigation_bar_code(project: &Project, pages: &[&Page]) -> String {
     use crate::setting::visual::{color as c, number};
     let dart_color = |key: &setting::Key, default: &str| color(&ColorRef::Custom(c(project, key, default).to_srgba_unmultiplied()));
     let style = setting::navbar::STYLE.get(project);

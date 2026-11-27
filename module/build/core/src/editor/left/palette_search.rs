@@ -142,7 +142,7 @@ mod tests {
 
     #[test]
     fn action_chooser_matches_independently_executed_single_term_fast_search() {
-        let reference: serde_json::Value = serde_json::from_str(include_str!("../../../../../evidence/file-settings-functions20261112/reference-vectors.json")).unwrap();
+        let reference: serde_json::Value = serde_json::from_str(include_str!("../../../../../../evidence/file-settings-functions20261112/reference-vectors.json")).unwrap();
         let rows=reference["vectors"].as_array().unwrap();
         assert_eq!(rows.len(),135);
         for row in rows {
@@ -212,7 +212,7 @@ mod tests {
 
     #[test]
     fn matches_independently_executed_dart_source_vectors() {
-        let reference: serde_json::Value = serde_json::from_str(include_str!("../../../../../evidence/deep-function-pass20261111/reference-vectors.json")).unwrap();
+        let reference: serde_json::Value = serde_json::from_str(include_str!("../../../../../../evidence/deep-function-pass20261111/reference-vectors.json")).unwrap();
         let vectors = reference["vectors"].as_array().unwrap();
         assert_eq!(vectors.len(), 171);
         for row in vectors {
@@ -227,7 +227,7 @@ mod tests {
 
     #[test]
     fn variable_hierarchy_matches_upstream_with_its_own_options() {
-        let reference: serde_json::Value = serde_json::from_str(include_str!("../../../../../evidence/picker-search-deep20261112/reference-vectors.json")).unwrap();
+        let reference: serde_json::Value = serde_json::from_str(include_str!("../../../../../../evidence/picker-search-deep20261112/reference-vectors.json")).unwrap();
         let vectors = reference["vectors"].as_array().unwrap();
         assert_eq!(vectors.len(), 190);
         for row in vectors {

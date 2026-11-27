@@ -8,7 +8,7 @@ use super::*;
 /// the names the original generates (generateAppEventsTemplate 0xf9dfbc, _generateAppEventClass
 /// 0xf9e1ec, generateAppEventsHandlerTemplate 0xf9d01c). The service itself is the rebuild's own
 /// code: the original imports it from its ff_commons package.
-pub(super) fn app_events_file(project: &Project) -> CodeFile {
+pub fn app_events_file(project: &Project) -> CodeFile {
     let names = &Names::STANDARD;
     let mut t = String::from("// ignore_for_file: constant_identifier_names\nimport 'dart:async';\nimport 'package:flutter/material.dart';\nimport '/actions/action_blocks.dart' as action_blocks;\n");
     // Struct types the events carry ("import '/backend/schema/structs/index.dart';" in the
@@ -52,7 +52,7 @@ pub(super) fn app_events_file(project: &Project) -> CodeFile {
 }
 
 /// An action block's parameters as the named arguments of its function (`Type? name, `).
-pub(super) fn block_params(block: &ActionBlock) -> String {
+pub fn block_params(block: &ActionBlock) -> String {
     block.params.iter().map(|v| {
         let ty = if v.is_list { format!("List<{}>", v.ty.dart()) } else { v.ty.dart().to_string() };
         format!("{ty}? {}, ", crate::action::ident(&v.name))
@@ -69,7 +69,7 @@ pub fn all_files(project: &Project) -> Vec<CodeFile> {
 }
 
 /// Every file as the generator writes it, before the passes over the whole export (`standard::finish`).
-pub(super) fn unfinished_files(project: &Project) -> Vec<CodeFile> {
+pub fn unfinished_files(project: &Project) -> Vec<CodeFile> {
     let names = &Names::STANDARD;
     let mut v = vec![main_file(project), app_state_file(project), theme_file(project), util_file(project), widgets_file(project)];
     // The files of lib/core/ the widgets need.

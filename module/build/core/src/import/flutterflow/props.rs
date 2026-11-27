@@ -68,7 +68,7 @@ fn declared_value(ty: crate::widget::PropType, v: &Value, path: &str) -> Option<
     }
 }
 
-pub(crate) fn choice_of(choices: &[&'static str], raw: &str) -> Option<&'static str> {
+pub fn choice_of(choices: &[&'static str], raw: &str) -> Option<&'static str> {
     if let Some(c) = choices.iter().find(|c| **c == raw) { return Some(c); }
     let plain = |s: &str| s.chars().filter(char::is_ascii_alphanumeric).collect::<String>().to_ascii_lowercase();
     let raw = plain(raw);
@@ -96,7 +96,7 @@ fn shadows(list: Option<&Value>) -> Vec<([f32; 3], ColorRef)> {
 /// its type left out or FF_BORDER_RADIUS_ONLY) that aren't all alike: spec "radii" (top left, top right, bottom left,
 /// bottom right) with the largest as the radius, as the panel's corner editor keeps them (`widgets::container::radii`).
 /// The same on every corner is the radius alone.
-pub(super) fn corners(p: &mut WidgetProps, r: Option<&Value>) {
+pub fn corners(p: &mut WidgetProps, r: Option<&Value>) {
     let Some(r) = r.filter(|r| r.is_object()) else { return };
     if text_of(r, "type").as_deref() == Some("FF_BORDER_RADIUS_ALL") { return; }
     let c = ["topLeft", "topRight", "bottomLeft", "bottomRight"].map(|k| num(r, &format!("{k}Value.inputValue")));
@@ -183,7 +183,7 @@ fn dart_name(constant: &str) -> String {
 }
 
 impl Reader<'_> {
-    pub(super) fn apply_declared(&mut self, n: &mut Node, v: &Value) {
+    pub fn apply_declared(&mut self, n: &mut Node, v: &Value) {
         let Some(spec) = crate::widget::spec(n.kind) else { return };
         for prop in spec.props {
             let Some(path) = prop.ff else { continue };
@@ -204,7 +204,7 @@ impl Reader<'_> {
     }
 
     /// The settings `apply` and `apply_more` leave out (see the module).
-    pub(super) fn apply_props(&mut self, n: &mut Node, v: &Value, owner: Option<u64>) {
+    pub fn apply_props(&mut self, n: &mut Node, v: &Value, owner: Option<u64>) {
         let _ = owner;
         let kind = n.kind;
         let group = |name: &str| v.get(name).cloned().unwrap_or(Value::Null);
@@ -270,7 +270,7 @@ impl Reader<'_> {
                     if text_of(i, "type").as_deref() == Some("FF_IMAGE_TYPE_ASSET") { put(p, "bg_type", "asset"); }
                     if flag(i, "cached") == Some(true) { put(p, "bg_cached", "true"); }
                     let (ax, ay) = (number(i, "imageAlignment.xValue"), number(i, "imageAlignment.yValue"));
-                    if ax.is_some() || ay.is_some() { crate::editor::property::layout_props::set_spec_align(p, "bg_align", Some((ax.unwrap_or(0.0), ay.unwrap_or(0.0)))); }
+                    if ax.is_some() || ay.is_some() { crate::editor::property::widget_specs::set_spec_align(p, "bg_align", Some((ax.unwrap_or(0.0), ay.unwrap_or(0.0)))); }
                 }
                 if text_of(&c, "boxDecoration.boxShape").as_deref() != Some("FF_BOX_SHAPE_CIRCLE") { corners(p, at(&c, "boxDecoration.borderRadius")); }
                 // Set Dark Mode of the background picture: the file shown while the app is dark.

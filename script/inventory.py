@@ -18,7 +18,7 @@ EVIDENCE = APP / 'evidence'
 SNAP = EVIDENCE / 'page-overview-deep20261111/snapshot'
 CATALOG = EVIDENCE / 'editor-chrome-deep20261112/action-catalog.json'
 names = re.findall(r'"(flutter_webapp\$src\$[^"]+)"', (SNAP / 'ida_script/addNames.py').read_text())
-actions_rs = (APP / 'module/build/src/action/mod.rs').read_text()
+actions_rs = (APP / 'module/build/core/src/action/mod.rs').read_text()
 
 # Action class → (the rebuild's catalogue ids, remark).
 ACTIONS = {

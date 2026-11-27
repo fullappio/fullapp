@@ -45,7 +45,7 @@ fn new_props(p: &mut crate::core::model::WidgetProps) {
 
 const fn t(label: &'static str, key: &'static str, f: F) -> R { R { label, key, f, half: true, cols: 3, when: "" } }
 
-pub(crate) static ROWS: &[R] = &[
+pub static ROWS: &[R] = &[
     r("Mapbox API Key", "key", F::Text("")),
     h("Location (Lat, Lng)", "lat", F::Dec("9.341465")), h(" ", "lng", F::Dec("-79.891704")),
     r("Map Style", "style", F::Choice(&["Light", "Dark", "Outdoors", "Streets", "Satellite", "Detailed Satellite"], "Light")),
@@ -136,11 +136,11 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     Call::new("ClipRRect").one_line().arg("borderRadius", super::code::radius_dart(g, p, k, "radius", &all)).arg_call("child", image)
 }
 
-pub(crate) fn rules(_: &crate::core::model::Project, _: &Node) -> Vec<(u8, String)> {
+pub fn rules(_: &crate::core::model::Project, _: &Node) -> Vec<(u8, String)> {
     vec![]
 }
 
-pub(crate) fn picture_url(call: &str) -> String {
+pub fn picture_url(call: &str) -> String {
     let after = |marker: &str| call.split_once(marker).map(|(_, rest)| rest.to_string());
     let url = after("Image.network('").or_else(|| after("imageUrl: '")).and_then(|rest| rest.split_once('\'').map(|(u, _)| u.to_string())).unwrap_or_default();
     url.replace("${", "{{").replace('}', "}}").replace("}}}}", "}}")

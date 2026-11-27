@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-mod props;
+pub mod props;
 pub mod bindings;
 pub mod formats;
 pub mod icon;
@@ -14,20 +14,20 @@ pub mod responsive;
 pub mod schema;
 pub mod sources;
 #[cfg(test)]
-mod layering_tests;
+pub mod layering_tests;
 pub use formats::{upgrade, upgrade_keeping_trees};
-#[cfg(test)]
-pub(crate) use formats::SKIP_PROPS_STEP;
+#[cfg(any(test, feature = "test-support"))]
+pub use formats::SKIP_PROPS_STEP;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-#[cfg(not(test))]
-static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+#[cfg(not(any(test, feature = "test-support")))]
+pub static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 /// Tests write ids by hand (a span 4265, a T6 block 519000…) beside widgets made with `new_id`, from this counter
 /// shared by every test running in parallel: when the others had brought it to 4265 just as a fixture made its
 /// RichText, two widgets had that id and the panel shown was the wrong one (`a_bound_span_shows_its_variables`
 /// failed now and then on a loaded machine). The counter starts above every hand-written id.
-#[cfg(test)]
-static NEXT_ID: AtomicU64 = AtomicU64::new(1 << 32);
+#[cfg(any(test, feature = "test-support"))]
+pub static NEXT_ID: AtomicU64 = AtomicU64::new(1 << 32);
 
 pub fn new_id() -> u64 {
     NEXT_ID.fetch_add(1, Ordering::Relaxed)
@@ -1058,7 +1058,7 @@ impl Default for PageViewSettings {
     }
 }
 
-fn label_medium() -> String {
+pub fn label_medium() -> String {
     "Label Medium".into()
 }
 
@@ -1226,7 +1226,7 @@ pub struct ButtonExtras {
 }
 
 /// An f32 that may be infinite, saved as "infinity". A null (what earlier builds wrote for ∞) reads as ∞.
-mod f32_infinity {
+pub mod f32_infinity {
     use serde::{Deserialize, Deserializer, Serializer};
 
     pub fn serialize<S: Serializer>(v: &f32, s: S) -> Result<S::Ok, S::Error> {
@@ -1248,7 +1248,7 @@ mod f32_infinity {
 
 /// An optional f32 that may be infinite: unset is null, ∞ is "infinity". A null from earlier builds stays unset (∞
 /// and unset were both written null then; the ∞ can't be told apart any more).
-mod opt_f32_infinity {
+pub mod opt_f32_infinity {
     use serde::{Deserialize, Deserializer, Serializer};
 
     pub fn serialize<S: Serializer>(v: &Option<f32>, s: S) -> Result<S::Ok, S::Error> {
@@ -1580,7 +1580,7 @@ pub fn tab_bar_parts(n: &Node) -> (Vec<&Node>, Vec<&Node>) {
     (tabs, pages)
 }
 
-fn white_color() -> ColorRef {
+pub fn white_color() -> ColorRef {
     ColorRef::Custom([255, 255, 255, 255])
 }
 
@@ -1647,12 +1647,12 @@ pub enum Trigger {
 }
 
 /// The labels of the shortcut triggers (`Trigger::OnShortcut`).
-const SHORTCUT_LABELS: [&str; 16] = ["On Shortcut Press", "On Shortcut Press 2", "On Shortcut Press 3", "On Shortcut Press 4", "On Shortcut Press 5",
+pub const SHORTCUT_LABELS: [&str; 16] = ["On Shortcut Press", "On Shortcut Press 2", "On Shortcut Press 3", "On Shortcut Press 4", "On Shortcut Press 5",
     "On Shortcut Press 6", "On Shortcut Press 7", "On Shortcut Press 8", "On Shortcut Press 9", "On Shortcut Press 10", "On Shortcut Press 11",
     "On Shortcut Press 12", "On Shortcut Press 13", "On Shortcut Press 14", "On Shortcut Press 15", "On Shortcut Press 16"];
 
 /// The labels of the callback triggers (`Trigger::Callback`), from « Callback 1 ».
-const CALLBACK_LABELS: [&str; 16] = ["Callback 1", "Callback 2", "Callback 3", "Callback 4", "Callback 5", "Callback 6", "Callback 7", "Callback 8",
+pub const CALLBACK_LABELS: [&str; 16] = ["Callback 1", "Callback 2", "Callback 3", "Callback 4", "Callback 5", "Callback 6", "Callback 7", "Callback 8",
     "Callback 9", "Callback 10", "Callback 11", "Callback 12", "Callback 13", "Callback 14", "Callback 15", "Callback 16"];
 
 impl Trigger {
@@ -2225,7 +2225,7 @@ pub struct AppBar {
     pub options: page_options::AppBarOptions,
 }
 
-fn color_none() -> ColorRef {
+pub fn color_none() -> ColorRef {
     ColorRef::None
 }
 
@@ -2697,7 +2697,7 @@ pub struct Variable {
     pub action_args: Vec<Variable>,
 }
 
-fn variable_required() -> bool { true }
+pub fn variable_required() -> bool { true }
 
 impl Variable {
     /// The Dart type of an Action parameter: `Future Function(int index)`.
@@ -2763,7 +2763,7 @@ pub struct WidgetTheme {
     pub props: WidgetProps,
 }
 
-fn hex(v: u32) -> [u8; 4] {
+pub fn hex(v: u32) -> [u8; 4] {
     [(v >> 16) as u8, (v >> 8) as u8, v as u8, 255]
 }
 
@@ -2869,7 +2869,7 @@ impl Theme {
 /// `inspector.widget_fields` (formats::fields_to_format_9).
 pub const PROJECT_FORMAT: u32 = 9;
 
-fn first_format() -> u32 { 1 }
+pub fn first_format() -> u32 { 1 }
 
 /// Read a saved project in any format this build knows, bringing an older format up to `PROJECT_FORMAT`.
 pub fn project_from_value(mut v: serde_json::Value) -> Result<Project, String> {
@@ -2898,7 +2898,7 @@ pub fn project_from_full_value(v: serde_json::Value) -> Result<Project, String> 
 /// into an f32 as infinity) is written `null` by serde_json, and the file the builder had just saved could no longer
 /// be opened ("invalid type: null, expected f32"). Each such `null` is read as 0, found from where the reading stops
 /// in the text (serde_json says the line and column of a text, not of a value); an Option's `null` stays.
-fn numbers_written_as_null(v: &serde_json::Value) -> Option<Project> {
+pub fn numbers_written_as_null(v: &serde_json::Value) -> Option<Project> {
     let mut text = serde_json::to_string_pretty(v).ok()?;
     for _ in 0..text.matches("null").count() {
         let e = match serde_json::from_str::<Project>(&text) {
@@ -3175,7 +3175,7 @@ pub fn project_name_error(name: &str) -> Option<String> {
 
 pub const PAGE_TEMPLATES: &[&str] = &["Blank", "Sign In", "Profile", "List", "Settings", "Detail", "Dashboard"];
 
-fn txt(t: &str, style: &str) -> Node {
+pub fn txt(t: &str, style: &str) -> Node {
     Node::new(Kind::Text).with(|p| {
         *p.text_mut() = t.into();
         *p.style_mut() = style.into();
@@ -3183,11 +3183,11 @@ fn txt(t: &str, style: &str) -> Node {
     })
 }
 
-fn pad(n: Node, l: f32, t: f32, r: f32, b: f32) -> Node {
+pub fn pad(n: Node, l: f32, t: f32, r: f32, b: f32) -> Node {
     n.with(|p| p.padding = [l, t, r, b])
 }
 
-fn col(spacing: f32, kids: Vec<Node>) -> Node {
+pub fn col(spacing: f32, kids: Vec<Node>) -> Node {
     Node::new(Kind::Column)
         .with(|p| {
             *p.spacing_mut() = spacing;
@@ -3197,11 +3197,11 @@ fn col(spacing: f32, kids: Vec<Node>) -> Node {
         .kids(kids)
 }
 
-fn row(kids: Vec<Node>) -> Node {
+pub fn row(kids: Vec<Node>) -> Node {
     Node::new(Kind::Row).with(|p| p.width_mode = SizeMode::Fill).kids(kids)
 }
 
-fn button(t: &str) -> Node {
+pub fn button(t: &str) -> Node {
     Node::new(Kind::Button).with(|p| {
         *p.text_mut() = t.into();
         p.width_mode = SizeMode::Fill;
@@ -3210,7 +3210,7 @@ fn button(t: &str) -> Node {
     })
 }
 
-fn tile(title: &str, sub: &str, icon: &str) -> Node {
+pub fn tile(title: &str, sub: &str, icon: &str) -> Node {
     Node::new(Kind::ListTile).with(|p| {
         *p.text_mut() = title.into();
         *p.label_mut() = sub.into();

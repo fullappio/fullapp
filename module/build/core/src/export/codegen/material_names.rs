@@ -3,7 +3,7 @@
 //! new Flutter, list the top-level classes, enums, mixins, typedefs, extensions, functions and variables of every
 //! library material.dart exports (whole, or the names of its `show`).
 
-pub(super) const MATERIAL_NAMES: &str = concat!(
+pub const MATERIAL_NAMES: &str = concat!(
     "AboutDialog AboutListTile AbsorbPointer AbstractLayoutBuilder Accumulator Action ActionChip ActionDispatcher ",
     "ActionIconTheme ActionIconThemeData ActionListener ActionListenerCallback Actions ActivateAction ActivateIntent ",
     "Adaptation AdaptiveTextSelectionToolbar AlertDialog Align AlignTransition Alignment AlignmentDirectional ",

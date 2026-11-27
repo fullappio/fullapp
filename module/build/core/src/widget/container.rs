@@ -81,7 +81,7 @@ const EDGES: [&str; 4] = ["top", "left", "right", "bottom"];
 
 const CORNERS: [&str; 4] = ["topLeft", "topRight", "bottomLeft", "bottomRight"];
 
-pub(crate) fn limit(p: &WidgetProps, key: &str) -> f32 {
+pub fn limit(p: &WidgetProps, key: &str) -> f32 {
     let c = p.container();
     match key { "min_width" => c.min_width, "min_height" => c.min_height, "max_width" => c.max_width, _ => c.max_height }
 }
@@ -123,18 +123,18 @@ fn names_from(name: &str, names: &[&str; 4], v: Value) -> Result<[bool; 4], Stri
     Ok(on)
 }
 
-pub(super) fn radii(p: &WidgetProps) -> [f64; 4] {
+pub fn radii(p: &WidgetProps) -> [f64; 4] {
     match corners(p) {
         Some(v) => [v[0] as f64, v[1] as f64, v[3] as f64, v[2] as f64],
         None => [p.radius() as f64; 4],
     }
 }
 
-pub(crate) fn corners(p: &WidgetProps) -> Option<Vec<f32>> {
+pub fn corners(p: &WidgetProps) -> Option<Vec<f32>> {
     p.spec.get("radii").map(|s| s.split(',').filter_map(|x| x.trim().parse().ok()).collect()).filter(|v: &Vec<f32>| v.len() == 4)
 }
 
-pub(super) const BORDER_RADIUS: PropSpec =
+pub const BORDER_RADIUS: PropSpec =
     PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: false,
         help: "every corner, or {\"topLeft\": …, \"topRight\": …, \"bottomLeft\": …, \"bottomRight\": …} for each one", binding: Some("radius"), fields: &["radius", "spec.radii"],
         get: |p| match corners(p) {
@@ -227,22 +227,22 @@ static PROPS: [PropSpec; 21] = [
         }, ff: None, dart: None },
 ];
 
-pub(crate) fn corners_of(p: &WidgetProps) -> Option<[f32; 4]> {
+pub fn corners_of(p: &WidgetProps) -> Option<[f32; 4]> {
     corners(p).map(|v| [v[0], v[1], v[2], v[3]])
 }
 
-pub(crate) fn shadow_values(p: &WidgetProps) -> (ColorRef, f32, Option<f32>, f32, f32) {
+pub fn shadow_values(p: &WidgetProps) -> (ColorRef, f32, Option<f32>, f32, f32) {
     let f = |k: &str| crate::editor::property::widget_specs::spec_f32(p, k);
     (crate::editor::property::widget_specs::spec_color(p, "shadow_color", ColorRef::Custom([0, 0, 0, 0x33])), f("shadow_blur").unwrap_or(4.0), f("shadow_spread"), f("shadow_dx").unwrap_or(0.0), f("shadow_dy").unwrap_or(2.0))
 }
 
-pub(crate) fn shadow_code(p: &WidgetProps) -> String {
+pub fn shadow_code(p: &WidgetProps) -> String {
     let (c, blur, spread, dx, dy) = shadow_values(p);
     let spread = spread.map(|s| format!(", spreadRadius: {s:.1}")).unwrap_or_default();
     format!("BoxShadow(blurRadius: {blur:.1}, color: {}, offset: Offset({dx:.1}, {dy:.1}){spread})", crate::export::codegen::color(&c))
 }
 
-pub(crate) fn gradient_code(_: &crate::export::codegen::Names, p: &WidgetProps) -> String {
+pub fn gradient_code(_: &crate::export::codegen::Names, p: &WidgetProps) -> String {
     gradient_with(p, &|_, c| crate::export::codegen::color(c))
 }
 
@@ -298,7 +298,7 @@ fn background_code(p: &WidgetProps) -> Option<String> {
     Some(format!("DecorationImage(fit: BoxFit.{fit}{align}, image: {image})"))
 }
 
-pub(crate) fn decoration(g: &Gen, p: &WidgetProps) -> Call {
+pub fn decoration(g: &Gen, p: &WidgetProps) -> Call {
     let x = p.container();
     let mut d = Call::new("BoxDecoration");
     if let Some(image) = background_code(p) { d = d.arg("image", image); }
@@ -339,7 +339,7 @@ pub(crate) fn decoration(g: &Gen, p: &WidgetProps) -> Call {
     d
 }
 
-pub(crate) fn constraints(g: &Gen, p: &WidgetProps) -> Option<String> {
+pub fn constraints(g: &Gen, p: &WidgetProps) -> Option<String> {
     let limits = [("minWidth", "min_width"), ("minHeight", "min_height"), ("maxWidth", "max_width"), ("maxHeight", "max_height")];
     let parts: Vec<String> = limits.iter().filter_map(|(arg, key)| {
         let v = limit(p, key);

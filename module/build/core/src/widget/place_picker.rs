@@ -43,7 +43,7 @@ fn new_props(p: &mut crate::core::model::WidgetProps) {
     *p.radius_mut() = 8.0;
 }
 
-pub(crate) static ROWS: &[R] = &[
+pub static ROWS: &[R] = &[
     h("Width", "w", F::Num(200.0)), h("Height", "h", F::Num(40.0)),
     h("Fill Color", "fill", F::Color("Primary")), h("Elevation", "elevation", F::Num(0.0)),
     h("Border Color", "border", F::Color("#00000000")), h("Border Width", "border_w", F::Num(1.0)),
@@ -90,7 +90,7 @@ fn radii(p: &WidgetProps, k: Kind) -> Option<Vec<f32>> {
     (c.len() == 4 && !p.bindings.contains_key("radius") && (crate::editor::property::widget_specs::num(p, k, "radius") - largest).abs() < 1e-3).then_some(c)
 }
 
-pub(crate) fn spec_dim(g: &Gen, p: &WidgetProps, k: Kind, key: &str) -> String {
+pub fn spec_dim(g: &Gen, p: &WidgetProps, k: Kind, key: &str) -> String {
     use crate::editor::property::widget_specs as ws;
     if let Some(v) = crate::core::bindings::dart_value(g.project, p, key) { return format!("({v}).toDouble()"); }
     if ws::raw(p, k, key).trim().is_empty() {
@@ -153,7 +153,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg_call("buttonOptions", options)
 }
 
-pub(crate) fn rules(_: &Project, _: &Node) -> Vec<(u8, String)> {
+pub fn rules(_: &Project, _: &Node) -> Vec<(u8, String)> {
     vec![]
 }
 

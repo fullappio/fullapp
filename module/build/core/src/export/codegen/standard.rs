@@ -30,7 +30,7 @@ pub fn finish(project: &Project, files: &mut Vec<CodeFile>) {
 // ---------------------------------------------------------------- reading Dart word by word
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Part {
+pub enum Part {
     /// Code outside strings.
     Code,
     /// Code inside a string: an interpolation (`${…}`, `$name`).
@@ -41,7 +41,7 @@ pub(crate) enum Part {
 }
 
 /// The parts of a Dart text, in order and covering it whole: code, strings' text, comments, interpolations.
-pub(crate) fn parts(src: &str) -> Vec<(std::ops::Range<usize>, Part)> {
+pub fn parts(src: &str) -> Vec<(std::ops::Range<usize>, Part)> {
     let mut out = vec![];
     lex_code(src.as_bytes(), 0, false, Part::Code, &mut out);
     out.retain(|(r, _)| !r.is_empty());
@@ -135,7 +135,7 @@ fn lex_string(b: &[u8], i: usize, raw: bool, out: &mut Vec<(std::ops::Range<usiz
 }
 
 /// `src` with each identifier of its code that `rename` names again replaced (strings' text and comments kept).
-pub(crate) fn rename_identifiers(src: &str, rename: impl Fn(&str) -> Option<String>) -> String {
+pub fn rename_identifiers(src: &str, rename: impl Fn(&str) -> Option<String>) -> String {
     let mut out = String::with_capacity(src.len());
     for (range, part) in parts(src) {
         let text = &src[range];

@@ -94,11 +94,11 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     Call::new("ClipRRect").inline(format!("borderRadius: BorderRadius.circular({radius})")).child_open(filter)
 }
 
-pub(crate) fn clip_on(p: &crate::core::model::WidgetProps) -> bool { p.spec.get("clip").is_none_or(|v| v == "true") }
+pub fn clip_on(p: &crate::core::model::WidgetProps) -> bool { p.spec.get("clip").is_none_or(|v| v == "true") }
 
-pub(crate) fn clip_circle(p: &crate::core::model::WidgetProps) -> bool { p.spec.get("clip_shape").is_some_and(|v| v == "Circle") }
+pub fn clip_circle(p: &crate::core::model::WidgetProps) -> bool { p.spec.get("clip_shape").is_some_and(|v| v == "Circle") }
 
-pub(crate) fn clip_radius(p: &crate::core::model::WidgetProps) -> f32 {
+pub fn clip_radius(p: &crate::core::model::WidgetProps) -> f32 {
     p.spec.get("clip_radius").and_then(|v| v.trim().parse().ok()).unwrap_or_else(|| p.radius())
 }
 

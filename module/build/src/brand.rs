@@ -1,5 +1,6 @@
 //! The product's name and site, and the folders it keeps the person's data in.
 
+pub use fullapp_build_core::brand::*;
 use std::path::{Path, PathBuf};
 
 /// The product's name, everywhere the person sees it.
@@ -8,41 +9,15 @@ pub const NAME: &str = "FullApp";
 pub const SITE: &str = "https://fullapp.dev";
 /// eframe's application id: it names the folder of the window and preference settings (`app.ron`).
 pub const APP_ID: &str = "FullApp";
-/// In a project's code folder: the agent's copy of the builder's project (`fullapp/project.json`, `fullapp/dsl/`).
-pub const AGENT_DIR: &str = "fullapp";
-
-/// Folders under the home folder. The data folder (projects, downloaded Flutter SDKs, the custom code checks) is under
-/// Application Support on a Mac and in a dot folder elsewhere, the caches (fonts, FlutterFlow assets) and the code
-/// folders of the projects are under the home folder.
-const SUPPORT_DIR: &str = "Library/Application Support/FullApp";
-const DOT_DIR: &str = ".fullapp";
-const CACHE_DIR: &str = "Library/Caches/fullapp";
 const CODE_DIR: &str = "FullApp Projects";
-
-static AUDIT_DATA_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 
 pub(crate) fn use_audit_data_dir(directory: PathBuf) {
     let _ = AUDIT_DATA_DIR.set(directory);
 }
 
-fn home() -> PathBuf {
-    PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into()))
-}
-
-/// The data folder: projects, downloaded Flutter SDKs, the custom code checks.
-pub fn data_dir() -> PathBuf {
-    if let Some(directory) = AUDIT_DATA_DIR.get() { return directory.clone(); }
-    if cfg!(target_os = "macos") { home().join(SUPPORT_DIR) } else { home().join(DOT_DIR) }
-}
-
 /// Where downloaded Flutter SDKs go (the original keeps its own under Application Support; this is so everywhere).
 pub fn sdk_dir() -> PathBuf {
     home().join(SUPPORT_DIR)
-}
-
-/// The caches: Google Fonts, the assets of imported FlutterFlow projects.
-pub fn cache_dir() -> PathBuf {
-    home().join(CACHE_DIR)
 }
 
 /// The folder the projects' Flutter code goes to (`localrun::project_folder`).
@@ -204,7 +179,7 @@ mod tests {
                 wrong.push(format!("{name}:{}: {}", i + 1, l.trim().chars().take(160).collect::<String>()));
             }
             // "FlutterFlow Studio" in the program's texts names the original, never this product
-            if name.starts_with("module/build/src/") && name.ends_with(".rs") && name != "module/build/src/brand.rs" {
+            if (name.starts_with("module/build/src/") || name.starts_with("module/build/core/src/")) && name.ends_with(".rs") && !name.ends_with("/src/brand.rs") {
                 for (i, l) in text.lines().enumerate() {
                     let code = l.split("//").next().unwrap_or("");
                     if code.contains("FlutterFlow Studio") && !code.contains("Installed by FlutterFlow Studio") {

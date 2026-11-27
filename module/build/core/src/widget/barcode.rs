@@ -45,11 +45,11 @@ const NEW_VALUE: &str = "https://fullapp.dev";
 
 const DIMENSIONS: &[(&str, &str)] = &[("1D Barcode", "1D"), ("2D Barcode", "2D")];
 
-pub(crate) const TWO_D: &[(&str, &str)] = &[("RM4SCC", "rm4scc"), ("QR-Code", "qrCode"), ("PDF417", "pdf417"), ("Data Matrix", "dataMatrix"), ("Aztec", "aztec")];
+pub const TWO_D: &[(&str, &str)] = &[("RM4SCC", "rm4scc"), ("QR-Code", "qrCode"), ("PDF417", "pdf417"), ("Data Matrix", "dataMatrix"), ("Aztec", "aztec")];
 
-pub(crate) const ONE_D: &[(&str, &str)] = &[("Code 128", "code128"), ("Code 39", "code39"), ("Code 93", "code93"), ("EAN-13", "ean13"), ("EAN-8", "ean8"), ("UPC-A", "upcA"), ("ITF", "itf")];
+pub const ONE_D: &[(&str, &str)] = &[("Code 128", "code128"), ("Code 39", "code39"), ("Code 93", "code93"), ("EAN-13", "ean13"), ("EAN-8", "ean8"), ("UPC-A", "upcA"), ("ITF", "itf")];
 
-pub(crate) static ROWS: &[R] = &[
+pub static ROWS: &[R] = &[
     r("Barcode Dimensions", "dims", F::Choice(&["1D Barcode", "2D Barcode"], "2D Barcode")),
     r("Barcode Type", "type", F::Choice(&["RM4SCC", "QR-Code", "PDF417", "Data Matrix", "Aztec"], "QR-Code")).when("dims=2D Barcode"),
     r("Barcode Type", "type1", F::Choice(&["Code 128", "Code 39", "Code 93", "EAN-13", "EAN-8", "UPC-A", "ITF"], "Code 128")).when("dims=1D Barcode"),
@@ -98,7 +98,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("drawText", g.spec_on(p, k, "show_text"))
 }
 
-pub(crate) struct BarcodeBox;
+pub struct BarcodeBox;
 
 #[cfg(test)]
 mod tests {

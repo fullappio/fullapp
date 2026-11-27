@@ -54,7 +54,7 @@ fn selected(project: &Project, text: String) -> String {
 
 /// A page or component whose widgets and actions keep no value leaves out `_values` (an unused field), and one whose
 /// actions start no shader animation `_shaderAnimRunning`.
-pub(super) fn drop_unused_values(mut text: String) -> String {
+pub fn drop_unused_values(mut text: String) -> String {
     for (name, declaration) in [("_values", "  final Map<String, dynamic> _values = {"), ("_shaderAnimRunning", "  final Map<String, bool> _shaderAnimRunning = {")] {
         if text.matches(name).count() != 1 {
             continue;
@@ -68,7 +68,7 @@ pub(super) fn drop_unused_values(mut text: String) -> String {
 
 /// The page's file as `Gen` writes it: before the widget code rules (`page_file`), its widgets marked for them
 /// (`rules`) or not (`widgets_page_file`).
-pub(super) fn page_file_inner(project: &Project, page: &Page, rules: bool) -> CodeFile {
+pub fn page_file_inner(project: &Project, page: &Page, rules: bool) -> CodeFile {
     let outer = super::action_code::FLOWS.with(|f| f.replace(Some(vec![])));
     let mut file = super::state_access::with_access(super::state_access::Access::Build, || page_file_written(project, page, rules)).0;
     let flows = super::action_code::FLOWS.with(|f| f.replace(outer)).unwrap_or_default();
@@ -94,7 +94,7 @@ fn action_outputs(lists: &[Vec<Action>]) -> std::collections::BTreeSet<String> {
 /// grid of the search's `movies`, Quiz - Finale's timer reading the answers' query, ElectroStock's barcode `scan`):
 /// a field of the page's or component's State, set where the flow gives it, as FlutterFlow keeps every output in the
 /// page's model (`_model.movies`). Before, the reads named a local of another flow and didn't compile.
-pub(super) fn promote_outputs(text: String, class: &str, outputs: &std::collections::BTreeSet<String>, flows: &[String], taken: &[String]) -> String {
+pub fn promote_outputs(text: String, class: &str, outputs: &std::collections::BTreeSet<String>, flows: &[String], taken: &[String]) -> String {
     let marker = format!("class _{class}State extends State<{class}> {{\n");
     if !text.contains(&marker) { return text; }
     let mut promoted = vec![];
@@ -405,7 +405,7 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
 
 /// Tests: the page's file without the widget code rules of lot 4i (no part taken out, no StatelessWidget), the
 /// widgets' code as `Gen` writes it.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub fn widgets_page_file(project: &Project, page: &Page) -> CodeFile {
     let mut file = page_file_inner(project, page, false);
     file.text = selected(project, drop_unused_values(file.text));
@@ -413,7 +413,7 @@ pub fn widgets_page_file(project: &Project, page: &Page) -> CodeFile {
 }
 
 /// Tests: `widgets_page_file` for a component.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub fn widgets_component_file(project: &Project, c: &Component) -> CodeFile {
     let mut file = component_file_inner(project, c, false);
     file.text = selected(project, drop_unused_values(file.text));
@@ -432,7 +432,7 @@ pub fn component_file(project: &Project, c: &Component) -> CodeFile {
     file
 }
 
-pub(super) fn component_file_inner(project: &Project, c: &Component, rules: bool) -> CodeFile {
+pub fn component_file_inner(project: &Project, c: &Component, rules: bool) -> CodeFile {
     let outer = super::action_code::FLOWS.with(|f| f.replace(Some(vec![])));
     let mut file = super::state_access::with_access(super::state_access::Access::Build, || component_file_written(project, c, rules)).0;
     let flows = super::action_code::FLOWS.with(|f| f.replace(outer)).unwrap_or_default();
@@ -543,14 +543,14 @@ fn struct_imports(project: &Project, text: String) -> String {
 
 /// A parameter's nullable type: `dynamic` already is (`dynamic?` was an unnecessary_question_mark warning, VocoStar's
 /// data-type parameter `output`).
-pub(crate) fn nullable(ty: &str) -> String {
+pub fn nullable(ty: &str) -> String {
     if ty == "dynamic" { ty.to_string() } else { format!("{ty}?") }
 }
 
 /// The results of a Simple Search or an Algolia search, which the page's lists read (`SIMPLE_SEARCH`,
 /// `ALGOLIA_SEARCH`): a field of its State the search sets (FlutterFlow keeps them in the page's model), not a local
 /// of the action's flow that the lists couldn't see.
-pub(crate) fn search_results(text: String, class: &str) -> String {
+pub fn search_results(text: String, class: &str) -> String {
     let header = format!("class _{class}State extends State<{class}> {{\n");
     let mut text = text;
     for name in ["searchResults", "algoliaResults"] {

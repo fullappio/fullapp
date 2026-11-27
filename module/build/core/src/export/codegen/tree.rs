@@ -35,40 +35,40 @@ pub fn uses_focus_border(root: &Node) -> bool {
     root.any(&|n| crate::editor::property::inspector::shows_focus_border(n))
 }
 
-pub(crate) struct Gen<'a> {
-    pub(crate) project: &'a Project,
-    pub(crate) out: String,
+pub struct Gen<'a> {
+    pub project: &'a Project,
+    pub out: String,
     /// In cells: a callback's body is written on a generator of its own (`callback_body`, from code that only reads
     /// this one), whose imports and use of the app state come back here.
-    pub(crate) uses_state: std::cell::Cell<bool>,
+    pub uses_state: std::cell::Cell<bool>,
     /// Imports the code written so far needs, declared where it is built (crate::core::dart::Call::imports).
-    pub(crate) imports: std::cell::RefCell<std::collections::BTreeSet<&'static str>>,
+    pub imports: std::cell::RefCell<std::collections::BTreeSet<&'static str>>,
     /// The names of the exported code, in the project's code style.
-    pub(crate) names: &'static Names,
+    pub names: &'static Names,
     /// The page whose file is being written (the form actions reach the fields of their page).
-    pub(crate) page: Option<u64>,
+    pub page: Option<u64>,
     /// The component whose file is being written (Execute Callback calls its Action parameters).
-    pub(crate) component: Option<u64>,
+    pub component: Option<u64>,
     /// Set while the app's action blocks are written (lib/actions/action_blocks.dart): no widget state there.
-    pub(crate) in_action_block: bool,
+    pub in_action_block: bool,
     /// The numbered outputs of the flow being written (crate::action::numbered_outputs), keyed by the call's address;
     /// None outside a flow.
-    pub(crate) output_names: Option<std::collections::HashMap<usize, String>>,
+    pub output_names: Option<std::collections::HashMap<usize, String>>,
     /// Set while a page's or component's file is written in the standard style: each widget's code starts with a
     /// mark, `/*@node <id>*/`, which crate::export::codegen::widget_rules reads (to cut a big build into named widgets) and
     /// takes out.
-    pub(crate) mark_nodes: bool,
+    pub mark_nodes: bool,
 }
 
 /// A scrollable's controller kept in the page state: its own ScrollController, disposed
 /// with the page (scrollableInitStateCode 0x496a74 / scrollableDisposeCode 0x496990; the
 /// page's PrimaryScrollController is only used when an app bar needs it, not modelled).
-pub(crate) fn scroll_controller(id: u64) -> String {
+pub fn scroll_controller(id: u64) -> String {
     format!("_scrollControllers['{id}'] ??= ScrollController()")
 }
 
 impl<'a> Gen<'a> {
-    pub(crate) fn new(project: &'a Project) -> Self {
+    pub fn new(project: &'a Project) -> Self {
         Gen {
             project,
             out: String::new(),
@@ -85,7 +85,7 @@ impl<'a> Gen<'a> {
 
     /// A generator of its own for a part of this one's code (a callback's body): the same page or component, action
     /// block and flow.
-    pub(crate) fn child(&self) -> Gen<'a> {
+    pub fn child(&self) -> Gen<'a> {
         Gen { page: self.page, component: self.component, in_action_block: self.in_action_block, output_names: self.output_names.clone(), mark_nodes: self.mark_nodes, ..Gen::new(self.project) }
     }
 
@@ -93,21 +93,21 @@ impl<'a> Gen<'a> {
     /// rebuilt by the values it selects (`context.select`, lot 4b), and the update says nothing
     /// more, so that a page with no state of its own can be a StatelessWidget; unless the page shows a Custom Widget,
     /// whose code may read the state itself (`AppState.instance`) and only shows the change when the page is rebuilt.
-    pub(crate) fn rebuilds_after_app_state(&self) -> bool {
+    pub fn rebuilds_after_app_state(&self) -> bool {
         // An action block has no widget to rebuild (its function takes only the context).
         !self.in_action_block && self.root().is_none_or(|root| root.any(&|n| n.kind == Kind::CustomWidget))
     }
 
     /// The root of the page or component whose code is being written.
-    pub(crate) fn root(&self) -> Option<&'a Node> {
+    pub fn root(&self) -> Option<&'a Node> {
         let project: &'a Project = self.project;
         self.page.and_then(|id| project.page(id)).map(|p| &p.root)
             .or_else(|| self.component.and_then(|id| project.component(id)).map(|c| &c.root))
     }
 
-    pub(crate) fn text(&self, value: &str) -> String { crate::localization::expression(self.project, value) }
+    pub fn text(&self, value: &str) -> String { crate::localization::expression(self.project, value) }
 
-    pub(crate) fn bound_text(&self, p: &WidgetProps, key: &str, value: &str) -> String {
+    pub fn bound_text(&self, p: &WidgetProps, key: &str, value: &str) -> String {
         // The value's type: the variable's when it is read as it is (an import may have typed the binding String for a
         // DateTime parameter, or left it unset), else the binding's.
         let known = p.bindings.get(key).and_then(|b| match b.operation.as_str() {
@@ -130,19 +130,19 @@ impl<'a> Gen<'a> {
         }
     }
 
-    pub(crate) fn bound_color(&self, p: &WidgetProps, key: &str, value: &ColorRef) -> String {
+    pub fn bound_color(&self, p: &WidgetProps, key: &str, value: &ColorRef) -> String {
         crate::core::bindings::dart_value(self.project, p, key).unwrap_or_else(|| color(value))
     }
 
-    pub(crate) fn number<T: std::fmt::Display>(&self, p: &WidgetProps, key: &str, value: T) -> crate::core::bindings::Number<T> {
+    pub fn number<T: std::fmt::Display>(&self, p: &WidgetProps, key: &str, value: T) -> crate::core::bindings::Number<T> {
         crate::core::bindings::number(self.project, p, key, value)
     }
 
-    pub(crate) fn integer<T: std::fmt::Display>(&self, p: &WidgetProps, key: &str, value: T) -> String {
+    pub fn integer<T: std::fmt::Display>(&self, p: &WidgetProps, key: &str, value: T) -> String {
         crate::core::bindings::dart_value(self.project, p, key).map(|v| format!("({v}).toInt()")).unwrap_or_else(|| value.to_string())
     }
 
-    pub(crate) fn dimension(&self, p: &WidgetProps, key: &str, mode: SizeMode, value: f32) -> Option<String> {
+    pub fn dimension(&self, p: &WidgetProps, key: &str, mode: SizeMode, value: f32) -> Option<String> {
         if p.bindings.contains_key(key) { Some(self.number(p, key, value).to_string()) }
         // The size pair's % mode (right panel): a share of the screen.
         else if mode == SizeMode::Fixed && p.spec.get(&format!("{key}_unit")).is_some_and(|u| u == "%") {
@@ -152,7 +152,7 @@ impl<'a> Gen<'a> {
     }
 
     /// Write a call built as a tree (crate::core::dart).
-    pub(crate) fn call(&mut self, c: &crate::core::dart::Call, ind: usize) {
+    pub fn call(&mut self, c: &crate::core::dart::Call, ind: usize) {
         self.imports.borrow_mut().extend(c.all_imports());
         let mut lines = vec![];
         c.lines(ind, &mut lines);
@@ -161,7 +161,7 @@ impl<'a> Gen<'a> {
         }
     }
 
-    pub(crate) fn line(&mut self, ind: usize, s: &str) {
+    pub fn line(&mut self, ind: usize, s: &str) {
         for _ in 0..ind {
             self.out.push_str("  ");
         }
@@ -169,7 +169,7 @@ impl<'a> Gen<'a> {
         self.out.push('\n');
     }
 
-    pub(crate) fn node(&mut self, n: &Node, ind: usize) {
+    pub fn node(&mut self, n: &Node, ind: usize) {
         self.node_inner(n, ind, true);
     }
 
@@ -221,7 +221,7 @@ impl<'a> Gen<'a> {
         (!conditions.is_empty()).then(|| conditions.join(" && "))
     }
 
-    pub(crate) fn collection_node(&mut self, n: &Node, ind: usize) {
+    pub fn collection_node(&mut self, n: &Node, ind: usize) {
         // Filter before divide(): hidden children must not leave empty spacing.
         if let Some(condition) = self.visibility_condition(n) {
             self.line(ind, &format!("if ({condition})"));
@@ -451,7 +451,7 @@ impl<'a> Gen<'a> {
 
     /// The body of a callback (`variable` set to the new value, kept in `_values`; the actions of `triggers`, On
     /// Toggled On / Off under their test), written at the margin on a generator of its own.
-    pub(crate) fn callback_body(&self, n:&Node, triggers:&[Trigger], variable:&str) -> String {
+    pub fn callback_body(&self, n:&Node, triggers:&[Trigger], variable:&str) -> String {
         let mut g=self.child();
         if !variable.is_empty() {g.line(0,&format!("safeSetState(() {{ _values['{}'] = {variable}; }});",n.id));}
         for flow in &n.flows {if triggers.contains(&flow.trigger) {
@@ -496,13 +496,13 @@ impl<'a> Gen<'a> {
 
     /// The children of `n` for a call written at `ind` (crate::core::dart::Child::Lines): `children: <Widget>[…],` or the
     /// generated list, at the arguments' level, separated by `sep` when given.
-    pub(crate) fn children_block(&mut self, n: &Node, ind: usize, sep: Option<String>) -> crate::core::dart::Block {
+    pub fn children_block(&mut self, n: &Node, ind: usize, sep: Option<String>) -> crate::core::dart::Block {
         self.block(ind + 1, |g, at| g.children_sep(n, at, sep))
     }
 
     /// The children of a Row or Column with Start / End Spacing, for a call written at `ind`: the list written out
     /// (never generated), then `].divide(sep)` and `ends` (`.addToStart(…)`, `.addToEnd(…)`).
-    pub(crate) fn children_block_ends(&mut self, n: &Node, ind: usize, sep: Option<String>, ends: &str) -> crate::core::dart::Block {
+    pub fn children_block_ends(&mut self, n: &Node, ind: usize, sep: Option<String>, ends: &str) -> crate::core::dart::Block {
         self.block(ind + 1, |g, at| {
             g.line(at, "children: <Widget>[");
             for c in &n.children { g.collection_node(c, at + 1); }
@@ -512,12 +512,12 @@ impl<'a> Gen<'a> {
 
     /// `child:` then the first child of `n`, for a call written at `ind` (crate::core::dart::Child::Lines); None without
     /// children.
-    pub(crate) fn child_block(&mut self, n: &Node, ind: usize) -> Option<crate::core::dart::Block> {
+    pub fn child_block(&mut self, n: &Node, ind: usize) -> Option<crate::core::dart::Block> {
         self.padded_child_block(n, ind, &[0.0; 4])
     }
 
     /// `child_block` with the child in a Padding when `padding` is set (a Card's padding is inside it).
-    pub(crate) fn padded_child_block(&mut self, n: &Node, ind: usize, padding: &[f32; 4]) -> Option<crate::core::dart::Block> {
+    pub fn padded_child_block(&mut self, n: &Node, ind: usize, padding: &[f32; 4]) -> Option<crate::core::dart::Block> {
         let c = n.children.first()?;
         Some(self.block(ind + 1, |g, at| {
             g.line(at, "child:");
@@ -534,14 +534,14 @@ impl<'a> Gen<'a> {
     /// The code `write` writes at level `ind`, taken out of the output as a block to print at that level. It is
     /// written where it will be printed (an action's body in a callback sits at the margin whatever the depth),
     /// and on this generator, so its imports reach `imports` and its use of the app state `uses_state`.
-    pub(crate) fn block(&mut self, ind: usize, write: impl FnOnce(&mut Self, usize)) -> crate::core::dart::Block {
+    pub fn block(&mut self, ind: usize, write: impl FnOnce(&mut Self, usize)) -> crate::core::dart::Block {
         let start = self.out.len();
         write(self, ind);
         let text = self.out.split_off(start);
         crate::core::dart::block(&text, ind)
     }
 
-    pub(crate) fn dynamic_items(&self, n: &Node) -> Option<(String, String)> {
+    pub fn dynamic_items(&self, n: &Node) -> Option<(String, String)> {
         let dynamic = n.inspector.dynamic.as_ref().filter(|d| crate::editor::property::inspector::dynamic_supported(n.kind) && crate::editor::property::inspector::dynamic_name_error(&d.variable).is_none())?;
         let source = dynamic.value.as_ref()?;
         n.children.first()?;
@@ -555,7 +555,7 @@ impl<'a> Gen<'a> {
         Some((list, camel(&dynamic.variable)))
     }
 
-    pub(crate) fn dynamic_list(&mut self, n: &Node, ind: usize, prefix: &str, sep: Option<String>) -> bool {
+    pub fn dynamic_list(&mut self, n: &Node, ind: usize, prefix: &str, sep: Option<String>) -> bool {
         let Some((list, variable)) = self.dynamic_items(n) else { return false };
         let template = &n.children[0];
         self.line(ind, &format!("{prefix}(() {{"));
@@ -574,7 +574,7 @@ impl<'a> Gen<'a> {
 
     /// A generated child's item (`final name = items12[nameIndex];`, written at `at`) that its template doesn't use was
     /// an unused_local_variable warning in the app: it gets an ignore comment, as an action's unread output does.
-    pub(crate) fn allow_unused_item(&mut self, at: usize, ind: usize, variable: &str) {
+    pub fn allow_unused_item(&mut self, at: usize, ind: usize, variable: &str) {
         let used = regex::Regex::new(&format!(r"(?:^|[^.\w$]){}\b", regex::escape(variable))).unwrap();
         let rest = self.out[at..].split_once('\n').map(|(_, rest)| rest).unwrap_or("");
         if !used.is_match(rest) {
@@ -595,7 +595,7 @@ impl<'a> Gen<'a> {
     }
 
     /// One child as a single expression: `[child][0]` keeps every generated widget ending in `,`.
-    pub(crate) fn one(&mut self, n: Option<&Node>, ind: usize, fallback: &str) {
+    pub fn one(&mut self, n: Option<&Node>, ind: usize, fallback: &str) {
         match n {
             Some(c) => {
                 self.line(ind, "[");
@@ -614,11 +614,11 @@ impl<'a> Gen<'a> {
     /// `child:` then the first child of `n` as one expression (`[child][0],`, or `const SizedBox(),` without one), for
     /// a call written at `ind` (crate::core::dart::Child::Lines): the single-child wrappers (AspectRatio, Blur, Transform,
     /// MouseRegion).
-    pub(crate) fn one_child_block(&mut self, n: &Node, ind: usize) -> crate::core::dart::Block {
+    pub fn one_child_block(&mut self, n: &Node, ind: usize) -> crate::core::dart::Block {
         self.block(ind + 1, |g, at| g.child_of(n, at))
     }
 
-    pub(crate) fn list(&mut self, kids: &[Node], ind: usize) {
+    pub fn list(&mut self, kids: &[Node], ind: usize) {
         self.line(ind, "[");
         for c in kids {
             self.collection_node(c, ind + 1);
@@ -629,7 +629,7 @@ impl<'a> Gen<'a> {
 
 /// The declarations of a gesture's values a flow reads (FlutterFlow's action inputs `ON_GESTURE_DETECTOR_LOCAL_POSITION_X`,
 /// `…_DELTA_Y`, read as `onGestureDetectorLocalPositionX`…), from the callback's `details`.
-pub(crate) fn gesture_inputs(callback: &str, body: &str) -> Vec<String> {
+pub fn gesture_inputs(callback: &str, body: &str) -> Vec<String> {
     let has_delta = matches!(callback, "onHorizontalDragUpdate" | "onVerticalDragUpdate" | "onPanUpdate");
     let has_position = callback != "onTapCancel";
     let mut out = vec![];

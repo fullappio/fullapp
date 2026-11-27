@@ -93,10 +93,10 @@ fn standard_theme(project: &Project, t: &mut String) {
 /// project's colours and styles by their names, read from the theme extensions. Added to the theme file by
 /// `standard::finish` only when some code uses it.
 /// The getters of `BuildContext` that read the project's colours and text styles (`context.appColors.primary`).
-pub(crate) const COLORS_GETTER: &str = "appColors";
-pub(crate) const STYLES_GETTER: &str = "appTextStyles";
+pub const COLORS_GETTER: &str = "appColors";
+pub const STYLES_GETTER: &str = "appTextStyles";
 
-pub(crate) fn standard_theme_by_name(project: &Project) -> String {
+pub fn standard_theme_by_name(project: &Project) -> String {
     let th = &project.theme;
     let n = &Names::STANDARD;
     let mut t = format!("/// The project's colours and text styles by their names in the editor (`{theme}Names.of(context).primaryText`),\n/// for code that keeps the theme in a variable or reads a style's font. The app's code reads `context.appColors`\n/// and `context.appTextStyles`.\nclass {theme}Names {{\n  {theme}Names.of(BuildContext context) : _context = context;\n  final BuildContext _context;\n\n", theme = n.theme);
@@ -121,7 +121,7 @@ pub(crate) fn standard_theme_by_name(project: &Project) -> String {
 
 /// Theme › Scrollbar as ScrollbarThemeData (None when nothing is set); a theme colour is written in
 /// the mode's own value.
-pub(super) fn scrollbar_theme(project: &Project, dark: bool) -> Option<String> {
+pub fn scrollbar_theme(project: &Project, dark: bool) -> Option<String> {
     let get = |k: &str| crate::core::project_setting::theme::scrollbar(k).get(project);
     let keys = ["thumb", "thickness", "radius", "min_thumb", "main_margin", "cross_margin", "always", "interactive"];
     if keys.iter().all(|k| get(k).is_empty() || get(k) == "false") { return None; }

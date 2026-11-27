@@ -74,7 +74,7 @@ fn new_chat_preview_props(p: &mut crate::core::model::WidgetProps) {
     *p.fill_mut() = ColorRef::theme("Secondary Background");
 }
 
-pub(crate) static CHAT_PROPS: [PropSpec; 2] = [
+pub static CHAT_PROPS: [PropSpec; 2] = [
     PropSpec { name: "hintText", label: "Input hint", ty: PropType::Text, optional: false, help: "the hint of the message input («chat»'s hintText)", binding: Some("hint"),
         fields: &["hint"], get: |p| json!(p.hint()), set: |p, v| { *p.hint_mut() = from("hintText", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "bubbleColor", label: "Bubble Color", ty: PropType::Color, optional: true, help: "the colour of the user's message bubbles and of the send button («chat»'s bubbleColor); null: none",
@@ -83,7 +83,7 @@ pub(crate) static CHAT_PROPS: [PropSpec; 2] = [
 
 pub const DEFAULT_TIME: &str = "12:30";
 
-pub(crate) static PREVIEW_PROPS: [PropSpec; 4] = [
+pub static PREVIEW_PROPS: [PropSpec; 4] = [
     PropSpec { name: "title", label: "Name", ty: PropType::Text, optional: false, help: "the name of the chat (ListTile's title); its first letter is the CircleAvatar's", binding: Some("text"),
         fields: &["text"], get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("title", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "subtitle", label: "Last message", ty: PropType::Text, optional: false, help: "the last message (ListTile's subtitle)", binding: Some("label"),
@@ -112,7 +112,7 @@ fn bound_type(project: &Project, b: &crate::core::bindings::Binding) -> Option<V
     b.ty.or_else(|| crate::core::bindings::declared(project, b).map(|v| v.ty))
 }
 
-pub(crate) fn date_time(project: &Project, b: &crate::core::bindings::Binding) -> bool {
+pub fn date_time(project: &Project, b: &crate::core::bindings::Binding) -> bool {
     bound_type(project, b) == Some(VarType::DateTime) && !b.args.contains_key("format")
 }
 
@@ -164,7 +164,7 @@ pub fn time_label(value: &str, now: i64) -> String {
     format!("{} {day}", MONTHS[month as usize - 1])
 }
 
-pub(crate) fn parse_date_time(s: &str) -> Option<i64> {
+pub fn parse_date_time(s: &str) -> Option<i64> {
     let s = s.trim();
     let num = |a: usize, b: usize| s.get(a..b).filter(|t| t.bytes().all(|c| c.is_ascii_digit())).and_then(|t| t.parse::<i64>().ok());
     if s.get(4..5) != Some("-") || s.get(7..8) != Some("-") {

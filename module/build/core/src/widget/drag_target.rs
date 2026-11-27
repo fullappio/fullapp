@@ -47,7 +47,7 @@ static PROPS: [PropSpec; 2] = [
         binding: Some("radius"), fields: &["radius"], get: |p| json!(p.radius()), set: |p, v| { *p.radius_mut() = from("borderRadius", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
-pub(crate) static ROWS: &[R] = &[r("Type", "type", F::Choice(&["String"], "String"))];
+pub static ROWS: &[R] = &[r("Type", "type", F::Choice(&["String"], "String"))];
 
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;

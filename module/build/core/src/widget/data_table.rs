@@ -350,7 +350,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         .arg_if(t.selectable, "checkboxSelectedBorderColor", || optional(&t.checkbox_selected_border))
 }
 
-pub(crate) fn column(g: &mut Gen, header: &Node, ind: usize, prefix: &str) -> Call {
+pub fn column(g: &mut Gen, header: &Node, ind: usize, prefix: &str) -> Call {
     let label = g.block(ind + 2, |g, at| {
         g.line(at, "child:");
         match header.children.first() {
@@ -376,25 +376,25 @@ pub fn data_table_code(g: &Gen, n: &Node) -> Call {
         .arg("rows", format!("List.generate({}, (i) => DataRow(cells: List.generate({}, (j) => DataCell(Text(j == 0 ? 'Row ${{i + 1}}' : 'Value $j')))))", g.integer(p, "columns", p.columns().max(1)), p.options().len()))
 }
 
-pub(crate) type Side = Option<(f64, u32)>;
+pub type Side = Option<(f64, u32)>;
 
 #[derive(Clone, Copy, Default)]
-pub(crate) struct TableBorder {
-    pub(crate) top: Side,
-    pub(crate) right: Side,
-    pub(crate) bottom: Side,
-    pub(crate) left: Side,
-    pub(crate) horizontal_inside: Side,
-    pub(crate) vertical_inside: Side,
+pub struct TableBorder {
+    pub top: Side,
+    pub right: Side,
+    pub bottom: Side,
+    pub left: Side,
+    pub horizontal_inside: Side,
+    pub vertical_inside: Side,
 }
 
-pub(crate) const OUTLINE_VARIANT: u32 = 0xFFCA_C4D0;
+pub const OUTLINE_VARIANT: u32 = 0xFFCA_C4D0;
 
-pub(crate) const M3_PRIMARY: u32 = 0xFF67_50A4;
+pub const M3_PRIMARY: u32 = 0xFF67_50A4;
 
-pub(crate) const M3_ON_PRIMARY: u32 = 0xFFFF_FFFF;
+pub const M3_ON_PRIMARY: u32 = 0xFFFF_FFFF;
 
-pub(crate) fn fast_out_slow_in(t: f64) -> f64 {
+pub fn fast_out_slow_in(t: f64) -> f64 {
     let bezier = |a: f64, b: f64, m: f64| 3.0 * a * (1.0 - m) * (1.0 - m) * m + 3.0 * b * (1.0 - m) * m * m + m * m * m;
     let (mut lo, mut hi) = (0.0, 1.0);
     loop {
@@ -408,20 +408,20 @@ pub(crate) fn fast_out_slow_in(t: f64) -> f64 {
 }
 
 #[derive(Clone, Copy, Default)]
-pub(crate) struct CheckboxColors {
-    pub(crate) selected_fill: Option<u32>,
-    pub(crate) unselected_fill: Option<u32>,
-    pub(crate) selected_border: u32,
-    pub(crate) unselected_border: u32,
-    pub(crate) check: Option<u32>,
+pub struct CheckboxColors {
+    pub selected_fill: Option<u32>,
+    pub unselected_fill: Option<u32>,
+    pub selected_border: u32,
+    pub unselected_border: u32,
+    pub check: Option<u32>,
 }
 
-pub(crate) struct Table2Widths {
-    pub(crate) out: std::rc::Rc<std::cell::RefCell<Vec<f64>>>,
-    pub(crate) fixed: Vec<Option<f64>>,
-    pub(crate) checkbox: f64,
-    pub(crate) margin: f64,
-    pub(crate) min_width: Option<f64>,
+pub struct Table2Widths {
+    pub out: std::rc::Rc<std::cell::RefCell<Vec<f64>>>,
+    pub fixed: Vec<Option<f64>>,
+    pub checkbox: f64,
+    pub margin: f64,
+    pub min_width: Option<f64>,
 }
 
 pub fn default_table_header(index: usize) -> Node {

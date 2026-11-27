@@ -166,7 +166,7 @@ mod tests {
     use sha2::{Digest, Sha256};
 
     fn fixtures() -> PathBuf {
-        crate::repo::root().join("module/build/src/marketplace/import/fixture")
+        crate::repo::root().join("module/build/core/src/marketplace/import/fixture")
     }
 
     /// Templates of every kind the marketplace holds (an old page and its NavBar, a library of code alone, an app

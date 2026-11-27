@@ -628,7 +628,7 @@ impl Names {
 /// « Feedback », « Category », « BackButton » in the marketplace's templates) made `main.dart` ambiguous.
 fn flutter_class(class: &str) -> bool {
     static NAMES: std::sync::OnceLock<std::collections::HashSet<&'static str>> = std::sync::OnceLock::new();
-    NAMES.get_or_init(|| include_str!("../../../../../asset/flutter-class-names.txt").lines().map(str::trim).filter(|l| !l.is_empty()).collect()).contains(class)
+    NAMES.get_or_init(|| include_str!("../../../../../../asset/flutter-class-names.txt").lines().map(str::trim).filter(|l| !l.is_empty()).collect()).contains(class)
 }
 
 /// Classes a page or component of the exported code can't be named after (`Names::suffix`): Flutter's widgets and
@@ -751,12 +751,13 @@ mod tests {
         }
         let mut out = vec![];
         walk(&crate::repo::root().join("module/build/src"), &mut out);
+        walk(&crate::repo::root().join("module/build/core/src"), &mut out);
         out.sort();
         out
     }
 
     fn relative(path: &Path) -> String {
-        path.strip_prefix(crate::repo::root()).unwrap().to_string_lossy().replace('\\', "/")
+        path.strip_prefix(crate::repo::root()).unwrap().to_string_lossy().replace('\\', "/").replacen("module/build/core/src/", "module/build/src/", 1)
     }
 
     /// The text of a Rust file's string literals outside comments, tests and `include_str!`/`include_bytes!`, each

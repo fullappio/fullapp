@@ -45,7 +45,7 @@ fn new_props(p: &mut crate::core::model::WidgetProps) {
     *p.radius_mut() = 12.0;
 }
 
-pub(crate) static ROWS: &[R] = &[
+pub static ROWS: &[R] = &[
     head("Audio Options"),
     r("Title", "title", F::Text("Title")),
     r("Audio Type", "source", F::Choice(SOURCE, "Network")),

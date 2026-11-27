@@ -129,7 +129,7 @@ pub const ADVANCED: [super::Field; 5] = [
     super::Field::new("physics", "Scroll Physics", VarType::String, "Default", &["Default", "ClampingScrollPhysics", "BouncingScrollPhysics", "NeverScrollableScrollPhysics", "AlwaysScrollableScrollPhysics"], "constructor"),
 ];
 
-pub(crate) const PHYSICS: [(&str, &str); 5] = [("Default", "Default"), ("ClampingScrollPhysics", "Clamping"), ("BouncingScrollPhysics", "Bouncing"), ("NeverScrollableScrollPhysics", "Never Scrollable"), ("AlwaysScrollableScrollPhysics", "Always Scrollable")];
+pub const PHYSICS: [(&str, &str); 5] = [("Default", "Default"), ("ClampingScrollPhysics", "Clamping"), ("BouncingScrollPhysics", "Bouncing"), ("NeverScrollableScrollPhysics", "Never Scrollable"), ("AlwaysScrollableScrollPhysics", "Always Scrollable")];
 
 pub fn written_default(key: &str) -> Option<&'static str> {
     match key {
@@ -159,7 +159,7 @@ pub fn palette_defaults(node: &mut Node) {
     crate::widget::field::write(&mut node.props, "primary", crate::core::bindings::Input::literal(VarType::Boolean, "true"));
 }
 
-pub(crate) fn component_name(components: &[(u64, String)], id: u64) -> String {
+pub fn component_name(components: &[(u64, String)], id: u64) -> String {
     components.iter().find(|(cid, _)| *cid == id).map(|(_, name)| name.clone()).unwrap_or_default()
 }
 
@@ -273,7 +273,7 @@ fn empty_list_widget_code(g: &mut Gen, n: &Node) -> Option<(String, String)> {
     Some((list, empty_widget(g, n)?))
 }
 
-pub(super) fn empty_widget(g: &mut Gen, n: &Node) -> Option<String> {
+pub fn empty_widget(g: &mut Gen, n: &Node) -> Option<String> {
     let lv = n.props.list_view();
     if !lv.show_empty { return None; }
     let mut widget = if lv.empty_kind == "Image" {
@@ -325,7 +325,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     }
 }
 
-pub(crate) fn build(g: &mut Gen, n: &Node, ind: usize, body: &Body) -> Call {
+pub fn build(g: &mut Gen, n: &Node, ind: usize, body: &Body) -> Call {
     match body {
         Body::Plain => plain_list(g, n, ind),
         Body::Reorderable(list, item) => reorderable_list(g, n, ind, list, item),

@@ -163,7 +163,7 @@ pub fn permissions(p: &Project) -> Vec<Permission> {
     all
 }
 
-pub(crate) fn xml(s: &str) -> String {
+pub fn xml(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")

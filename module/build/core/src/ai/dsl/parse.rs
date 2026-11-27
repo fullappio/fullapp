@@ -399,7 +399,7 @@ pub enum StmtKind {
 /// The app state variable a Dart expression reads, as the format writes it in a text (`{{name}}`):
 /// `context.watch<AppState>().name`, `context.read<AppState>().name`, `Provider.of<AppState>(context).name`,
 /// `AppState.instance.name`, `AppState().name`, and the same with the other code style's class.
-pub(crate) fn app_state_read(text: &str) -> Option<String> {
+pub fn app_state_read(text: &str) -> Option<String> {
     let t: String = text.chars().filter(|c| !c.is_whitespace()).collect();
     // Either code style's app state class (crate::export::codegen::Names), as any of the usual reads writes it.
     let mut classes = vec![crate::export::codegen::Names::STANDARD.app_state, crate::export::codegen::Names::FLUTTERFLOW.app_state];
@@ -1045,7 +1045,7 @@ impl Parser {
 }
 
 /// One value of the text alone (the writer checks how a callback it writes reads back: `flutter::show`).
-pub(crate) fn parse_value(text: &str) -> Option<Expr> {
+pub fn parse_value(text: &str) -> Option<Expr> {
     let mut p = Parser::new(text).ok()?;
     let e = p.value().ok()?;
     (p.errors.is_empty() && *p.tok() == Tok::Eof).then_some(e)

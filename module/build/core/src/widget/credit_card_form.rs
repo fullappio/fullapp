@@ -38,7 +38,7 @@ fn new_props(p: &mut crate::core::model::WidgetProps) {
     *p.gradient_to_mut() = ColorRef::theme("Tertiary");
 }
 
-pub(crate) static ROWS: &[R] = &[
+pub static ROWS: &[R] = &[
     r("Obscure Card Number", "obscure_number", F::Switch(true)),
     r("Obscure CVV", "obscure_cvv", F::Switch(false)),
     r("Line Spacing", "spacing", F::Num(12.0)),

@@ -31,7 +31,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 
 const TYPES: &[(&str, &str)] = &[("String", "string"), ("Integer", "int"), ("Double", "double"), ("Boolean", "bool")];
 
-pub(crate) static ROWS: &[R] = &[
+pub static ROWS: &[R] = &[
     r("Type", "type", F::Choice(&["String", "Integer", "Double", "Boolean"], "String")),
     r("Value", "value", F::Text("")),
     r("Enable", "child_when_dragging", F::Switch(false)),

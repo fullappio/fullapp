@@ -79,7 +79,7 @@ fn new_circle_image_props(p: &mut crate::core::model::WidgetProps) {
 
 const FITS: &[&str] = &["fill", "contain", "cover", "fitWidth", "fitHeight", "none", "scaleDown"];
 
-pub(crate) const FIT_VALUES: [ImageFit; 7] = [ImageFit::Fill, ImageFit::Contain, ImageFit::Cover, ImageFit::FitWidth, ImageFit::FitHeight, ImageFit::None, ImageFit::ScaleDown];
+pub const FIT_VALUES: [ImageFit; 7] = [ImageFit::Fill, ImageFit::Contain, ImageFit::Cover, ImageFit::FitWidth, ImageFit::FitHeight, ImageFit::None, ImageFit::ScaleDown];
 
 const ALIGNMENTS: &[&str] = &["topLeft", "topCenter", "topRight", "centerLeft", "center", "centerRight", "bottomLeft", "bottomCenter", "bottomRight"];
 
@@ -233,12 +233,12 @@ pub fn cache_fade(p: &WidgetProps) -> f32 { p.spec.get("cache_fade").and_then(|v
 
 pub fn dark_picture(p: &WidgetProps) -> Option<&str> { dark_path(p) }
 
-pub(crate) fn image_alignment_value(p: &WidgetProps) -> Option<(f32, f32)> {
+pub fn image_alignment_value(p: &WidgetProps) -> Option<(f32, f32)> {
     p.spec.get("image_align").and_then(|v| v.split_once(',')).and_then(|(x, y)| Some((x.trim().parse().ok()?, y.trim().parse().ok()?)))
         .or_else(|| { let a = p.form().image_align; (a.x != 0 || a.y != 0).then_some((a.x as f32, a.y as f32)) })
 }
 
-pub(crate) fn set_image_alignment(p: &mut WidgetProps, value: Option<(f32, f32)>) {
+pub fn set_image_alignment(p: &mut WidgetProps, value: Option<(f32, f32)>) {
     match value {
         Some((x, y)) => {
             p.spec.insert("image_align".into(), format!("{x},{y}"));
@@ -424,7 +424,7 @@ fn cached_network(g: &Gen, image: Call, url: &str, fade: f32) -> Call {
     c
 }
 
-pub(crate) fn error_image(g: &Gen, p: &WidgetProps, image: Call, cached_widget: bool) -> Call {
+pub fn error_image(g: &Gen, p: &WidgetProps, image: Call, cached_widget: bool) -> Call {
     let arg = if cached_widget { "errorWidget" } else { "errorBuilder" };
     let builder = match error_image_path(g.project) {
         Some(path) => {
@@ -445,7 +445,7 @@ pub(crate) fn error_image(g: &Gen, p: &WidgetProps, image: Call, cached_widget: 
     }
 }
 
-pub(crate) fn expandable(g: &Gen, p: &WidgetProps, c: Call) -> Call {
+pub fn expandable(g: &Gen, p: &WidgetProps, c: Call) -> Call {
     if !p.form().expandable {
         return c;
     }

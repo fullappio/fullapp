@@ -38,7 +38,7 @@ fn new_props(p: &mut crate::core::model::WidgetProps) {
 
 const ORIGINS: &[&str] = &["Center", "Top Left", "Top Center", "Top Right", "Center Left", "Center Right", "Bottom Left", "Bottom Center", "Bottom Right"];
 
-pub(crate) static ROWS: &[R] = &[
+pub static ROWS: &[R] = &[
     r("Transform Type", "type", F::Choice(&["Scale", "Skew", "Rotate", "Translate"], "Rotate")),
     r("Rotate (degree)", "rotate", F::Num(0.0)).when("type=Rotate"),
     r("Scale", "scale", F::Num(1.0)).when("type=Scale"),
@@ -50,7 +50,7 @@ pub(crate) static ROWS: &[R] = &[
     r("Duration (ms)", "duration", F::Num(300.0)),
 ];
 
-pub(crate) const CURVE_NAMES: &[&str] = &["Linear", "Ease", "Ease In", "Ease Out", "Ease In Out", "Fast Out Slow In", "Bounce In", "Bounce Out", "Elastic In", "Elastic Out"];
+pub const CURVE_NAMES: &[&str] = &["Linear", "Ease", "Ease In", "Ease Out", "Ease In Out", "Fast Out Slow In", "Bounce In", "Bounce Out", "Elastic In", "Elastic Out"];
 
 const TYPES: &[(&str, &str)] = &[("Scale", "scale"), ("Skew", "skew"), ("Rotate", "rotate"), ("Translate", "translate")];
 
@@ -72,11 +72,11 @@ static PROPS: [PropSpec; 7] = [
         "animate changes of a rotation or a scale (AnimatedRotation / AnimatedScale, 300 ms); null: false"),
 ];
 
-pub(crate) fn kind_of(p: &crate::core::model::WidgetProps) -> String {
+pub fn kind_of(p: &crate::core::model::WidgetProps) -> String {
     if !p.spec.contains_key("type") && p.value() != 1.0 && p.value() != 0.0 { "Scale".to_string() } else { crate::editor::property::widget_specs::text(p, Kind::Transform, "type") }
 }
 
-pub(crate) fn origin_alignment(p: &crate::core::model::WidgetProps) -> Option<(f32, f32)> {
+pub fn origin_alignment(p: &crate::core::model::WidgetProps) -> Option<(f32, f32)> {
     let read = |key: &str| p.spec.get(key).and_then(|v| v.trim().parse::<f32>().ok());
     if let (Some(x), Some(y)) = (read("origin_x"), read("origin_y")) { return Some((x, y)); }
     let name = ALIGNMENTS.iter().find(|(label, _)| *label == crate::editor::property::widget_specs::text(p, Kind::Transform, "origin")).map_or("center", |(_, name)| *name);

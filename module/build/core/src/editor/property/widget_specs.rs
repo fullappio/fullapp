@@ -71,25 +71,25 @@ pub struct R {
     pub when: &'static str,
 }
 
-pub(crate) const fn r(label: &'static str, key: &'static str, f: F) -> R { R { label, key, f, half: false, cols: 1, when: "" } }
-pub(crate) const fn h(label: &'static str, key: &'static str, f: F) -> R { R { label, key, f, half: true, cols: 2, when: "" } }
-pub(crate) const fn head(label: &'static str) -> R { R { label, key: "", f: F::Head, half: false, cols: 1, when: "" } }
+pub const fn r(label: &'static str, key: &'static str, f: F) -> R { R { label, key, f, half: false, cols: 1, when: "" } }
+pub const fn h(label: &'static str, key: &'static str, f: F) -> R { R { label, key, f, half: true, cols: 2, when: "" } }
+pub const fn head(label: &'static str) -> R { R { label, key: "", f: F::Head, half: false, cols: 1, when: "" } }
 /// A head whose title carries ⚙ for `key` ("Icon ⚙").
-pub(crate) const fn head_var(label: &'static str, key: &'static str) -> R { R { label, key, f: F::Head, half: false, cols: 1, when: "" } }
+pub const fn head_var(label: &'static str, key: &'static str) -> R { R { label, key, f: F::Head, half: false, cols: 1, when: "" } }
 impl R {
-    pub(crate) const fn when(self, when: &'static str) -> R { R { when, ..self } }
+    pub const fn when(self, when: &'static str) -> R { R { when, ..self } }
 }
 
 /// Lucide glyphs of the six main-axis alignments (lucide_icons_flutter codepoints.json).
 pub const MAIN6: &[(char, &str)] = &[('\u{e274}', "Start"), ('\u{e272}', "Center"), ('\u{e273}', "End"),
     ('\u{e03c}', "Space Evenly"), ('\u{e275}', "Space Around"), ('\u{e276}', "Space Between")];
-pub(crate) const CURVES: &[&str] = &["Unset", "Linear", "Ease", "Ease In", "Ease Out", "Ease In Out", "Fast Out Slow In", "Bounce In", "Bounce Out", "Elastic In", "Elastic Out"];
+pub const CURVES: &[&str] = &["Unset", "Linear", "Ease", "Ease In", "Ease Out", "Ease In Out", "Fast Out Slow In", "Bounce In", "Bounce Out", "Elastic In", "Elastic Out"];
 /// Box Fit in the original's order and icons (lucide_icons_flutter codepoints.json: move e121,
 /// square e167, scan e257, move-horizontal e1c6, move-vertical e1c7, x e1b2, shrink e220), as
 /// the Image panel (right/strips/riveanimation zoomed: four-way arrows, four inward arrows).
 pub const FIT_ICONS: &[(char, &str)] = &[('\u{e121}', "Fill"), ('\u{e167}', "Contain"), ('\u{e257}', "Cover"), ('\u{e1c6}', "Fit Width"),
     ('\u{e1c7}', "Fit Height"), ('\u{e1b2}', "None"), ('\u{e220}', "Scale Down")];
-pub(crate) const SOURCE: &[&str] = &["Network", "Asset"];
+pub const SOURCE: &[&str] = &["Network", "Asset"];
 
 /// The rows of a widget kind (empty for widgets drawn by their own code): the registry's (`WidgetSpec::rows`).
 pub fn rows(kind: Kind) -> &'static [R] {

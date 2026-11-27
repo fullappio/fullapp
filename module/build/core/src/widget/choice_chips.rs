@@ -49,7 +49,7 @@ fn new_props(p: &mut crate::core::model::WidgetProps) {
     c.unselected.padding = [0.0; 4];
 }
 
-pub(crate) const ALIGNMENTS: &[(&str, &str)] = &[("Start", "start"), ("Center", "center"), ("End", "end"), ("Space Between", "spaceBetween"), ("Space Around", "spaceAround"), ("Space Evenly", "spaceEvenly")];
+pub const ALIGNMENTS: &[(&str, &str)] = &[("Start", "start"), ("Center", "center"), ("End", "end"), ("Space Between", "spaceBetween"), ("Space Around", "spaceAround"), ("Space Evenly", "spaceEvenly")];
 
 const CHIP_KEYS: [&str; 9] = ["backgroundColor", "iconColor", "iconSize", "elevation", "borderColor", "borderWidth", "borderRadius", "labelPadding", "textStyle"];
 
@@ -110,7 +110,7 @@ fn set_chip(l: &mut ChipLook, name: &str, v: Value) -> Result<(), String> {
     Ok(())
 }
 
-pub(crate) fn chip_keys(selected: bool) -> [&'static str; 6] {
+pub fn chip_keys(selected: bool) -> [&'static str; 6] {
     if selected { ["fill", "chip_icon", "chip_icon_size", "chip_elevation", "chip_border", "chip_border_width"] }
     else { ["chip_unselected", "chip_unsel_icon", "chip_unsel_icon_size", "chip_unsel_elevation", "chip_unsel_border", "chip_unsel_border_width"] }
 }

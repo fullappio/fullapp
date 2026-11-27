@@ -44,7 +44,7 @@ fn new_props(p: &mut crate::core::model::WidgetProps) {
     *p.color_mut() = ColorRef::theme("Primary Text");
 }
 
-pub(crate) static ROWS: &[R] = &[
+pub static ROWS: &[R] = &[
     head("DropDown Multi Select"),
     r("Allow Multi Select", "multi", F::Switch(false)),
     head("DropDown Search"),
@@ -128,11 +128,11 @@ static PROPS: [PropSpec; 40] = [
 
 const THEME_STYLE_PROP: PropSpec = PropSpec { help: "a theme text style; empty for Body Medium", ..THEME_STYLE };
 
-pub(crate) fn labels_on(p: &crate::core::model::WidgetProps) -> bool { p.spec.get("option_labels").is_some_and(|v| v == "true") }
+pub fn labels_on(p: &crate::core::model::WidgetProps) -> bool { p.spec.get("option_labels").is_some_and(|v| v == "true") }
 
-pub(crate) const DATA_TYPES: [&str; 3] = ["String", "Integer", "Double"];
+pub const DATA_TYPES: [&str; 3] = ["String", "Integer", "Double"];
 
-pub(crate) fn writes_label(p: &crate::core::model::WidgetProps) -> bool {
+pub fn writes_label(p: &crate::core::model::WidgetProps) -> bool {
     use crate::editor::property::widget_specs as ws;
     !ws::on(p, Kind::DropDown, "fix_position")
         && (!ws::text(p, Kind::DropDown, "label_text").trim().is_empty() || p.bindings.keys().any(|k| k == "label_text" || k.starts_with("label.")))
@@ -145,7 +145,7 @@ fn label_style_code(g: &Gen, p: &crate::core::model::WidgetProps) -> String {
     g.text_style_code(&s, &style)
 }
 
-pub(crate) const DD_KEYS: crate::editor::property::widget_specs::StyleKeys = crate::editor::property::widget_specs::StyleKeys { size: "font_size", color: "text_color", line_height: "line_height", letter_spacing: "letter_spacing" };
+pub const DD_KEYS: crate::editor::property::widget_specs::StyleKeys = crate::editor::property::widget_specs::StyleKeys { size: "font_size", color: "text_color", line_height: "line_height", letter_spacing: "letter_spacing" };
 
 pub fn palette_defaults(n: &mut Node) {
     let p = &mut n.props;
