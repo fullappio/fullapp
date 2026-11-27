@@ -274,6 +274,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let background = g.spec_color(p, k, "background");
     if p.bindings.contains_key("error_w") { theme.push_str(&format!(", errorBorderWidth: {}", g.number(p, "error_w", 0.0))); }
     else if let Some(w) = ws::opt(p, k, "error_w") { theme.push_str(&format!(", errorBorderWidth: {w:.1}")); }
+    let validator = crate::form_validation::rule_of(g.project, n.id).and_then(|r| crate::form_validation::validator_code(&r));
     let mut call = Call::new("PinCodeTextField");
     if n.flows.iter().any(|f| f.trigger == Trigger::OnCompleted) {
         let body = g.callback_body(n, &[Trigger::OnCompleted], "value");
@@ -313,6 +314,8 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("errorTextSpace", format!("{:.1}", g.number(p, "error_h", ws::num(p, k, "error_h"))))
         .arg_if(background.is_some(), "backgroundColor", || background.clone().unwrap_or_default())
         .arg("pinTheme", format!("PinTheme({theme})"))
+        // The Form's rule for it (crate::form_validation): its validator.
+        .arg_if(validator.is_some(), "validator", || validator.clone().unwrap_or_default())
         .arg_callback("onChanged", head, body)
 }
 

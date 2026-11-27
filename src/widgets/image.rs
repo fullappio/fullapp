@@ -95,6 +95,8 @@ pub fn uses_cached_images(project: &Project) -> bool {
             || crate::widgets::video_player::media_cached(n)
             // A Static Map with Cached on (crate::widgets::static_map).
             || (n.kind == Kind::StaticMap && crate::widget_specs::on(&n.props, n.kind, "cached"))
+            // A Container's Cached network background (crate::widgets::container::background_code).
+            || (n.kind == Kind::Container && crate::widgets::container::background_cached(&n.props))
             || n.children.iter().any(walk)
     }
     project.roots().into_iter().any(walk)
@@ -245,7 +247,10 @@ fn image_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     radius(ui, ctx, &mut f);
     let kind = image_type(ui, ctx, &mut f, None);
     if kind == 0 { cached_rows(ui, ctx, &mut f, false); }
-    if kind == 1 { switch_row(ui, ctx, &mut f, "Set Dark Mode", None, "dark_mode"); }
+    if kind == 1 {
+        switch_row(ui, ctx, &mut f, "Set Dark Mode", None, "dark_mode");
+        dark_rows(ui, ctx, &mut f);
+    }
     // Image Format, 8 over what follows.
     let cap = f.line();
     fr::label(ui, f.x, cap, "Image Format", fr::MUTED);
@@ -511,6 +516,28 @@ fn asset_rows(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut super::ff_rows::Form) {
     }
 }
 
+/// Set Dark Mode's picture (FlutterFlow's `darkModePath`): « Dark Mode Image », one of the project's images (None:
+/// the same picture in the dark), shown while the app is dark.
+fn dark_rows(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut super::ff_rows::Form) {
+    use super::ff_rows::{self as fr};
+    if !ctx.props.spec.get("dark_mode").is_some_and(|v| v == "true") { return; }
+    let id = ctx.id;
+    let cap = f.line();
+    fr::label(ui, f.x, cap, "Dark Mode Image", fr::MUTED);
+    let current = ctx.props.spec.get("dark_path").cloned().unwrap_or_default();
+    let mut choices: Vec<String> = ctx.assets.to_vec();
+    if !current.is_empty() && !choices.contains(&current) { choices.push(current.clone()); }
+    let names: Vec<String> = std::iter::once("None".to_string()).chain(choices.iter().map(|a| crate::media::name(a))).collect();
+    let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+    let at = choices.iter().position(|a| *a == current).map_or(0, |i| i + 1);
+    if let Some(i) = fr::dropdown(ui, Id::new(("img-dark", id)), f.full(cap + 19.0), &refs, at) {
+        if i == 0 { ctx.props.spec.remove("dark_path"); } else { ctx.props.spec.insert("dark_path".into(), choices[i - 1].clone()); }
+    }
+}
+
+/// The picture Set Dark Mode shows in the dark (`dark_path`, with Set Dark Mode on): `dark_path`'s.
+pub fn dark_picture(p: &WidgetProps) -> Option<&str> { dark_path(p) }
+
 /// Uploaded File: the bytes of an uploaded file, only from a variable (« UNSET » in red until then, the pencil to set
 /// it).
 fn uploaded_rows(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut super::ff_rows::Form) {
@@ -541,7 +568,7 @@ fn image_alignment_value(p: &WidgetProps) -> Option<(f32, f32)> {
         .or_else(|| { let a = p.form().image_align; (a.x != 0 || a.y != 0).then_some((a.x as f32, a.y as f32)) })
 }
 
-fn set_image_alignment(p: &mut WidgetProps, value: Option<(f32, f32)>) {
+pub(crate) fn set_image_alignment(p: &mut WidgetProps, value: Option<(f32, f32)>) {
     match value {
         Some((x, y)) => {
             p.spec.insert("image_align".into(), format!("{x},{y}"));
@@ -894,6 +921,11 @@ fn picture_source(cx: &crate::layout::BuildCx, p: &WidgetProps) -> (Option<Strin
     // (A resolved image has lost its bindings: `IMAGE_FROM_VARIABLE` says its path came from one, empty when the app runs.)
     if shown.trim().is_empty() && p.image_path().trim().is_empty() && !p.bindings.contains_key("image_path") && !p.spec.contains_key(crate::layout::build::IMAGE_FROM_VARIABLE) {
         shown = sample_photo(p);
+    }
+    // Set Dark Mode: its picture while the canvas (or the preview) is dark.
+    if cx.dark {
+        // A network picture's dark one is an address too, an asset's a file (`with_dark`).
+        if let Some(dark) = dark_picture(p).filter(|d| crate::media::is_remote(d) == crate::media::is_remote(shown.trim())) { shown = dark.to_string(); }
     }
     let source = cx.rt.resolve(&shown).trim().to_string();
     if source.is_empty() || label(&source) {

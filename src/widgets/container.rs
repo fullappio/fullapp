@@ -257,6 +257,19 @@ fn gradient_with(p: &WidgetProps, color: &dyn Fn(usize, &ColorRef) -> String) ->
     }
 }
 
+/// The background image's Set Dark Mode picture (spec "bg_dark": an asset), when it has one.
+pub fn background_dark(p: &WidgetProps) -> Option<&str> {
+    p.spec.get("bg_dark").map(|d| d.trim()).filter(|d| !d.is_empty() && !crate::media::is_remote(d))
+}
+
+/// Whether the background is a network picture kept in the cache (CachedNetworkImageProvider: the export then depends
+/// on cached_network_image, crate::widgets::image::uses_cached_images).
+pub fn background_cached(p: &WidgetProps) -> bool {
+    let x = p.container();
+    !x.background_image.is_empty() && !p.spec.get("bg_type").is_some_and(|t| t == "asset") && x.background_image.contains("://")
+        && p.spec.get("bg_cached").is_some_and(|v| v == "true")
+}
+
 /// The background image's provider: a network picture (cached or not) or an asset.
 fn background_code(p: &WidgetProps) -> Option<String> {
     let x = p.container();
@@ -435,7 +448,9 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
             });
             layers.push(compose::positioned(&mut cx.tree, Positioned::FILL, under));
         }
-        let image = crate::layout::reserved::image(cx, &x.background_image, None, None, fit, corner);
+        // Set Dark Mode's picture while the canvas (or the preview) is dark.
+        let shown = background_dark(p).filter(|_| cx.dark).map(str::to_string).unwrap_or_else(|| x.background_image.clone());
+        let image = crate::layout::reserved::image(cx, &shown, None, None, fit, corner);
         layers.push(compose::positioned(&mut cx.tree, Positioned::FILL, image));
         layers.push(b);
         b = compose::stack(&mut cx.tree, StackSpec::default(), &layers);

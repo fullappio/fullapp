@@ -279,9 +279,10 @@ pub fn list_tile(cx: &mut BuildCx, t: Tile) -> BoxId {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum FieldBorder {
     None,
-    Underline(BorderSide),
-    /// Side, corner radius, `gapPadding` (4).
-    Outline(BorderSide, f64, f64),
+    /// Its side, and the corners its fill takes when written (`borderRadius`: UnderlineInputBorder's outer path).
+    Underline(BorderSide, Option<[f64; 4]>),
+    /// Side, corner radii (top-left, top-right, bottom-right, bottom-left), `gapPadding` (4).
+    Outline(BorderSide, [f64; 4], f64),
 }
 
 impl FieldBorder {
@@ -296,8 +297,8 @@ impl FieldBorder {
             BorderSide::solid(s.num("width").unwrap_or(1.0), s.get("color").and_then(|c| super::style::dart_color(cx, c)).unwrap_or(0xFF00_0000))
         });
         match d.name.as_str() {
-            "OutlineInputBorder" => FieldBorder::Outline(side, d.get("borderRadius").and_then(dart_radius).map_or(4.0, |r| r[0]), d.num("gapPadding").unwrap_or(4.0)),
-            _ => FieldBorder::Underline(side),
+            "OutlineInputBorder" => FieldBorder::Outline(side, d.get("borderRadius").and_then(dart_radius).unwrap_or([4.0; 4]), d.num("gapPadding").unwrap_or(4.0)),
+            _ => FieldBorder::Underline(side, d.get("borderRadius").and_then(dart_radius)),
         }
     }
     fn is_outline(&self) -> bool {
@@ -310,6 +311,8 @@ pub struct Field {
     /// The inline label (`labelText`) and its style.
     pub label: Option<Span>,
     pub hint: Option<Span>,
+    /// The prefix icon (`prefixIcon`), before the input.
+    pub prefix_icon: Option<BoxId>,
     pub suffix_icon: Option<BoxId>,
     pub content_padding: Option<Edges>,
     pub dense: bool,
@@ -358,10 +361,10 @@ pub fn input_decorator(cx: &mut BuildCx, f: Field) -> BoxId {
     // The container: the fill and the border, as big as the decorator makes it.
     let (border, radius) = match f.border {
         FieldBorder::None => (None, None),
-        FieldBorder::Underline(s) => (Some(Border { bottom: s, ..Border::default() }), None),
-        FieldBorder::Outline(s, r, _) => (Some(Border::all(s.width, s.color)), Some([r; 4])),
+        FieldBorder::Underline(s, r) => (Some(Border { bottom: s, ..Border::default() }), r),
+        FieldBorder::Outline(s, r, _) => (Some(Border::all(s.width, s.color)), Some(r)),
     };
-    let border_weight = match f.border { FieldBorder::None => 0.0, FieldBorder::Underline(s) | FieldBorder::Outline(s, _, _) => s.width };
+    let border_weight = match f.border { FieldBorder::None => 0.0, FieldBorder::Underline(s, _) | FieldBorder::Outline(s, _, _) => s.width };
     let decoration = Decoration { color: if f.filled { f.fill } else { None }, border, border_radius: radius, ..Decoration::default() };
     let container = compose::leaf(&mut cx.tree, LeafRule::Smallest);
     {
@@ -398,11 +401,11 @@ pub fn input_decorator(cx: &mut BuildCx, f: Field) -> BoxId {
         input: f.input.is_some(),
         label: label.is_some(),
         hint: hint.is_some(),
-        prefix_icon: false,
+        prefix_icon: f.prefix_icon.is_some(),
         suffix_icon: f.suffix_icon.is_some(),
         helper_error: error.is_some(),
     };
-    let kids: Vec<BoxId> = [Some(container), f.input, label, hint, f.suffix_icon, error].into_iter().flatten().collect();
+    let kids: Vec<BoxId> = [Some(container), f.input, label, hint, f.prefix_icon, f.suffix_icon, error].into_iter().flatten().collect();
     compose::multi(&mut cx.tree, Prim::InputDecorator(spec), &kids, "InputDecorator")
 }
 
@@ -688,15 +691,17 @@ pub fn text_form_field(cx: &mut BuildCx, field: &Dart, value: &str, error: Optio
     // A disabled field (`enabled: false`) has its disabledBorder, else `border`, else Flutter's underline.
     let enabled = field.flag("enabled").unwrap_or(true);
     let border = if enabled { deco.get("enabledBorder").or(deco.get("border")) } else { deco.get("disabledBorder").or(deco.get("border")) }
-        .map_or(FieldBorder::Underline(BorderSide::solid(1.0, ON_SURFACE_VARIANT)), |b| FieldBorder::from_dart(cx, b));
+        .map_or(FieldBorder::Underline(BorderSide::solid(1.0, ON_SURFACE_VARIANT), None), |b| FieldBorder::from_dart(cx, b));
     // The suffix icon (a password's eye, the clear button: 69-textfield/20, 21): its glyph in Flutter's constraints
     // (kMinInteractiveDimension in the canvas's compact density: 40), 18 when dense, else 24.
     let dense = deco.flag("isDense").unwrap_or(false);
     let suffix_icon = deco.get("suffixIcon").map(|s| suffix_glyph(cx, s, dense));
+    let prefix_icon = deco.get("prefixIcon").map(|s| suffix_glyph(cx, s, dense));
     input_decorator(cx, Field {
         input: Some(input),
         label,
         hint,
+        prefix_icon,
         suffix_icon,
         content_padding: deco.get("contentPadding").and_then(dart_edges),
         dense: deco.flag("isDense").unwrap_or(false),
@@ -716,7 +721,13 @@ fn suffix_glyph(cx: &mut BuildCx, code: &str, dense: bool) -> BoxId {
         let rest = &code[i + 6..];
         &rest[..rest.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).unwrap_or(rest.len())]
     }).collect();
-    let name = names.last().copied().unwrap_or("clear").to_string();
+    // A Font Awesome icon (`FontAwesomeIcons.<name>.data`) by its picker name; an icon the canvas can't name (the
+    // project's own font) leaves its box empty.
+    let fa = code.find("FontAwesomeIcons.").map(|i| {
+        let rest = &code[i + 17..];
+        format!("fa:{}", &rest[..rest.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).unwrap_or(rest.len())])
+    });
+    let Some(name) = names.last().map(|n| n.to_string()).or(fa) else { return compose::sized_box(&mut cx.tree, Some(40.0), Some(40.0), None) };
     let after = code.find("Icon(").map(|i| &code[i..]).unwrap_or(code);
     let size = after.split_once("size:").and_then(|(_, v)| v.trim_start().split(|c: char| c == ',' || c == ')').next()?.trim().parse::<f64>().ok()).unwrap_or(if dense { 18.0 } else { 24.0 });
     // Without a colour, the original's canvas draws them in black54 (69-textfield/20, 21).

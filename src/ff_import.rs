@@ -2180,6 +2180,11 @@ impl Reader<'_> {
                 let d = v.get("divider").cloned().unwrap_or(Value::Null);
                 if let Some(c) = colour(&d, "colorValue") { *p.color_mut() = c; }
                 if let Some(t) = num(&d, "thicknessValue.inputValue") { *p.border_width_mut() = t; p.height = t; }
+                // Its height (the space it takes), indents and width (`lineWidth`).
+                if let Some(h) = num(&d, "heightValue.inputValue").filter(|h| h.is_finite() && *h >= 0.0) { p.height = h; }
+                if let Some(i) = num(&d, "indentValue.inputValue").filter(|i| i.is_finite()) { p.form_mut().indent = Some(i); }
+                if let Some(i) = num(&d, "endIndentValue.inputValue").filter(|i| i.is_finite()) { p.form_mut().end_indent = Some(i); }
+                if let Some(w) = num(&d, "widthValue.inputValue").filter(|w| w.is_finite() && *w > 0.0) { p.form_mut().line_width = Some(w); }
                 // FFDivider.lineStyle (FFDividerLineStyle: SOLID, DASHED, DOTTED, DASHDOTTED).
                 match text_of(&d, "lineStyle").as_deref() {
                     Some("DASHED") => { p.spec.insert("line_style".into(), "Dashed".into()); }
@@ -2346,6 +2351,13 @@ impl Reader<'_> {
                 if let Some(c) = colour(&pv, "indicatorOptions.activeColorValue") { pv_props.active_color = c; }
                 if let Some(c) = colour(&pv, "indicatorOptions.inactiveColorValue") { pv_props.inactive_color = c; }
                 if let Some(i) = num(&pv, "initialPageIndexValue.inputValue") { pv_props.initial_index = i as u32; }
+                // Its axis, swiping, keeping its pages, updating the page on a swipe, the dots' outline and padding.
+                if let Some(d) = text_of(&pv, "scrollDirection") { pv_props.vertical = d.contains("VERTICAL"); }
+                if let Some(b) = flag(&pv, "allowScrolling") { pv_props.allow_swipe = b; }
+                if let Some(b) = flag(&pv, "keepPagesAlive") { pv_props.keep_alive = b; }
+                if let Some(b) = flag(&pv, "updatePageOnSwipe") { pv_props.update_on_swipe = b; }
+                if let Some(b) = flag(&pv, "indicatorOptions.outline") { pv_props.outline = b; }
+                if let Some(pad) = at(&pv, "indicatorOptions.indicatorPadding").and_then(padding_of) { pv_props.indicator_padding = pad; }
             }
             Kind::WebView => {
                 // Its settings are rows of the panel (`widgets::web_view::ROWS`), which the canvas and the code read.
@@ -2687,6 +2699,8 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
                 active_icon: at(&item, "navActiveIcon.iconDataValue.inputValue").and_then(icon_value).unwrap_or_default(),
                 active_icon_size: num(&item, "navActiveIcon.sizeValue.inputValue"),
                 custom_text_style: flag(&item, "floatingNavBarItem.customTextStyle").unwrap_or(false),
+                icon_color: colour(&item, "navIcon.colorValue"),
+                active_icon_color: colour(&item, "navActiveIcon.colorValue"),
             };
         }
         // The Scaffold's switches (FlutterFlow writes those that are on): VocoStar's UserLibrary disables the Android
@@ -2716,6 +2730,22 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
                 if let Some(e) = num(&bar, "appBar.elevationValue.inputValue") { app_bar.elevation = e; }
                 if let Some(c) = colour(&bar, "appBar.backButtonColorValue") { app_bar.button_color = c; }
                 app_bar.template = text_of(&bar, "appBar.templateType").unwrap_or_default();
+                // A height in % of the screen (`percentOfScreenSizeValue`): the panel's % unit.
+                for (key, path) in [("appbar", "appBar.height"), ("toolbar", "appBar.toolbarHeight"), ("expanded", "appBar.expandedHeight")] {
+                    if let Some(pct) = num(&bar, &format!("{path}.percentOfScreenSizeValue.inputValue")).filter(|v| v.is_finite()) {
+                        crate::app_bar::set_height(&mut app_bar, key, Some(pct), false, true);
+                    }
+                }
+                // AppBar Behavior: Collapsible (a SliverAppBar), Pinned, Floating, Snap and its Expanded Height.
+                if let Some(c) = flag(&bar, "appBar.isSliver") { app_bar.options.collapsible = c; }
+                if let Some(pinned) = flag(&bar, "appBar.pinnedValue.inputValue").or_else(|| flag(&bar, "appBar.pinned")) { app_bar.options.pinned = pinned; }
+                if let Some(f) = flag(&bar, "appBar.floating").or_else(|| flag(&bar, "appBar.floatingValue.inputValue")) { app_bar.options.floating = f; }
+                if let Some(snap) = flag(&bar, "appBar.snapValue.inputValue").or_else(|| flag(&bar, "appBar.snap")) { app_bar.options.snap = snap; }
+                if let Some(h) = num(&bar, "appBar.expandedHeight.pixelsValue.inputValue").filter(|h| h.is_finite()) { app_bar.options.expanded_height = Some(h); }
+                if let Some(h) = num(&bar, "appBar.collapsedHeight.pixelsValue.inputValue").filter(|h| h.is_finite()) { app_bar.options.collapsed_height = Some(h); }
+                // Title Properties › Use Flexible Space (`titleInFlexibleSpaceBar`) and its Title Padding.
+                if let Some(f) = flag(&bar, "appBar.titleInFlexibleSpaceBar") { app_bar.options.flexible_space = f; }
+                if let Some(pad) = at(&bar, "appBar.titlePadding").and_then(padding_of).filter(|_| app_bar.options.flexible_space) { app_bar.options.title_padding = Some(pad); }
                 // The outline's order is the Widget Tree's: a bar written after the body is listed after it.
                 let outline_text = files.get(&format!("page/id-{key}/page-widget-tree-outline.yaml")).map(String::as_str).unwrap_or("");
                 app_bar.after_body = matches!((outline_text.find("\n  body:"), outline_text.find("\n  appBar:")), (Some(b), Some(a)) if b < a);

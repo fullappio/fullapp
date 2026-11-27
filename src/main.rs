@@ -18,6 +18,7 @@ mod app_details;
 mod app_bar_title;
 mod text_panel;
 mod form_kit;
+mod form_validation;
 mod page_tabs;
 mod app_bar;
 mod setup_kit;

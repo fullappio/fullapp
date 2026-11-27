@@ -332,9 +332,12 @@ impl Reader<'_> {
                 if let Some(f) = num(&c, "viewportFractionValue.inputValue") { s.viewport_fraction = f; }
                 if let Some(f) = num(&c, "shrinkFactorValue.inputValue") { s.shrink_factor = f; }
                 if let Some(a) = c.get("autoPlayOptions") {
-                    if let Some(b) = flag(a, "autoPlay").or_else(|| flag(a, "autoPlayValue.inputValue")) { s.auto_play = b; }
-                    if let Some(ms) = num(a, "autoPlayAnimationDurationMillisValue.inputValue").or_else(|| num(a, "animationDurationMillisValue.inputValue")) { s.auto_play_duration_ms = ms as u32; }
-                    if let Some(ms) = num(a, "autoPlayIntervalMillisValue.inputValue").or_else(|| num(a, "delayMillisValue.inputValue")) { s.auto_play_delay_ms = ms as u32; }
+                    // FlutterFlow's names (`autoPlayEnabledValue`, `animationDurationValue`, `animationDelayValue`,
+                    // `replayAtLastItemValue`), and older ones.
+                    if let Some(b) = flag(a, "autoPlayEnabledValue.inputValue").or_else(|| flag(a, "autoPlay")).or_else(|| flag(a, "autoPlayValue.inputValue")) { s.auto_play = b; }
+                    if let Some(ms) = num(a, "animationDurationValue.inputValue").or_else(|| num(a, "autoPlayAnimationDurationMillisValue.inputValue")).or_else(|| num(a, "animationDurationMillisValue.inputValue")) { s.auto_play_duration_ms = ms as u32; }
+                    if let Some(ms) = num(a, "animationDelayValue.inputValue").or_else(|| num(a, "autoPlayIntervalMillisValue.inputValue")).or_else(|| num(a, "delayMillisValue.inputValue")) { s.auto_play_delay_ms = ms as u32; }
+                    if let Some(b) = flag(a, "replayAtLastItemValue.inputValue") { s.replay = b; }
                 }
             }
             Kind::StaggeredView => {

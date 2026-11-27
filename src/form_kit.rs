@@ -324,6 +324,7 @@ pub fn prefixed(prefix: &str) -> StyleKeys {
     match prefix {
         "label" => k!("label"), "hint" => k!("hint"), "error" => k!("error"), "selected" => k!("selected"), "unselected" => k!("unselected"),
         "checked" => k!("checked"), "unchecked" => k!("unchecked"), "title" => k!("title"), "subtitle" => k!("subtitle"), "option" => k!("option"),
+        "substring" => k!("substring"),
         _ => k!("text"),
     }
 }

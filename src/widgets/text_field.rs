@@ -28,8 +28,8 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: ROWS,
     title: None,
     packages: &[],
-    stored: &[],
-    description: "A text input (TextFormField) whose text the page keeps; On Change and On Submit run their actions. Keyboard type, max length, min / max lines, mask, filter and the other Additional Properties are fields of the widget's inspector (`widget_fields`), not props.",
+    stored: STORED,
+    description: "A text input (TextFormField) whose text the page keeps; On Change and On Submit run their actions; a prefix and a suffix icon; Autocomplete's options in a list under it (RawAutocomplete); the Form's rules its validator. Keyboard type, max length, min / max lines, mask, filter and the other Additional Properties are fields of the widget's inspector (`widget_fields`), not props.",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
@@ -50,6 +50,24 @@ pub(crate) static ROWS: &[R] = &[
     r("Theme Text Style", "error.style", F::Style("Body Small")).when("error.custom"),
     h("Font Size", "error.size", F::Opt).when("error.custom"), h("Text Color", "error.color", F::Color("Error")).when("error.custom"),
 ];
+
+/// The spec keys kept besides the rows' and the props': the custom styles' whole group (label, hint, error),
+/// Autocomplete's option and highlighted-part styles, the corners one by one, the icons' sizes and colours.
+static STORED: &[&str] = &[
+    "spec.label.family", "spec.label.weight", "spec.label.line_height", "spec.label.letter_spacing", "spec.label.italic", "spec.label.underline",
+    "spec.label.strike", "spec.label.shadows", "spec.label.overflow", "spec.hint.family", "spec.hint.weight", "spec.hint.line_height",
+    "spec.hint.letter_spacing", "spec.hint.italic", "spec.hint.underline", "spec.hint.strike", "spec.hint.shadows", "spec.hint.overflow",
+    "spec.error.family", "spec.error.weight", "spec.error.line_height", "spec.error.letter_spacing", "spec.error.italic", "spec.error.underline",
+    "spec.error.strike", "spec.error.shadows", "spec.error.overflow", "spec.option.style", "spec.option.size", "spec.option.color",
+    "spec.option.family", "spec.option.weight", "spec.option.line_height", "spec.option.letter_spacing", "spec.option.italic", "spec.option.underline",
+    "spec.option.strike", "spec.option.shadows", "spec.option.overflow", "spec.substring.style", "spec.substring.size", "spec.substring.color",
+    "spec.substring.family", "spec.substring.weight", "spec.substring.line_height", "spec.substring.letter_spacing", "spec.substring.italic", "spec.substring.underline",
+    "spec.substring.strike", "spec.substring.shadows", "spec.substring.overflow",
+    "spec.radii", "spec.prefix_size", "spec.prefix_color", "spec.trailing_size", "spec.trailing_color",
+];
+
+/// The binding of Autocomplete's options from a variable (a list of texts: Autocomplete Options ⚙).
+pub const OPTIONS_BINDING: &str = "autocomplete_options";
 
 /// Input Border Type as the panel keeps it (its label; empty is Outline) and its name for the agent.
 const BORDER_TYPES: &[(&str, &str)] = &[("Outline", "outline"), ("Underline", "underline"), ("None", "none")];
@@ -78,7 +96,7 @@ macro_rules! bool_prop {
     };
 }
 
-static PROPS: [PropSpec; 45] = [
+static PROPS: [PropSpec; 50] = [
     // Not `value`: the stored `value` is another field (a number), which its ⚙ is bound to.
     PropSpec { name: "initialValue", label: "Initial Value", ty: PropType::Text, optional: false,
         help: "Flutter's initialValue: the text at the start, until the person types (the page keeps it); its ⚙ is binding \"value\"",
@@ -141,6 +159,11 @@ static PROPS: [PropSpec; 45] = [
     bool_prop!("isDense", "Dense", "", text_field/text_field_mut.dense),
     PropSpec { name: "prefixIcon", label: "Prefix Icon", ty: PropType::Text, optional: false, help: "a Material icon name; \"\" or \"star\" (a new field's) for none", binding: None,
         fields: &["icon"], get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("prefixIcon", v)?; Ok(()) } },
+    spec_prop!("prefixIconSize", "Icon Size", PropType::Number, SpecValue::Number, "prefix_size", None, "the prefix icon's size; null: Flutter's (24)"),
+    spec_prop!("prefixIconColor", "Icon Color", PropType::Color, SpecValue::Color, "prefix_color", None, "the prefix icon's colour; null: the theme's"),
+    spec_prop!("suffixIcon", "Suffix Icon", PropType::Text, SpecValue::Text, "trailing_icon", None, "the trailing icon (suffixIcon), a Material icon name; null: none (a password's eye or the clear icon take its place)"),
+    spec_prop!("suffixIconSize", "Icon Size", PropType::Number, SpecValue::Number, "trailing_size", None, "the suffix icon's size; null: Flutter's (24)"),
+    spec_prop!("suffixIconColor", "Icon Color", PropType::Color, SpecValue::Color, "trailing_color", None, "the suffix icon's colour; null: the theme's"),
     // Not `obscure`: the stored field it is kept in.
     bool_prop!("obscureText", "Password Field", "a password: the text is hidden", obscure/obscure_mut),
     bool_prop!("showPasswordToggle", "Toggle Hide Password Icon", "with obscureText: an eye icon (suffixIcon) shows or hides the text", password_toggle/password_toggle_mut),
@@ -159,7 +182,10 @@ static SECTIONS: [Section; 6] = [
     Section::Titled("Label Properties", "label text align hint custom label style", &[Row::Editor(Editor::Custom(label_rows))]),
     Section::Titled("Hint Properties", "hint text custom hint style", &[Row::Editor(Editor::Custom(hint_rows))]),
     Section::Titled("Input Decoration Properties", "input border type filled border fill focus error width radius hover content padding dense", &[Row::Editor(Editor::Custom(decoration_rows))]),
-    Section::Titled("Icon Properties", "prefix icon", &[Row::Labeled("Prefix Icon", "", Editor::Icon("prefixIcon", "textfield-icon")), Row::Editor(Editor::Custom(remove_icon))]),
+    Section::Titled("Icon Properties", "prefix suffix icon size color", &[
+        Row::Labeled("Prefix Icon", "", Editor::Icon("prefixIcon", "textfield-icon")), Row::Editor(Editor::Custom(remove_icon)), Row::Editor(Editor::Custom(prefix_look)),
+        Row::Labeled("Suffix Icon", "", Editor::Icon("suffixIcon", "textfield-suffix")), Row::Editor(Editor::Custom(suffix_rows)),
+    ]),
     Section::Always(&[Row::Editor(Editor::Custom(autocomplete_section))]),
     Section::Always(&[Row::Editor(Editor::Custom(additional_section))]),
 ];
@@ -439,6 +465,54 @@ fn remove_icon(ui: &mut Ui, ctx: &mut PanelCtx) {
     if !p.icon().is_empty() && p.icon() != "star" && crate::settings_ui::add_animated(ui, "Remove Icon", true).clicked() { p.icon_mut().clear(); }
 }
 
+/// Icon Size | Icon Color of an icon of the field (spec "<prefix>_size", "<prefix>_color").
+fn icon_look_rows(ui: &mut Ui, ctx: &mut PanelCtx, prefix: &'static str) {
+    let (id, theme) = (ctx.id, ctx.theme);
+    let p = &mut *ctx.props;
+    let (size_key, color_key) = (format!("{prefix}_size"), format!("{prefix}_color"));
+    kit::body(ui, kit::FIRST + kit::UNDER + kit::FIELD + kit::END_FIELD, |ui, x, _w, top| {
+        let ink = top + kit::FIRST;
+        kit::label(ui, x, ink, "Icon Size");
+        let size = p.spec.get(&size_key).and_then(|v| v.parse::<f32>().ok());
+        if let Some(v) = kit::number(ui, kit::field(x, ink, kit::HALF), egui::Id::new(("tf-icon-size", id, prefix)), size) {
+            match v { Some(v) if v > 0.0 => { p.spec.insert(size_key.clone(), crate::codegen::dart_f32(v)); } _ => { p.spec.remove(&size_key); } }
+        }
+        kit::label(ui, x + kit::RIGHT, ink, "Icon Color");
+        let mut c = crate::widget_specs::decode_color(p.spec.get(&color_key).map(String::as_str).unwrap_or(""));
+        let before = c.clone();
+        kit::color(ui, kit::field(x + kit::RIGHT, ink, kit::HALF), ("tf-icon-color", id, prefix), &mut c, theme, ColorRef::None, false);
+        if c != before {
+            if c == ColorRef::None { p.spec.remove(&color_key); } else { p.spec.insert(color_key.clone(), crate::widget_specs::encode_color(&c)); }
+        }
+    });
+}
+
+/// The prefix icon's size and colour while it has one.
+fn prefix_look(ui: &mut Ui, ctx: &mut PanelCtx) {
+    if !ctx.props.icon().is_empty() && ctx.props.icon() != "star" { icon_look_rows(ui, ctx, "prefix"); }
+}
+
+/// The suffix icon's « Remove Icon », size and colour while it has one.
+fn suffix_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
+    if !ctx.props.spec.get("trailing_icon").is_some_and(|i| !i.is_empty()) { return; }
+    if crate::settings_ui::add_animated(ui, "Remove Icon", true).clicked() { ctx.props.spec.remove("trailing_icon"); return; }
+    icon_look_rows(ui, ctx, "trailing");
+}
+
+/// The suffix (trailing) icon of a field, if it has one.
+fn trailing_icon(p: &WidgetProps) -> Option<&str> {
+    p.spec.get("trailing_icon").map(String::as_str).filter(|i| !i.trim().is_empty())
+}
+
+/// An icon of the decoration with its colour and size (spec "<prefix>_color", "<prefix>_size").
+fn decoration_icon(name: &str, p: &WidgetProps, prefix: &str) -> String {
+    let mut look = String::new();
+    let c = crate::widget_specs::decode_color(p.spec.get(&format!("{prefix}_color")).map(String::as_str).unwrap_or(""));
+    if c != ColorRef::None { look.push_str(&format!(", color: {}", crate::codegen::color(&c))); }
+    if let Some(s) = p.spec.get(&format!("{prefix}_size")).and_then(|s| s.parse::<f32>().ok()).filter(|s| *s > 0.0) { look.push_str(&format!(", size: {}", crate::codegen::dart_f32(s))); }
+    format!("Icon({}{look})", icon(name))
+}
+
 /// Autocomplete's options, kept as a JSON list in the field « autocompleteOptions » (a new list: « Option 1 »).
 pub(crate) fn autocomplete_options(fields: &std::collections::BTreeMap<String, crate::bindings::Input>) -> Vec<String> {
     fields.get("autocompleteOptions").and_then(|i| serde_json::from_str(&i.value).ok()).unwrap_or_else(|| vec!["Option 1".to_string()])
@@ -450,10 +524,14 @@ fn autocomplete_section(ui: &mut Ui, ctx: &mut PanelCtx) {
     if !field_on(ctx.fields, "autocomplete") { return; }
     let q = ctx.query.to_string();
     crate::right::section(ui, &q, "Autocomplete Properties", "autocomplete options style height elevation background", |ui| {
-        let (id, theme, choices) = (ctx.id, ctx.theme, ctx.choices);
+        let (id, theme, choices, kind) = (ctx.id, ctx.theme, ctx.choices, ctx.kind);
         let fields = &mut *ctx.fields;
+        let bindings = &mut *ctx.bindings;
+        let props = &mut *ctx.props;
         let options = autocomplete_options(fields);
-        let open_options = ui.data(|d| d.get_temp::<bool>(egui::Id::new(("tf-ac-options", id)))).unwrap_or(true);
+        // Options from a variable: its chip instead of the list.
+        let bound = bindings.contains_key(OPTIONS_BINDING);
+        let open_options = !bound && ui.data(|d| d.get_temp::<bool>(egui::Id::new(("tf-ac-options", id)))).unwrap_or(true);
         let open_style = ui.data(|d| d.get_temp::<bool>(egui::Id::new(("tf-ac-style", id)))).unwrap_or(true);
         // From the body's top: Autocomplete Options' head, its ⚙ line, the options 41 apart, Add Option, the style.
         let head = 13.0;
@@ -462,11 +540,16 @@ fn autocomplete_section(ui: &mut Ui, ctx: &mut PanelCtx) {
         let style = if open_options { add + 42.0 } else { head + 40.0 };
         let size = style + 30.0;
         let color = size + kit::PITCH + 1.0;
-        let h = if open_style { color + kit::UNDER + 30.0 + kit::END_FIELD } else { style + kit::END_SWITCH };
+        // Text Style and Highlight Text Style (the options' text, the typed part in them): their whole groups.
+        let option_ink = color + kit::PITCH + 4.0;
+        let option_h = kit::style_group_height(kit::spec_style(props, kind, "option").button().text_shadows.len(), false);
+        let substring_ink = option_ink + kit::UNDER + option_h + kit::END_FIELD + 24.0;
+        let substring_h = kit::style_group_height(kit::spec_style(props, kind, "substring").button().text_shadows.len(), false);
+        let h = if open_style { substring_ink + kit::UNDER + substring_h + kit::END_FIELD } else { style + kit::END_SWITCH };
         kit::body(ui, h, |ui, x, w, top| {
             let mut opts = options.clone();
             let (o, t) = kit::sub_head(ui, x, w, top + head, egui::Id::new(("tf-ac-options", id)), "Autocomplete Options");
-            field_gear(ui, t, "Autocomplete Options", id, "autocompleteOptions", VarType::String, fields, choices);
+            kit::gear(ui, t, "Autocomplete Options", id, OPTIONS_BINDING, VarType::String, bindings, choices);
             if o {
                 // The options' own ⚙ on a line of its own above them.
                 let g = egui::Rect::from_min_size(egui::pos2(x - 2.0, top + head + 25.0), egui::vec2(0.0, 16.0));
@@ -499,9 +582,29 @@ fn autocomplete_section(ui: &mut Ui, ctx: &mut PanelCtx) {
                 let before = c.clone();
                 kit::color(ui, kit::field(x, top + color, kit::HALF), ("tf-ac-color", id), &mut c, theme, ColorRef::None, false);
                 if c != before { set_field(fields, "autocompleteColor", VarType::String, crate::widget_specs::encode_color(&c)); }
+                let l = kit::label(ui, x + kit::RIGHT, top + color, "Highlight Color");
+                field_gear(ui, l, "Highlight Color", id, "autocompleteHighlightColor", VarType::Color, fields, choices);
+                let mut c = crate::widget_specs::decode_color(&fields.get("autocompleteHighlightColor").map(|i| i.value.clone()).unwrap_or_else(|| "Secondary Background".into()));
+                let before = c.clone();
+                kit::color(ui, kit::field(x + kit::RIGHT, top + color, kit::HALF), ("tf-ac-highlight", id), &mut c, theme, ColorRef::None, false);
+                if c != before { set_field(fields, "autocompleteHighlightColor", VarType::String, crate::widget_specs::encode_color(&c)); }
+                for (ink, prefix, name, salt) in [(option_ink, "option", "Text Style", 4), (substring_ink, "substring", "Highlight Text Style", 5)] {
+                    kit::label(ui, x, top + ink, name);
+                    let before = autocomplete_style(props, kind, prefix);
+                    let mut after = before.clone();
+                    kit::style_group(ui, x, w, top + ink + kit::UNDER, id, salt, &mut after, theme, bindings, choices, kit::prefixed(prefix), false);
+                    kit::store_spec_style(props, prefix, &before, &after);
+                }
             }
         });
     });
+}
+
+/// An Autocomplete style (option, substring) as the panel edits it: Body Medium until set.
+fn autocomplete_style(p: &WidgetProps, kind: Kind, prefix: &str) -> WidgetProps {
+    let mut s = kit::spec_style(p, kind, prefix);
+    if s.style().is_empty() { *s.style_mut() = "Body Medium".into(); }
+    s
 }
 
 /// Keyboard Type, Mask, Filter, Capitalization, Submit Type and Max Length Enforcement as their lists show them
@@ -686,7 +789,13 @@ fn additional_section(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// line, then the initial value, focus node, onChanged (On Change's actions), obscureText, the decoration, the text
 /// style and its alignment.
 pub fn code(g: &Gen, n: &Node) -> Call {
+    code_with(g, n, true)
+}
+
+/// `code`, with Autocomplete's RawAutocomplete around the field or not (the canvas lays the field out alone).
+fn code_with(g: &Gen, n: &Node, autocomplete: bool) -> Call {
     let p = &n.props;
+    let auto = autocomplete && field_on(&n.inspector.widget_fields, "autocomplete");
     let mut call = Call::new("TextFormField");
     if n.flows.iter().any(|f| f.trigger == Trigger::OnSubmit) {
         let body = g.callback_body(n, &[Trigger::OnSubmit], "value");
@@ -721,22 +830,68 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let initial = crate::bindings::dart_value(g.project, p, "value").unwrap_or_else(|| dart_str(&p.text_field().initial_value));
     // A field an action clears, sets or resets: its key follows the value (crate::action_exports).
     let field = call.arg_if(crate::action_exports::text_field_is_reset(g.project, n.id), "key", || format!("ValueKey('{}-${{_values['{}#'] ?? 0}}')", n.id, n.id))
-        .arg("initialValue", format!("(_values['{}'] ?? {initial}).toString()", n.id))
+        .arg_if(!auto, "initialValue", || format!("(_values['{}'] ?? {initial}).toString()", n.id))
+        .arg_if(auto, "controller", || "controller".into())
         .arg("focusNode", format!("_focus['{}']", n.id))
         .arg_callback("onChanged", "(v) async {".into(), changed.lines().map(String::from).collect())
         .arg("obscureText", if eye { format!("!{visible}") } else { p.obscure().to_string() })
         .arg_call("decoration", decoration(g, n, eye.then_some(visible.as_str())))
         .arg("style", g.text_style_code(p, &base))
         .arg_if(align.is_some(), "textAlign", || align.unwrap_or_default().to_string());
+    // The Form's rules for it (crate::form_validation): its validator.
+    let field = match crate::form_validation::rule_of(g.project, n.id).and_then(|r| crate::form_validation::validator_code(&r)) {
+        Some(v) => field.arg("validator", v),
+        None => field,
+    };
     // Update Page On Focus Change (69-textfield/26): the page is rebuilt when the field takes or loses the focus.
     let field = if field_on(&n.inspector.widget_fields, "updateOnFocus") {
         Call::new("Focus").inline("onFocusChange: (hasFocus) => safeSetState(() {})".to_string()).child_inline(field)
     } else { field };
+    let field = if auto { autocomplete_code(g, n, &initial, field) } else { field };
     // A fixed width (pixels or % of the screen); a width from a variable is Gen::node_inner's SizedBox.
     match g.dimension(p, "width", p.width_mode, p.width) {
         Some(w) if p.width_mode == SizeMode::Fixed && !p.bindings.contains_key("width") => Call::new("SizedBox").inline(format!("width: {w}")).child_inline(field),
         _ => field,
     }
+}
+
+/// Autocomplete (69-textfield/24): the field in a RawAutocomplete as FlutterFlow's (its options filtered by what is
+/// typed, in a list under the field: Height, Elevation, Background and Highlight Colors, Text Style and the typed part's
+/// Highlight Text Style), the page keeping its controller (`_values['<id>_controller…']`) and the choice.
+fn autocomplete_code(g: &Gen, n: &Node, initial: &str, field: Call) -> Call {
+    let p = &n.props;
+    let id = n.id;
+    let fields = &n.inspector.widget_fields;
+    let controller = format!("(_values['{id}_controller${{_values['{id}#'] ?? 0}}'] ??= TextEditingController(text: (_values['{id}'] ?? {initial}).toString())) as TextEditingController");
+    let options = match crate::bindings::dart_value(g.project, p, OPTIONS_BINDING) {
+        Some(v) => format!("(({v}) as List? ?? []).map((e) => e.toString())"),
+        None => format!("<String>[{}]", autocomplete_options(fields).iter().map(|o| dart_str(o)).collect::<Vec<_>>().join(", ")),
+    };
+    let number = |key: &str, default: f32| crate::codegen::dart_f32(field_value(fields, key).parse::<f32>().unwrap_or(default));
+    let colour = |key: &str, default: &str| {
+        let c = crate::widget_specs::decode_color(&fields.get(key).map(|i| i.value.clone()).unwrap_or_else(|| default.into()));
+        crate::codegen::color(&c)
+    };
+    let style = |prefix: &str| { let s = autocomplete_style(p, n.kind, prefix); g.text_style_code(&s, s.style()) };
+    let (text, highlight) = (style("option"), if p.spec.keys().any(|k| k.starts_with("substring.")) { style("substring") } else { style("option") });
+    let item = format!("final typed = controller.text.toLowerCase(); final at = typed.isEmpty ? -1 : option.toLowerCase().indexOf(typed); \
+final spans = at < 0 ? [TextSpan(text: option, style: {text})] : [TextSpan(text: option.substring(0, at), style: {text}), TextSpan(text: option.substring(at, at + typed.length), style: {highlight}), TextSpan(text: option.substring(at + typed.length), style: {text})]; \
+return InkWell(onTap: () => onSelected(option), child: Builder(builder: (context) {{ final highlighted = AutocompleteHighlightedOption.of(context) == index; return Container(color: highlighted ? {} : null, padding: const EdgeInsets.all(16.0), child: Text.rich(TextSpan(children: spans))); }}));",
+        colour("autocompleteHighlightColor", "Secondary Background"));
+    let view = format!("optionsViewBuilder: (context, onSelected, options) {{ final controller = {controller}; return Align(alignment: AlignmentDirectional.topStart, child: Material(elevation: {}, color: {}, child: ConstrainedBox(constraints: BoxConstraints(maxHeight: {}), child: ListView.builder(padding: EdgeInsets.zero, shrinkWrap: true, itemCount: options.length, itemBuilder: (context, index) {{ final option = options.elementAt(index); {item} }})))); }}",
+        number("autocompleteElevation", 4.0), colour("autocompleteColor", "Primary Background"), number("autocompleteHeight", 200.0));
+    let mut lines = vec![];
+    field.statement("return ").lines(1, &mut lines);
+    let body: crate::dart::Block = lines.into_iter().map(|(level, line)| (level.checked_sub(1), line)).collect();
+    // Its focus node is the field's (written with double quotes: the field's own `focusNode: _focus['<id>']` is where
+    // its Additional Properties go, `insert_advanced`).
+    Call::new("RawAutocomplete<String>")
+        .inline(format!("textEditingController: {controller}"))
+        .inline(format!("focusNode: _focus[\"{id}\"]"))
+        .inline(format!("optionsBuilder: (textEditingValue) {{ if (textEditingValue.text == '') {{ return const Iterable<String>.empty(); }} return {options}.where((option) => option.toLowerCase().contains(textEditingValue.text.toLowerCase())); }}"))
+        .inline(view)
+        .inline(format!("onSelected: (selection) {{ safeSetState(() => _values['{id}'] = selection); FocusScope.of(context).unfocus(); }}"))
+        .function("fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted)", body)
 }
 
 /// A custom style (label, hint, error) as Dart: its theme style with what the group set over it.
@@ -768,6 +923,7 @@ fn decoration(g: &Gen, n: &Node, visible: Option<&str>) -> Call {
     let k = n.kind;
     let tf = p.text_field();
     let mut call = Call::new("InputDecoration");
+    let suffix_free = visible.is_none() && !field_on(&n.inspector.widget_fields, "showClearIcon");
     if let Some(visible) = visible {
         let flip = format!("() async {{ safeSetState(() => _values['{}_visibility'] = !{visible}); }}", n.id);
         let eye = format!("Icon({visible} ? Icons.visibility_outlined : Icons.visibility_off_outlined,{})", icon_look(n, "passwordIconSize", "passwordIconColor"));
@@ -786,11 +942,12 @@ fn decoration(g: &Gen, n: &Node, visible: Option<&str>) -> Call {
     // Input Decoration Properties (right/textfield): border type, the enabled, focused and error borders, filled,
     // hover colour, content padding, dense.
     let width = g.number(p, "border_width", p.border_width());
-    let radius = g.number(p, "radius", p.radius());
+    // Its corners one by one (spec "radii"), else the radius.
+    let radius = g.radius_code(p);
     let border = |color: String| match tf.border_type.as_str() {
         "None" => "InputBorder.none".to_string(),
-        "Underline" => format!("UnderlineInputBorder(borderSide: BorderSide(color: {color}, width: {width:.1}), borderRadius: BorderRadius.circular({radius:.1}))"),
-        _ => format!("OutlineInputBorder(borderSide: BorderSide(color: {color}, width: {width:.1}), borderRadius: BorderRadius.circular({radius:.1}))"),
+        "Underline" => format!("UnderlineInputBorder(borderSide: BorderSide(color: {color}, width: {width:.1}), borderRadius: {radius})"),
+        _ => format!("OutlineInputBorder(borderSide: BorderSide(color: {color}, width: {width:.1}), borderRadius: {radius})"),
     };
     // An unset colour is transparent, as the original writes it (Color(0x00000000)).
     let side = |key: &str, c: &ColorRef| if *c == ColorRef::None && !p.bindings.contains_key(key) { "Color(0x00000000)".to_string() } else { g.bound_color(p, key, c) };
@@ -815,7 +972,9 @@ fn decoration(g: &Gen, n: &Node, visible: Option<&str>) -> Call {
         .arg("filled", crate::bindings::dart_value(g.project, p, "filled").unwrap_or_else(|| (!tf.not_filled).to_string()))
         .arg("fillColor", g.bound_color(p, "fill", p.fill()))
         // A new field's "star" is no icon.
-        .arg_if(!p.icon().is_empty() && p.icon() != "star", "prefixIcon", || format!("Icon({})", icon(p.icon())))
+        .arg_if(!p.icon().is_empty() && p.icon() != "star", "prefixIcon", || decoration_icon(p.icon(), p, "prefix"))
+        // The suffix icon, unless a password's eye or the clear icon takes its place.
+        .arg_if(suffix_free && trailing_icon(p).is_some(), "suffixIcon", || decoration_icon(trailing_icon(p).unwrap_or_default(), p, "trailing"))
 }
 
 /// The Additional Properties of a TextField (key, label, type, default, options "value|Label", prefix: a Dart type,
@@ -1160,7 +1319,7 @@ mod tests {
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::forms::{self as f, Dart};
     // With its Additional Properties (Enabled off draws the disabled field: 69-textfield/19).
-    let dart = crate::inspector::apply_advanced(&code(&Gen::new(cx.project), n).flat(), n, cx.project);
+    let dart = crate::inspector::apply_advanced(&code_with(&Gen::new(cx.project), n, false).flat(), n, cx.project);
     let call = Dart::parse(&dart).unwrap_or_default();
     let field = call.find("TextFormField").unwrap_or_default();
     let value = match f::rt_val(cx, n) {

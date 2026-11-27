@@ -527,6 +527,39 @@ impl ImageFit {
 
 pub use props::WidgetProps;
 
+/// One field's rules in a Form (FlutterFlow's `Form.validations[]`: Form Validation › each field of the form), kept
+/// on the Form (spec "validations", `crate::form_validation`): the field, Required and its message, the minimum and
+/// maximum number of characters and their messages, a rule (Email, Username, Website, Custom with its regular
+/// expression) and its message; a DropDown's or a PinCode's « nothing chosen » message.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FieldValidation {
+    /// The field's widget id.
+    pub field: u64,
+    pub required: bool,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub required_message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min_chars: Option<u32>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub min_message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_chars: Option<u32>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub max_message: String,
+    /// "" (none), "Email", "Username", "Website" or "Custom".
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub rule: String,
+    /// The Custom rule's regular expression.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub regex: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub invalid_message: String,
+    /// A DropDown's « Please choose an option » (FlutterFlow's `selectedOptionFailMsg`).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub option_message: String,
+}
+
 /// Settings of the captured form and display widgets (right/checkbox, switch, slider, divider,
 /// progressbar, image, circleimage, iconbutton, dropdown, radiobutton).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -2604,6 +2637,13 @@ pub struct NavItemStyle {
     pub active_icon: String,
     pub active_icon_size: Option<f32>,
     pub custom_text_style: bool,
+    /// The colours FlutterFlow keeps with the item's icons (`navIcon.colorValue`, `navActiveIcon.colorValue`): its
+    /// panel doesn't show them and its code doesn't write them (the bar's selected and unselected colours do); kept so
+    /// that the project says what the archive said.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub icon_color: Option<ColorRef>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub active_icon_color: Option<ColorRef>,
 }
 
 impl NavItemStyle {

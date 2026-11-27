@@ -105,7 +105,8 @@ ScaffoldMessenger.of(context).showSnackBar(
               ),
               style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
             ),
-            TextFormField(onFieldSubmitted: (value) async {
+            RawAutocomplete<String>(textEditingController: (_values['9402_controller${_values['9402#'] ?? 0}'] ??= TextEditingController(text: (_values['9402'] ?? 'It\'s me').toString())) as TextEditingController, focusNode: _focus["9402"], optionsBuilder: (textEditingValue) { if (textEditingValue.text == '') { return const Iterable<String>.empty(); } return <String>['Option 1'].where((option) => option.toLowerCase().contains(textEditingValue.text.toLowerCase())); }, optionsViewBuilder: (context, onSelected, options) { final controller = (_values['9402_controller${_values['9402#'] ?? 0}'] ??= TextEditingController(text: (_values['9402'] ?? 'It\'s me').toString())) as TextEditingController; return Align(alignment: AlignmentDirectional.topStart, child: Material(elevation: 4.0, color: context.appColors.primaryBackground, child: ConstrainedBox(constraints: BoxConstraints(maxHeight: 200.0), child: ListView.builder(padding: EdgeInsets.zero, shrinkWrap: true, itemCount: options.length, itemBuilder: (context, index) { final option = options.elementAt(index); final typed = controller.text.toLowerCase(); final at = typed.isEmpty ? -1 : option.toLowerCase().indexOf(typed); final spans = at < 0 ? [TextSpan(text: option, style: context.appTextStyles.bodyMedium)] : [TextSpan(text: option.substring(0, at), style: context.appTextStyles.bodyMedium), TextSpan(text: option.substring(at, at + typed.length), style: context.appTextStyles.bodyMedium), TextSpan(text: option.substring(at + typed.length), style: context.appTextStyles.bodyMedium)]; return InkWell(onTap: () => onSelected(option), child: Builder(builder: (context) { final highlighted = AutocompleteHighlightedOption.of(context) == index; return Container(color: highlighted ? context.appColors.secondaryBackground : null, padding: const EdgeInsets.all(16.0), child: Text.rich(TextSpan(children: spans))); })); })))); }, onSelected: (selection) { safeSetState(() => _values['9402'] = selection); FocusScope.of(context).unfocus(); }, fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
+              return TextFormField(onFieldSubmitted: (value) async {
 safeSetState(() { _values['9402'] = value; });
 ScaffoldMessenger.of(context).hideCurrentSnackBar();
 ScaffoldMessenger.of(context).showSnackBar(
@@ -113,57 +114,60 @@ ScaffoldMessenger.of(context).showSnackBar(
 );
 context.safePop();
 },
-              initialValue: (_values['9402'] ?? 'It\'s me').toString(),
-              focusNode: _focus['9402'],
-              onChanged: (v) async {
+                controller: controller,
+                focusNode: _focus['9402'],
+                onChanged: (v) async {
 safeSetState(() { _values['9402'] = v; });
 ScaffoldMessenger.of(context).hideCurrentSnackBar();
 ScaffoldMessenger.of(context).showSnackBar(
   SnackBar(content: Text('Changed'), duration: Duration(milliseconds: 4000)),
 );
 },
-              obscureText: false,
-              decoration: InputDecoration(
-                labelText: 'Email',
-                hintText: 'you@example.com',
-                floatingLabelBehavior: FloatingLabelBehavior.always,
-                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: Color(0x00000000), width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                filled: true,
-                fillColor: context.appColors.secondaryBackground,
-              ),
-              style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
-              textAlign: TextAlign.center,
-            
+                obscureText: false,
+                decoration: InputDecoration(
+                  labelText: 'Email',
+                  hintText: 'you@example.com',
+                  floatingLabelBehavior: FloatingLabelBehavior.always,
+                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                  focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: Color(0x00000000), width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                  filled: true,
+                  fillColor: context.appColors.secondaryBackground,
+                ),
+                style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
+                textAlign: TextAlign.center,
+              
 autofillHints: [AutofillHints.email],
 keyboardType: TextInputType.emailAddress,
 textInputAction: TextInputAction.next,
-),
-            TextFormField(
-              initialValue: (_values['9403'] ?? '').toString(),
-              focusNode: _focus['9403'],
-              onChanged: (v) async {
+);
+            }),
+            RawAutocomplete<String>(textEditingController: (_values['9403_controller${_values['9403#'] ?? 0}'] ??= TextEditingController(text: (_values['9403'] ?? '').toString())) as TextEditingController, focusNode: _focus["9403"], optionsBuilder: (textEditingValue) { if (textEditingValue.text == '') { return const Iterable<String>.empty(); } return <String>['Option 1'].where((option) => option.toLowerCase().contains(textEditingValue.text.toLowerCase())); }, optionsViewBuilder: (context, onSelected, options) { final controller = (_values['9403_controller${_values['9403#'] ?? 0}'] ??= TextEditingController(text: (_values['9403'] ?? '').toString())) as TextEditingController; return Align(alignment: AlignmentDirectional.topStart, child: Material(elevation: 4.0, color: context.appColors.primaryBackground, child: ConstrainedBox(constraints: BoxConstraints(maxHeight: 200.0), child: ListView.builder(padding: EdgeInsets.zero, shrinkWrap: true, itemCount: options.length, itemBuilder: (context, index) { final option = options.elementAt(index); final typed = controller.text.toLowerCase(); final at = typed.isEmpty ? -1 : option.toLowerCase().indexOf(typed); final spans = at < 0 ? [TextSpan(text: option, style: context.appTextStyles.bodyMedium)] : [TextSpan(text: option.substring(0, at), style: context.appTextStyles.bodyMedium), TextSpan(text: option.substring(at, at + typed.length), style: context.appTextStyles.bodyMedium), TextSpan(text: option.substring(at + typed.length), style: context.appTextStyles.bodyMedium)]; return InkWell(onTap: () => onSelected(option), child: Builder(builder: (context) { final highlighted = AutocompleteHighlightedOption.of(context) == index; return Container(color: highlighted ? context.appColors.secondaryBackground : null, padding: const EdgeInsets.all(16.0), child: Text.rich(TextSpan(children: spans))); })); })))); }, onSelected: (selection) { safeSetState(() => _values['9403'] = selection); FocusScope.of(context).unfocus(); }, fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
+              return TextFormField(
+                controller: controller,
+                focusNode: _focus['9403'],
+                onChanged: (v) async {
 safeSetState(() { _values['9403'] = v; });
 },
-              obscureText: !(_values['9403_visibility'] as bool? ?? false),
-              decoration: InputDecoration(
-                suffixIcon: FullFocusIndicator(
-                  onTap: () async { safeSetState(() => _values['9403_visibility'] = !(_values['9403_visibility'] as bool? ?? false)); },
-                  border: Border.all(color: context.appColors.primary, width: 2.0),
-                  borderRadius: BorderRadius.circular(8.0),
-                  padding: EdgeInsets.all(2.0),
-                  child: Icon((_values['9403_visibility'] as bool? ?? false) ? Icons.visibility_outlined : Icons.visibility_off_outlined,),
+                obscureText: !(_values['9403_visibility'] as bool? ?? false),
+                decoration: InputDecoration(
+                  suffixIcon: FullFocusIndicator(
+                    onTap: () async { safeSetState(() => _values['9403_visibility'] = !(_values['9403_visibility'] as bool? ?? false)); },
+                    border: Border.all(color: context.appColors.primary, width: 2.0),
+                    borderRadius: BorderRadius.circular(8.0),
+                    padding: EdgeInsets.all(2.0),
+                    child: Icon((_values['9403_visibility'] as bool? ?? false) ? Icons.visibility_outlined : Icons.visibility_off_outlined,),
+                  ),
+                  labelText: 'Password',
+                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                  focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: Color(0x00000000), width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                  filled: true,
+                  fillColor: context.appColors.secondaryBackground,
                 ),
-                labelText: 'Password',
-                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: Color(0x00000000), width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                filled: true,
-                fillColor: context.appColors.secondaryBackground,
-              ),
-              style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
-            
+                style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
+              
 autofillHints: [AutofillHints.password],
-),
+);
+            }),
             TextFormField(
               initialValue: (_values['9404'] ?? '').toString(),
               focusNode: _focus['9404'],

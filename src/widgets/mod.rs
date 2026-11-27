@@ -373,6 +373,10 @@ const OWN_BINDINGS: &[(Kind, &[&str])] = &[
     (Kind::Button, &["disabled_color", "disabled_text_color", "hover_color", "hover_border_color", "hover_text_color", "hover_elevation"]),
     (Kind::IconButton, &["disabled_color", "disabled_icon_color", "hover_color", "hover_border_color", "hover_icon_color"]),
     (Kind::Image, &["hero_tag", "uploaded_file"]), (Kind::CircleImage, &["uploaded_file"]),
+    // A TextField's Autocomplete: its options from a variable, its Text Style and Highlight Text Style.
+    (Kind::TextField, CORNERS),
+    (Kind::TextField, &[crate::widgets::text_field::OPTIONS_BINDING, "option.size", "option.color", "option.line_height", "option.letter_spacing",
+        "substring.size", "substring.color", "substring.line_height", "substring.letter_spacing"]),
     (Kind::AudioPlayer, &["duration.line_height", "duration.letter_spacing"]),
     (Kind::Calendar, &["selected_radius", "title_style.size", "title_style.color", "title_style.line_height", "title_style.letter_spacing",
         "dow_style.size", "dow_style.color", "dow_style.line_height", "dow_style.letter_spacing", "date_style.size", "date_style.color", "date_style.line_height",

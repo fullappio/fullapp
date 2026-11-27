@@ -1164,13 +1164,28 @@ pub fn run_call(c: &ActionCall, pv: &mut Preview, project: &Project, ctx: &egui:
             let form = widget.and_then(|id| crate::app::find_node(project, id));
             let mut ok = true;
             if let Some(f) = form {
+                // Each field by the Form's rule for it (crate::form_validation): the message of the first rule it
+                // breaks under it until typed in. A Form without rules (an older project's) requires its TextFields.
+                let rules = crate::form_validation::rules(&f.props);
                 f.walk(&mut |n| {
-                    if n.kind == Kind::TextField {
-                        // An empty field fails and shows its error under it until typed in.
-                        let empty = pv.rt.vals.get(&n.id).map(|v| v.text.trim().is_empty()).unwrap_or(true);
-                        if empty { pv.rt.constants.insert(format!("error.{}", n.id), "Field is required".into()); } else { pv.rt.constants.remove(&format!("error.{}", n.id)); }
-                        ok &= !empty;
+                    let rule = rules.iter().find(|r| r.field == n.id).cloned()
+                        .or_else(|| (rules.is_empty() && n.kind == Kind::TextField).then(|| crate::model::FieldValidation { field: n.id, required: true, ..Default::default() }));
+                    let Some(rule) = rule else { return };
+                    let failed = match n.kind {
+                        Kind::TextField | Kind::PinCode => {
+                            let text = pv.rt.vals.get(&n.id).map(|v| v.text.trim().to_string()).unwrap_or_default();
+                            crate::form_validation::check(&rule, &text)
+                        }
+                        // A DropDown with no choice (nor initial option).
+                        Kind::DropDown => (rule.required && n.props.form().initial_option.is_empty()
+                            && pv.rt.vals.get(&n.id).is_none_or(|v| v.sel.is_none() && v.multi.is_empty())).then(|| rule.option_message.clone()),
+                        _ => None,
+                    };
+                    match &failed {
+                        Some(message) if n.kind != Kind::DropDown => { pv.rt.constants.insert(format!("error.{}", n.id), message.clone()); }
+                        _ => { pv.rt.constants.remove(&format!("error.{}", n.id)); }
                     }
+                    ok &= failed.is_none();
                 });
             }
             out = Some(ok.to_string());
@@ -2157,7 +2172,12 @@ fn widget_controller_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -
             let method = match c.get("action") { "Pause" => "pause", "Reset" => "reset", "Stop" => "stop", _ => "start" };
             vec![format!("_timerControllers['{id}']?.{method}();")]
         }
-        "validate_form" => vec![format!("final {out} = _formKeys['{id}']?.currentState?.validate() ?? false;")],
+        "validate_form" => {
+            // Its DropDowns that must have a choice, after the fields' validators (crate::form_validation).
+            let choices: String = id.parse::<u64>().map(|form| crate::form_validation::choice_checks(project, form)).unwrap_or_default().iter().map(|c| format!(" && {c}")).collect();
+            if choices.is_empty() { vec![format!("final {out} = _formKeys['{id}']?.currentState?.validate() ?? false;")] }
+            else { vec![format!("final {out} = (_formKeys['{id}']?.currentState?.validate() ?? false){choices};")] }
+        }
         "swipeable_stack" => {
             let method = match c.get("action") { "Swipe Right" => "swipeRight", "Swipe Up" => "swipeUp", "Swipe Down" => "swipeDown", "Undo" => "undo", _ => "swipeLeft" };
             vec![format!("_swipeableStackControllers['{id}']?.{method}();")]

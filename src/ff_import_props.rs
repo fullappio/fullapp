@@ -125,13 +125,29 @@ fn text_look(style_colours: Option<&std::collections::HashMap<String, ColorRef>>
 }
 
 /// A custom label, hint or error style of a TextField (`labelStyle`, `hintStyle`, `errorTextStyle`): its group of spec
-/// rows on (`<prefix>.custom`) with the theme style, size and colour (`widgets::text_field::ROWS`).
+/// rows on (`<prefix>.custom`) with the whole style (`style_group`).
 fn custom_style(p: &mut WidgetProps, prefix: &str, s: Option<&Value>, default: &str) {
     let Some(s) = s.filter(|s| s.as_object().is_some_and(|o| !o.is_empty())) else { return };
     put(p, &format!("{prefix}.custom"), "true");
-    put(p, &format!("{prefix}.style"), text_of(s, "themeStyle").map(|t| theme_style(&t)).unwrap_or_else(|| default.into()));
-    put_number(p, &format!("{prefix}.size"), number(s, "fontSizeValue").filter(|x| *x > 0.0));
-    put_colour(p, &format!("{prefix}.color"), colour(s, "colorValue"));
+    style_group(p, prefix, s, default);
+}
+
+/// A text style kept under a spec prefix as `form_kit::spec_style` reads it: the theme style, size, colour, family,
+/// weight, line height, letter spacing, italic, underline, strikethrough and shadows.
+fn style_group(p: &mut WidgetProps, prefix: &str, s: &Value, default: &str) {
+    let key = |k: &str| format!("{prefix}.{k}");
+    put(p, &key("style"), text_of(s, "themeStyle").map(|t| theme_style(&t)).unwrap_or_else(|| default.into()));
+    put_number(p, &key("size"), number(s, "fontSizeValue").filter(|x| *x > 0.0));
+    put_colour(p, &key("color"), colour(s, "colorValue"));
+    if let Some(f) = text_of(s, "fontFamily").filter(|f| !f.is_empty()) { put(p, &key("family"), f); }
+    if let Some(w) = weight(s, "fontWeightValue") { put(p, &key("weight"), w.to_string()); }
+    put_number(p, &key("line_height"), number(s, "heightValue").filter(|h| *h > 0.0));
+    put_number(p, &key("letter_spacing"), number(s, "letterSpacingValue").filter(|l| *l != 0.0));
+    if on(s, "italicValue") == Some(true) { put(p, &key("italic"), "true"); }
+    if flag(s, "underline") == Some(true) { put(p, &key("underline"), "true"); }
+    if flag(s, "strikethrough") == Some(true) { put(p, &key("strike"), "true"); }
+    let list: Vec<(f32, f32, f32, String)> = shadows(s.get("shadows")).into_iter().map(|([x, y, b], c)| (x, y, b, crate::widget_specs::encode_color(&c))).collect();
+    if !list.is_empty() { put(p, &key("shadows"), serde_json::to_string(&list).unwrap_or_default()); }
 }
 
 /// Whether a text value says something (FlutterFlow leaves an empty text out): typed, translated or bound.
@@ -212,6 +228,13 @@ impl Reader<'_> {
                     put(p, "safe_edges", format!("{},{},{},{}", edge("top"), edge("left"), edge("right"), edge("bottom")));
                 }
                 if let Some(clip) = flag(&c, "clipContent") { p.container_mut().clip = clip; }
+                // The background image's type, Cached and alignment (its Set Dark Mode picture below).
+                if let Some(i) = at(&c, "boxDecoration.image").filter(|_| !p.container().background_image.is_empty()) {
+                    if text_of(i, "type").as_deref() == Some("FF_IMAGE_TYPE_ASSET") { put(p, "bg_type", "asset"); }
+                    if flag(i, "cached") == Some(true) { put(p, "bg_cached", "true"); }
+                    let (ax, ay) = (number(i, "imageAlignment.xValue"), number(i, "imageAlignment.yValue"));
+                    if ax.is_some() || ay.is_some() { crate::layout_props::set_spec_align(p, "bg_align", Some((ax.unwrap_or(0.0), ay.unwrap_or(0.0)))); }
+                }
                 if text_of(&c, "boxDecoration.boxShape").as_deref() != Some("FF_BOX_SHAPE_CIRCLE") { corners(p, at(&c, "boxDecoration.borderRadius")); }
                 // Set Dark Mode of the background picture: the file shown while the app is dark.
                 if flag(&c, "boxDecoration.image.hasDarkModeAsset") == Some(true) && !p.container().background_image.is_empty() {
@@ -259,6 +282,29 @@ impl Reader<'_> {
                         put(p, "dark_path", file);
                     }
                 }
+                // Use Hero Animation and its tag (`image.hero`).
+                if let Some(h) = i.get("hero") {
+                    if let Some(e) = flag(h, "enabled") { p.form_mut().hero = e; }
+                    if let Some(tag) = text_of(h, "tagValue.inputValue").filter(|t| !t.trim().is_empty()) { put(p, "hero_tag", tag); }
+                }
+                // Image Alignment (one axis written: the other is 0).
+                let (ax, ay) = (number(&i, "imageAlignment.xValue"), number(&i, "imageAlignment.yValue"));
+                if kind == Kind::Image && (ax.is_some() || ay.is_some()) {
+                    let a = (ax.unwrap_or(0.0), ay.unwrap_or(0.0));
+                    crate::widgets::image::set_image_alignment(p, (a != (0.0, 0.0)).then_some(a));
+                }
+                // Use Blur Hash and its string, typed or from a variable (bound once the variables are read).
+                if kind == Kind::Image {
+                    if let Some(b) = on(&i, "useBlurHashValue") { put(p, "blur_hash", b.to_string()); }
+                    match i.get("blurHashStringValue") {
+                        Some(h) if h.get("variable").is_some() => { p.spec.insert(crate::ff_import_actions::raw_bind_key("blur_hash_string", VarType::String), h.to_string()); }
+                        Some(h) => if let Some(s) = text_of(h, "inputValue").filter(|s| !s.is_empty()) { put(p, "blur_hash_string", s); },
+                        None => {}
+                    }
+                    // Mem Width / Mem Height (cacheWidth, cacheHeight).
+                    put_number(p, "mem_w", number(&i, "cacheWidthValue").filter(|v| *v > 0.0));
+                    put_number(p, "mem_h", number(&i, "cacheHeightValue").filter(|v| *v > 0.0));
+                }
             }
             Kind::Button => {
                 let b = group("button");
@@ -299,6 +345,13 @@ impl Reader<'_> {
                 }
             }
             Kind::TextField => self.text_field(n, v),
+            Kind::Form => {
+                // Its fields' rules (crate::form_validation), the fields read before it; Automatically Validate.
+                let f = group("form");
+                let rules = crate::form_validation::read(&f, &self.widget_keys);
+                crate::form_validation::set_rules(&mut n.props, &rules);
+                if let Some(m) = text_of(&f, "autovalidateMode") { put(&mut n.props, "auto_validate", (m != "DISABLED").to_string()); }
+            }
             Kind::DropDown => {
                 let d = group("dropDown");
                 let p = &mut n.props;
@@ -362,6 +415,8 @@ impl Reader<'_> {
                 put_colour(p, "icon_color", colour(&e, "iconColorValue"));
                 if let Some(pad) = e.get("iconPadding").and_then(padding_of) { put(p, "icon_padding", format!("{},{},{},{}", pad[0], pad[1], pad[2], pad[3])); }
                 put_colour(p, "background", colour(&e, "backgroundColorValue"));
+                // Header Alignment: TOP (the panel's Start), CENTER, BOTTOM (End).
+                if let Some(a) = text_of(&e, "headerAlignment") { put(p, "header_align", match a.as_str() { "CENTER" => "Center", "BOTTOM" => "End", _ => "Start" }); }
             }
             Kind::MouseRegion => {
                 let m = group("mouseRegion");
@@ -449,6 +504,8 @@ impl Reader<'_> {
         if let Some(c) = colour(&d, "hoverColorValue") { p.text_field_mut().hover_color = c; }
         if let Some(w) = number(&d, "borderWidthValue") { *p.border_width_mut() = w; }
         if let Some(r) = super::radius(&d, "borderRadius") { *p.radius_mut() = r; }
+        // Corners set one by one (spec "radii").
+        corners(p, d.get("borderRadius"));
         if let Some(pad) = d.get("contentPadding").and_then(padding_of) { p.text_field_mut().content_padding = pad; }
         if let Some(x) = on(&d, "denseValue") { p.text_field_mut().dense = x; }
         if let Some(x) = on(&d, "alignLabelWithHintValue") { p.text_field_mut().align_label_with_hint = x; }
@@ -456,6 +513,24 @@ impl Reader<'_> {
         match at(&t, "leadingIconValue.inputValue.iconDataValue.inputValue").and_then(icon_value) {
             Some(icon) => *p.icon_mut() = icon,
             None => p.icon_mut().clear(),
+        }
+        // The prefix icon's size and colour, the suffix (trailing) icon and its own: kept as written (FlutterFlow's
+        // panel keeps them without an icon too), drawn and written only with an icon.
+        for (path, prefix) in [("leadingIconValue.inputValue", "prefix"), ("trailingIconValue.inputValue", "trailing")] {
+            let Some(icon) = at(&t, path) else { continue };
+            put_number(p, &format!("{prefix}_size"), number(icon, "sizeValue"));
+            put_colour(p, &format!("{prefix}_color"), colour(icon, "colorValue"));
+        }
+        if let Some(icon) = at(&t, "trailingIconValue.inputValue.iconDataValue.inputValue").and_then(icon_value) { put(p, "trailing_icon", icon); }
+        // Autocomplete's option styles (`optionTextStyle`, the typed part's `optionSubstringStyle`) and its options
+        // from a variable (bound once the variables are read).
+        let autocomplete = flag(&t, "autocomplete") == Some(true);
+        if autocomplete {
+            if let Some(s) = t.get("optionTextStyle").filter(|s| s.as_object().is_some_and(|o| !o.is_empty())) { style_group(p, "option", s, "Body Medium"); }
+            if let Some(s) = t.get("optionSubstringStyle").filter(|s| s.as_object().is_some_and(|o| !o.is_empty())) { style_group(p, "substring", s, "Body Medium"); }
+            if let Some(o) = t.get("optionsValue").filter(|o| o.get("variable").is_some()) {
+                p.spec.insert(crate::ff_import_actions::raw_bind_key(crate::widgets::text_field::OPTIONS_BINDING, VarType::String), o.to_string());
+            }
         }
         // A password field shows its eye icon (FlutterFlow writes no switch for it).
         if p.obscure() { *p.password_toggle_mut() = true; }
@@ -501,6 +576,17 @@ impl Reader<'_> {
             field(fields, "updateDelay", VarType::Double, crate::codegen::dart_f32(ms));
         }
         if let Some(x) = flag(&t, "setStateOnFocusChanged") { field(fields, "updateOnFocus", VarType::Boolean, x.to_string()); }
+        // Autocomplete: its options, the list's height, elevation, background and highlight colours.
+        if autocomplete {
+            field(fields, "autocomplete", VarType::Boolean, "true");
+            let options: Vec<String> = at(&t, "options.texts").and_then(Value::as_array).into_iter().flatten()
+                .filter_map(|o| text_of(o, "textValue.inputValue").or_else(|| text_of(o, "translatableText.textValue.inputValue"))).collect();
+            if !options.is_empty() { field(fields, "autocompleteOptions", VarType::String, serde_json::to_string(&options).unwrap_or_default()); }
+            if let Some(h) = number(&t, "optionsOverlayHeight.pixelsValue").filter(|h| h.is_finite() && *h > 0.0) { field(fields, "autocompleteHeight", VarType::Double, crate::codegen::dart_f32(h)); }
+            if let Some(e) = number(&t, "optionElevationValue") { field(fields, "autocompleteElevation", VarType::Double, crate::codegen::dart_f32(e)); }
+            if let Some(c) = colour(&t, "optionBackgroundColorValue") { field(fields, "autocompleteColor", VarType::String, crate::widget_specs::encode_color(&c)); }
+            if let Some(c) = colour(&t, "optionHighlightColorValue") { field(fields, "autocompleteHighlightColor", VarType::String, crate::widget_specs::encode_color(&c)); }
+        }
     }
 }
 
@@ -596,6 +682,129 @@ mod tests {
             "hasHoverStyle": true, "hoverColorValue": {"inputValue": {"themeColor": "PRIMARY_BACKGROUND"}}}}"#);
         let b = n.props.button();
         assert_eq!((n.props.spec.get("radii").map(String::as_str), &b.disabled_color, b.show_loading, b.icon_trailing, b.hover_style), (Some("8,0,0,8"), &ColorRef::theme("Alternate"), false, true, true));
+    }
+
+    /// A project's files: a page whose outline is `outline` (its body's YAML), each widget's file by its key.
+    fn project_of(outline: &str, widgets: &[(&str, &str)], scaffold: &str) -> crate::model::Project {
+        let mut files = BTreeMap::new();
+        files.insert("app-details.yaml".to_string(), "name: Sample\n".to_string());
+        files.insert("page/id-Scaffold_p1.yaml".to_string(), "name: Home\n".to_string());
+        files.insert("page/id-Scaffold_p1/page-widget-tree-outline.yaml".to_string(), format!(r#"{{"node": {{"key": "Scaffold_p1", {outline}}}}}"#));
+        let dir = "page/id-Scaffold_p1/page-widget-tree-outline/node";
+        files.insert(format!("{dir}/id-Scaffold_p1.yaml"), format!(r#"{{"key": "Scaffold_p1", "type": "Scaffold", "props": {scaffold}}}"#));
+        for (key, props) in widgets {
+            let ty = key.split('_').next().unwrap();
+            files.insert(format!("{dir}/id-{key}.yaml"), format!(r#"{{"key": "{key}", "type": "{ty}", "props": {props}}}"#));
+        }
+        crate::ff_import::project_from(&files).unwrap().0
+    }
+
+    /// Saved (the project's file) and read back from the YAML archive, the same widget.
+    fn kept(project: &crate::model::Project, id: u64) -> (Node, Node) {
+        let back = crate::model::project_from_json(&crate::model::project_to_json(project)).unwrap();
+        let archive = crate::project_yaml::files(&back);
+        let read = crate::project_yaml_read::read(&archive.into_iter().collect()).unwrap();
+        (crate::app::find_node(&back, id).unwrap().clone(), crate::app::find_node(&read, id).unwrap().clone())
+    }
+
+    #[test]
+    fn a_text_field_keeps_its_suffix_icon_corners_styles_and_autocomplete() {
+        let p = project_of(r#""body": {"key": "TextField_w1"}"#, &[("TextField_w1", r#"{"textField": {
+            "leadingIconValue": {"inputValue": {"iconDataValue": {"inputValue": {"name": "search", "family": "MaterialIcons"}}, "sizeValue": {"inputValue": 20}, "colorValue": {"inputValue": {"themeColor": "PRIMARY"}}}},
+            "trailingIconValue": {"inputValue": {"iconDataValue": {"inputValue": {"name": "mic_none", "family": "MaterialIcons"}}, "sizeValue": {"inputValue": 22}, "colorValue": {"inputValue": {"value": "4285887861"}}}},
+            "inputDecoration": {"borderRadius": {"topLeftValue": {"inputValue": 12}, "bottomRightValue": {"inputValue": 12}},
+                "hintStyle": {"themeStyle": "BODY_SMALL", "fontWeightValue": {"inputValue": "w600"}, "heightValue": {"inputValue": 1.4}, "fontFamily": "Inter", "letterSpacingValue": {"inputValue": 0.5}}},
+            "autocomplete": true, "options": {"texts": [{"textValue": {"inputValue": "Paris"}}, {"textValue": {"inputValue": "Lyon"}}]},
+            "optionsOverlayHeight": {"pixelsValue": {"inputValue": 180}}, "optionElevationValue": {"inputValue": 6},
+            "optionBackgroundColorValue": {"inputValue": {"themeColor": "PRIMARY_BACKGROUND"}}, "optionHighlightColorValue": {"inputValue": {"themeColor": "ALTERNATE"}},
+            "optionTextStyle": {"themeStyle": "BODY_LARGE"}, "optionSubstringStyle": {"themeStyle": "BODY_LARGE", "fontWeightValue": {"inputValue": "w700"}}}}"#)], "{}");
+        let id = p.pages[0].root.id;
+        let n = &p.pages[0].root;
+        let s = |k: &str| n.props.spec.get(k).cloned().unwrap_or_default();
+        assert_eq!([s("trailing_icon"), s("trailing_size"), s("trailing_color"), s("prefix_size"), s("prefix_color"), s("radii")],
+            ["mic_none", "22", "#757575ff", "20", "Primary", "12,0,0,12"].map(String::from));
+        assert_eq!([s("hint.weight"), s("hint.line_height"), s("hint.family"), s("hint.letter_spacing"), s("option.style"), s("substring.weight")],
+            ["600", "1.4", "Inter", "0.5", "Body Large", "700"].map(String::from));
+        let f = |k: &str| n.inspector.widget_fields.get(k).map(|i| i.value.clone()).unwrap_or_default();
+        assert_eq!([f("autocomplete"), f("autocompleteOptions"), f("autocompleteHeight"), f("autocompleteElevation"), f("autocompleteColor"), f("autocompleteHighlightColor")],
+            ["true", r#"["Paris","Lyon"]"#, "180.0", "6.0", "Primary Background", "Alternate"].map(String::from));
+        let (saved, read) = kept(&p, id);
+        assert_eq!((&saved.props.spec, &saved.inspector.widget_fields), (&n.props.spec, &n.inspector.widget_fields));
+        assert_eq!(read.props.spec, n.props.spec);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        for part in ["prefixIcon: Icon(Icons.search, color: context.appColors.primary, size: 20.0)", "suffixIcon: Icon(Icons.mic_none, color: Color(0xFF757575), size: 22.0)",
+            "borderRadius: BorderRadius.only(topLeft: Radius.circular(12.0), topRight: Radius.circular(0.0), bottomLeft: Radius.circular(0.0), bottomRight: Radius.circular(12.0))",
+            "RawAutocomplete<String>(", "<String>['Paris', 'Lyon'].where((option) =>", "maxHeight: 180.0", "elevation: 6.0", "controller: controller,", "AutocompleteHighlightedOption.of(context)"] {
+            assert!(code.contains(part), "{part} in\n{code}");
+        }
+        assert!(!code.contains("initialValue:"), "a controller, no initial value: {code}");
+    }
+
+    #[test]
+    fn a_form_keeps_its_fields_rules() {
+        let p = project_of(r#""body": {"key": "Form_f1", "children": [{"key": "Column_c1", "children": [{"key": "TextField_t1"}, {"key": "PinCode_p1"}, {"key": "DropDown_d1"}]}]}"#, &[
+            ("Form_f1", r#"{"form": {"autovalidateMode": "ALWAYS", "validations": [
+                {"isRequired": true, "nodeKeyRef": {"key": "TextField_t1"}, "text": {"isRequiredFailMsg": {"textValue": {"inputValue": "Email please"}}, "emailRegex": true, "invalidTextFailMsg": {"textValue": {"inputValue": "Not an email"}}}},
+                {"isRequired": true, "nodeKeyRef": {"key": "PinCode_p1"}, "pinCode": {"isRequiredFailMsg": {"textValue": {"inputValue": "Enter the code"}}}},
+                {"isRequired": true, "nodeKeyRef": {"key": "DropDown_d1"}, "dropDown": {}}]}}"#),
+            ("Column_c1", "{}"), ("TextField_t1", "{}"), ("PinCode_p1", "{}"), ("DropDown_d1", r#"{"dropDown": {"options": [{"textValue": {"inputValue": "A"}}]}}"#)], "{}");
+        let form = &p.pages[0].root;
+        assert_eq!(form.kind, Kind::Form);
+        let rules = crate::form_validation::rules(&form.props);
+        assert_eq!((rules.len(), rules[0].rule.as_str(), rules[1].required_message.as_str(), form.props.spec.get("auto_validate").map(String::as_str)), (3, "Email", "Enter the code", Some("true")));
+        let (saved, read) = kept(&p, form.id);
+        assert_eq!((crate::form_validation::rules(&saved.props), crate::form_validation::rules(&read.props)), (rules.clone(), rules.clone()));
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("validator: (val) { if (val == null || val.isEmpty) { return 'Email please'; } if (!RegExp("), "{code}");
+        assert!(code.contains("return 'Not an email'; } return null; }"), "{code}");
+        assert!(code.contains("validator: (val) { if (val == null || val.isEmpty) { return 'Enter the code'; } return null; }"), "the PinCode's: {code}");
+    }
+
+    #[test]
+    fn dark_pictures_header_alignment_and_image_settings_are_read() {
+        let p = project_of(r#""body": {"key": "Column_c1", "children": [{"key": "Image_i1"}, {"key": "Container_b1"}, {"key": "Expandable_e1"}]}"#, &[
+            ("Column_c1", "{}"),
+            ("Image_i1", r#"{"image": {"type": "FF_IMAGE_TYPE_ASSET", "pathValue": {"inputValue": "light.png"}, "hasDarkModeAsset": true, "darkModePath": "dark.png",
+                "hero": {"enabled": true, "tagValue": {"inputValue": "photo"}}, "imageAlignment": {"xValue": {"inputValue": -1}}, "useBlurHashValue": {"inputValue": true},
+                "blurHashStringValue": {"inputValue": "LER3cxof~qt7"}, "cacheWidthValue": {"inputValue": 200}}}"#),
+            ("Container_b1", r#"{"container": {"boxDecoration": {"image": {"type": "FF_IMAGE_TYPE_ASSET", "pathValue": {"inputValue": "bg.png"}, "hasDarkModeAsset": true, "darkModePath": "bg-dark.png",
+                "cached": true, "imageAlignment": {"yValue": {"inputValue": 1}}}}}}"#),
+            ("Expandable_e1", r#"{"expandable": {"headerAlignment": "CENTER"}}"#)], "{}");
+        let kids = &p.pages[0].root.children;
+        let s = |n: &Node, k: &str| n.props.spec.get(k).cloned().unwrap_or_default();
+        let (image, container, expandable) = (&kids[0], &kids[1], &kids[2]);
+        assert_eq!([s(image, "dark_mode"), s(image, "dark_path"), s(image, "hero_tag"), s(image, "image_align"), s(image, "blur_hash"), s(image, "blur_hash_string"), s(image, "mem_w")],
+            ["true", "dark.png", "photo", "-1,0", "true", "LER3cxof~qt7", "200"].map(String::from));
+        assert!(image.props.form().hero);
+        assert_eq!([s(container, "bg_dark"), s(container, "bg_cached"), s(container, "bg_type"), s(container, "bg_align")],
+            ["bg-dark.png", "true", "asset", "0,1"].map(String::from));
+        assert_eq!(s(expandable, "header_align"), "Center");
+        for n in [image, container] {
+            let (saved, read) = kept(&p, n.id);
+            assert_eq!((&saved.props.spec, &read.props.spec), (&n.props.spec, &n.props.spec));
+        }
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("Image.asset(Theme.of(context).brightness == Brightness.dark ? 'assets/images/dark") && code.contains(" : 'assets/images/light"), "{code}");
+        assert!(code.contains("Image.asset(Theme.of(context).brightness == Brightness.dark ? 'assets/images/bg-dark.png' : 'assets/images/bg.png').image"), "{code}");
+        assert!(code.contains("headerAlignment: ExpandablePanelHeaderAlignment.center"), "{code}");
+    }
+
+    #[test]
+    fn an_app_bar_keeps_its_behaviour_and_flexible_title() {
+        let p = project_of(r#""appBar": {"key": "AppBar_a1"}, "body": {"key": "Column_c1"}"#, &[
+            ("AppBar_a1", r#"{"appBar": {"isSliver": true, "pinnedValue": {"inputValue": true}, "floating": true, "snapValue": {"inputValue": true},
+                "expandedHeight": {"pixelsValue": {"inputValue": 220}}, "titleInFlexibleSpaceBar": true, "titlePadding": {"leftValue": {"inputValue": 24}, "bottomValue": {"inputValue": 12}}}}"#),
+            ("Column_c1", "{}")], r#"{"scaffold": {"navBarItem": {"show": true, "navIcon": {"iconDataValue": {"inputValue": {"name": "home"}}, "colorValue": {"inputValue": {"value": "4288585374"}}},
+                "navActiveIcon": {"colorValue": {"inputValue": {"themeColor": "PRIMARY"}}}}}}"#);
+        let page = &p.pages[0];
+        let o = &page.app_bar.as_ref().unwrap().options;
+        assert!(o.collapsible && o.pinned && o.floating && o.snap && o.flexible_space);
+        assert_eq!((o.expanded_height, o.title_padding), (Some(220.0), Some([24.0, 0.0, 0.0, 12.0])));
+        assert_eq!((page.nav_style.icon_color.clone(), page.nav_style.active_icon_color.clone()), (Some(ColorRef::Custom([158, 158, 158, 255])), Some(ColorRef::theme("Primary"))));
+        let back = crate::model::project_from_json(&crate::model::project_to_json(&p)).unwrap();
+        assert_eq!((&back.pages[0].app_bar, &back.pages[0].nav_style), (&page.app_bar, &page.nav_style));
+        let code = crate::codegen::page_file(&p, page).text;
+        assert!(code.contains("pinned: true,") && code.contains("floating: true,") && code.contains("snap: true,") && code.contains("flexibleSpace: FlexibleSpaceBar("), "{code}");
     }
 
     #[test]

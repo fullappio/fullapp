@@ -329,7 +329,7 @@ fn container_heights(p: &WidgetProps, bg_open: bool) -> [f32; 7] {
     let colors = gradient_colors(p).len() as f32;
     // On: the rule 371 under the head's with two colours, 68 more for each other one.
     let gradient = if p.gradient() { 371.0 + 68.0 * (colors - 2.0) } else { 53.0 };
-    let background = if bg_open { 391.0 } else { 53.0 };
+    let background = if bg_open { 391.0 + background_dark_height(p) } else { 53.0 };
     let animated = if p.container().implicit_animated { 193.0 } else { 53.0 };
     let edges = p.spec.contains_key("safe_edges") && p.container().safe_area;
     [props, shadow, gradient, background, 198.0, animated, if edges { 83.0 } else { 53.0 }]
@@ -688,7 +688,7 @@ fn container_background(ui: &mut Ui, at: At, y: f32, p: &mut WidgetProps, open_i
     let right = at.half();
     if icon_button(ui, at.id("background-reset"), pos2(at.right() - 30.0, y + 27.0), '\u{e148}', "Reset Background Image").clicked() {
         p.container_mut().background_image.clear();
-        for k in ["bg_type", "bg_cached", "bg_fit", "bg_align"] { p.spec.remove(k); }
+        for k in ["bg_type", "bg_cached", "bg_fit", "bg_align", "bg_dark"] { p.spec.remove(k); }
     }
     label_at(ui, x, y + 51.0, "Image Type", MUTED);
     label_at(ui, right, y + 51.0, "Cached", MUTED);
@@ -732,6 +732,34 @@ fn container_background(ui: &mut Ui, at: At, y: f32, p: &mut WidgetProps, open_i
     let before = v;
     alignment(ui, at, "background", y + 259.0, &mut v);
     if v != before { set_spec_align(p, "bg_align", v); }
+    // An asset's Set Dark Mode and its « Dark Mode Image » (FlutterFlow's `hasDarkModeAsset`, `darkModePath`).
+    if p.spec.get("bg_type").is_some_and(|t| t == "asset") {
+        let cy = y + 391.0;
+        label_at(ui, x, cy - 5.0, "Set Dark Mode", MUTED);
+        // On while spec "bg_dark" is there: the picture's file (empty until one is chosen).
+        let mut dark = p.spec.contains_key("bg_dark");
+        if switch_at(ui, at.id("background-dark"), at.right(), cy, &mut dark) {
+            if dark { p.spec.insert("bg_dark".into(), String::new()); } else { p.spec.remove("bg_dark"); }
+        }
+        if dark {
+            label_at(ui, x, cy + 31.0, "Dark Mode Image", MUTED);
+            let current = p.spec.get("bg_dark").cloned().unwrap_or_default();
+            let mut choices: Vec<String> = assets.to_vec();
+            if !current.is_empty() && !choices.contains(&current) { choices.push(current.clone()); }
+            let names: Vec<String> = std::iter::once("None".to_string()).chain(choices.iter().map(|a| crate::media::name(a))).collect();
+            let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+            let at_dark = choices.iter().position(|a| *a == current).map_or(0, |i| i + 1);
+            if let Some(i) = search_dropdown(ui, at.id("background-dark-image"), Rect::from_min_size(pos2(x, cy + 50.0), vec2(at.w, FIELD)), &refs, at_dark) {
+                p.spec.insert("bg_dark".into(), if i == 0 { String::new() } else { choices[i - 1].clone() });
+            }
+        }
+    }
+}
+
+/// What an asset background's Set Dark Mode adds under Image Alignment: its switch row, and the picture's list while on.
+fn background_dark_height(p: &WidgetProps) -> f32 {
+    if !p.spec.get("bg_type").is_some_and(|t| t == "asset") { return 0.0; }
+    if p.spec.contains_key("bg_dark") { 100.0 } else { 36.0 }
 }
 
 /// Implicit Animated (07, 11): its ⓘ while the head is hovered; on: Animation Curve, Duration (ms) ⚙ as a slider

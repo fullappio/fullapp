@@ -20,8 +20,9 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
-    stored: &[],
-    description: "Flutter's Form around its fields (the Form Validation widget): its child (several: in a Column that stretches them, spacing apart), Automatically Validate its autovalidateMode; the Validate Form action checks the TextFields in it.",
+    // Its fields' rules (crate::form_validation).
+    stored: &["spec.validations"],
+    description: "Flutter's Form around its fields (the Form Validation widget): its child (several: in a Column that stretches them, spacing apart), Automatically Validate its autovalidateMode, each field's rules (Required, Min / Max Characters, Email, Username, Website or Custom Regex, their messages) its validator; the Validate Form action checks the fields in it.",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
@@ -70,6 +71,8 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     s.ink += 37.0;
     let mut on = crate::widget_specs::on(p, k, "auto_validate");
     if s.switch(ui, "Automatically Validate", None, "", &mut on) { p.spec.insert("auto_validate".into(), on.to_string()); }
+    // Each field of the form and its rules (crate::form_validation), under the switch.
+    crate::form_validation::panel(ui, &mut s, p, ctx.children);
     s.finish(ui, LAST);
 }
 

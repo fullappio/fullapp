@@ -35,6 +35,9 @@ pub struct Options {
     pub pinned: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub floating: bool,
+    /// Floating's Snap: the bar snaps fully into view as soon as the scroll goes up (SliverAppBar.snap).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub snap: bool,
     /// A collapsible bar's Expanded Height and Collapsed Height (unset: Flutter's).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expanded_height: Option<f32>,
@@ -389,6 +392,7 @@ pub fn properties(app: &mut FlowApp, ui: &mut Ui) {
         if bar.options.collapsible {
             switch_row(ui, "Pinned", Some(PINNED_TIP), Some((page, PINNED, bindings, &choices)), &mut bar.options.pinned);
             switch_row(ui, "Floating", Some(FLOATING_TIP), None, &mut bar.options.floating);
+            if bar.options.floating { switch_row(ui, "Snap", Some(SNAP_TIP), None, &mut bar.options.snap); }
         }
         ui.add_space(LAST_ROW);
     });
@@ -464,6 +468,7 @@ fn additional_editor(ui: &mut Ui, text: &mut String) {
 pub const SHOW_DEFAULT_BUTTON_TIP: &str = "Whether to show the default button (usually a back arrow) if the user can navigate back, or could also be a \"Show Drawer\"/menu icon if you have a Drawer on your page.";
 pub const COLLAPSIBLE_TIP: &str = "Whether the AppBar is a SliverAppBar that can collapse/expand as the user scrolls through the page. A SliverAppBar can also have different scroll behaviors than a traditional AppBar.";
 pub const PINNED_TIP: &str = "Whether to pin the AppBar to the top of the page, or allow it to disappear as the user scrolls.";
+pub const SNAP_TIP: &str = "With Floating: the AppBar snaps fully into view as soon as you start scrolling up, instead of following the scroll.";
 pub const FLOATING_TIP: &str = "Whether to make the AppBar \"floating\" so that it reappears as soon as you start scrolling up.";
 pub const EXPANDED_HEIGHT_TIP: &str = "The overall expanded height of the SliverAppBar (typically unset). By default this will be the Toolbar height plus the Bottom section height. See those properties for their respective defaults.";
 pub const COLLAPSED_HEIGHT_TIP: &str = "The collapsed height of the SliverAppBar toolbar (typically unset). This does not include the Bottom section height. By default this will be just the Toolbar height.";
@@ -613,6 +618,8 @@ pub fn scaffold_code(project: &Project, page: &Page, ab: &AppBar, parts: &Parts)
     if o.collapsible {
         args.push(format!("pinned: {}", bound(PINNED).unwrap_or_else(|| o.pinned.to_string())));
         args.push(format!("floating: {}", o.floating));
+        // Snap needs Floating (SliverAppBar's assertion).
+        if o.snap && o.floating { args.push("snap: true".into()); }
         if let Some(h) = height(ab, "expanded") { args.push(format!("expandedHeight: {}", h.dart())); }
         if let Some(h) = height(ab, "collapsed") { args.push(format!("collapsedHeight: {}", h.dart())); }
     }
