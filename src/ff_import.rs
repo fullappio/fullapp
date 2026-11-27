@@ -164,6 +164,12 @@ fn camel_words(key: &str) -> String {
     out
 }
 
+/// A colour of the theme's palette (`customPaletteColors`' `paletteColorName`, a name a widget's colour gives) by the
+/// name the theme keeps: primaryBtnText → « Primary Btn Text », « Icon Color » as it is.
+pub(crate) fn palette_name(name: &str) -> String {
+    if name.contains(' ') { name.trim().to_string() } else { camel_words(name.trim()) }
+}
+
 pub(crate) fn argb(value: &str) -> Option<[u8; 4]> {
     let v: u64 = value.trim().parse().ok()?;
     Some([(v >> 16) as u8, (v >> 8) as u8, v as u8, (v >> 24) as u8])
@@ -181,6 +187,8 @@ pub(crate) fn colour(v: &Value, path: &str) -> Option<ColorRef> {
     };
     let input = input.get("color").unwrap_or(input);
     if let Some(name) = text_of(input, "themeColor") { return Some(ColorRef::theme(&words(&name))); }
+    // A colour of the theme's palette (ShopApp's « lineColor »).
+    if let Some(name) = text_of(input, "paletteColorName") { return Some(ColorRef::theme(&palette_name(&name))); }
     text_of(input, "value").and_then(|s| argb(&s)).map(ColorRef::Custom)
 }
 
@@ -488,18 +496,18 @@ fn parameters(meta: &Value, text: Option<&str>) -> Vec<Variable> {
         var.is_list = list;
         var.data_type = structure;
         var.required = flag(v, "dataType.nonNullable").unwrap_or(false);
-        // An Action parameter's own arguments (« actionParamsValue »: Huber Eats' TipItem calls its action with
-        // buttonName): the callback's parameters, which the instances' actions read.
+        // An Action parameter's arguments (`nestedParams`; an older component's `actionParamsValue`): the callback
+        // given to an instance takes them (Fitness Onboarding's onDrag(delta)), its actions read them.
         if ty == VarType::Action {
-            for a in v.pointer("/actionParamsValue/inputValue").and_then(Value::as_array).cloned().unwrap_or_default() {
-                let Some(arg) = text_of(&a, "identifier.name") else { continue };
-                let (ty, structure, list) = declared_type(a.get("dataType").unwrap_or(&Value::Null));
-                let mut x = Variable::new(&arg, ty, "");
-                x.is_list = list;
-                x.data_type = structure;
-                x.required = flag(&a, "dataType.nonNullable").unwrap_or(false);
-                var.action_args.push(x);
-            }
+            let nested = v.pointer("/dataType/nestedParams").or_else(|| v.pointer("/actionParamsValue/inputValue")).and_then(Value::as_array).cloned().unwrap_or_default();
+            var.action_args = nested.iter().filter_map(|n| {
+                let (ty, structure, list) = declared_type(n.get("dataType").unwrap_or(&Value::Null));
+                let mut arg = Variable::new(&text_of(n, "identifier.name")?, ty, "");
+                arg.is_list = list;
+                arg.data_type = structure;
+                arg.required = flag(n, "dataType.nonNullable").unwrap_or(false);
+                Some(arg)
+            }).collect();
         }
         Some(var)
     }).collect()
@@ -538,6 +546,10 @@ struct Reader<'a> {
     page_ids: HashMap<String, u64>,
     /// App state fields' names by key (localStateUpdate names them by key).
     state_keys: HashMap<String, String>,
+    /// The app state fields' names: an old reference names no kind of state (`code_of`).
+    app_state_names: std::collections::HashSet<String>,
+    /// Every page's and component's state fields' names (`local_name`).
+    class_state_names: std::collections::HashSet<String>,
     /// App, page and component state fields' types by name (a comparison with FlutterFlow's empty value, `{}`, is one
     /// with the type's default: `userPremium == false`).
     state_types: HashMap<String, VarType>,
@@ -669,9 +681,19 @@ impl Reader<'_> {
     /// The state variable (app, page or component state) a value reads, by its key: a reference keeps the name the
     /// variable had when it was made (VocoStar's « menu » list reads « appCategory », renamed « appMenu »: the export
     /// didn't compile).
+    /// The kind of state a reference reads (`stateVariableType`): an old one names none (FlutterFlow's former « Local
+    /// State »): the app state's when it has that field (ShopApp's cart, searchonof).
+    fn state_kind(&self, var: &Value) -> Option<String> {
+        text_of(var, "baseVariable.localState.stateVariableType").or_else(|| self.local_name(var).filter(|n| self.app_state_names.contains(n)).map(|_| "APP_STATE".to_string()))
+    }
+
+    /// A state field's name: by its key (a field renamed since), unless the name the reference keeps is a field's
+    /// already (a key is the same in a page and its copy: Converto's Language page reads its « language », whose key
+    /// another page's « type » has).
     fn local_name(&self, var: &Value) -> Option<String> {
-        text_of(var, "baseVariable.localState.fieldIdentifier.key").and_then(|k| self.state_keys.get(&k).cloned())
-            .or_else(|| text_of(var, "baseVariable.localState.fieldIdentifier.name"))
+        let named = text_of(var, "baseVariable.localState.fieldIdentifier.name");
+        if let Some(n) = named.as_ref().filter(|n| self.class_state_names.contains(*n) || self.app_state_names.contains(*n)) { return Some(n.clone()); }
+        text_of(var, "baseVariable.localState.fieldIdentifier.key").and_then(|k| self.state_keys.get(&k).cloned()).or(named)
     }
 
     /// A custom widget's parameters (key, name) in their order, from its definition (`custom-widgets/id-*.yaml`).
@@ -757,7 +779,7 @@ impl Reader<'_> {
         let mut code = match text_of(v, "source")?.as_str() {
             "LOCAL_STATE" => {
                 let name = self.local_name(v)?;
-                let b = match text_of(v, "baseVariable.localState.stateVariableType").as_deref() {
+                let b = match self.state_kind(v).as_deref() {
                     Some("APP_STATE") => Binding::new(Source::AppState, &name),
                     Some("WIDGET_CLASS_STATE") => match owner {
                         Some(component) => { let mut b = Binding::new(Source::ComponentState, &name); b.page = Some(component); b }
@@ -1024,6 +1046,24 @@ impl Reader<'_> {
             }
             return Some(Input { ty, value: String::new(), variable: Some(Box::new(b)) });
         }
+        let bare = var.get("operations").is_none_or(|o| o.as_array().is_some_and(|a| a.is_empty()));
+        // The signed-in user (Firebase, Supabase authentication): the export's getters (auth_util), as a code
+        // expression (a calendar's userRef: Daily Streak's CalendarWithLoggedDays was given '').
+        if matches!(source.as_str(), "FIREBASE_AUTH_USER" | "SUPABASE_AUTH_USER") && bare {
+            let code = match text_of(var, "baseVariable.auth.property").as_deref() {
+                Some("USER_REFERENCE") => "currentUserReference",
+                Some("UID" | "USER_ID") => "currentUserUid",
+                Some("EMAIL") => "currentUserEmail",
+                Some("DISPLAY_NAME") => "currentUserDisplayName",
+                Some("PHOTO_URL") => "currentUserPhoto",
+                Some("PHONE_NUMBER") => "currentUserPhoneNumber",
+                _ => return None,
+            };
+            let mut b = Binding::new(Source::CustomExpression, crate::variable_sources::DART);
+            b.args.insert("expression".into(), Input::literal(VarType::String, code));
+            b.ty = Some(ty);
+            return Some(Input { ty, value: String::new(), variable: Some(Box::new(b)) });
+        }
         let name = text_of(var, "baseVariable.widgetClass.paramIdentifier.name").or_else(|| self.local_name(var))
             .or_else(|| text_of(var, "operations.0.accessDataStructField.fieldIdentifier.name"))?;
         // A document's reference (« mealRef → reference », a Document from Reference's): the document itself, whose
@@ -1036,9 +1076,9 @@ impl Reader<'_> {
                 (None, _) => Some(Binding::new(Source::PageParameter, &name)),
                 _ => None,
             },
-            "LOCAL_STATE" if text_of(var, "baseVariable.localState.stateVariableType").as_deref() == Some("APP_STATE") => Some(Binding::new(Source::AppState, &name)),
+            "LOCAL_STATE" if self.state_kind(var).as_deref() == Some("APP_STATE") => Some(Binding::new(Source::AppState, &name)),
             // The page's or the component's own state (VocoStar UserRecordVideo's isRecordingVideo, given to CameraRecord).
-            "LOCAL_STATE" if text_of(var, "baseVariable.localState.stateVariableType").as_deref() == Some("WIDGET_CLASS_STATE") => Some(match owner {
+            "LOCAL_STATE" if self.state_kind(var).as_deref() == Some("WIDGET_CLASS_STATE") => Some(match owner {
                 Some(component) => { let mut b = Binding::new(Source::ComponentState, &name); b.page = Some(component); b }
                 None => Binding::new(Source::PageState, &name),
             }),
@@ -1058,8 +1098,8 @@ impl Reader<'_> {
         let colour_input = |v: &Value| -> Option<Input> {
             let input = v.get("inputValue")?;
             let input = input.get("color").unwrap_or(input);
-            if let Some(name) = text_of(input, "themeColor") {
-                let mut b = Binding::new(Source::DesignToken, format!("color:{}", words(&name)));
+            if let Some(name) = text_of(input, "themeColor").map(|n| words(&n)).or_else(|| text_of(input, "paletteColorName").map(|n| palette_name(&n))) {
+                let mut b = Binding::new(Source::DesignToken, format!("color:{name}"));
                 b.ty = Some(VarType::Color);
                 return Some(Input { ty: VarType::Color, value: String::new(), variable: Some(Box::new(b)) });
             }
@@ -1154,7 +1194,7 @@ impl Reader<'_> {
                 if let Some(shown) = &fallback { p.spec.insert(format!("builder_{field}"), shown.clone()); }
                 Some(fallback.unwrap_or(format!("[{name}]")))
             }
-            ("LOCAL_STATE", _, Some(name), _) if text_of(var, "baseVariable.localState.stateVariableType").as_deref() == Some("APP_STATE") => {
+            ("LOCAL_STATE", _, Some(name), _) if self.state_kind(var).as_deref() == Some("APP_STATE") => {
                 let mut b = Binding::new(Source::AppState, &name);
                 b.ty = Some(VarType::String);
                 p.bindings.insert(field.into(), b);
@@ -1403,7 +1443,7 @@ impl Reader<'_> {
             }
             let plain = var.get("operations").is_none_or(|o| o.as_array().is_some_and(|a| a.is_empty()));
             let state = self.local_name(&var);
-            if let (Some(state), true, Some("APP_STATE")) = (state, plain, text_of(&var, "baseVariable.localState.stateVariableType").as_deref()) {
+            if let (Some(state), true, Some("APP_STATE")) = (state, plain, self.state_kind(&var).as_deref()) {
                 let mut b = Binding::new(Source::AppState, &state);
                 b.ty = Some(VarType::String);
                 n.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: name.clone(), value: Some(b), max_items: 0 });
@@ -2075,7 +2115,7 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
     let name = text_of(&details, "name").unwrap_or_else(|| "Imported app".into());
     let mut project = project_from_template("Blank", &name);
     let mut reader = Reader { files: &files, components: HashMap::new(), parameters: HashMap::new(), parameter_keys: HashMap::new(), kinds: kinds(), style_colours: HashMap::new(),
-        assets: asset_index(archive), fetched: HashMap::new(), page_ids: HashMap::new(), state_keys: HashMap::new(), state_types: HashMap::new(), widget_keys: HashMap::new(), report: Report { app_name: name.clone(), ..Default::default() },
+        assets: asset_index(archive), fetched: HashMap::new(), page_ids: HashMap::new(), state_keys: HashMap::new(), app_state_names: Default::default(), class_state_names: Default::default(), state_types: HashMap::new(), widget_keys: HashMap::new(), report: Report { app_name: name.clone(), ..Default::default() },
         data_keys: crate::ff_import_data::keys(&files), queries: 0, cached, used: Default::default() };
     // The project's uploaded files (pictures, animations, fonts): fetched, then known by name too
     // (fonts and icon fonts are looked up by file name), and listed in its Media.
@@ -2124,9 +2164,13 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
 
     // The theme's colours, light and dark.
     if let Some(Value::Object(scheme)) = yaml(&files, "theme/color-scheme.yaml") {
-        for (key, v) in scheme {
+        // The palette's own colours (`customPaletteColors`: b0vs's primaryBtnText and lineColor, which its custom
+        // widgets read by name), after the theme's.
+        let palette: Vec<(String, Value)> = scheme.get("customPaletteColors").and_then(Value::as_array).cloned().unwrap_or_default().into_iter()
+            .filter_map(|c| Some((text_of(&c, "paletteColorName")?, c))).collect();
+        for (key, v) in scheme.into_iter().filter(|(k, _)| k != "customPaletteColors").chain(palette) {
             let (Some(light), dark) = (text_of(&v, "value").and_then(|s| argb(&s)), text_of(&v, "darkModeColor.value").and_then(|s| argb(&s))) else { continue };
-            let colour_name = camel_words(&key);
+            let colour_name = palette_name(&key);
             match project.theme.colors.iter_mut().find(|c| c.name.eq_ignore_ascii_case(&colour_name)) {
                 Some(c) => { c.light = light; c.dark = dark.unwrap_or(light); }
                 None => project.theme.colors.push(ThemeColor { name: colour_name, light, dark: dark.unwrap_or(light) }),
@@ -2163,6 +2207,7 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
             var.is_list = list;
             var.persisted = flag(f, "persisted").unwrap_or(false);
             if let Some(key) = text_of(f, "parameter.identifier.key") { reader.state_keys.insert(key, name.clone()); }
+            reader.app_state_names.insert(name.clone());
             if !list { reader.state_types.insert(name.clone(), ty); }
             if !project.app_state.iter().any(|v| v.name == name) { project.app_state.push(var); }
         }
@@ -2176,6 +2221,7 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
             if let (Some(key), Some(name)) = (text_of(&f, "parameter.identifier.key"), text_of(&f, "parameter.identifier.name")) {
                 let (ty, _, list) = declared_type(at(&f, "parameter.dataType").unwrap_or(&Value::Null));
                 if !list { reader.state_types.entry(name.clone()).or_insert(ty); }
+                reader.class_state_names.insert(name.clone());
                 reader.state_keys.entry(key).or_insert(name);
             }
         }
@@ -2710,8 +2756,8 @@ fn nav_bar(project: &mut Project, files: &BTreeMap<String, String>, page_ids: &H
     project.show_nav_bar = flag(&bar, "show").unwrap_or(false);
     let hex = |project: &Project, v: Option<&Value>| -> Option<String> {
         let v = v?;
-        let c = match text_of(v, "themeColor") {
-            Some(name) => project.theme.color(&words(&name), false),
+        let c = match text_of(v, "themeColor").map(|n| words(&n)).or_else(|| text_of(v, "paletteColorName").map(|n| palette_name(&n))) {
+            Some(name) => project.theme.color(&name, false),
             None => argb(&text_of(v, "value")?)?,
         };
         Some(format!("#{:02X}{:02X}{:02X}", c[0], c[1], c[2]))
@@ -2760,6 +2806,30 @@ fn first_text_node(n: &Node) -> Option<&Node> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The palette's own colours (`customPaletteColors`) are theme colours, which a widget's colour names
+    /// (`paletteColorName`) and custom code reads by name (b0vs's primaryBtnText, ShopApp's lineColor).
+    #[test]
+    fn a_templates_palette_colours_are_the_themes() {
+        let mut files = BTreeMap::new();
+        let mut put = |path: &str, text: &str| { files.insert(path.to_string(), text.to_string()); };
+        put("app-details.yaml", r#"{"name": "T"}"#);
+        put("fullapp-marketplace.json", r#"{"item": "x", "schema": "FFProject"}"#);
+        put("theme/color-scheme.yaml", r#"{"primary": {"value": "4283120111"}, "customPaletteColors": [{"value": "4294967295", "paletteColorName": "primaryBtnText", "darkModeColor": {"value": "4278190080"}}, {"value": "4292928487", "paletteColorName": "Icon Color"}]}"#);
+        put("page/id-Scaffold_a.yaml", r#"{"name": "Home"}"#);
+        put("page/id-Scaffold_a/page-widget-tree-outline.yaml", r#"{"node": {"key": "Scaffold_a", "body": {"key": "Column_b", "children": [{"key": "Icon_i"}]}}}"#);
+        let dir = "page/id-Scaffold_a/page-widget-tree-outline/node";
+        put(&format!("{dir}/id-Scaffold_a.yaml"), r#"{"key": "Scaffold_a", "type": "Scaffold"}"#);
+        put(&format!("{dir}/id-Column_b.yaml"), r#"{"key": "Column_b", "type": "Column"}"#);
+        put(&format!("{dir}/id-Icon_i.yaml"), r#"{"key": "Icon_i", "type": "Icon", "props": {"icon": {"iconDataValue": {"inputValue": {"codePoint": 58136, "family": "MaterialIcons", "name": "home"}}, "colorValue": {"inputValue": {"paletteColorName": "Icon Color"}}}}}"#);
+        let (project, _) = marketplace_project(&files).unwrap();
+        let colour = |name: &str| project.theme.colors.iter().find(|c| c.name == name).map(|c| (c.light, c.dark));
+        assert_eq!(colour("Primary Btn Text"), Some(([255, 255, 255, 255], [0, 0, 0, 255])), "{:?}", project.theme.colors.iter().map(|c| &c.name).collect::<Vec<_>>());
+        assert!(colour("Icon Color").is_some());
+        let mut found = None;
+        project.pages[0].root.walk(&mut |n| if n.kind == Kind::Icon { found = Some(format!("{:?}", n.props)); });
+        assert!(found.as_deref().is_some_and(|p| p.contains("Icon Color")), "{found:?}");
+    }
 
     /// The theme's own icon fonts (theme.yaml `customIconFamilys`, ShopApp's « Menu »): their file from the cache,
     /// declared for the canvas and the export, their icons the picker's; an icon of the AppBar's Leading draws its
@@ -3210,7 +3280,7 @@ mod tests {
         let v: Value = serde_json::from_str(r#"{"expanded": {"expandedType": "FLEXIBLE"}}"#).unwrap();
         let files = BTreeMap::new();
         let mut reader = Reader { files: &files, components: HashMap::new(), parameters: HashMap::new(), parameter_keys: HashMap::new(), kinds: kinds(), style_colours: HashMap::new(),
-            assets: HashMap::new(), fetched: HashMap::new(), page_ids: HashMap::new(), state_keys: HashMap::new(), state_types: HashMap::new(), widget_keys: HashMap::new(), report: Report::default(),
+            assets: HashMap::new(), fetched: HashMap::new(), page_ids: HashMap::new(), state_keys: HashMap::new(), app_state_names: Default::default(), class_state_names: Default::default(), state_types: HashMap::new(), widget_keys: HashMap::new(), report: Report::default(),
             data_keys: Default::default(), queries: 0, cached: HashMap::new(), used: Default::default() };
         reader.common(&mut p, &v);
         assert_eq!((p.flex, p.flexible), (1, true));

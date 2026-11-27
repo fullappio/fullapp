@@ -249,6 +249,9 @@ struct Reader<'a> {
     struct_fields: HashMap<String, String>,
     /// The names state fields go by in the archive's references, by key (a field an update names by key only).
     state_names: HashMap<String, String>,
+    /// Each action's output name now, by the action's key: a reference to an output keeps the name it had when it was
+    /// made (Reddit API Demo's « code », renamed « codeResult » since), FlutterFlow finds it by its action.
+    output_names: HashMap<String, String>,
 }
 
 mod backend;
@@ -465,7 +468,7 @@ impl<'a> Reader<'a> {
         let languages = yaml(files, "languages.yaml").and_then(|l| l.get("languages").and_then(Value::as_array).cloned()).unwrap_or_default()
             .iter().filter_map(|l| text_of(l, "language")).collect();
         let mut reader = Reader { files, keys, project, parameter_names, callback_inputs, inputs: vec![], widget_scopes, languages, generators: HashMap::new(), blocks: vec![], outcome: Outcome::default(), trigger: String::new(), at: String::new(),
-            widget: None, widget_file: None, forms: 0, query_caches: HashMap::new(), periodic_names: HashMap::new(), walkthroughs: HashMap::new(), struct_fields: HashMap::new(), state_names: HashMap::new() };
+            widget: None, widget_file: None, forms: 0, query_caches: HashMap::new(), periodic_names: HashMap::new(), walkthroughs: HashMap::new(), struct_fields: HashMap::new(), state_names: HashMap::new(), output_names: HashMap::new() };
         reader.names();
         reader.generators = reader.generated_lists();
         reader
@@ -484,7 +487,22 @@ impl<'a> Reader<'a> {
                 for f in v.get("fields").and_then(Value::as_array).cloned().unwrap_or_default() {
                     if let (Some(k), Some(n)) = (text_of(&f, "identifier.key"), text_of(&f, "identifier.name")) { self.struct_fields.insert(k, n); }
                 }
-            } else if text.contains("startPeriodic") || text.contains("walkthroughIdentifier") || path.contains("walkthrough") || text.contains("\"localState\"") {
+            }
+            if text.contains("outputVariableName") {
+                let Ok(v) = crate::yaml_edit::to_json(text) else { continue };
+                let mut stack = vec![v];
+                while let Some(x) = stack.pop() {
+                    match x {
+                        Value::Object(o) => {
+                            if let (Some(k), Some(n)) = (o.get("key").and_then(Value::as_str), o.get("outputVariableName").and_then(Value::as_str)) { self.output_names.insert(k.to_string(), n.to_string()); }
+                            stack.extend(o.into_iter().map(|(_, y)| y));
+                        }
+                        Value::Array(a) => stack.extend(a),
+                        _ => {}
+                    }
+                }
+            }
+            if !path.starts_with("data-structs/") && (text.contains("startPeriodic") || text.contains("walkthroughIdentifier") || path.contains("walkthrough") || text.contains("\"localState\"")) {
                 let Ok(v) = crate::yaml_edit::to_json(text) else { continue };
                 let mut stack = vec![v];
                 while let Some(x) = stack.pop() {
@@ -507,6 +525,22 @@ impl<'a> Reader<'a> {
                 }
             }
         }
+    }
+
+    /// Whether `owner` (its page or component) or the app declares a state field `name`.
+    fn declared_state(&self, owner: Owner, name: &str) -> bool {
+        let p = self.project;
+        p.app_state.iter().any(|v| v.name == name) || match owner {
+            Owner::Page(id) => p.page(id).is_some_and(|x| x.state.iter().any(|v| v.name == name)),
+            Owner::Component(id) => p.component(id).is_some_and(|c| c.root.inspector.component_state.iter().any(|v| v.name == name)),
+            Owner::Block => false,
+        }
+    }
+
+    /// The output an ACTION_OUTPUTS reference reads: its action's output name now, else the name it kept.
+    fn output_name(&self, var: &Value) -> Option<String> {
+        text_of(var, "baseVariable.actionOutput.actionKeyRef.key").and_then(|k| self.output_names.get(&k).cloned())
+            .or_else(|| text_of(var, "baseVariable.actionOutput.outputVariableIdentifier.name"))
     }
 
     /// The Action parameters of a definition (a custom widget, a component) by its key: their keys.
@@ -578,6 +612,9 @@ impl<'a> Reader<'a> {
                     self.outcome.values_unread += 1;
                     let source = text_of(v.get("variable").unwrap_or(&v), "source").unwrap_or_default();
                     self.note(if target.is_some() { format!("a widget's value from {source} couldn't be read") } else { "a widget's condition couldn't be read".into() });
+                    // A Conditional Builder's branch picked as the builder shows it (`mostRecentInputValue`): its code
+                    // named the condition's text as a variable (`appState.condition`), which didn't compile.
+                    if key.starts_with(RAW_CONDITION) { out.insert((id, key), shown_condition(&v)); }
                 }
             }
         }
@@ -904,7 +941,7 @@ impl<'a> Reader<'a> {
     fn leaf(&mut self, var: &Value, owner: Owner) -> Option<String> {
         if var.get("operations").is_some_and(|o| o.as_array().is_some_and(|a| !a.is_empty())) { return None; }
         if text_of(var, "source").as_deref() == Some("ACTION_OUTPUTS") {
-            let name = text_of(var, "baseVariable.actionOutput.outputVariableIdentifier.name")?;
+            let name = self.output_name(var)?;
             // A name of the app state would read the app state (cond_dart): a code expression then.
             if self.project.app_state.iter().chain(&self.project.constants).any(|v| v.name == name) { return None; }
             return Some(ident(&name));
@@ -1483,8 +1520,15 @@ impl<'a> Reader<'a> {
         let mut b = match text_of(var, "source")?.as_str() {
             "LOCAL_STATE" => {
                 let key = text_of(var, "baseVariable.localState.fieldIdentifier.key").unwrap_or_default();
-                let name = self.keys.state.get(&key).cloned().or_else(|| text_of(var, "baseVariable.localState.fieldIdentifier.name")).or_else(|| self.state_names.get(&key).cloned())?;
-                match (text_of(var, "baseVariable.localState.stateVariableType").as_deref(), owner) {
+                // The name the reference keeps when its page or component (or the app) has that field: a key is the
+                // same in a page and its copy (Converto's Language page).
+                let named = text_of(var, "baseVariable.localState.fieldIdentifier.name").filter(|n| self.declared_state(owner, n));
+                let name = named.or_else(|| self.keys.state.get(&key).cloned()).or_else(|| text_of(var, "baseVariable.localState.fieldIdentifier.name")).or_else(|| self.state_names.get(&key).cloned())?;
+                // An old reference names no kind of state (FlutterFlow's former « Local State »): the app state's when
+                // it has that field (ShopApp's cart, searchonof).
+                let kind = text_of(var, "baseVariable.localState.stateVariableType");
+                let app = kind.as_deref() == Some("APP_STATE") || (kind.is_none() && self.project.app_state.iter().any(|v| v.name == name));
+                match (if app { Some("APP_STATE") } else { kind.as_deref() }, owner) {
                     (Some("APP_STATE"), _) => Binding::new(Source::AppState, name),
                     (_, Owner::Page(id)) => { let mut b = Binding::new(Source::PageState, name); b.page = Some(id); b }
                     (_, Owner::Component(id)) => { let mut b = Binding::new(Source::ComponentState, name); b.page = Some(id); b }
@@ -1521,6 +1565,8 @@ impl<'a> Reader<'a> {
             }
             "INTERNATIONALIZATION" if text_of(var, "baseVariable.internationalization.variableType").as_deref() == Some("CURRENT_LANGUAGE") =>
                 Binding::new(Source::Internationalization, "Current Language Code"),
+            // « Fraction of Screen Width » with no fraction set is the whole width (FlutterFlow's default, 1).
+            "GLOBAL_PROPERTIES" if var.pointer("/baseVariable/globalProperties/fractionOfScreen").is_some() && text_of(var, "baseVariable.globalProperties.property").is_some_and(|p| p.starts_with("FRACTION_SCREEN_")) => return None,
             "GLOBAL_PROPERTIES" => Binding::new(Source::Global, global_property(&text_of(var, "baseVariable.globalProperties.property")?)?),
             _ => return None,
         };
@@ -1564,15 +1610,19 @@ impl<'a> Reader<'a> {
         let var = v.get("variable").unwrap_or(v);
         let mut ops = var.get("operations").and_then(Value::as_array).cloned().unwrap_or_default();
         let source = text_of(var, "source")?;
-        // FlutterFlow's own constants (True, False, Empty String, Null, Infinity, the breakpoints).
-        if let Some((dart, _)) = builtin_constant(var).filter(|_| ops.is_empty()) { return Some(dart.to_string()); }
+        // FlutterFlow's own constants (True, False, Empty String, Null, Infinity, the breakpoints), then the operations
+        // on them (« not True »).
+        let builtin = builtin_constant(var).map(|(dart, _)| dart.to_string());
+        if let Some(dart) = builtin.as_ref().filter(|_| ops.is_empty()) { return Some(dart.clone()); }
         // A text in the app's languages comes as INTERNATIONALIZATION with its function call.
-        let source = if var.get("functionCall").is_some() { "FUNCTION_CALL".to_string() } else { source };
+        let source = if var.get("functionCall").is_some() { "FUNCTION_CALL".to_string() } else if builtin.is_some() { "BUILTIN_CONSTANT".to_string() } else { source };
         let mut code = match source.as_str() {
+            "BUILTIN_CONSTANT" => builtin.clone()?,
             // A share of the screen (« Fraction of Screen Width »: its fraction, itself a value).
             "GLOBAL_PROPERTIES" if text_of(var, "baseVariable.globalProperties.property").is_some_and(|p| p.starts_with("FRACTION_SCREEN_")) => {
                 let axis = if text_of(var, "baseVariable.globalProperties.property").is_some_and(|p| p.ends_with("HEIGHT")) { "Screen Height" } else { "Screen Width" };
-                let fraction = self.dart(var.pointer("/baseVariable/globalProperties/fractionOfScreen")?, owner, args, lambdas)?;
+                // No fraction set: the whole of it (FlutterFlow's default, 1).
+                let fraction = match var.pointer("/baseVariable/globalProperties/fractionOfScreen") { Some(f) => self.dart(f, owner, args, lambdas)?, None => "1".into() };
                 let mut b = Binding::new(Source::Global, axis);
                 b.ty = Some(VarType::Double);
                 let screen = self.argument(b, &crate::codegen::camel(axis), args);
@@ -1584,8 +1634,13 @@ impl<'a> Reader<'a> {
                 self.argument(b, &name, args)
             }
             // An earlier action's result (a local of the flow): an API call's response, a custom action's value…
-            "ACTION_OUTPUTS" => ident(&text_of(var, "baseVariable.actionOutput.outputVariableIdentifier.name")?),
+            "ACTION_OUTPUTS" => ident(&self.output_name(var)?),
             // The trigger's or the action block's inputs (a callback's arguments, a block's parameters).
+            // What the trigger's callback is given, as the export names it: a gesture's details (`Trigger::GESTURES`), a
+            // reorder's indexes (`widgets::list_view`), a drop's data (`widgets::drag_target`).
+            "ACTION_INPUTS" if text_of(var, "baseVariable.actionInput.actionInput").as_deref().and_then(trigger_input).is_some() => {
+                trigger_input(&text_of(var, "baseVariable.actionInput.actionInput")?)?.to_string()
+            }
             "ACTION_INPUTS" => {
                 // An input of this chain; one it doesn't have (a step copied from another widget's callback) is its
                 // only one when it has one.
@@ -1746,8 +1801,19 @@ impl<'a> Reader<'a> {
             // Dart written in the project (a custom code expression).
             "CUSTOM_CODE_EXPRESSION" => format!("({})", text_of(var, "baseVariable.customCodeExpression.code")?),
             // The results of the flow's Simple Search, Algolia search, uploaded file.
-            "SIMPLE_SEARCH" => "searchResults".into(),
-            "ALGOLIA_SEARCH" => "algoliaResults".into(),
+            // The results of the page's (or component's) last Simple Search or Algolia search, kept in its state as
+            // FlutterFlow keeps them in its model (`searchResults` was a local of the search's flow: a list showing
+            // them didn't compile, Converto's currencies).
+            "SIMPLE_SEARCH" | "ALGOLIA_SEARCH" => {
+                let name = if source == "SIMPLE_SEARCH" { SEARCH_RESULTS.0 } else { ALGOLIA_RESULTS.0 };
+                let mut b = match owner {
+                    Owner::Page(id) => { let mut b = Binding::new(Source::PageState, name); b.page = Some(id); b }
+                    Owner::Component(id) => { let mut b = Binding::new(Source::ComponentState, name); b.page = Some(id); b }
+                    Owner::Block => return Some(if source == "SIMPLE_SEARCH" { SEARCH_RESULTS.1 } else { ALGOLIA_RESULTS.1 }.into()),
+                };
+                b.ty = Some(VarType::Json);
+                self.argument(b, name, args)
+            }
             // The file uploaded last (kept in uploadedFileUrls by the upload, read from any of the page's actions).
             "UPLOADED_MEDIA" => "(uploadedFileUrls['uploadedFileUrl'] ?? '')".into(),
             // The item (or its index) of the list a loop goes over (`loop_over_list`).
@@ -1974,6 +2040,9 @@ impl<'a> Reader<'a> {
                     (Some("int"), Some(l)) if l.trim().parse::<i64>().is_ok() => l.trim().to_string(),
                     (Some("double" | "num"), Some(l)) if l.trim().parse::<f64>().is_ok() => l.trim().to_string(),
                     (Some("bool"), Some(l)) if l == "true" || l == "false" => l,
+                    // A list of data structs read from a page's state (`dynamic` items) as the function's type
+                    // (thetrailmix's returnIndexOfTrailData(…, List<TrailDataStruct>)).
+                    (Some(_), None) => crate::custom::struct_argument(part, &function.parameters[i], self.project),
                     _ => part,
                 }
             }).collect();
@@ -2011,6 +2080,35 @@ fn number(code: String) -> String {
     format!("(num.tryParse(({code}).toString()) ?? 0)")
 }
 
+/// A search's results kept in the page's or component's state, and the search action's own output.
+pub(super) const SEARCH_RESULTS: (&str, &str) = ("simpleSearchResults", "searchResults");
+pub(super) const ALGOLIA_RESULTS: (&str, &str) = ("algoliaSearchResults", "algoliaResults");
+
+/// The Dart of what a trigger's callback is given (`actionInput`), as the export names its arguments.
+fn trigger_input(input: &str) -> Option<&'static str> {
+    Some(match input {
+        "ON_GESTURE_DETECTOR_LOCAL_POSITION_X" => "details.localPosition.dx",
+        "ON_GESTURE_DETECTOR_LOCAL_POSITION_Y" => "details.localPosition.dy",
+        "ON_GESTURE_DETECTOR_GLOBAL_POSITION_X" => "details.globalPosition.dx",
+        "ON_GESTURE_DETECTOR_GLOBAL_POSITION_Y" => "details.globalPosition.dy",
+        "ON_GESTURE_DETECTOR_DELTA_X" => "details.delta.dx",
+        "ON_GESTURE_DETECTOR_DELTA_Y" => "details.delta.dy",
+        "ON_REORDER_OLD_INDEX" => "reorderableOldIndex",
+        "ON_REORDER_NEW_INDEX" => "reorderableNewIndex",
+        "ON_DRAG_ACCEPT_DATA" => "details.data",
+        _ => return None,
+    })
+}
+
+/// A condition that couldn't be read, as the builder shows it: its most recent value (false when none).
+fn shown_condition(v: &Value) -> Binding {
+    let shown = flag(v, "mostRecentInputValue").or_else(|| flag(v, "variable.uiBuilderValue.serializedValue")).unwrap_or(false);
+    let mut b = Binding::new(Source::CustomExpression, crate::variable_sources::DART);
+    b.args.insert("expression".into(), Input::literal(VarType::String, shown.to_string()));
+    b.ty = Some(VarType::Boolean);
+    b
+}
+
 fn literal_dart(input: &Value) -> String {
     match input {
         Value::Number(n) => n.to_string(),
@@ -2027,8 +2125,8 @@ fn global_property(property: &str) -> Option<&'static str> {
         "IS_IOS" => "Is iOS",
         "IS_WEB" => "Is Web",
         "IS_DARK_MODE" | "DARK_MODE" => "Is Dark Mode",
-        "SCREEN_WIDTH" => "Screen Width",
-        "SCREEN_HEIGHT" => "Screen Height",
+        "SCREEN_WIDTH" | "FRACTION_SCREEN_WIDTH" => "Screen Width",
+        "SCREEN_HEIGHT" | "FRACTION_SCREEN_HEIGHT" => "Screen Height",
         "CURRENT_DEVICE_LOCATION" => "Current Device Location",
         "IS_USER_LOGGED_IN" => "Is User Logged In",
         "IS_KEYBOARD_VISIBLE" => "Is On-Screen Keyboard Visible",

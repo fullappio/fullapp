@@ -341,3 +341,29 @@ fn a_disabled_action_on_a_deleted_widget_is_kept_disabled() {
     let code = crate::codegen::page_file(&project, page(&project, "Home")).text;
     assert!(code.contains("(disabled)"), "{code}");
 }
+
+/// An output read by a reference that kept its earlier name (found by its action's key, as FlutterFlow does: Reddit
+/// API Demo's « code », renamed « codeResult »), an old reference to « Local State » (the app state's: ShopApp's cart)
+/// and what a drag gives its actions (`details.delta.dx`, Fitness Onboarding's sliders).
+#[test]
+fn renamed_outputs_old_local_state_and_gesture_details_are_read() {
+    let tap = "rootAction:\n  key: s1\n  action:\n    key: a1\n  followUpAction:\n    key: s2\n    action:\n      key: a2\n    followUpAction:\n      key: s3\n      action:\n        key: a3\ntrigger:\n  triggerType: ON_TAP\n";
+    let mut extra = trigger("Button_b1", "ON_TAP", tap, &[
+        ("a1", "customAction:\n  customActionIdentifier:\n    name: save\n    key: act1\n  argumentValues:\n    arguments: {}\noutputVariableName: savedNow\n"),
+        ("a2", "localStateUpdate:\n  updates:\n    - fieldIdentifier:\n        key: st1\n      setValue:\n        variable:\n          source: ACTION_OUTPUTS\n          baseVariable:\n            actionOutput:\n              outputVariableIdentifier:\n                name: saved\n              actionKeyRef:\n                key: a1\n  stateVariableType: APP_STATE\n"),
+        ("a3", "localStateUpdate:\n  updates:\n    - fieldIdentifier:\n        key: st1\n      setValue:\n        variable:\n          source: LOCAL_STATE\n          baseVariable:\n            localState:\n              fieldIdentifier:\n                name: credits\n  stateVariableType: APP_STATE\n"),
+    ]);
+    extra.extend(trigger("Button_b1", "ON_HORIZONTAL_DRAG_UPDATE", "rootAction:\n  key: s1\n  action:\n    key: d1\ntrigger:\n  triggerType: ON_HORIZONTAL_DRAG_UPDATE\n", &[
+        ("d1", "localStateUpdate:\n  updates:\n    - fieldIdentifier:\n        key: st1\n      setValue:\n        variable:\n          source: ACTION_INPUTS\n          baseVariable:\n            actionInput:\n              actionInput: ON_GESTURE_DETECTOR_DELTA_X\n  stateVariableType: APP_STATE\n"),
+    ]));
+    let (project, report) = import(&extra);
+    assert_eq!(report.actions_skipped, 0, "{:?}", report.action_notes);
+    let button = &page(&project, "Home").root.children[0];
+    let flow = |t: Trigger| calls(&button.flows.iter().find(|f| f.trigger == t).unwrap().actions).into_iter().cloned().collect::<Vec<_>>();
+    let expression = |c: &ActionCall| bound(c.get("value")).and_then(|b| b.args.get("expression").map(|e| e.value.clone()));
+    let tap = flow(Trigger::OnTap);
+    assert_eq!(tap[0].output, "savedNow");
+    assert_eq!(expression(&tap[1]).as_deref(), Some("savedNow"));
+    assert_eq!(bound(tap[2].get("value")).map(|b| (b.source, b.name)), Some((Source::AppState, "credits".to_string())));
+    assert_eq!(expression(&flow(Trigger::OnHorizontalDragUpdate)[0]).as_deref(), Some("details.delta.dx"));
+}

@@ -2,7 +2,7 @@
 date: 2026-11-26
 type: fonctionnalite
 cible: src/ff_import_actions.rs (callback_block), src/codegen/files.rs (action_blocks.dart), src/custom.rs (value_dart)
-statut: ouvert
+statut: integre
 ---
 
 ## Observation
@@ -32,3 +32,13 @@ composant, `{{block:<nom>}}` écrit `(…) async { await _<bloc>(context, …); 
 
 `fullapp --marketplace-bench marketplace-local/fullapp` : 0 « an update of a list item that couldn't be read » ; l’export
 de DjZQaTrJLlDGJkpFGTHu passe `flutter analyze` sans nouvelle erreur.
+
+## Suite
+
+Fait sur la branche `marketplace-leftovers` (le 27/11) : le callback d’une action personnalisée (et les actions d’une
+Start Periodic Action) est lu avec le propriétaire de sa chaîne, rangé dans un bloc de la page ou du composant
+(`ActionBlock::page`, `ActionBlock::callback`) et écrit à l’endroit où il est donné, comme FlutterFlow écrit un callback
+(`(index) async { … }` : il lit l’état et l’élément de la liste générée). Les blocs Page Level sont des méthodes de la
+classe State. Les 6 « data struct's update », 3 « form field », 2 « animated widget » et 1 « component isn't in the
+archive » sont lus (constantes par clé, `legacyNodeKeyRef`, plages de dates, actions désactivées gardées désactivées
+comme FlutterFlow, listes générées différées au lecteur des actions). Banc : 20 actions ignorées → 0.

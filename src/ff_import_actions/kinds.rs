@@ -43,6 +43,22 @@ impl Reader<'_> {
         out
     }
 
+    /// A search, then its results kept in the state of its page or component (`field`), which what shows them reads,
+    /// as FlutterFlow keeps them in the page's model.
+    fn keep_results(&self, mut c: ActionCall, body: &Value, owner: Owner, field: &str) -> Vec<Action> {
+        if flag(body, "disableAction") == Some(true) { c.disabled = true; }
+        let kind = match owner { Owner::Page(_) => "update_page_state", Owner::Component(_) => "update_component_state", Owner::Block => return vec![Action::Do(c)] };
+        let Some(mut keep) = crate::actions::def(kind).map(crate::actions::new_call) else { return vec![Action::Do(c)] };
+        let mut b = Binding::new(Source::CustomExpression, crate::variable_sources::DART);
+        b.args.insert("expression".into(), Input::literal(VarType::String, crate::actions::ident(&c.output)));
+        b.ty = Some(VarType::Json);
+        keep.params.insert("variable".into(), field.into());
+        keep.params.insert("op".into(), StateOp::Set.label().into());
+        keep.params.insert("value".into(), crate::bindings::bound_value(&b));
+        keep.disabled = c.disabled;
+        vec![Action::Do(c), Action::Do(keep)]
+    }
+
     /// One of the kinds of actions `action` leaves to this; None for a kind no FlutterFlow template has.
     pub(super) fn more(&mut self, kind: &str, v: &Value, body: &Value, owner: Owner, output: &str) -> Option<Result<Vec<Action>, String>> {
         let call = |id: &str| crate::actions::def(id).map(crate::actions::new_call).ok_or_else(|| format!("{id} isn't in the catalogue"));
@@ -360,8 +376,8 @@ impl Reader<'_> {
                 let term = self.value(a.get("searchTerm"), owner, Some(VarType::String));
                 c.params.insert("term".into(), term);
                 if let Some(n) = text_of(a, "maxResults").or_else(|| text_of(a, "maxResultsValue.inputValue")) { c.params.insert("max".into(), n); }
-                c.output = if output.is_empty() { "algoliaResults".into() } else { output.to_string() };
-                c
+                c.output = if output.is_empty() { super::ALGOLIA_RESULTS.1.into() } else { output.to_string() };
+                return Some(Ok(self.keep_results(c, body, owner, super::ALGOLIA_RESULTS.0)));
             }
             "simpleSearchAction" => {
                 let mut c = match call("simple_search") { Ok(c) => c, Err(e) => return Some(Err(e)) };
@@ -375,8 +391,8 @@ impl Reader<'_> {
                 if !fields.is_empty() { c.params.insert("fields".into(), fields.join(",")); }
                 let term = self.value(v.get("searchTerm"), owner, Some(VarType::String));
                 c.params.insert("term".into(), term);
-                c.output = if output.is_empty() { "searchResults".into() } else { output.to_string() };
-                c
+                c.output = if output.is_empty() { super::SEARCH_RESULTS.1.into() } else { output.to_string() };
+                return Some(Ok(self.keep_results(c, body, owner, super::SEARCH_RESULTS.0)));
             }
             "triggerPushNotification" => {
                 let mut c = match call("trigger_push_notification") { Ok(c) => c, Err(e) => return Some(Err(e)) };

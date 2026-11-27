@@ -837,29 +837,60 @@ pub fn own_media(project: &mut Project, dir: &Path, base: Option<&Path>) -> Resu
 /// The data structs a reference names by an earlier name: a reference keeps the name the struct had when it was made
 /// (VocoStar's app state « authUserData: Data (users) » points at the struct « user », key 42en8; « supportMessages »
 /// at « appSupportMessages »). Each variable, field and event data type naming one is renamed to the struct's name now.
-pub fn rename_structs(files: &BTreeMap<String, String>, project: &mut Project) {
-    let mut renames: HashMap<String, String> = HashMap::new();
-    let current: Vec<String> = project.data_types.iter().map(|d| d.name.clone()).collect();
+/// The (name, key) pairs an identifier field (`dataStructIdentifier`, `enumIdentifier`) gives in the archive's files,
+/// in YAML (`name: x` on the lines after it) or in JSON (`"name":"x"` in its object): a reference keeps the name the
+/// definition had when it was made.
+fn identifier_refs(files: &BTreeMap<String, String>, field: &str) -> Vec<(String, String)> {
+    let mut out = vec![];
     for text in files.values() {
         let mut rest = text.as_str();
-        while let Some(at) = rest.find("dataStructIdentifier:") {
-            rest = &rest[at + "dataStructIdentifier:".len()..];
-            let block: String = rest.lines().skip(1).take(2).collect::<Vec<_>>().join("\n");
-            let field = |k: &str| block.lines().find_map(|l| l.trim().strip_prefix(k).map(|v| v.trim().trim_matches('"').to_string()));
-            let (Some(name), Some(key)) = (field("name:"), field("key:")) else { continue };
-            let Some(now) = yaml(files, &format!("data-structs/id-{key}.yaml")).and_then(|d| text_of(&d, "identifier.name").or_else(|| text_of(&d, "name"))) else { continue };
+        while let Some(at) = rest.find(field) {
+            rest = &rest[at + field.len()..];
+            let tail = rest.trim_start_matches('"').trim_start();
+            let Some(tail) = tail.strip_prefix(':') else { continue };
+            // Its object: JSON up to its closing brace, YAML its next two lines.
+            let block: String = if tail.trim_start().starts_with('{') { tail[..tail.find('}').unwrap_or(tail.len().min(300))].to_string() } else { tail.lines().skip(1).take(2).collect::<Vec<_>>().join("\n") };
+            let value = |k: &str| -> Option<String> {
+                if let Some(i) = block.find(&format!("\"{k}\"")) {
+                    let v = block[i + k.len() + 2..].trim_start().strip_prefix(':')?.trim_start().strip_prefix('"')?;
+                    return Some(v[..v.find('"')?].to_string());
+                }
+                block.lines().find_map(|l| l.trim().strip_prefix(&format!("{k}:")).map(|v| v.trim().trim_matches('"').to_string()))
+            };
+            if let (Some(name), Some(key)) = (value("name"), value("key")) { out.push((name, key)); }
+        }
+    }
+    out
+}
+
+/// The data structs and enums a reference names by an earlier name: a reference keeps the name the definition had
+/// when it was made (VocoStar's app state « authUserData: Data (users) » points at the struct « user », key 42en8;
+/// « supportMessages » at « appSupportMessages »; Autocomplete's struct field « type: Modifier » at the enum
+/// « ModifierType »). Each variable, field and event data type naming one is renamed to its name now.
+pub fn rename_structs(files: &BTreeMap<String, String>, project: &mut Project) {
+    // A struct's earlier name and an enum's are apart (Autocomplete has a struct « Modifier » and an enum once named so).
+    let (mut renames, mut enum_renames): (HashMap<String, String>, HashMap<String, String>) = Default::default();
+    for (field, dirs, current, renames) in [
+        ("dataStructIdentifier", &["data-structs"][..], project.data_types.iter().map(|d| d.name.clone()).collect::<Vec<_>>(), &mut renames),
+        ("enumIdentifier", &["enums", "enum", "custom-enums"][..], project.enums.iter().map(|e| e.name.clone()).collect(), &mut enum_renames),
+    ] {
+        for (name, key) in identifier_refs(files, field) {
+            let Some(now) = dirs.iter().find_map(|d| yaml(files, &format!("{d}/id-{key}.yaml"))).and_then(|d| text_of(&d, "identifier.name").or_else(|| text_of(&d, "name"))) else { continue };
             if now != name && !current.contains(&name) { renames.insert(name, now); }
         }
     }
-    if renames.is_empty() { return; }
-    let fix = |v: &mut Variable| if let Some(now) = renames.get(&v.data_type) { v.data_type = now.clone(); };
+    if renames.is_empty() && enum_renames.is_empty() { return; }
+    let fix = |v: &mut Variable| {
+        let table = if v.ty == VarType::Enum { &enum_renames } else { &renames };
+        if let Some(now) = table.get(&v.data_type) { v.data_type = now.clone(); }
+    };
     project.app_state.iter_mut().chain(project.constants.iter_mut()).for_each(fix);
     for p in project.pages.iter_mut() { p.state.iter_mut().chain(p.params.iter_mut()).for_each(fix); }
     for c in project.components.iter_mut() {
         let i = &mut c.root.inspector;
         i.component_state.iter_mut().chain(i.component_parameters.iter_mut()).for_each(fix);
     }
-    for d in project.data_types.iter_mut() { d.fields.iter_mut().for_each(fix); }
+    for d in project.data_types.iter_mut().chain(project.collections.iter_mut()) { d.fields.iter_mut().for_each(fix); }
     for b in project.action_blocks.iter_mut() { b.params.iter_mut().for_each(fix); }
     for e in project.app_events.iter_mut() { if let Some(now) = renames.get(&e.data_type) { e.data_type = now.clone(); } }
 }

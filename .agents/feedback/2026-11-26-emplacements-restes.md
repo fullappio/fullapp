@@ -2,7 +2,7 @@
 date: 2026-11-26
 type: fonctionnalite
 cible: src/ff_import.rs (icon_value), scripts/marketplace/assets.py (HOSTS), src/codegen (état de page non déclaré)
-statut: ouvert
+statut: integre
 ---
 
 ## Observation
@@ -34,3 +34,15 @@ Captures avant/après de Converto, ShopApp, FinWallet, Meal Planner et Blurred S
 
 Leading de ShopApp HomePage : l’icône de menu, non la lettre « M » ; `--marketplace-pages-bench` : 0 image absente ;
 `flutter analyze` des exports de ShopApp, shadcn ui et Fitness Onboarding sans erreur.
+
+## Suite
+
+Branche `marketplace-leftovers` (le 27/11) :
+
+1. Fait : les familles d’icônes du thème (`customIconFamilys`) sont lues, leur police prise dans le cache des médias,
+   déclarée pour le canevas, l’aperçu et l’export (`fonts:` du pubspec) ; le leading de ShopApp montre l’icône de menu.
+2. Non fait dans `assets.py` (règle du projet : aucune logique produit en Python ; le téléchargement des médias passe
+   en Rust). Hôtes à couvrir : voir `2026-11-27-medias-hotes-manquants.md`.
+3. Fait : ShopApp, shadcn ui kit, Fitness Onboarding et Converto exportés et analysés (état « Local State » ancien lu
+   comme état d’app, entrées des gestes `details.*`, arguments des callbacks de composant, clés d’état partagées par
+   des pages copiées) ; voir le rapport de la branche pour l’échantillon de 40 modèles.
