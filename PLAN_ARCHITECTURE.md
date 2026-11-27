@@ -18,8 +18,9 @@ Ce fichier va dans `docs/plans/` à la vague 3 (avec les autres plans).
    - T6 sous Linux : `golden/canvas/run.sh --compare` (boîtes à 100 %) ;
    - banc des pages : `golden/pages/` (README) quand le lot touche le canevas ou le rendu.
    Une référence n'est mise à jour (`--update`) que pour un changement voulu, écrit dans le commit avec sa raison.
-3. **Méthode d'AGENTS.md** : chaque étape d'un lot s'écrit d'un bloc, puis une compilation, les tests, une correction
-   en bloc et une seule revérification. Pas de compilation intermédiaire à chaque fichier.
+3. **Méthode d'AGENTS.md** : tout le code d'un lot s'écrit d'un seul bloc, sans compilation, `cargo check`, test ciblé
+   ni micro-vérification pendant le codage. À la fin seulement : une compilation, toutes les portes, une correction en
+   bloc et une seule revérification ; puis le découpage en commits.
 4. Commits en français, **sans aucune attribution à une IA**. Un commit par étape, qui compile et passe les portes.
 5. Ne pas toucher `evidence/`, `shots/`, `marketplace-local/` (liens ou données hors git).
 6. Supprimer le cache incrémental et lancer `scripts/menage.sh` après chaque série de compilations.
@@ -142,7 +143,7 @@ Noms sans suffixe redondant (`settings/integrations/github.rs`, pas `github_page
 |---|---|
 | 1 | A : § 3.2 + § 3.7 · B : § 3.4 + § 3.9 · D : § 3.1 + § 3.8 |
 | 2 | C : § 3.3 · E : § 3.6 (hors pages de réglages, qui sont à C) |
-| 3 | Rangement : espace de travail (apps/, modules/, libs/), dossiers par fonctionnalité, docs/, CONTEXT.md, AGENTS.md |
+| 3 | Rangement : espace de travail (apps/, modules/, libs/), dossiers par fonctionnalité, docs/, CONTEXT.md, AGENTS.md ; nettoyage des commentaires de tout le dépôt (la provenance des mesures — captures, adresses — va dans `docs/`) |
 | 4a | Fondations : libs/theme, libs/i18n, libs/ui, préférences, tests de garde |
 | 4b | Conversion (composants, jetons, textes en/fr) par zones : réglages + dashboard + marketplace · éditeur + actions + IA + run · Design + Screens |
 | 5 | Validation finale : toutes les portes, thème clair, interface en français, ménage |
