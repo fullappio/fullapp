@@ -1,16 +1,18 @@
-//! The local marketplace's pages import bench (`fullapp --marketplace-pages-bench <folder of zips> [--json <report.json>]`):
-//! every template archive `scripts/marketplace/native.py` wrote, imported as « Clone for Free » does
+//! The local marketplace's pages import bench (`fullapp --marketplace-pages-bench <marketplace-local | folder of zips>
+//! [--assets <cache>] [--json <report.json>]`): every template of the marketplace folder (its source decoded and
+//! migrated by FullApp, `marketplace_import`), or every archive of a folder, imported as « Clone for Free » does
 //! (`ff_import::marketplace_project_at`), and what the import gave or missed, by template:
 //!
 //! - pages, components, widgets, actions (and those left out);
 //! - widget types kept as a labelled box (`unknown`);
 //! - property groups of a widget no reader reads (« blur », « transform »…): its settings are lost on the canvas;
 //! - fields left in an old form (`legacy*`) outside the actions, and the values the migration couldn't place
-//!   (`fullapp-migration.json`, written by `scripts/marketplace/migrate.py`);
+//!   (`fullapp-migration.json`, written by `marketplace_import::migrate`);
 //! - texts left at a new widget's default (« Hello World », « Button ») that the archive doesn't say: data lost;
 //! - pictures, animations and fonts that aren't a file on this computer (cloning works without network), apart from
-//!   those whose address is dead (`<assets>/errors.json`, scripts/marketplace/assets.py).
+//!   those whose address is dead (`<assets>/errors.json`, `marketplace_import::assets`).
 use crate::ff_import;
+use crate::marketplace_bench::Source;
 use crate::model::{Kind, Node, Project};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -58,7 +60,7 @@ struct Bench {
 
 fn walk_json(v: &Value, parent: &str, f: &mut dyn FnMut(&str, &str, &Value)) {
     match v {
-        // The actions are logic.py's and ff_import_actions' (their own bench).
+        // The actions are marketplace_import::logic's and ff_import_actions' (their own bench).
         Value::Object(o) => for (k, x) in o { if k == "legacyActions" { continue; } f(parent, k, x); walk_json(x, k, f) },
         Value::Array(a) => for x in a { walk_json(x, parent, f) },
         _ => {}
@@ -78,9 +80,9 @@ fn nodes(project: &Project) -> Vec<&Node> {
     out.into_iter().map(|n| unsafe { &*n }).collect()
 }
 
-fn bench(path: &Path, assets: Option<&Path>, dead: &BTreeSet<String>) -> Bench {
-    let mut b = Bench { name: path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default(), ..Default::default() };
-    let files = match ff_import::read_archive(path) { Ok(f) => f, Err(e) => { b.error = Some(e); return b } };
+fn bench(source: &Source, assets: Option<&Path>, dead: &BTreeSet<String>) -> Bench {
+    let mut b = Bench { name: source.id(), ..Default::default() };
+    let files = match source.files() { Ok(f) => f, Err(e) => { b.error = Some(e); return b } };
     // What the archive holds: property groups unread, old fields left, what the migration couldn't place.
     for (name, text) in &files {
         if name == "fullapp-migration.json" {
@@ -115,7 +117,7 @@ fn bench(path: &Path, assets: Option<&Path>, dead: &BTreeSet<String>) -> Bench {
         if path.is_empty() { return; }
         b.images += 1;
         if local(path) { return; }
-        // Sounds and videos are played from their address, not cached (scripts/marketplace/assets.py).
+        // Sounds and videos are played from their address, not cached (marketplace_import::assets).
         let lower = path.split(['?', '#']).next().unwrap_or("").to_lowercase();
         if [".mp4", ".mov", ".webm", ".m4v", ".mp3", ".wav", ".m4a", ".aac", ".ogg", ".pdf"].iter().any(|e| lower.ends_with(e)) { b.streamed += 1; return; }
         // Not an address at all (« 500x500?pattern »: broken in the template itself) counts with the dead ones.
@@ -150,11 +152,12 @@ fn bench(path: &Path, assets: Option<&Path>, dead: &BTreeSet<String>) -> Bench {
     b
 }
 
-/// `fullapp --marketplace-pages-bench <folder> [--assets <folder>] [--json <file>] [--only <id>]`.
+/// `fullapp --marketplace-pages-bench <marketplace-local | folder of zips> [--assets <folder>] [--json <file>] [--only <id>]`.
 pub fn run(dir: &Path, assets: Option<&Path>, json_out: Option<&Path>, only: Option<&str>) -> Result<(), String> {
-    let mut zips: Vec<_> = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?.flatten().map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|e| e == "zip") && only.is_none_or(|o| p.file_stem().is_some_and(|s| s == o))).collect();
-    zips.sort();
+    let zips: Vec<Source> = Source::all(dir)?.into_iter().filter(|s| only.is_none_or(|o| s.id() == o)).collect();
+    // A marketplace folder's own cache when none is given.
+    let own = zips.first().filter(|s| matches!(s, Source::Template(..))).and_then(Source::cache);
+    let assets = assets.or(own.as_deref());
     let dead: BTreeSet<String> = assets.and_then(|a| std::fs::read_to_string(a.join("errors.json")).ok())
         .and_then(|t| serde_json::from_str::<BTreeMap<String, Value>>(&t).ok()).map(|m| m.into_keys().collect()).unwrap_or_default();
     let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).min(12);

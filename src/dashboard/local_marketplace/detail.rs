@@ -977,15 +977,12 @@ fn license_tab(ui: &mut Ui, item: &Listing, p: Palette) {
 // ---------------------------------------------------------------- actions
 
 fn start_import(state: &mut State, catalog: &Catalog, item: &Listing) {
-    let path = catalog
-        .root
-        .join("fullapp")
-        .join(format!("{}.zip", item.id));
+    let (root, id) = (catalog.root.clone(), item.id.clone());
     state.error.clear();
     match std::thread::Builder::new()
         .name("marketplace-import".into())
         .stack_size(16 * 1024 * 1024)
-        .spawn(move || import(&path))
+        .spawn(move || import(&root, &id))
     {
         Ok(job) => state.importing = Some(job),
         Err(e) => state.error = e.to_string(),

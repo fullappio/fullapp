@@ -53,9 +53,8 @@ Depuis la racine du dépôt `app`, conserver d’abord l’instantané actuel si
 rtk proxy node scripts/marketplace/catalog.mjs
 rtk proxy python3 scripts/marketplace/download.py sources --refresh
 rtk proxy python3 scripts/marketplace/download.py media
-rtk proxy dart --packages="$FF_SDK/.dart_tool/package_config.json" scripts/marketplace/decode.dart marketplace-local
 rtk proxy python3 scripts/marketplace/build.py
-rtk proxy python3 scripts/marketplace/native.py
+./target/debug/fullapp --marketplace-assets marketplace-local
 ```
 
-Vérifier les rapports `sources-errors.json`, `media-errors.json` et `decode-report.json` après chaque capture. Le collecteur reprend les médias manquants et `--refresh` recharge les objets déjà présents. Les téléchargements passent par des fichiers temporaires. Pour transférer la galerie sur une autre machine, copier **tout le dossier** `marketplace-local/`, puis ouvrir `index.html`. Les fichiers .pbtxt et JSON sont les sources du modèle. FullApp ouvre désormais le catalogue dans Templates → Marketplace. « Create project from template » crée une copie éditable par l’importeur natif. Le filtre « Free templates » sélectionne les modèles installables. Le script native.py utilise Pillow pour les vignettes. La fidélité des widgets, des actions et les builds restent à qualifier par projet.
+Vérifier les rapports `sources-errors.json`, `media-errors.json` et `decode-report.json` après chaque capture. Le collecteur reprend les médias manquants et `--refresh` recharge les objets déjà présents. Les téléchargements passent par des fichiers temporaires. Pour transférer la galerie sur une autre machine, copier **tout le dossier** `marketplace-local/`, puis ouvrir `index.html`. Les fichiers .pbtxt et JSON sont les sources du modèle. FullApp ouvre désormais le catalogue dans Templates → Marketplace. « Create project from template » crée une copie éditable par l’importeur natif. Le filtre « Free templates » sélectionne les modèles installables. FullApp décode les sources `.pbtxt` elle-même (`src/marketplace_import`, schéma appris `schema.json`) et fait ses vignettes ; `decode.dart` et `native.py` ont été retirés (`decoded/` reste la référence du schéma). `build.py` lit encore `decode-report.json` de la collecte d’origine. La fidélité des widgets, des actions et les builds restent à qualifier par projet.

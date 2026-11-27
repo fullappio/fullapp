@@ -19,6 +19,12 @@ pub fn new_id() -> u64 {
     NEXT_ID.fetch_add(1, Ordering::Relaxed)
 }
 
+/// Restarts the ids at `next`: the marketplace's parity check imports a template twice, by two paths, and compares
+/// the projects (crate::marketplace_import::parity).
+pub fn restart_ids(next: u64) {
+    NEXT_ID.store(next, Ordering::Relaxed);
+}
+
 /// Make sure freshly made ids never collide with ids loaded from disk.
 pub fn bump_ids(project: &Project) {
     let mut max = 0;

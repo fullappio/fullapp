@@ -537,6 +537,16 @@ pub fn settings_block(ui: &mut egui::Ui, p: &mut Project, for_supabase: bool) {
 
 /// `fullapp --local-backend status|install|start|stop`: what the local Firebase finds, installs what it lacks, starts
 /// the emulators (they keep running) or stops them.
+/// A template named on the command line: an archive of « Download Project YAMLs » files, else a template of the local
+/// marketplace by its identifier (crate::marketplace_import).
+fn template_project(template: &str) -> Result<(crate::model::Project, crate::ff_import::Report), String> {
+    if template.ends_with(".zip") {
+        return crate::dashboard::local_marketplace::import_archive(std::path::Path::new(template));
+    }
+    let root = crate::dashboard::local_marketplace::catalog_root().ok_or("The marketplace-local folder wasn't found.")?;
+    crate::dashboard::local_marketplace::import(&root, template)
+}
+
 pub fn cli(args: &[String]) -> Result<(), String> {
     let mut say = |line: String| println!("{line}");
     match args.first().map(String::as_str).unwrap_or("status") {
@@ -547,17 +557,18 @@ pub fn cli(args: &[String]) -> Result<(), String> {
             let suite = emulators::start(true, &mut say)?;
             println!("{}", serde_json::to_string_pretty(&suite).unwrap_or_default());
         }
-        // export <template.zip> <folder>: the template imported as « Clone for Free » does, its Flutter code exported.
+        // export <template id | archive.zip> <folder>: the template imported as « Clone for Free » does, its Flutter code
+        // exported.
         "export" => {
-            let (Some(zip), Some(dir)) = (args.get(1), args.get(2)) else { return Err("--local-backend export <template.zip> <folder>".into()) };
-            let (project, _) = crate::dashboard::local_marketplace::import(std::path::Path::new(zip))?;
+            let (Some(template), Some(dir)) = (args.get(1), args.get(2)) else { return Err("--local-backend export <template id | archive.zip> <folder>".into()) };
+            let (project, _) = template_project(template)?;
             let n = crate::codegen::export(&project, std::path::Path::new(dir)).map_err(|e| e.to_string())?;
             println!("{n} files; Firebase {}, Supabase {}", firebase(&project), supabase(&project));
         }
-        // supabase <template.zip>: the template's local Supabase, until stopped (^C).
+        // supabase <template id | archive.zip>: the template's local Supabase, until stopped (^C).
         "supabase" => {
-            let zip = args.get(1).ok_or("--local-backend supabase <template.zip>")?;
-            let (project, _) = crate::dashboard::local_marketplace::import(std::path::Path::new(zip))?;
+            let template = args.get(1).ok_or("--local-backend supabase <template id | archive.zip>")?;
+            let (project, _) = template_project(template)?;
             let server = supabase_server::Server::start(&namespace(&project), seed::rows(&project), &seed::template_accounts(&project))?;
             println!("Local Supabase of {}: {} ({} tables)", project.name, server.url, project.data_types.iter().filter(|t| t.folder == "Supabase").count());
             loop {

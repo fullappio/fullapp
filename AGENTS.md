@@ -227,27 +227,43 @@ Le Mac ne peut pas joindre `127.0.0.1:4200` de mabzawork : lancer le script E2E 
 - Les clés de ces émulateurs sont **fausses et locales** : ne jamais y mettre une vraie clé Apple, Google, Stripe,
   Firebase ou AWS, et ne jamais committer de secret.
 
-## Marketplace locale : archives des modèles
+## Marketplace locale : import des modèles (Rust)
 
-Chaîne : `templates/<id>.pbtxt` → `decoded/<id>.json` (`scripts/marketplace/decode.dart`) → `native.py` (migration
-`migrate.py` des champs `legacy*` au format de l’export, actions par `logic.py`) → `fullapp/<id>.zip`, importé par
-`ff_import::marketplace_project_at` (bouton « Clone for Free »).
+FullApp lit elle-même le dossier `marketplace-local` : le catalogue brut `catalog.json` (instantané des fiches publiées)
+et les sources `templates/<id>.pbtxt`. Tout le chemin est en Rust, dans `src/marketplace_import/` :
+
+1. `proto` décode la source (proto FlutterFlow sérialisé) en JSON proto3, comme l’écrivaient les classes Dart de
+   FlutterFlow, avec le schéma appris `schema.json` (numéro de champ → nom, type, valeurs d’enum, par contexte) ;
+2. `migrate` (champs `legacy*` des widgets, du thème, des composants, de l’état ; `legacy_tags.json` pour les
+   liaisons par numéro de champ) et `logic` (actions, déclencheurs, conditions, requêtes, routage, collections) ;
+3. `files` écrit les fichiers de « Download Project YAMLs » (composants pris aux bibliothèques du catalogue compris) ;
+4. `ff_import::marketplace_project_at` les importe (« Clone for Free », Test Live, les deux bancs) ; `assets` télécharge
+   d’abord les médias qui manquent au cache (en parallèle, reprenable, sans réseau si tout est en cache) ;
+5. `catalog` donne à la page Templates ses fiches ; les vignettes sont faites une fois dans le cache de FullApp
+   (`marketplace-thumbnails/`).
+
+Aucune archive intermédiaire : `fullapp/` n’est plus lu. Python ne sert plus qu’aux scripts de collecte
+(`download.py`, `catalog.mjs`, `build.py`, `metadata.py`, galerie HTML), hors du chemin d’import.
 
 ```sh
-PY=/home/mabza/marketplace-data/venv/bin/python   # Pillow, PyYAML (mabzawork)
-cd scripts/marketplace
-$PY native.py --output <dossier>                  # ou FULLAPP_MARKETPLACE_OUT ; défaut marketplace-local/fullapp
-$PY legacy_tags.py                                # réapprend legacy_tags.json (numéros de champs des props)
-FULLAPP_TEMPLATE_ASSETS=/home/mabza/marketplace-data/template-assets $PY assets.py   # médias des modèles, reprenable
-$PY -m unittest test_migrate.py
-cd ../.. && ./target/debug/fullapp --marketplace-pages-bench marketplace-local/fullapp --assets <cache> [--json rapport.json]
+./target/debug/fullapp --marketplace-bench marketplace-local [--only <id>,…] [--json rapport.json] [--export <dossier>]
 # erreurs du panneau des problèmes, comme « Clone for Free » ; --export écrit le code Flutter de chaque modèle
 # (dans un projet fait avant par `flutter create --platforms=web --empty`) pour flutter analyze / build web
-./target/debug/fullapp --marketplace-bench marketplace-local/fullapp [--only <id>,…] [--json rapport.json] [--export <dossier>]
+./target/debug/fullapp --marketplace-pages-bench marketplace-local [--assets <cache>] [--json rapport.json]
+./target/debug/fullapp --marketplace-assets marketplace-local [--workers 16] [--refresh] [--retry-dead]   # médias de tous les modèles
+./target/debug/fullapp --marketplace-schema check marketplace-local   # décodeur contre decoded/*.json : 629 / 629
+./target/debug/fullapp --marketplace-schema learn marketplace-local   # réapprend schema.json et legacy_tags.json
+./target/debug/fullapp --marketplace-parity marketplace-local <dossier d’archives>   # import Rust contre des archives
+cargo test marketplace_import                                        # fixtures : 7 modèles représentatifs
 ```
 
-Le cache des médias (`index.json`, `errors.json` des adresses mortes) est lu au clonage depuis
-`<marketplace-local>/template-assets` (lien symbolique vers le cache) ou `$FULLAPP_TEMPLATE_ASSETS` : aucun réseau.
+Les bancs lisent les médias du cache seulement (mêmes chiffres à chaque passage) ; ils acceptent aussi un dossier
+d’archives `<id>.zip`. Le cache des médias (`index.json`, `errors.json` des adresses mortes,
+`<sha256[:2]>/<sha256><ext>`) est `<marketplace-local>/template-assets` (lien symbolique vers le cache) ou
+`$FULLAPP_TEMPLATE_ASSETS` ; `FULLAPP_NO_ASSET_DOWNLOAD` interdit tout téléchargement au clonage.
+
+Le schéma proto n’est pas publié : `schema.json` a été appris des 629 modèles, présents à la fois en binaire et en
+JSON (`decoded/`, écrit autrefois par les classes Dart). `learn` ne sert qu’avec un tel dossier `decoded/`.
 
 ## Commandes de développement
 

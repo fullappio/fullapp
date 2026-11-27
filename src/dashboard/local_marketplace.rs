@@ -100,12 +100,17 @@ struct Catalog {
 }
 
 impl Catalog {
+    /// The catalogue of the marketplace folder `root`: its snapshot of the published listings (`catalog.json`), the
+    /// free ones with their source in `templates/` importable (crate::marketplace_import::catalog).
     fn read(root: &Path) -> Result<Self, String> {
-        let bytes = std::fs::read(root.join("fullapp/catalog.json")).map_err(|e| e.to_string())?;
-        let listings: Vec<Listing> = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+        let listings = crate::marketplace_import::catalog::listings(root)?
+            .into_iter()
+            .map(serde_json::from_value::<Listing>)
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?;
         if listings
             .iter()
-            .any(|l| l.id.is_empty() || !l.id.bytes().all(|b| b.is_ascii_alphanumeric()))
+            .any(|l| !crate::marketplace_import::catalog::valid_id(&l.id))
         {
             return Err("Invalid marketplace item identifier".into());
         }
@@ -130,7 +135,7 @@ impl Catalog {
             bundled,
             Some(Path::new(env!("CARGO_MANIFEST_DIR")).join("marketplace-local")),
         ];
-        roots.into_iter().flatten().find(|root| root.join("fullapp/catalog.json").is_file())
+        roots.into_iter().flatten().find(|root| root.join("catalog.json").is_file() && root.join("templates").is_dir())
     }
 
     fn locate() -> Result<Self, String> {
@@ -154,12 +159,16 @@ pub(crate) fn listing_name(root: &Path, id: &str) -> Option<String> {
 
 type Imported = Result<(Project, ff_import::Report), String>;
 
-/// A template's archive read as a FullApp project (Clone for Free, Test Live).
-pub(crate) fn import(path: &Path) -> Imported {
+/// Template `id` of the marketplace folder `root` read as a FullApp project (Clone for Free, Test Live): its source
+/// decoded and migrated by FullApp (crate::marketplace_import), the media it misses from the cache fetched first.
+pub(crate) fn import(root: &Path, id: &str) -> Imported {
+    crate::marketplace_import::import(root, id, crate::marketplace_import::Media::Fetch)
+}
+
+/// An archive of « Download Project YAMLs » files read as a marketplace template (`--local-backend export`).
+pub(crate) fn import_archive(path: &Path) -> Imported {
     let files = ff_import::read_archive(path)?;
-    // The templates' pictures, animations and fonts cached beside the catalogue (scripts/marketplace/assets.py),
-    // else in $FULLAPP_TEMPLATE_ASSETS.
-    let cache = path.parent().and_then(Path::parent).map(|root| root.join("template-assets")).filter(|c| c.join("index.json").is_file());
+    let cache = std::env::var_os("FULLAPP_TEMPLATE_ASSETS").map(PathBuf::from);
     ff_import::marketplace_project_at(&files, cache.as_deref())
 }
 
@@ -311,10 +320,11 @@ pub(super) fn show(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
 }
 
 fn paint_cover(ui: &Ui, catalog: &Catalog, item: &Listing, rect: egui::Rect) {
-    let path = catalog
-        .root
-        .join("fullapp")
-        .join(format!("{}.jpg", item.id));
+    let Some(cover) = item.images.first() else { return };
+    let Some(path) = thumbnail(&item.id, &catalog.root.join(cover)) else {
+        ui.ctx().request_repaint_after(Duration::from_millis(250));
+        return;
+    };
     crate::media::paint(
         ui.painter(),
         &path.to_string_lossy(),
@@ -322,4 +332,23 @@ fn paint_cover(ui: &Ui, catalog: &Catalog, item: &Listing, rect: egui::Rect) {
         ImageFit::Cover,
         5.0,
     );
+}
+
+/// A listing's cover thumbnail, made in the background the first time (crate::marketplace_import::catalog::thumbnail):
+/// None until it is there; the cover itself when it can't be made.
+fn thumbnail(id: &str, cover: &Path) -> Option<PathBuf> {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static MADE: OnceLock<Mutex<HashMap<String, Option<PathBuf>>>> = OnceLock::new();
+    let made = MADE.get_or_init(Default::default);
+    if let Some(done) = made.lock().unwrap().get(id) {
+        return done.clone();
+    }
+    made.lock().unwrap().insert(id.to_string(), None);
+    let (id, cover) = (id.to_string(), cover.to_path_buf());
+    let _ = std::thread::Builder::new().name("marketplace-thumbnail".into()).spawn(move || {
+        let path = crate::marketplace_import::catalog::thumbnail(&id, &cover).unwrap_or(cover);
+        made.lock().unwrap().insert(id, Some(path));
+    });
+    None
 }

@@ -225,16 +225,17 @@ impl TestLive {
         let _ = std::fs::create_dir_all(&temp);
         let name = crate::dashboard::local_marketplace::listing_name(&request.root, &request.id).unwrap_or_else(|| request.id.clone());
         let job = Arc::new(Mutex::new(Job { step: Some(Step::Import), ..Default::default() }));
-        let archive = request.root.join("fullapp").join(format!("{}.zip", request.id));
-        say(&job, format!("Test Live: importing {name} ({})", archive.display()));
+        let source = request.root.join("templates").join(format!("{}.pbtxt", request.id));
+        say(&job, format!("Test Live: importing {name} ({})", source.display()));
+        let (root, id) = (request.root.clone(), request.id.clone());
         let import = std::thread::Builder::new()
             .name("test-live-import".into())
             .stack_size(16 * 1024 * 1024)
             .spawn(move || -> Imported {
-                if !archive.is_file() {
-                    return Err(format!("{} isn't in the marketplace folder: this template can't be imported.", archive.display()));
+                if !source.is_file() {
+                    return Err(format!("{} isn't in the marketplace folder: this template can't be imported.", source.display()));
                 }
-                crate::dashboard::local_marketplace::import(&archive)
+                crate::dashboard::local_marketplace::import(&root, &id)
             })
             .ok();
         let failure = import.is_none().then(|| Failure { kind: FailureKind::Import, title: "Import failed".into(), detail: "The import couldn't start.".into() });
