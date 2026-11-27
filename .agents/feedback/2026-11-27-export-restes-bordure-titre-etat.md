@@ -2,7 +2,7 @@
 date: 2026-11-27
 type: fonctionnalite
 cible: src/widgets/container.rs, src/ff_import_props.rs (Container, CheckboxListTile), src/ff_import_actions.rs (localStateUpdate ancien)
-statut: ouvert
+statut: integre
 ---
 
 ## Observation
@@ -35,3 +35,18 @@ document de l'ancêtre. État : lire l'ancien `localStateField` par son nom et s
 
 `--conformity --only WTia2vocFBedGeNC49J4,mcZqYMLon5kuf3v56ALt --no-ui` : colonne « d export » sans ligne ✗ ; le code
 de `detalhes` lit `nomePacote` du document et ajoute `valorServico` à `valorTotal`.
+
+## Résolution (27/11, branche `export-border-checkbox`)
+
+- Bordure : une couleur sans épaisseur est la bordure de 1 px de FlutterFlow, écrite `Border.all(color: …)` (côtés ou
+  pointillés : `BorderSide(color: …)` sans `width`) et dessinée sur le canevas et dans l'aperçu
+  (`widgets::container::drawn_border_width`), écrite aussi dans les YAML du projet. Le panneau garde l'épaisseur vide.
+  Mesure : `38mo5…` BestOfferOrederDetail, cadre « Trusted breeder badge » de 1 px `(140,233,223)` contre
+  `(129,231,220)` sur la capture officielle. Référence T5 : trois composants de VocoStar.
+- Titre : `ff_import_query_lists::rewrite` suit aussi les emplacements (`header`, `collapsed`, `expanded`…) des nœuds
+  de l'élément d'une liste ; un texte lu du document d'une requête de document (le widget ou un ancêtre) est lié à ce
+  document (`StatusServico`), converti en texte.
+- État : `localStateUpdate` ancien (`localStateField` + opération) lu comme une mise à jour ; 231 actions de 16 modèles.
+- `--conformity --only WTia…,mcZq… --no-ui` : bordure et titre ✓ à l'export ; reste `GLOBAL_PROPERTIES` (Remove)
+  sur Button_g38nr3lj, un artefact : `clickAtual = DateTime.now()` est exporté, et la valeur retirée retombe sur le
+  défaut d'un DateTime, `now`.

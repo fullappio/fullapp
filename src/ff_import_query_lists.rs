@@ -20,48 +20,48 @@ fn text<'a>(v: &'a Value, path: &str) -> Option<&'a str> {
     v.pointer(path).and_then(Value::as_str)
 }
 
-/// Each node's children keys and its descendants, from a widget tree outline.
-fn tree(outline: &Value, children: &mut HashMap<String, Vec<String>>) {
-    fn walk(v: &Value, children: &mut HashMap<String, Vec<String>>) -> Option<String> {
+/// Each node's children keys (`children`) and the nodes of its other slots (`slots`: an Expandable's header,
+/// collapsed and expanded, a Scaffold's body…), from a widget tree outline.
+fn tree(outline: &Value, children: &mut HashMap<String, Vec<String>>, slots: &mut HashMap<String, Vec<String>>) {
+    fn walk(v: &Value, children: &mut HashMap<String, Vec<String>>, slots: &mut HashMap<String, Vec<String>>) -> Vec<String> {
         match v {
             Value::Object(o) => {
                 let key = o.get("key").and_then(Value::as_str).map(str::to_string);
-                let mut own = vec![];
+                let (mut own, mut slotted) = (vec![], vec![]);
                 for (k, x) in o {
                     if k == "children" {
                         if let Value::Array(a) = x {
                             for c in a {
-                                if let Some(ck) = walk(c, children) {
-                                    own.push(ck);
-                                }
+                                own.extend(walk(c, children, slots));
                             }
                         }
                     } else if k != "key" {
-                        // Other slots (body, appBar…) are nodes too, not children of a list.
-                        walk(x, children);
+                        // Other slots (body, appBar…) are nodes too, not children of a list, but inside the node.
+                        slotted.extend(walk(x, children, slots));
                     }
                 }
-                if let Some(key) = &key {
-                    children.insert(key.clone(), own);
+                match key {
+                    Some(key) => {
+                        children.insert(key.clone(), own);
+                        slots.insert(key.clone(), slotted);
+                        vec![key]
+                    }
+                    None => own.into_iter().chain(slotted).collect(),
                 }
-                key
             }
-            Value::Array(a) => {
-                for x in a {
-                    walk(x, children);
-                }
-                None
-            }
-            _ => None,
+            Value::Array(a) => a.iter().flat_map(|x| walk(x, children, slots)).collect(),
+            _ => vec![],
         }
     }
-    walk(outline, children);
+    walk(outline, children, slots);
 }
 
-fn descendants(key: &str, children: &HashMap<String, Vec<String>>, out: &mut Vec<String>) {
+/// The node and everything inside it: its children and the nodes of its other slots (WTia2voc…'s CheckboxListTile in
+/// an Expandable's `expanded`, inside its ListView's item: its reads of the query weren't the item's).
+fn descendants(key: &str, children: &HashMap<String, Vec<String>>, slots: &HashMap<String, Vec<String>>, out: &mut Vec<String>) {
     out.push(key.to_string());
-    for c in children.get(key).cloned().unwrap_or_default() {
-        descendants(&c, children, out);
+    for c in children.get(key).into_iter().chain(slots.get(key)).flatten() {
+        descendants(c, children, slots, out);
     }
 }
 
@@ -140,8 +140,8 @@ pub fn rewrite(files: &mut BTreeMap<String, String>) -> usize {
     for outline_path in outlines {
         let Some(outline) = files.get(&outline_path).and_then(|t| crate::yaml_edit::to_json(t).ok()) else { continue };
         let dir = format!("{}/node/", outline_path.trim_end_matches(".yaml"));
-        let mut children = HashMap::new();
-        tree(&outline, &mut children);
+        let (mut children, mut slots) = (HashMap::new(), HashMap::new());
+        tree(&outline, &mut children, &mut slots);
         for (key, kids) in children.clone() {
             if kids.len() != 1 {
                 continue;
@@ -170,7 +170,7 @@ pub fn rewrite(files: &mut BTreeMap<String, String>) -> usize {
             files.insert(path, node.to_string());
             // The template and everything in it: its own file, its folder (its actions).
             let mut inside = vec![];
-            descendants(&kids[0], &children, &mut inside);
+            descendants(&kids[0], &children, &slots, &mut inside);
             for d in inside {
                 let own = format!("{dir}id-{d}.yaml");
                 let folder = format!("{dir}id-{d}/");
@@ -219,5 +219,24 @@ mod tests {
         assert!(!files[&format!("{dir}/node/id-Column_c.yaml")].contains("generatorVariable"));
         // Read again: nothing more to rewrite.
         assert_eq!(rewrite(&mut files), 0);
+    }
+
+    /// WTia2voc…'s `detalhes`: the ListView's item holds an Expandable whose `expanded` slot holds a CheckboxListTile
+    /// titled with the document's `nomePacote`; it was left reading the query (`Text('[nomePacote]')`).
+    #[test]
+    fn the_nodes_of_a_slot_inside_the_item_read_the_item() {
+        let mut files = BTreeMap::new();
+        let dir = "page/id-Scaffold_d/page-widget-tree-outline";
+        files.insert(format!("{dir}.yaml"), r#"{"node":{"key":"Scaffold_d","body":{"key":"ListView_l","children":[{"key":"Container_i","children":[{"key":"Expandable_e","header":{"key":"Text_h"},"expanded":{"key":"PlaceholderWidget_p","children":[{"key":"CheckboxListTile_c"}]}}]}]}}}"#.to_string());
+        files.insert(format!("{dir}/node/id-ListView_l.yaml"), r#"{"key":"ListView_l","type":"ListView","databaseRequest":{"returnParameter":{"dataType":{"listType":{"scalarType":"Document"},"subType":{"collectionIdentifier":{"name":"servicoPacotes"}}}},"firestore":{"collectionIdentifier":{"name":"servicoPacotes"}}}}"#.to_string());
+        let read = r#"{"source":"FIRESTORE_REQUEST","baseVariable":{"firestore":{}},"nodeKeyRef":{"key":"ListView_l"},"operations":[{"accessDocumentField":{"fieldIdentifier":{"name":"nomePacote"}}}]}"#;
+        files.insert(format!("{dir}/node/id-CheckboxListTile_c.yaml"), format!(r#"{{"key":"CheckboxListTile_c","type":"CheckboxListTile","props":{{"checkboxListTile":{{"title":{{"textValue":{{"variable":{read}}}}}}}}}}}"#));
+        files.insert(format!("{dir}/node/id-Text_h.yaml"), format!(r#"{{"key":"Text_h","type":"Text","props":{{"text":{{"textValue":{{"variable":{read}}}}}}}}}"#));
+        assert_eq!(rewrite(&mut files), 1);
+        for node in ["CheckboxListTile_c", "Text_h"] {
+            let v: Value = serde_json::from_str(&files[&format!("{dir}/node/id-{node}.yaml")]).unwrap();
+            let var = v.pointer(if node == "Text_h" { "/props/text/textValue/variable" } else { "/props/checkboxListTile/title/textValue/variable" }).unwrap();
+            assert_eq!((var["source"].as_str(), var.pointer("/operations/0/accessDataStructField/fieldIdentifier/name").and_then(Value::as_str)), (Some("GENERATOR_VARIABLE"), Some("nomePacote")), "{node}");
+        }
     }
 }

@@ -230,10 +230,11 @@ fn props_yaml(n: &Node) -> String {
             let mut decoration = String::new();
             radius_yaml(&mut decoration, "      ", p.radius());
             color_yaml(&mut decoration, "      ", "colorValue", p.fill());
-            if p.border_width() > 0.0 && *p.border_color() != crate::model::ColorRef::None {
+            // A colour without a width is written alone (FlutterFlow's 1 px `Border.all(color: …)`).
+            if *p.border_color() != crate::model::ColorRef::None {
                 decoration.push_str("      border:\n");
                 color_yaml(&mut decoration, "        ", "colorValue", p.border_color());
-                let _ = write!(decoration, "        widthValue:\n          inputValue: {}\n", number(p.border_width()));
+                if p.border_width() > 0.0 { let _ = write!(decoration, "        widthValue:\n          inputValue: {}\n", number(p.border_width())); }
             }
             if !decoration.is_empty() { out.push_str("    boxDecoration:\n"); out.push_str(&decoration); }
             dimensions_yaml(&mut out, "    ", p);

@@ -14,15 +14,25 @@ class Paycreditv1 extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return
-    const Column(
+    Column(
       mainAxisSize: MainAxisSize.max,
       mainAxisAlignment: MainAxisAlignment.start,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Expanded(flex: 1, child:
+        const Expanded(flex: 1, child:
           _YourBalance1Container2(),
         ),
-        _ContinueContainer(),
+        Container(
+          width: MediaQuery.sizeOf(context).width * 1.00,
+          height: MediaQuery.sizeOf(context).height * 0.15,
+          decoration: BoxDecoration(
+            color: context.appColors.primaryBackground,
+            border: Border.all(color: const Color(0x00000000)),
+          ),
+          alignment: const AlignmentDirectional(-1.0, -1.0),
+          child:
+            const _ContinueColumn(),
+        ),
       ],
     );
   }
@@ -37,6 +47,7 @@ class _YourBalance1Container2 extends StatelessWidget {
       width: MediaQuery.sizeOf(context).width * 1.00,
       decoration: BoxDecoration(
         color: context.appColors.primaryBackground,
+        border: Border.all(color: const Color(0x00000000)),
       ),
       alignment: const AlignmentDirectional(-1.0, -1.0),
       child:
@@ -161,65 +172,56 @@ class _SelectAPackageContainer extends StatelessWidget {
   }
 }
 
-class _ContinueContainer extends StatelessWidget {
-  const _ContinueContainer();
+class _ContinueColumn extends StatelessWidget {
+  const _ContinueColumn();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: MediaQuery.sizeOf(context).width * 1.00,
-      height: MediaQuery.sizeOf(context).height * 0.15,
-      decoration: BoxDecoration(
-        color: context.appColors.primaryBackground,
-      ),
-      alignment: const AlignmentDirectional(-1.0, -1.0),
-      child:
-        Padding(padding: const EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 15.0, 0.0), child:
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+    return Padding(padding: const EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 15.0, 0.0), child:
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: <Widget>[
+          SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton(
+            onPressed: () async {
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: context.appColors.tertiary,
+              foregroundColor: context.appColors.primary,
+              elevation: 0.0,
+              padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
+            ),
+            child: Text(AppLocalizations.of(context)!.continueText, style: context.appTextStyles.titleSmall.override(color: context.appColors.primary)),
+          )),
+          Row(
+            mainAxisSize: MainAxisSize.max,
+            mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
-              SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton(
-                onPressed: () async {
+              InkWell(
+                onTap: () async {
+                  context.pushNamed(TermsOfUse.routeName, transition: const TransitionInfo(hasTransition: false, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 300)));
                 },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: context.appColors.tertiary,
-                  foregroundColor: context.appColors.primary,
-                  elevation: 0.0,
-                  padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
+                child:
+                Text(AppLocalizations.of(context)!.termsOfService,
+                  style: context.appTextStyles.labelSmall.override(color: context.appColors.secondaryText),
                 ),
-                child: Text(AppLocalizations.of(context)!.continueText, style: context.appTextStyles.titleSmall.override(color: context.appColors.primary)),
-              )),
-              Row(
-                mainAxisSize: MainAxisSize.max,
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: <Widget>[
-                  InkWell(
-                    onTap: () async {
-                      context.pushNamed(TermsOfUse.routeName, transition: const TransitionInfo(hasTransition: false, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 300)));
-                    },
-                    child:
-                    Text(AppLocalizations.of(context)!.termsOfService,
-                      style: context.appTextStyles.labelSmall.override(color: context.appColors.secondaryText),
-                    ),
-                  ),
-                  InkWell(
-                    onTap: () async {
-                      context.pushNamed(PrivacyPolicy.routeName, transition: const TransitionInfo(hasTransition: false, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 300)));
-                    },
-                    child:
-                    Text(AppLocalizations.of(context)!.privacyPolicy,
-                      style: context.appTextStyles.labelSmall.override(color: context.appColors.secondaryText),
-                    ),
-                  ),
-                ].divide(const SizedBox(width: 24.0)),
               ),
-            ],
+              InkWell(
+                onTap: () async {
+                  context.pushNamed(PrivacyPolicy.routeName, transition: const TransitionInfo(hasTransition: false, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 300)));
+                },
+                child:
+                Text(AppLocalizations.of(context)!.privacyPolicy,
+                  style: context.appTextStyles.labelSmall.override(color: context.appColors.secondaryText),
+                ),
+              ),
+            ].divide(const SizedBox(width: 24.0)),
           ),
-        ),
+        ],
+      ),
     );
   }
 }

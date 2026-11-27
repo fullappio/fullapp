@@ -51,6 +51,7 @@ class _CardCloneListState extends State<CardCloneList> {
         decoration: BoxDecoration(
           color: context.appColors.primaryBackground,
           borderRadius: BorderRadius.circular(10.0),
+          border: Border.all(color: context.appColors.primaryBackground),
         ),
         alignment: const AlignmentDirectional(-1.0, -1.0),
         child:

@@ -300,6 +300,52 @@ fn template_kinds_loops_and_undeclared_state_come_over() {
     assert!(project.app_state.iter().any(|v| v.name == "ticks" && v.ty == VarType::Integer));
 }
 
+/// A text read from the document of a widget's backend query (WTia2voc…'s StatusServico: a CheckboxListTile with its
+/// own query, titled with its `nomePacote`; a Text under a Container's query): bound to the query's document, as its
+/// actions read it. It was only the builder's label, `Text('[nomePacote]')`; the canvas keeps that label.
+#[test]
+fn a_text_read_from_a_query_document_is_bound() {
+    // The variable under `textValue`, indented by `pad`.
+    let read = |key: &str, pad: usize| ["variable:", "  source: FIRESTORE_REQUEST", "  baseVariable:", "    firestore: {}", "  nodeKeyRef:", format!("    key: {key}").as_str(),
+        "  operations:", "    - accessDocumentField:", "        fieldIdentifier:", "          name: nomePacote"].iter().map(|l| format!("{}{l}\n", " ".repeat(pad))).collect::<String>();
+    let query = "databaseRequest:\n  document:\n    collectionIdentifier:\n      name: pacotes\n";
+    let extra = vec![
+        ("page/id-Scaffold_home/page-widget-tree-outline.yaml".to_string(), "node:\n  key: Scaffold_home\n  body:\n    key: Column_c1\n    children:\n      - key: Button_b1\n      - key: Container_q1\n        children:\n          - key: Text_t1\n      - key: CheckboxListTile_k1\n".to_string()),
+        (format!("{HOME}/id-Container_q1.yaml"), format!("key: Container_q1\ntype: Container\n{query}")),
+        (format!("{HOME}/id-Text_t1.yaml"), format!("key: Text_t1\ntype: Text\nprops:\n  text:\n    textValue:\n{}", read("Container_q1", 6))),
+        (format!("{HOME}/id-CheckboxListTile_k1.yaml"), format!("key: CheckboxListTile_k1\ntype: CheckboxListTile\n{query}props:\n  checkboxListTile:\n    title:\n      textValue:\n{}", read("CheckboxListTile_k1", 8))),
+    ];
+    let (project, _) = import(&extra);
+    let home = page(&project, "Home");
+    let mut found = vec![];
+    home.walk_all(&mut |n| if matches!(n.kind, Kind::Text | Kind::CheckboxListTile) && n.props.text() == "[nomePacote]" { found.push((n.kind, n.props.bindings.get("text").cloned())) });
+    assert_eq!(found.len(), 2, "{found:?}");
+    for (kind, b) in &found { assert!(b.as_ref().is_some_and(|b| b.source == Source::CustomExpression), "{kind:?}: {b:?}"); }
+    let files = crate::codegen::all_files(&project);
+    let code = &files.iter().find(|f| f.path.ends_with("pages/home/home.dart")).unwrap().text;
+    assert!(!code.contains("'[nomePacote]'") && code.matches("?['nomePacote']))?.toString() ?? '')").count() == 2, "{code}");
+}
+
+/// The oldest form of a state update (WTia2voc…'s CheckboxListTile, On Toggled On): its one field named by
+/// `localStateField`, its operation beside it (no `updates`); it was only a rebuild (`safeSetState(() {})`). A field of
+/// the app state is the app's; one the page declares, the page's.
+#[test]
+fn the_oldest_state_updates_set_their_field() {
+    let chain = "rootAction:\n  key: s1\n  action:\n    key: a1\n  followUpAction:\n    key: s2\n    action:\n      key: a2\n    followUpAction:\n      key: s3\n      action:\n        key: a3\ntrigger:\n  triggerType: ON_TAP\n";
+    let extra = trigger("Button_b1", "ON_TAP", chain, &[
+        ("a1", "localStateUpdate:\n  localStateField:\n    name: credits\n  increment:\n    inputValue:\n      serializedValue: '5'\n"),
+        ("a2", "localStateUpdate:\n  localStateField:\n    name: tags\n  addToList:\n    inputValue:\n      serializedValue: new\n"),
+        ("a3", "localStateUpdate:\n  localStateField:\n    name: busy\n  setValue:\n    inputValue:\n      serializedValue: 'true'\n"),
+    ]);
+    let (project, report) = import(&extra);
+    assert_eq!(report.actions_skipped, 0, "{:?}", report.action_notes);
+    let flow = &page(&project, "Home").root.children[0].flows[0];
+    let [Action::Do(credits), Action::Do(tags), Action::Do(busy)] = flow.actions.as_slice() else { panic!("{:#?}", flow.actions) };
+    assert_eq!((credits.kind.as_str(), credits.get("variable"), credits.get("op"), credits.get("value")), ("update_app_state", "credits", "Increment Value", "5"));
+    assert_eq!((tags.kind.as_str(), tags.get("variable"), tags.get("op"), tags.get("value")), ("update_app_state", "tags", "Add to List", "new"));
+    assert_eq!((busy.kind.as_str(), busy.get("variable"), busy.get("op")), ("update_page_state", "busy", "Set Value"));
+}
+
 /// A custom action's callback that changes the page's state (CartComponent's findIndexAndUpdate, its `index`): the
 /// page's own action block, written where it is given as FlutterFlow writes a callback, reading the page's state.
 #[test]

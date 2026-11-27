@@ -1467,6 +1467,13 @@ impl Reader<'_> {
                 Some(fallback.unwrap_or(format!("[{name}]")))
             }
             (_, parameter, state, _) => {
+                // The document of a widget's own or an ancestor's backend query (WTia2voc…'s StatusServico: a
+                // CheckboxListTile titled with its own query's `nomePacote`): bound once the widgets' keys are known
+                // (`ff_import_actions::import`), as its actions read it; « [nomePacote] » meanwhile, as the builder
+                // labels it. It was only that label (`Text('[nomePacote]')`).
+                if matches!(source.trim_end_matches('+'), "FIRESTORE_REQUEST" | "POSTGRES_QUERY" | "SUPABASE_REQUEST") && at(var, "nodeKeyRef.key").is_some() {
+                    p.spec.insert(crate::ff_import_actions::raw_bind_key(field, VarType::String), serde_json::json!({ "variable": var }).to_string());
+                }
                 self.report.placeholders += 1;
                 // As FlutterFlow's builder labels it: the field read last (« [meal_name] » for mealRef → meal_name),
                 // a signed-in user's field or property (« [diet] », « [Display Name] »), else the variable.

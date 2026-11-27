@@ -43,7 +43,28 @@ fn dash_style(style: &str) -> Option<&'static str> {
 
 /// A Container under `root` draws a border that isn't solid.
 pub fn uses_styled_border(root: &Node) -> bool {
-    root.any(&|n| n.kind == Kind::Container && dash_style(&n.props.container().border_style).is_some() && (n.props.border_width() > 0.0 || n.props.bindings.contains_key("border_width")))
+    root.any(&|n| n.kind == Kind::Container && dash_style(&n.props.container().border_style).is_some() && has_border(&n.props))
+}
+
+/// The border's own width is given (a number above 0 or a variable).
+fn width_given(p: &WidgetProps) -> bool {
+    p.border_width() > 0.0 || p.bindings.contains_key("border_width")
+}
+
+/// A border colour without a width: FlutterFlow writes `Border.all(color: …)`, Flutter's 1 px side
+/// (evidence/original-screens20261113/round19/code/ListView.dart 61-63; 6 075 Containers of 166 templates).
+pub fn colour_only_border(p: &WidgetProps) -> bool {
+    !width_given(p) && (*p.border_color() != crate::model::ColorRef::None || p.bindings.contains_key("border_color"))
+}
+
+/// The Container draws a border: its width given, or its colour alone (1 px).
+pub fn has_border(p: &WidgetProps) -> bool {
+    width_given(p) || colour_only_border(p)
+}
+
+/// The border's width as drawn: its own, else 1 for a colour alone, else none.
+pub fn drawn_border_width(p: &WidgetProps) -> Option<f32> {
+    if p.border_width() > 0.0 { Some(p.border_width()) } else if colour_only_border(p) { Some(1.0) } else { None }
 }
 const SHAPES: &[&str] = &["rectangle", "circle"];
 const CLIPS: &[&str] = &["none", "antiAlias"];
@@ -153,7 +174,7 @@ static PROPS: [PropSpec; 21] = [
         get: |p| color_value(p.gradient_to()), set: |p, v| { *p.gradient_to_mut() = color_from("gradientTo", v)?; Ok(()) } },
     PropSpec { name: "borderColor", label: "Border Color", ty: PropType::Color, optional: true, help: "", binding: Some("border_color"), fields: &["border_color"],
         get: |p| color_value(p.border_color()), set: |p, v| { *p.border_color_mut() = color_from("borderColor", v)?; Ok(()) } },
-    PropSpec { name: "borderWidth", label: "Border Width", ty: PropType::Number, optional: false, help: "0 for no border", binding: Some("border_width"), fields: &["border_width"],
+    PropSpec { name: "borderWidth", label: "Border Width", ty: PropType::Number, optional: false, help: "0 for none, or 1 px with a Border Color (FlutterFlow's `Border.all(color: …)`)", binding: Some("border_width"), fields: &["border_width"],
         get: |p| json!(p.border_width()), set: |p, v| { *p.border_width_mut() = from("borderWidth", v)?; Ok(()) } },
     PropSpec { name: "borderStyle", label: "Border Style", ty: PropType::Choice(BORDER_STYLE_NAMES), optional: false, help: "dashed, dotted and dashdotted export «styled_border» (dashes 6, gaps 4, as the original)", binding: None, fields: &["container.border_style"],
         get: |p| choice_value(BORDER_STYLES, &p.container().border_style), set: |p, v| { p.container_mut().border_style = choice_from("borderStyle", BORDER_STYLES, v)?; Ok(()) } },
@@ -318,8 +339,11 @@ fn decoration(g: &Gen, p: &WidgetProps) -> Call {
     // Each corner (spec "radii") or its variable, else all of them.
     let rounded = p.radius() > 0.0 || p.bindings.contains_key("radius") || p.spec.contains_key("radii") || crate::right::RADIUS_KEYS.iter().any(|k| p.bindings.contains_key(*k));
     d = d.arg_if(!p.circular() && rounded, "borderRadius", || g.radius_code(p));
-    if p.border_width() > 0.0 || p.bindings.contains_key("border_width") {
-        let side = format!("BorderSide(color: {}, width: {:.1})", g.bound_color(p, "border_color", p.border_color()), g.number(p, "border_width", p.border_width()));
+    if has_border(p) {
+        let colour = g.bound_color(p, "border_color", p.border_color());
+        // A colour alone: Flutter's 1 px side, written as FlutterFlow writes it (no width).
+        let colour_only = colour_only_border(p);
+        let side = if colour_only { format!("BorderSide(color: {colour})") } else { format!("BorderSide(color: {colour}, width: {:.1})", g.number(p, "border_width", p.border_width())) };
         // Not solid: the original's FlutterFlowStyledBorder, dashes 6.0 and gaps 4.0 (no dash length for dots), the
         // sides left out as `showTop: false`… (ff2/code/D2-D4/home_page_widget.dart 800-846). It was written solid.
         d = if let Some(style) = dash_style(&x.border_style) {
@@ -328,6 +352,8 @@ fn decoration(g: &Gen, p: &WidgetProps) -> Call {
             parts.push("dashGap: 4.0".into());
             for (name, on) in ["showTop", "showRight", "showBottom", "showLeft"].iter().zip(x.border_sides) { if !on { parts.push(format!("{name}: false")); } }
             d.arg("border", format!("{styled_border}({})", parts.join(", "), styled_border = g.names.styled_border)).import(STYLED_BORDER_IMPORT)
+        } else if x.border_sides == [true; 4] && colour_only {
+            d.arg("border", format!("Border.all(color: {colour})"))
         } else if x.border_sides == [true; 4] {
             d.arg("border", format!("Border.fromBorderSide({side})"))
         } else {
@@ -393,8 +419,8 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         Some(v) => [v[0] as f64, v[1] as f64, v[3] as f64, v[2] as f64],
         None => [p.radius() as f64; 4],
     });
-    let border = (p.border_width() > 0.0).then(|| {
-        let side = BorderSide::solid(p.border_width() as f64, cx.color(p.border_color()));
+    let border = drawn_border_width(p).map(|w| {
+        let side = BorderSide::solid(w as f64, cx.color(p.border_color()));
         let on = |i: usize| if x.border_sides[i] { side } else { BorderSide::default() };
         Border { top: on(0), right: on(1), bottom: on(2), left: on(3) }
     });
@@ -611,5 +637,33 @@ mod tests {
         assert!(e.contains("\"borderRadius\" has the corners topLeft"), "{e}");
         let e = set(&mut p, json!({ "shape": "oval" })).unwrap_err();
         assert!(e.contains("\"shape\" is one of rectangle, circle"), "{e}");
+    }
+
+    /// A border colour without a width (6 075 Containers of 166 templates): FlutterFlow writes `Border.all(color: …)`
+    /// (round19/code/ListView.dart 61-63), Flutter's 1 px side; the canvas and the preview draw it. No colour: none.
+    #[test]
+    fn a_border_colour_alone_is_a_one_pixel_border() {
+        let mut p = Project::blank("Container");
+        let mut boxed = Node::new(Kind::Container);
+        *boxed.props.border_color_mut() = ColorRef::theme("Alternate");
+        let id = boxed.id;
+        p.pages[0].root.children.push(boxed);
+        let props = |p: &Project| p.pages[0].root.find(id).unwrap().props.clone();
+        assert_eq!((super::drawn_border_width(&props(&p)), super::has_border(&props(&p))), (Some(1.0), true));
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("border: Border.all(color: context.appColors.alternate),"), "{code}");
+        // Some sides, or dashed: the same 1 px side, its width left out.
+        p.pages[0].root.find_mut(id).unwrap().props.container_mut().border_sides = [true, false, true, false];
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("border: Border(top: BorderSide(color: context.appColors.alternate), bottom: BorderSide(color: context.appColors.alternate)),"), "{code}");
+        // Its own width: as before.
+        *p.pages[0].root.find_mut(id).unwrap().props.border_width_mut() = 2.0;
+        assert_eq!(super::drawn_border_width(&props(&p)), Some(2.0));
+        // No colour, no width: no border.
+        let n = p.pages[0].root.find_mut(id).unwrap();
+        *n.props.border_width_mut() = 0.0;
+        *n.props.border_color_mut() = ColorRef::None;
+        assert_eq!((super::drawn_border_width(&props(&p)), super::has_border(&props(&p))), (None, false));
+        assert!(!crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("border:"));
     }
 }

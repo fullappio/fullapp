@@ -56,6 +56,7 @@ class _CardMediaListState extends State<CardMediaList> {
           decoration: BoxDecoration(
             color: context.appColors.primaryBackground,
             borderRadius: BorderRadius.circular(10.0),
+            border: Border.all(color: context.appColors.primaryBackground),
           ),
           alignment: const AlignmentDirectional(-1.0, -1.0),
           child:
@@ -77,6 +78,7 @@ class _CardMediaListState extends State<CardMediaList> {
           decoration: BoxDecoration(
             color: Colors.transparent,
             borderRadius: BorderRadius.circular(10.0),
+            border: Border.all(color: context.appColors.primaryBackground),
           ),
           alignment: const AlignmentDirectional(0.0, 0.0),
           child:

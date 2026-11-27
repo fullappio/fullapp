@@ -675,7 +675,14 @@ impl<'a> Reader<'a> {
             self.at = match &target { Some((prop, _)) => format!("the {prop} of widget {id}"), None => format!("the condition of widget {id}") };
             let Ok(v) = serde_json::from_str::<Value>(&text) else { continue };
             match self.bound(&v, owner, Some(target.as_ref().map(|(_, ty)| *ty).unwrap_or(VarType::Boolean))) {
-                Some(b) => { out.insert((id, key), b); }
+                Some(mut b) => {
+                    // A text read through code (a field of a query's document: a number, a date…) shown as text, not
+                    // handed to `Text` as it is (it threw for anything but a string).
+                    if b.source == Source::CustomExpression && target.as_ref().is_some_and(|(prop, _)| prop == "text" || prop == "label") {
+                        if let Some(e) = b.args.get_mut("expression") { e.value = format!("(({})?.toString() ?? '')", e.value); }
+                    }
+                    out.insert((id, key), b);
+                }
                 None => {
                     self.outcome.values_unread += 1;
                     let source = text_of(v.get("variable").unwrap_or(&v), "source").unwrap_or_default();
@@ -1412,12 +1419,31 @@ impl<'a> Reader<'a> {
             .is_some_and(|n| self.project.app_state.iter().any(|x| x.name == n));
         // The proto leaves its first value out: no kind of state is the app state's (FlutterFlow's former « Local State »).
         let _ = app_field;
+        // The oldest form names its one field itself (`localStateField: {name}`, then `setValue`, `increment`,
+        // `addToList`…, no `updates`; WTia2voc…'s CheckboxListTile adding `valorServico` to `valorTotal`): that update,
+        // which was only a rebuild (`safeSetState(() {})`).
+        let legacy = v.get("localStateField").filter(|f| f.is_object() && v.get("updates").is_none()).map(|field| {
+            let mut u = v.as_object().cloned().unwrap_or_default();
+            u.remove("localStateField");
+            u.insert("fieldIdentifier".into(), field.clone());
+            Value::Object(u)
+        });
+        // Its field the page's or component's own when declared there and not in the app state (the app's otherwise,
+        // FlutterFlow's former « Local State »).
+        let own = legacy.as_ref().and_then(|u| text_of(u, "fieldIdentifier.name")).filter(|n| !self.project.app_state.iter().any(|x| x.name == *n))
+            .is_some_and(|n| match owner {
+                Owner::Page(id) => self.project.pages.iter().find(|p| p.id == id).is_some_and(|p| p.state.iter().any(|x| x.name == n)),
+                Owner::Component(id) => self.project.components.iter().find(|c| c.id == id).is_some_and(|c| c.root.inspector.component_state.iter().any(|x| x.name == n)),
+                Owner::Block => false,
+            });
         let kind = match (text_of(v, "stateVariableType").as_deref(), owner) {
+            (None, Owner::Component(_)) if own => "update_component_state",
+            (None, Owner::Page(_)) if own => "update_page_state",
             (Some("APP_STATE") | None, _) => "update_app_state",
             (_, Owner::Component(_)) => "update_component_state",
             _ => "update_page_state",
         };
-        let updates = v.get("updates").and_then(Value::as_array).cloned().unwrap_or_default();
+        let updates = match legacy { Some(u) => vec![u], None => v.get("updates").and_then(Value::as_array).cloned().unwrap_or_default() };
         // No field: only the rebuild it asks for (FlutterFlow's « Update … State » with nothing to set).
         if updates.is_empty() {
             let mut c = crate::actions::new_call(crate::actions::def("rebuild").ok_or("no rebuild in the catalogue")?);
