@@ -107,12 +107,26 @@ fn read_all(pipe: Option<impl Read + Send + 'static>) -> JoinHandle<String> {
     })
 }
 
+fn spawn(cmd: &mut Command) -> std::io::Result<std::process::Child> {
+    const EXECUTABLE_BUSY: i32 = 26;
+    let mut tries = 0;
+    loop {
+        match cmd.spawn() {
+            Err(e) if e.raw_os_error() == Some(EXECUTABLE_BUSY) && tries < 20 => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(25));
+            }
+            other => return other,
+        }
+    }
+}
+
 pub fn run(mut cmd: Command, options: Options) -> Result<Output, RunError> {
     give_path(&mut cmd);
     own_group(&mut cmd);
     cmd.stdin(if options.stdin.is_some() { Stdio::piped() } else { Stdio::null() });
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut child = cmd.spawn().map_err(|e| RunError::Start(e.to_string()))?;
+    let mut child = spawn(&mut cmd).map_err(|e| RunError::Start(e.to_string()))?;
     if let (Some(text), Some(mut input)) = (options.stdin, child.stdin.take()) {
         let text = text.to_string();
         std::thread::spawn(move || {
@@ -156,7 +170,7 @@ pub fn stream(mut cmd: Command, slot: &ChildSlot, on_out: impl FnMut(String) + S
     give_path(&mut cmd);
     own_group(&mut cmd);
     cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut child = cmd.spawn()?;
+    let mut child = spawn(&mut cmd)?;
     fn lines(pipe: Option<impl Read + Send + 'static>, mut each: impl FnMut(String) + Send + 'static) -> JoinHandle<()> {
         std::thread::spawn(move || {
             if let Some(p) = pipe {
