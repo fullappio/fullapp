@@ -134,8 +134,8 @@ fn set_app_language_switches_the_preview_s_texts() {
     *button.props.text_mut() = "Français".into();
     let id = button.id;
     let mut app = app_with(&ctx, vec![text, button]);
-    crate::settings::set_rows(app.project.setup(), "lang.list", &[vec!["en".into()], vec!["fr".into()]]);
-    crate::settings::set_rows(app.project.setup(), "lang.translations", &[vec![crate::localization::key("Hello"), "fr".into(), "Bonjour".into()]]);
+    crate::project_setting::lang::LIST.set_rows(app.project.setup(), &[vec!["en".into()], vec!["fr".into()]]);
+    crate::project_setting::lang::TRANSLATIONS.set_rows(app.project.setup(), &[vec![crate::localization::key("Hello"), "fr".into(), "Bonjour".into()]]);
     let shown = |ctx: &egui::Context| crate::layout::paint::painted_texts(ctx).into_iter().map(|(t, _)| t).collect::<Vec<_>>();
     preview(&ctx, &mut app);
     assert!(shown(&ctx).iter().any(|t| t == "Hello"), "{:?}", shown(&ctx));
@@ -164,9 +164,9 @@ fn a_text_passed_to_a_component_shows_in_the_display_language() {
     instance.inspector.component_arguments.insert("title".into(), crate::bindings::Input::literal(VarType::String, "Hello"));
     let mut app = app_with(&ctx, vec![instance]);
     app.project.setup().components.push(Component { id: 77, name: "Card".into(), root });
-    crate::settings::set_rows(app.project.setup(), "lang.list", &[vec!["en".into()], vec!["fr".into()]]);
-    crate::settings::set_rows(app.project.setup(), "lang.translations", &[vec![crate::localization::key("Hello"), "fr".into(), "Bonjour".into()]]);
-    app.project.setup().settings.insert("lang.preview".into(), "fr".into());
+    crate::project_setting::lang::LIST.set_rows(app.project.setup(), &[vec!["en".into()], vec!["fr".into()]]);
+    crate::project_setting::lang::TRANSLATIONS.set_rows(app.project.setup(), &[vec![crate::localization::key("Hello"), "fr".into(), "Bonjour".into()]]);
+    crate::project_setting::lang::PREVIEW.set(app.project.setup(), "fr");
     for _ in 0..4 { frame(&ctx, &mut app, SIZE, vec![]); }
     let shown: Vec<String> = crate::layout::paint::painted_texts(&ctx).into_iter().map(|(t, _)| t).collect();
     assert!(shown.iter().any(|t| t == "Bonjour"), "{shown:?}");
@@ -192,10 +192,10 @@ fn translated_options_hints_and_labels_show_in_the_display_language() {
     let mut radio = Node::new(Kind::RadioButton);
     *radio.props.options_mut() = vec!["Yes".into(), "No".into()];
     let mut app = app_with(&ctx, vec![menu, picked, radio]);
-    crate::settings::set_rows(app.project.setup(), "lang.list", &[vec!["en".into()], vec!["fr".into()]]);
+    crate::project_setting::lang::LIST.set_rows(app.project.setup(), &[vec!["en".into()], vec!["fr".into()]]);
     let row = |text: &str, fr: &str| vec![crate::localization::key(text), "fr".into(), fr.into()];
-    crate::settings::set_rows(app.project.setup(), "lang.translations", &[row("Pick a language", "Choisir une langue"), row("French", "Français"), row("Yes", "Oui"), row("No", "Non")]);
-    app.project.setup().settings.insert("lang.preview".into(), "fr".into());
+    crate::project_setting::lang::TRANSLATIONS.set_rows(app.project.setup(), &[row("Pick a language", "Choisir une langue"), row("French", "Français"), row("Yes", "Oui"), row("No", "Non")]);
+    crate::project_setting::lang::PREVIEW.set(app.project.setup(), "fr");
     for _ in 0..4 { frame(&ctx, &mut app, SIZE, vec![]); }
     let shown: Vec<String> = crate::layout::paint::painted_texts(&ctx).into_iter().map(|(t, _)| t).collect();
     for text in ["Choisir une langue", "Français", "Oui", "Non"] { assert!(shown.iter().any(|t| t == text), "{text} : {shown:?}"); }
@@ -216,10 +216,10 @@ fn options_and_hints_show_the_values_of_their_variables() {
     *menu.props.hint_mut() = "Hi {{userName}}".into();
     let mut app = app_with(&ctx, vec![radio.clone(), menu.clone()]);
     app.project.setup().app_state.push(crate::model::Variable::new("userName", crate::model::VarType::String, "Ann"));
-    crate::settings::set_rows(app.project.setup(), "lang.list", &[vec!["en".into()], vec!["fr".into()]]);
+    crate::project_setting::lang::LIST.set_rows(app.project.setup(), &[vec!["en".into()], vec!["fr".into()]]);
     let row = |text: &str, fr: &str| vec![crate::localization::key(text), "fr".into(), fr.into()];
-    crate::settings::set_rows(app.project.setup(), "lang.translations", &[row("Hi {{userName}}", "Salut {{userName}}")]);
-    app.project.setup().settings.insert("lang.preview".into(), "fr".into());
+    crate::project_setting::lang::TRANSLATIONS.set_rows(app.project.setup(), &[row("Hi {{userName}}", "Salut {{userName}}")]);
+    crate::project_setting::lang::PREVIEW.set(app.project.setup(), "fr");
     let code = crate::codegen::page_file(&app.project, &app.project.pages[0]).text;
     assert!(code.contains("AppLocalizations.of(context)!.hello(userName.toString())") && code.contains("AppLocalizations.of(context)!.hiUserName("), "{code}");
     for _ in 0..4 { frame(&ctx, &mut app, SIZE, vec![]); }

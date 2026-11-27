@@ -2,6 +2,7 @@
 //! the assets and the shaders.
 
 use super::*;
+use crate::project_setting as setting;
 
 pub(super) fn valid_package(name:&str) -> bool {name.chars().next().is_some_and(|c|c.is_ascii_lowercase()) && name.chars().all(|c|c.is_ascii_lowercase() || c.is_ascii_digit() || c=='_')}
 pub(super) fn yaml_version(version:&str) -> String {
@@ -29,7 +30,7 @@ pub fn pubspec(project: &Project) -> CodeFile {
     let mut deps = String::from("  flutter:\n    sdk: flutter\n  flutter_localizations:\n    sdk: flutter\n");
     // main.dart's URL strategy is flutter_web_plugins' (Platforms › Advanced Web Settings), as FlutterFlow declares it.
     if crate::platform_settings::url_strategy_code(project).is_some() { deps.push_str("  flutter_web_plugins:\n    sdk: flutter\n"); }
-    for dependency in crate::project_settings::detected_dependencies(project) {
+    for dependency in crate::dependencies_model::detected_dependencies(project) {
         if matches!(dependency.name.as_str(), "flutter" | "flutter_localizations") {continue;}
         // A Git dependency ("git <url> <ref>", the original's FlutterFlow forks) as a git block.
         if let Some(spec) = dependency.version.strip_prefix("git ") {
@@ -42,16 +43,16 @@ pub fn pubspec(project: &Project) -> CodeFile {
     }
     // Project Dependencies › a custom pub dependency from git or a local path, its YAML block as written.
     crate::dependencies_model::apply_custom_sources(project, &mut deps);
-    for row in crate::settings::rows(project,"deps.paths") {if row.len()>=2 && valid_package(&row[0]) && !row[1].trim().is_empty() {let prefix=format!("  {}:",row[0]);deps=deps.lines().filter(|line|!line.starts_with(&prefix)).collect::<Vec<_>>().join("\n")+"\n";deps.push_str(&format!("  {}:\n    path: {}\n",row[0],serde_json::to_string(&row[1]).unwrap()));}}
+    for row in setting::deps::PATHS.rows(project) {if row.len()>=2 && valid_package(&row[0]) && !row[1].trim().is_empty() {let prefix=format!("  {}:",row[0]);deps=deps.lines().filter(|line|!line.starts_with(&prefix)).collect::<Vec<_>>().join("\n")+"\n";deps.push_str(&format!("  {}:\n    path: {}\n",row[0],serde_json::to_string(&row[1]).unwrap()));}}
     let mut dev=String::new();
     if project.test_groups.iter().any(|g| !g.tests.is_empty()) {dev.push_str("  flutter_test:\n    sdk: flutter\n  integration_test:\n    sdk: flutter\n");}
-    for row in crate::settings::rows(project,"deps.dev") {if row.len()>=2 && valid_package(&row[0]) && !dev.contains(&format!("  {}:",row[0])) {dev.push_str(&format!("  {}: {}\n",row[0],yaml_version(&row[1])));}}
+    for row in setting::deps::DEV.rows(project) {if row.len()>=2 && valid_package(&row[0]) && !dev.contains(&format!("  {}:",row[0])) {dev.push_str(&format!("  {}: {}\n",row[0],yaml_version(&row[1])));}}
     // The official lints, as `flutter create` writes them (Flutter 3.38.9), for the `include:` of analysis_options.yaml.
     if !dev.contains("  flutter_lints:") {dev.push_str(&format!("  flutter_lints: {FLUTTER_LINTS}\n"));}
     // App Assets' launcher icons: `flutter pub run flutter_launcher_icons:main` (the Android Adaptive Icon's help).
     let launcher_icons = crate::app_assets::launcher_icons_yaml(project);
     if !launcher_icons.is_empty() && !dev.contains("  flutter_launcher_icons:") {dev.push_str("  flutter_launcher_icons: ^0.14.4\n");}
-    let mut overrides=String::new();for row in crate::settings::rows(project,"deps.overrides") {if row.len()>=2 && valid_package(&row[0]) {overrides.push_str(&format!("  {}: {}\n",row[0],yaml_version(&row[1])));}}
+    let mut overrides=String::new();for row in setting::deps::OVERRIDES.rows(project) {if row.len()>=2 && valid_package(&row[0]) {overrides.push_str(&format!("  {}: {}\n",row[0],yaml_version(&row[1])));}}
     // internet_file 1.2.0 needs http 0.13.x while the other pins need 1.x: override http.
     // A template's own dependency on http 0.x (ChatMate's ^0.13.3, kept from an older FlutterFlow) can't resolve with
     // the packages FlutterFlow pins now (lottie 3.1 needs http 1.x): overridden the same way, as FlutterFlow's own
@@ -68,14 +69,14 @@ pub fn pubspec(project: &Project) -> CodeFile {
     // undefined): a template that gives it no version gets the last major whose functions are top-level, as the projects
     // of its time resolved it.
     if deps.contains("\n  geocoding: any\n") && !overrides.contains("  geocoding:") { overrides.push_str("  geocoding: ^4.0.0\n"); }
-    let mut text = format!("name: {}\ndescription: {}\npublish_to: 'none'\nversion: {}\n\nenvironment:\n  sdk: {}\n\ndependencies:\n{deps}",project.package_name,description(project),crate::mobile_deployment::pubspec_version(project),serde_json::to_string(&crate::settings::get(project,"dev.dart_sdk",">=3.0.0 <4.0.0")).unwrap());
+    let mut text = format!("name: {}\ndescription: {}\npublish_to: 'none'\nversion: {}\n\nenvironment:\n  sdk: {}\n\ndependencies:\n{deps}",project.package_name,description(project),crate::mobile_deployment::pubspec_version(project),serde_json::to_string(&setting::dev::DART_SDK.or(project, ">=3.0.0 <4.0.0")).unwrap());
     text.push_str(&format!("\ndev_dependencies:\n{dev}"));
     if !overrides.is_empty() {text.push_str(&format!("\ndependency_overrides:\n{overrides}"));}
     text.push_str("\nflutter:\n  uses-material-design: true\n");
     // The translations are Flutter's (lot 4d): `flutter gen-l10n` makes AppLocalizations from the .arb files
     // (l10n.yaml), at `pub get` and at each build.
     text.push_str("  generate: true\n");
-    text.push_str(&format!("  config:\n    enable-swift-package-manager: {}\n", crate::settings::get(project, "ios.disable_spm", "false") != "true"));
+    text.push_str(&format!("  config:\n    enable-swift-package-manager: {}\n", !setting::ios::DISABLE_SPM.on(project)));
     let assets = crate::media::export_sources(project);
     let sqlite = crate::inspector_export::uses_sqlite(project) || crate::sqlite_page::exported(project);
     // Fragment shaders are declared under `shaders:`, not `assets:`.
@@ -256,7 +257,7 @@ pub fn uses_font_awesome(project: &Project) -> bool {
 
 /// App Details › Project Description in the pubspec (« A new Flutter project. » without one), quoted for YAML.
 pub fn description(project: &Project) -> String {
-    let d = crate::settings::get(project, "app.description", "");
+    let d = setting::app::DESCRIPTION.get(project);
     let d = d.trim();
     if d.is_empty() { "A new Flutter project.".into() } else { serde_json::to_string(&d.replace('\n', " ")).unwrap() }
 }
@@ -266,7 +267,7 @@ pub fn description(project: &Project) -> String {
 /// template's `firebase_messaging: ^15.2.7` or old `syncfusion_flutter_charts` beside the newer packages the export
 /// pins). None when there is nothing to relax.
 pub fn relaxed_pubspec(text: &str, project: &Project) -> Option<String> {
-    let names: Vec<String> = crate::settings::custom_dependencies(project).into_iter().map(|(n, _)| n).collect();
+    let names: Vec<String> = crate::dependencies_model::custom_dependencies(project).into_iter().map(|(n, _)| n).collect();
     if names.is_empty() { return None; }
     let (mut out, mut changed, mut in_deps) = (String::with_capacity(text.len()), false, false);
     for line in text.split_inclusive('\n') {

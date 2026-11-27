@@ -503,7 +503,7 @@ pub const CATALOG: &[ActionDef] = &[
     a("wait", "Wait (Delay)", "Utilities", "⏳", &[p("millis", "Duration (ms)", P::Number, "1000")], None),
     a("copy_to_clipboard", "Copy to Clipboard", "Utilities", "⎘", &[p("text", "Text", P::Text, "")], None),
     a("haptic_feedback", "Haptic Feedback", "Utilities", "≋", &[p("type", "Type", P::Choice(&["Light", "Medium", "Heavy", "Selection Click", "Vibrate"]), "Light")], None),
-    a("request_permissions", "Request Permissions", "Utilities", "🔒", &[p("permission", "Permission", P::Choice(crate::project_settings::PERMISSION_NAMES), "Camera")], None),
+    a("request_permissions", "Request Permissions", "Utilities", "🔒", &[p("permission", "Permission", P::Choice(crate::permission::PERMISSION_NAMES), "Camera")], None),
     a("debug_log", "Debug Log", "Utilities", "🐞", &[p("message", "Message", P::Text, "")], None),
     a("semantics_announce", "Semantics Announce", "Utilities", "🔊", &[p("message", "Message", P::Text, "")], None),
     a("trigger_app_event", "Trigger App Event", "Utilities", "⚡", &[p("event", "Event name", P::Text, ""), p("data", "Data", P::Text, ""), p("wait", "Wait For Completion", P::Bool, "true")], None),
@@ -1752,7 +1752,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
         "request_permissions" => {
             if c.get("permission") == "Photo Library" {
                 let mut lines = vec!["if (!kIsWeb) {".into(), "  if (defaultTargetPlatform == TargetPlatform.android) {".into(), "    await Permission.storage.request();".into()];
-                if crate::settings::get(project, "android.broad_media", "false") == "true" {
+                if crate::project_setting::android::BROAD_MEDIA.on(project) {
                     lines.push("    await Permission.photos.request();".into());
                 }
                 lines.extend(["  } else {".into(), "    await Permission.photos.request();".into(), "  }".into(), "}".into()]);
@@ -4557,9 +4557,9 @@ mod tests {
             project.pages[0].root.children.push(node);
         }
         // Theme › Scrollbar exported as ScrollbarThemeData.
-        project.settings.insert("theme.scrollbar.thumb".into(), "Primary".into());
-        project.settings.insert("theme.scrollbar.thickness".into(), "6".into());
-        project.settings.insert("theme.scrollbar.always".into(), "true".into());
+        crate::project_setting::theme::SCROLLBAR_THUMB.set(&mut project, "Primary");
+        crate::project_setting::theme::SCROLLBAR_THICKNESS.set(&mut project, "6");
+        crate::project_setting::theme::SCROLLBAR_ALWAYS.set(&mut project, true);
         let mut styled_tabs = Node::new(Kind::TabBar);
         styled_tabs.props.tab_bar_mut().unselected_size = 14.0;
         styled_tabs.props.tab_bar_mut().unselected_weight = 400;
@@ -4966,10 +4966,10 @@ mod tests {
                 _ => {}
             }
         }
-        project.settings.insert("navbar.style".into(), "Custom Nav Bar Component".into());
-        crate::general_settings::create_nav_bar_component(&mut project).unwrap();
+        crate::project_setting::navbar::STYLE.set(&mut project, "Custom Nav Bar Component");
+        crate::nav_bar_component::create_nav_bar_component(&mut project).unwrap();
         // Enable Text Selection: pages in SelectionArea, RichText registered with it (0x46df44).
-        project.settings.insert("app.text_selection".into(), "true".into());
+        crate::project_setting::app::TEXT_SELECTION.set(&mut project, true);
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-scratch/all-actions-export");
         let _ = std::fs::create_dir_all(&dir);
         crate::codegen::export(&project, &dir).unwrap();

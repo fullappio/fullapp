@@ -208,9 +208,9 @@ fn commands_and_events() {
     assert_eq!(to_claude("mcp(fullapp/add_page)").as_deref(), Some("mcp__fullapp__add_page"));
     assert_eq!(to_gemini("command(flutterflow)").as_deref(), Some("run_shell_command(flutterflow)"));
     let mut proj = crate::model::Project::blank("Demo");
-    proj.settings.insert("ai.rules.allow".into(), "command(git)\ncommand(npm)\ncommand(flutter)".into());
-    proj.settings.insert("ai.rules.ask".into(), "command(npm)".into());
-    proj.settings.insert("ai.rules.deny".into(), "command(git)".into());
+    crate::project_setting::ai::RULES_ALLOW.set(&mut proj, "command(git)\ncommand(npm)\ncommand(flutter)");
+    crate::project_setting::ai::RULES_ASK.set(&mut proj, "command(npm)");
+    crate::project_setting::ai::RULES_DENY.set(&mut proj, "command(git)");
     let (allow, deny) = effective_rules(&proj, &["command(curl)".to_string()]);
     assert!(allow.contains(&"command(flutter)".to_string()) && allow.contains(&"command(curl)".to_string()));
     assert!(!allow.contains(&"command(npm)".to_string()) && !allow.contains(&"command(git)".to_string()));
@@ -219,7 +219,7 @@ fn commands_and_events() {
     assert!(c.contains(&"Bash(curl:*)".to_string()) && c.contains(&"--disallowedTools".to_string()) && !c.contains(&"Bash(npm:*)".to_string()));
     // defaults when nothing is set, and rules allowed before the lists existed carry over
     let mut old = crate::model::Project::blank("Demo");
-    old.settings.insert("ai.allowed".into(), "Bash(npm:*)".into());
+    crate::project_setting::ai::ALLOWED.set(&mut old, "Bash(npm:*)");
     let r = rules(&old, "allow");
     // the defaults always apply (cd and the person's command proxy included), deny still wins
     let (a2, _) = effective_rules(&old, &[]);

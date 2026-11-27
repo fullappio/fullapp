@@ -105,8 +105,8 @@ pub(crate) fn agents_panel_for(local: &mut LocalRun, ai: &mut AiBuilder, editor:
     let a = AGENTS[ai.sel];
     ui.separator();
     ui.label(RichText::new(format!("{} settings", a.name())).strong());
-    let key = format!("ai.{}.model", a.key());
-    let mut model = setting(&editor.project, &key, "");
+    let key = crate::project_setting::ai::model(a.key());
+    let mut model = key.get(&editor.project);
     let options = ai.status.lock().unwrap()[ai.sel].models.clone();
     ui.label(RichText::new("Model").color(MUTED).size(12.0));
     ui.horizontal(|ui| {
@@ -118,8 +118,8 @@ pub(crate) fn agents_panel_for(local: &mut LocalRun, ai: &mut AiBuilder, editor:
         });
         ui.add(egui::TextEdit::singleline(&mut model).hint_text("or type a model").desired_width(ui.available_width()));
     });
-    if model.trim() != setting(&editor.project, &key, "") {
-        editor.project.scope().settings.insert(key, model.trim().to_string());
+    if model.trim() != key.str(&editor.project) {
+        key.set(editor.project.scope(), model.trim().to_string());
     }
     if a == Agent::Gemini && project_context {
         let dir = project_dir(local, editor);
@@ -133,7 +133,7 @@ pub(crate) fn agents_panel_for(local: &mut LocalRun, ai: &mut AiBuilder, editor:
             ai.chat.lock().unwrap().push(msg);
         }
     }
-    let mut mode = setting(&editor.project, "ai.mode", "edit");
+    let mut mode = crate::project_setting::ai::MODE.get(&editor.project);
     ui.label(RichText::new("Permissions").color(MUTED).size(12.0));
     ui.radio_value(&mut mode, "edit".to_string(), "Accept edits").on_hover_text("Edits files and runs flutter, dart and other development commands in the project without asking. Anything else stops and asks you once.");
     ui.radio_value(&mut mode, "full".to_string(), "Full access").on_hover_text("Never asks: the agent may run any command on this Mac. Fastest, use it on projects you trust.");
@@ -150,7 +150,7 @@ pub(crate) fn agents_panel_for(local: &mut LocalRun, ai: &mut AiBuilder, editor:
                 _ => "command(rm)",
             };
             if ui.add(egui::TextEdit::multiline(&mut text).hint_text(hint).desired_rows(if list == "allow" { 4 } else { 2 }).desired_width(f32::INFINITY).font(egui::TextStyle::Monospace)).changed() {
-                editor.project.scope().settings.insert(format!("ai.rules.{list}"), text);
+                rules_key(list).set(editor.project.scope(), text);
             }
             let bad: Vec<String> = rules(&editor.project, list).into_iter().filter(|r| split_rule(r).is_none() && r.contains(' ')).collect();
             if !bad.is_empty() {
@@ -159,33 +159,33 @@ pub(crate) fn agents_panel_for(local: &mut LocalRun, ai: &mut AiBuilder, editor:
         }
         if ui.small_button("Reset to the defaults").clicked() {
             for l in ["allow", "ask", "deny"] {
-                editor.project.scope().settings.remove(&format!("ai.rules.{l}"));
+                rules_key(l).clear(editor.project.scope());
             }
-            editor.project.scope().settings.remove("ai.allowed");
+            crate::project_setting::ai::ALLOWED.clear(editor.project.scope());
         }
     });
-    if mode != setting(&editor.project, "ai.mode", "edit") {
-        editor.project.scope().settings.insert("ai.mode".into(), mode);
+    if mode != crate::project_setting::ai::MODE.str(&editor.project) {
+        crate::project_setting::ai::MODE.set(editor.project.scope(), mode);
     }
-    let mut chime = setting(&editor.project, "ai.chime", "false") == "true";
+    let mut chime = crate::project_setting::ai::CHIME.on(&editor.project);
     if ui.checkbox(&mut chime, "Play a chime when the agent finishes").changed() {
-        editor.project.scope().settings.insert("ai.chime".into(), chime.to_string());
+        crate::project_setting::ai::CHIME.set(editor.project.scope(), chime);
     }
     #[cfg(target_os = "macos")]
     if chime {
-        let mut name = setting(&editor.project, "ai.chime.name", crate::sound::DEFAULT_SOUND);
+        let mut name = crate::project_setting::ai::CHIME_NAME.or(&editor.project, crate::sound::DEFAULT_SOUND);
         ui.horizontal(|ui| {
             ui.label("Completion sound");
             if ui.add(egui::TextEdit::singleline(&mut name).desired_width(140.0))
                 .on_hover_text("A macOS sound name, such as Glass or Ping. If unavailable, Ping plays.").changed() {
-                editor.project.scope().settings.insert("ai.chime.name".into(), name);
+                crate::project_setting::ai::CHIME_NAME.set(editor.project.scope(), name);
             }
         });
     }
-    let mut cont = setting(&editor.project, "ai.continue", "true") == "true";
+    let mut cont = crate::project_setting::ai::CONTINUE.on(&editor.project);
     ui.add_enabled_ui(a.can_continue(), |ui| {
         if ui.checkbox(&mut cont, "Continue the conversation").on_disabled_hover_text("This agent starts each message fresh; it reads AGENTS.md every time.").changed() {
-            editor.project.scope().settings.insert("ai.continue".into(), cont.to_string());
+            crate::project_setting::ai::CONTINUE.set(editor.project.scope(), cont);
         }
     });
 }
@@ -383,7 +383,7 @@ pub fn chat_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor,
                     if blocked.is_empty() && ui.add(egui::Button::new(RichText::new("Yes, continue").color(Color32::WHITE)).fill(ACCENT)).clicked() {
                         go = Some("yes");
                     }
-                    if setting(&editor.project, "ai.mode", "edit") != "full" && ui.button("Use Full access and continue").on_hover_text("The agent won't ask again in this project.").clicked() {
+                    if crate::project_setting::ai::MODE.str(&editor.project) != "full" && ui.button("Use Full access and continue").on_hover_text("The agent won't ask again in this project.").clicked() {
                         go = Some("full");
                     }
                 });
@@ -399,16 +399,16 @@ pub fn chat_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor,
                             list.push(b.clone());
                         }
                     }
-                    editor.project.scope().settings.insert("ai.rules.allow".into(), list.join("\n"));
+                    crate::project_setting::ai::RULES_ALLOW.set(editor.project.scope(), list.join("\n"));
                     // allowing it always takes it off the ask and deny lists, which would otherwise win
-                    editor.project.scope().settings.insert("ai.rules.ask".into(), ask.into_iter().filter(|r| !blocked.contains(r)).collect::<Vec<_>>().join("\n"));
-                    editor.project.scope().settings.insert("ai.rules.deny".into(), deny.into_iter().filter(|r| !blocked.contains(r)).collect::<Vec<_>>().join("\n"));
+                    crate::project_setting::ai::RULES_ASK.set(editor.project.scope(), ask.into_iter().filter(|r| !blocked.contains(r)).collect::<Vec<_>>().join("\n"));
+                    crate::project_setting::ai::RULES_DENY.set(editor.project.scope(), deny.into_iter().filter(|r| !blocked.contains(r)).collect::<Vec<_>>().join("\n"));
                 }
                 if g == "once" {
                     once = blocked.clone();
                 }
                 if g == "full" {
-                    editor.project.scope().settings.insert("ai.mode".into(), "full".into());
+                    crate::project_setting::ai::MODE.set(editor.project.scope(), "full");
                 }
                 ai.prompt = if g == "reject" {
                     format!("Permission rejected for: {}. Don't use it; find another way and continue.", blocked.join(", "))
@@ -448,7 +448,7 @@ pub fn chat_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor,
         } else if ui.add_enabled(installed && !ai.prompt.trim().is_empty(), egui::Button::new(RichText::new("Send ▶").color(Color32::WHITE)).fill(ACCENT).min_size(vec2(90.0, 30.0))).clicked() || (send_now && installed) {
             send(local, ai, editor, &ctx);
         }
-        let mode = mode_label(&setting(&editor.project, "ai.mode", "edit"));
+        let mode = mode_label(crate::project_setting::ai::MODE.str(&editor.project));
         ui.label(RichText::new(format!("{} · {mode}", a.name())).color(MUTED).size(12.0));
     });
 }

@@ -8,7 +8,6 @@ use std::{collections::BTreeMap, path::Path};
 use crate::editor::Editor;
 use crate::schema::SchemaUi;
 
-pub const KEY: &str = "ai.project_skills";
 pub const INTRO: &str = "Skills are procedures a coding agent follows when a task matches them: a release checklist, a review routine, your team's conventions. Publish them to this project, to yourself, or to your whole team. When two share a name, the project's wins over a personal one, and a personal one over the team's. FlutterFlow's built-in skills come with the agent workspace, so they aren't listed here.";
 pub const STARTER: &str = "# When this applies\n\nState the trigger precisely. An agent only sees the description when deciding\nwhether to load this, so the two should agree.\n\n## Steps\n\n1.\n2.\n\n## Rules\n\n-\n\n## Done when\n\n-\n";
 
@@ -94,7 +93,7 @@ pub fn validation(skill: &Skill) -> Option<&'static str> {
 }
 
 pub fn load(project: &Project) -> Result<Vec<Skill>, String> {
-    serde_json::from_str(project.settings.get(KEY).map(String::as_str).unwrap_or("[]"))
+    serde_json::from_str(crate::project_setting::ai::PROJECT_SKILLS.str(project))
         .map_err(|error| format!("Could not read project skills: {error}"))
 }
 
@@ -117,7 +116,7 @@ pub fn save(project: &mut Project, draft: &Draft) -> Result<(), String> {
         skills.push(skill);
     }
     skills.sort_by(|a,b| a.name.cmp(&b.name));
-    project.settings.insert(KEY.into(), serde_json::to_string(&skills).map_err(|e| e.to_string())?);
+    crate::project_setting::ai::PROJECT_SKILLS.set(project, serde_json::to_string(&skills).map_err(|e| e.to_string())?);
     Ok(())
 }
 
@@ -205,7 +204,7 @@ fn editor(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
                     match load(&editor.project) {
                         Ok(mut skills) => {
                             skills.retain(|s| s.name != skill.name);
-                            editor.project.scope().settings.insert(KEY.into(), serde_json::to_string(&skills).unwrap());
+                            crate::project_setting::ai::PROJECT_SKILLS.store(editor.project.scope(), &skills);
                             schema.skills.notice = format!("Deleted {}.",skill.name);
                         },
                         Err(error) => schema.skills.notice = error,
@@ -481,6 +480,6 @@ mod tests {
         crate::codegen::export(&project,&dir).unwrap();assert!(std::fs::read_to_string(&file).unwrap().contains("Updated instructions"));
         std::fs::write(&file,"Workspace edits").unwrap();assert!(sync_workspace(&project,&dir).is_err());assert_eq!(std::fs::read_to_string(&file).unwrap(),"Workspace edits");
         std::fs::write(&file,format!("---\nname: \"release-checklist\"\ndescription: \"Use for releases: verify builds.\\nCheck devices.\"\n---\n\nUpdated instructions\n")).unwrap();
-        project.settings.insert(KEY.into(),"[]".into());sync_workspace(&project,&dir).unwrap();assert!(!file.exists());assert!(agent_context(&project).unwrap().is_empty());
+        crate::project_setting::ai::PROJECT_SKILLS.set(&mut project,"[]");sync_workspace(&project,&dir).unwrap();assert!(!file.exists());assert!(agent_context(&project).unwrap().is_empty());
     }
 }

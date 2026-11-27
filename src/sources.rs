@@ -10,15 +10,14 @@ use crate::schema::SchemaUi;
 
 pub use crate::model::sources::{CloudSettings, SourceFile};
 
-pub const CLOUD_PACKAGE_KEY: &str = "cloud.package_json";
 pub const DEFAULT_CLOUD_PACKAGE: &str = "{\n  \"name\": \"cloud-functions\",\n  \"private\": true,\n  \"main\": \"index.js\",\n  \"engines\": { \"node\": \"22\" },\n  \"dependencies\": { \"firebase-admin\": \"*\", \"firebase-functions\": \"*\" }\n}\n";
 
 pub fn cloud_package(project: &Project) -> String {
-    project.settings.get(CLOUD_PACKAGE_KEY).cloned().unwrap_or_else(|| DEFAULT_CLOUD_PACKAGE.into())
+    crate::project_setting::cloud::PACKAGE_JSON.or(project, DEFAULT_CLOUD_PACKAGE)
 }
 
 pub fn cloud_package_error(project: &Project) -> Option<String> {
-    let value = project.settings.get(CLOUD_PACKAGE_KEY)?;
+    let value = crate::project_setting::cloud::PACKAGE_JSON.raw(project)?;
     match serde_json::from_str::<serde_json::Value>(value) {
         Ok(value) if value.is_object() => None,
         Ok(_) => Some("Cloud Functions package.json must contain a JSON object.".into()),
@@ -261,7 +260,7 @@ fn cloud_package_editor(editor: &mut Editor, ui: &mut Ui) {
     let mut package = cloud_package(&editor.project);
     let code = Rect::from_min_max(pos2(area.left() + 44.0, rule + 8.0), pos2(area.right() - 10.0, area.bottom() - 6.0));
     let response = ui.put(code, egui::TextEdit::multiline(&mut package).code_editor().frame(false).desired_width(code.width()));
-    if response.changed() { editor.project.scope().settings.insert(CLOUD_PACKAGE_KEY.into(), package.clone()); }
+    if response.changed() { crate::project_setting::cloud::PACKAGE_JSON.set(editor.project.scope(), package.clone()); }
     let lines = package.lines().count().max(1) as f32;
     for i in 0..lines as usize {
         p.text(pos2(area.left() + 14.0, rule + 20.0 + i as f32 * 15.0), Align2::LEFT_CENTER, (i + 1).to_string(),
@@ -318,7 +317,7 @@ pub fn editor(local: &mut LocalRun, schema: &mut SchemaUi, dart_preview: &mut Da
     let mut run_dart_preview = false;
     let error = source_error(&editor.project.custom_code[i], &editor.project.custom_code);
     let others = editor.project.custom_code.clone();
-    let project_region = crate::settings::get(&editor.project, "firebase.region", "");
+    let project_region = crate::project_setting::firebase::REGION.get(&editor.project);
     let area = ui.available_rect_before_wrap();
     let inspector_width = 340.0_f32.min(area.width() * 0.44);
     let inspector_rect = if cloud { area } else { egui::Rect::from_min_max(egui::pos2(area.right() - inspector_width, area.top()), area.max) };
@@ -835,7 +834,7 @@ fn custom_imports(project: &Project, file: &SourceFile, text: &str) -> String {
         "SystemChrome", "SystemUiOverlayStyle", "DeviceOrientation", "MethodChannel", "EventChannel", "PlatformException", "rootBundle", "LogicalKeyboardKey", "SystemNavigator", "SystemSound"]) {
         wanted.push("import 'package:flutter/services.dart';".into());
     }
-    let firestore = crate::project_settings::detected_dependencies(project).iter().any(|d| d.name == "cloud_firestore");
+    let firestore = crate::dependencies_model::detected_dependencies(project).iter().any(|d| d.name == "cloud_firestore");
     if firestore && any(&["DocumentReference", "FirebaseFirestore", "Timestamp", "DocumentSnapshot", "QuerySnapshot", "FieldValue", "GeoPoint", "SetOptions"]) {
         wanted.push("import 'package:cloud_firestore/cloud_firestore.dart';".into());
     }
@@ -979,7 +978,7 @@ pub fn export_files(project: &Project) -> Vec<crate::codegen::CodeFile> {
     // with their npm packages.
     let modules = crate::action_exports::function_modules(project);
     let cloud = cloud + &modules.iter().map(|m| format!("Object.assign(exports, require('./{m}.js'));\n")).collect::<String>();
-    if !cloud.is_empty() || project.settings.contains_key(CLOUD_PACKAGE_KEY) {
+    if !cloud.is_empty() || crate::project_setting::cloud::PACKAGE_JSON.is_set(project) {
         files.push(CodeFile {
             path: "functions/index.js".into(),
             text: cloud,
@@ -1055,12 +1054,12 @@ mod tests {
         use super::*;
         let mut project = Project::blank("Cloud package");
         let package = "{\"name\":\"functions\",\"dependencies\":{\"firebase-functions\":\"6.0.0\"}}";
-        project.settings.insert(CLOUD_PACKAGE_KEY.into(), package.into());
+        crate::project_setting::cloud::PACKAGE_JSON.set(&mut project, package);
         let restored: Project = serde_json::from_str(&serde_json::to_string(&project).unwrap()).unwrap();
         assert_eq!(cloud_package(&restored), package);
         assert!(cloud_package_error(&restored).is_none());
         assert_eq!(crate::codegen::all_files(&restored).into_iter().find(|file| file.path == "functions/package.json").unwrap().text, package);
-        project.settings.insert(CLOUD_PACKAGE_KEY.into(), "{".into());
+        crate::project_setting::cloud::PACKAGE_JSON.set(&mut project, "{");
         assert!(cloud_package_error(&project).is_some());
         let destination = std::env::temp_dir().join(format!("invalid-cloud-package-{}", crate::model::new_id()));
         assert!(crate::codegen::export(&project, &destination).is_err());
@@ -1179,7 +1178,7 @@ pub fn collections_list(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui)
     }
     let settings_rect = egui::Rect::from_min_size(add.rect.min - egui::vec2(36.0, 0.0), egui::vec2(28.0, 32.0));
     let gear = ui.put(settings_rect, egui::Button::new(RichText::new("\u{f36e}").family(egui::FontFamily::Name("material".into())).size(18.0)).frame(false));
-    crate::setup_kit::hover_tip(ui, &gear, "Firestore Settings");
+    crate::control::hover_tip(ui, &gear, "Firestore Settings");
     if gear.clicked() { ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(FIRESTORE_SETTINGS), true)); }
     create_collection_dialog(schema, editor, ui.ctx());
     crate::left::search_box(ui, &mut schema.collection_query, "Search collections...");
@@ -1239,8 +1238,8 @@ fn create_collection_dialog(schema: &mut SchemaUi, editor: &mut Editor, ctx: &eg
     match done {
         Some(true) => {
             let name = name.trim().to_string();
-            if sub { editor.project.setup().settings.insert(format!("collection.{name}.subcollection"), "true".into()); }
-            if !description.trim().is_empty() { editor.project.setup().settings.insert(format!("collection.{name}.description"), description.trim().to_string()); }
+            if sub { crate::project_setting::collection::subcollection(&name).set(editor.project.setup(), true); }
+            if !description.trim().is_empty() { crate::project_setting::collection::description(&name).set(editor.project.setup(), description.trim().to_string()); }
             editor.project.setup().collections.push(DataType { name, fields: vec![], folder: String::new() });
             schema.collection_sel = editor.project.collections.len() - 1;
             ctx.data_mut(|d| { d.remove::<(String, bool, String)>(key); d.remove::<bool>(egui::Id::new(FIRESTORE_SETTINGS)); d.remove::<String>(error_id); });

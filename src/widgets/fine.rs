@@ -9,13 +9,13 @@
 //! Max Lines, Auto Size and Selectable, Styling beside Font Weight where the original has it.
 
 use crate::model::{ColorRef, Kind, SizeMode, Theme, VarType, WidgetProps};
-use crate::setup_kit::{icon, lucide, regular, semibold};
+use crate::control::{icon, lucide, regular, semibold};
 use crate::text_panel as tp;
 use crate::widgets::panel::PanelCtx;
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
-pub const MUTED: Color32 = crate::app_details::MUTED;
-pub const TEXT: Color32 = crate::app_details::TEXT;
+pub const MUTED: Color32 = crate::control::MUTED;
+pub const TEXT: Color32 = crate::control::TEXT;
 pub const EDGE: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
 /// A segmented bar's well and its chosen segment (Badge's Position, the Padding modes).
 pub const WELL: Color32 = Color32::from_rgb(0x1B, 0x1E, 0x22);
@@ -178,8 +178,8 @@ pub fn color(ui: &mut Ui, r: Rect, id: Id, c: &mut ColorRef, theme: &Theme, defa
     let room = r.width() - 33.0 - if clear { 23.5 } else { 8.0 };
     let mut name = shown.clone();
     // A name that fits keeps its whole (54-muxbroadcast/03: « Transparent × »).
-    if crate::setup_kit::width(ui, &name, font()) > room {
-        while name.chars().count() > 1 && crate::setup_kit::width(ui, &format!("{name}…"), font()) > room { name.pop(); }
+    if crate::control::width(ui, &name, font()) > room {
+        while name.chars().count() > 1 && crate::control::width(ui, &format!("{name}…"), font()) > room { name.pop(); }
     }
     if name != shown { name = format!("{}…", name.trim_end()); }
     ui.painter().text(pos2(r.left() + 33.0, r.center().y), Align2::LEFT_CENTER, &name, font(), if unset { MUTED } else { TEXT });
@@ -296,7 +296,7 @@ pub fn title(ui: &mut Ui, lay: &mut Lay, text: &str) {
 
 /// A note in grey 12 wrapped to the width, 14 a line; its height.
 pub fn note(ui: &mut Ui, lay: &mut Lay, text: &str) {
-    let bottom = crate::setup_kit::paragraph(ui, lay.x, lay.y, lay.w, text, 12.0, MUTED, 14.0);
+    let bottom = crate::control::text_block(ui, lay.x, lay.y, lay.w, text, 12.0, MUTED, 14.0);
     let h = bottom - lay.y;
     lay.next(h);
 }
@@ -343,7 +343,7 @@ fn units(ui: &mut Ui, id: Id, right: f32, top: f32, percent: bool) -> Option<boo
         let r = Rect::from_min_size(seg.min + vec2(3.0 + i as f32 * 24.0, 3.0), vec2(21.0, 14.0));
         let on = percent == pct;
         if on { ui.painter().rect_filled(r, 4, SEG_CHOSEN); }
-        ui.painter().text(r.center(), Align2::CENTER_CENTER, text, crate::setup_kit::bold(10.5), if on { TEXT } else { MUTED });
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, text, crate::control::bold(10.5), if on { TEXT } else { MUTED });
         if ui.interact(r, id.with(("unit", i)), Sense::click()).clicked() && !on { picked = Some(pct); }
     }
     picked
@@ -726,7 +726,7 @@ pub fn type_select(ui: &mut Ui, r: Rect, id: Id, current: &str) -> Option<usize>
     ui.painter().text(pos2(r.left() + 17.0, r.center().y), Align2::CENTER_CENTER, glyph(current).to_string(), lucide14.clone(), TEXT);
     ui.painter().text(pos2(r.left() + 32.0, r.center().y - 1.0), Align2::LEFT_CENTER, current, font(), TEXT);
     if open {
-        let w = crate::setup_kit::width(ui, current, font());
+        let w = crate::control::width(ui, current, font());
         ui.painter().vline(r.left() + 32.5 + w, (r.center().y - 8.0)..=(r.center().y + 8.0), Stroke::new(1.0, TEXT));
         ui.painter().text(pos2(r.right() - 14.0, r.center().y), Align2::CENTER_CENTER, icon::X.to_string(), lucide(13.0), MUTED);
     } else {

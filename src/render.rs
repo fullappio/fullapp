@@ -96,7 +96,7 @@ impl Runtime {
             r.app_state.insert(v.name.clone(), v.default.clone());
         }
         for v in &p.constants { r.constants.insert(v.name.clone(), v.default.clone()); }
-        let environments=crate::project_settings::environments(p);
+        let environments=crate::dev_environment::environments(p);
         let index=environments.iter().position(|n|n==crate::schema::env_name(&p.current_env)).unwrap_or(0);
         for value in &p.env_values {if !value.private {r.constants.insert(format!("env.{}",value.name),value.values.get(index).cloned().unwrap_or_default());}}
         r

@@ -1,6 +1,7 @@
 //! Tests of the files' assembly; the widgets' exports are tested in crate::widgets::export_tests.
 
 use super::*;
+use crate::project_setting as setting;
 
 /// A data type's field named with a letter of several bytes, or not named yet, made the code generation panic
 /// (`n[..1]` on « été » or ""), which closed the builder (the Code tab and the agent's tools generate the code of
@@ -43,7 +44,7 @@ fn a_theme_font_of_its_own_is_an_asset_font() {
     let (regular, bold) = (dir.join("SF-Pro-Regular.otf"), dir.join("SF-Pro-Bold.otf"));
     std::fs::write(&regular, b"otf").unwrap();
     std::fs::write(&bold, b"otf").unwrap();
-    p.settings.insert("theme.text_fonts".into(), serde_json::json!({"SF Pro": [regular.to_string_lossy(), bold.to_string_lossy()]}).to_string());
+    setting::theme::TEXT_FONTS.set(&mut p, serde_json::json!({"SF Pro": [regular.to_string_lossy(), bold.to_string_lossy()]}).to_string());
     let theme = theme_file(&p).text;
     assert!(theme.contains("TextStyle(fontFamily: 'SF Pro',") && !theme.contains("GoogleFonts.sF"), "{theme}");
     let pubspec = pubspec(&p).text;
@@ -72,7 +73,7 @@ fn semantic_widget_warnings_follow_the_original() {
     boxed.name = "Card".into();
     let button = Node::new(Kind::Button).on_tap(Action::ShowSnackBar { message: "hi".into(), millis: 4000 });
     assert!(crate::inspector::missing_semantic_label_warning(&project, &boxed).is_none());
-    project.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
+    setting::a11y::SEMANTIC_WARNINGS.set(&mut project, true);
     assert_eq!(crate::inspector::missing_semantic_label_warning(&project, &boxed).as_deref(),
         Some("Card has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget."));
     assert!(crate::inspector::missing_semantic_label_warning(&project, &button).is_none());
@@ -499,7 +500,7 @@ fn exported_code_uses_the_official_lints() {
     assert_eq!(options.text, "include: package:flutter_lints/flutter.yaml\n");
     let spec = pubspec(&project).text;
     assert!(spec.contains("\ndev_dependencies:\n  flutter_lints: ^6.0.0\n\nflutter:\n"), "{spec}");
-    crate::settings::set_rows(&mut project, "deps.dev", &[vec!["flutter_lints".into(), "^5.0.0".into()]]);
+    setting::deps::DEV.set_rows(&mut project, &[vec!["flutter_lints".into(), "^5.0.0".into()]]);
     let spec = pubspec(&project).text;
     assert!(spec.contains("\ndev_dependencies:\n  flutter_lints: ^5.0.0\n\n") && !spec.contains("^6.0.0"), "{spec}");
 }
@@ -624,7 +625,7 @@ fn the_generator_writes_the_exported_forms() {
 #[test]
 fn a_translated_page_reads_its_state_values_under_free_names() {
     let mut p = Project::blank("Names");
-    crate::settings::set_rows(&mut p, "lang.list", &[vec!["en".into()], vec!["fr".into()]]);
+    setting::lang::LIST.set_rows(&mut p, &[vec!["en".into()], vec!["fr".into()]]);
     for name in ["fallback", "variables", "node", "appNode"] {
         p.app_state.push(Variable::new(name, VarType::String, "x"));
     }
@@ -681,7 +682,7 @@ fn the_gesture_inputs_are_declared() {
 #[test]
 fn the_project_dependencies_are_relaxed() {
     let mut p = Project::blank("Relax");
-    crate::settings::set_rows(&mut p, "deps.custom", &[vec!["syncfusion_flutter_charts".into(), "^24.1.41".into()]]);
+    setting::deps::CUSTOM.set_rows(&mut p, &[vec!["syncfusion_flutter_charts".into(), "^24.1.41".into()]]);
     let text = "name: relax\n\ndependencies:\n  flutter:\n    sdk: flutter\n  google_fonts: 6.3.3\n  syncfusion_flutter_charts: ^24.1.41\n\ndev_dependencies:\n  flutter_lints: ^6.0.0\n";
     let out = relaxed_pubspec(text, &p).unwrap();
     assert!(out.contains("  syncfusion_flutter_charts: any\n") && out.contains("  google_fonts: 6.3.3\n"), "{out}");

@@ -4,45 +4,14 @@
 //! The settings are the project's (`project.settings`); their effect on the exported code is in codegen and
 //! file_editor (routes, deep linking, transitions, text scaling, names per platform).
 use crate::app::FlowApp;
-use crate::settings::get;
-use egui::{pos2, vec2, Align2, Color32, FontFamily, FontId, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
+use crate::control::{any, bold, chip, decimal, digits, edit, button, icon, label, lucide, regular, row, section, select, semibold, space, switch, switch_row, text,
+    tip, Border, BODY, CARD_BORDER, ERROR_TEXT, FIELD, MUTED, NOTE, SUBTITLE, TEXT, TITLE, WIDE};
+use crate::project_setting as setting;
+use egui::{pos2, vec2, Align2, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
-// Colours sampled on the captures.
-pub const TEXT: Color32 = Color32::from_rgb(0xF3, 0xF5, 0xF7);
-pub const MUTED: Color32 = Color32::from_rgb(0x91, 0x9A, 0xA4);
-pub const PANEL: Color32 = Color32::from_rgb(0x16, 0x18, 0x1B);
-pub const FIELD_BORDER: Color32 = Color32::from_rgb(0x2E, 0x34, 0x3B);
-pub const RULE: Color32 = Color32::from_rgb(0x1C, 0x1F, 0x23);
-pub const CHIP_BORDER: Color32 = Color32::from_rgb(0x23, 0x27, 0x2C);
-pub const CARD_BORDER: Color32 = Color32::from_rgb(0x23, 0x26, 0x2D);
-pub const FOCUS: Color32 = Color32::from_rgb(0x41, 0x36, 0xE6);
-pub const ERROR: Color32 = Color32::from_rgb(0xCA, 0x4C, 0x3A);
-pub const ERROR_TEXT: Color32 = Color32::from_rgb(0xD8, 0x4E, 0x3A);
-pub const MENU_HIGHLIGHT: Color32 = Color32::from_rgb(0x23, 0x28, 0x2E);
-pub const SWITCH_OFF: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
-pub const SWITCH_ON: Color32 = Color32::from_rgb(0x41, 0x36, 0xE6);
-pub const TIP_BORDER: Color32 = Color32::from_rgb(0x24, 0x28, 0x2E);
-
-// Text sizes (Inter): the original's 13 body, 12 notes, 14 subtitle, 14.9 bold section titles, 19.6 page title.
-pub const BODY: f32 = 13.0;
-pub const NOTE: f32 = 12.0;
-pub const SUBTITLE: f32 = 14.0;
-pub const SECTION: f32 = 14.9;
-pub const TITLE: f32 = 19.6;
-pub const TIP: f32 = 12.2;
-
-/// Content left edge from the card's inside edge (409 in a card from 380).
-pub const INSET: f32 = 28.0;
-/// A field column (409…745), the gap between two, the widest row (409…1449).
+/// A field column (409…745), the gap between two.
 pub const COLUMN: f32 = 336.0;
 pub const GAP: f32 = 16.0;
-pub const WIDE: f32 = 1040.0;
-
-pub const LUCIDE_CHECK: char = '\u{e06c}';
-pub const LUCIDE_BOOK_OPEN: char = '\u{e05f}';
-pub const LUCIDE_PLAY: char = '\u{e13c}';
-pub const LUCIDE_LINK: char = '\u{e102}';
-pub const LUCIDE_REFRESH_CW: char = '\u{e145}';
 
 pub const DOCS: &str = "https://docs.flutterflow.io/settings-and-integrations/general-settings/app-details";
 pub const PINNED_DOCS: &str = "https://docs.flutterflow.io/resources/projects/settings/flutterflow-version-management";
@@ -70,16 +39,12 @@ pub const TIP_TEXT_SELECTION: &str = "Whether to make all text in the app select
 pub const SCHEME_ERROR: &str = "Can only contain letters, numbers, +, ., or -";
 pub const HOST_ERROR: &str = "Invalid host name.";
 
-/// The original's own Lucide (its widget icons' font, the regular stroke).
-fn lucide(size: f32) -> FontId { FontId::new(size, FontFamily::Name("widget-lucide".into())) }
-fn body(size: f32) -> FontId { FontId::proportional(size) }
-fn bold(size: f32) -> FontId { FontId::new(size, crate::render::bold_family()) }
 
 // ------------------------------------------------------------------------------------------------ the settings
 
 /// The URL scheme: the one set, else the project's name in lower case without what a scheme can't hold (« mytesta »).
 pub fn url_scheme(p: &crate::model::Project) -> String {
-    get(p, "routing.scheme", &default_scheme(&p.name))
+    setting::routing::SCHEME.or(p, &default_scheme(&p.name))
 }
 pub fn default_scheme(name: &str) -> String {
     let s: String = name.to_lowercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect();
@@ -87,7 +52,7 @@ pub fn default_scheme(name: &str) -> String {
 }
 /// The deep links' host: the one set, else `<scheme>.com` (« mytesta.com »).
 pub fn url_host(p: &crate::model::Project) -> String {
-    get(p, "routing.host", &format!("{}.com", default_scheme(&p.name)))
+    setting::routing::HOST.or(p, &format!("{}.com", default_scheme(&p.name)))
 }
 pub fn scheme_valid(s: &str) -> bool {
     s.starts_with(|c: char| c.is_ascii_alphabetic()) && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
@@ -103,7 +68,7 @@ pub fn package_valid(s: &str) -> bool {
 }
 /// The transition chosen, as the list names it (older projects kept the previous list's names).
 pub fn transition(p: &crate::model::Project) -> &'static str {
-    match get(p, "routing.transition", "Default").as_str() {
+    match setting::routing::TRANSITION.str(p) {
         "Instant" | "None" => "Instant",
         "Fade" => "Fade",
         "Slide Up" | "Bottom to Top" => "Slide Up",
@@ -138,30 +103,30 @@ pub fn navigator_observers(p: &crate::model::Project) -> Vec<(String, String)> {
 }
 /// The name the app shows: Display Name, else the project's name (« If empty, the project name will be used. »).
 pub fn display_name(p: &crate::model::Project) -> String {
-    let d = get(p, "app.display_name", "");
+    let d = setting::app::DISPLAY_NAME.get(p);
     if d.trim().is_empty() { p.name.clone() } else { d }
 }
-fn per_platform(p: &crate::model::Project, key: &str) -> Option<String> {
-    (get(p, "app.platform_names", "false") == "true").then(|| get(p, key, "")).filter(|v| !v.trim().is_empty())
+fn per_platform(p: &crate::model::Project, key: &setting::Key) -> Option<String> {
+    setting::app::PLATFORM_NAMES.on(p).then(|| key.get(p)).filter(|v| !v.trim().is_empty())
 }
 /// Android's application id and label (« Use different names per platform », else the names above).
 pub fn android_package(p: &crate::model::Project) -> String {
-    per_platform(p, "app.android_package").filter(|v| package_valid(v)).unwrap_or_else(|| crate::model::bundle_id(p))
+    per_platform(p, &setting::app::ANDROID_PACKAGE).filter(|v| package_valid(v)).unwrap_or_else(|| crate::model::bundle_id(p))
 }
-pub fn android_label(p: &crate::model::Project) -> String { per_platform(p, "app.android_name").unwrap_or_else(|| display_name(p)) }
+pub fn android_label(p: &crate::model::Project) -> String { per_platform(p, &setting::app::ANDROID_NAME).unwrap_or_else(|| display_name(p)) }
 /// iOS's bundle id and display name.
 pub fn ios_bundle(p: &crate::model::Project) -> String {
-    per_platform(p, "app.ios_bundle").filter(|v| package_valid(v)).unwrap_or_else(|| crate::model::bundle_id(p))
+    per_platform(p, &setting::app::IOS_BUNDLE).filter(|v| package_valid(v)).unwrap_or_else(|| crate::model::bundle_id(p))
 }
-pub fn ios_display_name(p: &crate::model::Project) -> String { per_platform(p, "app.ios_name").unwrap_or_else(|| display_name(p)) }
+pub fn ios_display_name(p: &crate::model::Project) -> String { per_platform(p, &setting::app::IOS_NAME).unwrap_or_else(|| display_name(p)) }
 /// Flutter routes deep links itself unless « Disable Flutter's Built-In Deep Link Handling » is on.
-pub fn flutter_deep_linking(p: &crate::model::Project) -> bool { get(p, "routing.disable_deeplinking", "false") != "true" }
+pub fn flutter_deep_linking(p: &crate::model::Project) -> bool { !setting::routing::DISABLE_DEEPLINKING.on(p) }
 
 /// App Details' default transition as the `TransitionInfo` the routes take (None: the platform's own, when the
 /// override is off or its type is Default).
 pub fn default_transition_dart(p: &crate::model::Project) -> Option<String> {
-    if get(p, "routing.override_transition", "false") != "true" { return None; }
-    let ms: u32 = get(p, "routing.transition_ms", "300").trim().parse().unwrap_or(300);
+    if !setting::routing::OVERRIDE_TRANSITION.on(p) { return None; }
+    let ms: u32 = setting::routing::TRANSITION_MS.num(p);
     let kind = match transition(p) {
         "Instant" => return Some("const TransitionInfo(hasTransition: true, duration: Duration.zero)".into()),
         "Fade" => "fade", "Slide Up" => "bottomToTop", "Slide Down" => "topToBottom", "Slide Left" => "rightToLeft",
@@ -174,8 +139,8 @@ pub fn default_transition_dart(p: &crate::model::Project) -> Option<String> {
 /// `.clamp(minScaleFactor: …, maxScaleFactor: …)` for App Details' Min and Max Text Scaling Factor (None without
 /// either). A maximum under the minimum is raised to it, as Flutter asks.
 pub fn text_scale_clamp(p: &crate::model::Project) -> Option<String> {
-    let read = |k| get(p, k, "").trim().parse::<f64>().ok().filter(|v| v.is_finite() && *v >= 0.0);
-    let (min, max) = (read("display.min_text_scale"), read("display.max_text_scale_factor"));
+    let read = |k: &setting::Key| k.str(p).trim().parse::<f64>().ok().filter(|v| v.is_finite() && *v >= 0.0);
+    let (min, max) = (read(&setting::display::MIN_TEXT_SCALE), read(&setting::display::MAX_TEXT_SCALE_FACTOR));
     if min.is_none() && max.is_none() { return None; }
     let lo = min.unwrap_or(0.0);
     let hi = max.map(|m| m.max(lo));
@@ -208,258 +173,16 @@ pub fn ios_deep_link(p: &crate::model::Project) -> String {
         xml(&url_host(p)), xml(&url_scheme(p)), flutter_deep_linking(p))
 }
 
-fn on(p: &crate::model::Project, key: &str, default: bool) -> bool { get(p, key, if default { "true" } else { "false" }) == "true" }
-fn set(p: &mut crate::model::Project, key: &str, value: impl Into<String>) { p.settings.insert(key.into(), value.into()); }
-
-// ------------------------------------------------------------------------------------------------ the pieces
-
-/// A row the full width of the page, `h` high; its rect.
-fn row(ui: &mut Ui, h: f32) -> Rect {
-    let w = ui.available_width();
-    ui.allocate_exact_size(vec2(w, h), Sense::hover()).0
-}
-fn space(ui: &mut Ui, h: f32) { ui.add_space(h); }
-
-fn text(ui: &Ui, at: egui::Pos2, align: Align2, s: &str, font: FontId, color: Color32) -> Rect {
-    ui.painter().text(at, align, s, font, color)
-}
-
-/// The tooltip above a hovered label, centred on it (the original's: 288 wide at most, a 1-point edge).
-pub fn tip(ui: &Ui, id: Id, target: Rect, tip_text: &str) {
-    let hovered = ui.rect_contains_pointer(target) && ui.ctx().dragged_id().is_none();
-    let since_id = id.with("tip-since");
-    let now = ui.input(|i| i.time);
-    if !hovered { ui.ctx().data_mut(|d| d.remove::<f64>(since_id)); return; }
-    let since = ui.ctx().data_mut(|d| *d.get_temp_mut_or_insert_with(since_id, || now));
-    if now - since < 0.5 { ui.ctx().request_repaint(); return; }
-    // 16 between lines, 276 wide at most, 7 and 5 inside the edge.
-    let mut job = egui::text::LayoutJob::simple(tip_text.to_string(), body(TIP), TEXT, 279.0);
-    for s in &mut job.sections { s.format.line_height = Some(16.0); }
-    let galley = ui.fonts_mut(|f| f.layout_job(job));
-    let size = vec2(galley.size().x.max(0.0) + 14.0, galley.size().y + 10.0);
-    let screen = ui.ctx().content_rect();
-    let mut x = target.center().x - size.x / 2.0;
-    x = x.clamp(screen.left() + 4.0, screen.right() - size.x - 4.0);
-    let mut y = target.top() - 7.0 - size.y;
-    if y < screen.top() + 4.0 { y = target.bottom() + 8.0; }
-    let rect = Rect::from_min_size(pos2(x.round(), y.round()), size);
-    let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, id.with("tip")));
-    painter.add(egui::epaint::Shadow { offset: [0, 2], blur: 8, spread: 0, color: Color32::from_black_alpha(90) }.as_shape(rect, 4));
-    painter.rect(rect, 4, PANEL, Stroke::new(1.0, TIP_BORDER), StrokeKind::Inside);
-    painter.galley(rect.min + vec2(7.0, 5.0), galley, TEXT);
-}
-
-/// A muted label (with the red asterisk of a required field), its centre `cy`; its rect.
-fn label(ui: &Ui, x: f32, cy: f32, s: &str, required: bool) -> Rect {
-    let r = text(ui, pos2(x, cy), Align2::LEFT_CENTER, s, body(BODY), MUTED);
-    if required {
-        let a = text(ui, pos2(r.right() + 5.0, cy), Align2::LEFT_CENTER, "*", body(BODY), ERROR_TEXT);
-        return r.union(a);
-    }
-    r
-}
-
-#[derive(Default, Clone, Copy, PartialEq)]
-enum Border { #[default] Normal, Error }
-
-/// A field's frame: a 1-point edge, the accent edge (doubled inside) with the focus, red with an error.
-fn field_frame(ui: &Ui, rect: Rect, focused: bool, border: Border) {
-    let p = ui.painter();
-    p.rect_filled(rect, 6, PANEL);
-    match (border, focused) {
-        (Border::Error, _) => { p.rect_stroke(rect, 6, Stroke::new(1.0, ERROR), StrokeKind::Inside); }
-        (_, true) => {
-            p.rect_stroke(rect, 6, Stroke::new(1.0, FOCUS), StrokeKind::Inside);
-            p.rect_stroke(rect.shrink(1.0), 5, Stroke::new(1.0, FOCUS.gamma_multiply(0.45)), StrokeKind::Inside);
-        }
-        _ => { p.rect_stroke(rect, 6, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside); }
-    }
-}
-
-/// What a field's text edit did this frame.
-struct Edit { text: String, changed: bool, left: bool, enter: bool, focused: bool }
-
-/// A one-line field in `rect`: its text is the draft typed while it has the focus (kept in the context's memory),
-/// else `saved`; `allow` filters the characters typed. Leaving it drops the draft (the field shows the saved value).
-fn edit(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str, allow: fn(char) -> bool, border: Border) -> Edit {
-    let draft_id = id.with("draft");
-    let mut text = ui.ctx().data(|d| d.get_temp::<String>(draft_id)).unwrap_or_else(|| saved.to_string());
-    let focused_before = ui.memory(|m| m.has_focus(id));
-    field_frame(ui, rect, focused_before, border);
-    let te = egui::TextEdit::singleline(&mut text).id(id).frame(false)
-        .margin(egui::Margin { left: 10, right: 10, top: 0, bottom: 0 })
-        .vertical_align(egui::Align::Center).font(body(BODY)).text_color(TEXT)
-        .hint_text(egui::RichText::new(hint).color(MUTED).font(body(BODY)))
-        .return_key(None);
-    // A child that the page's layout doesn't count: the field sits in a row already allocated.
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
-    let resp = child.add_sized(rect.size(), te);
-    let mut changed = false;
-    if resp.changed() {
-        let filtered: String = text.chars().filter(|c| allow(*c)).collect();
-        text = filtered;
-        changed = true;
-    }
-    let focused = resp.has_focus();
-    let enter = focused && ui.input(|i| i.key_pressed(Key::Enter));
-    // Left: the focus went elsewhere (or was dropped) while a draft was being typed.
-    let had_draft = ui.ctx().data(|d| d.get_temp::<String>(draft_id).is_some());
-    let left = resp.lost_focus() || (!focused && had_draft);
-    if focused {
-        ui.ctx().data_mut(|d| d.insert_temp(draft_id, text.clone()));
-    } else {
-        ui.ctx().data_mut(|d| d.remove::<String>(draft_id));
-    }
-    Edit { text, changed, left, enter, focused }
-}
-
-fn any(_: char) -> bool { true }
-fn digits(c: char) -> bool { c.is_ascii_digit() }
-fn decimal(c: char) -> bool { c.is_ascii_digit() || c == '.' }
 fn package_char(c: char) -> bool { c.is_ascii_alphanumeric() || c == '.' || c == '_' }
-
-/// The original's switch: a 30×17 pill, its knob 14 across.
-fn switch(ui: &Ui, rect: Rect, on: bool) {
-    let p = ui.painter();
-    p.rect_filled(rect, 8.5, if on { SWITCH_ON } else { SWITCH_OFF });
-    let x = if on { rect.right() - 8.5 } else { rect.left() + 8.5 };
-    p.circle_filled(pos2(x, rect.center().y), 7.0, Color32::WHITE);
-}
-
-/// A switch left of its label, in a 30-high row; the new value when clicked.
-fn switch_row(ui: &mut Ui, x: f32, id: Id, label_text: &str, value: bool, tooltip: Option<&str>) -> Option<bool> {
-    let r = row(ui, 30.0);
-    let track = Rect::from_min_size(pos2(x, r.center().y - 8.5), vec2(30.0, 17.0));
-    switch(ui, track, value);
-    let l = text(ui, pos2(x + 38.0, r.center().y), Align2::LEFT_CENTER, label_text, body(BODY), MUTED);
-    let hit = track.union(l).expand2(vec2(2.0, 4.0));
-    let resp = ui.interact(hit, id, Sense::click());
-    if let Some(t) = tooltip { tip(ui, id, l, t); }
-    if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    resp.clicked().then_some(!value)
-}
-
-/// An outlined chip ("Docs", "Tutorial") left at `x`, centred on `cy`; its rect and whether it was clicked.
-fn chip(ui: &mut Ui, x: f32, cy: f32, glyph: char, label_text: &str, id: Id) -> (Rect, bool) {
-    let galley = ui.painter().layout_no_wrap(label_text.to_string(), bold(11.6), TEXT);
-    let rect = Rect::from_min_size(pos2(x, cy - 12.0), vec2(galley.size().x + 34.0, 24.0));
-    let resp = ui.interact(rect, id, Sense::click());
-    let p = ui.painter();
-    p.rect(rect, 12, if resp.hovered() { MENU_HIGHLIGHT } else { Color32::TRANSPARENT }, Stroke::new(1.0, CHIP_BORDER), StrokeKind::Inside);
-    p.text(pos2(rect.left() + 14.0, cy), Align2::CENTER_CENTER, glyph.to_string(), lucide(11.5), TEXT);
-    p.galley(pos2(rect.left() + 24.0, cy - galley.size().y / 2.0), galley, TEXT);
-    if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    (rect, resp.clicked())
-}
-
-/// An outlined button with a Lucide glyph, `h` high.
-fn button(ui: &mut Ui, rect: Rect, glyph: char, label_text: &str, id: Id) -> bool {
-    let resp = ui.interact(rect, id, Sense::click());
-    let p = ui.painter();
-    p.rect(rect, 6, if resp.hovered() { MENU_HIGHLIGHT } else { Color32::TRANSPARENT }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
-    let galley = p.layout_no_wrap(label_text.to_string(), body(BODY), TEXT);
-    let w = 14.0 + 8.0 + galley.size().x;
-    let x = rect.center().x - w / 2.0;
-    p.text(pos2(x + 7.0, rect.center().y), Align2::CENTER_CENTER, glyph.to_string(), lucide(13.0), TEXT);
-    p.galley(pos2(x + 22.0, rect.center().y - galley.size().y / 2.0), galley, TEXT);
-    if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    resp.clicked()
-}
-
-/// A drop-down: the box (the choice and a chevron) and, open, the list under it (the choice ticked, the hovered or
-/// chosen row lit). The index clicked.
-fn select(ui: &mut Ui, rect: Rect, id: Id, current: usize, options: &[&str]) -> Option<usize> {
-    let open_id = id.with("open");
-    let mut open = ui.ctx().data(|d| d.get_temp::<bool>(open_id).unwrap_or(false));
-    let resp = ui.interact(rect, id, Sense::click());
-    field_frame(ui, rect, false, Border::Normal);
-    let shown = options.get(current).copied().unwrap_or("");
-    let p = ui.painter();
-    p.with_clip_rect(rect.shrink(1.0)).text(pos2(rect.left() + 11.0, rect.center().y), Align2::LEFT_CENTER, shown, body(BODY), TEXT);
-    p.text(pos2(rect.right() - 16.5, rect.center().y + 0.5), Align2::CENTER_CENTER, crate::app::LUCIDE_CHEVRON_DOWN.to_string(), lucide(13.0), MUTED);
-    if resp.clicked() { open = !open; }
-    let mut picked = None;
-    if open {
-        let menu = Rect::from_min_size(pos2(rect.left(), rect.bottom() + 4.0), vec2(rect.width(), options.len() as f32 * 32.0 + 10.0));
-        let area = egui::Area::new(id.with("menu")).order(egui::Order::Foreground).fixed_pos(menu.min).show(ui.ctx(), |ui| {
-            let (m, _) = ui.allocate_exact_size(menu.size(), Sense::click());
-            let p = ui.painter();
-            p.add(egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: Color32::from_black_alpha(80) }.as_shape(m, 6));
-            p.rect(m, 6, PANEL, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
-            let hovered_any = (0..options.len()).any(|i| ui.rect_contains_pointer(Rect::from_min_size(pos2(m.left() + 5.0, m.top() + 5.0 + i as f32 * 32.0), vec2(m.width() - 10.0, 32.0))));
-            for (i, o) in options.iter().enumerate() {
-                let item = Rect::from_min_size(pos2(m.left() + 5.0, m.top() + 5.0 + i as f32 * 32.0), vec2(m.width() - 10.0, 32.0));
-                let r = ui.interact(item, id.with(("item", i)), Sense::click());
-                let lit = if hovered_any { r.hovered() } else { i == current };
-                if lit { ui.painter().rect_filled(item.shrink2(vec2(0.0, 1.0)), 4, MENU_HIGHLIGHT); }
-                ui.painter().text(pos2(item.left() + 8.0, item.center().y), Align2::LEFT_CENTER, *o, body(BODY), TEXT);
-                if i == current {
-                    ui.painter().text(pos2(item.right() - 14.5, item.center().y), Align2::CENTER_CENTER, LUCIDE_CHECK.to_string(), lucide(13.0), TEXT);
-                }
-                if r.clicked() { picked = Some(i); }
-            }
-        });
-        let outside = ui.input(|i| i.pointer.any_click()) && !resp.clicked() && !area.response.rect.contains(ui.input(|i| i.pointer.interact_pos().unwrap_or_default()));
-        if picked.is_some() || outside || ui.input(|i| i.key_pressed(Key::Escape)) { open = false; }
-    }
-    ui.ctx().data_mut(|d| d.insert_temp(open_id, open));
-    picked
-}
-
-/// A section: the rule across the card, then « Title ⌄ » (a click folds it) with its chips; open, `content`.
-/// The original: the title 12 under the rule (its row 18 high, 24 with chips), the content 13 under it, the next
-/// rule 20 under the content (12 under a folded title).
-fn section(ui: &mut Ui, card: Rect, x: f32, title: &str, foldable: bool, open_default: bool, chips: &[(char, &str, &str)], content: impl FnOnce(&mut Ui)) {
-    let r = row(ui, 1.0);
-    ui.painter().with_clip_rect(card).hline(card.x_range(), r.center().y, Stroke::new(1.0, RULE));
-    space(ui, 11.5);
-    let id = Id::new(("app-details-section", title));
-    let mut open = !foldable || ui.ctx().data(|d| d.get_temp::<bool>(id).unwrap_or(open_default));
-    let r = row(ui, if chips.is_empty() { 18.0 } else { 24.0 });
-    let t = text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, title, bold(SECTION), TEXT);
-    let mut end = t.right();
-    if foldable {
-        let c = text(ui, pos2(t.right() + 14.0, r.center().y + 0.5), Align2::CENTER_CENTER,
-            &(if open { crate::app::LUCIDE_CHEVRON_DOWN } else { crate::app::LUCIDE_CHEVRON_RIGHT }).to_string(), lucide(13.0), MUTED);
-        end = c.right();
-        let resp = ui.interact(t.union(c).expand(3.0), id.with("fold"), Sense::click());
-        if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-        if resp.clicked() { open = !open; ui.ctx().data_mut(|d| d.insert_temp(id, open)); }
-    }
-    let mut cx = end + if foldable { 14.0 } else { 10.0 };
-    for (glyph, name, url) in chips {
-        let (cr, clicked) = chip(ui, cx, r.center().y, *glyph, name, id.with(*name));
-        if clicked && !url.is_empty() { ui.ctx().open_url(egui::OpenUrl::new_tab(*url)); }
-        cx = cr.right() + 8.0;
-    }
-    if open {
-        space(ui, 13.0);
-        content(ui);
-        space(ui, 20.0);
-    } else {
-        space(ui, 12.0);
-    }
-}
 
 /// A label row (16 high, its centre 8 down) then a 32-high field 5.5 under it, for one column of a row.
 const LABEL_ROW: f32 = 16.0;
 const LABEL_GAP: f32 = 5.5;
-const FIELD: f32 = 32.0;
 
 // ------------------------------------------------------------------------------------------------ the page
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
-    let card = ui.ctx().data(|d| d.get_temp::<Rect>(Id::new("settings_card_rect"))).unwrap_or_else(|| ui.max_rect());
-    let inner = card.shrink(1.0);
-    ui.scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
-        ui.set_clip_rect(inner);
-        egui::ScrollArea::vertical().id_salt("app-details-scroll").auto_shrink([false, false]).show(ui, |ui| {
-            ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-            ui.set_width(inner.width());
-            let x = inner.left() + INSET;
-            content(app, ui, inner, x);
-        });
-    });
+    crate::control::page(ui, "app-details-scroll", |ui, inner, x| content(app, ui, inner, x));
 }
 
 fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
@@ -467,32 +190,32 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     space(ui, 28.5);
     let r = row(ui, 25.0);
     let t = text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "App Details", bold(TITLE), TEXT);
-    let (_, docs) = chip(ui, t.right() + 10.5, r.center().y, LUCIDE_BOOK_OPEN, "Docs", Id::new("app-details-docs"));
+    let (_, docs) = chip(ui, t.right() + 10.5, r.center().y, icon::BOOK_OPEN, "Docs", Id::new("app-details-docs"));
     if docs { ui.ctx().open_url(egui::OpenUrl::new_tab(DOCS)); }
     space(ui, 4.0);
     let r = row(ui, 17.0);
-    text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Edit the metadata and settings for your project.", body(SUBTITLE), MUTED);
+    text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Edit the metadata and settings for your project.", regular(SUBTITLE), MUTED);
     space(ui, 19.5);
     names_row(app, ui, x);
     space(ui, 20.0);
     section(ui, card, x, "App Names", false, true, &[], |ui| app_names(app, ui, x));
-    section(ui, card, x, "Pinned FullApp Version", true, true, &[(LUCIDE_BOOK_OPEN, "Docs", PINNED_DOCS)], |ui| pinned(app, ui, x));
+    section(ui, card, x, "Pinned FullApp Version", true, true, &[(icon::BOOK_OPEN, "Docs", PINNED_DOCS)], |ui| pinned(app, ui, x));
     section(ui, card, x, "Initial Page", true, true, &[], |ui| initial_page(app, ui, x));
     section(ui, card, x, "Download Settings", true, true, &[], |ui| {
         let p = app.project.scope();
-        for (i, (key, name, t)) in [("download.dart_fix", "Run \"dart fix\"", TIP_DART_FIX), ("download.unused_assets", "Download Unused Project Assets", TIP_UNUSED_ASSETS)].into_iter().enumerate() {
+        for (i, (key, name, t)) in [(setting::download::DART_FIX, "Run \"dart fix\"", TIP_DART_FIX), (setting::download::UNUSED_ASSETS, "Download Unused Project Assets", TIP_UNUSED_ASSETS)].into_iter().enumerate() {
             if i > 0 { space(ui, 6.0); }
-            if let Some(v) = switch_row(ui, x, Id::new(key), name, on(p, key, false), Some(t)) { set(p, key, v.to_string()); }
+            if let Some(v) = switch_row(ui, x, Id::new(key.name()), name, key.on(p), Some(t)) { key.set(p, v); }
         }
         space(ui, 1.0);
     });
-    section(ui, card, x, "Routing & Deep Linking", true, true, &[(LUCIDE_PLAY, "Tutorial", ROUTING_TUTORIAL)], |ui| routing(app, ui, x));
+    section(ui, card, x, "Routing & Deep Linking", true, true, &[(icon::PLAY, "Tutorial", ROUTING_TUTORIAL)], |ui| routing(app, ui, x));
     section(ui, card, x, "Display Settings", true, true, &[], |ui| display(app, ui, x));
     section(ui, card, x, "UI Settings", true, false, &[], |ui| {
         space(ui, 0.5);
         let p = app.project.scope();
-        if let Some(v) = switch_row(ui, x, Id::new("app.component_preview"), "Show Component Preview in Palette", on(p, "app.component_preview", true), Some(TIP_COMPONENT_PREVIEW)) {
-            set(p, "app.component_preview", v.to_string());
+        if let Some(v) = switch_row(ui, x, Id::new(setting::app::COMPONENT_PREVIEW.name()), "Show Component Preview in Palette", setting::app::COMPONENT_PREVIEW.on(p), Some(TIP_COMPONENT_PREVIEW)) {
+            setting::app::COMPONENT_PREVIEW.set(p, v);
         }
         space(ui, 2.0);
     });
@@ -527,15 +250,15 @@ fn names_row(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     if e.enter { ui.ctx().data_mut(|d| d.insert_temp(enter_id, true)); }
     if e.left { ui.ctx().data_mut(|d| d.remove::<bool>(enter_id)); }
     let desc_rect = Rect::from_min_max(pos2(x + COLUMN + GAP, r.top()), pos2(x + WIDE, r.bottom()));
-    let saved = get(&app.project, "app.description", "");
-    let d = edit(ui, desc_rect, Id::new("app.description"), &saved, "", any, Border::Normal);
+    let saved = setting::app::DESCRIPTION.get(&app.project);
+    let d = edit(ui, desc_rect, Id::new(setting::app::DESCRIPTION.name()), &saved, "", any, Border::Normal);
     if d.changed {
         let text: String = d.text.chars().take(1000).collect();
-        set(app.project.scope(), "app.description", text);
+        setting::app::DESCRIPTION.set(app.project.scope(), text);
     }
     if let Some(error) = error.filter(|_| e.focused || shown != app.project.name) {
         let r = row(ui, 23.0);
-        text(ui, pos2(x + 10.0, r.top() + 14.5), Align2::LEFT_CENTER, &error, body(NOTE), ERROR_TEXT);
+        text(ui, pos2(x + 10.0, r.top() + 14.5), Align2::LEFT_CENTER, &error, regular(NOTE), ERROR_TEXT);
     }
 }
 
@@ -550,49 +273,49 @@ fn app_names(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     space(ui, LABEL_GAP);
     let r = row(ui, FIELD);
     let package = crate::model::bundle_id(&app.project);
-    let pid = Id::new("app.package_id");
+    let pid = Id::new(setting::app::PACKAGE_ID.name());
     let shown = ui.ctx().data(|d| d.get_temp::<String>(pid.with("draft"))).unwrap_or_else(|| package.clone());
     let e = edit(ui, Rect::from_min_size(pos2(x, r.top()), vec2(COLUMN, FIELD)), pid, &package, "", package_char,
         if package_valid(&shown) { Border::Normal } else { Border::Error });
     // Kept when left (or Enter) valid; an invalid one is dropped when left, the previous one back.
-    if (e.left || e.enter) && package_valid(&e.text) && e.text != package { set(app.project.scope(), "app.package_id", e.text.clone()); }
-    let display = get(&app.project, "app.display_name", "");
-    let d = edit(ui, Rect::from_min_size(pos2(x + COLUMN + GAP, r.top()), vec2(COLUMN, FIELD)), Id::new("app.display_name"), &display, "", any, Border::Normal);
-    if d.changed { set(app.project.scope(), "app.display_name", d.text); }
+    if (e.left || e.enter) && package_valid(&e.text) && e.text != package { setting::app::PACKAGE_ID.set(app.project.scope(), e.text.clone()); }
+    let display = setting::app::DISPLAY_NAME.get(&app.project);
+    let d = edit(ui, Rect::from_min_size(pos2(x + COLUMN + GAP, r.top()), vec2(COLUMN, FIELD)), Id::new(setting::app::DISPLAY_NAME.name()), &display, "", any, Border::Normal);
+    if d.changed { setting::app::DISPLAY_NAME.set(app.project.scope(), d.text); }
     space(ui, 17.5);
-    let platform = on(&app.project, "app.platform_names", false);
-    if let Some(v) = switch_row(ui, x, Id::new("app.platform_names"), "Use different names per platform", platform, Some(TIP_PLATFORM_NAMES)) {
-        set(app.project.scope(), "app.platform_names", v.to_string());
+    let platform = setting::app::PLATFORM_NAMES.on(&app.project);
+    if let Some(v) = switch_row(ui, x, Id::new(setting::app::PLATFORM_NAMES.name()), "Use different names per platform", platform, Some(TIP_PLATFORM_NAMES)) {
+        setting::app::PLATFORM_NAMES.set(app.project.scope(), v);
     }
     if !platform { space(ui, 1.0); return; }
-    let fallback_name = { let d = get(&app.project, "app.display_name", ""); if d.trim().is_empty() { app.project.name.clone() } else { d } };
+    let fallback_name = { let d = setting::app::DISPLAY_NAME.get(&app.project); if d.trim().is_empty() { app.project.name.clone() } else { d } };
     let fallback_package = crate::model::bundle_id(&app.project);
     for (i, (platform, first, first_key, second, second_key)) in [
-        ("Android", "Package Name", "app.android_package", "App Label", "app.android_name"),
-        ("iOS", "Bundle ID", "app.ios_bundle", "Display Name", "app.ios_name"),
+        ("Android", "Package Name", setting::app::ANDROID_PACKAGE, "App Label", setting::app::ANDROID_NAME),
+        ("iOS", "Bundle ID", setting::app::IOS_BUNDLE, "Display Name", setting::app::IOS_NAME),
     ].into_iter().enumerate() {
         space(ui, 17.0);
         let r = row(ui, 16.0);
-        text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, platform, FontId::new(12.0, fullapp_kit::ui::semibold_family()), MUTED);
+        text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, platform, semibold(12.0), MUTED);
         space(ui, if i == 0 { 14.0 } else { 13.0 });
         let r = row(ui, LABEL_ROW);
         label(ui, x, r.center().y, first, false);
         label(ui, x + COLUMN + GAP, r.center().y, second, false);
         space(ui, LABEL_GAP);
         let r = row(ui, FIELD);
-        let id = Id::new(first_key);
-        let saved = get(&app.project, first_key, "");
+        let id = Id::new(first_key.name());
+        let saved = first_key.get(&app.project);
         let shown = ui.ctx().data(|d| d.get_temp::<String>(id.with("draft"))).unwrap_or_else(|| saved.clone());
         let e = edit(ui, Rect::from_min_size(pos2(x, r.top()), vec2(COLUMN, FIELD)), id, &saved, &fallback_package, package_char,
             if shown.is_empty() || package_valid(&shown) { Border::Normal } else { Border::Error });
-        if (e.left || e.enter) && (e.text.is_empty() || package_valid(&e.text)) { set(app.project.scope(), first_key, e.text); }
-        let saved = get(&app.project, second_key, "");
-        let e = edit(ui, Rect::from_min_size(pos2(x + COLUMN + GAP, r.top()), vec2(COLUMN, FIELD)), Id::new(second_key), &saved, &fallback_name, any, Border::Normal);
-        if e.changed { set(app.project.scope(), second_key, e.text); }
+        if (e.left || e.enter) && (e.text.is_empty() || package_valid(&e.text)) { first_key.set(app.project.scope(), e.text); }
+        let saved = second_key.get(&app.project);
+        let e = edit(ui, Rect::from_min_size(pos2(x + COLUMN + GAP, r.top()), vec2(COLUMN, FIELD)), Id::new(second_key.name()), &saved, &fallback_name, any, Border::Normal);
+        if e.changed { second_key.set(app.project.scope(), e.text); }
     }
     space(ui, 12.5);
     let r = row(ui, 15.0);
-    text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Empty fields fall back to the package name and display name above, which macOS, Windows, Linux, and web always use.", body(NOTE), MUTED);
+    text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Empty fields fall back to the package name and display name above, which macOS, Windows, Linux, and web always use.", regular(NOTE), MUTED);
     space(ui, 3.0);
 }
 
@@ -602,18 +325,18 @@ fn pinned(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     tip(ui, Id::new("tip-pin"), l, TIP_PIN);
     space(ui, LABEL_GAP);
     let r = row(ui, FIELD);
-    let current = VERSIONS.iter().position(|v| *v == get(&app.project, "app.pinned_version", VERSIONS[0])).unwrap_or(0);
-    if let Some(i) = select(ui, Rect::from_min_size(pos2(x, r.top()), vec2(300.0, FIELD)), Id::new("app.pinned_version"), current, VERSIONS) {
-        set(app.project.scope(), "app.pinned_version", VERSIONS[i]);
+    let current = VERSIONS.iter().position(|v| *v == setting::app::PINNED_VERSION.or(&app.project, VERSIONS[0])).unwrap_or(0);
+    if let Some(i) = select(ui, Rect::from_min_size(pos2(x, r.top()), vec2(300.0, FIELD)), Id::new(setting::app::PINNED_VERSION.name()), current, VERSIONS) {
+        setting::app::PINNED_VERSION.set(app.project.scope(), VERSIONS[i]);
     }
     space(ui, 9.5);
     let r = row(ui, 15.0);
-    text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Upgrading a pinned project can break things. Reverting discards edits made after the upgrade.", body(NOTE), MUTED);
+    text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Upgrading a pinned project can break things. Reverting discards edits made after the upgrade.", regular(NOTE), MUTED);
     space(ui, 1.0);
 }
 
 fn initial_page(app: &mut FlowApp, ui: &mut Ui, x: f32) {
-    let auth = get(&app.project, "auth.enabled", "false") == "true";
+    let auth = setting::auth::ENABLED.on(&app.project);
     let r = row(ui, LABEL_ROW);
     let l = label(ui, x, r.center().y, "Entry Page", false);
     tip(ui, Id::new("tip-entry"), l, TIP_ENTRY_PAGE);
@@ -627,20 +350,20 @@ fn initial_page(app: &mut FlowApp, ui: &mut Ui, x: f32) {
         app.project.scope().initial_page = app.project.pages[i].id;
     }
     if auth {
-        let logged = get(&app.project, "app.logged_in_page", "");
+        let logged = setting::app::LOGGED_IN_PAGE.get(&app.project);
         let current = app.project.pages.iter().position(|p| p.id.to_string() == logged || p.name == logged).unwrap_or(current);
-        if let Some(i) = select(ui, Rect::from_min_size(pos2(x + COLUMN + GAP, r.top()), vec2(COLUMN, FIELD)), Id::new("app.logged_in_page"), current, &options) {
+        if let Some(i) = select(ui, Rect::from_min_size(pos2(x + COLUMN + GAP, r.top()), vec2(COLUMN, FIELD)), Id::new(setting::app::LOGGED_IN_PAGE.name()), current, &options) {
             let id = app.project.pages[i].id.to_string();
-            set(app.project.scope(), "app.logged_in_page", id);
+            setting::app::LOGGED_IN_PAGE.set(app.project.scope(), id);
         }
     }
 }
 
 fn routing(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let p = app.editor.project.scope();
-    let overridden = on(p, "routing.override_transition", false);
-    if let Some(v) = switch_row(ui, x, Id::new("routing.override_transition"), "Override Default Transition", overridden, None) {
-        set(p, "routing.override_transition", v.to_string());
+    let overridden = setting::routing::OVERRIDE_TRANSITION.on(p);
+    if let Some(v) = switch_row(ui, x, Id::new(setting::routing::OVERRIDE_TRANSITION.name()), "Override Default Transition", overridden, None) {
+        setting::routing::OVERRIDE_TRANSITION.set(p, v);
     }
     if overridden {
         space(ui, 14.0);
@@ -650,28 +373,28 @@ fn routing(app: &mut FlowApp, ui: &mut Ui, x: f32) {
         space(ui, LABEL_GAP);
         let r = row(ui, FIELD);
         let current = TRANSITIONS.iter().position(|t| *t == transition(p)).unwrap_or(0);
-        if let Some(i) = select(ui, Rect::from_min_size(pos2(x, r.top()), vec2(COLUMN, FIELD)), Id::new("routing.transition"), current, TRANSITIONS) {
-            set(p, "routing.transition", TRANSITIONS[i]);
+        if let Some(i) = select(ui, Rect::from_min_size(pos2(x, r.top()), vec2(COLUMN, FIELD)), Id::new(setting::routing::TRANSITION.name()), current, TRANSITIONS) {
+            setting::routing::TRANSITION.set(p, TRANSITIONS[i]);
         }
-        let saved = get(p, "routing.transition_ms", "300");
-        let e = edit(ui, Rect::from_min_size(pos2(x + COLUMN + GAP, r.top()), vec2(COLUMN, FIELD)), Id::new("routing.transition_ms"), &saved, "", digits, Border::Normal);
-        if e.changed { set(p, "routing.transition_ms", e.text); }
+        let saved = setting::routing::TRANSITION_MS.get(p);
+        let e = edit(ui, Rect::from_min_size(pos2(x + COLUMN + GAP, r.top()), vec2(COLUMN, FIELD)), Id::new(setting::routing::TRANSITION_MS.name()), &saved, "", digits, Border::Normal);
+        if e.changed { setting::routing::TRANSITION_MS.set(p, e.text); }
         space(ui, 17.5);
     } else {
         space(ui, 6.0);
     }
-    let observers = on(p, "routing.observers", false);
-    if let Some(v) = switch_row(ui, x, Id::new("routing.observers"), "Enable Route Observers", observers, Some(TIP_ROUTE_OBSERVERS)) {
-        set(p, "routing.observers", v.to_string());
+    let observers = setting::routing::OBSERVERS.on(p);
+    if let Some(v) = switch_row(ui, x, Id::new(setting::routing::OBSERVERS.name()), "Enable Route Observers", observers, Some(TIP_ROUTE_OBSERVERS)) {
+        setting::routing::OBSERVERS.set(p, v);
     }
     if observers { route_observers(app, ui, x); }
     let p = app.editor.project.scope();
     space(ui, 18.0);
     let r = row(ui, 16.0);
-    text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Links that open your app on the right page, and fall back to the store or your web app when it is not installed.", body(BODY), MUTED);
+    text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Links that open your app on the right page, and fall back to the store or your web app when it is not installed.", regular(BODY), MUTED);
     space(ui, 9.0);
     let r = row(ui, 32.0);
-    if button(ui, Rect::from_min_size(pos2(x, r.top()), vec2(187.0, 32.0)), LUCIDE_LINK, "Set up Dynamic Links", Id::new("setup-dynamic-links")) {
+    if button(ui, Rect::from_min_size(pos2(x, r.top()), vec2(187.0, 32.0)), icon::LINK, "Set up Dynamic Links", Id::new("setup-dynamic-links")) {
         app.schema.settings_sel = crate::settings::SECTIONS.iter().position(|s| s.name == "Setup" && s.group == "DYNAMIC LINKS").unwrap_or(app.schema.settings_sel);
     }
     space(ui, 22.0);
@@ -689,19 +412,19 @@ fn route_observers(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     space(ui, 13.0);
     let r = row(ui, 32.0);
     label(ui, x, r.center().y, "Custom Navigator Observers", false);
-    let rescan = button(ui, Rect::from_min_size(pos2(x + 300.0, r.top()), vec2(100.0, 32.0)), LUCIDE_REFRESH_CW, "Rescan", Id::new("rescan-observers"));
-    if rescan || !app.project.settings.contains_key("routing.custom_observers") {
+    let rescan = button(ui, Rect::from_min_size(pos2(x + 300.0, r.top()), vec2(100.0, 32.0)), icon::REFRESH_CW, "Rescan", Id::new("rescan-observers"));
+    if rescan || !setting::routing::CUSTOM_OBSERVERS.is_set(&app.project) {
         let found = navigator_observers(&app.project).into_iter().map(|(n, _)| n).collect::<Vec<_>>().join(",");
-        set(app.project.scope(), "routing.custom_observers", found);
+        setting::routing::CUSTOM_OBSERVERS.set(app.project.scope(), found);
     }
-    let found: Vec<String> = get(&app.project, "routing.custom_observers", "").split(',').filter(|s| !s.is_empty()).map(String::from).collect();
+    let found: Vec<String> = setting::routing::CUSTOM_OBSERVERS.str(&app.project).split(',').filter(|s| !s.is_empty()).map(String::from).collect();
     for name in &found {
         space(ui, 8.0);
         let r = row(ui, 19.0);
-        text(ui, pos2(x + 15.0, r.center().y), Align2::LEFT_CENTER, &format!("{name}()"), body(BODY), TEXT);
+        text(ui, pos2(x + 15.0, r.center().y), Align2::LEFT_CENTER, &format!("{name}()"), regular(BODY), TEXT);
     }
     let para = |ui: &mut Ui, s: &str| {
-        let galley = ui.painter().layout(s.to_string(), body(BODY), MUTED, 560.0);
+        let galley = ui.painter().layout(s.to_string(), regular(BODY), MUTED, 560.0);
         let mut job = (*galley.job).clone();
         for section in &mut job.sections { section.format.line_height = Some(19.0); }
         let galley = ui.fonts_mut(|f| f.layout_job(job));
@@ -713,7 +436,7 @@ fn route_observers(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     space(ui, 18.0);
     let r = row(ui, 19.0);
     // « => » as the original's Inter draws it (its ligature): an arrow.
-    text(ui, pos2(x + 15.0, r.center().y), Align2::LEFT_CENTER, "NavigatorObserver myObserver() \u{21D2} MyNavigatorObserver();", body(BODY), MUTED);
+    text(ui, pos2(x + 15.0, r.center().y), Align2::LEFT_CENTER, "NavigatorObserver myObserver() \u{21D2} MyNavigatorObserver();", regular(BODY), MUTED);
     space(ui, 21.0);
     para(ui, "Return your own observer, or one from a package you have added as a dependency. Save the file, then use Rescan above to pick it up.");
     space(ui, -4.5);
@@ -721,8 +444,8 @@ fn route_observers(app: &mut FlowApp, ui: &mut Ui, x: f32) {
 
 /// « scheme :// host », each checked as typed (its message under it), the last valid value back when left.
 fn url_row(p: &mut crate::model::Project, ui: &mut Ui, x: f32) {
-    let sid = Id::new("routing.scheme");
-    let hid = Id::new("routing.host");
+    let sid = Id::new(setting::routing::SCHEME.name());
+    let hid = Id::new(setting::routing::HOST.name());
     let scheme = url_scheme(p);
     let host = url_host(p);
     let draft = |ui: &Ui, id: Id, saved: &str| ui.ctx().data(|d| d.get_temp::<String>(id.with("draft"))).unwrap_or_else(|| saved.to_string());
@@ -739,16 +462,16 @@ fn url_row(p: &mut crate::model::Project, ui: &mut Ui, x: f32) {
     };
     let sr = place(x, s_error);
     let hr = place(x + 259.0, h_error);
-    text(ui, pos2(x + 244.5, r.center().y), Align2::CENTER_CENTER, "://", body(BODY), MUTED);
+    text(ui, pos2(x + 244.5, r.center().y), Align2::CENTER_CENTER, "://", regular(BODY), MUTED);
     let e = edit(ui, sr, sid, &scheme, "", any, s_border);
-    if (e.left || e.enter) && scheme_valid(&e.text) && e.text != scheme { set(p, "routing.scheme", e.text); }
+    if (e.left || e.enter) && scheme_valid(&e.text) && e.text != scheme { setting::routing::SCHEME.set(p, e.text); }
     let e = edit(ui, hr, hid, &host, "", any, h_border);
-    if (e.left || e.enter) && host_valid(&e.text) && e.text != host { set(p, "routing.host", e.text); }
+    if (e.left || e.enter) && host_valid(&e.text) && e.text != host { setting::routing::HOST.set(p, e.text); }
     for (error, rect, message) in [(s_error, sr, SCHEME_ERROR), (h_error, hr, HOST_ERROR)] {
         if !error { continue; }
         // The message is cut to the field's width, as the original's « Can only contain letters, numbers, ... ».
         let galley = ui.painter().layout_job({
-            let mut job = egui::text::LayoutJob::simple_singleline(message.to_string(), body(NOTE), ERROR_TEXT);
+            let mut job = egui::text::LayoutJob::simple_singleline(message.to_string(), regular(NOTE), ERROR_TEXT);
             job.wrap = egui::text::TextWrapping { max_width: rect.width() - 20.0, max_rows: 1, break_anywhere: false, overflow_character: Some('…') };
             job
         });
@@ -768,24 +491,24 @@ fn advanced(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let cy = top + 25.5;
     let t = text(ui, pos2(x + 24.0, cy), Align2::LEFT_CENTER, "Advanced Route Settings", bold(13.6), TEXT);
     let c = text(ui, pos2(t.right() + 13.0, cy + 0.5), Align2::CENTER_CENTER,
-        &(if open { crate::app::LUCIDE_CHEVRON_DOWN } else { crate::app::LUCIDE_CHEVRON_RIGHT }).to_string(), lucide(13.0), MUTED);
+        &(if open { icon::CHEVRON_DOWN } else { icon::CHEVRON_RIGHT }).to_string(), lucide(13.0), MUTED);
     let resp = ui.interact(t.union(c).expand(3.0), id.with("fold"), Sense::click());
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     if resp.clicked() { open = !open; ui.ctx().data_mut(|d| d.insert_temp(id, open)); }
     if !open { return; }
     let p = app.project.scope();
     // Two switches inside the card, 46 and 82 under its title.
-    for (i, (key, name, t)) in [("routing.subroutes_root", "Pages Are Subroutes of Root Page", TIP_SUBROUTES),
-        ("routing.disable_deeplinking", "Disable Flutter's Built-In Deep Link Handling", TIP_DEEPLINK)].into_iter().enumerate() {
+    for (i, (key, name, t)) in [(setting::routing::SUBROUTES_ROOT, "Pages Are Subroutes of Root Page", TIP_SUBROUTES),
+        (setting::routing::DISABLE_DEEPLINKING, "Disable Flutter's Built-In Deep Link Handling", TIP_DEEPLINK)].into_iter().enumerate() {
         let cy = top + 25.5 + 46.0 + 36.0 * i as f32;
         let track = Rect::from_min_size(pos2(x + 24.0, cy - 8.5), vec2(30.0, 17.0));
-        let value = on(p, key, false);
+        let value = key.on(p);
         switch(ui, track, value);
-        let l = text(ui, pos2(x + 62.0, cy), Align2::LEFT_CENTER, name, body(BODY), MUTED);
-        let resp = ui.interact(track.union(l).expand2(vec2(2.0, 4.0)), Id::new(key), Sense::click());
-        tip(ui, Id::new(key), l, t);
+        let l = text(ui, pos2(x + 62.0, cy), Align2::LEFT_CENTER, name, regular(BODY), MUTED);
+        let resp = ui.interact(track.union(l).expand2(vec2(2.0, 4.0)), Id::new(key.name()), Sense::click());
+        tip(ui, Id::new(key.name()), l, t);
         if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-        if resp.clicked() { set(p, key, (!value).to_string()); }
+        if resp.clicked() { key.set(p, !value); }
     }
 }
 
@@ -796,21 +519,21 @@ fn display(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     label(ui, x + COLUMN + GAP, r.center().y, "Max Text Scaling Factor", false);
     space(ui, LABEL_GAP);
     let r = row(ui, FIELD);
-    for (i, key) in ["display.min_text_scale", "display.max_text_scale_factor"].into_iter().enumerate() {
-        let saved = get(p, key, "");
-        let e = edit(ui, Rect::from_min_size(pos2(x + i as f32 * (COLUMN + GAP), r.top()), vec2(COLUMN, FIELD)), Id::new(key), &saved, "", decimal, Border::Normal);
+    for (i, key) in [setting::display::MIN_TEXT_SCALE, setting::display::MAX_TEXT_SCALE_FACTOR].into_iter().enumerate() {
+        let saved = key.get(p);
+        let e = edit(ui, Rect::from_min_size(pos2(x + i as f32 * (COLUMN + GAP), r.top()), vec2(COLUMN, FIELD)), Id::new(key.name()), &saved, "", decimal, Border::Normal);
         if e.changed {
-            if e.text.is_empty() { p.settings.remove(key); } else if e.text.parse::<f64>().is_ok() { set(p, key, e.text.clone()); }
+            if e.text.is_empty() { key.clear(p); } else if e.text.parse::<f64>().is_ok() { key.set(p, e.text.clone()); }
         }
-        if e.left { let v = scale_text(&get(p, key, "")); if v.is_empty() { p.settings.remove(key); } else { set(p, key, v); } }
+        if e.left { let v = scale_text(key.str(p)); if v.is_empty() { key.clear(p); } else { key.set(p, v); } }
     }
     space(ui, 13.0);
-    if let Some(v) = switch_row(ui, x, Id::new("display.persist_text_scale"), "Persist Text Scaling Factor", on(p, "display.persist_text_scale", false), None) {
-        set(p, "display.persist_text_scale", v.to_string());
+    if let Some(v) = switch_row(ui, x, Id::new(setting::display::PERSIST_TEXT_SCALE.name()), "Persist Text Scaling Factor", setting::display::PERSIST_TEXT_SCALE.on(p), None) {
+        setting::display::PERSIST_TEXT_SCALE.set(p, v);
     }
     space(ui, 6.0);
-    if let Some(v) = switch_row(ui, x, Id::new("app.text_selection"), "Enable Text Selection", on(p, "app.text_selection", false), Some(TIP_TEXT_SELECTION)) {
-        set(p, "app.text_selection", v.to_string());
+    if let Some(v) = switch_row(ui, x, Id::new(setting::app::TEXT_SELECTION.name()), "Enable Text Selection", setting::app::TEXT_SELECTION.on(p), Some(TIP_TEXT_SELECTION)) {
+        setting::app::TEXT_SELECTION.set(p, v);
     }
 }
 
@@ -824,7 +547,7 @@ mod tests {
         assert_eq!((url_scheme(&p), url_host(&p)), ("mytesta".to_string(), "mytesta.com".to_string()));
         p.name = "My Shop 2".into();
         assert_eq!((url_scheme(&p), url_host(&p)), ("myshop2".to_string(), "myshop2.com".to_string()));
-        p.settings.insert("routing.scheme".into(), "shop".into());
+        setting::routing::SCHEME.set(&mut p, "shop");
         assert_eq!(url_scheme(&p), "shop");
     }
 
@@ -846,7 +569,7 @@ mod tests {
         let mut p = crate::model::Project::blank("t");
         assert_eq!(transition(&p), "Default");
         for (old, new) in [("Right to Left", "Slide Left"), ("Bottom to Top", "Slide Up"), ("None", "Instant"), ("Scale", "Scale")] {
-            p.settings.insert("routing.transition".into(), old.into());
+            setting::routing::TRANSITION.set(&mut p, old);
             assert_eq!(transition(&p), new);
         }
     }
@@ -855,6 +578,15 @@ mod tests {
 #[cfg(test)]
 mod export_tests {
     use crate::model::*;
+    use crate::project_setting as setting;
+
+    pub fn settings_sample() -> Vec<(setting::Key, &'static str)> {
+        vec![(setting::app::DESCRIPTION, "A test app: \"quoted\""), (setting::app::DISPLAY_NAME, "My Testa"), (setting::app::PLATFORM_NAMES.key().clone(), "true"),
+            (setting::app::ANDROID_PACKAGE, "com.mycompany.mytesta.android"), (setting::app::ANDROID_NAME, "Testa Droid"), (setting::app::IOS_BUNDLE, "com.mycompany.mytesta.ios"),
+            (setting::app::IOS_NAME, "Testa iOS"), (setting::routing::OVERRIDE_TRANSITION.key().clone(), "true"), (setting::routing::TRANSITION, "Slide Left"), (setting::routing::TRANSITION_MS.key().clone(), "250"),
+            (setting::routing::OBSERVERS.key().clone(), "true"), (setting::routing::SUBROUTES_ROOT.key().clone(), "true"), (setting::routing::DISABLE_DEEPLINKING.key().clone(), "true"), (setting::routing::SCHEME, "testa"),
+            (setting::routing::HOST, "testa.example.com"), (setting::display::MIN_TEXT_SCALE, "0.8"), (setting::display::MAX_TEXT_SCALE_FACTOR, "1.5"), (setting::app::TEXT_SELECTION.key().clone(), "true")]
+    }
 
     /// A blank « mytesta » with every App Details setting changed, as the parity states set them.
     pub fn sample() -> Project {
@@ -867,12 +599,8 @@ mod export_tests {
         observer.category = "Actions".into();
         observer.source = "import 'package:flutter/material.dart';\n\nNavigatorObserver myObserver() => NavigatorObserver();\n\nFuture<dynamic> myObserverAction(BuildContext context) async {\n  return null;\n}\n".into();
         p.custom_code.push(observer);
-        for (k, v) in [("app.description", "A test app: \"quoted\""), ("app.display_name", "My Testa"), ("app.platform_names", "true"),
-            ("app.android_package", "com.mycompany.mytesta.android"), ("app.android_name", "Testa Droid"), ("app.ios_bundle", "com.mycompany.mytesta.ios"),
-            ("app.ios_name", "Testa iOS"), ("routing.override_transition", "true"), ("routing.transition", "Slide Left"), ("routing.transition_ms", "250"),
-            ("routing.observers", "true"), ("routing.subroutes_root", "true"), ("routing.disable_deeplinking", "true"), ("routing.scheme", "testa"),
-            ("routing.host", "testa.example.com"), ("display.min_text_scale", "0.8"), ("display.max_text_scale_factor", "1.5"), ("app.text_selection", "true")] {
-            p.settings.insert(k.into(), v.into());
+        for (k, v) in settings_sample() {
+            k.set(&mut p, v);
         }
         p
     }
@@ -938,25 +666,25 @@ mod export_tests {
         let main = |p: &Project| crate::codegen::all_files(p).into_iter().find(|f| f.path == "lib/main.dart").unwrap().text;
         let utils = |p: &Project| crate::codegen::all_files(p).into_iter().find(|f| f.path.ends_with("action_utils.dart")).unwrap().text;
         assert!(!main(&p).contains("initializeTextScaleFactor"));
-        p.settings.insert("display.persist_text_scale".into(), "true".into());
+        setting::display::PERSIST_TEXT_SCALE.set(&mut p, true);
         assert!(main(&p).contains("  await initializeTextScaleFactor();\n"), "{}", main(&p));
         let u = utils(&p);
         assert!(u.contains("prefs.getDouble(_textScaleFactorKey)") && u.contains("prefs.setDouble(_textScaleFactorKey, factor)"), "{u}");
-        p.settings.insert("display.min_text_scale".into(), "0.8".into());
+        setting::display::MIN_TEXT_SCALE.set(&mut p, "0.8");
         assert!(main(&p).contains("TextScaler.linear(factor)).clamp(minScaleFactor: 0.8)"), "{}", main(&p));
     }
 
     #[test]
     fn instant_default_and_clamps() {
         let mut p = crate::model::project_from_template("Blank", "t");
-        p.settings.insert("routing.override_transition".into(), "true".into());
+        setting::routing::OVERRIDE_TRANSITION.set(&mut p, true);
         assert_eq!(super::default_transition_dart(&p), None, "Default keeps the platform's");
-        p.settings.insert("routing.transition".into(), "Instant".into());
+        setting::routing::TRANSITION.set(&mut p, "Instant");
         assert_eq!(super::default_transition_dart(&p).unwrap(), "const TransitionInfo(hasTransition: true, duration: Duration.zero)");
-        p.settings.insert("display.min_text_scale".into(), "5.0".into());
-        p.settings.insert("display.max_text_scale_factor".into(), "0.5".into());
+        setting::display::MIN_TEXT_SCALE.set(&mut p, "5.0");
+        setting::display::MAX_TEXT_SCALE_FACTOR.set(&mut p, "0.5");
         assert_eq!(super::text_scale_clamp(&p).unwrap(), ".clamp(minScaleFactor: 5.0, maxScaleFactor: 5.0)");
-        p.settings.remove("display.max_text_scale_factor");
+        setting::display::MAX_TEXT_SCALE_FACTOR.clear(&mut p);
         assert_eq!(super::text_scale_clamp(&p).unwrap(), ".clamp(minScaleFactor: 5.0)");
     }
 
@@ -967,7 +695,7 @@ mod export_tests {
         p.pages[0].root.children.push(Node::new(Kind::Image).with(|n| *n.image_path_mut() = "/tmp/used.png".into()));
         assert!(crate::media::export_sources(&p).contains("/tmp/used.png"));
         assert!(!crate::media::export_sources(&p).contains("/tmp/unused.png"));
-        p.settings.insert("download.unused_assets".into(), "true".into());
+        setting::download::UNUSED_ASSETS.set(&mut p, true);
         assert!(crate::media::export_sources(&p).contains("/tmp/unused.png"));
         assert_eq!(crate::media::sources(&p).len(), 2, "the pickers still list every asset");
     }
@@ -996,10 +724,8 @@ mod ui_tests {
     fn every_app_details_setting_survives_saving() {
         let p = super::export_tests::sample();
         let back = crate::model::project_from_json(&crate::model::project_to_json(&p)).unwrap();
-        for k in ["app.description", "app.platform_names", "app.android_package", "app.android_name", "app.ios_bundle", "app.ios_name", "routing.override_transition",
-            "routing.transition", "routing.transition_ms", "routing.observers", "routing.subroutes_root", "routing.disable_deeplinking", "routing.scheme", "routing.host",
-            "display.min_text_scale", "display.max_text_scale_factor", "app.text_selection"] {
-            assert_eq!(back.settings.get(k), p.settings.get(k), "{k}");
+        for (k, _) in super::export_tests::settings_sample().into_iter().filter(|(k, _)| k.name() != crate::project_setting::app::DISPLAY_NAME.name()) {
+            assert_eq!(k.raw(&back), k.raw(&p), "{}", k.name());
         }
     }
 
@@ -1015,7 +741,7 @@ mod ui_tests {
     fn the_url_scheme_says_what_it_takes() {
         let t = texts(serde_json::json!({"capture": "scheme", "steps": [{"scroll": -2000}, {"click": "x<640,y>400:mytesta", "dx": 120}, {"key": "End"}, {"key": "Backspace", "times": 7}, {"type": "My Scheme!"}]}));
         assert!(t.contains(super::SCHEME_ERROR), "{t}");
-        let t = texts(serde_json::json!({"capture": "observers", "settings": {"routing.observers": "true"}, "steps": [{"scroll": -400}]}));
+        let t = texts(serde_json::json!({"capture": "observers", "settings": {(crate::project_setting::routing::OBSERVERS.name()): "true"}, "steps": [{"scroll": -400}]}));
         assert!(t.contains("\tCustom Navigator Observers") && t.contains("\tRescan"), "{t}");
     }
 }

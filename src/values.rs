@@ -41,13 +41,9 @@ pub fn page(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
         let interact = ui.spacing().interact_size.y;
         ui.spacing_mut().interact_size.y = 20.0;
         ui.horizontal(|ui| {
-            let mut secure =
-                crate::settings::get(&editor.project, "state.secure_persisted", "false") == "true";
+            let mut secure = crate::project_setting::state::SECURE_PERSISTED.on(&editor.project);
             if crate::right::toggle(ui, &mut secure).changed() {
-                editor.project
-                    .scope()
-                    .settings
-                    .insert("state.secure_persisted".into(), secure.to_string());
+                crate::project_setting::state::SECURE_PERSISTED.set(editor.project.scope(), secure);
             }
             ui.label("Secure persisted fields");
             // ⚠ with the original's text (panels/08-appvalues/hover-warn).
@@ -512,9 +508,7 @@ mod tests {
         assert!(crate::codegen::app_state_file(&project)
             .text
             .contains("double _precise = 1.23456789"));
-        project
-            .settings
-            .insert("state.secure_persisted".into(), "true".into());
+        crate::project_setting::state::SECURE_PERSISTED.set(&mut project, true);
         let secure = crate::codegen::app_state_file(&project).text;
         assert!(secure.contains("FlutterSecureStorage"));
         assert!(secure.contains("_persistSecure('counts', jsonEncode("));

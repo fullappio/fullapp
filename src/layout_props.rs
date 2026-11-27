@@ -11,25 +11,25 @@
 use crate::bindings::{Bindings, Choice};
 use crate::column_props::{bound_chip, icon_bar, label_at, label_line, search_dropdown, switch, tip};
 use crate::model::{ColorRef, Theme, VarType, WidgetProps};
-use crate::setup_kit::{bold, icon, lucide, regular};
+use crate::control::{bold, icon, lucide, regular};
 use crate::widgets::panel::PanelCtx;
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
-pub const TEXT: Color32 = crate::app_details::TEXT;
-pub const MUTED: Color32 = crate::app_details::MUTED;
+pub const TEXT: Color32 = crate::control::TEXT;
+pub const MUTED: Color32 = crate::control::MUTED;
 /// A field's edge, a bar's well and its chosen segment (the panel's own fill).
 const EDGE: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
 const WELL: Color32 = Color32::from_rgb(0x23, 0x27, 0x2E);
 /// The darker well of Border Radius' lock and of Border Sides (02-container/03, 06-card/03: #1B1E22).
 const LOCK_WELL: Color32 = Color32::from_rgb(0x1B, 0x1E, 0x22);
-const CHOSEN: Color32 = crate::app_details::PANEL;
+const CHOSEN: Color32 = crate::control::PANEL;
 const DARK: Color32 = crate::text_panel::DARK;
 const VARIABLE: Color32 = Color32::from_rgb(0xF0, 0x9A, 0x6A);
 pub const COLUMN: f32 = 132.0;
 pub const GAP: f32 = 12.0;
 pub const FIELD: f32 = 32.0;
 /// The lucide infinity glyph of the size fields.
-const INFINITY: char = crate::general_controls::INFINITY;
+const INFINITY: char = crate::control::icon::INFINITY;
 
 /// The kit's drawing context: the content's left and width, the widget's id (its variables' buttons).
 #[derive(Clone, Copy)]
@@ -825,7 +825,7 @@ fn container_safe_area(ui: &mut Ui, at: At, y: f32, p: &mut WidgetProps) {
             let cell = Rect::from_min_size(pos2(at.x + 69.0 * i as f32, y + 50.0), vec2(66.0, 20.0));
             let resp = ui.interact(cell, at.id(("safe-edge", i)), Sense::click());
             let bx = Rect::from_min_size(pos2(cell.left(), cell.center().y - 7.0), vec2(14.0, 14.0));
-            ui.painter().rect(bx, 3, if edges[i] { crate::setup_kit::ACCENT } else { Color32::TRANSPARENT }, Stroke::new(1.0, EDGE), StrokeKind::Inside);
+            ui.painter().rect(bx, 3, if edges[i] { crate::control::ACCENT } else { Color32::TRANSPARENT }, Stroke::new(1.0, EDGE), StrokeKind::Inside);
             if edges[i] { ui.painter().text(bx.center(), Align2::CENTER_CENTER, icon::CHECK.to_string(), lucide(10.0), Color32::WHITE); }
             ui.painter().text(pos2(bx.right() + 6.0, cell.center().y), Align2::LEFT_CENTER, name, regular(13.0), MUTED);
             if resp.clicked() { edges[i] = !edges[i]; }
@@ -1293,7 +1293,7 @@ fn label_style_rows(ui: &mut Ui, at: At, b: f32, id: u64, p: &mut WidgetProps, t
     label_at(ui, x, b + 349.0, "Text Align", MUTED);
     crate::text_panel::text_align(ui, Rect::from_min_size(pos2(x, b + 368.0), vec2(COLUMN, FIELD)), id, p);
     // Shadows: a card each, then « + Add Shadow ».
-    ui.painter().text(pos2(x, b + 418.0 - 2.0), Align2::LEFT_TOP, "Shadows", crate::setup_kit::semibold(13.0), TEXT);
+    ui.painter().text(pos2(x, b + 418.0 - 2.0), Align2::LEFT_TOP, "Shadows", crate::control::semibold(13.0), TEXT);
     let shadows = p.button().text_shadows.len() as f32;
     let card_h = crate::text_panel::shadow_card_height() + 9.0;
     let mut remove = None;

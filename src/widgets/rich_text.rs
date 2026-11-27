@@ -212,7 +212,7 @@ pub fn spans_editor(editor: &mut crate::editor::Editor, ui: &mut Ui) {
                 if text != *span.props.text() { *span.props.text_mut() = text.replace(['\n', '\r'], ""); }
                 let clear = egui::Rect::from_center_size(egui::pos2(field.right() - 17.0, field.center().y), vec2(20.0, 20.0));
                 let cr = ui.interact(clear, egui::Id::new(("rich-span-clear", *span_id)), egui::Sense::click());
-                ui.painter().text(clear.center(), egui::Align2::CENTER_CENTER, crate::setup_kit::icon::X.to_string(), crate::setup_kit::lucide(14.0), if cr.hovered() { TEXT_COLOR } else { MUTED });
+                ui.painter().text(clear.center(), egui::Align2::CENTER_CENTER, crate::control::icon::X.to_string(), crate::control::lucide(14.0), if cr.hovered() { TEXT_COLOR } else { MUTED });
                 if cr.clicked() { span.props.text_mut().clear(); }
             }
             // The handle (six dots), the « A » and the trash on the field's first line.
@@ -233,13 +233,13 @@ pub fn spans_editor(editor: &mut crate::editor::Editor, ui: &mut Ui) {
             if ar.clicked() { select = Some(*span_id); }
             let t = egui::Rect::from_center_size(egui::pos2(x + 268.0, row_y), vec2(22.0, 22.0));
             let trash = ui.interact(t, egui::Id::new(("rich-span-delete", *span_id)), egui::Sense::click());
-            ui.painter().text(t.center(), egui::Align2::CENTER_CENTER, LUCIDE_TRASH.to_string(), crate::setup_kit::lucide(16.0), TRASH_RED);
+            ui.painter().text(t.center(), egui::Align2::CENTER_CENTER, LUCIDE_TRASH.to_string(), crate::control::lucide(16.0), TRASH_RED);
             if trash.clicked() { delete = Some(*span_id); }
             cap = field.bottom() + 9.0;
         }
         // « Add TextSpan » 22 under the last field, the rule 28 under its capitals.
         let add_cap = cap + 12.0;
-        let g = ui.painter().text(egui::pos2(fx, add_cap - 3.0), egui::Align2::LEFT_TOP, "Add TextSpan", crate::setup_kit::semibold(13.0), ADD_ORANGE);
+        let g = ui.painter().text(egui::pos2(fx, add_cap - 3.0), egui::Align2::LEFT_TOP, "Add TextSpan", crate::control::semibold(13.0), ADD_ORANGE);
         if ui.interact(g.expand(3.0), egui::Id::new(("rich-add-span", rich_id)), egui::Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() { add = true; }
         add_cap + 28.0 - top };
         ui.allocate_exact_size(vec2(w, height), egui::Sense::hover());
@@ -288,8 +288,8 @@ pub fn span_panel(editor: &mut crate::editor::Editor, ui: &mut Ui) {
     {
         let row = egui::Rect::from_min_size(egui::pos2(x, top + 9.0), vec2(w, 24.0));
         ui.allocate_exact_size(vec2(w, 41.0), egui::Sense::hover());
-        let arrow = ui.painter().text(egui::pos2(x + 9.0, row.center().y), egui::Align2::CENTER_CENTER, '\u{e048}'.to_string(), crate::setup_kit::lucide(16.0), TEXT_COLOR);
-        let label = ui.painter().text(egui::pos2(x + 24.0, row.center().y), egui::Align2::LEFT_CENTER, "Back to RichText", crate::setup_kit::semibold(13.0), TEXT_COLOR);
+        let arrow = ui.painter().text(egui::pos2(x + 9.0, row.center().y), egui::Align2::CENTER_CENTER, '\u{e048}'.to_string(), crate::control::lucide(16.0), TEXT_COLOR);
+        let label = ui.painter().text(egui::pos2(x + 24.0, row.center().y), egui::Align2::LEFT_CENTER, "Back to RichText", crate::control::semibold(13.0), TEXT_COLOR);
         if parent.is_some() && ui.interact(arrow.union(label).expand(4.0), egui::Id::new("rich-span-back"), egui::Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() { back = true; }
         crate::right::section_rule(ui);
     }

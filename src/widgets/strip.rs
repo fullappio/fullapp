@@ -12,13 +12,13 @@ use crate::column_props::{label_at, switch, tip};
 use crate::model::{ColorRef, SizeMode, Theme, VarType, WidgetProps};
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
-pub const TEXT: Color32 = crate::app_details::TEXT;
-pub const MUTED: Color32 = crate::app_details::MUTED;
+pub const TEXT: Color32 = crate::control::TEXT;
+pub const MUTED: Color32 = crate::control::MUTED;
 /// A field's edge.
 pub const EDGE: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
 /// The PX | % pair and the bars' well; the chosen cell the panel's own colour.
 const WELL: Color32 = Color32::from_rgb(0x23, 0x28, 0x2E);
-const CHOSEN: Color32 = crate::app_details::PANEL;
+const CHOSEN: Color32 = crate::control::PANEL;
 /// Half a row: 132 wide, the other half 12 after it.
 pub const HALF: f32 = 132.0;
 pub const GAP: f32 = 12.0;
@@ -313,7 +313,7 @@ pub fn color_field(ui: &mut Ui, rect: Rect, id: Id, c: &mut ColorRef, theme: &Th
     if label != shown { label = format!("{}...", label.trim_end()); }
     painter.text(pos2(rect.left() + 33.0, rect.center().y - 1.0), Align2::LEFT_CENTER, &label, font, if unset { MUTED } else { TEXT });
     let x = Rect::from_center_size(pos2(rect.right() - 16.0, rect.center().y), vec2(20.0, 20.0));
-    if has_x { painter.text(x.center(), Align2::CENTER_CENTER, crate::setup_kit::icon::X.to_string(), fullapp_kit::ui::lucide(14.0), MUTED); }
+    if has_x { painter.text(x.center(), Align2::CENTER_CENTER, crate::control::icon::X.to_string(), fullapp_kit::ui::lucide(14.0), MUTED); }
     let on_x = has_x && ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| x.contains(p));
     let popup = id.with("popup");
     let mut changed = false;
@@ -368,7 +368,7 @@ pub fn checkbox(ui: &mut Ui, id: Id, x: f32, cy: f32, text: &str, on: &mut bool)
     let label = ui.painter().text(pos2(b.right() + 8.0, cy), Align2::LEFT_CENTER, text, FontId::proportional(13.0), MUTED);
     let response = ui.interact(b.union(label).expand(2.0), id, Sense::click());
     if *on {
-        ui.painter().rect_filled(b, 4, crate::app_details::FOCUS);
+        ui.painter().rect_filled(b, 4, crate::control::ACCENT);
         let pts = [pos2(b.left() + 3.5, b.center().y), pos2(b.left() + 6.5, b.bottom() - 4.0), pos2(b.right() - 3.5, b.top() + 4.0)];
         ui.painter().line(pts.to_vec(), Stroke::new(1.6, Color32::WHITE));
     } else {
@@ -403,7 +403,7 @@ pub fn list(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], selected: usize) 
         let response = ui.interact(rect, id, Sense::click());
         painter.rect(rect, CornerRadius::same(8), BOX_FILL, Stroke::new(1.0, EDGE), StrokeKind::Inside);
         painter.text(pos2(rect.left() + 11.0, mid), Align2::LEFT_CENTER, current, FontId::proportional(13.0), TEXT);
-        painter.text(pos2(rect.right() - 14.5, rect.center().y), Align2::CENTER_CENTER, crate::setup_kit::icon::CHEVRON_DOWN.to_string(), fullapp_kit::ui::lucide(14.0), MUTED);
+        painter.text(pos2(rect.right() - 14.5, rect.center().y), Align2::CENTER_CENTER, crate::control::icon::CHEVRON_DOWN.to_string(), fullapp_kit::ui::lucide(14.0), MUTED);
         response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, current));
         if !response.clicked() { return None; }
         ui.data_mut(|d| { d.insert_temp(open_id, true); d.insert_temp(text_id, current.to_string()); d.insert_temp(id.with("focus"), true); });
@@ -420,7 +420,7 @@ pub fn list(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], selected: usize) 
     }
     let clear = Rect::from_center_size(pos2(rect.right() - 15.0, rect.center().y), vec2(20.0, 20.0));
     let clear_response = ui.interact(clear, id.with("clear"), Sense::click());
-    painter.text(clear.center(), Align2::CENTER_CENTER, crate::setup_kit::icon::X.to_string(), fullapp_kit::ui::lucide(14.0), if clear_response.hovered() { TEXT } else { MUTED });
+    painter.text(clear.center(), Align2::CENTER_CENTER, crate::control::icon::X.to_string(), fullapp_kit::ui::lucide(14.0), if clear_response.hovered() { TEXT } else { MUTED });
     if clear_response.clicked() { text.clear(); ui.memory_mut(|m| m.request_focus(id.with("edit"))); }
     let query = text.trim().to_lowercase();
     let shown: Vec<usize> = (0..options.len()).filter(|i| text == current || query.is_empty() || options[*i].to_lowercase().contains(&query)).collect();
@@ -430,7 +430,7 @@ pub fn list(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], selected: usize) 
     let area = egui::Area::new(id.with("list")).order(egui::Order::Foreground).fixed_pos(area_rect.min).show(ui.ctx(), |ui| {
         let p = ui.painter();
         p.add(egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: Color32::from_black_alpha(80) }.as_shape(area_rect, 8));
-        p.rect(area_rect, CornerRadius::same(8), crate::app_details::PANEL, Stroke::new(1.0, Color32::from_rgb(0x23, 0x28, 0x2D)), StrokeKind::Inside);
+        p.rect(area_rect, CornerRadius::same(8), crate::control::PANEL, Stroke::new(1.0, Color32::from_rgb(0x23, 0x28, 0x2D)), StrokeKind::Inside);
         let (inner, _) = ui.allocate_exact_size(area_rect.size(), Sense::hover());
         let rows = Rect::from_min_size(inner.min + vec2(4.0, 5.0), vec2(inner.width() - 8.0, visible * 30.0));
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rows));
@@ -438,10 +438,10 @@ pub fn list(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], selected: usize) 
             ui.spacing_mut().item_spacing.y = 0.0;
             for &i in &shown {
                 let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
-                if response.hovered() { ui.painter().rect_filled(row, CornerRadius::same(6), crate::app_details::MENU_HIGHLIGHT); }
+                if response.hovered() { ui.painter().rect_filled(row, CornerRadius::same(6), crate::control::MENU_HIGHLIGHT); }
                 ui.painter().text(pos2(row.left() + 13.0, row.center().y), Align2::LEFT_CENTER, options[i], FontId::proportional(13.0), TEXT);
                 if i == selected {
-                    ui.painter().text(pos2(row.right() - 18.0, row.center().y), Align2::CENTER_CENTER, crate::setup_kit::icon::CHECK.to_string(), fullapp_kit::ui::lucide(14.0), TEXT);
+                    ui.painter().text(pos2(row.right() - 18.0, row.center().y), Align2::CENTER_CENTER, crate::control::icon::CHECK.to_string(), fullapp_kit::ui::lucide(14.0), TEXT);
                 }
                 response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, i == selected, options[i]));
                 if response.clicked() { picked = Some(i); }

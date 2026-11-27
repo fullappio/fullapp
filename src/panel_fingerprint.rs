@@ -70,7 +70,7 @@ mod tests {
         }
         // A Google Maps API key, so that a Place Picker has no warning (its rule) in the status bar under the panel.
         if node.kind == Kind::PlacePicker {
-            project.settings.insert("maps.web".into(), "key".into());
+            crate::project_setting::maps::WEB.set(&mut project, "key");
         }
         // The variables a Google Map's marker sources offer (LatLng ones, lists for Multiple), and its Marker Image, an
         // asset of the project.

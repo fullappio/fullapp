@@ -254,12 +254,12 @@ mod tests {
         let text = files.iter().find(|(p, _)| *p == page_path).unwrap().1.clone();
         apply(&mut project, &page_path, &format!("{text}route: /edited\n")).unwrap();
         assert_eq!(project.pages[0].route, "/edited");
-        project.settings.insert("navbar.background".into(), "Primary".into());
+        crate::project_setting::navbar::BACKGROUND.set(&mut project, "Primary");
         let files = crate::project_yaml::files(&project);
         let bar = files.iter().find(|(p, _)| p == "nav-bar.yaml").unwrap().1.clone();
         assert!(bar.contains("navbar.background: Primary"), "{bar}");
         apply(&mut project, "nav-bar.yaml", &bar.replace("navbar.background: Primary", "navbar.background: Secondary")).unwrap();
-        assert_eq!(project.settings.get("navbar.background").map(String::as_str), Some("Secondary"));
+        assert_eq!(crate::project_setting::navbar::BACKGROUND.raw(&project).map(String::as_str), Some("Secondary"));
         let mut button = crate::model::Node::new(crate::model::Kind::Button);
         button.flows.push(crate::model::ActionFlow { trigger: crate::model::Trigger::OnTap, actions: vec![crate::model::Action::ShowSnackBar { message: "Saved".into(), millis: 4000 }] });
         let id = button.id;

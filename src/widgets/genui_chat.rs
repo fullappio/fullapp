@@ -261,7 +261,7 @@ fn app_events(ui: &mut Ui, ctx: &mut PanelCtx) {
 
 /// A note of the original's (64-genui-chat/03…05): grey #6A6A6A, 11.5, 14 a line.
 fn note(ui: &mut Ui, lay: &mut super::fine::Lay, text: &str) {
-    let bottom = crate::setup_kit::paragraph(ui, lay.x, lay.y, lay.w, text, 11.5, egui::Color32::from_rgb(0x6A, 0x6A, 0x6A), 14.0);
+    let bottom = crate::control::text_block(ui, lay.x, lay.y, lay.w, text, 11.5, egui::Color32::from_rgb(0x6A, 0x6A, 0x6A), 14.0);
     let h = bottom - lay.y;
     lay.next(h);
 }
@@ -394,7 +394,7 @@ fn starter_prompts(ui: &mut Ui, ctx: &mut PanelCtx) {
             let r = Rect::from_min_size(pos2(lay.x, lay.y), vec2(lay.w - 30.0, FIELD));
             if let Some(t) = fine::text_field(ui, r, Id::new(("genui-prompt-line", ctx.id, i)), prompt, "Prompt") { list[i] = t.replace('\n', " "); }
             let x = Rect::from_center_size(pos2(lay.x + lay.w - 12.0, r.center().y), vec2(22.0, 22.0));
-            ui.painter().text(x.center(), Align2::CENTER_CENTER, crate::setup_kit::icon::X.to_string(), crate::setup_kit::lucide(14.0), fine::MUTED);
+            ui.painter().text(x.center(), Align2::CENTER_CENTER, crate::control::icon::X.to_string(), crate::control::lucide(14.0), fine::MUTED);
             if ui.interact(x, Id::new(("genui-prompt-x", ctx.id, i)), Sense::click()).clicked() { remove = Some(i); }
             lay.y += FIELD + 8.0;
         }
@@ -402,7 +402,7 @@ fn starter_prompts(ui: &mut Ui, ctx: &mut PanelCtx) {
         let add = Rect::from_min_size(pos2(lay.x, lay.y + 2.0), vec2(96.0, 28.0));
         let resp = ui.interact(add, Id::new(("genui-add-prompt", ctx.id)), Sense::click());
         if resp.hovered() { ui.painter().rect_filled(add, 6, egui::Color32::from_rgb(0x24, 0x28, 0x2D)); }
-        ui.painter().text(pos2(add.left() + 8.0, add.center().y), Align2::LEFT_CENTER, "Add Prompt", crate::setup_kit::semibold(14.0), fine::ORANGE);
+        ui.painter().text(pos2(add.left() + 8.0, add.center().y), Align2::LEFT_CENTER, "Add Prompt", crate::control::semibold(14.0), fine::ORANGE);
         if resp.clicked() { list.push(String::new()); }
         lay.y = add.bottom() + fine::AFTER - 1.0;
         lay.first = false;
@@ -446,7 +446,7 @@ fn avatars(ui: &mut Ui, ctx: &mut PanelCtx) {
         for (title, kind_key, path_key) in [("User Avatar", "user_avatar_type", "user_avatar"), ("AI Avatar", "ai_avatar_type", "ai_avatar")] {
             // The title 49 under the field above, regular, Image Type 31 under it (64-genui-chat/11).
             lay.space(17.0);
-            ui.painter().text(pos2(lay.x, lay.y), Align2::LEFT_TOP, title, crate::setup_kit::regular(13.0), fine::MUTED);
+            ui.painter().text(pos2(lay.x, lay.y), Align2::LEFT_TOP, title, crate::control::regular(13.0), fine::MUTED);
             lay.y += 31.0;
             let r = row(kind_key);
             let current = ws::text(ctx.props, K, kind_key);

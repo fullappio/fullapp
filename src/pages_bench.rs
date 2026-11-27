@@ -370,7 +370,7 @@ pub(crate) mod tests {
         }
         // The SQLite database the export copies (codegen::export_report).
         if crate::inspector_export::uses_sqlite(project) {
-            match std::fs::read(crate::media::local_path(&crate::settings::get(project, "sqlite.database", ""))) {
+            match std::fs::read(crate::media::local_path(&crate::project_setting::sqlite::DATABASE.get(project))) {
                 Ok(bytes) => files.push(("assets/database.db".into(), bytes)),
                 Err(_) => missing.push("assets/database.db".into()),
             }

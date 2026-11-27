@@ -122,7 +122,7 @@ pub(crate) fn standard_theme_by_name(project: &Project) -> String {
 /// Theme › Scrollbar as ScrollbarThemeData (None when nothing is set); a theme colour is written in
 /// the mode's own value.
 pub(super) fn scrollbar_theme(project: &Project, dark: bool) -> Option<String> {
-    let get = |k: &str| crate::settings::get(project, &format!("theme.scrollbar.{k}"), "");
+    let get = |k: &str| crate::project_setting::theme::scrollbar(k).get(project);
     let keys = ["thumb", "thickness", "radius", "min_thumb", "main_margin", "cross_margin", "always", "interactive"];
     if keys.iter().all(|k| get(k).is_empty() || get(k) == "false") { return None; }
     let mut parts = Vec::new();

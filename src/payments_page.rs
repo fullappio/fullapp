@@ -9,8 +9,8 @@
 //! it. The settings, the Issues messages and the export are in `crate::payments`.
 use crate::model::Project;
 use crate::payments::{self as pay, Provider};
-use crate::settings::get;
-use crate::setup_kit::{self as k, icon};
+use crate::project_setting::{braintree, razorpay, revenuecat, stripe, Flag, Key};
+use crate::control::{self as k, icon};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
 const ROCKET: char = '\u{e286}';
@@ -55,9 +55,9 @@ struct View {
 #[derive(Clone, Copy, PartialEq)]
 enum Kind { Copy, Clear, Secret }
 
-struct FieldSpec { key: String, label: &'static str, kind: Kind, required: bool, tip: Option<&'static str> }
+struct FieldSpec { key: Key, label: &'static str, kind: Kind, required: bool, tip: Option<&'static str> }
 
-fn spec(key: impl Into<String>, label: &'static str, kind: Kind) -> FieldSpec { FieldSpec { key: key.into(), label, kind, required: false, tip: None } }
+fn spec(key: Key, label: &'static str, kind: Kind) -> FieldSpec { FieldSpec { key, label, kind, required: false, tip: None } }
 
 fn docs(provider: Provider) -> (&'static str, &'static str, &'static str) {
     match provider {
@@ -69,8 +69,8 @@ fn docs(provider: Provider) -> (&'static str, &'static str, &'static str) {
 }
 
 /// The page of a payment service; false for another page.
-pub fn page(app: &mut crate::app::FlowApp, ui: &mut Ui, name: &str) -> bool {
-    let Some(provider) = Provider::of(name) else { return false };
+pub fn page(app: &mut crate::app::FlowApp, ui: &mut Ui, provider: Provider) {
+    let name = provider.name();
     let ctx = ui.ctx().clone();
     let view_key = format!("payments-view-{}", provider.prefix());
     let mut v: View = k::get(&ctx, &view_key);
@@ -78,13 +78,12 @@ pub fn page(app: &mut crate::app::FlowApp, ui: &mut Ui, name: &str) -> bool {
     let mut chips: Vec<(char, &str, &str)> = vec![];
     if !tutorial.is_empty() { chips.push((icon::PLAY, "Tutorial", tutorial)); }
     chips.push((icon::BOOK_OPEN, "Docs", docs_url));
-    if provider == Provider::Stripe { crate::integration_pages::migrate_stripe_keys(app.project.scope()); }
-    k::page(ui, &format!("payments-{}", provider.prefix()), name, subtitle, &chips, |ui, card, x| {
+    if provider == Provider::Stripe { crate::payments::migrate_stripe_keys(app.project.scope()); }
+    k::titled_page(ui, &format!("payments-{}", provider.prefix()), name, subtitle, &chips, |ui, card, x| {
         content(app.project.scope(), ui, &mut v, provider, card, x);
     });
     k::toasts(&ctx);
     k::set(&ctx, &view_key, v);
-    true
 }
 
 fn content(p: &mut Project, ui: &mut Ui, v: &mut View, provider: Provider, _card: Rect, x: f32) {
@@ -98,44 +97,49 @@ fn content(p: &mut Project, ui: &mut Ui, v: &mut View, provider: Provider, _card
     };
     let mut on = pay::enabled(p, provider);
     // Off keeps every value (the original wiped them, and Production mode, without a word).
-    if k::switch_row_gap(ui, x, cy, &mut on, label, k::CONTROL, k::MUTED, 42.0) { pay::set(p, &format!("{}.enabled", provider.prefix()), on.to_string()); }
+    if k::switch_row_gap(ui, x, cy, &mut on, label, k::BODY, k::MUTED, 42.0) { provider.enabled_key().set(p, on); }
     let mut bottom = cy + 9.0;
     if on {
         cy += 31.0;
         if provider == Provider::RevenueCat {
-            switch_info(p, ui, x, cy, "revenuecat.debug", false, "Enable debug logging", "Detailed RevenueCat logs. Turn off for production.");
+            switch_info(p, ui, x, cy, &revenuecat::DEBUG, "Enable debug logging", "Detailed RevenueCat logs. Turn off for production.");
             cy += 31.0;
-            switch_info(p, ui, x, cy, "revenuecat.load_on_launch", true, "Load data after app launch", "Loads plans, purchases and offerings just after launch for a faster start. Turn off to have them ready on the first screen.");
+            switch_info(p, ui, x, cy, &revenuecat::LOAD_ON_LAUNCH, "Load data after app launch", "Loads plans, purchases and offerings just after launch for a faster start. Turn off to have them ready on the first screen.");
         } else {
             let mut prod = pay::production(p, provider);
             let tip = if provider == Provider::Braintree { "Off uses your Sandbox credentials." } else { "Stay in test mode until you are ready to accept live payments." };
-            let r = switch_row(ui, x, cy, &mut prod, "Production mode");
+            let r = k::switch_toggle(ui, x, cy, &mut prod, "Production mode");
             if r.0 { pay::set_production(p, provider, prod); }
             k::info(ui, pos2(r.1.right() + 15.0, cy), ("payments-prod-info", provider.prefix()), tip);
         }
         let mut y = cy + if provider == Provider::Razorpay { 25.0 } else { 33.0 };
         match provider {
             Provider::Stripe => {
-                for (mode, title, help) in [("test", "Test credentials", "Used while production mode is off."), ("production", "Production credentials", "Used while production mode is on.")] {
+                for (publishable, secret, title, help) in [(stripe::TEST_PUBLISHABLE, stripe::TEST_SECRET, "Test credentials", "Used while production mode is off."), (stripe::PRODUCTION_PUBLISHABLE, stripe::PRODUCTION_SECRET, "Production credentials", "Used while production mode is on.")] {
                     y = card(p, ui, v, x, y, title, Some(help), |p, ui, v, top| {
-                        fields_row(p, ui, v, x, top, &[spec(format!("stripe.{mode}.publishable"), "Publishable key", Kind::Copy), spec(format!("stripe.{mode}.secret"), "Secret key", Kind::Secret)])
+                        fields_row(p, ui, v, x, top, &[spec(publishable, "Publishable key", Kind::Copy), spec(secret, "Secret key", Kind::Secret)])
                     }) + 17.0;
                 }
                 y = card(p, ui, v, x, y, "Merchant", Some("How you appear to users at checkout."), |p, ui, v, top| {
-                    let name = FieldSpec { required: true, tip: Some("The name users see for payments."), ..spec("stripe.merchant", "Merchant display name", Kind::Clear) };
-                    let country = FieldSpec { required: true, tip: Some("The ISO code of the country you are based in."), ..spec("stripe.country", "Merchant country code", Kind::Clear) };
+                    let name = FieldSpec { required: true, tip: Some("The name users see for payments."), ..spec(stripe::MERCHANT, "Merchant display name", Kind::Clear) };
+                    let country = FieldSpec { required: true, tip: Some("The ISO code of the country you are based in."), ..spec(stripe::COUNTRY, "Merchant country code", Kind::Clear) };
                     let next = fields_row(p, ui, v, x, top, &[name, country]);
-                    fields_row(p, ui, v, x, next_label(next), &[spec("stripe.apple_merchant_id", "Apple merchant ID", Kind::Clear)])
+                    fields_row(p, ui, v, x, next_label(next), &[spec(stripe::APPLE_MERCHANT_ID, "Apple merchant ID", Kind::Clear)])
                 }) + 17.0;
                 y = deployment(p, ui, v, x, y, provider, "Redeploy after changing your keys.") + 17.0;
             }
             Provider::Braintree => {
-                for (mode, title, help) in [("sandbox", "Sandbox credentials", "Used when production mode is off."), ("production", "Production credentials", "Used when production mode is on.")] {
+                for (production, title, help) in [(false, "Sandbox credentials", "Used when production mode is off."), (true, "Production credentials", "Used when production mode is on.")] {
+                    let [merchant, tokenization, public_key, private_key, apple_merchant, google_merchant] = if production {
+                        [braintree::PRODUCTION_MERCHANT, braintree::PRODUCTION_TOKENIZATION, braintree::PRODUCTION_PUBLIC_KEY, braintree::PRODUCTION_PRIVATE_KEY, braintree::PRODUCTION_APPLE_MERCHANT_ID, braintree::PRODUCTION_GOOGLE_MERCHANT_ID]
+                    } else {
+                        [braintree::SANDBOX_MERCHANT, braintree::SANDBOX_TOKENIZATION, braintree::SANDBOX_PUBLIC_KEY, braintree::SANDBOX_PRIVATE_KEY, braintree::SANDBOX_APPLE_MERCHANT_ID, braintree::SANDBOX_GOOGLE_MERCHANT_ID]
+                    };
                     y = card(p, ui, v, x, y, title, Some(help), |p, ui, v, top| {
-                        let r1 = fields_row(p, ui, v, x, top, &[spec(format!("braintree.{mode}.merchant"), "Merchant ID", Kind::Clear), spec(format!("braintree.{mode}.tokenization"), "Tokenization key", Kind::Copy)]);
-                        let r2 = fields_row(p, ui, v, x, next_label(r1), &[spec(format!("braintree.{mode}.public_key"), "Public key", Kind::Copy), spec(format!("braintree.{mode}.private_key"), "Private key", Kind::Secret)]);
-                        let apple = FieldSpec { tip: Some("Optional. Only needed for Apple Pay."), ..spec(format!("braintree.{mode}.apple_merchant_id"), "Apple merchant ID", Kind::Clear) };
-                        let google = FieldSpec { tip: Some("Optional. Only needed for Google Pay."), ..spec(format!("braintree.{mode}.google_merchant_id"), "Google merchant ID", Kind::Clear) };
+                        let r1 = fields_row(p, ui, v, x, top, &[spec(merchant, "Merchant ID", Kind::Clear), spec(tokenization, "Tokenization key", Kind::Copy)]);
+                        let r2 = fields_row(p, ui, v, x, next_label(r1), &[spec(public_key, "Public key", Kind::Copy), spec(private_key, "Private key", Kind::Secret)]);
+                        let apple = FieldSpec { tip: Some("Optional. Only needed for Apple Pay."), ..spec(apple_merchant, "Apple merchant ID", Kind::Clear) };
+                        let google = FieldSpec { tip: Some("Optional. Only needed for Google Pay."), ..spec(google_merchant, "Google merchant ID", Kind::Clear) };
                         fields_row(p, ui, v, x, next_label(r2), &[apple, google])
                     }) + 17.0;
                 }
@@ -143,22 +147,22 @@ fn content(p: &mut Project, ui: &mut Ui, v: &mut View, provider: Provider, _card
             }
             Provider::RevenueCat => {
                 y = card(p, ui, v, x, y, "RevenueCat keys", Some("Public SDK keys and the web paywall link from your RevenueCat project."), |p, ui, v, top| {
-                    let r1 = fields_row(p, ui, v, x, top, &[spec("revenuecat.apple", "App Store key", Kind::Copy), spec("revenuecat.google", "Play Store key", Kind::Copy)]);
-                    let paywall = FieldSpec { tip: Some("Opened by Open Web Paywall, and Show Paywall on web. Paste the link or its id; the user's id is added for you."), ..spec("revenuecat.web_paywall", "Web paywall link", Kind::Copy) };
-                    fields_row(p, ui, v, x, next_label(r1), &[spec("revenuecat.web_billing", "Web Billing key", Kind::Copy), paywall])
+                    let r1 = fields_row(p, ui, v, x, top, &[spec(revenuecat::APPLE, "App Store key", Kind::Copy), spec(revenuecat::GOOGLE, "Play Store key", Kind::Copy)]);
+                    let paywall = FieldSpec { tip: Some("Opened by Open Web Paywall, and Show Paywall on web. Paste the link or its id; the user's id is added for you."), ..spec(revenuecat::WEB_PAYWALL, "Web paywall link", Kind::Copy) };
+                    fields_row(p, ui, v, x, next_label(r1), &[spec(revenuecat::WEB_BILLING, "Web Billing key", Kind::Copy), paywall])
                 }) + 17.0;
             }
             Provider::Razorpay => {
                 // The original keeps « Test keys are used while production mode is off. » in production mode too.
                 let help = if pay::production(p, provider) { "Production keys are used while production mode is on." } else { "Test keys are used while production mode is off." };
                 y = card(p, ui, v, x, y, "API keys", Some(help), |p, ui, v, top| {
-                    small_caps(ui, x + PAD, top - 2.0, "TEST");
-                    let r1 = fields_row(p, ui, v, x, top + 28.0, &[spec("razorpay.test.key", "Key ID", Kind::Copy), spec("razorpay.test.secret", "Key secret", Kind::Secret)]);
-                    small_caps(ui, x + PAD, r1 + 32.0, "PRODUCTION");
-                    fields_row(p, ui, v, x, r1 + 62.0, &[spec("razorpay.production.key", "Key ID", Kind::Copy), spec("razorpay.production.secret", "Key secret", Kind::Secret)])
+                    k::caps(ui, x + PAD, top - 2.0, "TEST", k::CapsStyle::PAYMENTS);
+                    let r1 = fields_row(p, ui, v, x, top + 28.0, &[spec(razorpay::TEST_KEY, "Key ID", Kind::Copy), spec(razorpay::TEST_SECRET, "Key secret", Kind::Secret)]);
+                    k::caps(ui, x + PAD, r1 + 32.0, "PRODUCTION", k::CapsStyle::PAYMENTS);
+                    fields_row(p, ui, v, x, r1 + 62.0, &[spec(razorpay::PRODUCTION_KEY, "Key ID", Kind::Copy), spec(razorpay::PRODUCTION_SECRET, "Key secret", Kind::Secret)])
                 }) + 18.0;
                 y = card(p, ui, v, x, y, "Checkout", None, |p, ui, v, top| {
-                    let name = FieldSpec { required: true, ..spec("razorpay.business_name", "Business name", Kind::Clear) };
+                    let name = FieldSpec { required: true, ..spec(razorpay::BUSINESS_NAME, "Business name", Kind::Clear) };
                     fields_row(p, ui, v, x, top, &[name])
                 }) + 17.0;
                 y = deployment(p, ui, v, x, y, provider, "Redeploy after changing your keys.") + 17.0;
@@ -173,27 +177,9 @@ fn content(p: &mut Project, ui: &mut Ui, v: &mut View, provider: Provider, _card
 /// The label centre of the row after a row whose fields end at `field_bottom` (its errors included).
 fn next_label(field_bottom: f32) -> f32 { field_bottom + ROW - FIELD_H - LABEL_TO_FIELD }
 
-/// A switch and its label, centred on `cy`: (toggled, the label's rect).
-fn switch_row(ui: &mut Ui, x: f32, cy: f32, on: &mut bool, label: &str) -> (bool, Rect) {
-    let toggled = k::switch_row_gap(ui, x, cy, on, label, k::CONTROL, k::MUTED, 42.0);
-    let r = Rect::from_min_size(pos2(x + 42.0, cy - 8.0), vec2(k::width(ui, label, k::regular(k::CONTROL)), 16.0));
-    (toggled, r)
-}
-
-/// A switch bound to a setting, its ⓘ and tooltip after the label.
-fn switch_info(p: &mut Project, ui: &mut Ui, x: f32, cy: f32, key: &str, default: bool, label: &str, tip: &str) {
-    let mut on = get(p, key, if default { "true" } else { "false" }) == "true";
-    let (toggled, r) = switch_row(ui, x, cy, &mut on, label);
-    if toggled { pay::set(p, key, on.to_string()); }
-    k::info(ui, pos2(r.right() + 15.0, cy), ("payments-info", key), tip);
-}
-
-/// « TEST », « PRODUCTION »: small capitals over Razorpay's keys, their centre `cy`.
-fn small_caps(ui: &Ui, x: f32, cy: f32, s: &str) {
-    let mut job = egui::text::LayoutJob::default();
-    job.append(s, 0.0, egui::TextFormat { font_id: k::semibold(12.0), color: k::MUTED, extra_letter_spacing: 0.7, ..Default::default() });
-    let g = ui.painter().layout_job(job);
-    ui.painter().galley(pos2(x, cy - g.size().y / 2.0), g, k::MUTED);
+fn switch_info(p: &mut Project, ui: &mut Ui, x: f32, cy: f32, key: &Flag, label: &str, tip: &str) {
+    let (_, r) = crate::setting_control::flag_switch(p, ui, x, cy, key, label);
+    k::info(ui, pos2(r.right() + 15.0, cy), ("payments-info", key.name()), tip);
 }
 
 /// A folding card from `top`: its title and chevron (a click folds it), its help line, then `body` from the first
@@ -201,7 +187,7 @@ fn small_caps(ui: &Ui, x: f32, cy: f32, s: &str) {
 fn card(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, top: f32, title: &str, help: Option<&str>, body: impl FnOnce(&mut Project, &mut Ui, &mut View, f32) -> f32) -> f32 {
     let folded = v.folded.iter().any(|t| t == title);
     let tcy = top + 26.0;
-    let t = k::text(ui, x + PAD, tcy, title, k::semibold(13.7), k::TEXT);
+    let t = k::text_at(ui, x + PAD, tcy, title, k::semibold(13.7), k::TEXT);
     let chevron = k::glyph(ui, pos2(t.right() + 13.5, tcy + 0.5), if folded { icon::CHEVRON_RIGHT } else { icon::CHEVRON_DOWN }, 12.0, k::MUTED);
     let hit = Rect::from_min_max(pos2(x + PAD - 4.0, tcy - 11.0), pos2(chevron.right() + 4.0, tcy + 11.0));
     let response = ui.interact(hit, ui.id().with(("payments-card", title)), Sense::click());
@@ -212,7 +198,7 @@ fn card(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, top: f32, title: &st
     let bottom = if folded {
         top + 51.0
     } else {
-        if let Some(help) = help { k::text(ui, x + PAD, top + 50.0, help, k::regular(k::CONTROL), k::MUTED); }
+        if let Some(help) = help { k::text_at(ui, x + PAD, top + 50.0, help, k::regular(k::BODY), k::MUTED); }
         let first = top + if help.is_some() { 89.0 } else { 66.0 };
         body(p, ui, v, first) + 22.0
     };
@@ -227,21 +213,14 @@ fn fields_row(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, cy: f32, specs
     let mut error = false;
     for (i, s) in specs.iter().enumerate() {
         let left = x + PAD + i as f32 * (COL + GAP);
-        let label = label(ui, left, cy, s.label, s.required);
+        let label = k::label(ui, left, cy, s.label, s.required);
         if let Some(tip) = s.tip {
-            crate::app_details::tip(ui, ui.id().with(("payments-label-tip", &s.key)), label, tip);
+            crate::control::tip(ui, ui.id().with(("payments-label-tip", s.key.name())), label, tip);
         }
         let rect = Rect::from_min_size(pos2(left, cy + LABEL_TO_FIELD), vec2(COL, FIELD_H));
         error |= field(p, ui, v, rect, s);
     }
     cy + LABEL_TO_FIELD + FIELD_H + if error { ERROR_ROW } else { 0.0 }
-}
-
-/// A muted label with its red asterisk when required; its rect.
-fn label(ui: &Ui, x: f32, cy: f32, s: &str, required: bool) -> Rect {
-    let r = k::text(ui, x, cy, s, k::regular(k::CONTROL), k::MUTED);
-    if required { return r.union(k::text(ui, r.right() + 5.0, cy, "*", k::regular(k::CONTROL), crate::app_details::ERROR_TEXT)); }
-    r
 }
 
 /// A small square button inside a field (`field_bottom` its field's bottom): its glyph (the original's light Lucide,
@@ -254,57 +233,47 @@ fn field_button(ui: &mut Ui, center: egui::Pos2, field_bottom: f32, g: char, id:
         ui.painter().rect_filled(rect, 4, Color32::from_rgb(0x2A, 0x2F, 0x36));
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
-    ui.painter().text(center, Align2::CENTER_CENTER, g.to_string(), egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), if lit { k::TEXT } else { k::MUTED });
-    if let Some(tip) = tip {
-        let since_id = response.id.with("tip-since");
-        if !lit { ui.ctx().data_mut(|d| d.remove::<f64>(since_id)); } else {
-            let now = ui.input(|i| i.time);
-            let since = ui.ctx().data_mut(|d| *d.get_temp_mut_or_insert_with(since_id, || now));
-            if now - since < 0.5 { ui.ctx().request_repaint(); } else { k::tooltip_at(ui.ctx(), pos2(center.x, field_bottom + 11.0), Align2::CENTER_TOP, response.id, tip); }
-        }
-    }
+    ui.painter().text(center, Align2::CENTER_CENTER, g.to_string(), k::lucide_light(14.0), if lit { k::TEXT } else { k::MUTED });
+    if let Some(tip) = tip { k::hover_tip_at(ui, &response, pos2(center.x, field_bottom + 11.0), Align2::CENTER_TOP, &[(tip, k::TEXT)], 365.0); }
     response.clicked()
 }
 
 /// A field bound to its setting (saved as it is typed) with its buttons, and its message under it; whether it shows one.
 fn field(p: &mut Project, ui: &mut Ui, v: &mut View, rect: Rect, s: &FieldSpec) -> bool {
-    let id = Id::new(("payments-field", &s.key));
-    let mut value = get(p, &s.key, "");
+    let name = s.key.name();
+    let id = Id::new(("payments-field", name));
+    let mut value = s.key.get(p);
     let focused = ui.memory(|m| m.has_focus(id));
-    let touched = v.touched.iter().any(|t| *t == s.key);
+    let touched = v.touched.iter().any(|t| t == name);
     let message = if s.required && touched && value.trim().is_empty() { Some(REQUIRED) } else { pay::field_error(&s.key, &value) };
     k::field_frame(ui, rect, focused, message.is_some());
-    let shown = v.shown.iter().any(|t| *t == s.key);
+    let shown = v.shown.iter().any(|t| t == name);
     let right = match s.kind { Kind::Copy if !value.is_empty() => 48, Kind::Clear if !value.is_empty() => 28, Kind::Secret => 32, _ => 8 };
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
-    let edit = egui::TextEdit::singleline(&mut value).id(id).frame(false)
-        .margin(egui::Margin { left: 10, right: right as i8, top: 0, bottom: 0 }).vertical_align(egui::Align::Center)
-        .font(k::regular(k::CONTROL)).text_color(k::TEXT).password(s.kind == Kind::Secret && !shown);
-    let response = child.add_sized(rect.size(), edit);
+    let response = k::line_edit(ui, rect, id, &mut value, None, (10, right), s.kind == Kind::Secret && !shown);
     if response.changed() {
-        pay::set(p, &s.key, value.clone());
-        if !touched { v.touched.push(s.key.clone()); }
+        s.key.set(p, value.clone());
+        if !touched { v.touched.push(name.to_string()); }
     }
-    if response.lost_focus() && !v.touched.iter().any(|t| *t == s.key) { v.touched.push(s.key.clone()); }
+    if response.lost_focus() && !v.touched.iter().any(|t| t == name) { v.touched.push(name.to_string()); }
     let cy = rect.center().y;
     match s.kind {
         Kind::Secret => {
-            if field_button(ui, pos2(rect.right() - 19.0, cy), rect.bottom(), if shown { EYE_OFF } else { EYE }, (&s.key, "eye"), None) {
-                if shown { v.shown.retain(|t| *t != s.key); } else { v.shown.push(s.key.clone()); }
+            if field_button(ui, pos2(rect.right() - 19.0, cy), rect.bottom(), if shown { EYE_OFF } else { EYE }, (name, "eye"), None) {
+                if shown { v.shown.retain(|t| t != name); } else { v.shown.push(name.to_string()); }
             }
         }
         _ if value.is_empty() => {}
         kind => {
-            if kind == Kind::Copy && field_button(ui, pos2(rect.right() - 38.0, cy), rect.bottom(), icon::COPY, (&s.key, "copy"), Some("Copy")) {
+            if kind == Kind::Copy && field_button(ui, pos2(rect.right() - 38.0, cy), rect.bottom(), icon::COPY, (name, "copy"), Some("Copy")) {
                 ui.ctx().copy_text(value.clone());
             }
-            if field_button(ui, pos2(rect.right() - 18.0, cy), rect.bottom(), icon::X, (&s.key, "clear"), None) {
-                pay::set(p, &s.key, "");
-                if !v.touched.iter().any(|t| *t == s.key) { v.touched.push(s.key.clone()); }
+            if field_button(ui, pos2(rect.right() - 18.0, cy), rect.bottom(), icon::X, (name, "clear"), None) {
+                s.key.set(p, "");
+                if !v.touched.iter().any(|t| t == name) { v.touched.push(name.to_string()); }
             }
         }
     }
-    if let Some(m) = message { k::text(ui, rect.left() + 2.0, rect.bottom() + 11.0, m, k::regular(crate::app_details::NOTE), crate::app_details::ERROR_TEXT); }
+    if let Some(m) = message { k::field_message(ui, rect, 11.0, m); }
     message.is_some()
 }
 
@@ -319,7 +288,7 @@ fn deployment(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, top: f32, prov
         let pill = Rect::from_min_size(pos2(x + PAD, cy - 11.0), vec2(w, 22.0));
         ui.painter().rect(pill, 11, fill, Stroke::new(1.0, edge), StrokeKind::Inside);
         ui.painter().circle_filled(pos2(pill.left() + 12.0, cy), 2.5, color);
-        k::text(ui, pill.left() + 21.0, cy, text, k::regular(12.5), color);
+        k::text_at(ui, pill.left() + 21.0, cy, text, k::regular(12.5), color);
         let button = Rect::from_min_size(pos2(x + CARD_W - PAD - 96.0, cy - 16.0), vec2(96.0, 32.0));
         if k::primary(ui, button, Some(ROCKET), "Deploy", true, ("payments-deploy", provider.prefix())).clicked() {
             k::show_toast_kind(ui.ctx(), "Deploy with firebase deploy in the downloaded code.", true);
@@ -349,25 +318,25 @@ mod tests {
         let ctx = egui::Context::default();
         let mut a = app(&ctx, "Stripe");
         click(&ctx, &mut a, SIZE, "Enable Stripe payments");
-        assert_eq!(get(&a.project, "stripe.enabled", ""), "true");
+        assert_eq!(stripe::ENABLED.or(&a.project, ""), "true");
         click(&ctx, &mut a, SIZE, "Production mode");
-        assert_eq!(get(&a.project, "stripe.test_mode", ""), "false");
-        a.project.setup().settings.insert("stripe.test.publishable".into(), "pk_test_fake".into());
+        assert_eq!(stripe::TEST_MODE.or(&a.project, ""), "false");
+        stripe::TEST_PUBLISHABLE.set(a.project.setup(), "pk_test_fake");
         click(&ctx, &mut a, SIZE, "Enable Stripe payments");
-        assert_eq!(get(&a.project, "stripe.enabled", ""), "false");
-        assert_eq!(get(&a.project, "stripe.test.publishable", ""), "pk_test_fake");
-        assert_eq!(get(&a.project, "stripe.test_mode", ""), "false");
+        assert_eq!(stripe::ENABLED.or(&a.project, ""), "false");
+        assert_eq!(stripe::TEST_PUBLISHABLE.or(&a.project, ""), "pk_test_fake");
+        assert_eq!(stripe::TEST_MODE.or(&a.project, ""), "false");
         // Undo brings the switch back.
         a.do_undo();
         frame(&ctx, &mut a, SIZE, vec![]);
         let mut a = app(&ctx, "RevenueCat");
         click(&ctx, &mut a, SIZE, "Enable RevenueCat");
         click(&ctx, &mut a, SIZE, "Load data after app launch");
-        assert_eq!(get(&a.project, "revenuecat.load_on_launch", ""), "false");
+        assert_eq!(revenuecat::LOAD_ON_LAUNCH.or(&a.project, ""), "false");
         click(&ctx, &mut a, SIZE, "Enable RevenueCat");
         click(&ctx, &mut a, SIZE, "Enable RevenueCat");
         // The original turned it back on in secret.
-        assert_eq!(get(&a.project, "revenuecat.load_on_launch", ""), "false");
+        assert_eq!(revenuecat::LOAD_ON_LAUNCH.or(&a.project, ""), "false");
         let mut a = app(&ctx, "Braintree");
         click(&ctx, &mut a, SIZE, "Enable Braintree/PayPal");
         click(&ctx, &mut a, SIZE, "Production mode");
@@ -375,28 +344,28 @@ mod tests {
         let mut a = app(&ctx, "Razorpay");
         click(&ctx, &mut a, SIZE, "Enable Razorpay payments");
         click(&ctx, &mut a, SIZE, "Production mode");
-        assert_eq!(get(&a.project, "razorpay.production", ""), "true");
+        assert_eq!(razorpay::PRODUCTION.or(&a.project, ""), "true");
     }
 
     #[test]
     fn fields_save_what_is_typed_and_the_clear_button_empties_them() {
         let ctx = egui::Context::default();
         let mut a = app(&ctx, "Stripe");
-        a.project.setup().settings.insert("stripe.enabled".into(), "true".into());
+        stripe::ENABLED.set(a.project.setup(), true);
         frame(&ctx, &mut a, SIZE, vec![]);
         // Publishable key (test): the field at 433…913, 317…349.
         click_at(&ctx, &mut a, SIZE, pos2(672.0, 333.0));
         frame(&ctx, &mut a, SIZE, vec![egui::Event::Text("pk_test_fake".into())]);
-        assert_eq!(get(&a.project, "stripe.test.publishable", ""), "pk_test_fake");
+        assert_eq!(stripe::TEST_PUBLISHABLE.or(&a.project, ""), "pk_test_fake");
         // Its clear button (right − 18).
         frame(&ctx, &mut a, SIZE, vec![]);
         click_at(&ctx, &mut a, SIZE, pos2(913.0 - 18.0, 333.0));
-        assert_eq!(get(&a.project, "stripe.test.publishable", "x"), "");
+        assert_eq!(stripe::TEST_PUBLISHABLE.or(&a.project, "x"), "");
         // The project file keeps the settings.
-        a.project.setup().settings.insert("stripe.merchant".into(), "Test Shop".into());
+        stripe::MERCHANT.set(a.project.setup(), "Test Shop");
         let json = serde_json::to_string(&a.project).unwrap();
         let back: Project = serde_json::from_str(&json).unwrap();
-        assert_eq!(get(&back, "stripe.merchant", ""), "Test Shop");
-        assert_eq!(get(&back, "stripe.enabled", ""), "true");
+        assert_eq!(stripe::MERCHANT.or(&back, ""), "Test Shop");
+        assert_eq!(stripe::ENABLED.or(&back, ""), "true");
     }
 }

@@ -11,6 +11,7 @@ use crate::dart_preview::DartPreview;
 use crate::editor::Editor;
 use crate::localrun::LocalRun;
 use crate::schema::SchemaUi;
+use crate::project_setting::{self as setting, file_explorer::CONFIGURATION};
 
 // Sampled from the supplied File Explorer capture (picture-4.png).
 pub(crate) const FILE_SURFACE: egui::Color32 = egui::Color32::from_rgb(22, 24, 27);
@@ -19,7 +20,6 @@ pub(crate) const FILE_TEXT: egui::Color32 = egui::Color32::from_rgb(243, 245, 24
 pub(crate) const FILE_MUTED: egui::Color32 = egui::Color32::from_rgb(156, 170, 181);
 
 pub const MAIN: &str = "lib/main.dart";
-const SETTINGS: &str = "file_explorer.configuration";
 pub const FILES: &[(&str, &str, &str)] = &[
     ("Flutter", "main.dart", MAIN),
     ("Android", "AndroidManifest.xml", "android/app/src/main/AndroidManifest.xml"),
@@ -284,13 +284,13 @@ fn strip_sections(path: &str, mut source: String) -> String {
 /// given a key before a map is made).
 fn with_google_maps(project: &Project, path: &str, mut settings: FileSettings) -> FileSettings {
     if !crate::codegen::used_package_names(project).iter().any(|n| n == "google_maps_flutter") { return settings; }
-    let key = |field: &str| crate::settings::get(project, field, "").trim().to_string();
+    let key = |k: &setting::Key| k.str(project).trim().to_string();
     match path {
         "android/app/src/main/AndroidManifest.xml" if !settings.entries.iter().any(|e| e.kind == "Metadata" && e.name == "com.google.android.geo.API_KEY") =>
-            settings.entries.push(FileEntry { kind: "Metadata".into(), name: "com.google.android.geo.API_KEY".into(), value: key("maps.android") }),
+            settings.entries.push(FileEntry { kind: "Metadata".into(), name: "com.google.android.geo.API_KEY".into(), value: key(&setting::maps::ANDROID) }),
         "ios/Runner/AppDelegate.swift" => {
             settings.entries.push(FileEntry { kind: "import".into(), name: String::new(), value: "import GoogleMaps".into() });
-            let swift = key("maps.ios").replace('\\', "\\\\").replace('"', "\\\"");
+            let swift = key(&setting::maps::IOS).replace('\\', "\\\\").replace('"', "\\\"");
             settings.entries.push(FileEntry { kind: "snippet".into(), name: String::new(), value: format!("    GMSServices.provideAPIKey(\"{swift}\")") });
         }
         _ => {}
@@ -320,7 +320,7 @@ fn resolve_variables(project: &Project, settings: &FileSettings) -> FileSettings
 }
 
 pub fn configuration(project: &Project) -> Configuration {
-    project.settings.get(SETTINGS).and_then(|s| {
+    CONFIGURATION.raw(project).and_then(|s| {
         let mut value: serde_json::Value = serde_json::from_str(s).ok()?;
         // Older local projects saved edited templates before storing the lock.
         // Keep those edits active when loading that earlier format.
@@ -336,7 +336,7 @@ pub fn configuration(project: &Project) -> Configuration {
     }).unwrap_or_default()
 }
 pub fn store(project: &mut Project, configuration: &Configuration) {
-    project.settings.insert(SETTINGS.into(), serde_json::to_string(configuration).unwrap());
+    CONFIGURATION.set(project, serde_json::to_string(configuration).unwrap());
 }
 pub fn active(editor: &Editor) -> bool { editor.left == LeftTab::Pages && editor.file_editor.path.is_some() }
 pub fn open(schema: &mut SchemaUi, editor: &mut Editor, path: &str) {
@@ -481,7 +481,7 @@ pub fn rename_source(project: &mut Project, category: &str, old: &str, new: &str
     let old_path = crate::sources::source_path(&crate::sources::SourceFile { name:old.into(), category:category.into(), ..Default::default() });
     let new_path = crate::sources::source_path(&crate::sources::SourceFile { name:new.into(), category:category.into(), ..Default::default() });
     for folder in &mut c.folders { for path in &mut folder.sources { if *path == old_path { *path = new_path.clone(); } } }
-    if project.settings.contains_key(SETTINGS) { store(project, &c); }
+    if CONFIGURATION.is_set(project) { store(project, &c); }
 }
 
 fn xml(s: &str) -> String { s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&apos;") }
@@ -1253,7 +1253,7 @@ pub(crate) fn source_highlight(source: &str) -> egui::text::LayoutJob {
 /// Apply a file draft only after the project has actually been saved. A failed
 /// write must keep both the previous project configuration and the edit buffer.
 fn save_draft(editor: &mut Editor, path: &str, draft: &mut Draft) -> bool {
-    let previous = editor.project.settings.get(SETTINGS).cloned();
+    let previous = CONFIGURATION.raw(&editor.project).cloned();
     let previous_updated = editor.project.updated;
     let mut configuration = configuration(&editor.project);
     configuration.files.insert(path.into(), draft.settings.clone());
@@ -1264,9 +1264,9 @@ fn save_draft(editor: &mut Editor, path: &str, draft: &mut Draft) -> bool {
         true
     } else {
         if let Some(previous) = previous {
-            editor.project.scope().settings.insert(SETTINGS.into(), previous);
+            CONFIGURATION.set(editor.project.scope(), previous);
         } else {
-            editor.project.scope().settings.remove(SETTINGS);
+            CONFIGURATION.clear(editor.project.scope());
         }
         editor.project.scope().updated = previous_updated;
         false
@@ -1583,13 +1583,13 @@ mod tests {
         let mut project=fixture();
         let path="ios/Runner/Info.plist";
         let mut config=serde_json::json!({"files":{path:{"source":template(&project,path),"entries":[{"kind":"String","name":"CustomLabel","value":"Kept"}]}}});
-        project.settings.insert(SETTINGS.into(),config.to_string());
+        CONFIGURATION.set(&mut project,config.to_string());
         let migrated=configuration(&project);
         let settings=&migrated.files[path];
         assert!(settings.unlocked);
         assert_eq!(render(&project,path,settings).matches("<key>CustomLabel</key>").count(),1);
         config["files"][path]["unlocked"]=false.into();
-        project.settings.insert(SETTINGS.into(),config.to_string());
+        CONFIGURATION.set(&mut project,config.to_string());
         assert!(!configuration(&project).files[path].unlocked);
         let mut edited=settings.clone();
         toggle_lock(&project,path,&mut edited);

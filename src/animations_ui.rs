@@ -13,7 +13,7 @@ use crate::editor::Editor;
 use crate::preview::PreviewState;
 
 const LUCIDE: &str = "lucide-light";
-const FIELD_BORDER: Color32 = crate::settings_ui::FIELD_BORDER;
+const FIELD_BORDER: Color32 = crate::control::EDITOR_FIELD_BORDER;
 const CARD_BORDER: Color32 = Color32::from_rgb(0x2A, 0x2D, 0x33);
 const RED: Color32 = Color32::from_rgb(0xE5, 0x48, 0x4D);
 
@@ -206,7 +206,7 @@ fn slider(ui: &mut Ui, rect: Rect, value: &mut f64, min: f64, max: f64, id: impl
     let x = left + (right - left) * share;
     let y = rect.center().y;
     let p = ui.painter();
-    p.rect_filled(Rect::from_min_max(egui::pos2(left, y - 2.0), egui::pos2(right, y + 2.0)), 2, crate::settings_ui::SWITCH_OFF);
+    p.rect_filled(Rect::from_min_max(egui::pos2(left, y - 2.0), egui::pos2(right, y + 2.0)), 2, crate::control::EDITOR_SWITCH_OFF);
     p.rect_filled(Rect::from_min_max(egui::pos2(left, y - 2.0), egui::pos2(x, y + 2.0)), 2, ACCENT);
     p.circle_filled(egui::pos2(x, y), 7.0, Color32::WHITE);
     changed

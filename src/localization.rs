@@ -1,5 +1,6 @@
 //! Project text inventory and Flutter localization. Keys depend on source text, never page order.
 use crate::{codegen::CodeFile, model::*};
+use crate::project_setting as setting;
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug)]
@@ -122,7 +123,7 @@ pub fn sources(p: &Project) -> Vec<SourceText> {
     for component in &p.components {
         visit(&component.root, &format!("Component {}", component.name));
     }
-    for permission in crate::project_settings::permissions(p) {
+    for permission in crate::permission::permissions(p) {
         if permission.ios.is_some() {
             add(&permission.message, format!("iOS Permission Messages / {}", permission.name));
         }
@@ -248,7 +249,7 @@ fn action_texts(actions: &[Action]) -> Vec<(String, String)> {
 }
 
 pub fn codes(p: &Project) -> Vec<String> {
-    let mut codes: Vec<_> = crate::settings::selected_languages(p)
+    let mut codes: Vec<_> = crate::localization::selected_languages(p)
         .iter()
         .filter_map(|r| r.first().cloned())
         .filter(|s| !s.is_empty())
@@ -293,11 +294,11 @@ thread_local! {
 }
 
 fn with_translations<T>(p: &Project, f: impl FnOnce(&TranslationIndex) -> T) -> T {
-    let raw = p.settings.get("lang.translations").map(String::as_str).unwrap_or("");
+    let raw = setting::lang::TRANSLATIONS.str(p);
     let cached = TRANSLATIONS.with(|t| t.borrow().as_ref().filter(|(text, _)| text == raw).map(|(_, index)| index.clone()));
     let index = cached.unwrap_or_else(|| {
         let mut index = TranslationIndex::new();
-        for (i, r) in crate::settings::rows(p, "lang.translations").into_iter().enumerate() {
+        for (i, r) in setting::lang::TRANSLATIONS.rows(p).into_iter().enumerate() {
             if r.len() >= 3 { index.insert((r[0].clone(), r[1].replace('-', "_")), (i, r[2].clone())); }
         }
         let index = std::rc::Rc::new(index);
@@ -308,12 +309,12 @@ fn with_translations<T>(p: &Project, f: impl FnOnce(&TranslationIndex) -> T) -> 
 }
 
 pub fn set_translation(p: &mut Project, key: &str, locale: &str, value: String) {
-    let mut rows = crate::settings::rows(p, "lang.translations");
+    let mut rows = setting::lang::TRANSLATIONS.rows(p);
     rows.retain(|r| !(r.len() >= 2 && r[0] == key && r[1].replace('-', "_") == locale.replace('-', "_")));
     if !value.trim().is_empty() {
         rows.push(vec![key.into(), locale.into(), value]);
     }
-    crate::settings::set_rows(p, "lang.translations", &rows);
+    setting::lang::TRANSLATIONS.set_rows(p, &rows);
 }
 
 thread_local! {
@@ -337,8 +338,8 @@ pub(crate) fn with_running_language<T>(code: String, action: impl FnOnce() -> T)
 /// The language the canvas shows: the running preview's, else the Display Language, else the primary one.
 pub fn shown_language(p: &Project) -> String {
     RUNNING.with(|r| r.borrow().clone()).unwrap_or_else(|| {
-        let default = crate::settings::get(p, "lang.default", "en");
-        crate::settings::get(p, "lang.preview", &default)
+        let default = setting::lang::DEFAULT.get(p);
+        setting::lang::PREVIEW.or(p, &default)
     })
 }
 
@@ -369,7 +370,7 @@ pub fn dart_string(text: &str) -> String {
 pub fn expression(p: &Project, text: &str) -> String {
     let n = &crate::codegen::Names::STANDARD;
     let literal = || crate::custom::string_dart(text, p);
-    if codes(p).len() == 1 && crate::settings::rows(p, "lang.translations").is_empty() {
+    if codes(p).len() == 1 && setting::lang::TRANSLATIONS.rows(p).is_empty() {
         return literal();
     }
     if text.is_empty() || crate::custom::decode(text).is_some() {
@@ -405,7 +406,7 @@ fn to_string_dart(value: &str) -> String {
 
 pub fn export_files(p: &Project) -> Vec<CodeFile> {
     let codes = codes(p);
-    let mut default = crate::settings::get(p, "lang.default", &codes[0]).replace('-', "_");
+    let mut default = setting::lang::DEFAULT.or(p, &codes[0]).replace('-', "_");
     if !codes.contains(&default) {
         default = codes[0].clone();
     }
@@ -422,7 +423,7 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
         if locale.contains('_') && !codes.iter().any(|c| c == base) && !files.iter().any(|f| f.path == format!("lib/l10n/app_{base}.arb")) {
             files.push(CodeFile { path: format!("lib/l10n/app_{base}.arb"), text: standard_arb(p, base, &entries, false) });
         }
-        let permissions = crate::project_settings::permissions(p);
+        let permissions = crate::permission::permissions(p);
         let mut plist = BTreeMap::new();
         for permission in permissions {
             if let Some(ios_key) = permission.ios {
@@ -597,8 +598,8 @@ fn standard_files(p: &Project, codes: &[String], default: &str) -> Vec<CodeFile>
     let names = &crate::codegen::Names::STANDARD;
     let escape = if needs_escaping(p) { "use-escaping: true\n" } else { "" };
     let yaml = format!("# The app's texts: `flutter gen-l10n` (run by `flutter pub get` and each build) makes AppLocalizations\n# (lib/l10n/app_localizations.dart) from the .arb files of lib/l10n/.\narb-dir: lib/l10n\ntemplate-arb-file: app_{default}.arb\noutput-localization-file: app_localizations.dart\noutput-class: {}\n{escape}", names.localizations);
-    let persist = crate::settings::get(p, "lang.persist", "false") == "true";
-    let detect = crate::settings::get(p, "lang.detect_device", "true") == "true";
+    let persist = setting::lang::PERSIST.on(p);
+    let detect = setting::lang::DETECT_DEVICE.on(p);
     let mut code = names.apply(STANDARD_LANGUAGE)
         .replace("DEFAULT_LOCALE", &dart_string(default))
         .replace("LANGUAGE_CODES", &codes.iter().map(|c| dart_string(c)).collect::<Vec<_>>().join(", "));
@@ -733,8 +734,8 @@ mod tests {
     #[test]
     fn the_standard_style_exports_gen_l10n_files() {
         let mut p = Project::blank("Langues");
-        crate::settings::set_rows(&mut p, "lang.list", &[vec!["en".into()], vec!["pt_BR".into()]]);
-        p.settings.insert("lang.persist".into(), "true".into());
+        setting::lang::LIST.set_rows(&mut p, &[vec!["en".into()], vec!["pt_BR".into()]]);
+        setting::lang::PERSIST.set(&mut p, true);
         let files = export_files(&p);
         let path = |f: &str| files.iter().find(|x| x.path == f).map(|x| x.text.clone()).unwrap_or_default();
         assert!(path("l10n.yaml").contains("template-arb-file: app_en.arb\n"), "{}", path("l10n.yaml"));
@@ -780,9 +781,9 @@ mod tests {
         runtime.package_name = "translation_review".into();
         runtime.app_state.push(Variable::new("bookingCode",VarType::String,"AB12"));
         runtime.pages[0].root.children.push(Node::new(Kind::LanguageSelector));
-        runtime.settings.insert("lang.default".into(),"fr".into());
-        runtime.settings.insert("lang.detect_device".into(),"false".into());
-        runtime.settings.insert("perm.Camera".into(),"true".into());
+        setting::lang::DEFAULT.set(&mut runtime,"fr");
+        setting::lang::DETECT_DEVICE.set(&mut runtime,false);
+        setting::perm::on("Camera").set(&mut runtime,true);
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/translations-runtime-project.json");
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path,serde_json::to_string_pretty(&runtime).unwrap()).unwrap();
@@ -791,9 +792,9 @@ mod tests {
     #[test]
     fn enabled_permission_messages_join_inventory_and_localized_platform_export() {
         let mut p = Project::blank("Permissions");
-        crate::settings::set_rows(&mut p,"lang.list",&[vec!["en".into()],vec!["fr".into()]]);
-        p.settings.insert("perm.Camera".into(),"true".into());
-        p.settings.insert("perm.Camera.message".into(),"Allow camera access".into());
+        setting::lang::LIST.set_rows(&mut p,&[vec!["en".into()],vec!["fr".into()]]);
+        setting::perm::on("Camera").set(&mut p,true);
+        setting::perm::message("Camera").set(&mut p,"Allow camera access");
         let source = sources(&p).into_iter().find(|s|s.text=="Allow camera access").unwrap();
         assert!(source.locations[0].starts_with("iOS Permission Messages /"));
         set_translation(&mut p,&source.key,"fr","Autoriser l’accès à la caméra".into());
@@ -806,12 +807,12 @@ mod tests {
     #[test]
     fn saved_locale_aliases_keep_order_and_translations_when_exported() {
         let mut p = crate::model::Project::blank("Locale aliases");
-        crate::settings::set_rows(&mut p, "lang.list", &[
+        setting::lang::LIST.set_rows(&mut p, &[
             vec!["fr-CA".into()], vec!["en".into()], vec!["fr_CA".into()],
         ]);
-        p.settings.insert("lang.default".into(), "fr-CA".into());
+        setting::lang::DEFAULT.set(&mut p, "fr-CA");
         let source = super::sources(&p).into_iter().next().unwrap();
-        crate::settings::set_rows(&mut p, "lang.translations", &[
+        setting::lang::TRANSLATIONS.set_rows(&mut p, &[
             vec![source.key.clone(), "fr-CA".into(), "Texte enregistré".into()],
         ]);
         assert_eq!(super::codes(&p), ["fr_CA", "en"]);
@@ -824,7 +825,47 @@ mod tests {
         assert_eq!(values["@@locale"], "fr_CA");
         // Updating through either spelling replaces the same saved translation.
         super::set_translation(&mut p, &source.key, "fr_CA", "Nouveau texte".into());
-        assert_eq!(crate::settings::rows(&p, "lang.translations").len(), 1);
+        assert_eq!(setting::lang::TRANSLATIONS.rows(&p).len(), 1);
         assert_eq!(super::translation(&p, &source, "fr-CA"), "Nouveau texte");
+    }
+}
+
+pub(crate) fn selected_languages(p: &Project) -> Vec<Vec<String>> {
+    use crate::project_setting::lang;
+    if lang::LIST.is_set(p) {
+        lang::LIST.rows(p)
+    } else if lang::DEFAULT.is_set(p) {
+        let code = lang::DEFAULT.get(p);
+        let name = crate::languages::CATALOG.iter().find(|(c, _)| *c == code)
+            .map(|(_, n)| n.to_string()).unwrap_or_else(|| code.clone());
+        vec![vec![code, name]]
+    } else {
+        vec![]
+    }
+}
+
+#[cfg(test)]
+mod selected_language_tests {
+    use super::*;
+    use crate::project_setting::lang;
+
+    #[test]
+    fn languages_preserve_saved_and_custom_locales() {
+        let mut p = Project::blank("Languages");
+        assert!(selected_languages(&p).is_empty());
+        lang::DEFAULT.set(&mut p, "fr");
+        assert_eq!(selected_languages(&p)[0][0], "fr");
+        let saved = vec![vec!["fr".into(), "Français".into()], vec!["gsw_CH".into(), "Swiss German".into()]];
+        lang::LIST.set_rows(&mut p, &saved);
+        assert_eq!(selected_languages(&p), saved);
+        let json = serde_json::to_string(&p).unwrap();
+        let loaded: Project = serde_json::from_str(&json).unwrap();
+        assert_eq!(selected_languages(&loaded), saved);
+        let codes: std::collections::HashSet<_> = crate::languages::CATALOG.iter().map(|(c, _)| *c).collect();
+        assert_eq!(codes.len(), crate::languages::CATALOG.len());
+        assert_eq!(codes.iter().filter(|c| c.len() == 2).count(), 184);
+        for code in ["fr", "ar", "hi", "sw", "zu", "zh_Hans", "zh_Hant", "pt_BR", "fil"] {
+            assert!(codes.contains(code));
+        }
     }
 }

@@ -225,7 +225,7 @@ fn dump_flutterflow(args: &Args) -> i32 {
     }
     for page in project.pages.iter().filter(|p| p.name == *name) { println!("page {} bar={:?}", page.name, page.app_bar.as_ref().map(|b| (&b.title, b.toolbar_height))); dump(&page.root, 1); }
     for c in project.components.iter().filter(|c| c.name == *name) { println!("component {}", c.name); dump(&c.root, 1); }
-    for (k, v) in project.settings.iter().filter(|(k, _)| k.starts_with("theme.") || k.starts_with("navbar.")) { println!("setting {k} = {v}"); }
+    for (k, v) in project.settings.iter().filter(|(k, _)| k.starts_with(crate::project_setting::theme::PREFIX) || k.starts_with(crate::project_setting::navbar::PREFIX)) { println!("setting {k} = {v}"); }
     0
 }
 

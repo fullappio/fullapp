@@ -522,7 +522,7 @@ const NOT_IN_FLUTTERFLOW_CODE: &[(&str, &str)] = &[
 /// and its code doesn't write it.
 fn inapplicable(p: &Project, id: Option<u64>, row: &str) -> Option<&'static str> {
     // An authentication action in a template without authentication: FlutterFlow generates no sign-in either.
-    if row.starts_with("auth:") && crate::settings::get(p, "auth.enabled", "false") != "true" {
+    if row.starts_with("auth:") && !crate::project_setting::auth::ENABLED.on(p) {
         return Some("the template has no authentication set up: FlutterFlow writes no authentication call either");
     }
     // A nav bar item of an app without a nav bar (navBar show off): FlutterFlow writes no nav bar to put it in.

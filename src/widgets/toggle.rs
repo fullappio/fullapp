@@ -174,7 +174,7 @@ pub(super) fn disable_section(ui: &mut Ui, ctx: &mut PanelCtx, spec: DisableSpec
         if kit::title_switch(ui, x, w, ink, (id, title), title, &mut value) { ctx.props.form_mut().disable_options = value; }
         let head = egui::Rect::from_min_size(egui::pos2(x, ink - 7.0), egui::vec2(w - 40.0, 24.0));
         let resp = ui.interact(head, egui::Id::new(("disable-tip", id)), egui::Sense::hover());
-        crate::setup_kit::hover_tip(ui, &resp, tip);
+        crate::control::hover_tip(ui, &resp, tip);
         if !on { return; }
         let r = egui::Rect::from_min_size(egui::pos2(x, ink + 32.0), egui::vec2(w, kit::FIELD));
         if !kit::bound(ui, r, id, "disabled", ctx.bindings) {
@@ -272,7 +272,7 @@ pub(super) fn tile_panel(ui: &mut Ui, ctx: &mut PanelCtx, initial: &str, colors:
         if kit::title_switch(ui, x, w, hi, (id, title), title, &mut value) { ctx.props.form_mut().disable_options = value; }
         let hr = egui::Rect::from_min_size(egui::pos2(x, hi - 7.0), egui::vec2(w - 40.0, 24.0));
         let resp = ui.interact(hr, egui::Id::new(("tile-disable-tip", id)), egui::Sense::hover());
-        crate::setup_kit::hover_tip(ui, &resp, tip);
+        crate::control::hover_tip(ui, &resp, tip);
         if !on { return; }
         let r = egui::Rect::from_min_size(egui::pos2(x, hi + 32.0), egui::vec2(w, kit::FIELD));
         if !kit::bound(ui, r, id, "disabled", ctx.bindings) {

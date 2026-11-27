@@ -8,7 +8,9 @@
 //! Walkthroughs are kept in `project.settings["walk.tours"]` (settings_visual::Tour); their exported code is
 //! action_exports_files::walkthroughs_file (tutorial_coach_mark), started by the Start Walkthrough action.
 use crate::app::{FlowApp, LeftTab};
-use crate::general_controls::*;
+use crate::control::*;
+use crate::setting_control::{color_field_at, color_of};
+use crate::project_setting as setting;
 use crate::settings_visual::{tour_errors, tours, Tour, TourStep};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 use std::collections::BTreeSet;
@@ -27,13 +29,13 @@ fn draw_toast(ui: &Ui, inner: Rect) {
     let Some((msg, until)) = ui.data(|d| d.get_temp::<(String, f64)>(Id::new("walk-toast"))) else { return };
     if ui.input(|i| i.time) > until { ui.data_mut(|d| d.remove::<(String, f64)>(Id::new("walk-toast"))); return; }
     ui.ctx().request_repaint();
-    let g = ui.fonts_mut(|f| f.layout_no_wrap(msg.clone(), regular(BODY), BRIGHT));
+    let g = ui.fonts_mut(|f| f.layout_no_wrap(msg.clone(), regular(BODY), TEXT));
     let r = Rect::from_min_max(pos2(inner.right() + 8.0 - g.size().x - 58.0, inner.bottom() - 54.0), pos2(inner.right() + 8.0, inner.bottom() - 16.0));
     let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Foreground, Id::new("walk-toast-layer")));
     painter.add(egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: Color32::from_black_alpha(90) }.as_shape(r, 8));
-    painter.rect(r, 8.0, POPUP, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
+    painter.rect(r, 8.0, PANEL, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
     painter.text(pos2(r.left() + 18.0, r.center().y), Align2::CENTER_CENTER, ALERT.to_string(), lucide(13.0), Color32::from_rgb(0xE3, 0x5D, 0x4F));
-    painter.galley(pos2(r.left() + 36.0, r.center().y - g.size().y / 2.0), g, BRIGHT);
+    painter.galley(pos2(r.left() + 36.0, r.center().y - g.size().y / 2.0), g, TEXT);
 }
 pub const CONTENT_ALIGNMENTS: [&str; 4] = ["top", "bottom", "left", "right"];
 pub const SKIP_ALIGNMENTS: [&str; 6] = ["Top Left", "Top Center", "Top Right", "Bottom Left", "Bottom Center", "Bottom Right"];
@@ -115,18 +117,10 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     });
 }
 
+#[allow(clippy::too_many_arguments)]
 fn button(ui: &mut Ui, r: Rect, id: Id, glyph_char: Option<char>, label: &str, primary: bool, enabled: bool) -> bool {
-    let resp = ui.interact(r, id, if enabled { Sense::click() } else { Sense::hover() });
-    let (fill, fg) = if primary {
-        if enabled { (if resp.hovered() { Color32::from_rgb(0x55, 0x45, 0xF0) } else { crate::app_details::SWITCH_ON }, Color32::WHITE) }
-        else { (Color32::from_rgb(0x2B, 0x26, 0x6E), Color32::from_rgb(0x8C, 0x88, 0xB5)) }
-    } else { (if resp.hovered() && enabled { HOVER } else { PAGE }, if enabled { BRIGHT } else { Color32::from_rgb(0x5C, 0x63, 0x6B) }) };
-    if primary { ui.painter().rect_filled(r, 6.0, fill); } else { ui.painter().rect(r, 6.0, fill, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside); }
-    let g = ui.fonts_mut(|f| f.layout_no_wrap(label.to_string(), regular(BODY), fg));
-    let w = g.size().x + if glyph_char.is_some() { 20.0 } else { 0.0 };
-    let x = r.center().x - w / 2.0;
-    if let Some(ch) = glyph_char { glyph(ui, pos2(x + 6.0, r.center().y), ch, 13.0, fg); }
-    ui.painter().galley(pos2(x + if glyph_char.is_some() { 20.0 } else { 0.0 }, r.center().y - g.size().y / 2.0), g, fg);
+    let look = if primary { ButtonLook::walkthroughs_filled() } else { ButtonLook::walkthroughs_outlined() };
+    let resp = button_look(ui, r, glyph_char.unwrap_or('\0'), label, id, enabled, regular(BODY), look);
     enabled && resp.clicked()
 }
 
@@ -135,9 +129,9 @@ fn new_tour(app: &FlowApp) -> Tour {
 }
 
 fn list(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
-    let x = inner.left() + crate::app_details::INSET;
+    let x = inner.left() + crate::control::INSET;
     let right = inner.right() - 10.0;
-    text(ui, pos2(x - 3.0, inner.top() + 42.0), Align2::LEFT_CENTER, "Walkthroughs", bold(TITLE), BRIGHT);
+    text(ui, pos2(x - 3.0, inner.top() + 42.0), Align2::LEFT_CENTER, "Walkthroughs", bold(TITLE), TEXT);
     text(ui, pos2(x, inner.top() + 66.0), Align2::LEFT_CENTER, "Guide your users by creating app walkthroughs.", regular(SUBTITLE), MUTED);
     // Search and Create New.
     let search = Rect::from_min_max(pos2(x, inner.top() + 92.0), pos2(right - 138.0, inner.top() + 124.0));
@@ -145,13 +139,13 @@ fn list(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
     let mut query = ui.data(|d| d.get_temp::<String>(qid).unwrap_or_default());
     let focused = ui.memory(|m| m.has_focus(qid.with("edit")));
     frame(ui, search, focused, false);
-    glyph(ui, pos2(search.left() + 16.0, search.center().y), SEARCH, 13.0, MUTED);
+    glyph(ui, pos2(search.left() + 16.0, search.center().y), icon::SEARCH, 13.0, MUTED);
     let field = Rect::from_min_max(search.min + vec2(30.0, 1.0), search.max - vec2(8.0, 1.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(field).layout(egui::Layout::left_to_right(egui::Align::Center)));
-    child.add_sized(field.size(), egui::TextEdit::singleline(&mut query).id(qid.with("edit")).frame(false).font(regular(BODY)).text_color(BRIGHT)
+    child.add_sized(field.size(), egui::TextEdit::singleline(&mut query).id(qid.with("edit")).frame(false).font(regular(BODY)).text_color(TEXT)
         .hint_text(egui::RichText::new("Search walkthroughs...").font(regular(BODY)).color(MUTED)).margin(egui::Margin::ZERO).vertical_align(egui::Align::Center));
     ui.data_mut(|d| d.insert_temp(qid, query.clone()));
-    if button(ui, Rect::from_min_max(pos2(right - 126.0, search.top()), pos2(right, search.bottom())), Id::new("walk-create"), Some(PLUS), "Create New", true, true) {
+    if button(ui, Rect::from_min_max(pos2(right - 126.0, search.top()), pos2(right, search.bottom())), Id::new("walk-create"), Some(icon::PLUS), "Create New", true, true) {
         let t = new_tour(app);
         open(ui.ctx(), t, false);
     }
@@ -162,19 +156,19 @@ fn list(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
         let pic = Rect::from_center_size(pos2(cx, inner.top() + 351.0), vec2(240.0, 158.0));
         ui.painter().rect_filled(pic, 8.0, Color32::from_rgb(0x1C, 0x1F, 0x24));
         ui.painter().rect_filled(Rect::from_min_size(pic.min + vec2(8.0, 8.0), vec2(22.0, 6.0)), 2.0, Color32::from_rgb(0x3A, 0x3F, 0x46));
-        ui.painter().rect_filled(Rect::from_min_size(pos2(pic.right() - 38.0, pic.top() + 8.0), vec2(28.0, 6.0)), 2.0, ACCENT);
+        ui.painter().rect_filled(Rect::from_min_size(pos2(pic.right() - 38.0, pic.top() + 8.0), vec2(28.0, 6.0)), 2.0, crate::app::ACCENT);
         for i in 0..14 { for c in 0..4 {
             let w = [42.0, 30.0, 30.0, 18.0][c];
             let r = Rect::from_min_size(pos2(pic.left() + 26.0 + [0.0, 64.0, 128.0, 190.0][c], pic.top() + 34.0 + 8.0 * i as f32), vec2(w, 3.0));
             ui.painter().rect_filled(r, 1.0, Color32::from_rgb(0x2A, 0x2E, 0x34));
         }}
         ui.painter().rect_filled(Rect::from_min_size(pic.min + vec2(30.0, 18.0), vec2(40.0, 14.0)), 2.0, Color32::from_rgb(0x30, 0x34, 0x3A));
-        text(ui, pos2(cx, inner.top() + 455.0), Align2::CENTER_CENTER, "No Walkthroughs", semibold(14.0), BRIGHT);
+        text(ui, pos2(cx, inner.top() + 455.0), Align2::CENTER_CENTER, "No Walkthroughs", semibold(14.0), TEXT);
         let mut job = egui::text::LayoutJob::simple("You haven't created any walkthroughs for your app yet.".into(), regular(BODY), MUTED, 240.0);
         job.halign = egui::Align::Center;
         let g = ui.fonts_mut(|f| f.layout_job(job));
         ui.painter().galley(pos2(cx, inner.top() + 470.0), g, MUTED);
-        if button(ui, Rect::from_center_size(pos2(cx, inner.top() + 500.0 + 30.0), vec2(126.0, 32.0)), Id::new("walk-create-empty"), Some(PLUS), "Create New", true, true) {
+        if button(ui, Rect::from_center_size(pos2(cx, inner.top() + 500.0 + 30.0), vec2(126.0, 32.0)), Id::new("walk-create-empty"), Some(icon::PLUS), "Create New", true, true) {
             let t = new_tour(app);
             open(ui.ctx(), t, false);
         }
@@ -186,19 +180,19 @@ fn list(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
     for (index, tour) in all.iter().enumerate().filter(|(_, t)| t.name.to_lowercase().contains(&query.to_lowercase())) {
         let r = Rect::from_min_max(pos2(x, y), pos2(right, y + 56.0));
         let resp = ui.interact(r, Id::new(("walk-row", tour.id)), Sense::click());
-        ui.painter().rect(r, 8.0, if resp.hovered() { HOVER } else { PAGE }, Stroke::new(1.0, CARD_BORDER), StrokeKind::Inside);
+        ui.painter().rect(r, 8.0, if resp.hovered() { MENU_HIGHLIGHT } else { PANEL }, Stroke::new(1.0, CARD_BORDER), StrokeKind::Inside);
         glyph(ui, pos2(r.left() + 22.0, r.center().y), FOOTPRINTS, 14.0, MUTED);
-        text(ui, pos2(r.left() + 42.0, r.top() + 19.0), Align2::LEFT_CENTER, &tour.name, semibold(BODY), BRIGHT);
+        text(ui, pos2(r.left() + 42.0, r.top() + 19.0), Align2::LEFT_CENTER, &tour.name, semibold(BODY), TEXT);
         let page_name = app.project.page(tour.page).map(|p| p.name.clone()).unwrap_or_default();
         let detail = format!("{page_name} · {} step{}", tour.steps.len(), if tour.steps.len() == 1 { "" } else { "s" });
         text(ui, pos2(r.left() + 42.0, r.top() + 38.0), Align2::LEFT_CENTER, &if tour.description.is_empty() { detail } else { format!("{detail} · {}", tour.description) }, regular(12.0), MUTED);
-        let bin = icon_button(ui, pos2(r.right() - 24.0, r.center().y), TRASH, Id::new(("walk-delete", tour.id)), "Delete walkthrough");
+        let bin = tool_button(ui, pos2(r.right() - 24.0, r.center().y), icon::BIN, Id::new(("walk-delete", tour.id)), "Delete walkthrough");
         if bin.clicked() { remove = Some(index); } else if resp.clicked() { open(ui.ctx(), tour.clone(), true); }
         y = r.bottom() + 8.0;
     }
     if let Some(index) = remove {
         all.remove(index);
-        app.project.scope().settings.insert("walk.tours".into(), serde_json::to_string(&all).unwrap());
+        setting::walk::TOURS.store(app.project.scope(), &all);
     }
 }
 
@@ -206,7 +200,7 @@ fn list(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
 
 fn editor(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
     let Some(mut d) = ui.ctx().data(|data| data.get_temp::<Draft>(draft_id())) else { return };
-    let x = inner.left() + crate::app_details::INSET;
+    let x = inner.left() + crate::control::INSET;
     let lx_end = inner.left() + 716.0;
     let px = inner.left() + 740.0;
     let issues = issues(&app.project, &d.tour);
@@ -214,19 +208,19 @@ fn editor(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
     // Breadcrumb: « ⇄ Walkthroughs › Name » and Add walkthrough.
     let crumb = Rect::from_min_size(pos2(x, top + 30.0), vec2(139.0, 30.0));
     let cr = ui.interact(crumb, Id::new("walk-crumb"), Sense::click());
-    ui.painter().rect(crumb, 6.0, if cr.hovered() { HOVER } else { PAGE }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
-    glyph(ui, pos2(crumb.left() + 23.0, crumb.center().y), SWAP, 13.0, BRIGHT);
-    text(ui, pos2(crumb.left() + 38.0, crumb.center().y), Align2::LEFT_CENTER, "Walkthroughs", semibold(BODY), BRIGHT);
-    glyph(ui, pos2(crumb.right() + 15.0, crumb.center().y), CHEVRON_RIGHT, 13.0, MUTED);
+    ui.painter().rect(crumb, 6.0, if cr.hovered() { MENU_HIGHLIGHT } else { PANEL }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
+    glyph(ui, pos2(crumb.left() + 23.0, crumb.center().y), SWAP, 13.0, TEXT);
+    text(ui, pos2(crumb.left() + 38.0, crumb.center().y), Align2::LEFT_CENTER, "Walkthroughs", semibold(BODY), TEXT);
+    glyph(ui, pos2(crumb.right() + 15.0, crumb.center().y), icon::CHEVRON_RIGHT, 13.0, MUTED);
     let name = if d.tour.name.is_empty() { "Walkthrough".to_string() } else { d.tour.name.clone() };
     let crumb_name = Rect::from_min_max(pos2(crumb.right() + 26.0, crumb.top()), pos2(inner.right() - 160.0, crumb.bottom()));
-    let g = ui.fonts_mut(|f| f.layout_no_wrap(name.clone(), semibold(BODY), BRIGHT));
+    let g = ui.fonts_mut(|f| f.layout_no_wrap(name.clone(), semibold(BODY), TEXT));
     let shown = if g.size().x > crumb_name.width() {
         let mut s = name.clone();
-        while !s.is_empty() && ui.fonts_mut(|f| f.layout_no_wrap(format!("{s}..."), semibold(BODY), BRIGHT)).size().x > crumb_name.width() { s.pop(); }
+        while !s.is_empty() && ui.fonts_mut(|f| f.layout_no_wrap(format!("{s}..."), semibold(BODY), TEXT)).size().x > crumb_name.width() { s.pop(); }
         format!("{s}...")
     } else { name.clone() };
-    text(ui, pos2(crumb_name.left(), crumb.center().y), Align2::LEFT_CENTER, &shown, semibold(BODY), BRIGHT);
+    text(ui, pos2(crumb_name.left(), crumb.center().y), Align2::LEFT_CENTER, &shown, semibold(BODY), TEXT);
     let ok = issues.is_empty() && !d.tour.steps.is_empty();
     let add_label = if d.existing { "Save walkthrough" } else { "Add walkthrough" };
     let add_r = Rect::from_min_max(pos2(inner.right() - 167.0, crumb.top()), pos2(inner.right() - 30.0, crumb.bottom()));
@@ -236,7 +230,7 @@ fn editor(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
     }
     if cr.clicked() { ui.data_mut(|data| data.insert_temp(Id::new("walk-leave"), true)); }
     // Create walkthrough, the issues badge and Start preview.
-    text(ui, pos2(x, top + 89.0), Align2::LEFT_CENTER, if d.existing { "Edit walkthrough" } else { "Create walkthrough" }, semibold(14.5), BRIGHT);
+    text(ui, pos2(x, top + 89.0), Align2::LEFT_CENTER, if d.existing { "Edit walkthrough" } else { "Create walkthrough" }, semibold(14.5), TEXT);
     text(ui, pos2(x, top + 115.0), Align2::LEFT_CENTER, "Add the walkthrough name, description, and steps below.", regular(BODY), MUTED);
     let sp = Rect::from_min_max(pos2(lx_end - 137.0, top + 75.0), pos2(lx_end, top + 104.0));
     if button(ui, sp, Id::new("walk-start"), Some(PLAY), "Start preview", false, true) {
@@ -244,7 +238,7 @@ fn editor(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
     }
     if !issues.is_empty() {
         let label = format!("{} issue{}", issues.len(), if issues.len() == 1 { "" } else { "s" });
-        let w = ui.fonts_mut(|f| f.layout_no_wrap(label.clone(), regular(BODY), RED)).size().x + 42.0;
+        let w = ui.fonts_mut(|f| f.layout_no_wrap(label.clone(), regular(BODY), crate::app::RED)).size().x + 42.0;
         let badge = Rect::from_min_max(pos2(sp.left() - 8.0 - w, sp.top()), pos2(sp.left() - 8.0, sp.bottom()));
         let br = ui.interact(badge, Id::new("walk-issues"), Sense::click());
         ui.painter().rect_filled(badge, 6.0, Color32::from_rgb(0x2E, 0x1E, 0x1F));
@@ -252,12 +246,12 @@ fn editor(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
         text(ui, pos2(badge.left() + 31.0, badge.center().y), Align2::LEFT_CENTER, &label, regular(BODY), Color32::from_rgb(0xE3, 0x5D, 0x4F));
         let pid = Id::new("walk-issues-open");
         if br.clicked() { ui.data_mut(|data| { let o = data.get_temp::<bool>(pid).unwrap_or(false); data.insert_temp(pid, !o); }); }
-        if !ui.data(|data| data.get_temp::<bool>(pid).unwrap_or(false)) { tip(ui, &br, &issues[0]); }
+        if !ui.data(|data| data.get_temp::<bool>(pid).unwrap_or(false)) { pointer_tip(ui, &br, &issues[0]); }
         if ui.data(|data| data.get_temp::<bool>(pid).unwrap_or(false)) && !issues_popup(ui, badge, &issues) { ui.data_mut(|data| data.remove::<bool>(pid)); }
     }
     // Name, Description, Page.
     text(ui, pos2(x, top + 150.0), Align2::LEFT_CENTER, "Name", regular(BODY), MUTED);
-    let name_g = wrapped(ui, if d.tour.name.is_empty() { " " } else { &d.tour.name }, regular(BODY), BRIGHT, 316.0);
+    let name_g = wrapped(ui, if d.tour.name.is_empty() { " " } else { &d.tour.name }, regular(BODY), TEXT, 316.0);
     let name_h = (name_g.size().y + 14.0).max(30.0);
     let name_r = Rect::from_min_size(pos2(x, top + 164.0), vec2(336.0, name_h));
     multiline(ui, Id::new("walk-name"), name_r, &mut d.tour.name, "Add walkthrough name...", false);
@@ -278,17 +272,17 @@ fn editor(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
     let rule_y = (pr.bottom().max(top + 255.0)) + 14.0;
     ui.painter().hline(inner.left()..=lx_end + 12.0, rule_y, Stroke::new(1.0, Color32::from_rgb(0x1B, 0x1E, 0x22)));
     let sy = rule_y + 28.0;
-    text(ui, pos2(x, sy), Align2::LEFT_CENTER, "Walkthrough steps", semibold(14.5), BRIGHT);
+    text(ui, pos2(x, sy), Align2::LEFT_CENTER, "Walkthrough steps", semibold(14.5), TEXT);
     text(ui, pos2(x, sy + 26.0), Align2::LEFT_CENTER, "Define the walkthrough steps to show on the current page.", regular(BODY), MUTED);
     if !d.tour.steps.is_empty() {
         let all_collapsed = d.tour.steps.iter().all(|s| d.collapsed.contains(&s.id));
         let label = if all_collapsed { "Expand all" } else { "Collapse all" };
-        let tw = ui.fonts_mut(|f| f.layout_no_wrap(label.into(), regular(BODY), BRIGHT)).size().x;
+        let tw = ui.fonts_mut(|f| f.layout_no_wrap(label.into(), regular(BODY), TEXT)).size().x;
         let r = Rect::from_min_max(pos2(lx_end - 30.0 - tw - 22.0, sy - 14.0), pos2(lx_end - 14.0, sy + 14.0));
         let resp = ui.interact(r, Id::new("walk-collapse"), Sense::click());
-        if resp.hovered() { ui.painter().rect_filled(r, 6.0, HOVER); }
-        glyph(ui, pos2(r.left() + 12.0, sy), COLLAPSE, 13.0, BRIGHT);
-        text(ui, pos2(r.left() + 25.0, sy), Align2::LEFT_CENTER, label, regular(BODY), BRIGHT);
+        if resp.hovered() { ui.painter().rect_filled(r, 6.0, MENU_HIGHLIGHT); }
+        glyph(ui, pos2(r.left() + 12.0, sy), COLLAPSE, 13.0, TEXT);
+        text(ui, pos2(r.left() + 25.0, sy), Align2::LEFT_CENTER, label, regular(BODY), TEXT);
         if resp.clicked() {
             if all_collapsed { d.collapsed.clear(); } else { d.collapsed = d.tour.steps.iter().map(|s| s.id).collect(); }
         }
@@ -316,7 +310,7 @@ fn editor(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
     if save {
         let mut all = tours(&app.project);
         match all.iter_mut().find(|t| t.id == d.tour.id) { Some(t) => *t = d.tour.clone(), None => all.push(d.tour.clone()) }
-        app.project.scope().settings.insert("walk.tours".into(), serde_json::to_string(&all).unwrap());
+        setting::walk::TOURS.store(app.project.scope(), &all);
         close(ui.ctx());
         return;
     }
@@ -327,10 +321,10 @@ fn editor(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
 fn multiline(ui: &mut Ui, id: Id, r: Rect, value: &mut String, hint: &str, area: bool) {
     let focused = ui.memory(|m| m.has_focus(id));
     frame(ui, r, focused, false);
-    if focused { ui.painter().rect_stroke(r.shrink(1.0), 5.0, Stroke::new(1.0, FOCUS.gamma_multiply(0.45)), StrokeKind::Inside); }
+    if focused { ui.painter().rect_stroke(r.shrink(1.0), 5.0, Stroke::new(1.0, ACCENT.gamma_multiply(0.45)), StrokeKind::Inside); }
     let inner = Rect::from_min_max(r.min + vec2(10.0, if area { 8.0 } else { 7.0 }), r.max - vec2(10.0, 6.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::top_down(egui::Align::Min)));
-    child.add_sized(inner.size(), egui::TextEdit::multiline(value).id(id).frame(false).font(regular(BODY)).text_color(BRIGHT)
+    child.add_sized(inner.size(), egui::TextEdit::multiline(value).id(id).frame(false).font(regular(BODY)).text_color(TEXT)
         .hint_text(egui::RichText::new(hint).font(regular(BODY)).color(MUTED)).margin(egui::Margin::ZERO).desired_rows(1));
     if !area { value.retain(|c| c != '\n'); }
 }
@@ -352,21 +346,21 @@ fn issues_popup(ui: &mut Ui, badge: Rect, issues: &[String]) -> bool {
     let pos = pos2(badge.left() - 314.0, badge.top() + 48.0);
     let area = egui::Area::new(Id::new("walk-issues-pop")).order(egui::Order::Foreground).fixed_pos(pos).show(ui.ctx(), |ui| {
         let (r, _) = ui.allocate_exact_size(vec2(398.0, h + 20.0), Sense::hover());
-        ui.painter().rect(r, 8.0, POPUP, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
-        let t = text(ui, pos2(r.left() + 16.0, r.top() + 23.0), Align2::LEFT_CENTER, "Issues", semibold(BODY), BRIGHT);
+        ui.painter().rect(r, 8.0, PANEL, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
+        let t = text(ui, pos2(r.left() + 16.0, r.top() + 23.0), Align2::LEFT_CENTER, "Issues", semibold(BODY), TEXT);
         text(ui, pos2(t.right() + 8.0, r.top() + 23.0), Align2::LEFT_CENTER, &issues.len().to_string(), regular(12.0), MUTED);
-        if icon_button(ui, pos2(r.right() - 24.0, r.top() + 23.0), CLOSE, Id::new("walk-issues-x"), "").clicked() { keep = false; }
+        if tool_button(ui, pos2(r.right() - 24.0, r.top() + 23.0), icon::X, Id::new("walk-issues-x"), "").clicked() { keep = false; }
         let tabs = Rect::from_min_size(r.min + vec2(16.0, 48.0), vec2(374.0, 32.0));
         ui.painter().rect_filled(tabs, 6.0, TRACK);
         let half = Rect::from_min_size(pos2(tabs.center().x, tabs.top() + 2.0), vec2(tabs.width() / 2.0 - 2.0, 28.0));
-        ui.painter().rect_filled(half, 5.0, PAGE);
+        ui.painter().rect_filled(half, 5.0, PANEL);
         text(ui, pos2(tabs.left() + tabs.width() / 4.0, tabs.center().y), Align2::CENTER_CENTER, "Warnings  0", regular(BODY), MUTED);
-        text(ui, pos2(tabs.left() + tabs.width() * 0.75, tabs.center().y), Align2::CENTER_CENTER, &format!("Errors  {}", issues.len()), regular(BODY), BRIGHT);
+        text(ui, pos2(tabs.left() + tabs.width() * 0.75, tabs.center().y), Align2::CENTER_CENTER, &format!("Errors  {}", issues.len()), regular(BODY), TEXT);
         ui.painter().hline(r.x_range(), r.top() + 96.0, Stroke::new(1.0, POPUP_BORDER));
         for (i, e) in issues.iter().enumerate() {
             let y = r.top() + 115.0 + 52.0 * i as f32;
             glyph(ui, pos2(r.left() + 24.0, y), ALERT, 12.0, Color32::from_rgb(0xE3, 0x5D, 0x4F));
-            text(ui, pos2(r.left() + 38.0, y), Align2::LEFT_CENTER, "Project Walkthroughs", regular(BODY), BRIGHT);
+            text(ui, pos2(r.left() + 38.0, y), Align2::LEFT_CENTER, "Project Walkthroughs", regular(BODY), TEXT);
             text(ui, pos2(r.left() + 38.0, y + 20.0), Align2::LEFT_CENTER, e, regular(12.0), MUTED);
         }
     });
@@ -386,15 +380,15 @@ fn confirm(ui: &mut Ui, id: Id, message: &str, cancel: Option<&str>) -> Option<b
     });
     egui::Area::new(id.with("box")).order(egui::Order::Debug).fixed_pos(pos2(screen.center().x - 200.0, screen.center().y - 73.0)).show(ui.ctx(), |ui| {
         let (r, _) = ui.allocate_exact_size(vec2(400.0, 144.0), Sense::click());
-        ui.painter().rect(r, 10.0, POPUP, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
-        let g = wrapped(ui, message, semibold(BODY), BRIGHT, 345.0);
-        ui.painter().galley(r.min + vec2(24.0, 22.0), g, BRIGHT);
+        ui.painter().rect(r, 10.0, PANEL, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
+        let g = wrapped(ui, message, semibold(BODY), TEXT, 345.0);
+        ui.painter().galley(r.min + vec2(24.0, 22.0), g, TEXT);
         let yes = Rect::from_min_size(pos2(r.right() - 64.0, r.bottom() - 48.0), vec2(52.0, 30.0));
         let no_w = if cancel.is_some() { 70.0 } else { 40.0 };
         let no = Rect::from_min_size(pos2(yes.left() - 8.0 - no_w, yes.top()), vec2(no_w, 30.0));
         let nr = ui.interact(no, id.with("no"), Sense::click());
-        ui.painter().rect(no, 6.0, if nr.hovered() { HOVER } else { POPUP }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
-        text(ui, no.center(), Align2::CENTER_CENTER, cancel.unwrap_or("No"), regular(BODY), BRIGHT);
+        ui.painter().rect(no, 6.0, if nr.hovered() { MENU_HIGHLIGHT } else { PANEL }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
+        text(ui, no.center(), Align2::CENTER_CENTER, cancel.unwrap_or("No"), regular(BODY), TEXT);
         let yr = ui.interact(yes, id.with("yes"), Sense::click());
         ui.painter().rect_filled(yes, 6.0, if yr.hovered() { Color32::from_rgb(0xE0, 0x4E, 0x3A) } else { Color32::from_rgb(0xCF, 0x45, 0x33) });
         text(ui, yes.center(), Align2::CENTER_CENTER, "Yes", semibold(BODY), Color32::WHITE);
@@ -421,25 +415,25 @@ fn steps(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, x: f32, lx_end: f32) {
         // The grip.
         let grip = Rect::from_center_size(pos2(x + 19.0, header.center().y), vec2(12.0, 20.0));
         let gr = ui.interact(grip, Id::new(("walk-grip", id)), Sense::drag());
-        glyph(ui, grip.center(), GRIP, 12.0, MUTED);
+        glyph(ui, grip.center(), icon::GRIP_VERTICAL, 12.0, MUTED);
         if gr.dragged() {
             if let Some(p) = ui.input(|inp| inp.pointer.interact_pos()) { if p.y < header.top() && i > 0 { moved = Some((i, i - 1)); } else if p.y > header.bottom() && i + 1 < count { moved = Some((i, i + 1)); } }
         }
         // The step chip: its name (or « Step N »), red with ⚠ when in error.
         let step = &mut d.tour.steps[i];
         let label = if step.title.trim().is_empty() { format!("Step {}", i + 1) } else { step.title.clone() };
-        let lw = ui.fonts_mut(|f| f.layout_no_wrap(label.clone(), semibold(BODY), BRIGHT)).size().x;
+        let lw = ui.fonts_mut(|f| f.layout_no_wrap(label.clone(), semibold(BODY), TEXT)).size().x;
         let chip = Rect::from_min_size(pos2(x + 35.0, header.top() + 12.0), vec2((lw + 47.0).max(107.0), 30.0));
         let chr = ui.interact(chip, Id::new(("walk-chip", id)), Sense::click());
-        let (fill, fg) = if error { (Color32::from_rgb(0x3A, 0x1F, 0x1F), Color32::from_rgb(0xE3, 0x5D, 0x4F)) } else { (Color32::from_rgb(0x23, 0x27, 0x2E), BRIGHT) };
+        let (fill, fg) = if error { (Color32::from_rgb(0x3A, 0x1F, 0x1F), Color32::from_rgb(0xE3, 0x5D, 0x4F)) } else { (Color32::from_rgb(0x23, 0x27, 0x2E), TEXT) };
         ui.painter().rect_filled(chip, 6.0, if chr.hovered() && !error { Color32::from_rgb(0x2A, 0x2F, 0x36) } else { fill });
-        glyph(ui, pos2(chip.left() + 18.0, chip.center().y), if error { crate::general_controls::WARNING } else { FOOTPRINTS }, 13.0, fg);
+        glyph(ui, pos2(chip.left() + 18.0, chip.center().y), if error { crate::control::icon::TRIANGLE_ALERT } else { FOOTPRINTS }, 13.0, fg);
         text(ui, pos2(chip.left() + 34.0, chip.center().y), Align2::LEFT_CENTER, &label, semibold(BODY), fg);
         if step.disabled { text(ui, pos2(chip.right() + 6.0, chip.top() - 2.0), Align2::LEFT_BOTTOM, "", regular(10.0), MUTED); }
         let pop = Id::new(("walk-step-pop", id));
         if chr.clicked() { ui.data_mut(|data| { let o = data.get_temp::<bool>(pop).unwrap_or(false); data.insert_temp(pop, !o); }); }
         let pop_open = ui.data(|data| data.get_temp::<bool>(pop).unwrap_or(false));
-        if !pop_open { crate::general_controls::tip_at(ui, &chr, TIP_STEP_CHIP, false); }
+        if !pop_open { crate::control::pointer_tip_at(ui, &chr, TIP_STEP_CHIP, false); }
         // The target widget.
         let wf = Rect::from_min_size(pos2(x + 155.0, chip.top()), vec2(339.0, 30.0));
         let wr = ui.interact(wf, Id::new(("walk-widget", id)), Sense::click());
@@ -449,21 +443,21 @@ fn steps(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, x: f32, lx_end: f32) {
             Some((pname, wname)) => {
                 crate::nav_bar_settings::page_glyph(ui, pos2(wf.left() + 17.0, wf.center().y), MUTED);
                 let t = text(ui, pos2(wf.left() + 31.0, wf.center().y), Align2::LEFT_CENTER, pname, regular(BODY), MUTED);
-                text(ui, pos2(t.right() + 6.0, wf.center().y), Align2::LEFT_CENTER, wname, semibold(BODY), BRIGHT);
+                text(ui, pos2(t.right() + 6.0, wf.center().y), Align2::LEFT_CENTER, wname, semibold(BODY), TEXT);
             }
             None => {
                 let t = text(ui, pos2(wf.left() + 12.0, wf.center().y), Align2::LEFT_CENTER, "Widget", regular(BODY), MUTED);
-                text(ui, pos2(t.right() + 6.0, wf.center().y), Align2::LEFT_CENTER, "Unset", semibold(BODY), BRIGHT);
+                text(ui, pos2(t.right() + 6.0, wf.center().y), Align2::LEFT_CENTER, "Unset", semibold(BODY), TEXT);
             }
         }
         glyph(ui, pos2(wf.right() - 18.0, wf.center().y), TARGET, 13.0, MUTED);
         if wr.clicked() { d.picking = Some((i, (step.target != 0).then_some(step.target))); d.playing = None; }
         // The bin and the chevron.
-        let bin = icon_button(ui, pos2(header.right() - 51.0, header.center().y - 2.0), TRASH, Id::new(("walk-bin", id)), "Delete walkthrough step");
+        let bin = tool_button(ui, pos2(header.right() - 51.0, header.center().y - 2.0), icon::BIN, Id::new(("walk-bin", id)), "Delete walkthrough step");
         if bin.clicked() { ui.data_mut(|data| data.insert_temp(Id::new("walk-delete-step"), id)); }
         let chev = Rect::from_center_size(pos2(header.right() - 23.0, header.center().y - 2.0), vec2(20.0, 20.0));
         let chev_r = ui.interact(chev, Id::new(("walk-chev", id)), Sense::click());
-        glyph(ui, chev.center(), if collapsed { CHEVRON_RIGHT } else { CHEVRON_DOWN }, 13.0, MUTED);
+        glyph(ui, chev.center(), if collapsed { icon::CHEVRON_RIGHT } else { icon::CHEVRON_DOWN }, 13.0, MUTED);
         if chev_r.clicked() { if collapsed { d.collapsed.remove(&id); } else { d.collapsed.insert(id); } }
         let mut bottom = header.bottom() - 4.0;
         if !collapsed {
@@ -478,9 +472,9 @@ fn steps(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, x: f32, lx_end: f32) {
             }
             let gem = Rect::from_min_size(pos2(cf.right() + 15.0, cf.top()), vec2(32.0, 30.0));
             let gr = ui.interact(gem, Id::new(("walk-gem", id)), Sense::click());
-            ui.painter().rect(gem, 6.0, if gr.hovered() { HOVER } else { PAGE }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
-            glyph(ui, gem.center(), GEM, 13.0, BRIGHT);
-            tip(ui, &gr, "Create new component");
+            ui.painter().rect(gem, 6.0, if gr.hovered() { MENU_HIGHLIGHT } else { PANEL }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
+            glyph(ui, gem.center(), GEM, 13.0, TEXT);
+            pointer_tip(ui, &gr, "Create new component");
             if gr.clicked() {
                 // Leaves the settings for the page editor's New Component dialog; the draft stays.
                 app.left = LeftTab::Pages;
@@ -502,21 +496,21 @@ fn steps(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, x: f32, lx_end: f32) {
                 let cell = Rect::from_min_size(pos2(track.left() + 2.0 + 118.0 * k as f32, track.top() + 2.0), vec2(118.0, 26.0));
                 let r = ui.interact(cell, Id::new(("walk-shape", id, k)), Sense::click());
                 let on = step.shape == shape;
-                if on { ui.painter().rect(cell, 5.0, PAGE, Stroke::new(1.0, Color32::from_rgb(0x1C, 0x1F, 0x24)), StrokeKind::Inside); }
-                let gc = if on { BRIGHT } else { MUTED };
+                if on { ui.painter().rect(cell, 5.0, PANEL, Stroke::new(1.0, Color32::from_rgb(0x1C, 0x1F, 0x24)), StrokeKind::Inside); }
+                let gc = if on { TEXT } else { MUTED };
                 let _ = g;
                 if k == 0 { ui.painter().circle_stroke(pos2(cell.left() + 16.0, cell.center().y), 6.5, Stroke::new(1.4, gc)); }
                 else { ui.painter().rect_stroke(Rect::from_center_size(pos2(cell.left() + 16.0, cell.center().y), vec2(15.0, 11.0)), 1.5, Stroke::new(1.4, gc), StrokeKind::Middle); }
-                text(ui, pos2(cell.left() + 74.0, cell.center().y), Align2::CENTER_CENTER, shape, if on { semibold(BODY) } else { regular(BODY) }, if on { BRIGHT } else { MUTED });
+                text(ui, pos2(cell.left() + 74.0, cell.center().y), Align2::CENTER_CENTER, shape, if on { semibold(BODY) } else { regular(BODY) }, if on { TEXT } else { MUTED });
                 if r.clicked() { step.shape = shape.into(); }
             }
             text(ui, pos2(cx, y0 + 141.0), Align2::LEFT_CENTER, "Overlay Color", regular(BODY), MUTED);
-            let key = format!("walk.draft.overlay.{id}");
-            app.project.scope().settings.insert(key.clone(), step.overlay.clone());
+            let key = setting::draft::walk_overlay(id);
+            key.set(app.project.scope(), step.overlay.clone());
             // The pop-up opens right of the steps (the original's place for it here).
             color_field_at(app, ui, &key, Rect::from_min_size(pos2(cx, y0 + 154.0), vec2(131.0, 30.0)), "", "Unset", true, lx_end + 23.0 + 288.0);
             let step = &mut d.tour.steps[i];
-            step.overlay = app.project.scope().settings.remove(&key).unwrap_or_default();
+            step.overlay = key.clear(app.project.scope()).unwrap_or_default();
             text(ui, pos2(cx + 144.0, y0 + 141.0), Align2::LEFT_CENTER, "Skip Alignment", regular(BODY), MUTED);
             let skip: Vec<String> = SKIP_ALIGNMENTS.iter().map(|s| s.to_string()).collect();
             if let Some(v) = dropdown(ui, Id::new(("walk-skip", id)), Rect::from_min_size(pos2(cx + 144.0, y0 + 154.0), vec2(259.0, 30.0)), &step.skip_alignment, "", &skip, None) {
@@ -543,7 +537,7 @@ fn steps(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, x: f32, lx_end: f32) {
         }
     }
     let r = Rect::from_min_size(pos2(x, ui.cursor().top()), vec2(109.0, 30.0));
-    if button(ui, r, Id::new("walk-add-step"), Some(PLUS), "Add step", false, true) {
+    if button(ui, r, Id::new("walk-add-step"), Some(icon::PLUS), "Add step", false, true) {
         d.tour.steps.push(TourStep::default());
     }
     ui.allocate_rect(Rect::from_min_max(r.min, r.max + vec2(0.0, 24.0)), Sense::hover());
@@ -559,13 +553,13 @@ fn list_or_empty(ui: &mut Ui, id: Id, r: Rect, value: &str, hint: &str, items: &
     let mut open = ui.data(|d| d.get_temp::<bool>(open_id).unwrap_or(false));
     frame(ui, r, false, resp.hovered() || open);
     text(ui, pos2(r.left() + 12.0, r.center().y), Align2::LEFT_CENTER, hint, regular(BODY), MUTED);
-    glyph(ui, pos2(r.right() - 16.0, r.center().y), CHEVRON_DOWN, 13.0, MUTED);
+    glyph(ui, pos2(r.right() - 16.0, r.center().y), icon::CHEVRON_DOWN, 13.0, MUTED);
     if resp.clicked() { open = !open; }
     if open {
         let list = Rect::from_min_size(pos2(r.left(), r.bottom() + 4.0), vec2(r.width(), 40.0));
         egui::Area::new(id.with("list")).order(egui::Order::Foreground).fixed_pos(list.min).show(ui.ctx(), |ui| {
             let (lr, _) = ui.allocate_exact_size(list.size(), Sense::hover());
-            ui.painter().rect(lr, 6.0, POPUP, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
+            ui.painter().rect(lr, 6.0, PANEL, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
             text(ui, pos2(lr.left() + 12.0, lr.center().y), Align2::LEFT_CENTER, "No matches", regular(BODY), MUTED);
         });
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) || (ui.input(|i| i.pointer.any_pressed()) && !resp.hovered()) { open = false; }
@@ -581,19 +575,19 @@ fn step_popup(ui: &mut Ui, step: &mut TourStep, chip: Rect) -> bool {
     let mut keep = true;
     let area = egui::Area::new(id).order(egui::Order::Foreground).fixed_pos(pos).show(ui.ctx(), |ui| {
         let (r, _) = ui.allocate_exact_size(vec2(358.0, 266.0), Sense::click());
-        ui.painter().rect(r, 8.0, POPUP, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
+        ui.painter().rect(r, 8.0, PANEL, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
         text(ui, pos2(r.left() + 12.0, r.top() + 21.0), Align2::LEFT_CENTER, "Step Name", regular(BODY), MUTED);
         let nf = Rect::from_min_size(r.min + vec2(12.0, 35.0), vec2(334.0, 30.0));
         let nid = id.with("name");
         frame(ui, nf, ui.memory(|m| m.has_focus(nid)), false);
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(nf.shrink2(vec2(10.0, 1.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
-        let resp = child.add_sized(nf.shrink2(vec2(10.0, 1.0)).size(), egui::TextEdit::singleline(&mut step.title).id(nid).frame(false).font(regular(BODY)).text_color(BRIGHT).margin(egui::Margin::ZERO).vertical_align(egui::Align::Center));
+        let resp = child.add_sized(nf.shrink2(vec2(10.0, 1.0)).size(), egui::TextEdit::singleline(&mut step.title).id(nid).frame(false).font(regular(BODY)).text_color(TEXT).margin(egui::Margin::ZERO).vertical_align(egui::Align::Center));
         let _ = resp;
         text(ui, pos2(r.left() + 12.0, r.top() + 88.0), Align2::LEFT_CENTER, "Description", regular(BODY), MUTED);
         let df = Rect::from_min_size(r.min + vec2(12.0, 102.0), vec2(334.0, 107.0));
         frame(ui, df, false, false);
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(df.shrink(8.0)).layout(egui::Layout::top_down(egui::Align::Min)));
-        child.add_sized(df.shrink(8.0).size(), egui::TextEdit::multiline(&mut step.description).id(id.with("desc")).frame(false).font(regular(BODY)).text_color(BRIGHT).margin(egui::Margin::ZERO));
+        child.add_sized(df.shrink(8.0).size(), egui::TextEdit::multiline(&mut step.description).id(id.with("desc")).frame(false).font(regular(BODY)).text_color(TEXT).margin(egui::Margin::ZERO));
         text(ui, pos2(r.left() + 12.0, r.top() + 238.0), Align2::LEFT_CENTER, "Disabled", regular(BODY), MUTED);
         if crate::nav_bar_settings::switch(ui, id.with("disabled"), pos2(r.right() - 28.0, r.top() + 238.0), step.disabled) { step.disabled = !step.disabled; }
     });
@@ -608,11 +602,11 @@ fn step_popup(ui: &mut Ui, step: &mut TourStep, chip: Rect) -> bool {
 fn preview(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, col: Rect) {
     let picking = d.picking.is_some();
     let title = if picking { "Selecting target" } else { "Preview" };
-    let t = text(ui, pos2(col.left() + 9.0, col.top() + 89.0), Align2::LEFT_CENTER, title, semibold(14.5), BRIGHT);
+    let t = text(ui, pos2(col.left() + 9.0, col.top() + 89.0), Align2::LEFT_CENTER, title, semibold(14.5), TEXT);
     let info = Rect::from_center_size(pos2(t.right() + 10.0, col.top() + 89.0), vec2(14.0, 14.0));
-    glyph(ui, info.center(), INFO, 12.0, MUTED);
+    glyph(ui, info.center(), icon::INFO, 12.0, MUTED);
     let ir = ui.interact(info.expand(2.0), Id::new("walk-preview-info"), Sense::hover());
-    tip(ui, &ir, if picking { TIP_SELECTING } else { TIP_PREVIEW });
+    pointer_tip(ui, &ir, if picking { TIP_SELECTING } else { TIP_PREVIEW });
     let mut frame_top = col.top() + 110.0;
     if picking {
         let confirm_r = Rect::from_min_size(pos2(col.right() - 90.0, col.top() + 118.0), vec2(80.0, 30.0));
@@ -630,36 +624,36 @@ fn preview(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, col: Rect) {
     // The toolbar: zoom, device, rotation, dark mode.
     let ty = card.top() + 23.0;
     let zoom_pill = Rect::from_min_size(pos2(card.left() + 8.0, ty - 15.0), vec2(137.0, 30.0));
-    ui.painter().rect(zoom_pill, 15.0, PAGE, Stroke::new(1.0, CARD_BORDER), StrokeKind::Inside);
+    ui.painter().rect(zoom_pill, 15.0, PANEL, Stroke::new(1.0, CARD_BORDER), StrokeKind::Inside);
     let zoom = d.zoom;
     let mut set_zoom = None;
     for (k, (cx, label, tipname)) in [(16.0, "−", "Zoom out"), (51.0, "Fit", "Fit to preview"), (88.0, "+", "Zoom in")].into_iter().enumerate() {
         let r = Rect::from_center_size(pos2(zoom_pill.left() + cx, ty), vec2(30.0, 26.0));
         let resp = ui.interact(r, Id::new(("walk-zoom", k)), Sense::click());
-        if resp.hovered() { ui.painter().rect_filled(r, 6.0, HOVER); }
-        if k == 0 { glyph(ui, r.center(), MINUS, 13.0, BRIGHT); } else if k == 2 { glyph(ui, r.center(), PLUS, 13.0, BRIGHT); } else { text(ui, r.center(), Align2::CENTER_CENTER, label, regular(BODY), BRIGHT); }
-        tip(ui, &resp, tipname);
+        if resp.hovered() { ui.painter().rect_filled(r, 6.0, MENU_HIGHLIGHT); }
+        if k == 0 { glyph(ui, r.center(), MINUS, 13.0, TEXT); } else if k == 2 { glyph(ui, r.center(), icon::PLUS, 13.0, TEXT); } else { text(ui, r.center(), Align2::CENTER_CENTER, label, regular(BODY), TEXT); }
+        pointer_tip(ui, &resp, tipname);
         if resp.clicked() { set_zoom = Some(match k { 0 => Some((zoom.unwrap_or(1.0) - 0.1).max(0.2)), 2 => Some((zoom.unwrap_or(1.0) + 0.1).min(3.0)), _ => None }); }
     }
     let fit_r = Rect::from_center_size(pos2(zoom_pill.left() + 121.0, ty), vec2(30.0, 26.0));
     let fr = ui.interact(fit_r, Id::new("walk-zoom-follow"), Sense::click());
-    glyph(ui, fit_r.center() - vec2(0.0, 2.0), FIT, 13.0, BRIGHT);
+    glyph(ui, fit_r.center() - vec2(0.0, 2.0), FIT, 13.0, TEXT);
     ui.painter().circle_filled(pos2(fit_r.center().x, fit_r.center().y + 8.0), 1.6, Color32::from_rgb(0xAD, 0xA5, 0xFB));
-    tip(ui, &fr, "Zoom follows the device. Click to stop.");
+    pointer_tip(ui, &fr, "Zoom follows the device. Click to stop.");
     if let Some(z) = set_zoom { d.zoom = z; }
     let rot = Rect::from_center_size(pos2(card.right() - 70.0, ty), vec2(32.0, 30.0));
     let dark = Rect::from_center_size(pos2(card.right() - 23.0, ty), vec2(32.0, 30.0));
     let device_pill = Rect::from_min_max(pos2(rot.left() - 132.0, ty - 15.0), pos2(rot.left(), ty + 15.0));
-    ui.painter().rect(Rect::from_min_max(device_pill.min, rot.max), 15.0, PAGE, Stroke::new(1.0, CARD_BORDER), StrokeKind::Inside);
+    ui.painter().rect(Rect::from_min_max(device_pill.min, rot.max), 15.0, PANEL, Stroke::new(1.0, CARD_BORDER), StrokeKind::Inside);
     ui.painter().vline(rot.left(), (ty - 15.0)..=(ty + 15.0), Stroke::new(1.0, CARD_BORDER));
     let (saved_device, saved_custom) = (app.canvas.device, app.canvas.custom_device);
     app.canvas.device = d.device;
     app.canvas.custom_device = d.custom;
     let dev = app.canvas.current_device();
     let dr = ui.interact(device_pill, Id::new("walk-device"), Sense::click());
-    glyph(ui, pos2(device_pill.left() + 19.0, ty), PHONE, 14.0, BRIGHT);
-    let dt = text(ui, pos2(device_pill.left() + 37.0, ty), Align2::LEFT_CENTER, dev.name, regular(BODY), BRIGHT);
-    glyph(ui, pos2(dt.right() + 10.0, ty), CHEVRON_DOWN, 12.0, MUTED);
+    glyph(ui, pos2(device_pill.left() + 19.0, ty), PHONE, 14.0, TEXT);
+    let dt = text(ui, pos2(device_pill.left() + 37.0, ty), Align2::LEFT_CENTER, dev.name, regular(BODY), TEXT);
+    glyph(ui, pos2(dt.right() + 10.0, ty), icon::CHEVRON_DOWN, 12.0, MUTED);
     let toolbar_end = Rect::from_min_max(device_pill.min, pos2(dark.right(), device_pill.bottom()));
     egui::Popup::menu(&dr).anchor(egui::PopupAnchor::ParentRect(toolbar_end)).align(egui::RectAlign::BOTTOM_END).gap(6.0).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| crate::canvas::device_menu(&mut app.canvas, ui));
     // The menu chose for this preview only: the canvas keeps its own device.
@@ -669,13 +663,13 @@ fn preview(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, col: Rect) {
     app.canvas.custom_device = saved_custom;
     let dev = { let (a, b) = (app.canvas.device, app.canvas.custom_device); app.canvas.device = d.device; app.canvas.custom_device = d.custom; let x = app.canvas.current_device(); app.canvas.device = a; app.canvas.custom_device = b; x };
     let rr = ui.interact(rot, Id::new("walk-rotate"), Sense::click());
-    glyph(ui, rot.center(), ROTATE, 14.0, BRIGHT);
-    tip(ui, &rr, if d.landscape { "Rotate to portrait" } else { "Rotate to landscape" });
+    glyph(ui, rot.center(), ROTATE, 14.0, TEXT);
+    pointer_tip(ui, &rr, if d.landscape { "Rotate to portrait" } else { "Rotate to landscape" });
     if rr.clicked() { d.landscape = !d.landscape; }
     ui.painter().circle_stroke(dark.center(), 15.0, Stroke::new(1.0, CARD_BORDER));
     let dkr = ui.interact(dark, Id::new("walk-dark"), Sense::click());
-    glyph(ui, dark.center(), if d.dark { SUN } else { MOON }, 14.0, BRIGHT);
-    tip(ui, &dkr, if d.dark { "Switch to light mode" } else { "Switch to dark mode" });
+    glyph(ui, dark.center(), if d.dark { SUN } else { MOON }, 14.0, TEXT);
+    pointer_tip(ui, &dkr, if d.dark { "Switch to light mode" } else { "Switch to dark mode" });
     if dkr.clicked() { d.dark = !d.dark; }
     // The page.
     let Some(pg) = app.project.page(d.tour.page) else { return };
@@ -803,15 +797,15 @@ pub fn general_sample(media: &std::path::Path) -> crate::model::Project {
     let source = image.to_string_lossy().into_owned();
     p.assets.push(source.clone());
     for (k, v) in [
-        ("assets.splash_image", source.as_str()), ("assets.splash_fit", "Contain"), ("assets.splash_width", "200.0"), ("assets.splash_height_unit", "%"),
-        ("assets.splash_height_pct", "40"), ("assets.splash_duration", "1500"), ("assets.splash_color", "Primary"), ("assets.preloading_color", "#FF14181B"),
-        ("assets.launcher_icon", source.as_str()), ("assets.adaptive_icon", source.as_str()), ("assets.adaptive_background_type", "Color"),
-        ("assets.adaptive_background", "#FFFFFFFF"), ("assets.error_image", source.as_str()),
-        ("navbar.style", "Google Nav Bar"), ("navbar.button_margin", "4,2,4,2"), ("navbar.button_padding", "8"), ("navbar.alignment", "Space Evenly"),
-        ("navbar.safe_area", "false"), ("navbar.visibility", r#"{"mobile":true,"tablet":true,"tablet_landscape":false,"desktop":false}"#),
-        ("appbar.type", "Back Button \u{2192} Left Title"), ("appbar.back_icon", "chevron_left_rounded"), ("appbar.icon_size", "26.0"),
-        ("appbar.font_family", "Secondary Family"), ("appbar.title_size", "20.0"), ("appbar.text_style", "Title Large"),
-    ] { p.settings.insert(k.into(), v.into()); }
+        (&setting::assets::SPLASH_IMAGE, source.as_str()), (&setting::assets::SPLASH_FIT, "Contain"), (setting::assets::SPLASH_WIDTH.key(), "200.0"), (&setting::assets::SPLASH_HEIGHT_UNIT, "%"),
+        (&setting::assets::SPLASH_HEIGHT_PCT, "40"), (setting::assets::SPLASH_DURATION.key(), "1500"), (&setting::assets::SPLASH_COLOR, "Primary"), (&setting::assets::PRELOADING_COLOR, "#FF14181B"),
+        (&setting::assets::LAUNCHER_ICON, source.as_str()), (&setting::assets::ADAPTIVE_ICON, source.as_str()), (&setting::assets::ADAPTIVE_BACKGROUND_TYPE, "Color"),
+        (&setting::assets::ADAPTIVE_BACKGROUND, "#FFFFFFFF"), (&setting::assets::ERROR_IMAGE, source.as_str()),
+        (&setting::navbar::STYLE, "Google Nav Bar"), (&setting::navbar::BUTTON_MARGIN, "4,2,4,2"), (&setting::navbar::BUTTON_PADDING, "8"), (&setting::navbar::ALIGNMENT, "Space Evenly"),
+        (setting::navbar::SAFE_AREA.key(), "false"), (setting::navbar::VISIBILITY.key(), r#"{"mobile":true,"tablet":true,"tablet_landscape":false,"desktop":false}"#),
+        (&setting::appbar::TYPE, "Back Button \u{2192} Left Title"), (&setting::appbar::BACK_ICON, "chevron_left_rounded"), (&setting::appbar::ICON_SIZE, "26.0"),
+        (&setting::appbar::FONT_FAMILY, "Secondary Family"), (setting::appbar::TITLE_SIZE.key(), "20.0"), (&setting::appbar::TEXT_STYLE, "Title Large"),
+    ] { k.set(&mut p, v); }
     // Two pages on the nav bar, the second with its own icon size and a different active icon.
     p.show_nav_bar = true;
     let mut second = page_from_template("Blank", "SecondPage");
@@ -823,7 +817,7 @@ pub fn general_sample(media: &std::path::Path) -> crate::model::Project {
     p.pages[0].nav_item = Some(NavItem { label: "Home".into(), icon: "home_outlined".into() });
     let order = vec![p.pages[0].id, second.id];
     p.pages.push(second);
-    p.settings.insert("navbar.order".into(), serde_json::to_string(&order).unwrap());
+    setting::navbar::ORDER.store(&mut p, &order);
     // A walkthrough on the home page's App Bar title, its content a component, started by a button.
     let component = Component { id: new_id(), name: "TourContent".into(), root: { let mut n = Node::new(Kind::Text); *n.props.text_mut() = "Hello".into(); n } };
     let content = component.id;
@@ -840,7 +834,7 @@ pub fn general_sample(media: &std::path::Path) -> crate::model::Project {
         TourStep { target: title, content, placement: "Bottom".into(), overlay: "#CC000000".into(), skip_alignment: "Top Right".into(), ..Default::default() },
         TourStep { target: button, content, placement: "Top".into(), shape: "Rectangle".into(), disabled: true, ..Default::default() },
     ], ..Default::default() };
-    p.settings.insert("walk.tours".into(), serde_json::to_string(&vec![tour]).unwrap());
+    setting::walk::TOURS.store(&mut p, &vec![tour]);
     p
 }
 
@@ -880,7 +874,7 @@ mod export_tests {
     fn a_saved_walkthrough_reads_back() {
         let mut p = crate::model::project_from_template("Blank", "mytesta");
         let tour = Tour { name: "Abcd".into(), page: p.initial_page, steps: vec![TourStep { title: "Etape".into(), disabled: true, shape: "Rectangle".into(), ..Default::default() }], ..Default::default() };
-        p.settings.insert("walk.tours".into(), serde_json::to_string(&vec![tour.clone()]).unwrap());
+        setting::walk::TOURS.store(&mut p, &vec![tour.clone()]);
         let back = crate::model::project_from_json(&crate::model::project_to_json(&p)).unwrap();
         assert_eq!(tours(&back), vec![tour]);
     }

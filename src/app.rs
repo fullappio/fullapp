@@ -508,8 +508,8 @@ impl FlowApp {
                 if app.editor.project.pages.len() < 2 { app.editor.project.scope().pages.push(Page::new("SecondTab")); }
                 app.editor.project.scope().pages[1].nav_item = Some(NavItem { label: "Saved".into(), icon: "favorite".into() });
                 app.editor.project.scope().show_nav_bar = true;
-                app.editor.project.scope().settings.insert("navbar.style".into(), "Custom Nav Bar Component".into());
-                let _ = crate::general_settings::create_nav_bar_component(app.editor.project.scope());
+                crate::project_setting::navbar::STYLE.set(app.editor.project.scope(), "Custom Nav Bar Component");
+                let _ = crate::nav_bar_component::create_nav_bar_component(app.editor.project.scope());
                 app.editor.editing = Editing::Page(first);
             }
             if args.has("--flow") || args.has("--flow-pick") {
@@ -664,7 +664,7 @@ impl FlowApp {
         let first = p.page(p.initial_page).map(|x| x.id).or(p.pages.first().map(|x| x.id)).unwrap_or(0);
         self.editor.project.open(p);
         self.editor.sync_status = crate::status_rules::SyncStatus::Synced;
-        self.canvas.status_bar = crate::settings::get(&self.editor.project, "display.status_bar", "true") == "true";
+        self.canvas.status_bar = crate::project_setting::display::STATUS_BAR.on(&self.editor.project);
         self.canvas.capture = None;
         self.editor.path = path.filter(|path| !path.as_os_str().is_empty());
         self.palette.open(self.editor.path.as_deref());
@@ -1226,7 +1226,7 @@ impl FlowApp {
         }
         ui.spacing_mut().item_spacing.x = 8.0;
         let versions = self.dart_preview.versions().to_vec();
-        let web = self.editor.project.settings.get("platform.web").map(String::as_str).unwrap_or("true") == "true";
+        let web = crate::project_setting::platform::WEB.on_or(&self.editor.project, true);
         if !self.local.detected {
             self.local.refresh_detection();
         }
@@ -1307,7 +1307,7 @@ impl FlowApp {
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.add_space(4.0);
-                        crate::settings_ui::switch(ui, &mut self.test_mode.new_mode, "Use new test mode");
+                        crate::control::toggle(ui, &mut self.test_mode.new_mode, "Use new test mode");
                     });
                 });
                 ui.add_space(9.0);
@@ -1553,7 +1553,7 @@ impl FlowApp {
                     ui.label(RichText::new("Project Run Versions").size(13.0).strong().color(TEXT));
                     ui.add_space(2.0);
                     let info = ui.add(egui::Button::new(chrome_icon("info_outline", 15.0).color(MUTED)).frame(false));
-                    crate::setup_kit::hover_tip_at(ui, &info,
+                    crate::control::hover_tip_at(ui, &info,
                         egui::pos2(menu_left + 9.0, info.rect.bottom() + 6.0), egui::Align2::LEFT_TOP,
                         &[("Note: Due to security concerns, run mode links can only be viewed by users with access to the project (for now). In order to share publicly, please use web publishing instead.", TEXT)], 280.0);
                 });
@@ -1736,7 +1736,7 @@ impl FlowApp {
             let dir = dir.join(&self.editor.project.package_name);
             match crate::codegen::export(&self.editor.project, &dir) {
                 // App Details › Run "dart fix": the downloaded code gets `dart fix --apply` (Flutter's SDK found).
-                Ok(n) if crate::settings::get(&self.editor.project, "download.dart_fix", "false") == "true" => {
+                Ok(n) if crate::project_setting::download::DART_FIX.on(&self.editor.project) => {
                     let sdk = crate::code_check::sdk(self.local.chosen_sdk().as_ref().map(|s| s.path.as_path()));
                     match crate::app_details::dart_fix(sdk.as_deref(), &dir) {
                         Ok(()) => self.editor.toast(format!("Saved {n} files to {} (dart fix applied)", dir.display())),
@@ -1856,7 +1856,7 @@ impl FlowApp {
             egui::Area::new(egui::Id::new(("toast", i))).order(egui::Order::Tooltip).fixed_pos(rect.min).show(ctx, |ui| {
                 let (r, _) = ui.allocate_exact_size(rect.size(), egui::Sense::hover());
                 let edge = if warning { Color32::from_rgb(0x5D, 0x4A, 0x2D) } else if error { Color32::from_rgb(0x2D, 0x25, 0x2A) } else { BORDER };
-                ui.painter().rect(r, 8, crate::app_details::PANEL, Stroke::new(1.0, edge), egui::StrokeKind::Inside);
+                ui.painter().rect(r, 8, crate::control::PANEL, Stroke::new(1.0, edge), egui::StrokeKind::Inside);
                 let lucide = |size: f32| egui::FontId::new(size, egui::FontFamily::Name("lucide-light".into()));
                 let regular = egui::FontId::proportional(13.0);
                 let body = Color32::from_rgb(0xB9, 0xBE, 0xC4);
@@ -1992,7 +1992,7 @@ impl Module for Build<'_> {
         app.canvas.landscape = false;
         app.canvas.zoom = None;
         app.editor.project.step(|p| {
-            p.settings.insert(format!("design.reference_size.{}", page.id), format!("{},{}", source.w, source.h));
+            crate::project_setting::design::reference_size(page.id).set(p, format!("{},{}", source.w, source.h));
             p.pages.push(page);
             p.theme = theme;
         });

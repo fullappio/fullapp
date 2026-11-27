@@ -12,11 +12,6 @@ use std::collections::BTreeMap;
 /// Bumped when the sample data changes: a project seeded with an older version is seeded again (its own records kept).
 pub const VERSION: u32 = 4;
 const PER_COLLECTION: usize = 8;
-/// Where the template's references are kept: « collection.field » → the referenced collection.
-pub const REFS: &str = "local.firebase_refs";
-/// The template's own example values (FlutterFlow's `mostRecentInputValue` of a widget showing a document's field):
-/// field → values.
-pub const EXAMPLES: &str = "local.examples";
 const MARKERS: &str = "_fullapp_local";
 
 /// A value, before it is written for Firestore or for Supabase.
@@ -247,8 +242,8 @@ pub struct Context<'a> {
 
 impl<'a> Context<'a> {
     pub fn new(project: &'a Project) -> Self {
-        let refs = serde_json::from_str(&crate::settings::get(project, REFS, "{}")).unwrap_or_default();
-        let examples = serde_json::from_str(&crate::settings::get(project, EXAMPLES, "{}")).unwrap_or_default();
+        let refs = crate::project_setting::local::FIREBASE_REFS.load(project);
+        let examples = crate::project_setting::local::EXAMPLES.load(project);
         Context { project, images: template_images(project), users: None, refs, examples, ids: BTreeMap::new() }
     }
 
@@ -463,7 +458,7 @@ pub fn keep_references(p: &mut Project, files: &BTreeMap<String, String>) {
         }
     }
     if !refs.is_empty() {
-        p.settings.insert(REFS.into(), serde_json::to_string(&refs).unwrap_or_default());
+        crate::project_setting::local::FIREBASE_REFS.store(p, &refs);
     }
     // The values the author saw in the builder for a document's field: the first records show them.
     fn walk(v: &serde_json::Value, out: &mut BTreeMap<String, Vec<String>>) {
@@ -494,7 +489,7 @@ pub fn keep_references(p: &mut Project, files: &BTreeMap<String, String>) {
         }
     }
     if !examples.is_empty() {
-        p.settings.insert(EXAMPLES.into(), serde_json::to_string(&examples).unwrap_or_default());
+        crate::project_setting::local::EXAMPLES.store(p, &examples);
     }
 }
 
@@ -504,7 +499,7 @@ pub fn keep_references(p: &mut Project, files: &BTreeMap<String, String>) {
 /// at `demo_uid`), then the collections in an order where a reference finds the records it points to.
 pub fn records(p: &Project, demo_uid: &str, demo_email: &str) -> Vec<(String, String, Vec<(String, Sample)>)> {
     let mut ctx = Context::new(p);
-    let users_name = crate::settings::get(p, "auth.users_collection", "users");
+    let users_name = crate::project_setting::auth::USERS_COLLECTION.get(p);
     let users = p.collections.iter().find(|c| c.name == users_name).or_else(|| p.collections.iter().find(|c| c.name.eq_ignore_ascii_case("users")));
     let mut out = vec![];
     if let Some(users) = users {
@@ -813,7 +808,7 @@ mod tests {
         let list = |n: &str, t: VarType| { let mut v = Variable::new(n, t, ""); v.is_list = true; v };
         p.collections.push(DataType { name: "users".into(), fields: vec![f("email", VarType::String), f("display_name", VarType::String), f("photo_url", VarType::ImagePath), f("uid", VarType::String), f("created_time", VarType::DateTime), f("diet", VarType::String), list("allergens", VarType::String)], folder: String::new() });
         p.collections.push(DataType { name: "meals".into(), fields: vec![f("meal_name", VarType::String), f("meal_image", VarType::ImagePath), f("meal_ingredients", VarType::String), list("meal_allergens", VarType::String), list("meal_favorites", VarType::DocumentReference), f("meal_calories", VarType::Integer), list("meal_diet", VarType::String)], folder: String::new() });
-        p.settings.insert(REFS.into(), r#"{"meals.meal_favorites":"users"}"#.into());
+        crate::project_setting::local::FIREBASE_REFS.set(&mut p, r#"{"meals.meal_favorites":"users"}"#);
         p
     }
 

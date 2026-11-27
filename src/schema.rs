@@ -88,7 +88,7 @@ pub fn enum_error(e: &EnumDef, all: &[EnumDef]) -> Option<String> {
 pub fn env_text(p: &Project, text: &str) -> String {
     let mut out = text.to_string();
     let env = env_name(&p.current_env);
-    let k = crate::project_settings::environments(p).iter().position(|e| e == env).unwrap_or(0);
+    let k = crate::dev_environment::environments(p).iter().position(|e| e == env).unwrap_or(0);
     for v in &p.env_values {
         out = out.replace(&format!("{{{{env.{}}}}}", v.name), v.values.get(k).map(String::as_str).unwrap_or(""));
     }
@@ -454,7 +454,7 @@ pub fn env_name(cur: &str) -> &str {
 
 pub(crate) fn env_values(editor: &mut Editor, ui: &mut Ui) {
     let project = editor.project.scope();
-    let environments = crate::project_settings::environments(project);
+    let environments = crate::dev_environment::environments(project);
     ui.horizontal(|ui| {
         ui.label(RichText::new("Environment Values").strong().size(14.0));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -1403,10 +1403,10 @@ fn dart_simple(ty: VarType) -> &'static str {
 pub fn env_file(p: &Project) -> Option<crate::codegen::CodeFile> {
     let names = &crate::codegen::Names::STANDARD;
     let cur = env_name(&p.current_env);
-    let environments = crate::project_settings::environments(p);
+    let environments = crate::dev_environment::environments(p);
     let k = environments.iter().position(|e| e == cur).unwrap_or(0);
     let mut t = format!("class {dev_environment} {{\n  static const String currentEnvironment = {locale};\n\n  static final {dev_environment} _instance = {dev_environment}._internal();\n  factory {dev_environment}() => _instance;\n  {dev_environment}._internal();\n",locale=crate::localization::dart_string(cur), dev_environment = names.dev_environment);
-    t.push_str(&format!("  static const bool testMode = {};\n",crate::settings::get(p,"env.test_mode","false")=="true"));
+    t.push_str(&format!("  static const bool testMode = {};\n",crate::project_setting::env::TEST_MODE.on(p)));
     for v in &p.env_values {
         let val = v.values.get(k).cloned().unwrap_or_default();
         let n = crate::codegen::camel(&v.name);

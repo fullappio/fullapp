@@ -27,7 +27,7 @@ mod compact_tests;
 mod merge_tests;
 
 pub use agents::{check_all, gemini_trusts, path_env, trust_for_gemini};
-pub use agents::setting;
+pub(crate) use agents::rules_key;
 pub use agents::DEV_TOOLS;
 pub use agents::mode_label;
 pub use agents::RULES_HELP;

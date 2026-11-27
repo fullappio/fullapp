@@ -117,7 +117,7 @@ pub fn drawer_hidden(ctx: &egui::Context, page: u64, key: &str) -> bool { ctx.da
 
 /// « Label [⚙] » above its control.
 fn field_label(ui: &mut Ui, text: &str, var: Option<(u64, &'static str, VarType, &mut crate::bindings::Bindings, &[Choice])>) {
-    crate::settings_ui::row(ui, 21.0, |ui| {
+    crate::control::horizontal(ui, 21.0, |ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         ui.add(egui::Label::new(RichText::new(text).color(MUTED).font(FontId::proportional(LABEL))).selectable(false));
         if let Some((id, key, ty, bindings, choices)) = var {
@@ -137,7 +137,7 @@ fn bound_chip(ui: &mut Ui, key: &'static str, ty: VarType, bindings: &mut crate:
 /// « Label [⚙] ……… (switch) » on a 34-high row; a click on the label flips the switch too.
 fn switch_row(ui: &mut Ui, text: &str, var: Option<(u64, &'static str, &mut crate::bindings::Bindings, &[Choice])>, on: &mut bool) -> bool {
     let mut changed = false;
-    crate::settings_ui::row(ui, 34.0, |ui| {
+    crate::control::horizontal(ui, 34.0, |ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         let l = ui.add(egui::Label::new(RichText::new(text).color(MUTED).font(FontId::proportional(LABEL))).selectable(false).sense(Sense::click()));
         let bound = match var {
@@ -166,7 +166,7 @@ fn number_field(ui: &mut Ui, salt: impl std::hash::Hash, width: f32, value: &mut
     let key = ui.make_persistent_id(("page-element-number", salt));
     let mut text: String = ui.data(|d| d.get_temp(key)).unwrap_or_else(|| crate::shaders::dart_double(*value as f64));
     let (rect, _) = ui.allocate_exact_size(vec2(width, 30.0), Sense::hover());
-    ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, crate::settings_ui::FIELD_BORDER), StrokeKind::Inside);
+    ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, crate::control::EDITOR_FIELD_BORDER), StrokeKind::Inside);
     let field = Rect::from_min_max(rect.min + vec2(6.0, 0.0), rect.max - vec2(6.0, 0.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(field).layout(egui::Layout::left_to_right(egui::Align::Center)));
     let response = child.add_sized(field.size(), egui::TextEdit::singleline(&mut text).frame(false).vertical_align(egui::Align::Center).id(key.with("edit")));
@@ -195,7 +195,7 @@ pub fn properties(editor: &mut Editor, ui: &mut Ui, key: &str) {
     let theme = editor.project.theme.clone();
     let q = editor.prop_query.clone();
     let choices = crate::inspector::scoped_choices(editor);
-    let spacing_tokens: Vec<(String, f32)> = crate::theme::token_rows(&editor.project, "theme.spacing").into_iter()
+    let spacing_tokens: Vec<(String, f32)> = crate::theme::token_rows(&editor.project, &crate::project_setting::theme::SPACING).into_iter()
         .filter_map(|r| Some((r.first()?.clone(), r.get(1)?.parse::<f32>().ok()?))).collect();
     ui.data_mut(|d| d.insert_temp(egui::Id::new("right_panel_kind"), label(key).to_string()));
     let ctx = ui.ctx().clone();
@@ -267,9 +267,9 @@ pub fn properties(editor: &mut Editor, ui: &mut Ui, key: &str) {
         let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::hover());
         let button = Rect::from_min_size(row.min, vec2(150.0, 36.0));
         let response = ui.interact(button, ui.id().with(("drawer_hide", key)), Sense::click());
-        ui.painter().rect_filled(button, 8, if response.hovered() { crate::setup_kit::ACCENT_HOVER } else { DRAWER_BUTTON });
+        ui.painter().rect_filled(button, 8, if response.hovered() { crate::control::ACCENT_HOVER } else { DRAWER_BUTTON });
         let text = if hidden { "Edit Drawer" } else { "Hide Drawer" };
-        ui.painter().text(button.center(), Align2::CENTER_CENTER, text, crate::setup_kit::semibold(13.0), Color32::WHITE);
+        ui.painter().text(button.center(), Align2::CENTER_CENTER, text, crate::control::semibold(13.0), Color32::WHITE);
         response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, text));
         if response.clicked() { ctx.data_mut(|d| d.insert_temp(hidden_id(page, key), !hidden)); }
         ui.add_space(-3.0);
@@ -314,7 +314,7 @@ fn width_cell(ui: &mut Ui, page: u64, key: &str, o: &mut DrawerOptions, binding:
     let shown = o.width.map(|v| crate::shaders::dart_double(v as f64)).unwrap_or_default();
     let mut text: String = ui.data(|d| d.get_temp(edit_key)).unwrap_or(shown);
     let (rect, _) = ui.allocate_exact_size(vec2(width, 30.0), Sense::hover());
-    ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, crate::settings_ui::FIELD_BORDER), StrokeKind::Inside);
+    ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, crate::control::EDITOR_FIELD_BORDER), StrokeKind::Inside);
     let field = Rect::from_min_max(rect.min + vec2(6.0, 0.0), rect.max - vec2(30.0, 0.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(field).layout(egui::Layout::left_to_right(egui::Align::Center)));
     let response = child.add_sized(field.size(), egui::TextEdit::singleline(&mut text).frame(false).vertical_align(egui::Align::Center).id(edit_key.with("edit")));

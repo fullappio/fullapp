@@ -291,12 +291,12 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     }
     if let Some(mode) = p.text_overflow() { options = options.arg("textOverflow", mode.dart()); }
     // The project's Google Maps API keys (Settings › Google Maps), as the original's FlutterFlowPlacePicker takes them.
-    let key = |name: &str| crate::codegen::state_literal(VarType::String, crate::settings::get(g.project, name, "").trim());
+    let key = |name: &crate::project_setting::Key| crate::codegen::state_literal(VarType::String, name.str(g.project).trim());
     Call::new(g.names.place_picker)
         .one_line()
-        .arg("iOSGoogleMapsApiKey", key("maps.ios"))
-        .arg("androidGoogleMapsApiKey", key("maps.android"))
-        .arg("webGoogleMapsApiKey", key("maps.web"))
+        .arg("iOSGoogleMapsApiKey", key(&crate::project_setting::maps::IOS))
+        .arg("androidGoogleMapsApiKey", key(&crate::project_setting::maps::ANDROID))
+        .arg("webGoogleMapsApiKey", key(&crate::project_setting::maps::WEB))
         // The place chosen is the widget's value (Widget State, a GooglePlace).
         .arg("onSelect", format!("(place) async {{ safeSetState(() => _values['{}'] = place); }}", n.id))
         .arg("defaultText", g.bound_text(p, "text", p.text()))
@@ -440,7 +440,7 @@ mod tests {
         let rules = |p: &Project| super::rules(p, &p.pages[0].root.children[0]);
         // No issue without a key, as the original (82-placepicker/01: « No issues »).
         assert!(rules(&p).is_empty());
-        for (key, value) in [("maps.ios", "ios-key"), ("maps.android", " android-key "), ("maps.web", "web-'key")] { p.settings.insert(key.into(), value.into()); }
+        for (key, value) in [(crate::project_setting::maps::IOS, "ios-key"), (crate::project_setting::maps::ANDROID, " android-key "), (crate::project_setting::maps::WEB, "web-'key")] { key.set(&mut p, value); }
         assert!(rules(&p).is_empty());
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains(&format!("FullPlacePicker(iOSGoogleMapsApiKey: 'ios-key', androidGoogleMapsApiKey: 'android-key', webGoogleMapsApiKey: 'web-\\'key', \

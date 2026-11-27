@@ -1337,7 +1337,7 @@ pub(crate) fn device_menu(canvas: &mut CanvasView, ui: &mut egui::Ui) {
         ui.add_sized([62.0, 28.0], egui::DragValue::new(&mut size[0]).range(200.0..=4000.0).max_decimals(0));
         ui.label(RichText::new("×").color(MUTED));
         ui.add_sized([62.0, 28.0], egui::DragValue::new(&mut size[1]).range(200.0..=4000.0).max_decimals(0));
-        if crate::settings_ui::primary(ui, None, "Apply").clicked() {
+        if crate::control::filled_button(ui, None, "Apply").clicked() {
             canvas.custom_device = Some(size);
             canvas.zoom = None;
             ui.close();
@@ -1408,17 +1408,16 @@ fn canvas_settings_menu(ui: &mut Ui, cs: &mut CanvasSettings, project: &mut crat
             ui.add(egui::Slider::new(&mut cs.text_step, 0..=TEXT_STEPS.len() - 1).show_value(false));
         });
     }
-    // The language the canvas shows (App Settings › Languages › Display Language, "lang.preview").
-    let languages: Vec<String> = crate::settings::rows(project, "lang.list").into_iter().filter_map(|r| r.first().cloned()).collect();
-    let primary = crate::settings::get(project, "lang.default", "en");
-    let display = crate::settings::get(project, "lang.preview", &primary);
+    let languages: Vec<String> = crate::project_setting::lang::LIST.rows(project).into_iter().filter_map(|r| r.first().cloned()).collect();
+    let primary = crate::project_setting::lang::DEFAULT.get(project);
+    let display = crate::project_setting::lang::PREVIEW.or(project, &primary);
     let name = |code: &str| crate::languages::CATALOG.iter().find(|(c, _)| *c == code).map(|(_, n)| n.to_string()).unwrap_or_else(|| code.to_string());
     ui.horizontal(|ui| {
         ui.label(RichText::new("Display Language").size(13.0).color(TEXT)).on_hover_text("Language displayed in the app builder canvas.");
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             egui::ComboBox::from_id_salt("canvas-display-language").width(110.0).selected_text(name(&display)).show_ui(ui, |ui| {
                 for code in &languages {
-                    if ui.selectable_label(*code == display, name(code)).clicked() { project.settings.insert("lang.preview".into(), code.clone()); }
+                    if ui.selectable_label(*code == display, name(code)).clicked() { crate::project_setting::lang::PREVIEW.set(project, code.clone()); }
                 }
             });
         });
@@ -1800,7 +1799,7 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
     // Theme › Scrollbar: the thumb on the page and on each scrollable, always when "Thumb always
     // visible" is on, otherwise while it scrolls.
     {
-        let get = |k: &str| crate::settings::get(&editor.project, &format!("theme.scrollbar.{k}"), "");
+        let get = |k: &str| crate::project_setting::theme::scrollbar(k).or(&editor.project, "");
         let num = |k: &str, d: f32| get(k).trim().parse::<f32>().ok().filter(|v| v.is_finite()).unwrap_or(d);
         let always = get("always") == "true";
         let thumb = editor.project.theme.colors.iter().find(|c| c.name == get("thumb")).map(|c| crate::render::c32(if pv.dark { c.dark } else { c.light }))

@@ -4,7 +4,8 @@
 //! 53…56-status-bar-*).
 use super::{get, key, normalize_hex, hex_valid, hex_char, tip, Place, STATUS_BAR_DEFAULT};
 use crate::app::FlowApp;
-use crate::setup_kit::app::{self as kit, body, bold, lucide, semibold, text, Border, BODY, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, NOTE, PANEL, TEXT};
+use crate::project_setting as setting;
+use crate::control::{self as kit, regular, bold, lucide, semibold, text, Border, BODY, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, NOTE, PANEL, TEXT};
 use egui::{pos2, vec2, Align2, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
 
 const IMAGE: char = '\u{e0f6}';
@@ -12,18 +13,16 @@ const PIPETTE: char = '\u{e13b}';
 const ERASER: char = '\u{e28f}';
 const TABS: Color32 = Color32::from_rgb(0x25, 0x29, 0x2F);
 const DARK: Color32 = Color32::from_rgb(0x12, 0x14, 0x15);
-/// The editor's recently used colours (`#rrggbbaa`, newest first), as the picker's Recent row shows them.
-pub const RECENT: &str = "editor.recent_colors";
 
 // ------------------------------------------------------------------------------------------------ assets
 
 /// « 🖼 Select asset ⌄ » (or the asset's name) and the upload button beside it; a click opens the project's images
 /// (the empty state when it has none). `scoped`: the setting is per environment (Social Share Image), else the
 /// app's own (Favicon, shared with App Assets).
-pub fn asset_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect, setting: &str, scoped: bool, extensions: &[&str]) {
-    let k = if scoped { key(&app.project, setting) } else { setting.to_string() };
-    let current = crate::settings::get(&app.project, &k, "");
-    let id = Id::new(("web-asset", setting));
+pub fn asset_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect, field: &setting::Key, scoped: bool, extensions: &[&str]) {
+    let k = if scoped { key(&app.project, field) } else { field.clone() };
+    let current = k.or(&app.project, "");
+    let id = Id::new(("web-asset", field.name()));
     let open_id = id.with("open");
     let mut open = ui.ctx().data(|d| d.get_temp::<bool>(open_id).unwrap_or(false));
     let resp = ui.interact(rect, id, Sense::click());
@@ -31,7 +30,7 @@ pub fn asset_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect, setting: &str, sc
     let p = ui.painter();
     p.text(pos2(rect.left() + 17.5, rect.center().y), Align2::CENTER_CENTER, IMAGE.to_string(), lucide(13.0), MUTED);
     let shown = if current.is_empty() { "Select asset".to_string() } else { crate::media::name(&current) };
-    p.with_clip_rect(rect.shrink(1.0)).text(pos2(rect.left() + 33.0, rect.center().y), Align2::LEFT_CENTER, shown, body(BODY), TEXT);
+    p.with_clip_rect(rect.shrink(1.0)).text(pos2(rect.left() + 33.0, rect.center().y), Align2::LEFT_CENTER, shown, regular(BODY), TEXT);
     p.text(pos2(rect.right() - 16.5, rect.center().y + 0.5), Align2::CENTER_CENTER, kit::icon::CHEVRON_DOWN.to_string(), lucide(13.0), MUTED);
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     if resp.clicked() { open = !open; }
@@ -57,9 +56,9 @@ pub fn asset_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect, setting: &str, sc
                 let cx = m.center().x;
                 p.text(pos2(cx, m.top() + 38.5), Align2::CENTER_CENTER, IMAGE.to_string(), lucide(15.0), MUTED);
                 p.text(pos2(cx, m.top() + 63.5), Align2::CENTER_CENTER, "No assets yet", bold(BODY), TEXT);
-                p.text(pos2(cx, m.top() + 85.5), Align2::CENTER_CENTER, "Upload a file to use it here.", body(NOTE), MUTED);
+                p.text(pos2(cx, m.top() + 85.5), Align2::CENTER_CENTER, "Upload a file to use it here.", regular(NOTE), MUTED);
                 let b = Rect::from_center_size(pos2(cx, m.top() + 119.5), vec2(128.0, 28.0));
-                if kit::button(ui, b, kit::icon::UPLOAD, "Upload asset", id.with("menu-upload")).clicked() { upload = true; }
+                if kit::button_response(ui, b, kit::icon::UPLOAD, "Upload asset", id.with("menu-upload")).clicked() { upload = true; }
             } else {
                 let mut rows: Vec<(String, String)> = vec![];
                 if !current.is_empty() { rows.push((String::new(), "None".into())); }
@@ -68,7 +67,7 @@ pub fn asset_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect, setting: &str, sc
                     let item = Rect::from_min_size(pos2(m.left() + 5.0, m.top() + 5.0 + i as f32 * 32.0), vec2(m.width() - 10.0, 32.0));
                     let r = ui.interact(item, id.with(("item", i)), Sense::click());
                     if r.hovered() || *source == current { ui.painter().rect_filled(item.shrink2(vec2(0.0, 1.0)), 4, MENU_HIGHLIGHT); }
-                    ui.painter().text(pos2(item.left() + 8.0, item.center().y), Align2::LEFT_CENTER, name, body(BODY), TEXT);
+                    ui.painter().text(pos2(item.left() + 8.0, item.center().y), Align2::LEFT_CENTER, name, regular(BODY), TEXT);
                     if *source == current && !current.is_empty() {
                         ui.painter().text(pos2(item.right() - 14.5, item.center().y), Align2::CENTER_CENTER, kit::icon::CHECK.to_string(), lucide(13.0), TEXT);
                     }
@@ -94,7 +93,7 @@ pub fn asset_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect, setting: &str, sc
         }
     }
     if let Some(source) = picked {
-        if source.is_empty() { app.project.scope().settings.remove(&k); } else { app.project.scope().settings.insert(k, source); }
+        if source.is_empty() { k.clear(app.project.scope()); } else { k.set(app.project.scope(), source); }
     }
 }
 
@@ -141,11 +140,11 @@ fn swatch(p: &egui::Painter, rect: Rect, c: Option<Color32>) {
 /// digits are typed, « Hex value... » when empty; a valid value is kept when left, else the previous comes back) and ×,
 /// which clears it.
 pub fn color_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect) {
-    let saved = get(&app.project, "web.status_bar_color", STATUS_BAR_DEFAULT);
-    let id = Id::new("web.status_bar_color");
+    let saved = get(&app.project, &setting::web::STATUS_BAR_COLOR, STATUS_BAR_DEFAULT);
+    let id = Id::new(setting::web::STATUS_BAR_COLOR.name());
     let e = super::field(ui, rect, id, &saved, "Hex value...", hex_char, super::Look { right: 34.0, select_all: true, ..Default::default() }.with_left(33.0));
     if (e.left || e.enter) && hex_valid(&e.text) && normalize_hex(&e.text) != saved {
-        super::put(app.project.scope(), "web.status_bar_color", normalize_hex(&e.text));
+        super::put(app.project.scope(), &setting::web::STATUS_BAR_COLOR, normalize_hex(&e.text));
     }
     let sw = Rect::from_center_size(pos2(rect.left() + 17.0, rect.center().y), vec2(16.0, 16.0));
     swatch(ui.painter(), sw, color_of(&saved));
@@ -161,12 +160,12 @@ pub fn color_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect) {
     let xr = ui.interact(x, id.with("clear"), Sense::click());
     ui.painter().text(x.center(), Align2::CENTER_CENTER, kit::icon::X.to_string(), lucide(13.0), if xr.hovered() { TEXT } else { MUTED });
     if xr.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    if xr.clicked() { super::put(app.project.scope(), "web.status_bar_color", ""); }
+    if xr.clicked() { super::put(app.project.scope(), &setting::web::STATUS_BAR_COLOR, ""); }
     if open {
         let keep = picker(app, ui, Rect::from_min_size(pos2(rect.right() + 6.0, rect.top() - 12.0), vec2(288.0, 508.0)), id, sr.clicked());
         if !keep {
             open = false;
-            let v = get(&app.project, "web.status_bar_color", "");
+            let v = get(&app.project, &setting::web::STATUS_BAR_COLOR, "");
             remember(app.project.scope(), &v);
         }
     }
@@ -178,10 +177,10 @@ fn remember(p: &mut crate::model::Project, hex: &str) {
     let Some(c) = color_of(hex) else { return };
     let [r, g, b, a] = c.to_srgba_unmultiplied();
     let v = format!("#{r:02x}{g:02x}{b:02x}{a:02x}");
-    let mut list: Vec<String> = crate::settings::get(p, RECENT, "").split(',').filter(|s| !s.is_empty() && **s != v).map(String::from).collect();
+    let mut list: Vec<String> = setting::editor::RECENT_COLORS.or(p, "").split(',').filter(|s| !s.is_empty() && **s != v).map(String::from).collect();
     list.insert(0, v);
     list.truncate(16);
-    p.settings.insert(RECENT.into(), list.join(","));
+    setting::editor::RECENT_COLORS.set(p, list.join(","));
 }
 
 fn gradient(p: &egui::Painter, rect: Rect, cols: usize, rows: usize, color: impl Fn(f32, f32) -> Color32) {
@@ -211,7 +210,7 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
     let mut tab = ui.ctx().data(|d| d.get_temp::<u8>(tab_id).unwrap_or(0));
     let mut keep = true;
     let mut set: Option<String> = None;
-    let recent: Vec<String> = crate::settings::get(&app.project, RECENT, "").split(',').filter(|s| !s.is_empty()).map(String::from).collect();
+    let recent: Vec<String> = setting::editor::RECENT_COLORS.or(&app.project, "").split(',').filter(|s| !s.is_empty()).map(String::from).collect();
     let project: Vec<(String, Color32)> = app.project.theme.colors.iter().map(|c| (c.name.clone(), Color32::from_rgba_unmultiplied(c.light[0], c.light[1], c.light[2], c.light[3]))).collect();
     let area = egui::Area::new(id.with("picker")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ui.ctx(), |ui| {
         let (m, _) = ui.allocate_exact_size(rect.size(), Sense::click());
@@ -225,7 +224,7 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
         for (i, name) in ["Custom", "Theme"].into_iter().enumerate() {
             let t = Rect::from_min_size(pos2(group.left() + 2.0 + i as f32 * 73.0, group.top() + 2.0), vec2(72.0, 27.5));
             if tab == i as u8 { p.rect_filled(t, 6, PANEL); }
-            p.text(t.center() + vec2(if i == 0 { 2.0 } else { 0.0 }, 0.0), Align2::CENTER_CENTER, name, if tab == i as u8 { semibold(BODY) } else { body(BODY) }, if tab == i as u8 { TEXT } else { MUTED });
+            p.text(t.center() + vec2(if i == 0 { 2.0 } else { 0.0 }, 0.0), Align2::CENTER_CENTER, name, if tab == i as u8 { semibold(BODY) } else { regular(BODY) }, if tab == i as u8 { TEXT } else { MUTED });
             if ui.interact(t, id.with(("tab", i)), Sense::click()).clicked() { tab = i as u8; }
         }
         for (i, glyph) in [PIPETTE, ERASER, kit::icon::X].into_iter().enumerate() {
@@ -284,9 +283,9 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
             let hexr = Rect::from_min_size(pos2(x + 90.5, y + 275.5), vec2(125.0, 30.0));
             let pct = Rect::from_min_size(pos2(x + 222.5, y + 275.5), vec2(53.0, 30.0));
             for r in [fmt, hexr, pct] { p.rect(r, 6, DARK, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside); }
-            p.text(pos2(fmt.left() + 11.0, fmt.center().y), Align2::LEFT_CENTER, "HEX", body(BODY), TEXT);
+            p.text(pos2(fmt.left() + 11.0, fmt.center().y), Align2::LEFT_CENTER, "HEX", regular(BODY), TEXT);
             p.text(pos2(fmt.right() - 16.0, fmt.center().y), Align2::CENTER_CENTER, kit::icon::CHEVRON_DOWN.to_string(), lucide(12.0), MUTED);
-            let hash = text(ui, pos2(hexr.left() + 9.0, hexr.center().y), Align2::LEFT_CENTER, "#", body(BODY), MUTED);
+            let hash = text(ui, pos2(hexr.left() + 9.0, hexr.center().y), Align2::LEFT_CENTER, "#", regular(BODY), MUTED);
             let c: Color32 = rgb(hsva);
             let [r8, g8, b8, _] = c.to_srgba_unmultiplied();
             let hid = id.with("picker-hex");
@@ -295,8 +294,8 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
             if (e.left || e.enter) && hex_valid(&e.text) {
                 if let Some(c) = color_of(&e.text) { hsva = hsv_of(c); set = Some(hex_of(c)); }
             }
-            p.text(pos2(pct.right() - 26.0, pct.center().y), Align2::RIGHT_CENTER, &format!("{}", (hsva.a * 100.0).round() as i32), body(BODY), TEXT);
-            p.text(pos2(pct.right() - 10.0, pct.center().y), Align2::RIGHT_CENTER, "%", body(NOTE), MUTED);
+            p.text(pos2(pct.right() - 26.0, pct.center().y), Align2::RIGHT_CENTER, &format!("{}", (hsva.a * 100.0).round() as i32), regular(BODY), TEXT);
+            p.text(pos2(pct.right() - 10.0, pct.center().y), Align2::RIGHT_CENTER, "%", regular(NOTE), MUTED);
             // Recent, then the project's colours.
             let grid = |ui: &mut Ui, top: f32, colors: &[(String, Color32)], tag: &str| -> Option<Color32> {
                 let mut picked = None;
@@ -324,7 +323,7 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
                 let r = ui.interact(item, id.with(("theme", i)), Sense::click());
                 if r.hovered() { ui.painter().rect_filled(item, 4, MENU_HIGHLIGHT); }
                 swatch(ui.painter(), Rect::from_center_size(pos2(item.left() + 16.0, item.center().y), vec2(16.0, 16.0)), Some(*c));
-                text(ui, pos2(item.left() + 32.0, item.center().y), Align2::LEFT_CENTER, name, body(BODY), TEXT);
+                text(ui, pos2(item.left() + 32.0, item.center().y), Align2::LEFT_CENTER, name, regular(BODY), TEXT);
                 if r.clicked() { hsva = hsv_of(*c); set = Some(hex_of(*c)); }
             }
         }
@@ -332,7 +331,7 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
     let outside = !opening && ui.input(|i| i.pointer.any_click())
         && !area.response.rect.contains(ui.input(|i| i.pointer.interact_pos().unwrap_or_default()));
     if outside || ui.input(|i| i.key_pressed(Key::Escape)) { keep = false; }
-    if let Some(v) = set { super::put(app.project.scope(), "web.status_bar_color", v); }
+    if let Some(v) = set { super::put(app.project.scope(), &setting::web::STATUS_BAR_COLOR, v); }
     ui.ctx().data_mut(|d| { d.insert_temp(hsva_id, hsva); d.insert_temp(tab_id, tab); });
     keep
 }

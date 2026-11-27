@@ -597,8 +597,8 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
     }
     let all_edges = edges(&editor.project, true, story.show_components);
     let entry = editor.project.page(editor.project.initial_page).or(editor.project.pages.first()).map(|page| page.id);
-    let logged_in = editor.project.settings.get("app.logged_in_page").and_then(|id| id.parse::<u64>().ok())
-        .filter(|_| editor.project.settings.get("auth.enabled").is_some_and(|value| value == "true"));
+    let logged_in = crate::project_setting::app::LOGGED_IN_PAGE.raw(&editor.project).and_then(|id| id.parse::<u64>().ok())
+        .filter(|_| crate::project_setting::auth::ENABLED.on(&editor.project));
     let total_cards = cards.len();
     if !story.show_unconnected {
         cards.retain(|(id, _)| Some(*id) == entry || Some(*id) == logged_in
@@ -1343,8 +1343,8 @@ mod tests {
         let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Authentication");
         let logged_in = Page::new("SignedInPage");
-        project.settings.insert("auth.enabled".into(), "true".into());
-        project.settings.insert("app.logged_in_page".into(), logged_in.id.to_string());
+        crate::project_setting::auth::ENABLED.set(&mut project, true);
+        crate::project_setting::app::LOGGED_IN_PAGE.set(&mut project, logged_in.id.to_string());
         project.pages.push(logged_in);
         project.pages.push(Page::new("UnconnectedPage"));
         app.open_project(project, None);

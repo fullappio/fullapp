@@ -164,7 +164,7 @@ fn docs_label(ui: &mut Ui, x: f32, width: f32, ink: f32, text: &str, info: Optio
     let mut cx = r.right() + 16.0;
     if let Some(info) = info {
         let icon = Rect::from_center_size(pos2(cx, ink + 5.0), vec2(16.0, 16.0));
-        ui.painter().text(icon.center(), Align2::CENTER_CENTER, crate::setup_kit::icon::INFO.to_string(), fullapp_kit::ui::lucide(13.0), MUTED);
+        ui.painter().text(icon.center(), Align2::CENTER_CENTER, crate::control::icon::INFO.to_string(), fullapp_kit::ui::lucide(13.0), MUTED);
         let hover = ui.interact(icon, Id::new(("docs-info", owner, key)), Sense::hover());
         crate::column_props::tip(ui, hover.id, icon, icon, info, 279.0, true);
         cx += 24.0;
@@ -328,11 +328,11 @@ pub fn documentation(editor: &mut Editor, ui: &mut Ui, choices: &[Choice]) {
         let ink = end + 23.0;
         title(ui, x, ink, None, "Project Settings");
         let r = label_at(ui, x, ink + 41.0, "Add Warnings for Semantic Widgets", MUTED);
-        let mut on = editor.project.settings.get(crate::inspector::SEMANTIC_WARNINGS).map(|v| v == "true").unwrap_or(false);
+        let mut on = crate::project_setting::a11y::SEMANTIC_WARNINGS.on(&editor.project);
         let switch = crate::column_props::switch(ui, Id::new("semantic-warnings"), x + width, ink + 45.5, &mut on);
         crate::column_props::tip(ui, switch.id.with("tip"), switch.rect, switch.rect, WARNINGS_TIP, 279.0, true);
         let _ = r;
-        if switch.changed() { editor.project.scope().settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), on.to_string()); }
+        if switch.changed() { crate::project_setting::a11y::SEMANTIC_WARNINGS.set(editor.project.scope(), on); }
         end = ink + 70.0;
     }
     ui.allocate_exact_size(vec2(width, end + 20.0 - top), Sense::hover());
@@ -351,7 +351,7 @@ pub fn trigger_bar(ui: &mut Ui, id: Id, labels: [&str; 2], selected: usize) -> u
         let cell = Rect::from_min_size(pos2(rect.left() + 3.0 + w * i as f32, rect.top() + 3.0), vec2(w, rect.height() - 6.0));
         let response = ui.interact(cell, id.with(i), Sense::click());
         let on = i == selected;
-        if on { p.rect(cell, CornerRadius::same(6), crate::app_details::PANEL, Stroke::new(1.0, FIELD_EDGE), StrokeKind::Inside); }
+        if on { p.rect(cell, CornerRadius::same(6), crate::control::PANEL, Stroke::new(1.0, FIELD_EDGE), StrokeKind::Inside); }
         p.text(cell.center(), Align2::CENTER_CENTER, *label, bold(13.0), if on || response.hovered() { TEXT } else { MUTED });
         response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, *label));
         if response.clicked() { chosen = i; }
@@ -364,7 +364,7 @@ pub fn trigger_bar(ui: &mut Ui, id: Id, labels: [&str; 2], selected: usize) -> u
 pub fn accent_button(ui: &mut Ui, id: Id, glyph: char, label: &str, pressed: bool) -> egui::Response {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
     let response = ui.interact(rect, id, Sense::click());
-    let fill = if pressed { Color32::from_rgb(0x3B, 0x2D, 0xAA) } else if response.hovered() { crate::setup_kit::ACCENT_HOVER } else { ACCENT };
+    let fill = if pressed { Color32::from_rgb(0x3B, 0x2D, 0xAA) } else if response.hovered() { crate::control::ACCENT_HOVER } else { ACCENT };
     let p = ui.painter();
     p.rect_filled(rect, CornerRadius::same(8), fill);
     let galley = p.layout_no_wrap(label.to_string(), FontId::proportional(13.0), Color32::WHITE);

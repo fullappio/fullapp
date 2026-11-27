@@ -11,7 +11,7 @@ pub fn ui(ui: &mut Ui, opacity: &mut Opacity, choices: &[Choice]) {
     if opacity.value.variable.is_some() {
         crate::inspector::input_ui(ui, "Opacity", &mut opacity.value, choices);
     } else {
-        crate::settings_ui::row(ui, 16.0, |ui| {
+        crate::control::horizontal(ui, 16.0, |ui| {
             // A text-high row: the bind glyph mustn't make it button-high (right/live/*-0).
             ui.spacing_mut().interact_size.y = 16.0;
             ui.spacing_mut().item_spacing.x = 6.0;
@@ -56,7 +56,7 @@ pub fn ui(ui: &mut Ui, opacity: &mut Opacity, choices: &[Choice]) {
         // Original tooltip at PP+0x1aa1c0 restricts this control to variables.
         let bound = opacity.value.variable.is_some();
         ui.add_space(8.0 - ui.spacing().item_spacing.y);
-        let response = crate::settings_ui::add_animated(ui, "Add Animated Opacity", bound);
+        let response = crate::control::add_animated(ui, "Add Animated Opacity", bound);
         if response.clicked() { opacity.set_animated(true); }
         if !bound { crate::right::panel_tip_wrapped(ui, response.id, response.rect, response.hovered(), "Only opacity values set from variables can be animated", 400.0, false); }
     }

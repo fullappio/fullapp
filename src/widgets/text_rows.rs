@@ -115,7 +115,7 @@ pub fn draw(ui: &mut Ui, x: f32, w: f32, t: f32, node: u64, salt: u64, p: &mut W
     if rows.shadows {
         // Add Shadow 52 under the last row (44 under Text Align): Shadows' title over it (28-button/03).
         let shadows_top = bottom + if rows.align { 44.0 } else { 52.0 };
-        ui.painter().text(pos2(x, shadows_top - 28.0), Align2::LEFT_TOP, "Shadows", crate::setup_kit::semibold(13.0), tp_text());
+        ui.painter().text(pos2(x, shadows_top - 28.0), Align2::LEFT_TOP, "Shadows", crate::control::semibold(13.0), tp_text());
         let mut remove = None;
         let count = p.button().text_shadows.len();
         for i in 0..count {
@@ -152,7 +152,7 @@ pub fn draw(ui: &mut Ui, x: f32, w: f32, t: f32, node: u64, salt: u64, p: &mut W
     bottom
 }
 
-fn tp_text() -> egui::Color32 { crate::app_details::TEXT }
+fn tp_text() -> egui::Color32 { crate::control::TEXT }
 
 /// The colour a block shows unset: a theme colour by its name, « White » the white a Button's text has.
 pub fn default_color(name: &str) -> ColorRef {

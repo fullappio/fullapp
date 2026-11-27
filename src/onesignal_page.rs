@@ -9,27 +9,30 @@
 //! (functions/onesignal.js, action_exports_files).
 use crate::app::FlowApp;
 use crate::model::Project;
-use crate::setup_kit::flow::{self as kit, glyph, space, FieldOptions};
-use crate::setup_kit::integration::{deployment, labeled_field};
+use crate::project_setting::{self as setting, onesignal, Key};
+use crate::control::{self as kit, icon, space, FieldOptions};
+use crate::control::deployment;
+use crate::setting_control::labeled_field;
 use egui::{Id, Ui};
 
 pub const DOCS: &str = "https://docs.flutterflow.io/concepts/notifications/one-signal/";
-pub const FIELDS: [(&str, &str, &str, bool); 3] = [
-    ("onesignal.app_id", "App ID", "In OneSignal: Settings > Keys & IDs.", false),
-    ("onesignal.api_key", "API Key", "In OneSignal: Settings > Keys & IDs > API Keys.", true),
-    ("onesignal.organization_key", "Organization API Key", "In OneSignal: Organizations > Keys & IDs.", true),
+pub const FIELDS: [(Key, &str, &str, bool); 3] = [
+    (onesignal::APP_ID, "App ID", "In OneSignal: Settings > Keys & IDs.", false),
+    (onesignal::API_KEY, "API Key", "In OneSignal: Settings > Keys & IDs > API Keys.", true),
+    (onesignal::ORGANIZATION_KEY, "Organization API Key", "In OneSignal: Organizations > Keys & IDs.", true),
 ];
 
-pub fn on(p: &Project) -> bool { kit::on(p, "onesignal.enabled", false) }
+pub fn on(p: &Project) -> bool { onesignal::ENABLED.on(p) }
 
 /// The project signs in with Firebase Authentication.
 pub fn firebase_auth(p: &Project) -> bool {
-    kit::on(p, "auth.enabled", false) && crate::settings::get(p, "auth.type", "Firebase Auth") == "Firebase Auth"
+    setting::auth::ENABLED.on(p) && setting::auth::TYPE.str(p) == "Firebase Auth"
 }
 
 pub fn deployed(p: &Project) -> bool {
-    let saved = crate::settings::get(p, "onesignal.deployed_hash", "");
-    !saved.is_empty() && saved == crate::provider_pages::deployment_hash(p, "onesignal")
+    let saved = onesignal::DEPLOYED_HASH.get(p);
+    let tags: Vec<String> = onesignal::TAGS.load(p);
+    !saved.is_empty() && saved == crate::deployment_hash::deployment_hash(p, &[onesignal::APP_ID, onesignal::API_KEY, onesignal::ORGANIZATION_KEY], Some(&format!("[{}]", tags.join(", "))))
 }
 
 /// The Issues panel's errors, as the original's (with the Organization API Key named as its field).
@@ -37,10 +40,9 @@ pub fn issues(p: &Project) -> Vec<(u8, String)> {
     let mut v = vec![];
     if !on(p) { return v; }
     if !firebase_auth(p) { v.push((2, "Auth Setup: OneSignal requires Firebase Authentication".into())); }
-    let empty = |k: &str| crate::settings::get(p, k, "").trim().is_empty();
-    if empty("onesignal.app_id") { v.push((2, "One Signal Config: Missing App ID for OneSignal".into())); }
-    if empty("onesignal.api_key") { v.push((2, "One Signal Config: Missing API Key for OneSignal".into())); }
-    if empty("onesignal.organization_key") { v.push((2, "One Signal Config: Missing Organization API Key for OneSignal".into())); }
+    if onesignal::APP_ID.is_blank(p) { v.push((2, "One Signal Config: Missing App ID for OneSignal".into())); }
+    if onesignal::API_KEY.is_blank(p) { v.push((2, "One Signal Config: Missing API Key for OneSignal".into())); }
+    if onesignal::ORGANIZATION_KEY.is_blank(p) { v.push((2, "One Signal Config: Missing Organization API Key for OneSignal".into())); }
     if !crate::integrations::firebase_configured(p) { v.push((2, "Firebase Setup: Project uses OneSignal requires Firebase but Firebase config files are not uploaded.".into())); }
     if !deployed(p) { v.push((2, "One Signal Config: Firebase functions not deployed for OneSignal.".into())); }
     v
@@ -50,12 +52,12 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     let mut open_auth = false;
     kit::page(ui, "onesignal-scroll", |ui, card, x| {
         let o = ui.cursor().top() - 48.5;
-        kit::header_chips(ui, x, "OneSignal", &[(glyph::BOOK_OPEN, "Docs", DOCS)], &[("Send email and SMS notifications with OneSignal.", None)]);
+        kit::header_chips(ui, x, "OneSignal", &[(icon::BOOK_OPEN, "Docs", DOCS)], &[("Send email and SMS notifications with OneSignal.", None)]);
         let p = app.project.scope();
         let enabled = on(p);
         if let (_, Some(nv)) = kit::switch_label(ui, x, o + 150.0, Id::new("onesignal-enable"), "Enable OneSignal", enabled, 42.0) {
-            kit::set(p, "onesignal.enabled", nv.to_string());
-            if !nv { for (k, ..) in FIELDS { p.settings.remove(k); } }
+            onesignal::ENABLED.set(p, nv);
+            if !nv { for (k, ..) in FIELDS { k.clear(p); } }
         }
         if !enabled { kit::goto(ui, o + 175.0); return; }
         let mut top = o + 175.5;
@@ -65,7 +67,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             top = o + 236.5;
         }
         kit::goto(ui, top);
-        let right = x + crate::setup_kit::flow::WIDE;
+        let right = x + crate::control::WIDE;
         let left = x + 24.0;
         let w = (right - 24.0 - left - 32.0) / 3.0;
         kit::fold_card(ui, Id::new("onesignal-credentials"), x, right, "OneSignal Credentials", Some("Copy these from your OneSignal dashboard."), |ui, top| {
@@ -83,5 +85,5 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     if open_auth {
         if let Some(i) = crate::settings::SECTIONS.iter().position(|s| s.name == "Authentication") { app.schema.settings_sel = i; }
     }
-    crate::setup_kit::toasts(ui.ctx());
+    crate::control::toasts(ui.ctx());
 }

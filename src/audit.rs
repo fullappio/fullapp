@@ -1,6 +1,7 @@
 //! Offline UI review: run the real egui layout and rasterize its meshes on the CPU.
 //! These images check layout, not native-window integration or original-app parity.
 use crate::app::{Editing, FlowApp, LeftTab, View};
+use crate::project_setting as setting;
 use egui::{ColorImage, Context, TextureId};
 use std::{collections::HashMap, path::Path};
 
@@ -273,7 +274,7 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
             _ => 1,
         };
         for tab in 1..count { cases.push((format!("Settings-{i:02}-tab{tab}"), LeftTab::Settings, Some(i))); }
-        if section.fields.first().is_some_and(|f| f.key.ends_with(".enabled")) {
+        if section.switch.is_some() {
             cases.push((format!("Settings-{i:02}-enabled"), LeftTab::Settings, Some(i)));
         }
     }
@@ -374,7 +375,7 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
     }
     if args.has("--provider-pages-only") {
         cases.clear();
-        for name in crate::provider_pages::NAMES {
+        for name in ["Braintree", "Razorpay"] {
             let index = crate::settings::SECTIONS.iter().position(|s| s.name == name).unwrap();
             for state in ["off", "on"] {
                 cases.push((format!("Provider-{name}-{state}"), LeftTab::Settings, Some(index)));
@@ -627,8 +628,8 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                 if name == "Storyboard-Search" { app.story.search = "NewUnconnectedPage".into(); }
                 if name == "Storyboard-New-Pages" { app.story.show_unconnected = true; }
                 if name == "Storyboard-Authentication" {
-                    app.project.setup().settings.insert("auth.enabled".into(), "true".into());
-                    let id = app.project.pages[1].id.to_string(); app.project.setup().settings.insert("app.logged_in_page".into(), id);
+                    setting::auth::ENABLED.set(app.project.setup(), true);
+                    let id = app.project.pages[1].id.to_string(); setting::app::LOGGED_IN_PAGE.set(app.project.setup(), id);
                 }
             }
             if name == "Storyboard-Action-Source" {
@@ -657,52 +658,50 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
             if name.starts_with("Provider-") {
                 let section_name = section.map(|i| crate::settings::SECTIONS[i].name).unwrap_or("");
                 if !name.ends_with("-off") {
-                    if let Some(field) = crate::settings::SECTIONS.iter().find(|s| s.name == section_name)
-                        .and_then(|s| s.fields.first()).filter(|f| f.key.ends_with(".enabled")) {
-                        app.project.setup().settings.insert(field.key.into(), "true".into());
+                    if let Some(switch) = crate::settings::SECTIONS.iter().find(|s| s.name == section_name).and_then(|s| s.switch.as_ref()) {
+                        switch.set(app.project.setup(), true);
                     }
                 }
                 if name.ends_with("-production") {
-                    app.project.setup().settings.insert("braintree.sandbox".into(), "false".into());
-                    app.project.setup().settings.insert("razorpay.production".into(), "true".into());
+                    setting::braintree::SANDBOX.set(app.project.setup(), false);
+                    setting::razorpay::PRODUCTION.set(app.project.setup(), true);
                 }
                 if name == "Provider-Algolia-selected" {
                     app.project.setup().collections = ["users", "products"].into_iter().map(|name| crate::model::DataType { name: name.into(), fields: vec![], folder: String::new() }).collect();
                     let entries: Vec<_> = app.project.collections.iter().take(1).map(|c| vec![c.name.clone(), c.name.clone()]).collect();
-                    crate::settings::set_rows(app.project.setup(), "algolia.indexes", &entries);
+                    setting::algolia::INDEXES.set_rows(app.project.setup(), &entries);
                 }
                 if section_name == "GitHub" {
-                    if name.ends_with("-invalid") { app.project.setup().settings.insert("github.repo".into(), "https://github.com/owner/repository/".into()); }
-                    if name.ends_with("-git-url") { app.project.setup().settings.insert("github.repo".into(), "https://github.com/owner/repository.git".into()); }
+                    if name.ends_with("-invalid") { setting::github::REPO.set(app.project.setup(), "https://github.com/owner/repository/"); }
+                    if name.ends_with("-git-url") { setting::github::REPO.set(app.project.setup(), "https://github.com/owner/repository.git"); }
                 }
             }
             if name.starts_with("Integration-") {
                 let section_name = section.map(|i| crate::settings::SECTIONS[i].name).unwrap_or("");
                 if !name.ends_with("-off") {
-                    if let Some(field) = crate::settings::SECTIONS.iter().find(|s| s.name == section_name)
-                        .and_then(|s| s.fields.first()).filter(|f| f.key.ends_with(".enabled")) {
-                        app.project.setup().settings.insert(field.key.into(), "true".into());
+                    if let Some(switch) = crate::settings::SECTIONS.iter().find(|s| s.name == section_name).and_then(|s| s.switch.as_ref()) {
+                        switch.set(app.project.setup(), true);
                     }
                 }
-                if name == "Integration-Supabase-oauth" { app.project.setup().settings.remove("supabase.enabled"); }
-                if name == "Integration-Firebase-short-id" { app.project.setup().settings.insert("firebase.project_id".into(), "abcde".into()); }
+                if name == "Integration-Supabase-oauth" { setting::supabase::ENABLED.clear(app.project.setup()); }
+                if name == "Integration-Firebase-short-id" { setting::firebase::PROJECT_ID.set(app.project.setup(), "abcde"); }
                 if name.contains("Supabase-tables") {
                     let schema = serde_json::json!({"definitions":{"profiles":{"properties":{
                         "id":{"type":"integer","format":"int8"}, "name":{"type":"string","format":"text"},
                         "created_at":{"type":"string","format":"timestamptz"},
                         "tags":{"type":"array","items":{"type":"string"}}}}}});
-                    crate::project_settings::apply_schema(app.project.setup(), &schema).unwrap();
+                    crate::supabase_backend::apply_schema(app.project.setup(), &schema).unwrap();
                 }
-                if name == "Integration-Supabase-tables-clear" { ctx.data_mut(|d| d.insert_temp(egui::Id::new(crate::integration_pages::CLEAR_SCHEMA_DIALOG), true)); }
-                if name == "Integration-Setup-fingerprint-error" { app.project.setup().settings.insert("dl.android_sha256".into(), vec!["AB"; 20].join(":")); }
+                if name == "Integration-Supabase-tables-clear" { ctx.data_mut(|d| d.insert_temp(egui::Id::new(crate::supabase_page::CLEAR_SCHEMA_DIALOG), true)); }
+                if name == "Integration-Setup-fingerprint-error" { setting::dl::ANDROID_SHA256.set(app.project.setup(), vec!["AB"; 20].join(":")); }
                 if name.ends_with("-create") { ctx.data_mut(|d| d.insert_temp(egui::Id::new("firebase-create-dialog"), true)); }
                 if name == "Integration-Links-dialog" { crate::dynamic_links_page::open_dialog(&ctx); }
             }
             if name.starts_with("General-") {
                 app.project.setup().show_nav_bar = name != "General-Bars-off";
-                app.project.setup().settings.insert("auth.enabled".into(), "true".into());
-                if name.contains("google") { app.project.setup().settings.insert("navbar.style".into(), "Google Nav Bar".into()); }
-                if name.contains("floating") { app.project.setup().settings.insert("navbar.style".into(), "Floating Nav Bar".into()); }
+                setting::auth::ENABLED.set(app.project.setup(), true);
+                if name.contains("google") { setting::navbar::STYLE.set(app.project.setup(), "Google Nav Bar"); }
+                if name.contains("floating") { setting::navbar::STYLE.set(app.project.setup(), "Floating Nav Bar"); }
                 if name.starts_with("General-Tours-") && name != "General-Tours-empty" {
                     let component = crate::model::Component { id: crate::model::new_id(), name: "WelcomeContent".into(), root: crate::model::Node::new(crate::model::Kind::Text).with(|props| { *props.text_mut() = "Explore your app".into(); *props.font_size_mut() = 18.0; }) };
                     let tour = crate::settings_visual::Tour { name: "Welcome Walkthrough".into(), description: "Discover the main features".into(), page: app.project.pages[0].id, steps: vec![crate::settings_visual::TourStep { target: app.project.pages[0].root.children.first().map(|n| n.id).unwrap_or(app.project.pages[0].root.id), content: component.id, placement: "Bottom".into(), ..Default::default() }], ..Default::default() };
@@ -720,36 +719,36 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                             d.insert_temp(id, draft);
                         });
                     }
-                    app.project.setup().settings.insert("walk.tours".into(), serde_json::to_string(&vec![tour]).unwrap());
+                    setting::walk::TOURS.set(app.project.setup(), serde_json::to_string(&vec![tour]).unwrap());
                 }
             }
             if name.starts_with("Deploy-") {
                 app.project.open(crate::model::Project::blank("Project Setup"));
                 app.editing = Editing::Page(app.project.pages[0].id);
                 if matches!(name.as_str(), "Deploy-Env-values" | "Deploy-Env-dialog") {
-                    crate::deployment_pages::add_environment(app.project.setup(), "Development");
-                    crate::deployment_pages::add_environment(app.project.setup(), "Staging");
+                    crate::dev_environment::add_environment(app.project.setup(), "Development");
+                    crate::dev_environment::add_environment(app.project.setup(), "Staging");
                     app.project.setup().env_values.push(crate::schema::EnvValue { name: "apiUrl".into(), values: vec!["https://api.example.com".into(), "https://dev.example.com".into(), "https://staging.example.com".into()], ..Default::default() });
                 }
                 if name == "Deploy-Env-dialog" { ctx.data_mut(|d| d.insert_temp(egui::Id::new("new-environment-dialog"), "QA".to_string())); }
                 if name.starts_with("Deploy-Auth-") && name != "Deploy-Auth-off" {
-                    app.project.setup().settings.insert("auth.enabled".into(), "true".into());
-                    app.project.setup().settings.insert("auth.type".into(), match name.as_str() { "Deploy-Auth-custom" => "Custom", "Deploy-Auth-supabase" => "Supabase", _ => "Firebase Auth" }.into());
-                    if name == "Deploy-Auth-custom" { app.project.setup().settings.insert("auth.associate_data".into(), "true".into()); }
+                    setting::auth::ENABLED.set(app.project.setup(), true);
+                    setting::auth::TYPE.set(app.project.setup(), match name.as_str() { "Deploy-Auth-custom" => "Custom", "Deploy-Auth-supabase" => "Supabase", _ => "Firebase Auth" });
+                    if name == "Deploy-Auth-custom" { setting::auth::ASSOCIATE_DATA.set(app.project.setup(), true); }
                 }
-                if name == "Deploy-Push-on" { app.project.setup().settings.insert("push.enabled".into(), "true".into()); }
-                if name == "Deploy-Web-disabled" { app.project.setup().settings.insert("platform.web".into(), "false".into()); }
-                if name == "Deploy-Web-restricted-bottom" { crate::deployment_pages::add_environment(app.project.setup(), "Staging"); }
-                if name == "Deploy-Library-values" { crate::settings::set_rows(app.project.setup(), "lib.values", &[vec!["APIKey".into(), "String".into(), String::new(), "true".into()]]); }
+                if name == "Deploy-Push-on" { setting::push::ENABLED.set(app.project.setup(), true); }
+                if name == "Deploy-Web-disabled" { setting::platform::WEB.set(app.project.setup(), false); }
+                if name == "Deploy-Web-restricted-bottom" { crate::dev_environment::add_environment(app.project.setup(), "Staging"); }
+                if name == "Deploy-Library-values" { setting::lib::VALUES.set_rows(app.project.setup(), &[vec!["APIKey".into(), "String".into(), String::new(), "true".into()]]); }
                 if name == "Deploy-Library-dialog" { ctx.data_mut(|d| d.insert_temp(egui::Id::new("deployment-value-dialog"), ("library".to_string(), None::<usize>, vec!["APIKey".to_string(), "String".into(), String::new(), "true".into()]))); }
             }
             if name.starts_with("Platforms-") || name.starts_with("Permissions-") || name.starts_with("Dependencies-") {
                 app.project.open(crate::model::Project::blank("Project Setup"));
                 app.editing = Editing::Page(app.project.pages[0].id);
-                app.project.setup().settings.insert("perm.Camera".into(), "true".into());
-                app.project.setup().settings.insert("perm.Camera.message".into(), "Take a profile photo".into());
-                crate::settings::set_rows(app.project.setup(), "perm.custom", &[vec!["Custom".into(), "NSSpeechRecognitionUsageDescription".into(), "android.permission.RECORD_AUDIO".into(), "Record a voice note".into()]]);
-                crate::settings::set_rows(app.project.setup(), "deps.custom", &[vec!["dotted_border".into(), "^2.1.0".into()]]);
+                setting::perm::on("Camera").set(app.project.setup(), true);
+                setting::perm::message("Camera").set(app.project.setup(), "Take a profile photo");
+                setting::perm::CUSTOM.set_rows(app.project.setup(), &[vec!["Custom".into(), "NSSpeechRecognitionUsageDescription".into(), "android.permission.RECORD_AUDIO".into(), "Record a voice note".into()]]);
+                setting::deps::CUSTOM.set_rows(app.project.setup(), &[vec!["dotted_border".into(), "^2.1.0".into()]]);
                 let tab = match name.as_str() { "Dependencies-custom" | "Dependencies-dialog" => 1, "Dependencies-classes" => 2, "Dependencies-packages" => 3, _ => 0 };
                 app.schema.settings_tabs.insert("Project Dependencies".into(), tab);
                 if name == "Dependencies-dialog" {
@@ -761,12 +760,12 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                 app.editing = Editing::Page(app.project.pages[0].id);
                 match name.as_str() {
                     "Languages-empty" => {app.project.open(crate::model::Project::blank("New Project"));app.editing=Editing::Page(app.project.pages[0].id);},
-                    "Languages-page" => {app.project.setup().settings.insert("lang.review_open".into(),"WelcomePage".into());},
+                    "Languages-page" => {setting::lang::REVIEW_OPEN.set(app.project.setup(), "WelcomePage");},
                     "Languages-permissions" => {
-                        app.project.setup().settings.insert("perm.Camera".into(),"true".into());
-                        app.project.setup().settings.insert("lang.review_open".into(),"iOS Permission Messages".into());
+                        setting::perm::on("Camera").set(app.project.setup(), true);
+                        setting::lang::REVIEW_OPEN.set(app.project.setup(), "iOS Permission Messages");
                     },
-                    "Languages-preset" => {app.project.setup().settings.insert("lang.review_open".into(),"Preset In-App Messages".into());},
+                    "Languages-preset" => {setting::lang::REVIEW_OPEN.set(app.project.setup(), "Preset In-App Messages");},
                     "Languages-picker" => {ctx.data_mut(|d|d.insert_temp(egui::Id::new("language-picker-mode"),"add".to_string()));},
                     "Languages-translate" => {ctx.data_mut(|d|d.insert_temp(egui::Id::new("translate-scope"),"All pages".to_string()));},
                     _ => {},
@@ -810,38 +809,38 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                 if let Some(tab) = name.split("-tab").nth(1).and_then(|s| s.split('-').next()).and_then(|s| s.parse::<usize>().ok()) {
                     app.schema.settings_tabs.insert(section.name.into(), tab);
                 }
-                if name.ends_with("-enabled") { app.project.setup().settings.insert(section.fields[0].key.into(), "true".into()); }
+                if name.ends_with("-enabled") { if let Some(switch) = &section.switch { switch.set(app.project.setup(), true); } }
                 if args.has("--project-setup-only") {
-                    app.project.setup().settings.insert("supabase.enabled".into(),"true".into());
-                    app.project.setup().settings.insert("supabase.url".into(),"https://your-project.supabase.co".into());
-                    app.project.setup().settings.insert("supabase.schema".into(),"public".into());
-                    app.project.setup().settings.insert("supabase.bucket".into(),"project-media".into());
-                    app.project.setup().settings.insert("perm.Camera".into(),"true".into());
-                    crate::settings::set_rows(app.project.setup(),"perm.custom",&[vec!["Custom access".into(),"NSCustomUsageDescription".into(),"example.permission.CUSTOM".into(),"Allow access to your custom feature.".into(),String::new()]]);
-                    crate::settings::set_rows(app.project.setup(),"collab.people",&[vec!["designer@example.com".into(),"Editor".into(),"Design review".into()],vec!["reviewer@example.com".into(),"Viewer".into(),String::new()]]);
-                    crate::project_settings::create_branch(app.project.setup(),"design-review").unwrap();
-                    crate::settings::set_rows(app.project.setup(),"lang.list",&[vec!["en".into(),"English".into()],vec!["fr".into(),"French".into()]]);
-                    app.project.setup().settings.insert("lang.edit_locale".into(),"fr".into());
+                    setting::supabase::ENABLED.set(app.project.setup(), true);
+                    setting::supabase::URL.set(app.project.setup(), "https://your-project.supabase.co");
+                    setting::supabase::SCHEMA.set(app.project.setup(), "public");
+                    setting::supabase::BUCKET.set(app.project.setup(), "project-media");
+                    setting::perm::on("Camera").set(app.project.setup(), true);
+                    setting::perm::CUSTOM.set_rows(app.project.setup(), &[vec!["Custom access".into(),"NSCustomUsageDescription".into(),"example.permission.CUSTOM".into(),"Allow access to your custom feature.".into(),String::new()]]);
+                    setting::collab::PEOPLE.set_rows(app.project.setup(), &[vec!["designer@example.com".into(),"Editor".into(),"Design review".into()],vec!["reviewer@example.com".into(),"Viewer".into(),String::new()]]);
+                    crate::branch::create_branch(app.project.setup(),"design-review").unwrap();
+                    setting::lang::LIST.set_rows(app.project.setup(), &[vec!["en".into(),"English".into()],vec!["fr".into(),"French".into()]]);
+                    setting::lang::EDIT_LOCALE.set(app.project.setup(), "fr");
                     if let Some(source)=crate::localization::sources(&app.project).first() {crate::localization::set_translation(app.project.setup(),&source.key,"fr","Traduction du texte".into());}
-                    crate::settings::set_rows(app.project.setup(),"env.manage",&[vec!["Staging".into(),"Pre-release validation".into()]]);
+                    setting::env::MANAGE.set_rows(app.project.setup(), &[vec!["Staging".into(),"Pre-release validation".into()]]);
                     app.project.setup().data_types.push(crate::model::DataType{name:"profiles".into(),folder:"Supabase".into(),fields:vec![crate::model::Variable::new("id",crate::model::VarType::String,""),crate::model::Variable::new("display_name",crate::model::VarType::String,"")]});
                 }
                 if name.contains("-dynamic") {
-                    for key in ["app.platform_names","app.pin_version","app.routing","routing.custom_scheme","routing.override_transition","display.limit_text_scale","auth.enabled"] {app.project.setup().settings.insert(key.into(),"true".into());}
+                    for key in [setting::app::PLATFORM_NAMES,setting::app::PIN_VERSION,setting::app::ROUTING,setting::routing::CUSTOM_SCHEME,setting::routing::OVERRIDE_TRANSITION,setting::display::LIMIT_TEXT_SCALE,setting::auth::ENABLED] {key.set(app.project.setup(),true);}
                 }
                 if name.contains("-loaded") || name.contains("-dark") {
                     let source=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/dock/DockIconLight.png").to_string_lossy().into_owned();
                     app.project.setup().assets.push(source.clone());
-                    for key in ["assets.launcher_icon","assets.adaptive_icon","assets.splash_image","assets.splash_dark_image","assets.favicon"] {app.project.setup().settings.insert(key.into(),source.clone());}
-                    app.project.setup().settings.insert("assets.splash_dark".into(),"true".into());
+                    for key in [setting::assets::LAUNCHER_ICON,setting::assets::ADAPTIVE_ICON,setting::assets::SPLASH_IMAGE,setting::assets::SPLASH_DARK_IMAGE,setting::assets::FAVICON] {key.set(app.project.setup(),source.clone());}
+                    setting::assets::SPLASH_DARK.set(app.project.setup(), true);
                     if name.contains("-dark") {ctx.data_mut(|d|d.insert_temp(egui::Id::new("splash-preview-dark"),true));}
                 }
                 if name.contains("-filled") && *i==3 {
-                    app.project.setup().settings.insert("walk.enabled".into(),"true".into());
+                    setting::walk::ENABLED.set(app.project.setup(), true);
                     let pg=&app.project.pages[0];
                     let target=pg.root.children.first().map(|n|n.id).unwrap_or(pg.root.id);
                     let tour=crate::settings_visual::Tour{name:"Discover your app".into(),page:pg.id,steps:vec![crate::settings_visual::TourStep{target,title:"Explore destinations".into(),description:"Find your next adventure here.".into(),..Default::default()},crate::settings_visual::TourStep{target,title:"Save your favorites".into(),shape:"Circle".into(),..Default::default()}],..Default::default()};
-                    app.project.setup().settings.insert("walk.tours".into(),serde_json::to_string(&vec![tour]).unwrap());
+                    setting::walk::TOURS.set(app.project.setup(), serde_json::to_string(&vec![tour]).unwrap());
                 }
             }
             if name == "Enums" { app.schema.schema_tab = 1; }
@@ -864,10 +863,10 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                 app.editing = Editing::Page(app.project.pages[0].id);
                 crate::theme_widgets::save(app.project.setup(), style.clone()).unwrap();
                 for (key, data) in [
-                    ("theme.spacing", "[[\"Small\",\"8\"],[\"Medium\",\"16\"],[\"Large\",\"24\"]]"),
-                    ("theme.radii", "[[\"Small\",\"4\"],[\"Medium\",\"12\"],[\"Pill\",\"100\"]]"),
-                    ("theme.shadows", "[[\"Low\",\"2\"],[\"Medium\",\"6\"],[\"High\",\"12\"]]"),
-                ] { app.project.setup().settings.insert(key.into(), data.into()); }
+                    (setting::theme::SPACING, "[[\"Small\",\"8\"],[\"Medium\",\"16\"],[\"Large\",\"24\"]]"),
+                    (setting::theme::RADII, "[[\"Small\",\"4\"],[\"Medium\",\"12\"],[\"Pill\",\"100\"]]"),
+                    (setting::theme::SHADOWS, "[[\"Low\",\"2\"],[\"Medium\",\"6\"],[\"High\",\"12\"]]"),
+                ] { key.set(app.project.setup(), data); }
                 if name.contains("Theme-Widgets") || name.contains("Theme-Editor") {
                     app.schema.theme_tab = 2; app.schema.theme_search = "Widget Themes".into();
                 }
@@ -961,8 +960,8 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                 app.home_ai.prompt = app.home_ai.kind.examples()[0].into();
                 app.home_ai.setup = name == "Home-AI-Setup" || name == "Home-AI-Sound";
                 if name == "Home-AI-Sound" {
-                    app.home_ai.settings.insert("ai.chime".into(), "true".into());
-                    app.home_ai.settings.insert("ai.chime.name".into(), "Ping".into());
+                    app.home_ai.settings.insert(setting::ai::CHIME.name().into(), "true".into());
+                    app.home_ai.settings.insert(setting::ai::CHIME_NAME.name().into(), "Ping".into());
                 }
                 if name == "Home-AI-Image" { app.home_ai.images.push("reference-screen.png".into()); }
                 if name.starts_with("Home-AI-Creating") || name == "Home-AI-Ready" || name == "Home-AI-Failed" {
@@ -1145,7 +1144,7 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                     project.pages[0].root.children[0].children.push(input);
                     project.design_tokens.push(Variable::new("cardSpacing", VarType::Double, "24"));
                     project.remote_config.push(Variable::new("discount", VarType::Double, "15"));
-                    project.settings.insert("firebase.remote_config".into(), "true".into());
+                    setting::firebase::REMOTE_CONFIG.set(&mut project, true);
                     let mut function = crate::custom::new_file(&project, "Functions");
                     function.name = "calculateTotal".into(); function.return_type = "String".into();
                     function.parameters = vec![crate::custom::Parameter { name: "amount".into(), ty: "double".into(), ..Default::default() }];
@@ -1301,9 +1300,9 @@ pub(crate) fn object_project() -> crate::model::Project {
     let mut project=Project::blank("Object Inspector");
     project.collections.push(DataType{name:"products".into(),folder:String::new(),fields:vec![Variable::new("name",VarType::String,""),Variable::new("price",VarType::Double,"0"),Variable::new("active",VarType::Boolean,"true")]});
     project.data_types.push(DataType{name:"products".into(),folder:"Supabase".into(),fields:project.collections[0].fields.clone()});
-    project.settings.insert("supabase.enabled".into(),"true".into());
-    project.settings.insert("algolia.indexes".into(),serde_json::to_string(&vec![vec!["products"]]).unwrap());
-    project.settings.insert("sqlite.read_queries".into(),serde_json::to_string(&vec![crate::provider_pages::SqlQuery{name:"GetProducts".into(),sql:"SELECT * FROM products WHERE price > [minPrice]".into(),variables:vec![vec!["minPrice".into(),"Double".into()]],columns:vec![]}]).unwrap());
+    setting::supabase::ENABLED.set(&mut project, true);
+    setting::algolia::INDEXES.set(&mut project, serde_json::to_string(&vec![vec!["products"]]).unwrap());
+    setting::sqlite::READ_QUERIES.set(&mut project, serde_json::to_string(&vec![crate::sqlite_page::SqlQuery{name:"GetProducts".into(),sql:"SELECT * FROM products WHERE price > [minPrice]".into(),variables:vec![vec!["minPrice".into(),"Double".into()]],columns:vec![]}]).unwrap());
     project.api_calls.push(crate::schema::ApiCall{name:"GetProducts".into(),url:"https://example.com/products".into(),variables:vec![crate::schema::ApiVariable{name:"category".into(),default:"Design".into(),..Default::default()}],..Default::default()});
     let mut categories=Variable::new("categories",VarType::String,"[\"Design\",\"Build\",\"Ship\"]");categories.is_list=true;project.app_state.push(categories);
     project.pages[0].state.push(Variable::new("selectedCategory",VarType::String,"Design"));

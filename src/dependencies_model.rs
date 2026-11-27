@@ -17,22 +17,11 @@
 //!   embedded in the binary (`dependencies_pub_index.json`, read from pub.dev and the pub cache on 21/11/2026) answers
 //!   offline and whenever the settings states are rendered (`settings_parity::rendering`), so they stay the same.
 use crate::model::{Kind, Node, Project};
-use crate::settings::{rows, set_rows};
+use crate::project_setting as setting;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
-pub const LIBRARIES: &str = "deps.libraries";
-pub const CUSTOM: &str = "deps.custom";
-pub const CLASSES: &str = "deps.classes";
-pub const LIBRARY_PAGES: &str = "deps.library_pages";
-pub const RESOLVED: &str = "deps.resolved";
-const VENDORED: &str = "deps.library.";
-const MERGED: &str = "deps.merged";
-/// A library project's settings (Publish as Library).
-pub const LIB_ID: &str = "lib.project_id";
-pub const LIB_PUBLISHED: &str = "lib.published";
-const LIB_RELEASE: &str = "lib.release.";
 /// The version that follows the library project as it is now, published or not.
 pub const CURRENT: &str = "current";
 
@@ -94,7 +83,7 @@ impl PubDep {
 
 /// The project's custom pub dependencies (rows `[name, constraint]` as before, `[name, "", source]` for a custom source).
 pub fn pub_deps(p: &Project) -> Vec<PubDep> {
-    rows(p, CUSTOM).into_iter().filter_map(|r| {
+    setting::deps::CUSTOM.rows(p).into_iter().filter_map(|r| {
         let name = r.first()?.trim().to_string();
         if name.is_empty() { return None; }
         Some(PubDep { name, constraint: r.get(1).map(|s| s.trim().to_string()).unwrap_or_default(), source: r.get(2).cloned().unwrap_or_default() })
@@ -103,7 +92,7 @@ pub fn pub_deps(p: &Project) -> Vec<PubDep> {
 pub fn set_pub_deps(p: &mut Project, deps: &[PubDep]) {
     let rows: Vec<Vec<String>> = deps.iter().map(|d| if d.source.trim().is_empty() { vec![d.name.clone(), d.constraint.clone()] }
         else { vec![d.name.clone(), String::new(), d.source.clone()] }).collect();
-    set_rows(p, CUSTOM, &rows);
+    setting::deps::CUSTOM.set_rows(p, &rows);
 }
 
 /// « Git », « Path », « Hosted » or « SDK »: the first key of a custom source.
@@ -274,11 +263,11 @@ pub fn used_packages(p: &Project) -> Vec<(String, String)> {
 // ------------------------------------------------------------------------------------------------ class sources
 
 pub fn class_sources(p: &Project) -> Vec<String> {
-    rows(p, CLASSES).into_iter().filter_map(|r| r.get(1).filter(|s| !s.trim().is_empty()).or(r.first()).map(|s| s.trim().to_string()))
+    setting::deps::CLASSES.rows(p).into_iter().filter_map(|r| r.get(1).filter(|s| !s.trim().is_empty()).or(r.first()).map(|s| s.trim().to_string()))
         .filter(|s| !s.is_empty()).collect()
 }
 pub fn set_class_sources(p: &mut Project, uris: &[String]) {
-    set_rows(p, CLASSES, &uris.iter().map(|u| vec![u.clone(), u.clone()]).collect::<Vec<_>>());
+    setting::deps::CLASSES.set_rows(p, &uris.iter().map(|u| vec![u.clone(), u.clone()]).collect::<Vec<_>>());
 }
 
 /// The original's three checks of a class source URI, then FullApp's own (the package must be one the export depends
@@ -374,14 +363,14 @@ pub fn content_of(p: &Project) -> LibraryContent {
         pages: p.pages.clone(),
         components: p.components.clone(),
         custom_code: p.custom_code.iter().filter(|f| matches!(f.category.as_str(), "Actions" | "Widgets" | "Functions")).cloned().collect(),
-        deps: rows(p, CUSTOM),
+        deps: setting::deps::CUSTOM.rows(p),
         snippets,
     }
 }
 
 /// A library project's id (`waveform-display-qz4b4f`), set when it is first published.
 pub fn project_id(p: &Project) -> Option<String> {
-    p.settings.get(LIB_ID).map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+    setting::lib::PROJECT_ID.raw(p).map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
 }
 
 /// A new project id: the name in lower case with dashes, then six letters and digits (`waveform-display-qz4b4f`).
@@ -411,7 +400,7 @@ fn version_key(v: &str) -> (Vec<u64>, bool, String) {
 
 /// The versions published, newest first.
 pub fn published_versions(p: &Project) -> Vec<String> {
-    let mut v: Vec<String> = rows(p, LIB_PUBLISHED).into_iter().filter_map(|r| r.first().cloned()).filter(|s| !s.is_empty()).collect();
+    let mut v: Vec<String> = setting::lib::PUBLISHED.rows(p).into_iter().filter_map(|r| r.first().cloned()).filter(|s| !s.is_empty()).collect();
     v.sort_by_key(|s| std::cmp::Reverse(version_key(s)));
     v.dedup();
     v
@@ -422,20 +411,20 @@ pub fn publish(p: &mut Project, version: &str, description: &str) -> Result<(), 
     let version = version.trim();
     if !version_valid(version) { return Err(format!("\"{version}\" is not a version (e.g. 1.0.0).")); }
     if published_versions(p).iter().any(|v| v == version) { return Err(format!("Version {version} is already published.")); }
-    if project_id(p).is_none() { let id = new_project_id(&p.name); p.settings.insert(LIB_ID.into(), id); }
+    if project_id(p).is_none() { let id = new_project_id(&p.name); setting::lib::PROJECT_ID.set(p, id); }
     let content = content_of(p);
-    p.settings.insert(format!("{LIB_RELEASE}{version}"), serde_json::to_string(&content).map_err(|e| e.to_string())?);
-    let mut published = rows(p, LIB_PUBLISHED);
+    setting::lib::release(version).set(p, serde_json::to_string(&content).map_err(|e| e.to_string())?);
+    let mut published = setting::lib::PUBLISHED.rows(p);
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     published.push(vec![version.to_string(), now.to_string(), description.trim().to_string()]);
-    set_rows(p, LIB_PUBLISHED, &published);
+    setting::lib::PUBLISHED.set_rows(p, &published);
     Ok(())
 }
 
 /// A library's content at a version (`current`: as the project is now).
 pub fn release(library: &Project, version: &str) -> Option<LibraryContent> {
     if version == CURRENT { return Some(content_of(library)); }
-    library.settings.get(&format!("{LIB_RELEASE}{version}")).and_then(|s| serde_json::from_str(s).ok())
+    setting::lib::release(version).parse(library)
 }
 
 /// A library a project depends on.
@@ -443,7 +432,7 @@ pub fn release(library: &Project, version: &str) -> Option<LibraryContent> {
 pub struct LibraryDep { pub name: String, pub id: String, pub version: String }
 
 pub fn library_deps(p: &Project) -> Vec<LibraryDep> {
-    rows(p, LIBRARIES).into_iter().filter_map(|r| {
+    setting::deps::LIBRARIES.rows(p).into_iter().filter_map(|r| {
         let name = r.first().cloned().unwrap_or_default();
         let id = r.get(1).cloned().unwrap_or_default();
         if name.trim().is_empty() && id.trim().is_empty() { return None; }
@@ -451,15 +440,15 @@ pub fn library_deps(p: &Project) -> Vec<LibraryDep> {
     }).collect()
 }
 fn set_library_deps(p: &mut Project, deps: &[LibraryDep]) {
-    set_rows(p, LIBRARIES, &deps.iter().map(|d| vec![d.name.clone(), d.id.clone(), d.version.clone()]).collect::<Vec<_>>());
+    setting::deps::LIBRARIES.set_rows(p, &deps.iter().map(|d| vec![d.name.clone(), d.id.clone(), d.version.clone()]).collect::<Vec<_>>());
 }
 
 /// The content kept for a library the project depends on (the version chosen, as it was copied).
 pub fn vendored(p: &Project, id: &str) -> Option<LibraryContent> {
-    p.settings.get(&format!("{VENDORED}{id}")).and_then(|s| serde_json::from_str(s).ok())
+    setting::deps::library(id).parse(p)
 }
 fn set_vendored(p: &mut Project, id: &str, content: &LibraryContent) {
-    p.settings.insert(format!("{VENDORED}{id}"), serde_json::to_string(content).unwrap_or_default());
+    setting::deps::library(id).store(p, content);
 }
 
 /// Add a library project as a dependency, at its latest published version (`current` while it has none); its index.
@@ -501,9 +490,9 @@ pub fn remove_library(p: &mut Project, index: usize) {
     if index >= deps.len() { return; }
     let dep = deps.remove(index);
     set_library_deps(p, &deps);
-    p.settings.remove(&format!("{VENDORED}{}", dep.id));
-    let pages: Vec<Vec<String>> = rows(p, LIBRARY_PAGES).into_iter().filter(|r| r.first() != Some(&dep.id)).collect();
-    if pages.is_empty() { p.settings.remove(LIBRARY_PAGES); } else { set_rows(p, LIBRARY_PAGES, &pages); }
+    setting::deps::library(&dep.id).clear(p);
+    let pages: Vec<Vec<String>> = setting::deps::LIBRARY_PAGES.rows(p).into_iter().filter(|r| r.first() != Some(&dep.id)).collect();
+    if pages.is_empty() { setting::deps::LIBRARY_PAGES.clear(p); } else { setting::deps::LIBRARY_PAGES.set_rows(p, &pages); }
 }
 
 /// A library page's settings in this project: its Path and its Nav Bar item.
@@ -516,7 +505,7 @@ pub fn default_path(page: &str) -> String {
 }
 
 pub fn page_settings(p: &Project, id: &str, page: &str) -> PageSettings {
-    let row = rows(p, LIBRARY_PAGES).into_iter().find(|r| r.first().map(String::as_str) == Some(id) && r.get(1).map(String::as_str) == Some(page));
+    let row = setting::deps::LIBRARY_PAGES.rows(p).into_iter().find(|r| r.first().map(String::as_str) == Some(id) && r.get(1).map(String::as_str) == Some(page));
     let col = |r: &Option<Vec<String>>, i: usize| r.as_ref().and_then(|r| r.get(i).cloned()).unwrap_or_default();
     let path = col(&row, 2);
     PageSettings {
@@ -529,9 +518,9 @@ pub fn page_settings(p: &Project, id: &str, page: &str) -> PageSettings {
     }
 }
 pub fn set_page_settings(p: &mut Project, id: &str, page: &str, s: &PageSettings) {
-    let mut all: Vec<Vec<String>> = rows(p, LIBRARY_PAGES).into_iter().filter(|r| !(r.first().map(String::as_str) == Some(id) && r.get(1).map(String::as_str) == Some(page))).collect();
+    let mut all: Vec<Vec<String>> = setting::deps::LIBRARY_PAGES.rows(p).into_iter().filter(|r| !(r.first().map(String::as_str) == Some(id) && r.get(1).map(String::as_str) == Some(page))).collect();
     all.push(vec![id.into(), page.into(), s.path.clone(), s.show.to_string(), s.label.clone(), s.icon.clone(), s.different.to_string(), s.active_icon.clone()]);
-    set_rows(p, LIBRARY_PAGES, &all);
+    setting::deps::LIBRARY_PAGES.set_rows(p, &all);
 }
 
 /// A library page's path: letters, digits, `-`, `_` and `/` between parts, not another page's.
@@ -551,11 +540,11 @@ pub fn path_error(p: &Project, id: &str, page: &str, path: &str) -> Option<&'sta
 /// The project the export writes: the app with each library's pages (their paths and nav bar items), components,
 /// custom code, pub dependencies and configuration file snippets. The same project when it has no library.
 pub fn with_libraries(project: &Project) -> Cow<'_, Project> {
-    if project.settings.contains_key(MERGED) { return Cow::Borrowed(project); }
+    if setting::deps::MERGED.is_set(project) { return Cow::Borrowed(project); }
     let libraries: Vec<(LibraryDep, LibraryContent)> = library_deps(project).into_iter().filter_map(|d| { let c = vendored(project, &d.id)?; Some((d, c)) }).collect();
     if libraries.is_empty() { return Cow::Borrowed(project); }
     let mut p = project.clone();
-    p.settings.insert(MERGED.into(), "true".into());
+    setting::deps::MERGED.set(&mut p, "true");
     // Ids after every id of the app: two projects number their pages, components and widgets from the same start.
     let mut next = 1;
     for (id, root) in p.owned_roots().into_iter() {
@@ -563,7 +552,7 @@ pub fn with_libraries(project: &Project) -> Cow<'_, Project> {
         root.walk(&mut |n: &Node| next = next.max(n.id + 1));
     }
     let mut take = || { let id = next; next += 1; id };
-    let mut rows_custom = rows(&p, CUSTOM);
+    let mut rows_custom = setting::deps::CUSTOM.rows(&p);
     let mut config = crate::file_editor::configuration(&p);
     for (dep, content) in libraries {
         let mut components: HashMap<u64, u64> = HashMap::new();
@@ -605,7 +594,7 @@ pub fn with_libraries(project: &Project) -> Cow<'_, Project> {
             }
         }
     }
-    set_rows(&mut p, CUSTOM, &rows_custom);
+    setting::deps::CUSTOM.set_rows(&mut p, &rows_custom);
     if config != crate::file_editor::configuration(project) { crate::file_editor::store(&mut p, &config); }
     crate::auth_page::resolve_library_pages(&mut p);
     Cow::Owned(p)
@@ -622,11 +611,11 @@ pub fn tracked(p: &Project) -> String {
 /// Whether the dependencies were resolved as they are now (a project that never resolved any has none to resolve).
 pub fn up_to_date(p: &Project) -> bool {
     let empty = serde_json::to_string(&(Vec::<(String, String)>::new(), Vec::<(String, String, String)>::new())).unwrap_or_default();
-    p.settings.get(RESOLVED).cloned().unwrap_or(empty) == tracked(p)
+    setting::deps::RESOLVED.or(p, &empty) == tracked(p)
 }
 pub fn mark_resolved(p: &mut Project) {
     let t = tracked(p);
-    p.settings.insert(RESOLVED.into(), t);
+    setting::deps::RESOLVED.set(p, t);
 }
 
 // ------------------------------------------------------------------------------------------------ pub.dev
@@ -823,8 +812,8 @@ pub mod tests_support {
         config.files.entry("ios/Runner/Runner.entitlements".into()).or_default().entries.push(crate::file_editor::FileEntry {
             kind: "entitlement".into(), name: "audioInput".into(), value: "<key>com.apple.security.device.audio-input</key>\n<true/>".into() });
         crate::file_editor::store(&mut lib, &config);
-        crate::settings::set_rows(&mut lib, CUSTOM, &[vec!["just_audio".into(), "^0.10.4".into()]]);
-        lib.settings.insert(LIB_ID.into(), id.into());
+        setting::deps::CUSTOM.set_rows(&mut lib, &[vec!["just_audio".into(), "^0.10.4".into()]]);
+        setting::lib::PROJECT_ID.set(&mut lib, id);
         lib
     }
 }
@@ -894,7 +883,7 @@ mod tests {
         assert!(pubspec.contains("\n  mon_paquet:\n    git:\n      url: https://github.com/me/mon_paquet.git\n      ref: main\n"), "{pubspec}");
         assert!(!pubspec.contains("mon_paquet: any"), "{pubspec}");
         // Older rows (`[name, version]`) read as before.
-        crate::settings::set_rows(&mut p, CUSTOM, &[vec!["intl".into(), "^0.19.0".into()]]);
+        setting::deps::CUSTOM.set_rows(&mut p, &[vec!["intl".into(), "^0.19.0".into()]]);
         assert_eq!(pub_deps(&p), vec![PubDep { name: "intl".into(), constraint: "^0.19.0".into(), source: String::new() }]);
     }
 
@@ -915,8 +904,8 @@ mod tests {
         assert_eq!(class_source_error(&p, "package:intl/locale.dart", Some(0)), None);
         let restored: Project = crate::model::project_from_json(&crate::model::project_to_json(&p)).unwrap();
         assert_eq!(class_sources(&restored), vec!["package:intl/locale.dart".to_string()]);
-        let files = crate::project_settings::extra_export_files(&restored);
-        assert!(files.iter().any(|f| f.path.ends_with("custom_classes.dart") && f.text.contains("export 'package:intl/locale.dart';")));
+        let file = custom_class_exports(&restored).unwrap();
+        assert!(file.path.ends_with("custom_classes.dart") && file.text.contains("export 'package:intl/locale.dart';"));
         set_class_sources(&mut p, &[]);
         assert!(class_sources(&p).is_empty());
     }
@@ -981,7 +970,7 @@ mod tests {
         assert!(entitlements.files["ios/Runner/Runner.entitlements"].entries.iter().any(|e| e.name == "audioInput"));
         // Removed: nothing of it is left, not even its package (the original kept waveform_display_qz4b4f listed).
         remove_library(&mut p, 0);
-        assert!(library_deps(&p).is_empty() && vendored(&p, "waveform-display-qz4b4f").is_none() && !p.settings.contains_key(LIBRARY_PAGES));
+        assert!(library_deps(&p).is_empty() && vendored(&p, "waveform-display-qz4b4f").is_none() && !setting::deps::LIBRARY_PAGES.is_set(&p));
         assert!(!used_packages(&p).iter().any(|(n, _)| n == "just_audio"));
         assert!(matches!(with_libraries(&p), Cow::Borrowed(_)));
         assert!(up_to_date(&p));
@@ -1000,15 +989,15 @@ mod tests {
         waveform.custom_code.insert(0, examples);
         for v in ["0.0.1", "0.0.2", "0.0.3", "0.0.4", "0.1.0"] { publish(&mut waveform, v, "").unwrap(); }
         let mut superboard = crate::model::project_from_template("Blank", "SuperBoard");
-        superboard.settings.insert(LIB_ID.into(), "open-grow-private-4m5us1".into());
+        setting::lib::PROJECT_ID.set(&mut superboard, "open-grow-private-4m5us1");
         publish(&mut superboard, "1.0.0", "").unwrap();
         let mut music = crate::model::project_from_template("Blank", "Custom Music Player Widget With Advanced Features");
-        music.settings.insert(LIB_ID.into(), "music-player-library-jwsrtr".into());
+        setting::lib::PROJECT_ID.set(&mut music, "music-player-library-jwsrtr");
         publish(&mut music, "0.0.1", "").unwrap();
         for p in [&mut waveform, &mut superboard, &mut music] {
-            let mut rows_p = rows(p, LIB_PUBLISHED);
+            let mut rows_p = setting::lib::PUBLISHED.rows(p);
             for r in &mut rows_p { if r.len() > 1 { r[1] = "1763700000".into(); } }
-            set_rows(p, LIB_PUBLISHED, &rows_p);
+            setting::lib::PUBLISHED.set_rows(p, &rows_p);
             p.updated = 1763700000;
         }
         vec![("superboard.json", superboard), ("music_player.json", music), ("audio_waveform_display.json", waveform)]
@@ -1055,5 +1044,262 @@ mod tests {
         assert!(!used.iter().any(|(n, _)| n == "flutter" || n == "flutter_localizations"));
         set_pub_deps(&mut p, &[PubDep { name: "dio".into(), constraint: "^5.0.0".into(), source: String::new() }]);
         assert!(!used_packages(&p).iter().any(|(n, _)| n == "dio"), "a custom dependency has its own tab");
+    }
+}
+
+pub fn custom_dependencies(p: &Project) -> Vec<(String, String)> {
+    crate::project_setting::deps::CUSTOM.rows(p).into_iter().filter(|r| r.get(2).is_none_or(|s| s.trim().is_empty())).filter_map(|r| {
+        let name = r.first()?.trim().to_string();
+        let ok = !name.is_empty() && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+        ok.then(|| (name, r.get(1).map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).unwrap_or_else(|| "any".into())))
+    }).collect()
+}
+
+pub fn custom_class_exports(p: &Project) -> Option<crate::codegen::CodeFile> {
+    let mut imports = String::new();
+    for row in crate::project_setting::deps::CLASSES.rows(p) {
+        if let Some(path) = row.get(1).filter(|s| !s.trim().is_empty()) {
+            imports.push_str(&format!(
+                "export {};\n",
+                crate::localization::dart_string(path)
+            ));
+        }
+    }
+    (!imports.is_empty()).then(|| crate::codegen::CodeFile {
+        path: format!("lib/{}", crate::codegen::Names::STANDARD.support("custom_classes.dart")),
+        text: imports,
+    })
+}
+
+#[derive(Clone, Debug)]
+pub struct Dependency {
+    pub name: String,
+    pub version: String,
+    pub sources: Vec<String>,
+}
+
+pub fn imports(source: &str) -> Vec<String> {
+    let bytes = source.as_bytes();
+    let mut i = 0;
+    let mut result = vec![];
+    let mut directive = false;
+    while i < bytes.len() {
+        if bytes[i..].starts_with(b"//") {
+            while i < bytes.len() && bytes[i] != b'\n' {
+                i += 1;
+            }
+            continue;
+        }
+        if bytes[i..].starts_with(b"/*") {
+            i += 2;
+            let mut depth = 1;
+            while i + 1 < bytes.len() && depth > 0 {
+                if bytes[i..].starts_with(b"/*") {
+                    depth += 1;
+                    i += 2;
+                } else if bytes[i..].starts_with(b"*/") {
+                    depth -= 1;
+                    i += 2;
+                } else {
+                    i += 1;
+                }
+            }
+            continue;
+        }
+        if bytes[i] == b';' {
+            directive = false;
+            i += 1;
+            continue;
+        }
+        if bytes[i].is_ascii_alphabetic() || bytes[i] == b'_' {
+            let start = i;
+            while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
+                i += 1;
+            }
+            let word = &source[start..i];
+            if word == "import" || word == "export" {
+                directive = true;
+            }
+            continue;
+        }
+        if bytes[i] == b'\'' || bytes[i] == b'"' {
+            let quote = bytes[i];
+            i += 1;
+            let start = i;
+            while i < bytes.len() && bytes[i] != quote {
+                if bytes[i] == b'\\' {
+                    i += 1;
+                }
+                i += 1;
+            }
+            if directive {
+                if let Some(uri) = source
+                    .get(start..i)
+                    .and_then(|s| s.strip_prefix("package:"))
+                {
+                    if let Some((name, _)) = uri.split_once('/') {
+                        if !result.iter().any(|s| s == name) {
+                            result.push(name.into());
+                        }
+                    }
+                }
+            }
+            i = (i + 1).min(bytes.len());
+            continue;
+        }
+        i += 1;
+    }
+    result
+}
+
+pub const FIREBASE_STACK: &[(&str, &str)] = &[
+    ("firebase_core", "4.15.2"), ("firebase_auth", "6.7.1"), ("cloud_firestore", "6.10.2"), ("firebase_storage", "13.6.1"),
+    ("firebase_messaging", "16.7.1"), ("cloud_functions", "6.5.1"), ("firebase_analytics", "12.6.1"),
+    ("firebase_crashlytics", "5.4.1"), ("firebase_performance", "0.11.7"), ("firebase_app_check", "0.4.9"),
+];
+
+pub fn detected_dependencies(p: &Project) -> Vec<Dependency> {
+    let mut dependencies = BTreeMap::<String, Dependency>::new();
+    let mut add = |name: &str, version: &str, reason: String| {
+        if name == p.package_name
+            || name == "flutter"
+            || name == "flutter_test"
+            || name == "integration_test"
+        {
+            return;
+        }
+        let d = dependencies
+            .entry(name.into())
+            .or_insert_with(|| Dependency {
+                name: name.into(),
+                version: version.into(),
+                sources: vec![],
+            });
+        if d.version == "any" && version != "any" {
+            d.version = version.into();
+        }
+        if !d.sources.contains(&reason) {
+            d.sources.push(reason);
+        }
+    };
+    for (name, version) in [
+        ("google_fonts", "6.3.3"),
+        ("provider", "6.1.5"),
+        ("shared_preferences", "2.5.3"),
+        ("url_launcher", "6.3.1"),
+    ] {
+        add(name, version, "Generated application".into());
+    }
+    add("intl", "any", "Set from Variable formatting".into());
+    if crate::codegen::uses_font_awesome(p) { add("font_awesome_flutter", "11.0.0", "Font Awesome icons".into()); }
+    if crate::widgets::image::uses_cached_images(p) { add("cached_network_image", "3.4.1", "Cached images".into()); }
+    if crate::widgets::image::uses_svg(p) { add("flutter_svg", "2.0.17", "SVG images".into()); }
+    if crate::widgets::divider::uses_styled_divider(p) { add("styled_divider", "1.0.6", "Divider Line Style".into()); }
+    if crate::widgets::image::uses_blur_hash(p) {
+        add("octo_image", "2.1.0", "Blur Hash placeholder".into());
+        add("flutter_blurhash", "0.8.2", "Blur Hash placeholder".into());
+    }
+    fn masked(n: &crate::model::Node) -> bool { n.inspector.widget_fields.get("mask").is_some_and(|i| !i.value.is_empty() && i.value != "custom") || n.children.iter().any(masked) }
+    if p.pages.iter().any(|pg| masked(&pg.root)) || p.components.iter().any(|c| masked(&c.root)) { add("mask_text_input_formatter", "2.9.0", "TextField mask".into()); }
+    if crate::inspector_export::uses_animations(p) { add("flutter_animate", "4.5.0", "Widget animations".into()); }
+    if crate::inspector_export::uses_query(p,crate::inspector::QueryKind::Collection) || crate::inspector_export::uses_query(p,crate::inspector::QueryKind::Document) {
+        add("firebase_core", "4.15.2", "Backend Query".into()); add("cloud_firestore", "any", "Backend Query".into());
+    }
+    if crate::widgets::google_map::uses_firestore(p) {
+        add("firebase_core", "4.15.2", "Google Map Document markers".into()); add("cloud_firestore", "any", "Google Map Document markers".into());
+    }
+    if crate::inspector_export::uses_query(p,crate::inspector::QueryKind::Supabase) { add("supabase_flutter", "^2.16.0", "Backend Query".into()); }
+    if crate::inspector_export::uses_query(p,crate::inspector::QueryKind::Algolia) { add("http", "^1.2.2", "Algolia Backend Query".into()); }
+    if crate::inspector_export::uses_sqlite(p) { add("sqflite", "2.3.3+1", "SQLite Backend Query".into()); }
+    if crate::variable_sources::uses_global(p, "Current Device Location") { add("geolocator", "^14.1.2", "Current Device Location".into()); }
+    if crate::project_setting::firebase::REMOTE_CONFIG.on(p) || (crate::project_setting::auth::ENABLED.on(p) && crate::project_setting::auth::TYPE.get(p) == "Firebase Auth") {
+        add("firebase_core", "4.15.2", "Firebase variable sources".into());
+    }
+    if crate::project_setting::firebase::REMOTE_CONFIG.on(p) { add("firebase_remote_config", "any", "Firebase Remote Config".into()); }
+    for (name, version, reason) in crate::firebase_export::packages(p) { add(name, version, reason.into()); }
+    for (name, version, reason) in crate::local_backend::packages(p) { add(name, version, reason.into()); }
+    if crate::project_setting::auth::ENABLED.on(p) && crate::project_setting::auth::TYPE.get(p) == "Firebase Auth" { add("firebase_auth", "any", "Global authentication properties".into()); }
+    for (name, version, reason) in crate::payments::packages(p) { add(name, version, reason.into()); }
+    if !p.enums.is_empty() {
+        add("collection", "1.19.1", "Enums".into());
+    }
+    for (name, version, reason) in crate::auth_page::packages(p) { add(name, version, reason.into()); }
+    if crate::project_setting::state::SECURE_PERSISTED.on(p) {
+        add("flutter_secure_storage", "any", "Secure persisted app state".into());
+    }
+    for (name, version, label) in crate::widgets::text::packages(p) { add(name, version, label.into()); }
+    for (name, version) in crate::codegen::widget_dependencies(p) {
+        add(&name, &version, "Widgets / action flows / API calls".into());
+    }
+    if crate::widgets::embed::uses_ad_banner(p) { add("google_mobile_ads", "8.0.0", "AdBanner".into()); }
+    if crate::project_setting::supabase::ENABLED.on(p) {
+        add("supabase_flutter", "^2.16.0", "Supabase integration".into());
+    }
+    for (name, version, reason) in crate::integrations::packages(p) { add(name, version, reason.into()); }
+    for (name, version, reason) in crate::online_actions::packages(p) {
+        add(name, version, reason.into());
+    }
+    for (name, version, reason) in crate::action_exports::packages(p) {
+        add(name, version, reason.into());
+    }
+    for file in &p.custom_code {
+        if file.category == "Cloud Functions" || file.category == crate::online_actions::EDGE || file.exclude {
+            continue;
+        }
+        for name in imports(&file.source) {
+            let version = match name.as_str() { "google_sign_in" => "^6.2.1", _ => "any" };
+            add(&name, version, crate::sources::source_path(file));
+        }
+    }
+    for row in crate::project_setting::deps::DETECTED.rows(p) {
+        if row.len() >= 3 {
+            add(&row[0], &row[1], row[2].clone());
+        }
+    }
+    for (name, version) in custom_dependencies(p) {
+        let version = FIREBASE_STACK.iter().find(|(n, _)| *n == name).map(|(_, v)| v.to_string())
+            .or_else(|| (name.starts_with("firebase_") || name.starts_with("cloud_firestore") || name.starts_with("cloud_functions")).then(|| "any".to_string()))
+            .unwrap_or(version);
+        let d = dependencies.entry(name.clone()).or_insert(Dependency {
+            name,
+            version: version.clone(),
+            sources: vec![],
+        });
+        d.version = version;
+        d.sources.push("Custom dependency".into());
+    }
+    dependencies.into_values().collect()
+}
+
+
+#[cfg(test)]
+mod detection_tests {
+    use super::*;
+
+    #[test]
+    fn imports_detect_real_packages_and_detected_rows_merge_without_duplicates() {
+        let source="// import 'package:fake/a.dart';\n/* export 'package:nope/b.dart'; */\nimport 'package:dio/dio.dart';\nexport 'package:dio/src/a.dart';\nconst s = \"package:bogus/main.dart\";\nimport 'package:collection/collection.dart' if (dart.library.html) 'package:web/web.dart';";
+        assert_eq!(imports(source), vec!["dio", "collection", "web"]);
+        let scanned = vec![vec!["dio".to_string(), "^5.8.0".to_string()], vec!["collection".to_string(), "^1.18.0".to_string()]];
+        let mut p = Project::blank("Scan");
+        crate::project_setting::deps::DETECTED.set_rows(&mut p, &scanned);
+        crate::project_setting::deps::CUSTOM.set_rows(&mut p, &[
+                vec!["dio".into(), "^5.9.0".into()],
+                vec!["provider".into(), "^6.1.5".into()],
+            ],
+        );
+        let pubspec = crate::codegen::pubspec(&p).text;
+        assert_eq!(pubspec.matches("  dio:").count(), 1);
+        assert_eq!(pubspec.matches("  provider:").count(), 1);
+        assert!(pubspec.contains("dio: ^5.9.0"));
+    }
+
+    #[test]
+    fn custom_dependencies_keep_valid_names_and_reach_the_pubspec() {
+        let mut p = Project::blank("x");
+        crate::project_setting::deps::CUSTOM.set_rows(&mut p, &[vec!["intl".into(), "^0.19.0".into()], vec!["Bad Name".into(), "1".into()], vec!["dio".into(), "".into()]]);
+        assert_eq!(custom_dependencies(&p), vec![("intl".to_string(), "^0.19.0".to_string()), ("dio".to_string(), "any".to_string())]);
+        assert!(crate::codegen::pubspec(&p).text.contains("  intl: ^0.19.0
+"));
     }
 }

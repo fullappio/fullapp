@@ -179,9 +179,9 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
         chat.push(line(Role::Info, format!("Wrote {} for the agent", prepared.written.join(", "))));
     }
     drop(chat);
-    let model = setting(&editor.project, &format!("ai.{}.model", a.key()), "");
-    let mode = setting(&editor.project, "ai.mode", "edit");
-    let cont = a.can_continue() && ai.turns > 0 && setting(&editor.project, "ai.continue", "true") == "true";
+    let model = crate::project_setting::ai::model(a.key()).get(&editor.project);
+    let mode = crate::project_setting::ai::MODE.get(&editor.project);
+    let cont = a.can_continue() && ai.turns > 0 && crate::project_setting::ai::CONTINUE.on(&editor.project);
     let (mut allow, deny) = effective_rules(&editor.project, once);
     if let Ok(exe) = std::env::current_exe() {
         allow.push(format!("command({})", exe.display()));
@@ -203,10 +203,10 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
         Err(error) => { ai.chat.lock().unwrap().push(line(Role::Error,error)); return; },
     };
     let argv = args_rules(a, &context_prompt, &dir, &model, &mode, cont, &allow, &deny);
-    let chime = setting(&editor.project, "ai.chime", "false") == "true";
+    let chime = crate::project_setting::ai::CHIME.on(&editor.project);
     // Original native handler 0x10001bd5c: absent name -> Glass; a supplied
     // String is forwarded verbatim. This project preference is our UI adapter.
-    let chime_name = editor.project.settings.get("ai.chime.name").cloned();
+    let chime_name = crate::project_setting::ai::CHIME_NAME.raw(&editor.project).cloned();
     ai.prompt.clear();
     ai.turns += 1;
     ai.started = Some(Instant::now());
@@ -335,7 +335,7 @@ pub(crate) fn test(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor
     let Some(bin) = ai.status.lock().unwrap()[i].path.clone() else { return };
     let dir = project_dir(local, editor);
     let _ = std::fs::create_dir_all(&dir);
-    let model = setting(&editor.project, &format!("ai.{}.model", a.key()), "");
+    let model = crate::project_setting::ai::model(a.key()).get(&editor.project);
     let argv = args(a, "Reply with the single word OK and nothing else.", &dir, &model, false, false);
     ai.status.lock().unwrap()[i].testing = true;
     let (status, ctx) = (ai.status.clone(), ctx.clone());

@@ -43,8 +43,12 @@ pub fn check_all(ai: &mut AiBuilder, ctx: &egui::Context) {
     });
 }
 
-pub fn setting(p: &crate::model::Project, key: &str, default: &str) -> String {
-    p.settings.get(key).cloned().unwrap_or_else(|| default.to_string())
+pub(crate) fn rules_key(list: &str) -> crate::project_setting::Text {
+    match list {
+        "allow" => crate::project_setting::ai::RULES_ALLOW,
+        "ask" => crate::project_setting::ai::RULES_ASK,
+        _ => crate::project_setting::ai::RULES_DENY,
+    }
 }
 
 pub const DEV_TOOLS: [&str; 23] = [
@@ -72,12 +76,11 @@ pub const DEFAULT_ALLOW: [&str; 28] = [
 ];
 
 pub fn rules(p: &crate::model::Project, list: &str) -> Vec<String> {
-    let key = format!("ai.rules.{list}");
-    let text = match p.settings.get(&key) {
+    let text = match rules_key(list).raw(p) {
         Some(t) => t.clone(),
         None if list == "allow" => {
             let mut v: Vec<String> = DEFAULT_ALLOW.iter().map(|s| s.to_string()).collect();
-            for old in setting(p, "ai.allowed", "").lines() {
+            for old in crate::project_setting::ai::ALLOWED.str(p).lines() {
                 let r = old.trim().strip_prefix("Bash(").and_then(|x| x.strip_suffix(":*)")).map(|c| format!("command({c})")).unwrap_or_else(|| old.trim().to_string());
                 if !r.is_empty() && !v.contains(&r) {
                     v.push(r);

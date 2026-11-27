@@ -201,11 +201,11 @@ pub fn helpers(project: &Project, kinds: &HashSet<Kind>, head: &mut String, body
         let helper = n.apply(super::dart_helpers::GOOGLE_MAP_HELPER);
         if crate::local_backend::demo_maps(project) {
             // The local backend: a demonstration map on the platforms without a Google Maps API key.
-            let key = |k: &str| !crate::settings::get(project, k, "").trim().is_empty();
+            let key = |k: &crate::project_setting::Key| !k.is_blank(project);
             head.push_str("import 'dart:math' as demo_math;\nimport 'package:flutter/foundation.dart' as map_platform;\n");
             body.push_str(&helper.replacen(super::dart_helpers::GOOGLE_MAP_BUILD, super::dart_helpers::GOOGLE_MAP_DEMO_BUILD, 1));
             body.push_str(&n.apply(&super::dart_helpers::GOOGLE_MAP_DEMO
-                .replace("WEB_KEY", &key("maps.web").to_string()).replace("ANDROID_KEY", &key("maps.android").to_string()).replace("IOS_KEY", &key("maps.ios").to_string())));
+                .replace("WEB_KEY", &key(&crate::project_setting::maps::WEB).to_string()).replace("ANDROID_KEY", &key(&crate::project_setting::maps::ANDROID).to_string()).replace("IOS_KEY", &key(&crate::project_setting::maps::IOS).to_string())));
         } else {
             body.push_str(&helper);
         }

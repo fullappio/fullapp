@@ -1,26 +1,8 @@
 //! INTEGRATIONS as FlutterFlow Studio 7.2.44 draws them (evidence/settings-parite-20261121/flutterflow/
 //! 06-integrations): one file per page; this one sends each section to its page and gathers what they give the
 //! project: their Issues, their packages, their files and what main.dart runs at launch.
-use crate::app::FlowApp;
 use crate::model::Project;
-use egui::Ui;
-
-/// The page of an INTEGRATIONS section, drawn; false for another section.
-pub fn page(app: &mut FlowApp, ui: &mut Ui, name: &str) -> bool {
-    match name {
-        "Supabase" => crate::supabase_page::page(app, ui),
-        "SQLite" => crate::sqlite_page::page(app, ui),
-        "GitHub" => crate::github_page::page(app, ui),
-        "Algolia" => crate::algolia_page::page(app, ui),
-        "Google Analytics" => crate::analytics_page::page(app, ui),
-        "Google Maps" => crate::maps_page::page(app, ui),
-        "AdMob" => crate::admob_page::page(app, ui),
-        "Mux Livestream" => crate::mux_page::page(app, ui),
-        "OneSignal" => crate::onesignal_page::page(app, ui),
-        _ => return false,
-    }
-    true
-}
+use crate::project_setting::{gemini, Key};
 
 /// A Firebase project is connected (its config files given): what Analytics, Mux and OneSignal need.
 pub fn firebase_configured(p: &Project) -> bool { crate::firebase_export::connected(p) }
@@ -70,31 +52,31 @@ pub fn main_init(p: &Project) -> Vec<(String, String)> {
 /// FlutterFlow 7.2.44 has no Gemini page any more (00-colonne/verification-finale.json): the keys an older project
 /// kept in its settings become Dev Environments values (the same in every environment), which the Gemini
 /// action's code reads; the settings stay as they were.
-pub const GEMINI_VALUES: [(&str, &str); 3] = [("gemini.api_key", "geminiApiKey"), ("gemini.android_key", "geminiAndroidApiKey"), ("gemini.ios_key", "geminiIosApiKey")];
+pub static GEMINI_VALUES: [(Key, &str); 3] = [(gemini::API_KEY, "geminiApiKey"), (gemini::ANDROID_KEY, "geminiAndroidApiKey"), (gemini::IOS_KEY, "geminiIosApiKey")];
 
 pub fn upgrade(p: &mut Project) {
     // An older project's one list of SQLite queries, split into read and update queries.
-    crate::provider_pages::migrate_sqlite(p);
-    let n = crate::project_settings::environments(p).len().max(crate::schema::ENVIRONMENTS.len());
-    for (key, name) in GEMINI_VALUES {
-        let value = crate::settings::get(p, key, "").trim().to_string();
+    crate::sqlite_page::migrate_sqlite(p);
+    let n = crate::dev_environment::environments(p).len().max(crate::schema::ENVIRONMENTS.len());
+    for (key, name) in GEMINI_VALUES.iter().map(|(k, n)| (k, *n)) {
+        let value = key.str(p).trim().to_string();
         if value.is_empty() || p.env_values.iter().any(|v| v.name == name) { continue; }
         p.env_values.push(crate::schema::EnvValue { name: name.into(), ty: crate::model::VarType::String, private: false, values: vec![value; n] });
     }
 }
 
 /// A Gemini key: its Dev Environments value in the current environment, else the older setting.
-pub fn gemini_key(p: &Project, key: &str) -> String {
-    let Some((_, name)) = GEMINI_VALUES.iter().find(|(k, _)| *k == key) else { return String::new() };
+pub fn gemini_key(p: &Project, key: &Key) -> String {
+    let Some((_, name)) = GEMINI_VALUES.iter().find(|(k, _)| k.name() == key.name()) else { return String::new() };
     if p.env_values.iter().any(|v| v.name == *name) {
         return crate::schema::env_text(p, &format!("{{{{env.{name}}}}}")).trim().to_string();
     }
-    crate::settings::get(p, key, "").trim().to_string()
+    key.str(p).trim().to_string()
 }
 
 /// The Gemini action can run: a key, or an older project that had turned Gemini on.
 pub fn gemini_on(p: &Project) -> bool {
-    crate::settings::get(p, "gemini.enabled", "false") == "true" || GEMINI_VALUES.iter().any(|(k, _)| !gemini_key(p, k).is_empty())
+    gemini::ENABLED.on(p) || GEMINI_VALUES.iter().any(|(k, _)| !gemini_key(p, k).is_empty())
 }
 
 /// What the Gemini action says when it can't run.
@@ -117,19 +99,21 @@ pub(crate) mod tests {
         let db = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/sqlite/online_actions.db").display().to_string();
         let reads = r#"[{"name":"Get Items","sql":"SELECT id, name, price, created FROM items WHERE price > ${minPrice} AND tags = ${tags}","variables":[["minPrice","Double","false","false"],["tags","String","true","true"]],"columns":[["id","Integer","false","false"],["name","String","false","true"],["price","Double","false","true"],["created","DateTime","false","true"],["flags","Boolean","true","true"],["meta","JSON","false","true"]]}]"#;
         let updates = r#"[{"name":"Rename Item","sql":"UPDATE items SET name = ${name}, seen = ${seen}, at = ${at} WHERE id = ${id}","variables":[["name","String","false","true"],["seen","Boolean","false","false"],["at","DateTime","false","true"],["id","Integer","false","false"]],"columns":[]}]"#;
-        for (k, v) in [
-            ("supabase.enabled", "true"), ("supabase.url", "https://abcd.supabase.co"), ("supabase.anon_key", "sb_publishable_abcd"),
-            ("sqlite.enabled", "true"), ("sqlite.name", "shop data"), ("sqlite.database", db.as_str()), ("sqlite.read_queries", reads), ("sqlite.update_queries", updates),
-            ("github.dart_fix", "false"),
-            ("algolia.enabled", "true"), ("algolia.app_id", "APPID"), ("algolia.search_key", "search-key"), ("algolia.indexes", r#"[["products","products"]]"#),
-            ("ga.enabled", "true"), ("ga.page_view", "true"), ("ga.action_start", "true"), ("ga.actions", "true"), ("ga.auth", "true"),
-            ("maps.android", "android-key"), ("maps.ios", "ios-key"), ("maps.web", "web-key"),
-            ("admob.enabled", "true"), ("admob.ios_app", "ca-app-pub-3940256099942544~1458002511"), ("admob.android_app", "ca-app-pub-3940256099942544~3347511713"),
-            ("admob.test_ads", "false"), ("admob.consent_at_launch", "true"), ("admob.child_directed", "true"), ("admob.under_age", "true"), ("admob.content_rating", "PG"),
-            ("mux.enabled", "true"), ("mux.token_id", "token-id"), ("mux.token_secret", "token-secret"),
-            ("onesignal.enabled", "true"), ("onesignal.app_id", "app-id"), ("onesignal.api_key", "api-key"), ("onesignal.organization_key", "org-key"),
-        ] {
-            p.settings.insert(k.into(), v.into());
+        use crate::project_setting::{admob, algolia, ga, github, maps, mux, onesignal, sqlite, supabase};
+        let settings: &[(&Key, &str)] = &[
+            (&supabase::ENABLED, "true"), (&supabase::URL, "https://abcd.supabase.co"), (&supabase::ANON_KEY, "sb_publishable_abcd"),
+            (&sqlite::ENABLED, "true"), (&sqlite::NAME, "shop data"), (&sqlite::DATABASE, db.as_str()), (&sqlite::READ_QUERIES, reads), (&sqlite::UPDATE_QUERIES, updates),
+            (&github::DART_FIX, "false"),
+            (&algolia::ENABLED, "true"), (&algolia::APP_ID, "APPID"), (&algolia::SEARCH_KEY, "search-key"), (&algolia::INDEXES, r#"[["products","products"]]"#),
+            (&ga::ENABLED, "true"), (&ga::PAGE_VIEW, "true"), (&ga::ACTION_START, "true"), (&ga::ACTIONS, "true"), (&ga::AUTH, "true"),
+            (&maps::ANDROID, "android-key"), (&maps::IOS, "ios-key"), (&maps::WEB, "web-key"),
+            (&admob::ENABLED, "true"), (&admob::IOS_APP, "ca-app-pub-3940256099942544~1458002511"), (&admob::ANDROID_APP, "ca-app-pub-3940256099942544~3347511713"),
+            (&admob::TEST_ADS, "false"), (&admob::CONSENT_AT_LAUNCH, "true"), (&admob::CHILD_DIRECTED, "true"), (&admob::UNDER_AGE, "true"), (&admob::CONTENT_RATING, "PG"),
+            (&mux::ENABLED, "true"), (&mux::TOKEN_ID, "token-id"), (&mux::TOKEN_SECRET, "token-secret"),
+            (&onesignal::ENABLED, "true"), (&onesignal::APP_ID, "app-id"), (&onesignal::API_KEY, "api-key"), (&onesignal::ORGANIZATION_KEY, "org-key"),
+        ];
+        for (k, v) in settings {
+            k.set(&mut p, *v);
         }
         p.collections.push(crate::model::DataType { name: "products".into(), fields: vec![crate::model::Variable::new("name", crate::model::VarType::String, "")], folder: String::new() });
         let home = p.pages[0].id;
@@ -169,8 +153,10 @@ pub(crate) mod tests {
     fn settings_are_kept_and_read_back() {
         let p = integrations_sample();
         let back = crate::model::project_from_json(&crate::model::project_to_json(&p)).unwrap();
-        for k in ["sqlite.read_queries", "algolia.indexes", "admob.content_rating", "ga.auth", "mux.token_secret", "onesignal.organization_key", "github.dart_fix"] {
-            assert_eq!(back.settings.get(k), p.settings.get(k), "{k}");
+        use crate::project_setting::{admob, algolia, ga, github, mux, onesignal, sqlite};
+        let keys: [&Key; 7] = [&sqlite::READ_QUERIES, &algolia::INDEXES, &admob::CONTENT_RATING, &ga::AUTH, &mux::TOKEN_SECRET, &onesignal::ORGANIZATION_KEY, &github::DART_FIX];
+        for k in keys {
+            assert_eq!(k.raw(&back), k.raw(&p), "{}", k.name());
         }
     }
 
@@ -186,17 +172,17 @@ pub(crate) mod tests {
     fn gemini_keys_become_dev_environment_values() {
         let mut p = crate::model::project_from_template("Blank", "mytesta");
         assert!(!gemini_on(&p) && !gemini_errors(&p).is_empty());
-        p.settings.insert("gemini.enabled".into(), "true".into());
-        p.settings.insert("gemini.api_key".into(), "web-key".into());
+        gemini::ENABLED.set(&mut p, true);
+        gemini::API_KEY.set(&mut p, "web-key");
         upgrade(&mut p);
         upgrade(&mut p);
         assert_eq!(p.env_values.iter().filter(|v| v.name == "geminiApiKey").count(), 1);
-        assert_eq!(gemini_key(&p, "gemini.api_key"), "web-key");
+        assert_eq!(gemini_key(&p, &gemini::API_KEY), "web-key");
         assert!(gemini_on(&p) && gemini_errors(&p).is_empty());
         // The value edited in Dev Environments is the one the app uses; the setting stays as it was.
         p.env_values.iter_mut().find(|v| v.name == "geminiApiKey").unwrap().values = vec!["new-key".into(); 2];
-        assert_eq!(gemini_key(&p, "gemini.api_key"), "new-key");
-        assert_eq!(crate::settings::get(&p, "gemini.api_key", ""), "web-key");
+        assert_eq!(gemini_key(&p, &gemini::API_KEY), "new-key");
+        assert_eq!(gemini::API_KEY.or(&p, ""), "web-key");
         assert!(!crate::settings::SECTIONS.iter().any(|s| s.name == "Gemini"));
     }
 }

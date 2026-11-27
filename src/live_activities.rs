@@ -10,7 +10,8 @@
 //! the Dart service that starts, updates and ends a card, the iOS widget extension (ActivityKit) and Android's
 //! ongoing notification. The accent colour picker is in `picker` (live_activities_picker.rs).
 use crate::app::FlowApp;
-use crate::setup_kit::app::{self as kit, body, bold, icon, lucide, semibold, CARD_EDGE, MENU_HIGHLIGHT, MUTED, PANEL, TEXT};
+use crate::project_setting as setting;
+use crate::control::{self as kit, regular, bold, icon, lucide, semibold, CARD_EDGE, MENU_HIGHLIGHT, MUTED, PANEL, TEXT};
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 use serde::{Deserialize, Serialize};
 
@@ -19,8 +20,6 @@ pub mod export;
 #[path = "live_activities_picker.rs"]
 mod picker;
 
-pub const ENABLED: &str = "live_activities.enabled";
-pub const LIST: &str = "live_activities.list";
 /// The name of an added activity, and the one a name emptied goes back to.
 pub const DEFAULT_NAME: &str = "Live Activity";
 
@@ -39,7 +38,6 @@ const PREVIEW_FILL: Color32 = Color32::from_rgb(0x1A, 0x1A, 0x1C);
 const PREVIEW_EDGE: Color32 = Color32::from_rgb(0x2C, 0x2C, 0x2F);
 const TRACK: Color32 = Color32::from_rgb(0x33, 0x33, 0x36);
 const BADGE: Color32 = Color32::from_rgb(0x23, 0x28, 0x2E);
-const HOVER: Color32 = Color32::from_rgb(0x24, 0x28, 0x2E);
 const TIP_FILL: Color32 = Color32::from_rgb(0x22, 0x26, 0x2B);
 const TIP_EDGE: Color32 = Color32::from_rgb(0x2D, 0x33, 0x3A);
 const DANGER_BUTTON: Color32 = Color32::from_rgb(0xD0, 0x4A, 0x38);
@@ -99,7 +97,7 @@ impl LiveActivity {
     pub fn help(&self) -> &str { if self.description.trim().is_empty() { self.template.description() } else { &self.description } }
 }
 
-pub fn enabled(p: &crate::model::Project) -> bool { kit::on(p, ENABLED, false) }
+pub fn enabled(p: &crate::model::Project) -> bool { setting::live_activities::ENABLED.on(p) }
 
 /// The activities of the project, in the list's order (none while the page is off).
 pub fn activities(p: &crate::model::Project) -> Vec<LiveActivity> {
@@ -107,15 +105,15 @@ pub fn activities(p: &crate::model::Project) -> Vec<LiveActivity> {
     stored(p)
 }
 fn stored(p: &crate::model::Project) -> Vec<LiveActivity> {
-    p.settings.get(LIST).and_then(|s| serde_json::from_str(s).ok()).unwrap_or_default()
+    setting::live_activities::LIST.parse(p).unwrap_or_default()
 }
 pub fn store(p: &mut crate::model::Project, list: &[LiveActivity]) {
-    if list.is_empty() { p.settings.remove(LIST); } else { kit::set(p, LIST, serde_json::to_string(list).unwrap_or_default()); }
+    if list.is_empty() { setting::live_activities::LIST.clear(p); } else { setting::live_activities::LIST.store(p, list); }
 }
 /// « Live Activity Settings: reset to default »: the switch off and no activity.
 pub fn reset(p: &mut crate::model::Project) {
-    p.settings.remove(LIST);
-    p.settings.remove(ENABLED);
+    setting::live_activities::LIST.clear(p);
+    setting::live_activities::ENABLED.clear(p);
 }
 
 /// The names given to more than one activity, with how many have each (in the list's order).
@@ -183,19 +181,18 @@ fn color(c: [u8; 4]) -> Color32 { Color32::from_rgba_unmultiplied(c[0], c[1], c[
 fn delete_id() -> Id { Id::new("live-activities-delete") }
 
 /// Draws the page.
-pub fn page(app: &mut FlowApp, ui: &mut Ui) -> bool {
+pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     kit::page(ui, "live-activities-scroll", |ui, card, x| content(app, ui, card, x));
     picker::show(app, ui);
     delete_dialog(app, ui);
-    true
 }
 
 fn content(app: &mut FlowApp, ui: &mut Ui, _card: Rect, x: f32) {
-    kit::header(ui, x, "Live Activities", &[], SUBTITLE);
+    kit::app_header(ui, x, "Live Activities", &[], SUBTITLE);
     kit::space(ui, 11.5);
     let on = enabled(&app.project);
-    if let Some(v) = switch_row(ui, x, Id::new("live-activities-enable"), "Enable Live Activities", on) {
-        if v { kit::set(app.project.scope(), ENABLED, "true"); } else { reset(app.project.scope()); }
+    if let Some(v) = kit::switch_row_at(ui, x, Id::new("live-activities-enable"), "Enable Live Activities", on, None, 42.0) {
+        if v { setting::live_activities::ENABLED.set(app.project.scope(), true); } else { reset(app.project.scope()); }
     }
     if !enabled(&app.project) { kit::space(ui, 24.0); return; }
     kit::space(ui, 6.0);
@@ -222,23 +219,11 @@ fn content(app: &mut FlowApp, ui: &mut Ui, _card: Rect, x: f32) {
         kit::space(ui, 12.0);
         let r = kit::row(ui, 32.0);
         let add = Rect::from_min_size(pos2(x, r.top()), vec2(157.0, 32.0));
-        if kit::button(ui, add, icon::PLUS, "Add Live Activity", Id::new("live-activities-add")).clicked() { list.push(LiveActivity::default()); }
+        if kit::button_response(ui, add, icon::PLUS, "Add Live Activity", Id::new("live-activities-add")).clicked() { list.push(LiveActivity::default()); }
         if let Some(i) = icon_pick { upload_icon(app, &mut list[i]); }
     }
     kit::space(ui, 24.0);
     if list != before { store(app.project.scope(), &list); }
-}
-
-/// The switch and its label 43 right of its left edge (the original's on this page; App Details' is at 38).
-fn switch_row(ui: &mut Ui, x: f32, id: Id, label_text: &str, value: bool) -> Option<bool> {
-    let r = kit::row(ui, 30.0);
-    let cy = r.center().y;
-    let track = Rect::from_min_size(pos2(x, cy - 8.5), vec2(30.0, 17.0));
-    kit::switch(ui, track, value, true);
-    let l = kit::text(ui, pos2(x + 42.0, cy), Align2::LEFT_CENTER, label_text, body(kit::BODY), MUTED);
-    let resp = ui.interact(track.union(l).expand2(vec2(2.0, 4.0)), id, Sense::click());
-    if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    resp.clicked().then_some(!value)
 }
 
 /// « What you need »: ⓘ, the bold title and the text wrapped under it, in the information banner the width of the page.
@@ -249,7 +234,7 @@ fn need_banner(ui: &mut Ui, x: f32) {
     p.rect(rect, 8, BANNER_FILL, Stroke::new(1.0, BANNER_EDGE), StrokeKind::Inside);
     p.text(pos2(x + 21.0, r.top() + 21.0), Align2::CENTER_CENTER, icon::INFO.to_string(), lucide(13.0), LAVENDER);
     kit::text(ui, pos2(x + 39.0, r.top() + 21.0), Align2::LEFT_CENTER, NEED_TITLE, bold(kit::BODY), TEXT);
-    kit::paragraph(ui, pos2(x + 39.0, r.top() + 33.5), NEED_TEXT, body(kit::BODY), MUTED, kit::WIDE - 39.0 - 4.0, 19.0);
+    kit::paragraph(ui, pos2(x + 39.0, r.top() + 33.5), NEED_TEXT, regular(kit::BODY), MUTED, kit::WIDE - 39.0 - 4.0, 19.0);
 }
 
 /// The card shown while the list is empty; whether its « Add Live Activity » was clicked.
@@ -258,9 +243,9 @@ fn empty_card(ui: &mut Ui, x: f32, width: f32) -> bool {
     let rect = Rect::from_min_size(pos2(x, r.top()), vec2(width, 90.0));
     ui.painter().rect_stroke(rect, 10, Stroke::new(1.0, CARD_EDGE), StrokeKind::Inside);
     kit::text(ui, pos2(x + 24.0, r.top() + 34.0), Align2::LEFT_CENTER, EMPTY_TITLE, semibold(14.0), TEXT);
-    kit::text(ui, pos2(x + 24.0, r.top() + 57.0), Align2::LEFT_CENTER, EMPTY_TEXT, body(kit::BODY), MUTED);
+    kit::text(ui, pos2(x + 24.0, r.top() + 57.0), Align2::LEFT_CENTER, EMPTY_TEXT, regular(kit::BODY), MUTED);
     let button = Rect::from_min_size(pos2(rect.right() - 24.0 - 156.0, r.top() + 29.0), vec2(156.0, 32.0));
-    kit::primary(ui, button, icon::PLUS, "Add Live Activity", Id::new("live-activities-add-first"), true).clicked()
+    kit::primary_button(ui, button, icon::PLUS, "Add Live Activity", Id::new("live-activities-add-first"), true).clicked()
 }
 
 /// A tooltip under its target, centred on it (the original's for the trash can and the upload icon).
@@ -273,7 +258,7 @@ fn tip_below_at(ui: &Ui, id: Id, target: Rect, tip_text: &str, gap: f32) {
     if !hovered { ui.ctx().data_mut(|d| d.remove::<f64>(since_id)); return; }
     let since = ui.ctx().data_mut(|d| *d.get_temp_mut_or_insert_with(since_id, || now));
     if now - since < 0.5 { ui.ctx().request_repaint(); return; }
-    let galley = ui.painter().layout_no_wrap(tip_text.to_string(), body(12.2), TEXT);
+    let galley = ui.painter().layout_no_wrap(tip_text.to_string(), regular(12.2), TEXT);
     let size = vec2(galley.size().x + 20.0, 26.0);
     let screen = ui.ctx().content_rect();
     let x = (target.center().x - size.x / 2.0).clamp(screen.left() + 4.0, screen.right() - size.x - 4.0);
@@ -284,25 +269,10 @@ fn tip_below_at(ui: &Ui, id: Id, target: Rect, tip_text: &str, gap: f32) {
     painter.galley(pos2(rect.left() + 10.0, rect.center().y - galley.size().y / 2.0), galley, TEXT);
 }
 
-/// A Lucide glyph in a 30-point square lit when hovered (the trash can, the upload icon); its response.
 fn square_icon(ui: &mut Ui, center: egui::Pos2, glyph: char, id: Id, tooltip: &str) -> egui::Response {
-    let rect = Rect::from_center_size(center, vec2(30.0, 30.0));
-    let resp = ui.interact(rect, id, Sense::click());
-    if resp.hovered() {
-        ui.painter().rect_filled(rect, 6, HOVER);
-        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-    }
-    ui.painter().text(center, Align2::CENTER_CENTER, glyph.to_string(), lucide(13.0), if resp.hovered() { Color32::from_rgb(0xDB, 0xDD, 0xE0) } else { MUTED });
-    tip_below(ui, id, rect, tooltip);
+    let resp = kit::icon_box(ui, center, glyph, id, kit::IconLook::LIVE_ACTIVITIES, false);
+    tip_below(ui, id, Rect::from_center_size(center, vec2(30.0, 30.0)), tooltip);
     resp
-}
-
-/// Small capitals spaced as the original's « TEMPLATE » and « DETAILS ».
-fn caps(ui: &Ui, x: f32, cy: f32, s: &str) {
-    let mut job = egui::text::LayoutJob::default();
-    job.append(s, 0.0, egui::TextFormat { font_id: semibold(11.5), color: MUTED, extra_letter_spacing: 0.9, ..Default::default() });
-    let galley = ui.fonts_mut(|f| f.layout_job(job));
-    ui.painter().galley(pos2(x, cy - galley.size().y / 2.0), galley, MUTED);
 }
 
 /// `s` cut with « … » to fit `width` in `font`.
@@ -332,7 +302,7 @@ fn activity_card(ui: &mut Ui, x: f32, width: f32, i: usize, a: &mut LiveActivity
     // The trash can and the template's badge, right of the title row.
     let trash = square_icon(ui, pos2(x + width - 32.0, cy), icon::TRASH, id.with("trash"), "Delete");
     if trash.clicked() { ui.ctx().data_mut(|d| d.insert_temp(delete_id(), i)); }
-    let badge_text = ui.painter().layout_no_wrap(a.template.name().to_string(), body(12.0), MUTED);
+    let badge_text = ui.painter().layout_no_wrap(a.template.name().to_string(), regular(12.0), MUTED);
     let badge = Rect::from_min_max(pos2(x + width - 52.5 - badge_text.size().x - 18.0, cy - 12.0), pos2(x + width - 52.5, cy + 11.0));
     ui.painter().rect_filled(badge, 11.5, BADGE);
     ui.painter().galley(pos2(badge.left() + 9.0, badge.center().y - badge_text.size().y / 2.0), badge_text, MUTED);
@@ -351,23 +321,23 @@ fn activity_card(ui: &mut Ui, x: f32, width: f32, i: usize, a: &mut LiveActivity
     if fold.clicked() { open = !open; ui.ctx().data_mut(|d| d.insert_temp(open_id, open)); }
     let mut upload = false;
     let bottom = if !open { top + 63.0 } else {
-        let help = elide(ui, a.help(), body(kit::BODY), right - ix);
-        kit::text(ui, pos2(ix, top + 61.0), Align2::LEFT_CENTER, &help, body(kit::BODY), MUTED);
-        caps(ui, ix, top + 99.0, "TEMPLATE");
+        let help = elide(ui, a.help(), regular(kit::BODY), right - ix);
+        kit::text(ui, pos2(ix, top + 61.0), Align2::LEFT_CENTER, &help, regular(kit::BODY), MUTED);
+        kit::caps(ui, ix, top + 99.0, "TEMPLATE", kit::CapsStyle::LIVE_ACTIVITIES);
         let accent_rgba_raw = accent;
         let accent = color(accent.unwrap_or(DEFAULT_ACCENT));
         for (k, t) in Template::ALL.into_iter().enumerate() {
             let r = Rect::from_min_size(pos2(ix + k as f32 * 252.0, top + 119.0), vec2(236.0, 119.0));
             if template_card(ui, r, id.with(("template", k)), t, a.template == t, accent) { a.template = t; }
         }
-        caps(ui, ix, top + 270.0, "DETAILS");
+        kit::caps(ui, ix, top + 270.0, "DETAILS", kit::CapsStyle::LIVE_ACTIVITIES);
         upload = details(ui, ix, top, i, a, accent_rgba_raw);
         if dup {
             let b = Rect::from_min_size(pos2(ix, top + 500.0), vec2(right - ix, 40.0));
             let p = ui.painter();
-            p.rect(b, 6, kit::WARN_FILL, Stroke::new(1.0, kit::WARN_EDGE), StrokeKind::Inside);
+            p.rect(b, 6, kit::AMBER_FILL, Stroke::new(1.0, kit::WARN_EDGE), StrokeKind::Inside);
             p.text(pos2(b.left() + 20.0, b.center().y), Align2::CENTER_CENTER, icon::TRIANGLE_ALERT.to_string(), lucide(15.0), kit::WARN);
-            kit::text(ui, pos2(b.left() + 39.0, b.center().y), Align2::LEFT_CENTER, DUPLICATE_WARNING, body(kit::BODY), TEXT);
+            kit::text(ui, pos2(b.left() + 39.0, b.center().y), Align2::LEFT_CENTER, DUPLICATE_WARNING, regular(kit::BODY), TEXT);
             top + 565.0
         } else { top + 512.0 }
     };
@@ -392,7 +362,7 @@ fn template_card(ui: &mut Ui, r: Rect, id: Id, t: Template, chosen: bool, accent
     } else {
         p.rect_stroke(r, 8, Stroke::new(1.0, CARD_EDGE), StrokeKind::Inside);
     }
-    kit::text(ui, pos2(r.left() + 11.0, r.top() + 18.5), Align2::LEFT_CENTER, t.name(), body(12.0), if chosen { TEXT } else { MUTED });
+    kit::text(ui, pos2(r.left() + 11.0, r.top() + 18.5), Align2::LEFT_CENTER, t.name(), regular(12.0), if chosen { TEXT } else { MUTED });
     let pv = Rect::from_min_max(pos2(r.left() + 11.0, r.top() + 32.0), pos2(r.right() - 11.0, r.top() + 107.0));
     preview(ui, pv, t, accent);
     resp.clicked()
@@ -407,7 +377,7 @@ pub fn preview(ui: &Ui, pv: Rect, t: Template, accent: Color32) {
         Template::Progress => {
             p.rect_filled(Rect::from_min_size(pos2(pv.left() + 14.0, pv.top() + 21.0), vec2(20.0, 20.0)), 5, accent);
             kit::text(ui, pos2(pv.left() + 41.0, pv.top() + 25.5), Align2::LEFT_CENTER, "Order #1042", bold(11.6), TEXT);
-            kit::text(ui, pos2(pv.left() + 40.0, pv.top() + 38.5), Align2::LEFT_CENTER, "Out for delivery", body(10.0), MUTED);
+            kit::text(ui, pos2(pv.left() + 40.0, pv.top() + 38.5), Align2::LEFT_CENTER, "Out for delivery", regular(10.0), MUTED);
             let track = Rect::from_min_max(pos2(pv.left() + 14.0, pv.top() + 53.0), pos2(pv.right() - 14.0, pv.top() + 59.0));
             p.rect_filled(track, 3, TRACK);
             p.rect_filled(Rect::from_min_max(track.min, pos2(track.left() + track.width() * 0.645, track.bottom())), 3, accent);
@@ -415,13 +385,13 @@ pub fn preview(ui: &Ui, pv: Rect, t: Template, accent: Color32) {
         Template::Countdown => {
             p.rect_filled(Rect::from_center_size(pos2(pv.left() + 23.5, pv.center().y), vec2(20.0, 20.0)), 5, accent);
             kit::text(ui, pos2(pv.left() + 41.0, pv.center().y - 6.0), Align2::LEFT_CENTER, "Pizza order", bold(11.6), TEXT);
-            kit::text(ui, pos2(pv.left() + 40.0, pv.center().y + 7.0), Align2::LEFT_CENTER, "In the oven", body(10.0), MUTED);
+            kit::text(ui, pos2(pv.left() + 40.0, pv.center().y + 7.0), Align2::LEFT_CENTER, "In the oven", regular(10.0), MUTED);
             kit::text(ui, pos2(pv.right() - 14.0, pv.center().y), Align2::RIGHT_CENTER, "12:45", bold(22.0), accent);
         }
         Template::Score => {
-            kit::text(ui, pos2(pv.left() + 13.0, pv.center().y - 11.5), Align2::LEFT_CENTER, "Lions", body(9.5), MUTED);
+            kit::text(ui, pos2(pv.left() + 13.0, pv.center().y - 11.5), Align2::LEFT_CENTER, "Lions", regular(9.5), MUTED);
             kit::text(ui, pos2(pv.left() + 13.0, pv.center().y + 6.0), Align2::LEFT_CENTER, "2", bold(20.0), TEXT);
-            kit::text(ui, pos2(pv.right() - 15.0, pv.center().y - 11.5), Align2::RIGHT_CENTER, "Hawks", body(9.5), MUTED);
+            kit::text(ui, pos2(pv.right() - 15.0, pv.center().y - 11.5), Align2::RIGHT_CENTER, "Hawks", regular(9.5), MUTED);
             kit::text(ui, pos2(pv.right() - 15.5, pv.center().y + 6.0), Align2::RIGHT_CENTER, "1", bold(20.0), TEXT);
             let g = p.layout_no_wrap("2nd half".into(), bold(10.0), accent);
             let pill = Rect::from_center_size(pv.center() - vec2(3.0, 0.0), vec2(g.size().x + 16.0, 16.0));
@@ -433,7 +403,7 @@ pub fn preview(ui: &Ui, pv: Rect, t: Template, accent: Color32) {
             p.rect_filled(sq, 9, tint(0.2));
             kit::text(ui, sq.center(), Align2::CENTER_CENTER, "4", bold(20.0), accent);
             kit::text(ui, pos2(pv.left() + 65.0, pv.center().y - 6.0), Align2::LEFT_CENTER, "Your place in line", bold(11.6), TEXT);
-            kit::text(ui, pos2(pv.left() + 65.0, pv.center().y + 7.0), Align2::LEFT_CENTER, "About 8 min wait", body(10.0), MUTED);
+            kit::text(ui, pos2(pv.left() + 65.0, pv.center().y + 7.0), Align2::LEFT_CENTER, "About 8 min wait", regular(10.0), MUTED);
         }
     }
 }
@@ -460,7 +430,7 @@ fn keep_end(ui: &Ui, rect: Rect, id: Id, e: &kit::Edit, saved: &str) {
     if e.focused { return; }
     // Only for the text it was left with.
     if ui.ctx().data(|d| d.get_temp::<String>(flag)).as_deref() != Some(saved) { return; }
-    let galley = ui.painter().layout_no_wrap(saved.to_string(), body(kit::BODY), TEXT);
+    let galley = ui.painter().layout_no_wrap(saved.to_string(), regular(kit::BODY), TEXT);
     let inner = rect.shrink2(vec2(10.0, 0.0));
     if galley.size().x <= inner.width() { return; }
     kit::field_frame(ui, rect, false, kit::Border::Normal);
@@ -480,7 +450,7 @@ fn details(ui: &mut Ui, ix: f32, top: f32, i: usize, a: &mut LiveActivity, rgba:
     keep_end(ui, name_rect, name_id, &e, &a.name);
     if e.changed { a.name = if e.text.trim().is_empty() { DEFAULT_NAME.into() } else { e.text.clone() }; }
     let channel_rect = Rect::from_min_size(pos2(ix2, top + 314.0), vec2(col, 32.0));
-    let hint = elide(ui, &a.name, body(kit::BODY), col - 20.0);
+    let hint = elide(ui, &a.name, regular(kit::BODY), col - 20.0);
     let channel_id = Id::new(("live-activity-channel", i));
     let e = kit::edit(ui, channel_rect, channel_id, &a.channel, &hint, kit::any, kit::Border::Normal);
     if e.changed { a.channel = e.text.clone(); }
@@ -503,10 +473,10 @@ fn details(ui: &mut Ui, ix: f32, top: f32, i: usize, a: &mut LiveActivity, rgba:
     picker::field(ui, accent_rect, i, a, rgba);
     // Icon: « Upload image » (the system's file dialog) and the upload icon, the image's name once there is one.
     let up = Rect::from_min_size(pos2(ix2, top + 456.0), vec2(139.0, 32.0));
-    let mut upload = kit::button(ui, up, icon::UPLOAD, "Upload image", Id::new(("live-activity-upload", i))).clicked();
+    let mut upload = kit::button_response(ui, up, icon::UPLOAD, "Upload image", Id::new(("live-activity-upload", i))).clicked();
     if !a.icon.is_empty() {
-        let name = elide(ui, &crate::media::name(&a.icon), body(kit::BODY), col - 139.0 - 80.0);
-        kit::text(ui, pos2(up.right() + 12.0, up.center().y), Align2::LEFT_CENTER, &name, body(kit::BODY), MUTED);
+        let name = elide(ui, &crate::media::name(&a.icon), regular(kit::BODY), col - 139.0 - 80.0);
+        kit::text(ui, pos2(up.right() + 12.0, up.center().y), Align2::LEFT_CENTER, &name, regular(kit::BODY), MUTED);
         if clear_button(ui, Rect::from_min_max(pos2(ix2, up.top()), pos2(ix2 + col - 30.0, up.bottom())), Id::new(("live-activity-icon-clear", i))) { a.icon.clear(); }
     }
     let center = pos2(ix2 + col - 16.0, up.center().y);
@@ -553,7 +523,7 @@ fn delete_dialog(app: &mut FlowApp, ui: &mut Ui) {
         let title_h = title.size().y;
         p.galley(pos2(rect.left() + 32.0, rect.top() + 32.0), title, TEXT);
         let text_y = rect.top() + 32.0 + title_h + 24.0;
-        p.text(pos2(rect.left() + 32.0, text_y), Align2::LEFT_CENTER, "No action uses it.", body(14.0), MUTED);
+        p.text(pos2(rect.left() + 32.0, text_y), Align2::LEFT_CENTER, "No action uses it.", regular(14.0), MUTED);
         let by = text_y + 51.0;
         let del = Rect::from_center_size(pos2(rect.right() - 32.0 - 36.0, by), vec2(72.0, 31.0));
         let cancel = Rect::from_center_size(pos2(del.left() - 13.0 - 32.0, by), vec2(64.0, 31.0));
@@ -561,9 +531,9 @@ fn delete_dialog(app: &mut FlowApp, ui: &mut Ui) {
         let cr = ui.interact(cancel, Id::new("live-activities-delete-no"), Sense::click());
         let p = ui.painter();
         p.rect_filled(del, 6, if dr.hovered() { DANGER_BUTTON.gamma_multiply(0.85) } else { DANGER_BUTTON });
-        p.text(del.center(), Align2::CENTER_CENTER, "Delete", body(14.0), Color32::WHITE);
+        p.text(del.center(), Align2::CENTER_CENTER, "Delete", regular(14.0), Color32::WHITE);
         if cr.hovered() { p.rect_filled(cancel, 6, MENU_HIGHLIGHT); }
-        p.text(cancel.center(), Align2::CENTER_CENTER, "Cancel", body(14.0), TEXT);
+        p.text(cancel.center(), Align2::CENTER_CENTER, "Cancel", regular(14.0), TEXT);
         if dr.hovered() || cr.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
         delete = dr.clicked();
         close |= cr.clicked();
@@ -601,7 +571,7 @@ mod tests {
     fn the_list_is_saved_read_back_and_reset() {
         let mut p = project();
         assert!(activities(&p).is_empty() && !enabled(&p));
-        kit::set(&mut p, ENABLED, "true");
+        setting::live_activities::ENABLED.set(&mut p, true);
         let list = vec![
             LiveActivity { name: "Order".into(), template: Template::Countdown, channel: "Orders".into(), description: "Food".into(), accent: "#FF0000".into(), icon: "/tmp/i.png".into() },
             LiveActivity { accent: "Error".into(), template: Template::Queue, ..Default::default() },
@@ -616,18 +586,18 @@ mod tests {
         assert_eq!(list[1].help(), Template::Queue.description());
         assert_eq!(list[0].help(), "Food");
         reset(&mut p);
-        assert!(!p.settings.contains_key(LIST) && !p.settings.contains_key(ENABLED));
+        assert!(!setting::live_activities::LIST.is_set(&p) && !setting::live_activities::ENABLED.is_set(&p));
     }
 
     #[test]
     fn two_activities_of_one_name_are_an_error() {
         let mut p = project();
-        kit::set(&mut p, ENABLED, "true");
+        setting::live_activities::ENABLED.set(&mut p, true);
         store(&mut p, &[LiveActivity::default(), LiveActivity { name: "Score".into(), ..Default::default() }]);
         assert!(issues(&p).is_empty());
         store(&mut p, &[LiveActivity::default(), LiveActivity::default()]);
         assert_eq!(issues(&p), vec![(2, "Live Activities Config — 2 live activities are named \"Live Activity\". Give each one its own name in Settings > Live Activities.".to_string())]);
-        kit::set(&mut p, ENABLED, "false");
+        setting::live_activities::ENABLED.set(&mut p, false);
         assert!(issues(&p).is_empty(), "off, the page has no problem");
     }
 

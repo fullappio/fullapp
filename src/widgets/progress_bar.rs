@@ -272,7 +272,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
         tp::text_align(ui, Rect::from_min_size(pos2(x, r), vec2(ff::HALF, ff::FIELD)), id, p);
         // Shadows: one card each, then Add Shadow.
         let shadows_top = t + 397.0;
-        ui.painter().text(pos2(x, shadows_top - 28.0), egui::Align2::LEFT_TOP, "Shadows", crate::setup_kit::semibold(13.0), ff::TEXT);
+        ui.painter().text(pos2(x, shadows_top - 28.0), egui::Align2::LEFT_TOP, "Shadows", crate::control::semibold(13.0), ff::TEXT);
         let mut remove = None;
         for i in 0..p.button().text_shadows.len() {
             let card = Rect::from_min_size(pos2(x, shadows_top + i as f32 * (tp::shadow_card_height() + 9.0)), vec2(w, tp::shadow_card_height()));

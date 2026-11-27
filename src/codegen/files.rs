@@ -159,7 +159,8 @@ pub(super) fn unfinished_files(project: &Project) -> Vec<CodeFile> {
     v.extend(crate::online_actions::edge_files(project));
     v.extend(crate::schema::extra_files(project));
     v.extend(crate::localization::export_files(project));
-    v.extend(crate::project_settings::extra_export_files(project));
+    v.extend(crate::dependencies_model::custom_class_exports(project));
+    v.extend(crate::supabase_backend::export_file(project));
     v.extend(crate::firebase_export::files(project));
     v.extend(crate::local_backend::dart_file(project));
     v.extend(crate::dynamic_links_page::files(project));

@@ -6,12 +6,12 @@
 
 use crate::bindings::{Bindings, Choice};
 use crate::model::{ColorRef, Kind, TextAlignment, TextOverflowMode, Theme, VarType, WidgetProps};
-use crate::setup_kit::{icon, lucide, regular, semibold};
+use crate::control::{icon, lucide, regular, semibold};
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Pos2, Rect, Sense, Stroke, StrokeKind, Ui};
 
 /// Labels and values (#919AA4 / #F3F5F7, 13).
-const MUTED: Color32 = crate::app_details::MUTED;
-const TEXT: Color32 = crate::app_details::TEXT;
+const MUTED: Color32 = crate::control::MUTED;
+const TEXT: Color32 = crate::control::TEXT;
 /// A field's edge (#2E333A), a dropdown's darker fill (#121415), a segmented bar's fill (#1B1E22, #23282E).
 const EDGE: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
 pub(crate) const DARK: Color32 = Color32::from_rgb(0x12, 0x14, 0x15);
@@ -289,7 +289,7 @@ pub(crate) fn tip_below(ui: &Ui, anchor: Rect, tip: &str, dy: f32) {
         t
     });
     if hovered_for < 20 { ui.ctx().request_repaint(); return; }
-    crate::setup_kit::tooltip_at(ui.ctx(), pos2(anchor.center().x, anchor.bottom() + dy), Align2::CENTER_TOP, ("text-panel-tip", tip), tip);
+    crate::control::tooltip_at(ui.ctx(), pos2(anchor.center().x, anchor.bottom() + dy), Align2::CENTER_TOP, ("text-panel-tip", tip), tip);
 }
 
 /// Text Align: left, centre, right, justify (26-29: « Align Left », « Align Center », « Align Right », « Justify »).

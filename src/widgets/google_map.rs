@@ -342,8 +342,8 @@ pub fn uses_firestore(project: &Project) -> bool {
 /// can't be read (the original shows "Unset" in red: « 3 Errors »).
 fn rules(project: &Project, n: &Node) -> Vec<(u8, String)> {
     let mut v = vec![];
-    let missing: Vec<&str> = [("maps.android", "Android"), ("maps.ios", "iOS")].into_iter()
-        .filter(|(key, _)| crate::settings::get(project, key, "").trim().is_empty()).map(|(_, platform)| platform).collect();
+    let missing: Vec<&str> = [(crate::project_setting::maps::ANDROID, "Android"), (crate::project_setting::maps::IOS, "iOS")].into_iter()
+        .filter(|(key, _)| key.is_blank(project)).map(|(_, platform)| platform).collect();
     if crate::local_backend::services(project) && !missing.is_empty() {
         // On the local backend the map is a demonstration map until a key is given (crate::local_backend).
         v.push((1, format!("Google Map shows a demonstration map: add a Google Maps API key for {} in Settings › Google Maps to show Google's map.", missing.join(" and "))));
@@ -589,7 +589,7 @@ mod tests {
         let (list_id, one_id) = (list.id, one.id);
         p.pages[0].root.children = vec![list, one, rows, unset, api, notes];
         // The Google Maps API keys set: only the markers' problems (39-googlemap: 2 errors without the keys).
-        for key in ["maps.android", "maps.ios"] { p.settings.insert(key.into(), "key".into()); }
+        for key in [crate::project_setting::maps::ANDROID, crate::project_setting::maps::IOS] { key.set(&mut p, "key"); }
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains(&format!("markers: ((query{list_id}) as List? ?? const []).map((e) => latLngOf(e is Map ? e['where'] : null)).whereType<LatLng>().toList(),")), "{code}");
         assert!(code.contains(&format!("markers: [query{one_id}].map((e) => latLngOf(e is Map ? e['where'] : null)).whereType<LatLng>().toList(),")), "{code}");

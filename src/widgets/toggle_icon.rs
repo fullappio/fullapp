@@ -94,7 +94,7 @@ fn toggle_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
     let bound = ctx.bindings.contains_key("checked");
     crate::bindings::variable_button_at(u, at, "Toggle Value", id, "checked", VarType::Boolean, ctx.bindings, ctx.choices);
     if !bound {
-        u.painter().rect_filled(at.shrink(2.0), 0, crate::app_details::PANEL);
+        u.painter().rect_filled(at.shrink(2.0), 0, crate::control::PANEL);
         u.painter().text(at.center(), Align2::CENTER_CENTER, "\u{e986}", FontId::new(15.0, egui::FontFamily::Name("flutterflow-icons".into())), REQUIRED);
     }
     let field = egui::Rect::from_min_size(egui::pos2(x, cap + 19.0), vec2(w, FIELD));
@@ -114,10 +114,10 @@ fn toggle_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
         let mut open = u.data(|d| d.get_temp::<bool>(hid)).unwrap_or(true);
         let head = egui::Rect::from_min_size(egui::pos2(x, y - 7.0), vec2(w, 24.0));
         let resp = u.interact(head, hid.with("click"), Sense::click());
-        let g = u.painter().text(egui::pos2(x, y - 3.0), Align2::LEFT_TOP, title, crate::setup_kit::semibold(13.0), fr::MUTED);
+        let g = u.painter().text(egui::pos2(x, y - 3.0), Align2::LEFT_TOP, title, crate::control::semibold(13.0), fr::MUTED);
         let at = egui::Rect::from_center_size(egui::pos2(g.right() + 13.0, y + 5.0), vec2(20.0, 20.0));
         crate::bindings::variable_button_at(u, at, title, id, key, VarType::String, ctx.bindings, ctx.choices);
-        let chevron = if open { crate::setup_kit::icon::CHEVRON_DOWN } else { crate::setup_kit::icon::CHEVRON_RIGHT };
+        let chevron = if open { crate::control::icon::CHEVRON_DOWN } else { crate::control::icon::CHEVRON_RIGHT };
         u.painter().text(egui::pos2(x + w - 8.0, y + 5.0), Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), if resp.hovered() { crate::app::TEXT } else { fr::MUTED });
         if resp.clicked() && !at.contains(u.input(|i| i.pointer.interact_pos()).unwrap_or_default()) { open = !open; u.data_mut(|d| d.insert_temp(hid, open)); }
         if !open { y += 40.0; continue; }

@@ -139,7 +139,7 @@ fn reference_errors_keyed(p: &Project, key: Option<u128>) -> Vec<Diagnostic> {
             // then failed: a package named "provider").
             let mut other = p.clone();
             other.package_name.clear();
-            crate::project_settings::detected_dependencies(&other).iter().any(|d| d.name == p.package_name)
+            crate::dependencies_model::detected_dependencies(&other).iter().any(|d| d.name == p.package_name)
                 .then_some("the app depends on a package of this name: choose another in Settings › General")
         });
     if let Some(error) = error {
@@ -964,9 +964,9 @@ mod tests {
         let e = entry(&p, &d(Severity::Warning, "Dynamic Links: add the Apple Team ID, or iOS opens links in the browser."));
         assert_eq!(e.place, Place::Settings("DYNAMIC LINKS > Setup"));
         // The settings checks of this branch.
-        crate::settings::set_rows(&mut p, "env.manage", &[vec!["Staging".into()]]);
+        crate::project_setting::env::MANAGE.set_rows(&mut p, &[vec!["Staging".into()]]);
         p.env_values.push(crate::schema::EnvValue { name: "apiBaseUrl".into(), values: vec!["a".into(), String::new(), String::new()], ..Default::default() });
-        p.settings.insert("perm.Camera".into(), "true".into());
+        crate::project_setting::perm::on("Camera").set(&mut p, true);
         let all: Vec<Entry> = of_project(&p).iter().map(|d| entry(&p, d)).collect();
         assert!(all.iter().any(|e| e.title == "Environment Values Config" && e.message == "Value apiBaseUrl has no value set in environment Staging." && e.place == Place::Settings("Dev Environments")), "{all:?}");
         for e in &all { assert!(e.place != Place::Nowhere, "{e:?}"); }

@@ -1170,7 +1170,7 @@ fn start_export(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) 
         lr.export_task.lock().unwrap().lines.push("[CLI ERROR] Enable at least one platform in Settings > Platforms.".into());
         return;
     }
-    let perms = crate::settings::enabled_permissions(&editor.project);
+    let perms = crate::permission::permissions(&editor.project);
     let package = editor.project.package_name.clone();
     let format = lr.format_code;
     let path = path_env(&sdk.path);
@@ -1239,10 +1239,10 @@ fn start_export(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) 
                     for e in crate::codegen::hand_edit_errors(&kept_exports) {
                         say(format!("[CLI ERROR] {e}"));
                     }
-                    for l in crate::settings::patch_permissions(&dir, &perms) {
+                    for l in crate::permission::patch_permissions(&dir, &perms) {
                         say(l);
                     }
-                    for l in crate::project_settings::patch_admob(&project, &dir) {
+                    for l in crate::admob_page::patch_admob(&project, &dir) {
                         say(l);
                     }
                     match crate::platform_settings::patch(&project, &dir) {

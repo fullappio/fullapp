@@ -14,8 +14,8 @@ use super::panel::PanelCtx;
 use crate::model::{ColorRef, VarType};
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
-pub const TEXT: Color32 = crate::app_details::TEXT;
-pub const MUTED: Color32 = crate::app_details::MUTED;
+pub const TEXT: Color32 = crate::control::TEXT;
+pub const MUTED: Color32 = crate::control::MUTED;
 const FIELD_EDGE: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
 const BOX_FILL: Color32 = Color32::from_rgb(0x12, 0x13, 0x15);
 const OPEN_FILL: Color32 = Color32::from_rgb(0x19, 0x1A, 0x1C);
@@ -80,7 +80,7 @@ pub fn list_row(ui: &mut Ui, lay: &mut Lay, ctx: &mut PanelCtx, label: &str, var
 /// and its ⌄; clicked, the box edits a filter (× clears it) and the list opens 5 under it, 30 a choice, the chosen
 /// one ✓ — above the box when fewer than 256 points are left under it. The newly chosen index.
 pub fn list(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], selected: usize) -> Option<usize> {
-    use crate::setup_kit::{icon, lucide, regular};
+    use crate::control::{icon, lucide, regular};
     let open_id = id.with("open");
     let text_id = id.with("text");
     let mut open = ui.data(|d| d.get_temp::<bool>(open_id).unwrap_or(false));
@@ -124,14 +124,14 @@ pub fn list(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], selected: usize) 
     let area = egui::Area::new(id.with("list")).order(egui::Order::Foreground).fixed_pos(list.min).show(ui.ctx(), |ui| {
         let p = ui.painter();
         p.add(egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: Color32::from_black_alpha(80) }.as_shape(list, 8));
-        p.rect(list, CornerRadius::same(8), crate::app_details::PANEL, Stroke::new(1.0, Color32::from_rgb(0x23, 0x28, 0x2D)), StrokeKind::Inside);
+        p.rect(list, CornerRadius::same(8), crate::control::PANEL, Stroke::new(1.0, Color32::from_rgb(0x23, 0x28, 0x2D)), StrokeKind::Inside);
         let (inner, _) = ui.allocate_exact_size(list.size(), Sense::hover());
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner.shrink2(vec2(4.0, 6.0))));
         egui::ScrollArea::vertical().id_salt(id.with("scroll")).max_height(visible * 30.0).show(&mut child, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             for &i in &shown {
                 let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
-                if response.hovered() { ui.painter().rect_filled(row, CornerRadius::same(6), crate::app_details::MENU_HIGHLIGHT); }
+                if response.hovered() { ui.painter().rect_filled(row, CornerRadius::same(6), crate::control::MENU_HIGHLIGHT); }
                 ui.painter().text(pos2(row.left() + 13.0, row.center().y), Align2::LEFT_CENTER, options[i], regular(13.0), TEXT);
                 if i == selected {
                     ui.painter().text(pos2(row.right() - 18.0, row.center().y), Align2::CENTER_CENTER, icon::CHECK.to_string(), lucide(14.0), TEXT);
@@ -237,7 +237,7 @@ pub fn radius_spec(ui: &mut Ui, lay: &mut Lay, ctx: &mut PanelCtx, key: &str) {
 /// A sub-head inside a section (« Decrement Icon ⚙ » of the Count Controller's Style Properties: 80-counter-button/03):
 /// grey semibold 13, its ⚙ after it when `var`, the chevron at the end; open or folded (kept). Whether it is open.
 pub fn sub_head(ui: &mut Ui, lay: &mut Lay, ctx: &mut PanelCtx, title: &str, var: Option<(&'static str, VarType)>) -> bool {
-    use crate::setup_kit::{icon, lucide, semibold};
+    use crate::control::{icon, lucide, semibold};
     let id = Id::new(("form-b-sub", ctx.id, title));
     let mut open = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(true);
     let r = ui.painter().text(pos2(lay.x, lay.y), Align2::LEFT_TOP, title, semibold(13.0), MUTED);
@@ -252,7 +252,7 @@ pub fn sub_head(ui: &mut Ui, lay: &mut Lay, ctx: &mut PanelCtx, title: &str, var
 
 /// A bold head inside a section (« Initially Selected ⚙ »): its ⚙ after it, the chevron at the end.
 pub fn bold_head(ui: &mut Ui, lay: &mut Lay, ctx: &mut PanelCtx, title: &str, var: Option<(&'static str, VarType)>) -> bool {
-    use crate::setup_kit::{bold, icon, lucide};
+    use crate::control::{bold, icon, lucide};
     let id = Id::new(("form-b-bold", ctx.id, title));
     let mut open = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(true);
     let r = ui.painter().text(pos2(lay.x, lay.y), Align2::LEFT_TOP, title, bold(13.0), TEXT);
@@ -266,7 +266,7 @@ pub fn bold_head(ui: &mut Ui, lay: &mut Lay, ctx: &mut PanelCtx, title: &str, va
 
 /// An orange link in semibold 13 (« Add Option », « Add Selected »); clicked.
 pub fn link(ui: &mut Ui, x: f32, y: f32, id: Id, text: &str) -> bool {
-    let r = ui.painter().text(pos2(x, y), Align2::LEFT_TOP, text, crate::setup_kit::bold(13.0), fine::ORANGE);
+    let r = ui.painter().text(pos2(x, y), Align2::LEFT_TOP, text, crate::control::bold(13.0), fine::ORANGE);
     ui.interact(r.expand(3.0), id, Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
 }
 
@@ -330,7 +330,7 @@ pub fn untitled(ui: &mut Ui, add: impl FnOnce(&mut Ui, &mut Lay)) {
 pub fn x_button(ui: &mut Ui, c: egui::Pos2, id: Id) -> bool {
     let r = Rect::from_center_size(c, vec2(20.0, 20.0));
     let resp = ui.interact(r, id, Sense::click());
-    ui.painter().text(c, Align2::CENTER_CENTER, crate::setup_kit::icon::X.to_string(), crate::setup_kit::lucide(14.0), if resp.hovered() { TEXT } else { MUTED });
+    ui.painter().text(c, Align2::CENTER_CENTER, crate::control::icon::X.to_string(), crate::control::lucide(14.0), if resp.hovered() { TEXT } else { MUTED });
     resp.on_hover_text("Remove").clicked()
 }
 

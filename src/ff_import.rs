@@ -431,9 +431,9 @@ fn languages(files: &BTreeMap<String, String>, project: &mut Project) {
     let name = |code: &str| crate::languages::CATALOG.iter().find(|(c, _)| *c == code).map(|(_, n)| n.to_string()).unwrap_or_else(|| code.to_string());
     // The primary language first: the exported app falls back to it.
     let ordered: Vec<Vec<String>> = std::iter::once(&primary).chain(codes.iter().filter(|c| **c != primary)).map(|c| vec![c.clone(), name(c)]).collect();
-    crate::settings::set_rows(project, "lang.list", &ordered);
-    project.settings.insert("lang.default".into(), primary.clone());
-    if let Some(display) = text_of(&v, "displayLanguage.language").filter(|c| codes.contains(c)) { project.settings.insert("lang.preview".into(), display); }
+    crate::project_setting::lang::LIST.set_rows(project, &ordered);
+    crate::project_setting::lang::DEFAULT.set(project, primary.clone());
+    if let Some(display) = text_of(&v, "displayLanguage.language").filter(|c| codes.contains(c)) { crate::project_setting::lang::PREVIEW.set(project, display); }
     let mut rows = vec![];
     for (_, text) in files.iter().filter(|(k, _)| k.starts_with("languages/translation/") && k.ends_with(".yaml")) {
         let Ok(t) = crate::yaml_edit::to_json(text) else { continue };
@@ -446,7 +446,7 @@ fn languages(files: &BTreeMap<String, String>, project: &mut Project) {
             if !rows.contains(&row) { rows.push(row); }
         }
     }
-    if !rows.is_empty() { crate::settings::set_rows(project, "lang.translations", &rows); }
+    if !rows.is_empty() { crate::project_setting::lang::TRANSLATIONS.set_rows(project, &rows); }
 }
 
 /// « Authorization: Bearer [token] » as a header's name and value.
@@ -2778,7 +2778,7 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
         project.initial_page = home.and_then(|k| page_ids.get(&k).copied()).unwrap_or(pages[0].id);
         project.pages = pages;
         nav_bar(&mut project, &files, &page_ids);
-        if let Some(size) = nav_icon_size.filter(|_| project.show_nav_bar) { project.settings.insert("navbar.icon_size".into(), size.to_string()); }
+        if let Some(size) = nav_icon_size.filter(|_| project.show_nav_bar) { crate::project_setting::navbar::ICON_SIZE.set(&mut project, size.to_string()); }
     }
     project.components = components;
     // The custom code's own Dart files, before the folders that list them.
@@ -2811,13 +2811,13 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
     // The project's own pub dependencies, with their versions (custom-code-dependencies.yaml):
     // its custom code was written against them (VocoStar: record ^4.4.4).
     if let Some(Value::Array(deps)) = yaml(&files, "custom-code-dependencies.yaml").and_then(|d| d.get("pubspecDependencies").cloned()) {
-        let mut rows = crate::settings::rows(&project, "deps.custom");
+        let mut rows = crate::project_setting::deps::CUSTOM.rows(&project);
         for d in &deps {
             let Some(name) = text_of(d, "name") else { continue };
             if rows.iter().any(|r| r.first() == Some(&name)) { continue; }
             rows.push(vec![name, text_of(d, "version").unwrap_or_default()]);
         }
-        crate::settings::set_rows(&mut project, "deps.custom", &rows);
+        crate::project_setting::deps::CUSTOM.set_rows(&mut project, &rows);
     }
     // Custom code using one of the project's FlutterFlow libraries (dependencies.yaml, e.g.
     // "OpenGrow Private" → package:opengrow_flutterflow): that package only exists inside
@@ -2930,7 +2930,7 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
     // package that depends on itself, so the clone's own name takes « _app » (« in_app_review_app »).
     let mut other = project.clone();
     other.package_name.clear();
-    let needed = crate::project_settings::detected_dependencies(&other);
+    let needed = crate::dependencies_model::detected_dependencies(&other);
     while needed.iter().any(|d| d.name == project.package_name) { project.package_name.push_str("_app"); }
     Ok((project, reader.report))
 }
@@ -3104,8 +3104,8 @@ fn animation_options(file: &Value, options: &mut [crate::inspector::AnimationOpt
 /// media cache), else a <family>.ttf / .otf beside the archive. The theme's icons are the picker's (« theme.icons »).
 /// Before, only a font beside the archive was found: ShopApp's « Menu » icon of its AppBar's Leading was its initial.
 fn icon_fonts(project: &mut Project, files: &BTreeMap<String, String>, assets: &HashMap<String, String>, asset: &dyn Fn(&str) -> String) {
-    let mut fonts: BTreeMap<String, String> = project.settings.get("theme.icon_fonts").and_then(|t| serde_json::from_str(t).ok()).unwrap_or_default();
-    let mut rows = crate::settings::rows(project, "theme.icons");
+    let mut fonts: BTreeMap<String, String> = crate::project_setting::theme::ICON_FONTS.load(project);
+    let mut rows = crate::project_setting::theme::ICONS.rows(project);
     for family in yaml(files, "theme.yaml").and_then(|t| t.get("customIconFamilys").and_then(Value::as_array).cloned()).unwrap_or_default() {
         let Some(name) = text_of(&family, "familyName").filter(|n| !n.trim().is_empty()) else { continue };
         if let Some(file) = text_of(&family, "iconFilePath").map(|p| asset(&p)).filter(|f| !f.starts_with("http") && Path::new(f).is_file()) {
@@ -3125,8 +3125,8 @@ fn icon_fonts(project: &mut Project, files: &BTreeMap<String, String>, assets: &
         if fonts.contains_key(&f) { continue; }
         if let Some(path) = [".ttf", ".otf"].iter().find_map(|ext| assets.get(&format!("{f}{ext}")).cloned()) { fonts.insert(f, path); }
     }
-    if !fonts.is_empty() { project.settings.insert("theme.icon_fonts".into(), serde_json::to_string(&fonts).unwrap_or_default()); }
-    if !rows.is_empty() { crate::settings::set_rows(project, "theme.icons", &rows); }
+    if !fonts.is_empty() { crate::project_setting::theme::ICON_FONTS.store(project, &fonts); }
+    if !rows.is_empty() { crate::project_setting::theme::ICONS.set_rows(project, &rows); }
 }
 
 /// The theme's own fonts (theme.yaml `customFonts`: a family, its files by weight) on this computer, kept in
@@ -3134,7 +3134,7 @@ fn icon_fonts(project: &mut Project, files: &BTreeMap<String, String>, assets: &
 /// (Meal Planner: SF Pro, SF-Pro-Text-*.otf).
 fn custom_fonts(project: &mut Project, files: &BTreeMap<String, String>, asset: &dyn Fn(&str) -> String) {
     let Some(Value::Array(fonts)) = yaml(files, "theme.yaml").and_then(|t| t.get("customFonts").cloned()) else { return };
-    let mut out: BTreeMap<String, Vec<String>> = project.settings.get("theme.text_fonts").and_then(|t| serde_json::from_str(t).ok()).unwrap_or_default();
+    let mut out: BTreeMap<String, Vec<String>> = crate::project_setting::theme::TEXT_FONTS.load(project);
     for font in &fonts {
         let Some(family) = text_of(font, "fontFamily") else { continue };
         let weighted: Vec<(u32, bool, String)> = font.get("fontFileData").and_then(Value::as_array).cloned().unwrap_or_default().iter().filter_map(|f| {
@@ -3144,7 +3144,7 @@ fn custom_fonts(project: &mut Project, files: &BTreeMap<String, String>, asset: 
         let nearest = |target: u32| weighted.iter().min_by_key(|(w, _, _)| (*w as i64 - target as i64).abs()).map(|(_, _, f)| f.clone());
         if let (Some(regular), Some(bold)) = (nearest(400), nearest(700)) { out.insert(family, vec![regular, bold]); }
     }
-    if !out.is_empty() { project.settings.insert("theme.text_fonts".into(), serde_json::to_string(&out).unwrap_or_default()); }
+    if !out.is_empty() { crate::project_setting::theme::TEXT_FONTS.store(project, &out); }
 }
 
 /// The theme's text fonts found beside the archive (<Family>-Regular.ttf, <Family>-Bold.ttf…),
@@ -3152,7 +3152,7 @@ fn custom_fonts(project: &mut Project, files: &BTreeMap<String, String>, asset: 
 fn text_fonts(project: &mut Project, assets: &HashMap<String, String>) {
     let mut fonts: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for family in [&project.theme.heading_font, &project.theme.body_font] {
-        if family.is_empty() || fonts.contains_key(family) || project.settings.get("theme.text_fonts").is_some_and(|t| t.contains(&format!("\"{family}\""))) { continue; }
+        if family.is_empty() || fonts.contains_key(family) || crate::project_setting::theme::TEXT_FONTS.raw(project).is_some_and(|t| t.contains(&format!("\"{family}\""))) { continue; }
         let file = family.replace(' ', "");
         let find = |weights: &[&str]| weights.iter().find_map(|w| [".ttf", ".otf"].iter().find_map(|e| assets.get(&format!("{file}-{w}{e}")).cloned()));
         if let Some(regular) = find(&["Regular", "Medium"]) {
@@ -3161,9 +3161,9 @@ fn text_fonts(project: &mut Project, assets: &HashMap<String, String>) {
         }
     }
     if !fonts.is_empty() {
-        let mut all: BTreeMap<String, Vec<String>> = project.settings.get("theme.text_fonts").and_then(|t| serde_json::from_str(t).ok()).unwrap_or_default();
+        let mut all: BTreeMap<String, Vec<String>> = crate::project_setting::theme::TEXT_FONTS.load(project);
         all.extend(fonts);
-        project.settings.insert("theme.text_fonts".into(), serde_json::to_string(&all).unwrap_or_default());
+        crate::project_setting::theme::TEXT_FONTS.store(project, &all);
     }
 }
 
@@ -3188,27 +3188,26 @@ fn nav_bar(project: &mut Project, files: &BTreeMap<String, String>, page_ids: &H
     if style == "Floating Nav Bar" {
         // As the original's canvas draws it (VocoStar UserVocals capture, 2026-11-15): across the
         // whole width, 77 dp tall, corners of 8, the selected item inset by its item padding (10).
-        for (k, v) in [("navbar.margin", "0,0"), ("navbar.radius", "8"), ("navbar.button_radius", "8"), ("navbar.height", "77")] { project.settings.insert(k.into(), v.into()); }
-        if let Some(pad) = num(&bar, "floatingNavBarSettings.itemPadding.topValue.inputValue") { project.settings.insert("navbar.button_margin".into(), pad.to_string()); }
+        for (k, v) in [(&crate::project_setting::navbar::MARGIN, "0,0"), (&crate::project_setting::navbar::RADIUS, "8"), (&crate::project_setting::navbar::BUTTON_RADIUS, "8"), (crate::project_setting::navbar::HEIGHT.key(), "77")] { k.set(project, v); }
+        if let Some(pad) = num(&bar, "floatingNavBarSettings.itemPadding.topValue.inputValue") { crate::project_setting::navbar::BUTTON_MARGIN.set(project, pad.to_string()); }
     }
-    let mut set = |k: &str, v: String| { project.settings.insert(k.into(), v); };
-    set("navbar.style", style.into());
-    let colours = [("navbar.background", bar.get("backgroundColor")), ("navbar.selected", bar.get("selectedIconColor")),
-        ("navbar.unselected", bar.get("unselectedIconColor")), ("navbar.indicator", at(&bar, "floatingNavBarSettings.selectedBackgroundColor"))];
-    let colours: Vec<(&str, String)> = colours.iter().filter_map(|(k, v)| hex(project, *v).map(|h| (*k, h))).collect();
-    for (k, h) in colours { project.settings.insert(k.into(), h); }
+    crate::project_setting::navbar::STYLE.set(project, style);
+    let colours = [(crate::project_setting::navbar::BACKGROUND, bar.get("backgroundColor")), (crate::project_setting::navbar::SELECTED, bar.get("selectedIconColor")),
+        (crate::project_setting::navbar::UNSELECTED, bar.get("unselectedIconColor")), (crate::project_setting::navbar::INDICATOR, at(&bar, "floatingNavBarSettings.selectedBackgroundColor"))];
+    let colours: Vec<(&crate::project_setting::Key, String)> = colours.iter().filter_map(|(k, v)| hex(project, *v).map(|h| (k, h))).collect();
+    for (k, h) in colours { k.set(project, h); }
     // No selected colour: FlutterFlow paints the selected item in the theme's Primary (Meal Planner's green « Meals »),
     // not the settings' default.
-    if !project.settings.contains_key("navbar.selected") {
+    if !crate::project_setting::navbar::SELECTED.is_set(project) {
         let c = project.theme.color("Primary", false);
-        project.settings.insert("navbar.selected".into(), format!("#{:02X}{:02X}{:02X}", c[0], c[1], c[2]));
+        crate::project_setting::navbar::SELECTED.set(project, format!("#{:02X}{:02X}{:02X}", c[0], c[1], c[2]));
     }
-    for (key, field) in [("navbar.labels_selected", "showSelectedLabels"), ("navbar.labels_unselected", "showUnselectedLabels")] {
-        if let Some(on) = flag(&bar, field) { project.settings.insert(key.into(), on.to_string()); }
+    for (key, field) in [(crate::project_setting::navbar::LABELS_SELECTED, "showSelectedLabels"), (crate::project_setting::navbar::LABELS_UNSELECTED, "showUnselectedLabels")] {
+        if let Some(on) = flag(&bar, field) { key.set(project, on); }
     }
     if let Some(Value::Array(order)) = bar.get("pageKeyRefOrder") {
         let ids: Vec<u64> = order.iter().filter_map(|e| text_of(e, "key")).filter_map(|k| page_ids.get(&k).copied()).collect();
-        project.settings.insert("navbar.order".into(), serde_json::to_string(&ids).unwrap_or_default());
+        crate::project_setting::navbar::ORDER.store(project, &ids);
     }
 }
 
@@ -3357,7 +3356,7 @@ mod tests {
         assert_eq!((kids[4].props.spec.get("gradient_angle").map(String::as_str), kids[4].props.container().background_image.as_str()), (Some("45"), photo.as_str()));
         assert!(project.assets.contains(&photo), "a cached picture is in the project's Media");
         assert_eq!((page.fab.as_deref(), page.fab_options.elevation), (Some("edit"), 4.0));
-        let fonts: BTreeMap<String, Vec<String>> = serde_json::from_str(&project.settings["theme.text_fonts"]).unwrap();
+        let fonts: BTreeMap<String, Vec<String>> = serde_json::from_str(crate::project_setting::theme::TEXT_FONTS.raw(&project).unwrap()).unwrap();
         assert_eq!(fonts["SF Pro"][0], cache.join("ab/font.otf").to_string_lossy());
         let _ = std::fs::remove_dir_all(&cache);
     }
@@ -3507,8 +3506,8 @@ mod tests {
         assert_eq!(list.props.spec.get("generator").map(String::as_str), Some("appOnBoard"));
         assert_eq!(list.children[0].props.text(), "[appOnBoard item -> title]");
         assert!(project.show_nav_bar && home.nav_item.as_ref().is_some_and(|i| i.label == "Home"));
-        assert_eq!(project.settings.get("navbar.style").map(String::as_str), Some("Floating Nav Bar"));
-        assert_eq!(project.settings.get("navbar.order").unwrap(), &serde_json::to_string(&[other.id, home.id]).unwrap());
+        assert_eq!(crate::project_setting::navbar::STYLE.raw(&project).map(String::as_str), Some("Floating Nav Bar"));
+        assert_eq!(crate::project_setting::navbar::ORDER.raw(&project).unwrap(), &serde_json::to_string(&[other.id, home.id]).unwrap());
     }
 
     /// Font Awesome and custom icons keep their font, a parameter is found by its key.

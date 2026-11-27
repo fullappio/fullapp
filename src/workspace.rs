@@ -131,7 +131,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         LeftTab::AppState => single(app, ui, body, f32::INFINITY, |app, ui| crate::values::page(&mut app.schema, &mut app.editor, ui)),
         LeftTab::Media => single(app, ui, body, f32::INFINITY, |app, ui| crate::left::media(&mut app.left_panel, &mut app.editor, ui)),
         LeftTab::Theme => single(app, ui, body, 760.0, |app, ui| crate::left::theme(&mut app.schema, &mut app.canvas, &mut app.editor, ui)),
-        LeftTab::Settings => two_columns(app, ui, body, 318.0, crate::settings::nav, crate::settings::content),
+        LeftTab::Settings => two_columns(app, ui, body, 318.0, crate::settings_nav::nav, crate::settings::content),
         _ => {}
     }
 }
@@ -169,7 +169,7 @@ pub(crate) fn nav_header_tip(ui: &mut Ui, title: &str, tip: &str) -> egui::Respo
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.spacing_mut().button_padding = vec2(0.0, 0.0);
             let add = ui.add_sized([32.0, 32.0], egui::Button::new(RichText::new("+").size(20.0)));
-            if !tip.is_empty() { crate::setup_kit::hover_tip(ui, &add, tip); }
+            if !tip.is_empty() { crate::control::hover_tip(ui, &add, tip); }
             response = Some(add);
         });
     });
@@ -204,11 +204,11 @@ pub(crate) fn nav_header_docs_tip(ui: &mut Ui, title: &str, url: &str, docs_tip:
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.spacing_mut().button_padding = vec2(0.0, 0.0);
             let add = ui.add_sized([32.0, 32.0], egui::Button::new(RichText::new("+").size(20.0)));
-            if !plus_tip.is_empty() { crate::setup_kit::hover_tip(ui, &add, plus_tip); }
+            if !plus_tip.is_empty() { crate::control::hover_tip(ui, &add, plus_tip); }
             response = Some(add);
             let docs = ui.add_sized([32.0, 32.0], egui::Button::new(RichText::new('\u{e05f}'.to_string())
                 .font(egui::FontId::new(16.0, egui::FontFamily::Name("lucide-light".into())))).frame(false));
-            crate::setup_kit::hover_tip(ui, &docs, docs_tip);
+            crate::control::hover_tip(ui, &docs, docs_tip);
             if docs.clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab(url)); }
         });
     });
@@ -286,7 +286,7 @@ fn two_columns(app: &mut FlowApp, ui: &mut Ui, body: Rect, list_w: f32, list: im
     let frame = |column: bool| if resource { card_frame() } else {
         // The original's cards: 0x15181b with a 0x2e333a edge (the column), 0x16181b with 0x23272d (the page).
         if column { card_frame().fill(egui::Color32::from_rgb(0x15, 0x18, 0x1B)).stroke(Stroke::new(1.0, egui::Color32::from_rgb(0x2E, 0x33, 0x3A))).corner_radius(10) }
-        else { card_frame().fill(crate::app_details::PANEL).stroke(Stroke::new(1.0, egui::Color32::from_rgb(0x23, 0x27, 0x2D))).corner_radius(10) }
+        else { card_frame().fill(crate::control::PANEL).stroke(Stroke::new(1.0, egui::Color32::from_rgb(0x23, 0x27, 0x2D))).corner_radius(10) }
     };
     ui.scope_builder(egui::UiBuilder::new().max_rect(left), |ui| {
         frame(true).show(ui, |ui| {
@@ -534,7 +534,7 @@ pub(crate) fn menu_item(ui: &mut Ui, icon: char, text: &str, color: egui::Color3
 fn data_type_menu(editor: &mut Editor, ui: &mut Ui, i: usize, _kebab: bool) {
     let Some(dt) = editor.project.data_types.get(i).cloned() else { return };
     if menu_item(ui, '\u{e21a}', "Edit Data Type", TEXT).clicked() {
-        let description = editor.project.settings.get(&format!("datatype.{}.description", dt.name)).cloned().unwrap_or_default();
+        let description = crate::project_setting::datatype::description(&dt.name).raw(&editor.project).cloned().unwrap_or_default();
         open_data_type_dialog(ui.ctx(), Some(i), dt.name.clone(), description);
         ui.close();
     }
@@ -597,7 +597,7 @@ fn data_type_dialogs(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Con
                         schema.selected_type = editor.project.data_types.len() - 1;
                     }
                 }
-                if !description.trim().is_empty() { editor.project.scope().settings.insert(format!("datatype.{name}.description"), description.trim().to_string()); }
+                if !description.trim().is_empty() { crate::project_setting::datatype::description(&name).set(editor.project.scope(), description.trim().to_string()); }
                 ctx.data_mut(|d| d.remove::<(Option<usize>, String, String)>(key));
             }
             Some(false) => ctx.data_mut(|d| d.remove::<(Option<usize>, String, String)>(key)),
@@ -645,7 +645,7 @@ fn data_type_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     let names = crate::values::type_names(&editor.project);
     let idx = schema.selected_type.min(editor.project.data_types.len() - 1);
     let mut remove = false;
-    let description = editor.project.settings.get(&format!("datatype.{}.description", editor.project.data_types[idx].name))
+    let description = crate::project_setting::datatype::description(&editor.project.data_types[idx].name).raw(&editor.project)
         .cloned().unwrap_or_default();
     let dt = &mut editor.project.scope().data_types[idx];
     ui.add_space(4.0);

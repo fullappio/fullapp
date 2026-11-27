@@ -507,7 +507,7 @@ mod tests {
         assert!(code.contains("allowPlaybackSpeedChanging: false, pauseOnNavigate: false, lazyLoad: true),"), "{code}");
         assert!(code.contains("strictRelatedVideos: true, pauseOnNavigate: flag),"), "{code}");
         assert!(code.contains("child: CachedNetworkImage(imageUrl: 'https://example.com/a.jpg', width: 300.0, height: 300.0, fit: BoxFit.cover)),"), "{code}");
-        assert!(crate::project_settings::detected_dependencies(&p).iter().any(|d| d.name == "cached_network_image"));
+        assert!(crate::dependencies_model::detected_dependencies(&p).iter().any(|d| d.name == "cached_network_image"));
         let widgets = crate::codegen::widgets_file(&p).text;
         assert!(widgets.contains("final bool pauseOnNavigate;") && widgets.contains("final bool lazyLoad;"), "{widgets}");
     }

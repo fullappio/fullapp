@@ -80,7 +80,7 @@ fn select_box(ui: &mut Ui, rect: Rect, id: Id, glyph: Option<char>, text: &str, 
         Some(g) => { p.text(pos2(rect.left() + 17.0, rect.center().y), Align2::CENTER_CENTER, g.to_string(), type_font(14.0), GLYPH); rect.left() + 33.0 }
         None => rect.left() + 10.0,
     };
-    p.text(pos2(tx, rect.center().y), Align2::LEFT_CENTER, text, body(BODY), if placeholder { MUTED } else { TEXT });
+    p.text(pos2(tx, rect.center().y), Align2::LEFT_CENTER, text, regular(BODY), if placeholder { MUTED } else { TEXT });
     p.text(pos2(rect.right() - 16.5, rect.center().y + 0.5), Align2::CENTER_CENTER, icon::CHEVRON_DOWN.to_string(), lucide(13.0), MUTED);
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     resp
@@ -108,7 +108,7 @@ fn list(ui: &Ui, id: Id, anchor: Rect, gap: f32, rows: &[(Option<char>, String)]
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
             if rows.is_empty() {
                 let (r, _) = ui.allocate_exact_size(vec2(inner.width(), row_h), Sense::hover());
-                ui.painter().text(pos2(r.left() + text_x - 4.0, r.center().y), Align2::LEFT_CENTER, "No matches", body(BODY), MUTED);
+                ui.painter().text(pos2(r.left() + text_x - 4.0, r.center().y), Align2::LEFT_CENTER, "No matches", regular(BODY), MUTED);
             }
             let any_hovered = ui.rect_contains_pointer(inner);
             for (i, (glyph, text)) in rows.iter().enumerate() {
@@ -117,7 +117,7 @@ fn list(ui: &Ui, id: Id, anchor: Rect, gap: f32, rows: &[(Option<char>, String)]
                 let lit = if any_hovered { ui.rect_contains_pointer(r) } else { hi.or(current) == Some(i) };
                 if lit { ui.painter().rect_filled(item.shrink2(vec2(0.0, 1.0)), 4, MENU_HIGHLIGHT); }
                 if let Some(g) = glyph { ui.painter().text(pos2(item.left() + glyph_x, item.center().y), Align2::CENTER_CENTER, g.to_string(), type_font(14.0), GLYPH); }
-                ui.painter().text(pos2(item.left() + text_x, item.center().y), Align2::LEFT_CENTER, text, body(BODY), TEXT);
+                ui.painter().text(pos2(item.left() + text_x, item.center().y), Align2::LEFT_CENTER, text, regular(BODY), TEXT);
                 if Some(i) == current {
                     ui.painter().text(pos2(item.right() - 14.5, item.center().y), Align2::CENTER_CENTER, icon::CHECK.to_string(), lucide(13.0), TEXT);
                 }
@@ -141,7 +141,7 @@ fn checkbox(ui: &mut Ui, x: f32, cy: f32, id: Id, label: &str, on: bool) -> Opti
     } else {
         p.rect_stroke(b, 3, Stroke::new(1.0, CHECK_EDGE), StrokeKind::Inside);
     }
-    let l = kit::text(ui, pos2(b.right() + 7.0, cy), Align2::LEFT_CENTER, label, body(BODY), MUTED);
+    let l = kit::text(ui, pos2(b.right() + 7.0, cy), Align2::LEFT_CENTER, label, regular(BODY), MUTED);
     let resp = ui.interact(b.union(l).expand(3.0), id, Sense::click());
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     resp.clicked().then_some(!on)
@@ -155,19 +155,15 @@ fn outlined(ui: &mut Ui, rect: Rect, id: Id, glyph: Option<char>, label: &str) -
     match glyph {
         Some(g) => {
             p.text(pos2(rect.left() + 24.0, rect.center().y), Align2::CENTER_CENTER, g.to_string(), lucide(13.0), TEXT);
-            p.text(pos2(rect.left() + 38.0, rect.center().y), Align2::LEFT_CENTER, label, body(BODY), TEXT);
+            p.text(pos2(rect.left() + 38.0, rect.center().y), Align2::LEFT_CENTER, label, regular(BODY), TEXT);
         }
-        None => { p.text(rect.center(), Align2::CENTER_CENTER, label, body(BODY), TEXT); }
+        None => { p.text(rect.center(), Align2::CENTER_CENTER, label, regular(BODY), TEXT); }
     }
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     resp
 }
 fn filled(ui: &mut Ui, rect: Rect, id: Id, label: &str, fill: Color32, hover: Color32) -> egui::Response {
-    let resp = ui.interact(rect, id, Sense::click());
-    ui.painter().rect_filled(rect, 6, if resp.hovered() { hover } else { fill });
-    ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, body(BODY), Color32::WHITE);
-    if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    resp
+    kit::button_look(ui, rect, '\0', label, id, true, regular(BODY), kit::ButtonLook::filled_with(fill, hover))
 }
 
 fn add_dialog(app: &mut FlowApp, ui: &mut Ui) {
@@ -239,7 +235,7 @@ fn body_of(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, x: f32, w: f32, close:
     kit::text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Add Library Value", kit::semibold(14.0), TEXT);
     kit::space(ui, 12.0);
     let r = kit::row(ui, 16.0);
-    kit::text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Name", body(BODY), MUTED);
+    kit::text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Name", regular(BODY), MUTED);
     kit::space(ui, 9.5);
     let r = kit::row(ui, FIELD);
     let f = Rect::from_min_size(pos2(x, r.top()), vec2(w, FIELD));
@@ -249,11 +245,11 @@ fn body_of(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, x: f32, w: f32, close:
     if e.enter { *create = true; }
     if let Some(error) = &d.error {
         let r = kit::row(ui, 22.0);
-        kit::text(ui, pos2(x + 10.0, r.top() + 16.5), Align2::LEFT_CENTER, error, body(NOTE), kit::ERROR_TEXT);
+        kit::text(ui, pos2(x + 10.0, r.top() + 16.5), Align2::LEFT_CENTER, error, regular(NOTE), kit::ERROR_TEXT);
     }
     kit::space(ui, 17.5);
     let r = kit::row(ui, 16.0);
-    kit::text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Data Type", body(BODY), MUTED);
+    kit::text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Data Type", regular(BODY), MUTED);
     kit::space(ui, 7.5);
     let r = kit::row(ui, FIELD);
     let sel = Rect::from_min_size(pos2(x, r.top()), vec2(w, FIELD));
@@ -280,9 +276,9 @@ fn body_of(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, x: f32, w: f32, close:
                 kit::space(ui, 13.0);
                 let r = kit::row(ui, 17.0);
                 let what = if kind == "Enum" { "Define an enum in the " } else { "Define a data structure in the " };
-                let a = kit::text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, what, body(BODY), MUTED);
-                let link = kit::text(ui, pos2(a.right(), r.center().y), Align2::LEFT_CENTER, "Data Types", body(BODY), LINK);
-                kit::text(ui, pos2(link.right(), r.center().y), Align2::LEFT_CENTER, " tab to use it.", body(BODY), MUTED);
+                let a = kit::text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, what, regular(BODY), MUTED);
+                let link = kit::text(ui, pos2(a.right(), r.center().y), Align2::LEFT_CENTER, "Data Types", regular(BODY), LINK);
+                kit::text(ui, pos2(link.right(), r.center().y), Align2::LEFT_CENTER, " tab to use it.", regular(BODY), MUTED);
                 let lr = ui.interact(link.expand(2.0), Id::new("library-add-data-types-link"), Sense::click());
                 if lr.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
                 if lr.clicked() { *to_data_types = true; }
@@ -321,8 +317,8 @@ fn body_of(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, x: f32, w: f32, close:
     }
     let r = kit::row(ui, 17.0);
     let track = Rect::from_min_size(pos2(x, r.center().y - 8.5), vec2(30.0, 17.0));
-    kit::switch(ui, track, d.value.nullable, true);
-    let l = kit::text(ui, pos2(x + 38.0, r.center().y), Align2::LEFT_CENTER, "Nullable", body(BODY), MUTED);
+    kit::switch_state(ui, track, d.value.nullable, true);
+    let l = kit::text(ui, pos2(x + 38.0, r.center().y), Align2::LEFT_CENTER, "Nullable", regular(BODY), MUTED);
     let sr = ui.interact(track.union(l).expand(3.0), Id::new("library-add-nullable"), Sense::click());
     if sr.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     if sr.clicked() { d.value.nullable = !d.value.nullable; }
@@ -353,7 +349,7 @@ fn param_card(ui: &mut Ui, pd: &mut ParamDraft, i: usize, x: f32, w: f32) {
         ui.painter().hline(x..=x + w, r.bottom(), Stroke::new(1.0, PARAM_EDGE));
         kit::space(ui, 14.5);
         let r = kit::row(ui, 16.0);
-        kit::text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, "Parameter Name", body(BODY), MUTED);
+        kit::text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, "Parameter Name", regular(BODY), MUTED);
         kit::space(ui, 5.0);
         let r = kit::row(ui, FIELD);
         let id = Id::new(("library-param-name", i));
@@ -362,24 +358,24 @@ fn param_card(ui: &mut Ui, pd: &mut ParamDraft, i: usize, x: f32, w: f32) {
         if e.changed { pd.param.name = e.text.clone(); pd.error = None; }
         if let Some(error) = &pd.error {
             let r = kit::row(ui, 23.0);
-            kit::text(ui, pos2(ix + 10.0, r.top() + 16.5), Align2::LEFT_CENTER, error, body(NOTE), kit::ERROR_TEXT);
+            kit::text(ui, pos2(ix + 10.0, r.top() + 16.5), Align2::LEFT_CENTER, error, regular(NOTE), kit::ERROR_TEXT);
         }
         kit::space(ui, 11.5);
         let r = kit::row(ui, 16.0);
-        kit::text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, "Description", body(BODY), MUTED);
+        kit::text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, "Description", regular(BODY), MUTED);
         kit::space(ui, 5.5);
         let r = kit::row(ui, 35.0);
         let e = field(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(iw, 35.0)), Id::new(("library-param-description", i)), &pd.param.description, "", kit::any, false);
         if e.changed { pd.param.description = e.text.clone(); }
         kit::space(ui, 12.0);
         let r = kit::row(ui, 16.0);
-        kit::text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, "Type", body(BODY), MUTED);
+        kit::text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, "Type", regular(BODY), MUTED);
         kit::space(ui, 5.0);
         let r = kit::row(ui, FIELD);
         type_field(ui, pd, i, Rect::from_min_size(pos2(ix, r.top()), vec2(iw, FIELD)));
         if pd.type_error {
             let r = kit::row(ui, 23.0);
-            kit::text(ui, pos2(ix + 10.0, r.top() + 16.5), Align2::LEFT_CENTER, "Select a type", body(NOTE), kit::ERROR_TEXT);
+            kit::text(ui, pos2(ix + 10.0, r.top() + 16.5), Align2::LEFT_CENTER, "Select a type", regular(NOTE), kit::ERROR_TEXT);
         }
         kit::space(ui, 11.5);
         let r = kit::row(ui, 16.0);
@@ -401,8 +397,8 @@ fn type_field(ui: &mut Ui, pd: &mut ParamDraft, i: usize, rect: Rect) {
     p.rect_filled(rect, 6, PANEL);
     let te = egui::TextEdit::singleline(&mut text).id(id).frame(false)
         .margin(egui::Margin { left: 12, right: 30, top: 0, bottom: 0 })
-        .vertical_align(egui::Align::Center).font(body(BODY)).text_color(TEXT)
-        .hint_text(egui::RichText::new(if pd.param.ty.is_empty() { "Select".to_string() } else { pd.param.ty.clone() }).color(if pd.param.ty.is_empty() { MUTED } else { TEXT }).font(body(BODY)))
+        .vertical_align(egui::Align::Center).font(regular(BODY)).text_color(TEXT)
+        .hint_text(egui::RichText::new(if pd.param.ty.is_empty() { "Select".to_string() } else { pd.param.ty.clone() }).color(if pd.param.ty.is_empty() { MUTED } else { TEXT }).font(regular(BODY)))
         .return_key(None);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
     let resp = child.add_sized(rect.size(), te);
@@ -461,7 +457,7 @@ fn delete_dialog(app: &mut FlowApp, ui: &mut Ui) {
         let th = title.size().y;
         p.galley(pos2(x, rect.top() + 26.5), title, TEXT);
         let ty = rect.top() + 26.5 + th + 14.0 + 8.5;
-        p.text(pos2(x, ty), Align2::LEFT_CENTER, "Projects using this library will no longer be able to set it.", body(BODY), MUTED);
+        p.text(pos2(x, ty), Align2::LEFT_CENTER, "Projects using this library will no longer be able to set it.", regular(BODY), MUTED);
         let by = rect.bottom() - 25.0 - 16.0;
         let del = Rect::from_center_size(pos2(rect.right() - PAD - 36.0, by), vec2(72.0, FIELD));
         let cancel = Rect::from_center_size(pos2(del.left() - 9.0 - 37.75, by), vec2(75.5, FIELD));

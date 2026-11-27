@@ -3,6 +3,7 @@
 
 use crate::bindings::BindingDart;
 use super::*;
+use crate::project_setting as setting;
 
 /// A slot's widget (`Page::slots`) written by the page's Gen, as an argument's value.
 fn slot_code(g: &mut Gen, node: &Node) -> String {
@@ -287,17 +288,17 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
     t.push_str(&format!("        backgroundColor: {background},\n"));
     let mut sliver_bar = None;
     if let Some(ab) = &page.app_bar {
-        let back = crate::settings::get(project, "appbar.back", "Arrow");
+        let back = setting::appbar::BACK.get(project);
         // App Bar › ICON: Default Icon and Icon Size (crate::nav_bar_settings).
-        let back_icon = if project.settings.contains_key("appbar.back_icon") { crate::icon_picker::dart(&crate::nav_bar_settings::back_icon(project)) }
+        let back_icon = if setting::appbar::BACK_ICON.is_set(project) { crate::icon_picker::dart(&crate::nav_bar_settings::back_icon(project)) }
             else { format!("Icons.{}", if back == "Chevron" {"chevron_left"} else {"arrow_back"}) };
-        let icon_size = crate::settings::get(project, "appbar.icon_size", "").trim().parse::<f32>().ok().filter(|v| v.is_finite() && *v > 0.0)
+        let icon_size = setting::appbar::ICON_SIZE.str(project).trim().parse::<f32>().ok().filter(|v| v.is_finite() && *v > 0.0)
             .map(|v| format!(", size: {}", crate::codegen::dart_f32(v))).unwrap_or_default();
         let leading = if ab.back_button && back != "Hidden" {
             format!("IconButton(icon: Icon({back_icon}{icon_size}), onPressed: () => context.safePop())")
         } else { "null".into() };
         let button_color = (ab.button_color != ColorRef::None).then(|| color(&ab.button_color));
-        let icon_color = project.settings.get("appbar.icon_color").map(|_| color(&ColorRef::Custom(crate::settings_visual::color(project,"appbar.icon_color","#FFFFFF").to_srgba_unmultiplied()))).unwrap_or_else(|| color(&ab.text_color));
+        let icon_color = setting::appbar::ICON_COLOR.raw(project).map(|_| color(&ColorRef::Custom(crate::settings_visual::color(project, &setting::appbar::ICON_COLOR, "#FFFFFF").to_srgba_unmultiplied()))).unwrap_or_else(|| color(&ab.text_color));
         let icon_color = button_color.unwrap_or(icon_color);
         // round20/code/AppBar.dart: no leading, iconTheme or toolbarHeight on a new bar.
         let has_back = ab.back_button && back != "Hidden";
@@ -309,7 +310,7 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
         } else { String::new() };
         // The bar's own Leading widget takes the default button's place.
         let has_back = has_back && leading_code.is_none();
-        let settings_toolbar = project.settings.contains_key("appbar.height").then(|| crate::settings_visual::number(project, "appbar.height", 56.0, 40.0, 120.0));
+        let settings_toolbar = setting::appbar::HEIGHT.is_set(project).then(|| crate::settings_visual::number(project, &setting::appbar::HEIGHT, 56.0, 40.0, 120.0));
         // A walkthrough step on the App Bar's title (crate::walkthroughs::app_bar_title_id): its key.
         let title_id = crate::walkthroughs::app_bar_title_id(page);
         let (title_key_open, title_key_close) = if crate::action_exports::is_walkthrough_target(project, title_id) {
@@ -321,7 +322,7 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
                 // App Bar › TEXT: the theme style chosen (Headline Medium), its family, size and colour.
                 let chosen = crate::nav_bar_settings::text_style(project);
                 let base = if chosen == "Custom" { "headlineMedium".to_string() } else { chosen.clone() };
-                let family = match crate::settings::get(project, "appbar.font_family", "").as_str() {
+                let family = match setting::appbar::FONT_FAMILY.str(project) {
                     "" | "Primary Family" => String::new(),
                     "Secondary Family" => format!(", fontFamily: {}", crate::codegen::dart_str(&project.theme.body_font)),
                     f => format!(", fontFamily: {}", crate::codegen::dart_str(f)),

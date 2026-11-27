@@ -15,6 +15,7 @@
 use super::{flag, get, orientation, status_bar_color, web_enabled};
 use crate::codegen::CodeFile;
 use crate::model::Project;
+use crate::project_setting as setting;
 
 /// The scaffold's files the export writes itself (`platform_scaffold::files` leaves them out).
 pub const EXPORTED: &[&str] = &["web/manifest.json"];
@@ -29,14 +30,14 @@ fn json(s: &str) -> String { serde_json::to_string(s).unwrap_or_else(|_| "\"\"".
 pub fn export_files(p: &Project) -> Vec<CodeFile> {
     if !crate::platform_settings::enabled(p).contains(&"web") { return vec![]; }
     let mut v = vec![];
-    if flag(p, "web.pwa", false) { v.push(CodeFile { path: MANIFEST.into(), text: manifest(p) }); }
+    if flag(p, &setting::web::PWA, false) { v.push(CodeFile { path: MANIFEST.into(), text: manifest(p) }); }
     v
 }
 
 /// The app's name the browser shows (App Details' Display Name, else the project's name).
 fn app_name(p: &Project) -> String { crate::app_details::display_name(p) }
 fn description(p: &Project) -> String {
-    let d = get(p, "web.description", "");
+    let d = get(p, &setting::web::DESCRIPTION, "");
     if d.trim().is_empty() { DEFAULT_DESCRIPTION.into() } else { d.trim().to_string() }
 }
 /// The manifest's orientation (the Web App Manifest's words: « Portrait Primary » → portrait-primary).
@@ -47,7 +48,7 @@ pub fn manifest_orientation(p: &Project) -> String { orientation(p).to_lowercase
 pub fn manifest(p: &Project) -> String {
     let name = app_name(p);
     let color = Some(status_bar_color(p)).filter(|c| super::hex_valid(c)).map(|c| super::normalize_hex(&c)).unwrap_or_else(|| "#ffffff".into());
-    let launcher = crate::settings::get(p, "assets.launcher_icon", "");
+    let launcher = setting::assets::LAUNCHER_ICON.get(p);
     let icons = if launcher.trim().is_empty() {
         "        {\n            \"src\": \"icons/Icon-192.png\",\n            \"sizes\": \"192x192\",\n            \"type\": \"image/png\"\n        },\n        {\n            \"src\": \"icons/Icon-512.png\",\n            \"sizes\": \"512x512\",\n            \"type\": \"image/png\"\n        },\n        {\n            \"src\": \"icons/Icon-maskable-192.png\",\n            \"sizes\": \"192x192\",\n            \"type\": \"image/png\",\n            \"purpose\": \"maskable\"\n        },\n        {\n            \"src\": \"icons/Icon-maskable-512.png\",\n            \"sizes\": \"512x512\",\n            \"type\": \"image/png\",\n            \"purpose\": \"maskable\"\n        }\n".to_string()
     } else {
@@ -64,10 +65,10 @@ pub fn manifest(p: &Project) -> String {
 /// for a PWA (without it the browser offers no install).
 pub fn index_html(p: &Project, page: String) -> String {
     let mut page = page;
-    if get(p, "web.description", "").trim().is_empty() {
+    if get(p, &setting::web::DESCRIPTION, "").trim().is_empty() {
         page = page.replace("content=\"A new Flutter project.\"", &format!("content=\"{DEFAULT_DESCRIPTION}\""));
     }
-    if !flag(p, "web.pwa", false) {
+    if !flag(p, &setting::web::PWA, false) {
         page = page.replace("  <link rel=\"manifest\" href=\"manifest.json\">\n", "");
     }
     page
@@ -75,7 +76,7 @@ pub fn index_html(p: &Project, page: String) -> String {
 
 /// Individual Page Titles: the page's build returns its widget in a `Title` (the browser tab shows the page's name).
 pub fn page_title(p: &Project, page: &crate::model::Page, text: String) -> String {
-    if !web_enabled(p) || !flag(p, "web.individual_titles", false) { return text; }
+    if !web_enabled(p) || !flag(p, &setting::web::INDIVIDUAL_TITLES, false) { return text; }
     let open = "  Widget build(BuildContext context) {\n    return ";
     let Some(start) = text.find(open).map(|i| i + open.len()) else { return text };
     let Some(end) = text[start..].find(";\n  }\n").map(|i| start + i) else { return text };
@@ -92,7 +93,6 @@ mod tests {
     fn file(p: &Project, path: &str) -> String {
         crate::codegen::all_files(p).into_iter().find(|f| f.path == path).map(|f| f.text).unwrap_or_else(|| panic!("no {path}"))
     }
-    fn set(p: &mut Project, k: &str, v: &str) { p.settings.insert(k.into(), v.into()); }
 
     #[test]
     fn a_blank_web_app_exports_the_originals_defaults() {
@@ -115,9 +115,10 @@ mod tests {
     #[test]
     fn web_settings_reach_the_exported_code() {
         let mut p = crate::model::project_from_template("Blank", "mytesta");
-        for (k, v) in [("platform.web", "true"), ("web.pwa", "true"), ("web.orientation", "Landscape Secondary"), ("web.status_bar_color", "#123456"), ("web.description", "Fresh \"food\""),
-            ("web.emoji", "false"), ("web.bundle_canvaskit", "true"), ("web.canvaskit_base_url", "/ck/"), ("web.wasm", "true"), ("web.url_strategy", "none"),
-            ("web.individual_titles", "true")] { set(&mut p, k, v); }
+        for (k, v) in [(setting::platform::WEB, true), (setting::web::PWA, true), (setting::web::EMOJI, false), (setting::web::BUNDLE_CANVASKIT, true),
+            (setting::web::WASM, true), (setting::web::INDIVIDUAL_TITLES, true)] { k.set(&mut p, v); }
+        for (k, v) in [(setting::web::ORIENTATION, "Landscape Secondary"), (setting::web::STATUS_BAR_COLOR, "#123456"), (setting::web::DESCRIPTION, "Fresh \"food\""),
+            (setting::web::CANVASKIT_BASE_URL, "/ck/"), (setting::web::URL_STRATEGY, "none")] { k.set(&mut p, v); }
         let manifest = file(&p, MANIFEST);
         let m: serde_json::Value = serde_json::from_str(&manifest).expect("valid JSON");
         assert_eq!((m["name"].as_str(), m["orientation"].as_str(), m["theme_color"].as_str(), m["description"].as_str()),
@@ -130,11 +131,11 @@ mod tests {
         assert!(main.contains("setUrlStrategy(null);") && !main.contains("usePathUrlStrategy"), "{main}");
         let page = file(&p, "lib/pages/home_page/home_page.dart");
         assert!(page.contains("return Title(\n      title: 'HomePage',\n      color: Theme.of(context).colorScheme.primary.withAlpha(0xFF),\n      child: "), "{page}");
-        set(&mut p, "web.url_strategy", "hash");
+        setting::web::URL_STRATEGY.set(&mut p, "hash");
         let main = file(&p, "lib/main.dart");
         assert!(!main.contains("url_strategy.dart") && !file(&p, "pubspec.yaml").contains("flutter_web_plugins"), "{main}");
         // Web off in Platforms: none of it.
-        set(&mut p, "platform.web", "false");
+        setting::platform::WEB.set(&mut p, false);
         assert!(!crate::codegen::all_files(&p).iter().any(|f| f.path.starts_with("web/")));
         assert!(!file(&p, "lib/pages/home_page/home_page.dart").contains("Title("));
     }
@@ -144,25 +145,26 @@ mod tests {
         let mut p = crate::model::project_from_template("Blank", "mytesta");
         p.pages[0].root.children.push(crate::model::Node::new(crate::model::Kind::Image).with(|n| *n.image_path_mut() = "https://a.b/c.png".into()));
         assert!(!file(&p, "lib/pages/home_page/home_page.dart").contains("webImageUrl("));
-        set(&mut p, "web.cors_proxy", "Custom Proxy URL");
-        set(&mut p, "web.cors_proxy_url", "https://cors.example/?url=");
+        setting::web::CORS_PROXY.set(&mut p, "Custom Proxy URL");
+        setting::web::CORS_PROXY_URL.set(&mut p, "https://cors.example/?url=");
         let page = file(&p, "lib/pages/home_page/home_page.dart");
         assert!(page.contains("Image.network(webImageUrl('https://a.b/c.png')"), "{page}");
         // Deploy with Firebase stays direct until its proxy is deployed (« Not deployed »).
-        set(&mut p, "web.cors_proxy", "Deploy with Firebase");
+        setting::web::CORS_PROXY.set(&mut p, "Deploy with Firebase");
         assert!(!file(&p, "lib/pages/home_page/home_page.dart").contains("webImageUrl("));
     }
 
     #[test]
     fn every_web_setting_survives_saving() {
         let mut p = crate::model::project_from_template("Blank", "mytesta");
-        let keys = ["web.subdomain", "web.seo_title", "web.title", "web.description", "assets.favicon", "web.status_bar_color", "web.social_image",
-            "web.individual_titles", "web.indexing", "web.watermark", "web.pwa", "web.orientation", "web.showcasing", "web.url_strategy", "web.cors_proxy",
-            "web.cors_proxy_url", "web.emoji", "web.bundle_canvaskit", "web.canvaskit_base_url", "web.wasm", "web.custom_headers", "web.domain", "web.include_www",
-            super::super::picker::RECENT];
-        for (i, k) in keys.iter().enumerate() { set(&mut p, k, &format!("v{i}")); }
+        let keys: [&setting::Key; 24] = [&setting::web::SUBDOMAIN, &setting::web::SEO_TITLE, &setting::web::TITLE, &setting::web::DESCRIPTION, &setting::assets::FAVICON,
+            &setting::web::STATUS_BAR_COLOR, &setting::web::SOCIAL_IMAGE, &setting::web::INDIVIDUAL_TITLES, &setting::web::INDEXING, &setting::web::WATERMARK,
+            &setting::web::PWA, &setting::web::ORIENTATION, &setting::web::SHOWCASING, &setting::web::URL_STRATEGY, &setting::web::CORS_PROXY,
+            &setting::web::CORS_PROXY_URL, &setting::web::EMOJI, &setting::web::BUNDLE_CANVASKIT, &setting::web::CANVASKIT_BASE_URL, &setting::web::WASM,
+            &setting::web::CUSTOM_HEADERS, &setting::web::DOMAIN, &setting::web::INCLUDE_WWW, &setting::editor::RECENT_COLORS];
+        for (i, k) in keys.iter().enumerate() { k.set(&mut p, format!("v{i}")); }
         let back = crate::model::project_from_json(&crate::model::project_to_json(&p)).unwrap();
-        for k in keys { assert_eq!(back.settings.get(k), p.settings.get(k), "{k}"); }
+        for k in keys { assert_eq!(k.raw(&back), k.raw(&p), "{}", k.name()); }
     }
 }
 
@@ -175,12 +177,14 @@ pub fn sample() -> Project {
     let mut second = Page::new("SecondPage");
     second.root.children.push(Node::new(Kind::Image).with(|n| *n.image_path_mut() = "https://picsum.photos/seed/web/600".into()));
     p.pages.push(second);
-    for (k, v) in [("web.subdomain", "mytesta-nucgzd"), ("web.seo_title", "Testa"), ("web.title", "Testa <web>"), ("web.description", "A \"test\" app"),
-        ("web.status_bar_color", "#123456"), ("web.individual_titles", "true"), ("web.indexing", "true"), ("web.pwa", "true"), ("web.orientation", "Landscape"),
-        ("web.url_strategy", "path"), ("web.cors_proxy", "Custom Proxy URL"), ("web.cors_proxy_url", "https://corsproxy.io/?url="),
-        ("web.emoji", "true"), ("web.bundle_canvaskit", "true"), ("web.canvaskit_base_url", "/canvaskit/"), ("web.wasm", "true"),
-        ("web.custom_headers", "<meta name=\"author\" content=\"FullApp\">"), ("web.domain", "test.example")] {
-        p.settings.insert(k.into(), v.into());
+    for (k, v) in [(setting::web::SUBDOMAIN, "mytesta-nucgzd"), (setting::web::SEO_TITLE, "Testa"), (setting::web::TITLE, "Testa <web>"), (setting::web::DESCRIPTION, "A \"test\" app"),
+        (setting::web::STATUS_BAR_COLOR, "#123456"), (setting::web::ORIENTATION, "Landscape"), (setting::web::URL_STRATEGY, "path"), (setting::web::CORS_PROXY, "Custom Proxy URL"),
+        (setting::web::CORS_PROXY_URL, "https://corsproxy.io/?url="), (setting::web::CANVASKIT_BASE_URL, "/canvaskit/"),
+        (setting::web::CUSTOM_HEADERS, "<meta name=\"author\" content=\"FullApp\">"), (setting::web::DOMAIN, "test.example")] {
+        k.set(&mut p, v);
+    }
+    for k in [setting::web::INDIVIDUAL_TITLES, setting::web::INDEXING, setting::web::PWA, setting::web::EMOJI, setting::web::BUNDLE_CANVASKIT, setting::web::WASM] {
+        k.set(&mut p, true);
     }
     p
 }

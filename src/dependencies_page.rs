@@ -7,7 +7,7 @@
 use crate::app::FlowApp;
 use crate::dependencies_dialogs as dialogs;
 use crate::dependencies_model as model;
-use crate::setup_kit::flow::*;
+use crate::control::*;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
 pub const SUBTITLE_TEXT: &str = "Projects can depend on Flutter & Dart packages or other FullApp projects.";
@@ -26,9 +26,7 @@ pub const TEAL: Color32 = Color32::from_rgb(0x40, 0x90, 0x86);
 pub const CHIP_FILL: Color32 = Color32::from_rgb(0x1D, 0x21, 0x25);
 pub const CHIP_EDGE: Color32 = Color32::from_rgb(0x23, 0x27, 0x2C);
 pub const TABLE_RULE: Color32 = Color32::from_rgb(0x1C, 0x1F, 0x23);
-pub const HOVER_BOX: Color32 = Color32::from_rgb(0x23, 0x28, 0x2E);
 pub const DANGER: Color32 = Color32::from_rgb(0xE5, 0x48, 0x4D);
-pub const DANGER_BOX: Color32 = Color32::from_rgb(0x2E, 0x1C, 0x1F);
 
 pub const LUCIDE_PLUS: char = '\u{e13d}';
 pub const LUCIDE_INFO: char = '\u{e0f9}';
@@ -62,10 +60,10 @@ pub fn set_state(ctx: &egui::Context, s: Ui_) { ctx.data_mut(|d| d.insert_temp(I
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
-    crate::setup_kit::flow::page(ui, "dependencies-scroll", |ui, card, x| content(app, ui, card, x));
+    crate::control::page(ui, "dependencies-scroll", |ui, card, x| content(app, ui, card, x));
     dialogs::show(app, &ctx);
     draw_error_toast(&ctx);
-    crate::setup_kit::flow::draw_toast(&ctx);
+    crate::control::draw_page_toast(&ctx);
 }
 
 fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
@@ -94,17 +92,17 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
 /// changed since the dependencies were last resolved.
 fn status(app: &mut FlowApp, ui: &mut Ui, right: f32, cy: f32) {
     if model::up_to_date(&app.project) {
-        let t = text(ui, pos2(right, cy), Align2::RIGHT_CENTER, "Dependencies are up to date", body(BODY), MUTED);
+        let t = text(ui, pos2(right, cy), Align2::RIGHT_CENTER, "Dependencies are up to date", regular(BODY), MUTED);
         text(ui, pos2(t.left() - 10.5, cy), Align2::CENTER_CENTER, &crate::app::LUCIDE_CIRCLE_CHECK.to_string(), lucide(12.5), TEAL);
         return;
     }
-    let galley = ui.painter().layout_no_wrap("Update Dependencies".into(), body(BODY), TEXT);
+    let galley = ui.painter().layout_no_wrap("Update Dependencies".into(), regular(BODY), TEXT);
     let rect = Rect::from_min_max(pos2(right - galley.size().x - 54.0, cy - 16.0), pos2(right, cy + 16.0));
     let id = Id::new("deps-update");
     let resp = ui.interact(rect, id, Sense::click());
     let p = ui.painter();
     p.rect(rect, 6, if resp.hovered() { MENU_HIGHLIGHT } else { Color32::TRANSPARENT }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
-    p.text(pos2(rect.left() + 23.0, cy), Align2::CENTER_CENTER, crate::app_details::LUCIDE_REFRESH_CW.to_string(), lucide(12.5), TEXT);
+    p.text(pos2(rect.left() + 23.0, cy), Align2::CENTER_CENTER, crate::control::icon::REFRESH_CW.to_string(), lucide(12.5), TEXT);
     p.galley(pos2(rect.left() + 38.0, cy - galley.size().y / 2.0), galley, TEXT);
     tip_below(ui, id, rect, TIP_UPDATE);
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
@@ -130,13 +128,13 @@ fn tabs(ui: &mut Ui, x: f32, current: usize, libraries: usize) -> Option<usize> 
     let mut clicked = None;
     for (i, name) in TABS.iter().enumerate() {
         let on = i == current;
-        let font = if on { semibold(BODY) } else { body(BODY) };
+        let font = if on { semibold(BODY) } else { regular(BODY) };
         let galley = ui.painter().layout_no_wrap(name.to_string(), font, if on { TEXT } else { MUTED });
         let mut w = galley.size().x;
         let id = Id::new(("deps-tab", i));
         let mut hit = Rect::from_min_size(pos2(tx, r.top()), vec2(w, r.height()));
         if i == 0 && libraries > 0 {
-            let c = ui.painter().layout_no_wrap(libraries.to_string(), body(NOTE), MUTED);
+            let c = ui.painter().layout_no_wrap(libraries.to_string(), regular(NOTE), MUTED);
             let cw = c.size().x;
             ui.painter().galley(pos2(tx + w + 7.5, cy - c.size().y / 2.0), c, MUTED);
             w += 7.5 + cw;
@@ -145,7 +143,7 @@ fn tabs(ui: &mut Ui, x: f32, current: usize, libraries: usize) -> Option<usize> 
         let resp = ui.interact(hit, id, Sense::click());
         let color = if on || resp.hovered() { TEXT } else { MUTED };
         ui.painter().galley_with_override_text_color(pos2(tx, cy - galley.size().y / 2.0), galley, color);
-        if on { ui.painter().rect_filled(Rect::from_min_max(pos2(tx, r.bottom() - 3.0), pos2(tx + w, r.bottom() - 1.0)), 1, FOCUS); }
+        if on { ui.painter().rect_filled(Rect::from_min_max(pos2(tx, r.bottom() - 3.0), pos2(tx + w, r.bottom() - 1.0)), 1, ACCENT); }
         if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
         if resp.clicked() && !on { clicked = Some(i); }
         tx += w + 24.0;
@@ -153,25 +151,14 @@ fn tabs(ui: &mut Ui, x: f32, current: usize, libraries: usize) -> Option<usize> 
     clicked
 }
 
-/// A button with a semibold label (Add, Cancel, View Details): filled with the accent when `primary`, else outlined;
-/// clicked.
 pub fn text_button(ui: &mut Ui, rect: Rect, label_text: &str, id: Id, primary: bool) -> bool {
-    let resp = ui.interact(rect, id, Sense::click());
-    let p = ui.painter();
-    if primary {
-        p.rect_filled(rect, 6, if resp.hovered() { ACCENT.gamma_multiply(0.9) } else { ACCENT });
-    } else {
-        p.rect(rect, 6, if resp.hovered() { MENU_HIGHLIGHT } else { Color32::TRANSPARENT }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
-    }
-    let color = if primary { Color32::WHITE } else { TEXT };
-    p.text(rect.center(), Align2::CENTER_CENTER, label_text, semibold(BODY), color);
-    if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    resp.clicked()
+    let look = if primary { ButtonLook::project_setup_filled() } else { ButtonLook::outlined() };
+    button_look(ui, rect, '\0', label_text, id, true, semibold(BODY), look).clicked()
 }
 
 /// A filled accent button « + label », `w` wide; clicked.
 fn add_button(ui: &mut Ui, x: f32, label_text: &str, id: Id) -> bool {
-    let galley = ui.painter().layout_no_wrap(label_text.to_string(), body(BODY), Color32::WHITE);
+    let galley = ui.painter().layout_no_wrap(label_text.to_string(), regular(BODY), Color32::WHITE);
     let r = row(ui, 32.0);
     let rect = Rect::from_min_size(pos2(x, r.top()), vec2(galley.size().x + 52.0, 32.0));
     let resp = ui.interact(rect, id, Sense::click());
@@ -190,8 +177,8 @@ fn table(ui: &mut Ui, x: f32, second: (f32, &str), rows: usize, h: f32) -> Vec<R
     let p = ui.painter();
     p.rect_stroke(rect, 8, Stroke::new(1.0, CARD_BORDER), StrokeKind::Inside);
     let head = r.top() + 18.0;
-    p.text(pos2(x + 16.0, head), Align2::LEFT_CENTER, "Name", body(NOTE), MUTED);
-    p.text(pos2(x + second.0, head), Align2::LEFT_CENTER, second.1, body(NOTE), MUTED);
+    p.text(pos2(x + 16.0, head), Align2::LEFT_CENTER, "Name", regular(NOTE), MUTED);
+    p.text(pos2(x + second.0, head), Align2::LEFT_CENTER, second.1, regular(NOTE), MUTED);
     let mut out = vec![];
     for i in 0..rows {
         let top = r.top() + 36.0 + i as f32 * h;
@@ -201,21 +188,15 @@ fn table(ui: &mut Ui, x: f32, second: (f32, &str), rows: usize, h: f32) -> Vec<R
     out
 }
 
-/// An icon button 28 across (lit when hovered, red for a bin), with its tooltip under it; clicked.
 pub fn row_icon(ui: &mut Ui, center: egui::Pos2, glyph: char, id: Id, tooltip: &str, danger: bool) -> bool {
-    let rect = Rect::from_center_size(center, vec2(28.0, 28.0));
-    let resp = ui.interact(rect, id, Sense::click());
-    let lit = resp.hovered();
-    if lit { ui.painter().rect_filled(rect, 6, if danger { DANGER_BOX } else { HOVER_BOX }); ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    let color = if lit && danger { DANGER } else if lit { TEXT } else { MUTED };
-    ui.painter().text(center, Align2::CENTER_CENTER, glyph.to_string(), lucide(13.5), color);
-    tip_below(ui, id, rect, tooltip);
+    let resp = icon_box(ui, center, glyph, id, IconLook::DEPENDENCIES, danger);
+    tip_below(ui, id, Rect::from_center_size(center, vec2(28.0, 28.0)), tooltip);
     resp.clicked()
 }
 
 /// A chip of a library's row: « Pages 1 » (the label muted, the count bold), 20 high; its rect and whether clicked.
 fn count_chip(ui: &mut Ui, x: f32, cy: f32, label_text: &str, count: usize, id: Id, clip: Rect) -> (Rect, bool) {
-    let l = ui.painter().layout_no_wrap(label_text.to_string(), body(NOTE), MUTED);
+    let l = ui.painter().layout_no_wrap(label_text.to_string(), regular(NOTE), MUTED);
     let c = ui.painter().layout_no_wrap(count.to_string(), semibold(NOTE), TEXT);
     let w = l.size().x + 4.5 + c.size().x + 18.0;
     let rect = Rect::from_min_size(pos2(x, cy - 10.0), vec2(w, 20.0));
@@ -306,7 +287,7 @@ fn library_row(app: &mut FlowApp, ui: &mut Ui, x: f32, i: usize, dep: &model::Li
     if cx > clip.right() { fade(ui, clip.right(), r.top() + 1.0, r.bottom() - 1.0); }
     // The version chosen and its list.
     let shown = if dep.version.is_empty() { model::CURRENT.to_string() } else { dep.version.clone() };
-    let g = ui.painter().layout_no_wrap(shown.clone(), body(BODY), TEXT);
+    let g = ui.painter().layout_no_wrap(shown.clone(), regular(BODY), TEXT);
     let vbox = Rect::from_min_size(pos2(version_x, cy - 13.0), vec2(g.size().x + 37.0, 26.0));
     let vid = Id::new(("deps-lib-version", i));
     let vresp = ui.interact(vbox, vid, Sense::click());
@@ -369,9 +350,9 @@ fn version_list(app: &mut FlowApp, ui: &mut Ui, i: usize, dep: &model::LibraryDe
         let focused = ui.memory(|mem| mem.has_focus(sid));
         field_frame(ui, search, focused, Border::Normal);
         ui.painter().text(pos2(search.left() + 15.5, search.center().y), Align2::CENTER_CENTER, LUCIDE_SEARCH.to_string(), lucide(12.0), MUTED);
-        let te = egui::TextEdit::singleline(&mut s.version_query).id(sid).frame(false).font(body(BODY)).text_color(TEXT)
+        let te = egui::TextEdit::singleline(&mut s.version_query).id(sid).frame(false).font(regular(BODY)).text_color(TEXT)
             .margin(egui::Margin { left: 30, right: 26, top: 0, bottom: 0 }).vertical_align(egui::Align::Center)
-            .hint_text(egui::RichText::new("Search versions...").color(MUTED).font(body(BODY)));
+            .hint_text(egui::RichText::new("Search versions...").color(MUTED).font(regular(BODY)));
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(search));
         child.add_sized(search.size(), te);
         if !s.version_query.is_empty() {
@@ -386,13 +367,13 @@ fn version_list(app: &mut FlowApp, ui: &mut Ui, i: usize, dep: &model::LibraryDe
             for (k, v) in items.iter().enumerate() {
                 let (r, resp) = ui.allocate_exact_size(vec2(list.width(), 32.0), Sense::click());
                 if resp.hovered() { ui.painter().rect_filled(r.shrink2(vec2(0.0, 1.0)), 4, MENU_HIGHLIGHT); }
-                let t = ui.painter().text(pos2(r.left() + 7.0, r.center().y), Align2::LEFT_CENTER, v, body(BODY), TEXT);
+                let t = ui.painter().text(pos2(r.left() + 7.0, r.center().y), Align2::LEFT_CENTER, v, regular(BODY), TEXT);
                 if v == model::CURRENT {
                     let c = ui.painter().text(pos2(t.right() + 10.5, r.center().y), Align2::CENTER_CENTER, LUCIDE_INFO.to_string(), lucide(12.0), TEXT);
                     tip_right(ui, Id::new("deps-version-current-tip"), c.expand(3.0), TIP_CURRENT);
                 }
                 if *v == dep.version || (dep.version.is_empty() && v == model::CURRENT) {
-                    ui.painter().text(pos2(r.right() - 14.0, r.center().y), Align2::CENTER_CENTER, LUCIDE_CHECK.to_string(), lucide(13.0), TEXT);
+                    ui.painter().text(pos2(r.right() - 14.0, r.center().y), Align2::CENTER_CENTER, icon::CHECK.to_string(), lucide(13.0), TEXT);
                 }
                 if resp.clicked() { picked = Some(k); }
             }
@@ -423,9 +404,9 @@ fn add_library_picker(app: &mut FlowApp, ui: &mut Ui, x: f32, s: &mut Ui_) {
     let fid = Id::new("deps-add-library-field");
     let focused = ui.memory(|m| m.has_focus(fid));
     dialogs::frame(ui, field, focused, Border::Normal, Color32::from_rgb(0x19, 0x1A, 0x1B));
-    let te = egui::TextEdit::singleline(&mut s.query).id(fid).frame(false).font(body(BODY)).text_color(TEXT)
+    let te = egui::TextEdit::singleline(&mut s.query).id(fid).frame(false).font(regular(BODY)).text_color(TEXT)
         .margin(egui::Margin { left: 9, right: 36, top: 0, bottom: 0 }).vertical_align(egui::Align::Center)
-        .hint_text(egui::RichText::new(ADD_LIBRARY_HINT).color(TEXT).font(body(BODY)));
+        .hint_text(egui::RichText::new(ADD_LIBRARY_HINT).color(TEXT).font(regular(BODY)));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(field));
     let resp = child.add_sized(field.size(), te);
     let icon = if s.query.is_empty() { crate::app::LUCIDE_CHEVRON_DOWN } else { crate::app::LUCIDE_X };
@@ -447,8 +428,8 @@ fn add_library_picker(app: &mut FlowApp, ui: &mut Ui, x: f32, s: &mut Ui_) {
                 let item = Rect::from_min_size(pos2(m.left() + 4.0, m.top() + 3.5 + k as f32 * 30.0), vec2(m.width() - 8.0, 30.0));
                 let r = ui.interact(item, Id::new(("deps-add-library-item", k)), Sense::click());
                 if r.hovered() { ui.painter().rect_filled(item, 4, MENU_HIGHLIGHT); ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-                ui.painter().text(pos2(item.left() + 12.0, item.center().y), Align2::LEFT_CENTER, name, body(BODY), TEXT);
-                ui.painter().text(pos2(item.right() - 20.0, item.center().y), Align2::RIGHT_CENTER, id, body(14.0), MUTED);
+                ui.painter().text(pos2(item.left() + 12.0, item.center().y), Align2::LEFT_CENTER, name, regular(BODY), TEXT);
+                ui.painter().text(pos2(item.right() - 20.0, item.center().y), Align2::RIGHT_CENTER, id, regular(14.0), MUTED);
                 if r.is_pointer_button_down_on() || r.clicked() { chosen = Some(*index); }
             }
         });
@@ -493,7 +474,7 @@ fn pub_dependencies(app: &mut FlowApp, ui: &mut Ui, x: f32) {
         for (i, (dep, r)) in deps.iter().zip(rows).enumerate() {
             let cy = r.center().y;
             text(ui, pos2(x + 21.0, cy), Align2::LEFT_CENTER, &dep.name, semibold(BODY), TEXT);
-            text(ui, pos2(x + PUB_VERSION_X + 3.0, cy), Align2::LEFT_CENTER, &dep.version_label(), body(BODY), MUTED);
+            text(ui, pos2(x + PUB_VERSION_X + 3.0, cy), Align2::LEFT_CENTER, &dep.version_label(), regular(BODY), MUTED);
             if row_icon(ui, pos2(r.right() - 58.0, cy), crate::app::LUCIDE_PENCIL, Id::new(("deps-pub-edit", i)), TIP_EDIT_DEPENDENCY, false) {
                 dialogs::open_pub(ui.ctx(), Some((i, dep.clone())));
             }
@@ -521,7 +502,7 @@ fn class_sources(app: &mut FlowApp, ui: &mut Ui, x: f32) {
         let id = Id::new(("deps-class", i));
         let shown = draft(ui, id, uri);
         let error = (shown != *uri).then(|| model::class_source_error(&app.project, &shown, Some(i))).flatten();
-        let e = edit(ui, Rect::from_min_size(pos2(x, r.top()), vec2(600.0, 31.5)), id, uri, "", any, if error.is_some() { Border::Error } else { Border::Normal });
+        let e = edit_draft(ui, Rect::from_min_size(pos2(x, r.top()), vec2(600.0, 31.5)), id, uri, "", any, if error.is_some() { Border::Error } else { Border::Normal });
         let left = e.left || (!e.focused && e.text != *uri);
         if left || e.enter {
             if model::class_source_error(&app.project, &e.text, Some(i)).is_none() && e.text.trim() != uri {
@@ -538,7 +519,7 @@ fn class_sources(app: &mut FlowApp, ui: &mut Ui, x: f32) {
         if row_icon(ui, pos2(x + ROW_W - 26.0, r.center().y + 3.0), crate::app::LUCIDE_TRASH, Id::new(("deps-class-remove", i)), TIP_REMOVE_CLASS, true) { remove = Some(i); }
         if let Some(err) = &error {
             let r = row(ui, 20.0);
-            text(ui, pos2(x + 10.0, r.center().y), Align2::LEFT_CENTER, err, body(NOTE), ERROR_TEXT);
+            text(ui, pos2(x + 10.0, r.center().y), Align2::LEFT_CENTER, err, regular(NOTE), ERROR_TEXT);
         }
         space(ui, 22.0);
     }
@@ -569,43 +550,20 @@ fn used_packages(app: &mut FlowApp, ui: &mut Ui, x: f32) {
             if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
             if resp.clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab(format!("https://pub.dev/packages/{name}"))); }
         }
-        text(ui, pos2(x + PUB_VERSION_X + 2.0, cy), Align2::LEFT_CENTER, version, body(BODY), if bundled { MUTED } else { TEXT });
+        text(ui, pos2(x + PUB_VERSION_X + 2.0, cy), Align2::LEFT_CENTER, version, regular(BODY), if bundled { MUTED } else { TEXT });
     }
 }
 
 // ------------------------------------------------------------------------------------------------ tooltips, toast
 
-/// The tooltip under a hovered target, centred on it (this page's tooltips all sit under their target).
 pub fn tip_below(ui: &Ui, id: Id, target: Rect, tip_text: &str) {
-    tip_at(ui, id, target, tip_text, false, target.center().y + 24.0);
+    tip_below_at(ui, id, target, tip_text, target.center().y + 24.0);
 }
-/// The tooltip under its target, its top at `top` (Flutter's: 24 under the target's centre unless said otherwise).
 pub fn tip_below_at(ui: &Ui, id: Id, target: Rect, tip_text: &str, top: f32) {
-    tip_at(ui, id, target, tip_text, false, top);
+    tip_with(ui, id, target, tip_text, TipStyle::DEPENDENCIES.at(TipPlace::Top(top)));
 }
-/// The tooltip right of its target, its top level with the target's (« current ⓘ »).
 pub fn tip_right(ui: &Ui, id: Id, target: Rect, tip_text: &str) {
-    tip_at(ui, id, target, tip_text, true, target.center().y - 36.0);
-}
-fn tip_at(ui: &Ui, id: Id, target: Rect, tip_text: &str, right: bool, top: f32) {
-    let hovered = ui.rect_contains_pointer(target) && ui.ctx().dragged_id().is_none();
-    let since_id = id.with("tip-since");
-    let now = ui.input(|i| i.time);
-    if !hovered { ui.ctx().data_mut(|d| d.remove::<f64>(since_id)); return; }
-    let since = ui.ctx().data_mut(|d| *d.get_temp_mut_or_insert_with(since_id, || now));
-    if now - since < 0.5 { ui.ctx().request_repaint(); return; }
-    let mut job = egui::text::LayoutJob::simple(tip_text.to_string(), body(TIP), TEXT, 279.0);
-    for s in &mut job.sections { s.format.line_height = Some(16.0); }
-    let galley = ui.fonts_mut(|f| f.layout_job(job));
-    let size = vec2(galley.size().x + 14.0, galley.size().y + 10.0);
-    let screen = ui.ctx().content_rect();
-    let (x, y) = if right { (target.right() + 6.0, top) } else { (target.center().x - size.x / 2.0, top) };
-    let x = x.clamp(screen.left() + 4.0, screen.right() - size.x - 11.0);
-    let rect = Rect::from_min_size(pos2(x.round(), y.round()), size);
-    let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, id.with("tip")));
-    painter.add(egui::epaint::Shadow { offset: [0, 2], blur: 8, spread: 0, color: Color32::from_black_alpha(90) }.as_shape(rect, 4));
-    painter.rect(rect, 4, PANEL, Stroke::new(1.0, TIP_BORDER), StrokeKind::Inside);
-    painter.galley(rect.min + vec2(7.0, 5.0), galley, TEXT);
+    tip_with(ui, id, target, tip_text, TipStyle::DEPENDENCIES.at(TipPlace::RightAt(target.center().y - 36.0)));
 }
 
 /// An error toast at the bottom right (the original's: a red alert, the message wrapped), 4 seconds.
@@ -619,7 +577,7 @@ fn draw_error_toast(ctx: &egui::Context) {
     if now - since > 4.0 { ctx.data_mut(|d| d.remove::<(String, f64)>(Id::new("deps-error-toast"))); return; }
     ctx.request_repaint();
     let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, Id::new("deps-error-toast-layer")));
-    let mut job = egui::text::LayoutJob::simple(message, body(BODY), TEXT, 290.0);
+    let mut job = egui::text::LayoutJob::simple(message, regular(BODY), TEXT, 290.0);
     for s in &mut job.sections { s.format.line_height = Some(19.0); }
     let galley = ctx.fonts_mut(|f| f.layout_job(job));
     let screen = ctx.content_rect();

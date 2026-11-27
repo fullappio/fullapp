@@ -427,12 +427,12 @@ mod tests {
     #[test]
     fn lent_settings_are_no_change() {
         let mut d = doc();
-        let mut home = BTreeMap::from([("ai.mode".to_string(), "full".to_string())]);
+        let mut home = BTreeMap::from([(crate::project_setting::ai::MODE.name().to_string(), "full".to_string())]);
         d.swap_settings(&mut home);
-        d.scope().settings.insert("ai.chime".into(), "true".into());
+        crate::project_setting::ai::CHIME.set(d.scope(), true);
         d.swap_settings(&mut home);
         d.settle();
-        assert!(!d.can_undo() && !d.take_changed() && home.contains_key("ai.chime") && !d.settings.contains_key("ai.chime"));
+        assert!(!d.can_undo() && !d.take_changed() && home.contains_key(crate::project_setting::ai::CHIME.name()) && !crate::project_setting::ai::CHIME.is_set(&d));
     }
 }
 

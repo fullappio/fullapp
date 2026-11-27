@@ -1,5 +1,6 @@
 //! Named widget themes and the visual style editor, following captures 355–356.
 use crate::{app::*, model::*};
+use crate::project_setting as setting;
 use egui::{vec2, RichText, Ui};
 use crate::editor::Editor;
 use crate::schema::SchemaUi;
@@ -134,7 +135,7 @@ pub fn selector(ui: &mut Ui, themes: &[WidgetTheme], node: &mut Node) {
     // widgets/flutterflow/23-text/01-ajout: the title's ink 25 under the search box, semibold; the button's edge #21252A,
     // the rule 11 under it.
     ui.add_space(12.0);
-    ui.label(RichText::new("Widget Styling").font(crate::setup_kit::semibold(13.5)).color(TEXT));
+    ui.label(RichText::new("Widget Styling").font(crate::control::semibold(13.5)).color(TEXT));
     ui.add_space(8.0);
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), egui::Sense::click());
     ui.painter().rect(rect, 8, if response.hovered() { PANEL2 } else { egui::Color32::TRANSPARENT },
@@ -154,8 +155,8 @@ pub fn selector(ui: &mut Ui, themes: &[WidgetTheme], node: &mut Node) {
     }
 }
 
-fn token(ui: &mut Ui, project: &Project, key: &str, value: &mut f32, all: Option<&mut [f32; 4]>) {
-    let rows = crate::settings::rows(project, key);
+fn token(ui: &mut Ui, project: &Project, key: &setting::Rows, value: &mut f32, all: Option<&mut [f32; 4]>) {
+    let rows = key.rows(project);
     let mut selected = None;
     ui.menu_button("Tokens", |ui| {
         for row in rows {
@@ -190,7 +191,7 @@ fn controls(ui: &mut Ui, project: &Project, style: &mut WidgetTheme) {
     if p.gradient() { crate::right::color_field(ui, "style_gradient", p.gradient_to_mut(), &project.theme, false); }
     ui.horizontal(|ui| {
         ui.label("Corner radius"); ui.add(egui::DragValue::new(p.radius_mut()).range(0.0..=200.0));
-        token(ui, project, "theme.radii", p.radius_mut(), None);
+        token(ui, project, &setting::theme::RADII, p.radius_mut(), None);
     });
     crate::right::color_field(ui, "style_border", p.border_color_mut(), &project.theme, true);
     ui.horizontal(|ui| { ui.label("Border width"); ui.add(egui::DragValue::new(p.border_width_mut()).range(0.0..=20.0)); });
@@ -198,7 +199,7 @@ fn controls(ui: &mut Ui, project: &Project, style: &mut WidgetTheme) {
     ui.label(RichText::new("Shadows").strong());
     ui.horizontal(|ui| {
         ui.label("Elevation"); ui.add(egui::DragValue::new(p.elevation_mut()).range(0.0..=24.0));
-        token(ui, project, "theme.shadows", p.elevation_mut(), None);
+        token(ui, project, &setting::theme::SHADOWS, p.elevation_mut(), None);
     });
     ui.separator();
     ui.label(RichText::new("Padding").strong());
@@ -206,7 +207,7 @@ fn controls(ui: &mut Ui, project: &Project, style: &mut WidgetTheme) {
         ui.horizontal(|ui| { ui.add_sized([65.0, 24.0], egui::Label::new(name)); ui.add(egui::DragValue::new(&mut p.padding[i]).range(0.0..=200.0)); });
     }
     let mut all = p.padding[0];
-    token(ui, project, "theme.spacing", &mut all, Some(&mut p.padding));
+    token(ui, project, &setting::theme::SPACING, &mut all, Some(&mut p.padding));
 }
 
 pub fn editor(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
@@ -355,7 +356,7 @@ fn styles_popup(ui: &mut Ui, button: &egui::Response, anchor: egui::Rect, styles
         p.rect(rect, 8, Color32::from_rgb(0x16, 0x18, 0x1B), Stroke::new(1.0, Color32::from_rgb(0x2E, 0x33, 0x3A)), StrokeKind::Inside);
         let field = Rect::from_min_size(pos2(rect.left() + 14.0, rect.top() + 9.0), vec2(rect.width() - 28.0, 32.0));
         crate::text_panel::frame(ui, field, Color32::TRANSPARENT, true);
-        ui.painter().text(pos2(field.left() + 16.0, field.center().y), Align2::CENTER_CENTER, crate::setup_kit::icon::SEARCH.to_string(), crate::setup_kit::lucide(14.0), MUTED);
+        ui.painter().text(pos2(field.left() + 16.0, field.center().y), Align2::CENTER_CENTER, crate::control::icon::SEARCH.to_string(), crate::control::lucide(14.0), MUTED);
         let edit = ui.put(Rect::from_min_max(pos2(field.left() + 31.0, field.top() + 1.0), pos2(field.right() - 8.0, field.bottom() - 1.0)),
             egui::TextEdit::singleline(&mut query).id(id.with("search")).frame(false).font(FontId::proportional(14.0)).text_color(TEXT).margin(egui::Margin::ZERO)
                 .vertical_align(egui::Align::Center).hint_text(RichText::new("Search widget styles...").size(14.0).color(MUTED)));
@@ -388,7 +389,7 @@ fn styles_popup(ui: &mut Ui, button: &egui::Response, anchor: egui::Rect, styles
             let b = Rect::from_min_size(pos2(c - 100.0, rect.top() + 305.0), vec2(200.0, 32.0));
             let br = ui.interact(b, id.with("create"), Sense::click());
             ui.painter().rect(b, 8, if br.hovered() { Color32::from_rgb(0x1E, 0x22, 0x27) } else { Color32::TRANSPARENT }, Stroke::new(1.0, Color32::from_rgb(0x2E, 0x33, 0x3A)), StrokeKind::Inside);
-            ui.painter().text(pos2(b.left() + 36.0, b.center().y), Align2::CENTER_CENTER, crate::setup_kit::icon::PLUS.to_string(), crate::setup_kit::lucide(14.0), TEXT);
+            ui.painter().text(pos2(b.left() + 36.0, b.center().y), Align2::CENTER_CENTER, crate::control::icon::PLUS.to_string(), crate::control::lucide(14.0), TEXT);
             ui.painter().text(pos2(b.left() + 49.0, b.center().y), Align2::LEFT_CENTER, "Create Widget Style", FontId::proportional(14.0), TEXT);
             if br.clicked() { create = true; }
         } else {

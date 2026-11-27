@@ -9,7 +9,7 @@ use crate::app::FlowApp;
 use crate::dependencies_model as model;
 use crate::dependencies_page::{show_error, tip_below, tip_below_at, LUCIDE_ARROW_LEFT, LUCIDE_FILES, LUCIDE_FILE_CODE, LUCIDE_INFO,
     LUCIDE_PANEL_BOTTOM, LUCIDE_SEARCH, LUCIDE_TEXT_QUOTE};
-use crate::setup_kit::flow::*;
+use crate::control::*;
 use egui::{pos2, vec2, Align2, Color32, Id, Order, Rect, Sense, Stroke, StrokeKind, Ui};
 
 pub const DETAILS_TEXT: &str = "The following are imported from the library project and are available for use in this project.";
@@ -176,7 +176,7 @@ fn field(ui: &mut Ui, rect: Rect, id: Id, value: &mut String, hint: &str, hint_c
     } else {
         egui::TextEdit::singleline(value).margin(egui::Margin { left: margin_left, right: margin_right, top: 0, bottom: 0 }).vertical_align(egui::Align::Center)
     };
-    let te = te.id(id).frame(false).font(body(BODY)).text_color(TEXT).hint_text(egui::RichText::new(hint).color(hint_color).font(body(BODY)));
+    let te = te.id(id).frame(false).font(regular(BODY)).text_color(TEXT).hint_text(egui::RichText::new(hint).color(hint_color).font(regular(BODY)));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Min)));
     child.add_sized(rect.size(), te)
 }
@@ -192,18 +192,13 @@ pub fn frame(ui: &Ui, rect: Rect, focused: bool, border: Border, fill: Color32) 
     ui.painter().rect(rect, 6, fill, Stroke::new(1.0, edge), StrokeKind::Inside);
 }
 
-/// The × of a dialog's corner; clicked.
 fn close_button(ui: &mut Ui, center: egui::Pos2, id: Id) -> bool {
-    let rect = Rect::from_center_size(center, vec2(24.0, 24.0));
-    let resp = ui.interact(rect, id, Sense::click());
-    if resp.hovered() { ui.painter().rect_filled(rect, 6, MENU_HIGHLIGHT); ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    ui.painter().text(center, Align2::CENTER_CENTER, crate::app::LUCIDE_X.to_string(), lucide(17.0), TEXT);
-    resp.clicked()
+    icon_box(ui, center, crate::app::LUCIDE_X, id, IconLook { size: 24.0, radius: 6, glyph: 17.0, color: TEXT, ..IconLook::SETTINGS }, false).clicked()
 }
 
 /// A paragraph wrapped at `width`, lines `line` apart, from `top`; its bottom.
 fn para(ui: &Ui, x: f32, top: f32, s: &str, size: f32, color: Color32, width: f32, line: f32) -> f32 {
-    paragraph(ui, pos2(x, top), s, body(size), color, width, line).bottom()
+    paragraph(ui, pos2(x, top), s, regular(size), color, width, line).bottom()
 }
 
 /// Cancel and the filled button (Add, Save) at the right, their top at `top`; (cancel, confirm).
@@ -241,11 +236,11 @@ fn details(app: &mut FlowApp, ctx: &egui::Context) {
         }
         if close_button(ui, pos2(rect.right() - 26.5, rect.top() + 26.0), Id::new("deps-details-close")) { close = true; }
         let sub = rect.top() + 24.0 + th + 19.0;
-        text(ui, pos2(x, sub), Align2::LEFT_CENTER, DETAILS_TEXT, body(SUBTITLE), MUTED);
+        text(ui, pos2(x, sub), Align2::LEFT_CENTER, DETAILS_TEXT, regular(SUBTITLE), MUTED);
         let all_open = d.open.iter().all(|o| *o);
         let collapse = sub + 33.0;
         let label = if all_open { "Collapse all" } else { "Expand all" };
-        let cr = text(ui, pos2(rect.left() + 589.0, collapse), Align2::LEFT_CENTER, label, body(BODY), TEXT);
+        let cr = text(ui, pos2(rect.left() + 589.0, collapse), Align2::LEFT_CENTER, label, regular(BODY), TEXT);
         let cresp = ui.interact(cr.expand(4.0), Id::new("deps-details-collapse"), Sense::click());
         if cresp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
         if cresp.clicked() { d.open = [!all_open; 4]; }
@@ -264,7 +259,7 @@ fn details(app: &mut FlowApp, ctx: &egui::Context) {
             text(ui, pos2(left + 18.0, hcy), Align2::CENTER_CENTER, &glyph.to_string(), lucide(12.5), MUTED);
             let tr = text(ui, pos2(left + 34.0, hcy), Align2::LEFT_CENTER, title, semibold(BODY), TEXT);
             let mut end = tr.right();
-            if let Some(n) = count { end = text(ui, pos2(end + 8.0, hcy), Align2::LEFT_CENTER, &n.to_string(), body(NOTE), MUTED).right(); }
+            if let Some(n) = count { end = text(ui, pos2(end + 8.0, hcy), Align2::LEFT_CENTER, &n.to_string(), regular(NOTE), MUTED).right(); }
             let chevron = if d.open[k] { crate::app::LUCIDE_CHEVRON_DOWN } else { crate::app::LUCIDE_CHEVRON_RIGHT };
             let cv = text(ui, pos2(end + 12.0, hcy + 0.5), Align2::CENTER_CENTER, &chevron.to_string(), lucide(12.0), MUTED);
             let fold = ui.interact(Rect::from_min_max(pos2(left, top), pos2(cv.right() + 6.0, top + 38.0)), Id::new(("deps-details-fold", k)), Sense::click());
@@ -279,7 +274,7 @@ fn details(app: &mut FlowApp, ctx: &egui::Context) {
                         let mut cy = top + 49.0;
                         for name in &names {
                             text(ui, pos2(left + 18.0, cy), Align2::CENTER_CENTER, &LUCIDE_TEXT_QUOTE.to_string(), lucide(12.5), MUTED);
-                            text(ui, pos2(left + 34.0, cy), Align2::LEFT_CENTER, name, body(BODY), MUTED);
+                            text(ui, pos2(left + 34.0, cy), Align2::LEFT_CENTER, name, regular(BODY), MUTED);
                             cy += 27.0;
                         }
                         if names.is_empty() { top + 38.0 } else { cy - 27.0 + 21.0 }
@@ -315,7 +310,7 @@ fn details(app: &mut FlowApp, ctx: &egui::Context) {
 #[allow(clippy::too_many_arguments)]
 fn library_pages(app: &mut FlowApp, ui: &mut Ui, id: &str, content: &model::LibraryContent, left: f32, right: f32, top: f32, open_nav: &mut Option<String>) -> f32 {
     let path_x = left + 290.0;
-    let l = text(ui, pos2(path_x - 1.0, top + 46.0), Align2::LEFT_CENTER, "Path", body(BODY), MUTED);
+    let l = text(ui, pos2(path_x - 1.0, top + 46.0), Align2::LEFT_CENTER, "Path", regular(BODY), MUTED);
     let vid = Id::new("deps-path-variable");
     let v = text(ui, pos2(l.right() + 13.5, top + 46.5), Align2::CENTER_CENTER, "\u{e986}", egui::FontId::new(13.0, egui::FontFamily::Name("flutterflow-icons".into())), Color32::from_rgb(0xF0, 0x9A, 0x6A));
     tip_below(ui, vid, v.expand(3.0), TIP_VARIABLE);
@@ -324,12 +319,12 @@ fn library_pages(app: &mut FlowApp, ui: &mut Ui, id: &str, content: &model::Libr
         let settings = model::page_settings(&app.project, id, &page.name);
         let cy = y + 14.0;
         text(ui, pos2(left + 22.0, cy), Align2::CENTER_CENTER, &LUCIDE_FILES.to_string(), lucide(12.5), MUTED);
-        text(ui, pos2(left + 38.0, cy), Align2::LEFT_CENTER, &page.name, body(BODY), MUTED);
+        text(ui, pos2(left + 38.0, cy), Align2::LEFT_CENTER, &page.name, regular(BODY), MUTED);
         let fid = Id::new(("deps-page-path", id, page.name.as_str()));
         let shown = draft(ui, fid, &settings.path);
         let error = model::path_error(&app.project, id, &page.name, &shown).filter(|_| shown != settings.path);
         let frect = Rect::from_min_size(pos2(path_x, y + 3.0), vec2(243.0, 31.5));
-        let e = edit(ui, frect, fid, &settings.path, "", any, if error.is_some() { Border::Error } else { Border::Normal });
+        let e = edit_draft(ui, frect, fid, &settings.path, "", any, if error.is_some() { Border::Error } else { Border::Normal });
         if e.changed && model::path_error(&app.project, id, &page.name, &e.text).is_none() {
             model::set_page_settings(app.project.scope(), id, &page.name, &model::PageSettings { path: e.text.trim().to_string(), ..settings.clone() });
         }
@@ -348,7 +343,7 @@ fn library_pages(app: &mut FlowApp, ui: &mut Ui, id: &str, content: &model::Libr
         tip_below_at(ui, nid, nav, TIP_NAV_BAR, nav.bottom() + 19.0);
         y += 34.0;
         if let Some(err) = error {
-            text(ui, pos2(path_x + 10.0, y + 7.0), Align2::LEFT_CENTER, err, body(NOTE), ERROR_TEXT);
+            text(ui, pos2(path_x + 10.0, y + 7.0), Align2::LEFT_CENTER, err, regular(NOTE), ERROR_TEXT);
             y += 18.0;
         }
         y += 8.0;
@@ -363,7 +358,7 @@ fn nav_button(ui: &mut Ui, rect: Rect, id: Id) -> bool {
     let p = ui.painter();
     p.rect(rect, 6, if resp.hovered() { MENU_HIGHLIGHT } else { Color32::TRANSPARENT }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
     p.text(pos2(rect.left() + 23.0, rect.center().y), Align2::CENTER_CENTER, LUCIDE_PANEL_BOTTOM.to_string(), lucide(12.5), TEXT);
-    p.text(pos2(rect.left() + 38.0, rect.center().y), Align2::LEFT_CENTER, "Nav bar", body(BODY), TEXT);
+    p.text(pos2(rect.left() + 38.0, rect.center().y), Align2::LEFT_CENTER, "Nav bar", regular(BODY), TEXT);
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     resp.clicked()
 }
@@ -376,7 +371,7 @@ fn snippets(ui: &mut Ui, content: &model::LibraryContent, left: f32, right: f32,
     let mut open = false;
     for (k, s) in content.snippets.iter().enumerate() {
         text(ui, pos2(left + 18.0, y), Align2::CENTER_CENTER, &LUCIDE_FILE_CODE.to_string(), lucide(12.5), MUTED);
-        text(ui, pos2(left + 34.0, y), Align2::LEFT_CENTER, &s.name, body(BODY), MUTED);
+        text(ui, pos2(left + 34.0, y), Align2::LEFT_CENTER, &s.name, regular(BODY), MUTED);
         let block_top = y + 27.0;
         let lines: Vec<&str> = s.value.lines().collect();
         let n = lines.len().max(4);
@@ -389,9 +384,9 @@ fn snippets(ui: &mut Ui, content: &model::LibraryContent, left: f32, right: f32,
         p.rect_filled(gutter, egui::CornerRadius { nw: 0, ne: 0, sw: 6, se: 0 }, CODE_BAR);
         p.rect_stroke(block, 6, Stroke::new(1.0, CODE_BAR), StrokeKind::Inside);
         let file = format!("{}:", s.file());
-        let f = p.text(pos2(block.left() + 14.0, bar.center().y), Align2::LEFT_CENTER, &file, body(BODY), LINK_TEAL);
+        let f = p.text(pos2(block.left() + 14.0, bar.center().y), Align2::LEFT_CENTER, &file, regular(BODY), LINK_TEAL);
         p.hline(f.x_range(), f.bottom() - 1.0, Stroke::new(1.0, LINK_TEAL));
-        p.text(pos2(f.right() + 4.0, bar.center().y), Align2::LEFT_CENTER, s.kind_label(), body(BODY), MUTED);
+        p.text(pos2(f.right() + 4.0, bar.center().y), Align2::LEFT_CENTER, s.kind_label(), regular(BODY), MUTED);
         // The file's name opens the library project (where its Configuration Files are edited).
         let link = ui.interact(f, Id::new(("deps-snippet-file", k)), Sense::click());
         if link.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
@@ -410,7 +405,7 @@ fn snippets(ui: &mut Ui, content: &model::LibraryContent, left: f32, right: f32,
         ui.painter().text(copy.center(), Align2::CENTER_CENTER, crate::app::LUCIDE_COPY.to_string(), lucide(13.0), TEXT);
         tip_below(ui, cid, copy, TIP_COPY);
         if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-        if resp.clicked() { ui.ctx().copy_text(s.value.clone()); crate::setup_kit::flow::show_toast(ui.ctx(), "Copied to clipboard"); }
+        if resp.clicked() { ui.ctx().copy_text(s.value.clone()); crate::control::show_page_toast(ui.ctx(), "Copied to clipboard"); }
         bottom = block.bottom() + 35.0;
         y = block.bottom() + 30.0;
     }
@@ -439,7 +434,7 @@ fn nav_bar(app: &mut FlowApp, ctx: &egui::Context) {
         if section_header(ui, pos2(right - 8.0, scy), Rect::from_min_max(pos2(x, scy - 12.0), pos2(right, scy + 12.0)), !n.closed, Id::new("deps-navbar-props")) { n.closed = !n.closed; }
         if n.closed { return scy + 56.0; }
         let show_cy = scy + 37.0;
-        text(ui, pos2(x, show_cy), Align2::LEFT_CENTER, "Show on Nav Bar", body(BODY), MUTED);
+        text(ui, pos2(x, show_cy), Align2::LEFT_CENTER, "Show on Nav Bar", regular(BODY), MUTED);
         if let Some(v) = switch_at(ui, right - 30.0, show_cy, Id::new("deps-navbar-show"), s.show) { s.show = v; }
         if !s.show { return show_cy + 56.0; }
         let mut y = show_cy + 24.0;
@@ -452,10 +447,10 @@ fn nav_bar(app: &mut FlowApp, ctx: &egui::Context) {
         } else {
             y += 18.0;
         }
-        text(ui, pos2(x, y), Align2::LEFT_CENTER, "Label", body(BODY), MUTED);
+        text(ui, pos2(x, y), Align2::LEFT_CENTER, "Label", regular(BODY), MUTED);
         let field_top = y + 13.0;
         let lid = Id::new(("deps-navbar-label", n.id.as_str(), n.page.as_str()));
-        let e = edit(ui, Rect::from_min_size(pos2(x, field_top), vec2(276.0, 32.0)), lid, &s.label, "", any, Border::Normal);
+        let e = edit_draft(ui, Rect::from_min_size(pos2(x, field_top), vec2(276.0, 32.0)), lid, &s.label, "", any, Border::Normal);
         if e.changed { s.label = e.text.clone(); }
         let icon_cy = field_top + 32.0 + 44.0;
         text(ui, pos2(x, icon_cy), Align2::LEFT_CENTER, "Nav Bar Icon", semibold(BODY), TEXT);
@@ -468,7 +463,7 @@ fn nav_bar(app: &mut FlowApp, ctx: &egui::Context) {
             y = r.bottom();
         }
         let diff_cy = y + 25.0;
-        text(ui, pos2(x, diff_cy), Align2::LEFT_CENTER, "Different Active Icon", body(BODY), MUTED);
+        text(ui, pos2(x, diff_cy), Align2::LEFT_CENTER, "Different Active Icon", regular(BODY), MUTED);
         if let Some(v) = switch_at(ui, right - 30.0, diff_cy, Id::new("deps-navbar-different"), s.different) { s.different = v; }
         if !s.different { return diff_cy + 56.0; }
         let act_cy = diff_cy + 59.0;
@@ -520,10 +515,10 @@ fn icon_field(ui: &mut Ui, rect: Rect, value: &str, id: Id) -> bool {
     let resp = ui.interact(rect, id, Sense::click());
     field_frame(ui, rect, false, Border::Normal);
     if value.is_empty() {
-        ui.painter().text(pos2(rect.left() + 11.0, rect.center().y), Align2::LEFT_CENTER, "None", body(BODY), MUTED);
+        ui.painter().text(pos2(rect.left() + 11.0, rect.center().y), Align2::LEFT_CENTER, "None", regular(BODY), MUTED);
     } else {
         ui.painter().text(pos2(rect.left() + 20.0, rect.center().y), Align2::CENTER_CENTER, crate::icon_picker::glyph(value).to_string(), crate::icon_picker::font(value, 16.0), TEXT);
-        ui.painter().text(pos2(rect.left() + 36.0, rect.center().y), Align2::LEFT_CENTER, crate::icon_picker::label(value), body(BODY), TEXT);
+        ui.painter().text(pos2(rect.left() + 36.0, rect.center().y), Align2::LEFT_CENTER, crate::icon_picker::label(value), regular(BODY), TEXT);
     }
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     resp.clicked()
@@ -560,7 +555,7 @@ fn icon_picker(ctx: &egui::Context, n: &mut NavBar, anchor: Rect, dialog_right: 
             if resp.clicked() { n.picker_tab = i; }
             let on = n.picker_tab == i;
             if on { ui.painter().rect_filled(r, 6, PANEL); }
-            ui.painter().text(r.center(), Align2::CENTER_CENTER, name, if on { semibold(BODY) } else { body(BODY) }, if on || resp.hovered() { TEXT } else { MUTED });
+            ui.painter().text(r.center(), Align2::CENTER_CENTER, name, if on { semibold(BODY) } else { regular(BODY) }, if on || resp.hovered() { TEXT } else { MUTED });
         }
         let q = n.picker_query.trim().to_lowercase().replace(' ', "_");
         let cells: Vec<String> = match n.picker_tab {
@@ -633,7 +628,7 @@ fn pub_dialog(app: &mut FlowApp, ctx: &egui::Context) {
         let here = ui.interact(Rect::from_min_max(pos2(x, pb - 19.0), pos2(x + w, pb)), Id::new("deps-pub-here"), Sense::click());
         if here.clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab(GIT_FORMAT_DOCS)); }
         let scy = pb + 23.5;
-        text(ui, pos2(x, scy), Align2::LEFT_CENTER, PUB_SWITCH, body(BODY), MUTED);
+        text(ui, pos2(x, scy), Align2::LEFT_CENTER, PUB_SWITCH, regular(BODY), MUTED);
         if let Some(v) = switch_at(ui, right - 40.0, scy, Id::new("deps-pub-custom"), d.custom) {
             d.custom = v;
             // Another field: the dialog takes its own height again.
@@ -666,7 +661,7 @@ fn pub_dialog(app: &mut FlowApp, ctx: &egui::Context) {
         }
         y = frect.bottom();
         if let Some(e) = &error {
-            let mut job = egui::text::LayoutJob::simple(e.clone(), body(NOTE), ERROR_TEXT, w - 20.0);
+            let mut job = egui::text::LayoutJob::simple(e.clone(), regular(NOTE), ERROR_TEXT, w - 20.0);
             for s in &mut job.sections { s.format.line_height = Some(16.0); }
             let g = ui.fonts_mut(|f| f.layout_job(job));
             let h = g.size().y;
@@ -675,7 +670,7 @@ fn pub_dialog(app: &mut FlowApp, ctx: &egui::Context) {
         }
         if !d.custom {
             let help = if editing.is_some() { EDIT_HELP } else { PUB_HELP };
-            text(ui, pos2(x, y + 14.0), Align2::LEFT_CENTER, help, body(11.0), MUTED);
+            text(ui, pos2(x, y + 14.0), Align2::LEFT_CENTER, help, regular(11.0), MUTED);
             y += 22.5;
             if let Some(name) = d.package.clone() {
                 // The package view: ← name (back to the suggestions; not when editing), Version, ^.
@@ -696,7 +691,7 @@ fn pub_dialog(app: &mut FlowApp, ctx: &egui::Context) {
                     model::Versions::Known(list) if !list.is_empty() => {
                         versions_known = list.clone();
                         let current = current_version(&d.text).unwrap_or_else(|| model::latest(&list).unwrap_or_default());
-                        text(ui, pos2(x, y + 18.0), Align2::LEFT_CENTER, "Version", body(BODY), MUTED);
+                        text(ui, pos2(x, y + 18.0), Align2::LEFT_CENTER, "Version", regular(BODY), MUTED);
                         let vr = Rect::from_min_size(pos2(x, y + 31.5), vec2(w, 32.0));
                         let vid = Id::new("deps-pub-version");
                         if d.version_open {
@@ -712,12 +707,12 @@ fn pub_dialog(app: &mut FlowApp, ctx: &egui::Context) {
                         } else {
                             let resp = ui.interact(vr, Id::new("deps-pub-version-box"), Sense::click());
                             field_frame(ui, vr, false, Border::Normal);
-                            ui.painter().text(pos2(vr.left() + 10.0, vr.center().y), Align2::LEFT_CENTER, &current, body(BODY), TEXT);
+                            ui.painter().text(pos2(vr.left() + 10.0, vr.center().y), Align2::LEFT_CENTER, &current, regular(BODY), TEXT);
                             ui.painter().text(pos2(vr.right() - 14.5, vr.center().y + 0.5), Align2::CENTER_CENTER, crate::app::LUCIDE_CHEVRON_DOWN.to_string(), lucide(12.5), TEXT);
                             if resp.clicked() { d.version_open = true; d.version_query.clear(); }
                         }
                         let ccy = vr.bottom() + 25.5;
-                        text(ui, pos2(x, ccy), Align2::LEFT_CENTER, CARET, body(BODY), MUTED);
+                        text(ui, pos2(x, ccy), Align2::LEFT_CENTER, CARET, regular(BODY), MUTED);
                         if let Some(v) = switch_at(ui, right - 40.0, ccy, Id::new("deps-pub-caret"), d.caret) {
                             d.caret = v;
                             d.text = format!("{name}: {}{current}", if v { "^" } else { "" });
@@ -725,17 +720,17 @@ fn pub_dialog(app: &mut FlowApp, ctx: &egui::Context) {
                         y = ccy + 11.5;
                     }
                     model::Versions::Loading => {
-                        text(ui, pos2(x, y + 18.0), Align2::LEFT_CENTER, "Loading versions\u{2026}", body(BODY), MUTED);
+                        text(ui, pos2(x, y + 18.0), Align2::LEFT_CENTER, "Loading versions\u{2026}", regular(BODY), MUTED);
                         y += 30.0;
                     }
                     _ => {
-                        text(ui, pos2(x, y + 27.0), Align2::LEFT_CENTER, &model::failed_versions(&name), body(BODY), ERROR_TEXT);
+                        text(ui, pos2(x, y + 27.0), Align2::LEFT_CENTER, &model::failed_versions(&name), regular(BODY), ERROR_TEXT);
                         y += 42.5;
                     }
                 }
             } else if !d.searched.is_empty() {
                 if d.results.is_empty() {
-                    text(ui, pos2(x, y + 26.0), Align2::LEFT_CENTER, model::NO_PACKAGES, body(BODY), MUTED);
+                    text(ui, pos2(x, y + 26.0), Align2::LEFT_CENTER, model::NO_PACKAGES, regular(BODY), MUTED);
                     y += 40.5;
                 } else {
                     // The suggestions, 45 apart, each with ↗ (its pub.dev page); the constraint typed beside its own.
@@ -745,13 +740,13 @@ fn pub_dialog(app: &mut FlowApp, ctx: &egui::Context) {
                         let resp = ui.interact(item, Id::new(("deps-pub-result", k)), Sense::click());
                         if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
                         if k + 1 < d.results.len() { ui.painter().hline(item.x_range(), item.bottom(), Stroke::new(1.0, SEPARATOR)); }
-                        let t = text(ui, pos2(item.left() + 4.0, item.center().y), Align2::LEFT_CENTER, name, body(BODY), TEXT);
+                        let t = text(ui, pos2(item.left() + 4.0, item.center().y), Align2::LEFT_CENTER, name, regular(BODY), TEXT);
                         let link = Rect::from_center_size(pos2(t.right() + 19.0, item.center().y), vec2(18.0, 18.0));
                         let lresp = ui.interact(link, Id::new(("deps-pub-result-link", k)), Sense::click());
                         ui.painter().text(link.center(), Align2::CENTER_CENTER, crate::app::LUCIDE_EXTERNAL_LINK.to_string(), lucide(12.5), TEXT);
                         if lresp.clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab(format!("https://pub.dev/packages/{name}"))); }
                         if sel_name.as_deref() == Some(name.as_str()) {
-                            text(ui, pos2(item.right() - 4.0, item.center().y), Align2::RIGHT_CENTER, sel_c.as_deref().unwrap_or(""), body(BODY), TEXT);
+                            text(ui, pos2(item.right() - 4.0, item.center().y), Align2::RIGHT_CENTER, sel_c.as_deref().unwrap_or(""), regular(BODY), TEXT);
                         }
                         if resp.clicked() && !lresp.clicked() {
                             if let model::Versions::Known(list) = model::versions(Some(ui.ctx()), name) {
@@ -795,8 +790,8 @@ fn pub_dialog(app: &mut FlowApp, ctx: &egui::Context) {
                 for v in &items {
                     let (r, resp) = ui.allocate_exact_size(vec2(m.width() - 10.0, 30.0), Sense::click());
                     if resp.hovered() { ui.painter().rect_filled(r, 4, MENU_HIGHLIGHT); }
-                    ui.painter().text(pos2(r.left() + 12.0, r.center().y), Align2::LEFT_CENTER, v, body(BODY), TEXT);
-                    if *v == current { ui.painter().text(pos2(r.right() - 19.0, r.center().y), Align2::CENTER_CENTER, LUCIDE_CHECK.to_string(), lucide(13.0), TEXT); }
+                    ui.painter().text(pos2(r.left() + 12.0, r.center().y), Align2::LEFT_CENTER, v, regular(BODY), TEXT);
+                    if *v == current { ui.painter().text(pos2(r.right() - 19.0, r.center().y), Align2::CENTER_CENTER, icon::CHECK.to_string(), lucide(13.0), TEXT); }
                     if resp.clicked() { picked = Some(v.clone()); }
                 }
             });
@@ -885,7 +880,7 @@ fn class_dialog(app: &mut FlowApp, ctx: &egui::Context) {
         if ir.clicked() { if d.text.is_empty() { d.list = !d.list; } else { d.text.clear(); d.list = true; } }
         let mut y = frect.bottom();
         if let Some(e) = &error {
-            text(ui, pos2(x + 10.0, y + 16.0), Align2::LEFT_CENTER, e, body(NOTE), ERROR_TEXT);
+            text(ui, pos2(x + 10.0, y + 16.0), Align2::LEFT_CENTER, e, regular(NOTE), ERROR_TEXT);
             y += 23.5;
         }
         if d.list { list_anchor = Some(Rect::from_min_max(pos2(frect.left(), y), pos2(frect.right(), y))); }
@@ -910,7 +905,7 @@ fn class_dialog(app: &mut FlowApp, ctx: &egui::Context) {
                     for (k, l) in items.iter().enumerate() {
                         let (r, resp) = ui.allocate_exact_size(vec2(m.width() - 8.0, 30.0), Sense::click());
                         if resp.hovered() || (k == 0 && !ui.rect_contains_pointer(m)) { ui.painter().rect_filled(r, 4, MENU_HIGHLIGHT); }
-                        ui.painter().text(pos2(r.left() + 13.0, r.center().y), Align2::LEFT_CENTER, l.as_str(), body(BODY), TEXT);
+                        ui.painter().text(pos2(r.left() + 13.0, r.center().y), Align2::LEFT_CENTER, l.as_str(), regular(BODY), TEXT);
                         if resp.clicked() { picked = Some((*l).clone()); }
                     }
                 });

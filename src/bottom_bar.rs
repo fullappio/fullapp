@@ -16,8 +16,8 @@ use egui::{pos2, vec2, Align2, Color32, FontFamily, FontId, Id, Rect, Response, 
 use crate::editor::Editor;
 use crate::schema::SchemaUi;
 
-pub const TEXT: Color32 = crate::app_details::TEXT;
-pub const MUTED: Color32 = crate::app_details::MUTED;
+pub const TEXT: Color32 = crate::control::TEXT;
+pub const MUTED: Color32 = crate::control::MUTED;
 /// Sampled on the original (09-erreur-survol, 02-menu-environnement).
 pub const PANEL: Color32 = Color32::from_rgb(0x16, 0x18, 0x1B);
 pub const EDGE: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
@@ -42,8 +42,8 @@ const X: char = '\u{e1b2}';
 const CHEVRON_RIGHT: char = '\u{e06f}';
 
 fn lucide(size: f32) -> FontId { FontId::new(size, FontFamily::Name("lucide-light".into())) }
-fn regular(size: f32) -> FontId { crate::setup_kit::regular(size) }
-fn semibold(size: f32) -> FontId { crate::setup_kit::semibold(size) }
+fn regular(size: f32) -> FontId { crate::control::regular(size) }
+fn semibold(size: f32) -> FontId { crate::control::semibold(size) }
 
 /// Which panel is open over the bar, and its tab.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -331,7 +331,7 @@ mod tests {
     #[test]
     fn the_environment_menu_lists_dev_environments_and_switches_the_active_one() {
         let mut p = crate::settings_parity::start_project("mytesta");
-        crate::settings::set_rows(&mut p, "env.manage", &[vec!["Staging".into()]]);
+        crate::project_setting::env::MANAGE.set_rows(&mut p, &[vec!["Staging".into()]]);
         p.env_values.push(crate::schema::EnvValue { name: "apiBaseUrl".into(), values: vec!["https://prod".into(), String::new(), "https://staging".into()], ..Default::default() });
         let (ctx, mut app) = editor(p, "OneSignal");
         click(&ctx, &mut app, SIZE, "Production");

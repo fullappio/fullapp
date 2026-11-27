@@ -464,7 +464,7 @@ fn series_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
             lay.y = bottom + 9.0;
         }
         // « Add Data » in orange (53-chart/03).
-        let add = ui.painter().text(pos2(lay.x + 8.0, lay.y + 5.0), egui::Align2::LEFT_TOP, "Add Data", crate::setup_kit::semibold(13.5), fine::ORANGE);
+        let add = ui.painter().text(pos2(lay.x + 8.0, lay.y + 5.0), egui::Align2::LEFT_TOP, "Add Data", crate::control::semibold(13.5), fine::ORANGE);
         if ui.interact(add.expand(3.0), Id::new(("chart-add-data", id)), Sense::click()).clicked() { ctx.props.spec.insert("series".into(), (count + 1).to_string()); }
         lay.next(6.0);
     });
@@ -595,7 +595,7 @@ fn legend_corners(p: &WidgetProps) -> [f32; 4] {
 /// ⚙ (empty while 0), 40 apart, the corners' sign between them. Locked, a value typed goes to the four.
 fn legend_radius(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx) {
     use super::fine::{self, FIELD};
-    use crate::setup_kit::{icon, lucide};
+    use crate::control::{icon, lucide};
     use egui::{pos2, vec2, Align2, Color32, Id, Rect, Stroke};
     let (x, w, id) = (lay.x, lay.w, ctx.id);
     let right = x + w;

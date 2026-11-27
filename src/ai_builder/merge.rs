@@ -19,7 +19,7 @@ use crate::localrun::LocalRun;
 pub fn merge_agent(base: Option<&crate::model::Project>, current: &crate::model::Project, incoming: &crate::model::Project) -> Result<(crate::model::Project, bool), String> {
     let Some(base) = base.filter(|base| *base != current) else { return Ok((incoming.clone(), false)) };
     let value = |p: &crate::model::Project| serde_json::to_value(p).map_err(|e| e.to_string());
-    let merged = crate::project_settings::merge_json(&value(base)?, &value(current)?, &value(incoming)?, "")
+    let merged = crate::branch::merge_json(&value(base)?, &value(current)?, &value(incoming)?, "")
         .map_err(|path| path.replace('"', ""))?;
     crate::model::project_from_full_value(merged).map(|p| (p, true))
 }

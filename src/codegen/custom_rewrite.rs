@@ -695,7 +695,7 @@ pub fn project_leftovers(project: &Project) -> Vec<(String, String, usize, Strin
     }
     let mut h = std::collections::hash_map::DefaultHasher::new();
     for f in &project.custom_code { (&f.name, &f.category, &f.source).hash(&mut h); }
-    project.settings.get("file_explorer.configuration").hash(&mut h);
+    crate::project_setting::file_explorer::CONFIGURATION.raw(project).hash(&mut h);
     for p in &project.pages { p.name.hash(&mut h); }
     for c in &project.components { c.name.hash(&mut h); }
     for c in &project.theme.colors { c.name.hash(&mut h); }

@@ -114,29 +114,29 @@ hors périmètre : 1 · intégré : 24 · non intégré (service en ligne) : 6
 | app_events | 146 | intégré | App Events → dialogs.rs, left.rs, schema.rs |  |
 | app_settings_page | 5992 | intégré | Settings → actions.rs, app.rs, audit.rs | détail ci-dessous |
 | auth_v2 | 131 | non intégré (service en ligne) | — | connexion au compte FlutterFlow (service en ligne) |
-| branch | 894 | intégré | Branches → project_settings.rs, settings.rs |  |
+| branch | 894 | intégré | Branches → branch.rs, collab_page.rs |  |
 | common | 8 | intégré | — | composants partagés |
 | community | 4 | non intégré (service en ligne) | — | communauté FlutterFlow (service en ligne) |
 | dashboard_page | 1689 | intégré | Dashboard → app.rs, audit.rs, dashboard.rs; Back to Dashboard → app.rs |  |
-| data_schema_page | 350 | intégré | Data Types → left.rs, schema.rs, settings.rs; Enums → audit.rs, left.rs, project_settings.rs |  |
+| data_schema_page | 350 | intégré | Data Types → left.rs, schema.rs, settings.rs; Enums → audit.rs, left.rs, schema.rs |  |
 | database_page | 233 | intégré | Firestore → app.rs, audit.rs, dialogs.rs |  |
 | debug | 662 | intégré | Logs → app.rs, dialogs.rs, localrun.rs |  |
-| firebase_analytics | 17 | intégré | Google Analytics → provider_pages.rs, settings.rs; Log Firebase Event → actions.rs |  |
-| firebase_crashlytics | 3 | intégré | Crashlytics → integration_pages.rs, settings.rs |  |
-| firebase_performance_monitoring | 4 | intégré | Performance Monitoring → integration_pages.rs, settings.rs |  |
+| firebase_analytics | 17 | intégré | Google Analytics → analytics_page.rs, settings.rs; Log Firebase Event → actions.rs |  |
+| firebase_crashlytics | 3 | intégré | Crashlytics → firebase_export.rs, firebase_page.rs |  |
+| firebase_performance_monitoring | 4 | intégré | Performance Monitoring → firebase_export.rs, firebase_page.rs |  |
 | firestore_content_manager | 183 | non intégré (service en ligne) | — | édition des données Firestore hébergées (service en ligne) |
 | flutter_render_page | 546 | intégré | Fit → actions.rs, audit.rs, bindings.rs; canevas → canvas.rs, layout/, text_engine/ | rendu du canevas : moteur exact (mise en page de Flutter, texte SkParagraph), seul moteur depuis le 18/11 |
 | local_screenshot | 1 | intégré | Download screenshot → canvas.rs |  |
 | marketplace_page | 25 | non intégré (service en ligne) | — | marketplace FlutterFlow (service en ligne ; la reconstruction ouvre le site dans le navigateur et garde une bibliothèque locale des projets et modèles de la personne, src/marketplace.rs) |
-| preview | 162 | intégré | Preview → actions.rs, ai_builder.rs, app.rs |  |
+| preview | 162 | intégré | Preview → actions.rs, ai_builder/, app.rs |  |
 | project_page | 2834 | intégré | Search or run a command → app.rs, audit_browser.rs, dialogs.rs | coque de l'éditeur |
 | restricted_feature_widgets | 116 | non intégré (service en ligne) | — | limites d'offre payante (service en ligne) |
-| run | 35 | intégré | Run → actions.rs, ai_builder.rs, ai_tool_groups.rs; Test Mode → dart_preview.rs, dialogs.rs, inspector.rs |  |
+| run | 35 | intégré | Run → actions.rs, ai_builder/, ai_tool_groups.rs; Test Mode → dart_preview.rs, dialogs.rs, inspector.rs |  |
 | screenshot_util | 10 | intégré | Download screenshot → canvas.rs |  |
-| search_page | 123 | intégré | Search → actions.rs, ai_builder.rs, ai_tool_groups.rs |  |
+| search_page | 123 | intégré | Search → actions.rs, ai_builder/, ai_tool_groups.rs |  |
 | share | 12 | non intégré (service en ligne) | — | partage du projet avec un compte (service en ligne) |
 | snapshot | 11 | intégré | Snapshot → versions.rs |  |
-| theme_settings_page | 1184 | intégré | Theme → actions.rs, ai_builder.rs, app.rs |  |
+| theme_settings_page | 1184 | intégré | Theme → actions.rs, ai_builder/, app.rs |  |
 | training_example_screenshot | 6 | hors périmètre | — | captures pour entraînement interne |
 | view_code | 137 | intégré | View Code → app.rs, codegen/ |  |
 | workspace_page | 5781 | intégré | Widget Tree → audit_browser.rs, canvas.rs, dialogs.rs | détail ci-dessous |
@@ -147,35 +147,35 @@ intégré : 29
 
 | Module original | Fonctions | Statut | Où dans la reconstruction | Remarque |
 |---|---|---|---|---|
-| admob | 24 | intégré | AdMob → actions.rs, provider_pages.rs, settings.rs |  |
+| admob | 24 | intégré | AdMob → actions.rs, admob_page.rs, settings.rs |  |
 | algolia | 29 | intégré | Algolia → actions.rs, audit.rs, inspector.rs |  |
 | app_values | 151 | intégré | App Values → app.rs, left.rs, schema.rs; App State → actions.rs, app.rs, audit.rs |  |
 | auth | 36 | intégré | Authentication → actions.rs, audit.rs, action_exports_files.rs |  |
-| braintree | 26 | intégré | Braintree → actions.rs, audit.rs, provider_pages.rs |  |
-| codemagic | 229 | intégré | Deploy to App Store → deployment_pages.rs, settings.rs; Deploy to Play Store → deployment_pages.rs |  |
-| collaboration | 458 | intégré | Collaboration → audit.rs, project_settings.rs, settings.rs |  |
+| braintree | 26 | intégré | Braintree → actions.rs, audit.rs, payments_page.rs |  |
+| codemagic | 229 | intégré | Deploy to App Store → mobile_deployment.rs, settings.rs; Deploy to Play Store → mobile_deployment.rs |  |
+| collaboration | 458 | intégré | Collaboration → audit.rs, collab_page.rs, settings.rs |  |
 | custom_code | 1205 | intégré | Custom Code → actions.rs, audit_browser.rs, bindings.rs |  |
-| dependencies | 387 | intégré | Project Dependencies → audit.rs, codegen/pubspec.rs, project_settings.rs, settings.rs; Custom Pub Dependencies → settings.rs, setup_pages.rs |  |
-| deployment | 39 | intégré | Deployment → audit.rs, deployment_pages.rs, integration_pages.rs |  |
-| dynamic_links | 392 | intégré | Dynamic Links → integration_pages.rs, settings.rs |  |
+| dependencies | 387 | intégré | Project Dependencies → audit.rs, codegen/pubspec.rs, dependencies_model.rs, dependencies_page.rs; Custom Pub Dependencies → dependencies_model.rs, dependencies_page.rs |  |
+| deployment | 39 | intégré | Deployment → audit.rs, mobile_deployment.rs, web_deployment.rs |  |
+| dynamic_links | 392 | intégré | Dynamic Links → dynamic_links_page.rs, settings.rs |  |
 | firebase | 539 | intégré | Firebase → actions.rs, audit.rs, bindings.rs |  |
-| gemini | 37 | intégré | Gemini → actions.rs, ai_builder.rs, audit.rs |  |
-| general | 697 | intégré | App Details → general_settings.rs, settings.rs |  |
+| gemini | 37 | intégré | Gemini → actions.rs, ai_builder/, audit.rs |  |
+| general | 697 | intégré | App Details → app_details.rs, settings.rs |  |
 | github | 58 | intégré | GitHub → actions.rs, app.rs, audit.rs |  |
-| google_maps | 10 | intégré | Google Maps → provider_pages.rs, settings.rs |  |
-| media_assets | 297 | intégré | App Assets → audit.rs, general_settings.rs, settings.rs; Media → actions.rs, app.rs, audit.rs |  |
-| mux_broadcast | 17 | intégré | Mux Livestream → provider_pages.rs, settings.rs |  |
-| one_signal | 21 | intégré | OneSignal → actions.rs, provider_pages.rs, settings.rs |  |
-| postgres | 74 | intégré | Postgres → project_settings.rs |  |
-| project_publishing | 159 | intégré | Publish as Library → audit.rs, deployment_pages.rs, settings.rs |  |
-| push_notifications | 138 | intégré | Push Notifications → audit.rs, deployment_pages.rs, settings.rs |  |
-| razorpay | 25 | intégré | Razorpay → actions.rs, audit.rs, provider_pages.rs |  |
+| google_maps | 10 | intégré | Google Maps → maps_page.rs, settings.rs |  |
+| media_assets | 297 | intégré | App Assets → app_assets.rs, audit.rs, settings.rs; Media → actions.rs, app.rs, audit.rs |  |
+| mux_broadcast | 17 | intégré | Mux Livestream → mux_page.rs, settings.rs |  |
+| one_signal | 21 | intégré | OneSignal → actions.rs, onesignal_page.rs, settings.rs |  |
+| postgres | 74 | intégré | Postgres → supabase_backend.rs |  |
+| project_publishing | 159 | intégré | Publish as Library → audit.rs, library_page.rs, settings.rs |  |
+| push_notifications | 138 | intégré | Push Notifications → audit.rs, push_page.rs, settings.rs |  |
+| razorpay | 25 | intégré | Razorpay → actions.rs, audit.rs, payments_page.rs |  |
 | revenue_cat | 33 | intégré | RevenueCat → actions.rs, audit.rs, bindings.rs |  |
 | skills | 66 | intégré | AI Skills → audit_browser.rs, settings.rs, skills.rs; Skills → audit_browser.rs, schema.rs, settings.rs |  |
 | sqlite | 150 | intégré | SQLite → actions.rs, audit.rs, inspector.rs |  |
-| stripe | 31 | intégré | Stripe → actions.rs, audit.rs, integration_pages.rs |  |
-| supabase | 269 | intégré | Supabase → audit.rs, deployment_pages.rs, inspector.rs |  |
-| web | 221 | intégré | Web Deployment → audit.rs, deployment_pages.rs, settings.rs; Web Publishing → deployment_pages.rs |  |
+| stripe | 31 | intégré | Stripe → actions.rs, audit.rs, payments_page.rs |  |
+| supabase | 269 | intégré | Supabase → audit.rs, inspector.rs, supabase_page.rs |  |
+| web | 221 | intégré | Web Deployment → audit.rs, settings.rs, web_deployment.rs; Web Publishing → web_deployment.rs |  |
 
 ## Éditeur (workspace) (18 modules)
 
@@ -183,19 +183,19 @@ intégré : 17 · non intégré (service en ligne) : 1
 
 | Module original | Fonctions | Statut | Où dans la reconstruction | Remarque |
 |---|---|---|---|---|
-| actions_editor | 407 | intégré | Action Flow Editor → actions.rs, app.rs, custom.rs; Open → actions.rs, ai_builder.rs, app.rs |  |
+| actions_editor | 407 | intégré | Action Flow Editor → actions.rs, app.rs, custom.rs; Open → actions.rs, ai_builder/, app.rs |  |
 | actions_panel | 340 | intégré | Actions → actions.rs, app.rs, audit.rs |  |
 | animations_panel | 157 | intégré | Animations → app.rs, audit.rs, inspector.rs; + Add Animation → inspector.rs |  |
 | annotations | 115 | non intégré (service en ligne) | — | commentaires sur le canevas, stockés en ligne (service en ligne) |
 | canvas_selector_widgets | 55 | intégré | Fit → actions.rs, audit.rs, bindings.rs |  |
 | canvas_settings | 101 | intégré | Device frames → page_overview.rs, screen.rs; Show device frame → canvas.rs |  |
 | insert_dialog | 221 | intégré | Add Page → left.rs, storyboard.rs; Add Component → left.rs |  |
-| new_widget_class_dialog | 37 | intégré | Create component → general_settings.rs; New page → app.rs, dialogs.rs |  |
+| new_widget_class_dialog | 37 | intégré | Create component → nav_bar_component.rs; New page → app.rs, dialogs.rs |  |
 | option_menus | 113 | intégré | Duplicate → actions.rs, dashboard.rs, inspector.rs; Delete → actions.rs, app.rs, audit_browser.rs |  |
 | overlay_widget | 135 | intégré | Drag Widgets Into → render.rs |  |
 | page_selection_panel | 511 | intégré | View All Pages → dialogs.rs, left.rs, page_overview.rs; Search pages → audit_browser.rs, left.rs, page_overview.rs |  |
 | project_tests | 1339 | intégré | Test Pilot → app.rs, dialogs.rs, left.rs; All test runs → test_pilot.rs |  |
-| project_walkthroughs | 165 | intégré | Walkthrough → actions.rs, audit.rs, general_settings.rs |  |
+| project_walkthroughs | 165 | intégré | Walkthrough → actions.rs, audit.rs, walkthroughs.rs |  |
 | state_management | 126 | intégré | Page State → actions.rs, bindings.rs, inspector.rs; Local State → inspector.rs; Component State → actions.rs, bindings.rs, inspector.rs |  |
 | storyboard_v2 | 330 | intégré | Storyboard → app.rs, audit.rs, dialogs.rs |  |
 | widget_palette_panel | 191 | intégré | Widget Palette → audit_browser.rs, dialogs.rs, left.rs; Layout Elements → model.rs |  |
@@ -208,14 +208,14 @@ intégré : 4 · non intégré (service en ligne) : 5
 
 | Module original | Fonctions | Statut | Où dans la reconstruction | Remarque |
 |---|---|---|---|---|
-| collaboration | 11 | intégré | Collaboration → audit.rs, project_settings.rs, settings.rs |  |
+| collaboration | 11 | intégré | Collaboration → audit.rs, collab_page.rs, settings.rs |  |
 | comments | 193 | non intégré (service en ligne) | — | commentaires du projet, stockés en ligne (service en ligne) |
 | component_generator | 82 | non intégré (service en ligne) | — | « Generate Component » par IA FlutterFlow (service en ligne) |
 | genie | 25 | non intégré (service en ligne) | — | génération IA FlutterFlow (service en ligne) |
 | marketplace | 144 | non intégré (service en ligne) | — | marketplace FlutterFlow (service en ligne) |
-| onboarding | 40 | intégré | Walkthrough → actions.rs, audit.rs, general_settings.rs |  |
+| onboarding | 40 | intégré | Walkthrough → actions.rs, audit.rs, walkthroughs.rs |  |
 | page_generator | 85 | non intégré (service en ligne) | — | « Generate Page » par IA FlutterFlow (service en ligne) |
-| runner | 571 | intégré | Local Run → actions.rs, ai_builder.rs, app.rs |  |
+| runner | 571 | intégré | Local Run → actions.rs, ai_builder/, app.rs |  |
 | versions | 32 | intégré | Version history → app.rs, versions.rs; Versions → app.rs, audit.rs, versions.rs |  |
 
 Limites : « intégré » veut dire que la fonction existe et est reliée dans la reconstruction, pas qu'elle se comporte à 100 % comme l'original. Les services en ligne de FlutterFlow (compte, Firebase hébergé, génération IA en ligne, publication) ne peuvent pas être reproduits hors ligne.

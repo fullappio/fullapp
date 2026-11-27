@@ -169,8 +169,8 @@ pub fn slidable_properties(ui: &mut Ui, q: &str, n: &mut Node) {
             let button = |ui: &mut Ui, x: f32, text: &str, key: &str| -> bool {
                 let r = egui::Rect::from_min_size(egui::pos2(x, top), egui::vec2(fr::HALF, 36.0));
                 let resp = ui.interact(r, egui::Id::new(("slidable-button", id, key)), egui::Sense::click());
-                ui.painter().rect_filled(r, 8, if resp.hovered() { crate::setup_kit::ACCENT_HOVER } else { ACCENT });
-                ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, text, crate::setup_kit::semibold(13.0), Color32::WHITE);
+                ui.painter().rect_filled(r, 8, if resp.hovered() { crate::control::ACCENT_HOVER } else { ACCENT });
+                ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, text, crate::control::semibold(13.0), Color32::WHITE);
                 resp.clicked()
             };
             if button(ui, f.x, if open { "Close Slidable" } else { "Open Slidable" }, "open") { ui.ctx().data_mut(|d| d.insert_temp(open_id, !open)); }

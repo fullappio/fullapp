@@ -221,7 +221,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let k = n.kind;
     let (width, height) = reserved::dims(cx, p);
     let codes = crate::localization::codes(cx.project);
-    let default = crate::settings::get(cx.project, "lang.default", "en").replace('-', "_");
+    let default = crate::project_setting::lang::DEFAULT.str(cx.project).replace('-', "_");
     let preview = crate::localization::shown_language(cx.project).replace('-', "_");
     // The language picked in the preview's menu (`RtVal.sel`, an index of `codes`), else the Display Language.
     let picked = crate::layout::forms::rt_val(cx, n).and_then(|v| v.sel).filter(|_| cx.preview()).and_then(|i| codes.get(i).cloned());
@@ -302,7 +302,7 @@ mod tests {
     #[test]
     fn the_language_picked_in_the_preview_is_shown() {
         let mut p = Project::blank("Languages");
-        crate::settings::set_rows(&mut p, "lang.list", &[vec!["en".into(), "English".into()], vec!["fr".into(), "French".into()]]);
+        crate::project_setting::lang::LIST.set_rows(&mut p, &[vec!["en".into(), "English".into()], vec!["fr".into(), "French".into()]]);
         let selector = Node::new(Kind::LanguageSelector);
         let id = selector.id;
         p.pages[0].root.children.push(selector);

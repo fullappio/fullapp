@@ -23,15 +23,8 @@ pub mod supabase_server;
 pub mod tools;
 
 use crate::model::{Project, VarType};
-use crate::settings::get;
+use crate::project_setting as setting;
 use std::collections::BTreeMap;
-
-/// The project runs on the local Firebase (the emulators).
-pub const FIREBASE: &str = "local.firebase";
-/// The project runs on the local Supabase (FullApp's server).
-pub const SUPABASE: &str = "local.supabase";
-/// Google Maps without a key, RevenueCat and push notifications are simulated in the app.
-pub const SERVICES: &str = "local.services";
 
 /// The demonstration account every local backend has (Firebase and Supabase).
 pub const DEMO_EMAIL: &str = "demo@fullapp.dev";
@@ -52,24 +45,20 @@ pub const SUPABASE_ANON_KEY: &str = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3
 /// The runtime configuration's file name, beside the web app.
 pub const CONFIG_FILE: &str = "fullapp_backend.json";
 
-fn on(p: &Project, key: &str) -> bool {
-    get(p, key, "false") == "true"
-}
-
 /// Whether the project's Firebase is the local one.
 pub fn firebase(p: &Project) -> bool {
-    on(p, FIREBASE)
+    setting::local::FIREBASE.on(p)
 }
 
 /// Whether the project's Supabase is the local one (a URL typed in Settings › Supabase › Self-hosted is the person's
 /// own project).
 pub fn supabase(p: &Project) -> bool {
-    on(p, SUPABASE) && crate::supabase_page::api_url(p) == format!("http://127.0.0.1:{SUPABASE_PORT}")
+    setting::local::SUPABASE.on(p) && crate::supabase_page::api_url(p) == format!("http://127.0.0.1:{SUPABASE_PORT}")
 }
 
 /// Whether Google Maps without a key, RevenueCat and push notifications are simulated.
 pub fn services(p: &Project) -> bool {
-    on(p, SERVICES)
+    setting::local::SERVICES.on(p)
 }
 
 /// Whether anything of the project is local.
@@ -84,8 +73,8 @@ pub fn simulates_push(p: &Project) -> bool {
 
 /// RevenueCat purchases are confirmed in a dialog: RevenueCat isn't set up with a key.
 pub fn simulates_purchases(p: &Project) -> bool {
-    let keys = ["revenuecat.apple", "revenuecat.google", "revenuecat.web_billing"].iter().any(|k| !get(p, k, "").trim().is_empty());
-    services(p) && !(on(p, "revenuecat.enabled") && keys)
+    let keys = [setting::revenuecat::APPLE, setting::revenuecat::GOOGLE, setting::revenuecat::WEB_BILLING].iter().any(|k| !k.is_blank(p));
+    services(p) && !(setting::revenuecat::ENABLED.on(p) && keys)
 }
 
 /// A Google Map shows the demonstration map on platforms without a Google Maps API key.
@@ -119,18 +108,18 @@ pub fn uses_storage(p: &Project) -> bool {
 }
 
 fn firebase_auth_on(p: &Project) -> bool {
-    on(p, "auth.enabled") && get(p, "auth.type", "Firebase Auth") == "Firebase Auth"
+    setting::auth::ENABLED.on(p) && setting::auth::TYPE.str(p) == "Firebase Auth"
 }
 
 /// Whether the project needs Firebase (its data, its sign-in, its uploads or an action that calls it).
 pub fn uses_firebase(p: &Project) -> bool {
-    uses_firestore(p) || firebase_auth_on(p) || uses_storage(p) || uses_action(p, FIREBASE_ACTIONS) || on(p, "push.enabled")
+    uses_firestore(p) || firebase_auth_on(p) || uses_storage(p) || uses_action(p, FIREBASE_ACTIONS) || setting::push::ENABLED.on(p)
 }
 
 /// Whether the project needs Supabase (its tables, its sign-in or an action that calls it).
 pub fn uses_supabase(p: &Project) -> bool {
-    on(p, "supabase.enabled")
-        || (on(p, "auth.enabled") && get(p, "auth.type", "") == "Supabase")
+    setting::supabase::ENABLED.on(p)
+        || (setting::auth::ENABLED.on(p) && setting::auth::TYPE.str(p) == "Supabase")
         || crate::inspector_export::uses_query(p, crate::inspector::QueryKind::Supabase)
         || uses_action(p, SUPABASE_ACTIONS)
         || crate::action_exports::calls(p).iter().any(|c| c.kind == "upload_save_media" && c.get("destination").contains("Supabase"))
@@ -169,11 +158,11 @@ pub fn demo_options(project_id: &str) -> BTreeMap<String, String> {
 
 /// The project's Firebase becomes the local one, its data kept under `project_id`.
 pub fn enable_firebase(p: &mut Project, project_id: &str) {
-    p.settings.insert(FIREBASE.into(), "true".into());
-    p.settings.insert("firebase.project_id".into(), project_id.into());
-    p.settings.insert("firebase.storage_bucket".into(), format!("{project_id}.appspot.com"));
+    setting::local::FIREBASE.set(p, true);
+    setting::firebase::PROJECT_ID.set(p, project_id);
+    setting::firebase::STORAGE_BUCKET.set(p, format!("{project_id}.appspot.com"));
     let all: BTreeMap<String, BTreeMap<String, String>> = crate::firebase_export::PLATFORMS.iter().map(|k| (k.to_string(), demo_options(project_id))).collect();
-    p.settings.insert("firebase.options".into(), serde_json::to_string(&all).unwrap_or_default());
+    setting::firebase::OPTIONS.store(p, &all);
 }
 
 /// The person connects their own Firebase project: the local one's settings go (its data stays in the emulators).
@@ -181,23 +170,24 @@ pub fn detach_firebase(p: &mut Project) {
     if !firebase(p) {
         return;
     }
-    p.settings.remove(FIREBASE);
-    for k in ["firebase.project_id", "firebase.storage_bucket", "firebase.options"] {
-        p.settings.remove(k);
-    }
+    setting::local::FIREBASE.clear(p);
+    setting::firebase::PROJECT_ID.clear(p);
+    setting::firebase::STORAGE_BUCKET.clear(p);
+    setting::firebase::OPTIONS.clear(p);
 }
 
 /// The project's Supabase becomes the local one: its tables inferred from what the app reads and writes.
 pub fn enable_supabase(p: &mut Project) {
-    p.settings.insert(SUPABASE.into(), "true".into());
-    p.settings.insert("supabase.enabled".into(), "true".into());
-    p.settings.insert("supabase.url".into(), format!("http://127.0.0.1:{SUPABASE_PORT}"));
-    p.settings.insert("supabase.anon_key".into(), SUPABASE_ANON_KEY.into());
+    setting::local::SUPABASE.set(p, true);
+    setting::supabase::ENABLED.set(p, true);
+    setting::supabase::URL.set(p, format!("http://127.0.0.1:{SUPABASE_PORT}"));
+    setting::supabase::ANON_KEY.set(p, SUPABASE_ANON_KEY);
     // The environment-specific copies of the author's connection go: the local one is the same everywhere.
-    p.settings.retain(|k, _| !(k.starts_with("environment.") && (k.ends_with(".supabase.url") || k.ends_with(".supabase.anon_key"))));
+    let scoped = [format!(".{}", setting::supabase::URL.name()), format!(".{}", setting::supabase::ANON_KEY.name())];
+    p.settings.retain(|k, _| !(k.starts_with(crate::project_setting::environment::PREFIX) && scoped.iter().any(|s| k.ends_with(s.as_str()))));
     let schema = supabase_schema(p);
     if schema.pointer("/definitions").and_then(|d| d.as_object()).is_some_and(|d| !d.is_empty()) {
-        let _ = crate::project_settings::apply_schema(p, &schema);
+        let _ = crate::supabase_backend::apply_schema(p, &schema);
     }
 }
 
@@ -206,12 +196,12 @@ pub fn detach_supabase(p: &mut Project) {
     if !supabase(p) {
         return;
     }
-    p.settings.remove(SUPABASE);
-    if get(p, "supabase.url", "") == format!("http://127.0.0.1:{SUPABASE_PORT}") {
-        p.settings.remove("supabase.url");
+    setting::local::SUPABASE.clear(p);
+    if setting::supabase::URL.str(p) == format!("http://127.0.0.1:{SUPABASE_PORT}") {
+        setting::supabase::URL.clear(p);
     }
-    if get(p, "supabase.anon_key", "") == SUPABASE_ANON_KEY {
-        p.settings.remove("supabase.anon_key");
+    if setting::supabase::ANON_KEY.str(p) == SUPABASE_ANON_KEY {
+        setting::supabase::ANON_KEY.clear(p);
     }
 }
 
@@ -221,15 +211,15 @@ pub fn attach(p: &mut Project, namespace: &str) {
     if uses_firebase(p) && !crate::firebase_export::connected(p) {
         enable_firebase(p, &project_id_for(namespace));
     }
-    if uses_supabase(p) && (crate::supabase_page::api_url(p).is_empty() || crate::supabase_page::api_key(p).is_empty() || !on(p, "supabase.enabled") || get(p, "supabase.url", "").contains(".supabase.co")) {
+    if uses_supabase(p) && (crate::supabase_page::api_url(p).is_empty() || crate::supabase_page::api_key(p).is_empty() || !setting::supabase::ENABLED.on(p) || setting::supabase::URL.str(p).contains(".supabase.co")) {
         enable_supabase(p);
     }
     // A template's Supabase Auth without Supabase (its author's project not kept): the local one.
-    if on(p, "auth.enabled") && get(p, "auth.type", "") == "Supabase" && !supabase(p) && !on(p, "supabase.enabled") {
+    if setting::auth::ENABLED.on(p) && setting::auth::TYPE.str(p) == "Supabase" && !supabase(p) && !setting::supabase::ENABLED.on(p) {
         enable_supabase(p);
     }
-    p.settings.insert(SERVICES.into(), "true".into());
-    p.settings.insert("local.namespace".into(), project_id_for(namespace));
+    setting::local::SERVICES.set(p, true);
+    setting::local::NAMESPACE.set(p, project_id_for(namespace));
 }
 
 /// A clone of a template: its own Firebase data, apart from the template's Test Live and from other clones.
@@ -245,19 +235,19 @@ pub fn fresh_namespace(p: &mut Project) {
     if firebase(p) {
         enable_firebase(p, &id);
     }
-    p.settings.insert("local.namespace".into(), id);
+    setting::local::NAMESPACE.set(p, id);
 }
 
 /// The local Firebase project id the app uses (its Firestore data, its Storage bucket).
 pub fn project_id(p: &Project) -> String {
-    get(p, "firebase.project_id", "demo-fullapp")
+    setting::firebase::PROJECT_ID.or(p, "demo-fullapp")
 }
 
 // ---------------------------------------------------------------- running it
 
 /// The name the project's local data is kept under (its Firestore project, its Supabase file).
 pub fn namespace(p: &Project) -> String {
-    if firebase(p) { project_id(p) } else { get(p, "local.namespace", &project_id_for(&p.name)) }
+    if firebase(p) { project_id(p) } else { setting::local::NAMESPACE.or(p, &project_id_for(&p.name)) }
 }
 
 /// The local services of a project while it runs (a Test Live, Run Mode): the Firebase emulators (a lease on the
@@ -522,7 +512,7 @@ pub fn settings_block(ui: &mut egui::Ui, p: &mut Project, for_supabase: bool) {
             }
             if !for_supabase && running && ui.button("Reset sample data").on_hover_text("Deletes this project's local data and writes the sample data again.").clicked() {
                 let message = shared::reset(p).unwrap_or_else(|e| e);
-                crate::setup_kit::show_toast(ui.ctx(), &message);
+                crate::control::show_toast(ui.ctx(), &message);
             }
             if !for_supabase && (needs_tools || !tools::Status::read().ready(uses_firestore(p))) && ui.add_enabled(!starting, egui::Button::new("Install the local backend tools")).on_hover_text("Downloads Node.js, Java 21 and the Firebase CLI into FullApp's folder (about 800 MB, no administrator rights).").clicked() {
                 shared::start(p, true);
@@ -904,9 +894,9 @@ mod tests {
         use crate::model::{Action, DataType, Variable};
         let mut p = crate::model::project_from_template("Blank", "Shop");
         p.collections.push(DataType { name: "products".into(), fields: vec![Variable::new("name", VarType::String, "")], folder: String::new() });
-        p.settings.insert("auth.enabled".into(), "true".into());
-        p.settings.insert("auth.type".into(), "Firebase Auth".into());
-        p.settings.insert("push.enabled".into(), "true".into());
+        setting::auth::ENABLED.set(&mut p, true);
+        setting::auth::TYPE.set(&mut p, "Firebase Auth");
+        setting::push::ENABLED.set(&mut p, true);
         let call = |kind: &str, params: &[(&str, &str)]| {
             let mut c = crate::actions::new_call(crate::actions::def(kind).unwrap());
             for (k, v) in params { c.params.insert(k.to_string(), v.to_string()); }

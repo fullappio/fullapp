@@ -122,7 +122,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::top_down(egui::Align::Min)));
             child.set_clip_rect(inner.intersect(ui.clip_rect()));
             egui::ScrollArea::vertical().id_salt(("markdown-scroll", id)).max_height(inner.height()).auto_shrink([false, false]).show(&mut child, |ui| {
-                ui.add(egui::TextEdit::multiline(ctx.props.text_mut()).id(edit).frame(false).font(crate::setup_kit::regular(13.0)).text_color(fine::TEXT)
+                ui.add(egui::TextEdit::multiline(ctx.props.text_mut()).id(edit).frame(false).font(crate::control::regular(13.0)).text_color(fine::TEXT)
                     .margin(egui::Margin { left: 0, right: 0, top: 0, bottom: 4 }).desired_width(f32::INFINITY));
             });
         }

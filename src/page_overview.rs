@@ -73,7 +73,7 @@ pub fn open(page_overview: &mut PageOverview, ctx: &egui::Context, components: b
 }
 
 fn font(size: f32, bold: bool) -> FontId { FontId::new(size, FontFamily::Name(if bold { "storyboard-bold" } else { "storyboard" }.into())) }
-fn lucide(size: f32) -> FontId { crate::setup_kit::lucide(size) }
+fn lucide(size: f32) -> FontId { crate::control::lucide(size) }
 
 /// A tooltip under an icon button, after the pointer rests on it.
 fn tip(ui: &egui::Ui, response: &egui::Response, text: &str) {
@@ -104,7 +104,7 @@ pub fn panel(canvas: &mut CanvasView, page_overview: &mut PageOverview, editor: 
     let galley = ui.painter().layout_no_wrap(label.to_string(), font(13.0, false), Color32::WHITE);
     let button = Rect::from_min_max(egui::pos2(card.right() - 45.0 - galley.size().x - 52.0, top + 14.0), egui::pos2(card.right() - 45.0, top + 46.0));
     let new_hit = ui.interact(button, egui::Id::new("page_overview_new"), Sense::click());
-    ui.painter().rect_filled(button, 6, if new_hit.hovered() { crate::setup_kit::ACCENT_HOVER } else { VIOLET });
+    ui.painter().rect_filled(button, 6, if new_hit.hovered() { crate::control::ACCENT_HOVER } else { VIOLET });
     ui.painter().text(egui::pos2(button.left() + 22.0, button.center().y), Align2::CENTER_CENTER, '\u{e13d}'.to_string(), lucide(14.0), Color32::WHITE);
     ui.painter().galley(egui::pos2(button.left() + 37.0, button.center().y - galley.size().y / 2.0), galley, Color32::WHITE);
     new_hit.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));

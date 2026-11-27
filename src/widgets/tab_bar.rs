@@ -477,7 +477,7 @@ fn label_style(ui: &mut Ui, salt: (&str, u64), theme: &Theme, style: &mut String
         });
     }
     if let Some(i) = remove { shadows.remove(i); }
-    if crate::settings_ui::add_animated(ui, "Add Shadow", true).clicked() { shadows.push([2.0, 2.0, 4.0]); }
+    if crate::control::add_animated(ui, "Add Shadow", true).clicked() { shadows.push([2.0, 2.0, 4.0]); }
     ui.label(RichText::new("Text Overflow Replacement").color(MUTED).size(12.5));
     let shown = overflow.map(|m| m.label()).unwrap_or("Unspecified");
     dropdown(ui, shown, |ui| {
@@ -789,7 +789,7 @@ const M3_INDICATOR_THICKNESS: f64 = 3.0;
 
 /// The project's theme uses Material 3 (Theme › Use Material 3 theme; off by default, as the original's canvas).
 fn material3(project: &crate::model::Project) -> bool {
-    crate::settings::get(project, "theme.material3", "false") == "true"
+    crate::project_setting::theme::MATERIAL3.on(project)
 }
 /// `ColorScheme.fromSeed(Color(0xff6750a4)).outlineVariant` (the exported light theme's divider under the tabs).
 const M3_OUTLINE_VARIANT: u32 = 0xFFCA_C4D0;

@@ -493,7 +493,7 @@ fn selectable_rich_text_follows_the_original() {
     project.pages[0].root.children.push(Node::new(Kind::RichText));
     let plain = widgets_page_file(&project, &project.pages[0]).text;
     assert!(!plain.contains("selectionRegistrar"));
-    project.settings.insert("app.text_selection".into(), "true".into());
+    crate::project_setting::app::TEXT_SELECTION.set(&mut project, true);
     let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains("final selectionRegistrar = SelectionContainer.maybeOf(context);") && source.contains("final richText = RichText("), "{source}");
     assert!(source.contains("selectionRegistrar: selectionRegistrar,") && source.contains("return MouseRegion(") && source.contains("child: richText,"));
@@ -511,7 +511,7 @@ fn selectable_text_follows_the_original() {
     let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains("SelectionArea(child:\n") && source.contains("'Copy me'"), "{source}");
     assert!(balanced(&source));
-    project.settings.insert("app.text_selection".into(), "true".into());
+    crate::project_setting::app::TEXT_SELECTION.set(&mut project, true);
     let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(!source.contains("SelectionArea(child:"));
     assert!(all_files(&project).iter().any(|f| f.text.contains("SelectionArea(child: HomePage())")));
