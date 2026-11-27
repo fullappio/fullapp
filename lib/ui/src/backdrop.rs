@@ -1,40 +1,20 @@
-//! The blurred window behind a modal, as FlutterFlow Studio draws it behind its Project Setup Wizard (a backdrop blur:
-//! evidence/settings-parite-20261121/flutterflow/02-project-setup/02-firebase/32-assistant-ouvert.png).
-//!
-//! egui draws shapes and has no filter over what is already painted, so the window is captured once
-//! (`ViewportCommand::Screenshot`, a frame drawn without the modal), shrunk to half its size, blurred on the
-//! CPU (three box passes, close to a Gaussian) and drawn under the modal as a texture, stretched back with linear
-//! filtering. The page behind a modal doesn't change, so one capture serves until the modal closes or the window
-//! changes size. While the capture is on its way (two frames) the modal isn't drawn; a backend that answers no
-//! screenshot gets the veil the editor used before.
 
 use egui::{Color32, ColorImage, Context, Id, Rect, TextureHandle, TextureOptions, UserData};
 
-/// The original's blur, measured on its capture: the Gaussian of 5 points that, run over the page without the wizard
-/// (01-page-haut), comes closest to the page behind it (32-assistant-ouvert: about 1 level of 255 apart on average).
 const SIGMA: f32 = 5.0;
-/// The blurred picture is computed at half the window's points (the shrinking adds its own little blur).
 const SCALE: usize = 2;
-/// Frames to wait for the capture before falling back to the veil: the window gives it back two frames after it is
-/// asked (eframe reads the next frame drawn and sends it with the input of the one after).
 const PATIENCE: u32 = 3;
 
-/// What a screenshot asked by this module carries, to tell it from the editor's own (`--screenshot`).
 #[derive(Debug)]
 pub struct Tag(pub Id);
 
 #[derive(Clone)]
 enum Backdrop {
-    /// Asked on this frame number, for a window of this size.
     Asked { frame: u64, size: [u32; 2] },
     Ready { texture: TextureHandle, size: [u32; 2] },
-    /// No screenshot came back: the veil.
     Veil,
 }
 
-/// Draws the blurred window behind the modal `id` (call it on every frame the modal is open, before drawing the
-/// modal, and `close` when it closes). False while the capture is on its way: the modal waits, not to be in it.
-/// Clicks don't reach the page behind either way.
 pub fn show(ctx: &Context, id: Id) -> bool {
     let screen = ctx.content_rect();
     let ppp = ctx.pixels_per_point();
@@ -42,13 +22,11 @@ pub fn show(ctx: &Context, id: Id) -> bool {
     let key = id.with("backdrop");
     let frame = ctx.cumulative_frame_nr();
     let mut state = ctx.data(|d| d.get_temp::<Backdrop>(key));
-    // The capture this module asked for.
     let shot = ctx.input(|i| i.raw.events.iter().find_map(|e| match e {
         egui::Event::Screenshot { image, user_data, .. } if user_data.data.as_ref().and_then(|d| d.downcast_ref::<Tag>()).is_some_and(|t| t.0 == id) => Some(image.clone()),
         _ => None,
     }));
     if let Some(image) = shot {
-        // The shrinking already blurs by a box of SCALE points (a Gaussian of SCALE/√12).
         let sigma = (SIGMA * SIGMA - (SCALE * SCALE) as f32 / 12.0).sqrt() / SCALE as f32;
         let small = blur(&shrink(&image, ppp), sigma);
         state = Some(Backdrop::Ready { texture: ctx.load_texture(format!("backdrop-{id:?}"), small, TextureOptions::LINEAR), size });
@@ -71,19 +49,17 @@ pub fn show(ctx: &Context, id: Id) -> bool {
             Backdrop::Ready { texture, .. } => {
                 ui.painter().image(texture.id(), screen, Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
             }
-            Backdrop::Veil => { ui.painter().rect_filled(screen, 0, Color32::from_rgba_unmultiplied(0x15, 0x18, 0x1A, 225)); }
+            Backdrop::Veil => { ui.painter().rect_filled(screen, 0, fullapp_theme::color(ui, fullapp_theme::Role::Veil)); }
             Backdrop::Asked { .. } => { ctx.request_repaint(); }
         }
     });
     !matches!(state, Backdrop::Asked { .. })
 }
 
-/// Forgets the capture of the modal `id` (the next opening captures the window again).
 pub fn close(ctx: &Context, id: Id) {
     ctx.data_mut(|d| d.remove::<Backdrop>(id.with("backdrop")));
 }
 
-/// The screenshot shrunk to half the window's points (each pixel the mean of the ones it covers).
 fn shrink(image: &ColorImage, ppp: f32) -> ColorImage {
     let [w, h] = image.size;
     let step = ((SCALE as f32 * ppp).round() as usize).max(1);
@@ -101,10 +77,8 @@ fn shrink(image: &ColorImage, ppp: f32) -> ColorImage {
     ColorImage { size: [sw, sh], source_size: egui::vec2(sw as f32, sh as f32), pixels }
 }
 
-/// A Gaussian blur of `sigma` pixels by three box passes each way (the edges repeat their last pixel).
 pub fn blur(image: &ColorImage, sigma: f32) -> ColorImage {
     let [w, h] = image.size;
-    // Box widths whose three passes make a Gaussian of `sigma` (Kovesi's approximation).
     let ideal = (12.0 * sigma * sigma / 3.0 + 1.0).sqrt();
     let mut lower = ideal.floor() as i32;
     if lower % 2 == 0 { lower -= 1; }
@@ -123,7 +97,6 @@ pub fn blur(image: &ColorImage, sigma: f32) -> ColorImage {
     ColorImage { size: [w, h], source_size: image.source_size, pixels }
 }
 
-/// One box pass of radius `r`, along the rows or the columns.
 fn box_pass(src: &[f32], dst: &mut [f32], w: usize, h: usize, r: usize, rows: bool) {
     let (lines, len) = if rows { (h, w) } else { (w, h) };
     let at = |line: usize, i: usize| if rows { line * w + i } else { i * w + line };
@@ -146,7 +119,6 @@ mod tests {
     fn the_blur_keeps_a_flat_colour_and_spreads_a_line() {
         let flat = ColorImage::new([20, 10], vec![Color32::from_rgb(0x16, 0x18, 0x1B); 200]);
         assert!(blur(&flat, 3.0).pixels.iter().all(|p| *p == Color32::from_rgb(0x16, 0x18, 0x1B)));
-        // A white column in black: spread over about ±2 sigma, its total light kept.
         let mut line = ColorImage::new([41, 1], vec![Color32::BLACK; 41]);
         line.pixels[20] = Color32::WHITE;
         let out = blur(&line, 3.0);

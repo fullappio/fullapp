@@ -1,5 +1,12 @@
-use super::{glyph, icon, regular, MUTED, PANEL, TEXT, TIP, TIP_BORDER};
+use super::{glyph, icon, regular, TIP};
 use egui::{pos2, vec2, Align2, Color32, Id, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui};
+use fullapp_theme::{color, Role, Surface};
+
+fn paint_tip(painter: &egui::Painter, on: &(impl Surface + ?Sized), rect: Rect, galley: std::sync::Arc<egui::Galley>, at: Pos2) {
+    painter.add(egui::epaint::Shadow { offset: [0, 2], blur: 8, spread: 0, color: color(on, Role::ShadowTip) }.as_shape(rect, 4));
+    painter.rect(rect, 4, color(on, Role::FormSurface), Stroke::new(1.0, color(on, Role::FormTipEdge)), StrokeKind::Inside);
+    painter.galley(at, galley, color(on, Role::FormText));
+}
 
 fn rested(ui: &Ui, since_id: Id, hovered: bool) -> bool {
     if !hovered { ui.ctx().data_mut(|d| d.remove::<f64>(since_id)); return false; }
@@ -48,13 +55,11 @@ fn paint_tip_job(ui: &Ui, id: Id, target: Rect, job: egui::text::LayoutJob, styl
     };
     let rect = Rect::from_min_size(pos2(x.round(), y.round()), size);
     let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, id.with("tip")));
-    painter.add(egui::epaint::Shadow { offset: [0, 2], blur: 8, spread: 0, color: Color32::from_black_alpha(90) }.as_shape(rect, 4));
-    painter.rect(rect, 4, PANEL, Stroke::new(1.0, TIP_BORDER), StrokeKind::Inside);
-    painter.galley(rect.min + vec2(style.pad_x, 5.0), galley, TEXT);
+    paint_tip(&painter, ui, rect, galley, rect.min + vec2(style.pad_x, 5.0));
 }
 
-fn tip_text_job(tip_text: &str, wrap: f32) -> egui::text::LayoutJob {
-    let mut job = egui::text::LayoutJob::simple(tip_text.to_string(), regular(TIP), TEXT, wrap);
+fn tip_text_job(tip_text: &str, wrap: f32, ink: Color32) -> egui::text::LayoutJob {
+    let mut job = egui::text::LayoutJob::simple(tip_text.to_string(), regular(TIP), ink, wrap);
     for s in &mut job.sections { s.format.line_height = Some(16.0); }
     job
 }
@@ -68,7 +73,8 @@ pub fn tip_job(ui: &Ui, id: Id, target: Rect, style: TipStyle, job: impl FnOnce(
 }
 
 pub fn tip_with(ui: &Ui, id: Id, target: Rect, tip_text: &str, style: TipStyle) {
-    tip_job(ui, id, target, style, || tip_text_job(tip_text, style.wrap));
+    let ink = color(ui, Role::FormText);
+    tip_job(ui, id, target, style, || tip_text_job(tip_text, style.wrap, ink));
 }
 
 pub fn tip(ui: &Ui, id: Id, target: Rect, tip_text: &str) {
@@ -81,15 +87,16 @@ pub fn tip_below(ui: &Ui, id: Id, target: Rect, tip_text: &str) {
 
 pub fn tip_below_wrap(ui: &Ui, id: Id, target: Rect, tip_text: &str, wrap: f32) {
     let style = TipStyle::BELOW.wrap(wrap);
-    if rested(ui, id.with("tip-since"), hovering(ui, target) && !tip_text.is_empty()) { paint_tip_job(ui, id, target, tip_text_job(tip_text, wrap), style); }
+    if rested(ui, id.with("tip-since"), hovering(ui, target) && !tip_text.is_empty()) { paint_tip_job(ui, id, target, tip_text_job(tip_text, wrap, color(ui, Role::FormText)), style); }
 }
 
 pub fn tooltip_under(ui: &Ui, anchor: Rect, id: impl std::hash::Hash, tip: &str) {
-    tooltip_at(ui.ctx(), pos2(anchor.center().x, anchor.bottom() + 6.0), Align2::CENTER_TOP, id, tip)
+    tooltip_rich(ui.ctx(), pos2(anchor.center().x, anchor.bottom() + 6.0), Align2::CENTER_TOP, id, &[(tip, color(ui, Role::FormText))], 365.0)
 }
 
 pub fn tooltip_at(ctx: &egui::Context, at: Pos2, align: Align2, id: impl std::hash::Hash, tip: &str) {
-    tooltip_rich(ctx, at, align, id, &[(tip, TEXT)], 365.0)
+    let ink = color(ctx, Role::FormText);
+    tooltip_rich(ctx, at, align, id, &[(tip, ink)], 365.0)
 }
 
 pub fn tooltip_rich(ctx: &egui::Context, at: Pos2, align: Align2, id: impl std::hash::Hash, parts: &[(&str, Color32)], wrap: f32) {
@@ -103,10 +110,7 @@ pub fn tooltip_rich(ctx: &egui::Context, at: Pos2, align: Align2, id: impl std::
     let screen = ctx.content_rect();
     let rect = rect.translate(vec2((screen.right() - 6.0 - rect.right()).min(0.0) + (screen.left() + 6.0 - rect.left()).max(0.0), 0.0));
     egui::Area::new(Id::new(("setup-tip", id))).order(egui::Order::Tooltip).fixed_pos(rect.min).interactable(false).show(ctx, |ui| {
-        let painter = ui.painter();
-        painter.add(egui::epaint::Shadow { offset: [0, 2], blur: 8, spread: 0, color: Color32::from_black_alpha(90) }.as_shape(rect, 4));
-        painter.rect(rect, 4, PANEL, Stroke::new(1.0, TIP_BORDER), StrokeKind::Inside);
-        painter.galley(rect.min + vec2(7.0, 5.0), galley, TEXT);
+        paint_tip(ui.painter(), &*ui, rect, galley, rect.min + vec2(7.0, 5.0));
         ui.allocate_rect(rect, Sense::hover());
     });
 }
@@ -128,7 +132,7 @@ pub fn hover_tip_rich(ui: &Ui, response: &Response, parts: &[(&str, Color32)], w
 pub fn info(ui: &mut Ui, center: Pos2, id: impl std::hash::Hash, tip: &str) -> Response {
     let rect = Rect::from_center_size(center, vec2(16.0, 16.0));
     let response = ui.interact(rect, ui.id().with(("info", id)), Sense::hover());
-    glyph(ui, center, icon::INFO, 13.0, MUTED);
+    glyph(ui, center, icon::INFO, 13.0, color(ui, Role::FormTextMuted));
     hover_tip(ui, &response, tip);
     response
 }
@@ -139,7 +143,7 @@ pub fn pointer_tip_at(ui: &Ui, response: &Response, s: &str, left: bool) {
     if s.is_empty() || !response.hovered() { return; }
     let still = ui.input(|i| i.pointer.time_since_last_movement());
     if still < 0.35 { ui.ctx().request_repaint_after(std::time::Duration::from_millis(60)); return; }
-    let mut job = egui::text::LayoutJob::simple(s.to_string(), regular(TIP), TEXT, 330.0);
+    let mut job = egui::text::LayoutJob::simple(s.to_string(), regular(TIP), color(ui, Role::FormText), 330.0);
     for sec in &mut job.sections { sec.format.line_height = Some(16.0); }
     let galley = ui.fonts_mut(|f| f.layout_job(job));
     let size = vec2(galley.size().x + 14.0, galley.size().y + 10.0);
@@ -150,7 +154,5 @@ pub fn pointer_tip_at(ui: &Ui, response: &Response, s: &str, left: bool) {
     if y + size.y > screen.bottom() - 4.0 { y = response.rect.top() - 7.0 - size.y; }
     let rect = Rect::from_min_size(pos2(x.round(), y.round()), size);
     let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, response.id.with("ff_tip")));
-    painter.add(egui::epaint::Shadow { offset: [0, 2], blur: 8, spread: 0, color: Color32::from_black_alpha(90) }.as_shape(rect, 4));
-    painter.rect(rect, 4, PANEL, Stroke::new(1.0, TIP_BORDER), StrokeKind::Inside);
-    painter.galley(rect.min + vec2(7.0, 5.0), galley, TEXT);
+    paint_tip(&painter, ui, rect, galley, rect.min + vec2(7.0, 5.0));
 }

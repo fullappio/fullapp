@@ -65,6 +65,7 @@ fn saturated(c: Color32) -> bool {
 /// several colours (a name and its chevron) are laid out again with their sections recoloured.
 pub fn apply(ctx: &egui::Context, keep: Option<Rect>) {
     let layers: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
+    let exempt = fullapp_ui::theme::exempt(ctx);
     let mut relayout: Vec<(egui::LayerId, usize, egui::text::LayoutJob)> = Vec::new();
     ctx.graphics_mut(|graphics| {
         for layer in layers {
@@ -73,6 +74,7 @@ pub fn apply(ctx: &egui::Context, keep: Option<Rect>) {
             // Coloured fills painted so far in this layer, to keep white text on them white.
             let mut coloured: Vec<Rect> = Vec::new();
             for i in 0..count {
+                if exempt.covers(layer, i) { continue; }
                 list.mutate_shape(egui::layers::ShapeIdx(i), |clipped: &mut ClippedShape| {
                     if let Some(keep) = keep {
                         let bounds = clipped.shape.visual_bounding_rect();
@@ -124,10 +126,11 @@ pub fn apply(ctx: &egui::Context, keep: Option<Rect>) {
 
 /// The same recolouring for shapes already taken out of a context (the headless state renderer):
 /// the app's own screen (`keep`) is left as drawn, white text on a coloured fill stays white.
-pub fn apply_to_shapes(shapes: &mut [egui::epaint::ClippedShape], keep: Option<Rect>) {
+pub fn apply_to_shapes(shapes: &mut [egui::epaint::ClippedShape], keep: Option<Rect>, exempt: &fullapp_ui::theme::Exempt) {
     let mut coloured: Vec<Rect> = Vec::new();
     let mut fills: Vec<(Rect, Color32)> = Vec::new();
     for clipped in shapes.iter_mut() {
+        if !exempt.is_empty() && exempt.covers_rect(clipped.shape.visual_bounding_rect()) { continue; }
         apply_shape(&mut clipped.shape, keep, &mut coloured, &mut fills);
     }
 }

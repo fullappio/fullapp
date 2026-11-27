@@ -192,7 +192,7 @@ pub fn frame(ui: &Ui, rect: Rect, focused: bool, border: Border, fill: Color32) 
 }
 
 fn close_button(ui: &mut Ui, center: egui::Pos2, id: Id) -> bool {
-    icon_box(ui, center, crate::studio::LUCIDE_X, id, IconLook { size: 24.0, radius: 6, glyph: 17.0, color: TEXT, ..IconLook::SETTINGS }, false).clicked()
+    icon_box(ui, center, crate::studio::LUCIDE_X, id, IconLook { size: 24.0, radius: 6, glyph: 17.0, color: TEXT.into(), ..IconLook::SETTINGS }, false).clicked()
 }
 
 /// A paragraph wrapped at `width`, lines `line` apart, from `top`; its bottom.

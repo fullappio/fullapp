@@ -1,0 +1,10 @@
+[package]
+name = "fullapp-i18n"
+version = "0.1.0"
+edition = "2021"
+description = "FullApp's interface languages: Fluent catalogues per crate, English as the reference and fallback, French"
+
+[dependencies]
+fluent-bundle = "0.16"
+unic-langid = "0.9"
+sys-locale = "0.3"

@@ -1,0 +1,223 @@
+use crate::Role;
+use egui::Color32;
+
+pub mod chrome {
+    use egui::Color32;
+
+    pub const BG: Color32 = Color32::from_rgb(0x13, 0x14, 0x16);
+    pub const PANEL: Color32 = Color32::from_rgb(0x17, 0x18, 0x1C);
+    pub const PANEL2: Color32 = Color32::from_rgb(0x1E, 0x20, 0x24);
+    pub const BORDER: Color32 = Color32::from_rgb(0x2A, 0x2C, 0x31);
+    pub const TEXT: Color32 = Color32::from_rgb(0xE6, 0xE7, 0xEA);
+    pub const MUTED: Color32 = Color32::from_rgb(0x96, 0x9A, 0xA1);
+    pub const ACCENT: Color32 = Color32::from_rgb(0x4B, 0x39, 0xEF);
+    pub const ACCENT_HI: Color32 = Color32::from_rgb(0x6A, 0x5C, 0xF5);
+    pub const ROW_SELECTED: Color32 = Color32::from_rgb(0x1E, 0x1E, 0x40);
+    pub const HOVER: Color32 = Color32::from_rgb(0x2A, 0x2C, 0x33);
+}
+
+pub mod ui {
+    use egui::Color32;
+
+    pub const SWITCH_OFF: Color32 = Color32::from_rgb(0x3A, 0x3C, 0x42);
+    pub const FIELD_EDGE: Color32 = Color32::from_rgb(0x33, 0x3C, 0x43);
+    pub const FIELD_EDGE_HOVER: Color32 = Color32::from_rgb(0x45, 0x4D, 0x55);
+    pub const SEGMENT_WELL: Color32 = Color32::from_rgb(0x1C, 0x20, 0x26);
+    pub const SEGMENT_EDGE: Color32 = Color32::from_rgb(0x26, 0x2C, 0x32);
+    pub const SEGMENT_CHIP: Color32 = Color32::from_rgb(0x11, 0x12, 0x15);
+    pub const SEGMENT_CHIP_EDGE: Color32 = Color32::from_rgb(0x22, 0x27, 0x2D);
+    pub const SEGMENT_TEXT_CHIP: Color32 = Color32::from_rgb(0x14, 0x15, 0x18);
+    pub const SLIDER_RAIL: Color32 = Color32::from_rgb(0x33, 0x3b, 0x44);
+    pub const FIELD_FILL: Color32 = Color32::from_rgb(0x16, 0x19, 0x1D);
+    pub const ICON_BUTTON_EDGE: Color32 = Color32::from_rgb(0x25, 0x2a, 0x30);
+}
+
+pub mod control {
+    use egui::Color32;
+
+    pub const TEXT: Color32 = Color32::from_rgb(0xF3, 0xF5, 0xF7);
+    pub const MUTED: Color32 = Color32::from_rgb(0x91, 0x9A, 0xA4);
+    pub const PANEL: Color32 = Color32::from_rgb(0x16, 0x18, 0x1B);
+    pub const CARD: Color32 = Color32::from_rgb(0x15, 0x18, 0x1A);
+    pub const FIELD_BORDER: Color32 = Color32::from_rgb(0x2E, 0x34, 0x3B);
+    pub const RULE: Color32 = Color32::from_rgb(0x1C, 0x1F, 0x23);
+    pub const CHIP_BORDER: Color32 = Color32::from_rgb(0x23, 0x27, 0x2C);
+    pub const CARD_BORDER: Color32 = Color32::from_rgb(0x23, 0x26, 0x2D);
+    pub const CARD_EDGE: Color32 = Color32::from_rgb(0x22, 0x27, 0x2D);
+    pub const MENU_HIGHLIGHT: Color32 = Color32::from_rgb(0x23, 0x28, 0x2E);
+    pub const SWITCH_OFF: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
+    pub const TIP_BORDER: Color32 = Color32::from_rgb(0x24, 0x28, 0x2E);
+    pub const PILL: Color32 = Color32::from_rgb(0x22, 0x27, 0x2E);
+    pub const TRACK: Color32 = Color32::from_rgb(0x23, 0x27, 0x2E);
+    pub const POPUP_BORDER: Color32 = Color32::from_rgb(0x1F, 0x23, 0x28);
+
+    pub const ACCENT: Color32 = Color32::from_rgb(0x41, 0x36, 0xE6);
+    pub const ACCENT_HOVER: Color32 = Color32::from_rgb(0x36, 0x2C, 0xBE);
+    pub const ACCENT_DISABLED: Color32 = Color32::from_rgb(0x2A, 0x26, 0x78);
+    pub const ACCENT_DISABLED_TEXT: Color32 = Color32::from_rgb(0x80, 0x81, 0x84);
+    pub const LINK: Color32 = Color32::from_rgb(0xAE, 0xA5, 0xFB);
+    pub const LINK_BLUE: Color32 = Color32::from_rgb(0x55, 0x4B, 0xF5);
+
+    pub const ERROR: Color32 = Color32::from_rgb(0xCA, 0x4C, 0x3A);
+    pub const ERROR_TEXT: Color32 = Color32::from_rgb(0xD8, 0x4E, 0x3A);
+    pub const DANGER: Color32 = Color32::from_rgb(0xD5, 0x62, 0x53);
+    pub const DANGER_FILL: Color32 = Color32::from_rgb(0x24, 0x1E, 0x20);
+    pub const TRASH_RED: Color32 = Color32::from_rgb(0xD5, 0x62, 0x54);
+    pub const RED_FILL: Color32 = Color32::from_rgb(0x24, 0x1D, 0x20);
+    pub const RED_EDGE: Color32 = Color32::from_rgb(0x4B, 0x2C, 0x2C);
+    pub const NOT_DEPLOYED: Color32 = Color32::from_rgb(0xE0, 0x5A, 0x48);
+
+    pub const GREEN: Color32 = Color32::from_rgb(0x41, 0x91, 0x86);
+    pub const CHECK_GREEN: Color32 = Color32::from_rgb(0x3C, 0xC2, 0x7A);
+    pub const DEPLOYED: Color32 = Color32::from_rgb(0x39, 0xC5, 0xB0);
+
+    pub const AMBER: Color32 = Color32::from_rgb(0xF5, 0x9E, 0x0B);
+    pub const AMBER_FILL: Color32 = Color32::from_rgb(0x21, 0x1E, 0x1A);
+    pub const AMBER_EDGE: Color32 = Color32::from_rgb(0x52, 0x39, 0x17);
+    pub const WARN: Color32 = Color32::from_rgb(0xBF, 0x74, 0x1E);
+    pub const WARN_EDGE: Color32 = Color32::from_rgb(0x46, 0x33, 0x19);
+    pub const CAUTION: Color32 = Color32::from_rgb(0xF0, 0xA5, 0x3B);
+    pub const CAUTION_FILL: Color32 = Color32::from_rgb(0x24, 0x1F, 0x16);
+    pub const CAUTION_EDGE: Color32 = Color32::from_rgb(0x5A, 0x43, 0x1C);
+    pub const ORANGE: Color32 = Color32::from_rgb(0xF8, 0x79, 0x39);
+    pub const VARIABLE_ORANGE: Color32 = Color32::from_rgb(0xDD, 0x97, 0x6D);
+
+    pub const EDITOR_FIELD_BORDER: Color32 = Color32::from_rgb(0x25, 0x2A, 0x30);
+    pub const EDITOR_CARD_BORDER: Color32 = Color32::from_rgb(0x26, 0x2B, 0x34);
+    pub const EDITOR_CARD_FILL: Color32 = Color32::from_rgb(0x16, 0x19, 0x1D);
+    pub const EDITOR_SWITCH_OFF: Color32 = Color32::from_rgb(0x33, 0x3B, 0x44);
+    pub const ADD_DISABLED: Color32 = Color32::from_rgb(0x7B, 0x7D, 0x80);
+    pub const ADD_EDGE: Color32 = Color32::from_rgb(0x21, 0x25, 0x29);
+}
+
+pub const PAIRS: &[(&str, Color32, Role)] = &[
+    ("chrome::BG", chrome::BG, Role::BgWindow),
+    ("chrome::PANEL", chrome::PANEL, Role::SurfacePanel),
+    ("chrome::PANEL2", chrome::PANEL2, Role::SurfaceRaised),
+    ("chrome::BORDER", chrome::BORDER, Role::Line),
+    ("chrome::TEXT", chrome::TEXT, Role::Text),
+    ("chrome::MUTED", chrome::MUTED, Role::TextMuted),
+    ("chrome::ACCENT", chrome::ACCENT, Role::Accent),
+    ("chrome::ACCENT_HI", chrome::ACCENT_HI, Role::AccentHover),
+    ("chrome::ROW_SELECTED", chrome::ROW_SELECTED, Role::Selection),
+    ("chrome::HOVER", chrome::HOVER, Role::Hover),
+    ("ui::SWITCH_OFF", ui::SWITCH_OFF, Role::SwitchOff),
+    ("ui::FIELD_EDGE", ui::FIELD_EDGE, Role::FieldEdge),
+    ("ui::FIELD_EDGE_HOVER", ui::FIELD_EDGE_HOVER, Role::FieldEdgeHover),
+    ("ui::SEGMENT_WELL", ui::SEGMENT_WELL, Role::SegmentWell),
+    ("ui::SEGMENT_EDGE", ui::SEGMENT_EDGE, Role::SegmentEdge),
+    ("ui::SEGMENT_CHIP", ui::SEGMENT_CHIP, Role::SegmentChip),
+    ("ui::SEGMENT_CHIP_EDGE", ui::SEGMENT_CHIP_EDGE, Role::SegmentChipEdge),
+    ("ui::SEGMENT_TEXT_CHIP", ui::SEGMENT_TEXT_CHIP, Role::SegmentChipPlain),
+    ("ui::SLIDER_RAIL", ui::SLIDER_RAIL, Role::SliderRail),
+    ("ui::FIELD_FILL", ui::FIELD_FILL, Role::FieldFill),
+    ("ui::ICON_BUTTON_EDGE", ui::ICON_BUTTON_EDGE, Role::IconButtonEdge),
+    ("control::TEXT", control::TEXT, Role::FormText),
+    ("control::MUTED", control::MUTED, Role::FormTextMuted),
+    ("control::PANEL", control::PANEL, Role::FormSurface),
+    ("control::CARD", control::CARD, Role::FormCard),
+    ("control::FIELD_BORDER", control::FIELD_BORDER, Role::FormFieldEdge),
+    ("control::RULE", control::RULE, Role::FormRule),
+    ("control::CHIP_BORDER", control::CHIP_BORDER, Role::FormChipEdge),
+    ("control::CARD_BORDER", control::CARD_BORDER, Role::FormCardEdge),
+    ("control::CARD_EDGE", control::CARD_EDGE, Role::FormCardLine),
+    ("control::MENU_HIGHLIGHT", control::MENU_HIGHLIGHT, Role::FormHover),
+    ("control::SWITCH_OFF", control::SWITCH_OFF, Role::FormSwitchOff),
+    ("control::TIP_BORDER", control::TIP_BORDER, Role::FormTipEdge),
+    ("control::PILL", control::PILL, Role::FormPill),
+    ("control::TRACK", control::TRACK, Role::FormTrack),
+    ("control::POPUP_BORDER", control::POPUP_BORDER, Role::FormPopupEdge),
+    ("control::ACCENT", control::ACCENT, Role::FormAccent),
+    ("control::ACCENT_HOVER", control::ACCENT_HOVER, Role::FormAccentHover),
+    ("control::ACCENT_DISABLED", control::ACCENT_DISABLED, Role::FormAccentDisabled),
+    ("control::ACCENT_DISABLED_TEXT", control::ACCENT_DISABLED_TEXT, Role::FormAccentDisabledText),
+    ("control::LINK", control::LINK, Role::FormLink),
+    ("control::LINK_BLUE", control::LINK_BLUE, Role::FormLinkStrong),
+    ("control::ERROR", control::ERROR, Role::Error),
+    ("control::ERROR_TEXT", control::ERROR_TEXT, Role::ErrorText),
+    ("control::DANGER", control::DANGER, Role::Danger),
+    ("control::DANGER_FILL", control::DANGER_FILL, Role::DangerFill),
+    ("control::TRASH_RED", control::TRASH_RED, Role::DangerIcon),
+    ("control::RED_FILL", control::RED_FILL, Role::DangerSurface),
+    ("control::RED_EDGE", control::RED_EDGE, Role::DangerEdge),
+    ("control::NOT_DEPLOYED", control::NOT_DEPLOYED, Role::StatusOff),
+    ("control::GREEN", control::GREEN, Role::SuccessMuted),
+    ("control::CHECK_GREEN", control::CHECK_GREEN, Role::Success),
+    ("control::DEPLOYED", control::DEPLOYED, Role::StatusOn),
+    ("control::AMBER", control::AMBER, Role::Warning),
+    ("control::AMBER_FILL", control::AMBER_FILL, Role::WarningFill),
+    ("control::AMBER_EDGE", control::AMBER_EDGE, Role::WarningEdge),
+    ("control::WARN", control::WARN, Role::WarningText),
+    ("control::WARN_EDGE", control::WARN_EDGE, Role::WarningLine),
+    ("control::CAUTION", control::CAUTION, Role::Caution),
+    ("control::CAUTION_FILL", control::CAUTION_FILL, Role::CautionFill),
+    ("control::CAUTION_EDGE", control::CAUTION_EDGE, Role::CautionEdge),
+    ("control::ORANGE", control::ORANGE, Role::Attention),
+    ("control::VARIABLE_ORANGE", control::VARIABLE_ORANGE, Role::Variable),
+    ("control::EDITOR_FIELD_BORDER", control::EDITOR_FIELD_BORDER, Role::PanelFieldEdge),
+    ("control::EDITOR_CARD_BORDER", control::EDITOR_CARD_BORDER, Role::PanelCardEdge),
+    ("control::EDITOR_CARD_FILL", control::EDITOR_CARD_FILL, Role::PanelCardFill),
+    ("control::EDITOR_SWITCH_OFF", control::EDITOR_SWITCH_OFF, Role::PanelSwitchOff),
+    ("control::ADD_DISABLED", control::ADD_DISABLED, Role::PanelAddDisabled),
+    ("control::ADD_EDGE", control::ADD_EDGE, Role::PanelAddEdge),
+    ("button::languages disabled fill", Color32::from_rgb(0x2A, 0x26, 0x79), Role::ButtonDisabledFill),
+    ("button::languages disabled text", Color32::from_rgb(0x8E, 0x8A, 0xC4), Role::ButtonDisabledText),
+    ("button::web deployment hover", Color32::from_rgb(0x3B, 0x2C, 0xAA), Role::ButtonPressed),
+    ("button::walkthroughs hover", Color32::from_rgb(0x55, 0x45, 0xF0), Role::ButtonHoverBright),
+    ("button::walkthroughs disabled fill", Color32::from_rgb(0x2B, 0x26, 0x6E), Role::ButtonDisabledFillDim),
+    ("button::walkthroughs disabled text", Color32::from_rgb(0x8C, 0x88, 0xB5), Role::ButtonDisabledTextDim),
+    ("button::walkthroughs outlined disabled text", Color32::from_rgb(0x5C, 0x63, 0x6B), Role::TextFaint),
+    ("button::icon danger fill", Color32::from_rgb(0x3A, 0x22, 0x24), Role::IconDangerFill),
+    ("button::icon fill", Color32::from_rgb(0x24, 0x28, 0x2E), Role::IconFill),
+    ("button::icon hover text", Color32::from_rgb(0xDB, 0xDD, 0xE0), Role::IconHoverText),
+    ("button::dependencies danger fill", Color32::from_rgb(0x2E, 0x1C, 0x1F), Role::IconDangerFillDim),
+    ("button::dependencies danger", Color32::from_rgb(0xE5, 0x48, 0x4D), Role::IconDanger),
+    ("button::segment edge", Color32::from_rgb(0x1C, 0x1F, 0x24), Role::FormSegmentEdge),
+    ("card::info fill", Color32::from_rgb(0x1B, 0x1B, 0x2A), Role::NoticeInfoFill),
+    ("card::info edge", Color32::from_rgb(0x2F, 0x2C, 0x5C), Role::NoticeInfoEdge),
+    ("card::accent fill", Color32::from_rgb(0x1B, 0x1D, 0x27), Role::NoticeAccentFill),
+    ("card::accent edge", Color32::from_rgb(0x28, 0x28, 0x40), Role::NoticeAccentEdge),
+    ("card::accent edge strong", Color32::from_rgb(0x33, 0x33, 0x5A), Role::NoticeAccentEdgeStrong),
+    ("card::accent text", Color32::from_rgb(0x7F, 0x74, 0xF9), Role::NoticeAccentText),
+    ("card::accent text alt", Color32::from_rgb(0x80, 0x74, 0xF9), Role::NoticeAccentTextAlt),
+    ("field::filled", Color32::from_rgb(0x12, 0x14, 0x15), Role::FieldFillDeep),
+    ("select::mobile deployment hover", Color32::from_rgb(0x20, 0x23, 0x28), Role::FormSelectHover),
+    ("select::shadow", Color32::from_black_alpha(80), Role::Shadow),
+    ("tooltip::shadow", Color32::from_black_alpha(90), Role::ShadowTip),
+    ("switch::disabled knob", Color32::from_gray(170), Role::SwitchKnobDisabled),
+    ("switch::locked on", Color32::from_rgb(0x2A, 0x26, 0x77), Role::SwitchOnLocked),
+    ("switch::locked knob", Color32::from_rgb(0x80, 0x81, 0x83), Role::SwitchKnobLocked),
+    ("switch::checkbox edge", Color32::from_rgb(0x4A, 0x50, 0x58), Role::CheckboxEdge),
+    ("toast::edge", Color32::from_rgb(0x3A, 0x3E, 0x45), Role::ToastEdge),
+    ("toast::check", Color32::from_rgb(0x39, 0xD2, 0xC0), Role::ToastCheck),
+    ("backdrop::veil", Color32::from_rgba_unmultiplied_const(0x15, 0x18, 0x1A, 225), Role::Veil),
+    ("color_picker::swatch edge", Color32::from_rgb(0x33, 0x38, 0x3E), Role::SwatchEdge),
+    ("color_picker::swatch base", Color32::WHITE, Role::SwatchBase),
+    ("color_picker::check", Color32::from_gray(0xD6), Role::SwatchCheck),
+    ("color_picker::rail", Color32::from_gray(0xB4), Role::SwatchRail),
+    ("color_picker::rail check", Color32::from_gray(0xA2), Role::SwatchRailCheck),
+    ("color_picker::empty knob", Color32::from_gray(0xC8), Role::SwatchKnobEmpty),
+    ("color_picker::picked", Color32::from_rgb(0x6A, 0x5F, 0xF0), Role::PickerCheck),
+    ("knob", Color32::WHITE, Role::Knob),
+    ("accent text", Color32::WHITE, Role::AccentText),
+    ("widget::fill", Color32::from_gray(27), Role::WidgetFill),
+    ("widget::text", Color32::from_gray(140), Role::WidgetText),
+    ("widget::inactive text", Color32::from_gray(180), Role::WidgetInactiveText),
+    ("widget::hover fill", Color32::from_gray(70), Role::WidgetHoverFill),
+    ("widget::hover edge", Color32::from_gray(150), Role::WidgetHoverEdge),
+    ("widget::hover text", Color32::from_gray(240), Role::WidgetHoverText),
+    ("widget::active fill", Color32::from_gray(55), Role::WidgetActiveFill),
+    ("widget::active text", Color32::WHITE, Role::WidgetActiveText),
+    ("widget::open fill", Color32::from_gray(45), Role::WidgetOpenFill),
+    ("widget::open edge", Color32::from_gray(60), Role::WidgetOpenEdge),
+    ("widget::open text", Color32::from_gray(210), Role::WidgetOpenText),
+    ("widget::selection edge", Color32::from_rgb(192, 222, 255), Role::SelectionEdge),
+    ("shell::studio switch", Color32::from_rgb(0x85, 0x75, 0xFF), Role::StudioSwitchOn),
+    ("shell::brand dot", Color32::from_rgb(0x67, 0xe8, 0xf9), Role::BrandMarkDot),
+    ("shell::brand hover", Color32::WHITE, Role::BrandMarkHover),
+    ("shell::studio build", chrome::ACCENT, Role::StudioBuild),
+    ("shell::studio design", chrome::ACCENT, Role::StudioDesign),
+    ("shell::studio screen", chrome::ACCENT, Role::StudioScreen),
+];
+
+pub const LIGHT_OWN: &[Role] = &[Role::SegmentChip, Role::SegmentChipPlain, Role::Shadow, Role::ShadowTip, Role::Backdrop];

@@ -1,11 +1,13 @@
 mod chrome;
 
+use crate::preference::{self, Preferences, Section};
 use egui::{Key, Ui};
-use fullapp_build::studio::{Build, FlowApp, View, RED};
+use fullapp_build::studio::{Build, FlowApp, View};
 use fullapp_build::studio::window::Window;
+use fullapp_i18n::t;
 use fullapp_module::Request;
-use fullapp_ui::chrome::BG;
 use fullapp_module::{Module, ModuleId, ModuleInfo, ModuleMessage, ModuleResult, ProjectDirs, Shell};
+use fullapp_theme::{color, Role};
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
@@ -117,7 +119,7 @@ impl Modules {
             let mut instance = factory();
             if let Some(dirs) = ProjectDirs::from_path(path) {
                 instance.open(&dirs).map_err(|error| {
-                    format!("Could not open {}: {error}", slot.registration.info.label)
+                    t!("shell-could-not-open", studio = chrome::studio_name(slot.registration.info.id), error = error)
                 })?;
             }
             slot.instance = Some(instance);
@@ -139,7 +141,7 @@ impl Modules {
         shell: &mut Shell,
     ) -> ModuleResult {
         let slot = self.load(id, path)?;
-        let label = slot.registration.info.label;
+        let label = chrome::studio_name(slot.registration.info.id);
         let instance = slot.instance.as_mut().expect("module with a factory");
         instance
             .receive(message, shell)
@@ -173,7 +175,7 @@ impl Modules {
             .filter_map(|slot| {
                 let module = slot.instance.as_mut().filter(|module| module.dirty())?;
                 module.save(dirs).err().map(|error| {
-                    format!("Could not save {}: {error}", slot.registration.info.label)
+                    t!("shell-could-not-save", studio = chrome::studio_name(slot.registration.info.id), error = error)
                 })
             })
             .collect();
@@ -276,6 +278,8 @@ impl fullapp_module::Companions for Modules {
 pub struct App {
     build: FlowApp,
     studios: Rc<RefCell<Modules>>,
+    preferences: Preferences,
+    window: preference::Window,
 }
 
 impl std::ops::Deref for App {
@@ -296,16 +300,23 @@ impl App {
     pub fn new(mut build: FlowApp) -> Self {
         let studios = Rc::new(RefCell::new(Modules::default()));
         build.companions = Some(studios.clone());
-        Self { build, studios }
+        Self { build, studios, preferences: Preferences::transient(), window: preference::Window::default() }
     }
 
     pub fn start(cc: &eframe::CreationContext, args: &fullapp_module::cli::Args) -> Self {
         let build = FlowApp::new(cc, args.path("--screenshot"), args.has("--preview"), args);
         let mut app = Self::new(build);
         if app.build.screenshot.is_none() {
+            app.preferences = Preferences::load();
             if let Some(storage) = cc.storage {
                 app.studios.borrow_mut().load_preferences(storage);
             }
+        }
+        if let Some(language) = args.value("--language").and_then(fullapp_i18n::Language::from_code) {
+            app.preferences.force_language(language);
+        }
+        if let Some(section) = args.value("--preferences").map(|key| Section::from_key(key).unwrap_or_default()).or_else(|| args.has("--preferences").then_some(Section::Appearance)) {
+            app.window.open_at(section);
         }
         app
     }
@@ -314,46 +325,78 @@ impl App {
         self.studios.borrow().active()
     }
 
-    fn draw_agent_preferences(&mut self, ctx: &egui::Context, shell: &mut Shell) {
-        let Some(mut studio) = self.build.agent_preferences else { return };
-        let response = egui::Modal::new(egui::Id::new("fullapp-agent-preferences")).show(ctx, |ui| {
-            ui.set_width(520.0);
-            ui.heading("Agents and API keys");
-            ui.horizontal(|ui| {
-                for (tab, label) in [(ModuleId::Build, "Build"), (ModuleId::Design, "Design"), (ModuleId::Screen, "Screen")] {
-                    ui.selectable_value(&mut studio, tab, label);
+    fn draw_preferences(&mut self, ctx: &egui::Context, shell: &mut Shell) {
+        if let Some(studio) = self.build.agent_preferences.take() {
+            self.window.open_at(Section::Agents);
+            self.window.agents = studio;
+        }
+        let light = self.build.dashboard.light;
+        let recoloured = light && self.build.view == View::Editor && self.active() == ModuleId::Build;
+        let mut window = std::mem::take(&mut self.window);
+        window.show(ctx, light, |ui, section, agents| match section {
+            Section::Appearance => preference::window::appearance(ui, &mut self.preferences),
+            Section::Language => preference::window::language(ui, &mut self.preferences),
+            Section::Agents => self.agents_section(ui, agents, recoloured, shell),
+            Section::Studios => self.studios_section(ui),
+        });
+        self.window = window;
+    }
+
+    fn agents_section(&mut self, ui: &mut Ui, agents: &mut ModuleId, recoloured: bool, shell: &mut Shell) {
+        preference::window::section_head(ui, &t!("preferences-agents"), &t!("preferences-agents-help"));
+        let studios = [ModuleId::Build, ModuleId::Design, ModuleId::Screen];
+        let names = studios.map(chrome::studio_name);
+        let labels: Vec<(Option<(char, egui::FontFamily)>, &str)> = names.iter().map(|name| (None, name.as_str())).collect();
+        let current = studios.iter().position(|studio| studio == agents).unwrap_or(0);
+        *agents = studios[fullapp_ui::segmented(ui, "preferences-agents-studio", &labels, current)];
+        ui.add_space(10.0);
+        let studio = *agents;
+        let ctx = ui.ctx().clone();
+        let height = (ctx.content_rect().height() - 330.0).clamp(160.0, 300.0);
+        fullapp_theme::plain(&ctx, || {
+            if recoloured {
+                ui.style_mut().visuals = fullapp_ui::visuals(false);
+            }
+            egui::ScrollArea::vertical().id_salt(("preferences-agents", studio as u8)).max_height(height).show(ui, |ui| {
+                if studio == ModuleId::Build {
+                    self.build.agents_panel(ui);
+                } else {
+                    let path = self.build.project_path().map(Path::to_path_buf);
+                    if let Err(error) = self.studios.borrow_mut().preferences(studio, path.as_deref(), ui, shell) {
+                        ui.colored_label(color(ui, Role::Danger), error);
+                    }
                 }
             });
-            ui.separator();
-            egui::ScrollArea::vertical().id_salt(studio as u8)
-                .max_height((ctx.content_rect().height() - 190.0).max(250.0))
-                .show(ui, |ui| {
-                    if studio == ModuleId::Build {
-                        self.build.agents_panel(ui);
-                    } else {
-                        let path = self.build.project_path().map(Path::to_path_buf);
-                        if let Err(error) = self.studios.borrow_mut().preferences(studio, path.as_deref(), ui, shell) {
-                            ui.colored_label(RED, error);
-                        }
-                    }
-                });
-            ui.separator();
-            ui.button("Done").clicked()
         });
-        self.build.agent_preferences = (!response.inner && !response.should_close()).then_some(studio);
+    }
+
+    fn studios_section(&mut self, ui: &mut Ui) {
+        preference::window::section_head(ui, &t!("preferences-studios"), &t!("preferences-studios-help"));
+        let mut studios = self.studios.borrow_mut();
+        for slot in studios.slots.iter_mut() {
+            let name = chrome::studio_name(slot.registration.info.id);
+            let response = fullapp_ui::switch_line(ui, &name, true, &mut slot.visible);
+            let label = t!("shell-show-in-title-bar", studio = name.as_str());
+            response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, slot.visible, &label));
+            fullapp_ui::separator(ui);
+        }
     }
 
     fn title_bar(&mut self, ui: &mut Ui, shell: &mut Shell) {
         let build = self.active() == ModuleId::Build;
         let studios = self.studios.clone();
+        let mut preferences = false;
         self.build.title_bar(ui, build, |app, row| {
-            studios.borrow_mut().selector(row, shell);
+            preferences = studios.borrow_mut().selector(row, shell);
             if build {
                 Build(app).toolbar(row, shell);
             } else if let Some(module) = studios.borrow_mut().current() {
                 module.toolbar(row, shell);
             }
         });
+        if preferences {
+            self.window.open_at(Section::Appearance);
+        }
     }
 }
 
@@ -361,6 +404,10 @@ impl Window for App {
     fn draw_ui(&mut self, ctx: &egui::Context) {
         if !self.build.begin_frame(ctx) {
             return;
+        }
+        self.preferences.sync(ctx, &mut self.build.dashboard);
+        if ctx.input_mut(|input| input.consume_shortcut(&chrome::preferences_shortcut())) {
+            self.window.open_at(Section::Appearance);
         }
         let mut shell = Shell::new(self.build.dashboard.light);
         if !self.build.creating() {
@@ -382,7 +429,8 @@ impl Window for App {
         match self.build.view {
             View::Dashboard => self.build.dashboard_ui(ctx),
             View::Editor => {
-                fullapp_ui::chrome::title_bar(ctx, chrome::chrome_color(BG, studio_light), studio_light, |ui| self.title_bar(ui, &mut shell));
+                let fill = fullapp_theme::of(!studio_light).get(Role::BgWindow);
+                fullapp_ui::chrome::title_bar(ctx, fill, studio_light, |ui| self.title_bar(ui, &mut shell));
                 if self.active() == ModuleId::Build {
                     Build(&mut self.build).ui(ctx, &mut shell);
                 } else if let Some(module) = self.studios.borrow_mut().current() {
@@ -391,7 +439,7 @@ impl Window for App {
             }
         }
         self.build.overlays(ctx, self.active() == ModuleId::Build);
-        self.draw_agent_preferences(ctx, &mut shell);
+        self.draw_preferences(ctx, &mut shell);
         self.build.end_frame(ctx);
         self.dispatch_shell(ctx, &mut shell);
         let build = self.active() == ModuleId::Build;
@@ -456,8 +504,8 @@ impl Window for App {
                 Request::Send { to: ModuleId::Build, message } => Build(&mut self.build).receive(message, shell),
                 Request::Send { to, message } => {
                     let notice = match &message {
-                        ModuleMessage::Screenshot(_) if to == ModuleId::Screen => Some("Screenshot added to Screen."),
-                        ModuleMessage::ApplyTheme(_) if to == ModuleId::Design => Some("Theme shared with Design."),
+                        ModuleMessage::Screenshot(_) if to == ModuleId::Screen => Some(t!("shell-screenshot-added")),
+                        ModuleMessage::ApplyTheme(_) if to == ModuleId::Design => Some(t!("shell-theme-shared")),
                         _ => None,
                     };
                     let result = self.studios.borrow_mut().receive(to, message, path, shell);

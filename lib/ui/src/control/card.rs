@@ -1,13 +1,13 @@
-use super::{bold, glyph, goto, icon, lucide, regular, row, semibold, text, wrapped, AMBER, AMBER_EDGE, AMBER_FILL, BODY, CARD, CARD_BORDER, CARD_EDGE,
-    CHIP_BORDER, LINK, MUTED, NOTE, RULE, SECTION, TEXT, WARN, WARN_EDGE};
+use super::{bold, glyph, goto, icon, lucide, regular, row, semibold, text, wrapped, BODY, NOTE, SECTION};
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui};
+use fullapp_theme::{color, Paint, Role};
 
 pub fn filled_card(ui: &Ui, rect: Rect) {
-    ui.painter().rect(rect, 10, CARD, Stroke::new(1.0, CHIP_BORDER), StrokeKind::Inside);
+    ui.painter().rect(rect, 10, color(ui, Role::FormCard), Stroke::new(1.0, color(ui, Role::FormChipEdge)), StrokeKind::Inside);
 }
 
 pub fn card_frame(ui: &Ui, rect: Rect) {
-    ui.painter().rect(rect, 10, Color32::TRANSPARENT, Stroke::new(1.0, CARD_BORDER), StrokeKind::Inside);
+    ui.painter().rect(rect, 10, Color32::TRANSPARENT, Stroke::new(1.0, color(ui, Role::FormCardEdge)), StrokeKind::Inside);
 }
 
 pub fn card(ui: &mut Ui, left: f32, right: f32, h: f32) -> Rect {
@@ -34,22 +34,22 @@ pub fn fold_card_with(ui: &mut Ui, id: Id, x: f32, right: f32, title: &str, desc
     let mut open = ui.ctx().data(|d| d.get_temp::<bool>(id).unwrap_or(open_default));
     let top = ui.cursor().top();
     let cy = top + style.title_cy;
-    let t = text(ui, pos2(x + 24.0, cy), Align2::LEFT_CENTER, title, bold(13.6), TEXT);
+    let t = text(ui, pos2(x + 24.0, cy), Align2::LEFT_CENTER, title, bold(13.6), color(ui, Role::FormText));
     let chevron_at = pos2(t.right() + 13.5, cy + 0.5);
     let hit = Rect::from_min_max(t.min, pos2(chevron_at.x + 7.0, t.max.y)).expand(3.0);
     let resp = ui.interact(hit, id.with("fold"), Sense::click());
     let g = if open { icon::CHEVRON_DOWN } else { icon::CHEVRON_RIGHT };
-    text(ui, chevron_at, Align2::CENTER_CENTER, &g.to_string(), lucide(13.0), if resp.hovered() { TEXT } else { MUTED });
+    text(ui, chevron_at, Align2::CENTER_CENTER, &g.to_string(), lucide(13.0), color(ui, if resp.hovered() { Role::FormText } else { Role::FormTextMuted }));
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     if resp.clicked() { open = !open; ui.ctx().data_mut(|d| d.insert_temp(id, open)); }
     if open {
-        if let Some(d) = description { text(ui, pos2(x + 24.0, top + 50.0), Align2::LEFT_CENTER, d, regular(BODY), MUTED); }
+        if let Some(d) = description { text(ui, pos2(x + 24.0, top + 50.0), Align2::LEFT_CENTER, d, regular(BODY), color(ui, Role::FormTextMuted)); }
         content(ui, top);
     } else {
         goto(ui, top + style.folded);
     }
     let bottom = ui.cursor().top();
-    ui.painter().rect_stroke(Rect::from_min_max(pos2(x, top), pos2(right, bottom)), 10, Stroke::new(1.0, CARD_BORDER), StrokeKind::Inside);
+    ui.painter().rect_stroke(Rect::from_min_max(pos2(x, top), pos2(right, bottom)), 10, Stroke::new(1.0, color(ui, Role::FormCardEdge)), StrokeKind::Inside);
     open
 }
 
@@ -83,18 +83,20 @@ pub fn folding_card(ui: &mut Ui, x: f32, width: f32, id: Id, title: &str, help: 
     let ix = x + 24.0;
     let cy = r.center().y + style.title_dy;
     let font = if style.bold { bold(style.title_size) } else { semibold(style.title_size) };
+    let ink = color(ui, Role::FormText);
+    let muted = color(ui, Role::FormTextMuted);
     let t = if style.spacing == 0.0 {
-        text(ui, pos2(ix, cy), Align2::LEFT_CENTER, title, font, TEXT)
+        text(ui, pos2(ix, cy), Align2::LEFT_CENTER, title, font, ink)
     } else {
         let mut job = egui::text::LayoutJob::default();
-        job.append(title, 0.0, egui::TextFormat { font_id: font, color: TEXT, extra_letter_spacing: style.spacing, ..Default::default() });
+        job.append(title, 0.0, egui::TextFormat { font_id: font, color: ink, extra_letter_spacing: style.spacing, ..Default::default() });
         let galley = ui.fonts_mut(|f| f.layout_job(job));
         let t = Rect::from_min_size(pos2(ix, cy - galley.size().y / 2.0), galley.size());
-        ui.painter().galley(t.min, galley, TEXT);
+        ui.painter().galley(t.min, galley, ink);
         t
     };
     let c = text(ui, pos2(t.right() + 13.0, r.center().y + style.chevron_dy), Align2::CENTER_CENTER,
-        &(if open { icon::CHEVRON_DOWN } else { icon::CHEVRON_RIGHT }).to_string(), lucide(13.0), MUTED);
+        &(if open { icon::CHEVRON_DOWN } else { icon::CHEVRON_RIGHT }).to_string(), lucide(13.0), muted);
     let resp = ui.interact(t.union(c).expand(3.0), id.with("fold"), Sense::click());
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     if resp.clicked() { open = !open; ui.ctx().data_mut(|d| d.insert_temp(fold_id, open)); }
@@ -103,27 +105,27 @@ pub fn folding_card(ui: &mut Ui, x: f32, width: f32, id: Id, title: &str, help: 
         if !help.is_empty() {
             ui.add_space(style.help_gap);
             let r = row(ui, 17.0);
-            text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, help, regular(BODY), MUTED);
+            text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, help, regular(BODY), muted);
         }
         content(ui, ix);
     }
     ui.add_space(if open { pad } else { style.folded_pad });
     let rect = Rect::from_min_max(pos2(x, top), pos2(x + width, ui.cursor().top()));
-    ui.painter().set(edge, egui::Shape::rect_stroke(rect, 10, Stroke::new(1.0, CARD_EDGE), StrokeKind::Inside));
+    ui.painter().set(edge, egui::Shape::rect_stroke(rect, 10, Stroke::new(1.0, color(ui, Role::FormCardLine)), StrokeKind::Inside));
     rect
 }
 
 pub fn fold_section(ui: &mut Ui, id: Id, card: Rect, x: f32, title: &str) -> (bool, f32) {
     let mut open = ui.ctx().data(|d| d.get_temp::<bool>(id).unwrap_or(true));
     let top = ui.cursor().top();
-    ui.painter().with_clip_rect(card).hline(card.x_range(), top, Stroke::new(1.0, RULE));
+    ui.painter().with_clip_rect(card).hline(card.x_range(), top, Stroke::new(1.0, color(ui, Role::FormRule)));
     let cy = top + 22.5;
-    let t = text(ui, pos2(x, cy), Align2::LEFT_CENTER, title, bold(14.2), TEXT);
+    let t = text(ui, pos2(x, cy), Align2::LEFT_CENTER, title, bold(14.2), color(ui, Role::FormText));
     let chevron_at = pos2(t.right() + 13.0, cy + 0.5);
     let hit = Rect::from_min_max(t.min, pos2(chevron_at.x + 7.0, t.max.y)).expand(3.0);
     let resp = ui.interact(hit, id.with("fold"), Sense::click());
     let g = if open { icon::CHEVRON_DOWN } else { icon::CHEVRON_RIGHT };
-    text(ui, chevron_at, Align2::CENTER_CENTER, &g.to_string(), lucide(13.0), if resp.hovered() { TEXT } else { MUTED });
+    text(ui, chevron_at, Align2::CENTER_CENTER, &g.to_string(), lucide(13.0), color(ui, if resp.hovered() { Role::FormText } else { Role::FormTextMuted }));
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     if resp.clicked() { open = !open; ui.ctx().data_mut(|d| d.insert_temp(id, open)); }
     (open, top)
@@ -135,8 +137,9 @@ pub fn general_card(ui: &mut Ui, id: &str, title: &str, help: &str, content: imp
     let width = ui.available_width();
     let top = ui.cursor().top();
     let left = ui.cursor().left();
-    let title_rect = text(ui, pos2(left + 24.0, top + 26.0), Align2::LEFT_CENTER, title, semibold(14.5), TEXT);
-    glyph(ui, pos2(title_rect.right() + 13.0, top + 26.5), if open { icon::CHEVRON_DOWN } else { icon::CHEVRON_RIGHT }, 13.0, MUTED);
+    let muted = color(ui, Role::FormTextMuted);
+    let title_rect = text(ui, pos2(left + 24.0, top + 26.0), Align2::LEFT_CENTER, title, semibold(14.5), color(ui, Role::FormText));
+    glyph(ui, pos2(title_rect.right() + 13.0, top + 26.5), if open { icon::CHEVRON_DOWN } else { icon::CHEVRON_RIGHT }, 13.0, muted);
     let header = ui.interact(Rect::from_min_max(pos2(left + 20.0, top + 14.0), pos2(title_rect.right() + 22.0, top + 38.0)), fold.with("h"), Sense::click());
     if header.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     if header.clicked() { ui.ctx().data_mut(|d| d.insert_persisted(fold, open)); }
@@ -144,10 +147,10 @@ pub fn general_card(ui: &mut Ui, id: &str, title: &str, help: &str, content: imp
     if open {
         let mut inner_top = top + 59.5;
         if !help.is_empty() {
-            let galley = wrapped(ui, help, regular(12.95), MUTED, width - 48.0);
+            let galley = wrapped(ui, help, regular(12.95), muted, width - 48.0);
             let line = galley.rows.first().map(|r| r.height()).unwrap_or(16.0);
             let h = galley.size().y;
-            ui.painter().galley(pos2(left + 24.0, top + 50.0 - line / 2.0), galley, MUTED);
+            ui.painter().galley(pos2(left + 24.0, top + 50.0 - line / 2.0), galley, muted);
             inner_top = top + 50.0 - line / 2.0 + h + 32.0 - line / 2.0;
         }
         let body_rect = Rect::from_min_max(pos2(left + 24.0, inner_top), pos2(left + width - 24.0, f32::INFINITY));
@@ -157,7 +160,7 @@ pub fn general_card(ui: &mut Ui, id: &str, title: &str, help: &str, content: imp
         bottom = child.min_rect().bottom().max(inner_top) + 24.0;
     }
     let card = Rect::from_min_max(pos2(left, top), pos2(left + width, bottom));
-    ui.painter().rect_stroke(card, 10.0, Stroke::new(1.0, CARD_BORDER), StrokeKind::Inside);
+    ui.painter().rect_stroke(card, 10.0, Stroke::new(1.0, color(ui, Role::FormCardEdge)), StrokeKind::Inside);
     ui.allocate_rect(card, Sense::hover());
     open
 }
@@ -192,13 +195,15 @@ pub fn status_pill(ui: &Ui, x: f32, cy: f32, label_text: &str, color: Color32) -
 
 pub fn banner(ui: &mut Ui, x: f32, text_s: &str, link: &str, id: Id) -> Response {
     let r = row(ui, 38.0);
-    let tw = ui.fonts_mut(|f| f.layout_no_wrap(text_s.to_string(), regular(BODY), TEXT)).size().x;
-    let lw = ui.fonts_mut(|f| f.layout_no_wrap(link.to_string(), semibold(BODY), AMBER)).size().x;
+    let ink = color(ui, Role::FormText);
+    let amber = color(ui, Role::Warning);
+    let tw = ui.fonts_mut(|f| f.layout_no_wrap(text_s.to_string(), regular(BODY), ink)).size().x;
+    let lw = ui.fonts_mut(|f| f.layout_no_wrap(link.to_string(), semibold(BODY), amber)).size().x;
     let rect = Rect::from_min_max(pos2(x, r.top()), pos2(x + 38.0 + tw + 12.0 + lw + 10.0, r.bottom()));
-    ui.painter().rect(rect, 6, AMBER_FILL, Stroke::new(1.0, AMBER_EDGE), StrokeKind::Inside);
-    text(ui, pos2(x + 19.5, rect.center().y), Align2::CENTER_CENTER, &icon::TRIANGLE_ALERT.to_string(), lucide(13.0), AMBER);
-    text(ui, pos2(x + 38.0, rect.center().y), Align2::LEFT_CENTER, text_s, regular(BODY), TEXT);
-    let l = text(ui, pos2(x + 38.0 + tw + 12.0, rect.center().y), Align2::LEFT_CENTER, link, semibold(BODY), AMBER);
+    ui.painter().rect(rect, 6, color(ui, Role::WarningFill), Stroke::new(1.0, color(ui, Role::WarningEdge)), StrokeKind::Inside);
+    text(ui, pos2(x + 19.5, rect.center().y), Align2::CENTER_CENTER, &icon::TRIANGLE_ALERT.to_string(), lucide(13.0), amber);
+    text(ui, pos2(x + 38.0, rect.center().y), Align2::LEFT_CENTER, text_s, regular(BODY), ink);
+    let l = text(ui, pos2(x + 38.0 + tw + 12.0, rect.center().y), Align2::LEFT_CENTER, link, semibold(BODY), amber);
     let resp = ui.interact(l.expand(2.0), id, Sense::click());
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     resp
@@ -206,9 +211,9 @@ pub fn banner(ui: &mut Ui, x: f32, text_s: &str, link: &str, id: Id) -> Response
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct NoticeStyle {
-    pub fill: Color32,
-    pub edge: Color32,
-    pub color: Color32,
+    pub fill: Paint,
+    pub edge: Paint,
+    pub color: Paint,
     pub glyph: char,
     pub glyph_x: f32,
     pub glyph_size: f32,
@@ -221,29 +226,31 @@ pub struct NoticeStyle {
 }
 
 impl NoticeStyle {
-    pub const WARNING: Self = Self { fill: AMBER_FILL, edge: WARN_EDGE, color: WARN, glyph: icon::TRIANGLE_ALERT, glyph_x: 20.0, glyph_size: 15.0, text_x: 38.0,
+    pub const WARNING: Self = Self { fill: Paint::Role(Role::WarningFill), edge: Paint::Role(Role::WarningLine), color: Paint::Role(Role::WarningText), glyph: icon::TRIANGLE_ALERT, glyph_x: 20.0, glyph_size: 15.0, text_x: 38.0,
         end: 12.0, height: 40.0, round: false, semibold_link: false, underline: false };
-    pub const INFO: Self = Self { fill: Color32::from_rgb(0x1B, 0x1B, 0x2A), edge: Color32::from_rgb(0x2F, 0x2C, 0x5C), color: LINK, glyph: icon::INFO, ..Self::WARNING };
-    pub const MOBILE_DEPLOYMENT: Self = Self { fill: Color32::from_rgb(0x1B, 0x1D, 0x27), edge: Color32::from_rgb(0x28, 0x28, 0x40), color: Color32::from_rgb(0x7F, 0x74, 0xF9),
+    pub const INFO: Self = Self { fill: Paint::Role(Role::NoticeInfoFill), edge: Paint::Role(Role::NoticeInfoEdge), color: Paint::Role(Role::FormLink), glyph: icon::INFO, ..Self::WARNING };
+    pub const MOBILE_DEPLOYMENT: Self = Self { fill: Paint::Role(Role::NoticeAccentFill), edge: Paint::Role(Role::NoticeAccentEdge), color: Paint::Role(Role::NoticeAccentText),
         glyph: icon::INFO, glyph_x: 21.0, glyph_size: 16.5, text_x: 39.0, end: 11.0, height: 40.0, round: true, semibold_link: true, underline: true };
-    pub const ENVIRONMENTS: Self = Self { fill: Color32::from_rgb(0x1B, 0x1D, 0x27), edge: Color32::from_rgb(0x33, 0x33, 0x5A), color: Color32::from_rgb(0x80, 0x74, 0xF9),
+    pub const ENVIRONMENTS: Self = Self { fill: Paint::Role(Role::NoticeAccentFill), edge: Paint::Role(Role::NoticeAccentEdgeStrong), color: Paint::Role(Role::NoticeAccentTextAlt),
         glyph: icon::INFO, glyph_x: 21.0, glyph_size: 14.0, text_x: 39.0, end: 27.0, height: 41.0, round: false, semibold_link: false, underline: false };
 }
 
 pub fn notice(ui: &mut Ui, x: f32, style: NoticeStyle, message: &str, link: &str, id: Id) -> (Rect, bool) {
     let r = row(ui, style.height);
-    let color = style.color;
+    let ink = color(ui, Role::FormText);
+    let (fill, edge) = (style.fill.on(ui), style.edge.on(ui));
+    let color = style.color.on(ui);
     let link_font = if style.semibold_link { semibold(BODY) } else { bold(BODY) };
-    let msg = ui.painter().layout_no_wrap(message.to_string(), regular(BODY), TEXT);
+    let msg = ui.painter().layout_no_wrap(message.to_string(), regular(BODY), ink);
     let lk = (!link.is_empty()).then(|| ui.painter().layout_no_wrap(link.to_string(), link_font, color));
     let w = style.text_x + msg.size().x + lk.as_ref().map(|g| g.size().x + 12.0).unwrap_or(0.0) + style.end;
     let rect = Rect::from_min_size(pos2(x, r.top()), vec2(if style.round { w.round() } else { w }, style.height));
     let p = ui.painter();
-    p.rect(rect, 6, style.fill, Stroke::new(1.0, style.edge), StrokeKind::Inside);
+    p.rect(rect, 6, fill, Stroke::new(1.0, edge), StrokeKind::Inside);
     p.text(pos2(x + style.glyph_x, rect.center().y), Align2::CENTER_CENTER, style.glyph.to_string(), lucide(style.glyph_size), color);
     let my = rect.center().y - msg.size().y / 2.0;
     let mx = x + style.text_x + msg.size().x;
-    p.galley(pos2(x + style.text_x, my), msg, TEXT);
+    p.galley(pos2(x + style.text_x, my), msg, ink);
     let mut clicked = false;
     if let Some(g) = lk {
         let lr = Rect::from_min_size(pos2(mx + 12.0, rect.center().y - g.size().y / 2.0), g.size());

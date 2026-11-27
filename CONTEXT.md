@@ -6,12 +6,14 @@ Un espace de travail Cargo (`Cargo.toml` à la racine) ; le binaire est `target/
 
 | Partie | Dossier |
 |---|---|
-| Le binaire : `main`, ligne de commande lue une fois, serveur MCP qui assemble les outils des studios, coquille (barre des studios, registre, ⌘1/2/3, préférences des agents) | `app/fullapp/` (`src/cli/`, `src/mcp.rs`, `src/shell/`) |
+| Le binaire : `main`, ligne de commande lue une fois, serveur MCP qui assemble les outils des studios, coquille (barre des studios, registre, ⌘1/2/3), Préférences (Apparence, Langue, Agents, Studios ; ⌘,) | `app/fullapp/` (`src/cli/`, `src/mcp.rs`, `src/shell/`, `src/preference/`, `locale/`) |
 | Studio Build : l'éditeur d'apps Flutter, le tableau de bord, l'export, les imports, la marketplace, les bancs | `module/build/` |
 | Studio Design | `module/design/` |
 | Studio Screen (captures App Store) | `module/screen/` |
 | Le contrat d'un studio (`Module`, `ModuleInfo`, `ModuleMessage`, `ProjectDirs`, `Args`, `Command`, `McpTools`) et le document Design que Build importe | `lib/module/` |
-| Composants d'interface : couleurs de la barre, polices, contrôles des pages de réglages (`control/`), fonds de fenêtre, rastériseur | `lib/ui/` |
+| Composants d'interface : barre de titre, polices, contrôles des pages de réglages (`control/`), fonds de fenêtre, rastériseur ; couleurs prises au thème, textes `t!()` | `lib/ui/` |
+| Thèmes de couleur : rôles (`Role`), préréglages `preset/dark.toml` et `light.toml`, `color(ui, Role::…)`, choix Sombre / Clair / Système, zones exemptées de la recoloration de Build, anciennes constantes (`legacy`) pour les studios pas encore convertis | `lib/theme/` |
+| Langues de l'interface : Fluent, catalogue par crate (`locale/<langue>/<nom>.ftl`, `catalog!`, `t!`), textes communs, contrôles des clés et des libellés en dur | `lib/i18n/` |
 | Liens avec l'ordinateur : fenêtre native, son, presse-papiers, pipette, ouvrir avec, HTTP, outils lancés depuis le Dock | `lib/platform/` |
 | Agents de code (Claude, Codex, Gemini) et protocole MCP | `lib/agent/` |
 | Écriture sûre, historique annuler/rétablir, fichier des préférences | `lib/store/` |

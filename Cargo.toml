@@ -6,6 +6,8 @@ members = [
     "module/screen",
     "lib/module",
     "lib/ui",
+    "lib/theme",
+    "lib/i18n",
     "lib/platform",
     "lib/agent",
     "lib/store",
@@ -22,6 +24,8 @@ fullapp-design = { path = "module/design" }
 fullapp-screen = { path = "module/screen" }
 fullapp-module = { path = "lib/module" }
 fullapp-ui = { path = "lib/ui" }
+fullapp-theme = { path = "lib/theme" }
+fullapp-i18n = { path = "lib/i18n" }
 fullapp-platform = { path = "lib/platform" }
 fullapp-agent = { path = "lib/agent" }
 fullapp-store = { path = "lib/store" }
