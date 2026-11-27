@@ -88,11 +88,11 @@ pub(crate) static ROWS: &[R] = &[
 
 static PROPS: [PropSpec; 4] = [
     spec_prop!("editBack", "Edit Back of Card", PropType::Bool, SpecValue::Bool, "back", None, "the canvas shows the back (second child); null: false; not exported"),
-    spec_prop!("flipOnTouch", "Flip on Tap", PropType::Bool, SpecValue::Bool, "flip_tap", Some("flip_tap"), "a tap flips the card; null: true"),
+    spec_prop!("flipOnTouch", "Flip on Tap", PropType::Bool, SpecValue::Bool, "flip_tap", Some("flip_tap"), "a tap flips the card; null: true").with_ff("flippableCard.flipOnTapValue"),
     spec_prop!("direction", "Flip Direction", PropType::Choice(&["horizontal", "vertical"]), SpecValue::Choice(DIRECTIONS), "direction", None,
         "FlipDirection.HORIZONTAL or VERTICAL; null: horizontal"),
     spec_prop!("speed", "Flip Animation Duration (ms)", PropType::Number, SpecValue::Number, "duration", Some("duration"),
-        "the flip's duration in milliseconds (whole); null: 400"),
+        "the flip's duration in milliseconds (whole); null: 400").with_ff("flippableCard.animationDurationMillisValue"),
 ];
 
 /// The Flippable Card Properties section (19-flippablecard/02…06): Edit Back of Card, Flip on Tap ⚙, Flip Direction

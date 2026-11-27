@@ -135,7 +135,7 @@ static PROPS: [PropSpec; 50] = [
     SHADOWS,
     // Not `label`: the stored `label` is the field it is kept in, under the name Flutter's InputDecoration gives it.
     PropSpec { name: "labelText", label: "Label Text", ty: PropType::Text, optional: false, help: "InputDecoration's labelText (binding \"label\": no ⚙ in the panel)", binding: Some("label"),
-        fields: &["label"], get: |p| json!(p.label()), set: |p, v| { *p.label_mut() = from("labelText", v)?; Ok(()) }, ff: None, dart: None },
+        fields: &["label"], get: |p| json!(p.label()), set: |p, v| { *p.label_mut() = from("labelText", v)?; Ok(()) }, ff: None, dart: Some("decoration.labelText") },
     bool_prop!("alignLabelWithHint", "Align Label With Hint", "", text_field/text_field_mut.align_label_with_hint).with_ff("textField.inputDecoration.alignLabelWithHintValue").with_dart("decoration.alignLabelWithHint"),
     spec_prop!("customLabelStyle", "Custom Label Style", PropType::Bool, SpecValue::Bool, "label.custom", None, "labelStyle from the three props below while on; null: off (Label Medium)"),
     spec_prop!("labelThemeStyle", "Theme Text Style", PropType::Text, SpecValue::Text, "label.style", None, "with customLabelStyle: a theme text style; null: Label Medium"),
@@ -143,7 +143,7 @@ static PROPS: [PropSpec; 50] = [
     spec_prop!("labelColor", "Text Color", PropType::Color, SpecValue::Color, "label.color", Some("label.color"), "with customLabelStyle; null or \"\": the style's"),
     // Not `hint`: the stored `hint` is the field it is kept in.
     PropSpec { name: "hintText", label: "Hint Text", ty: PropType::Text, optional: false, help: "InputDecoration's hintText, shown while empty; \"\" for none", binding: Some("hint"),
-        fields: &["hint"], get: |p| json!(p.hint()), set: |p, v| { *p.hint_mut() = from("hintText", v)?; Ok(()) }, ff: None, dart: None },
+        fields: &["hint"], get: |p| json!(p.hint()), set: |p, v| { *p.hint_mut() = from("hintText", v)?; Ok(()) }, ff: None, dart: Some("decoration.hintText") },
     spec_prop!("customHintStyle", "Custom Hint Style", PropType::Bool, SpecValue::Bool, "hint.custom", None, "hintStyle from the three props below while on; null: off"),
     spec_prop!("hintThemeStyle", "Theme Text Style", PropType::Text, SpecValue::Text, "hint.style", None, "with customHintStyle: a theme text style; null: Label Medium"),
     spec_prop!("hintFontSize", "Font Size", PropType::Number, SpecValue::Number, "hint.size", Some("hint.size"), "with customHintStyle; null or \"\": the style's"),
@@ -162,7 +162,7 @@ static PROPS: [PropSpec; 50] = [
     PropSpec { name: "filled", label: "Filled", ty: PropType::Bool, optional: false, help: "the field is filled with fillColor", binding: None, fields: &["text_field.not_filled"],
         get: |p| json!(!p.text_field().not_filled), set: |p, v| { p.text_field_mut().not_filled = !from::<bool>("filled", v)?; Ok(()) }, ff: Some("textField.inputDecoration.filledValue"), dart: Some("decoration.filled") },
     color_prop!("borderColor", "Border Color", "border_color", "the enabled border's colour", border_color/border_color_mut),
-    color_prop!("fillColor", "Fill Color", "fill", "with filled", fill/fill_mut),
+    color_prop!("fillColor", "Fill Color", "fill", "with filled", fill/fill_mut).with_dart("decoration.fillColor|backgroundColor"),
     color_prop!("focusBorderColor", "Focus Border Color", "focus_border_color", "the focused border's colour; null: none, transparent (its binding is read only while a colour is set)", text_field/text_field_mut.focus_border_color).with_ff("textField.inputDecoration.focusBorderColorValue"),
     color_prop!("errorBorderColor", "Error Border Color", "error_border_color", "the error and focused error borders' colour; null: none written", text_field/text_field_mut.error_border_color).with_ff("textField.inputDecoration.errorBorderColorValue"),
     PropSpec { name: "borderWidth", label: "Border Width", ty: PropType::Number, optional: false, help: "every border's width", binding: Some("border_width"), fields: &["border_width"],
@@ -182,7 +182,7 @@ static PROPS: [PropSpec; 50] = [
     spec_prop!("suffixIconSize", "Icon Size", PropType::Number, SpecValue::Number, "trailing_size", None, "the suffix icon's size; null: Flutter's (24)").with_ff("textField.trailingIconValue.inputValue.sizeValue"),
     spec_prop!("suffixIconColor", "Icon Color", PropType::Color, SpecValue::Color, "trailing_color", None, "the suffix icon's colour; null: the theme's").with_ff("textField.trailingIconValue.inputValue.colorValue"),
     // Not `obscure`: the stored field it is kept in.
-    bool_prop!("obscureText", "Password Field", "a password: the text is hidden", obscure/obscure_mut),
+    bool_prop!("obscureText", "Password Field", "a password: the text is hidden", obscure/obscure_mut).with_ff("textField.passwordField"),
     bool_prop!("showPasswordToggle", "Toggle Hide Password Icon", "with obscureText: an eye icon (suffixIcon) shows or hides the text", password_toggle/password_toggle_mut),
     bool_prop!("passwordIconAllowKeyboardTraversal", "Allow Keyboard Traversal", "with showPasswordToggle: the eye icon can take keyboard focus (and then a focus border)", password_icon_traversal/password_icon_traversal_mut).with_ff("textField.passwordIconAllowKeyboardTraversal"),
 ];

@@ -74,7 +74,7 @@ static PROPS: [PropSpec; 2] = [
         get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("data", v)?; Ok(()) }, ff: None, dart: None },
     // Not `selectable`: the stored `selectable` is a Text's (SelectionArea).
     PropSpec { name: "selectableText", label: "Selectable", ty: PropType::Bool, optional: false, help: "MarkdownBody's selectable: the text can be selected",
-        binding: Some("selectable"), fields: &["form.selectable"], get: |p| json!(p.form().selectable), set: |p, v| { p.form_mut().selectable = from("selectableText", v)?; Ok(()) }, ff: None, dart: None },
+        binding: Some("selectable"), fields: &["form.selectable"], get: |p| json!(p.form().selectable), set: |p, v| { p.form_mut().selectable = from("selectableText", v)?; Ok(()) }, ff: Some("markdown.selectableValue"), dart: None },
 ];
 
 static HTML_PROPS: [PropSpec; 1] = [

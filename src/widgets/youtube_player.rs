@@ -55,13 +55,13 @@ pub(crate) static ROWS: &[R] = &[
 ];
 
 static PROPS: [PropSpec; 6] = [
-    spec_prop!("url", "URL", PropType::Text, SpecValue::Text, "url", Some("url"), "the video's YouTube address; null: a sample video"),
-    spec_prop!("mute", "Mute Video", PropType::Bool, SpecValue::Bool, "mute", Some("mute"), "null: off"),
-    spec_prop!("showControls", "Show Controls", PropType::Bool, SpecValue::Bool, "controls", Some("controls"), "null: on"),
+    spec_prop!("url", "URL", PropType::Text, SpecValue::Text, "url", Some("url"), "the video's YouTube address; null: a sample video").with_ff("youtubePlayer.urlValue"),
+    spec_prop!("mute", "Mute Video", PropType::Bool, SpecValue::Bool, "mute", Some("mute"), "null: off").with_ff("youtubePlayer.muteValue"),
+    spec_prop!("showControls", "Show Controls", PropType::Bool, SpecValue::Bool, "controls", Some("controls"), "null: on").with_ff("youtubePlayer.showControlsValue"),
     spec_prop!("showFullScreen", "Show Full Screen Control", PropType::Bool, SpecValue::Bool, "fullscreen", Some("fullscreen"),
-        "the full screen button; null: on"),
-    PAUSE_ON_NAVIGATION,
-    spec_prop!("strictRelatedVideos", "Strict related videos", PropType::Bool, SpecValue::Bool, "strict", Some("strict"), "related videos from the same channel only; null: on"),
+        "the full screen button; null: on").with_ff("youtubePlayer.showFullScreen"),
+    PAUSE_ON_NAVIGATION.with_ff("youtubePlayer.pauseOnNavigateValue"),
+    spec_prop!("strictRelatedVideos", "Strict related videos", PropType::Bool, SpecValue::Bool, "strict", Some("strict"), "related videos from the same channel only; null: on").with_ff("youtubePlayer.strictRelatedVideosValue"),
 ];
 
 /// The YouTube Player's panel: its rows, then the 2 px the original leaves under the last switch.

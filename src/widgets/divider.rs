@@ -136,14 +136,14 @@ pub(super) fn styled(p: &WidgetProps, name: &str, styled: &str, args: impl FnOnc
 }
 
 static PROPS: [PropSpec; 7] = [
-    THICKNESS,
-    COLOR,
+    THICKNESS.with_dart("thickness"),
+    COLOR.with_ff("divider.colorValue").with_dart("color"),
     LINE_STYLE_PROP,
     PropSpec { name: "height", label: "Height", ty: PropType::Number, optional: false, help: "the space the divider takes; written only when it differs from thickness", binding: Some("height"), fields: &["height"],
         get: |p| json!(p.height), set: |p, v| { p.height = from("height", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { help: "the SizedBox around the divider; null for the parent's width", ..WIDTH },
-    INDENT,
-    END_INDENT,
+    INDENT.with_ff("divider.indentValue").with_dart("indent"),
+    END_INDENT.with_ff("divider.endIndentValue").with_dart("endIndent"),
 ];
 
 /// The Divider Properties section (10-divider): Line Style, Color ⚙ | Thickness ⚙, Height ⚙ | Width (Optional) ⚙,

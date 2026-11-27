@@ -722,7 +722,8 @@ impl<'a> Lower<'a> {
             "width" | "height" => self.size(out, &a),
             _ => {
                 // Flutter's name of a prop the builder names otherwise (`Button(backgroundColor: …)` is its fillColor).
-                let name = match flutter_prop_name(kind, &a.name) {
+                let own = crate::widgets::prop_at_dart(kind, &a.name).map(|p| p.name).or_else(|| icon_button_fill(kind, &a.name));
+                let name = match own {
                     Some(own) if !crate::widgets::agent_names(kind).contains(&a.name) => own.to_string(),
                     _ => a.name.clone(),
                 };
@@ -2551,7 +2552,6 @@ impl<'a> Lower<'a> {
         for a in &d.args {
             let at = a.value.pos;
             match a.name.as_str() {
-                "labelText" | "hintText" => set_arg(out, &a.name, a.value.clone()),
                 "label" | "hint" => match self.text_of(&a.value) {
                     Some((t, _)) => set_arg(out, &format!("{}Text", a.name), s(at, &t)),
                     None => self.error(at, format!("{} is Text('…'), or {}Text: '…'", a.name, a.name)),
@@ -2562,15 +2562,10 @@ impl<'a> Lower<'a> {
                 },
                 "border" | "enabledBorder" => self.input_border(&a.value, out, false),
                 "focusedBorder" => self.input_border(&a.value, out, true),
-                "filled" => set_arg(out, "filled", a.value.clone()),
-                "fillColor" => {
-                    if let Some(v) = self.color_value(&a.value) { set_arg(out, "fillColor", s(at, &v)); }
-                }
                 "contentPadding" => {
                     let v = self.value(&a.value);
                     set_arg(out, "contentPadding", v);
                 }
-                "isDense" => set_arg(out, "isDense", a.value.clone()),
                 "labelStyle" | "hintStyle" => {
                     let which = &a.name[..a.name.len() - 5];
                     let (props, _) = self.text_style(&a.value);
@@ -2589,7 +2584,6 @@ impl<'a> Lower<'a> {
                     }
                 }
                 "counterText" => {}
-                "alignLabelWithHint" => set_arg(out, "alignLabelWithHint", a.value.clone()),
                 other => match crate::widgets::prop_at_dart(Kind::TextField, &format!("decoration.{other}")) {
                     Some(prop) => {
                         let v = self.prop_value(Kind::TextField, prop.name, a.value.clone());
@@ -3261,18 +3255,8 @@ fn set_widget_fields(w: &mut Call, fields: serde_json::Map<String, Value>, pos: 
     }
 }
 
-/// The builder's prop for a Flutter argument of the same meaning, on a widget written under the builder's kind
-/// (`Button(…)`, as the files show it): the colours Flutter's buttons and boxes name otherwise.
-fn flutter_prop_name(kind: Kind, name: &str) -> Option<&'static str> {
-    match (kind, name) {
-        (Kind::Button, "foregroundColor" | "textColor") => Some("color"),
-        (Kind::Button | Kind::IconButton | Kind::Container | Kind::Card | Kind::TextField, "backgroundColor") => Some("fillColor"),
-        (Kind::IconButton, "color" | "foregroundColor") => Some("iconColor"),
-        (Kind::Container | Kind::Card, "color") => Some("fillColor"),
-        (Kind::ListTile, "tileColor" | "backgroundColor") => Some("tileColor"),
-        (Kind::Switch | Kind::Checkbox, "value") => Some("initialValue"),
-        _ => None,
-    }
+fn icon_button_fill(kind: Kind, name: &str) -> Option<&'static str> {
+    (kind == Kind::IconButton && name == "backgroundColor").then_some("fillColor")
 }
 
 /// Sets an argument, replacing the one of that name.

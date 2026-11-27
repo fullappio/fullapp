@@ -196,11 +196,7 @@ impl Reader<'_> {
             Kind::Text => {
                 let t = group("text");
                 let p = &mut n.props;
-                if let Some(s) = flag(&t, "selectable") { *p.selectable_mut() = s; }
-                if let Some(a) = flag(&t, "autoSize") { *p.auto_size_mut() = a; }
                 if let Some(m) = number(&t, "minFontSizeValue").filter(|m| *m > 0.0) { *p.min_font_size_mut() = Some(m); }
-                if let Some(u) = flag(&t, "underline") { *p.underline_mut() = u; }
-                if let Some(s) = flag(&t, "strikethrough") { p.button_mut().strikethrough = s; }
                 let list = shadows(t.get("shadows"));
                 if !list.is_empty() {
                     let b = p.button_mut();
@@ -340,14 +336,6 @@ impl Reader<'_> {
                     if let Some(r) = num(&b, "borderRadiusDeprecated") { *p.radius_mut() = r; }
                 }
                 let x = p.button_mut();
-                if let Some(c) = colour(&b, "disabledColorValue") { x.disabled_color = c; }
-                if let Some(c) = colour(&b, "disabledTextColorValue") { x.disabled_text_color = c; }
-                if let Some(l) = on(&b, "showLoadingIndicatorValue") { x.show_loading = l; }
-                if let Some(h) = flag(&b, "hasHoverStyle") { x.hover_style = h; }
-                if let Some(c) = colour(&b, "hoverColorValue") { x.hover_color = c; }
-                if let Some(c) = colour(&b, "hoverTextColorValue") { x.hover_text_color = c; }
-                if let Some(c) = colour(&b, "hoverBorderColorValue") { x.hover_border_color = c; }
-                if let Some(e) = number(&b, "hoverElevationValue") { x.hover_elevation = Some(e); }
                 if let Some(pos) = text_of(&b, "iconPosition") { x.icon_trailing = pos == "TRAILING"; }
                 if let Some(pad) = b.get("iconPadding").and_then(padding_of) { x.icon_padding = pad; }
                 if let Some(t) = b.get("text") {
@@ -380,19 +368,7 @@ impl Reader<'_> {
             Kind::DropDown => {
                 let d = group("dropDown");
                 let p = &mut n.props;
-                put_colour(p, "fill", colour(&d, "fillColorValue"));
-                put_number(p, "elevation", number(&d, "elevationValue"));
-                put_number(p, "border_w", number(&d, "borderWidthValue"));
-                put_colour(p, "focus_border", colour(&d, "focusBorderColorValue"));
-                put_on(p, "hides_underline", on(&d, "hidesUnderlineValue"));
-                put_on(p, "fix_position", flag(&d, "fixPosition"));
-                put_on(p, "multi", flag(&d, "isMultiSelect"));
                 if let Some(m) = d.get("margin").and_then(padding_of) { put(p, "margin", format!("{},{},{},{}", m[0], m[1], m[2], m[3])); }
-                if let Some(icon) = at(&d, "iconValue.inputValue") {
-                    if let Some(name) = at(icon, "iconDataValue.inputValue").and_then(icon_value) { put(p, "icon", name); }
-                    put_number(p, "icon_size", number(icon, "sizeValue"));
-                    put_colour(p, "icon_color", colour(icon, "colorValue"));
-                }
             }
             Kind::PinCode => {
                 // Every setting is a row of its own (`widgets::pin_code::ROWS`), which the canvas and the code read.
@@ -401,52 +377,24 @@ impl Reader<'_> {
                 if let Some(k) = text_of(&c, "keyboardType") {
                     put(p, "keyboard", match k.as_str() { "VISIBLE_PASSWORD" => "Visible Password".to_string(), "TEXT" => "Text".into(), "PHONE" => "Phone".into(), "EMAIL_ADDRESS" => "Email".into(), _ => "Number".into() });
                 }
-                put_on(p, "obscure", on(&c, "obscureTextValue"));
                 if let Some(ch) = text_of(&c, "obscuringCharacterValue.inputValue").filter(|s| !s.is_empty()) { put(p, "obscuring", ch); }
-                put_on(p, "blink", on(&c, "blinkWhenObscuringValue"));
                 if let Some(ms) = number(&c, "blinkDurationValue") { put(p, "blink_ms", (ms.round() as i64).to_string()); }
-                put_on(p, "hint", flag(&c, "hintText"));
                 if let Some(ch) = text_of(&c, "hintCharacterValue.inputValue").filter(|s| !s.is_empty()) { put(p, "hint_char", ch); }
-                put_on(p, "autofocus", flag(&c, "autoFocus"));
-                put_on(p, "autofill", flag(&c, "autoFill"));
                 if let Some(a) = text_of(&c, "mainAxisAlignment") { put(p, "align", words(a.trim_start_matches("main_axis_").trim_start_matches("MAIN_AXIS_"))); }
                 if let Some(s) = text_of(&c, "shape") { put(p, "shape", match s.as_str() { "SHAPE_CIRCLE" => "Circle", "SHAPE_UNDERLINE" => "Underline", _ => "Box" }); }
-                put_number(p, "field_h", number(&c, "fieldHeightValue"));
-                put_number(p, "field_w", number(&c, "fieldWidthValue"));
-                put_number(p, "radius", number(&c, "borderRadiusValue"));
-                put_number(p, "border_w", number(&c, "borderWidthValue"));
-                put_colour(p, "active", colour(&c, "activeColorValue"));
-                put_colour(p, "inactive", colour(&c, "inactiveColorValue"));
-                put_colour(p, "selected", colour(&c, "selectedColorValue"));
-                put_number(p, "error_h", num(&c, "errorTextSpace"));
-                put_on(p, "read_only", on(&c, "readOnlyValue"));
-                put_on(p, "active_fill", on(&c, "enableActiveFillValue"));
-                put_colour(p, "active_fill_color", colour(&c, "activeFillColorValue"));
-                put_colour(p, "inactive_fill_color", colour(&c, "inactiveFillColorValue"));
-                put_colour(p, "selected_fill_color", colour(&c, "selectedFillColorValue"));
-                put_on(p, "cursor", flag(&c, "showCursor"));
-                put_colour(p, "cursor_color", colour(&c, "cursorColorValue"));
             }
             Kind::Expandable => {
                 let e = group("expandable");
                 let p = &mut n.props;
-                put_on(p, "tap_header", on(&e, "tapHeaderToToggleValue"));
-                put_on(p, "tap_expand", on(&e, "tapBodyToExpandValue"));
-                put_on(p, "tap_collapse", on(&e, "tapBodyToCollapseValue"));
-                put_on(p, "has_icon", flag(&e, "hasIcon"));
                 if let Some(name) = e.get("collapsedIcon").and_then(icon_value) { put(p, "collapsed_icon", name); }
                 if let Some(name) = e.get("expandedIcon").and_then(icon_value) { put(p, "expanded_icon", name); }
-                put_number(p, "icon_size", number(&e, "iconSizeValue"));
-                put_colour(p, "icon_color", colour(&e, "iconColorValue"));
                 if let Some(pad) = e.get("iconPadding").and_then(padding_of) { put(p, "icon_padding", format!("{},{},{},{}", pad[0], pad[1], pad[2], pad[3])); }
-                put_colour(p, "background", colour(&e, "backgroundColorValue"));
                 // Header Alignment: TOP (the panel's Start), CENTER, BOTTOM (End).
                 if let Some(a) = text_of(&e, "headerAlignment") { put(p, "header_align", match a.as_str() { "CENTER" => "Center", "BOTTOM" => "End", _ => "Start" }); }
             }
             Kind::MouseRegion => {
                 let m = group("mouseRegion");
                 let p = &mut n.props;
-                put_on(p, "opaque", on(&m, "opaqueValue"));
                 if let Some(c) = text_of(&m, "cursor") {
                     // DEFER is Flutter's MouseCursor.defer, the panel's Automatic.
                     put(p, "cursor", if c == "DEFER" { "Automatic".to_string() } else { words(&c) });
@@ -458,14 +406,6 @@ impl Reader<'_> {
                 if on(&g, "isHorizontalValue") == Some(true) { field(fields, "scrollDirection", VarType::String, "horizontal"); }
                 if let Some(s) = on(&g, "shrinkWrapValue") { field(fields, "shrinkWrap", VarType::Boolean, s.to_string()); }
                 if let Some(s) = on(&g, "primaryValue") { field(fields, "primary", VarType::Boolean, s.to_string()); }
-                if let Some(s) = number(&g, "mainAxisSpacingValue") { n.props.form_mut().main_spacing = Some(s); }
-            }
-            Kind::Switch => {
-                let s = group("switchWidget");
-                let p = &mut n.props;
-                if let Some(c) = colour(&s, "activeTrackColorValue") { p.form_mut().active_track_color = c; }
-                if let Some(c) = colour(&s, "inactiveTrackColorValue") { p.form_mut().inactive_track_color = c; }
-                if let Some(c) = colour(&s, "inactiveThumbColorValue") { p.form_mut().inactive_thumb_color = c; }
             }
             Kind::ProgressBar => {
                 // A linear bar's End Radius (barRadius); a ring has none.
@@ -476,7 +416,6 @@ impl Reader<'_> {
                 let name = match kind { Kind::Row => "row", Kind::Column => "column", _ => "listView" };
                 let c = group(name);
                 let p = &mut n.props;
-                if let Some(a) = flag(&c, "listSpacing.applyStartEndSpace") { p.list_view_mut().apply_to_start_end = a; }
                 if kind != Kind::ListView {
                     if let Some(primary) = flag(&c, "primary") { p.scroll_mut().primary = primary; }
                     if let Some(physics) = text_of(&c, "scrollPhysics") {

@@ -101,11 +101,11 @@ static PROPS: [PropSpec; 10] = [
 static SPAN_PROPS: [PropSpec; 7] = [
     PropSpec { help: "the span's text", ..TEXT },
     THEME_STYLE,
-    PropSpec { label: "Color", help: "null keeps the theme style's colour", ..COLOR },
-    FONT_SIZE,
+    PropSpec { label: "Color", help: "null keeps the theme style's colour", ..COLOR }.with_ff("richTextSpan.textSpan.colorValue"),
+    FONT_SIZE.with_ff("richTextSpan.textSpan.fontSizeValue"),
     PropSpec { help: "FontWeight.w700", ..BOLD },
-    ITALIC,
-    UNDERLINE,
+    ITALIC.with_ff("richTextSpan.textSpan.italicValue"),
+    UNDERLINE.with_ff("richTextSpan.textSpan.underline"),
 ];
 
 /// The RichText Properties block, without a title, after Value Key (FFRichTextClass.internalPropertyEditors 0xd7dd00,

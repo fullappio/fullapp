@@ -171,9 +171,9 @@ const INTRINSIC_WIDTH: PropSpec = PropSpec { name: "intrinsicWidth", label: "Use
     help: "in an IntrinsicWidth: every child as wide as the widest (expensive)", binding: None, fields: &["scroll.intrinsic"],
     get: |p| json!(p.scroll().intrinsic), set: |p, v| { p.scroll_mut().intrinsic = from("intrinsicWidth", v)?; Ok(()) }, ff: None, dart: None };
 
-static ROW_PROPS: [PropSpec; 9] = [MAIN_AXIS_ALIGNMENT, CROSS_AXIS_ALIGNMENT, SCROLLABLE, PHYSICS, SPACING, APPLY_TO_START_END, START_SPACING, END_SPACING, INTRINSIC_HEIGHT];
+static ROW_PROPS: [PropSpec; 9] = [MAIN_AXIS_ALIGNMENT, CROSS_AXIS_ALIGNMENT, SCROLLABLE.with_ff("row.scrollable"), PHYSICS, SPACING.with_ff("row.listSpacing.spacingValue"), APPLY_TO_START_END.with_ff("row.listSpacing.applyStartEndSpace"), START_SPACING.with_ff("row.listSpacing.startSpacingValue"), END_SPACING.with_ff("row.listSpacing.endSpacingValue"), INTRINSIC_HEIGHT];
 
-static COLUMN_PROPS: [PropSpec; 10] = [MAIN_AXIS_ALIGNMENT, CROSS_AXIS_ALIGNMENT, SCROLLABLE, PRIMARY, PHYSICS, SPACING, APPLY_TO_START_END, START_SPACING, END_SPACING, INTRINSIC_WIDTH];
+static COLUMN_PROPS: [PropSpec; 10] = [MAIN_AXIS_ALIGNMENT, CROSS_AXIS_ALIGNMENT, SCROLLABLE.with_ff("column.scrollable"), PRIMARY, PHYSICS, SPACING.with_ff("column.listSpacing.spacingValue"), APPLY_TO_START_END.with_ff("column.listSpacing.applyStartEndSpace"), START_SPACING.with_ff("column.listSpacing.startSpacingValue"), END_SPACING.with_ff("column.listSpacing.endSpacingValue"), INTRINSIC_WIDTH];
 
 /// Flex has no intrinsic size; the panel shows Apply to Start & End and Start / End Spacing, the export never writes
 /// them (PLAN_MIGRATION.md, bugs found during the migration).

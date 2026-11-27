@@ -176,7 +176,7 @@ impl PropSpec {
 }
 
 pub fn prop_at_dart(kind: Kind, argument: &str) -> Option<&'static PropSpec> {
-    spec(kind)?.props.iter().find(|p| p.dart == Some(argument))
+    spec(kind)?.props.iter().find(|p| p.dart.is_some_and(|d| d.split('|').any(|a| a == argument)))
 }
 
 /// What a widget's `code()` gives the generator (crate::codegen::Gen::node writes it inside the common wrappers).

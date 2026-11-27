@@ -81,13 +81,13 @@ const INACTIVE_THUMB_COLOR: PropSpec = PropSpec { name: "inactiveThumbColor", la
     fields: &["form.inactive_thumb_color"], get: |p| color_value(&p.form().inactive_thumb_color), set: |p, v| { p.form_mut().inactive_thumb_color = color_from("inactiveThumbColor", v)?; Ok(()) }, ff: None, dart: None };
 
 static PROPS: [PropSpec; 12] = [
-    toggle::initial_value("Switch Initial Value"),
+    toggle::initial_value("Switch Initial Value").with_ff("switchWidget.initialValueValue").with_dart("value"),
     // Not `color`: the stored `color` is this widget's active colour.
     PropSpec { name: "activeColor", label: "Active Color", ty: PropType::Color, optional: true, help: "the thumb while on", binding: Some("color"), fields: &["color"],
-        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("activeColor", v)?; Ok(()) }, ff: None, dart: None },
-    ACTIVE_TRACK_COLOR,
-    INACTIVE_TRACK_COLOR,
-    INACTIVE_THUMB_COLOR,
+        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("activeColor", v)?; Ok(()) }, ff: Some("switchWidget.activeColorValue"), dart: None },
+    ACTIVE_TRACK_COLOR.with_ff("switchWidget.activeTrackColorValue"),
+    INACTIVE_TRACK_COLOR.with_ff("switchWidget.inactiveTrackColorValue"),
+    INACTIVE_THUMB_COLOR.with_ff("switchWidget.inactiveThumbColorValue"),
     toggle::PLATFORM_TYPE,
     toggle::disable_options("Switch Disable Options"),
     toggle::DISABLE_PREVIEW,
@@ -98,15 +98,15 @@ static PROPS: [PropSpec; 12] = [
 ];
 
 static TILE_PROPS: [PropSpec; 21] = [
-    toggle::initial_value("Switch Initial Value"),
+    toggle::initial_value("Switch Initial Value").with_ff("switchListTile.initialValueValue"),
     list_tile::TITLE,
     list_tile::SUBTITLE,
     list_tile::TITLE_STYLE,
     list_tile::SUBTITLE_STYLE,
-    list_tile::TILE_COLOR,
+    list_tile::TILE_COLOR.with_ff("switchListTile.tileColorValue"),
     // Not `color`: the stored `color` is this widget's active thumb colour.
     PropSpec { name: "activeThumbColor", label: "Active Thumb Color", ty: PropType::Color, optional: true, help: "the thumb while on", binding: Some("color"), fields: &["color"],
-        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("activeThumbColor", v)?; Ok(()) }, ff: None, dart: None },
+        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("activeThumbColor", v)?; Ok(()) }, ff: Some("switchListTile.activeColorValue"), dart: None },
     PropSpec { label: "Track Color", ..ACTIVE_TRACK_COLOR },
     PropSpec { help: "the thumb while off; null for the theme's", ..INACTIVE_THUMB_COLOR },
     PropSpec { help: "the track while off; null for the theme's", ..INACTIVE_TRACK_COLOR },

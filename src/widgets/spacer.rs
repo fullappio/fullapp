@@ -40,7 +40,7 @@ static PROPS: [PropSpec; 1] = [
             if flex > 99 { return Err(format!("\"flex\" is at most 99, not {flex}")); }
             p.flex = flex as _;
             Ok(())
-        }, ff: None, dart: None },
+        }, ff: Some("spacer.flexValue"), dart: Some("flex") },
 ];
 
 /// The Spacer Properties section (09-spacer): Flex ⚙ in a 132-wide field; drawn by crate::layout_props::spacer.

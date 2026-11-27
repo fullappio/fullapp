@@ -71,9 +71,9 @@ static PROPS: [PropSpec; 23] = [
         get: |p| json!(p.form().animate), set: |p, v| { p.form_mut().animate = from("animation", v)?; Ok(()) }, ff: None, dart: None },
     // Not `color`: the stored `color` holds it, a text's colour elsewhere.
     PropSpec { name: "progressColor", label: "Progress Color", ty: PropType::Color, optional: true, help: "the progress' colour", binding: Some("color"),
-        fields: &["color"], get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("progressColor", v)?; Ok(()) }, ff: None, dart: None },
+        fields: &["color"], get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("progressColor", v)?; Ok(()) }, ff: Some("progressBar.progressColorValue"), dart: None },
     PropSpec { name: "backgroundColor", label: "Background Color", ty: PropType::Color, optional: true, help: "the track's colour", binding: Some("fill"), fields: &["fill"],
-        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("backgroundColor", v)?; Ok(()) }, ff: None, dart: None },
+        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("backgroundColor", v)?; Ok(()) }, ff: Some("progressBar.backgroundColorValue"), dart: None },
     PropSpec { help: "the text in the middle (center); empty for none", ..TEXT },
     PropSpec { help: "a theme text style; empty for Headline Small", ..THEME_STYLE },
     spec_prop!("textColor", "Text Color", PropType::Color, SpecValue::Color, "text_color", Some("text_color"), "the centre text's colour; null or \"\": its theme style's"),

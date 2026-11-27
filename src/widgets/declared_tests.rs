@@ -108,17 +108,20 @@ fn every_declared_setting_goes_from_flutterflow_to_dart_and_back() {
             } else if let Err(e) = (prop.set)(&mut node.props, s.agent.clone()) {
                 problems.push(format!("{:?}.{}: refuses {}: {e}", spec.kind, prop.name, s.agent));
             }
-            let Some(argument) = prop.dart else { continue };
-            let last = argument.rsplit('.').next().unwrap_or(argument);
-            if !exported(&node).contains(&format!("{last}:")) {
-                problems.push(format!("{:?}.{}: its code has no {last}:", spec.kind, prop.name));
+            let Some(arguments) = prop.dart else { continue };
+            let code = exported(&node);
+            let lasts: Vec<&str> = arguments.split('|').map(|a| a.rsplit('.').next().unwrap_or(a)).collect();
+            if !lasts.iter().any(|last| code.contains(&format!("{last}:"))) {
+                problems.push(format!("{:?}.{}: its code has none of {}", spec.kind, prop.name, lasts.join(", ")));
             }
-            let code = flutter_call(spec.kind, argument, &s.dart);
-            match read_back(spec.kind, &code) {
-                Err(e) => problems.push(format!("{:?}.{}: {code} isn't read: {e}", spec.kind, prop.name)),
-                Ok(n) => {
-                    let read = (prop.get)(&n.props);
-                    if !same(&read, &s.agent) { problems.push(format!("{:?}.{}: {code} reads as {read}", spec.kind, prop.name)); }
+            for argument in arguments.split('|') {
+                let code = flutter_call(spec.kind, argument, &s.dart);
+                match read_back(spec.kind, &code) {
+                    Err(e) => problems.push(format!("{:?}.{}: {code} isn't read: {e}", spec.kind, prop.name)),
+                    Ok(n) => {
+                        let read = (prop.get)(&n.props);
+                        if !same(&read, &s.agent) { problems.push(format!("{:?}.{}: {code} reads as {read}", spec.kind, prop.name)); }
+                    }
                 }
             }
         }

@@ -69,11 +69,11 @@ pub(super) const MAIN_AXIS_SPACING: PropSpec = PropSpec { name: "mainAxisSpacing
 
 static PROPS: [PropSpec; 6] = [
     CROSS_AXIS_COUNT,
-    CROSS_AXIS_SPACING,
-    MAIN_AXIS_SPACING,
+    CROSS_AXIS_SPACING.with_ff("gridView.crossAxisSpacingValue").with_dart("crossAxisSpacing"),
+    MAIN_AXIS_SPACING.with_ff("gridView.mainAxisSpacingValue").with_dart("mainAxisSpacing"),
     PropSpec { name: "childAspectRatio", label: "Child Aspect Ratio", ty: PropType::Number, optional: false,
         help: "each child's width over its height (along the cross axis over the main axis)", binding: Some("aspect"), fields: &["aspect"],
-        get: |p| json!(p.aspect()), set: |p, v| { *p.aspect_mut() = from("childAspectRatio", v)?; Ok(()) }, ff: None, dart: None },
+        get: |p| json!(p.aspect()), set: |p, v| { *p.aspect_mut() = from("childAspectRatio", v)?; Ok(()) }, ff: Some("gridView.childAspectRatioValue"), dart: Some("childAspectRatio") },
     PropSpec { help: "the grid's padding before its first row (column on a horizontal grid); null for none", ..super::flex::START_SPACING },
     PropSpec { help: "the grid's padding after its last row (column on a horizontal grid); null for none", ..super::flex::END_SPACING },
 ];

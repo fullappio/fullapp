@@ -1956,8 +1956,6 @@ impl Reader<'_> {
                 if let Some(s) = self.text(p, "text", Some(&t), owner) { *p.text_mut() = s; }
                 if let Some(c) = colour(&t, "colorValue") { *p.color_mut() = c; } else { self.bind_parameter(p, "color", t.get("colorValue"), owner, VarType::Color); }
                 self.bind_conditional_colour(p, "color", t.get("colorValue"), owner);
-                if let Some(lines) = num(&t, "maxLinesValue.inputValue") { *p.max_lines_mut() = lines as u32; }
-                if let Some(size) = num(&t, "fontSizeValue.inputValue") { *p.font_size_mut() = size; }
                 if let Some(w) = text_of(&t, "fontWeightValue.inputValue") {
                     let weight = w.trim_start_matches('w').parse::<u32>().unwrap_or(400);
                     // The weight as written (the panel's Font Weight, FontWeight.w700 in the code), Bold for w600.
@@ -1969,7 +1967,6 @@ impl Reader<'_> {
                     // regular or semi-bold).
                     if weight != 600 && weight != 400 { p.button_mut().font_weight = weight as u16; }
                 }
-                if let Some(italic) = flag(&t, "italicValue.inputValue") { *p.italic_mut() = italic; }
                 // A style written on the widget: its own family too.
                 if text_of(&t, "themeStyle").as_deref() == Some("CUSTOM") {
                     if let Some(f) = text_of(&t, "fontFamily").filter(|f| !f.is_empty()) { p.button_mut().font_family = f; }
@@ -1982,23 +1979,15 @@ impl Reader<'_> {
                 // No style of its own: 14 dp regular in the original's builder (AppointmentDetailPage,
                 // "Annuler le rendez-vous"), i.e. Body Medium, not the new-button Title Small.
                 match text_of(&b, "text.themeStyle") { Some(style) => *p.style_mut() = theme_style(&style), None => { *p.style_mut() = "Body Medium".into(); *p.bold_mut() = false; } }
-                if let Some(c) = colour(&b, "text.colorValue") { *p.color_mut() = c; }
                 self.bind_conditional_colour(p, "color", at(&b, "text.colorValue"), owner);
-                if let Some(size) = num(&b, "text.fontSizeValue.inputValue") { *p.font_size_mut() = size; }
-                if let Some(c) = colour(&b, "fillColorValue") { *p.fill_mut() = c; }
                 self.bind_conditional_colour(p, "fill", b.get("fillColorValue"), owner);
-                if let Some(c) = colour(&b, "borderColorValue") { *p.border_color_mut() = c; }
-                if let Some(w) = num(&b, "borderWidthValue.inputValue") { *p.border_width_mut() = w; }
                 if let Some(r) = radius(&b, "borderRadius") { *p.radius_mut() = r; }
-                if let Some(e) = num(&b, "elevationValue.inputValue") { *p.elevation_mut() = e; }
                 if let Some(icon) = icon_name(&b, "iconValue.inputValue") { *p.icon_mut() = icon; }
                 // An icon the component's caller passes: bound to it, its UI Builder icon meanwhile
                 // (VocoStar CardToken's "Upgrade plan" crown, passed by SettingsUser).
                 else if self.bind_parameter(p, "icon", b.get("iconValue"), owner, VarType::String) {
                     if let Some(name) = at(&b, "iconValue.variable.uiBuilderValue.icon.iconDataValue.inputValue").and_then(icon_value) { *p.icon_mut() = name; }
                 }
-                if let Some(size) = num(&b, "iconValue.inputValue.sizeValue.inputValue") { *p.icon_size_mut() = size; }
-                if let Some(c) = colour(&b, "iconValue.inputValue.colorValue") { p.button_mut().icon_color = c; }
                 if let Some(w) = text_of(&b, "text.fontWeightValue.inputValue") { p.button_mut().font_weight = w.trim_start_matches('w').parse().unwrap_or(0); }
                 if colour(&b, "fillColorValue").is_none() { self.bind_parameter(p, "fill", b.get("fillColorValue"), owner, VarType::Color); }
                 // Its padding around it (the generated Padding) apart from the button's own inner
@@ -2037,14 +2026,9 @@ impl Reader<'_> {
                         p.spec.insert("bg_fit".into(), fit);
                     }
                 }
-                if let Some(w) = num(&c, "minDimensions.width.pixelsValue.inputValue").filter(|v| v.is_finite()) { p.container_mut().min_width = w; }
-                if let Some(h) = num(&c, "minDimensions.height.pixelsValue.inputValue").filter(|v| v.is_finite()) { p.container_mut().min_height = h; }
-                if let Some(w) = num(&c, "maxDimensions.width.pixelsValue.inputValue").filter(|v| v.is_finite()) { p.container_mut().max_width = w; }
-                if let Some(h) = num(&c, "maxDimensions.height.pixelsValue.inputValue").filter(|v| v.is_finite()) { p.container_mut().max_height = h; }
                 if let Some(w) = num(&c, "boxDecoration.borderWidthValue.inputValue") { *p.border_width_mut() = w; }
                 if let Some(r) = radius(&c, "boxDecoration.borderRadius") { *p.radius_mut() = r; }
                 if text_of(&c, "boxDecoration.boxShape").as_deref() == Some("FF_BOX_SHAPE_CIRCLE") { *p.radius_mut() = 999.0; }
-                if let Some(e) = num(&c, "elevationValue.inputValue") { *p.elevation_mut() = e; }
                 // A container takes its content's size until given one.
                 p.width_mode = SizeMode::Auto;
                 p.height_mode = SizeMode::Auto;
@@ -2069,12 +2053,6 @@ impl Reader<'_> {
                 if let Some(m) = text_of(&c, "mainAxisAlignmentValue.inputValue").or_else(|| text_of(&c, "mainAxisAlignment")) { *p.main_axis_mut() = main_axis(&m); }
                 // Left out, the cross axis is Flutter's default: centred.
                 *p.cross_axis_mut() = text_of(&c, "crossAxisAlignmentValue.inputValue").or_else(|| text_of(&c, "crossAxisAlignment")).map(|x| cross_axis(&x)).unwrap_or(CrossAxis::Center);
-                if let Some(s) = num(&c, "listSpacing.spacingValue.inputValue") { *p.spacing_mut() = s; }
-                // Spacing before the first child and after the last (VocoStar onboard04: 15 under
-                // "Enable Notifications").
-                if let Some(s) = num(&c, "listSpacing.startSpacingValue.inputValue") { p.list_view_mut().start_spacing = Some(s); }
-                if let Some(s) = num(&c, "listSpacing.endSpacingValue.inputValue") { p.list_view_mut().end_spacing = Some(s); }
-                if let Some(scroll) = flag(&c, "scrollable") { p.scroll_mut().scrollable = scroll; }
                 // Main Axis Size: min (the original's minSizeValue), else Flutter's max.
                 if at(&c, "minSizeValue.inputValue").and_then(Value::as_bool) == Some(true) {
                     n.inspector.widget_fields.insert("mainAxisSize".into(), Input::literal(VarType::String, "min"));
@@ -2092,7 +2070,6 @@ impl Reader<'_> {
             Kind::Icon => {
                 let i = v.get("icon").cloned().unwrap_or(Value::Null);
                 if let Some(name) = at(&i, "iconDataValue.inputValue").and_then(icon_value) { *p.icon_mut() = name; }
-                if let Some(size) = num(&i, "sizeValue.inputValue") { *p.icon_size_mut() = size; }
                 if let Some(c) = colour(&i, "colorValue") { *p.color_mut() = c; } else { self.bind_parameter(p, "color", i.get("colorValue"), owner, VarType::Color); }
                 self.bind_conditional_colour(p, "color", i.get("colorValue"), owner);
                 // The whole icon passed by the component's caller (a widget property): the caller's
@@ -2105,14 +2082,7 @@ impl Reader<'_> {
             }
             Kind::IconButton => {
                 let i = v.get("iconButton").cloned().unwrap_or(Value::Null);
-                if let Some(name) = at(&i, "iconValue.inputValue.iconDataValue.inputValue").and_then(icon_value) { *p.icon_mut() = name; }
-                if let Some(size) = num(&i, "iconValue.inputValue.sizeValue.inputValue") { *p.icon_size_mut() = size; }
-                if let Some(c) = colour(&i, "iconValue.inputValue.colorValue") { *p.color_mut() = c; }
                 *p.fill_mut() = colour(&i, "fillColorValue").unwrap_or(ColorRef::None);
-                if let Some(c) = colour(&i, "borderColorValue") { *p.border_color_mut() = c; }
-                if let Some(w) = num(&i, "borderWidthValue.inputValue") { *p.border_width_mut() = w; }
-                if let Some(r) = num(&i, "borderRadiusValue.inputValue") { *p.radius_mut() = r; }
-                if let Some(size) = num(&i, "buttonSize.pixelsValue.inputValue") { p.width = size; }
             }
             Kind::Image | Kind::CircleImage => {
                 // Only the archive's own picture: not the palette's sample photo for a new image.
@@ -2159,18 +2129,11 @@ impl Reader<'_> {
                     n.inspector.widget_fields.insert("maxLines".into(), Input::literal(VarType::Integer, (lines.max(0.0) as i64).to_string()));
                 }
                 if let Some(lines) = num(&t, "minLinesValue.inputValue") { n.inspector.widget_fields.insert("minLines".into(), Input::literal(VarType::Integer, (lines.max(0.0) as i64).to_string())); }
-                if flag(&t, "passwordField").unwrap_or(false) { *p.obscure_mut() = true; }
             }
             Kind::ListView => {
                 let l = v.get("listView").cloned().unwrap_or(Value::Null);
-                if let Some(s) = num(&l, "listSpacing.spacingValue.inputValue") { *p.spacing_mut() = s; }
-                // Spacing before the first child and after the last (VocoStar onboard04: 15 under
-                // "Enable Notifications").
-                if let Some(s) = num(&l, "listSpacing.startSpacingValue.inputValue") { p.list_view_mut().start_spacing = Some(s); }
-                if let Some(s) = num(&l, "listSpacing.endSpacingValue.inputValue") { p.list_view_mut().end_spacing = Some(s); }
                 // Reorderable (a ReorderableListView.builder, its On Reorder flow) and how an item is grabbed: Crypto
                 // Portfolio's currencies were a plain list, their On Reorder never exported.
-                if let Some(r) = flag(&l, "reorderable") { p.list_view_mut().reorderable = r; }
                 match text_of(&l, "dragMode").as_deref() {
                     Some(m) if m.contains("ENTIRE") => p.list_view_mut().drag_handle = crate::model::DragHandle::EntireItem,
                     Some(m) if m.contains("CUSTOM") => p.list_view_mut().drag_handle = crate::model::DragHandle::Custom,
@@ -2190,17 +2153,12 @@ impl Reader<'_> {
                 let g = v.get("gridView").cloned().unwrap_or(Value::Null);
                 // A count chosen by conditions shows its UI Builder value (VocoStar UserVocals: 3).
                 if let Some(c) = num(&g, "crossAxisCountValue.inputValue").or_else(|| text_of(&g, "crossAxisCountValue.variable.uiBuilderValue.serializedValue").and_then(|v| v.parse().ok())) { *p.columns_mut() = c as u32; }
-                if let Some(s) = num(&g, "crossAxisSpacingValue.inputValue") { *p.spacing_mut() = s; }
-                if let Some(a) = num(&g, "childAspectRatioValue.inputValue") { *p.aspect_mut() = a; }
             }
             Kind::Divider => {
                 let d = v.get("divider").cloned().unwrap_or(Value::Null);
-                if let Some(c) = colour(&d, "colorValue") { *p.color_mut() = c; }
                 if let Some(t) = num(&d, "thicknessValue.inputValue") { *p.border_width_mut() = t; p.height = t; }
                 // Its height (the space it takes), indents and width (`lineWidth`).
                 if let Some(h) = num(&d, "heightValue.inputValue").filter(|h| h.is_finite() && *h >= 0.0) { p.height = h; }
-                if let Some(i) = num(&d, "indentValue.inputValue").filter(|i| i.is_finite()) { p.form_mut().indent = Some(i); }
-                if let Some(i) = num(&d, "endIndentValue.inputValue").filter(|i| i.is_finite()) { p.form_mut().end_indent = Some(i); }
                 if let Some(w) = num(&d, "widthValue.inputValue").filter(|w| w.is_finite() && *w > 0.0) { p.form_mut().line_width = Some(w); }
                 // FFDivider.lineStyle (FFDividerLineStyle: SOLID, DASHED, DOTTED, DASHDOTTED).
                 match text_of(&d, "lineStyle").as_deref() {
@@ -2212,16 +2170,12 @@ impl Reader<'_> {
             }
             Kind::Card => {
                 let c = v.get("card").cloned().unwrap_or(Value::Null);
-                if let Some(col) = colour(&c, "colorValue") { *p.fill_mut() = col; }
                 if let Some(r) = radius(&c, "borderRadius") { *p.radius_mut() = r; }
-                if let Some(e) = num(&c, "elevationValue.inputValue") { *p.elevation_mut() = e; }
             }
             Kind::RichTextSpan => {
                 let t = at(v, "richTextSpan.textSpan").cloned().unwrap_or(Value::Null);
                 if let Some(style) = text_of(&t, "themeStyle") { *p.style_mut() = theme_style(&style); }
                 if let Some(s) = self.text(p, "text", Some(&t), owner) { *p.text_mut() = s; }
-                if let Some(c) = colour(&t, "colorValue") { *p.color_mut() = c; }
-                if let Some(size) = num(&t, "fontSizeValue.inputValue") { *p.font_size_mut() = size; }
                 if let Some(w) = text_of(&t, "fontWeightValue.inputValue") {
                     // A span's weight as it is (its « bold » is FlutterFlow's default span's w700).
                     let weight = w.trim_start_matches('w').parse::<u32>().unwrap_or(400);
@@ -2229,18 +2183,13 @@ impl Reader<'_> {
                     if weight < 600 { p.spec.insert("weight_regular".into(), "1".into()); }
                     if weight != 700 && weight != 400 { p.button_mut().font_weight = weight as u16; }
                 }
-                if let Some(i) = flag(&t, "italicValue.inputValue") { *p.italic_mut() = i; }
-                if let Some(u) = flag(&t, "underline") { *p.underline_mut() = u; }
             }
             Kind::RichText => { if let Some(style) = text_of(v, "richText.textStyle.themeStyle") { *p.style_mut() = theme_style(&style); } }
-            Kind::Spacer => { if let Some(f) = num(v, "spacer.flexValue.inputValue") { p.flex = f as u32; } }
             Kind::Wrap => {
                 // FFWrap (ff_protos, evidence/scaffold-deep/snapshot/text/classes.txt and objs.txt): spacingValue,
                 // runSpacingValue, childAlignment and runAlignment (FFWrapAlignment), crossAxisAlignment
                 // (FFWrapCrossAlignment), direction (FFAxis), verticalDirection, clipBehavior (FFClip).
                 let w = v.get("wrap").cloned().unwrap_or(Value::Null);
-                if let Some(s) = num(&w, "spacingValue.inputValue") { *p.spacing_mut() = s; }
-                if let Some(s) = num(&w, "runSpacingValue.inputValue") { p.form_mut().run_spacing = s; }
                 let alignment = |name: &str| match name {
                     "wrap_start" => Some("Start"), "wrap_end" => Some("End"), "wrap_center" => Some("Center"),
                     "wrap_space_between" => Some("Space Between"), "wrap_space_around" => Some("Space Around"), "wrap_space_evenly" => Some("Space Evenly"), _ => None,
@@ -2259,12 +2208,10 @@ impl Reader<'_> {
             }
             Kind::Switch => {
                 let s = v.get("switchWidget").cloned().unwrap_or(Value::Null);
-                if let Some(on) = flag(&s, "initialValueValue.inputValue") { *p.checked_mut() = on; }
                 // Set from a variable (VocoStar MenuBottom's switch starts on Is Light Mode).
                 if let Some(b) = at(&s, "initialValueValue.variable").and_then(|var| self.passed_variable(var, owner, VarType::Boolean)).and_then(|input| input.variable) {
                     p.bindings.insert("checked".into(), *b);
                 }
-                if let Some(c) = colour(&s, "activeColorValue") { *p.color_mut() = c; }
             }
             Kind::ProgressBar => {
                 let b = v.get("progressBar").cloned().unwrap_or(Value::Null);
@@ -2288,8 +2235,6 @@ impl Reader<'_> {
                 }
                 if let Some(thick) = num(&b, "size.height.pixelsValue.inputValue") { p.height = thick; }
                 if let Some(style) = text_of(&b, "text.themeStyle") { *p.style_mut() = theme_style(&style); }
-                if let Some(c) = colour(&b, "progressColorValue") { *p.color_mut() = c; }
-                if let Some(c) = colour(&b, "backgroundColorValue") { *p.fill_mut() = c; }
                 if let Some(s) = self.text(p, "text", b.get("text"), owner) { *p.text_mut() = s; }
             }
             Kind::DropDown => {
@@ -2309,7 +2254,6 @@ impl Reader<'_> {
                         p.spec.insert("option_label_list".into(), labels.join("\n"));
                     }
                 }
-                if let Some(hint) = text_of(&d, "searchHintText.textValue.inputValue") { p.spec.insert("search_hint".into(), hint); }
                 if flag(&d, "isSearchable") == Some(true) { p.spec.insert("search".into(), "true".into()); }
                 if let Some(s) = self.text(p, "hint", d.get("hintText"), owner) { *p.hint_mut() = s; }
                 // An initial option chosen by conditions: the builder labels it by how many it
@@ -2321,22 +2265,17 @@ impl Reader<'_> {
                     }
                 }
                 if let Some(c) = colour(&d, "fillColorValue") { *p.fill_mut() = c; }
-                if let Some(c) = colour(&d, "borderColorValue") { *p.border_color_mut() = c; }
-                if let Some(r) = num(&d, "borderRadiusValue.inputValue") { *p.radius_mut() = r; }
                 dimensions(p, &d, "dimensions");
             }
             Kind::ChoiceChips => {
                 let c = v.get("choiceChips").cloned().unwrap_or(Value::Null);
                 if let Some(Value::Array(options)) = at(&c, "options") { *p.options_mut() = options.iter().filter_map(|o| text_of(o, "textValue.inputValue").or_else(|| text_of(o, "label.textValue.inputValue"))).collect(); }
-                if let Some(s) = num(&c, "chipSpacingValue.inputValue") { *p.spacing_mut() = s; }
             }
             Kind::ListTile | Kind::SlidableListTile => {
                 let l = v.get("listTile").cloned().unwrap_or(Value::Null);
                 if let Some(s) = self.text(p, "text", l.get("title"), owner) { *p.text_mut() = s; }
                 if let Some(s) = self.text(p, "label", l.get("subtitle"), owner) { *p.label_mut() = s; }
-                if let Some(c) = colour(&l, "colorValue") { *p.fill_mut() = c; }
                 if let Some(r) = radius(&l, "borderRadius") { *p.radius_mut() = r; }
-                if let Some(icon) = at(&l, "trailingValue.inputValue.iconDataValue.inputValue").and_then(icon_value) { *p.icon_mut() = icon; }
             }
             Kind::Expandable => {
                 let e = v.get("expandable").cloned().unwrap_or(Value::Null);
@@ -2357,22 +2296,10 @@ impl Reader<'_> {
                 // the palette default; VocoStar onboard00 measured 40 dp too short without this).
                 let side = |k: &str| num(&pv, &format!("margin.{k}Value.inputValue")).unwrap_or(0.0);
                 pv_props.margin = [side("left"), side("top"), side("right"), side("bottom")];
-                if let Some(on) = flag(&pv, "indicatorOptions.hasIndicator") { pv_props.show_indicator = on; }
                 if let Some(x) = num(&pv, "indicatorOptions.alignment.xValue.inputValue") { pv_props.indicator_x = x; }
                 if let Some(y) = num(&pv, "indicatorOptions.alignment.yValue.inputValue") { pv_props.indicator_y = y; }
-                if let Some(v) = num(&pv, "indicatorOptions.dotWidthValue.inputValue") { pv_props.dot_width = v; }
-                if let Some(v) = num(&pv, "indicatorOptions.dotHeightValue.inputValue") { pv_props.dot_height = v; }
-                if let Some(v) = num(&pv, "indicatorOptions.spacingValue.inputValue") { pv_props.spacing = v; }
-                if let Some(v) = num(&pv, "indicatorOptions.expansionFactor") { pv_props.expansion_factor = v; }
-                if let Some(v) = num(&pv, "indicatorOptions.borderRadiusValue.inputValue") { pv_props.radius = v; }
-                if let Some(c) = colour(&pv, "indicatorOptions.activeColorValue") { pv_props.active_color = c; }
-                if let Some(c) = colour(&pv, "indicatorOptions.inactiveColorValue") { pv_props.inactive_color = c; }
-                if let Some(i) = num(&pv, "initialPageIndexValue.inputValue") { pv_props.initial_index = i as u32; }
                 // Its axis, swiping, keeping its pages, updating the page on a swipe, the dots' outline and padding.
                 if let Some(d) = text_of(&pv, "scrollDirection") { pv_props.vertical = d.contains("VERTICAL"); }
-                if let Some(b) = flag(&pv, "allowScrolling") { pv_props.allow_swipe = b; }
-                if let Some(b) = flag(&pv, "keepPagesAlive") { pv_props.keep_alive = b; }
-                if let Some(b) = flag(&pv, "updatePageOnSwipe") { pv_props.update_on_swipe = b; }
                 if let Some(b) = flag(&pv, "indicatorOptions.outline") { pv_props.outline = b; }
                 if let Some(pad) = at(&pv, "indicatorOptions.indicatorPadding").and_then(padding_of) { pv_props.indicator_padding = pad; }
             }
