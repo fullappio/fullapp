@@ -108,6 +108,7 @@ mod marketplace_pages_bench;
 mod ff_import_actions;
 mod ff_import_data;
 mod marketplace_bench;
+mod marketplace_import;
 mod panel_dump;
 mod custom_classes;
 mod document_names;
@@ -357,6 +358,24 @@ fn main() -> eframe::Result<()> {
         Ok(request) => request,
         Err(error) => { eprintln!("{error}"); std::process::exit(2); }
     };
+    // --marketplace-schema learn|check <marketplace-local>: the proto schema the templates are read with, learned from
+    // their JSON, or checked against it (crate::marketplace_import::learn).
+    if let Some(i) = args.iter().position(|a| a == "--marketplace-schema") {
+        if let Err(e) = marketplace_import::learn::cli(&args[i + 1..]) { eprintln!("{e}"); std::process::exit(1); }
+        return Ok(());
+    }
+    // --marketplace-assets <marketplace-local> [--workers N] [--refresh] [--retry-dead]: the media every template uses,
+    // fetched into the cache clones read them from (crate::marketplace_import::assets).
+    if let Some(i) = args.iter().position(|a| a == "--marketplace-assets") {
+        if let Err(e) = marketplace_import::assets::cli(&args[i + 1..]) { eprintln!("{e}"); std::process::exit(1); }
+        return Ok(());
+    }
+    // --marketplace-parity <marketplace-local> <folder of archives>: the Rust import against archives made otherwise
+    // (crate::marketplace_import::parity).
+    if let Some(i) = args.iter().position(|a| a == "--marketplace-parity") {
+        if let Err(e) = marketplace_import::parity::cli(&args[i + 1..]) { eprintln!("{e}"); std::process::exit(1); }
+        return Ok(());
+    }
     // --marketplace-bench <folder of zips>: every marketplace template imported as « Clone for Free » does, with its
     // actions left out and the problems panel's errors (crate::marketplace_bench).
     if args.iter().any(|a| a == "--marketplace-bench") {

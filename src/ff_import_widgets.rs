@@ -3,7 +3,7 @@
 //! a title, VerticalDivider, Markdown, RatingBar, Slider, Badge, Blur, Transform, ToggleIcon, Carousel, StaggeredView,
 //! CountController, VideoPlayer, Timer, PinCode, Tooltip, RadioButton, CheckboxGroup, Barcode, Calendar, Signature,
 //! AspectRatio, the hero of a picture, and the Scaffold's FloatingActionButton and drawers (`page_elements`).
-//! The names are those of FlutterFlow's current export (`scripts/marketplace/migrate.py` brings the old templates to it).
+//! The names are those of FlutterFlow's current export (`marketplace_import::migrate` brings the old templates to it).
 
 use super::{at, colour, dimensions, flag, icon_value, num, padding_of, radius, text_of, words, Reader};
 use crate::model::*;

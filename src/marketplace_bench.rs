@@ -1,10 +1,11 @@
-//! The marketplace import bench: every archive of the local marketplace (`marketplace-local/fullapp/<id>.zip`, the
-//! « Download Project YAMLs » layout `scripts/marketplace/native.py` writes) imported as the « Clone for Free » button
-//! does (`ff_import::marketplace_project`, then what opening the project does: `app::prepare_opened`), with what each
-//! one gives: the actions read and left out (by kind and by reason), the values left unread, and the errors of the
-//! problems panel (`diagnostics::of_project`).
+//! The marketplace import bench: every template of the local marketplace (`marketplace-local`, its sources
+//! `templates/<id>.pbtxt`) imported as the « Clone for Free » button does (`marketplace_import::import`, then what
+//! opening the project does: `app::prepare_opened`), with what each one gives: the actions read and left out (by kind
+//! and by reason), the values left unread, and the errors of the problems panel (`diagnostics::of_project`). The media
+//! come from the cache only (the same figures on every run). A folder of « Download Project YAMLs » archives
+//! (`<id>.zip`) is read as well.
 //!
-//! `fullapp --marketplace-bench <folder of zips> [--only <id>,<id>…] [--json <report.json>] [--verbose] [--export <folder>]`
+//! `fullapp --marketplace-bench <marketplace-local | folder of zips> [--only <id>,<id>…] [--json <report.json>] [--verbose] [--export <folder>]`
 //!
 //! `--export <folder>`: each project's Flutter code written as Test Live writes it (`codegen::export`) in
 //! `<folder>/<id>` (a Flutter project made beforehand, `flutter create --platforms=web --empty`, keeps its files),
@@ -33,18 +34,71 @@ pub struct Entry {
     pub failed: Option<String>,
 }
 
-/// One archive imported and checked.
-pub fn measure(path: &Path) -> Entry {
-    measure_project(path).1
+/// What a bench imports: a template of the marketplace folder, or an archive.
+#[derive(Clone)]
+pub enum Source {
+    Template(std::path::PathBuf, String),
+    Archive(std::path::PathBuf),
 }
 
-/// One archive imported and checked, with the project it gives (none when the import failed).
-pub fn measure_project(path: &Path) -> (Option<crate::model::Project>, Entry) {
-    let id = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-    let mut e = Entry { id, ..Default::default() };
+impl Source {
+    pub fn id(&self) -> String {
+        match self {
+            Source::Template(_, id) => id.clone(),
+            Source::Archive(path) => path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default(),
+        }
+    }
+
+    /// The templates of `dir` (a marketplace folder, else a folder of archives) in the order of their identifiers.
+    pub fn all(dir: &Path) -> Result<Vec<Source>, String> {
+        if dir.join("catalog.json").is_file() && dir.join("templates").is_dir() {
+            let sources = crate::marketplace_import::Sources::of(dir)?;
+            let mut ids = sources.ids().to_vec();
+            ids.sort();
+            return Ok(ids.into_iter().map(|id| Source::Template(dir.to_path_buf(), id)).collect());
+        }
+        let mut paths: Vec<_> = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?.flatten().map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|x| x == "zip")).collect();
+        paths.sort();
+        Ok(paths.into_iter().map(Source::Archive).collect())
+    }
+
+    /// The template's files (the archive's, or those FullApp makes from the source).
+    pub fn files(&self) -> Result<BTreeMap<String, String>, String> {
+        match self {
+            Source::Template(root, id) => crate::marketplace_import::Sources::of(root)?.files(id),
+            Source::Archive(path) => crate::ff_import::read_archive(path),
+        }
+    }
+
+    /// The media cache it is imported with.
+    pub fn cache(&self) -> Option<std::path::PathBuf> {
+        match self {
+            Source::Template(root, _) => crate::marketplace_import::assets::cache_dir(root),
+            Source::Archive(path) => path.parent().and_then(Path::parent).map(|root| root.join("template-assets")),
+        }.filter(|c| c.join("index.json").is_file())
+    }
+
+    /// The template imported as « Clone for Free » does, its media from the cache only.
+    pub fn import(&self) -> Result<(crate::model::Project, crate::ff_import::Report), String> {
+        match self {
+            Source::Template(root, id) => crate::marketplace_import::import(root, id, crate::marketplace_import::Media::Cached),
+            Source::Archive(_) => crate::ff_import::marketplace_project_at(&self.files()?, self.cache().as_deref()),
+        }
+    }
+}
+
+/// One template imported and checked.
+pub fn measure(source: &Source) -> Entry {
+    measure_project(source).1
+}
+
+/// One template imported and checked, with the project it gives (none when the import failed).
+pub fn measure_project(source: &Source) -> (Option<crate::model::Project>, Entry) {
+    let mut e = Entry { id: source.id(), ..Default::default() };
     // As « Clone for Free » imports it: with the templates' media cached beside the catalogue (`template-assets`), else
     // in $FULLAPP_TEMPLATE_ASSETS (a template's picture outside the cache is an error of its project).
-    let result = crate::dashboard::local_marketplace::import(path);
+    let result = source.import();
     let (mut project, report) = match result {
         Ok(x) => x,
         Err(why) => { e.failed = Some(why); return (None, e) }
@@ -72,18 +126,14 @@ pub fn measure_project(path: &Path) -> (Option<crate::model::Project>, Entry) {
 
 pub fn run(args: &[String]) -> Result<(), String> {
     let value = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned();
-    let dir = value("--marketplace-bench").ok_or("--marketplace-bench <folder of zips>")?;
+    let dir = value("--marketplace-bench").ok_or("--marketplace-bench <marketplace-local | folder of zips>")?;
     let only: Vec<String> = value("--only").map(|s| s.split(',').map(str::to_string).collect()).unwrap_or_default();
     let verbose = args.iter().any(|a| a == "--verbose");
-    let mut paths: Vec<_> = std::fs::read_dir(&dir).map_err(|e| format!("{dir}: {e}"))?.flatten().map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x == "zip"))
-        .filter(|p| only.is_empty() || p.file_stem().is_some_and(|s| only.iter().any(|o| o == &*s.to_string_lossy())))
-        .collect();
-    paths.sort();
+    let paths: Vec<Source> = Source::all(Path::new(&dir))?.into_iter().filter(|s| only.is_empty() || only.contains(&s.id())).collect();
     let export = value("--export").map(std::path::PathBuf::from);
     let entries: Vec<Entry> = paths.iter().map(|p| {
         // A panic in one import is that archive's failure, not the bench's.
-        let (project, mut entry) = std::panic::catch_unwind(|| measure_project(p)).unwrap_or_else(|_| (None, Entry { id: p.file_stem().unwrap_or_default().to_string_lossy().to_string(), failed: Some("the import panicked".into()), ..Default::default() }));
+        let (project, mut entry) = std::panic::catch_unwind(|| measure_project(p)).unwrap_or_else(|_| (None, Entry { id: p.id(), failed: Some("the import panicked".into()), ..Default::default() }));
         if let (Some(dir), Some(project)) = (&export, project) {
             let app = dir.join(&entry.id);
             let _ = std::fs::remove_dir_all(app.join("lib"));

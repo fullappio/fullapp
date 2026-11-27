@@ -1,0 +1,58 @@
+{
+ "items": [
+  {
+   "objectID": "Swc1cs83qkMvJjHGawqx",
+   "name": "Floating NavBar | Transparent and with Blur",
+   "type": "TEMPLATE",
+   "price_cents": 0,
+   "template_type": "COMPONENT"
+  },
+  {
+   "objectID": "ESwTcVpODKa512tri9AE",
+   "name": "Calculate Age",
+   "type": "LIBRARY",
+   "price_cents": 0
+  },
+  {
+   "objectID": "OlD5kSHOCZqUZHAj6eS0",
+   "name": "Translate using Groq & Streaming APIs",
+   "type": "SAMPLE_APP",
+   "price_cents": 0,
+   "is_storing_project_proto": true
+  },
+  {
+   "objectID": "43VTH7EwcRNeoWydZLWz",
+   "name": "Glowing button",
+   "type": "TEMPLATE",
+   "price_cents": 0,
+   "is_storing_project_proto": true,
+   "template_type": "COMPONENT"
+  },
+  {
+   "objectID": "GXrkeUBAWsp23STWKBfy",
+   "name": "Kayak",
+   "type": "SAMPLE_APP",
+   "price_cents": 0
+  },
+  {
+   "objectID": "u9m557EOUlYPZae2U88C",
+   "name": "Multiple Locations Picker",
+   "type": "TEMPLATE",
+   "price_cents": 0,
+   "template_type": "PAGE"
+  },
+  {
+   "objectID": "iltmelbvgnDIUTwtvYF8",
+   "name": "Simple Watch Movie",
+   "type": "SAMPLE_APP",
+   "price_cents": 0
+  },
+  {
+   "objectID": "tkqfPpOVJYQODuu0iNoA",
+   "name": "Toggle Button with Ripple Effect Animation",
+   "type": "LIBRARY",
+   "price_cents": 0,
+   "is_storing_project_proto": true
+  }
+ ]
+}

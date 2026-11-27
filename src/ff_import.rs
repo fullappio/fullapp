@@ -608,7 +608,7 @@ fn fetch_assets(paths: &std::collections::BTreeSet<String>) -> HashMap<String, S
     out
 }
 
-/// A reference to a file as `scripts/marketplace/assets.py` keys it: trimmed, the storage bucket's own files as
+/// A reference to a file as `marketplace_import::assets` keys it: trimmed, the storage bucket's own files as
 /// « projects/… » (percent-decoded), web addresses as written.
 pub(crate) fn asset_reference(path: &str) -> String {
     if path.starts_with("data:") { return path.to_string(); }
@@ -635,7 +635,7 @@ pub(crate) fn asset_reference(path: &str) -> String {
 }
 
 /// The marketplace's cache of the templates' files (`<cache>/index.json`: reference → file, written by
-/// scripts/marketplace/assets.py): each reference with its file on this computer, those present only. The cache is
+/// marketplace_import::assets): each reference with its file on this computer, those present only. The cache is
 /// `assets`, else `$FULLAPP_TEMPLATE_ASSETS`.
 fn cached_assets(assets: Option<&Path>) -> HashMap<String, String> {
     let dir = assets.map(Path::to_path_buf).or_else(|| std::env::var_os("FULLAPP_TEMPLATE_ASSETS").map(std::path::PathBuf::from));
@@ -2009,7 +2009,7 @@ pub fn marketplace_project(files: &BTreeMap<String, String>) -> Result<(Project,
 }
 
 /// The same, its pictures, animations and fonts taken from the marketplace's cache `assets` (else
-/// `$FULLAPP_TEMPLATE_ASSETS`; scripts/marketplace/assets.py), without network.
+/// `$FULLAPP_TEMPLATE_ASSETS`; marketplace_import::assets), without network.
 pub fn marketplace_project_at(files: &BTreeMap<String, String>, assets: Option<&Path>) -> Result<(Project, Report), String> {
     let (mut project, report) = read_project_cached(files, None, true, cached_assets(assets))?;
     // The author's Firebase and Supabase projects aren't the clone's: what it needs runs on the local backend, its
@@ -2057,7 +2057,10 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
     if !local_marketplace { reader.fetched = fetch_assets(&referenced); }
     // A marketplace template's own uploads, from the cache (fonts are found by their file name, below).
     else { reader.fetched = referenced.iter().filter_map(|p| Some((p.clone(), reader.cached.get(&asset_reference(p))?.clone()))).collect(); }
-    for (path, file) in &reader.fetched {
+    // In the order of their paths: two files of the same name give the same one on every import.
+    let mut fetched: Vec<(&String, &String)> = reader.fetched.iter().collect();
+    fetched.sort();
+    for (path, file) in fetched {
         if let Some(name) = path.rsplit('/').next() { reader.assets.insert(name.to_string(), file.clone()); }
     }
     // Its Media: this project's uploaded files (another project's, used by reference, and fonts,
@@ -2069,7 +2072,8 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
         .or_else(|| {
             let mut counts: HashMap<&str, usize> = HashMap::new();
             for p in &referenced { if let Some(id) = p.split('/').nth(1) { *counts.entry(id).or_default() += 1; } }
-            counts.into_iter().max_by_key(|(_, n)| *n).map(|(id, _)| id.to_string())
+            // The project most files come from; of two as many, the first by name (the same one on every import).
+            counts.into_iter().max_by_key(|(id, n)| (*n, std::cmp::Reverse(*id))).map(|(id, _)| id.to_string())
         });
     let is_font = |p: &str| { let l = p.to_lowercase(); l.ends_with(".ttf") || l.ends_with(".otf") };
     for path in &referenced {
@@ -2717,7 +2721,7 @@ fn first_text_node(n: &Node) -> Option<&Node> {
 mod tests {
     use super::*;
 
-    /// A marketplace template in the current format (scripts/marketplace/migrate.py): its pictures from the cache
+    /// A marketplace template in the current format (marketplace_import::migrate): its pictures from the cache
     /// (no network), the widgets ff_import_widgets reads, a text FlutterFlow left out as empty, a button's text in
     /// its style's colour, a gradient, a phone-hidden widget, a FloatingActionButton, and a theme font of its own.
     #[test]

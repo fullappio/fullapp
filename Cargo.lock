@@ -1377,6 +1377,7 @@ dependencies = [
  "fullapp-screens",
  "hayro",
  "image",
+ "indexmap",
  "miniz_oxide 0.8.9",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",

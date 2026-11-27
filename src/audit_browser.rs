@@ -770,15 +770,13 @@ impl Session {
                 self.type_at(point, action["value"].as_str().unwrap_or(""));
             }
             // Draws until the Test Live run reaches `until` ("imported", "ready", or "done": ready or failed).
-            // A template of the local marketplace opened as « Clone for Free » does (its archive `<root>/fullapp/<id>.zip`,
+            // A template of the local marketplace opened as « Clone for Free » does (its source `<root>/templates/<id>.pbtxt`,
             // its media from `<root>/template-assets` or $FULLAPP_TEMPLATE_ASSETS), on the page named `page`; `element`
             // picks one of its Scaffold's parts (« AppBar », « Drawer », « End Drawer »), `widget` a widget by its name.
             "open_template" => {
                 let root = std::path::PathBuf::from(action["root"].as_str().unwrap_or("marketplace-local"));
                 let id = action["id"].as_str().ok_or("Missing template id")?;
-                let files = crate::ff_import::read_archive(&root.join("fullapp").join(format!("{id}.zip")))?;
-                let assets = Some(root.join("template-assets")).filter(|a| a.join("index.json").is_file());
-                let (mut project, _) = crate::ff_import::marketplace_project_at(&files, assets.as_deref())?;
+                let (mut project, _) = crate::marketplace_import::import(&root, id, crate::marketplace_import::Media::Cached)?;
                 crate::app::prepare_opened(&mut project);
                 self.original = project.clone();
                 self.app.open_project(project, None);
