@@ -1,5 +1,6 @@
 //! The centre: the editable canvas with its device frame, and Preview mode (the app running).
 
+use crate::widget_icons::IconPaint;
 use crate::app::*;
 use crate::model::*;
 use crate::render::{Renderer, Runtime};

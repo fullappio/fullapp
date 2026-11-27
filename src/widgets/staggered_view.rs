@@ -34,6 +34,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e978}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -47,15 +55,15 @@ fn new_props(p: &mut crate::model::WidgetProps) {
 }
 
 static PROPS: [PropSpec; 7] = [
-    PropSpec { help: "the number of columns; written as 1 when under 1", binding: Some("cross_axis_count"), ..super::grid_view::CROSS_AXIS_COUNT },
-    PropSpec { help: "the space between two columns", binding: Some("cross_axis_spacing"), ..super::grid_view::CROSS_AXIS_SPACING },
+    PropSpec { help: "the number of columns; written as 1 when under 1", binding: Some("cross_axis_count"), ..super::grid_view::CROSS_AXIS_COUNT }.with_ff("staggeredView.crossAxisCountValue"),
+    PropSpec { help: "the space between two columns", binding: Some("cross_axis_spacing"), ..super::grid_view::CROSS_AXIS_SPACING }.with_ff("staggeredView.crossAxisSpacingValue"),
     PropSpec { help: "the space between two children of a column; null: crossAxisSpacing", binding: Some("main_axis_spacing"),
-        ..super::grid_view::MAIN_AXIS_SPACING },
-    PropSpec { help: "the padding before the first row; null for none", ..super::flex::START_SPACING },
-    PropSpec { help: "the padding after the last row; null for none", ..super::flex::END_SPACING },
-    spec_prop!("shrinkWrap", "Shrink Wrap", PropType::Bool, SpecValue::Bool, "shrink_wrap", None, "as tall as its children instead of the space it is given; null: false"),
+        ..super::grid_view::MAIN_AXIS_SPACING }.with_ff("staggeredView.mainAxisSpacingValue"),
+    PropSpec { help: "the padding before the first row; null for none", ..super::flex::START_SPACING }.with_ff("staggeredView.startSpacingValue"),
+    PropSpec { help: "the padding after the last row; null for none", ..super::flex::END_SPACING }.with_ff("staggeredView.endSpacingValue"),
+    spec_prop!("shrinkWrap", "Shrink Wrap", PropType::Bool, SpecValue::Bool, "shrink_wrap", None, "as tall as its children instead of the space it is given; null: false").with_ff("staggeredView.shrinkWrapValue"),
     spec_prop!("scrollable", "Scrollable", PropType::Bool, SpecValue::Bool, "scrollable",
-        None, "false: not scrollable (NeverScrollableScrollPhysics); null: true, scrolls vertically"),
+        None, "false: not scrollable (NeverScrollableScrollPhysics); null: true, scrolls vertically").with_ff("staggeredView.allowScrollingValue"),
 ];
 
 /// The StaggeredView Properties section (18-staggeredview/02…06): Cross Axis Count ⚙ | Cross Axis Spacing ⚙, Main

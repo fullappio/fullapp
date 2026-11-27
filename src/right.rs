@@ -1,5 +1,7 @@
 //! Right side: page settings and the properties, actions and animations of the selected widget.
 
+use crate::actions::ActionTitle;
+use crate::widget_icons::IconPaint;
 use crate::app::*;
 use crate::left::icon_combo;
 use crate::model::*;
@@ -513,7 +515,8 @@ pub(crate) fn section_head(ui: &mut Ui, title: &str, open: bool) -> (egui::Respo
     // The icon sections' titles are FlutterFlow's grey, semibold (27-icon/03, 28-button/06: « Icon Properties »).
     // Mux's « Start Button Icon ⚙ » too (54-muxbroadcast/05); not the Expandable's nor the TextField's panels.
     let kind: String = ui.data(|d| d.get_temp(egui::Id::new("right_panel_kind"))).unwrap_or_default();
-    let grey = (title.ends_with("Icon Properties") && !matches!(kind.as_str(), "Expandable" | "TextField")) || title == "Start Button Icon";
+    let plain = serde_json::from_value::<Kind>(serde_json::Value::String(kind)).ok().and_then(crate::widgets::spec).is_some_and(|s| s.plain_icon_titles);
+    let grey = (title.ends_with("Icon Properties") && !plain) || title == "Start Button Icon";
     let galley = if grey {
         ui.painter().text(rect.left_center(), Align2::LEFT_CENTER, title, crate::setup_kit::semibold(SECTION_TITLE), MUTED)
     } else {

@@ -42,6 +42,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &SECTIONS,
     build: Some(build),
+    icon: super::WidgetIcon::new("material", '\u{f3a8}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 /// Model's list (64-genui-chat/02: the default first).

@@ -6,11 +6,6 @@ use std::collections::BTreeMap;
 
 pub use crate::model::bindings::*;
 
-impl Source {
-    pub fn icon(&self) -> crate::widget_icons::WidgetIcon {
-        crate::variable_icons::for_source(*self)
-    }
-}
 
 
 /// The orange of a value set from a variable in FlutterFlow's panel (its chip's text, 04-…-rightpanel.png).
@@ -446,10 +441,13 @@ pub fn row_keyed(ui: &mut egui::Ui, label: &str, id: u64, key: &'static str, exp
     });
 }
 
-impl Binding {
-    pub fn dart(&self, project: &Project) -> std::string::String {
-        crate::variable_sources::dart(self, project)
+pub trait BindingDart {
+    fn dart(&self, project: &Project) -> std::string::String;
+}
 
+impl BindingDart for Binding {
+    fn dart(&self, project: &Project) -> std::string::String {
+        crate::variable_sources::dart(self, project)
     }
 }
 

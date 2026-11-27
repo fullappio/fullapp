@@ -41,6 +41,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &SECTIONS,
     build: Some(build),
+    icon: super::WidgetIcon::new("material", '\u{e4c9}'),
+    value: Some(super::WidgetValue { ty: crate::model::VarType::GooglePlace, initial: None, focus: false }),
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -80,10 +88,10 @@ static PROPS: [PropSpec; 24] = [
     spec_size_prop!("buttonWidth", "Width", "w", "«button_options»' width: a number, \"<n>%\" of the screen or \"inf\"; null or \"\": 200"),
     spec_size_prop!("buttonHeight", "Height", "h", "«button_options»' height: a number, \"<n>%\" of the screen or \"inf\"; null or \"\": 40"),
     // Not `color` (the stored one is the text's) nor `elevation`, `radius` (other stored fields).
-    spec_prop!("fillColor", "Fill Color", PropType::Color, SpecValue::Color, "fill", Some("fill"), "the button's colour; null: Primary; \"\": transparent"),
-    spec_prop!("buttonElevation", "Elevation", PropType::Number, SpecValue::Number, "elevation", Some("elevation"), "«button_options»' elevation; null: 0"),
-    spec_prop!("borderColor", "Border Color", PropType::Color, SpecValue::Color, "border", Some("border"), "null: transparent (#00000000); \"\": transparent"),
-    spec_prop!("borderWidth", "Border Width", PropType::Number, SpecValue::Number, "border_w", Some("border_w"), "null: 1"),
+    spec_prop!("fillColor", "Fill Color", PropType::Color, SpecValue::Color, "fill", Some("fill"), "the button's colour; null: Primary; \"\": transparent").with_ff("placePicker.buttonOptions.fillColorValue"),
+    spec_prop!("buttonElevation", "Elevation", PropType::Number, SpecValue::Number, "elevation", Some("elevation"), "«button_options»' elevation; null: 0").with_ff("placePicker.buttonOptions.elevationValue"),
+    spec_prop!("borderColor", "Border Color", PropType::Color, SpecValue::Color, "border", Some("border"), "null: transparent (#00000000); \"\": transparent").with_ff("placePicker.buttonOptions.borderColorValue"),
+    spec_prop!("borderWidth", "Border Width", PropType::Number, SpecValue::Number, "border_w", Some("border_w"), "null: 1").with_ff("placePicker.buttonOptions.borderWidthValue"),
     spec_prop!("borderRadius", "Border Radius", PropType::Number, SpecValue::Number, "radius", Some("radius"), "the button's corners; null: 8"),
     PropSpec { help: "the button's text (the panel has no ⚙ for it; the export reads one)", ..TEXT },
     PropSpec { help: "the text's theme text style; empty for Title Small", ..THEME_STYLE },

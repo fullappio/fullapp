@@ -35,6 +35,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e9ae}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_rich_text_props(p: &mut crate::model::WidgetProps) {
@@ -69,6 +77,14 @@ pub static SPAN: WidgetSpec = WidgetSpec {
     panel: &SPAN_PANEL,
     sections: &SPAN_SECTIONS,
     build: None,
+    icon: super::WidgetIcon::new("material", '\u{e59d}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_rich_text_span_props(p: &mut crate::model::WidgetProps) {
@@ -101,11 +117,11 @@ static PROPS: [PropSpec; 10] = [
 static SPAN_PROPS: [PropSpec; 7] = [
     PropSpec { help: "the span's text", ..TEXT },
     THEME_STYLE,
-    PropSpec { label: "Color", help: "null keeps the theme style's colour", ..COLOR },
-    FONT_SIZE,
+    PropSpec { label: "Color", help: "null keeps the theme style's colour", ..COLOR }.with_ff("richTextSpan.textSpan.colorValue"),
+    FONT_SIZE.with_ff("richTextSpan.textSpan.fontSizeValue"),
     PropSpec { help: "FontWeight.w700", ..BOLD },
-    ITALIC,
-    UNDERLINE,
+    ITALIC.with_ff("richTextSpan.textSpan.italicValue"),
+    UNDERLINE.with_ff("richTextSpan.textSpan.underline"),
 ];
 
 /// The RichText Properties block, without a title, after Value Key (FFRichTextClass.internalPropertyEditors 0xd7dd00,

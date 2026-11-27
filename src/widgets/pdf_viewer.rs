@@ -35,6 +35,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &SECTIONS,
     build: Some(build),
+    icon: super::WidgetIcon::new("material", '\u{e4c0}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &["Horizontal Scroll"],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -62,7 +70,7 @@ pub(crate) static ROWS: &[R] = &[
 static PROPS: [PropSpec; 6] = [
     PropSpec { label: "PDF Source", help: "the path is an asset of the app (PDF Source Asset); false: a network address (Network); null: false", ..IS_ASSET },
     spec_prop!("path", "Network Path", PropType::Text, SpecValue::Text, "path", Some("path"), "the PDF's address or asset path; null: a sample PDF"),
-    spec_prop!("horizontal", "Horizontal Scroll", PropType::Bool, SpecValue::Bool, "horizontal", Some("horizontal"), "pages side by side; null: off"),
+    spec_prop!("horizontal", "Horizontal Scroll", PropType::Bool, SpecValue::Bool, "horizontal", Some("horizontal"), "pages side by side; null: off").with_ff("pdfViewer.horizontalScrollValue"),
     spec_prop!("useProxy", "Use Proxy", PropType::Bool, SpecValue::Bool, "proxy", None, "a network file goes through a CORS proxy on the web; null: on"),
     spec_prop!("useCustomProxyUrl", "Use Custom Proxy URL", PropType::Bool, SpecValue::Bool, "custom_proxy", None,
         "the proxy is proxyUrl; off: FlutterFlow's proxy of the app user's region; null: off"),

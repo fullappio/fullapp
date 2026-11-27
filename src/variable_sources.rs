@@ -98,17 +98,8 @@ pub fn extend_choices(project: &Project, root: Option<&Node>, out: &mut Vec<Choi
     }
 }
 
-/// The type of a widget's own value (Set from Variable › Widget State), None for a widget without one.
 pub fn value_type(kind: Kind) -> Option<VarType> {
-    use VarType::*;
-    match kind {
-        Kind::TextField | Kind::DropDown | Kind::RadioButton | Kind::ChoiceChips | Kind::PinCode => Some(String),
-        Kind::Checkbox | Kind::Switch | Kind::CheckboxListTile | Kind::SwitchListTile | Kind::ToggleIcon => Some(Boolean),
-        Kind::Slider | Kind::RatingBar | Kind::CountController => Some(Double),
-        Kind::Calendar => Some(DateTime),
-        // The place chosen (crate::widgets::place_picker, an Place).
-        Kind::PlacePicker => Some(GooglePlace), _ => None,
-    }
+    crate::widgets::value(kind).map(|v| v.ty)
 }
 
 /// An action reading a widget's value (FlutterFlow's Widget State in an action's value): `{{widget:57}}` in a value,
@@ -1380,10 +1371,9 @@ pub fn dart(b: &Binding, project: &Project) -> String {
             Boolean => format!("(({result}) as bool?) ?? false"), String | ImagePath | Enum => format!("({result})?.toString() ?? ''"), _ => result }
     } else { result }
 }
-fn widget_type(k: Kind) -> VarType { match k {
-    Kind::Checkbox | Kind::CheckboxListTile | Kind::Switch | Kind::SwitchListTile | Kind::ToggleIcon => VarType::Boolean,
-    Kind::Slider | Kind::RatingBar | Kind::CountController => VarType::Double, Kind::PlacePicker => VarType::GooglePlace, _ => VarType::String,
-} }
+fn widget_type(k: Kind) -> VarType {
+    value_type(k).filter(|t| *t != VarType::DateTime).unwrap_or(VarType::String)
+}
 
 #[cfg(test)]
 mod tests {
@@ -2015,13 +2005,9 @@ pub fn widget_fields(root: &Node, project: &Project) -> String {
         ""
     };
     root.walk(&mut |n| {
-        let value = match n.kind {
-            Kind::TextField | Kind::PinCode | Kind::DropDown | Kind::RadioButton | Kind::ChoiceChips => Some("''".into()),
-            Kind::Checkbox | Kind::CheckboxListTile | Kind::Switch | Kind::SwitchListTile | Kind::ToggleIcon => Some(n.props.checked().to_string()),
-            Kind::Slider | Kind::RatingBar | Kind::CountController => Some(n.props.value().to_string()), _ => None,
-        };
-        if let Some(value) = value { defaults.push(format!("'{}': {value}", n.id)); }
-        if matches!(n.kind, Kind::TextField | Kind::PinCode) { focus.push(format!("'{}': FocusNode()", n.id)); }
+        let Some(own) = crate::widgets::value(n.kind) else { return };
+        if let Some(initial) = own.initial { defaults.push(format!("'{}': {}", n.id, initial(n))); }
+        if own.focus { focus.push(format!("'{}': FocusNode()", n.id)); }
     });
     // Signature controllers live in the state, keyed by widget id, so Clear Signatures
     // and Upload Signature can reach them (createClearSignatureCode 0x1141cc0).

@@ -33,6 +33,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &SECTIONS,
     build: Some(build),
+    icon: super::WidgetIcon::new("material", '\u{e19f}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &["Obscure Card Number"],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -62,10 +70,10 @@ pub(crate) static ROWS: &[R] = &[
 const BORDER_TYPES: &[(&str, &str)] = &[("Outline", "outline"), ("Underline", "underline"), ("None", "none")];
 
 static PROPS: [PropSpec; 25] = [
-    spec_prop!("obscureNumber", "Obscure Card Number", PropType::Bool, SpecValue::Bool, "obscure_number", Some("obscure_number"), "null: on"),
-    spec_prop!("obscureCvv", "Obscure CVV", PropType::Bool, SpecValue::Bool, "obscure_cvv", Some("obscure_cvv"), "null: off"),
+    spec_prop!("obscureNumber", "Obscure Card Number", PropType::Bool, SpecValue::Bool, "obscure_number", Some("obscure_number"), "null: on").with_ff("creditCardForm.obscureCardValue"),
+    spec_prop!("obscureCvv", "Obscure CVV", PropType::Bool, SpecValue::Bool, "obscure_cvv", Some("obscure_cvv"), "null: off").with_ff("creditCardForm.obscureCvvValue"),
     // Not `spacing`: the stored `spacing` is another field.
-    spec_prop!("lineSpacing", "Line Spacing", PropType::Number, SpecValue::Number, "spacing", Some("spacing"), "«credit_card_form»'s spacing between the fields; null: 12"),
+    spec_prop!("lineSpacing", "Line Spacing", PropType::Number, SpecValue::Number, "spacing", Some("spacing"), "«credit_card_form»'s spacing between the fields; null: 12").with_ff("creditCardForm.spacingValue"),
     PropSpec { help: "a theme text style; empty for Body Medium", ..THEME_STYLE },
     FONT_FAMILY,
     FONT_WEIGHT,
@@ -82,13 +90,13 @@ static PROPS: [PropSpec; 25] = [
     SHADOWS,
     spec_prop!("borderType", "Input Border Type", PropType::Choice(&["outline", "underline", "none"]), SpecValue::Choice(BORDER_TYPES), "border_type", None,
         "«credit_card_form»'s borderType ('Outline', 'Underline' or 'None'); null: outline"),
-    spec_prop!("filled", "Filled", PropType::Bool, SpecValue::Bool, "filled", None, "the fields filled with fillColor; null: on"),
-    spec_prop!("borderColor", "Border Color", PropType::Color, SpecValue::Color, "border", Some("border"), "null or \"\": the theme's"),
-    spec_prop!("fillColor", "Fill Color", PropType::Color, SpecValue::Color, "fill", Some("fill"), "null: Secondary Background; \"\": the theme's"),
-    spec_prop!("borderWidth", "Border Width", PropType::Number, SpecValue::Number, "border_w", Some("border_w"), "null or \"\": 1 (not written)"),
+    spec_prop!("filled", "Filled", PropType::Bool, SpecValue::Bool, "filled", None, "the fields filled with fillColor; null: on").with_ff("creditCardForm.inputDecoration.filledValue"),
+    spec_prop!("borderColor", "Border Color", PropType::Color, SpecValue::Color, "border", Some("border"), "null or \"\": the theme's").with_ff("creditCardForm.inputDecoration.borderColorValue"),
+    spec_prop!("fillColor", "Fill Color", PropType::Color, SpecValue::Color, "fill", Some("fill"), "null: Secondary Background; \"\": the theme's").with_ff("creditCardForm.inputDecoration.fillColorValue"),
+    spec_prop!("borderWidth", "Border Width", PropType::Number, SpecValue::Number, "border_w", Some("border_w"), "null or \"\": 1 (not written)").with_ff("creditCardForm.inputDecoration.borderWidthValue"),
     spec_prop!("borderRadius", "Border Radius", PropType::Number, SpecValue::Number, "radius", Some("radius"), "null: 8"),
     spec_prop!("contentPadding", "Content Padding", PropType::Object, SpecValue::Padding, "content_pad", None, "[start, top, end, bottom] inside each field; null: none (the theme's)"),
-    spec_prop!("dense", "Dense", PropType::Bool, SpecValue::Bool, "dense", None, "null: off"),
+    spec_prop!("dense", "Dense", PropType::Bool, SpecValue::Bool, "dense", None, "null: off").with_ff("creditCardForm.inputDecoration.denseValue"),
 ];
 
 /// The form's rows without a title after Value Key (79-creditcardform/02, 03), then its Text Style and Input

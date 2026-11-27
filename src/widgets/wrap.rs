@@ -27,6 +27,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e939}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -61,9 +69,9 @@ fn two_from(name: &str, choices: &[(&str, &'static str)], v: serde_json::Value) 
 
 static PROPS: [PropSpec; 8] = [
     PropSpec { name: "spacing", label: "Spacing", ty: PropType::Number, optional: false, help: "the space between children in a run", binding: Some("spacing"), fields: &["spacing"],
-        get: |p| json!(p.spacing()), set: |p, v| { *p.spacing_mut() = from("spacing", v)?; Ok(()) }, ff: None, dart: None },
+        get: |p| json!(p.spacing()), set: |p, v| { *p.spacing_mut() = from("spacing", v)?; Ok(()) }, ff: Some("wrap.spacingValue"), dart: Some("spacing") },
     PropSpec { name: "runSpacing", label: "Run Spacing", ty: PropType::Number, optional: false, help: "the space between runs", binding: Some("run_spacing"), fields: &["form.run_spacing"],
-        get: |p| json!(p.form().run_spacing), set: |p, v| { p.form_mut().run_spacing = from("runSpacing", v)?; Ok(()) }, ff: None, dart: None },
+        get: |p| json!(p.form().run_spacing), set: |p, v| { p.form_mut().run_spacing = from("runSpacing", v)?; Ok(()) }, ff: Some("wrap.runSpacingValue"), dart: Some("runSpacing") },
     PropSpec { name: "direction", label: "Direction", ty: PropType::Choice(DIRECTION_NAMES), optional: false, help: "the axis of the runs", binding: None, fields: &["form.wrap_vertical"],
         get: |p| two(DIRECTIONS, p.form().wrap_vertical), set: |p, v| { p.form_mut().wrap_vertical = two_from("direction", DIRECTIONS, v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "alignment", label: "Alignment", ty: PropType::Choice(ALIGNMENT_NAMES), optional: false, help: "the children in a run, along it", binding: None, fields: &["form.wrap_alignment"],

@@ -37,6 +37,14 @@ pub static LOTTIE: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build_lottie),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e925}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &["Auto Animate"],
+    plain_half: &["frame_rate"],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_lottie_animation_props(p: &mut crate::model::WidgetProps) {
@@ -67,6 +75,14 @@ pub static RIVE: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build_rive),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e936}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &["Auto Animate"],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_rive_animation_props(p: &mut crate::model::WidgetProps) {

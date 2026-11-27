@@ -44,6 +44,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e935}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: super::text::ADVANCED,
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -122,26 +130,26 @@ static PROPS: [PropSpec; 21] = [
     TEXT,
     THEME_STYLE,
     COLOR,
-    FONT_SIZE,
+    FONT_SIZE.with_ff("text.fontSizeValue"),
     FONT_WEIGHT,
     BOLD,
     FONT_FAMILY,
-    ITALIC,
-    UNDERLINE,
-    LINE_THROUGH,
+    ITALIC.with_ff("text.italicValue"),
+    UNDERLINE.with_ff("text.underline"),
+    LINE_THROUGH.with_ff("text.strikethrough"),
     LETTER_SPACING,
     LINE_HEIGHT,
     TEXT_ALIGN,
     PropSpec { name: "maxLines", label: "Max Lines", ty: PropType::Integer, optional: false, help: "0 for no limit; not with a gradient", binding: Some("max_lines"), fields: &["max_lines"],
-        get: |p| json!(p.max_lines()), set: |p, v| { *p.max_lines_mut() = from("maxLines", v)?; Ok(()) }, ff: None, dart: None },
+        get: |p| json!(p.max_lines()), set: |p, v| { *p.max_lines_mut() = from("maxLines", v)?; Ok(()) }, ff: Some("text.maxLinesValue"), dart: None },
     OVERFLOW,
     SHADOWS,
     PropSpec { name: "autoSize", label: "Auto Size", ty: PropType::Bool, optional: false, help: "shrink the text to fit (AutoSizeText); not with a gradient", binding: None, fields: &["auto_size"],
-        get: |p| json!(p.auto_size()), set: |p, v| { *p.auto_size_mut() = from("autoSize", v)?; Ok(()) }, ff: None, dart: None },
+        get: |p| json!(p.auto_size()), set: |p, v| { *p.auto_size_mut() = from("autoSize", v)?; Ok(()) }, ff: Some("text.autoSize"), dart: None },
     PropSpec { name: "minFontSize", label: "Min Font Size", ty: PropType::Number, optional: true, help: "with autoSize", binding: None, fields: &["min_font_size"],
         get: |p| json!(p.min_font_size()), set: |p, v| { *p.min_font_size_mut() = from("minFontSize", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "selectable", label: "Selectable", ty: PropType::Bool, optional: false, help: "the person can select the text; no actions then", binding: None, fields: &["selectable"],
-        get: |p| json!(p.selectable()), set: |p, v| { *p.selectable_mut() = from("selectable", v)?; Ok(()) }, ff: None, dart: None },
+        get: |p| json!(p.selectable()), set: |p, v| { *p.selectable_mut() = from("selectable", v)?; Ok(()) }, ff: Some("text.selectable"), dart: None },
     PropSpec { name: "textGradient", label: "Gradient", ty: PropType::Object, optional: true, help: "{\"colors\": [colour, …], \"direction\": \"Ltr\"|\"Rtl\"|\"Ttb\"|\"Btt\", \"radial\": bool, \"radius\": number}; turns autoSize off", binding: None, fields: &["text_gradient", "auto_size"],
         get: |p| p.text_gradient().as_ref().map(|g| json!({ "colors": g.colors.iter().map(color_value).collect::<Vec<_>>(), "direction": g.direction, "radial": g.radial, "radius": g.radius })).unwrap_or(serde_json::Value::Null),
         set: |p, v| {
@@ -347,6 +355,8 @@ pub(crate) fn text_style(g: &Gen, n: &Node) -> String {
     }
     if extra.is_empty() { style(p.style()) } else { format!("{}.override({})", style(p.style()), extra.join(", ")) }
 }
+
+pub const ADVANCED: &[super::AdvancedField] = &[("overflow", "Text Overflow", crate::model::VarType::String, "clip", &["clip", "ellipsis", "fade", "visible"], "TextOverflow")];
 
 #[cfg(test)]
 mod tests {

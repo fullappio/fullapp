@@ -34,6 +34,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &SECTIONS,
     build: Some(build),
+    icon: super::WidgetIcon::new("material", '\u{f2a9}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -74,17 +82,17 @@ const STYLES: &[(&str, &str)] = &[("Light", "light"), ("Dark", "dark"), ("Outdoo
     ("Detailed Satellite", "detailedSatellite")];
 
 static PROPS: [PropSpec; 12] = [
-    spec_prop!("apiKey", "Mapbox API Key", PropType::Text, SpecValue::Text, "key", Some("key"), "the access token (trimmed); null: none; without one (nor its ⚙) the project lists a warning"),
+    spec_prop!("apiKey", "Mapbox API Key", PropType::Text, SpecValue::Text, "key", Some("key"), "the access token (trimmed); null: none; without one (nor its ⚙) the project lists a warning").with_ff("staticMap.apiKeyValue"),
     spec_prop!("lat", "Location (Lat, Lng)", PropType::Number, SpecValue::Decimal, "lat", Some("lat"), "the latitude, kept as written; null: 9.341465; \"\": 9.341465"),
     spec_prop!("lng", "Location (Lat, Lng)", PropType::Number, SpecValue::Decimal, "lng", Some("lng"), "the longitude, kept as written; null: -79.891704; \"\": -79.891704"),
     // Not `style`: the stored one is a text style.
     spec_prop!("mapStyle", "Map Style", PropType::Choice(&["light", "dark", "outdoors", "streets", "satellite", "detailedSatellite"]), SpecValue::Choice(STYLES), "style", None,
         "the Mapbox style; null: light"),
-    spec_prop!("zoom", "Map Zoom", PropType::Number, SpecValue::Number, "zoom", Some("zoom"), "null: 12; its variable is interpolated in the URL"),
-    spec_prop!("tilt", "Map Tilt", PropType::Number, SpecValue::Number, "tilt", Some("tilt"), "the pitch in degrees; null: 0; its variable is interpolated in the URL"),
-    spec_prop!("rotation", "Map Rotation", PropType::Number, SpecValue::Number, "rotation", Some("rotation"), "the bearing in degrees; null: 0; its variable is interpolated in the URL"),
+    spec_prop!("zoom", "Map Zoom", PropType::Number, SpecValue::Number, "zoom", Some("zoom"), "null: 12; its variable is interpolated in the URL").with_ff("staticMap.zoomValue"),
+    spec_prop!("tilt", "Map Tilt", PropType::Number, SpecValue::Number, "tilt", Some("tilt"), "the pitch in degrees; null: 0; its variable is interpolated in the URL").with_ff("staticMap.tiltValue"),
+    spec_prop!("rotation", "Map Rotation", PropType::Number, SpecValue::Number, "rotation", Some("rotation"), "the bearing in degrees; null: 0; its variable is interpolated in the URL").with_ff("staticMap.rotationValue"),
     spec_prop!("markerColor", "Map Marker Color", PropType::Color, SpecValue::Color, "marker_color", Some("marker_color"),
-        "a pin of this colour at the location (a theme colour as the theme's light value); null or \"\": no pin"),
+        "a pin of this colour at the location (a theme colour as the theme's light value); null or \"\": no pin").with_ff("staticMap.markerColorValue"),
     spec_prop!("markerUrl", "Map Marker URL", PropType::Text, SpecValue::Text, "marker_url", Some("marker_url"),
         "an image marker at the location, before the colour; null: none"),
     // Not `radius`: the stored one is another field.

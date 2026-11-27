@@ -48,6 +48,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
         super::panel::Section::Titled("Y Axis Properties", "folded y axis title labels", &[Row::Editor(Editor::Custom(|ui, ctx| chart_section(ui, ctx, "Y Axis Properties")))]),
     ],
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e97a}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &["Prevent overshooting", "Show Grid"],
+    plain_half: &["x_interval", "x_reserved", "y_interval", "y_reserved"],
+    plain_icon_titles: false,
+    unwritten: super::chart::unwritten,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -228,12 +236,12 @@ static PROPS: [PropSpec; 65] = [
     spec_size_prop!("chartWidth", "Width", "w", "the chart's width: a number, \"<n>%\" of the screen or \"inf\" (double.infinity); null or \"\": 370"),
     spec_size_prop!("chartHeight", "Height", "h", "the chart's height, as chartWidth; null or \"\": 230"),
     spec_prop!("showLegend", "Show Legend", PropType::Bool, SpecValue::Bool, "legend_on", None,
-        "a box over the top-right corner, a swatch and the Legend Name per series; null: off"),
+        "a box over the top-right corner, a swatch and the Legend Name per series; null: off").with_ff("chart.showLegendValue"),
     // Chart Styling Properties.
     spec_prop!("backgroundColor", "Background Color", PropType::Color, SpecValue::Color, "background", Some("background"),
-        "the plot area's colour (a pie's box); null: Secondary Background; \"\": none"),
-    spec_prop!("showGrid", "Show Grid", PropType::Bool, SpecValue::Bool, "grid", Some("grid"), "FlGridData show; null: off"),
-    spec_prop!("showBorder", "Show Border", PropType::Bool, SpecValue::Bool, "border", None, "FlBorderData show; null: off"),
+        "the plot area's colour (a pie's box); null: Secondary Background; \"\": none").with_ff("chart.backgroundColorValue"),
+    spec_prop!("showGrid", "Show Grid", PropType::Bool, SpecValue::Bool, "grid", Some("grid"), "FlGridData show; null: off").with_ff("chart.showGridValue"),
+    spec_prop!("showBorder", "Show Border", PropType::Bool, SpecValue::Bool, "border", None, "FlBorderData show; null: off").with_ff("chart.showBorderValue"),
     spec_prop!("enableTooltip", "Enable Tooltip", PropType::Bool, SpecValue::Bool, "tooltip", None, "a line chart's touch tooltip (lineTouchData); null: off"),
     spec_prop!("minX", "Min X", PropType::Number, SpecValue::Number, "min_x", None, "a line chart's axis bound; null or \"\": fl_chart's own"),
     spec_prop!("minY", "Min Y", PropType::Number, SpecValue::Number, "min_y", None, "a line chart's axis bound; null or \"\": fl_chart's own"),
@@ -1420,6 +1428,13 @@ fn axis_values(min: f64, max: f64, interval: f64, included: bool) -> Vec<f64> {
         out.push(max);
     }
     out
+}
+
+pub fn unwritten(n: &crate::model::Node, setting: &str) -> Option<&'static str> {
+    let kind = n.props.spec.get("type").map(String::as_str).unwrap_or("Line");
+    let other = [("chart.lineChart.", "Line"), ("chart.barChart.", "Bar"), ("chart.pieChart.", "Pie")].iter()
+        .any(|(prefix, k)| setting.starts_with(prefix) && *k != kind);
+    other.then_some("the chart is of another type (chartType): this type's options aren't written")
 }
 
 #[cfg(test)]

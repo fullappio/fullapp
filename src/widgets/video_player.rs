@@ -35,6 +35,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build_video),
+    icon: super::WidgetIcon::new("material", '\u{e6a5}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &["Allow Full Screen", "Auto Play", "Include Playback Speed Menu", "Loop Video", "Show Controls", "Pause on Forward Navigation"],
+    plain_half: &["aspect"],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_video_player_props(p: &mut crate::model::WidgetProps) {
@@ -64,6 +72,14 @@ pub static MEDIA: WidgetSpec = WidgetSpec {
     panel: &MEDIA_PANEL,
     sections: &MEDIA_SECTIONS,
     build: Some(build_media),
+    icon: super::WidgetIcon::new("material", '\u{f272}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &["Allow Full Screen", "Auto Play", "Include Playback Speed Menu", "Loop Video", "Pause on Forward Navigation", "Show Controls"],
+    plain_half: &["aspect"],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_media_display_props(p: &mut crate::model::WidgetProps) {

@@ -36,6 +36,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("material", '\u{f5fe}'),
+    value: Some(super::WidgetValue { ty: crate::model::VarType::DateTime, initial: None, focus: false }),
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &["Fixed Weeks", "Show Navigation", "Show Outside Days", "Show Week Numbers", "Start week on Monday", "Week View"],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -92,11 +100,11 @@ static PROPS: [PropSpec; 23] = [
         "the month shown first, a date as DateTime.tryParse reads it (2026-11-13); null or empty: today; its ⚙: a date, or a text read as one"),
     // Not `color`: the stored one is a text colour.
     spec_prop!("calendarColor", "Color", PropType::Color, SpecValue::Color, "color", Some("color"),
-        "the picked days' fill and today's mark («calendar»'s color); null: Primary; \"\": the helper's own"),
-    spec_prop!("iconColor", "Icon Colors", PropType::Color, SpecValue::Color, "icon_color", Some("icon_color"), "the arrows' colour; null: Secondary Text; \"\": Flutter's own"),
-    spec_prop!("weekView", "Week View", PropType::Bool, SpecValue::Bool, "week", Some("week"), "one week instead of the month; null: off"),
-    spec_prop!("startOnMonday", "Start week on Monday", PropType::Bool, SpecValue::Bool, "monday", Some("monday"), "null: off (Sunday first)"),
-    spec_prop!("rowHeight", "Row Height", PropType::Number, SpecValue::Number, "row_h", Some("row_h"), "null: 40; \"\": 0"),
+        "the picked days' fill and today's mark («calendar»'s color); null: Primary; \"\": the helper's own").with_ff("calendar.colorValue"),
+    spec_prop!("iconColor", "Icon Colors", PropType::Color, SpecValue::Color, "icon_color", Some("icon_color"), "the arrows' colour; null: Secondary Text; \"\": Flutter's own").with_ff("calendar.iconColorValue"),
+    spec_prop!("weekView", "Week View", PropType::Bool, SpecValue::Bool, "week", Some("week"), "one week instead of the month; null: off").with_ff("calendar.weekFormatValue"),
+    spec_prop!("startOnMonday", "Start week on Monday", PropType::Bool, SpecValue::Bool, "monday", Some("monday"), "null: off (Sunday first)").with_ff("calendar.weekStartsMondayValue"),
+    spec_prop!("rowHeight", "Row Height", PropType::Number, SpecValue::Number, "row_h", Some("row_h"), "null: 40; \"\": 0").with_ff("calendar.rowHeightValue"),
     PropSpec { name: "showHeader", label: "Header", ty: PropType::Bool, optional: true, help: "the month's title above the days (Label); false: Hidden; null: true",
         binding: None, fields: &["spec.header"], get: |p| choice_bool(p, "header", "Label", "Hidden"), set: |p, v| set_choice_bool(p, "header", "Label", "Hidden", "showHeader", v), ff: None, dart: None },
     spec_prop!("monthsShown", "Months Shown", PropType::Integer, SpecValue::Number, "months", Some("months"),

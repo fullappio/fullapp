@@ -24,6 +24,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e9f1}'),
+    value: None,
+    triggers: &[],
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -40,7 +48,7 @@ static PROPS: [PropSpec; 1] = [
             if flex > 99 { return Err(format!("\"flex\" is at most 99, not {flex}")); }
             p.flex = flex as _;
             Ok(())
-        }, ff: None, dart: None },
+        }, ff: Some("spacer.flexValue"), dart: Some("flex") },
 ];
 
 /// The Spacer Properties section (09-spacer): Flex ⚙ in a 132-wide field; drawn by crate::layout_props::spacer.

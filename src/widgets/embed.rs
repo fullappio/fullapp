@@ -38,6 +38,14 @@ pub static MUX: WidgetSpec = WidgetSpec {
     panel: &super::mux_panel::PANEL,
     sections: &super::mux_panel::SECTIONS,
     build: Some(super::mux_panel::build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e984}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 pub static AD_BANNER: WidgetSpec = WidgetSpec {
@@ -57,6 +65,14 @@ pub static AD_BANNER: WidgetSpec = WidgetSpec {
     panel: &AD_PANEL,
     sections: &AD_SECTIONS,
     build: Some(build_ad),
+    icon: super::WidgetIcon::new("material", '\u{e045}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_ad_banner_props(p: &mut crate::model::WidgetProps) {

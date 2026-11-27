@@ -28,6 +28,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e927}'),
+    value: Some(super::WidgetValue { ty: crate::model::VarType::Double, initial: Some(super::number_value), focus: false }),
+    triggers: &[crate::model::Trigger::OnSelected],
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -47,21 +55,21 @@ static PROPS: [PropSpec; 9] = [
     // Not `value`: Flutter's name for the starting rating.
     PropSpec { name: "initialRating", label: "Initial Rating", ty: PropType::Number, optional: false,
         help: "the rating at the start (and in the editor) when it has no variable; the page then keeps the person's rating",
-        binding: Some("value"), fields: &["value"], get: |p| json!(p.value()), set: |p, v| { *p.value_mut() = from("initialRating", v)?; Ok(()) }, ff: None, dart: None },
+        binding: Some("value"), fields: &["value"], get: |p| json!(p.value()), set: |p, v| { *p.value_mut() = from("initialRating", v)?; Ok(()) }, ff: Some("ratingBar.initialRatingValue"), dart: None },
     PropSpec { name: "ignoreGestures", label: "Interactive", ty: PropType::Bool, optional: false, help: "the panel's Interactive turned off: the rating can't be changed",
         binding: None, fields: &["form.interactive"], get: |p| json!(!p.form().interactive), set: |p, v| { p.form_mut().interactive = !from::<bool>("ignoreGestures", v)?; Ok(()) }, ff: None, dart: None },
     // Not `max`: the stored `max` holds the icon count here.
     PropSpec { name: "itemCount", label: "Icon Count", ty: PropType::Integer, optional: false, help: "how many icons", binding: Some("max"), fields: &["max"],
-        get: |p| value::whole(p.max()), set: |p, v| { *p.max_mut() = from("itemCount", v)?; Ok(()) }, ff: None, dart: None },
+        get: |p| value::whole(p.max()), set: |p, v| { *p.max_mut() = from("itemCount", v)?; Ok(()) }, ff: Some("ratingBar.iconCountValue"), dart: None },
     PropSpec { name: "itemSize", label: "Icon Size", ty: PropType::Number, optional: false, help: "each icon's size", binding: Some("icon_size"), fields: &["icon_size"],
-        get: |p| json!(p.icon_size()), set: |p, v| { *p.icon_size_mut() = from("itemSize", v)?; Ok(()) }, ff: None, dart: None },
+        get: |p| json!(p.icon_size()), set: |p, v| { *p.icon_size_mut() = from("itemSize", v)?; Ok(()) }, ff: Some("ratingBar.iconSizeValue"), dart: None },
     PropSpec { name: "icon", label: "Icon Selector", ty: PropType::Text, optional: false, help: "empty for star_rounded; else as an Icon's icon: a Material icon's name (\"arrow_back\"), \"fa:<name>\" for Font Awesome, or a project icon as the icon picker writes it",
         binding: None, fields: &["icon"], get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("icon", v)?; Ok(()) }, ff: None, dart: None },
     // Not `color`: the stored `color` is this widget's rated colour.
     PropSpec { name: "ratedColor", label: "Rated Color", ty: PropType::Color, optional: true, help: "the rated icons (and the glow)", binding: Some("color"), fields: &["color"],
         get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("ratedColor", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "unratedColor", label: "Unrated Color", ty: PropType::Color, optional: true, help: "", binding: Some("unrated_color"), fields: &["form.unrated_color"],
-        get: |p| color_value(&p.form().unrated_color), set: |p, v| { p.form_mut().unrated_color = color_from("unratedColor", v)?; Ok(()) }, ff: None, dart: None },
+        get: |p| color_value(&p.form().unrated_color), set: |p, v| { p.form_mut().unrated_color = color_from("unratedColor", v)?; Ok(()) }, ff: Some("ratingBar.unratedColorValue"), dart: None },
     // Not `padding`: the stored `padding` is around the widget.
     PropSpec { name: "itemPadding", label: "Icon Padding", ty: PropType::Object, optional: false, help: "around each icon: [start, top, end, bottom]", binding: None, fields: &["form.icon_padding"],
         get: |p| json!(p.form().icon_padding), set: |p, v| { p.form_mut().icon_padding = from("itemPadding", v)?; Ok(()) }, ff: None, dart: None },

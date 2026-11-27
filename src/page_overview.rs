@@ -2,6 +2,7 @@
 //! evidence/parite/explorer/flutterflow/04-vue-toutes-pages). The device frames preference is kept on the desktop
 //! (0x246cd00 / 0x1748b24 in 7.2.41); the cards draw the pages without running their actions.
 
+use crate::widget_icons::IconPaint;
 use crate::{app::*, render::Runtime, screen::*};
 use egui::{vec2, Align2, Color32, FontFamily, FontId, Rect, RichText, Sense, Stroke, StrokeKind};
 

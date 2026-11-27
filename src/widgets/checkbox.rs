@@ -27,6 +27,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &SECTIONS,
     build: Some(build),
+    icon: super::WidgetIcon::new("material", '\u{ef46}'),
+    value: Some(super::WidgetValue { ty: crate::model::VarType::Boolean, initial: Some(super::checked_value), focus: false }),
+    triggers: &[crate::model::Trigger::OnToggledOn, crate::model::Trigger::OnToggledOff],
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_checkbox_props(p: &mut crate::model::WidgetProps) {
@@ -53,6 +61,14 @@ pub static LIST_TILE: WidgetSpec = WidgetSpec {
     panel: &TILE_PANEL,
     sections: &list_tile::SECTIONS,
     build: Some(tile_build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e99b}'),
+    value: Some(super::WidgetValue { ty: crate::model::VarType::Boolean, initial: Some(super::checked_value), focus: false }),
+    triggers: &[crate::model::Trigger::OnToggledOn, crate::model::Trigger::OnToggledOff],
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_checkbox_list_tile_props(p: &mut crate::model::WidgetProps) {
@@ -89,8 +105,8 @@ const VISUAL_DENSITY: PropSpec = PropSpec { name: "visualDensity", label: "Densi
     get: |p| choice_value(DENSITIES, &p.form().density), set: |p, v| { p.form_mut().density = choice_from("visualDensity", DENSITIES, v)?; Ok(()) }, ff: None, dart: None };
 
 static PROPS: [PropSpec; 10] = [
-    toggle::initial_value("Checkbox Initial Value"),
-    ACTIVE_COLOR,
+    toggle::initial_value("Checkbox Initial Value").with_ff("checkbox.initialValueValue").with_dart("value"),
+    ACTIVE_COLOR.with_ff("checkbox.activeColorValue"),
     BORDER_COLOR,
     CHECK_COLOR,
     PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: false,
@@ -106,13 +122,13 @@ static PROPS: [PropSpec; 10] = [
 ];
 
 static TILE_PROPS: [PropSpec; 18] = [
-    toggle::initial_value("Checkbox Initial Value"),
+    toggle::initial_value("Checkbox Initial Value").with_ff("checkboxListTile.initialValueValue"),
     list_tile::TITLE,
     list_tile::SUBTITLE,
     list_tile::TITLE_STYLE,
     list_tile::SUBTITLE_STYLE,
-    list_tile::TILE_COLOR,
-    ACTIVE_COLOR,
+    list_tile::TILE_COLOR.with_ff("checkboxListTile.tileColorValue"),
+    ACTIVE_COLOR.with_ff("checkboxListTile.activeColorValue"),
     PropSpec { label: "Unchecked Color", ..BORDER_COLOR },
     CHECK_COLOR,
     // The box's radius has no row, as in the original: Flutter's corners, or a circle (Circular Check).

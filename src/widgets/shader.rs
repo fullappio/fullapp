@@ -42,6 +42,14 @@ pub static WRAPPER: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("material", '\u{e2e0}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 pub static FILL: WidgetSpec = WidgetSpec {
@@ -65,6 +73,14 @@ pub static FILL: WidgetSpec = WidgetSpec {
     panel: &FILL_PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("material", '\u{e653}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_shader_fill_props(p: &mut crate::model::WidgetProps) {
@@ -762,6 +778,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
 mod tests {
     use super::*;
     use crate::model::Project;
+    use crate::inspector::Fresh;
 
     /// The presets' shader files are declared where material_palette loads them from, once each.
     #[test]

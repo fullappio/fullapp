@@ -8,6 +8,8 @@
 //! is kept in `AppBar::options` (`Options`), absent from a project saved before and from a bar left as it was made.
 //! The title is the bar's Text (crate::app_bar_title): it has its own panel.
 
+use crate::bindings::BindingDart;
+use crate::inspector::Fresh;
 use crate::app::*;
 use crate::bindings::{Bindings, Choice};
 use crate::model::*;

@@ -35,6 +35,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &SECTIONS,
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e92b}'),
+    value: Some(super::WidgetValue { ty: crate::model::VarType::Double, initial: Some(super::number_value), focus: false }),
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -84,19 +92,19 @@ static PROPS: [PropSpec; 30] = [
     // Not `value`: Flutter's name for the count.
     PropSpec { name: "count", label: "Initial Count", ty: PropType::Number, optional: false,
         help: "Flutter's count: the count at the start (and in the editor) when it has no variable; the page then keeps it (a whole number)",
-        binding: Some("value"), fields: &["value"], get: |p| json!(p.value()), set: |p, v| { *p.value_mut() = from("count", v)?; Ok(()) }, ff: None, dart: None },
+        binding: Some("value"), fields: &["value"], get: |p| json!(p.value()), set: |p, v| { *p.value_mut() = from("count", v)?; Ok(()) }, ff: Some("countController.initialCountValue"), dart: None },
     // Not `step`: the name Flutter gives it.
     PropSpec { name: "stepSize", label: "Step Size", ty: PropType::Integer, optional: false, help: "a whole number; less than 1 counts by 1", binding: None, fields: &["step"],
-        get: |p| value::whole(p.step()), set: |p, v| { *p.step_mut() = from("stepSize", v)?; Ok(()) }, ff: None, dart: None },
-    limit!("minimum", "Minimum", "count_min", count_min),
-    limit!("maximum", "Maximum", "count_max", count_max),
+        get: |p| value::whole(p.step()), set: |p, v| { *p.step_mut() = from("stepSize", v)?; Ok(()) }, ff: Some("countController.stepSizeValue"), dart: None },
+    limit!("minimum", "Minimum", "count_min", count_min).with_ff("countController.minimumValue"),
+    limit!("maximum", "Maximum", "count_max", count_max).with_ff("countController.maximumValue"),
     button_icon!("decrementIcon", "Decrement Icon", "decrement_icon", decrement_icon),
     button_icon!("incrementIcon", "Increment Icon", "increment_icon", increment_icon),
     PropSpec { name: "iconSize", label: "Icon Size", ty: PropType::Number, optional: false, help: "both icons' size", binding: Some("control_icon_size"), fields: &["form.control_icon_size"],
         get: |p| json!(p.form().control_icon_size), set: |p, v| { p.form_mut().control_icon_size = from("iconSize", v)?; Ok(()) }, ff: None, dart: None },
     button_color!("decrementColor", "Decrement Icon › Icon Color", "", "decrement_color", decrement_color),
     button_color!("incrementColor", "Increment Icon › Icon Color", "", "increment_color", increment_color),
-    button_color!("disabledColor", "Disabled Icon Color", "an icon at its limit", "disabled_icon_color", disabled_icon_color),
+    button_color!("disabledColor", "Disabled Icon Color", "an icon at its limit", "disabled_icon_color", disabled_icon_color).with_ff("countController.disabledColorValue"),
     PropSpec { help: "Flutter's textStyle: a theme text style; empty for Title Large", ..THEME_STYLE },
     PropSpec { help: "the count's colour", ..COLOR },
     FONT_SIZE,
@@ -116,15 +124,15 @@ static PROPS: [PropSpec; 30] = [
     // Container Properties. Not `fill`, `border_color`, `border_width` nor `radius`: Flutter's names (the box's
     // BoxDecoration).
     PropSpec { name: "fillColor", label: "Fill Color", ty: PropType::Color, optional: true, help: "the box's colour; null for Secondary Background", binding: Some("fill"), fields: &["fill"],
-        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("fillColor", v)?; Ok(()) }, ff: None, dart: None },
+        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("fillColor", v)?; Ok(()) }, ff: Some("countController.containerProps.boxDecoration.colorValue"), dart: None },
     PropSpec { name: "borderColor", label: "Border Color", ty: PropType::Color, optional: true, help: "null for none", binding: Some("border_color"), fields: &["border_color"],
-        get: |p| color_value(p.border_color()), set: |p, v| { *p.border_color_mut() = color_from("borderColor", v)?; Ok(()) }, ff: None, dart: None },
+        get: |p| color_value(p.border_color()), set: |p, v| { *p.border_color_mut() = color_from("borderColor", v)?; Ok(()) }, ff: Some("countController.containerProps.boxDecoration.borderColorValue"), dart: None },
     PropSpec { name: "borderWidth", label: "Border Width", ty: PropType::Number, optional: false, help: "", binding: None, fields: &["border_width"],
-        get: |p| json!(p.border_width()), set: |p, v| { *p.border_width_mut() = from("borderWidth", v)?; Ok(()) }, ff: None, dart: None },
+        get: |p| json!(p.border_width()), set: |p, v| { *p.border_width_mut() = from("borderWidth", v)?; Ok(()) }, ff: Some("countController.containerProps.boxDecoration.borderWidthValue"), dart: None },
     PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: false, help: "every corner", binding: None, fields: &["radius"],
         get: |p| json!(p.radius()), set: |p, v| { *p.radius_mut() = from("borderRadius", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "elevation", label: "Elevation", ty: PropType::Number, optional: false, help: "the box's shadow", binding: Some("elevation"), fields: &["elevation"],
-        get: |p| json!(p.elevation()), set: |p, v| { *p.elevation_mut() = from("elevation", v)?; Ok(()) }, ff: None, dart: None },
+        get: |p| json!(p.elevation()), set: |p, v| { *p.elevation_mut() = from("elevation", v)?; Ok(()) }, ff: Some("countController.containerProps.elevationValue"), dart: None },
 ];
 
 /// The Count Controller Properties (80-counter-button/02, 03): Initial Count ⚙ | Step Size, Minimum ⚙ | Maximum ⚙;

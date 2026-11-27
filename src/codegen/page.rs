@@ -1,6 +1,7 @@
 //! A page's file (`lib/pages/<page>/<page>.dart`) and a component's (`lib/components/<component>.dart`): imports,
 //! the State class with its fields and state, the Scaffold, and the widget tree written by `Gen`.
 
+use crate::bindings::BindingDart;
 use super::*;
 
 /// A slot's widget (`Page::slots`) written by the page's Gen, as an argument's value.

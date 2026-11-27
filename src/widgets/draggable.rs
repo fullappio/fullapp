@@ -32,6 +32,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[super::panel::Section::Titled("Child When Dragging", "folded enable dragging", &[Row::Editor(Editor::Custom(child_when_dragging))]),
         super::panel::Section::Titled("Feedback", "folded custom feedback", &[Row::Editor(Editor::Custom(feedback))])],
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e9e7}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 /// Type (label, the agent's name).

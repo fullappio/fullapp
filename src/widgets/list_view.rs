@@ -40,6 +40,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(lower),
+    icon: super::WidgetIcon::new("material", '\u{f8b6}'),
+    value: None,
+    triggers: &[crate::model::Trigger::OnTap, crate::model::Trigger::OnDoubleTap, crate::model::Trigger::OnLongPress, crate::model::Trigger::OnReorder, crate::model::Trigger::OnScrolledToEnd, crate::model::Trigger::OnScrolledToStart, crate::model::Trigger::OnScrollDirectionChanged],
+    advanced: &super::list_view::ADVANCED,
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -89,16 +97,16 @@ static PROPS: [PropSpec; 20] = [
     PropSpec { name: "separatorHeight", label: "Height", ty: PropType::Number, optional: true,
         help: "the separator component's height; null for its own", binding: Some("separator_height"), fields: &["list_view.separator_height"],
         get: |p| json!(p.list_view().separator_height), set: |p, v| { p.list_view_mut().separator_height = from("separatorHeight", v)?; Ok(()) }, ff: None, dart: None },
-    PropSpec { help: "the space between two items (a SizedBox along the axis) while separatorType is spacing", ..super::flex::SPACING },
-    PropSpec { help: "the spacing as the list's padding before the first item and after the last too (not with a component separator)", ..super::flex::APPLY_TO_START_END },
-    PropSpec { help: "the list's padding before the first item, while applyToStartEnd is off; null for none", ..super::flex::START_SPACING },
-    PropSpec { help: "the list's padding after the last item, while applyToStartEnd is off; null for none", ..super::flex::END_SPACING },
+    PropSpec { help: "the space between two items (a SizedBox along the axis) while separatorType is spacing", ..super::flex::SPACING }.with_ff("listView.listSpacing.spacingValue"),
+    PropSpec { help: "the spacing as the list's padding before the first item and after the last too (not with a component separator)", ..super::flex::APPLY_TO_START_END }.with_ff("listView.listSpacing.applyStartEndSpace"),
+    PropSpec { help: "the list's padding before the first item, while applyToStartEnd is off; null for none", ..super::flex::START_SPACING }.with_ff("listView.listSpacing.startSpacingValue"),
+    PropSpec { help: "the list's padding after the last item, while applyToStartEnd is off; null for none", ..super::flex::END_SPACING }.with_ff("listView.listSpacing.endSpacingValue"),
     PropSpec { name: "startAtEnd", label: "Start at End", ty: PropType::Bool, optional: false,
         help: "opens scrolled to its end (one jump once built), the items in their order; not on an infinite-scroll list nor on a Scroll To Index target", binding: None,
         fields: &["list_view.start_at_end"], get: |p| json!(p.list_view().start_at_end), set: |p, v| { p.list_view_mut().start_at_end = from("startAtEnd", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "reorderable", label: "Reorderable", ty: PropType::Bool, optional: false,
         help: "items reordered by dragging (ReorderableListView.builder), its On Reorder actions reading Old / New Index; needs generated children, not with infinite scroll", binding: None,
-        fields: &["list_view.reorderable"], get: |p| json!(p.list_view().reorderable), set: |p, v| { p.list_view_mut().reorderable = from("reorderable", v)?; Ok(()) }, ff: None, dart: None },
+        fields: &["list_view.reorderable"], get: |p| json!(p.list_view().reorderable), set: |p, v| { p.list_view_mut().reorderable = from("reorderable", v)?; Ok(()) }, ff: Some("listView.reorderable"), dart: None },
     PropSpec { name: "dragHandle", label: "Drag Handle", ty: PropType::Choice(DRAG_HANDLE_NAMES), optional: false,
         help: "how a reorderable item is grabbed: default (Flutter's drag handles), entireItem (anywhere on it), custom (dragHandleComponent at its end)", binding: None,
         fields: &["list_view.drag_handle"], get: |p| json!(name_of(&DRAG_HANDLES, p.list_view().drag_handle)), set: |p, v| { p.list_view_mut().drag_handle = named("dragHandle", &DRAG_HANDLES, v)?; Ok(()) }, ff: None, dart: None },
@@ -134,7 +142,7 @@ static PROPS: [PropSpec; 20] = [
 
 /// The Additional Properties fields of a ListView and a GridView (key, label, type, default, options, how a value is
 /// written), drawn in their own sections.
-pub const ADVANCED: [crate::inspector::AdvancedField; 5] = [
+pub const ADVANCED: [super::AdvancedField; 5] = [
     ("scrollDirection", "Axis", VarType::String, "vertical", &["vertical", "horizontal"], "Axis"),
     ("reverse", "Reverse", VarType::Boolean, "false", &[], ""),
     ("shrinkWrap", "Shrink Wrap", VarType::Boolean, "true", &[], ""),

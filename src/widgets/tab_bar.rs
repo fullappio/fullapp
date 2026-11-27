@@ -41,6 +41,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &[],
     sections: &SECTIONS,
     build: Some(build),
+    icon: super::WidgetIcon::new("material", '\u{e638}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_tab_bar_props(p: &mut crate::model::WidgetProps) {
@@ -77,6 +85,14 @@ pub static TAB: WidgetSpec = WidgetSpec {
     panel: &[],
     sections: &TAB_SECTIONS,
     build: None,
+    icon: super::WidgetIcon::new("material", '\u{e047}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_tab_props(p: &mut crate::model::WidgetProps) {
@@ -167,8 +183,8 @@ static PROPS: [PropSpec; 44] = [
         }, ff: None, dart: None },
     // The selected label's colour and style are the widget's text fields (`color`, `style`…), as on a Text.
     PropSpec { name: "labelColor", label: "Selected Color", ty: PropType::Color, optional: true, help: "the selected tab's label colour", binding: Some("color"), fields: &["color"],
-        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("labelColor", v)?; Ok(()) }, ff: None, dart: None },
-    bar_color!("unselectedLabelColor", "Unselected Color", unselected_label_color, Some("unselected_color"), "the other tabs' label colour"),
+        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("labelColor", v)?; Ok(()) }, ff: Some("tabBar.labelColorValue"), dart: Some("labelColor") },
+    bar_color!("unselectedLabelColor", "Unselected Color", unselected_label_color, Some("unselected_color"), "the other tabs' label colour").with_ff("tabBar.unselectedLabelColorValue").with_dart("unselectedLabelColor"),
     bar_value!("labelPadding", "Label Padding", PropType::Object, true, label_padding, None, "[start, top, end, bottom] around each label; null leaves Flutter's default"),
     label_value!("labelThemeStyle", "Theme Text Style", PropType::Text, "style", None, "the selected label's theme text style: Title Medium, Body Large, Label Small…", style/style_mut),
     label_value!("labelFontFamily", "Font Family", PropType::Text, "button.font_family", None, "empty keeps the theme's family", button/button_mut.font_family),
@@ -199,18 +215,18 @@ static PROPS: [PropSpec; 44] = [
     PropSpec { name: "unselectedLabelOverflow", label: "Text Overflow Replacement", ty: PropType::Choice(OVERFLOWS), optional: true, help: NOT_EXPORTED_AS_ORIGINAL, binding: None,
         fields: &["tab_bar.unselected_overflow"], get: |p| overflow_value(p.tab_bar().unselected_overflow),
         set: |p, v| { p.tab_bar_mut().unselected_overflow = overflow_from("unselectedLabelOverflow", v)?; Ok(()) }, ff: None, dart: None },
-    bar_color!("indicatorColor", "Color", indicator_color, Some("indicator_color"), "the indicator's colour (indicator style)"),
-    bar_value!("indicatorWeight", "Weight", PropType::Number, false, indicator_weight, Some("indicator_weight"), "the indicator's thickness (indicator style); 0 leaves Flutter's 2.0"),
-    bar_color!("backgroundColor", "Fill Color", fill_color, None, "the selected tab's fill (button styles)"),
-    bar_color!("unselectedBackgroundColor", "Idle Fill Color", idle_fill_color, None, "the other tabs' fill (button styles)"),
-    bar_color!("borderColor", "Border Color", border_color, None, "the selected tab's border (button styles)"),
-    bar_color!("unselectedBorderColor", "Idle Border Color", idle_border_color, None, "the other tabs' border (button styles; \"Div Border Color\" for toggleButton)"),
-    bar_value!("borderWidth", "Border Width", PropType::Number, false, border_width, None, "the buttons' border width (button styles)"),
-    bar_value!("borderRadius", "Border Radius", PropType::Number, false, border_radius, None, "the buttons' corner radius (button styles)"),
-    bar_value!("buttonElevation", "Elevation", PropType::Number, false, elevation, None, "«button_tab_bar»'s elevation (button styles; no row for toggleButton)"),
+    bar_color!("indicatorColor", "Color", indicator_color, Some("indicator_color"), "the indicator's colour (indicator style)").with_ff("tabBar.indicatorColorValue").with_dart("indicatorColor"),
+    bar_value!("indicatorWeight", "Weight", PropType::Number, false, indicator_weight, Some("indicator_weight"), "the indicator's thickness (indicator style); 0 leaves Flutter's 2.0").with_ff("tabBar.indicatorWeightValue").with_dart("indicatorWeight"),
+    bar_color!("backgroundColor", "Fill Color", fill_color, None, "the selected tab's fill (button styles)").with_ff("tabBar.backgroundColorValue"),
+    bar_color!("unselectedBackgroundColor", "Idle Fill Color", idle_fill_color, None, "the other tabs' fill (button styles)").with_ff("tabBar.unselectedBackgroundColorValue"),
+    bar_color!("borderColor", "Border Color", border_color, None, "the selected tab's border (button styles)").with_ff("tabBar.borderColorValue"),
+    bar_color!("unselectedBorderColor", "Idle Border Color", idle_border_color, None, "the other tabs' border (button styles; \"Div Border Color\" for toggleButton)").with_ff("tabBar.unselectedBorderColorValue"),
+    bar_value!("borderWidth", "Border Width", PropType::Number, false, border_width, None, "the buttons' border width (button styles)").with_ff("tabBar.borderWidthValue"),
+    bar_value!("borderRadius", "Border Radius", PropType::Number, false, border_radius, None, "the buttons' corner radius (button styles)").with_ff("tabBar.borderRadiusValue"),
+    bar_value!("buttonElevation", "Elevation", PropType::Number, false, elevation, None, "«button_tab_bar»'s elevation (button styles; no row for toggleButton)").with_ff("tabBar.elevationValue"),
     bar_value!("buttonMargin", "Button Margin", PropType::Object, false, button_margin, None, "[start, top, end, bottom] around each button (button styles; no row for toggleButton)"),
     bar_value!("tabBarMargin", "Tab Bar Margin", PropType::Object, false, padding, None, "the bar's padding, [start, top, end, bottom]; written when not all 0"),
-    bar_value!("initialIndex", "Initial Tab Index", PropType::Integer, false, initial_index, Some("initial_tab_index"), "the tab shown first (DefaultTabController's initialIndex), at most the last tab"),
+    bar_value!("initialIndex", "Initial Tab Index", PropType::Integer, false, initial_index, Some("initial_tab_index"), "the tab shown first (DefaultTabController's initialIndex), at most the last tab").with_ff("tabBar.initialIndexValue").with_dart("initialIndex"),
     PropSpec { name: "tabBarPosition", label: "Tab Bar Position", ty: PropType::Choice(&["top", "bottom"]), optional: false, help: "the bar above or below the pages", binding: None,
         fields: &["tab_bar.at_bottom"], get: |p| json!(if p.tab_bar().at_bottom { "bottom" } else { "top" }),
         set: |p, v| {
@@ -218,7 +234,7 @@ static PROPS: [PropSpec; 44] = [
             p.tab_bar_mut().at_bottom = match s.as_str() { "top" => false, "bottom" => true, _ => return Err("\"tabBarPosition\" is one of top, bottom".into()) };
             Ok(())
         }, ff: None, dart: None },
-    bar_value!("isScrollable", "Tab Bar Scrollable", PropType::Bool, false, scrollable, None, "the tabs scroll horizontally instead of sharing the width"),
+    bar_value!("isScrollable", "Tab Bar Scrollable", PropType::Bool, false, scrollable, None, "the tabs scroll horizontally instead of sharing the width").with_ff("tabBar.scrollableValue").with_dart("isScrollable"),
     bar_value!("tabBarAlignment", "Tab Bar Horizontal Alignment", PropType::Number, false, alignment, None, "-1 (start), 0 (centre) or 1 (end): the bar's Alignment(x, 0), and TabAlignment.start (-1) or center of a scrollable indicator bar; the panel shows it while isScrollable"),
     bar_value!("preventSwipe", "Prevent Swiping To Switch Tabs", PropType::Bool, false, prevent_swipe, Some("prevent_swipe"), "the pages don't swipe (NeverScrollableScrollPhysics)"),
     bar_value!("keepAlive", "Keep Tab State Alive", PropType::Bool, false, keep_alive, None, "each page keeps its state while another tab shows (KeepAliveWidgetWrapper)"),
@@ -235,7 +251,7 @@ static TAB_PROPS: [PropSpec; 6] = [
     PropSpec { name: "iconColor", label: "Icon Color", ty: PropType::Color, optional: true, help: "the icon's colour; null takes the label's", binding: None, fields: &["color"],
         get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("iconColor", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "alignHorizontally", label: "Align Horizontally", ty: PropType::Bool, optional: false, help: "the icon left of the label (a centred Row) instead of above it",
-        binding: None, fields: &["icon_inline"], get: |p| json!(p.icon_inline()), set: |p, v| { *p.icon_inline_mut() = from("alignHorizontally", v)?; Ok(()) }, ff: None, dart: None },
+        binding: None, fields: &["icon_inline"], get: |p| json!(p.icon_inline()), set: |p, v| { *p.icon_inline_mut() = from("alignHorizontally", v)?; Ok(()) }, ff: Some("tab.horizontal"), dart: None },
     // Not `padding`: the stored `padding` is the margin around the icon here (Tab's iconMargin).
     PropSpec { name: "iconMargin", label: "Icon Margin", ty: PropType::Object, optional: false, help: "[start, top, end, bottom] around the icon; written when not all 0", binding: None,
         fields: &["padding"], get: |p| json!(p.padding), set: |p, v| { p.padding = from("iconMargin", v)?; Ok(()) }, ff: None, dart: None },

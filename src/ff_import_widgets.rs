@@ -159,29 +159,15 @@ impl Reader<'_> {
                 *p.icon_mut() = icon.unwrap_or_default();
                 if let Some(size) = size { *p.icon_size_mut() = size; }
                 if let Some(c) = c { *p.color_mut() = c; }
-                if let Some(h) = flag(&t, "horizontal") { *p.icon_inline_mut() = h; }
             }
             Kind::TabBar => {
                 let t = group("tabBar");
-                if let Some(c) = colour(&t, "labelColorValue") { *p.color_mut() = c; }
                 if let Some(label) = t.get("labelStyle") { if let Some(s) = text_of(label, "themeStyle") { *p.style_mut() = super::theme_style(&s); } if let Some(size) = num(label, "fontSizeValue.inputValue") { *p.font_size_mut() = size; } }
                 let tb = p.tab_bar_mut();
-                if let Some(c) = colour(&t, "unselectedLabelColorValue") { tb.unselected_label_color = c; }
-                if let Some(c) = colour(&t, "indicatorColorValue") { tb.indicator_color = c; }
-                if let Some(w) = num(&t, "indicatorWeightValue.inputValue") { tb.indicator_weight = w; }
-                if let Some(c) = colour(&t, "backgroundColorValue") { tb.fill_color = c; }
-                if let Some(c) = colour(&t, "unselectedBackgroundColorValue") { tb.idle_fill_color = c; }
-                if let Some(c) = colour(&t, "borderColorValue") { tb.border_color = c; }
-                if let Some(c) = colour(&t, "unselectedBorderColorValue") { tb.idle_border_color = c; }
-                if let Some(w) = num(&t, "borderWidthValue.inputValue") { tb.border_width = w; }
-                if let Some(r) = num(&t, "borderRadiusValue.inputValue") { tb.border_radius = r; }
-                if let Some(e) = num(&t, "elevationValue.inputValue") { tb.elevation = e; }
                 if let Some(m) = t.get("buttonMargin").and_then(padding_of) { tb.button_margin = m; }
                 if let Some(m) = t.get("tabbarMargin").and_then(padding_of) { tb.padding = m; }
                 if let Some(m) = t.get("labelPadding").and_then(padding_of) { tb.label_padding = Some(m); }
-                if let Some(i) = num(&t, "initialIndexValue.inputValue") { tb.initial_index = i as u32; }
                 if let Some(b) = flag(&t, "tabOnBottomValue.inputValue") { tb.at_bottom = b; }
-                if let Some(s) = flag(&t, "scrollableValue.inputValue") { tb.scrollable = s; }
                 if let Some(s) = flag(&t, "preventSwipeToSwitchTabsValue.inputValue") { tb.prevent_swipe = s; }
                 if let Some(k) = flag(&t, "keepTabStateAlive") { tb.keep_alive = k; }
                 match text_of(&t, "tabBarStyle").as_deref() {
@@ -193,21 +179,14 @@ impl Reader<'_> {
             }
             Kind::VerticalDivider => {
                 let d = group("verticalDivider");
-                if let Some(c) = colour(&d, "colorValue") { *p.color_mut() = c; }
                 // Thickness is the line's (`thickness:`); Width the divider's own extent (`width:`, Line Width in the panel).
-                if let Some(t) = num(&d, "thicknessValue.inputValue") { *p.border_width_mut() = t; }
-                if let Some(w) = num(&d, "widthValue.inputValue").filter(|w| w.is_finite()) { p.form_mut().line_width = Some(w); }
                 if let Some(h) = num(&d, "heightValue.inputValue") {
                     if h.is_finite() { p.height_mode = SizeMode::Fixed; p.height = h; } else { p.height_mode = SizeMode::Fill; }
                 }
-                if let Some(i) = num(&d, "indentValue.inputValue") { p.form_mut().indent = Some(i); }
-                if let Some(i) = num(&d, "endIndentValue.inputValue") { p.form_mut().end_indent = Some(i); }
             }
             Kind::Checkbox | Kind::CheckboxListTile | Kind::SwitchListTile => {
                 let name = match kind { Kind::Checkbox => "checkbox", Kind::CheckboxListTile => "checkboxListTile", _ => "switchListTile" };
                 let c = group(name);
-                if let Some(on) = flag(&c, "initialValueValue.inputValue") { *p.checked_mut() = on; }
-                if let Some(col) = colour(&c, "activeColorValue") { *p.color_mut() = col; }
                 if let Some(col) = colour(&c, "checkColorValue") { p.form_mut().check_color = col; }
                 if let Some(col) = colour(&c, "uncheckedColorValue").or_else(|| colour(&c, "checkboxBorderColorValue")) { p.form_mut().check_border_color = col; }
                 if let Some(on) = flag(&c, "circularCheckValue.inputValue").or_else(|| flag(&c, "circularCheck")) { p.form_mut().circular_check = on; }
@@ -222,7 +201,6 @@ impl Reader<'_> {
                 } else {
                     if let Some(s) = self.text(p, "text", c.get("title"), owner) { *p.text_mut() = s; }
                     if let Some(s) = self.text(p, "label", c.get("subtitle"), owner) { *p.label_mut() = s; }
-                    if let Some(col) = colour(&c, "tileColorValue") { *p.fill_mut() = col; }
                     // The tile's own settings (`ListTileExtras`, what the panel and the code read): the title's and the
                     // subtitle's looks (not the widget's colour, which is the box's Active Color), Content Padding and
                     // the tile's corners (`shape: RoundedRectangleBorder(…)`).
@@ -237,29 +215,18 @@ impl Reader<'_> {
                 let m = group("markdown");
                 if let Some(s) = text_of(&m, "dataValue.inputValue") { *p.text_mut() = s; }
                 else if let Some(s) = self.text(p, "text", m.get("dataValue").map(|d| serde_json::json!({ "textValue": d })).as_ref(), owner) { *p.text_mut() = s; }
-                if let Some(s) = flag(&m, "selectableValue.inputValue") { p.form_mut().selectable = s; }
             }
             Kind::RatingBar => {
                 let r = group("ratingBar");
-                if let Some(v) = num(&r, "initialRatingValue.inputValue") { *p.value_mut() = v; }
-                if let Some(c) = num(&r, "iconCountValue.inputValue") { *p.max_mut() = c; }
-                if let Some(s) = num(&r, "iconSizeValue.inputValue") { *p.icon_size_mut() = s; }
                 let (icon, _, c) = icon_of(&r, "fullIconValue");
                 if let Some(icon) = icon { *p.icon_mut() = icon; }
                 if let Some(c) = c { *p.color_mut() = c; }
-                if let Some(c) = colour(&r, "unratedColorValue") { p.form_mut().unrated_color = c; }
                 if let Some(i) = flag(&r, "allowInteraction") { p.form_mut().interactive = i; }
                 if let Some(pad) = r.get("iconPadding").and_then(padding_of) { p.form_mut().icon_padding = pad; }
                 p.form_mut().vertical = text_of(&r, "direction").is_some_and(|d| d.contains("VERTICAL"));
             }
             Kind::Slider => {
                 let s = group("slider");
-                if let Some(v) = num(&s, "initialValueValue.inputValue") { *p.value_mut() = v; }
-                if let Some(v) = num(&s, "minValue.inputValue") { *p.min_mut() = v; }
-                if let Some(v) = num(&s, "maxValue.inputValue") { *p.max_mut() = v; }
-                if let Some(c) = colour(&s, "activeColorValue") { *p.color_mut() = c; }
-                if let Some(c) = colour(&s, "inactiveColorValue") { p.form_mut().inactive_color = c; }
-                if let Some(b) = flag(&s, "showValue") { p.form_mut().show_value = b; }
                 if let Some(d) = num(&s, "numDecimalPlaces") { p.form_mut().decimals = d as u8; }
                 if let Some(st) = num(&s, "stepSize").filter(|s| *s > 0.0) { p.form_mut().step = Some(st); }
                 if let Some(w) = num(&s, "widthValue.inputValue").filter(|w| w.is_finite()) { p.width_mode = SizeMode::Fixed; p.width = w; }
@@ -268,19 +235,11 @@ impl Reader<'_> {
                 let b = group("badge");
                 if let Some(s) = self.text(p, "text", b.get("text"), owner) { *p.text_mut() = s; }
                 if let Some(t) = b.get("text") { style(p, t); }
-                if let Some(c) = colour(&b, "colorValue") { *p.fill_mut() = c; }
-                if let Some(e) = num(&b, "elevationValue.inputValue") { *p.elevation_mut() = e; }
-                if let Some(s) = flag(&b, "showBadgeValue.inputValue") { p.form_mut().show_badge = s; }
                 if let Some(s) = flag(&b, "positionStartValue.inputValue") { p.form_mut().badge_start = s; }
-                if let Some(a) = flag(&b, "animationValue.inputValue") { p.form_mut().animate = a; }
                 if let Some(pad) = b.get("innerPadding").and_then(padding_of) { p.form_mut().badge_padding = pad; }
             }
             Kind::Blur => {
                 let b = group("blur");
-                if let Some(x) = num(&b, "sigmaXValue.inputValue") { *p.value_mut() = x; }
-                if let Some(y) = num(&b, "sigmaYValue.inputValue") { p.form_mut().sigma_y = Some(y); }
-                if let Some(on) = flag(&b, "blurValue.inputValue") { p.form_mut().apply_blur = on; }
-                if let Some(on) = flag(&b, "backdrop") { p.form_mut().backdrop = on; }
                 if let Some(r) = radius(&b, "borderRadius") { p.spec.insert("clip_radius".into(), r.to_string()); }
                 if flag(&b, "isCircle") == Some(true) { p.spec.insert("clip_radius".into(), "999".into()); }
             }
@@ -326,11 +285,7 @@ impl Reader<'_> {
                 dimensions(p, &c, "dimensions");
                 let s = p.carousel_mut();
                 s.vertical = text_of(&c, "axis").is_some_and(|a| a.contains("VERTICAL"));
-                if let Some(i) = num(&c, "initialPageIndexValue.inputValue") { s.initial_index = i as u32; }
-                if let Some(b) = flag(&c, "infiniteScrollValue.inputValue") { s.loop_items = b; }
                 if let Some(b) = flag(&c, "wrapItemsInCenterValue.inputValue") { s.center_items = b; }
-                if let Some(f) = num(&c, "viewportFractionValue.inputValue") { s.viewport_fraction = f; }
-                if let Some(f) = num(&c, "shrinkFactorValue.inputValue") { s.shrink_factor = f; }
                 if let Some(a) = c.get("autoPlayOptions") {
                     // FlutterFlow's names (`autoPlayEnabledValue`, `animationDurationValue`, `animationDelayValue`,
                     // `replayAtLastItemValue`), and older ones.
@@ -340,24 +295,9 @@ impl Reader<'_> {
                     if let Some(b) = flag(a, "replayAtLastItemValue.inputValue") { s.replay = b; }
                 }
             }
-            Kind::StaggeredView => {
-                let s = group("staggeredView");
-                if let Some(c) = num(&s, "crossAxisCountValue.inputValue") { *p.columns_mut() = c as u32; }
-                if let Some(x) = num(&s, "crossAxisSpacingValue.inputValue") { *p.spacing_mut() = x; }
-                if let Some(x) = num(&s, "mainAxisSpacingValue.inputValue") { p.form_mut().main_spacing = Some(x); }
-                if let Some(b) = flag(&s, "shrinkWrapValue.inputValue") { p.spec.insert("shrink_wrap".into(), b.to_string()); }
-                if let Some(b) = flag(&s, "allowScrollingValue.inputValue") { p.spec.insert("scrollable".into(), b.to_string()); }
-                if let Some(x) = num(&s, "startSpacingValue.inputValue") { p.list_view_mut().start_spacing = Some(x); }
-                if let Some(x) = num(&s, "endSpacingValue.inputValue") { p.list_view_mut().end_spacing = Some(x); }
-            }
             Kind::CountController => {
                 let c = group("countController");
-                if let Some(v) = num(&c, "initialCountValue.inputValue") { *p.value_mut() = v; }
                 // Step Size (`p.step`, what the panel and `stepSize:` read).
-                if let Some(s) = num(&c, "stepSizeValue.inputValue").filter(|s| s.is_finite()) { *p.step_mut() = s; }
-                if let Some(m) = num(&c, "minimumValue.inputValue") { p.form_mut().count_min = Some(m); }
-                if let Some(m) = num(&c, "maximumValue.inputValue") { p.form_mut().count_max = Some(m); }
-                if let Some(col) = colour(&c, "disabledColorValue") { p.form_mut().disabled_icon_color = col; }
                 let (icon, size, col) = icon_of(&c, "decrementIconValue");
                 if let Some(icon) = icon { p.form_mut().decrement_icon = icon; }
                 if let Some(col) = col { p.form_mut().decrement_color = col; }
@@ -369,11 +309,7 @@ impl Reader<'_> {
                 if let Some(pad) = c.get("contentPadding").and_then(padding_of) { p.form_mut().content_padding = pad; }
                 if let Some(b) = c.get("containerProps") {
                     dimensions(p, b, "dimensions");
-                    if let Some(col) = colour(b, "boxDecoration.colorValue") { *p.fill_mut() = col; }
-                    if let Some(col) = colour(b, "boxDecoration.borderColorValue") { *p.border_color_mut() = col; }
-                    if let Some(w) = num(b, "boxDecoration.borderWidthValue.inputValue") { *p.border_width_mut() = w; }
                     if let Some(r) = radius(b, "boxDecoration.borderRadius") { *p.radius_mut() = r; }
-                    if let Some(e) = num(b, "elevationValue.inputValue") { *p.elevation_mut() = e; }
                 }
             }
             Kind::VideoPlayer | Kind::MediaDisplay => {
@@ -419,10 +355,9 @@ impl Reader<'_> {
             }
             Kind::PinCode => {
                 let c = group("pinCode");
-                if let Some(l) = num(&c, "lengthValue.inputValue") { *p.columns_mut() = l as u32; }
                 if let Some(t) = c.get("textStyle") { style(p, t); }
                 if let Some(col) = colour(&c, "activeColorValue") { *p.border_color_mut() = col; }
-                if let Some(col) = colour(&c, "selectedColorValue") { p.spec.insert("active".into(), crate::widget_specs::encode_color(&col)); }
+                if let Some(col) = colour(&c, "selectedColorValue").filter(|_| colour(&c, "activeColorValue").is_none()) { p.spec.insert("active".into(), crate::widget_specs::encode_color(&col)); }
                 if let Some(col) = colour(&c, "inactiveColorValue") { p.form_mut().inactive_color = col; }
                 if let Some(col) = colour(&c, "activeFillColorValue").or_else(|| colour(&c, "inactiveFillColorValue")) { *p.fill_mut() = col; }
                 if let Some(w) = num(&c, "fieldWidthValue.inputValue") { p.width = w; }
@@ -436,11 +371,6 @@ impl Reader<'_> {
                 if let Some(s) = self.text(p, "text", t.get("message"), owner) { *p.text_mut() = s; }
                 if let Some(m) = t.get("message") { style(p, m); }
                 // The bubble's settings are rows of the panel (`widgets::tooltip::ROWS`), which the code reads.
-                if let Some(c) = colour(&t, "backgroundColorValue") { p.spec.insert("background".into(), crate::widget_specs::encode_color(&c)); }
-                for (key, path) in [("radius", "borderRadiusValue"), ("elevation", "elevationValue"), ("offset", "offsetValue"), ("tail_w", "tailBaseWidthValue"),
-                    ("tail_l", "tailLengthValue"), ("wait", "waitDurationValue"), ("show", "showDurationValue")] {
-                    if let Some(x) = num(&t, &format!("{path}.inputValue")).filter(|x| x.is_finite()) { p.spec.insert(key.into(), x.to_string()); }
-                }
                 if let Some(pad) = t.get("innerPadding").and_then(padding_of) { p.spec.insert("padding".into(), pad.map(|v| v.to_string()).join(",")); }
                 // ON_TAP, ON_LONG_PRESS (TooltipTriggerMode), as the panel and the code name them.
                 if let Some(m) = text_of(&t, "triggerMode") {
@@ -488,8 +418,6 @@ impl Reader<'_> {
                 else if let Some(value) = b.get("valueValue").filter(|v| v.get("variable").is_some()) {
                     p.spec.insert(crate::ff_import_actions::raw_bind_key("value", VarType::String), value.to_string());
                 }
-                if let Some(c) = colour(&b, "foregroundColorValue") { p.spec.insert("fg".into(), crate::widget_specs::encode_color(&c)); }
-                if let Some(c) = colour(&b, "backgroundColorValue") { p.spec.insert("bg".into(), crate::widget_specs::encode_color(&c)); }
                 // Barcode Dimensions and Type (typeCategory ONE_DIMENSION / TWO_DIMENSION, type CODE_128, QR_CODE…).
                 let label = match text_of(&b, "type").as_deref() {
                     Some("QR_CODE") => "QR-Code", Some("PDF_417" | "PDF417") => "PDF417", Some("DATA_MATRIX") => "Data Matrix", Some("AZTEC") => "Aztec",
@@ -501,7 +429,6 @@ impl Reader<'_> {
                     || matches!(label, "Code 128" | "Code 39" | "Code 93" | "EAN-13" | "EAN-8" | "UPC-A" | "ITF");
                 if !label.is_empty() { p.spec.insert(if one_d { "type1" } else { "type" }.into(), label.into()); }
                 if one_d { p.spec.insert("dims".into(), "1D Barcode".into()); }
-                if let Some(s) = flag(&b, "showTextValue.inputValue") { p.spec.insert("show_text".into(), s.to_string()); }
                 dimensions(p, &b, "dimensions");
                 spec_dims(p, &b, "dimensions", "w", "h");
                 // An older template's size (widthValue / heightValue).
@@ -512,11 +439,6 @@ impl Reader<'_> {
             Kind::Calendar => {
                 // Every setting is a row of the panel (`widgets::calendar::ROWS`), which the canvas and the code read.
                 let c = group("calendar");
-                if let Some(col) = colour(&c, "colorValue") { p.spec.insert("color".into(), crate::widget_specs::encode_color(&col)); }
-                if let Some(col) = colour(&c, "iconColorValue") { p.spec.insert("icon_color".into(), crate::widget_specs::encode_color(&col)); }
-                if let Some(w) = flag(&c, "weekFormatValue.inputValue") { p.spec.insert("week".into(), w.to_string()); }
-                if let Some(m) = flag(&c, "weekStartsMondayValue.inputValue") { p.spec.insert("monday".into(), m.to_string()); }
-                if let Some(h) = num(&c, "rowHeightValue.inputValue").filter(|h| h.is_finite()) { p.spec.insert("row_h".into(), h.to_string()); }
                 for (key, name) in [("title_style", "titleStyle"), ("dow_style", "dayOfWeekStyle"), ("date_style", "dateStyle"), ("selected_style", "selectedDateStyle"),
                     ("inactive_style", "inactiveDateStyle")] {
                     if let Some(s) = c.get(name).filter(|s| s.is_object()) { spec_style_of(p, key, s); }
@@ -524,15 +446,7 @@ impl Reader<'_> {
             }
             Kind::Signature => {
                 let s = group("signature");
-                if let Some(c) = colour(&s, "penColorValue") { *p.color_mut() = c; }
-                if let Some(c) = colour(&s, "backgroundColorValue") { *p.fill_mut() = c; }
-                // Pen Stroke Width (SignatureController's penStrokeWidth) and Export Background Color.
-                if let Some(w) = num(&s, "strokeWidthValue.inputValue").filter(|w| w.is_finite()) { *p.pen_stroke_width_mut() = w; }
-                if let Some(c) = colour(&s, "exportBackgroundColorValue") { *p.export_background_mut() = c; }
                 dimensions(p, &s, "dimensions");
-            }
-            Kind::AspectRatio => {
-                if let Some(r) = num(v, "aspectRatio.aspectRatioValue.inputValue") { *p.aspect_mut() = r; }
             }
             Kind::HtmlView => {
                 if let Some(html) = text_of(v, "htmlView.htmlContentValue.inputValue") { *p.text_mut() = html; }
@@ -544,10 +458,6 @@ impl Reader<'_> {
                 // The button's settings are rows of the panel (`widgets::place_picker::ROWS`: w, h, fill, border,
                 // border_w, radius, icon, icon_size, icon_color, elevation), which the canvas and `buttonOptions` read.
                 let put = |p: &mut WidgetProps, key: &str, value: String| { p.spec.insert(key.into(), value); };
-                if let Some(c) = colour(&b, "fillColorValue") { put(p, "fill", crate::widget_specs::encode_color(&c)); }
-                if let Some(c) = colour(&b, "borderColorValue") { put(p, "border", crate::widget_specs::encode_color(&c)); }
-                if let Some(w) = num(&b, "borderWidthValue.inputValue").filter(|w| w.is_finite()) { put(p, "border_w", w.to_string()); }
-                if let Some(e) = num(&b, "elevationValue.inputValue").filter(|e| e.is_finite()) { put(p, "elevation", e.to_string()); }
                 match corners_of(b.get("borderRadius")) {
                     Some(r) if r.iter().any(|x| *x != r[0]) => {
                         put(p, "radius", r.iter().copied().fold(0.0, f32::max).to_string());
@@ -584,26 +494,10 @@ impl Reader<'_> {
                 let num_row = |rows: &mut Vec<(&str, String)>, key: &'static str, path: &str| if let Some(x) = num(&g, path) { rows.push((key, x.to_string())); };
                 let word_row = |rows: &mut Vec<(&str, String)>, key: &'static str, path: &str, prefix: &str| if let Some(t) = text_of(&g, path) { rows.push((key, words(t.trim_start_matches(prefix)))); };
                 match kind {
-                    Kind::YoutubePlayer => {
-                        if let Some(url) = text_of(&g, "urlValue.inputValue") { rows.push(("url", url)); }
-                        flag_row(&mut rows, "mute", "muteValue.inputValue"); flag_row(&mut rows, "controls", "showControlsValue.inputValue");
-                        flag_row(&mut rows, "fullscreen", "showFullScreen"); flag_row(&mut rows, "pause_nav", "pauseOnNavigateValue.inputValue");
-                        flag_row(&mut rows, "strict", "strictRelatedVideosValue.inputValue");
-                    }
-                    Kind::FlippableCard => {
-                        flag_row(&mut rows, "flip_tap", "flipOnTapValue.inputValue"); word_row(&mut rows, "direction", "axis", "FF_AXIS_");
-                        num_row(&mut rows, "duration", "animationDurationMillisValue.inputValue");
-                    }
-                    Kind::SwipeableStack => {
-                        flag_row(&mut rows, "loop", "loopValue.inputValue"); num_row(&mut rows, "count", "cardDisplayCountValue.inputValue");
-                        num_row(&mut rows, "scale", "scaleValue.inputValue");
-                    }
-                    Kind::LanguageSelector => {
-                        colour_row(&mut rows, "background", "backgroundColorValue"); colour_row(&mut rows, "border", "borderColorValue");
-                        colour_row(&mut rows, "items", "dropdownColorValue"); colour_row(&mut rows, "icon", "dropdownIconColorValue");
-                        num_row(&mut rows, "radius", "borderRadiusValue.inputValue"); num_row(&mut rows, "flag", "flagSizeValue.inputValue");
-                        num_row(&mut rows, "gap", "flagTextGapValue.inputValue"); flag_row(&mut rows, "hide_flags", "hideFlagsValue.inputValue");
-                    }
+                    Kind::YoutubePlayer => {}
+                    Kind::FlippableCard => word_row(&mut rows, "direction", "axis", "FF_AXIS_"),
+                    Kind::SwipeableStack => {}
+                    Kind::LanguageSelector => {}
                     Kind::AudioPlayer => {
                         if let Some(t) = text_of(&g, "audio.title.textValue.inputValue") { rows.push(("title", t.clone())); *p.text_mut() = t; }
                         else if let Some(t) = text_of(&g, "audio.titleValue.inputValue") { rows.push(("title", t.clone())); *p.text_mut() = t; }
@@ -625,23 +519,16 @@ impl Reader<'_> {
                             if let Some(size) = num(d, "fontSizeValue.inputValue").filter(|s| *s > 0.0) { rows.push(("duration.size", size.to_string())); }
                             if let Some(c) = colour(d, "colorValue") { rows.push(("duration.color", crate::widget_specs::encode_color(&c))); }
                         }
-                        colour_row(&mut rows, "fill", "fillColorValue"); colour_row(&mut rows, "button", "playbackButtonColorValue");
-                        colour_row(&mut rows, "active", "activeTrackColorValue"); colour_row(&mut rows, "inactive", "inactiveTrackColorValue");
-                        num_row(&mut rows, "elevation", "elevationValue.inputValue"); flag_row(&mut rows, "pause_nav", "pauseOnNavigateValue.inputValue");
                         if let Some(t) = g.get("titleTextStyle") { style(p, t); }
                     }
                     Kind::PdfViewer => {
                         if let Some(path) = text_of(&g, "pathValue.inputValue") { rows.push(("path", self.asset(&path))); }
                         if text_of(&g, "source").is_some_and(|t| t.contains("ASSET")) { rows.push(("source", "Asset".into())); }
-                        flag_row(&mut rows, "horizontal", "horizontalScrollValue.inputValue");
                         if let Some(b) = flag(&g, "noProxy") { rows.push(("proxy", (!b).to_string())); }
                     }
                     Kind::StaticMap => {
-                        if let Some(k) = text_of(&g, "apiKeyValue.inputValue") { rows.push(("key", k)); }
                         num_row(&mut rows, "lat", "locationValue.inputValue.lat"); num_row(&mut rows, "lng", "locationValue.inputValue.lng");
-                        num_row(&mut rows, "zoom", "zoomValue.inputValue"); num_row(&mut rows, "tilt", "tiltValue.inputValue"); num_row(&mut rows, "rotation", "rotationValue.inputValue");
                         if let Some(st) = text_of(&g, "style") { rows.push(("style", st)); }
-                        colour_row(&mut rows, "marker_color", "markerColorValue");
                     }
                     Kind::StickyHeader => flag_row(&mut rows, "overlap", "allowOverlapValue.inputValue"),
                     Kind::GoogleMap => {
@@ -662,9 +549,8 @@ impl Reader<'_> {
                     _ => {
                         // Chart: its kind, frame and look (its series are data, bound in the templates).
                         word_row(&mut rows, "type", "chartType", "");
-                        colour_row(&mut rows, "background", "backgroundColorValue"); colour_row(&mut rows, "border_color", "borderColorValue");
-                        num_row(&mut rows, "border_width", "borderWidthValue.inputValue"); flag_row(&mut rows, "grid", "showGridValue.inputValue");
-                        flag_row(&mut rows, "border", "showBorderValue.inputValue"); flag_row(&mut rows, "legend_on", "showLegendValue.inputValue");
+                        colour_row(&mut rows, "border_color", "borderColorValue");
+                        num_row(&mut rows, "border_width", "borderWidthValue.inputValue");
                         if let Some(line) = at(&g, "lineChart.lines.0") {
                             if let Some(c) = colour(line, "fillColorValue").or_else(|| colour(line, "colorValue")) { rows.push(("color", crate::widget_specs::encode_color(&c))); }
                             if let Some(w) = num(line, "lineWidthValue.inputValue") { rows.push(("thickness", w.to_string())); }
@@ -746,15 +632,7 @@ impl Reader<'_> {
                 let c = group("creditCardForm");
                 if let Some(t) = c.get("textStyle") { style(p, t); }
                 let mut rows: Vec<(&str, String)> = vec![];
-                for (key, path) in [("obscure_number", "obscureCardValue.inputValue"), ("obscure_cvv", "obscureCvvValue.inputValue"), ("filled", "inputDecoration.filledValue.inputValue"), ("dense", "inputDecoration.denseValue.inputValue")] {
-                    if let Some(b) = flag(&c, path) { rows.push((key, b.to_string())); }
-                }
-                if let Some(x) = num(&c, "spacingValue.inputValue") { rows.push(("spacing", x.to_string())); }
                 if let Some(t) = text_of(&c, "inputDecoration.inputBorderType") { rows.push(("border_type", words(&t))); }
-                for (key, path) in [("border", "inputDecoration.borderColorValue"), ("fill", "inputDecoration.fillColorValue")] {
-                    if let Some(col) = colour(&c, path) { rows.push((key, crate::widget_specs::encode_color(&col))); }
-                }
-                if let Some(w) = num(&c, "inputDecoration.borderWidthValue.inputValue") { rows.push(("border_w", w.to_string())); }
                 if let Some(r) = radius(&c, "inputDecoration.borderRadius") { rows.push(("radius", r.to_string())); }
                 for (k, val) in rows { p.spec.insert(k.into(), val); }
             }

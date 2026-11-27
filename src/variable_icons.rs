@@ -2,6 +2,7 @@
 //! Source roots: original-controls.json; modern substitutions: 0x16152f8 and
 //! 0x14a6f44. Picture 2 supplies the modern shapes where a legacy root differs.
 //! Lucide300 is copied byte for byte from the installed bundle.
+use crate::widget_icons::IconPaint;
 use crate::{bindings::Source, widget_icons::WidgetIcon};
 
 pub fn paint(source: Source, painter: &egui::Painter, center: egui::Pos2, color: egui::Color32) {
@@ -24,7 +25,7 @@ pub fn paint(source: Source, painter: &egui::Painter, center: egui::Pos2, color:
         painter.image(texture.id(),egui::Rect::from_center_size(center,egui::vec2(16.0,16.0)),
             egui::Rect::from_min_max(egui::Pos2::ZERO,egui::pos2(1.0,1.0)),egui::Color32::WHITE);
     } else {
-        let icon=source.icon();
+        let icon=for_source(source);
         icon.paint(painter,center,if icon.family=="lucide-light" {16.0}else{14.0},color);
     }
 }

@@ -30,6 +30,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("material", '\u{e0a3}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -46,7 +54,7 @@ const RATIOS: &[(&str, f32)] = &[("1:1", 1.0), ("4:3", 4.0 / 3.0), ("3:2", 1.5),
 
 static PROPS: [PropSpec; 2] = [
     PropSpec { name: "aspectRatio", label: "Value", ty: PropType::Number, optional: false, help: "the width divided by the height", binding: Some("aspect"), fields: &["aspect"],
-        get: |p| json!(p.aspect()), set: |p, v| { *p.aspect_mut() = from("aspectRatio", v)?; Ok(()) }, ff: None, dart: None },
+        get: |p| json!(p.aspect()), set: |p, v| { *p.aspect_mut() = from("aspectRatio", v)?; Ok(()) }, ff: Some("aspectRatio.aspectRatioValue"), dart: Some("aspectRatio") },
     spec_prop!("ratioPreset", "Ratio", PropType::Text, SpecValue::Text, "ratio", None,
         "the panel's preset shown (1:1, 16:9, 9:16, 4:3, 3:4, 3:2, 2:3); null: Custom; it doesn't change aspectRatio, which the export writes"),
 ];

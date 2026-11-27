@@ -34,6 +34,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e989}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &["Loop"],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -91,12 +99,12 @@ pub(crate) static ROWS: &[R] = &[
 ];
 
 static PROPS: [PropSpec; 10] = [
-    spec_prop!("loop", "Loop", PropType::Bool, SpecValue::Bool, "loop", Some("loop"), "the first card comes back after the last; null: false"),
+    spec_prop!("loop", "Loop", PropType::Bool, SpecValue::Bool, "loop", Some("loop"), "the first card comes back after the last; null: false").with_ff("swipeableStack.loopValue"),
     spec_prop!("direction", "Allowed Swipe Direction", PropType::Choice(&["all", "down", "up", "left", "right", "horizontal", "vertical"]), SpecValue::Choice(DIRECTIONS), "direction", Some("direction"),
         "the directions a card can be swiped in; null: all"),
     spec_prop!("displayCount", "Card Display Count", PropType::Number, SpecValue::Number, "count", Some("count"),
-        "the cards shown at once (rounded, at least 1); null: 3"),
-    spec_prop!("nextCardScale", "Next Card Scale", PropType::Number, SpecValue::Number, "scale", Some("scale"), "the scale of each card behind the top one; null: 0.9"),
+        "the cards shown at once (rounded, at least 1); null: 3").with_ff("swipeableStack.cardDisplayCountValue"),
+    spec_prop!("nextCardScale", "Next Card Scale", PropType::Number, SpecValue::Number, "scale", Some("scale"), "the scale of each card behind the top one; null: 0.9").with_ff("swipeableStack.scaleValue"),
     spec_prop!("threshold", "Swipe Threshold", PropType::Number, SpecValue::Number, "threshold", Some("threshold"),
         "the share of the width a card must be dragged to go; null or empty: 0.5"),
     spec_prop!("maxAngle", "Max Angle", PropType::Number, SpecValue::Number, "max_angle", Some("max_angle"),

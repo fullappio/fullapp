@@ -35,6 +35,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &LIST_TILE_SECTIONS,
     build: Some(build),
+    icon: super::WidgetIcon::new("material", '\u{e6b5}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -60,7 +68,7 @@ pub(super) static PROPS: [PropSpec; 13] = [
     SUBTITLE,
     TITLE_STYLE,
     SUBTITLE_STYLE,
-    PropSpec { label: "Color", help: "the tile's fill (null: transparent); from a variable with the binding \"fill\"", ..TILE_COLOR },
+    PropSpec { label: "Color", help: "the tile's fill (null: transparent); from a variable with the binding \"fill\"", ..TILE_COLOR }.with_ff("listTile.colorValue").with_dart("tileColor|backgroundColor"),
     PropSpec { help: "[start, top, end, bottom], or null for 12, 0, 12, 0", ..CONTENT_PADDING },
     // Not the shared tile's `borderRadius` (list_tile.radius): a ListTile writes BorderRadius.circular of `radius`
     // unless its corners differ.
@@ -80,7 +88,7 @@ pub(super) static PROPS: [PropSpec; 13] = [
     spec_prop!("leadingIcon", "Leading Icon Properties › Icon", PropType::Text, SpecValue::Text, "leading_icon", Some("leading_icon"),
         "the leading icon's name; null for none; a String variable on it keeps this icon (a String isn't IconData)"),
     PropSpec { name: "trailingIcon", label: "Trailing Icon Properties › Icon", ty: PropType::Text, optional: false, help: "the trailing icon's name; empty for none; a String variable on it keeps this icon (a String isn't IconData)",
-        binding: Some("trailing_icon"), fields: &["icon"], get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("trailingIcon", v)?; Ok(()) }, ff: None, dart: None },
+        binding: Some("trailing_icon"), fields: &["icon"], get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("trailingIcon", v)?; Ok(()) }, ff: Some("listTile.trailingValue.inputValue.iconDataValue.inputValue"), dart: None },
     PropSpec { name: "trailingIconSize", label: "Icon Size", ty: PropType::Number, optional: false, help: "the trailing icon's size; 0 for 24", binding: None, fields: &["icon_size"],
         get: |p| json!(p.icon_size()), set: |p, v| { *p.icon_size_mut() = from("trailingIconSize", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "trailingIconColor", label: "Icon Color", ty: PropType::Color, optional: true, help: "the trailing icon's colour; null writes Secondary Text",

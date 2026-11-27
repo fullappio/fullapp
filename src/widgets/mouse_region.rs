@@ -28,6 +28,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e99c}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &["Opaque"],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 /// Mouse Cursor (label, SystemMouseCursors' name; Automatic is MouseCursor.defer).
@@ -42,7 +50,7 @@ pub(crate) static ROWS: &[R] = &[
 
 static PROPS: [PropSpec; 2] = [
     spec_prop!("opaque", "Opaque", PropType::Bool, SpecValue::Bool, "opaque", Some("opaque"),
-        "the region keeps the pointer from the widgets under it; null: false"),
+        "the region keeps the pointer from the widgets under it; null: false").with_ff("mouseRegion.opaqueValue"),
     spec_prop!("cursor", "Mouse Cursor", PropType::Choice(&["defer", "basic", "click", "text", "forbidden", "grab", "grabbing", "move", "help", "wait", "precise", "none"]),
         SpecValue::Choice(CURSORS), "cursor", None, "SystemMouseCursors' cursor over the child, defer (MouseCursor.defer: the child's own); null: defer"),
 ];

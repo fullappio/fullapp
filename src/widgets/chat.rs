@@ -18,6 +18,7 @@
 //! until set, or a DateTime variable formatted as the original's `formattedDate`: `ffChatTime`,
 //! widgets::dart_helpers::CHAT_TIME_HELPER), Tile Color. The initial follows the name's variable.
 
+use crate::bindings::BindingDart;
 use super::panel::{Editor, PanelCtx, Row};
 use super::{color_from, color_value, from, spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::{style, Gen};
@@ -44,6 +45,14 @@ pub static CHAT_PAGE: WidgetSpec = WidgetSpec {
     panel: &CHAT_PANEL,
     sections: &[],
     build: Some(build_chat),
+    icon: super::WidgetIcon::new("material", '\u{e154}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_chat_page_props(p: &mut crate::model::WidgetProps) {
@@ -73,6 +82,14 @@ pub static PREVIEW: WidgetSpec = WidgetSpec {
     panel: &PREVIEW_PANEL,
     sections: &[],
     build: Some(build_preview),
+    icon: super::WidgetIcon::new("material", '\u{ef44}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_chat_preview_props(p: &mut crate::model::WidgetProps) {

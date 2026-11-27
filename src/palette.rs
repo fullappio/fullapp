@@ -5,6 +5,7 @@
 //! Theme. The same body serves the docked column, the detached window and the palette « Add a child to this widget »
 //! opens from the Widget Tree.
 
+use crate::widget_icons::IconPaint;
 use crate::app::*;
 use crate::model::*;
 use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Sense, Stroke, StrokeKind, Ui};

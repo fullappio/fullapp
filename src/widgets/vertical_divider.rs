@@ -26,6 +26,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e9a9}'),
+    value: None,
+    triggers: &[],
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -40,14 +48,14 @@ fn new_props(p: &mut crate::model::WidgetProps) {
 }
 
 static PROPS: [PropSpec; 7] = [
-    THICKNESS,
-    COLOR,
+    THICKNESS.with_ff("verticalDivider.thicknessValue").with_dart("thickness"),
+    COLOR.with_ff("verticalDivider.colorValue").with_dart("color"),
     LINE_STYLE_PROP,
-    PropSpec { help: "Flutter's width: the space the divider takes across; null for Flutter's 16", ..WIDTH },
+    PropSpec { help: "Flutter's width: the space the divider takes across; null for Flutter's 16", ..WIDTH }.with_ff("verticalDivider.widthValue"),
     PropSpec { name: "height", label: "Height", ty: PropType::Number, optional: false, help: "the SizedBox's height", binding: Some("height"), fields: &["height"],
         get: |p| json!(p.height), set: |p, v| { p.height = from("height", v)?; Ok(()) }, ff: None, dart: None },
-    INDENT,
-    END_INDENT,
+    INDENT.with_ff("verticalDivider.indentValue").with_dart("indent"),
+    END_INDENT.with_ff("verticalDivider.endIndentValue").with_dart("endIndent"),
 ];
 
 /// The VerticalDivider Properties section (11-verticaldivider): as Divider's, with Width ⚙ | Height ⚙; drawn at the

@@ -35,6 +35,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("material", '\u{e155}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -91,15 +99,15 @@ static PROPS: [PropSpec; 26] = [
             Ok(())
         }, ff: None, dart: None },
     spec_prop!("showOnFocus", "Show Tooltip on Focus", PropType::Bool, SpecValue::Bool, "focus", None, "the bubble shows while the child has the focus («tooltip_on_focus»); null: false"),
-    spec_prop!("tailBaseWidth", "Tail Width", PropType::Number, SpecValue::Number, "tail_w", Some("tail_w"), "null: 24"),
-    spec_prop!("tailLength", "Tail Length", PropType::Number, SpecValue::Number, "tail_l", Some("tail_l"), "null: 12"),
-    spec_prop!("backgroundColor", "Background Color", PropType::Color, SpecValue::Color, "background", Some("background"), "the bubble's colour; null: Secondary Background; \"\": Unset (Colors.black87)"),
-    spec_prop!("offset", "Offset", PropType::Number, SpecValue::Number, "offset", Some("offset"), "the gap between the child and the tail; null: 4"),
-    spec_prop!("borderRadius", "Border Radius", PropType::Number, SpecValue::Number, "radius", Some("radius"), "the bubble's corners; null: 8"),
+    spec_prop!("tailBaseWidth", "Tail Width", PropType::Number, SpecValue::Number, "tail_w", Some("tail_w"), "null: 24").with_ff("tooltip.tailBaseWidthValue"),
+    spec_prop!("tailLength", "Tail Length", PropType::Number, SpecValue::Number, "tail_l", Some("tail_l"), "null: 12").with_ff("tooltip.tailLengthValue"),
+    spec_prop!("backgroundColor", "Background Color", PropType::Color, SpecValue::Color, "background", Some("background"), "the bubble's colour; null: Secondary Background; \"\": Unset (Colors.black87)").with_ff("tooltip.backgroundColorValue"),
+    spec_prop!("offset", "Offset", PropType::Number, SpecValue::Number, "offset", Some("offset"), "the gap between the child and the tail; null: 4").with_ff("tooltip.offsetValue"),
+    spec_prop!("borderRadius", "Border Radius", PropType::Number, SpecValue::Number, "radius", Some("radius"), "the bubble's corners; null: 8").with_ff("tooltip.borderRadiusValue"),
     // Not `elevation`: the stored `elevation` (a Card's) is another field.
-    spec_prop!("tooltipElevation", "Elevation", PropType::Number, SpecValue::Number, "elevation", Some("elevation"), "the bubble's elevation (AlignedTooltip's elevation); null: 4"),
-    spec_prop!("waitDuration", "Wait Duration (ms)", PropType::Number, SpecValue::Number, "wait", Some("wait"), "ms before the bubble shows; null: 100"),
-    spec_prop!("showDuration", "Show Duration (ms)", PropType::Number, SpecValue::Number, "show", Some("show"), "ms the bubble stays; null: 1500"),
+    spec_prop!("tooltipElevation", "Elevation", PropType::Number, SpecValue::Number, "elevation", Some("elevation"), "the bubble's elevation (AlignedTooltip's elevation); null: 4").with_ff("tooltip.elevationValue"),
+    spec_prop!("waitDuration", "Wait Duration (ms)", PropType::Number, SpecValue::Number, "wait", Some("wait"), "ms before the bubble shows; null: 100").with_ff("tooltip.waitDurationValue"),
+    spec_prop!("showDuration", "Show Duration (ms)", PropType::Number, SpecValue::Number, "show", Some("show"), "ms the bubble stays; null: 1500").with_ff("tooltip.showDurationValue"),
 ];
 
 /// The Tooltip's rows after Value Key, without a title (58-tooltip/02…10): Tooltip Type, Message folding its Text ⚙

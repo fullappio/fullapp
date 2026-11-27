@@ -8,9 +8,12 @@ use std::collections::BTreeMap;
 
 pub use crate::model::inspector::*;
 
-impl Node {
-    /// Deep copy with fresh ids.
-    pub fn cloned_fresh(&self) -> Node {
+pub trait Fresh {
+    fn cloned_fresh(&self) -> Node;
+}
+
+impl Fresh for Node {
+    fn cloned_fresh(&self) -> Node {
         let mut n = self.clone();
         let mut ids = std::collections::HashMap::new();
         n.walk_mut(&mut |x| {let id=crate::model::new_id(); ids.insert(x.id,id);x.id=id;});
@@ -19,12 +22,6 @@ impl Node {
     }
 }
 
-impl FocusBorderStyle {
-    pub fn dart(self, n: &crate::codegen::Names) -> String {
-        let style = match self { Self::Dotted => "dotted", Self::Dashed => "dashed", Self::DashDotted => "dashDotted", _ => "solid" };
-        format!("{}.{style}", n.dash_style)
-    }
-}
 
 
 /// allowFocusBorderConfig (0x13f6d94): never a DropDown (it has its own Focus Border Color),
@@ -126,28 +123,8 @@ pub fn variable_name_text(text: &str) -> String {
 
 pub fn triggers(node: &Node) -> Vec<Trigger> {
     use Trigger::*;
-    let mut result = match node.kind {
-        Kind::TextField => vec![OnChanged, OnSubmit, OnFocusChange],
-        Kind::PinCode => vec![OnChanged, OnCompleted],
-        Kind::Checkbox | Kind::Switch | Kind::CheckboxListTile | Kind::SwitchListTile => vec![OnToggledOn, OnToggledOff],
-        Kind::DropDown | Kind::RadioButton | Kind::ChoiceChips | Kind::Slider | Kind::RatingBar => vec![OnSelected],
-        Kind::PageView => vec![OnPageSwipe], Kind::ToggleIcon => vec![OnToggle],
-        // ListViewCodeGen.internalGenerateCode (0x45b400) reads On Scrolled To End / Start and
-        // On Scroll Direction Changed, and On Reorder on a reorderable list.
-        Kind::ListView => {
-            let mut list = vec![OnTap, OnDoubleTap, OnLongPress];
-            if node.props.list_view().reorderable {
-                list.push(OnReorder);
-            }
-            list.extend([OnScrolledToEnd, OnScrolledToStart, OnScrollDirectionChanged]);
-            list
-        }
-        Kind::Spacer | Kind::Divider | Kind::VerticalDivider => vec![],
-        // A Draggable dropped on a DragTarget (crate::widgets::drag_target).
-        Kind::DragTarget => vec![OnTap, OnDoubleTap, OnLongPress, OnAccept, OnDragEnter, OnDragExit],
-        _ => vec![OnTap, OnDoubleTap, OnLongPress],
-    };
-    // Keep previously saved callbacks reachable after refining availability.
+    let declared = crate::widgets::spec(node.kind).map_or(crate::widgets::TAPS, |s| s.triggers);
+    let mut result: Vec<Trigger> = declared.iter().copied().filter(|t| *t != OnReorder || node.props.list_view().reorderable).collect();
     for flow in &node.flows { if !result.contains(&flow.trigger) { result.push(flow.trigger); } }
     // « On Shortcut Press » on a widget with gestures: one more than it has (crate::shortcuts).
     if result.contains(&OnTap) { result.push(OnShortcut(crate::shortcuts::next(node))); }
@@ -1406,25 +1383,9 @@ pub fn additional_errors(kind: Kind, code: &str) -> Vec<String> {
     errors
 }
 
-pub(crate) type AdvancedField = (&'static str, &'static str, VarType, &'static str, &'static [&'static str], &'static str);
+pub(crate) use crate::widgets::AdvancedField;
 pub fn advanced_fields(kind:Kind)->Vec<AdvancedField> {
-    use VarType::*;
-    match kind {
-        // The registry's TextField lists its own (crate::widgets::text_field).
-        Kind::TextField => crate::widgets::text_field::ADVANCED.to_vec(),
-        // The registry's ListView lists them, GridView shares them (crate::widgets::list_view).
-        Kind::ListView|Kind::GridView => crate::widgets::list_view::ADVANCED.to_vec(),
-        Kind::Flex => vec![("mainAxisSize","Main Axis Size",String,"max", &["min","max"],"MainAxisSize")],
-        Kind::Row|Kind::Column => vec![("mainAxisSize","Main Axis Size",String,"max", &["min","max"],"MainAxisSize"),
-            ("textDirection","Text Direction",String,"ltr", &["ltr","rtl"],"TextDirection"),
-            ("verticalDirection","Vertical Direction",String,"down", &["down","up"],"VerticalDirection")],
-        Kind::Stack => vec![("fit","Stack Fit",String,"loose", &["loose","expand","passthrough"],"StackFit"),
-            ("clipBehavior","Clip Behavior",String,"hardEdge", &["none","hardEdge","antiAlias","antiAliasWithSaveLayer"],"Clip")],
-        Kind::Text => vec![("overflow","Text Overflow",String,"clip", &["clip","ellipsis","fade","visible"],"TextOverflow")],
-        Kind::Image|Kind::CircleImage => vec![("filterQuality","Filter Quality",String,"medium", &["none","low","medium","high"],"FilterQuality"),
-            ("gaplessPlayback","Gapless Playback",Boolean,"false", &[],"")],
-        _=>vec![],
-    }
+    crate::widgets::spec(kind).map_or(vec![], |s| s.advanced.to_vec())
 }
 pub fn advanced_ui(ui:&mut Ui,q:&str,node:&mut Node,choices:&[Choice]) {
     let fields=advanced_fields(node.kind);if fields.is_empty(){return;}

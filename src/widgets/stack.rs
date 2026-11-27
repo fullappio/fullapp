@@ -25,6 +25,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("material", '\u{f157}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: super::stack::ADVANCED,
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -96,6 +104,11 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     if let Some(h) = height { c = c.arg("height", h); }
     c.child_line(stack)
 }
+
+pub const ADVANCED: &[super::AdvancedField] = &[
+    ("fit", "Stack Fit", crate::model::VarType::String, "loose", &["loose", "expand", "passthrough"], "StackFit"),
+    ("clipBehavior", "Clip Behavior", crate::model::VarType::String, "hardEdge", &["none", "hardEdge", "antiAlias", "antiAliasWithSaveLayer"], "Clip"),
+];
 
 #[cfg(test)]
 mod tests {

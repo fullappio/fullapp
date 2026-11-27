@@ -6,6 +6,7 @@
 //! `ff_import`), the templates they save from their projects here, template files they import,
 //! and the few starter templates that come with the app. Everything lives on this computer.
 
+use crate::inspector::Fresh;
 use crate::model::*;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};

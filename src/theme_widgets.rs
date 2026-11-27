@@ -265,6 +265,7 @@ pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
 
 #[cfg(test)]
 mod tests {
+    use crate::inspector::Fresh;
     use super::*;
 
     #[test]

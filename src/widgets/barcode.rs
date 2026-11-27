@@ -34,6 +34,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e9a5}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -87,11 +95,11 @@ static PROPS: [PropSpec; 9] = [
     spec_size_prop!("barcodeHeight", "Height", "h", "BarcodeWidget's height: a number, \"<n>%\" of the screen height, or \"inf\"; null: 200"),
     // Not `color`: the stored `color` isn't exported.
     spec_prop!("foregroundColor", "Foreground Color", PropType::Color, SpecValue::Color, "fg", Some("fg"),
-        "BarcodeWidget's color (the bars); null: Primary Text; \"\" (Unset): black"),
+        "BarcodeWidget's color (the bars); null: Primary Text; \"\" (Unset): black").with_ff("barcode.foregroundColorValue"),
     spec_prop!("backgroundColor", "Background Color", PropType::Color, SpecValue::Color, "bg", Some("bg"),
-        "BarcodeWidget's backgroundColor; null: transparent; \"\" (Unset): transparent"),
+        "BarcodeWidget's backgroundColor; null: transparent; \"\" (Unset): transparent").with_ff("barcode.backgroundColorValue"),
     spec_prop!("drawText", "Show Text", PropType::Bool, SpecValue::Bool, "show_text", Some("show_text"),
-        "the text under a 1D code (the panel shows it on and greyed for a 2D code); null: true"),
+        "the text under a 1D code (the panel shows it on and greyed for a 2D code); null: true").with_ff("barcode.showTextValue"),
 ];
 
 /// The Barcode section: its rows.
