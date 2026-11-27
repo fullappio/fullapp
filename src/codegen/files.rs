@@ -127,7 +127,9 @@ pub(super) fn unfinished_files(project: &Project) -> Vec<CodeFile> {
         // An app's block has no State to rebuild (the caller's is, after it): its `safeSetState` lines go.
         g.out = g.out.split_inclusive('\n').filter(|l| !matches!(l.trim(), "safeSetState(() {});" | "setState(() {});")).collect();
         if !block.description.trim().is_empty() { b.push_str(&format!("\n/// {}", block.description.trim().replace("\r\n", "\n").replace('\r', "\n").replace('\n', "\n/// "))); }
-        b.push_str(&format!("\nFuture {name}(BuildContext context, {{{params}}}) async {{\n{}}}\n", g.out));
+        // No parameter: no braces (`{}` alone isn't Dart: « Expected an identifier », StoryBot's and GemLuxe's blocks).
+        let params = if params.is_empty() { String::new() } else { format!(", {{{params}}}") };
+        b.push_str(&format!("\nFuture {name}(BuildContext context{params}) async {{\n{}}}\n", g.out));
     }
     for n in blocks.iter().filter(|n| !project.action_blocks.iter().any(|b| crate::actions::ident(&b.name) == **n)) {
         // Event handlers pass the event's data (addLocalAppEventHandlerCode 0x1134ec0,

@@ -2,6 +2,11 @@
 
 use super::*;
 
+thread_local! {
+    /// The flows written while a page's or component's file is (`page::promote_outputs`), each as it is in the file.
+    pub(crate) static FLOWS: std::cell::RefCell<Option<Vec<String>>> = const { std::cell::RefCell::new(None) };
+}
+
 impl Gen<'_> {
     /// A flow's Dart; its numbered outputs (crate::actions::numbered_outputs) hold while it is written.
     pub(crate) fn actions(&mut self, ind: usize, actions: &[Action]) {
@@ -29,6 +34,8 @@ impl Gen<'_> {
             if read {
                 flow = format!("{}final {} = context.read<{}>();\n{flow}", "  ".repeat(ind), super::state_access::STATE_LOCAL, self.names.app_state);
             }
+            // The flow as written, for the outputs read outside it (`page::promote_outputs`).
+            FLOWS.with(|f| if let Some(v) = f.borrow_mut().as_mut() { v.push(flow.clone()) });
             self.out.truncate(start);
             self.out.push_str(&flow);
         }

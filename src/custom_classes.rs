@@ -368,10 +368,13 @@ pub fn returns_value(c: &ActionCall, sources: &[SourceFile]) -> bool {
 /// (each argument `value,` or `name: value,`, joined with spaces) or `<source>.<field> = <value>;`.
 pub fn dart_lines(c: &ActionCall, project: &Project) -> Vec<String> {
     let all = classes(project);
-    let (Some(class), Some(member)) = resolve(c, &all) else { return vec![] };
+    // A class or method the project's code doesn't have (its custom code left out of the template: SmartPickers'
+    // MoneyPicker): its output is still declared, null, for the actions after it that read it.
+    let missing = || if c.output.trim().is_empty() { vec![] } else { vec![format!("final dynamic {} = null;", crate::actions::ident_public(&c.output))] };
+    let (Some(class), Some(member)) = resolve(c, &all) else { return missing() };
     let source = if is_static(&c.kind) { class.name.clone() } else {
         let instance = c.get("instance").trim();
-        if instance.is_empty() { return vec![] }
+        if instance.is_empty() { return missing() }
         value(instance, &class.name, project)
     };
     if !member.method {

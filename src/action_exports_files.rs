@@ -41,7 +41,7 @@ fn backend_file(p: &Project) -> String {
     t
 }
 
-fn record_type(ty: VarType) -> &'static str {
+pub(crate) fn record_type(ty: VarType) -> &'static str {
     match ty {
         VarType::String | VarType::ImagePath | VarType::VideoPath | VarType::AudioPath | VarType::Enum => "String",
         VarType::Integer => "int",

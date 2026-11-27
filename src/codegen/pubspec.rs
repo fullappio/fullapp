@@ -9,6 +9,19 @@ pub(super) fn yaml_version(version:&str) -> String {
     // A range like ">=0.13.4 <2.0.0" must be quoted: YAML reads a leading '>' as a folded block.
     if version.is_empty() {"any".into()} else if version=="*" {"'any'".into()} else if version.starts_with(['>','<','=']) || version.contains(' ') {format!("'{version}'")} else if version.chars().all(|c|c.is_ascii_alphanumeric() || "^.+<>= -_*".contains(c)) {version.into()} else {serde_json::to_string(version).unwrap()}
 }
+/// Packages a dependency brings in a version that doesn't build with Flutter 3.38.9 (Dart 3.10), or that broke the
+/// code written for an earlier one, and the version overriding it (`pubspec`): (the dependency, the package, its
+/// version). flutter_html 3.0.0 calls html's `matches`, gone in html 0.15.7; fleather 1.27 calls
+/// `TextInputConnection.updateStyle`, Flutter 3.39's (1.28 needs Dart 3.12); pdf 3.12 holds archive under 4.1 while
+/// image 4.11 calls archive 4.5's `decodeLazy`; simple_animation_progress_bar 1.9.2 renamed `foregrondColor`.
+const KNOWN_BREAKS: &[(&str, &str, &str)] = &[
+    ("flutter_html", "html", "0.15.6"),
+    ("fleather", "fleather", "1.26.0"),
+    ("pdf", "archive", "^4.6.0"),
+    ("printing", "archive", "^4.6.0"),
+    ("simple_animation_progress_bar", "simple_animation_progress_bar", "1.9.1"),
+];
+
 /// The `flutter_lints` version `flutter create` puts in a new project (Flutter 3.38.9).
 pub const FLUTTER_LINTS: &str = "^6.0.0";
 
@@ -45,6 +58,12 @@ pub fn pubspec(project: &Project) -> CodeFile {
     // version takes the place of a custom dependency's.
     let old_http = deps.lines().any(|l| l.trim_start().strip_prefix("http:").is_some_and(|v| { let v = v.trim().trim_matches('\'').trim_start_matches(['^', '>', '=', '<', ' ']); v.starts_with("0.") }));
     if (deps.contains("\n  internet_file:") || old_http) && !overrides.contains("  http:") { overrides.push_str("  http: ^1.2.2\n"); }
+    // A template's packages whose newest versions don't build with Flutter 3.38 (Dart 3.10) or broke the template's
+    // code: the last version that does, as FlutterFlow's pinned versions keep its projects building
+    // (`KNOWN_BREAKS`: Content Creator Toolkit's flutter_html, fleather and pdf; thetrailmix's progress bar).
+    for (when, package, version) in KNOWN_BREAKS {
+        if deps.contains(&format!("\n  {when}:")) && !overrides.contains(&format!("  {package}:")) { overrides.push_str(&format!("  {package}: {version}\n")); }
+    }
     let mut text = format!("name: {}\ndescription: {}\npublish_to: 'none'\nversion: {}\n\nenvironment:\n  sdk: {}\n\ndependencies:\n{deps}",project.package_name,description(project),crate::mobile_deployment::pubspec_version(project),serde_json::to_string(&crate::settings::get(project,"dev.dart_sdk",">=3.0.0 <4.0.0")).unwrap());
     text.push_str(&format!("\ndev_dependencies:\n{dev}"));
     if !overrides.is_empty() {text.push_str(&format!("\ndependency_overrides:\n{overrides}"));}
@@ -165,9 +184,8 @@ pub(super) fn usage(project: &Project) -> (std::collections::HashSet<Kind>, std:
         }
     };
     for p in &project.pages {
-        p.root.walk(&mut |n| visit_node(n, &mut kinds, &mut acts));
-        // The app bar's title Text and its actions (crate::app_bar_title).
-        if let Some(title) = p.app_bar.as_ref().and_then(|b| b.title_widget.as_deref()) { title.walk(&mut |n| visit_node(n, &mut kinds, &mut acts)); }
+        // Its body and its slots (the App Bar's title, Leading and Actions, the drawers: Beef's Badge in an action).
+        p.walk_all(&mut |n| visit_node(n, &mut kinds, &mut acts));
         crate::actions::walk(&p.on_load, &mut |a| {
             if let Action::Do(c) = a {
                 acts.insert(c.kind.clone());
@@ -184,6 +202,10 @@ pub(super) fn usage(project: &Project) -> (std::collections::HashSet<Kind>, std:
         for list in [&c.root.inspector.component_on_init, &c.root.inspector.component_on_dispose] {
             crate::actions::walk(list, &mut |a| if let Action::Do(c) = a { acts.insert(c.kind.clone()); });
         }
+    }
+    // The action blocks' actions (an app's, a page's or a component's own).
+    for b in &project.action_blocks {
+        crate::actions::walk(&b.actions, &mut |a| if let Action::Do(c) = a { acts.insert(c.kind.clone()); });
     }
     (kinds, acts)
 }

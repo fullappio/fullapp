@@ -184,14 +184,18 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
     let p = &n.props;
     let project = g.project;
     let file = crate::custom::find(project, "Widgets", p.custom_name()).filter(|f| !f.exclude)?;
-    let args = file.parameters.iter().filter(|arg| arg.ty != "Action").map(|arg| {
+    let args: Vec<String> = file.parameters.iter().filter(|arg| arg.ty != "Action").filter_map(|arg| {
         let value = p.custom_args().get(&arg.name).map(String::as_str).unwrap_or("");
         // An icon argument is a widget: the icon chosen (none: an empty box).
         if arg.ty == "Icon" {
-            return format!("{}: {}", arg.name, if value.trim().is_empty() { "const SizedBox.shrink()".to_string() } else { format!("Icon({})", crate::icon_picker::dart(value)) });
+            return Some(format!("{}: {}", arg.name, if value.trim().is_empty() { "const SizedBox.shrink()".to_string() } else { format!("Icon({})", crate::icon_picker::dart(value)) }));
         }
-        format!("{}: {}", arg.name, crate::custom::argument_dart(value, arg, project))
-    });
+        // Nothing given to a parameter the widget's code gives a default (`this.cornerStyle = RadialBarCorner.bothCurve`):
+        // its default, as FlutterFlow leaves it out (Ultimate Widget Pack's RadialBarChart took '' for an enum).
+        if value.trim().is_empty() && has_default(&file.source, &arg.name) { return None; }
+        let value = builder_callbacks(g, n, value, project);
+        Some(format!("{}: {}", arg.name, crate::custom::argument_dart(&value, arg, project)))
+    }).collect();
     let width = g.dimension(p, "width", p.width_mode, p.width).unwrap_or("null".into());
     let height = g.dimension(p, "height", p.height_mode, p.height).unwrap_or("null".into());
     let mut call = Call::new(&format!("custom_widgets.{}", pascal(&file.name))).inline(format!("width: {width}")).inline(format!("height: {height}"));
@@ -222,6 +226,31 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
         };
     }
     Some(call)
+}
+
+/// Whether the widget's constructor gives parameter `name` a default (`this.name = …`).
+fn has_default(source: &str, name: &str) -> bool {
+    regex::Regex::new(&format!(r"\bthis\.{}\s*=[^=]", regex::escape(name))).is_ok_and(|r| r.is_match(source))
+}
+
+/// A Widget Builder's value (`{{builder:…}}`) whose component takes a callback of this custom widget (`{{callback:<trigger>}}`,
+/// `ff_import_actions`): the callback written there, its flow run with the component's arguments (GemLuxe's
+/// DetailComponent's updateAction updates the page's state with the id and list it is given).
+fn builder_callbacks(g: &Gen, n: &Node, value: &str, project: &crate::model::Project) -> String {
+    let Some(mut spec) = value.strip_prefix("{{builder:").and_then(|v| v.strip_suffix("}}")).filter(|v| v.contains("{{callback:")).and_then(|j| serde_json::from_str::<serde_json::Value>(j).ok()) else { return value.to_string() };
+    let component = spec.get("component").and_then(serde_json::Value::as_u64).and_then(|id| project.components.iter().find(|c| c.id == id));
+    let Some(args) = spec.get_mut("args").and_then(serde_json::Value::as_object_mut) else { return value.to_string() };
+    for (name, v) in args.iter_mut() {
+        let Some(label) = v.as_str().and_then(|s| s.strip_prefix("{{callback:")).and_then(|s| s.strip_suffix("}}")).map(str::to_string) else { continue };
+        let names: Vec<String> = component.and_then(|c| c.root.inspector.component_parameters.iter().find(|p| p.name == *name))
+            .map(|p| p.action_args.iter().map(|a| crate::codegen::camel(&a.name)).collect()).unwrap_or_default();
+        let mut child = g.child();
+        if let Some(flow) = Trigger::from_label(&label).and_then(|t| n.flows.iter().find(|f| f.trigger == t)) { child.actions(1, &flow.actions); }
+        g.imports.borrow_mut().extend(child.imports.borrow().iter().copied());
+        if child.uses_state.get() { g.uses_state.set(true); }
+        *v = serde_json::Value::String(format!("{{{{dart:({}) async {{\n  if (!context.mounted) return;\n{}}}}}}}", names.join(", "), child.out));
+    }
+    format!("{{{{builder:{spec}}}}}")
 }
 
 /// The names of the arguments a custom widget's code gives its callback `name` (`final Future Function(String position,

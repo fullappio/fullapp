@@ -37,7 +37,8 @@ pub fn page_file(project: &Project, page: &Page) -> CodeFile {
     let n = &Names::STANDARD;
     file.text = search_results(file.text, &n.page_class(&page.name));
     // The widget code rules (lot 4i, crate::codegen::widget_rules).
-    let state: Vec<String> = page.state.iter().map(|v| camel(&v.name)).collect();
+    let mut state: Vec<String> = page.state.iter().map(|v| camel(&v.name)).collect();
+    state.extend(promoted_fields(&file.text));
     file.text = super::widget_rules::apply(&n.page_class(&page.name), &page.root, &state, file.text);
     file.text = selected(project, file.text);
     file.text = crate::web_deployment::page_title(project, page, file.text);
@@ -66,7 +67,77 @@ pub(super) fn drop_unused_values(mut text: String) -> String {
 /// The page's file as `Gen` writes it: before the widget code rules (`page_file`), its widgets marked for them
 /// (`rules`) or not (`widgets_page_file`).
 pub(super) fn page_file_inner(project: &Project, page: &Page, rules: bool) -> CodeFile {
-    super::state_access::with_access(super::state_access::Access::Build, || page_file_written(project, page, rules)).0
+    let outer = super::action_code::FLOWS.with(|f| f.replace(Some(vec![])));
+    let mut file = super::state_access::with_access(super::state_access::Access::Build, || page_file_written(project, page, rules)).0;
+    let flows = super::action_code::FLOWS.with(|f| f.replace(outer)).unwrap_or_default();
+    let mut lists: Vec<Vec<Action>> = vec![page.on_load.clone(), page.on_dispose.clone(), block_actions(project, page.id)];
+    page.walk_all(&mut |n| for f in &n.flows { lists.push(f.actions.clone()); });
+    let taken: Vec<String> = page.state.iter().map(|v| camel(&v.name)).collect();
+    file.text = promote_outputs(file.text, &Names::STANDARD.page_class(&page.name), &action_outputs(&lists), &flows, &taken);
+    file
+}
+
+/// The names the actions of these flows give their outputs.
+fn action_outputs(lists: &[Vec<Action>]) -> std::collections::BTreeSet<String> {
+    let mut out = std::collections::BTreeSet::new();
+    for list in lists {
+        crate::actions::walk(list, &mut |a| if let Action::Do(c) = a {
+            if !c.output.trim().is_empty() { out.insert(crate::actions::ident(&c.output)); out.insert(crate::actions::ident_public(&c.output)); }
+        });
+    }
+    out
+}
+
+/// An action's output read outside the flow that gives it (another trigger's flow, a widget's value: Movie Template's
+/// grid of the search's `movies`, Quiz - Finale's timer reading the answers' query, ElectroStock's barcode `scan`):
+/// a field of the page's or component's State, set where the flow gives it, as FlutterFlow keeps every output in the
+/// page's model (`_model.movies`). Before, the reads named a local of another flow and didn't compile.
+pub(super) fn promote_outputs(text: String, class: &str, outputs: &std::collections::BTreeSet<String>, flows: &[String], taken: &[String]) -> String {
+    let marker = format!("class _{class}State extends State<{class}> {{\n");
+    if !text.contains(&marker) { return text; }
+    let mut promoted = vec![];
+    let flow_lines: std::collections::HashSet<&str> = flows.iter().flat_map(|f| f.lines().map(str::trim)).collect();
+    for name in outputs.iter().filter(|n| !n.is_empty() && !taken.contains(n)) {
+        let e = regex::escape(name);
+        let (Ok(declaration), Ok(read)) = (
+            regex::Regex::new(&format!(r"^\s*(?:(?:final|var|late|dynamic|[A-Z]\w*(?:<[^=;]*>)?\??|bool\??|int\??|double\??|num\??)\s+)+{e}\s*(?:=[^=>]|;)")),
+            regex::Regex::new(&format!(r"(?:^|[^.\w$'\x22]){e}\b(?:[^:\w']|$)")),
+        ) else { continue };
+        if !text.contains(name.as_str()) { continue; }
+        // A field of the State already, or one `search_results` makes (a search's `List<dynamic> algoliaResults = [];`:
+        // Legacy, DreamBrush).
+        if ["searchResults", "algoliaResults"].contains(&name.as_str()) { continue; }
+        // (A flow's own lines aren't fields: a callback's body is printed at its own margin.)
+        let field = regex::Regex::new(&format!(r"^  (?:(?:final|late|static|const)\s+)*[A-Za-z_][\w<>?,\[\] ]*\s{e}\s*(?:=|;)")).ok();
+        if field.is_some_and(|f| text.lines().any(|l| f.is_match(l) && !flow_lines.contains(l.trim()))) { continue; }
+        // The lines of each flow that declares it are its own reads; a read on any other line is from elsewhere (the
+        // lines compared trimmed: a callback's flow is printed at its own margin).
+        let own: std::collections::HashSet<&str> = flows.iter().filter(|f| f.lines().any(|l| declaration.is_match(l))).flat_map(|f| f.lines().map(str::trim)).collect();
+        if text.lines().any(|l| !own.contains(l.trim()) && !declaration.is_match(l) && read.is_match(l)) { promoted.push(name.clone()); }
+    }
+    if promoted.is_empty() { return text; }
+    let mut out = String::with_capacity(text.len() + 32 * promoted.len());
+    let declarations: Vec<(regex::Regex, regex::Regex)> = promoted.iter().filter_map(|name| {
+        let e = regex::escape(name);
+        Some((regex::Regex::new(&format!(r"^(\s*)(?:(?:final|var|late|[A-Z]\w*(?:<[^=;]*>)?\??|bool\??|int\??|double\??|num\??|dynamic)\s+)+({e}\s*=[^=>].*)$")).ok()?,
+              regex::Regex::new(&format!(r"^\s*dynamic\s+{e};\s*$")).ok()?))
+    }).collect();
+    for line in text.split_inclusive('\n') {
+        let body = line.trim_end_matches('\n');
+        if declarations.iter().any(|(_, hoisted)| hoisted.is_match(body)) { continue; }
+        match declarations.iter().find_map(|(d, _)| d.captures(body)) {
+            Some(c) => { out.push_str(&c[1]); out.push_str(&c[2]); if line.ends_with('\n') { out.push('\n'); } }
+            None => out.push_str(line),
+        }
+    }
+    let fields: String = promoted.iter().map(|n| format!("  dynamic {n};\n")).collect();
+    out.replacen(&marker, &format!("{marker}{fields}"), 1)
+}
+
+/// The fields `promote_outputs` gave the State (`  dynamic <name>;`), for the widget code rules: a widget reading one
+/// stays in the State's build.
+fn promoted_fields(text: &str) -> Vec<String> {
+    text.lines().filter_map(|l| l.strip_prefix("  dynamic ").and_then(|r| r.strip_suffix(';')).filter(|n| n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).map(str::to_string)).collect()
 }
 
 fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
@@ -80,6 +151,9 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
     // The app bar's title as the Text widget it is (crate::app_bar_title), written by the same Gen: its imports
     // (GradientText, AutoSizeText) count with the body's.
     let title_code = page.app_bar.as_ref().and_then(|b| b.title_widget.as_deref()).map(|node| {
+        // Outside the body, as a slot (`slot_code`): the page's own query is its last result there (DreamBrush's
+        // IndividualAlbum title, SoftHouse's AtividadesAgendadas header read `query<id>`, which isn't in scope).
+        let _outside = crate::variable_sources::OutsideBody::enter();
         let start = g.out.len();
         g.node(node, 5);
         g.out.split_off(start).trim().trim_end_matches(',').to_string()
@@ -93,6 +167,7 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
         slot_code(&mut g, &node)
     });
     let fab_pressed = (page.fab.is_some() && !fab_tap.is_empty()).then(|| {
+        let _outside = crate::variable_sources::OutsideBody::enter();
         let start = g.out.len();
         g.actions(6, &fab_tap);
         g.out.split_off(start)
@@ -343,14 +418,22 @@ pub fn component_file(project: &Project, c: &Component) -> CodeFile {
     file.text = drop_unused_values(file.text);
     let n = &Names::STANDARD;
     file.text = search_results(file.text, &n.component_class(&c.name));
-    let state: Vec<String> = c.root.inspector.component_state.iter().map(|v| camel(&v.name)).collect();
+    let mut state: Vec<String> = c.root.inspector.component_state.iter().map(|v| camel(&v.name)).collect();
+    state.extend(promoted_fields(&file.text));
     file.text = super::widget_rules::apply(&n.component_class(&c.name), &c.root, &state, file.text);
     file.text = selected(project, file.text);
     file
 }
 
 pub(super) fn component_file_inner(project: &Project, c: &Component, rules: bool) -> CodeFile {
-    super::state_access::with_access(super::state_access::Access::Build, || component_file_written(project, c, rules)).0
+    let outer = super::action_code::FLOWS.with(|f| f.replace(Some(vec![])));
+    let mut file = super::state_access::with_access(super::state_access::Access::Build, || component_file_written(project, c, rules)).0;
+    let flows = super::action_code::FLOWS.with(|f| f.replace(outer)).unwrap_or_default();
+    let mut lists: Vec<Vec<Action>> = vec![c.root.inspector.component_on_init.clone(), c.root.inspector.component_on_dispose.clone(), block_actions(project, c.id)];
+    c.root.walk(&mut |n| for f in &n.flows { lists.push(f.actions.clone()); });
+    let taken: Vec<String> = c.root.inspector.component_state.iter().map(|v| camel(&v.name)).collect();
+    file.text = promote_outputs(file.text, &Names::STANDARD.component_class(&c.name), &action_outputs(&lists), &flows, &taken);
+    file
 }
 
 fn component_file_written(project: &Project, c: &Component, rules: bool) -> CodeFile {
@@ -384,7 +467,9 @@ fn component_file_written(project: &Project, c: &Component, rules: bool) -> Code
             _ => {}
         });
     }
-    let mut others: String = project.pages.iter().filter(|p| pages.contains(&p.id)).map(|p| format!("import '/{}';\n", n.page_path(&p.name))).collect();
+    // And any page its code names (an authentication action's page after it: SoftHouse's ProfileInfo signs out to
+    // Login, ChatMate's LogOut to Onboarding).
+    let mut others: String = project.pages.iter().filter(|p| pages.contains(&p.id) || text.contains(&format!("{}.route", n.page_class(&p.name)))).map(|p| format!("import '/{}';\n", n.page_path(&p.name))).collect();
     others.extend(project.components.iter().filter(|o| o.id != c.id && shown.contains(&o.id)).map(|o| crate::widgets::component_ref::import(n, o)));
     let text = text.replacen("import 'package:flutter/material.dart';\n", &format!("{before}{others}import 'package:flutter/material.dart';\n{after}"), 1);
     let marker = format!("class _{class}State extends State<{class}> {{\n");
@@ -403,13 +488,23 @@ fn component_file_written(project: &Project, c: &Component, rules: bool) -> Code
         let code = dg.out.replace(&read, &format!("final {} = {}.instance;", super::state_access::STATE_LOCAL, n.app_state));
         fields = fields.replacen("    super.dispose();\n", &format!("    () async {{\n{code}    }}();\n    super.dispose();\n"), 1);
     }
-    let replacement = format!("{marker}{fields}  @override\n  void initState() {{ super.initState(); {}.addListener(_variableChanged); for (final node in _focus.values) {{ node.addListener(_variableChanged); }}{on_init} }}\n", n.variable_services);
+    // A component whose state a page or another component reads (FlutterFlow's child model): its State in the variable
+    // services' registry while it is on screen, its changes rebuilding the pages (crate::variable_sources).
+    let registered = c.root.props.spec.contains_key(crate::variable_sources::STATE_READ_OUTSIDE);
+    if registered {
+        fields = fields.replacen("    super.dispose();\n", &format!("    if ({vs}.components['{id}'] == this) {vs}.components.remove('{id}');\n    super.dispose();\n", vs = n.variable_services, id = c.id), 1);
+        fields.push_str(&format!("  @override\n  void setState(VoidCallback fn) {{\n    super.setState(fn);\n    {}.componentChanged();\n  }}\n", n.variable_services));
+    }
+    let register = if registered { format!(" {}.components['{}'] = this;", n.variable_services, c.id) } else { String::new() };
+    let replacement = format!("{marker}{fields}  @override\n  void initState() {{ super.initState();{register} {}.addListener(_variableChanged); for (final node in _focus.values) {{ node.addListener(_variableChanged); }}{on_init} }}\n", n.variable_services);
     let mut text = text.replace(&marker, &replacement);
     let parameters = &c.root.inspector.component_parameters;
     // "Required" parameters are required named arguments (their fields stay nullable).
     let args = parameters.iter().map(|v| format!(", {}this.{}", if v.required { "required " } else { "" }, camel(&v.name))).collect::<String>();
     text = text.replace("({super.key})", &format!("({{super.key{args}}})"));
-    let fields = parameters.iter().map(|v| format!("  final {} {};\n", nullable(&if v.ty == VarType::Action { v.action_dart() } else if v.is_list { format!("List<{}>", v.ty.dart()) } else { v.ty.dart().into() }), camel(&v.name))).collect::<String>();
+    // An enum's value is kept by its name, and the custom code gives the enum itself (Aumadi's customSonner passes a
+    // SonnerIconType to Sonner's iconType): either is taken.
+    let fields = parameters.iter().map(|v| format!("  final {} {};\n", nullable(&if v.ty == VarType::Action { v.action_dart() } else if v.is_list { format!("List<{}>", v.ty.dart()) } else if v.ty == VarType::Enum { "dynamic".into() } else { v.ty.dart().into() }), camel(&v.name))).collect::<String>();
     text = text.replace("  @override\n  State<", &format!("{fields}\n  @override\n  State<"));
     let mut state = c.root.inspector.component_state.iter().map(|v| format!("  {} {} = {};\n", if v.is_list { format!("List<{}>", v.ty.dart()) } else { v.ty.dart().into() }, camel(&v.name), if v.is_list { list_literal(v.ty, &v.default) } else { state_literal(v.ty, &v.default) })).collect::<String>();
     state.push_str(&block_methods(project, c.id, true));

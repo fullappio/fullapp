@@ -1161,8 +1161,10 @@ class _«count_controller»State extends State<«count_controller»> {
 }
 
 class «timer» extends StatefulWidget {
-  const «timer»({super.key, required this.initialTime, this.style, this.countUp = false, this.format = 'mm:ss', this.updateInterval = 1000, this.textAlign, this.overflow, this.controller});
+  const «timer»({super.key, required this.initialTime, this.style, this.countUp = false, this.format = 'mm:ss', this.updateInterval = 1000, this.textAlign, this.overflow, this.controller, this.onEnded});
   final «timer_controller»? controller;
+  /// On Timer End: a countdown reaching zero.
+  final Future Function()? onEnded;
   final int initialTime;
   final TextStyle? style;
   final TextAlign? textAlign;
@@ -1215,9 +1217,15 @@ class _«timer»State extends State<«timer»> {
 
   void _start() {
     if (timer?.isActive ?? false) return;
-    setState(() => timer = Timer.periodic(Duration(milliseconds: widget.updateInterval), (_) => setState(() {
-          ms = widget.countUp ? ms + widget.updateInterval : (ms > widget.updateInterval ? ms - widget.updateInterval : 0);
-        })));
+    setState(() => timer = Timer.periodic(Duration(milliseconds: widget.updateInterval), (_) {
+          setState(() {
+            ms = widget.countUp ? ms + widget.updateInterval : (ms > widget.updateInterval ? ms - widget.updateInterval : 0);
+          });
+          if (!widget.countUp && ms == 0) {
+            timer?.cancel();
+            widget.onEnded?.call();
+          }
+        }));
   }
 
   void _pause() => setState(() => timer?.cancel());

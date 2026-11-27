@@ -1741,6 +1741,33 @@ fn format_time(seconds: i64, pattern: &str) -> String {
         .replace("HH", &format!("{:02}", time / 3600)).replace("mm", &format!("{:02}", time / 60 % 60)).replace("ss", &format!("{:02}", time % 60))
 }
 
+/// The Dart that reads field `field` of the state of component `component` from outside it (a page or a component
+/// around it: SmartPickers' phonePicker, Legacy's toggle, Stylla's selectedAddress), from the registry of the variable
+/// services (`export_file`, `component_registration`).
+pub fn component_state_dart(component: u64, field: &str) -> String {
+    format!("({}.components['{component}'] as dynamic)?.{}", crate::codegen::Names::STANDARD.variable_services, crate::codegen::camel(field))
+}
+
+/// The components whose state is read from outside them (`component_state_dart` in a value of the project).
+pub fn components_read_ids(p: &Project) -> std::collections::BTreeSet<u64> {
+    let marker = format!("{}.components['", crate::codegen::Names::STANDARD.variable_services);
+    let text = serde_json::to_string(p).unwrap_or_default();
+    let mut ids = std::collections::BTreeSet::new();
+    let mut rest = text.as_str();
+    while let Some(i) = rest.find(&marker) {
+        rest = &rest[i + marker.len()..];
+        if let Some(id) = rest.split('\'').next().and_then(|s| s.parse::<u64>().ok()) { ids.insert(id); }
+    }
+    ids
+}
+
+/// The mark of a component whose state is read from outside it (its root's `spec`, set by the import).
+pub const STATE_READ_OUTSIDE: &str = "state_read_outside";
+
+fn components_read(p: &Project) -> bool {
+    p.components.iter().any(|c| c.root.props.spec.contains_key(STATE_READ_OUTSIDE))
+}
+
 pub fn export_file(p: &Project) -> crate::codegen::CodeFile {
     let names = &crate::codegen::Names::STANDARD;
     let mut text = names.apply(include_str!("variable_helpers.dart"))
@@ -1755,6 +1782,11 @@ pub fn export_file(p: &Project) -> crate::codegen::CodeFile {
             .replacen("void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) { _stack.remove(route); }", "void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) { super.didPop(route, previousRoute); _stack.remove(route); }", 1)
             .replacen("void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) { _stack.remove(route); }", "void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) { super.didRemove(route, previousRoute); _stack.remove(route); }", 1)
             .replacen("void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {\n", "void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {\n    super.didReplace(newRoute: newRoute, oldRoute: oldRoute);\n", 1);
+    }
+    // FlutterFlow's `dateTimeFormat`, for the custom code that calls it (Voyago's date pickers): the date in a
+    // DateFormat pattern, '' without one.
+    if p.custom_code.iter().any(|f| !f.exclude && f.source.contains("dateTimeFormat(")) && !text.contains("dateTimeFormat(") {
+        text.push_str("\nString dateTimeFormat(String format, DateTime? dateTime, {String? locale}) => dateTime == null ? '' : DateFormat(format, locale).format(dateTime);\n");
     }
     let remote = crate::settings::get(p, "firebase.remote_config", "false") == "true";
     let revenue = crate::settings::get(p, "revenuecat.enabled", "false") == "true";
@@ -1776,6 +1808,11 @@ pub fn export_file(p: &Project) -> crate::codegen::CodeFile {
     text.insert_str(0, "import 'package:flutter/foundation.dart';\n");
     let defaults = p.remote_config.iter().map(|v| format!("{}: {}", crate::codegen::state_literal(VarType::String, &v.name), crate::codegen::state_literal(v.ty, &v.default))).collect::<Vec<_>>().join(", ");
     text.push_str(&format!("\nfinal {variable_services} = {variable_services_class}();\nclass {variable_services_class} extends ChangeNotifier {{\n  final Map<String, dynamic> _remote = {{{defaults}}};\n  final Map<String, dynamic> revenue = {{}};\n  dynamic location;\n", variable_services = names.variable_services, variable_services_class = names.variable_services_class));
+    // The State of each component a page reads the state of (FlutterFlow's child models: `_model.phonePickerModel`),
+    // by the component's id; its changes rebuild the pages (`component_changed`).
+    if components_read(p) {
+        text.push_str("  final Map<String, State> components = {};\n  bool _componentNotifying = false;\n  void componentChanged() {\n    if (_componentNotifying) return;\n    _componentNotifying = true;\n    notifyListeners();\n    _componentNotifying = false;\n  }\n");
+    }
     text.push_str("  String remoteString(String key) => (_remote[key] ?? '').toString();\n  int remoteInt(String key) => (_remote[key] as num?)?.toInt() ?? 0;\n  double remoteDouble(String key) => (_remote[key] as num?)?.toDouble() ?? 0.0;\n  bool remoteBool(String key) => _remote[key] == true;\n  dynamic remoteJson(String key) { final value = _remote[key]; return value is String ? jsonDecode(value) : value; }\n");
     if custom_auth(p) { text.push_str(custom_auth_dart()); }
     text.push_str(if firebase_auth { "  bool get loggedIn => Firebase.apps.isNotEmpty && FirebaseAuth.instance.currentUser != null;\n" } else if supabase { "  bool get loggedIn => Supabase.instance.client.auth.currentUser != null;\n" } else if custom_auth(p) { "  bool get loggedIn => authToken.isNotEmpty || authUserId.isNotEmpty;\n" } else { "  bool get loggedIn => false;\n" });

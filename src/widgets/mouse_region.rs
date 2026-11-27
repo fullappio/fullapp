@@ -55,7 +55,18 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         Some((_, name)) => format!("SystemMouseCursors.{name}"),
         None => "MouseCursor.defer".to_string(),
     };
-    Call::new("MouseRegion").inline(format!("cursor: {cursor}")).inline(format!("opaque: {}", g.spec_on(p, n.kind, "opaque"))).children(g.one_child_block(n, ind))
+    let mut call = Call::new("MouseRegion").inline(format!("cursor: {cursor}")).inline(format!("opaque: {}", g.spec_on(p, n.kind, "opaque")));
+    // On Toggle On / Off (FlutterFlow's ON_TOGGLE_ON / ON_TOGGLE_OFF on a Mouse Region): the pointer entering and
+    // leaving it, `onEnter` / `onExit`.
+    for (trigger, name) in [(crate::model::Trigger::OnToggledOn, "onEnter"), (crate::model::Trigger::OnToggledOff, "onExit")] {
+        let Some(flow) = n.flows.iter().find(|f| f.trigger == trigger) else { continue };
+        let mut child = g.child();
+        child.actions(0, &flow.actions);
+        g.imports.borrow_mut().extend(child.imports.borrow().iter().copied());
+        if child.uses_state.get() { g.uses_state.set(true); }
+        call = call.arg_callback(name, "(_) async {".into(), child.out.lines().map(String::from).collect());
+    }
+    call.children(g.one_child_block(n, ind))
 }
 
 /// `MouseRegion(cursor, opaque, child)`: a proxy.

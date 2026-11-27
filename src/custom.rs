@@ -582,7 +582,10 @@ fn value_dart_raw(value: &str, p: &Parameter, project: &Project) -> String {
             let Some(c) = spec.get("component").and_then(serde_json::Value::as_u64).and_then(|id| project.components.iter().find(|c| c.id == id)) else { return "() => const SizedBox()".into() };
             let params: Vec<String> = spec.get("params").and_then(serde_json::Value::as_array).map(|a| a.iter().filter_map(|p| p.as_str().map(crate::codegen::camel)).collect()).unwrap_or_default();
             let declared = &c.root.inspector.component_parameters;
-            let args: Vec<String> = spec.get("args").and_then(serde_json::Value::as_object).map(|o| o.iter().filter_map(|(name, v)| {
+            let given = spec.get("args").and_then(serde_json::Value::as_object).cloned().unwrap_or_default();
+            let mut args: Vec<String> = given.iter().filter_map(|(name, v)| {
+                // A value for a parameter the component no longer has: not passed (it wouldn't compile).
+                if !declared.iter().any(|d| d.name == *name) { return None; }
                 let v = v.as_str()?;
                 let dart = match v.strip_prefix("{{builderparam:").and_then(|r| r.strip_suffix("}}")) {
                     Some(param) => crate::codegen::camel(param),
@@ -593,7 +596,18 @@ fn value_dart_raw(value: &str, p: &Parameter, project: &Project) -> String {
                     }
                 };
                 Some(format!("{}: {dart}", crate::codegen::camel(name)))
-            }).collect()).unwrap_or_default();
+            }).collect();
+            // The parameters given nothing: their defaults, as an instance of the component placed on a page gets them
+            // (GemLuxe's ImageComponent and DetailComponent, built for a custom widget, missed their required ones).
+            for d in declared.iter().filter(|d| !given.contains_key(&d.name)) {
+                let value = match d.ty {
+                    crate::model::VarType::ChildWidget => "const SizedBox.shrink()".to_string(),
+                    crate::model::VarType::Action => format!("({}) async {{}}", d.action_args.iter().enumerate().map(|(i, _)| "_".repeat(i + 1)).collect::<Vec<_>>().join(", ")),
+                    _ if d.is_list => crate::codegen::list_literal(d.ty, &d.default),
+                    _ => crate::codegen::state_literal(d.ty, &d.default),
+                };
+                args.push(format!("{}: {value}", crate::codegen::camel(&d.name)));
+            }
             return format!("({}) => {}({})", params.join(", "), n.component_class(&c.name), args.join(", "));
         }
         // An action block given as a callback (a custom action's Action argument): a function running it with its
@@ -645,6 +659,16 @@ fn value_dart_raw(value: &str, p: &Parameter, project: &Project) -> String {
             value.into()
         } else {
             "[]".into()
+        };
+    }
+    // One of the project's enums: its element (a text isn't one: Ultimate Widget Pack's RadialBarCorner took '').
+    if let Some(e) = project.enums.iter().find(|e| crate::codegen::pascal(&e.name) == p.ty.trim_end_matches('?')) {
+        let class = crate::codegen::pascal(&e.name);
+        let element = value.trim().rsplit('.').next().unwrap_or_default();
+        return match e.values.iter().find(|v| v.as_str() == element) {
+            Some(v) => format!("{class}.{v}"),
+            None if p.nullable => "null".into(),
+            None => format!("{class}.values.first"),
         };
     }
     match p.ty.as_str() {

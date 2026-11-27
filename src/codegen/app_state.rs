@@ -129,9 +129,14 @@ pub fn struct_file(names: &Names, dt: &DataType) -> CodeFile {
     // reads `vocal.id` as a String): private nullable fields, getters with a default, setters
     // taking null, and hasX().
     let ty_of = |f: &Variable| { let item = enum_of(f).unwrap_or_else(|| f.ty.dart().to_string()); if f.is_list { format!("List<{item}>") } else { item } };
-    let default_of = |f: &Variable| -> Option<&'static str> {
-        if f.is_list { return Some("const []"); }
-        match f.ty { VarType::String | VarType::ImagePath | VarType::VideoPath | VarType::AudioPath => Some("''"), VarType::Integer => Some("0"), VarType::Double => Some("0.0"), VarType::Boolean => Some("false"), _ => None }
+    let default_of = |f: &Variable| -> Option<String> {
+        if f.is_list { return Some("const []".into()); }
+        // An enum field with a default value: that element, as FlutterFlow's getter gives it (Adapty's
+        // `params.gender.toAdaptyGender()` on a non-null gender).
+        if let Some(e) = enum_of(f).filter(|_| !f.default.trim().is_empty() && f.default.chars().all(|c| c.is_alphanumeric() || c == '_')) {
+            return Some(format!("{e}.{}", f.default.trim()));
+        }
+        match f.ty { VarType::String | VarType::ImagePath | VarType::VideoPath | VarType::AudioPath => Some("''".into()), VarType::Integer => Some("0".into()), VarType::Double => Some("0.0".into()), VarType::Boolean => Some("false".into()), _ => None }
     };
     // A field without a default is public (`DateTime? date;`): a getter and a setter that only wrap it are what the
     // lints call `unnecessary_getters_setters`.
