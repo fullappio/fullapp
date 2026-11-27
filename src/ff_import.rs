@@ -1492,8 +1492,10 @@ impl Reader<'_> {
             .flat_map(|v| match v { Value::Array(a) => a.iter().collect::<Vec<_>>(), other => vec![other] })
             .filter_map(|child| self.node(child, dir, owner)).collect();
         self.report.widgets += 1;
-        // A custom widget instance: its name and the dimensions passed to it.
-        if let Some(name) = text_of(&file, "parameterValues.customWidgetIdentifier.name").or_else(|| text_of(&file, "customWidgetIdentifier.name")) {
+        // A custom widget instance: its name and the dimensions passed to it. An old one names its widget only
+        // (`customWidgetName`, on a node typed Container: WTia2voc…'s Datepicker2).
+        if let Some(name) = text_of(&file, "parameterValues.customWidgetIdentifier.name").or_else(|| text_of(&file, "customWidgetIdentifier.name"))
+            .or_else(|| text_of(&file, "parameterValues.customWidgetName")).or_else(|| text_of(&file, "customWidgetName")).filter(|n| !n.is_empty()) {
             let mut n = Node::new(Kind::CustomWidget);
             *n.props.custom_name_mut() = name;
             self.common(&mut n.props, file.get("props").unwrap_or(&Value::Null));
@@ -3631,6 +3633,26 @@ mod tests {
         let args = camera.props.custom_args();
         assert_eq!((args["fontSize"].as_str(), args["colour"].as_str(), camera.props.height), ("24.0", "#FFFFFFFF", 95.0));
         assert_eq!(crate::bindings::bound(&args["recording"]).map(|b| (b.source, b.name)), Some((Source::PageState, "isRecording".to_string())));
+    }
+
+    #[test]
+    fn an_old_custom_widget_instance_is_named_by_its_widget_only() {
+        // WTia2voc…'s Datepicker2: a node typed Container whose custom widget is named (`customWidgetName`), not keyed.
+        let mut files = BTreeMap::new();
+        let mut put = |path: &str, text: &str| { files.insert(path.to_string(), text.to_string()); };
+        put("app-details.yaml", "name: Sample\n");
+        put("custom-widgets/id-w1.yaml", "identifier:\n  name: Datepicker2\n  key: w1\nparameters:\n  - identifier:\n      name: colortext\n      key: c1\n    dataType:\n      scalarType: Color\n");
+        put("page/id-Scaffold_p1.yaml", "name: Agenda\n");
+        put("page/id-Scaffold_p1/page-widget-tree-outline.yaml", "node:\n  key: Scaffold_p1\n  body:\n    key: Column_b1\n    children:\n      - key: Container_w1\n");
+        let dir = "page/id-Scaffold_p1/page-widget-tree-outline/node";
+        put(&format!("{dir}/id-Scaffold_p1.yaml"), "key: Scaffold_p1\ntype: Scaffold\n");
+        put(&format!("{dir}/id-Column_b1.yaml"), "key: Column_b1\ntype: Column\n");
+        put(&format!("{dir}/id-Container_w1.yaml"), "key: Container_w1\ntype: Container\ncustomWidgetName: Datepicker2\nparameterValues:\n  customWidgetName: Datepicker2\n  parameterPasses:\n    colortext:\n      paramIdentifier:\n        name: colortext\n      inputValue:\n        color:\n          value: \"4278219775\"\n");
+        let (project, _) = project_from(&files).unwrap();
+        let page = project.pages.iter().find(|p| p.name == "Agenda").unwrap();
+        let widget = &page.root.children[0];
+        assert_eq!((widget.kind, widget.props.custom_name().as_str()), (Kind::CustomWidget, "Datepicker2"));
+        assert_eq!(widget.props.custom_args()["colortext"].as_str(), "#FF0073FF");
     }
 
     #[test]

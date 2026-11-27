@@ -513,6 +513,7 @@ const NOT_IN_FLUTTERFLOW_CODE: &[(&str, &str)] = &[
     ("Button.button.hasHoverStyle", "the measured buttons have no hover colour, text colour, border or elevation: a hover style of nothing"),
     ("Button.button.iconPosition", "the measured buttons have no icon to place"),
     ("Text.text.gradient.radius", "the measured gradients are linear: a radius is a radial gradient's"),
+    ("CheckboxListTile.checkboxListTile.subtitle.themeStyle", "the measured tile's subtitle is empty: FlutterFlow writes no subtitle Text to style"),
     ("SwitchListTile.switchListTile.subtitle.colorValue", "the measured tile's subtitle is empty: FlutterFlow writes no subtitle Text to colour"),
     ("MediaDisplay.mediaDisplay.displayingImage", "which of the picture and the video FlutterFlow's builder shows: its code chooses at run time, by the file"),
     ("MediaDisplay.mediaDisplay.image.pathValue", "the picture FlutterFlow's builder shows while the media comes from a variable: not in its code"),
@@ -526,8 +527,18 @@ fn inapplicable(p: &Project, id: Option<u64>, row: &str) -> Option<&'static str>
     if row.starts_with("auth:") && crate::settings::get(p, "auth.enabled", "false") != "true" {
         return Some("the template has no authentication set up: FlutterFlow writes no authentication call either");
     }
-    if !row.ends_with(".expanded.expandedType") { return None }
+    // A nav bar item of an app without a nav bar (navBar show off): FlutterFlow writes no nav bar to put it in.
+    if row.starts_with("Scaffold.scaffold.navBarItem.") && !p.show_nav_bar {
+        return Some("the app has no nav bar (navBar show off): FlutterFlow writes none of its pages' items");
+    }
     let id = id?;
+    if after_first_generated(p, id) {
+        return Some("a child after the first of children generated from a list: FlutterFlow's code builds every item from the first one only");
+    }
+    if let Some(n) = crate::app::find_node(p, id) {
+        if let Some(why) = not_written_here(n, row) { return Some(why) }
+    }
+    if !row.ends_with(".expanded.expandedType") { return None }
     for root in p.roots() {
         if let Some((parent, _)) = root.parent_of(id) {
             let flex = root.find(parent).is_some_and(|x| matches!(x.kind, Kind::Row | Kind::Column | Kind::Flex));
@@ -535,6 +546,62 @@ fn inapplicable(p: &Project, id: Option<u64>, row: &str) -> Option<&'static str>
         }
     }
     None
+}
+
+/// Whether the widget `id` is under a child after the first of a widget whose children are generated from a list
+/// (Generate Dynamic Children): only the first child is the items' template, the others aren't in the code.
+fn after_first_generated(p: &Project, id: u64) -> bool {
+    for root in p.roots() {
+        if root.find(id).is_none() { continue }
+        let mut at = id;
+        while let Some((parent, index)) = root.parent_of(at) {
+            let generated = root.find(parent).is_some_and(|x| x.inspector.dynamic.is_some() && crate::inspector::dynamic_supported(x.kind));
+            if generated && index > 0 { return true }
+            at = parent;
+        }
+        return false;
+    }
+    false
+}
+
+/// Why the setting `row` of the widget `n` can't show in FlutterFlow's code, by what the widget is: a setting read
+/// under a switch that is off there, or that another of its settings takes the place of.
+fn not_written_here(n: &Node, row: &str) -> Option<&'static str> {
+    let p = &n.props;
+    let tail = row.split_once('.').map(|(_, t)| t).unwrap_or(row);
+    match n.kind {
+        // No border (inputBorderType none): every border is InputBorder.none, with no colour, width or corners.
+        Kind::TextField if p.text_field().border_type == "None" && ["textField.inputDecoration.border", "textField.inputDecoration.focusBorder",
+            "textField.inputDecoration.errorBorder", "textField.inputDecoration.focusedErrorBorder"].iter().any(|k| tail.starts_with(k)) =>
+            Some("the field has no border (inputBorderType none): FlutterFlow writes InputBorder.none, without colour, width or corners"),
+        // A password field's suffix is its eye icon: the clear icon and the trailing icon aren't written.
+        Kind::TextField if p.obscure() && p.password_toggle() && (tail.starts_with("textField.trailingIcon") || tail.starts_with("textField.showClearButton")) =>
+            Some("a password field: its suffix is the eye icon, FlutterFlow writes no clear or trailing icon"),
+        // The dots' settings of a page view without its indicator (hasIndicator off).
+        Kind::PageView if !p.page_view().show_indicator && tail.starts_with("pageView.indicatorOptions.") && tail != "pageView.indicatorOptions.hasIndicator" =>
+            Some("the page view has no indicator (hasIndicator off): its dots' settings aren't written"),
+        // A chart's settings of another chart type (a bar chart's line options).
+        Kind::Chart => {
+            let kind = p.spec.get("type").map(String::as_str).unwrap_or("Line");
+            let other = [("chart.lineChart.", "Line"), ("chart.barChart.", "Bar"), ("chart.pieChart.", "Pie")].iter()
+                .any(|(prefix, k)| tail.starts_with(prefix) && *k != kind);
+            other.then_some("the chart is of another type (chartType): this type's options aren't written")
+        }
+        // The fade of a cached network picture, for a picture that isn't one (an asset, cached off).
+        Kind::Image | Kind::CircleImage if tail == "image.cacheFadeDuration"
+            && (!p.form().cached || (p.spec.get("image_type").is_some_and(|t| t == "Asset") && !p.bindings.contains_key("image_path"))) =>
+            Some("the picture isn't a cached network picture (an asset, or cached off): FlutterFlow writes no fade"),
+        // A picture typed Network whose path is one of the project's assets: no address to load.
+        Kind::Image | Kind::CircleImage if tail == "image.type" && !p.bindings.contains_key("image_path") && !crate::media::is_remote(p.image_path().trim()) =>
+            Some("the measured picture's path is one of the project's assets, not an address: as Network it has nothing to load"),
+        // Primary is a scroll view's: a Column or a Row that doesn't scroll writes none.
+        Kind::Column | Kind::Row if tail.ends_with(".primary") && !p.scroll().scrollable =>
+            Some("the measured Column or Row doesn't scroll: primary is a scroll view's, FlutterFlow writes none"),
+        // A text bound to a variable: the typed text isn't written.
+        _ if (tail.ends_with(".title.textValue") || tail.ends_with(".text.textValue")) && p.bindings.contains_key("text") =>
+            Some("the text is bound to a variable: the typed one isn't written"),
+        _ => None,
+    }
 }
 
 /// How one occurrence is changed.
@@ -558,6 +625,11 @@ fn perturb(v: &mut Value) -> bool {
 fn whole_number(path: &[String]) -> bool {
     path.last().is_some_and(|k| ["step", "count", "index", "lines", "length", "decimal", "places", "months", "items"].iter().any(|w| k.to_lowercase().contains(w)))
 }
+
+/// What names another part of the project in a value (a state variable, a parameter, a field, an enum, a widget, a
+/// function): left as it is by `perturb_as`.
+const REFERENCES: &[&str] = &["fieldIdentifier", "paramIdentifier", "enumIdentifier", "enumElementIdentifier", "nodeKeyRef", "widgetClassNodeKeyRef",
+    "customFunction", "customActionIdentifier", "collectionIdentifier", "dataStructIdentifier"];
 
 /// `perturb`, a whole number (`whole_number`) moved by 7.
 fn perturb_as(v: &mut Value, whole: bool) -> bool {
@@ -608,9 +680,12 @@ fn perturb_as(v: &mut Value, whole: bool) -> bool {
             for k in ["inputValue", "mostRecentInputValue", "value", "themeColor", "textValue", "translatableText"] {
                 if let Some(x) = o.get_mut(k) { if perturb_as(x, whole) { return true } }
             }
-            o.values_mut().any(|x| perturb_as(x, whole))
+            // Not the names a value refers to (a variable, a field, a function renamed: unknown to the project, as
+            // FlutterFlow's code can't write it either), the value itself.
+            o.iter_mut().filter(|(k, _)| !REFERENCES.contains(&k.as_str())).any(|(_, x)| perturb_as(x, whole))
         }
-        Value::Array(a) => a.first_mut().is_some_and(|x| perturb_as(x, whole)),
+        // The first item that has something to perturb.
+        Value::Array(a) => a.iter_mut().any(|x| perturb_as(x, whole)),
         Value::Null => false,
     }
 }
@@ -702,10 +777,10 @@ fn measure(template: &Source, jobs: &[(&Job, &Site)], ui: bool, results: &Mutex<
             let Some(files2) = mutate(&files, site, *change, &job.observed) else { continue };
             let Some(m) = import(&files2, cache) else { note = format!("{}: {change:?} makes the import fail", template.id()); continue };
             let differs = if whole_stable { m.whole != base.whole } else { node_of(&m) != node_of(&base) };
-            if differs { read = Some((*change, m, editor_only(&files, &files2, site))); break }
+            if differs { read = Some((*change, m, editor_only(&files, &files2, site), files2)); break }
             note = format!("{}: {:?} changes nothing at {}", template.id(), job.changes, site.key);
         }
-        let Some((change, m, metadata)) = read else {
+        let Some((change, m, metadata, files2)) = read else {
             states[0] = if whole_stable || id.is_some() { State::No } else { State::Unstable };
             results.lock().unwrap().push((job.row, states, note));
             continue;
@@ -724,8 +799,19 @@ fn measure(template: &Source, jobs: &[(&Job, &Site)], ui: bool, results: &Mutex<
             let why = if metadata { Some("editor metadata, not in FlutterFlow's code") }
                 else if change == Change::Remove && job.observed.len() == 1 { Some("one value in every template, removed: FlutterFlow's default, the same code") }
                 else if let Some((_, why)) = NOT_IN_FLUTTERFLOW_CODE.iter().find(|(row, _)| *row == job.name) { Some(*why) }
+                else if site.path.iter().any(|x| x == "disableAction") { Some("in a disabled action: FlutterFlow writes no code for it") }
                 else { inapplicable(&base.project, id, &job.name) };
             if let Some(why) = why { states[4] = State::Na; note = format!("{note} — {why}"); }
+        }
+        // What was changed where the export didn't follow, for a look (FULLAPP_CONFORMITY_DUMP=<folder>).
+        if states[4] == State::No {
+            if let Some(dir) = std::env::var_os("FULLAPP_CONFORMITY_DUMP") {
+                let at = |f: &BTreeMap<String, String>| crate::ff_import::yaml(f, &site.file).and_then(|v| value_at(&v, &site.path).cloned());
+                let text = format!("{}\n{}\n{} at {}\nbefore: {}\nafter: {}\n", job.name, template.id(), site.file, site.path.join("/"),
+                    at(&files).map(|v| v.to_string()).unwrap_or_default(), at(&files2).map(|v| v.to_string()).unwrap_or_else(|| "(removed)".into()));
+                let _ = std::fs::create_dir_all(&dir);
+                let _ = std::fs::write(Path::new(&dir).join(format!("{}-{}.txt", job.name.replace(['/', '[', ']'], "_"), template.id())), text);
+            }
         }
         if ui {
             let m_id = locate(&m, &site.key).and_then(|(_, i)| i);
@@ -978,5 +1064,42 @@ mod tests {
         assert_eq!(action_name(a.as_object().unwrap()).unwrap().0, "auth:LOGIN");
         let n = json!({"key": "x", "navigate": {"isNavigateBack": true}});
         assert_eq!(action_name(n.as_object().unwrap()).unwrap().0, "navigate");
+    }
+
+    #[test]
+    fn a_bound_value_is_perturbed_in_its_values_not_its_names() {
+        let mut v = json!({"variable": {"functionCall": {"condition": {"relation": "EQUAL_TO"}, "values": [
+            {"variable": {"baseVariable": {"localState": {"fieldIdentifier": {"name": "escolhaTrue"}}}, "source": "LOCAL_STATE"}},
+            {"inputValue": {"serializedValue": "true"}}]}, "source": "FUNCTION_CALL"}});
+        assert!(perturb(&mut v));
+        assert_eq!(v.pointer("/variable/functionCall/values/0/variable/baseVariable/localState/fieldIdentifier/name"), Some(&json!("escolhaTrue")));
+        assert_eq!(v.pointer("/variable/functionCall/values/1/inputValue/serializedValue"), Some(&json!("true ✱")));
+    }
+
+    #[test]
+    fn a_setting_flutterflow_doesnt_write_there_isnt_measured() {
+        let mut field = Node::new(Kind::TextField);
+        field.props.text_field_mut().border_type = "None".into();
+        assert!(not_written_here(&field, "TextField.textField.inputDecoration.borderRadius.allValue").is_some());
+        assert!(not_written_here(&field, "TextField.textField.inputDecoration.focusBorderColorValue").is_some());
+        field.props.text_field_mut().border_type = "Outline".into();
+        assert!(not_written_here(&field, "TextField.textField.inputDecoration.focusBorderColorValue").is_none());
+        let mut view = Node::new(Kind::PageView);
+        view.props.page_view_mut().show_indicator = false;
+        assert!(not_written_here(&view, "PageView.pageView.indicatorOptions.dotWidthValue").is_some());
+        assert!(not_written_here(&view, "PageView.pageView.indicatorOptions.hasIndicator").is_none());
+        let mut chart = Node::new(Kind::Chart);
+        chart.props.spec.insert("type".into(), "Bar".into());
+        assert!(not_written_here(&chart, "Chart.chart.lineChart.lines[].curvedValue").is_some());
+        assert!(not_written_here(&chart, "Chart.chart.barChart.barBorderRadius.allValue").is_none());
+        // Under the second child of a generated Column: not in the code.
+        let mut p = Project::blank("t");
+        let mut column = Node::new(Kind::Column);
+        column.inspector.dynamic = Some(Default::default());
+        let (first, second) = (Node::new(Kind::Text), Node::new(Kind::Button));
+        let (first_id, second_id) = (first.id, second.id);
+        column.children = vec![first, second];
+        p.pages[0].root.children.push(column);
+        assert!(!after_first_generated(&p, first_id) && after_first_generated(&p, second_id));
     }
 }
