@@ -13,7 +13,8 @@
 use crate::commands::{self, find_mut, root_mut, Command};
 use crate::model::{DataType, Node, Project, VarType, Variable};
 use serde_json::{json, Value};
-use std::io::{BufRead, Write};
+use fullapp_kit::mcp::{McpContext, McpTool, McpTools};
+use fullapp_kit::ProjectDirs;
 use std::path::{Path, PathBuf};
 
 pub const SERVER: &str = "fullapp";
@@ -304,55 +305,82 @@ pub fn call(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
     Ok(format!("{out}. The builder shows it after this turn.{after}"))
 }
 
-/// `call`, a panic in it said as the tool's error: the server stays up for the agent's next call (a panic used to end
-/// the process, and every later tool call of the turn failed). Nothing is written by a call that panics: the project
-/// file is saved last.
-fn call_guarded(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| call(dir, name, a))).unwrap_or_else(|e| {
+pub const TOOLS: McpTools = McpTools { prefix: "build", list: build_tools, call: build_call };
+
+fn build_tools() -> Vec<McpTool> {
+    tools().as_array().into_iter().flatten().map(|t| McpTool {
+        name: t["name"].as_str().unwrap_or_default().to_string(),
+        description: t["description"].as_str().unwrap_or_default().to_string(),
+        input_schema: t["inputSchema"].clone(),
+    }).collect()
+}
+
+fn build_call(context: &McpContext, name: &str, a: &Value) -> Result<String, String> {
+    call(&context.dir, name, a)
+}
+
+// A panic is the tool's error and the server stays up; nothing was saved, saving comes last.
+fn guarded(run: impl FnOnce() -> Result<String, String>) -> Result<String, String> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(run)).unwrap_or_else(|e| {
         let why = e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default();
         Err(format!("FullApp failed on this call ({why}); nothing was changed. Please report it; try another way meanwhile."))
     })
 }
 
-/// Serve MCP over stdin/stdout until the agent closes it.
-pub fn serve(dir: &Path) {
-    let stdin = std::io::stdin();
-    let mut out = std::io::stdout();
-    for l in stdin.lock().lines().map_while(Result::ok) {
-        let Ok(msg) = serde_json::from_str::<Value>(&l) else { continue };
-        let Some(id) = msg.get("id").cloned() else { continue }; // notifications need no answer
-        let method = msg.get("method").and_then(|x| x.as_str()).unwrap_or("");
-        let result = match method {
-            "initialize" => json!({
-                "protocolVersion": msg.pointer("/params/protocolVersion").and_then(|x| x.as_str()).unwrap_or("2024-11-05"),
-                "capabilities": { "tools": {} },
-                "serverInfo": { "name": SERVER, "version": env!("CARGO_PKG_VERSION") }
-            }),
-            "tools/list" => json!({ "tools": tools() }),
-            "tools/call" => {
-                let name = msg.pointer("/params/name").and_then(|x| x.as_str()).unwrap_or("");
-                let args = msg.pointer("/params/arguments").cloned().unwrap_or(json!({}));
-                match call_guarded(dir, name, &args) {
-                    Ok(t) => json!({ "content": [{ "type": "text", "text": t }] }),
-                    Err(e) => json!({ "content": [{ "type": "text", "text": e }], "isError": true }),
-                }
-            }
-            "ping" => json!({}),
-            _ => {
-                let _ = writeln!(out, "{}", json!({ "jsonrpc": "2.0", "id": id, "error": { "code": -32601, "message": format!("unknown method {method}") } }));
-                let _ = out.flush();
-                continue;
-            }
-        };
-        let _ = writeln!(out, "{}", json!({ "jsonrpc": "2.0", "id": id, "result": result }));
-        let _ = out.flush();
+pub(crate) struct Studios {
+    context: McpContext,
+    studios: Vec<McpTools>,
+}
+
+impl Studios {
+    pub(crate) fn new(dir: &Path) -> Studios {
+        let project = std::fs::read_to_string(file(dir).with_file_name(crate::ai_builder::MEDIA_PROJECT_FILE))
+            .ok().map(|p| PathBuf::from(p.trim())).filter(|p| p.exists()).map(ProjectDirs::new);
+        Studios {
+            context: McpContext { dir: dir.to_path_buf(), project },
+            studios: crate::shell::registered().filter_map(|info| info.mcp_tools).collect(),
+        }
     }
+
+    fn resolve<'a>(&self, name: &'a str) -> Option<(&McpTools, &'a str)> {
+        let has = |studio: &McpTools, tool: &str| (studio.list)().iter().any(|t| t.name == tool);
+        self.studios.iter().find_map(|studio| name.strip_prefix(studio.prefix).and_then(|rest| rest.strip_prefix('_')).filter(|tool| has(studio, tool)).map(|tool| (studio, tool)))
+            .or_else(|| self.studios.iter().find(|studio| has(studio, name)).map(|studio| (studio, name)))
+    }
+}
+
+impl fullapp_agent::mcp::Tools for Studios {
+    fn list(&self) -> Vec<fullapp_agent::mcp::Tool> {
+        self.studios.iter().flat_map(|studio| (studio.list)().into_iter().map(move |t| fullapp_agent::mcp::Tool {
+            name: format!("{}_{}", studio.prefix, t.name),
+            description: t.description,
+            input_schema: t.input_schema,
+        })).collect()
+    }
+
+    fn call(&self, name: &str, arguments: &Value) -> Result<String, String> {
+        let (studio, tool) = self.resolve(name).ok_or_else(|| format!("unknown tool {name}"))?;
+        guarded(|| (studio.call)(&self.context, tool, arguments))
+    }
+}
+
+pub fn serve(dir: &Path) {
+    let info = fullapp_agent::mcp::ServerInfo { name: SERVER.into(), version: env!("CARGO_PKG_VERSION").into() };
+    fullapp_agent::mcp::serve_stdio(&info, &Studios::new(dir));
+}
+
+pub fn server_for(exe: &Path, dir: &Path) -> fullapp_agent::turn::McpServer {
+    fullapp_agent::turn::McpServer { name: SERVER.into(), command: exe.display().to_string(), args: vec!["--mcp-server".into(), dir.display().to_string()] }
 }
 
 /// How each agent is told about the server (the original registers its own per CLI: "registered flutterflow_ai MCP
 /// for the agy CLI", 0x41c5ff0).
 pub fn claude_config(exe: &Path, dir: &Path) -> String {
-    json!({ "mcpServers": { SERVER: { "command": exe.display().to_string(), "args": ["--mcp-server", dir.display().to_string()] } } }).to_string()
+    server_for(exe, dir).claude_config()
+}
+
+pub fn unprefixed(tool: &str) -> &str {
+    tool.strip_prefix("build_").unwrap_or(tool)
 }
 
 #[cfg(test)]
@@ -722,6 +750,25 @@ mod tests {
         assert_eq!(&names[names.len() - DEPRECATED.len()..], DEPRECATED);
         assert!(list.as_array().unwrap().iter().filter(|t| DEPRECATED.contains(&t["name"].as_str().unwrap())).all(|t| t["description"].as_str().unwrap().starts_with("Deprecated: ")));
         assert_eq!(names[1], "get_page_dart");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn one_server_lists_every_studios_tools_and_keeps_the_old_names() {
+        use fullapp_agent::mcp::Tools;
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-scratch/mcp-studios");
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::ai_builder::write_project_file(&dir, &Project::blank("Studios")).unwrap();
+        let studios = Studios::new(&dir);
+        let names: Vec<String> = studios.list().into_iter().map(|t| t.name).collect();
+        assert_eq!(names.iter().filter(|n| n.starts_with("build_")).count(), tools().as_array().unwrap().len());
+        assert!(names.contains(&"build_get_page_dart".to_string()) && names.contains(&"design_list_frames".to_string()), "{names:?}");
+        assert!(!names.contains(&"get_page_dart".to_string()));
+        let project = studios.call("build_get_project", &json!({})).unwrap();
+        assert!(project.starts_with("Project \"Studios\""), "{project}");
+        assert_eq!(studios.call("get_project", &json!({})).unwrap(), project);
+        assert!(studios.call("build_nope", &json!({})).unwrap_err().contains("unknown tool build_nope"));
+        assert!(studios.call("design_list_frames", &json!({})).is_ok() || studios.context.project.is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
