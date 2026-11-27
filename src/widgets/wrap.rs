@@ -1,14 +1,8 @@
-//! Wrap in the widget registry (PLAN_MIGRATION.md, phase 4, family 1): children in runs, its code holding theirs
-//! (crate::dart::Child::Lines).
-
-use super::panel::{Editor, PanelCtx, Row};
-use super::strip::{Strip, HALF};
-use super::{choice_from, choice_value, from, PropSpec, PropType, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
-use crate::model::{Kind, Node, VarType};
-use egui::Ui;
+use crate::model::{Kind, Node};
 use serde_json::json;
+use super::{PropSpec, PropType, WidgetSpec, choice_from, choice_value, from};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Wrap,
@@ -24,9 +18,6 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     description: "Children side by side (direction), starting a new run when the line is full.",
     props: &PROPS,
     rules: super::rules::multi_child,
-    panel: &PANEL,
-    sections: &[],
-    build: Some(build),
     icon: super::WidgetIcon::new("flutterflow-icons", '\u{e939}'),
     value: None,
     triggers: super::TAPS,
@@ -40,25 +31,29 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 fn new_props(p: &mut crate::model::WidgetProps) {
     #[allow(unused_imports)]
     use crate::model::*;
-    // 16-wrap/03: Spacing 0.0.
     *p.spacing_mut() = 0.0;
 }
 
-/// The panel's choices (label, Flutter name); the first is what the code writes for a value not listed.
 const DIRECTIONS: &[(&str, &str)] = &[("Horizontal", "horizontal"), ("Vertical", "vertical")];
-const ALIGNMENTS: &[(&str, &str)] = &[("Start", "start"), ("End", "end"), ("Center", "center"), ("Space Between", "spaceBetween"), ("Space Around", "spaceAround"), ("Space Evenly", "spaceEvenly")];
-const CROSS: &[(&str, &str)] = &[("Start", "start"), ("End", "end"), ("Center", "center")];
+
+pub(crate) const ALIGNMENTS: &[(&str, &str)] = &[("Start", "start"), ("End", "end"), ("Center", "center"), ("Space Between", "spaceBetween"), ("Space Around", "spaceAround"), ("Space Evenly", "spaceEvenly")];
+
+pub(crate) const CROSS: &[(&str, &str)] = &[("Start", "start"), ("End", "end"), ("Center", "center")];
+
 const VERTICAL_DIRECTIONS: &[(&str, &str)] = &[("Down", "down"), ("Up", "up")];
-/// The panel offers « Clip content » and « No clip » (16-wrap/10); the other clips are an agent's or an older project's.
-const CLIPS: &[(&str, &str)] = &[("No clip", "none"), ("Clip content", "hardEdge"), ("Hard Edge", "hardEdge"), ("Anti Alias", "antiAlias"), ("Anti Alias With Save Layer", "antiAliasWithSaveLayer")];
+
+pub(crate) const CLIPS: &[(&str, &str)] = &[("No clip", "none"), ("Clip content", "hardEdge"), ("Hard Edge", "hardEdge"), ("Anti Alias", "antiAlias"), ("Anti Alias With Save Layer", "antiAliasWithSaveLayer")];
 
 const DIRECTION_NAMES: &[&str] = &["horizontal", "vertical"];
+
 const ALIGNMENT_NAMES: &[&str] = &["start", "end", "center", "spaceBetween", "spaceAround", "spaceEvenly"];
+
 const CROSS_NAMES: &[&str] = &["start", "end", "center"];
+
 const VERTICAL_DIRECTION_NAMES: &[&str] = &["down", "up"];
+
 const CLIP_NAMES: &[&str] = &["none", "hardEdge", "antiAlias", "antiAliasWithSaveLayer"];
 
-/// A bool kept for a choice of two (false, true), as the agent reads and writes it.
 fn two(choices: &[(&str, &str)], on: bool) -> serde_json::Value {
     json!(choices[usize::from(on)].1)
 }
@@ -86,89 +81,20 @@ static PROPS: [PropSpec; 8] = [
         get: |p| choice_value(CLIPS, &p.form().clip), set: |p, v| { p.form_mut().clip = choice_from("clipBehavior", CLIPS, v)?; Ok(()) }, ff: None, dart: None },
 ];
 
-/// The Wrap Properties section (16-wrap/02…10): Spacing ⚙ | Run Spacing ⚙, then Direction, Alignment, Run Alignment,
-/// Cross Axis Alignment, Vertical Direction and Clip Behavior, each a searchable list in the original's order, their
-/// labels' inks 63 apart.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(properties))];
+pub(crate) const DIRECTION_LIST: [&str; 2] = ["Vertical", "Horizontal"];
 
-/// The lists' options as the original orders them.
-const DIRECTION_LIST: [&str; 2] = ["Vertical", "Horizontal"];
-const ALIGNMENT_LIST: [&str; 6] = ["Start", "Center", "End", "Space Evenly", "Space Around", "Space Between"];
-const CROSS_LIST: [&str; 3] = ["Start", "Center", "End"];
-const VERTICAL_LIST: [&str; 2] = ["Down", "Up"];
-const CLIP_LIST: [&str; 2] = ["Clip content", "No clip"];
+pub(crate) const ALIGNMENT_LIST: [&str; 6] = ["Start", "Center", "End", "Space Evenly", "Space Around", "Space Between"];
 
-fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let p = &mut *ctx.props;
-    let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, 7.0);
-    let right = s.right();
-    s.label(ui, s.x, "Spacing", Some(("spacing", VarType::Double)), "");
-    s.label(ui, right, "Run Spacing", Some(("run_spacing", VarType::Double)), "");
-    let mut spacing = p.spacing();
-    if s.double(ui, s.x, HALF, Some("spacing"), "spacing", &mut spacing) { *p.spacing_mut() = spacing.max(0.0); }
-    let f = p.form_mut();
-    let mut run = f.run_spacing;
-    if s.double(ui, right, HALF, Some("run_spacing"), "run-spacing", &mut run) { f.run_spacing = run.max(0.0); }
-    // Each list: its label, its options, the option shown (a value not listed shows the first).
-    let mut list = |ui: &mut Ui, s: &mut Strip, label: &str, options: &[&str], current: &str| -> Option<usize> {
-        s.ink += 63.0;
-        s.label(ui, s.x, label, None, "");
-        let at = options.iter().position(|o| *o == current).unwrap_or(0);
-        s.select(ui, label, options, at)
-    };
-    if let Some(i) = list(ui, &mut s, "Direction", &DIRECTION_LIST, if f.wrap_vertical { "Vertical" } else { "Horizontal" }) { f.wrap_vertical = i == 0; }
-    let alignment = f.wrap_alignment.clone();
-    if let Some(i) = list(ui, &mut s, "Alignment", &ALIGNMENT_LIST, &alignment) { f.wrap_alignment = ALIGNMENT_LIST[i].into(); }
-    let run_alignment = f.run_alignment.clone();
-    if let Some(i) = list(ui, &mut s, "Run Alignment", &ALIGNMENT_LIST, &run_alignment) { f.run_alignment = ALIGNMENT_LIST[i].into(); }
-    let cross = f.wrap_cross.clone();
-    if let Some(i) = list(ui, &mut s, "Cross Axis Alignment", &CROSS_LIST, &cross) { f.wrap_cross = CROSS_LIST[i].into(); }
-    if let Some(i) = list(ui, &mut s, "Vertical Direction", &VERTICAL_LIST, if f.vertical_up { "Up" } else { "Down" }) { f.vertical_up = i == 1; }
-    let clip = if dart(CLIPS, &f.clip) == "none" { "No clip" } else { "Clip content" };
-    if let Some(i) = list(ui, &mut s, "Clip Behavior", &CLIP_LIST, clip) { f.clip = CLIP_LIST[i].into(); }
-    s.finish(ui, 60.0);
-}
+pub(crate) const CROSS_LIST: [&str; 3] = ["Start", "Center", "End"];
 
-/// The Flutter name the code writes for a stored label: the first choice's when it isn't listed.
-fn dart(choices: &[(&str, &'static str)], label: &str) -> &'static str {
+pub(crate) const VERTICAL_LIST: [&str; 2] = ["Down", "Up"];
+
+pub(crate) const CLIP_LIST: [&str; 2] = ["Clip content", "No clip"];
+
+pub(crate) fn dart(choices: &[(&str, &'static str)], label: &str) -> &'static str {
     choices.iter().find(|(l, _)| *l == label).map_or(choices[0].1, |(_, name)| *name)
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5): `Wrap` with the arguments `code()` writes.
-pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    use crate::layout::geom::{Axis, VerticalDirection};
-    use crate::layout::prim::{WrapAlignment, WrapCrossAlignment, WrapSpec};
-    let p = &n.props;
-    let f = p.form();
-    let alignment = |label: &str| match dart(ALIGNMENTS, label) {
-        "end" => WrapAlignment::End,
-        "center" => WrapAlignment::Center,
-        "spaceBetween" => WrapAlignment::SpaceBetween,
-        "spaceAround" => WrapAlignment::SpaceAround,
-        "spaceEvenly" => WrapAlignment::SpaceEvenly,
-        _ => WrapAlignment::Start,
-    };
-    let spec = WrapSpec {
-        direction: if f.wrap_vertical { Axis::Vertical } else { Axis::Horizontal },
-        alignment: alignment(&f.wrap_alignment),
-        spacing: p.spacing() as f64,
-        run_alignment: alignment(&f.run_alignment),
-        run_spacing: f.run_spacing as f64,
-        cross_axis_alignment: match dart(CROSS, &f.wrap_cross) {
-            "end" => WrapCrossAlignment::End,
-            "center" => WrapCrossAlignment::Center,
-            _ => WrapCrossAlignment::Start,
-        },
-        vertical_direction: if f.vertical_up { VerticalDirection::Up } else { VerticalDirection::Down },
-        clip: dart(CLIPS, &f.clip) != "none",
-        ..WrapSpec::default()
-    };
-    let children = cx.children(n);
-    crate::layout::compose::wrap(&mut cx.tree, spec, &children)
-}
-
-/// `Wrap(spacing: …, …, clipBehavior: Clip.…,` with every argument on the first line, then the children. `ind` is
-/// where the call is written (crate::codegen::Gen::children_block).
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let f = p.form();

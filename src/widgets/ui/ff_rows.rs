@@ -1,30 +1,13 @@
-//! The property rows of FlutterFlow Studio 7.2.44's widget panels at the pixel (evidence/parite/widgets, captures
-//! 38-staticmap … 50-progressbar), as the Column's section draws its own (crate::column_props): each row is placed
-//! from the end of the one above it, its label's capitals at a fixed distance, its control under them. Measured in a
-//! 1600-wide window, the content from x = 1301 to 1577 (276), two columns of 132 twelve apart:
-//!
-//! - a label then a 32-high control (a field, a list, a colour): the capitals 12 under the row's start, the control
-//!   19 under them; the next row starts under the control;
-//! - a switch row: the capitals 19 under the row's start, the 30 × 18 switch centred 4.5 under them, 40 a row;
-//! - Width | Height (PX | % on the label's line, ∞ in the field): the field 20 under the capitals;
-//! - Box Fit: the bar of seven icons 24 under the capitals, 30 high and 214 wide;
-//! - a checkbox under its label (Auto Animate): the box 26 under the capitals;
-//! - a path wrapping on lines of 16 (Lottie, Rive);
-//! - the body ends 10 under its last control (9 under a switch, 11 under the Box Fit bar), where the section's rule is.
-//!
-//! `draw` lays out a widget's spec rows (crate::widget_specs) this way, a `Head` row starting the next section of the
-//! widget (`group` draws the rows of one section, for `WidgetSpec::sections`).
-
 use crate::bindings::{Bindings, Choice};
-use crate::model::{ColorRef, Kind, VarType, WidgetProps};
-use crate::widget_specs::{self as ws, F, R};
-use crate::widgets::panel::PanelCtx;
-use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Id, Rect, Sense, Stroke, StrokeKind, Ui};
-pub use crate::widgets::code::{corners, decimal, radius_dart};
+use crate::model::{ColorRef, Kind, VarType};
+use crate::widget_specs as ws;
+use crate::widget_specs::{F, R};
+use crate::widgets::ui::panel::PanelCtx;
+use egui::{Align2, Color32, CornerRadius, FontId, Id, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
+pub use crate::widgets::code::{corners, decimal};
 
 pub const TEXT: Color32 = crate::app_details::TEXT;
 pub const MUTED: Color32 = crate::app_details::MUTED;
-/// A field's edge (#2E333A), a closed list's fill (#111315), the wells of the bars (#23272E).
 pub const EDGE: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
 pub const LIST_FILL: Color32 = Color32::from_rgb(0x11, 0x13, 0x15);
 pub const WELL: Color32 = Color32::from_rgb(0x23, 0x27, 0x2E);
@@ -33,23 +16,15 @@ pub const FOCUS: Color32 = Color32::from_rgb(0x60, 0x54, 0xEF);
 pub const OPEN_FILL: Color32 = Color32::from_rgb(0x19, 0x1A, 0x1C);
 pub const SWITCH_ON: Color32 = Color32::from_rgb(0x41, 0x36, 0xE6);
 pub const SWITCH_OFF: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
-/// « Unset » of a value that must be set from a variable (Marker Documents, Media Path).
 pub const UNSET_RED: Color32 = crate::right::UNSET_RED;
-/// The edge of a box only a variable fills (#23272D: 39-googlemap/18).
 pub const VARIABLE_EDGE: Color32 = Color32::from_rgb(0x23, 0x27, 0x2D);
 pub const HALF: f32 = 132.0;
 pub const GAP: f32 = 12.0;
 pub const FIELD: f32 = 32.0;
-/// Where a 13-point label's galley starts above its capitals.
 const INK: f32 = 3.0;
-/// The longest list: eight rows and a half, then it scrolls.
 const LIST_MAX: f32 = 258.0;
-
 pub fn font(size: f32) -> FontId { FontId::proportional(size) }
 pub fn lucide(size: f32) -> FontId { fullapp_kit::ui::lucide(size) }
-
-/// The rows' cursor: `end` is where the next row starts (the end of the one above), `tail` what follows the last row
-/// down to the section's rule.
 pub struct Form {
     pub x: f32,
     pub w: f32,
@@ -57,36 +32,27 @@ pub struct Form {
     pub end: f32,
     tail: f32,
 }
-
 impl Form {
-    /// Rows from the cursor of a section's body (the original's first label 30 under the title's capitals).
     pub fn begin(ui: &mut Ui) -> Form {
         ui.spacing_mut().item_spacing.y = 0.0;
         let top = ui.cursor().top();
         Form { x: ui.max_rect().left(), w: ui.available_width(), top, end: top - 5.0, tail: 10.0 }
     }
 
-    /// The body's height taken, down to the rule under the last row.
     pub fn finish(&self, ui: &mut Ui) {
         let h = (self.end + self.tail - self.top).max(0.0);
-        // At the rows' own place: a field put in the body (`Ui::put`) has moved the cursor under it.
         ui.allocate_rect(Rect::from_min_size(pos2(self.x, self.top), vec2(self.w, h)), Sense::hover());
     }
 
-    /// A label over a 32-high control: the capitals' top.
     pub fn line(&mut self) -> f32 { self.custom(12.0, 19.0 + FIELD, 10.0) }
-    /// A label over a control `h` high, `below` under the capitals.
     pub fn line_of(&mut self, below: f32, h: f32) -> f32 { self.custom(12.0, below + h, 10.0) }
-    /// A switch row: the capitals' top (the switch centred 4.5 under it).
     pub fn switch(&mut self) -> f32 { self.custom(19.0, 21.0, 9.0) }
-    /// A row of `h` after `gap`: the capitals' top; `tail` under it when it is the last.
     pub fn custom(&mut self, gap: f32, h: f32, tail: f32) -> f32 {
         let cap = self.end + gap;
         self.end = cap + h;
         self.tail = tail;
         cap
     }
-    /// Space taken under the last row.
     pub fn space(&mut self, h: f32) { self.end += h; }
 
     pub fn full(&self, top: f32) -> Rect { Rect::from_min_size(pos2(self.x, top), vec2(self.w, FIELD)) }
@@ -94,13 +60,9 @@ impl Form {
     pub fn right(&self, top: f32) -> Rect { Rect::from_min_size(pos2(self.x + self.w - HALF, top), vec2(HALF, FIELD)) }
     pub fn right_x(&self) -> f32 { self.x + self.w - HALF }
 }
-
-/// A label whose capitals start at `cap`; its rect.
 pub fn label(ui: &Ui, x: f32, cap: f32, text: &str, color: Color32) -> Rect {
     ui.painter().text(pos2(x, cap - INK), Align2::LEFT_TOP, text, font(13.0), color)
 }
-
-/// A label and its ⚙ « Set from Variable » just after it when `bind` names its key; the label's rect.
 #[allow(clippy::too_many_arguments)]
 pub fn label_var(ui: &mut Ui, x: f32, cap: f32, text: &str, bind: Option<(&'static str, VarType)>, node: u64, bindings: &mut Bindings, choices: &[Choice]) -> Rect {
     let r = label(ui, x, cap, text, MUTED);
@@ -110,8 +72,6 @@ pub fn label_var(ui: &mut Ui, x: f32, cap: f32, text: &str, bind: Option<(&'stat
     }
     r
 }
-
-/// A switch row's label and its ⚙, 4 further from the label than a field's (39-googlemap/05, 42-blur/03).
 #[allow(clippy::too_many_arguments)]
 pub fn switch_label(ui: &mut Ui, x: f32, cap: f32, text: &str, bind: Option<(&'static str, VarType)>, node: u64, bindings: &mut Bindings, choices: &[Choice]) -> Rect {
     let r = label(ui, x, cap, text, MUTED);
@@ -121,8 +81,6 @@ pub fn switch_label(ui: &mut Ui, x: f32, cap: f32, text: &str, bind: Option<(&'s
     }
     r
 }
-
-/// The chip of a value set from a variable in the control's place; true when the value is bound.
 pub fn bound_chip(ui: &mut Ui, rect: Rect, key: &str, ty: VarType, bindings: &mut Bindings) -> bool {
     let Some(binding) = bindings.get(key).cloned() else { return false };
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
@@ -130,26 +88,19 @@ pub fn bound_chip(ui: &mut Ui, rect: Rect, key: &str, ty: VarType, bindings: &mu
     if chip.removed { bindings.remove(key); }
     true
 }
-
-/// A field's frame (8 round, #2E333A, the accent while focused) and `fill` inside.
 pub fn frame(ui: &Ui, r: Rect, fill: Color32, focused: bool) {
     ui.painter().rect(r, 8, fill, Stroke::new(1.0, if focused { FOCUS } else { EDGE }), StrokeKind::Inside);
     if focused { ui.painter().rect_stroke(r.shrink(1.0), 7, Stroke::new(1.0, Color32::from_rgb(0x3A, 0x36, 0x7C)), StrokeKind::Inside); }
 }
-
-/// A one-line text field (11 in, its hint grey while empty, `right` kept free at its end); its response.
 pub fn text_field(ui: &mut Ui, r: Rect, id: Id, text: &mut String, hint: &str, right: f32) -> egui::Response {
     let focused = ui.memory(|m| m.has_focus(id));
     frame(ui, r, Color32::TRANSPARENT, focused);
     let inner = Rect::from_min_max(pos2(r.left() + 10.0, r.top() + 1.0), pos2(r.right() - 8.0 - right, r.bottom() - 1.0));
-    // A narrow field centres its value (Map Zoom | Map Tilt | Map Rotation).
     let center = ui.data(|d| d.get_temp::<bool>(Id::new("ff_center_text"))).unwrap_or(false);
     let align = if center { egui::Align::Center } else { egui::Align::Min };
     ui.put(inner, egui::TextEdit::singleline(text).id(id).frame(false).font(font(13.0)).text_color(TEXT).margin(egui::Margin::ZERO).horizontal_align(align)
         .vertical_align(egui::Align::Center).hint_text(egui::RichText::new(hint).font(font(13.0)).color(MUTED)))
 }
-
-/// A field editing `value` as text (kept while typed); the new text once it parses as a number or is emptied.
 pub fn number_field(ui: &mut Ui, r: Rect, id: Id, value: &str, right: f32) -> Option<String> {
     let key = id.with("draft");
     let mut text = ui.data(|d| d.get_temp::<String>(key)).unwrap_or_else(|| value.to_string());
@@ -162,14 +113,9 @@ pub fn number_field(ui: &mut Ui, r: Rect, id: Id, value: &str, right: f32) -> Op
     if resp.has_focus() { ui.data_mut(|d| d.insert_temp(key, text)); } else { ui.data_mut(|d| d.remove::<String>(key)); }
     out
 }
-
-
-/// The original's switch: a 30 × 18 track, 9 round, a white knob of 7; centred on the line `cy`, ending at `right`.
-/// Greyed (`dim`): the track #2B2678 and the knob grey (Should Apply Blur on until set: 42-blur).
 pub fn switch(ui: &mut Ui, id: Id, right: f32, cy: f32, on: &mut bool) -> egui::Response {
     switch_look(ui, id, right, cy, on, false)
 }
-
 pub fn switch_look(ui: &mut Ui, id: Id, right: f32, cy: f32, on: &mut bool, dim: bool) -> egui::Response {
     let track = Rect::from_min_max(pos2(right - 30.0, cy - 9.0), pos2(right, cy + 9.0));
     let mut response = ui.interact(track.expand(2.0), id, Sense::click());
@@ -182,9 +128,6 @@ pub fn switch_look(ui: &mut Ui, id: Id, right: f32, cy: f32, on: &mut bool, dim:
     response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, *on, ""));
     response
 }
-
-/// The original's checkbox (16, 3 round): the accent with a white ✓ when ticked, a grey edge otherwise; its text 7
-/// after it. The new value when clicked.
 pub fn checkbox(ui: &mut Ui, id: Id, x: f32, top: f32, on: bool, text: &str) -> Option<bool> {
     let square = Rect::from_min_size(pos2(x, top), vec2(16.0, 16.0));
     let label = ui.painter().text(pos2(x + 22.0, square.center().y), Align2::LEFT_CENTER, text, font(13.0), TEXT);
@@ -198,15 +141,9 @@ pub fn checkbox(ui: &mut Ui, id: Id, x: f32, top: f32, on: bool, text: &str) -> 
     }
     response.clicked().then_some(!on)
 }
-
-/// FlutterFlow's searchable list: closed, the choice in a #111315 box with ⌄; clicked, the box edits its text (× clears
-/// it) and the list opens 5 under it (over it when 8 rows and a half wouldn't fit under it in the window), 30 a
-/// choice, the chosen one ✓, typing filtering it. The newly chosen index.
 pub fn dropdown(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], selected: usize) -> Option<usize> {
     dropdown_shown(ui, id, rect, options, selected, None)
 }
-
-/// `dropdown` showing `shown` in the closed box (a value outside the options).
 pub fn dropdown_shown(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], selected: usize, shown: Option<&str>) -> Option<usize> {
     let open_id = id.with("open");
     let text_id = id.with("text");
@@ -242,7 +179,6 @@ pub fn dropdown_shown(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], selecte
     let shown: Vec<usize> = (0..options.len()).filter(|i| text == current || query.is_empty() || options[*i].to_lowercase().contains(&query)).collect();
     let h = (shown.len() as f32 * 30.0 + 8.0).min(LIST_MAX);
     let screen = ui.ctx().content_rect();
-    // A few points of slack: a list that just reaches the window's bottom opens under its box (44-shaderwrapper/10).
     let below = rect.bottom() + 5.0 + LIST_MAX <= screen.bottom() + 8.0;
     let top = if below { rect.bottom() + 5.0 } else { rect.top() - 5.0 - h };
     let list = Rect::from_min_size(pos2(rect.left(), top), vec2(rect.width(), h));
@@ -280,16 +216,11 @@ pub fn dropdown_shown(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], selecte
     }
     picked.filter(|i| *i != selected || !shown_is_value(options, selected, current))
 }
-
 fn shown_is_value(options: &[&str], selected: usize, current: &str) -> bool { options.get(selected).is_some_and(|o| *o == current) }
-
-/// A box showing « Unset » in red: a value only a variable sets (Marker Documents, Media Path); its ⚙ is the label's.
 pub fn unset_box(ui: &Ui, r: Rect) {
     ui.painter().rect_stroke(r, 8, Stroke::new(1.0, VARIABLE_EDGE), StrokeKind::Inside);
     ui.painter().text(pos2(r.left() + 11.0, r.center().y - 1.0), Align2::LEFT_CENTER, "Unset", font(13.0), UNSET_RED);
 }
-
-/// PX | % on a label's line, ending at `right`: a #23272E well 50 × 20, the chosen half dark; true when changed.
 pub fn units(ui: &mut Ui, id: Id, right: f32, cap: f32, percent: &mut bool) -> bool {
     let well = Rect::from_min_size(pos2(right - 50.0, cap - 6.0), vec2(50.0, 20.0));
     ui.painter().rect_filled(well, 5, WELL);
@@ -303,9 +234,6 @@ pub fn units(ui: &mut Ui, id: Id, right: f32, cap: f32, percent: &mut bool) -> b
     }
     changed
 }
-
-/// A size field: the value (empty while unset, « inf » for ∞), ∞ at its end (lit when set to it) unless `infinity`
-/// is false. The new value (None: emptied) when changed.
 pub fn size_field(ui: &mut Ui, r: Rect, id: Id, value: Option<f32>, infinity: bool, tip: &str) -> Option<Option<f32>> {
     let shown = match value { Some(v) if v.is_infinite() => "inf".to_string(), Some(v) => decimal(v as f64), None => String::new() };
     let mut out = number_field(ui, r, id, &shown, if infinity { 22.0 } else { 0.0 }).map(|t| t.parse::<f32>().ok());
@@ -319,9 +247,6 @@ pub fn size_field(ui: &mut Ui, r: Rect, id: Id, value: Option<f32>, infinity: bo
     }
     out
 }
-
-/// The Box Fit bar: seven icons in a #23272E well 214 × 30 (8 round), the chosen one on the panel's fill; each icon's
-/// name as its tooltip. The index chosen.
 pub fn fit_bar(ui: &mut Ui, id: Id, x: f32, top: f32, selected: usize) -> Option<usize> {
     let well = Rect::from_min_size(pos2(x, top), vec2(214.0, 30.0));
     ui.painter().rect_filled(well, 8, WELL);
@@ -336,14 +261,9 @@ pub fn fit_bar(ui: &mut Ui, id: Id, x: f32, top: f32, selected: usize) -> Option
     }
     picked
 }
-
-/// A slider of the original: a 2-high track from `x` to `x + w` (#2E333A, the accent up to the knob), a white knob
-/// of 7 at the value's place in `range`. The new value while dragged.
 pub fn slider(ui: &mut Ui, id: Id, x: f32, w: f32, cy: f32, value: f32, range: std::ops::RangeInclusive<f32>) -> Option<f32> {
     slider_look(ui, id, x, w, cy, value, range, true)
 }
-
-/// `slider`; unset (`set` false), its track grey up to the knob (#444B4F: 46-transform/05).
 #[allow(clippy::too_many_arguments)]
 pub fn slider_look(ui: &mut Ui, id: Id, x: f32, w: f32, cy: f32, value: f32, range: std::ops::RangeInclusive<f32>, set: bool) -> Option<f32> {
     let track = Rect::from_min_max(pos2(x, cy - 1.5), pos2(x + w, cy + 1.5));
@@ -362,10 +282,6 @@ pub fn slider_look(ui: &mut Ui, id: Id, x: f32, w: f32, cy: f32, value: f32, ran
     }
     None
 }
-
-/// A section head inside a section's body (crate::right::section's frame): the rule `tail` under the last row, the
-/// title 14 under it (Inter Bold 13 on a 24-high line, ⌄ / › at the end), the next rows 6 under the head. Whether the
-/// section is open (a click on the head folds it).
 pub fn head(ui: &mut Ui, f: &mut Form, node: u64, title: &str) -> bool {
     let rule = f.end + f.tail;
     ui.painter().hline((f.x - 12.0)..=(f.x + f.w + 12.0), rule + 0.5, Stroke::new(1.0, crate::right::SECTION_RULE));
@@ -382,20 +298,13 @@ pub fn head(ui: &mut Ui, f: &mut Form, node: u64, title: &str) -> bool {
     if !open { f.end = head.bottom() + 15.0 - f.tail; }
     open
 }
-
-// ---------------------------------------------------------------------------------------------- spec rows
-
-/// A spec row's ⚙: its key and the type of the variable it takes, when the original shows one.
 fn binding(kind: Kind, row: &R) -> Option<(&'static str, VarType)> {
     if !ws::bindable(kind, row) { return None; }
-    // Proxy Prefix URL has no ⚙ (49-pdfviewer/06); its variable, set by the agent, is still read.
     if (kind, row.key) == (Kind::PdfViewer, "proxy_url") { return None; }
     let ty = match row.f { F::Int(_) => VarType::Integer, F::Color(_) => VarType::Color, F::Text(_) | F::Long(_) | F::Path(_) | F::Icon(_) => VarType::String,
         F::Switch(_) | F::Check(_) => VarType::Boolean, _ => VarType::Double };
     Some((row.key, ty))
 }
-
-/// The hint of a text row while it is empty (the original's placeholders).
 pub fn hint(kind: Kind, key: &str) -> &'static str {
     match (kind, key) {
         (Kind::StaticMap, "key") => "Get it from mapbox.com",
@@ -404,16 +313,12 @@ pub fn hint(kind: Kind, key: &str) -> &'static str {
         _ => "",
     }
 }
-
-/// The text a choice row shows for a stored value (an older name).
 fn choice_alias(kind: Kind, key: &str, value: &str) -> String {
     match (kind, key, value) {
         (Kind::GoogleMap, "marker_icon", "Asset") => "Image".into(),
         _ => value.to_string(),
     }
 }
-
-/// The rows of section `n` of the widget (sections are started by its `Head` rows; 0: the widget's own section).
 pub fn group(ui: &mut Ui, ctx: &mut PanelCtx, n: usize) {
     let rows = ws::rows(ctx.kind);
     let mut at = 0;
@@ -426,8 +331,6 @@ pub fn group(ui: &mut Ui, ctx: &mut PanelCtx, n: usize) {
     rows_in(ui, ctx, &mut f, &rows[start..end]);
     f.finish(ui);
 }
-
-/// All the widget's rows, its `Head` rows starting sections inside the widget's own (a sub-section's frame).
 pub fn draw(ui: &mut Ui, ctx: &mut PanelCtx) {
     let rows = ws::rows(ctx.kind);
     let mut f = Form::begin(ui);
@@ -446,8 +349,6 @@ pub fn draw(ui: &mut Ui, ctx: &mut PanelCtx) {
     }
     f.finish(ui);
 }
-
-/// Spec rows laid out from the form's cursor.
 pub fn rows_in(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, rows: &[R]) {
     let k = ctx.kind;
     let mut i = 0;
@@ -455,8 +356,6 @@ pub fn rows_in(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, rows: &[R]) {
         let row = &rows[i];
         if !ws::visible(ctx.props, k, row) { i += 1; continue; }
         if row.half && row.cols == 3 {
-            // Cells side by side after their labels (Map Zoom | Map Tilt | Map Rotation: 60-wide fields at 0, 95
-            // and 175, their values centred: 38-staticmap/03).
             let run: Vec<&R> = rows[i..].iter().take_while(|r| r.half && r.cols == 3).collect();
             let cap = f.line();
             for (c, r) in run.iter().enumerate() {
@@ -475,7 +374,6 @@ pub fn rows_in(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, rows: &[R]) {
             if let Some(n) = rows.get(i + 1).filter(|n| n.half && n.cols == row.cols && ws::visible(ctx.props, k, n)) { run.push(n); }
             let size = matches!(row.label, "Width" | "Height") && matches!(row.f, F::Num(_) | F::Opt);
             let cap = if size { f.line_of(20.0, FIELD) } else { f.line() };
-            // « Location (Lat, Lng) ⚙ » over two fields: the second cell has no label of its own.
             for (c, r) in run.iter().enumerate() {
                 let x = if c == 0 { f.x } else { f.right_x() };
                 let top = if size { cap + 20.0 } else { cap + 19.0 };
@@ -494,8 +392,6 @@ pub fn rows_in(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, rows: &[R]) {
         i += 1;
     }
 }
-
-/// A Width or Height cell (« Width ⚙ » and PX | % over the field with ∞) of a spec size (key w / h).
 fn size_cell(ui: &mut Ui, ctx: &mut PanelCtx, f: &Form, x: f32, cap: f32, r: &R) {
     let k = ctx.kind;
     label_var(ui, x, cap, r.label, binding(k, r), ctx.id, ctx.bindings, ctx.choices);
@@ -509,15 +405,12 @@ fn size_cell(ui: &mut Ui, ctx: &mut PanelCtx, f: &Form, x: f32, cap: f32, r: &R)
     let raw = ws::raw(ctx.props, k, r.key);
     let value = if raw.trim() == "inf" { Some(f32::INFINITY) } else { raw.trim().parse::<f32>().ok() };
     let tip = if r.label == "Width" { "Set to infinity (fill the available width)" } else { "Set to infinity (fill the available height)" };
-    // No ∞ on a Lottie's nor a WebView's size (37-webview/03).
     let infinity = !matches!(k, Kind::LottieAnimation | Kind::WebView);
     if let Some(v) = size_field(ui, cell, Id::new(("ff-size", ctx.id, r.key)), value, infinity, tip) {
         ctx.props.spec.insert(r.key.into(), match v { Some(v) if v.is_infinite() => "inf".into(), Some(v) => v.to_string(), None => String::new() });
     }
     let _ = f;
 }
-
-/// The widget's own Width | Height (its stored size: Auto, fixed, ∞) as the original's pair.
 pub fn stored_size(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, labels: bool) {
     use crate::model::SizeMode;
     let cap = f.line_of(20.0, FIELD);
@@ -536,7 +429,6 @@ pub fn stored_size(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, labels: bool) 
         let (mode, v) = if c == 0 { (p.width_mode, p.width) } else { (p.height_mode, p.height) };
         let value = match mode { SizeMode::Auto => None, SizeMode::Fixed => Some(v), SizeMode::Fill => Some(f32::INFINITY) };
         let tip = if c == 0 { "Set to infinity (fill the available width)" } else { "Set to infinity (fill the available height)" };
-        // A WebView's sizes have no ∞ (37-webview/03-panneau-bas).
         let infinity = ctx.kind != crate::model::Kind::WebView;
         if let Some(new) = size_field(ui, cell, Id::new(("ff-stored-size", ctx.id, key)), value, infinity, tip) {
             let (m, val) = match new { None => (SizeMode::Auto, v), Some(x) if x.is_infinite() => (SizeMode::Fill, v), Some(x) => (SizeMode::Fixed, x) };
@@ -544,8 +436,6 @@ pub fn stored_size(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, labels: bool) 
         }
     }
 }
-
-/// The control of a value row in `cell` (a field, a list, a colour).
 fn value_control(ui: &mut Ui, ctx: &mut PanelCtx, r: &R, cell: Rect) {
     let k = ctx.kind;
     let id = Id::new(("ff-row", ctx.id, r.key));
@@ -580,8 +470,6 @@ fn value_control(ui: &mut Ui, ctx: &mut PanelCtx, r: &R, cell: Rect) {
         _ => {}
     }
 }
-
-/// One spec row that isn't side by side.
 fn one_row(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, row: &R) {
     let k = ctx.kind;
     let id = Id::new(("ff-row", ctx.id, row.key));
@@ -589,21 +477,17 @@ fn one_row(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, row: &R) {
         F::Head => {}
         F::Switch(_) => {
             let cap = f.switch();
-            // A switch's ⚙ sits 4 further from its label than a field's (39-googlemap/05).
             let l = label(ui, f.x, cap, row.label, MUTED);
             if let Some((key, ty)) = binding(k, row) {
                 let button = Rect::from_center_size(pos2(l.right() + 17.0, cap + 5.5), vec2(20.0, 20.0));
                 crate::bindings::variable_button_at(ui, button, row.label, ctx.id, key, ty, ctx.bindings, ctx.choices);
             }
             if ctx.bindings.contains_key(row.key) {
-                // A switch set from a variable shows the variable's chip on its line (without ⚙ in the original, a
-                // variable an older project set: its chip, to remove it).
                 let chip = Rect::from_min_size(pos2(f.x + f.w - HALF, cap - 11.0), vec2(HALF, FIELD));
                 bound_chip(ui, chip, row.key, VarType::Boolean, ctx.bindings);
                 return;
             }
             let mut v = ws::on(ctx.props, k, row.key);
-            // Use Custom Proxy URL greyed and inert while Use Proxy is off (49-pdfviewer/05).
             if (k, row.key) == (Kind::PdfViewer, "custom_proxy") && !ws::on(ctx.props, k, "proxy") {
                 let track = Rect::from_min_max(pos2(f.x + f.w - 30.0, cap + 4.5 - 9.0), pos2(f.x + f.w, cap + 4.5 + 9.0));
                 ui.painter().rect_filled(track, 9, Color32::from_rgb(0x23, 0x27, 0x2E));
@@ -626,8 +510,6 @@ fn one_row(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, row: &R) {
             if let Some(i) = fit_bar(ui, id, f.x, cap + 24.0, at) { ctx.props.spec.insert(row.key.into(), ws::FIT_ICONS[i].1.to_string()); }
         }
         F::Path(_) => {
-            // The path wraps on lines of 16 in a field as wide as the panel, where Flutter wraps it (UAX #14: after
-            // « / », after « - » unless a digit follows: 41-lottieanimation/03, 48-riveanimation/03).
             let text = ws::text(ctx.props, k, row.key);
             let galley = crate::setup_kit::flow::flutter_wrapped(ui, &text, font(13.0), TEXT, f.w - 20.0);
             let lines = galley.rows.len().max(1) as f32;
@@ -647,7 +529,6 @@ fn one_row(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, row: &R) {
             if response.changed() { ctx.props.spec.insert(row.key.into(), s.replace(['\n', '\r'], "")); }
         }
         F::Long(_) if k == Kind::GoogleMap => {
-            // Marker Documents: a variable only, « Unset » in red until set.
             let cap = f.line();
             label_var(ui, f.x, cap, row.label, None, ctx.id, ctx.bindings, ctx.choices);
             let cell = f.full(cap + 19.0);
@@ -681,10 +562,6 @@ fn one_row(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, row: &R) {
         }
     }
 }
-
-/// A bold title inside a section (no rule above it: Animations, Transform Origin and Alignment, Implicit Animated),
-/// its capitals `gap` under the row above, ⌄ / › at the end when `fold` (a click folds what follows); whether open,
-/// and the title's capitals.
 pub fn sub_title(ui: &mut Ui, f: &mut Form, node: u64, title: &str, gap: f32, fold: bool) -> (bool, f32) {
     let cap = f.end + gap;
     let row = Rect::from_min_max(pos2(f.x, cap - 6.0), pos2(f.x + f.w, cap + 16.0));
@@ -701,10 +578,6 @@ pub fn sub_title(ui: &mut Ui, f: &mut Form, node: u64, title: &str, gap: f32, fo
     f.tail = 10.0;
     (open, cap)
 }
-
-/// The Rive file's animations (48-riveanimation/03): « Animations » (a title with ⌄, 18 under the Artboard), a checkbox
-/// per animation of the artboard (the first 36 under the title, 32 apart), then « Preview Animations » (a #4136E5
-/// button the panel's width, 36 high, 29 under the last one's capitals) which plays them on the canvas.
 fn rive_animations(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, row: &R) {
     let k = ctx.kind;
     let (open, title) = sub_title(ui, f, ctx.id, row.label, 18.0, true);
@@ -741,14 +614,6 @@ fn rive_animations(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, row: &R) {
     f.end = button.bottom();
     f.tail = 10.0;
 }
-
-// ---------------------------------------------------------------------------------------------- Border Radius
-
-
-/// Border Radius as the original draws it: « Border Radius », then the each-corner | all-corners pair (🔓 🔒 in a
-/// well 80 × 23), Copy (`copy`), the radius token's hexagon and the reset at the content's end. Each corner: four
-/// boxes (106 × 32, a ⚙ in each) around the corners' mark; all corners: a slider (0 … 24) and the value's box with
-/// its ⚙. The values written to `key` (all) and « radii » (each, once they differ).
 #[allow(clippy::too_many_arguments)]
 pub fn border_radius(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, key: &'static str, locked_default: bool, copy: bool) {
     use crate::setup_kit::icon;
@@ -757,9 +622,7 @@ pub fn border_radius(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, key: &'stati
     let mut locked = ui.data(|d| d.get_temp::<bool>(lock_id)).unwrap_or(locked_default);
     let cap = if locked { f.custom(14.0, 53.0, 10.0) } else { f.custom(14.0, 94.0, 10.0) };
     label(ui, f.x, cap, "Border Radius", MUTED);
-    // A Button's row stops 12 short of the panel's edge (28-button/04-panneau-defile: the box ends at 335).
     let narrow = if ctx.kind == crate::model::Kind::Button { 12.0 } else { 0.0 };
-    // The pair, the icons from the end.
     let right = f.x + f.w - narrow;
     let icons: Vec<(char, &str)> = if copy { vec![(icon::COPY, "Copy"), ('\u{e0f3}', "Set from radius design token"), ('\u{e148}', "Reset Border Radius")] }
         else { vec![('\u{e0f3}', "Set from radius design token"), ('\u{e148}', "Reset Border Radius")] };
@@ -802,7 +665,6 @@ pub fn border_radius(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, key: &'stati
             crate::bindings::variable_button_at(ui, button, "Border Radius", node, key, VarType::Double, ctx.bindings, ctx.choices);
         }
     } else {
-        // The corners' mark: brackets of 14 at the four corners of a 49 × 49 square between the boxes.
         let mark = Rect::from_min_size(pos2(f.x + 113.0, cap + 33.0), vec2(49.0, 49.0));
         let s = Stroke::new(2.0, Color32::from_rgb(0x8A, 0x90, 0x98));
         for (corner, dx, dy) in [(mark.left_top(), 1.0, 1.0), (mark.right_top(), -1.0, 1.0), (mark.left_bottom(), 1.0, -1.0), (mark.right_bottom(), -1.0, -1.0)] {
@@ -835,11 +697,6 @@ pub fn border_radius(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, key: &'stati
         }
     }
 }
-
-
-// ---------------------------------------------------------------------------------------------- composite rows
-
-/// A colour chip (132 wide) in `cell`; the new colour when changed. `lower`: the hex in lower case (a shader's).
 pub fn color_cell(ui: &mut Ui, cell: Rect, salt: impl std::hash::Hash, c: &ColorRef, theme: &crate::model::Theme, default: ColorRef, lower: bool) -> Option<ColorRef> {
     let mut v = c.clone();
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(cell.translate(vec2(0.0, 1.0))).layout(egui::Layout::top_down(egui::Align::Min)));
@@ -848,9 +705,6 @@ pub fn color_cell(ui: &mut Ui, cell: Rect, salt: impl std::hash::Hash, c: &Color
     if lower { child.data_mut(|d| d.remove::<bool>(Id::new("color_chip_lower"))); }
     (v != *c).then_some(v)
 }
-
-/// A slider row (44-shaderwrapper/03): « Label ⚙ », the slider from 9 in (152 wide) on a line 34 under the capitals,
-/// the value's field (96 wide, at the content's end) 19 under them. The new value (None: the field emptied).
 #[allow(clippy::too_many_arguments)]
 pub fn slider_row(ui: &mut Ui, f: &mut Form, node: u64, salt: &str, label_text: &str, bind: Option<(&'static str, VarType)>, value: Option<f64>,
     range: std::ops::RangeInclusive<f64>, bindings: &mut Bindings, choices: &[Choice]) -> Option<Option<f64>> {
@@ -868,9 +722,6 @@ pub fn slider_row(ui: &mut Ui, f: &mut Form, node: u64, salt: &str, label_text: 
     if let Some(t) = number_field(ui, field, Id::new(("ff-slider-value", node, salt)), &shown, 0.0) { out = Some(t.parse().ok()); }
     out
 }
-
-/// A bold title with its switch at the end (Implicit Animated, Implicit Animation: the switch 22 before the end and ›
-/// after it when `chevron`), its capitals 19 under the row above; the new value when clicked.
 pub fn bold_switch(ui: &mut Ui, f: &mut Form, id: Id, title: &str, on: bool, chevron: bool) -> Option<bool> {
     let cap = f.switch();
     ui.painter().text(pos2(f.x, cap - INK), Align2::LEFT_TOP, title, FontId::new(crate::right::SECTION_TITLE, crate::render::bold_family()), TEXT);
@@ -878,17 +729,11 @@ pub fn bold_switch(ui: &mut Ui, f: &mut Form, id: Id, title: &str, on: bool, che
     let mut v = on;
     let changed = switch(ui, id, right, cap + 4.5, &mut v).changed();
     if chevron {
-        // ⌄ while on (its rows open under it), › off (44-shaderwrapper/05, 06).
         let chevron = if v { crate::setup_kit::icon::CHEVRON_DOWN } else { crate::setup_kit::icon::CHEVRON_RIGHT };
         ui.painter().text(pos2(f.x + f.w - 8.0, cap + 5.0), Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
     }
     changed.then_some(v)
 }
-
-/// A Google family as egui draws it (the theme's own font, as the original writes a Font Family's name in it:
-/// « Primary Family » in Inter Tight, 50-progressbar/03): added to the context's fonts once from the files the text
-/// engine keeps (bundled, cached, else downloaded), usable from the next frame on; None until then or when it can't be
-/// read.
 pub fn family_font(ctx: &egui::Context, family: &str, size: f32) -> Option<FontId> {
     use std::collections::HashMap;
     use std::sync::{Mutex, OnceLock};

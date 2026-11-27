@@ -1,11 +1,8 @@
-//! Spacer in the widget registry (PLAN_MIGRATION.md, phase 4, family 1).
-
-use super::panel::{Editor, Row};
-use super::{from, PropSpec, PropType, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
 use crate::model::{Kind, Node};
 use serde_json::json;
+use super::{PropSpec, PropType, WidgetSpec, from};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Spacer,
@@ -21,9 +18,6 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     description: "Empty space taking its share (flex) of what's left in a Row or Column.",
     props: &PROPS,
     rules: super::no_rules,
-    panel: &PANEL,
-    sections: &[],
-    build: Some(build),
     icon: super::WidgetIcon::new("flutterflow-icons", '\u{e9f1}'),
     value: None,
     triggers: &[],
@@ -44,20 +38,11 @@ static PROPS: [PropSpec; 1] = [
     PropSpec { name: "flex", label: "Flex", ty: PropType::Integer, optional: false, help: "its share of the free space, at most 99 (as the panel takes it); 0 (older projects) counts as 1", binding: Some("flex"), fields: &["flex"],
         get: |p| json!(p.flex), set: |p, v| {
             let flex: u32 = from("flex", v)?;
-            // The panel's limit. 0, which older projects hold, stays: shown, drawn and exported as 1, as before.
             if flex > 99 { return Err(format!("\"flex\" is at most 99, not {flex}")); }
             p.flex = flex as _;
             Ok(())
         }, ff: Some("spacer.flexValue"), dart: Some("flex") },
 ];
-
-/// The Spacer Properties section (09-spacer): Flex ⚙ in a 132-wide field; drawn by crate::layout_props::spacer.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(crate::layout_props::spacer))];
-
-/// `code()` lowered: `Spacer(flex:)` = `Expanded(flex:, child: SizedBox.shrink())` (widgets/spacer.dart).
-pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    crate::layout::compose::spacer(&mut cx.tree, n.props.flex.max(1) as u32)
-}
 
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
@@ -90,7 +75,6 @@ mod tests {
         assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("Spacer(flex: 3),"));
         let e = crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "flex": -1 }) }).unwrap_err();
         assert!(e.contains("\"flex\" can't be -1"), "{e}");
-        // The panel's limit: at most 99.
         let e = crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "flex": 100 }) }).unwrap_err();
         assert!(e.contains("\"flex\" is at most 99, not 100"), "{e}");
         assert_eq!(p.pages[0].root.find(id).unwrap().props.flex, 3);

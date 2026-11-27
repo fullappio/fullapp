@@ -1,22 +1,8 @@
-//! WebView in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): a web page, or HTML, in FullWebView (a helper
-//! class of widgets.dart over webview_flutter). The helper class, its imports and the package stay in
-//! the registry entry (`packages`) and crate::widgets::support (`helpers`), written only when the project has one. Its rows are spec rows (`ROWS`);
-//! Width and Height are the widget's own stored `width` / `height` (the size pair, without ∞), common stored fields.
-//!
-//! Kept as it was (PLAN_MIGRATION.md, bugs): the stored `label` of a new WebView has no row and is never exported.
-//! Bypass Domain Restrictions (and its ⚙) is FFWebView's bypass, as the original's FlutterFlowWebView
-//! (`initialSourceType: bypass ? SourceType.urlBypass : SourceType.url`, webviewx_plus): on the web the page comes
-//! through the public CORS proxy webviewx_plus uses (api.codetabs.com), so a site that refuses to be framed shows all the
-//! same; on mobile a web view isn't bound by framing rules and loads the address itself. (Decided 17/11 to load the page
-//! as it is; taken back the same day: the setting was then shown and saved but did nothing, which the original doesn't
-//! do.)
-
-use super::panel::{spec_rows, Editor, PanelCtx, Row};
-use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
 use crate::model::{Kind, Node};
-use crate::widget_specs::{r, F, R};
+use crate::widget_specs::{F, R, r};
+use super::{PropSpec, PropType, SpecValue, WidgetSpec, spec_prop};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::WebView,
@@ -33,9 +19,6 @@ pub static SPEC: WidgetSpec = WidgetSpec {
         height (no height: 500).",
     props: &PROPS,
     rules: super::no_rules,
-    panel: &PANEL,
-    sections: &[],
-    build: Some(build),
     icon: super::WidgetIcon::new("material", '\u{f2ca}'),
     value: None,
     triggers: super::TAPS,
@@ -49,16 +32,13 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 fn new_props(p: &mut crate::model::WidgetProps) {
     #[allow(unused_imports)]
     use crate::model::*;
-    // right/strips/webview: Width unset; Height 500.
     p.height_mode = SizeMode::Fixed;
     p.height = 500.0;
     *p.label_mut() = "https://example.com".into();
 }
 
-/// The WebView rows (right/strips/webview), drawn by right::spec_ui.
 pub(crate) static ROWS: &[R] = &[
     r("", "", F::Size),
-    // 37-webview/03, 04: the HTML's field takes the URL's place over the switch; Bypass Domain Restrictions goes.
     r("Webview URL", "url", F::Path("https://flutter.dev")).when("html_on!=true"),
     r("Webview HTML Content", "html", F::Text("")).when("html_on"),
     r("Load content from HTML", "html_on", F::Switch(false)),
@@ -76,18 +56,6 @@ static PROPS: [PropSpec; 6] = [
     spec_prop!("horizontalScroll", "Force Allow Horizontal Scrolling", PropType::Bool, SpecValue::Bool, "horizontal", Some("horizontal"), "null: off"),
 ];
 
-/// The WebView's panel: its rows, then the 2 px the original leaves under the last switch.
-fn webview_panel(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
-    super::ff_rows::draw(ui, ctx);
-    // The original leaves 2 px more under the panel's last switch than a section's rule does (32-videoplayer/04,
-    // 33-youtubeplayer/03, 37-webview/03: at the foot, after the last row).
-    ui.add_space(2.0);
-}
-
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(webview_panel))];
-
-/// `FullWebView(url: …, html: …, width: …, height: …, verticalScroll: …, horizontalScroll: …)` on one line: html null
-/// unless the content comes from HTML, a height of 500 when it has none.
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let k = n.kind;
@@ -105,15 +73,6 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg_if(g.spec_on(p, k, "bypass") != "false", "bypass", || g.spec_on(p, k, "bypass"))
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FullWebView` = `SizedBox(width:, height:
-/// ?? 500)` around webview_flutter's platform view, which takes the room it is given (rendering/platform_view.dart:
-/// 144-155). The page is reserved.
-pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    use crate::layout::{prim::LeafRule, reserved};
-    let (w, h) = reserved::dims(cx, &n.props);
-    reserved::painted_sized(cx, n, w, Some(h.unwrap_or(500.0)), LeafRule::Biggest)
-}
-
 #[cfg(test)]
 mod tests {
     use crate::model::{Kind, Node, Project};
@@ -127,7 +86,6 @@ mod tests {
         assert_eq!((&props["html"]["bindable"], &props["loadFromHtml"]["type"]), (&json!("html"), &json!("boolean")));
     }
 
-    /// The agent's address, HTML and scrolling reach FullWebView; null gives the rows' defaults back.
     #[test]
     fn set_props_takes_flutter_names() {
         let mut p = Project::blank("Web");
@@ -149,7 +107,6 @@ mod tests {
         assert!(e.contains("\"html\" can't be 3"), "{e}");
     }
 
-    /// Bypass Domain Restrictions (and its ⚙) is FullWebView's bypass.
     #[test]
     fn bypass_is_exported() {
         let mut p = Project::blank("Web");
@@ -165,8 +122,6 @@ mod tests {
         assert!(crate::codegen::widgets_file(&p).text.contains("kIsWeb && widget.bypass"));
     }
 
-    /// Bypass Domain Restrictions does something, as in the original (webviewx_plus's urlBypass): on the web the page
-    /// comes through its CORS proxy; off, or on mobile, the address itself. (It was exported but did nothing.)
     #[test]
     fn bypass_comes_through_the_original_s_proxy_on_the_web() {
         let mut p = Project::blank("Web");

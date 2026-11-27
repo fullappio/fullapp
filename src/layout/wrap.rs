@@ -79,7 +79,7 @@ pub fn node(cx: &mut BuildCx, n: &Node, in_list: bool) -> Option<BoxId> {
         mark(cx, b, n, super::tree::Role::Outer, "Visibility");
         return Some(b);
     }
-    let Some(build) = crate::widgets::spec(n.kind).and_then(|s| s.build) else {
+    let Some(build) = crate::widgets::ui::ui(n.kind).build else {
         // A RichText's span, a TabBar's tab, a SlidableListTile's action only exist in their parent, which builds
         // them (`reserved::every_widget_has_its_lowering`); met on their own, nothing (the export writes nothing).
         let b = compose::sized_box_shrink(&mut cx.tree, None);

@@ -52,14 +52,10 @@ pub mod drop_down;
 pub mod embed;
 pub mod mux_panel;
 pub mod expandable;
-pub mod fine;
 #[cfg(test)]
 mod divers_tests;
-pub mod form_b;
 pub mod genui_chat;
-pub mod ff_rows;
 pub mod flex;
-pub mod flex_panel;
 pub mod flippable_card;
 pub mod form;
 pub mod google_map;
@@ -75,7 +71,6 @@ pub mod mouse_region;
 pub mod options;
 pub mod pdf_viewer;
 pub mod page_view;
-pub mod panel;
 pub mod pin_code;
 pub mod place_picker;
 pub mod platform_paint;
@@ -92,7 +87,6 @@ pub mod slider;
 pub mod spacer;
 pub mod stack;
 pub mod staggered_view;
-pub mod strip;
 pub mod static_map;
 pub mod sticky_header;
 pub mod swipeable_stack;
@@ -101,7 +95,6 @@ pub mod switch;
 pub mod tab_bar;
 pub mod text;
 pub mod text_field;
-pub mod text_rows;
 pub mod timer;
 pub mod toggle;
 pub mod toggle_icon;
@@ -113,6 +106,7 @@ pub mod video_player;
 pub mod web_view;
 pub mod wrap;
 pub mod youtube_player;
+pub mod ui;
 
 #[cfg(test)]
 mod export_tests;
@@ -216,14 +210,6 @@ pub struct WidgetSpec {
     pub props: &'static [PropSpec],
     /// Problems of one widget of this kind: (severity 2 error / 1 warning, message).
     pub rules: fn(&Project, &Node) -> Vec<(u8, String)>,
-    /// The rows of its properties section, in order (crate::widgets::panel).
-    pub panel: &'static [panel::Row],
-    /// The sections drawn after its own (IconButton's Icon Properties…), in order.
-    pub sections: &'static [panel::Section],
-    /// Its lowering into the exact layout engine's boxes (docs/phase5/conception_mise_en_page.md § 3.5), read next
-    /// to `code()`: `None` for a kind only its parent builds (a RichText's spans, a TabBar's tabs, a SlidableListTile's
-    /// actions), a `SizedBox.shrink` on its own.
-    pub build: Option<crate::layout::BuildFn>,
     pub icon: WidgetIcon,
     pub value: Option<WidgetValue>,
     pub triggers: &'static [Trigger],
@@ -284,31 +270,6 @@ pub static ALL: [&WidgetSpec; 91] = [
     &embed::MUX, &embed::AD_BANNER, &chat::CHAT_PAGE, &genui_chat::SPEC, &chat::PREVIEW,
     &shader::WRAPPER, &shader::FILL, &component_ref::SPEC, &custom_widget::SPEC, &child_slot::SPEC, &placeholder_widget::SPEC,
 ];
-
-/// A part a widget draws itself in the exact canvas (`layout::build::Special::Paint`, conception § 3.7): its
-/// `paint` with the rectangle the layout gave the part's box.
-pub fn paint_part(r: &mut crate::render::Renderer, n: &Node, part: u8, rect: egui::Rect) {
-    match n.kind {
-        Kind::ListTile | Kind::SlidableListTile => list_tile::paint(r, n, part, rect),
-        Kind::Checkbox | Kind::CheckboxListTile => checkbox::paint(r, n, part, rect),
-        Kind::Switch | Kind::SwitchListTile => switch::paint(r, n, part, rect),
-        Kind::RadioButton => radio_button::paint(r, n, part, rect),
-        Kind::Slider => slider::paint(r, n, part, rect),
-        Kind::RatingBar => rating_bar::paint(r, n, part, rect),
-        Kind::CountController => count_controller::paint(r, n, part, rect),
-        Kind::CheckboxGroup => checkbox_group::paint(r, n, part, rect),
-        Kind::DropDown => drop_down::paint(r, n, part, rect),
-        Kind::PinCode => pin_code::paint(r, n, part, rect),
-        Kind::Signature => signature::paint(r, n, part, rect),
-        Kind::CustomWidget | Kind::ComponentRef | Kind::ChildSlot | Kind::ConditionalBuilder | Kind::LottieAnimation | Kind::MediaDisplay
-        | Kind::ShaderFill | Kind::YoutubePlayer | Kind::VideoPlayer | Kind::WebView | Kind::PdfViewer | Kind::GoogleMap | Kind::StaticMap
-        // The Rive artboard (crate::rive_paint), drawn there too (widgets/flutterflow/48-riveanimation/01: it had no part).
-        | Kind::RiveAnimation => {
-            platform_paint::paint(r, n, part, rect)
-        }
-        _ => {}
-    }
-}
 
 pub fn palette_defaults(node: &mut crate::model::Node) {
     if let Some(s) = spec(node.kind) { (s.dropped)(node) }

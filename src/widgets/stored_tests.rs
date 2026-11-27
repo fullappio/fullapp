@@ -147,7 +147,7 @@ fn a_kind_reads_only_its_own_fields() {
     assert!(read.is_empty(), "fields read by kinds that don't own them (add them to the kind's `stored`):\n{}", read.into_iter().collect::<Vec<_>>().join("\n"));
 }
 
-/// The parts a widget paints itself (`widgets::paint_part`) read its props when painted, after the layout the test
+/// The parts a widget paints itself (`widgets::ui::paint_part`) read its props when painted, after the layout the test
 /// above compares: the fields they read (read in their `paint`) are the kind's own.
 #[test]
 fn painted_parts_read_their_kinds_fields() {

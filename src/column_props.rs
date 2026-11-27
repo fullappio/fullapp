@@ -8,7 +8,7 @@
 
 use crate::bindings::{Bindings, Choice};
 use crate::model::{CrossAxis, Kind, MainAxis, ScrollPhysics, VarType};
-use crate::widgets::panel::PanelCtx;
+use crate::widgets::ui::panel::PanelCtx;
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
 pub const TEXT: Color32 = crate::app_details::TEXT;
@@ -195,7 +195,7 @@ pub(crate) fn field<R>(ui: &mut Ui, rect: Rect, add: impl FnOnce(&mut Ui) -> R) 
     add(&mut child)
 }
 
-/// The Column Properties section's rows (crate::widgets::flex::COLUMN_PANEL), and a Row's (ROW_PANEL,
+/// The Column Properties section's rows (crate::widgets::ui::flex::COLUMN_PANEL), and a Row's (ROW_PANEL,
 /// widgets/flutterflow/03-row): the same rows, no Primary (Scroll Physics 75
 /// under Scrollable), the Row's glyphs unturned and Use Intrinsic Height.
 pub fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {

@@ -1,19 +1,9 @@
-//! Timer in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): FlutterFlowTimer (the helper class always
-//! written in widgets.dart), counting down or up from a time in ms, its text styled by the text block (the
-//! props shared with Text, crate::widgets::text, and the editor right::text_block). The "Timer" actions that start or
-//! stop it stay in actions.rs; its value in the Widget State, in variable_sources.rs.
-//!
-//! Kept as it was: the update interval is written as 16 ms at least. Text Align and Text Overflow Replacement are
-//! FlutterFlowTimer's textAlign and overflow (they were shown, never exported).
-
-use super::panel::{Editor, PanelCtx, Row};
-use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
-use super::{from, PropSpec, PropType, WidgetSpec};
-use crate::codegen::{dart_str, Gen};
+use crate::codegen::{Gen, dart_str};
 use crate::dart::Call;
 use crate::model::{Kind, Node};
-use egui::{vec2, Ui};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
+use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
+use super::{PropSpec, PropType, WidgetSpec, from};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Timer,
@@ -29,9 +19,6 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     description: "A countdown or a count up shown as text («timer»), started, paused, reset or stopped by the Timer actions, styled from a theme text style (Headline Small unless set).",
     props: &PROPS,
     rules: super::no_rules,
-    panel: &PANEL,
-    sections: &[super::panel::Section::Titled("Timer Text Style", "text style font", &[Row::Editor(Editor::Custom(text_style))])],
-    build: Some(build),
     icon: super::WidgetIcon::new("flutterflow-icons", '\u{e988}'),
     value: None,
     triggers: super::TAPS,
@@ -51,7 +38,6 @@ fn new_props(p: &mut crate::model::WidgetProps) {
 }
 
 static PROPS: [PropSpec; 18] = [
-    // The stored `value` is in seconds; the panel and Flutter count in ms.
     PropSpec { name: "initialTime", label: "Countdown Time (ms)", ty: PropType::Number, optional: false, help: "the time it starts from, in ms (Start Time while counting up)", binding: None, fields: &["value"],
         get: |p| initial_time(p.value()), set: |p, v| { *p.value_mut() = seconds(from("initialTime", v)?); Ok(()) }, ff: None, dart: None },
     PropSpec { name: "countUp", label: "Type", ty: PropType::Bool, optional: false, help: "count up (Count Up) instead of down (Count Down)", binding: None, fields: &["form.count_up"],
@@ -76,75 +62,21 @@ static PROPS: [PropSpec; 18] = [
     SHADOWS,
 ];
 
-/// The stored seconds as ms: the panel's own product when it gives the seconds back, else the exact product.
 fn initial_time(seconds: f32) -> Value {
     let ms = seconds * 1000.0;
     if ms / 1000.0 == seconds { json!(ms) } else { json!(seconds as f64 * 1000.0) }
 }
 
-/// The seconds `initial_time` read as `ms`, so that a time reads back exactly.
-fn seconds(ms: f64) -> f32 {
+pub(crate) fn seconds(ms: f64) -> f32 {
     let candidates = [(ms as f32) / 1000.0, (ms / 1000.0) as f32];
     candidates.into_iter().find(|s| initial_time(*s).as_f64() == Some(ms)).unwrap_or(candidates[1])
 }
 
-/// The Timer section (right/timer): Type, Format, Countdown Time (ms), Update Page Interval (ms), then Timer Text Style.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
-
-/// Format's list (label, the value FlutterFlowTimer takes).
 pub const FORMATS: [(&str, &str); 6] = [("hh:mm:ss", "HH:mm:ss"), ("mm:ss", "mm:ss"), ("ss", "ss"), ("hh:mm:ss.ms", "HH:mm:ss.SS"), ("mm:ss.ms", "mm:ss.SS"), ("ss.ms", "ss.SS")];
 
-/// Timer (55-timer/02…07): Type, Format, Countdown Time (ms) ⚙ and Update Page Interval (ms) ⚙ half wide, whole
-/// numbers; at the original's measures (crate::widgets::fine).
-fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
-    use super::fine::{self, HALF, ROW, UNDER, FIELD};
-    use crate::model::VarType;
-    use egui::{pos2, Id, Rect};
-    fine::body(ui, |ui, lay| {
-        let id = ctx.id;
-        crate::text_panel::label(ui, lay.x, lay.y, "Type");
-        let r = Rect::from_min_size(pos2(lay.x, lay.y + UNDER), vec2(lay.w, FIELD));
-        let up = ctx.props.form().count_up;
-        if let Some(i) = fine::select(ui, r, Id::new(("timer-type", id)), if up { "Count Up" } else { "Count Down" }, &["Count Down", "Count Up"]) { ctx.props.form_mut().count_up = i == 1; }
-        lay.next(ROW);
-        crate::text_panel::label(ui, lay.x, lay.y, "Format");
-        let r = Rect::from_min_size(pos2(lay.x, lay.y + UNDER), vec2(lay.w, FIELD));
-        // 55-timer/07: the formats as the list writes them, kept as the export's (« hh:mm:ss.ms »: « HH:mm:ss.SS »).
-        let format = ctx.props.form().timer_format.clone();
-        let shown = FORMATS.iter().find(|(_, v)| *v == format).map_or(format.as_str(), |(l, _)| *l);
-        let labels: Vec<&str> = FORMATS.iter().map(|(l, _)| *l).collect();
-        if let Some(i) = fine::select(ui, r, Id::new(("timer-format", id)), shown, &labels) { ctx.props.form_mut().timer_format = FORMATS[i].1.into(); }
-        lay.next(ROW);
-        let name = if up { "Start Time (ms)" } else { "Countdown Time (ms)" };
-        fine::label(ui, ctx, lay.x, lay.y, name, Some(("initial_time", VarType::Integer)));
-        let r = Rect::from_min_size(pos2(lay.x, lay.y + UNDER), vec2(HALF, FIELD));
-        if !crate::text_panel::bound_chip(ui, r, (id, "initial_time"), ctx.bindings, "initial_time") {
-            let ms = (ctx.props.value() * 1000.0).round() as i64;
-            if let Some(v) = fine::number_field(ui, r, Id::new(("timer-ms", id)), &ms.to_string()) { *ctx.props.value_mut() = v.unwrap_or(0.0).max(0.0).round() / 1000.0; }
-        }
-        lay.next(ROW);
-        fine::label(ui, ctx, lay.x, lay.y, "Update Page Interval (ms)", Some(("update_interval", VarType::Integer)));
-        let r = Rect::from_min_size(pos2(lay.x, lay.y + UNDER), vec2(HALF, FIELD));
-        if !crate::text_panel::bound_chip(ui, r, (id, "update_interval"), ctx.bindings, "update_interval") {
-            let ms = ctx.props.form().update_interval_ms.round() as i64;
-            if let Some(v) = fine::number_field(ui, r, Id::new(("timer-interval", id)), &ms.to_string()) { ctx.props.form_mut().update_interval_ms = v.unwrap_or(0.0).max(0.0).round(); }
-        }
-        // Timer Text Style's title 52 under the field's text (55-timer/03).
-        lay.next(ROW - 2.0);
-    });
-}
-
-/// Timer Text Style (55-timer/03…05): the text block with Styling, Headline Small.
-fn text_style(ui: &mut Ui, ctx: &mut PanelCtx) {
-    super::fine::body(ui, |ui, lay| super::fine::text_block(ui, lay, ctx, super::fine::TextBlock { styling: true, color: "Primary Text" }));
-}
-
-/// `FlutterFlowTimer(…)` on one line: the time in ms, the style, the direction, the format, the interval, the text's
-/// alignment and overflow when set, and the controller of the Timer actions.
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = p.form();
-    // On Timer End (FlutterFlow's ON_TIMER_END): its flow when the countdown reaches zero, written after the values.
     let ends = n.flows.iter().any(|f| f.trigger == crate::model::Trigger::OnCompleted);
     let c = Call::new(g.names.timer);
     let mut c = (if ends { c } else { c.one_line() })
@@ -153,7 +85,6 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("countUp", f.count_up.to_string())
         .arg("format", dart_str(&f.timer_format))
         .arg("updateInterval", crate::bindings::dart_value(g.project, p, "update_interval").map(|v| format!("({v}).toInt()")).unwrap_or_else(|| (f.update_interval_ms.max(16.0) as i64).to_string()))
-        // The Timer actions' controller (actions::controller_fields).
         .arg("controller", format!("_timerControllers['{}'] ??= {timer_controller}()", n.id, timer_controller = g.names.timer_controller));
     for (name, value) in super::text::align_overflow(p) { c = c.arg(name, value); }
     if ends {
@@ -163,8 +94,6 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     c
 }
 
-/// The text a FlutterFlowTimer shows (`_FlutterFlowTimerState._text`, widgets/support.rs): its initial time (or the time the
-/// preview runs at), whole seconds, in its Format.
 pub fn timer_text(seconds: f64, format: &str) -> String {
     let ms = (seconds.max(0.0) * 1000.0) as i64;
     let s = ms / 1000;
@@ -175,19 +104,6 @@ pub fn timer_text(seconds: f64, format: &str) -> String {
         _ => format!("{:02}:{:02}", s / 60, s % 60),
     };
     match hundredths { Some(h) => format!("{text}.{h:02}"), None => text }
-}
-
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): FlutterFlowTimer's `GestureDetector ›
-/// Text(_text(), style:, textAlign:, overflow:)` (widgets/support.rs), the style Headline Small unless set.
-pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    use crate::layout::{compose, reserved, tree::Paint};
-    let mut p = n.props.clone();
-    if p.style().is_empty() {
-        *p.style_mut() = "Headline Small".into();
-    }
-    let seconds = cx.rt.vals.get(&n.id).and_then(|v| v.num).unwrap_or(p.value()) as f64;
-    let text = reserved::text(cx, &p, timer_text(seconds, &p.form().timer_format));
-    compose::proxy(&mut cx.tree, Paint::None, Some(text), "GestureDetector")
 }
 
 #[cfg(test)]
@@ -205,7 +121,6 @@ mod tests {
         assert_eq!(props["themeStyle"]["default"], json!("Headline Small"));
     }
 
-    /// A time in ms reads back as the same stored seconds, whatever they are.
     #[test]
     fn the_initial_time_reads_back_exactly() {
         for seconds in [60.0f32, 90.5, 0.1, 1.2345, 33.333, 7.0e-4, 123456.79, 0.0] {
@@ -233,7 +148,6 @@ mod tests {
         assert!(e.contains("\"initialTime\" can't be \"soon\""), "{e}");
     }
 
-    /// Text Align and Text Overflow Replacement are FullTimer's; the Timer actions reach its controller.
     #[test]
     fn the_timer_takes_its_alignment_and_its_actions() {
         use crate::model::{Action, ActionFlow, Trigger};
@@ -254,9 +168,6 @@ mod tests {
         assert!(widgets.contains("class FullTimerController {") && widgets.contains("textAlign: widget.textAlign, overflow: widget.overflow"), "{widgets}");
     }
 
-    /// T2 of the specialised widgets' fixes (batch 4): `FULLAPP_T2_OUT=<file.json> cargo test specialised_fixes_t2_project
-    /// -- --ignored` writes a project with every export change (variables on the ⚙, the widget actions on their
-    /// controllers, the helpers' new settings), to export and analyze with Flutter.
     #[test]
     #[ignore = "writes a project for flutter analyze (FULLAPP_T2_OUT)"]
     fn specialised_fixes_t2_project() {
@@ -333,7 +244,6 @@ mod tests {
         let mut scroll = Node::new(Kind::ListView);
         scroll.children.push(column);
         p.pages[0].root.children = vec![scroll];
-        // A component with its own Timer, Form and Swipeable Stack driven by its actions.
         let mut root = Node::new(Kind::Column);
         root.id = 8100;
         let mut go = Node::new(Kind::Button);

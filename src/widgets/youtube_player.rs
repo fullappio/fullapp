@@ -1,19 +1,9 @@
-//! YoutubePlayer in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): a YouTube video in FullYoutubePlayer (a
-//! helper class of widgets.dart over youtube_player_iframe). The helper class, its import and the package
-//! come from the registry entry (`packages`) and crate::widgets::support (`helpers`), written only when the project has one. Its rows are spec rows
-//! (`ROWS`); Width and Height are the widget's own stored `width` / `height` (the size pair), common stored fields.
-//!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): the stored `label` and `radius` of a new player have no row and are never
-//! exported. Pause on Forward Navigation (and its ⚙) is FullYoutubePlayer's pauseOnNavigate (it was shown and saved only);
-//! Show Full Screen Control has its ⚙ in the panel (the export read a variable nothing showed).
-
-use super::panel::{spec_rows, Editor, PanelCtx, Row};
-use super::video_player::{pause_on_navigation, PAUSE_ON_NAVIGATION};
-use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
 use crate::model::{Kind, Node};
-use crate::widget_specs::{r, F, R};
+use crate::widget_specs::{F, R, r};
+use super::video_player::{PAUSE_ON_NAVIGATION, pause_on_navigation};
+use super::{PropSpec, PropType, SpecValue, WidgetSpec, spec_prop};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::YoutubePlayer,
@@ -30,9 +20,6 @@ pub static SPEC: WidgetSpec = WidgetSpec {
         videos. Width and Height are the widget's stored width / height.",
     props: &PROPS,
     rules: super::no_rules,
-    panel: &PANEL,
-    sections: &[],
-    build: Some(build),
     icon: super::WidgetIcon::new("font-awesome-brands", '\u{f167}'),
     value: None,
     triggers: super::TAPS,
@@ -46,12 +33,10 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 fn new_props(p: &mut crate::model::WidgetProps) {
     #[allow(unused_imports)]
     use crate::model::*;
-    // right/strips/youtubeplayer: Width and Height left unset (the player takes the parent's width at 16:9).
     *p.radius_mut() = 8.0;
     *p.label_mut() = "https://www.youtube.com/watch?v=example".into();
 }
 
-/// The YouTube Player rows (right/strips/youtubeplayer), drawn by right::spec_ui.
 pub(crate) static ROWS: &[R] = &[
     r("", "", F::Size),
     r("URL", "url", F::Path("https://www.youtube.com/watch?v=GpXjU-ieAKU")),
@@ -72,18 +57,6 @@ static PROPS: [PropSpec; 6] = [
     spec_prop!("strictRelatedVideos", "Strict related videos", PropType::Bool, SpecValue::Bool, "strict", Some("strict"), "related videos from the same channel only; null: on").with_ff("youtubePlayer.strictRelatedVideosValue"),
 ];
 
-/// The YouTube Player's panel: its rows, then the 2 px the original leaves under the last switch.
-fn youtube_panel(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
-    super::ff_rows::draw(ui, ctx);
-    // The original leaves 2 px more under the panel's last switch than a section's rule does (32-videoplayer/04,
-    // 33-youtubeplayer/03, 37-webview/03: at the foot, after the last row).
-    ui.add_space(2.0);
-}
-
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(youtube_panel))];
-
-/// `FullYoutubePlayer(url: …, width: …, height: …, mute: …, showControls: …, showFullScreen: …, strictRelatedVideos: …)`
-/// on one line.
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let k = n.kind;
@@ -101,31 +74,8 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg_if(pause_on_navigation(g, p, k).is_some(), "pauseOnNavigate", || pause_on_navigation(g, p, k).unwrap_or_default())
 }
 
-/// youtube_player_iframe 5.2.1's `YoutubePlayer` (youtube_player.dart:98-123): `OrientationBuilder › AspectRatio`, the
-/// ratio 16 / 9 in portrait room, the screen's in landscape room (wider than tall: orientation_builder.dart:44).
-struct YoutubeBox {
-    screen: f64,
-}
-
-impl crate::layout::prim::CustomBox for YoutubeBox {
-    fn name(&self) -> &'static str {
-        "RenderAspectRatio"
-    }
-    fn dry_layout(&self, c: crate::layout::Constraints) -> crate::layout::Size {
-        let ratio = if c.max_w > c.max_h { self.screen } else { 16.0 / 9.0 };
-        crate::layout::prim::basic::apply_aspect_ratio(ratio, c)
-    }
-}
-
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FullYoutubePlayer` = `SizedBox(width:,
-/// height:) › YoutubePlayer(aspectRatio: 16 / 9)`, the player painted (`platform_paint`: YouTube's page needs a browser).
-pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    use crate::layout::{compose, prim::Prim, reserved};
-    let (w, h) = reserved::dims(cx, &n.props);
-    let screen = cx.media.size.w / cx.media.size.h.max(1.0);
-    let player = compose::single(&mut cx.tree, Prim::Custom(std::rc::Rc::new(YoutubeBox { screen })), None, "AspectRatio");
-    let player = reserved::painted(cx, n, player, 0);
-    compose::sized_box(&mut cx.tree, w, h, Some(player))
+pub(crate) struct YoutubeBox {
+    pub(crate) screen: f64,
 }
 
 #[cfg(test)]
@@ -141,7 +91,6 @@ mod tests {
         assert_eq!((&props["url"]["type"], &props["mute"]["bindable"]), (&json!("string"), &json!("mute")));
     }
 
-    /// The agent's address and switches reach FullYoutubePlayer; null gives the rows' defaults back.
     #[test]
     fn set_props_takes_flutter_names() {
         let mut p = Project::blank("Youtube");
@@ -164,14 +113,11 @@ mod tests {
         assert!(e.contains("\"mute\" can't be"), "{e}");
     }
 
-    /// Auto Play (VideoPlayer) carries its ⚙ in the panel, as the export reads one; Show Full Screen Control has none in
-    /// FlutterFlow 7.2.44's panel (33-youtubeplayer/03-panneau-bas).
     #[test]
     fn the_switches_the_export_binds_have_their_variable_button() {
         assert!(!crate::widget_specs::variable_switch(Kind::YoutubePlayer, "Show Full Screen Control"));
         assert!(crate::widget_specs::variable_switch(Kind::VideoPlayer, "Pause on Forward Navigation"));
         assert!(crate::widget_specs::variable_switch(Kind::VideoPlayer, "Auto Play"));
-        // A Barcode's Show Text has none in 7.2.44's panel, 2D or 1D (57-barcode/07, 09).
         assert!(!crate::widget_specs::variable_switch(Kind::Barcode, "Show Text"));
     }
 }

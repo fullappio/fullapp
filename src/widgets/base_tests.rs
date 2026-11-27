@@ -104,9 +104,9 @@ fn a_text_look_reads_back_through_the_rows() {
     look.size = 18.0;
     look.italic = true;
     look.letter_spacing = 0.5;
-    let p = super::text_rows::look_props(&look);
+    let p = super::ui::text_rows::look_props(&look);
     let mut back = look.clone();
-    super::text_rows::set_look(&mut back, &p);
+    super::ui::text_rows::set_look(&mut back, &p);
     assert_eq!(back, look);
 }
 

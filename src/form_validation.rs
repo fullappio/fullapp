@@ -257,13 +257,13 @@ fn fields(children: &[Node], rules: &[FieldValidation]) -> Vec<(u64, String, Kin
 /// Form Validation › each field of the form (under Automatically Validate): its name, Required and its error message;
 /// a TextField's Minimum / Maximum Characters with their messages, Validation Type (Email, Username, Website, Custom
 /// Regex), the regular expression and the invalid text's message; a DropDown's message.
-pub fn panel(ui: &mut egui::Ui, s: &mut crate::widgets::strip::Strip, p: &mut WidgetProps, children: &[Node]) {
+pub fn panel(ui: &mut egui::Ui, s: &mut crate::widgets::ui::strip::Strip, p: &mut WidgetProps, children: &[Node]) {
     use crate::column_props::{label_at, switch};
-    use crate::widgets::strip::{HALF, MUTED};
+    use crate::widgets::ui::strip::{HALF, MUTED};
     let mut all = rules(p);
     let before = all.clone();
     let node = s.node;
-    let text_row = |ui: &mut egui::Ui, s: &mut crate::widgets::strip::Strip, x: f32, w: f32, label: &str, salt: (u64, &str), value: &mut String, hint: &str| {
+    let text_row = |ui: &mut egui::Ui, s: &mut crate::widgets::ui::strip::Strip, x: f32, w: f32, label: &str, salt: (u64, &str), value: &mut String, hint: &str| {
         label_at(ui, x, s.ink, label, MUTED);
         let r = egui::Rect::from_min_size(egui::pos2(x, s.ink + 20.0), egui::vec2(w, 32.0));
         crate::form_kit::text_field(ui, r, egui::Id::new(("form-rule-text", node, salt)), value, hint);
@@ -292,7 +292,7 @@ pub fn panel(ui: &mut egui::Ui, s: &mut crate::widgets::strip::Strip, p: &mut Wi
                 label_at(ui, s.x + dx, s.ink, label, MUTED);
                 let rect = egui::Rect::from_min_size(egui::pos2(s.x + dx, s.ink + 20.0), egui::vec2(HALF, 32.0));
                 let mut v = value.map(|n| n as f32);
-                if crate::widgets::strip::optional_field(ui, rect, egui::Id::new(("form-rule-len", node, id, salt)), "Unset", &mut v) {
+                if crate::widgets::ui::strip::optional_field(ui, rect, egui::Id::new(("form-rule-len", node, id, salt)), "Unset", &mut v) {
                     *value = v.filter(|n| *n > 0.0).map(|n| n.round() as u32);
                 }
             }
@@ -311,7 +311,7 @@ pub fn panel(ui: &mut egui::Ui, s: &mut crate::widgets::strip::Strip, p: &mut Wi
             label_at(ui, s.x, s.ink, "Validation Type", MUTED);
             let names: Vec<&str> = RULES.iter().map(|(_, l)| *l).collect();
             let shown = RULES.iter().position(|(v, _)| *v == r.rule).unwrap_or(0);
-            if let Some(i) = crate::widgets::strip::list(ui, egui::Id::new(("form-rule-type", node, id)), egui::Rect::from_min_size(egui::pos2(s.x, s.ink + 19.0), egui::vec2(s.w, 32.0)), &names, shown) {
+            if let Some(i) = crate::widgets::ui::strip::list(ui, egui::Id::new(("form-rule-type", node, id)), egui::Rect::from_min_size(egui::pos2(s.x, s.ink + 19.0), egui::vec2(s.w, 32.0)), &names, shown) {
                 r.rule = RULES[i].0.into();
             }
             s.ink += 30.0;

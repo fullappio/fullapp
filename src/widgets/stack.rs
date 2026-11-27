@@ -1,12 +1,8 @@
-//! Stack in the widget registry (PLAN_MIGRATION.md, phase 4, family 1): children laid over each other, its code
-//! holding theirs (crate::dart::Child::Lines).
-
-use super::panel::{Editor, Row};
-use super::{from, PropSpec, PropType, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
 use crate::model::{Align9, Kind, Node};
 use serde_json::json;
+use super::{PropSpec, PropType, WidgetSpec, from};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Stack,
@@ -22,9 +18,6 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     description: "Children laid over each other, the first at the back. Its size is the common width / height.",
     props: &PROPS,
     rules: super::rules::multi_child,
-    panel: &PANEL,
-    sections: &[],
-    build: Some(build),
     icon: super::WidgetIcon::new("material", '\u{f157}'),
     value: None,
     triggers: super::TAPS,
@@ -41,12 +34,10 @@ fn new_props(p: &mut crate::model::WidgetProps) {
     *p.align_mut() = Align9::TOP_LEFT;
 }
 
-/// AlignmentDirectional's constants (a PageView's indicatorAlignment too), row by row (y = -1, 0, 1), each from start to end (x = -1, 0, 1).
 pub(super) const ALIGNMENTS: &[&str] = &["topStart", "topCenter", "topEnd", "centerStart", "center", "centerEnd", "bottomStart", "bottomCenter", "bottomEnd"];
 
 static PROPS: [PropSpec; 1] = [ALIGNMENT];
 
-/// The children's alignment on `align` (Container's child shares it: crate::widgets::container).
 pub(super) const ALIGNMENT: PropSpec =
     PropSpec { name: "alignment", label: "Default Child Alignment", ty: PropType::Choice(ALIGNMENTS), optional: false,
         help: "where the children sit; {\"x\": …, \"y\": …} for another AlignmentDirectional", binding: None, fields: &["align"],
@@ -65,34 +56,8 @@ pub(super) const ALIGNMENT: PropSpec =
             Ok(())
         }, ff: None, dart: None };
 
-/// The Stack Properties section (05-stack): Width | Height ⚙, Default Child Alignment; drawn at the original's pixels
-/// by crate::layout_props::stack.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(crate::layout_props::stack))];
-
-/// `Stack(alignment: …, children: …)`. `ind` is where the call is written (crate::codegen::Gen::children_block).
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5): [Container(width, height) = ConstrainedBox] ›
-/// Stack(alignment, fit: loose, clip: hardEdge).
-pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    use crate::layout::compose::{self, ContainerSpec};
-    use crate::layout::geom::Alignment;
-    use crate::layout::prim::StackSpec;
-    let p = &n.props;
-    let children = cx.children(n);
-    let spec = StackSpec { alignment: Alignment::new(p.align().x as f64, p.align().y as f64), ..StackSpec::default() };
-    let stack = compose::stack(&mut cx.tree, spec, &children);
-    let width = (!p.bindings.contains_key("width")).then(|| cx.dimension(p, "width", p.width_mode, p.width)).flatten();
-    let height = (!p.bindings.contains_key("height")).then(|| cx.dimension(p, "height", p.height_mode, p.height)).flatten();
-    if width.is_none() && height.is_none() {
-        return stack;
-    }
-    compose::container(&mut cx.tree, ContainerSpec { width, height, child: Some(stack), ..ContainerSpec::default() })
-}
-
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
-    // Width and Height of Stack Properties (right/strips/stack): the Stack in a Container of that size, as the
-    // original sizes its own Stacks (PageView, round19/code/PageView.dart). A size set from a variable is already
-    // a SizedBox around the widget (Gen::node_inner). These used to be left out of the export.
     let width = (!p.bindings.contains_key("width")).then(|| g.dimension(p, "width", p.width_mode, p.width)).flatten();
     let height = (!p.bindings.contains_key("height")).then(|| g.dimension(p, "height", p.height_mode, p.height)).flatten();
     if width.is_none() && height.is_none() {
@@ -114,7 +79,6 @@ pub const ADVANCED: &[super::AdvancedField] = &[
 mod tests {
     use crate::model::{Align9, Kind, Node, Project};
 
-    /// A Stack's Width and Height used to be left out of the export.
     #[test]
     fn a_sized_stack_exports_its_size() {
         let mut stack = Node::new(Kind::Stack);
@@ -126,7 +90,6 @@ mod tests {
         let code = crate::codegen::widget_code(&Project::blank("Stack"), &stack);
         assert!(code.starts_with("Container(\n  width: 120.0,\n  height: 80.0,\n  child:\n    Stack(\n"), "{code}");
         assert!(code.contains("Text('Hello World',"), "{code}");
-        // Unsized (Auto), the Stack is written alone, as before.
         stack.props.width_mode = crate::model::SizeMode::Auto;
         stack.props.height_mode = crate::model::SizeMode::Auto;
         assert!(crate::codegen::widget_code(&Project::blank("Stack"), &stack).starts_with("Stack(\n"));
@@ -152,7 +115,6 @@ mod tests {
         assert_eq!(p.pages[0].root.find(id).unwrap().props.align(), Align9 { x: 0, y: 1 });
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("Stack(\n") && code.contains("  alignment: AlignmentDirectional(0.0, 1.0),\n"), "{code}");
-        // Every grid point reads back as it was written; a point off the grid is written as it is stored.
         let stored = |p: &Project| p.pages[0].root.find(id).unwrap().props.align();
         for name in super::ALIGNMENTS {
             crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "alignment": name }) }).unwrap();

@@ -249,7 +249,7 @@ mod editor_interaction_tests {
         assert_eq!(val(&app, ids[2]).multi, vec![2]);
         // The third star, in its cell.
         frame(&ctx, &mut app, size, vec![]);
-        let stars = crate::widgets::rating_bar::cells(&rating_node, parts_of(&ctx, ids[3])[0]);
+        let stars = crate::widgets::ui::rating_bar::cells(&rating_node, parts_of(&ctx, ids[3])[0]);
         crate::audit::ui_test::click_at(&ctx, &mut app, size, stars[2].center());
         assert_eq!(val(&app, ids[3]).num, Some(3.0));
         // The counter's increment button.
@@ -1971,7 +1971,7 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
             Kind::Slider => {
                 if resp.dragged() || resp.clicked() {
                     // Along the track `slider::paint` draws in the slider's box.
-                    let (l, right) = crate::widgets::slider::track(pl.parts.first().copied().unwrap_or(pl.rect), s);
+                    let (l, right) = crate::widgets::ui::slider::track(pl.parts.first().copied().unwrap_or(pl.rect), s);
                     let t = ((pointer.map_or(l, |q| q.x) - l) / (right - l).max(1.0)).clamp(0.0, 1.0);
                     v.num = Some(p.min() + (p.max() - p.min()) * t);
                     changed = true;
@@ -2007,7 +2007,7 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
             Kind::RatingBar => {
                 if resp.clicked() {
                     // The item under the pointer (its icon and padding), along the bar's direction.
-                    let cells = crate::widgets::rating_bar::cells(node, pl.parts.first().copied().unwrap_or(pl.rect));
+                    let cells = crate::widgets::ui::rating_bar::cells(node, pl.parts.first().copied().unwrap_or(pl.rect));
                     if let Some(i) = pointer.and_then(|q| cells.iter().position(|r| r.contains(q))) {
                         v.num = Some(((i + 1) as f32).clamp(0.0, p.max()));
                         changed = true;
@@ -2070,7 +2070,7 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
             }
             // Allowed Swipe Direction, Swipe Threshold (the share of the card's width a drag must pass, as exported:
             // `drag.distance > w * threshold`) and Loop: without it the stack ends once every card has gone. The
-            // drag moves and turns the top card (`widgets::swipeable_stack::build`).
+            // drag moves and turns the top card (`widgets::ui::swipeable_stack::build`).
             Kind::SwipeableStack => {
                 use crate::widget_specs as ws;
                 let n = node.children.len().max(1);

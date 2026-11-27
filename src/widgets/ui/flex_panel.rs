@@ -1,27 +1,17 @@
-//! Flex Properties as FlutterFlow Studio 7.2.44 draws them (widgets/flutterflow/22-flex): « Is Horizontal ⚙ …… switch »,
-//! then Column Properties' rows at its pixels (crate::column_props) without Primary nor Use Intrinsic Width: Main Axis
-//! Size ⚙, Main Axis Alignment ⚙ and Cross Axis Alignment ⚙ as bars of icons along the axis, Scrollable (Scroll
-//! Physics while on), Items Spacing ⚙, Apply to Start & End, Start | End Spacing ⚙ while it is off.
-
-use super::panel::PanelCtx;
-use super::strip::{icon_bar, Strip, HALF};
 use crate::column_props::{CROSS_AXIS_TIPS, MAIN_AXIS_SIZE_TIPS, MAIN_AXIS_TIPS, PHYSICS, PHYSICS_TIP, SCROLL_TIPS};
 use crate::model::{CrossAxis, Kind, MainAxis, VarType};
-use egui::{pos2, vec2, Id, Rect, Ui};
+use egui::{Id, Rect, Ui, pos2, vec2};
+use super::panel::PanelCtx;
+use super::strip::{HALF, Strip, icon_bar};
 
-/// The bars' values in their order.
 const MAIN_VALUES: [MainAxis; 6] = [MainAxis::Start, MainAxis::Center, MainAxis::End, MainAxis::SpaceEvenly, MainAxis::SpaceAround, MainAxis::SpaceBetween];
 const CROSS_VALUES: [CrossAxis; 4] = [CrossAxis::Start, CrossAxis::Center, CrossAxis::End, CrossAxis::Stretch];
-/// Lucide align-horizontal-justify-* (the main axis of a horizontal Flex; turned a quarter for a vertical one, as
-/// Column's), the cross glyphs of a vertical one and of a horizontal one, Main Axis Size and Scrollable's.
 const MAIN_GLYPHS: [char; 6] = ['\u{e274}', '\u{e272}', '\u{e273}', '\u{e03c}', '\u{e275}', '\u{e276}'];
 const CROSS_VERTICAL: [char; 4] = ['\u{e274}', '\u{e272}', '\u{e273}', '\u{e27d}'];
 const CROSS_HORIZONTAL: [char; 4] = ['\u{e279}', '\u{e277}', '\u{e278}', '\u{e27c}'];
 const SIZE_GLYPHS: [char; 2] = ['\u{e43b}', '\u{e1c6}'];
 const SCROLL_VERTICAL: [char; 2] = ['\u{e175}', '\u{e1c7}'];
 const SCROLL_HORIZONTAL: [char; 2] = ['\u{e175}', '\u{e1c6}'];
-
-/// The rows, their labels' inks 37 (Is Horizontal under the head), 41, 71, 71, 71, 75, 70 and 41 apart.
 pub fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, 13.0);
     let base = Id::new(("flex-props", s.node));
@@ -29,7 +19,6 @@ pub fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     if s.switch(ui, "Is Horizontal", Some(("flex_horizontal", VarType::Boolean)), "Indicates whether the flex widget is horizontal (true) or vertical (false).", &mut horizontal) {
         *ctx.props.flex_horizontal_mut() = horizontal;
     }
-    // A bar under its label, or its variable's chip.
     let bar = |s: &Strip| Rect::from_min_size(pos2(s.x, s.ink + 19.0), vec2(s.w, 32.0));
     s.ink += 41.0;
     s.label(ui, s.x, "Main Axis Size", Some(("main_axis_size", VarType::String)), "");
@@ -55,7 +44,6 @@ pub fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
         if let Some(i) = icon_bar(ui, base.with("cross"), bar(&s), &glyphs, &tips, at, false) { *ctx.props.cross_axis_mut() = CROSS_VALUES[i]; }
     }
     s.ink += 71.0;
-    // Scrollable: refused over an Expanded / Flexible child or a Spacer (the layout would crash).
     s.label(ui, s.x, "Scrollable", None, "");
     let scroll_bar = Rect::from_min_size(pos2(s.x, s.ink + 23.0), vec2(s.w, 32.0));
     let crashes_when_scrolled = ctx.children.iter().any(|c| c.props.flex > 0 || c.kind == Kind::Spacer);

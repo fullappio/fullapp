@@ -12,7 +12,7 @@ use crate::bindings::{Bindings, Choice};
 use crate::column_props::{bound_chip, icon_bar, label_at, label_line, search_dropdown, switch, tip};
 use crate::model::{ColorRef, Theme, VarType, WidgetProps};
 use crate::setup_kit::{bold, icon, lucide, regular};
-use crate::widgets::panel::PanelCtx;
+use crate::widgets::ui::panel::PanelCtx;
 pub use crate::widget_specs::{gradient_colors, gradient_stops, set_gradient_colors, set_spec_align, set_spec_color, set_spec_f32, spec_align, spec_color, spec_f32};
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 

@@ -1,13 +1,9 @@
-//! VerticalDivider in the widget registry (PLAN_MIGRATION.md, phase 4, family 1); its props and panel rows are
-//! mostly Divider's (crate::widgets::divider).
-
-use super::divider::{styled, COLOR, END_INDENT, INDENT, LINE_STYLE_PROP, THICKNESS, WIDTH};
-use super::panel::{Editor, Row};
-use super::{from, PropSpec, PropType, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
 use crate::model::{Kind, Node};
 use serde_json::json;
+use super::divider::{COLOR, END_INDENT, INDENT, LINE_STYLE_PROP, THICKNESS, WIDTH, styled};
+use super::{PropSpec, PropType, WidgetSpec, from};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::VerticalDivider,
@@ -23,9 +19,6 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     description: "A vertical line in a SizedBox of the given height. lineWidth (Flutter's width) is the space it takes across (the line sits in the middle).",
     props: &PROPS,
     rules: super::no_rules,
-    panel: &PANEL,
-    sections: &[],
-    build: Some(build),
     icon: super::WidgetIcon::new("flutterflow-icons", '\u{e9a9}'),
     value: None,
     triggers: &[],
@@ -39,7 +32,6 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 fn new_props(p: &mut crate::model::WidgetProps) {
     #[allow(unused_imports)]
     use crate::model::*;
-    // right/verticaldivider: thickness 2, height 100.
     p.width = 2.0;
     *p.border_width_mut() = 2.0;
     *p.color_mut() = ColorRef::theme("Alternate");
@@ -58,29 +50,10 @@ static PROPS: [PropSpec; 7] = [
     END_INDENT.with_ff("verticalDivider.endIndentValue").with_dart("endIndent"),
 ];
 
-/// The VerticalDivider Properties section (11-verticaldivider): as Divider's, with Width ⚙ | Height ⚙; drawn at the
-/// original's pixels by crate::layout_props::divider.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(crate::layout_props::divider))];
-
-/// `code()` lowered, with Material's `VerticalDivider.build` (material/divider.dart): SizedBox(height) ›
-/// SizedBox(width: lineWidth ?? 16) › Center › Container(width: thickness, margin: indent / endIndent, left border).
-pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    use crate::layout::compose;
-    let p = &n.props;
-    let f = p.form();
-    let line = super::divider::line_box(cx, n, false);
-    let centered = compose::center(&mut cx.tree, Some(line));
-    let divider = compose::sized_box(&mut cx.tree, Some(f.line_width.unwrap_or(16.0) as f64), None, Some(centered));
-    cx.tree.node_mut(divider).origin.flutter = "VerticalDivider";
-    compose::sized_box(&mut cx.tree, None, Some(p.height as f64), Some(divider))
-}
-
-/// `SizedBox(height: …, child: VerticalDivider(width: …, thickness: …, color: …))`.
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = p.form();
     let divider = styled(p, "VerticalDivider", "StyledVerticalDivider", |mut divider| {
-        // Each from its variable (⚙) when it has one.
         for (arg, key, value) in [("width", "line_width", f.line_width), ("indent", "indent", f.indent), ("endIndent", "end_indent", f.end_indent)] {
             match crate::bindings::dart_value(g.project, p, key) {
                 Some(v) => divider = divider.arg(arg, format!("({v}).toDouble()")),

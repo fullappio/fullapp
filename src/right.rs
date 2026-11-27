@@ -1242,7 +1242,7 @@ pub(crate) fn spec_cell(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, them
             if v != before { p.spec.insert(key.into(), v.map(|v| v.to_string()).unwrap_or_default()); }
         }
         // A chart series' Data Source (crate::widgets::chart).
-        F::Text(_) if chart_source => crate::widgets::chart::data_source(ui, p, bindings, choices, row, salt),
+        F::Text(_) if chart_source => crate::widgets::ui::chart::data_source(ui, p, bindings, choices, row, salt),
         F::Text(_) => {
             label(ui, bindings);
             let mut s = ws::text(p, k, key);
@@ -1875,13 +1875,13 @@ pub(crate) fn optional_number(ui: &mut Ui, value: &mut Option<f32>, default: f32
 
 fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     match app.selected_node().map(|n| n.kind) {
-        Some(Kind::ChildSlot) => return crate::widgets::child_slot::panel(app, ui),
-        Some(Kind::SlidableActionWidget) => return crate::widgets::slidable_list_tile::action_panel(app, ui),
-        Some(Kind::RichTextSpan) => return crate::widgets::rich_text::span_panel(app, ui),
-        Some(Kind::Tab) => return crate::widgets::tab_bar::tab_panel(app, ui),
-        Some(Kind::DataTableHeader) => return crate::widgets::data_table::header_panel(app, ui),
-        Some(Kind::RichText) => crate::widgets::rich_text::spans_editor(app, ui),
-        Some(Kind::TabBar) => crate::widgets::tab_bar::active_tab(app, ui),
+        Some(Kind::ChildSlot) => return crate::widgets::ui::child_slot::panel(app, ui),
+        Some(Kind::SlidableActionWidget) => return crate::widgets::ui::slidable_list_tile::action_panel(app, ui),
+        Some(Kind::RichTextSpan) => return crate::widgets::ui::rich_text::span_panel(app, ui),
+        Some(Kind::Tab) => return crate::widgets::ui::tab_bar::tab_panel(app, ui),
+        Some(Kind::DataTableHeader) => return crate::widgets::ui::data_table::header_panel(app, ui),
+        Some(Kind::RichText) => crate::widgets::ui::rich_text::spans_editor(app, ui),
+        Some(Kind::TabBar) => crate::widgets::ui::tab_bar::active_tab(app, ui),
         _ => {}
     }
     let theme = app.project.theme.clone();
@@ -1953,7 +1953,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
 
     // "Active Page [Page 1]" above Visibility (crate::widgets::page_view, shared with SwipeableStack).
     if matches!(k, Kind::Carousel | Kind::PageView | Kind::SwipeableStack) && matches_query(&q, "Active Page") {
-        crate::widgets::page_view::active_page(ui, n);
+        crate::widgets::ui::page_view::active_page(ui, n);
     }
     let p = &mut n.props;
     section(ui, &q, "Visibility", "opacity animated hidden conditional responsive mobile tablet desktop", |ui| {
@@ -2082,31 +2082,31 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     // List tiles: "Slidable Properties" follows Value Key (right/strips/listtile).
     if matches!(k, Kind::ListTile | Kind::SlidableListTile) {
         p.bindings = bindings.clone();
-        crate::widgets::slidable_list_tile::slidable_properties(ui, &q, n);
+        crate::widgets::ui::slidable_list_tile::slidable_properties(ui, &q, n);
         bindings = n.props.bindings.clone();
     }
     let p = &mut n.props;
     let k = n.kind;
 
-    // ListView: its Empty List Widget section first (crate::widgets::list_view::EMPTY), once its children are generated
+    // ListView: its Empty List Widget section first (crate::widgets::ui::list_view::EMPTY), once its children are generated
     // (a new list has none: widgets/flutterflow/07-listview).
     if k == Kind::ListView && n.inspector.dynamic.is_some() {
-        let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
+        let mut ctx = crate::widgets::ui::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
             custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
             media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
             components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false, vars: &vars,
             custom_code: &sources, component_definitions: &component_definitions, component_arguments: &mut n.inspector.component_arguments, open_custom: None, open_flow: None, flows: &n.flows };
-        crate::widgets::panel::draw_sections(ui, &q, &crate::widgets::list_view::EMPTY, &mut ctx);
+        crate::widgets::ui::panel::draw_sections(ui, &q, &crate::widgets::ui::list_view::EMPTY, &mut ctx);
     }
 
-    // TextField: Width and Min / Max Lines in an untitled group first (tf-0.png; crate::widgets::text_field::LEAD).
+    // TextField: Width and Min / Max Lines in an untitled group first (tf-0.png; crate::widgets::ui::text_field::LEAD).
     if k == Kind::TextField {
-        let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
+        let mut ctx = crate::widgets::ui::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
             custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
             media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
             components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false, vars: &vars,
             custom_code: &sources, component_definitions: &component_definitions, component_arguments: &mut n.inspector.component_arguments, open_custom: None, open_flow: None, flows: &n.flows };
-        crate::widgets::panel::draw_sections(ui, &q, &crate::widgets::text_field::LEAD, &mut ctx);
+        crate::widgets::ui::panel::draw_sections(ui, &q, &crate::widgets::ui::text_field::LEAD, &mut ctx);
     }
     // RichText, Markdown and Chart rows follow Value Key without a title (right/strips).
     // The audio player's sections start right after Value Key (right/live/audioplayer-0: "Audio Options").
@@ -2127,13 +2127,13 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         | Kind::GoogleMap | Kind::StaticMap | Kind::PlacePicker | Kind::LanguageSelector | Kind::Calendar | Kind::Chart
         | Kind::MuxBroadcast | Kind::AdBanner | Kind::ChatPage | Kind::GenUIChat | Kind::ChatPreview | Kind::ShaderWrapper | Kind::ShaderFill
         | Kind::CustomWidget | Kind::ComponentRef | Kind::PlaceholderWidget => {
-            if let Some(spec) = crate::widgets::spec(k) {
-                let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
+            if let Some(spec) = crate::widgets::spec(k).map(|s| crate::widgets::ui::ui(s.kind)) {
+                let mut ctx = crate::widgets::ui::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
                     custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
                     media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
             components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false, vars: &vars,
             custom_code: &sources, component_definitions: &component_definitions, component_arguments: &mut n.inspector.component_arguments, open_custom: None, open_flow: None, flows: &n.flows };
-                crate::widgets::panel::draw(ui, spec.panel, &mut ctx);
+                crate::widgets::ui::panel::draw(ui, spec.panel, &mut ctx);
                 layout_undone |= ctx.undone;
                 match ctx.imported {
                     Some(Ok(source)) => imported_image = Some(source),
@@ -2150,13 +2150,13 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
 
     // The sections the registry's widgets have after their own (crate::widgets::<kind>::SPEC.sections).
     let mut table_columns = None;
-    if let Some(spec) = crate::widgets::spec(k).filter(|s| !s.sections.is_empty()) {
-        let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
+    if let Some(spec) = Some(crate::widgets::ui::ui(k)).filter(|s| !s.sections.is_empty()) {
+        let mut ctx = crate::widgets::ui::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
             custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
             media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
             components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false, vars: &vars,
             custom_code: &sources, component_definitions: &component_definitions, component_arguments: &mut n.inspector.component_arguments, open_custom: None, open_flow: None, flows: &n.flows };
-        crate::widgets::panel::draw_sections(ui, &q, spec.sections, &mut ctx);
+        crate::widgets::ui::panel::draw_sections(ui, &q, spec.sections, &mut ctx);
         layout_undone |= ctx.undone;
         table_columns = ctx.columns;
     }

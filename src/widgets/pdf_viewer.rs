@@ -1,21 +1,9 @@
-//! PdfViewer in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): a PDF from the network or the app's assets
-//! in FullPdfViewer (a helper class of widgets.dart over pdfx and internet_file), a network file fetched
-//! through a CORS proxy on the web: the custom one, else FlutterFlow's proxy of the app user's region, chosen by the app
-//! (it was chosen from the exporting computer's time zone, so two computers exported two codes). The
-//! helper class, its imports and the packages come from the registry entry (`packages`) and crate::widgets::support (`helpers`), written only when the
-//! project has one. Its rows are spec rows (`ROWS`); Width and Height are the widget's own stored `width` / `height`
-//! (the size pair), common stored fields.
-//!
-//! Kept as it was (PLAN_MIGRATION.md, bugs): the stored `label` of a new viewer has no row and is never exported. Use
-//! Proxy and the Proxy URL's ⚙ are exported (useProxy, proxyUrl; they were shown and saved only).
-
-use super::panel::{Editor, Row};
-use super::video_player::IS_ASSET;
-use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
-use crate::codegen::{dart_str, Gen};
+use crate::codegen::{Gen, dart_str};
 use crate::dart::Call;
 use crate::model::{Kind, Node};
-use crate::widget_specs::{head, r, F, R};
+use crate::widget_specs::{F, R, head, r};
+use super::video_player::IS_ASSET;
+use super::{PropSpec, PropType, SpecValue, WidgetSpec, spec_prop};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::PdfViewer,
@@ -32,9 +20,6 @@ pub static SPEC: WidgetSpec = WidgetSpec {
         a CORS proxy (the custom one, else FlutterFlow's). Width and Height are the widget's stored width / height.",
     props: &PROPS,
     rules: super::no_rules,
-    panel: &PANEL,
-    sections: &SECTIONS,
-    build: Some(build),
     icon: super::WidgetIcon::new("material", '\u{e4c0}'),
     value: None,
     triggers: super::TAPS,
@@ -48,14 +33,11 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 fn new_props(p: &mut crate::model::WidgetProps) {
     #[allow(unused_imports)]
     use crate::model::*;
-    // right/strips/pdfviewer: Width unset; Height 300.
     p.height_mode = SizeMode::Fixed;
     p.height = 300.0;
     *p.label_mut() = "https://example.com/file.pdf".into();
 }
 
-/// The PDF Viewer rows (49-pdfviewer), drawn by crate::widgets::ff_rows; Proxy Settings in their own section, Use Custom
-/// Proxy URL greyed while Use Proxy is off, Proxy Prefix URL under it once on.
 pub(crate) static ROWS: &[R] = &[
     r("PDF Source", "source", F::Choice(super::animation::SOURCE3, "Network")),
     r("Network Path", "path", F::Path("http://www.pdf995.com/samples/pdf.pdf")),
@@ -78,16 +60,6 @@ static PROPS: [PropSpec; 6] = [
         "the custom proxy, a prefix of the file's encoded address (trimmed; empty: FlutterFlow's); null: none"),
 ];
 
-/// The PDF Viewer section: its rows.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
-static PROXY: [Row; 1] = [Row::Editor(Editor::Custom(proxy_panel))];
-static SECTIONS: [super::panel::Section; 1] = [super::panel::Section::Titled("Proxy Settings", "proxy custom url prefix", &PROXY)];
-
-fn panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) { super::ff_rows::group(ui, ctx, 0); }
-fn proxy_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) { super::ff_rows::group(ui, ctx, 1); }
-
-/// `FullPdfViewer(path: …, isAsset: …, width: …, height: …, horizontal: …)` on one line, then `useProxy: false` without a
-/// proxy, or the custom `proxyUrl` (written or from its ⚙); FlutterFlow's regional proxy is the app's choice.
 pub fn code(g: &Gen, n: &Node) -> Call {
     use crate::widget_specs as ws;
     let p = &n.props;
@@ -110,15 +82,6 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg_if(proxy.is_some(), "proxyUrl", || proxy.clone().unwrap_or_default())
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FullPdfViewer` = `SizedBox(width:,
-/// height:)` around pdfx 2.9.2's `PdfViewPinch`, which once loaded takes the room it is given (an `InteractiveViewer`,
-/// pdf_view_pinch.dart:507-589). The document is reserved.
-pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    use crate::layout::{prim::LeafRule, reserved};
-    let (w, h) = reserved::dims(cx, &n.props);
-    reserved::painted_sized(cx, n, w, h, LeafRule::Biggest)
-}
-
 #[cfg(test)]
 mod tests {
     use crate::model::{Kind, Node, Project};
@@ -132,7 +95,6 @@ mod tests {
         assert_eq!((&props["isAsset"]["label"], &props["proxyUrl"]["bindable"]), (&json!("PDF Source"), &json!("proxy_url")));
     }
 
-    /// The agent's source, path, scrolling and custom proxy reach FullPdfViewer; null gives the rows' defaults back.
     #[test]
     fn set_props_takes_flutter_names() {
         let mut p = Project::blank("Pdf");
@@ -155,8 +117,6 @@ mod tests {
         assert!(e.contains("\"horizontal\" can't be 1"), "{e}");
     }
 
-    /// Use Proxy off and the Proxy URL's ⚙ are exported; FlutterFlow's regional proxy is the app's choice, so the code
-    /// is the same on every computer.
     #[test]
     fn the_proxy_settings_are_exported_the_same_everywhere() {
         let mut p = Project::blank("Pdf");

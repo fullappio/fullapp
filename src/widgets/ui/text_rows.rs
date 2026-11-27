@@ -1,47 +1,25 @@
-//! The text style rows FlutterFlow 7.2.44 repeats in the panels of the base widgets (evidence/parite/widgets/
-//! flutterflow 24-richtext, 28-button, 30-listtile, 34-calendar, 36-audioplayer): Theme Text Style, Font Family, Font
-//! Weight [| Styling], Font Size ⚙ | Text Color ⚙, Line Height ⚙ | Letter Spacing ⚙, [Text Align [| Max Lines ⚙]],
-//! [Shadows and Add Shadow], [Text Overflow Replacement] — the Text widget's rows (crate::text_panel::properties) at
-//! the same distances: from the first field's top `t`, the rows 63, 127, 191, 258 and 321 under it.
-//!
-//! The rows edit a Text-like `WidgetProps` (its style, `button()` font group, colour, align, max lines, shadows,
-//! overflow); a widget keeping its text style elsewhere (a ListTile's title, an AudioPlayer's) edits a copy
-//! (`look_props`, `set_look`). Each block has its own `salt`: two blocks in one panel don't share their lists.
-
 use crate::bindings::{Bindings, Choice};
 use crate::model::{ColorRef, TextLook, Theme, VarType, WidgetProps};
 use crate::text_panel as tp;
-use egui::{pos2, vec2, Align2, Id, Rect, Ui};
+use egui::{Align2, Id, Rect, Ui, pos2, vec2};
 
 pub const FIELD: f32 = 32.0;
 pub const HALF: f32 = 132.0;
 pub const GAP: f32 = 12.0;
-
-/// What the block shows.
 #[derive(Clone, Copy)]
 pub struct Rows {
-    /// Styling (italic, underline, strikethrough) beside Font Weight.
     pub styling: bool,
-    /// Text Align (and Max Lines ⚙ beside it when `max_lines`).
     pub align: bool,
     pub max_lines: bool,
     pub shadows: bool,
     pub overflow: bool,
-    /// The colour shown while unset.
     pub color: &'static str,
-    /// The ⚙ keys of Font Size, Text Color, Line Height, Letter Spacing, Max Lines (None: no ⚙).
     pub keys: [Option<&'static str>; 5],
 }
-
 impl Rows {
     pub const TEXT_KEYS: [Option<&'static str>; 5] = [Some("font_size"), Some("color"), Some("line_height"), Some("letter_spacing"), Some("max_lines")];
 }
-
-/// A block's own id: the node's with the block's salt (title, subtitle…).
 pub fn block_id(node: u64, salt: u64) -> u64 { node ^ (salt.wrapping_mul(0x9E37_79B9_7F4A_7C15)) }
-
-/// The rows from the first field's top `t` (Theme Text Style's box; its label 22 over it); the bottom of the last
-/// control.
 #[allow(clippy::too_many_arguments)]
 pub fn draw(ui: &mut Ui, x: f32, w: f32, t: f32, node: u64, salt: u64, p: &mut WidgetProps, theme: &Theme, bindings: &mut Bindings, choices: &[Choice], rows: Rows) -> f32 {
     let id = block_id(node, salt);
@@ -51,7 +29,6 @@ pub fn draw(ui: &mut Ui, x: f32, w: f32, t: f32, node: u64, salt: u64, p: &mut W
     let ff = t + 63.0;
     tp::label(ui, x, ff - 22.0, "Font Family");
     super::fine::font_family(ui, Rect::from_min_size(pos2(x, ff), vec2(w, FIELD)), id, p, theme);
-    // Without Styling the rows are 63 apart (24-richtext/04, 36-audioplayer/05), with it as Text's.
     let (fw, fs, lh, ta) = if rows.styling { (t + 127.0, t + 191.0, t + 258.0, t + 321.0) } else { (t + 126.0, t + 189.0, t + 256.0, t + 320.0) };
     tp::label(ui, x, fw - 22.0, "Font Weight");
     if rows.styling {
@@ -113,7 +90,6 @@ pub fn draw(ui: &mut Ui, x: f32, w: f32, t: f32, node: u64, salt: u64, p: &mut W
         bottom = ta + FIELD;
     }
     if rows.shadows {
-        // Add Shadow 52 under the last row (44 under Text Align): Shadows' title over it (28-button/03).
         let shadows_top = bottom + if rows.align { 44.0 } else { 52.0 };
         ui.painter().text(pos2(x, shadows_top - 28.0), Align2::LEFT_TOP, "Shadows", crate::setup_kit::semibold(13.0), tp_text());
         let mut remove = None;
@@ -138,7 +114,6 @@ pub fn draw(ui: &mut Ui, x: f32, w: f32, t: f32, node: u64, salt: u64, p: &mut W
         bottom = add_top + FIELD;
     }
     if rows.overflow {
-        // The label 12 under the control above, the list 19 under the label's capitals.
         let cap = bottom + 12.0;
         tp::label(ui, x, cap - 3.0, "Text Overflow Replacement");
         let or = Rect::from_min_size(pos2(x, cap + 19.0), vec2(w, FIELD));
@@ -151,15 +126,10 @@ pub fn draw(ui: &mut Ui, x: f32, w: f32, t: f32, node: u64, salt: u64, p: &mut W
     }
     bottom
 }
-
 fn tp_text() -> egui::Color32 { crate::app_details::TEXT }
-
-/// The colour a block shows unset: a theme colour by its name, « White » the white a Button's text has.
 pub fn default_color(name: &str) -> ColorRef {
     if name == "White" { ColorRef::Custom([255, 255, 255, 255]) } else { ColorRef::theme(name) }
 }
-
-/// A TextLook as the Text-like props the rows edit.
 pub fn look_props(look: &TextLook) -> WidgetProps {
     let mut p = WidgetProps::default();
     *p.style_mut() = look.style.clone();
@@ -178,8 +148,6 @@ pub fn look_props(look: &TextLook) -> WidgetProps {
     *p.text_overflow_mut() = look.overflow;
     p
 }
-
-/// The rows' edits written back to the TextLook (only what changed, so a look nothing touched stays equal).
 pub fn set_look(look: &mut TextLook, p: &WidgetProps) {
     let b = p.button();
     let next = TextLook {

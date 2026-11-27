@@ -9,12 +9,12 @@ use super::tree::BoxId;
 use crate::model::{Kind, Node};
 
 /// A component the export writes as `<Name>Widget()` without a node of its own (a separator, a drag handle): its
-/// tree built in place as an instance's (`widgets::component_ref::build`), without a box of the instance (it can't be
+/// tree built in place as an instance's (`widgets::ui::component_ref::build`), without a box of the instance (it can't be
 /// selected; its nodes are inside a component, as an instance's are).
 pub fn component_leaf(cx: &mut BuildCx, component: u64) -> BoxId {
     let mut n = Node::new(Kind::ComponentRef);
     *n.props.component_mut() = component;
-    crate::widgets::component_ref::build(cx, &n)
+    crate::widgets::ui::component_ref::build(cx, &n)
 }
 
 /// `BoxScrollView.build` without a padding: the `MediaQuery.padding` of its axis (conception § 2.7), removed for
