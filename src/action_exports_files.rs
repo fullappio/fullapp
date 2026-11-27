@@ -52,6 +52,13 @@ fn record_type(ty: VarType) -> &'static str {
     }
 }
 
+/// Whether the project's custom code names the app's uploaded file class (`UploadedFile`; FlutterFlow's
+/// `FFUploadedFile` is declared for it by `sources::custom_imports`): action_utils.dart, exported by util, is written.
+pub fn custom_code_uploads(p: &Project) -> bool {
+    static WORD: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"\bUploadedFile\b").unwrap());
+    p.custom_code.iter().any(|f| !f.exclude && WORD.is_match(&f.source))
+}
+
 /// The files of the actions the project uses.
 pub fn export_files(p: &Project) -> Vec<CodeFile> {
     let names = &crate::codegen::Names::STANDARD;
@@ -68,7 +75,7 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
     }
     add(uses_cloud_calls(p), "lib/backend/cloud_functions/cloud_functions.dart", CLOUD_FUNCTIONS.into());
     add(uses(p, &["expand_image"]), &names.apply("lib/«support_dir»/«expanded_image_view_file»"), names.apply(EXPANDED_IMAGE));
-    add(uses(p, &["map_launcher", "download_file", "start_audio_recording", "stop_audio_recording", "algolia_search", "update_text_scaling", "refresh_database_request", "tab_bar", "google_map", "walkthrough"]), &names.apply("lib/«support_dir»/action_utils.dart"), action_utils(p));
+    add(uses(p, &["map_launcher", "download_file", "start_audio_recording", "stop_audio_recording", "algolia_search", "update_text_scaling", "refresh_database_request", "tab_bar", "google_map", "walkthrough"]) || custom_code_uploads(p), &names.apply("lib/«support_dir»/action_utils.dart"), action_utils(p));
     if uses(p, &["walkthrough"]) {
         add(true, "lib/walkthroughs/walkthroughs.dart", walkthroughs_file(p));
     }
@@ -133,7 +140,7 @@ pub fn function_dependencies(p: &Project) -> Vec<(&'static str, &'static str)> {
 fn action_utils(p: &Project) -> String {
     let names = &crate::codegen::Names::STANDARD;
     // The imports, said with tokens (crate::codegen::Names::apply).
-    let mut imports: BTreeSet<&str> = ["import 'package:flutter/foundation.dart';", "import 'package:flutter/material.dart';"].into_iter().collect();
+    let mut imports: BTreeSet<&str> = ["import 'dart:convert';", "import 'dart:typed_data';", "import 'package:flutter/foundation.dart';", "import 'package:flutter/material.dart';"].into_iter().collect();
     let mut body = names.apply(ACTION_UTILS_HEAD);
     if uses(p, &["download_file"]) {
         imports.extend(["import 'package:file_saver/file_saver.dart';", "import 'package:http/http.dart' as http;"]);
@@ -221,11 +228,44 @@ void incrementTextScaleFactorSetting(BuildContext context, double incrementValue
             MediaQuery.textScalerOf(context).scale(1.0)) +
         incrementValue;
 
-/// A file the app holds in memory (an audio recording).
+/// A file the app holds in memory (an audio recording, a picked picture): its bytes, and a picture's size and blur
+/// hash.
 class «uploaded_file» {
-  const «uploaded_file»({this.name, this.bytes});
+  const «uploaded_file»({this.name, this.bytes, this.height, this.width, this.blurHash});
   final String? name;
-  final List<int>? bytes;
+  final Uint8List? bytes;
+  final double? height;
+  final double? width;
+  final String? blurHash;
+
+  @override
+  String toString() => '«uploaded_file»(name: $name, bytes: ${bytes?.length ?? 0}, height: $height, width: $width, blurHash: $blurHash)';
+
+  String serialize() => jsonEncode({'name': name, 'bytes': bytes, 'height': height, 'width': width, 'blurHash': blurHash});
+
+  static «uploaded_file» deserialize(String val) {
+    final serializedData = jsonDecode(val) as Map<String, dynamic>;
+    final data = {
+      'name': serializedData['name'] ?? '',
+      'bytes': serializedData['bytes'] ?? Uint8List.fromList([]),
+      'height': serializedData['height'],
+      'width': serializedData['width'],
+      'blurHash': serializedData['blurHash'],
+    };
+    return «uploaded_file»(
+      name: data['name'] as String,
+      bytes: Uint8List.fromList(data['bytes'].cast<int>().toList()),
+      height: data['height'] as double?,
+      width: data['width'] as double?,
+      blurHash: data['blurHash'] as String?,
+    );
+  }
+
+  @override
+  int get hashCode => Object.hash(name, bytes, height, width, blurHash);
+
+  @override
+  bool operator ==(other) => other is «uploaded_file» && name == other.name && bytes == other.bytes && height == other.height && width == other.width && blurHash == other.blurHash;
 }
 
 /// The last audio recording.

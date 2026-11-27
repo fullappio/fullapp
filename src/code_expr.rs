@@ -283,7 +283,7 @@ pub fn dart_dynamic(e: &Expr) -> String {
     let truthy = |x: &Expr| format!("(({}).toString() == 'true')", d(x));
     // A JSON map's field, or a data struct's (its `operator []`, codegen::app_state): an app state list holds either
     // (VocoStar's custom actions put structs in the lists; `as Map?` threw on them).
-    let field = |base: String, path: &str| path.split('.').filter(|f| !f.is_empty()).fold(base, |acc, f| format!("({acc} as dynamic)?[{}]", crate::codegen::state_literal(crate::model::VarType::String, f)));
+    let field = |base: String, path: &str| path.split('.').filter(|f| !f.is_empty()).fold(base, |acc, f| format!("(({acc} as dynamic)?[{}])", crate::codegen::state_literal(crate::model::VarType::String, f)));
     let list = |x: &Expr| format!("(({}) as List? ?? const [])", d(x));
     match e {
         Expr::Num(n) => n.clone(),

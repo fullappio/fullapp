@@ -61,7 +61,7 @@ class _ShellState extends State<Shell> {
           custom_widgets.RatingCard(width: 220.0, height: 100.0, caption: 'Shell', stars: 0, ratio: 0.0, enabled: false, note: null, labels: [],
             onRate: () async {
             },
-            onClear: null,
+            onClear: () async {},
           ),
         ),
       ],

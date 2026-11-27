@@ -732,7 +732,12 @@ pub fn exportable(file: &SourceFile, all: &[SourceFile]) -> bool {
 /// The source as exported: the original's editor imports FlutterFlow paths ('/flutter_flow/…',
 /// '/backend/…') and packages this export doesn't generate; those lines are left out.
 pub fn exported_source(names: &crate::codegen::Names, source: &str) -> String {
-    if !source.lines().any(|line| unresolved_import(names, line)) { return source.to_string(); }
+    // google_mobile_ads has an `AppState` of its own (its app's foreground state): the app's state class keeps the name
+    // the code reads (`AppState.instance`), the package's is hidden.
+    const ADS: &str = "import 'package:google_mobile_ads/google_mobile_ads.dart';";
+    let hide_ads = source.contains(ADS) && source.contains(&format!("{}.", names.app_state));
+    let source = if hide_ads { source.replace(ADS, "import 'package:google_mobile_ads/google_mobile_ads.dart' hide AppState;") } else { source.to_string() };
+    if !source.lines().any(|line| unresolved_import(names, line)) { return source; }
     source.split_inclusive('\n').filter(|line| !unresolved_import(names, line)).collect()
 }
 /// An import line `exported_source` leaves out.
@@ -741,6 +746,8 @@ fn unresolved_import(names: &crate::codegen::Names, line: &str) -> bool {
     let support = [names.theme_file, names.util_file, names.widgets_file, "lat_lng.dart", "internationalization.dart"].map(|f| format!("import '{}'", names.support_import(f)));
     let generated: Vec<&str> = support.iter().map(String::as_str).chain(["import '/app_state.dart'", "import '/app_constants.dart'", "import '/custom_code/widgets/index.dart'", "import '/custom_code/actions/index.dart'", "import '/backend/schema/structs/", "import '/backend/schema/enums/enums.dart'", "import '/custom_code/ff_uploaded_file.dart'"]).collect();
     let l = line.trim_start();
+    // Another custom code file (`import '../widgets/circulat_indicator.dart' as custom_widgets;`): the export writes it.
+    if ["import '/custom_code/", "import '../widgets/", "import '../actions/", "import '../functions/"].iter().any(|p| l.starts_with(p)) { return false; }
     // google_fonts stays: every export depends on it (the theme's fonts, codegen::theme), and a custom widget naming
     // GoogleFonts didn't compile without its import (Smart Utilities Pack, Content Creator Toolkit).
     ((l.starts_with("import '/") || l.starts_with("import '../")) && (!generated.iter().any(|g| l.starts_with(g)) || l.contains("/structs/index.dart"))) || l.starts_with("import 'package:timeago/")

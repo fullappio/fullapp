@@ -381,7 +381,12 @@ impl<'a> Gen<'a> {
             self.line(ind, "GestureDetector(");
             for (callback, arg, flow) in gestures {
                 self.line(ind + 1, &format!("{callback}: ({arg}) async {{"));
+                let start = self.out.len();
                 self.actions(ind + 2, &flow.actions);
+                // The gesture's values the flow reads, under FlutterFlow's names (its action inputs).
+                let body = self.out.split_off(start);
+                for line in gesture_inputs(callback, &body) { self.line(ind + 2, &line); }
+                self.out.push_str(&body);
                 self.line(ind + 1, "},");
             }
             self.line(ind + 1, "child:");
@@ -605,4 +610,22 @@ impl<'a> Gen<'a> {
         }
         self.line(ind, "],");
     }
+}
+
+/// The declarations of a gesture's values a flow reads (FlutterFlow's action inputs `ON_GESTURE_DETECTOR_LOCAL_POSITION_X`,
+/// `…_DELTA_Y`, read as `onGestureDetectorLocalPositionX`…), from the callback's `details`.
+pub(crate) fn gesture_inputs(callback: &str, body: &str) -> Vec<String> {
+    let has_delta = matches!(callback, "onHorizontalDragUpdate" | "onVerticalDragUpdate" | "onPanUpdate");
+    let has_position = callback != "onTapCancel";
+    let mut out = vec![];
+    for (name, value, ok) in [
+        ("onGestureDetectorLocalPositionX", "details.localPosition.dx", has_position), ("onGestureDetectorLocalPositionY", "details.localPosition.dy", has_position),
+        ("onGestureDetectorGlobalPositionX", "details.globalPosition.dx", has_position), ("onGestureDetectorGlobalPositionY", "details.globalPosition.dy", has_position),
+        ("onGestureDetectorDeltaX", "details.delta.dx", has_delta), ("onGestureDetectorDeltaY", "details.delta.dy", has_delta),
+    ] {
+        let used = body.match_indices(name).any(|(i, _)| !body[..i].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_' || c == '.')
+            && !body[i + name.len()..].starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_'));
+        if used { out.push(format!("final {name} = {};", if ok { value } else { "0.0" })); }
+    }
+    out
 }

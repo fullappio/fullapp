@@ -51,6 +51,10 @@ pub struct Report {
     /// The archive's widgets that aren't anywhere in the project (its pages' bodies and slots, its components), by
     /// type: a widget the import read but couldn't place (`Page::slots`).
     pub unplaced: BTreeMap<String, usize>,
+    /// The project's widgets and pages by their key in the archive (`Container_x1y2z3`, the Scaffold's): the
+    /// conformity inventory (crate::conformity) finds there the widget a property of the archive went to.
+    pub widget_keys: BTreeMap<String, u64>,
+    pub page_keys: BTreeMap<String, u64>,
 }
 
 impl Report {
@@ -177,6 +181,29 @@ pub(crate) fn argb(value: &str) -> Option<[u8; 4]> {
 
 /// A colour value `{inputValue: {themeColor: PRIMARY}}` or `{inputValue: {value: "4294967295"}}`;
 /// None when it's bound to something.
+thread_local! {
+    /// The palette colours the widgets named, with the value they had (`colour`), for the import being read.
+    static PALETTE_SEEN: std::cell::RefCell<HashMap<String, Option<[u8; 4]>>> = std::cell::RefCell::new(HashMap::new());
+}
+
+/// The palette colours the widgets name that the theme doesn't have (deleted from the palette since): theme colours of
+/// their own, at the value the widget kept, rather than names the problems panel says don't exist.
+fn palette_leftovers(project: &mut Project) {
+    let seen: Vec<(String, Option<[u8; 4]>)> = PALETTE_SEEN.with(|m| m.borrow_mut().drain().collect());
+    for (name, c) in seen {
+        if !project.theme.colors.iter().any(|t| t.name.eq_ignore_ascii_case(&name) || crate::codegen::camel(&t.name) == crate::codegen::camel(&name)) {
+            // Without a value (an old template's own colours, its palette not in the archive): FlutterFlow's former
+            // default custom colours by name, else a grey.
+            let c = c.unwrap_or(match crate::codegen::camel(&name).as_str() {
+                "lineColor" => [0xE0, 0xE3, 0xE7, 0xFF], "primaryBtnText" | "white" => [0xFF, 0xFF, 0xFF, 0xFF],
+                "white70" => [0xFF, 0xFF, 0xFF, 0xB3], "black" => [0, 0, 0, 0xFF], "grey" | "gray" => [0x9E, 0x9E, 0x9E, 0xFF],
+                _ => [0x9E, 0x9E, 0x9E, 0xFF],
+            });
+            project.theme.colors.push(ThemeColor { name, light: c, dark: c });
+        }
+    }
+}
+
 pub(crate) fn colour(v: &Value, path: &str) -> Option<ColorRef> {
     let value = at(v, path)?;
     // A colour chosen by conditions: the builder evaluates none and paints the "else" value
@@ -187,8 +214,14 @@ pub(crate) fn colour(v: &Value, path: &str) -> Option<ColorRef> {
     };
     let input = input.get("color").unwrap_or(input);
     if let Some(name) = text_of(input, "themeColor") { return Some(ColorRef::theme(&words(&name))); }
-    // A colour of the theme's palette (ShopApp's « lineColor »).
-    if let Some(name) = text_of(input, "paletteColorName") { return Some(ColorRef::theme(&palette_name(&name))); }
+    // A colour of the theme's palette (ShopApp's « lineColor »); its value kept for one the theme no longer has
+    // (`palette_leftovers`).
+    if let Some(name) = text_of(input, "paletteColorName") {
+        let name = palette_name(&name);
+        let c = text_of(input, "value").and_then(|s| argb(&s));
+        PALETTE_SEEN.with(|m| { let mut m = m.borrow_mut(); let e = m.entry(name.clone()).or_insert(c); if e.is_none() { *e = c; } });
+        return Some(ColorRef::theme(&name));
+    }
     text_of(input, "value").and_then(|s| argb(&s)).map(ColorRef::Custom)
 }
 
@@ -464,8 +497,9 @@ fn each_binding(b: &mut Binding, f: &mut dyn FnMut(&mut Binding)) {
     }
 }
 
-/// A global property (FlutterFlow's `globalProperties.property`) by the name the variable sources give it.
-fn global_property(property: &str) -> Option<&'static str> {
+/// A global property (FlutterFlow's `globalProperties.property`) by the name the variable sources give it (the widgets'
+/// values and the actions' read the same list).
+pub(crate) fn global_property(property: &str) -> Option<&'static str> {
     Some(match property {
         "CURRENT_TIMESTAMP" | "CURRENT_TIME" => "Current Time",
         "IS_ANDROID" => "Is Android",
@@ -473,9 +507,13 @@ fn global_property(property: &str) -> Option<&'static str> {
         "IS_WEB" => "Is Web",
         "IS_DARK_MODE" | "DARK_MODE" => "Is Dark Mode",
         "IS_LIGHT_MODE" | "LIGHT_MODE" => "Is Light Mode",
-        "SCREEN_WIDTH" => "Screen Width",
-        "SCREEN_HEIGHT" => "Screen Height",
+        "SCREEN_WIDTH" | "FRACTION_SCREEN_WIDTH" => "Screen Width",
+        "SCREEN_HEIGHT" | "FRACTION_SCREEN_HEIGHT" => "Screen Height",
         "IS_KEYBOARD_VISIBLE" => "Is On-Screen Keyboard Visible",
+        "CURRENT_DEVICE_LOCATION" => "Current Device Location",
+        "IS_USER_LOGGED_IN" => "Is User Logged In",
+        "LINK_TO_CURRENT_PAGE" => "Link To Current Page",
+        "CURRENT_ROUTE" => "Current Route Path",
         _ => return None,
     })
 }
@@ -1012,6 +1050,34 @@ impl Reader<'_> {
     /// A variable passed to a component's parameter: bound to it (a page or component parameter,
     /// app state), labelled as the original's builder shows it: its UI Builder value, else
     /// "[vocalName]" (VocoStar UserRecordAudio's header, 2026-11-15).
+    /// A Widget Builder given to a custom widget's parameter `param` (`variable.source: WIDGET_BUILDER`): the component it
+    /// builds and the values passed to its parameters, as `{{builder:{…}}}` (crate::custom::value_dart writes the
+    /// closure). The builder's own parameters (the custom widget's `nestedParams`) are its closure's arguments.
+    fn widget_builder(&mut self, var: &Value, instance: &Value, param: &str, owner: Option<u64>) -> Option<String> {
+        let b = var.pointer("/baseVariable/widgetBuilder")?;
+        let component = *self.components.get(&text_of(b, "widgetBuilderSource.widgetClassNodeKeyRef.key")?)?;
+        let def = text_of(instance, "parameterValues.customWidgetIdentifier.key").or_else(|| text_of(instance, "customWidgetIdentifier.key"))
+            .and_then(|k| yaml(self.files, &format!("custom-widgets/id-{k}.yaml")));
+        let nested: Vec<String> = def.as_ref().and_then(|d| d.get("parameters")?.as_array().cloned()).unwrap_or_default().iter()
+            .find(|p| text_of(p, "identifier.name").as_deref() == Some(param))
+            .and_then(|p| p.pointer("/dataType/nestedParams").and_then(Value::as_array).cloned()).unwrap_or_default().iter()
+            .filter_map(|p| text_of(p, "identifier.name")).collect();
+        let mut args = serde_json::Map::new();
+        for pass in b.pointer("/passedParameters/parameterPasses").and_then(Value::as_object).cloned().unwrap_or_default().values() {
+            let key = text_of(pass, "paramIdentifier.key").unwrap_or_default();
+            let Some((name, ty)) = self.parameter_keys.get(&component).and_then(|d| d.get(&key)).cloned()
+                .or_else(|| Some((text_of(pass, "paramIdentifier.name")?, VarType::String))) else { continue };
+            let value = match pass.get("variable") {
+                Some(v) if text_of(v, "source").as_deref() == Some("WIDGET_BUILDER_PARAMETER") && v.get("operations").is_none_or(|o| o.as_array().is_some_and(|a| a.is_empty())) =>
+                    text_of(v, "baseVariable.widgetBuilderParameter.paramIdentifier.name").map(|p| format!("{{{{builderparam:{p}}}}}")),
+                Some(v) => self.passed_variable(v, owner, ty).map(|i| i.variable.map(|b| crate::bindings::bound_value(&b)).unwrap_or(i.value)),
+                None => text_of(pass, "inputValue.serializedValue"),
+            };
+            if let Some(value) = value { args.insert(name, Value::String(value)); }
+        }
+        Some(format!("{{{{builder:{}}}}}", serde_json::json!({"component": component, "params": nested, "args": args})))
+    }
+
     fn passed_variable(&mut self, var: &Value, owner: Option<u64>, ty: VarType) -> Option<Input> {
         let source = text_of(var, "source").unwrap_or_default();
         // A generated list's item field: passed to the instance (its value in the app); the builder still shows the
@@ -1253,7 +1319,14 @@ impl Reader<'_> {
                     let Some(pass) = pass_of(&param) else { continue };
                     let value = text_of(pass, "inputValue.serializedValue").or_else(|| text_of(pass, "inputValue.translatableText.textValue.inputValue"))
                         .or_else(|| text_of(pass, "inputValue.textValue.inputValue"))
-                        .or_else(|| text_of(pass, "inputValue.color.value").and_then(|v| v.trim().parse::<u64>().ok()).map(|v| format!("#{:08X}", v as u32)));
+                        .or_else(|| text_of(pass, "inputValue.color.value").and_then(|v| v.trim().parse::<u64>().ok()).map(|v| format!("#{:08X}", v as u32)))
+                        .or_else(|| at(pass, "widgetProperty.icon.iconDataValue.inputValue").and_then(icon_value));
+                    // A Widget Builder parameter: a component built for it, given the builder's own parameters
+                    // (`itemViewBuilder: (isSelected, index) => MonthItem(selected: isSelected, …)`).
+                    let value = value.or_else(|| {
+                        let var = pass.get("variable").filter(|v| text_of(v, "source").as_deref() == Some("WIDGET_BUILDER"))?;
+                        self.widget_builder(var, &file, &param, owner)
+                    });
                     let value = value.or_else(|| {
                         let var = pass.get("variable")?;
                         let input = self.passed_variable(var, owner, VarType::String)?;
@@ -1464,7 +1537,8 @@ impl Reader<'_> {
                 // expression over the variables it reads (`code_of`). Before, these lists showed their template once in the
                 // app, with empty values (VocoStar's library, clones, vocals, onboarding).
                 let mut args = BTreeMap::new();
-                if let Some(code) = self.code_of(&var, owner, None, &mut args) {
+                let code = self.code_of(&var, owner, None, &mut args);
+                if let Some(code) = code {
                     args.insert("expression".into(), Input { ty: VarType::String, value: code, variable: None });
                     let mut b = Binding::new(Source::CustomExpression, crate::variable_sources::CODE);
                     b.args = args;
@@ -2044,7 +2118,7 @@ impl Reader<'_> {
 }
 
 /// The widget types the rebuild draws, by the original's type names.
-fn kinds() -> HashMap<&'static str, Kind> {
+pub(crate) fn kinds() -> HashMap<&'static str, Kind> {
     let mut map = HashMap::new();
     for category in PALETTE { for k in category.kinds { map.insert(k.label(), *k); } }
     for k in [Kind::Tab, Kind::TabBar, Kind::Container, Kind::Text, Kind::RichTextSpan, Kind::DataTableHeader, Kind::SlidableActionWidget] { map.insert(k.label(), k); }
@@ -2111,6 +2185,7 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
         project.code_rewrites.extend(rewritten);
         return Ok((project, report));
     }
+    PALETTE_SEEN.with(|m| m.borrow_mut().clear());
     let details = yaml(&files, "app-details.yaml").unwrap_or(Value::Null);
     let name = text_of(&details, "name").unwrap_or_else(|| "Imported app".into());
     let mut project = project_from_template("Blank", &name);
@@ -2571,6 +2646,9 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
         let placed = reader.widget_keys.get(key).is_some_and(|id| crate::app::find_node(&project, *id).is_some());
         if !placed { *reader.report.unplaced.entry(ty.to_string()).or_default() += 1; }
     }
+    palette_leftovers(&mut project);
+    reader.report.widget_keys = reader.widget_keys.iter().map(|(k, v)| (k.clone(), *v)).collect();
+    reader.report.page_keys = reader.page_ids.iter().map(|(k, v)| (k.clone(), *v)).collect();
     icon_fonts(&mut project, &files, &reader.assets, &|p| reader.asset(p));
     custom_fonts(&mut project, &files, &|p| reader.asset(p));
     for file in reader.used.take() {
@@ -2629,11 +2707,16 @@ fn custom_widgets(project: &mut Project, files: &BTreeMap<String, String>) {
         if let Some(Value::Array(params)) = def.get("parameters").or_else(|| def.get("arguments")) {
             for p in params {
                 let scalar = text_of(p, "dataType.scalarType").unwrap_or_default();
-                // width / height (a widget property) are the widget's own arguments already.
-                if scalar == "WidgetProperty" { continue; }
+                // width / height (a widget property) are the widget's own arguments already; an icon is a Widget
+                // argument (`final Widget iconOn;`, given `Icon(…)`).
+                let icon = scalar == "WidgetProperty" && text_of(p, "dataType.subType.widgetPropertyType").as_deref() == Some("ICON");
+                if scalar == "WidgetProperty" && !icon { continue; }
                 // A custom action's callback stays a plain value here (the rebuild takes callbacks on
                 // widgets only); its code calls it all the same.
-                let ty = match scalar.as_str() { "Integer" => "int", "Double" => "double", "Boolean" => "bool", "Color" => "Color", "DateTime" => "DateTime", "String" | "ImagePath" | "VideoPath" | "AudioPath" => "String", "Action" if category == "Widgets" => "Action", _ => "dynamic" };
+                // A data struct by its class (`List<CartItemStruct>`): the value given is made one (crate::custom::value_dart).
+                let structure = (scalar == "DataStruct" || text_of(p, "dataType.listType.scalarType").as_deref() == Some("DataStruct"))
+                    .then(|| text_of(p, "dataType.subType.dataStructIdentifier.name")).flatten().map(|n| format!("{}Struct", crate::codegen::pascal(&n)));
+                let ty = match scalar.as_str() { _ if icon => "Icon", _ if structure.is_some() => structure.as_deref().unwrap_or("dynamic"), "Integer" => "int", "Double" => "double", "Boolean" => "bool", "Color" => "Color", "DateTime" => "DateTime", "String" | "ImagePath" | "VideoPath" | "AudioPath" => "String", "Action" if category == "Widgets" => "Action", _ => "dynamic" };
                 parameters.push(crate::custom::Parameter {
                     name: text_of(p, "identifier.name").unwrap_or_default(),
                     ty: ty.into(),

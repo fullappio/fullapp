@@ -63,7 +63,7 @@ pub fn dart_str(s: &str) -> String {
 }
 
 pub(crate) fn esc(s: &str) -> String {
-    s.replace('\\', "\\\\").replace('\'', "\\'").replace('$', "\\$").replace('\n', "\\n")
+    s.replace('\\', "\\\\").replace('\'', "\\'").replace('$', "\\$").replace('\n', "\\n").replace('\r', "\\r")
 }
 
 pub(crate) fn icon(name: &str) -> String {

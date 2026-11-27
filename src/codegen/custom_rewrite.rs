@@ -92,7 +92,7 @@ impl Words<'_> {
 fn words(project: &Project) -> Words<'_> {
     let (old, new) = (&Names::FLUTTERFLOW, &Names::STANDARD);
     let mut rename = HashMap::new();
-    for field in Names::FIELDS.iter().filter(|f| !f.ends_with("_file") && !f.ends_with("_suffix") && !NOT_IDENTIFIERS.contains(f) && !UNCERTAIN.contains(f)) {
+    for field in Names::FIELDS.iter().filter(|f| !Names::is_file_field(f) && !f.ends_with("_suffix") && !NOT_IDENTIFIERS.contains(f) && !UNCERTAIN.contains(f)) {
         let (from, to) = (old.get(field).unwrap(), new.get(field).unwrap());
         if from != to && !to.is_empty() { rename.insert(from.to_string(), to.to_string()); }
     }
@@ -107,7 +107,7 @@ fn words(project: &Project) -> Words<'_> {
         rename.insert(old.component_class(&c.name), new.component_class(&c.name));
         paths.push((old.component_path(&c.name), new.component_path(&c.name)));
     }
-    for field in Names::FIELDS.iter().filter(|f| f.ends_with("_file")) {
+    for field in Names::FIELDS.iter().filter(|f| Names::is_file_field(f)) {
         paths.push((old.support(old.get(field).unwrap()), new.support(new.get(field).unwrap())));
     }
     paths.push((format!("{}/", old.support_dir), format!("{}/", new.support_dir)));

@@ -94,7 +94,7 @@ class _HomePageState extends State<HomePage> {
                     SnackBar(content: Text('Rated'), duration: Duration(milliseconds: 4000)),
                   );
                 },
-                onClear: null,
+                onClear: () async {},
               ),
             ),
             InkWell(
@@ -107,7 +107,7 @@ class _HomePageState extends State<HomePage> {
               child:
               Container(width: 220.0, height: 100.0, child:
                 custom_widgets.RatingCard(width: 220.0, height: 100.0, caption: name, stars: appCount, ratio: 0.0, enabled: false, note: null, labels: [],
-                  onRate: null,
+                  onRate: () async {},
                   onClear: () async {
                     ScaffoldMessenger.of(context).hideCurrentSnackBar();
                     ScaffoldMessenger.of(context).showSnackBar(

@@ -1196,7 +1196,8 @@ fn random_dart(b: &Binding, project: &Project) -> String {
         "Random Double" => format!("{random_double}({}, {})", arg("min"), arg("max"), random_double = n.random_double),
         "Random String" => format!("{random_string}({}, {}, {}, {}, {})", arg("min_length"), arg("max_length"), arg("lowercase"), arg("uppercase"), arg("digits"), random_string = n.random_string),
         "Random Color" => n.apply("«random_color»()"),
-        "Name" | "Random Name" => format!("{random_name}({})", arg("name_type"), random_name = n.random_name),
+        // A name without its type (an import's « Sample Data »): a full name.
+        "Name" | "Random Name" => format!("{random_name}({})", b.args.get("name_type").map(|v| literal(v, project)).filter(|v| v != "null").unwrap_or_else(|| "'Full Name'".into()), random_name = n.random_name),
         "Image" | "Random Image" => format!("{random_image}({}, {})", arg("width"), arg("height"), random_image = n.random_image),
         "Random Date" if b.args.contains_key("start") => format!("{random_date}({}, {})", arg("start"), arg("end"), random_date = n.random_date),
         "Random Date" => n.apply("«random_date»()"), _ => "null".into(),

@@ -25,6 +25,11 @@ pub fn restart_ids(next: u64) {
     NEXT_ID.store(next, Ordering::Relaxed);
 }
 
+/// Ids made from now on are at least `min`: told apart from the numbers of a project's values (crate::conformity).
+pub fn ids_from(min: u64) {
+    NEXT_ID.fetch_max(min, Ordering::Relaxed);
+}
+
 /// Make sure freshly made ids never collide with ids loaded from disk.
 pub fn bump_ids(project: &Project) {
     let mut max = 0;

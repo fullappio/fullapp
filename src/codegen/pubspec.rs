@@ -231,3 +231,26 @@ pub fn description(project: &Project) -> String {
     let d = d.trim();
     if d.is_empty() { "A new Flutter project.".into() } else { serde_json::to_string(&d.replace('\n', " ")).unwrap() }
 }
+
+/// The pubspec `text` with the project's own dependencies (Project Dependencies, a template's `pubspecDependencies`) at
+/// any version: what a second resolution tries when theirs and the generated app's don't resolve together (a
+/// template's `firebase_messaging: ^15.2.7` or old `syncfusion_flutter_charts` beside the newer packages the export
+/// pins). None when there is nothing to relax.
+pub fn relaxed_pubspec(text: &str, project: &Project) -> Option<String> {
+    let names: Vec<String> = crate::settings::custom_dependencies(project).into_iter().map(|(n, _)| n).collect();
+    if names.is_empty() { return None; }
+    let (mut out, mut changed, mut in_deps) = (String::with_capacity(text.len()), false, false);
+    for line in text.split_inclusive('\n') {
+        if line.starts_with("dependencies:") { in_deps = true; } else if !line.starts_with(' ') && !line.trim().is_empty() { in_deps = false; }
+        let entry = line.strip_prefix("  ").filter(|l| !l.starts_with(' ')).and_then(|l| l.trim_end().split_once(": "));
+        if let Some((name, version)) = entry.filter(|_| in_deps) {
+            if names.iter().any(|n| n == name) && version.trim() != "any" {
+                out.push_str(&format!("  {name}: any\n"));
+                changed = true;
+                continue;
+            }
+        }
+        out.push_str(line);
+    }
+    changed.then_some(out)
+}

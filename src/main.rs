@@ -109,6 +109,8 @@ mod ff_import_actions;
 mod ff_import_data;
 mod marketplace_bench;
 mod marketplace_import;
+mod marketplace_compile;
+mod conformity;
 mod panel_dump;
 mod custom_classes;
 mod document_names;
@@ -380,6 +382,21 @@ fn main() -> eframe::Result<()> {
     // actions left out and the problems panel's errors (crate::marketplace_bench).
     if args.iter().any(|a| a == "--marketplace-bench") {
         if let Err(e) = marketplace_bench::run(&args) { eprintln!("{e}"); std::process::exit(2); }
+        return Ok(());
+    }
+    // --marketplace-compile <folder of zips>: every marketplace template exported and analysed by Dart (and some built
+    // for the web), several at a time (crate::marketplace_compile); a non-zero status when any doesn't compile.
+    if args.iter().any(|a| a == "--marketplace-compile") {
+        match marketplace_compile::run(&args) {
+            Ok(true) => return Ok(()),
+            Ok(false) => std::process::exit(1),
+            Err(e) => { eprintln!("{e}"); std::process::exit(2); }
+        }
+    }
+    // --conformity <folder of zips>: every widget type, property, trigger, action and value source of the templates, and
+    // whether FullApp reads, draws, shows and exports it, measured by changing it (crate::conformity).
+    if args.iter().any(|a| a == "--conformity") {
+        if let Err(e) = conformity::run(&args) { eprintln!("{e}"); std::process::exit(2); }
         return Ok(());
     }
     // Exercise the same compiler and local server used by the native preview.
