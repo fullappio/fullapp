@@ -21,7 +21,7 @@ les colonnes a et d le sont.
 | Échantillon de 30 modèles : erreurs `dart analyze` (modèles en erreur) | 51 (10) | 0 (0) |
 | Échantillon : modèles qui compilent | 20 / 30 | 30 / 30 |
 | Builds web (AI Receptionist, Kumquat, Cafeza) | — | 3 / 3 |
-| `cargo test` | — | 1 781 réussis, 0 échec |
+| `cargo test` (après rebase sur main) | — | 1 787 réussis, 0 échec |
 
 L'échantillon : les 4 modèles des 8 erreurs relevées après l'import (EsimGlobalCardApp, AI Story Generator App, AI
 Receptionist App, ai-chat-arena), puis 26 choisis pour couvrir CircleImage, PinCode, Calendar, Chart, Tooltip,
