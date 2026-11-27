@@ -78,11 +78,7 @@ fn raw_bind_target(key: &str) -> Option<(String, VarType)> {
     Some((prop.to_string(), serde_json::from_str(&format!("\"{ty}\"")).ok()?))
 }
 
-/// A list's generated children whose list the tree's reader couldn't say (an API call's response, random data, a
-/// custom function's result…): the archive's JSON, read here into the list's value (`DynamicChildren::value`).
-pub const RAW_GENERATOR: &str = "ff_import.generator";
-
-fn is_raw(key: &str) -> bool { key == RAW_VISIBLE || key == RAW_GENERATOR || key.starts_with(RAW_CONDITION) || key.starts_with(RAW_BIND) }
+fn is_raw(key: &str) -> bool { key == RAW_VISIBLE || key.starts_with(RAW_CONDITION) || key.starts_with(RAW_BIND) }
 
 /// A generated list's source the tree's reader couldn't say as an expression (`generatorVariable.variable`, as JSON):
 /// `import` makes it the list's value set from a variable source (`Reader::generators_kept`) before the actions are
@@ -299,18 +295,6 @@ pub fn import(project: &mut Project, files: &BTreeMap<String, String>, keys: &Ke
                 n.props.spec.remove(&key);
                 let Some(b) = conditions.get(&(n.id, key.clone())) else { continue };
                 if key == RAW_VISIBLE { n.props.bindings.insert("visible".into(), b.clone()); n.props.visible_if.clear(); }
-                else if key == RAW_GENERATOR {
-                    // Random or sample data gives one value: a few items of it (FlutterFlow's sample list), not one value
-                    // read as a list.
-                    let b = if b.source == Source::Random {
-                        let mut list = Binding::new(Source::CustomExpression, crate::variable_sources::DART);
-                        list.args.insert("vRandom".into(), Input { ty: VarType::Json, value: String::new(), variable: Some(Box::new(b.clone())) });
-                        list.args.insert("expression".into(), Input::literal(VarType::String, "List.generate(5, (_) => vRandom)"));
-                        list.ty = Some(VarType::Json);
-                        list
-                    } else { b.clone() };
-                    if let Some(d) = n.inspector.dynamic.as_mut() { d.value = Some(b); }
-                }
                 else if let Some((prop, _)) = raw_bind_target(&key) {
                     // A size from a constant: drawn at the constant's value (« Plant shop »'s maxwidth, 500).
                     if b.source == Source::Constant && (prop == "width" || prop == "height") {
@@ -594,6 +578,15 @@ impl<'a> Reader<'a> {
             self.at = format!("the generated list of widget {id}");
             let usable = children && crate::inspector::dynamic_supported(kind) && crate::inspector::dynamic_name_error(&name).is_none();
             let b = serde_json::from_str::<Value>(&text).ok().filter(|_| usable).and_then(|v| self.bound(&v, owner, Some(VarType::Json)));
+            // Random or sample data gives one value: a few items of it (FlutterFlow's sample list), not one value read
+            // as a list (Meal Planner's loading card: `randomName(…) as List`).
+            let b = b.map(|b| if b.source != Source::Random { b } else {
+                let mut list = Binding::new(Source::CustomExpression, crate::variable_sources::DART);
+                list.args.insert("vRandom".into(), Input { ty: VarType::Json, value: String::new(), variable: Some(Box::new(b)) });
+                list.args.insert("expression".into(), Input::literal(VarType::String, "List.generate(5, (_) => vRandom)"));
+                list.ty = Some(VarType::Json);
+                list
+            });
             match b {
                 Some(b) => {
                     if let Some(key) = key_of.get(&id) { self.generators.insert(key.clone(), (name.clone(), Some(b.clone()))); }
@@ -622,7 +615,7 @@ impl<'a> Reader<'a> {
         }
         let mut out = HashMap::new();
         for (owner, id, key, text) in raw {
-            let target = raw_bind_target(&key).or_else(|| (key == RAW_GENERATOR).then(|| ("generated list".to_string(), VarType::Json)));
+            let target = raw_bind_target(&key);
             self.at = match &target { Some((prop, _)) => format!("the {prop} of widget {id}"), None => format!("the condition of widget {id}") };
             let Ok(v) = serde_json::from_str::<Value>(&text) else { continue };
             match self.bound(&v, owner, Some(target.as_ref().map(|(_, ty)| *ty).unwrap_or(VarType::Boolean))) {

@@ -1538,17 +1538,6 @@ impl Reader<'_> {
                 // app, with empty values (VocoStar's library, clones, vocals, onboarding).
                 let mut args = BTreeMap::new();
                 let code = self.code_of(&var, owner, None, &mut args);
-                // One it can't say (an API call's response, random data, a custom function's…): the actions' reader says
-                // it (`ff_import_actions::RAW_GENERATOR`); until then, and if it can't either, no items.
-                let raw = code.is_none() && !var.is_null();
-                if raw { n.props.spec.insert(crate::ff_import_actions::RAW_GENERATOR.into(), var.to_string()); }
-                if raw {
-                    let mut b = Binding::new(Source::CustomExpression, crate::variable_sources::DART);
-                    b.args.insert("expression".into(), Input { ty: VarType::String, value: "const []".into(), variable: None });
-                    b.ty = Some(VarType::Json);
-                    b.shown = self.describe_variable(&var).unwrap_or_default();
-                    n.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: name.clone(), value: Some(b), max_items: 0 });
-                }
                 if let Some(code) = code {
                     args.insert("expression".into(), Input { ty: VarType::String, value: code, variable: None });
                     let mut b = Binding::new(Source::CustomExpression, crate::variable_sources::CODE);
