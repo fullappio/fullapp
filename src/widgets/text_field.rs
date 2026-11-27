@@ -310,7 +310,7 @@ fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
             let mut text = p.text_field().initial_value.clone();
             if kit::text_field(ui, r, egui::Id::new(("tf-initial", id)), &mut text, "") { p.text_field_mut().initial_value = text; }
         }
-        kit::style_group(ui, x, w, top + t, id, 0, p, theme, bindings, choices, kit::OWN, true);
+        kit::style_group(ui, x, w, top + t, id, 0, p, theme, bindings, choices, crate::widget_specs::OWN, true);
     });
 }
 
@@ -318,7 +318,7 @@ fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// height the rows take from `ink`.
 fn custom_style_height(p: &WidgetProps, kind: Kind, prefix: &str) -> f32 {
     if crate::widget_specs::on(p, kind, &format!("{prefix}.custom")) {
-        let s = kit::spec_style(p, kind, prefix);
+        let s = crate::widget_specs::spec_style(p, kind, prefix);
         33.0 + kit::UNDER + kit::style_group_height(s.button().text_shadows.len(), false) + kit::END_FIELD
     } else { kit::END_SWITCH }
 }
@@ -342,10 +342,10 @@ fn custom_style(ui: &mut Ui, x: f32, w: f32, ink: f32, ctx: &mut PanelCtx, prefi
         return;
     }
     if !on { return; }
-    let before = kit::spec_style(p, kind, prefix);
+    let before = crate::widget_specs::spec_style(p, kind, prefix);
     let mut after = before.clone();
     // The group's variables are the custom style's (prefixed) keys.
-    kit::style_group(ui, x, w, ink + 33.0 + kit::UNDER, id, salt, &mut after, theme, bindings, choices, kit::prefixed(prefix), false);
+    kit::style_group(ui, x, w, ink + 33.0 + kit::UNDER, id, salt, &mut after, theme, bindings, choices, crate::widget_specs::prefixed(prefix), false);
     kit::store_spec_style(p, prefix, &before, &after);
 }
 
@@ -378,9 +378,9 @@ fn label_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
             if on { ctx.props.spec.insert("label.style".into(), "Body Medium".into()); ctx.props.spec.insert("label.color".into(), String::new()); }
         } else if on {
             let (kind, theme) = (ctx.kind, ctx.theme);
-            let before = kit::spec_style(ctx.props, kind, "label");
+            let before = crate::widget_specs::spec_style(ctx.props, kind, "label");
             let mut after = before.clone();
-            kit::style_group(ui, x, w, custom_ink + kit::SWITCH_PITCH + 33.0 + kit::UNDER, id, 1, &mut after, theme, ctx.bindings, choices, kit::prefixed("label"), false);
+            kit::style_group(ui, x, w, custom_ink + kit::SWITCH_PITCH + 33.0 + kit::UNDER, id, 1, &mut after, theme, ctx.bindings, choices, crate::widget_specs::prefixed("label"), false);
             kit::store_spec_style(ctx.props, "label", &before, &after);
         }
     });
@@ -567,9 +567,9 @@ fn autocomplete_section(ui: &mut Ui, ctx: &mut PanelCtx) {
         let color = size + kit::PITCH + 1.0;
         // Text Style and Highlight Text Style (the options' text, the typed part in them): their whole groups.
         let option_ink = color + kit::PITCH + 4.0;
-        let option_h = kit::style_group_height(kit::spec_style(props, kind, "option").button().text_shadows.len(), false);
+        let option_h = kit::style_group_height(crate::widget_specs::spec_style(props, kind, "option").button().text_shadows.len(), false);
         let substring_ink = option_ink + kit::UNDER + option_h + kit::END_FIELD + 24.0;
-        let substring_h = kit::style_group_height(kit::spec_style(props, kind, "substring").button().text_shadows.len(), false);
+        let substring_h = kit::style_group_height(crate::widget_specs::spec_style(props, kind, "substring").button().text_shadows.len(), false);
         let h = if open_style { substring_ink + kit::UNDER + substring_h + kit::END_FIELD } else { style + kit::END_SWITCH };
         kit::body(ui, h, |ui, x, w, top| {
             let mut opts = options.clone();
@@ -617,7 +617,7 @@ fn autocomplete_section(ui: &mut Ui, ctx: &mut PanelCtx) {
                     kit::label(ui, x, top + ink, name);
                     let before = autocomplete_style(props, kind, prefix);
                     let mut after = before.clone();
-                    kit::style_group(ui, x, w, top + ink + kit::UNDER, id, salt, &mut after, theme, bindings, choices, kit::prefixed(prefix), false);
+                    kit::style_group(ui, x, w, top + ink + kit::UNDER, id, salt, &mut after, theme, bindings, choices, crate::widget_specs::prefixed(prefix), false);
                     kit::store_spec_style(props, prefix, &before, &after);
                 }
             }
@@ -627,7 +627,7 @@ fn autocomplete_section(ui: &mut Ui, ctx: &mut PanelCtx) {
 
 /// An Autocomplete style (option, substring) as the panel edits it: Body Medium until set.
 fn autocomplete_style(p: &WidgetProps, kind: Kind, prefix: &str) -> WidgetProps {
-    let mut s = kit::spec_style(p, kind, prefix);
+    let mut s = crate::widget_specs::spec_style(p, kind, prefix);
     if s.style().is_empty() { *s.style_mut() = "Body Medium".into(); }
     s
 }
@@ -921,11 +921,11 @@ return InkWell(onTap: () => onSelected(option), child: Builder(builder: (context
 
 /// A custom style (label, hint, error) as Dart: its theme style with what the group set over it.
 fn custom_style_code(g: &Gen, p: &WidgetProps, k: Kind, prefix: &str) -> String {
-    let mut s = kit::spec_style(p, k, prefix);
+    let mut s = crate::widget_specs::spec_style(p, k, prefix);
     // A Label style left without a colour is in its own Secondary Text, as the panel shows it (69-textfield/04…06)
     // and the original's canvas draws the hint (69-textfield/01-ajout).
     if *s.color() == ColorRef::None && !s.bindings.contains_key("color") && s.style().starts_with("Label") {
-        *s.color_mut() = kit::style_color(s.style());
+        *s.color_mut() = crate::widget_specs::style_color(s.style());
     }
     g.text_style_code(&s, s.style())
 }
@@ -1281,7 +1281,7 @@ mod tests {
         let mut p = Project::blank("Styles");
         let mut field = Node::new(Kind::TextField);
         super::palette_defaults(&mut field);
-        let before = kit::spec_style(&field.props, Kind::TextField, "label");
+        let before = crate::widget_specs::spec_style(&field.props, Kind::TextField, "label");
         assert_eq!((before.style().as_str(), before.color()), ("Label Medium", &crate::model::ColorRef::None));
         let mut after = before.clone();
         after.button_mut().font_family = "Roboto".into();
@@ -1296,7 +1296,7 @@ mod tests {
         p.pages[0].root.children.push(field);
         let back: Project = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
         let n = back.pages[0].root.find(id).unwrap();
-        assert_eq!(kit::spec_style(&n.props, Kind::TextField, "label"), after);
+        assert_eq!(crate::widget_specs::spec_style(&n.props, Kind::TextField, "label"), after);
         let code = crate::codegen::widgets_page_file(&back, &back.pages[0]).text;
         assert!(code.contains("labelStyle: context.appTextStyles.labelMedium.override(color: context.appColors.primary, fontWeight: FontWeight.w700, fontFamily: 'Roboto', fontStyle: FontStyle.italic, letterSpacing: 1.5, shadows: ["), "{code}");
         let mut props = n.props.clone();

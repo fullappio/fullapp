@@ -13,6 +13,7 @@ use crate::column_props::{bound_chip, icon_bar, label_at, label_line, search_dro
 use crate::model::{ColorRef, Theme, VarType, WidgetProps};
 use crate::setup_kit::{bold, icon, lucide, regular};
 use crate::widgets::panel::PanelCtx;
+pub use crate::widget_specs::{gradient_colors, gradient_stops, set_gradient_colors, set_spec_align, set_spec_color, set_spec_f32, spec_align, spec_color, spec_f32};
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
 pub const TEXT: Color32 = crate::app_details::TEXT;
@@ -215,43 +216,8 @@ pub fn title_info(ui: &mut Ui, row: Rect, title: Rect, info: &str) {
     tip(ui, Id::new(("layout-title-info", info.len(), row.top() as i32)), row, anchor, info, 279.0, true);
 }
 
-/// A spec value as a number.
-pub fn spec_f32(p: &WidgetProps, key: &str) -> Option<f32> {
-    p.spec.get(key).and_then(|v| v.trim().parse::<f32>().ok())
-}
 
-pub fn set_spec_f32(p: &mut WidgetProps, key: &str, v: Option<f32>) {
-    match v {
-        Some(v) => { p.spec.insert(key.into(), crate::codegen::dart_f32(v)); }
-        None => { p.spec.remove(key); }
-    }
-}
 
-/// A colour kept in the spec (« Primary », « #33000000 »).
-pub fn spec_color(p: &WidgetProps, key: &str, default: ColorRef) -> ColorRef {
-    match p.spec.get(key) {
-        Some(s) if s.is_empty() => ColorRef::None,
-        Some(s) => crate::widgets::color_from(key, serde_json::json!(s)).unwrap_or(default),
-        None => default,
-    }
-}
-
-pub fn set_spec_color(p: &mut WidgetProps, key: &str, c: &ColorRef) {
-    let v = match crate::widgets::color_value(c) { serde_json::Value::String(s) => s, _ => String::new() };
-    p.spec.insert(key.into(), v);
-}
-
-/// A widget alignment kept in the spec (« x,y »), None while unset.
-pub fn spec_align(p: &WidgetProps, key: &str) -> Option<(f32, f32)> {
-    p.spec.get(key).and_then(|v| v.split_once(',')).and_then(|(x, y)| Some((x.trim().parse().ok()?, y.trim().parse().ok()?)))
-}
-
-pub fn set_spec_align(p: &mut WidgetProps, key: &str, v: Option<(f32, f32)>) {
-    match v {
-        Some((x, y)) => { p.spec.insert(key.into(), format!("{x},{y}")); }
-        None => { p.spec.remove(key); }
-    }
-}
 
 /// The X / Y fields and the 3 × 3 grid of an alignment, from `top` (X's line 13 under it, the fields and the grid 27
 /// under it): crate::common_props::alignment_area.
@@ -284,25 +250,6 @@ pub const FITS: [(&str, char, &str); 7] = [("fill", '\u{e121}', "Fill"), ("conta
 pub const IMPLICIT_TIP: &str = "Control whether and how the container widget will animate when some of its properties changes when the app is running.";
 /// The new gradient's colours (06-gradient-on: Primary, Secondary, at 0 and 1).
 pub const GRADIENT_DEFAULT: [&str; 2] = ["Primary", "Secondary"];
-
-/// The gradient's colours: the spec's list, or the fill and Gradient To of a gradient made before.
-pub fn gradient_colors(p: &WidgetProps) -> Vec<ColorRef> {
-    match p.spec.get("gradient_colors") {
-        Some(list) => list.split(';').map(|c| if c.is_empty() { ColorRef::None } else { crate::widgets::color_from("gradient", serde_json::json!(c)).unwrap_or(ColorRef::None) }).collect(),
-        None => vec![p.fill().clone(), p.gradient_to().clone()],
-    }
-}
-
-pub fn set_gradient_colors(p: &mut WidgetProps, colors: &[ColorRef]) {
-    let list: Vec<String> = colors.iter().map(|c| match crate::widgets::color_value(c) { serde_json::Value::String(s) => s, _ => String::new() }).collect();
-    p.spec.insert("gradient_colors".into(), list.join(";"));
-}
-
-/// Each colour's Transition Point (spec "gradient_stops"; spread evenly while unset).
-pub fn gradient_stops(p: &WidgetProps, n: usize) -> Vec<Option<f32>> {
-    let set: Vec<Option<f32>> = p.spec.get("gradient_stops").map(|s| s.split(',').map(|v| v.trim().parse().ok()).collect()).unwrap_or_default();
-    (0..n).map(|i| set.get(i).copied().flatten()).collect()
-}
 
 /// The Container's « Child Alignment »: unset until a point or a value is chosen (spec "child_align").
 fn child_align(p: &WidgetProps) -> Option<(f32, f32)> {

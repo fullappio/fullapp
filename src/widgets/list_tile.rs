@@ -390,7 +390,7 @@ pub(super) fn code(g: &Gen, n: &Node, name: &str, control: impl FnOnce(Call) -> 
         .arg("title", g.bound_look(p, &g.bound_text(p, "text", p.text()), &lt.title, "text"))
         .arg_if(!p.label().is_empty() || p.bindings.contains_key("label"), "subtitle", || g.bound_look(p, &g.bound_text(p, "label", p.label()), &lt.subtitle, "label"))
         .arg_if(*p.fill() != ColorRef::None || p.bindings.contains_key("fill"), "tileColor", || g.bound_color(p, "fill", p.fill()));
-    let k = crate::right::RADIUS_KEYS;
+    let k = crate::widgets::RADIUS_KEYS;
     let corner_bound = k.iter().any(|key| p.bindings.contains_key(*key));
     let tile = control(tile)
         .arg("dense", lt.dense.to_string())
@@ -439,7 +439,7 @@ pub(super) fn tile_call(g: &Gen, n: &Node) -> Call {
         let colour = if *p.color() == ColorRef::None && !p.bindings.contains_key("color") { color(&ColorRef::theme("Secondary Text")) } else { g.bound_color(p, "color", p.color()) };
         tile = tile.arg("trailing", format!("Icon({}, color: {colour}, size: {size:.1})", g.bound_icon(p, "trailing_icon", p.icon())));
     }
-    let k = crate::right::RADIUS_KEYS;
+    let k = crate::widgets::RADIUS_KEYS;
     let corner_bound = k.iter().any(|key| p.bindings.contains_key(*key));
     // Corners never set are Border Radius in each, as the panel shows them.
     let r = lt.radius.unwrap_or([p.radius(); 4]);

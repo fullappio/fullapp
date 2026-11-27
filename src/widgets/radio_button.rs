@@ -153,7 +153,7 @@ fn text_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
     kit::body(ui, t + kit::style_group_height_with(ctx.props.button().text_shadows.len(), true, false) + kit::END_FIELD, |ui, x, w, top| {
         let unset = ctx.props.style().is_empty();
         if unset { *ctx.props.style_mut() = "Body Medium".into(); }
-        kit::style_group_with(ui, x, w, top + t, ctx.id, 0, ctx.props, ctx.theme, ctx.bindings, ctx.choices, kit::OWN, true, false);
+        kit::style_group_with(ui, x, w, top + t, ctx.id, 0, ctx.props, ctx.theme, ctx.bindings, ctx.choices, crate::widget_specs::OWN, true, false);
         if unset && ctx.props.style() == "Body Medium" { ctx.props.style_mut().clear(); }
     });
 }
@@ -166,7 +166,7 @@ fn selected_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
     let switch = 10.0;
     let head = switch + 41.0;
     let t = head + 30.0 + kit::UNDER;
-    let shadows = kit::spec_style(ctx.props, Kind::RadioButton, "selected").button().text_shadows.len();
+    let shadows = crate::widget_specs::spec_style(ctx.props, Kind::RadioButton, "selected").button().text_shadows.len();
     let h = if on { t + kit::style_group_height_with(shadows, true, false) + kit::END_FIELD + 3.0 } else { switch + kit::END_SWITCH + 2.0 };
     kit::body(ui, h, |ui, x, w, top| {
         let (id, theme, choices) = (ctx.id, ctx.theme, ctx.choices);
@@ -177,9 +177,9 @@ fn selected_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
         }
         if !on { return; }
         kit::sub_head(ui, x, w, top + head, egui::Id::new(("rb-selected-head", id)), "Radio Button Selected Text Style");
-        let before = kit::spec_style(ctx.props, Kind::RadioButton, "selected");
+        let before = crate::widget_specs::spec_style(ctx.props, Kind::RadioButton, "selected");
         let mut after = before.clone();
-        kit::style_group_with(ui, x, w, top + t, id, 6, &mut after, theme, ctx.bindings, choices, kit::prefixed("selected"), true, false);
+        kit::style_group_with(ui, x, w, top + t, id, 6, &mut after, theme, ctx.bindings, choices, crate::widget_specs::prefixed("selected"), true, false);
         kit::store_spec_style(ctx.props, "selected", &before, &after);
     });
     crate::right::section_rule(ui);
@@ -291,7 +291,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     c.arg("textStyle", g.text_style_code(p, if p.style().is_empty() { "Body Medium" } else { p.style() }))
         // The selected option's own style: the whole group (family, weight, line height, letter spacing…) and its ⚙.
         .arg_if(ws::on(p, k, "selected.custom"), "selectedTextStyle", || {
-            let s = crate::form_kit::spec_style(p, k, "selected");
+            let s = crate::widget_specs::spec_style(p, k, "selected");
             g.text_style_code(&s, if s.style().is_empty() { "Body Medium" } else { s.style() })
         })
         .arg_if(g.spec_color(p, k, "unselected_color").is_some(), "inactiveRadioButtonColor", || g.spec_color(p, k, "unselected_color").unwrap_or_default())

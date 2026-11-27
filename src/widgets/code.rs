@@ -107,11 +107,11 @@ impl Gen<'_> {
     /// BorderRadius.only, else BorderRadius.circular of the radius or its variable (Container, Card).
     pub(crate) fn radius_code(&self, p: &WidgetProps) -> String {
         let corners: Option<Vec<f32>> = p.spec.get("radii").map(|s| s.split(',').filter_map(|x| x.trim().parse().ok()).collect()).filter(|v: &Vec<f32>| v.len() == 4);
-        let corner_bound = crate::right::RADIUS_KEYS.iter().any(|k| p.bindings.contains_key(*k));
+        let corner_bound = crate::widgets::RADIUS_KEYS.iter().any(|k| p.bindings.contains_key(*k));
         if corners.is_some() || corner_bound {
             let v = corners.unwrap_or_else(|| vec![p.radius(); 4]);
             let names = ["topLeft", "topRight", "bottomLeft", "bottomRight"];
-            let parts: Vec<String> = (0..4).map(|i| format!("{}: Radius.circular({:.1})", names[i], self.number(p, crate::right::RADIUS_KEYS[i], v[i]))).collect();
+            let parts: Vec<String> = (0..4).map(|i| format!("{}: Radius.circular({:.1})", names[i], self.number(p, crate::widgets::RADIUS_KEYS[i], v[i]))).collect();
             format!("BorderRadius.only({})", parts.join(", "))
         } else {
             format!("BorderRadius.circular({:.1})", self.number(p, "radius", p.radius()))
@@ -199,5 +199,39 @@ impl Gen<'_> {
             extra.push_str(&format!("shadows: [{}], ", shadows.join(", ")));
         }
         if extra.is_empty() { style(base) } else { format!("{}.override({})", style(base), extra.trim_end_matches(", ")) }
+    }
+}
+
+pub fn decimal(v: f64) -> String { crate::shaders::dart_double(v) }
+pub fn corners(p: &WidgetProps, kind: Kind, key: &str) -> [Option<f32>; 4] {
+    if let Some(v) = p.spec.get("radii") {
+        let v: Vec<Option<f32>> = v.split(',').map(|s| s.trim().parse().ok()).collect();
+        if v.len() == 4 { return [v[0], v[1], v[2], v[3]]; }
+    }
+    let all = crate::widget_specs::opt(p, kind, key);
+    [all; 4]
+}
+pub fn radius_dart(g: &crate::codegen::Gen, p: &WidgetProps, kind: Kind, key: &str, all: &str) -> String {
+    let keys = crate::widgets::RADIUS_KEYS;
+    if p.spec.contains_key("radii") || keys.iter().any(|k| p.bindings.contains_key(*k)) {
+        let c = corners(p, kind, key);
+        let v = |i: usize| match crate::bindings::dart_value(g.project, p, keys[i]) {
+            Some(var) => format!("({var}).toDouble()"),
+            None => decimal(c[i].unwrap_or(0.0) as f64),
+        };
+        return format!("BorderRadius.only(topLeft: Radius.circular({}), topRight: Radius.circular({}), bottomLeft: Radius.circular({}), bottomRight: Radius.circular({}))", v(0), v(1), v(2), v(3));
+    }
+    format!("BorderRadius.circular({all})")
+}
+
+pub fn dart_type(label: &str) -> &'static str {
+    match label {
+        "Integer" => "int",
+        "Double" => "double",
+        "Boolean" => "bool",
+        "String" | "ImagePath" | "VideoPath" | "AudioPath" => "String",
+        "Color" => "Color",
+        "DateTime" => "DateTime",
+        _ => "Object",
     }
 }

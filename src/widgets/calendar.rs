@@ -209,7 +209,7 @@ fn calendar_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
         if !fr::head(ui, &mut f, id, title) { continue; }
         f.end -= 6.0 - 5.0;
         let t = f.end + 12.0 + 19.0;
-        let mut q = crate::form_kit::spec_style(ctx.props, k, key);
+        let mut q = crate::widget_specs::spec_style(ctx.props, k, key);
         *q.style_mut() = ws::text(ctx.props, k, key);
         let before = q.clone();
         let selected = key == "selected_style";
@@ -246,10 +246,10 @@ fn calendar_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
 }
 
 /// A style section's text style: its theme style, with what its rows changed (size, colour, family, weight, line
-/// height, letter spacing, styling: crate::form_kit::spec_style under `key`), else `extra` over it.
+/// height, letter spacing, styling: crate::widget_specs::spec_style under `key`), else `extra` over it.
 fn look(g: &Gen, p: &WidgetProps, key: &str, extra: &str) -> String {
     let name = crate::widget_specs::text(p, Kind::Calendar, key);
-    let mut q = crate::form_kit::spec_style(p, Kind::Calendar, key);
+    let mut q = crate::widget_specs::spec_style(p, Kind::Calendar, key);
     *q.style_mut() = name.clone();
     let prefix = format!("{key}.");
     if !p.spec.keys().any(|k| k.starts_with(&prefix)) {

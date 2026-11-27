@@ -20,6 +20,7 @@ use crate::model::{ColorRef, Kind, VarType, WidgetProps};
 use crate::widget_specs::{self as ws, F, R};
 use crate::widgets::panel::PanelCtx;
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Id, Rect, Sense, Stroke, StrokeKind, Ui};
+pub use crate::widgets::code::{corners, decimal, radius_dart};
 
 pub const TEXT: Color32 = crate::app_details::TEXT;
 pub const MUTED: Color32 = crate::app_details::MUTED;
@@ -162,8 +163,6 @@ pub fn number_field(ui: &mut Ui, r: Rect, id: Id, value: &str, right: f32) -> Op
     out
 }
 
-/// A number as the original writes it in a field: « 300.0 », « 0.65 ».
-pub fn decimal(v: f64) -> String { crate::shaders::dart_double(v) }
 
 /// The original's switch: a 30 × 18 track, 9 round, a white knob of 7; centred on the line `cy`, ending at `right`.
 /// Greyed (`dim`): the track #2B2678 and the knob grey (Should Apply Blur on until set: 42-blur).
@@ -745,16 +744,6 @@ fn rive_animations(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, row: &R) {
 
 // ---------------------------------------------------------------------------------------------- Border Radius
 
-/// The corners of a Border Radius as stored in the spec: `key` (all corners), « radii » (top left, top right, bottom
-/// left, bottom right) once they differ.
-pub fn corners(p: &WidgetProps, kind: Kind, key: &str) -> [Option<f32>; 4] {
-    if let Some(v) = p.spec.get("radii") {
-        let v: Vec<Option<f32>> = v.split(',').map(|s| s.trim().parse().ok()).collect();
-        if v.len() == 4 { return [v[0], v[1], v[2], v[3]]; }
-    }
-    let all = ws::opt(p, kind, key);
-    [all; 4]
-}
 
 /// Border Radius as the original draws it: « Border Radius », then the each-corner | all-corners pair (🔓 🔒 in a
 /// well 80 × 23), Copy (`copy`), the radius token's hexagon and the reset at the content's end. Each corner: four
@@ -823,7 +812,7 @@ pub fn border_radius(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, key: &'stati
         let mut changed = false;
         for (slot, (cx, cy)) in [(0usize, (0.0, 0.0)), (1, (1.0, 0.0)), (2, (0.0, 1.0)), (3, (1.0, 1.0))] {
             let cell = Rect::from_min_size(pos2(f.x + cx * 170.0, cap + 22.0 + cy * 40.0), vec2(106.0, FIELD));
-            let bkey = crate::right::RADIUS_KEYS[slot];
+            let bkey = crate::widgets::RADIUS_KEYS[slot];
             if bound_chip(ui, cell, bkey, VarType::Double, ctx.bindings) { continue; }
             let shown = values[slot].map(|v| decimal(v as f64)).unwrap_or_default();
             if let Some(t) = number_field(ui, cell, Id::new(("ff-radius-corner", node, key, slot)), &shown, 26.0) {
@@ -847,21 +836,6 @@ pub fn border_radius(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, key: &'stati
     }
 }
 
-/// The Dart of a Border Radius kept by `border_radius`: BorderRadius.only of the corners once they differ, else
-/// BorderRadius.circular of `all` (its variable or its number).
-pub fn radius_dart(g: &crate::codegen::Gen, p: &WidgetProps, kind: Kind, key: &str, all: &str) -> String {
-    let keys = crate::right::RADIUS_KEYS;
-    if p.spec.contains_key("radii") || keys.iter().any(|k| p.bindings.contains_key(*k)) {
-        let c = corners(p, kind, key);
-        // Each corner, or the variable set on it (its ⚙).
-        let v = |i: usize| match crate::bindings::dart_value(g.project, p, keys[i]) {
-            Some(var) => format!("({var}).toDouble()"),
-            None => decimal(c[i].unwrap_or(0.0) as f64),
-        };
-        return format!("BorderRadius.only(topLeft: Radius.circular({}), topRight: Radius.circular({}), bottomLeft: Radius.circular({}), bottomRight: Radius.circular({}))", v(0), v(1), v(2), v(3));
-    }
-    format!("BorderRadius.circular({all})")
-}
 
 // ---------------------------------------------------------------------------------------------- composite rows
 

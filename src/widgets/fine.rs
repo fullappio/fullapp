@@ -13,6 +13,7 @@ use crate::setup_kit::{icon, lucide, regular, semibold};
 use crate::text_panel as tp;
 use crate::widgets::panel::PanelCtx;
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Rect, Sense, Stroke, StrokeKind, Ui};
+pub use crate::widgets::code::dart_type;
 
 pub const MUTED: Color32 = crate::app_details::MUTED;
 pub const TEXT: Color32 = crate::app_details::TEXT;
@@ -702,18 +703,6 @@ pub const DATA_TYPES: [(&str, VarType); 19] = [("Integer", VarType::Integer), ("
     // 62-draggable/06: the list runs on to these four (the panel's names, without a space in SQLiteRow).
     ("Data Type", VarType::DataType), ("Enum", VarType::Enum), ("SQLiteRow", VarType::SqliteRow), ("UploadedFile", VarType::UploadedFile)];
 
-/// The Dart type of a data type's value (Draggable<T>, DragTarget<T>).
-pub fn dart_type(label: &str) -> &'static str {
-    match label {
-        "Integer" => "int",
-        "Double" => "double",
-        "Boolean" => "bool",
-        "String" | "ImagePath" | "VideoPath" | "AudioPath" => "String",
-        "Color" => "Color",
-        "DateTime" => "DateTime",
-        _ => "Object",
-    }
-}
 
 /// Type: the box with the type's icon before its name, the list of DATA_TYPES with theirs; the one picked.
 pub fn type_select(ui: &mut Ui, r: Rect, id: Id, current: &str) -> Option<usize> {

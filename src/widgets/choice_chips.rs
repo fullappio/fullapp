@@ -256,8 +256,8 @@ fn disable(ui: &mut Ui, ctx: &mut PanelCtx) {
     super::form_b::switch_section(ui, ctx, "Disable", "disabled", &mut on, |ui, ctx, top| {
         let mut lay = super::fine::Lay::new(ui);
         lay.y = top + 2.0;
-        let mut c = crate::layout_props::spec_color(ctx.props, "disabled_color", ColorRef::None);
-        if super::form_b::color(ui, &lay, ctx, lay.x, "Disabled Color", Some(("disabled_color", VarType::Color)), &mut c) { crate::layout_props::set_spec_color(ctx.props, "disabled_color", &c); }
+        let mut c = crate::widget_specs::spec_color(ctx.props, "disabled_color", ColorRef::None);
+        if super::form_b::color(ui, &lay, ctx, lay.x, "Disabled Color", Some(("disabled_color", VarType::Color)), &mut c) { crate::widget_specs::set_spec_color(ctx.props, "disabled_color", &c); }
         lay.next(super::fine::ROW);
         lay.y - top + 1.0
     });
@@ -348,7 +348,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     // Disable's condition (a Boolean variable; none set, always disabled) and its Disabled Color on both styles.
     let condition = if c.disabled { crate::bindings::dart_value(g.project, p, "disabled") } else { None };
     let disabled_color = (c.disabled && (p.spec.get("disabled_color").is_some_and(|v| !v.is_empty()) || p.bindings.contains_key("disabled_color")))
-        .then(|| g.bound_color(p, "disabled_color", &crate::layout_props::spec_color(p, "disabled_color", ColorRef::None)));
+        .then(|| g.bound_color(p, "disabled_color", &crate::widget_specs::spec_color(p, "disabled_color", ColorRef::None)));
     let tint = |bg: String| match (&disabled_color, &condition) { (Some(d), Some(cond)) => format!("({cond}) ? {d} : {bg}"), (Some(d), None) => d.clone(), _ => bg };
     let selected = look(&c.selected, tint(g.bound_color(p, "fill", p.fill())), true);
     let unselected_color = if c.unselected.color == ColorRef::None { crate::codegen::theme_color("secondaryBackground") } else { g.bound_color(p, "chip_unselected", &c.unselected.color) };
@@ -539,7 +539,7 @@ mod parity_tests {
         let mut n = Node::new(Kind::ChoiceChips);
         n.props.spec.insert("layout_type".into(), "Row".into());
         n.props.chips_mut().disabled = true;
-        crate::layout_props::set_spec_color(&mut n.props, "disabled_color", &ColorRef::theme("Alternate"));
+        crate::widget_specs::set_spec_color(&mut n.props, "disabled_color", &ColorRef::theme("Alternate"));
         let code = page_code(n);
         assert!(code.contains("SingleChildScrollView(scrollDirection: Axis.horizontal, child: FullChoiceChips("), "{code}");
         assert!(code.contains("onChanged: null") && code.contains("backgroundColor: context.appColors.alternate"), "{code}");

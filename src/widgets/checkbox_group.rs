@@ -214,14 +214,14 @@ fn checked_style(ui: &mut Ui, ctx: &mut PanelCtx) {
 
 /// Unchecked Label Text Style (06…08): the same block on the style kept under « unchecked » in the spec.
 fn unchecked_style(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let before = crate::form_kit::spec_style(ctx.props, Kind::CheckboxGroup, "unchecked");
+    let before = crate::widget_specs::spec_style(ctx.props, Kind::CheckboxGroup, "unchecked");
     let mut tmp = before.clone();
     // Its variables under the plain names while it is drawn, back under « unchecked.… » after.
     let mut bindings = tmp.bindings.clone();
     super::form_b::apart(ui, ctx, 2, &mut tmp, &mut bindings, |ui, ctx| {
         super::fine::body(ui, |ui, lay| { super::fine::text_block(ui, lay, ctx, super::fine::TextBlock { styling: false, color: "Primary Text" }); lay.space(-14.0); });
     });
-    let keys = crate::form_kit::prefixed("unchecked");
+    let keys = crate::widget_specs::prefixed("unchecked");
     for (plain, prefixed) in [("font_size", keys.size), ("color", keys.color), ("line_height", keys.line_height), ("letter_spacing", keys.letter_spacing)] {
         match bindings.get(plain) { Some(b) => { ctx.bindings.insert(prefixed.into(), b.clone()); } None => { ctx.bindings.remove(prefixed); } }
     }
@@ -249,7 +249,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("labelPadding", edge(&ws::pad(p, k, "label_pad")))
         .arg("borderRadius", format!("{:.1}", g.number(p, "radius", ws::num(p, k, "radius"))))
         .arg("textStyle", g.text_style_code(p, if p.style().is_empty() { "Body Medium" } else { p.style() }))
-        .arg("uncheckedTextStyle", { let u = crate::form_kit::spec_style(p, k, "unchecked"); g.text_style_code(&u, if u.style().is_empty() { "Body Medium" } else { u.style() }) });
+        .arg("uncheckedTextStyle", { let u = crate::widget_specs::spec_style(p, k, "unchecked"); g.text_style_code(&u, if u.style().is_empty() { "Body Medium" } else { u.style() }) });
     for (key, arg) in [("checked", "activeColor"), ("border", "checkboxBorderColor"), ("check", "checkColor")] {
         if let Some(color) = g.spec_color(p, k, key) { c = c.arg(arg, color); }
     }
@@ -375,7 +375,7 @@ mod parity_tests {
         let mut p = Project::blank("Group");
         p.app_state.push(crate::model::Variable::new("locked", crate::model::VarType::Boolean, "false"));
         let mut n = Node::new(Kind::CheckboxGroup);
-        let before = crate::form_kit::spec_style(&n.props, Kind::CheckboxGroup, "unchecked");
+        let before = crate::widget_specs::spec_style(&n.props, Kind::CheckboxGroup, "unchecked");
         let mut after = before.clone();
         after.button_mut().font_weight = 700;
         *after.italic_mut() = true;

@@ -864,7 +864,7 @@ fn cached_network(g: &Gen, image: Call, url: &str, fade: f32) -> Call {
 fn error_image(g: &Gen, p: &WidgetProps, image: Call, cached_widget: bool) -> Call {
     let arg = if cached_widget { "errorWidget" } else { "errorBuilder" };
     // App Assets › Error Image: the project's placeholder, at the picture's size and fit (crate::app_assets).
-    let builder = match crate::app_assets::error_image_path(g.project) {
+    let builder = match error_image_path(g.project) {
         Some(path) => {
             let mut a = vec![dart_str(&path)];
             for name in ["width", "height", "fit"] {
@@ -1269,3 +1269,9 @@ mod tests {
         assert!(crate::codegen::pubspec(&p).text.contains("cached_network_image"));
     }
 }
+
+pub fn error_image_path(p: &crate::model::Project) -> Option<String> {
+    let s = crate::settings::get(p, "assets.error_image", "");
+    (!s.trim().is_empty() && !crate::media::is_remote(&s)).then(|| crate::media::export_path(&s))
+}
+

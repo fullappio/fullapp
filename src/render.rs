@@ -7,6 +7,7 @@
 use crate::model::*;
 use egui::{epaint, pos2, vec2, Align2, Color32, CornerRadius, FontFamily, FontId, Painter, Pos2, Rect, Stroke, StrokeKind, Vec2};
 use std::collections::HashMap;
+pub use crate::widgets::toggle_icon::toggle_off_icon;
 
 /// DebugOverflowIndicatorMixin as compiled in the App: the marker is the last tenth of the box
 /// (_calculateOverflowRegions 0xfeacc0, PP+0x4978), its label sits 8.5 from the edge (PP+0x1b2a58),
@@ -206,11 +207,6 @@ pub const ICON_NAMES: &[&str] = &[
     "dark_mode",
 ];
 
-/// A Toggle Icon's default off icon: the outlined form of a Material icon (Font Awesome and custom
-/// icons stay the same).
-pub fn toggle_off_icon(on: &str) -> String {
-    if on.starts_with("fa:") || on.starts_with("custom:") { on.to_string() } else { format!("{on}_border") }
-}
 
 /// A widget's own alignment ("align_self": the Align the original wraps it in), x and y in -1..1.
 pub fn align_self(n: &Node) -> Option<(f32, f32)> {

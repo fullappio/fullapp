@@ -262,8 +262,8 @@ pub(crate) fn corners_of(p: &WidgetProps) -> Option<[f32; 4]> {
 
 /// The Box Shadow's values (14-box-shadow-on): its colour (#33000000), blur 4, spread (unset), offset 0 × 2.
 fn shadow_values(p: &WidgetProps) -> (ColorRef, f32, Option<f32>, f32, f32) {
-    let f = |k: &str| crate::layout_props::spec_f32(p, k);
-    (crate::layout_props::spec_color(p, "shadow_color", ColorRef::Custom([0, 0, 0, 0x33])), f("shadow_blur").unwrap_or(4.0), f("shadow_spread"), f("shadow_dx").unwrap_or(0.0), f("shadow_dy").unwrap_or(2.0))
+    let f = |k: &str| crate::widget_specs::spec_f32(p, k);
+    (crate::widget_specs::spec_color(p, "shadow_color", ColorRef::Custom([0, 0, 0, 0x33])), f("shadow_blur").unwrap_or(4.0), f("shadow_spread"), f("shadow_dx").unwrap_or(0.0), f("shadow_dy").unwrap_or(2.0))
 }
 
 /// `BoxShadow(…)` of the Box Shadow switch (Copy Style copies it).
@@ -280,17 +280,17 @@ pub(crate) fn gradient_code(_: &crate::codegen::Names, p: &WidgetProps) -> Strin
 }
 
 fn gradient_with(p: &WidgetProps, color: &dyn Fn(usize, &ColorRef) -> String) -> String {
-    let colors = crate::layout_props::gradient_colors(p);
+    let colors = crate::widget_specs::gradient_colors(p);
     let list: Vec<String> = colors.iter().enumerate().map(|(i, c)| color(i, c)).collect();
     let set = p.spec.contains_key("gradient_stops");
-    let stops: Vec<f32> = crate::layout_props::gradient_stops(p, colors.len()).iter().enumerate()
+    let stops: Vec<f32> = crate::widget_specs::gradient_stops(p, colors.len()).iter().enumerate()
         .map(|(i, s)| s.unwrap_or(if colors.len() > 1 { i as f32 / (colors.len() - 1) as f32 } else { 0.0 })).collect();
     let stops = if set { format!(", stops: [{}]", stops.iter().map(|s| format!("{s:.1}")).collect::<Vec<_>>().join(", ")) } else { String::new() };
     if p.spec.get("gradient_type").is_some_and(|t| t == "radial") {
-        let radius = crate::layout_props::spec_f32(p, "gradient_radius").map(|r| format!(", radius: {r:.1}")).unwrap_or_default();
+        let radius = crate::widget_specs::spec_f32(p, "gradient_radius").map(|r| format!(", radius: {r:.1}")).unwrap_or_default();
         return format!("RadialGradient(colors: [{}]{stops}{radius})", list.join(", "));
     }
-    match crate::layout_props::spec_f32(p, "gradient_angle").filter(|a| *a != 0.0) {
+    match crate::widget_specs::spec_f32(p, "gradient_angle").filter(|a| *a != 0.0) {
         Some(a) => {
             let r = (a as f64).to_radians();
             let (sx, cy) = (r.sin(), r.cos());
@@ -333,7 +333,7 @@ fn background_code(p: &WidgetProps) -> Option<String> {
     } else {
         format!("Image.network('{}').image", x.background_image.replace('\'', "\\'"))
     };
-    let align = crate::layout_props::spec_align(p, "bg_align").map(|(ax, ay)| format!(", alignment: AlignmentDirectional({ax:.1}, {ay:.1})")).unwrap_or_default();
+    let align = crate::widget_specs::spec_align(p, "bg_align").map(|(ax, ay)| format!(", alignment: AlignmentDirectional({ax:.1}, {ay:.1})")).unwrap_or_default();
     Some(format!("DecorationImage(fit: BoxFit.{fit}{align}, image: {image})"))
 }
 
@@ -359,7 +359,7 @@ fn decoration(g: &Gen, p: &WidgetProps) -> Call {
         d = d.arg("boxShadow", format!("[BoxShadow(blurRadius: {:.1}, color: Color(0x33000000), offset: Offset(0.0, {:.1}))]", elevation * 3.0, g.number(p, "elevation", elevation)));
     }
     // Each corner (spec "radii") or its variable, else all of them.
-    let rounded = p.radius() > 0.0 || p.bindings.contains_key("radius") || p.spec.contains_key("radii") || crate::right::RADIUS_KEYS.iter().any(|k| p.bindings.contains_key(*k));
+    let rounded = p.radius() > 0.0 || p.bindings.contains_key("radius") || p.spec.contains_key("radii") || crate::widgets::RADIUS_KEYS.iter().any(|k| p.bindings.contains_key(*k));
     d = d.arg_if(!p.circular() && rounded, "borderRadius", || g.radius_code(p));
     if has_border(p) {
         let colour = g.bound_color(p, "border_color", p.border_color());
@@ -466,7 +466,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         border_radius: radius,
         shape: if p.circular() { BoxShape::Circle } else { BoxShape::Rectangle },
         shadows,
-        gradient: p.gradient().then(|| crate::layout_props::gradient_colors(p).iter().map(|c| cx.color(c)).collect()),
+        gradient: p.gradient().then(|| crate::widget_specs::gradient_colors(p).iter().map(|c| cx.color(c)).collect()),
     };
     let (width, height) = (cx.dimension(p, "width", p.width_mode, p.width), cx.dimension(p, "height", p.height_mode, p.height));
     let mut b = compose::container(&mut cx.tree, ContainerSpec {
@@ -523,7 +523,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let mut c = Call::new(if x.implicit_animated { "AnimatedContainer" } else { "Container" });
     if x.implicit_animated {
         // Duration (ms) and Animation Curve (07-implicit-animated-on: 100, Unset = easeInOut).
-        let ms = crate::layout_props::spec_f32(p, "anim_duration").unwrap_or(100.0).round() as i64;
+        let ms = crate::widget_specs::spec_f32(p, "anim_duration").unwrap_or(100.0).round() as i64;
         let curve = p.spec.get("anim_curve").map(|c| format!("Curves.{}", crate::actions::curve_name(c))).unwrap_or_else(|| "Curves.easeInOut".into());
         c = c.arg("duration", format!("const Duration(milliseconds: {ms})")).arg("curve", curve);
     }

@@ -303,7 +303,7 @@ fn multi_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// DropDown Search: Is Searchable; on, Search Hint Text (Text ⚙ « Search... » and its style: 12).
 fn search_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
     let on = crate::widget_specs::on(ctx.props, Kind::DropDown, "search");
-    let shadows = kit::spec_style(ctx.props, Kind::DropDown, "search").button().text_shadows.len();
+    let shadows = crate::widget_specs::spec_style(ctx.props, Kind::DropDown, "search").button().text_shadows.len();
     let head = 14.0 + 39.0;
     let text = head + 30.0;
     let t = text + kit::PITCH + kit::UNDER;
@@ -319,9 +319,9 @@ fn search_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
             let mut hint = crate::widget_specs::text(ctx.props, Kind::DropDown, "search_hint");
             if kit::text_field(ui, r, egui::Id::new(("dd-search-hint", id)), &mut hint, "") { ctx.props.spec.insert("search_hint".into(), hint); }
         }
-        let before = kit::spec_style(ctx.props, Kind::DropDown, "search");
+        let before = crate::widget_specs::spec_style(ctx.props, Kind::DropDown, "search");
         let mut after = before.clone();
-        kit::style_group_with(ui, x, w, top + t, id, 5, &mut after, theme, ctx.bindings, choices, kit::prefixed("search"), false, false);
+        kit::style_group_with(ui, x, w, top + t, id, 5, &mut after, theme, ctx.bindings, choices, crate::widget_specs::prefixed("search"), false, false);
         kit::store_spec_style(ctx.props, "search", &before, &after);
     });
 }
@@ -329,7 +329,7 @@ fn search_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// DropDown Label Text (70-dropdown/14): « Text ⚙ » and its field, then the label's text style group, as Search Hint
 /// Text's (its ⚙ under « label_text », « label.size »…).
 fn label_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let shadows = kit::spec_style(ctx.props, Kind::DropDown, "label").button().text_shadows.len();
+    let shadows = crate::widget_specs::spec_style(ctx.props, Kind::DropDown, "label").button().text_shadows.len();
     let text = kit::FIRST;
     let t = text + kit::PITCH + kit::UNDER;
     kit::body(ui, t + kit::style_group_height_with(shadows, false, false) + kit::END_FIELD, |ui, x, w, top| {
@@ -340,9 +340,9 @@ fn label_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
             let mut label = crate::widget_specs::text(ctx.props, Kind::DropDown, "label_text");
             if kit::text_field(ui, r, egui::Id::new(("dd-label-text", id)), &mut label, "") { ctx.props.spec.insert("label_text".into(), label); }
         }
-        let before = kit::spec_style(ctx.props, Kind::DropDown, "label");
+        let before = crate::widget_specs::spec_style(ctx.props, Kind::DropDown, "label");
         let mut after = before.clone();
-        kit::style_group_with(ui, x, w, top + t, id, 6, &mut after, theme, ctx.bindings, choices, kit::prefixed("label"), false, false);
+        kit::style_group_with(ui, x, w, top + t, id, 6, &mut after, theme, ctx.bindings, choices, crate::widget_specs::prefixed("label"), false, false);
         kit::store_spec_style(ctx.props, "label", &before, &after);
     });
 }
@@ -356,15 +356,15 @@ pub(crate) fn writes_label(p: &crate::model::WidgetProps) -> bool {
 
 /// The label's style: its theme style (Label Medium) in its Secondary Text unless coloured, as the TextField's.
 fn label_style_code(g: &Gen, p: &crate::model::WidgetProps) -> String {
-    let mut s = kit::spec_style(p, Kind::DropDown, "label");
-    if *s.color() == ColorRef::None && !s.bindings.contains_key("color") && s.style().starts_with("Label") { *s.color_mut() = kit::style_color(s.style()); }
+    let mut s = crate::widget_specs::spec_style(p, Kind::DropDown, "label");
+    if *s.color() == ColorRef::None && !s.bindings.contains_key("color") && s.style().starts_with("Label") { *s.color_mut() = crate::widget_specs::style_color(s.style()); }
     let style = if s.style().is_empty() { "Label Medium".to_string() } else { s.style().clone() };
     g.text_style_code(&s, &style)
 }
 
 /// The options' text: the text style group without Styling nor Text Align (70-dropdown/05); Text Color's ⚙ is kept
 /// under « text_color ».
-const DD_KEYS: kit::StyleKeys = kit::StyleKeys { size: "font_size", color: "text_color", line_height: "line_height", letter_spacing: "letter_spacing" };
+const DD_KEYS: crate::widget_specs::StyleKeys = crate::widget_specs::StyleKeys { size: "font_size", color: "text_color", line_height: "line_height", letter_spacing: "letter_spacing" };
 
 fn text_rows(ui: &mut Ui, ctx: &mut PanelCtx) { text_look(ui, ctx.id, ctx.props, ctx.theme, ctx.bindings, ctx.choices); }
 

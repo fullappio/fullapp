@@ -539,7 +539,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     for (name, key) in [("showWelcome", "welcome"), ("showWelcomeIcon", "welcome_icon_on"), ("suggestFollowUps", "follow_ups"), ("showHeader", "header"), ("showHeaderIcon", "header_icon_on"), ("showAvatars", "avatars"), ("autoScroll", "auto_scroll")] {
         if changed(p, key) { c = c.arg(name, g.spec_on(p, K, key)); }
     }
-    if changed(p, "welcome_icon") { c = c.arg("welcomeIcon", crate::icon_picker::dart(icon_of(&WELCOME_ICONS, &ws::text(p, K, "welcome_icon")))); }
+    if changed(p, "welcome_icon") { c = c.arg("welcomeIcon", crate::codegen::icon(icon_of(&WELCOME_ICONS, &ws::text(p, K, "welcome_icon")))); }
     c = color(c, "welcomeIconColor", "welcome_icon_color");
     let starters = prompts(p);
     if !starters.is_empty() {
@@ -548,7 +548,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     }
     c = color(c, "headerColor", "header_bg");
     c = color(c, "headerTextColor", "header_text");
-    if changed(p, "header_icon") { c = c.arg("headerIcon", crate::icon_picker::dart(icon_of(&HEADER_ICONS, &ws::text(p, K, "header_icon")))); }
+    if changed(p, "header_icon") { c = c.arg("headerIcon", crate::codegen::icon(icon_of(&HEADER_ICONS, &ws::text(p, K, "header_icon")))); }
     c = number(c, "avatarSize", "avatar_size");
     for (name, key, kind_key) in [("userAvatar", "user_avatar", "user_avatar_type"), ("aiAvatar", "ai_avatar", "ai_avatar_type")] {
         if changed(p, key) {

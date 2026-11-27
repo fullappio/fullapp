@@ -222,7 +222,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let active = g.bound_color(p, "color", p.color());
     // Each corner (they differ, or one comes from a variable), else every corner or its variable.
     let corners = check_corners(p);
-    let k = crate::right::RADIUS_KEYS;
+    let k = crate::widgets::RADIUS_KEYS;
     let radius = if corners.iter().any(|v| *v != corners[0]) || k.iter().any(|key| p.bindings.contains_key(*key)) {
         format!("BorderRadius.only(topLeft: Radius.circular({:.1}), topRight: Radius.circular({:.1}), bottomLeft: Radius.circular({:.1}), bottomRight: Radius.circular({:.1}))",
             g.number(p, k[0], corners[0]), g.number(p, k[1], corners[1]), g.number(p, k[2], corners[2]), g.number(p, k[3], corners[3]))

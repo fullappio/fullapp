@@ -194,7 +194,7 @@ fn audio_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
     f.end -= 1.0;
     if fr::head(ui, &mut f, id, "Playback Duration Text Style") {
         let t = f.end + 12.0 + 19.0;
-        let before = crate::form_kit::spec_style(ctx.props, k, "duration");
+        let before = crate::widget_specs::spec_style(ctx.props, k, "duration");
         let mut q = before.clone();
         use crate::model::TextAlignment as A;
         const ALIGNS: [(A, &str); 4] = [(A::Start, "start"), (A::Center, "center"), (A::End, "end"), (A::Justify, "justify")];

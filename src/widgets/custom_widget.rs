@@ -200,7 +200,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
         let value = p.custom_args().get(&arg.name).map(String::as_str).unwrap_or("");
         // An icon argument is a widget: the icon chosen (none: an empty box).
         if arg.ty == "Icon" {
-            return Some(format!("{}: {}", arg.name, if value.trim().is_empty() { "const SizedBox.shrink()".to_string() } else { format!("Icon({})", crate::icon_picker::dart(value)) }));
+            return Some(format!("{}: {}", arg.name, if value.trim().is_empty() { "const SizedBox.shrink()".to_string() } else { format!("Icon({})", crate::codegen::icon(value)) }));
         }
         // Nothing given to a parameter the widget's code gives a default (`this.cornerStyle = RadialBarCorner.bothCurve`):
         // its default, as FlutterFlow leaves it out (Ultimate Widget Pack's RadialBarChart took '' for an enum).

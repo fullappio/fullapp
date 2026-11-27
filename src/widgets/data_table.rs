@@ -416,7 +416,7 @@ fn border_radius(ui: &mut Ui, s: &mut Strip, radius: &mut ([f32; 4], bool)) -> (
         (glyph.left_bottom() - vec2(0.0, 18.0), glyph.left_bottom(), glyph.left_bottom() + vec2(18.0, 0.0)), (glyph.right_bottom() - vec2(18.0, 0.0), glyph.right_bottom(), glyph.right_bottom() - vec2(0.0, 18.0))] {
         ui.painter().line(vec![a, b, c], stroke);
     }
-    for (i, key) in crate::right::RADIUS_KEYS.iter().enumerate() {
+    for (i, key) in crate::widgets::RADIUS_KEYS.iter().enumerate() {
         let x = if i % 2 == 0 { s.x } else { s.x + s.w - 105.0 };
         let field = Rect::from_min_size(pos2(x, s.ink + 19.0 + 40.0 * (i / 2) as f32), vec2(105.0, 32.0));
         if !s.bound(ui, field, key) {

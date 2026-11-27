@@ -252,7 +252,7 @@ pub fn palette_defaults(node: &mut Node) {
 
 /// The original's error while Mux is off in the settings (54-muxbroadcast/06).
 pub fn rules(p: &Project, _: &Node) -> Vec<(u8, String)> {
-    if crate::mux_page::on(p) { return vec![]; }
+    if crate::settings::get(p, "mux.enabled", "false") == "true" { return vec![]; }
     vec![(2, "Mux Broadcast Config: Mux Broadcast must be enabled in the project settings.".into())]
 }
 

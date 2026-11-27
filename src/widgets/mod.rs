@@ -491,7 +491,8 @@ const OWN_BINDINGS: &[(Kind, &[&str])] = &[
     (Kind::GenUIChat, &["auto_scroll", "avatars", "follow_ups", "header", "header_icon_on", "welcome", "welcome_icon_on"]),
 ];
 /// Each corner of a corner editor (`right::RADIUS_KEYS`).
-const CORNERS: &[&str] = &["radius_tl", "radius_tr", "radius_bl", "radius_br"];
+pub const RADIUS_KEYS: [&str; 4] = ["radius_tl", "radius_tr", "radius_bl", "radius_br"];
+const CORNERS: &[&str] = &RADIUS_KEYS;
 /// A list tile's title and subtitle looks (`right::look_keys`).
 const TILE_TEXTS: &[&str] = &["title_font_size", "title_text_color", "title_line_height", "title_letter_spacing",
     "subtitle_font_size", "subtitle_text_color", "subtitle_line_height", "subtitle_letter_spacing"];

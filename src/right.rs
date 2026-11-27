@@ -1756,7 +1756,7 @@ pub(crate) fn radius_rows(ui: &mut Ui, salt: (&str, u64), id: u64, p: &mut Widge
 
 /// The variable keys of the four corners (top left, top right, bottom left, bottom right) and of
 /// the all-corners value, as the Container's export reads them.
-pub(crate) const RADIUS_KEYS: [&str; 4] = ["radius_tl", "radius_tr", "radius_bl", "radius_br"];
+pub(crate) use crate::widgets::RADIUS_KEYS;
 
 /// The corner editor with ⚙ inside each corner's field and beside the all-corners value
 /// (right/strips/container, placepicker), when `bound` gives the widget's variables.

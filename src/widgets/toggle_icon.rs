@@ -145,7 +145,7 @@ fn toggle_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
         } else {
             let (icon, icon_size) = (p.icon().clone(), p.icon_size());
             let f = p.form_mut();
-            let mut off = if f.off_icon.is_empty() { crate::render::toggle_off_icon(&icon) } else { f.off_icon.clone() };
+            let mut off = if f.off_icon.is_empty() { toggle_off_icon(&icon) } else { f.off_icon.clone() };
             if crate::icon_picker::button(&mut c, ("off-icon", id), &mut off, ctx.custom_icons) { f.off_icon = off; }
             if !fr::bound_chip(u, sr, size_key, VarType::Double, ctx.bindings) {
                 let v = f.off_icon_size.unwrap_or(icon_size);
@@ -192,7 +192,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         g.line(at, "},");
     });
     // An off icon from a String variable keeps the icon set, as the on icon's (Gen::icon_code).
-    let off = if f.off_icon.is_empty() { crate::render::toggle_off_icon(p.icon()) } else { f.off_icon.clone() };
+    let off = if f.off_icon.is_empty() { toggle_off_icon(p.icon()) } else { f.off_icon.clone() };
     let off_icon = Call::new("Icon").one_line()
         .inline(g.bound_icon(p, "off_icon", &off))
         .arg("color", g.bound_color(p, "off_icon_color", &f.off_icon_color))
@@ -217,7 +217,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let (icon, color, size) = if on {
         (p.icon().clone(), super::icon::icon_color(cx, p.color()), p.icon_size())
     } else {
-        let off = if f.off_icon.is_empty() { crate::render::toggle_off_icon(p.icon()) } else { f.off_icon.clone() };
+        let off = if f.off_icon.is_empty() { toggle_off_icon(p.icon()) } else { f.off_icon.clone() };
         let color = if f.off_icon_color == crate::model::ColorRef::None { cx.theme_color("Secondary Text") } else { cx.color(&f.off_icon_color) };
         (off, color, f.off_icon_size.unwrap_or(p.icon_size()))
     };
@@ -281,4 +281,8 @@ mod tests {
         assert!(code.contains("onPressed: () async {\n                safeSetState(() => context.read<AppState>().liked = !liked);\n              },\n              icon: liked ? "), "{code}");
         assert!(code.contains("onPressed: () async {\n                safeSetState(() => open = !open);\n              },\n              icon: open ? "), "{code}");
     }
+}
+
+pub fn toggle_off_icon(on: &str) -> String {
+    if on.starts_with("fa:") || on.starts_with("custom:") { on.to_string() } else { format!("{on}_border") }
 }

@@ -236,7 +236,8 @@ pub fn controller(id: impl std::fmt::Display) -> String {
 /// Small); its padding (spec "header_padding").
 fn header(p: &WidgetProps) -> (WidgetProps, [f32; 4]) {
     let spec = |k: &str| p.spec.get(k).map(|v| v.trim()).filter(|v| !v.is_empty());
-    let mut h = crate::layout::reserved::style_props(spec("header_style").unwrap_or("Title Medium"));
+    let mut h = WidgetProps::default();
+    *h.style_mut() = spec("header_style").unwrap_or("Title Medium").into();
     *h.text_mut() = p.text().clone();
     if let Some(size) = spec("header_size").and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite() && *v > 0.0) { *h.font_size_mut() = size; }
     if spec("header_bold") == Some("true") { *h.bold_mut() = true; }
