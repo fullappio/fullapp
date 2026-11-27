@@ -6,7 +6,6 @@
 //! GridView, Switch, ProgressBar, Column / Row / ListView settings.
 
 use super::{at, colour, flag, icon_value, num, padding_of, text_of, theme_style, words, Reader};
-use crate::bindings::Input;
 use crate::model::*;
 use serde_json::{json, Value};
 
@@ -64,13 +63,20 @@ fn declared_value(ty: crate::widgets::PropType, v: &Value, path: &str) -> Option
         PropType::Integer => number(v, path).filter(|x| x.is_finite()).map(|x| json!(x as i64)),
         PropType::Bool => on(v, path).map(Value::from),
         PropType::Text => input(v, path).and_then(Value::as_str).map(Value::from),
-        PropType::Choice(_) | PropType::Object => None,
+        PropType::Choice(choices) => input(v, path).and_then(Value::as_str).and_then(|raw| choice_of(choices, raw)).map(Value::from),
+        PropType::Object => None,
     }
 }
 
-/// A field of the widget's Additional Properties (`inspector.widget_fields`, `widgets::text_field::ADVANCED`).
-fn field(fields: &mut std::collections::BTreeMap<String, Input>, key: &str, ty: VarType, value: impl Into<String>) {
-    fields.insert(key.into(), Input::literal(ty, value));
+pub(crate) fn choice_of(choices: &[&'static str], raw: &str) -> Option<&'static str> {
+    if let Some(c) = choices.iter().find(|c| **c == raw) { return Some(c); }
+    let plain = |s: &str| s.chars().filter(char::is_ascii_alphanumeric).collect::<String>().to_ascii_lowercase();
+    let raw = plain(raw);
+    choices.iter().filter(|c| { let c = plain(c); !c.is_empty() && raw.ends_with(&c) }).max_by_key(|c| plain(c).len()).copied()
+}
+
+fn field(p: &mut WidgetProps, key: &str, value: impl Into<String>) {
+    crate::widgets::field::set_value(p, key, value);
 }
 
 /// FlutterFlow's weight (`w500`) as a number.
@@ -184,6 +190,16 @@ impl Reader<'_> {
             if let Some(value) = declared_value(prop.ty, v, path) {
                 let _ = (prop.set)(&mut n.props, value);
             }
+        }
+        for f in spec.advanced {
+            let Some(path) = f.ff else { continue };
+            let value = match f.ty {
+                VarType::Boolean => on(v, path).map(|b| b.to_string()),
+                VarType::Integer => number(v, path).filter(|x| x.is_finite()).map(|x| (x as i64).to_string()),
+                VarType::Double => number(v, path).filter(|x| x.is_finite()).map(crate::codegen::dart_f32),
+                _ => input(v, path).and_then(Value::as_str).map(str::to_string),
+            };
+            if let Some(value) = value { crate::widgets::field::set_value(&mut n.props, f.key, value); }
         }
     }
 
@@ -374,14 +390,7 @@ impl Reader<'_> {
                 // Every setting is a row of its own (`widgets::pin_code::ROWS`), which the canvas and the code read.
                 let c = group("pinCode");
                 let p = &mut n.props;
-                if let Some(k) = text_of(&c, "keyboardType") {
-                    put(p, "keyboard", match k.as_str() { "VISIBLE_PASSWORD" => "Visible Password".to_string(), "TEXT" => "Text".into(), "PHONE" => "Phone".into(), "EMAIL_ADDRESS" => "Email".into(), _ => "Number".into() });
-                }
-                if let Some(ch) = text_of(&c, "obscuringCharacterValue.inputValue").filter(|s| !s.is_empty()) { put(p, "obscuring", ch); }
                 if let Some(ms) = number(&c, "blinkDurationValue") { put(p, "blink_ms", (ms.round() as i64).to_string()); }
-                if let Some(ch) = text_of(&c, "hintCharacterValue.inputValue").filter(|s| !s.is_empty()) { put(p, "hint_char", ch); }
-                if let Some(a) = text_of(&c, "mainAxisAlignment") { put(p, "align", words(a.trim_start_matches("main_axis_").trim_start_matches("MAIN_AXIS_"))); }
-                if let Some(s) = text_of(&c, "shape") { put(p, "shape", match s.as_str() { "SHAPE_CIRCLE" => "Circle", "SHAPE_UNDERLINE" => "Underline", _ => "Box" }); }
             }
             Kind::Expandable => {
                 let e = group("expandable");
@@ -402,10 +411,10 @@ impl Reader<'_> {
             }
             Kind::GridView => {
                 let g = group("gridView");
-                let fields = &mut n.inspector.widget_fields;
-                if on(&g, "isHorizontalValue") == Some(true) { field(fields, "scrollDirection", VarType::String, "horizontal"); }
-                if let Some(s) = on(&g, "shrinkWrapValue") { field(fields, "shrinkWrap", VarType::Boolean, s.to_string()); }
-                if let Some(s) = on(&g, "primaryValue") { field(fields, "primary", VarType::Boolean, s.to_string()); }
+                let fields = &mut n.props;
+                if on(&g, "isHorizontalValue") == Some(true) { field(fields, "scrollDirection", "horizontal"); }
+                if let Some(s) = on(&g, "shrinkWrapValue") { field(fields, "shrinkWrap", s.to_string()); }
+                if let Some(s) = on(&g, "primaryValue") { field(fields, "primary", s.to_string()); }
             }
             Kind::ProgressBar => {
                 // A linear bar's End Radius (barRadius); a ring has none.
@@ -483,17 +492,12 @@ impl Reader<'_> {
         }
         // A password field shows its eye icon (FlutterFlow writes no switch for it).
         if p.obscure() { *p.password_toggle_mut() = true; }
-        let fields = &mut n.inspector.widget_fields;
-        if let Some(x) = on(&t, "enabledValue") { field(fields, "enabled", VarType::Boolean, x.to_string()); }
-        if let Some(x) = flag(&t, "showClearButton") { field(fields, "showClearIcon", VarType::Boolean, x.to_string()); }
-        if let Some(x) = on(&t, "autofocusValue") { field(fields, "autofocus", VarType::Boolean, x.to_string()); }
-        if let Some(x) = on(&t, "enableInteractiveSelection") { field(fields, "enableInteractiveSelection", VarType::Boolean, x.to_string()); }
-        if let Some(x) = on(&t, "readOnlyValue") { field(fields, "readOnly", VarType::Boolean, x.to_string()); }
+        let fields = &mut n.props;
         if let Some(h) = text_of(&t, "autoFillHint").filter(|h| !h.is_empty() && h != "NONE") {
             let name = match h.as_str() { "STREET_ADDRESS" => "streetAddressLine1".to_string(), other => dart_name(other) };
-            field(fields, "autofillHints", VarType::String, format!("AutofillHints.{name}"));
+            field(fields, "autofillHints", format!("AutofillHints.{name}"));
         }
-        if let Some(c) = colour(&t, "cursorColorValue") { field(fields, "cursorColor", VarType::String, crate::widget_specs::encode_color(&c)); }
+        if let Some(c) = colour(&t, "cursorColorValue") { field(fields, "cursorColor", crate::widget_specs::encode_color(&c)); }
         if let Some(k) = text_of(&t, "keyboardType").or_else(|| text_of(&t, "keyboardTypeValue.inputValue")) {
             let dart = match k.as_str() {
                 "DECIMAL" => "numberWithOptions(decimal: true)".to_string(),
@@ -501,38 +505,33 @@ impl Reader<'_> {
                 "DATE_TIME" | "DATETIME" => "datetime".into(),
                 other => dart_name(other),
             };
-            field(fields, "keyboardType", VarType::String, dart);
+            field(fields, "keyboardType", dart);
         }
         // A mask or a filter of FlutterFlow's list, or one of the template's own (written as it is).
         let pattern = |g: Option<&Value>, key: &str| g.and_then(|g| text_of(g, &format!("{key}.inputValue")).or_else(|| text_of(g, key))).filter(|s| !s.is_empty());
-        if let Some(m) = pattern(t.get("mask"), "maskValue") { field(fields, "mask", VarType::String, m); }
-        if let Some(f) = pattern(t.get("filter"), "patternValue") { field(fields, "filter", VarType::String, f); }
-        if let Some(c) = text_of(&t, "capitalization") { field(fields, "textCapitalization", VarType::String, c.to_lowercase()); }
+        if let Some(m) = pattern(t.get("mask"), "maskValue") { field(fields, "mask", m); }
+        if let Some(f) = pattern(t.get("filter"), "patternValue") { field(fields, "filter", f); }
+        if let Some(c) = text_of(&t, "capitalization") { field(fields, "textCapitalization", c.to_lowercase()); }
         if let Some(s) = text_of(&t, "submitType") {
-            field(fields, "textInputAction", VarType::String, if s == "SUBMIT_TYPE_NONE" { String::new() } else { s.to_lowercase() });
+            field(fields, "textInputAction", if s == "SUBMIT_TYPE_NONE" { String::new() } else { s.to_lowercase() });
         }
-        if let Some(m) = number(&t, "maxLengthValue").filter(|m| *m > 0.0) { field(fields, "maxLength", VarType::Integer, (m as i64).to_string()); }
+        if let Some(m) = number(&t, "maxLengthValue").filter(|m| *m > 0.0) { field(fields, "maxLength", (m as i64).to_string()); }
         if let Some(e) = text_of(&t, "maxLengthEnforcement") {
-            field(fields, "maxLengthEnforcement", VarType::String, if e == "ENFORCED" { "enforced" } else { "none" });
+            field(fields, "maxLengthEnforcement", if e == "ENFORCED" { "enforced" } else { "none" });
         }
-        if let Some(h) = flag(&t, "hideMaxLengthCounter") { field(fields, "hideCounter", VarType::Boolean, h.to_string()); }
-        if let Some(m) = number(&t, "minLinesValue").filter(|m| *m > 0.0) { field(fields, "minLines", VarType::Integer, (m as i64).to_string()); }
-        // Update Page On Text Change (with its delay) and On Focus Change.
-        if let Some(x) = flag(&t, "setStateOnChanged") { field(fields, "updateOnChange", VarType::Boolean, x.to_string()); }
         if let Some(ms) = number(&t, "debounceTimeValue").filter(|_| flag(&t, "setStateOnChanged") == Some(true)) {
-            field(fields, "updateDelay", VarType::Double, crate::codegen::dart_f32(ms));
+            field(fields, "updateDelay", crate::codegen::dart_f32(ms));
         }
-        if let Some(x) = flag(&t, "setStateOnFocusChanged") { field(fields, "updateOnFocus", VarType::Boolean, x.to_string()); }
         // Autocomplete: its options, the list's height, elevation, background and highlight colours.
         if autocomplete {
-            field(fields, "autocomplete", VarType::Boolean, "true");
+            field(fields, "autocomplete", "true");
             let options: Vec<String> = at(&t, "options.texts").and_then(Value::as_array).into_iter().flatten()
                 .filter_map(|o| text_of(o, "textValue.inputValue").or_else(|| text_of(o, "translatableText.textValue.inputValue"))).collect();
-            if !options.is_empty() { field(fields, "autocompleteOptions", VarType::String, serde_json::to_string(&options).unwrap_or_default()); }
-            if let Some(h) = number(&t, "optionsOverlayHeight.pixelsValue").filter(|h| h.is_finite() && *h > 0.0) { field(fields, "autocompleteHeight", VarType::Double, crate::codegen::dart_f32(h)); }
-            if let Some(e) = number(&t, "optionElevationValue") { field(fields, "autocompleteElevation", VarType::Double, crate::codegen::dart_f32(e)); }
-            if let Some(c) = colour(&t, "optionBackgroundColorValue") { field(fields, "autocompleteColor", VarType::String, crate::widget_specs::encode_color(&c)); }
-            if let Some(c) = colour(&t, "optionHighlightColorValue") { field(fields, "autocompleteHighlightColor", VarType::String, crate::widget_specs::encode_color(&c)); }
+            if !options.is_empty() { field(fields, "autocompleteOptions", serde_json::to_string(&options).unwrap_or_default()); }
+            if let Some(h) = number(&t, "optionsOverlayHeight.pixelsValue").filter(|h| h.is_finite() && *h > 0.0) { field(fields, "autocompleteHeight", crate::codegen::dart_f32(h)); }
+            if let Some(e) = number(&t, "optionElevationValue") { field(fields, "autocompleteElevation", crate::codegen::dart_f32(e)); }
+            if let Some(c) = colour(&t, "optionBackgroundColorValue") { field(fields, "autocompleteColor", crate::widget_specs::encode_color(&c)); }
+            if let Some(c) = colour(&t, "optionHighlightColorValue") { field(fields, "autocompleteHighlightColor", crate::widget_specs::encode_color(&c)); }
         }
     }
 }
@@ -616,7 +615,7 @@ mod tests {
         let tf = p.text_field();
         assert_eq!((tf.border_type.as_str(), tf.not_filled, tf.dense, tf.content_padding), ("Underline", true, true, [16.0, 15.0, 16.0, 15.0]));
         assert_eq!((&tf.focus_border_color, &tf.error_border_color, p.border_color(), p.border_width(), p.radius()), (&ColorRef::theme("Primary"), &ColorRef::theme("Error"), &ColorRef::theme("Alternate"), 1.0, 12.0));
-        let f = |k: &str| n.inspector.widget_fields.get(k).map(|i| i.value.clone()).unwrap_or_default();
+        let f = |k: &str| crate::widgets::field::of(&n).get(k).map(|i| i.value.clone()).unwrap_or_default();
         assert_eq!([f("autofocus"), f("cursorColor"), f("textInputAction"), f("keyboardType"), f("textCapitalization"), f("maxLength"), f("maxLengthEnforcement"), f("hideCounter"), f("maxLines"), f("minLines"), f("showClearIcon"), f("autofillHints")],
             ["true", "Primary Text", "next", "emailAddress", "sentences", "10", "enforced", "true", "3", "2", "true", "AutofillHints.email"].map(String::from));
         assert!(p.icon().is_empty());
@@ -672,11 +671,11 @@ mod tests {
             ["mic_none", "22", "#757575ff", "20", "Primary", "12,0,0,12"].map(String::from));
         assert_eq!([s("hint.weight"), s("hint.line_height"), s("hint.family"), s("hint.letter_spacing"), s("option.style"), s("substring.weight")],
             ["600", "1.4", "Inter", "0.5", "Body Large", "700"].map(String::from));
-        let f = |k: &str| n.inspector.widget_fields.get(k).map(|i| i.value.clone()).unwrap_or_default();
+        let f = |k: &str| crate::widgets::field::of(&n).get(k).map(|i| i.value.clone()).unwrap_or_default();
         assert_eq!([f("autocomplete"), f("autocompleteOptions"), f("autocompleteHeight"), f("autocompleteElevation"), f("autocompleteColor"), f("autocompleteHighlightColor")],
             ["true", r#"["Paris","Lyon"]"#, "180.0", "6.0", "Primary Background", "Alternate"].map(String::from));
         let (saved, read) = kept(&p, id);
-        assert_eq!((&saved.props.spec, &saved.inspector.widget_fields), (&n.props.spec, &n.inspector.widget_fields));
+        assert_eq!((&saved.props.spec, &saved.props.bindings), (&n.props.spec, &n.props.bindings));
         assert_eq!(read.props.spec, n.props.spec);
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         for part in ["prefixIcon: Icon(Icons.search, color: context.appColors.primary, size: 20.0)", "suffixIcon: Icon(Icons.mic_none, color: Color(0xFF757575), size: 22.0)",

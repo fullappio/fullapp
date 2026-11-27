@@ -234,3 +234,86 @@ mod tests {
         }
     }
 }
+
+pub struct StyleKeys { pub size: &'static str, pub color: &'static str, pub line_height: &'static str, pub letter_spacing: &'static str }
+pub const OWN: StyleKeys = StyleKeys { size: "font_size", color: "color", line_height: "line_height", letter_spacing: "letter_spacing" };
+pub fn prefixed(prefix: &str) -> StyleKeys {
+    macro_rules! k { ($p:literal) => { StyleKeys { size: concat!($p, ".size"), color: concat!($p, ".color"), line_height: concat!($p, ".line_height"), letter_spacing: concat!($p, ".letter_spacing") } }; }
+    match prefix {
+        "label" => k!("label"), "hint" => k!("hint"), "error" => k!("error"), "selected" => k!("selected"), "unselected" => k!("unselected"),
+        "checked" => k!("checked"), "unchecked" => k!("unchecked"), "title" => k!("title"), "subtitle" => k!("subtitle"), "option" => k!("option"),
+        "substring" => k!("substring"),
+        _ => k!("text"),
+    }
+}
+pub fn style_color(style: &str) -> ColorRef { crate::model::ColorRef::theme(if style.starts_with("Label") { "Secondary Text" } else { "Primary Text" }) }
+pub fn spec_style(p: &WidgetProps, kind: Kind, prefix: &str) -> WidgetProps {
+    use crate::widget_specs as ws;
+    let k = |s: &str| format!("{prefix}.{s}");
+    let get = |s: &str| p.spec.get(&k(s)).cloned().unwrap_or_default();
+    let mut s = WidgetProps::default();
+    *s.style_mut() = ws::text(p, kind, &k("style"));
+    *s.font_size_mut() = ws::opt(p, kind, &k("size")).unwrap_or(0.0);
+    *s.color_mut() = ws::color(p, kind, &k("color"));
+    let b = s.button_mut();
+    b.font_family = get("family");
+    b.font_weight = get("weight").parse().unwrap_or(0);
+    b.strikethrough = get("strike") == "true";
+    b.line_height = get("line_height").parse().unwrap_or(0.0);
+    b.letter_spacing = get("letter_spacing").parse().unwrap_or(0.0);
+    if let Ok(list) = serde_json::from_str::<Vec<(f32, f32, f32, String)>>(&get("shadows")) {
+        for (x, y, blur, c) in list { b.text_shadows.push([x, y, blur]); b.text_shadow_colors.push(ws::decode_color(&c)); }
+    }
+    *s.italic_mut() = get("italic") == "true";
+    *s.underline_mut() = get("underline") == "true";
+    *s.text_overflow_mut() = crate::model::TextOverflowMode::ALL.iter().copied().find(|m| m.label() == get("overflow"));
+    let keys = prefixed(prefix);
+    for (from, to) in [(keys.size, "font_size"), (keys.color, "color"), (keys.line_height, "line_height"), (keys.letter_spacing, "letter_spacing")] {
+        if let Some(b) = p.bindings.get(from) { s.bindings.insert(to.into(), b.clone()); }
+    }
+    s
+}
+
+pub fn spec_f32(p: &WidgetProps, key: &str) -> Option<f32> {
+    p.spec.get(key).and_then(|v| v.trim().parse::<f32>().ok())
+}
+pub fn set_spec_f32(p: &mut WidgetProps, key: &str, v: Option<f32>) {
+    match v {
+        Some(v) => { p.spec.insert(key.into(), crate::codegen::dart_f32(v)); }
+        None => { p.spec.remove(key); }
+    }
+}
+pub fn spec_color(p: &WidgetProps, key: &str, default: ColorRef) -> ColorRef {
+    match p.spec.get(key) {
+        Some(s) if s.is_empty() => ColorRef::None,
+        Some(s) => crate::widgets::color_from(key, serde_json::json!(s)).unwrap_or(default),
+        None => default,
+    }
+}
+pub fn set_spec_color(p: &mut WidgetProps, key: &str, c: &ColorRef) {
+    let v = match crate::widgets::color_value(c) { serde_json::Value::String(s) => s, _ => String::new() };
+    p.spec.insert(key.into(), v);
+}
+pub fn spec_align(p: &WidgetProps, key: &str) -> Option<(f32, f32)> {
+    p.spec.get(key).and_then(|v| v.split_once(',')).and_then(|(x, y)| Some((x.trim().parse().ok()?, y.trim().parse().ok()?)))
+}
+pub fn set_spec_align(p: &mut WidgetProps, key: &str, v: Option<(f32, f32)>) {
+    match v {
+        Some((x, y)) => { p.spec.insert(key.into(), format!("{x},{y}")); }
+        None => { p.spec.remove(key); }
+    }
+}
+pub fn gradient_colors(p: &WidgetProps) -> Vec<ColorRef> {
+    match p.spec.get("gradient_colors") {
+        Some(list) => list.split(';').map(|c| if c.is_empty() { ColorRef::None } else { crate::widgets::color_from("gradient", serde_json::json!(c)).unwrap_or(ColorRef::None) }).collect(),
+        None => vec![p.fill().clone(), p.gradient_to().clone()],
+    }
+}
+pub fn set_gradient_colors(p: &mut WidgetProps, colors: &[ColorRef]) {
+    let list: Vec<String> = colors.iter().map(|c| match crate::widgets::color_value(c) { serde_json::Value::String(s) => s, _ => String::new() }).collect();
+    p.spec.insert("gradient_colors".into(), list.join(";"));
+}
+pub fn gradient_stops(p: &WidgetProps, n: usize) -> Vec<Option<f32>> {
+    let set: Vec<Option<f32>> = p.spec.get("gradient_stops").map(|s| s.split(',').map(|v| v.trim().parse().ok()).collect()).unwrap_or_default();
+    (0..n).map(|i| set.get(i).copied().flatten()).collect()
+}

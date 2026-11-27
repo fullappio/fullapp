@@ -82,7 +82,7 @@ pub fn substitute(cx: &mut BuildCx, n: &Node) -> Option<super::tree::BoxId> {
     // A scrollable one shrinks to its content: the small « Example ↓ Column » at its start (03-column/32).
     if cx.depth == 0 && matches!(n.kind, Kind::Column | Kind::Flex) && !crate::model::lays_out_horizontally(n) && !n.props.scroll().scrollable {
         // An empty page root keeps its size and shows « Drag Widgets Into Column » over it.
-        let build = crate::widgets::spec(n.kind)?.build?;
+        let build = crate::widgets::ui::ui(n.kind).build?;
         // As wide as the page (a Column with no child is 0 wide): the hint in its middle, the selection around the
         // page (03-column/01).
         let column = build(cx, n);

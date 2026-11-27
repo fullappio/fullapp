@@ -655,7 +655,7 @@ impl Builder<'_, '_> {
         } else {
             None
         };
-        let image = crate::widgets::image::ImageBox { width, height, natural };
+        let image = crate::widgets::ui::image::ImageBox { width, height, natural };
         let b = compose::single(&mut self.cx.tree, super::Prim::Custom(std::rc::Rc::new(image)), None, "RenderImage");
         if natural.is_some() {
             // `paintImage`: no fit is `BoxFit.scaleDown`.

@@ -683,7 +683,7 @@ fn paint_leaf(op: &Op, r: &mut Renderer, origin: egui::Pos2) {
                 r.draw_hint(node, to_screen(*rect));
             }
             Op::EmptyRoot { node, rect } => r.empty_hint(to_screen(*rect), node.kind.label()),
-            Op::Widget { node, part, rect } => crate::widgets::paint_part(r, node, *part, to_screen(*rect)),
+            Op::Widget { node, part, rect } => crate::widgets::ui::paint_part(r, node, *part, to_screen(*rect)),
             Op::Dim { rect } => {
                 painter.rect_filled(to_screen(*rect), CornerRadius::ZERO, Color32::from_rgba_unmultiplied(128, 128, 128, 90));
             }

@@ -24,7 +24,7 @@ fn content_node(n: &Node) -> Node {
     c
 }
 
-/// `b` painted by its widget's `paint` (`widgets::paint_part`, part `part`) with the node `build` received (conception
+/// `b` painted by its widget's `paint` (`widgets::ui::paint_part`, part `part`) with the node `build` received (conception
 /// § 3.18: what only the running app has, and the editor's placeholders).
 pub fn painted(cx: &mut BuildCx, n: &Node, b: BoxId, part: u8) -> BoxId {
     cx.special.insert(b, Special::Paint(Rc::new(content_node(n)), part));
@@ -129,7 +129,7 @@ pub fn image(cx: &mut BuildCx, url: &str, w: Option<f64>, h: Option<f64>, fit: c
             _ => None,
         }
     };
-    let b = compose::single(&mut cx.tree, Prim::Custom(Rc::new(crate::widgets::image::ImageBox { width: w, height: h, natural })), None, "RenderImage");
+    let b = compose::single(&mut cx.tree, Prim::Custom(Rc::new(crate::widgets::ui::image::ImageBox { width: w, height: h, natural })), None, "RenderImage");
     cx.special.insert(b, Special::Image { source, fit, radius });
     clip(cx, b)
 }
@@ -147,7 +147,7 @@ pub fn image_error(cx: &mut BuildCx, source: &str, broken_icon: bool) -> Option<
     let crate::media::ImageState::Error(error) = crate::media::load(&cx.ctx, source) else { return None };
     if broken_icon {
         // `ThemeData.iconTheme` of a light theme: `kDefaultIconDarkColor`.
-        let icon = crate::widgets::icon::icon_box(cx, "broken_image_outlined", 24.0, 0xDD00_0000);
+        let icon = crate::widgets::ui::icon::icon_box(cx, "broken_image_outlined", 24.0, 0xDD00_0000);
         return Some(compose::center(&mut cx.tree, Some(icon)));
     }
     Some(error_box(cx, crate::media::error_text(source, &error)))
@@ -406,7 +406,7 @@ mod tests {
     /// SlidableListTile's actions (conception § 3.18).
     #[test]
     fn every_widget_has_its_lowering() {
-        let mut unbuilt: Vec<String> = crate::widgets::ALL.iter().filter(|s| s.build.is_none()).map(|s| format!("{:?}", s.kind)).collect();
+        let mut unbuilt: Vec<String> = crate::widgets::ALL.iter().filter(|s| crate::widgets::ui::ui(s.kind).build.is_none()).map(|s| format!("{:?}", s.kind)).collect();
         unbuilt.sort();
         assert_eq!(unbuilt, ["RichTextSpan", "SlidableActionWidget", "Tab"]);
     }

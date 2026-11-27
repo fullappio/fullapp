@@ -1,5 +1,5 @@
 use super::*;
-use super::bindings::{Binding, Input, Source};
+use super::bindings::{Binding, Input};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -22,7 +22,6 @@ pub struct Inspector {
     pub exclude_focus: bool,
     pub testing_key: String,
     pub additional_properties: String,
-    pub widget_fields: BTreeMap<String, Input>,
     // A component definition owns these; ordinary widget instances do not.
     pub component_state: Vec<Variable>,
     pub component_parameters: Vec<Variable>,

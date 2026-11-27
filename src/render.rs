@@ -7,6 +7,7 @@
 use crate::model::*;
 use egui::{epaint, pos2, vec2, Align2, Color32, CornerRadius, FontFamily, FontId, Painter, Pos2, Rect, Stroke, StrokeKind, Vec2};
 use std::collections::HashMap;
+pub use crate::widgets::toggle_icon::toggle_off_icon;
 
 /// DebugOverflowIndicatorMixin as compiled in the App: the marker is the last tenth of the box
 /// (_calculateOverflowRegions 0xfeacc0, PP+0x4978), its label sits 8.5 from the edge (PP+0x1b2a58),
@@ -206,11 +207,6 @@ pub const ICON_NAMES: &[&str] = &[
     "dark_mode",
 ];
 
-/// A Toggle Icon's default off icon: the outlined form of a Material icon (Font Awesome and custom
-/// icons stay the same).
-pub fn toggle_off_icon(on: &str) -> String {
-    if on.starts_with("fa:") || on.starts_with("custom:") { on.to_string() } else { format!("{on}_border") }
-}
 
 /// A widget's own alignment ("align_self": the Align the original wraps it in), x and y in -1..1.
 pub fn align_self(n: &Node) -> Option<(f32, f32)> {
@@ -489,7 +485,7 @@ impl<'a> Renderer<'a> {
                 if down {
                     let width = if full { wf } else { tw("Example").max(tw(label)) + 18.0 * s };
                     vec2(width, if full { 87.0 } else { 77.0 } * s)
-                } else if matches!(n.kind, Kind::Row | Kind::Flex) && !n.props.scroll().scrollable && n.inspector.widget_fields.get("mainAxisSize").is_none_or(|i| i.value != "min") {
+                } else if matches!(n.kind, Kind::Row | Kind::Flex) && !n.props.scroll().scrollable && crate::widgets::field::of(&n).get("mainAxisSize").is_none_or(|i| i.value != "min") {
                     // A Row takes the width it's given (Main Axis Size max): « Example → Row » at its start
                     // (widgets/flutterflow/03-row/01-ajout).
                     vec2(wf, 33.0 * s)
@@ -539,7 +535,7 @@ impl<'a> Renderer<'a> {
             Hint::Grid => {
                 // Three rows (08-gridview/01-ajout), as far as the grid goes; a horizontal one in three rows the
                 // grid's height, its square cells along it (08-gridview/04-is-horizontal-on).
-                let horizontal = n.inspector.widget_fields.get("scrollDirection").is_some_and(|i| i.value == "horizontal");
+                let horizontal = crate::widgets::field::of(&n).get("scrollDirection").is_some_and(|i| i.value == "horizontal");
                 let (cw, ch, gap) = if horizontal { let c = (r.height() - 24.0 * s) / 3.0; (c + 12.0 * s, c, 12.0 * s) } else { (r.width() / 3.0, 129.0 * s, 12.0 * s) };
                 let cells = [["GridView", "→", "GridView"], ["→", "GridView", "→"], ["GridView", "→", "GridView"]];
                 let p = &p.with_clip_rect(r.intersect(p.clip_rect()));

@@ -1,18 +1,8 @@
-//! Form in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): Flutter's Form around its fields, laid out in
-//! a Column that stretches them, Spacing apart (two TextFields and a Submit button on a new one,
-//! WidgetSpec::children). The Validate Form action (actions.rs) checks the TextFields in it.
-//!
-//! Fixed (PLAN_MIGRATION.md, bugs): the Form's key is kept in the state by widget id (`_formKeys`), and Validate Form
-//! validates it (it was exported as a comment and `dynamic formValid;`).
-
-use super::panel::{Editor, PanelCtx, Row};
-use super::strip::Strip;
-use super::{from, spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
 use crate::model::{Kind, Node, SizeMode};
-use egui::Ui;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
+use super::{PropSpec, PropType, SpecValue, WidgetSpec, from, spec_prop};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Form,
@@ -24,14 +14,10 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
-    // Its fields' rules (crate::form_validation).
     stored: &["spec.validations"],
     description: "Flutter's Form around its fields (the Form Validation widget): its child (several: in a Column that stretches them, spacing apart), Automatically Validate its autovalidateMode, each field's rules (Required, Min / Max Characters, Email, Username, Website or Custom Regex, their messages) its validator; the Validate Form action checks the fields in it.",
     props: &PROPS,
     rules: super::no_rules,
-    panel: &PANEL,
-    sections: &[],
-    build: Some(build),
     icon: super::WidgetIcon::new("flutterflow-icons", '\u{e951}'),
     value: None,
     triggers: super::TAPS,
@@ -40,12 +26,12 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
     #[allow(unused_imports)]
     use crate::model::*;
-    // 17-form-validation/02: Width empty (between several children, 12 apart).
     *p.spacing_mut() = 12.0;
 }
 
@@ -66,41 +52,10 @@ static PROPS: [PropSpec; 3] = [
         }, ff: None, dart: None },
 ];
 
-/// The Form's block has no head (17-form-validation/02): Width (PX | %, ∞) across the row, then « Validation » and its
-/// chevron with Automatically Validate under it.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
+pub(crate) const FIRST: f32 = 8.0;
 
-fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let k = ctx.kind;
-    let p = &mut *ctx.props;
-    let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, FIRST);
-    let w = s.w;
-    s.size(ui, s.x, w, "Width", "width", p, false);
-    // « Validation » 39 under the field, its chevron folding the switch.
-    s.ink += 90.0;
-    let fold = egui::Id::new(("form-validation", s.node));
-    let mut open = ui.data(|d| d.get_temp::<bool>(fold)).unwrap_or(true);
-    let head = egui::Rect::from_min_size(egui::pos2(s.x, s.ink - 7.0), egui::vec2(s.w, 24.0));
-    let response = ui.interact(head, fold.with("head"), egui::Sense::click());
-    ui.painter().text(egui::pos2(s.x, head.center().y), egui::Align2::LEFT_CENTER, "Validation", egui::FontId::new(crate::right::SECTION_TITLE, crate::render::bold_family()), super::strip::TEXT);
-    let chevron = if open { crate::app::LUCIDE_CHEVRON_DOWN } else { crate::app::LUCIDE_CHEVRON_RIGHT };
-    ui.painter().text(head.right_center() - egui::vec2(8.0, 0.0), egui::Align2::CENTER_CENTER, chevron.to_string(), egui::FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), if response.hovered() { super::strip::TEXT } else { super::strip::MUTED });
-    if response.clicked() { open = !open; ui.data_mut(|d| d.insert_temp(fold, open)); }
-    if !open { s.finish(ui, LAST - 37.0); return; }
-    s.ink += 37.0;
-    let mut on = crate::widget_specs::on(p, k, "auto_validate");
-    if s.switch(ui, "Automatically Validate", None, "", &mut on) { p.spec.insert("auto_validate".into(), on.to_string()); }
-    // Each field of the form and its rules (crate::form_validation), under the switch.
-    crate::form_validation::panel(ui, &mut s, p, ctx.children);
-    s.finish(ui, LAST);
-}
+pub(crate) const LAST: f32 = 25.0;
 
-/// Where Width's ink is under the block's top, and where the block ends under the switch's ink (its rule 31 under it).
-const FIRST: f32 = 8.0;
-const LAST: f32 = 25.0;
-
-/// `[Container(width: …, child:] Form(key: …, autovalidateMode: …, child:` its one child, or several in a Column that
-/// stretches them, divided by `SizedBox(height: spacing)` when there is a spacing, for a call written at `ind`.
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let width = g.dimension(p, "width", p.width_mode, p.width);
@@ -121,33 +76,6 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     }
 }
 
-/// `code()` lowered: `[Container(width:)] › Form ›` its child, or a `Column(mainAxisSize: min, crossAxisAlignment:
-/// stretch)` of its children divided by `SizedBox(height: spacing)`.
-pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    use crate::layout::compose;
-    use crate::layout::geom::Axis;
-    use crate::layout::prim::{CrossAxisAlignment, FlexSpec, MainAxisSize};
-    let p = &n.props;
-    let body = if n.children.len() == 1 {
-        cx.child(&n.children[0])
-    } else {
-        let kids = cx.children(n);
-        let mut children = Vec::with_capacity(kids.len() * 2);
-        for (i, k) in kids.into_iter().enumerate() {
-            if i > 0 && p.spacing() > 0.0 {
-                children.push(compose::sized_box(&mut cx.tree, None, Some(p.spacing() as f64), None));
-            }
-            children.push(k);
-        }
-        let spec = FlexSpec { direction: Axis::Vertical, main_axis_size: MainAxisSize::Min, cross_axis_alignment: CrossAxisAlignment::Stretch, ..FlexSpec::default() };
-        compose::flex(&mut cx.tree, spec, &children)
-    };
-    let form = compose::proxy(&mut cx.tree, crate::layout::tree::Paint::None, Some(body), "Form");
-    let (width, _) = crate::layout::reserved::dims(cx, p);
-    if width.is_none() { return form; }
-    compose::container(&mut cx.tree, compose::ContainerSpec { width, child: Some(form), ..Default::default() })
-}
-
 #[cfg(test)]
 mod tests {
     use crate::model::{Kind, Node, Project};
@@ -161,7 +89,6 @@ mod tests {
         assert_eq!((&props["spacing"]["default"], &props["spacing"]["bindable"]), (&json!(12.0), &json!("spacing")));
     }
 
-    /// The agent's spacing reaches the Form's Column; 0 takes the SizedBox away.
     #[test]
     fn set_props_takes_flutter_names() {
         let mut p = Project::blank("Form");
@@ -181,7 +108,6 @@ mod tests {
         assert!(e.contains("\"spacing\" can't be \"wide\""), "{e}");
     }
 
-    /// Validate Form validates the Form's key, kept by widget id (it was a comment and `dynamic formValid;`).
     #[test]
     fn validate_form_validates_its_form() {
         use crate::model::{Action, ActionFlow, Trigger};
@@ -199,8 +125,6 @@ mod tests {
         assert!(code.contains("final Map<String, GlobalKey<FormState>> _formKeys = {};") && !code.contains("dynamic formValid;"), "{code}");
     }
 
-    /// In an app action block (no page state), a widget action reaches no controller; a page without the widget
-    /// declares no map for it.
     #[test]
     fn an_action_block_reaches_no_controller() {
         use crate::model::Action;

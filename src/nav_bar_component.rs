@@ -75,7 +75,7 @@ pub fn create_nav_bar_component(project: &mut Project) -> Result<u64, String> {
         let mut text = Node::new(Kind::Text).with(|p| { *p.text_mut() = label.clone(); *p.style_mut() = "Label Small".into(); *p.font_size_mut() = 12.0; });
         text.props.bindings.insert("color".into(), tint(i));
         let mut tab = Node::new(Kind::Column).with(|p| { p.flex = 0; p.padding = [12.0, 8.0, 12.0, 8.0]; *p.main_axis_mut() = MainAxis::Center; *p.cross_axis_mut() = CrossAxis::Center; }).kids(vec![icon_node, text]);
-        tab.inspector.widget_fields.insert("mainAxisSize".into(), crate::bindings::Input::literal(VarType::String, "min"));
+        crate::widgets::field::write(&mut tab.props, "mainAxisSize", crate::bindings::Input::literal(VarType::String, "min"));
         tab.on_tap(Action::Do(call))
     }).collect();
     let row = Node::new(Kind::Row).with(|p| { *p.main_axis_mut() = MainAxis::SpaceAround; *p.cross_axis_mut() = CrossAxis::Center; }).kids(tabs);

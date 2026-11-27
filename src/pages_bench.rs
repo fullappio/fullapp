@@ -131,14 +131,14 @@ pub(crate) mod tests {
                     n.inspector.backend = None;
                 }
             }
-            let fields: Vec<String> = n.inspector.widget_fields.iter().filter(|(key, input)| {
+            let fields: Vec<String> = crate::widgets::field::present(n).into_iter().filter(|(key, input)| {
                 let mut b = crate::bindings::Binding::new(crate::bindings::Source::Sample, "Property");
-                b.args.insert((*key).clone(), (*input).clone());
+                b.args.insert(key.to_string(), input.clone());
                 crate::variable_sources::validate(&b).is_some()
-            }).map(|(k, _)| k.clone()).collect();
+            }).map(|(k, _)| k.to_string()).collect();
             for key in fields {
                 done.push(format!("{name}: widget field {key} removed"));
-                n.inspector.widget_fields.remove(&key);
+                crate::widgets::field::remove(&mut n.props, &key);
             }
             if !crate::inspector::additional_errors(n.kind, &n.inspector.additional_properties).is_empty() {
                 done.push(format!("{name}: additional properties removed"));

@@ -40,8 +40,7 @@
             "focus_order": null,
             "focus_traversal_group": false,
             "semantic_label": "",
-            "testing_key": "",
-            "widget_fields": {}
+            "testing_key": ""
           },
           "kind": "Text",
           "name": "",
@@ -760,8 +759,7 @@
         "focus_order": null,
         "focus_traversal_group": false,
         "semantic_label": "",
-        "testing_key": "",
-        "widget_fields": {}
+        "testing_key": ""
       },
       "kind": "DataTableHeader",
       "name": "",
@@ -1483,8 +1481,7 @@
             "focus_order": null,
             "focus_traversal_group": false,
             "semantic_label": "",
-            "testing_key": "",
-            "widget_fields": {}
+            "testing_key": ""
           },
           "kind": "Text",
           "name": "",
@@ -2203,8 +2200,7 @@
         "focus_order": null,
         "focus_traversal_group": false,
         "semantic_label": "",
-        "testing_key": "",
-        "widget_fields": {}
+        "testing_key": ""
       },
       "kind": "DataTableHeader",
       "name": "",
@@ -2926,8 +2922,7 @@
             "focus_order": null,
             "focus_traversal_group": false,
             "semantic_label": "",
-            "testing_key": "",
-            "widget_fields": {}
+            "testing_key": ""
           },
           "kind": "Text",
           "name": "",
@@ -3646,8 +3641,7 @@
         "focus_order": null,
         "focus_traversal_group": false,
         "semantic_label": "",
-        "testing_key": "",
-        "widget_fields": {}
+        "testing_key": ""
       },
       "kind": "DataTableHeader",
       "name": "",
@@ -4366,8 +4360,7 @@
         "focus_order": null,
         "focus_traversal_group": false,
         "semantic_label": "",
-        "testing_key": "",
-        "widget_fields": {}
+        "testing_key": ""
       },
       "kind": "Text",
       "name": "",
@@ -5086,8 +5079,7 @@
         "focus_order": null,
         "focus_traversal_group": false,
         "semantic_label": "",
-        "testing_key": "",
-        "widget_fields": {}
+        "testing_key": ""
       },
       "kind": "Text",
       "name": "",
@@ -5806,8 +5798,7 @@
         "focus_order": null,
         "focus_traversal_group": false,
         "semantic_label": "",
-        "testing_key": "",
-        "widget_fields": {}
+        "testing_key": ""
       },
       "kind": "Text",
       "name": "",
@@ -6524,8 +6515,7 @@
     "focus_order": null,
     "focus_traversal_group": false,
     "semantic_label": "",
-    "testing_key": "",
-    "widget_fields": {}
+    "testing_key": ""
   },
   "kind": "PaginatedDataTable",
   "name": "",

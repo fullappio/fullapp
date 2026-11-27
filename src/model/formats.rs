@@ -47,6 +47,9 @@ pub fn upgrade_keeping_trees(v: &mut serde_json::Value) -> Result<bool, String> 
     if format < 8 {
         crate::storage::each_widget(v, &mut |w| crate::storage::upgrade_to_format_8(w, format >= 2));
     }
+    if format < 9 {
+        crate::storage::each_widget(v, &mut fields_to_format_9);
+    }
     if let Some(o) = v.as_object_mut() { o.insert("format_version".into(), PROJECT_FORMAT.into()); }
     Ok(format >= 2)
 }
@@ -134,4 +137,33 @@ pub fn barcode_to_format_7(node: &mut serde_json::Value) {
     if p.get("spec").and_then(|s| s.get("value")).is_some() || bound("value") || old_data { return; }
     let spec = p.entry("spec").or_insert_with(|| serde_json::json!({}));
     if let Some(spec) = spec.as_object_mut() { spec.insert("value".into(), BARCODE_OLD_VALUE.into()); }
+}
+
+pub fn fields_to_format_9(node: &mut Value) {
+    let kind = node.get("kind").and_then(|k| serde_json::from_value::<crate::model::Kind>(k.clone()).ok());
+    let Some(o) = node.as_object_mut() else { return };
+    let Some(Value::Object(fields)) = o.get_mut("inspector").and_then(Value::as_object_mut).and_then(|i| i.remove("widget_fields")) else { return };
+    if fields.is_empty() { return; }
+    let props = o.entry("props").or_insert_with(|| json!({}));
+    if !props.is_object() { *props = json!({}); }
+    let Some(p) = props.as_object_mut() else { return };
+    for (key, input) in fields {
+        if !key.starts_with("sem_") && kind.is_some_and(|k| crate::widgets::field::find(k, &key).is_none()) { continue; }
+        let value = input.get("value").and_then(Value::as_str).unwrap_or_default().to_string();
+        let spec = p.entry("spec").or_insert_with(|| json!({}));
+        if !spec.is_object() { *spec = json!({}); }
+        spec[key.as_str()] = value.into();
+        if let Some(variable) = input.get("variable").filter(|v| !v.is_null()) {
+            let bindings = p.entry("bindings").or_insert_with(|| json!({}));
+            if !bindings.is_object() { *bindings = json!({}); }
+            bindings[key.as_str()] = variable.clone();
+        }
+    }
+}
+
+pub fn widget_to_current(node: &mut Value) {
+    fields_to_format_9(node);
+    for c in node.get_mut("children").and_then(Value::as_array_mut).into_iter().flatten() {
+        widget_to_current(c);
+    }
 }

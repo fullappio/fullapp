@@ -34,8 +34,7 @@
     "focus_order": null,
     "focus_traversal_group": false,
     "semantic_label": "",
-    "testing_key": "",
-    "widget_fields": {}
+    "testing_key": ""
   },
   "kind": "PinCode",
   "name": "",
@@ -47,10 +46,8 @@
     "aspect": 1.0,
     "auto_size": false,
     "bold": false,
-    "border_color": {
-      "Theme": "Alternate"
-    },
-    "border_width": 2.0,
+    "border_color": "None",
+    "border_width": 0.0,
     "button": {
       "disable_options": false,
       "disable_preview": false,
@@ -539,7 +536,7 @@
     "password_icon_traversal": true,
     "password_toggle": false,
     "pen_stroke_width": 0.0,
-    "radius": 12.0,
+    "radius": 0.0,
     "responsive_visibility": {
       "desktop": true,
       "mobile": true,

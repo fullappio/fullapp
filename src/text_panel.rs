@@ -333,7 +333,7 @@ pub(crate) fn paint_switch(ui: &Ui, s: Rect, on: bool, enabled: bool) {
 pub(crate) fn shadow_card_height() -> f32 { 191.0 }
 
 /// Text Properties (03-panneau-milieu-2, 05-panneau-bas): the rows, their lists and the switches under them.
-pub fn properties(ui: &mut Ui, ctx: &mut crate::widgets::panel::PanelCtx) {
+pub fn properties(ui: &mut Ui, ctx: &mut crate::widgets::ui::panel::PanelCtx) {
     let (id, theme, choices) = (ctx.id, ctx.theme, ctx.choices);
     let bindings = &mut *ctx.bindings;
     let p = &mut *ctx.props;
@@ -549,7 +549,7 @@ pub(crate) fn font_family(ui: &mut Ui, r: Rect, id: u64, p: &mut WidgetProps, th
 
 /// Gradient (36, 37): its title, Copy Style and the templates' icon, the switch; on: Type, Direction, the colours
 /// and Add Color.
-pub fn gradient(ui: &mut Ui, ctx: &mut crate::widgets::panel::PanelCtx) {
+pub fn gradient(ui: &mut Ui, ctx: &mut crate::widgets::ui::panel::PanelCtx) {
     let (id, theme) = (ctx.id, ctx.theme);
     let p = &mut *ctx.props;
     let x = ui.max_rect().left();
@@ -637,7 +637,7 @@ pub(crate) fn wide_color(ui: &mut Ui, salt: impl std::hash::Hash, c: &mut ColorR
 
 /// Animate Changes (34): the switch, greyed while a gradient or Auto Size is on (32, 36); on: Animation Duration
 /// (ms) ⚙ as a slider and its value, Animation Curve.
-pub fn animation(ui: &mut Ui, ctx: &mut crate::widgets::panel::PanelCtx) {
+pub fn animation(ui: &mut Ui, ctx: &mut crate::widgets::ui::panel::PanelCtx) {
     let (id, choices) = (ctx.id, ctx.choices);
     let bindings = &mut *ctx.bindings;
     let p = &mut *ctx.props;

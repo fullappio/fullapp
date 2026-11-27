@@ -1246,7 +1246,7 @@ pub(crate) fn spec_cell(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, them
             if v != before { p.spec.insert(key.into(), v.map(|v| v.to_string()).unwrap_or_default()); }
         }
         // A chart series' Data Source (crate::widgets::chart).
-        F::Text(_) if chart_source => crate::widgets::chart::data_source(ui, p, bindings, choices, row, salt),
+        F::Text(_) if chart_source => crate::widgets::ui::chart::data_source(ui, p, bindings, choices, row, salt),
         F::Text(_) => {
             label(ui, bindings);
             let mut s = ws::text(p, k, key);
@@ -1435,8 +1435,8 @@ pub(crate) fn seg_bar(ui: &mut Ui, id: impl std::hash::Hash, options: &[(char, &
 
 /// A switch for a widget field kept in the node's widget fields (ListView's Shrink Wrap…).
 /// field_switch with ⚙: the variable is kept in the field's Input (right/strips/gridview).
-pub(crate) fn field_switch_bound(ui: &mut Ui, id: u64, fields: &mut std::collections::BTreeMap<String, crate::bindings::Input>, key: &'static str, label: &str, default: bool, choices: &[crate::bindings::Choice]) {
-    let mut held: crate::bindings::Bindings = fields.get(key).and_then(|i| i.variable.as_ref()).map(|b| [(key.to_string(), (**b).clone())].into_iter().collect()).unwrap_or_default();
+pub(crate) fn field_switch_bound(ui: &mut Ui, id: u64, fields: &mut crate::widgets::field::FieldsMut<'_>, key: &'static str, label: &str, default: bool, choices: &[crate::bindings::Choice]) {
+    let mut held: crate::bindings::Bindings = fields.get(key).and_then(|i| i.variable).map(|b| [(key.to_string(), *b)].into_iter().collect()).unwrap_or_default();
     let mut on = fields.get(key).map(|i| i.value == "true").unwrap_or(default);
     let before = on;
     crate::bindings::row_inline(ui, label, id, key, VarType::Boolean, &mut held, choices, |ui| { toggle(ui, &mut on); });
@@ -1444,19 +1444,19 @@ pub(crate) fn field_switch_bound(ui: &mut Ui, id: u64, fields: &mut std::collect
     if on != before || fields.get(key).and_then(|i| i.variable.clone()) != variable {
         let mut input = crate::bindings::Input::literal(VarType::Boolean, if on { "true" } else { "false" });
         input.variable = variable;
-        fields.insert(key.into(), input);
+        fields.insert(key, input);
     }
 }
 
-pub(crate) fn field_switch(ui: &mut Ui, fields: &mut std::collections::BTreeMap<String, crate::bindings::Input>, key: &str, label: &str, default: bool) {
+pub(crate) fn field_switch(ui: &mut Ui, fields: &mut crate::widgets::field::FieldsMut<'_>, key: &str, label: &str, default: bool) {
     let mut on = fields.get(key).map(|i| i.value == "true").unwrap_or(default);
     if switch_line(ui, label, false, &mut on).changed() {
-        fields.insert(key.into(), crate::bindings::Input::literal(VarType::Boolean, if on { "true" } else { "false" }));
+        fields.insert(key, crate::bindings::Input::literal(VarType::Boolean, if on { "true" } else { "false" }));
     }
 }
 
 /// A full-width dropdown for a widget field: options are (value, label).
-pub(crate) fn field_choice(ui: &mut Ui, id: impl std::hash::Hash, fields: &mut std::collections::BTreeMap<String, crate::bindings::Input>, key: &str, label: &str, default: &str, options: &[(&str, &str)]) {
+pub(crate) fn field_choice(ui: &mut Ui, id: impl std::hash::Hash, fields: &mut crate::widgets::field::FieldsMut<'_>, key: &str, label: &str, default: &str, options: &[(&str, &str)]) {
     ui.label(RichText::new(label).color(MUTED).size(12.5));
     let current = fields.get(key).map(|i| i.value.clone()).unwrap_or_else(|| default.into());
     let shown = options.iter().find(|(v, _)| *v == current).map(|(_, l)| *l).unwrap_or(current.as_str()).to_string();
@@ -1464,7 +1464,7 @@ pub(crate) fn field_choice(ui: &mut Ui, id: impl std::hash::Hash, fields: &mut s
     dropdown(ui, &shown, |ui| {
         for (value, text) in options {
             if ui.selectable_label(current == *value, *text).clicked() {
-                fields.insert(key.into(), crate::bindings::Input::literal(VarType::String, *value));
+                fields.insert(key, crate::bindings::Input::literal(VarType::String, *value));
                 ui.close();
             }
         }
@@ -1621,10 +1621,7 @@ fn align_grid_values(ui: &mut Ui, key: &'static str, x: &mut f32, y: &mut f32) -
 /// Family, Font Weight | Styling, Font Size | Text Color, Line Height | Letter Spacing, Text Align,
 /// Shadows and Text Overflow Replacement; empty values show the theme style's.
 /// The variable keys of a list tile's Title / Subtitle look: font size, colour, line height, spacing.
-pub(crate) fn look_keys(text_key: &str) -> [&'static str; 4] {
-    if text_key == "label" { ["subtitle_font_size", "subtitle_text_color", "subtitle_line_height", "subtitle_letter_spacing"] }
-    else { ["title_font_size", "title_text_color", "title_line_height", "title_letter_spacing"] }
-}
+pub(crate) use crate::widgets::code::look_keys;
 
 /// A list tile's Title (`text_key` "text") or Subtitle ("label"): Text ⚙ 文A, then its full text look whose size,
 /// colour and spacing carry ⚙ (right/strips/listtile, switchlisttile).
@@ -1760,7 +1757,7 @@ pub(crate) fn radius_rows(ui: &mut Ui, salt: (&str, u64), id: u64, p: &mut Widge
 
 /// The variable keys of the four corners (top left, top right, bottom left, bottom right) and of
 /// the all-corners value, as the Container's export reads them.
-pub(crate) const RADIUS_KEYS: [&str; 4] = ["radius_tl", "radius_tr", "radius_bl", "radius_br"];
+pub(crate) use crate::widgets::RADIUS_KEYS;
 
 /// The corner editor with ⚙ inside each corner's field and beside the all-corners value
 /// (right/strips/container, placepicker), when `bound` gives the widget's variables.
@@ -1879,13 +1876,13 @@ pub(crate) fn optional_number(ui: &mut Ui, value: &mut Option<f32>, default: f32
 
 fn widget_props(schema: &mut SchemaUi, canvas: &mut CanvasView, editor: &mut Editor, ui: &mut Ui) {
     match editor.selected_node().map(|n| n.kind) {
-        Some(Kind::ChildSlot) => return crate::widgets::child_slot::panel(editor, ui),
-        Some(Kind::SlidableActionWidget) => return crate::widgets::slidable_list_tile::action_panel(editor, ui),
-        Some(Kind::RichTextSpan) => return crate::widgets::rich_text::span_panel(editor, ui),
-        Some(Kind::Tab) => return crate::widgets::tab_bar::tab_panel(editor, ui),
-        Some(Kind::DataTableHeader) => return crate::widgets::data_table::header_panel(editor, ui),
-        Some(Kind::RichText) => crate::widgets::rich_text::spans_editor(editor, ui),
-        Some(Kind::TabBar) => crate::widgets::tab_bar::active_tab(editor, ui),
+        Some(Kind::ChildSlot) => return crate::widgets::ui::child_slot::panel(editor, ui),
+        Some(Kind::SlidableActionWidget) => return crate::widgets::ui::slidable_list_tile::action_panel(editor, ui),
+        Some(Kind::RichTextSpan) => return crate::widgets::ui::rich_text::span_panel(editor, ui),
+        Some(Kind::Tab) => return crate::widgets::ui::tab_bar::tab_panel(editor, ui),
+        Some(Kind::DataTableHeader) => return crate::widgets::ui::data_table::header_panel(editor, ui),
+        Some(Kind::RichText) => crate::widgets::ui::rich_text::spans_editor(editor, ui),
+        Some(Kind::TabBar) => crate::widgets::ui::tab_bar::active_tab(editor, ui),
         _ => {}
     }
     let theme = editor.project.theme.clone();
@@ -1957,7 +1954,7 @@ fn widget_props(schema: &mut SchemaUi, canvas: &mut CanvasView, editor: &mut Edi
 
     // "Active Page [Page 1]" above Visibility (crate::widgets::page_view, shared with SwipeableStack).
     if matches!(k, Kind::Carousel | Kind::PageView | Kind::SwipeableStack) && matches_query(&q, "Active Page") {
-        crate::widgets::page_view::active_page(ui, n);
+        crate::widgets::ui::page_view::active_page(ui, n);
     }
     let p = &mut n.props;
     section(ui, &q, "Visibility", "opacity animated hidden conditional responsive mobile tablet desktop", |ui| {
@@ -2086,31 +2083,31 @@ fn widget_props(schema: &mut SchemaUi, canvas: &mut CanvasView, editor: &mut Edi
     // List tiles: "Slidable Properties" follows Value Key (right/strips/listtile).
     if matches!(k, Kind::ListTile | Kind::SlidableListTile) {
         p.bindings = bindings.clone();
-        crate::widgets::slidable_list_tile::slidable_properties(ui, &q, n);
+        crate::widgets::ui::slidable_list_tile::slidable_properties(ui, &q, n);
         bindings = n.props.bindings.clone();
     }
     let p = &mut n.props;
     let k = n.kind;
 
-    // ListView: its Empty List Widget section first (crate::widgets::list_view::EMPTY), once its children are generated
+    // ListView: its Empty List Widget section first (crate::widgets::ui::list_view::EMPTY), once its children are generated
     // (a new list has none: widgets/flutterflow/07-listview).
     if k == Kind::ListView && n.inspector.dynamic.is_some() {
-        let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
-            custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
+        let mut ctx = crate::widgets::ui::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
+            custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, children: &n.children, undone: false,
             media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
             components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false, vars: &vars,
             custom_code: &sources, component_definitions: &component_definitions, component_arguments: &mut n.inspector.component_arguments, open_custom: None, open_flow: None, flows: &n.flows };
-        crate::widgets::panel::draw_sections(ui, &q, &crate::widgets::list_view::EMPTY, &mut ctx);
+        crate::widgets::ui::panel::draw_sections(ui, &q, &crate::widgets::ui::list_view::EMPTY, &mut ctx);
     }
 
-    // TextField: Width and Min / Max Lines in an untitled group first (tf-0.png; crate::widgets::text_field::LEAD).
+    // TextField: Width and Min / Max Lines in an untitled group first (tf-0.png; crate::widgets::ui::text_field::LEAD).
     if k == Kind::TextField {
-        let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
-            custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
+        let mut ctx = crate::widgets::ui::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
+            custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, children: &n.children, undone: false,
             media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
             components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false, vars: &vars,
             custom_code: &sources, component_definitions: &component_definitions, component_arguments: &mut n.inspector.component_arguments, open_custom: None, open_flow: None, flows: &n.flows };
-        crate::widgets::panel::draw_sections(ui, &q, &crate::widgets::text_field::LEAD, &mut ctx);
+        crate::widgets::ui::panel::draw_sections(ui, &q, &crate::widgets::ui::text_field::LEAD, &mut ctx);
     }
     // RichText, Markdown and Chart rows follow Value Key without a title (right/strips).
     // The audio player's sections start right after Value Key (right/live/audioplayer-0: "Audio Options").
@@ -2131,13 +2128,13 @@ fn widget_props(schema: &mut SchemaUi, canvas: &mut CanvasView, editor: &mut Edi
         | Kind::GoogleMap | Kind::StaticMap | Kind::PlacePicker | Kind::LanguageSelector | Kind::Calendar | Kind::Chart
         | Kind::MuxBroadcast | Kind::AdBanner | Kind::ChatPage | Kind::GenUIChat | Kind::ChatPreview | Kind::ShaderWrapper | Kind::ShaderFill
         | Kind::CustomWidget | Kind::ComponentRef | Kind::PlaceholderWidget => {
-            if let Some(spec) = crate::widgets::spec(k) {
-                let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
-                    custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
+            if let Some(spec) = crate::widgets::spec(k).map(|s| crate::widgets::ui::ui(s.kind)) {
+                let mut ctx = crate::widgets::ui::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
+                    custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, children: &n.children, undone: false,
                     media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
             components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false, vars: &vars,
             custom_code: &sources, component_definitions: &component_definitions, component_arguments: &mut n.inspector.component_arguments, open_custom: None, open_flow: None, flows: &n.flows };
-                crate::widgets::panel::draw(ui, spec.panel, &mut ctx);
+                crate::widgets::ui::panel::draw(ui, spec.panel, &mut ctx);
                 layout_undone |= ctx.undone;
                 match ctx.imported {
                     Some(Ok(source)) => imported_image = Some(source),
@@ -2154,13 +2151,13 @@ fn widget_props(schema: &mut SchemaUi, canvas: &mut CanvasView, editor: &mut Edi
 
     // The sections the registry's widgets have after their own (crate::widgets::<kind>::SPEC.sections).
     let mut table_columns = None;
-    if let Some(spec) = crate::widgets::spec(k).filter(|s| !s.sections.is_empty()) {
-        let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
-            custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
+    if let Some(spec) = Some(crate::widgets::ui::ui(k)).filter(|s| !s.sections.is_empty()) {
+        let mut ctx = crate::widgets::ui::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
+            custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, children: &n.children, undone: false,
             media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
             components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false, vars: &vars,
             custom_code: &sources, component_definitions: &component_definitions, component_arguments: &mut n.inspector.component_arguments, open_custom: None, open_flow: None, flows: &n.flows };
-        crate::widgets::panel::draw_sections(ui, &q, spec.sections, &mut ctx);
+        crate::widgets::ui::panel::draw_sections(ui, &q, spec.sections, &mut ctx);
         layout_undone |= ctx.undone;
         table_columns = ctx.columns;
     }

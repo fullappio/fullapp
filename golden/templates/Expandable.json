@@ -40,8 +40,7 @@
             "focus_order": null,
             "focus_traversal_group": false,
             "semantic_label": "",
-            "testing_key": "",
-            "widget_fields": {}
+            "testing_key": ""
           },
           "kind": "Text",
           "name": "",
@@ -760,8 +759,7 @@
         "focus_order": null,
         "focus_traversal_group": false,
         "semantic_label": "",
-        "testing_key": "",
-        "widget_fields": {}
+        "testing_key": ""
       },
       "kind": "PlaceholderWidget",
       "name": "Header",
@@ -1488,8 +1486,7 @@
                 "focus_order": null,
                 "focus_traversal_group": false,
                 "semantic_label": "",
-                "testing_key": "",
-                "widget_fields": {}
+                "testing_key": ""
               },
               "kind": "Text",
               "name": "",
@@ -2208,8 +2205,7 @@
             "focus_order": null,
             "focus_traversal_group": false,
             "semantic_label": "",
-            "testing_key": "",
-            "widget_fields": {}
+            "testing_key": ""
           },
           "kind": "Column",
           "name": "",
@@ -2926,8 +2922,7 @@
         "focus_order": null,
         "focus_traversal_group": false,
         "semantic_label": "",
-        "testing_key": "",
-        "widget_fields": {}
+        "testing_key": ""
       },
       "kind": "PlaceholderWidget",
       "name": "Collapsed View",
@@ -3654,8 +3649,7 @@
                 "focus_order": null,
                 "focus_traversal_group": false,
                 "semantic_label": "",
-                "testing_key": "",
-                "widget_fields": {}
+                "testing_key": ""
               },
               "kind": "Text",
               "name": "",
@@ -4374,8 +4368,7 @@
             "focus_order": null,
             "focus_traversal_group": false,
             "semantic_label": "",
-            "testing_key": "",
-            "widget_fields": {}
+            "testing_key": ""
           },
           "kind": "Column",
           "name": "",
@@ -5092,8 +5085,7 @@
         "focus_order": null,
         "focus_traversal_group": false,
         "semantic_label": "",
-        "testing_key": "",
-        "widget_fields": {}
+        "testing_key": ""
       },
       "kind": "PlaceholderWidget",
       "name": "Expanded View",
@@ -5812,8 +5804,7 @@
     "focus_order": null,
     "focus_traversal_group": false,
     "semantic_label": "",
-    "testing_key": "",
-    "widget_fields": {}
+    "testing_key": ""
   },
   "kind": "Expandable",
   "name": "",

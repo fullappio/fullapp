@@ -15,6 +15,7 @@
 use crate::bindings::{Bindings, Choice};
 use crate::model::{ColorRef, Kind, TextOverflowMode, Theme, VarType, WidgetProps};
 use crate::text_panel as tp;
+pub use crate::widget_specs::{prefixed, style_color, StyleKeys};
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
 pub const FIELD: f32 = 32.0;
@@ -311,26 +312,8 @@ pub fn radius_unset(ui: &mut Ui, x: f32, w: f32, ink: f32, id: u64, bindings: &m
     set
 }
 
-/// The binding keys of a text style group: Font Size, Text Color, Line Height, Letter Spacing.
-#[derive(Clone, Copy)]
-pub struct StyleKeys { pub size: &'static str, pub color: &'static str, pub line_height: &'static str, pub letter_spacing: &'static str }
-/// A widget's own text (its props' style).
-pub const OWN: StyleKeys = StyleKeys { size: "font_size", color: "color", line_height: "line_height", letter_spacing: "letter_spacing" };
 
-/// The keys of a custom style kept under `prefix` in the spec (« label », « hint », « error »…).
-pub fn prefixed(prefix: &str) -> StyleKeys {
-    // The keys are static: the known prefixes.
-    macro_rules! k { ($p:literal) => { StyleKeys { size: concat!($p, ".size"), color: concat!($p, ".color"), line_height: concat!($p, ".line_height"), letter_spacing: concat!($p, ".letter_spacing") } }; }
-    match prefix {
-        "label" => k!("label"), "hint" => k!("hint"), "error" => k!("error"), "selected" => k!("selected"), "unselected" => k!("unselected"),
-        "checked" => k!("checked"), "unchecked" => k!("unchecked"), "title" => k!("title"), "subtitle" => k!("subtitle"), "option" => k!("option"),
-        "substring" => k!("substring"),
-        _ => k!("text"),
-    }
-}
 
-/// The colour a theme style has by itself: the Label styles Secondary Text, the others Primary Text.
-pub fn style_color(style: &str) -> ColorRef { ColorRef::theme(if style.starts_with("Label") { "Secondary Text" } else { "Primary Text" }) }
 
 /// The heights of the group from its Theme Text Style field's top `t` to the bottom of its Text Overflow
 /// Replacement field: the rows, Text Align when `align`, the shadows' cards.
@@ -449,35 +432,6 @@ pub fn style_group_with(ui: &mut Ui, x: f32, w: f32, t: f32, id: u64, salt: u64,
     or.bottom()
 }
 
-/// A custom text style kept under `prefix` in the spec, as props the group edits and the code writes: the theme
-/// style (`prefix.style`), size, colour, family, weight, styling, line height, letter spacing, shadows, overflow; its
-/// variables under the plain names.
-pub fn spec_style(p: &WidgetProps, kind: Kind, prefix: &str) -> WidgetProps {
-    use crate::widget_specs as ws;
-    let k = |s: &str| format!("{prefix}.{s}");
-    let get = |s: &str| p.spec.get(&k(s)).cloned().unwrap_or_default();
-    let mut s = WidgetProps::default();
-    *s.style_mut() = ws::text(p, kind, &k("style"));
-    *s.font_size_mut() = ws::opt(p, kind, &k("size")).unwrap_or(0.0);
-    *s.color_mut() = ws::color(p, kind, &k("color"));
-    let b = s.button_mut();
-    b.font_family = get("family");
-    b.font_weight = get("weight").parse().unwrap_or(0);
-    b.strikethrough = get("strike") == "true";
-    b.line_height = get("line_height").parse().unwrap_or(0.0);
-    b.letter_spacing = get("letter_spacing").parse().unwrap_or(0.0);
-    if let Ok(list) = serde_json::from_str::<Vec<(f32, f32, f32, String)>>(&get("shadows")) {
-        for (x, y, blur, c) in list { b.text_shadows.push([x, y, blur]); b.text_shadow_colors.push(ws::decode_color(&c)); }
-    }
-    *s.italic_mut() = get("italic") == "true";
-    *s.underline_mut() = get("underline") == "true";
-    *s.text_overflow_mut() = TextOverflowMode::ALL.iter().copied().find(|m| m.label() == get("overflow"));
-    let keys = prefixed(prefix);
-    for (from, to) in [(keys.size, "font_size"), (keys.color, "color"), (keys.line_height, "line_height"), (keys.letter_spacing, "letter_spacing")] {
-        if let Some(b) = p.bindings.get(from) { s.bindings.insert(to.into(), b.clone()); }
-    }
-    s
-}
 
 /// Writes back what the group changed in a custom style (`spec_style`): only the keys that changed.
 pub fn store_spec_style(p: &mut WidgetProps, prefix: &str, before: &WidgetProps, after: &WidgetProps) {

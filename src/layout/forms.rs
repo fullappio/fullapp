@@ -732,7 +732,7 @@ fn suffix_glyph(cx: &mut BuildCx, code: &str, dense: bool) -> BoxId {
     let size = after.split_once("size:").and_then(|(_, v)| v.trim_start().split(|c: char| c == ',' || c == ')').next()?.trim().parse::<f64>().ok()).unwrap_or(if dense { 18.0 } else { 24.0 });
     // Without a colour, the original's canvas draws them in black54 (69-textfield/20, 21).
     let color = after.split_once("color:").and_then(|(_, v)| super::style::dart_color(cx, v.trim_start().split(',').next()?.trim().trim_end_matches(')'))).unwrap_or(0x8A00_0000);
-    let glyph = crate::widgets::icon::icon_box(cx, &name, size, color);
+    let glyph = crate::widgets::ui::icon::icon_box(cx, &name, size, color);
     let center = compose::center(&mut cx.tree, Some(glyph));
     compose::sized_box(&mut cx.tree, Some(40.0), Some(40.0), Some(center))
 }

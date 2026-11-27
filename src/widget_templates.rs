@@ -18,7 +18,11 @@ pub fn file() -> PathBuf {
 }
 
 pub fn load_from(path: &Path) -> Vec<Template> {
-    std::fs::read_to_string(path).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default()
+    let Some(mut list) = std::fs::read_to_string(path).ok().and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok()) else { return vec![] };
+    for t in list.as_array_mut().into_iter().flatten() {
+        if let Some(node) = t.get_mut("node") { crate::model::formats::widget_to_current(node); }
+    }
+    serde_json::from_value(list).unwrap_or_default()
 }
 
 pub fn list() -> Vec<Template> {

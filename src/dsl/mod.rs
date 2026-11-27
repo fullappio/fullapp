@@ -1874,7 +1874,7 @@ fn parts<'e>(shape: Shape, e: &'e Expr, path: &str) -> Vec<(Shape, &'e Expr, Str
             Some(x) if !matches!(x.kind, ExprKind::Null) => vec![(Shape::Binding, x, format!("{path}.variable"))],
             _ => vec![],
         },
-        Shape::Inspector => fields(&[("dynamic", Shape::Dynamic), ("widget_fields", Shape::Inputs), ("component_arguments", Shape::Inputs),
+        Shape::Inspector => fields(&[("dynamic", Shape::Dynamic), ("component_arguments", Shape::Inputs),
             ("component_parameters", Shape::Variables), ("component_state", Shape::Variables)]),
         Shape::Dynamic => fields(&[("value", Shape::Binding)]),
         Shape::Variables => items(Shape::Variable),

@@ -188,6 +188,7 @@ pub(crate) fn widget_template(kind: crate::model::Kind, dart: bool) -> serde_jso
 
 /// `fix_node`, the widget itself (not its children) completed from `template(kind)`.
 pub(crate) fn fix_node_with(v: &mut serde_json::Value, seen: &mut std::collections::HashSet<u64>, template: &dyn Fn(crate::model::Kind) -> serde_json::Value, dart: bool, kept: &KeptBindings) -> Result<(), String> {
+    crate::model::formats::fields_to_format_9(v);
     let kind_v = v.get("kind").cloned().ok_or("a widget has no \"kind\"")?;
     let kind: crate::model::Kind = serde_json::from_value(kind_v.clone()).map_err(|_| format!("unknown widget kind {kind_v}"))?;
     let given = v.get("id").and_then(|x| x.as_u64()).unwrap_or(0);
@@ -202,7 +203,8 @@ pub(crate) fn fix_node_with(v: &mut serde_json::Value, seen: &mut std::collectio
     let template = template(kind);
     // Props under the registry's names (crate::widgets: fontSize, textAlign…) are set through it once the rest is
     // complete; stored names are read as they are.
-    let names = crate::widgets::agent_names(kind);
+    let mut names = crate::widgets::agent_names(kind);
+    names.extend(crate::widgets::field::declared(kind).iter().map(|f| f.key.to_string()));
     let named: serde_json::Map<String, serde_json::Value> = match v.get_mut("props").and_then(|p| p.as_object_mut()) {
         Some(props) => names.iter().filter_map(|n| props.remove(n).map(|value| (n.clone(), value))).collect(),
         None => Default::default(),
@@ -231,6 +233,9 @@ pub(crate) fn set_named_props(kind: crate::model::Kind, v: &mut serde_json::Valu
     let mut props: crate::model::WidgetProps = serde_json::from_value(v["props"].clone()).map_err(|e| format!("{kind:?}: {e}"))?;
     crate::widgets::set_agent_props(kind, &mut props, &mut named).map_err(|e| format!("{kind:?}: {e}"))?;
     let stored = serde_json::to_value(&props).map_err(|e| e.to_string())?;
+    for f in crate::widgets::field::declared(kind) {
+        if let Some(value) = props.spec.get(f.key) { v["props"]["spec"][f.key] = serde_json::json!(value); }
+    }
     for field in crate::widgets::spec(kind).map(|s| s.props).unwrap_or_default().iter().flat_map(|p| p.fields) {
         // Numbered spec entries ("spec.color@*": a Chart's series 2, 3…): those stored replace the widget's.
         if field.starts_with("spec.") && field.ends_with("@*") {

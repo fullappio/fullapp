@@ -8,7 +8,7 @@
 
 use crate::bindings::{Bindings, Choice};
 use crate::model::{CrossAxis, Kind, MainAxis, ScrollPhysics, VarType};
-use crate::widgets::panel::PanelCtx;
+use crate::widgets::ui::panel::PanelCtx;
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
 pub const TEXT: Color32 = crate::control::TEXT;
@@ -195,7 +195,7 @@ pub(crate) fn field<R>(ui: &mut Ui, rect: Rect, add: impl FnOnce(&mut Ui) -> R) 
     add(&mut child)
 }
 
-/// The Column Properties section's rows (crate::widgets::flex::COLUMN_PANEL), and a Row's (ROW_PANEL,
+/// The Column Properties section's rows (crate::widgets::ui::flex::COLUMN_PANEL), and a Row's (ROW_PANEL,
 /// widgets/flutterflow/03-row): the same rows, no Primary (Scroll Physics 75
 /// under Scrollable), the Row's glyphs unturned and Use Intrinsic Height.
 pub fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
@@ -215,9 +215,9 @@ pub fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
         label_line(ui, ink, x, "Main Axis Size", Some(("main_axis_size", VarType::String)), "", node, ctx.bindings, ctx.choices);
         let bar = Rect::from_min_size(pos2(x, ink + 19.0), vec2(width, BAR));
         if !bound_chip(ui, bar, "main_axis_size", VarType::String, ctx.bindings) {
-            let min = ctx.fields.get("mainAxisSize").is_some_and(|i| i.value == "min");
+            let min = ctx.props.spec.get("mainAxisSize").is_some_and(|v| v == "min");
             if let Some(i) = icon_bar(ui, base.with("size"), bar, &SIZE_GLYPHS, &MAIN_AXIS_SIZE_TIPS, if min { 0 } else { 1 }, false) {
-                ctx.fields.insert("mainAxisSize".into(), crate::bindings::Input::literal(VarType::String, if i == 0 { "min" } else { "max" }));
+                ctx.props.spec.insert("mainAxisSize".into(), if i == 0 { "min" } else { "max" }.into());
             }
         }
         ink += 71.0;

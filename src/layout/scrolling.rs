@@ -9,12 +9,12 @@ use super::tree::BoxId;
 use crate::model::{Kind, Node};
 
 /// A component the export writes as `<Name>Widget()` without a node of its own (a separator, a drag handle): its
-/// tree built in place as an instance's (`widgets::component_ref::build`), without a box of the instance (it can't be
+/// tree built in place as an instance's (`widgets::ui::component_ref::build`), without a box of the instance (it can't be
 /// selected; its nodes are inside a component, as an instance's are).
 pub fn component_leaf(cx: &mut BuildCx, component: u64) -> BoxId {
     let mut n = Node::new(Kind::ComponentRef);
     *n.props.component_mut() = component;
-    crate::widgets::component_ref::build(cx, &n)
+    crate::widgets::ui::component_ref::build(cx, &n)
 }
 
 /// `BoxScrollView.build` without a padding: the `MediaQuery.padding` of its axis (conception § 2.7), removed for
@@ -30,7 +30,7 @@ pub fn implicit_padding(cx: &BuildCx, axis: Axis) -> Edges {
 /// An Additional Properties switch of the widget (`shrinkWrap`, `primary`…): its literal value, a variable counting
 /// as on, `default` when unset.
 pub fn field_on(n: &Node, key: &str, default: bool) -> bool {
-    match n.inspector.widget_fields.get(key) {
+    match crate::widgets::field::of(&n).get(key) {
         Some(i) if i.variable.is_some() => true,
         Some(i) if !i.value.is_empty() => i.value == "true",
         _ => default,

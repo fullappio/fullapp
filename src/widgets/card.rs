@@ -1,13 +1,8 @@
-//! Card in the widget registry (PLAN_MIGRATION.md, phase 4, family 2): a Material card with its colour, elevation
-//! and corners, one child inside the padding. It shares with Container the corner editor (`Editor::Radius`), the
-//! "Border Radius" prop and `Gen::radius_code` / `Gen::bound_color`.
-
-use super::panel::{Editor, Row};
-use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
 use crate::model::{Kind, Node};
 use serde_json::json;
+use super::{PropSpec, PropType, WidgetSpec, color_from, color_value, from};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Card,
@@ -23,9 +18,6 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     description: "A Material card: its colour, elevation and corners (each one or all), one child inside the padding.",
     props: &PROPS,
     rules: super::no_rules,
-    panel: &PANEL,
-    sections: &[],
-    build: Some(build),
     icon: super::WidgetIcon::new("flutterflow-icons", '\u{e964}'),
     value: None,
     triggers: super::TAPS,
@@ -34,12 +26,12 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
     #[allow(unused_imports)]
     use crate::model::*;
-    // round19/code/Card.dart: elevation 0.0, radius 8.0, no padding.
     *p.fill_mut() = ColorRef::theme("Secondary Background");
     *p.elevation_mut() = 0.0;
     *p.radius_mut() = 8.0;
@@ -47,7 +39,6 @@ fn new_props(p: &mut crate::model::WidgetProps) {
 }
 
 static PROPS: [PropSpec; 3] = [
-    // Not Flutter's `color`: the stored `color` (a text's colour) is another field, as for Container.
     PropSpec { name: "fillColor", label: "Color", ty: PropType::Color, optional: true, help: "the Card's color (Flutter's `color`)", binding: Some("fill"), fields: &["fill"],
         get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("fillColor", v)?; Ok(()) }, ff: Some("card.colorValue"), dart: Some("color|backgroundColor") },
     PropSpec { name: "elevation", label: "Elevation", ty: PropType::Number, optional: false, help: "the Card's Material elevation (its shadow)", binding: Some("elevation"), fields: &["elevation"],
@@ -55,12 +46,6 @@ static PROPS: [PropSpec; 3] = [
     super::container::BORDER_RADIUS,
 ];
 
-/// The Card Properties section (06-card): Color ⚙ | Elevation ⚙, then Border Radius (one radius and its slider, or
-/// each corner with ⚙); drawn at the original's pixels by crate::layout_props::card.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(crate::layout_props::card))];
-
-/// `Card(…)` (round19/code/Card.dart: clipBehavior Clip.antiAliasWithSaveLayer) for a call written at `ind`, its
-/// first child in a Padding when the Card has one (the padding is inside the Card, not around it).
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let c = Call::new("Card")
@@ -72,29 +57,6 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         Some(child) => c.children(child),
         None => c,
     }
-}
-
-/// `Card(clipBehavior: antiAliasWithSaveLayer, color, elevation, shape: RoundedRectangleBorder(radius), child:
-/// [Padding(padding) ›] child)` (material/card.dart `build`): `Padding(margin: EdgeInsets.all(4), the M3 default)` ›
-/// `Material(card)` › `Semantics` › the child. Without a child the Material takes the smallest size; the builder
-/// shows an empty Card as a blank 100 × 100 (WidgetsTest capture), an editor substitution (Builder mode only).
-pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    use crate::layout::compose::{self, MaterialSpec};
-    let p = &n.props;
-    let child = match n.children.first() {
-        Some(c) => {
-            let b = cx.child(c);
-            Some(if p.padding != [0.0; 4] { compose::padding(&mut cx.tree, crate::layout::wrap::edges(p.padding), Some(b)) } else { b })
-        }
-        None if cx.mode == crate::layout::Mode::Builder => Some(compose::leaf(&mut cx.tree, crate::layout::prim::LeafRule::Fixed(crate::layout::Size::new(100.0, 100.0)))),
-        None => None,
-    };
-    let fill = cx.color(p.fill());
-    let radius = Some(super::container::radii(p));
-    let material = compose::material(&mut cx.tree, MaterialSpec { color: fill, elevation: p.elevation() as f64, radius, clip: true, ..MaterialSpec::default() }, child);
-    let b = compose::padding(&mut cx.tree, crate::layout::Edges::all(4.0), Some(material));
-    cx.tree.node_mut(b).origin.flutter = "Card";
-    b
 }
 
 #[cfg(test)]
@@ -142,13 +104,11 @@ mod tests {
                   Text('Inside',
 ";
         assert!(code.contains(expected), "{code}");
-        // The agent reads back what it wrote, and the stored fields the props hold aren't shown again.
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!(view["props"]["fillColor"], json!("#FF5722"));
         assert_eq!(view["props"]["elevation"], json!(4.0));
         assert_eq!(view["props"]["borderRadius"], json!({ "topLeft": 4.0, "topRight": 8.0, "bottomLeft": 12.0, "bottomRight": 16.0 }));
         assert!(!view["props"].as_object().unwrap().contains_key("fill") && !view["props"].as_object().unwrap().contains_key("spec"), "{view}");
-        // One radius and a theme colour; no colour at all is transparent.
         set(&mut p, json!({ "fillColor": "Primary", "borderRadius": 12 })).unwrap();
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("color: context.appColors.primary,\n              elevation: 4.0,\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),\n"), "{code}");

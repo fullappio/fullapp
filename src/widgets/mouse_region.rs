@@ -1,15 +1,8 @@
-//! MouseRegion in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): Flutter's MouseRegion around one child,
-//! its pointer cursor and whether it is opaque to the pointer. A single-child wrapper, as AspectRatio, Blur and
-//! Transform (`Gen::one_child_block`). Its rows are spec rows (`ROWS`).
-//!
-//! Fixed (PLAN_MIGRATION.md, bugs): the ⚙ of Opaque is exported (it was shown and saved only).
-
-use super::panel::{Editor, Row};
-use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
 use crate::model::{Kind, Node};
-use crate::widget_specs::{r, F, R};
+use crate::widget_specs::{F, R, r};
+use super::{PropSpec, PropType, SpecValue, WidgetSpec, spec_prop};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::MouseRegion,
@@ -25,9 +18,6 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     description: "Sets the mouse pointer's cursor over its one child (Flutter's MouseRegion); opaque keeps the pointer from the widgets under it.",
     props: &PROPS,
     rules: super::no_rules,
-    panel: &PANEL,
-    sections: &[],
-    build: Some(build),
     icon: super::WidgetIcon::new("flutterflow-icons", '\u{e99c}'),
     value: None,
     triggers: super::TAPS,
@@ -36,13 +26,11 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
-/// Mouse Cursor (label, SystemMouseCursors' name; Automatic is MouseCursor.defer).
-/// Mouse Cursor's list in the original's order (56-mouseregion/05…07: SystemMouseCursors).
 const CURSORS: &[(&str, &str)] = &[("Automatic", "defer"), ("Basic", "basic"), ("Click", "click"), ("None", "none"), ("Forbidden", "forbidden"), ("Wait", "wait"), ("Progress", "progress"), ("Context Menu", "contextMenu"), ("Help", "help"), ("Text", "text"), ("Vertical Text", "verticalText"), ("Cell", "cell"), ("Precise", "precise"), ("Move", "move"), ("Grab", "grab"), ("Grabbing", "grabbing"), ("No Drop", "noDrop"), ("Alias", "alias"), ("Copy", "copy"), ("Disappearing", "disappearing"), ("All Scroll", "allScroll"), ("Resize Left Right", "resizeLeftRight"), ("Resize Up Down", "resizeUpDown"), ("Resize Up Left Down Right", "resizeUpLeftDownRight"), ("Resize Up Right Down Left", "resizeUpRightDownLeft"), ("Resize Up", "resizeUp"), ("Resize Down", "resizeDown"), ("Resize Left", "resizeLeft"), ("Resize Right", "resizeRight"), ("Resize Up Left", "resizeUpLeft"), ("Resize Up Right", "resizeUpRight"), ("Resize Down Left", "resizeDownLeft"), ("Resize Down Right", "resizeDownRight"), ("Resize Column", "resizeColumn"), ("Resize Row", "resizeRow"), ("Zoom In", "zoomIn"), ("Zoom Out", "zoomOut")];
 
-/// Its rows (right/strips/mouseregion), drawn by right::spec_ui.
 pub(crate) static ROWS: &[R] = &[
     r("Opaque", "opaque", F::Switch(false)),
     r("Mouse Cursor", "cursor", F::Choice(&["Automatic", "Basic", "Click", "None", "Forbidden", "Wait", "Progress", "Context Menu", "Help", "Text", "Vertical Text", "Cell", "Precise", "Move", "Grab", "Grabbing", "No Drop", "Alias", "Copy", "Disappearing", "All Scroll", "Resize Left Right", "Resize Up Down", "Resize Up Left Down Right", "Resize Up Right Down Left", "Resize Up", "Resize Down", "Resize Left", "Resize Right", "Resize Up Left", "Resize Up Right", "Resize Down Left", "Resize Down Right", "Resize Column", "Resize Row", "Zoom In", "Zoom Out"], "Automatic")),
@@ -55,10 +43,6 @@ static PROPS: [PropSpec; 2] = [
         SpecValue::Choice(CURSORS), "cursor", None, "SystemMouseCursors' cursor over the child, defer (MouseCursor.defer: the child's own); null: defer"),
 ];
 
-/// The Mouse Region Properties section: Opaque ⚙, Mouse Cursor.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(|ui, ctx| super::fine::spec(ui, ctx, ROWS)))];
-
-/// `MouseRegion(cursor: …, opaque: …,` then its child, for a call written at `ind`.
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     use crate::widget_specs as ws;
     let p = &n.props;
@@ -68,8 +52,6 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         None => "MouseCursor.defer".to_string(),
     };
     let mut call = Call::new("MouseRegion").inline(format!("cursor: {cursor}")).inline(format!("opaque: {}", g.spec_on(p, n.kind, "opaque")));
-    // On Toggle On / Off (FlutterFlow's ON_TOGGLE_ON / ON_TOGGLE_OFF on a Mouse Region): the pointer entering and
-    // leaving it, `onEnter` / `onExit`.
     for (trigger, name) in [(crate::model::Trigger::OnToggledOn, "onEnter"), (crate::model::Trigger::OnToggledOff, "onExit")] {
         let Some(flow) = n.flows.iter().find(|f| f.trigger == trigger) else { continue };
         let mut child = g.child();
@@ -79,12 +61,6 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         call = call.arg_callback(name, "(_) async {".into(), child.out.lines().map(String::from).collect());
     }
     call.children(g.one_child_block(n, ind))
-}
-
-/// `MouseRegion(cursor, opaque, child)`: a proxy.
-pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    let child = super::aspect_ratio::one_child(cx, n);
-    crate::layout::compose::proxy(&mut cx.tree, crate::layout::tree::Paint::None, Some(child), "MouseRegion")
 }
 
 #[cfg(test)]
@@ -101,7 +77,6 @@ mod tests {
         assert_eq!(props["cursor"]["choices"].as_array().unwrap().len(), 12);
     }
 
-    /// The agent's Opaque and cursor reach the MouseRegion; null gives the rows' defaults back.
     #[test]
     fn set_props_takes_flutter_names() {
         let mut p = Project::blank("Mouse");
@@ -124,7 +99,6 @@ mod tests {
         assert!(e.contains("\"cursor\" is one of defer, basic"), "{e}");
     }
 
-    /// The ⚙ of Opaque is exported.
     #[test]
     fn opaque_from_a_variable_is_exported() {
         let mut p = Project::blank("Mouse");

@@ -1,14 +1,8 @@
-//! Checkbox and CheckboxListTile in the widget registry (PLAN_MIGRATION.md, phase 4, family 3): their value,
-//! onChanged and Disable Options are crate::widgets::toggle's, the tile around the CheckboxListTile's box
-//! crate::widgets::list_tile's.
-
-use super::panel::{Cell, Editor, PanelCtx, Row, Section};
-use crate::form_kit as kit;
-use super::{choice_from, choice_value, color_from, color_value, from, list_tile, toggle, PropSpec, PropType, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
-use crate::model::{ColorRef, Kind, Node, WidgetProps, VarType};
+use crate::model::{ColorRef, Kind, Node, WidgetProps};
 use serde_json::json;
+use super::{PropSpec, PropType, WidgetSpec, choice_from, choice_value, color_from, color_value, from, list_tile, toggle};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Checkbox,
@@ -24,9 +18,6 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     description: "A checkbox whose value the page keeps; its On Toggled On / Off actions run when it is ticked or unticked. Initial Value can come from a Boolean variable (binding \"checked\").",
     props: &PROPS,
     rules: super::no_rules,
-    panel: &PANEL,
-    sections: &SECTIONS,
-    build: Some(build),
     icon: super::WidgetIcon::new("material", '\u{ef46}'),
     value: Some(super::WidgetValue { ty: crate::model::VarType::Boolean, initial: Some(super::checked_value), focus: false }),
     triggers: &[crate::model::Trigger::OnToggledOn, crate::model::Trigger::OnToggledOff],
@@ -35,6 +26,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 fn new_checkbox_props(p: &mut crate::model::WidgetProps) {
@@ -58,9 +50,6 @@ pub static LIST_TILE: WidgetSpec = WidgetSpec {
     description: "A list tile with a title, a subtitle and a checkbox whose value the page keeps; its On Toggled On / Off actions run when it is ticked or unticked.",
     props: &TILE_PROPS,
     rules: super::no_rules,
-    panel: &TILE_PANEL,
-    sections: &list_tile::SECTIONS,
-    build: Some(tile_build),
     icon: super::WidgetIcon::new("flutterflow-icons", '\u{e99b}'),
     value: Some(super::WidgetValue { ty: crate::model::VarType::Boolean, initial: Some(super::checked_value), focus: false }),
     triggers: &[crate::model::Trigger::OnToggledOn, crate::model::Trigger::OnToggledOff],
@@ -69,6 +58,7 @@ pub static LIST_TILE: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[("title", "\"\""), ("subtitle", "\"\"")],
 };
 
 fn new_checkbox_list_tile_props(p: &mut crate::model::WidgetProps) {
@@ -77,30 +67,28 @@ fn new_checkbox_list_tile_props(p: &mut crate::model::WidgetProps) {
     *p.text_mut() = "Title".into();
     *p.label_mut() = "Subtitle".into();
     p.width_mode = SizeMode::Fill;
-    // Initial value ticked on both captures.
     *p.checked_mut() = true;
-    // Tile Color: Secondary Background on both captures.
     *p.fill_mut() = ColorRef::theme("Secondary Background");
-    // right/checkboxlisttile: Checked Color Primary, Content Padding 12 start and end, Border Radius 8.
     *p.color_mut() = ColorRef::theme("Primary");
     p.list_tile_mut().content_padding = Some([12.0, 0.0, 12.0, 0.0]);
     p.list_tile_mut().radius = Some([8.0; 4]);
 }
 
-/// Visual Density: the panel's labels and Flutter's VisualDensity.
 const DENSITIES: &[(&str, &str)] = &[("Standard", "standard"), ("Dense", "compact")];
 
 const ACTIVE_COLOR: PropSpec = PropSpec { name: "activeColor", label: "Checked Color", ty: PropType::Color, optional: true, help: "the box's fill when checked", binding: Some("color"), fields: &["color"],
     get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("activeColor", v)?; Ok(()) }, ff: None, dart: None };
-// Not `color`: the stored `color` is this widget's checked colour (activeColor).
+
 const BORDER_COLOR: PropSpec = PropSpec { name: "borderColor", label: "Check Border Color", ty: PropType::Color, optional: true, help: "the box's outline (Flutter's side); Unchecked Color on the list tile",
     binding: Some("check_border"), fields: &["form.check_border_color"],
     get: |p| color_value(&p.form().check_border_color), set: |p, v| { p.form_mut().check_border_color = color_from("borderColor", v)?; Ok(()) }, ff: None, dart: None };
+
 const CHECK_COLOR: PropSpec = PropSpec { name: "checkColor", label: "Check Color", ty: PropType::Color, optional: true, help: "the tick's colour", binding: Some("check_color"), fields: &["form.check_color"],
     get: |p| color_value(&p.form().check_color), set: |p, v| { p.form_mut().check_color = color_from("checkColor", v)?; Ok(()) }, ff: None, dart: None };
-// Not `circular`: the stored `circular` is a ProgressBar's.
+
 const CIRCULAR_CHECK: PropSpec = PropSpec { name: "circularCheck", label: "Circular Check", ty: PropType::Bool, optional: false, help: "a round box (CircleBorder) instead of the radius", binding: None, fields: &["form.circular_check"],
     get: |p| json!(p.form().circular_check), set: |p, v| { p.form_mut().circular_check = from("circularCheck", v)?; Ok(()) }, ff: None, dart: None };
+
 const VISUAL_DENSITY: PropSpec = PropSpec { name: "visualDensity", label: "Density", ty: PropType::Choice(&["standard", "compact"]), optional: false, help: "", binding: None, fields: &["form.density"],
     get: |p| choice_value(DENSITIES, &p.form().density), set: |p, v| { p.form_mut().density = choice_from("visualDensity", DENSITIES, v)?; Ok(()) }, ff: None, dart: None };
 
@@ -131,7 +119,6 @@ static TILE_PROPS: [PropSpec; 18] = [
     ACTIVE_COLOR.with_ff("checkboxListTile.activeColorValue"),
     PropSpec { label: "Unchecked Color", ..BORDER_COLOR },
     CHECK_COLOR,
-    // The box's radius has no row, as in the original: Flutter's corners, or a circle (Circular Check).
     PropSpec { help: "a round box (checkboxShape: const CircleBorder()); off, Flutter's corners", ..CIRCULAR_CHECK },
     PropSpec { label: "Checkbox Density", ..VISUAL_DENSITY },
     list_tile::CONTENT_PADDING,
@@ -143,86 +130,31 @@ static TILE_PROPS: [PropSpec; 18] = [
     toggle::DISABLED_CHECK_COLOR,
 ];
 
-/// Checkbox Properties at the original's pixel (71-checkbox/03, 05, 07, 08): Checkbox Initial Value ⚙ over its
-/// check, Checked Color ⚙ | Check Border Color ⚙, Check Color ⚙, Border Radius, Circular Check, Density; then Checkbox
-/// Disable Options as a head of its own (`SECTIONS`).
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
-static SECTIONS: [Section; 1] = [Section::Always(&[Row::Editor(Editor::Custom(|ui, ctx| toggle::disable_section(ui, ctx, toggle::CHECK_DISABLE)))])];
+pub(crate) const DENSITY_LIST: [(&str, &str); 3] = [("Dense", "Dense"), ("Padded", "Standard"), ("Platform Default", "Platform")];
 
-/// Density as its list shows it (08: Dense, Padded, Platform Default) and as it is kept.
-const DENSITY_LIST: [(&str, &str); 3] = [("Dense", "Dense"), ("Padded", "Standard"), ("Platform Default", "Platform")];
-
-fn panel(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
-    let ink = kit::FIRST;
-    let colors = ink + 29.0 + 34.0;
-    let check = colors + kit::PITCH;
-    let radius = check + 65.0;
-    let circular = radius + 72.0;
-    let density = circular + 33.0;
-    kit::body(ui, density + kit::UNDER + kit::FIELD + 10.0, |ui, x, w, top| {
-        toggle::initial_rows(ui, ctx, x, top + ink, "Checkbox Initial Value");
-        toggle::color_row(ui, ctx, x, top + colors, "Checked Color", "activeColor", "color");
-        toggle::color_row(ui, ctx, x + kit::RIGHT, top + colors, "Check Border Color", "borderColor", "check_border");
-        toggle::color_row(ui, ctx, x, top + check, "Check Color", "checkColor", "check_color");
-        let mut corners = check_corners(ctx.props);
-        if kit::radius(ui, x, w, top + radius, ctx.id, "radius", &mut corners[0], ctx.bindings, ctx.choices) { set_check_corners(ctx.props, [corners[0]; 4]); }
-        let mut on = ctx.props.form().circular_check;
-        let mut none = crate::bindings::Bindings::new();
-        if kit::switch(ui, x, w, top + circular, (ctx.id, "circular"), "Circular Check", None, &mut none, ctx.choices, &mut on) { ctx.props.form_mut().circular_check = on; }
-        kit::label(ui, x, top + density, "Density");
-        let current = DENSITY_LIST.iter().position(|(_, v)| *v == ctx.props.form().density).unwrap_or(0);
-        let labels: Vec<&str> = DENSITY_LIST.iter().map(|(l, _)| *l).collect();
-        if let Some(i) = kit::select(ui, kit::field(x, top + density, w), egui::Id::new(("ck-density", ctx.id)), DENSITY_LIST[current].0, &labels, Some(current), 3) {
-            ctx.props.form_mut().density = DENSITY_LIST[i].1.into();
-        }
-    });
-}
-
-/// right/checkboxlisttile (right/strips/switchlisttile): Checkbox Initial Value ⚙, Tile Color ⚙, Checked Color ⚙ |
-/// Unchecked Color ⚙, Check Color ⚙, Content Padding, the corners, Circular Check, Dense, Leading, Checkbox Density,
-/// then Checkbox Disable Options; Title and Subtitle follow as their own sections.
-static TILE_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(|ui, ctx| toggle::tile_panel(ui, ctx, "Checkbox Initial Value", &[(0, 0, "Checked Color", "activeColor", "color"), (0, 1, "Unchecked Color", "borderColor", "check_border"), (1, 0, "Check Color", "checkColor", "check_color")], true, true, toggle::CHECK_DISABLE)))];
-
-/// Border Radius: the corner editor, its ⚙ on "radius" in "All corners" mode and on "radius_tl"… in each corner;
-/// different corners are kept in spec "check_radii" (`set_check_corners`).
-fn check_radius(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
-    let id = ctx.id;
-    let before = check_corners(ctx.props);
-    let mut radius = Some(before);
-    crate::right::corner_radius_editor_bound(ui, ("check-radius", id), &mut radius, Some((id, &mut *ctx.bindings, ctx.choices)));
-    let after = radius.unwrap_or([0.0; 4]);
-    if after != before { set_check_corners(ctx.props, after); }
-}
-
-/// The box's corners (top left, top right, bottom left, bottom right): spec "check_radii" when they differ, else
-/// Border Radius (`form.check_radius`) on each.
-fn check_corners(p: &WidgetProps) -> [f32; 4] {
+pub(crate) fn check_corners(p: &WidgetProps) -> [f32; 4] {
     p.spec.get("check_radii").and_then(|s| {
         let v: Vec<f32> = s.split(',').filter_map(|x| x.trim().parse().ok()).collect();
         (v.len() == 4).then(|| [v[0], v[1], v[2], v[3]])
     }).unwrap_or([p.form().check_radius; 4])
 }
 
-/// Keep the corners: Border Radius the top left one, spec "check_radii" all four while they differ.
-fn set_check_corners(p: &mut WidgetProps, r: [f32; 4]) {
+pub(crate) fn set_check_corners(p: &mut WidgetProps, r: [f32; 4]) {
     p.form_mut().check_radius = r[0];
     if r.iter().all(|v| *v == r[0]) { p.spec.remove("check_radii"); } else { p.spec.insert("check_radii".into(), format!("{},{},{},{}", r[0], r[1], r[2], r[3])); }
 }
 
-fn density(f: &crate::model::FormExtras) -> &'static str {
+pub(crate) fn density(f: &crate::model::FormExtras) -> &'static str {
     match f.density.as_str() { "Standard" => "VisualDensity.standard", "Platform" => "VisualDensity.adaptivePlatformDensity", _ => "VisualDensity.compact" }
 }
 
-/// The Checkbox on one line (right/checkbox, round13/checkbox): its value, onChanged, colours (the fill through
-/// WidgetStateProperty with Disable Options' colour), outline, shape and density.
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = p.form();
     let (head, body) = toggle::on_changed(g, n);
     let active = g.bound_color(p, "color", p.color());
-    // Each corner (they differ, or one comes from a variable), else every corner or its variable.
     let corners = check_corners(p);
-    let k = crate::right::RADIUS_KEYS;
+    let k = crate::widgets::RADIUS_KEYS;
     let radius = if corners.iter().any(|v| *v != corners[0]) || k.iter().any(|key| p.bindings.contains_key(*key)) {
         format!("BorderRadius.only(topLeft: Radius.circular({:.1}), topRight: Radius.circular({:.1}), bottomLeft: Radius.circular({:.1}), bottomRight: Radius.circular({:.1}))",
             g.number(p, k[0], corners[0]), g.number(p, k[1], corners[1]), g.number(p, k[2], corners[2]), g.number(p, k[3], corners[3]))
@@ -242,9 +174,6 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("materialTapTargetSize", "MaterialTapTargetSize.shrinkWrap")
 }
 
-/// The CheckboxListTile (right/checkboxlisttile) in its tile: the box's colours, outline, its shape only with Circular
-/// Check (the original's `const CircleBorder()`; round19/code/CheckboxListTile.dart has none otherwise, a stored
-/// `form.check_radius` is unused), density and, with Disable Options' colour, its fill.
 pub fn tile_code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = p.form();
@@ -257,37 +186,6 @@ pub fn tile_code(g: &Gen, n: &Node) -> Call {
             .arg("visualDensity", density(f))
             .arg_if(f.disable_options && f.disabled_colors[0] != ColorRef::None, "fillColor", || toggle::disabled_fill(&f.disabled_colors[0], &active))
     })
-}
-
-/// `code()` lowered (conception § 3.5, step 6): the Checkbox's box, `kMinInteractiveDimension` (padded, the phone's
-/// theme) or 40 (`MaterialTapTargetSize.shrinkWrap`, what the export writes) plus its density's adjustment
-/// (checkbox.dart:515), drawn by `paint`.
-pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    use crate::layout::forms as f;
-    let d = f::Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
-    let padded = d.get("materialTapTargetSize") != Some("MaterialTapTargetSize.shrinkWrap") && f::tap_target_padded(cx);
-    let size = f::toggle_size(padded, d.get("visualDensity") == Some("VisualDensity.compact"));
-    f::painted_leaf(cx, n, size, 0, "Checkbox")
-}
-
-/// The CheckboxListTile: its ListTile (`list_tile::tile_build`) with the Checkbox the tile makes
-/// (checkbox_list_tile.dart: `materialTapTargetSize: shrinkWrap`, the theme's density: 40 × 40).
-pub fn tile_build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    use crate::layout::forms as f;
-    let d = f::Dart::parse(&tile_code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
-    let control = f::painted_leaf(cx, n, f::toggle_size(false, false), 0, "Checkbox");
-    list_tile::tile_build(cx, n, &d, "CheckboxListTile", Some(control))
-}
-
-/// The box of a Checkbox (or of a CheckboxListTile's Checkbox, part 0) in its rectangle (moved from render.rs);
-/// a CheckboxListTile's icons are the ListTile's parts.
-pub fn paint(r: &crate::render::Renderer, n: &Node, part: u8, rect: egui::Rect) {
-    let p = &n.props;
-    if part != 0 {
-        return list_tile::paint(r, n, part, rect);
-    }
-    let on = r.rt(n.id).and_then(|v| v.on).unwrap_or(p.checked());
-    r.draw_check_with(rect.center(), on, r.preview_disabled(p, 0).unwrap_or_else(|| r.color(p.color())), Some(p.form()));
 }
 
 #[cfg(test)]
@@ -359,9 +257,6 @@ mod tests {
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "titleStyle": { "size": 3 } }) }).is_err());
     }
 
-    /// The CheckboxListTile's box follows the original (round19/code/CheckboxListTile.dart): no checkboxShape (Flutter's
-    /// corners) except with Circular Check, the original's `const CircleBorder()`; checkboxRadius, which no panel row
-    /// shows, is no longer a prop of the agent (a stored radius stays, unused).
     #[test]
     fn the_tile_writes_a_checkbox_shape_only_with_circular_check() {
         let mut p = Project::blank("CheckboxListTile");
@@ -390,8 +285,6 @@ mod tests {
         p
     }
 
-    /// Border Radius in "Each corner" mode keeps every corner (spec "check_radii") and the corners' ⚙ are exported
-    /// (bug: only the top left corner was kept, the corners' ⚙ never exported).
     #[test]
     fn each_corner_of_the_border_radius_is_kept_and_exported() {
         let mut p = bug_project();
@@ -410,8 +303,6 @@ mod tests {
         assert!(code.contains("shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular((appValue).toDouble()), bottomLeft: Radius.circular(4.0), bottomRight: Radius.circular(4.0))),"), "{code}");
     }
 
-    /// The list tiles' Border Radius ⚙ in "All corners" mode (binding "radius") is exported (bug: only the corners'
-    /// ⚙ were read).
     #[test]
     fn the_tiles_all_corners_variable_is_exported() {
         let mut p = bug_project();
@@ -424,8 +315,6 @@ mod tests {
         assert_eq!(code.matches("shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular((appValue).toDouble())),").count(), 2, "{code}");
     }
 
-    /// Density's list (71-checkbox/08): Dense, Padded, Platform Default, written as compact, standard and the
-    /// platform's density.
     #[test]
     fn the_three_densities_are_written() {
         for (kept, dart) in [("Dense", "VisualDensity.compact"), ("Standard", "VisualDensity.standard"), ("Platform", "VisualDensity.adaptivePlatformDensity")] {

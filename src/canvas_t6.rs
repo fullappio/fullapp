@@ -96,7 +96,7 @@ pub(crate) mod tests {
 
     /// Main Axis Size: min (a field of the widget's inspector, as the panel writes it).
     fn min_size(mut n: Node) -> Node {
-        n.inspector.widget_fields.insert("mainAxisSize".into(), crate::bindings::Input::literal(crate::model::VarType::String, "min"));
+        crate::widgets::field::write(&mut n.props, "mainAxisSize", crate::bindings::Input::literal(crate::model::VarType::String, "min"));
         n
     }
 
@@ -525,7 +525,7 @@ pub(crate) mod tests {
     /// An Additional Properties field of a widget (`scrollDirection`, `shrinkWrap`…), as its panel writes it.
     fn field(mut n: Node, key: &str, value: &str) -> Node {
         let ty = if value == "true" || value == "false" { crate::model::VarType::Boolean } else { crate::model::VarType::String };
-        n.inspector.widget_fields.insert(key.into(), crate::bindings::Input::literal(ty, value));
+        crate::widgets::field::write(&mut n.props, key, crate::bindings::Input::literal(ty, value));
         n
     }
 

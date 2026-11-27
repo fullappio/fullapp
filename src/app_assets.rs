@@ -13,6 +13,7 @@ use crate::app::FlowApp;
 use crate::control::*;
 use crate::setting_control::{asset_row, color_field, color_field_at, color_name, color_of, number_field};
 use crate::project_setting as setting;
+pub use crate::widgets::image::error_image_path;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
 pub const DOCS: &str = "https://docs.flutterflow.io/resources/projects/settings/general-settings/#app-assets";
@@ -310,11 +311,6 @@ mod tests {
 
 // ------------------------------------------------------------------------------------------------ the exported app
 
-/// The error placeholder's path in the exported app (`Image.asset`), when one is chosen.
-pub fn error_image_path(p: &crate::model::Project) -> Option<String> {
-    let s = setting::assets::ERROR_IMAGE.get(p);
-    (!s.trim().is_empty() && !crate::media::is_remote(&s)).then(|| crate::media::export_path(&s))
-}
 
 /// The icon iOS and the web use: the adaptive icon's foreground when there is one (the original's warning), else the
 /// launcher icon. Android's legacy icon: the launcher icon, else the foreground.

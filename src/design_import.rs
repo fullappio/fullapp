@@ -703,10 +703,7 @@ impl Converter<'_> {
                     );
                 }
                 if main == Size::Hug || p.scroll {
-                    node.inspector.widget_fields.insert(
-                        "mainAxisSize".into(),
-                        Input::literal(VarType::String, "min"),
-                    );
+                    crate::widgets::field::write(&mut node.props, "mainAxisSize", Input::literal(VarType::String, "min"));
                 }
                 node.props.scroll_mut().scrollable = p.scroll;
                 // Une taille de ligne/colonne est une contrainte du parent dans Build.
@@ -718,10 +715,7 @@ impl Converter<'_> {
                     *node.props.columns_mut() = p.columns;
                     *node.props.aspect_mut() = 1.0;
                     if !p.scroll {
-                        node.inspector.widget_fields.insert(
-                            "physics".into(),
-                            Input::literal(VarType::String, "NeverScrollableScrollPhysics"),
-                        );
+                        crate::widgets::field::write(&mut node.props, "physics", Input::literal(VarType::String, "NeverScrollableScrollPhysics"));
                     }
                     if inner_size.0 == Size::Hug {
                         box_size.0 = self.measured(source, true).map_or(Size::Hug, Size::Fixed);
@@ -1314,10 +1308,7 @@ impl Converter<'_> {
         ]);
         *dst.style_mut() = style;
         if p.max_lines > 0 {
-            node.inspector.widget_fields.insert(
-                "maxLines".into(),
-                Input::literal(VarType::Integer, p.max_lines.to_string()),
-            );
+            crate::widgets::field::write(&mut node.props, "maxLines", Input::literal(VarType::Integer, p.max_lines.to_string()));
         }
     }
 

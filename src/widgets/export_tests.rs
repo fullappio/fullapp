@@ -801,8 +801,8 @@ fn scroll_to_index_exports_like_the_original_generator() {
     let mut value = Binding::new(Source::AppState, "items");
     value.ty = Some(VarType::String);
     list.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "item".into(), value: Some(value), max_items: 0 });
-    list.inspector.widget_fields.insert("primary".into(), crate::bindings::Input::literal(VarType::Boolean, "true"));
-    list.inspector.widget_fields.insert("reverse".into(), crate::bindings::Input::literal(VarType::Boolean, "true"));
+    crate::widgets::field::write(&mut list.props, "primary", crate::bindings::Input::literal(VarType::Boolean, "true"));
+    crate::widgets::field::write(&mut list.props, "reverse", crate::bindings::Input::literal(VarType::Boolean, "true"));
     let list_id = list.id.to_string();
     let mut call = crate::actions::new_call(crate::actions::def("scroll_to_index").unwrap());
     call.params.insert("widget".into(), list_id.clone());
@@ -942,7 +942,7 @@ fn list_separators_and_padding_follow_the_original_generator() {
     let both = source(&project, list(&|lv| lv.apply_to_start_end = true));
     assert!(both.contains("padding: EdgeInsets.symmetric(vertical: 8.0),") && both.contains("].divide(SizedBox(height: 8.0)),"));
     let mut horizontal = list(&|lv| lv.apply_to_start_end = true);
-    horizontal.inspector.widget_fields.insert("scrollDirection".into(), crate::bindings::Input::literal(VarType::String, "horizontal"));
+    crate::widgets::field::write(&mut horizontal.props, "scrollDirection", crate::bindings::Input::literal(VarType::String, "horizontal"));
     let across = source(&project, horizontal);
     assert!(across.contains("padding: EdgeInsets.symmetric(horizontal: 8.0),") && across.contains("].divide(SizedBox(width: 8.0)),"));
     // 0x45bc7c: otherwise Start / End Spacing, on the list's axis.
@@ -1207,7 +1207,7 @@ fn generated_lists_that_shrink_wrap_get_the_optimisation_hint() {
     app.open_project(project.clone(), None);
     // ListViewCodeGen.projectErrorsInternal 0x4df278 (listViewShrinkWrap).
     assert!(app.issues().iter().any(|i| i.0 == 0 && i.1 == "Go to People."));
-    project.pages[0].root.children[0].inspector.widget_fields.insert("shrinkWrap".into(), crate::bindings::Input::literal(VarType::Boolean, "false"));
+    crate::widgets::field::write(&mut project.pages[0].root.children[0].props, "shrinkWrap", crate::bindings::Input::literal(VarType::Boolean, "false"));
     app.open_project(project, None);
     assert!(!app.issues().iter().any(|i| i.1 == "Go to People."));
 }

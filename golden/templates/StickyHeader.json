@@ -43,8 +43,7 @@
                 "focus_order": null,
                 "focus_traversal_group": false,
                 "semantic_label": "",
-                "testing_key": "",
-                "widget_fields": {}
+                "testing_key": ""
               },
               "kind": "Text",
               "name": "",
@@ -763,8 +762,7 @@
             "focus_order": null,
             "focus_traversal_group": false,
             "semantic_label": "",
-            "testing_key": "",
-            "widget_fields": {}
+            "testing_key": ""
           },
           "kind": "Container",
           "name": "",
@@ -1483,8 +1481,7 @@
         "focus_order": null,
         "focus_traversal_group": false,
         "semantic_label": "",
-        "testing_key": "",
-        "widget_fields": {}
+        "testing_key": ""
       },
       "kind": "PlaceholderWidget",
       "name": "StickyHeader Header",
@@ -2220,8 +2217,7 @@
                             "focus_order": null,
                             "focus_traversal_group": false,
                             "semantic_label": "",
-                            "testing_key": "",
-                            "widget_fields": {}
+                            "testing_key": ""
                           },
                           "kind": "Text",
                           "name": "",
@@ -2940,8 +2936,7 @@
                         "focus_order": null,
                         "focus_traversal_group": false,
                         "semantic_label": "",
-                        "testing_key": "",
-                        "widget_fields": {}
+                        "testing_key": ""
                       },
                       "kind": "Container",
                       "name": "",
@@ -3662,8 +3657,7 @@
                         "focus_order": null,
                         "focus_traversal_group": false,
                         "semantic_label": "",
-                        "testing_key": "",
-                        "widget_fields": {}
+                        "testing_key": ""
                       },
                       "kind": "Text",
                       "name": "",
@@ -4384,8 +4378,7 @@
                         "focus_order": null,
                         "focus_traversal_group": false,
                         "semantic_label": "",
-                        "testing_key": "",
-                        "widget_fields": {}
+                        "testing_key": ""
                       },
                       "kind": "Icon",
                       "name": "",
@@ -5104,8 +5097,7 @@
                     "focus_order": null,
                     "focus_traversal_group": false,
                     "semantic_label": "",
-                    "testing_key": "",
-                    "widget_fields": {}
+                    "testing_key": ""
                   },
                   "kind": "Row",
                   "name": "",
@@ -5822,8 +5814,7 @@
                 "focus_order": null,
                 "focus_traversal_group": false,
                 "semantic_label": "",
-                "testing_key": "",
-                "widget_fields": {}
+                "testing_key": ""
               },
               "kind": "Container",
               "name": "",
@@ -6553,8 +6544,7 @@
                             "focus_order": null,
                             "focus_traversal_group": false,
                             "semantic_label": "",
-                            "testing_key": "",
-                            "widget_fields": {}
+                            "testing_key": ""
                           },
                           "kind": "Text",
                           "name": "",
@@ -7273,8 +7263,7 @@
                         "focus_order": null,
                         "focus_traversal_group": false,
                         "semantic_label": "",
-                        "testing_key": "",
-                        "widget_fields": {}
+                        "testing_key": ""
                       },
                       "kind": "Container",
                       "name": "",
@@ -7995,8 +7984,7 @@
                         "focus_order": null,
                         "focus_traversal_group": false,
                         "semantic_label": "",
-                        "testing_key": "",
-                        "widget_fields": {}
+                        "testing_key": ""
                       },
                       "kind": "Text",
                       "name": "",
@@ -8717,8 +8705,7 @@
                         "focus_order": null,
                         "focus_traversal_group": false,
                         "semantic_label": "",
-                        "testing_key": "",
-                        "widget_fields": {}
+                        "testing_key": ""
                       },
                       "kind": "Icon",
                       "name": "",
@@ -9437,8 +9424,7 @@
                     "focus_order": null,
                     "focus_traversal_group": false,
                     "semantic_label": "",
-                    "testing_key": "",
-                    "widget_fields": {}
+                    "testing_key": ""
                   },
                   "kind": "Row",
                   "name": "",
@@ -10155,8 +10141,7 @@
                 "focus_order": null,
                 "focus_traversal_group": false,
                 "semantic_label": "",
-                "testing_key": "",
-                "widget_fields": {}
+                "testing_key": ""
               },
               "kind": "Container",
               "name": "",
@@ -10886,8 +10871,7 @@
                             "focus_order": null,
                             "focus_traversal_group": false,
                             "semantic_label": "",
-                            "testing_key": "",
-                            "widget_fields": {}
+                            "testing_key": ""
                           },
                           "kind": "Text",
                           "name": "",
@@ -11606,8 +11590,7 @@
                         "focus_order": null,
                         "focus_traversal_group": false,
                         "semantic_label": "",
-                        "testing_key": "",
-                        "widget_fields": {}
+                        "testing_key": ""
                       },
                       "kind": "Container",
                       "name": "",
@@ -12328,8 +12311,7 @@
                         "focus_order": null,
                         "focus_traversal_group": false,
                         "semantic_label": "",
-                        "testing_key": "",
-                        "widget_fields": {}
+                        "testing_key": ""
                       },
                       "kind": "Text",
                       "name": "",
@@ -13050,8 +13032,7 @@
                         "focus_order": null,
                         "focus_traversal_group": false,
                         "semantic_label": "",
-                        "testing_key": "",
-                        "widget_fields": {}
+                        "testing_key": ""
                       },
                       "kind": "Icon",
                       "name": "",
@@ -13770,8 +13751,7 @@
                     "focus_order": null,
                     "focus_traversal_group": false,
                     "semantic_label": "",
-                    "testing_key": "",
-                    "widget_fields": {}
+                    "testing_key": ""
                   },
                   "kind": "Row",
                   "name": "",
@@ -14488,8 +14468,7 @@
                 "focus_order": null,
                 "focus_traversal_group": false,
                 "semantic_label": "",
-                "testing_key": "",
-                "widget_fields": {}
+                "testing_key": ""
               },
               "kind": "Container",
               "name": "",
@@ -15219,8 +15198,7 @@
                             "focus_order": null,
                             "focus_traversal_group": false,
                             "semantic_label": "",
-                            "testing_key": "",
-                            "widget_fields": {}
+                            "testing_key": ""
                           },
                           "kind": "Text",
                           "name": "",
@@ -15939,8 +15917,7 @@
                         "focus_order": null,
                         "focus_traversal_group": false,
                         "semantic_label": "",
-                        "testing_key": "",
-                        "widget_fields": {}
+                        "testing_key": ""
                       },
                       "kind": "Container",
                       "name": "",
@@ -16661,8 +16638,7 @@
                         "focus_order": null,
                         "focus_traversal_group": false,
                         "semantic_label": "",
-                        "testing_key": "",
-                        "widget_fields": {}
+                        "testing_key": ""
                       },
                       "kind": "Text",
                       "name": "",
@@ -17383,8 +17359,7 @@
                         "focus_order": null,
                         "focus_traversal_group": false,
                         "semantic_label": "",
-                        "testing_key": "",
-                        "widget_fields": {}
+                        "testing_key": ""
                       },
                       "kind": "Icon",
                       "name": "",
@@ -18103,8 +18078,7 @@
                     "focus_order": null,
                     "focus_traversal_group": false,
                     "semantic_label": "",
-                    "testing_key": "",
-                    "widget_fields": {}
+                    "testing_key": ""
                   },
                   "kind": "Row",
                   "name": "",
@@ -18821,8 +18795,7 @@
                 "focus_order": null,
                 "focus_traversal_group": false,
                 "semantic_label": "",
-                "testing_key": "",
-                "widget_fields": {}
+                "testing_key": ""
               },
               "kind": "Container",
               "name": "",
@@ -19552,8 +19525,7 @@
                             "focus_order": null,
                             "focus_traversal_group": false,
                             "semantic_label": "",
-                            "testing_key": "",
-                            "widget_fields": {}
+                            "testing_key": ""
                           },
                           "kind": "Text",
                           "name": "",
@@ -20272,8 +20244,7 @@
                         "focus_order": null,
                         "focus_traversal_group": false,
                         "semantic_label": "",
-                        "testing_key": "",
-                        "widget_fields": {}
+                        "testing_key": ""
                       },
                       "kind": "Container",
                       "name": "",
@@ -20994,8 +20965,7 @@
                         "focus_order": null,
                         "focus_traversal_group": false,
                         "semantic_label": "",
-                        "testing_key": "",
-                        "widget_fields": {}
+                        "testing_key": ""
                       },
                       "kind": "Text",
                       "name": "",
@@ -21716,8 +21686,7 @@
                         "focus_order": null,
                         "focus_traversal_group": false,
                         "semantic_label": "",
-                        "testing_key": "",
-                        "widget_fields": {}
+                        "testing_key": ""
                       },
                       "kind": "Icon",
                       "name": "",
@@ -22436,8 +22405,7 @@
                     "focus_order": null,
                     "focus_traversal_group": false,
                     "semantic_label": "",
-                    "testing_key": "",
-                    "widget_fields": {}
+                    "testing_key": ""
                   },
                   "kind": "Row",
                   "name": "",
@@ -23154,8 +23122,7 @@
                 "focus_order": null,
                 "focus_traversal_group": false,
                 "semantic_label": "",
-                "testing_key": "",
-                "widget_fields": {}
+                "testing_key": ""
               },
               "kind": "Container",
               "name": "",
@@ -23874,8 +23841,7 @@
             "focus_order": null,
             "focus_traversal_group": false,
             "semantic_label": "",
-            "testing_key": "",
-            "widget_fields": {}
+            "testing_key": ""
           },
           "kind": "Column",
           "name": "",
@@ -24592,8 +24558,7 @@
         "focus_order": null,
         "focus_traversal_group": false,
         "semantic_label": "",
-        "testing_key": "",
-        "widget_fields": {}
+        "testing_key": ""
       },
       "kind": "PlaceholderWidget",
       "name": "StickyHeader Content",
@@ -25312,8 +25277,7 @@
     "focus_order": null,
     "focus_traversal_group": false,
     "semantic_label": "",
-    "testing_key": "",
-    "widget_fields": {}
+    "testing_key": ""
   },
   "kind": "StickyHeader",
   "name": "",

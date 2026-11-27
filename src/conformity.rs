@@ -832,8 +832,9 @@ fn widget_states(ty: &str, kinds: &std::collections::HashMap<&'static str, Kind>
     };
     let Some(spec) = crate::widgets::spec(kind) else { return ([State::Yes, State::No, State::No, State::No, State::No], format!("{kind:?} has no registry entry")) };
     let by_parent = matches!(kind, Kind::RichTextSpan | Kind::Tab | Kind::DataTableHeader | Kind::SlidableActionWidget);
-    let drawn = if spec.build.is_some() || by_parent { State::Yes } else { State::No };
-    let panel = if !spec.panel.is_empty() || !spec.props.is_empty() || !spec.rows.is_empty() || !spec.sections.is_empty() { State::Yes } else { State::No };
+    let drawing = crate::widgets::ui::ui(kind);
+    let drawn = if drawing.build.is_some() || by_parent { State::Yes } else { State::No };
+    let panel = if !drawing.panel.is_empty() || !spec.props.is_empty() || !spec.rows.is_empty() || !drawing.sections.is_empty() { State::Yes } else { State::No };
     ([State::Yes, drawn, drawn, panel, State::Yes], format!("{kind:?}{}", if by_parent { ", drawn and exported by its parent" } else { "" }))
 }
 

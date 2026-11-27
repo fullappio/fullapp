@@ -1199,7 +1199,7 @@ pub fn detected_dependencies(p: &Project) -> Vec<Dependency> {
         add("octo_image", "2.1.0", "Blur Hash placeholder".into());
         add("flutter_blurhash", "0.8.2", "Blur Hash placeholder".into());
     }
-    fn masked(n: &crate::model::Node) -> bool { n.inspector.widget_fields.get("mask").is_some_and(|i| !i.value.is_empty() && i.value != "custom") || n.children.iter().any(masked) }
+    fn masked(n: &crate::model::Node) -> bool { crate::widgets::field::of(&n).get("mask").is_some_and(|i| !i.value.is_empty() && i.value != "custom") || n.children.iter().any(masked) }
     if p.pages.iter().any(|pg| masked(&pg.root)) || p.components.iter().any(|c| masked(&c.root)) { add("mask_text_input_formatter", "2.9.0", "TextField mask".into()); }
     if crate::inspector_export::uses_animations(p) { add("flutter_animate", "4.5.0", "Widget animations".into()); }
     if crate::inspector_export::uses_query(p,crate::inspector::QueryKind::Collection) || crate::inspector_export::uses_query(p,crate::inspector::QueryKind::Document) {

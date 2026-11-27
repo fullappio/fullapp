@@ -1,14 +1,8 @@
-//! The properties panel of a widget in the registry: the widget lists its rows (`WidgetSpec::panel`) and the sections
-//! after its own (`WidgetSpec::sections`), this draws them. The editors here are shared: the text-like ones by Text
-//! (Button's number and colour cells, TextField's text block), the text block by Badge (and the dozen widgets of right::text_block), the icon
-//! picker by the icon widgets, the width with its unit by IconButton and CircleImage, the number and colour boxes by
-//! every widget; an editor only one widget has is a `Editor::Custom` in that widget's module.
-
 use crate::app::{MUTED, PANEL2, TEXT};
 use crate::bindings::{Bindings, Choice};
-use crate::model::{ColorRef, Kind, WidgetProps, TextAlignment, TextOverflowMode, Theme, VarType};
+use crate::model::{ColorRef, Kind, TextAlignment, TextOverflowMode, Theme, VarType, WidgetProps};
 use crate::right::{align_grid_keyed, color_chip, dropdown, font_weight_label, number_box, optional_box, radius_rows, size_pair, style_combo, switch_line, toggle, value_box};
-use egui::{vec2, Align2, Color32, FontId, RichText, Sense, Ui};
+use egui::{Align2, Color32, FontId, RichText, Sense, Ui, vec2};
 
 pub struct PanelCtx<'a> {
     pub kind: Kind,
@@ -17,106 +11,74 @@ pub struct PanelCtx<'a> {
     pub theme: &'a Theme,
     pub bindings: &'a mut Bindings,
     pub choices: &'a [Choice],
-    /// The project's image assets (a background image, an asset image).
     pub assets: &'a [String],
-    /// The project's own icons, offered by the icon picker.
     pub custom_icons: &'a [String],
-    /// The theme's spacing tokens (name, value), offered by the padding editor.
     pub spacing_tokens: &'a [(String, f32)],
-    /// The widget's Additional Properties fields (`inspector.widget_fields`: Main Axis Size of Row / Column / Flex).
-    pub fields: &'a mut std::collections::BTreeMap<String, crate::bindings::Input>,
-    /// The widget's children (Scrollable refuses an Expanded / Flexible child or a Spacer).
     pub children: &'a [crate::model::Node],
-    /// Where a picture chosen from the disk is copied (media::storage_dir of the project).
     pub media_directory: &'a std::path::Path,
-    /// The picture the panel imported (added to the project's assets once drawn), or why it couldn't.
     pub imported: Option<Result<String, String>>,
-    /// Set when the panel undid a change that would have crashed the layout (the panel then says so).
     pub undone: bool,
-    /// The widget's Value Key (`inspector.testing_key`: a RichTextSpan's Testing section).
     pub testing_key: &'a mut String,
-    /// The panel's search, which keeps a sub-section open (CountController's Style and Container Properties).
     pub query: &'a str,
-    /// The project's components (id, name), offered where a widget places one (a ListView's separator).
     pub components: &'a [(u64, String)],
-    /// The widget's backend query scrolls infinitely (a ListView can't be made reorderable then).
     pub paginated: bool,
-    /// What holds a Scroll To Index action moving the widget (a ListView's Start at End is locked then).
     pub index_host: Option<&'a str>,
-    /// The widget's name as the panel shows it.
     pub name: &'a str,
-    /// The number of columns the panel asked for (a PaginatedDataTable's Number of Columns), which the caller gives
-    /// the widget's children once the panel is drawn (data_table::resize_table_columns).
     pub columns: Option<usize>,
-    /// Set when the panel asks to select the widget's parent (a Tab's "Edit Label Style"), which the caller does once
-    /// the panel is drawn.
     pub select_parent: bool,
-    /// The variables a condition can name (name, type: the app state, constants, the page's state and environment
-    /// values that aren't lists), offered by a ConditionalBuilder's conditions.
     pub vars: &'a [(String, VarType)],
-    /// The project's custom code (a Custom Widget's definition and parameters).
     pub custom_code: &'a [crate::sources::SourceFile],
-    /// The project's components (a component instance's parameters).
     pub component_definitions: &'a [crate::model::Component],
-    /// The values the panel gives a component instance's parameters (`inspector.component_arguments`).
     pub component_arguments: &'a mut std::collections::BTreeMap<String, crate::bindings::Input>,
-    /// The custom code file the panel asks to open (a Custom Widget's code), which the caller does once the panel is
-    /// drawn.
     pub open_custom: Option<usize>,
-    /// The action flow the panel asks to edit (a Custom Widget's callback), which the caller opens once the panel is
-    /// drawn.
     pub open_flow: Option<crate::model::Trigger>,
-    /// The widget's action flows (a Custom Widget's callbacks: « 1 action configured »).
     pub flows: &'a [crate::model::ActionFlow],
 }
 
+impl PanelCtx<'_> {
+    pub fn field(&self, key: &str) -> Option<crate::bindings::Input> {
+        crate::widgets::field::read_in(&self.props.spec, self.bindings, key, crate::widgets::field::ty(self.kind, key))
+    }
+
+    pub fn set_field(&mut self, key: &str, input: crate::bindings::Input) {
+        crate::widgets::field::write_in(&mut self.props.spec, self.bindings, key, input)
+    }
+
+    pub fn remove_field(&mut self, key: &str) {
+        crate::widgets::field::remove_in(&mut self.props.spec, self.bindings, key)
+    }
+
+    pub fn fields(&mut self) -> crate::widgets::field::FieldsMut<'_> {
+        crate::widgets::field::FieldsMut { kind: self.kind, spec: &mut self.props.spec, bindings: &mut *self.bindings }
+    }
+}
 pub enum Row {
-    /// The label (with ⚙ when it can take a variable), the editor under it (bindings::row).
     Property(&'static str, Editor),
-    /// A plain label, with its hover help when there is one, then the editor.
     Labeled(&'static str, &'static str, Editor),
-    /// Two cells side by side.
     Columns([Cell; 2]),
-    /// A switch on a bool prop: the prop's name, the label, the hover help.
     Switch(&'static str, &'static str, &'static str),
-    /// A switch with a bold label (a block's head: "Disable", "Button Hover Style"): the prop's name, the label.
     BoldSwitch(&'static str, &'static str),
-    /// "Label ⚙ …… switch" on one line (bindings::row_inline): the label, the binding's key and type, the prop.
     BoundSwitch(&'static str, &'static str, VarType, &'static str),
-    /// The ⚙ beside the title of the section being drawn ("Icon Properties ⚙"): its label, key and type.
     TitleBinding(&'static str, &'static str, VarType),
-    /// Rows shown only while the test holds.
     When(fn(&WidgetProps) -> bool, &'static [Row]),
-    /// An editor drawing its own rows (shadows, a gradient…).
     Editor(Editor),
     Note(&'static str),
     Separator,
     Space(f32),
 }
-
-/// A section after the widget's own, in the panel's order.
 pub enum Section {
-    /// A section with its title (right::section): the title, the words a search finds it by, its rows.
     Titled(&'static str, &'static str, &'static [Row]),
-    /// Rows without a title, drawn while there is no search or it matches the words.
     Untitled(&'static str, &'static [Row]),
-    /// Rows drawn whatever the search (Button's Disable Options and Hover Style rows, under their switches).
     Always(&'static [Row]),
-    /// Sections drawn only while the test holds (a PaginatedDataTable's checkbox colours while rows are selectable).
     When(fn(&WidgetProps) -> bool, &'static [Section]),
 }
-
 pub struct Cell {
     pub label: &'static str,
-    /// The ⚙ binding: its key and the variable type it takes.
     pub binding: Option<(&'static str, VarType)>,
-    /// Drawn as a property row (bindings::row): the label above the editor, and the ⚙ its label names, if any.
     pub property: bool,
-    /// The cell stays empty unless this holds.
     pub when: Option<fn(&WidgetProps) -> bool>,
     pub editor: Editor,
 }
-
 impl Cell {
     pub const fn new(label: &'static str, editor: Editor) -> Cell {
         Cell { label, binding: None, property: false, when: None, editor }
@@ -126,12 +88,10 @@ impl Cell {
         Cell { label, binding: Some((key, ty)), property: false, when: None, editor }
     }
 
-    /// A property row in the cell (bindings::row), with the ⚙ of its label when there is one.
     pub const fn property(label: &'static str, editor: Editor) -> Cell {
         Cell { label, binding: None, property: true, when: None, editor }
     }
 
-    /// An empty cell (the other half of the row stays empty).
     pub const fn none() -> Cell {
         Cell { label: "", binding: None, property: false, when: Some(|_| false), editor: Editor::Custom(|_, _| {}) }
     }
@@ -141,59 +101,30 @@ impl Cell {
         self
     }
 }
-
 pub enum Editor {
-    /// The theme text style (style_combo).
     ThemeStyle,
-    /// "Primary Family" or one of the editor's fonts.
     FontFamily,
-    /// 100–900; an unset weight (400) shows the theme style's.
     FontWeight,
-    /// Italic, underline and strikethrough as one bar.
     Styling,
-    /// The font size; unset (0) shows the theme style's size and stays unset until changed.
     FontSize,
-    /// A number field on a prop of the widget's spec: its name and the field's id.
     Number(&'static str, &'static str),
-    /// A whole-number field on a prop of the spec.
     Integer(&'static str, &'static str),
-    /// A colour chip on a prop of the spec: its name, the chip's id, the theme colour it shows unset ("" for none).
     Color(&'static str, &'static str, &'static str),
-    /// Start / center / end / justify as icons.
     TextAlign,
-    /// The text shadows, x / y / blur each, and "Add Shadow".
     Shadows,
-    /// A number that may stay unset ("Unset"): the prop's name and the field's id.
     OptionalNumber(&'static str, &'static str),
-    /// Text Overflow Replacement: Unspecified, Clip, Ellipsis, Fade, Visible.
     Overflow,
-    /// A number that may stay unset, in a box the cell's width, empty while unset (optional_box): the prop's name
-    /// and the field's id.
     OptionalBox(&'static str, &'static str),
-    /// A number that always shows its value, 0 included, as Dart prints it (value_box): the prop's name and the
-    /// field's id.
     Value(&'static str, &'static str),
-    /// A dropdown on a choice prop: its name and the choices, each shown as its label (label, value); a value not
-    /// listed shows as it is.
     Choice(&'static str, &'static [(&'static str, &'static str)]),
-    /// The widget's own Width | Height, each fixed, infinite, in % or unset, with their ⚙ (right::size_pair): a row
-    /// of its own (`Row::Editor`), as it draws its labels.
     Size,
-    /// X and Y fields, reset and the 3×3 grid on `align`, the children's alignment (right::align_grid).
     AlignGrid,
-    /// "Border Radius": the corner editor on `radius` (each corner in spec "radii") with ⚙ in each corner
-    /// (right::radius_rows; Container, Card, Button): a row of its own (`Row::Editor`), with the editor's id.
     Radius(&'static str),
-    /// A one-line text field the row's width, 30 high, on a text prop: its name.
     TextLine(&'static str),
-    /// The text block many widgets share (right::text_block: Theme Text Style, Font Family, Font Weight, Font Size |
-    /// Text Color, Line Height | Letter Spacing, Text Align, Shadows, Text Overflow Replacement): a row of its own.
     TextBlock,
-    /// The icon picker on a prop holding an icon's name: its name and the picker's id (not in a ⚙ cell).
     Icon(&'static str, &'static str),
     Custom(fn(&mut Ui, &mut PanelCtx)),
 }
-
 pub fn draw(ui: &mut Ui, rows: &[Row], ctx: &mut PanelCtx) {
     for row in rows {
         match row {
@@ -278,9 +209,6 @@ pub fn draw(ui: &mut Ui, rows: &[Row], ctx: &mut PanelCtx) {
         }
     }
 }
-
-/// The widget's width as a size with ⚙ (on `width`), PX | % (spec "width_unit") and ∞, which isn't kept: IconButton's
-/// Button Size, CircleImage's Diameter. `salt` is the cell's id.
 pub fn width_cell(ui: &mut Ui, ctx: &mut PanelCtx, salt: &'static str, label: &'static str) {
     let id = ctx.id;
     let (b, ch) = (&mut *ctx.bindings, ctx.choices);
@@ -292,8 +220,6 @@ pub fn width_cell(ui: &mut Ui, ctx: &mut PanelCtx, salt: &'static str, label: &'
         if percent { p.spec.insert("width_unit".into(), "%".into()); } else { p.spec.remove("width_unit"); }
     }
 }
-
-/// The sections after the widget's own, `q` the panel's search.
 pub fn draw_sections(ui: &mut Ui, q: &str, sections: &[Section], ctx: &mut PanelCtx) {
     for section in sections {
         match section {
@@ -312,13 +238,10 @@ pub fn draw_sections(ui: &mut Ui, q: &str, sections: &[Section], ctx: &mut Panel
         }
     }
 }
-
-/// What an editor inside a binding row may touch (the bindings are the row's).
 struct PanelRest<'a> {
     props: &'a mut WidgetProps,
     theme: &'a Theme,
 }
-
 fn edit_ctx(ui: &mut Ui, editor: &Editor, ctx: &mut PanelCtx) {
     match editor {
         Editor::Custom(f) => return f(ui, ctx),
@@ -337,22 +260,17 @@ fn edit_ctx(ui: &mut Ui, editor: &Editor, ctx: &mut PanelCtx) {
     let (kind, id) = (ctx.kind, ctx.id);
     edit(ui, editor, kind, id, &mut PanelRest { props: &mut *ctx.props, theme: ctx.theme });
 }
-
-/// A prop's value through the widget's spec (crate::widgets).
 pub(crate) fn get(kind: Kind, p: &WidgetProps, prop: &str) -> serde_json::Value {
-    super::spec(kind).and_then(|s| s.props.iter().find(|x| x.name == prop)).map(|x| (x.get)(p)).unwrap_or_default()
+    crate::widgets::spec(kind).and_then(|s| s.props.iter().find(|x| x.name == prop)).map(|x| (x.get)(p)).unwrap_or_default()
 }
-
-/// Set a prop through the spec, only when the value changed (setters may do more than store it).
 pub(crate) fn set_if_changed(kind: Kind, p: &mut WidgetProps, prop: &str, value: serde_json::Value) {
     if get(kind, p, prop) == value {
         return;
     }
-    if let Some(spec) = super::spec(kind).and_then(|s| s.props.iter().find(|x| x.name == prop)) {
+    if let Some(spec) = crate::widgets::spec(kind).and_then(|s| s.props.iter().find(|x| x.name == prop)) {
         let _ = (spec.set)(p, value);
     }
 }
-
 fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest) {
     let p = &mut *rest.props;
     let theme = rest.theme;
@@ -384,7 +302,6 @@ fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest)
             egui::Frame::new().fill(PANEL2).corner_radius(7).inner_margin(egui::Margin::same(2)).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
                 ui.horizontal(|ui| {
-                    // Edited as copies (three of the kind's values at once), written back when changed.
                     let (mut italic, mut underline, mut strikethrough) = (p.italic(), p.underline(), p.button().strikethrough);
                     for (glyph, tip, value) in [('\u{e0fb}', "Italic", &mut italic), ('\u{e19a}', "Underline", &mut underline), ('\u{e177}', "Strikethrough", &mut strikethrough)] {
                         let on = *value;
@@ -413,10 +330,10 @@ fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest)
             if number_box(ui, (*salt, id), &mut value) { set_if_changed(kind, p, prop, serde_json::json!(value)); }
         }
         Editor::Color(prop, salt, default) => {
-            let before = super::color_from(prop, get(kind, p, prop)).unwrap_or(ColorRef::None);
+            let before = crate::widgets::color_from(prop, get(kind, p, prop)).unwrap_or(ColorRef::None);
             let mut color = before.clone();
             color_chip(ui, (*salt, id), &mut color, theme, if default.is_empty() { ColorRef::None } else { ColorRef::theme(default) });
-            if color != before { set_if_changed(kind, p, prop, super::color_value(&color)); }
+            if color != before { set_if_changed(kind, p, prop, crate::widgets::color_value(&color)); }
         }
         Editor::TextAlign => {
             egui::Frame::new().fill(PANEL2).corner_radius(7).inner_margin(egui::Margin::same(2)).show(ui, |ui| {
@@ -449,7 +366,6 @@ fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest)
             if crate::control::outlined_button(ui, Some('\u{e13d}'), "Add Shadow", 30.0).clicked() { b.text_shadows.push([2.0, 2.0, 4.0]); }
         }
         Editor::OptionalNumber(prop, salt) => {
-            // DoubleValueProperty with no starting value (0x24bbdb0): empty until typed.
             let key = egui::Id::new((*salt, id));
             let current = get(kind, p, prop).as_f64();
             let mut text = ui.data_mut(|d| d.get_temp::<String>(key)).unwrap_or_else(|| current.map(crate::shaders::dart_double).unwrap_or_default());
@@ -496,9 +412,6 @@ fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest)
         Editor::Size | Editor::Radius(_) | Editor::TextBlock | Editor::Icon(..) | Editor::Custom(_) => {}
     }
 }
-
-/// A widget's spec rows (widget_specs.rs, `WidgetProps::spec`), all of them, as right::spec_ui draws them: the section of
-/// the widgets whose settings are only rows (MouseRegion, Draggable, SwipeableStack, FlippableCard).
 pub fn spec_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
     crate::right::spec_ui(ui, ctx.kind, ctx.id, ctx.props, ctx.theme, ctx.bindings, ctx.choices, ctx.custom_icons, ctx.spacing_tokens, 0..usize::MAX);
 }

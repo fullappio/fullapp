@@ -1,33 +1,8 @@
-//! PageView in the widget registry (PLAN_MIGRATION.md, phase 4, family 5).
-//!
-//! A PageView is PageViewCodeGen.internalGenerateCode (0x463644): a Container sized like the widget (width / height,
-//! the common stored fields) holding a Stack of the PageView, in a Padding for its margin, and the
-//! smooth_page_indicator dots in an Align (the import `smooth_page_indicator` prefixed, `PAGE_INDICATOR_IMPORT`, which
-//! page_file / component_file add through crate::widgets::support; the package is named in its registry entry). Its
-//! PageController lives in the page state (`_pageControllers`, crate::variable_sources), shared with the dots and with the Control Page View action
-//! (actions.rs). Its children are its pages: each a PlaceholderWidget ("PageView Page") holding a Column (three on a
-//! new PageView, WidgetSpec::children; the last page can't be deleted, FlowApp), written in a
-//! KeepAliveWidgetWrapper with Keep Page State Alive. The On Page Swipe actions are onPageChanged, on the first line
-//! (`PageView(onPageChanged: (value) async {`, the body at the margin), as the text rewrite it replaces wrote it.
-//!
-//! The "Active Page" selector (`active_page`, above Visibility) chooses the page the canvas shows; Carousel and
-//! SwipeableStack share it.
-//!
-//! The panel's ⚙ (Initial Page Index, the indicator's colours, Dot Width / Height, Spacing, Expansion Factor, Border
-//! Radius) are exported; generated children (Generate Dynamic Children) are one page a list item, the dots counting
-//! them.
-//!
-//! Kept as it was (PLAN_MIGRATION.md, bugs): a width or height from a variable is also a SizedBox around it.
-
-use super::panel::{Editor, PanelCtx, Row, Section};
-use super::strip::{Strip, HALF};
-use super::{color_from, color_value, from, spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
-use crate::app::{MUTED, TEXT};
-use crate::codegen::{edge, Gen};
+use crate::codegen::{Gen, edge};
 use crate::dart::Call;
-use crate::model::{ColorRef, Kind, Node, Trigger, VarType};
-use egui::{vec2, FontId, Ui};
-use serde_json::{json, Value};
+use crate::model::{Kind, Node, Trigger};
+use serde_json::{Value, json};
+use super::{PropSpec, PropType, SpecValue, WidgetSpec, color_from, color_value, from, spec_prop};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::PageView,
@@ -43,9 +18,6 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     description: "Pages swiped one at a time (Flutter PageView with a PageController kept in the page state), in a Container of its width and height, with smooth_page_indicator dots over them (showIndicator). Its children are its pages: each a PlaceholderWidget (\"PageView Page\") whose one child is the page's content (a Column on a new PageView, which has three). Keep at least one page. Its On Page Swipe actions run when the page changes (onPageChanged); the Control Page View action moves it.",
     props: &PROPS,
     rules: super::no_rules,
-    panel: &PANEL,
-    sections: &SECTIONS,
-    build: Some(build),
     icon: super::WidgetIcon::new("flutterflow-icons", '\u{e917}'),
     value: None,
     triggers: &[crate::model::Trigger::OnPageSwipe],
@@ -54,37 +26,30 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::page_view::unwritten,
+    dart_new: &[],
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
     #[allow(unused_imports)]
     use crate::model::*;
-    // round14/pageview: Width inf, Height 500.
     p.width_mode = SizeMode::Fill;
     p.height_mode = SizeMode::Fixed;
     p.height = 500.0;
-    // Exported in Expanded when added to a page (round19/code, round20/code/DataTable.dart).
     p.flex = 1;
 }
 
 fn new_children() -> Vec<crate::model::Node> {
     #[allow(unused_imports)]
     use crate::model::*;
-    // FFPageViewClass.createDefaultPage (0xee8804) and FFCarouselClass.createDefaultChild
-    // (0xee12b8): a Column wrapped in a PlaceholderWidget page (createPlaceholder
-    // 0xd06574), three of them (defaultProto 0xee8484 / 0xee1010).
     (0..3).map(|_| super::tab_bar::default_tab_page()).collect()
 }
 
-/// The import of the dots, prefixed as PageViewCodeGen writes them.
 pub const PAGE_INDICATOR_IMPORT: &str = "import 'package:smooth_page_indicator/smooth_page_indicator.dart' as smooth_page_indicator;";
 
-/// Whether a tree holds a PageView showing its indicator (package smooth_page_indicator).
 pub fn uses_page_indicator(root: &Node) -> bool {
     root.any(&|n| n.kind == Kind::PageView && n.props.page_view().show_indicator)
 }
 
-/// A switch, a number or a list of the PageView's settings (`page_view.<field>`).
 macro_rules! view_value {
     ($name:literal, $label:literal, $ty:expr, $field:ident, $binding:expr, $help:literal) => {
         PropSpec { name: $name, label: $label, ty: $ty, optional: false, help: $help, binding: $binding, fields: &[concat!("page_view.", stringify!($field))],
@@ -92,7 +57,6 @@ macro_rules! view_value {
     };
 }
 
-/// A colour of the PageView's settings (null: none).
 macro_rules! view_color {
     ($name:literal, $label:literal, $field:ident, $binding:expr, $help:literal) => {
         PropSpec { name: $name, label: $label, ty: PropType::Color, optional: true, help: $help, binding: $binding, fields: &[concat!("page_view.", stringify!($field))],
@@ -100,7 +64,6 @@ macro_rules! view_color {
     };
 }
 
-/// The axis as the agent writes it (stored `vertical`), PageView's and CarouselOptions' scrollDirection.
 pub(super) fn axis_value(vertical: bool) -> Value {
     json!(if vertical { "vertical" } else { "horizontal" })
 }
@@ -114,11 +77,9 @@ pub(super) fn axis_from(name: &str, v: Value) -> Result<bool, String> {
     }
 }
 
-/// The page the editor shows (spec "active_page", the "Active Page" selector), a Carousel's too.
 pub(super) const ACTIVE_PAGE: PropSpec = spec_prop!("activePage", "Active Page", PropType::Integer, SpecValue::Number, "active_page", None,
     "the page the editor's canvas shows, 0 for the first; null: the first; not exported");
 
-// Not `spacing` / `radius`: those stored fields are a layout's spacing and the widget's corner radius.
 static PROPS: [PropSpec; 18] = [
     PropSpec { name: "scrollDirection", label: "Axis", ty: PropType::Choice(&["horizontal", "vertical"]), optional: false, help: "the pages' axis (and the dots')", binding: None,
         fields: &["page_view.vertical"], get: |p| axis_value(p.page_view().vertical), set: |p, v| { p.page_view_mut().vertical = axis_from("scrollDirection", v)?; Ok(()) }, ff: None, dart: None },
@@ -170,152 +131,12 @@ static PROPS: [PropSpec; 18] = [
     ACTIVE_PAGE,
 ];
 
-/// The Page View Properties section (FFPageViewClass.internalPropertyEditors 0xd6c26c), then Indicator Properties
-/// (widgets/flutterflow/13-pageview).
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(properties))];
-static SECTIONS: [Section; 1] = [Section::Titled("Indicator Properties", "indicator dots alignment padding active inactive color dot width height spacing expansion radius outline", &[Row::Editor(Editor::Custom(indicator_panel))])];
-
-/// "Active Page [Page 1]" above Visibility (13-pageview, 14-carousel, 20-swipeablestack/01-ajout): a head where
-/// Visibility's would be, the list 26 under its ink, a rule 10 under the list; the page the canvas shows, kept in spec
-/// "active_page" (taken out for the first).
-pub fn active_page(ui: &mut Ui, n: &mut Node) {
-    ui.spacing_mut().item_spacing.y = 0.0;
-    ui.add_space(14.0);
-    let (head, _) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), egui::Sense::hover());
-    ui.painter().text(head.left_center(), egui::Align2::LEFT_CENTER, "Active Page", FontId::new(crate::right::SECTION_TITLE, crate::render::bold_family()), TEXT);
-    ui.add_space(8.0);
-    let (list, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), egui::Sense::hover());
-    let pages = n.children.len().max(1);
-    let active: usize = n.props.spec.get("active_page").and_then(|v| v.parse().ok()).unwrap_or(0).min(pages - 1);
-    let names: Vec<String> = (1..=pages).map(|i| format!("Page {i}")).collect();
-    let options: Vec<&str> = names.iter().map(|s| s.as_str()).collect();
-    let active = crate::column_props::search_dropdown(ui, egui::Id::new(("active-page", n.id)), list, &options, active).unwrap_or(active);
-    if active == 0 { n.props.spec.remove("active_page"); } else { n.props.spec.insert("active_page".into(), active.to_string()); }
-    ui.add_space(10.0);
-    crate::right::section_rule(ui);
-}
-
-/// Width | Height ⚙, Axis (its searchable list: Vertical, Horizontal), Allow swipe scrolling, Keep Page State Alive,
-/// Update Page on Swipe, Margin, Initial Page Index ⚙ (13-pageview/02…03: the rows' inks 64, 70, 40, 40, 35 and 164
-/// apart).
-fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let tokens = ctx.spacing_tokens;
-    let p = &mut *ctx.props;
-    let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, 7.0);
-    s.size_pair(ui, p, true);
-    s.ink += 64.0;
-    s.label(ui, s.x, "Axis", None, "");
-    let v = p.page_view_mut();
-    if let Some(i) = s.select(ui, "axis", &["Vertical", "Horizontal"], usize::from(!v.vertical)) { v.vertical = i == 0; }
-    s.ink += 70.0;
-    s.switch(ui, "Allow swipe scrolling", None, "Whether to allow the user to scroll the PageView by swiping.", &mut v.allow_swipe);
-    s.ink += 40.0;
-    s.switch(ui, "Keep Page State Alive", None, "Whether to keep each page's state alive when it is swiped off-screen, instead of rebuilding it when the user swipes back. This keeps things like form input and scroll position.", &mut v.keep_alive);
-    s.ink += 40.0;
-    s.switch(ui, "Update Page on Swipe", None, "Whether to update the pageview on a swipe action, which may be useful if you are displaying or otherwise using the current page index. For more fine-grained control on swipe, use the \"On Page Swipe\" trigger.", &mut v.update_on_swipe);
-    s.ink += 35.0;
-    let bar_x = s.x + 60.0;
-    s.padding(ui, &["Margin"], "margin", bar_x, 22.0, &mut v.margin, tokens);
-    s.ink += 164.0;
-    s.label(ui, s.x, "Initial Page Index", Some(("initial_page_index", VarType::Integer)), "");
-    s.integer(ui, s.x, HALF, Some("initial_page_index"), "initial", &mut v.initial_index);
-    s.finish(ui, 60.0);
-}
-
-/// Indicator Properties (13-pageview/03…07): Show Indicator and, while shown, Indicator Alignment (X ⚙ | Y ⚙, the
-/// reset and the 3 × 3 grid), Padding, Active | Inactive Color ⚙, Dot Width | Dot Height ⚙, Expansion Factor | Spacing
-/// ⚙, Border Radius ⚙ and Outline.
-fn indicator_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (theme, tokens) = (ctx.theme, ctx.spacing_tokens);
-    let p = &mut *ctx.props;
-    let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, 14.0);
-    let v = p.page_view_mut();
-    s.switch(ui, "Show Indicator", None, "", &mut v.show_indicator);
-    if !v.show_indicator { s.finish(ui, 30.0); return; }
-    s.ink += 33.0;
-    let r = s.label(ui, s.x, "Indicator Alignment", None, "Where to position the indicator within the page view.");
-    let _ = r;
-    s.ink += 23.0;
-    let mut point = (v.indicator_x, v.indicator_y);
-    if alignment(ui, &mut s, &mut point) { v.indicator_x = point.0; v.indicator_y = point.1; }
-    s.ink += 128.0;
-    let bar_x = s.x + 60.0;
-    s.padding(ui, &["Padding"], "indicator-padding", bar_x, 23.0, &mut v.indicator_padding, tokens);
-    s.ink += 164.0;
-    let right = s.right();
-    s.label(ui, s.x, "Active Color", Some(("indicator_active", VarType::Color)), "");
-    s.label(ui, right, "Inactive Color", Some(("indicator_inactive", VarType::Color)), "");
-    s.color(ui, s.x, Some("indicator_active"), "active", &mut v.active_color, theme, ColorRef::theme("Primary"), false);
-    s.color(ui, right, Some("indicator_inactive"), "inactive", &mut v.inactive_color, theme, ColorRef::theme("Accent 1"), false);
-    s.ink += 63.0;
-    s.label(ui, s.x, "Dot Width", Some(("dot_width", VarType::Double)), "");
-    s.label(ui, right, "Dot Height", Some(("dot_height", VarType::Double)), "");
-    s.double(ui, s.x, HALF, Some("dot_width"), "dot-width", &mut v.dot_width);
-    s.double(ui, right, HALF, Some("dot_height"), "dot-height", &mut v.dot_height);
-    s.ink += 63.0;
-    s.label(ui, s.x, "Expansion Factor", None, "");
-    s.label(ui, right, "Spacing", Some(("dot_spacing", VarType::Double)), "");
-    s.double(ui, s.x, HALF, Some("expansion_factor"), "expansion", &mut v.expansion_factor);
-    s.double(ui, right, HALF, Some("dot_spacing"), "spacing", &mut v.spacing);
-    s.ink += 63.0;
-    s.label(ui, s.x, "Border Radius", Some(("dot_radius", VarType::Double)), "");
-    s.double(ui, s.x, HALF, Some("dot_radius"), "radius", &mut v.radius);
-    s.ink += 70.0;
-    s.switch(ui, "Outline", None, "", &mut v.outline);
-    s.finish(ui, 30.0);
-}
-
-/// « X ⚙ » with its field, « Y ⚙ » 63 under it with its, the reset on the X row's end and the 95 × 95 grid of 9 points
-/// beside the fields (the chosen one an accent bar); X's ink on the strip's row. True when changed.
-pub fn alignment(ui: &mut Ui, s: &mut Strip, point: &mut (f32, f32)) -> bool {
-    let mut changed = false;
-    let id = egui::Id::new(("strip-alignment", s.node));
-    for (i, axis) in ["X", "Y"].into_iter().enumerate() {
-        let ink = s.ink + 63.0 * i as f32;
-        let r = crate::column_props::label_at(ui, s.x, ink, axis, crate::widgets::strip::MUTED);
-        ui.painter().text(egui::pos2(r.right() + 9.0, ink + 5.0), egui::Align2::CENTER_CENTER, '\u{e986}', FontId::new(13.0, egui::FontFamily::Name("flutterflow-icons".into())), egui::Color32::from_rgb(0xF0, 0x9A, 0x6A));
-        let field = egui::Rect::from_min_size(egui::pos2(s.x, ink + 19.0), vec2(169.0, 32.0));
-        let value = if i == 0 { &mut point.0 } else { &mut point.1 };
-        let mut v = *value;
-        if crate::widgets::strip::double_field(ui, field, id.with(axis), &mut v) { *value = v.clamp(-1.0, 1.0); changed = true; }
-    }
-    if crate::widgets::strip::reset(ui, id.with("reset"), egui::pos2(s.x + s.w - 12.0, s.ink + 3.0), "Reset Alignment") { *point = (0.0, 0.0); changed = true; }
-    let grid = egui::Rect::from_min_size(egui::pos2(s.x + s.w - 95.0, s.ink + 19.0), vec2(95.0, 95.0));
-    ui.painter().rect_filled(grid, 8, egui::Color32::from_rgb(0x22, 0x27, 0x2C));
-    for dy in -1i8..=1 {
-        for dx in -1i8..=1 {
-            let c = grid.center() + vec2(dx as f32 * 29.0, dy as f32 * 29.0);
-            let hit = egui::Rect::from_center_size(c, vec2(26.0, 26.0));
-            let response = ui.interact(hit, id.with(("point", dx, dy)), egui::Sense::click());
-            let on = (point.0, point.1) == (dx as f32, dy as f32);
-            if on {
-                ui.painter().rect_filled(egui::Rect::from_center_size(c, vec2(12.0, 4.0)), 2, crate::app::ACCENT);
-            } else if response.hovered() {
-                ui.painter().rect_filled(hit.shrink(1.0), 5, crate::left::CARD_FILL);
-                ui.painter().circle_filled(c, 2.0, TEXT);
-            } else {
-                ui.painter().circle_filled(c, 1.5, MUTED.gamma_multiply(0.6));
-            }
-            if response.clicked() { *point = (dx as f32, dy as f32); changed = true; }
-        }
-    }
-    changed
-}
-
-/// `Container(width, height, child: Stack(children: [pages, dots]))` for a call written at `ind`: the PageView (in a
-/// Padding for its margin) with its controller (`_pageControllers`, initialPage at most the last page), onPageChanged
-/// (the On Page Swipe actions on its first line, else a rebuild with Update Page on Swipe), the axis, no swiping, and
-/// its pages (each in a KeepAliveWidgetWrapper with Keep Page State Alive, shouldWrapInKeepAliveWidget 0x18d9e8); then
-/// the dots: `Align(…, child: Padding(…, child:` a SmoothPageIndicator on the same controller, ExpandingDotsEffect
-/// above an expansion factor of 1, else SlideEffect.
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let v = p.page_view();
     let count = n.children.len().max(1);
     let controller = format!("_pageControllers['{}']", n.id);
-    // Pages generated from a list (Generate Dynamic Children): the list, whose length is the dots' count.
     let generated = g.dynamic_items(n).map(|(list, _)| list);
-    // Initial Page Index or its variable, at most the last page (as many as the list has when generated).
     let initial = match (crate::bindings::dart_value(g.project, p, "initial_page_index"), &generated) {
         (Some(i), None) => format!("({i}).toInt().clamp(0, {})", count - 1),
         (Some(i), Some(_)) => format!("({i}).toInt()"),
@@ -324,7 +145,6 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     };
     let axis = if v.vertical { "Axis.vertical" } else { "Axis.horizontal" };
     let margin = v.margin != [0.0; 4];
-    // The PageView is a child of the Stack (ind + 3), inside the margin's Padding when there is one.
     let pv = ind + if margin { 4 } else { 3 };
     let on_swipe = n.flows.iter().any(|f| f.trigger == Trigger::OnPageSwipe);
     let mut view = Call::new("PageView");
@@ -333,7 +153,6 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         view = view.inline(format!("onPageChanged: (value) async {{\n{body}}}"));
     }
     let pages = g.block(pv + 1, |g, at| {
-        // One page a list item, the first child its template.
         if generated.is_some() {
             g.line(at, "children:");
             g.dynamic_list(n, at + 1, "", None);
@@ -360,7 +179,6 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         .arg_block(pages);
     let mut children = vec![if margin { Call::new("Padding").inline(format!("padding: {}", edge(&v.margin))).child_inline(view) } else { view }];
     if v.show_indicator {
-        // The dots' settings or their variables (the panel's ⚙).
         let effect = |expanding: bool| Call::new(if expanding { "smooth_page_indicator.ExpandingDotsEffect" } else { "smooth_page_indicator.SlideEffect" })
             .arg_if(expanding, "expansionFactor", || format!("{:.1}", g.number(p, "expansion_factor", v.expansion_factor)))
             .arg("spacing", format!("{:.1}", g.number(p, "dot_spacing", v.spacing)))
@@ -370,7 +188,6 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
             .arg("dotColor", g.bound_color(p, "indicator_inactive", &v.inactive_color))
             .arg("activeDotColor", g.bound_color(p, "indicator_active", &v.active_color))
             .arg("paintStyle", if v.outline { "PaintingStyle.stroke" } else { "PaintingStyle.fill" });
-        // ExpandingDotsEffect above an expansion factor of 1, else SlideEffect: a variable chooses when the app runs.
         let bound_factor = crate::bindings::dart_value(g.project, p, "expansion_factor");
         let effect_code = bound_factor.as_ref().map(|f| format!("({f}) > 1 ? {} : {}", effect(true).flat(), effect(false).flat()));
         let effect = effect(v.expansion_factor > 1.0);
@@ -386,7 +203,6 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
             .arg("axisDirection", axis)
             .arg_block(on_dot);
         let dots = match effect_code { Some(code) => dots.arg("effect", code), None => dots.arg_call("effect", effect) };
-        // `Align(…, child: Padding(…, child:`, the dots one level in, `)),`.
         let padded = Call::new("Padding").inline(format!("padding: {}", edge(&v.indicator_padding))).child_inline(dots);
         children.push(Call::new("Align").inline(format!("alignment: AlignmentDirectional({:.1}, {:.1})", v.indicator_x, v.indicator_y)).child_open(padded));
     }
@@ -394,92 +210,6 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     if let Some(w) = g.dimension(p, "width", p.width_mode, p.width) { c = c.arg("width", w); }
     if let Some(h) = g.dimension(p, "height", p.height_mode, p.height) { c = c.arg("height", h); }
     c.arg_call("child", Call::new("Stack").arg_list("children", children))
-}
-
-/// The page a PageView or a Carousel shows: the running page (the runtime's selection) in the preview, else the
-/// editor's Active Page, else the Initial Page; at most the last.
-pub fn shown_page(cx: &crate::layout::BuildCx, n: &Node, initial: usize, count: usize) -> usize {
-    let active = if cx.preview() { None } else { n.props.spec.get("active_page").and_then(|v| v.parse::<usize>().ok()) };
-    let running = if cx.preview() { cx.rt.vals.get(&n.id).and_then(|v| v.sel) } else { None };
-    running.or(active).unwrap_or(initial).min(count.saturating_sub(1))
-}
-
-/// smooth_page_indicator 1.1.0: `calculateSize` of the dots (`SlideEffect`, or `ExpandingDotsEffect` above an
-/// expansion factor of 1) in a `RotatedBox` when vertical, each dot a decorated box of a `Stack` (paint only).
-fn indicator(cx: &mut crate::layout::BuildCx, n: &Node, count: usize, page: usize) -> crate::layout::BoxId {
-    use crate::layout::compose;
-    use crate::layout::tree::{Border, BorderSide, Decoration, Paint, Positioned};
-    let v = n.props.page_view();
-    let (w, h, gap) = (v.dot_width as f64, v.dot_height as f64, v.spacing as f64);
-    let expanding = v.expansion_factor > 1.0;
-    let factor = v.expansion_factor as f64;
-    let along = if expanding { (w + gap) * (count as f64 - 1.0) + factor * w } else { w * count as f64 + gap * (count as f64 - 1.0) };
-    // (start, length) of each dot along the indicator, the active one last (drawn over the others).
-    let mut dots: Vec<(f64, f64, bool)> = Vec::new();
-    if expanding {
-        let mut at = 0.0;
-        for i in 0..count {
-            let len = if i == page { factor * w } else { w };
-            dots.push((at, len, i == page));
-            at += len + gap;
-        }
-    } else {
-        dots.extend((0..count).map(|i| (i as f64 * (w + gap), w, false)));
-        dots.push((page as f64 * (w + gap), w, true));
-    }
-    let (active, idle) = (cx.color(&v.active_color), cx.color(&v.inactive_color));
-    let radius = v.radius as f64;
-    let mut kids = Vec::new();
-    for (start, len, on) in dots {
-        let color = if on { active } else { idle };
-        let d = Decoration {
-            color: (!v.outline).then_some(color),
-            border: v.outline.then(|| Border::all(1.0, color)).map(|mut b| { for s in [&mut b.left, &mut b.top, &mut b.right, &mut b.bottom] { *s = BorderSide { stroke_align: 0.0, ..*s }; } b }),
-            border_radius: Some([radius.min(len / 2.0).min(h / 2.0); 4]),
-            ..Default::default()
-        };
-        let dot = compose::proxy(&mut cx.tree, Paint::Decoration(d, Default::default()), None, "Dot");
-        let pos = if v.vertical {
-            Positioned { left: Some(0.0), top: Some(start), width: Some(h), height: Some(len), ..Default::default() }
-        } else {
-            Positioned { left: Some(start), top: Some(0.0), width: Some(len), height: Some(h), ..Default::default() }
-        };
-        kids.push(compose::positioned(&mut cx.tree, pos, dot));
-    }
-    let stack = compose::stack(&mut cx.tree, Default::default(), &kids);
-    let (bw, bh) = if v.vertical { (h, along) } else { (along, h) };
-    compose::sized_box(&mut cx.tree, Some(bw.max(0.0)), Some(bh.max(0.0)), Some(stack))
-}
-
-/// `code()` lowered (conception § 3.5, step 5): `Container(width:, height:)` › `Stack` › [`Padding(margin)`] ›
-/// `PageView(scrollDirection:, children:)` (a `RenderViewport` around `SliverFillViewport`: each page tight to the
-/// viewport, the shown page in view), then `Align(indicator alignment)` › `Padding(indicator padding)` › the dots.
-pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    use crate::layout::compose::{self, ContainerSpec};
-    use crate::layout::geom::{Alignment, Axis, Edges};
-    use crate::layout::prim::{ScrollOffset, SliverLayout, StackSpec, ViewportSpec};
-    let p = &n.props;
-    let v = p.page_view();
-    let edges = |e: [f32; 4]| Edges::ltrb(e[0] as f64, e[1] as f64, e[2] as f64, e[3] as f64);
-    let pages: Vec<_> = if n.inspector.dynamic.is_some() { cx.children(n) } else { n.children.iter().map(|c| cx.child(c)).collect() };
-    let count = pages.len();
-    let page = shown_page(cx, n, v.initial_index as usize, count);
-    let axis = if v.vertical { Axis::Vertical } else { Axis::Horizontal };
-    let spec = ViewportSpec { axis, shrink_wrap: false, padding: Edges::ZERO, sliver: SliverLayout::Fill { fraction: 1.0, pad_ends: true }, offset: ScrollOffset::Page(page as f64) };
-    let mut view = compose::viewport(&mut cx.tree, spec, &pages, "PageView");
-    if v.margin != [0.0; 4] {
-        view = compose::padding(&mut cx.tree, edges(v.margin), Some(view));
-    }
-    let mut children = vec![view];
-    if v.show_indicator {
-        let dots = indicator(cx, n, n.children.len().max(count), page);
-        let padded = compose::padding(&mut cx.tree, edges(v.indicator_padding), Some(dots));
-        children.push(compose::align(&mut cx.tree, Alignment::new(v.indicator_x as f64, v.indicator_y as f64), Some(padded)));
-    }
-    let stack = compose::stack(&mut cx.tree, StackSpec::default(), &children);
-    let width = cx.dimension(p, "width", p.width_mode, p.width);
-    let height = cx.dimension(p, "height", p.height_mode, p.height);
-    compose::container(&mut cx.tree, ContainerSpec { width, height, child: Some(stack), ..Default::default() })
 }
 
 pub fn unwritten(n: &crate::model::Node, setting: &str) -> Option<&'static str> {
@@ -519,8 +249,6 @@ mod tests {
         crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props }).map(|_| ())
     }
 
-    /// The agent's props reach the PageView and its Dart: axis, swiping, Keep Page State Alive, Update Page on Swipe,
-    /// margin, initial page, the dots; wrong values are refused.
     #[test]
     fn set_props_takes_flutter_names() {
         let mut p = Project::blank("Pages");
@@ -543,11 +271,9 @@ mod tests {
             "dotColor: Color(0xFF123456),", "activeDotColor: context.appColors.secondary,", "paintStyle: PaintingStyle.stroke,"] {
             assert!(code.contains(line), "{line}\n{code}");
         }
-        // The agent reads back what it wrote; the stored settings aren't shown again.
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["scrollDirection"], &view["props"]["indicatorAlignment"], &view["props"]["activePage"]), (&json!("vertical"), &json!("topStart"), &json!(1)));
         assert!(!view["props"].as_object().unwrap().contains_key("page_view") && !view["props"].as_object().unwrap().contains_key("spec"), "{view}");
-        // A point off the grid, no indicator, no margin.
         set(&mut p, id, json!({ "indicatorAlignment": { "x": 0.5, "y": 1 }, "showIndicator": false, "margin": [0, 0, 0, 0], "activePage": null })).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.page_view().indicator_x, n.props.spec.get("active_page")), (0.5, None));
@@ -566,8 +292,6 @@ mod tests {
         n.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
     }
 
-    /// The panel's ⚙ are exported: Initial Page Index (at most the last page), the dots' colours, sizes, spacing,
-    /// radius and Expansion Factor (choosing the effect when the app runs).
     #[test]
     fn the_panel_variables_are_exported() {
         let mut p = Project::blank("Pages");
@@ -589,7 +313,6 @@ mod tests {
         }
     }
 
-    /// Control Page View and Control Carousel move the widget's controller: next, previous, to an index.
     #[test]
     fn control_page_view_and_carousel_move_their_controllers() {
         let mut p = Project::blank("Pages");
@@ -616,7 +339,6 @@ mod tests {
         assert!(!code.contains("needs its online service"), "{code}");
     }
 
-    /// Generated pages: one page a list item (the first child the template), the dots counting the items.
     #[test]
     fn generated_pages_are_one_a_list_item() {
         let mut p = Project::blank("Pages");

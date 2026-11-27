@@ -37,8 +37,7 @@
         "focus_order": null,
         "focus_traversal_group": false,
         "semantic_label": "",
-        "testing_key": "",
-        "widget_fields": {}
+        "testing_key": ""
       },
       "kind": "Tab",
       "name": "",
@@ -760,8 +759,7 @@
             "focus_order": null,
             "focus_traversal_group": false,
             "semantic_label": "",
-            "testing_key": "",
-            "widget_fields": {}
+            "testing_key": ""
           },
           "kind": "Column",
           "name": "",
@@ -1478,8 +1476,7 @@
         "focus_order": null,
         "focus_traversal_group": false,
         "semantic_label": "",
-        "testing_key": "",
-        "widget_fields": {}
+        "testing_key": ""
       },
       "kind": "PlaceholderWidget",
       "name": "",
@@ -2200,8 +2197,7 @@
         "focus_order": null,
         "focus_traversal_group": false,
         "semantic_label": "",
-        "testing_key": "",
-        "widget_fields": {}
+        "testing_key": ""
       },
       "kind": "Tab",
       "name": "",
@@ -2923,8 +2919,7 @@
             "focus_order": null,
             "focus_traversal_group": false,
             "semantic_label": "",
-            "testing_key": "",
-            "widget_fields": {}
+            "testing_key": ""
           },
           "kind": "Column",
           "name": "",
@@ -3641,8 +3636,7 @@
         "focus_order": null,
         "focus_traversal_group": false,
         "semantic_label": "",
-        "testing_key": "",
-        "widget_fields": {}
+        "testing_key": ""
       },
       "kind": "PlaceholderWidget",
       "name": "",
@@ -4363,8 +4357,7 @@
         "focus_order": null,
         "focus_traversal_group": false,
         "semantic_label": "",
-        "testing_key": "",
-        "widget_fields": {}
+        "testing_key": ""
       },
       "kind": "Tab",
       "name": "",
@@ -5086,8 +5079,7 @@
             "focus_order": null,
             "focus_traversal_group": false,
             "semantic_label": "",
-            "testing_key": "",
-            "widget_fields": {}
+            "testing_key": ""
           },
           "kind": "Column",
           "name": "",
@@ -5804,8 +5796,7 @@
         "focus_order": null,
         "focus_traversal_group": false,
         "semantic_label": "",
-        "testing_key": "",
-        "widget_fields": {}
+        "testing_key": ""
       },
       "kind": "PlaceholderWidget",
       "name": "",
@@ -6524,8 +6515,7 @@
     "focus_order": null,
     "focus_traversal_group": false,
     "semantic_label": "",
-    "testing_key": "",
-    "widget_fields": {}
+    "testing_key": ""
   },
   "kind": "TabBar",
   "name": "",
