@@ -32,6 +32,11 @@ const HOSTS: &[&str] = &["picsum.photos", "images.unsplash.com", "source.unsplas
     "lottie.host", "assets.lottiefiles.com", "lottiefiles.com", "i.pravatar.cc", "randomuser.me", "ui-avatars.com",
     "res.cloudinary.com", "img.icons8.com", "cdn-icons-png.flaticon.com", "dummyimage.com", "via.placeholder.com",
     "placehold.co", "i.ibb.co", "raw.githubusercontent.com"];
+/// What an address in a picture's field ends with when it isn't a picture whatever it serves.
+const NOT_MEDIA: &[&str] = &[".html", ".htm", ".js", ".css", ".txt", ".csv", ".xml", ".zip", ".md"];
+/// Services shut down since the templates were made: every address of theirs is dead (Unsplash Source answers 503 to
+/// all since 2024).
+const DISCONTINUED: &[&str] = &["source.unsplash.com"];
 const MAX_BYTES: u64 = 64 << 20;
 /// The HTTP statuses that say an address is dead: not tried again unless asked.
 const DEAD: &[&str] = &["404", "403", "410", "400", "401"];
@@ -72,7 +77,8 @@ fn split_url(url: &str) -> Option<(Option<String>, String)> {
 
 /// The reference a string makes to a file, normalised (`projects/…` or `teams/…` for the bucket's own, a stray
 /// trailing backslash dropped), or None. A web address without a media extension counts on a known picture host, or
-/// in a field holding a picture (`media_field`: a path or image field).
+/// in a field holding a picture (`media_field`: a path or image field, a component's image parameter) whatever its host
+/// and its ending (`image.axd?picture=….jpg`, `images?q=tbn:…`): what it serves is checked when fetched (`fetch`).
 pub fn reference(value: &str, media_field: bool) -> Option<String> {
     if value.starts_with("data:image/") && value.chars().take(64).collect::<String>().contains(";base64,") {
         return (value.chars().count() < 8 << 20).then(|| value.to_string());
@@ -89,6 +95,14 @@ pub fn reference(value: &str, media_field: bool) -> Option<String> {
         let parts: Vec<&str> = v.split('/').collect();
         return (parts.len() >= 5 && parts[2] == "assets" && !parts[4].is_empty() && !parts.contains(&"..")).then(|| v.clone());
     }
+    // FlutterFlow's former random pictures, its search alone (« 500x500?paris cafe#4 »): Unsplash Source's address,
+    // as the import reads it (`ff_import::Reader::asset`).
+    if media_field {
+        let size = v.split_once('?').map(|(size, _)| size).filter(|size| size.split_once('x').is_some_and(|(w, h)| !w.is_empty() && !h.is_empty() && w.chars().chain(h.chars()).all(|c| c.is_ascii_digit())));
+        if size.is_some() {
+            return Some(format!("https://source.unsplash.com/random/{v}"));
+        }
+    }
     if !v.starts_with("http://") && !v.starts_with("https://") {
         return None;
     }
@@ -101,10 +115,17 @@ pub fn reference(value: &str, media_field: bool) -> Option<String> {
     if MEDIA.contains(&suffix.as_str()) || HOSTS.iter().any(|h| host == *h || host.ends_with(&format!(".{h}"))) {
         return Some(v.to_string());
     }
-    if media_field && (suffix.is_empty() || suffix.chars().count() > 6) {
+    if media_field && !NOT_MEDIA.contains(&suffix.as_str()) {
         return Some(v.to_string());
     }
     None
+}
+
+/// Whether an address is a picture's by itself: a media ending, or a picture host.
+fn known(reference: &str) -> bool {
+    let Some((host, path)) = split_url(reference) else { return true };
+    let host = host.unwrap_or_default();
+    MEDIA.contains(&suffix(&percent_decode(&path)).as_str()) || HOSTS.iter().any(|h| host == *h || host.ends_with(&format!(".{h}")))
 }
 
 fn word(c: char) -> bool {
@@ -145,20 +166,39 @@ fn embedded(s: &str) -> Vec<&str> {
 
 /// Every reference a decoded template makes (its JSON, as read from its source).
 pub fn collect(value: &J, out: &mut BTreeSet<String>) {
-    walk(value, false, out);
+    let mut images = BTreeSet::new();
+    image_parameters(value, &mut images);
+    walk(value, false, &images, out);
 }
 
-fn walk(v: &J, media: bool, out: &mut BTreeSet<String>) {
+/// The keys of the parameters and fields holding a picture (`dataType.scalarType: ImagePath`): a component's image
+/// parameter is given by its key (`parameterPasses: {g8e8tr: …}`), which says nothing of a picture.
+fn image_parameters(v: &J, out: &mut BTreeSet<String>) {
+    match v {
+        J::Obj(o) => {
+            let t = v.sub("dataType");
+            let image = [t.get("scalarType"), t.sub("listType").get("scalarType")].into_iter().flatten().any(|s| s.as_str() == Some("ImagePath"));
+            if image {
+                if let Some(key) = v.sub("identifier").get("key").and_then(J::as_str).filter(|k| !k.is_empty()) { out.insert(key.to_string()); }
+            }
+            for x in o.values() { image_parameters(x, out); }
+        }
+        J::Arr(a) => for x in a { image_parameters(x, out); },
+        _ => {}
+    }
+}
+
+fn walk(v: &J, media: bool, images: &BTreeSet<String>, out: &mut BTreeSet<String>) {
     match v {
         J::Obj(o) => {
             for (k, x) in o {
                 let low = k.to_lowercase();
-                walk(x, media || ["path", "image", "avatar", "photo"].iter().any(|w| low.contains(w)), out);
+                walk(x, media || ["path", "image", "avatar", "photo"].iter().any(|w| low.contains(w)) || images.contains(k), images, out);
             }
         }
         J::Arr(a) => {
             for x in a {
-                walk(x, media, out);
+                walk(x, media, images, out);
             }
         }
         J::Str(s) => {
@@ -287,11 +327,20 @@ fn fetch(reference: &str, cache: &Path, index: &BTreeMap<String, String>, how: &
         return Ok(name);
     }
     let url = url_of(reference);
+    if split_url(&url).and_then(|(h, _)| h).is_some_and(|h| DISCONTINUED.contains(&h.as_str())) {
+        return Err(format!("Discontinued service: {} no longer serves pictures", split_url(&url).and_then(|(h, _)| h).unwrap_or_default()));
+    }
     let mut last = String::new();
     for attempt in 0..how.attempts.max(1) {
         match download(&url) {
             Ok((body, content_type)) => {
-                let name = name_of(reference, &sniff(&body[..body.len().min(512)], &content_type, reference));
+                let ext = sniff(&body[..body.len().min(512)], &content_type, reference);
+                // An address taken for being in a picture's field (no media ending, no picture host) is kept only if
+                // it served a picture, an animation or a font.
+                if ext == ".bin" && !known(reference) {
+                    return Err(format!("Not a media file ({})", if content_type.is_empty() { "no type" } else { content_type.as_str() }));
+                }
+                let name = name_of(reference, &ext);
                 let path = cache.join(&name);
                 std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
                 write_atomic(&path, &body)?;
@@ -363,7 +412,7 @@ fn write_errors(cache: &Path, errors: &BTreeMap<String, (String, BTreeSet<String
 
 /// Whether an address answered as dead before.
 fn is_dead(error: &str) -> bool {
-    DEAD.iter().any(|c| error.contains(c))
+    DEAD.iter().any(|c| error.contains(c)) || error.starts_with("Discontinued service") || error.starts_with("Not a media file")
 }
 
 /// What a fetch did.
@@ -496,6 +545,17 @@ mod tests {
         assert_eq!(reference("https://example.com/v.mp4", true), None);
         assert_eq!(reference("https://example.com/x", false), None);
         assert_eq!(reference("https://example.com/x", true).as_deref(), Some("https://example.com/x"));
+        // In a picture's field, whatever the host and the ending; not a page.
+        assert!(reference("https://www.news-medical.net/image.axd?picture=2019%2F4%2FBy_Rido.jpg", true).is_some());
+        assert!(reference("https://example.com/page.html", true).is_none());
+        // A component's image parameter is given by its key.
+        let mut refs = BTreeSet::new();
+        collect(&super::super::json::loads(r#"{"widgetClasses": {"c": {"params": {"g8e8tr": {"identifier": {"name": "pic", "key": "g8e8tr"}, "dataType": {"scalarType": "ImagePath"}}}}},
+            "node": {"parameterValues": {"parameterPasses": {"g8e8tr": {"inputValue": {"serializedValue": "https://lh5.googleusercontent.com/p/AF1Qip=w231-h385"}}}}}}"#).unwrap(), &mut refs);
+        assert!(refs.contains("https://lh5.googleusercontent.com/p/AF1Qip=w231-h385"));
+        assert!(is_dead("Discontinued service: source.unsplash.com no longer serves pictures"));
+        assert_eq!(reference("500x500?paris cafe#4", true).as_deref(), Some("https://source.unsplash.com/random/500x500?paris cafe#4"));
+        assert_eq!(reference("500x500?paris cafe#4", false), None);
         assert_eq!(embedded("see https://a.b/c.png and xprojects/no, \"projects/p/assets/k/n.png\""), vec!["https://a.b/c.png", "projects/p/assets/k/n.png"]);
         assert_eq!(url_of("projects/p/assets/k/a b.png"), format!("{BUCKET}projects/p/assets/k/a%20b.png"));
         assert_eq!(sniff(b"\x89PNG....", "", "x"), ".png");
