@@ -64,7 +64,7 @@ connaît les modules.
 
 | Dossier | Fichiers actuels |
 |---|---|
-| `core/` (sans egui) | model.rs + model/, storage, commands (→ édition, § 3.1), bindings, diagnostics, document_names, dart |
+| `core/` (sans egui) | model.rs + model/, storage, commands (→ édition, § 3.1), bindings, diagnostics, document_names, dart, project_setting.rs + project_setting/ (clés typées des réglages, § 3.3) |
 | `dashboard/` | dashboard.rs + dashboard/ (sauf local_marketplace), project_files |
 | `editor/canvas/` | canvas, storyboard, page_overview, page_capture, screen, workspace |
 | `editor/left/` | left, palette, palette_search, palette_view, palette_templates, page_elements, widget_templates |
@@ -76,10 +76,10 @@ connaît les modules.
 | `widget/` | inchangé + extra (absorbé par les specs, § 3.2) |
 | `action/` | actions, code_expr, shortcuts, online_actions, export/ (action_exports + _code, _dart, _files) |
 | `render/` | render, layout/, text_engine/, media, rive/ (rive_file, rive_paint/), lottie, video, pdf_page, shaders, shader_canvas, status_rules, nav_icons, widget_icons, fa_renamed |
-| `setting/` | settings (mod), settings_nav, settings_header, settings_ui, settings_visual, general_settings, setup_kit, platform_settings, deployment_pages, integration_pages |
-| `setting/general/` | app_details, app_assets, nav_bar_settings, walkthroughs, general_controls |
-| `setting/project_setup/` | firebase/{page, export}, platforms, permissions, environments, collab, dynamic_links, dependency/{page, dialogs, model}, best_practice/{page, rules} |
-| `setting/integration/` | integrations (mod), supabase, sqlite, github, algolia, analytics, maps, admob, mux, onesignal, payment/{model, page} |
+| `setting/` | settings (mod : registre section → page), settings_nav, settings_visual, setting_control (contrôles liés aux réglages), platform_settings, app_settings_pages ; control/ (le kit unique des pages de réglages, → lib/ui à la vague 4) |
+| `setting/general/` | app_details, app_assets, nav_bar_settings, nav_bar_component, walkthroughs |
+| `setting/project_setup/` | firebase/{page, export}, platforms, permission/{page, model (permission.rs)}, environment/{page, model (dev_environment.rs)}, collab (+ branch.rs), dynamic_links, dependency/{page, dialogs, model}, best_practice/{page, rules} |
+| `setting/integration/` | integrations (mod), supabase/{page, backend (supabase_backend.rs)}, sqlite, github, algolia, analytics, maps, admob, mux, onesignal, payment/{model, page}, deployment_hash, service_request |
 | `setting/app_setting/` | auth, push, mobile_deployment, live_activity/{page, export, picker}, web_deployment/{page, export, picker}, library/{page, dialog} |
 | `localization/` | localization, languages, languages_page, translation_editor |
 | `export/` | codegen/, gen_cache, platform_scaffold (+ _files), project_yaml, responsive |
@@ -89,7 +89,7 @@ connaît les modules.
 | `run/` | localrun, dart_preview (+ dossier), local_backend/ |
 | `gate/` | audit, audit_browser, panel_parity, settings_parity, panel_fingerprint, panel_dump, canvas_t6, canvas_sweep, preview_sweep, pages_bench, render_check, baseline, conformity, marketplace_bench, marketplace_compile, marketplace_pages_bench, fuzz_tests, edit_tests, panel_monkey_tests |
 | `cli.rs` | les commandes de Build (sorties de main.rs) |
-| vers `lib/` ou `app/` | brand, dialogs, backdrop, light_editor (supprimé, § 3.5), shell/ (→ app), desktop_theme, native_window, sound, clipboard, color_sampler, file_dialog, open_with (→ lib/platform), provider_pages et setup_pages (supprimés, § 3.3) |
+| vers `lib/` ou `app/` | brand, dialogs, backdrop, light_editor (supprimé, § 3.5), shell/ (→ app), desktop_theme, native_window, sound, clipboard, color_sampler, file_dialog, open_with (→ lib/platform), provider_pages, setup_pages, project_settings, settings_header, general_settings, integration_pages, deployment_pages, settings_ui, setup_kit, general_controls (supprimés ou fondus, § 3.3) |
 
 Noms sans suffixe redondant (`setting/integration/github.rs`, pas `github_page.rs`). Plus aucun `#[path]`.
 
