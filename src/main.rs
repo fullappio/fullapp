@@ -700,7 +700,7 @@ fn main() -> eframe::Result<()> {
             let path = std::path::Path::new(f);
             // A template of the local marketplace: imported as Clone for Free and Test Live do (its cached media).
             let template = path.parent().and_then(|p| p.parent()).is_some_and(|root| root.join("catalog.json").is_file());
-            let imported = if template { dashboard::local_marketplace::import(path) } else { ff_import::read_archive(path).and_then(|files| ff_import::project_from_at(&files, Some(path))) };
+            let imported = if template { let root = path.parent().and_then(|p| p.parent()).unwrap_or(path); let id = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default(); dashboard::local_marketplace::import(root, &id) } else { ff_import::read_archive(path).and_then(|files| ff_import::project_from_at(&files, Some(path))) };
             imported.map(|(p, _)| p).map_err(|e| eprintln!("{e}")).ok()
         });
         let saved = saved.or(imported);

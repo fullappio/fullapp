@@ -109,7 +109,7 @@ fn check(setup: &Setup, path: &Path, web: bool) -> Outcome {
     let began = Instant::now();
     let id = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
     let mut out = Outcome { id: id.clone(), ..Default::default() };
-    let imported = std::panic::catch_unwind(|| crate::marketplace_bench::measure_project(path));
+    let imported = std::panic::catch_unwind(|| crate::marketplace_bench::measure_project(&crate::marketplace_bench::Source::Archive(path.to_path_buf())));
     let project = match imported {
         Ok((Some(p), e)) => { out.name = e.name; p }
         Ok((None, e)) => { out.failed = Some(format!("import: {}", e.failed.unwrap_or_default())); return out }
