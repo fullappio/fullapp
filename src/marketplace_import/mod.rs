@@ -198,4 +198,17 @@ mod tests {
         let listings = catalog::listings(&fixtures()).unwrap();
         assert!(listings.iter().all(|l| l["available"] == serde_json::json!(true)));
     }
+
+    /// The custom code's own files and a library's Library Values are written too (the former chain left them out).
+    #[test]
+    fn custom_code_files_and_library_values_are_written() {
+        let data = json::loads(r#"{"name": "L", "customCode": {"customCodeFiles": {"customCodeFiles": [
+            {"code": "class A {}", "identifier": {"name": "a.dart", "key": "k1"}, "folderKey": ""}]}},
+            "appSettings": {"librarySettings": {"libraryParameters": [{"identifier": {"name": "appName", "key": "v1"},
+            "dataType": {"scalarType": "String"}}]}}}"#).unwrap();
+        let item = Item { id: "x".into(), name: "L".into(), kind: "LIBRARY".into(), template_type: None, project_proto: true };
+        let files = files::project_files(data, &item, &|_| None);
+        assert!(files["custom-code-files/id-k1.yaml"].contains("class A {}"));
+        assert!(files["library-values.yaml"].contains("appName"));
+    }
 }

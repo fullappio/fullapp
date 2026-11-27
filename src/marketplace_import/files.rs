@@ -311,6 +311,12 @@ pub fn files_of(mut data: J, item: &Item, libraries: &dyn Fn(Option<&J>) -> Opti
         let kind = entry.get("type").map(J::py_str).unwrap_or_else(|| i.to_string());
         files.insert(format!("custom-file/id-{kind}.yaml"), entry.clone());
     }
+    // Beyond what the former chain wrote (marketplace_import::parity::ADDED): the custom code's own Dart files, which
+    // its widgets and actions import (`custom_code/intl_phone_field.dart`), and a library's Library Values.
+    for (i, entry) in code.sub("customCodeFiles").get("customCodeFiles").map(J::items).unwrap_or(&[]).iter().enumerate() {
+        files.insert(format!("custom-code-files/id-{}.yaml", identifier(entry, i)), entry.clone());
+    }
+    files.insert("library-values.yaml".into(), opt(&settings, "librarySettings"));
     let schema_config = get(&backend, "dataSchemaConfig");
     let api = get(&backend, "apiConfig");
     for (folder, entries) in [("api-group", opt(&api, "apiGroups")), ("api-endpoint", opt(&api, "endpoints")),
