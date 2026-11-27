@@ -112,8 +112,13 @@ pub(super) fn promote_outputs(text: String, class: &str, outputs: &std::collecti
         if field.is_some_and(|f| text.lines().any(|l| f.is_match(l) && !flow_lines.contains(l.trim()))) { continue; }
         // The lines of each flow that declares it are its own reads; a read on any other line is from elsewhere (the
         // lines compared trimmed: a callback's flow is printed at its own margin).
-        let own: std::collections::HashSet<&str> = flows.iter().filter(|f| f.lines().any(|l| declaration.is_match(l))).flat_map(|f| f.lines().map(str::trim)).collect();
-        if text.lines().any(|l| !own.contains(l.trim()) && !declaration.is_match(l) && read.is_match(l)) { promoted.push(name.clone()); }
+        // Counted: another flow may read it on a line the same as one of its own (Cafeza's add-to-cart button repeats the
+        // page load's « if (cartItemList is not empty) »).
+        let mut own: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+        for l in flows.iter().filter(|f| f.lines().any(|l| declaration.is_match(l))).flat_map(|f| f.lines()) { *own.entry(l.trim()).or_default() += 1; }
+        let mut reads: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+        for l in text.lines().filter(|l| !declaration.is_match(l) && read.is_match(l)) { *reads.entry(l.trim()).or_default() += 1; }
+        if reads.iter().any(|(l, n)| *n > own.get(l).copied().unwrap_or(0)) { promoted.push(name.clone()); }
     }
     if promoted.is_empty() { return text; }
     let mut out = String::with_capacity(text.len() + 32 * promoted.len());

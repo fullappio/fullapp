@@ -23,7 +23,9 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: None,
     packages: &[],
     // Its panel's Image Type, Image Format, Cache Fade Duration, BlurHash, Image Alignment, Hero Tag and Set Dark Mode.
-    stored: &["image_seed", "spec.image_type", "spec.image_format", "spec.cache_fade", "spec.blur_hash_string", "spec.image_align", "spec.hero_tag", "spec.dark_mode"],
+    // The template's network address (`network_url`) and Set Dark Mode's picture (`dark_path`), kept by the import.
+    stored: &["image_seed", "spec.image_type", "spec.image_format", "spec.cache_fade", "spec.blur_hash_string", "spec.image_align", "spec.hero_tag", "spec.dark_mode",
+        "spec.network_url", "spec.dark_path"],
     description: "A picture from the network, an asset of the project or a variable, clipped to its corners; its size is the common width / height.",
     props: &PROPS,
     rules: image_rules,
@@ -39,7 +41,7 @@ pub static CIRCLE: WidgetSpec = WidgetSpec {
     title: None,
     packages: &[],
     // Its panel's Image Type, Image Format, Cache Fade Duration, Hero Tag and Set Dark Mode.
-    stored: &["image_seed", "spec.image_type", "spec.image_format", "spec.cache_fade", "spec.hero_tag", "spec.dark_mode"],
+    stored: &["image_seed", "spec.image_type", "spec.image_format", "spec.cache_fade", "spec.hero_tag", "spec.dark_mode", "spec.network_url", "spec.dark_path"],
     description: "A picture in a circle of one diameter, from the network, an asset of the project or a variable.",
     props: &CIRCLE_PROPS,
     rules: circle_rules,
@@ -88,7 +90,7 @@ pub fn uses_blur_hash(project: &Project) -> bool {
 /// Whether any image keeps network pictures in the cache (the export then depends on cached_network_image).
 pub fn uses_cached_images(project: &Project) -> bool {
     fn walk(n: &Node) -> bool {
-        (matches!(n.kind, Kind::Image | Kind::CircleImage) && n.props.form().cached && crate::media::is_remote(n.props.image_path().trim()))
+        (matches!(n.kind, Kind::Image | Kind::CircleImage) && cached_widget(&n.props))
             // A MediaDisplay's Cached picture (crate::widgets::video_player::media_code).
             || crate::widgets::video_player::media_cached(n)
             // A Static Map with Cached on (crate::widgets::static_map).
@@ -577,7 +579,7 @@ fn uploaded_unset(n: &Node) -> Option<(u8, String)> {
 /// SVG images in the project (flutter_svg).
 pub fn uses_svg(project: &Project) -> bool {
     fn walk(n: &Node) -> bool {
-        (matches!(n.kind, Kind::Image | Kind::CircleImage) && n.props.spec.get("image_format").is_some_and(|f| f == "SVG")) || n.children.iter().any(walk)
+        (matches!(n.kind, Kind::Image | Kind::CircleImage) && is_svg(&n.props)) || n.children.iter().any(walk)
     }
     project.roots().into_iter().any(walk)
 }
@@ -608,12 +610,80 @@ pub fn sample_photo(p: &WidgetProps) -> String {
     format!("https://picsum.photos/seed/{}/600", p.image_seed())
 }
 
-/// The picture: `Image(image: …)` from a variable (network or asset), else `Image.network('…'` (the sample photo
-/// when there is no path) or `Image.asset('…'`, with Mem Width / Height (cacheWidth, cacheHeight) set.
+/// Image Type as kept (spec "image_type": "Network", "Asset", "Uploaded file"), None while unset (an image of the
+/// editor whose type the path tells).
+fn kept_type(p: &WidgetProps) -> Option<&str> { p.spec.get("image_type").map(String::as_str) }
+
+/// The address FlutterFlow loads a network picture from: the template's own (spec "network_url", kept by the import
+/// when the picture is a file of the marketplace's local cache), else the path when it is one; None for an asset.
+pub fn network_url(p: &WidgetProps) -> Option<String> {
+    if kept_type(p) != Some("Asset") {
+        if let Some(url) = p.spec.get("network_url").map(|u| u.trim()).filter(|u| crate::media::is_remote(u)) { return Some(url.to_string()); }
+    }
+    let path = p.image_path().trim();
+    crate::media::is_remote(path).then(|| path.to_string())
+}
+
+/// Image Format › SVG, or Auto with an .svg file: FlutterFlow's Auto tells the format by the file's extension.
+pub fn is_svg(p: &WidgetProps) -> bool {
+    match p.spec.get("image_format").map(String::as_str) {
+        Some("SVG") => true,
+        Some("Image") => false,
+        _ if p.bindings.contains_key("image_path") => false,
+        _ => {
+            let file = network_url(p).unwrap_or_else(|| p.image_path().trim().to_string()).to_ascii_lowercase();
+            !file.starts_with("data:") && file.split(['?', '#']).next().unwrap_or_default().ends_with(".svg")
+        }
+    }
+}
+
+/// A path from a variable with the Network or Asset type FlutterFlow kept (the import's): FlutterFlow's own
+/// `Image.network` / `Image.asset` of it. None while the type is unset (the address tells at run time).
+fn bound_type(p: &WidgetProps) -> Option<&'static str> {
+    if !p.bindings.contains_key("image_path") { return None; }
+    match kept_type(p) { Some("Network") => Some("Network"), Some("Asset") => Some("Asset"), _ => None }
+}
+
+/// Set Dark Mode's picture (spec "dark_path", with Set Dark Mode on): the file shown while the app is dark.
+fn dark_path(p: &WidgetProps) -> Option<&str> {
+    p.spec.get("dark_path").map(|d| d.trim()).filter(|d| !d.is_empty() && p.spec.get("dark_mode").is_some_and(|v| v == "true"))
+}
+
+/// `light`, or `Theme.of(context).brightness == Brightness.dark ? <dark> : light` with a dark picture of the same
+/// kind (both network addresses or both assets), as FlutterFlow writes Set Dark Mode.
+fn with_dark(p: &WidgetProps, light: String, remote: bool, place: impl Fn(&str) -> String) -> String {
+    match dark_path(p).filter(|d| crate::media::is_remote(d) == remote) {
+        Some(dark) => format!("Theme.of(context).brightness == Brightness.dark ? {} : {light}", place(dark)),
+        None => light,
+    }
+}
+
+/// The network address the picture is cached from, as Dart: its variable's (a Network image's), else its own with
+/// Set Dark Mode's; None when it isn't a network picture.
+fn network_code(g: &Gen, p: &WidgetProps) -> Option<String> {
+    if bound_type(p) == Some("Network") { return crate::bindings::dart_value(g.project, p, "image_path"); }
+    if p.bindings.contains_key("image_path") { return None; }
+    let url = network_url(p)?;
+    Some(with_dark(p, dart_str(&url), true, dart_str))
+}
+
+/// Whether the picture is a CachedNetworkImage: Cached on a network picture (its own address or, with FlutterFlow's
+/// Network type, a variable's), not an uploaded file, an SVG or a Blur Hash.
+fn cached_widget(p: &WidgetProps) -> bool {
+    let special = kept_type(p) == Some("Uploaded file") || is_svg(p);
+    let network = if p.bindings.contains_key("image_path") { bound_type(p) == Some("Network") } else { network_url(p).is_some() };
+    let blur = uses_blur(p) && !special && !p.bindings.contains_key("image_path") && (p.image_path().trim().is_empty() || network_url(p).is_some());
+    p.form().cached && network && !special && !blur
+}
+
+/// The picture: `Image(image: …)` from a variable (network or asset; FlutterFlow's `Image.network` / `Image.asset`
+/// when its type is kept), else `Image.network('…'` (the template's address, the sample photo when there is no path)
+/// or `Image.asset('…'`, the dark picture of Set Dark Mode with it, with Mem Width / Height (cacheWidth, cacheHeight)
+/// set.
 fn picture(g: &Gen, p: &WidgetProps) -> Call {
     // Uploaded file: the bytes of its variable (Image.memory), an empty list until it is set (the project then has an
     // error: image_rules).
-    if p.spec.get("image_type").is_some_and(|t| t == "Uploaded file") {
+    if kept_type(p) == Some("Uploaded file") {
         // An upload's output may be kept as its address (the export's uploads keep their URLs): shown from it then.
         if let Some(v) = crate::bindings::dart_value(g.project, p, "uploaded_file") {
             return Call::new("Image").inline(format!("image: (() {{ final Object? file = {v}; return file is String ? (file.isEmpty ? MemoryImage(Uint8List.fromList([])) as ImageProvider : NetworkImage(file)) : MemoryImage((file as dynamic)?.bytes as Uint8List? ?? Uint8List.fromList([])) as ImageProvider; }})()"));
@@ -623,21 +693,27 @@ fn picture(g: &Gen, p: &WidgetProps) -> Call {
     if let Some(source) = crate::bindings::dart_value(g.project, p, "image_path") {
         // Through the CORS proxy on the web when Platforms sets one (crate::platform_settings::web_image_url).
         let network = crate::platform_settings::web_image_url(g.project, &source);
-        return Call::new("Image").inline(format!("image: ({source}).startsWith('http') ? NetworkImage({network}) : AssetImage({source}) as ImageProvider"));
-    }
-    let source = p.image_path().trim();
-    // Image Format › SVG: flutter_svg's SvgPicture (network or asset).
-    if p.spec.get("image_format").is_some_and(|f| f == "SVG") {
-        return if source.is_empty() || crate::media::is_remote(source) {
-            let url = if source.is_empty() { format!("'{}'", sample_photo(p)) } else { dart_str(source) };
-            Call::new("SvgPicture.network").inline(crate::platform_settings::web_image_url(g.project, &url))
-        } else {
-            Call::new("SvgPicture.asset").inline(format!("'{}'", esc(&crate::media::export_path(source))))
+        return match bound_type(p) {
+            Some("Network") => Call::new("Image.network").inline(network),
+            Some(_) => Call::new("Image.asset").inline(source),
+            None => Call::new("Image").inline(format!("image: ({source}).startsWith('http') ? NetworkImage({network}) : AssetImage({source}) as ImageProvider")),
         };
     }
-    let mut c = if source.is_empty() { Call::new("Image.network").inline(crate::platform_settings::web_image_url(g.project, &format!("'{}'", sample_photo(p)))) }
-        else if crate::media::is_remote(source) { Call::new("Image.network").inline(crate::platform_settings::web_image_url(g.project, &dart_str(source))) }
-        else { Call::new("Image.asset").inline(format!("'{}'", esc(&crate::media::export_path(source)))) };
+    let source = p.image_path().trim();
+    let url = network_url(p);
+    let remote = url.is_some() || source.is_empty();
+    let asset = |path: &str| format!("'{}'", esc(&crate::media::export_path(path)));
+    let address = |path: &str| crate::platform_settings::web_image_url(g.project, &dart_str(path));
+    let place = match &url {
+        Some(url) => with_dark(p, address(url.as_str()), true, address),
+        None if source.is_empty() => address(&sample_photo(p)),
+        None => with_dark(p, asset(source), false, asset),
+    };
+    // Image Format › SVG (or Auto with an .svg file): flutter_svg's SvgPicture (network or asset).
+    if is_svg(p) {
+        return Call::new(if remote { "SvgPicture.network" } else { "SvgPicture.asset" }).inline(place);
+    }
+    let mut c = Call::new(if remote { "Image.network" } else { "Image.asset" }).inline(place);
     // Its ⚙ (mem_width / mem_height), else the value typed.
     for (key, binding, arg) in [("mem_w", "mem_width", "cacheWidth"), ("mem_h", "mem_height", "cacheHeight")] {
         if p.bindings.contains_key(binding) { c = c.inline(format!("{arg}: {}", g.integer(p, binding, 0))); }
@@ -655,15 +731,14 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let mut image = picture(g, p);
     // Use Blur Hash (right/strips/image; the App's placeholder template): OctoImage with a BlurHashImage placeholder
     // over the network picture (cached or not).
-    let special = p.spec.get("image_type").is_some_and(|t| t == "Uploaded file") || p.spec.get("image_format").is_some_and(|f| f == "SVG");
-    let network = !special && !p.bindings.contains_key("image_path") && (path.is_empty() || crate::media::is_remote(path));
+    let special = kept_type(p) == Some("Uploaded file") || is_svg(p);
+    let network = !special && !p.bindings.contains_key("image_path") && (path.is_empty() || network_url(p).is_some());
     let blur = uses_blur(p) && network;
-    // Cached: CachedNetworkImage for a network path (its error image is errorWidget).
-    let cached = !blur && !special && f.cached && crate::media::is_remote(path);
-    // A path from a variable gives an Image, not a CachedNetworkImage.
-    let cached_widget = cached && !p.bindings.contains_key("image_path");
+    // Cached: CachedNetworkImage for a network picture (its error image is errorWidget); a path from a variable too
+    // when its type is FlutterFlow's Network (else an Image, the address telling at run time).
+    let cached_widget = cached_widget(p);
     if blur {
-        let url = crate::platform_settings::web_image_url(g.project, &if path.is_empty() { format!("'{}'", sample_photo(p)) } else { dart_str(path) });
+        let url = crate::platform_settings::web_image_url(g.project, &match network_url(p) { Some(url) => dart_str(&url), None => format!("'{}'", sample_photo(p)) });
         let hash = crate::bindings::dart_value(g.project, p, "blur_hash_string").unwrap_or_else(|| dart_str(p.spec.get("blur_hash_string").map(|s| s.trim()).unwrap_or("")));
         let provider = if f.cached { "CachedNetworkImageProvider" } else { "NetworkImage" };
         let mut octo = Call::new("OctoImage")
@@ -671,15 +746,15 @@ pub fn code(g: &Gen, n: &Node) -> Call {
             .inline(format!("image: {provider}({url})"));
         for mem in image.inline.into_iter().skip(1) { octo = octo.inline(mem); }
         image = octo;
-    } else if cached_widget {
-        image = cached_network(g, image, path, cache_fade(p));
+    } else if let Some(url) = network_code(g, p).filter(|_| cached_widget) {
+        image = cached_network(g, image, &url, cache_fade(p));
     }
     if let Some(w) = g.dimension(p, "width", p.width_mode, p.width) { image = image.arg("width", w); }
     if let Some(h) = g.dimension(p, "height", p.height_mode, p.height) { image = image.arg("height", h); }
     image = image.arg("fit", format!("BoxFit.{}", p.image_fit().dart()));
     let a = f.image_align;
     image = image.arg_if(a.x != 0 || a.y != 0, "alignment", || format!("Alignment({:.1}, {:.1})", a.x as f32, a.y as f32));
-    if !p.spec.get("image_format").is_some_and(|f| f == "SVG") { image = error_image(g, p, image, cached_widget); }
+    if !is_svg(p) { image = error_image(g, p, image, cached_widget); }
     if blur {
         // OctoImage's own names, as the text the export wrote was rewritten.
         let mem = |s: String| s.replace("cacheWidth:", "memCacheWidth:").replace("cacheHeight:", "memCacheHeight:");
@@ -699,11 +774,12 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     expandable(g, p, c)
 }
 
-/// The network picture `image` (`Image.network(url, cacheWidth…`) as a CachedNetworkImage of `path`.
-fn cached_network(g: &Gen, image: Call, path: &str, fade: f32) -> Call {
+/// The network picture `image` (`Image.network(url, cacheWidth…`) as a CachedNetworkImage of `url` (Dart: a text, a
+/// variable, Set Dark Mode's choice).
+fn cached_network(g: &Gen, image: Call, url: &str, fade: f32) -> Call {
     let fade_ms = |_: &Gen| (fade.max(0.0).round() as i64).to_string();
     let mut c = Call::new("CachedNetworkImage").inline(format!("fadeInDuration: Duration(milliseconds: {})", fade_ms(g)))
-        .inline(format!("fadeOutDuration: Duration(milliseconds: {})", fade_ms(g))).inline(format!("imageUrl: {}", crate::platform_settings::web_image_url(g.project, &dart_str(path))));
+        .inline(format!("fadeOutDuration: Duration(milliseconds: {})", fade_ms(g))).inline(format!("imageUrl: {}", crate::platform_settings::web_image_url(g.project, url)));
     // CachedNetworkImage's names for Mem Width / Height.
     for mem in image.inline.into_iter().skip(1) { c = c.inline(mem.replacen("cacheWidth:", "memCacheWidth:", 1).replacen("cacheHeight:", "memCacheHeight:", 1)); }
     c
@@ -752,11 +828,10 @@ pub fn circle_code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     // Diameter: its ⚙, a share of the screen's width in %, or pixels.
     let d = g.dimension(p, "width", SizeMode::Fixed, p.width).unwrap_or_default();
-    let path = p.image_path().trim();
-    let cached_widget = p.form().cached && crate::media::is_remote(path) && !p.bindings.contains_key("image_path");
+    let cached_widget = cached_widget(p);
     let mut image = picture(g, p);
-    if cached_widget {
-        image = cached_network(g, image, path, cache_fade(p));
+    if let Some(url) = network_code(g, p).filter(|_| cached_widget) {
+        image = cached_network(g, image, &url, cache_fade(p));
     }
     image = image.arg("width", "double.infinity").arg("height", "double.infinity").arg("fit", format!("BoxFit.{}", p.image_fit().dart()));
     image = error_image(g, p, image, cached_widget);

@@ -20,7 +20,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     // background image, the child's alignment and the implicit animation.
     stored: &["spec.gradient_colors", "spec.gradient_stops", "spec.gradient_type", "spec.gradient_angle", "spec.gradient_radius",
         "spec.shadow_color", "spec.shadow_blur", "spec.shadow_spread", "spec.shadow_dx", "spec.shadow_dy",
-        "spec.bg_type", "spec.bg_path", "spec.bg_fit", "spec.bg_cached", "spec.bg_align", "spec.child_align", "spec.anim_curve", "spec.anim_duration"],
+        "spec.bg_type", "spec.bg_path", "spec.bg_fit", "spec.bg_cached", "spec.bg_align", "spec.bg_dark", "spec.child_align", "spec.anim_curve", "spec.anim_duration"],
     description: "A box: its size and limits, a fill colour or a gradient, a border, corners, a shadow and a background image; one child placed by alignment, inside the padding.",
     props: &PROPS,
     rules: super::no_rules,
@@ -263,8 +263,15 @@ fn background_code(p: &WidgetProps) -> Option<String> {
     if x.background_image.is_empty() { return None; }
     let fit = p.spec.get("bg_fit").cloned().unwrap_or_else(|| "cover".into());
     let asset = p.spec.get("bg_type").is_some_and(|t| t == "asset") || !x.background_image.contains("://");
+    // Set Dark Mode (spec "bg_dark", an asset as the picture is): the dark picture while the app is dark, as
+    // FlutterFlow writes it.
+    let dark = p.spec.get("bg_dark").map(|d| d.trim()).filter(|d| !d.is_empty() && asset && !d.contains("://"));
     let image = if asset {
-        format!("Image.asset('assets/images/{}').image", crate::media::name(&x.background_image).replace('\'', ""))
+        let file = |f: &str| format!("'assets/images/{}'", crate::media::name(f).replace('\'', ""));
+        match dark {
+            Some(d) => format!("Image.asset(Theme.of(context).brightness == Brightness.dark ? {} : {}).image", file(d), file(x.background_image.as_str())),
+            None => format!("Image.asset({}).image", file(x.background_image.as_str())),
+        }
     } else if p.spec.get("bg_cached").is_some_and(|v| v == "true") {
         format!("CachedNetworkImageProvider('{}')", x.background_image.replace('\'', "\\'"))
     } else {

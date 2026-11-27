@@ -321,7 +321,7 @@ pub(crate) fn text_style(g: &Gen, n: &Node) -> String {
         _ => {}
     }
     if b.letter_spacing != 0.0 || p.bindings.contains_key("letter_spacing") {
-        extra.push(format!("letterSpacing: {:.1}", g.number(p, "letter_spacing", b.letter_spacing)));
+        extra.push(format!("letterSpacing: {}", g.number(p, "letter_spacing", crate::codegen::dart_f32(b.letter_spacing))));
     }
     if b.line_height > 0.0 || p.bindings.contains_key("line_height") {
         extra.push(format!("lineHeight: {:.2}", g.number(p, "line_height", b.line_height)));

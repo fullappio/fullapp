@@ -761,6 +761,9 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     // Show Border with its colour and width (53-chart/10).
     let border = if ws::on(p, k, "border") {
         format!("FlBorderData(show: true, border: Border.all(color: {}, width: {:.1}))", g.spec_color(p, k, "border_color").unwrap_or_else(|| "Colors.black".into()), g.number(p, "border_width", ws::num(p, k, "border_width")))
+    } else if p.spec.contains_key("border_color") || p.spec.contains_key("border_width") || p.bindings.contains_key("border_width") {
+        // Hidden, its colour and width kept as FlutterFlow's ChartStylingInfo keeps them (borderColor, borderWidth).
+        format!("FlBorderData(show: false, border: Border.all(color: {}, width: {:.1}))", g.spec_color(p, k, "border_color").unwrap_or_else(|| "Colors.black".into()), g.number(p, "border_width", ws::num(p, k, "border_width")))
     } else { "FlBorderData(show: false)".to_string() };
     let background = g.spec_color(p, k, "background");
     // Series i: its colour, its typed points (a series whose Data Source is Unset reuses the first series' points), its

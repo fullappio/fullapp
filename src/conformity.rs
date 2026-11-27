@@ -368,10 +368,11 @@ fn same_owner(p: &Project, name: &str) -> Option<Owner> {
     p.components.iter().find(|c| c.name == n).map(|c| Owner::Component(c.id))
 }
 
-/// The exported code of a page or a component (its file).
+/// The exported code of a page — its file and `lib/main.dart`, where its nav bar item (`navBarItem`), route and title
+/// go — or of a component (its file).
 fn code(p: &Project, o: Owner) -> String {
     let file = std::panic::catch_unwind(|| match o {
-        Owner::Page(id) => p.page(id).map(|page| crate::codegen::page_file(p, page).text),
+        Owner::Page(id) => p.page(id).map(|page| format!("{}\n{}", crate::codegen::page_file(p, page).text, crate::codegen::main_file(p).text)),
         Owner::Component(id) => p.components.iter().find(|c| c.id == id).map(|c| crate::codegen::component_file(p, c).text),
     });
     blank_ids(&file.ok().flatten().unwrap_or_default())
@@ -464,6 +465,78 @@ fn fingerprint(shape: &egui::Shape, pictures: &std::collections::HashMap<egui::T
     }
 }
 
+/// What FlutterFlow keeps for its editor only, which its generated code never reads: the last value typed before a
+/// binding (`mostRecentInputValue`), what the builder shows for a variable (`uiBuilderValue`), the template an AppBar
+/// was made from (`templateType`), how the padding editor shows its sides (`padding.type`).
+const EDITOR_ONLY: &[&str] = &["mostRecentInputValue", "uiBuilderValue", "templateType"];
+
+/// `v` without what only FlutterFlow's editor reads (`EDITOR_ONLY`, a padding's `type`).
+fn without_editor_only(v: &Value) -> Value {
+    match v {
+        Value::Object(o) => Value::Object(o.iter().filter(|(k, x)| !EDITOR_ONLY.contains(&k.as_str())
+            && !(k.as_str() == "type" && x.as_str().is_some_and(|t| t.starts_with("FF_PADDING_"))))
+            .map(|(k, x)| (k.clone(), without_editor_only(x))).collect()),
+        Value::Array(a) => Value::Array(a.iter().map(without_editor_only).collect()),
+        x => x.clone(),
+    }
+}
+
+/// Whether the change made at `site` (`files` → `changed`) touches only what FlutterFlow's editor reads
+/// (`EDITOR_ONLY`): its generated code is the same, so the export has nothing to show.
+fn editor_only(files: &BTreeMap<String, String>, changed: &BTreeMap<String, String>, site: &Site) -> bool {
+    let (Some(a), Some(b)) = (crate::ff_import::yaml(files, &site.file), crate::ff_import::yaml(changed, &site.file)) else { return false };
+    a != b && without_editor_only(&a) == without_editor_only(&b)
+}
+
+/// Rows whose measured change can't show in FlutterFlow's code either, where the inventory measures them, and why
+/// (each checked in its template: the setting is read under a switch that is off there, or isn't one FlutterFlow
+/// writes).
+const NOT_IN_FLUTTERFLOW_CODE: &[(&str, &str)] = &[
+    ("ProgressBar.progressBar.text.themeStyle", "the bar's text is empty: FlutterFlow writes no centre Text to style"),
+    ("PageView.pageView.indicatorOptions.alignment.xValue", "the page view has no indicator (hasIndicator off): its alignment isn't written"),
+    ("Column.column.listSpacing.startSpacingValue", "Apply to Start & End is on: the spacing itself is put at both ends, Start Spacing isn't written"),
+    ("Spacer.padding.allValue", "FlutterFlow puts no Padding around a Spacer"),
+    ("Tab.opacity.opacityValue", "a tab of a TabBar has no opacity of its own in FlutterFlow's code"),
+    ("SlidableActionWidget.opacity.opacityValue", "an action of a Slidable's pane has no opacity of its own in FlutterFlow's code"),
+    ("ToggleIcon.toggleIcon.valueValue", "the value's variable (IsFavoutiteOn) is declared nowhere in the template: renamed, it is as unknown"),
+    ("Chart.chart.data[].legendName.textValue", "the chart's legend is off: a series' legend name is written in the legend only"),
+    ("Chart.chart.data[].firestoreDocuments.documents.nodeKeyRef.key", "the measure points the series at a widget of another template, which isn't in this one"),
+    ("TRIGGER_UNDEFINED", "a trigger of no kind and no callback: FlutterFlow's code has nothing to run it"),
+    ("CircleImage.image.dimensions.height.pixelsValue", "a CircleImage is a circle of one diameter (its width): 703 of its heights are 200, FlutterFlow's default kept from before, whatever the width"),
+    ("CircleImage.image.borderRadius.allValue", "a circle has no corners: FlutterFlow's CircleImage writes none"),
+    ("Image.image.format", "Auto and Image give the same code for a picture that isn't an SVG (the measured one is a .jpg asset)"),
+    ("Image.image.hasDarkModeAsset", "the measured pictures have no dark mode picture (darkModePath): nothing to switch to"),
+    ("TextField.textField.passwordIconAllowKeyboardTraversal", "the measured field isn't a password field: it has no eye icon to traverse"),
+    ("RichTextSpan.opacity.opacityValue", "a span is a TextSpan of its RichText: FlutterFlow writes no Opacity around it"),
+    ("RichTextSpan.padding.allValue", "a span is a TextSpan of its RichText: FlutterFlow writes no Padding around it"),
+    ("DropDown.dropDown.searchHintText.textValue", "the measured dropdowns aren't searchable: their search hint isn't written"),
+    ("Button.button.hasHoverStyle", "the measured buttons have no hover colour, text colour, border or elevation: a hover style of nothing"),
+    ("Button.button.iconPosition", "the measured buttons have no icon to place"),
+    ("Text.text.gradient.radius", "the measured gradients are linear: a radius is a radial gradient's"),
+    ("SwitchListTile.switchListTile.subtitle.colorValue", "the measured tile's subtitle is empty: FlutterFlow writes no subtitle Text to colour"),
+    ("MediaDisplay.mediaDisplay.displayingImage", "which of the picture and the video FlutterFlow's builder shows: its code chooses at run time, by the file"),
+    ("MediaDisplay.mediaDisplay.image.pathValue", "the picture FlutterFlow's builder shows while the media comes from a variable: not in its code"),
+];
+
+/// Why a measured change can't show in FlutterFlow's code either, for the widget `id`: an Expanded / Flexible
+/// (`expanded.expandedType`) under a parent that isn't a Row, a Column or a Flex, where FlutterFlow doesn't offer it
+/// and its code doesn't write it.
+fn inapplicable(p: &Project, id: Option<u64>, row: &str) -> Option<&'static str> {
+    // An authentication action in a template without authentication: FlutterFlow generates no sign-in either.
+    if row.starts_with("auth:") && crate::settings::get(p, "auth.enabled", "false") != "true" {
+        return Some("the template has no authentication set up: FlutterFlow writes no authentication call either");
+    }
+    if !row.ends_with(".expanded.expandedType") { return None }
+    let id = id?;
+    for root in p.roots() {
+        if let Some((parent, _)) = root.parent_of(id) {
+            let flex = root.find(parent).is_some_and(|x| matches!(x.kind, Kind::Row | Kind::Column | Kind::Flex));
+            return (!flex).then_some("Expanded outside a Row, a Column or a Flex: FlutterFlow doesn't write it either");
+        }
+    }
+    None
+}
+
 /// How one occurrence is changed.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Change {
@@ -477,11 +550,23 @@ enum Change {
 
 /// A JSON value perturbed in place: false when it has nothing to perturb.
 fn perturb(v: &mut Value) -> bool {
+    perturb_as(v, false)
+}
+
+/// Whether the setting at `path` is a whole number (a step, a count, an index, lines): its 0 or 1 is moved by 7, not
+/// halved as an opacity or a fraction (a count controller's step of 0.5 means nothing).
+fn whole_number(path: &[String]) -> bool {
+    path.last().is_some_and(|k| ["step", "count", "index", "lines", "length", "decimal", "places", "months", "items"].iter().any(|w| k.to_lowercase().contains(w)))
+}
+
+/// `perturb`, a whole number (`whole_number`) moved by 7.
+fn perturb_as(v: &mut Value, whole: bool) -> bool {
     match v {
         Value::Bool(b) => { *b = !*b; true }
         Value::Number(n) => {
             // An opacity, a fraction (0 … 1): halved; a size, a count: moved by 7.
             *v = match (n.as_i64(), n.as_f64().unwrap_or(0.0)) {
+                (Some(i), _) if whole => json!(i + 7),
                 (Some(0), _) => json!(0.5),
                 (Some(1), _) => json!(0.5),
                 (Some(i), _) => json!(i + 7),
@@ -502,15 +587,30 @@ fn perturb(v: &mut Value) -> bool {
                 _ => return false }.into();
             true
         }
+        // A decimal written as text (a gradient's transition point « 0.0 », a serializedValue): another number, a
+        // fraction kept between 0 and 1.
+        Value::String(s) if s.contains('.') && s.trim().parse::<f64>().is_ok_and(f64::is_finite) => {
+            let x: f64 = s.trim().parse().unwrap_or(0.0);
+            *s = if (0.0..=1.0).contains(&x) { format!("{}", (x + 1.0) / 2.0) } else { format!("{}", x * 1.5 + 3.0) };
+            true
+        }
+        // An endless size isn't a text: nothing to perturb (it is removed instead).
+        Value::String(s) if s == "Infinity" || s == "-Infinity" => false,
         Value::String(s) => { s.push_str(" ✱"); true }
+        // A colour of the old palette (`paletteColorName`): a theme colour instead (a name with « ✱ » names no colour).
+        Value::Object(o) if o.contains_key("paletteColorName") => {
+            o.remove("paletteColorName");
+            o.insert("themeColor".into(), json!("ERROR"));
+            true
+        }
         Value::Object(o) => {
             // The typed value first, then the colour, then any setting.
             for k in ["inputValue", "mostRecentInputValue", "value", "themeColor", "textValue", "translatableText"] {
-                if let Some(x) = o.get_mut(k) { if perturb(x) { return true } }
+                if let Some(x) = o.get_mut(k) { if perturb_as(x, whole) { return true } }
             }
-            o.values_mut().any(perturb)
+            o.values_mut().any(|x| perturb_as(x, whole))
         }
-        Value::Array(a) => a.first_mut().is_some_and(perturb),
+        Value::Array(a) => a.first_mut().is_some_and(|x| perturb_as(x, whole)),
         Value::Null => false,
     }
 }
@@ -534,7 +634,9 @@ fn mutate(files: &BTreeMap<String, String>, site: &Site, change: Change, observe
         (Change::Observed, parent) => {
             let target = match parent { Value::Array(a) => a.get_mut(last.parse::<usize>().ok()?)?, Value::Object(o) => o.get_mut(last)?, _ => return None };
             let now = value_key(target);
-            let other = observed.iter().find(|x| x.to_string() != now)?.clone();
+            // Another value, not the same number written otherwise (85 and 85.0).
+            let number = |t: &str| t.trim_matches('"').parse::<f64>().ok();
+            let other = observed.iter().find(|x| x.to_string() != now && (number(&x.to_string()).is_none() || number(&x.to_string()) != number(&now)))?.clone();
             match target {
                 // A typed value: the other one typed (a binding left as it is).
                 Value::Object(o) if is_value(o) => {
@@ -544,8 +646,8 @@ fn mutate(files: &BTreeMap<String, String>, site: &Site, change: Change, observe
                 t => *t = other,
             }
         }
-        (Change::Perturb, Value::Object(o)) => { if !perturb(o.get_mut(last)?) { return None } }
-        (Change::Perturb, Value::Array(a)) => { if !perturb(a.get_mut(last.parse::<usize>().ok()?)?) { return None } }
+        (Change::Perturb, Value::Object(o)) => { if !perturb_as(o.get_mut(last)?, whole_number(&site.path)) { return None } }
+        (Change::Perturb, Value::Array(a)) => { if !perturb_as(a.get_mut(last.parse::<usize>().ok()?)?, whole_number(&site.path)) { return None } }
         (Change::Remove, Value::Object(o)) => { o.remove(last)?; }
         (Change::Remove, Value::Array(a)) => { let i = last.parse::<usize>().ok()?; if i >= a.len() { return None } a.remove(i); }
         _ => return None,
@@ -557,6 +659,8 @@ fn mutate(files: &BTreeMap<String, String>, site: &Site, change: Change, observe
 /// What to measure of one row.
 struct Job {
     row: usize,
+    /// The row's name (`Image.expanded.expandedType`).
+    name: String,
     /// Where to measure it, in order: the next one when the first isn't read (`Tally::sites`).
     sites: Vec<Site>,
     /// The values the templates give it, the most common first (`Change::Observed`).
@@ -598,10 +702,10 @@ fn measure(template: &Source, jobs: &[(&Job, &Site)], ui: bool, results: &Mutex<
             let Some(files2) = mutate(&files, site, *change, &job.observed) else { continue };
             let Some(m) = import(&files2, cache) else { note = format!("{}: {change:?} makes the import fail", template.id()); continue };
             let differs = if whole_stable { m.whole != base.whole } else { node_of(&m) != node_of(&base) };
-            if differs { read = Some((*change, m)); break }
+            if differs { read = Some((*change, m, editor_only(&files, &files2, site))); break }
             note = format!("{}: {:?} changes nothing at {}", template.id(), job.changes, site.key);
         }
-        let Some((change, m)) = read else {
+        let Some((change, m, metadata)) = read else {
             states[0] = if whole_stable || id.is_some() { State::No } else { State::Unstable };
             results.lock().unwrap().push((job.row, states, note));
             continue;
@@ -614,6 +718,15 @@ fn measure(template: &Source, jobs: &[(&Job, &Site)], ui: bool, results: &Mutex<
             Some(o) if !code_stable => { let _ = o; State::Unstable }
             Some(o) => if code(&m.project, o) != base_code { State::Yes } else { State::No },
         };
+        // What FlutterFlow's code doesn't show either: not measured (a metadata of its editor, an Expanded it can't write,
+        // the one value every template gives it removed: FlutterFlow's default, the same code).
+        if states[4] == State::No {
+            let why = if metadata { Some("editor metadata, not in FlutterFlow's code") }
+                else if change == Change::Remove && job.observed.len() == 1 { Some("one value in every template, removed: FlutterFlow's default, the same code") }
+                else if let Some((_, why)) = NOT_IN_FLUTTERFLOW_CODE.iter().find(|(row, _)| *row == job.name) { Some(*why) }
+                else { inapplicable(&base.project, id, &job.name) };
+            if let Some(why) = why { states[4] = State::Na; note = format!("{note} — {why}"); }
+        }
         if ui {
             let m_id = locate(&m, &site.key).and_then(|(_, i)| i);
             let pair = |s: &Snapshot, o: Owner, i: Option<u64>, preview: bool| drawn(&s.project, o, i, job.tab, preview);
@@ -646,6 +759,8 @@ fn app_level(files: &BTreeMap<String, String>, cache: Option<&Path>, base: &Snap
         if m.whole == base.whole { continue }
         let code = all(&base.project);
         let export = if all(&again.project) != code { State::Unstable } else if all(&m.project) != code { State::Yes } else { State::No };
+        // A metadata of FlutterFlow's editor (an AppBar's template): not in its code either.
+        let export = if export == State::No && editor_only(files, &files2, site) { State::Na } else { export };
         return [State::Yes, State::Na, State::Na, State::Na, export];
     }
     [if whole_stable { State::No } else { State::Unstable }, State::Na, State::Na, State::Na, State::Na]
@@ -706,22 +821,22 @@ pub fn run(args: &[String]) -> Result<(), String> {
     const REMOVE: &[Change] = &[Change::Remove];
     for ((ty, name), t) in &inv.props {
         if jobs.len() >= limit { break }
-        jobs.push(Job { row: rows.len(), sites: t.sites(), observed: t.observed(), changes: PROPERTY, canvas: true, tab: crate::app::RightTab::Properties });
+        jobs.push(Job { row: rows.len(), name: format!("{ty}.{name}"), sites: t.sites(), observed: t.observed(), changes: PROPERTY, canvas: true, tab: crate::app::RightTab::Properties });
         rows.push(row("property", format!("{ty}.{name}"), t));
     }
     for (name, t) in &inv.triggers {
-        jobs.push(Job { row: rows.len(), sites: t.site.clone().into_iter().collect(), observed: vec![], changes: REMOVE, canvas: false, tab: crate::app::RightTab::Actions });
+        jobs.push(Job { row: rows.len(), name: name.clone(), sites: t.site.clone().into_iter().collect(), observed: vec![], changes: REMOVE, canvas: false, tab: crate::app::RightTab::Actions });
         rows.push(row("trigger", name.clone(), t));
     }
     for (name, t) in &inv.actions {
-        jobs.push(Job { row: rows.len(), sites: t.site.clone().into_iter().collect(), observed: vec![], changes: REMOVE, canvas: false, tab: crate::app::RightTab::Actions });
+        jobs.push(Job { row: rows.len(), name: name.clone(), sites: t.site.clone().into_iter().collect(), observed: vec![], changes: REMOVE, canvas: false, tab: crate::app::RightTab::Actions });
         rows.push(row("action", name.clone(), t));
     }
     for (name, t) in &inv.sources {
         // The bound value removed: what it gave is gone. In up to three of the places it is used.
         let sites = t.sites();
         let canvas = sites.first().is_some_and(|site| site.file.contains("/node/") && !site.file.contains("/trigger_actions/"));
-        jobs.push(Job { row: rows.len(), sites, observed: vec![], changes: REMOVE, canvas, tab: if canvas { crate::app::RightTab::Properties } else { crate::app::RightTab::Actions } });
+        jobs.push(Job { row: rows.len(), name: name.clone(), sites, observed: vec![], changes: REMOVE, canvas, tab: if canvas { crate::app::RightTab::Properties } else { crate::app::RightTab::Actions } });
         rows.push(row("source", name.clone(), t));
     }
     // 3. Measured, by template (its imports made once); what isn't read at its first site, at the next one.
@@ -750,12 +865,14 @@ pub fn run(args: &[String]) -> Result<(), String> {
         });
         for (i, [a, b, p, c, d], note) in results.into_inner().unwrap() {
             let r = &mut rows[i];
-            // Another site's measure counts once it reads the change (the first one's stays otherwise).
-            if attempt == 0 || a == State::Yes {
+            // Another site's measure counts once it reads the change where the first didn't, or exports it where the
+            // first didn't (a setting measured under a switch that is off there: a hover colour without the hover
+            // style); the first one's stays otherwise.
+            if attempt == 0 || (a == State::Yes && (r.read != State::Yes || (r.export == State::No && d == State::Yes))) {
                 (r.read, r.canvas, r.preview, r.panel, r.export, r.note) = (a, b, p, c, d, note);
             }
         }
-        pending.retain(|j| rows[j.row].read == State::No && matches!(rows[j.row].family, "property" | "source"));
+        pending.retain(|j| (rows[j.row].read == State::No || rows[j.row].export == State::No) && matches!(rows[j.row].family, "property" | "source"));
     }
     // 4. The table.
     let mut md = String::from("| family | name | templates | occurrences | a read | b canvas | b preview | c panel | d export | note |\n|---|---|---:|---:|:-:|:-:|:-:|:-:|:-:|---|\n");

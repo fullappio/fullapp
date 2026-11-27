@@ -597,6 +597,8 @@ struct Reader<'a> {
     app_state_names: std::collections::HashSet<String>,
     /// Every page's and component's state fields' names (`local_name`).
     class_state_names: std::collections::HashSet<String>,
+    /// Each page's and component's state fields' names by (its key, the field's key) (`local_name`).
+    class_state_keys: HashMap<(String, String), String>,
     /// App, page and component state fields' types by name (a comparison with FlutterFlow's empty value, `{}`, is one
     /// with the type's default: `userPremium == false`).
     state_types: HashMap<String, VarType>,
@@ -738,6 +740,13 @@ impl Reader<'_> {
     /// already (a key is the same in a page and its copy: Converto's Language page reads its « language », whose key
     /// another page's « type » has).
     fn local_name(&self, var: &Value) -> Option<String> {
+        // By its key in the page or component it is the state of (`nodeKeyRef`): a field renamed keeps its old name in
+        // the references (Huber Eats' RateCourier read « selected », now « selectedLike »), and a copied page shares
+        // its keys with the original.
+        let field_key = text_of(var, "baseVariable.localState.fieldIdentifier.key");
+        if let (Some(class), Some(key)) = (text_of(var, "nodeKeyRef.key"), field_key.as_ref()) {
+            if let Some(n) = self.class_state_keys.get(&(class, key.clone())) { return Some(n.clone()); }
+        }
         let named = text_of(var, "baseVariable.localState.fieldIdentifier.name");
         if let Some(n) = named.as_ref().filter(|n| self.class_state_names.contains(*n) || self.app_state_names.contains(*n)) { return Some(n.clone()); }
         text_of(var, "baseVariable.localState.fieldIdentifier.key").and_then(|k| self.state_keys.get(&k).cloned()).or(named)
@@ -998,6 +1007,87 @@ impl Reader<'_> {
         }
     }
 
+    /// What FlutterFlow shows around a widget's backend query and its generated list: the Query Loading Widget
+    /// (« queryLoadingWidget.loadingWidget »: an image or a component instead of the progress indicator, its padding,
+    /// centred or not) and the Empty List Widget (« emptyListWidget », when « show »): a ListView's or a StaggeredView's
+    /// own (`ListViewSettings::show_empty`, its image or component with the values given to the component's parameters
+    /// and its size), another list's on its query (`BackendQuery::empty`).
+    fn query_widgets(&mut self, n: &mut Node, file: &Value) {
+        let props = file.get("props").cloned().unwrap_or(Value::Null);
+        if let Some(q) = props.get("queryLoadingWidget") {
+            let loading = q.get("loadingWidget").and_then(|l| self.query_widget(l, q));
+            if let (Some(w), Some(b)) = (loading, n.inspector.backend.as_mut()) { b.loading = w; }
+        }
+        let Some(e) = props.get("emptyListWidget").filter(|e| flag(e, "show") == Some(true)) else { return };
+        if matches!(n.kind, Kind::ListView | Kind::StaggeredView) {
+            let image = e.get("image").and_then(|i| text_of(i, "pathValue.inputValue").filter(|p| !p.trim().is_empty()).map(|p| (self.asset(&p), i.clone())));
+            let component = text_of(e, "componentClassNodeKeyRef.key").and_then(|k| self.components.get(&k).copied());
+            let args = component.map(|c| self.empty_list_arguments(c, e)).unwrap_or_default();
+            let lv = n.props.list_view_mut();
+            match (image, component) {
+                (Some((path, i)), _) => {
+                    lv.empty_kind = "Image".into();
+                    lv.empty_image = path;
+                    lv.empty_width = num(&i, "dimensions.width.pixelsValue.inputValue").filter(|x| x.is_finite());
+                    lv.empty_height = num(&i, "dimensions.height.pixelsValue.inputValue").filter(|x| x.is_finite());
+                }
+                (None, Some(c)) => {
+                    lv.empty_kind = String::new();
+                    lv.empty_component = c;
+                    lv.empty_args = args;
+                    lv.empty_width = num(e, "componentDimensions.width.pixelsValue.inputValue").filter(|x| x.is_finite());
+                    lv.empty_height = num(e, "componentDimensions.height.pixelsValue.inputValue").filter(|x| x.is_finite());
+                }
+                (None, None) => return,
+            }
+            lv.show_empty = true;
+            lv.empty_center = flag(e, "center") == Some(true);
+        } else if let Some(w) = self.query_widget(e, e) {
+            if let Some(b) = n.inspector.backend.as_mut() { b.show_empty = true; b.empty = w; }
+        }
+    }
+
+    /// A Query Loading or Empty List Widget (`w`, with `outer` holding its « center »): an image (asset or network,
+    /// its width) or a component, with its padding. None for FlutterFlow's progress indicator or nothing usable.
+    fn query_widget(&self, w: &Value, outer: &Value) -> Option<crate::inspector::QueryWidget> {
+        let mut q = crate::inspector::QueryWidget::default();
+        if let Some(img) = w.get("image").filter(|i| i.is_object()) {
+            let path = text_of(img, "pathValue.inputValue").filter(|p| !p.trim().is_empty())?;
+            q.kind = "Image".into();
+            let network = text_of(img, "type").is_some_and(|t| t.contains("NETWORK")) || path.starts_with("http");
+            q.image_type = if network { "Network" } else { "Asset" }.into();
+            q.image = self.asset(&path);
+            if crate::media::is_remote(&q.image) { q.image_type = "Network".into(); }
+            if let Some(width) = num(img, "dimensions.width.pixelsValue.inputValue").filter(|x| x.is_finite()) { q.width = width; }
+        } else if let Some(c) = text_of(w, "componentClassNodeKeyRef.key").or_else(|| text_of(outer, "componentClassNodeKeyRef.key")).and_then(|k| self.components.get(&k).copied()) {
+            q.kind = "Component".into();
+            q.component = c;
+        } else {
+            return None;
+        }
+        if let Some(pad) = w.get("padding").and_then(padding_of) { q.padding = pad[0]; }
+        q.center = flag(outer, "center") == Some(true);
+        Some(q)
+    }
+
+    /// The values an Empty List Widget's component is given (« componentParameters.parameterPasses »), typed as the
+    /// component declares its parameters (a path is the project's asset).
+    fn empty_list_arguments(&self, component: u64, e: &Value) -> BTreeMap<String, Input> {
+        let mut out = BTreeMap::new();
+        let Some(Value::Object(passes)) = at(e, "componentParameters.parameterPasses") else { return out };
+        let declared = self.parameters.get(&component).cloned().unwrap_or_default();
+        for pass in passes.values() {
+            let Some(name) = text_of(pass, "paramIdentifier.name") else { continue };
+            let key = text_of(pass, "paramIdentifier.key").unwrap_or_default();
+            let name = self.parameter_keys.get(&component).and_then(|d| d.get(&key)).map(|(n, _)| n.clone()).unwrap_or(name);
+            let Some(value) = text_of(pass, "inputValue.serializedValue").or_else(|| text_of(pass, "inputValue.textValue.inputValue")) else { continue };
+            let ty = declared.iter().find(|v| v.name == name).map(|v| v.ty).unwrap_or(VarType::String);
+            let value = if ty == VarType::ImagePath { self.asset(&value) } else { value };
+            out.insert(name, Input::literal(ty, value));
+        }
+        out
+    }
+
     /// The component parameter a variable points at, by its key (else its name), with its type.
     fn parameter_of(&self, var: &Value, owner: Option<u64>) -> Option<(String, VarType)> {
         let name = text_of(var, "baseVariable.widgetClass.paramIdentifier.name")?;
@@ -1224,6 +1314,25 @@ impl Reader<'_> {
         // reference the query takes (crate::inspector_export's FirestoreDocumentData).
         let reference_only = var.get("operations").and_then(Value::as_array).is_some_and(|a| a.len() == 1 && text_of(&a[0], "accessDocumentField.documentProperty").as_deref() == Some("REFERENCE"));
         let plain = reference_only || var.get("operations").is_none_or(|o| o.as_array().is_some_and(|a| a.is_empty()));
+        // A field of a custom class (and of its structs) read on a parameter or a state: the variable read as it is,
+        // then its fields in Dart (ai-chat-arena's `chatItem.asMessage` given to MarkdownWidget's `message` was '').
+        if !plain && matches!(source.as_str(), "WIDGET_CLASS_PARAMETER" | "LOCAL_STATE") {
+            let ops: Vec<Value> = var.get("operations").and_then(Value::as_array).cloned().unwrap_or_default();
+            let fields: Option<Vec<String>> = ops.iter()
+                .map(|op| text_of(op, "accessCustomInterfaceField.fieldIdentifier.name").or_else(|| text_of(op, "accessDataStructField.fieldIdentifier.name")))
+                .collect();
+            if let Some(fields) = fields.filter(|f| !f.is_empty() && ops.iter().any(|op| op.get("accessCustomInterfaceField").is_some())) {
+                let mut whole = var.clone();
+                if let Some(o) = whole.as_object_mut() { o.remove("operations"); }
+                if let Some(base) = self.passed_variable(&whole, owner, VarType::Json).and_then(|i| i.variable) {
+                    let mut b = Binding::new(Source::CustomExpression, crate::variable_sources::DART);
+                    b.args.insert("base".into(), Input { ty: VarType::Json, value: String::new(), variable: Some(base) });
+                    b.args.insert("expression".into(), Input::literal(VarType::String, format!("(base as dynamic).{}", fields.join("."))));
+                    b.ty = Some(ty);
+                    return Some(Input { ty, value: String::new(), variable: Some(Box::new(b)) });
+                }
+            }
+        }
         let binding = match source.as_str() {
             "WIDGET_CLASS_PARAMETER" => match (owner, self.parameter_of(var, owner)) {
                 (Some(component), Some((param, _))) => { let mut b = Binding::new(Source::ComponentParameter, &param); b.page = Some(component); Some(b) }
@@ -1495,6 +1604,12 @@ impl Reader<'_> {
             };
         }
         let known = self.kinds.get(ty.as_str()).copied();
+        // A ListTile with Slidable on (« listTile.slidable »: its SlidableActionWidget children) is the rebuild's
+        // SlidableListTile, whose code is the Slidable with its ActionPane (SlidableActionWidgetCodeGen).
+        let known = match known {
+            Some(Kind::ListTile) if at(&file, "props.listTile.slidable").and_then(Value::as_bool) == Some(true) => Some(Kind::SlidableListTile),
+            other => other,
+        };
         let mut n = match known {
             Some(kind) => Node::new(kind),
             None => {
@@ -1530,6 +1645,7 @@ impl Reader<'_> {
             n.children = vec![header, slot("collapsed", crate::widgets::expandable::COLLAPSED), slot("expanded", crate::widgets::expandable::EXPANDED)];
             if let Some(key) = text_of(entry, "key") { self.widget_keys.insert(key, n.id); }
             n.animations = animations(&file);
+            animation_options(&file, &mut n.inspector.animation_options);
             return Some(n);
         }
         if !kids.is_empty() || matches!(n.kind, Kind::Column | Kind::Row | Kind::Stack | Kind::ListView | Kind::GridView | Kind::Wrap | Kind::Container) {
@@ -1580,6 +1696,7 @@ impl Reader<'_> {
             if n.children.len() > 2 { n.props.spec.insert("else_if".into(), shown[1..].join("\n")); }
         }
         self.read_query(&mut n, &file, &key, owner);
+        self.query_widgets(&mut n, &file);
         if n.inspector.backend.is_some() { self.queries += 1; }
         // A list query (Firestore, Supabase…) on a list generates its children without a « generatorVariable »: the
         // builder shows its template and faded copies (Meal Planner's meals grid), its items named as FlutterFlow does
@@ -1684,9 +1801,23 @@ impl Reader<'_> {
                             if let Some(b) = input.variable.as_deref_mut() { each_binding(b, &mut |b| uses |= ours(b)); }
                             if uses { input.variable = None; }
                         }
+                        // And a custom widget's parameters (left empty: nothing names the item).
+                        for value in c.props.custom_args_mut().values_mut() {
+                            let Some(mut b) = crate::bindings::bound(value) else { continue };
+                            let mut uses = false;
+                            each_binding(&mut b, &mut |b| uses |= ours(b));
+                            if uses { value.clear(); }
+                        }
                         return;
                     }
                     for b in c.props.bindings.values_mut() { each_binding(b, &mut |b| bind(b)); }
+                    // The values given to a custom widget's parameters (`bindings::bound_value` texts): Kumquat's
+                    // SlidingTile read `itemColumnDmsw4i6l`, not the list's item.
+                    for value in c.props.custom_args_mut().values_mut() {
+                        let Some(mut b) = crate::bindings::bound(value) else { continue };
+                        each_binding(&mut b, &mut |b| bind(b));
+                        *value = crate::bindings::bound_value(&b);
+                    }
                     // With the values a custom function is given (`passed_variable`).
                     for input in c.inspector.component_arguments.values_mut() {
                         if let Some(b) = input.variable.as_deref_mut() { each_binding(b, &mut |b| bind(b)); }
@@ -1704,6 +1835,7 @@ impl Reader<'_> {
         }
         if let Some(key) = text_of(entry, "key") { self.widget_keys.insert(key, n.id); }
         n.animations = animations(&file);
+        animation_options(&file, &mut n.inspector.animation_options);
         Some(n)
     }
 
@@ -2019,6 +2151,15 @@ impl Reader<'_> {
                 // "Enable Notifications").
                 if let Some(s) = num(&l, "listSpacing.startSpacingValue.inputValue") { p.list_view_mut().start_spacing = Some(s); }
                 if let Some(s) = num(&l, "listSpacing.endSpacingValue.inputValue") { p.list_view_mut().end_spacing = Some(s); }
+                // Reorderable (a ReorderableListView.builder, its On Reorder flow) and how an item is grabbed: Crypto
+                // Portfolio's currencies were a plain list, their On Reorder never exported.
+                if let Some(r) = flag(&l, "reorderable") { p.list_view_mut().reorderable = r; }
+                match text_of(&l, "dragMode").as_deref() {
+                    Some(m) if m.contains("ENTIRE") => p.list_view_mut().drag_handle = crate::model::DragHandle::EntireItem,
+                    Some(m) if m.contains("CUSTOM") => p.list_view_mut().drag_handle = crate::model::DragHandle::Custom,
+                    Some(_) => p.list_view_mut().drag_handle = crate::model::DragHandle::Default,
+                    None => {}
+                }
                 if text_of(&l, "axis").as_deref() == Some("FF_AXIS_HORIZONTAL") {
                     n.inspector.widget_fields.insert("scrollDirection".into(), Input::literal(VarType::String, "horizontal"));
                 }
@@ -2167,7 +2308,7 @@ impl Reader<'_> {
                 if let Some(Value::Array(options)) = at(&c, "options") { *p.options_mut() = options.iter().filter_map(|o| text_of(o, "textValue.inputValue").or_else(|| text_of(o, "label.textValue.inputValue"))).collect(); }
                 if let Some(s) = num(&c, "chipSpacingValue.inputValue") { *p.spacing_mut() = s; }
             }
-            Kind::ListTile => {
+            Kind::ListTile | Kind::SlidableListTile => {
                 let l = v.get("listTile").cloned().unwrap_or(Value::Null);
                 if let Some(s) = self.text(p, "text", l.get("title"), owner) { *p.text_mut() = s; }
                 if let Some(s) = self.text(p, "label", l.get("subtitle"), owner) { *p.label_mut() = s; }
@@ -2206,7 +2347,18 @@ impl Reader<'_> {
                 if let Some(c) = colour(&pv, "indicatorOptions.inactiveColorValue") { pv_props.inactive_color = c; }
                 if let Some(i) = num(&pv, "initialPageIndexValue.inputValue") { pv_props.initial_index = i as u32; }
             }
-            Kind::WebView => { if let Some(url) = text_of(v, "webView.urlValue.inputValue").or_else(|| text_of(v, "webView.url")) { *p.label_mut() = url; } }
+            Kind::WebView => {
+                // Its settings are rows of the panel (`widgets::web_view::ROWS`), which the canvas and the code read.
+                let w = v.get("webView").cloned().unwrap_or(Value::Null);
+                if let Some(url) = text_of(&w, "urlValue.inputValue").or_else(|| text_of(&w, "url")) { p.spec.insert("url".into(), url.clone()); *p.label_mut() = url; }
+                else if let Some(value) = w.get("urlValue").filter(|x| x.get("variable").is_some()) {
+                    p.spec.insert(crate::ff_import_actions::raw_bind_key("url", VarType::String), value.to_string());
+                }
+                if let Some(html) = text_of(&w, "htmlValue.inputValue").or_else(|| text_of(&w, "htmlContentValue.inputValue")) { p.spec.insert("html".into(), html); }
+                for (key, path) in [("html_on", "loadFromHtml"), ("bypass", "bypassUrl"), ("vertical", "forceVerticalScrolling"), ("horizontal", "forceHorizontalScrolling")] {
+                    if let Some(b) = flag(&w, path).or_else(|| flag(&w, &format!("{path}Value.inputValue"))) { p.spec.insert(key.into(), b.to_string()); }
+                }
+            }
             Kind::LottieAnimation => {
                 let l = v.get("lottieAnimation").cloned().unwrap_or(Value::Null);
                 if let Some(path) = text_of(&l, "pathValue.inputValue").or_else(|| text_of(&l, "networkPathValue.inputValue")) { let path = self.asset(&path); p.spec.insert("path".into(), path); }
@@ -2313,7 +2465,7 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
     let name = text_of(&details, "name").unwrap_or_else(|| "Imported app".into());
     let mut project = project_from_template("Blank", &name);
     let mut reader = Reader { files: &files, components: HashMap::new(), parameters: HashMap::new(), parameter_keys: HashMap::new(), kinds: kinds(), style_colours: HashMap::new(),
-        assets: asset_index(archive), fetched: HashMap::new(), page_ids: HashMap::new(), state_keys: HashMap::new(), app_state_names: Default::default(), class_state_names: Default::default(), state_types: HashMap::new(), widget_keys: HashMap::new(), report: Report { app_name: name.clone(), ..Default::default() },
+        assets: asset_index(archive), fetched: HashMap::new(), page_ids: HashMap::new(), state_keys: HashMap::new(), app_state_names: Default::default(), class_state_names: Default::default(), class_state_keys: HashMap::new(), state_types: HashMap::new(), widget_keys: HashMap::new(), report: Report { app_name: name.clone(), ..Default::default() },
         data_keys: crate::ff_import_data::keys(&files), queries: 0, cached, used: Default::default() };
     // The project's uploaded files (pictures, animations, fonts): fetched, then known by name too
     // (fonts and icon fonts are looked up by file name), and listed in its Media.
@@ -2428,11 +2580,13 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
     // The pages' and components' state variables by key (references name them by key: `Reader::local_name`).
     for (path, text) in files.iter().filter(|(k, _)| (k.starts_with("page/id-") || k.starts_with("component/id-")) && k.ends_with(".yaml") && k.matches('/').count() == 1) {
         let Ok(meta) = crate::yaml_edit::to_json(text) else { continue };
-        let _ = path;
+        // The class's key (« page/id-Scaffold_mo14tzgt.yaml »).
+        let class = path.split_once("/id-").map(|(_, rest)| rest.trim_end_matches(".yaml").to_string()).unwrap_or_default();
         for f in at(&meta, "classModel.stateFields").and_then(Value::as_array).cloned().unwrap_or_default() {
             if let (Some(key), Some(name)) = (text_of(&f, "parameter.identifier.key"), text_of(&f, "parameter.identifier.name")) {
                 let (ty, _, list) = declared_type(at(&f, "parameter.dataType").unwrap_or(&Value::Null));
                 if !list { reader.state_types.entry(name.clone()).or_insert(ty); }
+                reader.class_state_keys.insert((class.clone(), key.clone()), name.clone());
                 reader.class_state_names.insert(name.clone());
                 reader.state_keys.entry(key).or_insert(name);
             }
@@ -2634,6 +2788,7 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
             let scaffold_file = yaml(&files, &format!("{dir}/id-{key}.yaml")).unwrap_or(Value::Null);
             if scaffold_file.get("databaseRequest").is_some() {
                 reader.read_query(&mut page.root, &scaffold_file, key, None);
+                reader.query_widgets(&mut page.root, &scaffold_file);
                 if page.root.inspector.backend.is_some() { reader.queries += 1; }
             }
         }
@@ -2905,30 +3060,68 @@ fn animations(file: &Value) -> Vec<Animation> {
         let trigger = match text_of(g, "trigger").as_deref() { Some("ON_PAGE_LOAD") => AnimTrigger::OnPageLoad, _ => AnimTrigger::OnActionTrigger };
         let Some(Value::Array(effects)) = g.get("effects") else { continue };
         for e in effects {
-            let (effect, key) = match () {
-                _ if e.get("fade").is_some() => (Effect::Fade, "fade"),
-                _ if e.get("scale").is_some() => (Effect::Scale, "scale"),
-                _ if e.get("move").is_some() => (Effect::Slide, "move"),
-                _ if e.get("shake").is_some() => (Effect::Shake, "shake"),
-                _ if e.get("blur").is_some() => (Effect::Blur, "blur"),
-                _ if e.get("rotate").is_some() => (Effect::Rotate, "rotate"),
+            // Each effect and its values, FlutterFlow's names (`slide.beginDx`) as the panel's and the export's
+            // (`animation_fields`: beginX). Before, only Fade's values were read and Slide (« slide », 3 355 effects of
+            // the templates) wasn't at all: its On Action Trigger animations exported no code.
+            let (effect, key, fields): (Effect, &str, &[(&str, &str)]) = match () {
+                _ if e.get("fade").is_some() => (Effect::Fade, "fade", &[("begin", "begin"), ("end", "end")]),
+                _ if e.get("slide").is_some() => (Effect::Slide, "slide", &[("beginDx", "beginX"), ("beginDy", "beginY"), ("endDx", "endX"), ("endDy", "endY")]),
+                _ if e.get("move").is_some() => (Effect::Slide, "move", &[("beginDx", "beginX"), ("beginDy", "beginY"), ("endDx", "endX"), ("endDy", "endY")]),
+                _ if e.get("scale").is_some() => (Effect::Scale, "scale", &[("beginDx", "beginX"), ("beginDy", "beginY"), ("endDx", "endX"), ("endDy", "endY")]),
+                _ if e.get("shake").is_some() => (Effect::Shake, "shake", &[("hz", "hz"), ("offsetDx", "offsetX"), ("offsetDy", "offsetY"), ("rotationDegrees", "rotation")]),
+                _ if e.get("blur").is_some() => (Effect::Blur, "blur", &[("beginDx", "beginX"), ("beginDy", "beginY"), ("endDx", "endX"), ("endDy", "endY")]),
+                _ if e.get("rotate").is_some() => (Effect::Rotate, "rotate", &[("begin", "begin"), ("end", "end")]),
+                _ if e.get("saturate").is_some() => (Effect::Saturate, "saturate", &[("begin", "begin"), ("end", "end")]),
+                _ if e.get("tint").is_some() => (Effect::Tint, "tint", &[("begin", "begin"), ("end", "end")]),
+                _ if e.get("tilt").is_some() => (Effect::Tilt, "tilt", &[("beginHorizontal", "beginX"), ("beginVertical", "beginY"), ("endHorizontal", "endX"), ("endVertical", "endY")]),
+                _ if e.get("shimmer").is_some() => (Effect::Shimmer, "shimmer", &[("angleDegrees", "angle")]),
+                _ if e.get("flip").is_some() => (Effect::Flip, "flip", &[("begin", "begin"), ("end", "end")]),
                 _ => continue,
             };
             let mut a = crate::inspector::new_animation(effect, trigger);
             let ms = |path: &str| text_of(e, path).and_then(|v| v.parse::<f32>().ok());
-            if let Some(d) = ms("delay.inputValue.serializedValue") { a.delay_ms = d as u32; }
-            if let Some(d) = ms("duration.inputValue.serializedValue") { a.duration_ms = d as u32; }
-            if let Some(c) = text_of(e, "curve") { a.settings.curve = words(&c); }
-            // Fade's begin / end opacities (the only values VocoStar's animations set).
-            if effect == Effect::Fade {
-                for side in ["begin", "end"] {
-                    if let Some(v) = text_of(e, &format!("{key}.{side}.inputValue.serializedValue")) { a.settings.values.insert(side.into(), Input::literal(VarType::Double, v)); }
-                }
+            if let Some(d) = ms("delay.inputValue.serializedValue") { a.delay_ms = d.max(0.0) as u32; }
+            if let Some(d) = ms("duration.inputValue.serializedValue") { a.duration_ms = d.max(0.0) as u32; }
+            if let Some(c) = text_of(e, "curve").filter(|c| !c.is_empty() && c != "CURVE_UNDEFINED") { a.settings.curve = words(&c); }
+            let effect_values = e.get(key).cloned().unwrap_or(Value::Null);
+            for (from, to) in fields {
+                // A number as text (`{inputValue: {serializedValue: "20"}}`), or a plain one.
+                let v = text_of(&effect_values, &format!("{from}.inputValue.serializedValue")).or_else(|| num(&effect_values, &format!("{from}.inputValue")).map(|x| x.to_string()))
+                    .or_else(|| num(&effect_values, from).map(|x| x.to_string()));
+                if let Some(v) = v.filter(|v| v.trim().parse::<f64>().is_ok()) { a.settings.values.insert((*to).into(), Input::literal(VarType::Double, v.trim())); }
+            }
+            // Tint's and Shimmer's colour.
+            if matches!(effect, Effect::Tint | Effect::Shimmer) {
+                let input = match colour(&effect_values, "color") {
+                    Some(ColorRef::Custom(v)) => Some(Input::literal(VarType::Color, format!("#{:02X}{:02X}{:02X}{:02X}", v[3], v[0], v[1], v[2]))),
+                    Some(ColorRef::Theme(name)) => {
+                        let mut b = Binding::new(Source::DesignToken, format!("color:{name}"));
+                        b.ty = Some(VarType::Color);
+                        Some(Input { ty: VarType::Color, value: String::new(), variable: Some(Box::new(b)) })
+                    }
+                    _ => None,
+                };
+                if let Some(input) = input { a.settings.values.insert("color".into(), input); }
             }
             out.push(a);
         }
     }
     out
+}
+
+/// The options of a widget's animations (FlutterFlow's per trigger: On Page Load's loop, reverse, hide before
+/// animating and same interval; On Action Trigger's apply initial state), as the Animations panel keeps them.
+fn animation_options(file: &Value, options: &mut [crate::inspector::AnimationOptions; 2]) {
+    let Some(Value::Array(groups)) = file.get("animations") else { return };
+    for g in groups {
+        let i = usize::from(text_of(g, "trigger").as_deref() != Some("ON_PAGE_LOAD"));
+        let o = &mut options[i];
+        if let Some(b) = flag(g, "loop") { o.looping = b; }
+        if let Some(b) = flag(g, "reverse") { o.reverse = b; }
+        if let Some(b) = flag(g, "hideBeforeAnimating") { o.hide_before = b; }
+        if let Some(b) = flag(g, "useSameInterval") { o.apply_same = b; }
+        if let Some(b) = flag(g, "applyInitialState") { o.apply_initial = b; }
+    }
 }
 
 /// The project's own icon fonts ("custom:<family>:…" icons), kept in "theme.icon_fonts" for the canvas, the preview
@@ -3570,7 +3763,7 @@ mod tests {
         let v: Value = serde_json::from_str(r#"{"expanded": {"expandedType": "FLEXIBLE"}}"#).unwrap();
         let files = BTreeMap::new();
         let mut reader = Reader { files: &files, components: HashMap::new(), parameters: HashMap::new(), parameter_keys: HashMap::new(), kinds: kinds(), style_colours: HashMap::new(),
-            assets: HashMap::new(), fetched: HashMap::new(), page_ids: HashMap::new(), state_keys: HashMap::new(), app_state_names: Default::default(), class_state_names: Default::default(), state_types: HashMap::new(), widget_keys: HashMap::new(), report: Report::default(),
+            assets: HashMap::new(), fetched: HashMap::new(), page_ids: HashMap::new(), state_keys: HashMap::new(), app_state_names: Default::default(), class_state_names: Default::default(), class_state_keys: HashMap::new(), state_types: HashMap::new(), widget_keys: HashMap::new(), report: Report::default(),
             data_keys: Default::default(), queries: 0, cached: HashMap::new(), used: Default::default() };
         reader.common(&mut p, &v);
         assert_eq!((p.flex, p.flexible), (1, true));

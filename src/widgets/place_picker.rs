@@ -28,7 +28,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: ROWS,
     title: Some("Button Default Style"),
     packages: &["http"],
-    stored: &[],
+    stored: &["spec.radii"],
     description: "A place picker's button («place_picker», its button with «button_options»): its size, colours, elevation, border and radius, its text and text style, and its icon (a Material icon \
         name, its size, colour and padding). A tap searches Google's places with the project's Google Maps API keys; the place chosen is the widget's value \
         (a GooglePlace) and its name the button's text.",
@@ -193,6 +193,15 @@ fn number_cell(ui: &mut egui::Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx
 
 /// A size row of a widget's spec (Width "w", Height "h"…) as Dart: its variable (⚙) as a double, the row's default once
 /// emptied, else `widget_specs::dim` (a number, a share of the screen, double.infinity).
+/// The button's own corners (`spec.radii`, top left, top right, bottom left, bottom right, from an imported
+/// FF_BORDER_RADIUS_ONLY), while Border Radius is still their largest (a radius typed in the panel since replaces them)
+/// and has no variable.
+fn radii(p: &WidgetProps, k: Kind) -> Option<Vec<f32>> {
+    let c: Vec<f32> = p.spec.get("radii")?.split(',').map(|x| x.trim().parse().unwrap_or(0.0)).collect();
+    let largest = c.iter().copied().fold(0.0, f32::max);
+    (c.len() == 4 && !p.bindings.contains_key("radius") && (crate::widget_specs::num(p, k, "radius") - largest).abs() < 1e-3).then_some(c)
+}
+
 pub(crate) fn spec_dim(g: &Gen, p: &WidgetProps, k: Kind, key: &str) -> String {
     use crate::widget_specs as ws;
     if let Some(v) = crate::bindings::dart_value(g.project, p, key) { return format!("({v}).toDouble()"); }
@@ -238,7 +247,14 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("textStyle", text_style)
         .arg("elevation", format!("{:.1}", g.number(p, "elevation", ws::num(p, k, "elevation"))))
         .arg("borderSide", format!("BorderSide(color: {border}, width: {:.1})", g.number(p, "border_w", ws::num(p, k, "border_w"))))
-        .arg("borderRadius", format!("BorderRadius.circular({:.1})", g.number(p, "radius", ws::num(p, k, "radius"))))
+        .arg("borderRadius", match radii(p, k) {
+            // Corners of their own (FlutterFlow's FF_BORDER_RADIUS_ONLY): top left, top right, bottom left, bottom right.
+            Some(c) => {
+                let at = |i: usize| c.get(i).copied().unwrap_or(0.0);
+                format!("BorderRadius.only(topLeft: Radius.circular({:.1}), topRight: Radius.circular({:.1}), bottomLeft: Radius.circular({:.1}), bottomRight: Radius.circular({:.1}))", at(0), at(1), at(2), at(3))
+            }
+            None => format!("BorderRadius.circular({:.1})", g.number(p, "radius", ws::num(p, k, "radius"))),
+        })
         .arg("iconPadding", edge(&ws::pad(p, k, "btn_pad")));
     if let Some(v) = max_lines { options = options.arg("maxLines", v); }
     // Text Align and Text Overflow Replacement of the text block (FullButtonOptions' textAlign, textOverflow).

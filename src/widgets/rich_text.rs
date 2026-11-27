@@ -319,7 +319,7 @@ fn span_style(g: &Gen, sp: &WidgetProps) -> String {
         extra.push("fontWeight: FontWeight.w400".into());
     }
     if b.letter_spacing != 0.0 || sp.bindings.contains_key("letter_spacing") {
-        extra.push(format!("letterSpacing: {:.1}", g.number(sp, "letter_spacing", b.letter_spacing)));
+        extra.push(format!("letterSpacing: {}", g.number(sp, "letter_spacing", crate::codegen::dart_f32(b.letter_spacing))));
     }
     if sp.italic() {
         extra.push("fontStyle: FontStyle.italic".into());
@@ -394,7 +394,7 @@ fn rich_style(g: &Gen, p: &WidgetProps) -> String {
         extra.push(format!("fontFamily: '{}'", family.replace('\'', "")));
     }
     if b.letter_spacing != 0.0 || p.bindings.contains_key("letter_spacing") {
-        extra.push(format!("letterSpacing: {:.1}", g.number(p, "letter_spacing", b.letter_spacing)));
+        extra.push(format!("letterSpacing: {}", g.number(p, "letter_spacing", crate::codegen::dart_f32(b.letter_spacing))));
     }
     if b.line_height > 0.0 || p.bindings.contains_key("line_height") {
         extra.push(format!("lineHeight: {:.2}", g.number(p, "line_height", b.line_height)));

@@ -607,6 +607,46 @@ pub fn settings(files: &BTreeMap<String, String>, project: &mut Project, keys: &
     }
     if let Some(on) = flag(&file("push-notifications.yaml"), "autoPromptUsersForNotificationsPermission") { set(project, "push.permission_on_launch", on); }
     if let Some(on) = flag(&file("gemini.yaml"), "enableGemini") { set(project, "gemini.enabled", on); }
+    // The Supabase Edge Functions (`marketplace_import::files`' supabase-edge-functions.yaml): their code and
+    // parameters, which the Edge Function action invokes (`online_actions::edge_function`).
+    for e in file("supabase-edge-functions.yaml").get("edgeFunctions").and_then(Value::as_array).cloned().unwrap_or_default() {
+        let Some(name) = text_of(&e, "identifier.name").filter(|n| !n.trim().is_empty()) else { continue };
+        if project.custom_code.iter().any(|f| f.category == crate::online_actions::EDGE && f.name == name) { continue }
+        let parameters = e.get("parameters").and_then(Value::as_array).cloned().unwrap_or_default().iter().filter_map(|p| {
+            let scalar = text_of(p, "dataType.scalarType").or_else(|| text_of(p, "dataType.listType.scalarType")).unwrap_or_default();
+            let ty = match scalar.as_str() { "Integer" => "int", "Double" => "double", "Boolean" => "bool", "Color" => "Color", "DateTime" => "DateTime", "String" | "ImagePath" | "VideoPath" | "AudioPath" => "String", _ => "dynamic" };
+            Some(crate::custom::Parameter { name: text_of(p, "identifier.name")?, ty: ty.into(), is_list: at(p, "dataType.listType").is_some(), nullable: flag(p, "dataType.nonNullable") != Some(true) })
+        }).collect();
+        project.custom_code.push(crate::sources::SourceFile {
+            name, category: crate::online_actions::EDGE.into(), description: text_of(&e, "description").unwrap_or_default(),
+            source: text_of(&e, "code").unwrap_or_default(), parameters, return_type: "dynamic".into(), include_context: false, ..Default::default()
+        });
+    }
+    // The AI agents (`marketplace_import::files`' ai-agents.yaml): Send Message to an agent names one by its key.
+    for a in file("ai-agents.yaml").get("agents").and_then(Value::as_array).cloned().unwrap_or_default() {
+        let Some(name) = text_of(&a, "identifier.name").or_else(|| text_of(&a, "name")) else { continue };
+        if project.ai_agents.iter().any(|x| x.name == name) { continue }
+        let mut agent = crate::schema::AiAgent { name, ..Default::default() };
+        if let Some(d) = text_of(&a, "description") { agent.description = d; }
+        if let Some(p) = text_of(&a, "aiModel.provider") { agent.provider = p; }
+        if let Some(m) = text_of(&a, "aiModel.model") { agent.model = m; }
+        if let Some(t) = num(&a, "aiModel.parameters.temperature.inputValue") { agent.temperature = t; }
+        if let Some(t) = num(&a, "aiModel.parameters.topP.inputValue") { agent.top_p = t; }
+        if let Some(t) = num(&a, "aiModel.parameters.maxTokens.inputValue") { agent.max_tokens = t.max(0.0) as u32; }
+        for m in a.pointer("/aiModel/messages").and_then(Value::as_array).cloned().unwrap_or_default() {
+            let text = text_of(&m, "text").unwrap_or_default();
+            match text_of(&m, "role").as_deref() {
+                Some("SYSTEM") => agent.system_message = text,
+                Some(role) => agent.preloaded.push(crate::schema::KeyValue { key: role.to_lowercase(), value: text }),
+                None => {}
+            }
+        }
+        if let Some(r) = text_of(&a, "responseOptions.responseType") { agent.response_type = r; }
+        for t in a.pointer("/requestOptions/requestTypes").and_then(Value::as_array).cloned().unwrap_or_default() {
+            match t.as_str() { Some("IMAGE") => agent.image = true, Some("AUDIO") => agent.audio = true, Some("VIDEO") => agent.video = true, Some("PDF") => agent.pdf = true, _ => {} }
+        }
+        project.ai_agents.push(agent);
+    }
     let platforms = file("platforms.yaml");
     for (field, key) in [("enableWeb", "platform.web"), ("enableMacos", "platform.macos"), ("enableWindows", "platform.windows"), ("enableLinux", "platform.linux")] {
         if let Some(on) = flag(&platforms, field) { set(project, key, on); }

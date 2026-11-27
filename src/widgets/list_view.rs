@@ -443,9 +443,16 @@ fn separator_code(g: &Gen, n: &Node) -> Option<String> {
 
 /// The Empty List Widget as code, with the generated list it watches.
 fn empty_list_widget_code(g: &mut Gen, n: &Node) -> Option<(String, String)> {
+    if !n.props.list_view().show_empty { return None; }
+    let (list, _) = g.dynamic_items(n)?;
+    Some((list, empty_widget(g, n)?))
+}
+
+/// The Empty List Widget (`ListViewSettings::show_empty`) as an expression: its image or component (with the values
+/// given to its parameters), in a SizedBox of its size, centred with Center Component. A ListView's, a StaggeredView's.
+pub(super) fn empty_widget(g: &mut Gen, n: &Node) -> Option<String> {
     let lv = n.props.list_view();
     if !lv.show_empty { return None; }
-    let (list, _) = g.dynamic_items(n)?;
     let mut widget = if lv.empty_kind == "Image" {
         let source = lv.empty_image.trim();
         if source.is_empty() { return None; }
@@ -454,6 +461,8 @@ fn empty_list_widget_code(g: &mut Gen, n: &Node) -> Option<(String, String)> {
         g.project.component(lv.empty_component)?;
         let mut node = Node::new(Kind::ComponentRef);
         *node.props.component_mut() = lv.empty_component;
+        // The values its parameters are given (an imported Empty List Widget's), as an instance's.
+        node.inspector.component_arguments = lv.empty_args.clone();
         let start = g.out.len();
         g.node(&node, 0);
         g.out.split_off(start).trim().trim_end_matches(',').to_string()
@@ -463,7 +472,7 @@ fn empty_list_widget_code(g: &mut Gen, n: &Node) -> Option<(String, String)> {
         widget = format!("SizedBox(width: {}, height: {}, child: {widget})", dim(lv.empty_width), dim(lv.empty_height));
     }
     if lv.empty_center { widget = format!("Center(child: {widget})"); }
-    Some((list, widget))
+    Some(widget)
 }
 
 /// What the list is built as, inside its scroll listeners.
@@ -490,7 +499,8 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         Some((list, widget)) => {
             let body = g.block(ind + 1, |g, at| {
                 g.line(at, &format!("if (({list}).isEmpty) {{"));
-                g.line(at + 1, &format!("return {widget};"));
+                // In parentheses: a `const` the code rules drop later doesn't glue « return » to the widget.
+                g.line(at + 1, &format!("return ({widget});"));
                 g.line(at, "}");
                 g.line(at, "return");
                 let c = scroll_listener(g, n, at, &body).statement("");
@@ -927,7 +937,7 @@ mod tests {
         assert!(code.contains("].divide(SizedBox(width: null, height: 12.0, child: ItemDivider())),"), "{code}");
         assert!(code.contains("return ReorderableListView.builder(") && code.contains("child: Grip(),") && code.contains("buildDefaultDragHandles: false,"), "{code}");
         assert!(code.contains(&format!("_startAtEndApplied['{rid}'] = true;")) && code.contains(&format!("scrollController: _scrollControllers['{rid}'] ??= ScrollController(),")), "{code}");
-        assert!(code.contains("return Center(child: SizedBox(width: null, height: 80.0, child: Image.network('https://example.com/e.png')));"), "{code}");
+        assert!(code.contains("return (Center(child: SizedBox(width: null, height: 80.0, child: Image.network('https://example.com/e.png'))));"), "{code}");
         assert!(code.contains("padding: EdgeInsets.fromLTRB(0, 10.0, 0, 4.0),"), "{code}");
         // The agent reads back what it wrote; the stored fields the props hold aren't shown again.
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(sid).unwrap());
@@ -998,7 +1008,7 @@ mod tests {
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("SizedBox(width: null, height: (value).toDouble(), child: ItemDivider())"), "{code}");
         assert!(!code.contains("SizedBox(width: null, height: null, child:"), "{code}");
-        assert_eq!(code.matches("return NoItems();").count(), 2, "{code}");
+        assert_eq!(code.matches("return (NoItems());").count(), 2, "{code}");
         assert!(code.contains("primary: true,"), "{code}");
     }
 }

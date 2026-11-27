@@ -455,7 +455,7 @@ ScaffoldMessenger.of(context).showSnackBar(
             ),
             Builder(builder: (context) {
               if ((((items) as List? ?? const [])).isEmpty) {
-                return Center(child: SizedBox(width: 200.0, height: null, child: NoItems()));
+                return (Center(child: SizedBox(width: 200.0, height: null, child: NoItems())));
               }
               return
               ListView(
@@ -579,7 +579,7 @@ ScaffoldMessenger.of(context).showSnackBar(
             )),
             Builder(builder: (context) {
               if ((((items) as List? ?? const [])).isEmpty) {
-                return Center(child: SizedBox(width: null, height: 80.0, child: Image.network('https://example.com/empty.png')));
+                return (Center(child: SizedBox(width: null, height: 80.0, child: Image.network('https://example.com/empty.png'))));
               }
               return
               ListView(

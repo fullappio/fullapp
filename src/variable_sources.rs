@@ -1180,6 +1180,29 @@ fn random_value(b: &Binding, rt: &Runtime) -> Option<String> {
     })
 }
 
+/// Whether `code` changes its local `name` (`++name`, `name--`, `name = …`, `name += …`): the local is then declared
+/// without `final` (Cafeza's `++previousQuantity`, a code expression's argument, didn't compile).
+pub(crate) fn reassigned(code: &str, name: &str) -> bool {
+    if name.is_empty() { return false }
+    let b = code.as_bytes();
+    let ident = |c: u8| c.is_ascii_alphanumeric() || c == b'_' || c == b'$';
+    let mut from = 0;
+    while let Some(i) = code[from..].find(name).map(|i| i + from) {
+        let end = i + name.len();
+        from = end;
+        if (i > 0 && ident(b[i - 1])) || (end < b.len() && ident(b[end])) { continue }
+        let before = code[..i].trim_end();
+        let after = code[end..].trim_start();
+        // A field of something else (`x.name = …`) isn't the local.
+        if before.ends_with('.') { continue }
+        if before.ends_with("++") || before.ends_with("--") || after.starts_with("++") || after.starts_with("--") { return true }
+        const COMPOUND: [&str; 12] = ["+=", "-=", "*=", "/=", "~/=", "%=", "??=", "|=", "&=", "^=", "<<=", ">>="];
+        if COMPOUND.iter().any(|op| after.starts_with(op)) { return true }
+        if after.starts_with('=') && !after.starts_with("==") && !after.starts_with("=>") { return true }
+    }
+    false
+}
+
 fn literal(input: &Input, project: &Project) -> String {
     if let Some(b) = &input.variable { return dart(b, project); }
     if input.value == "null" { return "null".into(); }
@@ -1308,17 +1331,25 @@ pub fn dart(b: &Binding, project: &Project) -> String {
         }
         Source::InlineFunction | Source::CustomExpression if b.name == DART => {
             let source = b.args.get("expression").map(|v| v.value.as_str()).unwrap_or("null");
-            let declarations: std::string::String = b.args.iter().filter(|(key, _)| key.as_str() != "expression").map(|(key, value)| format!("final dynamic {key} = {}; ", literal(value, project))).collect();
-            format!("(() {{ {declarations}final dynamic computed = {source}; return computed; }})()")
+            let declarations: std::string::String = b.args.iter().filter(|(key, _)| key.as_str() != "expression").map(|(key, value)| format!("{}dynamic {key} = {}; ", if reassigned(source, key) { "" } else { "final " }, literal(value, project))).collect();
+            // An expression that awaits (a permission's status, `ff_import_actions`) in an async closure, awaited: the
+            // expression is read in an action's async callback (AI Receptionist's, Boat Rental's « await » in a closure
+            // that wasn't async).
+            if source.contains("await ") {
+                format!("(await (() async {{ {declarations}final dynamic computed = {source}; return computed; }})())")
+            } else {
+                format!("(() {{ {declarations}final dynamic computed = {source}; return computed; }})()")
+            }
         }
         Source::InlineFunction | Source::CustomExpression if b.name == CODE => {
             let source = b.args.get("expression").map(|v| v.value.as_str()).unwrap_or("null");
             // The expression's names in lowerCamelCase (`v_appBoard` → `vAppBoard`, the names the FlutterFlow import
             // gives): Dart's convention for a local variable (`non_constant_identifier_names`).
             let local = |key: &str| if key.contains('_') { crate::codegen::camel(key) } else { key.to_string() };
-            let declarations = b.args.iter().filter(|(key, _)| key.as_str() != "expression").map(|(key, value)| format!("final dynamic {} = {};", local(key), literal(value, project))).collect::<Vec<_>>().join(" ");
             let code = crate::code_expr::parse(source).map(|e| crate::code_expr::dart_dynamic(&e)).unwrap_or_else(|_| "null".into());
             let code = crate::codegen::standard::rename_identifiers(&code, |word| b.args.contains_key(word).then(|| local(word)).filter(|n| n != word));
+            let declarations = b.args.iter().filter(|(key, _)| key.as_str() != "expression")
+                .map(|(key, value)| format!("{}dynamic {} = {};", if reassigned(&code, &local(key)) { "" } else { "final " }, local(key), literal(value, project))).collect::<Vec<_>>().join(" ");
             format!("(() {{ {declarations} return ({code}); }})()")
         }
         Source::InlineFunction | Source::CustomExpression => {
@@ -1327,7 +1358,8 @@ pub fn dart(b: &Binding, project: &Project) -> String {
                 return format!("({} {operator} {})", arg("left"), arg("right"));
             }
             let expr = b.args.get("expression").map(|v| v.value.as_str()).unwrap_or("null");
-            let declarations = b.args.iter().filter(|(key, _)| key.as_str() != "expression").map(|(key, value)| format!("final {} {key} = {};", value.ty.dart(), literal(value, project))).collect::<Vec<_>>().join(" ");
+            let declarations = b.args.iter().filter(|(key, _)| key.as_str() != "expression")
+                .map(|(key, value)| format!("{}{} {key} = {};", if reassigned(expr, key) { "" } else { "final " }, value.ty.dart(), literal(value, project))).collect::<Vec<_>>().join(" ");
             format!("(() {{ {declarations} return ({expr}); }})()")
         }
         Source::Random => random_dart(b, project),

@@ -307,6 +307,12 @@ pub fn files_of(mut data: J, item: &Item, libraries: &dyn Fn(Option<&J>) -> Opti
         ("environment-settings.yaml", opt(&settings, "environmentSettings")), ("platforms.yaml", opt(&settings, "platformSettings")),
         ("permissions.yaml", opt(&settings, "permissionsSettings")), ("languages.yaml", opt(&settings, "internationalizationSettings")),
         ("push-notifications.yaml", opt(&settings, "pushNotificationSettings")), ("app-query-cache.yaml", state.clone()),
+        // Settings › Gemini (enableGemini): its action wrote no code without it (Gemini AI Template's chat).
+        ("gemini.yaml", opt(&settings, "geminiSettings")),
+        // The AI agents (backend.agents), which Send Message to an agent calls (Legacy Complete's story summary).
+        ("ai-agents.yaml", obj([("agents", backend.get("agents").cloned().unwrap_or(J::Arr(vec![])))])),
+        // The Supabase Edge Functions (backend.supabaseEdgeFunctionsConfig), which their call action invokes.
+        ("supabase-edge-functions.yaml", opt(&backend, "supabaseEdgeFunctionsConfig")),
     ] {
         files.insert(path.into(), value);
     }

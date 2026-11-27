@@ -537,32 +537,6 @@ fn standard_code(g: &Gen, n: &Node) -> Option<Call> {
     let labels: Vec<String> = if labelled { p.spec.get("option_label_list").map(|s| s.split('\n').map(|l| g.text(l)).collect()).unwrap_or_default() } else { vec![] };
     let label = |i: usize, value: &str| labels.get(i).cloned().unwrap_or_else(|| value.to_string());
     let options = crate::bindings::dart_value(g.project, p, "options");
-    if ws::on(p, k, "search") {
-        let entries = match &options {
-            Some(list) => format!("[for (final option in {list}) DropdownMenuEntry(value: option, label: option)]"),
-            None => format!("[{}]", written.iter().enumerate().map(|(i, v)| format!("DropdownMenuEntry(value: {v}, label: {})", label(i, v))).collect::<Vec<_>>().join(", ")),
-        };
-        let mut c = Call::new("DropdownMenu<String>");
-        if let Some(w) = &width { c = c.arg("width", w.clone()); }
-        return Some(c.arg_if(p.form().disabled, "enabled", || "false".into())
-            .arg("enableFilter", "true")
-            .arg("enableSearch", "true")
-            .arg("hintText", g.spec_text(p, k, "search_hint"))
-            .arg_if(initial.is_some(), "initialSelection", || initial.clone().unwrap_or_default())
-            .arg_if(max_height.is_some(), "menuHeight", || max_height.clone().unwrap_or_default())
-            .arg("textStyle", text_style)
-            .arg("dropdownMenuEntries", entries)
-            .arg_callback("onSelected", head, body));
-    }
-    let item = |value: &str, label: &str| Call::new("DropdownMenuItem").one_line().arg("value", value).arg("child", match overflow {
-        Some(o) => format!("Text({label}, overflow: {o})"),
-        None => format!("Text({label})"),
-    });
-    // One item a line, or the items of a list variable.
-    let items: Result<Vec<Call>, String> = match &options {
-        Some(list) => Err(format!("[for (final option in {list}) {}]", item("option", "option").flat())),
-        None => Ok(written.iter().enumerate().map(|(i, v)| item(v, &label(i, v))).collect()),
-    };
     let elevation = if bound("elevation") { format!("({}).round()", g.number(p, "elevation", 0.0)) } else { format!("{}", ws::num(p, k, "elevation").round() as i64) };
     let border_width = ws::num(p, k, "border_w");
     let (border_w, focus_w) = if bound("border_w") {
@@ -576,16 +550,72 @@ fn standard_code(g: &Gen, n: &Node) -> Option<Call> {
     let border = color(p.border_color());
     let focus = g.spec_color(p, k, "focus_border").unwrap_or_else(|| border.clone());
     let radius = format!("BorderRadius.circular({:.1})", g.number(p, "radius", p.radius()));
+    let enabled_border = format!("OutlineInputBorder(borderSide: BorderSide(color: {border}, width: {border_w}), borderRadius: {radius})");
+    let focused_border = format!("OutlineInputBorder(borderSide: BorderSide(color: {focus}, width: {focus_w}), borderRadius: {radius})");
+    let icon_name = ws::text(p, k, "icon");
+    let icon = (!icon_name.is_empty()).then(|| format!("Icon({}, color: {}, size: {:.1})", g.bound_icon(p, "icon", &icon_name), g.spec_color(p, k, "icon_color").unwrap_or_else(|| color(&ColorRef::theme("Secondary Text"))), g.number(p, "icon_size", ws::num(p, k, "icon_size"))));
+    if ws::on(p, k, "search") {
+        let entries = match &options {
+            Some(list) => format!("[for (final option in {list}) DropdownMenuEntry(value: option, label: option)]"),
+            None => format!("[{}]", written.iter().enumerate().map(|(i, v)| format!("DropdownMenuEntry(value: {v}, label: {})", label(i, v))).collect::<Vec<_>>().join(", ")),
+        };
+        let mut c = Call::new("DropdownMenu<String>");
+        if let Some(w) = &width { c = c.arg("width", w.clone()); }
+        // The box FlutterFlowDropDown draws (fill, margin, border, corners), the menu's elevation and the icon.
+        let theme = format!("InputDecorationTheme(filled: true, fillColor: {fill}, contentPadding: {}, enabledBorder: {enabled_border}, focusedBorder: {focused_border})", edge(&margin));
+        return Some(c.arg_if(p.form().disabled, "enabled", || "false".into())
+            .arg("enableFilter", "true")
+            .arg("enableSearch", "true")
+            .arg("hintText", g.spec_text(p, k, "search_hint"))
+            .arg_if(initial.is_some(), "initialSelection", || initial.clone().unwrap_or_default())
+            .arg_if(max_height.is_some(), "menuHeight", || max_height.clone().unwrap_or_default())
+            .arg("textStyle", text_style)
+            .arg("inputDecorationTheme", theme)
+            .arg("menuStyle", format!("MenuStyle(elevation: WidgetStatePropertyAll(({elevation}).toDouble()))"))
+            .arg_if(icon.is_some(), "trailingIcon", || icon.clone().unwrap_or_default())
+            .arg("dropdownMenuEntries", entries)
+            .arg_callback("onSelected", head, body));
+    }
+    let item = |value: &str, label: &str| Call::new("DropdownMenuItem").one_line().arg("value", value).arg("child", match overflow {
+        Some(o) => format!("Text({label}, overflow: {o})"),
+        None => format!("Text({label})"),
+    });
+    // One item a line, or the items of a list variable.
+    let items: Result<Vec<Call>, String> = match &options {
+        Some(list) => Err(format!("[for (final option in {list}) {}]", item("option", "option").flat())),
+        None => Ok(written.iter().enumerate().map(|(i, v)| item(v, &label(i, v))).collect()),
+    };
+    // Hides Underline off (a template's « false »): FlutterFlowDropDown's own box — DecoratedBox (corners, border,
+    // fill) › Padding (margin) › the DropdownButton, its underline shown.
+    if p.spec.get("hides_underline").is_some_and(|v| v == "false") && !writes_label(p) {
+        let mut button = Call::new("DropdownButton<String>")
+            .arg("value", format!("_values['{}'] as String? ?? {}", n.id, initial.clone().unwrap_or_else(|| "null".into())))
+            .arg("hint", format!("Text({}, style: {text_style})", g.bound_text(p, "hint", p.hint())))
+            .arg("style", text_style.clone())
+            .arg("elevation", elevation.clone())
+            .arg_if(max_height.is_some(), "menuMaxHeight", || max_height.clone().unwrap_or_default())
+            .arg_if(icon.is_some(), "icon", || icon.clone().unwrap_or_default())
+            .arg("isExpanded", "true")
+            .arg("dropdownColor", fill.clone())
+            .arg("focusColor", "Colors.transparent");
+        button = match items { Ok(items) => button.arg_list("items", items), Err(items) => button.arg("items", items) };
+        button = if p.form().disabled { button.arg("onChanged", "null") } else { button.arg_callback("onChanged", head, body) };
+        let boxed = Call::new("DecoratedBox").inline(format!("decoration: BoxDecoration(borderRadius: {radius}, border: Border.all(color: {border}, width: {border_w}), color: {fill})"))
+            .child_open(Call::new("Padding").inline(format!("padding: {}", edge(&margin))).child_open(button));
+        return Some(match width {
+            Some(w) => Call::new("SizedBox").inline(format!("width: {w}")).child_open(boxed),
+            None => boxed,
+        });
+    }
     let decoration = Call::new("InputDecoration")
         .arg("filled", "true")
         .arg("fillColor", fill)
         .arg("contentPadding", edge(&margin))
-        .arg("enabledBorder", format!("OutlineInputBorder(borderSide: BorderSide(color: {border}, width: {border_w}), borderRadius: {radius})"))
-        .arg("focusedBorder", format!("OutlineInputBorder(borderSide: BorderSide(color: {focus}, width: {focus_w}), borderRadius: {radius})"))
+        .arg("enabledBorder", enabled_border)
+        .arg("focusedBorder", focused_border)
         // DropDown Label Text (70-dropdown/14).
         .arg_if(writes_label(p), "labelText", || g.spec_text(p, k, "label_text"))
         .arg_if(writes_label(p), "labelStyle", || label_style_code(g, p));
-    let icon_name = ws::text(p, k, "icon");
     let mut field = Call::new("DropdownButtonFormField<String>")
         .arg_if(initial.is_some(), "initialValue", || initial.clone().unwrap_or_default())
         // The hint in the options' style (70-dropdown/01: « Select... » as dark as an option).
@@ -593,8 +623,7 @@ fn standard_code(g: &Gen, n: &Node) -> Option<Call> {
         .arg("style", text_style)
         .arg("elevation", elevation)
         .arg_if(max_height.is_some(), "menuMaxHeight", || max_height.clone().unwrap_or_default())
-        .arg_if(!icon_name.is_empty(), "icon", || format!("Icon({}, color: {}, size: {:.1})", g.bound_icon(p, "icon", &icon_name), g.spec_color(p, k, "icon_color").unwrap_or_else(|| color(&ColorRef::theme("Secondary Text"))), g.number(p, "icon_size", ws::num(p, k, "icon_size"))))
-        ;
+        .arg_if(icon.is_some(), "icon", || icon.clone().unwrap_or_default());
     field = match items { Ok(items) => field.arg_list("items", items), Err(items) => field.arg("items", items) };
     field = if p.form().disabled { field.arg("onChanged", "null") } else { field.arg_callback("onChanged", head, body) };
     let field = field.arg_call("decoration", decoration);

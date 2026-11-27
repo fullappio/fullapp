@@ -20,7 +20,63 @@ fn style(p: &mut WidgetProps, v: &Value) {
     if let Some(s) = text_of(v, "themeStyle") { *p.style_mut() = super::theme_style(&s); }
     if let Some(c) = colour(v, "colorValue") { *p.color_mut() = c; }
     if let Some(size) = num(v, "fontSizeValue.inputValue") { *p.font_size_mut() = size; }
-    if let Some(w) = text_of(v, "fontWeightValue.inputValue") { *p.bold_mut() = w.trim_start_matches('w').parse::<u32>().unwrap_or(400) >= 600; }
+    // The weight as written (w700 is w700, not the w600 of Bold), as `ff_import_props::text_look` keeps it.
+    if let Some(w) = text_of(v, "fontWeightValue.inputValue").and_then(|w| w.trim_start_matches('w').parse::<u16>().ok()) {
+        *p.bold_mut() = w == 600;
+        p.button_mut().font_weight = w;
+    }
+}
+
+/// A text style (`{themeStyle, colorValue, fontSizeValue, fontWeightValue, fontFamily, heightValue, letterSpacingValue}`)
+/// as a look of its own (a list tile's title or subtitle, `TextLook`).
+fn text_look(l: &mut TextLook, v: &Value) {
+    if let Some(s) = text_of(v, "themeStyle") { l.style = super::theme_style(&s); }
+    if let Some(c) = colour(v, "colorValue") { l.color = c; }
+    if let Some(size) = num(v, "fontSizeValue.inputValue").filter(|s| *s > 0.0) { l.size = size; }
+    if let Some(w) = text_of(v, "fontWeightValue.inputValue").and_then(|w| w.trim_start_matches('w').parse::<u16>().ok()) { l.weight = w; }
+    if let Some(f) = text_of(v, "fontFamily").filter(|f| !f.is_empty()) { l.family = f; }
+    if let Some(h) = num(v, "heightValue.inputValue").filter(|h| *h > 0.0) { l.line_height = h; }
+    if let Some(s) = num(v, "letterSpacingValue.inputValue") { l.letter_spacing = s; }
+}
+
+/// A radius (`{allValue, topLeftValue, …, type}`) as its four corners (top left, top right, bottom left, bottom
+/// right): « all » for FF_BORDER_RADIUS_ALL or when no corner is written, else each corner (0 when left out).
+fn corners_of(r: Option<&Value>) -> Option<[f32; 4]> {
+    let r = r.filter(|r| r.is_object())?;
+    let all = num(r, "allValue.inputValue").filter(|x| x.is_finite());
+    if text_of(r, "type").as_deref() == Some("FF_BORDER_RADIUS_ALL") { return all.map(|a| [a; 4]); }
+    let c = ["topLeft", "topRight", "bottomLeft", "bottomRight"].map(|k| num(r, &format!("{k}Value.inputValue")).filter(|x| x.is_finite()));
+    if c.iter().all(Option::is_none) { return all.map(|a| [a; 4]); }
+    Some(c.map(|x| x.unwrap_or(0.0)))
+}
+
+/// A size kept as two rows of the panel (`w_key`, `h_key`: a number, "inf" to fill, with "<key>_unit" "%" for a share
+/// of the screen), from FlutterFlow's `dimensions` at `path`; a size set from a variable is bound to its row once the
+/// project's variables are known (`ff_import_actions::import`).
+fn spec_dims(p: &mut WidgetProps, v: &Value, path: &str, w_key: &str, h_key: &str) {
+    let Some(d) = at(v, path) else { return };
+    for (axis, key) in [("width", w_key), ("height", h_key)] {
+        if let Some(px) = num(d, &format!("{axis}.pixelsValue.inputValue")) {
+            p.spec.insert(key.into(), if px.is_finite() { px.to_string() } else { "inf".into() });
+            p.spec.remove(&format!("{key}_unit"));
+        } else if let Some(pct) = num(d, &format!("{axis}.percentOfScreenSizeValue.inputValue")) {
+            p.spec.insert(key.into(), pct.to_string());
+            p.spec.insert(format!("{key}_unit"), "%".into());
+        } else if let Some(value) = at(d, &format!("{axis}.pixelsValue")).filter(|x| x.get("variable").is_some()) {
+            p.spec.insert(crate::ff_import_actions::raw_bind_key(key, VarType::Double), value.to_string());
+        }
+    }
+}
+
+/// A text style written on a widget (`{themeStyle, colorValue, fontSizeValue, fontWeightValue, fontFamily}`) as a style
+/// group of the panel's rows: `key` the theme style's name, `<key>.color`, `<key>.size`, `<key>.weight`, `<key>.family`
+/// (`form_kit::spec_style`).
+fn spec_style_of(p: &mut WidgetProps, key: &str, v: &Value) {
+    if let Some(s) = text_of(v, "themeStyle") { p.spec.insert(key.into(), super::theme_style(&s)); }
+    if let Some(c) = colour(v, "colorValue") { p.spec.insert(format!("{key}.color"), crate::widget_specs::encode_color(&c)); }
+    if let Some(size) = num(v, "fontSizeValue.inputValue").filter(|s| *s > 0.0) { p.spec.insert(format!("{key}.size"), size.to_string()); }
+    if let Some(w) = text_of(v, "fontWeightValue.inputValue").and_then(|w| w.trim_start_matches('w').parse::<u16>().ok()) { p.spec.insert(format!("{key}.weight"), w.to_string()); }
+    if let Some(f) = text_of(v, "fontFamily").filter(|f| !f.is_empty()) { p.spec.insert(format!("{key}.family"), f); }
 }
 
 impl Reader<'_> {
@@ -138,8 +194,9 @@ impl Reader<'_> {
             Kind::VerticalDivider => {
                 let d = group("verticalDivider");
                 if let Some(c) = colour(&d, "colorValue") { *p.color_mut() = c; }
-                if let Some(t) = num(&d, "thicknessValue.inputValue") { *p.border_width_mut() = t; p.form_mut().line_width = Some(t); }
-                if let Some(w) = num(&d, "widthValue.inputValue").filter(|w| w.is_finite()) { p.width_mode = SizeMode::Fixed; p.width = w; }
+                // Thickness is the line's (`thickness:`); Width the divider's own extent (`width:`, Line Width in the panel).
+                if let Some(t) = num(&d, "thicknessValue.inputValue") { *p.border_width_mut() = t; }
+                if let Some(w) = num(&d, "widthValue.inputValue").filter(|w| w.is_finite()) { p.form_mut().line_width = Some(w); }
                 if let Some(h) = num(&d, "heightValue.inputValue") {
                     if h.is_finite() { p.height_mode = SizeMode::Fixed; p.height = h; } else { p.height_mode = SizeMode::Fill; }
                 }
@@ -154,15 +211,26 @@ impl Reader<'_> {
                 if let Some(col) = colour(&c, "checkColorValue") { p.form_mut().check_color = col; }
                 if let Some(col) = colour(&c, "uncheckedColorValue").or_else(|| colour(&c, "checkboxBorderColorValue")) { p.form_mut().check_border_color = col; }
                 if let Some(on) = flag(&c, "circularCheckValue.inputValue").or_else(|| flag(&c, "circularCheck")) { p.form_mut().circular_check = on; }
-                if let Some(d) = text_of(&c, "density") { p.form_mut().density = words(d.trim_start_matches("FF_VISUAL_DENSITY_")); }
-                if let Some(r) = radius(&c, "borderRadius") { p.form_mut().check_radius = r; }
+                // Density as the panel names it (`widgets::checkbox::DENSITY_LIST`): Dense (COMPACT), Padded (PADDED, Flutter's
+                // VisualDensity.standard), Platform Default.
+                if let Some(d) = text_of(&c, "density") {
+                    p.form_mut().density = if d.contains("PADDED") || d.contains("STANDARD") { "Standard" } else if d.contains("PLATFORM") { "Platform" } else { "Dense" }.into();
+                }
                 if let Some(col) = colour(&c, "activeTrackColorValue") { p.form_mut().active_track_color = col; }
-                if kind != Kind::Checkbox {
+                if kind == Kind::Checkbox {
+                    if let Some(r) = radius(&c, "borderRadius") { p.form_mut().check_radius = r; }
+                } else {
                     if let Some(s) = self.text(p, "text", c.get("title"), owner) { *p.text_mut() = s; }
-                    if let Some(t) = c.get("title") { style(p, t); }
                     if let Some(s) = self.text(p, "label", c.get("subtitle"), owner) { *p.label_mut() = s; }
                     if let Some(col) = colour(&c, "tileColorValue") { *p.fill_mut() = col; }
-                    if let Some(pad) = c.get("contentPadding").and_then(padding_of) { p.form_mut().content_padding = pad; }
+                    // The tile's own settings (`ListTileExtras`, what the panel and the code read): the title's and the
+                    // subtitle's looks (not the widget's colour, which is the box's Active Color), Content Padding and
+                    // the tile's corners (`shape: RoundedRectangleBorder(…)`).
+                    let lt = p.list_tile_mut();
+                    if let Some(t) = c.get("title") { text_look(&mut lt.title, t); }
+                    if let Some(t) = c.get("subtitle") { text_look(&mut lt.subtitle, t); }
+                    if let Some(pad) = c.get("contentPadding").and_then(padding_of) { lt.content_padding = Some(pad); }
+                    if let Some(r) = corners_of(c.get("borderRadius")) { lt.radius = Some(r); }
                 }
             }
             Kind::Markdown => {
@@ -282,7 +350,8 @@ impl Reader<'_> {
             Kind::CountController => {
                 let c = group("countController");
                 if let Some(v) = num(&c, "initialCountValue.inputValue") { *p.value_mut() = v; }
-                if let Some(s) = num(&c, "stepSizeValue.inputValue") { p.form_mut().step = Some(s); }
+                // Step Size (`p.step`, what the panel and `stepSize:` read).
+                if let Some(s) = num(&c, "stepSizeValue.inputValue").filter(|s| s.is_finite()) { *p.step_mut() = s; }
                 if let Some(m) = num(&c, "minimumValue.inputValue") { p.form_mut().count_min = Some(m); }
                 if let Some(m) = num(&c, "maximumValue.inputValue") { p.form_mut().count_max = Some(m); }
                 if let Some(col) = colour(&c, "disabledColorValue") { p.form_mut().disabled_icon_color = col; }
@@ -305,20 +374,36 @@ impl Reader<'_> {
                 }
             }
             Kind::VideoPlayer | Kind::MediaDisplay => {
+                // Its settings are rows of the panel (`widgets::video_player::ROWS`, `MEDIA_ROWS`), which the canvas
+                // and the code read: the path, the source and the player's switches.
                 let vp = if kind == Kind::VideoPlayer { group("videoPlayer") } else { group("mediaDisplay") };
-                if let Some(path) = text_of(&vp, "pathValue.inputValue") { *p.label_mut() = self.asset(&path); }
+                if let Some(path) = text_of(&vp, "pathValue.inputValue") { p.spec.insert("path".into(), self.asset(&path)); }
                 // Its media set from a variable (a document's photo, an uploaded file): bound once the project's
                 // variables are known (`ff_import_actions::import`).
                 else if let Some(value) = vp.get("pathValue").filter(|v| v.get("variable").is_some()) {
                     p.spec.insert(crate::ff_import_actions::raw_bind_key("path", VarType::String), value.to_string());
                 }
-                if text_of(&vp, "type").is_some_and(|t| t.contains("ASSET")) { p.spec.insert("source".into(), "Asset".into()); }
-                dimensions(p, &vp, "dimensions");
-                for (key, path) in [("autoplay", "autoPlayValue.inputValue"), ("looping", "loopingValue.inputValue"), ("controls", "showControlsValue.inputValue"), ("fullscreen", "allowFullScreenValue.inputValue")] {
-                    if let Some(b) = flag(&vp, path) { p.spec.insert(key.into(), b.to_string()); }
+                if kind == Kind::VideoPlayer && text_of(&vp, "type").is_some_and(|t| t.contains("ASSET")) { p.spec.insert("source".into(), "Asset".into()); }
+                // A Media Display's video settings are its Video Player's (`videoPlayer`), its picture's its Image's.
+                let player = if kind == Kind::VideoPlayer { vp.clone() } else { vp.get("videoPlayer").cloned().unwrap_or(Value::Null) };
+                for (key, path) in [("autoplay", "autoPlayValue.inputValue"), ("loop", "loopingValue.inputValue"), ("controls", "showControlsValue.inputValue"),
+                    ("fullscreen", "allowFullScreenValue.inputValue"), ("speed", "allowPlaybackSpeedMenuValue.inputValue"), ("pause_nav", "pauseOnNavigateValue.inputValue")] {
+                    if let Some(b) = flag(&player, path) { p.spec.insert(key.into(), b.to_string()); }
                 }
-                if kind == Kind::MediaDisplay {
-                    if let Some(img) = vp.get("image") { if let Some(path) = text_of(img, "pathValue.inputValue") { *p.image_path_mut() = self.asset(&path); } }
+                if let Some(a) = num(&player, "aspectRatioValue.inputValue").filter(|a| a.is_finite() && *a > 0.0) { p.spec.insert("aspect".into(), a.to_string()); }
+                if kind == Kind::VideoPlayer {
+                    if let Some(b) = flag(&player, "lazyLoad").or_else(|| flag(&player, "lazyLoadValue.inputValue")) { p.spec.insert("preload".into(), (!b).to_string()); }
+                    dimensions(p, &vp, "dimensions");
+                } else {
+                    spec_dims(p, &player, "dimensions", "video_w", "video_h");
+                    let img = vp.get("image").cloned().unwrap_or(Value::Null);
+                    // The picture the builder shows while the media comes from a variable (its UI Builder sample).
+                    if let Some(path) = text_of(&img, "pathValue.inputValue") { *p.label_mut() = self.asset(&path); }
+                    dimensions(p, &img, "dimensions");
+                    if let Some(r) = radius(&img, "borderRadius") { p.spec.insert("radius".into(), r.to_string()); }
+                    if let Some(fit) = text_of(&img, "fit").and_then(|f| f.strip_prefix("FF_BOX_FIT_").map(words)) { p.spec.insert("fit".into(), fit); }
+                    if let Some(c) = flag(&img, "cached") { p.spec.insert("cached".into(), c.to_string()); }
+                    if let Some(d) = flag(&vp, "displayingImage") { p.spec.insert("view".into(), if d { "Image" } else { "Video Player" }.into()); }
                 }
             }
             Kind::Timer => {
@@ -346,11 +431,23 @@ impl Reader<'_> {
             Kind::Tooltip => {
                 let t = group("tooltip");
                 if let Some(s) = self.text(p, "text", t.get("message"), owner) { *p.text_mut() = s; }
-                if let Some(c) = colour(&t, "backgroundColorValue") { *p.fill_mut() = c; }
-                if let Some(r) = num(&t, "borderRadiusValue.inputValue") { *p.radius_mut() = r; }
-                if let Some(e) = num(&t, "elevationValue.inputValue") { *p.elevation_mut() = e; }
-                if let Some(m) = text_of(&t, "triggerMode") { p.form_mut().tooltip_trigger = words(&m); }
-                if let Some(d) = text_of(&t, "preferredDirection") { p.form_mut().prefer_above = d.contains("UP") || d.contains("ABOVE"); }
+                if let Some(m) = t.get("message") { style(p, m); }
+                // The bubble's settings are rows of the panel (`widgets::tooltip::ROWS`), which the code reads.
+                if let Some(c) = colour(&t, "backgroundColorValue") { p.spec.insert("background".into(), crate::widget_specs::encode_color(&c)); }
+                for (key, path) in [("radius", "borderRadiusValue"), ("elevation", "elevationValue"), ("offset", "offsetValue"), ("tail_w", "tailBaseWidthValue"),
+                    ("tail_l", "tailLengthValue"), ("wait", "waitDurationValue"), ("show", "showDurationValue")] {
+                    if let Some(x) = num(&t, &format!("{path}.inputValue")).filter(|x| x.is_finite()) { p.spec.insert(key.into(), x.to_string()); }
+                }
+                if let Some(pad) = t.get("innerPadding").and_then(padding_of) { p.spec.insert("padding".into(), pad.map(|v| v.to_string()).join(",")); }
+                // ON_TAP, ON_LONG_PRESS (TooltipTriggerMode), as the panel and the code name them.
+                if let Some(m) = text_of(&t, "triggerMode") {
+                    p.form_mut().tooltip_trigger = match m.as_str() { "ON_LONG_PRESS" | "LONG_PRESS" => "Long Press", "MANUAL" | "ON_MANUAL" => "Manual", _ => "Tap" }.into();
+                }
+                if let Some(d) = text_of(&t, "preferredDirection") {
+                    p.form_mut().prefer_above = d.contains("UP") || d.contains("ABOVE");
+                    let side = if d.contains("LEFT") { "Left" } else if d.contains("RIGHT") { "Right" } else if p.form().prefer_above { "Above" } else { "Below" };
+                    p.spec.insert("direction".into(), side.into());
+                }
             }
             Kind::RadioButton | Kind::CheckboxGroup => {
                 let r = if kind == Kind::RadioButton { group("radioButton") } else { group("checkboxGroup") };
@@ -363,36 +460,72 @@ impl Reader<'_> {
                 if let Some(Value::Array(texts)) = at(&r, "initiallySelected.texts") {
                     p.form_mut().initial_option = texts.iter().filter_map(|t| text_of(t, "textValue.inputValue")).collect::<Vec<_>>().join("\n");
                 }
-                if let Some(c) = colour(&r, "radioButtonColorValue").or_else(|| colour(&r, "activeColorValue")) { *p.color_mut() = c; }
-                if let Some(c) = colour(&r, "inactiveRadioButtonColorValue").or_else(|| colour(&r, "borderColorValue")) { p.form_mut().inactive_color = c; }
-                if let Some(c) = colour(&r, "checkColorValue") { p.form_mut().check_color = c; }
+                // The colours, Option Height and Axis are rows of the panel (`widgets::radio_button::ROWS`,
+                // `widgets::checkbox_group::ROWS`), which the canvas and the code read; the widget's colour is its text's.
+                let spec_colour = |p: &mut WidgetProps, key: &str, c: Option<ColorRef>| if let Some(c) = c { p.spec.insert(key.into(), crate::widget_specs::encode_color(&c)); };
+                if kind == Kind::RadioButton {
+                    spec_colour(p, "selected_color", colour(&r, "radioButtonColorValue").or_else(|| colour(&r, "activeColorValue")));
+                    spec_colour(p, "unselected_color", colour(&r, "inactiveRadioButtonColorValue"));
+                    if let Some(h) = num(&r, "optionHeightValue.inputValue").filter(|h| h.is_finite()) { p.spec.insert("height".into(), h.to_string()); }
+                    if let Some(d) = text_of(&r, "direction") { p.spec.insert("axis".into(), if d.contains("HORIZONTAL") { "Horizontal" } else { "Vertical" }.into()); }
+                } else {
+                    spec_colour(p, "checked", colour(&r, "activeColorValue"));
+                    spec_colour(p, "border", colour(&r, "borderColorValue").or_else(|| colour(&r, "checkboxBorderColorValue")));
+                    spec_colour(p, "check", colour(&r, "checkColorValue"));
+                    // Initially Selected, one option a line (`spec.initial`).
+                    let initial = p.form().initial_option.clone();
+                    if !initial.is_empty() { p.spec.insert("initial".into(), initial); }
+                }
                 if let Some(t) = r.get("textStyle") { style(p, t); }
-                if let Some(h) = num(&r, "optionHeightValue.inputValue") { p.spec.insert("option_height".into(), h.to_string()); }
-                if text_of(&r, "direction").is_some_and(|d| d.contains("HORIZONTAL")) { p.spec.insert("horizontal".into(), "true".into()); }
             }
             Kind::Barcode => {
+                // Every setting is a row of the panel (`widgets::barcode::ROWS`), which the canvas and the code read.
                 let b = group("barcode");
-                if let Some(s) = text_of(&b, "valueValue.inputValue") { *p.text_mut() = s; }
-                if let Some(c) = colour(&b, "foregroundColorValue") { *p.color_mut() = c; }
-                if let Some(c) = colour(&b, "backgroundColorValue") { *p.fill_mut() = c; }
-                if let Some(t) = text_of(&b, "type") { p.spec.insert("barcode".into(), t); }
+                if let Some(s) = text_of(&b, "valueValue.inputValue") { p.spec.insert("value".into(), s.clone()); *p.text_mut() = s; }
+                else if let Some(value) = b.get("valueValue").filter(|v| v.get("variable").is_some()) {
+                    p.spec.insert(crate::ff_import_actions::raw_bind_key("value", VarType::String), value.to_string());
+                }
+                if let Some(c) = colour(&b, "foregroundColorValue") { p.spec.insert("fg".into(), crate::widget_specs::encode_color(&c)); }
+                if let Some(c) = colour(&b, "backgroundColorValue") { p.spec.insert("bg".into(), crate::widget_specs::encode_color(&c)); }
+                // Barcode Dimensions and Type (typeCategory ONE_DIMENSION / TWO_DIMENSION, type CODE_128, QR_CODE…).
+                let label = match text_of(&b, "type").as_deref() {
+                    Some("QR_CODE") => "QR-Code", Some("PDF_417" | "PDF417") => "PDF417", Some("DATA_MATRIX") => "Data Matrix", Some("AZTEC") => "Aztec",
+                    Some("RM4SCC" | "RM_4_SCC") => "RM4SCC", Some("CODE_128") => "Code 128", Some("CODE_39") => "Code 39", Some("CODE_93") => "Code 93",
+                    Some("EAN_13") => "EAN-13", Some("EAN_8") => "EAN-8", Some("UPC_A") => "UPC-A", Some("ITF") => "ITF",
+                    _ => "",
+                };
+                let one_d = text_of(&b, "typeCategory").is_some_and(|c| c.contains("ONE"))
+                    || matches!(label, "Code 128" | "Code 39" | "Code 93" | "EAN-13" | "EAN-8" | "UPC-A" | "ITF");
+                if !label.is_empty() { p.spec.insert(if one_d { "type1" } else { "type" }.into(), label.into()); }
+                if one_d { p.spec.insert("dims".into(), "1D Barcode".into()); }
                 if let Some(s) = flag(&b, "showTextValue.inputValue") { p.spec.insert("show_text".into(), s.to_string()); }
                 dimensions(p, &b, "dimensions");
+                spec_dims(p, &b, "dimensions", "w", "h");
+                // An older template's size (widthValue / heightValue).
+                for (key, path) in [("w", "widthValue.inputValue"), ("h", "heightValue.inputValue")] {
+                    if !p.spec.contains_key(key) { if let Some(x) = num(&b, path) { p.spec.insert(key.into(), if x.is_finite() { x.to_string() } else { "inf".into() }); } }
+                }
             }
             Kind::Calendar => {
+                // Every setting is a row of the panel (`widgets::calendar::ROWS`), which the canvas and the code read.
                 let c = group("calendar");
-                if let Some(col) = colour(&c, "colorValue") { *p.color_mut() = col; }
-                if let Some(col) = colour(&c, "iconColorValue") { p.form_mut().check_color = col; }
-                if let Some(w) = flag(&c, "weekFormatValue.inputValue") { p.spec.insert("week_view".into(), w.to_string()); }
-                if let Some(m) = flag(&c, "weekStartsMondayValue.inputValue") { p.spec.insert("week_starts_monday".into(), m.to_string()); }
-                if let Some(h) = num(&c, "rowHeightValue.inputValue") { p.spec.insert("row_height".into(), h.to_string()); }
-                if let Some(t) = c.get("titleStyle") { style(p, t); }
+                if let Some(col) = colour(&c, "colorValue") { p.spec.insert("color".into(), crate::widget_specs::encode_color(&col)); }
+                if let Some(col) = colour(&c, "iconColorValue") { p.spec.insert("icon_color".into(), crate::widget_specs::encode_color(&col)); }
+                if let Some(w) = flag(&c, "weekFormatValue.inputValue") { p.spec.insert("week".into(), w.to_string()); }
+                if let Some(m) = flag(&c, "weekStartsMondayValue.inputValue") { p.spec.insert("monday".into(), m.to_string()); }
+                if let Some(h) = num(&c, "rowHeightValue.inputValue").filter(|h| h.is_finite()) { p.spec.insert("row_h".into(), h.to_string()); }
+                for (key, name) in [("title_style", "titleStyle"), ("dow_style", "dayOfWeekStyle"), ("date_style", "dateStyle"), ("selected_style", "selectedDateStyle"),
+                    ("inactive_style", "inactiveDateStyle")] {
+                    if let Some(s) = c.get(name).filter(|s| s.is_object()) { spec_style_of(p, key, s); }
+                }
             }
             Kind::Signature => {
                 let s = group("signature");
                 if let Some(c) = colour(&s, "penColorValue") { *p.color_mut() = c; }
                 if let Some(c) = colour(&s, "backgroundColorValue") { *p.fill_mut() = c; }
-                if let Some(w) = num(&s, "strokeWidthValue.inputValue") { *p.border_width_mut() = w; }
+                // Pen Stroke Width (SignatureController's penStrokeWidth) and Export Background Color.
+                if let Some(w) = num(&s, "strokeWidthValue.inputValue").filter(|w| w.is_finite()) { *p.pen_stroke_width_mut() = w; }
+                if let Some(c) = colour(&s, "exportBackgroundColorValue") { *p.export_background_mut() = c; }
                 dimensions(p, &s, "dimensions");
             }
             Kind::AspectRatio => {
@@ -405,14 +538,33 @@ impl Reader<'_> {
                 let b = at(v, "placePicker.buttonOptions").cloned().unwrap_or(Value::Null);
                 if let Some(s) = self.text(p, "text", b.get("text"), owner) { *p.text_mut() = s; }
                 if let Some(t) = b.get("text") { style(p, t); }
-                if let Some(c) = colour(&b, "fillColorValue") { *p.fill_mut() = c; }
-                if let Some(c) = colour(&b, "borderColorValue") { *p.border_color_mut() = c; }
-                if let Some(w) = num(&b, "borderWidthValue.inputValue") { *p.border_width_mut() = w; }
-                if let Some(r) = radius(&b, "borderRadius") { *p.radius_mut() = r; }
-                let (icon, size, _) = icon_of(&b, "iconValue");
-                if let Some(icon) = icon { *p.icon_mut() = icon; }
-                if let Some(size) = size { *p.icon_size_mut() = size; }
-                dimensions(p, &b, "dimensions");
+                // The button's settings are rows of the panel (`widgets::place_picker::ROWS`: w, h, fill, border,
+                // border_w, radius, icon, icon_size, icon_color, elevation), which the canvas and `buttonOptions` read.
+                let put = |p: &mut WidgetProps, key: &str, value: String| { p.spec.insert(key.into(), value); };
+                if let Some(c) = colour(&b, "fillColorValue") { put(p, "fill", crate::widget_specs::encode_color(&c)); }
+                if let Some(c) = colour(&b, "borderColorValue") { put(p, "border", crate::widget_specs::encode_color(&c)); }
+                if let Some(w) = num(&b, "borderWidthValue.inputValue").filter(|w| w.is_finite()) { put(p, "border_w", w.to_string()); }
+                if let Some(e) = num(&b, "elevationValue.inputValue").filter(|e| e.is_finite()) { put(p, "elevation", e.to_string()); }
+                match corners_of(b.get("borderRadius")) {
+                    Some(r) if r.iter().any(|x| *x != r[0]) => {
+                        put(p, "radius", r.iter().copied().fold(0.0, f32::max).to_string());
+                        put(p, "radii", format!("{},{},{},{}", r[0], r[1], r[2], r[3]));
+                    }
+                    Some(r) => put(p, "radius", r[0].to_string()),
+                    None => if let Some(r) = num(&b, "borderRadiusDeprecated") { put(p, "radius", r.to_string()); },
+                }
+                let (icon, size, c) = icon_of(&b, "iconValue");
+                if let Some(icon) = icon { put(p, "icon", icon); }
+                if let Some(size) = size.filter(|s| s.is_finite()) { put(p, "icon_size", size.to_string()); }
+                if let Some(c) = c { put(p, "icon_color", crate::widget_specs::encode_color(&c)); }
+                // Width and Height: pixels, Infinity to fill, or a share of the screen (`w_unit` / `h_unit`).
+                for (axis, key) in [("width", "w"), ("height", "h")] {
+                    if let Some(px) = num(&b, &format!("dimensions.{axis}.pixelsValue.inputValue")) { put(p, key, px.to_string()); }
+                    else if let Some(pct) = num(&b, &format!("dimensions.{axis}.percentOfScreenSizeValue.inputValue")) { put(p, key, pct.to_string()); put(p, &format!("{key}_unit"), "%".into()); }
+                }
+                // The picker is its button: no size of its own around it.
+                p.width_mode = SizeMode::Auto;
+                p.height_mode = SizeMode::Auto;
             }
             // The widgets whose settings are rows of the panel (`p.spec`, their `ROWS`).
             Kind::YoutubePlayer | Kind::FlippableCard | Kind::SwipeableStack | Kind::LanguageSelector | Kind::AudioPlayer | Kind::PdfViewer
@@ -451,8 +603,25 @@ impl Reader<'_> {
                     }
                     Kind::AudioPlayer => {
                         if let Some(t) = text_of(&g, "audio.title.textValue.inputValue") { rows.push(("title", t.clone())); *p.text_mut() = t; }
+                        else if let Some(t) = text_of(&g, "audio.titleValue.inputValue") { rows.push(("title", t.clone())); *p.text_mut() = t; }
                         if let Some(path) = text_of(&g, "audio.pathValue.inputValue") { rows.push(("path", self.asset(&path))); }
+                        // The path and the title set from a variable (a list item's audio): bound once the project's
+                        // variables are known (`ff_import_actions::import`).
+                        for (key, path) in [("path", "audio.pathValue"), ("title", "audio.titleValue")] {
+                            if let Some(value) = at(&g, path).filter(|v| v.get("variable").is_some() && v.get("inputValue").is_none()) {
+                                p.spec.insert(crate::ff_import_actions::raw_bind_key(key, VarType::String), value.to_string());
+                            }
+                        }
                         if text_of(&g, "audio.type").is_some_and(|t| t.contains("ASSET")) { rows.push(("source", "Asset".into())); }
+                        if let Some(b) = text_of(&g, "playInBackground") {
+                            let label = match b.as_str() { "ENABLED" => "Enabled", "DISABLED_PAUSE" => "Disabled, pause", _ => "Disabled, restore on foreground" };
+                            rows.push(("background", label.into()));
+                        }
+                        if let Some(d) = g.get("playbackDurationTextStyle").filter(|d| d.is_object()) {
+                            if let Some(s) = text_of(d, "themeStyle") { rows.push(("duration.style", super::theme_style(&s))); }
+                            if let Some(size) = num(d, "fontSizeValue.inputValue").filter(|s| *s > 0.0) { rows.push(("duration.size", size.to_string())); }
+                            if let Some(c) = colour(d, "colorValue") { rows.push(("duration.color", crate::widget_specs::encode_color(&c))); }
+                        }
                         colour_row(&mut rows, "fill", "fillColorValue"); colour_row(&mut rows, "button", "playbackButtonColorValue");
                         colour_row(&mut rows, "active", "activeTrackColorValue"); colour_row(&mut rows, "inactive", "inactiveTrackColorValue");
                         num_row(&mut rows, "elevation", "elevationValue.inputValue"); flag_row(&mut rows, "pause_nav", "pauseOnNavigateValue.inputValue");
@@ -473,8 +642,11 @@ impl Reader<'_> {
                     }
                     Kind::StickyHeader => flag_row(&mut rows, "overlap", "allowOverlapValue.inputValue"),
                     Kind::GoogleMap => {
-                        word_row(&mut rows, "map_type", "mapType", ""); word_row(&mut rows, "map_style", "mapStyle", "");
-                        word_row(&mut rows, "marker_color", "markerColor", ""); word_row(&mut rows, "marker_icon", "markerIcon", "");
+                        // Map Type and Marker Icon as the panel names them (NORMAL is Roadmap; an asset marker is Image).
+                        if let Some(t) = text_of(&g, "mapType") { rows.push(("map_type", if t == "NORMAL" { "Roadmap".to_string() } else { words(&t) })); }
+                        word_row(&mut rows, "map_style", "mapStyle", "");
+                        word_row(&mut rows, "marker_color", "markerColor", "");
+                        if let Some(t) = text_of(&g, "markerIcon") { rows.push(("marker_icon", if t == "DEFAULT" { "Default" } else { "Image" }.to_string())); }
                         for (key, path) in [("lat", "initialLocationValue.inputValue.lat"), ("lng", "initialLocationValue.inputValue.lng")] { num_row(&mut rows, key, path); }
                         if !rows.iter().any(|(k, _)| *k == "lat") {
                             num_row(&mut rows, "lat", "initialLocationValue.mostRecentInputValue.lat"); num_row(&mut rows, "lng", "initialLocationValue.mostRecentInputValue.lng");
@@ -593,11 +765,12 @@ impl Reader<'_> {
             Kind::SlidableActionWidget => {
                 let a = group("slidableActionWidget");
                 if let Some(s) = self.text(p, "text", a.get("text"), owner) { *p.text_mut() = s; }
-                if let Some(c) = colour(&a, "colorValue") { *p.fill_mut() = c; }
-                let (icon, size, c) = icon_of(&a, "iconValue");
+                // Color is the action's backgroundColor (`p.color`, what the panel and SlidableAction read); its icon is
+                // a glyph only (SlidableAction has no icon size nor colour).
+                if let Some(c) = colour(&a, "colorValue") { *p.color_mut() = c; }
+                let (icon, size, _) = icon_of(&a, "iconValue");
                 if let Some(icon) = icon { *p.icon_mut() = icon; }
                 if let Some(size) = size { *p.icon_size_mut() = size; }
-                if let Some(c) = c { *p.color_mut() = c; }
             }
             _ => {}
         }

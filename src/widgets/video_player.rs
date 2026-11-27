@@ -320,7 +320,14 @@ pub fn media_code(g: &Gen, n: &Node) -> Call {
         .arg("height", g.dimension(p, "height", p.height_mode, p.height).unwrap_or_else(|| "null".into()))
         .arg("fit", format!("BoxFit.{}", crate::codegen::fit_dart(&ws::text(p, k, "fit"))));
     let all = format!("{:.1}", g.number(p, "radius", ws::num(p, k, "radius")));
-    Call::new("ClipRRect").one_line().arg("borderRadius", super::ff_rows::radius_dart(g, p, k, "radius", &all)).arg_call("child", image)
+    let picture = Call::new("ClipRRect").one_line().arg("borderRadius", super::ff_rows::radius_dart(g, p, k, "radius", &all)).arg_call("child", image);
+    // A path from a variable (an upload, a document's media): the picture or the video player as the file is, at run
+    // time, as FlutterFlowMediaDisplay chooses (its video settings were left out: Treads' post media).
+    match bound {
+        Some(src) => Call::new("Builder").one_line().inline(format!("builder: (context) => ['.mp4', '.mov', '.webm', '.m3u8'].any((e) => ({src}).toString().toLowerCase().split('?').first.endsWith(e)) ? {} : {}",
+            video_code(g, n).flat(), picture.flat())),
+        None => picture,
+    }
 }
 
 /// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FullVideoPlayer` = `SizedBox(width:,

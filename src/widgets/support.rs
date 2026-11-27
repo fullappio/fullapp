@@ -63,17 +63,24 @@ fn scroll_direction_imports(n: &Names, root: &Node) -> String {
 pub fn page_imports(n: &Names, root: &Node, declared: &BTreeSet<&'static str>) -> (String, String) {
     let i = tree_imports(n, root, declared);
     let before = [i.rich_text, i.tab_bar, i.focus, i.declared, i.shader, i.data_table, i.page_indicator, i.badge].concat();
-    fn masked(n: &Node) -> bool { n.inspector.widget_fields.get("mask").is_some_and(|i| !i.value.is_empty() && i.value != "custom") || n.children.iter().any(masked) }
     let mut after = scroll_direction_imports(n, root);
-    if masked(root) { after.push_str("import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';\n"); }
+    if masked(root) { after.push_str(MASK_IMPORT); }
     (before, after)
 }
 
-/// The imports a component's widgets need, before and after `package:flutter/material.dart` (in the component's order).
+const MASK_IMPORT: &str = "import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';\n";
+
+/// Whether a TextField under `n` has an input mask (`MaskTextInputFormatter`).
+fn masked(n: &Node) -> bool { n.inspector.widget_fields.get("mask").is_some_and(|i| !i.value.is_empty() && i.value != "custom") || n.children.iter().any(masked) }
+
+/// The imports a component's widgets need, before and after `package:flutter/material.dart` (in the component's order):
+/// a TextField's input mask too (Aumadi Shadcn UI's OTP components didn't compile).
 pub fn component_imports(n: &Names, root: &Node, declared: &BTreeSet<&'static str>) -> (String, String) {
     let i = tree_imports(n, root, declared);
     let before = [i.rich_text, i.page_indicator, i.badge, i.focus, i.declared, i.shader, i.data_table, i.tab_bar].concat();
-    (before, scroll_direction_imports(n, root))
+    let mut after = scroll_direction_imports(n, root);
+    if masked(root) { after.push_str(MASK_IMPORT); }
+    (before, after)
 }
 
 /// The components the tree under `root` places: its instances' and its lists' Empty List widgets.
@@ -81,7 +88,11 @@ pub fn referenced_components(root: &Node) -> HashSet<u64> {
     let mut referenced = HashSet::new();
     root.walk(&mut |node| {
         if node.kind == Kind::ComponentRef { referenced.insert(node.props.component()); }
-        if node.kind == Kind::ListView && node.props.list_view().show_empty { referenced.insert(node.props.list_view().empty_component); }
+        if matches!(node.kind, Kind::ListView | Kind::StaggeredView) && node.props.list_view().show_empty { referenced.insert(node.props.list_view().empty_component); }
+        // A backend query's loading and empty components (Treads' post comments: `EmptyList2()` wasn't imported).
+        if let Some(q) = &node.inspector.backend {
+            for w in [&q.loading, &q.empty] { if w.kind == "Component" && w.component != 0 { referenced.insert(w.component); } }
+        }
         // The component a custom widget's Widget Builder builds (`{{builder:{"component": …}}}`, crate::custom::value_dart).
         if node.kind == Kind::CustomWidget {
             for v in node.props.custom_args().values() {

@@ -576,7 +576,12 @@ pub fn value_dart(value: &str, p: &Parameter, project: &Project) -> String {
 fn value_dart_raw(value: &str, p: &Parameter, project: &Project) -> String {
     let n = &crate::codegen::Names::STANDARD;
     // A value set from a variable source (crate::bindings::bound_value).
-    if let Some(b) = crate::bindings::bound(value) {
+    if let Some(mut b) = crate::bindings::bound(value) {
+        // A list item's field given to a typed parameter (an int, a double, a switch): read as that type, not as text
+        // (Kumquat's SlidingTile took `unreadCount` as a String).
+        if b.source == crate::bindings::Source::DynamicItem && b.ty == Some(crate::model::VarType::String) && !p.is_list {
+            b.ty = match p.ty.trim() { "int" => Some(crate::model::VarType::Integer), "double" => Some(crate::model::VarType::Double), "bool" => Some(crate::model::VarType::Boolean), _ => b.ty };
+        }
         return crate::variable_sources::dart(&b, project);
     }
     if let Some(binding) = decode(value) {

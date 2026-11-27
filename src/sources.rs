@@ -855,6 +855,13 @@ fn custom_imports(project: &Project, file: &SourceFile, text: &str) -> String {
     if any(&["Timer", "Completer", "StreamSubscription", "StreamController"]) { wanted.push("import 'dart:async';".into()); }
     if function { wanted.push("import 'package:flutter/material.dart';".into()); }
     if any(&["DateFormat", "NumberFormat"]) { wanted.push("import 'package:intl/intl.dart';".into()); }
+    // package:collection's extensions and equalities, which FlutterFlow's automatic imports give its custom code
+    // (Kumquat's PopupMenu: `values.mapIndexed`).
+    let extension = |m: &str| text.contains(&format!(".{m}("));
+    if ["mapIndexed", "forEachIndexed", "whereIndexed", "expandIndexed", "firstWhereOrNull", "lastWhereOrNull", "singleWhereOrNull", "sortedBy", "sortedByCompare", "groupListsBy", "groupFoldBy", "whereNotIndexed", "slices", "splitBefore", "splitAfter"].iter().any(|m| extension(m))
+        || any(&["ListEquality", "DeepCollectionEquality", "MapEquality", "SetEquality", "IterableEquality", "PriorityQueue", "HeapPriorityQueue", "groupBy", "mergeSort", "lowerBound", "binarySearch"]) {
+        wanted.push("import 'package:collection/collection.dart';".into());
+    }
     // What FlutterFlow's util file gives through Flutter's services and material.dart doesn't (a phone field's
     // TextInputFormatter, the clipboard).
     if any(&["TextInputFormatter", "FilteringTextInputFormatter", "LengthLimitingTextInputFormatter", "Clipboard", "ClipboardData", "HapticFeedback",

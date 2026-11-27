@@ -817,6 +817,9 @@ pub struct ListViewSettings {
     pub show_empty: bool,
     pub empty_kind: String,
     pub empty_component: u64,
+    /// The values given to the Empty List Widget component's parameters (by name), as an instance's.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub empty_args: BTreeMap<String, crate::bindings::Input>,
     pub empty_image: String,
     pub empty_view_in_builder: bool,
     pub empty_width: Option<f32>,

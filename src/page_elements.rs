@@ -548,7 +548,7 @@ pub fn drawer_args(o: &DrawerOptions) -> Vec<String> {
     let mut args = vec![format!("elevation: {}", crate::shaders::dart_double(o.elevation as f64))];
     if o.width_infinite { args.push("width: double.infinity".into()); }
     else if let Some(w) = o.width {
-        args.push(if o.width_percent { format!("width: MediaQuery.sizeOf(context).width * {}", crate::shaders::dart_double((w / 100.0) as f64)) }
+        args.push(if o.width_percent { format!("width: MediaQuery.sizeOf(context).width * {}", crate::shaders::dart_double(w as f64 / 100.0)) }
             else { format!("width: {}", crate::shaders::dart_double(w as f64)) });
     }
     for line in o.additional.lines().map(str::trim).filter(|l| !l.is_empty()) { args.push(line.trim_end_matches(',').to_string()); }

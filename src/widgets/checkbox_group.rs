@@ -1,8 +1,8 @@
 //! CheckboxGroup in the widget registry (PLAN_MIGRATION.md, phase 4, family 3): FullCheckboxGroup with its options
 //! (crate::widgets::options), the options initially selected, Disable, the paddings, the checkbox's colours and
 //! radius, the checked label's text block (props of crate::widgets::text, editor right::text_block) and the unchecked
-//! label's style (spec rows, `ROWS`). The page keeps the options ticked; onChanged runs no action (the panel offers
-//! none on this widget).
+//! label's style (spec rows, `ROWS`). The page keeps the options ticked; onChanged runs the widget's On Selected / On
+//! Changed actions when it has some (an imported template's: the panel offers none on this widget).
 
 use super::panel::{Editor, PanelCtx, Row, Section};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
@@ -233,6 +233,13 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("uncheckedTextStyle", { let u = crate::form_kit::spec_style(p, k, "unchecked"); g.text_style_code(&u, if u.style().is_empty() { "Body Medium" } else { u.style() }) });
     for (key, arg) in [("checked", "activeColor"), ("border", "checkboxBorderColor"), ("check", "checkColor")] {
         if let Some(color) = g.spec_color(p, k, key) { c = c.arg(arg, color); }
+    }
+    // Its On Selected / On Changed actions after the options are kept (Pizzas' haptic feedback and click sound were
+    // left out), as FlutterFlow's `onChanged: (val) async { … }`.
+    use crate::model::Trigger;
+    if n.flows.iter().any(|f| matches!(f.trigger, Trigger::OnChanged | Trigger::OnSelected) && !f.actions.is_empty()) {
+        let (head, body) = super::value::on_changed(g, n, "vals");
+        return c.arg_callback("onChanged", head, body);
     }
     c.arg("onChanged", format!("(vals) => safeSetState(() {{ _values['{}'] = vals; }})", n.id))
 }

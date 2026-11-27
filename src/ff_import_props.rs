@@ -213,6 +213,12 @@ impl Reader<'_> {
                 }
                 if let Some(clip) = flag(&c, "clipContent") { p.container_mut().clip = clip; }
                 if text_of(&c, "boxDecoration.boxShape").as_deref() != Some("FF_BOX_SHAPE_CIRCLE") { corners(p, at(&c, "boxDecoration.borderRadius")); }
+                // Set Dark Mode of the background picture: the file shown while the app is dark.
+                if flag(&c, "boxDecoration.image.hasDarkModeAsset") == Some(true) && !p.container().background_image.is_empty() {
+                    if let Some(dark) = text_of(&c, "boxDecoration.image.darkModePath").map(|d| d.trim().to_string()).filter(|d| !d.is_empty()) {
+                        put(p, "bg_dark", self.asset(&dark));
+                    }
+                }
             }
             Kind::Image | Kind::CircleImage => {
                 let i = group("image");
@@ -237,7 +243,22 @@ impl Reader<'_> {
                 if let Some(c) = flag(&i, "cached") { p.form_mut().cached = c; }
                 if let Some(ms) = number(&i, "cacheFadeDuration").filter(|ms| *ms != 500.0) { put_number(p, "cache_fade", Some(ms)); }
                 if let Some(e) = on(&i, "showErrorImageValue") { p.form_mut().error_image = e; }
-                if flag(&i, "hasDarkModeAsset") == Some(true) { put(p, "dark_mode", "true"); }
+                // A network picture the import put in the marketplace's local cache (`Reader::asset`): the address
+                // FlutterFlow loads it from, which the export writes (Image.network, CachedNetworkImage).
+                let network = text_of(&i, "type").as_deref() == Some("FF_IMAGE_TYPE_NETWORK");
+                if network {
+                    if let Some(url) = text_of(&i, "pathValue.inputValue").map(|u| u.trim().to_string()).filter(|u| crate::media::is_remote(u) && u.as_str() != p.image_path().trim()) {
+                        put(p, "network_url", url);
+                    }
+                }
+                if flag(&i, "hasDarkModeAsset") == Some(true) {
+                    put(p, "dark_mode", "true");
+                    // Set Dark Mode's picture: a network address as it is (as the picture's own), else the file.
+                    if let Some(dark) = text_of(&i, "darkModePath").map(|d| d.trim().to_string()).filter(|d| !d.is_empty()) {
+                        let file = if network && crate::media::is_remote(&dark) { dark } else { self.asset(&dark) };
+                        put(p, "dark_path", file);
+                    }
+                }
             }
             Kind::Button => {
                 let b = group("button");

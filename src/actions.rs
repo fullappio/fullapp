@@ -1529,6 +1529,59 @@ pub fn passed_arguments(c: &ActionCall, params: &[Variable], project: &Project, 
 }
 
 /// Flutter lines for one catalogue action (the older ones go through codegen's own path).
+/// Call Method (`class_call_method`): `<instance>.<member>(<arguments>);`, the arguments (`arg:<name>`) in the order
+/// and the form (positional, `{named}`) the method declares in the project's code, its result kept as the output
+/// when it has one, awaited when the method returns a Future.
+fn class_method_call(c: &ActionCall, project: &Project, out: &str) -> Vec<String> {
+    let member = c.get("member").trim();
+    let instance = c.get("instance").trim();
+    if member.is_empty() || instance.is_empty() { return vec![format!("// Call Method: no {} chosen", if member.is_empty() { "method" } else { "instance" })]; }
+    let dynamic = crate::custom::Parameter { name: String::new(), ty: "dynamic".into(), is_list: false, nullable: true };
+    let receiver = crate::custom::value_dart(instance, &dynamic, project);
+    // The method's declaration in the project's code: `Future<void> updateCountry(CountryInfo newCountry, {bool x})`.
+    let declaration = project.custom_code.iter().filter(|f| !f.exclude).find_map(|f| {
+        let src = &f.source;
+        let mut from = 0;
+        while let Some(i) = src[from..].find(&format!("{member}(")).map(|i| i + from) {
+            from = i + member.len() + 1;
+            let before = src[..i].chars().next_back();
+            if before.is_some_and(|ch| ch.is_alphanumeric() || ch == '_' || ch == '.') { continue }
+            let line_start = src[..i].rfind('\n').map(|n| n + 1).unwrap_or(0);
+            let head = src[line_start..i].trim();
+            // A declaration has a return type before the name (`void`, `Future<…>`, a class), not an assignment or a call.
+            if head.is_empty() || head.ends_with('=') || head.ends_with("return") || head.ends_with('(') || head.ends_with(',') || head.contains("new ") { continue }
+            let rest = &src[from..];
+            let mut depth = 1;
+            let end = rest.char_indices().find(|(_, ch)| { match *ch { '(' => depth += 1, ')' => depth -= 1, _ => {} } depth == 0 }).map(|(j, _)| j)?;
+            return Some((head.to_string(), rest[..end].to_string()));
+        }
+        None
+    });
+    let mut positional: Vec<String> = vec![];
+    let mut named: Vec<String> = vec![];
+    if let Some((_, params)) = &declaration {
+        let mut in_named = false;
+        for part in params.split(',') {
+            let part = part.trim();
+            if part.starts_with('{') || part.starts_with('[') { in_named = part.starts_with('{'); }
+            let name = part.trim_matches(|ch: char| "{}[]".contains(ch)).split('=').next().unwrap_or_default().split_whitespace().last().unwrap_or_default().trim_start_matches("this.").to_string();
+            if name.is_empty() { continue }
+            if in_named { named.push(name) } else { positional.push(name) }
+            if part.ends_with('}') || part.ends_with(']') { in_named = false; }
+        }
+    }
+    let arg = |name: &str| c.params.get(&format!("arg:{name}")).map(|v| crate::custom::value_dart(v.trim(), &dynamic, project));
+    let mut args: Vec<String> = positional.iter().map(|n| arg(n).unwrap_or_else(|| "null".into())).collect();
+    args.extend(named.iter().filter_map(|n| arg(n).map(|v| format!("{n}: {v}"))));
+    // Arguments the declaration wasn't found for: by name, in the order they were given.
+    if declaration.is_none() {
+        args.extend(c.params.iter().filter_map(|(k, v)| k.strip_prefix("arg:").map(|n| (n, v))).map(|(n, v)| format!("{n}: {}", crate::custom::value_dart(v.trim(), &dynamic, project))));
+    }
+    let asynchronous = declaration.as_ref().is_some_and(|(head, _)| head.contains("Future"));
+    let call = format!("{}({receiver} as dynamic).{member}({})", if asynchronous { "await " } else { "" }, args.join(", "));
+    if c.output.trim().is_empty() { vec![format!("{call};")] } else { vec![format!("final {out} = {call};")] }
+}
+
 pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
     let project = g.project;
     let label = def(&c.kind).map(|d| d.label).unwrap_or("Action");
@@ -1883,6 +1936,10 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
             else { vec![format!("final {out} = await {callee}(context,{});", args.join(","))] }
         }
         "custom_code_call" => c.get("code").lines().map(String::from).collect(),
+        // Custom Class Actions › Call Method: the method of the instance (a page's or component's state, a variable),
+        // its arguments positional or named as the class declares them (SmartPickers' `phonePicker.updateCountry(selection)`
+        // wrote nothing).
+        "class_call_method" => class_method_call(c, project, &out),
         "return_value" => vec![format!("return {};", crate::custom::value_dart(c.get("value").trim(), &crate::custom::Parameter { name: "value".into(), ty: "dynamic".into(), is_list: false, nullable: true }, project))],
         "loop_counter" => {
             let name = ident(c.get("name"));

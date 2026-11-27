@@ -440,8 +440,10 @@ fn button_style(g: &Gen, n: &Node, text_color: &str) -> Call {
     let style = Call::new("ElevatedButton.styleFrom")
         .arg("backgroundColor", g.bound_color(p, "fill", p.fill()))
         .arg("foregroundColor", text_color)
-        .arg_if(b.disable_options && b.disabled_color != ColorRef::None, "disabledBackgroundColor", || color(&b.disabled_color))
-        .arg_if(b.disable_options && b.disabled_text_color != ColorRef::None, "disabledForegroundColor", || color(&b.disabled_text_color))
+        // FFButtonOptions' disabledColor / disabledTextColor: written whenever set, as FlutterFlow does (they show
+        // while onPressed is null).
+        .arg_if(b.disabled_color != ColorRef::None, "disabledBackgroundColor", || color(&b.disabled_color))
+        .arg_if(b.disabled_text_color != ColorRef::None, "disabledForegroundColor", || color(&b.disabled_text_color))
         .arg("elevation", elevation.clone())
         .arg("padding", edge(&p.padding))
         .arg("shape", shape);
@@ -472,10 +474,14 @@ fn text_style(g: &Gen, n: &Node) -> String {
         (false, true) => extra.push_str(", decoration: TextDecoration.lineThrough"),
         _ => {}
     }
-    if b.letter_spacing != 0.0 || p.bindings.contains_key("letter_spacing") { extra.push_str(&format!(", letterSpacing: {:.1}", g.number(p, "letter_spacing", b.letter_spacing))); }
+    if b.letter_spacing != 0.0 || p.bindings.contains_key("letter_spacing") { extra.push_str(&format!(", letterSpacing: {}", g.number(p, "letter_spacing", crate::codegen::dart_f32(b.letter_spacing)))); }
     if b.line_height > 0.0 || p.bindings.contains_key("line_height") { extra.push_str(&format!(", lineHeight: {:.2}", g.number(p, "line_height", b.line_height))); }
     if !b.text_shadows.is_empty() {
-        let shadows: Vec<String> = b.text_shadows.iter().map(|s| format!("Shadow(color: Color(0x40000000), offset: Offset({:.1}, {:.1}), blurRadius: {:.1})", s[0], s[1], s[2])).collect();
+        // Each shadow's own colour (Shadows › Color), else black at 25 %.
+        let shadows: Vec<String> = b.text_shadows.iter().enumerate().map(|(i, s)| {
+            let c = b.text_shadow_colors.get(i).filter(|c| **c != ColorRef::None).map(color).unwrap_or_else(|| "Color(0x40000000)".into());
+            format!("Shadow(color: {c}, offset: Offset({:.1}, {:.1}), blurRadius: {:.1})", s[0], s[1], s[2])
+        }).collect();
         extra.push_str(&format!(", shadows: [{}]", shadows.join(", ")));
     }
     format!("{}.override(color: {}{extra})", style(p.style()), g.bound_color(p, "color", p.color()))

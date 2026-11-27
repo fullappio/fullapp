@@ -696,6 +696,20 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let visible = format!("(_values['{}_visibility'] as bool? ?? false)", n.id);
     let eye = p.obscure() && p.password_toggle();
     let changed = g.callback_body(n, &[Trigger::OnChanged, Trigger::OnSelected, Trigger::OnToggledOn, Trigger::OnToggledOff], "v");
+    // Update Page On Text Change (setStateOnChanged) and its Update Delay (ms), as FlutterFlow writes them: off (an
+    // imported field's « false »), the text is kept without rebuilding the page; on with a delay, the page is rebuilt
+    // once the typing pauses (FlutterFlow's EasyDebounce). Unset, the page is rebuilt at once.
+    let fields = &n.inspector.widget_fields;
+    let keep = format!("safeSetState(() {{ _values['{}'] = v; }});", n.id);
+    let changed = match fields.get("updateOnChange").map(|i| i.value.trim() == "true") {
+        Some(false) if fields.get("updateOnChange").is_some_and(|i| i.variable.is_none()) => changed.replacen(&keep, &format!("_values['{}'] = v;", n.id), 1),
+        Some(true) => match field_value(fields, "updateDelay").trim().parse::<f32>().ok().filter(|ms| ms.is_finite() && *ms > 0.0) {
+            // (A count of the changes, the last one rebuilding the page: no Timer, which dart:async would have to give.)
+            Some(ms) => changed.replacen(&keep, &format!("_values['{id}'] = v;\nfinal debounceTick = (_values['{id}#debounce'] as int? ?? 0) + 1;\n_values['{id}#debounce'] = debounceTick;\nFuture.delayed(const Duration(milliseconds: {}), () {{ if (_values['{id}#debounce'] == debounceTick) safeSetState(() {{}}); }});", ms.round() as i64, id = n.id), 1),
+            None => changed,
+        },
+        _ => changed,
+    };
     let base = if p.style().is_empty() { "Body Medium".to_string() } else { p.style().clone() };
     let align = match p.text_align() {
         TextAlignment::Center => Some("TextAlign.center"),

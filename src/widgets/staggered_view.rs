@@ -96,6 +96,14 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         if !g.dynamic_list(n, at + 1, "", None) { g.list(&n.children, at + 1); }
         g.out.truncate(g.out.trim_end().len() - 1);
         g.out.push_str(";\n");
+        // Its Empty List Widget while the generated children are none (FlutterFlow's `if (….isEmpty) { return …; }`).
+        if n.inspector.dynamic.is_some() {
+            if let Some(widget) = super::list_view::empty_widget(g, n) {
+                g.line(at, "if (children.isEmpty) {");
+                g.line(at + 1, &format!("return ({widget});"));
+                g.line(at, "}");
+            }
+        }
         let p = &n.props;
         let lv = p.list_view();
         let scrollable = p.spec.get("scrollable").map(|v| v != "false").unwrap_or(true);

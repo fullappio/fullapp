@@ -436,7 +436,12 @@ impl Reader<'_> {
             "aiAgent" => {
                 let mut c = match call("ai_agent") { Ok(c) => c, Err(e) => return Some(Err(e)) };
                 let m = v.get("sendMessage").unwrap_or(v);
-                c.params.insert("agent".into(), text_of(m, "agentIdentifier.name").or_else(|| text_of(m, "conversationId")).unwrap_or_default());
+                // The agent by its key (`agentId`, the agents of ai-agents.yaml), else by the name the action kept.
+                let by_key = text_of(m, "agentId.key").and_then(|k| {
+                    let agents = yaml(self.files, "ai-agents.yaml")?.get("agents")?.as_array()?.clone();
+                    agents.iter().find(|a| text_of(a, "identifier.key").as_deref() == Some(k.as_str())).and_then(|a| text_of(a, "identifier.name"))
+                });
+                c.params.insert("agent".into(), by_key.or_else(|| text_of(m, "agentIdentifier.name")).or_else(|| text_of(m, "conversationId")).unwrap_or_default());
                 let message = self.text(m.get("textInput"), owner);
                 c.params.insert("message".into(), message);
                 c.output = if output.is_empty() { "agentResponse".into() } else { output.to_string() };

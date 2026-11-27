@@ -64,6 +64,10 @@ pub fn pubspec(project: &Project) -> CodeFile {
     for (when, package, version) in KNOWN_BREAKS {
         if deps.contains(&format!("\n  {when}:")) && !overrides.contains(&format!("  {package}:")) { overrides.push_str(&format!("  {package}: {version}\n")); }
     }
+    // geocoding 5 made its functions methods of a `Geocoding` object (RideNexaApp's custom action: `placemarkFromCoordinates`
+    // undefined): a template that gives it no version gets the last major whose functions are top-level, as the projects
+    // of its time resolved it.
+    if deps.contains("\n  geocoding: any\n") && !overrides.contains("  geocoding:") { overrides.push_str("  geocoding: ^4.0.0\n"); }
     let mut text = format!("name: {}\ndescription: {}\npublish_to: 'none'\nversion: {}\n\nenvironment:\n  sdk: {}\n\ndependencies:\n{deps}",project.package_name,description(project),crate::mobile_deployment::pubspec_version(project),serde_json::to_string(&crate::settings::get(project,"dev.dart_sdk",">=3.0.0 <4.0.0")).unwrap());
     text.push_str(&format!("\ndev_dependencies:\n{dev}"));
     if !overrides.is_empty() {text.push_str(&format!("\ndependency_overrides:\n{overrides}"));}

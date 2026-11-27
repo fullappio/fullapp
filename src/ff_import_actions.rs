@@ -252,6 +252,9 @@ struct Reader<'a> {
     periodic_names: HashMap<String, String>,
     walkthroughs: HashMap<String, String>,
     struct_fields: HashMap<String, String>,
+    /// The data structs' fields by (the struct's key, the field's key): a struct copied from another shares its fields'
+    /// keys (Kumquat's session and dummy_user: « s1ps8 » is name in one, username in the other).
+    struct_field_keys: HashMap<(String, String), String>,
     /// The action blocks' parameters by their key: a reference keeps the name it had when it was made (« exploreBreedsData »
     /// for a parameter renamed « tattooData »), FlutterFlow follows the key.
     block_params: HashMap<String, String>,
@@ -511,7 +514,7 @@ impl<'a> Reader<'a> {
         let languages = yaml(files, "languages.yaml").and_then(|l| l.get("languages").and_then(Value::as_array).cloned()).unwrap_or_default()
             .iter().filter_map(|l| text_of(l, "language")).collect();
         let mut reader = Reader { files, keys, project, parameter_names, callback_inputs, callback_keys, inputs: vec![], input_keys: vec![], widget_scopes, languages, generators: HashMap::new(), blocks: vec![], outcome: Outcome::default(), trigger: String::new(), at: String::new(),
-            widget: None, widget_file: None, forms: 0, query_caches: HashMap::new(), periodic_names: HashMap::new(), walkthroughs: HashMap::new(), struct_fields: HashMap::new(), block_params: HashMap::new(), state_names: HashMap::new(), output_names: HashMap::new() };
+            widget: None, widget_file: None, forms: 0, query_caches: HashMap::new(), periodic_names: HashMap::new(), walkthroughs: HashMap::new(), struct_fields: HashMap::new(), struct_field_keys: HashMap::new(), block_params: HashMap::new(), state_names: HashMap::new(), output_names: HashMap::new() };
         reader.names();
         reader.generators = reader.generated_lists();
         reader
@@ -527,8 +530,12 @@ impl<'a> Reader<'a> {
         for (path, text) in self.files {
             if path.starts_with("data-structs/") {
                 let Ok(v) = crate::yaml_edit::to_json(text) else { continue };
+                let owner = text_of(&v, "identifier.key").unwrap_or_default();
                 for f in v.get("fields").and_then(Value::as_array).cloned().unwrap_or_default() {
-                    if let (Some(k), Some(n)) = (text_of(&f, "identifier.key"), text_of(&f, "identifier.name")) { self.struct_fields.insert(k, n); }
+                    if let (Some(k), Some(n)) = (text_of(&f, "identifier.key"), text_of(&f, "identifier.name")) {
+                        self.struct_field_keys.insert((owner.clone(), k.clone()), n.clone());
+                        self.struct_fields.insert(k, n);
+                    }
                 }
             }
             if text.contains("outputVariableName") {
@@ -1184,7 +1191,11 @@ impl<'a> Reader<'a> {
             }
             "downloadFile" => {
                 let mut c = call("download_file")?;
-                c.params.insert("url".into(), self.value(v.get("url"), owner, Some(VarType::String)));
+                // The file's address: `url`, or the variable FlutterFlow keeps bare in `file` (Document Scanner's
+                // BsDetailImage downloads its image parameter; its code was left out).
+                let file = v.get("file").filter(|f| f.get("source").is_some()).map(|f| serde_json::json!({ "variable": f }));
+                let url = v.get("url").cloned().or(file);
+                c.params.insert("url".into(), self.value(url.as_ref(), owner, Some(VarType::String)));
                 c.params.insert("filename".into(), self.value(v.get("filename"), owner, Some(VarType::String)));
                 c
             }
@@ -1914,7 +1925,7 @@ impl<'a> Reader<'a> {
                         Some("display_name") => "currentUserDisplayName".into(),
                         Some("photo_url") => "currentUserPhoto".into(),
                         Some("phone_number") => "currentUserPhoneNumber".into(),
-                        Some(field) => format!("currentUserDocument?[{}]", quote(field)),
+                        Some(field) => format!("(currentUserDocument?[{}])", quote(field)),
                         None => return None,
                     },
                     _ => return None,
@@ -1960,10 +1971,12 @@ impl<'a> Reader<'a> {
             "DATA_STRUCTS" => {
                 let d = var.pointer("/baseVariable/createDataStruct")?;
                 let name = text_of(d, "dataStructIdentifier.name")?;
+                let struct_key = text_of(d, "dataStructIdentifier.key").unwrap_or_default();
                 let mut fields = vec![];
                 for f in d.get("fields").and_then(Value::as_array).cloned().unwrap_or_default() {
                     let key = text_of(&f, "fieldIdentifier.key").unwrap_or_default();
-                    let field = self.struct_fields.get(&key).cloned().or_else(|| text_of(&f, "fieldIdentifier.name"))?;
+                    let field = self.struct_field_keys.get(&(struct_key.clone(), key.clone())).or_else(|| self.struct_fields.get(&key)).cloned()
+                        .or_else(|| text_of(&f, "fieldIdentifier.name"))?;
                     let value = self.dart(f.get("value")?, owner, args, lambdas)?;
                     // A typed number or switch as that (« quanity: '1' » to an int field didn't compile: E-Commerce
                     // Sample Application's CartItem).
@@ -1986,10 +1999,16 @@ impl<'a> Reader<'a> {
             "RANDOM_DATA" | "SAMPLE_DATA" => {
                 let r = var.pointer("/baseVariable/randomData")?;
                 let input = |x: Option<&Value>, d: &str| Input::literal(VarType::Double, x.and_then(|x| text_of(x, "inputValue.serializedValue")).unwrap_or_else(|| d.to_string()));
+                // A whole number (randomInteger's bounds, randomString's lengths take ints: IntelliChat's `randomString(8.0, …)`
+                // didn't compile).
+                let whole = |x: Option<&Value>, d: &str| {
+                    let t = x.and_then(|x| text_of(x, "inputValue.serializedValue")).unwrap_or_else(|| d.to_string());
+                    Input::literal(VarType::Integer, t.trim().parse::<f64>().map(|v| (v.round() as i64).to_string()).unwrap_or_else(|_| d.to_string()))
+                };
                 let mut b = if let Some(i) = r.get("integer") {
                     let mut b = Binding::new(Source::Random, "Random Integer");
-                    b.args.insert("min".into(), input(i.get("min"), "0"));
-                    b.args.insert("max".into(), input(i.get("max"), "10"));
+                    b.args.insert("min".into(), whole(i.get("min"), "0"));
+                    b.args.insert("max".into(), whole(i.get("max"), "10"));
                     b
                 } else if let Some(i) = r.get("double").or_else(|| r.get("doubleValue")) {
                     let mut b = Binding::new(Source::Random, "Random Double");
@@ -2009,7 +2028,7 @@ impl<'a> Reader<'a> {
                     Binding::new(Source::Random, "Random Name")
                 } else {
                     let mut b = Binding::new(Source::Random, "Random String");
-                    for (k, d) in [("min_length", "minLength"), ("max_length", "maxLength")] { b.args.insert(k.into(), input(r.get(d), "8")); }
+                    for (k, d) in [("min_length", "minLength"), ("max_length", "maxLength")] { b.args.insert(k.into(), whole(r.get(d), "8")); }
                     for k in ["lowercase", "uppercase", "digits"] { b.args.insert(k.into(), Input::literal(VarType::Boolean, "true")); }
                     b
                 };
@@ -2321,7 +2340,9 @@ impl<'a> Reader<'a> {
             let parts = each(self, &values)?;
             let expression = text_of(code, "expression")?;
             let names: Vec<String> = code.get("arguments").and_then(Value::as_array).cloned().unwrap_or_default().iter().filter_map(|a| text_of(a, "identifier.name")).collect();
-            let declarations: String = names.iter().zip(&parts).map(|(n, v)| format!("final dynamic {n} = {v}; ")).collect();
+            // An argument the expression changes (`++previousQuantity`: Cafeza's cart) isn't final.
+            let declarations: String = names.iter().zip(&parts)
+                .map(|(n, v)| format!("{}dynamic {n} = {v}; ", if crate::variable_sources::reassigned(&expression, n) { "" } else { "final " })).collect();
             return Some(format!("(() {{ {declarations}return ({expression}); }})()"));
         }
         // A number of milliseconds (seconds, microseconds) since the epoch as a date (« DateTime from Timestamp »).
