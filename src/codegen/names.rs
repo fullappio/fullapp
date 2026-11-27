@@ -574,10 +574,10 @@ impl Names {
     }
 
     /// A support file's package path (`/flutter_flow/flutter_flow_util.dart`), as the other files import it.
-    /// A field of the table naming a support file (`util_file`): not a name of the code. `uploaded_file` is a
-    /// class's (`FFUploadedFile` → `UploadedFile`): the custom code saying FlutterFlow's didn't compile.
+    /// A field of the table naming a support file (`util_file`): not a name of the code. (`uploaded_file` too: the
+    /// custom code keeps `FFUploadedFile`, declared for it by `sources::custom_imports`.)
     pub fn is_file_field(field: &str) -> bool {
-        field.ends_with("_file") && field != "uploaded_file"
+        field.ends_with("_file")
     }
 
     pub fn support_import(&self, file: &str) -> String {

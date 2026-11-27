@@ -181,6 +181,29 @@ pub(crate) fn argb(value: &str) -> Option<[u8; 4]> {
 
 /// A colour value `{inputValue: {themeColor: PRIMARY}}` or `{inputValue: {value: "4294967295"}}`;
 /// None when it's bound to something.
+thread_local! {
+    /// The palette colours the widgets named, with the value they had (`colour`), for the import being read.
+    static PALETTE_SEEN: std::cell::RefCell<HashMap<String, Option<[u8; 4]>>> = std::cell::RefCell::new(HashMap::new());
+}
+
+/// The palette colours the widgets name that the theme doesn't have (deleted from the palette since): theme colours of
+/// their own, at the value the widget kept, rather than names the problems panel says don't exist.
+fn palette_leftovers(project: &mut Project) {
+    let seen: Vec<(String, Option<[u8; 4]>)> = PALETTE_SEEN.with(|m| m.borrow_mut().drain().collect());
+    for (name, c) in seen {
+        if !project.theme.colors.iter().any(|t| t.name.eq_ignore_ascii_case(&name) || crate::codegen::camel(&t.name) == crate::codegen::camel(&name)) {
+            // Without a value (an old template's own colours, its palette not in the archive): FlutterFlow's former
+            // default custom colours by name, else a grey.
+            let c = c.unwrap_or(match crate::codegen::camel(&name).as_str() {
+                "lineColor" => [0xE0, 0xE3, 0xE7, 0xFF], "primaryBtnText" | "white" => [0xFF, 0xFF, 0xFF, 0xFF],
+                "white70" => [0xFF, 0xFF, 0xFF, 0xB3], "black" => [0, 0, 0, 0xFF], "grey" | "gray" => [0x9E, 0x9E, 0x9E, 0xFF],
+                _ => [0x9E, 0x9E, 0x9E, 0xFF],
+            });
+            project.theme.colors.push(ThemeColor { name, light: c, dark: c });
+        }
+    }
+}
+
 pub(crate) fn colour(v: &Value, path: &str) -> Option<ColorRef> {
     let value = at(v, path)?;
     // A colour chosen by conditions: the builder evaluates none and paints the "else" value
@@ -191,8 +214,14 @@ pub(crate) fn colour(v: &Value, path: &str) -> Option<ColorRef> {
     };
     let input = input.get("color").unwrap_or(input);
     if let Some(name) = text_of(input, "themeColor") { return Some(ColorRef::theme(&words(&name))); }
-    // A colour of the theme's palette (ShopApp's « lineColor »).
-    if let Some(name) = text_of(input, "paletteColorName") { return Some(ColorRef::theme(&palette_name(&name))); }
+    // A colour of the theme's palette (ShopApp's « lineColor »); its value kept for one the theme no longer has
+    // (`palette_leftovers`).
+    if let Some(name) = text_of(input, "paletteColorName") {
+        let name = palette_name(&name);
+        let c = text_of(input, "value").and_then(|s| argb(&s));
+        PALETTE_SEEN.with(|m| { let mut m = m.borrow_mut(); let e = m.entry(name.clone()).or_insert(c); if e.is_none() { *e = c; } });
+        return Some(ColorRef::theme(&name));
+    }
     text_of(input, "value").and_then(|s| argb(&s)).map(ColorRef::Custom)
 }
 
@@ -2167,6 +2196,7 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
         project.code_rewrites.extend(rewritten);
         return Ok((project, report));
     }
+    PALETTE_SEEN.with(|m| m.borrow_mut().clear());
     let details = yaml(&files, "app-details.yaml").unwrap_or(Value::Null);
     let name = text_of(&details, "name").unwrap_or_else(|| "Imported app".into());
     let mut project = project_from_template("Blank", &name);
@@ -2623,6 +2653,7 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
         let placed = reader.widget_keys.get(key).is_some_and(|id| crate::app::find_node(&project, *id).is_some());
         if !placed { *reader.report.unplaced.entry(ty.to_string()).or_default() += 1; }
     }
+    palette_leftovers(&mut project);
     reader.report.widget_keys = reader.widget_keys.iter().map(|(k, v)| (k.clone(), *v)).collect();
     reader.report.page_keys = reader.page_ids.iter().map(|(k, v)| (k.clone(), *v)).collect();
     icon_fonts(&mut project, &files, &reader.assets, &|p| reader.asset(p));

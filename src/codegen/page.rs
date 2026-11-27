@@ -35,6 +35,7 @@ pub fn page_file(project: &Project, page: &Page) -> CodeFile {
     let mut file = page_file_inner(project, page, true);
     file.text = drop_unused_values(file.text);
     let n = &Names::STANDARD;
+    file.text = search_results(file.text, &n.page_class(&page.name));
     // The widget code rules (lot 4i, crate::codegen::widget_rules).
     let state: Vec<String> = page.state.iter().map(|v| camel(&v.name)).collect();
     file.text = super::widget_rules::apply(&n.page_class(&page.name), &page.root, &state, file.text);
@@ -341,6 +342,7 @@ pub fn component_file(project: &Project, c: &Component) -> CodeFile {
     let mut file = component_file_inner(project, c, true);
     file.text = drop_unused_values(file.text);
     let n = &Names::STANDARD;
+    file.text = search_results(file.text, &n.component_class(&c.name));
     let state: Vec<String> = c.root.inspector.component_state.iter().map(|v| camel(&v.name)).collect();
     file.text = super::widget_rules::apply(&n.component_class(&c.name), &c.root, &state, file.text);
     file.text = selected(project, file.text);
@@ -441,4 +443,21 @@ fn struct_imports(project: &Project, text: String) -> String {
 /// data-type parameter `output`).
 pub(crate) fn nullable(ty: &str) -> String {
     if ty == "dynamic" { ty.to_string() } else { format!("{ty}?") }
+}
+
+/// The results of a Simple Search or an Algolia search, which the page's lists read (`SIMPLE_SEARCH`,
+/// `ALGOLIA_SEARCH`): a field of its State the search sets (FlutterFlow keeps them in the page's model), not a local
+/// of the action's flow that the lists couldn't see.
+pub(crate) fn search_results(text: String, class: &str) -> String {
+    let header = format!("class _{class}State extends State<{class}> {{\n");
+    let mut text = text;
+    for name in ["searchResults", "algoliaResults"] {
+        let used = regex::Regex::new(&format!(r"(?:^|[^.\w$]){name}\b")).map(|r| r.is_match(&text)).unwrap_or(false);
+        if !used || !text.contains(&header) { continue }
+        text = text.replace(&format!("final {name} = "), &format!("{name} = "));
+        if !text.contains(&format!("List<dynamic> {name} = ")) {
+            text = text.replacen(&header, &format!("{header}  List<dynamic> {name} = [];\n"), 1);
+        }
+    }
+    text
 }

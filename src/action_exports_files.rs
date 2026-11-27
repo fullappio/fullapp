@@ -52,10 +52,10 @@ fn record_type(ty: VarType) -> &'static str {
     }
 }
 
-/// Whether the project's custom code works with uploaded files (`FFUploadedFile`, `UploadedFile`): the class is then
-/// written (action_utils.dart, exported by the util file) as FlutterFlow's util file gives it to the custom code.
+/// Whether the project's custom code names the app's uploaded file class (`UploadedFile`; FlutterFlow's
+/// `FFUploadedFile` is declared for it by `sources::custom_imports`): action_utils.dart, exported by util, is written.
 pub fn custom_code_uploads(p: &Project) -> bool {
-    static WORD: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"\b(?:FF)?UploadedFile\b").unwrap());
+    static WORD: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"\bUploadedFile\b").unwrap());
     p.custom_code.iter().any(|f| !f.exclude && WORD.is_match(&f.source))
 }
 

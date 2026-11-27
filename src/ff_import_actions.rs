@@ -299,7 +299,18 @@ pub fn import(project: &mut Project, files: &BTreeMap<String, String>, keys: &Ke
                 n.props.spec.remove(&key);
                 let Some(b) = conditions.get(&(n.id, key.clone())) else { continue };
                 if key == RAW_VISIBLE { n.props.bindings.insert("visible".into(), b.clone()); n.props.visible_if.clear(); }
-                else if key == RAW_GENERATOR { if let Some(d) = n.inspector.dynamic.as_mut() { d.value = Some(b.clone()); } }
+                else if key == RAW_GENERATOR {
+                    // Random or sample data gives one value: a few items of it (FlutterFlow's sample list), not one value
+                    // read as a list.
+                    let b = if b.source == Source::Random {
+                        let mut list = Binding::new(Source::CustomExpression, crate::variable_sources::DART);
+                        list.args.insert("vRandom".into(), Input { ty: VarType::Json, value: String::new(), variable: Some(Box::new(b.clone())) });
+                        list.args.insert("expression".into(), Input::literal(VarType::String, "List.generate(5, (_) => vRandom)"));
+                        list.ty = Some(VarType::Json);
+                        list
+                    } else { b.clone() };
+                    if let Some(d) = n.inspector.dynamic.as_mut() { d.value = Some(b); }
+                }
                 else if let Some((prop, _)) = raw_bind_target(&key) {
                     // A size from a constant: drawn at the constant's value (« Plant shop »'s maxwidth, 500).
                     if b.source == Source::Constant && (prop == "width" || prop == "height") {
