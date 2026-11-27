@@ -461,11 +461,11 @@ impl FlowApp {
         }
     }
 
-    pub fn new(cc: &eframe::CreationContext, screenshot: Option<PathBuf>, start_preview: bool) -> Self {
+    pub fn new(cc: &eframe::CreationContext, screenshot: Option<PathBuf>, start_preview: bool, args: &crate::cli::Args) -> Self {
         if screenshot.is_none() {
             fullapp_kit::storage::configure_preferences(crate::brand::data_dir().join("studio-preferences.json"));
         }
-        let mut app = Self::new_with_context(&cc.egui_ctx, screenshot, start_preview);
+        let mut app = Self::new_with_args(&cc.egui_ctx, screenshot, start_preview, args);
         if app.screenshot.is_none() {
             if let Some(storage) = cc.storage {
                 app.ai.window_geometry = crate::agent_window::Geometry::load(storage);
@@ -475,22 +475,25 @@ impl FlowApp {
                 app.palette_list = app.palette_preferences.restore(storage, app.path.as_deref());
             }
         }
-        let args: Vec<_> = std::env::args().collect();
-        if args.iter().any(|a| a == "--agent-window") {
+        if args.has("--agent-window") {
             app.ai.open = true;
             app.ai.window = true;
         }
-        if let Some(web) = args.iter().position(|a| a == "--open-dart-preview").and_then(|i| args.get(i + 1)) {
+        if let Some(web) = args.value("--open-dart-preview") {
             if let Err(error) = app.dart_preview.open_compiled(std::path::Path::new(web)) { app.toast(error); }
         }
         app
     }
 
     pub fn new_with_context(ctx: &egui::Context, screenshot: Option<PathBuf>, start_preview: bool) -> Self {
+        Self::new_with_args(ctx, screenshot, start_preview, &crate::cli::Args::default())
+    }
+
+    pub fn new_with_args(ctx: &egui::Context, screenshot: Option<PathBuf>, start_preview: bool, args: &crate::cli::Args) -> Self {
         if screenshot.is_some() {
             ctx.memory_mut(|m| *m = egui::Memory::default());
         }
-        crate::setup_style(ctx);
+        crate::setup_style_at(ctx, crate::interface_scale(args.value("--interface-scale")), true);
         let mut app = FlowApp {
             view: View::Dashboard,
             modules: Default::default(),
@@ -583,41 +586,39 @@ impl FlowApp {
         if app.screenshot.is_some() {
             // A fixed, offline scene: the sample project open in the builder.
             app.no_save = true;
-            let args: Vec<String> = std::env::args().collect();
-            let file = args.iter().position(|a| a == "--project").and_then(|i| args.get(i+1));
+            let file = args.value("--project");
             crate::media::set_project_file(file.map(std::path::Path::new));
             let p = file
                 .and_then(|path| std::fs::read_to_string(path).ok()).and_then(|text| project_from_json(&text).ok())
-                .unwrap_or_else(|| if args.iter().any(|a| a == "--custom-sample") { crate::custom::sample_project() } else { project_from_template("Travel App", "My App") });
+                .unwrap_or_else(|| if args.has("--custom-sample") { crate::custom::sample_project() } else { project_from_template("Travel App", "My App") });
             app.open_project(p, None);
             app.left = LeftTab::Pages;
             // Review aids: the page (or component) shown by name, the canvas's device, its rotation and its dark theme.
-            let arg = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
-            if let Some(name) = arg("--page") {
+            if let Some(name) = args.value("--page") {
                 if let Some(page) = app.project.pages.iter().find(|p| p.name == name) { app.editing = Editing::Page(page.id); }
                 else if let Some(c) = app.project.components.iter().find(|c| c.name == name) { app.editing = Editing::Component(c.id); }
             }
-            if let Some(index) = arg("--canvas-device").and_then(|name| crate::screen::device_index(&name)) { app.device = index; }
-            if args.iter().any(|a| a == "--landscape") { app.landscape = true; }
-            if args.iter().any(|a| a == "--canvas-dark") { app.canvas_dark = true; }
-            if args.iter().any(|a| a == "--no-frame") { app.canvas_frame = false; }
-            if args.iter().any(|a| a == "--no-safe-area") { app.canvas_safe_area = false; }
+            if let Some(index) = args.value("--canvas-device").and_then(|name| crate::screen::device_index(&name)) { app.device = index; }
+            if args.has("--landscape") { app.landscape = true; }
+            if args.has("--canvas-dark") { app.canvas_dark = true; }
+            if args.has("--no-frame") { app.canvas_frame = false; }
+            if args.has("--no-safe-area") { app.canvas_safe_area = false; }
             if start_preview {
                 app.start_preview();
             }
-            if args.iter().any(|a| a == "--schema-sample") {
+            if args.has("--schema-sample") {
                 // test scene: every left-rail section filled in
                 crate::schema::fill_sample(app.project.scope());
-                if args.iter().any(|a| a == "--api-open") {
+                if args.has("--api-open") {
                     app.schema.api_open = Some(0);
                 }
-                if args.iter().any(|a| a == "--agent-open") {
+                if args.has("--agent-open") {
                     app.schema.agent_open = Some(0);
                 }
                 app.schema.test_sel = Some((0, 0));
             }
             // Review aid: select the first widget of a kind ("Button") for screenshots.
-            if let Some(kind) = args.iter().position(|a| a == "--select-kind").and_then(|i| args.get(i + 1)) {
+            if let Some(kind) = args.value("--select-kind") {
                 fn find(node: &Node, kind: &str) -> Option<u64> {
                     if node.kind.label() == kind { return Some(node.id); }
                     node.children.iter().find_map(|c| find(c, kind))
@@ -625,32 +626,32 @@ impl FlowApp {
                 app.selected = app.root().and_then(|r| find(r, kind));
             }
             // Review aid: a list of the status bar's issues open ("--issues-open errors").
-            if let Some(level) = args.iter().position(|a| a == "--issues-open").and_then(|i| args.get(i + 1)) {
+            if let Some(level) = args.value("--issues-open") {
                 let level: u8 = if level == "warnings" { 1 } else { 2 };
                 ctx.data_mut(|d| d.insert_temp(egui::Id::new("review_issues_open"), level));
             }
             // Review aid: the builder's light look ("Light Mode").
-            if args.iter().any(|a| a == "--builder-light") { app.dashboard.light = true; }
-            if let Some(query) = args.iter().position(|a| a == "--prop-query").and_then(|i| args.get(i + 1)) {
-                app.prop_query = query.clone();
+            if args.has("--builder-light") { app.dashboard.light = true; }
+            if let Some(query) = args.value("--prop-query") {
+                app.prop_query = query.to_string();
             }
             // Review aid: open the first icon picker drawn on a tab ("--icon-picker Material").
-            if let Some(tab) = args.iter().position(|a| a == "--icon-picker").and_then(|i| args.get(i + 1)) {
-                ctx.data_mut(|d| d.insert_temp(egui::Id::new(crate::icon_picker::REVIEW_OPEN), tab.clone()));
+            if let Some(tab) = args.value("--icon-picker") {
+                ctx.data_mut(|d| d.insert_temp(egui::Id::new(crate::icon_picker::REVIEW_OPEN), tab.to_string()));
             }
             // Review aid: open the first icon picker drawn on a tab ("--icon-picker Material").
-            if let Some(tab) = args.iter().position(|a| a == "--icon-picker").and_then(|i| args.get(i + 1)) {
-                ctx.data_mut(|d| d.insert_temp(egui::Id::new(crate::icon_picker::REVIEW_OPEN), tab.clone()));
+            if let Some(tab) = args.value("--icon-picker") {
+                ctx.data_mut(|d| d.insert_temp(egui::Id::new(crate::icon_picker::REVIEW_OPEN), tab.to_string()));
             }
-            if let Some(tab) = args.iter().position(|a| a == "--left").and_then(|i| args.get(i + 1)) {
-                app.left = match tab.as_str() {
+            if let Some(tab) = args.value("--left") {
+                app.left = match tab {
                     "palette" => LeftTab::Palette,
                     "theme" => LeftTab::Theme,
                     "search" => LeftTab::Search,
                     "components" => LeftTab::Components,
                     "media" => LeftTab::Media,
                     "settings" => {
-                        if let Some(n) = args.iter().position(|a| a == "--settings-section").and_then(|i| args.get(i + 1)).and_then(|v| v.parse().ok()) {
+                        if let Some(n) = args.value("--settings-section").and_then(|v| v.parse().ok()) {
                             app.schema.settings_sel = n;
                         }
                         LeftTab::Settings
@@ -681,7 +682,7 @@ impl FlowApp {
                     _ => LeftTab::Pages,
                 };
             }
-            if args.iter().any(|a| a == "--select-button") {
+            if args.has("--select-button") {
                 if let Some(pg) = app.project.pages.iter().find(|p| p.name == "DestinationDetails") {
                     let mut found = None;
                     pg.root.walk(&mut |n| {
@@ -694,7 +695,7 @@ impl FlowApp {
                     app.right = RightTab::Actions;
                 }
             }
-            if let Some(i) = args.iter().position(|a| a == "--gallery").and_then(|i| args.get(i + 1)).and_then(|v| v.parse::<usize>().ok()) {
+            if let Some(i) = args.value("--gallery").and_then(|v| v.parse::<usize>().ok()) {
                 // A test page holding a slice of the palette (checks how the widgets draw).
                 let all: Vec<Kind> = PALETTE.iter().flat_map(|c| c.kinds.iter().copied()).collect();
                 let mut seen = std::collections::HashSet::new();
@@ -713,13 +714,13 @@ impl FlowApp {
                 }
                 let id = page.id;
                 // --select-kind <label>: select the first gallery widget of that kind (T4 captures).
-                let wanted = args.iter().position(|a| a == "--select-kind").and_then(|i| args.get(i + 1));
+                let wanted = args.value("--select-kind");
                 if let Some(wanted) = wanted {
                     let mut found = None;
-                    page.root.walk(&mut |n| if found.is_none() && n.kind.label() == wanted.as_str() { found = Some(n.id) });
+                    page.root.walk(&mut |n| if found.is_none() && n.kind.label() == wanted { found = Some(n.id) });
                     app.selected = found;
                     // --spec key=value;key=value: panel values of the selected widget (captures of a state).
-                    if let (Some(id), Some(spec)) = (found, args.iter().position(|a| a == "--spec").and_then(|i| args.get(i + 1))) {
+                    if let (Some(id), Some(spec)) = (found, args.value("--spec")) {
                         if let Some(n) = page.root.find_mut(id) {
                             for pair in spec.split(';') {
                                 if let Some((k, v)) = pair.split_once('=') { n.props.spec.insert(k.trim().into(), v.trim().into()); }
@@ -731,7 +732,7 @@ impl FlowApp {
                 app.editing = Editing::Page(id);
                 app.left = LeftTab::Palette;
             }
-            if args.iter().any(|a| a == "--nav-component") {
+            if args.has("--nav-component") {
                 // Review scene: two Nav Bar pages and a created Custom Nav Bar Component.
                 let first = app.project.pages[0].id;
                 app.project.scope().pages[0].nav_item = Some(NavItem { label: "Home".into(), icon: "home".into() });
@@ -742,7 +743,7 @@ impl FlowApp {
                 let _ = crate::general_settings::create_nav_bar_component(app.project.scope());
                 app.editing = Editing::Page(first);
             }
-            if args.iter().any(|a| a == "--flow" || a == "--flow-pick") {
+            if args.has("--flow") || args.has("--flow-pick") {
                 // test scene: the Action Flow Editor on the sample "Reserve" button
                 let pid = app.project.pages.iter().find(|p| p.name == "DestinationDetails").map(|p| p.id);
                 if let Some(pid) = pid {
@@ -788,16 +789,16 @@ impl FlowApp {
                         app.right = RightTab::Actions;
                         let mut ed = crate::actions::FlowEditor::new(crate::actions::FlowTarget::Widget(bid), Trigger::OnTap);
                         ed.sel = Some(crate::actions::Sel { path: vec![], idx: 0 });
-                        if args.iter().any(|a| a == "--flow-pick") {
+                        if args.has("--flow-pick") {
                             ed.picking = Some((crate::actions::Sel { path: vec![], idx: 2 }, false));
                         }
                         app.flow_editor = Some(ed);
                     }
                 }
             }
-            if args.iter().any(|a| a == "--custom-sample") {
-                app.schema.code_tab = args.iter().position(|a| a == "--custom-tab").and_then(|i| args.get(i + 1)).and_then(|v| v.parse().ok()).unwrap_or(0);
-                if args.iter().any(|a| a == "--custom-flow") {
+            if args.has("--custom-sample") {
+                app.schema.code_tab = args.value("--custom-tab").and_then(|v| v.parse().ok()).unwrap_or(0);
+                if args.has("--custom-flow") {
                     let id = app.project.pages[0].root.children[2].id;
                     app.selected = Some(id);
                     let mut ed = crate::actions::FlowEditor::new(crate::actions::FlowTarget::Widget(id), Trigger::OnTap);
@@ -806,37 +807,36 @@ impl FlowApp {
                     app.left = LeftTab::Pages;
                 }
             }
-            if args.iter().any(|a| a == "--localrun") {
+            if args.has("--localrun") {
                 // test scene: the Local Run window drawn inside the editor so the screenshot shows it
                 // (detection only, no commands run); it opens on Setup, or on Run with sample devices and runs
                 app.local.panel = true;
                 app.local.embed = true;
                 app.local.tab = 1;
-                if args.iter().any(|a| a == "--localrun-panel" || a == "--localrun-devices") {
+                if args.has("--localrun-panel") || args.has("--localrun-devices") {
                     app.local.tab = 0;
                     app.local.demo_run();
                 }
-                if args.iter().any(|a| a == "--localrun-logs") {
+                if args.has("--localrun-logs") {
                     // test scene: the debug logs popped out into their own window
                     app.local.tab = 0;
                     app.local.demo_run();
                     app.local.logs_popped = true;
                 }
-                if args.iter().any(|a| a == "--localrun-window") {
+                if args.has("--localrun-window") {
                     // the real separate window, with sample devices and runs
                     app.local.embed = false;
                     app.local.tab = 0;
                     app.local.demo_run();
                 }
             }
-            if std::env::args().any(|a| a == "--dashboard") {
+            if args.has("--dashboard") {
                 app.view = View::Dashboard;
                 app.projects = PROJECT_TEMPLATES
                     .iter()
                     .map(|t| ProjectEntry { path: PathBuf::new(), project: project_from_template(t, &format!("{t} demo")) })
                     .collect();
-                let args: Vec<String> = std::env::args().collect();
-                match args.iter().position(|a| a == "--dashboard-page").and_then(|i| args.get(i + 1)).map(String::as_str) {
+                match args.value("--dashboard-page") {
                     Some("templates") => app.dashboard.page = crate::dashboard::Page::Templates,
                     Some("resources") => app.dashboard.page = crate::dashboard::Page::Resources,
                     Some("list") => app.dashboard.list = true,
@@ -856,7 +856,7 @@ impl FlowApp {
                 app.reload_projects();
             }
         }
-        if std::env::args().any(|arg| arg == "--marketplace") {
+        if args.has("--marketplace") {
             app.view = View::Dashboard;
             app.dashboard.page = crate::dashboard::Page::Templates;
         }

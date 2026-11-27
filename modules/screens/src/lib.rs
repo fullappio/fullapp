@@ -36,3 +36,35 @@ pub fn export(project_json: &Path, output: &Path, language: Option<&str>) -> Res
     )
     .map_err(|e| format!("{e:#}"))
 }
+
+const USAGE: &str = "Usage: fullapp screens export <project.json> <output.zip> [language|all]";
+
+pub const CLI_COMMANDS: &[fullapp_kit::cli::Command] = &[fullapp_kit::cli::Command {
+    name: "screens",
+    trigger: fullapp_kit::cli::Trigger::Word,
+    usage: "export <project.json> <output.zip> [language|all]",
+    help: "The project's App Store screenshots exported as a ZIP (every language without one).",
+    run: screens_command,
+}];
+
+fn screens_command(args: &fullapp_kit::cli::Args) -> i32 {
+    match args.words() {
+        [_, _, command, project, output, rest @ ..] if command == "export" && rest.len() <= 1 => {
+            match export(Path::new(project), Path::new(output), rest.first().map(String::as_str)) {
+                Ok(()) => 0,
+                Err(error) => {
+                    eprintln!("Screen export failed: {error}");
+                    1
+                }
+            }
+        }
+        [_, _, help] if help == "--help" || help == "-h" => {
+            println!("{USAGE}");
+            0
+        }
+        _ => {
+            eprintln!("{USAGE}");
+            2
+        }
+    }
+}

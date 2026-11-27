@@ -1,5 +1,5 @@
 [workspace]
-members = ["lib/store", "modules/kit", "modules/design", "modules/screens"]
+members = ["lib/store", "lib/agent", "lib/platform", "modules/kit", "modules/design", "modules/screens"]
 default-members = ["."]
 resolver = "2"
 
@@ -28,6 +28,8 @@ fullapp-kit = { path = "modules/kit" }
 fullapp-store = { path = "lib/store" }
 fullapp-design = { path = "modules/design" }
 fullapp-screens = { path = "modules/screens" }
+fullapp-agent = { path = "lib/agent" }
+fullapp-platform = { path = "lib/platform" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 indexmap = "2"

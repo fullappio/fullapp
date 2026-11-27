@@ -42,18 +42,19 @@ static REQUEST: OnceLock<Request> = OnceLock::new();
 
 /// Reads `--test-live <id> --marketplace-root <folder> [--flutter-sdk <folder>]`. A template id is letters and digits
 /// only, as the catalogue's.
-pub fn configure(args: &[String]) -> Result<Option<&'static Request>, String> {
-    let Some(i) = args.iter().position(|a| a == FLAG) else { return Ok(None) };
-    let value = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).filter(|v| !v.starts_with("--"));
-    let id = args.get(i + 1).filter(|v| !v.starts_with("--")).ok_or("--test-live <template id>")?;
+pub fn configure(args: &crate::cli::Args) -> Result<Option<&'static Request>, String> {
+    if !args.has(FLAG) {
+        return Ok(None);
+    }
+    let id = args.operand(FLAG).ok_or("--test-live <template id>")?;
     if id.is_empty() || !id.bytes().all(|b| b.is_ascii_alphanumeric()) {
         return Err(format!("Invalid template identifier: {id}"));
     }
-    let root = match value(ROOT_FLAG) {
+    let root = match args.operand(ROOT_FLAG) {
         Some(root) => PathBuf::from(root),
         None => crate::dashboard::local_marketplace::catalog_root().ok_or("The marketplace-local folder wasn't found: give it with --marketplace-root <folder>.")?,
     };
-    let request = Request { id: id.clone(), root, sdk: value(SDK_FLAG).map(PathBuf::from) };
+    let request = Request { id: id.to_string(), root, sdk: args.operand(SDK_FLAG).map(PathBuf::from) };
     Ok(Some(REQUEST.get_or_init(|| request)))
 }
 
@@ -1013,8 +1014,8 @@ mod tests {
         dir
     }
 
-    fn args(list: &[&str]) -> Vec<String> {
-        list.iter().map(|s| s.to_string()).collect()
+    fn args(list: &[&str]) -> crate::cli::Args {
+        crate::cli::Args::new(list.iter().map(|s| s.to_string()).collect())
     }
 
     #[test]
@@ -1032,14 +1033,14 @@ mod tests {
             "Error: Compilation failed.",
             "Error: Failed to compile application for the Web.",
         ]);
-        let (errors, total) = compiler_errors(&lines);
+        let (errors, total) = compiler_errors(lines.words());
         assert_eq!(total, 4);
         assert_eq!(errors, [
             "lib/core/app_theme.dart:184:35: Member not found: 'GoogleFonts.brazila'.",
             "lib/pages/home.dart:12:5: Undefined name 'x'.",
             "Because app depends on foo ^9.0.0 which doesn't match any versions, version solving failed.",
         ]);
-        assert_eq!(compiler_errors(&args(&["flutter build web", "Built build/web"])), (vec![], 0));
+        assert_eq!(compiler_errors(args(&["flutter build web", "Built build/web"]).words()), (vec![], 0));
     }
 
     #[test]

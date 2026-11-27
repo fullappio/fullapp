@@ -1,7 +1,9 @@
 //! The interface between a FullApp module and its host.
 
 pub mod chrome;
+pub mod cli;
 pub mod http;
+pub mod mcp;
 pub mod render;
 pub mod storage;
 pub mod ui;
@@ -48,6 +50,8 @@ pub struct ModuleInfo {
     pub label: &'static str,
     pub icon: &'static str,
     pub shortcut: egui::Key,
+    pub mcp_tools: Option<mcp::McpTools>,
+    pub cli_commands: &'static [cli::Command],
 }
 
 #[derive(Debug)]

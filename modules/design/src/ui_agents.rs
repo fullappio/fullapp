@@ -175,7 +175,7 @@ impl App {
             let mut models = if model_owner == Provider::Claude { self.claude.models.clone() } else { self.codex.models.clone() };
             if models.is_empty() {
                 models = if model_owner == Provider::Claude {
-                    agents::CLAUDE_MODELS.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect()
+                    agents::claude_models()
                 } else {
                     vec![(String::new(), "Default".to_string())]
                 };

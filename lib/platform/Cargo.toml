@@ -1,0 +1,7 @@
+[package]
+name = "fullapp-platform"
+version = "0.1.0"
+edition = "2021"
+description = "FullApp's ties to the computer it runs on: finding command-line tools when the app starts from the Dock."
+
+[dependencies]

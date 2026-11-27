@@ -272,8 +272,8 @@ pub fn detect_sdks(custom: &str) -> Vec<Sdk> {
     cands.push((h.join("flutter"), "~/flutter"));
     cands.push((h.join("fvm/default"), "FVM default"));
     cands.push((h.join("sdk/flutter"), "~/sdk/flutter"));
-    for dir in std::env::var("PATH").unwrap_or_default().split(':') {
-        let f = Path::new(dir).join("flutter");
+    for dir in fullapp_platform::tools::search_dirs() {
+        let f = dir.join("flutter");
         if f.exists() {
             let root = std::fs::canonicalize(&f).ok().and_then(|p| p.parent().and_then(|b| b.parent()).map(Path::to_path_buf));
             if let Some(r) = root {
@@ -890,18 +890,13 @@ fn detect_ides() -> Vec<(String, PathBuf)> {
 fn path_env(sdk: &Path) -> String {
     let h = home();
     let android = android_sdk().unwrap_or_else(|| h.join("Library/Android/sdk"));
-    // An app opened from the Finder gets a short PATH: add where Homebrew, Ruby gems (CocoaPods), rbenv,
-    // the Android SDK and Dart tools usually are, so builds work the same as in Terminal.
-    format!(
-        "{}:{}:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/opt/homebrew/opt/ruby/bin:/usr/local/opt/ruby/bin:{}:{}:/usr/bin:/bin:/usr/sbin:/sbin:{}:{}:{}",
-        sdk.join("bin").display(),
-        std::env::var("PATH").unwrap_or_default(),
-        h.join(".rbenv/shims").display(),
-        h.join(".gem/bin").display(),
-        android.join("platform-tools").display(),
-        android.join("emulator").display(),
-        h.join(".pub-cache/bin").display()
-    )
+    let mut dirs = vec![sdk.join("bin")];
+    dirs.extend(fullapp_platform::tools::path_dirs());
+    dirs.extend(["/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin", "/opt/homebrew/opt/ruby/bin", "/usr/local/opt/ruby/bin"].map(PathBuf::from));
+    dirs.extend([h.join(".rbenv/shims"), h.join(".gem/bin")]);
+    dirs.extend(fullapp_platform::tools::usual_dirs());
+    dirs.extend([android.join("platform-tools"), android.join("emulator"), h.join(".pub-cache/bin")]);
+    fullapp_platform::tools::join_unique(dirs).to_string_lossy().into_owned()
 }
 
 /// The environment every Flutter command gets: the PATH above, UTF-8 (CocoaPods refuses to run without it,

@@ -732,14 +732,14 @@ mod tests {
         ("src/project_yaml.rs", "FFPlace", "a type name of FlutterFlow's YAML format"),
         ("src/project_yaml.rs", "FFUploadedFile", "a type name of FlutterFlow's YAML format"),
         // The agents' instructions as they were written before: an old AGENTS.md is recognised by its exact text.
-        ("src/ai_builder.rs", "flutter_flow", "the old instructions, recognised by their exact text"),
+        ("src/ai_builder/project.rs", "flutter_flow", "the old instructions, recognised by their exact text"),
         // The custom code written with FlutterFlow's names is rewritten with the standard ones, and the names left
         // over are said (PLAN_CODE_PROPRE.md phase 5): it reads and names them.
         ("src/codegen/custom_rewrite.rs", "*", "rewrites FlutterFlow's names in the custom code"),
         // fullapp/README.md tells the agent which names never to write in the custom code.
-        ("src/ai_builder.rs", "FFAppState", "the agent is told not to write it"),
-        ("src/ai_builder.rs", "FlutterFlowTheme", "the agent is told not to write it"),
-        ("src/ai_builder.rs", "FFButtonWidget", "the agent is told not to write it"),
+        ("src/ai_builder/project.rs", "FFAppState", "the agent is told not to write it"),
+        ("src/ai_builder/project.rs", "FlutterFlowTheme", "the agent is told not to write it"),
+        ("src/ai_builder/project.rs", "FFButtonWidget", "the agent is told not to write it"),
     ];
 
     fn sources() -> Vec<PathBuf> {

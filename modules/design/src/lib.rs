@@ -7,6 +7,7 @@ mod prompts;
 mod icons;
 mod images;
 pub mod layout;
+mod mcp;
 pub mod model;
 mod render;
 mod storage;
@@ -26,6 +27,7 @@ mod ui_explorer;
 mod tests;
 
 pub use app::register_fonts;
+pub use mcp::MCP_TOOLS;
 
 pub fn module() -> Box<dyn fullapp_kit::Module> {
     Box::new(app::App::new())

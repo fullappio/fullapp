@@ -1372,8 +1372,10 @@ dependencies = [
  "cc",
  "eframe",
  "egui",
+ "fullapp-agent",
  "fullapp-design",
  "fullapp-kit",
+ "fullapp-platform",
  "fullapp-screens",
  "fullapp-store",
  "hayro",
@@ -1401,10 +1403,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "fullapp-agent"
+version = "0.1.0"
+dependencies = [
+ "fullapp-platform",
+ "serde_json",
+]
+
+[[package]]
 name = "fullapp-design"
 version = "0.1.0"
 dependencies = [
  "egui",
+ "fullapp-agent",
  "fullapp-kit",
  "fullapp-store",
  "image",
@@ -1426,6 +1437,10 @@ dependencies = [
  "serde_json",
  "tempfile",
 ]
+
+[[package]]
+name = "fullapp-platform"
+version = "0.1.0"
 
 [[package]]
 name = "fullapp-screens"
