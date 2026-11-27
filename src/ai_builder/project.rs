@@ -9,11 +9,11 @@ use std::time::{Duration, Instant};
 
 // ---------------------------------------------------------------- the project the agent works in
 
-pub fn project_dir(app: &FlowApp) -> PathBuf {
-    if app.local.export_dir.is_empty() {
-        crate::localrun::project_folder(&app.project, app.path.as_deref())
+pub fn project_dir(local: &LocalRun, editor: &Editor) -> PathBuf {
+    if local.export_dir.is_empty() {
+        crate::localrun::project_folder(&editor.project, editor.path.as_deref())
     } else {
-        PathBuf::from(&app.local.export_dir)
+        PathBuf::from(&local.export_dir)
     }
 }
 
@@ -58,6 +58,8 @@ regenerates the Flutter code under lib/ from it.\n\n\
 - Check the file with the command in AGENTS.md before you finish.\n";
 
 use crate::storage::fill_missing;
+use crate::editor::Editor;
+use crate::localrun::LocalRun;
 
 /// A widget tree as the agent reads it: only what differs from a new widget of the same kind, as a project file saves
 /// it (crate::storage), with the props of the registry under their names. Reading it back (`fix_node`) gives the

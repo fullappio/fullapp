@@ -8,6 +8,42 @@
 use crate::app::*;
 use crate::model::*;
 use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Sense, Stroke, StrokeKind, Ui};
+use crate::canvas::CanvasView;
+use crate::editor::Editor;
+use crate::left::LeftPanel;
+use crate::schema::SchemaUi;
+
+#[derive(Default)]
+pub struct PaletteState {
+    pub query: String,
+    pub list: bool,
+    pub preferences: crate::palette_view::Preferences,
+    shown_for: Option<std::path::PathBuf>,
+}
+
+impl PaletteState {
+    pub fn open(&mut self, path: Option<&std::path::Path>) {
+        self.shown_for = path.map(std::path::Path::to_path_buf);
+        self.list = self.preferences.cached(path);
+    }
+
+    pub fn select_view(&mut self, path: Option<&std::path::Path>, list: bool) {
+        self.list = list;
+        self.preferences.select(path, list);
+    }
+
+    pub fn follow(&mut self, path: Option<&std::path::Path>) {
+        if self.shown_for.as_deref() == path { return; }
+        if let (None, Some(path)) = (&self.shown_for, path) { self.preferences.bind_new_file(path); }
+        self.shown_for = path.map(std::path::Path::to_path_buf);
+    }
+
+    pub fn sync(&mut self, storage: &mut dyn eframe::Storage, path: Option<&std::path::Path>) {
+        self.follow(path);
+        self.list = self.preferences.restore(storage, path);
+        self.preferences.flush(storage);
+    }
+}
 
 // ---------------------------------------------------------------- measures (01-palette/01-palette-haut)
 
@@ -78,22 +114,22 @@ const TAB: &str = "palette_tab";
 /// The detached palette is open.
 pub const FLOATING: &str = "palette_detached";
 
-fn tab_of(app: &FlowApp, ctx: &egui::Context) -> usize {
-    if app.left == LeftTab::Components { 1 } else { ctx.data_mut(|d| d.get_temp::<usize>(egui::Id::new(TAB)).unwrap_or(0)) }
+fn tab_of(editor: &Editor, ctx: &egui::Context) -> usize {
+    if editor.left == LeftTab::Components { 1 } else { ctx.data_mut(|d| d.get_temp::<usize>(egui::Id::new(TAB)).unwrap_or(0)) }
 }
 
 /// The left column on the palette: one card the column's height (52-373 × 45-965 in a 1600 × 1000 window).
-pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
+pub fn panel(schema: &mut SchemaUi, canvas: &mut CanvasView, left_panel: &mut LeftPanel, palette: &mut PaletteState, editor: &mut Editor, ui: &mut Ui) {
     let card = ui.available_rect_before_wrap();
     ui.allocate_rect(card, Sense::hover());
     ui.painter().rect(card, 12, CARD_FILL, Stroke::new(1.0, CARD_EDGE), StrokeKind::Inside);
-    body(app, ui, card, card.top(), Place::Docked);
+    body(schema, canvas, left_panel, palette, editor, ui, card, card.top(), Place::Docked);
 }
 
 /// The palette in `frame` (its left, right and foot), its head starting at `top` (the tabs' well 13 under it).
-pub fn body(app: &mut FlowApp, ui: &mut Ui, frame: Rect, top: f32, place: Place) {
+pub fn body(schema: &mut SchemaUi, canvas: &mut CanvasView, left_panel: &mut LeftPanel, palette: &mut PaletteState, editor: &mut Editor, ui: &mut Ui, frame: Rect, top: f32, place: Place) {
     let ctx = ui.ctx().clone();
-    let mut tab = tab_of(app, &ctx);
+    let mut tab = tab_of(editor, &ctx);
     let left = frame.left() + MARGIN;
     let right = frame.right() - MARGIN;
     // The tabs in their well: 148 × 32, each cell 36 wide, the one shown lit in the card's fill.
@@ -119,8 +155,8 @@ pub fn body(app: &mut FlowApp, ui: &mut Ui, frame: Rect, top: f32, place: Place)
             // Back on Templates, its list is at the top and its sections folded but UI ELEMENTS (step 82).
             if index == 2 { reset_templates(&ctx); }
             tab = index;
-            if place == Place::Docked { app.left = if index == 1 { LeftTab::Components } else { LeftTab::Palette }; }
-            app.palette_query.clear();
+            if place == Place::Docked { editor.left = if index == 1 { LeftTab::Components } else { LeftTab::Palette }; }
+            palette.query.clear();
         }
     }
     ctx.data_mut(|d| d.insert_temp(egui::Id::new(TAB), tab));
@@ -132,7 +168,7 @@ pub fn body(app: &mut FlowApp, ui: &mut Ui, frame: Rect, top: f32, place: Place)
     ui.painter().text(plus.center(), Align2::CENTER_CENTER, crate::setup_kit::icon::PLUS.to_string(), lucide(17.0), if add.hovered() { WHITE } else { PLUS_GLYPH });
     add.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Add Page, Component, Custom Code, or Flow"));
     crate::left::tip_at(ui, &add, "Add Page, Component, Custom Code, or Flow", pos2(plus.center().x, plus.bottom() + 10.0), Align2::CENTER_TOP, 365.0);
-    crate::left::add_menu(app, &add, plus);
+    crate::left::add_menu(schema, left_panel, editor, &add, plus);
     if place == Place::Docked {
         let detach = Rect::from_center_size(pos2(plus.left() - 20.0, plus.center().y), vec2(32.0, 32.0));
         let response = ui.interact(detach, ui.id().with("palette_detach"), Sense::click());
@@ -143,7 +179,7 @@ pub fn body(app: &mut FlowApp, ui: &mut Ui, frame: Rect, top: f32, place: Place)
         if response.clicked() {
             // The palette floats over the canvas as « Add Elements »; the column shows the explorer (step 101).
             ctx.data_mut(|d| d.insert_temp(egui::Id::new(FLOATING), true));
-            app.left = LeftTab::Pages;
+            editor.left = LeftTab::Pages;
         }
     }
     // The search: 32 high, 44 under the well's top; Grid view and List view in a well at its right on Built-in.
@@ -152,7 +188,7 @@ pub fn body(app: &mut FlowApp, ui: &mut Ui, frame: Rect, top: f32, place: Place)
     let field = Rect::from_min_max(pos2(left, search_top), pos2(if views { right - 84.0 } else { right }, search_top + 32.0));
     let hint = match tab { 1 => "Search component or custom widget...", 2 => "Search template...", 3 => "Search theme widget...", _ => "Search widget..." };
     let search_id = egui::Id::new(("palette_search", place));
-    search(ui, field, &mut app.palette_query, hint, search_id);
+    search(ui, field, &mut palette.query, hint, search_id);
     if views {
         let well = Rect::from_min_max(pos2(right - 75.0, search_top), pos2(right, search_top + 32.0));
         ui.painter().rect_filled(well, 8, WELL);
@@ -160,13 +196,13 @@ pub fn body(app: &mut FlowApp, ui: &mut Ui, frame: Rect, top: f32, place: Place)
             let cell = Rect::from_min_size(pos2(well.left() + 1.0 + if list { 36.5 } else { 0.0 }, well.top() + 2.0), vec2(36.5, 28.0));
             let response = ui.interact(cell, ui.id().with(("palette_view", place, list)), Sense::click());
             ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("palette_view_toggle", list)), cell));
-            let on = app.palette_list == list;
+            let on = palette.list == list;
             if on { ui.painter().rect_filled(cell, 6, CARD_FILL); }
             let center = pos2(well.left() + if list { 56.0 } else { 20.0 }, well.center().y);
             ui.painter().text(center, Align2::CENTER_CENTER, glyph.to_string(), lucide(16.0), if on || response.hovered() { WHITE } else { INK });
             response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, tip));
             crate::left::tip_at(ui, &response, tip, pos2(cell.center().x, well.bottom() + 10.0), Align2::CENTER_TOP, 365.0);
-            if response.clicked() { app.select_palette_view(list); }
+            if response.clicked() { palette.select_view(editor.path.as_deref(), list); }
         }
     }
     // The list under the search, to the card's foot; Templates keep Use My Theme under it.
@@ -193,10 +229,10 @@ pub fn body(app: &mut FlowApp, ui: &mut Ui, frame: Rect, top: f32, place: Place)
         ui.set_width(width);
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
         match tab {
-            1 => components(app, ui, place),
-            2 => crate::palette_templates::list(app, ui, width),
-            3 => theme_widgets(app, ui),
-            _ => built_in(app, ui, width, place),
+            1 => components(schema, canvas, palette, editor, ui, place),
+            2 => crate::palette_templates::list(palette, editor, ui, width),
+            3 => theme_widgets(palette, editor, ui),
+            _ => built_in(palette, editor, ui, width, place),
         }
     });
 }
@@ -311,8 +347,8 @@ impl Hit {
 }
 
 /// Built-in: the sections, or the search's TOP RESULTS, the sections holding a match, MARKETPLACE and the request.
-fn built_in(app: &mut FlowApp, ui: &mut Ui, width: f32, place: Place) {
-    let query = app.palette_query.trim().to_string();
+fn built_in(palette: &mut PaletteState, editor: &mut Editor, ui: &mut Ui, width: f32, place: Place) {
+    let query = palette.query.trim().to_string();
     ui.add_space(if place == Place::Popover { POPOVER_TOP_PAD } else { LIST_TOP_PAD });
     let ranked = |hits: Vec<Hit>| -> Vec<Hit> {
         if query.is_empty() { return hits; }
@@ -324,7 +360,7 @@ fn built_in(app: &mut FlowApp, ui: &mut Ui, width: f32, place: Place) {
     // The Widget Tree's palette lists a VerticalDivider in its section only for a Row; the search's TOP RESULTS still
     // has it (widgets/flutterflow/11-verticaldivider/00-refus-dans-column: TOP RESULTS alone).
     let target = ui.ctx().data_mut(|d| d.get_temp::<u64>(egui::Id::new("palette_add_target")));
-    let off_row = place == Place::Popover && target.and_then(|t| app.root().and_then(|r| r.find(t))).is_some_and(|n| n.kind != Kind::Row);
+    let off_row = place == Place::Popover && target.and_then(|t| editor.root().and_then(|r| r.find(t))).is_some_and(|n| n.kind != Kind::Row);
     let mut listed: Vec<Hit> = vec![];
     for category in PALETTE {
         if category.name == "Form Elements" { sections.push(("Page Elements", ranked(PAGE_TILES.iter().map(|(k, s, l)| Hit::Page(k, s, l)).collect()))); }
@@ -341,13 +377,13 @@ fn built_in(app: &mut FlowApp, ui: &mut Ui, width: f32, place: Place) {
         let mut seen = vec![];
         let all: Vec<Hit> = sections.iter().flat_map(|(_, h)| h.iter().copied()).chain(ranked(listed.clone())).filter(|h| { let new = !seen.contains(h); seen.push(*h); new }).collect();
         let top: Vec<Hit> = ranked(all).into_iter().take(3).collect();
-        if section_title(ui, place, "Top Results", true) { hits_block(app, ui, "Top Results", &top, width, place, &query); }
+        if section_title(ui, place, "Top Results", true) { hits_block(palette, editor, ui, "Top Results", &top, width, place, &query); }
     }
     for (name, hits) in sections {
         if hits.is_empty() { continue; }
-        if section_title(ui, place, name, true) { hits_block(app, ui, name, &hits, width, place, &query); }
+        if section_title(ui, place, name, true) { hits_block(palette, editor, ui, name, &hits, width, place, &query); }
     }
-    if !market.is_empty() && section_title(ui, place, "Marketplace", true) { market_block(app, ui, &market, width); }
+    if !market.is_empty() && section_title(ui, place, "Marketplace", true) { market_block(editor, ui, &market, width); }
     // In the Widget Tree's palette 32 under where another section would start (11-verticaldivider/00, 60-stickyheader/00).
     if !query.is_empty() { request_footer(ui, width, if place == Place::Popover { 42.0 } else { 70.0 }); }
     // The list ends 56 under the last section (07-palette-defile, 88-vue-liste-defile).
@@ -355,10 +391,10 @@ fn built_in(app: &mut FlowApp, ui: &mut Ui, width: f32, place: Place) {
 }
 
 /// A section's tiles (3 a row) or rows (List view).
-fn hits_block(app: &mut FlowApp, ui: &mut Ui, section: &str, hits: &[Hit], width: f32, place: Place, query: &str) {
-    if app.palette_list && place != Place::Popover {
+fn hits_block(palette: &mut PaletteState, editor: &mut Editor, ui: &mut Ui, section: &str, hits: &[Hit], width: f32, place: Place, query: &str) {
+    if palette.list && place != Place::Popover {
         ui.add_space(LIST_HEAD);
-        for hit in hits { row(app, ui, section, *hit, width, place, query); }
+        for hit in hits { row(editor, ui, section, *hit, width, place, query); }
         ui.add_space(LIST_FOOT);
         return;
     }
@@ -376,7 +412,7 @@ fn hits_block(app: &mut FlowApp, ui: &mut Ui, section: &str, hits: &[Hit], width
     for (i, chunk) in hits.chunks(columns).enumerate() {
         for (j, hit) in chunk.iter().enumerate() {
             let rect = Rect::from_min_size(pos2(block.left() + j as f32 * (tile_w + gap), block.top() + i as f32 * (tile_h + gap)), vec2(tile_w, tile_h));
-            tile(app, ui, section, rect, *hit, place, query);
+            tile(editor, ui, section, rect, *hit, place, query);
         }
     }
     ui.add_space(if popover { POPOVER_FOOT } else { GRID_FOOT });
@@ -389,7 +425,7 @@ fn hit_icon(hit: Hit) -> Option<crate::widget_icons::WidgetIcon> {
 /// A tile: edged, its glyph 31 down, its name 57 down (cut with « … »; a page element's long name only clipped);
 /// under the pointer lighter and white (17-hover-tuile-text). A tile is dragged onto the page; in the Widget Tree's
 /// palette a click adds it.
-fn tile(app: &mut FlowApp, ui: &mut Ui, section: &str, rect: Rect, hit: Hit, place: Place, query: &str) {
+fn tile(editor: &mut Editor, ui: &mut Ui, section: &str, rect: Rect, hit: Hit, place: Place, query: &str) {
     let response = ui.interact(rect, ui.id().with(("palette_tile", section, hit_key(hit))), Sense::click_and_drag());
     // After a refusal the palette is drawn again: no hover until the pointer moves (11-verticaldivider/00).
     let pointer = ui.input(|i| i.pointer.latest_pos());
@@ -413,11 +449,11 @@ fn tile(app: &mut FlowApp, ui: &mut Ui, section: &str, rect: Rect, hit: Hit, pla
     let at = pos2((rect.center().x - galley.size().x / 2.0).max(rect.left() + 1.0), rect.top() + name_y - galley.size().y / 2.0);
     ui.painter().with_clip_rect(rect.shrink(1.0).intersect(ui.clip_rect())).galley(at, galley, ink);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
-    activate(app, ui, &response, hit);
+    activate(editor, ui, &response, hit);
 }
 
 /// A row of List view: its glyph 17 in, its whole name 32 in.
-fn row(app: &mut FlowApp, ui: &mut Ui, section: &str, hit: Hit, width: f32, place: Place, query: &str) {
+fn row(editor: &mut Editor, ui: &mut Ui, section: &str, hit: Hit, width: f32, place: Place, query: &str) {
     let (rect, _) = ui.allocate_exact_size(vec2(width, LIST_ROW), Sense::hover());
     let response = ui.interact(rect, ui.id().with(("palette_row", section, hit_key(hit))), Sense::click_and_drag());
     let hovered = response.hovered() && !ui.input(|i| i.pointer.any_down());
@@ -430,7 +466,7 @@ fn row(app: &mut FlowApp, ui: &mut Ui, section: &str, hit: Hit, width: f32, plac
     let galley = ui.painter().layout_job(job);
     ui.painter().galley(pos2(rect.left() + 32.0, rect.center().y - galley.size().y / 2.0), galley, ink);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
-    activate(app, ui, &response, hit);
+    activate(editor, ui, &response, hit);
 }
 
 fn hit_key(hit: Hit) -> String {
@@ -442,7 +478,7 @@ const REFUSED_AT: &str = "palette_refused_at";
 
 /// A drag carries the tile; a click adds it only in the Widget Tree's palette (02-arbre/33), a page element on the page
 /// (a 2nd AppBar refused: 65-appbar/00-refus-appbar-existe).
-fn activate(app: &mut FlowApp, ui: &Ui, response: &egui::Response, hit: Hit) {
+fn activate(editor: &mut Editor, ui: &Ui, response: &egui::Response, hit: Hit) {
     if response.drag_started() {
         egui::DragAndDrop::set_payload(ui.ctx(), match hit { Hit::Widget(kind) => DragItem::New(kind), Hit::Page(key, _, _) => DragItem::PageElement(key) });
     }
@@ -450,22 +486,22 @@ fn activate(app: &mut FlowApp, ui: &Ui, response: &egui::Response, hit: Hit) {
     let Some(target) = ui.ctx().data_mut(|d| d.get_temp::<u64>(egui::Id::new("palette_add_target"))) else { return };
     match hit {
         Hit::Widget(kind) => {
-            let index = app.root().and_then(|r| r.find(target)).map(|n| n.children.len()).unwrap_or(0);
-            app.add_kind(kind, Some((target, index)));
+            let index = editor.root().and_then(|r| r.find(target)).map(|n| n.children.len()).unwrap_or(0);
+            editor.add_kind(kind, Some((target, index)));
             // Refused (« VerticalDivider can only be added to Row »): the page is selected, the palette stays open
             // on its search (widgets/flutterflow/11-verticaldivider/00-refus-dans-column).
-            if app.selected.is_some() {
-                app.collapsed.remove(&target);
+            if editor.selected.is_some() {
+                editor.collapsed.remove(&target);
                 ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("palette_added"), true));
             } else if let Some(at) = ui.input(|i| i.pointer.latest_pos()) {
                 ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(REFUSED_AT), at));
             }
         }
         Hit::Page(key, _, _) => {
-            if let Some(refused) = crate::page_elements::add(app, key) {
+            if let Some(refused) = crate::page_elements::add(editor, key) {
                 crate::setup_kit::show_toast_kind(ui.ctx(), refused, true);
             } else {
-                crate::page_elements::select(app, ui.ctx(), key);
+                crate::page_elements::select(editor, ui.ctx(), key);
                 ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("palette_added"), true));
             }
         }
@@ -483,7 +519,7 @@ fn marketplace(query: &str) -> Vec<crate::marketplace::Item> {
     items
 }
 
-fn market_block(app: &mut FlowApp, ui: &mut Ui, items: &[crate::marketplace::Item], width: f32) {
+fn market_block(editor: &mut Editor, ui: &mut Ui, items: &[crate::marketplace::Item], width: f32) {
     let tile_w = (width - GRID_GAP * 2.0) / 3.0;
     for (i, chunk) in items.chunks(3).enumerate() {
         if i > 0 { ui.add_space(MARKET_GAP); }
@@ -493,7 +529,7 @@ fn market_block(app: &mut FlowApp, ui: &mut Ui, items: &[crate::marketplace::Ite
             let response = ui.interact(rect, ui.id().with(("palette_market", &item.id)), Sense::click());
             ui.painter().rect(rect, 8, if response.hovered() { TILE_HOVER } else { CARD_FILL }, Stroke::new(1.0, TILE_EDGE), StrokeKind::Inside);
             let preview = Rect::from_center_size(pos2(rect.center().x, rect.top() + 46.0), vec2(70.0, 46.0));
-            crate::marketplace::draw_preview(ui.painter(), preview, item, &app.project.theme, app.time);
+            crate::marketplace::draw_preview(ui.painter(), preview, item, &editor.project.theme, editor.time);
             let mut job = name_job(&item.name, "", 12.5, Some(rect.width() - 2.0), false);
             job.wrap.break_anywhere = true;
             let galley = ui.painter().layout_job(job);
@@ -501,8 +537,8 @@ fn market_block(app: &mut FlowApp, ui: &mut Ui, items: &[crate::marketplace::Ite
             let response = response.on_hover_text(format!("{}\n{}", item.group, item.description));
             if response.clicked() {
                 if let Some(node) = item.node() {
-                    item.bring_components(app.project.scope());
-                    app.insert_node(node, None);
+                    item.bring_components(editor.project.scope());
+                    editor.insert_node(node, None);
                 }
             }
         }
@@ -582,13 +618,13 @@ fn illustration(p: &egui::Painter, o: egui::Pos2) {
 // ---------------------------------------------------------------- Components and Theme widgets
 
 /// Components: the project's components and custom widgets (none in a new project: an empty list, 19-onglet-components).
-fn components(app: &mut FlowApp, ui: &mut Ui, place: Place) {
-    let query = app.palette_query.trim().to_string();
-    let components: Vec<_> = crate::palette_search::named_items(app.project.components.iter(), |c| &c.name, &query).into_iter().cloned().collect();
-    let widgets: Vec<_> = crate::palette_search::named_items(app.project.custom_code.iter().filter(|f| f.category == "Widgets"), |f| &f.name, &query)
+fn components(schema: &mut SchemaUi, canvas: &mut CanvasView, palette: &mut PaletteState, editor: &mut Editor, ui: &mut Ui, place: Place) {
+    let query = palette.query.trim().to_string();
+    let components: Vec<_> = crate::palette_search::named_items(editor.project.components.iter(), |c| &c.name, &query).into_iter().cloned().collect();
+    let widgets: Vec<_> = crate::palette_search::named_items(editor.project.custom_code.iter().filter(|f| f.category == "Widgets"), |f| &f.name, &query)
         .into_iter().cloned().collect();
-    let slots: Vec<String> = match app.editing {
-        Editing::Component(id) => app.project.component(id).map(crate::widgets::child_slot::child_slot_names).unwrap_or_default(),
+    let slots: Vec<String> = match editor.editing {
+        Editing::Component(id) => editor.project.component(id).map(crate::widgets::child_slot::child_slot_names).unwrap_or_default(),
         _ => vec![],
     }.into_iter().filter(|name| query.is_empty() || name.to_lowercase().contains(&query.to_lowercase())).collect();
     if components.is_empty() && widgets.is_empty() && slots.is_empty() { return; }
@@ -604,15 +640,15 @@ fn components(app: &mut FlowApp, ui: &mut Ui, place: Place) {
                 let mut slot = Node::new(Kind::ChildSlot);
                 *slot.props.label_mut() = name.clone();
                 slot.name = name;
-                app.insert_node(slot, None);
+                editor.insert_node(slot, None);
             }
             ui.add_space(GRID_GAP);
         }
     }
-    let runtime = crate::canvas::editor_runtime(&app.project);
+    let runtime = crate::canvas::editor_runtime(&editor.project);
     if !components.is_empty() && section_title(ui, place, "Project Components", true) {
         // App Details › Show Component Preview in Palette: off, each component is its name only.
-        let previews = crate::settings::get(&app.project, "app.component_preview", "true") == "true";
+        let previews = crate::settings::get(&editor.project, "app.component_preview", "true") == "true";
         for component in &components {
             let (rect, response) = ui.allocate_exact_size(vec2(width, if previews { 316.0 } else { 42.0 }), Sense::click_and_drag());
             ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(("component_palette_widget", &component.name)), rect));
@@ -625,15 +661,15 @@ fn components(app: &mut FlowApp, ui: &mut Ui, place: Place) {
             }
             if previews {
                 let preview = Rect::from_min_max(rect.min + vec2(12.0, 40.0), rect.max - vec2(12.0, 12.0));
-                let mut renderer = crate::render::Renderer::new(&app.project, &runtime, ui.painter().with_clip_rect(preview.intersect(ui.clip_rect())),
-                    app.canvas_dark, preview.width() / 390.0, false, 0.0);
+                let mut renderer = crate::render::Renderer::new(&editor.project, &runtime, ui.painter().with_clip_rect(preview.intersect(ui.clip_rect())),
+                    canvas.dark, preview.width() / 390.0, false, 0.0);
                 renderer.draw(&component.root, preview, 0);
             }
             if response.drag_started() { egui::DragAndDrop::set_payload(ui.ctx(), DragItem::Component(component.id)); }
             if response.clicked() {
                 if let Some(target) = ui.ctx().data_mut(|d| d.get_temp::<u64>(egui::Id::new("palette_add_target"))) {
-                    let index = app.root().and_then(|r| r.find(target)).map(|n| n.children.len()).unwrap_or(0);
-                    app.add_component(component.id, Some((target, index)));
+                    let index = editor.root().and_then(|r| r.find(target)).map(|n| n.children.len()).unwrap_or(0);
+                    editor.add_component(component.id, Some((target, index)));
                     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("palette_added"), true));
                 }
             }
@@ -658,16 +694,16 @@ fn components(app: &mut FlowApp, ui: &mut Ui, place: Place) {
             ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(("custom_palette_edit", &file.name)), edit));
             if edit_response.hovered() { ui.painter().rect_filled(edit, 6, BUTTON_HOVER); }
             crate::widget_icons::WidgetIcon::new("flutterflow-icons", '\u{e91e}').paint(ui.painter(), edit.center(), 16.0, INK);
-            if edit_response.on_hover_text("Edit Custom Widget").clicked() { crate::custom::edit_widget(app, &file.name); }
+            if edit_response.on_hover_text("Edit Custom Widget").clicked() { crate::custom::edit_widget(schema, editor, &file.name); }
             ui.add_space(GRID_GAP);
         }
     }
 }
 
 /// Theme widgets: the project's widget styles (none in a new project: an empty list, 81-onglet-theme-widgets).
-fn theme_widgets(app: &mut FlowApp, ui: &mut Ui) {
-    let query = app.palette_query.trim().to_lowercase();
-    let styles: Vec<_> = app.project.theme.widgets.iter().filter(|s| s.name.to_lowercase().contains(&query)).cloned().collect();
+fn theme_widgets(palette: &mut PaletteState, editor: &mut Editor, ui: &mut Ui) {
+    let query = palette.query.trim().to_lowercase();
+    let styles: Vec<_> = editor.project.theme.widgets.iter().filter(|s| s.name.to_lowercase().contains(&query)).cloned().collect();
     if styles.is_empty() { return; }
     ui.add_space(LIST_TOP_PAD);
     let width = ui.available_width();
@@ -677,8 +713,8 @@ fn theme_widgets(app: &mut FlowApp, ui: &mut Ui) {
         style.kind.icon().paint(ui.painter(), pos2(rect.left() + 17.0, rect.center().y), 16.0, INK);
         ui.painter().text(pos2(rect.left() + 32.0, rect.center().y), Align2::LEFT_CENTER, &style.name, inter(13.0), if response.hovered() { WHITE } else { INK });
         if response.clicked() {
-            app.add_kind(style.kind, None);
-            if let Some(node) = app.selected_node_mut().as_deref_mut() { crate::theme_widgets::apply(&style, node); }
+            editor.add_kind(style.kind, None);
+            if let Some(node) = editor.selected_node_mut().as_deref_mut() { crate::theme_widgets::apply(&style, node); }
         }
     }
 }
@@ -712,13 +748,13 @@ fn reset_templates(ctx: &egui::Context) {
 }
 
 /// Whether the docked palette shows the Templates (their list ends above Use My Theme).
-pub fn shows_templates(app: &FlowApp, ctx: &egui::Context) -> bool { tab_of(app, ctx) == 2 }
+pub fn shows_templates(editor: &Editor, ctx: &egui::Context) -> bool { tab_of(editor, ctx) == 2 }
 
 // ---------------------------------------------------------------- the detached window
 
 /// « Add Elements », the palette detached (101-palette-detachee): a 300 × 650 window over the canvas's right, a grip,
 /// its title and ×; × closes it (the column stays on the explorer), the rail's palette icon docks it again.
-pub fn floating(app: &mut FlowApp, ctx: &egui::Context) {
+pub fn floating(schema: &mut SchemaUi, canvas: &mut CanvasView, left_panel: &mut LeftPanel, palette: &mut PaletteState, editor: &mut Editor, ctx: &egui::Context) {
     let id = egui::Id::new(FLOATING);
     if !ctx.data(|d| d.get_temp::<bool>(id).unwrap_or(false)) { return; }
     let screen = ctx.content_rect();
@@ -743,10 +779,10 @@ pub fn floating(app: &mut FlowApp, ctx: &egui::Context) {
         ui.painter().text(x.center(), Align2::CENTER_CENTER, crate::setup_kit::icon::X.to_string(), lucide(16.0), if response.hovered() { WHITE } else { INK });
         response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Close"));
         if response.clicked() { close = true; }
-        let left = app.left;
-        if app.left != LeftTab::Components { app.left = LeftTab::Palette; }
-        body(app, ui, frame, frame.top() + 43.0, Place::Floating);
-        app.left = left;
+        let left = editor.left;
+        if editor.left != LeftTab::Components { editor.left = LeftTab::Palette; }
+        body(schema, canvas, left_panel, palette, editor, ui, frame, frame.top() + 43.0, Place::Floating);
+        editor.left = left;
     });
     if close { ctx.data_mut(|d| d.insert_temp(id, false)); }
 }

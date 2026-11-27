@@ -9,6 +9,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::{Arc, Mutex};
+use crate::editor::Editor;
 
 /// The Flutter version the original's generated apps use ("Generated apps, Test Mode, and web and
 /// Android builds now use Flutter 3.47.8" in its changelog; "the current Flutter SDK (3.47.8)" in its UI).
@@ -245,11 +246,11 @@ pub fn project_folder(project: &crate::model::Project, path: Option<&Path>) -> P
 }
 
 /// Point Local Run (and the AI agent) at the open project's own folder; switching projects switches folders.
-pub fn ensure_folder(app: &mut FlowApp) {
-    let key = app.path.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| app.project.package_name.clone());
-    if app.local.export_dir.is_empty() || app.local.export_for != key {
-        app.local.export_dir = project_folder(&app.project, app.path.as_deref()).display().to_string();
-        app.local.export_for = key;
+pub fn ensure_folder(local: &mut LocalRun, editor: &mut Editor) {
+    let key = editor.path.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| editor.project.package_name.clone());
+    if local.export_dir.is_empty() || local.export_for != key {
+        local.export_dir = project_folder(&editor.project, editor.path.as_deref()).display().to_string();
+        local.export_for = key;
     }
 }
 
@@ -1138,8 +1139,8 @@ fn project_hash(p: &crate::model::Project) -> u64 {
 
 /// Local Run's export step, as its button starts it (tests of other modules).
 #[cfg(test)]
-pub fn start_export_for_test(app: &mut FlowApp, ctx: &egui::Context) {
-    start_export(app, ctx);
+pub fn start_export_for_test(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
+    start_export(local, editor, ctx);
 }
 
 /// Said after the custom code's errors, when Local Run stops on them.
@@ -1147,11 +1148,11 @@ pub const CUSTOM_CODE_ERRORS: &str = "[CLI ERROR] The custom code doesn't compil
 
 /// Code Export: create the Flutter project once (flutter create), write the generated code,
 /// format it (optional), fetch packages and point VS Code at the chosen SDK.
-fn start_export(app: &mut FlowApp, ctx: &egui::Context) {
+fn start_export(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
     // Custom code Dart's analyzer already found wrong (crate::code_check): stop now, before minutes of build.
-    let known = crate::code_check::known_errors(&app.project);
-    let check_dir = crate::code_check::work_dir(&app.project, &crate::code_check::owner_of(&app.project, app.path.as_deref()));
-    let lr = &mut app.local;
+    let known = crate::code_check::known_errors(&editor.project);
+    let check_dir = crate::code_check::work_dir(&editor.project, &crate::code_check::owner_of(&editor.project, editor.path.as_deref()));
+    let lr = &mut *local;
     let Some(sdk) = lr.current_sdk().cloned() else { return };
     if !known.is_empty() {
         let mut lines: Vec<String> = known.iter().map(|e| format!("[CLI ERROR] {}", e.describe())).collect();
@@ -1162,20 +1163,20 @@ fn start_export(app: &mut FlowApp, ctx: &egui::Context) {
     let flutter = sdk.path.join("bin/flutter");
     let dart = sdk.path.join("bin/dart");
     let dir = lr.project_dir();
-    let files = crate::codegen::all_files(&app.project);
-    let project = app.project.clone();
+    let files = crate::codegen::all_files(&editor.project);
+    let project = editor.project.clone();
     let platforms = crate::platform_settings::enabled(&project);
     if platforms.is_empty() {
         lr.export_task.lock().unwrap().lines.push("[CLI ERROR] Enable at least one platform in Settings > Platforms.".into());
         return;
     }
-    let perms = crate::settings::enabled_permissions(&app.project);
-    let package = app.project.package_name.clone();
+    let perms = crate::settings::enabled_permissions(&editor.project);
+    let package = editor.project.package_name.clone();
     let format = lr.format_code;
     let path = path_env(&sdk.path);
-    lr.exported_hash = project_hash(&app.project);
-    lr.last_pubspec = crate::codegen::pubspec(&app.project).text;
-    lr.last_state_sig = state_sig(&app.project);
+    lr.exported_hash = project_hash(&editor.project);
+    lr.last_pubspec = crate::codegen::pubspec(&editor.project).text;
+    lr.last_state_sig = state_sig(&editor.project);
     let task = lr.export_task.clone();
     *task.lock().unwrap() = Task { running: true, ..Default::default() };
     let ctx = ctx.clone();
@@ -1510,30 +1511,30 @@ fn start_clean(lr: &mut LocalRun, ctx: &egui::Context) {
 /// state model fields".
 /// Work that runs every frame while Local Run is in use (setup window, panel or runs): device list, queued
 /// runs, forced stops and runs waiting for their export.
-fn housekeeping(app: &mut FlowApp, ctx: &egui::Context) {
+fn housekeeping(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
     // parse the device list once its command finishes
     {
-        let t = app.local.devices_task.lock().unwrap();
-        if !t.running && t.code.is_some() && app.local.parsed_devices_at != t.lines.len() {
+        let t = local.devices_task.lock().unwrap();
+        if !t.running && t.code.is_some() && local.parsed_devices_at != t.lines.len() {
             let devices = parse_devices(&t.lines);
             let n = t.lines.len();
             drop(t);
-            app.local.devices = devices;
-            app.local.parsed_devices_at = n;
-            if app.local.selected.is_empty() {
-                if let Some(d) = app.local.devices.iter().find(|d| d.supported && d.platform.contains("darwin")).or(app.local.devices.iter().find(|d| d.supported)) {
-                    app.local.selected.insert(d.id.clone());
+            local.devices = devices;
+            local.parsed_devices_at = n;
+            if local.selected.is_empty() {
+                if let Some(d) = local.devices.iter().find(|d| d.supported && d.platform.contains("darwin")).or(local.devices.iter().find(|d| d.supported)) {
+                    local.selected.insert(d.id.clone());
                 }
             }
         }
     }
     // Try again / Clean and run again: start once the clean and the export are done
-    if app.local.pending_run.is_some() && !app.local.clean_task.lock().unwrap().running && !app.local.export_task.lock().unwrap().running && !app.local.run_after_export {
-        let t = app.local.pending_run.take().unwrap_or_default();
-        start_run(app, ctx, t);
+    if local.pending_run.is_some() && !local.clean_task.lock().unwrap().running && !local.export_task.lock().unwrap().running && !local.run_after_export {
+        let t = local.pending_run.take().unwrap_or_default();
+        start_run(local, editor, ctx, t);
     }
     // a stopped run that didn't quit: end it
-    for s in &app.local.sessions {
+    for s in &local.sessions {
         let due = s.kill_at.lock().unwrap().map(|t| t.elapsed().as_secs_f32() > 5.0).unwrap_or(false);
         if due {
             *s.kill_at.lock().unwrap() = None;
@@ -1544,20 +1545,20 @@ fn housekeeping(app: &mut FlowApp, ctx: &egui::Context) {
         }
     }
     // a run waiting for the export to finish
-    if app.local.run_after_export {
+    if local.run_after_export {
         let (running, code) = {
-            let t = app.local.export_task.lock().unwrap();
+            let t = local.export_task.lock().unwrap();
             (t.running, t.code)
         };
         if !running {
-            app.local.run_after_export = false;
+            local.run_after_export = false;
             if code == Some(0) {
-                let targets = std::mem::take(&mut app.local.run_targets);
-                let devs: Vec<FDevice> = app.local.devices.iter().filter(|d| targets.contains(&d.id)).cloned().collect();
-                let web = crate::platform_settings::web_build_args(&app.project);
+                let targets = std::mem::take(&mut local.run_targets);
+                let devs: Vec<FDevice> = local.devices.iter().filter(|d| targets.contains(&d.id)).cloned().collect();
+                let web = crate::platform_settings::web_build_args(&editor.project);
                 for d in devs {
                     let extra = if d.platform.starts_with("web") { web.clone() } else { vec![] };
-                    start_session(&mut app.local, ctx, d, &extra);
+                    start_session(local, ctx, d, &extra);
                 }
             }
         }
@@ -1567,25 +1568,25 @@ fn housekeeping(app: &mut FlowApp, ctx: &egui::Context) {
 
 pub const RELOAD_BUSY: &str = "[CLI INFO] Hot reload already in progress, skipping";
 
-pub fn tick(app: &mut FlowApp, ctx: &egui::Context) {
-    if app.local.open || app.local.panel || !app.local.sessions.is_empty() || app.local.pending_run.is_some() || app.local.run_after_export {
-        housekeeping(app, ctx);
+pub fn tick(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
+    if local.open || local.panel || !local.sessions.is_empty() || local.pending_run.is_some() || local.run_after_export {
+        housekeeping(local, editor, ctx);
     }
     {
-        let mut t = app.local.platform_task.lock().unwrap();
+        let mut t = local.platform_task.lock().unwrap();
         if !t.running && t.code == Some(0) && !t.lines.iter().any(|l| l == "[checked]") {
             t.lines.push("[checked]".into());
-            let xc = app.local.xcode.clone();
+            let xc = local.xcode.clone();
             std::thread::spawn(move || *xc.lock().unwrap() = check_xcode());
         }
     }
-    if app.local.sessions.is_empty() || app.time - app.local.last_check < 1.0 {
+    if local.sessions.is_empty() || editor.time - local.last_check < 1.0 {
         return;
     }
-    app.local.last_check = app.time;
+    local.last_check = editor.time;
     // a reload the running app rejected: restart it, when allowed
-    if app.local.auto_restart {
-        for s in app.local.sessions.iter_mut() {
+    if local.auto_restart {
+        for s in local.sessions.iter_mut() {
             let log = s.log.lock().unwrap();
             let rejected = log[s.scanned.min(log.len())..].iter().any(|l| {
                 let l = l.to_lowercase();
@@ -1599,16 +1600,16 @@ pub fn tick(app: &mut FlowApp, ctx: &egui::Context) {
             }
         }
     }
-    if !app.local.auto_reload || app.local.running_count() == 0 || app.local.export_task.lock().unwrap().running || app.dirty_at.is_some() {
+    if !local.auto_reload || local.running_count() == 0 || local.export_task.lock().unwrap().running || editor.dirty_at.is_some() {
         return;
     }
-    let h = project_hash(&app.project);
-    if h == app.local.exported_hash {
+    let h = project_hash(&editor.project);
+    if h == local.exported_hash {
         return;
     }
     // "[CLI INFO] Hot reload already in progress, skipping" (0x3e3f740): wait for the reload that's running;
     // the change is picked up on a later check because the exported hash isn't updated yet.
-    let busy: Vec<Shared<Vec<String>>> = app.local.sessions.iter().filter(|s| matches!(s.status.lock().unwrap().as_str(), "Reloading" | "Restarting")).map(|s| s.log.clone()).collect();
+    let busy: Vec<Shared<Vec<String>>> = local.sessions.iter().filter(|s| matches!(s.status.lock().unwrap().as_str(), "Reloading" | "Restarting")).map(|s| s.log.clone()).collect();
     if !busy.is_empty() {
         for log in busy {
             let mut l = log.lock().unwrap();
@@ -1618,29 +1619,28 @@ pub fn tick(app: &mut FlowApp, ctx: &egui::Context) {
         }
         return;
     }
-    app.local.exported_hash = h;
-    let pubspec = crate::codegen::pubspec(&app.project).text;
-    let sig = state_sig(&app.project);
-    let new_deps = pubspec != app.local.last_pubspec;
-    let new_fields = sig != app.local.last_state_sig;
-    app.local.last_pubspec = pubspec;
-    app.local.last_state_sig = sig;
-    let dir = app.local.project_dir();
-    let files: Vec<crate::codegen::CodeFile> = crate::codegen::all_files(&app.project).into_iter().filter(|f| f.path.starts_with("lib/") || f.path == "pubspec.yaml").collect();
-    if let Err(e) = write_files(&dir, &files, &app.project) {
-        for s in &app.local.sessions {
+    local.exported_hash = h;
+    let pubspec = crate::codegen::pubspec(&editor.project).text;
+    let sig = state_sig(&editor.project);
+    let new_deps = pubspec != local.last_pubspec;
+    let new_fields = sig != local.last_state_sig;
+    local.last_pubspec = pubspec;
+    local.last_state_sig = sig;
+    let dir = local.project_dir();
+    let files: Vec<crate::codegen::CodeFile> = crate::codegen::all_files(&editor.project).into_iter().filter(|f| f.path.starts_with("lib/") || f.path == "pubspec.yaml").collect();
+    if let Err(e) = write_files(&dir, &files, &editor.project) {
+        for s in &local.sessions {
             s.log.lock().unwrap().push(format!("[AUTO-RELOAD] Error during auto hot reload: {e}"));
         }
         return;
     }
-    let running: Vec<(Shared<Option<ChildStdin>>, Shared<Vec<String>>)> = app
-        .local
+    let running: Vec<(Shared<Option<ChildStdin>>, Shared<Vec<String>>)> = local
         .sessions
         .iter()
         .filter(|s| s.status.lock().unwrap().as_str() == "Running")
         .map(|s| (s.stdin.clone(), s.log.clone()))
         .collect();
-    let restart = app.local.auto_restart && (new_deps || new_fields);
+    let restart = local.auto_restart && (new_deps || new_fields);
     if !restart {
         for (stdin, log) in &running {
             let mut l = log.lock().unwrap();
@@ -1657,7 +1657,7 @@ pub fn tick(app: &mut FlowApp, ctx: &egui::Context) {
         return;
     }
     // full restart, with pub get first when packages changed
-    let Some(sdk) = app.local.current_sdk().cloned() else { return };
+    let Some(sdk) = local.current_sdk().cloned() else { return };
     let ctx = ctx.clone();
     std::thread::spawn(move || {
         for (_, log) in &running {
@@ -1765,23 +1765,23 @@ fn status_color(s: &str) -> Color32 {
 /// Local Run lives in one window of its own (a separate OS window, not inside the editor), with two tabs:
 /// Run (devices, runs and logs) and Setup (Flutter SDK, Doctor, Code Export, IDE). The editor keeps only the
 /// small controls in its top bar.
-pub fn window(app: &mut FlowApp, ctx: &egui::Context) {
+pub fn window(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
     // older entry points ask for the setup steps: open the window on its Setup tab
-    if app.local.open {
-        app.local.open = false;
-        app.local.panel = true;
-        app.local.tab = 1;
+    if local.open {
+        local.open = false;
+        local.panel = true;
+        local.tab = 1;
     }
-    logs_window(app, ctx);
-    if !app.local.panel {
+    logs_window(local, editor, ctx);
+    if !local.panel {
         return;
     }
-    if !app.local.detected {
-        app.local.refresh_detection();
+    if !local.detected {
+        local.refresh_detection();
     }
-    ensure_folder(app);
-    let title = format!("Local Run — {}", app.project.name);
-    if app.local.embed {
+    ensure_folder(local, editor);
+    let title = format!("Local Run — {}", editor.project.name);
+    if local.embed {
         let mut open = true;
         egui::Window::new(RichText::new(format!("⚡ {title}")).strong())
             .id(egui::Id::new("local_run_embedded"))
@@ -1789,8 +1789,8 @@ pub fn window(app: &mut FlowApp, ctx: &egui::Context) {
             .fixed_size(vec2(760.0, 860.0))
             .collapsible(false)
             .frame(egui::Frame::window(&ctx.style()).fill(BG).stroke(Stroke::new(1.0, BORDER)).corner_radius(14).inner_margin(egui::Margin::same(12)))
-            .show(ctx, |ui| contents(app, ui));
-        app.local.panel = open;
+            .show(ctx, |ui| contents(local, editor, ui));
+        local.panel = open;
         return;
     }
     let builder = egui::ViewportBuilder::default().with_title(&title).with_inner_size([760.0, 900.0]).with_min_inner_size([520.0, 560.0]);
@@ -1798,32 +1798,32 @@ pub fn window(app: &mut FlowApp, ctx: &egui::Context) {
         if class == egui::ViewportClass::Embedded {
             // this platform can't open another window: show it on top of the editor instead
             let mut open = true;
-            egui::Window::new(RichText::new("⚡ Local Run").strong()).open(&mut open).fixed_size(vec2(760.0, 860.0)).show(vctx, |ui| contents(app, ui));
-            app.local.panel = open;
+            egui::Window::new(RichText::new("⚡ Local Run").strong()).open(&mut open).fixed_size(vec2(760.0, 860.0)).show(vctx, |ui| contents(local, editor, ui));
+            local.panel = open;
         } else {
-            egui::CentralPanel::default().frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin::same(12))).show(vctx, |ui| contents(app, ui));
+            egui::CentralPanel::default().frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin::same(12))).show(vctx, |ui| contents(local, editor, ui));
             if vctx.input(|i| i.viewport().close_requested()) {
-                app.local.panel = false;
+                local.panel = false;
             }
         }
     });
 }
 
-fn contents(app: &mut FlowApp, ui: &mut Ui) {
+fn contents(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
-    header_bar(app, ui);
+    header_bar(local, editor, ui);
     ui.add_space(8.0);
-    let ready = app.local.current_sdk().is_some();
+    let ready = local.current_sdk().is_some();
     ui.horizontal(|ui| {
         for (i, name) in ["▶  Run", "⚙  Setup"].iter().enumerate() {
-            let on = app.local.tab == i;
+            let on = local.tab == i;
             let b = egui::Button::new(RichText::new(*name).strong().color(if on { Color32::WHITE } else { TEXT }))
                 .fill(if on { ACCENT } else { PANEL2 })
                 .stroke(Stroke::new(1.0, if on { ACCENT } else { BORDER }))
                 .corner_radius(8.0)
                 .min_size(vec2(110.0, 30.0));
             if ui.add(b).clicked() {
-                app.local.tab = i;
+                local.tab = i;
             }
         }
         if !ready {
@@ -1831,22 +1831,22 @@ fn contents(app: &mut FlowApp, ui: &mut Ui) {
         }
     });
     ui.add_space(6.0);
-    if app.local.tab == 1 {
-        setup_tab(app, ui, &ctx);
+    if local.tab == 1 {
+        setup_tab(local, editor, ui, &ctx);
     } else {
-        panel(app, ui);
+        panel(local, editor, ui);
     }
 }
 
 /// The setup steps, one after the other (the original's "Local Run setup", 0x41d9e60).
-fn setup_tab(app: &mut FlowApp, ui: &mut Ui, ctx: &egui::Context) {
-    if app.local.step > 3 {
-        app.local.step = 0;
+fn setup_tab(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui, ctx: &egui::Context) {
+    if local.step > 3 {
+        local.step = 0;
     }
-    let done = step_done(&app.local);
+    let done = step_done(local);
     ui.horizontal_wrapped(|ui| {
         for (i, s) in STEPS.iter().take(4).enumerate() {
-            let on = app.local.step == i;
+            let on = local.step == i;
             let mark = if done[i] { "✔" } else { "○" };
             let b = egui::Button::new(RichText::new(format!("{mark} {}. {s}", i + 1)).size(12.5).color(if on { Color32::WHITE } else if done[i] { GREEN } else { TEXT }))
                 .fill(if on { Color32::from_rgb(0x2A, 0x26, 0x55) } else { PANEL })
@@ -1854,7 +1854,7 @@ fn setup_tab(app: &mut FlowApp, ui: &mut Ui, ctx: &egui::Context) {
                 .corner_radius(8.0)
                 .min_size(vec2(0.0, 28.0));
             if ui.add(b).clicked() {
-                app.local.step = i;
+                local.step = i;
             }
             if i < 3 {
                 ui.label(RichText::new("›").color(MUTED));
@@ -1863,33 +1863,33 @@ fn setup_tab(app: &mut FlowApp, ui: &mut Ui, ctx: &egui::Context) {
     });
     ui.separator();
     let h = ui.available_height() - 44.0;
-    egui::ScrollArea::vertical().id_salt("lr_setup").max_height(h.max(200.0)).auto_shrink([false, false]).show(ui, |ui| match app.local.step {
-        0 => setup_step(app, ui),
-        1 => doctor_step(app, ui, ctx),
-        2 => export_step(app, ui, ctx),
-        _ => ide_step(app, ui),
+    egui::ScrollArea::vertical().id_salt("lr_setup").max_height(h.max(200.0)).auto_shrink([false, false]).show(ui, |ui| match local.step {
+        0 => setup_step(local, ui),
+        1 => doctor_step(local, ui, ctx),
+        2 => export_step(local, editor, ui, ctx),
+        _ => ide_step(local, editor, ui),
     });
     ui.separator();
     ui.horizontal(|ui| {
-        let step = app.local.step;
+        let step = local.step;
         if step > 0 && ui.button("‹ Back").clicked() {
-            app.local.step -= 1;
+            local.step -= 1;
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if step < 3 {
                 if ui.add(egui::Button::new(RichText::new("Next ›").color(Color32::WHITE)).fill(ACCENT)).clicked() {
-                    app.local.step += 1;
+                    local.step += 1;
                 }
-            } else if ui.add_enabled(app.local.current_sdk().is_some(), egui::Button::new(RichText::new("Done: run on devices ▶").color(Color32::WHITE)).fill(ACCENT)).clicked() {
-                app.local.tab = 0;
+            } else if ui.add_enabled(local.current_sdk().is_some(), egui::Button::new(RichText::new("Done: run on devices ▶").color(Color32::WHITE)).fill(ACCENT)).clicked() {
+                local.tab = 0;
             }
         });
     });
 }
 
 /// Always-visible strip: SDK, project folder and quick access to Xcode, the IDE and Finder.
-fn header_bar(app: &mut FlowApp, ui: &mut Ui) {
-    let lr = &mut app.local;
+fn header_bar(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
+    let lr = &mut *local;
     let dir = lr.project_dir();
     let exported = dir.join("pubspec.yaml").exists();
     egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(10).inner_margin(egui::Margin::symmetric(10, 6)).show(ui, |ui| {
@@ -1915,13 +1915,13 @@ fn header_bar(app: &mut FlowApp, ui: &mut Ui) {
             ui.label(RichText::new(format!("📁 {}", dir.display())).color(MUTED).size(12.0)).on_hover_text("Project folder (Code Export)");
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.add_enabled(exported, egui::Button::new("📂 Finder")).on_hover_text("Access Exported Project").clicked() {
-                    if let Err(e) = crate::open_with::open_folder(&dir) { app.toasts.push((e, app.time + 3.0)); }
+                    if let Err(e) = crate::open_with::open_folder(&dir) { editor.toasts.push((e, editor.time + 3.0)); }
                 }
                 if !lr.ide.is_empty() && lr.ide != "Xcode" {
                     let app_path = lr.ides.iter().find(|i| i.0 == lr.ide).map(|i| i.1.clone());
                     if ui.add_enabled(exported && app_path.is_some(), egui::Button::new(format!("Open in {}", lr.ide))).clicked() {
                         if let Some(a) = app_path {
-                            if let Err(e) = crate::open_with::open_in_ide(&a.display().to_string(), &dir) { app.toasts.push((e, app.time + 3.0)); }
+                            if let Err(e) = crate::open_with::open_in_ide(&a.display().to_string(), &dir) { editor.toasts.push((e, editor.time + 3.0)); }
                         }
                     }
                 }
@@ -1956,9 +1956,9 @@ fn heading(ui: &mut Ui, title: &str, sub: &str) {
     ui.add_space(8.0);
 }
 
-fn setup_step(app: &mut FlowApp, ui: &mut Ui) {
+fn setup_step(local: &mut LocalRun, ui: &mut Ui) {
     heading(ui, "Set up the Flutter SDK", "Local Run needs the Flutter SDK. Choose which one to use; the generated code targets Flutter 3.47.8.");
-    let lr = &mut app.local;
+    let lr = &mut *local;
     if lr.sdks.is_empty() {
         egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, YELLOW)).corner_radius(10).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
             ui.label(RichText::new("No Flutter SDK found").strong().color(YELLOW));
@@ -2070,9 +2070,9 @@ fn setup_step(app: &mut FlowApp, ui: &mut Ui) {
     }
 }
 
-fn doctor_step(app: &mut FlowApp, ui: &mut Ui, ctx: &egui::Context) {
+fn doctor_step(local: &mut LocalRun, ui: &mut Ui, ctx: &egui::Context) {
     heading(ui, "Flutter Doctor", "Flutter Doctor checks your Flutter installation and the tools it depends on.");
-    let lr = &mut app.local;
+    let lr = &mut *local;
     let (running, lines, code) = {
         let t = lr.doctor.lock().unwrap();
         (t.running, t.lines.clone(), t.code)
@@ -2107,10 +2107,10 @@ fn doctor_step(app: &mut FlowApp, ui: &mut Ui, ctx: &egui::Context) {
     }
 }
 
-fn export_step(app: &mut FlowApp, ui: &mut Ui, ctx: &egui::Context) {
+fn export_step(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui, ctx: &egui::Context) {
     heading(ui, "Code Export", "Choose how Local Run exports your project code. The first export creates the Flutter project (iOS, Android, macOS and web).");
     {
-        let lr = &mut app.local;
+        let lr = &mut *local;
         ui.horizontal(|ui| {
             ui.label("Project folder");
             ui.add(egui::TextEdit::singleline(&mut lr.export_dir).desired_width(420.0));
@@ -2128,35 +2128,35 @@ fn export_step(app: &mut FlowApp, ui: &mut Ui, ctx: &egui::Context) {
     }
     ui.add_space(6.0);
     let (running, lines, code) = {
-        let t = app.local.export_task.lock().unwrap();
+        let t = local.export_task.lock().unwrap();
         (t.running, t.lines.clone(), t.code)
     };
     ui.horizontal(|ui| {
-        if ui.add_enabled(!running && app.local.current_sdk().is_some(), egui::Button::new(RichText::new("⬇ Export code").color(Color32::WHITE)).fill(ACCENT)).clicked() {
-            start_export(app, ctx);
+        if ui.add_enabled(!running && local.current_sdk().is_some(), egui::Button::new(RichText::new("⬇ Export code").color(Color32::WHITE)).fill(ACCENT)).clicked() {
+            start_export(local, editor, ctx);
         }
         if running {
             ui.spinner();
             ui.label(RichText::new("Exporting the generated code…").color(MUTED));
         }
-        if ui.add_enabled(app.local.project_dir().exists(), egui::Button::new("📂 Access Exported Project")).clicked() {
-            if let Err(e) = crate::open_with::open_folder(&app.local.project_dir()) { app.toast(e); }
+        if ui.add_enabled(local.project_dir().exists(), egui::Button::new("📂 Access Exported Project")).clicked() {
+            if let Err(e) = crate::open_with::open_folder(&local.project_dir()) { editor.toast(e); }
         }
     });
     ui.add_space(6.0);
     task_log(ui, "export_log", &lines, 360.0);
     if code == Some(0) && ui.add(egui::Button::new(RichText::new("Next: Configure IDE →").color(Color32::WHITE)).fill(ACCENT)).clicked() {
-        app.local.step = 3;
+        local.step = 3;
     }
 }
 
-fn ide_step(app: &mut FlowApp, ui: &mut Ui) {
+fn ide_step(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
     heading(
         ui,
         "Configure IDE",
         "Set an IDE to open and debug your project locally. Changes made in the IDE do not sync back and are overwritten when you edit the project here.",
     );
-    let lr = &mut app.local;
+    let lr = &mut *local;
     let dir = lr.project_dir();
     let exported = dir.join("pubspec.yaml").exists();
     if !exported {
@@ -2204,7 +2204,7 @@ fn ide_step(app: &mut FlowApp, ui: &mut Ui) {
             failed = Some(e);
         }
     }
-    if let Some(e) = failed { app.toasts.push((e, app.time + 3.0)); }
+    if let Some(e) = failed { editor.toasts.push((e, editor.time + 3.0)); }
     ui.add_space(8.0);
     if let Some(s) = lr.current_sdk() {
         ui.label(RichText::new(format!("Point your IDE at the Flutter SDK: {}  (written to .vscode/settings.json on export)", s.path.display())).color(MUTED).size(12.0));
@@ -2277,26 +2277,26 @@ fn status_text(st: &str) -> &str {
     }
 }
 
-fn start_run(app: &mut FlowApp, ctx: &egui::Context, targets: Vec<String>) {
-    app.local.last_targets = targets.clone();
-    app.local.run_targets = targets;
-    app.local.run_after_export = true;
-    app.local.confirm_ios = false;
-    start_export(app, ctx);
+fn start_run(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context, targets: Vec<String>) {
+    local.last_targets = targets.clone();
+    local.run_targets = targets;
+    local.run_after_export = true;
+    local.confirm_ios = false;
+    start_export(local, editor, ctx);
 }
 
-fn run_step(app: &mut FlowApp, ui: &mut Ui, ctx: &egui::Context) {
-    let xc = app.local.xcode.lock().unwrap().clone();
-    let path = app.local.current_sdk().map(|s| path_env(&s.path));
+fn run_step(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui, ctx: &egui::Context) {
+    let xc = local.xcode.lock().unwrap().clone();
+    let path = local.current_sdk().map(|s| path_env(&s.path));
     let (dev_running, emu_running, emu_lines) = {
-        let d = app.local.devices_task.lock().unwrap();
-        let e = app.local.emulators_task.lock().unwrap();
+        let d = local.devices_task.lock().unwrap();
+        let e = local.emulators_task.lock().unwrap();
         (d.running, e.running, e.lines.clone())
     };
     // first visit: fetch devices on our own
-    if app.local.devices.is_empty() && !dev_running && app.local.devices_task.lock().unwrap().code.is_none() {
-        if let (Some(f), Some(p)) = (app.local.flutter(), path.clone()) {
-            spawn_task(&app.local.devices_task, ctx, f, vec!["devices".into(), "--machine".into()], None, p);
+    if local.devices.is_empty() && !dev_running && local.devices_task.lock().unwrap().code.is_none() {
+        if let (Some(f), Some(p)) = (local.flutter(), path.clone()) {
+            spawn_task(&local.devices_task, ctx, f, vec!["devices".into(), "--machine".into()], None, p);
         }
     }
     ui.horizontal(|ui| {
@@ -2307,18 +2307,18 @@ fn run_step(app: &mut FlowApp, ui: &mut Ui, ctx: &egui::Context) {
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui.add_enabled(!dev_running && path.is_some(), egui::Button::new("⟳ Refresh devices")).clicked() {
-                if let (Some(f), Some(p)) = (app.local.flutter(), path.clone()) {
-                    spawn_task(&app.local.devices_task, ctx, f, vec!["devices".into(), "--machine".into()], None, p);
+                if let (Some(f), Some(p)) = (local.flutter(), path.clone()) {
+                    spawn_task(&local.devices_task, ctx, f, vec!["devices".into(), "--machine".into()], None, p);
                 }
             }
-            ui.checkbox(&mut app.local.show_unavailable, "Show unavailable devices");
+            ui.checkbox(&mut local.show_unavailable, "Show unavailable devices");
         });
     });
     ui.label(RichText::new("Choose the devices, run mode and brightness for this run. Can't find your device? Reconnect it or refresh the list.").color(MUTED));
     ui.add_space(6.0);
 
     // device cards grouped by platform
-    let lr = &mut app.local;
+    let lr = &mut *local;
     let mut quick_run: Option<String> = None;
     let mut groups: Vec<(&'static str, &'static str, Vec<FDevice>)> = vec![];
     for d in lr.devices.clone() {
@@ -2485,10 +2485,10 @@ fn run_step(app: &mut FlowApp, ui: &mut Ui, ctx: &egui::Context) {
             lr.confirm_ios = true;
             lr.run_targets = targets;
         } else {
-            start_run(app, ctx, targets);
+            start_run(local, editor, ctx, targets);
         }
     }
-    let lr = &mut app.local;
+    let lr = &mut *local;
     if lr.confirm_ios {
         let issue = diagnose(&["is not installed. Please download and install the platform".to_string()], &xc).remove(0);
         issue_card(lr, ui, ctx, &issue, false);
@@ -2502,11 +2502,11 @@ fn run_step(app: &mut FlowApp, ui: &mut Ui, ctx: &egui::Context) {
             }
         });
         if go {
-            let t = std::mem::take(&mut app.local.run_targets);
-            start_run(app, ctx, t);
+            let t = std::mem::take(&mut local.run_targets);
+            start_run(local, editor, ctx, t);
         }
     }
-    let lr = &mut app.local;
+    let lr = &mut *local;
 
     export_problems(lr, ui, ctx, &xc);
 
@@ -2601,9 +2601,9 @@ fn run_step(app: &mut FlowApp, ui: &mut Ui, ctx: &egui::Context) {
         // export the latest project, then start on this device again
         lr.sessions.remove(i);
         lr.log_view = None;
-        start_run(app, ctx, vec![id]);
+        start_run(local, editor, ctx, vec![id]);
     }
-    let lr = &mut app.local;
+    let lr = &mut *local;
     if matches!(st.as_str(), "Building" | "Reloading" | "Restarting") {
         let ph = phase(&lines, &st);
         let ios_first = ph == 2 && dev.platform.starts_with("ios") && lr.sessions.get(i).map(|s| s.started.elapsed().as_secs() > 60).unwrap_or(false);
@@ -2730,11 +2730,11 @@ pub fn status_line(lr: &LocalRun) -> (String, Color32) {
 
 /// Run on these devices, warning first when iOS can't build (see the iOS platform check).
 /// Refresh the device list from `flutter devices`. One probe at a time: a click while it runs is ignored.
-pub fn refresh_devices(app: &mut FlowApp, ctx: &egui::Context) {
-    if app.local.devices_task.lock().unwrap().running {
+pub fn refresh_devices(local: &mut LocalRun, ctx: &egui::Context) {
+    if local.devices_task.lock().unwrap().running {
         return;
     }
-    apply_fix(&mut app.local, ctx, &Fix::RefreshDevices, cfg!(target_os = "macos"));
+    apply_fix(local, ctx, &Fix::RefreshDevices, cfg!(target_os = "macos"));
 }
 
 /// The last automatic `flutter devices` of this process. The editor and the panel tests build many `FlowApp`s, and
@@ -2746,8 +2746,8 @@ const AUTO_PROBE_EVERY: std::time::Duration = std::time::Duration::from_secs(30)
 
 /// Probe the devices on a Run menu opening when the list is still empty, at most once every `AUTO_PROBE_EVERY` for
 /// the whole process. The explicit refresh button (`refresh_devices`) is not limited.
-pub fn auto_probe_devices(app: &mut FlowApp, ctx: &egui::Context) {
-    if !app.local.devices.is_empty() || app.local.devices_task.lock().unwrap().running {
+pub fn auto_probe_devices(local: &mut LocalRun, ctx: &egui::Context) {
+    if !local.devices.is_empty() || local.devices_task.lock().unwrap().running {
         return;
     }
     let mut last = LAST_AUTO_PROBE.lock().unwrap();
@@ -2756,48 +2756,48 @@ pub fn auto_probe_devices(app: &mut FlowApp, ctx: &egui::Context) {
     }
     *last = Some(std::time::Instant::now());
     drop(last);
-    refresh_devices(app, ctx);
+    refresh_devices(local, ctx);
 }
 
 /// The Run menu's play button: run the selected devices (all when none is checked).
-pub fn run_selected(app: &mut FlowApp, ctx: &egui::Context) {
-    let targets: Vec<String> = app.local.devices.iter()
-        .filter(|d| d.supported && app.local.selected.contains(&d.id))
+pub fn run_selected(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
+    let targets: Vec<String> = local.devices.iter()
+        .filter(|d| d.supported && local.selected.contains(&d.id))
         .map(|d| d.id.clone()).collect();
     if targets.is_empty() {
-        app.local.panel = true;
-        app.local.tab = 0;
+        local.panel = true;
+        local.tab = 0;
         return;
     }
-    request_run(app, ctx, targets);
+    request_run(local, editor, ctx, targets);
 }
 
 /// The Run menu's restart button: Flutter's "R" hot restart on every running session.
-pub fn restart_all(app: &mut FlowApp, ctx: &egui::Context) {
-    push_and_send(app, ctx, "R", None);
+pub fn restart_all(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
+    push_and_send(local, editor, ctx, "R", None);
 }
 
-fn request_run(app: &mut FlowApp, ctx: &egui::Context, targets: Vec<String>) {
-    let missing = app.local.xcode.lock().unwrap().missing_ios();
-    let ios = app.local.devices.iter().any(|d| targets.contains(&d.id) && d.platform.starts_with("ios"));
+fn request_run(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context, targets: Vec<String>) {
+    let missing = local.xcode.lock().unwrap().missing_ios();
+    let ios = local.devices.iter().any(|d| targets.contains(&d.id) && d.platform.starts_with("ios"));
     if ios && missing {
-        app.local.confirm_ios = true;
-        app.local.run_targets = targets;
-        app.local.panel = true;
+        local.confirm_ios = true;
+        local.run_targets = targets;
+        local.panel = true;
     } else {
-        start_run(app, ctx, targets);
+        start_run(local, editor, ctx, targets);
     }
 }
 
 /// Hot reload / hot restart from a button: write the latest generated code first (without it a manual reload
 /// has nothing new to load), run pub get when packages changed, then send the key to every running app.
 /// Hot reload every running app ("r" to the Flutter tool), the run menu's lightning button.
-pub fn hot_reload_all(app: &mut FlowApp, ctx: &egui::Context) {
-    push_and_send(app, ctx, "r", None);
+pub fn hot_reload_all(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
+    push_and_send(local, editor, ctx, "r", None);
 }
 
-fn push_and_send(app: &mut FlowApp, ctx: &egui::Context, key: &'static str, only: Option<usize>) {
-    let lr = &app.local;
+fn push_and_send(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context, key: &'static str, only: Option<usize>) {
+    let lr = &local;
     for (i, s) in lr.sessions.iter().enumerate() {
         if only.map(|o| o == i).unwrap_or(true) && matches!(s.status.lock().unwrap().as_str(), "Reloading" | "Restarting") {
             s.log.lock().unwrap().push(RELOAD_BUSY.into());
@@ -2814,18 +2814,18 @@ fn push_and_send(app: &mut FlowApp, ctx: &egui::Context, key: &'static str, only
         return;
     }
     let dir = lr.project_dir();
-    let files: Vec<crate::codegen::CodeFile> = crate::codegen::all_files(&app.project).into_iter().filter(|f| f.path.starts_with("lib/") || f.path == "pubspec.yaml").collect();
-    let pubspec = crate::codegen::pubspec(&app.project).text;
-    let new_deps = pubspec != app.local.last_pubspec;
-    if let Err(e) = write_files(&dir, &files, &app.project) {
+    let files: Vec<crate::codegen::CodeFile> = crate::codegen::all_files(&editor.project).into_iter().filter(|f| f.path.starts_with("lib/") || f.path == "pubspec.yaml").collect();
+    let pubspec = crate::codegen::pubspec(&editor.project).text;
+    let new_deps = pubspec != local.last_pubspec;
+    if let Err(e) = write_files(&dir, &files, &editor.project) {
         for (_, log) in &targets {
             log.lock().unwrap().push(format!("Failed to export code: {e}"));
         }
         return;
     }
-    app.local.exported_hash = project_hash(&app.project);
-    app.local.last_pubspec = pubspec;
-    app.local.last_state_sig = state_sig(&app.project);
+    local.exported_hash = project_hash(&editor.project);
+    local.last_pubspec = pubspec;
+    local.last_state_sig = state_sig(&editor.project);
     let send = move |targets: &[(Shared<Option<ChildStdin>>, Shared<Vec<String>>)], key: &str| {
         for (stdin, _) in targets {
             if let Some(i) = stdin.lock().unwrap().as_mut() {
@@ -2838,7 +2838,7 @@ fn push_and_send(app: &mut FlowApp, ctx: &egui::Context, key: &'static str, only
         send(&targets, key);
         return;
     }
-    let Some(sdk) = app.local.current_sdk().cloned() else { return };
+    let Some(sdk) = local.current_sdk().cloned() else { return };
     let ctx = ctx.clone();
     std::thread::spawn(move || {
         for (_, log) in &targets {
@@ -2864,9 +2864,9 @@ fn icon_button(ui: &mut Ui, enabled: bool, icon: &str, tip: &str, fill: Option<C
 }
 
 /// The controls the original puts in the top bar: status, devices, Run App / Stop, Hot Reload, Hot restart.
-pub fn top_bar_controls(app: &mut FlowApp, ui: &mut Ui) {
+pub fn top_bar_controls(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
-    let lr = &mut app.local;
+    let lr = &mut *local;
     let (status, col) = status_line(lr);
     let any_alive = lr.sessions.iter().any(|s| alive(&s.status.lock().unwrap()));
     let any_running = lr.sessions.iter().any(|s| s.status.lock().unwrap().as_str() == "Running");
@@ -2941,13 +2941,13 @@ pub fn top_bar_controls(app: &mut FlowApp, ui: &mut Ui) {
     });
     match action {
         Some("run") => {
-            app.local.panel = true;
-            request_run(app, &ctx, selected);
+            local.panel = true;
+            request_run(local, editor, &ctx, selected);
         }
-        Some("stop") => app.local.stop_all(),
-        Some("reload") => push_and_send(app, &ctx, "r", None),
-        Some("restart") => push_and_send(app, &ctx, "R", None),
-        Some("refresh") => apply_fix(&mut app.local, &ctx, &Fix::RefreshDevices, false),
+        Some("stop") => local.stop_all(),
+        Some("reload") => push_and_send(local, editor, &ctx, "r", None),
+        Some("restart") => push_and_send(local, editor, &ctx, "R", None),
+        Some("refresh") => apply_fix(local, &ctx, &Fix::RefreshDevices, false),
         _ => {}
     }
 }
@@ -2959,28 +2959,28 @@ fn section(ui: &mut Ui, title: &str) {
 }
 
 /// The docked Local Run panel.
-pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
+pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
-    if !app.local.detected {
-        app.local.refresh_detection();
+    if !local.detected {
+        local.refresh_detection();
     }
-    ensure_folder(app);
-    let xc = app.local.xcode.lock().unwrap().clone();
-    let path = app.local.current_sdk().map(|s| path_env(&s.path));
-    let dev_running = app.local.devices_task.lock().unwrap().running;
-    let export_running = app.local.export_task.lock().unwrap().running;
-    if app.local.devices.is_empty() && !dev_running && !export_running && app.local.devices_task.lock().unwrap().code.is_none() {
-        if let (Some(f), Some(p)) = (app.local.flutter(), path.clone()) {
-            spawn_task(&app.local.devices_task, &ctx, f, vec!["devices".into(), "--machine".into()], None, p);
+    ensure_folder(local, editor);
+    let xc = local.xcode.lock().unwrap().clone();
+    let path = local.current_sdk().map(|s| path_env(&s.path));
+    let dev_running = local.devices_task.lock().unwrap().running;
+    let export_running = local.export_task.lock().unwrap().running;
+    if local.devices.is_empty() && !dev_running && !export_running && local.devices_task.lock().unwrap().code.is_none() {
+        if let (Some(f), Some(p)) = (local.flutter(), path.clone()) {
+            spawn_task(&local.devices_task, &ctx, f, vec!["devices".into(), "--machine".into()], None, p);
         }
     }
-    let (status, scol) = status_line(&app.local);
+    let (status, scol) = status_line(local);
     let mut action: Option<(&str, Option<usize>)> = None;
     let mut run_on: Option<Vec<String>> = None;
 
     // header
     {
-        let lr = &mut app.local;
+        let lr = &mut *local;
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             ui.label(RichText::new("Local Run Status:").color(MUTED).size(12.5));
@@ -2991,7 +2991,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                     ui.set_min_width(230.0);
                     let exported = lr.project_dir().join("pubspec.yaml").exists();
                     if ui.add_enabled(exported, egui::Button::new("📂  Open Project Folder")).clicked() {
-                        if let Err(e) = crate::open_with::open_folder(&lr.project_dir()) { app.toasts.push((e, app.time + 3.0)); }
+                        if let Err(e) = crate::open_with::open_folder(&lr.project_dir()) { editor.toasts.push((e, editor.time + 3.0)); }
                     }
                     if ui.add_enabled(exported && xc.installed, egui::Button::new("🔨  Open in Xcode")).clicked() {
                         open_in_xcode(&lr.project_dir(), false);
@@ -2999,7 +2999,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                     if !lr.ide.is_empty() && lr.ide != "Xcode" {
                         if let Some(a) = lr.ides.iter().find(|i| i.0 == lr.ide).map(|i| i.1.clone()) {
                             if ui.add_enabled(exported, egui::Button::new(format!("</>  Open in {}", lr.ide))).clicked() {
-                                if let Err(e) = crate::open_with::open_in_ide(&a.display().to_string(), &lr.project_dir()) { app.toasts.push((e, app.time + 3.0)); }
+                                if let Err(e) = crate::open_with::open_in_ide(&a.display().to_string(), &lr.project_dir()) { editor.toasts.push((e, editor.time + 3.0)); }
                             }
                         }
                     }
@@ -3041,9 +3041,9 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
     }
 
     let avail = ui.available_height();
-    let logs_h = if app.local.show_logs && !app.local.sessions.is_empty() { (avail * 0.38).clamp(160.0, 420.0) } else { 0.0 };
+    let logs_h = if local.show_logs && !local.sessions.is_empty() { (avail * 0.38).clamp(160.0, 420.0) } else { 0.0 };
     egui::ScrollArea::vertical().id_salt("lr_panel").max_height((avail - logs_h - 30.0).max(120.0)).auto_shrink([false, true]).show(ui, |ui| {
-        let lr = &mut app.local;
+        let lr = &mut *local;
         // devices
         ui.horizontal(|ui| {
             ui.label(RichText::new("Selected Devices").strong().size(13.0));
@@ -3242,14 +3242,14 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
             }
         }
         // changes made since the app was built
-        if any_running && !lr.auto_reload && project_hash(&app.project) != lr.exported_hash {
+        if any_running && !lr.auto_reload && project_hash(&editor.project) != lr.exported_hash {
             egui::Frame::new().fill(Color32::from_rgb(0x1E, 0x22, 0x3A)).stroke(Stroke::new(1.0, ACCENT_HI)).corner_radius(8).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.label(RichText::new("Hot reload or restart to get\nthe latest version of the project.").color(TEXT));
                 ui.label(RichText::new("Use the Hot Reload button to push changes when you're ready.").color(MUTED).size(12.0));
             });
         }
-        let lr = &mut app.local;
+        let lr = &mut *local;
         if lr.confirm_ios {
             let issue = diagnose(&["is not installed. Please download and install the platform".to_string()], &xc).remove(0);
             issue_card(lr, ui, &ctx, &issue, false);
@@ -3358,7 +3358,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
     });
 
     // logs of the selected run
-    let lr = &mut app.local;
+    let lr = &mut *local;
     if lr.logs_popped {
         ui.separator();
         ui.horizontal(|ui| {
@@ -3373,14 +3373,14 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
     }
 
     if let Some(t) = run_on {
-        request_run(app, &ctx, t);
+        request_run(local, editor, &ctx, t);
     }
     match action {
-        Some(("refresh", _)) => apply_fix(&mut app.local, &ctx, &Fix::RefreshDevices, false),
-        Some(("reload", only)) | Some(("reload_one", only)) => push_and_send(app, &ctx, "r", only),
-        Some(("restart", only)) | Some(("restart_one", only)) => push_and_send(app, &ctx, "R", only),
+        Some(("refresh", _)) => apply_fix(local, &ctx, &Fix::RefreshDevices, false),
+        Some(("reload", only)) | Some(("reload_one", only)) => push_and_send(local, editor, &ctx, "r", only),
+        Some(("restart", only)) | Some(("restart_one", only)) => push_and_send(local, editor, &ctx, "R", only),
         Some(("stop", _)) => {
-            for s in &app.local.sessions {
+            for s in &local.sessions {
                 if alive(&s.status.lock().unwrap()) {
                     send_keys(s, "q");
                     *s.kill_at.lock().unwrap() = Some(std::time::Instant::now());
@@ -3388,27 +3388,27 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
             }
         }
         Some(("stop_one", Some(i))) => {
-            if let Some(s) = app.local.sessions.get(i) {
+            if let Some(s) = local.sessions.get(i) {
                 send_keys(s, "q");
                 *s.kill_at.lock().unwrap() = Some(std::time::Instant::now());
             }
         }
         Some(("close", Some(i))) => {
-            if i < app.local.sessions.len() {
-                app.local.sessions.remove(i);
-                app.local.log_view = None;
+            if i < local.sessions.len() {
+                local.sessions.remove(i);
+                local.log_view = None;
             }
         }
         Some(("again", Some(i))) => {
-            if i < app.local.sessions.len() {
-                let id = app.local.sessions.remove(i).device.id;
-                app.local.log_view = None;
-                start_run(app, &ctx, vec![id]);
+            if i < local.sessions.len() {
+                let id = local.sessions.remove(i).device.id;
+                local.log_view = None;
+                start_run(local, editor, &ctx, vec![id]);
             }
         }
         Some(("run_anyway", _)) => {
-            let t = std::mem::take(&mut app.local.run_targets);
-            start_run(app, &ctx, t);
+            let t = std::mem::take(&mut local.run_targets);
+            start_run(local, editor, &ctx, t);
         }
         _ => {}
     }
@@ -3483,27 +3483,27 @@ fn logs_view(lr: &mut LocalRun, ui: &mut Ui, popped: bool) {
 
 /// The separate Debug Logs window (the original's DebugLogsWindowV2 on the "flutterflow/debug_logs_window"
 /// channel, 0x421d840), opened with "Open in separate window".
-fn logs_window(app: &mut FlowApp, ctx: &egui::Context) {
-    if !app.local.logs_popped {
+fn logs_window(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
+    if !local.logs_popped {
         return;
     }
-    let title = format!("Debug Logs — {}", app.project.name);
-    if app.local.embed {
+    let title = format!("Debug Logs — {}", editor.project.name);
+    if local.embed {
         let mut open = true;
-        egui::Window::new(RichText::new(&title).strong()).id(egui::Id::new("debug_logs_embedded")).open(&mut open).fixed_size(vec2(620.0, 520.0)).show(ctx, |ui| logs_view(&mut app.local, ui, true));
-        app.local.logs_popped = open;
+        egui::Window::new(RichText::new(&title).strong()).id(egui::Id::new("debug_logs_embedded")).open(&mut open).fixed_size(vec2(620.0, 520.0)).show(ctx, |ui| logs_view(local, ui, true));
+        local.logs_popped = open;
         return;
     }
     let builder = egui::ViewportBuilder::default().with_title(&title).with_inner_size([720.0, 560.0]).with_min_inner_size([420.0, 300.0]);
     ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("debug_logs_window"), builder, |vctx, class| {
         if class == egui::ViewportClass::Embedded {
             let mut open = true;
-            egui::Window::new(RichText::new("Debug Logs").strong()).open(&mut open).fixed_size(vec2(620.0, 520.0)).show(vctx, |ui| logs_view(&mut app.local, ui, true));
-            app.local.logs_popped = open;
+            egui::Window::new(RichText::new("Debug Logs").strong()).open(&mut open).fixed_size(vec2(620.0, 520.0)).show(vctx, |ui| logs_view(local, ui, true));
+            local.logs_popped = open;
         } else {
-            egui::CentralPanel::default().frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin::same(12))).show(vctx, |ui| logs_view(&mut app.local, ui, true));
+            egui::CentralPanel::default().frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin::same(12))).show(vctx, |ui| logs_view(local, ui, true));
             if vctx.input(|i| i.viewport().close_requested()) {
-                app.local.logs_popped = false;
+                local.logs_popped = false;
             }
         }
     });
@@ -3552,9 +3552,7 @@ mod tests {
     #[ignore = "needs a Flutter SDK with the Android toolchain, and runs it (minutes)"]
     fn local_run_exports_and_builds_the_app() {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
-        app.open_project(crate::model::project_from_template("Travel App", "Local Run Check"), None);
+        let mut app = FlowApp::for_test(&ctx, crate::model::project_from_template("Travel App", "Local Run Check"));
         app.local.sdks = detect_sdks("");
         assert!(!app.local.sdks.is_empty(), "no Flutter SDK found");
         app.local.sdk = 0;
@@ -3562,7 +3560,7 @@ mod tests {
             .unwrap_or_else(|_| std::env::temp_dir().join(format!("fullapp-local-run-{}", std::process::id())));
         let _ = std::fs::remove_dir_all(&dir);
         app.local.export_dir = dir.display().to_string();
-        start_export(&mut app, &ctx);
+        start_export(&mut app.local, &mut app.editor, &ctx);
         let started = std::time::Instant::now();
         while app.local.export_task.lock().unwrap().running {
             assert!(started.elapsed().as_secs() < 1200, "the export didn't end");

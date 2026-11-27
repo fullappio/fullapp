@@ -9,6 +9,9 @@
 use crate::app::*;
 use crate::model::*;
 use egui::{vec2, Color32, RichText, Stroke, Ui};
+use crate::canvas::CanvasView;
+use crate::editor::Editor;
+use crate::schema::SchemaUi;
 
 fn lucide(size: f32) -> egui::FontId { egui::FontId::new(size, egui::FontFamily::Name("lucide-light".into())) }
 fn bold(size: f32) -> egui::FontId { crate::settings_ui::bold(size) }
@@ -235,8 +238,8 @@ fn theme_color_choice(p: &mut Project, ui: &mut Ui, key: &str, label: &str, defa
     });
 }
 
-fn design_flyout(app: &mut FlowApp, ctx: &egui::Context, which: &str, anchor: egui::Rect) -> bool {
-    let p = app.project.scope();
+fn design_flyout(editor: &mut Editor, ctx: &egui::Context, which: &str, anchor: egui::Rect) -> bool {
+    let p = editor.project.scope();
     match which {
         "Design library" => flyout(ctx, which, anchor, "Design library", 230.0, |ui| {
             crate::settings_ui::note(ui, "Use a design system library to share one theme across projects. While connected, the theme here is read-only.");
@@ -337,11 +340,11 @@ fn design_flyout(app: &mut FlowApp, ctx: &egui::Context, which: &str, anchor: eg
     }
 }
 
-pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
-    let project_id = app.project.initial_page;
+pub fn panel(schema: &mut SchemaUi, canvas: &mut CanvasView, editor: &mut Editor, ui: &mut Ui) {
+    let project_id = editor.project.initial_page;
     ui.label(RichText::new("Theme").font(crate::setup_kit::semibold(14.0)).color(TEXT));
     ui.add_space(13.0);
-    let search = ui.add_sized([ui.available_width(), 33.0], egui::TextEdit::singleline(&mut app.schema.theme_search).hint_text("Search theme")
+    let search = ui.add_sized([ui.available_width(), 33.0], egui::TextEdit::singleline(&mut schema.theme_search).hint_text("Search theme")
         .background_color(Color32::TRANSPARENT).vertical_align(egui::Align::Center).margin(egui::Margin { left: 40, right: 8, top: 0, bottom: 0 }));
     ui.painter().text(search.rect.left_center() + vec2(22.0, 0.0), egui::Align2::CENTER_CENTER, '\u{e151}'.to_string(), lucide(24.0), MUTED);
     ui.painter().rect_stroke(search.rect, 8, Stroke::new(1.0, crate::setup_kit::FIELD_EDGE), egui::StrokeKind::Inside);
@@ -355,7 +358,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
     let mut start_open = ui.data(|d| d.get_temp::<bool>(start_open_id).unwrap_or(false));
     if start.clicked() { start_open = !start_open; ui.data_mut(|d| d.insert_temp(start_open_id, start_open)); }
     let mut action: Option<&'static str> = None;
-    let query = app.schema.theme_search.trim().to_lowercase();
+    let query = schema.theme_search.trim().to_lowercase();
     ui.add_space(2.0);
     let open_flyout_id = egui::Id::new("theme-design-flyout");
     let mut flyout_state: Option<(String, egui::Rect)> = ui.data(|d| d.get_temp(open_flyout_id));
@@ -367,19 +370,19 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
         if matches(&query, "Fonts Primary Secondary") {
             let (open, _) = section(ui, "fonts", "Fonts", None, &[], true, true);
             if open {
-                font(ui, "Primary", &mut *app.project.part(|p| &mut p.theme.heading_font));
-                font(ui, "Secondary", &mut *app.project.part(|p| &mut p.theme.body_font));
+                font(ui, "Primary", &mut *editor.project.part(|p| &mut p.theme.heading_font));
+                font(ui, "Secondary", &mut *editor.project.part(|p| &mut p.theme.body_font));
                 ui.add_space(9.0);
             }
         }
         if matches(&query, "Colors Brand Text surfaces Accents Status Custom Dark mode")
-            || app.project.theme.colors.iter().any(|c| c.name.to_lowercase().contains(&query)) {
-            let (open, icon) = section(ui, "colors", "Colors", None, &[('\u{e178}', if app.schema.theme_dark { "Editing dark colors • switch to light" } else { "Editing light colors • switch to dark" }, app.schema.theme_dark), ('\u{e13d}', "Add color", false)], app.theme_tab == 0, true);
+            || editor.project.theme.colors.iter().any(|c| c.name.to_lowercase().contains(&query)) {
+            let (open, icon) = section(ui, "colors", "Colors", None, &[('\u{e178}', if schema.theme_dark { "Editing dark colors • switch to light" } else { "Editing light colors • switch to dark" }, schema.theme_dark), ('\u{e13d}', "Add color", false)], schema.theme_tab == 0, true);
             match icon {
-                Some(0) => { app.schema.theme_dark = !app.schema.theme_dark; app.canvas_dark = app.schema.theme_dark; }
+                Some(0) => { schema.theme_dark = !schema.theme_dark; canvas.dark = schema.theme_dark; }
                 Some(_) => {
-                    let n = app.project.theme.colors.len().saturating_sub(15);
-                    app.project.scope().theme.colors.push(ThemeColor { name: format!("Custom Color {n}"), light: [0x85, 0x2C, 0xB0, 255], dark: [0x85, 0x2C, 0xB0, 255] });
+                    let n = editor.project.theme.colors.len().saturating_sub(15);
+                    editor.project.scope().theme.colors.push(ThemeColor { name: format!("Custom Color {n}"), light: [0x85, 0x2C, 0xB0, 255], dark: [0x85, 0x2C, 0xB0, 255] });
                 }
                 None => {}
             }
@@ -389,37 +392,37 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                     ui.label(RichText::new("Dark mode").size(13.0).color(MUTED));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.add_space(4.0);
-                        crate::settings_ui::switch(ui, &mut *app.project.part(|p| &mut p.theme.dark_mode_supported), "Dark mode");
+                        crate::settings_ui::switch(ui, &mut *editor.project.part(|p| &mut p.theme.dark_mode_supported), "Dark mode");
                     });
                 });
-                let dark = app.schema.theme_dark;
+                let dark = schema.theme_dark;
                 ui.add_space(1.0);
-                let count = app.project.theme.colors.len();
+                let count = editor.project.theme.colors.len();
                 for (name, start, end, default_open) in [("Brand", 0, 4, true), ("Text & surfaces", 4, 8, true), ("Accents", 8, 12, false), ("Status", 12, 16, false), ("Custom", 16, count, true)] {
                     let end = end.min(count);
                     let start = start.min(end);
-                    let colors: Vec<[u8; 4]> = app.project.theme.colors[start..end].iter().map(|c| if dark { c.dark } else { c.light }).collect();
+                    let colors: Vec<[u8; 4]> = editor.project.theme.colors[start..end].iter().map(|c| if dark { c.dark } else { c.light }).collect();
                     if !group(ui, name, name, &colors, default_open || !query.is_empty()) { continue; }
                     let mut remove = None;
                     for i in start..end {
-                        let c = &mut app.project.scope().theme.colors[i];
+                        let c = &mut editor.project.scope().theme.colors[i];
                         if !query.is_empty() && !c.name.to_lowercase().contains(&query) && !name.to_lowercase().contains(&query) { continue; }
                         let rgba = if dark { &mut c.dark } else { &mut c.light };
                         let removed = ui.push_id(i, |ui| color_row(ui, &mut c.name, i >= 16, rgba, i >= 16, (project_id, i, dark))).inner;
                         if removed { remove = Some(i); }
                     }
-                    if let Some(i) = remove { app.project.scope().theme.colors.remove(i); }
+                    if let Some(i) = remove { editor.project.scope().theme.colors.remove(i); }
                 }
                 ui.add_space(9.0);
             }
         }
-        if matches(&query, "Typography") || app.project.theme.styles.iter().any(|s| s.name.to_lowercase().contains(&query)) {
+        if matches(&query, "Typography") || editor.project.theme.styles.iter().any(|s| s.name.to_lowercase().contains(&query)) {
             let (open, icon) = section(ui, "typography", "Typography", None, &[('\u{e163}', "Device", false), ('\u{e1d6}', "Responsive typography.", true)], true, true);
-            if icon.is_some() { app.toast("Responsive typography is part of FlutterFlow's paid plans."); }
+            if icon.is_some() { editor.toast("Responsive typography is part of FlutterFlow's paid plans."); }
             if open {
-                let heading = app.project.theme.heading_font.clone();
-                let body = app.project.theme.body_font.clone();
-                for (i, style) in app.project.scope().theme.styles.iter_mut().enumerate() {
+                let heading = editor.project.theme.heading_font.clone();
+                let body = editor.project.theme.body_font.clone();
+                for (i, style) in editor.project.scope().theme.styles.iter_mut().enumerate() {
                     if !query.is_empty() && !matches(&query, "Typography") && !style.name.to_lowercase().contains(&query) { continue; }
                     let key = ui.make_persistent_id(("typography-style", i));
                     let mut style_open = ui.data(|d| d.get_temp::<bool>(key).unwrap_or(false));
@@ -446,13 +449,13 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                     }
                 }
                 ui.add_space(4.0);
-                let icons = crate::settings::rows(&app.project, "theme.icons").len();
-                let fonts = crate::settings::rows(&app.project, "theme.custom_fonts").len();
+                let icons = crate::settings::rows(&editor.project, "theme.icons").len();
+                let fonts = crate::settings::rows(&editor.project, "theme.custom_fonts").len();
                 let fonts_open = ui.make_persistent_id("theme-custom-fonts");
                 if link_row(ui, '\u{e198}', "Custom fonts", &fonts.to_string(), false).clicked() { ui.data_mut(|d| { let v = d.get_temp::<bool>(fonts_open).unwrap_or(false); d.insert_temp(fonts_open, !v); }); }
                 if ui.data(|d| d.get_temp::<bool>(fonts_open).unwrap_or(false)) {
                     ui.spacing_mut().item_spacing.y = 4.0;
-                    crate::settings::edit_table(app.project.scope(), ui, "theme.custom_fonts", &["Family", "File"]);
+                    crate::settings::edit_table(editor.project.scope(), ui, "theme.custom_fonts", &["Family", "File"]);
                     ui.spacing_mut().item_spacing.y = 0.0;
                 }
                 let icons_open = ui.make_persistent_id("theme-custom-icons");
@@ -460,7 +463,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                 if link_row(ui, '\u{e2ad}', "Custom icons", &icons.to_string(), false).clicked() { ui.data_mut(|d| { let v = d.get_temp::<bool>(icons_open).unwrap_or(false); d.insert_temp(icons_open, !v); }); }
                 if ui.data(|d| d.get_temp::<bool>(icons_open).unwrap_or(false)) {
                     ui.spacing_mut().item_spacing.y = 4.0;
-                    crate::settings::edit_table(app.project.scope(), ui, "theme.icons", &["Name", "Font Family", "Code Point"]);
+                    crate::settings::edit_table(editor.project.scope(), ui, "theme.icons", &["Name", "Font Family", "Code Point"]);
                     ui.spacing_mut().item_spacing.y = 0.0;
                 }
                 ui.add_space(6.0);
@@ -468,7 +471,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
         }
         for (label, key) in [("Spacing", "theme.spacing"), ("Corner radius", "theme.radii")] {
             if !matches(&query, label) { continue; }
-            let rows = token_rows(&app.project, key);
+            let rows = token_rows(&editor.project, key);
             let (open, _) = section(ui, key, label, Some(rows.len()), &[], false, true);
             if open {
                 let mut next = rows.clone();
@@ -480,12 +483,12 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                         ui.add_sized([126.0, 28.0], egui::TextEdit::singleline(&mut row[1]).vertical_align(egui::Align::Center).id_salt((key, i, 1)));
                     });
                 }
-                if next != rows { crate::settings::set_rows(app.project.scope(), key, &next); }
+                if next != rows { crate::settings::set_rows(editor.project.scope(), key, &next); }
                 ui.add_space(8.0);
             }
         }
         if matches(&query, "Shadows") {
-            let rows = token_rows(&app.project, "theme.shadows");
+            let rows = token_rows(&editor.project, "theme.shadows");
             let (open, _) = section(ui, "theme.shadows", "Shadows", Some(rows.len()), &[], false, true);
             if open {
                 for row in &rows {
@@ -498,25 +501,25 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                 }
                 ui.spacing_mut().item_spacing.y = 4.0;
                 egui::CollapsingHeader::new(RichText::new("Edit shadows").size(12.0).color(MUTED)).id_salt("edit-shadows").show(ui, |ui| {
-                    if crate::settings::rows(&app.project, "theme.shadows").is_empty() { crate::settings::set_rows(app.project.scope(), "theme.shadows", &rows); }
-                    crate::settings::edit_table(app.project.scope(), ui, "theme.shadows", &["Name", "Y", "Blur"]);
+                    if crate::settings::rows(&editor.project, "theme.shadows").is_empty() { crate::settings::set_rows(editor.project.scope(), "theme.shadows", &rows); }
+                    crate::settings::edit_table(editor.project.scope(), ui, "theme.shadows", &["Name", "Y", "Blur"]);
                 });
                 ui.spacing_mut().item_spacing.y = 0.0;
                 ui.add_space(6.0);
             }
         }
-        if matches(&query, "Theme widgets Widget Themes Button Card Text Field") || app.project.theme.widgets.iter().any(|s| s.name.to_lowercase().contains(&query)) {
-            let (open, icon) = section(ui, "theme-widgets", "Theme widgets", Some(app.project.theme.widgets.len()), &[('\u{e13d}', "Add a theme widget", false)], false, true);
+        if matches(&query, "Theme widgets Widget Themes Button Card Text Field") || editor.project.theme.widgets.iter().any(|s| s.name.to_lowercase().contains(&query)) {
+            let (open, icon) = section(ui, "theme-widgets", "Theme widgets", Some(editor.project.theme.widgets.len()), &[('\u{e13d}', "Add a theme widget", false)], false, true);
             if icon.is_some() || open {
                 ui.spacing_mut().item_spacing.y = 4.0;
-                crate::theme_widgets::panel(app, ui);
+                crate::theme_widgets::panel(schema, editor, ui);
                 ui.spacing_mut().item_spacing.y = 0.0;
             }
         }
         if matches(&query, "Design system & app theme Breakpoints responsive Loading indicator Scrollbar Pull to refresh Date time picker Material Design library Figma Design Tokens Dimensions") {
             let (open, _) = section(ui, "design-system", "Design system & app theme", None, &[], !query.is_empty(), true);
             if open {
-                let b = app.project.theme.breakpoints.normalized();
+                let b = editor.project.theme.breakpoints.normalized();
                 let rows: [(char, &str, String, bool); 8] = [
                     ('\u{e100}', "Design library", "None".into(), false),
                     ('\u{e102}', "Connect Figma", String::new(), true),
@@ -537,12 +540,12 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                 }
                 ui.spacing_mut().item_spacing.y = 4.0;
                 egui::CollapsingHeader::new(RichText::new("Design Tokens").size(12.5)).id_salt("design-tokens").show(ui, |ui| {
-                    crate::variable_sources::variables_editor(ui, "Design Tokens", &mut *app.project.part(|p| &mut p.design_tokens), false);
+                    crate::variable_sources::variables_editor(ui, "Design Tokens", &mut *editor.project.part(|p| &mut p.design_tokens), false);
                 });
                 egui::CollapsingHeader::new(RichText::new("Dimensions").size(12.5)).id_salt("theme-dimensions").show(ui, |ui| {
-                    crate::settings::edit_table(app.project.scope(), ui, "theme.dimensions", &["Name", "Value"]);
+                    crate::settings::edit_table(editor.project.scope(), ui, "theme.dimensions", &["Name", "Value"]);
                 });
-                egui::CollapsingHeader::new(RichText::new("Widget defaults").size(12.5)).id_salt("widget-defaults").show(ui, |ui| widget_defaults(app, ui));
+                egui::CollapsingHeader::new(RichText::new("Widget defaults").size(12.5)).id_salt("widget-defaults").show(ui, |ui| widget_defaults(editor, ui));
                 ui.spacing_mut().item_spacing.y = 0.0;
             }
         }
@@ -550,7 +553,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
     let panel_right = ui.min_rect().right() + 12.0;
     if let Some((which, rect)) = flyout_state.clone() {
         let anchor = egui::Rect::from_min_max(egui::pos2(rect.left(), rect.top()), egui::pos2(panel_right, rect.bottom()));
-        if !design_flyout(app, &ui.ctx().clone(), &which, anchor) { flyout_state = None; }
+        if !design_flyout(editor, &ui.ctx().clone(), &which, anchor) { flyout_state = None; }
     }
     ui.data_mut(|d| match flyout_state { Some(v) => d.insert_temp(open_flyout_id, v), None => d.remove::<(String, egui::Rect)>(open_flyout_id) });
     if start_open {
@@ -575,37 +578,37 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
         ui.data_mut(|d| d.insert_temp(start_open_id, start_open));
     }
     match action {
-        Some("Explore theme presets") => crate::theme_presets::open_preview(ui.ctx(), &app.project.theme, project_id, 1),
+        Some("Explore theme presets") => crate::theme_presets::open_preview(ui.ctx(), &editor.project.theme, project_id, 1),
         Some("Import from Coolors") => crate::theme_presets::open_coolors(ui.ctx()),
-        Some(_) => crate::theme_presets::extract_from_image(app, ui.ctx()),
+        Some(_) => crate::theme_presets::extract_from_image(editor, ui.ctx()),
         None => {}
     }
-    crate::theme_presets::dialogs(app, &ui.ctx().clone());
+    crate::theme_presets::dialogs(editor, &ui.ctx().clone());
 }
 
-fn widget_defaults(app: &mut FlowApp, ui: &mut Ui) {
+fn widget_defaults(editor: &mut Editor, ui: &mut Ui) {
     ui.label(RichText::new("Defaults applied when adding a widget.").size(11.0).color(MUTED));
     for kind in [Kind::Button, Kind::TextField, Kind::Card, Kind::Container] {
         egui::CollapsingHeader::new(kind.label()).show(ui, |ui| {
             let key = format!("theme.widget.{}.radius", kind.label());
-            let saved = crate::settings::get(&app.project, &key, "8");
+            let saved = crate::settings::get(&editor.project, &key, "8");
             let mut radius = saved.parse::<f32>().unwrap_or(8.0);
             ui.horizontal(|ui| {
                 ui.label("Border Radius");
-                if ui.add(egui::DragValue::new(&mut radius).range(0.0..=100.0)).changed() { app.project.scope().settings.insert(key, radius.to_string()); }
+                if ui.add(egui::DragValue::new(&mut radius).range(0.0..=100.0)).changed() { editor.project.scope().settings.insert(key, radius.to_string()); }
             });
             let key = format!("theme.widget.{}.background", kind.label());
-            let mut color = crate::settings::get(&app.project, &key, "Primary");
+            let mut color = crate::settings::get(&editor.project, &key, "Primary");
             egui::ComboBox::from_id_salt(&key).selected_text(&color).width(160.0).show_ui(ui, |ui| {
-                for c in &app.project.theme.colors { ui.selectable_value(&mut color, c.name.clone(), &c.name); }
+                for c in &editor.project.theme.colors { ui.selectable_value(&mut color, c.name.clone(), &c.name); }
             });
-            if color != crate::settings::get(&app.project, &key, "Primary") { app.project.scope().settings.insert(key, color); }
+            if color != crate::settings::get(&editor.project, &key, "Primary") { editor.project.scope().settings.insert(key, color); }
         });
     }
 }
 
-pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
-    crate::theme_widgets::editor(app, ctx);
+pub fn editor(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
+    crate::theme_widgets::editor(schema, editor, ctx);
 }
 
 fn matches(query: &str, text: &str) -> bool {

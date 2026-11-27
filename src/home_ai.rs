@@ -2,6 +2,9 @@
 use crate::{ai_builder, app::*, model::*};
 use egui::{vec2, Color32, RichText, Ui};
 use std::path::PathBuf;
+use crate::ai_builder::AiBuilder;
+use crate::editor::Editor;
+use crate::localrun::LocalRun;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub enum Generation {
@@ -111,7 +114,7 @@ pub fn composer(app: &mut FlowApp, ui: &mut Ui) {
             {
                 let paste = ui.memory(|memory| memory.has_focus(composer_id))
                     && ui.input(|input| app.ai.composer_paste_requested(input, std::time::Instant::now()));
-                if paste && paste_image(app) {
+                if paste && paste_image(&mut app.home_ai) {
                     ui.input_mut(|input| input.events.retain(|event| !matches!(event, egui::Event::Paste(_))));
                 }
             }
@@ -130,7 +133,7 @@ pub fn composer(app: &mut FlowApp, ui: &mut Ui) {
             ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {
                 #[cfg(target_os = "macos")]
-                if ui.small_button("Paste image").on_hover_text("Attach a reference image to your description.").clicked() && !paste_image(app) {
+                if ui.small_button("Paste image").on_hover_text("Attach a reference image to your description.").clicked() && !paste_image(&mut app.home_ai) {
                     app.home_ai.error = Some("No supported image on the clipboard".into());
                 }
                 ui.label(RichText::new("Try:").color(MUTED).size(12.0));
@@ -178,41 +181,41 @@ pub fn composer(app: &mut FlowApp, ui: &mut Ui) {
 }
 
 #[cfg(target_os = "macos")]
-fn paste_image(app: &mut FlowApp) -> bool {
+fn paste_image(home_ai: &mut HomeAi) -> bool {
     let Some(image) = crate::clipboard::read_clipboard_image() else { return false };
     // Home drafts have no project yet. Keep their PNG bytes separate from the
     // last open project's export; the absolute attachment path survives creation.
-    attach_image(app, image, &projects_dir().join(".draft-attachments"));
+    attach_image(home_ai, image, &projects_dir().join(".draft-attachments"));
     true
 }
 
 #[cfg(target_os = "macos")]
-fn attach_image(app: &mut FlowApp, image: crate::clipboard::ClipboardImage, directory: &std::path::Path) {
+fn attach_image(home_ai: &mut HomeAi, image: crate::clipboard::ClipboardImage, directory: &std::path::Path) {
     match crate::clipboard::attachment(image, directory) {
         Ok(path) => {
-            app.home_ai.images.push(path);
-            app.home_ai.error = None;
+            home_ai.images.push(path);
+            home_ai.error = None;
         }
-        Err(error) => app.home_ai.error = Some(format!("Couldn't attach clipboard image: {error}")),
+        Err(error) => home_ai.error = Some(format!("Couldn't attach clipboard image: {error}")),
     }
 }
 
-pub fn setup_window(app: &mut FlowApp, ctx: &egui::Context) {
-    if !app.home_ai.setup { return; }
+pub fn setup_window(local: &mut LocalRun, ai: &mut AiBuilder, home_ai: &mut HomeAi, editor: &mut Editor, ctx: &egui::Context) {
+    if !home_ai.setup { return; }
     let mut open = true;
     egui::Window::new("Set up AI generation").id(egui::Id::new("home_ai_setup")).open(&mut open)
         .default_size(vec2(620.0, 540.0)).max_height((ctx.content_rect().height() - 100.0).max(350.0))
         .vscroll(true).show(ctx, |ui| {
         // Configure the home draft without changing or autosaving the last open project.
-        let mut settings = std::mem::take(&mut app.home_ai.settings);
-        app.project.swap_settings(&mut settings);
-        ai_builder::home_agents_panel(app, ui);
-        app.project.swap_settings(&mut settings);
-        app.home_ai.settings = settings;
+        let mut settings = std::mem::take(&mut home_ai.settings);
+        editor.project.swap_settings(&mut settings);
+        ai_builder::home_agents_panel(local, ai, editor, ui);
+        editor.project.swap_settings(&mut settings);
+        home_ai.settings = settings;
         ui.add_space(12.0);
         ui.label("Your description is kept on the home page. Close this window when you are ready to generate.");
     });
-    app.home_ai.setup &= open;
+    home_ai.setup &= open;
 }
 
 fn request(kind: Generation, prompt: &str, images: &[PathBuf]) -> String {
@@ -264,7 +267,7 @@ fn start(app: &mut FlowApp, ctx: &egui::Context) {
     let prompt = request(app.home_ai.kind, &app.home_ai.prompt, &app.home_ai.images);
     app.open_project(project, Some(path.clone()));
     // Isolate this request from another project's agent conversation and export directory.
-    crate::localrun::ensure_folder(app);
+    crate::localrun::ensure_folder(&mut app.local, &mut app.editor);
     app.ai.for_project = path.display().to_string();
     app.ai.chat.lock().unwrap().clear();
     app.ai.turns = 0;
@@ -274,7 +277,7 @@ fn start(app: &mut FlowApp, ctx: &egui::Context) {
     app.ai.window = false;
     app.ai.setup = false;
     app.ai.prompt = prompt;
-    ai_builder::send_generation(app, ctx);
+    ai_builder::send_generation(&mut app.local, &mut app.ai, &mut app.editor, ctx);
     if *app.ai.running.lock().unwrap() || app.ai.prompt.is_empty() {
         app.home_ai.creation = Some(creation);
         app.dashboard.ai_open = false;
@@ -291,8 +294,7 @@ mod tests {
 
     fn dashboard() -> (egui::Context, FlowApp) {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some(PathBuf::from("unused.png")), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         app.view = View::Dashboard;
         app.dashboard.ai_open = true;
         app.ai.checked = true;
@@ -365,13 +367,13 @@ mod tests {
         let root = std::env::temp_dir().join(format!("fullapp-home-image-{}-{}", std::process::id(), new_id()));
         let bytes = vec![137, 80, 78, 71, 13, 10, 26, 10];
         app.home_ai.prompt = "Build an app using this reference".into();
-        attach_image(&mut app, ClipboardImage::Png(bytes.clone()), &root);
+        attach_image(&mut app.home_ai, ClipboardImage::Png(bytes.clone()), &root);
         let file = std::fs::read_dir(&root).unwrap().next().unwrap().unwrap().path();
         assert_eq!(std::fs::read(&file).unwrap(), bytes);
         assert_eq!(app.home_ai.images, vec![file.clone()]);
         // A path is passed through, even when it needs quoting, without creating another file.
         let source = root.join("reference \"screen\"\n.HEIC");
-        attach_image(&mut app, ClipboardImage::Path(source.clone()), &root);
+        attach_image(&mut app.home_ai, ClipboardImage::Path(source.clone()), &root);
         assert_eq!(app.home_ai.images, vec![file.clone(), source.clone()]);
         assert!(request(app.home_ai.kind, &app.home_ai.prompt, &app.home_ai.images).contains(&serde_json::json!(source.to_string_lossy()).to_string()));
         assert_eq!(std::fs::read_dir(&root).unwrap().count(), 1);
@@ -383,7 +385,7 @@ mod tests {
         assert!(!app.ai.open);
         assert!(app.home_ai.setup);
         // A storage failure preserves the entire draft and exposes an error.
-        attach_image(&mut app, ClipboardImage::Png(vec![1]), &file);
+        attach_image(&mut app.home_ai, ClipboardImage::Png(vec![1]), &file);
         assert_eq!(app.home_ai.prompt, draft);
         assert_eq!(app.home_ai.images, vec![file.clone(), source]);
         assert!(app.home_ai.error.as_deref().unwrap().contains("Couldn't attach"));
@@ -403,7 +405,7 @@ mod tests {
         app.local.export_dir = root.join("export").display().to_string();
         app.ai.status.lock().unwrap()[0].path = Some(agent);
         app.ai.prompt = "Create my app in the builder".into();
-        ai_builder::send_generation(&mut app, &ctx);
+        ai_builder::send_generation(&mut app.local, &mut app.ai, &mut app.editor, &ctx);
         let deadline = Instant::now() + Duration::from_secs(2);
         while *app.ai.running.lock().unwrap() && Instant::now() < deadline { std::thread::sleep(Duration::from_millis(20)); }
         assert!(!*app.ai.running.lock().unwrap());
@@ -456,7 +458,7 @@ mod tests {
         if live_import && stopped {
             std::fs::remove_file(root.join("export/descendant.pid")).unwrap();
             app.ai.prompt = "Refine the current builder page".into();
-            ai_builder::send(&mut app, &ctx);
+            ai_builder::send(&mut app.local, &mut app.ai, &mut app.editor, &ctx);
             let deadline = Instant::now() + Duration::from_secs(30);
             while !root.join("export/descendant.pid").exists() && Instant::now() < deadline { std::thread::sleep(Duration::from_millis(20)); }
             // The agent stays silent for three minutes: the last activity is kept 181 s back on every turn, since
@@ -501,7 +503,7 @@ mod tests {
         app.home_ai.kind = Generation::Content;
         app.home_ai.prompt = "Write French travel copy".into();
         #[cfg(target_os = "macos")]
-        attach_image(&mut app, crate::clipboard::ClipboardImage::Path(root.join("reference image.png")), &root);
+        attach_image(&mut app.home_ai, crate::clipboard::ClipboardImage::Path(root.join("reference image.png")), &root);
         app.home_ai.target = Some(path.clone());
         app.local.export_dir = root.join("export").display().to_string();
         app.local.export_for = path.display().to_string();

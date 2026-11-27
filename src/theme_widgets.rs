@@ -1,6 +1,8 @@
 //! Named widget themes and the visual style editor, following captures 355–356.
 use crate::{app::*, model::*};
 use egui::{vec2, RichText, Ui};
+use crate::editor::Editor;
+use crate::schema::SchemaUi;
 
 // The widgets whose name row carries "Save As Theme Widget" on the live captures
 // (evidence/original-screens20261113/right/head_buttons.json and the panels).
@@ -89,34 +91,34 @@ pub fn remove(project: &mut Project, id: u64) {
     visit(project, |node| if node.props.widget_theme == id { node.props.widget_theme = 0; });
 }
 
-pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
-    egui::CollapsingHeader::new(RichText::new(format!("Theme widgets  {}", app.project.theme.widgets.len())).strong())
-        .default_open(app.theme_tab == 2).show(ui, |ui| {
+pub fn panel(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
+    egui::CollapsingHeader::new(RichText::new(format!("Theme widgets  {}", editor.project.theme.widgets.len())).strong())
+        .default_open(schema.theme_tab == 2).show(ui, |ui| {
             ui.menu_button("+ Create theme widget", |ui| {
                 for kind in KINDS {
                     if ui.button(kind.label()).clicked() {
-                        app.schema.theme_editor = Some(create(&app.project, kind));
+                        schema.theme_editor = Some(create(&editor.project, kind));
                         ui.close();
                     }
                 }
             });
-            if app.project.theme.widgets.is_empty() {
+            if editor.project.theme.widgets.is_empty() {
                 ui.label(RichText::new("Create a shared style, then apply it in the widget inspector.").size(12.0).color(MUTED));
             }
             let mut delete = None;
-            for style in app.project.theme.widgets.clone() {
+            for style in editor.project.theme.widgets.clone() {
                 ui.push_id(style.id, |ui| {
                     ui.horizontal(|ui| {
                         let width = (ui.available_width() - 90.0).max(70.0);
                         if ui.add_sized([width, 28.0], egui::Button::new(&style.name).truncate()).clicked() {
-                            app.schema.theme_editor = Some(style.clone());
+                            schema.theme_editor = Some(style.clone());
                         }
                         ui.label(RichText::new(style.kind.label()).color(MUTED).size(11.0));
                         if ui.small_button("×").on_hover_text("Delete theme; keep the appearance of linked widgets").clicked() { delete = Some(style.id); }
                     });
                 });
             }
-            if let Some(id) = delete { remove(app.project.scope(), id); }
+            if let Some(id) = delete { remove(editor.project.scope(), id); }
         });
 }
 
@@ -207,13 +209,13 @@ fn controls(ui: &mut Ui, project: &Project, style: &mut WidgetTheme) {
     token(ui, project, "theme.spacing", &mut all, Some(&mut p.padding));
 }
 
-pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
-    let Some(mut draft) = app.schema.theme_editor.take() else { return };
+pub fn editor(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
+    let Some(mut draft) = schema.theme_editor.take() else { return };
     let mut save_clicked = false;
     let mut cancel = false;
     let w = (ctx.content_rect().width() - 96.0).clamp(700.0, 1200.0);
     let h = (ctx.content_rect().height() - 100.0).clamp(430.0, 780.0);
-    let error = name_error(&app.project, &draft);
+    let error = name_error(&editor.project, &draft);
     egui::Modal::new(egui::Id::new("theme_widget_editor")).show(ctx, |ui| {
         ui.set_width(w);
         ui.horizontal(|ui| {
@@ -225,18 +227,18 @@ pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
             });
         });
         ui.add(egui::TextEdit::singleline(&mut draft.name).desired_width(300.0).hint_text("Theme name"));
-        if let Some(error) = name_error(&app.project, &draft) { ui.label(RichText::new(error).color(RED)); }
+        if let Some(error) = name_error(&editor.project, &draft) { ui.label(RichText::new(error).color(RED)); }
         ui.label(RichText::new("Save updates all widgets linked to this style.").size(12.0).color(MUTED));
         ui.add_space(8.0);
         ui.horizontal_top(|ui| {
             let preview_w = w - 330.0;
             ui.allocate_ui_with_layout(vec2(preview_w, h - 110.0), egui::Layout::top_down(egui::Align::Min), |ui| {
-                ui.horizontal(|ui| { ui.label("Preview"); ui.checkbox(&mut app.schema.theme_preview_dark, "Dark mode"); });
+                ui.horizontal(|ui| { ui.label("Preview"); ui.checkbox(&mut schema.theme_preview_dark, "Dark mode"); });
                 let (r, _) = ui.allocate_exact_size(vec2(preview_w, h - 146.0), egui::Sense::hover());
-                let dark = app.schema.theme_preview_dark;
-                ui.painter().rect_filled(r, 8.0, crate::render::c32(app.project.theme.color("Primary Background", dark)));
-                let rt = crate::render::Runtime::from_project(&app.project);
-                let mut renderer = crate::render::Renderer::new(&app.project, &rt, ui.painter().with_clip_rect(r), dark, 1.0, false, app.time);
+                let dark = schema.theme_preview_dark;
+                ui.painter().rect_filled(r, 8.0, crate::render::c32(editor.project.theme.color("Primary Background", dark)));
+                let rt = crate::render::Runtime::from_project(&editor.project);
+                let mut renderer = crate::render::Renderer::new(&editor.project, &rt, ui.painter().with_clip_rect(r), dark, 1.0, false, editor.time);
                 renderer.viewport = r.size();
                 let mut node = Node::new(draft.kind);
                 node.props = draft.props.clone();
@@ -250,17 +252,17 @@ pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
             });
             ui.allocate_ui_with_layout(vec2(312.0, h - 110.0), egui::Layout::top_down(egui::Align::Min), |ui| {
                 ui.set_width(312.0);
-                egui::ScrollArea::vertical().id_salt("theme_widget_properties").max_height(h - 110.0).show(ui, |ui| controls(ui, &app.project, &mut draft));
+                egui::ScrollArea::vertical().id_salt("theme_widget_properties").max_height(h - 110.0).show(ui, |ui| controls(ui, &editor.project, &mut draft));
             });
         });
     });
     if ctx.input(|i| i.key_pressed(egui::Key::Escape)) { cancel = true; }
     if save_clicked {
-        match save(app.project.scope(), draft.clone()) {
-            Ok(count) => app.toast(format!("Theme saved · {count} linked widgets updated")),
-            Err(error) => { app.toast(error); app.schema.theme_editor = Some(draft); }
+        match save(editor.project.scope(), draft.clone()) {
+            Ok(count) => editor.toast(format!("Theme saved · {count} linked widgets updated")),
+            Err(error) => { editor.toast(error); schema.theme_editor = Some(draft); }
         }
-    } else if !cancel { app.schema.theme_editor = Some(draft); }
+    } else if !cancel { schema.theme_editor = Some(draft); }
 }
 
 #[cfg(test)]
@@ -315,8 +317,7 @@ mod tests {
     fn style_editor_save_and_cancel_work_at_both_viewport_sizes() {
         for size in [[1100.0, 700.0], [1600.0, 1000.0]] {
             let ctx = egui::Context::default();
-            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-            app.screenshot = None;
+            let mut app = FlowApp::for_test_sample(&ctx);
             let mut draft = create(&app.project, Kind::Button);
             *draft.props.radius_mut() = 26.0;
             app.schema.theme_editor = Some(draft.clone());

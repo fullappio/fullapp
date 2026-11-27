@@ -477,8 +477,7 @@ mod app_tests {
 
     fn app_with(kind: Kind) -> (Context, FlowApp, u64) {
         let ctx = Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut p = Project::blank("Undo");
         let mut node = Node::new(kind);
         if kind == Kind::Text {
@@ -612,8 +611,7 @@ mod app_tests {
     #[test]
     fn idle_frames_change_nothing_on_a_large_project() {
         let ctx = Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/golden/projects/travel_app.json")).unwrap();
         app.open_project(crate::model::project_from_json(&text).unwrap(), None);
         let first = app.project.pages[0].root.children.first().map(|n| n.id);

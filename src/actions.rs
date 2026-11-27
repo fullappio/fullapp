@@ -6,7 +6,10 @@
 use crate::app::*;
 use crate::model::*;
 use crate::render::Runtime;
+use crate::preview::Preview;
 use egui::{pos2, vec2, Color32, RichText, Sense, Stroke, Ui};
+use crate::editor::Editor;
+use crate::schema::SchemaUi;
 
 impl crate::model::Action {
     pub fn title(&self) -> &'static str {
@@ -2293,27 +2296,27 @@ pub const PAGE_DISPOSE: Trigger = Trigger::OnDoubleTap;
 /// The trigger standing for a page's On Page Load in `FlowTarget::PageLoad`.
 pub const PAGE_LOAD: Trigger = Trigger::OnTap;
 
-fn load(app: &FlowApp, ed: &FlowEditor) -> Option<Vec<Action>> {
+fn load(editor: &Editor, ed: &FlowEditor) -> Option<Vec<Action>> {
     match ed.target {
         FlowTarget::Widget(id) => {
-            let n = app.find_widget(id)?;
+            let n = editor.find_widget(id)?;
             Some(n.flows.iter().find(|f| f.trigger == ed.trigger).map(|f| f.actions.clone()).unwrap_or_default())
         }
-        FlowTarget::PageLoad(pid) if ed.trigger == PAGE_DISPOSE => Some(app.project.page(pid)?.on_dispose.clone()),
-        FlowTarget::PageLoad(pid) if ed.trigger == PAGE_LOAD => Some(app.project.page(pid)?.on_load.clone()),
+        FlowTarget::PageLoad(pid) if ed.trigger == PAGE_DISPOSE => Some(editor.project.page(pid)?.on_dispose.clone()),
+        FlowTarget::PageLoad(pid) if ed.trigger == PAGE_LOAD => Some(editor.project.page(pid)?.on_load.clone()),
         // On Shortcut Press: on the body's root (crate::shortcuts).
-        FlowTarget::PageLoad(pid) if matches!(ed.trigger, Trigger::OnShortcut(_)) => Some(app.project.page(pid)?.root.flows.iter().find(|f| f.trigger == ed.trigger).map(|f| f.actions.clone()).unwrap_or_default()),
+        FlowTarget::PageLoad(pid) if matches!(ed.trigger, Trigger::OnShortcut(_)) => Some(editor.project.page(pid)?.root.flows.iter().find(|f| f.trigger == ed.trigger).map(|f| f.actions.clone()).unwrap_or_default()),
         // On Phone Shake (right.rs) keeps no actions yet: none of On Page Load's.
         FlowTarget::PageLoad(_) => Some(vec![]),
-        FlowTarget::Block(id) => Some(app.project.action_blocks.iter().find(|b| b.id == id)?.actions.clone()),
+        FlowTarget::Block(id) => Some(editor.project.action_blocks.iter().find(|b| b.id == id)?.actions.clone()),
     }
 }
 
-fn store(app: &mut FlowApp, ed: &FlowEditor, list: Vec<Action>) {
+fn store(editor: &mut Editor, ed: &FlowEditor, list: Vec<Action>) {
     match ed.target {
         FlowTarget::Widget(id) => {
             let trig = ed.trigger;
-            if let Some(n) = app.find_widget_mut(id).as_deref_mut() {
+            if let Some(n) = editor.find_widget_mut(id).as_deref_mut() {
                 match n.flows.iter().position(|f| f.trigger == trig) {
                     Some(i) if list.is_empty() => {
                         n.flows.remove(i);
@@ -2325,7 +2328,7 @@ fn store(app: &mut FlowApp, ed: &FlowEditor, list: Vec<Action>) {
             }
         }
         FlowTarget::PageLoad(pid) => {
-            if let Some(p) = app.project.scope().pages.iter_mut().find(|p| p.id == pid) {
+            if let Some(p) = editor.project.scope().pages.iter_mut().find(|p| p.id == pid) {
                 if ed.trigger == PAGE_DISPOSE { p.on_dispose = list; } else if ed.trigger == PAGE_LOAD { p.on_load = list; }
                 else if let Trigger::OnShortcut(_) = ed.trigger {
                     let flows = &mut p.root.flows;
@@ -2339,7 +2342,7 @@ fn store(app: &mut FlowApp, ed: &FlowEditor, list: Vec<Action>) {
             }
         }
         FlowTarget::Block(id) => {
-            if let Some(b) = app.project.scope().action_blocks.iter_mut().find(|b| b.id == id) {
+            if let Some(b) = editor.project.scope().action_blocks.iter_mut().find(|b| b.id == id) {
                 b.actions = list;
             }
         }
@@ -3175,9 +3178,9 @@ fn actions_label(n: usize) -> String { if n == 1 { "1 action".into() } else { fo
 /// ⋮ menu, then « Add New Trigger » (the triggers not used yet); a widget whose actions are all its callbacks (a custom
 /// widget's, 05b) shows « Open Action Flow Editor · 5 actions configured » and « Add Action ». The trigger to open in
 /// the Action Flow Editor, or None while the tab has no action (the caller draws its empty state).
-fn trigger_cards(app: &mut FlowApp, ui: &mut Ui, target: FlowTarget, triggers: &[(Trigger, &'static str, bool)]) -> Option<Option<Trigger>> {
+fn trigger_cards(editor: &mut Editor, ui: &mut Ui, target: FlowTarget, triggers: &[(Trigger, &'static str, bool)]) -> Option<Option<Trigger>> {
     let used: Vec<(Trigger, &'static str, usize)> = triggers.iter()
-        .filter_map(|(t, l, _)| { let n = action_count(&load(app, &FlowEditor::new(target, *t)).unwrap_or_default()); (n > 0).then_some((*t, *l, n)) }).collect();
+        .filter_map(|(t, l, _)| { let n = action_count(&load(editor, &FlowEditor::new(target, *t)).unwrap_or_default()); (n > 0).then_some((*t, *l, n)) }).collect();
     if used.is_empty() { return None; }
     let mut open = None;
     let lucide = |_: char, size: f32| egui::FontId::new(size, egui::FontFamily::Name("lucide-light".into()));
@@ -3215,7 +3218,7 @@ fn trigger_cards(app: &mut FlowApp, ui: &mut Ui, target: FlowTarget, triggers: &
         if !k.hovered() && ui.interact(card.rect, ui.id().with(("trigger-card", format!("{target:?}"), label)), Sense::click()).on_hover_text("Open Action Flow Editor").clicked() { open = Some(*t); }
         ui.add_space(4.0);
     }
-    if let Some(t) = delete { store(app, &FlowEditor::new(target, t), vec![]); }
+    if let Some(t) = delete { store(editor, &FlowEditor::new(target, t), vec![]); }
     // « Add New Trigger »: the triggers this widget has and doesn't use yet (those this version can't run yet greyed:
     // a page's On Phone Shake, 02); none left, no button (a Switch with its On Toggled On and Off, 07b).
     let left: Vec<_> = triggers.iter().filter(|(t, _, _)| !matches!(t, Trigger::Callback(_)) && !used.iter().any(|u| u.0 == *t)).collect();
@@ -3229,15 +3232,15 @@ fn trigger_cards(app: &mut FlowApp, ui: &mut Ui, target: FlowTarget, triggers: &
     Some(open)
 }
 
-pub fn define_action_panel(app: &mut FlowApp, ui: &mut Ui, target: FlowTarget, triggers: &[(Trigger, &'static str, bool)]) -> Option<Trigger> {
-    if let Some(open) = trigger_cards(app, ui, target, triggers) { return open; }
+pub fn define_action_panel(editor: &mut Editor, ui: &mut Ui, target: FlowTarget, triggers: &[(Trigger, &'static str, bool)]) -> Option<Trigger> {
+    if let Some(open) = trigger_cards(editor, ui, target, triggers) { return open; }
     let state_id = egui::Id::new(("inline_action", format!("{target:?}")));
     let mut st: InlineState = ui.data(|d| d.get_temp(state_id)).unwrap_or_default();
-    let list_for = |app: &FlowApp, trigger: Trigger| -> Vec<Action> { load(app, &FlowEditor::new(target, trigger)).unwrap_or_default() };
+    let list_for = |editor: &crate::editor::Editor, trigger: Trigger| -> Vec<Action> { load(editor, &FlowEditor::new(target, trigger)).unwrap_or_default() };
     // The trigger shown: the chosen one, else the first with actions, else the first.
-    let index = st.trigger.unwrap_or_else(|| triggers.iter().position(|(t, _, ok)| *ok && !list_for(app, *t).is_empty()).unwrap_or(0));
+    let index = st.trigger.unwrap_or_else(|| triggers.iter().position(|(t, _, ok)| *ok && !list_for(editor, *t).is_empty()).unwrap_or(0));
     let Some(&(trigger, trigger_label, _)) = triggers.get(index) else { return None };
-    let mut list = list_for(app, trigger);
+    let mut list = list_for(editor, trigger);
     let count = list.len() + usize::from(st.pending && list.is_empty());
     let mut open_editor = None;
     // "Open Action Flow Editor" and what it holds.
@@ -3305,7 +3308,7 @@ pub fn define_action_panel(app: &mut FlowApp, ui: &mut Ui, target: FlowTarget, t
     let (title, detail) = match (&first, st.pending && list.is_empty()) {
         (_, true) | (None, _) => ("Not defined".to_string(), "Not defined".to_string()),
         (Some(Action::Do(c)), _) => (def(&c.kind).map(|d| d.label.to_string()).unwrap_or_else(|| c.kind.clone()), c.params.get("page").or_else(|| c.params.values().find(|v| !v.is_empty())).map(|v| {
-            v.parse::<u64>().ok().and_then(|id| app.project.page(id)).map(|p| p.name.clone()).unwrap_or_else(|| v.clone())
+            v.parse::<u64>().ok().and_then(|id| editor.project.page(id)).map(|p| p.name.clone()).unwrap_or_else(|| v.clone())
         }).unwrap_or_default()),
         (Some(other), _) => (format!("{:?}", std::mem::discriminant(other)).replace("Discriminant", "Flow"), "Open the Action Flow Editor".into()),
     };
@@ -3326,9 +3329,9 @@ pub fn define_action_panel(app: &mut FlowApp, ui: &mut Ui, target: FlowTarget, t
             if st.query.is_empty() && !search.has_focus() && ui.memory(|m| m.focused().is_none()) { search.request_focus(); }
             ui.separator();
             let q = st.query.to_lowercase();
-            let customs: Vec<String> = app.project.custom_code.iter().filter(|f| f.category == "Actions").map(|f| f.name.clone()).collect();
-            let functions: Vec<String> = app.project.custom_code.iter().filter(|f| f.category == "Cloud Functions").map(|f| f.name.clone()).collect();
-            let edge_functions: Vec<String> = app.project.custom_code.iter().filter(|f| f.category == crate::online_actions::EDGE).map(|f| f.name.clone()).collect();
+            let customs: Vec<String> = editor.project.custom_code.iter().filter(|f| f.category == "Actions").map(|f| f.name.clone()).collect();
+            let functions: Vec<String> = editor.project.custom_code.iter().filter(|f| f.category == "Cloud Functions").map(|f| f.name.clone()).collect();
+            let edge_functions: Vec<String> = editor.project.custom_code.iter().filter(|f| f.category == crate::online_actions::EDGE).map(|f| f.name.clone()).collect();
             // Rows 28 px tall, 4 apart (the open row's fill spans 671..699 on the original).
             ui.spacing_mut().item_spacing.y = 4.0;
             let pick_row = |ui: &mut Ui, indent: f32, glyph: Option<char>, label: &str, chevron: Option<bool>| -> egui::Response {
@@ -3358,7 +3361,7 @@ pub fn define_action_panel(app: &mut FlowApp, ui: &mut Ui, target: FlowTarget, t
                 if pick_row(ui, 0.0, Some(glyph), name, Some(open)).clicked() { st.open = if open { None } else { Some(name.to_string()) }; st.group = None; }
                 if !open { continue; }
                 if name == "Custom Actions" {
-                    if pick_row(ui, 12.0, Some('\u{e13d}'), "Create New Action", None).clicked() { st.picker = false; app.left = crate::app::LeftTab::Pages; }
+                    if pick_row(ui, 12.0, Some('\u{e13d}'), "Create New Action", None).clicked() { st.picker = false; editor.left = crate::app::LeftTab::Pages; }
                     for c in &customs { if pick_row(ui, 12.0, None, c, None).clicked() { let mut call = new_call(def("custom_action").unwrap()); call.params.insert("name".into(), c.clone()); chosen = Some(Action::Do(call)); } }
                 }
                 // Each cloud or edge function of the project (orig/04-actions/38, 40: empty without any).
@@ -3385,41 +3388,41 @@ pub fn define_action_panel(app: &mut FlowApp, ui: &mut Ui, target: FlowTarget, t
         let mut new = added(action);
         if list.is_empty() { list.append(&mut new); } else { list[0] = new.remove(0); for (i, a) in new.into_iter().enumerate() { list.insert(1 + i, a); } }
         st.pending = false; st.picker = false;
-        store(app, &ed, list.clone());
+        store(editor, &ed, list.clone());
     }
     if copy || cut { if let Some(a) = list.first() { ui.ctx().copy_text(serde_json::to_string(a).unwrap_or_default()); } }
     if delete || cut {
-        if st.pending && list.is_empty() { st.pending = false; } else if !list.is_empty() { list.remove(0); store(app, &ed, list.clone()); ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("action_deleted_toast"), true)); }
+        if st.pending && list.is_empty() { st.pending = false; } else if !list.is_empty() { list.remove(0); store(editor, &ed, list.clone()); ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("action_deleted_toast"), true)); }
         st.picker = false;
     }
-    if disable { if let Some(Action::Do(c)) = list.first_mut() { c.disabled = !c.disabled; store(app, &ed, list.clone()); } }
+    if disable { if let Some(Action::Do(c)) = list.first_mut() { c.disabled = !c.disabled; store(editor, &ed, list.clone()); } }
     // The chosen action's own settings (Select Page, Allow Back Navigation... for Navigate To).
     if !st.picker {
         if let Some(Action::Do(c)) = list.first().cloned() {
             if let Some(d) = def(&c.kind) {
                 ui.add_space(8.0);
-                let page_id = match (target, app.editing) { (FlowTarget::PageLoad(p), _) => p, (_, Editing::Page(p)) => p, _ => app.project.initial_page };
+                let page_id = match (target, editor.editing) { (FlowTarget::PageLoad(p), _) => p, (_, Editing::Page(p)) => p, _ => editor.project.initial_page };
                 let info = Info {
                     index_lists: vec![], inputs: vec![],
-                    pages: app.project.pages.iter().map(|p| (p.id, p.name.clone())).collect(),
-                    comps: app.project.components.iter().map(|c| (c.id, c.name.clone())).collect(),
-                    app_vars: app.project.app_state.iter().map(|v| v.name.clone()).collect(),
-                    constants: app.project.constants.iter().map(|v| v.name.clone()).collect(),
-                    page_vars: app.project.page(page_id).map(|p| p.state.iter().map(|v| v.name.clone()).collect()).unwrap_or_default(),
-                    widgets: { let mut w = vec![]; if let Some(root) = app.root() { root.walk(&mut |n| w.push((n.id, n.kind, n.display_name()))); } w },
-                    outputs: vec![], sources: app.project.custom_code.clone(),
-                    languages: crate::localization::codes(&app.project),
+                    pages: editor.project.pages.iter().map(|p| (p.id, p.name.clone())).collect(),
+                    comps: editor.project.components.iter().map(|c| (c.id, c.name.clone())).collect(),
+                    app_vars: editor.project.app_state.iter().map(|v| v.name.clone()).collect(),
+                    constants: editor.project.constants.iter().map(|v| v.name.clone()).collect(),
+                    page_vars: editor.project.page(page_id).map(|p| p.state.iter().map(|v| v.name.clone()).collect()).unwrap_or_default(),
+                    widgets: { let mut w = vec![]; if let Some(root) = editor.root() { root.walk(&mut |n| w.push((n.id, n.kind, n.display_name()))); } w },
+                    outputs: vec![], sources: editor.project.custom_code.clone(),
+                    languages: crate::localization::codes(&editor.project),
                 };
                 let mut call = c.clone();
                 let vars: Vec<String> = info.app_vars.iter().chain(&info.page_vars).chain(&info.constants).cloned().collect();
-                let own = crate::online_actions::editor_ui(ui, &mut call, &app.project, &vars).is_some();
-                for pd in d.params.iter().chain(wants_index(&c).then_some(&INDEX_PARAM)).filter(|_| !own).filter(|pd| crate::push_page::param_shown(&app.project, d.id, pd.key)) {
+                let own = crate::online_actions::editor_ui(ui, &mut call, &editor.project, &vars).is_some();
+                for pd in d.params.iter().chain(wants_index(&c).then_some(&INDEX_PARAM)).filter(|_| !own).filter(|pd| crate::push_page::param_shown(&editor.project, d.id, pd.key)) {
                     let mut v = call.params.get(pd.key).cloned().unwrap_or_else(|| pd.default.to_string());
                     let before = v.clone();
                     let _ = param_ui(ui, pd, &mut v, &info, (0, pd.key));
                     if v != before { call.params.insert(pd.key.into(), v); }
                 }
-                if call != c { list[0] = Action::Do(call); store(app, &ed, list.clone()); }
+                if call != c { list[0] = Action::Do(call); store(editor, &ed, list.clone()); }
             }
         }
     }
@@ -3500,19 +3503,19 @@ fn picker(ui: &mut Ui, ed: &mut FlowEditor, sources: &[crate::sources::SourceFil
 }
 
 /// The Action Flow Editor window.
-pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
-    let Some(mut ed) = app.flow_editor.take() else { return };
-    let Some(original) = load(app, &ed) else {
+pub fn editor(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
+    let Some(mut ed) = editor.flow_editor.take() else { return };
+    let Some(original) = load(editor, &ed) else {
         return;
     };
     let mut list = original.clone();
     normalize(&mut list);
 
     // what the settings can point at
-    let page_id = match (ed.target, app.editing) {
+    let page_id = match (ed.target, editor.editing) {
         (FlowTarget::PageLoad(p), _) => p,
         (_, Editing::Page(p)) => p,
-        _ => app.project.initial_page,
+        _ => editor.project.initial_page,
     };
     let mut outputs = vec![];
     walk(&list, &mut |a| {
@@ -3536,41 +3539,41 @@ pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
     outputs.sort();
     outputs.dedup();
     let mut widgets = vec![];
-    if let Some(root) = app.root() {
+    if let Some(root) = editor.root() {
         root.walk(&mut |n| widgets.push((n.id, n.kind, n.display_name())));
     }
     let mut index_lists = vec![];
-    if let Some(root) = app.root() {
-        root.walk(&mut |n| if can_scroll_to_index(&app.project, n) { index_lists.push(n.id) });
+    if let Some(root) = editor.root() {
+        root.walk(&mut |n| if can_scroll_to_index(&editor.project, n) { index_lists.push(n.id) });
     }
     // The trigger's action inputs (ActionInputsFrontendModule.hierarchyItems 0x11ef2a0).
     let inputs: Vec<(String, String, String)> = match ed.target {
-        FlowTarget::Widget(id) => app.find_widget(id).map(|n| action_inputs(n, ed.trigger).into_iter().map(|(g, l, v)| (g.to_string(), l.to_string(), v.to_string())).collect()).unwrap_or_default(),
+        FlowTarget::Widget(id) => editor.find_widget(id).map(|n| action_inputs(n, ed.trigger).into_iter().map(|(g, l, v)| (g.to_string(), l.to_string(), v.to_string())).collect()).unwrap_or_default(),
         FlowTarget::PageLoad(_) | FlowTarget::Block(_) => vec![],
     };
     let info = Info {
         index_lists,
         inputs,
-        pages: app.project.pages.iter().map(|p| (p.id, p.name.clone())).collect(),
-        comps: app.project.components.iter().map(|c| (c.id, c.name.clone())).collect(),
-        app_vars: app.project.app_state.iter().map(|v| v.name.clone()).collect(),
-        constants: app.project.constants.iter().map(|v| v.name.clone()).collect(),
-        page_vars: if matches!(app.editing,Editing::Component(_)) { app.root().map(|n|n.inspector.component_state.iter().map(|v|v.name.clone()).collect()).unwrap_or_default() }
-            else { app.project.page(page_id).map(|p| p.state.iter().map(|v| v.name.clone()).collect()).unwrap_or_default() },
+        pages: editor.project.pages.iter().map(|p| (p.id, p.name.clone())).collect(),
+        comps: editor.project.components.iter().map(|c| (c.id, c.name.clone())).collect(),
+        app_vars: editor.project.app_state.iter().map(|v| v.name.clone()).collect(),
+        constants: editor.project.constants.iter().map(|v| v.name.clone()).collect(),
+        page_vars: if matches!(editor.editing,Editing::Component(_)) { editor.root().map(|n|n.inspector.component_state.iter().map(|v|v.name.clone()).collect()).unwrap_or_default() }
+            else { editor.project.page(page_id).map(|p| p.state.iter().map(|v| v.name.clone()).collect()).unwrap_or_default() },
         widgets,
         outputs,
-        sources: app.project.custom_code.clone(),
-        languages: crate::localization::codes(&app.project),
+        sources: editor.project.custom_code.clone(),
+        languages: crate::localization::codes(&editor.project),
     };
     let target_name = match ed.target {
-        FlowTarget::Widget(id) => app.find_widget(id).map(|n| n.display_name()).unwrap_or_default(),
-        FlowTarget::PageLoad(p) => app.project.page(p).map(|p| p.name.clone()).unwrap_or_default(),
-        FlowTarget::Block(id) => app.project.action_blocks.iter().find(|b| b.id == id).map(|b| b.name.clone()).unwrap_or_default(),
+        FlowTarget::Widget(id) => editor.find_widget(id).map(|n| n.display_name()).unwrap_or_default(),
+        FlowTarget::PageLoad(p) => editor.project.page(p).map(|p| p.name.clone()).unwrap_or_default(),
+        FlowTarget::Block(id) => editor.project.action_blocks.iter().find(|b| b.id == id).map(|b| b.name.clone()).unwrap_or_default(),
     };
     let counts: Vec<(Trigger, usize)> = match ed.target {
-        FlowTarget::Widget(id) => app.find_widget(id).map(crate::inspector::triggers).unwrap_or_default()
+        FlowTarget::Widget(id) => editor.find_widget(id).map(crate::inspector::triggers).unwrap_or_default()
             .into_iter()
-            .map(|t| (t, app.find_widget(id).and_then(|n| n.flows.iter().find(|f| f.trigger == t)).map(|f| f.actions.len()).unwrap_or(0)))
+            .map(|t| (t, editor.find_widget(id).and_then(|n| n.flows.iter().find(|f| f.trigger == t)).map(|f| f.actions.len()).unwrap_or(0)))
             .collect(),
         FlowTarget::PageLoad(_) | FlowTarget::Block(_) => vec![],
     };
@@ -3584,12 +3587,12 @@ pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
     let mut open_source = None;
     let mut create_source = None;
     // The edited component's Action parameters (what Execute Callback can call).
-    let callbacks: Vec<crate::model::Variable> = match app.editing {
-        Editing::Component(id) => app.project.component(id).map(|c| c.root.inspector.component_parameters.iter()
+    let callbacks: Vec<crate::model::Variable> = match editor.editing {
+        Editing::Component(id) => editor.project.component(id).map(|c| c.root.inspector.component_parameters.iter()
             .filter(|v| v.ty == crate::model::VarType::Action).cloned().collect()).unwrap_or_default(),
         _ => vec![],
     };
-    let project = app.project.clone();
+    let project = editor.project.clone();
     // The edited block's settings, and blocks to create or open from an Action Block action.
     let mut block_meta = match ed.target { FlowTarget::Block(id) => project.action_blocks.iter().find(|b| b.id == id).cloned(), _ => None };
     let mut create_block: Option<(String, Sel)> = None;
@@ -3986,13 +3989,13 @@ pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
         }
     }
     if let Some((category, sel)) = create_source {
-        let file = crate::custom::new_file(&app.project, &category);
+        let file = crate::custom::new_file(&editor.project, &category);
         if let Some(Action::Do(call)) = list_mut(&mut list, &sel.path).and_then(|l| l.get_mut(sel.idx)) { call.params.insert("name".into(), file.name.clone()); }
-        app.project.scope().custom_code.push(file);
-        open_source = Some(app.project.custom_code.len() - 1);
+        editor.project.scope().custom_code.push(file);
+        open_source = Some(editor.project.custom_code.len() - 1);
     }
     if let Some(block) = block_meta {
-        if let Some(saved) = app.project.scope().action_blocks.iter_mut().find(|b| b.id == block.id) {
+        if let Some(saved) = editor.project.scope().action_blocks.iter_mut().find(|b| b.id == block.id) {
             saved.name = block.name;
             saved.description = block.description;
             saved.params = block.params;
@@ -4002,24 +4005,24 @@ pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
         let mut name = if name.trim().is_empty() { "newActionBlock".to_string() } else { ident(&name) };
         let base = name.clone();
         let mut n = 1;
-        while app.project.action_blocks.iter().any(|b| b.name == name) { n += 1; name = format!("{base}{n}"); }
+        while editor.project.action_blocks.iter().any(|b| b.name == name) { n += 1; name = format!("{base}{n}"); }
         if let Some(Action::Do(call)) = list_mut(&mut list, &sel.path).and_then(|l| l.get_mut(sel.idx)) { call.params.insert("name".into(), name.clone()); }
         let id = crate::model::new_id();
-        app.project.scope().action_blocks.push(crate::model::ActionBlock { id, name, ..Default::default() });
+        editor.project.scope().action_blocks.push(crate::model::ActionBlock { id, name, ..Default::default() });
         open_block = Some(id);
     }
     if list != original {
-        store(app, &ed, list);
+        store(editor, &ed, list);
     }
     if let Some(id) = open_block {
-        app.flow_editor = Some(FlowEditor::new(FlowTarget::Block(id), Trigger::OnTap));
+        editor.flow_editor = Some(FlowEditor::new(FlowTarget::Block(id), Trigger::OnTap));
         return;
     }
     if let Some(idx) = open_source {
-        app.schema.code_sel = idx;
-        app.schema.code_tab = 0;
-        app.schema.code_return = Some(ed);
-        app.left = LeftTab::CustomCode;
+        schema.code_sel = idx;
+        schema.code_tab = 0;
+        schema.code_return = Some(ed);
+        editor.left = LeftTab::CustomCode;
         return;
     }
     if let Some(t) = switch_trigger {
@@ -4029,7 +4032,7 @@ pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
         ed.fit = true;
     }
     if !close && !ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-        app.flow_editor = Some(ed);
+        editor.flow_editor = Some(ed);
     }
 }
 
@@ -4082,8 +4085,7 @@ mod tests {
     #[test]
     fn page_triggers_other_than_load_and_dispose_hold_no_actions() {
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = crate::app::FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Page triggers");
         project.pages[0].on_load = vec![Action::NavigateBack];
         project.pages[0].on_dispose = vec![Action::NavigateBack, Action::NavigateBack];

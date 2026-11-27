@@ -3,6 +3,7 @@
 //! same moment as the original's capture in evidence/original-screens20261114/panels/.
 
 use crate::app::{FlowApp, LeftTab};
+use crate::editor::Editor;
 
 /// One scripted input, aimed at the first visible text shape with this exact text.
 #[derive(Clone, Copy)]
@@ -108,7 +109,7 @@ pub const PROP_STATES: &[&str] = &["R-prop-container-0", "R-prop-container-1", "
     "R-prop-docs-0", "R-prop-docs-advanced-0", "R-prop-docs-advanced-1", "R-prop-docs-advanced-2"];
 
 /// A Container inside a ListView, selected, its properties scrolled to one page.
-fn prop_setup(name: &str, app: &mut FlowApp, ctx: &egui::Context) {
+fn prop_setup(name: &str, editor: &mut Editor, ctx: &egui::Context) {
     use crate::model::{Kind, Node};
     let page: f32 = name.rsplit('-').next().and_then(|n| n.parse().ok()).unwrap_or(0.0);
     // The original's Container (the list's card): no size, a 12 radius on every corner.
@@ -120,9 +121,9 @@ fn prop_setup(name: &str, app: &mut FlowApp, ctx: &egui::Context) {
     if name.contains("docs") { container.flows.push(crate::model::ActionFlow { trigger: crate::model::Trigger::OnTap, actions: vec![crate::model::Action::NavigateBack] }); }
     let id = container.id;
     let list = Node::new(Kind::ListView).kids(vec![container]);
-    if let Some(p) = app.page_mut() { p.root.children.insert(0, Node::new(Kind::Column).kids(vec![list])); }
-    app.selected = Some(id);
-    app.right = if name.contains("docs") { crate::app::RightTab::Documentation } else { crate::app::RightTab::Properties };
+    if let Some(p) = editor.page_mut() { p.root.children.insert(0, Node::new(Kind::Column).kids(vec![list])); }
+    editor.selected = Some(id);
+    editor.right = if name.contains("docs") { crate::app::RightTab::Documentation } else { crate::app::RightTab::Properties };
     if name.contains("advanced") { ctx.data_mut(|d| d.insert_temp(egui::Id::new(("semantics_open", id)), true)); }
     // The original's captures scrolled 22 lines (880 px) for the properties, 20 (800 px) for the docs.
     ctx.data_mut(|d| d.insert_temp(egui::Id::new("audit_right_scroll"), page * if name.contains("docs") { 800.0 } else { 880.0 }));
@@ -227,7 +228,7 @@ fn file_setup(name: &str, app: &mut FlowApp, ctx: &egui::Context) {
         let path = crate::sources::source_path(&file);
         app.project.setup().custom_code.push(file);
         let index = app.project.custom_code.len() - 1;
-        crate::file_editor::open(app, &path);
+        crate::file_editor::open(&mut app.schema, &mut app.editor, &path);
         crate::custom_editor::audit(ctx, app, index, name);
         return;
     }
@@ -237,7 +238,7 @@ fn file_setup(name: &str, app: &mut FlowApp, ctx: &egui::Context) {
     if let Some((_, label, _)) = crate::file_editor::FILES.iter().find(|f| f.2 == *path) {
         ctx.data_mut(|d| d.insert_temp(egui::Id::new("reveal_explorer_row"), label.to_string()));
     }
-    crate::file_editor::open(app, path);
+    crate::file_editor::open(&mut app.schema, &mut app.editor, path);
     crate::file_editor::audit_state(app, name);
 }
 
@@ -370,12 +371,12 @@ pub fn setup(name: &str, app: &mut FlowApp, ctx: &egui::Context) {
             if name == "P17-Yamls-Error" { st.draft = Some("key: broken\nprops: [unclosed\n".into()); }
             ctx.data_mut(|d| d.insert_temp(egui::Id::new("project_yamls"), st));
         }
-        "P01-Palette-List" => app.palette_list = true,
+        "P01-Palette-List" => app.palette.list = true,
         "P01-Palette-Components" => { palette_tab(1); app.left = LeftTab::Components; }
         "P01-Palette-Templates" | "P01-Hover-UseMyTheme" => palette_tab(2),
         "P01-Palette-Theme" => palette_tab(3),
-        "P01-Palette-Search" => app.palette_query = "FAB".into(),
-        "P01-Palette-NoResults" | "P01-Palette-RequestWidget" => app.palette_query = "zzq".into(),
+        "P01-Palette-Search" => app.palette.query = "FAB".into(),
+        "P01-Palette-NoResults" | "P01-Palette-RequestWidget" => app.palette.query = "zzq".into(),
         _ => {}
     }
     let scope = |s: usize| ctx.data_mut(|d| d.insert_temp(egui::Id::new("file_explorer_scope"), s));
@@ -410,15 +411,15 @@ pub fn setup(name: &str, app: &mut FlowApp, ctx: &egui::Context) {
         let fields = [("service", VarType::String), ("date", VarType::DateTime), ("time", VarType::String), ("clientName", VarType::String), ("phone", VarType::String), ("notes", VarType::String)]
             .into_iter().map(|(n, t)| Variable::new(n, t, "")).collect();
         app.project.setup().data_types = vec![DataType { name: "Appointment".into(), fields, folder: String::new() }, DataType { name: "Todo".into(), fields: vec![], folder: String::new() }];
-        app.selected_type = 0;
+        app.schema.selected_type = 0;
         app.project.setup().enums.clear();
         if name == "P07-Enums" { app.schema.schema_tab = 1; } else { app.schema.schema_tab = 0; }
         if name == "P07-Create" { ctx.data_mut(|d| d.insert_temp(egui::Id::new("data_type_dialog"), (None::<usize>, String::new(), String::new()))); }
         if name == "P07-Edit" { ctx.data_mut(|d| d.insert_temp(egui::Id::new("data_type_dialog"), (Some(0usize), "Appointment".to_string(), String::new()))); }
     }
     match name {
-        "P03-Search-Results" => app.search_query = "Home".into(),
-        "P03-Search-Expanded" => app.search_query = "Image".into(),
+        "P03-Search-Results" => app.left_panel.search_query = "Home".into(),
+        "P03-Search-Expanded" => app.left_panel.search_query = "Image".into(),
         "P02-Explorer-Pages" | "P02-Hover-ViewAllPages" => scope(1),
         "P02-Explorer-Components" | "P02-ComponentMenu" => scope(2),
         "P02-Explorer-Custom" => scope(3),

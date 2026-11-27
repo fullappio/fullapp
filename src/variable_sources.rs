@@ -1552,8 +1552,7 @@ mod tests {
 
     #[test]
     fn popup_configures_confirms_edits_and_cancels_without_losing_literal() {
-        let ctx = egui::Context::default(); let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false); app.screenshot = None;
-        let mut p = Project::blank("Variable UI"); let mut button = Node::new(Kind::Button); *button.props.text_mut() = "Original".into(); let id = button.id;
+        let ctx = egui::Context::default(); let mut app = FlowApp::for_test_sample(&ctx); let mut p = Project::blank("Variable UI"); let mut button = Node::new(Kind::Button); *button.props.text_mut() = "Original".into(); let id = button.id;
         p.pages[0].root.children.push(button); app.open_project(p, None); app.left = LeftTab::Pages; app.selected = Some(id); app.prop_query = "Button Text".into();
         let size = [1600.0, 1000.0]; for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
         let pos = ctx.read_response(crate::bindings::button_id(id, "text")).unwrap().rect.center(); click_at(&ctx, &mut app, size, pos);
@@ -1569,8 +1568,7 @@ mod tests {
     #[test]
     fn searching_preserves_source_expansion_and_filtered_groups_can_collapse() {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Source expansion");
         let button = Node::new(Kind::Button);
         let id = button.id;
@@ -1637,8 +1635,7 @@ mod tests {
 
     #[test]
     fn sample_image_picker_binds_through_one_image_property_control() {
-        let ctx = egui::Context::default(); let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false); app.screenshot = None;
-        let mut p = Project::blank("Sample Image UI"); let image = Node::new(Kind::Image); let id = image.id;
+        let ctx = egui::Context::default(); let mut app = FlowApp::for_test_sample(&ctx); let mut p = Project::blank("Sample Image UI"); let image = Node::new(Kind::Image); let id = image.id;
         p.pages[0].root.children.push(image); app.open_project(p, None); app.left = LeftTab::Pages; app.selected = Some(id); app.prop_query = "Image".into();
         let size = [1600.0, 1000.0];
         for _ in 0..4 {

@@ -119,7 +119,7 @@ fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, card: Rect, x0: f32) {
     let top = ui.cursor().min.y + 18.5;
     // The cards end 29 short of the card's right edge (1561 in a card to 1590).
     let w = card.right() - 28.0 - x0;
-    let p = app.project.scope();
+    let p = app.editor.project.scope();
 
     // ---- the two cards
     let card_w = (w - 16.0) / 2.0;
@@ -159,7 +159,7 @@ fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, card: Rect, x0: f32) {
     k::glyph(ui, copy.center(), icon::COPY, 14.0, k::MUTED);
     k::hover_tip(ui, &copy_response, "Copy URL");
     if copy_response.clicked() {
-        let url = match &app.path {
+        let url = match &app.editor.path {
             Some(path) => format!("file://{}", path.display()),
             None => format!("file://{}.json", p.name),
         };

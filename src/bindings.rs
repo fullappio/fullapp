@@ -562,8 +562,7 @@ mod tests {
     #[test]
     fn variable_picker_native_drag_changes_height_without_changing_width() {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Vertical variable dialog");
         let button = Node::new(Kind::Button);
         let id = button.id;
@@ -602,8 +601,7 @@ mod tests {
     #[test]
     fn property_menu_binds_renders_exports_and_removes_a_variable() {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Bindings");
         project.app_state.push(Variable::new("buttonCaption", VarType::String, "Dynamic caption"));
         let button = Node::new(Kind::Button);

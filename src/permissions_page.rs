@@ -631,7 +631,7 @@ mod tests {
     #[test]
     fn deleting_a_custom_permission_is_undone() {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, None, false);
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut p = crate::settings_parity::start_project("mytesta");
         set_rows(&mut p, "perm.custom", &[vec!["Custom".into(), "abcdef".into(), "android.permission.myperm1".into(), "Test permission".into(), String::new()]]);
         app.open_project(p, None);

@@ -7,6 +7,7 @@ use crate::app::{Editing, FlowApp};
 use crate::general_controls::{glyph, regular, text, BRIGHT, FIELD_BORDER, HOVER, MUTED};
 use crate::model::*;
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Rect, Response, Sense, Stroke, StrokeKind, Ui};
+use crate::editor::Editor;
 
 /// The cards' fill above the panel and the dark fill of its buttons and fields (sampled on 102-page-parameters).
 pub const HEAD_FILL: Color32 = Color32::from_rgb(0x23, 0x28, 0x2E);
@@ -240,8 +241,8 @@ pub fn clean_route(s: &str) -> String {
 
 /// The three cards above the panel: Page Parameters, Route Settings and Page Imports, each with its pencil that
 /// unfolds it in place (« − » folds it back).
-pub fn header_cards(app: &mut FlowApp, ui: &mut Ui) {
-    let Some(page) = app.page().cloned() else { return };
+pub fn header_cards(editor: &mut Editor, ui: &mut Ui) {
+    let Some(page) = editor.page().cloned() else { return };
     let id = cards_id(page.id);
     let mut cards: Cards = ui.data(|d| d.get_temp(id)).unwrap_or_default();
     // « + Create New Page Parameter » of Set from Variable opens Page Parameters with a new one; « + Create New
@@ -256,7 +257,7 @@ pub fn header_cards(app: &mut FlowApp, ui: &mut Ui) {
         cards.focus_param = true;
     }
     if ui.ctx().data_mut(|d| d.remove_temp::<bool>(Id::new("variable_create_function"))).unwrap_or(false) {
-        app.left = crate::app::LeftTab::CustomCode;
+        editor.left = crate::app::LeftTab::CustomCode;
     }
     let right = ui.max_rect().right() - 6.0;
     let left = right - 288.0;
@@ -297,9 +298,9 @@ pub fn header_cards(app: &mut FlowApp, ui: &mut Ui) {
                 .layout(egui::Layout::top_down(egui::Align::Min)));
             child.spacing_mut().item_spacing = vec2(0.0, 0.0);
             match i {
-                0 => parameters_body(app, &mut child, &page, &mut cards),
-                1 => route_body(app, &mut child, &page),
-                _ => imports_body(app, &mut child, &page, &mut cards),
+                0 => parameters_body(editor, &mut child, &page, &mut cards),
+                1 => route_body(editor, &mut child, &page),
+                _ => imports_body(editor, &mut child, &page, &mut cards),
             }
             y = child.min_rect().bottom().max(body_top);
         }
@@ -436,8 +437,8 @@ pub fn parameters_valid(params: &[Variable]) -> bool {
     })
 }
 
-fn parameters_body(app: &mut FlowApp, ui: &mut Ui, page: &Page, cards: &mut Cards) {
-    let types = parameter_types(&app.project);
+fn parameters_body(editor: &mut Editor, ui: &mut Ui, page: &Page, cards: &mut Cards) {
+    let types = parameter_types(&editor.project);
     let id = cards_id(page.id).with("params");
     let mut params = cards.params.clone().unwrap_or_else(|| page.params.clone());
     cards.folded.resize(params.len(), false);
@@ -467,7 +468,7 @@ fn parameters_body(app: &mut FlowApp, ui: &mut Ui, page: &Page, cards: &mut Card
         if save {
             if parameters_valid(&params) {
                 let saved: Vec<Variable> = params.iter().cloned().map(|mut v| { v.name = v.name.trim().to_string(); v }).collect();
-                if let Some(pg) = app.page_mut() { pg.params = saved.clone(); }
+                if let Some(pg) = editor.page_mut() { pg.params = saved.clone(); }
                 params = saved;
             } else {
                 crate::setup_kit::show_toast_kind(ui.ctx(), "Current parameters are not properly set.", true);
@@ -475,11 +476,11 @@ fn parameters_body(app: &mut FlowApp, ui: &mut Ui, page: &Page, cards: &mut Card
         }
     }
     ui.add_space(13.0);
-    let current = app.page().map(|p| p.params.clone()).unwrap_or_default();
+    let current = editor.page().map(|p| p.params.clone()).unwrap_or_default();
     cards.params = (params != current).then_some(params);
 }
 
-fn route_body(app: &mut FlowApp, ui: &mut Ui, page: &Page) {
+fn route_body(editor: &mut Editor, ui: &mut Ui, page: &Page) {
     let left = ui.max_rect().left();
     let right = ui.max_rect().right();
     ui.add_space(1.0);
@@ -507,9 +508,9 @@ fn route_body(app: &mut FlowApp, ui: &mut Ui, page: &Page) {
     let commit = out.response.lost_focus() || (out.response.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
     if commit && !draft.is_empty() && draft != current {
         let route = format!("/{draft}");
-        let taken = app.project.pages.iter().any(|p| p.id != page.id && p.route == route);
-        if !taken { if let Some(pg) = app.page_mut() { pg.route = route; } }
-        let saved = app.page().map(|p| p.route.trim_start_matches('/').to_string()).unwrap_or_default();
+        let taken = editor.project.pages.iter().any(|p| p.id != page.id && p.route == route);
+        if !taken { if let Some(pg) = editor.page_mut() { pg.route = route; } }
+        let saved = editor.page().map(|p| p.route.trim_start_matches('/').to_string()).unwrap_or_default();
         ui.data_mut(|d| d.insert_temp(draft_id, (saved.clone(), saved)));
     } else if commit && draft.is_empty() {
         ui.data_mut(|d| d.remove::<(String, String)>(draft_id));
@@ -519,7 +520,7 @@ fn route_body(app: &mut FlowApp, ui: &mut Ui, page: &Page) {
     ui.add_space(12.0);
 }
 
-fn imports_body(app: &mut FlowApp, ui: &mut Ui, page: &Page, cards: &mut Cards) {
+fn imports_body(editor: &mut Editor, ui: &mut Ui, page: &Page, cards: &mut Cards) {
     let left = ui.max_rect().left();
     let width = ui.available_width();
     let id = cards_id(page.id).with("imports");
@@ -576,7 +577,7 @@ fn imports_body(app: &mut FlowApp, ui: &mut Ui, page: &Page, cards: &mut Cards) 
                 for i in 0..imports.len() { ui.data_mut(|d| d.insert_temp(id.with(("field", i)).with("touched"), true)); }
                 crate::setup_kit::show_toast_kind(ui.ctx(), "Please fix the invalid imports before saving.", true);
             } else {
-                if let Some(pg) = app.page_mut() { pg.imports.extend(imports.iter().map(|s| s.trim().to_string())); }
+                if let Some(pg) = editor.page_mut() { pg.imports.extend(imports.iter().map(|s| s.trim().to_string())); }
                 imports.clear();
             }
         }
@@ -603,8 +604,8 @@ pub fn name_error(project: &Project, name: &str, page: u64) -> Option<String> {
 /// « Scaffold » with its ID tooltip (and « Maximize properties » while a card above is open), the name with
 /// Duplicate and Delete, the description. The title, the name's frame and the buttons are the panel's
 /// (right::head_title, name_field, head_button).
-pub fn head(app: &mut FlowApp, ui: &mut Ui) {
-    let Some(page) = app.page().cloned() else { return };
+pub fn head(editor: &mut Editor, ui: &mut Ui) {
+    let Some(page) = editor.page().cloned() else { return };
     let ctx = ui.ctx().clone();
     let width = ui.available_width();
     let top = ui.cursor().top();
@@ -636,7 +637,7 @@ pub fn head(app: &mut FlowApp, ui: &mut Ui) {
     let mut name_rect = Rect::NOTHING;
     let mut focused = false;
     let mut response = None;
-    let pages = app.project.pages.len();
+    let pages = editor.project.pages.len();
     let (mut duplicate, mut delete) = (false, false);
     crate::settings_ui::row(ui, 32.0, |ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
@@ -651,13 +652,13 @@ pub fn head(app: &mut FlowApp, ui: &mut Ui) {
     });
     let Some(response) = response else { return };
     if response.changed() { draft = clean_name(&draft); }
-    let error = name_error(&app.project, &draft, page.id).filter(|_| draft != page.name);
+    let error = name_error(&editor.project, &draft, page.id).filter(|_| draft != page.name);
     // Focused, the accent edge; a name the original refuses, the red one and its message under it.
     if error.is_some() { ui.painter().rect_stroke(name_rect, 8, Stroke::new(1.0, RED), StrokeKind::Inside); }
     else if focused { ui.painter().rect_stroke(name_rect, 8, Stroke::new(1.0, FOCUS_EDGE), StrokeKind::Inside); }
     let commit = response.lost_focus() || (response.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
     if commit && error.is_none() && draft != page.name {
-        if let Some(pg) = app.page_mut() {
+        if let Some(pg) = editor.page_mut() {
             if pg.route == route_for(&pg.name) { pg.route = route_for(&draft); }
             pg.name = draft.clone();
         }
@@ -665,7 +666,7 @@ pub fn head(app: &mut FlowApp, ui: &mut Ui) {
     } else {
         ui.data_mut(|d| d.insert_temp(draft_id, (page.name.clone(), draft.clone())));
     }
-    if duplicate { app.duplicate_page(page.id); }
+    if duplicate { editor.duplicate_page(page.id); }
     let dialog_id = Id::new(("page_delete_dialog", page.id));
     if delete { ui.data_mut(|d| d.insert_temp(dialog_id, true)); }
     if let Some(e) = &error {
@@ -685,11 +686,11 @@ pub fn head(app: &mut FlowApp, ui: &mut Ui) {
     let (drow, _) = ui.allocate_exact_size(vec2(width, 32.0), Sense::hover());
     let mut description = page.description.clone();
     if field(ui, drow, Id::new(("page_description", page.id)), &mut description, "Describe your page here...", false, regular(LABEL), 10.0).changed() {
-        if let Some(pg) = app.page_mut() { pg.description = description; }
+        if let Some(pg) = editor.page_mut() { pg.description = description; }
     }
     if ui.data(|d| d.get_temp::<bool>(dialog_id).unwrap_or(false)) {
         match delete_dialog(&ctx, &page.name, pages > 1) {
-            Some(true) => { ui.data_mut(|d| d.remove::<bool>(dialog_id)); app.delete_page(page.id); }
+            Some(true) => { ui.data_mut(|d| d.remove::<bool>(dialog_id)); editor.delete_page(page.id); }
             Some(false) => ui.data_mut(|d| d.remove::<bool>(dialog_id)),
             None => {}
         }
@@ -774,12 +775,12 @@ pub fn props(app: &mut FlowApp, ui: &mut Ui) {
 }
 
 /// Folded, Visibility shows the opacity at the right of its title (98-visibility-repliee: an orange square, « 100% »).
-fn visibility_summary(app: &mut FlowApp, ui: &mut Ui) {
+fn visibility_summary(editor: &mut Editor, ui: &mut Ui) {
     let open_id = ui.make_persistent_id(("sec", "Visibility"));
     let open = ui.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(true);
-    if open || !app.prop_query.is_empty() { return; }
+    if open || !editor.prop_query.is_empty() { return; }
     let Some((head, _)) = ui.data(|d| d.get_temp::<(Rect, f32)>(Id::new("section_head"))) else { return };
-    let Some(pg) = app.page() else { return };
+    let Some(pg) = editor.page() else { return };
     let chip = Rect::from_min_max(pos2(head.left() + 91.0, head.center().y - 15.5), pos2(head.right() - 22.0, head.center().y + 15.5));
     ui.painter().rect(chip, 8, Color32::TRANSPARENT, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
     let sw = Rect::from_center_size(pos2(chip.left() + 16.0, chip.center().y), vec2(15.0, 15.0));
@@ -839,11 +840,11 @@ pub(crate) fn variable_popup(ui: &mut Ui, opener: &Response, anchor: egui::Pos2,
     ui.data_mut(|d| d.insert_temp(popup, open));
 }
 
-fn visibility(app: &mut FlowApp, ui: &mut Ui, choices: &[crate::bindings::Choice]) {
-    let Some(mut opacity) = app.page().map(|p| p.opacity.clone()) else { return };
+fn visibility(editor: &mut Editor, ui: &mut Ui, choices: &[crate::bindings::Choice]) {
+    let Some(mut opacity) = editor.page().map(|p| p.opacity.clone()) else { return };
     // The row's look is the widgets' (crate::opacity); its menu is page_panel::opacity_variable.
     crate::opacity::ui(ui, &mut opacity, choices);
-    if let Some(pg) = app.page_mut() { if pg.opacity != opacity { pg.opacity = opacity; } }
+    if let Some(pg) = editor.page_mut() { if pg.opacity != opacity { pg.opacity = opacity; } }
 }
 
 /// The Opacity's « Set from Variable » (Type: Double), opened from its label or its glyph (77-opacite-set-from-variable).
@@ -1030,11 +1031,11 @@ fn size_field(ui: &mut Ui, id: Id, value: &mut Option<f32>, default: f32) {
     }
 }
 
-fn nav_bar(app: &mut FlowApp, ui: &mut Ui, q: &str) {
-    let Some(mut pg) = app.page().cloned() else { return };
+fn nav_bar(editor: &mut Editor, ui: &mut Ui, q: &str) {
+    let Some(mut pg) = editor.page().cloned() else { return };
     let before = pg.clone();
-    let nav_on = app.project.show_nav_bar;
-    let custom = crate::icon_picker::custom_icons(&app.project);
+    let nav_on = editor.project.show_nav_bar;
+    let custom = crate::icon_picker::custom_icons(&editor.project);
     ui.spacing_mut().item_spacing.y = 0.0;
     ui.add_space(-2.0);
     let width = ui.available_width();
@@ -1088,14 +1089,14 @@ fn nav_bar(app: &mut FlowApp, ui: &mut Ui, q: &str) {
         ui.add_space(6.0);
     }
     if pg != before {
-        if let Some(p) = app.page_mut() { p.nav_item = pg.nav_item; p.nav_style = pg.nav_style; }
+        if let Some(p) = editor.page_mut() { p.nav_item = pg.nav_item; p.nav_style = pg.nav_style; }
     }
 }
 
 /// Additional Flutter Properties: the Scaffold's code with the page's own arguments on the highlighted lines.
-fn additional_flutter(app: &mut FlowApp, ui: &mut Ui) {
-    let Some(page_id) = app.page().map(|p| p.id) else { return };
-    let mut extra = app.page().map(|p| p.extra_properties.clone()).unwrap_or_default();
+fn additional_flutter(editor: &mut Editor, ui: &mut Ui) {
+    let Some(page_id) = editor.page().map(|p| p.id) else { return };
+    let mut extra = editor.page().map(|p| p.extra_properties.clone()).unwrap_or_default();
     ui.spacing_mut().item_spacing.y = 0.0;
     let width = ui.available_width();
     let lines = extra.lines().count().max(1) + usize::from(extra.ends_with('\n'));
@@ -1124,7 +1125,7 @@ fn additional_flutter(app: &mut FlowApp, ui: &mut Ui) {
     text(ui, pos2(note.left() + 1.0, note.top() + 21.0), Align2::LEFT_CENTER, "... stands for the properties set in FullApp.", regular(11.6), note_color);
     text(ui, pos2(note.left() + 1.0, note.top() + 37.0), Align2::LEFT_CENTER, "Add extra properties on the highlighted lines.", regular(11.6), note_color);
     ui.add_space(14.0);
-    if response.changed() { if let Some(pg) = app.page_mut() { pg.extra_properties = extra; } }
+    if response.changed() { if let Some(pg) = editor.page_mut() { pg.extra_properties = extra; } }
 }
 
 /// The page's extra Scaffold arguments as they go into its code: each non-empty line, ended by a comma.

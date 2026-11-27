@@ -954,8 +954,7 @@ mod tests {
     #[test]
     fn walkthrough_controls_create_save_preview_edit_and_delete() {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         app.left = LeftTab::Settings;
         app.schema.settings_sel = crate::settings::SECTIONS.iter().position(|s| s.name == "Walkthroughs").unwrap();
         let size = [1600.0, 1000.0];
@@ -1031,8 +1030,7 @@ mod tests {
     #[test]
     fn bar_controls_apply_and_export_selected_style_and_order() {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         app.left = LeftTab::Settings;
         app.schema.settings_sel = 2;
         app.project.setup().show_nav_bar = true;

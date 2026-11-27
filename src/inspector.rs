@@ -5,6 +5,9 @@ use crate::{app::*, bindings::{Binding, Choice, Input, Source}, model::*};
 use egui::{RichText, Ui};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use crate::canvas::CanvasView;
+use crate::editor::Editor;
+use crate::preview::PreviewState;
 
 pub use crate::model::inspector::*;
 
@@ -154,7 +157,7 @@ pub fn triggers(node: &Node) -> Vec<Trigger> {
     result
 }
 
-pub fn tabs(app: &FlowApp) -> Vec<(RightTab, &'static str, &'static str)> {
+pub fn tabs(editor: &Editor) -> Vec<(RightTab, &'static str, &'static str)> {
     // Glyphs of the original's tab bar (NewFFIcons, the play sign is Lucide); right::tabs picks
     // each tab's font.
     let mut tabs = vec![(RightTab::Properties, "\u{e924}", "Properties"),
@@ -162,18 +165,18 @@ pub fn tabs(app: &FlowApp) -> Vec<(RightTab, &'static str, &'static str)> {
     // GenUI Chat has no Backend Query (64-genui-chat/01-ajout: four tabs).
     // A RichTextSpan neither (24-richtext/08-clic-style-span-selectionne: four tabs).
     // A DataTable neither (21-datatable/01-ajout: its rows come from Generate Dynamic Children).
-    if !app.selected_node().is_some_and(|n| matches!(n.kind, Kind::GenUIChat | Kind::RichTextSpan | Kind::PaginatedDataTable)) { tabs.push((RightTab::BackendQuery, "\u{e902}", "Backend Query")); }
-    if app.selected_node().is_some_and(dynamic_configurable) {
+    if !editor.selected_node().is_some_and(|n| matches!(n.kind, Kind::GenUIChat | Kind::RichTextSpan | Kind::PaginatedDataTable)) { tabs.push((RightTab::BackendQuery, "\u{e902}", "Backend Query")); }
+    if editor.selected_node().is_some_and(dynamic_configurable) {
         tabs.push((RightTab::DynamicChildren, "\u{e90d}", "Generate Dynamic Children"));
     }
     tabs.push((RightTab::Animations, "\u{e13c}", "Animations"));
-    if app.selected.is_none() { tabs.push((RightTab::LocalState, "\u{e938}", "State Management")); }
+    if editor.selected.is_none() { tabs.push((RightTab::LocalState, "\u{e938}", "State Management")); }
     else { tabs.push((RightTab::Documentation, "\u{e99f}", "Documentation & Accessibility")); }
     tabs
 }
 
-fn target(app: &FlowApp) -> Option<&Node> { if app.selected.is_some() { app.selected_node() } else { app.root() } }
-fn target_mut(app: &mut FlowApp) -> Option<crate::edit::Part<'_, Node>> { if app.selected.is_some() { app.selected_node_mut() } else { app.root_part() } }
+fn target(editor: &Editor) -> Option<&Node> { if editor.selected.is_some() { editor.selected_node() } else { editor.root() } }
+fn target_mut(editor: &mut Editor) -> Option<crate::edit::Part<'_, Node>> { if editor.selected.is_some() { editor.selected_node_mut() } else { editor.root_part() } }
 pub fn heading(ui: &mut Ui, text: &str, help: &str) {
     ui.label(RichText::new(text).strong().size(14.0));
     if !help.is_empty() { ui.label(RichText::new(help).color(MUTED).size(12.0)); }
@@ -316,10 +319,10 @@ pub fn component_parameter_ui(ui: &mut Ui, variable: &Variable, arguments: &mut 
 }
 fn toggle_response(ui: &mut Ui, value: &mut bool) -> bool { crate::right::toggle(ui, value).changed() }
 
-pub fn scoped_choices(app: &FlowApp) -> Vec<Choice> {
-    let mut choices = crate::bindings::choices(&app.project, app.page());
-    if let Editing::Component(id) = app.editing {
-        if let Some(component) = app.project.component(id) {
+pub fn scoped_choices(editor: &Editor) -> Vec<Choice> {
+    let mut choices = crate::bindings::choices(&editor.project, editor.page());
+    if let Editing::Component(id) = editor.editing {
+        if let Some(component) = editor.project.component(id) {
             for (source, variables) in [(Source::ComponentParameter, &component.root.inspector.component_parameters),
                 (Source::ComponentState, &component.root.inspector.component_state)] {
                 choices.extend(variables.iter().filter(|variable| variable.ty != VarType::ChildWidget).map(|variable| {
@@ -329,8 +332,8 @@ pub fn scoped_choices(app: &FlowApp) -> Vec<Choice> {
             }
         }
     }
-    if let Some(root) = app.root() {
-        let selected = app.selected.unwrap_or(root.id);
+    if let Some(root) = editor.root() {
+        let selected = editor.selected.unwrap_or(root.id);
         fn ancestors<'a>(node: &'a Node, selected: u64, path: &mut Vec<&'a Node>) -> bool {
             path.push(node);
             if node.id == selected { return true; }
@@ -365,7 +368,7 @@ pub fn scoped_choices(app: &FlowApp) -> Vec<Choice> {
                     if let Some(binding) = &dynamic.value {
                         if binding.source == Source::BackendQuery {
                             if let Some(query) = root.find(binding.page.unwrap_or(0)).and_then(|node| node.inspector.backend.as_ref()) {
-                                for variable in query_fields(&app.project, query) {
+                                for variable in query_fields(&editor.project, query) {
                                     let mut choice = Choice::new(Source::DynamicItem, format!("{}.{}", dynamic.variable, variable.name), variable.ty);
                                     choice.binding.page = Some(node.id); choices.push(choice);
                                 }
@@ -486,11 +489,11 @@ fn query_dropdown(ui: &mut Ui, shown: &str, placeholder: bool, focused: bool, op
 /// The "Backend Query" window beside the panel (orig/05-backend): its type dropdown, the chosen
 /// type's source (or its picture and what's missing), Cancel and Confirm. Returns the query on Confirm.
 /// Measured on the original: 309 by 599 pixels, 315 left of the panel's button and 49 above it.
-fn query_window(app: &mut FlowApp, ui: &mut Ui, anchor: egui::Rect) -> Option<BackendQuery> {
+fn query_window(editor: &mut Editor, ui: &mut Ui, anchor: egui::Rect) -> Option<BackendQuery> {
     let id = egui::Id::new("backend_query_window");
     let mut w: QueryWindow = ui.data(|d| d.get_temp(id)).unwrap_or_default();
     if !w.open { return None; }
-    let kinds = window_kinds(&app.project);
+    let kinds = window_kinds(&editor.project);
     let mut confirmed = None;
     let pos = egui::pos2((anchor.left() - 315.0).max(8.0), (anchor.top() - 49.0).max(8.0));
     let menu_open = std::mem::take(&mut w.menu);
@@ -521,7 +524,7 @@ fn query_window(app: &mut FlowApp, ui: &mut Ui, anchor: egui::Rect) -> Option<Ba
             let y = ui.cursor().min.y;
             ui.painter().hline(left..=right, y, egui::Stroke::new(1.0, crate::settings_ui::FIELD_BORDER));
             if let Some((_, kind)) = w.kind.and_then(|i| kinds.get(i)).copied() {
-                let sources = kind.map(|k| query_sources(&app.project, k)).unwrap_or_default();
+                let sources = kind.map(|k| query_sources(&editor.project, k)).unwrap_or_default();
                 if sources.is_empty() {
                     ui.add_space(38.0);
                     query_illustration(ui);
@@ -581,35 +584,35 @@ fn query_window(app: &mut FlowApp, ui: &mut Ui, anchor: egui::Rect) -> Option<Ba
     confirmed
 }
 
-pub fn backend_panel(app: &mut FlowApp, ui: &mut Ui) {
-    let project = app.project.clone();
-    let choices = scoped_choices(app);
+pub fn backend_panel(editor: &mut Editor, ui: &mut Ui) {
+    let project = editor.project.clone();
+    let choices = scoped_choices(editor);
     let clipboard = egui::Id::new("backend_query_clipboard");
-    let has_query = target(app).is_some_and(|n| n.inspector.backend.is_some());
+    let has_query = target(editor).is_some_and(|n| n.inspector.backend.is_some());
     if !has_query {
         // Only "Add Query" until there is one (right/tabs/tab-backend-0.png); it opens the
         // "Backend Query" window to choose the type and source (orig/05-backend).
         // A widget's tab starts 4 lower than the page's (05-text/42: Add Query at 169).
-        if app.selected.is_some() { ui.add_space(4.0); }
+        if editor.selected.is_some() { ui.add_space(4.0); }
         let add = crate::page_tabs::accent(ui, "add-query", Some(('\u{e0ad}', "lucide-light")), "Add Query");
         // The window opens with its type box closed (02-onglets-page/08-add-query, FlutterFlow 7.2.44).
         if add.clicked() { ui.data_mut(|d| d.insert_temp(egui::Id::new("backend_query_window"), QueryWindow { open: true, menu: false, ..Default::default() })); }
-        if let Some(query) = query_window(app, ui, add.rect) {
-            if let Some(mut node) = target_mut(app) { node.inspector.backend = Some(query); }
+        if let Some(query) = query_window(editor, ui, add.rect) {
+            if let Some(mut node) = target_mut(editor) { node.inspector.backend = Some(query); }
         }
         if let Some(query) = ui.ctx().data(|data| data.get_temp::<BackendQuery>(clipboard)) {
             if ui.button("Paste Backend Query").clicked() {
-                if let Some(mut node) = target_mut(app) { node.inspector.backend = Some(query); }
+                if let Some(mut node) = target_mut(editor) { node.inspector.backend = Some(query); }
             }
         }
         return;
     }
     let mut remove = false;
     let mut move_up = false;
-    let can_move = app.selected.and_then(|id| app.root().and_then(|root| root.parent_of(id)))
-        .and_then(|(id, _)| app.root().and_then(|root| root.find(id)))
+    let can_move = editor.selected.and_then(|id| editor.root().and_then(|root| root.parent_of(id)))
+        .and_then(|(id, _)| editor.root().and_then(|root| root.find(id)))
         .is_some_and(|parent| parent.inspector.backend.is_none());
-    let Some(mut node_part) = target_mut(app) else { return };
+    let Some(mut node_part) = target_mut(editor) else { return };
     let node = &mut *node_part;
     let query = node.inspector.backend.as_mut().unwrap();
     ui.horizontal_wrapped(|ui| {
@@ -755,9 +758,9 @@ pub fn backend_panel(app: &mut FlowApp, ui: &mut Ui) {
         let old_id=node.id;
         let query = node.inspector.backend.take();
         drop(node_part);
-        let parent = app.selected.and_then(|id| app.root().and_then(|root| root.parent_of(id))).map(|(id, _)| id);
+        let parent = editor.selected.and_then(|id| editor.root().and_then(|root| root.parent_of(id))).map(|(id, _)| id);
         if let Some(parent) = parent {
-            if let Some(root)=app.root_mut(){
+            if let Some(root)=editor.root_mut(){
                 if let Some(node)=root.find_mut(parent){node.inspector.backend=query;}
                 root.walk_mut(&mut |node| {
                     for binding in node.props.bindings.values_mut(){if binding.source==Source::BackendQuery&&binding.page==Some(old_id){binding.page=Some(parent);binding.name=format!("query{parent}");}}
@@ -912,15 +915,15 @@ pub fn remap_references(node: &mut Node, ids: &std::collections::HashMap<u64,u64
     });
 }
 
-pub fn dynamic_panel(app: &mut FlowApp, ui: &mut Ui) {
-    let Some(node) = app.selected_node().filter(|node| dynamic_configurable(node)) else { return };
+pub fn dynamic_panel(editor: &mut Editor, ui: &mut Ui) {
+    let Some(node) = editor.selected_node().filter(|node| dynamic_configurable(node)) else { return };
     let id = node.id;
-    ui.push_id(("dynamic_children", id), |ui| dynamic_settings(app, ui));
+    ui.push_id(("dynamic_children", id), |ui| dynamic_settings(editor, ui));
 }
 
-fn dynamic_settings(app: &mut FlowApp, ui: &mut Ui) {
-    let choices = scoped_choices(app);
-    let Some(mut node_part) = app.selected_node_mut() else { return };
+fn dynamic_settings(editor: &mut Editor, ui: &mut Ui) {
+    let choices = scoped_choices(editor);
+    let Some(mut node_part) = editor.selected_node_mut() else { return };
     let node = &mut *node_part;
     if !dynamic_configurable(node) { return; }
     crate::column_tabs::dynamic_children(ui, node, &choices);
@@ -943,8 +946,8 @@ struct StateDraft { owner: u64, fields: Vec<DraftField>, type_menu: Option<usize
 fn state_draft_id() -> egui::Id { egui::Id::new("local_state_draft") }
 
 /// Audit states (panel_parity R-page-state-*): what the original showed after each click.
-pub fn local_state_audit(app: &mut FlowApp, ctx: &egui::Context, name: &str) {
-    let Some(page) = app.page_mut() else { return };
+pub fn local_state_audit(editor: &mut Editor, ctx: &egui::Context, name: &str) {
+    let Some(page) = editor.page_mut() else { return };
     let owner = page.id;
     let field = |name: &str, ty: Option<VarType>, list: bool, open: bool, list_open: bool, default: &str| {
         let mut var = Variable::new(name, ty.unwrap_or(VarType::String), default);
@@ -986,17 +989,17 @@ fn glyph_button(ui: &mut Ui, glyph: char, tip: &str) -> egui::Response {
 /// "Local Page State Variables" (State Management, orig/02-page-tabs/09..28): a draft of the
 /// fields, each a "State Field" card (Field Name, Description, Type with its 22 kinds, Is List |
 /// Nullable, Initial Field Value), "+ Add Field", and Cancel / Confirm while it differs.
-pub fn local_state_panel(app: &mut FlowApp, ui: &mut Ui) {
-    let component = matches!(app.editing, Editing::Component(_));
+pub fn local_state_panel(editor: &mut Editor, ui: &mut Ui) {
+    let component = matches!(editor.editing, Editing::Component(_));
     // 02-onglets-page/04: the title 4 under the tabs' foot, the note 33 under it on 18-high lines, Add Field 8 under it.
     ui.add_space(5.0);
     ui.label(RichText::new(if component { "Local Component State Variables" } else { "Local Page State Variables" }).font(crate::settings_ui::bold(13.5)).color(TEXT));
     ui.add_space(4.0);
     crate::setup_kit::toasts(ui.ctx());
-    let mut types = crate::values::type_names(&app.project);
-    types.extend(crate::custom_classes::classes(&app.project).into_iter().filter(|c| !c.is_enum).map(|c| format!("class:{}", c.name)));
-    let owner = if component { app.root_mut().map(|r| r.id).unwrap_or(0) } else { app.page_mut().map(|p| p.id).unwrap_or(0) };
-    let state = if component { &mut app.root_mut().unwrap().inspector.component_state } else { &mut app.page_mut().unwrap().state };
+    let mut types = crate::values::type_names(&editor.project);
+    types.extend(crate::custom_classes::classes(&editor.project).into_iter().filter(|c| !c.is_enum).map(|c| format!("class:{}", c.name)));
+    let owner = if component { editor.root_mut().map(|r| r.id).unwrap_or(0) } else { editor.page_mut().map(|p| p.id).unwrap_or(0) };
+    let state = if component { &mut editor.root_mut().unwrap().inspector.component_state } else { &mut editor.page_mut().unwrap().state };
     let committed: Vec<DraftField> = state.iter().map(|v| DraftField { var: v.clone(), typed: true, open: false, list_open: false }).collect();
     let mut draft: StateDraft = ui.data(|d| d.get_temp(state_draft_id())).filter(|d: &StateDraft| d.owner == owner).unwrap_or(StateDraft { owner, fields: committed.clone(), type_menu: None, focus: None });
     let dirty = draft.fields.iter().map(|f| (&f.var, f.typed)).ne(committed.iter().map(|f| (&f.var, f.typed)));
@@ -1289,9 +1292,9 @@ fn docs_field(ui: &mut Ui, value: &mut String, hint: &str, width: f32) -> egui::
 /// A semantic property's key among the widget fields.
 pub(crate) fn semantic_key(name: &str) -> String { format!("sem_{}", name.trim().to_lowercase().replace(' ', "_")) }
 
-pub fn documentation_panel(app: &mut FlowApp, ui: &mut Ui) {
-    let choices = scoped_choices(app);
-    crate::column_tabs::documentation(app, ui, &choices);
+pub fn documentation_panel(editor: &mut Editor, ui: &mut Ui) {
+    let choices = scoped_choices(editor);
+    crate::column_tabs::documentation(editor, ui, &choices);
 }
 
 /// The focus border's rows under Focus Traversal Order, for a widget whose border can show (0x13f6d94): Exclude
@@ -1364,7 +1367,7 @@ pub(crate) fn focus_border_rows(ui: &mut Ui, node: &mut Node, theme: &Theme, cho
                 }
 }
 
-pub(crate) fn target_node(app: &mut FlowApp) -> Option<crate::edit::Part<'_, Node>> { target_mut(app) }
+pub(crate) fn target_node(editor: &mut Editor) -> Option<crate::edit::Part<'_, Node>> { target_mut(editor) }
 
 /// Project setting behind "Add Warnings for Semantic Widgets".
 pub const SEMANTIC_WARNINGS: &str = "a11y.semantic_warnings";
@@ -1770,14 +1773,14 @@ pub const ANIMATION_CURVES: &[&str] = &["Ease In", "Ease In Out", "Ease Out", "B
 // Original ffValueDegreesToRadians, 0x1e369c / PP+0x3ff10. Exported to Dart.
 pub use crate::verified::RADIANS_PER_DEGREE;
 
-pub fn animations_panel(app: &mut FlowApp, ui: &mut Ui) {
-    if app.selected.is_none() {
+pub fn animations_panel(canvas: &mut CanvasView, preview: &mut PreviewState, editor: &mut Editor, ui: &mut Ui) {
+    if editor.selected.is_none() {
         // The original's page tab: a full-width warning, nothing to configure (orig/06-animations/01).
-        let text = if matches!(app.editing, Editing::Component(_)) { "Animations not allowed for Component" } else { "Animations not allowed for Scaffold" };
+        let text = if matches!(editor.editing, Editing::Component(_)) { "Animations not allowed for Component" } else { "Animations not allowed for Scaffold" };
         crate::page_tabs::banner(ui, text);
         return;
     }
-    crate::animations_ui::panel(app, ui);
+    crate::animations_ui::panel(canvas, preview, editor, ui);
 }
 
 pub fn animation_number(animation: &Animation, key: &str, default: f32, project: &Project, runtime: &crate::render::Runtime) -> f32 {
@@ -1859,8 +1862,8 @@ mod tests {
         std::fs::write(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/inspector-deep-curves.json"),serde_json::to_string(&values).unwrap()).unwrap();
     }
     fn app(ctx:&egui::Context)->FlowApp {
-        let mut app=FlowApp::new_with_context(ctx,Some(std::path::PathBuf::from("unused-inspector.png")),false);
-        app.screenshot=None;crate::audit::setup_object_inspector(&mut app,"Object-Properties");app
+        let mut app=FlowApp::for_test_sample(ctx);
+        crate::audit::setup_object_inspector(&mut app,"Object-Properties");app
     }
     fn frame(ctx:&egui::Context,app:&mut FlowApp,events:Vec<egui::Event>)->egui::FullOutput {
         ctx.run(egui::RawInput{screen_rect:Some(egui::Rect::from_min_size(egui::Pos2::ZERO,egui::vec2(360.0,1000.0))),events,..Default::default()},|ctx| {

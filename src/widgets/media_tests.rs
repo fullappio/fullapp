@@ -13,8 +13,7 @@ const SIZE: [f32; 2] = [1600.0, 4000.0];
 /// A blank project with `node` on its page, selected, its Properties open.
 fn open(node: Node) -> (Context, FlowApp, u64) {
     let ctx = Context::default();
-    let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-    app.screenshot = None;
+    let mut app = FlowApp::for_test_sample(&ctx);
     let mut project = Project::blank("Medias");
     let id = node.id;
     project.pages[0].root.children.push(node);

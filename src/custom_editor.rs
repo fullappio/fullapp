@@ -4,11 +4,15 @@
 //! the settings: header icons and Save/Cancel, the name with Duplicate/Delete, the description, the
 //! return value, the options of actions and widgets, and the argument (parameter) cards.
 
-use crate::app::{FlowApp, ACCENT, MUTED, RED};
+use crate::app::{ACCENT, MUTED, RED};
 use crate::custom::Parameter;
 use crate::file_editor::{FILE_BORDER, FILE_MUTED, FILE_SURFACE, FILE_TEXT};
 use crate::sources::SourceFile;
 use egui::{vec2, Align2, Color32, FontId, Rect, RichText, Sense, Ui};
+use crate::code_check::Checker;
+use crate::editor::Editor;
+use crate::localrun::LocalRun;
+use crate::schema::SchemaUi;
 
 const LUCIDE: &str = "lucide-light";
 const FIELD: Color32 = Color32::from_rgb(0x2F, 0x34, 0x3A);
@@ -76,8 +80,8 @@ fn kind(file: &SourceFile) -> (&'static str, &'static str) {
 fn draft_id(path: &str) -> egui::Id { egui::Id::new(("custom_editor", path.to_string())) }
 
 /// Audit states (F30-F45): which tab, the argument added, a menu, a dialog.
-pub fn audit(ctx: &egui::Context, app: &mut FlowApp, index: usize, name: &str) {
-    let saved = app.project.custom_code[index].clone();
+pub fn audit(ctx: &egui::Context, editor: &mut Editor, index: usize, name: &str) {
+    let saved = editor.project.custom_code[index].clone();
     let path = crate::sources::source_path(&saved);
     let mut draft = Draft { file: saved.clone(), base: saved, preview: ["200.0".into(), "200.0".into()], ..Default::default() };
     if name.contains("-arg") || name.contains("-argtype") {
@@ -190,8 +194,8 @@ fn checks(ui: &mut Ui, list: &mut bool, nullable: &mut bool) -> bool {
 }
 
 /// The editor for the custom source at `index`.
-pub fn workspace(app: &mut FlowApp, ui: &mut Ui, index: usize) {
-    let saved = app.project.custom_code[index].clone();
+pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, code_check: &mut Checker, editor: &mut Editor, ui: &mut Ui, index: usize) {
+    let saved = editor.project.custom_code[index].clone();
     let path = crate::sources::source_path(&saved);
     let id = draft_id(&path);
     let mut draft: Draft = ui.data(|d| d.get_temp(id)).unwrap_or_else(|| Draft { file: saved.clone(), base: saved.clone(), preview: ["200.0".into(), "200.0".into()], ..Default::default() });
@@ -201,7 +205,7 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui, index: usize) {
     }
     let (noun, lower) = kind(&saved);
     draft.index = index;
-    draft.uses = crate::custom::editor_usages(app, &saved).len();
+    draft.uses = crate::custom::editor_usages(editor, &saved).len();
     let widget = saved.category == "Widgets";
     let dirty = draft.file != saved;
     let bounds = ui.available_rect_before_wrap();
@@ -212,10 +216,10 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui, index: usize) {
     let mut remove = false;
     let mut duplicate = false;
     let mut toast: Option<String> = None;
-    let check_state = app.code_check.state();
+    let check_state = code_check.state();
     let mut recheck = false;
     // A diagnostic clicked (`file_editor::open_at`): the code shown, at that line.
-    let goto = app.file_editor.goto_line.take_if(|(p, _)| *p == path).map(|(_, line)| line);
+    let goto = editor.file_editor.goto_line.take_if(|(p, _)| *p == path).map(|(_, line)| line);
     if goto.is_some() {
         draft.tab = 0;
     }
@@ -232,7 +236,7 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui, index: usize) {
             let mut x = head.left() + 24.0;
             let y = head.center().y;
             if icon_button(ui, Rect::from_center_size(egui::pos2(x, y), vec2(26.0, 30.0)), '\u{e0cb}', "Turn on references to custom code in your project.\n\nThis will highlight any functions, widgets or actions that are not used in your project, and show you where they are used if they are.\n\nTurning this on may increase loading time of the custom code editor.", "refs").clicked() {
-                app.file_editor.references = !app.file_editor.references;
+                editor.file_editor.references = !editor.file_editor.references;
             }
             x += 32.0;
             if icon_button(ui, Rect::from_center_size(egui::pos2(x, y), vec2(26.0, 30.0)), '\u{e129}', "Manage Project Dependencies", "deps").clicked() { toast = Some("Project dependencies are managed in Settings → Project Dependencies.".into()); }
@@ -329,13 +333,13 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui, index: usize) {
                 // changed), and the syntax check of what is typed (all there is without Flutter).
                 let mut marks: std::collections::BTreeMap<usize, Vec<String>> = std::collections::BTreeMap::new();
                 if draft.file.source == saved.source {
-                    for (line, errors) in crate::code_check::errors_in(&app.project, &saved.name) {
+                    for (line, errors) in crate::code_check::errors_in(&editor.project, &saved.name) {
                         marks.entry(line).or_default().extend(errors.iter().map(|e| format!("{} ({})", e.message, e.code)));
                     }
                 }
                 // FlutterFlow's names left in the code (codegen::custom_rewrite), with what to write instead.
                 if crate::codegen::custom_rewrite::is_dart(&draft.file) {
-                    for (line, message) in crate::codegen::custom_rewrite::leftovers(&app.project, &draft.file.source) {
+                    for (line, message) in crate::codegen::custom_rewrite::leftovers(&editor.project, &draft.file.source) {
                         marks.entry(line).or_default().push(message);
                     }
                 }
@@ -450,24 +454,24 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui, index: usize) {
     }
 
     // ---- What the buttons asked for.
-    if let Some(text) = toast { app.toast(text); }
+    if let Some(text) = toast { editor.toast(text); }
     if recheck {
-        crate::code_check::request_for_app(app, true, Some(ui.ctx().clone()));
-        app.toast("Dart code analyzer restarted");
+        crate::code_check::request_for_app(local, code_check, editor, true, Some(ui.ctx().clone()));
+        editor.toast("Dart code analyzer restarted");
     }
     if remove {
-        app.project.scope().custom_code.remove(index);
+        editor.project.scope().custom_code.remove(index);
         ui.data_mut(|d| d.remove::<Draft>(id));
-        crate::file_editor::close(app);
+        crate::file_editor::close(editor);
         return;
     }
     if duplicate {
         let mut copy = saved.clone();
-        let taken = |n: &str| app.project.custom_code.iter().any(|f| f.name == n);
+        let taken = |n: &str| editor.project.custom_code.iter().any(|f| f.name == n);
         copy.name = (1..).map(|i| if i == 1 { format!("{}Copy", saved.name) } else { format!("{}Copy{i}", saved.name) }).find(|n| !taken(n)).unwrap();
         if copy.category == "Functions" { crate::custom::managed_function(&crate::codegen::Names::STANDARD, &mut copy); }
         // The copy joins the list; the editor stays on the original (orig/09-finish/15).
-        app.project.scope().custom_code.push(copy);
+        editor.project.scope().custom_code.push(copy);
         ui.data_mut(|d| d.insert_temp(id, draft));
         return;
     }
@@ -481,29 +485,29 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui, index: usize) {
         if file.category == "Functions" { crate::custom::managed_function(&crate::codegen::Names::STANDARD, &mut file); }
         // Code pasted with FlutterFlow's names is saved with the standard ones (codegen::custom_rewrite).
         if crate::codegen::custom_rewrite::is_dart(&file) {
-            let (text, changes) = crate::codegen::custom_rewrite::to_standard(&app.project, &file.source);
+            let (text, changes) = crate::codegen::custom_rewrite::to_standard(&editor.project, &file.source);
             if !changes.is_empty() {
                 file.source = text;
-                app.toast(format!("Saved with the standard names: {}", changes.join(", ")));
+                editor.toast(format!("Saved with the standard names: {}", changes.join(", ")));
             }
         }
-        let others: Vec<SourceFile> = app.project.custom_code.iter().enumerate().filter(|(i, _)| *i != index).map(|(_, f)| f.clone()).chain(std::iter::once(file.clone())).collect();
+        let others: Vec<SourceFile> = editor.project.custom_code.iter().enumerate().filter(|(i, _)| *i != index).map(|(_, f)| f.clone()).chain(std::iter::once(file.clone())).collect();
         match crate::sources::source_error(&file, &others) {
             Some(error) => draft.error = Some(error.to_string()),
             None => {
                 if file.name != saved.name {
-                    crate::custom::rename_references(app.project.scope(), &file.category, &saved.name, &file.name);
-                    crate::file_editor::rename_editor_references(&mut app.file_editor, &file.category, &saved.name, &file.name);
+                    crate::custom::rename_references(editor.project.scope(), &file.category, &saved.name, &file.name);
+                    crate::file_editor::rename_editor_references(&mut editor.file_editor, &file.category, &saved.name, &file.name);
                 }
-                app.project.scope().custom_code[index] = file.clone();
+                editor.project.scope().custom_code[index] = file.clone();
                 draft.file = file.clone();
                 draft.base = file.clone();
                 draft.error = None;
-                app.save();
+                editor.save();
                 // Dart's analyzer checks it now, off this thread (crate::code_check).
-                crate::code_check::request_for_app(app, false, Some(ui.ctx().clone()));
+                crate::code_check::request_for_app(local, code_check, editor, false, Some(ui.ctx().clone()));
                 let new_path = crate::sources::source_path(&file);
-                if new_path != path { ui.data_mut(|d| d.remove::<Draft>(id)); ui.data_mut(|d| d.insert_temp(draft_id(&new_path), draft)); crate::file_editor::open(app, &new_path); return; }
+                if new_path != path { ui.data_mut(|d| d.remove::<Draft>(id)); ui.data_mut(|d| d.insert_temp(draft_id(&new_path), draft)); crate::file_editor::open(schema, editor, &new_path); return; }
             }
         }
     } else if draft.file.category == "Functions" && draft.file != saved && draft.tab == 0 {

@@ -414,8 +414,7 @@ mod tests {
     /// A blank project with a Column holding a Text on its page, the Column selected, its Properties tab open.
     fn open() -> (Context, FlowApp, u64) {
         let ctx = Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Column props");
         let mut column = Node::new(Kind::Column);
         column.children.push(Node::new(Kind::Text));
@@ -537,9 +536,7 @@ mod tests {
     #[test]
     fn the_empty_page_column_shows_its_hint() {
         let ctx = Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
-        app.open_project(Project::blank("Hint"), None);
+        let mut app = FlowApp::for_test(&ctx, Project::blank("Hint"));
         app.left = LeftTab::Pages;
         let texts = |ctx: &Context, app: &mut FlowApp| {
             for _ in 0..3 { frame(ctx, app, [1600.0, 1000.0], vec![]); }

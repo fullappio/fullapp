@@ -473,8 +473,7 @@ fn seed_panel(project: &mut crate::model::Project, panel: Option<&str>) {
 /// The state's project opened on its section, drawn for half a second.
 fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
     let ctx = Context::default();
-    let mut app = FlowApp::new_with_context(&ctx, Some(dir.join("unused.png")), false);
-    app.screenshot = None;
+    let mut app = FlowApp::for_test_sample(&ctx);
     let mut project = start_project(state.project.get("name").and_then(Value::as_str).unwrap_or("mytesta"));
     let media = test_media(state, dir)?;
     for source in media.values() { project.assets.push(source.clone()); }
@@ -530,9 +529,9 @@ fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
     }
     app.view = View::Editor;
     if let Some(name) = &state.device {
-        if let Some(i) = crate::screen::DEVICES.iter().position(|d| d.name == name) { app.device = i; }
+        if let Some(i) = crate::screen::DEVICES.iter().position(|d| d.name == name) { app.canvas.device = i; }
     }
-    if let Some(zoom) = state.zoom { app.zoom = Some(zoom); }
+    if let Some(zoom) = state.zoom { app.canvas.zoom = Some(zoom); }
     // The user space (profile, menu, account page) can be set for any panel: the editor's rail avatar
     // shows the same menu as the dashboard.
     {
@@ -1016,10 +1015,10 @@ mod explorer_tests {
     #[test]
     fn escape_clears_the_explorer_search_and_the_cross_keeps_the_focus() {
         let (player, _) = play(r#"[{"click_at": [210, 119]}, {"type": "second"}, {"key": "Escape"}]"#);
-        assert!(player.app.tree_query.is_empty());
+        assert!(player.app.left_panel.tree_query.is_empty());
         assert!(!player.ctx.memory(|m| m.has_focus(egui::Id::new("explorer_search"))));
         let (player, _) = play(r#"[{"click_at": [210, 119]}, {"type": "second"}, {"click_at": [338, 119]}]"#);
-        assert!(player.app.tree_query.is_empty());
+        assert!(player.app.left_panel.tree_query.is_empty());
         assert!(player.ctx.memory(|m| m.has_focus(egui::Id::new("explorer_search"))));
     }
 
@@ -1150,7 +1149,7 @@ mod glyph_sheet {
         let parts: Vec<&str> = spec.split(':').collect();
         let (family, from, to) = (parts[0].to_string(), u32::from_str_radix(parts[1], 16).unwrap(), u32::from_str_radix(parts[2], 16).unwrap());
         let ctx = egui::Context::default();
-        let _app = crate::app::FlowApp::new_with_context(&ctx, None, false);
+        let _app = crate::app::FlowApp::for_test_sample(&ctx);
         let cols = 16u32;
         let rows = (to - from).div_ceil(cols);
         let size = [cols as f32 * 70.0, rows as f32 * 56.0];

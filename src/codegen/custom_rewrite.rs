@@ -840,12 +840,10 @@ mod tests {
         let project = crate::model::project_from_json(&std::fs::read_to_string("golden/projects/medica.json").unwrap()).unwrap();
         assert_eq!(project.code_rewrites.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(), vec!["DemoField"]);
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
-        app.open_project(project, None);
+        let mut app = crate::app::FlowApp::for_test(&ctx, project);
         app.no_save = true;
         assert!(app.project.code_rewrites.is_empty());
-        assert_eq!(app.code_rewrite_notice.len(), 1);
+        assert_eq!(app.dialogs.code_rewrites.len(), 1);
         assert!(app.project.custom_code.iter().find(|f| f.name == "DemoField").unwrap().source.contains("AppState.instance"));
         // A window is laid out in its first frame and drawn from the second.
         let _ = ctx.run(egui::RawInput::default(), |ctx| crate::dialogs::code_rewrites(&mut app, ctx));
@@ -858,7 +856,7 @@ mod tests {
         assert!(texts.iter().any(|t| t == "Custom code updated to the standard names"), "{texts:?}");
         assert!(texts.iter().any(|t| t.contains("`FFAppState()` → `AppState.instance`")), "{texts:?}");
         app.do_undo();
-        app.code_rewrite_notice.clear();
+        app.dialogs.code_rewrites.clear();
         let demo = app.project.custom_code.iter().find(|f| f.name == "DemoField").unwrap();
         assert!(demo.source.contains("FFAppState()"));
         let d = crate::diagnostics::of_project(&app.project);

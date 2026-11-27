@@ -58,7 +58,7 @@ mod tests {
     fn a_long_key_wraps_at_flutters_line_breaks() {
         let key = "fake-key-tres-longue-cle-fictive-pour-tester-le-defilement-du-champ-0123456789-abcdefghijklmnopqrstuvwxyz";
         let ctx = egui::Context::default();
-        let _app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        let _app = crate::app::FlowApp::for_test_sample(&ctx);
         let mut rows = vec![];
         let mut text = String::new();
         for _ in 0..2 {

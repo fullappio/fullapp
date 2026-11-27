@@ -15,7 +15,7 @@
 
 use super::panel::{Editor, PanelCtx, Row, Section};
 use super::{color_from, color_value, from, list_tile, PropSpec, PropType, WidgetSpec};
-use crate::app::{FlowApp, ACCENT, MUTED};
+use crate::app::{ACCENT, MUTED};
 use crate::codegen::{esc, icon, Gen};
 use crate::dart::Call;
 use crate::model::{Action, ColorRef, Kind, Node, TextLook, Trigger};
@@ -178,10 +178,10 @@ pub fn slidable_properties(ui: &mut Ui, q: &str, n: &mut Node) {
 }
 
 /// The whole properties panel of an action: the registry's sections.
-pub fn action_panel(app: &mut FlowApp, ui: &mut Ui) {
-    let theme = app.project.theme.clone();
-    let q = app.prop_query.clone();
-    let Some(mut n_part) = app.selected_node_mut() else { return };
+pub fn action_panel(editor: &mut crate::editor::Editor, ui: &mut Ui) {
+    let theme = editor.project.theme.clone();
+    let q = editor.prop_query.clone();
+    let Some(mut n_part) = editor.selected_node_mut() else { return };
     let n = &mut *n_part;
     let mut bindings = n.props.bindings.clone();
     let mut ctx = PanelCtx { kind: Kind::SlidableActionWidget, id: n.id, props: &mut n.props, theme: &theme, bindings: &mut bindings, choices: &[], assets: &[], custom_icons: &[],
@@ -382,8 +382,7 @@ mod tests {
     fn the_panel_is_the_list_tiles() {
         use crate::app::{FlowApp, LeftTab, RightTab};
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Panels");
         let tile = Node::new(Kind::SlidableListTile);
         let id = tile.id;

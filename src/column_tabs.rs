@@ -7,6 +7,7 @@ use crate::column_props::{label_at, MUTED, TEXT};
 use crate::inspector::{dynamic_name_error, DynamicChildren};
 use crate::model::{Node, VarType};
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Id, Rect, Sense, Stroke, StrokeKind, Ui};
+use crate::editor::Editor;
 
 const ORANGE: Color32 = crate::bindings::CHIP_ORANGE;
 const FIELD_EDGE: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
@@ -192,7 +193,7 @@ const WARNINGS_TIP: &str = "If true, this will add a project warning whenever an
 /// Role's searchable list, the switches and fields), a line, Focus Configuration (Wrap in Focus Traversal Group,
 /// Focus Traversal Order ⓘ ⚙ 🗑 and its field, the focus border's rows where a border can show), a line, Project
 /// Settings (Add Warnings for Semantic Widgets). Placed at the original's pixels from the tab's top.
-pub fn documentation(app: &mut crate::app::FlowApp, ui: &mut Ui, choices: &[Choice]) {
+pub fn documentation(editor: &mut Editor, ui: &mut Ui, choices: &[Choice]) {
     use crate::inspector::{semantic_key, SEMANTIC_PROPERTIES, SEMANTIC_ROLES};
     ui.spacing_mut().item_spacing.y = 0.0;
     let x = ui.max_rect().left();
@@ -201,8 +202,8 @@ pub fn documentation(app: &mut crate::app::FlowApp, ui: &mut Ui, choices: &[Choi
     let mut ink = top + DOC_INK;
     title(ui, x, ink, Some('\u{e0cc}'), "Documentation");
     note(ui, x, ink + 27.0, width, "This will appear as a comment in your code.");
-    let page_selected = app.selected.is_none() && matches!(app.editing, crate::app::Editing::Page(_));
-    let owner_id = app.selected.unwrap_or_default();
+    let page_selected = editor.selected.is_none() && matches!(editor.editing, crate::app::Editing::Page(_));
+    let owner_id = editor.selected.unwrap_or_default();
     let area = Rect::from_min_size(pos2(x, ink + 47.0), vec2(width, 92.0));
     let edit_id = Id::new(("docs-description", owner_id, page_selected));
     // The comment box takes the focus when the tab opens (03-column/93).
@@ -221,15 +222,15 @@ pub fn documentation(app: &mut crate::app::FlowApp, ui: &mut Ui, choices: &[Choi
                 .hint_text(egui::RichText::new("Add a description here...").color(MUTED).size(13.0)).margin(vec2(0.0, 0.0)));
         };
         if page_selected {
-            if let Some(page) = app.page_mut() { description(&mut page.description); }
-        } else if let Some(mut node) = crate::inspector::target_node(app) {
+            if let Some(page) = editor.page_mut() { description(&mut page.description); }
+        } else if let Some(mut node) = crate::inspector::target_node(editor) {
             description(&mut node.inspector.documentation);
         }
     }
     rule(ui, x, width, ink + 151.0);
-    let theme = app.project.theme.clone();
+    let theme = editor.project.theme.clone();
     let mut end = ink + 151.0;
-    if let Some(node) = crate::inspector::target_node(app).as_deref_mut() {
+    if let Some(node) = crate::inspector::target_node(editor).as_deref_mut() {
         let owner = node.id;
         ink += 174.0;
         title(ui, x, ink, Some('\u{e060}'), "Semantic Label");
@@ -323,15 +324,15 @@ pub fn documentation(app: &mut crate::app::FlowApp, ui: &mut Ui, choices: &[Choi
         rule(ui, x, width, end);
     }
     // Project Settings: an app-wide switch, shown with a widget's annotations.
-    if app.selected.is_some() {
+    if editor.selected.is_some() {
         let ink = end + 23.0;
         title(ui, x, ink, None, "Project Settings");
         let r = label_at(ui, x, ink + 41.0, "Add Warnings for Semantic Widgets", MUTED);
-        let mut on = app.project.settings.get(crate::inspector::SEMANTIC_WARNINGS).map(|v| v == "true").unwrap_or(false);
+        let mut on = editor.project.settings.get(crate::inspector::SEMANTIC_WARNINGS).map(|v| v == "true").unwrap_or(false);
         let switch = crate::column_props::switch(ui, Id::new("semantic-warnings"), x + width, ink + 45.5, &mut on);
         crate::column_props::tip(ui, switch.id.with("tip"), switch.rect, switch.rect, WARNINGS_TIP, 279.0, true);
         let _ = r;
-        if switch.changed() { app.project.scope().settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), on.to_string()); }
+        if switch.changed() { editor.project.scope().settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), on.to_string()); }
         end = ink + 70.0;
     }
     ui.allocate_exact_size(vec2(width, end + 20.0 - top), Sense::hover());
@@ -401,8 +402,7 @@ mod tests {
 
     fn open(tab: RightTab) -> (Context, FlowApp, u64) {
         let ctx = Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Column tabs");
         let mut column = Node::new(Kind::Column);
         column.children.push(Node::new(Kind::Text));

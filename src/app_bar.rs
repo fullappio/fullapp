@@ -14,6 +14,7 @@ use crate::model::*;
 use crate::right::{color_chip, matches_query, section, toggle};
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
 use serde::{Deserialize, Serialize};
+use crate::editor::Editor;
 
 pub use crate::model::page_options::AppBarOptions as Options;
 
@@ -116,8 +117,8 @@ pub const BACKGROUND_NAME: &str = "AppBar Background";
 // ---------------------------------------------------------------- panel
 
 /// Whether the panel on the right shows the page's AppBar (its row picked in the Widget Tree).
-pub fn selected(app: &FlowApp, ctx: &egui::Context) -> bool {
-    app.selected.is_none() && app.page().is_some_and(|pg| pg.app_bar.is_some()
+pub fn selected(editor: &Editor, ctx: &egui::Context) -> bool {
+    editor.selected.is_none() && editor.page().is_some_and(|pg| pg.app_bar.is_some()
         && crate::right::page_element(ctx, pg.id).as_deref() == Some("AppBar"))
 }
 
@@ -127,14 +128,14 @@ pub fn tabs() -> Vec<(RightTab, &'static str, &'static str)> {
 }
 
 /// The head's name field: the bar's name, kept when it is not « AppBar ».
-pub fn rename(app: &mut FlowApp, name: &str) {
-    if let Some(bar) = app.page_mut().and_then(|pg| pg.app_bar.as_mut()) {
+pub fn rename(editor: &mut Editor, name: &str) {
+    if let Some(bar) = editor.page_mut().and_then(|pg| pg.app_bar.as_mut()) {
         bar.options.name = if name == "AppBar" { String::new() } else { name.to_string() };
     }
 }
 
-pub fn current_name(app: &FlowApp) -> String {
-    app.page().and_then(|pg| pg.app_bar.as_ref()).map(|bar| name(bar).to_string()).unwrap_or_default()
+pub fn current_name(editor: &Editor) -> String {
+    editor.page().and_then(|pg| pg.app_bar.as_ref()).map(|bar| name(bar).to_string()).unwrap_or_default()
 }
 
 const LABEL: f32 = 12.5;
@@ -272,15 +273,15 @@ fn number_field(ui: &mut Ui, salt: impl std::hash::Hash, width: f32, value: &mut
 }
 
 /// The AppBar's Properties tab (01…03-panneau-*).
-pub fn properties(app: &mut FlowApp, ui: &mut Ui) {
-    let theme = app.project.theme.clone();
-    let q = app.prop_query.clone();
-    let choices = crate::inspector::scoped_choices(app);
-    let spacing_tokens: Vec<(String, f32)> = crate::theme::token_rows(&app.project, "theme.spacing").into_iter()
+pub fn properties(editor: &mut Editor, ui: &mut Ui) {
+    let theme = editor.project.theme.clone();
+    let q = editor.prop_query.clone();
+    let choices = crate::inspector::scoped_choices(editor);
+    let spacing_tokens: Vec<(String, f32)> = crate::theme::token_rows(&editor.project, "theme.spacing").into_iter()
         .filter_map(|r| Some((r.first()?.clone(), r.get(1)?.parse::<f32>().ok()?))).collect();
     // Sections read the kind for their ⓘ descriptions (crate::right::section_info).
     ui.data_mut(|d| d.insert_temp(egui::Id::new("right_panel_kind"), "AppBar".to_string()));
-    let Some(pg) = app.page_mut() else { return };
+    let Some(pg) = editor.page_mut() else { return };
     let page = pg.id;
     let bindings = &mut pg.bindings;
     let Some(bar) = pg.app_bar.as_mut() else { return };
@@ -432,7 +433,7 @@ pub fn section_info(title: &str) -> Option<&'static str> {
 }
 
 /// The Actions tab: the AppBar has no trigger of its own, only Action Blocks (32-onglet-actions).
-pub fn actions(app: &mut FlowApp, ui: &mut Ui) {
+pub fn actions(editor: &mut Editor, ui: &mut Ui) {
     ui.add_space(2.0);
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
     ui.painter().rect(rect, CornerRadius::same(8), Color32::TRANSPARENT, Stroke::new(1.0, Color32::from_rgb(0x2E, 0x34, 0x3B)), StrokeKind::Inside);
@@ -442,7 +443,7 @@ pub fn actions(app: &mut FlowApp, ui: &mut Ui) {
     ui.painter().text(pos2(start + 7.0, rect.center().y), Align2::CENTER_CENTER, "\u{e914}", FontId::new(14.0, egui::FontFamily::Name("flutterflow-icons".into())), TEXT);
     ui.painter().text(pos2(start + 22.0, rect.center().y), Align2::LEFT_CENTER, "Action Blocks", font, TEXT);
     ui.add_space(12.0);
-    crate::right::action_blocks_view(app, ui);
+    crate::right::action_blocks_view(editor, ui);
 }
 
 /// The Animations tab: « Animations not allowed for AppBar » (33-onglet-animations).
@@ -457,8 +458,8 @@ pub fn animations(ui: &mut Ui) {
 
 /// ◇ « Convert to reusable custom component. »: a component made from the bar (a Container of its colour and height
 /// holding its title), its name « AppBarComponent » (then 2, 3…); the page keeps its bar.
-pub fn convert_to_component(app: &mut FlowApp) {
-    let Some(page) = app.page() else { return };
+pub fn convert_to_component(editor: &mut Editor) {
+    let Some(page) = editor.page() else { return };
     let Some(bar) = page.app_bar.as_ref() else { return };
     let mut root = Node::new(Kind::Container);
     root.props.width_mode = SizeMode::Fill;
@@ -466,7 +467,7 @@ pub fn convert_to_component(app: &mut FlowApp) {
     *root.props.fill_mut() = bar.fill.clone();
     root.props.padding = [16.0, 0.0, 16.0, 0.0];
     *root.props.align_mut() = Align9 { x: -1, y: 0 };
-    let title = crate::app_bar_title::node(&app.project, bar).map(|t| t.into_owned().cloned_fresh());
+    let title = crate::app_bar_title::node(&editor.project, bar).map(|t| t.into_owned().cloned_fresh());
     if bar.leading.is_none() && bar.actions.is_empty() {
         root.children.extend(title);
     } else {
@@ -478,20 +479,20 @@ pub fn convert_to_component(app: &mut FlowApp) {
         row.children.extend(bar.actions.iter().map(Node::cloned_fresh));
         root.children.push(row);
     }
-    let name = crate::document_names::unique(&app.project, "AppBarComponent", "Component", false);
-    app.project.scope().components.push(Component { id: new_id(), name: name.clone(), root });
-    app.toast(format!("Converted the AppBar to {name}"));
+    let name = crate::document_names::unique(&editor.project, "AppBarComponent", "Component", false);
+    editor.project.scope().components.push(Component { id: new_id(), name: name.clone(), root });
+    editor.toast(format!("Converted the AppBar to {name}"));
 }
 
 /// « Save this widget block as a template »: a page template holding the bar alone.
-pub fn save_as_template(app: &mut FlowApp) {
-    let Some(page) = app.page() else { return };
+pub fn save_as_template(editor: &mut Editor) {
+    let Some(page) = editor.page() else { return };
     let mut template = page.clone();
     template.name = name(page.app_bar.as_ref().expect("selected")).to_string();
     template.root = Node::new(Kind::Column);
-    match crate::marketplace::save(&app.project, crate::marketplace::ItemKind::Page, &template.name.clone(), "", crate::marketplace::Content::Page(template)) {
-        Ok(name) => app.toast(format!("Saved template {name}")),
-        Err(error) => app.toast(error),
+    match crate::marketplace::save(&editor.project, crate::marketplace::ItemKind::Page, &template.name.clone(), "", crate::marketplace::Content::Page(template)) {
+        Ok(name) => editor.toast(format!("Saved template {name}")),
+        Err(error) => editor.toast(error),
     }
 }
 

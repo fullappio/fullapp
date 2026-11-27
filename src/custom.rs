@@ -3,6 +3,8 @@ use crate::{app::*, model::*, sources::SourceFile};
 use egui::{RichText, Ui};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use crate::editor::Editor;
+use crate::schema::SchemaUi;
 
 pub use crate::model::sources::Parameter;
 
@@ -889,20 +891,20 @@ pub fn function_value_ui(
     open
 }
 
-pub fn insert_widget(app: &mut FlowApp, file: &SourceFile) {
-    insert_widget_at(app, file, None);
+pub fn insert_widget(schema: &mut SchemaUi, editor: &mut Editor, file: &SourceFile) {
+    insert_widget_at(schema, editor, file, None);
 }
 
-pub fn insert_named_widget(app: &mut FlowApp, name: &str, target: Option<(u64, usize)>) {
-    if let Some(file) = find(&app.project, "Widgets", name).cloned() {
-        insert_widget_at(app, &file, target);
+pub fn insert_named_widget(schema: &mut SchemaUi, editor: &mut Editor, name: &str, target: Option<(u64, usize)>) {
+    if let Some(file) = find(&editor.project, "Widgets", name).cloned() {
+        insert_widget_at(schema, editor, &file, target);
     } else {
-        app.toast("This custom widget is no longer in the project");
+        editor.toast("This custom widget is no longer in the project");
     }
 }
 
-fn insert_widget_at(app: &mut FlowApp, file: &SourceFile, target: Option<(u64, usize)>) {
-    app.schema.code_return = None;
+fn insert_widget_at(schema: &mut SchemaUi, editor: &mut Editor, file: &SourceFile, target: Option<(u64, usize)>) {
+    schema.code_return = None;
     let mut node = Node::new(Kind::CustomWidget);
     node.name = file.name.clone();
     *node.props.custom_name_mut() = file.name.clone();
@@ -910,19 +912,19 @@ fn insert_widget_at(app: &mut FlowApp, file: &SourceFile, target: Option<(u64, u
     node.props.height_mode = SizeMode::Fixed;
     node.props.width = 220.0;
     node.props.height = 100.0;
-    app.insert_node(node, target);
-    app.left = LeftTab::Pages;
-    app.right = RightTab::Properties;
+    editor.insert_node(node, target);
+    editor.left = LeftTab::Pages;
+    editor.right = RightTab::Properties;
 }
 
-pub fn edit_widget(app: &mut FlowApp, name: &str) {
-    if let Some(index) = app.project.custom_code.iter()
+pub fn edit_widget(schema: &mut SchemaUi, editor: &mut Editor, name: &str) {
+    if let Some(index) = editor.project.custom_code.iter()
         .position(|file| file.category == "Widgets" && file.name == name) {
-        app.schema.code_sel = index;
-        app.schema.code_tab = 0;
-        app.schema.code_search.clear();
-        app.schema.code_return = None;
-        app.left = LeftTab::CustomCode;
+        schema.code_sel = index;
+        schema.code_tab = 0;
+        schema.code_search.clear();
+        schema.code_return = None;
+        editor.left = LeftTab::CustomCode;
     }
 }
 
@@ -1049,33 +1051,33 @@ pub fn usages(project: &Project, file: &SourceFile) -> Vec<Usage> {
 }
 /// Include named references that are still waiting in the File settings draft.
 /// The project-only query above remains suitable for exports and persisted data.
-pub fn editor_usages(app: &FlowApp, file: &SourceFile) -> Vec<Usage> {
-    let mut uses = usages(&app.project, file);
-    if file.category == "Actions" && crate::file_editor::uses_action_in_editor(app, &file.name)
+pub fn editor_usages(editor: &Editor, file: &SourceFile) -> Vec<Usage> {
+    let mut uses = usages(&editor.project, file);
+    if file.category == "Actions" && crate::file_editor::uses_action_in_editor(editor, &file.name)
         && !uses.iter().any(|usage| usage.label == "main.dart · Startup actions")
     {
         uses.push(Usage { label: "main.dart · Startup actions".into(),
-            editing: Editing::Page(app.project.initial_page), node: None, flow: None });
+            editing: Editing::Page(editor.project.initial_page), node: None, flow: None });
     }
     uses
 }
 
-pub fn open_usage(app: &mut FlowApp, usage: Usage) {
-    crate::file_editor::close(app);
+pub fn open_usage(schema: &mut SchemaUi, editor: &mut Editor, usage: Usage) {
+    crate::file_editor::close(editor);
     if usage.label=="main.dart · Startup actions" {
-        crate::file_editor::open(app,crate::file_editor::MAIN);
+        crate::file_editor::open(schema, editor,crate::file_editor::MAIN);
         return;
     }
-    app.schema.code_return = None;
-    app.editing = usage.editing;
-    app.selected = usage.node;
-    app.left = LeftTab::Pages;
-    app.right = if usage.flow.is_some() {
+    schema.code_return = None;
+    editor.editing = usage.editing;
+    editor.selected = usage.node;
+    editor.left = LeftTab::Pages;
+    editor.right = if usage.flow.is_some() {
         RightTab::Actions
     } else {
         RightTab::Properties
     };
-    app.flow_editor = usage.flow;
+    editor.flow_editor = usage.flow;
 }
 
 pub fn rename_references(project: &mut Project, category: &str, old: &str, new: &str) {
@@ -1390,10 +1392,7 @@ mod tests {
         assert!(page.text.contains("custom_widgets.WelcomeCard(width: 280.0, height: 90.0"));
 
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(
-            &ctx, Some(std::env::temp_dir().join("unused-dimensions.png")), false,
-        );
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         app.project.open(project);
         app.editing = Editing::Page(app.project.pages[0].id);
         app.selected = Some(app.project.pages[0].root.children[1].id);
@@ -1567,12 +1566,7 @@ mod tests {
     #[test]
     fn flow_code_usage_and_widget_links_are_clickable() {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(
-            &ctx,
-            Some(std::env::temp_dir().join("unused-custom.png")),
-            false,
-        );
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         app.project.open(sample_project());
         app.editing = Editing::Page(app.project.pages[0].id);
         let id = app.project.pages[0].root.children[2].id;

@@ -57,8 +57,7 @@ impl Session {
 
     fn with_args(dir: &Path, args: &crate::cli::Args) -> Self {
         let ctx = Context::default();
-        let mut app = FlowApp::new_with_args(&ctx, Some("unused.png".into()), false, args);
-        app.screenshot = None;
+        let mut app = FlowApp::scene(&ctx, args);
         app.left = LeftTab::Pages;
         while app.project.pages.len() < 23 {
             let page = crate::model::page_from_template("Sign In", &format!("SamplePage{:02}", app.project.pages.len() + 1));
@@ -716,8 +715,7 @@ impl Session {
                 eframe::App::save(&mut self.app, &mut self.storage);
                 self.storage = PreferenceStorage::load(self.storage.path.clone());
                 let path = self.app.path.clone();
-                let mut fresh = FlowApp::new_with_args(&self.ctx, Some("unused.png".into()), false, &self.args);
-                fresh.screenshot = None;
+                let mut fresh = FlowApp::scene(&self.ctx, &self.args);
                 fresh.open_project(self.original.clone(), path);
                 fresh.left = LeftTab::Palette;
                 fresh.modules.load_preferences(&self.storage);
@@ -793,7 +791,7 @@ impl Session {
                 self.app.selected = None;
                 for _ in 0..4 { self.draw(vec![]); }
                 // The canvas, not the notice of the custom code said with the standard names.
-                self.app.code_rewrite_notice.clear();
+                self.app.dialogs.code_rewrites.clear();
                 if let Some(element) = action["element"].as_str() {
                     let page = self.app.page().map(|p| p.id).ok_or("No page open")?;
                     if element == "AppBar" { crate::right::select_page_element(&self.ctx, page, Some("AppBar")); }
@@ -916,7 +914,7 @@ impl Session {
                 // The validation adapter supplies its actual framebuffer in
                 // place of the OS screenshot event. The production handler
                 // performs the crop/save; the OS file picker is not exercised.
-                self.app.canvas_capture = Some((dir.join("downloaded-canvas.png"), rect, 1.0));
+                self.app.canvas.capture = Some((dir.join("downloaded-canvas.png"), rect, 1.0));
                 self.draw(vec![Event::Screenshot { viewport_id: egui::ViewportId::ROOT,
                     user_data: egui::UserData::default(), image: std::sync::Arc::new(image) }]);
             }
@@ -946,7 +944,7 @@ impl Session {
             (name.as_ref() == family && value.trim() == glyph.to_string())
                 .then(|| json!({"label":label,"glyph":glyph.to_string(),"codepoint":glyph as u32,
                     "family":name,"x":text.pos.x,"y":text.pos.y,
-                    "view":if self.app.palette_list {"list"} else {"grid"},
+                    "view":if self.app.palette.list {"list"} else {"grid"},
                     "width":self.size[0],"height":self.size[1],"frame":self.frame}))
         })).ok_or_else(|| format!("Incorrect or missing icon for {label}: {family} U+{:04X}", glyph as u32))?;
         if self.app.project != self.original { return Err("Icon inspection changed project content".into()); }
@@ -989,10 +987,10 @@ impl Session {
         }
         visible_named_results.sort_by(|a,b|a.0.total_cmp(&b.0));
         let visible_named_results: Vec<_> = visible_named_results.into_iter().map(|(_,v)|v).collect();
-        let palette_count = crate::model::palette_widget_count(&self.app.palette_query);
+        let palette_count = crate::model::palette_widget_count(&self.app.palette.query);
         let page_element_count = crate::model::PAGE_ELEMENTS.iter()
-            .filter(|label| crate::model::page_element_matches(label, &self.app.palette_query)).count();
-        let summary = crate::model::palette_summary(&self.app.palette_query);
+            .filter(|label| crate::model::page_element_matches(label, &self.app.palette.query)).count();
+        let summary = crate::model::palette_summary(&self.app.palette.query);
         let palette_summary_visible = self.app.left == LeftTab::Palette && self.output.as_ref().is_some_and(|output|
             output.shapes.iter().any(|shape| matches!(&shape.shape, egui::Shape::Text(text)
                 if text.galley.job.text == summary && shape.clip_rect.contains(text.pos))));
@@ -1105,7 +1103,7 @@ impl Session {
             "skill_discard":self.app.schema.skills.discard,
             "skill_delete":self.app.schema.skills.deleting.as_ref().map(|skill|skill.name.as_str()),
             "settings_sections":crate::settings::SECTIONS.iter().map(|section|section.name).collect::<Vec<_>>(),
-            "explorer_query":self.app.tree_query,
+            "explorer_query":self.app.left_panel.tree_query,
             "selected_bindings":self.app.selected_node().map(|node|&node.props.bindings),
             "selected_component_arguments":self.app.selected_node().map(|node|&node.inspector.component_arguments),
             "canvas_text":self.output.as_ref().unwrap().shapes.iter().filter_map(|shape|match &shape.shape {
@@ -1127,8 +1125,8 @@ impl Session {
             "visible_named_results":visible_named_results,
             "named_filter":self.ctx.data_mut(|d|d.get_temp::<usize>(egui::Id::new("component_palette_filter")).unwrap_or(0)),
             "widget_icon_checks":self.icon_checks.len(),"last_widget_icon_check":self.icon_checks.last(),
-            "palette_query":self.app.palette_query,"palette_count":palette_count,
-            "palette_view":if self.app.palette_list { "list" } else { "grid" },
+            "palette_query":self.app.palette.query,"palette_count":palette_count,
+            "palette_view":if self.app.palette.list { "list" } else { "grid" },
             "palette_project":self.app.path.as_ref().and_then(|path| path.file_stem()).map(|name|name.to_string_lossy()),
             "palette_preference_key":crate::palette_view::local_key(self.app.path.as_deref()),
             "palette_stored_view":self.storage.values.get(&crate::palette_view::local_key(self.app.path.as_deref())),
@@ -1138,12 +1136,12 @@ impl Session {
             "overview_empty_message":overview_empty_message,
             "editing":self.app.editing_name(),"page_count":self.app.project.pages.len(),"matches":cards,
             "studio":format!("{:?}", self.app.modules.active()),
-            "project_unchanged":self.app.project==self.original,"preview_running":self.app.preview.is_some(),
-            "command_open":self.app.command_open,"code_open":self.app.show_code,
+            "project_unchanged":self.app.project==self.original,"preview_running":self.app.preview.running.is_some(),
+            "command_open":self.app.dialogs.command_open,"code_open":self.app.dialogs.code_open,
             "width":self.size[0],"height":self.size[1],"frame":self.frame,
             "editing_page":matches!(self.app.editing,Editing::Page(_)),
-            "canvas_frame":self.app.canvas_frame,"canvas_status_bar":self.app.canvas_status_bar,
-            "canvas_keyboard":self.app.canvas_keyboard,"canvas_dark":self.app.canvas_dark});
+            "canvas_frame":self.app.canvas.frame,"canvas_status_bar":self.app.canvas.status_bar,
+            "canvas_keyboard":self.app.canvas.keyboard,"canvas_dark":self.app.canvas.dark});
         state.as_object_mut().unwrap().extend(dynamic_observations.as_object().unwrap().clone());
         state.as_object_mut().unwrap().extend(file_observations.as_object().unwrap().clone());
         state.as_object_mut().unwrap().extend(parity_observations.as_object().unwrap().clone());
@@ -1152,7 +1150,7 @@ impl Session {
                 "imported":live.imported,"url":live.url,"cached":live.cached,
                 "failure":live.failure.as_ref().map(|f|json!({"kind":format!("{:?}",f.kind),"title":f.title,"detail":f.detail})),
                 "log_tail":live.lines().iter().rev().take(40).rev().cloned().collect::<Vec<_>>(),
-                "preview":self.app.preview.is_some(),"project_pages":self.app.project.pages.len(),"no_save":self.app.no_save,
+                "preview":self.app.preview.running.is_some(),"project_pages":self.app.project.pages.len(),"no_save":self.app.no_save,
                 "backend":live.backend.as_ref().map(|b|json!({"summary":b.summary,"problem":b.problem,"needs_tools":b.needs_tools,"config":b.config()}))});
         }
         state
@@ -1324,7 +1322,7 @@ mod tests {
         let selected=session.app.selected;
         let original=session.app.project.clone();
         session.app.copy_selected();
-        crate::file_editor::open(&mut session.app,crate::file_editor::MAIN);
+        crate::file_editor::open(&mut session.app.schema, &mut session.app.editor,crate::file_editor::MAIN);
         for tab in [LeftTab::Pages,LeftTab::Settings,LeftTab::AppState,LeftTab::DataTypes,LeftTab::ApiCalls] {
             session.app.left=tab;
             session.draw(vec![]);

@@ -637,8 +637,7 @@ mod tests {
     use crate::audit::ui_test::{click, frame};
 
     fn app(ctx: &egui::Context) -> FlowApp {
-        let mut app = FlowApp::new_with_context(ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(ctx);
         app.open_project(crate::model::project_from_template("Blank", "mytesta"), None);
         app.left = crate::app::LeftTab::Settings;
         app.schema.settings_sel = crate::settings::SECTIONS.iter().position(|s| s.name == "Project Dependencies").unwrap();

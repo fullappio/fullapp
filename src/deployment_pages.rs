@@ -602,8 +602,7 @@ mod tests {
 
     fn app(section: &str) -> (egui::Context, FlowApp) {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         app.project.open(Project::blank("Settings"));
         app.editing = Editing::Page(app.project.pages[0].id);
         app.left = LeftTab::Settings;

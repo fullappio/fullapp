@@ -18,8 +18,7 @@ mod tests {
         };
         for kind in kinds {
             let ctx = egui::Context::default();
-            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-            app.screenshot = None;
+            let mut app = FlowApp::for_test_sample(&ctx);
             let mut project = Project::blank("Panels");
             let node = Node::new(kind);
             let id = node.id;

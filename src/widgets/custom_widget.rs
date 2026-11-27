@@ -427,8 +427,7 @@ mod tests {
     fn selecting_a_custom_widget_changes_nothing() {
         use crate::app::{FlowApp, LeftTab, RightTab};
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut p = crate::custom::sample_project();
         let file = p.custom_code.iter_mut().find(|f| f.name == "WelcomeCard").unwrap();
         file.parameters.push(crate::custom::Parameter { name: "subtitle".into(), ..Default::default() });

@@ -5,6 +5,7 @@ use crate::app::*;
 use crate::audit::ui_test::{click_at, frame};
 use crate::canvas_sweep::{app_with, placed, SIZE};
 use crate::model::*;
+use crate::preview::PreviewState;
 
 fn preview(ctx: &egui::Context, app: &mut FlowApp) {
     app.start_preview();
@@ -15,8 +16,8 @@ fn center_of(ctx: &egui::Context, id: u64) -> egui::Pos2 {
     placed(ctx).iter().filter(|p| p.id == id && p.rect.is_positive()).max_by_key(|p| p.depth).unwrap_or_else(|| panic!("{id} absent")).rect.center()
 }
 
-fn snack(app: &FlowApp) -> Option<String> {
-    app.preview.as_ref().and_then(|p| p.snack.as_ref()).map(|s| s.0.clone())
+fn snack(preview: &PreviewState) -> Option<String> {
+    preview.running.as_ref().and_then(|p| p.snack.as_ref()).map(|s| s.0.clone())
 }
 
 /// Un bouton dans une PageView, un Carousel, un Container cliquable : le tap est le sien (Flutter : le plus profond
@@ -43,8 +44,8 @@ fn a_tap_goes_to_the_deepest_widget_that_takes_it() {
         let at = center_of(&ctx, id);
         click_at(&ctx, &mut app, SIZE, at);
         for _ in 0..2 { frame(&ctx, &mut app, SIZE, vec![]); }
-        assert_eq!(snack(&app).as_deref(), Some("inner"), "{parent_kind:?} : le tap du bouton");
-        let v = app.preview.as_ref().unwrap().rt.vals.get(&pid).cloned().unwrap_or_default();
+        assert_eq!(snack(&app.preview).as_deref(), Some("inner"), "{parent_kind:?} : le tap du bouton");
+        let v = app.preview.running.as_ref().unwrap().rt.vals.get(&pid).cloned().unwrap_or_default();
         assert!(v.sel.unwrap_or(0) == 0 && v.on.is_none(), "{parent_kind:?} a pris le tap du bouton : {v:?}");
     }
 }
@@ -60,7 +61,7 @@ fn a_page_that_navigates_to_itself_on_load_does_not_freeze_the_preview() {
     app.project.setup().pages[0].on_load = vec![Action::NavigateTo { page }, Action::ShowSnackBar { message: "loaded".into(), millis: 4000 }];
     app.start_preview();
     for _ in 0..5 { frame(&ctx, &mut app, SIZE, vec![]); }
-    let pv = app.preview.as_ref().unwrap();
+    let pv = app.preview.running.as_ref().unwrap();
     assert!(pv.stack.len() <= 8, "{} pages empilées en 5 images", pv.stack.len());
     assert!(pv.queue.len() <= 4, "{} actions en attente", pv.queue.len());
 }
@@ -77,8 +78,8 @@ fn actions_after_a_navigation_still_run() {
     app.project.setup().pages[0].on_load = vec![Action::NavigateTo { page: second_id }];
     app.start_preview();
     for _ in 0..4 { frame(&ctx, &mut app, SIZE, vec![]); }
-    assert_eq!(app.preview.as_ref().unwrap().stack.last(), Some(&second_id));
-    assert_eq!(snack(&app).as_deref(), Some("second loaded"));
+    assert_eq!(app.preview.running.as_ref().unwrap().stack.last(), Some(&second_id));
+    assert_eq!(snack(&app.preview).as_deref(), Some("second loaded"));
 }
 
 /// Une navigation montre la page quittée sous la nouvelle pendant la transition, comme Flutter garde la route
@@ -112,7 +113,7 @@ fn the_page_left_stays_under_the_transition() {
     app.start_preview();
     frame(&ctx, &mut app, SIZE, vec![]);
     let out = frame(&ctx, &mut app, SIZE, vec![]);
-    assert_eq!(app.preview.as_ref().unwrap().stack.last(), Some(&second_id));
+    assert_eq!(app.preview.running.as_ref().unwrap().stack.last(), Some(&second_id));
     assert!(fills(&out, red) > 0, "la page quittée n'est pas sous la transition");
     // La transition finie, seule la nouvelle page reste.
     for _ in 0..40 { frame(&ctx, &mut app, SIZE, vec![]); }
@@ -141,9 +142,9 @@ fn set_app_language_switches_the_preview_s_texts() {
     let at = center_of(&ctx, id);
     click_at(&ctx, &mut app, SIZE, at);
     for _ in 0..3 { frame(&ctx, &mut app, SIZE, vec![]); }
-    assert_eq!(app.preview.as_ref().unwrap().language.as_deref(), Some("fr"));
+    assert_eq!(app.preview.running.as_ref().unwrap().language.as_deref(), Some("fr"));
     assert!(shown(&ctx).iter().any(|t| t == "Bonjour") && !shown(&ctx).iter().any(|t| t == "Hello"), "{:?}", shown(&ctx));
-    app.preview = None;
+    app.preview.running = None;
     for _ in 0..3 { frame(&ctx, &mut app, SIZE, vec![]); }
     assert!(shown(&ctx).iter().any(|t| t == "Hello"), "l'éditeur revient à la langue d'affichage : {:?}", shown(&ctx));
 }

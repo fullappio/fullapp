@@ -20,7 +20,7 @@
 
 use super::panel::{Editor, PanelCtx, Row, Section};
 use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
-use crate::app::{FlowApp, MUTED};
+use crate::app::MUTED;
 use crate::codegen::{color, Gen};
 use crate::dart::Call;
 use crate::model::{ColorRef, DataTableSettings, Kind, Node, WidgetProps, SizeMode, VarType};
@@ -496,10 +496,10 @@ fn header_sortable(ui: &mut Ui, ctx: &mut PanelCtx) {
 }
 
 /// The whole properties panel of a header: the registry's sections.
-pub fn header_panel(app: &mut FlowApp, ui: &mut Ui) {
-    let theme = app.project.theme.clone();
-    let q = app.prop_query.clone();
-    let Some(mut n_part) = app.selected_node_mut() else { return };
+pub fn header_panel(editor: &mut crate::editor::Editor, ui: &mut Ui) {
+    let theme = editor.project.theme.clone();
+    let q = editor.prop_query.clone();
+    let Some(mut n_part) = editor.selected_node_mut() else { return };
     let n = &mut *n_part;
     let mut bindings = n.props.bindings.clone();
     let mut ctx = PanelCtx { kind: Kind::DataTableHeader, id: n.id, props: &mut n.props, theme: &theme, bindings: &mut bindings, choices: &[], assets: &[], custom_icons: &[],

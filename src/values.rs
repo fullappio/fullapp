@@ -2,11 +2,13 @@
 use crate::app::*;
 use crate::model::*;
 use egui::{vec2, RichText, Ui};
+use crate::editor::Editor;
+use crate::schema::SchemaUi;
 
-pub fn page(app: &mut FlowApp, ui: &mut Ui) {
+pub fn page(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     ui.horizontal(|ui| {
         ui.label(
-            RichText::new(if app.schema.values_tab == 2 {
+            RichText::new(if schema.values_tab == 2 {
                 "App Constants"
             } else {
                 "App State"
@@ -14,19 +16,19 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             .strong()
             .size(20.0),
         );
-        let mut tab = usize::from(app.schema.values_tab == 2);
+        let mut tab = usize::from(schema.values_tab == 2);
         crate::workspace::segmented(ui, &mut tab, &["App State", "Constants"]);
-        if app.schema.values_tab != 1 {
-            app.schema.values_tab = if tab == 1 { 2 } else { 0 };
+        if schema.values_tab != 1 {
+            schema.values_tab = if tab == 1 { 2 } else { 0 };
         }
         ui.add_space(4.0);
         crate::workspace::docs_pill(ui, "https://docs.flutterflow.io/resources/data-representation/app-state/");
     });
-    if app.schema.values_tab == 1 {
-        crate::schema::env_values(app, ui);
+    if schema.values_tab == 1 {
+        crate::schema::env_values(editor, ui);
         return;
     }
-    let constant = app.schema.values_tab == 2;
+    let constant = schema.values_tab == 2;
     ui.label(
         RichText::new(if constant {
             "Add app-wide constant values that can be used throughout your project."
@@ -40,9 +42,9 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         ui.spacing_mut().interact_size.y = 20.0;
         ui.horizontal(|ui| {
             let mut secure =
-                crate::settings::get(&app.project, "state.secure_persisted", "false") == "true";
+                crate::settings::get(&editor.project, "state.secure_persisted", "false") == "true";
             if crate::right::toggle(ui, &mut secure).changed() {
-                app.project
+                editor.project
                     .scope()
                     .settings
                     .insert("state.secure_persisted".into(), secure.to_string());
@@ -67,7 +69,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         let search_width = (ui.available_width() - button_width - 12.0).max(80.0);
         ui.allocate_ui_with_layout(vec2(search_width, 32.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
             ui.set_width(search_width);
-            crate::left::search_box(ui, &mut app.schema.values_search, if constant {
+            crate::left::search_box(ui, &mut schema.values_search, if constant {
                 "Search for app constant..."
             } else {
                 "Search for app state variable..."
@@ -86,9 +88,9 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             .clicked()
         {
             let values = if constant {
-                &mut *app.project.part(|p| &mut p.constants)
+                &mut *editor.project.part(|p| &mut p.constants)
             } else {
-                &mut *app.project.part(|p| &mut p.app_state)
+                &mut *editor.project.part(|p| &mut p.app_state)
             };
             let base = if constant { "constant" } else { "variable" };
             let n = (1..)
@@ -97,19 +99,19 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             values.push(Variable::new(&format!("{base}{n}"), VarType::String, ""));
         }
     });
-    let names = type_names(&app.project);
+    let names = type_names(&editor.project);
     let others: Vec<_> = if constant {
-        &app.project.app_state
+        &editor.project.app_state
     } else {
-        &app.project.constants
+        &editor.project.constants
     }
     .iter()
     .map(|v| v.name.clone())
     .collect();
     let values = if constant {
-        &mut *app.project.part(|p| &mut p.constants)
+        &mut *editor.project.part(|p| &mut p.constants)
     } else {
-        &mut *app.project.part(|p| &mut p.app_state)
+        &mut *editor.project.part(|p| &mut p.app_state)
     };
     if constant && values.is_empty() {
         // panels/08-appvalues/02-constants.
@@ -132,7 +134,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         false,
         &names,
         &others,
-        &app.schema.values_search,
+        &schema.values_search,
     );
 }
 

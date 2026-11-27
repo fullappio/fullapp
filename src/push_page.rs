@@ -325,8 +325,7 @@ mod tests {
     fn authentication_and_push_controls_persist_without_destroying_hidden_settings() {
         use crate::audit::ui_test::click;
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = crate::app::FlowApp::for_test_sample(&ctx);
         app.project.open(Project::blank("Settings"));
         app.editing = crate::app::Editing::Page(app.project.pages[0].id);
         app.left = crate::app::LeftTab::Settings;

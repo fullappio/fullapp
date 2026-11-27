@@ -10,7 +10,7 @@
 use super::panel::{Cell, Editor, PanelCtx, Row, Section};
 use super::text::{BOLD, COLOR, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, TEXT, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
 use super::{from, PropSpec, PropType, WidgetSpec};
-use crate::app::{FlowApp, ACCENT_HI, LUCIDE_TRASH, MUTED, TEXT as TEXT_COLOR};
+use crate::app::{ACCENT_HI, LUCIDE_TRASH, MUTED, TEXT as TEXT_COLOR};
 use crate::codegen::{app_text_selection, focus_border_props, style, Gen};
 use crate::dart::Call;
 use crate::model::{Action, ColorRef, Kind, Node, WidgetProps, TextAlignment, Trigger, VarType};
@@ -150,13 +150,13 @@ const TRASH_RED: Color32 = Color32::from_rgb(0xEE, 0x64, 0x5A);
 /// FFRichTextClass.priorityPropertyEditors (0xe43f54), above Visibility (24-richtext/01-ajout): for each span
 /// « TextSpan n ⚙ » 32 in, its field under it (191 wide, its text wrapped on lines of 16, × in its middle) with the
 /// drag handle before it and the style « A » and the red trash after it; then « Add TextSpan » in orange.
-pub fn spans_editor(app: &mut FlowApp, ui: &mut Ui) {
+pub fn spans_editor(editor: &mut crate::editor::Editor, ui: &mut Ui) {
     use crate::text_panel as tp;
-    let Some(rich) = app.selected_node() else { return };
+    let Some(rich) = editor.selected_node() else { return };
     let rich_id = rich.id;
     let spans: Vec<u64> = rich.children.iter().filter(|c| c.kind == Kind::RichTextSpan).map(|c| c.id).collect();
-    let q = app.prop_query.clone();
-    let choices = crate::inspector::scoped_choices(app);
+    let q = editor.prop_query.clone();
+    let choices = crate::inspector::scoped_choices(editor);
     let mut select = None;
     let mut delete = None;
     let mut add = false;
@@ -171,7 +171,7 @@ pub fn spans_editor(app: &mut FlowApp, ui: &mut Ui) {
         let field_w = 191.0;
         let mut cap = top + 7.0;
         for (i, span_id) in spans.iter().enumerate() {
-            let Some(mut span_part) = app.find_widget_mut(*span_id) else { continue };
+            let Some(mut span_part) = editor.find_widget_mut(*span_id) else { continue };
             let span = &mut *span_part;
             let name = format!("TextSpan {}", i + 1);
             let l = tp::label(ui, fx, cap - 3.0, &name);
@@ -228,7 +228,7 @@ pub fn spans_editor(app: &mut FlowApp, ui: &mut Ui) {
         add_cap + 28.0 - top };
         ui.allocate_exact_size(vec2(w, height), egui::Sense::hover());
     });
-    if let Some(rich) = app.selected_node_mut().as_deref_mut() {
+    if let Some(rich) = editor.selected_node_mut().as_deref_mut() {
         if let Some((from, to)) = moved {
             if let (Some(a), Some(b)) = (rich.children.iter().position(|c| c.id == from), rich.children.iter().position(|c| c.id == to)) {
                 let span = rich.children.remove(a);
@@ -241,13 +241,13 @@ pub fn spans_editor(app: &mut FlowApp, ui: &mut Ui) {
     }
     if add {
         let mut span = Node::new(Kind::RichTextSpan);
-        crate::theme::apply_widget_defaults(&app.project, &mut span);
-        let at = app.selected_node().map(|n| n.children.len()).unwrap_or(0);
-        app.insert_node(span, Some((rich_id, at)));
-        app.selected = Some(rich_id);
+        crate::theme::apply_widget_defaults(&editor.project, &mut span);
+        let at = editor.selected_node().map(|n| n.children.len()).unwrap_or(0);
+        editor.insert_node(span, Some((rich_id, at)));
+        editor.selected = Some(rich_id);
     }
     if let Some(id) = select {
-        app.selected = Some(id);
+        editor.selected = Some(id);
         // Its TextSpan field takes the focus (08-clic-style-span-selectionne).
         ui.data_mut(|d| d.insert_temp(egui::Id::new("rich-span-focus"), id));
     }
@@ -256,14 +256,14 @@ pub fn spans_editor(app: &mut FlowApp, ui: &mut Ui) {
 /// The whole properties panel of a span (24-richtext/08): « ← Back to RichText » 21 under the panel's top, a rule;
 /// « TextSpan ⚙ » and its field; a rule; Text Style (Theme Text Style, Font Family, Font Weight | Styling, Font Size ⚙ |
 /// Text Color ⚙, Line Height ⚙ | Letter Spacing ⚙); Additional Flutter Properties.
-pub fn span_panel(app: &mut FlowApp, ui: &mut Ui) {
+pub fn span_panel(editor: &mut crate::editor::Editor, ui: &mut Ui) {
     use crate::text_panel as tp;
-    let parent = app.selected.and_then(|id| app.root().and_then(|r| r.parent_of(id))).map(|(p, _)| p);
-    let theme = app.project.theme.clone();
-    let q = app.prop_query.clone();
-    let mut choices = crate::inspector::scoped_choices(app);
-    if app.page().is_none() {
-        crate::variable_sources::extend_widget_choices(app.root(), &mut choices);
+    let parent = editor.selected.and_then(|id| editor.root().and_then(|r| r.parent_of(id))).map(|(p, _)| p);
+    let theme = editor.project.theme.clone();
+    let q = editor.prop_query.clone();
+    let mut choices = crate::inspector::scoped_choices(editor);
+    if editor.page().is_none() {
+        crate::variable_sources::extend_widget_choices(editor.root(), &mut choices);
     }
     ui.spacing_mut().item_spacing.y = 0.0;
     let top = ui.cursor().top();
@@ -277,9 +277,9 @@ pub fn span_panel(app: &mut FlowApp, ui: &mut Ui) {
         if parent.is_some() && ui.interact(arrow.union(label).expand(4.0), egui::Id::new("rich-span-back"), egui::Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() { back = true; }
         crate::right::section_rule(ui);
     }
-    if back { app.selected = parent; return; }
+    if back { editor.selected = parent; return; }
     let focus = ui.data_mut(|d| d.remove_temp::<u64>(egui::Id::new("rich-span-focus")));
-    let Some(mut n_part) = app.selected_node_mut() else { return };
+    let Some(mut n_part) = editor.selected_node_mut() else { return };
     let n = &mut *n_part;
     let id = n.id;
     let mut bindings = n.props.bindings.clone();

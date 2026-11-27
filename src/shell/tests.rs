@@ -12,8 +12,7 @@ const WIDE: [f32; 2] = [1440.0, 868.0];
 const NARROW: [f32; 2] = [660.0, 680.0];
 
 fn fixture(ctx: &Context) -> FlowApp {
-    let mut app = FlowApp::new_with_context(ctx, Some("unused.png".into()), false);
-    app.screenshot = None;
+    let mut app = FlowApp::for_test_sample(ctx);
     app.open_project(Project::blank("Shell fixture"), None);
     app
 }
@@ -45,7 +44,7 @@ fn studio_switches_keep_build_state_and_the_build_tab_shortcut() {
     let mut app = fixture(&ctx);
     let selected = app.project.pages[0].root.id;
     app.selected = Some(selected);
-    app.zoom = Some(0.73);
+    app.canvas.zoom = Some(0.73);
     app.left = LeftTab::Palette;
 
     click(&ctx, &mut app, WIDE, "Design");
@@ -73,7 +72,7 @@ fn studio_switches_keep_build_state_and_the_build_tab_shortcut() {
         ],
     );
     assert_eq!(app.modules.active(), ModuleId::Build);
-    assert_eq!(app.zoom, Some(0.73));
+    assert_eq!(app.canvas.zoom, Some(0.73));
     assert_eq!(app.selected, Some(selected));
     assert_top_height(&ctx);
 
@@ -175,7 +174,7 @@ fn importing_a_design_frame_is_one_undoable_build_edit() {
         },
     );
     assert_eq!(app.project.pages.len(), before.pages.len() + 1);
-    assert_eq!(app.custom_device, Some([frame.w, frame.h]));
+    assert_eq!(app.canvas.custom_device, Some([frame.w, frame.h]));
     let after = app.project.clone();
     app.do_undo();
     assert_eq!(app.project, before);

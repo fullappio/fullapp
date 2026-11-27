@@ -26,6 +26,8 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use crate::editor::Editor;
+use crate::localrun::LocalRun;
 
 /// What is said where the full check can't run.
 pub const NO_SDK_NOTE: &str = "No Flutter SDK found: custom code is only checked for brackets, strings and stray characters. \
@@ -496,10 +498,10 @@ impl Checker {
 }
 
 /// Check the editor's project after its custom code was saved (`force`: the analyzer's restart button).
-pub fn request_for_app(app: &mut crate::app::FlowApp, force: bool, ctx: Option<egui::Context>) {
-    let sdk = sdk(app.local.chosen_sdk().map(|s| s.path).as_deref());
-    let dir = work_dir(&app.project, &owner_of(&app.project, app.path.as_deref()));
-    app.code_check.request(&app.project, sdk, dir, force, ctx);
+pub fn request_for_app(local: &mut LocalRun, code_check: &mut Checker, editor: &mut Editor, force: bool, ctx: Option<egui::Context>) {
+    let sdk = sdk(local.chosen_sdk().map(|s| s.path).as_deref());
+    let dir = work_dir(&editor.project, &owner_of(&editor.project, editor.path.as_deref()));
+    code_check.request(&editor.project, sdk, dir, force, ctx);
 }
 
 /// The check of the agent's turn (`ai_builder::check_report`, get_diagnostics), blocking: the errors join the
@@ -614,11 +616,9 @@ mod tests {
     /// The editor of custom_sample's action uppercaseMessage, open on `p`, and what it draws after a few frames.
     fn editor_on(p: Project) -> (egui::Context, crate::app::FlowApp) {
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
-        app.open_project(p, None);
+        let mut app = crate::app::FlowApp::for_test(&ctx, p);
         app.no_save = true;
-        crate::file_editor::open(&mut app, "lib/custom_code/actions/uppercase_message.dart");
+        crate::file_editor::open(&mut app.schema, &mut app.editor, "lib/custom_code/actions/uppercase_message.dart");
         (ctx, app)
     }
 
@@ -635,7 +635,7 @@ mod tests {
         action.source.push_str("\nè\n");
         let line = action.source.lines().count();
         let (ctx, mut app) = editor_on(p);
-        request_for_app(&mut app, false, None);
+        request_for_app(&mut app.local, &mut app.code_check, &mut app.editor, false, None);
         assert_eq!(app.code_check.wait(Duration::from_secs(10)), State::NoSdk);
         let texts = draw(&ctx, &mut app);
         assert!(texts.iter().any(|t| t == NO_SDK_NOTE), "{texts:?}");
@@ -656,9 +656,7 @@ mod tests {
         assert!(line > 1);
         let error = CodeError { path: path.clone(), source: Some("uppercaseMessage".into()), line, column: 10, message: "Undefined name 'mesage'.".into(), code: "undefined_identifier".into() };
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
-        app.open_project(p, None);
+        let mut app = crate::app::FlowApp::for_test(&ctx, p);
         app.no_save = true;
         remember(&app.project, std::slice::from_ref(&error));
         assert!(!crate::file_editor::active(&app));
@@ -678,7 +676,7 @@ mod tests {
         assert_eq!(at, crate::custom_editor::line_start(source, line));
         assert_eq!(source.chars().take(at).filter(|c| *c == '\n').count() + 1, line);
         // An error of another file (the custom code broke a page) opens no editor.
-        assert!(!crate::file_editor::open_at(&mut app, "lib/pages/home_page.dart", 3));
+        assert!(!crate::file_editor::open_at(&mut app.schema, &mut app.editor, "lib/pages/home_page.dart", 3));
     }
 
     /// A fake Flutter SDK (`bin/flutter` and `bin/dart` that log their call, its `dart analyze` an error of its own),
@@ -735,7 +733,7 @@ mod tests {
         let (_ctx, mut app) = editor_on(p.clone());
         app.local.custom_sdk = sdk.display().to_string();
         app.local.refresh_detection();
-        request_for_app(&mut app, false, None);
+        request_for_app(&mut app.local, &mut app.code_check, &mut app.editor, false, None);
         let state = app.code_check.wait(Duration::from_secs(60));
         assert!(matches!(state, State::Done { errors: 1, skipped: false, .. }), "{state:?}");
         assert!(from_fake(&app.project), "{:?}", known_errors(&app.project));
@@ -807,13 +805,13 @@ mod tests {
         let (ctx, mut app) = editor_on(p.clone());
         app.local.sdks = vec![crate::localrun::Sdk { path: sdk.clone(), version: crate::localrun::REQUIRED_FLUTTER.into(), source: "test".into() }];
         app.local.sdk = 0;
-        crate::code_check::request_for_app(&mut app, false, None);
+        crate::code_check::request_for_app(&mut app.local, &mut app.code_check, &mut app.editor, false, None);
         let state = app.code_check.wait(Duration::from_secs(300));
         assert!(matches!(state, State::Done { errors: 2.., .. }), "{state:?}");
         let texts = draw(&ctx, &mut app);
         assert!(texts.iter().any(|t| t.starts_with(&format!("Line {line}: Undefined name 'mesage'."))), "{texts:?}");
         // Local Run stops at once, before any Flutter command.
-        crate::localrun::start_export_for_test(&mut app, &ctx);
+        crate::localrun::start_export_for_test(&mut app.local, &mut app.editor, &ctx);
         let task = app.local.export_task.lock().unwrap().clone();
         assert_eq!(task.code, Some(1));
         assert!(!task.running && task.lines.iter().any(|l| l.contains("Undefined name 'mesage'")) && task.lines.last().map(String::as_str) == Some(crate::localrun::CUSTOM_CODE_ERRORS), "{:?}", task.lines);
@@ -822,7 +820,7 @@ mod tests {
         app.local.export_dir = export_dir.display().to_string();
         app.project.setup().custom_code[1].source.push_str("\n// changed\n");
         assert!(known_errors(&app.project).is_empty());
-        crate::localrun::start_export_for_test(&mut app, &ctx);
+        crate::localrun::start_export_for_test(&mut app.local, &mut app.editor, &ctx);
         let began = Instant::now();
         while app.local.export_task.lock().unwrap().running {
             assert!(began.elapsed() < Duration::from_secs(300), "Local Run's check didn't end");

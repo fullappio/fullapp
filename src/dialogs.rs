@@ -5,6 +5,23 @@ use crate::model::*;
 use crate::render::Runtime;
 use crate::screen::{draw_frame, draw_screen, ScreenArgs, DEVICES};
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
+use crate::editor::Editor;
+use crate::localrun::LocalRun;
+use crate::storyboard::StoryUi;
+
+#[derive(Default)]
+pub struct Dialogs {
+    pub new_project: Option<NewProjectDialog>,
+    pub rename_project: Option<String>,
+    pub download_warning: Option<usize>,
+    pub logs: bool,
+    pub command_open: bool,
+    pub command_query: String,
+    pub code_open: bool,
+    pub code_file: usize,
+    pub code_rewrites: Vec<crate::codegen::custom_rewrite::Rewritten>,
+    pub code_rewrite_undo: bool,
+}
 
 // ---------------------------------------------------------------- dashboard
 
@@ -39,7 +56,7 @@ pub(crate) fn thumbnail(painter: &egui::Painter, area: Rect, p: &Project, time: 
 }
 
 pub fn new_project(app: &mut FlowApp, ctx: &egui::Context) {
-    let Some(d) = app.new_project.as_mut() else { return };
+    let Some(d) = app.dialogs.new_project.as_mut() else { return };
     let mut create = false;
     let mut cancel = false;
     egui::Modal::new(egui::Id::new("newproj")).show(ctx, |ui| {
@@ -77,11 +94,11 @@ pub fn new_project(app: &mut FlowApp, ctx: &egui::Context) {
         let name = if d.name.trim().is_empty() { "My App".to_string() } else { d.name.trim().to_string() };
         let p = project_from_template(PROJECT_TEMPLATES[d.template], &name);
         let path = projects_dir().join(format!("{}-{}.json", package_for(&name), (app.time * 1000.0) as u64 + app.projects.len() as u64));
-        app.new_project = None;
+        app.dialogs.new_project = None;
         app.open_project(p, Some(path));
         app.save();
     } else if cancel {
-        app.new_project = None;
+        app.dialogs.new_project = None;
     }
 }
 
@@ -89,8 +106,8 @@ pub fn new_project(app: &mut FlowApp, ctx: &egui::Context) {
 pub const GALLERY_TAB: &str = "template_gallery_tab";
 
 /// The template gallery opened by "Use Template" and "Add Flow" (panels/01-palette/37, 41, 42).
-fn template_gallery(app: &mut FlowApp, ctx: &egui::Context) {
-    let Some(d) = app.new_page.as_mut() else { return };
+fn template_gallery(editor: &mut Editor, ctx: &egui::Context) {
+    let Some(d) = editor.new_page.as_mut() else { return };
     let tab_id = egui::Id::new(GALLERY_TAB);
     let mut tab = ctx.data(|m| m.get_temp::<usize>(tab_id)).unwrap_or(usize::from(d.component));
     let query_id = egui::Id::new("template_gallery_query");
@@ -154,7 +171,7 @@ fn template_gallery(app: &mut FlowApp, ctx: &egui::Context) {
             }
         }); }
         ui.add_space(8.0);
-        let runtime = crate::canvas::editor_runtime(&app.project);
+        let runtime = crate::canvas::editor_runtime(&editor.project);
         let height = (ctx.content_rect().height() - 360.0).max(240.0);
         egui::ScrollArea::vertical().max_height(height).min_scrolled_height(height).auto_shrink([false, false]).show(ui, |ui| {
             if tab == 3 {
@@ -208,7 +225,7 @@ fn template_gallery(app: &mut FlowApp, ctx: &egui::Context) {
                         ui.painter().text(rect.left_top() + vec2(10.0, 10.0), egui::Align2::LEFT_TOP, &item.name, egui::FontId::new(15.0, crate::render::bold_family()), TEXT);
                         ui.painter().text(rect.left_top() + vec2(10.0, 30.0), egui::Align2::LEFT_TOP, &item.group, egui::FontId::proportional(11.5), MUTED);
                         let preview = egui::Rect::from_min_max(rect.min + vec2(10.0, 50.0), rect.max - vec2(10.0, 10.0));
-                        crate::marketplace::draw_preview(ui.painter(), preview, item, &app.project.theme, app.time);
+                        crate::marketplace::draw_preview(ui.painter(), preview, item, &editor.project.theme, editor.time);
                         let response = response.on_hover_text(&item.description);
                         if response.clicked() { pick_item = Some(item.id.clone()); }
                     }
@@ -219,11 +236,11 @@ fn template_gallery(app: &mut FlowApp, ctx: &egui::Context) {
     });
     ctx.data_mut(|m| { m.insert_temp(tab_id, tab); m.insert_temp(query_id, query.clone()); m.insert_temp(chip_id, chip); m.insert_temp(desktop_id, desktop); });
     if let Some(kind) = insert_kind {
-        let target = app.selected.and_then(|id| app.root().and_then(|r| r.find(id)).filter(|n| n.can_take_child()).map(|n| (n.id, n.children.len())));
-        app.add_kind(kind, target);
-        app.new_page = None;
+        let target = editor.selected.and_then(|id| editor.root().and_then(|r| r.find(id)).filter(|n| n.can_take_child()).map(|n| (n.id, n.children.len())));
+        editor.add_kind(kind, target);
+        editor.new_page = None;
     }
-    let Some(d) = app.new_page.as_mut() else { ctx.data_mut(|m| { m.remove::<usize>(tab_id); m.remove::<bool>(insert_id); }); return };
+    let Some(d) = editor.new_page.as_mut() else { ctx.data_mut(|m| { m.remove::<usize>(tab_id); m.remove::<bool>(insert_id); }); return };
     if blank || pick.is_some() || pick_item.is_some() {
         d.templates = false;
         d.component = tab == 1;
@@ -234,19 +251,19 @@ fn template_gallery(app: &mut FlowApp, ctx: &egui::Context) {
         }
         if d.name.is_empty() && !query.trim().is_empty() { d.name = query.trim().to_string(); }
     } else if close || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-        app.new_page = None;
+        editor.new_page = None;
     }
-    if app.new_page.as_ref().is_none_or(|d| !d.templates) {
+    if editor.new_page.as_ref().is_none_or(|d| !d.templates) {
         ctx.data_mut(|m| { m.remove::<usize>(tab_id); m.remove::<String>(query_id); m.remove::<usize>(chip_id); m.remove::<bool>(insert_id); });
     }
 }
 
-pub fn new_page(app: &mut FlowApp, ctx: &egui::Context) {
-    if app.new_page.as_ref().is_some_and(|d| d.templates) {
-        template_gallery(app, ctx);
+pub fn new_page(story: &mut StoryUi, editor: &mut Editor, ctx: &egui::Context) {
+    if editor.new_page.as_ref().is_some_and(|d| d.templates) {
+        template_gallery(editor, ctx);
         return;
     }
-    let Some(d) = app.new_page.as_mut() else { return };
+    let Some(d) = editor.new_page.as_mut() else { return };
     let mut create = false;
     let mut cancel = false;
     let comp = d.component;
@@ -282,30 +299,30 @@ pub fn new_page(app: &mut FlowApp, ctx: &egui::Context) {
         // The template picked in the gallery (Blank for "Create Blank").
         let template = PAGE_TEMPLATES[d.template.min(PAGE_TEMPLATES.len() - 1)];
         let item = d.item.as_deref().and_then(crate::marketplace::by_id);
-        app.new_page = None;
+        editor.new_page = None;
         if let Some(item) = item {
             // A marketplace template: its page, or a copy of its component, with the components it uses.
             if comp {
-                let name = crate::document_names::unique(&app.project, &name, &format!("Component{}", app.project.components.len() + 1), false);
-                if let Some(id) = crate::marketplace::new_component(&item, app.project.scope(), &name) {
-                    if let Some(c) = app.project.scope().components.iter_mut().find(|c| c.id == id) { c.root.inspector.description = description; }
-                    app.editing = Editing::Component(id);
-                    app.selected = None;
+                let name = crate::document_names::unique(&editor.project, &name, &format!("Component{}", editor.project.components.len() + 1), false);
+                if let Some(id) = crate::marketplace::new_component(&item, editor.project.scope(), &name) {
+                    if let Some(c) = editor.project.scope().components.iter_mut().find(|c| c.id == id) { c.root.inspector.description = description; }
+                    editor.editing = Editing::Component(id);
+                    editor.selected = None;
                 }
             } else {
-                let name = crate::document_names::unique(&app.project, &name, &format!("Page{}", app.project.pages.len() + 1), true);
+                let name = crate::document_names::unique(&editor.project, &name, &format!("Page{}", editor.project.pages.len() + 1), true);
                 if let Some(mut page) = item.page(&name) {
                     if !description.trim().is_empty() { page.description = description; }
-                    item.bring_components(app.project.scope());
+                    item.bring_components(editor.project.scope());
                     let id = page.id;
-                    app.project.scope().pages.push(page);
-                    app.editing = Editing::Page(id);
-                    app.selected = None;
-                    app.story.fitted = false;
+                    editor.project.scope().pages.push(page);
+                    editor.editing = Editing::Page(id);
+                    editor.selected = None;
+                    story.fitted = false;
                 }
             }
         } else if comp {
-            let name = crate::document_names::unique(&app.project, &name, &format!("Component{}", app.project.components.len() + 1), false);
+            let name = crate::document_names::unique(&editor.project, &name, &format!("Component{}", editor.project.components.len() + 1), false);
             let mut root = Node::new(Kind::Container).with(|p| {
                 p.width_mode = SizeMode::Fixed;
                 p.width = 200.0;
@@ -315,20 +332,20 @@ pub fn new_page(app: &mut FlowApp, ctx: &egui::Context) {
             root.inspector.description = description;
             let c = Component { id: new_id(), name, root };
             let id = c.id;
-            app.project.scope().components.push(c);
-            app.editing = Editing::Component(id);
-            app.selected = None;
+            editor.project.scope().components.push(c);
+            editor.editing = Editing::Component(id);
+            editor.selected = None;
         } else {
-            app.add_page(&name, template);
-            if let Some(pg) = app.page_mut() { pg.description = description; }
+            editor.add_page(&name, template);
+            if let Some(pg) = editor.page_mut() { pg.description = description; }
         }
     } else if cancel || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-        app.new_page = None;
+        editor.new_page = None;
     }
 }
 
-pub fn rename_project(app: &mut FlowApp, ctx: &egui::Context) {
-    let Some(name) = app.rename_project.as_mut() else { return };
+pub fn rename_project(dialogs: &mut Dialogs, editor: &mut Editor, ctx: &egui::Context) {
+    let Some(name) = dialogs.rename_project.as_mut() else { return };
     let mut done = None;
     egui::Modal::new(egui::Id::new("rename")).show(ctx, |ui| {
         ui.set_width(360.0);
@@ -345,24 +362,24 @@ pub fn rename_project(app: &mut FlowApp, ctx: &egui::Context) {
     });
     match done {
         Some(true) => {
-            app.project.scope().name = app.rename_project.take().unwrap_or_default();
+            editor.project.scope().name = dialogs.rename_project.take().unwrap_or_default();
         }
-        Some(false) => app.rename_project = None,
+        Some(false) => dialogs.rename_project = None,
         None => {}
     }
 }
 
-pub fn logs(app: &mut FlowApp, ctx: &egui::Context) {
-    if !app.show_logs {
+pub fn logs(local: &mut LocalRun, dialogs: &mut Dialogs, ctx: &egui::Context) {
+    if !dialogs.logs {
         return;
     }
     let mut open = true;
     // The bottom bar's Logs panel (barre du bas, 07-barre-du-bas/02-logs): the Flutter run's output, its filter and
     // the log level, in a wide panel over the canvas.
     egui::Window::new("Logs").open(&mut open).default_pos([380.0, 480.0]).default_size(vec2(720.0, 340.0)).resizable(true).show(ctx, |ui| {
-        ui.add(egui::TextEdit::singleline(&mut app.local.log_filter).hint_text("Filter logs…").desired_width(f32::INFINITY));
-        let q = app.local.log_filter.to_lowercase();
-        let lines: Vec<String> = app.local.sessions.iter()
+        ui.add(egui::TextEdit::singleline(&mut local.log_filter).hint_text("Filter logs…").desired_width(f32::INFINITY));
+        let q = local.log_filter.to_lowercase();
+        let lines: Vec<String> = local.sessions.iter()
             .flat_map(|s| s.log.lock().map(|l| l.clone()).unwrap_or_default())
             .filter(|l| q.is_empty() || l.to_lowercase().contains(&q))
             .collect();
@@ -375,12 +392,12 @@ pub fn logs(app: &mut FlowApp, ctx: &egui::Context) {
             }
         });
     });
-    app.show_logs = open;
+    dialogs.logs = open;
 }
 /// The custom code the project's opening (or its import from FlutterFlow) said with the standard names
 /// (codegen::custom_rewrite): what changed, file by file, shown once; Undo puts the old code back.
 pub fn code_rewrites(app: &mut FlowApp, ctx: &egui::Context) {
-    if app.code_rewrite_notice.is_empty() || app.view != View::Editor {
+    if app.dialogs.code_rewrites.is_empty() || app.view != View::Editor {
         return;
     }
     let (mut keep, mut undo) = (false, false);
@@ -388,12 +405,12 @@ pub fn code_rewrites(app: &mut FlowApp, ctx: &egui::Context) {
         ui.set_width(620.0);
         ui.label(RichText::new("Custom code updated to the standard names").size(18.0).strong());
         ui.add_space(6.0);
-        let n = app.code_rewrite_notice.len();
+        let n = app.dialogs.code_rewrites.len();
         ui.label(format!("{n} custom code file{} used FlutterFlow's names. {} now standard Flutter: AppState.instance, context.appColors, context.appTextStyles, AppLocalizations, /core/ imports. Strings and comments are unchanged. A call that couldn't be rewritten for certain is listed in the diagnostics with what to write.",
             if n == 1 { "" } else { "s" }, if n == 1 { "It is" } else { "They are" }));
         ui.add_space(8.0);
         egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
-            for r in &app.code_rewrite_notice {
+            for r in &app.dialogs.code_rewrites {
                 ui.label(RichText::new(format!("{} ({})", r.name, r.category)).strong());
                 for change in &r.changes {
                     ui.label(RichText::new(format!("    {change}")).monospace().color(MUTED));
@@ -403,11 +420,11 @@ pub fn code_rewrites(app: &mut FlowApp, ctx: &egui::Context) {
         ui.add_space(12.0);
         ui.horizontal(|ui| {
             if ui.button("Keep the new names").clicked() { keep = true; }
-            if app.code_rewrite_undo && ui.button("Undo (restore the old code)").on_hover_text("Puts the custom code back as it was. Edit › Undo does the same.").clicked() { undo = true; }
+            if app.dialogs.code_rewrite_undo && ui.button("Undo (restore the old code)").on_hover_text("Puts the custom code back as it was. Edit › Undo does the same.").clicked() { undo = true; }
         });
     });
     if undo { app.do_undo(); }
-    if keep || undo { app.code_rewrite_notice.clear(); }
+    if keep || undo { app.dialogs.code_rewrites.clear(); }
 }
 
 // ---------------------------------------------------------------- code viewer
@@ -487,7 +504,7 @@ fn syntax_highlight(text: &str, line_numbers: bool) -> egui::text::LayoutJob {
 }
 
 pub fn code_view(app: &mut FlowApp, ctx: &egui::Context) {
-    if !app.show_code {
+    if !app.dialogs.code_open {
         return;
     }
     let files = app.generated_files();
@@ -508,7 +525,7 @@ pub fn code_view(app: &mut FlowApp, ctx: &egui::Context) {
                     download = true;
                 }
                 if ui.button("Copy file").clicked() {
-                    if let Some(f) = files.get(app.code_file) {
+                    if let Some(f) = files.get(app.dialogs.code_file) {
                         ui.ctx().copy_text(f.text.clone());
                     }
                 }
@@ -520,15 +537,15 @@ pub fn code_view(app: &mut FlowApp, ctx: &egui::Context) {
                 ui.set_width(270.0);
                 egui::ScrollArea::vertical().id_salt("files").show(ui, |ui| {
                     for (i, f) in files.iter().enumerate() {
-                        if ui.selectable_label(app.code_file == i, RichText::new(&f.path).size(12.5)).clicked() {
-                            app.code_file = i;
+                        if ui.selectable_label(app.dialogs.code_file == i, RichText::new(&f.path).size(12.5)).clicked() {
+                            app.dialogs.code_file = i;
                         }
                     }
                 });
             });
             ui.separator();
             ui.vertical(|ui| {
-                if let Some(f) = files.get(app.code_file.min(files.len().saturating_sub(1))) {
+                if let Some(f) = files.get(app.dialogs.code_file.min(files.len().saturating_sub(1))) {
                     egui::Frame::new().fill(Color32::from_rgb(0x12, 0x13, 0x16)).corner_radius(8).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
                         egui::ScrollArea::both().id_salt("codetext").auto_shrink([false, false]).show(ui, |ui| {
                             ui.add(egui::Label::new(highlight(&f.text)).extend());
@@ -539,7 +556,7 @@ pub fn code_view(app: &mut FlowApp, ctx: &egui::Context) {
         });
     });
     if close {
-        app.show_code = false;
+        app.dialogs.code_open = false;
     }
     if download {
         app.download_code();
@@ -567,7 +584,7 @@ enum Cmd {
 }
 
 pub fn command_palette(app: &mut FlowApp, ctx: &egui::Context) {
-    if !app.command_open {
+    if !app.dialogs.command_open {
         return;
     }
     // FlutterFlow's command palette, in its order (captures 01-palette/40-search-command, 22/11): the settings,
@@ -588,7 +605,7 @@ pub fn command_palette(app: &mut FlowApp, ctx: &egui::Context) {
         ("+  Add: Custom Code File".into(), Cmd::Tab(LeftTab::CustomCode)),
         ("+  Add: Custom Function".into(), Cmd::Tab(LeftTab::CustomCode)),
     ];
-    let q = app.command_query.to_lowercase();
+    let q = app.dialogs.command_query.to_lowercase();
     if !q.is_empty() {
         for p in &app.project.pages {
             items.push((format!("▤  Go to page  {}", p.name), Cmd::Page(p.id)));
@@ -642,7 +659,7 @@ pub fn command_palette(app: &mut FlowApp, ctx: &egui::Context) {
     let mut close = false;
     egui::Modal::new(egui::Id::new("cmd")).frame(egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(egui::Margin::same(12))).show(ctx, |ui| {
         ui.set_width(520.0);
-        let r = ui.add(egui::TextEdit::singleline(&mut app.command_query).hint_text("Search or run a command…").desired_width(f32::INFINITY).font(FontId::proportional(16.0)));
+        let r = ui.add(egui::TextEdit::singleline(&mut app.dialogs.command_query).hint_text("Search or run a command…").desired_width(f32::INFINITY).font(FontId::proportional(16.0)));
         r.request_focus();
         if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
             chosen = filtered.first().copied();
@@ -669,7 +686,7 @@ pub fn command_palette(app: &mut FlowApp, ctx: &egui::Context) {
         }
     });
     if let Some(i) = chosen {
-        app.command_open = false;
+        app.dialogs.command_open = false;
         match &items[i].1 {
             Cmd::Page(id) => {
                 app.editing = Editing::Page(*id);
@@ -683,13 +700,13 @@ pub fn command_palette(app: &mut FlowApp, ctx: &egui::Context) {
             Cmd::Tab(t) => app.left = *t,
             Cmd::Preview => app.start_preview(),
             Cmd::LocalRun => app.local.panel = true,
-            Cmd::Code => app.show_code = true,
+            Cmd::Code => app.dialogs.code_open = true,
             Cmd::Download => app.download_code(),
             Cmd::NewPage => app.new_page = Some(NewPageDialog { name: String::new(), template: 0, component: false, description: String::new(), templates: true, item: None }),
-            Cmd::ViewAllPages => { app.left = LeftTab::Pages; crate::page_overview::open(app, ctx, false) },
+            Cmd::ViewAllPages => { app.left = LeftTab::Pages; crate::page_overview::open(&mut app.page_overview, ctx, false) },
             Cmd::Undo => app.do_undo(),
             Cmd::Redo => app.do_redo(),
-            Cmd::Dark => app.canvas_dark = !app.canvas_dark,
+            Cmd::Dark => app.canvas.dark = !app.canvas.dark,
             Cmd::BuilderTheme => app.dashboard.light = !app.dashboard.light,
             Cmd::Dashboard => {
                 app.save();
@@ -698,7 +715,7 @@ pub fn command_palette(app: &mut FlowApp, ctx: &egui::Context) {
             }
         }
     } else if close {
-        app.command_open = false;
+        app.dialogs.command_open = false;
     }
 }
 
@@ -718,7 +735,7 @@ mod syntax_tests {
 
 /// "Download code?" before downloading a project with errors (round18/download-code.png).
 pub fn download_warning(app: &mut FlowApp, ctx: &egui::Context) {
-    let Some(errors) = app.download_warning else { return };
+    let Some(errors) = app.dialogs.download_warning else { return };
     let mut answer = None;
     egui::Modal::new(egui::Id::new("download-code-warning")).show(ctx, |ui| {
         ui.set_width(400.0);
@@ -733,7 +750,7 @@ pub fn download_warning(app: &mut FlowApp, ctx: &egui::Context) {
     });
     if ui_escape(ctx) { answer = Some(false); }
     if let Some(go) = answer {
-        app.download_warning = None;
+        app.dialogs.download_warning = None;
         if go { app.download_code_now(); }
     }
 }

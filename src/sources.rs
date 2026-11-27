@@ -3,6 +3,10 @@ use crate::app::*;
 use crate::model::*;
 use egui::{pos2, vec2, Align2, Color32, FontFamily, FontId, Rect, RichText, Sense, Stroke, Ui};
 use serde::{Deserialize, Serialize};
+use crate::dart_preview::DartPreview;
+use crate::editor::Editor;
+use crate::localrun::LocalRun;
+use crate::schema::SchemaUi;
 
 pub use crate::model::sources::{CloudSettings, SourceFile};
 
@@ -87,7 +91,7 @@ pub fn source_error(file: &SourceFile, all: &[SourceFile]) -> Option<&'static st
 }
 
 pub fn list(app: &mut FlowApp, ui: &mut Ui) {
-    let cloud = app.left == LeftTab::CloudFunctions;
+    let cloud = app.editor.left == LeftTab::CloudFunctions;
     let add = if cloud { crate::workspace::nav_header_docs_tip(ui, "Cloud Functions", "https://docs.flutterflow.io/", "Read the documentation on custom code", "Create a new resource defined in custom code") } else { crate::workspace::nav_header(ui, "Custom Code") };
     egui::Popup::menu(&add).show(|ui| {
         let categories: &[&str] = if cloud {
@@ -97,20 +101,20 @@ pub fn list(app: &mut FlowApp, ui: &mut Ui) {
         };
         for category in categories {
             if ui.button(if cloud { "Firebase Cloud Function" } else { crate::custom::label(category) }).clicked() {
-                let file = crate::custom::new_file(&app.project, category);
-                app.project.scope().custom_code.push(file);
-                app.schema.code_sel = app.project.custom_code.len() - 1;
+                let file = crate::custom::new_file(&app.editor.project, category);
+                app.editor.project.scope().custom_code.push(file);
+                app.schema.code_sel = app.editor.project.custom_code.len() - 1;
                 app.schema.cloud_package_open = false;
                 ui.close();
             }
         }
         if cloud {
             // Supabase Edge Function is listed after it (panels/11-cloudfunctions/01-plus); it needs Supabase.
-            let supabase = crate::online_actions::supabase(&app.project);
+            let supabase = crate::online_actions::supabase(&app.editor.project);
             if ui.add_enabled(supabase, egui::Button::new("Supabase Edge Function")).on_disabled_hover_text("Supabase Edge Functions run on a Supabase project: enable Supabase in Settings -> Supabase.").clicked() {
-                let file = crate::custom::new_file(&app.project, crate::online_actions::EDGE);
-                app.project.scope().custom_code.push(file);
-                app.schema.code_sel = app.project.custom_code.len() - 1;
+                let file = crate::custom::new_file(&app.editor.project, crate::online_actions::EDGE);
+                app.editor.project.scope().custom_code.push(file);
+                app.schema.code_sel = app.editor.project.custom_code.len() - 1;
                 app.schema.cloud_package_open = false;
                 ui.close();
             }
@@ -124,10 +128,10 @@ pub fn list(app: &mut FlowApp, ui: &mut Ui) {
         cloud_list(app, ui, &query);
     } else {
         for category in ["Actions", "Functions", "Widgets", CODE_FILES] {
-            egui::CollapsingHeader::new(format!("{}  {}", crate::custom::label(category), app.project.custom_code.iter().filter(|f| f.category == category).count()))
+            egui::CollapsingHeader::new(format!("{}  {}", crate::custom::label(category), app.editor.project.custom_code.iter().filter(|f| f.category == category).count()))
                 .default_open(true)
                 .show(ui, |ui| {
-                    for (i, file) in app.project.custom_code.iter().enumerate().filter(|(_, f)| {
+                    for (i, file) in app.editor.project.custom_code.iter().enumerate().filter(|(_, f)| {
                         f.category == category && f.name.to_lowercase().contains(&query)
                     }) {
                         if ui.selectable_label(app.schema.code_sel == i, &file.name).clicked() {
@@ -231,7 +235,7 @@ fn package_mark(p: &egui::Painter, c: egui::Pos2, s: f32) {
 
 /// `package.json`'s editor (panels/11-cloudfunctions/04-click-package): the File Name field, the package mark, Save,
 /// the code area's line number and its two tools, as the original draws them.
-fn cloud_package_editor(app: &mut FlowApp, ui: &mut Ui) {
+fn cloud_package_editor(editor: &mut Editor, ui: &mut Ui) {
     let area = ui.available_rect_before_wrap();
     let p = ui.painter().clone();
     let label_font = FontId::new(11.5, FontFamily::Name("storyboard".into()));
@@ -243,7 +247,7 @@ fn cloud_package_editor(app: &mut FlowApp, ui: &mut Ui) {
     // The package mark and Save, at the card's right edge.
     package_mark(&p, pos2(area.right() - 90.0, area.top() + 36.0), 16.0);
     let save = Rect::from_min_size(pos2(area.right() - 64.0, area.top() + 17.0), vec2(60.0, 30.0));
-    if ui.put(save, egui::Button::new(RichText::new("Save").color(Color32::WHITE)).fill(ACCENT).corner_radius(6)).clicked() { app.save(); }
+    if ui.put(save, egui::Button::new(RichText::new("Save").color(Color32::WHITE)).fill(ACCENT).corner_radius(6)).clicked() { editor.save(); }
     // The code area: its top rule, the gutter's numbers, the two tools at its top right.
     let rule = area.top() + 67.0;
     p.line_segment([pos2(area.left(), rule), pos2(area.right(), rule)], Stroke::new(1.0, crate::app::BORDER));
@@ -254,29 +258,29 @@ fn cloud_package_editor(app: &mut FlowApp, ui: &mut Ui) {
     p.line_segment([pos2(clear.x, clear.y - 4.0), pos2(clear.x, clear.y + 5.0)], Stroke::new(1.5, MUTED));
     p.line_segment([pos2(clear.x - 7.0, clear.y + 6.0), pos2(clear.x + 7.0, clear.y - 6.0)], Stroke::new(1.5, MUTED));
     p.text(pos2(tools.left() + 42.0, tools.center().y), Align2::CENTER_CENTER, crate::nav_icons::glyph("vertical_split"), crate::nav_icons::font(16.0), MUTED);
-    let mut package = cloud_package(&app.project);
+    let mut package = cloud_package(&editor.project);
     let code = Rect::from_min_max(pos2(area.left() + 44.0, rule + 8.0), pos2(area.right() - 10.0, area.bottom() - 6.0));
     let response = ui.put(code, egui::TextEdit::multiline(&mut package).code_editor().frame(false).desired_width(code.width()));
-    if response.changed() { app.project.scope().settings.insert(CLOUD_PACKAGE_KEY.into(), package.clone()); }
+    if response.changed() { editor.project.scope().settings.insert(CLOUD_PACKAGE_KEY.into(), package.clone()); }
     let lines = package.lines().count().max(1) as f32;
     for i in 0..lines as usize {
         p.text(pos2(area.left() + 14.0, rule + 20.0 + i as f32 * 15.0), Align2::LEFT_CENTER, (i + 1).to_string(),
             FontId::monospace(12.0), MUTED);
     }
     if !package.trim().is_empty() {
-        if let Some(error) = cloud_package_error(&app.project) {
+        if let Some(error) = cloud_package_error(&editor.project) {
             p.text(pos2(area.left() + 6.0, area.bottom() - 8.0), Align2::LEFT_BOTTOM, error, text_font, RED);
         }
     }
 }
 
-pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
-    let cloud = app.left == LeftTab::CloudFunctions;
-    if cloud && app.schema.cloud_package_open {
-        cloud_package_editor(app, ui);
+pub fn editor(local: &mut LocalRun, schema: &mut SchemaUi, dart_preview: &mut DartPreview, editor: &mut Editor, ui: &mut Ui) {
+    let cloud = editor.left == LeftTab::CloudFunctions;
+    if cloud && schema.cloud_package_open {
+        cloud_package_editor(editor, ui);
         return;
     }
-    let visible: Vec<_> = app
+    let visible: Vec<_> = editor
         .project
         .custom_code
         .iter()
@@ -295,31 +299,31 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
         });
         return;
     }
-    if !visible.contains(&app.schema.code_sel) {
-        app.schema.code_sel = visible[0];
+    if !visible.contains(&schema.code_sel) {
+        schema.code_sel = visible[0];
     }
-    let i = app.schema.code_sel;
-    if app.schema.code_return.is_some() && ui.button("← Back to Action Flow Editor").clicked() {
-        app.flow_editor = app.schema.code_return.take();
-        app.left = LeftTab::Pages;
-        app.right = RightTab::Actions;
+    let i = schema.code_sel;
+    if schema.code_return.is_some() && ui.button("← Back to Action Flow Editor").clicked() {
+        editor.flow_editor = schema.code_return.take();
+        editor.left = LeftTab::Pages;
+        editor.right = RightTab::Actions;
         return;
     }
-    let uses = crate::custom::editor_usages(app, &app.project.custom_code[i]);
+    let uses = crate::custom::editor_usages(editor, &editor.project.custom_code[i]);
     let mut remove = false;
     let mut duplicate = false;
     let mut use_in_flow = false;
     let mut insert_widget = false;
     let mut renamed = None;
-    let mut dart_preview = false;
-    let error = source_error(&app.project.custom_code[i], &app.project.custom_code);
-    let others = app.project.custom_code.clone();
-    let project_region = crate::settings::get(&app.project, "firebase.region", "");
+    let mut run_dart_preview = false;
+    let error = source_error(&editor.project.custom_code[i], &editor.project.custom_code);
+    let others = editor.project.custom_code.clone();
+    let project_region = crate::settings::get(&editor.project, "firebase.region", "");
     let area = ui.available_rect_before_wrap();
     let inspector_width = 340.0_f32.min(area.width() * 0.44);
     let inspector_rect = if cloud { area } else { egui::Rect::from_min_max(egui::pos2(area.right() - inspector_width, area.top()), area.max) };
     let source_rect = egui::Rect::from_min_max(area.min, egui::pos2(inspector_rect.left() - 24.0, area.bottom()));
-    let file = &mut app.project.scope().custom_code[i];
+    let file = &mut editor.project.scope().custom_code[i];
     let old_name = file.name.clone();
     ui.scope_builder(egui::UiBuilder::new().id_salt("source_inspector").max_rect(inspector_rect), |ui| {
     ui.set_max_width(inspector_rect.width());
@@ -445,7 +449,7 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
     }
     if !cloud && file.category != CODE_FILES {
         ui.horizontal_wrapped(|ui| {
-            dart_preview = ui.button("▶ Dart Preview").clicked();
+            run_dart_preview = ui.button("▶ Dart Preview").clicked();
             if file.category == "Widgets" {
                 insert_widget = ui.button("+ Add to current page").clicked();
             } else {
@@ -455,10 +459,10 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
         });
         crate::schema::tabs(
             ui,
-            &mut app.schema.code_tab,
+            &mut schema.code_tab,
             &["Code", "Definition", "Used by"],
         );
-        if app.schema.code_tab != 2 {
+        if schema.code_tab != 2 {
             egui::ScrollArea::vertical().id_salt("custom_definition").show(ui, |ui| {
                 crate::custom::definition_ui(ui, file);
             });
@@ -490,30 +494,30 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
         });
     }
     if let Some((category, old, new)) = renamed {
-        crate::custom::rename_references(app.project.scope(), &category, &old, &new);
-        crate::file_editor::rename_editor_references(&mut app.file_editor, &category, &old, &new);
+        crate::custom::rename_references(editor.project.scope(), &category, &old, &new);
+        crate::file_editor::rename_editor_references(&mut editor.file_editor, &category, &old, &new);
     }
-    if dart_preview { app.dart_preview.show(&app.local.custom_sdk); }
-    if app.schema.code_tab == 2 && !cloud {
+    if run_dart_preview { dart_preview.show(&local.custom_sdk); }
+    if schema.code_tab == 2 && !cloud {
         ui.scope_builder(egui::UiBuilder::new().max_rect(egui::Rect::from_min_max(inspector_rect.min + egui::vec2(0.0, 240.0), inspector_rect.max)), |ui| {
         if uses.is_empty() {
             ui.label(RichText::new("No uses yet. Add this source to a flow or page.").color(MUTED));
         }
         for usage in uses {
             if ui.button(&usage.label).clicked() {
-                crate::custom::open_usage(app, usage);
+                crate::custom::open_usage(schema, editor, usage);
                 break;
             }
         }
             });
     }
     if insert_widget {
-        let file = app.project.custom_code[i].clone();
-        crate::custom::insert_widget(app, &file);
+        let file = editor.project.custom_code[i].clone();
+        crate::custom::insert_widget(schema, editor, &file);
     }
     if use_in_flow {
-        crate::file_editor::close(app);
-        let file = &app.project.custom_code[i];
+        crate::file_editor::close(editor);
+        let file = &editor.project.custom_code[i];
         let mut call = crate::actions::new_call(
             crate::actions::def(if file.category == "Functions" {
                 "custom_function"
@@ -523,11 +527,11 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
             .unwrap(),
         );
         call.params.insert("name".into(), file.name.clone());
-        let (target, trigger) = if let Some(id) = app
+        let (target, trigger) = if let Some(id) = editor
             .selected
-            .filter(|id| app.root().and_then(|r| r.find(*id)).is_some())
+            .filter(|id| editor.root().and_then(|r| r.find(*id)).is_some())
         {
-            if let Some(n) = app.root_mut().and_then(|r| r.find_mut(id)) {
+            if let Some(n) = editor.root_mut().and_then(|r| r.find_mut(id)) {
                 if let Some(flow) = n.flows.iter_mut().find(|f| f.trigger == Trigger::OnTap) {
                     flow.actions.push(Action::Do(call));
                 } else {
@@ -539,11 +543,11 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
             }
             (crate::actions::FlowTarget::Widget(id), Trigger::OnTap)
         } else {
-            let id = match app.editing {
+            let id = match editor.editing {
                 Editing::Page(id) => id,
-                _ => app.project.initial_page,
+                _ => editor.project.initial_page,
             };
-            if let Some(page) = app.project.scope().pages.iter_mut().find(|p| p.id == id) {
+            if let Some(page) = editor.project.scope().pages.iter_mut().find(|p| p.id == id) {
                 page.on_load.push(Action::Do(call));
             }
             (crate::actions::FlowTarget::PageLoad(id), Trigger::OnTap)
@@ -552,13 +556,13 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
         ed.sel = Some(crate::actions::Sel {
             path: vec![],
             idx: match target {
-                crate::actions::FlowTarget::Widget(id) => app
+                crate::actions::FlowTarget::Widget(id) => editor
                     .root()
                     .and_then(|r| r.find(id))
                     .and_then(|n| n.flows.iter().find(|f| f.trigger == trigger))
                     .map(|f| f.actions.len().saturating_sub(1))
                     .unwrap_or(0),
-                crate::actions::FlowTarget::PageLoad(id) => app
+                crate::actions::FlowTarget::PageLoad(id) => editor
                     .project
                     .page(id)
                     .map(|p| p.on_load.len().saturating_sub(1))
@@ -566,15 +570,15 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
                 crate::actions::FlowTarget::Block(_) => 0,
             },
         });
-        app.schema.code_return = None;
-        app.flow_editor = Some(ed);
-        app.left = LeftTab::Pages;
-        app.right = RightTab::Actions;
+        schema.code_return = None;
+        editor.flow_editor = Some(ed);
+        editor.left = LeftTab::Pages;
+        editor.right = RightTab::Actions;
     }
     if duplicate {
-        let mut copy = app.project.custom_code[i].clone();
+        let mut copy = editor.project.custom_code[i].clone();
         let mut n = 1;
-        while app
+        while editor
             .project
             .custom_code
             .iter()
@@ -592,12 +596,12 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
                 &crate::codegen::pascal(&copy.name),
             );
         }
-        app.project.scope().custom_code.push(copy);
-        app.schema.code_sel = app.project.custom_code.len() - 1;
+        editor.project.scope().custom_code.push(copy);
+        schema.code_sel = editor.project.custom_code.len() - 1;
     }
     if remove {
-        app.project.scope().custom_code.remove(i);
-        app.schema.code_sel = 0;
+        editor.project.scope().custom_code.remove(i);
+        schema.code_sel = 0;
     }
 }
 
@@ -1165,7 +1169,7 @@ const CREATE_COLLECTION: &str = "create_collection_dialog";
 const CREATE_COLLECTION_ERROR: &str = "create_collection_error";
 const FIRESTORE_SETTINGS: &str = "firestore_settings_view";
 
-pub fn collections_list(app: &mut FlowApp, ui: &mut Ui) {
+pub fn collections_list(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     let add = crate::workspace::nav_header_tip(ui, "Firestore", "Add new collection");
     if add.clicked() {
         ui.ctx().data_mut(|d| {
@@ -1177,19 +1181,19 @@ pub fn collections_list(app: &mut FlowApp, ui: &mut Ui) {
     let gear = ui.put(settings_rect, egui::Button::new(RichText::new("\u{f36e}").family(egui::FontFamily::Name("material".into())).size(18.0)).frame(false));
     crate::setup_kit::hover_tip(ui, &gear, "Firestore Settings");
     if gear.clicked() { ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(FIRESTORE_SETTINGS), true)); }
-    create_collection_dialog(app, ui.ctx());
-    crate::left::search_box(ui, &mut app.schema.collection_query, "Search collections...");
+    create_collection_dialog(schema, editor, ui.ctx());
+    crate::left::search_box(ui, &mut schema.collection_query, "Search collections...");
     ui.add_space(8.0);
-    for (i, collection) in app.project.collections.iter().enumerate().filter(|(_, c)| c.name.to_lowercase().contains(&app.schema.collection_query.to_lowercase())) {
-        if ui.add_sized([ui.available_width(), 30.0], egui::Button::new(&collection.name).selected(app.schema.collection_sel == i)).clicked() {
-            app.schema.collection_sel = i;
+    for (i, collection) in editor.project.collections.iter().enumerate().filter(|(_, c)| c.name.to_lowercase().contains(&schema.collection_query.to_lowercase())) {
+        if ui.add_sized([ui.available_width(), 30.0], egui::Button::new(&collection.name).selected(schema.collection_sel == i)).clicked() {
+            schema.collection_sel = i;
             ui.ctx().data_mut(|d| d.remove::<bool>(egui::Id::new(FIRESTORE_SETTINGS)));
         }
     }
 }
 
 /// "Create Collection" (panels/06-firestore/01-plus).
-fn create_collection_dialog(app: &mut FlowApp, ctx: &egui::Context) {
+fn create_collection_dialog(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
     let key = egui::Id::new(CREATE_COLLECTION);
     let Some((mut name, mut sub, mut description)) = ctx.data(|d| d.get_temp::<(String, bool, String)>(key)) else { return };
     let error_id = egui::Id::new(CREATE_COLLECTION_ERROR);
@@ -1224,7 +1228,7 @@ fn create_collection_dialog(app: &mut FlowApp, ctx: &egui::Context) {
             // The original's Create is the full accent, even on the empty field; clicking it reports the name.
             if ui.add(egui::Button::new(RichText::new("Create").color(egui::Color32::WHITE)).fill(crate::app::ACCENT).corner_radius(8).min_size(vec2(81.0, 30.0))).clicked() {
                 if name.trim().is_empty() { new_error = Some("Enter a collection name.".to_string()); }
-                else if app.project.collections.iter().any(|c| c.name == name.trim()) { new_error = Some("A collection with this name already exists.".to_string()); }
+                else if editor.project.collections.iter().any(|c| c.name == name.trim()) { new_error = Some("A collection with this name already exists.".to_string()); }
                 else { done = Some(true); }
             }
             if ui.add(egui::Button::new("Cancel").corner_radius(8).min_size(vec2(60.0, 30.0))).clicked() { done = Some(false); }
@@ -1235,10 +1239,10 @@ fn create_collection_dialog(app: &mut FlowApp, ctx: &egui::Context) {
     match done {
         Some(true) => {
             let name = name.trim().to_string();
-            if sub { app.project.setup().settings.insert(format!("collection.{name}.subcollection"), "true".into()); }
-            if !description.trim().is_empty() { app.project.setup().settings.insert(format!("collection.{name}.description"), description.trim().to_string()); }
-            app.project.setup().collections.push(DataType { name, fields: vec![], folder: String::new() });
-            app.schema.collection_sel = app.project.collections.len() - 1;
+            if sub { editor.project.setup().settings.insert(format!("collection.{name}.subcollection"), "true".into()); }
+            if !description.trim().is_empty() { editor.project.setup().settings.insert(format!("collection.{name}.description"), description.trim().to_string()); }
+            editor.project.setup().collections.push(DataType { name, fields: vec![], folder: String::new() });
+            schema.collection_sel = editor.project.collections.len() - 1;
             ctx.data_mut(|d| { d.remove::<(String, bool, String)>(key); d.remove::<bool>(egui::Id::new(FIRESTORE_SETTINGS)); d.remove::<String>(error_id); });
         }
         Some(false) => ctx.data_mut(|d| { d.remove::<(String, bool, String)>(key); d.remove::<String>(error_id); }),
@@ -1261,7 +1265,7 @@ fn firebase_flame(ui: &Ui, c: egui::Pos2, s: f32) {
 }
 
 /// "Firestore Settings" (panels/06-firestore/02-gear): the two setup steps, their icons and the line between them.
-fn firestore_settings(app: &mut FlowApp, ui: &mut Ui) {
+fn firestore_settings(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     ui.add_space(14.0);
     ui.spacing_mut().item_spacing.y = 2.0;
     ui.label(RichText::new("Firestore Settings").strong().size(16.0));
@@ -1291,8 +1295,8 @@ fn firestore_settings(app: &mut FlowApp, ui: &mut Ui) {
                 let b = if step == 0 { egui::Button::new(RichText::new(button).color(egui::Color32::WHITE)).fill(crate::app::ACCENT) } else { egui::Button::new(button) };
                 if ui.add(b.corner_radius(8).min_size(vec2(0.0, 28.0))).clicked() {
                     if let Some(index) = crate::settings::SECTIONS.iter().position(|s| s.name == section) {
-                        app.left = LeftTab::Settings;
-                        app.schema.settings_sel = index;
+                        editor.left = LeftTab::Settings;
+                        schema.settings_sel = index;
                     }
                 }
             });
@@ -1358,12 +1362,12 @@ fn firestore_empty_illustration(ui: &Ui, b: Rect) {
         Color32::from_rgb(0x4B, 0x39, 0xEF), Stroke::NONE));
 }
 
-pub fn collection_editor(app: &mut FlowApp, ui: &mut Ui) {
+pub fn collection_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     if ui.ctx().data(|d| d.get_temp::<bool>(egui::Id::new(FIRESTORE_SETTINGS)).unwrap_or(false)) {
-        firestore_settings(app, ui);
+        firestore_settings(schema, editor, ui);
         return;
     }
-    if app.project.collections.is_empty() {
+    if editor.project.collections.is_empty() {
         // The original's block: picture from 505 to 705, title at 734, two lines at 760/780, button at 820
         // (panels/06-firestore/00-page, 1600 × 1000 window).
         let area = ui.available_rect_before_wrap();
@@ -1384,17 +1388,16 @@ pub fn collection_editor(app: &mut FlowApp, ui: &mut Ui) {
         }
         return;
     }
-    let names = app
+    let names = editor
         .project
         .data_types
         .iter()
         .map(|d| d.name.clone())
         .collect::<Vec<_>>();
-    let i = app
-        .schema
+    let i = schema
         .collection_sel
-        .min(app.project.collections.len() - 1);
-    let collection = &mut app.project.setup().collections[i];
+        .min(editor.project.collections.len() - 1);
+    let collection = &mut editor.project.setup().collections[i];
     let mut remove = false;
     ui.horizontal(|ui| {
         ui.add(egui::TextEdit::singleline(&mut collection.name).desired_width(240.0));
@@ -1432,7 +1435,7 @@ pub fn collection_editor(app: &mut FlowApp, ui: &mut Ui) {
         collection.fields.remove(j);
     }
     if remove {
-        app.project.setup().collections.remove(i);
-        app.schema.collection_sel = 0;
+        editor.project.setup().collections.remove(i);
+        schema.collection_sel = 0;
     }
 }

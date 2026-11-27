@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use crate::localrun::LocalRun;
 
 
 /// Instructions for the agents, written next to the code once: AGENTS.md for every agent and, for Claude Code,
@@ -123,8 +124,8 @@ the builder, so build what they ask *in the builder's project*:\n\n\
 
 /// The Flutter SDK the agent uses: the one Local Run uses (`LocalRun::chosen_sdk`: the person's choice), else the
 /// one found on this computer, as (root, version).
-pub fn agent_flutter(app: &FlowApp) -> Option<(PathBuf, String)> {
-    if let Some(s) = app.local.chosen_sdk() {
+pub fn agent_flutter(local: &LocalRun) -> Option<(PathBuf, String)> {
+    if let Some(s) = local.chosen_sdk() {
         return Some((s.path, s.version));
     }
     detected_flutter()

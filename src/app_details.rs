@@ -637,7 +637,7 @@ fn initial_page(app: &mut FlowApp, ui: &mut Ui, x: f32) {
 }
 
 fn routing(app: &mut FlowApp, ui: &mut Ui, x: f32) {
-    let p = app.project.scope();
+    let p = app.editor.project.scope();
     let overridden = on(p, "routing.override_transition", false);
     if let Some(v) = switch_row(ui, x, Id::new("routing.override_transition"), "Override Default Transition", overridden, None) {
         set(p, "routing.override_transition", v.to_string());
@@ -665,7 +665,7 @@ fn routing(app: &mut FlowApp, ui: &mut Ui, x: f32) {
         set(p, "routing.observers", v.to_string());
     }
     if observers { route_observers(app, ui, x); }
-    let p = app.project.scope();
+    let p = app.editor.project.scope();
     space(ui, 18.0);
     let r = row(ui, 16.0);
     text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Links that open your app on the right page, and fall back to the store or your web app when it is not installed.", body(BODY), MUTED);

@@ -6,6 +6,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use crate::ai_builder::AiBuilder;
+use crate::editor::Editor;
+use crate::localrun::LocalRun;
 
 /// Hash of every file under lib/ and pubspec.yaml, to tell what the agent changed.
 pub(crate) fn snapshot(dir: &Path) -> std::collections::BTreeMap<String, String> {
@@ -42,17 +45,17 @@ pub(crate) fn publish_project(dir: &Path, base: &crate::model::Project, observed
 }
 
 /// Send one message to the selected agent.
-pub fn send(app: &mut FlowApp, ctx: &egui::Context) {
-    send_with(app, ctx, &[]);
+pub fn send(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor, ctx: &egui::Context) {
+    send_with(local, ai, editor, ctx, &[]);
 }
 
 /// Send, with `once`: rules allowed for this turn only ("Allow once", 0x3e227a0).
-pub fn send_with(app: &mut FlowApp, ctx: &egui::Context, once: &[String]) {
-    send_turn(app, ctx, once, false);
+pub fn send_with(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor, ctx: &egui::Context, once: &[String]) {
+    send_turn(local, ai, editor, ctx, once, false);
 }
 
-pub fn send_generation(app: &mut FlowApp, ctx: &egui::Context) {
-    send_turn(app, ctx, &[], true);
+pub fn send_generation(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor, ctx: &egui::Context) {
+    send_turn(local, ai, editor, ctx, &[], true);
 }
 
 /// What the agent is sent for one message: the turn's rules for `mode` (`plan`, or editing), the project's skills,
@@ -119,23 +122,23 @@ pub fn prepare_turn(dir: &Path, project: &crate::model::Project, flutter: Option
     Ok(Prepared { export, project_hash, written })
 }
 
-pub(crate) fn send_turn(app: &mut FlowApp, ctx: &egui::Context, once: &[String], require_changes: bool) {
-    let prompt = app.ai.prompt.trim().to_string();
-    if prompt.is_empty() || *app.ai.running.lock().unwrap() {
+pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor, ctx: &egui::Context, once: &[String], require_changes: bool) {
+    let prompt = ai.prompt.trim().to_string();
+    if prompt.is_empty() || *ai.running.lock().unwrap() {
         return;
     }
-    let a = AGENTS[app.ai.sel];
-    let Some(bin) = app.ai.status.lock().unwrap()[app.ai.sel].path.clone() else {
-        app.ai.chat.lock().unwrap().push(line(Role::Error, format!("{} isn't installed. Install it first: {}", a.name(), a.install())));
+    let a = AGENTS[ai.sel];
+    let Some(bin) = ai.status.lock().unwrap()[ai.sel].path.clone() else {
+        ai.chat.lock().unwrap().push(line(Role::Error, format!("{} isn't installed. Install it first: {}", a.name(), a.install())));
         return;
     };
-    let dir = project_dir(app);
-    let flutter = agent_flutter(app);
+    let dir = project_dir(local, editor);
+    let flutter = agent_flutter(local);
     // The custom code's check of the turn (get_diagnostics, --check-project: other processes) takes Local Run's SDK.
-    crate::code_check::record_agent_sdk(&dir, app.local.chosen_sdk().map(|s| s.path).as_deref());
-    let mut chat = app.ai.chat.lock().unwrap();
+    crate::code_check::record_agent_sdk(&dir, local.chosen_sdk().map(|s| s.path).as_deref());
+    let mut chat = ai.chat.lock().unwrap();
     chat.push(line(Role::User, prompt.clone()));
-    let prepared = match prepare_turn(&dir, &app.project, flutter.as_ref().map(|(r, v)| (r.as_path(), v.as_str()))) {
+    let prepared = match prepare_turn(&dir, &editor.project, flutter.as_ref().map(|(r, v)| (r.as_path(), v.as_str()))) {
         Ok(prepared) => prepared,
         Err(e) => {
             chat.push(line(Role::Error, e));
@@ -149,8 +152,8 @@ pub(crate) fn send_turn(app: &mut FlowApp, ctx: &egui::Context, once: &[String],
             } else if export.changed > 0 {
                 chat.push(line(Role::Info, format!("Updated {} file{} from the builder", export.changed, if export.changed == 1 { "" } else { "s" })));
             }
-            app.ai.kept = export.kept.clone();
-            if !export.kept.is_empty() && app.ai.turns == 0 {
+            ai.kept = export.kept.clone();
+            if !export.kept.is_empty() && ai.turns == 0 {
                 // Generated code changed by hand: an error each (crate::codegen::hand_edit_errors); the rest a notice.
                 let others: Vec<&str> = export.kept.iter().filter(|k| !crate::codegen::is_generated_code(k)).map(String::as_str).collect();
                 if !others.is_empty() {
@@ -164,22 +167,22 @@ pub(crate) fn send_turn(app: &mut FlowApp, ctx: &egui::Context, once: &[String],
         // The agent still works on the builder's project (fullapp/): it may well be asked to fix these errors.
         Err(e) => chat.push(line(Role::Info, format!("The code in {} wasn't updated, the project can't be exported yet: {e}\nThe agent works on the builder's project.", dir.display()))),
     }
-    if app.ai.turns == 0 {
+    if ai.turns == 0 {
         // "Registering the MCP server" (0x3d560c0)
         chat.push(line(Role::Info, format!("Registering the MCP server ({})", crate::mcp::SERVER)));
     }
-    *app.ai.project_hash.lock().unwrap() = prepared.project_hash;
-    if flutter.is_none() && app.ai.turns == 0 {
+    *ai.project_hash.lock().unwrap() = prepared.project_hash;
+    if flutter.is_none() && ai.turns == 0 {
         chat.push(line(Role::Info, "No Flutter SDK found: set one up in Local Run so the agent can check and build the app."));
     }
     if !prepared.written.is_empty() {
         chat.push(line(Role::Info, format!("Wrote {} for the agent", prepared.written.join(", "))));
     }
     drop(chat);
-    let model = setting(&app.project, &format!("ai.{}.model", a.key()), "");
-    let mode = setting(&app.project, "ai.mode", "edit");
-    let cont = a.can_continue() && app.ai.turns > 0 && setting(&app.project, "ai.continue", "true") == "true";
-    let (mut allow, deny) = effective_rules(&app.project, once);
+    let model = setting(&editor.project, &format!("ai.{}.model", a.key()), "");
+    let mode = setting(&editor.project, "ai.mode", "edit");
+    let cont = a.can_continue() && ai.turns > 0 && setting(&editor.project, "ai.continue", "true") == "true";
+    let (mut allow, deny) = effective_rules(&editor.project, once);
     if let Ok(exe) = std::env::current_exe() {
         allow.push(format!("command({})", exe.display()));
         allow.push(format!("command(\"{}\")", exe.display()));
@@ -195,29 +198,29 @@ pub(crate) fn send_turn(app: &mut FlowApp, ctx: &egui::Context, once: &[String],
         None => path_env(),
     };
     let flutter_root = flutter.as_ref().map(|(r, _)| r.display().to_string()).unwrap_or_default();
-    let context_prompt = match turn_prompt(&app.project, &prompt, &mode, export_note(&prepared.export).as_deref()) {
+    let context_prompt = match turn_prompt(&editor.project, &prompt, &mode, export_note(&prepared.export).as_deref()) {
         Ok(text) => text,
-        Err(error) => { app.ai.chat.lock().unwrap().push(line(Role::Error,error)); return; },
+        Err(error) => { ai.chat.lock().unwrap().push(line(Role::Error,error)); return; },
     };
     let argv = args_rules(a, &context_prompt, &dir, &model, &mode, cont, &allow, &deny);
-    let chime = setting(&app.project, "ai.chime", "false") == "true";
+    let chime = setting(&editor.project, "ai.chime", "false") == "true";
     // Original native handler 0x10001bd5c: absent name -> Glass; a supplied
     // String is forwarded verbatim. This project preference is our UI adapter.
-    let chime_name = app.project.settings.get("ai.chime.name").cloned();
-    app.ai.prompt.clear();
-    app.ai.turns += 1;
-    app.ai.started = Some(Instant::now());
-    *app.ai.stop_requested.lock().unwrap() = false;
-    *app.ai.running.lock().unwrap() = true;
-    *app.ai.activity.lock().unwrap() = Some(Instant::now());
-    let (chat, running, child_slot, ctx) = (app.ai.chat.clone(), app.ai.running.clone(), app.ai.child.clone(), ctx.clone());
-    let (written_hash, pending) = (app.ai.project_hash.lock().unwrap().clone(), app.ai.pending_project.clone());
-    let stop_requested = app.ai.stop_requested.clone();
-    let activity = app.ai.activity.clone();
-    let base_project = app.project.clone();
-    app.ai.agent_base = Some(base_project.clone());
+    let chime_name = editor.project.settings.get("ai.chime.name").cloned();
+    ai.prompt.clear();
+    ai.turns += 1;
+    ai.started = Some(Instant::now());
+    *ai.stop_requested.lock().unwrap() = false;
+    *ai.running.lock().unwrap() = true;
+    *ai.activity.lock().unwrap() = Some(Instant::now());
+    let (chat, running, child_slot, ctx) = (ai.chat.clone(), ai.running.clone(), ai.child.clone(), ctx.clone());
+    let (written_hash, pending) = (ai.project_hash.lock().unwrap().clone(), ai.pending_project.clone());
+    let stop_requested = ai.stop_requested.clone();
+    let activity = ai.activity.clone();
+    let base_project = editor.project.clone();
+    ai.agent_base = Some(base_project.clone());
     // A version to go back to, whatever the agent does.
-    if let Some(path) = &app.path {
+    if let Some(path) = &editor.path {
         let label = format!("Before AI: {}", prompt.chars().take(60).collect::<String>());
         if let Err(e) = crate::versions::capture(path, &base_project, &label, true) {
             chat.lock().unwrap().push(line(Role::Error, format!("Couldn't save a version before the agent's turn: {e}")));
@@ -327,15 +330,15 @@ pub(crate) fn send_turn(app: &mut FlowApp, ctx: &egui::Context, once: &[String],
 }
 
 /// "Test connection": one tiny message, read-only, that must answer OK.
-pub(crate) fn test(app: &mut FlowApp, i: usize, ctx: &egui::Context) {
+pub(crate) fn test(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor, i: usize, ctx: &egui::Context) {
     let a = AGENTS[i];
-    let Some(bin) = app.ai.status.lock().unwrap()[i].path.clone() else { return };
-    let dir = project_dir(app);
+    let Some(bin) = ai.status.lock().unwrap()[i].path.clone() else { return };
+    let dir = project_dir(local, editor);
     let _ = std::fs::create_dir_all(&dir);
-    let model = setting(&app.project, &format!("ai.{}.model", a.key()), "");
+    let model = setting(&editor.project, &format!("ai.{}.model", a.key()), "");
     let argv = args(a, "Reply with the single word OK and nothing else.", &dir, &model, false, false);
-    app.ai.status.lock().unwrap()[i].testing = true;
-    let (status, ctx) = (app.ai.status.clone(), ctx.clone());
+    ai.status.lock().unwrap()[i].testing = true;
+    let (status, ctx) = (ai.status.clone(), ctx.clone());
     std::thread::spawn(move || {
         let mut cmd = Command::new(&bin);
         cmd.args(&argv).current_dir(&dir).env("NO_COLOR", "1");

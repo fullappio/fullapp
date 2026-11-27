@@ -16,7 +16,7 @@
 use super::panel::{Editor, PanelCtx, Row, Section};
 use super::text::{ALIGNS, OVERFLOWS};
 use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
-use crate::app::{FlowApp, LUCIDE_ROTATE_CW, LUCIDE_SCAN, LUCIDE_SQUARE, MUTED, PANEL2, TEXT};
+use crate::app::{LUCIDE_ROTATE_CW, LUCIDE_SCAN, LUCIDE_SQUARE, MUTED, PANEL2, TEXT};
 use crate::codegen::{color, edge, icon, style, Gen};
 use crate::dart::Call;
 use crate::model::{Action, ColorRef, Kind, Node, WidgetProps, TabBarStyle, TextAlignment, TextOverflowMode, Theme, Trigger, VarType};
@@ -257,8 +257,8 @@ static TAB_SECTIONS: [Section; 2] = [
 
 /// The "Active Tab" selector (ActiveTabProperty 0x1fe9394): which tab the editor shows,
 /// and "+ Add Tab" (a default tab and page, 0x1fe9b3c).
-pub fn active_tab(app: &mut FlowApp, ui: &mut Ui) {
-    let Some(n) = app.selected_node() else { return };
+pub fn active_tab(editor: &mut crate::editor::Editor, ui: &mut Ui) {
+    let Some(n) = editor.selected_node() else { return };
     let labels: Vec<String> = crate::model::tab_bar_parts(n).0.iter().map(|t| t.props.text().clone()).collect();
     let mut active = n.props.tab_bar().active.min(labels.len().saturating_sub(1));
     let mut add = false;
@@ -266,7 +266,7 @@ pub fn active_tab(app: &mut FlowApp, ui: &mut Ui) {
     if let Some(i) = crate::layout_props::active_tab(ui, &labels, active) {
         if i == labels.len() { add = true; } else { active = i; }
     }
-    if let Some(n) = app.selected_node_mut().as_deref_mut() {
+    if let Some(n) = editor.selected_node_mut().as_deref_mut() {
         if add {
             let count = crate::model::tab_bar_parts(n).0.len();
             n.children.push(default_tab(count));
@@ -544,16 +544,16 @@ fn tab_icon(ui: &mut Ui, ctx: &mut PanelCtx) {
 }
 
 /// The whole properties panel of a tab: the registry's sections; "Edit Label Style" then selects its TabBar.
-pub fn tab_panel(app: &mut FlowApp, ui: &mut Ui) {
-    let parent = app.selected.and_then(|id| app.root().and_then(|r| r.parent_of(id))).map(|(p, _)| p);
-    let theme = app.project.theme.clone();
-    let q = app.prop_query.clone();
+pub fn tab_panel(editor: &mut crate::editor::Editor, ui: &mut Ui) {
+    let parent = editor.selected.and_then(|id| editor.root().and_then(|r| r.parent_of(id))).map(|(p, _)| p);
+    let theme = editor.project.theme.clone();
+    let q = editor.prop_query.clone();
     // The variables Text's ⚙ offers, as in a widget's own panel (right::widget_props).
-    let mut choices = crate::inspector::scoped_choices(app);
-    if app.page().is_none() {
-        crate::variable_sources::extend_widget_choices(app.root(), &mut choices);
+    let mut choices = crate::inspector::scoped_choices(editor);
+    if editor.page().is_none() {
+        crate::variable_sources::extend_widget_choices(editor.root(), &mut choices);
     }
-    let Some(mut n_part) = app.selected_node_mut() else { return };
+    let Some(mut n_part) = editor.selected_node_mut() else { return };
     let n = &mut *n_part;
     let mut bindings = n.props.bindings.clone();
     let mut ctx = PanelCtx { kind: Kind::Tab, id: n.id, props: &mut n.props, theme: &theme, bindings: &mut bindings, choices: &choices, assets: &[], custom_icons: &[],
@@ -568,7 +568,7 @@ pub fn tab_panel(app: &mut FlowApp, ui: &mut Ui) {
     }
     drop(n_part);
     if select_parent {
-        app.selected = parent;
+        editor.selected = parent;
     }
 }
 
@@ -1095,8 +1095,7 @@ mod tests {
     fn the_tab_panel_shows_the_text_variable() {
         use crate::app::{FlowApp, LeftTab, RightTab};
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Panels");
         let bar = Node::new(Kind::TabBar);
         let tab = crate::model::tab_bar_parts(&bar).0[0].id;

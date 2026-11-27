@@ -8,6 +8,9 @@ use crate::app::*;
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use crate::dialogs::Dialogs;
+use crate::editor::Editor;
+use crate::home_ai::HomeAi;
 
 mod project_files;
 pub(crate) mod local_marketplace;
@@ -513,7 +516,7 @@ fn sidebar(app: &mut FlowApp, ui: &mut Ui, p: Palette, actions: &mut Actions) {
 /// The workspace's Billing page (the Account page's Billing button and the sidebar's Manage Team):
 /// plan, payment, seats and add-ons, as the original's workspace settings. Plans and payments
 /// themselves live online; the buttons say so instead of pretending.
-fn billing_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
+fn billing_page(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p: Palette) {
     ui.add_space(95.0);
     let width = (ui.available_width() - 64.0).max(720.0);
     ui.horizontal(|ui| {
@@ -523,11 +526,11 @@ fn billing_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
             ui.horizontal(|ui| {
                 let (r, back) = ui.allocate_exact_size(vec2(26.0, 30.0), Sense::click());
                 paint_glyph(ui, r.center(), '\u{e048}', 18.0, p.text);
-                if back.clicked() { app.dashboard.page = Page::Account; }
+                if back.clicked() { dashboard.page = Page::Account; }
                 ui.add_space(10.0);
                 let (a, _) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::hover());
                 ui.painter().rect_filled(a.shrink(2.0), 7, Color32::from_rgb(0x3d, 0x47, 0x7d));
-                let workspace = format!("{}'s Team", app.dashboard.profile_name);
+                let workspace = format!("{}'s Team", dashboard.profile_name);
                 let letter = workspace.chars().next().unwrap_or('C').to_uppercase().to_string();
                 ui.painter().text(a.center(), Align2::CENTER_CENTER, letter, bold(12.0), Color32::WHITE);
                 ui.add_space(4.0);
@@ -535,7 +538,7 @@ fn billing_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.add(egui::Button::new((lucide_label('\u{e1a2}', 15.0, p.text), RichText::new("Invite members").size(13.0).color(p.text)))
                         .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6).min_size(vec2(140.0, 30.0))).clicked() {
-                        app.toast("Team invites are managed online in your FlutterFlow account.");
+                        editor.toast("Team invites are managed online in your FlutterFlow account.");
                     }
                 });
             });
@@ -549,7 +552,7 @@ fn billing_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
                     let (r, resp) = ui.allocate_exact_size(vec2(tab.chars().count() as f32 * 7.0 + 20.0, 30.0), Sense::click());
                     ui.painter().text(r.center(), Align2::CENTER_CENTER, tab, FontId::proportional(13.0), if selected { p.text } else { p.muted });
                     if selected { ui.painter().hline(r.x_range(), r.bottom() - 1.0, Stroke::new(2.0, Color32::WHITE)); }
-                    if resp.clicked() && !selected { app.toast("This workspace tab is managed online in your FlutterFlow account."); }
+                    if resp.clicked() && !selected { editor.toast("This workspace tab is managed online in your FlutterFlow account."); }
                 }
             });
             ui.add_space(2.0);
@@ -573,7 +576,7 @@ fn billing_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
                             let resp = ui.interact(br, egui::Id::new(("billing-plan", label)), Sense::click());
                             ui.painter().rect(br, 6, p.background, Stroke::new(1.0, p.border), egui::StrokeKind::Inside);
                             ui.painter().text(br.center(), Align2::CENTER_CENTER, label, FontId::proportional(12.5), p.text);
-                            if resp.clicked() { app.toast("Plans are managed online in your FlutterFlow account."); }
+                            if resp.clicked() { editor.toast("Plans are managed online in your FlutterFlow account."); }
                             bx += w + 8.0;
                         }
                     } else {
@@ -584,7 +587,7 @@ fn billing_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
                         let resp = ui.interact(br, egui::Id::new("billing-manage"), Sense::click());
                         ui.painter().rect(br, 6, p.background, Stroke::new(1.0, p.border), egui::StrokeKind::Inside);
                         ui.painter().text(br.center(), Align2::CENTER_CENTER, "Manage billing", FontId::proportional(12.5), p.text);
-                        if resp.clicked() { app.toast("Payments are managed online in the Stripe billing portal."); }
+                        if resp.clicked() { editor.toast("Payments are managed online in the Stripe billing portal."); }
                     }
                 }
             });
@@ -594,7 +597,7 @@ fn billing_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("1 members · 0 invites pending · 0 seats open").size(13.0).color(p.text));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("Adjust seats").clicked() { app.toast("Seats are managed online in your FlutterFlow account."); }
+                    if ui.button("Adjust seats").clicked() { editor.toast("Seats are managed online in your FlutterFlow account."); }
                 });
             });
             ui.add_space(20.0);
@@ -619,7 +622,7 @@ fn billing_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.add(egui::Button::new("Add").min_size(vec2(50.0, 26.0))).clicked() {
-                            app.toast("Add-ons are managed online in your FlutterFlow account.");
+                            editor.toast("Add-ons are managed online in your FlutterFlow account.");
                         }
                         ui.label(RichText::new(price).size(12.0).color(p.text));
                     });
@@ -631,7 +634,7 @@ fn billing_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
     });
 }
 
-fn account_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
+fn account_page(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p: Palette) {
     ui.add_space(97.0);
     let width = (ui.available_width() - 64.0).max(720.0);
     ui.horizontal(|ui| {
@@ -642,14 +645,14 @@ fn account_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
             ui.horizontal(|ui| {
                 let (r, back) = ui.allocate_exact_size(vec2(26.0, 30.0), Sense::click());
                 paint_glyph(ui, r.center(), '\u{e048}', 18.0, p.text);
-                if back.clicked() { app.dashboard.page = Page::Projects; }
+                if back.clicked() { dashboard.page = Page::Projects; }
                 ui.add_space(10.0);
                 ui.label(RichText::new("Account").font(FontId::new(28.0, crate::render::bold_family())).color(p.text));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.add(egui::Button::new(RichText::new("Billing").size(13.0).color(p.text))
                         .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6)
                         .min_size(vec2(80.0, 30.0))).clicked() {
-                        app.dashboard.page = Page::Billing;
+                        dashboard.page = Page::Billing;
                     }
                 });
             });
@@ -669,25 +672,25 @@ fn account_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
             ui.horizontal(|ui| {
                 let (a, _) = ui.allocate_exact_size(vec2(64.0, 64.0), Sense::hover());
                 ui.painter().circle_filled(a.center(), 32.0, Color32::from_rgb(0x0b, 0x0c, 0x0e));
-                ui.painter().text(a.center(), Align2::CENTER_CENTER, initials(&app.dashboard.profile_name), FontId::new(22.0, crate::render::bold_family()), Color32::WHITE);
+                ui.painter().text(a.center(), Align2::CENTER_CENTER, initials(&dashboard.profile_name), FontId::new(22.0, crate::render::bold_family()), Color32::WHITE);
                 ui.add_space(28.0);
                 ui.vertical(|ui| {
                     ui.label(RichText::new("Name").size(12.0).color(p.muted));
-                    let name = ui.add_sized([415.0, 32.0], egui::TextEdit::singleline(&mut app.dashboard.profile_name).vertical_align(egui::Align::Center));
+                    let name = ui.add_sized([415.0, 32.0], egui::TextEdit::singleline(&mut dashboard.profile_name).vertical_align(egui::Align::Center));
                     if name.changed() { /* kept until Save changes */ }
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
                         ui.vertical(|ui| {
                             ui.label(RichText::new("Email").size(12.0).color(p.muted));
-                            let mut email = app.dashboard.profile_email.clone();
+                            let mut email = dashboard.profile_email.clone();
                             let _ = ui.add_sized([295.0, 32.0], egui::TextEdit::singleline(&mut email).interactive(false).vertical_align(egui::Align::Center));
                         });
                         ui.add_space(6.0);
                         if ui.add(egui::Button::new(RichText::new("Change email").size(13.0).color(p.text))
                             .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6)
                             .min_size(vec2(110.0, 32.0))).clicked() {
-                            app.dashboard.email_draft.clear();
-                            app.dashboard.account_dialog = AccountDialog::Email;
+                            dashboard.email_draft.clear();
+                            dashboard.account_dialog = AccountDialog::Email;
                         }
                     });
                 });
@@ -699,14 +702,14 @@ fn account_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
                     .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6)
                     .min_size(vec2(100.0, 30.0))).clicked() {
                     if let Some(path) = rfd::FileDialog::new().add_filter("Image", &["png", "jpg", "jpeg", "webp"]).pick_file() {
-                        app.dashboard.account_photo = Some(path.display().to_string());
-                        app.toast("Photo changed.");
+                        dashboard.account_photo = Some(path.display().to_string());
+                        editor.toast("Photo changed.");
                     }
                 }
                 if ui.add(egui::Button::new(RichText::new("Save changes").size(13.0).color(p.text))
                     .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6)
                     .min_size(vec2(113.0, 30.0))).clicked() {
-                    app.toast("Changes saved.");
+                    editor.toast("Changes saved.");
                 }
             });
             ui.add_space(20.0);
@@ -714,7 +717,7 @@ fn account_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
 
             // Sign in.
             ui.add_space(20.0);
-            let google = app.dashboard.sign_in == "Google";
+            let google = dashboard.sign_in == "Google";
             ui.scope(|ui| {
                 ui.spacing_mut().item_spacing.y = 1.0;
                 ui.label(RichText::new("Sign in").size(16.0).strong().color(p.text));
@@ -730,7 +733,7 @@ fn account_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
                     ui.add_space(6.0);
                     ui.vertical(|ui| {
                         ui.label(RichText::new("Google").size(13.0).strong().color(p.text));
-                        ui.label(RichText::new(&app.dashboard.profile_email).size(12.0).color(p.muted));
+                        ui.label(RichText::new(&dashboard.profile_email).size(12.0).color(p.muted));
                     });
                 });
                 ui.add_space(1.0);
@@ -741,14 +744,14 @@ fn account_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
                 if ui.add(egui::Button::new((lucide_label('\u{e0fd}', 15.0, p.text), RichText::new("Add a password").size(13.0).color(p.text)))
                     .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6)
                     .min_size(vec2(148.0, 30.0))).clicked() {
-                    app.dashboard.password_draft.clear();
-                    app.dashboard.password_confirm.clear();
-                    app.dashboard.account_dialog = AccountDialog::Password;
+                    dashboard.password_draft.clear();
+                    dashboard.password_confirm.clear();
+                    dashboard.account_dialog = AccountDialog::Password;
                 }
                 if ui.add(egui::Button::new((lucide_label('\u{e048}', 15.0, p.text), RichText::new("Sign out").size(13.0).color(p.text)))
                     .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6)
                     .min_size(vec2(106.0, 30.0))).clicked() {
-                    app.dashboard.account_dialog = AccountDialog::SignOut;
+                    dashboard.account_dialog = AccountDialog::SignOut;
                 }
             });
             ui.add_space(20.0);
@@ -759,10 +762,10 @@ fn account_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
             ui.label(RichText::new("Appearance").size(16.0).strong().color(p.text));
             ui.label(RichText::new("How the console looks on this device.").size(14.0).color(p.muted));
             ui.add_space(12.0);
-            let mut appearance = app.dashboard.appearance;
+            let mut appearance = dashboard.appearance;
             if account_segment(ui, &mut appearance, &[("System", Appearance::System), ("Light", Appearance::Light), ("Dark", Appearance::Dark)], p) {
-                app.dashboard.appearance = appearance;
-                app.dashboard.light = appearance.light(ui.ctx());
+                dashboard.appearance = appearance;
+                dashboard.light = appearance.light(ui.ctx());
             }
             ui.add_space(24.0);
             account_rule(ui, p);
@@ -772,11 +775,11 @@ fn account_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
             ui.label(RichText::new("Interface size").size(16.0).strong().color(p.text));
             ui.label(RichText::new("How large text and controls are drawn on this device.").size(14.0).color(p.muted));
             ui.add_space(12.0);
-            let mut size = app.dashboard.interface_size;
+            let mut size = dashboard.interface_size;
             let labels: Vec<String> = INTERFACE_SIZES.iter().map(|s| format!("{}%", (s * 100.0).round() as i32)).collect();
             let options: Vec<(&str, usize)> = labels.iter().enumerate().map(|(i, l)| (l.as_str(), i)).collect();
             if account_size_segment(ui, &mut size, &options, p) {
-                app.dashboard.interface_size = size;
+                dashboard.interface_size = size;
                 ui.ctx().set_zoom_factor(INTERFACE_SIZES[size]);
             }
             ui.add_space(24.0);
@@ -787,15 +790,15 @@ fn account_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
             ui.label(RichText::new("New UI").size(16.0).strong().color(p.text));
             ui.label(RichText::new("The new dashboard and builder, on all your devices. Turn it off to go back to the classic UI.").size(14.0).color(p.muted));
             ui.add_space(12.0);
-            let mut on = app.dashboard.new_ui;
+            let mut on = dashboard.new_ui;
             if account_bool_segment(ui, &mut on, "On", "Off", p) {
-                app.dashboard.new_ui = on;
-                if !on { app.toast("The classic UI isn't part of FullApp."); }
+                dashboard.new_ui = on;
+                if !on { editor.toast("The classic UI isn't part of FullApp."); }
             }
             ui.add_space(30.0);
         });
     });
-    account_dialogs(app, ui.ctx());
+    account_dialogs(dashboard, editor, ui.ctx());
 }
 
 fn account_rule(ui: &mut Ui, p: Palette) {
@@ -856,13 +859,13 @@ fn account_bool_segment(ui: &mut Ui, value: &mut bool, on: &str, off: &str, p: P
     changed
 }
 
-fn account_dialogs(app: &mut FlowApp, ctx: &egui::Context) {
-    let dialog = app.dashboard.account_dialog;
+fn account_dialogs(dashboard: &mut Dashboard, editor: &mut Editor, ctx: &egui::Context) {
+    let dialog = dashboard.account_dialog;
     if dialog == AccountDialog::None { return; }
-    let light = app.dashboard.light;
+    let light = dashboard.light;
     let p = Palette::new(light);
-    let email = app.dashboard.profile_email.clone();
-    let google = app.dashboard.sign_in == "Google";
+    let email = dashboard.profile_email.clone();
+    let google = dashboard.sign_in == "Google";
     let response = egui::Modal::new(egui::Id::new("account-dialog")).frame(
         egui::Frame::new().fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(10).inner_margin(egui::Margin::same(20))
     ).show(ctx, |ui| {
@@ -884,7 +887,7 @@ fn account_dialogs(app: &mut FlowApp, ctx: &egui::Context) {
                 ui.add_sized([400.0, 32.0], egui::TextEdit::singleline(&mut email.clone()).interactive(false).vertical_align(egui::Align::Center));
                 ui.add_space(10.0);
                 ui.label(RichText::new("New Email").size(12.0).color(p.muted));
-                ui.add_sized([400.0, 32.0], egui::TextEdit::singleline(&mut app.dashboard.email_draft).hint_text("Enter your new email...").vertical_align(egui::Align::Center));
+                ui.add_sized([400.0, 32.0], egui::TextEdit::singleline(&mut dashboard.email_draft).hint_text("Enter your new email...").vertical_align(egui::Align::Center));
                 ui.add_space(12.0);
                 if google {
                     ui.label(RichText::new("You sign in with Google, so Google will ask you to confirm it's you. You don't need a password.").size(13.0).color(p.muted));
@@ -896,10 +899,10 @@ fn account_dialogs(app: &mut FlowApp, ctx: &egui::Context) {
                     if ui.add(egui::Button::new("Cancel").frame(false)).clicked() { close = true; }
                 });
                 if confirm {
-                    if app.dashboard.email_draft.trim().is_empty() { app.toast("Enter a new email."); }
+                    if dashboard.email_draft.trim().is_empty() { editor.toast("Enter a new email."); }
                     else {
-                        app.dashboard.profile_email = app.dashboard.email_draft.trim().to_string();
-                        app.toast("Email changed.");
+                        dashboard.profile_email = dashboard.email_draft.trim().to_string();
+                        editor.toast("Email changed.");
                         close = true;
                     }
                 }
@@ -915,9 +918,9 @@ fn account_dialogs(app: &mut FlowApp, ctx: &egui::Context) {
                 ui.label(RichText::new(format!("You'll be able to sign in with {email} and this password, as well as Google.")).size(13.0).color(p.muted));
                 ui.add_space(12.0);
                 ui.label(RichText::new("New password").size(12.0).color(p.muted));
-                ui.add_sized([400.0, 32.0], egui::TextEdit::singleline(&mut app.dashboard.password_draft).password(true).hint_text("At least 8 characters").vertical_align(egui::Align::Center));
+                ui.add_sized([400.0, 32.0], egui::TextEdit::singleline(&mut dashboard.password_draft).password(true).hint_text("At least 8 characters").vertical_align(egui::Align::Center));
                 ui.add_space(6.0);
-                let long = app.dashboard.password_draft.chars().count() >= 8;
+                let long = dashboard.password_draft.chars().count() >= 8;
                 ui.horizontal(|ui| {
                     let (r, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
                     ui.painter().circle_stroke(r.center(), 6.5, Stroke::new(1.0, if long { GREEN } else { p.muted }));
@@ -926,13 +929,13 @@ fn account_dialogs(app: &mut FlowApp, ctx: &egui::Context) {
                 });
                 ui.add_space(6.0);
                 ui.label(RichText::new("Confirm new password").size(12.0).color(p.muted));
-                ui.add_sized([400.0, 32.0], egui::TextEdit::singleline(&mut app.dashboard.password_confirm).password(true).vertical_align(egui::Align::Center));
+                ui.add_sized([400.0, 32.0], egui::TextEdit::singleline(&mut dashboard.password_confirm).password(true).vertical_align(egui::Align::Center));
                 ui.add_space(16.0);
-                let same = long && app.dashboard.password_draft == app.dashboard.password_confirm;
+                let same = long && dashboard.password_draft == dashboard.password_confirm;
                 if ui.add_sized([408.0, 30.0], egui::Button::new(RichText::new("Confirm with Google and add").color(p.text).size(13.0))
                     .fill(p.background).stroke(Stroke::new(1.0, p.border))).clicked() {
-                    if same { app.dashboard.sign_in = "Google".into(); app.toast("Password added."); close = true; }
-                    else { app.toast("The passwords don't match or are too short."); }
+                    if same { dashboard.sign_in = "Google".into(); editor.toast("Password added."); close = true; }
+                    else { editor.toast("The passwords don't match or are too short."); }
                 }
                 ui.add_space(4.0);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -946,8 +949,8 @@ fn account_dialogs(app: &mut FlowApp, ctx: &egui::Context) {
                 ui.add_space(60.0);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.add(egui::Button::new(RichText::new("Sign out").color(Color32::WHITE)).fill(ACCENT)).clicked() {
-                        app.dashboard.page = Page::Projects;
-                        app.toast("Signed out.");
+                        dashboard.page = Page::Projects;
+                        editor.toast("Signed out.");
                         close = true;
                     }
                     ui.add_space(8.0);
@@ -965,21 +968,21 @@ fn account_dialogs(app: &mut FlowApp, ctx: &egui::Context) {
             }
             AccountDialog::None => {}
         }
-        if close { app.dashboard.account_dialog = AccountDialog::None; }
-        if ui.ctx().input(|i| i.key_pressed(egui::Key::Escape)) { app.dashboard.account_dialog = AccountDialog::None; }
+        if close { dashboard.account_dialog = AccountDialog::None; }
+        if ui.ctx().input(|i| i.key_pressed(egui::Key::Escape)) { dashboard.account_dialog = AccountDialog::None; }
     });
-    if response.should_close() { app.dashboard.account_dialog = AccountDialog::None; }
+    if response.should_close() { dashboard.account_dialog = AccountDialog::None; }
 }
 
 fn response_should_close(ui: &Ui) -> bool {
     ui.ctx().input(|i| i.key_pressed(egui::Key::Escape))
 }
 
-fn top_bar(app: &mut FlowApp, ui: &Ui, area: Rect, p: Palette) {
+fn top_bar(dashboard: &mut Dashboard, ui: &Ui, area: Rect, p: Palette) {
     let y = area.top() + 31.0;
     let items: [(char, &str, f32); 3] = [
         (glyph::HELP, "Help & support", 120.0),
-        (if app.dashboard.light { glyph::MOON } else { glyph::SUN }, "Toggle appearance", 84.0),
+        (if dashboard.light { glyph::MOON } else { glyph::SUN }, "Toggle appearance", 84.0),
         (glyph::BELL, "Notifications", 49.0),
     ];
     for (g, label, from_right) in items {
@@ -991,7 +994,7 @@ fn top_bar(app: &mut FlowApp, ui: &Ui, area: Rect, p: Palette) {
         if resp.clicked() {
             match label {
                 "Help & support" => ui.ctx().open_url(egui::OpenUrl::new_tab("https://docs.flutterflow.io/")),
-                "Toggle appearance" => app.dashboard.light = !app.dashboard.light,
+                "Toggle appearance" => dashboard.light = !dashboard.light,
                 _ => {}
             }
         }
@@ -1021,14 +1024,14 @@ fn pill_width(ui: &Ui, label: &str) -> f32 {
 
 /// The creation hero: "What should we build?" (_buildHeading 0x214b390), the composer and the two
 /// doors (QuietDoor 0x2897808). Returns its bottom.
-fn hero(app: &mut FlowApp, ui: &mut Ui, area: Rect, top: f32, p: Palette) -> f32 {
+fn hero(home_ai: &mut HomeAi, dashboard: &mut Dashboard, dialogs: &mut Dialogs, ui: &mut Ui, area: Rect, top: f32, p: Palette) -> f32 {
     let cx = area.center().x;
     ui.painter().text(pos2(cx, top + 130.0), Align2::CENTER_CENTER, "What should we build?", FontId::proportional(32.0), p.text);
     let width = COMPOSER_MAX_WIDTH.min(area.width() - 40.0);
     let composer = Rect::from_min_size(pos2(cx - width / 2.0, top + 174.0), vec2(width, 120.0));
     ui.painter().rect(composer, 20, p.surface, Stroke::new(1.0, p.border), StrokeKind::Inside);
     let edit_rect = Rect::from_min_max(composer.min + vec2(20.0, 16.0), pos2(composer.right() - 20.0, composer.top() + 72.0));
-    ui.put(edit_rect, egui::TextEdit::multiline(&mut app.home_ai.prompt).id_salt("dashboard_prompt")
+    ui.put(edit_rect, egui::TextEdit::multiline(&mut home_ai.prompt).id_salt("dashboard_prompt")
         .hint_text(RichText::new("Describe the app you want to build...").color(p.muted).size(16.0))
         .font(FontId::proportional(16.0)).frame(false).desired_rows(2));
     // App idea examples (_buildExamplesMenu 0x214ac20: "Try one of these").
@@ -1041,27 +1044,27 @@ fn hero(app: &mut FlowApp, ui: &mut Ui, area: Rect, top: f32, p: Palette) -> f32
     egui::Popup::menu(&chip_resp).show(|ui| {
         ui.label(RichText::new("Try one of these").size(12.0).color(p.muted));
         for example in IDEA_EXAMPLES {
-            if ui.button(*example).clicked() { app.home_ai.prompt = example.to_string(); ui.close(); }
+            if ui.button(*example).clicked() { home_ai.prompt = example.to_string(); ui.close(); }
         }
     });
     // RoundSubmitButton (0x28975b4): "Start building from prompt".
     let send = Rect::from_center_size(pos2(composer.right() - 32.0, composer.top() + 92.0), vec2(34.0, 34.0));
-    let ready = !app.home_ai.prompt.trim().is_empty();
+    let ready = !home_ai.prompt.trim().is_empty();
     let send_resp = ui.interact(send, egui::Id::new("dashboard_send"), Sense::click()).on_hover_text("Start building from prompt");
     ui.painter().circle_filled(send.center(), 17.0, if ready { ACCENT } else { Color32::from_rgb(0x2a, 0x26, 0x78) });
     paint_glyph(ui, send.center(), glyph::SEND, 15.0, if ready { Color32::WHITE } else { Color32::from_rgb(0x69, 0x67, 0x80) });
     send_resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Start building from prompt"));
-    if send_resp.clicked() && ready { app.dashboard.ai_open = true; }
+    if send_resp.clicked() && ready { dashboard.ai_open = true; }
     // The two doors.
     let (a, b) = ("Start from a template", "Start blank");
     let (wa, wb) = (pill_width(ui, a), pill_width(ui, b));
     let left = cx - (wa + 13.0 + wb) / 2.0;
     let y = top + 327.0;
     if pill(ui, Rect::from_min_size(pos2(left, y - 16.0), vec2(wa, 32.0)), glyph::TEMPLATES, a, p).clicked() {
-        app.dashboard.page = Page::Templates;
+        dashboard.page = Page::Templates;
     }
     if pill(ui, Rect::from_min_size(pos2(left + wa + 13.0, y - 16.0), vec2(wb, 32.0)), glyph::BLANK, b, p).clicked() {
-        app.new_project = Some(NewProjectDialog { name: "My App".into(), template: 0 });
+        dialogs.new_project = Some(NewProjectDialog { name: "My App".into(), template: 0 });
     }
     top + 343.0
 }
@@ -1093,7 +1096,7 @@ fn projects_page(app: &mut FlowApp, ui: &mut Ui, generating: bool, p: Palette, a
     // the page is wide enough (the maximum is measured, the rule estimated).
     let width = (area.width() - 128.0).min(PROJECTS_MAX_WIDTH);
     let content = Rect::from_center_size(pos2(area.center().x, area.center().y), vec2(width, area.height()));
-    hero(app, ui, area, area.top(), p);
+    hero(&mut app.home_ai, &mut app.dashboard, &mut app.dialogs, ui, area, area.top(), p);
 
     // Header: "Projects" and the count, search, grid / list.
     let y = area.top() + 447.0;
@@ -1263,24 +1266,24 @@ fn personal_templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
             match market::import_flutterflow(&path) {
                 Ok(done) => {
                     let r = done.report;
-                    app.toast(format!("Imported {}: {} templates ({} pages, {} components){}", r.app_name, done.added, r.pages, r.components,
+                    app.editor.toast(format!("Imported {}: {} templates ({} pages, {} components){}", r.app_name, done.added, r.pages, r.components,
                         if r.unknown.is_empty() { String::new() } else { format!("; {} widget types kept as boxes", r.unknown.len()) }) + &r.code_summary() + &r.data.first().map(|d| format!("; {d}")).unwrap_or_default());
                     app.dashboard.template_source = 1;
                 }
-                Err(e) => app.toast(e),
+                Err(e) => app.editor.toast(e),
             }
         }
     }
     if button(ui, "Import template file…", "A template file exported from this app.") {
         if let Some(path) = crate::file_dialog::FileDialog::new().add_filter("Templates", &["json"]).pick_file() {
-            match market::import_file_into(&market::library_file(), &path) { Ok(n) => app.toast(format!("Imported {n} templates")), Err(e) => app.toast(e) }
+            match market::import_file_into(&market::library_file(), &path) { Ok(n) => app.editor.toast(format!("Imported {n} templates")), Err(e) => app.editor.toast(e) }
         }
     }
     if button(ui, "Export my templates…", "Saves the templates you made and imported into one file to share.") {
         let mine: Vec<_> = market::load_library(&market::library_file());
-        if mine.is_empty() { app.toast("You have no templates of your own yet"); }
+        if mine.is_empty() { app.editor.toast("You have no templates of your own yet"); }
         else if let Some(path) = crate::file_dialog::FileDialog::new().set_file_name("templates.json").save_file() {
-            match market::export_to(&path, &mine) { Ok(n) => app.toast(format!("Exported {n} templates")), Err(e) => app.toast(e) }
+            match market::export_to(&path, &mine) { Ok(n) => app.editor.toast(format!("Exported {n} templates")), Err(e) => app.editor.toast(e) }
         }
     }
     // Kind tabs, then the sources.
@@ -1321,10 +1324,10 @@ fn personal_templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
         ui.painter().rect(r, 10, p.surface, Stroke::new(1.0, if resp.hovered() { p.muted.gamma_multiply(0.5) } else { p.border }), StrokeKind::Inside);
         let thumb = Rect::from_min_max(r.min + vec2(8.0, 8.0), pos2(r.right() - 8.0, r.top() + 176.0));
         ui.painter().rect_filled(thumb, 8, p.background);
-        market::draw_preview(ui.painter(), thumb, item, &app.project.theme, app.time);
+        market::draw_preview(ui.painter(), thumb, item, &app.editor.project.theme, app.editor.time);
         ui.painter().text(pos2(r.left() + 12.0, r.top() + 194.0), Align2::LEFT_CENTER, &item.name, bold(15.0), p.text);
         ui.painter().text(pos2(r.left() + 12.0, r.top() + 216.0), Align2::LEFT_CENTER, if item.group == item.source { item.source.clone() } else { format!("{} · {}", item.group, item.source) }, FontId::proportional(13.0), p.muted);
-        let what = if kind == ItemKind::App { "Opens as a new project.".to_string() } else { format!("Adds it to {}.", app.project.name) };
+        let what = if kind == ItemKind::App { "Opens as a new project.".to_string() } else { format!("Adds it to {}.", app.editor.project.name) };
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, item.name.clone()));
         let resp = resp.on_hover_text(format!("{}\n{what}", item.description));
         // The person's own templates can be removed (the blocks saved before the marketplace stay
@@ -1345,38 +1348,38 @@ fn personal_templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
             let names: Vec<String> = app.projects.iter().map(|e| e.project.name.clone()).collect();
             let name = (1..).map(|i| if i == 1 { item.name.clone() } else { format!("{} {i}", item.name) }).find(|n| !names.contains(n)).unwrap_or(item.name.clone());
             if let Some(project) = item.project(&name) {
-                let path = projects_dir().join(format!("{}-{}.json", crate::model::package_for(&name), (app.time * 1000.0) as u64 + app.projects.len() as u64));
+                let path = projects_dir().join(format!("{}-{}.json", crate::model::package_for(&name), (app.editor.time * 1000.0) as u64 + app.projects.len() as u64));
                 app.open_project(project, Some(path));
-                app.save();
+                app.editor.save();
             }
         }
         ItemKind::Page => {
-            let name = crate::document_names::unique(&app.project, &item.name.replace(' ', ""), "Page", true);
+            let name = crate::document_names::unique(&app.editor.project, &item.name.replace(' ', ""), "Page", true);
             if let Some(page) = item.page(&name) {
-                item.bring_components(app.project.scope());
+                item.bring_components(app.editor.project.scope());
                 let id = page.id;
-                app.project.scope().pages.push(page);
-                app.editing = Editing::Page(id);
-                app.selected = None;
+                app.editor.project.scope().pages.push(page);
+                app.editor.editing = Editing::Page(id);
+                app.editor.selected = None;
                 app.view = View::Editor;
-                app.toast(format!("Added the page {name} to {}", app.project.name));
+                app.editor.toast(format!("Added the page {name} to {}", app.editor.project.name));
             }
         }
         ItemKind::Component => {
-            let name = crate::document_names::unique(&app.project, &item.name.replace(' ', ""), "Component", false);
-            if let Some(id) = market::new_component(&item, app.project.scope(), &name) {
-                app.editing = Editing::Component(id);
-                app.selected = None;
+            let name = crate::document_names::unique(&app.editor.project, &item.name.replace(' ', ""), "Component", false);
+            if let Some(id) = market::new_component(&item, app.editor.project.scope(), &name) {
+                app.editor.editing = Editing::Component(id);
+                app.editor.selected = None;
                 app.view = View::Editor;
-                app.toast(format!("Added the component {name} to {}", app.project.name));
+                app.editor.toast(format!("Added the component {name} to {}", app.editor.project.name));
             }
         }
         ItemKind::Element => {
             if let Some(node) = item.node() {
-                item.bring_components(app.project.scope());
+                item.bring_components(app.editor.project.scope());
                 app.view = View::Editor;
-                app.insert_node(node, None);
-                app.toast(format!("Added {} to {}", item.name, app.project.name));
+                app.editor.insert_node(node, None);
+                app.editor.toast(format!("Added {} to {}", item.name, app.editor.project.name));
             }
         }
     }
@@ -1440,7 +1443,7 @@ pub fn show(app: &mut FlowApp, ctx: &egui::Context) {
     let generating = *app.ai.running.lock().unwrap();
     let p = Palette::new(app.dashboard.light);
     if app.dashboard.store.is_none() {
-        app.dashboard.store = Some(if app.screenshot.is_some() { Store::default() } else { Store::load() });
+        app.dashboard.store = Some(if app.offline { Store::default() } else { Store::load() });
     }
     let mut actions = Actions::default();
     if app.dashboard.page == Page::TemplateDetail {
@@ -1478,11 +1481,11 @@ pub fn show(app: &mut FlowApp, ctx: &egui::Context) {
                 Page::Templates => templates_page(app, ui, p),
                 Page::TemplateDetail => unreachable!(),
                 Page::Resources => resources_page(ui, p),
-                Page::Account => account_page(app, ui, p),
-                Page::Billing => billing_page(app, ui, p),
+                Page::Account => account_page(&mut app.dashboard, &mut app.editor, ui, p),
+                Page::Billing => billing_page(&mut app.dashboard, &mut app.editor, ui, p),
             }
         });
-        top_bar(app, ui, area, p);
+        top_bar(&mut app.dashboard, ui, area, p);
     });
     let mut store = app.dashboard.store.clone().unwrap_or_default();
     let mut changed = false;
@@ -1506,7 +1509,7 @@ pub fn show(app: &mut FlowApp, ctx: &egui::Context) {
         }
     }
     if changed {
-        if app.screenshot.is_none() && !cfg!(test) { store.save(); }
+        if !app.offline && !cfg!(test) { store.save(); }
         app.dashboard.store = Some(store);
     }
     if let Some(i) = actions.duplicate {
@@ -1528,7 +1531,7 @@ pub fn show(app: &mut FlowApp, ctx: &egui::Context) {
             });
         app.dashboard.ai_open = open;
     }
-    crate::home_ai::setup_window(app, ctx);
+    crate::home_ai::setup_window(&mut app.local, &mut app.ai, &mut app.home_ai, &mut app.editor, ctx);
 }
 
 #[cfg(test)]
@@ -1537,8 +1540,7 @@ mod tests {
     use crate::audit::ui_test;
 
     fn fixture(ctx: &egui::Context) -> FlowApp {
-        let mut app = FlowApp::new_with_context(ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(ctx);
         app.view = View::Dashboard;
         app.ai.checked = true;
         app.dashboard.store = Some(Store::default());
@@ -1559,8 +1561,8 @@ mod tests {
             assert!(app.dashboard.ai_open);
             app.dashboard.ai_open = false;
             ui_test::click(&ctx, &mut app, size, "Start blank");
-            assert!(app.new_project.is_some());
-            app.new_project = None;
+            assert!(app.dialogs.new_project.is_some());
+            app.dialogs.new_project = None;
             ui_test::click(&ctx, &mut app, size, SEARCH_HINT);
             ui_test::frame(&ctx, &mut app, size, vec![egui::Event::Text("TRAVEL".into())]);
             assert_eq!(app.dashboard.query, "TRAVEL");

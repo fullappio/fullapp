@@ -1,6 +1,7 @@
 //! Languages page reproduced from the official FlutterFlow localization demo.
 use crate::{app::*, localization::{self as l10n, SourceText}, model::*, settings::{get, rows, set_rows}};
 use egui::{RichText, Ui};
+use crate::editor::Editor;
 
 fn note(ui: &mut Ui, value: impl Into<String>) {
     ui.add(egui::Label::new(RichText::new(value.into()).size(12.0).color(MUTED)).wrap());
@@ -212,29 +213,29 @@ fn request_translation(ui:&Ui,scope:&str) {ui.ctx().data_mut(|d|d.insert_temp(eg
 
 /// Layout observed in the official FlutterFlow localization demo: one page,
 /// language cards, then expandable page tables with one column per language.
-pub fn page(app: &mut FlowApp, ui: &mut Ui) {
+pub fn page(editor: &mut Editor, ui: &mut Ui) {
     let ctx=ui.ctx().clone();
     crate::settings_ui::page(ui, "flutterflow-languages", |ui| {
         crate::settings_ui::header(ui, "Languages", "");
         if fold_heading(ui, "app-languages", "App languages", |_| {}) {
             ui.add_space(2.0);
-            language_controls(app.project.scope(),ui);
+            language_controls(editor.project.scope(),ui);
         }
-        if crate::settings::selected_languages(&app.project).len()>1 {
+        if crate::settings::selected_languages(&editor.project).len()>1 {
             ui.add_space(12.0);
             let r = ui.available_rect_before_wrap();
             ui.painter().line_segment([egui::pos2(r.left() - 20.0, r.top()), egui::pos2(r.right() + 20.0, r.top())], egui::Stroke::new(1.0, crate::settings_ui::CARD_BORDER));
             ui.add_space(4.0);
-            translations(app.project.scope(),ui);
+            translations(editor.project.scope(),ui);
         }
     });
-    picker(app.project.scope(),&ctx);
+    picker(editor.project.scope(),&ctx);
     let id=egui::Id::new("translate-scope");
     if let Some(scope)=ctx.data_mut(|d|d.get_temp::<String>(id)) {
         let mut close=false;
         egui::Modal::new(egui::Id::new("google-translate")).show(&ctx,|ui| {
             ui.set_width(480.0);ui.heading(if scope=="All pages" {"Translate All"} else {"Translate"});
-            crate::project_settings::translate_dialog(app.project.scope(),ui,&scope);
+            crate::project_settings::translate_dialog(editor.project.scope(),ui,&scope);
             if let Some(status)=ctx.data_mut(|d|d.get_temp::<String>(egui::Id::new("project-setup-message"))) {note(ui,status);}
             if ui.button("Close").clicked(){close=true;}
         });
@@ -392,8 +393,8 @@ mod tests {
     #[test]
     fn languages_page_uses_original_groups_and_preserves_saved_translations() {
         let ctx=egui::Context::default();
-        let mut app=FlowApp::new_with_context(&ctx,Some("unused.png".into()),false);
-        app.screenshot=None;app.project.open(review_project());app.editing=Editing::Page(app.project.pages[0].id);
+        let mut app=FlowApp::for_test_sample(&ctx);
+        app.project.open(review_project());app.editing=Editing::Page(app.project.pages[0].id);
         app.left=LeftTab::Settings;
         app.schema.settings_sel=crate::settings::SECTIONS.iter().position(|s|s.name=="Languages").unwrap();
         let saved=get(&app.project,"lang.translations","");

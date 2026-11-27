@@ -4,6 +4,10 @@ use crate::{app::*, model::*};
 use egui::{RichText, Ui};
 use serde::{Deserialize, Serialize};
 use std::{io, path::{Path, PathBuf}, time::{SystemTime, UNIX_EPOCH}};
+use crate::dialogs::Dialogs;
+use crate::editor::Editor;
+use crate::preview::PreviewState;
+use crate::schema::SchemaUi;
 
 const AUTO_INTERVAL_MS: u64 = 5 * 60 * 1000;
 
@@ -124,14 +128,14 @@ fn contents(ui: &mut Ui, state: &mut VersionsUi, width: f32, height: f32) -> Opt
     restore
 }
 
-pub fn window(app: &mut FlowApp, ctx: &egui::Context) {
-    if !app.versions.open { return; }
-    let Some(path) = app.path.clone() else {
-        app.versions.open = false;
-        app.toast("Save this project before opening its version history.");
+pub fn window(schema: &mut SchemaUi, preview: &mut PreviewState, dialogs: &mut Dialogs, versions: &mut VersionsUi, editor: &mut Editor, ctx: &egui::Context) {
+    if !versions.open { return; }
+    let Some(path) = editor.path.clone() else {
+        versions.open = false;
+        editor.toast("Save this project before opening its version history.");
         return;
     };
-    if app.versions.loaded.as_ref() != Some(&path) { reload(&mut app.versions, &path); }
+    if versions.loaded.as_ref() != Some(&path) { reload(versions, &path); }
     let mut close = false;
     let mut save = false;
     let mut restore = None;
@@ -146,41 +150,41 @@ pub fn window(app: &mut FlowApp, ctx: &egui::Context) {
         ui.label(RichText::new("Local versions are stored with this project. Automatic snapshots keep the previous saved state, at most once every five minutes.").size(12.0).color(MUTED));
         ui.add_space(12.0);
         ui.horizontal(|ui| {
-            ui.add(egui::TextEdit::singleline(&mut app.versions.label).hint_text("Version description").desired_width(w - 160.0));
-            if ui.add_enabled(!app.versions.label.trim().is_empty(), egui::Button::new("Save version").fill(ACCENT)).clicked() { save = true; }
+            ui.add(egui::TextEdit::singleline(&mut versions.label).hint_text("Version description").desired_width(w - 160.0));
+            if ui.add_enabled(!versions.label.trim().is_empty(), egui::Button::new("Save version").fill(ACCENT)).clicked() { save = true; }
         });
         ui.add_space(12.0);
-        restore = contents(ui, &mut app.versions, w, h);
-        if !app.versions.error.is_empty() { ui.label(RichText::new(&app.versions.error).color(RED)); }
+        restore = contents(ui, versions, w, h);
+        if !versions.error.is_empty() { ui.label(RichText::new(&versions.error).color(RED)); }
     });
     if save {
-        match capture(&path, &app.project, &app.versions.label, false) {
-            Ok(()) => { app.versions.label.clear(); app.versions.tab = 0; reload(&mut app.versions, &path); }
-            Err(error) => app.versions.error = error.to_string(),
+        match capture(&path, &editor.project, &versions.label, false) {
+            Ok(()) => { versions.label.clear(); versions.tab = 0; reload(versions, &path); }
+            Err(error) => versions.error = error.to_string(),
         }
     }
     if let Some(snapshot) = restore {
-        match capture(&path, &app.project, "Before restore", false) {
+        match capture(&path, &editor.project, "Before restore", false) {
             Ok(()) => {
                 // A version saved before the custom code said the standard names was rewritten when read: said once
                 // (Edit › Undo undoes the restore).
                 let mut restored = snapshot.project;
-                app.code_rewrite_notice = std::mem::take(&mut restored.code_rewrites);
-                app.project.replace(restored);
-                app.code_rewrite_undo = false;
-                bump_ids(&app.project);
-                app.fix_editing();
-                app.preview = None;
-                app.flow_editor = None;
-                app.schema.theme_editor = None;
-                app.dirty_at = Some(app.time);
-                reload(&mut app.versions, &path);
-                app.toast("Version restored. Your previous project is saved in history.");
+                dialogs.code_rewrites = std::mem::take(&mut restored.code_rewrites);
+                editor.project.replace(restored);
+                dialogs.code_rewrite_undo = false;
+                bump_ids(&editor.project);
+                editor.fix_editing();
+                preview.running = None;
+                editor.flow_editor = None;
+                schema.theme_editor = None;
+                editor.dirty_at = Some(editor.time);
+                reload(versions, &path);
+                editor.toast("Version restored. Your previous project is saved in history.");
             }
-            Err(error) => app.versions.error = error.to_string(),
+            Err(error) => versions.error = error.to_string(),
         }
     }
-    if close || ctx.input(|i| i.key_pressed(egui::Key::Escape)) { app.versions.open = false; app.versions.loaded = None; }
+    if close || ctx.input(|i| i.key_pressed(egui::Key::Escape)) { versions.open = false; versions.loaded = None; }
 }
 
 #[cfg(test)]
@@ -258,8 +262,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("project.json");
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         app.project.setup().name = "Current project".into();
         let mut older = app.project.clone(); older.name = "Previous project".into();
         capture(&path, &older, "Before editing", false).unwrap();

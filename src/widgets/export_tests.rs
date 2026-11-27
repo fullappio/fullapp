@@ -19,8 +19,7 @@ fn nested_dynamic_children_warn_beyond_three_levels() {
     let mut project = Project::blank("Nested");
     project.pages[0].root.children.push(three);
     let ctx = egui::Context::default();
-    let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-    app.open_project(project.clone(), None);
+    let mut app = crate::app::FlowApp::for_test(&ctx, project.clone());
     assert!(!app.issues().iter().any(|i| i.1.contains("has a lot of nested widgets")));
     project.pages[0].root.children = vec![four];
     app.open_project(project, None);
@@ -172,8 +171,7 @@ fn tab_bar_rules_follow_the_original() {
     assert!(source.contains("builder: (context) =>") && balanced(&source));
     assert!(util_file(&project).text.contains("class KeepAliveWidgetWrapper extends StatefulWidget"));
     let ctx = egui::Context::default();
-    let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-    app.open_project(project, None);
+    let mut app = crate::app::FlowApp::for_test(&ctx, project);
     // deleteChild 0xba12fc: a page alone can't go; a tab takes its page with it.
     app.selected = Some(first_page);
     app.delete_selected();
@@ -247,8 +245,7 @@ fn data_table_exports_its_headers_and_cells() {
     assert!(all_files(&project).iter().any(|f| f.path == "lib/core/widgets/full_data_table.dart"));
     // deleteChild 0xba0ce4: headers and cells stay.
     let ctx = egui::Context::default();
-    let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-    app.open_project(project, None);
+    let mut app = crate::app::FlowApp::for_test(&ctx, project);
     app.selected = Some(header);
     app.delete_selected();
     assert!(app.root().unwrap().find(header).is_some());
@@ -288,8 +285,7 @@ fn data_table_columns_can_follow_a_variable_like_the_original() {
     assert!(balanced(&source));
     // canAccessStateVariable 0x3feb34: "Dynamic Column Index" inside the table only.
     let ctx = egui::Context::default();
-    let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-    app.open_project(project, None);
+    let mut app = crate::app::FlowApp::for_test(&ctx, project);
     let name = format!("{table_id}:_DynamicColumnIndex_");
     app.selected = Some(label_id);
     assert!(crate::inspector::scoped_choices(&app).iter().any(|c| c.binding.name == name && c.ty == crate::model::VarType::Integer));
@@ -520,7 +516,7 @@ fn selectable_text_follows_the_original() {
     assert!(!source.contains("SelectionArea(child:"));
     assert!(all_files(&project).iter().any(|f| f.text.contains("SelectionArea(child: HomePage())")));
     let ctx = egui::Context::default();
-    let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+    let mut app = crate::app::FlowApp::for_test_sample(&ctx);
     let mut tapped = text;
     tapped.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::ShowSnackBar { message: "Hi".into(), millis: 4000 }] });
     project.pages[0].root.children = vec![tapped];
@@ -606,8 +602,7 @@ fn slidable_list_tile_rules_follow_the_original() {
     let (tile_id, only) = (tile.id, tile.children[0].id);
     project.pages[0].root.children.push(tile);
     let ctx = egui::Context::default();
-    let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-    app.open_project(project, None);
+    let mut app = crate::app::FlowApp::for_test(&ctx, project);
     // deleteChild 0xba0ac8.
     app.selected = Some(only);
     app.delete_selected();
@@ -649,8 +644,7 @@ fn child_widget_parameters_follow_the_original() {
     let card_id = card.id;
     project.components.push(card);
     let ctx = egui::Context::default();
-    let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-    app.open_project(project, None);
+    let mut app = crate::app::FlowApp::for_test(&ctx, project);
     // addChildSlotPlaceholders 0x54fb74: the instance gets one slot per Child Widget parameter.
     let root = app.root().unwrap().id;
     app.add_component(card_id, Some((root, 0)));
@@ -751,8 +745,7 @@ fn scrollable_flex_widgets_export_like_the_original() {
     let mut nested = Project::blank("Nested scroll");
     nested.pages[0].root.children.push(outer);
     let ctx = egui::Context::default();
-    let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-    app.open_project(nested, None);
+    let app = crate::app::FlowApp::for_test(&ctx, nested);
     assert!(app.issues().iter().any(|i| i.0 == 1 && i.1 == "Multiple primary scrollable widgets nested within each other. Typically only one should be set as primary."));
 }
 
@@ -963,7 +956,7 @@ fn list_separators_and_padding_follow_the_original_generator() {
     assert!(balanced(&component));
     // ListViewCodeGen.projectErrorsInternal 0x4df278: only for lists that aren't reorderable.
     let ctx = egui::Context::default();
-    let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+    let mut app = crate::app::FlowApp::for_test_sample(&ctx);
     let mut errors = project.clone();
     errors.pages[0].root.children = vec![list(&|lv| lv.separator = SeparatorType::Component)];
     app.open_project(errors.clone(), None);
@@ -1127,8 +1120,7 @@ fn data_table_rows_can_be_generated_from_a_list() {
     assert!(balanced(&source));
     // paginatedDataTableErrors 0x4e058c: rows generated, so no row error; the controller is disposed.
     let ctx = egui::Context::default();
-    let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-    app.open_project(project.clone(), None);
+    let mut app = crate::app::FlowApp::for_test(&ctx, project.clone());
     assert!(!app.issues().iter().any(|i| i.1 == "Data Table rows must be generated dynamically."));
     // Opening a project rebuilds missing headers (upgrade_data_tables), so remove them after.
     let table_node = &mut app.project.setup().pages[0].root.children[0];
@@ -1205,7 +1197,7 @@ fn data_table_action_follows_the_original_generator() {
 fn generated_lists_that_shrink_wrap_get_the_optimisation_hint() {
     use crate::bindings::{Binding, Source};
     let ctx = egui::Context::default();
-    let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+    let mut app = crate::app::FlowApp::for_test_sample(&ctx);
     let mut project = Project::blank("Hint");
     let mut list = Node::new(Kind::ListView);
     list.name = "People".into();
@@ -1224,7 +1216,7 @@ fn generated_lists_that_shrink_wrap_get_the_optimisation_hint() {
 fn list_view_settings_report_the_original_errors() {
     use crate::model::DragHandle;
     let ctx = egui::Context::default();
-    let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+    let mut app = crate::app::FlowApp::for_test_sample(&ctx);
     let mut project = Project::blank("List errors");
     let mut list = Node::new(Kind::ListView).kids(vec![Node::new(Kind::Text)]);
     *list.props.list_view_mut() = crate::model::ListViewSettings { reorderable: true, drag_handle: DragHandle::Custom, drag_component: 0, start_at_end: true, ..Default::default() };
@@ -1257,7 +1249,7 @@ fn list_view_settings_report_the_original_errors() {
 #[test]
 fn scroll_to_index_reports_the_original_errors() {
     let ctx = egui::Context::default();
-    let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+    let mut app = crate::app::FlowApp::for_test_sample(&ctx);
     let mut project = Project::blank("Index errors");
     let list = Node::new(Kind::ListView).kids(vec![Node::new(Kind::Text)]);
     let mut call = crate::actions::new_call(crate::actions::def("scroll_to_index").unwrap());
@@ -1317,8 +1309,7 @@ fn page_view_and_carousel_pages_follow_the_original() {
         let source = widgets_page_file(&project, &project.pages[0]).text;
         assert!(balanced(&source));
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.open_project(project, None);
+        let mut app = crate::app::FlowApp::for_test(&ctx, project);
         app.selected = Some(only);
         app.delete_selected();
         assert!(app.root().unwrap().find(only).is_some(), "{kind:?} kept its only page");

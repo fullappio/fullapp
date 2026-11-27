@@ -77,9 +77,7 @@ fn difference(a: &Project, b: &Project) -> String {
 
 fn app_with(p: &Project) -> (Context, FlowApp) {
     let ctx = Context::default();
-    let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-    app.screenshot = None;
-    app.open_project(p.clone(), None);
+    let mut app = FlowApp::for_test(&ctx, p.clone());
     for _ in 0..2 { frame(&ctx, &mut app, vec![]); }
     (ctx, app)
 }
@@ -238,7 +236,7 @@ fn developer_menu_items_open_what_they_say() {
         crate::audit::ui_test::click(&ctx, &mut app, SIZE, item);
         for _ in 0..3 { frame(&ctx, &mut app, vec![]); }
         match item {
-            "View Code" => { assert!(app.show_code, "View Code didn't show the code"); app.show_code = false; }
+            "View Code" => { assert!(app.dialogs.code_open, "View Code didn't show the code"); app.dialogs.code_open = false; }
             "Project YAMLs" => assert!(crate::audit::ui_test::frame(&ctx, &mut app, SIZE, vec![]).shapes.iter().any(|s| format!("{:?}", s.shape).contains("YAML")), "no YAML window"),
             _ => {}
         }

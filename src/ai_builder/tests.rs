@@ -40,7 +40,7 @@ fn structured_tool_lifecycles_keep_outputs_in_one_collapsed_call() {
 #[test]
 fn shell_commands_are_collapsed_in_the_real_chat_panel() {
     let ctx = egui::Context::default();
-    let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+    let mut app = FlowApp::for_test_sample(&ctx);
     app.ai.chat.lock().unwrap().extend([
         line(Role::User, "Connect the app state"),
         line(Role::Agent, "I will check the project."),
@@ -53,7 +53,7 @@ fn shell_commands_are_collapsed_in_the_real_chat_panel() {
         let output = ctx.run(egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(433.0, 900.0))),
             ..Default::default()
-        }, |ctx| { egui::CentralPanel::default().show(ctx, |ui| chat_panel(&mut app, ui)); });
+        }, |ctx| { egui::CentralPanel::default().show(ctx, |ui| chat_panel(&mut app.local, &mut app.ai, &mut app.editor, ui)); });
         labels = output.shapes.iter().filter_map(|s| match &s.shape {
             egui::Shape::Text(t) => Some(t.galley.job.text.clone()), _ => None
         }).collect();
@@ -65,7 +65,7 @@ fn shell_commands_are_collapsed_in_the_real_chat_panel() {
         ctx.run(egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(433.0, 900.0))),
             events, ..Default::default()
-        }, |ctx| { egui::CentralPanel::default().show(ctx, |ui| chat_panel(app, ui)); })
+        }, |ctx| { egui::CentralPanel::default().show(ctx, |ui| chat_panel(&mut app.local, &mut app.ai, &mut app.editor, ui)); })
     }
     for opening in [true, false] {
         let output = frame(&ctx, &mut app, vec![]);
@@ -87,7 +87,7 @@ fn shell_commands_are_collapsed_in_the_real_chat_panel() {
 #[test]
 fn expanded_large_group_keeps_its_header_visible_at_1100_by_700() {
     let ctx = egui::Context::default();
-    let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+    let mut app = FlowApp::for_test_sample(&ctx);
     let mut chat = vec![line(Role::User, "Inspect the project"), line(Role::Agent, "I will inspect the files.")];
     chat.extend((0..20).map(|i| line(Role::Tool, format!("run private-command-{i}"))));
     chat.extend((0..3).map(|i| line(Role::Tool, format!("other-tool-{i}"))));
@@ -100,7 +100,7 @@ fn expanded_large_group_keeps_its_header_visible_at_1100_by_700() {
         let output = ctx.run(egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(1100.0, 700.0))),
             ..Default::default()
-        }, |ctx| { egui::CentralPanel::default().show(ctx, |ui| chat_panel(&mut app, ui)); });
+        }, |ctx| { egui::CentralPanel::default().show(ctx, |ui| chat_panel(&mut app.local, &mut app.ai, &mut app.editor, ui)); });
         visible = output.shapes.iter().any(|shape| match &shape.shape {
             egui::Shape::Text(text) if text.galley.job.text == "Ran 20 shell commands" =>
                 shape.clip_rect.contains_rect(egui::Rect::from_min_size(text.pos, text.galley.size())),
