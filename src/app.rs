@@ -3010,9 +3010,7 @@ pub fn resolve_vars(text: &str, vars: &std::collections::HashMap<String, String>
 pub fn save_project(path: &std::path::Path, p: &Project) -> std::io::Result<()> {
     let text = crate::model::project_to_json(p);
     crate::versions::before_save(path, p)?;
-    let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, text)?;
-    std::fs::rename(tmp, path)
+    fullapp_store::atomic_write(path, text.as_bytes())
 }
 
 /// Borrow the existing Build state for this frame. The shell owns the other module instances.

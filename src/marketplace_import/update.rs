@@ -296,7 +296,6 @@ impl Net {
 
     /// The file at `url` written to `dest` (through a temporary file): its size.
     fn get_once(&self, url: &str, dest: &Path) -> Result<u64, Failure> {
-        static PART: AtomicUsize = AtomicUsize::new(0);
         self.pace.wait();
         let client = fullapp_kit::http::client().map_err(|e| Failure::Again(e.to_string(), None))?;
         let mut response = client.get(self.url(url)).timeout(Duration::from_secs(300)).send()
@@ -308,27 +307,18 @@ impl Net {
             return Err(Failure::Again("Unexpected response type".into(), None));
         }
         let length = response.content_length();
-        let parent = dest.parent().ok_or_else(|| Failure::Dead("no folder".into()))?;
-        std::fs::create_dir_all(parent).map_err(|e| Failure::Again(e.to_string(), None))?;
-        let name = dest.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let tmp = parent.join(format!("{name}.{}-{}.part", std::process::id(), PART.fetch_add(1, Ordering::Relaxed)));
-        let written = std::fs::File::create(&tmp).and_then(|mut file| std::io::copy(&mut response, &mut file));
-        let size = match written {
-            Ok(n) if n > 0 && length.is_none_or(|l| l == n) => n,
-            Ok(_) => {
-                let _ = std::fs::remove_file(&tmp);
-                return Err(Failure::Again("Incomplete response".into(), None));
-            }
-            Err(e) => {
-                let _ = std::fs::remove_file(&tmp);
-                return Err(Failure::Again(e.to_string(), None));
-            }
-        };
-        std::fs::rename(&tmp, dest).map_err(|e| {
-            let _ = std::fs::remove_file(&tmp);
-            Failure::Again(e.to_string(), None)
-        })?;
-        Ok(size)
+        dest.parent().ok_or_else(|| Failure::Dead("no folder".into()))?;
+        let mut incomplete = false;
+        let written = fullapp_store::atomic_write_with(dest, |file| {
+            let n = std::io::copy(&mut response, file)?;
+            incomplete = n == 0 || length.is_some_and(|l| l != n);
+            if incomplete { Err(std::io::Error::other("Incomplete response")) } else { Ok(n) }
+        });
+        match written {
+            Ok(size) => Ok(size),
+            Err(_) if incomplete => Err(Failure::Again("Incomplete response".into(), None)),
+            Err(e) => Err(Failure::Again(e.to_string(), None)),
+        }
     }
 
     /// `get_once`, tried three times unless the address is dead or the update stops.
@@ -479,9 +469,7 @@ fn read_json(path: &Path) -> Option<J> {
 }
 
 fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
-    let tmp = path.with_file_name(format!("{}.{}.tmp", path.file_name().unwrap_or_default().to_string_lossy(), std::process::id()));
-    std::fs::write(&tmp, text).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
+    fullapp_store::atomic_write(path, text.as_bytes()).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 fn write_state(root: &Path, state: &BTreeMap<String, J>) -> Result<(), String> {
@@ -719,7 +707,7 @@ pub fn update(root: &Path, how: &Options, progress: &Progress) -> Result<Report,
     let mut on_disk = BTreeSet::new();
     for entry in std::fs::read_dir(&templates).map_err(|e| e.to_string())?.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        if name.ends_with(".part") || name.ends_with(".tmp") {
+        if name.ends_with(".part") || name.ends_with(".tmp") || name.starts_with(".tmp") {
             let _ = std::fs::remove_file(entry.path());
         } else if let Some(id) = name.strip_suffix(".pbtxt") {
             on_disk.insert(id.to_string());

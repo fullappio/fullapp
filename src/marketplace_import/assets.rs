@@ -381,9 +381,7 @@ fn download(url: &str) -> Result<(Vec<u8>, String), (String, bool)> {
 }
 
 fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    let tmp = path.with_extension(format!("tmp-{}-{:?}", std::process::id(), std::thread::current().id()).replace(['(', ')'], ""));
-    std::fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, path).map_err(|e| e.to_string())
+    fullapp_store::atomic_write(path, bytes).map_err(|e| e.to_string())
 }
 
 fn read_index(cache: &Path) -> BTreeMap<String, String> {

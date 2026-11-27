@@ -1,0 +1,8 @@
+[package]
+name = "fullapp-store"
+version = "0.1.0"
+edition = "2021"
+description = "Safe writes and the undo history shared by FullApp's studios"
+
+[dependencies]
+tempfile = "3"

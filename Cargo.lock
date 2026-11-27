@@ -1375,6 +1375,7 @@ dependencies = [
  "fullapp-design",
  "fullapp-kit",
  "fullapp-screens",
+ "fullapp-store",
  "hayro",
  "image",
  "indexmap",
@@ -1405,6 +1406,7 @@ version = "0.1.0"
 dependencies = [
  "egui",
  "fullapp-kit",
+ "fullapp-store",
  "image",
  "rfd",
  "serde",
@@ -1417,6 +1419,7 @@ name = "fullapp-kit"
 version = "0.1.0"
 dependencies = [
  "egui",
+ "fullapp-store",
  "image",
  "reqwest",
  "serde",
@@ -1435,6 +1438,7 @@ dependencies = [
  "eframe",
  "egui",
  "fullapp-kit",
+ "fullapp-store",
  "glam",
  "gltf",
  "image",
@@ -1446,6 +1450,13 @@ dependencies = [
  "tempfile",
  "uuid",
  "zip",
+]
+
+[[package]]
+name = "fullapp-store"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
 ]
 
 [[package]]

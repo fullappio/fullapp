@@ -134,11 +134,11 @@ impl App {
             x += w + 2.0;
             c
         };
-        let can_undo = !self.undo.is_empty() || self.pending.is_some();
+        let can_undo = self.history.can_undo();
         if pill_glyph(ui, cell(28.0), "undo", "undo-2", "Undo", can_undo).clicked() {
             self.want.push(Action::Undo);
         }
-        if pill_glyph(ui, cell(28.0), "redo", "redo-2", "Redo", !self.redo.is_empty()).clicked() {
+        if pill_glyph(ui, cell(28.0), "redo", "redo-2", "Redo", self.history.can_redo()).clicked() {
             self.want.push(Action::Redo);
         }
         let d1 = cell(5.0);
