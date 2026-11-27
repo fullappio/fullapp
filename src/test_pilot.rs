@@ -2,6 +2,8 @@
 use crate::{app::*, model::Project, schema::{KeyValue, PilotTest, TestGroup}};
 use egui::{RichText, Ui};
 use std::collections::BTreeMap;
+use crate::editor::Editor;
+use crate::schema::SchemaUi;
 
 /// Original 0x1e7d174 trims before testing the pattern from 0x1e760ec.
 pub(crate) fn group_name_error(name: &str) -> Option<&'static str> {
@@ -66,14 +68,14 @@ fn parameter_rows(ui: &mut Ui, params: &mut Vec<KeyValue>, id: &str) {
     for error in errors(params) { ui.label(RichText::new(error).color(YELLOW)); }
 }
 
-pub fn show(app: &mut FlowApp, ui: &mut Ui, editor: bool) {
-    if !editor { navigation(app, ui); return; }
-    match app.schema.pilot_page {
+pub fn show(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, detail: bool) {
+    if !detail { navigation(schema, editor, ui); return; }
+    match schema.pilot_page {
         1 => {
             ui.label(RichText::new("Test parameters").size(22.0).strong());
             ui.label(RichText::new("Store values Test Pilot can substitute into test instructions. Use dedicated test credentials for login flows.").color(MUTED));
             ui.add_space(20.0);
-            if app.project.test_parameters.is_empty() {
+            if editor.project.test_parameters.is_empty() {
                 ui.add_space((ui.available_height() * 0.32).max(20.0));
                 ui.vertical_centered(|ui| {
                     ui.label(RichText::new("\u{f4aa}").family(egui::FontFamily::Name("material".into())).size(32.0).color(MUTED));
@@ -81,10 +83,10 @@ pub fn show(app: &mut FlowApp, ui: &mut Ui, editor: bool) {
                     ui.label(RichText::new("No test parameters yet").strong().size(15.0));
                     ui.label(RichText::new("Add a parameter to reuse its value in test instructions.").color(MUTED));
                     ui.add_space(8.0);
-                    if ui.add(egui::Button::new("+ Add parameter").fill(ACCENT)).clicked() { app.project.scope().test_parameters.push(KeyValue::default()); }
+                    if ui.add(egui::Button::new("+ Add parameter").fill(ACCENT)).clicked() { editor.project.scope().test_parameters.push(KeyValue::default()); }
                 });
             } else {
-                parameter_rows(ui, &mut *app.project.part(|p| &mut p.test_parameters), "project_test_parameters");
+                parameter_rows(ui, &mut *editor.project.part(|p| &mut p.test_parameters), "project_test_parameters");
             }
             ui.add_space(12.0);
             ui.label(RichText::new("Use {{parameter_name}} in an instruction. Values set on a test take precedence.").size(12.0).color(MUTED));
@@ -96,55 +98,55 @@ pub fn show(app: &mut FlowApp, ui: &mut Ui, editor: bool) {
             ui.vertical_centered(|ui| {
                 ui.label(RichText::new("No test runs yet").size(18.0).strong());
                 ui.label(RichText::new("The remote Test Pilot runner is not connected in this local build.").color(MUTED));
-                if ui.button("View test groups").clicked() { app.schema.pilot_page = 0; }
+                if ui.button("View test groups").clicked() { schema.pilot_page = 0; }
             });
         }
         3 => {
             ui.label(RichText::new("Automated tests").size(22.0).strong());
             ui.label(RichText::new("Manage tests in Test Pilot and export their Flutter integration test templates.").color(MUTED));
             ui.add_space(20.0);
-            if ui.button("Open Test Pilot groups").clicked() { app.schema.pilot_page = 0; }
+            if ui.button("Open Test Pilot groups").clicked() { schema.pilot_page = 0; }
             ui.label(RichText::new("Exported templates are skipped until their test steps are implemented.").color(MUTED));
         }
-        _ => group_editor(app, ui),
+        _ => group_editor(schema, editor, ui),
     }
 }
 
-fn new_group(app: &mut FlowApp) {
-    let name = (1..).map(|n| format!("Test Group {n}")).find(|name| !app.project.test_groups.iter().any(|g| &g.name == name)).unwrap();
-    app.project.scope().test_groups.push(TestGroup { name, ..Default::default() });
-    app.schema.pilot_group = app.project.test_groups.len() - 1;
-    app.schema.test_sel = None;
-    app.schema.pilot_page = 0;
+fn new_group(schema: &mut SchemaUi, editor: &mut Editor) {
+    let name = (1..).map(|n| format!("Test Group {n}")).find(|name| !editor.project.test_groups.iter().any(|g| &g.name == name)).unwrap();
+    editor.project.scope().test_groups.push(TestGroup { name, ..Default::default() });
+    schema.pilot_group = editor.project.test_groups.len() - 1;
+    schema.test_sel = None;
+    schema.pilot_page = 0;
 }
 
-fn navigation(app: &mut FlowApp, ui: &mut Ui) {
-    if crate::workspace::nav_header(ui, "Test Pilot").on_hover_text("New test group").clicked() { new_group(app); }
+fn navigation(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
+    if crate::workspace::nav_header(ui, "Test Pilot").on_hover_text("New test group").clicked() { new_group(schema, editor); }
     ui.add_space(18.0);
     ui.label(RichText::new("GROUPS").size(11.0).color(MUTED));
-    for (g, group) in app.project.test_groups.iter().enumerate() {
-        let selected = app.schema.pilot_page == 0 && app.schema.pilot_group == g;
+    for (g, group) in editor.project.test_groups.iter().enumerate() {
+        let selected = schema.pilot_page == 0 && schema.pilot_group == g;
         if ui.selectable_label(selected, format!("▸  {}    {}", group.name, group.tests.len())).clicked() {
-            app.schema.pilot_group = g;
-            app.schema.pilot_page = 0;
-            app.schema.test_sel = None;
+            schema.pilot_group = g;
+            schema.pilot_page = 0;
+            schema.test_sel = None;
         }
     }
-    if app.project.test_groups.is_empty() { ui.label(RichText::new("No groups yet. Use + to create one.").color(MUTED)); }
+    if editor.project.test_groups.is_empty() { ui.label(RichText::new("No groups yet. Use + to create one.").color(MUTED)); }
     ui.add_space(24.0);
     ui.label(RichText::new("PROJECT").size(11.0).color(MUTED));
     for (page, label) in [(1, "Test parameters"), (2, "All test runs")] {
-        if ui.selectable_label(app.schema.pilot_page == page, label).clicked() { app.schema.pilot_page = page; }
+        if ui.selectable_label(schema.pilot_page == page, label).clicked() { schema.pilot_page = page; }
     }
     ui.add_space(24.0);
     ui.label(RichText::new("LEGACY").size(11.0).color(MUTED));
-    if ui.selectable_label(app.schema.pilot_page == 3, "Automated tests").clicked() { app.schema.pilot_page = 3; }
+    if ui.selectable_label(schema.pilot_page == 3, "Automated tests").clicked() { schema.pilot_page = 3; }
 }
 
-fn group_editor(app: &mut FlowApp, ui: &mut Ui) {
-    let pages: Vec<_> = app.project.pages.iter().map(|page| (page.id, page.name.clone())).collect();
-    let group_index = app.schema.pilot_group;
-    if app.project.test_groups.get(group_index).is_none() {
+fn group_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
+    let pages: Vec<_> = editor.project.pages.iter().map(|page| (page.id, page.name.clone())).collect();
+    let group_index = schema.pilot_group;
+    if editor.project.test_groups.get(group_index).is_none() {
         // panels/12-tests/00-page.
         let mut create = false;
         ui.add_space((ui.available_height() / 2.0 - 220.0).max(20.0));
@@ -154,10 +156,10 @@ fn group_editor(app: &mut FlowApp, ui: &mut Ui) {
             ui.add_space(8.0);
             create = ui.add(egui::Button::new(RichText::new("+ New test group").color(egui::Color32::WHITE)).fill(ACCENT)).clicked();
         });
-        if create { new_group(app); }
+        if create { new_group(schema, editor); }
         return;
     }
-    let Some(group) = app.project.scope().test_groups.get_mut(group_index) else { return };
+    let Some(group) = editor.project.scope().test_groups.get_mut(group_index) else { return };
     let mut delete_group = false;
     ui.horizontal(|ui| {
         ui.label(RichText::new(format!("▱   {}", group.name)).family(egui::FontFamily::Name("storyboard-bold".into())).size(20.0));
@@ -182,7 +184,7 @@ fn group_editor(app: &mut FlowApp, ui: &mut Ui) {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui.button("+ Add test").clicked() {
                 group.tests.push(PilotTest { name: "Untitled test".into(), ..Default::default() });
-                app.schema.test_sel = Some((group_index, group.tests.len() - 1));
+                schema.test_sel = Some((group_index, group.tests.len() - 1));
             }
         });
     });
@@ -191,13 +193,13 @@ fn group_editor(app: &mut FlowApp, ui: &mut Ui) {
         ui.push_id((group_index, t), |ui| {
             egui::Frame::new().stroke(egui::Stroke::new(1.0, BORDER)).corner_radius(10).inner_margin(12).show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                let expanded = app.schema.test_sel == Some((group_index, t));
+                let expanded = schema.test_sel == Some((group_index, t));
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("\u{eff6}").family(egui::FontFamily::Name("material".into())).size(14.0).color(MUTED));
-                    if ui.add(egui::Button::new(RichText::new(&test.name).strong()).frame(false)).clicked() { app.schema.test_sel = if expanded { None } else { Some((group_index, t)) }; }
+                    if ui.add(egui::Button::new(RichText::new(&test.name).strong()).frame(false)).clicked() { schema.test_sel = if expanded { None } else { Some((group_index, t)) }; }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.menu_button("⋮", |ui| { if ui.button("Delete test").clicked() { delete_test = Some(t); ui.close(); } });
-                        if ui.small_button(if expanded { "⌃" } else { "✎" }).clicked() { app.schema.test_sel = if expanded { None } else { Some((group_index, t)) }; }
+                        if ui.small_button(if expanded { "⌃" } else { "✎" }).clicked() { schema.test_sel = if expanded { None } else { Some((group_index, t)) }; }
                         let mut enabled = !test.disabled;
                         if crate::right::toggle(ui, &mut enabled).on_hover_text("Include this test").changed() { test.disabled = !enabled; }
                     });
@@ -231,16 +233,16 @@ fn group_editor(app: &mut FlowApp, ui: &mut Ui) {
             ui.add_space(8.0);
         });
     }
-    if let Some(t) = delete_test { group.tests.remove(t); app.schema.test_sel = None; }
+    if let Some(t) = delete_test { group.tests.remove(t); schema.test_sel = None; }
     if delete_group {
-        app.project.scope().test_groups.remove(group_index);
-        app.schema.pilot_group = 0;
-        app.schema.test_sel = None;
+        editor.project.scope().test_groups.remove(group_index);
+        schema.pilot_group = 0;
+        schema.test_sel = None;
         return;
     }
-    if let Some((g, t)) = app.schema.test_sel {
-        if let Some(test) = app.project.test_groups.get(g).and_then(|g| g.tests.get(t)) {
-            let resolved = instructions(&app.project, test);
+    if let Some((g, t)) = schema.test_sel {
+        if let Some(test) = editor.project.test_groups.get(g).and_then(|g| g.tests.get(t)) {
+            let resolved = instructions(&editor.project, test);
             egui::CollapsingHeader::new("Resolved instructions").show(ui, |ui| {
                 if resolved.contains("{{") { ui.colored_label(YELLOW, "Some instruction parameters have no value yet."); }
                 ui.label(resolved);
@@ -295,8 +297,7 @@ mod tests {
     fn parameter_and_history_navigation_and_parameter_creation_work() {
         for size in [[1100.0, 700.0], [1600.0, 1000.0]] {
             let ctx = egui::Context::default();
-            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-            app.screenshot = None;
+            let mut app = FlowApp::for_test_sample(&ctx);
             app.left = LeftTab::TestPilot;
             crate::audit::ui_test::click(&ctx, &mut app, size, "Test parameters");
             assert_eq!(app.schema.pilot_page, 1);

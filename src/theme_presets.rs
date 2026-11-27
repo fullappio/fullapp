@@ -7,6 +7,7 @@
 use crate::app::*;
 use crate::model::*;
 use egui::{vec2, Color32, RichText, Stroke, Ui};
+use crate::editor::Editor;
 
 pub struct Preset {
     pub name: &'static str,
@@ -161,26 +162,26 @@ pub fn import_coolors(theme: &mut Theme, entries: &[(String, [u8; 4])]) {
 }
 
 /// "Extract from image": pick a picture and preview its main colours as the brand colours.
-pub fn extract_from_image(app: &mut FlowApp, ctx: &egui::Context) {
+pub fn extract_from_image(editor: &mut Editor, ctx: &egui::Context) {
     let Some(path) = crate::file_dialog::FileDialog::new().add_filter("Images", &["png", "jpg", "jpeg", "webp", "gif", "bmp"]).pick_file() else { return };
     match image::open(&path) {
         Ok(img) => {
             let colors = extract_colors(&img.into_rgba8(), 4);
-            if colors.is_empty() { app.toast("No distinct colours found in this image."); return; }
-            let theme = apply_palette(&app.project.theme, &colors);
-            open_preview(ctx, &theme, app.project.initial_page, 0);
+            if colors.is_empty() { editor.toast("No distinct colours found in this image."); return; }
+            let theme = apply_palette(&editor.project.theme, &colors);
+            open_preview(ctx, &theme, editor.project.initial_page, 0);
         }
-        Err(error) => app.toast(format!("Couldn't read the image: {error}")),
+        Err(error) => editor.toast(format!("Couldn't read the image: {error}")),
     }
 }
 
 /// The dialogs, drawn every frame from the Theme panel's owner.
-pub fn dialogs(app: &mut FlowApp, ctx: &egui::Context) {
-    coolors_dialog(app, ctx);
-    preview_dialog(app, ctx);
+pub fn dialogs(editor: &mut Editor, ctx: &egui::Context) {
+    coolors_dialog(editor, ctx);
+    preview_dialog(editor, ctx);
 }
 
-fn coolors_dialog(app: &mut FlowApp, ctx: &egui::Context) {
+fn coolors_dialog(editor: &mut Editor, ctx: &egui::Context) {
     let id = egui::Id::new(COOLORS);
     let Some(mut text) = ctx.data_mut(|d| d.get_temp::<String>(id)) else { return };
     let mut close = false;
@@ -223,7 +224,7 @@ fn coolors_dialog(app: &mut FlowApp, ctx: &egui::Context) {
         ui.add_space(14.0);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui.add_enabled(!entries.is_empty(), egui::Button::new(RichText::new("Import").color(Color32::WHITE)).fill(ACCENT).min_size(vec2(80.0, 34.0))).clicked() {
-                import_coolors(&mut *app.project.part(|p| &mut p.theme), &entries);
+                import_coolors(&mut *editor.project.part(|p| &mut p.theme), &entries);
                 close = true;
             }
         });
@@ -245,7 +246,7 @@ fn color_card(ui: &mut Ui, width: f32, name: &str, color: &mut [u8; 4]) {
     });
 }
 
-fn preview_dialog(app: &mut FlowApp, ctx: &egui::Context) {
+fn preview_dialog(editor: &mut Editor, ctx: &egui::Context) {
     let id = egui::Id::new(PREVIEW);
     let Some(mut draft) = ctx.data_mut(|d| d.get_temp::<Draft>(id)) else { return };
     let mut close = false;
@@ -272,12 +273,12 @@ fn preview_dialog(app: &mut FlowApp, ctx: &egui::Context) {
             ui.vertical(|ui| {
                 ui.set_width(330.0);
                 ui.label(RichText::new("Select page").size(12.0).color(MUTED));
-                let name = app.project.page(draft.page).map(|p| p.name.clone()).unwrap_or_default();
+                let name = editor.project.page(draft.page).map(|p| p.name.clone()).unwrap_or_default();
                 egui::ComboBox::from_id_salt("theme-preview-page").width(150.0).selected_text(name).show_ui(ui, |ui| {
-                    for page in &app.project.pages { ui.selectable_value(&mut draft.page, page.id, &page.name); }
+                    for page in &editor.project.pages { ui.selectable_value(&mut draft.page, page.id, &page.name); }
                 });
                 ui.add_space(8.0);
-                let mut project = app.project.clone();
+                let mut project = editor.project.clone();
                 project.theme = draft.theme.clone();
                 if let Some(page) = project.page(draft.page) {
                     let size = vec2(402.0, 874.0);
@@ -300,7 +301,7 @@ fn preview_dialog(app: &mut FlowApp, ctx: &egui::Context) {
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if crate::settings_ui::icon_button(ui, LUCIDE_ROTATE_CW, "Reset").clicked() {
-                            draft.theme = app.project.theme.clone();
+                            draft.theme = editor.project.theme.clone();
                             draft.preset = None;
                         }
                         for (glyph, dark) in [('\u{e11e}', true), ('\u{e178}', false)] {
@@ -313,7 +314,7 @@ fn preview_dialog(app: &mut FlowApp, ctx: &egui::Context) {
                 });
                 ui.add_space(8.0);
                 egui::ScrollArea::vertical().id_salt("theme-preview-right").max_height(body_height - 40.0).show(ui, |ui| {
-                    if draft.tab == 0 { edit_tab(ui, &mut draft, &app.project); } else { explore_tab(ui, &mut draft, &app.project.theme); }
+                    if draft.tab == 0 { edit_tab(ui, &mut draft, &editor.project); } else { explore_tab(ui, &mut draft, &editor.project.theme); }
                 });
             });
         });
@@ -322,7 +323,7 @@ fn preview_dialog(app: &mut FlowApp, ctx: &egui::Context) {
             if crate::settings_ui::outlined(ui, None, "Cancel", 30.0).clicked() { close = true; }
         });
     });
-    if save { app.project.scope().theme = draft.theme.clone(); }
+    if save { editor.project.scope().theme = draft.theme.clone(); }
     ctx.data_mut(|d| if close { d.remove::<Draft>(id); } else { d.insert_temp(id, draft); });
 }
 

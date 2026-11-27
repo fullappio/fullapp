@@ -449,9 +449,7 @@ mod tests {
     #[test]
     fn the_switch_works_and_go_to_setup_opens_setup() {
         let ctx = egui::Context::default();
-        let mut a = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        a.screenshot = None;
-        a.open_project(project(&[]), None);
+        let mut a = crate::app::FlowApp::for_test(&ctx, project(&[]));
         a.view = crate::app::View::Editor;
         a.left = crate::app::LeftTab::Settings;
         a.schema.settings_sel = crate::settings_parity::section_index("DYNAMIC LINKS > Links").unwrap();

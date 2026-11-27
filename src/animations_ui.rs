@@ -4,10 +4,13 @@
 //! "Set from variable" button, folding to a summary), the card's ⋮ menu (copy, copy all, delete,
 //! delete all), Paste Animation / Paste All Animations, and "+ Add Animation" with its effect menu.
 
-use crate::app::{FlowApp, ACCENT, MUTED, TEXT};
+use crate::app::{ACCENT, MUTED, TEXT};
 use crate::bindings::{Choice, Input};
 use crate::model::{AnimTrigger, Animation, Effect, VarType};
 use egui::{vec2, Align2, Color32, FontId, Rect, RichText, Sense, Ui};
+use crate::canvas::CanvasView;
+use crate::editor::Editor;
+use crate::preview::PreviewState;
 
 const LUCIDE: &str = "lucide-light";
 const FIELD_BORDER: Color32 = crate::settings_ui::FIELD_BORDER;
@@ -361,10 +364,10 @@ fn preview_square(ui: &Ui, center: egui::Pos2, effect: Effect, playing: bool) {
 }
 
 /// The widget's Animations tab.
-pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
-    let choices = crate::inspector::scoped_choices(app);
-    let node_id = app.selected.unwrap_or(0);
-    let Some(mut node_part) = app.selected_node_mut() else { return };
+pub fn panel(canvas: &mut CanvasView, preview: &mut PreviewState, editor: &mut Editor, ui: &mut Ui) {
+    let choices = crate::inspector::scoped_choices(editor);
+    let node_id = editor.selected.unwrap_or(0);
+    let Some(mut node_part) = editor.selected_node_mut() else { return };
     let node = &mut *node_part;
     let tab_id = egui::Id::new(("animation_trigger", node_id));
     let tab = ui.ctx().data(|d| d.get_temp::<usize>(tab_id)).unwrap_or(0).min(1);
@@ -379,7 +382,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
     let menu_id = egui::Id::new(("animation_menu", node_id, tab));
     let mut menu_open = ui.data(|d| d.get_temp::<bool>(menu_id)).unwrap_or(false);
     let mut request = None;
-    let mut preview = false;
+    let mut run_preview = false;
     let indices: Vec<usize> = node.animations.iter().enumerate().filter(|(_, a)| a.trigger == trigger).map(|(i, _)| i).collect();
     ui.add_space(12.0);
     if indices.is_empty() {
@@ -399,8 +402,8 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
         let half = (row.width() - 9.0) / 2.0;
         let left = Rect::from_min_size(row.min, vec2(half, 32.0));
         let right = Rect::from_min_size(egui::pos2(row.right() - half, row.top()), vec2(half, 32.0));
-        if outline_button(ui, left, '\u{e13c}', "Preview", "preview").clicked() { preview = true; }
-        if outline_button(ui, right, '\u{e2e2}', "Preview All", "preview-all").clicked() { preview = true; }
+        if outline_button(ui, left, '\u{e13c}', "Preview", "preview").clicked() { run_preview = true; }
+        if outline_button(ui, right, '\u{e2e2}', "Preview All", "preview-all").clicked() { run_preview = true; }
         ui.add_space(9.0);
         let options = &mut node.inspector.animation_options[tab];
         if trigger == AnimTrigger::OnActionTrigger {
@@ -484,10 +487,10 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
     }
     ui.data_mut(|d| { d.insert_temp(clip_id, clipboard); d.insert_temp(menu_id, menu_open); });
     drop(node_part);
-    if let Some(text) = toast { app.toast(text); }
-    if preview {
-        app.start_preview();
-        if tab == 1 { if let Some(p) = app.preview.as_mut() { p.rt.animation_starts.insert(node_id, app.time); } }
+    if let Some(text) = toast { editor.toast(text); }
+    if run_preview {
+        preview.start(editor, canvas.dark);
+        if tab == 1 { if let Some(p) = preview.running.as_mut() { p.rt.animation_starts.insert(node_id, editor.time); } }
     }
 }
 

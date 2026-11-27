@@ -37,6 +37,8 @@ const EDGE_CORNER_RADIUS: f32 = 12.0;
 const EDGE_MIN_CORNER_RADIUS: f32 = 1.0;
 // _paintArrowHead 0x1115394: PP 0x16d7e8 = IEEE-754 0x4015999999999999.
 use crate::verified::STORYBOARD_ARROW_HALF_WIDTH as EDGE_ARROW_HALF_WIDTH;
+use crate::canvas::CanvasView;
+use crate::editor::Editor;
 // _StoryboardMiniMap layout 0x27be4e8, PP 0x121dd0.
 const MINIMAP_SIZE: Vec2 = vec2(190.0, 132.0);
 /// Id of the Navigation Bar hub chip (StoryboardSceneHubChipGroup).
@@ -82,6 +84,7 @@ pub struct StoryUi {
     pub pan: Vec2,
     pub zoom: f32,
     pub fitted: bool,
+    pages_at_fit: u32,
     viewport_size: Vec2,
     pub show_nav: bool,
     pub show_components: bool,
@@ -102,7 +105,7 @@ pub struct StoryUi {
 
 impl Default for StoryUi {
     fn default() -> Self {
-        StoryUi { pan: Vec2::ZERO, zoom: 1.0, fitted: false, viewport_size: Vec2::ZERO, show_nav: true, show_components: false, show_legend: true, show_minimap: true, show_unconnected: false, focus_flow: false, search: String::new(), search_open: false, selected: HashSet::new(), edge: None, marquee: None, menu_card: None, drag: None }
+        StoryUi { pan: Vec2::ZERO, zoom: 1.0, fitted: false, pages_at_fit: 0, viewport_size: Vec2::ZERO, show_nav: true, show_components: false, show_legend: true, show_minimap: true, show_unconnected: false, focus_flow: false, search: String::new(), search_open: false, selected: HashSet::new(), edge: None, marquee: None, menu_card: None, drag: None }
     }
 }
 
@@ -350,18 +353,18 @@ pub fn auto_layout(p: &Project, card: Vec2) -> BTreeMap<u64, [f32; 2]> {
     pos
 }
 
-fn card_size(app: &FlowApp) -> (Vec2, crate::screen::Device) {
-    let dev = app.current_device();
+fn card_size(canvas: &CanvasView) -> (Vec2, crate::screen::Device) {
+    let dev = canvas.current_device();
     let k = CARD_W / 402.0;
     (vec2(dev.w * k, dev.h * k), dev)
 }
 
 /// Card positions: saved ones (FFStoryboard.Position) and, for cards never moved, the automatic layout.
-fn positions(app: &FlowApp, card: Vec2) -> BTreeMap<u64, [f32; 2]> {
-    let auto = auto_layout(&app.project, card);
+fn positions(editor: &Editor, card: Vec2) -> BTreeMap<u64, [f32; 2]> {
+    let auto = auto_layout(&editor.project, card);
     let mut out = BTreeMap::new();
     for (id, p) in auto {
-        let saved = app.project.storyboard.get(&id).copied()
+        let saved = editor.project.storyboard.get(&id).copied()
             .filter(|saved| saved.iter().all(|value| value.is_finite()));
         out.insert(id, saved.unwrap_or(p));
     }
@@ -464,10 +467,10 @@ fn toolbar_icon(ui: &mut Ui, glyph: char, label: &str, enabled: bool) -> egui::R
 }
 
 /// The board, drawn where the canvas usually is.
-pub fn board(app: &mut FlowApp, ui: &mut Ui) {
+pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, ui: &mut Ui) {
     ui.style_mut().override_font_id = Some(FontId::new(13.0, egui::FontFamily::Name("storyboard".into())));
     let full = ui.available_rect_before_wrap();
-    let (card, dev) = card_size(app);
+    let (card, dev) = card_size(canvas);
     let painter = ui.painter_at(full);
     painter.rect_filled(full, CornerRadius::ZERO, BG);
 
@@ -480,7 +483,7 @@ pub fn board(app: &mut FlowApp, ui: &mut Ui) {
         ui.spacing_mut().item_spacing.x = 8.0;
         ui.allocate_ui_with_layout(vec2(bar.width(), 32.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
             ui.label(egui::RichText::new("Storyboard").family(egui::FontFamily::Name("storyboard-bold".into())).size(20.0));
-            if app.story.show_legend && !app.story.search_open && app.story.search.is_empty() && full.width() >= 1000.0 {
+            if story.show_legend && !story.search_open && story.search.is_empty() && full.width() >= 1000.0 {
                 ui.add_space(16.0);
                 for (label, dashed) in [("Navigate", false), ("Bottom Sheet / Custom Dialog", true)] {
                     if dashed { ui.add_space(8.0); }
@@ -502,12 +505,12 @@ pub fn board(app: &mut FlowApp, ui: &mut Ui) {
                 // panels/04-storyboard/hover-*: three pills, right to left.
                 pill().show(ui, |ui| {
                     if toolbar_icon(ui, '\u{e514}', "Rebuild the storyboard from the current project", true).clicked() {
-                        app.story.fitted = false;
+                        story.fitted = false;
                         fit_now = true;
                     }
-                    if toolbar_icon(ui, '\u{e68c}', "Undo the last page move", app.project.can_undo()).clicked() {
-                        app.do_undo();
-                        app.story.fitted = false;
+                    if toolbar_icon(ui, '\u{e68c}', "Undo the last page move", editor.project.can_undo()).clicked() {
+                        editor.do_undo();
+                        story.fitted = false;
                     }
                     if ui.add(egui::Button::new("Auto-arrange").frame(false))
                         .on_hover_text("Discard the manual arrangement and lay every page out\nagain as a left-to-right flow").clicked() {
@@ -520,33 +523,33 @@ pub fn board(app: &mut FlowApp, ui: &mut Ui) {
                         fit_now = true;
                     }
                     ui.separator();
-                    if ui.add(egui::Button::new("+").frame(false)).clicked() { requested_zoom = Some(app.story.zoom * ZOOM_IN); }
+                    if ui.add(egui::Button::new("+").frame(false)).clicked() { requested_zoom = Some(story.zoom * ZOOM_IN); }
                     ui.add_sized([45.0, 24.0], egui::Label::new(
-                        egui::RichText::new(format!("{:.0}%", app.story.zoom * 100.0)).size(13.0)));
-                    if ui.add(egui::Button::new("−").frame(false)).clicked() { requested_zoom = Some(app.story.zoom * ZOOM_OUT); }
+                        egui::RichText::new(format!("{:.0}%", story.zoom * 100.0)).size(13.0)));
+                    if ui.add(egui::Button::new("−").frame(false)).clicked() { requested_zoom = Some(story.zoom * ZOOM_OUT); }
                 });
                 pill().show(ui, |ui| {
                     let r = ui.add(egui::Button::new("View").frame(false));
                     egui::Popup::menu(&r).show(|ui| {
                         // Components, Unused components (n), Unused pages (n), Descriptions (n) (panels/04-storyboard/01-view-menu).
-                        let used: HashSet<u64> = app.project.pages.iter().flat_map(|p| { let mut v = vec![]; p.root.walk(&mut |n| if n.kind == Kind::ComponentRef { v.push(n.props.component()); }); v }).collect();
-                        let unused_components = app.project.components.iter().filter(|c| !used.contains(&c.id)).count();
-                        let linked = edges(&app.project, true, false);
-                        let unused_pages = app.project.pages.iter().filter(|p| p.id != app.project.initial_page && !linked.iter().any(|e| e.from == p.id || e.to == p.id)).count();
-                        let described = app.project.pages.iter().filter(|p| !p.description.trim().is_empty()).count();
-                        ui.add_enabled_ui(!used.is_empty(), |ui| { fit_now |= ui.checkbox(&mut app.story.show_components, "Components").changed(); });
-                        let unused: Vec<u64> = app.project.components.iter().filter(|c| !used.contains(&c.id)).map(|c| c.id).collect();
-                        let mut unused_on = !unused.is_empty() && app.story.show_components && unused.iter().all(|id| app.project.storyboard_components.contains(id));
+                        let used: HashSet<u64> = editor.project.pages.iter().flat_map(|p| { let mut v = vec![]; p.root.walk(&mut |n| if n.kind == Kind::ComponentRef { v.push(n.props.component()); }); v }).collect();
+                        let unused_components = editor.project.components.iter().filter(|c| !used.contains(&c.id)).count();
+                        let linked = edges(&editor.project, true, false);
+                        let unused_pages = editor.project.pages.iter().filter(|p| p.id != editor.project.initial_page && !linked.iter().any(|e| e.from == p.id || e.to == p.id)).count();
+                        let described = editor.project.pages.iter().filter(|p| !p.description.trim().is_empty()).count();
+                        ui.add_enabled_ui(!used.is_empty(), |ui| { fit_now |= ui.checkbox(&mut story.show_components, "Components").changed(); });
+                        let unused: Vec<u64> = editor.project.components.iter().filter(|c| !used.contains(&c.id)).map(|c| c.id).collect();
+                        let mut unused_on = !unused.is_empty() && story.show_components && unused.iter().all(|id| editor.project.storyboard_components.contains(id));
                         if ui.add_enabled(!unused.is_empty(), egui::Checkbox::new(&mut unused_on, format!("Unused components ({unused_components})"))).changed() {
                             if unused_on {
-                                app.story.show_components = true;
-                                for id in &unused { if !app.project.storyboard_components.contains(id) { app.project.scope().storyboard_components.push(*id); } }
+                                story.show_components = true;
+                                for id in &unused { if !editor.project.storyboard_components.contains(id) { editor.project.scope().storyboard_components.push(*id); } }
                             } else {
-                                app.project.scope().storyboard_components.retain(|id| !unused.contains(id));
+                                editor.project.scope().storyboard_components.retain(|id| !unused.contains(id));
                             }
                             fit_now = true;
                         }
-                        if ui.checkbox(&mut app.story.show_unconnected, format!("Unused pages ({unused_pages})")).changed() { fit_now = true; }
+                        if ui.checkbox(&mut story.show_unconnected, format!("Unused pages ({unused_pages})")).changed() { fit_now = true; }
                         let descriptions = egui::Id::new(DESCRIPTIONS);
                         let mut on = ui.ctx().data(|d| d.get_temp::<bool>(descriptions).unwrap_or(false));
                         if ui.checkbox(&mut on, format!("Descriptions ({described})")).changed() { ui.ctx().data_mut(|d| d.insert_temp(descriptions, on)); }
@@ -556,15 +559,15 @@ pub fn board(app: &mut FlowApp, ui: &mut Ui) {
                     // "Search pages..." over the page list (panels/04-storyboard/03-search).
                     egui::Popup::menu(&search).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
                         ui.set_width(250.0);
-                        let r = ui.add(egui::TextEdit::singleline(&mut app.story.search).hint_text("Search pages...").desired_width(f32::INFINITY));
-                        if r.changed() { fit_now = true; app.story.edge = None; }
-                        let query = app.story.search.to_lowercase();
-                        let mut names: Vec<(u64, String)> = app.project.pages.iter().filter(|p| p.name.to_lowercase().contains(&query)).map(|p| (p.id, p.name.clone())).collect();
+                        let r = ui.add(egui::TextEdit::singleline(&mut story.search).hint_text("Search pages...").desired_width(f32::INFINITY));
+                        if r.changed() { fit_now = true; story.edge = None; }
+                        let query = story.search.to_lowercase();
+                        let mut names: Vec<(u64, String)> = editor.project.pages.iter().filter(|p| p.name.to_lowercase().contains(&query)).map(|p| (p.id, p.name.clone())).collect();
                         names.sort_by_key(|(_, n)| n.to_lowercase());
                         for (id, name) in names {
                             if ui.add(egui::Button::new(crate::widget_icons::PAGE.text(&name, 13.0, TEXT)).frame(false)).clicked() {
-                                app.story.selected = [id].into_iter().collect();
-                                app.story.fitted = false;
+                                story.selected = [id].into_iter().collect();
+                                story.fitted = false;
                                 ui.close();
                             }
                         }
@@ -574,42 +577,42 @@ pub fn board(app: &mut FlowApp, ui: &mut Ui) {
         });
     });
     if rearrange {
-        app.project.scope().storyboard.clear();
+        editor.project.scope().storyboard.clear();
         fit_now = true;
     }
     let area = Rect::from_min_max(pos2(full.left(), bar.bottom() + 6.0), full.max);
     let painter = painter.with_clip_rect(area);
-    fit_now |= app.story.viewport_size != area.size();
-    app.story.viewport_size = area.size();
-    let pos = positions(app, card);
+    fit_now |= story.viewport_size != area.size();
+    story.viewport_size = area.size();
+    let pos = positions(editor, card);
 
-    if app.project.pages.is_empty() {
+    if editor.project.pages.is_empty() {
         painter.text(area.center(), Align2::CENTER_CENTER, "No pages yet", FontId::proportional(18.0), MUTED);
         return;
     }
     // what is shown
-    let mut cards: Vec<(u64, bool)> = app.project.pages.iter().map(|p| (p.id, false)).collect();
-    if app.story.show_components {
-        cards.extend(app.project.components.iter().filter(|c| app.project.storyboard_components.contains(&c.id)).map(|c| (c.id, true)));
+    let mut cards: Vec<(u64, bool)> = editor.project.pages.iter().map(|p| (p.id, false)).collect();
+    if story.show_components {
+        cards.extend(editor.project.components.iter().filter(|c| editor.project.storyboard_components.contains(&c.id)).map(|c| (c.id, true)));
     }
-    let all_edges = edges(&app.project, true, app.story.show_components);
-    let entry = app.project.page(app.project.initial_page).or(app.project.pages.first()).map(|page| page.id);
-    let logged_in = app.project.settings.get("app.logged_in_page").and_then(|id| id.parse::<u64>().ok())
-        .filter(|_| app.project.settings.get("auth.enabled").is_some_and(|value| value == "true"));
+    let all_edges = edges(&editor.project, true, story.show_components);
+    let entry = editor.project.page(editor.project.initial_page).or(editor.project.pages.first()).map(|page| page.id);
+    let logged_in = editor.project.settings.get("app.logged_in_page").and_then(|id| id.parse::<u64>().ok())
+        .filter(|_| editor.project.settings.get("auth.enabled").is_some_and(|value| value == "true"));
     let total_cards = cards.len();
-    if !app.story.show_unconnected {
+    if !story.show_unconnected {
         cards.retain(|(id, _)| Some(*id) == entry || Some(*id) == logged_in
             || all_edges.iter().any(|edge| edge.from == *id || edge.to == *id)
-            || (!app.story.search.is_empty() && name_of(&app.project, *id).to_lowercase().contains(&app.story.search.to_lowercase())));
+            || (!story.search.is_empty() && name_of(&editor.project, *id).to_lowercase().contains(&story.search.to_lowercase())));
     }
     let hidden_count = total_cards - cards.len();
     let visible: HashSet<u64> = cards.iter().map(|(id, _)| *id).collect();
-    app.story.selected.retain(|id| visible.contains(id));
-    let focus = app.story.focus_neighborhood(&all_edges);
-    let es: Vec<Edge> = all_edges.into_iter().filter(|edge| app.story.shows_edge(edge, &focus)
+    story.selected.retain(|id| visible.contains(id));
+    let focus = story.focus_neighborhood(&all_edges);
+    let es: Vec<Edge> = all_edges.into_iter().filter(|edge| story.shows_edge(edge, &focus)
         && (edge.from == NAV_HUB || visible.contains(&edge.from)) && visible.contains(&edge.to)).collect();
-    if app.story.edge.as_ref().is_some_and(|edge| !es.contains(edge)) {
-        app.story.edge = None;
+    if story.edge.as_ref().is_some_and(|edge| !es.contains(edge)) {
+        story.edge = None;
     }
     let world_rect = |id: u64| -> Rect {
         let p = pos.get(&id).copied().unwrap_or([0.0, 0.0]);
@@ -619,21 +622,21 @@ pub fn board(app: &mut FlowApp, ui: &mut Ui) {
     if es.iter().any(|edge| edge.from == NAV_HUB) {
         bounds.min.x -= 260.0;
     }
-    let query = app.story.search.to_lowercase();
-    let matches = cards.iter().filter(|(id, _)| !query.is_empty() && name_of(&app.project, *id).to_lowercase().contains(&query))
+    let query = story.search.to_lowercase();
+    let matches = cards.iter().filter(|(id, _)| !query.is_empty() && name_of(&editor.project, *id).to_lowercase().contains(&query))
         .map(|(id, _)| world_rect(*id)).fold(Rect::NOTHING, |a, b| a.union(b));
     let fit_bounds = if matches.is_positive() { matches } else { bounds };
 
-    // fit on first show and on request
-    if !app.story.fitted || fit_now {
+    if !story.fitted || story.pages_at_fit != editor.pages_added || fit_now {
         if let Some((zoom, pan)) = fit_pose(fit_bounds, area, FIT_PADDING) {
-            app.story.zoom = zoom;
-            app.story.pan = pan;
-            app.story.fitted = true;
+            story.zoom = zoom;
+            story.pan = pan;
+            story.fitted = true;
+            story.pages_at_fit = editor.pages_added;
         }
     }
     if let Some(zoom) = requested_zoom {
-        zoom_at(&mut app.story, zoom, area.center());
+        zoom_at(story, zoom, area.center());
     }
 
     // pan and zoom
@@ -642,14 +645,14 @@ pub fn board(app: &mut FlowApp, ui: &mut Ui) {
     if hover.map(|h| area.contains(h)).unwrap_or(false) {
         if zoom_d != 1.0 {
             let h = hover.unwrap_or(area.center());
-            let zoom = app.story.zoom * zoom_d;
-            zoom_at(&mut app.story, zoom, h);
+            let zoom = story.zoom * zoom_d;
+            zoom_at(story, zoom, h);
         } else if scroll != Vec2::ZERO {
-            app.story.pan += scroll;
+            story.pan += scroll;
         }
     }
-    let z = app.story.zoom;
-    let pan = app.story.pan;
+    let z = story.zoom;
+    let pan = story.pan;
     let to_screen = |p: Pos2| pos2(p.x * z + pan.x, p.y * z + pan.y);
     let to_world = |p: Pos2| pos2((p.x - pan.x) / z, (p.y - pan.y) / z);
     let screen_rect = |id: u64| -> Rect {
@@ -674,11 +677,11 @@ pub fn board(app: &mut FlowApp, ui: &mut Ui) {
         }
     }
 
-    let q = app.story.search.to_lowercase();
-    let dimmed = |id: u64| (!focus.is_empty() && !focus.contains(&id)) || (!q.is_empty() && !name_of(&app.project, id).to_lowercase().contains(&q));
+    let q = story.search.to_lowercase();
+    let dimmed = |id: u64| (!focus.is_empty() && !focus.contains(&id)) || (!q.is_empty() && !name_of(&editor.project, id).to_lowercase().contains(&q));
 
     // cards
-    let rt = crate::canvas::editor_runtime(&app.project);
+    let rt = crate::canvas::editor_runtime(&editor.project);
     let mut anchors: HashMap<(u64, u64), Rect> = HashMap::new();
     let mut card_hits: Vec<(u64, Rect, Rect)> = vec![];
     for (id, is_comp) in &cards {
@@ -689,14 +692,14 @@ pub fn board(app: &mut FlowApp, ui: &mut Ui) {
         }
         let head = Rect::from_min_size(r.min, vec2(r.width(), HEADER * z));
         let body = Rect::from_min_max(pos2(r.left(), head.bottom()), r.max);
-        let sel = app.story.selected.contains(id);
+        let sel = story.selected.contains(id);
         let fade = dimmed(*id);
-        let entry = !is_comp && *id == app.project.initial_page;
-        let title = name_of(&app.project, *id);
+        let entry = !is_comp && *id == editor.project.initial_page;
+        let title = name_of(&editor.project, *id);
         let fs = (13.0 * z).clamp(7.0, 18.0);
         // View › Descriptions: each page's description under its card.
         if !is_comp && painter.ctx().data(|d| d.get_temp::<bool>(egui::Id::new(DESCRIPTIONS)).unwrap_or(false)) {
-            if let Some(page) = app.project.page(*id).filter(|p| !p.description.trim().is_empty()) {
+            if let Some(page) = editor.project.page(*id).filter(|p| !p.description.trim().is_empty()) {
                 let galley = painter.layout(page.description.clone(), FontId::proportional((11.0 * z).clamp(6.0, 14.0)), MUTED, r.width());
                 painter.galley(pos2(r.left(), r.bottom() + 6.0 * z), galley, MUTED);
             }
@@ -719,19 +722,19 @@ pub fn board(app: &mut FlowApp, ui: &mut Ui) {
         // Render the actual page at every zoom. The original uses snapshots for
         // distant cards; the shared screen renderer provides their content here.
         let rad = (14.0 * z).min(40.0) as u8;
-        let page = app.project.page(*id);
-        let root = page.map(|page| &page.root).or_else(|| app.project.component(*id).map(|component| &component.root));
+        let page = editor.project.page(*id);
+        let root = page.map(|page| &page.root).or_else(|| editor.project.component(*id).map(|component| &component.root));
         if let Some(root) = root {
             let args = crate::screen::ScreenArgs {
                 chrome: None,
-                project: &app.project,
+                project: &editor.project,
                 root,
                 page,
                 rt: &rt,
-                dark: app.canvas_dark,
+                dark: canvas.dark,
                 preview: false,
                 viewport: vec2(dev.w, dev.h),
-                time: app.time,
+                time: editor.time,
                 anim_t0: 0.0,
                 s: body.width() / dev.w,
                 scroll: 0.0,
@@ -783,9 +786,9 @@ pub fn board(app: &mut FlowApp, ui: &mut Ui) {
         let end = pos2(to_r.left(), to_r.top() + HEADER * z * 0.5);
         let r = route(start, end, z);
         let pts = polyline(&r);
-        let tier = app.story.edge_tier(e);
+        let tier = story.edge_tier(e);
         if edge_hidden_at_overview(tier, z, &pts) { continue; }
-        let on = app.story.edge.as_ref() == Some(e);
+        let on = story.edge.as_ref() == Some(e);
         let fade = tier == EdgeTier::Faded;
         let col = tier.color(e.kind.color());
         let w = tier.width();
@@ -821,77 +824,77 @@ pub fn board(app: &mut FlowApp, ui: &mut Ui) {
         let p = ui.input(|i| i.pointer.press_origin()).unwrap_or_default();
         let on_card = card_hits.iter().rev().find(|(_, r, _)| r.contains(p)).map(|c| c.0);
         if shift && on_card.is_none() {
-            app.story.marquee = Some((p, p));
+            story.marquee = Some((p, p));
         } else if let Some(id) = on_card {
-            app.story.drag = Some(id);
-            if !app.story.selected.contains(&id) {
+            story.drag = Some(id);
+            if !story.selected.contains(&id) {
                 if !ctrl {
-                    app.story.selected.clear();
+                    story.selected.clear();
                 }
-                app.story.selected.insert(id);
+                story.selected.insert(id);
             }
         } else {
-            app.story.drag = None;
+            story.drag = None;
         }
     }
     if resp.dragged() {
         let d = resp.drag_delta();
-        if let Some((a, _)) = app.story.marquee {
-            app.story.marquee = Some((a, resp.interact_pointer_pos().unwrap_or(a)));
-        } else if app.story.drag.is_some() {
+        if let Some((a, _)) = story.marquee {
+            story.marquee = Some((a, resp.interact_pointer_pos().unwrap_or(a)));
+        } else if story.drag.is_some() {
             // move every selected card (the original's marquee selection moves together)
-            for id in app.story.selected.clone() {
+            for id in story.selected.clone() {
                 let cur = pos.get(&id).copied().unwrap_or([0.0, 0.0]);
-                app.project.scope().storyboard.insert(id, [cur[0] + d.x / z, cur[1] + d.y / z]);
+                editor.project.scope().storyboard.insert(id, [cur[0] + d.x / z, cur[1] + d.y / z]);
             }
         } else {
-            app.story.pan += d;
+            story.pan += d;
         }
     }
-    if let Some((a, b)) = app.story.marquee {
+    if let Some((a, b)) = story.marquee {
         let m = Rect::from_two_pos(a, b);
         painter.rect(m, CornerRadius::same(2), ACCENT.gamma_multiply(0.15), Stroke::new(1.0, ACCENT_HI), StrokeKind::Inside);
         if resp.drag_stopped() {
-            app.story.selected = card_hits.iter().filter(|(_, r, _)| m.intersects(*r)).map(|c| c.0).collect();
-            app.story.marquee = None;
+            story.selected = card_hits.iter().filter(|(_, r, _)| m.intersects(*r)).map(|c| c.0).collect();
+            story.marquee = None;
         }
     }
     if resp.drag_stopped() {
-        app.story.drag = None;
+        story.drag = None;
     }
     if resp.clicked() {
         let p = resp.interact_pointer_pos().unwrap_or_default();
         if let Some((k, _)) = hit_edge {
-            app.story.edge = Some(es[k].clone());
+            story.edge = Some(es[k].clone());
         } else if let Some((id, _, _)) = card_hits.iter().rev().find(|(_, r, _)| r.contains(p)) {
-            app.story.edge = None;
+            story.edge = None;
             if ctrl {
-                if !app.story.selected.remove(id) {
-                    app.story.selected.insert(*id);
+                if !story.selected.remove(id) {
+                    story.selected.insert(*id);
                 }
             } else {
-                app.story.selected = [*id].into_iter().collect();
+                story.selected = [*id].into_iter().collect();
             }
         } else {
-            app.story.selected.clear();
-            app.story.edge = None;
+            story.selected.clear();
+            story.edge = None;
         }
     }
     if resp.double_clicked() {
         let p = resp.interact_pointer_pos().unwrap_or_default();
         if let Some((id, _, _)) = card_hits.iter().rev().find(|(_, r, _)| r.contains(p)) {
-            open_card(app, *id, None);
+            open_card(editor, *id, None);
             return;
         }
     }
     if resp.secondary_clicked() {
         let p = resp.interact_pointer_pos().unwrap_or_default();
-        app.story.menu_card = card_hits.iter().rev().find(|(_, r, _)| r.contains(p)).map(|c| c.0);
+        story.menu_card = card_hits.iter().rev().find(|(_, r, _)| r.contains(p)).map(|c| c.0);
     }
     let mut menu_action: Option<(&str, u64)> = None;
-    if let Some(id) = app.story.menu_card {
-        let is_page = app.project.page(id).is_some();
-        let entry = id == app.project.initial_page;
+    if let Some(id) = story.menu_card {
+        let is_page = editor.project.page(id).is_some();
+        let entry = id == editor.project.initial_page;
         // "Open in UI Builder" and "Focus flow" (panels/04-storyboard/02-rclick-page).
         let _ = (is_page, entry);
         resp.context_menu(|ui| {
@@ -900,25 +903,25 @@ pub fn board(app: &mut FlowApp, ui: &mut Ui) {
                 ui.close();
             }
             if ui.button("⛶  Focus flow").clicked() {
-                app.story.focus_flow = true;
-                app.story.selected = [id].into_iter().collect();
+                story.focus_flow = true;
+                story.selected = [id].into_iter().collect();
                 ui.close();
             }
         });
     }
     match menu_action {
         Some(("open", id)) => {
-            open_card(app, id, None);
+            open_card(editor, id, None);
             return;
         }
-        Some(("entry", id)) => app.project.scope().initial_page = id,
+        Some(("entry", id)) => editor.project.scope().initial_page = id,
         Some(("reset", id)) => {
-            app.project.scope().storyboard.remove(&id);
+            editor.project.scope().storyboard.remove(&id);
         }
         Some(("remove", id)) => {
-            app.project.scope().storyboard_components.retain(|c| *c != id);
-            app.project.scope().storyboard.remove(&id);
-            app.story.selected.remove(&id);
+            editor.project.scope().storyboard_components.retain(|c| *c != id);
+            editor.project.scope().storyboard.remove(&id);
+            story.selected.remove(&id);
         }
         _ => {}
     }
@@ -927,13 +930,13 @@ pub fn board(app: &mut FlowApp, ui: &mut Ui) {
     }
 
     // selected arrow: where it comes from, and a jump to the widget (storyboard-edge-jump-to-widget)
-    if let Some(e) = app.story.edge.clone() {
+    if let Some(e) = story.edge.clone() {
         let r = Rect::from_min_size(pos2(area.center().x - 200.0, area.top() + 8.0), vec2(400.0, 64.0));
         let mut jump = false;
         ui.scope_builder(egui::UiBuilder::new().max_rect(r), |ui| {
             egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, e.kind.color())).corner_radius(10).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
                 ui.set_width(380.0);
-                ui.label(egui::RichText::new(format!("{}: {} → {}", e.kind.label(), name_of(&app.project, e.from), name_of(&app.project, e.to))).strong());
+                ui.label(egui::RichText::new(format!("{}: {} → {}", e.kind.label(), name_of(&editor.project, e.from), name_of(&editor.project, e.to))).strong());
                 ui.horizontal(|ui| {
                     if !e.anchor_name.is_empty() {
                         ui.label(egui::RichText::new(format!("from {}", e.anchor_name)).color(MUTED).size(12.0));
@@ -945,13 +948,13 @@ pub fn board(app: &mut FlowApp, ui: &mut Ui) {
                         jump = true;
                     }
                     if ui.small_button("✕").clicked() {
-                        app.story.edge = None;
+                        story.edge = None;
                     }
                 });
             });
         });
         if jump {
-            open_action(app, &e);
+            open_action(editor, &e);
             return;
         }
     }
@@ -963,8 +966,8 @@ pub fn board(app: &mut FlowApp, ui: &mut Ui) {
                 ui.horizontal(|ui| {
                     ui.label(format!("{hidden_count} hidden"));
                     if ui.button("Show all").clicked() {
-                        app.story.show_unconnected = true;
-                        app.story.fitted = false;
+                        story.show_unconnected = true;
+                        story.fitted = false;
                     }
                 });
             });
@@ -972,7 +975,7 @@ pub fn board(app: &mut FlowApp, ui: &mut Ui) {
     }
 
     // minimap (StoryboardMiniMap)
-    if app.story.show_minimap {
+    if story.show_minimap {
         let mm = Rect::from_min_size(pos2(area.right() - MINIMAP_SIZE.x - 20.0, area.bottom() - MINIMAP_SIZE.y - 16.0), MINIMAP_SIZE);
         painter.rect(mm, CornerRadius::same(14), Color32::from_rgb(0x1A, 0x1B, 0x2D), Stroke::new(1.0, BORDER), StrokeKind::Inside);
         let map_painter = painter.with_clip_rect(mm.shrink(2.0));
@@ -982,7 +985,7 @@ pub fn board(app: &mut FlowApp, ui: &mut Ui) {
         let map = |p: Pos2| pos2(p.x * k + off.x, p.y * k + off.y);
         for (id, _) in &cards {
             let w = world_rect(*id);
-            let col = if app.story.selected.contains(id) { ACCENT_HI } else { Color32::from_rgb(0x27, 0x29, 0x3E) };
+            let col = if story.selected.contains(id) { ACCENT_HI } else { Color32::from_rgb(0x27, 0x29, 0x3E) };
             map_painter.rect_filled(Rect::from_min_max(map(w.min), map(w.max)), CornerRadius::same(1), col);
         }
         let view = Rect::from_min_max(map(to_world(area.min)), map(to_world(area.max))).intersect(mm.shrink(3.0));
@@ -991,70 +994,70 @@ pub fn board(app: &mut FlowApp, ui: &mut Ui) {
         if mresp.clicked() || mresp.dragged() {
             if let Some(p) = mresp.interact_pointer_pos() {
                 let world = pos2((p.x - off.x) / k, (p.y - off.y) / k);
-                app.story.pan = area.center().to_vec2() - world.to_vec2() * z;
+                story.pan = area.center().to_vec2() - world.to_vec2() * z;
             }
         }
     }
 }
 
 /// Open a page (or component) in the editor, optionally selecting a widget.
-fn open_card(app: &mut FlowApp, id: u64, node: Option<u64>) {
-    if app.project.page(id).is_some() {
-        app.editing = Editing::Page(id);
-    } else if app.project.components.iter().any(|c| c.id == id) {
-        app.editing = Editing::Component(id);
+fn open_card(editor: &mut Editor, id: u64, node: Option<u64>) {
+    if editor.project.page(id).is_some() {
+        editor.editing = Editing::Page(id);
+    } else if editor.project.components.iter().any(|c| c.id == id) {
+        editor.editing = Editing::Component(id);
     } else {
         return;
     }
-    app.selected = node;
-    app.left = LeftTab::Pages;
+    editor.selected = node;
+    editor.left = LeftTab::Pages;
 }
 
-fn open_action(app: &mut FlowApp, edge: &Edge) {
+fn open_action(editor: &mut Editor, edge: &Edge) {
     use crate::actions::{FlowEditor, FlowTarget};
-    open_card(app, edge.from, edge.anchor);
+    open_card(editor, edge.from, edge.anchor);
     let target = edge.anchor.map(FlowTarget::Widget).unwrap_or(FlowTarget::PageLoad(edge.from));
-    let mut editor = FlowEditor::new(target, edge.trigger.unwrap_or(Trigger::OnTap));
-    editor.sel = edge.action.clone();
-    app.flow_editor = Some(editor);
-    app.right = RightTab::Actions;
+    let mut flow = FlowEditor::new(target, edge.trigger.unwrap_or(Trigger::OnTap));
+    flow.sel = edge.action.clone();
+    editor.flow_editor = Some(flow);
+    editor.right = RightTab::Actions;
 }
 
 /// Center the board on a card (storyboard-search-select).
-pub fn focus_on(app: &mut FlowApp, id: u64, area_center: Pos2) {
-    let (card, _) = card_size(app);
-    let pos = positions(app, card);
+pub fn focus_on(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, id: u64, area_center: Pos2) {
+    let (card, _) = card_size(canvas);
+    let pos = positions(editor, card);
     if let Some(p) = pos.get(&id) {
         let bounds = Rect::from_min_size(pos2(p[0], p[1]), vec2(card.x, card.y + HEADER));
-        let viewport = Rect::from_center_size(area_center, app.story.viewport_size);
+        let viewport = Rect::from_center_size(area_center, story.viewport_size);
         if let Some((zoom, pan)) = fit_pose(bounds, viewport, FOCUS_PADDING) {
-            app.story.zoom = zoom;
-            app.story.pan = pan;
+            story.zoom = zoom;
+            story.pan = pan;
         }
-        app.story.selected = [id].into_iter().collect();
+        story.selected = [id].into_iter().collect();
     }
 }
 
 /// Left panel while the storyboard is open: pages to jump to, and what links where.
-pub fn side_panel(app: &mut FlowApp, ui: &mut Ui) {
+pub fn side_panel(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, ui: &mut Ui) {
     ui.label(egui::RichText::new("Storyboard").strong().size(15.0).color(TEXT));
     ui.label(egui::RichText::new("Every page as a card. Arrows are the navigation: Navigate To actions, the navigation bar and, when shown, components opened as a dialog or bottom sheet.").color(MUTED).size(12.0));
     ui.add_space(6.0);
-    crate::left::search_box(ui, &mut app.story.search, "Search pages…");
+    crate::left::search_box(ui, &mut story.search, "Search pages…");
     ui.add_space(6.0);
-    let all_edges = edges(&app.project, true, app.story.show_components);
-    let focus = app.story.focus_neighborhood(&all_edges);
+    let all_edges = edges(&editor.project, true, story.show_components);
+    let focus = story.focus_neighborhood(&all_edges);
     let es: Vec<_> = all_edges.into_iter()
-        .filter(|edge| app.story.shows_edge(edge, &focus)).collect();
-    let q = app.story.search.to_lowercase();
-    let pages: Vec<(u64, String)> = app.project.pages.iter().map(|p| (p.id, p.name.clone())).collect();
+        .filter(|edge| story.shows_edge(edge, &focus)).collect();
+    let q = story.search.to_lowercase();
+    let pages: Vec<(u64, String)> = editor.project.pages.iter().map(|p| (p.id, p.name.clone())).collect();
     let mut jump = None;
     egui::ScrollArea::vertical().show(ui, |ui| {
         for (id, name) in pages.iter().filter(|(_, n)| q.is_empty() || n.to_lowercase().contains(&q)) {
             let outs = es.iter().filter(|e| e.from == *id).count();
             let ins = es.iter().filter(|e| e.to == *id).count();
-            let entry = *id == app.project.initial_page;
-            let on = app.story.selected.contains(id);
+            let entry = *id == editor.project.initial_page;
+            let on = story.selected.contains(id);
             let label = format!("{}{}", if entry { "⌂ " } else { "" }, name);
             ui.horizontal(|ui| {
                 if ui.selectable_label(on, egui::RichText::new(label).strong()).clicked() {
@@ -1065,13 +1068,13 @@ pub fn side_panel(app: &mut FlowApp, ui: &mut Ui) {
                 });
             });
             for e in es.iter().filter(|e| e.from == *id) {
-                ui.label(egui::RichText::new(format!("    → {}  ({})", name_of(&app.project, e.to), if e.anchor_name.is_empty() { e.kind.label().to_string() } else { e.anchor_name.clone() })).color(e.kind.color()).size(12.0));
+                ui.label(egui::RichText::new(format!("    → {}  ({})", name_of(&editor.project, e.to), if e.anchor_name.is_empty() { e.kind.label().to_string() } else { e.anchor_name.clone() })).color(e.kind.color()).size(12.0));
             }
         }
     });
     if let Some(id) = jump {
         let c = ui.ctx().content_rect().center();
-        focus_on(app, id, c);
+        focus_on(story, canvas, editor, id, c);
     }
 }
 
@@ -1152,8 +1155,7 @@ mod tests {
         use crate::audit::ui_test::{click, frame};
         for size in [[1100.0, 700.0], [1600.0, 1000.0]] {
             let ctx = egui::Context::default();
-            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-            app.screenshot = None;
+            let mut app = FlowApp::for_test_sample(&ctx);
             let mut project = Project::blank("Connections");
             let destination = Page::new("Destination");
             project.pages[0].on_load = vec![Action::NavigateTo { page: destination.id }];
@@ -1182,8 +1184,7 @@ mod tests {
         use crate::audit::ui_test::{click, frame};
         for size in [[1100.0, 700.0], [1600.0, 1000.0]] {
             let ctx = egui::Context::default();
-            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-            app.screenshot = None;
+            let mut app = FlowApp::for_test_sample(&ctx);
             let mut project = Project::blank("Separate flows");
             project.pages.extend([Page::new("Destination"), Page::new("OtherSource"), Page::new("OtherDestination"), Page::new("Incoming"), Page::new("Next")]);
             let home = project.initial_page;
@@ -1195,7 +1196,7 @@ mod tests {
             app.left = LeftTab::Storyboard;
             app.story.show_legend = false;
             for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
-            let (card, _) = card_size(&app);
+            let (card, _) = card_size(&app.canvas);
             let position = positions(&app, card)[&home];
             let center = pos2(position[0] + card.x / 2.0, position[1] + HEADER + card.y / 2.0)
                 * app.story.zoom + app.story.pan;
@@ -1242,8 +1243,7 @@ mod tests {
     #[test]
     fn storyboard_small_cards_render_the_actual_page_content() {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         app.left = LeftTab::Storyboard;
         let initial = app.project.initial_page;
         let page = app.project.setup().pages.iter_mut().find(|page| page.id != initial).unwrap();
@@ -1252,7 +1252,7 @@ mod tests {
         page.root.children = vec![text];
         let mut output = None;
         for _ in 0..4 { output = Some(crate::audit::ui_test::frame(&ctx, &mut app, [1100.0, 700.0], vec![])); }
-        assert!(card_size(&app).0.x * app.story.zoom < 110.0);
+        assert!(card_size(&app.canvas).0.x * app.story.zoom < 110.0);
         // The page's text is the canvas engine's (SkParagraph, painted as a texture).
         let _ = output;
         assert!(crate::layout::paint::painted_texts(&ctx).iter().any(|(t, _)| t == "Real destination content"), "Zoomed-out cards must show the project's actual screens");
@@ -1282,8 +1282,7 @@ mod tests {
     fn storyboard_arrow_opens_the_actual_action_flow() {
         use crate::audit::ui_test::{click, frame};
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         app.left = LeftTab::Storyboard;
         let edge = edges(&app.project, false, false).into_iter().find(|edge| edge.anchor.is_some()).unwrap();
         let widget = edge.anchor.unwrap();
@@ -1320,9 +1319,7 @@ mod tests {
         let expected = crate::actions::Sel { path: vec![(0, 0)], idx: 1 };
         let edge = arrows.iter().find(|edge| edge.trigger == Some(Trigger::OnLongPress) && edge.action.as_ref() == Some(&expected)).unwrap();
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
-        app.open_project(project, None);
+        let mut app = FlowApp::for_test(&ctx, project);
         app.left = LeftTab::Storyboard;
         app.story.edge = Some(edge.clone());
         crate::audit::ui_test::click(&ctx, &mut app, [1600.0, 1000.0], "Jump to widget");
@@ -1343,8 +1340,7 @@ mod tests {
     #[test]
     fn storyboard_keeps_authentication_roots_and_clears_removed_arrows() {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Authentication");
         let logged_in = Page::new("SignedInPage");
         project.settings.insert("auth.enabled".into(), "true".into());
@@ -1391,14 +1387,13 @@ mod tests {
     #[test]
     fn page_focus_fits_the_card_with_original_96_pixel_padding() {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         app.story.viewport_size = vec2(1000.0, 800.0);
         app.story.zoom = 0.05;
         let center = pos2(556.0, 506.0);
         let id = app.project.initial_page;
-        let (card, _) = card_size(&app);
-        focus_on(&mut app, id, center);
+        let (card, _) = card_size(&app.canvas);
+        focus_on(&mut app.story, &mut app.canvas, &mut app.editor, id, center);
         let p = positions(&app, card)[&id];
         let top_left = pos2(p[0], p[1]) * app.story.zoom + app.story.pan;
         let bottom_right = pos2(p[0] + card.x, p[1] + card.y + HEADER) * app.story.zoom + app.story.pan;
@@ -1414,11 +1409,10 @@ mod tests {
         use crate::audit::ui_test::{click, frame};
         for size in [[1100.0, 700.0], [1600.0, 1000.0]] {
             let ctx = egui::Context::default();
-            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-            app.screenshot = None;
+            let mut app = FlowApp::for_test_sample(&ctx);
             app.left = LeftTab::Storyboard;
             for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
-            let (card, _) = card_size(&app);
+            let (card, _) = card_size(&app.canvas);
             let id = app.project.initial_page;
             let original = positions(&app, card)[&id];
             let start = pos2(original[0] + card.x * 0.5, original[1] + card.y * 0.5) * app.story.zoom + app.story.pan;
@@ -1454,7 +1448,7 @@ mod tests {
             click(&ctx, &mut app, size, "Search pages...");
             frame(&ctx, &mut app, size, vec![egui::Event::Text("NewUnconnectedPage".into())]);
             assert_eq!(app.story.search, "NewUnconnectedPage");
-            let (card, _) = card_size(&app);
+            let (card, _) = card_size(&app.canvas);
             let page = app.project.pages.last().unwrap();
             let p = positions(&app, card)[&page.id];
             let on_screen = pos2(p[0] + card.x / 2.0, p[1] + (card.y + HEADER) / 2.0) * app.story.zoom + app.story.pan;
@@ -1465,9 +1459,7 @@ mod tests {
     #[test]
     fn storyboard_recovers_legacy_positions_and_invalid_entry_page() {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
-        app.open_project(Project::blank("Legacy"), None);
+        let mut app = FlowApp::for_test(&ctx, Project::blank("Legacy"));
         let id = app.project.pages[0].id;
         app.project.setup().initial_page = 0;
         app.project.setup().storyboard.insert(id, [f32::NAN, f32::INFINITY]);
@@ -1482,8 +1474,7 @@ mod tests {
     #[test]
     fn storyboard_reveals_unconnected_pages_and_resets_between_projects() {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let page = Page::new("NewUnconnectedPage");
         app.project.setup().pages.push(page);
         app.left = LeftTab::Storyboard;
@@ -1550,8 +1541,7 @@ mod tests {
         for (size, fixed_ids) in [[1100.0, 700.0], [1600.0, 1000.0]].into_iter().flat_map(|size|
             [[801, 811, 821, 831, 841], [80, 99, 100, 110, 120]].map(|ids| (size, ids))) {
             let ctx = egui::Context::default();
-            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-            app.screenshot = None;
+            let mut app = FlowApp::for_test_sample(&ctx);
             let mut project = Project::blank("Crossings");
             project.pages.extend([Page::new("Left"), Page::new("Right"),
                 Page::new("Bottom"), Page::new("Top")]);
@@ -1571,7 +1561,7 @@ mod tests {
             for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
             click(&ctx, &mut app, size, "Auto-arrange");
             assert!(app.project.storyboard.is_empty());
-            let (card, _) = card_size(&app);
+            let (card, _) = card_size(&app.canvas);
             let layout = positions(&app, card);
             let left_first = ids[1].to_string() < ids[2].to_string();
             assert_eq!(layout[&ids[4]][1] < layout[&ids[3]][1], left_first);

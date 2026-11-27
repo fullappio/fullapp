@@ -527,8 +527,7 @@ mod tests {
         let size = [1500.0, 9000.0];
         for expanded in [false, true] {
             let ctx = egui::Context::default();
-            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-            app.screenshot = None;
+            let mut app = FlowApp::for_test_sample(&ctx);
             let mut project = Project::blank("Scroll");
             let mut column = Node::new(Kind::Column);
             let mut child = Node::new(Kind::Text);

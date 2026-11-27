@@ -469,17 +469,16 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
     for (w, h) in sizes {
         for (name, tab, section) in &cases {
             let ctx = Context::default();
-            let mut app = FlowApp::new_with_args(&ctx, Some(dir.join("unused.png")), false, args);
-            app.screenshot = None;
+            let mut app = FlowApp::scene(&ctx, args);
             app.left = *tab;
             if name.starts_with("Canvas-") {
-                app.canvas_frame = name != "Canvas-Frame-Off";
-                app.canvas_status_bar = name != "Canvas-Status-Off";
-                app.canvas_keyboard = name.contains("Keyboard");
-                app.canvas_dark = name.ends_with("Dark");
-                if name.ends_with("Android") { app.device = 3; }
-                if name.contains("iPad") { app.device = 6; }
-                app.landscape = name.ends_with("Landscape");
+                app.canvas.frame = name != "Canvas-Frame-Off";
+                app.canvas.status_bar = name != "Canvas-Status-Off";
+                app.canvas.keyboard = name.contains("Keyboard");
+                app.canvas.dark = name.ends_with("Dark");
+                if name.ends_with("Android") { app.canvas.device = 3; }
+                if name.contains("iPad") { app.canvas.device = 6; }
+                app.canvas.landscape = name.ends_with("Landscape");
             }
             if name.starts_with("Pages-Overview") {
                 // Synthetic project for checking scroll and clipping; these
@@ -491,7 +490,7 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                 app.page_overview.open = true;
                 if name.ends_with("Filtered") { app.page_overview.query = "  samplepage1  ".into(); }
                 if name.ends_with("Empty") { app.page_overview.query = "MissingPage".into(); }
-                if name.ends_with("Dark") { app.canvas_dark = true; }
+                if name.ends_with("Dark") { app.canvas.dark = true; }
                 if name.ends_with("Long-Names") {
                     app.project.setup().pages[0].name = "A_Page_Name_That_Extends_Beyond_The_Thumbnail_Width".into();
                 }
@@ -539,7 +538,7 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                 }
                 if name == "AI-Chat-Docked" { app.ai.open = true; }
             }
-            if name == "Palette-list" { app.palette_list = true; }
+            if name == "Palette-list" { app.palette.list = true; }
             if name.starts_with("Widget-Tree") {
                 ctx.data_mut(|data| data.insert_temp(egui::Id::new("widget_tree_only"), true));
             }
@@ -549,10 +548,10 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
             if name == "Pages-components" {
                 ctx.data_mut(|data| data.insert_temp(egui::Id::new("file_explorer_scope"), 2_usize));
             }
-            if name == "Pages-filtered" { app.tree_query = "Home".into(); }
-            if name == "Search-results" { app.search_query = "Text".into(); }
+            if name == "Pages-filtered" { app.left_panel.tree_query = "Home".into(); }
+            if name == "Search-results" { app.left_panel.search_query = "Text".into(); }
             if name.ends_with("no-matches") {
-                app.search_query = "UnknownWidget".into();
+                app.left_panel.search_query = "UnknownWidget".into();
                 if name == "Search-filtered-no-matches" {
                     ctx.data_mut(|data| data.insert_temp(egui::Id::new("project_search_filters"), [true, false, true, true]));
                 }
@@ -778,9 +777,9 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                 app.editing = Editing::Page(app.project.pages[0].id);
                 app.selected = Some(app.project.pages[0].root.children[1].id);
                 app.prop_query = "Visibility".into();
-                if name == "Responsive-Tablet" { app.device = 6; }
-                if name == "Responsive-Landscape" { app.device = 0; app.landscape = true; app.project.setup().theme.breakpoints.medium = 850.0; }
-                if name == "Responsive-Desktop" { app.device = 8; }
+                if name == "Responsive-Tablet" { app.canvas.device = 6; }
+                if name == "Responsive-Landscape" { app.canvas.device = 0; app.canvas.landscape = true; app.project.setup().theme.breakpoints.medium = 850.0; }
+                if name == "Responsive-Desktop" { app.canvas.device = 8; }
                 if name == "Responsive-Breakpoints" { app.schema.theme_search = "Breakpoints".into(); }
                 if name == "Responsive-All-Hidden" {
                     app.project.setup().pages[0].root.children[1].props.responsive_visibility = crate::responsive::Visibility { mobile: false, tablet: false, tablet_landscape: false, desktop: false };
@@ -851,9 +850,9 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                 app.schema.values_tab = 2;
                 app.project.setup().constants.push(crate::model::Variable::new("apiVersion", crate::model::VarType::String, "v1"));
             }
-            if name == "Theme-Typography" { app.theme_tab = 1; app.schema.theme_search = "Typography".into(); }
-            if name == "Theme-Widgets" { app.theme_tab = 2; app.schema.theme_search = "Widget Themes".into(); }
-            if name == "Theme-Dark" { app.schema.theme_dark = true; app.canvas_dark = true; }
+            if name == "Theme-Typography" { app.schema.theme_tab = 1; app.schema.theme_search = "Typography".into(); }
+            if name == "Theme-Widgets" { app.schema.theme_tab = 2; app.schema.theme_search = "Widget Themes".into(); }
+            if name == "Theme-Dark" { app.schema.theme_dark = true; app.canvas.dark = true; }
             if name.starts_with("Parity-") {
                 let mut style = crate::theme_widgets::create(&app.project, crate::model::Kind::Button);
                 *style.props.radius_mut() = 12.0;
@@ -870,7 +869,7 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                     ("theme.shadows", "[[\"Low\",\"2\"],[\"Medium\",\"6\"],[\"High\",\"12\"]]"),
                 ] { app.project.setup().settings.insert(key.into(), data.into()); }
                 if name.contains("Theme-Widgets") || name.contains("Theme-Editor") {
-                    app.theme_tab = 2; app.schema.theme_search = "Widget Themes".into();
+                    app.schema.theme_tab = 2; app.schema.theme_search = "Widget Themes".into();
                 }
                 if name.contains("Theme-Editor") { app.schema.theme_editor = Some(style); }
                 if name.ends_with("-Dark") { app.schema.theme_preview_dark = true; }
@@ -1008,11 +1007,11 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                     let named_component = shown.as_ref().and_then(|n| project.components.iter().find(|c| &c.name == n)).map(|c| c.id);
                     app.open_project(project, None);
                     // FULLAPP_FF_DEVICE picks the device the original's capture used (e.g. Pixel 9).
-                    if let Some(i) = std::env::var("FULLAPP_FF_DEVICE").ok().and_then(|d| crate::screen::DEVICES.iter().position(|x| x.name == d)) { app.device = i; }
+                    if let Some(i) = std::env::var("FULLAPP_FF_DEVICE").ok().and_then(|d| crate::screen::DEVICES.iter().position(|x| x.name == d)) { app.canvas.device = i; }
                     // FULLAPP_FF_FRAME=off matches captures taken with the device frame hidden.
-                    if std::env::var("FULLAPP_FF_FRAME").is_ok_and(|v| v == "off") { app.canvas_frame = false; }
+                    if std::env::var("FULLAPP_FF_FRAME").is_ok_and(|v| v == "off") { app.canvas.frame = false; }
                     // FULLAPP_FF_SAFE=off matches captures taken with the canvas safe area off.
-                    if std::env::var("FULLAPP_FF_SAFE").is_ok_and(|v| v == "off") { app.canvas_safe_area = false; }
+                    if std::env::var("FULLAPP_FF_SAFE").is_ok_and(|v| v == "off") { app.canvas.safe_area = false; }
                     // FULLAPP_FF_TAB=media opens the imported project's Media Assets instead.
                     if std::env::var("FULLAPP_FF_TAB").is_ok_and(|v| v == "media") { app.left = crate::app::LeftTab::Media; }
                     // FULLAPP_FF_TAB=appstate, datatypes, settings, customcode, appevents, apicalls: that panel of the left rail.
@@ -1039,7 +1038,7 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                     if let Some(id) = named_component { app.editing = Editing::Component(id); }
                     else if let Some(id) = named_page.or(page) { app.editing = Editing::Page(id); }
                     // The rewrite dialog of the custom code covers the canvas: not in these captures.
-                    if std::env::var("FULLAPP_FF_REWRITES").is_err() { app.code_rewrite_notice.clear(); }
+                    if std::env::var("FULLAPP_FF_REWRITES").is_err() { app.dialogs.code_rewrites.clear(); }
                     // FULLAPP_FF_SELECT=<widget name, else kind, then #n>: that widget selected (the n-th of that
                     // name, from 0), and FULLAPP_FF_RIGHT=<Properties|Actions|DynamicChildren|BackendQuery> the right
                     // panel's tab, to capture the panels as the original's (rubriques captures).
@@ -1100,7 +1099,7 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                 project.pages[0].root.children = vec![field, tip, dd, cal];
                 app.open_project(project, None);
                 app.start_preview();
-                if let Some(pv) = app.preview.as_mut() {
+                if let Some(pv) = app.preview.running.as_mut() {
                     pv.rt.constants.insert(format!("error.{}", ids.0), "Field is required".into());
                     pv.tooltip = Some((ids.1, f64::MAX));
                     pv.menu = Some(ids.2);
@@ -1167,7 +1166,7 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                 if name.starts_with("Editor-Variables") { app.prop_query = "Button Text".into(); }
                 if name == "Editor-Variables-SampleImage" { app.prop_query = "Image Properties".into(); }
                 if name == "Editor-Variables-Double" || name == "Editor-Variables-Remote" { app.prop_query = "width".into(); }
-                if name.ends_with("ConditionalBuilder") { app.palette_query = "ConditionalBuilder".into(); }
+                if name.ends_with("ConditionalBuilder") { app.palette.query = "ConditionalBuilder".into(); }
             }
             if name.starts_with("Object-") { setup_object_inspector(&mut app,name); }
             let mut textures = HashMap::new();
@@ -1184,7 +1183,7 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                 let scripted = crate::panel_parity::events(name, frame, &prev_shapes, &mut held);
                 if name == "Storyboard-Focus" && frame == 60 {
                     let id = app.project.initial_page;
-                    crate::storyboard::focus_on(&mut app, id,
+                    crate::storyboard::focus_on(&mut app.story, &mut app.canvas, &mut app.editor, id,
                         egui::pos2((56.0 + w as f32 - 8.0) / 2.0, (106.0 + h as f32 - 36.0) / 2.0));
                 }
                 let scroll_point = if name == "Home-AI-Sound" {
@@ -1218,7 +1217,7 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                 }, |ctx| {
                     if name.starts_with("AI-Chat-") && name != "AI-Chat-Docked" {
                         egui::CentralPanel::default().frame(egui::Frame::new().fill(crate::app::BG).inner_margin(egui::Margin::same(8)))
-                            .show(ctx, |ui| crate::ai_builder::chat_panel(&mut app, ui));
+                            .show(ctx, |ui| crate::ai_builder::chat_panel(&mut app.local, &mut app.ai, &mut app.editor, ui));
                     } else { app.draw_ui(ctx); }
                 });
                 prev_shapes = out.shapes.clone();
@@ -1372,8 +1371,7 @@ pub(crate) mod ui_test {
     #[test]
     fn repeated_page_duplication_keeps_every_exported_page() {
         let ctx = Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         app.left = LeftTab::Pages;
         let original = app.project.initial_page;
         let count = app.project.pages.len();
@@ -1391,8 +1389,7 @@ pub(crate) mod ui_test {
     #[test]
     fn creating_pages_and_components_keeps_generated_names_unique() {
         let ctx = Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         app.left = LeftTab::Pages;
         app.add_page("Checkout", "Blank Page");
         app.add_page("checkout", "Blank Page");
@@ -1473,8 +1470,7 @@ pub(crate) mod ui_test {
     fn left_page_controls_create_and_configure_real_project_data() {
         for size in [[1100.0, 700.0], [1600.0, 1000.0]] {
             let ctx = Context::default();
-            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-            app.screenshot = None;
+            let mut app = FlowApp::for_test_sample(&ctx);
             app.left = LeftTab::Firestore;
             app.project.setup().collections.clear();
             // "+" opens Create Collection; the gear opens Firestore Settings (panels/06-firestore).
@@ -1525,8 +1521,7 @@ pub(crate) mod ui_test {
     fn schema_table_edits_all_supported_types_and_duplicates_fields() {
         for size in [[1100.0, 700.0], [1600.0, 1000.0]] {
             let ctx = Context::default();
-            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-            app.screenshot = None;
+            let mut app = FlowApp::for_test_sample(&ctx);
             app.left = LeftTab::DataTypes;
             app.project.setup().data_types = vec![crate::model::DataType {
                 name: "Record".into(),
@@ -1562,8 +1557,7 @@ pub(crate) mod ui_test {
     #[test]
     fn test_mode_error_buttons_use_the_actual_failure() {
         let ctx = Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         app.left = LeftTab::TestMode;
         app.ai.checked = true;
         app.dart_preview.review_build_error("flutter pub get failed", &["Dependency conflict in the test fixture"]);
@@ -1581,8 +1575,7 @@ pub(crate) mod ui_test {
     fn test_pilot_fields_and_cloud_boilerplate_survive_normal_ui_changes() {
         for size in [[1100.0, 700.0], [1600.0, 1000.0]] {
             let ctx = Context::default();
-            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-            app.screenshot = None;
+            let mut app = FlowApp::for_test_sample(&ctx);
             crate::schema::fill_sample(app.project.setup());
             app.left = LeftTab::TestPilot;
             app.schema.test_sel = Some((0, 0));

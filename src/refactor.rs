@@ -15,6 +15,7 @@ use crate::app::*;
 use crate::model::Project;
 use egui::RichText;
 use std::collections::BTreeMap;
+use crate::editor::Editor;
 
 /// The refactor view's state: the drafts of the changed files, the open file, the search and replace.
 #[derive(Clone, Default)]
@@ -124,13 +125,13 @@ pub fn apply_drafts(project: &Project, drafts: &BTreeMap<String, String>) -> Res
 }
 
 /// The refactor view, over the editor.
-pub fn window(app: &mut FlowApp, ctx: &egui::Context) {
+pub fn window(editor: &mut Editor, ctx: &egui::Context) {
     let mut st: State = ctx.data(|d| d.get_temp(state_id())).unwrap_or_default();
     if !st.open {
         return;
     }
-    let files = current_files(&app.project, &st.drafts);
-    let saved: BTreeMap<String, String> = crate::project_yaml::files(&app.project).into_iter().collect();
+    let files = current_files(&editor.project, &st.drafts);
+    let saved: BTreeMap<String, String> = crate::project_yaml::files(&editor.project).into_iter().collect();
     // A draft back to the saved text isn't a change.
     st.drafts.retain(|p, t| saved.get(p) != Some(t));
     let re = pattern(&st.query, st.case, st.word, st.regex);
@@ -162,12 +163,12 @@ pub fn window(app: &mut FlowApp, ctx: &egui::Context) {
         ui.add_space(8.0);
         let body = ui.available_rect_before_wrap();
         let side = egui::Rect::from_min_size(body.min, egui::vec2(320.0_f32.min(body.width() * 0.34), body.height()));
-        let editor = egui::Rect::from_min_max(egui::pos2(side.right() + 12.0, body.top()), body.max);
+        let editor_rect = egui::Rect::from_min_max(egui::pos2(side.right() + 12.0, body.top()), body.max);
         ui.scope_builder(egui::UiBuilder::new().max_rect(side), |ui| {
             ui.horizontal(|ui| {
                 ui.toggle_value(&mut st.keys, "Find key references").on_hover_text("Pick a page, component, data type or enum to see every file that uses its key.");
             });
-            let all_keys = keys(&app.project);
+            let all_keys = keys(&editor.project);
             if st.keys {
                 let shown = all_keys.iter().find(|k| k.1 == st.query).map(|k| k.0.clone()).unwrap_or_else(|| "Search for key across files...".into());
                 egui::ComboBox::from_id_salt("refactor_key").selected_text(shown).width(ui.available_width() - 8.0).show_ui(ui, |ui| {
@@ -210,7 +211,7 @@ pub fn window(app: &mut FlowApp, ctx: &egui::Context) {
                     let button = if ready { button } else { button.on_disabled_hover_text("Replace all (Search something to enable)") };
                     if button.clicked() {
                         if let Ok(re) = &re {
-                            let n = replace_all(&app.project, &mut st.drafts, re, &st.replace, st.regex);
+                            let n = replace_all(&editor.project, &mut st.drafts, re, &st.replace, st.regex);
                             st.message = Some((true, format!("Replaced {n} match{}.", if n == 1 { "" } else { "es" })));
                         }
                     }
@@ -246,7 +247,7 @@ pub fn window(app: &mut FlowApp, ctx: &egui::Context) {
                 }
             });
         });
-        ui.scope_builder(egui::UiBuilder::new().max_rect(editor), |ui| {
+        ui.scope_builder(egui::UiBuilder::new().max_rect(editor_rect), |ui| {
             let Some(path) = st.path.clone() else {
                 ui.centered_and_justified(|ui| ui.label(RichText::new("Pick a file to edit it, or search across files.").color(MUTED)));
                 return;
@@ -307,16 +308,16 @@ pub fn window(app: &mut FlowApp, ctx: &egui::Context) {
         });
         st.commit = if close { None } else { Some(message.clone()) };
         if commit {
-            match apply_drafts(&app.project, &st.drafts) {
+            match apply_drafts(&editor.project, &st.drafts) {
                 Ok(changed) => {
-                    app.project.replace(changed);
-                    if app.path.is_none() {
-                        app.save();
+                    editor.project.replace(changed);
+                    if editor.path.is_none() {
+                        editor.save();
                     }
-                    match app.path.clone().map(|path| crate::versions::capture(&path, &app.project, message.trim(), false)) {
-                        Some(Ok(())) => app.toast(format!("Committed: {}", message.trim())),
-                        Some(Err(e)) => app.toast(format!("Couldn't commit: {e}")),
-                        None => app.toast("Save the project first"),
+                    match editor.path.clone().map(|path| crate::versions::capture(&path, &editor.project, message.trim(), false)) {
+                        Some(Ok(())) => editor.toast(format!("Committed: {}", message.trim())),
+                        Some(Err(e)) => editor.toast(format!("Couldn't commit: {e}")),
+                        None => editor.toast("Save the project first"),
                     }
                     st = State::default();
                 }

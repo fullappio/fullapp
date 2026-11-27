@@ -687,7 +687,7 @@ pub fn nav(app: &mut FlowApp, ui: &mut Ui) {
 /// The selected section's settings.
 pub fn content(app: &mut FlowApp, ui: &mut Ui) {
     let s = &SECTIONS[app.schema.settings_sel.min(SECTIONS.len() - 1)];
-    if s.name == "AI Skills" { crate::skills::page(app, ui); return; }
+    if s.name == "AI Skills" { crate::skills::page(&mut app.schema, &mut app.editor, ui); return; }
     if crate::general_settings::page(app, ui, s) { return; }
     if s.name == "Firebase" { crate::firebase_page::page(app, ui); return; }
     if crate::integrations::page(app, ui, s.name) { return; }

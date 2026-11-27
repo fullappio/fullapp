@@ -725,7 +725,7 @@ mod tests {
     fn publishing_reaches_the_projects_that_depend_on_the_library() {
         use crate::dependencies_model as deps;
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, None, false);
+        let mut app = FlowApp::for_test_sample(&ctx);
         app.project.open(project());
         kit::set(app.project.setup(), DESCRIPTION, "desc test");
         assert_eq!(publish(&mut app).unwrap(), "0.0.1");

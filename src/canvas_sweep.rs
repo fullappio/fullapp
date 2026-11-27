@@ -7,6 +7,7 @@ use crate::app::*;
 use crate::audit::ui_test::frame;
 use crate::model::*;
 use egui::{vec2, Pos2};
+use crate::editor::Editor;
 
 pub(crate) const SIZE: [f32; 2] = [1600.0, 1000.0];
 
@@ -22,8 +23,7 @@ pub(crate) fn palette_kinds() -> Vec<Kind> {
 }
 
 pub(crate) fn app_with(ctx: &egui::Context, children: Vec<Node>) -> FlowApp {
-    let mut app = FlowApp::new_with_context(ctx, Some("unused.png".into()), false);
-    app.screenshot = None;
+    let mut app = FlowApp::for_test_sample(ctx);
     let mut project = Project::blank("Sweep");
     project.pages[0].root.children = children;
     app.open_project(project, None);
@@ -36,10 +36,10 @@ pub(crate) fn placed(ctx: &egui::Context) -> Vec<crate::render::Placed> {
 }
 
 /// Ce que l'arbre d'un projet doit toujours respecter.
-pub(crate) fn tree_problems(app: &FlowApp) -> Vec<String> {
+pub(crate) fn tree_problems(editor: &Editor) -> Vec<String> {
     let mut problems = vec![];
     let mut ids = std::collections::HashSet::new();
-    let roots: Vec<&Node> = app.project.roots().into_iter().collect();
+    let roots: Vec<&Node> = editor.project.roots().into_iter().collect();
     for root in &roots {
         root.walk(&mut |n| {
             if !ids.insert(n.id) { problems.push(format!("identifiant {} en double ({:?})", n.id, n.kind)); }
@@ -63,8 +63,8 @@ pub(crate) fn tree_problems(app: &FlowApp) -> Vec<String> {
             if matches!(n.kind, Kind::PageView | Kind::Carousel) && n.children.is_empty() { problems.push(format!("{:?} {} sans page", n.kind, n.id)); }
         });
     }
-    if let Some(id) = app.selected {
-        if app.root().and_then(|r| r.find(id)).is_none() { problems.push(format!("sélection {id} absente de l'arbre")); }
+    if let Some(id) = editor.selected {
+        if editor.root().and_then(|r| r.find(id)).is_none() { problems.push(format!("sélection {id} absente de l'arbre")); }
     }
     problems
 }
@@ -114,14 +114,14 @@ pub(crate) fn drop_new(ctx: &egui::Context, app: &mut FlowApp, kind: Kind, at: P
 }
 
 /// Le parent que l'on vise : son point le plus profond qui accepte un enfant, sinon son centre.
-pub(crate) fn drop_point(ctx: &egui::Context, app: &FlowApp, parent: u64) -> Option<Pos2> {
-    drop_target(ctx, app, parent).map(|(_, at)| at)
+pub(crate) fn drop_point(ctx: &egui::Context, editor: &Editor, parent: u64) -> Option<Pos2> {
+    drop_target(ctx, editor, parent).map(|(_, at)| at)
 }
 
 /// Le nœud visé (le plus profond de `parent` qui accepte un enfant) et le point où lâcher.
-pub(crate) fn drop_target(ctx: &egui::Context, app: &FlowApp, parent: u64) -> Option<(u64, Pos2)> {
+pub(crate) fn drop_target(ctx: &egui::Context, editor: &Editor, parent: u64) -> Option<(u64, Pos2)> {
     let placed = placed(ctx);
-    let root = app.root()?;
+    let root = editor.root()?;
     let node = root.find(parent)?;
     let mut best: Option<&crate::render::Placed> = None;
     node.walk(&mut |n| {
@@ -179,7 +179,7 @@ fn every_palette_widget_drops_selects_undoes_and_previews() {
         // L'aperçu.
         app.start_preview();
         settle(&ctx, &mut app, 4, &format!("aperçu de {kind:?}"));
-        app.preview = None;
+        app.preview.running = None;
         settle(&ctx, &mut app, 1, &format!("retour de l'aperçu de {kind:?}"));
     });
 }
@@ -265,7 +265,7 @@ fn every_spec_setting_of_every_widget_draws_without_panicking() {
                 settle(&ctx, &mut app, 1, &what);
                 app.start_preview();
                 settle(&ctx, &mut app, 2, &format!("aperçu de {what}"));
-                app.preview = None;
+                app.preview.running = None;
                 // Une valeur extrême ne reste pas pour la suivante.
                 if value.starts_with('-') || value.starts_with("100000") || value.len() > 100 || value.starts_with("500") { app.project.open(saved); }
             }
@@ -483,9 +483,7 @@ fn every_page_on_every_device_orientation_zoom_and_theme() {
     }
     each(cases, |(p, editing, _)| {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
-        app.open_project(projects[*p].clone(), None);
+        let mut app = FlowApp::for_test(&ctx, projects[*p].clone());
         app.editing = *editing;
         // The deepest widget with a fixed size: its handles show.
         let mut pick = None;
@@ -495,10 +493,10 @@ fn every_page_on_every_device_orientation_zoom_and_theme() {
         for device in devices {
             for landscape in [false, true] {
                 for (zoom, dark) in [(None, false), (Some(ZOOM_LEVELS[0]), true), (Some(ZOOM_LEVELS[ZOOM_LEVELS.len() - 1]), false)] {
-                    app.device = device;
-                    app.landscape = landscape;
-                    app.zoom = zoom;
-                    app.canvas_dark = dark;
+                    app.canvas.device = device;
+                    app.canvas.landscape = landscape;
+                    app.canvas.zoom = zoom;
+                    app.canvas.dark = dark;
                     let what = format!("{} {} {zoom:?} sombre {dark}", crate::screen::DEVICES[device].name, if landscape { "paysage" } else { "portrait" });
                     settle(&ctx, &mut app, 2, &what);
                     let body = ctx.data_mut(|d| d.get_temp::<egui::Rect>(egui::Id::new("canvas_body"))).expect("le corps");
@@ -513,7 +511,7 @@ fn every_page_on_every_device_orientation_zoom_and_theme() {
                     let at = body.center();
                     frame(&ctx, &mut app, SIZE, vec![egui::Event::PointerMoved(at), egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: vec2(0.0, -400.0), modifiers: egui::Modifiers::NONE }]);
                     settle(&ctx, &mut app, 1, &format!("{what}, molette"));
-                    for (id, offset) in &app.canvas_view_scroll {
+                    for (id, offset) in &app.canvas.view_scroll {
                         assert!(offset.is_finite() && *offset >= 0.0, "{what} : défilement {offset} de {id}");
                     }
                 }

@@ -78,9 +78,7 @@ fn panic_text(e: Box<dyn std::any::Any + Send>) -> String {
 fn drive(project: &crate::model::Project, kind: crate::model::Kind, id: u64, page: u64, steps: usize, r: &mut Rng, done: &mut Vec<String>) -> Vec<String> {
     let mut failures = vec![];
     let ctx = Context::default();
-    let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-    app.screenshot = None;
-    app.open_project(project.clone(), None);
+    let mut app = FlowApp::for_test(&ctx, project.clone());
     app.editing = Editing::Page(page);
     app.selected = Some(id);
     app.right = RightTab::Properties;
@@ -183,9 +181,7 @@ fn every_left_tab_survives_odd_input() {
     for (i, tab) in tabs.into_iter().enumerate() {
         let mut r = Rng(0xA076_1D64_78BD_642F ^ (i as u64 + 1));
         let ctx = Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
-        app.open_project(p.clone(), None);
+        let mut app = FlowApp::for_test(&ctx, p.clone());
         app.left = tab;
         let mut ok = true;
         for _ in 0..3 {

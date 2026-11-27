@@ -935,7 +935,7 @@ fn environment(app: &mut FlowApp, ui: &mut Ui, tab: usize) {
         return;
     }
     if tab == 2 {
-        let p = app.project.scope();
+        let p = app.editor.project.scope();
         heading(ui, "Flutter development setup");
         text(
             p,
@@ -1001,7 +1001,7 @@ fn environment(app: &mut FlowApp, ui: &mut Ui, tab: usize) {
         note(ui,"Local Run detects SDKs, checks prerequisites, runs Flutter Doctor, lists devices and manages export / run / hot reload. The Dart SDK constraint is written to pubspec.yaml.");
         return;
     }
-    let p = app.project.scope();
+    let p = app.editor.project.scope();
     heading(ui, "Build environment");
     let names = environments(p);
     let mut active = crate::schema::env_name(&p.current_env).to_string();
@@ -2437,8 +2437,7 @@ mod tests {
     fn setup_controls_toggle_real_saved_settings() {
         use crate::audit::ui_test::click;
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         app.left = LeftTab::Settings;
         app.schema.settings_sel = crate::settings::SECTIONS
             .iter()

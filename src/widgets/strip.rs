@@ -476,8 +476,7 @@ mod tests {
     /// A blank project whose page holds `node` in its Column, `node` selected, its Properties open.
     fn open(node: Node) -> (Context, FlowApp, u64) {
         let ctx = Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Layout");
         let id = node.id;
         let mut column = Node::new(Kind::Column);

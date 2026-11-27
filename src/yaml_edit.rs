@@ -4,10 +4,11 @@
 //! your project YAMLs directly.", "Pick a file from the tree to view and edit its YAML.",
 //! "YAML Validation Errors", "No YAML errors" in the original's strings).
 
-use crate::app::{FlowApp, ACCENT, BORDER, MUTED, RED, TEXT};
+use crate::app::{ACCENT, BORDER, MUTED, RED, TEXT};
 use crate::model::Project;
 use egui::RichText;
 use yaml_rust2::{Yaml, YamlLoader};
+use crate::editor::Editor;
 
 /// A JSON or YAML document as JSON ("The input is empty. Make sure it is valid YAML or JSON.").
 pub fn to_json(text: &str) -> Result<serde_json::Value, String> {
@@ -108,10 +109,10 @@ fn state_id() -> egui::Id { egui::Id::new("project_yamls") }
 pub fn open(ctx: &egui::Context) { ctx.data_mut(|d| d.insert_temp(state_id(), State { open: true, ..Default::default() })); }
 
 /// "Project YAMLs": a file tree on the left, the chosen file's YAML on the right with its errors.
-pub fn window(app: &mut FlowApp, ctx: &egui::Context) {
+pub fn window(editor: &mut Editor, ctx: &egui::Context) {
     let mut st: State = ctx.data(|d| d.get_temp(state_id())).unwrap_or_default();
     if !st.open { return; }
-    let files = crate::project_yaml::files(&app.project);
+    let files = crate::project_yaml::files(&editor.project);
     let current = st.path.as_ref().and_then(|p| files.iter().find(|(f, _)| f == p)).map(|(_, t)| t.clone());
     let text = st.draft.clone().or(current.clone()).unwrap_or_default();
     let errors: Vec<String> = match &st.path { Some(p) => validate(p, &text), None => vec![] };
@@ -128,7 +129,7 @@ pub fn window(app: &mut FlowApp, ctx: &egui::Context) {
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.add(egui::Button::new(RichText::new(crate::app::LUCIDE_X.to_string()).family(egui::FontFamily::Name("lucide-light".into())).size(16.0).color(MUTED)).frame(false)).clicked() { close = true; }
-                if ui.button("Download Project YAMLs").clicked() { app.download_yamls(); }
+                if ui.button("Download Project YAMLs").clicked() { editor.download_yamls(); }
                 let label = if errors.is_empty() { "No YAML errors".to_string() } else { format!("{} YAML error{}", errors.len(), if errors.len() == 1 { "" } else { "s" }) };
                 let b = ui.add(egui::Button::new(RichText::new(label).color(if errors.is_empty() { MUTED } else { RED })));
                 if b.clicked() { st.errors_open = !st.errors_open; }
@@ -137,7 +138,7 @@ pub fn window(app: &mut FlowApp, ctx: &egui::Context) {
         ui.add_space(10.0);
         let body = ui.available_rect_before_wrap();
         let tree = egui::Rect::from_min_size(body.min, egui::vec2(300.0_f32.min(body.width() * 0.32), body.height()));
-        let editor = egui::Rect::from_min_max(egui::pos2(tree.right() + 12.0, body.top()), body.max);
+        let editor_rect = egui::Rect::from_min_max(egui::pos2(tree.right() + 12.0, body.top()), body.max);
         ui.scope_builder(egui::UiBuilder::new().max_rect(tree), |ui| {
             crate::left::search_box(ui, &mut st.query, "Search files...");
             ui.add_space(6.0);
@@ -164,7 +165,7 @@ pub fn window(app: &mut FlowApp, ctx: &egui::Context) {
                 }
             });
         });
-        ui.scope_builder(egui::UiBuilder::new().max_rect(editor), |ui| {
+        ui.scope_builder(egui::UiBuilder::new().max_rect(editor_rect), |ui| {
             let Some(path) = st.path.clone() else {
                 ui.centered_and_justified(|ui| ui.label(RichText::new("Pick a file from the tree to view and edit its YAML.").color(MUTED)));
                 return;
@@ -175,7 +176,7 @@ pub fn window(app: &mut FlowApp, ctx: &egui::Context) {
                     let dirty = st.draft.as_ref().is_some_and(|d| Some(d) != current.as_ref());
                     if ui.add_enabled(dirty && errors.is_empty(), egui::Button::new(RichText::new("Save").color(egui::Color32::WHITE)).fill(ACCENT))
                         .on_disabled_hover_text(if errors.is_empty() { "No changes" } else { "Fix YAML errors first." }).clicked() {
-                        match apply(app.project.scope(), &path, &text) {
+                        match apply(editor.project.scope(), &path, &text) {
                             Ok(message) => { st.message = Some((true, message)); st.draft = None; }
                             Err(message) => st.message = Some((false, message)),
                         }

@@ -6,6 +6,11 @@ use crate::model::*;
 use crate::render::{Renderer, Runtime};
 use crate::screen::*;
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
+use crate::ai_builder::AiBuilder;
+use crate::dart_preview::DartPreview;
+use crate::editor::Editor;
+use crate::preview::PreviewState;
+use crate::schema::SchemaUi;
 
 #[cfg(test)]
 mod editor_interaction_tests {
@@ -26,14 +31,13 @@ mod editor_interaction_tests {
             assert!(seen.iter().any(|t| t == expected), "missing {expected}");
         }
         click(&ctx, &mut app, size, "Pixel 11");
-        assert_eq!(app.current_device().name, "Pixel 11");
-        app.custom_device = Some([500.0, 900.0]);
-        assert_eq!(app.current_device().w, 500.0);
+        assert_eq!(app.canvas.current_device().name, "Pixel 11");
+        app.canvas.custom_device = Some([500.0, 900.0]);
+        assert_eq!(app.canvas.current_device().w, 500.0);
     }
 
     fn fixture(ctx: &egui::Context) -> (FlowApp, u64, u64) {
-        let mut app = FlowApp::new_with_context(ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(ctx);
         let mut button = Node::new(Kind::Button).with(|p| *p.text_mut() = "Drag this button".into());
         button.name = "CanvasButton".into();
         let id = button.id;
@@ -120,8 +124,7 @@ mod editor_interaction_tests {
         use crate::bindings::{Binding, Source};
         let size = [1600.0, 1000.0];
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Drag fixture");
         // A slidable tile whose action shows a snack bar (ListTileCodeGen 0x45ab84).
         let mut tile = Node::new(Kind::SlidableListTile);
@@ -149,18 +152,18 @@ mod editor_interaction_tests {
         // Dragging the tile left opens it; its action runs when tapped, then the tile closes.
         let title = text_at(&ctx, &mut app, size, "Title");
         drag(&ctx, &mut app, size, title + vec2(150.0, 0.0), title + vec2(-60.0, 0.0));
-        assert_eq!(app.preview.as_ref().unwrap().rt.vals.get(&tile_id).and_then(|v| v.on), Some(true));
+        assert_eq!(app.preview.running.as_ref().unwrap().rt.vals.get(&tile_id).and_then(|v| v.on), Some(true));
         let delete = text_at(&ctx, &mut app, size, "Delete");
         crate::audit::ui_test::click_at(&ctx, &mut app, size, delete);
         for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
-        let pv = app.preview.as_ref().unwrap();
+        let pv = app.preview.running.as_ref().unwrap();
         assert_eq!(pv.snack.as_ref().map(|s| s.0.as_str()), Some("archived"));
         assert_eq!(pv.rt.vals.get(&tile_id).and_then(|v| v.on), Some(false));
         // Dragging "Alpha" below "Gamma": onReorder(0, 3), as Flutter counts it.
         let alpha = text_at(&ctx, &mut app, size, "Alpha");
         let gamma = text_at(&ctx, &mut app, size, "Gamma");
         drag(&ctx, &mut app, size, alpha, gamma + vec2(0.0, 12.0));
-        let pv = app.preview.as_ref().unwrap();
+        let pv = app.preview.running.as_ref().unwrap();
         assert_eq!(pv.snack.as_ref().map(|s| s.0.as_str()), Some("Moved 0 to 3"));
         assert!(pv.reorder.is_none());
     }
@@ -169,8 +172,7 @@ mod editor_interaction_tests {
     fn preview_opens_menus_tooltips_and_ranges() {
         let size = [1600.0, 1000.0];
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Menu fixture");
         // A DropDown opens its menu; picking an option closes it.
         let mut dd = Node::new(Kind::DropDown);
@@ -195,20 +197,20 @@ mod editor_interaction_tests {
         for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
         let pick = text_at(&ctx, &mut app, size, "Pick");
         crate::audit::ui_test::click_at(&ctx, &mut app, size, pick);
-        assert_eq!(app.preview.as_ref().unwrap().menu, Some(dd_id));
+        assert_eq!(app.preview.running.as_ref().unwrap().menu, Some(dd_id));
         let two = text_at(&ctx, &mut app, size, "Two");
         crate::audit::ui_test::click_at(&ctx, &mut app, size, two);
-        let pv = app.preview.as_ref().unwrap();
+        let pv = app.preview.running.as_ref().unwrap();
         assert_eq!(pv.rt.vals.get(&dd_id).and_then(|v| v.sel), Some(1));
         assert!(pv.menu.is_none());
         let tap = text_at(&ctx, &mut app, size, "Tap me");
         crate::audit::ui_test::click_at(&ctx, &mut app, size, tap);
-        assert_eq!(app.preview.as_ref().unwrap().tooltip.map(|t| t.0), Some(tip_id));
+        assert_eq!(app.preview.running.as_ref().unwrap().tooltip.map(|t| t.0), Some(tip_id));
         text_at(&ctx, &mut app, size, "Helpful");
         let (d10, d14) = (text_at(&ctx, &mut app, size, "10"), text_at(&ctx, &mut app, size, "14"));
         crate::audit::ui_test::click_at(&ctx, &mut app, size, d10);
         crate::audit::ui_test::click_at(&ctx, &mut app, size, d14);
-        let v = app.preview.as_ref().unwrap().rt.vals.get(&cal_id).cloned().unwrap_or_default();
+        let v = app.preview.running.as_ref().unwrap().rt.vals.get(&cal_id).cloned().unwrap_or_default();
         assert_eq!((v.sel, v.num), (Some(10), Some(14.0)));
     }
 
@@ -224,8 +226,7 @@ mod editor_interaction_tests {
     fn preview_gestures_hit_the_exact_boxes() {
         let size = [1600.0, 1000.0];
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Gestures");
         let (slider, radio, group, rating, counter) = (Node::new(Kind::Slider), Node::new(Kind::RadioButton), Node::new(Kind::CheckboxGroup), Node::new(Kind::RatingBar), Node::new(Kind::CountController));
         let (ids, start, step, max) = ([slider.id, radio.id, group.id, rating.id, counter.id], counter.props.value(), if counter.props.step() > 0.0 { counter.props.step() } else { 1.0 }, slider.props.max());
@@ -234,7 +235,7 @@ mod editor_interaction_tests {
         app.open_project(project, None);
         app.start_preview();
         for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
-        let val = |app: &FlowApp, id: u64| app.preview.as_ref().unwrap().rt.vals.get(&id).cloned().unwrap_or_default();
+        let val = |app: &FlowApp, id: u64| app.preview.running.as_ref().unwrap().rt.vals.get(&id).cloned().unwrap_or_default();
         // The slider's track ends 24 dp in: a tap past its end gives the maximum.
         let track = parts_of(&ctx, ids[0])[0];
         crate::audit::ui_test::click_at(&ctx, &mut app, size, egui::pos2(track.right() - 2.0, track.center().y));
@@ -265,8 +266,7 @@ mod editor_interaction_tests {
         use crate::bindings::{Binding, Source};
         let size = [1600.0, 1000.0];
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Tabs");
         let mut items = Variable::new("items", VarType::String, &format!("[{}]", (0..30).map(|i| format!("\"Item {i}\"")).collect::<Vec<_>>().join(",")));
         items.is_list = true;
@@ -294,13 +294,13 @@ mod editor_interaction_tests {
         let placed: Vec<crate::render::Placed> = ctx.data(|d| d.get_temp(egui::Id::new("canvas_placed"))).unwrap_or_default();
         let tab = placed.iter().find(|p| p.id == second_tab).expect("the second tab's box").rect;
         crate::audit::ui_test::click_at(&ctx, &mut app, size, tab.center());
-        assert_eq!(app.preview.as_ref().unwrap().rt.vals.get(&tab_bar).and_then(|v| v.sel), Some(1));
-        app.preview.as_mut().unwrap().scroll_to_item = Some((list_id, 10, 0.0));
+        assert_eq!(app.preview.running.as_ref().unwrap().rt.vals.get(&tab_bar).and_then(|v| v.sel), Some(1));
+        app.preview.running.as_mut().unwrap().scroll_to_item = Some((list_id, 10, 0.0));
         for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
         let placed: Vec<crate::render::Placed> = ctx.data(|d| d.get_temp(egui::Id::new("canvas_placed"))).unwrap_or_default();
         let view = placed.iter().find(|p| p.id == list_id).unwrap().rect;
         let visible: Vec<Rect> = placed.iter().filter(|p| p.id == item_id && p.rect.is_positive()).map(|p| p.rect).collect();
-        assert!(app.preview.as_ref().unwrap().rt.vals.get(&list_id).is_some_and(|v| v.scroll > 0.0));
+        assert!(app.preview.running.as_ref().unwrap().rt.vals.get(&list_id).is_some_and(|v| v.scroll > 0.0));
         assert!((visible[0].top() - view.top()).abs() < 1.0, "{visible:?} in {view:?}");
         assert!(crate::layout::paint::painted_texts(&ctx).iter().any(|(t, r)| t == "Item 10" && (r.top() - view.top()).abs() < 20.0));
     }
@@ -336,8 +336,7 @@ mod editor_interaction_tests {
     fn canvas_settings_show_overflows_and_scale_text() {
         let size = [1600.0, 1000.0];
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Overflow fixture");
         // A Column in a Container 100 high (a Column's own height isn't exported: the app's Column takes the room).
         let mut column = Node::new(Kind::Column);
@@ -368,15 +367,15 @@ mod editor_interaction_tests {
         for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
         assert!(!texts(&frame(&ctx, &mut app, size, vec![])).iter().any(|t| t.contains("OVERFLOWED")));
         // Show Overflows (0x1e710e0): Flutter's band, 3 × 60 = 180 in a 100 high column.
-        app.canvas_settings.show_overflows = true;
+        app.canvas.settings.show_overflows = true;
         let shown = texts(&frame(&ctx, &mut app, size, vec![]));
         assert!(shown.iter().any(|t| t == "BOTTOM OVERFLOWED BY 80 PIXELS"), "{shown:?}");
         // Adjust Text Sizing: the Default step keeps the scale, Biggest enlarges.
-        assert_eq!(app.canvas_settings.text_scale(), 1.0);
-        app.canvas_settings.adjust_text = true;
-        assert_eq!(app.canvas_settings.text_scale(), 1.0);
-        app.canvas_settings.text_step = TEXT_STEPS.len() - 1;
-        assert!(app.canvas_settings.text_scale() > 1.0);
+        assert_eq!(app.canvas.settings.text_scale(), 1.0);
+        app.canvas.settings.adjust_text = true;
+        assert_eq!(app.canvas.settings.text_scale(), 1.0);
+        app.canvas.settings.text_step = TEXT_STEPS.len() - 1;
+        assert!(app.canvas.settings.text_scale() > 1.0);
         // The button opens the menu with the original's sections.
         for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
         let rect = ctx.read_response(egui::Id::new("canvas_settings_button")).unwrap().rect;
@@ -391,8 +390,7 @@ mod editor_interaction_tests {
     fn resize_handles_and_bars_resize_the_widget_and_the_screen() {
         let ctx = egui::Context::default();
         let size = [1500.0, 1000.0];
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Resize");
         let mut boxed = Node::new(Kind::Container);
         boxed.props.width = 100.0;
@@ -401,7 +399,7 @@ mod editor_interaction_tests {
         project.pages[0].root.children = vec![boxed];
         app.open_project(project, None);
         app.selected = Some(id);
-        app.zoom = Some(1.0);
+        app.canvas.zoom = Some(1.0);
         for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
         // The width handle of a centred, fixed-width Container: both sides follow the pointer.
         let handle = ctx.read_response(egui::Id::new(("widget-resize-handle", id, 0usize))).expect("width handle").rect.center();
@@ -409,21 +407,21 @@ mod editor_interaction_tests {
         let width = app.root().unwrap().find(id).unwrap().props.width;
         assert!((width - 140.0).abs() < 6.0, "{width}");
         // Enable Snapping with ↳ Width 25: the width goes to a multiple of 25.
-        app.canvas_settings.snapping = true;
-        app.canvas_settings.snap = [25.0, 25.0];
+        app.canvas.settings.snapping = true;
+        app.canvas.settings.snap = [25.0, 25.0];
         for _ in 0..2 { frame(&ctx, &mut app, size, vec![]); }
         let handle = ctx.read_response(egui::Id::new(("widget-resize-handle", id, 0usize))).expect("width handle").rect.center();
         drag(&ctx, &mut app, size, handle, handle + vec2(9.0, 0.0));
         let width = app.root().unwrap().find(id).unwrap().props.width;
         assert_eq!(width % 25.0, 0.0, "{width}");
         // Show Resize Bars: the right bar makes the device Custom and wider about its centre.
-        app.canvas_settings.resize_bars = true;
-        let before = app.current_device().w;
+        app.canvas.settings.resize_bars = true;
+        let before = app.canvas.current_device().w;
         for _ in 0..2 { frame(&ctx, &mut app, size, vec![]); }
         let bar = ctx.read_response(egui::Id::new(("screen-resize-bar", 0usize))).expect("right bar").rect.center();
         drag(&ctx, &mut app, size, bar, bar + vec2(30.0, 0.0));
-        assert_eq!(app.current_device().name, "Custom");
-        assert!(app.current_device().w > before + 40.0, "{} -> {}", before, app.current_device().w);
+        assert_eq!(app.canvas.current_device().name, "Custom");
+        assert!(app.canvas.current_device().w > before + 40.0, "{} -> {}", before, app.canvas.current_device().w);
     }
 
     /// medica's HomePage: a Row wider than the screen lays its Button out past the right edge (as Flutter does). The
@@ -433,8 +431,7 @@ mod editor_interaction_tests {
     fn an_overflowed_widget_draws_no_handle_outside_the_device() {
         let ctx = egui::Context::default();
         let size = [1600.0, 1000.0];
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Overflow");
         let mut wide = Node::new(Kind::Container);
         wide.props.width = 600.0;
@@ -463,23 +460,22 @@ mod editor_interaction_tests {
     fn canvas_controls_change_the_preview_without_editing_project_or_device() {
         for size in [[1100.0, 700.0], [1600.0, 1000.0]] {
             let ctx = egui::Context::default();
-            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-            app.screenshot = None;
+            let mut app = FlowApp::for_test_sample(&ctx);
             let project = app.project.clone();
-            let device = app.device;
+            let device = app.canvas.device;
             // "status" first: it is only offered while the frame is on (0x28090cc).
             for key in ["status", "frame", "safe_area", "keyboard", "dark"] {
                 for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
                 let rect = ctx.read_response(egui::Id::new(("canvas_preview_control", key))).unwrap().rect;
                 crate::audit::ui_test::click_at(&ctx, &mut app, size, rect.center());
             }
-            assert!(!app.canvas_frame && !app.canvas_status_bar && !app.canvas_safe_area && app.canvas_keyboard && app.canvas_dark);
+            assert!(!app.canvas.frame && !app.canvas.status_bar && !app.canvas.safe_area && app.canvas.keyboard && app.canvas.dark);
             for _ in 0..2 { frame(&ctx, &mut app, size, vec![]); }
             assert!(ctx.read_response(egui::Id::new(("canvas_preview_control", "status"))).is_none());
-            assert_eq!(app.device, device);
+            assert_eq!(app.canvas.device, device);
             assert_eq!(app.project, project);
-            app.device = 6;
-            app.landscape = true;
+            app.canvas.device = 6;
+            app.canvas.landscape = true;
             frame(&ctx, &mut app, size, vec![]);
             let texture = ctx.data_mut(|data| data.get_temp::<egui::TextureHandle>(
                 egui::Id::new(("original-preview-keyboard", "ipad-landscape")))).unwrap();
@@ -542,8 +538,7 @@ mod editor_interaction_tests {
     #[test]
     fn hover_wheel_and_zoom_follow_the_exact_canvas() {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut list = Node::new(Kind::ListView);
         list.props.flex = 1;
         list.children = (0..30).map(|_| Node::new(Kind::Container).with(|p| { p.height_mode = SizeMode::Fixed; p.height = 60.0; *p.fill_mut() = ColorRef::theme("Primary"); })).collect();
@@ -551,7 +546,7 @@ mod editor_interaction_tests {
         let mut project = Project::blank("Wheel");
         project.pages[0].root.children = vec![list];
         app.open_project(project, None);
-        app.zoom = Some(1.0);
+        app.canvas.zoom = Some(1.0);
         let size = [1600.0, 1000.0];
         for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
         let placed: Vec<crate::render::Placed> = ctx.data(|d| d.get_temp(egui::Id::new("canvas_placed"))).unwrap_or_default();
@@ -567,14 +562,14 @@ mod editor_interaction_tests {
             frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(at), egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: vec2(0.0, -40.0), modifiers: egui::Modifiers::NONE }]);
         }
         for _ in 0..10 { frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(at)]); }
-        let offset = app.canvas_view_scroll.get(&list_id).copied().unwrap_or(0.0);
+        let offset = app.canvas.view_scroll.get(&list_id).copied().unwrap_or(0.0);
         assert!(offset > 0.0 && offset <= view.scroll_extent, "{offset}");
-        assert_eq!(app.canvas_scroll, 0.0);
+        assert_eq!(app.canvas.scroll, 0.0);
         let placed: Vec<crate::render::Placed> = ctx.data(|d| d.get_temp(egui::Id::new("canvas_placed"))).unwrap_or_default();
         let first = placed.iter().find(|p| p.id == first_id).map_or(0.0, |p| p.rect.height());
         assert!(first < 60.0, "the first item scrolled out of view: {first}");
         frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(at), egui::Event::Zoom(1.25)]);
-        assert!(app.zoom.is_some_and(|z| z > 1.0), "{:?}", app.zoom);
+        assert!(app.canvas.zoom.is_some_and(|z| z > 1.0), "{:?}", app.canvas.zoom);
     }
 
     #[test]
@@ -701,42 +696,42 @@ pub(crate) fn save_capture(image: &egui::ColorImage, rect: Rect, scale: f32, pat
         .save(path).map_err(|error| error.to_string())
 }
 
-pub fn finish_capture(app: &mut FlowApp, ctx: &egui::Context) {
-    if app.canvas_capture.is_none() { return; }
+pub fn finish_capture(canvas: &mut CanvasView, editor: &mut Editor, ctx: &egui::Context) {
+    if canvas.capture.is_none() { return; }
     let captured = ctx.input(|input| input.events.iter().find_map(|event| match event {
         egui::Event::Screenshot { image, .. } => Some(image.clone()), _ => None,
     }));
     if let Some(image) = captured {
-        let (path, rect, scale) = app.canvas_capture.take().unwrap();
+        let (path, rect, scale) = canvas.capture.take().unwrap();
         match save_capture(&image, rect, scale, &path) {
-            Ok(()) => app.toast("Screenshot downloaded"),
-            Err(error) => app.toast(format!("Couldn't save the screenshot: {error}")),
+            Ok(()) => editor.toast("Screenshot downloaded"),
+            Err(error) => editor.toast(format!("Couldn't save the screenshot: {error}")),
         }
     }
 }
 
-pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
+pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView, preview: &mut PreviewState, editor: &mut Editor, ui: &mut Ui) {
     let full = ui.max_rect();
-    let dev = &app.current_device();
-    let dsize = device_size(dev, app.landscape);
+    let dev = &canvas.current_device();
+    let dsize = device_size(dev, canvas.landscape);
     let compact_toolbar = full.width() < 412.0;
     let canvas_area = if compact_toolbar { Rect::from_min_max(full.min + vec2(0.0, 44.0), full.max) } else { full };
     // Fit never zooms in past 100 %, as FlutterFlow's (390 dp wide at 1:1 beside its panels,
     // evidence/vocostar-panels-20261120/pairs).
-    let fit = fit_scale(canvas_area, dsize).min(app.fit_max);
-    let s = app.zoom.unwrap_or(fit);
+    let fit = fit_scale(canvas_area, dsize).min(canvas.fit_max);
+    let s = canvas.zoom.unwrap_or(fit);
 
     // Background dots
     let painter = ui.painter().clone();
-    painter.rect_filled(full, CornerRadius::ZERO, app.canvas_settings.canvas_color.unwrap_or(BG));
+    painter.rect_filled(full, CornerRadius::ZERO, canvas.settings.canvas_color.unwrap_or(BG));
 
     // A component is shown on its own, in a box of its own size (at most the device's width) on
     // the canvas, no phone around it: the original's "Custom" canvas (VocoStar Header 390x60,
     // ButtonSettings, CardVocalList, Paycreditv1 captures, 2026-11-15).
-    let component_size = if let Editing::Component(_) = app.editing {
-        app.root().cloned().map(|root| {
-            let rt = editor_runtime(&app.project);
-            let mut r = Renderer::new(&app.project, &rt, painter.clone(), app.canvas_dark, 1.0, false, app.time);
+    let component_size = if let Editing::Component(_) = editor.editing {
+        editor.root().cloned().map(|root| {
+            let rt = editor_runtime(&editor.project);
+            let mut r = Renderer::new(&editor.project, &rt, painter.clone(), canvas.dark, 1.0, false, editor.time);
             r.viewport = dsize;
             // Laid out at the device's width, unbounded in height (conception § 3.8).
             let sz = crate::layout::canvas::component_size(&mut r, &root, dsize, crate::layout::Platform::of_device(dev.name));
@@ -747,42 +742,42 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
     // Device and screen
     let center = pos2(canvas_area.center().x, canvas_area.top() + 50.0 + (canvas_area.height() - 110.0) / 2.0 + 10.0);
     let screen_size = component_size.unwrap_or(dsize) * s;
-    let screen_rect = if app.canvas_frame && component_size.is_none() { draw_frame(&painter, center, screen_size, dev, s) }
+    let screen_rect = if canvas.frame && component_size.is_none() { draw_frame(&painter, center, screen_size, dev, s) }
         else { Rect::from_center_size(center, screen_size) };
     ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new("canvas_capture_rect"), screen_rect));
     ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(crate::light_editor::KEEP_RECT), screen_rect));
-    let mut rt = editor_runtime(&app.project);
-    if let Some(page) = app.page() { rt.page_state = page_state_defaults(page); }
-    rt.text_scale = Some(app.canvas_settings.text_scale());
-    rt.show_overflows = app.canvas_settings.show_overflows;
-    for (id, offset) in &app.canvas_view_scroll {
+    let mut rt = editor_runtime(&editor.project);
+    if let Some(page) = editor.page() { rt.page_state = page_state_defaults(page); }
+    rt.text_scale = Some(canvas.settings.text_scale());
+    rt.show_overflows = canvas.settings.show_overflows;
+    for (id, offset) in &canvas.view_scroll {
         rt.vals.entry(*id).or_default().scroll = *offset;
     }
-    let root = match app.root() {
+    let root = match editor.root() {
         Some(r) => r.clone(),
         None => return,
     };
-    let page = app.page().cloned();
+    let page = editor.page().cloned();
     let args = ScreenArgs {
-        chrome: Some(ScreenChrome { frame: app.canvas_frame, status_bar: app.canvas_status_bar, safe_area: app.canvas_safe_area }),
-        project: &app.project,
+        chrome: Some(ScreenChrome { frame: canvas.frame, status_bar: canvas.status_bar, safe_area: canvas.safe_area }),
+        project: &editor.project,
         root: &root,
         page: page.as_ref(),
         rt: &rt,
-        dark: app.canvas_dark,
+        dark: canvas.dark,
         preview: false,
         viewport: dsize,
-        time: app.time,
+        time: editor.time,
         anim_t0: 0.0,
         s,
-        scroll: app.canvas_scroll,
+        scroll: canvas.scroll,
         can_go_back: false,
         device: dev,
     };
     let out = draw_screen(&painter, screen_rect, &args);
     // What the canvas placed this frame (tools and tests find a widget there: its text is a texture).
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("canvas_placed"), out.placed.clone()));
-    if app.canvas_keyboard { draw_keyboard(ui, screen_rect, dev, app.landscape, app.canvas_dark); }
+    if canvas.keyboard { draw_keyboard(ui, screen_rect, dev, canvas.landscape, canvas.dark); }
 
     // scroll the canvas content with the wheel when it is taller than the screen
     let canvas_resp = ui.interact(screen_rect, ui.id().with("screen"), Sense::click_and_drag());
@@ -797,14 +792,14 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
             None
         };
         if zoom_delta != 1.0 {
-            app.zoom = Some((s * zoom_delta).clamp(ZOOM_LEVELS[0], ZOOM_LEVELS[ZOOM_LEVELS.len() - 1]));
+            canvas.zoom = Some((s * zoom_delta).clamp(ZOOM_LEVELS[0], ZOOM_LEVELS[ZOOM_LEVELS.len() - 1]));
         } else if let Some(area) = view {
             let d = if area.scroll_horizontal && delta.x != 0.0 { delta.x } else { dy };
-            let offset = app.canvas_view_scroll.entry(area.id).or_insert(0.0);
+            let offset = canvas.view_scroll.entry(area.id).or_insert(0.0);
             *offset = (*offset - d / s.max(0.01)).clamp(0.0, area.scroll_extent);
         } else if dy != 0.0 {
             let max = (out.content_h - out.body.height()).max(0.0);
-            app.canvas_scroll = (app.canvas_scroll - dy).clamp(0.0, max);
+            canvas.scroll = (canvas.scroll - dy).clamp(0.0, max);
         }
     }
     // FULLAPP_LAYOUT_DUMP=<file>: every widget's box in screen dp, to measure a rebuild against
@@ -824,47 +819,47 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
     let hovered = canvas_resp.hover_pos().and_then(hit).map(|p| (p.id, p.rect));
     if canvas_resp.clicked() || canvas_resp.secondary_clicked() {
         if let Some(node) = canvas_resp.interact_pointer_pos().and_then(hit) {
-            app.select_canvas_widget(ui.ctx(), node.id);
+            editor.select_canvas_widget(ui.ctx(), node.id);
         } else {
-            app.selected = None;
+            editor.selected = None;
         }
     }
     if canvas_resp.drag_started() {
         if let Some(node) = ui.input(|i| i.pointer.press_origin()).and_then(hit) {
             if node.id != root.id {
-                app.select_canvas_widget(ui.ctx(), node.id);
+                editor.select_canvas_widget(ui.ctx(), node.id);
                 egui::DragAndDrop::set_payload(ui.ctx(), DragItem::Move(node.id));
             }
         }
     }
-    if let Some(id) = app.selected {
-        canvas_resp.context_menu(|ui| crate::left::widget_menu(app, ui, id));
+    if let Some(id) = editor.selected {
+        canvas_resp.context_menu(|ui| crate::left::widget_menu(ai, editor, ui, id));
     }
     if let Some(app_bar) = out.app_bar {
         let resp = ui.interact(app_bar, ui.id().with("appbar"), Sense::click());
         if resp.clicked() {
-            app.selected = None;
-            app.right = RightTab::Properties;
-            if let Some(page) = app.page().map(|p| p.id) { crate::right::select_page_element(ui.ctx(), page, Some("AppBar")); }
+            editor.selected = None;
+            editor.right = RightTab::Properties;
+            if let Some(page) = editor.page().map(|p| p.id) { crate::right::select_page_element(ui.ctx(), page, Some("AppBar")); }
         }
         // The AppBar selected: its outline and its tag in SELECTION_TEAL, the tag inside its top left corner
         // (04-appbar/01-panneau-haut).
-        if crate::app_bar::selected(app, ui.ctx()) {
-            let name = app.page().and_then(|p| p.app_bar.as_ref()).map(|b| crate::app_bar::name(b).to_string()).unwrap_or_default();
+        if crate::app_bar::selected(editor, ui.ctx()) {
+            let name = editor.page().and_then(|p| p.app_bar.as_ref()).map(|b| crate::app_bar::name(b).to_string()).unwrap_or_default();
             crate::app_bar::paint_selection(&painter, app_bar, &name);
         }
         // The title is a Text widget (crate::app_bar_title): a click selects it, its outline and tag when selected
         // (05-text/01-panneau-haut).
-        if let Some(page) = app.page().map(|p| p.id) {
+        if let Some(page) = editor.page().map(|p| p.id) {
             let title = ui.ctx().data(|d| d.get_temp::<Rect>(egui::Id::new(("app_bar_title_rect", page)))).filter(|r| r.is_positive());
             if let Some(title) = title {
                 if ui.interact(title, ui.id().with("app_bar_title"), Sense::click()).clicked() {
-                    app.selected = crate::app_bar_title::ensure(app.project.scope(), page);
-                    app.right = RightTab::Properties;
+                    editor.selected = crate::app_bar_title::ensure(editor.project.scope(), page);
+                    editor.right = RightTab::Properties;
                     crate::right::select_page_element(ui.ctx(), page, None);
                 }
-                if app.title_selected() {
-                    let name = app.selected_node().map(|n| n.display_name()).unwrap_or_default();
+                if editor.title_selected() {
+                    let name = editor.selected_node().map(|n| n.display_name()).unwrap_or_default();
                     crate::app_bar::paint_selection(&painter, title.expand(1.0), &name);
                 }
             }
@@ -872,47 +867,47 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
     }
 
     // The FAB and the drawers (crate::page_elements).
-    let drawer = crate::page_elements::canvas(app, ui, &painter, screen_rect, out.fab, s);
+    let drawer = crate::page_elements::canvas(canvas, editor, ui, &painter, screen_rect, out.fab, s);
     // The widgets of the page's slots (`Page::slots`): the AppBar's Leading, Actions, title and Bottom, an open drawer's
     // content. A click selects the one under the pointer (the deepest), its outline and tag while selected or hovered.
     let mut slots = out.slots.clone();
     if let Some((panel, key)) = drawer {
         if let Some(child) = page.as_ref().and_then(|p| crate::page_elements::drawer_child(p, key)) {
-            let cx = crate::screen::SlotCx { project: &app.project, rt: &rt, painter: painter.with_clip_rect(screen_rect), dark: app.canvas_dark, s, preview: false, time: app.time, viewport: dsize, device: dev };
+            let cx = crate::screen::SlotCx { project: &editor.project, rt: &rt, painter: painter.with_clip_rect(screen_rect), dark: canvas.dark, s, preview: false, time: editor.time, viewport: dsize, device: dev };
             slots.extend(crate::screen::draw_drawer_child(&cx, child, panel));
         }
-        crate::page_elements::paint_drawer_selection(app, ui.ctx(), &painter.with_clip_rect(screen_rect), panel, key);
+        crate::page_elements::paint_drawer_selection(editor, ui.ctx(), &painter.with_clip_rect(screen_rect), panel, key);
     }
     let slot_hit = |pos: egui::Pos2| slots.iter().enumerate().filter(|(_, p)| p.in_component.is_none() && p.rect.contains(pos)).max_by_key(|(i, p)| (p.depth, *i)).map(|(_, p)| p.id);
     if let Some(area) = slots.iter().filter(|p| p.depth <= 1).map(|p| p.rect).reduce(|a, b| a.union(b)) {
         let resp = ui.interact(area, ui.id().with("page_slots"), Sense::click());
         let at = ui.input(|i| i.pointer.interact_pos());
         if resp.clicked() || resp.secondary_clicked() {
-            if let Some(id) = at.and_then(slot_hit) { app.select_canvas_widget(ui.ctx(), id); crate::right::select_page_element(ui.ctx(), page.as_ref().map(|p| p.id).unwrap_or(0), None); }
+            if let Some(id) = at.and_then(slot_hit) { editor.select_canvas_widget(ui.ctx(), id); crate::right::select_page_element(ui.ctx(), page.as_ref().map(|p| p.id).unwrap_or(0), None); }
         }
         if let Some(r) = resp.hover_pos().and_then(slot_hit).and_then(|id| slots.iter().find(|p| p.id == id)).map(|p| p.rect) {
             painter.rect_stroke(r, CornerRadius::same(2), Stroke::new(1.0, Color32::from_rgb(0x8C, 0x82, 0xF8)), StrokeKind::Outside);
         }
     }
-    if let Some(sel) = app.selected.and_then(|id| slots.iter().find(|p| p.id == id)) {
-        let name = app.selected_node().map(|n| n.display_name()).unwrap_or_default();
+    if let Some(sel) = editor.selected.and_then(|id| slots.iter().find(|p| p.id == id)) {
+        let name = editor.selected_node().map(|n| n.display_name()).unwrap_or_default();
         crate::page_elements::paint_fab_selection(&painter, sel.rect, &name);
     }
 
     // Outlines: tree hover, canvas hover, selection
     let outline = |r: Rect, col: Color32, w: f32| painter.rect_stroke(r, CornerRadius::same(2), Stroke::new(w, col), StrokeKind::Outside);
     let body_clip = painter.with_clip_rect(out.body.expand(2.0));
-    if let Some(h) = app.hovered_tree.and_then(|id| out.placed.iter().find(|p| p.id == id)) {
+    if let Some(h) = editor.hovered_tree.and_then(|id| out.placed.iter().find(|p| p.id == id)) {
         body_clip.rect_stroke(h.rect, CornerRadius::same(2), Stroke::new(1.0, ACCENT_HI), StrokeKind::Outside);
     }
-    app.hovered_tree = None;
+    editor.hovered_tree = None;
     if let Some((_, r)) = hovered {
         body_clip.rect_stroke(r, CornerRadius::same(2), Stroke::new(1.0, Color32::from_rgb(0x8C, 0x82, 0xF8)), StrokeKind::Outside);
     }
     // A span has no box of its own: its RichText is outlined (generateOverlay 0xc9a8d8).
-    let outlined = app.selected.map(|id| match app.root().and_then(|r| r.find(id)) {
+    let outlined = editor.selected.map(|id| match editor.root().and_then(|r| r.find(id)) {
         // Tabs and tab pages have no box of their own either: their TabBar is outlined.
-        Some(n) if matches!(n.kind, crate::model::Kind::RichTextSpan | crate::model::Kind::Tab | crate::model::Kind::PlaceholderWidget | crate::model::Kind::SlidableActionWidget) => app.root().and_then(|r| r.parent_of(id)).map(|(p, _)| p).unwrap_or(id),
+        Some(n) if matches!(n.kind, crate::model::Kind::RichTextSpan | crate::model::Kind::Tab | crate::model::Kind::PlaceholderWidget | crate::model::Kind::SlidableActionWidget) => editor.root().and_then(|r| r.parent_of(id)).map(|(p, _)| p).unwrap_or(id),
         _ => id,
     });
     if let Some(sel) = outlined.and_then(|id| out.placed.iter().find(|p| p.id == id)) {
@@ -922,7 +917,7 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
         // widget), its top corners rounded, the name in white semibold 12, 7 in.
         // A widget without width or height (a Spacer in a Column): its tag alone (widgets/flutterflow/09-spacer/01-ajout).
         if sel.rect.width() >= 1.0 && sel.rect.height() >= 1.0 { body_clip.rect_stroke(sel.rect, CornerRadius::ZERO, Stroke::new(1.0, SELECTION_TEAL), StrokeKind::Outside); }
-        let node = app.root().and_then(|r| r.find(app.selected.unwrap_or(sel.id)));
+        let node = editor.root().and_then(|r| r.find(editor.selected.unwrap_or(sel.id)));
         if let Some(node) = node {
             let label = node.display_name();
             let g = painter.layout_no_wrap(label, FontId::new(12.0, crate::render::bold_family()), Color32::WHITE);
@@ -936,8 +931,8 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
         }
     }
     let _ = outline;
-    widget_resize_handles(app, ui, &out.placed, out.body, s);
-    if app.canvas_settings.resize_bars { screen_resize_bars(app, ui, screen_rect, dsize, s); }
+    widget_resize_handles(canvas, editor, ui, &out.placed, out.body, s);
+    if canvas.settings.resize_bars { screen_resize_bars(canvas, ui, screen_rect, dsize, s); }
 
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("canvas_body"), out.body));
     // Drop from the palette / tree / components
@@ -947,9 +942,9 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
             // ghost label
             let (icon, label) = match &*item {
                 DragItem::New(k) => (Some(k.icon()), k.label().to_string()),
-                DragItem::Component(c) => (Some(crate::widget_icons::COMPONENT), app.project.component(*c).map(|c| c.name.clone()).unwrap_or_default()),
+                DragItem::Component(c) => (Some(crate::widget_icons::COMPONENT), editor.project.component(*c).map(|c| c.name.clone()).unwrap_or_default()),
                 DragItem::CustomWidget(name) => (Some(crate::widget_icons::CUSTOM), name.clone()),
-                DragItem::Move(id) => app.root().and_then(|r| r.find(*id)).map(|n| (Some(n.kind.icon()), n.display_name())).unwrap_or_default(),
+                DragItem::Move(id) => editor.root().and_then(|r| r.find(*id)).map(|n| (Some(n.kind.icon()), n.display_name())).unwrap_or_default(),
                 DragItem::PageElement(key) => (crate::widget_icons::page_element(key), key.to_string()),
             };
             let fg = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("drag_ghost")));
@@ -966,7 +961,7 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
                 let under: Vec<&crate::render::Placed> = out.placed.iter().filter(|p| p.rect.contains(pos)
                     && p.in_component.is_none() && !moving.is_some_and(|node| node.find(p.id).is_some())).collect();
                 let deepest = under.iter().max_by_key(|p| p.depth).copied();
-                let root_now = app.root().cloned();
+                let root_now = editor.root().cloned();
                 let target = deepest.and_then(|d| {
                     let root = root_now.as_ref()?;
                     let n = root.find(d.id)?;
@@ -1015,11 +1010,11 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
                 if ui.input(|i| i.pointer.any_released()) {
                     if let (Some(item), Some((parent, idx, _))) = (egui::DragAndDrop::take_payload::<DragItem>(ui.ctx()), target) {
                         match (*item).clone() {
-                            DragItem::New(k) => app.add_kind(k, Some((parent, idx))),
-                            DragItem::Component(c) => app.add_component(c, Some((parent, idx))),
-                            DragItem::CustomWidget(name) => crate::custom::insert_named_widget(app, &name, Some((parent, idx))),
-                            DragItem::Move(id) => app.move_node(id, parent, idx),
-                            DragItem::PageElement(key) => crate::left::add_page_element(app, key),
+                            DragItem::New(k) => editor.add_kind(k, Some((parent, idx))),
+                            DragItem::Component(c) => editor.add_component(c, Some((parent, idx))),
+                            DragItem::CustomWidget(name) => crate::custom::insert_named_widget(schema, editor, &name, Some((parent, idx))),
+                            DragItem::Move(id) => editor.move_node(id, parent, idx),
+                            DragItem::PageElement(key) => crate::left::add_page_element(editor, key),
                         }
                     }
                 }
@@ -1044,16 +1039,16 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
         resp.clicked()
     };
     if btn(ui, &mut x, 28.0, "−", "") {
-        app.zoom = Some(zoom_step(s, false));
+        canvas.zoom = Some(zoom_step(s, false));
     }
-    let zl = if app.zoom.is_none() { "Fit".to_string() } else { format!("{:.0}%", s * 100.0) };
+    let zl = if canvas.zoom.is_none() { "Fit".to_string() } else { format!("{:.0}%", s * 100.0) };
     // The label only shows the zoom (clicking it does nothing in the original).
     let _ = btn(ui, &mut x, 50.0, &zl, "");
     if btn(ui, &mut x, 28.0, "+", "") {
-        app.zoom = Some(zoom_step(s, true));
+        canvas.zoom = Some(zoom_step(s, true));
     }
     if btn(ui, &mut x, 28.0, "\u{e257}", "") {
-        app.zoom = None;
+        canvas.zoom = None;
     }
 
     // Device pill as in the builder tour videos: phone icon, name, chevron, a
@@ -1067,28 +1062,28 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
     ui.painter().text(db.left_center() + vec2(36.0, 0.0), Align2::LEFT_CENTER, dev.name, FontId::new(13.5, crate::render::bold_family()), TEXT);
     ui.painter().text(db.left_center() + vec2(48.0 + name_w, 0.0), Align2::CENTER_CENTER, crate::app::LUCIDE_CHEVRON_DOWN.to_string(), lucide(14.0), TEXT);
     ui.painter().line_segment([pos2(db.right() - 44.0, db.top() + 8.0), pos2(db.right() - 44.0, db.bottom() - 8.0)], Stroke::new(1.0, BORDER));
-    egui::Popup::menu(&dresp).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| device_menu(app, ui));
+    egui::Popup::menu(&dresp).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| device_menu(canvas, ui));
     // Canvas Settings (WorkspaceOptionsBar closure 0x1fa5de8: NewFFIcons 0xe9c1) beside the device.
     let cs = Rect::from_center_size(pos2(full.right() - 31.0, tb.center().y), vec2(36.0, 36.0));
     ui.painter().circle(cs.center(), 18.0, PANEL, Stroke::new(1.0, BORDER));
     let cresp = ui.interact(cs, egui::Id::new("canvas_settings_button"), Sense::click());
     ui.painter().text(cs.center(), Align2::CENTER_CENTER, LUCIDE_SLIDERS_HORIZONTAL.to_string(), FontId::new(17.0, egui::FontFamily::Name("lucide-light".into())), if cresp.hovered() { Color32::WHITE } else { TEXT });
     let cresp = cresp.on_hover_text("Canvas Settings");
-    egui::Popup::menu(&cresp).show(|ui| canvas_settings_menu(ui, &mut app.canvas_settings, app.project.scope()));
-    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("keep_common_properties_collapsed"), app.canvas_settings.keep_collapsed));
+    egui::Popup::menu(&cresp).show(|ui| canvas_settings_menu(ui, &mut canvas.settings, editor.project.scope()));
+    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("keep_common_properties_collapsed"), canvas.settings.keep_collapsed));
     let rot = Rect::from_center_size(pos2(db.right() - 20.0, db.center().y), vec2(28.0, 28.0));
     let rresp = ui.interact(rot, ui.id().with("rotate"), Sense::click());
     ui.painter().text(rot.center(), Align2::CENTER_CENTER, crate::nav_icons::glyph("screen_rotation"), crate::nav_icons::font(18.0), TEXT);
     if rresp.on_hover_text("Rotate").clicked() {
-        app.landscape = !app.landscape;
-        app.zoom = None;
+        canvas.landscape = !canvas.landscape;
+        canvas.zoom = None;
     }
 
     // Editing a component banner
-    if let Editing::Component(_) = app.editing {
+    if let Editing::Component(_) = editor.editing {
         let r = Rect::from_center_size(pos2(full.center().x, full.top() + 30.0), vec2(260.0, 30.0));
         ui.painter().rect_filled(r.translate(vec2(160.0, 0.0)), CornerRadius::same(8), Color32::from_rgb(0x26, 0x22, 0x4A));
-        ui.painter().text(r.translate(vec2(160.0, 0.0)).center(), Align2::CENTER_CENTER, format!("Editing component  ◇ {}", app.editing_name()), FontId::proportional(13.0), TEXT);
+        ui.painter().text(r.translate(vec2(160.0, 0.0)).center(), Align2::CENTER_CENTER, format!("Editing component  ◇ {}", editor.editing_name()), FontId::proportional(13.0), TEXT);
     }
 
     // PreviewQuickToggles.build (0x2808cc0): device frame ("bezel", Lucide 0xe163), system UI
@@ -1097,7 +1092,7 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
     // moon 0xe11e while light). Download screenshot is the older bar's (0x3fa6c00). These are
     // view preferences, not project edits.
     // "system UI" is only offered while the frame is on (0x28090cc).
-    let buttons = if app.canvas_frame { 6.0 } else { 5.0 };
+    let buttons = if canvas.frame { 6.0 } else { 5.0 };
     let bb = Rect::from_center_size(pos2(full.center().x, full.bottom() - 30.0), vec2(buttons * 32.0 + 3.0 * 9.0 + 14.0, 36.0));
     pill(ui, bb);
     let mut bx = bb.left() + 8.0;
@@ -1122,33 +1117,33 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
         ui.painter().line_segment([pos2(x, bb.top() + 10.0), pos2(x, bb.bottom() - 10.0)], Stroke::new(1.0, BORDER));
         *bx += 9.0;
     };
-    if bottom_btn(ui, &mut bx, "frame", lucide('\u{e163}'), Some(app.canvas_frame),
-        if app.canvas_frame { "Hide device frame" } else { "Show device frame" }) {
-        app.canvas_frame = !app.canvas_frame;
+    if bottom_btn(ui, &mut bx, "frame", lucide('\u{e163}'), Some(canvas.frame),
+        if canvas.frame { "Hide device frame" } else { "Show device frame" }) {
+        canvas.frame = !canvas.frame;
     }
-    if app.canvas_frame && bottom_btn(ui, &mut bx, "status", lucide('\u{e435}'), Some(app.canvas_status_bar),
-        if app.canvas_status_bar { "Hide system UI" } else { "Show system UI" }) {
-        app.canvas_status_bar = !app.canvas_status_bar;
+    if canvas.frame && bottom_btn(ui, &mut bx, "status", lucide('\u{e435}'), Some(canvas.status_bar),
+        if canvas.status_bar { "Hide system UI" } else { "Show system UI" }) {
+        canvas.status_bar = !canvas.status_bar;
     }
-    if bottom_btn(ui, &mut bx, "safe_area", lucide('\u{e1cb}'), Some(app.canvas_safe_area),
-        if app.canvas_safe_area { "Disable safe area" } else { "Enable safe area" }) {
-        app.canvas_safe_area = !app.canvas_safe_area;
-    }
-    divider(ui, &mut bx);
-    if bottom_btn(ui, &mut bx, "keyboard", lucide('\u{e284}'), Some(app.canvas_keyboard),
-        if app.canvas_keyboard { "Hide keyboard" } else { "Show keyboard" }) {
-        app.canvas_keyboard = !app.canvas_keyboard;
+    if bottom_btn(ui, &mut bx, "safe_area", lucide('\u{e1cb}'), Some(canvas.safe_area),
+        if canvas.safe_area { "Disable safe area" } else { "Enable safe area" }) {
+        canvas.safe_area = !canvas.safe_area;
     }
     divider(ui, &mut bx);
-    if bottom_btn(ui, &mut bx, "dark", lucide(if app.canvas_dark { '\u{e178}' } else { '\u{e11e}' }), Some(app.canvas_dark),
-        if app.canvas_dark { "Switch to light mode" } else { "Switch to dark mode" }) {
-        app.canvas_dark = !app.canvas_dark;
+    if bottom_btn(ui, &mut bx, "keyboard", lucide('\u{e284}'), Some(canvas.keyboard),
+        if canvas.keyboard { "Hide keyboard" } else { "Show keyboard" }) {
+        canvas.keyboard = !canvas.keyboard;
+    }
+    divider(ui, &mut bx);
+    if bottom_btn(ui, &mut bx, "dark", lucide(if canvas.dark { '\u{e178}' } else { '\u{e11e}' }), Some(canvas.dark),
+        if canvas.dark { "Switch to light mode" } else { "Switch to dark mode" }) {
+        canvas.dark = !canvas.dark;
     }
     divider(ui, &mut bx);
     if bottom_btn(ui, &mut bx, "screenshot", (crate::nav_icons::glyph("photo_camera").to_string(), crate::nav_icons::font(18.0)), None, "Download screenshot") {
-        if let Some(path) = crate::file_dialog::FileDialog::new().set_file_name(format!("{}.png", app.editing_name()))
+        if let Some(path) = crate::file_dialog::FileDialog::new().set_file_name(format!("{}.png", editor.editing_name()))
             .add_filter("PNG image", &["png"]).save_file() {
-            app.canvas_capture = Some((path, screen_rect, ui.ctx().pixels_per_point()));
+            canvas.capture = Some((path, screen_rect, ui.ctx().pixels_per_point()));
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
         }
     }
@@ -1159,15 +1154,66 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
     ui.painter().circle(sb.center(), 15.0, PANEL, Stroke::new(1.0, BORDER));
     ui.painter().text(sb.center(), Align2::CENTER_CENTER, crate::nav_icons::glyph("web_asset"), crate::nav_icons::font(17.0), MUTED);
     if resp.on_hover_text("Page settings").clicked() {
-        app.selected = None;
-        app.right = RightTab::Properties;
+        editor.selected = None;
+        editor.right = RightTab::Properties;
     }
     let sb2 = Rect::from_center_size(pos2((screen_rect.right() + 52.0).min(full.right() - 18.0), screen_rect.bottom() - 14.0), vec2(30.0, 30.0));
     let resp2 = ui.interact(sb2, ui.id().with("sidebtn2"), Sense::click());
     ui.painter().circle(sb2.center(), 15.0, PANEL, Stroke::new(1.0, BORDER));
     ui.painter().text(sb2.center(), Align2::CENTER_CENTER, crate::nav_icons::glyph("call_to_action"), crate::nav_icons::font(17.0), MUTED);
     if resp2.on_hover_text("Preview").clicked() {
-        app.start_preview();
+        preview.start(editor, canvas.dark);
+    }
+}
+
+pub struct CanvasView {
+    pub device: usize,
+    pub custom_device: Option<[f32; 2]>,
+    pub landscape: bool,
+    pub zoom: Option<f32>,
+    pub fit_max: f32,
+    pub dark: bool,
+    pub frame: bool,
+    pub status_bar: bool,
+    pub safe_area: bool,
+    pub settings: CanvasSettings,
+    pub keyboard: bool,
+    pub capture: Option<(std::path::PathBuf, Rect, f32)>,
+    pub scroll: f32,
+    pub view_scroll: std::collections::HashMap<u64, f32>,
+}
+
+impl Default for CanvasView {
+    fn default() -> Self {
+        CanvasView {
+            device: 0,
+            custom_device: None,
+            landscape: false,
+            zoom: None,
+            fit_max: 1.0,
+            dark: false,
+            frame: true,
+            status_bar: true,
+            safe_area: true,
+            settings: Default::default(),
+            keyboard: false,
+            capture: None,
+            scroll: 0.0,
+            view_scroll: Default::default(),
+        }
+    }
+}
+
+impl CanvasView {
+    pub fn current_device(&self) -> Device {
+        match self.custom_device {
+            Some([w, h]) => Device {
+                name: "Custom", w, h,
+                kind: if w < 600.0 { DeviceKind::Phone } else if w < 1100.0 { DeviceKind::Tablet } else { DeviceKind::Desktop },
+                island: false,
+            },
+            None => DEVICES[self.device.min(DEVICES.len() - 1)],
+        }
     }
 }
 
@@ -1219,12 +1265,12 @@ impl CanvasSettings {
 /// The canvas device menu as the original's (theme/20-devices.png): "Search devices...",
 /// "Frequently used", the Phones / Foldables / Tablets / Desktop groups with year and physical
 /// pixels under each name, and "Custom size (px)" with Apply.
-pub(crate) fn device_menu(app: &mut FlowApp, ui: &mut egui::Ui) {
+pub(crate) fn device_menu(canvas: &mut CanvasView, ui: &mut egui::Ui) {
     let lucide = |size: f32| FontId::new(size, egui::FontFamily::Name("lucide-light".into()));
     let search_id = egui::Id::new("device-menu-search");
     let recent_id = egui::Id::new("device-menu-recent");
     let mut query = ui.data(|d| d.get_temp::<String>(search_id).unwrap_or_default());
-    let current = app.current_device().name.to_string();
+    let current = canvas.current_device().name.to_string();
     let mut recent: Vec<String> = ui.data(|d| d.get_temp(recent_id)).unwrap_or_else(|| vec![current.clone()]);
     ui.set_width(300.0);
     let field = ui.add_sized([300.0, 32.0], egui::TextEdit::singleline(&mut query).hint_text("Search devices...")
@@ -1283,7 +1329,7 @@ pub(crate) fn device_menu(app: &mut FlowApp, ui: &mut egui::Ui) {
     if let Some(name) = forget { recent.retain(|n| *n != name); }
     ui.add_space(8.0);
     let size_id = egui::Id::new("device-menu-custom-size");
-    let dev = app.current_device();
+    let dev = canvas.current_device();
     let mut size: [f32; 2] = ui.data(|d| d.get_temp(size_id)).unwrap_or([dev.w, dev.h]);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
@@ -1292,16 +1338,16 @@ pub(crate) fn device_menu(app: &mut FlowApp, ui: &mut egui::Ui) {
         ui.label(RichText::new("×").color(MUTED));
         ui.add_sized([62.0, 28.0], egui::DragValue::new(&mut size[1]).range(200.0..=4000.0).max_decimals(0));
         if crate::settings_ui::primary(ui, None, "Apply").clicked() {
-            app.custom_device = Some(size);
-            app.zoom = None;
+            canvas.custom_device = Some(size);
+            canvas.zoom = None;
             ui.close();
         }
     });
     ui.data_mut(|d| d.insert_temp(size_id, size));
     if let Some(index) = chosen {
-        app.device = index;
-        app.custom_device = None;
-        app.zoom = None;
+        canvas.device = index;
+        canvas.custom_device = None;
+        canvas.zoom = None;
         let name = crate::screen::DEVICES[index].name.to_string();
         recent.retain(|n| *n != name);
         recent.insert(0, name);
@@ -1388,10 +1434,10 @@ fn canvas_settings_menu(ui: &mut Ui, cs: &mut CanvasSettings, project: &mut crat
 /// widget, as image-resized.png: 200 → 273.9 for a 37 px pull); with Enable Snapping the size
 /// goes to multiples of ↳ Width / ↳ Height. Only on the device's screen (`body`, the page's area): a widget laid out
 /// past it (a Row that overflows) keeps its handles hidden with it, cut like its outline.
-fn widget_resize_handles(app: &mut FlowApp, ui: &mut Ui, placed: &[crate::render::Placed], body: Rect, s: f32) {
-    let Some(id) = app.selected else { return };
+fn widget_resize_handles(canvas: &mut CanvasView, editor: &mut Editor, ui: &mut Ui, placed: &[crate::render::Placed], body: Rect, s: f32) {
+    let Some(id) = editor.selected else { return };
     let Some(sel) = placed.iter().find(|p| p.id == id) else { return };
-    let Some(root) = app.root() else { return };
+    let Some(root) = editor.root() else { return };
     if root.id == id { return; }
     let Some(node) = root.find(id) else { return };
     // A divider's height is its space, not a size the handles drag (widgets/flutterflow/11-verticaldivider: none); a
@@ -1413,7 +1459,7 @@ fn widget_resize_handles(app: &mut FlowApp, ui: &mut Ui, placed: &[crate::render
     let parent_rect = root.parent_of(id).and_then(|(pid, _)| placed.iter().find(|p| p.id == pid)).map(|p| p.rect);
     let centred = [parent_rect.is_some_and(|r| (r.center().x - sel.rect.center().x).abs() < 1.0), parent_rect.is_some_and(|r| (r.center().y - sel.rect.center().y).abs() < 1.0)];
     let rect = sel.rect;
-    let (snapping, snap) = (app.canvas_settings.snapping, app.canvas_settings.snap);
+    let (snapping, snap) = (canvas.settings.snapping, canvas.settings.snap);
     for axis in 0..2 {
         if !fixed[axis] { continue; }
         let (center, size) = if axis == 0 { (rect.right_center(), vec2(8.0, 24.0)) } else { (rect.center_bottom(), vec2(24.0, 8.0)) };
@@ -1423,7 +1469,7 @@ fn widget_resize_handles(app: &mut FlowApp, ui: &mut Ui, placed: &[crate::render
         let response = response.on_hover_cursor(if axis == 0 { egui::CursorIcon::ResizeHorizontal } else { egui::CursorIcon::ResizeVertical });
         ui.painter().with_clip_rect(body.expand(2.0)).rect(handle, CornerRadius::same(4), Color32::from_rgb(0xC8, 0xE5, 0xE2), Stroke::new(1.0, Color32::from_rgb(0x32, 0x4E, 0x4B)), StrokeKind::Inside);
         let start_id = egui::Id::new(("widget-resize-start", id, axis));
-        let Some(mut node_part) = app.selected_node_mut() else { return };
+        let Some(mut node_part) = editor.selected_node_mut() else { return };
         let node = &mut *node_part;
         let value = if axis == 0 { &mut node.props.width } else { &mut node.props.height };
         if response.drag_started() { ui.data_mut(|d| d.insert_temp(start_id, (*value, 0.0f32))); }
@@ -1441,7 +1487,7 @@ fn widget_resize_handles(app: &mut FlowApp, ui: &mut Ui, placed: &[crate::render
 /// Show Resize Bars (round13/resize-bars-on.png, resize-dragged.png): grips 4 × 20 (#636A72) 9
 /// from the right and bottom edges of the screen and a corner grip; dragging resizes the preview
 /// screen about its centre and the device becomes "Custom" (the scale stays while dragging).
-fn screen_resize_bars(app: &mut FlowApp, ui: &mut Ui, screen: Rect, dsize: egui::Vec2, s: f32) {
+fn screen_resize_bars(canvas: &mut CanvasView, ui: &mut Ui, screen: Rect, dsize: egui::Vec2, s: f32) {
     let grip = Color32::from_rgb(0x63, 0x6A, 0x72);
     let bars = [
         (0usize, Rect::from_center_size(screen.right_center() + vec2(9.0, 0.0), vec2(4.0, 20.0)), egui::CursorIcon::ResizeHorizontal),
@@ -1461,7 +1507,7 @@ fn screen_resize_bars(app: &mut FlowApp, ui: &mut Ui, screen: Rect, dsize: egui:
         let start_id = egui::Id::new(("screen-resize-start", which));
         if response.drag_started() {
             ui.data_mut(|d| d.insert_temp(start_id, (dsize, egui::Vec2::ZERO)));
-            app.zoom = Some(s);
+            canvas.zoom = Some(s);
         }
         if response.dragged() {
             let (start, pulled) = ui.data(|d| d.get_temp::<(egui::Vec2, egui::Vec2)>(start_id)).unwrap_or((dsize, egui::Vec2::ZERO));
@@ -1469,7 +1515,7 @@ fn screen_resize_bars(app: &mut FlowApp, ui: &mut Ui, screen: Rect, dsize: egui:
             ui.data_mut(|d| d.insert_temp(start_id, (start, pulled)));
             let w = if which != 1 { (start.x + 2.0 * pulled.x).round().max(200.0) } else { start.x };
             let h = if which != 0 { (start.y + 2.0 * pulled.y).round().max(200.0) } else { start.y };
-            app.custom_device = Some(if app.landscape { [h, w] } else { [w, h] });
+            canvas.custom_device = Some(if canvas.landscape { [h, w] } else { [w, h] });
         }
     }
 }
@@ -1486,14 +1532,14 @@ fn mouse_cursor(name: &str) -> Option<egui::CursorIcon> {
     })
 }
 
-pub fn preview(app: &mut FlowApp, ui: &mut Ui) { preview_with_header(app, ui, true); }
+pub fn preview(canvas: &mut CanvasView, preview: &mut PreviewState, dart_preview: &mut DartPreview, editor: &mut Editor, ui: &mut Ui) { preview_with_header(canvas, preview, dart_preview, editor, ui, true); }
 
 /// The device without Preview Mode's header: Test Mode draws its own session toolbar above it.
-pub fn preview_body(app: &mut FlowApp, ui: &mut Ui) { preview_with_header(app, ui, false); }
+pub fn preview_body(canvas: &mut CanvasView, preview: &mut PreviewState, dart_preview: &mut DartPreview, editor: &mut Editor, ui: &mut Ui) { preview_with_header(canvas, preview, dart_preview, editor, ui, false); }
 
 /// PreviewQuickToggles (0x2808cc0), shared by Preview Mode and Test Mode's session.
-pub(crate) fn preview_quick_toggles(app: &mut FlowApp, ui: &mut Ui, full: Rect) {
-    let buttons = if app.canvas_frame { 6.0 } else { 5.0 };
+pub(crate) fn preview_quick_toggles(canvas: &mut CanvasView, ui: &mut Ui, full: Rect) {
+    let buttons = if canvas.frame { 6.0 } else { 5.0 };
     let bb = Rect::from_center_size(pos2(full.center().x, full.bottom() - 28.0), vec2(buttons * 32.0 + 3.0 * 9.0 + 14.0, 34.0));
     pill(ui, bb);
     let mut bx = bb.left() + 8.0;
@@ -1511,40 +1557,40 @@ pub(crate) fn preview_quick_toggles(app: &mut FlowApp, ui: &mut Ui, full: Rect) 
         ui.painter().line_segment([pos2(x, bb.top() + 9.0), pos2(x, bb.bottom() - 9.0)], Stroke::new(1.0, BORDER));
         *bx += 9.0;
     };
-    if btn(ui, &mut bx, "frame", lucide('\u{e163}'), app.canvas_frame, if app.canvas_frame { "Hide device frame" } else { "Show device frame" }) {
-        app.canvas_frame = !app.canvas_frame;
+    if btn(ui, &mut bx, "frame", lucide('\u{e163}'), canvas.frame, if canvas.frame { "Hide device frame" } else { "Show device frame" }) {
+        canvas.frame = !canvas.frame;
     }
-    if app.canvas_frame && btn(ui, &mut bx, "status", lucide('\u{e435}'), app.canvas_status_bar, if app.canvas_status_bar { "Hide system UI" } else { "Show system UI" }) {
-        app.canvas_status_bar = !app.canvas_status_bar;
+    if canvas.frame && btn(ui, &mut bx, "status", lucide('\u{e435}'), canvas.status_bar, if canvas.status_bar { "Hide system UI" } else { "Show system UI" }) {
+        canvas.status_bar = !canvas.status_bar;
     }
-    if btn(ui, &mut bx, "safe_area", lucide('\u{e1cb}'), app.canvas_safe_area, if app.canvas_safe_area { "Disable safe area" } else { "Enable safe area" }) {
-        app.canvas_safe_area = !app.canvas_safe_area;
-    }
-    divider(ui, &mut bx);
-    if btn(ui, &mut bx, "keyboard", lucide('\u{e284}'), app.canvas_keyboard, if app.canvas_keyboard { "Hide keyboard" } else { "Show keyboard" }) {
-        app.canvas_keyboard = !app.canvas_keyboard;
+    if btn(ui, &mut bx, "safe_area", lucide('\u{e1cb}'), canvas.safe_area, if canvas.safe_area { "Disable safe area" } else { "Enable safe area" }) {
+        canvas.safe_area = !canvas.safe_area;
     }
     divider(ui, &mut bx);
-    if btn(ui, &mut bx, "dark", lucide(if app.canvas_dark { '\u{e178}' } else { '\u{e11e}' }), app.canvas_dark, if app.canvas_dark { "Switch to light mode" } else { "Switch to dark mode" }) {
-        app.canvas_dark = !app.canvas_dark;
+    if btn(ui, &mut bx, "keyboard", lucide('\u{e284}'), canvas.keyboard, if canvas.keyboard { "Hide keyboard" } else { "Show keyboard" }) {
+        canvas.keyboard = !canvas.keyboard;
+    }
+    divider(ui, &mut bx);
+    if btn(ui, &mut bx, "dark", lucide(if canvas.dark { '\u{e178}' } else { '\u{e11e}' }), canvas.dark, if canvas.dark { "Switch to light mode" } else { "Switch to dark mode" }) {
+        canvas.dark = !canvas.dark;
     }
 }
 
-fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
+fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart_preview: &mut DartPreview, editor: &mut Editor, ui: &mut Ui, header: bool) {
     let full = ui.max_rect();
     ui.painter().rect_filled(full, CornerRadius::ZERO, Color32::from_rgb(0x10, 0x11, 0x14));
     // Leave the header and the quick toggles their bands: the device fits between them.
     let area = Rect::from_min_max(
-        pos2(full.left(), if header { if app.preview_screenshot_mode { full.top() + 8.0 } else { full.top() + 110.0 } } else { full.top() }),
+        pos2(full.left(), if header { if preview.screenshot_mode { full.top() + 8.0 } else { full.top() + 110.0 } } else { full.top() }),
         pos2(full.right(), full.bottom() - 52.0),
     );
-    let dev = app.current_device();
-    let dsize = device_size(&dev, app.landscape);
-    let s = (fit_scale(area, dsize).min(1.2) * app.preview_zoom).clamp(0.1, 3.0);
+    let dev = canvas.current_device();
+    let dsize = device_size(&dev, canvas.landscape);
+    let s = (fit_scale(area, dsize).min(1.2) * preview.zoom).clamp(0.1, 3.0);
 
     // Preview App as FlutterFlow's preview page: breadcrumb and Share above, Known Issues/Screenshot
     // Mode/zoom below, the preview rail on the left, then the device.
-    if header && !app.preview_screenshot_mode {
+    if header && !preview.screenshot_mode {
         let bar = Rect::from_min_size(full.min, vec2(full.width(), 98.0));
         ui.painter().rect_filled(bar, 0.0, BG);
         let icon = |ui: &mut Ui, r: Rect, glyph: char, tip: &str, active: bool| -> bool {
@@ -1558,8 +1604,8 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
         let back = Rect::from_center_size(pos2(full.left() + 30.0, row1.center().y), vec2(28.0, 28.0));
         ui.painter().text(back.center(), Align2::CENTER_CENTER, crate::nav_icons::glyph("arrow_back").to_string(), crate::nav_icons::font(17.0), MUTED);
         if ui.interact(back, ui.id().with("preview-back"), Sense::click()).on_hover_text("Back to the builder").clicked() {
-            app.preview = None;
-            app.preview_kind = crate::app::PreviewKind::Preview;
+            preview.running = None;
+            preview.kind = crate::preview::PreviewKind::Preview;
             return;
         }
         let x = full.left() + 56.0;
@@ -1567,8 +1613,8 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
         let text = |ui: &Ui, at: f32, s: String, color: Color32, size: f32| {
             ui.painter().text(pos2(at, row1.center().y), Align2::LEFT_CENTER, &s, FontId::proportional(size), color);
         };
-        text(ui, cx, app.project.name.clone(), TEXT, 13.0);
-        cx += 12.0 + app.project.name.len() as f32 * 7.0;
+        text(ui, cx, editor.project.name.clone(), TEXT, 13.0);
+        cx += 12.0 + editor.project.name.len() as f32 * 7.0;
         text(ui, cx, "›".into(), MUTED, 14.0);
         cx += 18.0;
         ui.painter().text(pos2(cx + 6.0, row1.center().y), Align2::CENTER_CENTER, crate::nav_icons::glyph("visibility").to_string(), crate::nav_icons::font(15.0), MUTED);
@@ -1581,10 +1627,10 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
         ui.painter().text(dr.left_center() + vec2(34.0, 0.0), Align2::LEFT_CENTER, dev.name, FontId::proportional(12.5), TEXT);
         ui.painter().text(dr.right_center() - vec2(13.0, 0.0), Align2::RIGHT_CENTER, "⏷", FontId::proportional(11.0), MUTED);
         let dr = ui.interact(dr, ui.id().with("preview-device"), Sense::click());
-        egui::Popup::menu(&dr).show(|ui| device_menu(app, ui));
+        egui::Popup::menu(&dr).show(|ui| device_menu(canvas, ui));
         let bezel = Rect::from_center_size(pos2(dr.rect.right() + 24.0, row1.center().y), vec2(28.0, 28.0));
-        if icon(ui, bezel, crate::nav_icons::glyph("stay_current_portrait"), if app.canvas_frame { "Hide device frame" } else { "Show device frame" }, app.canvas_frame) {
-            app.canvas_frame = !app.canvas_frame;
+        if icon(ui, bezel, crate::nav_icons::glyph("stay_current_portrait"), if canvas.frame { "Hide device frame" } else { "Show device frame" }, canvas.frame) {
+            canvas.frame = !canvas.frame;
         }
         let share = Rect::from_min_size(pos2(full.right() - 100.0, row1.center().y - 15.0), vec2(86.0, 30.0));
         ui.painter().rect(share, CornerRadius::same(8), PANEL2, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
@@ -1594,14 +1640,14 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
             ui.set_min_width(280.0);
             ui.label(RichText::new("Share Preview").strong().color(TEXT));
             ui.label(RichText::new("Preview links are local. Use the Run Mode link to open the compiled app.").size(11.5).color(MUTED));
-            if let Some(link) = app.dart_preview.share_link() {
+            if let Some(link) = dart_preview.share_link() {
                 ui.label(RichText::new(&link).size(11.5).color(ACCENT_HI));
                 if ui.button("Copy link").clicked() { ui.ctx().copy_text(link); ui.close(); }
             }
         });
         // Row 2: Known Issues, Screenshot Mode, zoom, fullscreen, settings.
         let row2 = Rect::from_min_size(pos2(full.left(), full.top() + 52.0), vec2(full.width(), 42.0));
-        let issues = app.issues();
+        let issues = editor.issues();
         let errors = issues.iter().filter(|(s, _, _)| *s == 2).count();
         let warnings = issues.iter().filter(|(s, _, _)| *s == 1).count();
         let known = Rect::from_min_size(pos2(full.left() + 56.0, row2.center().y - 15.0), vec2(190.0, 30.0));
@@ -1626,35 +1672,35 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
         ui.painter().text(settings.rect.center(), Align2::CENTER_CENTER, crate::nav_icons::glyph("settings").to_string(), crate::nav_icons::font(17.0), MUTED);
         egui::Popup::menu(&settings.on_hover_text("Preview settings")).show(|ui| {
             ui.set_min_width(240.0);
-            ui.checkbox(&mut app.canvas_frame, "Device frame");
-            ui.checkbox(&mut app.canvas_status_bar, "System UI");
-            ui.checkbox(&mut app.canvas_safe_area, "Safe area");
-            ui.checkbox(&mut app.canvas_keyboard, "Keyboard");
-            ui.checkbox(&mut app.canvas_dark, "Dark mode");
-            if ui.button("Restart preview").clicked() { app.start_preview(); ui.close(); }
+            ui.checkbox(&mut canvas.frame, "Device frame");
+            ui.checkbox(&mut canvas.status_bar, "System UI");
+            ui.checkbox(&mut canvas.safe_area, "Safe area");
+            ui.checkbox(&mut canvas.keyboard, "Keyboard");
+            ui.checkbox(&mut canvas.dark, "Dark mode");
+            if ui.button("Restart preview").clicked() { preview.start(editor, canvas.dark); ui.close(); }
         });
         rx = settings_rect.left() - 10.0;
         let fullscreen = Rect::from_center_size(pos2(rx - 14.0, row2.center().y), vec2(28.0, 28.0));
-        if icon(ui, fullscreen, crate::nav_icons::glyph("fullscreen"), "Full screen", app.preview_fullscreen) {
-            app.preview_fullscreen = !app.preview_fullscreen;
-            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Fullscreen(app.preview_fullscreen));
+        if icon(ui, fullscreen, crate::nav_icons::glyph("fullscreen"), "Full screen", preview.fullscreen) {
+            preview.fullscreen = !preview.fullscreen;
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Fullscreen(preview.fullscreen));
         }
         rx = fullscreen.left() - 10.0;
         let zoom_in = Rect::from_center_size(pos2(rx - 12.0, row2.center().y), vec2(26.0, 26.0));
-        if icon(ui, zoom_in, crate::nav_icons::glyph("add"), "Zoom in", false) { app.preview_zoom = (app.preview_zoom + 0.25).min(2.0); }
+        if icon(ui, zoom_in, crate::nav_icons::glyph("add"), "Zoom in", false) { preview.zoom = (preview.zoom + 0.25).min(2.0); }
         rx = zoom_in.left() - 2.0;
         let fit = Rect::from_center_size(pos2(rx - 20.0, row2.center().y), vec2(38.0, 26.0));
         ui.painter().text(fit.center(), Align2::CENTER_CENTER, "Fit", FontId::proportional(12.0), TEXT);
-        if ui.interact(fit, ui.id().with("preview-fit"), Sense::click()).clicked() { app.preview_zoom = 1.0; }
+        if ui.interact(fit, ui.id().with("preview-fit"), Sense::click()).clicked() { preview.zoom = 1.0; }
         rx = fit.left() - 2.0;
         let zoom_out = Rect::from_center_size(pos2(rx - 12.0, row2.center().y), vec2(26.0, 26.0));
-        if icon(ui, zoom_out, crate::nav_icons::glyph("remove"), "Zoom out", false) { app.preview_zoom = (app.preview_zoom - 0.25).max(0.25); }
+        if icon(ui, zoom_out, crate::nav_icons::glyph("remove"), "Zoom out", false) { preview.zoom = (preview.zoom - 0.25).max(0.25); }
         rx = zoom_out.left() - 14.0;
         let shot = Rect::from_min_size(pos2(rx - 136.0, row2.center().y - 14.0), vec2(136.0, 28.0));
         ui.painter().text(shot.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, "▣", FontId::proportional(13.0), MUTED);
         ui.painter().text(shot.left_center() + vec2(28.0, 0.0), Align2::LEFT_CENTER, "Screenshot Mode", FontId::proportional(12.0), TEXT);
         if ui.interact(shot, ui.id().with("preview-screenshot-mode"), Sense::click()).clicked() {
-            app.preview_screenshot_mode = true;
+            preview.screenshot_mode = true;
         }
         // The preview rail (icons of the original's preview page).
         let rail = [
@@ -1667,15 +1713,15 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
             let r = Rect::from_center_size(pos2(full.left() + 22.0, full.top() + 120.0 + 34.0 * i as f32), vec2(28.0, 28.0));
             let _ = icon(ui, r, crate::nav_icons::glyph(glyph), tip, false);
         }
-    } else if header && app.preview_screenshot_mode {
+    } else if header && preview.screenshot_mode {
         let done = Rect::from_min_size(pos2(full.left() + 16.0, full.top() + 16.0), vec2(150.0, 30.0));
         ui.painter().rect(done, CornerRadius::same(8), PANEL2, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
         ui.painter().text(done.center(), Align2::CENTER_CENTER, "Exit screenshot mode", FontId::proportional(12.0), TEXT);
-        if ui.interact(done, ui.id().with("preview-exit-shot"), Sense::click()).clicked() { app.preview_screenshot_mode = false; }
+        if ui.interact(done, ui.id().with("preview-exit-shot"), Sense::click()).clicked() { preview.screenshot_mode = false; }
     }
 
-    if header && !app.preview_screenshot_mode {
-        preview_quick_toggles(app, ui, full);
+    if header && !preview.screenshot_mode {
+        preview_quick_toggles(canvas, ui, full);
     }
 
     let center = area.center();
@@ -1683,25 +1729,25 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
     let screen_rect = draw_frame(&painter, center, dsize * s, &dev, s);
     ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(crate::light_editor::KEEP_RECT), screen_rect));
 
-    let Some(mut pv) = app.preview.take() else { return };
-    pv.rt.text_scale = Some(app.canvas_settings.text_scale());
+    let Some(mut pv) = preview.running.take() else { return };
+    pv.rt.text_scale = Some(canvas.settings.text_scale());
     pv.rt.live_inputs = true;
-    let page_id = *pv.stack.last().unwrap_or(&app.project.initial_page);
-    let Some(page) = app.project.page(page_id).cloned() else {
-        app.preview = None;
-        app.preview_kind = crate::app::PreviewKind::Preview;
+    let page_id = *pv.stack.last().unwrap_or(&editor.project.initial_page);
+    let Some(page) = editor.project.page(page_id).cloned() else {
+        preview.running = None;
+        preview.kind = crate::preview::PreviewKind::Preview;
         return;
     };
     let args = ScreenArgs {
         chrome: None,
-        project: &app.project,
+        project: &editor.project,
         root: &page.root,
         page: Some(&page),
         rt: &pv.rt,
         dark: pv.dark,
         preview: true,
         viewport: dsize,
-        time: app.time,
+        time: editor.time,
         anim_t0: pv.t0,
         s,
         // A page never scrolls as a whole (its scroll views do, in the runtime).
@@ -1711,7 +1757,7 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
     };
     // page transition (TransitionInfo: fade by default, 300 ms)
     let (tkind, tms) = pv.transition.clone();
-    let tt = if tms > 0.0 { (((app.time - pv.t0) * 1000.0) as f32 / tms).clamp(0.0, 1.0) } else { 1.0 };
+    let tt = if tms > 0.0 { (((editor.time - pv.t0) * 1000.0) as f32 / tms).clamp(0.0, 1.0) } else { 1.0 };
     let ease = 1.0 - (1.0 - tt).powi(3);
     let mut screen_painter = painter.with_clip_rect(screen_rect);
     let mut shown = screen_rect;
@@ -1729,7 +1775,7 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
         ui.ctx().request_repaint();
     }
     // The page the transition leaves stays under the one coming in.
-    if let Some(from) = pv.from.filter(|_| tt < 1.0 && tkind != "None").and_then(|id| app.project.page(id)).cloned() {
+    if let Some(from) = pv.from.filter(|_| tt < 1.0 && tkind != "None").and_then(|id| editor.project.page(id)).cloned() {
         let under = ScreenArgs { root: &from.root, page: Some(&from), anim_t0: pv.t0 - 10.0, can_go_back: pv.stack.len() > 2, ..args };
         crate::layout::paint::unrecorded(|| draw_screen(&painter.with_clip_rect(screen_rect), screen_rect, &under));
     }
@@ -1754,10 +1800,10 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
     // Theme › Scrollbar: the thumb on the page and on each scrollable, always when "Thumb always
     // visible" is on, otherwise while it scrolls.
     {
-        let get = |k: &str| crate::settings::get(&app.project, &format!("theme.scrollbar.{k}"), "");
+        let get = |k: &str| crate::settings::get(&editor.project, &format!("theme.scrollbar.{k}"), "");
         let num = |k: &str, d: f32| get(k).trim().parse::<f32>().ok().filter(|v| v.is_finite()).unwrap_or(d);
         let always = get("always") == "true";
-        let thumb = app.project.theme.colors.iter().find(|c| c.name == get("thumb")).map(|c| crate::render::c32(if pv.dark { c.dark } else { c.light }))
+        let thumb = editor.project.theme.colors.iter().find(|c| c.name == get("thumb")).map(|c| crate::render::c32(if pv.dark { c.dark } else { c.light }))
             .unwrap_or(if pv.dark { Color32::from_white_alpha(120) } else { Color32::from_black_alpha(110) });
         let (thick, radius, min_len, main_m, cross_m) = (num("thickness", 4.0) * s, num("radius", 8.0) * s, num("min_thumb", 18.0) * s, num("main_margin", 0.0) * s, num("cross_margin", 2.0) * s);
         let moving = wheel != 0.0;
@@ -1782,7 +1828,7 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
     // (ScrollablePositionedList's `scrollTo(index:, alignment:)`), from the items' whole boxes (the dump's rows, not
     // cut to the view) and the list's offset now; applied from the next frame.
     if let Some((list, index, alignment)) = pv.scroll_to_item.take() {
-        let template = crate::app::find_node(&app.project, list).and_then(|n| n.children.first()).map(|t| t.id);
+        let template = crate::app::find_node(&editor.project, list).and_then(|n| n.children.first()).map(|t| t.id);
         let area = out.placed.iter().find(|p| p.id == list && p.scroll_extent > 0.0);
         let row = |id: u64| out.rows.iter().filter(move |r| r.id == id && r.role == "outer");
         if let (Some(area), Some(template), Some(view)) = (area, template, row(list).next()) {
@@ -1808,7 +1854,7 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
         .iter()
         .filter(|p| p.kind == Kind::ListView)
         .filter_map(|p| {
-            let n = crate::app::find_node(&app.project, p.id)?;
+            let n = crate::app::find_node(&editor.project, p.id)?;
             let lv = n.props.list_view();
             if !lv.reorderable {
                 return None;
@@ -1834,7 +1880,7 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
     let mut order: Vec<&crate::render::Placed> = out.placed.iter().collect();
     order.sort_by_key(|p| p.depth);
     for pl in order {
-        let Some(node) = crate::app::find_node(&app.project, pl.id) else { continue };
+        let Some(node) = crate::app::find_node(&editor.project, pl.id) else { continue };
         let r = pl.rect.intersect(out.body);
         if !r.is_positive() {
             continue;
@@ -1890,7 +1936,7 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
             let trigger = node.props.form().tooltip_trigger.as_str();
             if at.is_some_and(|q| r.contains(q)) && ((trigger == "Tap" && tap) || (trigger == "Long Press" && long)) {
                 let ms = crate::widget_specs::opt(&node.props, k, "show").unwrap_or(1500.0);
-                pv.tooltip = Some((pl.id, app.time + ms as f64 / 1000.0));
+                pv.tooltip = Some((pl.id, editor.time + ms as f64 / 1000.0));
             }
         }
         if !input && node.flows.is_empty() {
@@ -1902,14 +1948,14 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
             // and error are the canvas's, which leaves the text to this box).
             let v = pv.rt.vals.entry(pl.id).or_default();
             let inner = pl.parts.first().copied().unwrap_or(pl.rect);
-            let style = app.project.theme.style(node.props.style());
+            let style = editor.project.theme.style(node.props.style());
             let size = if node.props.font_size() > 0.0 { node.props.font_size() } else if node.props.style().is_empty() { 16.0 } else { style.size };
             let te = egui::TextEdit::singleline(&mut v.text)
                 .password(node.props.obscure())
                 .frame(false)
                 .margin(egui::Margin::ZERO)
                 .font(FontId::proportional(size * s))
-                .text_color(crate::render::c32(app.project.theme.color("Primary Text", pv.dark)))
+                .text_color(crate::render::c32(editor.project.theme.color("Primary Text", pv.dark)))
                 .vertical_align(egui::Align::Center);
             let resp = ui.put(inner, te);
             pv.rt.constants.insert(format!("focus.{}", pl.id), resp.has_focus().to_string());
@@ -1935,7 +1981,7 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
                 .hint_text(RichText::new(node.props.hint()).color(Color32::TRANSPARENT))
                 .frame(false)
                 .font(FontId::proportional(14.0 * s))
-                .text_color(crate::render::c32(app.project.theme.color("Primary Text", pv.dark)))
+                .text_color(crate::render::c32(editor.project.theme.color("Primary Text", pv.dark)))
                 .vertical_align(egui::Align::Center);
             let resp = ui.put(input, te);
             if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) && !v.draft.trim().is_empty() {
@@ -2140,7 +2186,7 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
             Kind::FlippableCard => {
                 if resp.clicked() && crate::widget_specs::on(p, k, "flip_tap") {
                     v.on = Some(!v.on.unwrap_or(false));
-                    v.num = Some(app.time as f32);
+                    v.num = Some(editor.time as f32);
                     changed = true;
                 }
             }
@@ -2273,16 +2319,16 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
             let to = items.iter().enumerate().filter(|(i, r)| *i != from && r.center().y < moved.center().y).count();
             if resp.dragged() {
                 // The item as generated, with its own values.
-                let item = crate::app::find_node(&app.project, dragging).and_then(|n| {
-                    crate::inspector::expand_dynamic(n, &app.project, &pv.rt).and_then(|e| e.children.get(from).cloned()).or_else(|| n.children.first().cloned())
+                let item = crate::app::find_node(&editor.project, dragging).and_then(|n| {
+                    crate::inspector::expand_dynamic(n, &editor.project, &pv.rt).and_then(|e| e.children.get(from).cloned()).or_else(|| n.children.first().cloned())
                 });
                 if let Some(item) = item {
-                    let mut r = Renderer::new(&app.project, &pv.rt, screen_painter.clone(), pv.dark, s, true, app.time);
+                    let mut r = Renderer::new(&editor.project, &pv.rt, screen_painter.clone(), pv.dark, s, true, editor.time);
                     r.draw(&item, moved, 0);
                 }
                 let others: Vec<&Rect> = items.iter().enumerate().filter(|(i, _)| *i != from).map(|(_, r)| r).collect();
                 let line_y = others.get(to).map(|r| r.top()).or(others.last().map(|r| r.bottom())).unwrap_or(moved.top());
-                let colour = crate::render::c32(app.project.theme.color("Primary", pv.dark));
+                let colour = crate::render::c32(editor.project.theme.color("Primary", pv.dark));
                 screen_painter.line_segment([pos2(moved.left(), line_y), pos2(moved.right(), line_y)], Stroke::new(2.0, colour));
                 ui.ctx().request_repaint();
             }
@@ -2292,7 +2338,7 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
                     let new_index = if to > from { to + 1 } else { to };
                     pv.rt.page_state.insert("reorderableOldIndex".into(), from.to_string());
                     pv.rt.page_state.insert("reorderableNewIndex".into(), new_index.to_string());
-                    if let Some(n) = crate::app::find_node(&app.project, *list) {
+                    if let Some(n) = crate::app::find_node(&editor.project, *list) {
                         for f in n.flows.iter().filter(|f| f.trigger == Trigger::OnReorder) {
                             to_run.extend(f.actions.clone());
                         }
@@ -2304,7 +2350,7 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
 
     // pin code typing
     if let Some(pid) = pv.focus_pin {
-        let len = crate::app::find_node(&app.project, pid).map(|n| n.props.columns() as usize).unwrap_or(4);
+        let len = crate::app::find_node(&editor.project, pid).map(|n| n.props.columns() as usize).unwrap_or(4);
         let events = ui.input(|i| i.events.clone());
         let v = pv.rt.vals.entry(pid).or_default();
         let previous = v.text.clone();
@@ -2324,7 +2370,7 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
             }
         }
         if previous != v.text {
-            if let Some(node)=crate::app::find_node(&app.project,pid) {
+            if let Some(node)=crate::app::find_node(&editor.project,pid) {
                 for flow in &node.flows {if flow.trigger==Trigger::OnChanged || (flow.trigger==Trigger::OnCompleted && v.text.chars().count()==len) {to_run.extend(flow.actions.clone());}}
             }
         }
@@ -2334,13 +2380,13 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
     // DropdownButton2): Fill Color, Menu Elevation, Max Height, the Horizontal / Vertical offset,
     // Is Searchable's field and Search Hint Text, Allow Multi Select's ticks. A tap elsewhere closes it.
     if let Some(id) = pv.menu {
-        match out.placed.iter().find(|q| q.id == id).map(|q| q.rect).zip(crate::app::find_node(&app.project, id).cloned()) {
+        match out.placed.iter().find(|q| q.id == id).map(|q| q.rect).zip(crate::app::find_node(&editor.project, id).cloned()) {
             None => pv.menu = None,
             Some((anchor, node)) => {
                 use crate::widget_specs as ws;
                 let (p, k) = (&node.props, node.kind);
                 let dd = k == Kind::DropDown;
-                let renderer = Renderer::new(&app.project, &pv.rt, painter.clone(), pv.dark, s, true, app.time);
+                let renderer = Renderer::new(&editor.project, &pv.rt, painter.clone(), pv.dark, s, true, editor.time);
                 let fill = if dd { renderer.sc(p, k, "fill") } else { renderer.sc(p, k, "background") };
                 let text_col = if dd {
                     if *p.color() == ColorRef::None { renderer.tc("Primary Text") } else { renderer.color(p.color()) }
@@ -2358,13 +2404,13 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
                 // A LanguageSelector lists the app's languages by name (`localization::codes`, `languageName`: what its
                 // build shows).
                 let options: Vec<String> = if k == Kind::LanguageSelector {
-                    crate::localization::codes(&app.project).iter().map(|c| crate::widgets::language_selector::language_name(c)).collect()
+                    crate::localization::codes(&editor.project).iter().map(|c| crate::widgets::language_selector::language_name(c)).collect()
                 } else {
                     // Each option as the app shows it: its label when it has one (Add Option Labels), in the language
                     // shown (VocoStar's language menu listed « ar », « zh »…).
                     let labels: Vec<String> = p.spec.get("option_labels").filter(|v| *v == "true").and_then(|_| p.spec.get("option_label_list"))
                         .map(|l| l.split('\n').map(str::to_string).collect()).unwrap_or_default();
-                    p.options().iter().enumerate().map(|(i, o)| crate::localization::preview_text(&app.project, labels.get(i).filter(|l| !l.is_empty()).unwrap_or(o))).collect()
+                    p.options().iter().enumerate().map(|(i, o)| crate::localization::preview_text(&editor.project, labels.get(i).filter(|l| !l.is_empty()).unwrap_or(o))).collect()
                 };
                 let items: Vec<(usize, String)> = options.iter().enumerate().filter(|(_, o)| query.is_empty() || o.to_lowercase().contains(&query)).map(|(i, o)| (i, o.clone())).collect();
                 let offset = if dd { vec2(ws::opt(p, k, "offset_x").unwrap_or(0.0), ws::opt(p, k, "offset_y").unwrap_or(0.0)) * s } else { egui::Vec2::ZERO };
@@ -2417,7 +2463,7 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
                             v.sel = Some(*i);
                             picked = true;
                             // A Language Selector sets the app's language (`setAppLanguage` in its onChanged).
-                            if k == Kind::LanguageSelector { pv.language = crate::localization::codes(&app.project).get(*i).cloned(); }
+                            if k == Kind::LanguageSelector { pv.language = crate::localization::codes(&editor.project).get(*i).cloned(); }
                         }
                         for f in node.flows.iter().filter(|f| f.trigger == Trigger::OnChanged || f.trigger == Trigger::OnSelected) {
                             pv.queue.extend(f.actions.clone());
@@ -2437,13 +2483,13 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
     // (Tail Width, Tail Length) and Offset, below its widget or above it (Prefer Above, or when
     // there's no room below).
     if let Some((id, until)) = pv.tooltip {
-        match out.placed.iter().find(|q| q.id == id).map(|q| q.rect).zip(crate::app::find_node(&app.project, id).cloned()) {
-            Some((target, node)) if app.time < until => {
+        match out.placed.iter().find(|q| q.id == id).map(|q| q.rect).zip(crate::app::find_node(&editor.project, id).cloned()) {
+            Some((target, node)) if editor.time < until => {
                 use crate::widget_specs as ws;
                 let (p, k) = (&node.props, node.kind);
-                let renderer = Renderer::new(&app.project, &pv.rt, painter.clone(), pv.dark, s, true, app.time);
+                let renderer = Renderer::new(&editor.project, &pv.rt, painter.clone(), pv.dark, s, true, editor.time);
                 let background = renderer.sc(p, k, "background");
-                let style = app.project.theme.style(if p.style().is_empty() { "Body Large" } else { p.style() });
+                let style = editor.project.theme.style(if p.style().is_empty() { "Body Large" } else { p.style() });
                 let colour = renderer.text_color(p.color(), if p.style().is_empty() { "Body Large" } else { p.style() });
                 let text = renderer.resolve(p.text());
                 drop(renderer);
@@ -2496,19 +2542,19 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
         if ui.interact(f, ui.id().with("pvfab"), Sense::click()).clicked() {
             // The FAB runs its actions (kept on its child, `ff_import_widgets`), else says it was tapped.
             let flows: Vec<Action> = page.fab_options.child.as_ref().map(|c| c.flows.iter().filter(|f| f.trigger == Trigger::OnTap).flat_map(|f| f.actions.clone()).collect()).unwrap_or_default();
-            if flows.is_empty() { pv.snack = Some(("Floating button tapped".into(), app.time + 2.0)); } else { to_run.extend(flows); }
+            if flows.is_empty() { pv.snack = Some(("Floating button tapped".into(), editor.time + 2.0)); } else { to_run.extend(flows); }
         }
     }
     // The widgets of the AppBar's slots (Leading, Actions, title, Bottom): their taps run their actions, the deepest
     // first registered last (it wins the tap, as in the body).
-    slot_taps(ui, &app.project, &out.slots, "pv-slot", &mut to_run);
+    slot_taps(ui, &editor.project, &out.slots, "pv-slot", &mut to_run);
     // Keyboard focus: Tab / Shift+Tab through the widgets that take focus (Focus Order first, then
     // reading order), Enter or Space runs On Tap; the focus border as FullFocusIndicator draws it.
     {
         let typing = ui.ctx().wants_keyboard_input();
         let (tab, back, enter) = ui.input(|i| (i.key_pressed(egui::Key::Tab), i.modifiers.shift, i.key_pressed(egui::Key::Enter) || i.key_pressed(egui::Key::Space)));
         let mut order: Vec<(f32, f32, f32, u64)> = out.placed.iter().filter(|pl| pl.in_component.is_none()).filter_map(|pl| {
-            let node = crate::app::find_node(&app.project, pl.id)?;
+            let node = crate::app::find_node(&editor.project, pl.id)?;
             crate::inspector::allow_focus_border(node).then(|| (node.inspector.focus_order.filter(|o| *o > 0.0).unwrap_or(f32::MAX), pl.rect.top().round(), pl.rect.left(), pl.id))
         }).collect();
         order.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
@@ -2524,12 +2570,12 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
             pv.key_focus = Some(order[next].3);
         }
         if let Some(id) = pv.key_focus {
-            if let (Some(pl), Some(node)) = (out.placed.iter().find(|p| p.id == id), crate::app::find_node(&app.project, id)) {
+            if let (Some(pl), Some(node)) = (out.placed.iter().find(|p| p.id == id), crate::app::find_node(&editor.project, id)) {
                 if enter && !typing {
                     for f in node.flows.iter().filter(|f| f.trigger == Trigger::OnTap) { to_run.extend(f.actions.clone()); }
                 }
                 if let Some(f) = node.inspector.focus_border.as_ref().filter(|_| crate::inspector::shows_focus_border(node)) {
-                    let renderer = Renderer::new(&app.project, &pv.rt, painter.clone(), pv.dark, s, true, app.time);
+                    let renderer = Renderer::new(&editor.project, &pv.rt, painter.clone(), pv.dark, s, true, editor.time);
                     let colour = renderer.color(&f.color);
                     drop(renderer);
                     let border = pl.rect.expand(f.padding * s);
@@ -2568,27 +2614,27 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
         clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(&dev, s) as u8), Color32::from_black_alpha(110));
         let w = crate::page_elements::drawer_width(if end { &page.end_drawer_options } else { &page.drawer_options }, screen_rect.width(), s);
         let panel = if end { Rect::from_min_max(pos2(screen_rect.right() - w, screen_rect.top()), screen_rect.max) } else { Rect::from_min_size(screen_rect.min, vec2(w, screen_rect.height())) };
-        let bg = crate::render::c32(app.project.theme.color("Secondary Background", pv.dark));
-        let fg = crate::render::c32(app.project.theme.color("Primary Text", pv.dark));
+        let bg = crate::render::c32(editor.project.theme.color("Secondary Background", pv.dark));
+        let fg = crate::render::c32(editor.project.theme.color("Primary Text", pv.dark));
         clip.rect_filled(panel, CornerRadius::same((16.0 * s) as u8), bg);
         let block = ui.interact(screen_rect, ui.id().with("pvdrawerbg"), Sense::click());
         // The drawer's own content (`DrawerOptions::child`), its taps running its actions; else the app's pages.
         if let Some(child) = crate::page_elements::drawer_child(&page, if end { "End Drawer" } else { "Drawer" }) {
-            let cx = crate::screen::SlotCx { project: &app.project, rt: &pv.rt, painter: clip.clone(), dark: pv.dark, s, preview: true, time: app.time, viewport: dsize, device: &dev };
+            let cx = crate::screen::SlotCx { project: &editor.project, rt: &pv.rt, painter: clip.clone(), dark: pv.dark, s, preview: true, time: editor.time, viewport: dsize, device: &dev };
             let placed = crate::screen::draw_drawer_child(&cx, child, panel);
             let mut run = vec![];
-            slot_taps(ui, &app.project, &placed, "pv-drawer-slot", &mut run);
+            slot_taps(ui, &editor.project, &placed, "pv-drawer-slot", &mut run);
             let outside = block.clicked() && !pointer.is_some_and(|q| panel.contains(q));
             if !run.is_empty() || outside { pv.drawer = None; }
             pv.queue.extend(run);
         } else {
-        clip.text(panel.left_top() + vec2(24.0 * s, 70.0 * s), Align2::LEFT_CENTER, &app.project.name, FontId::new(22.0 * s, crate::render::bold_family()), fg);
+        clip.text(panel.left_top() + vec2(24.0 * s, 70.0 * s), Align2::LEFT_CENTER, &editor.project.name, FontId::new(22.0 * s, crate::render::bold_family()), fg);
         let mut picked = None;
-        for (i, pg) in app.project.pages.iter().enumerate() {
+        for (i, pg) in editor.project.pages.iter().enumerate() {
             let item = Rect::from_min_size(panel.left_top() + vec2(12.0 * s, 110.0 * s + i as f32 * 48.0 * s), vec2(panel.width() - 24.0 * s, 44.0 * s));
             let on = pg.id == page_id;
             if on {
-                clip.rect_filled(item, CornerRadius::same((10.0 * s) as u8), crate::render::c32(app.project.theme.color("Accent 1", pv.dark)));
+                clip.rect_filled(item, CornerRadius::same((10.0 * s) as u8), crate::render::c32(editor.project.theme.color("Accent 1", pv.dark)));
             }
             clip.text(item.left_center() + vec2(14.0 * s, 0.0), Align2::LEFT_CENTER, &pg.name, FontId::proportional(15.0 * s), fg);
             if block.clicked() && pointer.map(|q| item.contains(q)).unwrap_or(false) {
@@ -2615,13 +2661,13 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
     if let Some((title, msg)) = pv.dialog.clone() {
         clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(&dev, s) as u8), Color32::from_black_alpha(120));
         let r = Rect::from_center_size(screen_rect.center(), vec2(screen_rect.width() * 0.78, 170.0 * s));
-        let bg = crate::render::c32(app.project.theme.color("Secondary Background", pv.dark));
-        let fg = crate::render::c32(app.project.theme.color("Primary Text", pv.dark));
+        let bg = crate::render::c32(editor.project.theme.color("Secondary Background", pv.dark));
+        let fg = crate::render::c32(editor.project.theme.color("Primary Text", pv.dark));
         clip.rect_filled(r, CornerRadius::same((20.0 * s) as u8), bg);
         clip.text(r.left_top() + vec2(22.0 * s, 26.0 * s), Align2::LEFT_TOP, &title, FontId::new(20.0 * s, crate::render::bold_family()), fg);
         clip.text(r.left_top() + vec2(22.0 * s, 64.0 * s), Align2::LEFT_TOP, &msg, FontId::proportional(14.0 * s), fg);
         let ok = Rect::from_min_size(r.right_bottom() - vec2(70.0 * s, 46.0 * s), vec2(50.0 * s, 30.0 * s));
-        clip.text(ok.center(), Align2::CENTER_CENTER, "Ok", FontId::new(15.0 * s, crate::render::bold_family()), crate::render::c32(app.project.theme.color("Primary", pv.dark)));
+        clip.text(ok.center(), Align2::CENTER_CENTER, "Ok", FontId::new(15.0 * s, crate::render::bold_family()), crate::render::c32(editor.project.theme.color("Primary", pv.dark)));
         let block = ui.interact(screen_rect, ui.id().with("pvdialog"), Sense::click());
         if block.clicked() && pointer.map(|q| ok.expand(10.0).contains(q) || !r.contains(q)).unwrap_or(false) {
             pv.dialog = None;
@@ -2632,9 +2678,9 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
     if let Some(cf) = pv.confirm.clone() {
         clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(&dev, s) as u8), Color32::from_black_alpha(120));
         let r = Rect::from_center_size(screen_rect.center(), vec2(screen_rect.width() * 0.8, 180.0 * s));
-        let bg = crate::render::c32(app.project.theme.color("Secondary Background", pv.dark));
-        let fg = crate::render::c32(app.project.theme.color("Primary Text", pv.dark));
-        let primary = crate::render::c32(app.project.theme.color("Primary", pv.dark));
+        let bg = crate::render::c32(editor.project.theme.color("Secondary Background", pv.dark));
+        let fg = crate::render::c32(editor.project.theme.color("Primary Text", pv.dark));
+        let primary = crate::render::c32(editor.project.theme.color("Primary", pv.dark));
         clip.rect_filled(r, CornerRadius::same((20.0 * s) as u8), bg);
         clip.text(r.left_top() + vec2(22.0 * s, 26.0 * s), Align2::LEFT_TOP, &cf.title, FontId::new(20.0 * s, crate::render::bold_family()), fg);
         clip.text(r.left_top() + vec2(22.0 * s, 64.0 * s), Align2::LEFT_TOP, &cf.message, FontId::proportional(14.0 * s), fg);
@@ -2662,11 +2708,11 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
     }
     // bottom sheet / custom dialog showing a component
     if let Some((cid, centred, dismissible)) = pv.sheet {
-        if let Some(comp) = app.project.component(cid) {
+        if let Some(comp) = editor.project.component(cid) {
             clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(&dev, s) as u8), Color32::from_black_alpha(110));
-            let bg = crate::render::c32(app.project.theme.color("Secondary Background", pv.dark));
+            let bg = crate::render::c32(editor.project.theme.color("Secondary Background", pv.dark));
             let rt_copy = pv.rt.clone();
-            let mut rd = Renderer::new(&app.project, &rt_copy, clip.clone(), pv.dark, s, true, app.time);
+            let mut rd = Renderer::new(&editor.project, &rt_copy, clip.clone(), pv.dark, s, true, editor.time);
             rd.viewport = dsize;
             let inner_w = screen_rect.width() * if centred { 0.8 } else { 1.0 } - 32.0 * s;
             let sz = rd.size(&comp.root, inner_w, screen_rect.height() * 0.7);
@@ -2689,7 +2735,7 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
         }
     }
 
-    app.preview = Some(pv);
+    preview.running = Some(pv);
     ui.ctx().request_repaint();
 }
 

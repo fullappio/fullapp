@@ -17,8 +17,7 @@ mod tests {
     /// one of the widget `id` of `node`: `node` itself, or one of its children (a RichText's span).
     fn fingerprint_selected(node: Node, id: u64, clicks: &[&str]) -> String {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Panels");
         // An image's picture: an asset of the project, or a network one that stays loading ("…/broken…": that
         // failed), so that the panel never depends on the disk or the network.
@@ -105,7 +104,7 @@ mod tests {
         app.left = LeftTab::Pages;
         app.selected = Some(id);
         app.right = RightTab::Properties;
-        app.fit_max = 2.0;
+        app.canvas.fit_max = 2.0;
         let size = [1500.0, 9000.0];
         // Labels clicked first (a section folded by default opened), the pointer then gone so that nothing shows
         // hovered.
@@ -187,8 +186,7 @@ mod tests {
 
     fn open_text() -> (egui::Context, FlowApp, u64) {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Panels");
         let node = Node::new(Kind::Text);
         let id = node.id;
@@ -223,8 +221,7 @@ mod tests {
             let grid = shapes.lines().find(|l| l.starts_with("rect ") && l.contains(" 95 95 ")).expect("the grid");
             let v: Vec<f32> = grid.split(' ').skip(1).take(2).map(|x| x.parse().unwrap()).collect();
             let ctx = egui::Context::default();
-            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-            app.screenshot = None;
+            let mut app = FlowApp::for_test_sample(&ctx);
             let mut project = Project::blank("Panels");
             declare_bound_variables(&mut project, &node);
         project.pages[0].root.children.push(node);
@@ -249,8 +246,7 @@ mod tests {
         node.props.height = 50.0;
         let id = node.id;
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Panels");
         declare_bound_variables(&mut project, &node);
         project.pages[0].root.children.push(node);
@@ -306,8 +302,7 @@ mod tests {
         *node.props.style_mut() = String::new();
         let id = node.id;
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Panels");
         project.pages[0].root.children.push(node.clone());
         app.open_project(project, None);
@@ -374,8 +369,7 @@ mod tests {
     fn panel_edits_reach_the_text_field() {
         let size = [1500.0, 9000.0];
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Panels");
         let node = Node::new(Kind::TextField);
         let id = node.id;
@@ -413,8 +407,7 @@ mod tests {
     fn rich_text_panels_edit_the_spans() {
         let size = [1500.0, 9000.0];
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Panels");
         let mut rich = Node::new(Kind::RichText);
         rich.children.truncate(1);
@@ -440,8 +433,7 @@ mod tests {
     fn list_tile_panels_edit_the_tile() {
         let size = [1500.0, 9000.0];
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Panels");
         let tile = Node::new(Kind::ListTile);
         let id = tile.id;
@@ -969,8 +961,7 @@ mod tests {
     fn list_view_panel_edits_the_list() {
         let size = [1500.0, 9000.0];
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Panels");
         let mut node = list(|n| { n.children.truncate(1); generated(n); });
         node.id = crate::model::new_id();
@@ -1111,8 +1102,7 @@ mod tests {
         }
         for (kind, labels) in [(Kind::GridView, &["Shrink Wrap", "Primary"][..]), (Kind::StaggeredView, &["Shrink Wrap"][..])] {
             let ctx = egui::Context::default();
-            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-            app.screenshot = None;
+            let mut app = FlowApp::for_test_sample(&ctx);
             let mut project = Project::blank("Panels");
             let mut node = grid(kind, |_| {});
             // As the palette drops it (08-gridview: Shrink Wrap off, Primary on).
@@ -1237,8 +1227,7 @@ mod tests {
             }
         }
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Panels");
         let node = table(|_| {});
         declare_bound_variables(&mut project, &node);
@@ -2041,8 +2030,7 @@ mod tests {
             }
         }
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Panels");
         project.pages[0].root.children.push(tab_bar(|_| {}));
         app.open_project(project, None);
@@ -3534,8 +3522,7 @@ mod tests {
         }
         for (kind, labels, keys) in [(Kind::PinCode, &["Auto Fill", "Read Only"][..], &["autofill", "read_only"][..]), (Kind::CreditCardForm, &["Obscure CVV", "Dense"][..], &["obscure_cvv", "dense"][..])] {
             let ctx = egui::Context::default();
-            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-            app.screenshot = None;
+            let mut app = FlowApp::for_test_sample(&ctx);
             let mut project = Project::blank("Panels");
             let node = Node::new(kind);
             let id = node.id;
@@ -3586,8 +3573,7 @@ mod tests {
         }
         for (kind, labels) in [(Kind::Slider, &["Show Value", "Round Value", "Disable"][..]), (Kind::RatingBar, &["Interactive"][..])] {
             let ctx = egui::Context::default();
-            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-            app.screenshot = None;
+            let mut app = FlowApp::for_test_sample(&ctx);
             let mut project = Project::blank("Panels");
             let node = Node::new(kind);
             let id = node.id;
@@ -4135,8 +4121,7 @@ mod icon_size_zero {
     #[test]
     fn a_zero_size_icon_draws_without_crashing() {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Icons");
         for kind in [Kind::Icon, Kind::IconButton, Kind::ToggleIcon, Kind::Button] {
             let mut n = Node::new(kind);

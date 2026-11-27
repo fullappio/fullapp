@@ -162,6 +162,7 @@ mod values;
 mod diagnostics;
 mod commands;
 mod edit;
+mod editor;
 mod dart;
 mod widgets;
 // Phase 5 layout engine (docs/phase5/conception_mise_en_page.md): the canvas (step 8). Some of Flutter's API it ports is
@@ -173,6 +174,7 @@ mod panel_fingerprint;
 mod canvas_sweep;
 #[cfg(test)]
 mod preview_sweep;
+mod preview;
 #[cfg(test)]
 mod baseline;
 mod theme;

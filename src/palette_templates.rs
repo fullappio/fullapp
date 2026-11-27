@@ -7,6 +7,8 @@
 
 use crate::app::*;
 use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Sense, Stroke, StrokeKind, Ui};
+use crate::editor::Editor;
+use crate::palette::PaletteState;
 
 /// The sections in their order, UI ELEMENTS open at first.
 pub const SECTIONS: [&str; 5] = ["UI Elements", "Bottom Sheets", "Headers", "Card Views", "Content Views"];
@@ -32,8 +34,8 @@ fn section_of(item: &crate::marketplace::Item) -> usize {
     SECTIONS.iter().position(|s| group.contains(&s.to_lowercase()) || group.contains(&s.to_lowercase().trim_end_matches('s').to_string())).unwrap_or(0)
 }
 
-pub fn list(app: &mut FlowApp, ui: &mut Ui, width: f32) {
-    let query = app.palette_query.trim().to_lowercase();
+pub fn list(palette: &mut PaletteState, editor: &mut Editor, ui: &mut Ui, width: f32) {
+    let query = palette.query.trim().to_lowercase();
     // « FlutterFlow Studio Templates », the product's name being FullApp here: centred, 13, 25 under the search.
     let (title, _) = ui.allocate_exact_size(vec2(width, 37.0), Sense::hover());
     ui.painter().text(pos2(title.center().x, title.top() + 24.0), Align2::CENTER_CENTER, "FullApp Templates", FontId::new(13.5, egui::FontFamily::Name("storyboard".into())), INK);
@@ -55,25 +57,25 @@ pub fn list(app: &mut FlowApp, ui: &mut Ui, width: f32) {
         if response.clicked() { open = !open; ui.ctx().data_mut(|d| d.insert_temp(id, open)); }
         if !open { continue; }
         for item in items.iter().filter(|i| section_of(i) == index) {
-            card(app, ui, item, width);
+            card(editor, ui, item, width);
             ui.add_space(CARD_GAP);
         }
     }
     ui.add_space(8.0);
 }
 
-fn card(app: &mut FlowApp, ui: &mut Ui, item: &crate::marketplace::Item, width: f32) {
+fn card(editor: &mut Editor, ui: &mut Ui, item: &crate::marketplace::Item, width: f32) {
     let (rect, response) = ui.allocate_exact_size(vec2(width, 150.0), Sense::click());
     ui.painter().rect(rect, 10, CARD_FILL, Stroke::new(1.0, if response.hovered() { crate::setup_kit::ACCENT } else { CARD_EDGE }), StrokeKind::Inside);
     ui.painter().text(pos2(rect.left() + 13.0, rect.top() + 18.0), Align2::LEFT_CENTER, &item.name, FontId::new(12.5, egui::FontFamily::Name("storyboard-bold".into())), if response.hovered() { WHITE } else { INK });
     let preview = Rect::from_min_max(pos2(rect.left() + 13.0, rect.top() + 36.0), pos2(rect.right() - 13.0, rect.bottom() - 13.0));
     ui.painter().rect_filled(preview, 6, Color32::from_rgb(0x16, 0x18, 0x1B));
-    crate::marketplace::draw_preview(&ui.painter().with_clip_rect(preview.intersect(ui.clip_rect())), preview.shrink(4.0), item, &app.project.theme, app.time);
+    crate::marketplace::draw_preview(&ui.painter().with_clip_rect(preview.intersect(ui.clip_rect())), preview.shrink(4.0), item, &editor.project.theme, editor.time);
     let response = response.on_hover_text(format!("{}\n{}", item.group, item.description));
     if response.clicked() {
         if let Some(node) = item.node() {
-            item.bring_components(app.project.scope());
-            app.insert_node(node, None);
+            item.bring_components(editor.project.scope());
+            editor.insert_node(node, None);
         }
     }
 }

@@ -335,8 +335,7 @@ mod tests {
     use crate::app::FlowApp;
 
     fn app(ctx: &egui::Context, section: &str) -> FlowApp {
-        let mut app = FlowApp::new_with_context(ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(ctx);
         app.open_project(crate::settings_parity::start_project("mytesta"), None);
         app.view = crate::app::View::Editor;
         app.left = crate::app::LeftTab::Settings;

@@ -4,6 +4,8 @@
 use crate::app::*;
 use crate::model::*;
 use egui::{pos2, vec2, Color32, CornerRadius, Rect, RichText, Stroke, Ui};
+use crate::editor::Editor;
+use crate::schema::SchemaUi;
 
 /// Builder tabs: the left panel, the canvas and the properties panel stay.
 pub fn is_builder_tab(t: LeftTab) -> bool {
@@ -15,7 +17,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     let full = ui.available_rect_before_wrap();
     ui.painter().rect_filled(full, CornerRadius::ZERO, BG);
     if app.left == LeftTab::Storyboard {
-        crate::storyboard::board(app, ui);
+        crate::storyboard::board(&mut app.story, &mut app.canvas, &mut app.editor, ui);
         return;
     }
     if app.left != LeftTab::Settings && app.left != LeftTab::Theme {
@@ -30,15 +32,15 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     };
     match app.left {
         LeftTab::TestMode => {
-            ui.scope_builder(egui::UiBuilder::new().max_rect(full), |ui| crate::dart_preview::test_mode_page(app, ui));
+            ui.scope_builder(egui::UiBuilder::new().max_rect(full), |ui| crate::dart_preview::test_mode_page(&mut app.local, &mut app.ai, &mut app.canvas, &mut app.preview, &mut app.test_mode, &mut app.dart_preview, &mut app.editor, ui));
         }
-        LeftTab::Firestore => two_columns(app, ui, body, 322.0, crate::sources::collections_list, crate::sources::collection_editor),
-        LeftTab::CloudFunctions | LeftTab::CustomCode => two_columns(app, ui, body, 322.0, crate::sources::list, crate::sources::editor),
-        LeftTab::ApiCalls => two_columns(app, ui, body, 320.0, |app, ui| crate::schema::api_calls(app, ui), |app, ui| {
+        LeftTab::Firestore => two_columns(app, ui, body, 322.0, |app, ui| crate::sources::collections_list(&mut app.schema, &mut app.editor, ui), |app, ui| crate::sources::collection_editor(&mut app.schema, &mut app.editor, ui)),
+        LeftTab::CloudFunctions | LeftTab::CustomCode => two_columns(app, ui, body, 322.0, crate::sources::list, |app, ui| crate::sources::editor(&mut app.local, &mut app.schema, &mut app.dart_preview, &mut app.editor, ui)),
+        LeftTab::ApiCalls => two_columns(app, ui, body, 320.0, |app, ui| crate::schema::api_calls(&mut app.schema, &mut app.editor, ui), |app, ui| {
             if app.schema.api_open.is_some() {
-                crate::schema::api_editor(app, ui);
+                crate::schema::api_editor(&mut app.schema, &mut app.editor, ui);
             } else if app.schema.group_open.is_some() {
-                crate::schema::group_editor(app, ui);
+                crate::schema::group_editor(&mut app.schema, &mut app.editor, ui);
             } else {
                 // "Define API Call" with Docs, then the empty state (panels/09-api/00-page).
                 ui.horizontal(|ui| {
@@ -63,7 +65,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
                 }
             }
         }),
-        LeftTab::AppEvents => two_columns(app, ui, body, 320.0, |app, ui| crate::schema::app_events(app, ui, false), |app, ui| {
+        LeftTab::AppEvents => two_columns(app, ui, body, 320.0, |app, ui| crate::schema::app_events(&mut app.schema, &mut app.editor, ui, false), |app, ui| {
             if app.project.app_events.is_empty() {
                 // panels/14-appevents/00-page: the bolt, then the title, its two lines and the button, as the original
                 // centres them (1600 × 1000 window: 617, 655, 681/702, 743).
@@ -89,11 +91,11 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
                 }
             } else {
                 egui::ScrollArea::vertical().id_salt("ev_edit").auto_shrink([false, false]).show(ui, |ui| {
-                    crate::schema::app_events(app, ui, true);
+                    crate::schema::app_events(&mut app.schema, &mut app.editor, ui, true);
                 });
             }
         }),
-        LeftTab::AiAgents => two_columns(app, ui, body, 322.0, |app, ui| crate::schema::ai_agents(app, ui), |app, ui| {
+        LeftTab::AiAgents => two_columns(app, ui, body, 322.0, |app, ui| crate::schema::ai_agents(&mut app.schema, &mut app.editor, ui), |app, ui| {
             if app.project.ai_agents.is_empty() {
                 ui.add_space((ui.available_height() / 2.0 - 68.0).max(20.0));
                 ui.vertical_centered(|ui| {
@@ -109,26 +111,26 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
                 });
             } else {
                 ui.set_max_width(ui.available_width().min(760.0));
-                crate::schema::agent_editor(app, ui);
+                crate::schema::agent_editor(&mut app.schema, &mut app.editor, ui);
             }
         }),
-        LeftTab::TestPilot => two_columns(app, ui, body, 320.0, |app, ui| crate::schema::test_pilot(app, ui, false), |app, ui| {
+        LeftTab::TestPilot => two_columns(app, ui, body, 320.0, |app, ui| crate::schema::test_pilot(&mut app.schema, &mut app.editor, ui, false), |app, ui| {
             egui::ScrollArea::vertical().id_salt("tp_edit").auto_shrink([false, false]).show(ui, |ui| {
-                crate::schema::test_pilot(app, ui, true);
+                crate::schema::test_pilot(&mut app.schema, &mut app.editor, ui, true);
             });
         }),
-        LeftTab::DataTypes => two_columns(app, ui, body, 322.0, schema_list, |app, ui| {
+        LeftTab::DataTypes => two_columns(app, ui, body, 322.0, |app, ui| schema_list(&mut app.schema, &mut app.editor, ui), |app, ui| {
             egui::ScrollArea::vertical().id_salt("ds_edit").auto_shrink([false, false]).show(ui, |ui| {
                 if app.schema.schema_tab == 1 {
-                    crate::schema::enum_editor(app, ui);
+                    crate::schema::enum_editor(&mut app.schema, &mut app.editor, ui);
                 } else {
-                    data_type_editor(app, ui);
+                    data_type_editor(&mut app.schema, &mut app.editor, ui);
                 }
             });
         }),
-        LeftTab::AppState => single(app, ui, body, f32::INFINITY, crate::values::page),
-        LeftTab::Media => single(app, ui, body, f32::INFINITY, |app, ui| crate::left::media(app, ui)),
-        LeftTab::Theme => single(app, ui, body, 760.0, |app, ui| crate::left::theme(app, ui)),
+        LeftTab::AppState => single(app, ui, body, f32::INFINITY, |app, ui| crate::values::page(&mut app.schema, &mut app.editor, ui)),
+        LeftTab::Media => single(app, ui, body, f32::INFINITY, |app, ui| crate::left::media(&mut app.left_panel, &mut app.editor, ui)),
+        LeftTab::Theme => single(app, ui, body, 760.0, |app, ui| crate::left::theme(&mut app.schema, &mut app.canvas, &mut app.editor, ui)),
         LeftTab::Settings => two_columns(app, ui, body, 318.0, crate::settings::nav, crate::settings::content),
         _ => {}
     }
@@ -353,33 +355,33 @@ fn list_row(ui: &mut Ui, on: bool, text: &str, sub: &str, bad: bool) -> egui::Re
 /// Data Schema's folder tree (the original's data_schema_folder_tree and data_schema_context_menu): Data Types and
 /// Enums, each grouped by folder. "Create Folder" (0x3c84000) with "New Folder Name..." (0x412da60); right-click an
 /// item for "Move to folder..." (0x3d6bf30) and "Move to New Folder" (0x42301d0).
-fn schema_list(app: &mut FlowApp, ui: &mut Ui) {
+fn schema_list(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     let add = nav_header_tip(ui, "Data Schema", "Add");
     egui::Popup::menu(&add).show(|ui| {
-        if app.schema.schema_tab == 0 {
+        if schema.schema_tab == 0 {
             if menu_item(ui, '\u{e176}', "Add Data Type", TEXT).clicked() { open_data_type_dialog(ui.ctx(), None, String::new(), String::new()); ui.close(); }
             if menu_item(ui, '\u{e190}', "Create Data Type from JSON", TEXT).clicked() { ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(FROM_JSON), String::new())); ui.close(); }
         } else if menu_item(ui, '\u{e176}', "Add Enum", TEXT).clicked() {
-            let name = (1..).map(|n| format!("Status{n}")).find(|name| !app.project.enums.iter().any(|e| &e.name == name)).unwrap();
-            app.project.scope().enums.push(crate::schema::EnumDef { name, ..Default::default() });
-            app.schema.enum_sel = app.project.enums.len() - 1;
-            app.schema.schema_tab = 1;
+            let name = (1..).map(|n| format!("Status{n}")).find(|name| !editor.project.enums.iter().any(|e| &e.name == name)).unwrap();
+            editor.project.scope().enums.push(crate::schema::EnumDef { name, ..Default::default() });
+            schema.enum_sel = editor.project.enums.len() - 1;
+            schema.schema_tab = 1;
             ui.close();
         }
-        if menu_item(ui, '\u{e2a3}', "Add Folder", TEXT).clicked() { app.schema.new_folder = Some(String::new()); ui.close(); }
+        if menu_item(ui, '\u{e2a3}', "Add Folder", TEXT).clicked() { schema.new_folder = Some(String::new()); ui.close(); }
     });
-    data_type_dialogs(app, ui.ctx());
-    segmented_full(ui, &mut app.schema.schema_tab, &["Data Types", "Enums"]);
+    data_type_dialogs(schema, editor, ui.ctx());
+    segmented_full(ui, &mut schema.schema_tab, &["Data Types", "Enums"]);
     // The Enums tab has no search field in the original (panels/07-datatypes/04-enums).
-    if app.schema.schema_tab == 0 {
+    if schema.schema_tab == 0 {
         ui.add_space(12.0);
-        crate::left::search_box(ui, &mut app.schema.schema_query, "Search Data Types...");
+        crate::left::search_box(ui, &mut schema.schema_query, "Search Data Types...");
         ui.add_space(8.0);
     } else {
         ui.add_space(12.0);
     }
     let mut create: Option<String> = None;
-    if let Some(name) = app.schema.new_folder.as_mut() {
+    if let Some(name) = schema.new_folder.as_mut() {
         ui.horizontal(|ui| {
             let r = ui.add(egui::TextEdit::singleline(name).hint_text("New Folder Name...").desired_width(150.0));
             let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
@@ -392,33 +394,33 @@ fn schema_list(app: &mut FlowApp, ui: &mut Ui) {
         });
     }
     if let Some(n) = create {
-        if !n.is_empty() && !app.project.schema_folders.contains(&n) {
-            app.project.scope().schema_folders.push(n);
+        if !n.is_empty() && !editor.project.schema_folders.contains(&n) {
+            editor.project.scope().schema_folders.push(n);
         }
-        app.schema.new_folder = None;
+        schema.new_folder = None;
     }
-    let mut folders = app.project.schema_folders.clone();
-    for f in app.project.data_types.iter().map(|d| d.folder.clone()).chain(app.project.enums.iter().map(|e| e.folder.clone())) {
+    let mut folders = editor.project.schema_folders.clone();
+    for f in editor.project.data_types.iter().map(|d| d.folder.clone()).chain(editor.project.enums.iter().map(|e| e.folder.clone())) {
         if !f.is_empty() && !folders.contains(&f) {
             folders.push(f);
         }
     }
     let mut moves: Vec<(bool, usize, String)> = vec![];
     // one section per kind; inside, items without a folder first, then each folder
-    let kind = app.schema.schema_tab.min(1);
+    let kind = schema.schema_tab.min(1);
     for kind in [kind] {
         let is_enum = kind == 1;
         let items: Vec<(usize, String, String, String, bool)> = if is_enum {
-            app.project.enums.iter().enumerate().map(|(i, e)| (i, e.name.clone(), format!("{} values", e.values.len()), e.folder.clone(), crate::schema::enum_error(e, &app.project.enums).is_some())).collect()
+            editor.project.enums.iter().enumerate().map(|(i, e)| (i, e.name.clone(), format!("{} values", e.values.len()), e.folder.clone(), crate::schema::enum_error(e, &editor.project.enums).is_some())).collect()
         } else {
-            app.project.data_types.iter().enumerate().map(|(i, d)| (i, d.name.clone(), format!("{} fields", d.fields.len()), d.folder.clone(), false)).collect()
+            editor.project.data_types.iter().enumerate().map(|(i, d)| (i, d.name.clone(), format!("{} fields", d.fields.len()), d.folder.clone(), false)).collect()
         };
         if items.is_empty() && !is_enum {
             ui.label(RichText::new("No data types yet.").color(MUTED).size(12.0));
         }
         let groups: Vec<String> = std::iter::once(String::new()).chain(folders.iter().cloned()).collect();
         for g in groups {
-            let in_g: Vec<&(usize, String, String, String, bool)> = items.iter().filter(|it| it.3 == g && it.1.to_lowercase().contains(&app.schema.schema_query.to_lowercase())).collect();
+            let in_g: Vec<&(usize, String, String, String, bool)> = items.iter().filter(|it| it.3 == g && it.1.to_lowercase().contains(&schema.schema_query.to_lowercase())).collect();
             if !g.is_empty() {
                 if in_g.is_empty() {
                     continue;
@@ -429,7 +431,7 @@ fn schema_list(app: &mut FlowApp, ui: &mut Ui) {
                 });
             }
             for (i, name, _, _, bad) in in_g.into_iter().cloned() {
-                let on = app.schema.schema_tab == kind && if is_enum { app.schema.enum_sel == i } else { app.selected_type == i };
+                let on = schema.schema_tab == kind && if is_enum { schema.enum_sel == i } else { schema.selected_type == i };
                 ui.horizontal(|ui| {
                     if !g.is_empty() {
                         ui.add_space(12.0);
@@ -437,16 +439,16 @@ fn schema_list(app: &mut FlowApp, ui: &mut Ui) {
                     let resp = list_row(ui, on, &format!("{{ }}  {name}"), "", bad);
                     if resp.clicked() {
                         if is_enum {
-                            app.schema.enum_sel = i;
+                            schema.enum_sel = i;
                         } else {
-                            app.selected_type = i;
+                            schema.selected_type = i;
                         }
-                        app.schema.schema_tab = kind;
+                        schema.schema_tab = kind;
                     }
                     resp.context_menu(|ui| {
                         // Edit, Copy, Copy AI Selector, Duplicate, Move to New Folder, Delete (panels/07-datatypes/01-rclick-type).
                         if !is_enum {
-                            data_type_menu(app, ui, i, false);
+                            data_type_menu(editor, ui, i, false);
                         }
                         if !folders.is_empty() { ui.menu_button("Move to folder...", |ui| {
                             if ui.button("No folder").clicked() {
@@ -475,7 +477,7 @@ fn schema_list(app: &mut FlowApp, ui: &mut Ui) {
         }
     }
     // folders with nothing in them yet
-    let empty_folders: Vec<String> = app.project.schema_folders.iter().filter(|f| !app.project.data_types.iter().any(|d| &d.folder == *f) && !app.project.enums.iter().any(|e| &e.folder == *f)).cloned().collect();
+    let empty_folders: Vec<String> = editor.project.schema_folders.iter().filter(|f| !editor.project.data_types.iter().any(|d| &d.folder == *f) && !editor.project.enums.iter().any(|e| &e.folder == *f)).cloned().collect();
     if !empty_folders.is_empty() {
         ui.add_space(10.0);
         for f in empty_folders {
@@ -483,19 +485,19 @@ fn schema_list(app: &mut FlowApp, ui: &mut Ui) {
                 folder_icon(ui);
                 ui.label(RichText::new(format!("{f}  (empty)")).color(MUTED).size(12.5));
                 if ui.small_button("🗑").on_hover_text("Delete folder").clicked() {
-                    app.project.scope().schema_folders.retain(|x| *x != f);
+                    editor.project.scope().schema_folders.retain(|x| *x != f);
                 }
             });
         }
     }
     for (is_enum, i, f) in moves {
-        if !f.is_empty() && !app.project.schema_folders.contains(&f) {
-            app.project.scope().schema_folders.push(f.clone());
+        if !f.is_empty() && !editor.project.schema_folders.contains(&f) {
+            editor.project.scope().schema_folders.push(f.clone());
         }
         if is_enum {
-            app.project.scope().enums[i].folder = f;
+            editor.project.scope().enums[i].folder = f;
         } else {
-            app.project.scope().data_types[i].folder = f;
+            editor.project.scope().data_types[i].folder = f;
         }
     }
 }
@@ -529,10 +531,10 @@ pub(crate) fn menu_item(ui: &mut Ui, icon: char, text: &str, color: egui::Color3
 }
 
 /// A data type's menu items shared by the list's right click and the editor's ⋮.
-fn data_type_menu(app: &mut FlowApp, ui: &mut Ui, i: usize, _kebab: bool) {
-    let Some(dt) = app.project.data_types.get(i).cloned() else { return };
+fn data_type_menu(editor: &mut Editor, ui: &mut Ui, i: usize, _kebab: bool) {
+    let Some(dt) = editor.project.data_types.get(i).cloned() else { return };
     if menu_item(ui, '\u{e21a}', "Edit Data Type", TEXT).clicked() {
-        let description = app.project.settings.get(&format!("datatype.{}.description", dt.name)).cloned().unwrap_or_default();
+        let description = editor.project.settings.get(&format!("datatype.{}.description", dt.name)).cloned().unwrap_or_default();
         open_data_type_dialog(ui.ctx(), Some(i), dt.name.clone(), description);
         ui.close();
     }
@@ -542,17 +544,17 @@ fn data_type_menu(app: &mut FlowApp, ui: &mut Ui, i: usize, _kebab: bool) {
 }
 
 /// "Create Data Type" / "Confirm Data Type", the JSON box and pending duplicate / delete.
-fn data_type_dialogs(app: &mut FlowApp, ctx: &egui::Context) {
+fn data_type_dialogs(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
     if let Some(i) = ctx.data_mut(|d| d.remove_temp::<usize>(egui::Id::new(DUPLICATE_TYPE))) {
-        if let Some(mut copy) = app.project.data_types.get(i).cloned() {
+        if let Some(mut copy) = editor.project.data_types.get(i).cloned() {
             let base = format!("{}Copy", copy.name);
-            copy.name = (1..).map(|n| if n == 1 { base.clone() } else { format!("{base}{n}") }).find(|name| !app.project.data_types.iter().any(|d| &d.name == name)).unwrap();
-            app.project.scope().data_types.push(copy);
-            app.selected_type = app.project.data_types.len() - 1;
+            copy.name = (1..).map(|n| if n == 1 { base.clone() } else { format!("{base}{n}") }).find(|name| !editor.project.data_types.iter().any(|d| &d.name == name)).unwrap();
+            editor.project.scope().data_types.push(copy);
+            schema.selected_type = editor.project.data_types.len() - 1;
         }
     }
     if let Some(i) = ctx.data_mut(|d| d.remove_temp::<usize>(egui::Id::new(DELETE_TYPE))) {
-        if i < app.project.data_types.len() { app.project.scope().data_types.remove(i); app.selected_type = 0; }
+        if i < editor.project.data_types.len() { editor.project.scope().data_types.remove(i); schema.selected_type = 0; }
     }
     let key = egui::Id::new(DATA_TYPE_DIALOG);
     if let Some((index, mut name, mut description)) = ctx.data(|d| d.get_temp::<(Option<usize>, String, String)>(key)) {
@@ -578,7 +580,7 @@ fn data_type_dialogs(app: &mut FlowApp, ctx: &egui::Context) {
             ui.add_sized([ui.available_width(), 60.0], egui::TextEdit::multiline(&mut description).hint_text("Enter description"));
             ui.add_space(12.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let clash = app.project.data_types.iter().enumerate().any(|(i, d)| Some(i) != index && d.name == name.trim());
+                let clash = editor.project.data_types.iter().enumerate().any(|(i, d)| Some(i) != index && d.name == name.trim());
                 let valid = !name.trim().is_empty() && !clash;
                 if ui.add_enabled(valid, egui::Button::new(RichText::new(if index.is_some() { "Confirm" } else { "Create" }).color(egui::Color32::WHITE)).fill(crate::app::ACCENT).corner_radius(6).min_size(vec2(96.0, 32.0))).clicked() { done = Some(true); }
                 if ui.add(egui::Button::new("Cancel").corner_radius(6).min_size(vec2(86.0, 32.0))).clicked() { done = Some(false); }
@@ -589,13 +591,13 @@ fn data_type_dialogs(app: &mut FlowApp, ctx: &egui::Context) {
             Some(true) => {
                 let name = name.trim().to_string();
                 match index {
-                    Some(i) => if let Some(dt) = app.project.scope().data_types.get_mut(i) { dt.name = name.clone(); },
+                    Some(i) => if let Some(dt) = editor.project.scope().data_types.get_mut(i) { dt.name = name.clone(); },
                     None => {
-                        app.project.scope().data_types.push(DataType { name: name.clone(), fields: vec![], folder: String::new() });
-                        app.selected_type = app.project.data_types.len() - 1;
+                        editor.project.scope().data_types.push(DataType { name: name.clone(), fields: vec![], folder: String::new() });
+                        schema.selected_type = editor.project.data_types.len() - 1;
                     }
                 }
-                if !description.trim().is_empty() { app.project.scope().settings.insert(format!("datatype.{name}.description"), description.trim().to_string()); }
+                if !description.trim().is_empty() { editor.project.scope().settings.insert(format!("datatype.{name}.description"), description.trim().to_string()); }
                 ctx.data_mut(|d| d.remove::<(Option<usize>, String, String)>(key));
             }
             Some(false) => ctx.data_mut(|d| d.remove::<(Option<usize>, String, String)>(key)),
@@ -622,9 +624,9 @@ fn data_type_dialogs(app: &mut FlowApp, ctx: &egui::Context) {
                         let ty = match v { serde_json::Value::Bool(_) => VarType::Boolean, serde_json::Value::Number(n) if n.is_i64() => VarType::Integer, serde_json::Value::Number(_) => VarType::Double, _ => VarType::String };
                         Variable::new(k, ty, "")
                     }).collect();
-                    let name = (1..).map(|n| format!("NewType{n}")).find(|name| !app.project.data_types.iter().any(|d| &d.name == name)).unwrap();
-                    app.project.scope().data_types.push(DataType { name, fields, folder: String::new() });
-                    app.selected_type = app.project.data_types.len() - 1;
+                    let name = (1..).map(|n| format!("NewType{n}")).find(|name| !editor.project.data_types.iter().any(|d| &d.name == name)).unwrap();
+                    editor.project.scope().data_types.push(DataType { name, fields, folder: String::new() });
+                    schema.selected_type = editor.project.data_types.len() - 1;
                 }
                 ctx.data_mut(|d| d.remove::<String>(json_key));
             }
@@ -635,17 +637,17 @@ fn data_type_dialogs(app: &mut FlowApp, ctx: &egui::Context) {
 }
 
 /// The selected data type's fields (the original's data_types_view).
-fn data_type_editor(app: &mut FlowApp, ui: &mut Ui) {
-    if app.project.data_types.is_empty() {
+fn data_type_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
+    if editor.project.data_types.is_empty() {
         empty(ui, "No data types yet. Create one with + in Data Schema.");
         return;
     }
-    let names = crate::values::type_names(&app.project);
-    let idx = app.selected_type.min(app.project.data_types.len() - 1);
+    let names = crate::values::type_names(&editor.project);
+    let idx = schema.selected_type.min(editor.project.data_types.len() - 1);
     let mut remove = false;
-    let description = app.project.settings.get(&format!("datatype.{}.description", app.project.data_types[idx].name))
+    let description = editor.project.settings.get(&format!("datatype.{}.description", editor.project.data_types[idx].name))
         .cloned().unwrap_or_default();
-    let dt = &mut app.project.scope().data_types[idx];
+    let dt = &mut editor.project.scope().data_types[idx];
     ui.add_space(4.0);
     ui.horizontal(|ui| {
         ui.label(RichText::new(&dt.name).size(24.0).family(egui::FontFamily::Name("storyboard-bold".into())));
@@ -669,5 +671,5 @@ fn data_type_editor(app: &mut FlowApp, ui: &mut Ui) {
         let name = (1..).map(|n| format!("field{n}")).find(|name| !dt.fields.iter().any(|f| &f.name == name)).unwrap();
         dt.fields.push(Variable::new(&name, VarType::String, ""));
     }
-    if remove { app.project.scope().data_types.remove(idx); app.selected_type = 0; }
+    if remove { editor.project.scope().data_types.remove(idx); schema.selected_type = 0; }
 }

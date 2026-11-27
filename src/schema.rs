@@ -7,6 +7,7 @@ use crate::model::*;
 use egui::{vec2, Color32, RichText, Stroke, Ui};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
+use crate::editor::Editor;
 
 pub use crate::model::schema::*;
 
@@ -254,6 +255,8 @@ pub struct SchemaUi {
     pub settings_tabs: std::collections::HashMap<String, usize>,
     pub walkthrough_preview: usize,
     pub skills: crate::skills::SkillsUi,
+    pub selected_type: usize,
+    pub theme_tab: usize,
 }
 
 // ---------------------------------------------------------------- small widgets
@@ -313,23 +316,22 @@ pub(crate) fn type_combo(ui: &mut Ui, id: impl std::hash::Hash, ty: &mut VarType
 // ---------------------------------------------------------------- Data Schema
 
 /// "Data Schema" (0x3ec49b0): Data Types and Enums.
-pub fn data_schema(app: &mut FlowApp, ui: &mut Ui) {
+pub fn data_schema(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     ui.label(RichText::new("Data Schema").strong().size(15.0).color(TEXT));
     ui.add_space(4.0);
-    let mut t = app.schema.schema_tab;
+    let mut t = schema.schema_tab;
     tabs(ui, &mut t, &["Data Types", "Enums"]);
-    app.schema.schema_tab = t;
+    schema.schema_tab = t;
     if t == 0 {
-        crate::left::data_types(app, ui);
+        crate::left::data_types(schema, editor, ui);
     } else {
-        enums(app, ui);
+        enums(schema, editor, ui);
     }
 }
 
 /// The selected enum's name and values (the original's enums_view).
-pub fn enum_editor(app: &mut FlowApp, ui: &mut Ui) {
-    let FlowApp { project, schema, .. } = app;
-    let project = project.scope();
+pub fn enum_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
+    let project = editor.project.scope();
     if project.enums.is_empty() {
         ui.add_space((ui.available_height() / 2.0 - 150.0).max(20.0));
         ui.vertical_centered(|ui| {
@@ -349,9 +351,8 @@ pub fn enum_editor(app: &mut FlowApp, ui: &mut Ui) {
     enum_body(ui, project, schema, i);
 }
 
-fn enums(app: &mut FlowApp, ui: &mut Ui) {
-    let FlowApp { project, schema, .. } = app;
-    let project = project.scope();
+fn enums(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
+    let project = editor.project.scope();
     ui.horizontal(|ui| {
         ui.label(RichText::new("Enums").strong().size(14.0));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -432,14 +433,14 @@ fn enum_body(ui: &mut Ui, project: &mut Project, schema: &mut SchemaUi, i: usize
 // ---------------------------------------------------------------- App Values
 
 /// App State and Environment Values ("Environment Values", 0x4238540).
-pub fn app_values(app: &mut FlowApp, ui: &mut Ui) {
-    let mut t = app.schema.values_tab;
+pub fn app_values(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
+    let mut t = schema.values_tab;
     tabs(ui, &mut t, &["App State", "Environment Values"]);
-    app.schema.values_tab = t;
+    schema.values_tab = t;
     if t == 0 {
-        crate::left::app_state(app, ui);
+        crate::left::app_state(editor, ui);
     } else {
-        env_values(app, ui);
+        env_values(editor, ui);
     }
 }
 
@@ -451,8 +452,8 @@ pub fn env_name(cur: &str) -> &str {
     }
 }
 
-pub(crate) fn env_values(app: &mut FlowApp, ui: &mut Ui) {
-    let project = app.project.scope();
+pub(crate) fn env_values(editor: &mut Editor, ui: &mut Ui) {
+    let project = editor.project.scope();
     let environments = crate::project_settings::environments(project);
     ui.horizontal(|ui| {
         ui.label(RichText::new("Environment Values").strong().size(14.0));
@@ -592,9 +593,8 @@ fn import_api_dialog(project: &mut Project, ctx: &egui::Context) {
 }
 
 /// "API Calls" (0x3e2aef0): calls and API groups.
-pub fn api_calls(app: &mut FlowApp, ui: &mut Ui) {
-    let FlowApp { project, schema, .. } = app;
-    let project = project.scope();
+pub fn api_calls(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
+    let project = editor.project.scope();
     // "+" reads "Add API call or group": Create API Group, Create API Call (panels/09-api).
     let add = crate::workspace::nav_header_tip(ui, "API Calls", "Add API call or group");
     egui::Popup::menu(&add).show(|ui| {
@@ -929,16 +929,16 @@ fn response_tab(ui: &mut Ui, ctx: &egui::Context, project: &mut Project, i: usiz
 /// The API call editor: Define, Variables, Response & Test.
 /// The API call editor, shown in the API Calls page (the original's api_endpoint_editor_widget):
 /// Define, Variables, Response & Test.
-pub fn api_editor(app: &mut FlowApp, ui: &mut Ui) {
-    let Some(i) = app.schema.api_open.filter(|i| *i < app.project.api_calls.len()) else { return };
+pub fn api_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
+    let Some(i) = schema.api_open.filter(|i| *i < editor.project.api_calls.len()) else { return };
     ui.horizontal(|ui| {
         ui.label(RichText::new("Define API Call").family(egui::FontFamily::Name("storyboard-bold".into())).size(20.0));
         ui.hyperlink_to("Docs", "https://docs.flutterflow.io/resources/backend-logic/rest-api/");
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let menu = ui.button("⋮");
             egui::Popup::menu(&menu).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
-                let groups: Vec<String> = app.project.api_groups.iter().map(|g| g.name.clone()).collect();
-                let c = &mut app.project.scope().api_calls[i];
+                let groups: Vec<String> = editor.project.api_groups.iter().map(|g| g.name.clone()).collect();
+                let c = &mut editor.project.scope().api_calls[i];
                 ui.label("API Group");
                 ui.selectable_value(&mut c.group, String::new(), "None");
                 for group in groups { ui.selectable_value(&mut c.group, group.clone(), group); }
@@ -948,17 +948,17 @@ pub fn api_editor(app: &mut FlowApp, ui: &mut Ui) {
     });
     ui.label(RichText::new("Provide the name and configuration for this API call.").color(MUTED));
     ui.add_space(8.0);
-    let mut mode = usize::from(app.schema.api_tab == 2);
+    let mut mode = usize::from(schema.api_tab == 2);
     let previous = mode;
     crate::workspace::segmented(ui, &mut mode, &["Call Definition", "Response & Test"]);
-    if mode != previous { app.schema.api_tab = if mode == 1 { 2 } else { 0 }; }
+    if mode != previous { schema.api_tab = if mode == 1 { 2 } else { 0 }; }
     ui.add_space(16.0);
     let ctx = ui.ctx().clone();
     egui::ScrollArea::vertical().id_salt("api_body").auto_shrink([false, false]).show(ui, |ui| {
-        if app.schema.api_tab == 2 {
-            response_tab(ui, &ctx, app.project.scope(), i, &app.schema.api_result);
+        if schema.api_tab == 2 {
+            response_tab(ui, &ctx, editor.project.scope(), i, &schema.api_result);
         } else {
-            define_tab(ui, app.project.scope(), i, &mut app.schema.api_tab);
+            define_tab(ui, editor.project.scope(), i, &mut schema.api_tab);
         }
         ui.add_space(20.0);
         let mut delete = false;
@@ -967,18 +967,18 @@ pub fn api_editor(app: &mut FlowApp, ui: &mut Ui) {
             delete = ui.button(RichText::new("Delete").color(RED)).clicked();
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { save = ui.add_sized([120.0, 32.0], egui::Button::new("Save").fill(ACCENT)).clicked(); });
         });
-        if delete { app.project.scope().api_calls.remove(i); app.schema.api_open = None; }
-        if save { app.save(); }
+        if delete { editor.project.scope().api_calls.remove(i); schema.api_open = None; }
+        if save { editor.save(); }
     });
 }
 
 /// The API group editor (the original's api_group_editor_widget).
-pub fn group_editor(app: &mut FlowApp, ui: &mut Ui) {
-    let Some(g) = app.schema.group_open.filter(|g| *g < app.project.api_groups.len()) else { return };
+pub fn group_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
+    let Some(g) = schema.group_open.filter(|g| *g < editor.project.api_groups.len()) else { return };
     let mut delete = false;
-    let old = app.project.api_groups[g].name.clone();
+    let old = editor.project.api_groups[g].name.clone();
     {
-        let grp = &mut app.project.scope().api_groups[g];
+        let grp = &mut editor.project.scope().api_groups[g];
         ui.label(RichText::new("Define API Group").family(egui::FontFamily::Name("storyboard-bold".into())).size(20.0));
         ui.label(RichText::new("Provide the name and configuration for this API group.").color(MUTED));
         ui.add_space(8.0);
@@ -995,18 +995,18 @@ pub fn group_editor(app: &mut FlowApp, ui: &mut Ui) {
             delete = true;
         }
     }
-    let new = app.project.api_groups[g].name.clone();
+    let new = editor.project.api_groups[g].name.clone();
     if new != old {
-        for c in app.project.scope().api_calls.iter_mut().filter(|c| c.group == old) {
+        for c in editor.project.scope().api_calls.iter_mut().filter(|c| c.group == old) {
             c.group = new.clone();
         }
     }
     if delete {
-        let name = app.project.scope().api_groups.remove(g).name;
-        for c in app.project.scope().api_calls.iter_mut().filter(|c| c.group == name) {
+        let name = editor.project.scope().api_groups.remove(g).name;
+        for c in editor.project.scope().api_calls.iter_mut().filter(|c| c.group == name) {
             c.group.clear();
         }
-        app.schema.group_open = None;
+        schema.group_open = None;
     }
 }
 
@@ -1014,11 +1014,10 @@ pub fn group_editor(app: &mut FlowApp, ui: &mut Ui) {
 
 /// "App Events": named events the app triggers (Trigger App Event) and handles, LOCAL or GLOBAL.
 /// `editor`: false draws the list, true the selected event's settings (the original's app_event_configuration_view).
-pub fn app_events(app: &mut FlowApp, ui: &mut Ui, editor: bool) {
-    let blocks = crate::actions::custom_code_names(&app.project).1;
-    let FlowApp { project, schema, .. } = app;
-    let project = project.scope();
-    if !editor {
+pub fn app_events(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, detail: bool) {
+    let blocks = crate::actions::custom_code_names(&editor.project).1;
+    let project = editor.project.scope();
+    if !detail {
         if crate::workspace::nav_header_docs_tip(ui, "App Events", "https://docs.flutterflow.io/concepts/app-events", "App events docs", "New app event").clicked() {
             let names: Vec<_> = project.app_events.iter().map(|e| e.name.clone()).collect();
             let name = (1..).map(|n| format!("New app event {n}")).find(|name| event_name_error(name, &names).is_none()).unwrap();
@@ -1035,7 +1034,7 @@ pub fn app_events(app: &mut FlowApp, ui: &mut Ui, editor: bool) {
     }
     let names: Vec<String> = project.app_events.iter().map(|e| e.name.clone()).collect();
     let others_of = |i: usize| -> Vec<String> { names.iter().enumerate().filter(|(k, _)| *k != i).map(|(_, n)| n.clone()).collect() };
-    if !editor {
+    if !detail {
     for (i, e) in project.app_events.iter().enumerate().filter(|(_, e)| e.name.to_lowercase().contains(&schema.event_query.to_lowercase())) {
         let bad = event_name_error(&e.name, &others_of(i)).is_some();
         let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), egui::Sense::click());
@@ -1187,9 +1186,8 @@ fn unused_agent_name(agents: &[AiAgent]) -> String {
     }).find(|name| !agents.iter().any(|agent| &agent.name == name)).unwrap()
 }
 
-pub fn ai_agents(app: &mut FlowApp, ui: &mut Ui) {
-    let FlowApp { project, schema, .. } = app;
-    let project = project.scope();
+pub fn ai_agents(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
+    let project = editor.project.scope();
     if crate::workspace::nav_header_docs_tip(ui, "AI Agents", "https://docs.flutterflow.io/integrations/ai-agents", "AI agents docs", "New agent").clicked() {
         let name = unused_agent_name(&project.ai_agents);
         project.ai_agents.push(AiAgent { name, ..Default::default() });
@@ -1320,16 +1318,16 @@ pub(crate) fn agent_form(ui: &mut Ui, a: &mut AiAgent) {
 }
 
 /// The selected agent's settings (the original's agent_configuration_view).
-pub fn agent_editor(app: &mut FlowApp, ui: &mut Ui) {
-    if app.schema.agent_open.is_none() && !app.project.ai_agents.is_empty() {
-        app.schema.agent_open = Some(0);
+pub fn agent_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
+    if schema.agent_open.is_none() && !editor.project.ai_agents.is_empty() {
+        schema.agent_open = Some(0);
     }
-    let Some(i) = app.schema.agent_open.filter(|i| *i < app.project.ai_agents.len()) else { return };
-    ui.label(RichText::new(format!("AI Agent · {}", app.project.ai_agents[i].name)).strong().size(18.0));
+    let Some(i) = schema.agent_open.filter(|i| *i < editor.project.ai_agents.len()) else { return };
+    ui.label(RichText::new(format!("AI Agent · {}", editor.project.ai_agents[i].name)).strong().size(18.0));
     ui.add_space(8.0);
     ui.horizontal(|ui| {
         ui.label(RichText::new("Provider").color(MUTED));
-        let agent = &mut app.project.scope().ai_agents[i];
+        let agent = &mut editor.project.scope().ai_agents[i];
         for provider in PROVIDERS {
             if ui.selectable_value(&mut agent.provider, provider.to_string(), provider_label(provider)).changed() {
                 agent.model = provider_models(provider)[0].to_string();
@@ -1340,14 +1338,14 @@ pub fn agent_editor(app: &mut FlowApp, ui: &mut Ui) {
         }
     });
     ui.add_space(8.0);
-    egui::ScrollArea::vertical().id_salt("agent_body").auto_shrink([false, false]).show(ui, |ui| agent_form(ui, &mut app.project.scope().ai_agents[i]));
+    egui::ScrollArea::vertical().id_salt("agent_body").auto_shrink([false, false]).show(ui, |ui| agent_form(ui, &mut editor.project.scope().ai_agents[i]));
 }
 
 // ---------------------------------------------------------------- Test Pilot
 
 /// Resource navigation and editor for Test Pilot (reference captures 212–216).
-pub fn test_pilot(app: &mut FlowApp, ui: &mut Ui, editor: bool) {
-    crate::test_pilot::show(app, ui, editor);
+pub fn test_pilot(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, detail: bool) {
+    crate::test_pilot::show(schema, editor, ui, detail);
 }
 
 // ---------------------------------------------------------------- code

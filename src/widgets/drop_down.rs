@@ -781,7 +781,7 @@ mod tests {
         let code = bug_project(vec![drop]);
         assert!(code.contains("fontFamily: 'Inter Tight'") && !code.contains("Primary Family"), "{code}");
         let ctx = egui::Context::default();
-        let _app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        let _app = crate::app::FlowApp::for_test_sample(&ctx);
         let mut props = Node::new(Kind::DropDown).props;
         props.style_mut().clear();
         let before = props.clone();
@@ -794,7 +794,7 @@ mod tests {
     #[test]
     fn add_shadow_and_text_overflow_work() {
         let ctx = egui::Context::default();
-        let _app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        let _app = crate::app::FlowApp::for_test_sample(&ctx);
         let mut props = Node::new(Kind::DropDown).props;
         for _ in 0..3 { look_frame(&ctx, &mut props, vec![]); }
         let at = find_text(&look_frame(&ctx, &mut props, vec![]), "Add Shadow").expect("Add Shadow");

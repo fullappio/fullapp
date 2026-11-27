@@ -5,6 +5,8 @@ use crate::{app::*, model::Project};
 use egui::{RichText, Ui};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::Path};
+use crate::editor::Editor;
+use crate::schema::SchemaUi;
 
 pub const KEY: &str = "ai.project_skills";
 pub const INTRO: &str = "Skills are procedures a coding agent follows when a task matches them: a release checklist, a review routine, your team's conventions. Publish them to this project, to yourself, or to your whole team. When two share a name, the project's wins over a personal one, and a personal one over the team's. FlutterFlow's built-in skills come with the agent workspace, so they aren't listed here.";
@@ -135,14 +137,14 @@ fn input(ui: &mut Ui, label: &str, value: &mut String, multiline: bool, enabled:
     ui.ctx().data_mut(|data| data.insert_temp(id.with("rect"), (response.rect.intersect(ui.clip_rect()), response.enabled())));
 }
 
-pub fn page(app: &mut FlowApp, ui: &mut Ui) {
+pub fn page(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     ui.horizontal(|ui| {
         ui.label(RichText::new("AI Skills").strong().size(20.0));
         ui.label(RichText::new("BETA").size(10.0).color(MUTED));
     });
     ui.label(RichText::new(INTRO).color(MUTED).size(12.0));
     ui.add_space(14.0);
-    let loaded = load(&app.project);
+    let loaded = load(&editor.project);
     if let Err(error) = &loaded { ui.colored_label(RED, error); }
     let skills = loaded.as_ref().cloned().unwrap_or_default();
     ui.horizontal(|ui| {
@@ -150,12 +152,12 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             0 => "No skills yet".into(), 1 => "1 skill in effect".into(), count => format!("{count} skills in effect"),
         }).size(12.0));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if control(ui, "New skill", loaded.is_ok()).clicked() { app.schema.skills.editor = Some(Draft::new(None)); }
-            if control(ui, "Refresh", true).clicked() { app.schema.skills.notice.clear(); }
+            if control(ui, "New skill", loaded.is_ok()).clicked() { schema.skills.editor = Some(Draft::new(None)); }
+            if control(ui, "Refresh", true).clicked() { schema.skills.notice.clear(); }
         });
     });
     ui.add_space(10.0);
-    if !app.schema.skills.notice.is_empty() { ui.label(RichText::new(&app.schema.skills.notice).color(ACCENT_HI).size(12.0)); }
+    if !schema.skills.notice.is_empty() { ui.label(RichText::new(&schema.skills.notice).color(ACCENT_HI).size(12.0)); }
     egui::ScrollArea::vertical().id_salt("project_skills").show(ui, |ui| {
         if skills.is_empty() {
             egui::Frame::new().stroke(egui::Stroke::new(1.0, BORDER)).corner_radius(6).inner_margin(24.0).show(ui, |ui| {
@@ -177,8 +179,8 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
                         ui.label(RichText::new(&skill.name).strong().size(14.0));
                         ui.label(RichText::new("Project").color(MUTED).size(11.0));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.button("Delete").clicked() { app.schema.skills.deleting = Some(skill.clone()); }
-                            if ui.button("Edit").clicked() { app.schema.skills.editor = Some(Draft::new(Some(skill.clone()))); }
+                            if ui.button("Delete").clicked() { schema.skills.deleting = Some(skill.clone()); }
+                            if ui.button("Edit").clicked() { schema.skills.editor = Some(Draft::new(Some(skill.clone()))); }
                         });
                     });
                     ui.label(RichText::new(&skill.description).color(MUTED).size(12.0));
@@ -187,11 +189,11 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             ui.add_space(8.0);
         }
     });
-    editor(app, ui.ctx());
+    self::editor(schema, editor, ui.ctx());
 }
 
-fn editor(app: &mut FlowApp, ctx: &egui::Context) {
-    if let Some(skill) = app.schema.skills.deleting.clone() {
+fn editor(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
+    if let Some(skill) = schema.skills.deleting.clone() {
         let mut close = false;
         let response = egui::Modal::new(egui::Id::new("skill_delete")).show(ctx, |ui| {
             ui.set_width(460.0_f32.min(ctx.content_rect().width()-80.0));
@@ -200,22 +202,22 @@ fn editor(app: &mut FlowApp, ctx: &egui::Context) {
             ui.horizontal(|ui| {
                 if control(ui,"Cancel",true).clicked() { close = true; }
                 if control(ui,"Delete",true).clicked() {
-                    match load(&app.project) {
+                    match load(&editor.project) {
                         Ok(mut skills) => {
                             skills.retain(|s| s.name != skill.name);
-                            app.project.scope().settings.insert(KEY.into(), serde_json::to_string(&skills).unwrap());
-                            app.schema.skills.notice = format!("Deleted {}.",skill.name);
+                            editor.project.scope().settings.insert(KEY.into(), serde_json::to_string(&skills).unwrap());
+                            schema.skills.notice = format!("Deleted {}.",skill.name);
                         },
-                        Err(error) => app.schema.skills.notice = error,
+                        Err(error) => schema.skills.notice = error,
                     }
                     close = true;
                 }
             });
         });
-        if close || response.should_close() { app.schema.skills.deleting = None; }
+        if close || response.should_close() { schema.skills.deleting = None; }
         return;
     }
-    let Some(mut draft) = app.schema.skills.editor.take() else { return; };
+    let Some(mut draft) = schema.skills.editor.take() else { return; };
     let mut close = false;
     let mut cancel = false;
     let response = egui::Modal::new(egui::Id::new("skill_editor")).show(ctx, |ui| {
@@ -251,26 +253,26 @@ fn editor(app: &mut FlowApp, ctx: &egui::Context) {
             if control(ui,"Cancel",true).clicked() { cancel = true; }
             let label = if draft.original.is_some() {"Save"} else {"Publish"};
             if control(ui,label,draft.can_save()).clicked() {
-                match save(app.project.scope(),&draft) {
-                    Ok(()) => { app.schema.skills.notice = if draft.original.is_some() {format!("Saved {}.",dart_trim(&draft.skill.name))} else {"Published.".into()}; close = true; },
+                match save(editor.project.scope(),&draft) {
+                    Ok(()) => { schema.skills.notice = if draft.original.is_some() {format!("Saved {}.",dart_trim(&draft.skill.name))} else {"Published.".into()}; close = true; },
                     Err(error) => draft.error = error,
                 }
             }
         });
     });
-    if cancel || (response.should_close() && !app.schema.skills.discard) {
-        if draft.changed() { app.schema.skills.discard = true; } else { close = true; }
+    if cancel || (response.should_close() && !schema.skills.discard) {
+        if draft.changed() { schema.skills.discard = true; } else { close = true; }
     }
-    if app.schema.skills.discard {
+    if schema.skills.discard {
         egui::Modal::new(egui::Id::new("skill_discard")).show(ctx,|ui| {
             ui.label("Discard your changes to this skill?");
             ui.horizontal(|ui| {
-                if control(ui,"Keep editing",true).clicked() { app.schema.skills.discard = false; }
-                if control(ui,"Discard",true).clicked() { app.schema.skills.discard = false; close = true; }
+                if control(ui,"Keep editing",true).clicked() { schema.skills.discard = false; }
+                if control(ui,"Discard",true).clicked() { schema.skills.discard = false; close = true; }
             });
         });
     }
-    if !close { app.schema.skills.editor = Some(draft); } else { app.schema.skills.discard = false; }
+    if !close { schema.skills.editor = Some(draft); } else { schema.skills.discard = false; }
 }
 
 /// Agent context contains descriptions and pointers, leaving instructions on disk.

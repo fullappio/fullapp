@@ -3,12 +3,12 @@
 use crate::inspector::Fresh;
 use crate::actions::ActionTitle;
 use crate::model::*;
-use crate::render::Runtime;
+use crate::preview::PreviewKind;
 use crate::screen::DEVICES;
 use egui::{vec2, Align, Color32, CornerRadius, FontId, Layout, RichText, Stroke, Ui};
 use fullapp_kit::chrome::TITLE_TEXT_SIZE;
 use fullapp_kit::{Module, ModuleId, ModuleResult, ProjectDirs, Request, Shell};
-use std::collections::{HashSet, VecDeque};
+use std::collections::HashSet;
 use std::path::PathBuf;
 
 // ---------------------------------------------------------------- editor palette (dark builder chrome)
@@ -116,45 +116,6 @@ pub enum Editing {
     Component(u64),
 }
 
-/// Generated code kept until the project changes: the Code window and the Code tab used to generate it again on
-/// every frame (136 ms per frame on a 1 155-widget project, PLAN_MIGRATION.md).
-#[derive(Default)]
-pub struct CodeCache {
-    files: Option<(u64, std::rc::Rc<Vec<crate::codegen::CodeFile>>)>,
-    screen: Option<(u64, Editing, std::rc::Rc<String>)>,
-}
-
-impl FlowApp {
-    /// Every generated file of the project.
-    pub fn generated_files(&mut self) -> std::rc::Rc<Vec<crate::codegen::CodeFile>> {
-        match &self.code_cache.files {
-            Some((revision, files)) if *revision == self.project.revision() => files.clone(),
-            _ => {
-                let files = std::rc::Rc::new(crate::codegen::all_files(&self.project));
-                self.code_cache.files = Some((self.project.revision(), files.clone()));
-                files
-            }
-        }
-    }
-
-    /// The generated file of the page or component being edited.
-    pub fn generated_screen(&mut self) -> std::rc::Rc<String> {
-        match &self.code_cache.screen {
-            Some((revision, editing, text)) if *revision == self.project.revision() && *editing == self.editing => text.clone(),
-            _ => {
-                let text = match self.editing {
-                    Editing::Page(id) => self.project.page(id).map(|p| crate::codegen::page_file(&self.project, p).text),
-                    Editing::Component(id) => self.project.component(id).map(|c| crate::codegen::component_file(&self.project, c).text),
-                }
-                .unwrap_or_default();
-                let text = std::rc::Rc::new(text);
-                self.code_cache.screen = Some((self.project.revision(), self.editing, text.clone()));
-                text
-            }
-        }
-    }
-}
-
 /// What is being dragged: a new widget from the palette, a component, or an existing widget.
 #[derive(Clone, Debug)]
 pub enum DragItem {
@@ -164,69 +125,6 @@ pub enum DragItem {
     Move(u64),
     /// AppBar, FloatingActionButton, Drawer or End Drawer from the palette's PAGE ELEMENTS.
     PageElement(&'static str),
-}
-
-/// Which screen the device preview belongs to. FlutterFlow's eye opens Preview Mode (a quick, non-compiled
-/// device); the purple Test button opens Test Mode (a session with its own toolbar and End session).
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub enum PreviewKind {
-    #[default]
-    Preview,
-    Test,
-}
-
-/// Test Mode's left panel, opened from the session toolbar (Widget Tree, Inspect, Debug Info, Errors, Info).
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub enum TestPanel {
-    #[default]
-    None,
-    Tree,
-    Debug,
-    Errors,
-    Info,
-    Settings,
-    Qr,
-}
-
-pub struct Preview {
-    pub rt: Runtime,
-    pub stack: Vec<u64>,
-    pub t0: f64,
-    pub snack: Option<(String, f64)>,
-    pub dialog: Option<(String, String)>,
-    pub queue: VecDeque<Action>,
-    pub wait_until: f64,
-    pub dark: bool,
-    /// A Scroll To Index action's list, item index and alignment, applied once the page is drawn.
-    pub scroll_to_item: Option<(u64, usize, f32)>,
-    pub focus_pin: Option<u64>,
-    /// The widget with keyboard focus (Tab / Shift+Tab), drawn with its focus border.
-    pub key_focus: Option<u64>,
-    pub last_tick: f64,
-    pub log: Vec<String>,
-    /// An open side menu: Some(false) the drawer, Some(true) the end drawer.
-    pub drawer: Option<bool>,
-    pub confirm: Option<crate::actions::Confirm>,
-    /// An open bottom sheet or custom dialog: (component, centred, closes when tapped outside).
-    pub sheet: Option<(u64, bool, bool)>,
-    pub loop_guard: u32,
-    /// Transition of the page change in progress (type, milliseconds).
-    pub transition: (String, f32),
-    /// The page that transition leaves, drawn under the new one while it comes in (Flutter keeps the previous route
-    /// painted under a fade or a slide: without it the preview faded in from a black screen).
-    pub from: Option<u64>,
-    /// Set by a Navigate To action for the navigation it queues: (type, ms, allow back).
-    pub next_nav: Option<(String, f32, bool)>,
-    /// An item of a Reorderable ListView being dragged: (list, item index, pointer y at the start).
-    pub reorder: Option<(u64, usize, f32)>,
-    /// An open DropDown or Language Selector menu, and the search typed in it.
-    pub menu: Option<u64>,
-    pub menu_search: String,
-    /// A Tooltip showing: its widget and when it hides.
-    pub tooltip: Option<(u64, f64)>,
-    /// The app's language once Set App Language or a Language Selector changed it (the app's `setAppLanguage`); the
-    /// translated texts follow it (`localization::set_running_language`).
-    pub language: Option<String>,
 }
 
 pub struct NewProjectDialog {
@@ -257,100 +155,23 @@ pub const UNDONE_TITLE: &str = "Change undone";
 pub const UNDONE_BODY: &str = "That change would have crashed the layout,\nso it was undone.";
 
 pub struct FlowApp {
+    pub editor: crate::editor::Editor,
     pub view: View,
     pub(crate) modules: crate::shell::Modules,
     pub(crate) agent_preferences: Option<ModuleId>,
     pub projects: Vec<ProjectEntry>,
-    /// Saved projects that couldn't be read, with why: shown on the dashboard instead of vanishing.
     pub unreadable_projects: Vec<(PathBuf, String)>,
-    pub project: crate::edit::Doc,
-    pub path: Option<PathBuf>,
-    pub editing: Editing,
-    pub selected: Option<u64>,
-    pub hovered_tree: Option<u64>,
-    pub left: LeftTab,
-    pub right: RightTab,
-    pub device: usize,
-    /// "Custom size (px)" in the device menu: a logical width and height instead of a device.
-    pub custom_device: Option<[f32; 2]>,
-    pub landscape: bool,
-    pub zoom: Option<f32>,
-    /// The largest zoom Fit gives: 100 %, as FlutterFlow's. The panel fingerprints (crate::panel_fingerprint) keep
-    /// 2.0, with which their references were drawn: shapes of the canvas they hold moved with it.
-    pub fit_max: f32,
-    pub canvas_dark: bool,
-    pub canvas_frame: bool,
-    pub canvas_status_bar: bool,
-    /// The canvas pill's "Disable safe area" / "Enable safe area" (PreviewQuickToggles 0x2808cc0).
-    pub canvas_safe_area: bool,
-    /// A fixed width for the right panel (comparison states matching an original capture taken
-    /// with a narrower panel); None leaves it to the person.
+    pub canvas: crate::canvas::CanvasView,
+    pub preview: crate::preview::PreviewState,
+    pub test_mode: crate::dart_preview::TestMode,
+    pub left_panel: crate::left::LeftPanel,
+    pub palette: crate::palette::PaletteState,
+    pub dialogs: crate::dialogs::Dialogs,
     pub right_panel_width: Option<f32>,
-    /// The Canvas Settings menu's choices (CanvasSettingsMenuWidgetState 0x1e6f4e8).
-    pub canvas_settings: crate::canvas::CanvasSettings,
-    pub canvas_keyboard: bool,
-    pub canvas_capture: Option<(PathBuf, egui::Rect, f32)>,
     page_capture: crate::page_capture::State,
     design_import_warnings: Vec<String>,
-    pub dirty_at: Option<f64>,
-    /// Last outcome of writing the project (`SyncStatus`, 0x272e6c4).
-    pub sync_status: crate::status_rules::SyncStatus,
-    pub clipboard: Option<Node>,
-    pub preview: Option<Preview>,
-    pub preview_kind: PreviewKind,
-    /// The session toolbar's zoom (Fit = 1.0); Preview Mode keeps FlutterFlow's fit scale.
-    pub preview_zoom: f32,
-    /// FlutterFlow's preview page: a clean screenshot mode (no header/rails) and full-screen toggle.
-    pub preview_screenshot_mode: bool,
-    pub preview_fullscreen: bool,
-    /// The Test button asked for a session; the Test Mode page starts it once it has a layout.
-    pub test_mode_autostart: bool,
-    /// "End this test session?" is open.
-    pub test_mode_confirm_end: bool,
-    /// Test Mode's left panel and its search fields.
-    pub test_panel: TestPanel,
-    pub test_tree_query: String,
-    pub test_debug_query: String,
-    pub test_highlight: Option<u64>,
-    /// FlutterFlow's Inspect Mode: clicks in the running app select the widget in the builder.
-    pub test_inspect: bool,
-    /// FlutterFlow's "Sync changes automatically": rebuild the local web session after edits.
-    pub test_auto_sync: bool,
-    pub test_sync_due: Option<f64>,
-    /// The run menu's ⋯ submenu (Project, Devices, Setup) is open.
-    pub run_more_open: bool,
-    /// "Use new test mode" in the Run menu (the original's switch, on by default).
-    pub test_new_mode: bool,
-    pub show_code: bool,
-    pub code_file: usize,
-    pub code_cache: CodeCache,
-    pub file_editor: crate::file_editor::EditorState,
-    pub command_open: bool,
-    pub command_query: String,
-    pub palette_query: String,
-    pub tree_query: String,
-    pub search_query: String,
-    pub prop_query: String,
-    pub media_query: String,
-    pub toasts: Vec<(String, f64)>,
-    /// "Download code?" asked with this many project errors (round18/download-code.png).
-    pub download_warning: Option<usize>,
-    pub new_project: Option<NewProjectDialog>,
-    pub new_page: Option<NewPageDialog>,
-    pub rename_project: Option<String>,
-    pub collapsed: HashSet<u64>,
-    pub selected_type: usize,
-    pub canvas_scroll: f32,
-    /// The editor's offset of each scroll view of the exact canvas (dp), what the wheel moved (conception § 3.8).
-    pub canvas_view_scroll: std::collections::HashMap<u64, f32>,
     pub screenshot: Option<(PathBuf, u32)>,
-    pub no_save: bool,
-    pub palette_list: bool,
-    pub palette_preferences: crate::palette_view::Preferences,
-    pub theme_tab: usize,
-    pub show_logs: bool,
-    pub time: f64,
-    pub flow_editor: Option<crate::actions::FlowEditor>,
+    pub offline: bool,
     pub local: crate::localrun::LocalRun,
     pub ai: crate::ai_builder::AiBuilder,
     pub home_ai: crate::home_ai::HomeAi,
@@ -358,17 +179,29 @@ pub struct FlowApp {
     pub schema: crate::schema::SchemaUi,
     pub story: crate::storyboard::StoryUi,
     pub dart_preview: crate::dart_preview::DartPreview,
-    /// A Test Live instance's template run (`--test-live`): the window shows only it.
     pub test_live: Option<crate::test_live::TestLive>,
-    /// The custom code checked by Dart's analyzer when it is saved (crate::code_check).
     pub code_check: crate::code_check::Checker,
     pub versions: crate::versions::VersionsUi,
     pub page_overview: crate::page_overview::PageOverview,
-    /// The custom code the project's opening rewrote with the standard names (codegen::custom_rewrite): shown once
-    /// (dialogs::code_rewrites), Undo puts the old code back.
-    pub code_rewrite_notice: Vec<crate::codegen::custom_rewrite::Rewritten>,
-    /// Whether the notice's Undo puts the old code back (not after restoring a version: Undo undoes the restore).
-    pub code_rewrite_undo: bool,
+}
+
+impl std::ops::Deref for FlowApp {
+    type Target = crate::editor::Editor;
+
+    fn deref(&self) -> &Self::Target {
+        &self.editor
+    }
+}
+
+impl std::ops::DerefMut for FlowApp {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.editor
+    }
+}
+
+pub enum Launch {
+    Projects,
+    Scene { screenshot: Option<PathBuf> },
 }
 
 pub fn page_state_defaults(p: &Page) -> std::collections::HashMap<String, String> {
@@ -451,30 +284,22 @@ pub fn prepare_opened(p: &mut Project) {
 }
 
 impl FlowApp {
-    /// The device the canvas shows: the menu's choice, or a custom size.
-    pub fn current_device(&self) -> crate::screen::Device {
-        match self.custom_device {
-            Some([w, h]) => crate::screen::Device {
-                name: "Custom", w, h,
-                kind: if w < 600.0 { crate::screen::DeviceKind::Phone } else if w < 1100.0 { crate::screen::DeviceKind::Tablet } else { crate::screen::DeviceKind::Desktop },
-                island: false,
-            },
-            None => DEVICES[self.device.min(DEVICES.len() - 1)],
-        }
-    }
-
     pub fn new(cc: &eframe::CreationContext, screenshot: Option<PathBuf>, start_preview: bool, args: &crate::cli::Args) -> Self {
-        if screenshot.is_none() {
-            fullapp_kit::storage::configure_preferences(crate::brand::data_dir().join("studio-preferences.json"));
-        }
-        let mut app = Self::new_with_args(&cc.egui_ctx, screenshot, start_preview, args);
+        let launch = match screenshot {
+            Some(path) => Launch::Scene { screenshot: Some(path) },
+            None => {
+                fullapp_kit::storage::configure_preferences(crate::brand::data_dir().join("studio-preferences.json"));
+                Launch::Projects
+            }
+        };
+        let mut app = Self::launched(&cc.egui_ctx, launch, start_preview, args);
         if app.screenshot.is_none() {
             if let Some(storage) = cc.storage {
                 app.ai.window_geometry = crate::agent_window::Geometry::load(storage);
                 app.dashboard.light = crate::desktop_theme::load_light(storage);
                 app.page_overview.load(storage);
                 app.modules.load_preferences(storage);
-                app.palette_list = app.palette_preferences.restore(storage, app.path.as_deref());
+                app.palette.list = app.palette.preferences.restore(storage, app.editor.path.as_deref());
             }
         }
         if args.has("--agent-window") {
@@ -482,135 +307,87 @@ impl FlowApp {
             app.ai.window = true;
         }
         if let Some(web) = args.value("--open-dart-preview") {
-            if let Err(error) = app.dart_preview.open_compiled(std::path::Path::new(web)) { app.toast(error); }
+            if let Err(error) = app.dart_preview.open_compiled(std::path::Path::new(web)) { app.editor.toast(error); }
         }
         app
     }
 
-    pub fn new_with_context(ctx: &egui::Context, screenshot: Option<PathBuf>, start_preview: bool) -> Self {
-        Self::new_with_args(ctx, screenshot, start_preview, &crate::cli::Args::default())
+    pub fn scene(ctx: &egui::Context, args: &crate::cli::Args) -> Self {
+        Self::launched(ctx, Launch::Scene { screenshot: None }, false, args)
     }
 
-    pub fn new_with_args(ctx: &egui::Context, screenshot: Option<PathBuf>, start_preview: bool, args: &crate::cli::Args) -> Self {
-        if screenshot.is_some() {
+    pub fn for_test_sample(ctx: &egui::Context) -> Self {
+        Self::scene(ctx, &crate::cli::Args::default())
+    }
+
+    pub fn for_test(ctx: &egui::Context, project: Project) -> Self {
+        let mut app = Self::for_test_sample(ctx);
+        app.open_project(project, None);
+        app
+    }
+
+    fn launched(ctx: &egui::Context, launch: Launch, start_preview: bool, args: &crate::cli::Args) -> Self {
+        let (scene, screenshot) = match launch {
+            Launch::Scene { screenshot } => (true, screenshot),
+            Launch::Projects => (false, None),
+        };
+        if scene {
             ctx.memory_mut(|m| *m = egui::Memory::default());
         }
         crate::setup_style_at(ctx, crate::interface_scale(args.value("--interface-scale")), true);
         let mut app = FlowApp {
+            editor: crate::editor::Editor::new(Project::blank("My App")),
             view: View::Dashboard,
             modules: Default::default(),
             agent_preferences: None,
             projects: vec![],
             unreadable_projects: vec![],
-            project: crate::edit::Doc::new(Project::blank("My App")),
-            path: None,
-            editing: Editing::Page(0),
-            selected: None,
-            hovered_tree: None,
-            left: LeftTab::Palette,
-            right: RightTab::Properties,
-            device: 0,
-            custom_device: None,
-            landscape: false,
-            zoom: None,
-            fit_max: 1.0,
-            canvas_dark: false,
-            canvas_frame: true,
-            canvas_status_bar: true,
-            canvas_safe_area: true,
+            canvas: Default::default(),
+            preview: Default::default(),
+            test_mode: Default::default(),
+            left_panel: Default::default(),
+            palette: Default::default(),
+            dialogs: Default::default(),
             right_panel_width: None,
-            canvas_settings: Default::default(),
-            canvas_keyboard: false,
-            canvas_capture: None,
             page_capture: Default::default(),
             design_import_warnings: Vec::new(),
-            dirty_at: None,
-            sync_status: Default::default(),
-            clipboard: None,
-            preview: None,
-            preview_kind: PreviewKind::Preview,
-            preview_zoom: 1.0,
-            preview_screenshot_mode: false,
-            preview_fullscreen: false,
-            test_mode_autostart: false,
-            test_mode_confirm_end: false,
-            test_panel: TestPanel::None,
-            test_tree_query: String::new(),
-            test_debug_query: String::new(),
-            test_highlight: None,
-            test_inspect: false,
-            test_auto_sync: true,
-            test_sync_due: None,
-            run_more_open: false,
-            test_new_mode: true,
-            show_code: false,
-            code_file: 0,
-            code_cache: Default::default(),
-            file_editor: Default::default(),
-            command_open: false,
-            command_query: String::new(),
-            palette_query: String::new(),
-            tree_query: String::new(),
-            search_query: String::new(),
-            prop_query: String::new(),
-            media_query: String::new(),
-            toasts: vec![],
-            download_warning: None,
-            new_project: None,
-            new_page: None,
-            rename_project: None,
-            collapsed: HashSet::new(),
-            selected_type: 0,
-            canvas_scroll: 0.0,
-            canvas_view_scroll: Default::default(),
             screenshot: screenshot.map(|p| (p, 0)),
-            no_save: false,
-            palette_list: false,
-            palette_preferences: Default::default(),
-            theme_tab: 0,
-            show_logs: false,
-            time: 0.0,
-            flow_editor: None,
+            offline: scene,
             local: Default::default(),
-            schema: Default::default(),
             ai: Default::default(),
             home_ai: Default::default(),
             dashboard: crate::dashboard::Dashboard::new(),
+            schema: Default::default(),
             story: Default::default(),
             dart_preview: Default::default(),
             test_live: None,
             code_check: Default::default(),
             versions: Default::default(),
             page_overview: Default::default(),
-            code_rewrite_notice: vec![],
-            code_rewrite_undo: false,
         };
-        if app.screenshot.is_some() {
-            // A fixed, offline scene: the sample project open in the builder.
-            app.no_save = true;
+        if scene {
+            app.editor.no_save = true;
             let file = args.value("--project");
             crate::media::set_project_file(file.map(std::path::Path::new));
             let p = file
                 .and_then(|path| std::fs::read_to_string(path).ok()).and_then(|text| project_from_json(&text).ok())
                 .unwrap_or_else(|| if args.has("--custom-sample") { crate::custom::sample_project() } else { project_from_template("Travel App", "My App") });
             app.open_project(p, None);
-            app.left = LeftTab::Pages;
-            // Review aids: the page (or component) shown by name, the canvas's device, its rotation and its dark theme.
+            app.editor.left = LeftTab::Pages;
             if let Some(name) = args.value("--page") {
-                if let Some(page) = app.project.pages.iter().find(|p| p.name == name) { app.editing = Editing::Page(page.id); }
-                else if let Some(c) = app.project.components.iter().find(|c| c.name == name) { app.editing = Editing::Component(c.id); }
+                if let Some(page) = app.editor.project.pages.iter().find(|p| p.name == name) { app.editor.editing = Editing::Page(page.id); }
+                else if let Some(c) = app.editor.project.components.iter().find(|c| c.name == name) { app.editor.editing = Editing::Component(c.id); }
             }
-            if let Some(index) = args.value("--canvas-device").and_then(|name| crate::screen::device_index(&name)) { app.device = index; }
-            if args.has("--landscape") { app.landscape = true; }
-            if args.has("--canvas-dark") { app.canvas_dark = true; }
-            if args.has("--no-frame") { app.canvas_frame = false; }
-            if args.has("--no-safe-area") { app.canvas_safe_area = false; }
+            if let Some(index) = args.value("--canvas-device").and_then(|name| crate::screen::device_index(&name)) { app.canvas.device = index; }
+            if args.has("--landscape") { app.canvas.landscape = true; }
+            if args.has("--canvas-dark") { app.canvas.dark = true; }
+            if args.has("--no-frame") { app.canvas.frame = false; }
+            if args.has("--no-safe-area") { app.canvas.safe_area = false; }
             if start_preview {
                 app.start_preview();
             }
             if args.has("--schema-sample") {
-                // test scene: every left-rail section filled in
-                crate::schema::fill_sample(app.project.scope());
+                crate::schema::fill_sample(app.editor.project.scope());
                 if args.has("--api-open") {
                     app.schema.api_open = Some(0);
                 }
@@ -619,34 +396,29 @@ impl FlowApp {
                 }
                 app.schema.test_sel = Some((0, 0));
             }
-            // Review aid: select the first widget of a kind ("Button") for screenshots.
             if let Some(kind) = args.value("--select-kind") {
                 fn find(node: &Node, kind: &str) -> Option<u64> {
                     if node.kind.label() == kind { return Some(node.id); }
                     node.children.iter().find_map(|c| find(c, kind))
                 }
-                app.selected = app.root().and_then(|r| find(r, kind));
+                app.editor.selected = app.editor.root().and_then(|r| find(r, kind));
             }
-            // Review aid: a list of the status bar's issues open ("--issues-open errors").
             if let Some(level) = args.value("--issues-open") {
                 let level: u8 = if level == "warnings" { 1 } else { 2 };
                 ctx.data_mut(|d| d.insert_temp(egui::Id::new("review_issues_open"), level));
             }
-            // Review aid: the builder's light look ("Light Mode").
             if args.has("--builder-light") { app.dashboard.light = true; }
             if let Some(query) = args.value("--prop-query") {
-                app.prop_query = query.to_string();
+                app.editor.prop_query = query.to_string();
             }
-            // Review aid: open the first icon picker drawn on a tab ("--icon-picker Material").
             if let Some(tab) = args.value("--icon-picker") {
                 ctx.data_mut(|d| d.insert_temp(egui::Id::new(crate::icon_picker::REVIEW_OPEN), tab.to_string()));
             }
-            // Review aid: open the first icon picker drawn on a tab ("--icon-picker Material").
             if let Some(tab) = args.value("--icon-picker") {
                 ctx.data_mut(|d| d.insert_temp(egui::Id::new(crate::icon_picker::REVIEW_OPEN), tab.to_string()));
             }
             if let Some(tab) = args.value("--left") {
-                app.left = match tab {
+                app.editor.left = match tab {
                     "palette" => LeftTab::Palette,
                     "theme" => LeftTab::Theme,
                     "search" => LeftTab::Search,
@@ -671,7 +443,7 @@ impl FlowApp {
                     "tests" => LeftTab::TestPilot,
                     "ai" => {
                         app.ai.open = true;
-                        app.left
+                        app.editor.left
                     }
                     "enums" => {
                         app.schema.schema_tab = 1;
@@ -685,20 +457,19 @@ impl FlowApp {
                 };
             }
             if args.has("--select-button") {
-                if let Some(pg) = app.project.pages.iter().find(|p| p.name == "DestinationDetails") {
+                if let Some(pg) = app.editor.project.pages.iter().find(|p| p.name == "DestinationDetails") {
                     let mut found = None;
                     pg.root.walk(&mut |n| {
                         if n.kind == Kind::Button {
                             found = Some(n.id)
                         }
                     });
-                    app.editing = Editing::Page(pg.id);
-                    app.selected = found;
-                    app.right = RightTab::Actions;
+                    app.editor.editing = Editing::Page(pg.id);
+                    app.editor.selected = found;
+                    app.editor.right = RightTab::Actions;
                 }
             }
             if let Some(i) = args.value("--gallery").and_then(|v| v.parse::<usize>().ok()) {
-                // A test page holding a slice of the palette (checks how the widgets draw).
                 let all: Vec<Kind> = PALETTE.iter().flat_map(|c| c.kinds.iter().copied()).collect();
                 let mut seen = std::collections::HashSet::new();
                 let all: Vec<Kind> = all.into_iter().filter(|k| seen.insert(*k)).collect();
@@ -710,18 +481,15 @@ impl FlowApp {
                 *page.root.props.cross_axis_mut() = CrossAxis::Stretch;
                 for k in all.into_iter().skip(i).take(7) {
                     let mut node = Node::new(k);
-                    // A wrapper effect shows over a child: give the gallery's one an image.
                     if k == Kind::ShaderWrapper && node.children.is_empty() { node.children.push(Node::new(Kind::Image)); }
                     page.root.children.push(node);
                 }
                 let id = page.id;
-                // --select-kind <label>: select the first gallery widget of that kind (T4 captures).
                 let wanted = args.value("--select-kind");
                 if let Some(wanted) = wanted {
                     let mut found = None;
                     page.root.walk(&mut |n| if found.is_none() && n.kind.label() == wanted { found = Some(n.id) });
-                    app.selected = found;
-                    // --spec key=value;key=value: panel values of the selected widget (captures of a state).
+                    app.editor.selected = found;
                     if let (Some(id), Some(spec)) = (found, args.value("--spec")) {
                         if let Some(n) = page.root.find_mut(id) {
                             for pair in spec.split(';') {
@@ -730,28 +498,26 @@ impl FlowApp {
                         }
                     }
                 }
-                app.project.scope().pages.push(page);
-                app.editing = Editing::Page(id);
-                app.left = LeftTab::Palette;
+                app.editor.project.scope().pages.push(page);
+                app.editor.editing = Editing::Page(id);
+                app.editor.left = LeftTab::Palette;
             }
             if args.has("--nav-component") {
-                // Review scene: two Nav Bar pages and a created Custom Nav Bar Component.
-                let first = app.project.pages[0].id;
-                app.project.scope().pages[0].nav_item = Some(NavItem { label: "Home".into(), icon: "home".into() });
-                if app.project.pages.len() < 2 { app.project.scope().pages.push(Page::new("SecondTab")); }
-                app.project.scope().pages[1].nav_item = Some(NavItem { label: "Saved".into(), icon: "favorite".into() });
-                app.project.scope().show_nav_bar = true;
-                app.project.scope().settings.insert("navbar.style".into(), "Custom Nav Bar Component".into());
-                let _ = crate::general_settings::create_nav_bar_component(app.project.scope());
-                app.editing = Editing::Page(first);
+                let first = app.editor.project.pages[0].id;
+                app.editor.project.scope().pages[0].nav_item = Some(NavItem { label: "Home".into(), icon: "home".into() });
+                if app.editor.project.pages.len() < 2 { app.editor.project.scope().pages.push(Page::new("SecondTab")); }
+                app.editor.project.scope().pages[1].nav_item = Some(NavItem { label: "Saved".into(), icon: "favorite".into() });
+                app.editor.project.scope().show_nav_bar = true;
+                app.editor.project.scope().settings.insert("navbar.style".into(), "Custom Nav Bar Component".into());
+                let _ = crate::general_settings::create_nav_bar_component(app.editor.project.scope());
+                app.editor.editing = Editing::Page(first);
             }
             if args.has("--flow") || args.has("--flow-pick") {
-                // test scene: the Action Flow Editor on the sample "Reserve" button
-                let pid = app.project.pages.iter().find(|p| p.name == "DestinationDetails").map(|p| p.id);
+                let pid = app.editor.project.pages.iter().find(|p| p.name == "DestinationDetails").map(|p| p.id);
                 if let Some(pid) = pid {
-                    app.editing = Editing::Page(pid);
+                    app.editor.editing = Editing::Page(pid);
                     let mut bid = None;
-                    if let Some(pg) = app.project.scope().pages.iter_mut().find(|p| p.id == pid) {
+                    if let Some(pg) = app.editor.project.scope().pages.iter_mut().find(|p| p.id == pid) {
                         pg.root.walk_mut(&mut |n| {
                             if n.kind == Kind::Button {
                                 let mut confirm = crate::actions::new_call(crate::actions::def("confirm_dialog").unwrap());
@@ -787,31 +553,29 @@ impl FlowApp {
                         });
                     }
                     if let Some(bid) = bid {
-                        app.selected = Some(bid);
-                        app.right = RightTab::Actions;
+                        app.editor.selected = Some(bid);
+                        app.editor.right = RightTab::Actions;
                         let mut ed = crate::actions::FlowEditor::new(crate::actions::FlowTarget::Widget(bid), Trigger::OnTap);
                         ed.sel = Some(crate::actions::Sel { path: vec![], idx: 0 });
                         if args.has("--flow-pick") {
                             ed.picking = Some((crate::actions::Sel { path: vec![], idx: 2 }, false));
                         }
-                        app.flow_editor = Some(ed);
+                        app.editor.flow_editor = Some(ed);
                     }
                 }
             }
             if args.has("--custom-sample") {
                 app.schema.code_tab = args.value("--custom-tab").and_then(|v| v.parse().ok()).unwrap_or(0);
                 if args.has("--custom-flow") {
-                    let id = app.project.pages[0].root.children[2].id;
-                    app.selected = Some(id);
+                    let id = app.editor.project.pages[0].root.children[2].id;
+                    app.editor.selected = Some(id);
                     let mut ed = crate::actions::FlowEditor::new(crate::actions::FlowTarget::Widget(id), Trigger::OnTap);
                     ed.sel = Some(crate::actions::Sel { path: vec![], idx: 0 });
-                    app.flow_editor = Some(ed);
-                    app.left = LeftTab::Pages;
+                    app.editor.flow_editor = Some(ed);
+                    app.editor.left = LeftTab::Pages;
                 }
             }
             if args.has("--localrun") {
-                // test scene: the Local Run window drawn inside the editor so the screenshot shows it
-                // (detection only, no commands run); it opens on Setup, or on Run with sample devices and runs
                 app.local.panel = true;
                 app.local.embed = true;
                 app.local.tab = 1;
@@ -820,13 +584,11 @@ impl FlowApp {
                     app.local.demo_run();
                 }
                 if args.has("--localrun-logs") {
-                    // test scene: the debug logs popped out into their own window
                     app.local.tab = 0;
                     app.local.demo_run();
                     app.local.logs_popped = true;
                 }
                 if args.has("--localrun-window") {
-                    // the real separate window, with sample devices and runs
                     app.local.embed = false;
                     app.local.tab = 0;
                     app.local.demo_run();
@@ -846,15 +608,14 @@ impl FlowApp {
                 }
             }
         } else if let Some(request) = crate::test_live::request() {
-            // A Test Live instance: the template's temporary project only, never the person's projects.
-            app.no_save = true;
+            app.editor.no_save = true;
             app.test_live = Some(crate::test_live::TestLive::start(request));
         } else {
             app.reload_projects();
             if app.projects.is_empty() {
                 let p = project_from_template("Travel App", "My App");
                 let path = projects_dir().join(format!("{}.json", now_secs()));
-                if let Err(error) = save_project(&path, &p) { app.toast(format!("Could not create project: {error}")); }
+                if let Err(error) = save_project(&path, &p) { app.editor.toast(format!("Could not create project: {error}")); }
                 app.reload_projects();
             }
         }
@@ -862,17 +623,19 @@ impl FlowApp {
             app.view = View::Dashboard;
             app.dashboard.page = crate::dashboard::Page::Templates;
         }
-        app.project.frame(false);
+        app.editor.project.frame(false);
         app
     }
 
     pub fn reload_projects(&mut self) {
+        if self.offline {
+            return;
+        }
         let mut v = vec![];
         let mut unreadable = vec![];
         if let Ok(rd) = std::fs::read_dir(projects_dir()) {
             for e in rd.flatten() {
                 let path = e.path();
-                // dashboard.json keeps the dashboard's own state next to the projects.
                 if path.extension().map(|x| x == "json").unwrap_or(false) && path.file_name().is_some_and(|n| n != "dashboard.json") {
                     match std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|text| crate::model::project_from_json(&text)) {
                         Ok(project) => v.push(ProjectEntry { path, project }),
@@ -890,619 +653,64 @@ impl FlowApp {
         if self.view == View::Editor && !self.close_project(false) {
             return;
         }
-        self.dirty_at = None;
-        self.file_editor = Default::default();
+        self.editor.dirty_at = None;
+        self.editor.file_editor = Default::default();
         self.schema.skills = Default::default();
         self.dart_preview.stop();
         bump_ids(&p);
         let mut p = p;
         prepare_opened(&mut p);
-        // The custom code rewritten with the standard names (an older project, an import): said once, undoable.
         let rewritten = std::mem::take(&mut p.code_rewrites);
         let first = p.page(p.initial_page).map(|x| x.id).or(p.pages.first().map(|x| x.id)).unwrap_or(0);
-        self.project.open(p);
-        self.sync_status = crate::status_rules::SyncStatus::Synced;
-        self.canvas_status_bar = crate::settings::get(&self.project, "display.status_bar", "true") == "true";
-        self.canvas_capture = None;
-        self.path = path.filter(|path| !path.as_os_str().is_empty());
-        self.palette_list = self.palette_preferences.cached(self.path.as_deref());
-        self.editing = Editing::Page(first);
-        self.selected = None;
-        self.zoom = None;
-        self.canvas_scroll = 0.0;
-        self.canvas_view_scroll.clear();
-        self.media_query.clear();
-        self.preview = None;
-        self.preview_kind = PreviewKind::Preview;
-        self.test_mode_confirm_end = false;
-        self.test_panel = TestPanel::None;
-        self.test_sync_due = None;
-        self.run_more_open = false;
-        self.test_highlight = None;
-        self.test_inspect = false;
-        self.test_tree_query.clear();
-        self.test_debug_query.clear();
+        self.editor.project.open(p);
+        self.editor.sync_status = crate::status_rules::SyncStatus::Synced;
+        self.canvas.status_bar = crate::settings::get(&self.editor.project, "display.status_bar", "true") == "true";
+        self.canvas.capture = None;
+        self.editor.path = path.filter(|path| !path.as_os_str().is_empty());
+        self.palette.open(self.editor.path.as_deref());
+        self.editor.editing = Editing::Page(first);
+        self.editor.selected = None;
+        self.canvas.zoom = None;
+        self.canvas.scroll = 0.0;
+        self.canvas.view_scroll.clear();
+        self.left_panel.media_query.clear();
+        self.preview.running = None;
+        self.preview.kind = crate::preview::PreviewKind::Preview;
+        self.test_mode.clear_session();
         self.story = Default::default();
         self.page_overview.close_for_project_change();
         self.view = View::Editor;
-        self.code_rewrite_notice.clear();
+        self.dialogs.code_rewrites.clear();
         if !rewritten.is_empty() {
-            let mut before = self.project.clone();
+            let mut before = self.editor.project.clone();
             for r in &rewritten { crate::codegen::custom_rewrite::put_back(&mut before, r); }
-            self.project.record_before(before);
-            // Saved without the notice: shown once.
-            self.dirty_at = Some(self.time);
-            self.code_rewrite_notice = rewritten;
-            self.code_rewrite_undo = true;
+            self.editor.project.record_before(before);
+            self.editor.dirty_at = Some(self.editor.time);
+            self.dialogs.code_rewrites = rewritten;
+            self.dialogs.code_rewrite_undo = true;
         }
-    }
-
-    pub fn toast(&mut self, msg: impl Into<String>) {
-        self.toasts.push((msg.into(), self.time + 3.0));
-    }
-
-    /// A refusal's toast: the red ⓘ before its line (widgets/flutterflow/11-verticaldivider/00-refus-dans-column).
-    pub fn toast_error(&mut self, msg: impl Into<String>) {
-        self.toasts.push((format!("{TOAST_ERROR}{}", msg.into()), self.time + 3.0));
-    }
-
-    pub fn select_palette_view(&mut self, list: bool) {
-        self.palette_list = list;
-        self.palette_preferences.select(self.path.as_deref(), list);
     }
 
     pub fn sync_palette_view(&mut self, storage: &mut dyn eframe::Storage) {
-        self.palette_list = self.palette_preferences.restore(storage, self.path.as_deref());
-        self.palette_preferences.flush(storage);
+        self.palette.sync(storage, self.editor.path.as_deref());
     }
-
-    // ------------------------------------------------------------ editing helpers
-
-    pub fn root(&self) -> Option<&Node> {
-        match self.editing {
-            Editing::Page(id) => self.project.page(id).map(|p| &p.root),
-            Editing::Component(id) => self.project.component(id).map(|c| &c.root),
-        }
-    }
-
-    pub fn root_mut(&mut self) -> Option<&mut Node> {
-        match self.editing {
-            Editing::Page(id) => self.project.scope().pages.iter_mut().find(|p| p.id == id).map(|p| &mut p.root),
-            Editing::Component(id) => self.project.scope().components.iter_mut().find(|c| c.id == id).map(|c| &mut c.root),
-        }
-    }
-
-    pub fn page(&self) -> Option<&Page> {
-        match self.editing {
-            Editing::Page(id) => self.project.page(id),
-            _ => None,
-        }
-    }
-
-    pub fn page_mut(&mut self) -> Option<&mut Page> {
-        match self.editing {
-            Editing::Page(id) => self.project.scope().pages.iter_mut().find(|p| p.id == id),
-            _ => None,
-        }
-    }
-
-    pub fn selected_node(&self) -> Option<&Node> {
-        let id = self.selected?;
-        self.find_widget(id)
-    }
-
-    pub fn selected_node_mut(&mut self) -> Option<crate::edit::Part<'_, Node>> {
-        let id = self.selected?;
-        self.find_widget_mut(id)
-    }
-
-    pub fn root_part(&mut self) -> Option<crate::edit::Part<'_, Node>> {
-        let editing = self.editing;
-        self.project.widget(|p| root_of(p, editing))
-    }
-
-    /// A widget of what is being edited: under its root, or the page's app bar title (crate::app_bar_title).
-    pub fn find_widget(&self, id: u64) -> Option<&Node> {
-        // The page's other widgets: its AppBar's title, Leading, Actions, background and Bottom, its FAB's Icon, its
-        // drawers' content (`Page::slots`).
-        self.root()?.find(id).or_else(|| self.page().and_then(|p| p.find_in_slots(id)).map(|(_, n)| n))
-    }
-
-    pub fn find_widget_mut(&mut self, id: u64) -> Option<crate::edit::Part<'_, Node>> {
-        let editing = self.editing;
-        self.project.widget(|p| widget_of(p, editing, id))
-    }
-
-    /// Whether the widget selected is the page's app bar title (crate::app_bar_title).
-    pub fn title_selected(&self) -> bool {
-        // A title that isn't a Text is selected as any widget (`Page::slots`).
-        self.selected.is_some_and(|id| self.page().is_some_and(|p| crate::app_bar_title::find(p, id).is_some_and(|n| n.kind == crate::model::Kind::Text)))
-    }
-
-    /// Reveal a canvas selection in the same tree used for editing its hierarchy.
-    pub fn select_canvas_widget(&mut self, ctx: &egui::Context, id: u64) {
-        self.selected = Some(id);
-        self.left = LeftTab::Pages;
-        ctx.data_mut(|data| {
-            data.insert_temp(egui::Id::new("widget_tree_only"), true);
-            data.insert_temp(egui::Id::new("widget_tree_query"), String::new());
-            if !data.get_persisted::<bool>(egui::Id::new("lock_widget_tree_scroll_position")).unwrap_or(false) {
-                data.insert_temp(egui::Id::new("reveal_widget"), id);
-            } else {
-                data.remove::<u64>(egui::Id::new("reveal_widget"));
-            }
-        });
-        let mut ancestor = id;
-        while let Some((parent, _)) = self.root().and_then(|root| root.parent_of(ancestor)) {
-            self.collapsed.remove(&parent);
-            ancestor = parent;
-        }
-        ctx.request_repaint();
-    }
-
-    pub fn editing_name(&self) -> String {
-        match self.editing {
-            Editing::Page(id) => self.project.page(id).map(|p| p.name.clone()).unwrap_or_default(),
-            Editing::Component(id) => self.project.component(id).map(|c| c.name.clone()).unwrap_or_default(),
-        }
-    }
-
-    /// Where a new widget goes: into the selected widget if it can hold one, else after it.
-    pub fn insert_target(&self) -> Option<(u64, usize)> {
-        let root = self.root()?;
-        if let Some(sel) = self.selected.and_then(|id| root.find(id)) {
-            if sel.can_take_child() {
-                return Some((sel.id, sel.children.len()));
-            }
-            if let Some((parent, i)) = root.parent_of(sel.id) {
-                return Some((parent, i + 1));
-            }
-        }
-        if root.can_take_child() {
-            Some((root.id, root.children.len()))
-        } else {
-            None
-        }
-    }
-
-    pub fn insert_node(&mut self, node: Node, target: Option<(u64, usize)>) {
-        let target = target.or_else(|| self.insert_target());
-        let Some((parent, idx)) = target else {
-            self.toast("Select a widget that can hold children first");
-            return;
-        };
-        let id = node.id;
-        let mut refused = None;
-        if self.root().is_some_and(|root| crate::model::nests_tab_bar(root, parent, &node)) {
-            refused = Some("Cannot place a Tab Bar inside another Tab Bar".to_string());
-        }
-        // An instance of a component that shows the one being edited (directly or through others): a cycle.
-        if let Editing::Component(editing) = self.editing {
-            if crate::model::reaches_component(&self.project, &node, editing) {
-                refused = Some("A component can't contain itself".to_string());
-            }
-        }
-        if let Some(root) = self.root_mut().filter(|_| refused.is_none()) {
-            if let Some(p) = root.find_mut(parent) {
-                if let Some(why) = p.refusal(node.kind) {
-                    refused = Some(why);
-                } else {
-                    let idx = idx.min(p.children.len());
-                    p.children.insert(idx, node);
-                }
-            }
-        }
-        if let Some(why) = refused {
-            // The page is selected again, as in the original (widgets/flutterflow/11-verticaldivider/00).
-            self.toast_error(why);
-            self.selected = None;
-            return;
-        }
-        self.selected = Some(id);
-    }
-
-    pub fn add_kind(&mut self, kind: Kind, target: Option<(u64, usize)>) {
-        let mut node = Node::new(kind);
-        // What the palette's tile gives the widget in FlutterFlow (crate::widgets::palette_defaults).
-        crate::widgets::palette_defaults(&mut node);
-        crate::theme::apply_widget_defaults(&self.project, &mut node);
-        self.insert_node(node, target);
-    }
-
-    pub fn add_component(&mut self, comp: u64, target: Option<(u64, usize)>) {
-        if self.editing == Editing::Component(comp) {
-            self.toast("A component can't contain itself");
-            return;
-        }
-        let mut n = Node::new(Kind::ComponentRef).with(|p| *p.component_mut() = comp);
-        if let Some(component) = self.project.component(comp) {
-            for name in crate::widgets::child_slot::child_slot_names(component) {
-                let mut slot = Node::new(Kind::PlaceholderWidget);
-                slot.name = name;
-                n.children.push(slot);
-            }
-        }
-        self.insert_node(n, target);
-    }
-
-    /// Why `id` can't leave its parent for another one (a drag in the tree or on the canvas): what the original's
-    /// deleteChild refuses (delete_selected), and a Tab Bar's tabs and pages, which only its "Active Tab" selector
-    /// adds and removes. Moving them out left a Tab Bar with an odd child, an instance without its child slot, a
-    /// Page View without a page.
-    pub fn leaving_refusal(&self, id: u64) -> Option<String> {
-        let root = self.root()?;
-        let (parent, _) = root.parent_of(id)?;
-        let p = root.find(parent)?;
-        match p.kind {
-            Kind::PageView | Kind::Carousel if p.children.len() == 1 => Some("Cannot delete the only page".into()),
-            Kind::ComponentRef => Some("Can only delete child widgets by navigating inside the component".into()),
-            Kind::SlidableListTile if p.children.len() <= 1 => Some("Cannot delete the only SlidableActionWidget. If you do not want this ListTile to be slidable, uncheck the slidable box in the ListTile \"Slidable Properties\"".into()),
-            Kind::PaginatedDataTable => Some("Cannot delete header or cell data widgets. You are free, however, to modify their contents.".into()),
-            Kind::TabBar => Some("Add a tab in the \"Active Tab\" selector".into()),
-            _ => None,
-        }
-    }
-
-    pub fn delete_selected(&mut self) {
-        let Some(id) = self.selected else { return };
-        let is_root = self.root().map(|r| r.id == id).unwrap_or(false);
-        if is_root {
-            self.toast("The page's top widget can't be deleted");
-            return;
-        }
-        // A widget of the page's slots (its AppBar's Leading, Actions, title, Bottom, a drawer's content: `Page::slots`).
-        if self.root().is_some_and(|r| r.find(id).is_none()) {
-            if let Some(page) = self.page_mut() { page.remove_from_slots(id); }
-            self.selected = None;
-            return;
-        }
-        let parent = self.root().and_then(|r| r.parent_of(id));
-        // FFPageViewClass.deleteChild (0xba0bd8) / FFCarouselClass.deleteChild (0xba0770).
-        if parent.is_some_and(|(p, _)| self.root().and_then(|r| r.find(p)).is_some_and(|n| matches!(n.kind, Kind::PageView | Kind::Carousel) && n.children.len() == 1)) {
-            self.toast("Cannot delete the only page");
-            return;
-        }
-        // childSlotDeleteMessage (0xba1710): an instance's child slot stays.
-        if parent.is_some_and(|(p, _)| self.root().and_then(|r| r.find(p)).is_some_and(|n| n.kind == Kind::ComponentRef)) {
-            self.toast("Can only delete child widgets by navigating inside the component");
-            return;
-        }
-        // FFListTileClass.deleteChild (0xba0ac8): a slidable tile keeps at least one action.
-        if parent.is_some_and(|(p, _)| self.root().and_then(|r| r.find(p)).is_some_and(|n| n.kind == Kind::SlidableListTile && n.children.len() <= 1)) {
-            self.toast("Cannot delete the only SlidableActionWidget. If you do not want this ListTile to be slidable, uncheck the slidable box in the ListTile \"Slidable Properties\"");
-            return;
-        }
-        // FFPaginatedDataTableClass.deleteChild (0xba0ce4): headers and cells stay.
-        if parent.is_some_and(|(p, _)| self.root().and_then(|r| r.find(p)).is_some_and(|n| n.kind == Kind::PaginatedDataTable)) {
-            self.toast("Cannot delete header or cell data widgets. You are free, however, to modify their contents.");
-            return;
-        }
-        // FFTabBarClass.deleteChild (0xba12fc): a tab goes with its page; the last tab and a
-        // page on its own can't be deleted.
-        if let Some((bar, index)) = parent.filter(|(p, _)| self.root().and_then(|r| r.find(*p)).is_some_and(|n| n.kind == Kind::TabBar)) {
-            let count = self.root().and_then(|r| r.find(bar)).map(|n| n.children.len()).unwrap_or(0);
-            if count <= 2 {
-                self.toast("Cannot delete the only tab");
-                return;
-            }
-            if index % 2 == 1 {
-                self.toast("Cannot delete a tab view, only tabs.");
-                return;
-            }
-            if let Some(n) = self.root_mut().and_then(|r| r.find_mut(bar)) {
-                let end = (index + 2).min(n.children.len());
-                n.children.drain(index..end);
-                let tabs = crate::model::tab_bar_parts(n).0.len();
-                n.props.tab_bar_mut().active = n.props.tab_bar().active.min(tabs.saturating_sub(1));
-            }
-            self.selected = Some(bar);
-            return;
-        }
-        if let Some(root) = self.root_mut() {
-            root.remove(id);
-        }
-        self.selected = parent.map(|(p, _)| p);
-    }
-
-    pub fn duplicate_selected(&mut self) {
-        let Some(id) = self.selected else { return };
-        let Some(node) = self.root().and_then(|r| r.find(id)).cloned() else { return };
-        let Some((parent, i)) = self.root().and_then(|r| r.parent_of(id)) else { return };
-        let copy = node.cloned_fresh();
-        let cid = copy.id;
-        if let Some(p) = self.root_mut().and_then(|r| r.find_mut(parent)) {
-            if p.kind.is_single_child() || !p.can_take(copy.kind) {
-                return;
-            }
-            p.children.insert(i + 1, copy);
-        }
-        self.selected = Some(cid);
-    }
-
-    pub fn move_selected(&mut self, delta: i32) {
-        let Some(id) = self.selected else { return };
-        let Some((parent, i)) = self.root().and_then(|r| r.parent_of(id)) else { return };
-        // A Tab Bar alternates tab and page, a data table keeps its headers before their cells: ⌥↑ / ⌥↓ swapped a tab
-        // with a page (or a header with a cell) and broke them.
-        if self.root().and_then(|r| r.find(parent)).is_some_and(|p| matches!(p.kind, Kind::TabBar | Kind::PaginatedDataTable)) { return; }
-        if let Some(p) = self.root_mut().and_then(|r| r.find_mut(parent)) {
-            let j = i as i32 + delta;
-            if j >= 0 && (j as usize) < p.children.len() {
-                p.children.swap(i, j as usize);
-            }
-        }
-    }
-
-    /// Move an existing widget into `parent` at `idx` (refuses moving into itself).
-    pub fn move_node(&mut self, id: u64, parent: u64, idx: usize) {
-        let Some(root) = self.root() else { return };
-        if root.id == id {
-            return;
-        }
-        if root.find(id).and_then(|n| n.find(parent)).is_some() {
-            return;
-        }
-        if root.find(id).is_some_and(|n| crate::model::nests_tab_bar(root, parent, n)) {
-            return;
-        }
-        let old = root.parent_of(id);
-        if old.is_some_and(|(op, _)| op != parent) {
-            if let Some(why) = self.leaving_refusal(id) {
-                self.toast(why);
-                return;
-            }
-        }
-        let Some(root) = self.root_mut() else { return };
-        let Some(node) = root.remove(id) else { return };
-        let mut idx = idx;
-        if let Some((op, oi)) = old {
-            if op == parent && oi < idx {
-                idx -= 1;
-            }
-        }
-        if let Some(p) = root.find_mut(parent) {
-            if p.can_take(node.kind) {
-                let idx = idx.min(p.children.len());
-                p.children.insert(idx, node);
-                self.selected = Some(id);
-                return;
-            }
-        }
-        // put it back where it was if the target refused it
-        if let Some((op, oi)) = old {
-            if let Some(p) = root.find_mut(op) {
-                p.children.insert(oi.min(p.children.len()), node);
-            }
-        }
-    }
-
-    pub fn wrap_selected(&mut self, kind: Kind) {
-        let Some(id) = self.selected else { return };
-        let Some((parent, i)) = self.root().and_then(|r| r.parent_of(id)) else { return };
-        // The wrapper takes the widget's place: its parent must take the wrapper (a Tab Bar, a Rich Text, an
-        // instance's slots don't) and the wrapper the widget (a Tab, a span, a header only live in their parent).
-        let refusal = self.root().and_then(|root| {
-            let node = root.find(id)?;
-            let mut p = root.find(parent)?.clone();
-            p.children.retain(|c| c.id != id);
-            p.refusal(kind).or_else(|| Node::new(kind).refusal(node.kind)).or_else(|| crate::model::nests_tab_bar(root, parent, &Node::new(kind).kids(vec![node.clone()])).then(|| "Cannot place a Tab Bar inside another Tab Bar".to_string()))
-        });
-        if let Some(why) = refusal {
-            self.toast(why);
-            return;
-        }
-        let Some(root) = self.root_mut() else { return };
-        let Some(node) = root.remove(id) else { return };
-        let mut w = Node::new(kind);
-        if kind == Kind::Container {
-            w.props.width_mode = SizeMode::Auto;
-            w.props.height_mode = SizeMode::Auto;
-            *w.props.fill_mut() = ColorRef::None;
-        }
-        let wid = w.id;
-        w.children.push(node);
-        if let Some(p) = root.find_mut(parent) {
-            p.children.insert(i, w);
-        }
-        self.selected = Some(wid);
-    }
-
-    pub fn convert_to_component(&mut self) {
-        let Some(id) = self.selected else { return };
-        let Some(node) = self.selected_node().cloned() else { return };
-        if self.root().map(|r| r.id == id).unwrap_or(true) {
-            return;
-        }
-        let name = crate::document_names::unique(&self.project, &format!("{}Component", node.kind.label()), "Component", false);
-        let comp = Component { id: new_id(), name, root: node.cloned_fresh() };
-        let cid = comp.id;
-        if let Err(error) = self.project.apply(crate::commands::Command::PutComponent { replaces: None, component: comp }) {
-            self.toast_error(error);
-            return;
-        }
-        let Some((parent, i)) = self.root().and_then(|r| r.parent_of(id)) else { return };
-        if let Some(root) = self.root_mut() {
-            root.remove(id);
-            if let Some(p) = root.find_mut(parent) {
-                let inst = Node::new(Kind::ComponentRef).with(|p| *p.component_mut() = cid);
-                let iid = inst.id;
-                p.children.insert(i, inst);
-                self.selected = Some(iid);
-            }
-        }
-        self.toast("Converted to a component");
-    }
-
-    pub fn copy_selected(&mut self) {
-        if let Some(n) = self.selected_node().cloned() {
-            self.clipboard = Some(n);
-            self.toast("Widget copied");
-        }
-    }
-
-    pub fn save_selected_as_theme_widget(&mut self) {
-        let Some(node) = self.selected_node().cloned() else { return };
-        let style = crate::theme_widgets::from_node(&self.project, &node);
-        let (id, name) = (style.id, style.name.clone());
-        self.project.edit(|p| p.theme.widgets.push(style));
-        if let Some(n) = self.selected_node_mut().as_deref_mut() { n.props.widget_theme = id; }
-        self.toast(format!("Saved theme widget {name}"));
-    }
-
-    pub fn paste(&mut self) {
-        if let Some(n) = self.clipboard.clone() {
-            self.insert_node(n.cloned_fresh(), None);
-        }
-    }
-
-    pub fn add_page(&mut self, name: &str, template: &str) {
-        let name = crate::document_names::unique(&self.project, name, &format!("Page{}", self.project.pages.len() + 1), true);
-        let mut page = page_from_template(template, &name);
-        crate::settings_visual::apply_app_bar_default(&self.project, &mut page);
-        let id = page.id;
-        if let Err(error) = self.project.apply(crate::commands::Command::PutPage { replaces: None, page }) {
-            self.toast_error(error);
-            return;
-        }
-        self.editing = Editing::Page(id);
-        self.selected = None;
-        self.story.fitted = false;
-    }
-
-    pub fn duplicate_page(&mut self, id: u64) {
-        let Some(mut page) = self.project.page(id).cloned() else { return };
-        page.id = new_id();
-        page.root = page.root.cloned_fresh();
-        page.name = crate::document_names::unique(&self.project, &format!("{}Copy", page.name), "Page", true);
-        page.route = route_for(&page.name);
-        let copy_id = page.id;
-        if let Err(error) = self.project.apply(crate::commands::Command::PutPage { replaces: None, page }) {
-            self.toast_error(error);
-            return;
-        }
-        // Keep the copy in the same explorer folder as its source.
-        let mut folders = crate::file_editor::configuration(&self.project);
-        for folder in &mut folders.folders {
-            if folder.pages.contains(&id) { folder.pages.push(copy_id); }
-        }
-        if folders.folders.iter().any(|folder| folder.pages.contains(&copy_id)) {
-            crate::file_editor::store(self.project.scope(), &folders);
-        }
-        self.editing = Editing::Page(copy_id);
-        self.selected = None;
-        self.story.fitted = false;
-    }
-
-    pub fn delete_page(&mut self, id: u64) {
-        if self.project.pages.len() <= 1 {
-            self.toast("A project needs at least one page");
-            return;
-        }
-        if let Err(error) = self.project.apply(crate::commands::Command::DeletePage { page: id.to_string() }) {
-            self.toast_error(error);
-            return;
-        }
-        if self.editing == Editing::Page(id) {
-            self.editing = Editing::Page(self.project.pages[0].id);
-            self.selected = None;
-        }
-    }
-
-    // ------------------------------------------------------------ undo, save
 
     fn track_changes(&mut self, ctx: &egui::Context) {
         let busy = ctx.input(|i| i.pointer.any_down()) || ctx.wants_keyboard_input();
-        if self.project.take_changed() {
-            self.dirty_at = Some(self.time);
+        let editor = &mut self.editor;
+        if editor.project.take_changed() {
+            editor.dirty_at = Some(editor.time);
         }
         if !busy {
-            self.project.settle();
+            editor.project.settle();
         }
-        if let Some(t) = self.dirty_at {
-            if self.time - t > 0.8 && !busy {
-                if self.save() { self.dirty_at = None; }
-                else { self.dirty_at = Some(self.time); }
+        if let Some(t) = editor.dirty_at {
+            if editor.time - t > 0.8 && !busy {
+                if editor.save() { editor.dirty_at = None; }
+                else { editor.dirty_at = Some(editor.time); }
             }
         }
-    }
-
-    pub fn do_undo(&mut self) {
-        if self.project.undo() {
-            self.undone(false);
-        }
-    }
-
-    pub fn do_redo(&mut self) {
-        if self.project.redo() {
-            self.undone(true);
-        }
-    }
-
-    fn undone(&mut self, redone: bool) {
-        let left = if redone { self.project.undo_steps().last() } else { self.project.redo_steps().last() };
-        if let Some(left) = left {
-            crate::file_editor::reconcile_source_history(&mut self.file_editor, left, self.project.get());
-        }
-        self.project.take_changed();
-        self.fix_editing();
-        self.dirty_at = Some(self.time);
-    }
-
-    pub fn fix_editing(&mut self) {
-        let ok = match self.editing {
-            Editing::Page(id) => self.project.page(id).is_some(),
-            Editing::Component(id) => self.project.component(id).is_some(),
-        };
-        if !ok {
-            self.editing = Editing::Page(self.project.pages[0].id);
-        }
-        if let Some(s) = self.selected {
-            if self.root().and_then(|r| r.find(s)).is_none() {
-                self.selected = None;
-            }
-        }
-    }
-
-    pub fn save(&mut self) -> bool {
-        match self.write_project() {
-            Ok(()) => true,
-            Err(error) => {
-                self.toast(error);
-                false
-            }
-        }
-    }
-
-    fn write_project(&mut self) -> ModuleResult {
-        if self.no_save {
-            return Ok(());
-        }
-        let updated = self.project.updated;
-        self.project.set_updated(now_secs());
-        let path = self.path.clone().unwrap_or_else(|| projects_dir().join(format!("{}.json", now_secs())));
-        match save_project(&path, &self.project) {
-            Ok(()) => {
-                if self.path.is_none() { self.palette_preferences.bind_new_file(&path); }
-                self.path = Some(path);
-                self.sync_status = crate::status_rules::SyncStatus::Sent;
-                self.dirty_at = None;
-                Ok(())
-            }
-            Err(error) => {
-                self.project.set_updated(updated);
-                self.sync_status = crate::status_rules::SyncStatus::TimedOut;
-                Err(format!("Could not save project: {error}"))
-            }
-        }
-    }
-
-    // ------------------------------------------------------------ analyzer
-
-    /// Problems the builder points out in the status bar (errors, warnings, suggestions).
-    /// Since PLAN_MIGRATION.md phase 2 it also lists what blocks the export (names, missing images…), so the
-    /// person sees why a download would fail.
-    pub fn issues(&self) -> Vec<(u8, String, Option<(u64, u64)>)> {
-        self.project.diagnostics().iter().map(|d| (d.severity as u8, d.message.clone(), d.at)).collect()
+        self.palette.follow(self.editor.path.as_deref());
     }
 
     /// The same problems for any project: severity (2 error, 1 warning, 0 suggestion), message and, when it has
@@ -1692,264 +900,47 @@ impl FlowApp {
         v
     }
 
-    // ------------------------------------------------------------ preview
-
     pub fn start_preview(&mut self) {
-        let first = match self.editing {
-            Editing::Page(id) => id,
-            _ => self.project.initial_page,
-        };
-        let mut rt = Runtime::from_project(&self.project);
-        for v in &self.project.app_state {
-            rt.app_state.insert(v.name.clone(), crate::render::initial_value(v));
-        }
-        let mut pv = Preview {
-            rt,
-            stack: vec![first],
-            t0: self.time,
-            snack: None,
-            dialog: None,
-            queue: VecDeque::new(),
-            wait_until: 0.0,
-            dark: self.canvas_dark,
-            scroll_to_item: None,
-            focus_pin: None,
-            menu: None,
-            menu_search: String::new(),
-            tooltip: None,
-            key_focus: None,
-            last_tick: self.time,
-            log: vec!["Preview started".into()],
-            drawer: None,
-            confirm: None,
-            sheet: None,
-            loop_guard: 0,
-            transition: ("None".into(), 0.0),
-            from: None,
-            next_nav: None,
-            reorder: None,
-            language: None,
-        };
-        if let Some(p) = self.project.page(first) {
-            pv.queue.extend(p.on_load.iter().cloned());
-            pv.rt.page_state = page_state_defaults(p);
-        }
-        self.preview = Some(pv);
-        self.preview_kind = PreviewKind::Preview;
-        self.preview_zoom = 1.0;
-        self.preview_screenshot_mode = false;
+        self.preview.start(&self.editor, self.canvas.dark);
     }
 
-    /// The purple Test button: Test Mode owns the workspace and starts the local session (FlutterFlow's Test Mode
-    /// opens its own tab and gets the session ready). The page starts it on its first frame, once it can lay out.
     pub fn open_test_mode(&mut self) {
-        self.left = LeftTab::TestMode;
-        self.test_mode_autostart = true;
-        self.test_mode_confirm_end = false;
+        self.test_mode.open(&mut self.editor);
     }
 
-    /// The same device screen, drawn by Test Mode's page: no Preview Mode header, its toolbar is above it.
     pub fn start_test_preview(&mut self) {
-        self.start_preview();
-        self.preview_kind = PreviewKind::Test;
+        self.preview.start_test(&self.editor, self.canvas.dark);
     }
 
-    /// The run triangle in the menu: build the local web app (FlutterFlow's Run Mode opens it in a browser).
     pub fn start_run_mode(&mut self, ctx: &egui::Context) {
-        if self.dart_preview.begin(&self.project, ctx, &self.local.custom_sdk, crate::dart_preview::OpenWhenBuilt::Browser) {
-            self.toast("Building Run Mode…");
+        if self.dart_preview.begin(&self.editor.project, ctx, &self.local.custom_sdk, crate::dart_preview::OpenWhenBuilt::Browser) {
+            self.editor.toast("Building Run Mode…");
         } else {
             self.local.open = true;
             self.local.step = 0;
-            self.toast("Set up Flutter in Local Run before running the app.");
+            self.editor.toast("Set up Flutter in Local Run before running the app.");
         }
     }
 
-    /// Test Mode's "Sync changes automatically": while a session is open, edits rebuild its compiled web app
-    /// after a short debounce, even when the person went back to the builder to make them.
     fn test_mode_sync(&mut self, ctx: &egui::Context) {
-        if !self.test_auto_sync || self.preview_kind != PreviewKind::Test || self.preview.is_none() {
-            self.test_sync_due = None;
+        if !self.test_mode.auto_sync || self.preview.kind != crate::preview::PreviewKind::Test || self.preview.running.is_none() {
+            self.test_mode.sync_due = None;
             return;
         }
-        if self.dart_preview.building() || self.dart_preview.is_synced(&self.project) {
-            self.test_sync_due = None;
+        if self.dart_preview.building() || self.dart_preview.is_synced(&self.editor.project) {
+            self.test_mode.sync_due = None;
             return;
         }
-        let due = *self.test_sync_due.get_or_insert(self.time + 1.5);
-        if self.time >= due {
-            self.test_sync_due = None;
-            self.dart_preview.begin(&self.project, ctx, &self.local.custom_sdk, crate::dart_preview::OpenWhenBuilt::None);
-            self.toast("Test Mode synced your changes.");
+        let due = *self.test_mode.sync_due.get_or_insert(self.editor.time + 1.5);
+        if self.editor.time >= due {
+            self.test_mode.sync_due = None;
+            self.dart_preview.begin(&self.editor.project, ctx, &self.local.custom_sdk, crate::dart_preview::OpenWhenBuilt::None);
+            self.editor.toast("Test Mode synced your changes.");
         }
     }
 
     pub fn run_preview_actions(&mut self, ctx: &egui::Context) {
-        let time = self.time;
-        let Some(pv) = self.preview.as_mut() else { return };
-        // count down running timers
-        if time - pv.last_tick >= 1.0 {
-            pv.last_tick = time;
-            for v in pv.rt.vals.values_mut() {
-                if v.on == Some(true) {
-                    if let Some(n) = v.num.as_mut() {
-                        if *n > 0.0 {
-                            *n -= 1.0;
-                        }
-                    }
-                }
-            }
-        }
-        // A page's On Page Load runs after its first frame (FlutterFlow's `addPostFrameCallback`): after a navigation
-        // the rest of the queue waits for the next frame. A page whose On Page Load navigates to itself (golden
-        // tiny.json, Page2) ran its actions forever in one frame: the builder froze, then the system killed it.
-        let mut navigated = false;
-        while time >= pv.wait_until && !navigated {
-            // dialogs, sheets and confirmations are awaited before the next action
-            if pv.dialog.is_some() || pv.confirm.is_some() || pv.sheet.is_some() {
-                break;
-            }
-            let Some(a) = pv.queue.pop_front() else { break };
-            if !matches!(a, Action::Do(_) | Action::Conditional { .. } | Action::Loop { .. } | Action::Parallel { .. } | Action::TryCatch { .. }) {
-                pv.log.push(format!("Action: {}", a.title()));
-            }
-            match a {
-                Action::NavigateTo { page } => {
-                    if let Some(pg) = self.project.page(page) {
-                        let (kind, ms, allow_back) = pv.next_nav.take().unwrap_or((crate::actions::TRANSITION_DEFAULT.into(), crate::actions::TRANSITION_DEFAULT_MS, true));
-                        pv.transition = (kind, ms);
-                        let is_nav = self.project.show_nav_bar && pg.nav_item.is_some();
-                        pv.from = pv.stack.last().copied();
-                        if is_nav || !allow_back {
-                            pv.stack = vec![page];
-                        } else {
-                            pv.stack.push(page);
-                        }
-                        pv.t0 = time;
-                        pv.queue.extend(pg.on_load.iter().cloned());
-                        pv.rt.page_state = page_state_defaults(pg);
-                        navigated = true;
-                    }
-                }
-                Action::NavigateBack => {
-                    // safePop (generator template at 0x3f65bb8): pop if possible, else go('/')
-                    pv.from = pv.stack.last().copied();
-                    if pv.stack.len() > 1 {
-                        pv.stack.pop();
-                    } else {
-                        let home = self.project.initial_page;
-                        if let Some(pg) = self.project.page(home) {
-                            pv.rt.page_state = page_state_defaults(pg);
-                        }
-                        if pv.stack.last() == Some(&home) {
-                            continue;
-                        }
-                        pv.stack = vec![home];
-                        if let Some(pg) = self.project.page(home) {
-                            pv.queue.extend(pg.on_load.iter().cloned());
-                        }
-                    }
-                    pv.t0 = time;
-                    navigated = true;
-                }
-                Action::ShowSnackBar { message, millis } => {
-                    let msg = pv.rt.resolve(&message);
-                    pv.snack = Some((msg, time + millis as f64 / 1000.0));
-                }
-                Action::UpdateAppState { variable, op, value, index } => {
-                    let ty = self.project.app_state.iter().find(|v| v.name == variable).map(|v| (v.ty, v.default.clone()));
-                    if let Some((ty, default)) = ty {
-                        let cur = pv.rt.app_state.get(&variable).cloned().unwrap_or_default();
-                        let num = |s: &str| s.trim().parse::<f64>().unwrap_or(0.0);
-                        let fmt = |x: f64| if ty == VarType::Integer { format!("{}", x.round() as i64) } else { format!("{x}") };
-                        let new = match op {
-                            StateOp::Set => pv.rt.resolve(&value),
-                            StateOp::Toggle => (cur.trim() != "true").to_string(),
-                            StateOp::Increment => fmt(num(&cur) + if value.is_empty() { 1.0 } else { num(&value) }),
-                            StateOp::Decrement => fmt(num(&cur) - if value.is_empty() { 1.0 } else { num(&value) }),
-                            StateOp::Clear => default,
-                            op => crate::actions::list_update(&cur, ty, op, &pv.rt.resolve(&value), &pv.rt.resolve(&index)),
-                        };
-                        pv.rt.app_state.insert(variable, new);
-                    }
-                }
-                Action::LaunchUrl { url } => ctx.open_url(egui::OpenUrl::new_tab(url)),
-                Action::Wait { millis } => pv.wait_until = time + millis as f64 / 1000.0,
-                Action::CopyToClipboard { text } => {
-                    ctx.copy_text(pv.rt.resolve(&text));
-                    pv.snack = Some(("Copied to clipboard".into(), time + 2.0));
-                }
-                Action::ShowAlertDialog { title, message } => {
-                    pv.dialog = Some((title, pv.rt.resolve(&message)));
-                }
-                Action::ToggleDarkMode => pv.dark = !pv.dark,
-                Action::Do(call) => {
-                    if call.disabled {
-                        continue;
-                    }
-                    // A state update setting several fields: each in turn (crate::actions::each_field).
-                    if !crate::actions::more_fields(&call).is_empty() {
-                        for each in crate::actions::each_field(&call).into_iter().rev() { pv.queue.push_front(Action::Do(each)); }
-                        continue;
-                    }
-                    if let Some(old) = crate::actions::to_legacy(&call) {
-                        if call.kind == "navigate_to" {
-                            let ms = call.get("duration").trim().parse::<f32>().unwrap_or(crate::actions::TRANSITION_DEFAULT_MS);
-                            pv.next_nav = Some((call.get("transition").to_string(), ms, call.get("allow_back") != "false"));
-                        }
-                        pv.queue.push_front(old);
-                        continue;
-                    }
-                    crate::actions::run_call(&call, pv, &self.project, ctx, time);
-                }
-                Action::Conditional { condition, then, else_ifs, otherwise } => {
-                    // the first check that passes wins; otherwise the Else actions run
-                    let (label, list) = if crate::actions::eval(&condition, &pv.rt) {
-                        ("TRUE".to_string(), then)
-                    } else if let Some((k, e)) = else_ifs.iter().enumerate().find(|(_, e)| crate::actions::eval(&e.condition, &pv.rt)) {
-                        (format!("ELSE IF {}", k + 1), e.actions.clone())
-                    } else {
-                        (if else_ifs.is_empty() { "FALSE" } else { "ELSE" }.to_string(), otherwise)
-                    };
-                    pv.log.push(format!("Conditional: {} → {label}", crate::actions::cond_text(&condition)));
-                    for x in list.into_iter().rev() {
-                        pv.queue.push_front(x);
-                    }
-                }
-                Action::Loop { condition, body } => {
-                    pv.loop_guard += 1;
-                    if pv.loop_guard < 1000 && crate::actions::eval(&condition, &pv.rt) {
-                        pv.queue.push_front(Action::Loop { condition, body: body.clone() });
-                        for x in body.into_iter().rev() {
-                            pv.queue.push_front(x);
-                        }
-                    }
-                }
-                Action::LoopBreak => {
-                    while let Some(x) = pv.queue.pop_front() {
-                        if matches!(x, Action::Loop { .. }) {
-                            break;
-                        }
-                    }
-                }
-                Action::Terminate => pv.queue.clear(),
-                Action::Parallel { branches } => {
-                    for x in branches.into_iter().flatten().collect::<Vec<_>>().into_iter().rev() {
-                        pv.queue.push_front(x);
-                    }
-                }
-                Action::TryCatch { body, catch } => {
-                    let fails = crate::actions::would_fail(&body, &self.project);
-                    pv.log.push(format!("Try/Catch → {}", if fails { "CATCH" } else { "TRY" }));
-                    for x in (if fails { catch } else { body }).into_iter().rev() {
-                        pv.queue.push_front(x);
-                    }
-                }
-            }
-        }
-        if pv.snack.as_ref().map(|s| time > s.1).unwrap_or(false) {
-            pv.snack = None;
-        }
+        self.preview.run_actions(&self.editor.project, ctx, self.editor.time);
     }
 
     // ------------------------------------------------------------ chrome
@@ -1978,29 +969,29 @@ impl FlowApp {
             )
         });
         if k {
-            self.command_open = !self.command_open;
-            self.command_query.clear();
+            self.dialogs.command_open = !self.dialogs.command_open;
+            self.dialogs.command_query.clear();
         }
         // ⌘⇧D: the builder's light / dark look (project menu "Light Mode ⌘⇧D", round13/home).
         if ctx.input(|i| i.modifiers.command && i.modifiers.shift && i.key_pressed(egui::Key::D)) {
             self.dashboard.light = !self.dashboard.light;
         }
-        if esc && self.flow_editor.is_some() {
+        if esc && self.editor.flow_editor.is_some() {
             // the Action Flow Editor closes itself
         } else if esc {
-            if self.command_open {
-                self.command_open = false;
-            } else if self.show_code {
-                self.show_code = false;
-            } else if self.preview.is_some() {
-                self.preview = None;
-                self.preview_kind = PreviewKind::Preview;
-                self.test_mode_confirm_end = false;
+            if self.dialogs.command_open {
+                self.dialogs.command_open = false;
+            } else if self.dialogs.code_open {
+                self.dialogs.code_open = false;
+            } else if self.preview.running.is_some() {
+                self.preview.running = None;
+                self.preview.kind = PreviewKind::Preview;
+                self.test_mode.confirm_end = false;
             } else {
-                self.selected = None;
+                self.editor.selected = None;
             }
         }
-        if self.view != View::Editor || self.preview.is_some() {
+        if self.view != View::Editor || self.preview.running.is_some() {
             return;
         }
         // Tab+1, Tab+2, Tab+3: the palette, the File Explorer & Widget Tree (the File Explorer when the views are
@@ -2012,7 +1003,7 @@ impl FlowApp {
                 (egui::Key::Num3, if separated { (LeftTab::Pages, true) } else { (LeftTab::Search, false) })].into_iter()
                 .find_map(|(key, tab)| input.key_pressed(key).then_some(tab))
         }) {
-            self.left = tab;
+            self.editor.left = tab;
             if tab != LeftTab::Pages { crate::file_editor::close(self); }
             if tab == LeftTab::Pages {
                 ctx.data_mut(|data| data.insert_temp(egui::Id::new("widget_tree_only"), tree));
@@ -2025,53 +1016,53 @@ impl FlowApp {
             return;
         }
         if z {
-            self.do_undo();
+            self.editor.do_undo();
         }
         if shift_z || y {
-            self.do_redo();
+            self.editor.do_redo();
         }
         // These commands edit the canvas selection. File workspaces and full
         // pages keep that selection for when the person returns, but must not
         // delete, duplicate or move a widget that is no longer on screen.
-        if !crate::workspace::is_builder_tab(self.left)
+        if !crate::workspace::is_builder_tab(self.editor.left)
             || crate::file_editor::active(self)
-            || self.page_overview.open || self.show_code || self.command_open
-            || self.flow_editor.is_some()
+            || self.page_overview.open || self.dialogs.code_open || self.dialogs.command_open
+            || self.editor.flow_editor.is_some()
         {
             return;
         }
         if d {
-            self.duplicate_selected();
+            self.editor.duplicate_selected();
         }
         if c {
-            self.copy_selected();
+            self.editor.copy_selected();
         }
         if v {
-            self.paste();
+            self.editor.paste();
         }
         if del {
-            self.delete_selected();
+            self.editor.delete_selected();
         }
         if up {
-            self.move_selected(-1);
+            self.editor.move_selected(-1);
         }
         if down {
-            self.move_selected(1);
+            self.editor.move_selected(1);
         }
     }
 
     fn build_toolbar(&mut self, ui: &mut Ui, shell: &mut Shell) {
         let width = ui.available_width();
-        let name = if width >= 180.0 { self.project.name.clone() } else { String::new() };
+        let name = if width >= 180.0 { self.editor.project.name.clone() } else { String::new() };
         let r = ui.add(egui::Button::new((RichText::new(name).strong().size(TITLE_TEXT_SIZE), lucide(LUCIDE_CHEVRONS_UP_DOWN, 13.0).color(MUTED))).frame(false).truncate())
-            .on_hover_text(&self.project.name);
+            .on_hover_text(&self.editor.project.name);
         egui::Popup::menu(&r).show(|ui| {
             ui.set_min_width(200.0);
             // FlutterFlow's project menu (captures 22/11, barre-haut/01-menu-projet): its entries first, then FullApp's
             // own (rename, history, download…) under a separator. Where FlutterFlow writes its name, FullApp writes
             // « FullApp » (docs/parite_methode.md).
-            let project_id = format!("{}-{:06x}", self.project.name.to_lowercase().replace(' ', "-"),
-                self.project.pages.iter().map(|p| p.id).fold(0u64, |a, b| a.wrapping_mul(31).wrapping_add(b)) & 0xffffff);
+            let project_id = format!("{}-{:06x}", self.editor.project.name.to_lowercase().replace(' ', "-"),
+                self.editor.project.pages.iter().map(|p| p.id).fold(0u64, |a, b| a.wrapping_mul(31).wrapping_add(b)) & 0xffffff);
             if ui.button("⧉  Copy Project ID").clicked() {
                 ui.ctx().copy_text(project_id.clone());
                 ui.close();
@@ -2105,28 +1096,28 @@ impl FlowApp {
                 ui.close();
             }
             if ui.button("✏  Rename project").clicked() {
-                self.rename_project = Some(self.project.name.clone());
+                self.dialogs.rename_project = Some(self.editor.project.name.clone());
             }
             if ui.button("⚙  Project settings").clicked() {
-                self.left = LeftTab::Settings;
+                self.editor.left = LeftTab::Settings;
             }
             if ui.button("Version history").clicked() {
-                if self.path.is_none() { self.save(); }
+                if self.editor.path.is_none() { self.editor.save(); }
                 self.versions.open = true;
                 ui.close();
             }
             if ui.button("⬇  Download code…").clicked() {
                 self.download_code();
             }
-            if ui.add_enabled(self.page().is_some() && !self.page_capture.busy(), egui::Button::new("Send page to Screen…")).clicked() {
+            if ui.add_enabled(self.editor.page().is_some() && !self.page_capture.busy(), egui::Button::new("Send page to Screen…")).clicked() {
                 self.page_capture.open(
-                    self.current_device(), self.landscape, self.canvas_safe_area, self.canvas_dark,
-                    crate::localization::shown_language(&self.project),
+                    self.canvas.current_device(), self.canvas.landscape, self.canvas.safe_area, self.canvas.dark,
+                    crate::localization::shown_language(&self.editor.project),
                 );
                 ui.close();
             }
             if ui.button("Send theme to Design").clicked() {
-                let (theme, warnings) = crate::design_import::theme_for_design(&self.project.theme);
+                let (theme, warnings) = crate::design_import::theme_for_design(&self.editor.project.theme);
                 shell.request(Request::Send {
                     to: ModuleId::Design,
                     message: fullapp_kit::ModuleMessage::ApplyTheme(theme),
@@ -2142,11 +1133,11 @@ impl FlowApp {
             crate::native_window::appearance_menu(ui);
             ui.separator();
             if ui.button("+  New page").clicked() {
-                self.new_page = Some(NewPageDialog { name: String::new(), template: 0, component: false, description: String::new(), templates: true, item: None });
+                self.editor.new_page = Some(NewPageDialog { name: String::new(), template: 0, component: false, description: String::new(), templates: true, item: None });
             }
         });
         if width >= 310.0 {
-            let can_undo = self.project.can_undo();
+            let can_undo = self.editor.project.can_undo();
             // FlutterFlow's undo button: hovering says what Undo would do; right-click opens Edit History
             // (captures 22/11, barre-haut/02-menu-edit-history).
             let undo = ui.add_enabled(can_undo, egui::Button::new(chrome_icon("undo_outlined", 17.0)).frame(false))
@@ -2162,21 +1153,21 @@ impl FlowApp {
                 } else {
                     ui.add_enabled(false, egui::Button::new("Nothing to undo"));
                 }
-                if self.project.can_redo() {
+                if self.editor.project.can_redo() {
                     if ui.button("Redo").clicked() { shell.request(Request::Redo); ui.close(); }
                 }
             });
-            if ui.add_enabled(self.project.can_redo(), egui::Button::new(chrome_icon("redo_outlined", 17.0)).frame(false)).on_hover_text("Redo (⇧⌘Z)").clicked() {
+            if ui.add_enabled(self.editor.project.can_redo(), egui::Button::new(chrome_icon("redo_outlined", 17.0)).frame(false)).on_hover_text("Redo (⇧⌘Z)").clicked() {
                 shell.request(Request::Redo);
             }
         }
         if width >= 450.0 {
-            let label = match self.editing {
-                Editing::Page(_) => self.editing_name(),
-                Editing::Component(_) => format!("◇ {}", self.editing_name()),
+            let label = match self.editor.editing {
+                Editing::Page(_) => self.editor.editing_name(),
+                Editing::Component(_) => format!("◇ {}", self.editor.editing_name()),
             };
             ui.add(egui::Label::new(RichText::new(label).color(TEXT).size(TITLE_TEXT_SIZE)).truncate());
-            if let Some(pg) = self.page() {
+            if let Some(pg) = self.editor.page() {
                 ui.label(chrome_icon("link_outlined", 16.0).color(MUTED)).on_hover_text(format!("Route: {}", pg.route));
             }
         }
@@ -2199,8 +1190,8 @@ impl FlowApp {
                 .on_hover_text("Search or run a command (⌘K)").clicked()
         };
         if search_clicked {
-            self.command_open = true;
-            self.command_query.clear();
+            self.dialogs.command_open = true;
+            self.dialogs.command_query.clear();
         }
         // "Open it from the brain button beside the command palette"
         // (changelog.d/20260711-061410-ai-agent-panel.md; tooltips 0x4183890 / 0x3e6a240).
@@ -2218,11 +1209,11 @@ impl FlowApp {
         // Purple split button: the bolt starts Test Mode; the chevron opens the Test, Run & Publish menu.
         ui.spacing_mut().item_spacing.x = 0.0;
         let running = self.local.running_count();
-        let test_active = self.preview.is_some() && self.preview_kind == PreviewKind::Test;
+        let test_active = self.preview.running.is_some() && self.preview.kind == PreviewKind::Test;
         let chevron = egui::Button::new(lucide(LUCIDE_CHEVRON_DOWN, 16.0).color(Color32::WHITE)).fill(ACCENT)
             .corner_radius(CornerRadius { nw: 0, sw: 0, ne: 8, se: 8 }).min_size(vec2(30.0, 30.0));
         let chevron = ui.add(chevron).on_hover_text("Test, Run & Publish");
-        if chevron.clicked() { self.run_more_open = false; }
+        if chevron.clicked() { self.test_mode.run_more_open = false; }
         let (sep, _) = ui.allocate_exact_size(vec2(1.0, 30.0), egui::Sense::hover());
         ui.painter().rect_filled(sep, 0.0, ACCENT);
         ui.painter().rect_filled(sep.shrink2(vec2(0.0, 7.0)), 0.0, Color32::from_white_alpha(70));
@@ -2235,7 +1226,7 @@ impl FlowApp {
         }
         ui.spacing_mut().item_spacing.x = 8.0;
         let versions = self.dart_preview.versions().to_vec();
-        let web = self.project.settings.get("platform.web").map(String::as_str).unwrap_or("true") == "true";
+        let web = self.editor.project.settings.get("platform.web").map(String::as_str).unwrap_or("true") == "true";
         if !self.local.detected {
             self.local.refresh_detection();
         }
@@ -2259,7 +1250,7 @@ impl FlowApp {
         let (menu_status, menu_color) = if !devices.is_empty() && matches!(local_status.as_str(), "Not running on devices" | "Set up local run") {
             ("Ready".to_string(), GREEN)
         } else { (local_status.clone(), local_color) };
-        let menu_subtitle = if self.test_new_mode { "Faster sandbox-based test runs." } else { "Currently using the legacy test mode." };
+        let menu_subtitle = if self.test_mode.new_mode { "Faster sandbox-based test runs." } else { "Currently using the legacy test mode." };
         let row_w = menu_width - 24.0;
         egui::Popup::menu(&chevron)
             .at_position(egui::pos2(chevron.rect.right() - 1.0, chevron.rect.bottom() + 5.0))
@@ -2274,7 +1265,7 @@ impl FlowApp {
             .show(|ui| {
                 // RunModeMenuState.build (0x1d0d3a8) as FlutterFlow 7.2.44 draws it: Test/Run, the new-test-mode
                 // switch, Local run with its devices and simulators, web publishing, and the run versions.
-                crate::localrun::auto_probe_devices(self, ui.ctx());
+                crate::localrun::auto_probe_devices(&mut self.local, ui.ctx());
                 ui.set_min_width(row_w);
                 ui.set_max_width(row_w);
                 ui.spacing_mut().item_spacing.y = 0.0;
@@ -2283,7 +1274,7 @@ impl FlowApp {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.add(egui::Button::new(RichText::new("Test").color(Color32::WHITE).size(13.0)).fill(ACCENT)
                             .corner_radius(6).min_size(vec2(58.0, 29.0))).clicked() {
-                            if self.test_new_mode { self.open_test_mode(); } else { self.start_preview(); }
+                            if self.test_mode.new_mode { self.open_test_mode(); } else { self.start_preview(); }
                             ui.close();
                         }
                         ui.add_space(2.0);
@@ -2305,18 +1296,18 @@ impl FlowApp {
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
                         if ui.add(egui::Label::new(RichText::new("Use new test mode").size(13.0).strong().color(TEXT)).sense(egui::Sense::click())).clicked() {
-                            self.test_new_mode = !self.test_new_mode;
+                            self.test_mode.new_mode = !self.test_mode.new_mode;
                         }
                         ui.add_space(6.0);
                         shifted_up(ui, 2.5, |ui| {
                             if ui.add(egui::Label::new(RichText::new(menu_subtitle).size(12.0).color(MUTED)).sense(egui::Sense::click())).clicked() {
-                                self.test_new_mode = !self.test_new_mode;
+                                self.test_mode.new_mode = !self.test_mode.new_mode;
                             }
                         });
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.add_space(4.0);
-                        crate::settings_ui::switch(ui, &mut self.test_new_mode, "Use new test mode");
+                        crate::settings_ui::switch(ui, &mut self.test_mode.new_mode, "Use new test mode");
                     });
                 });
                 ui.add_space(9.0);
@@ -2332,8 +1323,8 @@ impl FlowApp {
                                 .on_hover_text(tip).clicked()
                         };
                         let more = ui.add(egui::Button::new(chrome_icon("more_vert", 16.0).color(MUTED)).frame(false));
-                        if more.clicked() { self.run_more_open = !self.run_more_open; }
-                        if self.run_more_open {
+                        if more.clicked() { self.test_mode.run_more_open = !self.test_mode.run_more_open; }
+                        if self.test_mode.run_more_open {
                             let at = egui::pos2(more.rect.right() - 8.0, more.rect.bottom() + 1.0);
                             let area = egui::Area::new(egui::Id::new("run-more-menu"))
                                 .order(egui::Order::Tooltip)
@@ -2358,18 +1349,18 @@ impl FlowApp {
                                             };
                                             header(ui, "Project");
                                             if item(ui, "folder_open", "Open project folder") {
-                                                if let Err(e) = crate::open_with::open_folder(&self.local.project_dir()) { self.toast(e); }
-                                                self.run_more_open = false;
+                                                if let Err(e) = crate::open_with::open_folder(&self.local.project_dir()) { self.editor.toast(e); }
+                                                self.test_mode.run_more_open = false;
                                                 ui.close();
                                             }
                                             if item(ui, "code", "Open in VS Code") {
-                                                if let Err(e) = crate::open_with::open_in_ide("Visual Studio Code", &self.local.project_dir()) { self.toast(e); }
-                                                self.run_more_open = false;
+                                                if let Err(e) = crate::open_with::open_in_ide("Visual Studio Code", &self.local.project_dir()) { self.editor.toast(e); }
+                                                self.test_mode.run_more_open = false;
                                                 ui.close();
                                             }
                                             if item(ui, "build", "Open in Xcode") {
                                                 crate::localrun::open_in_xcode(&self.local.project_dir(), false);
-                                                self.run_more_open = false;
+                                                self.test_mode.run_more_open = false;
                                                 ui.close();
                                             }
                                             ui.add_space(5.0);
@@ -2377,15 +1368,15 @@ impl FlowApp {
                                             ui.add_space(5.0);
                                             header(ui, "Devices");
                                             if ui.add_sized([193.0, 33.0], egui::Button::new(RichText::new("Start iOS Simulator").size(13.0).color(TEXT)).frame(false)).clicked() {
-                                                if sim_sdk.is_empty() { self.toast(crate::localrun::NO_SIMULATOR); }
+                                                if sim_sdk.is_empty() { self.editor.toast(crate::localrun::NO_SIMULATOR); }
                                                 else { crate::localrun::start_ios_simulator(&self.local.sim_task, ui.ctx(), sim_sdk.clone()); }
-                                                self.run_more_open = false;
+                                                self.test_mode.run_more_open = false;
                                                 ui.close();
                                             }
                                             if ui.add_sized([193.0, 33.0], egui::Button::new(RichText::new("Start Android Emulator").size(13.0).color(TEXT)).frame(false)).clicked() {
                                                 crate::localrun::list_android_emulators(&self.local.emulators_task, ui.ctx());
-                                                self.toast("Listing Android emulators…");
-                                                self.run_more_open = false;
+                                                self.editor.toast("Listing Android emulators…");
+                                                self.test_mode.run_more_open = false;
                                                 ui.close();
                                             }
                                             ui.add_space(5.0);
@@ -2396,7 +1387,7 @@ impl FlowApp {
                                                 self.local.panel = true;
                                                 self.local.tab = 1;
                                                 self.local.step = 0;
-                                                self.run_more_open = false;
+                                                self.test_mode.run_more_open = false;
                                                 ui.close();
                                             }
                                         });
@@ -2405,7 +1396,7 @@ impl FlowApp {
                             let inside = pointer.is_some_and(|p| area.response.rect.contains(p));
                             if (ui.ctx().input(|i| i.pointer.any_click()) && !inside && !more.contains_pointer())
                                 || ui.ctx().input(|i| i.key_pressed(egui::Key::Escape)) {
-                                self.run_more_open = false;
+                                self.test_mode.run_more_open = false;
                             }
                         }
                         let (sepline, _) = ui.allocate_exact_size(vec2(9.0, 18.0), egui::Sense::hover());
@@ -2420,13 +1411,13 @@ impl FlowApp {
                             self.local.stop_all();
                         }
                         if icon(ui, "refresh", "Hot restart") {
-                            crate::localrun::restart_all(self, ui.ctx());
+                            crate::localrun::restart_all(&mut self.local, &mut self.editor, ui.ctx());
                         }
                         if icon(ui, "bolt", "Hot reload") {
-                            crate::localrun::hot_reload_all(self, ui.ctx());
+                            crate::localrun::hot_reload_all(&mut self.local, &mut self.editor, ui.ctx());
                         }
                         if icon(ui, "play_arrow", "Run the selected devices") {
-                            crate::localrun::run_selected(self, ui.ctx());
+                            crate::localrun::run_selected(&mut self.local, &mut self.editor, ui.ctx());
                             ui.close();
                         }
                     });
@@ -2436,7 +1427,7 @@ impl FlowApp {
                     ui.label(RichText::new("Devices").size(12.0).color(MUTED));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.add(egui::Button::new(chrome_icon("refresh", 15.0).color(MUTED)).frame(false)).on_hover_text("Refresh devices").clicked() {
-                            crate::localrun::refresh_devices(self, ui.ctx());
+                            crate::localrun::refresh_devices(&mut self.local, ui.ctx());
                         }
                         if ui.add(egui::Button::new(chrome_icon("list", 15.0).color(MUTED)).frame(false)).on_hover_text("Show unavailable devices").clicked() {
                             self.local.show_unavailable = !self.local.show_unavailable;
@@ -2499,7 +1490,7 @@ impl FlowApp {
                 ui.painter().text(egui::pos2(ios.0.left() + 53.0, ios.0.center().y), egui::Align2::LEFT_CENTER,
                     "Start iOS Simulator", FontId::proportional(13.0), TEXT);
                 if ios.1.clicked() {
-                    if sim_sdk.is_empty() { self.toast(crate::localrun::NO_SIMULATOR); }
+                    if sim_sdk.is_empty() { self.editor.toast(crate::localrun::NO_SIMULATOR); }
                     else { crate::localrun::start_ios_simulator(&self.local.sim_task, ui.ctx(), sim_sdk.clone()); }
                 }
                 let android = ui.allocate_exact_size(vec2(row_w, 35.0), egui::Sense::click());
@@ -2549,7 +1540,7 @@ impl FlowApp {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.add(egui::Button::new(RichText::new(if web { "Publish" } else { "Open settings" }).color(Color32::WHITE).size(12.0))
                             .fill(ACCENT).corner_radius(6).min_size(vec2(104.0, 30.0))).clicked() {
-                            self.left = LeftTab::Settings;
+                            self.editor.left = LeftTab::Settings;
                             self.schema.settings_sel = crate::settings::SECTIONS.iter().position(|s| s.name == if web { "Web Deployment" } else { "Platforms" }).unwrap_or(0);
                             ui.close();
                         }
@@ -2600,12 +1591,12 @@ impl FlowApp {
         let local_controls = self.local.panel || running > 0;
         let compact = ui.max_rect().width() < 940.0;
         if local_controls && !compact {
-            crate::localrun::top_bar_controls(self, ui);
+            crate::localrun::top_bar_controls(&mut self.local, &mut self.editor, ui);
             ui.add_space(4.0);
         }
         // _PreviewProjectButtonState::build 0x14a0784: Lucide eye at size 19;
         // without a valid project (blocking errors, 0x18e4808) it is disabled.
-        let blocking = self.issues().iter().any(|issue| issue.0 == 2);
+        let blocking = self.editor.issues().iter().any(|issue| issue.0 == 2);
         let preview = ui.add_enabled(!blocking, egui::Button::new(lucide(LUCIDE_EYE, 19.0).color(TEXT)).frame(false));
         let preview = if blocking { preview.on_disabled_hover_text("Make sure your project is valid before previewing.") } else { preview.on_hover_text("Preview App") };
         if preview.clicked() {
@@ -2634,12 +1625,12 @@ impl FlowApp {
         egui::Popup::menu(&dev).show(|ui| {
             ui.set_min_width(240.0);
             if ui.button("View Code").clicked() {
-                self.show_code = true;
-                self.code_file = 0;
+                self.dialogs.code_open = true;
+                self.dialogs.code_file = 0;
                 ui.close();
             }
             if ui.button("Connect GitHub Repo").clicked() {
-                self.left = LeftTab::Settings;
+                self.editor.left = LeftTab::Settings;
                 self.schema.settings_sel = crate::settings::SECTIONS.iter().position(|s| s.name == "GitHub").unwrap_or(0);
                 ui.close();
             }
@@ -2648,7 +1639,7 @@ impl FlowApp {
                 ui.close();
             }
             if ui.button("Open in VS Code").clicked() {
-                self.open_in_vscode();
+                self.editor.open_in_vscode();
                 ui.close();
             }
             if ui.button(RichText::new("Refactor Project  BETA")).clicked() {
@@ -2661,7 +1652,7 @@ impl FlowApp {
                 ui.close();
             }
             if ui.button("Download Project YAMLs").clicked() {
-                self.download_yamls();
+                self.editor.download_yamls();
                 ui.close();
             }
             ui.add_enabled(false, egui::Button::new("Download APK"));
@@ -2679,44 +1670,17 @@ impl FlowApp {
         egui::Popup::menu(&wand).show(|ui| {
             ui.set_min_width(230.0);
             if ui.button("Export to Designer").clicked() {
-                self.toast("Export to Designer requires the FlutterFlow Designer app.");
+                self.editor.toast("Export to Designer requires the FlutterFlow Designer app.");
                 ui.close();
             }
             if ui.button("Paste from Designer").clicked() {
-                self.toast("Paste from Designer requires the FlutterFlow Designer app.");
+                self.editor.toast("Paste from Designer requires the FlutterFlow Designer app.");
                 ui.close();
             }
         });
         self.create_commit_dialog(ui.ctx());
         crate::yaml_edit::window(self, ui.ctx());
         crate::refactor::window(self, ui.ctx());
-    }
-
-    /// Download Project YAMLs:  in Downloads (project_yaml.rs).
-    pub fn download_yamls(&mut self) {
-        let dir = std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join("Downloads")).unwrap_or_else(std::env::temp_dir);
-        let path = dir.join(crate::project_yaml::archive_name(&self.project));
-        match std::fs::write(&path, crate::project_yaml::zip(&crate::project_yaml::files(&self.project))) {
-            Ok(()) => self.toast("YAMLs downloaded!"),
-            Err(e) => self.toast(format!("Couldn't save the YAMLs: {e}")),
-        }
-    }
-
-    /// Open in VS Code: the project's code, exported next to the saved project (or in a temporary
-    /// folder), opened in Visual Studio Code.
-    pub fn open_in_vscode(&mut self) {
-        let dir = self.path.as_ref().and_then(|p| p.parent().map(|d| d.join(format!("{}-code", self.project.package_name))))
-            .unwrap_or_else(|| std::env::temp_dir().join(format!("{}-code", self.project.package_name)));
-        match crate::codegen::export_report(&self.project, &dir) {
-            Ok((_, kept)) => {
-                // `open -a` on macOS, the `code` command elsewhere (crate::open_with).
-                let opened = crate::open_with::open_in_ide("Visual Studio Code", &dir);
-                // Generated files edited in VS Code are kept, and reported (crate::codegen::hand_edit_errors).
-                if let Some(error) = crate::codegen::hand_edit_errors(&kept).first() { self.toast(error.clone()); }
-                else { match opened { Ok(()) => self.toast(format!("Opened {} in VS Code", dir.display())), Err(e) => self.toast(e) } }
-            }
-            Err(e) => self.toast(format!("Couldn't export the code: {e}")),
-        }
     }
 
     /// Refactor Project starts with "Create Commit" on the branch (round14/refactor.png): a commit
@@ -2742,15 +1706,15 @@ impl FlowApp {
             });
         });
         if commit {
-            if self.path.is_none() { self.save(); }
-            let result = self.path.clone().map(|path| crate::versions::capture(&path, &self.project, message.trim(), false));
+            if self.editor.path.is_none() { self.editor.save(); }
+            let result = self.editor.path.clone().map(|path| crate::versions::capture(&path, &self.editor.project, message.trim(), false));
             match result {
                 Some(Ok(())) => {
-                    self.toast(format!("Committed: {}", message.trim()));
+                    self.editor.toast(format!("Committed: {}", message.trim()));
                     crate::refactor::open(ctx);
                 }
-                Some(Err(e)) => self.toast(format!("Couldn't commit: {e}")),
-                None => self.toast("Save the project first"),
+                Some(Err(e)) => self.editor.toast(format!("Couldn't commit: {e}")),
+                None => self.editor.toast("Save the project first"),
             }
             close = true;
         }
@@ -2759,9 +1723,9 @@ impl FlowApp {
 
     pub fn download_code(&mut self) {
         // With project errors the original asks first ("Download code?", "Download anyway").
-        let errors = self.issues().iter().filter(|i| i.0 == 2).count();
+        let errors = self.editor.issues().iter().filter(|i| i.0 == 2).count();
         if errors > 0 {
-            self.download_warning = Some(errors);
+            self.dialogs.download_warning = Some(errors);
             return;
         }
         self.download_code_now();
@@ -2769,25 +1733,25 @@ impl FlowApp {
 
     pub fn download_code_now(&mut self) {
         if let Some(dir) = crate::file_dialog::FileDialog::new().set_title("Choose where to save the Flutter project").pick_folder() {
-            let dir = dir.join(&self.project.package_name);
-            match crate::codegen::export(&self.project, &dir) {
+            let dir = dir.join(&self.editor.project.package_name);
+            match crate::codegen::export(&self.editor.project, &dir) {
                 // App Details › Run "dart fix": the downloaded code gets `dart fix --apply` (Flutter's SDK found).
-                Ok(n) if crate::settings::get(&self.project, "download.dart_fix", "false") == "true" => {
+                Ok(n) if crate::settings::get(&self.editor.project, "download.dart_fix", "false") == "true" => {
                     let sdk = crate::code_check::sdk(self.local.chosen_sdk().as_ref().map(|s| s.path.as_path()));
                     match crate::app_details::dart_fix(sdk.as_deref(), &dir) {
-                        Ok(()) => self.toast(format!("Saved {n} files to {} (dart fix applied)", dir.display())),
-                        Err(e) => self.toast(format!("Saved {n} files to {}; dart fix didn't run: {e}", dir.display())),
+                        Ok(()) => self.editor.toast(format!("Saved {n} files to {} (dart fix applied)", dir.display())),
+                        Err(e) => self.editor.toast(format!("Saved {n} files to {}; dart fix didn't run: {e}", dir.display())),
                     }
                 }
-                Ok(n) => self.toast(format!("Saved {n} files to {}", dir.display())),
-                Err(e) => self.toast(format!("Couldn't save the code: {e}")),
+                Ok(n) => self.editor.toast(format!("Saved {n} files to {}", dir.display())),
+                Err(e) => self.editor.toast(format!("Couldn't save the code: {e}")),
             }
         }
     }
 
     fn status_bar(&mut self, ui: &mut Ui) {
         // `issues` and the file and line of an error of Dart's analyzer in the custom code (`code_check`).
-        let diagnostics = self.project.diagnostics();
+        let diagnostics = self.editor.project.diagnostics();
         // Items, icons and zero-count states follow the original's status bar in
         // builder_v2_tour_status_bar_dark.mp4 / ff_studio_showcase_agent_dark.mp4
         // (evidence/original-capture20261112). Tooltips are App strings.
@@ -2800,20 +1764,20 @@ impl FlowApp {
                 ui.add(egui::Button::new((lucide(glyph, 14.0).color(icon), RichText::new(text).size(12.5).color(color))).frame(false))
             };
             if item(ui, LUCIDE_GIT_BRANCH, "main", MUTED).on_hover_text("Version control").clicked() {
-                if self.path.is_none() { self.save(); }
+                if self.editor.path.is_none() { self.editor.save(); }
                 self.versions.open = true;
             }
             ui.add_space(6.0);
             // The environments of Settings › Dev Environments, the active one checked (crate::bottom_bar).
-            crate::bottom_bar::environment(self, ui);
+            crate::bottom_bar::environment(&mut self.schema, &mut self.editor, ui);
             ui.add_space(6.0);
             if item(ui, LUCIDE_TERMINAL, "Logs", MUTED).clicked() {
-                self.show_logs = !self.show_logs;
+                self.dialogs.logs = !self.dialogs.logs;
             }
             ui.add_space(6.0);
             // SyncIndicator::build 0x272e6c4: label, tooltip and icon by SyncStatus.
             use crate::status_rules::{AnalysisIcon, AnalysisStatus, SyncStatus};
-            let sync = if self.dirty_at.is_some() { SyncStatus::Pending } else { self.sync_status };
+            let sync = if self.editor.dirty_at.is_some() { SyncStatus::Pending } else { self.editor.sync_status };
             let color = if sync == SyncStatus::TimedOut { YELLOW } else { MUTED };
             let response = match sync.icon() {
                 Some(glyph) => item(ui, glyph, sync.label(), color),
@@ -2856,14 +1820,14 @@ impl FlowApp {
                 ui.label(RichText::new(analysis.label()).size(12.5).color(MUTED)).on_hover_text(&analysis_tip);
             });
             if ui.add(egui::Label::new(lucide(LUCIDE_ROTATE_CW, 14.0).color(MUTED)).sense(egui::Sense::click())).on_hover_text(crate::status_rules::REFRESH_ANALYZER).clicked() {
-                crate::code_check::request_for_app(self, true, Some(ui.ctx().clone()));
+                crate::code_check::request_for_app(&mut self.local, &mut self.code_check, &mut self.editor, true, Some(ui.ctx().clone()));
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.add_space(8.0);
                 item(ui, LUCIDE_HEADPHONES, "Help", MUTED);
                 ui.add_space(6.0);
                 // « No issues » or the warnings and errors, the suggestions, and their panels (crate::bottom_bar).
-                crate::bottom_bar::issues(self, ui, &diagnostics);
+                crate::bottom_bar::issues(&mut self.schema, &mut self.editor, ui, &diagnostics);
                 ui.add_space(6.0);
                 item(ui, LUCIDE_MESSAGE_SQUARE, "Comments", MUTED);
                 let _ = small;
@@ -2872,15 +1836,15 @@ impl FlowApp {
     }
 
     fn toasts_ui(&mut self, ctx: &egui::Context) {
-        let t = self.time;
-        self.toasts.retain(|x| x.1 > t);
+        let t = self.editor.time;
+        self.editor.toasts.retain(|x| x.1 > t);
         // FlutterFlow's toasts (widgets/flutterflow/11-verticaldivider/00, 07-listview/05): 360 wide at the window's
         // bottom right, 17 from its edge and 43 from its bottom, stacked upwards. A refusal (`toast_error`): a red ⓘ and
         // its line; « Change undone »: an orange ⚠, the title, the body and « Layout docs »; another: its lines.
         let screen = ctx.content_rect();
         let mut bottom = screen.bottom() - 43.0;
         let mut closed = None;
-        for (i, (msg, _)) in self.toasts.iter().enumerate().rev() {
+        for (i, (msg, _)) in self.editor.toasts.iter().enumerate().rev() {
             let error = msg.starts_with(TOAST_ERROR);
             let text = msg.trim_start_matches(TOAST_ERROR);
             let warning = text.starts_with(UNDONE_TITLE);
@@ -2922,7 +1886,7 @@ impl FlowApp {
                 }
             });
         }
-        if let Some(i) = closed { self.toasts.remove(i); }
+        if let Some(i) = closed { self.editor.toasts.remove(i); }
     }
 
     fn handle_screenshot(&mut self, ctx: &egui::Context) {
@@ -2989,23 +1953,6 @@ pub fn resolve_vars(text: &str, vars: &std::collections::HashMap<String, String>
     out
 }
 
-fn root_of(p: &mut Project, editing: Editing) -> Option<&mut Node> {
-    match editing {
-        Editing::Page(id) => p.pages.iter_mut().find(|p| p.id == id).map(|p| &mut p.root),
-        Editing::Component(id) => p.components.iter_mut().find(|c| c.id == id).map(|c| &mut c.root),
-    }
-}
-
-fn widget_of(p: &mut Project, editing: Editing, id: u64) -> Option<&mut Node> {
-    if root_of(p, editing)?.find(id).is_some() {
-        return root_of(p, editing)?.find_mut(id);
-    }
-    match editing {
-        Editing::Page(page) => p.pages.iter_mut().find(|p| p.id == page)?.find_in_slots_mut(id),
-        Editing::Component(_) => None,
-    }
-}
-
 pub fn save_project(path: &std::path::Path, p: &Project) -> std::io::Result<()> {
     let text = crate::model::project_to_json(p);
     crate::versions::before_save(path, p)?;
@@ -3024,40 +1971,40 @@ impl Module for Build<'_> {
         self.0.draw_build(ctx);
     }
 
-    fn undo(&mut self) { self.0.do_undo(); }
-    fn redo(&mut self) { self.0.do_redo(); }
-    fn dirty(&self) -> bool { self.0.dirty_at.is_some() }
-    fn save(&mut self, _dirs: &ProjectDirs) -> ModuleResult { self.0.write_project() }
+    fn undo(&mut self) { self.0.editor.do_undo(); }
+    fn redo(&mut self) { self.0.editor.do_redo(); }
+    fn dirty(&self) -> bool { self.0.editor.dirty_at.is_some() }
+    fn save(&mut self, _dirs: &ProjectDirs) -> ModuleResult { self.0.editor.write_project() }
 
     fn receive(&mut self, message: fullapp_kit::ModuleMessage, shell: &mut Shell) -> ModuleResult {
         let fullapp_kit::ModuleMessage::ImportDesign { document, frame } = message else {
             return Err("Build expects a Design frame.".into());
         };
         let design: fullapp_design::model::Design = serde_json::from_str(&document).map_err(|error| error.to_string())?;
-        let (page, theme, warnings) = crate::design_import::convert(&self.0.project, &design, frame)?;
+        let (page, theme, warnings) = crate::design_import::convert(&self.0.editor.project, &design, frame)?;
         let Some(source) = design.frames.iter().find(|source| source.id == frame) else {
             return Err("The Design frame no longer exists.".into());
         };
         let app = &mut self.0;
-        app.editing = Editing::Page(page.id);
-        app.selected = None;
-        app.custom_device = Some([source.w, source.h]);
-        app.landscape = false;
-        app.zoom = None;
-        app.project.step(|p| {
+        app.editor.editing = Editing::Page(page.id);
+        app.editor.selected = None;
+        app.canvas.custom_device = Some([source.w, source.h]);
+        app.canvas.landscape = false;
+        app.canvas.zoom = None;
+        app.editor.project.step(|p| {
             p.settings.insert(format!("design.reference_size.{}", page.id), format!("{},{}", source.w, source.h));
             p.pages.push(page);
             p.theme = theme;
         });
-        app.dirty_at = Some(app.time);
+        app.editor.dirty_at = Some(app.editor.time);
         app.design_import_warnings = warnings;
-        app.toast("Design added as an editable Build page.");
+        app.editor.toast("Design added as an editable Build page.");
         shell.request(Request::Activate(ModuleId::Build));
         Ok(())
     }
 
     fn close(&mut self) {
-        self.0.preview = None;
+        self.0.preview.running = None;
         self.0.dart_preview.stop();
         self.0.page_capture = Default::default();
         self.0.agent_preferences = None;
@@ -3067,19 +2014,20 @@ impl Module for Build<'_> {
 
 impl FlowApp {
     fn flush_project(&mut self, force_build_save: bool) -> ModuleResult {
-        if self.no_save {
+        if self.editor.no_save {
             return Ok(());
         }
-        let dirs = ProjectDirs::from_path(self.path.as_deref());
+        let dirs = ProjectDirs::from_path(self.editor.path.as_deref());
         let mut build = Build(self);
         if force_build_save || build.dirty() || (dirs.is_none() && build.0.modules.dirty()) {
             if let Some(dirs) = &dirs {
                 build.save(dirs)?;
             } else {
-                build.0.write_project()?;
+                build.0.editor.write_project()?;
             }
         }
-        if let Some(dirs) = ProjectDirs::from_path(self.path.as_deref()) {
+        self.palette.follow(self.editor.path.as_deref());
+        if let Some(dirs) = ProjectDirs::from_path(self.editor.path.as_deref()) {
             self.modules.save(&dirs)?;
         }
         Ok(())
@@ -3087,7 +2035,7 @@ impl FlowApp {
 
     fn close_project(&mut self, force_build_save: bool) -> bool {
         if let Err(error) = self.flush_project(force_build_save) {
-            self.toast(error);
+            self.editor.toast(error);
             return false;
         }
         Build(self).close();
@@ -3101,7 +2049,7 @@ impl FlowApp {
             if self.view != View::Editor {
                 continue;
             }
-            let path = self.path.as_deref().filter(|_| !self.no_save);
+            let path = self.editor.path.as_deref().filter(|_| !self.editor.no_save);
             let result = match request {
                 Request::Activate(id) => {
                     let previous = self.modules.active();
@@ -3124,7 +2072,7 @@ impl FlowApp {
                 }
                 Request::Dashboard => {
                     if self.close_project(true) {
-                        if !self.no_save {
+                        if !self.editor.no_save {
                             self.reload_projects();
                         }
                     }
@@ -3157,29 +2105,29 @@ impl FlowApp {
                     };
                     let result = self.modules.receive(to, message, path, shell);
                     if let (Ok(()), Some(notice)) = (&result, notice) {
-                        self.toast(notice);
+                        self.editor.toast(notice);
                     }
                     result
                 }
             };
             if let Err(error) = result {
-                self.toast(error);
+                self.editor.toast(error);
                 ctx.request_repaint();
             }
         }
     }
 
     pub fn draw_ui(&mut self, ctx: &egui::Context) {
-        crate::icon_picker::register_project_fonts(ctx, &self.project);
-        self.time = ctx.input(|i| i.time);
+        crate::icon_picker::register_project_fonts(ctx, &self.editor.project);
+        self.editor.time = ctx.input(|i| i.time);
         if self.test_live.is_some() {
             self.run_preview_actions(ctx);
-            crate::localization::set_running_language(self.preview.as_ref().and_then(|pv| pv.language.clone()));
+            crate::localization::set_running_language(self.preview.running.as_ref().and_then(|pv| pv.language.clone()));
             crate::test_live::draw(self, ctx);
             self.toasts_ui(ctx);
             return;
         }
-        self.project.frame(true);
+        self.editor.project.frame(true);
         let mut shell = Shell::new(self.dashboard.light);
         if !self.home_ai.creation.as_ref().is_some_and(|creation| creation.visible) {
             if self.view == View::Editor {
@@ -3194,14 +2142,14 @@ impl FlowApp {
         if self.modules.active() == ModuleId::Build {
             self.run_preview_actions(ctx);
         }
-        crate::localization::set_running_language(self.preview.as_ref().and_then(|pv| pv.language.clone()));
+        crate::localization::set_running_language(self.preview.running.as_ref().and_then(|pv| pv.language.clone()));
 
         // Import completed generations even when the person has returned to the home page.
-        let imported = crate::ai_builder::apply_pending(self);
+        let imported = crate::ai_builder::apply_pending(&mut self.local, &mut self.ai, &mut self.code_check, &mut self.editor);
         if let Some(creation) = &mut self.home_ai.creation { creation.imported |= imported; }
-        if imported && self.view == View::Dashboard && !self.no_save {
-            if self.save() { self.reload_projects(); }
-            else { self.dirty_at = Some(self.time); }
+        if imported && self.view == View::Dashboard && !self.editor.no_save {
+            if self.editor.save() { self.reload_projects(); }
+            else { self.editor.dirty_at = Some(self.editor.time); }
         }
 
         let studio_light = self.view == View::Editor && self.dashboard.light && self.modules.active() != ModuleId::Build;
@@ -3235,8 +2183,8 @@ impl FlowApp {
         crate::dialogs::new_project(self, ctx);
         if self.modules.active() == ModuleId::Build {
             crate::dialogs::code_rewrites(self, ctx);
-            crate::dart_preview::window(self, ctx);
-            crate::canvas::finish_capture(self, ctx);
+            crate::dart_preview::window(&mut self.local, &mut self.dart_preview, &mut self.editor, ctx);
+            crate::canvas::finish_capture(&mut self.canvas, &mut self.editor, ctx);
         }
         crate::home_ai_progress::show(self, ctx);
         self.draw_agent_preferences(ctx, &mut shell);
@@ -3247,15 +2195,15 @@ impl FlowApp {
                     to: ModuleId::Screen,
                     message: fullapp_kit::ModuleMessage::Screenshot(capture),
                 }),
-                Err(error) => self.toast(error),
+                Err(error) => self.editor.toast(error),
             }
         }
         self.dispatch_shell(ctx, &mut shell);
-        self.project.frame(false);
+        self.editor.project.frame(false);
         self.toasts_ui(ctx);
-        crate::localrun::tick(self, ctx);
+        crate::localrun::tick(&mut self.local, &mut self.editor, ctx);
         self.handle_screenshot(ctx);
-        if (self.preview.is_some() && self.modules.active() == ModuleId::Build) || self.dirty_at.is_some() {
+        if (self.preview.running.is_some() && self.modules.active() == ModuleId::Build) || self.editor.dirty_at.is_some() {
             ctx.request_repaint_after(std::time::Duration::from_millis(30));
         }
     }
@@ -3263,7 +2211,7 @@ impl FlowApp {
     pub(crate) fn handle_window_close(&mut self, ctx: &egui::Context) {
         if ctx.input(|input| input.viewport().close_requested()) {
             let editing = self.view == View::Editor;
-            if (editing || self.dirty_at.is_some()) && !self.close_project(editing) {
+            if (editing || self.editor.dirty_at.is_some()) && !self.close_project(editing) {
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
                 ctx.request_repaint();
             }
@@ -3285,9 +2233,9 @@ impl FlowApp {
                 .max_height((ctx.content_rect().height() - 190.0).max(250.0))
                 .show(ui, |ui| {
                     if studio == ModuleId::Build {
-                        crate::ai_builder::agents_panel(self, ui);
+                        crate::ai_builder::agents_panel(&mut self.local, &mut self.ai, &mut self.editor, ui);
                     } else {
-                        let path = self.path.as_deref().filter(|_| !self.no_save);
+                        let path = self.editor.path.as_deref().filter(|_| !self.editor.no_save);
                         if let Err(error) = self.modules.preferences(studio, path, ui, shell) {
                             ui.colored_label(RED, error);
                         }
@@ -3302,28 +2250,28 @@ impl FlowApp {
     fn draw_build(&mut self, ctx: &egui::Context) {
         self.test_mode_sync(ctx);
         egui::TopBottomPanel::bottom("status").exact_height(28.0).frame(egui::Frame::new().fill(BG)).show(ctx, |ui| self.status_bar(ui));
-        if self.preview.is_some() && self.preview_kind == PreviewKind::Preview {
-            egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::canvas::preview(self, ui));
+        if self.preview.running.is_some() && self.preview.kind == PreviewKind::Preview {
+            egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::canvas::preview(&mut self.canvas, &mut self.preview, &mut self.dart_preview, &mut self.editor, ui));
         } else {
             egui::SidePanel::left("rail").exact_width(48.0).resizable(false).show_separator_line(false).frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::left::rail(self, ui));
             // the AI Agent panel docks beside the editor, whatever page is open
             crate::ai_builder::dock(self, ctx);
-            if !crate::workspace::is_builder_tab(self.left) {
+            if !crate::workspace::is_builder_tab(self.editor.left) {
                 // a full page (API Calls, Data Schema, App Values, Storyboard...): no side panels, no canvas
                 egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::workspace::page(self, ui));
             } else {
             // A custom function, action or widget narrows the explorer (orig/08-custom-items/03: its
             // edge at 373 instead of 421).
-            let code_open = self.file_editor.path.as_ref().is_some_and(|path| self.project.custom_code.iter()
+            let code_open = self.editor.file_editor.path.as_ref().is_some_and(|path| self.editor.project.custom_code.iter()
                 .any(|f| !crate::sources::is_server(f) && crate::sources::source_path(f) == *path));
             // The File Explorer & Widget Tree column is narrower than the palette's (card 52-372 in a 1600 window).
-            let explorer = self.left == LeftTab::Pages && !code_open;
+            let explorer = self.editor.left == LeftTab::Pages && !code_open;
             // Separate views: 2 wider (card 52-374, 03-vue-separee).
             let split = explorer && crate::left::explorer_separated(ctx);
             // The palette's card 2 wider than the explorer's (52-373 against 52-371, widgets/01-palette/01-palette-haut).
-            let palette = matches!(self.left, LeftTab::Palette | LeftTab::Components) && !code_open;
+            let palette = matches!(self.editor.left, LeftTab::Palette | LeftTab::Components) && !code_open;
             // Theme's card is the palette's width (52-374 in the original's 1500 x 1346 captures).
-            let theme = self.left == LeftTab::Theme && !code_open;
+            let theme = self.editor.left == LeftTab::Theme && !code_open;
             let width = if code_open { 332.0 } else if explorer { crate::left::panel_width(ctx.content_rect().width()).min(crate::left::EXPLORER_PANEL_WIDTH) + if split { 2.0 } else { 0.0 } }
                 else if palette || theme { crate::left::panel_width(ctx.content_rect().width()).min(crate::left::EXPLORER_PANEL_WIDTH) + 2.0 } else { crate::left::panel_width(ctx.content_rect().width()) };
             egui::SidePanel::left(if code_open { "left_code" } else if split { "left_explorer_split" } else if explorer { "left_explorer" } else if palette { "left_palette" } else if theme { "left_theme" } else { "left" }).default_width(width).width_range(260.0..=460.0).show_separator_line(false).frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 4, right: 6, top: 0, bottom: 6 })).show(ctx, |ui| {
@@ -3334,7 +2282,7 @@ impl FlowApp {
                 ui.allocate_rect(bounds, egui::Sense::hover());
             });
             if crate::file_editor::active(self) {
-                egui::CentralPanel::default().frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 0, right: 8, top: 0, bottom: 6 })).show(ctx, |ui| crate::file_editor::workspace(self, ui));
+                egui::CentralPanel::default().frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 0, right: 8, top: 0, bottom: 6 })).show(ctx, |ui| crate::file_editor::workspace(&mut self.local, &mut self.schema, &mut self.dart_preview, &mut self.code_check, &mut self.editor, ui));
             } else {
             egui::SidePanel::right("right").default_width(self.right_panel_width.unwrap_or(RIGHT_PANEL_WIDTH)).width_range(self.right_panel_width.map(|w| w..=w).unwrap_or(270.0..=460.0)).show_separator_line(false).frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 6, right: 10, top: 0, bottom: 6 })).show(ctx, |ui| {
                 let bounds = ui.available_rect_before_wrap();
@@ -3344,10 +2292,10 @@ impl FlowApp {
                 ui.allocate_rect(bounds, egui::Sense::hover());
             });
             // View All Pages takes the canvas's place, the panels on both sides staying (04-vue-toutes-pages).
-            if self.page_overview.open && self.left == LeftTab::Pages {
-                egui::CentralPanel::default().frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 0, right: 0, top: 0, bottom: 6 })).show(ctx, |ui| crate::page_overview::panel(self, ui));
+            if self.page_overview.open && self.editor.left == LeftTab::Pages {
+                egui::CentralPanel::default().frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 0, right: 0, top: 0, bottom: 6 })).show(ctx, |ui| crate::page_overview::panel(&mut self.canvas, &mut self.page_overview, &mut self.editor, ui));
             } else {
-                egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::canvas::editor(self, ui));
+                egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::canvas::editor(&mut self.ai, &mut self.schema, &mut self.canvas, &mut self.preview, &mut self.editor, ui));
             }
             }
             }
@@ -3355,19 +2303,19 @@ impl FlowApp {
         crate::dialogs::code_view(self, ctx);
         crate::dialogs::download_warning(self, ctx);
         crate::dialogs::command_palette(self, ctx);
-        crate::dialogs::new_page(self, ctx);
+        crate::dialogs::new_page(&mut self.story, &mut self.editor, ctx);
         crate::left::folder_dialog(self, ctx);
         crate::left::explorer_dialogs(self, ctx);
         crate::left::widget_picker_dialog(self, ctx);
         crate::left::request_widget_dialog(ctx);
-        crate::palette::floating(self, ctx);
-        crate::left::tree_add_popover(self, ctx);
-        crate::dialogs::rename_project(self, ctx);
-        crate::dialogs::logs(self, ctx);
-        crate::theme::editor(self, ctx);
-        crate::versions::window(self, ctx);
-        crate::actions::editor(self, ctx);
-        crate::localrun::window(self, ctx);
+        crate::palette::floating(&mut self.schema, &mut self.canvas, &mut self.left_panel, &mut self.palette, &mut self.editor, ctx);
+        crate::left::tree_add_popover(&mut self.schema, &mut self.canvas, &mut self.left_panel, &mut self.palette, &mut self.editor, ctx);
+        crate::dialogs::rename_project(&mut self.dialogs, &mut self.editor, ctx);
+        crate::dialogs::logs(&mut self.local, &mut self.dialogs, ctx);
+        crate::theme::editor(&mut self.schema, &mut self.editor, ctx);
+        crate::versions::window(&mut self.schema, &mut self.preview, &mut self.dialogs, &mut self.versions, &mut self.editor, ctx);
+        crate::actions::editor(&mut self.schema, &mut self.editor, ctx);
+        crate::localrun::window(&mut self.local, &mut self.editor, ctx);
         if !self.design_import_warnings.is_empty() {
             let response = egui::Modal::new(egui::Id::new("design-import-warnings")).show(ctx, |ui| {
                 ui.set_width(480.0);
@@ -3379,11 +2327,11 @@ impl FlowApp {
             });
             if response.inner || response.should_close() { self.design_import_warnings.clear(); }
         }
-        let source = match self.editing {
-            Editing::Page(id) => self.project.page(id).map(|page| (self.project.get(), page)),
+        let source = match self.editor.editing {
+            Editing::Page(id) => self.editor.project.page(id).map(|page| (self.editor.project.get(), page)),
             Editing::Component(_) => None,
         };
-        self.page_capture.ui(ctx, source, self.path.clone());
+        self.page_capture.ui(ctx, source, self.editor.path.clone());
     }
 }
 
@@ -3391,7 +2339,7 @@ impl eframe::App for FlowApp {
     fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         // The open project's media are found from its file (media::local_path); a fixed scene (no_save) keeps the
         // one the command line gave.
-        if !self.no_save { crate::media::set_project_file(self.path.as_deref()); }
+        if !self.editor.no_save { crate::media::set_project_file(self.editor.path.as_deref()); }
         if self.screenshot.is_none() {
             if let Some(storage) = frame.storage_mut() { self.sync_palette_view(storage); }
         }
@@ -3418,14 +2366,14 @@ impl eframe::App for FlowApp {
             self.ai.window_geometry.save(storage);
             crate::desktop_theme::save_light(storage, self.dashboard.light);
             self.page_overview.save(storage);
-            self.palette_preferences.flush(storage);
+            self.palette.preferences.flush(storage);
             self.modules.save_preferences(storage);
         }
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         let editing = self.view == View::Editor;
-        if editing || self.dirty_at.is_some() {
+        if editing || self.editor.dirty_at.is_some() {
             // Backstop for shutdowns that did not deliver a cancellable window close.
             if let Err(error) = self.flush_project(editing) {
                 eprintln!("{error}");

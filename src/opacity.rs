@@ -208,8 +208,7 @@ mod tests {
         }
         for (size, page_scope) in [[1100.0,700.0],[1600.0,1000.0]].into_iter().flat_map(|s| [(s,true),(s,false)]) {
             let ctx = Context::default();
-            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-            app.screenshot = None;
+            let mut app = FlowApp::for_test_sample(&ctx);
             app.project.open(crate::audit::opacity_fixture());
             app.editing = crate::app::Editing::Page(app.project.pages[usize::from(page_scope)].id);
             app.selected = (!page_scope).then_some(app.project.pages[0].root.children[1].id);

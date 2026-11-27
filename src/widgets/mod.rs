@@ -1710,8 +1710,7 @@ mod tests {
         row.children.push(Node::new(Kind::RichTextSpan));
         p.pages[0].root.children.push(row);
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.open_project(p, None);
+        let app = crate::app::FlowApp::for_test(&ctx, p);
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         // The widgets' ids depend on the tests run before (new_id): « #12 » is written « #… ».
         let ids = regex::Regex::new(r"#\d+:").unwrap();
@@ -2728,8 +2727,7 @@ mod tests {
         p.pages[0].root.id = 9900;
         p.pages[0].root.children = vec![everything, deleted_handle, no_separator, deleted_separator, not_wrapped, outer, deep, index(9912, Some(9903)), index(9913, None)];
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.open_project(p, None);
+        let app = crate::app::FlowApp::for_test(&ctx, p);
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
@@ -2899,8 +2897,7 @@ mod tests {
         p.pages[0].root.id = 9800;
         p.pages[0].root.children = vec![deep, staggered_deep, outer, primary_staggered];
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.open_project(p, None);
+        let app = crate::app::FlowApp::for_test(&ctx, p);
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
@@ -3110,8 +3107,7 @@ mod tests {
         p.pages[0].root.id = 9960;
         p.pages[0].root.children = vec![bare, uneven, good, not_generated];
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.open_project(p, None);
+        let mut app = crate::app::FlowApp::for_test(&ctx, p);
         // Opening gives a table without headers one column (data_table::upgrade_data_tables): its children go afterwards.
         app.root_mut().unwrap().find_mut(9961).unwrap().children.clear();
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
@@ -3301,8 +3297,7 @@ mod tests {
         p.pages[0].root.id = 9860;
         p.pages[0].root.children = vec![bare, swapped, good, two_tabs, odd];
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.open_project(p, None);
+        let mut app = crate::app::FlowApp::for_test(&ctx, p);
         // Opening gives a bar without tabs one tab (tab_bar::upgrade_tab_bars): its children go afterwards.
         app.root_mut().unwrap().find_mut(9861).unwrap().children.clear();
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
@@ -3548,8 +3543,7 @@ mod tests {
         p.pages[0].root.children = kids;
         p.components.clear();
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.open_project(p, None);
+        let app = crate::app::FlowApp::for_test(&ctx, p);
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
@@ -3814,8 +3808,7 @@ mod tests {
         p.pages[0].root.children = kids;
         p.components.clear();
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.open_project(p, None);
+        let app = crate::app::FlowApp::for_test(&ctx, p);
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
@@ -4049,8 +4042,7 @@ mod tests {
         p.pages[0].root.children = kids;
         p.components.clear();
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.open_project(p, None);
+        let app = crate::app::FlowApp::for_test(&ctx, p);
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
@@ -4291,8 +4283,7 @@ mod tests {
         p.pages[0].root.children = kids;
         p.components.clear();
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.open_project(p, None);
+        let app = crate::app::FlowApp::for_test(&ctx, p);
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
@@ -4568,8 +4559,7 @@ mod tests {
         p.pages[0].root.children = kids;
         p.components.clear();
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.open_project(p, None);
+        let app = crate::app::FlowApp::for_test(&ctx, p);
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
@@ -4862,8 +4852,7 @@ mod tests {
         use crate::model::{Action, ActionFlow, ColorRef, Trigger};
         let full = specialised_e_project();
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.open_project(full, None);
+        let app = crate::app::FlowApp::for_test(&ctx, full);
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let mut expected: Vec<String> = vec![
@@ -4906,8 +4895,7 @@ mod tests {
         p.pages[0].root.children = kids;
         p.components.clear();
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.open_project(p, None);
+        let app = crate::app::FlowApp::for_test(&ctx, p);
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
@@ -5101,8 +5089,7 @@ mod tests {
         use crate::model::{Action, ActionFlow, ColorRef, Trigger};
         let full = chart_project();
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.open_project(full, None);
+        let app = crate::app::FlowApp::for_test(&ctx, full);
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         // The charts with a series left without a data source (no values, no variable): an error each.
@@ -5121,8 +5108,7 @@ mod tests {
         p.pages[0].root.children = vec![n];
         p.components.clear();
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.open_project(p, None);
+        let app = crate::app::FlowApp::for_test(&ctx, p);
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
@@ -5255,8 +5241,7 @@ mod tests {
     fn specialised_g_widget_issues_come_as_before() {
         use crate::model::{Action, ActionFlow, ColorRef, Trigger};
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.open_project(specialised_g_project(), None);
+        let app = crate::app::FlowApp::for_test(&ctx, specialised_g_project());
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         // The settings pages' own Issues (Mux's tokens and deployment) are the integrations' tests' (crate::integrations).
         let pages: Vec<String> = crate::integrations::issues(&app.project).into_iter().map(|(_, m)| m).collect();
@@ -5279,8 +5264,7 @@ mod tests {
         p.pages[0].root.children = kids;
         p.components.clear();
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.open_project(p, None);
+        let app = crate::app::FlowApp::for_test(&ctx, p);
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs), the
         // settings pages' own Issues (Mux's tokens and deployment) with the integrations (crate::integrations).
         let pages: Vec<String> = crate::integrations::issues(&app.project).into_iter().map(|(_, m)| m).collect();
@@ -5523,8 +5507,7 @@ mod tests {
     fn shader_issues_come_as_before() {
         use crate::model::{Action, ActionFlow, ColorRef, Trigger};
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.open_project(shaders_project(), None);
+        let app = crate::app::FlowApp::for_test(&ctx, shaders_project());
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         // The custom shaders' files are missing (a check of the project's media, not of the shaders).
@@ -5551,8 +5534,7 @@ mod tests {
         p.pages[0].root.children = kids;
         p.components.clear();
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.open_project(p, None);
+        let app = crate::app::FlowApp::for_test(&ctx, p);
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
@@ -5779,8 +5761,7 @@ mod tests {
     fn component_issues_come_as_before() {
         use crate::model::{Action, ActionFlow, ColorRef, Trigger};
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.open_project(components_project(), None);
+        let app = crate::app::FlowApp::for_test(&ctx, components_project());
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         // A custom widget without a definition or a size (crate::custom's checks, sorted), the orphaned ChildSlot, the
@@ -5815,8 +5796,7 @@ mod tests {
         p.pages[0].root.children = kids;
         p.components.retain(|c| c.id == 9710);
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.open_project(p, None);
+        let app = crate::app::FlowApp::for_test(&ctx, p);
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         // A new custom widget has no size (crate::custom's check, first), then the same checks on each kind.
@@ -6336,8 +6316,7 @@ mod tests {
         assert!(got.contains("            const SizedBox.shrink() /* Missing component 9699 */,\n"), "\n{got}");
         assert!(got.contains("Shell(content: const SizedBox.shrink() /* Missing component 9699 */),\n"), "\n{got}");
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.open_project(p, None);
+        let app = crate::app::FlowApp::for_test(&ctx, p);
         assert!(app.issues().iter().any(|i| i.1 == "A component instance points to a deleted component"), "{:?}", app.issues());
     }
 

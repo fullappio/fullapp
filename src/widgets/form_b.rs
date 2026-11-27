@@ -392,8 +392,7 @@ mod tests {
     /// A blank project with a Column holding a new `kind` on its page, the widget selected, its Properties open.
     fn open(kind: Kind) -> (Context, FlowApp, u64) {
         let ctx = Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Form widgets");
         let mut column = Node::new(Kind::Column);
         let widget = Node::new(kind);

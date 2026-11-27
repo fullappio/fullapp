@@ -40,8 +40,7 @@ fn the_panel_of_each_kind_shows_only_its_binding_keys() {
     let mut missing = vec![];
     for spec in super::ALL.iter() {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Keys");
         let n = super::template(spec.kind);
         let id = n.id;
@@ -67,8 +66,7 @@ fn the_panel_test_sees_the_variable_buttons() {
     use crate::app::{FlowApp, LeftTab};
     use crate::audit::ui_test::frame;
     let ctx = egui::Context::default();
-    let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-    app.screenshot = None;
+    let mut app = FlowApp::for_test_sample(&ctx);
     let mut project = Project::blank("Keys");
     let n = super::template(Kind::Text);
     let id = n.id;

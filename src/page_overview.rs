@@ -5,6 +5,8 @@
 use crate::widget_icons::IconPaint;
 use crate::{app::*, render::Runtime, screen::*};
 use egui::{vec2, Align2, Color32, FontFamily, FontId, Rect, RichText, Sense, Stroke, StrokeKind};
+use crate::canvas::CanvasView;
+use crate::editor::Editor;
 
 #[derive(Default)]
 pub struct PageOverview {
@@ -62,10 +64,10 @@ fn empty_message(query: &str) -> &'static str {
 }
 
 /// Opens the view (from the explorer's grid or the command palette), its search taking the focus.
-pub fn open(app: &mut FlowApp, ctx: &egui::Context, components: bool) {
-    app.page_overview.open = true;
-    app.page_overview.components = components;
-    app.page_overview.query.clear();
+pub fn open(page_overview: &mut PageOverview, ctx: &egui::Context, components: bool) {
+    page_overview.open = true;
+    page_overview.components = components;
+    page_overview.query.clear();
     // The field takes the focus the first time it is drawn.
     ctx.data_mut(|d| d.insert_temp(egui::Id::new("page_overview_focus"), true));
 }
@@ -78,15 +80,15 @@ fn tip(ui: &egui::Ui, response: &egui::Response, text: &str) {
     crate::left::tip_at(ui, response, text, egui::pos2(response.rect.center().x, response.rect.bottom() + 10.0), Align2::CENTER_TOP, 365.0);
 }
 
-pub fn panel(app: &mut FlowApp, ui: &mut egui::Ui) {
+pub fn panel(canvas: &mut CanvasView, page_overview: &mut PageOverview, editor: &mut Editor, ui: &mut egui::Ui) {
     let area = ui.max_rect();
     let card = Rect::from_min_size(area.min, vec2(VIEW_WIDTH.min(area.width()), area.height()));
     ui.painter().rect(card, 12, crate::left::CARD_FILL, Stroke::new(1.0, crate::left::CARD_EDGE), StrokeKind::Inside);
-    let components = app.page_overview.components;
+    let components = page_overview.components;
     let (left, top) = (card.left() + 13.0, card.top());
     // Title and count.
     let title = if components { "Components" } else { "Pages" };
-    let count = if components { app.project.components.len() } else { app.project.pages.len() };
+    let count = if components { editor.project.components.len() } else { editor.project.pages.len() };
     let t = ui.painter().text(egui::pos2(left, top + 29.0), Align2::LEFT_CENTER, title, font(14.0, true), WHITE);
     ui.painter().text(egui::pos2(t.right() + 8.0, top + 29.0), Align2::LEFT_CENTER, count.to_string(), font(13.0, false), LABEL);
     let mut close = false;
@@ -107,7 +109,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut egui::Ui) {
     ui.painter().galley(egui::pos2(button.left() + 37.0, button.center().y - galley.size().y / 2.0), galley, Color32::WHITE);
     new_hit.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
     if new_hit.clicked() {
-        app.new_page = Some(NewPageDialog { name: String::new(), template: 0, component: components, description: String::new(), templates: false, item: None });
+        editor.new_page = Some(NewPageDialog { name: String::new(), template: 0, component: components, description: String::new(), templates: false, item: None });
     }
     // Pages / Components.
     let well = Rect::from_min_max(egui::pos2(left, top + 54.0), egui::pos2(left + 257.0, top + 86.0));
@@ -124,19 +126,19 @@ pub fn panel(app: &mut FlowApp, ui: &mut egui::Ui) {
         crate::widget_icons::WidgetIcon::new("flutterflow-icons", glyph).paint(ui.painter(), egui::pos2(x0 + 7.0, cell.center().y), 14.0, colour);
         ui.painter().galley(egui::pos2(x0 + 21.0, cell.center().y - text.size().y / 2.0), text, colour);
         hit.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, name));
-        if hit.clicked() && !on { app.page_overview.components = index == 1; app.page_overview.query.clear(); }
+        if hit.clicked() && !on { page_overview.components = index == 1; page_overview.query.clear(); }
     }
-    let components = app.page_overview.components;
+    let components = page_overview.components;
     // Show device frames (pages only), then the search.
     let mut field_left = well.right() + 9.0;
     if !components {
         let device = Rect::from_center_size(egui::pos2(well.right() + 25.0, well.center().y), vec2(26.0, 26.0));
         let hit = ui.interact(device, egui::Id::new("page_overview_bezels"), Sense::click());
-        if hit.hovered() || app.page_overview.bezels { ui.painter().rect_filled(device, 6, HOVER); }
-        ui.painter().text(device.center(), Align2::CENTER_CENTER, '\u{e163}'.to_string(), lucide(13.0), if hit.hovered() || app.page_overview.bezels { WHITE } else { LABEL });
-        hit.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, app.page_overview.bezels, "Show device frames"));
+        if hit.hovered() || page_overview.bezels { ui.painter().rect_filled(device, 6, HOVER); }
+        ui.painter().text(device.center(), Align2::CENTER_CENTER, '\u{e163}'.to_string(), lucide(13.0), if hit.hovered() || page_overview.bezels { WHITE } else { LABEL });
+        hit.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, page_overview.bezels, "Show device frames"));
         tip(ui, &hit, "Show device frames");
-        if hit.clicked() { app.page_overview.bezels = !app.page_overview.bezels; }
+        if hit.clicked() { page_overview.bezels = !page_overview.bezels; }
         field_left = device.right() + 11.0;
     }
     let field = Rect::from_min_max(egui::pos2(field_left, well.top()), egui::pos2(card.right() - 12.0, well.bottom()));
@@ -147,30 +149,30 @@ pub fn panel(app: &mut FlowApp, ui: &mut egui::Ui) {
     let text_rect = Rect::from_min_max(egui::pos2(field.left() + 35.0, field.top() + 1.0), egui::pos2(field.right() - 8.0, field.bottom() - 1.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(text_rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
     let hint = if components { "Search components" } else { "Search pages" };
-    let edit = egui::TextEdit::singleline(&mut app.page_overview.query).id(id).frame(false).font(font(13.0, false)).text_color(WHITE)
+    let edit = egui::TextEdit::singleline(&mut page_overview.query).id(id).frame(false).font(font(13.0, false)).text_color(WHITE)
         .hint_text(RichText::new(hint).font(font(13.0, false)).color(LABEL)).margin(egui::Margin::ZERO)
         .vertical_align(egui::Align::Center).desired_width(text_rect.width());
     let response = child.add_sized(text_rect.size(), edit);
     if ui.ctx().data_mut(|d| d.remove_temp::<bool>(egui::Id::new("page_overview_focus"))).unwrap_or(false) { response.request_focus(); }
     // Escape closes the view, even from the search (capture 08).
     if ui.input(|i| i.key_pressed(egui::Key::Escape)) && (focused || response.lost_focus() || ui.memory(|m| m.focused().is_none())) { close = true; }
-    let query = app.page_overview.query.trim().to_lowercase();
+    let query = page_overview.query.trim().to_lowercase();
     let grid = Rect::from_min_max(egui::pos2(left, top + 101.0), egui::pos2(card.right() - 12.0, card.bottom() - 1.0));
     let mut chosen = None;
     if components {
-        let items: Vec<_> = app.project.components.iter().filter(|c| c.name.to_lowercase().contains(&query)).map(|c| (c.id, c.name.clone())).collect();
+        let items: Vec<_> = editor.project.components.iter().filter(|c| c.name.to_lowercase().contains(&query)).map(|c| (c.id, c.name.clone())).collect();
         if items.is_empty() {
             let (glyph, message) = if query.is_empty() { ('\u{e242}', "No components yet") } else { ('\u{e4ad}', "No components match your search") };
             empty(ui, card, glyph, message);
         } else {
-            chosen = cards(app, ui, grid, &items, true, !query.is_empty()).map(|id| (id, true));
+            chosen = cards(canvas, page_overview, editor, ui, grid, &items, true, !query.is_empty()).map(|id| (id, true));
         }
     } else {
-        let items: Vec<_> = app.project.pages.iter().filter(|p| p.name.to_lowercase().contains(&query)).map(|p| (p.id, p.name.clone())).collect();
+        let items: Vec<_> = editor.project.pages.iter().filter(|p| p.name.to_lowercase().contains(&query)).map(|p| (p.id, p.name.clone())).collect();
         if items.is_empty() {
             empty(ui, card, if query.is_empty() { '\u{e0cf}' } else { '\u{e4ad}' }, empty_message(&query));
         } else {
-            chosen = cards(app, ui, grid, &items, false, !query.is_empty()).map(|id| (id, false));
+            chosen = cards(canvas, page_overview, editor, ui, grid, &items, false, !query.is_empty()).map(|id| (id, false));
         }
         // Enter opens the first page found.
         if response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) && !query.is_empty() {
@@ -178,13 +180,13 @@ pub fn panel(app: &mut FlowApp, ui: &mut egui::Ui) {
         }
     }
     if let Some((id, component)) = chosen {
-        crate::file_editor::close(app);
-        app.editing = if component { Editing::Component(id) } else { Editing::Page(id) };
-        app.selected = None;
-        app.canvas_scroll = 0.0;
+        crate::file_editor::close(editor);
+        editor.editing = if component { Editing::Component(id) } else { Editing::Page(id) };
+        editor.selected = None;
+        canvas.scroll = 0.0;
         close = true;
     }
-    if close { app.page_overview.open = false; app.page_overview.query.clear(); }
+    if close { page_overview.open = false; page_overview.query.clear(); }
 }
 
 /// The empty view: its icon and line, centred in the card (captures 05, 06).
@@ -197,11 +199,11 @@ fn empty(ui: &egui::Ui, card: Rect, glyph: char, message: &str) {
 /// The cards: each page (or component) drawn whole in 165 × 318 without its device (with it, « Show device frames »),
 /// its name under it. The open one is named in violet with « Open »; the others are dimmed until the pointer rests on
 /// one (lifted 3 %, its name white, its « ⋯ » menu shown) or the search finds it first. Returns the one clicked.
-fn cards(app: &mut FlowApp, ui: &mut egui::Ui, grid: Rect, items: &[(u64, String)], components: bool, searching: bool) -> Option<u64> {
+fn cards(canvas: &mut CanvasView, page_overview: &mut PageOverview, editor: &mut Editor, ui: &mut egui::Ui, grid: Rect, items: &[(u64, String)], components: bool, searching: bool) -> Option<u64> {
     let columns = (((grid.width() + CARD_GAP) / (CARD_W + CARD_GAP)).floor() as usize).max(1);
-    let device = app.current_device();
-    let viewport = device_size(&device, app.landscape);
-    let mut runtime = Runtime::from_project(&app.project);
+    let device = canvas.current_device();
+    let viewport = device_size(&device, canvas.landscape);
+    let mut runtime = Runtime::from_project(&editor.project);
     let mut chosen = None;
     let mut child = ui.new_child(egui::UiBuilder::new().id_salt("page_overview_grid").max_rect(grid).layout(egui::Layout::top_down(egui::Align::Min)));
     egui::ScrollArea::vertical().id_salt("page_overview_scroll").auto_shrink([false, false]).max_height(grid.height())
@@ -213,17 +215,17 @@ fn cards(app: &mut FlowApp, ui: &mut egui::Ui, grid: Rect, items: &[(u64, String
             let at = origin + vec2((CARD_W + CARD_GAP) * (index % columns) as f32, (CARD_H + 52.0) * (index / columns) as f32);
             let base = Rect::from_min_size(at, vec2(CARD_W, CARD_H));
             let hit = ui.interact(base.union(Rect::from_min_size(base.left_bottom(), vec2(CARD_W, 36.0))), egui::Id::new(("page_overview_card", *id)), Sense::click());
-            let open = if components { app.editing == Editing::Component(*id) } else { app.editing == Editing::Page(*id) };
+            let open = if components { editor.editing == Editing::Component(*id) } else { editor.editing == Editing::Page(*id) };
             let lifted = hit.hovered() || (searching && index == 0);
             let rect = if lifted { base.expand2(vec2(2.5, 4.0)) } else { base };
             let painter = ui.painter().with_clip_rect(ui.clip_rect());
             painter.rect_filled(rect, 12, Color32::from_rgb(0xF0, 0xF2, 0xF6));
             let (root, page) = if components {
-                match app.project.components.iter().find(|c| c.id == *id) { Some(c) => (c.root.clone(), None), None => continue }
+                match editor.project.components.iter().find(|c| c.id == *id) { Some(c) => (c.root.clone(), None), None => continue }
             } else {
-                match app.project.pages.iter().find(|p| p.id == *id) { Some(p) => (p.root.clone(), Some(p.clone())), None => continue }
+                match editor.project.pages.iter().find(|p| p.id == *id) { Some(p) => (p.root.clone(), Some(p.clone())), None => continue }
             };
-            let bezels = app.page_overview.bezels && !components;
+            let bezels = page_overview.bezels && !components;
             // The page drawn at the device's width, as tall as the card allows.
             let scale = rect.width() / viewport.x;
             let view = vec2(viewport.x, rect.height() / scale);
@@ -231,8 +233,8 @@ fn cards(app: &mut FlowApp, ui: &mut egui::Ui, grid: Rect, items: &[(u64, String
             let screen_painter = painter.with_clip_rect(rect.intersect(ui.clip_rect()));
             draw_screen(&screen_painter, Rect::from_min_size(rect.min, view * scale), &ScreenArgs {
                 chrome: Some(ScreenChrome { frame: bezels, status_bar: bezels, safe_area: bezels }),
-                project: &app.project, root: &root, page: page.as_ref(), rt: &runtime,
-                dark: app.canvas_dark, preview: false, time: 0.0, anim_t0: 0.0,
+                project: &editor.project, root: &root, page: page.as_ref(), rt: &runtime,
+                dark: canvas.dark, preview: false, time: 0.0, anim_t0: 0.0,
                 s: scale, viewport: view, scroll: 0.0, can_go_back: false, device: &device,
             });
             // An empty page body: « Drag Widgets Into Column » in the card's middle, as the canvas shows it (capture 01).
@@ -261,7 +263,7 @@ fn cards(app: &mut FlowApp, ui: &mut egui::Ui, grid: Rect, items: &[(u64, String
                 let more_hit = ui.interact(more, egui::Id::new(("page_overview_more", *id)), Sense::click());
                 painter.text(more.center(), Align2::CENTER_CENTER, '\u{e0b6}'.to_string(), lucide(16.0), WHITE);
                 let kind = if components { "component" } else { "page" };
-                egui::Popup::menu(&more_hit).show(|ui| crate::left::document_menu(app, ui, kind, *id, ""));
+                egui::Popup::menu(&more_hit).show(|ui| crate::left::document_menu(editor, ui, kind, *id, ""));
                 if more_hit.clicked() { continue; }
             }
             hit.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, open, name));
@@ -288,13 +290,12 @@ mod tests {
     #[test]
     fn the_view_takes_the_canvas_place_with_the_originals_cards_and_keeps_its_frames_preference() {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Native grid fixture");
         for index in 2..=6 { project.pages.push(Page::new(&format!("Page{index}"))); }
         app.open_project(project.clone(), None);
         app.left = LeftTab::Pages;
-        crate::page_overview::open(&mut app, &ctx, false);
+        crate::page_overview::open(&mut app.page_overview, &ctx, false);
         let size = [1600.0, 1000.0];
         for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
         let cards: Vec<Rect> = app.project.pages.iter().map(|page| ctx.read_response(egui::Id::new(("page_overview_card", page.id))).unwrap().rect).collect();
@@ -322,11 +323,9 @@ mod tests {
     #[test]
     fn escape_closes_the_view_and_the_components_tab_says_none_yet() {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
-        app.open_project(Project::blank("Escape fixture"), None);
+        let mut app = FlowApp::for_test(&ctx, Project::blank("Escape fixture"));
         app.left = LeftTab::Pages;
-        crate::page_overview::open(&mut app, &ctx, false);
+        crate::page_overview::open(&mut app.page_overview, &ctx, false);
         let size = [1600.0, 1000.0];
         frame(&ctx, &mut app, size, vec![]);
         click(&ctx, &mut app, size, "Components");
@@ -344,8 +343,7 @@ mod tests {
     #[test]
     fn empty_search_paints_the_original_message_and_clearing_restores_cards() {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.open_project(Project::blank("Empty state fixture"), None);
+        let mut app = FlowApp::for_test(&ctx, Project::blank("Empty state fixture"));
         app.left = LeftTab::Pages;
         app.page_overview.open = true;
         app.page_overview.query = "MissingPage".into();
@@ -367,8 +365,7 @@ mod tests {
     fn explorer_overview_search_select_and_return_preserve_project_data() {
         for size in [[1100.0, 700.0], [1600.0, 1000.0]] {
             let ctx = egui::Context::default();
-            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-            app.screenshot = None;
+            let mut app = FlowApp::for_test_sample(&ctx);
             let mut project = Project::blank("Overview interaction fixture");
             let mut second = Page::new("SecondPage");
             second.on_load.push(Action::UpdateAppState {
@@ -379,8 +376,8 @@ mod tests {
             project.app_state.push(Variable::new("visits", VarType::Integer, "0"));
             app.open_project(project.clone(), None);
             app.left = LeftTab::Pages;
-            app.command_open = true;
-            app.command_query = "View All".into();
+            app.dialogs.command_open = true;
+            app.dialogs.command_query = "View All".into();
             click(&ctx, &mut app, size, "View All Pages");
             assert!(app.page_overview.open);
             click(&ctx, &mut app, size, "Search pages");
@@ -396,7 +393,7 @@ mod tests {
             assert!(!app.page_overview.open);
             assert_eq!(app.editing, Editing::Page(second_id));
             assert!(app.selected.is_none());
-            assert!(app.preview.is_none(), "Overview must not execute page-load actions");
+            assert!(app.preview.running.is_none(), "Overview must not execute page-load actions");
             assert_eq!(app.project, project, "Browsing must not change any project data");
         }
     }

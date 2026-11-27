@@ -9,6 +9,8 @@ use crate::bindings::Choice;
 use crate::model::*;
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
 use serde::{Deserialize, Serialize};
+use crate::canvas::CanvasView;
+use crate::editor::Editor;
 
 pub use crate::model::page_options::{DrawerOptions, FabOptions};
 
@@ -24,8 +26,8 @@ pub fn new_fab_icon() -> Node {
 
 /// Turns the page element on, as a tile of PAGE ELEMENTS does; what the original says when the page has it already
 /// (65-appbar/00-refus-appbar-existe: « AppBar already exists in the Scaffold. »).
-pub fn add(app: &mut FlowApp, key: &str) -> Option<&'static str> {
-    let page = app.page_mut()?;
+pub fn add(editor: &mut Editor, key: &str) -> Option<&'static str> {
+    let page = editor.page_mut()?;
     match key {
         "AppBar" => {
             if page.app_bar.is_some() { return Some("AppBar already exists in the Scaffold."); }
@@ -51,17 +53,17 @@ pub fn add(app: &mut FlowApp, key: &str) -> Option<&'static str> {
 }
 
 /// Its row picked in the Widget Tree: the panel on it.
-pub fn select(app: &mut FlowApp, ctx: &egui::Context, key: &str) {
-    let Some(page) = app.page().map(|p| p.id) else { return };
-    app.selected = None;
-    app.right = RightTab::Properties;
+pub fn select(editor: &mut Editor, ctx: &egui::Context, key: &str) {
+    let Some(page) = editor.page().map(|p| p.id) else { return };
+    editor.selected = None;
+    editor.right = RightTab::Properties;
     crate::right::select_page_element(ctx, page, Some(key));
 }
 
 /// The FAB, the Drawer or the End Drawer when its row is the one picked (the AppBar has crate::app_bar).
-pub fn selected(app: &FlowApp, ctx: &egui::Context) -> Option<&'static str> {
-    if app.selected.is_some() { return None; }
-    let page = app.page()?;
+pub fn selected(editor: &Editor, ctx: &egui::Context) -> Option<&'static str> {
+    if editor.selected.is_some() { return None; }
+    let page = editor.page()?;
     match crate::right::page_element(ctx, page.id)?.as_str() {
         "FloatingActionButton" if page.fab.is_some() => Some("FloatingActionButton"),
         "Drawer" if page.drawer => Some("Drawer"),
@@ -80,8 +82,8 @@ pub fn name(page: &Page, key: &str) -> String {
     if own.is_empty() { label(key).to_string() } else { own.clone() }
 }
 
-pub fn rename(app: &mut FlowApp, key: &str, name: &str) {
-    let Some(page) = app.page_mut() else { return };
+pub fn rename(editor: &mut Editor, key: &str, name: &str) {
+    let Some(page) = editor.page_mut() else { return };
     let own = if name == label(key) { String::new() } else { name.to_string() };
     match key { "FloatingActionButton" => page.fab_options.name = own, "Drawer" => page.drawer_options.name = own, _ => page.end_drawer_options.name = own }
 }
@@ -189,16 +191,16 @@ fn additional_editor(ui: &mut Ui, dart: &str, text: &mut String) {
 }
 
 /// The Properties tab of the FAB or a drawer.
-pub fn properties(app: &mut FlowApp, ui: &mut Ui, key: &str) {
-    let theme = app.project.theme.clone();
-    let q = app.prop_query.clone();
-    let choices = crate::inspector::scoped_choices(app);
-    let spacing_tokens: Vec<(String, f32)> = crate::theme::token_rows(&app.project, "theme.spacing").into_iter()
+pub fn properties(editor: &mut Editor, ui: &mut Ui, key: &str) {
+    let theme = editor.project.theme.clone();
+    let q = editor.prop_query.clone();
+    let choices = crate::inspector::scoped_choices(editor);
+    let spacing_tokens: Vec<(String, f32)> = crate::theme::token_rows(&editor.project, "theme.spacing").into_iter()
         .filter_map(|r| Some((r.first()?.clone(), r.get(1)?.parse::<f32>().ok()?))).collect();
     ui.data_mut(|d| d.insert_temp(egui::Id::new("right_panel_kind"), label(key).to_string()));
     let ctx = ui.ctx().clone();
-    let custom_icons = crate::icon_picker::custom_icons(&app.project);
-    let Some(pg) = app.page_mut() else { return };
+    let custom_icons = crate::icon_picker::custom_icons(&editor.project);
+    let Some(pg) = editor.page_mut() else { return };
     let page = pg.id;
     if key == "FloatingActionButton" {
         let bindings = &mut pg.bindings;
@@ -330,8 +332,8 @@ fn width_cell(ui: &mut Ui, page: u64, key: &str, o: &mut DrawerOptions, binding:
 }
 
 /// Their other tabs: the Actions tab's Action Blocks (as the AppBar's); the others hold nothing for them.
-pub fn other_tab(app: &mut FlowApp, ui: &mut Ui, tab: RightTab) {
-    if tab == RightTab::Actions { crate::app_bar::actions(app, ui); }
+pub fn other_tab(editor: &mut Editor, ui: &mut Ui, tab: RightTab) {
+    if tab == RightTab::Actions { crate::app_bar::actions(editor, ui); }
 }
 
 // ---------------------------------------------------------------- canvas
@@ -400,12 +402,12 @@ pub fn paint_fab_selection(painter: &egui::Painter, rect: Rect, name: &str) {
 
 /// The drawer open on the editor's canvas: the one picked in the tree, or the one holding the widget selected
 /// (`DrawerOptions::child`), until Hide Drawer.
-pub fn open_drawer(app: &FlowApp, ctx: &egui::Context) -> Option<&'static str> {
-    let page = app.page()?;
-    let key = match selected(app, ctx) {
+pub fn open_drawer(editor: &Editor, ctx: &egui::Context) -> Option<&'static str> {
+    let page = editor.page()?;
+    let key = match selected(editor, ctx) {
         Some(k) if k != "FloatingActionButton" => k,
         Some(_) => return None,
-        None => match page.find_in_slots(app.selected?)?.0 {
+        None => match page.find_in_slots(editor.selected?)?.0 {
             Slot::Drawer => "Drawer",
             Slot::EndDrawer => "End Drawer",
             _ => return None,
@@ -416,15 +418,15 @@ pub fn open_drawer(app: &FlowApp, ctx: &egui::Context) -> Option<&'static str> {
 
 /// The page elements on the editor's canvas: a click on the FAB picks it; the picked FAB outlined and tagged; an open
 /// drawer (`open_drawer`) over the page: its panel, for its content to be drawn in (None: no drawer open).
-pub fn canvas(app: &mut FlowApp, ui: &Ui, painter: &egui::Painter, screen: Rect, fab: Option<Rect>, s: f32) -> Option<(Rect, &'static str)> {
-    let page = app.page().cloned()?;
+pub fn canvas(canvas: &mut CanvasView, editor: &mut Editor, ui: &Ui, painter: &egui::Painter, screen: Rect, fab: Option<Rect>, s: f32) -> Option<(Rect, &'static str)> {
+    let page = editor.page().cloned()?;
     if let Some(f) = fab {
-        if ui.interact(f, ui.id().with("page_fab"), Sense::click()).clicked() { select(app, ui.ctx(), "FloatingActionButton"); }
-        if selected(app, ui.ctx()) == Some("FloatingActionButton") { paint_fab_selection(painter, f, &name(&page, "FloatingActionButton")); }
+        if ui.interact(f, ui.id().with("page_fab"), Sense::click()).clicked() { select(editor, ui.ctx(), "FloatingActionButton"); }
+        if selected(editor, ui.ctx()) == Some("FloatingActionButton") { paint_fab_selection(painter, f, &name(&page, "FloatingActionButton")); }
     }
-    let key = open_drawer(app, ui.ctx())?;
+    let key = open_drawer(editor, ui.ctx())?;
     let clip = painter.with_clip_rect(screen);
-    let rect = paint_drawer(&clip, screen, s, &page, &app.project, app.canvas_dark, key == "End Drawer");
+    let rect = paint_drawer(&clip, screen, s, &page, &editor.project, canvas.dark, key == "End Drawer");
     // Its outline and tag once its content is drawn (`paint_drawer_selection`).
     // The drawer takes the clicks on it (its content's widgets above it); the scrim gives the page back.
     let _ = ui.interact(rect, ui.id().with("page_drawer"), Sense::click());
@@ -432,9 +434,9 @@ pub fn canvas(app: &mut FlowApp, ui: &Ui, painter: &egui::Painter, screen: Rect,
 }
 
 /// The drawer `key` picked in the tree: its outline and its tag, over its content.
-pub fn paint_drawer_selection(app: &FlowApp, ctx: &egui::Context, painter: &egui::Painter, rect: Rect, key: &str) {
-    let Some(page) = app.page() else { return };
-    if selected(app, ctx) == Some(key) { crate::app_bar::paint_selection(painter, rect, &name(page, key)); }
+pub fn paint_drawer_selection(editor: &Editor, ctx: &egui::Context, painter: &egui::Painter, rect: Rect, key: &str) {
+    let Some(page) = editor.page() else { return };
+    if selected(editor, ctx) == Some(key) { crate::app_bar::paint_selection(painter, rect, &name(page, key)); }
 }
 
 /// The drawer's content (`DrawerOptions::child`) of the drawer `key`.
@@ -504,8 +506,7 @@ mod tests {
 
     fn app() -> (egui::Context, FlowApp) {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let app = FlowApp::for_test_sample(&ctx);
         (ctx, app)
     }
 

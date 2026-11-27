@@ -9,7 +9,7 @@
 
 use super::panel::{Editor, PanelCtx, Row, Section};
 use super::{from, PropSpec, PropType, WidgetSpec};
-use crate::app::{FlowApp, MUTED};
+use crate::app::MUTED;
 use crate::codegen::camel;
 use crate::model::{Component, Kind, Node};
 use crate::right::row;
@@ -73,10 +73,10 @@ fn preview(ui: &mut Ui, ctx: &mut PanelCtx) {
 }
 
 /// A ChildSlot's panel, in place of the whole panel: its sections only.
-pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
-    let theme = app.project.theme.clone();
-    let q = app.prop_query.clone();
-    let Some(mut n_part) = app.selected_node_mut() else { return };
+pub fn panel(editor: &mut crate::editor::Editor, ui: &mut Ui) {
+    let theme = editor.project.theme.clone();
+    let q = editor.prop_query.clone();
+    let Some(mut n_part) = editor.selected_node_mut() else { return };
     let n = &mut *n_part;
     let mut bindings = n.props.bindings.clone();
     let mut ctx = PanelCtx { kind: Kind::ChildSlot, id: n.id, props: &mut n.props, theme: &theme, bindings: &mut bindings, choices: &[], assets: &[], custom_icons: &[],

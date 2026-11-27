@@ -354,8 +354,7 @@ mod tests {
     fn firebase_sign_in_opens_the_wizard_and_skip_closes_it() {
         // Firebase (firebase_page): Sign in with Google opens the wizard's Firebase step; Back, then Skip, closes it.
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         app.left = LeftTab::Settings;
         select_settings(&mut app, "Firebase");
         click(&ctx, &mut app, [1600.0, 1000.0], "Sign in with Google");

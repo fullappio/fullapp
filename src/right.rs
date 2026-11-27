@@ -7,6 +7,10 @@ use crate::left::icon_combo;
 use crate::model::*;
 use crate::render::c32;
 use egui::{vec2, Align2, Color32, CornerRadius, FontId, RichText, Sense, Stroke, StrokeKind, Ui};
+use crate::canvas::CanvasView;
+use crate::dialogs::Dialogs;
+use crate::editor::Editor;
+use crate::schema::SchemaUi;
 
 pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
     // The icon picker's Custom tab: "Add icons" opens the Theme panel's custom icons.
@@ -76,7 +80,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                     } else if let Some(element) = element_panel {
                         crate::page_elements::properties(app, ui, element);
                     } else if app.selected.is_some() {
-                        widget_props(app, ui);
+                        widget_props(&mut app.schema, &mut app.canvas, &mut app.editor, ui);
                     } else if matches!(app.editing, Editing::Page(_)) {
                         crate::page_panel::props(app, ui);
                     } else {
@@ -89,10 +93,10 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                 RightTab::Actions => actions(app, ui),
                 RightTab::BackendQuery => crate::inspector::backend_panel(app, ui),
                 RightTab::DynamicChildren => crate::inspector::dynamic_panel(app, ui),
-                RightTab::Animations => crate::inspector::animations_panel(app, ui),
+                RightTab::Animations => crate::inspector::animations_panel(&mut app.canvas, &mut app.preview, &mut app.editor, ui),
                 RightTab::LocalState => crate::inspector::local_state_panel(app, ui),
                 RightTab::Documentation => crate::inspector::documentation_panel(app, ui),
-                RightTab::Code => code_snippet(app, ui),
+                RightTab::Code => code_snippet(&mut app.dialogs, &mut app.editor, ui),
             }
             // A widget's properties scroll on until 269 lie empty under the last section (03-column/04-panneau-bas:
             // Additional Flutter Properties' line at 674, the list's foot at 953).
@@ -255,31 +259,31 @@ fn default_name(project: &Project, n: &Node) -> String {
     }
 }
 
-fn title_block(app: &mut FlowApp, ui: &mut Ui) {
-    let app_bar = crate::app_bar::selected(app, ui.ctx());
-    if let Some(element) = crate::page_elements::selected(app, ui.ctx()) { element_head(app, ui, element); return; }
+fn title_block(editor: &mut Editor, ui: &mut Ui) {
+    let app_bar = crate::app_bar::selected(editor, ui.ctx());
+    if let Some(element) = crate::page_elements::selected(editor, ui.ctx()) { element_head(editor, ui, element); return; }
     // The page's head (its Scaffold): crate::page_panel.
-    if !app_bar && app.selected.is_none() && matches!(app.editing, Editing::Page(_)) { crate::page_panel::head(app, ui); return; }
-    let (glyph, kind) = match app.selected_node() {
+    if !app_bar && editor.selected.is_none() && matches!(editor.editing, Editing::Page(_)) { crate::page_panel::head(editor, ui); return; }
+    let (glyph, kind) = match editor.selected_node() {
         _ if app_bar => (crate::widget_icons::page_element("AppBar").unwrap_or(crate::widget_icons::PAGE), "AppBar".to_string()),
-        Some(n) if matches!(n.kind, Kind::ComponentRef | Kind::CustomWidget) => (n.kind.icon(), default_name(&app.project, n)),
+        Some(n) if matches!(n.kind, Kind::ComponentRef | Kind::CustomWidget) => (n.kind.icon(), default_name(&editor.project, n)),
         // A slidable ListTile's head is ListTile's (31-slidablelisttile/01-ajout).
         Some(n) if n.kind == Kind::SlidableListTile => (Kind::ListTile.icon(), "ListTile".to_string()),
         Some(n) => (n.kind.icon(), n.kind.label().to_string()),
-        None => match app.editing {
+        None => match editor.editing {
             Editing::Page(_) => (crate::widget_icons::SCAFFOLD, "Scaffold".to_string()),
             Editing::Component(_) => (crate::widget_icons::COMPONENT, "Component".to_string()),
         },
     };
     // The original's ID tooltip on the title (03-column/40-hover-titre-type: « ID: Column_s09a3sa0 »).
-    let id_text = match app.selected_node() {
-        _ if app_bar => app.page().map(crate::app_bar::id_text),
+    let id_text = match editor.selected_node() {
+        _ if app_bar => editor.page().map(crate::app_bar::id_text),
         Some(n) => Some(format!("{}_{}", crate::project_yaml::type_name(n), crate::project_yaml::key(n.id))),
-        None => match app.editing { Editing::Page(id) => Some(format!("Scaffold_{}", crate::project_yaml::key(id))), Editing::Component(_) => None },
+        None => match editor.editing { Editing::Page(id) => Some(format!("Scaffold_{}", crate::project_yaml::key(id))), Editing::Component(_) => None },
     };
     head_title(ui, glyph, &kind, id_text.as_deref());
     // The name field 24 under the title's top on a widget (field 82–114 under a title row from 58).
-    let widget_head = app_bar || app.selected.is_some();
+    let widget_head = app_bar || editor.selected.is_some();
     if widget_head { ui.add_space(7.0 - ui.spacing().item_spacing.y); } else { ui.add_space(1.0); }
     let mut name_error = None;
     crate::settings_ui::row(ui, 32.0, |ui| {
@@ -287,75 +291,75 @@ fn title_block(app: &mut FlowApp, ui: &mut Ui) {
         if app_bar {
             // The AppBar's head as a widget's: its name, ◇ and the layout button (04…06-hover-*).
             let w = (ui.available_width() - 2.0 * 38.0).max(80.0);
-            let mut name = crate::app_bar::current_name(app);
+            let mut name = crate::app_bar::current_name(editor);
             let r = name_field(ui, w, |ui, w| ui.add(egui::TextEdit::singleline(&mut name).frame(false).desired_width(w)));
-            if r.changed() { crate::app_bar::rename(app, &name); }
+            if r.changed() { crate::app_bar::rename(editor, &name); }
             if head_button(ui, '\u{e242}', "", "Convert to reusable custom component.").clicked() {
-                crate::app_bar::convert_to_component(app);
+                crate::app_bar::convert_to_component(editor);
             }
             // The AppBar's layout button has its tooltip (06-hover-icone-mise-en-page), the Column's none.
             if head_button(ui, '\u{e207}', "", "Save this widget block as a template that you can reuse across projects.").clicked() {
-                crate::app_bar::save_as_template(app);
+                crate::app_bar::save_as_template(editor);
             }
-        } else if app.selected.is_some() {
+        } else if editor.selected.is_some() {
             // [name] gem · layout-template · swatch-book, 38 apart (i-0.png); two buttons on widgets
             // without theme widgets, none on Divider, Spacer, VerticalDivider (head_buttons.json).
-            let kind = app.selected_node().map(|n| n.kind);
+            let kind = editor.selected_node().map(|n| n.kind);
             // A component's or a custom widget's instance has no buttons (04-, 05-…-rightpanel.png).
             // A RichTextSpan neither (24-richtext/08: its name over the whole width).
             let bare = matches!(kind, Some(Kind::Divider | Kind::Spacer | Kind::VerticalDivider | Kind::ComponentRef | Kind::CustomWidget | Kind::RichTextSpan));
             let themed = kind.is_some_and(crate::theme_widgets::supports);
             let buttons = if bare { 0.0 } else if themed { 3.0 } else { 2.0 };
             let w = (ui.available_width() - buttons * 38.0).max(80.0);
-            let default = app.selected_node().map(|n| default_name(&app.project, n)).unwrap_or_default();
-            let mut name = app.selected_node().map(|n| if n.name.is_empty() { default.clone() } else { n.name.clone() }).unwrap_or_default();
+            let default = editor.selected_node().map(|n| default_name(&editor.project, n)).unwrap_or_default();
+            let mut name = editor.selected_node().map(|n| if n.name.is_empty() { default.clone() } else { n.name.clone() }).unwrap_or_default();
             let r = name_field(ui, w, |ui, w| ui.add(egui::TextEdit::singleline(&mut name).frame(false).desired_width(w)));
             if r.changed() {
-                if let Some(n) = app.selected_node_mut().as_deref_mut() {
+                if let Some(n) = editor.selected_node_mut().as_deref_mut() {
                     n.name = if name == n.kind.label() || name == default { String::new() } else { name };
                 }
             }
             if !bare && head_button(ui, '\u{e242}', "", "Convert to reusable custom component.").clicked() {
-                app.convert_to_component();
+                editor.convert_to_component();
             }
             if !bare && head_button(ui, '\u{e207}', "", "Save this widget block as a template that you can reuse across projects.").clicked() {
-                if let Some(node) = app.selected_node().cloned() {
-                    match crate::marketplace::save(&app.project, crate::marketplace::ItemKind::Element, &node.display_name(), "", crate::marketplace::Content::Node(node.clone())) {
-                        Ok(name) => app.toast(format!("Saved template {name}")),
-                        Err(error) => app.toast(error),
+                if let Some(node) = editor.selected_node().cloned() {
+                    match crate::marketplace::save(&editor.project, crate::marketplace::ItemKind::Element, &node.display_name(), "", crate::marketplace::Content::Node(node.clone())) {
+                        Ok(name) => editor.toast(format!("Saved template {name}")),
+                        Err(error) => editor.toast(error),
                     }
                 }
             }
             if themed && !bare
                 && head_button(ui, '\u{e59f}', "", "Save this widget as a theme widget that you can reuse across projects.").clicked() {
-                app.save_selected_as_theme_widget();
+                editor.save_selected_as_theme_widget();
             }
         } else {
             let w = (ui.available_width() - 2.0 * 34.0).max(80.0);
-            let target = app.editing;
+            let target = editor.editing;
             let (page, id) = match target { Editing::Page(id) => (true, id), Editing::Component(id) => (false, id) };
-            let current = app.editing_name();
+            let current = editor.editing_name();
             let field = egui::Id::new(("document_name", page, id));
             let (name, commit) = name_field(ui, w, |ui, w| document_draft(ui, field, &current, w, false));
-            name_error = crate::document_names::rename_error(&app.project, &name, target);
+            name_error = crate::document_names::rename_error(&editor.project, &name, target);
             if commit && name != current && name_error.is_none() {
                 match target {
-                    Editing::Page(id) => if let Some(pg) = app.project.scope().pages.iter_mut().find(|p| p.id == id) {
+                    Editing::Page(id) => if let Some(pg) = editor.project.scope().pages.iter_mut().find(|p| p.id == id) {
                         if pg.route == route_for(&pg.name) { pg.route = route_for(&name); }
                         pg.name = name.clone();
                     },
-                    Editing::Component(id) => if let Some(c) = app.project.scope().components.iter_mut().find(|c| c.id == id) { c.name = name.clone(); },
+                    Editing::Component(id) => if let Some(c) = editor.project.scope().components.iter_mut().find(|c| c.id == id) { c.name = name.clone(); },
                 }
                 ui.data_mut(|d| d.insert_temp(field.with("draft"), (name.clone(), name)));
             }
-            match app.editing {
+            match editor.editing {
                 Editing::Page(id) => {
-                    let pages = app.project.pages.len();
+                    let pages = editor.project.pages.len();
                     if head_button(ui, LUCIDE_COPY, "Duplicate page", "").clicked() {
-                        app.duplicate_page(id);
+                        editor.duplicate_page(id);
                     }
                     if ui.add_enabled_ui(pages > 1, |ui| head_button(ui, LUCIDE_TRASH, "Delete page", "")).inner.clicked() {
-                        app.delete_page(id);
+                        editor.delete_page(id);
                     }
                 }
                 Editing::Component(_) => {}
@@ -363,13 +367,13 @@ fn title_block(app: &mut FlowApp, ui: &mut Ui) {
         }
     });
     if let Some(error) = name_error { ui.colored_label(RED, error); }
-    if app.selected.is_none() && !app_bar {
-        if let Some(pg) = app.page_mut() {
+    if editor.selected.is_none() && !app_bar {
+        if let Some(pg) = editor.page_mut() {
             ui.add_space(4.0);
             ui.add(egui::TextEdit::singleline(&mut pg.description).hint_text("Describe your page here...").desired_width(f32::INFINITY).min_size(vec2(0.0, 32.0)).vertical_align(egui::Align::Center));
-        } else if let Editing::Component(id) = app.editing {
+        } else if let Editing::Component(id) = editor.editing {
             // The component's description (component/comp-0.png).
-            if let Some(c) = app.project.scope().components.iter_mut().find(|c| c.id == id) {
+            if let Some(c) = editor.project.scope().components.iter_mut().find(|c| c.id == id) {
                 ui.add_space(4.0);
                 ui.add_sized([ui.available_width(), 32.0], egui::TextEdit::singleline(&mut c.root.inspector.description).hint_text("Describe your component here...").vertical_align(egui::Align::Center));
             }
@@ -379,17 +383,17 @@ fn title_block(app: &mut FlowApp, ui: &mut Ui) {
 
 /// The head of the FAB's or a drawer's panel (66-fab/01-ajout): its glyph and name, its name field across the card (no
 /// ◇ nor layout button).
-fn element_head(app: &mut FlowApp, ui: &mut Ui, element: &str) {
+fn element_head(editor: &mut Editor, ui: &mut Ui, element: &str) {
     let glyph = crate::widget_icons::page_element(element).unwrap_or(crate::widget_icons::PAGE);
-    let id_text = app.page().map(|p| format!("{}_{}", crate::page_elements::label(element), crate::project_yaml::key(p.id)));
+    let id_text = editor.page().map(|p| format!("{}_{}", crate::page_elements::label(element), crate::project_yaml::key(p.id)));
     head_title(ui, glyph, crate::page_elements::label(element), id_text.as_deref());
     ui.add_space(7.0 - ui.spacing().item_spacing.y);
     crate::settings_ui::row(ui, 32.0, |ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
-        let mut name = app.page().map(|p| crate::page_elements::name(p, element)).unwrap_or_default();
+        let mut name = editor.page().map(|p| crate::page_elements::name(p, element)).unwrap_or_default();
         let w = ui.available_width();
         let r = name_field(ui, w, |ui, w| ui.add(egui::TextEdit::singleline(&mut name).frame(false).desired_width(w)));
-        if r.changed() { crate::page_elements::rename(app, element, &name); }
+        if r.changed() { crate::page_elements::rename(editor, element, &name); }
     });
     ui.add_space(2.0);
 }
@@ -397,11 +401,11 @@ fn element_head(app: &mut FlowApp, ui: &mut Ui, element: &str) {
 const TAB_BAR_FILL: Color32 = Color32::from_rgb(0x1B, 0x1E, 0x22);
 const TAB_BAR_EDGE: Color32 = Color32::from_rgb(0x23, 0x27, 0x2D);
 
-fn tabs(app: &mut FlowApp, ui: &mut Ui) {
-    let items = if crate::app_bar::selected(app, ui.ctx()) { crate::app_bar::tabs() }
-        else if crate::page_elements::selected(app, ui.ctx()).is_some() { crate::page_elements::tabs() } else { crate::inspector::tabs(app) };
-    if app.right != RightTab::Code && !items.iter().any(|(tab, _, _)| *tab == app.right) {
-        app.right = RightTab::Properties;
+fn tabs(editor: &mut Editor, ui: &mut Ui) {
+    let items = if crate::app_bar::selected(editor, ui.ctx()) { crate::app_bar::tabs() }
+        else if crate::page_elements::selected(editor, ui.ctx()).is_some() { crate::page_elements::tabs() } else { crate::inspector::tabs(editor) };
+    if editor.right != RightTab::Code && !items.iter().any(|(tab, _, _)| *tab == editor.right) {
+        editor.right = RightTab::Properties;
     }
     let w = ui.available_width();
     let (r, _) = ui.allocate_exact_size(vec2(w, 32.0), Sense::hover());
@@ -411,7 +415,7 @@ fn tabs(app: &mut FlowApp, ui: &mut Ui) {
     for (i, (tab, g, tip)) in items.iter().enumerate() {
         let tr = egui::Rect::from_min_size(r.min + vec2(tw * i as f32, 0.0), vec2(tw, r.height())).shrink(3.0);
         let resp = ui.interact(tr, ui.id().with(("rtab", i)), Sense::click());
-        let on = app.right == *tab;
+        let on = editor.right == *tab;
         if on {
             ui.painter().rect_filled(tr, CornerRadius::same(6), crate::left::CARD_FILL);
         }
@@ -419,7 +423,7 @@ fn tabs(app: &mut FlowApp, ui: &mut Ui) {
         ui.painter().text(tr.center(), Align2::CENTER_CENTER, *g, FontId::new(if *tab == RightTab::Animations { 16.0 } else { 18.0 }, egui::FontFamily::Name(family.into())), if on { TEXT } else { MUTED });
         resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, *tip));
         if resp.on_hover_text(*tip).clicked() {
-            app.right = *tab;
+            editor.right = *tab;
         }
     }
 }
@@ -1873,54 +1877,54 @@ pub(crate) fn optional_number(ui: &mut Ui, value: &mut Option<f32>, default: f32
     }
 }
 
-fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
-    match app.selected_node().map(|n| n.kind) {
-        Some(Kind::ChildSlot) => return crate::widgets::child_slot::panel(app, ui),
-        Some(Kind::SlidableActionWidget) => return crate::widgets::slidable_list_tile::action_panel(app, ui),
-        Some(Kind::RichTextSpan) => return crate::widgets::rich_text::span_panel(app, ui),
-        Some(Kind::Tab) => return crate::widgets::tab_bar::tab_panel(app, ui),
-        Some(Kind::DataTableHeader) => return crate::widgets::data_table::header_panel(app, ui),
-        Some(Kind::RichText) => crate::widgets::rich_text::spans_editor(app, ui),
-        Some(Kind::TabBar) => crate::widgets::tab_bar::active_tab(app, ui),
+fn widget_props(schema: &mut SchemaUi, canvas: &mut CanvasView, editor: &mut Editor, ui: &mut Ui) {
+    match editor.selected_node().map(|n| n.kind) {
+        Some(Kind::ChildSlot) => return crate::widgets::child_slot::panel(editor, ui),
+        Some(Kind::SlidableActionWidget) => return crate::widgets::slidable_list_tile::action_panel(editor, ui),
+        Some(Kind::RichTextSpan) => return crate::widgets::rich_text::span_panel(editor, ui),
+        Some(Kind::Tab) => return crate::widgets::tab_bar::tab_panel(editor, ui),
+        Some(Kind::DataTableHeader) => return crate::widgets::data_table::header_panel(editor, ui),
+        Some(Kind::RichText) => crate::widgets::rich_text::spans_editor(editor, ui),
+        Some(Kind::TabBar) => crate::widgets::tab_bar::active_tab(editor, ui),
         _ => {}
     }
-    let theme = app.project.theme.clone();
-    let mut binding_choices = crate::inspector::scoped_choices(app);
-    if app.page().is_none() {
-        crate::variable_sources::extend_widget_choices(app.root(), &mut binding_choices);
+    let theme = editor.project.theme.clone();
+    let mut binding_choices = crate::inspector::scoped_choices(editor);
+    if editor.page().is_none() {
+        crate::variable_sources::extend_widget_choices(editor.root(), &mut binding_choices);
     }
-    let vars: Vec<(String, VarType)> = app.project.app_state.iter().chain(app.project.constants.iter())
-        .chain(app.page().into_iter().flat_map(|page| page.state.iter()))
+    let vars: Vec<(String, VarType)> = editor.project.app_state.iter().chain(editor.project.constants.iter())
+        .chain(editor.page().into_iter().flat_map(|page| page.state.iter()))
         .filter(|v| !v.is_list).map(|v| (v.name.clone(), v.ty))
-        .chain(app.project.env_values.iter().filter(|v|!v.private).map(|v|(format!("env.{}",v.name),v.ty))).collect();
+        .chain(editor.project.env_values.iter().filter(|v|!v.private).map(|v|(format!("env.{}",v.name),v.ty))).collect();
     // An instance in a component can't show a component that shows that one (a cycle).
-    let editing_component = match app.editing { Editing::Component(id) => Some(id), _ => None };
-    let comps: Vec<(u64, String)> = app.project.components.iter()
-        .filter(|c| editing_component.is_none_or(|e| c.id != e && !crate::model::reaches_component(&app.project, &c.root, e)))
+    let editing_component = match editor.editing { Editing::Component(id) => Some(id), _ => None };
+    let comps: Vec<(u64, String)> = editor.project.components.iter()
+        .filter(|c| editing_component.is_none_or(|e| c.id != e && !crate::model::reaches_component(&editor.project, &c.root, e)))
         .map(|c| (c.id, c.name.clone())).collect();
-    let component_definitions = app.project.components.clone();
-    let spacing_tokens: Vec<(String, f32)> = crate::theme::token_rows(&app.project, "theme.spacing").into_iter()
+    let component_definitions = editor.project.components.clone();
+    let spacing_tokens: Vec<(String, f32)> = crate::theme::token_rows(&editor.project, "theme.spacing").into_iter()
         .filter_map(|r| Some((r.first()?.clone(), r.get(1)?.parse::<f32>().ok()?))).collect();
-    let parent_kind = app
+    let parent_kind = editor
         .selected
-        .and_then(|id| app.root().and_then(|r| r.parent_of(id)))
-        .and_then(|(p, _)| app.root().and_then(|r| r.find(p)))
+        .and_then(|id| editor.root().and_then(|r| r.parent_of(id)))
+        .and_then(|(p, _)| editor.root().and_then(|r| r.find(p)))
         .map(|n| n.kind);
-    let sources = app.project.custom_code.clone();
-    let custom_icons = crate::icon_picker::custom_icons(&app.project);
+    let sources = editor.project.custom_code.clone();
+    let custom_icons = crate::icon_picker::custom_icons(&editor.project);
     let mut open_custom = None;
     let mut open_custom_flow = None;
-    let q = app.prop_query.clone();
-    let editing_component = matches!(app.editing, Editing::Component(_));
-    let assets = app.project.assets.clone();
-    let breakpoints = app.project.theme.breakpoints;
-    let viewport_width = crate::screen::device_size(&app.current_device(), app.landscape).x;
-    let media_directory = crate::media::storage_dir(app.path.as_deref());
+    let q = editor.prop_query.clone();
+    let editing_component = matches!(editor.editing, Editing::Component(_));
+    let assets = editor.project.assets.clone();
+    let breakpoints = editor.project.theme.breakpoints;
+    let viewport_width = crate::screen::device_size(&canvas.current_device(), canvas.landscape).x;
+    let media_directory = crate::media::storage_dir(editor.path.as_deref());
     let mut imported_image = None;
     let mut image_error = None;
-    let index_host = app.selected.and_then(|list| crate::actions::index_scroll_host(&app.project, list));
-    let list_name = app.selected_node().map(|n| n.display_name()).unwrap_or_default();
-    let Some(mut n_part) = app.selected_node_mut() else { return };
+    let index_host = editor.selected.and_then(|list| crate::actions::index_scroll_host(&editor.project, list));
+    let list_name = editor.selected_node().map(|n| n.display_name()).unwrap_or_default();
+    let Some(mut n_part) = editor.selected_node_mut() else { return };
     let n = &mut *n_part;
     // Sections read the kind for their ⓘ descriptions (section_info).
     ui.data_mut(|d| d.insert_temp(egui::Id::new("right_panel_kind"), n.kind.label().to_string()));
@@ -2184,23 +2188,23 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     // The Button's panel ends 12 lower (28-button/06-panneau-bas: scrolled to its end, Icon Padding ends at 664).
     if n.kind == Kind::Button && q.is_empty() { ui.add_space(12.0); }
     drop(n_part);
-    if let Some(source) = imported_image { if !app.project.assets.contains(&source) { app.project.scope().assets.push(source); } }
-    if let Some(error) = image_error { app.toast(error); }
+    if let Some(source) = imported_image { if !editor.project.assets.contains(&source) { editor.project.scope().assets.push(source); } }
+    if let Some(error) = image_error { editor.toast(error); }
     // The change undone: the warning with the widget that couldn't be rendered and « Layout docs », the page selected
     // (widgets/flutterflow/07-listview/05, 14).
     if layout_undone {
-        app.toast(format!("{}\n{}\n\n{} could not be rendered.", crate::app::UNDONE_TITLE, crate::app::UNDONE_BODY, k.label()));
-        app.selected = None;
+        editor.toast(format!("{}\n{}\n\n{} could not be rendered.", crate::app::UNDONE_TITLE, crate::app::UNDONE_BODY, k.label()));
+        editor.selected = None;
     }
     if let Some((id, trigger)) = open_custom_flow {
-        app.flow_editor = Some(crate::actions::FlowEditor::new(crate::actions::FlowTarget::Widget(id), trigger));
-        app.right = RightTab::Actions;
+        editor.flow_editor = Some(crate::actions::FlowEditor::new(crate::actions::FlowTarget::Widget(id), trigger));
+        editor.right = RightTab::Actions;
     }
     if let Some(idx) = open_custom {
-        app.schema.code_return = None;
-        app.schema.code_sel = idx;
-        app.schema.code_tab = 0;
-        app.left = LeftTab::CustomCode;
+        schema.code_return = None;
+        schema.code_sel = idx;
+        schema.code_tab = 0;
+        editor.left = LeftTab::CustomCode;
     }
 
 }
@@ -2245,8 +2249,8 @@ pub(crate) fn lucide_text(glyph: char, size: f32) -> RichText {
 /// Properties of a Scaffold page element selected in the widget tree. Labels are
 /// App strings: Background Color, Text Color, Center Title, Back Button,
 /// Elevation, Title, Icon.
-pub fn page_element_props(app: &mut FlowApp, ui: &mut Ui, element: &str) {
-    let Some(pg) = app.page_mut() else { return };
+pub fn page_element_props(editor: &mut Editor, ui: &mut Ui, element: &str) {
+    let Some(pg) = editor.page_mut() else { return };
     match element {
         // The AppBar has the panel of a widget (crate::app_bar).
         "FloatingActionButton" => if let Some(icon) = pg.fab.as_mut() {
@@ -2390,8 +2394,7 @@ mod scaffold_tests {
     fn page_scaffold_controls_edit_persisted_options_at_both_editor_sizes() {
         for size in [[1100.0, 700.0], [1600.0, 1000.0]] {
             let ctx = egui::Context::default();
-            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-            app.screenshot = None;
+            let mut app = FlowApp::for_test_sample(&ctx);
             app.selected = None;
             app.prop_query = "Scaffold".into();
             click(&ctx, &mut app, size, "Exclude Background Dismiss from Accessibility");
@@ -2419,8 +2422,7 @@ mod scaffold_tests {
     fn independent_safe_area_controls_apply_original_mode_and_edge_rules() {
         for size in [[1100.0, 700.0], [1600.0, 1000.0]] {
             let ctx = egui::Context::default();
-            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-            app.screenshot = None;
+            let mut app = FlowApp::for_test_sample(&ctx);
             app.selected = None;
             app.prop_query = "Scaffold".into();
             // The mode icons carry the tooltips; e257 = independent edges, e167 = all edges.
@@ -2464,22 +2466,22 @@ mod scaffold_tests {
     }
 }
 
-fn component_props(app: &mut FlowApp, ui: &mut Ui) {
-    let types = crate::values::type_names(&app.project);
+fn component_props(editor: &mut Editor, ui: &mut Ui) {
+    let types = crate::values::type_names(&editor.project);
     crate::inspector::heading(ui, "Component Parameters", "Inputs supplied by each component instance.");
-    let classes: Vec<(String, String)> = crate::custom_classes::classes(&app.project).into_iter().filter(|c| !c.is_enum).map(|c| (c.import, c.name)).collect();
-    if let Some(root) = app.root_mut() {
+    let classes: Vec<(String, String)> = crate::custom_classes::classes(&editor.project).into_iter().filter(|c| !c.is_enum).map(|c| (c.import, c.name)).collect();
+    if let Some(root) = editor.root_mut() {
         component_parameters_editor(ui, root.id, &mut root.inspector.component_parameters, &types, &classes);
     }
-    if crate::widgets::child_slot::child_slots_missing(&app.project) {
-        crate::widgets::child_slot::sync_child_slots(app.project.scope());
+    if crate::widgets::child_slot::child_slots_missing(&editor.project) {
+        crate::widgets::child_slot::sync_child_slots(editor.project.scope());
     }
     ui.add_space(8.0);
-    if ui.button("Edit Component State").clicked() { app.right = RightTab::LocalState; }
+    if ui.button("Edit Component State").clicked() { editor.right = RightTab::LocalState; }
     ui.add_space(6.0);
     if ui.button("← Back to pages").clicked() {
-        app.editing = Editing::Page(app.project.initial_page);
-        app.selected = None;
+        editor.editing = Editing::Page(editor.project.initial_page);
+        editor.selected = None;
     }
 }
 
@@ -2749,7 +2751,7 @@ fn flow_card(ui: &mut Ui, title: &str, list: &[Action], project: &Project) -> bo
 }
 
 /// round19/action-blocks-tab.png: "Scope" (App Level), the blocks, or the empty state.
-pub(crate) fn action_blocks_view(app: &mut FlowApp, ui: &mut Ui) {
+pub(crate) fn action_blocks_view(editor: &mut Editor, ui: &mut Ui) {
     use crate::actions::{FlowEditor, FlowTarget};
     let dialog_id = egui::Id::new("new_action_block_dialog");
     // Scope: App Level ✓ / Page Level (orig/04-actions/09-scope-menu).
@@ -2764,12 +2766,12 @@ pub(crate) fn action_blocks_view(app: &mut FlowApp, ui: &mut Ui) {
     if let Some(i) = crate::text_panel::list(ui, list_id, scope_box, scope_box.width(), &["App Level".to_string(), "Page Level".to_string()], Some(usize::from(page_level)), 2) { page_level = i == 1; }
     ui.data_mut(|d| d.insert_temp(scope_id, page_level));
     // Page Level: the blocks of the page or component being edited (an imported component keeps its own).
-    let page = if page_level { Some(match app.editing { Editing::Page(id) | Editing::Component(id) => id }) } else { None };
+    let page = if page_level { Some(match editor.editing { Editing::Page(id) | Editing::Component(id) => id }) } else { None };
     ui.add_space(11.0);
     ui.label(RichText::new("Action Blocks").color(MUTED).size(13.0));
     ui.add_space(6.0);
     let mut open = None;
-    let blocks: Vec<&crate::model::ActionBlock> = app.project.action_blocks.iter().filter(|b| b.page == page).collect();
+    let blocks: Vec<&crate::model::ActionBlock> = editor.project.action_blocks.iter().filter(|b| b.page == page).collect();
     if blocks.is_empty() {
         // The original's picture: a block with a cart, joined to a list of steps.
         let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 166.0), Sense::hover());
@@ -2829,9 +2831,9 @@ pub(crate) fn action_blocks_view(app: &mut FlowApp, ui: &mut Ui) {
                     let base = crate::actions::ident(name.trim());
                     let mut unique = base.clone();
                     let mut n = 1;
-                    while app.project.action_blocks.iter().any(|b| b.name == unique) { n += 1; unique = format!("{base}{n}"); }
+                    while editor.project.action_blocks.iter().any(|b| b.name == unique) { n += 1; unique = format!("{base}{n}"); }
                     let id = crate::model::new_id();
-                    app.project.scope().action_blocks.push(crate::model::ActionBlock { id, name: unique, description: description.trim().to_string(), page, ..Default::default() });
+                    editor.project.scope().action_blocks.push(crate::model::ActionBlock { id, name: unique, description: description.trim().to_string(), page, ..Default::default() });
                     open = Some(id);
                     keep = false;
                 }
@@ -2842,7 +2844,7 @@ pub(crate) fn action_blocks_view(app: &mut FlowApp, ui: &mut Ui) {
         ui.data_mut(|d| if keep { d.insert_temp(dialog_id, (true, name, description)); } else { d.remove::<(bool, String, String)>(dialog_id); d.remove::<bool>(egui::Id::new("new_action_block_focused")); });
     }
     if let Some(id) = open {
-        app.flow_editor = Some(FlowEditor::new(FlowTarget::Block(id), Trigger::OnTap));
+        editor.flow_editor = Some(FlowEditor::new(FlowTarget::Block(id), Trigger::OnTap));
     }
 }
 
@@ -2858,7 +2860,7 @@ pub(crate) fn accent_wide(ui: &mut Ui, glyph: Option<(char, &str)>, label: &str)
     fullapp_kit::ui::accent_button(ui, glyph.map(|(g, family)| (g, egui::FontFamily::Name(family.into()))), label)
 }
 
-fn actions(app: &mut FlowApp, ui: &mut Ui) {
+fn actions(editor: &mut Editor, ui: &mut Ui) {
     use crate::actions::{FlowEditor, FlowTarget};
     // round19/action-blocks-tab.png: "Actions | Action Blocks" at the top of the tab.
     let switch_id = egui::Id::new("actions_tab_blocks");
@@ -2866,12 +2868,12 @@ fn actions(app: &mut FlowApp, ui: &mut Ui) {
     // FlutterFlow 7.2.44's spacing (02-onglets-page/01): the bar 31 high, the card 18 under it, the button 13 under it.
     ui.spacing_mut().item_spacing.y = 0.0;
     // A widget's tab starts 4 lower than the page's (05-text/41: the bar at 169, 13 under the tabs).
-    if app.selected.is_some() { ui.add_space(4.0); }
+    if editor.selected.is_some() { ui.add_space(4.0); }
     let blocks = crate::page_tabs::seg(ui, "actions-blocks", [(Some(('\u{e906}', "flutterflow-icons")), "Actions"), (Some(('\u{e914}', "flutterflow-icons")), "Action Blocks")], usize::from(blocks)) == 1;
     ui.data_mut(|d| d.insert_temp(switch_id, blocks));
     ui.add_space(18.0);
     if blocks {
-        action_blocks_view(app, ui);
+        action_blocks_view(editor, ui);
         return;
     }
     // "Open Action Flow Editor / Multiple actions, conditions, and loops ↗", then "+ Add Action".
@@ -2884,9 +2886,9 @@ fn actions(app: &mut FlowApp, ui: &mut Ui) {
         ui.painter().text(r.rect.right_top() + vec2(-14.0, 16.0), Align2::CENTER_CENTER, '\u{e0e7}'.to_string(), FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
         ui.interact(r.rect, ui.id().with("open-action-flow"), Sense::click()).on_hover_text("Open Action Flow Editor").clicked()
     };
-    let project = app.project.clone();
-    if app.selected.is_none() {
-        let Some(pg) = app.page() else {
+    let project = editor.project.clone();
+    if editor.selected.is_none() {
+        let Some(pg) = editor.page() else {
             ui.label(RichText::new("Select a widget to give it actions.").color(MUTED));
             return;
         };
@@ -2898,28 +2900,28 @@ fn actions(app: &mut FlowApp, ui: &mut Ui) {
         for f in &root.flows { if let Trigger::OnShortcut(_) = f.trigger { triggers.push((f.trigger, f.trigger.label(), true)); } }
         let more = Trigger::OnShortcut(crate::shortcuts::next(root));
         triggers.push((more, more.label(), true));
-        if let Some(t) = crate::actions::define_action_panel(app, ui, FlowTarget::PageLoad(pid), &triggers) { app.flow_editor = Some(FlowEditor::new(FlowTarget::PageLoad(pid), t)); }
-        if let Some(page) = app.project.scope().pages.iter_mut().find(|p| p.id == pid) { crate::shortcuts::editor(ui, &mut page.root); }
+        if let Some(t) = crate::actions::define_action_panel(editor, ui, FlowTarget::PageLoad(pid), &triggers) { editor.flow_editor = Some(FlowEditor::new(FlowTarget::PageLoad(pid), t)); }
+        if let Some(page) = editor.project.scope().pages.iter_mut().find(|p| p.id == pid) { crate::shortcuts::editor(ui, &mut page.root); }
         let _ = (&open_card, &project);
     } else {
-        let Some(n) = app.selected_node().cloned() else { return };
+        let Some(n) = editor.selected_node().cloned() else { return };
         let triggers = crate::inspector::triggers(&n);
         if triggers.is_empty(){ui.label(RichText::new("This widget has no action triggers.").color(MUTED));return;}
         let triggers: Vec<(Trigger, &'static str, bool)> = triggers.into_iter().map(|t| (t, t.label(), true)).collect();
-        if let Some(trigger) = crate::actions::define_action_panel(app, ui, FlowTarget::Widget(n.id), &triggers) { app.flow_editor = Some(FlowEditor::new(FlowTarget::Widget(n.id), trigger)); }
-        if let Some(node) = app.find_widget_mut(n.id).as_deref_mut() { crate::shortcuts::editor(ui, node); }
+        if let Some(trigger) = crate::actions::define_action_panel(editor, ui, FlowTarget::Widget(n.id), &triggers) { editor.flow_editor = Some(FlowEditor::new(FlowTarget::Widget(n.id), trigger)); }
+        if let Some(node) = editor.find_widget_mut(n.id).as_deref_mut() { crate::shortcuts::editor(ui, node); }
     }
 }
 
-fn code_snippet(app: &mut FlowApp, ui: &mut Ui) {
-    let text = app.generated_screen();
+fn code_snippet(dialogs: &mut Dialogs, editor: &mut Editor, ui: &mut Ui) {
+    let text = editor.generated_screen();
     ui.horizontal(|ui| {
         ui.label(RichText::new("Generated code for this screen").color(MUTED).size(12.0));
         if ui.small_button("Copy").clicked() {
             ui.ctx().copy_text(text.to_string());
         }
         if ui.small_button("Open").clicked() {
-            app.show_code = true;
+            dialogs.code_open = true;
         }
     });
     egui::ScrollArea::both().max_height(520.0).show(ui, |ui| {
@@ -2944,9 +2946,7 @@ mod action_blocks_tab {
     fn action_blocks_tab_creates_and_opens_a_block() {
         let ctx = egui::Context::default();
         let size = [1500.0, 1000.0];
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
-        app.open_project(Project::blank("Blocks"), None);
+        let mut app = FlowApp::for_test(&ctx, Project::blank("Blocks"));
         app.right = RightTab::Actions;
         click(&ctx, &mut app, size, "Action Blocks");
         let shown = labels(&frame(&ctx, &mut app, size, vec![]));

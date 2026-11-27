@@ -10,9 +10,11 @@
 //!   tabs Warnings / Errors, each problem its source in bold and its message (crate::diagnostics::entry), the empty
 //!   states of each tab. A click on a problem opens its place (the settings page of a settings problem, the widget,
 //!   the custom code's line) and closes the panel.
-use crate::app::{Editing, FlowApp, LeftTab};
+use crate::app::{Editing, LeftTab};
 use crate::diagnostics::{Diagnostic, Place, Severity};
 use egui::{pos2, vec2, Align2, Color32, FontFamily, FontId, Id, Rect, Response, Sense, Stroke, StrokeKind, Ui};
+use crate::editor::Editor;
+use crate::schema::SchemaUi;
 
 pub const TEXT: Color32 = crate::app_details::TEXT;
 pub const MUTED: Color32 = crate::app_details::MUTED;
@@ -77,9 +79,9 @@ pub fn chip(ui: &mut Ui, id: Id, glyph: char, glyph_color: Color32, label: &str,
 }
 
 /// The environment button and its menu.
-pub fn environment(app: &mut FlowApp, ui: &mut Ui) {
+pub fn environment(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
-    let active = crate::environments_page::active(&app.project);
+    let active = crate::environments_page::active(&editor.project);
     let showing = ctx.data(|d| d.get_temp::<bool>(menu_id()).unwrap_or(false));
     let button = chip(ui, Id::new("bottom-bar-environment"), WRENCH, if showing { TEXT } else { MUTED }, &active, if showing { TEXT } else { MUTED }, showing);
     let button = if showing { button } else { button.on_hover_text("Switch environment") };
@@ -87,7 +89,7 @@ pub fn environment(app: &mut FlowApp, ui: &mut Ui) {
     if button.clicked() { showing = !showing; }
     if showing {
         let bar_top = ui.max_rect().top();
-        let names = crate::environments_page::environments(&app.project);
+        let names = crate::environments_page::environments(&editor.project);
         let height = 32.0 + 31.0 * names.len() as f32 + 7.0 + 39.0;
         let rect = Rect::from_min_size(pos2(button.rect.left() - 1.0, bar_top - height), vec2(240.0, height));
         let mut choose = None;
@@ -119,11 +121,11 @@ pub fn environment(app: &mut FlowApp, ui: &mut Ui) {
             if ui.interact(manage_row, menu_id().with(names.len()), Sense::click()).clicked() { manage = true; }
         });
         if let Some(name) = choose {
-            app.project.scope().current_env = name;
+            editor.project.scope().current_env = name;
             showing = false;
         }
         if manage {
-            open_settings(app, "Dev Environments");
+            open_settings(schema, editor, "Dev Environments");
             showing = false;
         }
         // A click elsewhere or Escape closes it, as a menu.
@@ -134,10 +136,10 @@ pub fn environment(app: &mut FlowApp, ui: &mut Ui) {
 }
 
 /// Opens a settings page (its name as `settings_parity::section_index` reads it).
-pub fn open_settings(app: &mut FlowApp, name: &str) {
+pub fn open_settings(schema: &mut SchemaUi, editor: &mut Editor, name: &str) {
     if let Some(index) = crate::settings_parity::section_index(name) {
-        app.left = LeftTab::Settings;
-        app.schema.settings_sel = index;
+        editor.left = LeftTab::Settings;
+        schema.settings_sel = index;
     }
 }
 
@@ -148,7 +150,7 @@ pub fn count(n: usize, singular: &str, plural: &str) -> String {
 }
 
 /// The issues indicator, the suggestions button and their panels; right to left as the bar lays them out.
-pub fn issues(app: &mut FlowApp, ui: &mut Ui, diagnostics: &[Diagnostic]) {
+pub fn issues(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, diagnostics: &[Diagnostic]) {
     let ctx = ui.ctx().clone();
     let errors = diagnostics.iter().filter(|d| d.severity == Severity::Error).count();
     let warnings = diagnostics.iter().filter(|d| d.severity == Severity::Warning).count();
@@ -188,12 +190,12 @@ pub fn issues(app: &mut FlowApp, ui: &mut Ui, diagnostics: &[Diagnostic]) {
         Open::Issues { errors: tab } => {
             let rect = Rect::from_min_max(pos2(anchor.right() - 400.0, bar_top - 401.0), pos2(anchor.right(), bar_top));
             let list: Vec<&Diagnostic> = diagnostics.iter().filter(|d| d.severity == if tab { Severity::Error } else { Severity::Warning }).collect();
-            panel(app, &ctx, rect, &mut state, "Issues", Some(errors + warnings), Some((warnings, errors, tab)), &list);
+            panel(schema, editor, &ctx, rect, &mut state, "Issues", Some(errors + warnings), Some((warnings, errors, tab)), &list);
         }
         Open::Suggestions => {
             let rect = Rect::from_min_max(pos2(s.rect.right() - 400.0, bar_top - 421.0), pos2(s.rect.right(), bar_top));
             let list: Vec<&Diagnostic> = diagnostics.iter().filter(|d| d.severity == Severity::Suggestion).collect();
-            panel(app, &ctx, rect, &mut state, "Suggestions", Some(suggestions), None, &list);
+            panel(schema, editor, &ctx, rect, &mut state, "Suggestions", Some(suggestions), None, &list);
         }
         Open::None => {}
     }
@@ -202,7 +204,7 @@ pub fn issues(app: &mut FlowApp, ui: &mut Ui, diagnostics: &[Diagnostic]) {
 }
 
 /// The panel: its title and count, the close button, the tabs (Issues), the problems or the empty state.
-fn panel(app: &mut FlowApp, ctx: &egui::Context, rect: Rect, state: &mut Open, title: &str, count: Option<usize>, tabs: Option<(usize, usize, bool)>, list: &[&Diagnostic]) {
+fn panel(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context, rect: Rect, state: &mut Open, title: &str, count: Option<usize>, tabs: Option<(usize, usize, bool)>, list: &[&Diagnostic]) {
     let mut go = None;
     egui::Area::new(Id::new("bottom-bar-panel")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ctx, |ui| {
         ui.allocate_rect(rect, Sense::click());
@@ -255,7 +257,7 @@ fn panel(app: &mut FlowApp, ctx: &egui::Context, rect: Rect, state: &mut Open, t
             return;
         }
         // The problems, scrolled by the wheel over them.
-        let entries: Vec<_> = list.iter().map(|d| (crate::diagnostics::entry(&app.project, d), d.severity)).collect();
+        let entries: Vec<_> = list.iter().map(|d| (crate::diagnostics::entry(&editor.project, d), d.severity)).collect();
         let wrap = rect.width() - 88.0;
         let galleys: Vec<_> = entries.iter().map(|(e, _)| {
             let mut job = egui::text::LayoutJob::single_section(e.message.clone(), egui::TextFormat { font_id: regular(12.0), color: MUTED, line_height: Some(17.0), ..Default::default() });
@@ -290,12 +292,12 @@ fn panel(app: &mut FlowApp, ctx: &egui::Context, rect: Rect, state: &mut Open, t
     });
     if let Some(place) = go {
         match place {
-            Place::Settings(name) => open_settings(app, name),
+            Place::Settings(name) => open_settings(schema, editor, name),
             Place::Widget(owner, node) => {
-                app.editing = Editing::Page(owner);
-                app.selected = if node == 0 { None } else { Some(node) };
+                editor.editing = Editing::Page(owner);
+                editor.selected = if node == 0 { None } else { Some(node) };
             }
-            Place::File(path, line) => { crate::file_editor::open_at(app, &path, line); }
+            Place::File(path, line) => { crate::file_editor::open_at(schema, editor, &path, line); }
             Place::Nowhere => {}
         }
         *state = Open::None;
@@ -305,15 +307,14 @@ fn panel(app: &mut FlowApp, ctx: &egui::Context, rect: Rect, state: &mut Open, t
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::FlowApp;
     use crate::audit::ui_test::{click, frame};
 
     const SIZE: [f32; 2] = [1600.0, 1000.0];
 
     fn editor(p: crate::model::Project, section: &str) -> (egui::Context, FlowApp) {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, None, false);
-        app.screenshot = None;
-        app.open_project(p, None);
+        let mut app = FlowApp::for_test(&ctx, p);
         app.no_save = true;
         app.view = crate::app::View::Editor;
         app.left = LeftTab::Settings;

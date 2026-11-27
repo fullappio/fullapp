@@ -364,8 +364,7 @@ mod tests {
     fn selecting_a_builder_keeps_its_extra_children() {
         use crate::app::{FlowApp, LeftTab, RightTab};
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         let mut p = Project::blank("Builder");
         let mut builder = Node::new(Kind::ConditionalBuilder);
         *builder.props.label_mut() = "flag".into();

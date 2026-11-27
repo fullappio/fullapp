@@ -396,9 +396,7 @@ fn drawn(p: &Project, owner: Owner, id: Option<u64>, tab: crate::app::RightTab, 
     use std::hash::{Hash, Hasher};
     let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
-        app.open_project(p.clone(), None);
+        let mut app = crate::app::FlowApp::for_test(&ctx, p.clone());
         app.left = crate::app::LeftTab::Pages;
         app.editing = match owner { Owner::Page(x) => crate::app::Editing::Page(x), Owner::Component(x) => crate::app::Editing::Component(x) };
         app.selected = id;

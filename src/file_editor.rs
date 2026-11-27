@@ -6,6 +6,11 @@ use crate::{app::*, codegen::CodeFile, model::Project};
 use egui::{RichText, Ui};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
+use crate::code_check::Checker;
+use crate::dart_preview::DartPreview;
+use crate::editor::Editor;
+use crate::localrun::LocalRun;
+use crate::schema::SchemaUi;
 
 // Sampled from the supplied File Explorer capture (picture-4.png).
 pub(crate) const FILE_SURFACE: egui::Color32 = egui::Color32::from_rgb(22, 24, 27);
@@ -333,32 +338,32 @@ pub fn configuration(project: &Project) -> Configuration {
 pub fn store(project: &mut Project, configuration: &Configuration) {
     project.settings.insert(SETTINGS.into(), serde_json::to_string(configuration).unwrap());
 }
-pub fn active(app: &FlowApp) -> bool { app.left == LeftTab::Pages && app.file_editor.path.is_some() }
-pub fn open(app: &mut FlowApp, path: &str) {
-    if let Some(index) = app.project.custom_code.iter().position(|f| crate::sources::source_path(f) == path) {
-        app.schema.code_sel = index;
-        app.schema.code_tab = 0;
-        app.schema.code_return = None;
+pub fn active(editor: &Editor) -> bool { editor.left == LeftTab::Pages && editor.file_editor.path.is_some() }
+pub fn open(schema: &mut SchemaUi, editor: &mut Editor, path: &str) {
+    if let Some(index) = editor.project.custom_code.iter().position(|f| crate::sources::source_path(f) == path) {
+        schema.code_sel = index;
+        schema.code_tab = 0;
+        schema.code_return = None;
     } else if FILES.iter().any(|f| f.2 == path) {
-        let settings = configuration(&app.project).files.get(path).cloned().unwrap_or_default();
-        let draft=app.file_editor.drafts.entry(path.into()).or_insert(Draft { baseline:settings.clone(), settings:settings.clone() });
+        let settings = configuration(&editor.project).files.get(path).cloned().unwrap_or_default();
+        let draft=editor.file_editor.drafts.entry(path.into()).or_insert(Draft { baseline:settings.clone(), settings:settings.clone() });
         if draft.settings==draft.baseline {draft.settings=settings.clone();draft.baseline=settings;}
     } else { return; }
-    app.file_editor.path = Some(path.into());
-    app.left = LeftTab::Pages;
+    editor.file_editor.path = Some(path.into());
+    editor.left = LeftTab::Pages;
 }
 /// Open the custom code file at `path` (lib/custom_code/…, as `sources::source_path` names it) at `line` of its
 /// source, as its editor numbers it: where a diagnostic of Dart's analyzer (`code_check`) is clicked. False when no
 /// custom code has that path (an error the custom code makes in another file).
-pub fn open_at(app: &mut FlowApp, path: &str, line: usize) -> bool {
-    if !app.project.custom_code.iter().any(|f| crate::sources::source_path(f) == path) {
+pub fn open_at(schema: &mut SchemaUi, editor: &mut Editor, path: &str, line: usize) -> bool {
+    if !editor.project.custom_code.iter().any(|f| crate::sources::source_path(f) == path) {
         return false;
     }
-    open(app, path);
-    app.file_editor.goto_line = Some((path.to_string(), line.max(1)));
+    open(schema, editor, path);
+    editor.file_editor.goto_line = Some((path.to_string(), line.max(1)));
     true
 }
-pub fn close(app: &mut FlowApp) { app.file_editor.path = None; app.file_editor.lock_confirmation = None; }
+pub fn close(editor: &mut Editor) { editor.file_editor.path = None; editor.file_editor.lock_confirmation = None; }
 
 /// Audit states (panel_parity::FILE_STATES): what the original's capture showed open.
 pub fn audit_state(app: &mut FlowApp, name: &str) {
@@ -397,8 +402,8 @@ pub fn uses_action(project: &Project, name: &str) -> bool {
 
 /// Saved references remain live until Save; a draft can also add a reference
 /// that must not be broken while the person edits the action in another file.
-pub fn uses_action_in_editor(app: &FlowApp, name: &str) -> bool {
-    uses_action(&app.project, name) || app.file_editor.drafts.get(MAIN).is_some_and(|draft|
+pub fn uses_action_in_editor(editor: &Editor, name: &str) -> bool {
+    uses_action(&editor.project, name) || editor.file_editor.drafts.get(MAIN).is_some_and(|draft|
         draft.settings.initial_actions.iter().chain(&draft.settings.final_actions).any(|n| n == name))
 }
 
@@ -1247,52 +1252,52 @@ pub(crate) fn source_highlight(source: &str) -> egui::text::LayoutJob {
 
 /// Apply a file draft only after the project has actually been saved. A failed
 /// write must keep both the previous project configuration and the edit buffer.
-fn save_draft(app: &mut FlowApp, path: &str, draft: &mut Draft) -> bool {
-    let previous = app.project.settings.get(SETTINGS).cloned();
-    let previous_updated = app.project.updated;
-    let mut configuration = configuration(&app.project);
+fn save_draft(editor: &mut Editor, path: &str, draft: &mut Draft) -> bool {
+    let previous = editor.project.settings.get(SETTINGS).cloned();
+    let previous_updated = editor.project.updated;
+    let mut configuration = configuration(&editor.project);
     configuration.files.insert(path.into(), draft.settings.clone());
-    store(app.project.scope(), &configuration);
-    if app.save() {
+    store(editor.project.scope(), &configuration);
+    if editor.save() {
         draft.baseline = draft.settings.clone();
-        app.toast("File settings updated");
+        editor.toast("File settings updated");
         true
     } else {
         if let Some(previous) = previous {
-            app.project.scope().settings.insert(SETTINGS.into(), previous);
+            editor.project.scope().settings.insert(SETTINGS.into(), previous);
         } else {
-            app.project.scope().settings.remove(SETTINGS);
+            editor.project.scope().settings.remove(SETTINGS);
         }
-        app.project.scope().updated = previous_updated;
+        editor.project.scope().updated = previous_updated;
         false
     }
 }
 
-pub fn workspace(app: &mut FlowApp, ui: &mut Ui) {
-    let Some(path)=app.file_editor.path.clone() else{return};
-    if let Some(index)=app.project.custom_code.iter().position(|f|crate::sources::source_path(f)==path){
-        app.schema.code_sel=index;
+pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, dart_preview: &mut DartPreview, code_check: &mut Checker, editor: &mut Editor, ui: &mut Ui) {
+    let Some(path)=editor.file_editor.path.clone() else{return};
+    if let Some(index)=editor.project.custom_code.iter().position(|f|crate::sources::source_path(f)==path){
+        schema.code_sel=index;
         // Cloud functions keep the source editor; functions, actions and widgets the original's
         // workspace (orig/08-custom-items).
         // A code file (classes, helpers) has no definition: the source editor.
-        let plain=crate::sources::is_server(&app.project.custom_code[index]) || app.project.custom_code[index].category==crate::sources::CODE_FILES;
-        if plain {crate::sources::editor(app,ui);} else {crate::custom_editor::workspace(app,ui,index);}
+        let plain=crate::sources::is_server(&editor.project.custom_code[index]) || editor.project.custom_code[index].category==crate::sources::CODE_FILES;
+        if plain {crate::sources::editor(local, schema, dart_preview, editor,ui);} else {crate::custom_editor::workspace(local, schema, code_check, editor,ui,index);}
         return;
     }
-    let Some(mut draft)=app.file_editor.drafts.remove(&path) else {close(app);return};
-    let saved=configuration(&app.project).files.get(&path).cloned().unwrap_or_default();
+    let Some(mut draft)=editor.file_editor.drafts.remove(&path) else {close(editor);return};
+    let saved=configuration(&editor.project).files.get(&path).cloned().unwrap_or_default();
     if draft.settings==draft.baseline && saved!=draft.baseline {draft.settings=saved.clone();draft.baseline=saved.clone();}
     let bounds=ui.available_rect_before_wrap();
     let right_width=340.0_f32.min(bounds.width()*0.42).max(240.0);
     let right=egui::Rect::from_min_max(egui::pos2(bounds.right()-right_width,bounds.top()),bounds.max);
-    let left=if app.file_editor.settings_hidden {bounds} else {
+    let left=if editor.file_editor.settings_hidden {bounds} else {
         egui::Rect::from_min_max(bounds.min,egui::pos2(right.left()-6.0,bounds.bottom()))
     };
     ui.ctx().data_mut(|data|data.insert_temp(egui::Id::new("file_source_rect"),left));
-    let errors=errors_for(&app.project,&path,&draft.settings);
+    let errors=errors_for(&editor.project,&path,&draft.settings);
     let mut save=false;let mut discard=false;let mut closing=false;
     let mut reset=false;let mut open_dependencies=false;let mut vs_code=false;
-    if !app.file_editor.settings_hidden {ui.scope_builder(egui::UiBuilder::new().id_salt(("file_settings",&path)).max_rect(right),|ui|{
+    if !editor.file_editor.settings_hidden {ui.scope_builder(egui::UiBuilder::new().id_salt(("file_settings",&path)).max_rect(right),|ui|{
         ui.set_clip_rect(right);
         egui::Frame::new().fill(FILE_SURFACE).stroke(egui::Stroke::new(1.0,FILE_BORDER)).corner_radius(12).show(ui,|ui|{
             ui.spacing_mut().item_spacing.y=0.0;
@@ -1301,7 +1306,7 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui) {
                 ui.horizontal(|ui|{
                 // orig/03-custom-code/13..15: references, Manage Project Dependencies, Open in VS Code.
                 let icon=|ui:&mut Ui,glyph:&str,on:bool,tip:&str|ui.add_sized([26.0,32.0],egui::Button::new(RichText::new(glyph).family(egui::FontFamily::Name("lucide-light".into())).size(15.0).color(if on {FILE_TEXT} else {FILE_MUTED})).frame(on).fill(egui::Color32::from_rgb(40,44,50))).on_hover_text(tip);
-                if icon(ui,"\u{e0cb}",app.file_editor.references,"Turn on references to custom code in your project.\n\nThis will highlight any functions, widgets or actions that are not used in your project, and show you where they are used if they are.\n\nTurning this on may increase loading time of the custom code editor.").clicked(){app.file_editor.references=!app.file_editor.references;}
+                if icon(ui,"\u{e0cb}",editor.file_editor.references,"Turn on references to custom code in your project.\n\nThis will highlight any functions, widgets or actions that are not used in your project, and show you where they are used if they are.\n\nTurning this on may increase loading time of the custom code editor.").clicked(){editor.file_editor.references=!editor.file_editor.references;}
                 if icon(ui,"\u{e129}",false,"Manage Project Dependencies").clicked(){open_dependencies=true;}
                 // The VS Code mark (not in Lucide), drawn as the capture shows it.
                 let (rect,vs)=ui.allocate_exact_size(egui::vec2(26.0,32.0),egui::Sense::click());
@@ -1318,10 +1323,10 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui) {
                     let enabled=saved!=draft.settings;
                     let button=ui.add_enabled(enabled,egui::Button::new("Save").fill(ACCENT).min_size(egui::vec2(62.0,32.0)));
                     ui.ctx().data_mut(|d|d.insert_temp(egui::Id::new("file_save_enabled"),enabled));
-                    if button.clicked(){save=true;if !errors.is_empty(){app.file_editor.save_attempted=Some(path.clone());}}
+                    if button.clicked(){save=true;if !errors.is_empty(){editor.file_editor.save_attempted=Some(path.clone());}}
                     button.on_hover_text(if saved==draft.settings {"Saved"}else{"Unsaved changes"});
                     // Cancel while there are changes: asks to discard them (orig/03-custom-code/28).
-                    if saved!=draft.settings && ui.add(egui::Button::new("Cancel").min_size(egui::vec2(62.0,32.0)).stroke(egui::Stroke::new(1.0,FILE_BORDER))).clicked(){app.file_editor.discard_prompt=true;}
+                    if saved!=draft.settings && ui.add(egui::Button::new("Cancel").min_size(egui::vec2(62.0,32.0)).stroke(egui::Stroke::new(1.0,FILE_BORDER))).clicked(){editor.file_editor.discard_prompt=true;}
                 });
                 });
             });
@@ -1331,8 +1336,8 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui) {
                 ui.set_width((right.width()-26.0).max(0.0));
                 ui.style_mut().wrap_mode=Some(egui::TextWrapMode::Wrap);
                 egui::ScrollArea::vertical().id_salt("settings_scroll").auto_shrink([false,false]).max_height(ui.available_height().max(100.0)).show(ui,|ui|{
-                    settings_ui(ui,&app.project,&path,&mut draft.settings,&mut app.file_editor);
-                    if app.file_editor.save_attempted.as_deref()==Some(path.as_str()) {for error in &errors {ui.colored_label(RED,RichText::new(error).size(12.0));}}
+                    settings_ui(ui,&editor.project,&path,&mut draft.settings,&mut editor.file_editor);
+                    if editor.file_editor.save_attempted.as_deref()==Some(path.as_str()) {for error in &errors {ui.colored_label(RED,RichText::new(error).size(12.0));}}
                 });
             });
         });
@@ -1348,15 +1353,15 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui) {
                     let lock=RichText::new(crate::render::icon_glyph(if draft.settings.unlocked {"lock_open_outlined"}else{"lock_outline"}).to_string()).family(egui::FontFamily::Name("material".into())).size(16.0).color(FILE_MUTED);
                     let button=ui.add_sized([24.0,32.0],egui::Button::new(lock).frame(false)).on_hover_text(if draft.settings.unlocked {"Lock file"}else{"Unlock editing"});
                     ui.ctx().data_mut(|d|d.insert_temp(egui::Id::new(("file_toolbar","Lock")),button.rect));
-                    if button.clicked(){app.file_editor.lock_confirmation=Some(path.clone());}
-                    let label=if app.file_editor.settings_hidden {"Show Settings"} else {"Hide Settings"};
-                    let glyph=if app.file_editor.settings_hidden {'\u{e0ba}'} else {'\u{e0bb}'};
+                    if button.clicked(){editor.file_editor.lock_confirmation=Some(path.clone());}
+                    let label=if editor.file_editor.settings_hidden {"Show Settings"} else {"Hide Settings"};
+                    let glyph=if editor.file_editor.settings_hidden {'\u{e0ba}'} else {'\u{e0bb}'};
                     let button=ui.add_sized([24.0,32.0],egui::Button::new(RichText::new(glyph.to_string())
                         .family(egui::FontFamily::Name("lucide-light".into())).size(16.0).color(FILE_MUTED)).frame(false))
                         .on_hover_text(label);
                     button.widget_info(||egui::WidgetInfo::labeled(egui::WidgetType::Button,true,label));
                     ui.ctx().data_mut(|d|d.insert_temp(egui::Id::new(("file_toolbar","Settings")),button.rect));
-                    if button.clicked(){app.file_editor.settings_hidden=!app.file_editor.settings_hidden;}
+                    if button.clicked(){editor.file_editor.settings_hidden=!editor.file_editor.settings_hidden;}
                 });
                 });
             });
@@ -1365,14 +1370,14 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui) {
             let menu_rect=egui::Rect::from_min_max(toolbar.response.rect.min,
                 egui::pos2((toolbar.response.rect.right()-88.0).max(toolbar.response.rect.left()),toolbar.response.rect.bottom()));
             ui.interact(menu_rect,ui.id().with("source_commands"),egui::Sense::click()).context_menu(|ui|{
-                if ui.button("Copy").clicked(){ui.ctx().copy_text(render(&app.project,&path,&draft.settings));ui.close();}
+                if ui.button("Copy").clicked(){ui.ctx().copy_text(render(&editor.project,&path,&draft.settings));ui.close();}
                 if ui.button("Discard changes").clicked(){discard=true;ui.close();}
                 if ui.button("Reset file settings").clicked(){reset=true;ui.close();}
                 if ui.button("Close file").clicked(){closing=true;ui.close();}
             });
             ui.separator();
             if draft.settings.unlocked {ui.label(RichText::new(if path==MAIN {"Edit main(). Imports and app classes are generated separately."}else{"Edit the source template. File entries and variables are applied on export."}).size(11.0).color(MUTED));}
-            let mut source=if draft.settings.unlocked {editable_source(&app.project,&path,&draft.settings)}else{render(&app.project,&path,&draft.settings)};
+            let mut source=if draft.settings.unlocked {editable_source(&editor.project,&path,&draft.settings)}else{render(&editor.project,&path,&draft.settings)};
             egui::Frame::new().inner_margin(egui::Margin::symmetric(30,0)).show(ui,|ui|{
             egui::ScrollArea::both().id_salt("source_scroll").auto_shrink([false,false]).max_height(ui.available_height().max(100.0)).show(ui,|ui|{
                 ui.horizontal_top(|ui|{
@@ -1390,7 +1395,7 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui) {
             });
         });
     });
-    if app.file_editor.lock_confirmation.as_deref()==Some(path.as_str()) {
+    if editor.file_editor.lock_confirmation.as_deref()==Some(path.as_str()) {
         let locking=draft.settings.unlocked;
         let filename=path.rsplit('/').next().unwrap_or(&path);
         let verb=if locking {"Lock"}else{"Unlock"};
@@ -1404,10 +1409,10 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui) {
                 format!("You will have to fully manage {filename} yourself, which could diverge when adding new integrations.")
             }).wrap());
             ui.horizontal(|ui|{
-                if ui.button("Cancel").clicked(){app.file_editor.lock_confirmation=None;}
+                if ui.button("Cancel").clicked(){editor.file_editor.lock_confirmation=None;}
                 if ui.button(verb).clicked(){
-                    toggle_lock(&app.project,&path,&mut draft.settings);
-                    app.file_editor.lock_confirmation=None;
+                    toggle_lock(&editor.project,&path,&mut draft.settings);
+                    editor.file_editor.lock_confirmation=None;
                     save=true;
                 }
             });
@@ -1415,7 +1420,7 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui) {
     }
     // "Add activity tag" / "Add property"...: Property name, the snippet with its example, Cancel / Save
     // (orig/03-custom-code/21..50).
-    if let Some((dialog_path,kind,mut name,mut body))=app.file_editor.dialog.clone().filter(|d|d.0==path) {
+    if let Some((dialog_path,kind,mut name,mut body))=editor.file_editor.dialog.clone().filter(|d|d.0==path) {
         let (base,index)=match kind.split_once('#') {Some((k,i))=>(k.to_string(),i.parse::<usize>().ok()),None=>(kind.clone(),None)};
         if let Some(section)=sections(&path).iter().find(|s|s.kind==base) {
             let mut keep=true;let mut add=false;
@@ -1453,33 +1458,33 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui) {
             if add {
                 let entry=FileEntry{kind:base.clone(),name:name.trim().to_string(),value:body.trim_end().to_string()};
                 match index.filter(|i|*i<draft.settings.entries.len()) {Some(i)=>draft.settings.entries[i]=entry,None=>draft.settings.entries.push(entry)}
-                app.file_editor.dialog=None;
-            } else if keep { app.file_editor.dialog=Some((dialog_path,kind,name,body)); } else { app.file_editor.dialog=None; }
-        } else { app.file_editor.dialog=None; }
+                editor.file_editor.dialog=None;
+            } else if keep { editor.file_editor.dialog=Some((dialog_path,kind,name,body)); } else { editor.file_editor.dialog=None; }
+        } else { editor.file_editor.dialog=None; }
     }
     // "Discard current changes to custom code?" Cancel / Yes (orig/03-custom-code/19, 28).
-    if app.file_editor.discard_prompt {
+    if editor.file_editor.discard_prompt {
         egui::Modal::new(egui::Id::new("file_discard_prompt")).frame(egui::Frame::popup(&ui.ctx().style()).fill(FILE_SURFACE).corner_radius(12).inner_margin(20)).show(ui.ctx(),|ui|{
             ui.set_width(330.0);
             ui.label(RichText::new("Discard current changes to custom code?").family(egui::FontFamily::Name("storyboard-bold".into())).size(14.0).color(FILE_TEXT));
             ui.add_space(16.0);
             ui.horizontal(|ui|{
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
-                    if ui.add(egui::Button::new(RichText::new("Yes").color(egui::Color32::WHITE)).fill(ACCENT).min_size(egui::vec2(48.0,30.0))).clicked(){discard=true;app.file_editor.discard_prompt=false;}
-                    if ui.add(egui::Button::new("Cancel").min_size(egui::vec2(62.0,30.0)).stroke(egui::Stroke::new(1.0,FILE_BORDER))).clicked(){app.file_editor.discard_prompt=false;}
+                    if ui.add(egui::Button::new(RichText::new("Yes").color(egui::Color32::WHITE)).fill(ACCENT).min_size(egui::vec2(48.0,30.0))).clicked(){discard=true;editor.file_editor.discard_prompt=false;}
+                    if ui.add(egui::Button::new("Cancel").min_size(egui::vec2(62.0,30.0)).stroke(egui::Stroke::new(1.0,FILE_BORDER))).clicked(){editor.file_editor.discard_prompt=false;}
                 });
             });
         });
     }
-    if open_dependencies { app.toast("Project dependencies are in Settings › Project Dependencies."); }
-    if vs_code { app.toast("Open in VS Code needs FlutterFlow's VS Code extension, which isn't part of this app."); }
+    if open_dependencies { editor.toast("Project dependencies are in Settings › Project Dependencies."); }
+    if vs_code { editor.toast("Open in VS Code needs FlutterFlow's VS Code extension, which isn't part of this app."); }
     if reset {draft.settings=FileSettings::default();}
     if discard {draft.settings=saved.clone();draft.baseline=saved;}
-    if save && errors_for(&app.project,&path,&draft.settings).is_empty() {
-        if save_draft(app,&path,&mut draft) { app.file_editor.save_attempted=None; }
+    if save && errors_for(&editor.project,&path,&draft.settings).is_empty() {
+        if save_draft(editor,&path,&mut draft) { editor.file_editor.save_attempted=None; }
     }
-    app.file_editor.drafts.insert(path,draft);
-    if closing {close(app);}
+    editor.file_editor.drafts.insert(path,draft);
+    if closing {close(editor);}
     ui.allocate_rect(bounds,egui::Sense::hover());
 }
 
@@ -1500,7 +1505,7 @@ mod tests {
         std::fs::write(&blocker,b"block parent creation").unwrap();
         for existing in [false,true] {
             let ctx=egui::Context::default();
-            let mut app=FlowApp::new_with_context(&ctx,Some("unused.png".into()),false);
+            let mut app=FlowApp::for_test_sample(&ctx);
             app.project.open(fixture());
             if existing {
                 let mut configuration=configuration(&app.project);

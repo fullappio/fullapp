@@ -83,8 +83,7 @@ mod tests {
         let mut storage = Storage::default();
         assert!(!super::load_light(&storage));
         let ctx = egui::Context::default();
-        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = crate::app::FlowApp::for_test_sample(&ctx);
         app.dashboard.light = true;
         app.view = crate::app::View::Editor;
         eframe::App::save(&mut app, &mut storage);

@@ -3,6 +3,8 @@ use crate::{app::*, model::*};
 use egui::{
     pos2, vec2, Color32, ColorImage, Context, Painter, Rect, RichText, TextureHandle, Vec2,
 };
+use crate::editor::Editor;
+use crate::left::LeftPanel;
 use std::{
     collections::{BTreeSet, HashMap},
     io::Cursor,
@@ -879,18 +881,18 @@ pub fn paint(
     state
 }
 
-pub fn use_image(app: &mut FlowApp, source: String) {
-    if app.selected_node().is_some_and(|n| matches!(n.kind, Kind::Image | Kind::CircleImage)) {
-        if let Some(mut node) = app.selected_node_mut() {
+pub fn use_image(editor: &mut Editor, source: String) {
+    if editor.selected_node().is_some_and(|n| matches!(n.kind, Kind::Image | Kind::CircleImage)) {
+        if let Some(mut node) = editor.selected_node_mut() {
             *node.props.image_path_mut() = source;
         }
     } else {
-        app.insert_node(Node::new(Kind::Image).with(|p| *p.image_path_mut() = source), None);
+        editor.insert_node(Node::new(Kind::Image).with(|p| *p.image_path_mut() = source), None);
     }
-    app.left = LeftTab::Pages;
+    editor.left = LeftTab::Pages;
 }
 
-pub fn library(app: &mut FlowApp, ui: &mut egui::Ui) {
+pub fn library(left_panel: &mut LeftPanel, editor: &mut Editor, ui: &mut egui::Ui) {
     let tab_id = ui.id().with("media_scope");
     let filter_id = ui.id().with("media_kind");
     let select_id = ui.id().with("media_selecting");
@@ -899,7 +901,7 @@ pub fn library(app: &mut FlowApp, ui: &mut egui::Ui) {
     let mut pending_delete = ui.ctx().data_mut(|data| data.get_temp::<(bool, BTreeSet<String>)>(delete_id));
     let mut selecting = ui.ctx().data_mut(|data| data.get_temp::<bool>(select_id).unwrap_or(false));
     let mut selected = ui.ctx().data_mut(|data| data.get_temp::<BTreeSet<String>>(selected_id).unwrap_or_default());
-    selected.retain(|source| app.project.assets.contains(source));
+    selected.retain(|source| editor.project.assets.contains(source));
     let mut team = ui.ctx().data_mut(|data| data.get_temp::<bool>(tab_id).unwrap_or(false));
     let mut filter = ui.ctx().data_mut(|data| data.get_temp::<usize>(filter_id).unwrap_or(0));
     ui.horizontal(|ui| {
@@ -925,11 +927,11 @@ pub fn library(app: &mut FlowApp, ui: &mut egui::Ui) {
     ui.label(RichText::new("Upload images, videos, audio and other files to use throughout your project.").color(MUTED));
     ui.add_space(10.0);
     // With no media, the row holds only "Upload Media" (panels/10-media/00-page).
-    let has_media = !app.project.assets.is_empty();
+    let has_media = !editor.project.assets.is_empty();
     ui.horizontal_wrapped(|ui| {
-        if has_media { ui.add(egui::TextEdit::singleline(&mut app.media_query).hint_text("Search media assets...").desired_width(280.0)); }
+        if has_media { ui.add(egui::TextEdit::singleline(&mut left_panel.media_query).hint_text("Search media assets...").desired_width(280.0)); }
         for (index, label) in ["All", "Images", "Videos", "Audio", "Other"].iter().enumerate().filter(|_| has_media) {
-            let count = app.project.assets.iter().filter(|source| match index {
+            let count = editor.project.assets.iter().filter(|source| match index {
                 1 => asset_kind(source) == AssetKind::Image,
                 2 => asset_kind(source) == AssetKind::Video,
                 3 => asset_kind(source) == AssetKind::Audio,
@@ -941,21 +943,21 @@ pub fn library(app: &mut FlowApp, ui: &mut egui::Ui) {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui.add(egui::Button::new(RichText::new("⇪  Upload Media").color(egui::Color32::WHITE)).fill(ACCENT)).on_hover_text("Upload Media").clicked() {
                 if let Some(files) = crate::file_dialog::FileDialog::new().pick_files() {
-                    let directory = storage_dir(app.path.as_deref());
+                    let directory = storage_dir(editor.path.as_deref());
                     let mut added = 0;
                     for file in files {
                         match import_file(&file, &directory) {
                             Ok(source) => {
-                                if !app.project.assets.contains(&source) {
-                                    app.project.scope().assets.push(source);
+                                if !editor.project.assets.contains(&source) {
+                                    editor.project.scope().assets.push(source);
                                     added += 1;
                                 }
                             }
-                            Err(e) => app.toast(format!("{}: {e}", name(&file.to_string_lossy()))),
+                            Err(e) => editor.toast(format!("{}: {e}", name(&file.to_string_lossy()))),
                         }
                     }
                     if added > 0 {
-                        app.toast(format!("Imported {added} assets"));
+                        editor.toast(format!("Imported {added} assets"));
                     }
                 }
             }
@@ -964,7 +966,7 @@ pub fn library(app: &mut FlowApp, ui: &mut egui::Ui) {
                 selected.clear();
             }
             if selecting && !selected.is_empty() {
-                let can_remove = selected.iter().all(|source| references(&app.project, source) == 0);
+                let can_remove = selected.iter().all(|source| references(&editor.project, source) == 0);
                 if ui.add_enabled(can_remove, egui::Button::new(format!("Delete selected ({})", selected.len())))
                     .on_disabled_hover_text("Remove existing uses before deleting these assets.").clicked() {
                     pending_delete = Some((true, selected.clone()));
@@ -974,8 +976,8 @@ pub fn library(app: &mut FlowApp, ui: &mut egui::Ui) {
     });
     ui.ctx().data_mut(|data| data.insert_temp(filter_id, filter));
     ui.add_space(12.0);
-    let query = app.media_query.to_lowercase();
-    let sources: Vec<_> = app
+    let query = left_panel.media_query.to_lowercase();
+    let sources: Vec<_> = editor
         .project
         .assets
         .iter()
@@ -990,7 +992,7 @@ pub fn library(app: &mut FlowApp, ui: &mut egui::Ui) {
         .cloned()
         .collect();
     if sources.is_empty() {
-        if app.project.assets.is_empty() {
+        if editor.project.assets.is_empty() {
             // panels/10-media/00-page.
             ui.add_space((ui.available_height() / 2.0 - 100.0).max(20.0));
             ui.vertical_centered(|ui| {
@@ -1095,7 +1097,7 @@ pub fn library(app: &mut FlowApp, ui: &mut egui::Ui) {
                                     ui.label(RichText::new(size).color(MUTED).size(11.0));
                                 }
                             }
-                            let used = references(&app.project, source);
+                            let used = references(&editor.project, source);
                             ui.horizontal(|ui| {
                                 if is_image && ui.small_button("Use image").clicked() {
                                     use_source = Some(source.clone());
@@ -1133,7 +1135,7 @@ pub fn library(app: &mut FlowApp, ui: &mut egui::Ui) {
             .collapsible(false).resizable(false).default_width(360.0).show(ui.ctx(), |ui| {
                 ui.label(if *bulk { "The selected assets will be removed from this project.".into() }
                     else { format!("\"{}\" will be removed from this project.", name(sources.first().unwrap())) });
-                let can_remove = sources.iter().all(|source| references(&app.project, source) == 0);
+                let can_remove = sources.iter().all(|source| references(&editor.project, source) == 0);
                 if !can_remove { ui.colored_label(YELLOW, "Remove existing uses before deleting these assets."); }
                 ui.horizontal(|ui| {
                     if ui.button("Cancel").clicked() { cancelled = true; }
@@ -1141,13 +1143,13 @@ pub fn library(app: &mut FlowApp, ui: &mut egui::Ui) {
                 });
             });
         if accepted {
-            app.project.scope().assets.retain(|source| !sources.contains(source));
+            editor.project.scope().assets.retain(|source| !sources.contains(source));
             selected.retain(|source| !sources.contains(source));
         }
         if accepted || cancelled || !open { pending_delete = None; }
     }
     if let Some(source) = use_source {
-        use_image(app, source);
+        use_image(editor, source);
     }
     ui.ctx().data_mut(|data| {
         data.insert_temp(select_id, selecting);
@@ -1417,8 +1419,7 @@ mod tests {
     fn library_use_inserts_then_replaces_image_and_old_projects_still_open() {
         let ctx = Context::default();
         let mut app =
-            FlowApp::new_with_context(&ctx, Some(scratch("library").join("unused.png")), false);
-        app.screenshot = None;
+            FlowApp::for_test_sample(&ctx);
         app.selected = None;
         let count = app.root().unwrap().children.len();
         use_image(&mut app, "first.png".into());
@@ -1439,8 +1440,7 @@ mod tests {
     fn library_buttons_stay_visible_and_click_inserts_the_chosen_image() {
         let dir = scratch("interaction");
         let ctx = Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some(dir.join("unused.png")), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         app.left = LeftTab::Media;
         app.selected = None;
         app.project.setup().assets.clear();

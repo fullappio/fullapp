@@ -218,8 +218,7 @@ mod tests {
 
     fn fixture(kind: Generation) -> (egui::Context, FlowApp) {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
+        let mut app = FlowApp::for_test_sample(&ctx);
         app.ai.checked = true;
         app.view = View::Dashboard;
         app.home_ai.creation = Some(Creation::new(kind, "My idea".into(), "A helpful app for travellers".into(), vec!["reference.png".into()]));

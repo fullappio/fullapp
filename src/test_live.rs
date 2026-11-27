@@ -959,9 +959,9 @@ pub fn draw(app: &mut FlowApp, ctx: &egui::Context) {
         });
     egui::CentralPanel::default().frame(egui::Frame::new().fill(Color32::from_rgb(0x10, 0x11, 0x14))).show(ctx, |ui| {
         let full = ui.max_rect();
-        if app.preview.is_some() {
-            ui.scope_builder(egui::UiBuilder::new().max_rect(full.shrink2(vec2(0.0, 0.0)).with_min_y(full.top() + 30.0)), |ui| crate::canvas::preview_body(app, ui));
-            crate::canvas::preview_quick_toggles(app, ui, full);
+        if app.preview.running.is_some() {
+            ui.scope_builder(egui::UiBuilder::new().max_rect(full.shrink2(vec2(0.0, 0.0)).with_min_y(full.top() + 30.0)), |ui| crate::canvas::preview_body(&mut app.canvas, &mut app.preview, &mut app.dart_preview, &mut app.editor, ui));
+            crate::canvas::preview_quick_toggles(&mut app.canvas, ui, full);
             ui.painter().text(egui::pos2(full.center().x, full.top() + 16.0), egui::Align2::CENTER_CENTER,
                 "Built-in preview — the compiled app opens in your browser", egui::FontId::proportional(12.0), MUTED);
         } else if let Some(live) = app.test_live.as_ref() {
