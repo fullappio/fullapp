@@ -1,10 +1,3 @@
-//! Step 7 of the phase 5 (conception § 3.5 last row, § 3.11, § 3.18): the widgets of packages and of the generated
-//! helpers (maps, media, web, PDF, charts, animations, calendar, chat, shaders, custom widgets…) get their exact outer
-//! box from the exported code — the `SizedBox`, `Container`, `AspectRatio` or the package's own default it writes —
-//! and their content is built by the new engine: the package's composition (boxes, paragraphs), what it paints
-//! (`layout::sketch`), or, for what only the running app has (a video, a web page, a map), the widget's own `paint`
-//! (`widgets::platform_paint`). The helpers here are what those widgets' `build` share.
-
 use super::build::{BuildCx, Special};
 use super::compose;
 use super::geom::{Constraints, Size};
@@ -13,8 +6,6 @@ use super::tree::BoxId;
 use crate::core::model::{Kind, Node, WidgetProps};
 use std::rc::Rc;
 
-/// The node as its widget's `paint` reads it in the box the new engine placed: its padding, opacity and page-load
-/// animations are already the wrappers' (`layout::wrap`), so they are left out here.
 fn content_node(n: &Node) -> Node {
     let mut c = n.clone();
     c.props.padding = [0.0; 4];
@@ -24,8 +15,6 @@ fn content_node(n: &Node) -> Node {
     c
 }
 
-/// `b` painted by its widget's `paint` (`widgets::ui::paint_part`, part `part`) with the node `build` received (conception
-/// § 3.18: what only the running app has, and the editor's placeholders).
 pub fn painted(cx: &mut BuildCx, n: &Node, b: BoxId, part: u8) -> BoxId {
     cx.special.insert(b, Special::Paint(Rc::new(content_node(n)), part));
     let o = &mut cx.tree.node_mut(b).origin;
@@ -35,20 +24,16 @@ pub fn painted(cx: &mut BuildCx, n: &Node, b: BoxId, part: u8) -> BoxId {
     b
 }
 
-/// A painted leaf with a layout rule of its own.
 pub fn painted_leaf(cx: &mut BuildCx, n: &Node, rule: LeafRule) -> BoxId {
     let b = compose::leaf(&mut cx.tree, rule);
     painted(cx, n, b, 0)
 }
 
-/// `SizedBox(width:, height:)` around a painted leaf taking `inner`.
 pub fn painted_sized(cx: &mut BuildCx, n: &Node, w: Option<f64>, h: Option<f64>, inner: LeafRule) -> BoxId {
     let l = painted_leaf(cx, n, inner);
     compose::sized_box(&mut cx.tree, w, h, Some(l))
 }
 
-/// The single child of a wrapper (`Gen::child_of`: `[child][0]`), or `const SizedBox()` without one (no size of its
-/// own: the smallest its constraints allow).
 pub fn one_child(cx: &mut BuildCx, n: &Node) -> BoxId {
     match n.children.first() {
         Some(c) => {
@@ -59,7 +44,6 @@ pub fn one_child(cx: &mut BuildCx, n: &Node) -> BoxId {
     }
 }
 
-/// `Gen::one`: a child as one expression, or the fallback built by `fallback`.
 pub fn one_or(cx: &mut BuildCx, child: Option<&Node>, fallback: impl FnOnce(&mut BuildCx) -> BoxId) -> BoxId {
     match child {
         Some(c) => {
@@ -70,9 +54,6 @@ pub fn one_or(cx: &mut BuildCx, child: Option<&Node>, fallback: impl FnOnce(&mut
     }
 }
 
-/// A size of a widget's own sheet (`widget_specs::dim`, Chart / Barcode / Lottie / Rive / Place Picker «w», «h»): the
-/// number, `double.infinity` for ∞, or a share of the screen (`MediaQuery.sizeOf(context).width * 0.50`). `None`
-/// when the field is emptied (`widget_specs::bound_dim` leaves the argument out).
 pub fn sheet_dim(cx: &BuildCx, p: &WidgetProps, kind: Kind, key: &str) -> Option<f64> {
     use crate::editor::property::widget_specs as ws;
     if ws::raw(p, kind, key).trim().is_empty() {
@@ -81,7 +62,6 @@ pub fn sheet_dim(cx: &BuildCx, p: &WidgetProps, kind: Kind, key: &str) -> Option
     Some(sheet_value(cx, p, kind, key))
 }
 
-/// `place_picker::spec_dim`: the sheet's size, its default when emptied.
 pub fn sheet_dim_or_default(cx: &BuildCx, p: &WidgetProps, kind: Kind, key: &str) -> f64 {
     use crate::editor::property::widget_specs as ws;
     if ws::raw(p, kind, key).trim().is_empty() {
@@ -100,21 +80,15 @@ fn sheet_value(cx: &BuildCx, p: &WidgetProps, kind: Kind, key: &str) -> f64 {
     }
     if p.spec.get(&format!("{key}_unit")).is_some_and(|u| u == "%") {
         let screen = if key.starts_with('w') { cx.media.size.w } else { cx.media.size.h };
-        // `* {:.2}` of the share.
         return screen * ((v / 100.0) * 100.0).round() / 100.0;
     }
-    // `{v:.1}`.
     (v * 10.0).round() / 10.0
 }
 
-/// The panel's Width / Height (`Gen::dimension`), `None` when automatic.
 pub fn dims(cx: &BuildCx, p: &WidgetProps) -> (Option<f64>, Option<f64>) {
     (cx.dimension(p, "width", p.width_mode, p.width), cx.dimension(p, "height", p.height_mode, p.height))
 }
 
-/// `ClipRRect(borderRadius:) › Image.network(url, width:, height:, fit:)` (a Media Display's picture, a Static Map):
-/// the picture's size comes from the media cache when a side is free; the picture is the engine's `RenderImage`
-/// (`Special::Image`, the media cache's texture, clipped to the radius).
 pub fn image(cx: &mut BuildCx, url: &str, w: Option<f64>, h: Option<f64>, fit: crate::core::model::ImageFit, radius: f64) -> BoxId {
     let source = cx.rt.resolve(url).trim().to_string();
     let clip = |cx: &mut BuildCx, b: BoxId| compose::proxy(&mut cx.tree, super::tree::Paint::Clip { radius: (radius > 0.0).then_some([radius; 4]), oval: false }, Some(b), "ClipRRect");
@@ -134,27 +108,18 @@ pub fn image(cx: &mut BuildCx, url: &str, w: Option<f64>, h: Option<f64>, fit: c
     clip(cx, b)
 }
 
-/// What an `Image` whose picture failed to load builds in the app (`_ImageState.build`), in the preview and T6 (the
-/// app in debug): with an `errorBuilder` (`broken_icon`: an Image's Show Error Image, `Center(child:
-/// Icon(Icons.broken_image_outlined))`), else `_debugBuildErrorWidget`: `Stack(alignment: center)` of
-/// `Positioned.fill(Placeholder(color: Color(0xCF8D021F)))` and `Padding(4) › FittedBox › Text('$error', textAlign:
-/// center, style: TextStyle(shadows: [Shadow(blurRadius: 1)]))`. Not sized like the picture: the `Image`'s width and
-/// height are the `RawImage`'s, which isn't built. `None` while the picture loads or once it has, and in the editor.
 pub fn image_error(cx: &mut BuildCx, source: &str, broken_icon: bool) -> Option<BoxId> {
     if !cx.preview() || source.is_empty() {
         return None;
     }
     let crate::render::media::ImageState::Error(error) = crate::render::media::load(&cx.ctx, source) else { return None };
     if broken_icon {
-        // `ThemeData.iconTheme` of a light theme: `kDefaultIconDarkColor`.
         let icon = crate::widget::ui::icon::icon_box(cx, "broken_image_outlined", 24.0, 0xDD00_0000);
         return Some(compose::center(&mut cx.tree, Some(icon)));
     }
     Some(error_box(cx, crate::render::media::error_text(source, &error)))
 }
 
-/// Flutter's debug image error (`Image._debugBuildErrorWidget`): a red-crossed placeholder of at most 400 × 400 under
-/// the error's text, fitted, in a Stack.
 pub fn error_box(cx: &mut BuildCx, message: String) -> BoxId {
     use super::prim::{LeafRule, StackSpec};
     use super::sketch::{Cap, Path, SketchPaint};
@@ -177,8 +142,6 @@ pub fn error_box(cx: &mut BuildCx, message: String) -> BoxId {
     compose::stack(&mut cx.tree, StackSpec { alignment: super::geom::Alignment::CENTER, ..StackSpec::default() }, &[placeholder, padded])
 }
 
-/// `RenderErrorBox.paint` in debug (an `ErrorWidget`, a package's error): dark red, the message in bold yellow
-/// `monospace` 14, padded (64, 96, 64, 12) once the box has the room.
 pub fn error_painter(cx: &BuildCx, message: String) -> super::sketch::SketchFn {
     use super::geom::{Offset, Rect};
     use super::text::{ParagraphSpec, Span, TextAlign};
@@ -201,19 +164,13 @@ pub fn error_painter(cx: &BuildCx, message: String) -> super::sketch::SketchFn {
     })
 }
 
-/// One axis of a [`RuleBox`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Dim {
-    /// The most the constraints allow (an unbounded axis is a constraint error: `prim::layout`'s fallback).
     Max,
-    /// This length, constrained.
     Fixed(f64),
-    /// The least the constraints allow.
     Min,
 }
 
-/// A leaf whose width and height each follow a rule of the package it stands for (`sizedByParent` boxes: a platform
-/// view, a chart, a `Center` in bounded room…).
 pub struct RuleBox {
     pub w: Dim,
     pub h: Dim,
@@ -243,8 +200,6 @@ impl CustomBox for RuleBox {
     }
 }
 
-/// The paragraph spec of a text in a theme style with a widget's text settings (`style::span`), as `Text(…)` lays
-/// it out.
 pub fn paragraph_spec(cx: &BuildCx, p: &WidgetProps, text: String) -> super::text::ParagraphSpec {
     use super::text::{ParagraphSpec, TextAlign};
     let mut spec = ParagraphSpec::new(vec![super::style::span(cx, p, text)]);
@@ -258,7 +213,6 @@ pub fn paragraph_spec(cx: &BuildCx, p: &WidgetProps, text: String) -> super::tex
     spec
 }
 
-/// `Text(text, style: …)`: a paragraph box (painted by the new engine).
 pub fn text(cx: &mut BuildCx, p: &WidgetProps, text: String) -> BoxId {
     use super::prim::{ParagraphBox, TextOverflow, TextWidthBasis};
     let spec = paragraph_spec(cx, p, text);
@@ -274,7 +228,6 @@ pub fn text(cx: &mut BuildCx, p: &WidgetProps, text: String) -> BoxId {
     b
 }
 
-/// A paragraph of one span, `Text(…)` as a package or a helper writes it (`textAlign`, `maxLines`, overflow clip).
 pub fn span_text(cx: &mut BuildCx, span: super::text::Span, align: super::text::TextAlign, max_lines: Option<u32>) -> BoxId {
     use super::prim::{ParagraphBox, TextOverflow, TextWidthBasis};
     use super::text::ParagraphSpec;
@@ -288,7 +241,6 @@ pub fn span_text(cx: &mut BuildCx, span: super::text::Span, align: super::text::
     b
 }
 
-/// The props of a theme style alone (`FlutterFlowTheme.of(context).titleMedium`, no override).
 pub fn style_props(style: &str) -> WidgetProps {
     let mut p = WidgetProps::default();
     *p.style_mut() = style.into();
@@ -299,7 +251,6 @@ pub fn style_props(style: &str) -> WidgetProps {
 mod tests {
     use crate::core::model::{Kind, Node, Project, SizeMode};
 
-    /// The outer box `[x, y, w, h]` of each node of a page, laid out by the exact engine on a frameless screen.
     fn boxes(children: Vec<Node>, size: [f32; 2]) -> Vec<(u64, [f64; 4])> {
         let mut p = Project::blank("Step7");
         let mut root = Node::new(Kind::Column);
@@ -333,8 +284,6 @@ mod tests {
         rows.iter().find(|r| r.0 == id).map(|r| r.1).unwrap_or_else(|| panic!("no box for {id}"))
     }
 
-    /// The helpers' `SizedBox(width:, height:)` around a platform view or a player that takes the room it is given
-    /// (packages that don't render under `flutter test`: their rule is read in the package's source).
     #[test]
     fn package_views_take_their_sized_box() {
         let web = sized(Kind::WebView, Some(200.0), None);
@@ -343,15 +292,12 @@ mod tests {
         let video = sized(Kind::VideoPlayer, Some(160.0), Some(90.0));
         let ids = [web.id, map.id, pdf.id, video.id];
         let rows = boxes(vec![web, map, pdf, video], [240.0, 1000.0]);
-        // WebView: 500 high when unset; its width set. Column children at its start (the new page's Column).
         assert_eq!(rect(&rows, ids[0]), [0.0, 0.0, 200.0, 500.0]);
-        // GoogleMap without width: the Column's width (loose, the platform view takes it all).
         assert_eq!(rect(&rows, ids[1]), [0.0, 500.0, 240.0, 100.0]);
         assert_eq!(rect(&rows, ids[2]), [0.0, 600.0, 120.0, 90.0]);
         assert_eq!(rect(&rows, ids[3]), [0.0, 690.0, 160.0, 90.0]);
     }
 
-    /// youtube_player_iframe: `AspectRatio(16 / 9)` in portrait room (here the Column's unbounded height).
     #[test]
     fn a_youtube_player_keeps_16_9_in_portrait_room() {
         let yt = sized(Kind::YoutubePlayer, Some(160.0), None);
@@ -360,8 +306,6 @@ mod tests {
         assert_eq!(rect(&rows, id), [0.0, 0.0, 160.0, 90.0]);
     }
 
-    /// FullAudioPlayer without a title: 64 high (widgets/flutterflow/36-audioplayer), the room's width; a ChatPreview's two-line ListTile with
-    /// short texts: 72 (longer ones wrap and make it taller, T6 `chat/preview_wraps`).
     #[test]
     fn audio_player_and_chat_preview_heights() {
         let mut audio = sized(Kind::AudioPlayer, None, None);
@@ -375,7 +319,6 @@ mod tests {
         assert_eq!(rect(&rows, ids[1]), [0.0, 64.0, 240.0, 72.0]);
     }
 
-    /// A Static Map and a Media Display's picture: `Image.network(width:, height:)`, tight.
     #[test]
     fn pictures_take_their_width_and_height() {
         let map = sized(Kind::StaticMap, Some(200.0), Some(120.0));
@@ -386,8 +329,6 @@ mod tests {
         assert_eq!(rect(&rows, ids[1]), [0.0, 120.0, 100.0, 50.0]);
     }
 
-    /// `Container(width: 150, height: 130) › RiveAnimation` and a ShaderFill without size in unbounded height: the
-    /// Container's size; the `LayoutBuilder`'s width and 200 (material_palette's `CustomPaint(size:)`).
     #[test]
     fn rive_and_shader_fill_boxes() {
         let mut rive = sized(Kind::RiveAnimation, None, None);
@@ -401,9 +342,6 @@ mod tests {
         assert_eq!(rect(&rows, ids[1]), [0.0, 130.0, 240.0, 200.0]);
     }
 
-    /// Every widget is built by the new engine (there is no other since step 8), but the
-    /// three that only exist inside their parent, which builds them: a RichText's spans, a TabBar's tabs, a
-    /// SlidableListTile's actions (conception § 3.18).
     #[test]
     fn every_widget_has_its_lowering() {
         let mut unbuilt: Vec<String> = crate::widget::ALL.iter().filter(|s| crate::widget::ui::ui(s.kind).build.is_none()).map(|s| format!("{:?}", s.kind)).collect();

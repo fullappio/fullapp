@@ -1,16 +1,6 @@
-//! The update order and the constraints of rive 0.13.20: `Artboard.sortDependencies` (each component's
-//! `buildDependencies`, then `DependencyGraphNodeSorter` from the artboard, `TarjansDependencyGraphNodeSorter` when
-//! there is a cycle) and the `constrain` of IKConstraint, DistanceConstraint, TransformConstraint,
-//! TranslationConstraint, ScaleConstraint, RotationConstraint and FollowPathConstraint (rive_core/constraints/), run by
-//! `TransformComponent.updateWorldTransform` after the world transform from the parent.
-//!
-//! Matrices and decomposed transforms are kept in `Float32List`s by rive_common (`Mat2D`, `TransformComponents`): every
-//! value stored is rounded to f32 (`st`), the arithmetic is in doubles.
-
 use super::*;
 use std::f64::consts::PI;
 
-// Constraint type keys.
 pub(super) const IK_CONSTRAINT: u64 = 81;
 pub(super) const DISTANCE_CONSTRAINT: u64 = 82;
 pub(super) const TRANSFORM_CONSTRAINT: u64 = 83;
@@ -21,17 +11,14 @@ pub(super) const FOLLOW_PATH_CONSTRAINT: u64 = 165;
 pub(super) const CONSTRAINTS: &[u64] =
     &[IK_CONSTRAINT, DISTANCE_CONSTRAINT, TRANSFORM_CONSTRAINT, TRANSLATION_CONSTRAINT, SCALE_CONSTRAINT, ROTATION_CONSTRAINT, FOLLOW_PATH_CONSTRAINT];
 
-/// A value stored in a `Float32List`.
 pub(super) fn st(v: f64) -> f64 {
     v as f32 as f64
 }
 
-/// A matrix stored in a `Mat2D`.
 pub(super) fn stm(m: Mat) -> Mat {
     m.map(st)
 }
 
-/// `Mat2D.decompose` into [x, y, scaleX, scaleY, rotation, skew] (a `TransformComponents`).
 pub(super) fn decompose(m: Mat) -> [f64; 6] {
     let (m0, m1, m2, m3) = (m[0], m[1], m[2], m[3]);
     let rotation = m1.atan2(m0);
@@ -42,7 +29,6 @@ pub(super) fn decompose(m: Mat) -> [f64; 6] {
     [m[4], m[5], scale_x, scale_y, rotation, skew].map(st)
 }
 
-/// `Mat2D.compose`.
 pub(super) fn compose(c: [f64; 6]) -> Mat {
     let r = c[4];
     let mut m = if r != 0.0 { stm([r.cos(), r.sin(), -r.sin(), r.cos(), 0.0, 0.0]) } else { IDENTITY };
@@ -60,12 +46,10 @@ pub(super) fn compose(c: [f64; 6]) -> Mat {
     stm(m)
 }
 
-/// Dart's `%` with a positive divisor (never negative).
 fn modulo(a: f64, b: f64) -> f64 {
     a.rem_euclid(b)
 }
 
-/// The shortest way from angle a to angle b (both taken modulo 2π), as the constraints mix them.
 fn angle_diff(a: f64, b: f64) -> f64 {
     let mut diff = modulo(b, PI * 2.0) - modulo(a, PI * 2.0);
     if diff > PI {
@@ -76,7 +60,6 @@ fn angle_diff(a: f64, b: f64) -> f64 {
     diff
 }
 
-/// A link of an IK chain (`_BoneChainLink`).
 struct Link {
     bone: usize,
     angle: f64,
@@ -85,14 +68,11 @@ struct Link {
 }
 
 impl Scene<'_> {
-    /// A constraint's target (`context.resolve(targetId)` as a `WorldTransformComponent`).
     fn target(&self, c: usize) -> Option<usize> {
         let t = usize::try_from(self.pose.uint(c, 173, -1)).ok()?;
         self.is_world_transform(t).then_some(t)
     }
 
-    /// Whether a constraint is kept by the importer (`validate`): parented to a transform component (a bone for IK),
-    /// a follow path's target a shape, a path or nothing.
     pub(super) fn valid_constraint(&self, c: usize) -> bool {
         let Some(kind) = self.pose.kind(c) else { return false };
         let Some(p) = self.parent[c] else { return false };
@@ -109,7 +89,6 @@ impl Scene<'_> {
         }
     }
 
-    /// The constraints of a transform component, in child order (`_constraints`).
     pub(super) fn constraints_of(&self, id: usize) -> Vec<usize> {
         self.children[id].iter().copied().filter(|c| self.pose.kind(*c).is_some_and(|k| CONSTRAINTS.contains(&k)) && self.valid_constraint(*c)).collect()
     }
@@ -118,7 +97,6 @@ impl Scene<'_> {
         matches!(self.pose.kind(id), Some(BONE) | Some(ROOT_BONE))
     }
 
-    /// `IKConstraint._buildFKChain`: the constrained bone and up to `parentBoneCount` bones above it, top first.
     fn fk_chain(&self, ik: usize) -> Vec<usize> {
         let Some(mut bone) = self.parent[ik].filter(|b| self.is_bone(*b)) else { return vec![] };
         let mut count = self.pose.uint(ik, 175, 0);
@@ -135,15 +113,12 @@ impl Scene<'_> {
         bones
     }
 
-    /// The IK constraints whose chain holds a bone (`Bone.peerConstraints`).
     fn peer_constraints(&self, bone: usize) -> Vec<usize> {
         (0..self.parent.len())
             .filter(|c| self.pose.kind(*c) == Some(IK_CONSTRAINT) && self.valid_constraint(*c) && self.fk_chain(*c).contains(&bone))
             .collect()
     }
 
-    /// `Artboard.sortDependencies`: the components (and each shape's path composer, node `n + shape`) in the order
-    /// `updateComponents` updates them.
     pub(super) fn dependency_order(&self) -> Vec<usize> {
         let n = self.parent.len();
         let mut dependents: Vec<Vec<usize>> = vec![vec![]; 2 * n];
@@ -223,7 +198,6 @@ impl Scene<'_> {
                 }
             }
         }
-        // DependencySorter: depth first from the artboard, each node after its dependents, reversed.
         fn visit(v: usize, deps: &[Vec<usize>], perm: &mut [bool], temp: &mut [bool], skip: &[bool], order: &mut Vec<usize>) -> bool {
             if skip[v] || perm[v] {
                 return true;
@@ -251,7 +225,6 @@ impl Scene<'_> {
             order.reverse();
             return order;
         }
-        // TarjansDependencySorter: the nodes on cycles (strongly connected components of more than one node) skipped.
         let skip = cycle_nodes(&dependents);
         let mut order = vec![];
         let (mut perm, mut temp) = (vec![false; size], vec![false; size]);
@@ -260,12 +233,10 @@ impl Scene<'_> {
         order
     }
 
-    /// `parentWorld`: the parent's world transform, identity when the parent isn't a world transform component.
     pub(super) fn parent_world(&self, id: usize) -> Mat {
         self.parent[id].filter(|p| self.is_world_transform(*p)).map_or(IDENTITY, |p| self.world[p])
     }
 
-    /// The local x and y a transform component reads (`Node.x`, a bone's parent bone's length, a root bone's x).
     pub(super) fn local_xy(&self, id: usize) -> (f64, f64) {
         match self.pose.kind(id) {
             Some(BONE) => (self.parent[id].filter(|p| self.is_bone(*p)).map_or(0.0, |p| self.pose.num(p, 89, 0.0)), 0.0),
@@ -274,7 +245,6 @@ impl Scene<'_> {
         }
     }
 
-    /// `constraint.constrain(component)`.
     pub(super) fn constrain(&mut self, c: usize, component: usize) {
         let kind = self.pose.kind(c);
         let strength = self.pose.num(c, 172, 1.0);
@@ -304,7 +274,6 @@ impl Scene<'_> {
                 dx = dx * (1.0 / current) * distance;
                 dy = dy * (1.0 / current) * distance;
                 let (px, py) = (tx + dx, ty + dy);
-                // Vec2D.lerp(position, ourTranslation, position, strength).
                 let (px, py) = (ox + (px - ox) * strength, oy + (py - oy) * strength);
                 self.world[component][4] = st(px);
                 self.world[component][5] = st(py);
@@ -317,7 +286,6 @@ impl Scene<'_> {
                 let mut transform_b = if follow {
                     self.follow_path_transform(c, t, component)
                 } else {
-                    // targetTransform: the target's world × its constraint bounds' origin (empty bounds at 0, 0).
                     let (ox, oy) = (self.pose.num(c, 372, 0.0), self.pose.num(c, 373, 0.0));
                     let b = self.constraint_bounds(t);
                     stm(mul(self.world[t], [1.0, 0.0, 0.0, 1.0, st(b.0 + b.2 * ox), st(b.1 + b.3 * oy)]))
@@ -515,19 +483,14 @@ impl Scene<'_> {
         }
     }
 
-    /// The bounds a transform constraint places its origin in (`constraintBounds`: empty at the origin, a layout's or a
-    /// text's local bounds), as (left, top, width, height).
     fn constraint_bounds(&self, t: usize) -> (f64, f64, f64, f64) {
         match self.pose.kind(t) {
             Some(LAYOUT_COMPONENT) => self.layout.get(&t).map_or((0.0, 0.0, 0.0, 0.0), |b| (0.0, 0.0, b.2, b.3)),
-            // Text.constraintBounds: its local bounds.
             Some(TEXT) => self.text_render(t).map_or((0.0, 0.0, 0.0, 0.0), |r| r.local_bounds),
             _ => (0.0, 0.0, 0.0, 0.0),
         }
     }
 
-    /// `FollowPathConstraint.targetTransform`: the point at `distance` along the target's world path (its paths'
-    /// geometry by their path transforms), turned along the path when `orient`.
     fn follow_path_transform(&self, c: usize, t: usize, component: usize) -> Mat {
         let path = match self.follow_paths.get(&c) {
             Some(p) => p,
@@ -552,7 +515,6 @@ impl Scene<'_> {
             }
             units -= m.length() as f64;
         }
-        // Flutter's `getTangentForOffset` clamps the distance to the contour.
         let Some((pos, tan)) = metric.pos_tan(units.clamp(0.0, metric.length() as f64) as f32) else { return IDENTITY };
         let mut b = self.world[t];
         if self.pose.flag(c, 364, true) {
@@ -565,7 +527,6 @@ impl Scene<'_> {
         b
     }
 
-    /// `FollowPathConstraint.update`: its target's paths in world space (a shape's paths, or the path itself).
     pub(super) fn update_follow_path(&mut self, c: usize) {
         let Some(t) = usize::try_from(self.pose.uint(c, 173, -1)).ok() else { return };
         let paths: Vec<usize> = match self.pose.kind(t) {
@@ -583,7 +544,6 @@ impl Scene<'_> {
         self.follow_paths.insert(c, b.detach());
     }
 
-    /// `IKConstraint.constrain`.
     fn ik(&mut self, c: usize, target: usize, strength: f64) {
         let chain = self.fk_chain(c);
         if chain.is_empty() {
@@ -693,7 +653,6 @@ impl Scene<'_> {
         links[first_child].angle = r2;
     }
 
-    /// `_constrainRotation`: the bone's transform rebuilt with that rotation from its decomposed parts, and its world.
     fn constrain_rotation(&mut self, link: &Link, rotation: f64) {
         let bone = link.bone;
         let mut t = if rotation == 0.0 { IDENTITY } else { stm([rotation.cos(), rotation.sin(), -rotation.sin(), rotation.cos(), 0.0, 0.0]) };
@@ -713,7 +672,6 @@ impl Scene<'_> {
     }
 }
 
-/// The nodes on a cycle of the graph (Tarjan's strongly connected components of more than one node).
 fn cycle_nodes(deps: &[Vec<usize>]) -> Vec<bool> {
     let n = deps.len();
     let mut index = vec![usize::MAX; n];

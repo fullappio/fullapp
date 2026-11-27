@@ -1,12 +1,3 @@
-//! GENERAL › Walkthroughs as FlutterFlow Studio 7.2.44 draws it (evidence/settings-parite-20261121/flutterflow/
-//! 01-general/04-walkthroughs): the list (search, « Create New », the empty state or one row per walkthrough) and the
-//! walkthrough editor inside the page's card: the breadcrumb, « Create walkthrough » with its issues badge and Start
-//! preview, Name / Description / Page, the steps (name and description pop-up, Disabled, the target widget picked
-//! in the preview, the content component, alignments, focus shape, overlay colour), and the Preview with its zoom,
-//! device, rotation and dark-mode controls.
-//!
-//! Walkthroughs are kept in `project.settings["walk.tours"]` (settings_visual::Tour); their exported code is
-//! action_exports_files::walkthroughs_file (tutorial_coach_mark), started by the Start Walkthrough action.
 use crate::studio::{FlowApp, LeftTab};
 use fullapp_ui::control::*;
 use crate::setting::control::{color_field_at, color_of};
@@ -22,7 +13,6 @@ pub const LEAVE: &str = "Are you sure you want to leave the walkthrough creating
 pub const DELETE_STEP: &str = "Are you sure you want to delete this walkthrough step?";
 pub const HAS_ERRORS: &str = "Walkthrough contains one or more errors.";
 
-/// The editor's toast at the preview's bottom right (the original's place for it), for 3 seconds.
 fn toast(ui: &Ui, msg: &str) { let t = ui.input(|i| i.time); ui.data_mut(|d| d.insert_temp(Id::new("walk-toast"), (msg.to_string(), t + 3.0))); }
 
 fn draw_toast(ui: &Ui, inner: Rect) {
@@ -54,32 +44,25 @@ const ROTATE: char = '\u{e448}';
 const MOON: char = '\u{e11e}';
 const SUN: char = '\u{e178}';
 
-/// The App Bar's title as a walkthrough target (the original's « HomePage Text »): the bar is the page's own part,
-/// not a node of its tree, so it has this id, derived from the page's.
 pub fn app_bar_title_id(page: &crate::core::model::Page) -> u64 { page.id.rotate_left(17) ^ 0x7A11_BA27 }
 
-/// A target's name in the step's Widget field: the node's, « Text » for the App Bar's title.
 pub fn target_name(page: &crate::core::model::Page, id: u64) -> Option<String> {
     if id == 0 { return None; }
     if page.app_bar.is_some() && id == app_bar_title_id(page) { return Some("Text".into()); }
     page.root.find(id).map(|n| n.display_name())
 }
 
-/// The editor's state while a walkthrough is being written (not saved until « Add walkthrough »).
 #[derive(Clone)]
 pub struct Draft {
     pub tour: Tour,
     pub existing: bool,
-    /// The step whose target is being picked in the preview, and the widget highlighted.
     pub picking: Option<(usize, Option<u64>)>,
     pub collapsed: BTreeSet<u64>,
-    /// After Start preview or Add walkthrough with errors: the steps in error turn red.
     pub checked: bool,
     pub playing: Option<usize>,
     pub landscape: bool,
     pub dark: bool,
     pub zoom: Option<f32>,
-    /// The preview's device (the original's walkthrough preview opens on the iPhone 17e).
     pub device: usize,
     pub custom: Option<[f32; 2]>,
 }
@@ -94,19 +77,14 @@ pub fn open(ctx: &egui::Context, tour: Tour, existing: bool) {
 
 fn close(ctx: &egui::Context) { ctx.data_mut(|d| d.remove::<Draft>(draft_id())); }
 
-/// The steps' errors, one per step at most (the original's validator reports the first problem of each step), the
-/// name's first.
 pub fn issues(p: &crate::core::model::Project, tour: &Tour) -> Vec<String> {
     tour_errors(p, tour)
 }
 
-/// A step's error, if any.
 fn step_error(p: &crate::core::model::Project, tour: &Tour, index: usize) -> bool {
     let prefix = format!("Project walkthrough step {} ", index + 1);
     issues(p, tour).iter().any(|e| e.starts_with(&prefix))
 }
-
-// ------------------------------------------------------------------------------------------------ the page
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     let card = ui.ctx().data(|d| d.get_temp::<Rect>(Id::new("settings_card_rect"))).unwrap_or_else(|| ui.max_rect());
@@ -133,7 +111,6 @@ fn list(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
     let right = inner.right() - 10.0;
     text(ui, pos2(x - 3.0, inner.top() + 42.0), Align2::LEFT_CENTER, "Walkthroughs", bold(TITLE), TEXT);
     text(ui, pos2(x, inner.top() + 66.0), Align2::LEFT_CENTER, "Guide your users by creating app walkthroughs.", regular(SUBTITLE), MUTED);
-    // Search and Create New.
     let search = Rect::from_min_max(pos2(x, inner.top() + 92.0), pos2(right - 138.0, inner.top() + 124.0));
     let qid = Id::new("walkthrough-search");
     let mut query = ui.data(|d| d.get_temp::<String>(qid).unwrap_or_default());
@@ -151,7 +128,6 @@ fn list(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
     }
     let mut all = tours(&app.project);
     if all.is_empty() {
-        // The empty state: a small picture of the editor, its title, its line and Create New.
         let cx = (x + right) / 2.0;
         let pic = Rect::from_center_size(pos2(cx, inner.top() + 351.0), vec2(240.0, 158.0));
         ui.painter().rect_filled(pic, 8.0, Color32::from_rgb(0x1C, 0x1F, 0x24));
@@ -174,7 +150,6 @@ fn list(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
         }
         return;
     }
-    // One row per walkthrough: its name, page and steps; Edit opens it, the bin deletes it.
     let mut remove = None;
     let mut y = search.bottom() + 16.0;
     for (index, tour) in all.iter().enumerate().filter(|(_, t)| t.name.to_lowercase().contains(&query.to_lowercase())) {
@@ -196,8 +171,6 @@ fn list(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
     }
 }
 
-// ------------------------------------------------------------------------------------------------ the editor
-
 fn editor(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
     let Some(mut d) = ui.ctx().data(|data| data.get_temp::<Draft>(draft_id())) else { return };
     let x = inner.left() + fullapp_ui::control::INSET;
@@ -205,7 +178,6 @@ fn editor(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
     let px = inner.left() + 740.0;
     let issues = issues(&app.project, &d.tour);
     let top = inner.top();
-    // Breadcrumb: « ⇄ Walkthroughs › Name » and Add walkthrough.
     let crumb = Rect::from_min_size(pos2(x, top + 30.0), vec2(139.0, 30.0));
     let cr = ui.interact(crumb, Id::new("walk-crumb"), Sense::click());
     ui.painter().rect(crumb, 6.0, if cr.hovered() { MENU_HIGHLIGHT } else { PANEL }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
@@ -229,7 +201,6 @@ fn editor(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
         if ok { save = true; } else { d.checked = true; toast(ui, HAS_ERRORS); }
     }
     if cr.clicked() { ui.data_mut(|data| data.insert_temp(Id::new("walk-leave"), true)); }
-    // Create walkthrough, the issues badge and Start preview.
     text(ui, pos2(x, top + 89.0), Align2::LEFT_CENTER, if d.existing { "Edit walkthrough" } else { "Create walkthrough" }, semibold(14.5), TEXT);
     text(ui, pos2(x, top + 115.0), Align2::LEFT_CENTER, "Add the walkthrough name, description, and steps below.", regular(BODY), MUTED);
     let sp = Rect::from_min_max(pos2(lx_end - 137.0, top + 75.0), pos2(lx_end, top + 104.0));
@@ -249,7 +220,6 @@ fn editor(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
         if !ui.data(|data| data.get_temp::<bool>(pid).unwrap_or(false)) { pointer_tip(ui, &br, &issues[0]); }
         if ui.data(|data| data.get_temp::<bool>(pid).unwrap_or(false)) && !issues_popup(ui, badge, &issues) { ui.data_mut(|data| data.remove::<bool>(pid)); }
     }
-    // Name, Description, Page.
     text(ui, pos2(x, top + 150.0), Align2::LEFT_CENTER, "Name", regular(BODY), MUTED);
     let name_g = wrapped(ui, if d.tour.name.is_empty() { " " } else { &d.tour.name }, regular(BODY), TEXT, 316.0);
     let name_h = (name_g.size().y + 14.0).max(30.0);
@@ -268,7 +238,6 @@ fn editor(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
             if p.id != d.tour.page { d.tour.page = p.id; for s in &mut d.tour.steps { s.target = 0; } d.picking = None; }
         }
     }
-    // The rule, then Walkthrough steps.
     let rule_y = (pr.bottom().max(top + 255.0)) + 14.0;
     ui.painter().hline(inner.left()..=lx_end + 12.0, rule_y, Stroke::new(1.0, Color32::from_rgb(0x1B, 0x1E, 0x22)));
     let sy = rule_y + 28.0;
@@ -287,7 +256,6 @@ fn editor(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
             if all_collapsed { d.collapsed.clear(); } else { d.collapsed = d.tour.steps.iter().map(|s| s.id).collect(); }
         }
     }
-    // The steps, in a list that scrolls under the header.
     let list_top = sy + 53.0;
     let list_rect = Rect::from_min_max(pos2(inner.left(), list_top), pos2(lx_end + 12.0, inner.bottom()));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(list_rect).layout(egui::Layout::top_down(egui::Align::Min)));
@@ -296,10 +264,8 @@ fn editor(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
         steps(app, ui, &mut d, x, lx_end);
     });
-    // The preview column.
     preview(app, ui, &mut d, Rect::from_min_max(pos2(px, top), pos2(inner.right() - 29.0, inner.bottom())));
     draw_toast(ui, inner);
-    // Leaving: the confirmation.
     if ui.data(|data| data.get_temp::<bool>(Id::new("walk-leave")).unwrap_or(false)) {
         match confirm(ui, Id::new("walk-leave-dialog"), LEAVE, None) {
             Some(true) => { ui.data_mut(|data| data.remove::<bool>(Id::new("walk-leave"))); close(ui.ctx()); return; }
@@ -317,7 +283,6 @@ fn editor(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
     ui.ctx().data_mut(|data| data.insert_temp(draft_id(), d));
 }
 
-/// A text field that grows with its lines (Name) or a fixed text area (Description).
 fn multiline(ui: &mut Ui, id: Id, r: Rect, value: &mut String, hint: &str, area: bool) {
     let focused = ui.memory(|m| m.has_focus(id));
     frame(ui, r, focused, false);
@@ -329,17 +294,14 @@ fn multiline(ui: &mut Ui, id: Id, r: Rect, value: &mut String, hint: &str, area:
     if !area { value.retain(|c| c != '\n'); }
 }
 
-/// The page list (with the page glyph).
 fn page_dropdown(ui: &mut Ui, id: Id, r: Rect, value: &str, pages: &[String]) -> Option<String> {
     let picked = dropdown(ui, id, r, value, "", pages, Some((' ', MUTED)));
-    // The page glyph over the dropdown's text start.
     let cover = Rect::from_min_size(r.min + vec2(1.0, 1.0), vec2(30.0, r.height() - 2.0));
     let _ = cover;
     crate::setting::general::nav_bar_settings::page_glyph(ui, pos2(r.left() + 17.0, r.center().y), MUTED);
     picked
 }
 
-/// The Issues pop-up under the badge: « Issues N », Warnings / Errors and the errors. Returns whether it stays open.
 fn issues_popup(ui: &mut Ui, badge: Rect, issues: &[String]) -> bool {
     let mut keep = true;
     let h = 116.0 + 52.0 * issues.len().saturating_sub(1) as f32 + 4.0;
@@ -369,7 +331,6 @@ fn issues_popup(ui: &mut Ui, badge: Rect, issues: &[String]) -> bool {
     keep
 }
 
-/// A centred confirmation with No / Yes (or Cancel / Yes): Some(true) for Yes.
 fn confirm(ui: &mut Ui, id: Id, message: &str, cancel: Option<&str>) -> Option<bool> {
     let screen = ui.ctx().content_rect();
     let mut answer = None;
@@ -412,14 +373,12 @@ fn steps(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, x: f32, lx_end: f32) {
         let collapsed = d.collapsed.contains(&id);
         let error = d.checked && step_error(&app.project, &d.tour, i);
         let header = Rect::from_min_size(pos2(x, top), vec2(width, 58.0));
-        // The grip.
         let grip = Rect::from_center_size(pos2(x + 19.0, header.center().y), vec2(12.0, 20.0));
         let gr = ui.interact(grip, Id::new(("walk-grip", id)), Sense::drag());
         glyph(ui, grip.center(), icon::GRIP_VERTICAL, 12.0, MUTED);
         if gr.dragged() {
             if let Some(p) = ui.input(|inp| inp.pointer.interact_pos()) { if p.y < header.top() && i > 0 { moved = Some((i, i - 1)); } else if p.y > header.bottom() && i + 1 < count { moved = Some((i, i + 1)); } }
         }
-        // The step chip: its name (or « Step N »), red with ⚠ when in error.
         let step = &mut d.tour.steps[i];
         let label = if step.title.trim().is_empty() { format!("Step {}", i + 1) } else { step.title.clone() };
         let lw = ui.fonts_mut(|f| f.layout_no_wrap(label.clone(), semibold(BODY), TEXT)).size().x;
@@ -434,7 +393,6 @@ fn steps(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, x: f32, lx_end: f32) {
         if chr.clicked() { ui.data_mut(|data| { let o = data.get_temp::<bool>(pop).unwrap_or(false); data.insert_temp(pop, !o); }); }
         let pop_open = ui.data(|data| data.get_temp::<bool>(pop).unwrap_or(false));
         if !pop_open { fullapp_ui::control::pointer_tip_at(ui, &chr, TIP_STEP_CHIP, false); }
-        // The target widget.
         let wf = Rect::from_min_size(pos2(x + 155.0, chip.top()), vec2(339.0, 30.0));
         let wr = ui.interact(wf, Id::new(("walk-widget", id)), Sense::click());
         frame(ui, wf, false, wr.hovered());
@@ -452,7 +410,6 @@ fn steps(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, x: f32, lx_end: f32) {
         }
         glyph(ui, pos2(wf.right() - 18.0, wf.center().y), TARGET, 13.0, MUTED);
         if wr.clicked() { d.picking = Some((i, (step.target != 0).then_some(step.target))); d.playing = None; }
-        // The bin and the chevron.
         let bin = tool_button(ui, pos2(header.right() - 51.0, header.center().y - 2.0), icon::BIN, Id::new(("walk-bin", id)), "Delete walkthrough step");
         if bin.clicked() { ui.data_mut(|data| data.insert_temp(Id::new("walk-delete-step"), id)); }
         let chev = Rect::from_center_size(pos2(header.right() - 23.0, header.center().y - 2.0), vec2(20.0, 20.0));
@@ -476,9 +433,7 @@ fn steps(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, x: f32, lx_end: f32) {
             glyph(ui, gem.center(), GEM, 13.0, TEXT);
             pointer_tip(ui, &gr, "Create new component");
             if gr.clicked() {
-                // Leaves the settings for the page editor's New Component dialog; the draft stays.
                 app.left = LeftTab::Pages;
-                // The template gallery on its Component tab (New Page / New Component / Flows).
                 app.new_page = Some(crate::studio::NewPageDialog { name: String::new(), template: 0, component: true, description: String::new(), templates: true, item: None });
             }
             text(ui, pos2(cx, y0 + 74.0), Align2::LEFT_CENTER, "Content Alignment", regular(BODY), MUTED);
@@ -507,7 +462,6 @@ fn steps(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, x: f32, lx_end: f32) {
             text(ui, pos2(cx, y0 + 141.0), Align2::LEFT_CENTER, "Overlay Color", regular(BODY), MUTED);
             let key = setting::draft::walk_overlay(id);
             key.set(app.project.scope(), step.overlay.clone());
-            // The pop-up opens right of the steps (the original's place for it here).
             color_field_at(app, ui, &key, Rect::from_min_size(pos2(cx, y0 + 154.0), vec2(131.0, 30.0)), "", "Unset", true, lx_end + 23.0 + 288.0);
             let step = &mut d.tour.steps[i];
             step.overlay = key.clear(app.project.scope()).unwrap_or_default();
@@ -520,7 +474,6 @@ fn steps(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, x: f32, lx_end: f32) {
         }
         let card = Rect::from_min_max(header.min, pos2(header.right(), bottom));
         ui.painter().rect_stroke(card, 8.0, Stroke::new(1.0, CARD_BORDER), StrokeKind::Inside);
-        // The name and description pop-up under the chip.
         if pop_open {
             let keep = step_popup(ui, &mut d.tour.steps[i], chip);
             if !keep { ui.data_mut(|data| data.remove::<bool>(pop)); }
@@ -528,7 +481,6 @@ fn steps(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, x: f32, lx_end: f32) {
         ui.allocate_rect(Rect::from_min_max(pos2(x, top), pos2(x + 10.0, card.bottom() + 16.0)), Sense::hover());
     }
     if let Some((from, to)) = moved { d.tour.steps.swap(from, to); d.picking = None; }
-    // Delete a step: its confirmation.
     if let Some(sid) = ui.data(|data| data.get_temp::<u64>(Id::new("walk-delete-step"))) {
         match confirm(ui, Id::new("walk-delete-dialog"), DELETE_STEP, Some("Cancel")) {
             Some(true) => { d.tour.steps.retain(|s| s.id != sid); d.picking = None; ui.data_mut(|data| data.remove::<u64>(Id::new("walk-delete-step"))); }
@@ -545,7 +497,6 @@ fn steps(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, x: f32, lx_end: f32) {
     let _ = remove;
 }
 
-/// A component list: the components, or « No matches » when there are none.
 fn list_or_empty(ui: &mut Ui, id: Id, r: Rect, value: &str, hint: &str, items: &[String]) -> Option<String> {
     if !items.is_empty() { return dropdown(ui, id, r, value, hint, items, None); }
     let resp = ui.interact(r, id, Sense::click());
@@ -568,7 +519,6 @@ fn list_or_empty(ui: &mut Ui, id: Id, r: Rect, value: &str, hint: &str, items: &
     None
 }
 
-/// Step Name, Description and Disabled, under the step's chip. Returns whether it stays open.
 fn step_popup(ui: &mut Ui, step: &mut TourStep, chip: Rect) -> bool {
     let id = Id::new(("walk-step-popup", step.id));
     let pos = pos2(chip.left() + 3.0, chip.bottom() + 2.0);
@@ -597,8 +547,6 @@ fn step_popup(ui: &mut Ui, step: &mut TourStep, chip: Rect) -> bool {
     keep
 }
 
-// ------------------------------------------------------------------------------------------------ the preview
-
 fn preview(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, col: Rect) {
     let picking = d.picking.is_some();
     let title = if picking { "Selecting target" } else { "Preview" };
@@ -621,7 +569,6 @@ fn preview(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, col: Rect) {
     }
     let card = Rect::from_min_max(pos2(col.left() + 10.0, frame_top), pos2(col.right(), col.bottom() - 10.0));
     ui.painter().rect(card, 10.0, Color32::from_rgb(0x13, 0x15, 0x17), Stroke::new(1.0, CARD_BORDER), StrokeKind::Inside);
-    // The toolbar: zoom, device, rotation, dark mode.
     let ty = card.top() + 23.0;
     let zoom_pill = Rect::from_min_size(pos2(card.left() + 8.0, ty - 15.0), vec2(137.0, 30.0));
     ui.painter().rect(zoom_pill, 15.0, PANEL, Stroke::new(1.0, CARD_BORDER), StrokeKind::Inside);
@@ -656,7 +603,6 @@ fn preview(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, col: Rect) {
     glyph(ui, pos2(dt.right() + 10.0, ty), icon::CHEVRON_DOWN, 12.0, MUTED);
     let toolbar_end = Rect::from_min_max(device_pill.min, pos2(dark.right(), device_pill.bottom()));
     egui::Popup::menu(&dr).anchor(egui::PopupAnchor::ParentRect(toolbar_end)).align(egui::RectAlign::BOTTOM_END).gap(6.0).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| crate::editor::canvas::device_menu(&mut app.canvas, ui));
-    // The menu chose for this preview only: the canvas keeps its own device.
     d.device = app.canvas.device;
     d.custom = app.canvas.custom_device;
     app.canvas.device = saved_device;
@@ -671,7 +617,6 @@ fn preview(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, col: Rect) {
     glyph(ui, dark.center(), if d.dark { SUN } else { MOON }, 14.0, TEXT);
     pointer_tip(ui, &dkr, if d.dark { "Switch to light mode" } else { "Switch to dark mode" });
     if dkr.clicked() { d.dark = !d.dark; }
-    // The page.
     let Some(pg) = app.project.page(d.tour.page) else { return };
     let (mut w, mut h) = (dev.w, dev.h);
     if d.landscape { std::mem::swap(&mut w, &mut h); }
@@ -687,7 +632,6 @@ fn preview(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, col: Rect) {
         time: 0.0, anim_t0: 0.0, s, viewport: vec2(w, h), scroll: 0.0, can_go_back: false, device: &dev,
     });
     ui.painter().rect_stroke(screen, 6.0, Stroke::new(1.0, Color32::from_rgb(0x3A, 0x3F, 0x46)), StrokeKind::Outside);
-    // An empty page: the editor's hint in its column.
     if pg.root.children.is_empty() {
         let c = out.body.center();
         let hint = if d.dark { Color32::from_rgb(0x4A, 0x51, 0x58) } else { Color32::from_rgb(0x57, 0x5E, 0x66) };
@@ -710,9 +654,7 @@ fn preview(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, col: Rect) {
         ui.painter().galley(lr.min + vec2(5.0, 1.5), g, Color32::WHITE);
     };
     if let Some((_, chosen)) = &mut d.picking {
-        // Hovering a widget outlines it with its name; a click chooses it.
         let pointer = resp.hover_pos();
-        // The App Bar's title: the box of its text.
         let title_rect = out.app_bar.map(|bar| {
             let g = ui.fonts_mut(|f| f.layout_no_wrap(pg.app_bar.as_ref().map(|b| b.title.clone()).unwrap_or_default(), semibold(22.0 * s), Color32::WHITE));
             let row = Rect::from_min_max(pos2(bar.left(), bar.bottom() - 56.0 * s), bar.max);
@@ -733,7 +675,6 @@ fn preview(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, col: Rect) {
             if let Some(r) = rect_of(c) { tag(ui, r, &target_name(pg, c).unwrap_or_default()); }
         }
     } else if let Some(step) = d.playing.and_then(|i| d.tour.steps.get(i)) {
-        // Playing: the overlay with the target's hole, the content's place, Skip at its corner.
         let target = out.placed.iter().find(|n| n.id == step.target).map(|n| n.rect).or_else(|| (step.target == app_bar_title_id(pg)).then(|| out.app_bar).flatten()).unwrap_or(Rect::from_center_size(screen.center(), vec2(80.0, 40.0)));
         let overlay = color_of(&app.project, &step.overlay).unwrap_or(Color32::BLACK).gamma_multiply(0.8);
         let hole = target.expand(4.0);
@@ -785,8 +726,6 @@ mod tests {
     }
 }
 
-/// A project that uses every setting of App Assets, Nav Bar & App Bar and Walkthroughs, for the export checks and
-/// `flutter analyze` (FULLAPP_GENERAL_SAMPLE=<file.json> writes it).
 #[cfg(test)]
 pub fn general_sample(media: &std::path::Path) -> crate::core::model::Project {
     use crate::core::model::*;
@@ -806,7 +745,6 @@ pub fn general_sample(media: &std::path::Path) -> crate::core::model::Project {
         (&setting::appbar::TYPE, "Back Button \u{2192} Left Title"), (&setting::appbar::BACK_ICON, "chevron_left_rounded"), (&setting::appbar::ICON_SIZE, "26.0"),
         (&setting::appbar::FONT_FAMILY, "Secondary Family"), (setting::appbar::TITLE_SIZE.key(), "20.0"), (&setting::appbar::TEXT_STYLE, "Title Large"),
     ] { k.set(&mut p, v); }
-    // Two pages on the nav bar, the second with its own icon size and a different active icon.
     p.show_nav_bar = true;
     let mut second = page_from_template("Blank", "SecondPage");
     crate::setting::visual::apply_app_bar_default(&p, &mut second);
@@ -818,7 +756,6 @@ pub fn general_sample(media: &std::path::Path) -> crate::core::model::Project {
     let order = vec![p.pages[0].id, second.id];
     p.pages.push(second);
     setting::navbar::ORDER.store(&mut p, &order);
-    // A walkthrough on the home page's App Bar title, its content a component, started by a button.
     let component = Component { id: new_id(), name: "TourContent".into(), root: { let mut n = Node::new(Kind::Text); *n.props.text_mut() = "Hello".into(); n } };
     let content = component.id;
     p.components.push(component);
@@ -856,14 +793,12 @@ mod export_tests {
         assert!(main.contains("responsiveVisibility(context: context, phone: true, tablet: true, tabletLandscape: false, desktop: false)"), "{main}");
         assert!(!main.contains("SafeArea(top: false, child: Container("), "{main}");
         let home = files.iter().find(|f| f.path.ends_with("home_page.dart") || f.path.contains("home_page/")).map(|f| f.text.clone()).unwrap();
-        // The home page existed before: its bar keeps its own back button (none); the new page's follows the App Bar.
         let second = files.iter().find(|f| f.path.contains("second_page")).map(|f| f.text.clone()).unwrap();
         assert!(second.contains("Icons.chevron_left_rounded, size: 26.0") && second.contains("automaticallyImplyLeading: true"), "{second}");
         assert!(home.contains("titleLarge.override(color: const Color(0xFFFFFFFF), fontSize: 20.0, fontFamily: 'Inter')"), "{home}");
         assert!(home.contains(&format!("('{}'), child: Text(", app_bar_title_id(&p.pages[0]))), "{home}");
         let tours_file = file("lib/walkthroughs/walkthroughs.dart");
         assert!(tours_file.contains("TourContent()") && tours_file.contains("alignSkip: Alignment.topRight") && tours_file.contains("color: const Color(0xCC000000)"), "{tours_file}");
-        // The disabled step is left out.
         assert_eq!(tours_file.matches("TargetFocus(").count(), 1, "{tours_file}");
         let pubspec = file("pubspec.yaml");
         assert!(pubspec.contains("flutter_launcher_icons:") && pubspec.contains("adaptive_icon_background: \"#FFFFFF\""), "{pubspec}");

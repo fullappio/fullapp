@@ -1,11 +1,6 @@
-//! Named states for the left/right panel parity pass (`--audit <dir> --panel-parity-only`): each
-//! one sets the rebuild up and scripts real clicks, hovers and typing, so its screenshot shows the
-//! same moment as the original's capture in evidence/original-screens20261114/panels/.
-
 use crate::studio::{FlowApp, LeftTab};
 use crate::editor::Editor;
 
-/// One scripted input, aimed at the first visible text shape with this exact text.
 #[derive(Clone, Copy)]
 pub enum Step {
     Click(&'static str),
@@ -13,7 +8,6 @@ pub enum Step {
     Hover(&'static str),
 }
 
-/// Every state, with the left tab it opens on.
 pub fn cases() -> Vec<(&'static str, LeftTab)> {
     let mut v = vec![];
     for name in [
@@ -60,7 +54,6 @@ pub fn cases() -> Vec<(&'static str, LeftTab)> {
         (vec!["P14-AppEvents", "P14-Hover-Plus", "P14-Hover-Docs"], LeftTab::AppEvents),
         (vec!["P15-Theme", "P15-StartFrom", "P15-Hover-Dark", "P15-Hover-AddColor"], LeftTab::Theme),
         (vec!["P16-Settings"], LeftTab::Settings),
-        // Project YAMLs (code menu): the tree, a widget's file, an edit with an error.
         (vec!["P17-Yamls", "P17-Yamls-Node", "P17-Yamls-Error"], LeftTab::Pages),
     ] {
         for name in names { v.push((name, tab)); }
@@ -71,23 +64,15 @@ pub fn cases() -> Vec<(&'static str, LeftTab)> {
     for name in ["P06-Firestore", "P06-Hover-Gear", "P06-Hover-Plus", "P06-Create", "P06-Settings"] {
         v.push((name, LeftTab::Firestore));
     }
-    // Custom Code files (evidence/rubriques20261114/orig/03-custom-code) and the page's State
-    // Management tab (orig/02-page-tabs).
     for (name, _) in FILE_STATES { v.push((name, LeftTab::Pages)); }
     for (name, _) in CUSTOM_STATES { v.push((name, LeftTab::Pages)); }
     for name in ["R-page-state-draft", "R-page-state-type", "R-page-state-string", "R-page-state-list", "R-page-state-field", "R-page-state-expanded"] {
         v.push((name, LeftTab::Pages));
     }
-    // The page's Actions tab (orig/04-actions): Action Blocks, + Add Action, each category open,
-    // the trigger menu and Action 1's ⋮.
     for name in ACTION_STATES.iter().map(|(n, _)| *n) { v.push((name, LeftTab::Pages)); }
-    // The page's Backend Query window (orig/05-backend): its type menu, then each type.
     for (name, _) in BACKEND_STATES { v.push((name, LeftTab::Pages)); }
-    // A Container's Animations tab (orig/06-animations).
     for name in ANIM_STATES { v.push((name, LeftTab::Pages)); }
-    // A Container in a ListView, its properties scrolled page by page (orig/07-properties).
     for name in PROP_STATES { v.push((name, LeftTab::Pages)); }
-    // Widgets whose properties were changed in the panel, to see the canvas follow.
     for name in ["R-edit-radiobutton", "R-edit-pincode", "R-edit-dropdown", "R-edit-checkboxgroup", "R-edit-switch", "R-edit-textfield",
         "R-edit-barcode", "R-edit-calendar", "R-edit-placepicker", "R-edit-expandable",
         "R-edit-chart", "R-edit-transform", "R-edit-googlemap", "R-edit-staticmap", "R-edit-videoplayer", "R-edit-mediadisplay",
@@ -95,7 +80,6 @@ pub fn cases() -> Vec<(&'static str, LeftTab)> {
     v
 }
 
-/// The Animations states, each matching one capture of the original (orig/06-animations).
 pub const ANIM_STATES: &[&str] = &[
     "R-anim-pageload", "R-anim-trigger", "R-anim-menu", "R-anim-search-sh", "R-anim-fade", "R-anim-kebab", "R-anim-curve", "R-anim-variable",
     "R-anim-folded", "R-anim-apply-same", "R-anim-pl-fade", "R-anim-paste-one", "R-anim-paste-both", "R-anim-three-folded",
@@ -104,20 +88,16 @@ pub const ANIM_STATES: &[&str] = &[
     "R-anim-add-existing",
 ];
 
-/// The Container's properties, scrolled 880 pixels at a time like the original's captures.
 pub const PROP_STATES: &[&str] = &["R-prop-container-0", "R-prop-container-1", "R-prop-container-2", "R-prop-container-3", "R-prop-container-4",
     "R-prop-docs-0", "R-prop-docs-advanced-0", "R-prop-docs-advanced-1", "R-prop-docs-advanced-2"];
 
-/// A Container inside a ListView, selected, its properties scrolled to one page.
 fn prop_setup(name: &str, editor: &mut Editor, ctx: &egui::Context) {
     use crate::core::model::{Kind, Node};
     let page: f32 = name.rsplit('-').next().and_then(|n| n.parse().ok()).unwrap_or(0.0);
-    // The original's Container (the list's card): no size, a 12 radius on every corner.
     let mut container = Node::new(Kind::Container);
     container.props.width_mode = crate::core::model::SizeMode::Auto;
     container.props.height_mode = crate::core::model::SizeMode::Auto;
     *container.props.radius_mut() = 12.0;
-    // The original's card opens its page on tap: one action (its tree shows the action mark).
     if name.contains("docs") { container.flows.push(crate::core::model::ActionFlow { trigger: crate::core::model::Trigger::OnTap, actions: vec![crate::core::model::Action::NavigateBack] }); }
     let id = container.id;
     let list = Node::new(Kind::ListView).kids(vec![container]);
@@ -125,11 +105,9 @@ fn prop_setup(name: &str, editor: &mut Editor, ctx: &egui::Context) {
     editor.selected = Some(id);
     editor.right = if name.contains("docs") { crate::studio::RightTab::Documentation } else { crate::studio::RightTab::Properties };
     if name.contains("advanced") { ctx.data_mut(|d| d.insert_temp(egui::Id::new(("semantics_open", id)), true)); }
-    // The original's captures scrolled 22 lines (880 px) for the properties, 20 (800 px) for the docs.
     ctx.data_mut(|d| d.insert_temp(egui::Id::new("audit_right_scroll"), page * if name.contains("docs") { 800.0 } else { 880.0 }));
 }
 
-/// Sets up one Animations state on a selected Container.
 fn anim_setup(name: &str, app: &mut FlowApp, ctx: &egui::Context) {
     use crate::editor::property::animation::{added, audit};
     use crate::core::model::{AnimTrigger as T, Effect as E};
@@ -161,7 +139,6 @@ fn anim_setup(name: &str, app: &mut FlowApp, ctx: &egui::Context) {
         "R-anim-paste-all-open" => (1, stack(&[E::Slide, E::Tint, E::Shimmer], T::OnActionTrigger), false, "", vec![0, 1, 2], fade.first().cloned(), Some(stack(&all, T::OnActionTrigger)), true, None),
         "R-anim-all-folded" => (1, stack(&[E::Fade, E::Shake, E::Slide, E::Rotate, E::Saturate, E::Tint, E::Scale, E::Blur, E::Tilt, E::Flip, E::Shimmer], T::OnActionTrigger),
             false, "", (0..11).collect(), fade.first().cloned(), Some(stack(&all, T::OnActionTrigger)), false, None),
-        // A page-load Fade, then the 11 copied effects added folded after it (orig/11-add-existing/06).
         "R-anim-add-existing" => {
             let mut v = stack(&[E::Fade], T::OnPageLoad);
             v.extend(stack(&[E::Fade, E::Shake, E::Slide, E::Rotate, E::Saturate, E::Tint, E::Scale, E::Blur, E::Tilt, E::Flip, E::Shimmer], T::OnPageLoad));
@@ -178,14 +155,11 @@ fn anim_setup(name: &str, app: &mut FlowApp, ctx: &egui::Context) {
     audit(ctx, id, tab, menu, query, &folded, one, every, paste_open, open);
 }
 
-/// The Backend Query window's states and the type each shows (None for the open menu), in the
-/// order of the original's menu for a project without Supabase tables.
 pub const BACKEND_STATES: &[(&str, Option<usize>)] = &[
     ("R-page-backend-menu", None), ("R-page-backend-collection", Some(0)), ("R-page-backend-docref", Some(1)), ("R-page-backend-apicall", Some(2)),
     ("R-page-backend-sqlite", Some(3)), ("R-page-backend-algolia", Some(4)), ("R-page-backend-customclass", Some(5)),
 ];
 
-/// The page Actions states and the category each opens ("" for none).
 pub const ACTION_STATES: &[(&str, &str)] = &[
     ("R-page-actions-blocks", ""), ("R-page-actions-added", ""), ("R-page-actions-trigger", ""), ("R-page-actions-kebab", ""),
     ("R-page-actions-navigation", "Navigation"), ("R-page-actions-backend", "Backend/Database"), ("R-page-actions-state", "State Management"),
@@ -195,7 +169,6 @@ pub const ACTION_STATES: &[(&str, &str)] = &[
     ("R-page-actions-accessibility", "Accessibility"),
 ];
 
-/// The Custom Code file states: the file opened, and what is open on it.
 pub const FILE_STATES: &[(&str, &str)] = &[
     ("F01-main", "lib/main.dart"), ("F02-main-initial", "lib/main.dart"), ("F03-main-final", "lib/main.dart"),
     ("F04-main-variable", "lib/main.dart"), ("F05-main-setvariable", "lib/main.dart"), ("F06-main-discard", "lib/main.dart"),
@@ -212,9 +185,6 @@ pub const FILE_STATES: &[(&str, &str)] = &[
     ("F25-appdelegate-snippet", "ios/Runner/AppDelegate.swift"), ("F26-podfile", "ios/Podfile"),
 ];
 
-/// Opens the state's file in the Custom Code scope and, once the panel supports it, what the
-/// original showed open on it (a chooser, an add dialog, a new variable, the discard prompt).
-/// A new custom function, action or widget open in the code editor (orig/08-custom-items).
 pub const CUSTOM_STATES: &[(&str, &str)] = &[
     ("F30-cfunction", "Functions"), ("F31-caction", "Actions"), ("F32-cwidget", "Widgets"),
     ("F33-cfunction-type", "Functions"), ("F34-cfunction-arg", "Functions"), ("F35-cfunction-copilot", "Functions"), ("F36-cfunction-discard", "Functions"),
@@ -234,7 +204,6 @@ fn file_setup(name: &str, app: &mut FlowApp, ctx: &egui::Context) {
     }
     let Some((_, path)) = FILE_STATES.iter().find(|(n, _)| *n == name) else { return };
     ctx.data_mut(|d| d.insert_temp(egui::Id::new("file_explorer_scope"), 3usize));
-    // Its folder unfolded around it, as after clicking it in the original's tree.
     if let Some((_, label, _)) = crate::editor::code::file_editor::FILES.iter().find(|f| f.2 == *path) {
         ctx.data_mut(|d| d.insert_temp(egui::Id::new("reveal_explorer_row"), label.to_string()));
     }
@@ -242,8 +211,6 @@ fn file_setup(name: &str, app: &mut FlowApp, ctx: &egui::Context) {
     crate::editor::code::file_editor::audit_state(app, name);
 }
 
-/// Right-panel states: one widget of each kind captured in the original's test page
-/// (evidence/original-screens20261114/right/), selected inside a Column with the Properties tab open.
 pub const RIGHT_WIDGETS: &[(&str, &str)] = &[
     ("R-aspectratio", "AspectRatio"), ("R-audioplayer", "AudioPlayer"), ("R-badge", "Badge"), ("R-barcode", "Barcode"),
     ("R-blur", "Blur"), ("R-button", "Button"), ("R-calendar", "Calendar"), ("R-card", "Card"), ("R-carousel", "Carousel"),
@@ -269,11 +236,8 @@ pub const RIGHT_WIDGETS: &[(&str, &str)] = &[
 fn right_setup(name: &str, app: &mut FlowApp) {
     use crate::core::model::{Kind, Node, PALETTE};
     app.right = crate::studio::RightTab::Properties;
-    // The original's widget captures (right/live/*-0.png, 1500x1346) had its right panel
-    // starting at x 1188: 318 px with this panel's margins.
     if RIGHT_WIDGETS.iter().any(|(n, _)| *n == name) && std::env::var("FULLAPP_PARITY_LIVE").is_ok() { app.right_panel_width = Some(318.0); }
     if name == "R-page" { app.selected = None; return; }
-    // The page's other tabs (right/pagetabs/page-*).
     if let Some(tab) = match name { "R-page-actions" => Some(crate::studio::RightTab::Actions), n if n.starts_with("R-page-backend") => Some(crate::studio::RightTab::BackendQuery),
         "R-page-anim" => Some(crate::studio::RightTab::Animations), n if n.starts_with("R-page-state") => Some(crate::studio::RightTab::LocalState),
         n if n.starts_with("R-page-actions-") => Some(crate::studio::RightTab::Actions), _ => None } {
@@ -282,7 +246,6 @@ fn right_setup(name: &str, app: &mut FlowApp) {
         if let Some(page) = app.page_mut() { page.state.clear(); page.on_load.clear(); }
         return;
     }
-    // The other tabs of a ListTile (right/live/tab-*).
     let tab = match name { "R-tab-actions" => Some(crate::studio::RightTab::Actions), "R-tab-backend" => Some(crate::studio::RightTab::BackendQuery),
         "R-tab-anim" => Some(crate::studio::RightTab::Animations), "R-tab-docs" => Some(crate::studio::RightTab::Documentation), _ => None };
     let name = if tab.is_some() { "R-listtile" } else { name };
@@ -290,7 +253,6 @@ fn right_setup(name: &str, app: &mut FlowApp) {
     let kinds: Vec<Kind> = PALETTE.iter().flat_map(|c| c.kinds.iter().copied()).collect();
     let Some(kind) = kinds.into_iter().find(|k| k.label() == *label) else { return };
     let node = Node::new(kind);
-    // The Rive panel lists what it reads in the file: read it before the screenshot.
     if kind == Kind::RiveAnimation { crate::render::rive::file::load_now(&crate::editor::property::widget_specs::text(&node.props, kind, "path")); }
     let id = node.id;
     let column = Node::new(Kind::Column).kids(vec![node]);
@@ -299,7 +261,6 @@ fn right_setup(name: &str, app: &mut FlowApp) {
     if let Some(tab) = tab { app.right = tab; }
 }
 
-/// State that isn't reached by clicking (which tab of the palette, a search).
 pub fn setup(name: &str, app: &mut FlowApp, ctx: &egui::Context) {
     if name.starts_with("R-") {
         right_setup(name, app);
@@ -339,8 +300,6 @@ pub fn setup(name: &str, app: &mut FlowApp, ctx: &egui::Context) {
             return;
         }
         if let Some((_, kind)) = BACKEND_STATES.iter().find(|(n, _)| *n == name) {
-            // The original's project has no collections, API calls, SQLite queries, Algolia
-            // indexes or Supabase tables: each type shows what's missing.
             app.project.setup().collections.clear();
             app.project.setup().api_calls.clear();
             app.project.setup().data_types.retain(|t| t.folder != "Supabase");
@@ -386,7 +345,6 @@ pub fn setup(name: &str, app: &mut FlowApp, ctx: &egui::Context) {
         app.root().and_then(|r| find(r, kind))
     };
     if name.starts_with("P02-") {
-        // A "pages" folder holding the first page, as in the original's test project.
         if let Some((id, _)) = &home {
             let mut config = crate::editor::code::file_editor::configuration(&app.project);
             config.folders.push(crate::editor::code::file_editor::Folder { name: "pages".into(), pages: vec![*id], ..Default::default() });
@@ -406,7 +364,6 @@ pub fn setup(name: &str, app: &mut FlowApp, ctx: &egui::Context) {
         if name == "P08-Constants" { app.project.setup().constants.clear(); }
     }
     if name.starts_with("P07-") {
-        // The test project's data types (panels/07-datatypes/00-page).
         use crate::core::model::{DataType, VarType, Variable};
         let fields = [("service", VarType::String), ("date", VarType::DateTime), ("time", VarType::String), ("clientName", VarType::String), ("phone", VarType::String), ("notes", VarType::String)]
             .into_iter().map(|(n, t)| Variable::new(n, t, "")).collect();
@@ -436,7 +393,6 @@ pub fn setup(name: &str, app: &mut FlowApp, ctx: &egui::Context) {
     }
 }
 
-/// The scripted inputs of a state, by frame.
 pub fn steps(name: &str) -> Vec<(u32, Step)> {
     use Step::*;
     match name {
@@ -511,8 +467,6 @@ pub fn steps(name: &str) -> Vec<(u32, Step)> {
     }
 }
 
-/// Where a text shape with exactly this text is drawn and visible. Bounds may come first:
-/// "x<400,y>100:Name" keeps to that part of the window (the left panel below the top bar).
 fn locate(shapes: &[egui::epaint::ClippedShape], label: &str) -> Option<egui::Pos2> {
     let (bounds, name) = match label.split_once(':') {
         Some((b, n)) if !b.is_empty() && b.split(',').all(|c| (c.starts_with('x') || c.starts_with('y')) && (c.contains('<') || c.contains('>'))) => (b, n),
@@ -541,8 +495,6 @@ fn locate(shapes: &[egui::epaint::ClippedShape], label: &str) -> Option<egui::Po
     None
 }
 
-/// The input events for this frame, read against the previous frame's shapes. A hover lasts until
-/// the next step; a click presses on its frame and releases on the next.
 pub fn events(name: &str, frame: u32, shapes: &[egui::epaint::ClippedShape], held: &mut Option<egui::Pos2>) -> Vec<egui::Event> {
     let press = |pos: egui::Pos2, pressed: bool| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
     let steps = steps(name);
@@ -562,7 +514,6 @@ pub fn events(name: &str, frame: u32, shapes: &[egui::epaint::ClippedShape], hel
                     events.extend([egui::Event::PointerMoved(pos), button(true), button(false)]);
                 }
             }
-            // One move, then the pointer rests (tooltips wait for a still pointer).
             Step::Hover(label) if frame == *at || frame == *at + 1 => {
                 if frame == *at { *held = locate(shapes, label); }
                 if let Some(pos) = *held { events.push(egui::Event::PointerMoved(pos)); }

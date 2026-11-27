@@ -1,15 +1,3 @@
-//! The bottom bar's environment menu and its Issues and Suggestions panels, as FlutterFlow Studio 7.2.44 draws them
-//! (evidence/settings-parite-20261121/flutterflow/07-barre-du-bas/01-barre).
-//!
-//! - The environment button opens « ENVIRONMENT »: the environments of Settings › Dev Environments
-//!   (crate::setting::project_setup::environment::page::environments), the active one checked, then « Manage environments », which opens that
-//!   page. Choosing one makes it the project's active environment (`Project::current_env`), the one the page shows and
-//!   the export writes in lib/environment_values.dart.
-//! - The issues indicator: « No issues » with a green check, else the warnings and the errors with their counts (the
-//!   original shows « Warnings » without its count at zero: FullApp says « 0 Warnings »). A click opens « Issues N »:
-//!   tabs Warnings / Errors, each problem its source in bold and its message (crate::core::diagnostics::entry), the empty
-//!   states of each tab. A click on a problem opens its place (the settings page of a settings problem, the widget,
-//!   the custom code's line) and closes the panel.
 use crate::studio::{Editing, LeftTab};
 use crate::core::diagnostics::{Diagnostic, Place, Severity};
 use egui::{pos2, vec2, Align2, Color32, FontFamily, FontId, Id, Rect, Response, Sense, Stroke, StrokeKind, Ui};
@@ -18,7 +6,6 @@ use crate::editor::data::schema::SchemaUi;
 
 pub const TEXT: Color32 = fullapp_ui::control::TEXT;
 pub const MUTED: Color32 = fullapp_ui::control::MUTED;
-/// Sampled on the original (09-erreur-survol, 02-menu-environnement).
 pub const PANEL: Color32 = Color32::from_rgb(0x16, 0x18, 0x1B);
 pub const EDGE: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
 pub const HOVER: Color32 = Color32::from_rgb(0x23, 0x28, 0x2E);
@@ -32,7 +19,6 @@ pub const ORANGE: Color32 = Color32::from_rgb(0xFB, 0x8C, 0x00);
 
 const WRENCH: char = '\u{e1b1}';
 const CHECK: char = '\u{e06c}';
-/// Lucide « settings-2 », the original's icon of « Manage environments ».
 const SETTINGS_2: char = '\u{e245}';
 const CIRCLE_CHECK: char = '\u{e226}';
 const CIRCLE_ALERT: char = '\u{e077}';
@@ -45,12 +31,10 @@ fn lucide(size: f32) -> FontId { FontId::new(size, FontFamily::Name("lucide-ligh
 fn regular(size: f32) -> FontId { fullapp_ui::control::regular(size) }
 fn semibold(size: f32) -> FontId { fullapp_ui::control::semibold(size) }
 
-/// Which panel is open over the bar, and its tab.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Open {
     #[default]
     None,
-    /// « Issues »: the Warnings tab or the Errors tab.
     Issues { errors: bool },
     Suggestions,
 }
@@ -64,9 +48,6 @@ pub fn set_open(ctx: &egui::Context, o: Open) {
     ctx.data_mut(|d| { d.insert_temp(open_id(), o); d.remove::<f32>(scroll_id()); });
 }
 
-// ------------------------------------------------------------------------------------------------ the bar's buttons
-
-/// A button of the bar: its icon and label, on a chip while its menu or panel is open (`on`).
 pub fn chip(ui: &mut Ui, id: Id, glyph: char, glyph_color: Color32, label: &str, color: Color32, on: bool) -> Response {
     let font = regular(12.5);
     let w = ui.painter().layout_no_wrap(label.to_string(), font.clone(), color).size().x;
@@ -78,7 +59,6 @@ pub fn chip(ui: &mut Ui, id: Id, glyph: char, glyph_color: Color32, label: &str,
     response
 }
 
-/// The environment button and its menu.
 pub fn environment(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     let active = crate::setting::project_setup::environment::page::active(&editor.project);
@@ -128,14 +108,12 @@ pub fn environment(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
             open_settings(schema, editor, "Dev Environments");
             showing = false;
         }
-        // A click elsewhere or Escape closes it, as a menu.
         let outside = ctx.input(|i| i.pointer.any_pressed()) && !area.response.contains_pointer() && !button.contains_pointer();
         if outside || ctx.input(|i| i.key_pressed(egui::Key::Escape)) { showing = false; }
     }
     ctx.data_mut(|d| d.insert_temp(menu_id(), showing));
 }
 
-/// Opens a settings page (its name as `settings_parity::section_index` reads it).
 pub fn open_settings(schema: &mut SchemaUi, editor: &mut Editor, name: &str) {
     if let Some(index) = crate::gate::settings_parity::section_index(name) {
         editor.left = LeftTab::Settings;
@@ -143,20 +121,16 @@ pub fn open_settings(schema: &mut SchemaUi, editor: &mut Editor, name: &str) {
     }
 }
 
-/// « 0 Warnings », « 1 Warning », « 7 Errors »: the original shows a bare « Warnings » at zero beside errors, which
-/// reads as some warnings.
 pub fn count(n: usize, singular: &str, plural: &str) -> String {
     if n == 1 { format!("1 {singular}") } else { format!("{n} {plural}") }
 }
 
-/// The issues indicator, the suggestions button and their panels; right to left as the bar lays them out.
 pub fn issues(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, diagnostics: &[Diagnostic]) {
     let ctx = ui.ctx().clone();
     let errors = diagnostics.iter().filter(|d| d.severity == Severity::Error).count();
     let warnings = diagnostics.iter().filter(|d| d.severity == Severity::Warning).count();
     let suggestions = diagnostics.iter().filter(|d| d.severity == Severity::Suggestion).count();
     let mut state = open(&ctx);
-    // Review aid (`--issues-open errors|warnings`): the list shown open in a screenshot.
     if let Some(level) = ctx.data(|d| d.get_temp::<u8>(Id::new("review_issues_open"))) {
         if state == Open::None { state = Open::Issues { errors: level == 2 }; }
     }
@@ -203,7 +177,6 @@ pub fn issues(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, diagnosti
     if state == Open::None { ctx.data_mut(|d| d.remove::<u8>(Id::new("review_issues_open"))); }
 }
 
-/// The panel: its title and count, the close button, the tabs (Issues), the problems or the empty state.
 fn panel(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context, rect: Rect, state: &mut Open, title: &str, count: Option<usize>, tabs: Option<(usize, usize, bool)>, list: &[&Diagnostic]) {
     let mut go = None;
     egui::Area::new(Id::new("bottom-bar-panel")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ctx, |ui| {
@@ -256,7 +229,6 @@ fn panel(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context, rect: 
             ui.painter().text(pos2(area.center().x, mid + 26.5), Align2::CENTER_CENTER, sub, regular(12.0), MUTED);
             return;
         }
-        // The problems, scrolled by the wheel over them.
         let entries: Vec<_> = list.iter().map(|d| (crate::core::diagnostics::entry(&editor.project, d), d.severity)).collect();
         let wrap = rect.width() - 88.0;
         let galleys: Vec<_> = entries.iter().map(|(e, _)| {
@@ -337,17 +309,14 @@ mod tests {
         click(&ctx, &mut app, SIZE, "Production");
         let shown = texts(&ctx, &mut app);
         for t in ["ENVIRONMENT", "Staging", "Manage environments"] { assert!(shown.iter().any(|s| s == t), "{t}: {shown:?}"); }
-        // The old second column « Development » is not an environment of Dev Environments.
         assert!(!shown.iter().any(|s| s == "Development"), "{shown:?}");
         click(&ctx, &mut app, SIZE, "Staging");
         assert_eq!(app.project.current_env, "Staging");
         assert_eq!(crate::setting::project_setup::environment::page::active(&app.project), "Staging");
         let shown = texts(&ctx, &mut app);
         assert!(!shown.iter().any(|s| s == "ENVIRONMENT"), "the menu closes");
-        // The export writes the active environment's values.
         let file = crate::editor::data::schema::env_file(&app.project).unwrap().text;
         assert!(file.contains("currentEnvironment = 'Staging'") && file.contains("https://staging"), "{file}");
-        // « Manage environments » opens Settings › Dev Environments.
         click(&ctx, &mut app, SIZE, "Staging");
         click(&ctx, &mut app, SIZE, "Manage environments");
         assert_eq!(app.schema.settings_sel, crate::gate::settings_parity::section_index("Dev Environments").unwrap());
@@ -356,7 +325,6 @@ mod tests {
 
     #[test]
     fn the_issues_panel_shows_each_tab_and_opens_the_page_of_a_problem() {
-        // A blank project: « No issues », the empty tabs.
         let (ctx, mut app) = editor(crate::gate::settings_parity::start_project("mytesta"), "OneSignal");
         click(&ctx, &mut app, SIZE, "No issues");
         let shown = texts(&ctx, &mut app);
@@ -364,8 +332,6 @@ mod tests {
         click(&ctx, &mut app, SIZE, "Warnings");
         let shown = texts(&ctx, &mut app);
         for t in ["No warnings", "Nothing will hurt the user experience."] { assert!(shown.iter().any(|s| s == t), "{t}: {shown:?}"); }
-        // An environment value left empty: « 1 Error », its source in bold and its message; a click opens Dev
-        // Environments and closes the panel.
         let mut p = crate::gate::settings_parity::start_project("mytesta");
         p.env_values.push(crate::editor::data::schema::EnvValue { name: "apiBaseUrl".into(), ..Default::default() });
         let (ctx, mut app) = editor(p, "OneSignal");

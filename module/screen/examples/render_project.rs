@@ -1,4 +1,3 @@
-//! Render a saved comparison scene without starting the editor.
 fn main() -> anyhow::Result<()> {
     let args: Vec<_> = std::env::args().collect();
     anyhow::ensure!(

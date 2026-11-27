@@ -129,7 +129,6 @@ pub fn draw(ui: &mut Ui, x: f32, w: f32, t: f32, node: u64, salt: u64, p: &mut W
 
 fn tp_text() -> egui::Color32 { fullapp_ui::control::TEXT }
 
-/// The colour a block shows unset: a theme colour by its name, « White » the white a Button's text has.
 pub fn default_color(name: &str) -> ColorRef {
     if name == "White" { ColorRef::Custom([255, 255, 255, 255]) } else { ColorRef::theme(name) }
 }

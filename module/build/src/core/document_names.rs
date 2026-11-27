@@ -1,10 +1,6 @@
-//! Local editor safeguards: names must remain distinct after Flutter code generation.
-//! These are reconstruction rules, not recovered FlutterFlow validation constants.
 use crate::{studio::Editing, core::model::Project};
 
 pub fn name_error(project: &Project, name: &str, exclude: Option<Editing>) -> Option<String> {
-    // A hyphen is allowed: FlutterFlow keeps page and component names such as « HomePage-2 », « ai-chat » or
-    // « ContactUs-01 » (the marketplace's templates), whose code drops it (home_page2_widget.dart, HomePage2Widget).
     if !name.starts_with(|c: char| c.is_ascii_alphabetic())
         || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
         return Some("Start with a letter and use only letters, numbers, underscores or hyphens.".into());

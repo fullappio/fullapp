@@ -1,9 +1,3 @@
-//! PROJECT SETUP › Project Dependencies as FlutterFlow Studio 7.2.44 draws it, measured on its captures
-//! (evidence/settings-parite-20261121/flutterflow/02-project-setup/06-project-dependencies, 1600×1000): the header with
-//! « Dependencies are up to date » or « Update Dependencies », the four tabs (FullApp Libraries with its count, Custom
-//! Pub Dependencies, Custom Class Sources, FullApp Pub Dependencies), their tables and « + Add … » buttons, the inline
-//! library picker, the version list and the error toast. The dialogs are in dependencies_dialogs.rs, what is saved and
-//! exported in dependencies_model.rs.
 use crate::studio::FlowApp;
 use crate::setting::project_setup::dependency::dialogs as dialogs;
 use crate::setting::project_setup::dependency::model as model;
@@ -21,7 +15,6 @@ pub const TIP_REMOVE_CLASS: &str = "Remove class source";
 pub const TIP_CURRENT: &str = "The current content of the library project, even if it's not published.\n\nWe recommend using a specific version.";
 pub const ADD_LIBRARY_HINT: &str = "Select library project, or paste project ID, to add as a dependency";
 
-// Colours sampled on the captures.
 pub const TEAL: Color32 = Color32::from_rgb(0x40, 0x90, 0x86);
 pub const CHIP_FILL: Color32 = Color32::from_rgb(0x1D, 0x21, 0x25);
 pub const CHIP_EDGE: Color32 = Color32::from_rgb(0x23, 0x27, 0x2C);
@@ -37,22 +30,16 @@ pub const LUCIDE_TEXT_QUOTE: char = '\u{e49e}';
 pub const LUCIDE_FILE_CODE: char = '\u{e0c3}';
 pub const LUCIDE_PANEL_BOTTOM: char = '\u{e42c}';
 
-/// The content's widest row (409…1561).
 const ROW_W: f32 = 1152.0;
-/// The Version column of the library table (two thirds) and of the pub tables (half).
 const LIB_VERSION_X: f32 = 768.0;
 const PUB_VERSION_X: f32 = 584.0;
 
-/// The page's state between frames.
 #[derive(Clone, Default)]
 pub struct Ui_ {
-    /// The inline library picker is open (« + Add Library » clicked), with what is typed.
     pub adding: bool,
     pub query: String,
-    /// The version list open on a library's row (its index), with its search.
     pub versions: Option<usize>,
     pub version_query: String,
-    /// Its search takes the focus once the click that opened it is over.
     pub version_focus: bool,
 }
 pub fn state(ctx: &egui::Context) -> Ui_ { ctx.data(|d| d.get_temp::<Ui_>(Id::new("deps-page"))).unwrap_or_default() }
@@ -88,8 +75,6 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     space(ui, 24.0);
 }
 
-/// « ✓ Dependencies are up to date », or the « ⟳ Update Dependencies » button when what pubspec.yaml depends on
-/// changed since the dependencies were last resolved.
 fn status(app: &mut FlowApp, ui: &mut Ui, right: f32, cy: f32) {
     if model::up_to_date(&app.project) {
         let t = text(ui, pos2(right, cy), Align2::RIGHT_CENTER, "Dependencies are up to date", regular(BODY), MUTED);
@@ -109,8 +94,6 @@ fn status(app: &mut FlowApp, ui: &mut Ui, right: f32, cy: f32) {
     if resp.clicked() { update_dependencies(app); }
 }
 
-/// Update Dependencies: each library's content copied again from its project at the version chosen (`current`
-/// follows the project as it is now), the custom packages' versions asked again of pub.dev, then marked resolved.
 pub fn update_dependencies(app: &mut FlowApp) {
     if !model::offline() { app.reload_projects(); }
     let libraries: Vec<crate::core::model::Project> = model::catalog(&app.projects, &app.project).into_iter().map(|e| e.project.clone()).collect();
@@ -119,7 +102,6 @@ pub fn update_dependencies(app: &mut FlowApp) {
     model::mark_resolved(app.project.scope());
 }
 
-/// The tabs (13, the chosen one bold with a 2-point accent line under it, 24 apart); the one clicked.
 fn tabs(ui: &mut Ui, x: f32, current: usize, libraries: usize) -> Option<usize> {
     space(ui, 14.0);
     let r = row(ui, 48.0);
@@ -156,7 +138,6 @@ pub fn text_button(ui: &mut Ui, rect: Rect, label_text: &str, id: Id, primary: b
     button_look(ui, rect, '\0', label_text, id, true, semibold(BODY), look).clicked()
 }
 
-/// A filled accent button « + label », `w` wide; clicked.
 fn add_button(ui: &mut Ui, x: f32, label_text: &str, id: Id) -> bool {
     let galley = ui.painter().layout_no_wrap(label_text.to_string(), regular(BODY), Color32::WHITE);
     let r = row(ui, 32.0);
@@ -170,7 +151,6 @@ fn add_button(ui: &mut Ui, x: f32, label_text: &str, id: Id) -> bool {
     resp.clicked()
 }
 
-/// A table: its card (corners 8), the header row (« Name », the second column's label at `second`), `rows` rows of `h`.
 fn table(ui: &mut Ui, x: f32, second: (f32, &str), rows: usize, h: f32) -> Vec<Rect> {
     let r = row(ui, 36.0 + rows as f32 * h);
     let rect = Rect::from_min_max(pos2(x, r.top()), pos2(x + ROW_W, r.bottom()));
@@ -194,7 +174,6 @@ pub fn row_icon(ui: &mut Ui, center: egui::Pos2, glyph: char, id: Id, tooltip: &
     resp.clicked()
 }
 
-/// A chip of a library's row: « Pages 1 » (the label muted, the count bold), 20 high; its rect and whether clicked.
 fn count_chip(ui: &mut Ui, x: f32, cy: f32, label_text: &str, count: usize, id: Id, clip: Rect) -> (Rect, bool) {
     let l = ui.painter().layout_no_wrap(label_text.to_string(), regular(NOTE), MUTED);
     let c = ui.painter().layout_no_wrap(count.to_string(), semibold(NOTE), TEXT);
@@ -210,7 +189,6 @@ fn count_chip(ui: &mut Ui, x: f32, cy: f32, label_text: &str, count: usize, id: 
     (rect, resp.clicked())
 }
 
-/// What fades the chips out where the Version column starts (the original's: 20 points to the page's colour).
 fn fade(ui: &Ui, right: f32, top: f32, bottom: f32) {
     let mut mesh = egui::Mesh::default();
     let bg = PANEL;
@@ -224,8 +202,6 @@ fn fade(ui: &Ui, right: f32, top: f32, bottom: f32) {
     mesh.add_triangle(0, 2, 3);
     ui.painter().add(egui::Shape::mesh(mesh));
 }
-
-// ------------------------------------------------------------------------------------------------ libraries
 
 fn libraries(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let deps = model::library_deps(&app.project);
@@ -256,8 +232,6 @@ fn libraries(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     set_state(ui.ctx(), s);
 }
 
-/// A library's row: its name and ↗ (opens the library project), View Details, the chips (each opens the details with
-/// its section unfolded), the version list, the bin. Whether the bin was clicked.
 fn library_row(app: &mut FlowApp, ui: &mut Ui, x: f32, i: usize, dep: &model::LibraryDep, r: Rect, s: &mut Ui_) -> bool {
     let cy = r.center().y;
     let content = model::vendored(&app.project, &dep.id).unwrap_or_default();
@@ -285,7 +259,6 @@ fn library_row(app: &mut FlowApp, ui: &mut Ui, x: f32, i: usize, dep: &model::Li
         cx = cr.right() + 6.0;
     }
     if cx > clip.right() { fade(ui, clip.right(), r.top() + 1.0, r.bottom() - 1.0); }
-    // The version chosen and its list.
     let shown = if dep.version.is_empty() { model::CURRENT.to_string() } else { dep.version.clone() };
     let g = ui.painter().layout_no_wrap(shown.clone(), regular(BODY), TEXT);
     let vbox = Rect::from_min_size(pos2(version_x, cy - 13.0), vec2(g.size().x + 37.0, 26.0));
@@ -309,7 +282,6 @@ fn library_row(app: &mut FlowApp, ui: &mut Ui, x: f32, i: usize, dep: &model::Li
     row_icon(ui, pos2(r.right() - 30.0, cy), crate::studio::LUCIDE_TRASH, Id::new(("deps-lib-remove", i)), TIP_REMOVE_LIBRARY, true)
 }
 
-/// Opens the library's project in the editor (the ↗ beside its name).
 pub fn open_project(app: &mut FlowApp, ctx: &egui::Context, id: &str) {
     if !model::offline() { app.reload_projects(); }
     let found = model::catalog(&app.projects, &app.project).into_iter().find(|e| model::project_id(&e.project).as_deref() == Some(id)).map(|e| (e.project.clone(), e.path.clone()));
@@ -319,8 +291,6 @@ pub fn open_project(app: &mut FlowApp, ctx: &egui::Context, id: &str) {
     }
 }
 
-/// The version list under a library's version: « Search versions… », « current ⓘ », the versions published (newest
-/// first, the chosen one ticked); a search sorts them by likeness. Choosing one copies that version's content.
 fn version_list(app: &mut FlowApp, ui: &mut Ui, i: usize, dep: &model::LibraryDep, anchor: Rect, s: &mut Ui_) {
     let library = model::catalog(&app.projects, &app.project).into_iter().find(|e| model::project_id(&e.project).as_deref() == Some(dep.id.as_str())).map(|e| e.project.clone());
     let mut versions: Vec<String> = library.as_ref().map(model::published_versions).unwrap_or_default();
@@ -393,9 +363,6 @@ fn version_list(app: &mut FlowApp, ui: &mut Ui, i: usize, dep: &model::LibraryDe
     if close { s.versions = None; }
 }
 
-/// The inline library picker: the field (« Select library project, or paste project ID… », a chevron, × once typed),
-/// Add and Cancel, and under it the library projects of this computer (name, id) filtered as typed. Choosing one adds
-/// it and opens its details; Add takes the id typed.
 fn add_library_picker(app: &mut FlowApp, ui: &mut Ui, x: f32, s: &mut Ui_) {
     let r = row(ui, 32.0);
     let field = Rect::from_min_max(pos2(x, r.top()), pos2(x + ROW_W - 150.0, r.bottom()));
@@ -453,15 +420,12 @@ fn add_library_picker(app: &mut FlowApp, ui: &mut Ui, x: f32, s: &mut Ui_) {
                 s.adding = false;
                 s.query.clear();
                 ui.memory_mut(|m| m.surrender_focus(fid));
-                // The details open by themselves once it is added (without the ↗, as the original's, once loaded).
                 dialogs::open_details_later(ui.ctx(), &model::project_id(&library).unwrap_or_default());
             }
             Err(e) => show_error(ui.ctx(), &e),
         }
     }
 }
-
-// ------------------------------------------------------------------------------------------------ pub dependencies
 
 fn pub_dependencies(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let deps = model::pub_deps(&app.project);
@@ -490,9 +454,6 @@ fn pub_dependencies(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     if add_button(ui, x, "Add Pub Dependency", Id::new("deps-add-pub")) { dialogs::open_pub(ui.ctx(), None); }
 }
 
-// ------------------------------------------------------------------------------------------------ class sources
-
-/// The class sources, each a field (edited in place, checked when left) and its bin, then the add button.
 fn class_sources(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let sources = model::class_sources(&app.project);
     space(ui, 24.0);
@@ -531,9 +492,6 @@ fn class_sources(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     if add_button(ui, x, "Add Custom Class Source", Id::new("deps-add-class")) { dialogs::open_class(ui.ctx()); }
 }
 
-// ------------------------------------------------------------------------------------------------ used packages
-
-/// The packages the exported code depends on, read-only: each name with ↗ (its pub.dev page) and its version.
 fn used_packages(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let used = model::used_packages(&app.project);
     space(ui, 16.0);
@@ -554,8 +512,6 @@ fn used_packages(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     }
 }
 
-// ------------------------------------------------------------------------------------------------ tooltips, toast
-
 pub fn tip_below(ui: &Ui, id: Id, target: Rect, tip_text: &str) {
     tip_below_at(ui, id, target, tip_text, target.center().y + 24.0);
 }
@@ -566,7 +522,6 @@ pub fn tip_right(ui: &Ui, id: Id, target: Rect, tip_text: &str) {
     tip_with(ui, id, target, tip_text, TipStyle::DEPENDENCIES.at(TipPlace::RightAt(target.center().y - 36.0)));
 }
 
-/// An error toast at the bottom right (the original's: a red alert, the message wrapped), 4 seconds.
 pub fn show_error(ctx: &egui::Context, message: &str) {
     let now = ctx.input(|i| i.time);
     ctx.data_mut(|d| d.insert_temp(Id::new("deps-error-toast"), (message.to_string(), now)));
@@ -610,7 +565,6 @@ mod tests {
         let mut lib = crate::setting::project_setup::dependency::model::tests_support::library();
         crate::setting::project_setup::dependency::model::publish(&mut lib, "0.1.0", "").unwrap();
         app.projects.push(crate::studio::ProjectEntry { path: "lib.json".into(), project: lib });
-        // The library: picked in the list, added, its details open; then removed with its bin.
         click(&ctx, &mut app, size, "Add Library");
         frame(&ctx, &mut app, size, vec![]);
         click(&ctx, &mut app, size, "Audio Waveform Display");
@@ -624,7 +578,6 @@ mod tests {
         assert!(model::up_to_date(&app.project));
         click(&ctx, &mut app, size, &crate::studio::LUCIDE_TRASH.to_string());
         assert!(model::library_deps(&app.project).is_empty(), "the bin removes the library");
-        // A class source added through its dialog, then removed with its bin.
         click(&ctx, &mut app, size, "Custom Class Sources");
         click(&ctx, &mut app, size, "Add Custom Class Source");
         dialogs::set_class_text(&ctx, "package:intl/locale.dart");

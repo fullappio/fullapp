@@ -1,7 +1,5 @@
 use super::*;
 
-/// A stored photo with the seed a new widget would get, and a StaggeredView with no children left, read back as
-/// they were (the seed was left out and came back as another photo; the children came back as the 6 defaults).
 #[test]
 fn seeded_photos_and_emptied_children_read_back_the_same() {
     use crate::core::model::{Kind, Node};
@@ -11,8 +9,6 @@ fn seeded_photos_and_emptied_children_read_back_the_same() {
         serde_json::from_value::<Node>(v).unwrap()
     };
     let mut image = Node::new(Kind::Image);
-    // The seed a new photo gets comes from the next ids (model::default_photo), and compact_node / fix_node make
-    // new widgets to compare with: a photo with one of the next few seeds used to come back as another one.
     for offset in 1..=8 {
         for _ in 0..10 {
             *image.props.image_path_mut() = format!("https://picsum.photos/seed/{}/600", (crate::core::model::new_id() + offset) % 1000);
@@ -24,8 +20,6 @@ fn seeded_photos_and_emptied_children_read_back_the_same() {
     assert!(read_back(&empty) == empty, "the emptied StaggeredView got children back");
 }
 
-/// A page's root as the agent's views show it, against a new page's root, reads back the same (fix_page_root) for
-/// every page of every test project; a new page's root shows nothing but its id and kind.
 #[test]
 fn page_roots_read_back_the_same_against_a_new_pages_root() {
     let mut projects = vec![crate::export::codegen::kitchen_sink()];
@@ -51,9 +45,6 @@ fn page_roots_read_back_the_same_against_a_new_pages_root() {
     assert_eq!(v.as_object().unwrap().keys().collect::<Vec<_>>(), ["id", "kind"], "{v}");
 }
 
-/// A new page the agent writes in project.json has a root of its own kind, completed as a new page's root of that
-/// kind (as the Dart reader and add_page do), never from a new page's Column; a page without a root gets the new
-/// page's.
 #[test]
 fn a_new_page_root_is_completed_from_its_own_kind() {
     let base = crate::export::codegen::kitchen_sink();
@@ -69,7 +60,6 @@ fn a_new_page_root_is_completed_from_its_own_kind() {
     assert!(rootless.root.kind == crate::core::model::Kind::Column && rootless.root.props == crate::core::model::Page::new("Rootless").root.props);
 }
 
-/// Every widget of every test project comes back the same after compact_node → fix_node.
 #[test]
 fn compact_widgets_read_back_the_same() {
     let mut projects = vec![crate::export::codegen::kitchen_sink()];
@@ -87,12 +77,9 @@ fn compact_widgets_read_back_the_same() {
             assert!(back == *root, "{}: {:?} #{} changed:\n{}", p.name, root.kind, root.id, crate::widget::node_diff(&back, root));
         }
     }
-    // The point of it: far less to read.
     assert!(short * 10 < full, "{short} vs {full}");
 }
 
-/// Icon, IconButton, ToggleIcon and Badge with their registry props changed (a % size, an off icon left empty,
-/// a hidden badge at the start…) come back the same.
 #[test]
 fn icon_widgets_with_their_props_read_back_the_same() {
     use crate::core::model::{ColorRef, Kind, Node};
@@ -125,9 +112,6 @@ fn icon_widgets_with_their_props_read_back_the_same() {
     }
 }
 
-/// Checkbox, CheckboxListTile, Switch and SwitchListTile with their registry props changed (a density, the
-/// disabled colours, an unset inactive colour, each corner or all of them, no padding, the title and subtitle
-/// looks, the platform) and other fields of the same stored structs come back the same.
 #[test]
 fn form_toggles_with_their_props_read_back_the_same() {
     use crate::core::model::{ColorRef, Kind, Node, TextAlignment, TextOverflowMode};
@@ -184,9 +168,6 @@ fn form_toggles_with_their_props_read_back_the_same() {
     }
 }
 
-/// ListTile, SlidableListTile and SlidableActionWidget with their registry props changed (Border Radius apart from
-/// the corners, corners never set or all the same, no padding, an empty leading icon, no trailing icon or colour,
-/// a ListTile made slidable keeping its own props, an action without icon or colour) come back the same.
 #[test]
 fn list_tiles_with_their_props_read_back_the_same() {
     use crate::core::model::{ColorRef, Kind, Node, TextAlignment};
@@ -234,9 +215,6 @@ fn list_tiles_with_their_props_read_back_the_same() {
     }
 }
 
-/// ListViews with their registry props changed (a component separator with one size, no spacing, Start / End
-/// Spacing, a custom drag handle, Start at End, the Empty List Widget unset, a component or an image, sizes and
-/// centre), their Additional Properties fields and a variable on the spacing, come back the same.
 #[test]
 fn list_views_with_their_props_read_back_the_same() {
     use crate::core::model::{DragHandle, Kind, Node, SeparatorType, VarType};
@@ -281,10 +259,6 @@ fn list_views_with_their_props_read_back_the_same() {
     }
 }
 
-/// GridViews and StaggeredViews with their registry props changed (columns, spacings, aspect ratio, Start / End
-/// Spacing, a column count of 0 as an agent may write it), a GridView's Additional Properties fields and variables
-/// on its numbers, a StaggeredView's spec entries in every form the panel writes (on, off, back to the default)
-/// next to another spec entry, come back the same.
 #[test]
 fn grids_with_their_props_read_back_the_same() {
     use crate::core::model::{Kind, Node, VarType};
@@ -331,10 +305,6 @@ fn grids_with_their_props_read_back_the_same() {
     }
 }
 
-/// PaginatedDataTable, DataTableHeader and DataTable with their registry props changed (every setting of the
-/// table, each size form with its unit: px, %, ∞, ∞ in %, the PX | % switch on an unset size; a header with a
-/// width kept while auto, fixed, fill; labels and a row count), their children and another spec entry, come back
-/// the same.
 #[test]
 fn data_tables_with_their_props_read_back_the_same() {
     use crate::core::model::{ColorRef, Kind, Node, SizeMode};
@@ -404,10 +374,6 @@ fn data_tables_with_their_props_read_back_the_same() {
     }
 }
 
-/// TabBar and Tab with their registry props changed (every bar setting, both label styles with what the panel
-/// doesn't show, the button styles, variables on the ⚙ rows, the editor's active tab left out; a tab's icon,
-/// colour, Align Horizontally and margin), and a bar of other button settings and a tab without an icon, come back
-/// the same.
 #[test]
 fn tab_bars_with_their_props_read_back_the_same() {
     use crate::core::model::{ColorRef, Kind, Node, TabBarStyle, TextAlignment, TextOverflowMode};
@@ -487,15 +453,11 @@ fn tab_bars_with_their_props_read_back_the_same() {
         assert!(back == crate::widget::own_only(&n), "{:?} changed:
 {}", n.kind, crate::widget::node_diff(&back, &crate::widget::own_only(&n)));
     }
-    // The editor's active tab isn't saved, and isn't the agent's either.
     let mut active = Node::new(Kind::TabBar);
     active.props.tab_bar_mut().active = 2;
     assert!(!compact_node(&active)["props"].as_object().is_some_and(|o| o.contains_key("tab_bar")));
 }
 
-/// PageView, Carousel, Expandable and StickyHeader with their registry props changed (an indicator off the grid,
-/// an active page, the negated switches), their spec entries in every form the panel writes (switched off, emptied,
-/// "Unset" colours, typed "20.0") with another spec entry and their variables, come back the same.
 #[test]
 fn navigation_widgets_with_their_props_read_back_the_same() {
     use crate::core::model::{ColorRef, Kind, Node, SizeMode};
@@ -577,9 +539,6 @@ fn navigation_widgets_with_their_props_read_back_the_same() {
     }
 }
 
-/// ProgressBar, Timer, Tooltip, AspectRatio, Blur and Transform with their registry props changed (a diameter in %,
-/// odd times in seconds, spec entries in every form the panel writes, an old Scale value) and
-/// another spec entry, come back the same.
 #[test]
 fn specialised_a_widgets_with_their_props_read_back_the_same() {
     use crate::core::model::{ColorRef, Kind, Node, SizeMode};
@@ -671,10 +630,6 @@ fn specialised_a_widgets_with_their_props_read_back_the_same() {
     }
 }
 
-/// Charts with their registry props changed (spec entries in every form the panel writes: switched off, emptied, typed
-/// "40.0", "Unset" colours, sizes in % and ∞, series 2 and 3 with some entries, a gap and stale entries, numbered keys
-/// that aren't series), an old chart's hint and options, the stored fields no row shows,
-/// bindings (a Data Source list, a series' colour) and another spec entry, come back the same.
 #[test]
 fn charts_with_their_props_read_back_the_same() {
     use crate::core::model::{ColorRef, Kind, Node};
@@ -722,9 +677,6 @@ fn charts_with_their_props_read_back_the_same() {
     }
 }
 
-/// MuxBroadcast, AdBanner, ChatPage, GenUIChat and ChatPreview with their props changed (hints and colours emptied or
-/// custom, a name with a quote, no tile colour), the stored size and fields no row shows (a broadcast's label), bindings
-/// and a spec entry, come back the same.
 #[test]
 fn specialised_g_widgets_with_their_props_read_back_the_same() {
     use crate::core::model::{ColorRef, Kind, Node, SizeMode};
@@ -778,10 +730,6 @@ fn specialised_g_widgets_with_their_props_read_back_the_same() {
     }
 }
 
-/// Custom Widgets (a name, parameter values of every form the panel writes: emptied, a variable, a list, a callback's
-/// trigger; Enforce Width and Height off, sizes), component instances (a component, values from an import and from
-/// the panel's inputs, filled and empty slots), ChildSlots (a name, a preview size) and PlaceholderWidgets (a colour,
-/// none, from a variable, a child), with bindings and a spec entry, come back the same.
 #[test]
 fn components_with_their_props_read_back_the_same() {
     use crate::core::model::{ColorRef, Kind, Node, SizeMode};
@@ -842,10 +790,6 @@ fn components_with_their_props_read_back_the_same() {
     }
 }
 
-/// ShaderWrapper and ShaderFill with their settings changed (presets of each kind with their parameters, a preset set
-/// without its parameters, parameters and colours changed, emptied or added, colours none and translucent, Implicit and
-/// Explicit, every tap setting, Cache, custom shaders with uniforms, an unknown preset), the stored size, bindings and a
-/// spec entry, come back the same.
 #[test]
 fn shaders_with_their_props_read_back_the_same() {
     use crate::core::model::{ColorRef, Kind, Node, SizeMode};
@@ -873,13 +817,11 @@ fn shaders_with_their_props_read_back_the_same() {
     bind(&mut w, "width", "Double");
     w.props.spec.insert("other".into(), "kept".into());
     nodes.push(w);
-    // A preset set without its parameters (the wrapper's Ripple ones kept), Implicit.
     let mut w = Node::new(Kind::ShaderWrapper);
     w.props.shader_mut().preset = "TAPPABLE_BURN".into();
     w.props.shader_mut().animation_mode = AnimationMode::Implicit;
     w.props.shader_mut().time = 0.3;
     nodes.push(w);
-    // Parameters emptied, one added, a colour none and one translucent; an unknown preset; a fill's preset.
     let mut w = Node::new(Kind::ShaderWrapper);
     set_preset(w.props.shader_mut(), "BURN");
     w.props.shader_mut().values.clear();
@@ -893,7 +835,6 @@ fn shaders_with_their_props_read_back_the_same() {
     let mut w = Node::new(Kind::ShaderWrapper);
     set_preset(w.props.shader_mut(), "GRITTY_GRADIENT");
     nodes.push(w);
-    // Custom shaders.
     let mut w = Node::new(Kind::ShaderWrapper);
     w.props.shader_mut().custom = true;
     w.props.shader_mut().asset = "/tmp/glow.frag".into();
@@ -907,7 +848,6 @@ fn shaders_with_their_props_read_back_the_same() {
     f.props.width = 320.5;
     f.props.height_mode = SizeMode::Fill;
     nodes.push(f);
-    // Fills: Fur with its tap settings; Metal Smoke with colours changed, Explicit unset; Ripple's preset.
     let mut f = Node::new(Kind::ShaderFill);
     set_preset(f.props.shader_mut(), "FUR_PLANAR");
     f.props.shader_mut().interactive = Some(true);
@@ -934,11 +874,6 @@ fn shaders_with_their_props_read_back_the_same() {
     }
 }
 
-/// GoogleMap, StaticMap, PlacePicker, LanguageSelector and Calendar with their registry props changed (spec entries in
-/// every form the panel writes: switched off, emptied, typed "40.0", coordinates with all their digits or a trailing
-/// zero, "Unset" colours, sizes in % and ∞, a selection of another form), the text block, the stored size and the stored
-/// fields no row shows (a selector's languages, a calendar's colour), bindings and another spec entry, come back the
-/// same.
 #[test]
 fn specialised_e_widgets_with_their_props_read_back_the_same() {
     use crate::core::model::{ColorRef, Kind, Node, SizeMode};
@@ -1013,10 +948,6 @@ fn specialised_e_widgets_with_their_props_read_back_the_same() {
     }
 }
 
-/// VideoPlayer, AudioPlayer, YoutubePlayer, MediaDisplay, WebView and PdfViewer with their registry props changed
-/// (spec entries in every form the panel writes: switched off, emptied, typed "40.0", "Unset" colours, a source of
-/// another form), their stored size (fixed, ∞, in %), the text block, the stored fields no row shows (an old
-/// player's label, a photo seed) and another spec entry, come back the same.
 #[test]
 fn specialised_d_widgets_with_their_props_read_back_the_same() {
     use crate::core::model::{Kind, Node, SizeMode};
@@ -1088,10 +1019,6 @@ fn specialised_d_widgets_with_their_props_read_back_the_same() {
     }
 }
 
-/// Markdown, HtmlView, Barcode, LottieAnimation and RiveAnimation with their registry props changed (spec entries in
-/// every form the panel writes: switched off, emptied, typed "40.0", sizes in % and ∞, "Unset" colours, animations
-/// without the panel's spaces, an Animation Type of another form), the stored fields the export still reads (an old
-/// project's path, a Barcode's text) and another spec entry, come back the same.
 #[test]
 fn specialised_c_widgets_with_their_props_read_back_the_same() {
     use crate::core::model::{Kind, Node};
@@ -1153,9 +1080,6 @@ fn specialised_c_widgets_with_their_props_read_back_the_same() {
     }
 }
 
-/// Form, ConditionalBuilder, MouseRegion, Draggable, DragTarget, SwipeableStack and FlippableCard with their registry
-/// props changed (spec entries in every form the panel writes: switched off, emptied, typed "40.0", a padding, the
-/// panel's bookkeeping of a builder's branches) and another spec entry, come back the same.
 #[test]
 fn specialised_b_widgets_with_their_props_read_back_the_same() {
     use crate::core::model::{ColorRef, Kind, Node};
@@ -1202,9 +1126,6 @@ fn specialised_b_widgets_with_their_props_read_back_the_same() {
     }
 }
 
-/// DropDown, RadioButton, ChoiceChips and CheckboxGroup with their registry props changed, their spec entries
-/// stored in every form the panel writes (switched off, emptied, typed "40.0", "Unset" colours, keys with dots)
-/// and another spec entry, come back the same.
 #[test]
 fn form_options_with_their_props_read_back_the_same() {
     use crate::core::model::{ColorRef, Kind, Node, TextAlignment};
@@ -1245,7 +1166,6 @@ fn form_options_with_their_props_read_back_the_same() {
         assert!(back == crate::widget::own_only(&n), "{:?} changed:
 {}", n.kind, crate::widget::node_diff(&back, &crate::widget::own_only(&n)));
     }
-    // A colour written by hand in another form than the panel's keeps its colour, in the panel's form.
     let mut hand = Node::new(Kind::DropDown);
     spec(&mut hand, &[("fill", "#FF5722"), ("icon_color", "#E53935FF")]);
     let mut v = compact_node(&hand);
@@ -1255,9 +1175,6 @@ fn form_options_with_their_props_read_back_the_same() {
     assert_eq!((back.props.spec["fill"].as_str(), back.props.spec["icon_color"].as_str()), ("#ff5722ff", "#e53935ff"));
 }
 
-/// Slider, RatingBar and CountController with their registry props changed (a step, unset colours, rounding off, a
-/// half icon count, no icon, the older projects' limits beside Minimum / Maximum, the text block, a variable) and
-/// other fields of the same stored structs, then new ones, come back the same.
 #[test]
 fn form_values_with_their_props_read_back_the_same() {
     use crate::core::model::{ColorRef, Kind, Node, TextOverflowMode};
@@ -1307,7 +1224,6 @@ fn form_values_with_their_props_read_back_the_same() {
     *p.elevation_mut() = 1.5;
     p.form_mut().vertical = true;
     bind(&mut counter, "decrement_icon", "String");
-    // The agent reads them under their Flutter names.
     let (s, r, c) = (compact_node(&slider), compact_node(&rating), compact_node(&counter));
     assert_eq!((&s["props"]["stepSize"], &s["props"]["platformType"], &r["props"]["itemCount"], &r["props"]["ignoreGestures"]), (&serde_json::json!(0.25), &serde_json::json!("adaptive"), &serde_json::json!(7.5), &serde_json::json!(true)));
     assert_eq!((&c["props"]["stepSize"], &c["props"]["maximum"], &c["props"]["limit"], &c["props"]["min"]), (&serde_json::json!(0), &serde_json::json!(9.0), &serde_json::json!(true), &serde_json::json!(2.0)));
@@ -1320,9 +1236,6 @@ fn form_values_with_their_props_read_back_the_same() {
     }
 }
 
-/// PinCode, CreditCardForm and Signature with their registry props changed (spec rows as the panel stores them, an
-/// explicit "Unset" curve, an emptied duration, a hand-written colour, the text block, unset colours, a pen width of
-/// 0) and other stored fields and spec entries come back the same.
 #[test]
 fn form_specialised_widgets_with_their_props_read_back_the_same() {
     use crate::core::model::{ColorRef, Kind, Node, TextOverflowMode};
@@ -1349,7 +1262,6 @@ fn form_specialised_widgets_with_their_props_read_back_the_same() {
     signature.props.spec.insert("width_unit".into(), "%".into());
     let (pv, cv, sv) = (compact_node(&pin), compact_node(&card), compact_node(&signature));
     assert_eq!((&pv["props"]["length"], &pv["props"]["animationCurve"], &pv["props"]["animationDuration"], &pv["props"]["mainAxisAlignment"]), (&serde_json::json!(4), &serde_json::json!("unset"), &serde_json::json!(""), &serde_json::json!("spaceBetween")));
-    // `spacing` (a stored field of other kinds) isn't the card's: format 5 leaves it out.
     assert_eq!((&cv["props"]["borderType"], &cv["props"]["lineSpacing"], &cv["props"]["spacing"]), (&serde_json::json!("none"), &serde_json::json!(16), &serde_json::Value::Null));
     assert_eq!((&sv["props"]["penColor"], &sv["props"]["penStrokeWidth"]), (&serde_json::json!("#04010203"), &serde_json::json!(0.0)));
     for n in [pin, card, signature, Node::new(Kind::PinCode), Node::new(Kind::CreditCardForm), Node::new(Kind::Signature)] {
@@ -1361,8 +1273,6 @@ fn form_specialised_widgets_with_their_props_read_back_the_same() {
     }
 }
 
-/// TextFields with every registry prop changed (decoration, custom styles in each form the panel stores, password,
-/// text block, each border type as stored), Additional Properties fields and another spec entry, come back the same.
 #[test]
 fn text_fields_with_their_props_read_back_the_same() {
     use crate::core::model::{ColorRef, Kind, Node, TextAlignment, TextOverflowMode};

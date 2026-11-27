@@ -1,14 +1,3 @@
-//! GENERAL › App Assets as FlutterFlow Studio 7.2.44 draws it (evidence/settings-parite-20261121/flutterflow/
-//! 01-general/02-app-assets): four folding cards, Splash, Launcher Icon, Android Adaptive Icon and Error Image, each
-//! with its « Select asset » picker; the splash's image reveals its fit, size, minimum duration, colours and a phone
-//! preview; the adaptive icon's foreground reveals the warning, its background type and preview.
-//!
-//! The settings (`project.settings`): assets.splash_image, assets.splash_fit (Cover), assets.splash_width /
-//! assets.splash_height (a number, « inf », or empty) with assets.splash_width_unit / …_height_unit (PX or %),
-//! assets.splash_duration (ms, empty = 1000), assets.splash_color (Transparent), assets.preloading_color (Unset),
-//! assets.launcher_icon, assets.adaptive_icon, assets.adaptive_background_type (Unset, Color, Image),
-//! assets.adaptive_background, assets.adaptive_background_image, assets.error_image. Their effect on the exported
-//! code is in codegen::app_assets (launcher icons, splash, error image).
 use crate::studio::FlowApp;
 use fullapp_ui::control::*;
 use crate::setting::control::{asset_row, color_field, color_field_at, color_name, color_of, number_field};
@@ -18,7 +7,6 @@ use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui}
 
 pub const DOCS: &str = "https://docs.flutterflow.io/resources/projects/settings/general-settings/#app-assets";
 
-/// The seven Image Fit choices, their glyph (Lucide) and the original's tooltips.
 pub const FITS: [(&str, char, &str); 7] = [
     ("Fill", '\u{e121}', "Fill. Take up the entire space."),
     ("Contain", '\u{e167}', "Contain. As large as possible while still containing the widget entirely within the available space."),
@@ -34,7 +22,6 @@ pub const ADAPTIVE_HELP: &str = "Android 8.0 and later use adaptive icons, made 
 pub const FOREGROUND_WARNING: &str = "The foreground image will be used as the launcher icon for iOS and web deployment.";
 pub const BACKGROUND_TYPES: [&str; 3] = ["Unset", "Color", "Image"];
 
-/// The phone the preview stands for: 375 × 812 points.
 pub const PHONE: egui::Vec2 = egui::Vec2::new(375.0, 812.0);
 
 pub fn fit(p: &crate::core::model::Project) -> &'static str {
@@ -42,13 +29,9 @@ pub fn fit(p: &crate::core::model::Project) -> &'static str {
     FITS.iter().map(|f| f.0).find(|f| *f == v).unwrap_or("Cover")
 }
 
-/// A splash dimension: Some(points) in PX, Some(% of the screen as a negative-free share) in %, `f32::INFINITY` for
-/// « inf », None when unset.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Dim { Px(f32), Percent(f32), Infinite }
 
-/// The PX value lives in `key`, the % value in `key`_pct; the unit picks one. An empty % falls back on the PX value,
-/// as the original's preview does (20-width-pourcent).
 pub fn dim(p: &crate::core::model::Project, key: &setting::Key, pct_key: &setting::Key, unit_key: &setting::Key) -> Option<Dim> {
     let px = || {
         let v = key.or(p, "");
@@ -62,7 +45,6 @@ pub fn dim(p: &crate::core::model::Project, key: &setting::Key, pct_key: &settin
     px()
 }
 
-/// Minimum splash duration in ms: the field's value, else 1000.
 pub fn min_duration(p: &crate::core::model::Project) -> u32 {
     setting::assets::SPLASH_DURATION.parse::<u32>(p).unwrap_or(1000)
 }
@@ -70,8 +52,6 @@ pub fn min_duration(p: &crate::core::model::Project) -> u32 {
 pub fn background_type(p: &crate::core::model::Project) -> &'static str {
     match setting::assets::ADAPTIVE_BACKGROUND_TYPE.str(p) { "Color" => "Color", "Image" => "Image", _ => "Unset" }
 }
-
-// ------------------------------------------------------------------------------------------------ the page
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     let card = ui.ctx().data(|d| d.get_temp::<Rect>(Id::new("settings_card_rect"))).unwrap_or_else(|| ui.max_rect());
@@ -127,7 +107,6 @@ fn splash(app: &mut FlowApp, ui: &mut Ui) {
     let source = setting::assets::SPLASH_IMAGE.get(&app.project);
     if source.is_empty() { return; }
     let p = app.project.scope();
-    // Image Fit.
     let x = field.right() + 68.0;
     text(ui, pos2(x, top + 6.0), Align2::LEFT_CENTER, "Image Fit", regular(BODY), MUTED);
     let group = Rect::from_min_size(pos2(x, top + 23.0), vec2(214.0, 32.0));
@@ -143,7 +122,6 @@ fn splash(app: &mut FlowApp, ui: &mut Ui) {
         pointer_tip(ui, &r, tooltip);
         if r.clicked() { setting::assets::SPLASH_FIT.set(p, name.to_string()); }
     }
-    // Width, Height (PX / %, ∞ in PX), Min Duration.
     let dec = Digits { decimal: true, max_digits: 18 };
     for (i, (name, key, pct_key, unit_key)) in [("Width", setting::assets::SPLASH_WIDTH, setting::assets::SPLASH_WIDTH_PCT, setting::assets::SPLASH_WIDTH_UNIT), ("Height", setting::assets::SPLASH_HEIGHT, setting::assets::SPLASH_HEIGHT_PCT, setting::assets::SPLASH_HEIGHT_UNIT)].into_iter().enumerate() {
         let fx = x + 178.0 * i as f32;
@@ -164,13 +142,10 @@ fn splash(app: &mut FlowApp, ui: &mut Ui) {
     let lr = text(ui, pos2(mx, top + 81.0), Align2::LEFT_CENTER, "Min Duration (ms)", regular(BODY), MUTED);
     tip(ui, Id::new("splash-min-duration-label"), lr, TIP_MIN_DURATION);
     number_field(ui, p, &setting::assets::SPLASH_DURATION, Rect::from_min_size(pos2(mx, top + 95.0), vec2(163.0, 32.0)), Digits { decimal: false, max_digits: 18 }, "", None);
-    // Background Color, Pre-loading Color.
     text(ui, pos2(x, top + 153.0), Align2::LEFT_CENTER, "Background Color", regular(BODY), MUTED);
     text(ui, pos2(x + 270.0, top + 153.0), Align2::LEFT_CENTER, "Pre-loading Color", regular(BODY), MUTED);
     color_field(app, ui, &setting::assets::SPLASH_COLOR, Rect::from_min_size(pos2(x, top + 167.0), vec2(253.0, 32.0)), "#00000000", "Unset", false);
     color_field_at(app, ui, &setting::assets::PRELOADING_COLOR, Rect::from_min_size(pos2(x + 270.0, top + 167.0), vec2(253.0, 32.0)), "", "Unset", false, x - 7.0);
-    // The preview: the phone, its background the splash colour (white where transparent), the image as the app
-    // shows it.
     let right = left + ui.available_width();
     let phone = Rect::from_min_max(pos2(right - 159.0, top + 20.0), pos2(right - 1.0, top + 365.0));
     text(ui, pos2(phone.left() - 1.0, top + 6.0), Align2::LEFT_CENTER, "Preview", regular(BODY), MUTED);
@@ -178,7 +153,6 @@ fn splash(app: &mut FlowApp, ui: &mut Ui) {
     ui.allocate_rect(Rect::from_min_max(pos2(left, top), pos2(right, phone.bottom())), Sense::hover());
 }
 
-/// The splash as the generated app lays it out on a 375 × 812 phone, scaled into `phone`.
 pub fn preview(ui: &Ui, p: &crate::core::model::Project, phone: Rect) {
     let painter = ui.painter().with_clip_rect(phone);
     let bg = color_of(p, &setting::assets::SPLASH_COLOR.or(p, "#00000000")).unwrap_or(Color32::TRANSPARENT);
@@ -195,12 +169,9 @@ pub fn preview(ui: &Ui, p: &crate::core::model::Project, phone: Rect) {
     };
     let clip = painter.with_clip_rect(r.intersect(phone));
     crate::render::media::paint(&clip, &source, r, image_fit, 0.0);
-    // The phone's rounded corners over the image.
     ui.painter().rect_stroke(phone.expand(5.0), 15.0, Stroke::new(10.0, PANEL), StrokeKind::Middle);
 }
 
-/// The splash image's box on a screen (as Flutter lays out `Center(child: Image(width, height))`): both unset fill
-/// the screen; one set takes the other from the image's proportions; PX and % are bounded by the screen.
 pub fn splash_box(p: &crate::core::model::Project, screen: egui::Vec2, image: Option<egui::Vec2>) -> (f32, f32) {
     let w = dim(p, &setting::assets::SPLASH_WIDTH, &setting::assets::SPLASH_WIDTH_PCT, &setting::assets::SPLASH_WIDTH_UNIT);
     let h = dim(p, &setting::assets::SPLASH_HEIGHT, &setting::assets::SPLASH_HEIGHT_PCT, &setting::assets::SPLASH_HEIGHT_UNIT);
@@ -220,23 +191,17 @@ fn adaptive(app: &mut FlowApp, ui: &mut Ui) {
     let had = !setting::assets::ADAPTIVE_ICON.str(&app.project).is_empty();
     let field = asset_row(app, ui, &setting::assets::ADAPTIVE_ICON, "Foreground Icon", 321.0);
     if setting::assets::ADAPTIVE_ICON.str(&app.project).is_empty() {
-        // The foreground removed: its background type goes back to Unset (the original kept it hidden, and showed it
-        // again with the next image).
         if had { setting::assets::ADAPTIVE_BACKGROUND_TYPE.clear(app.project.scope()); }
         return;
     }
-    // The warning under the picker.
     let warn = Rect::from_min_size(pos2(left, field.bottom() + 12.0), vec2(357.0, 60.0));
     ui.painter().rect(warn, 6.0, CAUTION_FILL, Stroke::new(1.0, CAUTION_EDGE), StrokeKind::Inside);
     glyph(ui, pos2(warn.left() + 20.0, warn.top() + 20.0), icon::TRIANGLE_ALERT, 14.0, CAUTION);
     let galley = wrapped(ui, FOREGROUND_WARNING, regular(BODY), TEXT, warn.width() - 52.0);
     ui.painter().galley(pos2(warn.left() + 38.0, warn.top() + 11.0), galley, TEXT);
-    // Background Type, then its colour or image.
     let x = left + 373.0;
     text(ui, pos2(x, top + 6.0), Align2::LEFT_CENTER, "Background Type", regular(BODY), MUTED);
     let kind = background_type(&app.project);
-    // The original lists Color and Image only, so a type once chosen can't go back to Unset (a defect): FullApp
-    // offers Unset as well once a type is set.
     let choices: Vec<String> = BACKGROUND_TYPES.iter().filter(|t| kind != "Unset" || **t != "Unset").map(|s| s.to_string()).collect();
     if let Some(c) = dropdown(ui, Id::new("adaptive-background-type"), Rect::from_min_size(pos2(x, top + 19.0), vec2(357.0, 32.0)), if kind == "Unset" { "Unset" } else { kind }, "Unset", &choices, None) {
         setting::assets::ADAPTIVE_BACKGROUND_TYPE.set(app.project.scope(), if c == "Unset" { String::new() } else { c });
@@ -258,7 +223,6 @@ fn adaptive(app: &mut FlowApp, ui: &mut Ui) {
         _ => {}
     }
     if kind == "Color" {
-        // The preview: the icon square and round (the original shows it for a colour background only).
         let pv = Rect::from_min_size(pos2(x + 374.0, top + 19.0), vec2(204.0, 110.0));
         text(ui, pos2(pv.left(), top + 6.0), Align2::LEFT_CENTER, "Preview", regular(BODY), MUTED);
         ui.painter().rect_filled(pv, 6.0, Color32::from_rgb(0x23, 0x27, 0x2E));
@@ -295,7 +259,6 @@ mod tests {
         assert_eq!(splash_box(&project(&[(setting::assets::SPLASH_WIDTH.key(), "inf")]), PHONE, img), (375.0, 375.0));
         assert_eq!(splash_box(&project(&[(&setting::assets::SPLASH_WIDTH_PCT, "150"), (&setting::assets::SPLASH_WIDTH_UNIT, "%")]), PHONE, img), (375.0, 375.0));
         assert_eq!(splash_box(&project(&[(&setting::assets::SPLASH_WIDTH_PCT, "50"), (&setting::assets::SPLASH_WIDTH_UNIT, "%")]), PHONE, img), (187.5, 187.5));
-        // % chosen but empty: the pixels still apply (20-width-pourcent).
         assert_eq!(splash_box(&project(&[(setting::assets::SPLASH_WIDTH.key(), "200"), (&setting::assets::SPLASH_WIDTH_UNIT, "%")]), PHONE, img), (200.0, 200.0));
     }
 
@@ -309,11 +272,6 @@ mod tests {
     }
 }
 
-// ------------------------------------------------------------------------------------------------ the exported app
-
-
-/// The icon iOS and the web use: the adaptive icon's foreground when there is one (the original's warning), else the
-/// launcher icon. Android's legacy icon: the launcher icon, else the foreground.
 pub fn ios_icon(p: &crate::core::model::Project) -> Option<String> {
     [setting::assets::ADAPTIVE_ICON.get(p), setting::assets::LAUNCHER_ICON.get(p)].into_iter().find(|s| !s.trim().is_empty())
 }
@@ -321,14 +279,12 @@ pub fn android_icon(p: &crate::core::model::Project) -> Option<String> {
     [setting::assets::LAUNCHER_ICON.get(p), setting::assets::ADAPTIVE_ICON.get(p)].into_iter().find(|s| !s.trim().is_empty())
 }
 
-/// A colour setting as Android's and Flutter's « #RRGGBB » (alpha dropped), if it has one.
 pub fn hex6(p: &crate::core::model::Project, key: &setting::Key) -> Option<String> {
     let c = color_of(p, &key.or(p, ""))?;
     let [r, g, b, _] = c.to_srgba_unmultiplied();
     Some(format!("#{r:02X}{g:02X}{b:02X}"))
 }
 
-/// The Dart colour of a colour setting (`Color(0xAARRGGBB)`), if it has one.
 pub fn dart_color(p: &crate::core::model::Project, key: &setting::Key) -> Option<String> {
     let c = color_of(p, &key.or(p, ""))?;
     let [r, g, b, a] = c.to_srgba_unmultiplied();
@@ -349,15 +305,11 @@ fn png(img: &image::RgbaImage) -> Vec<u8> {
 fn resized(img: &image::RgbaImage, size: u32, opaque: bool) -> Vec<u8> {
     let mut r = image::imageops::resize(img, size, size, image::imageops::FilterType::Lanczos3);
     if opaque {
-        // The App Store refuses an icon with transparency: over white.
         for p in r.pixels_mut() { let a = p.0[3] as u32; for i in 0..3 { p.0[i] = ((p.0[i] as u32 * a + 255 * (255 - a)) / 255) as u8; } p.0[3] = 255; }
     }
     png(&r)
 }
 
-/// The launcher icons the exported app ships, as `flutter_launcher_icons` makes them from the App Assets images:
-/// Android's mipmaps (and its adaptive icon), iOS's AppIcon set, the web's icons. Written over the platform folders'
-/// default icons. Nothing when no icon is chosen.
 pub fn icon_files(p: &crate::core::model::Project) -> Vec<(String, Vec<u8>)> {
     let mut out = vec![];
     let platforms = crate::setting::platform_settings::enabled(p);
@@ -393,7 +345,6 @@ pub fn icon_files(p: &crate::core::model::Project) -> Vec<(String, Vec<u8>)> {
     if let Some(img) = ios_icon(p).and_then(|s| read_image(&s)) {
         if platforms.contains(&"ios") {
             for (path, _) in crate::export::platform_scaffold_files::FILES.iter().filter(|(path, _)| path.starts_with("ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-")) {
-                // « Icon-App-83.5x83.5@2x.png » → 167.
                 let name = path.rsplit('/').next().unwrap_or("").trim_start_matches("Icon-App-").trim_end_matches(".png");
                 let Some((side, scale)) = name.split_once('x').and_then(|(s, rest)| Some((s.parse::<f32>().ok()?, rest.rsplit_once('@')?.1.trim_end_matches('x').parse::<f32>().ok()?))) else { continue };
                 out.push((path.to_string(), resized(&img, (side * scale).round() as u32, true)));
@@ -406,7 +357,6 @@ pub fn icon_files(p: &crate::core::model::Project) -> Vec<(String, Vec<u8>)> {
             if setting::assets::FAVICON.str(p).trim().is_empty() { out.push(("web/favicon.png".into(), resized(&img, 32, false))); }
         }
     }
-    // Pre-loading Color: the native launch screen's colour, shown before Flutter draws its first frame.
     if let Some(color) = hex6(p, &setting::assets::PRELOADING_COLOR) {
         if platforms.contains(&"android") {
             out.push(("android/app/src/main/res/values/launch_background.xml".into(),
@@ -428,8 +378,6 @@ pub fn icon_files(p: &crate::core::model::Project) -> Vec<(String, Vec<u8>)> {
     out
 }
 
-/// The `flutter_launcher_icons` block of pubspec.yaml (the command the Android Adaptive Icon's help names), empty
-/// when no icon is chosen.
 pub fn launcher_icons_yaml(p: &crate::core::model::Project) -> String {
     let (Some(android), Some(ios)) = (android_icon(p), ios_icon(p)) else { return String::new() };
     let path = |s: &str| crate::render::media::export_path(s);
@@ -449,9 +397,6 @@ pub fn launcher_icons_yaml(p: &crate::core::model::Project) -> String {
     t
 }
 
-/// The splash the exported app shows on start, as the original's (createNonAuthSplashWidgetConfigCode): its image
-/// centred on its background colour, sized and fitted as set, for the minimum duration; then the entry page. The
-/// class goes at the end of main.dart; None without a splash image.
 pub fn splash_class(p: &crate::core::model::Project) -> Option<String> {
     let source = setting::assets::SPLASH_IMAGE.get(p);
     if source.trim().is_empty() { return None; }
@@ -524,7 +469,6 @@ mod export_tests {
         let img = image::load_from_memory(ios).unwrap();
         assert_eq!((img.width(), img.height()), (167, 167));
         assert!(launcher_icons_yaml(&p).contains("image_path: \"assets/images/"));
-        // The adaptive icon: foreground, colour background.
         setting::assets::ADAPTIVE_ICON.set(&mut p, source.clone());
         setting::assets::ADAPTIVE_BACKGROUND_TYPE.set(&mut p, "Color");
         setting::assets::ADAPTIVE_BACKGROUND.set(&mut p, "#FFFF0000");
@@ -533,7 +477,6 @@ mod export_tests {
         assert!(xml("mipmap-anydpi-v26/ic_launcher.xml").contains("@color/ic_launcher_background"));
         assert!(xml("values/ic_launcher_background.xml").contains("#FF0000"));
         assert!(launcher_icons_yaml(&p).contains("adaptive_icon_background: \"#FF0000\""));
-        // Pre-loading colour: the launch screens.
         setting::assets::PRELOADING_COLOR.set(&mut p, "Primary");
         let files = icon_files(&p);
         assert!(String::from_utf8(files.iter().find(|(p, _)| p.ends_with("values/launch_background.xml")).unwrap().1.clone()).unwrap().contains("#4B39EF"));
@@ -542,7 +485,6 @@ mod export_tests {
 
     #[test]
     fn app_assets_media_count_as_used() {
-        // Download Unused Project Assets off: the images App Assets names are still exported.
         let (mut p, file) = project_with_image();
         let source = file.to_string_lossy().into_owned();
         setting::assets::LAUNCHER_ICON.set(&mut p, source.clone());

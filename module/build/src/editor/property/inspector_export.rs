@@ -1,22 +1,16 @@
-//! Dart export for the verified inspector controls.
 use crate::{export::codegen::{camel, pascal, state_literal, CodeFile}, editor::property::inspector::*, core::model::*};
 
 pub fn nodes(project: &Project) -> Vec<&Node> {
     fn collect<'a>(node: &'a Node, result: &mut Vec<&'a Node>) { result.push(node); for child in &node.children { collect(child, result); } }
     let mut result = vec![];
-    // Every tree, the pages' slots too (`Project::roots`): an animated IconButton of an AppBar's Actions (a template's
-    // shake) needs the animation helpers as one of the body does.
     for root in project.roots() { collect(root, &mut result); }
     result
 }
-/// Whether the SQLite helpers are written: a SQLite query, or a SQLite Query action (crate::action::export).
 pub fn uses_sqlite(project: &Project) -> bool {
     uses_query(project, QueryKind::Sqlite) || crate::action::export::uses_sqlite(project)
 }
 
 pub fn uses_query(project: &Project, kind: QueryKind) -> bool { nodes(project).iter().any(|n| n.inspector.backend.as_ref().is_some_and(|q| q.kind == kind)) }
-/// Whether the app reads Firestore (its packages and `Firebase.initializeApp`): a Firestore Backend Query, or a Google
-/// Map's Document markers (crate::widget::google_map::uses_firestore).
 pub fn uses_firestore(project: &Project) -> bool {
     uses_query(project, QueryKind::Collection) || uses_query(project, QueryKind::Document) || crate::widget::google_map::uses_firestore(project)
 }
@@ -72,15 +66,12 @@ pub fn files(project: &Project) -> Vec<CodeFile> {
     if supabase { text.insert_str(0,"import 'package:supabase_flutter/supabase_flutter.dart';\n"); text.push_str(&names.apply(SUPABASE)); }
     if algolia { text.insert_str(0,"import 'package:http/http.dart' as http;\n"); text.push_str(&names.apply(ALGOLIA)); }
     if sqlite { text.insert_str(0,"import 'sqlite_stub.dart' if (dart.library.io) 'sqlite_native.dart';\n"); }
-    // The calls' file exists only with calls (schema::api_file): a query of a deleted call (its error is listed) reads
-    // none, and the import of a missing file didn't compile.
     if uses_query(project,QueryKind::Api) && !project.api_calls.is_empty() { text.insert_str(0,"import '/backend/api_requests/api_calls.dart';\n"); }
     if uses_animations(project) {
         text.insert_str(0,"import 'package:flutter_animate/flutter_animate.dart';\n");
         text.push_str(&format!("\nconst double {radians_per_degree} = {RADIANS_PER_DEGREE};\n", radians_per_degree = names.radians_per_degree));
         text.push_str(&names.apply(include_str!("inspector_animations.dart")));
     }
-    // `q` (the query's settings) only when a query reads them: an unused local otherwise.
     let reads_settings = queries.iter().any(|n| n.inspector.backend.as_ref().is_some_and(|q| matches!(q.kind, QueryKind::Collection | QueryKind::Document | QueryKind::Supabase | QueryKind::Algolia)));
     text.push_str(&format!("\nStream<dynamic> {backend_stream}(String id, Map<String, dynamic> values, int pageLimit) {{\n{}  switch (id) {{\n", if reads_settings { names.apply("  final q = «backend_configurations»[id] as Map<String, dynamic>;\n") } else { String::new() }, backend_stream = names.backend_stream));
     for node in &queries {
@@ -94,7 +85,6 @@ pub fn files(project: &Project) -> Vec<CodeFile> {
                 let sql: Vec<crate::setting::integration::sqlite::SqlQuery> = crate::core::project_setting::sqlite::READ_QUERIES.load(project);
                 if let Some(sql) = sql.iter().find(|s| s.name == query.source) {
                     let mut statement = String::new(); let mut values = vec![]; let mut rest=sql.sql.as_str();
-                    // SQL variables are bound parameters, never interpolated strings.
                     while let Some(start)=rest.find('['){
                         statement.push_str(&rest[..start]);
                         let Some(end)=rest[start..].find(']') else{statement.push_str(&rest[start..]);rest="";break};

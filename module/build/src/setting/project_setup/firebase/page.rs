@@ -1,13 +1,3 @@
-//! PROJECT SETUP > Firebase as FlutterFlow Studio 7.2.44 lays it out
-//! (evidence/settings-parite-20261121/flutterflow/02-project-setup/02-firebase, 1600×1000): "Create a new project or
-//! connect an existing one" (Sign in with Google, the setup wizard), then the folding sections Advanced Settings
-//! (Cloud Functions region, Firestore Database ID), Remote Config (its parameters' table and the Add Parameter
-//! dialog), Crashlytics, App Check (reCAPTCHA keys, debug token, Android and iOS providers) and Performance
-//! Monitoring.
-//!
-//! Signing in with a Google account is FlutterFlow's service: FullApp connects a Firebase project from its own
-//! configuration files (the wizard's second step, which "Sign in with Google" opens), and everything else is local:
-//! the settings are the project's, and `firebase_export` turns them into the exported app's code.
 use crate::setting::project_setup::firebase::export as fx;
 use crate::core::model::{Project, VarType, Variable};
 use crate::core::project_setting::{self as setting, firebase, Key};
@@ -15,18 +5,14 @@ use crate::setting::control::flag_switch;
 use fullapp_ui::control::{self as k, icon};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
-/// The tooltip of "Create a new project…", around its two links ("GCP Console", "Google's docs").
 const CREATE_TIP: (&str, &str) = ("If your Google Cloud organization enforces the \"Disable service account key creation\" policy (iam.disableServiceAccountKeyCreation), FullApp cannot create the service account key it needs and this flow will fail.\n\nAn Organization Policy Administrator can disable enforcement or add an exception for your project in the ", ").\n\nThe legacy access option (firebase@flutterflow.io) is no longer available, so this policy exception is required to create or connect a Firebase project.");
 const TYPES: [(&str, VarType); 4] = [("String", VarType::String), ("Boolean", VarType::Boolean), ("Integer", VarType::Integer), ("Double", VarType::Double)];
-/// The parameters' column titles.
 const HEAD: Color32 = Color32::from_rgb(0xB4, 0xBA, 0xC2);
 const DOCS: &str = "https://docs.flutterflow.io/integrations/firebase/connect-to-firebase/";
 const TUTORIAL: &str = "https://www.youtube.com/watch?v=FcMSWDK9hdA";
 
-/// The setup wizard's step shown, if it is open.
 pub fn wizard_step(ctx: &egui::Context) -> Option<u8> { k::get::<View>(ctx, "firebase-view").wizard.map(|w| w.step) }
 
-/// The page's own state (which sections are open, the lists, the dialogs).
 #[derive(Clone, Default)]
 struct View {
     open: [bool; 5],
@@ -44,8 +30,6 @@ struct AddParameter { name: String, ty: Option<usize>, value: String, tried: boo
 #[derive(Clone, Default)]
 struct Wizard { step: u8, name: String, package: String, theme: usize, dark: bool, web: bool, firebase: bool, project_id: String, web_config: String, message: String }
 
-/// The original's Firestore errors before the settings pages' (FlutterFlow 7.2.44, captures
-/// 06-integrations/04-algolia/09, 16, 18, 28): a collection without fields, its name with a capital as the panel shows it.
 pub fn firestore_collection_issues(p: &Project) -> Vec<(u8, String)> {
     p.collections.iter().filter(|c| c.fields.is_empty()).map(|c| {
         let mut name = c.name.chars();
@@ -54,14 +38,10 @@ pub fn firestore_collection_issues(p: &Project) -> Vec<(u8, String)> {
     }).collect()
 }
 
-/// After the settings pages': a project with Firestore collections needs Firebase's configuration files (error), and
-/// its Firestore rules, which FullApp never deploys (it has no Firebase account: the warning stays, as the
-/// original's until a deployment; capture 06-integrations/04-algolia/10).
 pub fn firestore_project_issues(p: &Project) -> Vec<(u8, String)> {
     let mut v = vec![];
     if p.collections.is_empty() { return v; }
     if !fx::connected(p) { v.push((2, "Firebase Setup — Project uses Firestore but Firebase config files are not uploaded.".to_string())); }
-    // The local emulators' rules let the app read and write everything: nothing to deploy (crate::run::local_backend).
     if !crate::run::local_backend::firebase(p) { v.push((1, "Firestore Rules Setup — Firestore rules not deployed.".to_string())); }
     v
 }
@@ -79,7 +59,6 @@ pub fn page(app: &mut crate::studio::FlowApp, ui: &mut Ui) {
     k::set(&ctx, "firebase-view", v);
 }
 
-/// The orange ⓘ and its message: "Connect a Firebase project to use …".
 fn warning(ui: &Ui, x: f32, cy: f32, s: &str) {
     k::glyph(ui, pos2(x + 7.0, cy), icon::CIRCLE_ALERT, 13.0, Color32::from_rgb(0xF5, 0x9E, 0x0B));
     k::text_at(ui, x + 20.0, cy, s, k::regular(k::BODY), k::TEXT);
@@ -93,13 +72,11 @@ fn field(ui: &mut Ui, rect: Rect, id: Id, value: &mut String, hint: &str, error:
     response
 }
 
-/// A setting edited in a field: the value typed is saved as it is typed.
 fn setting_field(p: &mut Project, ui: &mut Ui, rect: Rect, key: &Key, error: impl Fn(&str) -> Option<&'static str>) {
     let mut value = key.get(p);
     let e = error(&value);
     let response = field(ui, rect, Id::new(("firebase-field", key.name())), &mut value, "", e);
     if response.changed() { key.set(p, value.clone()); }
-    // A field holding text shows its clear button (×).
     if !value.is_empty() {
         let x = Rect::from_center_size(pos2(rect.right() - 17.0, rect.center().y), vec2(20.0, 20.0));
         k::glyph(ui, x.center(), icon::X, 13.0, k::TEXT);
@@ -107,8 +84,6 @@ fn setting_field(p: &mut Project, ui: &mut Ui, rect: Rect, key: &Key, error: imp
     }
 }
 
-/// A section's header row: the rule above it, its glyph, its title, the chevron, its Docs chip when open; a click
-/// on the glyph, the title or the chevron folds it. Returns the row's centre.
 fn section_header(ui: &mut Ui, card: Rect, x: f32, rule_y: f32, g: char, title: &str, open: &mut bool, docs: Option<&str>) -> f32 {
     k::rule_at(ui, card, rule_y);
     let chip = *open && docs.is_some();
@@ -130,7 +105,6 @@ fn content(app: &mut crate::studio::FlowApp, ui: &mut Ui, v: &mut View, card: Re
     let ctx = ui.ctx().clone();
     let width = (ui.available_width()).min(1040.0);
     let connected = fx::connected(&app.project);
-    // "Create a new project or connect an existing one" ⓘ, its line, Sign in with Google, the wizard.
     let cy = top + 35.5;
     let t = k::text_at(ui, x, cy, "Create a new project or connect an existing one", k::semibold(k::BODY), k::TEXT);
     {
@@ -156,7 +130,6 @@ fn content(app: &mut crate::studio::FlowApp, ui: &mut Ui, v: &mut View, card: Re
     k::hover_tip(ui, &response, "Project Setup Wizard");
     if response.clicked() { v.wizard = Some(new_wizard(&app.project, 1)); }
     let mut y = cy + 130.0;
-    // The local backend (crate::run::local_backend): its block in place of « Connected to ».
     if crate::run::local_backend::firebase(&app.project) {
         let area = Rect::from_min_size(pos2(x, y - 6.0), vec2(width - 8.0, 600.0));
         let used = ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| crate::run::local_backend::settings_block(ui, app.project.scope(), false)).response.rect.height();
@@ -172,7 +145,6 @@ fn content(app: &mut crate::studio::FlowApp, ui: &mut Ui, v: &mut View, card: Re
     }
 
     let p = app.project.scope();
-    // Advanced Settings.
     let mut open = v.open[0];
     let hc = section_header(ui, card, x, y, icon::SETTINGS, "Advanced Settings", &mut open, None);
     v.open[0] = open;
@@ -198,7 +170,6 @@ fn content(app: &mut crate::studio::FlowApp, ui: &mut Ui, v: &mut View, card: Re
         y = rect.bottom() + if fx::database_id_valid(firebase::DATABASE_ID.str(p)) { 12.0 } else { 28.0 };
     }
 
-    // Remote Config.
     let mut open = v.open[1];
     let hc = section_header(ui, card, x, y, icon::SLIDERS, "Remote Config", &mut open, Some("https://docs.flutterflow.io/integrations/firebase/remote-config/"));
     v.open[1] = open;
@@ -238,11 +209,9 @@ fn content(app: &mut crate::studio::FlowApp, ui: &mut Ui, v: &mut View, card: Re
                 y = parameters(p, ui, v, x, inner_rule, query.as_str());
             }
         } else if !connected {
-            // Nothing more while it's off.
         }
     }
 
-    // Crashlytics.
     let mut open = v.open[2];
     let hc = section_header(ui, card, x, y, icon::BUG, "Crashlytics", &mut open, Some("https://docs.flutterflow.io/integrations/firebase/crashlytics/"));
     v.open[2] = open;
@@ -255,7 +224,6 @@ fn content(app: &mut crate::studio::FlowApp, ui: &mut Ui, v: &mut View, card: Re
         if enabled && !connected { warning(ui, x, sy + 28.0, "Connect a Firebase project to use Crashlytics."); y = sy + 49.0; }
     }
 
-    // App Check.
     let mut open = v.open[3];
     let hc = section_header(ui, card, x, y, icon::SHIELD_CHECK, "App Check", &mut open, Some("https://docs.flutterflow.io/integrations/firebase/app-check/"));
     v.open[3] = open;
@@ -301,7 +269,6 @@ fn content(app: &mut crate::studio::FlowApp, ui: &mut Ui, v: &mut View, card: Re
         }
     }
 
-    // Performance Monitoring.
     let mut open = v.open[4];
     let hc = section_header(ui, card, x, y, icon::GAUGE, "Performance Monitoring", &mut open, Some("https://docs.flutterflow.io/integrations/firebase/performance-monitoring/"));
     v.open[4] = open;
@@ -320,7 +287,6 @@ fn content(app: &mut crate::studio::FlowApp, ui: &mut Ui, v: &mut View, card: Re
 
 fn key_name(key: &Key) -> &'static str { if key.name().contains("android") { "android" } else { "ios" } }
 
-/// Google's "G", four arcs.
 fn google_logo(ui: &Ui, c: egui::Pos2) {
     let r = 6.3;
     let arc = |from: f32, to: f32, color: Color32| {
@@ -334,7 +300,6 @@ fn google_logo(ui: &Ui, c: egui::Pos2) {
     ui.painter().line_segment([pos2(c.x, c.y), pos2(c.x + r + 1.0, c.y)], Stroke::new(2.6, Color32::from_rgb(0x42, 0x85, 0xF4)));
 }
 
-/// The empty Remote Config's picture: « Test A » splitting into two phones.
 fn illustration(ui: &Ui, b: Rect) {
     let p = ui.painter().with_clip_rect(b);
     p.rect_filled(b, 4, Color32::from_rgb(0x23, 0x27, 0x2E));
@@ -358,7 +323,6 @@ fn illustration(ui: &Ui, b: Rect) {
     let grey = Color32::from_rgb(0x8C, 0x96, 0xA2);
     let accent = Color32::from_rgb(0x4B, 0x39, 0xEF);
     let bar = |r: Rect, c: Color32| p.rect_filled(r, 2, c);
-    // The left phone: two cards, an accent chip.
     let l = lx - 37.0;
     p.rect_filled(Rect::from_min_size(pos2(l - 4.0, b.top() + 114.0), vec2(82.0, 26.0)), 3, Color32::from_rgb(0x2B, 0x31, 0x38));
     bar(Rect::from_min_size(pos2(l, b.top() + 120.0), vec2(16.0, 6.0)), white);
@@ -368,7 +332,6 @@ fn illustration(ui: &Ui, b: Rect) {
     bar(Rect::from_min_size(pos2(l, b.top() + 150.0), vec2(32.0, 6.0)), white);
     bar(Rect::from_min_size(pos2(l, b.top() + 161.0), vec2(68.0, 5.0)), grey);
     bar(Rect::from_min_size(pos2(l, b.top() + 171.0), vec2(56.0, 5.0)), grey);
-    // The right phone: an accent card, a teal chip.
     let r0 = rx - 41.0;
     p.rect_filled(Rect::from_min_size(pos2(r0, b.top() + 116.0), vec2(82.0, 40.0)), 3, accent);
     bar(Rect::from_min_size(pos2(r0 + 7.0, b.top() + 122.0), vec2(32.0, 6.0)), white);
@@ -380,8 +343,6 @@ fn illustration(ui: &Ui, b: Rect) {
     bar(Rect::from_min_size(pos2(r0 + 49.0, b.top() + 168.0), vec2(28.0, 11.0)), Color32::from_rgb(0x39, 0xD2, 0xC0));
 }
 
-/// The parameters' table: Parameter Name, Value Type, Default Value (edited in place, kept to its type), Actions
-/// (the bin); the rows whose name holds the search. Returns where the section ends.
 fn parameters(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, inner_rule: f32, query: &str) -> f32 {
     let hy = inner_rule + 37.0;
     let right = x + 1007.0;
@@ -422,8 +383,6 @@ fn parameters(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, inner_rule: f3
     y + 26.0
 }
 
-/// "Add Parameter": a name (letters, digits, « _ »), a data type, a default value of that type. Create checks the
-/// name (not empty, not taken) and the type.
 fn add_parameter_dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
     let Some(mut d) = v.add.take() else { return };
     let mut close = false;
@@ -513,7 +472,6 @@ fn add_parameter_dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
             else if ctx.input(|i| i.key_pressed(egui::Key::Escape)) { d.type_menu = false; }
         }
     });
-    // Only Cancel closes the dialog (a click outside or Escape doesn't), as in the original.
     if !close { v.add = Some(d); }
 }
 
@@ -540,8 +498,6 @@ fn delete_dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
     if ctx.input(|i| i.key_pressed(egui::Key::Escape)) { v.delete = None; }
 }
 
-// ------------------------------------------------------------------------------------------------ the wizard
-
 struct ThemeCard { name: &'static str, heading: &'static str, body: &'static str, light: [u32; 4], dark: [u32; 4] }
 
 fn themes() -> Vec<ThemeCard> {
@@ -559,12 +515,9 @@ fn new_wizard(p: &Project, step: u8) -> Wizard {
 
 fn rgb(c: u32) -> Color32 { Color32::from_rgb((c >> 16) as u8, (c >> 8) as u8, c as u8) }
 
-/// The Project Setup Wizard: step 1 "Create project" (name, package, theme, web, Firebase), step 2 "Set up
-/// Firebase" (the project's id and its configuration files). Only Skip (or Back to step 1, then Skip) closes it.
 fn wizard(app: &mut crate::studio::FlowApp, ctx: &egui::Context, v: &mut View) {
     let Some(mut w) = v.wizard.take() else { return };
     let screen = ctx.content_rect();
-    // The original blurs the window behind (fullapp_ui::backdrop); the wizard waits for the capture of the window without it.
     if !fullapp_ui::backdrop::show(ctx, Id::new("firebase-wizard")) {
         v.wizard = Some(w);
         return;
@@ -600,7 +553,6 @@ fn wizard(app: &mut crate::studio::FlowApp, ctx: &egui::Context, v: &mut View) {
                 k::glyph(ui, b.center(), g, 16.0, if (i == 1) == w.dark { k::TEXT } else { k::MUTED });
                 if ui.interact(b, ui.id().with(("mode", i)), Sense::click()).clicked() { w.dark = i == 1; }
             }
-            // The theme cards, scrolled sideways.
             let strip = Rect::from_min_max(pos2(x + 1.0, rect.top() + 338.0), pos2(rect.right(), rect.top() + 484.0));
             let offset_id = Id::new("wizard-theme-offset");
             let mut offset = ctx.data(|d| d.get_temp::<f32>(offset_id).unwrap_or(0.0));
@@ -624,7 +576,6 @@ fn wizard(app: &mut crate::studio::FlowApp, ctx: &egui::Context, v: &mut View) {
                 let check = Rect::from_center_size(pos2(c.right() - 17.0, c.top() + 20.0), vec2(15.0, 15.0));
                 if selected { clip.rect_filled(check, 3, Color32::from_rgb(0x4B, 0x39, 0xEF)); clip.text(check.center(), Align2::CENTER_CENTER, icon::CHECK.to_string(), k::lucide(11.0), Color32::WHITE); }
                 else { clip.rect(check, 3, Color32::TRANSPARENT, Stroke::new(1.0, k::MUTED), StrokeKind::Inside); }
-                // Each name in its own font (the cache's Google fonts), Inter until it is loaded.
                 let heading = crate::setting::control::google_font(ctx, t.heading, 600).map(|f| egui::FontId::new(16.0, f)).unwrap_or(k::semibold(16.0));
                 let body = crate::setting::control::google_font(ctx, t.body, 400).map(|f| egui::FontId::new(14.0, f)).unwrap_or(k::regular(14.0));
                 clip.text(pos2(c.left() + 12.0, c.top() + 47.0), Align2::LEFT_CENTER, t.heading, heading, Color32::WHITE);
@@ -666,7 +617,6 @@ fn wizard(app: &mut crate::studio::FlowApp, ctx: &egui::Context, v: &mut View) {
     if close { fullapp_ui::backdrop::close(ctx, Id::new("firebase-wizard")); } else { v.wizard = Some(w); }
 }
 
-/// Step 1's choices, kept in the project: its name, its package, the theme picked, the web platform.
 fn apply_step_one(app: &mut crate::studio::FlowApp, w: &Wizard) {
     let p = app.project.scope();
     p.name = w.name.trim().to_string();
@@ -677,8 +627,6 @@ fn apply_step_one(app: &mut crate::studio::FlowApp, w: &Wizard) {
     setting::platform::WEB.set(p, w.web);
 }
 
-/// Step 2: the Firebase project's id and its configuration files (`google-services.json`, `GoogleService-Info.plist`,
-/// the web config pasted), read into the project's Firebase options.
 fn firebase_step(app: &mut crate::studio::FlowApp, ui: &mut Ui, w: &mut Wizard, rect: Rect, x: f32, right: f32, close: &mut bool) {
     let p = app.project.scope();
     k::text_at(ui, x, rect.top() + 60.0, "Set up Firebase", k::semibold(18.0), Color32::WHITE);
@@ -770,7 +718,6 @@ mod tests {
         for (k, v) in expected {
             assert_eq!(k.or(&back, ""), *v);
         }
-        // The region the Cloud Functions are deployed to and called in.
         assert!(fx::REGIONS.contains(&"europe-west1") && fx::REGIONS.len() == 23);
     }
 }

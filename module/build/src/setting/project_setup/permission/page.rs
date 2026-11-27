@@ -1,30 +1,14 @@
-//! PROJECT SETUP › Permissions as FlutterFlow Studio 7.2.44 draws it, measured on its captures
-//! (evidence/settings-parite-20261121/flutterflow/02-project-setup/05-permissions, 1600×1000): the two guideline
-//! links, the table of the nine permissions (a switch, the name bold when on, a message field that grows with its
-//! text), the inline « Custom » form of « + Add Permission » and the custom permissions under the table.
-//!
-//! The settings are the project's, under the keys the earlier pages and the FlutterFlow import already use:
-//! `perm.<Name>` ("true"/"false"), `perm.<Name>.message`, and `perm.custom` (rows `[name, iOS key, Android name,
-//! message, max SDK]`). Their effect on the export is `crate::setting::project_setup::permission::model::permissions` (AndroidManifest.xml,
-//! Info.plist, the Podfile's permission_handler macros, InfoPlist.strings); the missing messages are listed in the
-//! Issues panel by `issues` (crate::core::diagnostics).
-//!
-//! Where FullApp does better than the original (same look): Add refuses a custom permission without a name or a
-//! message, a message can be emptied (the field stays red with its warning, Issues lists the permission), a custom
-//! permission opens in the same form when clicked, and the bin's deletion is undone by Undo like any change.
 use crate::studio::FlowApp;
 use fullapp_ui::control::*;
 use crate::core::project_setting as setting;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
-/// The table's rows: the key in the project's settings and the name shown (« Biometrics » is Face ID's).
 pub const ROWS: &[(&str, &str)] = &[
     ("Bluetooth", "Bluetooth"), ("Face ID", "Biometrics"), ("Calendar", "Calendar"),
     ("Camera", "Camera"), ("Contacts", "Contacts"), ("Location", "Location"),
     ("Microphone", "Microphone"), ("Notifications", "Notifications"), ("Photo Library", "Photo Library"),
 ];
 
-// The original's PermissionGuidelineButton links (dart-integrations objs: off_10 of each button).
 pub const IOS_GUIDELINES: &str = "https://developer.apple.com/design/human-interface-guidelines/patterns/accessing-private-data/#requesting-permission";
 pub const PLAY_GUIDELINES: &str = "https://developer.android.com/guide/topics/permissions/overview";
 
@@ -37,7 +21,6 @@ pub const TIP_ANDROID_NAME: &str = "The permission name that will appear in your
 pub const TIP_REQUIRED: &str = "A feature of this project asks for this permission: it stays on while the feature is used.";
 pub const ANDROID_PREFIX: &str = "android.permission.";
 
-// Messages: the original's, and FullApp's where the original had none (it added an empty permission instead).
 pub const EMPTY_MESSAGE: &str = "Permissions message cannot be empty";
 pub const IOS_MESSAGE_REQUIRED: &str = "A message is required for iOS permissions";
 pub const ANDROID_MESSAGE_REQUIRED: &str = "A message is required for Android permissions";
@@ -46,40 +29,30 @@ pub const NAME_REQUIRED: &str = "Enter an iOS permission key or an Android permi
 pub const ANDROID_INVALID: &str = "Enter a permission name after the last dot";
 pub const ADDED: &str = "Added custom permission!";
 
-// Geometry measured on the captures (from the content's left edge x = 409 and the table card's edges).
-const NAME_X: f32 = 58.0; // the permission's name (467)
-const SWITCH_X: f32 = 16.0; // the switch (425)
-const MESSAGE_X: f32 = 283.0; // the message column (692)
+const NAME_X: f32 = 58.0;
+const SWITCH_X: f32 = 16.0;
+const MESSAGE_X: f32 = 283.0;
 const MESSAGE_W: f32 = 650.0;
-const HEAD: f32 = 37.0; // the header band
-const PAD: f32 = 8.5; // between the header band and the first row, the last row and the card's bottom
-const LINE: f32 = 16.0; // a message's lines
-/// The toast's edge (sampled: a green tint), the chip's hover fill.
+const HEAD: f32 = 37.0;
+const PAD: f32 = 8.5;
+const LINE: f32 = 16.0;
 const TOAST_BORDER: Color32 = Color32::from_rgb(0x31, 0x4B, 0x4E);
 const CHIP_HOVER: Color32 = Color32::from_rgb(0x1C, 0x1F, 0x24);
 const LUCIDE_INFO: char = '\u{e0f9}';
 const LUCIDE_PLUS: char = '\u{e13d}';
 
-// ------------------------------------------------------------------------------------------------ the settings
-
-/// The custom permissions, each row `[name, iOS key, Android name, message, max SDK]` (shorter rows of older
-/// projects padded).
 pub fn customs(p: &crate::core::model::Project) -> Vec<Vec<String>> {
     setting::perm::CUSTOM.rows(p).into_iter().map(|mut r| { r.resize(r.len().max(5), String::new()); r }).collect()
 }
 
-/// An iOS key: letters and digits (the original drops spaces and punctuation as they are typed).
 pub fn ios_char(c: char) -> bool { c.is_ascii_alphanumeric() }
-/// An Android name: letters, digits, the dots of its package and the underscores of « READ_CONTACTS ».
 pub fn android_char(c: char) -> bool { c.is_ascii_alphanumeric() || c == '.' || c == '_' }
 
-/// The Android name a custom permission asks for: empty when the field holds only « android.permission. ».
 pub fn android_name(s: &str) -> &str {
     let s = s.trim();
     if s == ANDROID_PREFIX || s == ANDROID_PREFIX.trim_end_matches('.') { "" } else { s }
 }
 
-/// The custom permission being added (`editing` None) or changed (`editing` its row).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Form {
     pub editing: Option<usize>,
@@ -92,9 +65,7 @@ pub struct Form {
 }
 
 impl Form {
-    /// A new one: the Android name starts with its prefix, as in the original.
     pub fn new() -> Self { Form { android: ANDROID_PREFIX.into(), ..Default::default() } }
-    /// Row `index` of the custom permissions, to change it.
     pub fn of(row: &[String], index: usize) -> Self {
         let cell = |i: usize| row.get(i).cloned().unwrap_or_default();
         let android = cell(2);
@@ -104,8 +75,6 @@ impl Form {
             message: cell(3), ..Default::default()
         }
     }
-    /// What stops it being added: at least one name (the iOS key, or an Android name past its prefix that doesn't
-    /// end with a dot) and a message, each said under its field.
     pub fn validate(&mut self) -> bool {
         let ios = self.ios.trim();
         let android = android_name(&self.android);
@@ -119,7 +88,6 @@ impl Form {
     }
 }
 
-/// Adds the form's permission (or changes the row it edits) when it is valid; whether it did.
 pub fn commit(p: &mut crate::core::model::Project, form: &mut Form) -> bool {
     if !form.validate() { return false; }
     let mut all = customs(p);
@@ -127,7 +95,6 @@ pub fn commit(p: &mut crate::core::model::Project, form: &mut Form) -> bool {
     let mut row = vec!["Custom".to_string(), form.ios.trim().to_string(), android, form.message.clone(), String::new()];
     match form.editing.filter(|i| *i < all.len()) {
         Some(i) => {
-            // The name and max SDK an import gave it stay.
             row[0] = all[i][0].clone();
             row[4] = all[i][4].clone();
             all[i] = row;
@@ -138,7 +105,6 @@ pub fn commit(p: &mut crate::core::model::Project, form: &mut Form) -> bool {
     true
 }
 
-/// Removes custom permission `index` (Undo puts it back, as any change of the project).
 pub fn delete(p: &mut crate::core::model::Project, index: usize) {
     let mut all = customs(p);
     if index < all.len() {
@@ -147,13 +113,10 @@ pub fn delete(p: &mut crate::core::model::Project, index: usize) {
     }
 }
 
-/// Whether permission `key` is on: turned on, or asked for by a feature of the project (`required_permissions`).
 pub fn is_on(p: &crate::core::model::Project, key: &str, required: &[&str]) -> bool {
     required.contains(&key) || setting::perm::on(key).on(p)
 }
 
-/// The table's rows: the nine of the original, then a permission of the earlier pages (`PERMISSION_NAMES`) a project
-/// still has on, by its name.
 pub fn table(p: &crate::core::model::Project) -> Vec<(&'static str, &'static str)> {
     let mut all: Vec<(&str, &str)> = ROWS.to_vec();
     for key in crate::setting::project_setup::permission::model::PERMISSION_NAMES {
@@ -162,9 +125,6 @@ pub fn table(p: &crate::core::model::Project) -> Vec<(&'static str, &'static str
     all
 }
 
-/// The Issues panel's errors of this page (FlutterFlow's « Permissions — Permission message is missing for …. Tap
-/// to add a message. »), with the table's names (the original said « Biometric » there), and a custom permission
-/// without its message (the export leaves it out).
 pub fn issues(p: &crate::core::model::Project) -> Vec<String> {
     let mut v = vec![];
     for (key, label) in table(p) {
@@ -173,7 +133,6 @@ pub fn issues(p: &crate::core::model::Project) -> Vec<String> {
         }
     }
     for row in customs(p) {
-        // The message is iOS's usage description: an Android-only permission has none to give.
         if row[1].trim().is_empty() { continue; }
         let name = row[1].trim();
         if row[3].trim().is_empty() {
@@ -183,13 +142,10 @@ pub fn issues(p: &crate::core::model::Project) -> Vec<String> {
     v
 }
 
-// ------------------------------------------------------------------------------------------------ the pieces
-
 fn tip_below(ui: &Ui, id: Id, target: Rect, tip_text: &str, pad: f32, gap: f32) {
     tip_with(ui, id, target, tip_text, TipStyle { pad_x: pad, pad_y: 10.5, place: TipPlace::Below { gap, flip: false }, ..TipStyle::ABOVE });
 }
 
-/// An « ⓘ » centred at `center` (lit when hovered), its tooltip under it; its rect.
 fn info_below(ui: &Ui, center: egui::Pos2, id: Id, tooltip: &str) -> Rect {
     let hovered = ui.rect_contains_pointer(Rect::from_center_size(center, vec2(16.0, 16.0)));
     let r = text(ui, center, Align2::CENTER_CENTER, &LUCIDE_INFO.to_string(), lucide(13.0), if hovered { TEXT } else { MUTED });
@@ -197,7 +153,6 @@ fn info_below(ui: &Ui, center: egui::Pos2, id: Id, tooltip: &str) -> Rect {
     r
 }
 
-/// The header: « Permissions », its two guideline links, the subtitle (control::header's measures).
 fn header(ui: &mut Ui, x: f32) {
     space(ui, 28.5);
     let r = row(ui, 25.0);
@@ -211,21 +166,16 @@ fn header(ui: &mut Ui, x: f32) {
     text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, SUBTITLE_TEXT, regular(SUBTITLE), MUTED);
 }
 
-/// The height of a message's text wrapped in a field `width` wide.
 fn lines_height(ui: &Ui, s: &str, width: f32) -> f32 {
     paragraph_height(ui, if s.is_empty() { " " } else { s }, regular(BODY), width - 20.0, LINE).max(LINE)
 }
-/// A message field's height: 32, or its lines and 4 above and under.
 fn message_height(ui: &Ui, s: &str, width: f32) -> f32 { (lines_height(ui, s, width) + 8.0).max(FIELD) }
 
-/// The message field: control::edit_draft_with's, its lines 16 apart, a single line centred (the original's
-/// TextFormField growing with its text).
 fn message_field(ui: &mut Ui, rect: Rect, id: Id, saved: &str, border: Border) -> Edit {
     let draft_id = id.with("draft");
     let mut text = ui.ctx().data(|d| d.get_temp::<String>(draft_id)).unwrap_or_else(|| saved.to_string());
     let focused_before = ui.memory(|m| m.has_focus(id));
     field_frame(ui, rect, focused_before, border);
-    // A single line centred (8 above it), several 6 under the top (the original's glyphs, measured).
     let lines = lines_height(ui, &text, rect.width());
     let top = (rect.height() - lines) / 2.0 + if lines > LINE { 2.0 } else { 0.0 };
     let mut layouter = |ui: &Ui, buf: &dyn egui::TextBuffer, wrap: f32| {
@@ -241,7 +191,6 @@ fn message_field(ui: &mut Ui, rect: Rect, id: Id, saved: &str, border: Border) -
     let resp = child.add_sized(rect.size(), te);
     let focused = resp.has_focus();
     let left = resp.lost_focus();
-    // Every change is saved: the draft lives only while the field has the focus, so a value Undo gives back shows.
     if focused {
         ui.ctx().data_mut(|d| d.insert_temp(draft_id, text.clone()));
     } else {
@@ -250,8 +199,6 @@ fn message_field(ui: &mut Ui, rect: Rect, id: Id, saved: &str, border: Border) -
     Edit { text, changed: resp.changed(), left, enter: false, focused }
 }
 
-/// The toast of « Added custom permission! » (the original's: 360 wide at least, its edge green, 16 from the
-/// window's right, 44 from its bottom), 3 seconds.
 fn draw_toast(ctx: &egui::Context) {
     let id = Id::new("perm-toast");
     let Some((message, since)) = ctx.data(|d| d.get_temp::<(String, f64)>(id)) else { return };
@@ -273,11 +220,8 @@ fn toast(ctx: &egui::Context, message: &str) {
     ctx.data_mut(|d| d.insert_temp(Id::new("perm-toast"), (message.to_string(), now)));
 }
 
-// ------------------------------------------------------------------------------------------------ the page
-
 fn form_id() -> Id { Id::new("perm-custom-form") }
 const FORM_FIELDS: [&str; 3] = ["perm-form-ios", "perm-form-android", "perm-form-message"];
-/// The form's fields forget what they were typing (a new form opens with its own values).
 fn clear_drafts(ctx: &egui::Context) {
     for name in FORM_FIELDS { ctx.data_mut(|d| d.remove::<String>(Id::new(name).with("draft"))); }
 }
@@ -292,7 +236,6 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     space(ui, 17.0);
     let right = card.right() - INSET;
     let top = ui.cursor().min.y;
-    // The header band: « Permission », « Permission Message ⓘ » (its tooltip under it).
     let band = Rect::from_min_max(pos2(x, top), pos2(right, top + HEAD));
     row(ui, HEAD);
     ui.painter().rect_filled(band, egui::CornerRadius { nw: 10, ne: 10, sw: 0, se: 0 }, MENU_HIGHLIGHT);
@@ -340,8 +283,6 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     ui.ctx().data_mut(|d| d.insert_temp(form_id(), form));
 }
 
-/// A permission: its switch, its name (bold when on), its message (red, with « Permissions message cannot be
-/// empty », once a message it had is emptied).
 fn permission_row(app: &mut FlowApp, ui: &mut Ui, x: f32, key: &str, label: &str, required: &[&str]) {
     let p = app.project.scope();
     let forced = required.contains(&key);
@@ -349,7 +290,6 @@ fn permission_row(app: &mut FlowApp, ui: &mut Ui, x: f32, key: &str, label: &str
     let id = Id::new(("perm-message", key));
     let saved = setting::perm::message(key).get(p);
     let shown = draft(ui, id, &saved);
-    // A message once there and now empty (emptied, or taken back by Undo) is said empty, as the original does.
     let had_id = id.with("had");
     if !shown.trim().is_empty() { ui.ctx().data_mut(|d| d.insert_temp(had_id, true)); }
     let empty_error = shown.trim().is_empty() && ui.ctx().data(|d| d.get_temp::<bool>(had_id).unwrap_or(false));
@@ -374,8 +314,6 @@ fn permission_row(app: &mut FlowApp, ui: &mut Ui, x: f32, key: &str, label: &str
 
 enum RowAction { Edit, Delete }
 
-/// A custom permission as the original lists it: « Custom », then each name it has and its message (a muted label
-/// over the value), the bin at the right; a click elsewhere on it opens it in the form.
 fn custom_row(ui: &mut Ui, x: f32, right: f32, index: usize, r: &[String]) -> Option<RowAction> {
     let fields: Vec<(&str, &str)> = [("iOS Permission Key", r[1].trim()), ("Android Permission Name", r[2].trim()), ("Permission Message", r[3].as_str())]
         .into_iter().filter(|(_, v)| !v.trim().is_empty()).collect();
@@ -403,7 +341,6 @@ fn custom_row(ui: &mut Ui, x: f32, right: f32, index: usize, r: &[String]) -> Op
     (hit.clicked() && !ui.rect_contains_pointer(bin_rect)).then_some(RowAction::Edit)
 }
 
-/// A label (with its ⓘ) over a field the form's width, its error under it; the field's edit.
 #[allow(clippy::too_many_arguments)]
 fn form_field(ui: &mut Ui, x: f32, right: f32, label_text: &str, tooltip: Option<&str>, id: Id, value: &str, hint: &str,
     allow: fn(char) -> bool, error: Option<&str>) -> Edit {
@@ -422,8 +359,6 @@ fn form_field(ui: &mut Ui, x: f32, right: f32, label_text: &str, tooltip: Option
     e
 }
 
-/// The inline « Custom » form: the iOS key, the Android name (« android.permission. » to start with), the message,
-/// Cancel and Add (Save for a permission being changed).
 fn custom_form(app: &mut FlowApp, ui: &mut Ui, x: f32, right: f32, form: &mut Option<Form>) {
     let Some(f) = form.as_mut() else { return };
     space(ui, 20.0);
@@ -486,7 +421,6 @@ mod tests {
         assert!(!is_on(&q, "Bluetooth", &[]));
         assert!(is_on(&q, "Bluetooth", &["Bluetooth"]));
         assert_eq!(customs(&q), [vec!["Custom".to_string(), "NSSpeechRecognitionUsageDescription".into(), "android.permission.RECORD_AUDIO".into(), "Turn your voice into text".into(), String::new()]]);
-        // Changed in the same form: the row in place, an import's name and max SDK kept.
         setting::perm::CUSTOM.set_rows(&mut p, &[vec!["Voice".into(), "NSSpeechRecognitionUsageDescription".into(), "".into(), "Old".into(), "32".into()]]);
         let mut edit = Form::of(&customs(&p)[0], 0);
         assert_eq!(edit.android, ANDROID_PREFIX);
@@ -495,7 +429,6 @@ mod tests {
         assert_eq!(customs(&reopened(&p)), [vec!["Voice".to_string(), "NSSpeechRecognitionUsageDescription".into(), String::new(), "New".into(), "32".into()]]);
         delete(&mut p, 0);
         assert!(customs(&reopened(&p)).is_empty());
-        // An emptied message is kept empty.
         setting::perm::message("Face ID").set(&mut p, String::new());
         assert_eq!(setting::perm::message("Face ID").or(&reopened(&p), "x"), "");
     }
@@ -509,7 +442,6 @@ mod tests {
         setting::perm::message("Calendar").set(&mut p, "Add the <event> & remind you");
         setting::perm::message("Location").set(&mut p, "Show shops near you");
         setting::perm::message("Photo Library").set(&mut p, "Pick a photo");
-        // Camera without a message: the default one, and an error in Issues.
         let mut form = Form::new();
         form.ios = "NSSpeechRecognitionUsageDescription".into();
         form.android = "android.permission.RECORD_AUDIO".into();
@@ -527,7 +459,6 @@ mod tests {
             "BLUETOOTH\" android:maxSdkVersion=\"30\"", "BLUETOOTH_ADMIN\" android:maxSdkVersion=\"30\"", "READ_EXTERNAL_STORAGE\" android:maxSdkVersion=\"32\""] {
             assert_eq!(manifest.matches(&format!("<uses-permission android:name=\"android.permission.{name}")).count(), 1, "{name}\n{manifest}");
         }
-        // The custom permission's RECORD_AUDIO and the Microphone's are one declaration.
         assert!(!manifest.contains("READ_MEDIA_IMAGES"), "photos go through the picker unless broad media access is on");
         for (key, message) in [("NSBluetoothAlwaysUsageDescription", "Find your watch"), ("NSFaceIDUsageDescription", "Unlock with Face ID"),
             ("NSCalendarsFullAccessUsageDescription", "Add the &lt;event&gt; &amp; remind you"), ("NSCalendarsUsageDescription", "Add the &lt;event&gt; &amp; remind you"),
@@ -539,7 +470,6 @@ mod tests {
         for m in ["PERMISSION_BLUETOOTH=1", "PERMISSION_CAMERA=1", "PERMISSION_EVENTS_FULL_ACCESS=1", "PERMISSION_LOCATION=1", "PERMISSION_NOTIFICATIONS=1", "PERMISSION_PHOTOS=1"] {
             assert!(podfile.contains(m), "{m}\n{podfile}");
         }
-        // Turned off, and the custom one deleted: gone from the files.
         for (key, _) in ROWS { setting::perm::on(key).set(&mut p, false); }
         delete(&mut p, 0);
         crate::export::codegen::export_report(&p, &dir).unwrap();
@@ -566,7 +496,6 @@ mod tests {
         assert!(!dot.validate());
         assert_eq!(dot.android_error, Some(ANDROID_INVALID));
         assert!(customs(&p).is_empty(), "nothing added: no « android.permission. » without a name");
-        // The characters the fields keep (the original: « abc def! » → abcdef, « my perm-1! » → myperm1).
         assert_eq!("abc def!".chars().filter(|c| ios_char(*c)).collect::<String>(), "abcdef");
         assert_eq!("android.permission.my perm-1!".chars().filter(|c| android_char(*c)).collect::<String>(), "android.permission.myperm1");
         assert_eq!(android_name("android.permission."), "");
@@ -588,7 +517,6 @@ mod tests {
         assert_eq!(issues(&p).len(), 9);
         setting::perm::CUSTOM.set_rows(&mut p, &[vec!["Custom".into(), "NSFooUsageDescription".into(), String::new(), String::new(), String::new()]]);
         assert!(issues(&p).contains(&"Permission message is missing for NSFooUsageDescription. Tap to add a message.".to_string()));
-        // In the status bar's list (crate::core::diagnostics), as errors that don't stop the export.
         let d = crate::core::diagnostics::of_project(&p);
         let ours: Vec<_> = d.iter().filter(|d| d.message.starts_with("Permission message is missing")).collect();
         assert_eq!(ours.len(), 10);
@@ -609,7 +537,6 @@ mod tests {
             let _ = ctx.run(egui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(1600.0, 1000.0))), events, modifiers, ..Default::default() }, |ctx| app.draw_ui(ctx));
         };
         for _ in 0..5 { run(&mut app, vec![], egui::Modifiers::NONE); }
-        // The bin, at the right of the row (1523, the row's middle).
         let at = pos2(1523.0, 737.0);
         let press = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
         run(&mut app, vec![egui::Event::PointerMoved(at)], egui::Modifiers::NONE);

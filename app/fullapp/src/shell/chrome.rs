@@ -25,7 +25,6 @@ pub(crate) fn chrome_color(color: Color32, light: bool) -> Color32 {
 impl Modules {
     pub(crate) fn shortcuts(&self, ctx: &Context, shell: &mut Shell) {
         ctx.input_mut(|input| {
-            // Build reserves Tab+1/2/3 for its own rail.
             if input.key_down(Key::Tab) {
                 return;
             }

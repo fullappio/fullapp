@@ -1,4 +1,3 @@
-//! Editor commands invoked by native controls and keyboard shortcuts.
 use super::{AssetTarget, Event, FontTarget, Studio};
 use crate::{model::*, render, storage};
 

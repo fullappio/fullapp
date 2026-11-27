@@ -1,7 +1,3 @@
-//! The rest of the left rail, as the original has it: Data Schema (Data Types and Enums), App Values (App State
-//! and Environment Values), API Calls, App Events, AI Agents and Test Pilot. Texts, limits and rules come from
-//! the original's program (see MECHANICS.md, "Left rail sections").
-
 use crate::studio::*;
 use crate::core::model::*;
 use egui::{vec2, Color32, RichText, Stroke, Ui};
@@ -11,11 +7,6 @@ use crate::editor::Editor;
 
 pub use crate::core::model::schema::*;
 
-// ---------------------------------------------------------------- data
-
-// ---------------------------------------------------------------- rules
-
-/// Original appEventNameValidator 0x1791c74 and validAppEventCharacters 0x1791e50.
 pub fn event_name_error(name: &str, others: &[String]) -> Option<String> {
     let trimmed = name.trim();
     if trimmed.is_empty() {
@@ -43,8 +34,6 @@ pub fn event_name_error(name: &str, others: &[String]) -> Option<String> {
     None
 }
 
-/// Names an enum can't take: Dart's built-in types and keywords (the original refuses some with
-/// "Enum cannot be named \"…\"", 0x3f974e0; this list is estimated).
 const RESERVED: &[&str] = &[
     "String", "int", "double", "bool", "num", "List", "Map", "Set", "Object", "dynamic", "Color", "DateTime", "Enum", "Type", "Function", "Future", "Stream",
     "Widget", "enum", "class", "void", "null", "true", "false", "var", "final", "const", "new", "this", "super", "switch", "case", "default", "if", "else",
@@ -83,8 +72,6 @@ pub fn enum_error(e: &EnumDef, all: &[EnumDef]) -> Option<String> {
     None
 }
 
-/// `[name]` placeholders in API URLs, headers and bodies are replaced by variable values.
-/// `text` with each `{{env.<name>}}` replaced by that environment value in the active environment.
 pub fn env_text(p: &Project, text: &str) -> String {
     let mut out = text.to_string();
     let env = env_name(&p.current_env);
@@ -115,7 +102,6 @@ fn url_encode(s: &str) -> String {
     o
 }
 
-/// The full address of a call: its group's base URL, the call's URL and its query parameters.
 pub fn full_url(call: &ApiCall, group: Option<&ApiGroup>, vars: &[(String, String)]) -> String {
     let mut url = match group {
         Some(g) => format!("{}{}", g.base_url.trim_end_matches('/'), if call.url.starts_with('/') || call.url.is_empty() { call.url.clone() } else { format!("/{}", call.url) }),
@@ -130,7 +116,6 @@ pub fn full_url(call: &ApiCall, group: Option<&ApiGroup>, vars: &[(String, Strin
     url
 }
 
-/// JSON paths worth naming in a response ("Recommended"): `$.key`, `$.list[:].key`, up to 4 levels deep.
 pub fn recommend_paths(v: &serde_json::Value) -> Vec<(String, String)> {
     fn short(x: &serde_json::Value) -> String {
         let s = x.to_string();
@@ -170,7 +155,6 @@ pub fn recommend_paths(v: &serde_json::Value) -> Vec<(String, String)> {
     out
 }
 
-/// Reads a JSON path (`$.a.b`, `$.list[0]`, `$.list[:].name`) from a value.
 pub fn eval_path(v: &serde_json::Value, path: &str) -> Option<serde_json::Value> {
     let p = path.trim().strip_prefix('$')?;
     let mut cur = vec![v.clone()];
@@ -204,8 +188,6 @@ pub fn eval_path(v: &serde_json::Value, path: &str) -> Option<serde_json::Value>
     }
 }
 
-// ---------------------------------------------------------------- editor state
-
 #[derive(Clone, Default)]
 pub struct ApiResult {
     pub running: bool,
@@ -228,7 +210,6 @@ pub struct SchemaUi {
     pub event_delete: Option<usize>,
     pub agent_open: Option<usize>,
     pub test_sel: Option<(usize, usize)>,
-    /// Groups, project parameters, run history, legacy automated tests.
     pub pilot_page: usize,
     pub pilot_group: usize,
     pub theme_editor: Option<crate::core::model::WidgetTheme>,
@@ -247,9 +228,7 @@ pub struct SchemaUi {
     pub code_tab: usize,
     pub cloud_package_open: bool,
     pub code_return: Option<crate::action::FlowEditor>,
-    /// "New Folder Name..." being typed in the Data Schema.
     pub new_folder: Option<String>,
-    /// Selected section of the App Settings page.
     pub settings_sel: usize,
     pub settings_search: String,
     pub settings_tabs: std::collections::HashMap<String, usize>,
@@ -258,8 +237,6 @@ pub struct SchemaUi {
     pub selected_type: usize,
     pub theme_tab: usize,
 }
-
-// ---------------------------------------------------------------- small widgets
 
 pub(crate) fn tabs(ui: &mut Ui, sel: &mut usize, names: &[&str]) {
     ui.horizontal(|ui| {
@@ -285,7 +262,6 @@ pub(crate) fn error_text(ui: &mut Ui, e: &str) {
     ui.label(RichText::new(format!("⚠ {e}")).color(RED).size(12.0));
 }
 
-/// Rows of key / value pairs with delete buttons and an add button.
 pub(crate) fn kv_rows(ui: &mut Ui, rows: &mut Vec<KeyValue>, key_hint: &str, value_hint: &str, add: &str) {
     let mut del = None;
     for (i, r) in rows.iter_mut().enumerate() {
@@ -313,9 +289,6 @@ pub(crate) fn type_combo(ui: &mut Ui, id: impl std::hash::Hash, ty: &mut VarType
     });
 }
 
-// ---------------------------------------------------------------- Data Schema
-
-/// "Data Schema" (0x3ec49b0): Data Types and Enums.
 pub fn data_schema(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     ui.label(RichText::new("Data Schema").strong().size(15.0).color(TEXT));
     ui.add_space(4.0);
@@ -329,7 +302,6 @@ pub fn data_schema(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     }
 }
 
-/// The selected enum's name and values (the original's enums_view).
 pub fn enum_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     let project = editor.project.scope();
     if project.enums.is_empty() {
@@ -430,9 +402,6 @@ fn enum_body(ui: &mut Ui, project: &mut Project, schema: &mut SchemaUi, i: usize
     }
 }
 
-// ---------------------------------------------------------------- App Values
-
-/// App State and Environment Values ("Environment Values", 0x4238540).
 pub fn app_values(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     let mut t = schema.values_tab;
     tabs(ui, &mut t, &["App State", "Environment Values"]);
@@ -509,11 +478,8 @@ pub(crate) fn env_values(editor: &mut Editor, ui: &mut Ui) {
     }
 }
 
-// ---------------------------------------------------------------- API Calls
-
 const IMPORT_API: &str = "import_api_definitions";
 
-/// "Import API Definitions": a Swagger / OpenAPI file's paths become API calls.
 fn import_api_dialog(project: &mut Project, ctx: &egui::Context) {
     let key = egui::Id::new(IMPORT_API);
     let Some(mut message) = ctx.data(|d| d.get_temp::<String>(key)) else { return };
@@ -566,7 +532,6 @@ fn import_api_dialog(project: &mut Project, ctx: &egui::Context) {
     });
     if let Some(path) = picked {
         let text = std::fs::read_to_string(&path).unwrap_or_default();
-        // JSON or YAML, as the original reads them ("Swagger or OpenAPI, as .json, .yaml or .yml").
         match crate::editor::data::yaml_edit::to_json(&text) {
             Ok(spec) => {
                 let base = spec.pointer("/servers/0/url").and_then(|v| v.as_str()).map(str::to_string)
@@ -592,10 +557,8 @@ fn import_api_dialog(project: &mut Project, ctx: &egui::Context) {
     if close || ctx.input(|i| i.key_pressed(egui::Key::Escape)) { ctx.data_mut(|d| d.remove::<String>(key)); } else { ctx.data_mut(|d| d.insert_temp(key, message)); }
 }
 
-/// "API Calls" (0x3e2aef0): calls and API groups.
 pub fn api_calls(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     let project = editor.project.scope();
-    // "+" reads "Add API call or group": Create API Group, Create API Call (panels/09-api).
     let add = crate::editor::canvas::workspace::nav_header_tip(ui, "API Calls", "Add API call or group");
     egui::Popup::menu(&add).show(|ui| {
                 if crate::editor::canvas::workspace::menu_item(ui, '\u{e2a3}', "Create API Group", TEXT).clicked() {
@@ -614,7 +577,6 @@ pub fn api_calls(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
                     ui.close();
                 }
     });
-    // "Import OpenAPI" left of "+" (panels/09-api/hover-import, 02-import).
     let import_rect = egui::Rect::from_min_size(add.rect.min - egui::vec2(36.0, 0.0), egui::vec2(28.0, 32.0));
     if ui.put(import_rect, egui::Button::new(RichText::new("\u{e26a}").family(egui::FontFamily::Name("material".into())).size(19.0).color(MUTED)).frame(false)).on_hover_text("Import OpenAPI").clicked() {
         ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(IMPORT_API), String::new()));
@@ -774,7 +736,6 @@ fn define_tab(ui: &mut Ui, project: &mut Project, i: usize, tab: &mut usize) {
                 });
             });
             if c.body_type != "None" { ui.add(egui::TextEdit::multiline(&mut c.body).code_editor().desired_rows(10).desired_width(f32::INFINITY).min_size(vec2(0.0, 32.0))); }
-            // Existing query parameters remain editable for requests with a body.
             if !c.query.is_empty() { egui::CollapsingHeader::new("Query Parameters").show(ui, |ui| kv_rows(ui, &mut c.query, "page", "[page]", "+ Add Query Parameter")); }
         }
         2 => variables_tab(ui, c),
@@ -850,7 +811,6 @@ fn response_tab(ui: &mut Ui, ctx: &egui::Context, project: &mut Project, i: usiz
     }
     let mut c = project.api_calls[i].clone();
     let mut g = project.api_groups.iter().find(|g| g.name == c.group).cloned();
-    // A URL taken from an environment value ({{env.apiBaseUrl}}) is tested with the active environment's value.
     c.url = env_text(project, &c.url);
     if let Some(g) = &mut g { g.base_url = env_text(project, &g.base_url); }
     ui.horizontal(|ui| {
@@ -926,9 +886,6 @@ fn response_tab(ui: &mut Ui, ctx: &egui::Context, project: &mut Project, i: usiz
     }
 }
 
-/// The API call editor: Define, Variables, Response & Test.
-/// The API call editor, shown in the API Calls page (the original's api_endpoint_editor_widget):
-/// Define, Variables, Response & Test.
 pub fn api_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     let Some(i) = schema.api_open.filter(|i| *i < editor.project.api_calls.len()) else { return };
     ui.horizontal(|ui| {
@@ -972,7 +929,6 @@ pub fn api_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     });
 }
 
-/// The API group editor (the original's api_group_editor_widget).
 pub fn group_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     let Some(g) = schema.group_open.filter(|g| *g < editor.project.api_groups.len()) else { return };
     let mut delete = false;
@@ -1010,10 +966,6 @@ pub fn group_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     }
 }
 
-// ---------------------------------------------------------------- App Events
-
-/// "App Events": named events the app triggers (Trigger App Event) and handles, LOCAL or GLOBAL.
-/// `editor`: false draws the list, true the selected event's settings (the original's app_event_configuration_view).
 pub fn app_events(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, detail: bool) {
     let blocks = crate::action::custom_code_names(&editor.project).1;
     let project = editor.project.scope();
@@ -1024,7 +976,6 @@ pub fn app_events(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, detai
             project.app_events.push(AppEvent { name, ..Default::default() });
             schema.event_sel = project.app_events.len() - 1;
         }
-        // With no events the panel holds only its header (panels/14-appevents/00-page).
         if project.app_events.is_empty() { return; }
         crate::editor::left::search_box(ui, &mut schema.event_query, "Search app events...");
         ui.add_space(8.0);
@@ -1157,11 +1108,6 @@ pub fn app_events(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, detai
     }
 }
 
-// ---------------------------------------------------------------- AI Agents
-
-/// Original agent validator closure 0x1790e68 supplies maxCharacters=60;
-/// 0x179243c supplies [a-zA-Z ]. Shared validator 0x3d058c checks length first.
-/// The original snapshot's complete reserved-word table remains unresolved.
 pub(crate) fn agent_name_error(name: &str) -> Option<&'static str> {
     let length = name.encode_utf16().count();
     if length == 0 { Some("Name cannot be empty") }
@@ -1173,8 +1119,6 @@ pub(crate) fn agent_name_error(name: &str) -> Option<&'static str> {
 }
 
 fn unused_agent_name(agents: &[AiAgent]) -> String {
-    // Alphabetic suffixes keep locally generated draft names within the
-    // original character set. Automatic naming is a local UI adapter.
     (0usize..).map(|mut index| {
         let mut suffix = String::new();
         loop {
@@ -1317,7 +1261,6 @@ pub(crate) fn agent_form(ui: &mut Ui, a: &mut AiAgent) {
     ui.label(RichText::new("Agent configuration is saved locally and exported. Provider deployment is not connected.").color(YELLOW).size(12.0));
 }
 
-/// The selected agent's settings (the original's agent_configuration_view).
 pub fn agent_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     if schema.agent_open.is_none() && !editor.project.ai_agents.is_empty() {
         schema.agent_open = Some(0);
@@ -1341,20 +1284,14 @@ pub fn agent_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     egui::ScrollArea::vertical().id_salt("agent_body").auto_shrink([false, false]).show(ui, |ui| agent_form(ui, &mut editor.project.scope().ai_agents[i]));
 }
 
-// ---------------------------------------------------------------- Test Pilot
-
-/// Resource navigation and editor for Test Pilot (reference captures 212–216).
 pub fn test_pilot(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, detail: bool) {
     crate::editor::test_pilot::show(schema, editor, ui, detail);
 }
-
-// ---------------------------------------------------------------- code
 
 fn dart_str(s: &str) -> String {
     format!("'{}'", s.replace('\\', "\\\\").replace('\'', "\\'").replace('$', "\\$").replace('\n', "\\n").replace('\r', "\\r"))
 }
 
-/// `lib/backend/schema/enums/enums.dart`, with the original's enum helpers.
 pub fn enums_file(p: &Project) -> Option<crate::export::codegen::CodeFile> {
     let names = &crate::export::codegen::Names::STANDARD;
     if p.enums.is_empty() {
@@ -1369,7 +1306,6 @@ pub fn enums_file(p: &Project) -> Option<crate::export::codegen::CodeFile> {
         t.push_str("}\n\n");
     }
     t.push_str(&names.apply("extension «enum_extensions»<T extends Enum> on T {\n  String serialize() => name;\n}\n\nextension «enum_list_extensions»<T extends Enum> on Iterable<T> {\n  T? deserialize(String? value) =>\n      firstWhereOrNull((e) => e.serialize() == value);\n}\n\nT? deserializeEnum<T>(String? value) {\n"));
-    // `if (T == X)`: a type compared as a value (`case (X):` is a type literal in a pattern, which the lints flag).
     for e in &p.enums {
         let n = crate::export::codegen::pascal(&e.name);
         t.push_str(&format!("  if (T == {n}) {{\n    return {n}.values.deserialize(value) as T?;\n  }}\n"));
@@ -1377,9 +1313,6 @@ pub fn enums_file(p: &Project) -> Option<crate::export::codegen::CodeFile> {
     t.push_str("  return null;\n}\n");
     Some(crate::export::codegen::CodeFile { path: "lib/backend/schema/enums/enums.dart".into(), text: t })
 }
-
-// lib/app_events/app_events.dart is written by codegen::app_events_file, which follows the
-// original's generators (MECHANICS.md, "Decompiled app events").
 
 fn dart_value(ty: VarType, v: &str) -> String {
     match ty {
@@ -1399,7 +1332,6 @@ fn dart_simple(ty: VarType) -> &'static str {
     }
 }
 
-/// `lib/environment_values.dart`: the values of the current environment.
 pub fn env_file(p: &Project) -> Option<crate::export::codegen::CodeFile> {
     let names = &crate::export::codegen::Names::STANDARD;
     let cur = env_name(&p.current_env);
@@ -1495,14 +1427,11 @@ class ApiManager {
 }
 "#;
 
-/// `lib/backend/api_requests/api_calls.dart`: one class per call, with its JSON paths as getters.
 pub fn api_file(p: &Project) -> Option<crate::export::codegen::CodeFile> {
     if p.api_calls.is_empty() {
         return None;
     }
     let mut t = String::from(API_BASE);
-    // A call processing a streaming response (crate::action::online): the response keeps the stream, which
-    // getStreamedResponse opens (fetch_client on the web), and ApiManager keeps the subscriptions by key.
     if crate::action::online::has_streaming_api(p) {
         t = t.replacen("import 'dart:convert';\n", "import 'dart:async';\nimport 'dart:convert';\n", 1)
             .replacen("import 'package:http/http.dart' as http;\n", "import 'package:http/http.dart' as http;\n\nimport 'api_streaming.dart';\nimport 'get_streamed_response.dart';\n\nexport 'api_streaming.dart' show ResponseStreamMessage;\n", 1)
@@ -1538,7 +1467,6 @@ pub fn api_file(p: &Project) -> Option<crate::export::codegen::CodeFile> {
             for v in &c.variables {
                 out = out.replace(&format!("[{}]", v.name), &format!("${{{}}}", crate::export::codegen::camel(&v.name)));
             }
-            // An environment value ({{env.apiBaseUrl}}: Settings › Dev Environments), read from the environment's class.
             for v in &p.env_values {
                 out = out.replace(&format!("{{{{env.{}}}}}", v.name), &format!("${{{}().{}}}", crate::export::codegen::Names::STANDARD.dev_environment, crate::export::codegen::camel(&v.name)));
             }
@@ -1566,14 +1494,12 @@ pub fn api_file(p: &Project) -> Option<crate::export::codegen::CodeFile> {
         for jp in c.json_paths.iter().filter(|j| !j.key.is_empty()) {
             t.push_str(&format!("\n  static dynamic {}(dynamic response) => getJsonField(response, r'{}');\n", crate::export::codegen::camel(&jp.key), jp.value.replace('\'', "")));
         }
-        // The response parsed into its Data Type (Best practices › Typed data).
         if let Some(dt) = p.data_types.iter().find(|d| !c.response_data_type.is_empty() && d.name == c.response_data_type) {
             let class = format!("{}Struct", crate::export::codegen::pascal(&dt.name));
             t.push_str(&format!("\n  static {class}? dataType(dynamic response) => response is Map<String, dynamic> ? {class}.fromMap(response) : null;\n"));
         }
         t.push_str("}\n");
     }
-    // What the calls use: the environment values in their URLs, the Data Types their responses are parsed into.
     let mut imports = String::new();
     if p.api_calls.iter().any(|c| p.api_groups.iter().filter(|g| g.name == c.group).map(|g| g.base_url.as_str()).chain([c.url.as_str()]).chain(c.headers.iter().map(|h| h.value.as_str())).chain(c.body.lines()).any(|s| s.contains("{{env."))) {
         imports.push_str("import '/environment_values.dart';\n");
@@ -1587,7 +1513,6 @@ pub fn api_file(p: &Project) -> Option<crate::export::codegen::CodeFile> {
     Some(crate::export::codegen::CodeFile { path: "lib/backend/api_requests/api_calls.dart".into(), text: t })
 }
 
-/// `lib/ai_agents/ai_agents.dart`: each agent's settings.
 pub fn agents_file(p: &Project) -> Option<crate::export::codegen::CodeFile> {
     let names = &crate::export::codegen::Names::STANDARD;
     if p.ai_agents.is_empty() {
@@ -1622,7 +1547,6 @@ pub fn agents_file(p: &Project) -> Option<crate::export::codegen::CodeFile> {
     Some(crate::export::codegen::CodeFile { path: "lib/ai_agents/ai_agents.dart".into(), text: t })
 }
 
-/// `integration_test/test_pilot_test.dart`: each Test Pilot test as a Flutter integration test to fill in.
 pub fn tests_file(p: &Project) -> Option<crate::export::codegen::CodeFile> {
     if p.test_groups.iter().all(|g| g.tests.is_empty()) {
         return None;
@@ -1654,7 +1578,6 @@ pub fn extra_files(p: &Project) -> Vec<crate::export::codegen::CodeFile> {
     [enums_file(p), env_file(p), api_file(p), agents_file(p), tests_file(p)].into_iter().flatten().collect()
 }
 
-/// Every section filled in, for tests and the export check.
 pub fn fill_sample(p: &mut Project) {
     p.enums.push(EnumDef { name: "TaskStatus".into(), values: vec!["todo".into(), "doing".into(), "done".into()], folder: "Tasks".into() });
     p.schema_folders.push("Tasks".into());
@@ -1756,7 +1679,6 @@ mod tests {
     fn generated_files_are_balanced() {
         let mut p = Project::blank("x");
         fill_sample(&mut p);
-        // App events moved to codegen::app_events_file; it is checked here with the others.
         let mut files = extra_files(&p);
         assert_eq!(files.len(), 5);
         files.extend(crate::export::codegen::all_files(&p).into_iter().filter(|f| f.path == "lib/app_events/app_events.dart"));

@@ -1,11 +1,3 @@
-//! INTEGRATIONS › Algolia as FlutterFlow Studio 7.2.44 draws it (evidence/settings-parite-20261121/flutterflow/
-//! 06-integrations/04-algolia): without a Firestore collection, the empty card and Configure Firestore; with one,
-//! « Enable Algolia », Application ID and Search API Key (in clear, with their « × »), and the folding « Indexed
-//! Collections » card with a box per collection.
-//!
-//! The settings are `algolia.enabled`, `algolia.app_id`, `algolia.search_key` and `algolia.indexes` (the collections
-//! checked); turning Algolia off keeps them, as the original. The exported app searches with them (the Algolia
-//! search action and backend query, action_exports / inspector_export).
 use crate::studio::{FlowApp, LeftTab};
 use crate::core::model::Project;
 use crate::core::project_setting::algolia;
@@ -20,7 +12,6 @@ pub fn indexed(p: &Project) -> Vec<String> {
     algolia::INDEXES.rows(p).into_iter().filter_map(|r| r.first().cloned()).filter(|n| p.collections.iter().any(|c| c.name == *n)).collect()
 }
 
-/// The Issues panel's « Algolia Config » errors: a collection checked needs both keys.
 pub fn issues(p: &Project) -> Vec<(u8, String)> {
     let mut v = vec![];
     if !algolia::ENABLED.on(p) || indexed(p).is_empty() { return v; }
@@ -50,7 +41,6 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             space(ui, 30.0);
             return;
         }
-        // The original's clearNonExistentCollections: a collection deleted leaves the indexed ones.
         let mut rows = algolia::INDEXES.rows(p);
         let n = rows.len();
         rows.retain(|r| r.first().is_some_and(|name| p.collections.iter().any(|c| c.name == *name)));
@@ -69,7 +59,6 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             for (i, name) in names.iter().enumerate() {
                 let cy = top + 98.5 + i as f32 * 30.0;
                 let checked = rows.iter().any(|r| r.first() == Some(name));
-                // The row lights under the pointer, as the original's.
                 let w = ui.fonts_mut(|f| f.layout_no_wrap(name.clone(), regular(BODY), TEXT)).size().x;
                 let hit = Rect::from_min_max(pos2(x + 31.0, cy - 16.0), pos2(x + 31.0 + 31.0 + w + 9.0, cy + 16.0));
                 if ui.rect_contains_pointer(hit) { ui.painter().rect_filled(hit, 6, kit::MENU_HIGHLIGHT); }
@@ -83,7 +72,6 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         space(ui, 30.0);
         let _ = NOTE;
     });
-    // Configure Firestore leaves the settings for the Firestore panel, as the original's.
     if configure { app.left = LeftTab::Firestore; }
     let _ = MUTED;
 }

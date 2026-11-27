@@ -1,12 +1,5 @@
-//! Geometry of the layout engine, in logical pixels (dp), `f64` like Flutter's `double`.
-//! Port of `dart:ui` `Size` / `Offset` / `Rect`, `painting/edge_insets.dart`, `painting/alignment.dart` and
-//! `rendering/box.dart` `BoxConstraints` (Flutter 3.38.9, framework 67323de285).
-
-/// `foundation/constants.dart` `precisionErrorTolerance`.
 pub const PRECISION_ERROR_TOLERANCE: f64 = 1e-10;
 
-/// `foundation/math.dart` `clampDouble`: unlike `f64::clamp`, never panics when `min > max` (the lower bound wins
-/// first, as in Dart) and maps NaN to `max`.
 pub fn clamp_double(x: f64, min: f64, max: f64) -> f64 {
     if x < min {
         min
@@ -19,7 +12,6 @@ pub fn clamp_double(x: f64, min: f64, max: f64) -> f64 {
     }
 }
 
-/// `ui.lerpDouble` for non-null values.
 pub fn lerp_double(a: f64, b: f64, t: f64) -> f64 {
     a * (1.0 - t) + b * t
 }
@@ -43,18 +35,15 @@ impl Size {
     pub fn is_finite(self) -> bool {
         self.w.is_finite() && self.h.is_finite()
     }
-    /// `Size.isEmpty`: no area.
     pub fn is_empty(self) -> bool {
         self.w <= 0.0 || self.h <= 0.0
     }
     pub fn flipped(self) -> Size {
         Size { w: self.h, h: self.w }
     }
-    /// `size - other as Offset`.
     pub fn minus(self, other: Size) -> Offset {
         Offset { x: self.w - other.w, y: self.h - other.h }
     }
-    /// Main / cross extents for a flex or wrap direction (`_AxisSize.fromSize`).
     pub fn main(self, axis: Axis) -> f64 {
         match axis {
             Axis::Horizontal => self.w,
@@ -67,7 +56,6 @@ impl Size {
             Axis::Vertical => self.w,
         }
     }
-    /// Builds a size from main / cross extents (`_AxisSize.toSize`).
     pub fn from_axis(axis: Axis, main: f64, cross: f64) -> Size {
         match axis {
             Axis::Horizontal => Size { w: main, h: cross },
@@ -137,7 +125,6 @@ impl Axis {
     }
 }
 
-/// `ui.TextDirection`. The export always writes LTR; RTL is kept because the Flutter tests use it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum TextDirection {
     #[default]
@@ -145,7 +132,6 @@ pub enum TextDirection {
     Rtl,
 }
 
-/// `painting/basic_types.dart` `VerticalDirection`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum VerticalDirection {
     #[default]
@@ -153,7 +139,6 @@ pub enum VerticalDirection {
     Up,
 }
 
-/// `ui.TextBaseline`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, Default)]
 pub enum TextBaseline {
     #[default]
@@ -161,7 +146,6 @@ pub enum TextBaseline {
     Ideographic,
 }
 
-/// `EdgeInsets` (already resolved: the export only writes LTR insets).
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub struct Edges {
     pub left: f64,
@@ -200,7 +184,6 @@ impl Edges {
     }
 }
 
-/// `painting/alignment.dart` `Alignment`, resolved for LTR (`AlignmentDirectional.topStart` = `TOP_LEFT`).
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Alignment {
     pub x: f64,
@@ -227,13 +210,11 @@ impl Alignment {
     pub const fn new(x: f64, y: f64) -> Alignment {
         Alignment { x, y }
     }
-    /// `Alignment.alongOffset`: the offset of a child in the free space `other` (parent size − child size).
     pub fn along_offset(self, other: Offset) -> Offset {
         let cx = other.x / 2.0;
         let cy = other.y / 2.0;
         Offset { x: cx + self.x * cx, y: cy + self.y * cy }
     }
-    /// `AlignmentDirectional.resolve`: `start` is left in LTR, right in RTL.
     pub fn resolve_directional(start: f64, y: f64, dir: TextDirection) -> Alignment {
         match dir {
             TextDirection::Ltr => Alignment { x: start, y },
@@ -242,7 +223,6 @@ impl Alignment {
     }
 }
 
-/// `rendering/box.dart` `BoxConstraints`. Every operation keeps the arithmetic (and the clamping order) of Flutter.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Constraints {
     pub min_w: f64,
@@ -252,7 +232,6 @@ pub struct Constraints {
 }
 
 impl Default for Constraints {
-    /// `const BoxConstraints()`: unconstrained.
     fn default() -> Self {
         Constraints::UNCONSTRAINED
     }
@@ -265,7 +244,6 @@ impl Constraints {
     pub const fn new(min_w: f64, max_w: f64, min_h: f64, max_h: f64) -> Constraints {
         Constraints { min_w, max_w, min_h, max_h }
     }
-    /// `BoxConstraints(maxWidth:, maxHeight:)` with zero minimums.
     pub const fn max(max_w: f64, max_h: f64) -> Constraints {
         Constraints { min_w: 0.0, max_w, min_h: 0.0, max_h }
     }
@@ -280,7 +258,6 @@ impl Constraints {
             max_h: h.unwrap_or(f64::INFINITY),
         }
     }
-    /// `BoxConstraints.tightForFinite`: tight on the finite axes only.
     pub fn tight_for_finite(w: f64, h: f64) -> Constraints {
         Constraints {
             min_w: if w != f64::INFINITY { w } else { 0.0 },
@@ -292,11 +269,9 @@ impl Constraints {
     pub fn loose(s: Size) -> Constraints {
         Constraints { min_w: 0.0, max_w: s.w, min_h: 0.0, max_h: s.h }
     }
-    /// `const BoxConstraints.expand()`.
     pub const fn expand() -> Constraints {
         Constraints { min_w: f64::INFINITY, max_w: f64::INFINITY, min_h: f64::INFINITY, max_h: f64::INFINITY }
     }
-    /// `BoxConstraints.expand(width:, height:)`.
     pub fn expand_to(w: Option<f64>, h: Option<f64>) -> Constraints {
         Constraints {
             min_w: w.unwrap_or(f64::INFINITY),
@@ -321,7 +296,6 @@ impl Constraints {
     pub fn loosen(self) -> Constraints {
         Constraints { min_w: 0.0, max_w: self.max_w, min_h: 0.0, max_h: self.max_h }
     }
-    /// box.dart:222 — each bound of `self` clamped into `[outer.min, outer.max]`.
     pub fn enforce(self, outer: Constraints) -> Constraints {
         Constraints {
             min_w: clamp_double(self.min_w, outer.min_w, outer.max_w),
@@ -359,7 +333,6 @@ impl Constraints {
     pub fn constrain_dimensions(self, w: f64, h: f64) -> Size {
         Size { w: self.constrain_width(w), h: self.constrain_height(h) }
     }
-    /// `constrainSizeAndAttemptToPreserveAspectRatio` (images).
     pub fn constrain_size_and_attempt_to_preserve_aspect_ratio(self, s: Size) -> Size {
         if self.is_tight() {
             return self.smallest();
@@ -434,15 +407,12 @@ impl Constraints {
             max_h: if min_h > self.max_h { min_h } else { self.max_h },
         }
     }
-    /// `operator *`.
     pub fn scale(self, f: f64) -> Constraints {
         Constraints { min_w: self.min_w * f, max_w: self.max_w * f, min_h: self.min_h * f, max_h: self.max_h * f }
     }
-    /// `operator /`.
     pub fn div(self, f: f64) -> Constraints {
         Constraints { min_w: self.min_w / f, max_w: self.max_w / f, min_h: self.min_h / f, max_h: self.max_h / f }
     }
-    /// `operator ~/` (truncating division).
     pub fn trunc_div(self, f: f64) -> Constraints {
         Constraints {
             min_w: (self.min_w / f).trunc(),
@@ -451,7 +421,6 @@ impl Constraints {
             max_h: (self.max_h / f).trunc(),
         }
     }
-    /// `operator %` (Dart's `%` is the Euclidean remainder).
     pub fn rem(self, f: f64) -> Constraints {
         Constraints {
             min_w: self.min_w.rem_euclid(f),
@@ -460,7 +429,6 @@ impl Constraints {
             max_h: self.max_h.rem_euclid(f),
         }
     }
-    /// `BoxConstraints.lerp`. `Err` where Flutter asserts (finite bounds interpolated with infinite ones).
     pub fn lerp(a: Option<Constraints>, b: Option<Constraints>, t: f64) -> Result<Option<Constraints>, &'static str> {
         match (a, b) {
             (None, None) => Ok(None),
@@ -485,21 +453,18 @@ impl Constraints {
             }
         }
     }
-    /// Main-axis maximum for a flex direction.
     pub fn max_main(self, axis: Axis) -> f64 {
         match axis {
             Axis::Horizontal => self.max_w,
             Axis::Vertical => self.max_h,
         }
     }
-    /// Bit pattern used as a cache key.
     pub fn key(self) -> [u64; 4] {
         [self.min_w.to_bits(), self.max_w.to_bits(), self.min_h.to_bits(), self.max_h.to_bits()]
     }
 }
 
 impl std::fmt::Display for Constraints {
-    /// `BoxConstraints.toString`, used in the error messages.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let annotation = if self.is_normalized() { "" } else { "; NOT NORMALIZED" };
         if self.min_w == f64::INFINITY && self.min_h == f64::INFINITY {

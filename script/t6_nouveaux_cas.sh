@@ -24,7 +24,6 @@ fetch() {
 fetch InterTight-Regular.ttf d09b8f0d43ec915a1e498032fe7aaf881398894d747b4cefa2f4c0fea9daaf3d
 fetch InterTight-SemiBold.ttf 762c775d505b2500346fddfcfbe912b4579d39a2df74f04fd226312ec04ba200
 fetch InterTight-Bold.ttf a6d3bb37d0a595f5452ae34e774865633a53e265c0f6b40f64721624d3adebe3
-# La police emoji que canvas_test.dart charge (comme golden/canvas/run.sh).
 EMOJI=TwemojiMozilla.ttf EMOJI_SHA=6d90152ee0d29e82fe2a87793af5aa4b7ad13e6538360889e141e81ed299ee8e
 if [[ ! -f "$FONTS/$EMOJI" ]] || ! shasum -a 256 "$FONTS/$EMOJI" | grep -q "^$EMOJI_SHA "; then
   curl -sSfL -o "$FONTS/$EMOJI" https://github.com/mozilla/twemoji-colr/releases/download/v0.7.0/Twemoji.Mozilla.ttf

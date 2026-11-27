@@ -1,6 +1,3 @@
-//! `rendering/flex.dart` `RenderFlex` (Row, Column, Flex): `_computeSizes` (:1129), `performLayout` (:1244),
-//! `_getIntrinsicSize` (:711), `computeDryBaseline` (:936), `_debugCheckConstraints` (:1026).
-
 use super::{distance_to_baseline, dry_baseline as child_dry_baseline, intrinsic, layout, min_baseline, report, Intrinsic};
 use crate::render::layout::geom::{Axis, Constraints, Offset, Size, TextBaseline, TextDirection, VerticalDirection, PRECISION_ERROR_TOLERANCE};
 use crate::render::layout::tree::{BoxId, BoxTree, FlexFit, Overflow};
@@ -24,7 +21,6 @@ pub enum MainAxisAlignment {
 }
 
 impl MainAxisAlignment {
-    /// `MainAxisAlignment._distributeSpace` (flex.dart:228): (leading space, space between children).
     pub fn distribute_space(self, free: f64, count: usize, flipped: bool, spacing: f64) -> (f64, f64) {
         use MainAxisAlignment::*;
         let n = count as f64;
@@ -58,7 +54,6 @@ pub enum CrossAxisAlignment {
 }
 
 impl CrossAxisAlignment {
-    /// `CrossAxisAlignment._getChildCrossAxisOffset` (flex.dart:351).
     pub fn child_offset(self, free: f64, flipped: bool) -> f64 {
         use CrossAxisAlignment::*;
         match self {
@@ -76,7 +71,6 @@ impl CrossAxisAlignment {
     }
 }
 
-/// The properties of `RenderFlex` (defaults of its constructor).
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct FlexSpec {
     pub direction: Axis,
@@ -85,11 +79,8 @@ pub struct FlexSpec {
     pub cross_axis_alignment: CrossAxisAlignment,
     pub text_direction: TextDirection,
     pub vertical_direction: VerticalDirection,
-    /// Required by `CrossAxisAlignment.baseline` (Flutter throws without it; alphabetic is used here).
     pub text_baseline: Option<TextBaseline>,
-    /// `Flex.spacing` (the export writes `SizedBox` children instead, conception § 2.2).
     pub spacing: f64,
-    /// `clipBehavior != Clip.none` (paint only).
     pub clip: bool,
 }
 
@@ -136,7 +127,6 @@ impl FlexSpec {
                 Axis::Horizontal => self.vertical_direction == VerticalDirection::Up,
             }
     }
-    /// `_constraintsForNonFlexChild` (flex.dart:881): the main axis is unbounded.
     fn non_flex_constraints(&self, c: Constraints) -> Constraints {
         let fill = self.cross_axis_alignment == CrossAxisAlignment::Stretch;
         match (self.direction, fill) {
@@ -146,7 +136,6 @@ impl FlexSpec {
             (Axis::Vertical, false) => Constraints::max(c.max_w, f64::INFINITY),
         }
     }
-    /// `_constraintsForFlexChild` (flex.dart:901).
     fn flex_constraints(&self, fit: FlexFit, c: Constraints, max_extent: f64) -> Constraints {
         let min_extent = match fit {
             FlexFit::Tight => max_extent,
@@ -170,12 +159,10 @@ impl FlexSpec {
     }
 }
 
-/// `ChildLayouter` / `ChildBaselineGetter` of `_computeSizes`.
 #[derive(Clone, Copy)]
 enum Sizer {
     Real,
     Dry,
-    /// The cross-axis intrinsic of `_getIntrinsicSize`: children "laid out" with their intrinsic `dim`.
     Intrinsic(Intrinsic),
 }
 
@@ -213,7 +200,6 @@ fn layout_child(t: &mut BoxTree, spec: &FlexSpec, child: BoxId, c: Constraints, 
 
 fn child_baseline(t: &mut BoxTree, child: BoxId, c: Constraints, which: TextBaseline, sizer: Sizer) -> Option<f64> {
     match sizer {
-        // ChildLayoutHelper.getBaseline: the real baseline only.
         Sizer::Real => distance_to_baseline(t, child, which, true),
         Sizer::Dry | Sizer::Intrinsic(_) => child_dry_baseline(t, child, c, which),
     }
@@ -226,7 +212,6 @@ fn add_ascent_descent(acc: Option<(f64, f64)>, v: Option<(f64, f64)>) -> Option<
     }
 }
 
-/// `_computeSizes` (flex.dart:1129).
 fn compute_sizes(t: &mut BoxTree, id: BoxId, spec: &FlexSpec, c: Constraints, sizer: Sizer) -> LayoutSizes {
     let children = t.nodes[id.index()].children.clone();
     let dir = spec.direction;
@@ -280,12 +265,10 @@ fn compute_sizes(t: &mut BoxTree, id: BoxId, spec: &FlexSpec, c: Constraints, si
         }
     }
 
-    // The overall height of baseline-aligned children contributes to the cross axis extent.
     if let Some((a, d)) = ascent_descent {
         acc_cross = acc_cross.max(a + d);
     }
     let ideal_main = if spec.main_axis_size == MainAxisSize::Max && max_main.is_finite() { max_main } else { acc_main };
-    // `_AxisSize.applyConstraints`: the parent's minimums win on both axes.
     let effective = match dir {
         Axis::Horizontal => c,
         Axis::Vertical => c.flipped(),
@@ -300,7 +283,6 @@ fn compute_sizes(t: &mut BoxTree, id: BoxId, spec: &FlexSpec, c: Constraints, si
     }
 }
 
-/// `_debugCheckConstraints` (flex.dart:1026): flex children in an unbounded main axis.
 fn check_constraints(t: &mut BoxTree, id: BoxId, spec: &FlexSpec, c: Constraints) {
     let max_main = c.max_main(spec.direction);
     if max_main < f64::INFINITY {
@@ -327,7 +309,6 @@ fn check_constraints(t: &mut BoxTree, id: BoxId, spec: &FlexSpec, c: Constraints
                     ),
                 );
             }
-            // Flutter stops at the first flexible child.
             return;
         }
     }
@@ -335,8 +316,6 @@ fn check_constraints(t: &mut BoxTree, id: BoxId, spec: &FlexSpec, c: Constraints
 
 pub(super) fn perform(t: &mut BoxTree, id: BoxId, spec: &FlexSpec, c: Constraints, dry: bool) -> Size {
     if dry {
-        // Flutter answers Size.zero to a dry layout with a constraint error (debug only); the engine keeps the
-        // release behaviour so that dry and real layouts agree (flex children laid out like the others).
         let s = compute_sizes(t, id, spec, c, Sizer::Dry);
         return Size::from_axis(spec.direction, s.main, s.cross);
     }
@@ -377,7 +356,6 @@ pub(super) fn perform(t: &mut BoxTree, id: BoxId, spec: &FlexSpec, c: Constraint
 pub(super) fn intrinsic_size(t: &mut BoxTree, id: BoxId, spec: &FlexSpec, dim: Intrinsic, extent: f64) -> f64 {
     let horizontal = spec.direction == Axis::Horizontal;
     if dim.is_width() == horizontal {
-        // Intrinsic main size: the smallest size keeping the min/max-content contributions of the flex items.
         let children = t.nodes[id.index()].children.clone();
         let mut total_flex = 0.0;
         let mut inflexible = spec.spacing * (children.len() as f64 - 1.0);
@@ -393,13 +371,11 @@ pub(super) fn intrinsic_size(t: &mut BoxTree, id: BoxId, spec: &FlexSpec, dim: I
         }
         max_fraction * total_flex + inflexible
     } else {
-        // Intrinsic cross size: flexible children fitted into the available space, sized by their max intrinsics.
         let c = if horizontal { Constraints::max(extent, f64::INFINITY) } else { Constraints::max(f64::INFINITY, extent) };
         compute_sizes(t, id, spec, c, Sizer::Intrinsic(dim)).cross
     }
 }
 
-/// `computeDryBaseline` (flex.dart:936).
 pub(super) fn baseline_dry(t: &mut BoxTree, id: BoxId, spec: &FlexSpec, c: Constraints, which: TextBaseline) -> Option<f64> {
     let sizes = compute_sizes(t, id, spec, c, Sizer::Dry);
     if spec.is_baseline_aligned() {

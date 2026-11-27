@@ -1,35 +1,13 @@
-//! PROJECT SETUP › Project Dependencies, what the page edits and what the export does with it
-//! (evidence/settings-parite-20261121/flutterflow/02-project-setup/06-project-dependencies).
-//!
-//! - Custom pub dependencies (`deps.custom`, rows `[name, constraint]` or `[name, "", source]` for a git or local
-//!   path source written as YAML): checked as the original checks them, written to pubspec.yaml (`^1.2.3`, `1.2.3`,
-//!   a range, `any`, or the source's YAML block).
-//! - Custom class sources (`deps.classes`, rows `[uri, uri]`): library URIs exported by the generated
-//!   `custom_classes.dart`.
-//! - FullApp libraries (`deps.libraries`, rows `[name, project id, version]`): another local FullApp project
-//!   published as a library (`lib.project_id`, `lib.published`, a copy of its content per version in
-//!   `lib.release.<version>`). The dependent project keeps a copy of the library's content at the version chosen
-//!   (`deps.library.<id>`), its pages' paths and nav bar items (`deps.library_pages`); the export adds the library's
-//!   pages, components, custom code, pub dependencies and configuration file snippets to the app (`with_libraries`).
-//! - « Dependencies are up to date » compares what pubspec.yaml depends on with what was last resolved
-//!   (`deps.resolved`, written by « Update Dependencies »).
-//! - pub.dev: suggestions and versions from its public API (`curl`, no credentials), kept in a local cache; an index
-//!   embedded in the binary (`dependencies_pub_index.json`, read from pub.dev and the pub cache on 21/11/2026) answers
-//!   offline and whenever the settings states are rendered (`settings_parity::rendering`), so they stay the same.
 use crate::core::model::{Kind, Node, Project};
 use crate::core::project_setting as setting;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 
-/// The version that follows the library project as it is now, published or not.
 pub const CURRENT: &str = "current";
-
-// ------------------------------------------------------------------------------------------------ messages
 
 pub const NAME_EMPTY: &str = "Dependency name cannot be empty";
 pub const VERSION_EMPTY: &str = "Dependency version cannot be empty. Use \"any\" for no constraint";
-/// The original cuts it (« …and can... »); FullApp says it whole.
 pub const NAME_CHARS: &str = "Dependency name must contain only letters, numbers, and underscores, and cannot start with a number.";
 pub const NAME_LOWER: &str = "Dependency name must be lowercase.";
 pub const NO_PACKAGES: &str = "No packages found.";
@@ -55,19 +33,14 @@ pub const PATH_EMPTY: &str = "Path cannot be empty.";
 pub const PATH_CHARS: &str = "Path can only contain letters, numbers, -, _ and /.";
 pub const PATH_TAKEN: &str = "Another page of this app already uses this path.";
 
-// ------------------------------------------------------------------------------------------------ pub dependencies
-
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct PubDep {
     pub name: String,
-    /// `^1.2.3`, `1.2.3`, a range or `any` (empty with a custom source).
     pub constraint: String,
-    /// A custom source's YAML under the name (`git:\n  url: …`), empty for pub.dev.
     pub source: String,
 }
 
 impl PubDep {
-    /// What the Version column shows: the constraint, or the custom source's kind (« Git », « Path »).
     pub fn version_label(&self) -> String {
         match source_kind(&self.source) {
             Some(kind) => kind.to_string(),
@@ -75,13 +48,11 @@ impl PubDep {
             None => self.constraint.clone(),
         }
     }
-    /// The text the dialog edits: `name: constraint`, or the name then the source's YAML.
     pub fn text(&self) -> String {
         if self.source.trim().is_empty() { format!("{}: {}", self.name, self.constraint) } else { custom_text(&self.name, &self.source) }
     }
 }
 
-/// The project's custom pub dependencies (rows `[name, constraint]` as before, `[name, "", source]` for a custom source).
 pub fn pub_deps(p: &Project) -> Vec<PubDep> {
     setting::deps::CUSTOM.rows(p).into_iter().filter_map(|r| {
         let name = r.first()?.trim().to_string();
@@ -95,14 +66,12 @@ pub fn set_pub_deps(p: &mut Project, deps: &[PubDep]) {
     setting::deps::CUSTOM.set_rows(p, &rows);
 }
 
-/// « Git », « Path », « Hosted » or « SDK »: the first key of a custom source.
 pub fn source_kind(source: &str) -> Option<&'static str> {
     let first = source.lines().map(str::trim).find(|l| !l.is_empty())?;
     let key = first.split(':').next().unwrap_or("").trim();
     Some(match key { "git" => "Git", "path" => "Path", "hosted" => "Hosted", "sdk" => "SDK", _ => return None })
 }
 
-/// The name of a dependency: letters, digits and underscores, not starting with a digit, in lower case.
 pub fn name_error(name: &str) -> Option<&'static str> {
     if name.is_empty() { return Some(NAME_EMPTY); }
     if name.starts_with(|c: char| c.is_ascii_digit()) || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') { return Some(NAME_CHARS); }
@@ -110,7 +79,6 @@ pub fn name_error(name: &str) -> Option<&'static str> {
     None
 }
 
-/// A semantic version (`1.2.3`, `6.1.0-dev.1`, `6.1.5+1`).
 pub fn version_valid(v: &str) -> bool {
     let (core, rest) = match v.find(['-', '+']) { Some(i) => (&v[..i], &v[i..]), None => (v, "") };
     let parts: Vec<&str> = core.split('.').collect();
@@ -122,7 +90,6 @@ pub fn version_valid(v: &str) -> bool {
     }
 }
 
-/// A version constraint pub accepts: `any`, `1.2.3`, `^1.2.3`, or bounds (`>=1.2.3 <2.0.0`).
 pub fn constraint_valid(c: &str) -> bool {
     let c = c.trim();
     if c == "any" { return true; }
@@ -136,7 +103,6 @@ pub fn constraint_valid(c: &str) -> bool {
     })
 }
 
-/// `name: constraint` (the dialog's field, pub.dev): the name and the constraint, or the original's message.
 pub fn parse_hosted(text: &str) -> Result<(String, String), String> {
     let t = text.trim();
     if t.is_empty() { return Err(NAME_EMPTY.into()); }
@@ -147,12 +113,10 @@ pub fn parse_hosted(text: &str) -> Result<(String, String), String> {
     Ok((name.to_string(), constraint.to_string()))
 }
 
-/// The name typed so far (before `:`), for the pub.dev suggestions.
 pub fn typed_name(text: &str) -> String {
     text.split(':').next().unwrap_or("").trim().to_string()
 }
 
-/// A git URL: `https://`, `http://`, `ssh://`, `git://`, `file://` with something after, or `user@host:path`.
 pub fn git_url_valid(url: &str) -> bool {
     let url = url.trim();
     if url.is_empty() || url.contains(char::is_whitespace) { return false; }
@@ -168,15 +132,12 @@ pub fn git_url_valid(url: &str) -> bool {
     }
 }
 
-/// The text of a custom source: the name then its YAML, indented under it.
 pub fn custom_text(name: &str, source: &str) -> String {
     let mut out = format!("{name}:");
     for line in source.lines() { out.push_str(&format!("\n  {line}")); }
     out
 }
 
-/// A custom source typed in the dialog (`mon_paquet:\n  git:\n    url: …`): its name and its YAML (the lines under the
-/// name, unindented), or the message.
 pub fn parse_custom(text: &str) -> Result<(String, String), String> {
     let mut lines = text.lines().skip_while(|l| l.trim().is_empty());
     let Some(first) = lines.next() else { return Err(NAME_EMPTY.into()) };
@@ -187,7 +148,6 @@ pub fn parse_custom(text: &str) -> Result<(String, String), String> {
     let mut source: String = body.iter().map(|l| if l.len() >= indent { &l[indent..] } else { l.trim_start() }).map(str::trim_end).collect::<Vec<_>>().join("\n");
     source = source.trim_matches('\n').to_string();
     if source.trim().is_empty() {
-        // `name: any` or `name: ^1.0.0` on one line: a pub.dev constraint, not a custom source.
         if inline.is_empty() { return Err(VERSION_EMPTY.into()); }
         return Err(SOURCE_KIND.into());
     }
@@ -210,8 +170,6 @@ pub fn parse_custom(text: &str) -> Result<(String, String), String> {
     Ok((name.to_string(), source))
 }
 
-/// The custom sources' blocks for pubspec.yaml's `dependencies:` (each replaces a line the generator wrote for the same
-/// package).
 pub fn apply_custom_sources(project: &Project, deps: &mut String) {
     for d in pub_deps(project).into_iter().filter(|d| !d.source.trim().is_empty() && name_error(&d.name).is_none()) {
         let mut out = String::new();
@@ -229,8 +187,6 @@ pub fn apply_custom_sources(project: &Project, deps: &mut String) {
     }
 }
 
-/// The packages pubspec.yaml depends on (the export's `dependencies:`), without the Flutter SDK's and the project's own
-/// custom ones (their own tab): each with its version, « Bundled » for a local path, « Git » for a repository.
 pub fn used_packages(p: &Project) -> Vec<(String, String)> {
     let merged = with_libraries(p);
     let text = crate::export::codegen::pubspec(&merged).text;
@@ -254,13 +210,10 @@ pub fn used_packages(p: &Project) -> Vec<(String, String)> {
             }
         }
     }
-    // The Flutter SDK's own packages (flutter_web_plugins…) aren't packages to fetch.
     out.retain(|(_, v)| v != "SDK");
     out.sort_by(|a, b| a.0.cmp(&b.0));
     out
 }
-
-// ------------------------------------------------------------------------------------------------ class sources
 
 pub fn class_sources(p: &Project) -> Vec<String> {
     setting::deps::CLASSES.rows(p).into_iter().filter_map(|r| r.get(1).filter(|s| !s.trim().is_empty()).or(r.first()).map(|s| s.trim().to_string()))
@@ -270,8 +223,6 @@ pub fn set_class_sources(p: &mut Project, uris: &[String]) {
     setting::deps::CLASSES.set_rows(p, &uris.iter().map(|u| vec![u.clone(), u.clone()]).collect::<Vec<_>>());
 }
 
-/// The original's three checks of a class source URI, then FullApp's own (the package must be one the export depends
-/// on, the library a `.dart` file, no duplicate), so the exported code compiles. `except` is the row being edited.
 pub fn class_source_error(p: &Project, uri: &str, except: Option<usize>) -> Option<String> {
     let uri = uri.trim();
     if uri.is_empty() { return Some(CLASS_EMPTY.into()); }
@@ -293,8 +244,6 @@ pub fn class_source_error(p: &Project, uri: &str, except: Option<usize>) -> Opti
     None
 }
 
-/// The libraries the dependencies offer (the class source drop-down): `package:<name>/<file>.dart` for each package
-/// pubspec.yaml depends on.
 pub fn available_libraries(p: &Project) -> Vec<String> {
     let mut names: Vec<String> = used_packages(p).into_iter().map(|(n, _)| n).collect();
     names.extend(pub_deps(p).into_iter().map(|d| d.name));
@@ -308,15 +257,10 @@ pub fn available_libraries(p: &Project) -> Vec<String> {
     out
 }
 
-// ------------------------------------------------------------------------------------------------ libraries
-
-/// A configuration file snippet of a library (an entry of its Configuration Files: Runner.entitlements…).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Snippet {
-    /// The file's path in the export (`ios/Runner/Runner.entitlements`).
     pub path: String,
-    /// The entry's kind (`entitlement`, `property`, `activity`…).
     pub kind: String,
     pub name: String,
     pub value: String,
@@ -324,21 +268,18 @@ pub struct Snippet {
 
 impl Snippet {
     pub fn file(&self) -> &str { self.path.rsplit('/').next().unwrap_or(&self.path) }
-    /// « Entitlement », « Property »…
     pub fn kind_label(&self) -> String {
         let mut c = self.kind.chars();
         c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
     }
 }
 
-/// What a library brings to the projects that depend on it, at one version.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct LibraryContent {
     pub pages: Vec<crate::core::model::Page>,
     pub components: Vec<crate::core::model::Component>,
     pub custom_code: Vec<crate::editor::data::sources::SourceFile>,
-    /// Its custom pub dependencies (`deps.custom` rows).
     pub deps: Vec<Vec<String>>,
     pub snippets: Vec<Snippet>,
 }
@@ -351,8 +292,6 @@ impl LibraryContent {
     }
 }
 
-/// A project's content as a library: its pages, components, Dart custom code, custom pub dependencies and
-/// configuration file entries.
 pub fn content_of(p: &Project) -> LibraryContent {
     let config = crate::editor::code::file_editor::configuration(p);
     let mut snippets = vec![];
@@ -368,12 +307,10 @@ pub fn content_of(p: &Project) -> LibraryContent {
     }
 }
 
-/// A library project's id (`waveform-display-qz4b4f`), set when it is first published.
 pub fn project_id(p: &Project) -> Option<String> {
     setting::lib::PROJECT_ID.raw(p).map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
 }
 
-/// A new project id: the name in lower case with dashes, then six letters and digits (`waveform-display-qz4b4f`).
 pub fn new_project_id(name: &str) -> String {
     let slug: String = name.to_lowercase().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
     let slug = slug.split('-').filter(|s| !s.is_empty()).collect::<Vec<_>>().join("-");
@@ -385,7 +322,6 @@ pub fn new_project_id(name: &str) -> String {
     format!("{}-{suffix}", if slug.is_empty() { "library" } else { &slug })
 }
 
-/// The library's name as the dependent shows it: its id without the suffix, in words (« Waveform Display »).
 pub fn display_name(id: &str) -> String {
     let mut parts: Vec<&str> = id.split('-').filter(|s| !s.is_empty()).collect();
     if parts.len() > 1 && parts.last().is_some_and(|s| s.len() == 6 && s.chars().all(|c| c.is_ascii_alphanumeric())) { parts.pop(); }
@@ -398,7 +334,6 @@ fn version_key(v: &str) -> (Vec<u64>, bool, String) {
     (core.split('.').map(|p| p.parse().unwrap_or(0)).collect(), !rest.starts_with('-'), rest.to_string())
 }
 
-/// The versions published, newest first.
 pub fn published_versions(p: &Project) -> Vec<String> {
     let mut v: Vec<String> = setting::lib::PUBLISHED.rows(p).into_iter().filter_map(|r| r.first().cloned()).filter(|s| !s.is_empty()).collect();
     v.sort_by_key(|s| std::cmp::Reverse(version_key(s)));
@@ -406,7 +341,6 @@ pub fn published_versions(p: &Project) -> Vec<String> {
     v
 }
 
-/// Publish the project as it is now as a new version of the library (Publish as Library › Commit Changes and Publish).
 pub fn publish(p: &mut Project, version: &str, description: &str) -> Result<(), String> {
     let version = version.trim();
     if !version_valid(version) { return Err(format!("\"{version}\" is not a version (e.g. 1.0.0).")); }
@@ -421,13 +355,11 @@ pub fn publish(p: &mut Project, version: &str, description: &str) -> Result<(), 
     Ok(())
 }
 
-/// A library's content at a version (`current`: as the project is now).
 pub fn release(library: &Project, version: &str) -> Option<LibraryContent> {
     if version == CURRENT { return Some(content_of(library)); }
     setting::lib::release(version).parse(library)
 }
 
-/// A library a project depends on.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct LibraryDep { pub name: String, pub id: String, pub version: String }
 
@@ -443,7 +375,6 @@ fn set_library_deps(p: &mut Project, deps: &[LibraryDep]) {
     setting::deps::LIBRARIES.set_rows(p, &deps.iter().map(|d| vec![d.name.clone(), d.id.clone(), d.version.clone()]).collect::<Vec<_>>());
 }
 
-/// The content kept for a library the project depends on (the version chosen, as it was copied).
 pub fn vendored(p: &Project, id: &str) -> Option<LibraryContent> {
     setting::deps::library(id).parse(p)
 }
@@ -451,7 +382,6 @@ fn set_vendored(p: &mut Project, id: &str, content: &LibraryContent) {
     setting::deps::library(id).store(p, content);
 }
 
-/// Add a library project as a dependency, at its latest published version (`current` while it has none); its index.
 pub fn add_library(p: &mut Project, library: &Project) -> Result<usize, String> {
     let Some(id) = project_id(library) else { return Err(LIBRARY_FAILED.into()) };
     if project_id(p).as_deref() == Some(id.as_str()) { return Err(LIBRARY_FAILED.into()); }
@@ -465,7 +395,6 @@ pub fn add_library(p: &mut Project, library: &Project) -> Result<usize, String> 
     Ok(deps.len() - 1)
 }
 
-/// Choose another version of a library (its content copied again from the library project).
 pub fn set_library_version(p: &mut Project, index: usize, library: &Project, version: &str) -> Result<(), String> {
     let mut deps = library_deps(p);
     let Some(dep) = deps.get_mut(index) else { return Err("No such library.".into()) };
@@ -477,14 +406,12 @@ pub fn set_library_version(p: &mut Project, index: usize, library: &Project, ver
     Ok(())
 }
 
-/// Copy a library's content again at the version chosen (Update Dependencies: `current` follows the library project).
 pub fn refresh_library(p: &mut Project, library: &Project) -> bool {
     let Some(id) = project_id(library) else { return false };
     let Some(dep) = library_deps(p).into_iter().find(|d| d.id == id) else { return false };
     match release(library, &dep.version) { Some(content) => { set_vendored(p, &id, &content); true } None => false }
 }
 
-/// Remove a library: its row, its copy and its pages' settings.
 pub fn remove_library(p: &mut Project, index: usize) {
     let mut deps = library_deps(p);
     if index >= deps.len() { return; }
@@ -495,11 +422,9 @@ pub fn remove_library(p: &mut Project, index: usize) {
     if pages.is_empty() { setting::deps::LIBRARY_PAGES.clear(p); } else { setting::deps::LIBRARY_PAGES.set_rows(p, &pages); }
 }
 
-/// A library page's settings in this project: its Path and its Nav Bar item.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct PageSettings { pub path: String, pub show: bool, pub label: String, pub icon: String, pub different: bool, pub active_icon: String }
 
-/// The path a library page gets at first: its name in camelCase (« WaveformDemo » → « waveformDemo »).
 pub fn default_path(page: &str) -> String {
     crate::core::model::route_for(page).trim_start_matches('/').to_string()
 }
@@ -523,7 +448,6 @@ pub fn set_page_settings(p: &mut Project, id: &str, page: &str, s: &PageSettings
     setting::deps::LIBRARY_PAGES.set_rows(p, &all);
 }
 
-/// A library page's path: letters, digits, `-`, `_` and `/` between parts, not another page's.
 pub fn path_error(p: &Project, id: &str, page: &str, path: &str) -> Option<&'static str> {
     let path = path.trim();
     if path.is_empty() { return Some(PATH_EMPTY); }
@@ -537,15 +461,12 @@ pub fn path_error(p: &Project, id: &str, page: &str, path: &str) -> Option<&'sta
     None
 }
 
-/// The project the export writes: the app with each library's pages (their paths and nav bar items), components,
-/// custom code, pub dependencies and configuration file snippets. The same project when it has no library.
 pub fn with_libraries(project: &Project) -> Cow<'_, Project> {
     if setting::deps::MERGED.is_set(project) { return Cow::Borrowed(project); }
     let libraries: Vec<(LibraryDep, LibraryContent)> = library_deps(project).into_iter().filter_map(|d| { let c = vendored(project, &d.id)?; Some((d, c)) }).collect();
     if libraries.is_empty() { return Cow::Borrowed(project); }
     let mut p = project.clone();
     setting::deps::MERGED.set(&mut p, "true");
-    // Ids after every id of the app: two projects number their pages, components and widgets from the same start.
     let mut next = 1;
     for (id, root) in p.owned_roots().into_iter() {
         next = next.max(id + 1);
@@ -600,15 +521,11 @@ pub fn with_libraries(project: &Project) -> Cow<'_, Project> {
     Cow::Owned(p)
 }
 
-// ------------------------------------------------------------------------------------------------ resolution
-
-/// What « Update Dependencies » resolves: the libraries at their versions and the custom pub dependencies.
 pub fn tracked(p: &Project) -> String {
     let libs: Vec<(String, String)> = library_deps(p).into_iter().map(|d| (d.id, d.version)).collect();
     let pubs: Vec<(String, String, String)> = pub_deps(p).into_iter().map(|d| (d.name, d.constraint, d.source)).collect();
     serde_json::to_string(&(libs, pubs)).unwrap_or_default()
 }
-/// Whether the dependencies were resolved as they are now (a project that never resolved any has none to resolve).
 pub fn up_to_date(p: &Project) -> bool {
     let empty = serde_json::to_string(&(Vec::<(String, String)>::new(), Vec::<(String, String, String)>::new())).unwrap_or_default();
     setting::deps::RESOLVED.or(p, &empty) == tracked(p)
@@ -617,8 +534,6 @@ pub fn mark_resolved(p: &mut Project) {
     let t = tracked(p);
     setting::deps::RESOLVED.set(p, t);
 }
-
-// ------------------------------------------------------------------------------------------------ pub.dev
 
 #[derive(Deserialize, Default)]
 struct Index {
@@ -635,7 +550,6 @@ fn index() -> &'static Index {
     INDEX.get_or_init(|| serde_json::from_str(include_str!("pub_index.json")).unwrap_or_default())
 }
 
-/// No network: in the tests and while the settings states are rendered (the embedded index answers).
 pub fn offline() -> bool {
     cfg!(test) || crate::gate::settings_parity::rendering()
 }
@@ -643,11 +557,9 @@ pub fn offline() -> bool {
 #[derive(Default, Serialize, Deserialize)]
 struct Cache {
     searches: HashMap<String, Vec<String>>,
-    /// A package's versions, newest first; empty when pub.dev doesn't know it.
     packages: HashMap<String, Vec<String>>,
     #[serde(skip)]
     pending: std::collections::HashSet<String>,
-    /// What pub.dev could not be asked (offline): not asked again until FullApp restarts.
     #[serde(skip)]
     failed: std::collections::HashSet<String>,
     #[serde(skip)]
@@ -675,7 +587,6 @@ fn save_cache(c: &Cache) {
     let _ = std::fs::write(cache_file(), serde_json::to_string(c).unwrap_or_default());
 }
 
-/// `curl` a pub.dev API URL: the JSON, `Ok(None)` when pub.dev says it doesn't exist (404), an error offline.
 fn fetch(url: &str) -> Result<Option<serde_json::Value>, String> {
     let out = std::process::Command::new("curl").args(["-sS", "--max-time", "10", "-w", "\n%{http_code}", url]).output().map_err(|e| e.to_string())?;
     if !out.status.success() { return Err(String::from_utf8_lossy(&out.stderr).into()); }
@@ -712,7 +623,6 @@ fn local_search(q: &str) -> Vec<String> {
     found.into_iter().take(6).cloned().collect()
 }
 
-/// The pub.dev packages matching what was typed (six at most), as pub.dev's search ranks them.
 pub fn search(ctx: Option<&egui::Context>, query: &str) -> Vec<String> {
     let q = query.trim().to_lowercase();
     if q.is_empty() { return vec![]; }
@@ -728,11 +638,9 @@ pub fn search(ctx: Option<&egui::Context>, query: &str) -> Vec<String> {
     local_search(&query.trim().to_lowercase())
 }
 
-/// What is known of a package's versions.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Versions { Known(Vec<String>), NotFound, Loading }
 
-/// A package's published versions, newest first (pub.dev's, the index's offline).
 pub fn versions(ctx: Option<&egui::Context>, name: &str) -> Versions {
     if let Some(v) = index().packages.get(name) { return Versions::Known(v.clone()); }
     if offline() || name_error(name).is_some() { return Versions::NotFound; }
@@ -754,12 +662,10 @@ pub fn versions(ctx: Option<&egui::Context>, name: &str) -> Versions {
         else { Versions::Loading })
 }
 
-/// The newest stable version (the first without a pre-release), else the newest.
 pub fn latest(list: &[String]) -> Option<String> {
     list.iter().find(|v| !v.contains('-')).or(list.first()).cloned()
 }
 
-/// The top-level libraries of a package (`lib/*.dart`): the index's, else the local pub cache's.
 fn libraries_of(name: &str) -> Vec<String> {
     if let Some(l) = index().libraries.get(name) { return l.clone(); }
     if offline() { return vec![]; }
@@ -781,15 +687,11 @@ fn libraries_of(name: &str) -> Vec<String> {
     files
 }
 
-/// The library projects of this computer: the projects published as a library (Publish as Library), but this one.
 pub fn catalog<'a>(entries: &'a [crate::studio::ProjectEntry], current: &Project) -> Vec<&'a crate::studio::ProjectEntry> {
     let own = project_id(current);
     entries.iter().filter(|e| project_id(&e.project).is_some_and(|id| Some(&id) != own.as_ref())).collect()
 }
 
-
-/// A local library project like the original's « Audio Waveform Display » (its page WaveformDemo, the custom widget
-/// WaveformDisplay and the custom action startAudio, the audio-input entitlement, just_audio), for the tests.
 #[cfg(test)]
 pub mod tests_support {
     use super::*;
@@ -839,7 +741,6 @@ mod tests {
         assert_eq!(parse_hosted("http:any"), Ok(("http".into(), "any".into())));
         for bad in ["^", "1.2", "^1.2.3 <2.0.0", ">=1.2.3 <2.0.0 <3.0.0", "1.2.3.4", "v1.2.3"] { assert!(!constraint_valid(bad), "{bad}"); }
         for ok in ["6.1.0-dev.1", "^0.0.1", "<2.0.0", ">1.0.0 <=2.0.0"] { assert!(constraint_valid(ok), "{ok}"); }
-        // The whole message, where the original cut it at « and can... ».
         assert!(NAME_CHARS.ends_with("cannot start with a number."));
     }
 
@@ -847,7 +748,6 @@ mod tests {
     fn custom_sources_need_a_valid_git_url_or_path() {
         assert_eq!(parse_custom(""), Err(NAME_EMPTY.into()));
         assert_eq!(parse_custom("paquet_inexistant_zz:"), Err(VERSION_EMPTY.into()));
-        // The original accepted it (defaut-original): FullApp refuses an address git can't clone.
         assert_eq!(parse_custom("mon_paquet:\n  git:\n    url: pas-une-url"), Err(invalid_git("pas-une-url")));
         assert_eq!(parse_custom("mon_paquet:\n  git:\n    url: https://github.com/me/mon_paquet.git\n    ref: main"),
             Ok(("mon_paquet".into(), "git:\n  url: https://github.com/me/mon_paquet.git\n  ref: main".into())));
@@ -882,7 +782,6 @@ mod tests {
         assert!(pubspec.contains("\n  http: '>=1.2.3 <2.0.0'\n"), "{pubspec}");
         assert!(pubspec.contains("\n  mon_paquet:\n    git:\n      url: https://github.com/me/mon_paquet.git\n      ref: main\n"), "{pubspec}");
         assert!(!pubspec.contains("mon_paquet: any"), "{pubspec}");
-        // Older rows (`[name, version]`) read as before.
         setting::deps::CUSTOM.set_rows(&mut p, &[vec!["intl".into(), "^0.19.0".into()]]);
         assert_eq!(pub_deps(&p), vec![PubDep { name: "intl".into(), constraint: "^0.19.0".into(), source: String::new() }]);
     }
@@ -939,11 +838,9 @@ mod tests {
         assert!(content.actions().is_empty(), "0.1.0 was published without startAudio");
         assert_eq!(content.snippets[0].file(), "Runner.entitlements");
         assert_eq!(content.snippets[0].kind_label(), "Entitlement");
-        // Another version: its content.
         set_library_version(&mut p, 0, &lib, "0.0.1").unwrap();
         assert_eq!(vendored(&p, "waveform-display-qz4b4f").unwrap().actions(), vec!["startAudio"]);
         assert!(set_library_version(&mut p, 0, &lib, "9.9.9").is_err());
-        // The page's path and nav bar item, saved and read back, then in the export.
         assert_eq!(page_settings(&p, "waveform-display-qz4b4f", "WaveformDemo").path, "waveformDemo");
         assert_eq!(path_error(&p, "waveform-display-qz4b4f", "WaveformDemo", ""), Some(PATH_EMPTY));
         assert_eq!(path_error(&p, "waveform-display-qz4b4f", "WaveformDemo", "a b/c?"), Some(PATH_CHARS));
@@ -968,7 +865,6 @@ mod tests {
         assert!(used_packages(&restored).iter().any(|(n, _)| n == "just_audio"));
         let entitlements = crate::editor::code::file_editor::configuration(&merged);
         assert!(entitlements.files["ios/Runner/Runner.entitlements"].entries.iter().any(|e| e.name == "audioInput"));
-        // Removed: nothing of it is left, not even its package (the original kept waveform_display_qz4b4f listed).
         remove_library(&mut p, 0);
         assert!(library_deps(&p).is_empty() && vendored(&p, "waveform-display-qz4b4f").is_none() && !setting::deps::LIBRARY_PAGES.is_set(&p));
         assert!(!used_packages(&p).iter().any(|(n, _)| n == "just_audio"));
@@ -979,8 +875,6 @@ mod tests {
         assert!(up_to_date(&p));
     }
 
-    /// The library projects the settings states list (golden/settings_parity/project): the original's three, the
-    /// Audio Waveform Display one with its versions. `cargo test write_parity_projects -- --ignored` writes them again.
     fn parity_projects() -> Vec<(&'static str, Project)> {
         let mut waveform = library();
         let mut examples = crate::editor::code::custom::new_file(&waveform, "Widgets");
@@ -1270,7 +1164,6 @@ pub fn detected_dependencies(p: &Project) -> Vec<Dependency> {
     }
     dependencies.into_values().collect()
 }
-
 
 #[cfg(test)]
 mod detection_tests {

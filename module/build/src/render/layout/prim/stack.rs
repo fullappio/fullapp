@@ -1,11 +1,7 @@
-//! `rendering/stack.dart` `RenderStack`: `_computeSize` (:623), `performLayout` (:676), `layoutPositionedChild`
-//! (:540), `computeDryBaseline` (:596), intrinsics (:483).
-
 use super::{dry_baseline, intrinsic, layout, min_baseline, Intrinsic};
 use crate::render::layout::geom::{Alignment, Constraints, Offset, Size, TextBaseline};
 use crate::render::layout::tree::{BoxId, BoxTree, Overflow, Positioned};
 
-/// `StackFit`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Hash)]
 pub enum StackFit {
     #[default]
@@ -16,10 +12,8 @@ pub enum StackFit {
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct StackSpec {
-    /// Resolved alignment (`AlignmentDirectional.topStart` in LTR = top left, the default).
     pub alignment: Alignment,
     pub fit: StackFit,
-    /// `clipBehavior != Clip.none` (default `Clip.hardEdge`; paint only).
     pub clip: bool,
 }
 
@@ -43,7 +37,6 @@ fn positioned(t: &BoxTree, id: BoxId) -> Positioned {
     t.nodes[id.index()].parent_data.positioned
 }
 
-/// `_computeSize`.
 fn compute_size(t: &mut BoxTree, id: BoxId, spec: &StackSpec, c: Constraints, dry: bool) -> Size {
     let children = t.nodes[id.index()].children.clone();
     if children.is_empty() {
@@ -62,7 +55,6 @@ fn compute_size(t: &mut BoxTree, id: BoxId, spec: &StackSpec, c: Constraints, dr
             h = h.max(s.h);
         }
     }
-    // Only positioned children: `biggest`, which must be finite (else the infinite-size fallback applies).
     if has_non_positioned {
         Size::new(w, h)
     } else {
@@ -70,7 +62,6 @@ fn compute_size(t: &mut BoxTree, id: BoxId, spec: &StackSpec, c: Constraints, dr
     }
 }
 
-/// `RenderStack.layoutPositionedChild`; true when the child overflows the stack.
 pub fn layout_positioned_child(t: &mut BoxTree, child: BoxId, size: Size, alignment: Alignment) -> bool {
     let p = positioned(t, child);
     let cs = layout(t, child, p.child_constraints(size), false);
@@ -93,8 +84,6 @@ pub(super) fn perform(t: &mut BoxTree, id: BoxId, spec: &StackSpec, c: Constrain
     if dry {
         return size;
     }
-    // The positioned children need a finite stack size: the fallback of an infinite one is used here, and the error
-    // is recorded when the size is returned.
     let size_for_children = Size::new(
         if size.w.is_finite() { size.w } else { c.constrain_width(0.0) },
         if size.h.is_finite() { size.h } else { c.constrain_height(0.0) },
@@ -115,7 +104,6 @@ pub(super) fn perform(t: &mut BoxTree, id: BoxId, spec: &StackSpec, c: Constrain
     size
 }
 
-/// `getIntrinsicDimension`: the largest non-positioned child.
 pub(super) fn intrinsic_size(t: &mut BoxTree, id: BoxId, dim: Intrinsic, extent: f64) -> f64 {
     let children = t.nodes[id.index()].children.clone();
     let mut v: f64 = 0.0;
@@ -133,7 +121,6 @@ pub(super) fn baseline_dry(t: &mut BoxTree, id: BoxId, spec: &StackSpec, c: Cons
     let children = t.nodes[id.index()].children.clone();
     let mut result = None;
     for child in children {
-        // `_baselineForChild`.
         let p = positioned(t, child);
         let cc = if p.is_positioned() { p.child_constraints(size) } else { npc };
         let b = match dry_baseline(t, child, cc, which) {

@@ -1,19 +1,13 @@
-//! « Update marketplace » on the Templates page: the marketplace folder brought up to date in the background
-//! (crate::marketplace::import::update), its progress and a Stop button while it runs, then its report; the page's
-//! catalogue is read again once it is done.
-
 use super::*;
 use crate::marketplace::import::update as sync;
 use egui::{Color32, RichText};
 
-/// An update running.
 pub(super) struct Job {
     progress: Arc<sync::Progress>,
     handle: JoinHandle<Result<sync::Report, String>>,
     root: PathBuf,
 }
 
-/// Starts updating `root` (created when missing), unless an update runs already.
 pub(super) fn start(state: &mut State, root: PathBuf) {
     if state.update.is_some() {
         return;
@@ -32,7 +26,6 @@ pub(super) fn start(state: &mut State, root: PathBuf) {
     }
 }
 
-/// Once the update is done: its report kept, and the catalogue read again (the template shown kept by its id).
 pub(super) fn poll(state: &mut State) {
     if !state.update.as_ref().is_some_and(|job| job.handle.is_finished()) {
         return;
@@ -47,7 +40,6 @@ pub(super) fn poll(state: &mut State) {
         (Some(Ok(catalog)), Some(i)) => catalog.listings.get(i).map(|l| l.id.clone()),
         _ => None,
     };
-    // A stopped or failed update may have fetched sources too: the folder is read again whatever happened.
     if !job.root.join("catalog.json").is_file() {
         return;
     }
@@ -56,7 +48,6 @@ pub(super) fn poll(state: &mut State) {
     state.catalog = Some(fresh);
 }
 
-/// The update's row: its button (when `root` is given), else its progress and Stop; then its last report.
 pub(super) fn bar(state: &mut State, ui: &mut Ui, p: Palette, root: Option<&Path>, label: &str) {
     ui.horizontal_wrapped(|ui| {
         let running = state.update.as_ref().map(|job| job.progress.clone());

@@ -1,7 +1,3 @@
-//! Edits of a project as commands (PLAN_MIGRATION.md, phase 2). The agent's MCP tools go through them; the
-//! editor's panels will as their widgets move to the registry (phase 4). Each command checks what it is given and
-//! changes nothing when it refuses.
-
 use crate::core::model::{Component, DataType, Node, Page, Project, WidgetProps, Variable};
 use serde_json::Value;
 
@@ -12,25 +8,19 @@ pub enum Command {
     ReplaceWidget { page: String, widget_id: u64, widget: Node },
     DeleteWidget { page: String, widget_id: u64 },
     MoveWidget { page: String, widget_id: u64, parent_id: u64, index: Option<usize> },
-    /// Change some props of a widget; the others stay. `props` is a part of the widget's props, as get_page shows them.
     SetProps { page: String, widget_id: u64, props: Value },
     SetAppState(Variable),
     SetDataType(DataType),
-    /// A whole page (read from Dart, crate::ai::dsl): it replaces the page `replaces` (keeping its place in the list), or
-    /// is added when that is None.
     PutPage { replaces: Option<u64>, page: Page },
-    /// A whole component, as PutPage.
     PutComponent { replaces: Option<u64>, component: Component },
 }
 
-/// Apply a command; the result says what changed.
 pub fn apply(p: &mut Project, c: Command) -> Result<String, String> {
     match c {
         Command::AddPage { name, route, root, set_initial } => {
             if name.trim().is_empty() {
                 return Err("a page needs a name".into());
             }
-            // Two pages of one name are two classes of one name in the code (an export error).
             if let Some(error) = crate::core::document_names::name_error(p, &name, None) {
                 return Err(format!("Nothing was changed: {name}: {error}"));
             }
@@ -68,8 +58,6 @@ pub fn apply(p: &mut Project, c: Command) -> Result<String, String> {
                 Some(pid) => find_mut(root, pid).ok_or(format!("no widget #{pid} on that page"))?,
                 None => root,
             };
-            // What the editor refuses (a Text under a Text, a span outside a RichText…), the tools refuse too: the
-            // export left such a child out without a word.
             if let Some(why) = parent.refusal(widget.kind) {
                 return Err(format!("Nothing was changed: #{} ({:?}) can't hold a {:?}: {why}", parent.id, parent.kind, widget.kind));
             }
@@ -101,7 +89,6 @@ pub fn apply(p: &mut Project, c: Command) -> Result<String, String> {
                 return Err(format!("widget #{widget_id} can't go inside itself (#{parent_id} is in it)"));
             }
             let Some(parent) = root.find(parent_id) else { return Err(format!("no widget #{parent_id} on that page")) };
-            // Checked without the widget moved: put back in its own single-child parent, it fits.
             let mut parent = parent.clone();
             parent.children.retain(|c| c.id != widget_id);
             if let Some(why) = parent.refusal(moved.kind) {
@@ -115,13 +102,11 @@ pub fn apply(p: &mut Project, c: Command) -> Result<String, String> {
         }
         Command::SetProps { page, widget_id, props } => {
             let n = find_mut(root_mut(p, &page)?, widget_id).ok_or(format!("no widget #{widget_id} on that page"))?;
-            // Props under the registry's names (fontSize, textAlign…) go through it; the others are stored fields.
             let names = crate::widget::agent_names(n.kind);
             let mut rest = props.as_object().cloned().ok_or("Nothing was changed: props must be an object")?;
             let mut named: serde_json::Map<String, Value> = names.iter().filter_map(|k| rest.remove(k).map(|v| (k.clone(), v))).collect();
             let mut next = patched_props(&n.props, &Value::Object(rest), &names).map_err(|e| format!("Nothing was changed: {e}"))?;
             crate::widget::set_agent_props(n.kind, &mut next, &mut named).map_err(|e| format!("Nothing was changed: {e}"))?;
-            // A binding added under a key the widget doesn't have would do nothing (one it had stays).
             for key in next.bindings.keys().filter(|k| !n.props.bindings.contains_key(*k)) {
                 if let Some(problem) = crate::widget::binding_problem(n.kind, key) {
                     return Err(format!("Nothing was changed: {:?} #{widget_id}: {problem}", n.kind));
@@ -132,8 +117,6 @@ pub fn apply(p: &mut Project, c: Command) -> Result<String, String> {
             Ok(format!("Set {} on widget #{widget_id}", keys.join(", ")))
         }
         Command::SetAppState(v) => {
-            // FlutterFlow's check of the name (its App State dialog refuses what fails it: shots/chasse-bugs/ff/C8);
-            // changing an existing variable keeps its name.
             if let Some(error) = crate::editor::property::inspector::variable_name_error(&v.name, &[]) {
                 return Err(format!("Nothing was changed: App State « {} »: {error}", v.name));
             }
@@ -207,8 +190,6 @@ pub fn apply(p: &mut Project, c: Command) -> Result<String, String> {
     }
 }
 
-/// `props` with `patch` laid over it (objects field by field, colours and other whole values replaced). A field
-/// that doesn't exist is refused, with the nearest real name (a stored field or one of `names`).
 fn patched_props(props: &WidgetProps, patch: &Value, names: &[String]) -> Result<WidgetProps, String> {
     let before = serde_json::to_value(props).map_err(|e| e.to_string())?;
     let mut v = before.clone();
@@ -219,7 +200,6 @@ fn patched_props(props: &WidgetProps, patch: &Value, names: &[String]) -> Result
         let (parent, field) = path.rsplit_once('.').unwrap_or(("", path));
         let mut known: Vec<String> = parent.split('.').filter(|s| !s.is_empty()).try_fold(&before, |v, k| v.get(k))
             .and_then(|v| v.as_object()).map(|o| o.keys().cloned().collect()).unwrap_or_default();
-        // The registry's names first: on a tie the first nearest name is suggested.
         if parent.is_empty() {
             known.splice(0..0, names.iter().cloned());
         }
@@ -239,7 +219,6 @@ fn lay_over(v: &mut Value, patch: &Value) {
     }
 }
 
-/// The root widget of a page or component, found by name (any case) or id.
 pub fn root_mut<'a>(p: &'a mut Project, page: &str) -> Result<&'a mut Node, String> {
     let id: Option<u64> = page.parse().ok();
     if let Some(pg) = p.pages.iter_mut().find(|pg| pg.name.eq_ignore_ascii_case(page) || Some(pg.id) == id) {

@@ -1,16 +1,7 @@
-//! The widget settings of FlutterFlow's export that `ff_import::Reader::apply` and `apply_more` leave out, read as the
-//! panel, the canvas and the export keep them (the conformity inventory, `fullapp --conformity`): the Text's selectable,
-//! auto size, decorations, shadows, gradient and animation; the Container's implicit animation, safe area, clip and
-//! corners; the TextField's text style, label, hint and error styles, decoration and Additional Properties; the corners,
-//! states and icons of Buttons and Images; the RichText's own style; DropDown, PinCode, Expandable, MouseRegion,
-//! GridView, Switch, ProgressBar, Column / Row / ListView settings.
-
 use super::{at, colour, flag, icon_value, num, padding_of, text_of, theme_style, words, Reader};
 use crate::core::model::*;
 use serde_json::{json, Value};
 
-/// A setting FlutterFlow keeps either plain (`selectable: true`) or as a value (`autofocusValue: {inputValue: true}`):
-/// what it is, None when it isn't written or is set from a variable.
 fn input<'a>(v: &'a Value, path: &str) -> Option<&'a Value> {
     let x = at(v, path)?;
     match x {
@@ -24,14 +15,12 @@ fn on(v: &Value, path: &str) -> Option<bool> {
     input(v, path).and_then(|x| x.as_bool().or_else(|| x.as_str().and_then(|s| s.parse().ok())))
 }
 
-/// A number, plain, as a value, or written as text (`{inputValue: {serializedValue: "400"}}`); "Infinity" included.
 fn number(v: &Value, path: &str) -> Option<f32> {
     let x = input(v, path)?;
     let x = x.get("serializedValue").unwrap_or(x).clone();
     num(&json!({ "x": x }), "x")
 }
 
-/// A colour as FlutterFlow writes it inside a list (`{themeColor}`, `{value}`, `{paletteColorName}`), not as a value.
 fn raw_colour(c: &Value) -> Option<ColorRef> {
     colour(&json!({ "c": { "inputValue": c } }), "c")
 }
@@ -79,12 +68,10 @@ fn field(p: &mut WidgetProps, key: &str, value: impl Into<String>) {
     crate::widget::field::set_value(p, key, value);
 }
 
-/// FlutterFlow's weight (`w500`) as a number.
 fn weight(v: &Value, path: &str) -> Option<u16> {
     text_of(v, &format!("{path}.inputValue")).or_else(|| text_of(v, path)).and_then(|w| w.trim_start_matches('w').parse().ok())
 }
 
-/// A text's shadows (`[{dx, dy, blurRadius, color}]`, their numbers as text): x, y, blur and colour.
 fn shadows(list: Option<&Value>) -> Vec<([f32; 3], ColorRef)> {
     list.and_then(Value::as_array).into_iter().flatten().map(|s| {
         let n = |k: &str| number(s, k).unwrap_or(0.0);
@@ -92,10 +79,6 @@ fn shadows(list: Option<&Value>) -> Vec<([f32; 3], ColorRef)> {
     }).collect()
 }
 
-/// The corners of a radius written one by one (`{topLeftValue, topRightValue, bottomLeftValue, bottomRightValue}`,
-/// its type left out or FF_BORDER_RADIUS_ONLY) that aren't all alike: spec "radii" (top left, top right, bottom left,
-/// bottom right) with the largest as the radius, as the panel's corner editor keeps them (`widgets::container::radii`).
-/// The same on every corner is the radius alone.
 pub(super) fn corners(p: &mut WidgetProps, r: Option<&Value>) {
     let Some(r) = r.filter(|r| r.is_object()) else { return };
     if text_of(r, "type").as_deref() == Some("FF_BORDER_RADIUS_ALL") { return; }
@@ -111,10 +94,6 @@ pub(super) fn corners(p: &mut WidgetProps, r: Option<&Value>) {
     p.spec.insert("radii".into(), format!("{},{},{},{}", c[0], c[1], c[2], c[3]));
 }
 
-/// A text style written on a widget (`{themeStyle, colorValue, fontSizeValue, fontWeightValue, fontFamily, heightValue,
-/// letterSpacingValue, italicValue, underline, strikethrough, textAlignValue, shadows}`) as its own text props: the
-/// theme style, colour (with `style_colours`, the style's when none), size, weight, family, line height, letter spacing, alignment and, when
-/// `decorations` (the kind has them), italic, underline, strikethrough and shadows.
 fn text_look(style_colours: Option<&std::collections::HashMap<String, ColorRef>>, p: &mut WidgetProps, s: &Value, decorations: bool) {
     if let Some(st) = text_of(s, "themeStyle") { *p.style_mut() = theme_style(&st); }
     match colour(s, "colorValue") {
@@ -145,16 +124,12 @@ fn text_look(style_colours: Option<&std::collections::HashMap<String, ColorRef>>
     }
 }
 
-/// A custom label, hint or error style of a TextField (`labelStyle`, `hintStyle`, `errorTextStyle`): its group of spec
-/// rows on (`<prefix>.custom`) with the whole style (`style_group`).
 fn custom_style(p: &mut WidgetProps, prefix: &str, s: Option<&Value>, default: &str) {
     let Some(s) = s.filter(|s| s.as_object().is_some_and(|o| !o.is_empty())) else { return };
     put(p, &format!("{prefix}.custom"), "true");
     style_group(p, prefix, s, default);
 }
 
-/// A text style kept under a spec prefix as `form_kit::spec_style` reads it: the theme style, size, colour, family,
-/// weight, line height, letter spacing, italic, underline, strikethrough and shadows.
 fn style_group(p: &mut WidgetProps, prefix: &str, s: &Value, default: &str) {
     let key = |k: &str| format!("{prefix}.{k}");
     put(p, &key("style"), text_of(s, "themeStyle").map(|t| theme_style(&t)).unwrap_or_else(|| default.into()));
@@ -171,13 +146,11 @@ fn style_group(p: &mut WidgetProps, prefix: &str, s: &Value, default: &str) {
     if !list.is_empty() { put(p, &key("shadows"), serde_json::to_string(&list).unwrap_or_default()); }
 }
 
-/// Whether a text value says something (FlutterFlow leaves an empty text out): typed, translated or bound.
 fn says(t: Option<&Value>) -> bool {
     t.is_some_and(|t| ["textValue", "translatableText", "inputValue", "variable", "legacyText"].iter()
         .any(|k| t.get(*k).is_some_and(|x| !x.is_null() && !x.as_object().is_some_and(|o| o.is_empty()))))
 }
 
-/// FlutterFlow's constant (`EMAIL_ADDRESS`) as Dart's name (`emailAddress`).
 fn dart_name(constant: &str) -> String {
     crate::export::codegen::camel(&words(constant))
 }
@@ -203,7 +176,6 @@ impl Reader<'_> {
         }
     }
 
-    /// The settings `apply` and `apply_more` leave out (see the module).
     pub(super) fn apply_props(&mut self, n: &mut Node, v: &Value, owner: Option<u64>) {
         let _ = owner;
         let kind = n.kind;
@@ -219,7 +191,6 @@ impl Reader<'_> {
                     b.text_shadows = list.iter().map(|(s, _)| *s).collect();
                     b.text_shadow_colors = list.into_iter().map(|(_, c)| c).collect();
                 }
-                // Gradient (FFTextGradient): its colours, direction, linear or radial, radius. It turns Auto Size off.
                 if let Some(g) = t.get("gradient").filter(|g| g.get("colors").and_then(Value::as_array).is_some_and(|c| c.len() >= 2)) {
                     let colors: Vec<ColorRef> = g["colors"].as_array().into_iter().flatten().filter_map(raw_colour).collect();
                     if colors.len() >= 2 {
@@ -234,7 +205,6 @@ impl Reader<'_> {
                         });
                     }
                 }
-                // Animate Changes (FFTextStyleAnimation): its duration (ms, as text) and curve.
                 if let Some(a) = t.get("animation").filter(|a| a.is_object()) {
                     let duration = number(a, "durationMs").unwrap_or(600.0);
                     let curve = text_of(a, "curve").filter(|c| !c.is_empty() && c != "CURVE_UNDEFINED").map(|c| words(&c));
@@ -242,8 +212,6 @@ impl Reader<'_> {
                 }
             }
             Kind::RichText => {
-                // The style under every span (Font Family, Weight, Size, Color, Line Height, Letter Spacing, Text Align,
-                // Max Lines: FFRichTextClass' own rows).
                 let s = at(v, "richText.textStyle").cloned().unwrap_or(Value::Null);
                 let p = &mut n.props;
                 text_look(None, p, &s, false);
@@ -252,20 +220,17 @@ impl Reader<'_> {
             Kind::Container => {
                 let c = group("container");
                 let p = &mut n.props;
-                // Implicit Animated: an AnimatedContainer, its duration (ms) and curve.
                 if let Some(a) = flag(&c, "animated") { p.container_mut().implicit_animated = a; }
                 if p.container().implicit_animated {
                     put_number(p, "anim_duration", number(&c, "animationDurationValue"));
                     if let Some(curve) = text_of(&c, "animationCurve").filter(|c| !c.is_empty() && c != "CURVE_UNDEFINED") { put(p, "anim_curve", words(&curve)); }
                 }
-                // Safe Area and its edges (top, left, right, bottom).
                 if let Some(s) = flag(&c, "safeArea") { p.container_mut().safe_area = s; }
                 if let Some(e) = c.get("safeAreaEdges").filter(|e| e.is_object() && p.container().safe_area) {
                     let edge = |k: &str| if flag(e, k).unwrap_or(false) { "1" } else { "0" };
                     put(p, "safe_edges", format!("{},{},{},{}", edge("top"), edge("left"), edge("right"), edge("bottom")));
                 }
                 if let Some(clip) = flag(&c, "clipContent") { p.container_mut().clip = clip; }
-                // The background image's type, Cached and alignment (its Set Dark Mode picture below).
                 if let Some(i) = at(&c, "boxDecoration.image").filter(|_| !p.container().background_image.is_empty()) {
                     if text_of(i, "type").as_deref() == Some("FF_IMAGE_TYPE_ASSET") { put(p, "bg_type", "asset"); }
                     if flag(i, "cached") == Some(true) { put(p, "bg_cached", "true"); }
@@ -273,7 +238,6 @@ impl Reader<'_> {
                     if ax.is_some() || ay.is_some() { crate::editor::property::layout_props::set_spec_align(p, "bg_align", Some((ax.unwrap_or(0.0), ay.unwrap_or(0.0)))); }
                 }
                 if text_of(&c, "boxDecoration.boxShape").as_deref() != Some("FF_BOX_SHAPE_CIRCLE") { corners(p, at(&c, "boxDecoration.borderRadius")); }
-                // Set Dark Mode of the background picture: the file shown while the app is dark.
                 if flag(&c, "boxDecoration.image.hasDarkModeAsset") == Some(true) && !p.container().background_image.is_empty() {
                     if let Some(dark) = text_of(&c, "boxDecoration.image.darkModePath").map(|d| d.trim().to_string()).filter(|d| !d.is_empty()) {
                         put(p, "bg_dark", self.asset(&dark));
@@ -290,8 +254,6 @@ impl Reader<'_> {
                     Some("FF_IMAGE_TYPE_BYTES") => put(p, "image_type", "Uploaded file"),
                     _ => {}
                 }
-                // An uploaded file's picture: the file it shows (`localFileVariable`, an upload action's output), bound
-                // once the actions are read as the other deferred values are.
                 if let Some(file) = i.get("localFileVariable").filter(|f| f.get("source").is_some()) {
                     p.spec.insert(crate::import::flutterflow::action::raw_bind_key("uploaded_file", VarType::UploadedFile), file.to_string());
                 }
@@ -303,8 +265,6 @@ impl Reader<'_> {
                 if let Some(c) = flag(&i, "cached") { p.form_mut().cached = c; }
                 if let Some(ms) = number(&i, "cacheFadeDuration").filter(|ms| *ms != 500.0) { put_number(p, "cache_fade", Some(ms)); }
                 if let Some(e) = on(&i, "showErrorImageValue") { p.form_mut().error_image = e; }
-                // A network picture the import put in the marketplace's local cache (`Reader::asset`): the address
-                // FlutterFlow loads it from, which the export writes (Image.network, CachedNetworkImage).
                 let network = text_of(&i, "type").as_deref() == Some("FF_IMAGE_TYPE_NETWORK");
                 if network {
                     if let Some(url) = text_of(&i, "pathValue.inputValue").map(|u| u.trim().to_string()).filter(|u| crate::render::media::is_remote(u) && u.as_str() != p.image_path().trim()) {
@@ -313,24 +273,20 @@ impl Reader<'_> {
                 }
                 if flag(&i, "hasDarkModeAsset") == Some(true) {
                     put(p, "dark_mode", "true");
-                    // Set Dark Mode's picture: a network address as it is (as the picture's own), else the file.
                     if let Some(dark) = text_of(&i, "darkModePath").map(|d| d.trim().to_string()).filter(|d| !d.is_empty()) {
                         let file = if network && crate::render::media::is_remote(&dark) { dark } else { self.asset(&dark) };
                         put(p, "dark_path", file);
                     }
                 }
-                // Use Hero Animation and its tag (`image.hero`).
                 if let Some(h) = i.get("hero") {
                     if let Some(e) = flag(h, "enabled") { p.form_mut().hero = e; }
                     if let Some(tag) = text_of(h, "tagValue.inputValue").filter(|t| !t.trim().is_empty()) { put(p, "hero_tag", tag); }
                 }
-                // Image Alignment (one axis written: the other is 0).
                 let (ax, ay) = (number(&i, "imageAlignment.xValue"), number(&i, "imageAlignment.yValue"));
                 if kind == Kind::Image && (ax.is_some() || ay.is_some()) {
                     let a = (ax.unwrap_or(0.0), ay.unwrap_or(0.0));
                     crate::widget::image::set_image_alignment(p, (a != (0.0, 0.0)).then_some(a));
                 }
-                // Use Blur Hash and its string, typed or from a variable (bound once the variables are read).
                 if kind == Kind::Image {
                     if let Some(b) = on(&i, "useBlurHashValue") { put(p, "blur_hash", b.to_string()); }
                     match i.get("blurHashStringValue") {
@@ -338,7 +294,6 @@ impl Reader<'_> {
                         Some(h) => if let Some(s) = text_of(h, "inputValue").filter(|s| !s.is_empty()) { put(p, "blur_hash_string", s); },
                         None => {}
                     }
-                    // Mem Width / Mem Height (cacheWidth, cacheHeight).
                     put_number(p, "mem_w", number(&i, "cacheWidthValue").filter(|v| *v > 0.0));
                     put_number(p, "mem_h", number(&i, "cacheHeightValue").filter(|v| *v > 0.0));
                 }
@@ -347,7 +302,6 @@ impl Reader<'_> {
                 let b = group("button");
                 let p = &mut n.props;
                 corners(p, b.get("borderRadius"));
-                // The old single radius, when the button has no corners of its own.
                 if b.get("borderRadius").is_none() {
                     if let Some(r) = num(&b, "borderRadiusDeprecated") { *p.radius_mut() = r; }
                 }
@@ -362,8 +316,6 @@ impl Reader<'_> {
                         x.text_shadow_colors = list.into_iter().map(|(_, c)| c).collect();
                     }
                 }
-                // Button Disable Options: its condition, bound once the project's variables are read
-                // (`ff_import_actions::import`), or a fixed one.
                 match at(&b, "disabled.disabledValue") {
                     Some(d) if d.get("variable").is_some() => {
                         x.disable_options = true;
@@ -375,7 +327,6 @@ impl Reader<'_> {
             }
             Kind::TextField => self.text_field(n, v),
             Kind::Form => {
-                // Its fields' rules (crate::editor::property::form_validation), the fields read before it; Automatically Validate.
                 let f = group("form");
                 let rules = crate::editor::property::form_validation::read(&f, &self.widget_keys);
                 crate::editor::property::form_validation::set_rules(&mut n.props, &rules);
@@ -387,7 +338,6 @@ impl Reader<'_> {
                 if let Some(m) = d.get("margin").and_then(padding_of) { put(p, "margin", format!("{},{},{},{}", m[0], m[1], m[2], m[3])); }
             }
             Kind::PinCode => {
-                // Every setting is a row of its own (`widgets::pin_code::ROWS`), which the canvas and the code read.
                 let c = group("pinCode");
                 let p = &mut n.props;
                 if let Some(ms) = number(&c, "blinkDurationValue") { put(p, "blink_ms", (ms.round() as i64).to_string()); }
@@ -398,14 +348,12 @@ impl Reader<'_> {
                 if let Some(name) = e.get("collapsedIcon").and_then(icon_value) { put(p, "collapsed_icon", name); }
                 if let Some(name) = e.get("expandedIcon").and_then(icon_value) { put(p, "expanded_icon", name); }
                 if let Some(pad) = e.get("iconPadding").and_then(padding_of) { put(p, "icon_padding", format!("{},{},{},{}", pad[0], pad[1], pad[2], pad[3])); }
-                // Header Alignment: TOP (the panel's Start), CENTER, BOTTOM (End).
                 if let Some(a) = text_of(&e, "headerAlignment") { put(p, "header_align", match a.as_str() { "CENTER" => "Center", "BOTTOM" => "End", _ => "Start" }); }
             }
             Kind::MouseRegion => {
                 let m = group("mouseRegion");
                 let p = &mut n.props;
                 if let Some(c) = text_of(&m, "cursor") {
-                    // DEFER is Flutter's MouseCursor.defer, the panel's Automatic.
                     put(p, "cursor", if c == "DEFER" { "Automatic".to_string() } else { words(&c) });
                 }
             }
@@ -417,7 +365,6 @@ impl Reader<'_> {
                 if let Some(s) = on(&g, "primaryValue") { field(fields, "primary", s.to_string()); }
             }
             Kind::ProgressBar => {
-                // A linear bar's End Radius (barRadius); a ring has none.
                 let b = group("progressBar");
                 if !n.props.circular() { put_number(&mut n.props, "end_radius", number(&b, "barRadiusValue")); }
             }
@@ -441,9 +388,6 @@ impl Reader<'_> {
         }
     }
 
-    /// A TextField as FlutterFlow keeps it (`textField`): its width, text style, initial value, label, hint and error
-    /// styles, decoration (border type, colours, width, radius, content padding, dense, fill), icon, password and its
-    /// Additional Properties (`widgets::text_field::ADVANCED`, fields of the widget's inspector).
     fn text_field(&mut self, n: &mut Node, v: &Value) {
         let t = v.get("textField").cloned().unwrap_or(Value::Null);
         let d = t.get("inputDecoration").cloned().unwrap_or(Value::Null);
@@ -452,7 +396,6 @@ impl Reader<'_> {
             super::dimensions(p, &json!({ "d": { "width": w } }), "d");
         }
         if let Some(s) = t.get("textStyle") { text_look(Some(&self.style_colours), p, s, true); }
-        // The initial text as typed, else from a variable (bound once the project's variables are read).
         match at(&t, "initialText.textValue") {
             Some(tv) if tv.get("inputValue").is_some() => p.text_field_mut().initial_value = text_of(tv, "inputValue").unwrap_or_default(),
             Some(tv) if tv.get("variable").is_some() && !p.bindings.contains_key("value") => {
@@ -460,7 +403,6 @@ impl Reader<'_> {
             }
             _ => {}
         }
-        // No label written: none (not a new field's « Label here... »).
         if !says(d.get("labelText")) && !p.bindings.contains_key("label") { p.label_mut().clear(); }
         custom_style(p, "label", d.get("labelStyle"), "Label Medium");
         custom_style(p, "hint", d.get("hintStyle"), "Label Medium");
@@ -468,20 +410,15 @@ impl Reader<'_> {
         if let Some(b) = text_of(&d, "inputBorderType") {
             p.text_field_mut().border_type = match b.as_str() { "underline" => "Underline", "none" => "None", _ => "Outline" }.into();
         }
-        // An unset border colour is transparent, as the code writes it (`Color(0x00000000)`).
         *p.border_color_mut() = colour(&d, "borderColorValue").unwrap_or(ColorRef::None);
         if let Some(c) = colour(&d, "fillColorValue") { *p.fill_mut() = c; }
         if let Some(r) = super::radius(&d, "borderRadius") { *p.radius_mut() = r; }
-        // Corners set one by one (spec "radii").
         corners(p, d.get("borderRadius"));
         if let Some(pad) = d.get("contentPadding").and_then(padding_of) { p.text_field_mut().content_padding = pad; }
-        // The leading icon is the prefix icon; an empty one is none.
         match at(&t, "leadingIconValue.inputValue.iconDataValue.inputValue").and_then(icon_value) {
             Some(icon) => *p.icon_mut() = icon,
             None => p.icon_mut().clear(),
         }
-        // Autocomplete's option styles (`optionTextStyle`, the typed part's `optionSubstringStyle`) and its options
-        // from a variable (bound once the variables are read).
         let autocomplete = flag(&t, "autocomplete") == Some(true);
         if autocomplete {
             if let Some(s) = t.get("optionTextStyle").filter(|s| s.as_object().is_some_and(|o| !o.is_empty())) { style_group(p, "option", s, "Body Medium"); }
@@ -490,7 +427,6 @@ impl Reader<'_> {
                 p.spec.insert(crate::import::flutterflow::action::raw_bind_key(crate::widget::text_field::OPTIONS_BINDING, VarType::String), o.to_string());
             }
         }
-        // A password field shows its eye icon (FlutterFlow writes no switch for it).
         if p.obscure() { *p.password_toggle_mut() = true; }
         let fields = &mut n.props;
         if let Some(h) = text_of(&t, "autoFillHint").filter(|h| !h.is_empty() && h != "NONE") {
@@ -507,7 +443,6 @@ impl Reader<'_> {
             };
             field(fields, "keyboardType", dart);
         }
-        // A mask or a filter of FlutterFlow's list, or one of the template's own (written as it is).
         let pattern = |g: Option<&Value>, key: &str| g.and_then(|g| text_of(g, &format!("{key}.inputValue")).or_else(|| text_of(g, key))).filter(|s| !s.is_empty());
         if let Some(m) = pattern(t.get("mask"), "maskValue") { field(fields, "mask", m); }
         if let Some(f) = pattern(t.get("filter"), "patternValue") { field(fields, "filter", f); }
@@ -522,7 +457,6 @@ impl Reader<'_> {
         if let Some(ms) = number(&t, "debounceTimeValue").filter(|_| flag(&t, "setStateOnChanged") == Some(true)) {
             field(fields, "updateDelay", crate::export::codegen::dart_f32(ms));
         }
-        // Autocomplete: its options, the list's height, elevation, background and highlight colours.
         if autocomplete {
             field(fields, "autocomplete", "true");
             let options: Vec<String> = at(&t, "options.texts").and_then(Value::as_array).into_iter().flatten()
@@ -541,7 +475,6 @@ mod tests {
     use crate::core::model::*;
     use std::collections::BTreeMap;
 
-    /// A page whose body is `widget` (its file's JSON), imported.
     fn imported(ty: &str, props: &str) -> Node {
         let mut files = BTreeMap::new();
         files.insert("app-details.yaml".to_string(), "name: Sample\n".to_string());
@@ -584,7 +517,6 @@ mod tests {
         assert_eq!((p.spec.get("anim_duration").map(String::as_str), p.spec.get("anim_curve").map(String::as_str)), (Some("300"), Some("Ease In")));
         assert_eq!(p.spec.get("safe_edges").map(String::as_str), Some("0,1,1,1"));
         assert_eq!((p.spec.get("radii").map(String::as_str), p.radius()), (Some("24,24,0,0"), 24.0));
-        // One axis written: the other is 0, and the panel shows it set.
         assert_eq!((p.align(), p.spec.get("child_align").map(String::as_str)), (Align9 { x: 1, y: 0 }, Some("set")));
     }
 
@@ -630,7 +562,6 @@ mod tests {
         assert_eq!((n.props.spec.get("radii").map(String::as_str), &b.disabled_color, b.show_loading, b.icon_trailing, b.hover_style), (Some("8,0,0,8"), &ColorRef::theme("Alternate"), false, true, true));
     }
 
-    /// A project's files: a page whose outline is `outline` (its body's YAML), each widget's file by its key.
     fn project_of(outline: &str, widgets: &[(&str, &str)], scaffold: &str) -> crate::core::model::Project {
         let mut files = BTreeMap::new();
         files.insert("app-details.yaml".to_string(), "name: Sample\n".to_string());
@@ -645,7 +576,6 @@ mod tests {
         crate::import::flutterflow::project_from(&files).unwrap().0
     }
 
-    /// Saved (the project's file) and read back from the YAML archive, the same widget.
     fn kept(project: &crate::core::model::Project, id: u64) -> (Node, Node) {
         let back = crate::core::model::project_from_json(&crate::core::model::project_to_json(project)).unwrap();
         let archive = crate::export::project_yaml::files(&back);

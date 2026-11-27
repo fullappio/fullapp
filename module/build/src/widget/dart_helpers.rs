@@ -1,7 +1,3 @@
-//! Dart helpers of the specialised widgets, written into widgets.dart only when a
-//! project uses the widget (their packages come with them). Settings follow the live captures
-//! (evidence/original-screens20261113/right/<widget>/, widget_specs.rs).
-
 pub const VIDEO_HELPER: &str = r#"
 /// Video Player (right/videoplayer): video_player with chewie's controls.
 class «video_player» extends StatefulWidget {
@@ -194,8 +190,6 @@ class _«audio_player»State extends State<«audio_player»> {
 }
 "#;
 
-/// The Lottie Animation actions (Play, Pause, Stop) on a Lottie: FullLottieAnimation gives the Lottie an
-/// AnimationController (its own ticker) that FullLottieController drives.
 pub const LOTTIE_HELPER: &str = r#"
 /// The Lottie Animation actions on a Lottie: Play (looping or once, as its Animation Type), Pause, Stop (back to the start).
 class «lottie_controller» {
@@ -350,8 +344,6 @@ class _«web_view»State extends State<«web_view»> {
 }
 "#;
 
-/// Calendar (right/calendar): a month grid with the captured settings (no table_calendar
-/// package offline). Always present in widgets.dart (no package).
 pub const CALENDAR_HELPER: &str = r#"
 class «calendar» extends StatefulWidget {
   const «calendar»({super.key, this.color, this.iconColor, this.rangeSelection = false, this.weekView = false, this.startOnMonday = false, this.rowHeight = 40, this.showHeader = true, this.monthsShown = 1, this.cellRadius = 8, this.showOutsideDays = true, this.fixedWeeks = false, this.showNavigation = true, this.showWeekNumbers = false, this.bookedDates = const [], this.initialDate, this.titleStyle, this.dayOfWeekStyle, this.dateStyle, this.selectedDateStyle, this.todayDateStyle, this.bookedDateStyle, this.inactiveDateStyle, this.onChange, this.classic = false});
@@ -487,12 +479,9 @@ class _«calendar»State extends State<«calendar»> {
 }
 "#;
 
-/// The start of the map's build, and its local backend version: the demonstration map where the platform has no key.
 pub const GOOGLE_MAP_BUILD: &str = "  Widget build(BuildContext context) => SizedBox(\n        width: widget.width,\n        height: widget.height,\n        child: gm.GoogleMap(";
 pub const GOOGLE_MAP_DEMO_BUILD: &str = "  Widget build(BuildContext context) => SizedBox(\n        width: widget.width,\n        height: widget.height,\n        child: kDemoGoogleMap ? DemoGoogleMap(lat: widget.lat, lng: widget.lng, zoom: widget.zoom, markers: widget.markers, onMarkerTap: widget.onMarkerTap) : gm.GoogleMap(";
 
-/// The local backend's demonstration map (crate::run::local_backend): streets and blocks drawn around the centre, the
-/// markers where they are, and how to show Google's map. WEB_KEY, ANDROID_KEY, IOS_KEY: whether each has a key.
 pub const GOOGLE_MAP_DEMO: &str = r##"
 /// Whether this platform has no Google Maps API key: the map is FullApp's demonstration map (Settings › Google Maps).
 bool get kDemoGoogleMap => map_platform.kIsWeb
@@ -694,7 +683,6 @@ const Map<String, String> kFFMapStyles = {
 };
 "##;
 
-/// lib/core/lat_lng.dart: the project's LatLng type (written for the rebuild).
 pub const LAT_LNG_FILE: &str = r#"/// A point on the map: latitude and longitude in degrees.
 class LatLng {
   const LatLng(this.latitude, this.longitude);
@@ -740,9 +728,6 @@ LatLng? «lat_lng_of»(dynamic value) {
 }
 "#;
 
-/// Place Picker (right/placepicker, round19/code/PlacePicker.dart: FlutterFlowPlacePicker): the panel's button opens a
-/// search of Google's Places API (New), called over HTTP by the app with the project's Google Maps API key of the
-/// platform; the place chosen goes to onSelect and its name becomes the button's text.
 pub const PLACE_PICKER_HELPER: &str = r#"
 /// A place chosen with a Place Picker: its point, name and address.
 class «place» {
@@ -1009,11 +994,6 @@ class _«pdf_viewer»State extends State<«pdf_viewer»> {
 }
 "#;
 
-/// ChatPage and GenUI Chat (crate::widget::chat), written when the project uses one. FlutterFlow's own chat runs on
-/// online services the export doesn't write (the group chat on the project's Firebase: ChatManager, FFChatPage and
-/// the `chats` / `chat_messages` collections; GenUI Chat's agent on Firebase AI Logic). This is the chat's look as the
-/// canvas draws it: two sample bubbles, the user's in Bubble Color, and the message input with the Input hint. A
-/// message sent with the input joins the bubbles on this device only (nothing is sent anywhere).
 pub const CHAT_HELPER: &str = r#"
 /// A chat's look (ChatPage, GenUI Chat): sample bubbles and the message input. A chat service isn't
 /// exported: a message sent here only joins the bubbles on this device.
@@ -1121,10 +1101,6 @@ class _«chat»State extends State<«chat»> {
 }
 "#;
 
-/// A ChatPreview's time from a DateTime variable, as the original's FFChatPreview writes its last message's time
-/// (flutter_flow_chat_preview.dart `formattedDate`): within 30 minutes timeago's English ("a moment ago", "a minute
-/// ago", "5 minutes ago"), then the time of day today ("3:05 PM"), "Yesterday", else the month and day ("November
-/// 17"); "Unknown" without a time. Written when a ChatPreview's time is set from a DateTime variable.
 pub const CHAT_TIME_HELPER: &str = r#"
 /// A chat's last message time as FlutterFlow's chat preview shows it.
 String «chat_time»(DateTime? dateTime) {
@@ -1152,13 +1128,6 @@ String «chat_time»(DateTime? dateTime) {
 }
 "#;
 
-/// AdBanner (crate::widget::embed): the original's FlutterFlowAdBanner (flutter_flow_ad_banner_template.dart) on
-/// google_mobile_ads, written when the project uses one, with the SDK's start-up (`adMobInitialize`, called by
-/// main.dart: MobileAds.instance.initialize() and the original's adMobUpdateRequestConfiguration of admob_util).
-/// Differences, kept on purpose: the banner sits in a SizedBox of the widget's size (the original's loading box takes
-/// its parent's room), an infinite or unset side is the anchored adaptive banner's, a missing ad unit ID shows a
-/// message instead of failing on `!`, and nothing loads where AdMob doesn't run (web, desktop, `flutter test`): the
-/// box stays empty.
 pub const AD_BANNER_HELPER: &str = r#"
 /// Where AdMob runs: Android and iOS.
 bool get «ad_mob_supported» => !kIsWeb && (Platform.isAndroid || Platform.isIOS);

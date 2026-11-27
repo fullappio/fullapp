@@ -1,4 +1,3 @@
-//! Dialogs transcribed from upstream index.html and styles.css.
 use super::{
     Command, Event, FontTarget, Studio,
     theme::{self, Palette},
@@ -58,7 +57,6 @@ fn modal<T>(
     ctx.move_to_top(response.response.layer_id);
     response
 }
-/// Body text of a dialog; `size` above the body size reads as a lead line.
 fn paragraph(ui: &mut Ui, value: &str, size: f32, color: Color32, centered: bool) {
     let size = if size > kit::BODY_SIZE {
         kit::SECTION_SIZE
@@ -115,7 +113,6 @@ fn title(ui: &mut Ui, title: &str, icon: &str, color: Color32) {
     ui.add(egui::Label::new(job).wrap());
     ui.add_space(4.);
 }
-/// A dialog button: Build's accent button, its outlined button, or a coloured one.
 fn action(ui: &mut Ui, label: &str, width: f32, fill: Color32) -> bool {
     let p = Palette::get(ui);
     if fill == p.field {
@@ -196,7 +193,6 @@ fn section_title(ui: &mut Ui, label: &str, icon: &str) {
 fn language_name(code: &str) -> &str {
     LANGUAGES.iter().find(|v| v.0 == code).map_or(code, |v| v.1)
 }
-/// Build's dropdown.
 fn select_menu(ui: &mut Ui, id: &str, label: &str, _height: f32, f: impl FnOnce(&mut Ui)) {
     ui.push_id(id, |ui| {
         theme::dropdown(ui, label, f);

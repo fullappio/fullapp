@@ -1,8 +1,3 @@
-//! Original macOS color sampling, main executable 0x10000aeb0 / 0x10000b078.
-//! See MECHANICS.md and evidence/ghidra/color-sampler.*.
-
-/// FRINTA rounds to nearest, with ties away from zero, after a lower clamp.
-/// The final ARM64 `fcsel ... mi` caps at 255 (also for unordered/NaN input).
 #[cfg(any(target_os = "macos", test))]
 fn channel(component: f64) -> u8 {
     if component < 1.0 {
@@ -41,7 +36,6 @@ mod mac {
     };
 
     thread_local! {
-        // Match the original's static active sampler, cleared by its callback.
         static ACTIVE: RefCell<Option<Retained<NSColorSampler>>> = const { RefCell::new(None) };
     }
 
@@ -49,7 +43,6 @@ mod mac {
     pub(super) struct Selection {
         owner: Option<egui::Id>,
         expected: [u8; 4],
-        // None = waiting; Some(None) = canceled or failed color-space conversion.
         result: Option<Option<u32>>,
     }
 
@@ -60,7 +53,6 @@ mod mac {
             }
             let value = self.result.take()?;
             self.owner = None;
-            // Adapter guard: a delayed callback must not replace a subsequent edit.
             if self.expected != current {
                 return None;
             }
@@ -95,8 +87,6 @@ mod mac {
         result
     }
 
-    /// The sampling behind a button the caller draws: `clicked` starts it; the colour picked comes back on a later
-    /// frame.
     pub fn sample(ui: &mut egui::Ui, id: impl std::hash::Hash, current: [u8; 4], clicked: bool) -> Option<[u8; 4]> {
         let owner = ui.make_persistent_id(("screen_color", id));
         let state = ui.ctx().data_mut(|data| {
@@ -121,7 +111,6 @@ mod mac {
             let ctx = ui.ctx().clone();
             let handler = block2::RcBlock::new(move |color: *mut NSColor| {
                 ACTIVE.with(|active| active.borrow_mut().take());
-                // AppKit supplies a borrowed color valid for this callback, or nil.
                 let result = unsafe { color.as_ref() }
                     .and_then(|color| color.colorUsingColorSpace(&NSColorSpace::sRGBColorSpace()))
                     .map(|color| {
@@ -137,8 +126,6 @@ mod mac {
             });
             let sampler = NSColorSampler::new();
             ACTIVE.with(|active| *active.borrow_mut() = Some(sampler.clone()));
-            // Called on eframe's main thread. AppKit retains the copied callback
-            // until selection/cancellation and calls it on that same thread.
             unsafe { sampler.showSamplerWithSelectionHandler(&handler) };
         }
     }
@@ -179,7 +166,6 @@ mod mac {
     }
 }
 
-/// Returns exact unpremultiplied RGBA bytes only when this field's pick completes.
 pub fn button(ui: &mut egui::Ui, id: impl std::hash::Hash, current: [u8; 4]) -> Option<[u8; 4]> {
     #[cfg(target_os = "macos")]
     {
@@ -192,7 +178,6 @@ pub fn button(ui: &mut egui::Ui, id: impl std::hash::Hash, current: [u8; 4]) -> 
     }
 }
 
-/// Screen colour sampling behind a button drawn by the caller (`clicked`), macOS only.
 pub fn sample(ui: &mut egui::Ui, id: impl std::hash::Hash, current: [u8; 4], clicked: bool) -> Option<[u8; 4]> {
     #[cfg(target_os = "macos")]
     {

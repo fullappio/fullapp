@@ -1,29 +1,18 @@
-//! A migrated template as the files of FlutterFlow's « Download Project YAMLs » (what `ff_import` reads): its
-//! details, pages and components (one file a widget, its tree's outline), theme, state, custom code, API calls,
-//! data types, collections, translations, walkthroughs, plus `fullapp-marketplace.json` (which template) and
-//! `fullapp-migration.json` (what the migration did, `migrate::Report`).
-
 use super::json::{dumps, key_ref, obj, J, Obj};
 use super::{logic, migrate};
 use indexmap::IndexMap;
 use std::collections::{BTreeMap, HashSet};
 
-/// The catalogue's description of a template's source: its identifier, name, kind and how it was stored.
 #[derive(Clone, Debug, Default)]
 pub struct Item {
     pub id: String,
     pub name: String,
-    /// SAMPLE_APP, LIBRARY or TEMPLATE.
     pub kind: String,
-    /// PAGE or COMPONENT (a TEMPLATE's).
     pub template_type: Option<String>,
-    /// Stored as a whole project (else, for the oldest ones, as the widget class or the custom code alone).
     pub project_proto: bool,
 }
 
 impl Item {
-    /// The message its source is: FFProject, or for the oldest templates FFWidgetClass (a page or component) and
-    /// FFCustomCode (a library of code).
     pub fn schema(&self) -> &'static str {
         match (self.project_proto, self.kind.as_str()) {
             (false, "TEMPLATE") => "FFWidgetClass",
@@ -41,7 +30,6 @@ fn identifier(value: &J, fallback: usize) -> String {
         .map(J::py_str).unwrap_or_else(|| fallback.to_string())
 }
 
-/// Python's `{k: v for k, v in d.items() if k not in skip}`.
 fn without(d: &J, skip: &[&str]) -> J {
     J::Obj(d.as_obj().map(|o| o.iter().filter(|(k, _)| !skip.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect()).unwrap_or_default())
 }
@@ -69,7 +57,6 @@ fn node_files(node: &J, directory: &str, files: &mut IndexMap<String, J>) -> J {
         let entry = node_files(child, directory, files);
         let mut slot = slots.get(&child.get("key").cloned()).cloned().filter(|s| !s.is_empty());
         if node.get("type").and_then(J::as_str) == Some("Scaffold") && slot.is_none() {
-            // The Scaffold's other elements (FloatingActionButton, Drawer, EndDrawer) stay among its children.
             slot = match child.get("type").and_then(J::as_str) {
                 Some("AppBar") => Some("appBar".into()),
                 Some("FloatingActionButton" | "Drawer" | "EndDrawer") => None,
@@ -90,7 +77,6 @@ fn node_files(node: &J, directory: &str, files: &mut IndexMap<String, J>) -> J {
     J::Obj(outline)
 }
 
-/// The keys of the library widget classes a project uses (`componentClassKeyRef: {key, dependencyProjectId}`).
 fn library_refs(value: &J, out: &mut HashSet<J>) {
     match value {
         J::Obj(o) => {
@@ -120,8 +106,6 @@ impl std::hash::Hash for J {
 
 impl Eq for J {}
 
-/// Whether a project calls a custom function or action of one of its libraries (`customFunction: {name, key,
-/// projectId}` with the library's project).
 fn library_code_refs(value: &J) -> bool {
     match value {
         J::Obj(o) => o.iter().any(|(k, v)| {
@@ -132,7 +116,6 @@ fn library_code_refs(value: &J) -> bool {
     }
 }
 
-/// A reference to a component the clone now has is to its own.
 fn localise(value: &mut J, added: &IndexMap<String, J>) {
     match value {
         J::Obj(o) => {
@@ -158,10 +141,6 @@ fn names_of(entries: &J) -> HashSet<Option<J>> {
     entries.items().iter().map(|e| e.sub("identifier").get("name").cloned()).collect()
 }
 
-/// The components a project uses from its FlutterFlow libraries (dependencies.yaml), taken from the library's own
-/// project when the local marketplace has it (« Legacy - Part 1 » uses ToggleButton's Container_xbopai9m): the
-/// clone gets them as its own components, as FlutterFlow resolves them from the library. `libraries`: the decoded
-/// library projects by their name.
 pub fn library_classes(data: &mut J, libraries: &dyn Fn(Option<&J>) -> Option<J>) {
     let Some(d) = data.as_obj_mut() else { return };
     d.entry("widgetClasses".to_string()).or_insert_with(|| J::Obj(Obj::new()));
@@ -189,9 +168,6 @@ pub fn library_classes(data: &mut J, libraries: &dyn Fn(Option<&J>) -> Option<J>
             }
         }
     }
-    // A custom function or action of a library called without any of its components (« Chat UI Kit »'s
-    // getPreviousIndex, from « Utility Functions Library »): its code comes over all the same, as FlutterFlow resolves
-    // the library's code for the project.
     let uses_code = d.values().any(library_code_refs);
     if !added.is_empty() || uses_code {
         if !added.is_empty() {
@@ -204,7 +180,6 @@ pub fn library_classes(data: &mut J, libraries: &dyn Fn(Option<&J>) -> Option<J>
                 keys.extend(added.keys().map(|k| J::Str(k.clone())));
             }
         }
-        // With the library's custom code they draw with (ToggleButton's CustomRippleWidget) and its packages.
         let code = d.entry("customCode".to_string()).or_insert_with(|| J::Obj(Obj::new()));
         if let J::Obj(code) = code {
             for dep in &deps {
@@ -229,13 +204,10 @@ pub fn library_classes(data: &mut J, libraries: &dyn Fn(Option<&J>) -> Option<J>
     localise(data, &added);
 }
 
-/// The archive's files of a decoded template (`data`, its `schema`), migrated: path → content (JSON, or the Dart code
-/// of a custom function, action or widget).
 pub fn project_files(data: J, item: &Item, libraries: &dyn Fn(Option<&J>) -> Option<J>) -> BTreeMap<String, String> {
     files_of(data, item, libraries).into_iter().map(|(k, v)| (k, match v { J::Str(s) => s, v => dumps(&v) })).collect()
 }
 
-/// The same, as values in the order the files are written.
 pub fn files_of(mut data: J, item: &Item, libraries: &dyn Fn(Option<&J>) -> Option<J>) -> IndexMap<String, J> {
     let schema = item.schema();
     if schema == "FFProject" && data.get("dependencies").is_some_and(J::truthy) {
@@ -307,16 +279,12 @@ pub fn files_of(mut data: J, item: &Item, libraries: &dyn Fn(Option<&J>) -> Opti
         ("environment-settings.yaml", opt(&settings, "environmentSettings")), ("platforms.yaml", opt(&settings, "platformSettings")),
         ("permissions.yaml", opt(&settings, "permissionsSettings")), ("languages.yaml", opt(&settings, "internationalizationSettings")),
         ("push-notifications.yaml", opt(&settings, "pushNotificationSettings")), ("app-query-cache.yaml", state.clone()),
-        // Settings › Gemini (enableGemini): its action wrote no code without it (Gemini AI Template's chat).
         ("gemini.yaml", opt(&settings, "geminiSettings")),
-        // The AI agents (backend.agents), which Send Message to an agent calls (Legacy Complete's story summary).
         ("ai-agents.yaml", obj([("agents", backend.get("agents").cloned().unwrap_or(J::Arr(vec![])))])),
-        // The Supabase Edge Functions (backend.supabaseEdgeFunctionsConfig), which their call action invokes.
         ("supabase-edge-functions.yaml", opt(&backend, "supabaseEdgeFunctionsConfig")),
     ] {
         files.insert(path.into(), value);
     }
-    // The translations, one file a text as the export writes them (languages/translation/id-<key>.yaml).
     let mut languages = settings.get("internationalizationSettings").filter(|l| l.truthy()).and_then(J::as_obj).cloned().unwrap_or_default();
     let translations = languages.shift_remove("textTranslations").filter(J::truthy);
     for (key, entry) in translations.as_ref().and_then(J::as_obj).into_iter().flatten() {
@@ -335,14 +303,10 @@ pub fn files_of(mut data: J, item: &Item, libraries: &dyn Fn(Option<&J>) -> Opti
         let kind = entry.get("type").map(J::py_str).unwrap_or_else(|| i.to_string());
         files.insert(format!("custom-file/id-{kind}.yaml"), entry.clone());
     }
-    // Beyond what the former chain wrote (marketplace_import::parity::ADDED): the custom code's own Dart files, which
-    // its widgets and actions import (`custom_code/intl_phone_field.dart`), and a library's Library Values.
     for (i, entry) in code.sub("customCodeFiles").get("customCodeFiles").map(J::items).unwrap_or(&[]).iter().enumerate() {
         files.insert(format!("custom-code-files/id-{}.yaml", identifier(entry, i)), entry.clone());
     }
     files.insert("library-values.yaml".into(), opt(&settings, "librarySettings"));
-    // The explorer's folders (« Download Project YAMLs »' folders.yaml): the pages' and components' (« pages ›
-    // LoginFlow »), the custom code's (« CustomCode › Utility »), and which page or component each one holds.
     let generation = data.sub("codeGenerationSettings");
     if generation.get("rootFolders").is_some_and(J::truthy) {
         files.insert("folders.yaml".into(), obj([("rootFolders", generation["rootFolders"].clone()),
@@ -363,7 +327,6 @@ pub fn files_of(mut data: J, item: &Item, libraries: &dyn Fn(Option<&J>) -> Opti
             }
         }
     }
-    // The walkthroughs (App Settings › Walkthroughs), one file each.
     for (i, entry) in data.sub("walkthroughs").get("walkthroughs").filter(|w| w.truthy()).map(J::items).unwrap_or(&[]).iter().enumerate() {
         files.insert(format!("walkthrough/id-{}.yaml", identifier(entry, i)), entry.clone());
     }

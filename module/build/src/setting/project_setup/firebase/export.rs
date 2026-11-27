@@ -1,12 +1,3 @@
-//! What the Firebase settings (PROJECT SETUP > Firebase) change in the exported Flutter app:
-//! - `lib/firebase_options.dart` (FlutterFire's `DefaultFirebaseOptions`) from the project's Firebase options, read
-//!   from its `google-services.json`, `GoogleService-Info.plist` and web config (the setup wizard's second step);
-//!   the two native files themselves under `android/app/` and `ios/Runner/`;
-//! - `main()` initialising Firebase with those options, then App Check (its web, Android and Apple providers, the
-//!   debug token), Crashlytics (Flutter and platform errors) and Performance Monitoring;
-//! - a Firestore Database ID other than `(default)`: every `FirebaseFirestore.instance` reads that database;
-//! - the packages (`firebase_core`, `firebase_app_check`, `firebase_crashlytics`, `firebase_performance`).
-//! Remote Config's parameters and their defaults are written by `variable_sources::export_file`.
 use crate::export::codegen::CodeFile;
 use crate::core::model::Project;
 use crate::core::project_setting::firebase;
@@ -15,16 +6,13 @@ use std::collections::BTreeMap;
 pub const PLATFORMS: [&str; 3] = ["android", "ios", "web"];
 pub const ANDROID_PROVIDERS: [&str; 2] = ["Play Integrity", "Debug"];
 pub const IOS_PROVIDERS: [&str; 4] = ["Device Check", "Attestation", "Attestation with Device Check Fallback", "Debug"];
-/// The Cloud Functions regions the original lists after « [Default] ».
 pub const REGIONS: [&str; 23] = ["asia-east1", "asia-east2", "asia-northeast1", "asia-northeast2", "asia-northeast3", "asia-southeast1", "asia-southeast2", "asia-south1", "australia-southeast1", "europe-central2", "europe-west1", "europe-west2", "europe-west3", "europe-west6", "northamerica-northeast1", "southamerica-east1", "us-central1", "us-east1", "us-east4", "us-west1", "us-west2", "us-west3", "us-west4"];
 
-/// The options saved for each platform (`firebase.options`: platform → field → value).
 pub fn options(p: &Project) -> BTreeMap<String, BTreeMap<String, String>> {
     firebase::OPTIONS.load(p)
 }
 
 pub fn set_options(p: &mut Project, platform: &str, fields: BTreeMap<String, String>) {
-    // The person's own project: the local backend's options go first (crate::run::local_backend).
     if crate::run::local_backend::firebase(p) && !fields.is_empty() {
         crate::run::local_backend::detach_firebase(p);
     }
@@ -36,17 +24,14 @@ pub fn set_options(p: &mut Project, platform: &str, fields: BTreeMap<String, Str
     }
 }
 
-/// A platform whose options can initialise Firebase (an API key, an app id, a project id).
 fn complete(f: &BTreeMap<String, String>) -> bool {
     ["apiKey", "appId", "projectId", "messagingSenderId"].iter().all(|k| f.get(*k).is_some_and(|v| !v.trim().is_empty()))
 }
 
-/// A Firebase project is connected: its id, and at least one platform's options.
 pub fn connected(p: &Project) -> bool {
     !firebase::PROJECT_ID.is_blank(p) && options(p).values().any(complete)
 }
 
-/// `google-services.json` → the Android options (the client of the app's package, else the first).
 pub fn parse_google_services(text: &str, package: &str) -> Result<BTreeMap<String, String>, String> {
     let v: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("Not a google-services.json file: {e}"))?;
     let info = v.get("project_info").ok_or("Not a google-services.json file: no project_info.")?;
@@ -65,7 +50,6 @@ pub fn parse_google_services(text: &str, package: &str) -> Result<BTreeMap<Strin
     Ok(f)
 }
 
-/// `GoogleService-Info.plist` → the iOS options.
 pub fn parse_service_plist(text: &str) -> Result<BTreeMap<String, String>, String> {
     let mut keys = BTreeMap::new();
     let mut rest = text;
@@ -90,8 +74,6 @@ pub fn parse_service_plist(text: &str) -> Result<BTreeMap<String, String>, Strin
     Ok(f)
 }
 
-/// The web config the Firebase console shows (`const firebaseConfig = { apiKey: "…", … }`, or its JSON) → the web
-/// options.
 pub fn parse_web_config(text: &str) -> Result<BTreeMap<String, String>, String> {
     let mut f = BTreeMap::new();
     for key in ["apiKey", "authDomain", "projectId", "storageBucket", "messagingSenderId", "appId", "measurementId"] {
@@ -112,25 +94,19 @@ pub fn parse_web_config(text: &str) -> Result<BTreeMap<String, String>, String> 
     Ok(f)
 }
 
-/// A Firestore database id: « (default) », or 4 to 63 lower-case letters, digits and hyphens, starting with a letter
-/// and not ending with a hyphen (Firestore's rule). Empty = the default database.
 pub fn database_id_valid(s: &str) -> bool {
     let s = s.trim();
     s.is_empty() || s == "(default)" || (s.len() >= 4 && s.len() <= 63 && s.starts_with(|c: char| c.is_ascii_lowercase())
         && !s.ends_with('-') && s.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'))
 }
 
-/// A reCAPTCHA site key: 40 characters of letters, digits, « - » and « _ » (empty: none).
 pub fn site_key_valid(s: &str) -> bool {
     let s = s.trim();
     s.is_empty() || (s.len() == 40 && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
 }
 
-/// A Remote Config parameter name as the original keeps it while typing: letters, digits and « _ » only.
 pub fn parameter_name(s: &str) -> String { s.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_').collect() }
 
-/// A typed default value kept to its type: an Integer keeps its digits and a leading « - » (« ab-1.5x » → « -15 »),
-/// a Double one « . » too.
 pub fn typed_value(ty: crate::core::model::VarType, s: &str) -> String {
     use crate::core::model::VarType::*;
     match ty {
@@ -151,7 +127,6 @@ fn database_id(p: &Project) -> Option<String> {
     (!id.is_empty() && id != "(default)" && database_id_valid(&id)).then_some(id)
 }
 
-/// Whether the exported app starts Firebase itself in `main()`.
 pub fn initializes(p: &Project) -> bool {
     connected(p) || firebase::APP_CHECK.on(p) || firebase::CRASHLYTICS.on(p) || firebase::PERF.on(p)
 }
@@ -159,7 +134,6 @@ pub fn initializes(p: &Project) -> bool {
 pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> {
     let mut v = vec![];
     if initializes(p) { v.push(("firebase_core", "4.15.2", "Firebase")); }
-    // The versions that go with firebase_core 4.15 (pub.dev, 21/11/2026).
     if firebase::APP_CHECK.on(p) { v.push(("firebase_app_check", "0.4.9", "Firebase App Check")); }
     if firebase::CRASHLYTICS.on(p) { v.push(("firebase_crashlytics", "5.4.1", "Firebase Crashlytics")); }
     if firebase::PERF.on(p) { v.push(("firebase_performance", "0.11.7", "Firebase Performance Monitoring")); }
@@ -168,7 +142,6 @@ pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> 
 
 fn dart(s: &str) -> String { crate::export::codegen::state_literal(crate::core::model::VarType::String, s) }
 
-/// `lib/firebase_options.dart`, as `flutterfire configure` writes it.
 pub fn options_file(p: &Project) -> Option<CodeFile> {
     if !connected(p) { return None; }
     let all = options(p);
@@ -197,7 +170,6 @@ pub fn options_file(p: &Project) -> Option<CodeFile> {
     Some(CodeFile { path: "lib/firebase_options.dart".into(), text: t })
 }
 
-/// The imports `main.dart` needs and the lines `main()` runs after `ensureInitialized()`.
 pub fn main_init(p: &Project) -> Option<(String, String)> {
     if !initializes(p) { return None; }
     let mut imports = String::from("import 'package:firebase_core/firebase_core.dart';\nimport 'package:flutter/foundation.dart';\n");
@@ -205,7 +177,6 @@ pub fn main_init(p: &Project) -> Option<(String, String)> {
     if options { imports.push_str("import 'firebase_options.dart';\n"); }
     let mut body = String::from("  try {\n");
     body.push_str(if options { "    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);\n" } else { "    await Firebase.initializeApp();\n" });
-    // The local backend: Authentication, Firestore and Storage on the emulators FullApp runs (crate::run::local_backend).
     if crate::run::local_backend::firebase(p) {
         imports.push_str("import 'backend/local_backend.dart';\n");
         body.push_str("    await LocalBackend.connectFirebase();\n");
@@ -224,7 +195,6 @@ pub fn main_init(p: &Project) -> Option<(String, String)> {
             (None, false) => debug("WebDebugProvider"),
             (None, true) => String::new(),
         };
-        // The Android and Apple debug providers have constant constructors (prefer_const_constructors).
         let android = match firebase::ANDROID_PROVIDER.str(p) { "Debug" => format!("const {}", debug("AndroidDebugProvider")), _ => "const AndroidPlayIntegrityProvider()".into() };
         let apple = match firebase::IOS_PROVIDER.str(p) {
             "Attestation" => "const AppleAppAttestProvider()".to_string(),
@@ -232,7 +202,6 @@ pub fn main_init(p: &Project) -> Option<(String, String)> {
             "Debug" => format!("const {}", debug("AppleDebugProvider")),
             _ => "const AppleDeviceCheckProvider()".to_string(),
         };
-        // On the web App Check needs a reCAPTCHA key (or the debug token): without one it isn't activated there.
         let mut activate = String::from("await FirebaseAppCheck.instance.activate(\n");
         if !web.is_empty() { activate.push_str(&format!("  providerWeb: {web},\n")); }
         activate.push_str(&format!("  providerAndroid: {android},\n  providerApple: {apple},\n);\n"));
@@ -241,7 +210,6 @@ pub fn main_init(p: &Project) -> Option<(String, String)> {
     }
     if firebase::CRASHLYTICS.on(p) {
         imports.push_str("import 'package:firebase_crashlytics/firebase_crashlytics.dart';\n");
-        // Crashlytics has no web SDK: on Android and iOS the Flutter framework's and the platform's errors go to it.
         body.push_str("    if (!kIsWeb) {\n      FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;\n      PlatformDispatcher.instance.onError = (error, stack) {\n        FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);\n        return true;\n      };\n    }\n");
     }
     if firebase::PERF.on(p) {
@@ -252,7 +220,6 @@ pub fn main_init(p: &Project) -> Option<(String, String)> {
     Some((imports, body))
 }
 
-/// The files the Firebase settings add to the export.
 pub fn files(p: &Project) -> Vec<CodeFile> {
     let mut v: Vec<CodeFile> = options_file(p).into_iter().collect();
     let android = firebase::ANDROID_JSON.get(p);
@@ -262,7 +229,6 @@ pub fn files(p: &Project) -> Vec<CodeFile> {
     v
 }
 
-/// The passes over the whole export: the Firestore database chosen.
 pub fn finish(p: &Project, files: &mut [CodeFile]) {
     let Some(id) = database_id(p) else { return };
     let instance = format!("FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: {})", dart(&id));
@@ -327,7 +293,6 @@ pub(crate) mod tests {
         assert!(main.contains("await FirebaseAppCheck.instance.activate(") && main.contains("Firebase.initializeApp()"), "{main}");
         let pubspec = crate::export::codegen::all_files(&p).into_iter().find(|f| f.path == "pubspec.yaml").unwrap().text;
         assert!(pubspec.contains("firebase_app_check: 0.4.9") && pubspec.contains("firebase_crashlytics: 5.4.1"), "{pubspec}");
-        // Without a key on the web, App Check is only activated on Android and iOS.
         firebase::RECAPTCHA_V3.set(&mut p, String::new());
         firebase::APP_CHECK_DEBUG_TOKEN.set(&mut p, String::new());
         let (_, body) = main_init(&p).unwrap();
@@ -352,8 +317,6 @@ pub(crate) mod tests {
         assert!(files[0].text.contains("FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'my-db').collection('a')") && files[0].text.starts_with("import 'package:firebase_core/"), "{}", files[0].text);
     }
 
-    /// The project the export check compiles (`flutter analyze` on `fullapp --export … --project` of this file):
-    /// every PROJECT SETUP setting of Collaboration, Firebase and Languages set.
     pub fn setup_sample() -> Project {
         let mut p = project();
         set_options(&mut p, "android", parse_google_services(GOOGLE_SERVICES, "com.mycompany.mytesta").unwrap());
@@ -389,4 +352,3 @@ pub(crate) mod tests {
         for f in ["lib/firebase_options.dart", "android/app/google-services.json", "ios/Runner/GoogleService-Info.plist"] { assert!(files.iter().any(|x| x.path == f), "{f}"); }
     }
 }
-

@@ -1,5 +1,3 @@
-//! Small line icons drawn with the painter for the app's own chrome (no icon font needed).
-
 use egui::{vec2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke};
 
 use crate::model::Kind;
@@ -53,7 +51,7 @@ fn line(p: &Painter, a: Pos2, b: Pos2, s: Stroke) {
 pub fn paint(p: &Painter, r: Rect, ic: Ic, color: Color32) {
     let s = Stroke::new(1.4, color);
     let c = r.center();
-    let u = r.width().min(r.height()) / 16.0; // 16-unit grid
+    let u = r.width().min(r.height()) / 16.0;
     let at = |x: f32, y: f32| c + vec2((x - 8.0) * u, (y - 8.0) * u);
     match ic {
         Ic::Undo | Ic::Redo => {
@@ -136,7 +134,6 @@ pub fn paint(p: &Painter, r: Rect, ic: Ic, color: Color32) {
             line(p, at(3.0, 8.0), at(13.0, 8.0), s);
         }
         Ic::Frame => {
-            // the original's frame mark: a hash
             line(p, at(5.5, 2.5), at(5.5, 13.5), s);
             line(p, at(10.5, 2.5), at(10.5, 13.5), s);
             line(p, at(2.5, 5.5), at(13.5, 5.5), s);
@@ -280,9 +277,6 @@ pub fn paint(p: &Painter, r: Rect, ic: Ic, color: Color32) {
     }
 }
 
-
-
-/// Icon for a node kind (layers list, insert menu, panel header).
 pub fn paint_kind(p: &Painter, r: Rect, kind: Kind, color: Color32) {
     let s = Stroke::new(1.2, color);
     let c = r.center();
@@ -294,7 +288,6 @@ pub fn paint_kind(p: &Painter, r: Rect, kind: Kind, color: Color32) {
         Kind::Container => {
             p.rect_stroke(rr(at(2.5, 2.5), at(13.5, 13.5)), 2, s, k);
         }
-        // the original draws a Column as two vertical pillars and a Row as two stacked bars
         Kind::Column => {
             p.rect_stroke(rr(at(3.0, 2.5), at(7.0, 13.5)), 2, s, k);
             p.rect_stroke(rr(at(9.0, 2.5), at(13.0, 13.5)), 2, s, k);
@@ -366,7 +359,6 @@ pub fn paint_kind(p: &Painter, r: Rect, kind: Kind, color: Color32) {
             p.rect_stroke(rr(at(2.0, 5.0), at(14.0, 11.0)), 3, s, k);
         }
         Kind::Chip => {
-            // tag
             p.add(Shape::closed_line(vec![at(2.5, 2.5), at(8.5, 2.5), at(14.0, 8.0), at(8.0, 14.0), at(2.5, 8.5)], s));
             p.circle_filled(at(5.5, 5.5), 0.9 * u, color);
         }
@@ -386,13 +378,8 @@ pub fn paint_kind(p: &Painter, r: Rect, kind: Kind, color: Color32) {
     }
 }
 
-// ---------------------------------------------------------------- Lucide
-
-/// Lucide icons the interface uses (name → codepoint in asset/font/lucide.ttf), the icon
-/// set the original ships (packages/lucide_icons_flutter).
 pub const LUCIDE: &[(&str, u32)] = &[
     ("panel-left", 0xe12a),
-    // home sidebar (codepoints read from the bundled lucide.ttf's names)
     ("puzzle", 0xe29c),
     ("file", 0xe0c0),
     ("pin", 0xe259),
@@ -504,13 +491,10 @@ pub fn lucide_char(name: &str) -> char {
         .unwrap_or('?')
 }
 
-/// Draw a Lucide icon centred on `c`; `size` is the icon's full box (24 grid units).
 pub fn lucide(p: &Painter, c: Pos2, size: f32, name: &str, color: Color32) {
     p.text(c, egui::Align2::CENTER_CENTER, lucide_char(name), FontId::new(size, egui::FontFamily::Name("design:lucide".into())), color);
 }
 
-/// The interface font (Build's Inter) at a weight: 400 regular, 500 semibold, 600 bold. Sizes
-/// are the kit's (`fullapp_ui::BODY_SIZE`, `LABEL_SIZE`…).
 pub fn ui_font(size: f32, weight: u16) -> FontId {
     use fullapp_ui as ui;
     let family = match weight {
@@ -521,7 +505,6 @@ pub fn ui_font(size: f32, weight: u16) -> FontId {
     FontId::new(size, family)
 }
 
-/// The Lucide icon the layers list shows for a kind of layer.
 pub fn kind_icon(k: crate::model::Kind) -> &'static str {
     use crate::model::Kind::*;
     match k {

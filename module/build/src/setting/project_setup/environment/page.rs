@@ -1,18 +1,3 @@
-//! PROJECT SETUP › Dev Environments as FlutterFlow Studio 7.2.44 draws it, measured on its captures
-//! (evidence/settings-parite-20261121/flutterflow/02-project-setup/07-dev-environments, 1600×1000): the environments
-//! (Production, then the ones added, each renamed or deleted from its card), the environment chosen being the
-//! project's active one, and the environment values (a name and a type shared by every environment, a value per
-//! environment, private or not), each edited in place.
-//!
-//! The project keeps them where it always did: the environments after Production and Development in the rows of
-//! `env.manage` (crate::setting::project_setup::environment::model::environments), the active one in `Project::current_env`, the values in
-//! `Project::env_values` (one per environment, in that order). The export writes the active environment's public
-//! values (crate::editor::data::schema::env_file, crate::editor::data::schema::env_asset); the Issues panel says a value left empty in an
-//! environment (`missing_values`, FlowApp::project_issues).
-//!
-//! Where the original falls short, FullApp does what it says: a value's trash deletes it, a name differing only by its
-//! case is already used, a value's name has a limit, the reserved word message is whole. FullApp has no paid plan: no
-//! limit on the number of environments, no « Upgrade ».
 use crate::studio::FlowApp;
 use crate::core::model::{Project, VarType};
 use crate::core::project_setting as setting;
@@ -29,50 +14,35 @@ pub const TIP_PRIVATE: &str = "Private values are excluded from the compiled app
 pub const DELETE_QUESTION: &str = "Are you sure you want to delete this environment?";
 pub const DELETED: &str = "Environment deleted successfully!";
 
-// The original's messages.
 pub const NAME_EMPTY: &str = "Name must not be empty";
 pub const NAME_USED: &str = "Name already used";
 pub const NAME_LONG: &str = "Name must be less than 20 characters";
 pub const VALUE_NAME_EMPTY: &str = "Name cannot be empty";
 pub const VALUE_NAME_DIGIT: &str = "First character can't be number.";
-/// A value's name is limited as an environment's is (the original takes any length: a 120-letter name went in).
 pub const VALUE_NAME_MAX: usize = 64;
 pub const VALUE_NAME_LONG: &str = "Name must be less than 64 characters";
 
-/// The Data Type list, in the original's order.
 pub const TYPES: [(&str, VarType); 4] = [("Integer", VarType::Integer), ("Double", VarType::Double), ("String", VarType::String), ("Boolean", VarType::Boolean)];
 
 const LUCIDE_PLUS: char = '\u{e13d}';
 const LUCIDE_INFO: char = '\u{e0f9}';
 
-// Colours sampled on the captures.
-/// The environment's badge beside « Environment Values ».
 const BADGE_FILL: Color32 = Color32::from_rgb(0x23, 0x27, 0x2D);
-/// An unchosen radio's ring.
 const RADIO_RING: Color32 = Color32::from_rgb(0x2A, 0x2F, 0x35);
-/// The window under a dialog, darkened.
 const SCRIM: Color32 = Color32::from_black_alpha(115);
 const DELETE_FILL: Color32 = Color32::from_rgb(0xCA, 0x4C, 0x3A);
 
-// ------------------------------------------------------------------------------------------------ the environments
-
-/// The environments the page lists: Production, then those added (Development, the historical second column, only when
-/// it is used: crate::setting::project_setup::environment::model::visible_environments).
 pub fn environments(p: &Project) -> Vec<String> {
     crate::setting::project_setup::environment::model::visible_environments(p)
 }
 
-/// The project's active environment, the one the export and Local Run use.
 pub fn active(p: &Project) -> String {
     let name = crate::editor::data::schema::env_name(&p.current_env).to_string();
     if environments(p).contains(&name) { name } else { "Production".into() }
 }
 
-/// What can be typed in an environment's name: letters (the original drops spaces, digits and punctuation as typed).
 pub fn env_name_char(c: char) -> bool { c.is_ascii_alphabetic() }
 
-/// Why `name` can't name an environment (`except`: the one being renamed). Two names differing only by their case are
-/// the same name here (the original let « production » in beside « Production »).
 pub fn env_name_error(p: &Project, name: &str, except: Option<&str>) -> Option<&'static str> {
     let name = name.trim();
     if name.is_empty() {
@@ -86,7 +56,6 @@ pub fn env_name_error(p: &Project, name: &str, except: Option<&str>) -> Option<&
     }
 }
 
-/// Every value has one slot per environment (crate::setting::project_setup::environment::model::environments' order).
 fn fit_values(p: &mut Project) {
     let count = crate::setting::project_setup::environment::model::environments(p).len();
     for value in &mut p.env_values {
@@ -94,7 +63,6 @@ fn fit_values(p: &mut Project) {
     }
 }
 
-/// Adds an environment and makes it the active one.
 pub fn add_environment(p: &mut Project, name: &str) -> Result<(), &'static str> {
     if let Some(e) = env_name_error(p, name, None) { return Err(e); }
     let name = name.trim().to_string();
@@ -106,8 +74,6 @@ pub fn add_environment(p: &mut Project, name: &str) -> Result<(), &'static str> 
     Ok(())
 }
 
-/// Renames an environment: its values, its settings (`environment.<name>.…`) and the active one follow. Development
-/// keeps its column: renamed, its values move to a column of the new name.
 pub fn rename_environment(p: &mut Project, old: &str, new: &str) -> Result<(), &'static str> {
     if old == "Production" { return Ok(()); }
     if let Some(e) = env_name_error(p, new, Some(old)) { return Err(e); }
@@ -141,8 +107,6 @@ pub fn rename_environment(p: &mut Project, old: &str, new: &str) -> Result<(), &
     Ok(())
 }
 
-/// Deletes an environment (never Production) with its values and settings; Production becomes the active one when it
-/// was. Development, the historical second column, is emptied and so no longer listed.
 pub fn delete_environment(p: &mut Project, name: &str) {
     if name == "Production" { return; }
     if name == "Development" {
@@ -161,17 +125,12 @@ pub fn delete_environment(p: &mut Project, name: &str) {
     if !environments(p).contains(&crate::editor::data::schema::env_name(&p.current_env).to_string()) { p.current_env = "Production".into(); }
 }
 
-// ------------------------------------------------------------------------------------------------ the values
-
-/// What can be typed in a value's name: letters, digits and underscores (the original drops spaces and punctuation).
 pub fn value_name_char(c: char) -> bool { c.is_ascii_alphanumeric() || c == '_' }
 
-/// Why `name` can't name an environment value (`except`: the value being renamed), with the original's messages.
 pub fn value_name_error(p: &Project, name: &str, except: Option<usize>) -> Option<String> {
     if name.is_empty() { return Some(VALUE_NAME_EMPTY.into()); }
     if name.starts_with(|c: char| c.is_ascii_digit()) { return Some(VALUE_NAME_DIGIT.into()); }
     if let Some(problem) = crate::core::diagnostics::variable_name_problem(name).filter(|m| m.contains("reserved keyword")) {
-        // « « class »: Cannot use … » → the message alone, whole.
         return Some(problem.split_once(": ").map(|(_, m)| m.to_string()).unwrap_or(problem));
     }
     if name.chars().count() >= VALUE_NAME_MAX { return Some(VALUE_NAME_LONG.into()); }
@@ -189,12 +148,10 @@ pub fn add_value(p: &mut Project, name: &str, ty: VarType, private: bool) -> Res
     Ok(())
 }
 
-/// The column of `env` in every value's list of values.
 pub fn column(p: &Project, env: &str) -> usize {
     crate::setting::project_setup::environment::model::environments(p).iter().position(|n| n == env).unwrap_or(0)
 }
 
-/// The value `i` has in `env`.
 pub fn value_in(p: &Project, i: usize, env: &str) -> String {
     let k = column(p, env);
     p.env_values.get(i).and_then(|v| v.values.get(k)).cloned().unwrap_or_default()
@@ -206,7 +163,6 @@ pub fn set_value(p: &mut Project, i: usize, env: &str, text: &str) {
     if let Some(v) = p.env_values.get_mut(i).and_then(|v| v.values.get_mut(k)) { *v = text.to_string(); }
 }
 
-/// What can be typed in a value of type `ty`: an Integer takes digits and a minus, a Double a point too.
 pub fn value_char(ty: VarType) -> fn(char) -> bool {
     match ty {
         VarType::Integer => |c: char| c.is_ascii_digit() || c == '-',
@@ -215,10 +171,7 @@ pub fn value_char(ty: VarType) -> fn(char) -> bool {
     }
 }
 
-/// The values left empty in an environment, as (value, environment): the Issues panel's « Environment Values Config »
-/// errors (FlutterFlow: « Value apiBaseUrl has no value set in environment Production. »).
 pub fn missing_values(p: &Project) -> Vec<(String, String)> {
-    // One per value, as the original: the first environment where it is empty.
     let envs = environments(p);
     p.env_values.iter().filter_map(|v| {
         let env = envs.iter().find(|env| v.values.get(column(p, env)).is_none_or(|s| s.trim().is_empty()))?;
@@ -226,16 +179,12 @@ pub fn missing_values(p: &Project) -> Vec<(String, String)> {
     }).collect()
 }
 
-/// The Issues panel's message for a value left empty in an environment.
 pub fn missing_value_message(value: &str, env: &str) -> String {
     format!("Environment Values Config: Value {value} has no value set in environment {env}.")
 }
 
-// ------------------------------------------------------------------------------------------------ the dialogs
-
 #[derive(Clone, Debug, PartialEq)]
 enum Dialog {
-    /// Add Environment; `tried`: Create was pressed once (the messages show from then on).
     Add { name: String, tried: bool },
     Rename { old: String, name: String, tried: bool },
     Delete { name: String },
@@ -251,9 +200,6 @@ fn set_dialog(ctx: &egui::Context, d: Option<Dialog>) {
     });
 }
 
-// ------------------------------------------------------------------------------------------------ the pieces
-
-/// The original's toast: at the bottom right of the window, 358 wide at least, its check and message at the left.
 fn draw_toast(ctx: &egui::Context) {
     let id = Id::new("dev-environments-toast");
     let Some((message, since)) = ctx.data(|d| d.get_temp::<(String, f64)>(id)) else { return };
@@ -275,7 +221,6 @@ fn show_toast(ctx: &egui::Context, message: &str) {
     ctx.data_mut(|d| d.insert_temp(Id::new("dev-environments-toast"), (message.to_string(), now)));
 }
 
-/// A button with a « + » (« Add Environment », « Add Value »), outlined, `rect`; clicked.
 fn plus_button(ui: &mut Ui, rect: Rect, label_text: &str, id: Id) -> bool {
     let resp = ui.interact(rect, id, Sense::click());
     let p = ui.painter();
@@ -293,7 +238,6 @@ fn dialog_button(ui: &mut Ui, rect: Rect, label_text: &str, id: Id, fill: Option
     kit::button_look(ui, rect, '\0', label_text, id, true, regular(kit::BODY), look).clicked()
 }
 
-/// A radio's circle: chosen, a thick accent ring; else a thin dark one.
 fn radio(ui: &Ui, center: egui::Pos2, on: bool) {
     let p = ui.painter();
     if on {
@@ -309,14 +253,11 @@ fn glyph_button(ui: &mut Ui, center: egui::Pos2, glyph: char, size: f32, id: Id,
     resp.clicked()
 }
 
-/// A drop-down whose list opens under it (control's select, its own size), for the Data Type of a value.
 fn type_select(ui: &mut Ui, rect: Rect, id: Id, ty: VarType) -> Option<VarType> {
     let names: Vec<&str> = TYPES.iter().map(|(n, _)| *n).collect();
     let current = TYPES.iter().position(|(_, t)| *t == ty).unwrap_or(2);
     kit::select(ui, rect, id, current, &names).map(|i| TYPES[i].1)
 }
-
-// ------------------------------------------------------------------------------------------------ the page
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     kit::page(ui, "dev-environments", |ui, card, x| content(app, ui, card, x));
@@ -325,9 +266,6 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
 }
 
 fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
-    // The page's cards reach further right than the other pages' (to 1561 in a window 1600 wide). The rows sit where
-    // the original has them, from the card's top: the subtitle's centre 67.5 down, the banner 93, the cards 151.5
-    // and 304.5 (with no value).
     let right = card.right() - 28.0;
     let top = card.top();
     kit::header(ui, x, "Dev Environments", Some(DOCS), "");
@@ -347,7 +285,6 @@ fn banner(p: &Project, ui: &mut Ui, x: f32) {
     kit::notice(ui, x, kit::NoticeStyle::ENVIRONMENTS, &message, "", Id::new("dev-env-banner"));
 }
 
-/// A card's title and its help under it, from the card's top.
 fn card_head(ui: &Ui, x: f32, top: f32, title: &str, help: &str) -> Rect {
     let t = kit::text(ui, pos2(x + 17.0, top + 32.5), Align2::LEFT_CENTER, title, bold(14.9), TEXT);
     kit::text(ui, pos2(x + 17.0, top + 62.0), Align2::LEFT_CENTER, help, regular(kit::BODY), MUTED);
@@ -364,7 +301,6 @@ fn environments_card(p: &mut Project, ui: &mut Ui, x: f32, right: f32) {
     if plus_button(ui, button, "Add Environment", Id::new("dev-env-add")) {
         set_dialog(ui.ctx(), Some(Dialog::Add { name: String::new(), tried: false }));
     }
-    // One card per environment, 240 wide, 8 apart.
     for (i, name) in names.iter().enumerate() {
         let r = Rect::from_min_size(pos2(x + 17.0 + i as f32 * 248.0, top + 84.0), vec2(240.0, 36.0));
         let chosen = *name == current;
@@ -396,7 +332,6 @@ fn values_card(p: &mut Project, ui: &mut Ui, x: f32, right: f32) {
     let env = active(p);
     let top = ui.cursor().min.y;
     let rows = p.env_values.len();
-    // Each row 32 high (more with a message under its name), 12 apart.
     let errors: Vec<Option<String>> = (0..rows).map(|i| row_name_error(ui, p, i)).collect();
     let rows_h: f32 = errors.iter().map(|e| if e.is_some() { 54.0 } else { 32.0 }).sum::<f32>() + 12.0 * rows.saturating_sub(1) as f32;
     let h = if rows == 0 { 136.0 } else { 118.0 + rows_h + 25.0 };
@@ -432,7 +367,6 @@ fn values_card(p: &mut Project, ui: &mut Ui, x: f32, right: f32) {
     let _ = rect;
 }
 
-/// The table's columns: Name 260 wide, Data Type 195, Value to 117 short of the right edge, Private, the trash.
 struct Columns { name: f32, ty: f32, value: f32, value_right: f32, private: f32, trash: f32 }
 impl Columns {
     fn new(left: f32, right: f32) -> Self {
@@ -440,7 +374,6 @@ impl Columns {
     }
 }
 
-/// The message under a row's name while its draft (the field focused) can't be a name.
 fn row_name_error(ui: &Ui, p: &Project, i: usize) -> Option<String> {
     let id = Id::new(("dev-env-value-name", i));
     let draft = ui.ctx().data(|d| d.get_temp::<String>(id.with("draft")))?;
@@ -448,12 +381,9 @@ fn row_name_error(ui: &Ui, p: &Project, i: usize) -> Option<String> {
     value_name_error(p, &draft, Some(i))
 }
 
-/// One value: its name (kept while it is a valid name, the last valid one back when left), its type, its value in
-/// the active environment (a switch for a Boolean), whether it is private, its trash. True: delete it.
 fn value_row(p: &mut Project, ui: &mut Ui, i: usize, env: &str, cols: &Columns, top: f32, error: Option<String>) -> bool {
     let h = if error.is_some() { 54.0 } else { 32.0 };
     let cy = if error.is_some() { top + 27.0 } else { top + 16.0 };
-    // The name.
     let id = Id::new(("dev-env-value-name", i));
     let name = p.env_values[i].name.clone();
     let field = Rect::from_min_size(pos2(cols.name, top), vec2(260.0, FIELD));
@@ -462,11 +392,9 @@ fn value_row(p: &mut Project, ui: &mut Ui, i: usize, env: &str, cols: &Columns, 
     if let Some(error) = &error {
         kit::text(ui, pos2(cols.name + 10.0, top + 47.5), Align2::LEFT_CENTER, error, regular(NOTE), ERROR_TEXT);
     }
-    // The type.
     let ty = p.env_values[i].ty;
     let tr = Rect::from_min_size(pos2(cols.ty, cy - 16.0), vec2(195.0, FIELD));
     if let Some(t) = type_select(ui, tr, Id::new(("dev-env-value-type", i)), ty) { p.env_values[i].ty = t; }
-    // The value in the active environment.
     let value = value_in(p, i, env);
     if ty == VarType::Boolean {
         if let Some(v) = kit::switch_at(ui, cols.value, cy, Id::new(("dev-env-value-bool", i, env)), value == "true") {
@@ -478,7 +406,6 @@ fn value_row(p: &mut Project, ui: &mut Ui, i: usize, env: &str, cols: &Columns, 
     } else {
         let vr = Rect::from_min_max(pos2(cols.value, cy - 16.0), pos2(cols.value_right, cy + 16.0));
         let vid = Id::new(("dev-env-value", i, env));
-        // The field takes the whole cell, the × inside it at the right.
         let e = kit::edit_draft(ui, vr, vid, &value, "", value_char(ty), Border::Normal);
         if e.changed { set_value(p, i, env, &e.text); }
         if glyph_button(ui, pos2(vr.right() - 17.0, cy), crate::studio::LUCIDE_X, 13.5, Id::new(("dev-env-value-clear", i, env)), Some("Clear Default Value")) {
@@ -486,7 +413,6 @@ fn value_row(p: &mut Project, ui: &mut Ui, i: usize, env: &str, cols: &Columns, 
             ui.ctx().data_mut(|d| d.remove::<String>(vid.with("draft")));
         }
     }
-    // Private, then the trash (the original's trash did nothing: FullApp's deletes the value).
     if let Some(v) = kit::switch_at(ui, cols.private, cy, Id::new(("dev-env-value-private", i)), p.env_values[i].private) {
         p.env_values[i].private = v;
     }
@@ -494,14 +420,10 @@ fn value_row(p: &mut Project, ui: &mut Ui, i: usize, env: &str, cols: &Columns, 
     glyph_button(ui, pos2(cols.trash, cy), crate::studio::LUCIDE_TRASH, 13.0, Id::new(("dev-env-value-delete", i)), None)
 }
 
-// ------------------------------------------------------------------------------------------------ the dialogs drawn
-
-/// The open dialog, centred in the window over the darkened editor.
 fn dialogs(p: &mut Project, ui: &mut Ui) {
     let Some(d) = dialog(ui) else { return };
     let ctx = ui.ctx().clone();
     let screen = ctx.content_rect();
-    // The scrim, under the dialog, takes the clicks around it: one closes the dialog, as the original's barrier.
     let barrier = egui::Area::new(Id::new("dev-env-scrim")).order(egui::Order::Middle).fixed_pos(screen.min).show(&ctx, |ui| {
         let (r, resp) = ui.allocate_exact_size(screen.size(), Sense::click());
         ui.painter().rect_filled(r, 0, SCRIM);
@@ -523,7 +445,6 @@ fn dialogs(p: &mut Project, ui: &mut Ui) {
     set_dialog(&ctx, next);
 }
 
-/// The dialog's size: 400 wide (440 for a value), as high as what it shows.
 fn dialog_size(p: &Project, d: &Dialog, ctx: &egui::Context) -> (f32, f32) {
     match d {
         Dialog::Add { name, tried } | Dialog::Rename { name, tried, .. } => {
@@ -543,13 +464,11 @@ fn dialog_size(p: &Project, d: &Dialog, ctx: &egui::Context) -> (f32, f32) {
     }
 }
 
-/// The message under a new value's name: as it is typed, but « cannot be empty » only once Create was pressed.
 fn value_error_shown(p: &Project, name: &str, tried: bool) -> Option<String> {
     let e = value_name_error(p, name, None)?;
     if name.is_empty() && !tried { None } else { Some(e) }
 }
 
-/// The dialog's field takes the focus when the dialog opens (asked until it has it once).
 fn focus_once(ui: &Ui, id: Id) {
     if !ui.ctx().data(|d| d.get_temp::<bool>(id.with("focus-asked")).unwrap_or(false)) {
         ui.ctx().memory_mut(|m| m.request_focus(id));
@@ -666,7 +585,6 @@ mod tests {
         assert_eq!(environments(&p), ["Production"]);
         assert_eq!(active(&p), "Production");
         add_environment(&mut p, "Staging").unwrap();
-        // The new environment is the active one, saved and read back.
         let p2 = reload(&p);
         assert_eq!(environments(&p2), ["Production", "Staging"]);
         assert_eq!(active(&p2), "Staging");
@@ -676,7 +594,6 @@ mod tests {
         p.current_env = "Production".into();
         delete_environment(&mut p, "Preview");
         assert_eq!(environments(&reload(&p)), ["Production"]);
-        // No limit: a third and fourth environment.
         for n in ["Staging", "Qa", "Beta"] { add_environment(&mut p, n).unwrap(); }
         assert_eq!(environments(&p).len(), 4);
         delete_environment(&mut p, "Production");
@@ -688,7 +605,6 @@ mod tests {
         let mut p = crate::core::model::Project::blank("mytesta");
         assert_eq!(env_name_error(&p, "", None), Some(NAME_EMPTY));
         assert_eq!(env_name_error(&p, "Production", None), Some(NAME_USED));
-        // The original let « production » in: FullApp doesn't.
         assert_eq!(env_name_error(&p, "production", None), Some(NAME_USED));
         assert_eq!(env_name_error(&p, &"Staging".repeat(7), None), Some(NAME_LONG));
         assert_eq!(env_name_error(&p, "Staging", None), None);
@@ -713,12 +629,10 @@ mod tests {
         assert_eq!(value_in(&p2, 0, "Staging"), "https://staging.example.com");
         assert_eq!(value_in(&p2, 0, "Production"), "https://example.com");
         assert!(p2.env_values[0].private);
-        // Renaming the environment keeps its values; deleting it keeps the others'.
         rename_environment(&mut p, "Staging", "Preview").unwrap();
         assert_eq!(value_in(&p, 0, "Preview"), "https://staging.example.com");
         delete_environment(&mut p, "Preview");
         assert_eq!(value_in(&p, 0, "Production"), "https://example.com");
-        // A Development column of an older project, renamed, moves its values.
         let mut old = crate::core::model::Project::blank("old");
         old.env_values.push(EnvValue { name: "flag".into(), ty: VarType::Boolean, private: false, values: vec!["true".into(), "false".into()] });
         assert_eq!(environments(&old), ["Production", "Development"]);
@@ -740,7 +654,6 @@ mod tests {
         add_value(&mut p, "apiBaseUrl", VarType::String, false).unwrap();
         assert!(value_name_error(&p, "apiBaseUrl", None).unwrap().contains("already in use"));
         assert_eq!(value_name_error(&p, "apiBaseUrl", Some(0)), None);
-        // An Integer takes digits and a minus.
         let f = value_char(VarType::Integer);
         assert_eq!("abc-1".chars().filter(|c| f(*c)).collect::<String>(), "-1");
     }
@@ -761,8 +674,6 @@ mod tests {
         assert!(missing_values(&p).is_empty());
     }
 
-    /// The project of the export check: two environments (Staging active), a public String used as the API's base
-    /// URL, a private String and a Boolean; FULLAPP_ENV_FIXTURE=<file> writes it.
     fn fixture() -> Project {
         let mut p = crate::core::model::project_from_template("Blank", "envtest");
         add_environment(&mut p, "Staging").unwrap();
@@ -795,11 +706,9 @@ mod tests {
         assert!(api.contains("${EnvironmentValues().apiBaseUrl}/user"), "{api}");
         assert!(api.contains("import '/environment_values.dart';") && api.contains("import '/backend/schema/structs/user_struct.dart';"), "{api}");
         assert!(api.contains("static UserStruct? dataType(dynamic response)"), "{api}");
-        // Production chosen: its values.
         let mut prod = p.clone();
         prod.current_env = "Production".into();
         assert!(crate::editor::data::schema::env_file(&prod).unwrap().text.contains("'https://api.example.com'"));
-        // The editor's API test reads the active environment's value.
         assert_eq!(crate::editor::data::schema::env_text(&p, "{{env.apiBaseUrl}}/user"), "https://staging.example.com/user");
     }
 

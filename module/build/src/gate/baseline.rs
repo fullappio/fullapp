@@ -1,8 +1,3 @@
-//! Starting measurements of PLAN_MIGRATION.md (phase 0): how long the generator takes and how much an agent has to
-//! read, on the test projects of golden/project and the kitchen sink.
-//!
-//!     cargo test --release baseline -- --ignored --nocapture
-
 use crate::core::model::{Node, Project};
 use std::time::{Duration, Instant};
 
@@ -21,15 +16,12 @@ fn widgets(n: &Node) -> usize {
     1 + n.children.iter().map(widgets).sum::<usize>()
 }
 
-/// Median of `runs` timings of `f`.
 fn median(runs: usize, mut f: impl FnMut()) -> Duration {
     let mut times: Vec<Duration> = (0..runs).map(|_| { let t = Instant::now(); f(); t.elapsed() }).collect();
     times.sort();
     times[runs / 2]
 }
 
-/// What every frame of the editor does to notice a change (FlowApp::draw_ui and track_changes): clone the project,
-/// then compare it with the clone.
 #[test]
 #[ignore = "measurement for PLAN_MIGRATION.md, phase 0 (--release --nocapture)"]
 fn baseline_frame_tracking() {
@@ -55,7 +47,6 @@ fn baseline() {
         crate::ai::builder::write_project_file(&dir, &p).unwrap();
         let json = std::fs::metadata(dir.join(crate::ai::builder::PROJECT_FILE)).unwrap().len() as usize;
         let get_page = p.pages.iter().map(|pg| crate::ai::mcp_tools::call(&dir, "get_page", &serde_json::json!({ "page": pg.name })).map(|t| t.len()).unwrap_or(0)).max().unwrap_or(0);
-        // ≈ 4 characters per token: an estimate, enough to compare before and after.
         println!(
             "| {name} | {} | {count} | {:.1} ms | {:.2} ms | {} Ko (≈ {} k tokens) | {} Ko (≈ {} k tokens) |",
             p.pages.len(), all.as_secs_f64() * 1e3, page.as_secs_f64() * 1e3, json / 1024, json / 4000, get_page / 1024, get_page / 4000
@@ -64,8 +55,6 @@ fn baseline() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// Bytes allocated by this thread (tests run in parallel: a global count would add the other tests'). Counted by the
-/// test build's allocator, the system's; the measurement below reads it.
 #[cfg(test)]
 mod counting {
     use std::alloc::{GlobalAlloc, Layout, System};
@@ -97,10 +86,6 @@ mod counting {
     }
 }
 
-/// What one widget weighs in memory (its `Node`, its props and everything they hold) and in the saved file (its part of
-/// the compact widget trees), on average per test project: PLAN_MIGRATION.md, phase 4 (props by kind).
-///
-///     cargo test widget_weight -- --ignored --nocapture
 #[test]
 #[ignore = "measurement for PLAN_MIGRATION.md, phase 4 (--nocapture)"]
 fn widget_weight() {
@@ -127,17 +112,11 @@ fn widget_weight() {
     }
 }
 
-/// The stored fields of `WidgetProps` by widget kind, for the props by kind (PLAN_MIGRATION.md, phase 4): the fields its
-/// registry props are stored in (`PropSpec::fields`), its spec rows (`WidgetSpec::rows`), and the fields the test
-/// projects and a new widget of the kind set (different from `WidgetProps::default`) that no registry prop covers.
-///
-///     cargo test props_inventory -- --ignored --nocapture
 #[test]
 #[ignore = "measurement for PLAN_MIGRATION.md, phase 4 (--nocapture)"]
 fn props_inventory() {
     use serde_json::Value;
     use std::collections::BTreeSet;
-    // Leaves of a props JSON that differ from `base` ("button.font_weight", "spec.w"…); colours and lists whole.
     fn diff(cur: &Value, base: &Value, path: &str, out: &mut BTreeSet<String>) {
         match (cur, base) {
             (Value::Object(c), Value::Object(b)) if !crate::core::storage::WHOLE_FIELDS.contains(&path) && (path.is_empty() || !path.contains('.') && path != "bindings" && path != "custom_args") => {

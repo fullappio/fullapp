@@ -1,5 +1,3 @@
-//! The interface between a FullApp module and its host.
-
 pub mod cli;
 pub mod design;
 pub mod mcp;
@@ -9,7 +7,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// Stable project locations, independent of the display name in the JSON file.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProjectDirs {
     pub project: PathBuf,
@@ -52,7 +49,6 @@ pub struct ModuleInfo {
 
 #[derive(Debug)]
 pub enum ModuleMessage {
-    /// Ask another module to open a document at the given path.
     OpenFile(PathBuf),
     Screenshot(Screenshot),
     ImportDesign(design::DesignFrame),
@@ -104,7 +100,6 @@ pub enum Request {
     },
 }
 
-/// Modules enqueue requests during a frame. The host applies them in order.
 #[derive(Default)]
 pub struct Shell {
     light: bool,
@@ -141,7 +136,6 @@ pub trait Companions {
 }
 
 pub trait Module {
-    /// Load saved state on first access. A demo has no path and uses the factory's initial state.
     fn open(&mut self, _dirs: &ProjectDirs) -> ModuleResult {
         Ok(())
     }
@@ -150,7 +144,6 @@ pub trait Module {
 
     fn preferences(&mut self, _ui: &mut egui::Ui, _shell: &mut Shell) {}
 
-    /// Handle background work even while a different studio is visible.
     fn tick(&mut self, _ctx: &egui::Context, _shell: &mut Shell) {}
 
     fn ui(&mut self, ctx: &egui::Context, shell: &mut Shell);
@@ -162,7 +155,6 @@ pub trait Module {
         false
     }
 
-    /// Write changes and clear the dirty flag only on success.
     fn save(&mut self, _dirs: &ProjectDirs) -> ModuleResult {
         Ok(())
     }
@@ -171,7 +163,6 @@ pub trait Module {
         Err("This module cannot receive that item.".into())
     }
 
-    /// Release resources after all modules have saved successfully.
     fn close(&mut self) {}
 }
 

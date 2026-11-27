@@ -1,15 +1,9 @@
-//! Loopback-only validation adapter for the actual egui editor, not a product UI.
-//! Browser controls dispatch pointer/keyboard events into FlowApp::draw_ui.
-//! PNGs come from the production meshes; no HTML imitation of the editor runs.
-
 use crate::editor::property::inspector::Fresh;
 use crate::{studio::{Editing, FlowApp, LeftTab}, gate::audit::rasterize};
 use egui::{ColorImage, Context, Event, Key, Modifiers, Pos2, TextureId};
 use serde_json::{json, Value};
 use std::{collections::HashMap, io::{BufRead, BufReader, Read, Write}, net::{TcpListener, TcpStream}, path::{Path, PathBuf}};
 
-/// Validation storage uses the same eframe boundary as the desktop app and
-/// actually writes/reloads a file. It never writes the user's project files.
 struct PreferenceStorage {
     path: PathBuf,
     values: std::collections::BTreeMap<String, String>,
@@ -76,7 +70,6 @@ impl Session {
             app.open_project(project.clone(), Some(dir.join("project-a.json")));
             project
         };
-        // --test-live <id>: the Test Live instance's window, run as that instance runs it (import, build, server).
         if let Some(request) = crate::marketplace::test_live::request() {
             app.view = crate::studio::View::Dashboard;
             app.no_save = true;
@@ -316,8 +309,6 @@ impl Session {
                 self.ctx.data_mut(|d|{d.insert_temp(egui::Id::new("widget_tree_only"),false);d.insert_temp(egui::Id::new("file_explorer_scope"),0usize);});
             }
             "file_storage" => {
-                // Exercise the production save path with a real filesystem
-                // failure, confined to this validation session's directory.
                 let path=match action["mode"].as_str() {
                     Some("blocked")=>{
                         let blocker=dir.join("blocked-parent");
@@ -468,9 +459,6 @@ impl Session {
                         if file.path==crate::editor::code::file_editor::MAIN && actual!=file.text {return Err(format!("Exported file differs: {}",file.path));}
                         if let Some(settings)=crate::editor::code::file_editor::configuration(&loaded).files.get(&file.path){
                             for entry in &settings.entries {
-                                // XML snippet names are editor labels. Their emitted keys,
-                                // resolved values and markup are checked by the independent
-                                // XML/export verifier, not this scalar-entry assertion.
                                 if entry.kind=="XML" {continue;}
                                 if !actual.contains(&entry.name) {return Err(format!("Missing exported entry {}",entry.name));}
                                 if !entry.value.is_empty() && !actual.contains(&entry.value.replace('&',"&amp;").replace('<',"&lt;").replace('>',"&gt;")){return Err(format!("Missing exported entry value {}",entry.name));}
@@ -585,7 +573,6 @@ impl Session {
                 if expected!=self.app.project { return Err("Generator edits affected another widget or property".into()); }
             }
             "named_search_fixture" => {
-                // Isolated verification data, never a user project.
                 let mut fixture = self.original.clone();
                 fixture.components = ["ProfileHeader", "Credit Card"].into_iter().map(|name|
                     crate::core::model::Component { id:crate::core::model::new_id(), name:name.into(),
@@ -697,8 +684,6 @@ impl Session {
                 let list = match action["view"].as_str() {
                     Some("grid") => false, Some("list") => true, _ => return Err("Unknown palette view".into()),
                 };
-                // The GridView tile reuses the grid glyph. Target the actual
-                // toggle's response rectangle, not a text/glyph search.
                 let rect = self.ctx.data_mut(|data| data.get_temp::<egui::Rect>(
                     egui::Id::new(("palette_view_toggle", list))))
                     .ok_or("Native palette view button not found")?;
@@ -766,8 +751,6 @@ impl Session {
                 self.click(point);
             }
             "click" => { let point = self.point(action["label"].as_str().unwrap_or(""))?; self.click(point); }
-            // Types `value` into the field at x, y, or the one showing `label` (its hint or value): the marketplace's search,
-            // Test Live's Flutter SDK folder.
             "type" => {
                 let point = match action["label"].as_str() {
                     Some(label) => self.point(label)?,
@@ -775,10 +758,6 @@ impl Session {
                 };
                 self.type_at(point, action["value"].as_str().unwrap_or(""));
             }
-            // Draws until the Test Live run reaches `until` ("imported", "ready", or "done": ready or failed).
-            // A template of the local marketplace opened as « Clone for Free » does (its source `<root>/templates/<id>.pbtxt`,
-            // its media from `<root>/template-assets` or $FULLAPP_TEMPLATE_ASSETS), on the page named `page`; `element`
-            // picks one of its Scaffold's parts (« AppBar », « Drawer », « End Drawer »), `widget` a widget by its name.
             "open_template" => {
                 let root = std::path::PathBuf::from(action["root"].as_str().unwrap_or("marketplace-local"));
                 let id = action["id"].as_str().ok_or("Missing template id")?;
@@ -792,7 +771,6 @@ impl Session {
                 }
                 self.app.selected = None;
                 for _ in 0..4 { self.draw(vec![]); }
-                // The canvas, not the notice of the custom code said with the standard names.
                 self.app.dialogs.code_rewrites.clear();
                 if let Some(element) = action["element"].as_str() {
                     let page = self.app.page().map(|p| p.id).ok_or("No page open")?;
@@ -849,8 +827,6 @@ impl Session {
                 let modifiers = Modifiers { command: true, mac_cmd: true, ..Modifiers::NONE };
                 self.draw(vec![Event::Key { key: Key::A, physical_key: None, pressed: true, repeat: false, modifiers }]);
                 let value = action["value"].as_str().unwrap_or("");
-                // egui ignores an empty Text event; clearing an input requires
-                // an actual deletion key, as it does with a physical keyboard.
                 if value.is_empty() {
                     self.draw(vec![Event::Key { key: Key::Backspace, physical_key: None,
                         pressed: true, repeat: false, modifiers: Modifiers::NONE }]);
@@ -913,9 +889,6 @@ impl Session {
                     .ok_or("Native canvas rectangle not found")?;
                 let rgba = image::load_from_memory(&self.png).map_err(|error| error.to_string())?.into_rgba8();
                 let image = egui::ColorImage::from_rgba_unmultiplied([rgba.width() as usize, rgba.height() as usize], rgba.as_raw());
-                // The validation adapter supplies its actual framebuffer in
-                // place of the OS screenshot event. The production handler
-                // performs the crop/save; the OS file picker is not exercised.
                 self.app.canvas.capture = Some((dir.join("downloaded-canvas.png"), rect, 1.0));
                 self.draw(vec![Event::Screenshot { viewport_id: egui::ViewportId::ROOT,
                     user_data: egui::UserData::default(), image: std::sync::Arc::new(image) }]);
@@ -954,7 +927,6 @@ impl Session {
         Ok(())
     }
 
-    /// The actions of the project open (its pages', components' and blocks'), as the marketplace bench counts them.
     fn project_actions(&self) -> usize {
         let mut n = 0usize;
         let mut count = |l: &[crate::core::model::Action]| crate::action::walk(l, &mut |_| n += 1);
@@ -1039,8 +1011,6 @@ impl Session {
                 .and_then(|text|crate::core::model::project_from_json(&text).ok())
                 .and_then(|project|file_path.as_ref().map(|path|crate::editor::code::file_editor::configuration(&project).files.get(path).cloned().unwrap_or_default())),
             "project_toasts":self.app.toasts.iter().map(|(text,_)|text).collect::<Vec<_>>(),
-            // The project open: its name, the page it shows, its actions and the problems panel's errors (marketplace
-            // clones, crate::gate::marketplace_bench).
             "project_name":&self.app.project.name,
             "project_page":match self.app.editing { crate::studio::Editing::Page(id) => self.app.project.page(id).map(|p| p.name.clone()), _ => None },
             "project_initial_page":self.app.project.page(self.app.project.initial_page).map(|p| p.name.clone()),
@@ -1264,7 +1234,6 @@ mod tests {
             json!({"kind":"file_input","field":"variable_value","value":"Unsaved label"}),
             json!({"kind":"file_select","label":"initializeApp"})] {step(&mut session,&dir,action);}
         let before=session.app.project.clone();
-        // The original renames on Save (orig/08-custom-items): type the name, then Save.
         step(&mut session,&dir,json!({"kind":"source_name_input","value":"renamedStartup"}));
         step(&mut session,&dir,json!({"kind":"click","label":"Save"}));
         assert_eq!(session.app.project.custom_code[0].name,"renamedStartup");
@@ -1303,7 +1272,6 @@ mod tests {
             json!({"kind":"file_control","label":"Final actions"}),json!({"kind":"click","label":"initializeApp"}),
             json!({"kind":"file_select","label":"initializeApp"})] {step(&mut session,&dir,action);}
         let before=session.app.project.clone();
-        // The trash beside the name asks first (orig/08-custom-items/23); a used action can't go.
         step(&mut session,&dir,json!({"kind":"click","label":"\u{e18e}"}));
         step(&mut session,&dir,json!({"kind":"click","label":"Delete"}));
         assert_eq!(session.app.project,before,"Delete must account for unsaved startup references");
@@ -1373,7 +1341,6 @@ mod tests {
         assert_eq!(committed["selected_bindings"]["width"]["name"],"Screen Width");
         assert_eq!(committed["selected_bindings"]["width"]["source"],"Global");
 
-        // Start a fresh scoped picker and use the horizontal hierarchy keys.
         for action in [json!({"kind":"variable_fixture"}),json!({"kind":"tree_select","label":"ContinueButton"}),json!({"kind":"variable_open"})] {
             step(&mut session,&dir,action);
         }
@@ -1382,7 +1349,6 @@ mod tests {
         step(&mut session,&dir,json!({"kind":"variable_key","key":"ArrowRight"}));
         let child=step(&mut session,&dir,json!({"kind":"variable_key","key":"ArrowRight"}));
         assert_eq!(child["variable_cursor"],json!(["Global Properties","Is User Logged In"]));
-        // An unavailable choice must never become a binding through Enter.
         let disabled=step(&mut session,&dir,json!({"kind":"variable_key","key":"Enter"}));
         assert_eq!(disabled["selected_bindings"],json!({}));
         assert!(disabled["variable_dialog"].is_object());
@@ -1437,7 +1403,6 @@ mod tests {
             step(&mut session,&dir,json!({"kind":"file_select","label":"main.dart"}));
             step(&mut session,&dir,json!({"kind":"file_control","label":"Variables"}));
             step(&mut session,&dir,json!({"kind":"file_scroll","x":width-150,"y":540,"delta":-600}));
-            // A new variable starts unnamed ("New variable", as the original); name it to save it.
             step(&mut session,&dir,json!({"kind":"file_input","field":"variable_name","value":"retainedDraft"}));
             let before=step(&mut session,&dir,json!({"kind":"file_input","field":"variable_value","value":"retained draft"}));
             assert_eq!(before["file_draft"]["variables"][0]["value"],"retained draft");

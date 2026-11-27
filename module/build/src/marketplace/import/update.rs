@@ -1,25 +1,3 @@
-//! FullApp's copy of the FlutterFlow marketplace (`marketplace-local`), brought up to date by FullApp itself, without
-//! an account: `fullapp --marketplace-update [<marketplace-local>]`, and « Update marketplace » on the Templates page.
-//!
-//! 1. The catalogue: the published listings (`marketplace_items` where `status == PUBLISHED`) read from the
-//!    marketplace's public Firestore at one read time: their count (`runAggregationQuery`), then 100 at a time in the
-//!    order of their names (`runQuery`), the total checked; each listing as the former `catalog.mjs` wrote it.
-//! 2. The free templates' sources: a listing without a price (none, or 0) whose project FlutterFlow stores
-//!    (`content_storage_path`, in the bucket of its cover) has its serialized project fetched as
-//!    `templates/<id>.pbtxt`, when new, or when its listing's version or last update changed since it was fetched
-//!    (`sources-state.json`; `refresh` fetches them all again).
-//! 3. The listings' pictures (cover, gallery, screenshots): those missing fetched as `catalog::media_path` names them
-//!    (`media/<sha256 of the address>[:2]/<sha256><ext>`).
-//! 4. The checks of the former `build.py`: every listing once and as many as counted, every free source there and
-//!    read by `proto::decode` (with no field the learned schema doesn't know: one would be lost on import), every
-//!    picture there; `checksums.json` (size, SHA-256 and message of each source) and `decode-report.json`.
-//!
-//! `catalog.json` and `free-sources.json` are written last (through a temporary file, then renamed): the Templates
-//! page sees the new listings once their sources and pictures are there. Downloads go through temporary files too;
-//! the update can be stopped and run again, it goes on where it was. It is polite to the service: a few requests at
-//! once (`workers`), at most `rate` a second, waiting as asked when it answers 429 or 503, and the files it has are
-//! not fetched again. What changed (listings, prices, reviews, sources, pictures) is in `update-report.json`.
-
 use super::catalog::{hex, media_path, valid_id};
 use super::files::Item;
 use super::json::{self, obj, Obj, J};
@@ -33,30 +11,21 @@ use std::time::{Duration, Instant};
 const FIRESTORE: &str = "https://firestore.googleapis.com/v1/projects/flutterflow-io-6f20/databases/(default)/documents";
 const SITE: &str = "https://marketplace.flutterflow.io/";
 const STORAGE_HOST: &str = "firebasestorage.googleapis.com";
-/// The listing's fields kept (`content_storage_path` gives the source's address and isn't kept).
 const FIELDS: &[&str] = &["name", "status", "type", "category", "price_cents", "description", "full_description", "documentation_url",
     "cover_image_url", "gallery_image_urls", "screenshot_urls", "keywords", "tags", "flutterflow_features", "supported_platforms",
     "third_party_services", "usage_instructions", "version", "last_updated", "run_mode_url", "num_times_added", "ratings",
     "content_storage_path", "objects", "template_type", "is_storing_project_proto", "sample_app_type"];
 const FROM: &str = r#"[{"collectionId":"marketplace_items"}]"#;
 const WHERE: &str = r#"{"fieldFilter":{"field":{"fieldPath":"status"},"op":"EQUAL","value":{"stringValue":"PUBLISHED"}}}"#;
-/// The HTTP statuses that say an address is dead: not tried again in this update.
 const DEAD: &[u16] = &[400, 401, 403, 404, 410];
 
-/// How an update runs.
 #[derive(Clone, Debug)]
 pub struct Options {
-    /// Downloads at once.
     pub workers: usize,
-    /// Requests a second at most (0: no limit).
     pub rate: f64,
-    /// Every source fetched again, changed or not.
     pub refresh: bool,
-    /// The listings' pictures fetched too.
     pub media: bool,
-    /// Listings per page of the catalogue.
     pub page: usize,
-    /// A stand-in server every address goes to (`https://host/path` → `<via>/host/path`): the tests'.
     pub via: Option<String>,
 }
 
@@ -66,14 +35,12 @@ impl Default for Options {
     }
 }
 
-/// An update's progress, shared with whoever shows it; `stop` asks it to stop (it can be run again to go on).
 #[derive(Default)]
 pub struct Progress {
     pub stop: AtomicBool,
     step: Mutex<Step>,
 }
 
-/// Where an update is: its phase, and how many of the phase's files are done.
 #[derive(Clone, Default, Debug)]
 pub struct Step {
     pub phase: &'static str,
@@ -104,16 +71,13 @@ impl Progress {
     }
 }
 
-/// What an update did and found.
 #[derive(Default, Debug)]
 pub struct Report {
-    /// The catalogue's read time, and the one before (none: a first update).
     pub fetched_at: String,
     pub previous: Option<String>,
     pub listings: usize,
     pub added: Vec<String>,
     pub removed: Vec<String>,
-    /// Listings with any field changed, and among them those whose price, reviews, or version changed.
     pub changed: usize,
     pub price: Vec<String>,
     pub ratings: usize,
@@ -121,7 +85,6 @@ pub struct Report {
     pub sources: usize,
     pub sources_new: Vec<String>,
     pub sources_updated: Vec<String>,
-    /// Sources fetched again and found the same, and sources kept without fetching.
     pub sources_same: usize,
     pub sources_kept: usize,
     pub sources_removed: Vec<String>,
@@ -130,17 +93,13 @@ pub struct Report {
     pub media_fetched: usize,
     pub media_failed: BTreeMap<String, String>,
     pub bytes: u64,
-    /// The sources by message (FFProject, FFWidgetClass, FFCustomCode).
     pub schemas: BTreeMap<String, usize>,
-    /// The fields the learned schema doesn't know (`<message context> #<field number>`) and the sources having them.
     pub unknown_fields: BTreeMap<String, BTreeSet<String>>,
-    /// What the checks found wrong (empty: the folder is complete and every source reads).
     pub problems: Vec<String>,
     pub seconds: BTreeMap<&'static str, f64>,
 }
 
 impl Report {
-    /// One line for the Templates page and the command line.
     pub fn summary(&self) -> String {
         let mut parts = vec![format!("{} listings", self.listings)];
         let mut listing = vec![];
@@ -186,7 +145,6 @@ fn duration(seconds: f64) -> String {
     if s >= 60 { format!("{} min {:02} s", s / 60, s % 60) } else { format!("{seconds:.1} s") }
 }
 
-/// The pace of the requests: one start every `interval` at most, held back when the service asks to wait.
 struct Pace {
     next: Mutex<Instant>,
     interval: Duration,
@@ -211,7 +169,6 @@ impl Pace {
         }
     }
 
-    /// No request starts for `d`.
     fn hold(&self, d: Duration) {
         let mut next = self.next.lock().unwrap();
         let until = Instant::now() + d;
@@ -221,16 +178,13 @@ impl Pace {
     }
 }
 
-/// How the requests go out: their pace and where (the service, or a stand-in).
 struct Net {
     pace: Pace,
     via: Option<String>,
 }
 
 enum Failure {
-    /// The address is dead (404…): not tried again.
     Dead(String),
-    /// Worth trying again, after the time the service asked for, if it did.
     Again(String, Option<Duration>),
 }
 
@@ -242,7 +196,6 @@ impl Net {
         }
     }
 
-    /// Why a status isn't a success, and whether to try again (the pace held back on 429 and 503).
     fn status(&self, response: &fullapp_platform::http::Response) -> Result<(), Failure> {
         let status = response.status();
         if status.is_success() {
@@ -261,7 +214,6 @@ impl Net {
         Err(Failure::Again(why, after))
     }
 
-    /// A Firestore operation's answer (three tries).
     fn post(&self, operation: &str, body: &str) -> Result<J, String> {
         let url = self.url(&format!("{FIRESTORE}:{operation}"));
         let mut last = String::new();
@@ -294,7 +246,6 @@ impl Net {
         Err(last)
     }
 
-    /// The file at `url` written to `dest` (through a temporary file): its size.
     fn get_once(&self, url: &str, dest: &Path) -> Result<u64, Failure> {
         self.pace.wait();
         let client = fullapp_platform::http::client().map_err(|e| Failure::Again(e.to_string(), None))?;
@@ -321,7 +272,6 @@ impl Net {
         }
     }
 
-    /// `get_once`, tried three times unless the address is dead or the update stops.
     fn get(&self, url: &str, dest: &Path, progress: &Progress) -> Result<u64, String> {
         let mut last = String::new();
         for attempt in 0..3 {
@@ -341,8 +291,6 @@ impl Net {
     }
 }
 
-/// A Firestore value as the former collector read it: lists and maps by their values, integers as numbers, anything
-/// else as its only value (text, number, boolean, null, time, reference…).
 pub fn firestore_value(v: &J) -> J {
     if let Some(a) = v.get("arrayValue") {
         return J::Arr(a.get("values").map(J::items).unwrap_or(&[]).iter().map(firestore_value).collect());
@@ -359,7 +307,6 @@ pub fn firestore_value(v: &J) -> J {
     v.as_obj().and_then(|o| o.values().next()).cloned().unwrap_or(J::Null)
 }
 
-/// JavaScript's `encodeURIComponent`.
 pub fn encode_uri_component(s: &str) -> String {
     let mut out = String::new();
     for b in s.bytes() {
@@ -372,7 +319,6 @@ pub fn encode_uri_component(s: &str) -> String {
     out
 }
 
-/// The address of a free listing's source: the object at `path` in the bucket of its cover.
 pub fn source_url(id: &str, cover: &str, path: &str) -> Result<String, String> {
     let unexpected = || format!("Unexpected published storage path for {id}");
     let rest = cover.strip_prefix("https://").ok_or_else(unexpected)?;
@@ -386,7 +332,6 @@ pub fn source_url(id: &str, cover: &str, path: &str) -> Result<String, String> {
     Ok(format!("https://{host}{bucket}/o/{}?alt=media", encode_uri_component(path)))
 }
 
-/// The published listings at one read time, as the former collector wrote them: (catalog.json, free-sources.json).
 fn read_marketplace(net: &Net, page: usize) -> Result<(J, Vec<J>), String> {
     let count = net.post("runAggregationQuery", &format!(
         r#"{{"structuredAggregationQuery":{{"structuredQuery":{{"from":{FROM},"where":{WHERE}}},"aggregations":[{{"alias":"total","count":{{}}}}]}}}}"#))?;
@@ -454,7 +399,6 @@ fn read_marketplace(net: &Net, page: usize) -> Result<(J, Vec<J>), String> {
     Ok((catalog, sources))
 }
 
-/// What a source was fetched for: its listing's version and last update.
 fn mark(item: Option<&J>) -> J {
     let field = |k: &str| item.and_then(|i| i.get(k)).cloned().unwrap_or(J::Null);
     obj([("version", field("version")), ("updated", field("last_updated"))])
@@ -485,7 +429,6 @@ fn non_empty(path: &Path) -> bool {
     std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.len() > 0)
 }
 
-/// Jobs run `workers` at a time until done or stopped.
 fn parallel<T: Sync>(jobs: &[T], workers: usize, progress: &Progress, each: impl Fn(&T) + Sync) {
     let next = AtomicUsize::new(0);
     std::thread::scope(|s| {
@@ -501,7 +444,6 @@ fn parallel<T: Sync>(jobs: &[T], workers: usize, progress: &Progress, each: impl
     });
 }
 
-/// The folder taken by one update at a time.
 struct Lock(PathBuf);
 
 impl Lock {
@@ -545,7 +487,6 @@ fn alive(pid: u32) -> bool {
     }
 }
 
-/// The addresses of a listing's pictures in their order, each once: cover, gallery, screenshots.
 fn picture_urls(item: &J) -> Vec<String> {
     let mut out: Vec<String> = vec![];
     let cover = item.get("cover_image_url").into_iter();
@@ -560,8 +501,6 @@ fn picture_urls(item: &J) -> Vec<String> {
     out
 }
 
-/// The sources' and pictures' checks of the folder (the former build.py's), with `checksums.json` and
-/// `decode-report.json` as their text.
 pub struct Checks {
     pub problems: Vec<String>,
     pub checksums: String,
@@ -570,7 +509,6 @@ pub struct Checks {
     pub unknown_fields: BTreeMap<String, BTreeSet<String>>,
 }
 
-/// The checks of `root` for the catalogue's `items` and the free `sources` it gives.
 pub fn check(root: &Path, items: &[J], sources: &[J], media: bool) -> Checks {
     let mut problems = vec![];
     let mut seen = BTreeSet::new();
@@ -658,7 +596,6 @@ pub fn check(root: &Path, items: &[J], sources: &[J], media: bool) -> Checks {
     Checks { problems, checksums: json::dumps_ascii(&J::Obj(checksums), Some(2)), decode_report: json::dumps(&report), schemas, unknown_fields }
 }
 
-/// The listings' changes since the catalogue before.
 fn compare(report: &mut Report, before: &[J], after: &[J]) {
     let old: HashMap<&str, &J> = before.iter().filter_map(|i| Some((i.str_at("objectID")?, i))).collect();
     let new: HashMap<&str, &J> = after.iter().filter_map(|i| Some((i.str_at("objectID")?, i))).collect();
@@ -686,7 +623,6 @@ fn compare(report: &mut Report, before: &[J], after: &[J]) {
     report.removed = before.iter().filter_map(|i| i.str_at("objectID")).filter(|id| !new.contains_key(id)).map(str::to_string).collect();
 }
 
-/// The marketplace folder `root` brought up to date (created when missing): see the module's description.
 pub fn update(root: &Path, how: &Options, progress: &Progress) -> Result<Report, String> {
     let started = Instant::now();
     let templates = root.join("templates");
@@ -696,8 +632,6 @@ pub fn update(root: &Path, how: &Options, progress: &Progress) -> Result<Report,
     let mut report = Report::default();
     let mut seconds = BTreeMap::new();
 
-    // What each source here was fetched for: its listing in the catalogue before (when this folder wasn't updated
-    // by FullApp yet), kept before the catalogue changes so a stopped update knows it when run again.
     progress.begin("Reading the catalog", 0);
     let before = read_json(&root.join("catalog.json"));
     let before_items: Vec<J> = before.as_ref().map(|c| c.sub("items").items().to_vec()).unwrap_or_default();
@@ -727,7 +661,6 @@ pub fn update(root: &Path, how: &Options, progress: &Progress) -> Result<Report,
     compare(&mut report, &before_items, items);
     seconds.insert("catalog", started.elapsed().as_secs_f64());
 
-    // The sources.
     let by_id: HashMap<&str, &J> = items.iter().filter_map(|i| Some((i.str_at("objectID")?, i))).collect();
     let mut jobs = vec![];
     for s in &sources {
@@ -789,7 +722,6 @@ pub fn update(root: &Path, how: &Options, progress: &Progress) -> Result<Report,
         write_state(root, &state)?;
         return Err("Stopped: run the update again to go on where it stopped.".into());
     }
-    // The sources of listings no longer free, or no longer published.
     let free: BTreeSet<&str> = sources.iter().filter_map(|s| s.str_at("id")).collect();
     for id in &on_disk {
         if !free.contains(id.as_str()) {
@@ -800,7 +732,6 @@ pub fn update(root: &Path, how: &Options, progress: &Progress) -> Result<Report,
     }
     write_state(root, &state)?;
 
-    // The listings' pictures.
     let mut media_jobs: Vec<(String, String)> = vec![];
     let mut seen = BTreeSet::new();
     for item in items {
@@ -844,7 +775,6 @@ pub fn update(root: &Path, how: &Options, progress: &Progress) -> Result<Report,
         }
     }
 
-    // The catalogue, then the checks.
     progress.begin("Checking", sources.len());
     let phase = Instant::now();
     write_atomic(&root.join("catalog.json"), &json::dumps_js(&catalog))?;
@@ -870,9 +800,6 @@ pub fn update(root: &Path, how: &Options, progress: &Progress) -> Result<Report,
     Ok(report)
 }
 
-/// `fullapp --marketplace-update [<marketplace-local>] [--workers N] [--rate R] [--refresh] [--no-media] [--json <file>]`:
-/// the folder (else the Templates page's, else `<data>/marketplace-local`) brought up to date; true when every check
-/// passed.
 pub fn cli(args: &crate::cli::Args, default_root: Option<PathBuf>) -> Result<bool, String> {
     let root = args.first().filter(|a| !a.starts_with("--")).map(PathBuf::from).or(default_root)
         .unwrap_or_else(|| crate::brand::data_dir().join("marketplace-local"));
@@ -951,14 +878,11 @@ mod tests {
         assert!(checks.unknown_fields.is_empty());
         assert_eq!(checks.schemas.values().sum::<usize>(), sources.len());
         assert!(checks.checksums.contains("\"sha256\": "));
-        // A field FlutterFlow would have added since (number 999 at the root) is told.
         let mut bytes = std::fs::read(root.join("templates/Swc1cs83qkMvJjHGawqx.pbtxt")).unwrap();
         bytes.extend([0xB8, 0x3E, 0x01]);
         assert_eq!(super::super::proto::unknown_fields(&bytes, "FFWidgetClass").into_iter().collect::<Vec<_>>(), vec!["^FFWidgetClass #999"]);
     }
 
-    /// A stand-in for the marketplace's Firestore and storage: `docs` (name → fields as Firestore gives them) and
-    /// `files` (address without its scheme → bytes); counts the requests by path.
     struct Stand {
         docs: Mutex<Vec<(String, String)>>,
         files: Mutex<HashMap<String, Vec<u8>>>,
@@ -1050,7 +974,6 @@ mod tests {
     #[test]
     fn an_update_fetches_the_catalogue_its_sources_and_pictures_then_only_what_changed() {
         let fixtures = crate::repo::root().join("module/build/src/marketplace/import/fixture/templates");
-        // Sources of the oldest kind (a widget class alone), as the stand-in's listings say (a TEMPLATE, not a project).
         let proto = std::fs::read(fixtures.join("Swc1cs83qkMvJjHGawqx.pbtxt")).unwrap();
         let other = std::fs::read(fixtures.join("u9m557EOUlYPZae2U88C.pbtxt")).unwrap();
         let stand = Arc::new(Stand { docs: Mutex::new(vec![doc("aaa1", Some(0), 1, true), doc("bbb2", Some(900), 1, true), doc("ccc3", None, 2, true), doc("ddd4", Some(0), 1, false)]),
@@ -1067,7 +990,6 @@ mod tests {
         let how = Options { rate: 0.0, workers: 3, page: 2, via: Some(via), ..Default::default() };
         let report = update(&root, &how, &Progress::default()).unwrap();
         assert_eq!(report.listings, 4);
-        // Free: a price of 0 or none, with a source; the paid one and the one without a source aren't fetched.
         assert_eq!(report.sources_new, vec!["aaa1", "ccc3"]);
         assert_eq!(report.media_fetched, 8);
         assert!(report.problems.is_empty(), "{:?}", report.problems);
@@ -1081,13 +1003,11 @@ mod tests {
         let listings = super::super::catalog::listings(&root).unwrap();
         assert_eq!(listings.iter().filter(|l| l["available"] == serde_json::json!(true)).count(), 2);
 
-        // Again: nothing fetched but the catalogue.
         let hits = stand.hits.lock().unwrap().len();
         let report = update(&root, &how, &Progress::default()).unwrap();
         assert_eq!((report.sources_kept, report.media_fetched, report.changed), (2, 0, 0));
         assert!(stand.hits.lock().unwrap()[hits..].iter().all(|h| h.contains("documents:run")));
 
-        // A new version of one source, a price changed, a listing removed and one added.
         {
             let mut docs = stand.docs.lock().unwrap();
             docs[0] = doc("aaa1", Some(0), 2, true);

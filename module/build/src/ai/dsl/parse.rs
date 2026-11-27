@@ -1,10 +1,5 @@
-//! The lexer and recursive-descent parser of the Dart page format (crate::ai::dsl): exactly the subset it writes, plus
-//! the variations an agent naturally writes (double quotes, `const`, `<Widget>[…]`, comments, no trailing comma,
-//! adjacent strings). Anything else is refused with its line and column.
-
 use std::fmt;
 
-/// Where something is in the text: line and column, both from 1 (the column counts characters).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub struct Pos {
     pub line: usize,
@@ -17,12 +12,10 @@ impl fmt::Display for Pos {
     }
 }
 
-/// A problem in a Dart page, said where it is and, inside a widget, which one (`Text #56`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct DslError {
     pub line: usize,
     pub column: usize,
-    /// The widget it is in (`Text #56`, `Text (new)`), or the page / component.
     pub widget: Option<String>,
     pub message: String,
 }
@@ -46,7 +39,6 @@ impl fmt::Display for DslError {
 enum Tok {
     Ident(String),
     Str(String),
-    /// A number as JSON text ("24", "24.0", "1e3"; Dart's hex and `.5` already turned into JSON).
     Num(String),
     Punct(char),
     Eof,
@@ -67,7 +59,6 @@ impl Tok {
 struct Lexer<'a> {
     chars: std::iter::Peekable<std::str::Chars<'a>>,
     pos: Pos,
-    /// Problems that don't stop reading (a `$` in a string).
     errors: Vec<DslError>,
 }
 
@@ -93,7 +84,6 @@ impl<'a> Lexer<'a> {
         Some(c)
     }
 
-    /// Spaces and comments (`//`, `/* */`, nested as in Dart).
     fn skip_blank(&mut self) -> Result<(), DslError> {
         loop {
             match (self.peek(), self.peek2()) {
@@ -147,8 +137,6 @@ impl<'a> Lexer<'a> {
         Ok((Tok::Punct(c), start))
     }
 
-    /// A Dart number literal as JSON text: decimal kept as written (so that a stored f32 reads back the same),
-    /// `0x…` and `.5` turned into their JSON form.
     fn number(&mut self, start: Pos) -> Result<String, DslError> {
         let mut s = String::new();
         if self.peek() == Some('0') && matches!(self.peek2(), Some('x') | Some('X')) {
@@ -187,7 +175,6 @@ impl<'a> Lexer<'a> {
         if s.starts_with('.') {
             s.insert(0, '0');
         }
-        // Dart reads 007 as 7; JSON doesn't take leading zeros.
         if serde_json::from_str::<serde_json::Number>(&s).is_err() {
             s = match s.parse::<u64>() {
                 Ok(n) => n.to_string(),
@@ -197,7 +184,6 @@ impl<'a> Lexer<'a> {
         Ok(s)
     }
 
-    /// A string literal (its opening quote is next): '…', "…", '''…''', """…""", raw (r'…') or not.
     fn string(&mut self, start: Pos, raw: bool) -> Result<String, DslError> {
         let quote = self.bump().unwrap();
         let triple = self.peek() == Some(quote) && self.peek2() == Some(quote);
@@ -289,7 +275,6 @@ impl<'a> Lexer<'a> {
                             inner.push(c);
                         }
                     }
-                    // `${context.watch<AppState>().userName}`: the app state variable, written {{userName}}.
                     if let Some(variable) = app_state_read(&inner) {
                         out.push_str(&format!("{{{{{variable}}}}}"));
                         continue;
@@ -307,7 +292,6 @@ impl<'a> Lexer<'a> {
     }
 }
 
-/// A value as written, with where it starts.
 #[derive(Clone, Debug)]
 pub struct Expr {
     pub pos: Pos,
@@ -317,38 +301,26 @@ pub struct Expr {
 #[derive(Clone, Debug)]
 pub enum ExprKind {
     Str(String),
-    /// JSON number text.
     Num(String),
     Bool(bool),
     Null,
     List(Vec<Expr>),
-    /// Entries in order, each key with where it is.
     Map(Vec<(String, Pos, Expr)>),
     Call(Call),
-    /// A name or a dotted path: `Colors.red`, `MainAxisAlignment.center`, `Icons.home`, `context`.
     Name(String),
-    /// A member after a call: `Theme.of(context).colorScheme.primary` is `colorScheme.primary` of the call.
     Member(Box<Expr>, String),
-    /// A function: `() => …`, `(value) { … }`, `() async { … }`.
     Closure(Closure),
-    /// A Dart expression the format keeps no value for (an operator, a condition, an index…): what it is.
     Computed(String),
-    /// Something refused (an error was recorded).
     Invalid,
 }
 
-/// `Name(args)`: a widget, `Page` or `Component`, a Flutter value (`EdgeInsets.all(8)`), or a call in an action
-/// (`context.pushNamed('Home')`, `ScaffoldMessenger.of(context).showSnackBar(…)`: `showSnackBar` on its target).
 #[derive(Clone, Debug)]
 pub struct Call {
     pub name: String,
     pub pos: Pos,
     pub args: Vec<Arg>,
-    /// Arguments written without a name, in order.
     pub positional: Vec<Expr>,
-    /// What the call is made on, when it follows another call (`….showSnackBar(…)`).
     pub target: Option<Box<Expr>>,
-    /// Its type arguments: `context.read<AppState>()`, `DropdownButton<String>(…)`.
     pub types: Vec<String>,
 }
 
@@ -357,7 +329,6 @@ impl Call {
         Call { name: name.into(), pos, args: vec![], positional: vec![], target: None, types: vec![] }
     }
 
-    /// The value of its argument `name`.
     pub fn arg(&self, name: &str) -> Option<&Expr> {
         self.args.iter().find(|a| a.name == name).map(|a| &a.value)
     }
@@ -370,7 +341,6 @@ pub struct Arg {
     pub value: Expr,
 }
 
-/// A function of the text: its parameters and its statements (an arrow function has one).
 #[derive(Clone, Debug)]
 pub struct Closure {
     pub params: Vec<String>,
@@ -385,23 +355,14 @@ pub struct Stmt {
 
 #[derive(Clone, Debug)]
 pub enum StmtKind {
-    /// A call or another expression (`await` left aside).
     Expr(Expr),
-    /// `target = value`, `target += value`, `target++` (op `++`, no value).
     Assign(Expr, String, Option<Expr>),
-    /// A statement the format has no action for: `if`, `for`, a local variable… (what it is).
     Other(String),
-    /// `final name = value;` (or `var`): a local variable, which only an action's result is (`final result = await
-    /// http.get(…)`, the action's output).
     Local(String, Expr),
 }
 
-/// The app state variable a Dart expression reads, as the format writes it in a text (`{{name}}`):
-/// `context.watch<AppState>().name`, `context.read<AppState>().name`, `Provider.of<AppState>(context).name`,
-/// `AppState.instance.name`, `AppState().name`, and the same with the other code style's class.
 pub(crate) fn app_state_read(text: &str) -> Option<String> {
     let t: String = text.chars().filter(|c| !c.is_whitespace()).collect();
-    // Either code style's app state class (crate::export::codegen::Names), as any of the usual reads writes it.
     let mut classes = vec![crate::export::codegen::Names::STANDARD.app_state, crate::export::codegen::Names::FLUTTERFLOW.app_state];
     classes.dedup();
     let prefixes: Vec<String> = classes
@@ -421,11 +382,9 @@ pub(crate) fn app_state_read(text: &str) -> Option<String> {
 pub struct Parser {
     toks: Vec<(Tok, Pos)>,
     i: usize,
-    /// Problems that don't stop reading (a variable instead of a value…).
     pub errors: Vec<DslError>,
 }
 
-/// What a value is, as the parser's messages say it.
 const VALUE: &str = "a value (a string, a number, true, false, null, [a list], {a map} or a Widget(…))";
 
 impl Parser {
@@ -476,7 +435,6 @@ impl Parser {
         matches!(self.tok(), Tok::Ident(x) if x == s)
     }
 
-    /// The file: `[final|var|const] [Type] name = Page(…);` (the declaration is optional), and nothing else.
     pub fn file(&mut self, expected: &str) -> Result<Call, DslError> {
         if self.is_ident("import") || self.is_ident("library") || self.is_ident("part") {
             return Err(DslError::at(self.pos(), None, format!("{} isn't part of the format: the file holds only `final … = {expected}(…);`, remove the line", self.tok().describe())));
@@ -509,7 +467,6 @@ impl Parser {
         Ok(call)
     }
 
-    /// The arguments of `name(`, up to its `)`.
     fn call_args(&mut self, name: String, pos: Pos) -> Result<Call, DslError> {
         let mut call = Call::new(&name, pos);
         loop {
@@ -549,7 +506,6 @@ impl Parser {
         }
     }
 
-    /// Whether the token `n` ahead touches the one before it (`=>`, `?.`, `==`).
     fn joined(&self, n: usize) -> bool {
         let (a, b) = (self.toks[(self.i + n - 1).min(self.toks.len() - 1)].1, self.toks[(self.i + n).min(self.toks.len() - 1)].1);
         a.line == b.line && b.column == a.column + 1
@@ -559,14 +515,11 @@ impl Parser {
         self.is('=') && *self.ahead(1) == Tok::Punct('>') && self.joined(1)
     }
 
-    /// A value: a literal, a widget or a Flutter value (`EdgeInsets.all(8)`, `Colors.red`), a function; an operator or
-    /// a condition is read whole and kept as `Computed`, for the reader to say what to write instead.
     fn value(&mut self) -> Result<Expr, DslError> {
         let first = self.unary()?;
         self.binary_rest(first)
     }
 
-    /// The operators after a value, read whole (`a + b`, `a ?? b`, `a == b && c`, `a ? b : c`): `Computed`.
     fn binary_rest(&mut self, first: Expr) -> Result<Expr, DslError> {
         if !self.binary_ahead() {
             return Ok(first);
@@ -575,7 +528,6 @@ impl Parser {
         let mut what = String::new();
         while self.binary_ahead() {
             if self.is('?') && !(*self.ahead(1) == Tok::Punct('?') && self.joined(1)) {
-                // a ? b : c
                 self.bump();
                 self.value()?;
                 if !self.is(':') {
@@ -610,20 +562,17 @@ impl Parser {
         Ok(Expr { pos, kind: ExprKind::Computed(what) })
     }
 
-    /// Whether the token touches the one before it.
     fn joined_prev(&self) -> bool {
         if self.i == 0 { return false; }
         let (a, b) = (self.toks[self.i - 1].1, self.toks[self.i].1);
         a.line == b.line && b.column == a.column + 1
     }
 
-    /// Whether an operator follows a value (`+`, `??`, `==`, `a ? b : c`, `is`, `as`; not `=>`).
     fn binary_ahead(&self) -> bool {
         match self.tok() {
             Tok::Punct('=') => *self.ahead(1) == Tok::Punct('=') && self.joined(1),
             Tok::Punct('!') => *self.ahead(1) == Tok::Punct('=') && self.joined(1),
             Tok::Punct('+' | '-' | '*' | '/' | '%' | '<' | '>' | '&' | '|' | '?' | '^') => {
-                // `x++` / `x += 1` / `x -= 1` are statements (read by `statement`).
                 !(matches!(self.tok(), Tok::Punct('+' | '-')) && matches!(self.ahead(1), Tok::Punct('+' | '-' | '=')) && self.joined(1))
                     && !(matches!(self.tok(), Tok::Punct('*' | '/' | '%' | '&' | '|' | '^' | '?')) && *self.ahead(1) == Tok::Punct('=') && self.joined(1) && *self.ahead(2) != Tok::Punct('='))
             }
@@ -632,8 +581,6 @@ impl Parser {
         }
     }
 
-    /// A value without a binary operator after it: a prefix (`!`, `-`, `await`), then a primary value and what
-    /// follows it (`.name`, `(…)`, `?.`, `!`, `[…]`).
     fn unary(&mut self) -> Result<Expr, DslError> {
         while self.is_ident("const") || self.is_ident("new") || self.is_ident("await") {
             self.bump();
@@ -652,7 +599,6 @@ impl Parser {
         }
         let mut e = self.primary()?;
         loop {
-            // null-safety marks: `a?.b`, `a!.b`, `a!`
             if self.is('?') && *self.ahead(1) == Tok::Punct('.') && self.joined(1) {
                 self.bump();
             }
@@ -663,7 +609,6 @@ impl Parser {
             if self.is('.') {
                 self.bump();
                 if self.is('.') {
-                    // a cascade (`..add(x)`)
                     return Err(DslError::at(self.pos(), None, "a cascade (..) isn't part of the format: write each value"));
                 }
                 let (name, at) = match self.bump() {
@@ -688,7 +633,6 @@ impl Parser {
                 continue;
             }
             if self.is('[') && matches!(e.kind, ExprKind::Name(_) | ExprKind::Member(..) | ExprKind::Call(_)) {
-                // `Colors.grey[300]`, `items[0]`
                 let pos = e.pos;
                 self.bump();
                 let index = self.value()?;
@@ -706,12 +650,10 @@ impl Parser {
         }
     }
 
-    /// `<A, B>` before a call's `(` (type arguments), if there is one.
     fn type_args(&mut self) -> Vec<String> {
         if !self.is('<') {
             return vec![];
         }
-        // only when it is closed before a `(`: `read<AppState>()`
         let mut j = 1;
         let mut depth = 1;
         loop {
@@ -738,9 +680,7 @@ impl Parser {
         out
     }
 
-    /// A function's parameters and body, `(` next: None when the parenthesis isn't a function's.
     fn closure_ahead(&self) -> bool {
-        // ( [names, types, `,`] ) then => or { or async
         let mut j = 1;
         loop {
             match self.ahead(j) {
@@ -759,7 +699,7 @@ impl Parser {
     }
 
     fn closure(&mut self) -> Result<Expr, DslError> {
-        let (_, pos) = self.bump(); // (
+        let (_, pos) = self.bump();
         let mut params = vec![];
         let mut last = None;
         while !self.is(')') {
@@ -770,7 +710,7 @@ impl Parser {
             }
         }
         params.extend(last.take());
-        self.bump(); // )
+        self.bump();
         if self.is_ident("async") {
             self.bump();
             if self.is('*') { self.bump(); }
@@ -787,7 +727,6 @@ impl Parser {
         Ok(Expr { pos, kind: ExprKind::Closure(Closure { params, body }) })
     }
 
-    /// `{ statements }`, `{` next.
     fn block(&mut self) -> Result<Vec<Stmt>, DslError> {
         let (_, open) = self.bump();
         let mut out = vec![];
@@ -807,7 +746,6 @@ impl Parser {
         }
     }
 
-    /// One statement of a function's block, its `;` included.
     fn statement(&mut self) -> Result<Stmt, DslError> {
         let pos = self.pos();
         let other = match self.tok() {
@@ -818,7 +756,6 @@ impl Parser {
             Tok::Ident(w) if w == "const" && matches!(self.ahead(1), Tok::Ident(_)) && matches!(self.ahead(2), Tok::Ident(_) | Tok::Punct('=')) => Some("a local variable".to_string()),
             _ => None,
         };
-        // `final name = value;`: read when it is that simple; else skipped as before.
         if matches!(self.tok(), Tok::Ident(w) if w == "final" || w == "var") && matches!(self.ahead(1), Tok::Ident(_)) && *self.ahead(2) == Tok::Punct('=') {
             let start = self.i;
             let errors = self.errors.len();
@@ -857,7 +794,6 @@ impl Parser {
         Ok(s)
     }
 
-    /// An expression statement: a call, or an assignment (`a.b = v`, `a.b += 1`, `a.b++`).
     fn statement_expr(&mut self) -> Result<Stmt, DslError> {
         let pos = self.pos();
         let target = self.unary()?;
@@ -878,7 +814,6 @@ impl Parser {
         Ok(Stmt { pos, kind: StmtKind::Assign(target, op, value) })
     }
 
-    /// Skips a statement the format doesn't read (`if (…) {…} else {…}`, `final x = …;`).
     fn skip_statement(&mut self) -> Result<(), DslError> {
         let start = self.pos();
         let mut depth = 0i32;
@@ -892,7 +827,6 @@ impl Parser {
                     depth -= 1;
                     if depth == 0 {
                         self.bump();
-                        // `} else {`
                         if self.is_ident("else") { continue; }
                         return Ok(());
                     }
@@ -907,9 +841,7 @@ impl Parser {
         }
     }
 
-    /// A value without what may follow it.
     fn primary(&mut self) -> Result<Expr, DslError> {
-        // `<Widget>[…]`, `<String, dynamic>{…}`: the type is left aside.
         if self.is('<') {
             let start = self.pos();
             let mut depth = 0;
@@ -932,7 +864,6 @@ impl Parser {
             if self.closure_ahead() {
                 return self.closure();
             }
-            // (a value)
             self.bump();
             let inner = self.value()?;
             if !self.is(')') {
@@ -944,7 +875,6 @@ impl Parser {
         let (tok, pos) = self.bump();
         let kind = match tok {
             Tok::Str(mut s) => {
-                // 'a' 'b' is one string in Dart.
                 while let Tok::Str(more) = self.tok() {
                     s.push_str(more);
                     self.bump();
@@ -1017,7 +947,6 @@ impl Parser {
             Tok::Ident(id) if id == "false" => ExprKind::Bool(false),
             Tok::Ident(id) if id == "null" => ExprKind::Null,
             Tok::Ident(first) => {
-                // A name, a.b.c, maybe called: Kind(…), EdgeInsets.all(8), context.pushNamed('Home').
                 let mut name = first;
                 while self.is('.') && matches!(self.ahead(1), Tok::Ident(_)) {
                     self.bump();
@@ -1044,7 +973,6 @@ impl Parser {
     }
 }
 
-/// One value of the text alone (the writer checks how a callback it writes reads back: `flutter::show`).
 pub(crate) fn parse_value(text: &str) -> Option<Expr> {
     let mut p = Parser::new(text).ok()?;
     let e = p.value().ok()?;

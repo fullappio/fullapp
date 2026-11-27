@@ -1,5 +1,3 @@
-//! Editor layout, top bar, canvas (frames and component studio) and the prompt box.
-
 use egui::{
     pos2, vec2, Align2, Color32, Context, CornerRadius, Id, Key, KeyboardShortcut, Modifiers, Painter,
     PointerButton, Rect, RichText, Sense, Shape, Stroke, StrokeKind, Ui,
@@ -12,33 +10,26 @@ use crate::layout::{self, Cx};
 use crate::model::*;
 use crate::render::{frame_background, paint_nodes, Paint};
 
-/// What a click can hit on the canvas.
 pub struct Hit {
     pub frame: u64,
     pub frame_rect: Rect,
     pub title_rect: Rect,
     pub origin: egui::Pos2,
-    /// (pick id, own id, design rect)
     pub nodes: Vec<(u64, u64, Rect)>,
     pub cell: Option<(usize, usize)>,
 }
 
 impl App {
-    // ------------------------------------------------------------ canvas
-
     pub fn canvas(&mut self, ui: &mut Ui, snap: &Design) {
         let p = pal(self.settings.dark_ui);
         let rect = ui.max_rect();
         let resp = ui.interact(rect, Id::new("design_canvas_area"), Sense::click_and_drag());
         let painter = ui.painter_at(rect);
-        // plain background (#F4F4F4 in the capture of the original, no grid)
 
-        // zoom & pan from wheel / trackpad / pinch
         if resp.hovered() || resp.contains_pointer() {
             let (scroll, zd, ptr) = ui.input(|i| (i.smooth_scroll_delta, i.zoom_delta(), i.pointer.hover_pos()));
             if (zd - 1.0).abs() > 1e-4 {
                 if let Some(pp) = ptr {
-                    // the person takes the camera back: any glide stops where it is
                     self.glide = None;
                     self.zoom_about(zd, pp);
                 }
@@ -62,12 +53,10 @@ impl App {
         } else {
             self.frames_canvas(&painter, rect, snap)
         };
-        // Pixabay asks for a mention wherever its photos appear
         if self.photos.take_shown() {
             painter.text(rect.left_bottom() + egui::vec2(14.0, -12.0), Align2::LEFT_BOTTOM, "Photos: Pixabay", kit::body(kit::SMALL_SIZE), p.faint);
         }
 
-        // hover
         let hover = resp.hover_pos().and_then(|pp| hit_test(&hits, pp, self.zoom));
         self.hover_node = hover.and_then(|h| h.1);
         if let Some((_, Some(nid), _)) = hover {
@@ -78,11 +67,6 @@ impl App {
             }
         }
 
-        // ---------------------------------------------------------- dragging
-        // as observed on the original (shots/original/behaviour): from empty canvas a
-        // selection rectangle; from a frame title the frame moves; from a handle of the
-        // selected frame it resizes; from a layer inside a frame the layer moves, with the
-        // target box tinted and a blue line where it will land. Space or the middle button pans.
         let space = ui.input(|i| i.key_down(Key::Space));
         if resp.drag_started() {
             self.drag_frame = None;
@@ -155,7 +139,6 @@ impl App {
                                 }
                             }
                         }
-                        // the dragged layer's ghost under the pointer
                         let g = Rect::from_center_size(pp, vec2(22.0, 18.0));
                         painter.rect_filled(g, 4, Color32::from_rgb(0xC6, 0xDA, 0xF9));
                         painter.rect_stroke(g, 4, Stroke::new(1.0, Color32::from_rgb(0x6C, 0xA2, 0xF8)), StrokeKind::Inside);
@@ -164,7 +147,6 @@ impl App {
                 CanvasDrag::Marquee(start) => {
                     if let Some(pp) = ui.input(|i| i.pointer.interact_pos()) {
                         let m = Rect::from_two_pos(start, pp);
-                        // frames the rectangle touches light up while dragging
                         for h in hits.iter().filter(|h| h.frame_rect.intersects(m)) {
                             painter.rect_stroke(h.frame_rect, 0, Stroke::new(2.0, p.select), StrokeKind::Outside);
                         }
@@ -210,7 +192,6 @@ impl App {
             self.drop_spot = None;
         }
 
-        // clicks
         let title_btn = resp
             .interact_pointer_pos()
             .filter(|_| resp.clicked())
@@ -294,7 +275,6 @@ impl App {
         }
         resp.context_menu(|ui| self.node_menu(ui));
 
-        // a layer dragged in the layers list: its landing box is outlined on the canvas
         if self.layer_drag.is_some() {
             if let Some(r) = self.drop_spot.and_then(|sp| node_screen_rect(&hits, sp.parent, self.zoom)) {
                 painter.rect_filled(r, 0, p.select.gamma_multiply(0.10));
@@ -302,23 +282,19 @@ impl App {
             }
         }
 
-        // selection outline
         if let Some(sel) = self.sel_node {
             if let Some(r) = node_screen_rect(&hits, sel, self.zoom) {
-                // the original outlines a component instance in pink, other layers in blue
                 let is_instance = self.current_root().and_then(|x| x.find(sel)).map(|n| n.kind == Kind::Instance).unwrap_or(false);
                 let c = if is_instance { p.pink } else { p.select };
                 painter.rect_stroke(r, 0, Stroke::new(1.5, c), StrokeKind::Outside);
             }
         }
-        // the selected frame keeps its blue outline (capture: 2 px #2B6DF9)
         if self.studio.is_none() {
             for fid in self.extra_frames.clone() {
                 if let Some(h) = hits.iter().find(|h| h.frame == fid) {
                     painter.rect_stroke(h.frame_rect, 0, Stroke::new(2.0, p.select), StrokeKind::Outside);
                 }
             }
-            // the frame under the pointer is outlined too (original: hover shows the outline)
             if self.canvas_drag == CanvasDrag::None {
                 if let Some(h) = self.hover_frame.filter(|f| Some(*f) != self.sel_frame).and_then(|fid| hits.iter().find(|h| h.frame == fid)) {
                     painter.rect_stroke(h.frame_rect, 0, Stroke::new(2.0, p.select), StrokeKind::Outside);
@@ -328,8 +304,6 @@ impl App {
                 painter.rect_stroke(h.frame_rect, 0, Stroke::new(2.0, p.select), StrokeKind::Outside);
                 let resizing = matches!(self.canvas_drag, CanvasDrag::Resize { .. } | CanvasDrag::Frames(_));
                 if self.sel_node.is_none() && self.extra_frames.is_empty() && !resizing {
-                    // resize handles at the corners and side middles: 7 px white squares with a
-                    // blue ring (capture shots/original/views/reopened3.png)
                     let r = h.frame_rect.expand(1.0);
                     for (x, y) in HANDLES {
                         let c = pos2(r.min.x + r.width() * x, r.min.y + r.height() * y);
@@ -341,7 +315,6 @@ impl App {
             }
         }
 
-        // comment pins
         if self.studio.is_none() {
             for (i, c) in snap.comments.iter().enumerate() {
                 let sp = rect.min + self.pan + vec2(c.x, c.y) * self.zoom;
@@ -364,12 +337,10 @@ impl App {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
             }
         }
-        // the frame under the pointer, or the one hovered in the frames list
         self.hover_frame = self.list_hover_frame.take().or_else(|| {
             resp.hover_pos().and_then(|pp| hits.iter().rev().find(|h| h.frame_rect.contains(pp) || h.title_rect.contains(pp)).map(|h| h.frame))
         });
 
-        // empty state
         if self.studio.is_none() && snap.frames.is_empty() {
             painter.text(
                 rect.center(),
@@ -381,7 +352,6 @@ impl App {
         }
     }
 
-    /// Which drag a press at `origin` starts.
     fn start_canvas_drag(&mut self, hits: &[Hit], snap: &Design, origin: egui::Pos2) -> CanvasDrag {
         if let Some((hx, hy)) = self.handle_at(hits, origin) {
             if let Some(f) = self.sel_frame.and_then(|f| snap.frame(f)) {
@@ -419,7 +389,6 @@ impl App {
         CanvasDrag::Marquee(origin)
     }
 
-    /// The resize handle of the (single) selected frame under a screen point.
     fn handle_at(&self, hits: &[Hit], pp: egui::Pos2) -> Option<(f32, f32)> {
         if self.studio.is_some() || self.sel_node.is_some() || !self.extra_frames.is_empty() {
             return None;
@@ -459,12 +428,8 @@ impl App {
         for f in &snap.frames {
             let origin = rect.min + self.pan + vec2(f.x, f.y) * z;
             let fr = Rect::from_min_size(origin, vec2(f.w, f.h) * z);
-            // frame title: 13 px above the frame, blue when selected, with the export and
-            // regenerate icons at the right of the selected frame (capture of the original)
             let title_font = kit::body(kit::BODY_SIZE);
             let selected = self.sel_frame == Some(f.id);
-            // selected, also selected (selection rectangle) or under the pointer: blue title
-            // with the picture / regenerate icons (original's hover and selection look)
             let lit = selected || self.extra_frames.contains(&f.id) || self.hover_frame == Some(f.id);
             let moving = matches!(&self.canvas_drag, CanvasDrag::Frames(ids) if ids.contains(&f.id));
             let tc = if lit { p.title_sel } else { p.weak };
@@ -475,7 +440,6 @@ impl App {
                 continue;
             }
             if moving {
-                // while a frame is dragged its title sits on a light lilac label (capture b_mid2)
                 let lr = Rect::from_min_size(title_rect.min - vec2(4.0, 2.0), vec2(fr.width().min(tg.size().x + 120.0).max(tg.size().x + 8.0), tg.size().y + 6.0));
                 painter.rect_filled(lr, 2, Color32::from_rgb(0xE0, 0xE0, 0xEE));
             }
@@ -489,7 +453,6 @@ impl App {
                 self.title_buttons.push((f.id, regen, shot));
             }
             if f.pending {
-                // the agent is still making this screen: the original's pulsing skeleton
                 let born = *self.skel_born.entry(f.id).or_insert(now);
                 paint_skeleton(&painter.with_clip_rect(rect), fr, z, &f.name, f.w, f.h, now - born, self.settings.dark_ui);
                 animating = true;
@@ -501,7 +464,6 @@ impl App {
             let expanded = layout::expand(&f.root, &snap.components);
             let paint = Paint { painter: &clip, origin, zoom: z, theme: &snap.theme, dark: snap.dark, photos: &self.photos };
             let laid = crate::render::paint_frame(&paint, &expanded, vec2(f.w, f.h));
-            // a frame (or one of its layers) the agent is changing
             for (bf, bn, running) in busy.iter().filter(|b| b.0 == f.id) {
                 let area = match bn {
                     Some(nid) if *nid != f.root.id => laid
@@ -552,7 +514,6 @@ impl App {
         };
 
         for (axis, gname, opts) in groups {
-            // group label chip
             let lg = painter.layout_no_wrap(gname.clone(), crate::icons::ui_font(11.0 * z.max(0.6), 400), p.text);
             let lpos = to_screen(0.0, y);
             let lr = Rect::from_min_size(lpos, lg.size() + vec2(12.0, 6.0));
@@ -569,7 +530,6 @@ impl App {
                 }
                 let resolved = layout::expand(&comp.resolve(&choice, &[]), &snap.components);
                 let (laid, size) = layout::layout_hug(&resolved, 560.0, &cx);
-                // option label
                 let editing = match (axis, self.editing) {
                     (Some(ai), Some(e)) => e == (ai, oi),
                     (None, _) => true,
@@ -622,7 +582,6 @@ impl App {
             max_w = max_w.max(x);
             y = top + tallest + 16.0 + 32.0;
         }
-        // Add variant / Add toggle bars
         for (i, label) in ["+  Add variant", "+  Add toggle"].iter().enumerate() {
             let r = Rect::from_min_size(to_screen(0.0, y + i as f32 * 46.0), vec2(max_w, 36.0) * z);
             let hovered = painter.ctx().pointer_hover_pos().map(|pp| r.contains(pp)).unwrap_or(false);
@@ -646,7 +605,6 @@ impl App {
             }
         }
         self.last_rects = rects;
-        // the cell being edited answers first for selection outlines
         if let Some(e) = self.editing {
             if let Some(i) = hits.iter().position(|h| h.cell == Some(e)) {
                 let h = hits.remove(i);
@@ -731,15 +689,10 @@ impl App {
         }
     }
 
-    // ------------------------------------------------------------ prompt box
-
-    /// Prompt box as captured from the original: 578 × 92 px, centred 24 px above the bottom,
-    /// "+" button, phone / desktop toggle, context chips, microphone and send button.
     pub fn prompt_bar(&mut self, ctx: &Context, snap: &Design) {
         let p = pal(self.settings.dark_ui);
         let cr = self.canvas_rect;
         let mut w = (cr.width() - 48.0).clamp(300.0, 578.0);
-        // keep clear of the minimap at the bottom right (157 px wide, 13 px from the edge)
         if self.studio.is_none() && !snap.frames.is_empty() {
             let room = 2.0 * (cr.max.x - 13.0 - 157.0 - 10.0 - cr.center().x);
             w = w.min(room).max(300.0);
@@ -748,7 +701,6 @@ impl App {
         let frame_name = self.sel_frame.and_then(|f| snap.frame(f)).map(|f| f.name.clone());
         let node = self.sel_node.and_then(|n| self.current_root().and_then(|r| r.find(n))).cloned();
         let comp_name = self.studio.and_then(|c| snap.component(c)).map(|c| c.name.clone());
-        // the original names a component instance as @snake_case
         let node_tag = node.as_ref().map(|n| {
             if n.kind == Kind::Instance {
                 format!("@{}", n.name.to_lowercase().replace(' ', "_"))
@@ -772,7 +724,6 @@ impl App {
             .order(egui::Order::Middle)
             .show(ctx, |ui| {
                 ui.set_style(style);
-                // Build's floating card: the panel colour, its border, radius 12
                 egui::Frame::new()
                     .fill(p.panel)
                     .stroke(Stroke::new(1.0, p.border))
@@ -809,7 +760,6 @@ impl App {
                                     ui.close();
                                 }
                             });
-                            // phone / desktop: Build's segmented icons
                             let font = crate::ui_left::glyph_font(15.0);
                             let options = [(icons::lucide_char("smartphone"), font.clone(), "Mobile"), (icons::lucide_char("monitor"), font, "Desktop")];
                             let picked = ui.allocate_ui(vec2(70.0, kit::FIELD_HEIGHT), |ui| {
@@ -832,7 +782,6 @@ impl App {
                                                 Ic::Phone => icons::lucide(ui.painter(), r.center(), 12.0, "smartphone", p.weak),
                                                 _ => icons::paint(ui.painter(), r, ic, p.weak),
                                             }
-                                            // long names are cut so the generation picker keeps its place
                                             let short: String = if t.chars().count() > 16 { t.chars().take(15).collect::<String>() + "…" } else { t.to_string() };
                                             ui.label(RichText::new(short).size(kit::LABEL_SIZE).color(p.weak)).on_hover_text(t);
                                         });
@@ -841,7 +790,6 @@ impl App {
                             if let Some(c) = &comp_name {
                                 chip(ui, Ic::Diamond, c);
                             } else if let (Some(f), true) = (&frame_name, n_frames <= 1) {
-                                // several frames selected: no chip (original, capture m_after)
                                 chip(ui, Ic::Phone, f);
                             }
                             if let (Some(n), Some(t)) = (&node, &node_tag) {
@@ -849,7 +797,6 @@ impl App {
                                 chip(ui, ic, t);
                             }
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                // send: Build's accent button once there is a prompt
                                 let (sr, sresp) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::click());
                                 let has = !self.prompt.trim().is_empty();
                                 let fill = if !has { p.band } else if sresp.hovered() { fullapp_ui::chrome::ACCENT_HI } else { p.dark_button };
@@ -861,7 +808,6 @@ impl App {
                                 let (mr, mresp) = ui.allocate_exact_size(vec2(28.0, 28.0), Sense::hover());
                                 icons::lucide(ui.painter(), mr.center(), 16.0, "mic", p.faint);
                                 mresp.on_hover_text("Voice input is not available in this version");
-                                // what generates (Claude Code / Codex and their model), at the bottom
                                 self.agent_chip(ui);
                             });
                         });
@@ -874,7 +820,6 @@ impl App {
             let gpos = pos2(cr.min.x + 14.0, cr.max.y - 44.0);
             egui::Area::new(Id::new("design_studio_guide")).fixed_pos(gpos).show(ctx, |ui| {
                 ui.set_style(self.ui_style());
-                // Build's floating pill
                 let font = kit::bold(kit::SECTION_SIZE);
                 let tw = ui.painter().layout_no_wrap("Studio Guide".into(), font.clone(), p.text).size().x;
                 let (pill, _) = ui.allocate_exact_size(vec2(tw + 32.0, crate::ui_toolbar::PILL_H), Sense::hover());
@@ -909,9 +854,7 @@ fn draw_selection(painter: &Painter, r: Rect, c: Color32) {
     }
 }
 
-/// The eight resize handles of a selected frame (corners and side middles).
 const HANDLES: [(f32, f32); 8] = [(0.0, 0.0), (0.5, 0.0), (1.0, 0.0), (0.0, 0.5), (1.0, 0.5), (0.0, 1.0), (0.5, 1.0), (1.0, 1.0)];
-/// Smallest frame a resize leaves (rebuild's choice).
 const MIN_FRAME: f32 = 40.0;
 
 fn resize_cursor(hx: f32, hy: f32) -> egui::CursorIcon {
@@ -924,10 +867,6 @@ fn resize_cursor(hx: f32, hy: f32) -> egui::CursorIcon {
     }
 }
 
-/// Where a layer dragged over a frame would land: the deepest Column, Row, Wrap, Stack or
-/// empty Container under the point (never the dragged layer itself, its insides or a
-/// component's insides), the child index before which it goes, the target box and the
-/// insertion line, all in frame coordinates.
 pub fn canvas_drop_spot(root: &Node, h: &Hit, lp: egui::Pos2, dragged: u64) -> Option<(DropSpot, Rect, Option<(egui::Pos2, egui::Pos2)>)> {
     let rects: std::collections::HashMap<u64, Rect> = h.nodes.iter().filter(|n| n.1 != 0).map(|n| (n.1, n.2)).collect();
     fn visit(
@@ -1000,7 +939,6 @@ pub fn canvas_drop_spot(root: &Node, h: &Hit, lp: egui::Pos2, dragged: u64) -> O
     visit(root, &rects, lp, dragged)
 }
 
-/// Topmost node under a screen point → (frame or component id, node id, studio cell).
 pub fn hit_test(hits: &[Hit], pp: egui::Pos2, zoom: f32) -> Option<(u64, Option<u64>, Option<(usize, usize)>)> {
     for h in hits.iter().rev() {
         if h.title_rect.contains(pp) {
@@ -1024,7 +962,6 @@ pub fn hit_test(hits: &[Hit], pp: egui::Pos2, zoom: f32) -> Option<(u64, Option<
 
 pub fn node_screen_rect(hits: &[Hit], id: u64, zoom: f32) -> Option<Rect> {
     for h in hits.iter().rev() {
-        // in the studio, prefer the cell being edited (last match wins otherwise)
         if let Some((_, _, r)) = h.nodes.iter().find(|n| n.1 == id) {
             return Some(Rect::from_min_size(h.origin + r.min.to_vec2() * zoom, r.size() * zoom));
         }
@@ -1032,20 +969,13 @@ pub fn node_screen_rect(hits: &[Hit], id: u64, zoom: f32) -> Option<Rect> {
     None
 }
 
-// ---------------------------------------------------------------- generation animations
-
-/// Skeleton entry (filmed on the original at 60 fps): the card grows from 90 % to full
-/// size, decelerating, while it fades in.
 pub const SKELETON_ENTER_SECS: f64 = 0.40;
 pub const SKELETON_FADE_SECS: f64 = 0.36;
 pub const SKELETON_START_SCALE: f32 = 0.90;
-/// Then its blocks breathe: full grey, to 30 % and back, 1.5 s each way, eased; the first
-/// lightening starts 0.7 s after it appeared.
 pub const SKELETON_PULSE_HALF: f64 = 1.5;
 pub const SKELETON_PULSE_DELAY: f64 = 0.7;
 pub const SKELETON_PULSE_MIN: f32 = 0.30;
 
-/// How strongly the skeleton's blocks show `t` seconds after it appeared (1 = full grey).
 pub fn skeleton_pulse(t: f64) -> f32 {
     let u = t - SKELETON_PULSE_DELAY;
     if u <= 0.0 {
@@ -1057,7 +987,6 @@ pub fn skeleton_pulse(t: f64) -> f32 {
     1.0 - (1.0 - SKELETON_PULSE_MIN) * e as f32
 }
 
-/// The card's scale and opacity `t` seconds after it appeared.
 pub fn skeleton_entry(t: f64) -> (f32, f32) {
     let k = (t / SKELETON_ENTER_SECS).clamp(0.0, 1.0) as f32;
     let eased = 1.0 - (1.0 - k) * (1.0 - k);
@@ -1066,9 +995,6 @@ pub fn skeleton_entry(t: f64) -> (f32, f32) {
     (scale, alpha)
 }
 
-/// Blocks of the original's frame skeleton, in frame units (measured on a 440 × 956 frame
-/// at 73 %): a header bar, a large picture block, two text lines (the second half as
-/// long), two buttons side by side and a bar at the bottom.
 pub fn skeleton_blocks(w: f32, h: f32) -> Vec<Rect> {
     let inner = (w - 32.0).max(8.0);
     let half = ((w - 44.0) / 2.0).max(4.0);
@@ -1087,8 +1013,6 @@ pub fn skeleton_blocks(w: f32, h: f32) -> Vec<Rect> {
     out
 }
 
-/// Draw a skeleton frame `t` seconds after it appeared: its card, the screen's name in
-/// light grey and the breathing blocks.
 #[allow(clippy::too_many_arguments)]
 pub fn paint_skeleton(painter: &Painter, fr: Rect, z: f32, name: &str, w: f32, h: f32, t: f64, dark_ui: bool) {
     let (scale, alpha) = skeleton_entry(t);
@@ -1096,7 +1020,6 @@ pub fn paint_skeleton(painter: &Painter, fr: Rect, z: f32, name: &str, w: f32, h
     let (card_c, block_c, label_c) = if dark_ui {
         (Color32::from_gray(0x24), Color32::from_gray(0x3A), Color32::from_gray(0x55))
     } else {
-        // card #FCFCFC, blocks #E3E3E3, name #CECECE (pixels of the original)
         (Color32::from_gray(0xFC), Color32::from_gray(0xE3), Color32::from_gray(0xCE))
     };
     painter.rect_filled(card, 0, card_c.gamma_multiply(alpha));
@@ -1122,9 +1045,6 @@ pub fn paint_skeleton(painter: &Painter, fr: Rect, z: f32, name: &str, w: f32, h
     }
 }
 
-/// A frame or layer the agent is changing: a breathing white veil and a dark
-/// "Regenerating..." label with a spinner (the original's RegeneratingOverlay; queued
-/// changes say "Waiting..."). Look estimated: not filmed.
 pub fn paint_regenerating(painter: &Painter, area: Rect, frame: Rect, now: f64, running: bool) {
     let pulse = skeleton_pulse(now % (2.0 * SKELETON_PULSE_HALF) + SKELETON_PULSE_DELAY);
     let veil = if running { 0.30 + 0.30 * (1.0 - pulse) / (1.0 - SKELETON_PULSE_MIN) } else { 0.25 };

@@ -1,22 +1,10 @@
-//! How widget trees are saved (project format 2, PLAN_MIGRATION.md phase 4): each widget keeps only what differs
-//! from a new widget of its kind (`widgets::template`), plus its `id`, `kind` and `children` (always written, even
-//! empty). Reading fills the rest back from the same template, so the project in memory is exactly the one saved.
-//! The templates are therefore part of the format: `golden/template/` pins them, and changing a default needs a
-//! format step in `model::upgrade` that writes the old default into older files.
-//!
-//! The agent's view (`ai_builder::compact_node`) is built on the same comparison, then shows the props of the
-//! registry under their Flutter names.
-
 use crate::core::model::Kind;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-/// Fields taken whole, never field by field: a colour is one value.
 pub(crate) const WHOLE_FIELDS: [&str; 4] = ["color", "fill", "border_color", "background"];
 
-/// A new widget of the kind as JSON (`widgets::template`), made once per kind. Its ids (its own and its children's)
-/// are whatever the first call gave: they are never compared.
 pub fn template_value(kind: Kind) -> Value {
     static CACHE: OnceLock<Mutex<HashMap<Kind, Value>>> = OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
@@ -27,14 +15,7 @@ pub fn template_value(kind: Kind) -> Value {
     cache.lock().unwrap().entry(kind).or_insert(v).clone()
 }
 
-/// A page's root as the agent's views compare it (`ai_builder::compact_page_root`, the Dart writer): a new widget of
-/// its kind with what a new page gives its root (`model::new_page_root`: Fill / Fill), so a page doesn't show what
-/// every page has. A field the kind's registry props are stored in keeps the kind's default (the registry shows those
-/// props against a new widget of the kind). Not how files are saved: there every widget, a root too, is compared with
-/// `template_value`.
 pub fn page_root_template(kind: Kind) -> Value {
-    // A new widget each time, as fix_node completes from: a template's children (StaggeredView's photos) never give
-    // their ids twice.
     let fresh = crate::widget::template(kind);
     let mut props = fresh.props.clone();
     let mut t = serde_json::to_value(fresh).unwrap_or_default();
@@ -50,21 +31,14 @@ pub fn page_root_template(kind: Kind) -> Value {
     t
 }
 
-/// An enum's value as serde writes it (`{"Theme": "Primary"}`, `{"Hex": "#123456"}`): an object whose keys are
-/// variants' names, not fields.
 fn is_variant(v: &Value) -> bool {
     v.as_object().is_some_and(|o| !o.is_empty() && o.keys().all(|k| k.starts_with(|c: char| c.is_ascii_uppercase())))
 }
 
-/// Whether the field `key`, `a` in one widget and `b` in the other, is one value, compared and copied whole: a colour
-/// field (WHOLE_FIELDS), or any enum's value. Merged field by field, a colour of another variant than the template's
-/// (Hex for a Theme default: a Checkbox's check colour, a TabBar's indicator…) was saved `{"Hex": …, "Theme": ""}`,
-/// and the project no longer opened ("invalid value: map, expected map with a single key").
 pub(crate) fn taken_whole(key: &str, a: &Value, b: &Value) -> bool {
     WHOLE_FIELDS.contains(&key) || is_variant(a) || is_variant(b)
 }
 
-/// Fill what an object is missing from a template (recursively for objects); lists and values are kept.
 pub(crate) fn fill_missing(v: &mut Value, template: &Value) {
     if let (Some(o), Some(t)) = (v.as_object_mut(), template.as_object()) {
         for (k, tv) in t {
@@ -73,8 +47,6 @@ pub(crate) fn fill_missing(v: &mut Value, template: &Value) {
                     o.insert(k.clone(), tv.clone());
                 }
                 Some(cur) if cur.is_object() && tv.is_object() && !taken_whole(k, cur, tv) => fill_missing(cur, tv),
-                // A file saved by an earlier build with an enum merged as above: its other variant is the template's,
-                // said empty ("" or null); the variant chosen stays.
                 Some(cur) if is_variant(tv) && cur.as_object().is_some_and(|o| o.len() > 1) => {
                     if let Some(o) = cur.as_object_mut() {
                         for variant in tv.as_object().into_iter().flat_map(|t| t.keys()) {
@@ -90,11 +62,8 @@ pub(crate) fn fill_missing(v: &mut Value, template: &Value) {
     }
 }
 
-/// The inverse of `fill_missing`: leave out what the template already says, so that `fill_missing` gives `v` back.
 pub(crate) fn strip_defaults(v: &mut Value, template: &Value) {
     let (Some(o), Some(t)) = (v.as_object_mut(), template.as_object()) else { return };
-    // A field the template has but `v` left out (saved as empty) must be said empty, or reading it back would
-    // take the template's value.
     for (k, tv) in t {
         if !o.contains_key(k) {
             let empty = match tv {
@@ -116,17 +85,13 @@ pub(crate) fn strip_defaults(v: &mut Value, template: &Value) {
     }
 }
 
-/// One widget's own fields as saved, from its JSON without `children`: what differs from a new widget of its kind,
-/// then its `id` and `kind` (always written).
 pub fn compact_own(v: &mut Value) {
     let Some(kind) = v.get("kind").and_then(|k| serde_json::from_value::<Kind>(k.clone()).ok()) else { return };
     compact_own_with(v, &template_value(kind));
 }
 
-/// `compact_own` against another template (a page's root: `page_root_template`).
 pub fn compact_own_with(v: &mut Value, template: &Value) {
     let (id, kind_v) = (v["id"].clone(), v["kind"].clone());
-    // Only the kind's own fields are written (format 5): another kind's take a new widget's value.
     strip_foreign_props(v);
     strip_defaults(v, template);
     if let Some(o) = v.as_object_mut() {
@@ -136,8 +101,6 @@ pub fn compact_own_with(v: &mut Value, template: &Value) {
     }
 }
 
-/// A widget's JSON (whole or compact) without the stored fields of other kinds (`widgets::strip_foreign`): project
-/// format 5, applied to older files when they are read (`model::upgrade_keeping_trees`) and to every widget written.
 pub fn strip_foreign_props(v: &mut Value) {
     let Some(kind) = v.get("kind").and_then(|k| serde_json::from_value::<Kind>(k.clone()).ok()) else { return };
     if let Some(props) = v.get_mut("props") {
@@ -145,9 +108,6 @@ pub fn strip_foreign_props(v: &mut Value) {
     }
 }
 
-/// What format 7 gave a widget that left a value out, where the « Widgets » parity changed it to the original's
-/// (evidence/parite/widgets): the template's fields (golden/template as format 7 pinned them) and, under "spec", the
-/// rows' defaults.
 fn format_7_defaults(kind: &str) -> Option<Value> {
     use serde_json::json;
     Some(match kind {
@@ -182,22 +142,16 @@ fn format_7_defaults(kind: &str) -> Option<Value> {
     })
 }
 
-/// The choices the parity renamed to the original's labels (kind, spec key, format 7's label, format 8's).
 const RENAMED_CHOICES: &[(&str, &str, &str, &str)] = &[("Calendar", "style", "Classic", "Material"), ("GoogleMap", "marker_icon", "Asset", "Image"),
     ("MediaDisplay", "view", "Video", "Video Player"), ("RiveAnimation", "type", "Loop", "Continuous"),
     ("AudioPlayer", "background", "Disabled", "Disabled, pause")];
 
-/// Format 7 → 8 (crate::core::model::upgrade), on a widget as saved: what it left out keeps format 7's value
-/// (`format_7_defaults`) — the template's fields only in a compact file (format 2 and later wrote them all), the rows'
-/// defaults in every file — a renamed choice takes its new label, and a Container's Box Shadow keeps its elevation's.
 pub fn upgrade_to_format_8(node: &mut Value, compact: bool) {
     let Some(kind) = node.get("kind").and_then(Value::as_str).map(str::to_string) else { return };
     let renamed: Vec<_> = RENAMED_CHOICES.iter().filter(|(k, ..)| *k == kind).collect();
     let old = format_7_defaults(&kind);
     let Some(o) = node.as_object_mut() else { return };
     let Some(props) = o.entry("props").or_insert_with(|| serde_json::json!({})).as_object_mut() else { return };
-    // A Container's Box Shadow had its elevation's (blur 3 ×, offset 1 ×; elevation 2 while 0); it has its own values now
-    // (14-box-shadow-on: blur 4, offset 2 when new).
     if kind == "Container" && props.get("container").and_then(|c| c.get("box_shadow")).and_then(Value::as_bool) == Some(true) {
         let elevation = props.get("elevation").and_then(Value::as_f64).filter(|e| *e > 0.0).unwrap_or(2.0);
         if let Some(s) = props.entry("spec").or_insert_with(|| serde_json::json!({})).as_object_mut() {
@@ -205,8 +159,6 @@ pub fn upgrade_to_format_8(node: &mut Value, compact: bool) {
             if !s.contains_key("shadow_dy") { s.insert("shadow_dy".into(), Value::from(crate::render::shaders::dart_double(elevation))); }
         }
     }
-    // A TextField's unset Focus Border Color was exported in Primary; transparent since, as the original writes it
-    // (69-textfield/01-ajout): an older file keeps its Primary.
     if kind == "TextField" {
         let present = props.contains_key("text_field");
         if let Some(t) = props.entry("text_field").or_insert_with(|| serde_json::json!({})).as_object_mut() {
@@ -217,7 +169,6 @@ pub fn upgrade_to_format_8(node: &mut Value, compact: bool) {
     if renamed.is_empty() && old.is_none() { return; }
     let mut old = old.unwrap_or_else(|| serde_json::json!({}));
     let rows = old.as_object_mut().and_then(|o| o.remove("spec"));
-    // A field the kind no longer reads (a GenUIChat's fill) takes a new widget's value, as format 5 does.
     if let (Ok(k), Some(fields)) = (serde_json::from_value::<Kind>(Value::from(kind.as_str())), old.as_object_mut()) {
         let own = crate::widget::own_fields(k);
         fields.retain(|field, _| own.has(field));
@@ -236,7 +187,6 @@ pub fn upgrade_to_format_8(node: &mut Value, compact: bool) {
     if !had_spec && spec.as_object().is_some_and(|s| s.is_empty()) { props.remove("spec"); }
 }
 
-/// A widget tree's JSON (as `serde_json::to_value` writes a `Node`) made compact, in place.
 pub fn compact_tree(v: &mut Value) {
     let children = v.as_object_mut().and_then(|o| o.remove("children")).unwrap_or_else(|| Value::Array(vec![]));
     compact_own(v);
@@ -245,7 +195,6 @@ pub fn compact_tree(v: &mut Value) {
     v["children"] = Value::Array(children);
 }
 
-/// A widget tree as saved.
 #[cfg(test)]
 pub fn compact_node(n: &crate::core::model::Node) -> Value {
     let mut v = serde_json::to_value(n).unwrap_or_default();
@@ -253,9 +202,6 @@ pub fn compact_node(n: &crate::core::model::Node) -> Value {
     v
 }
 
-/// A saved widget tree brought back whole, in place: each widget gets from its template what it left out. FullApp
-/// always writes `id` and `children`; a widget written without them (by hand, or by the agent) gets a new id and a
-/// new widget's children (StaggeredView's photos), with new ids: the template's are never reused.
 pub fn expand_tree(v: &mut Value) -> Result<(), String> {
     let kind_v = v.get("kind").cloned().ok_or("a widget has no \"kind\"")?;
     let kind: Kind = serde_json::from_value(kind_v.clone()).map_err(|_| format!("unknown widget kind {kind_v}"))?;
@@ -275,8 +221,6 @@ pub fn expand_tree(v: &mut Value) -> Result<(), String> {
     Ok(())
 }
 
-/// The widget trees of a project's JSON, each with the name of its page or component: every `root` of `pages` and
-/// `components` (the only places a project keeps widgets).
 fn trees(v: &mut Value) -> Vec<(String, &mut Value)> {
     let mut out = vec![];
     for (list, items) in v.as_object_mut().into_iter().flatten() {
@@ -285,12 +229,10 @@ fn trees(v: &mut Value) -> Vec<(String, &mut Value)> {
         }
         for item in items.as_array_mut().into_iter().flatten() {
             let name = item.get("name").and_then(|n| n.as_str()).unwrap_or_default().to_string();
-            // A page's app bar title is a widget too (model::AppBar::title_widget).
             for (key, value) in item.as_object_mut().into_iter().flatten() {
                 if key == "root" {
                     out.push((name.clone(), value));
                 } else if key == "app_bar" {
-                    // … and its background (crate::editor::property::app_bar::Options::background).
                     for (part, widget) in value.as_object_mut().into_iter().flatten() {
                         if part == "title_widget" && widget.is_object() {
                             out.push((format!("{name} > AppBar"), widget));
@@ -307,7 +249,6 @@ fn trees(v: &mut Value) -> Vec<(String, &mut Value)> {
     out
 }
 
-/// Every widget of a project's JSON as saved (compact or whole), each before its children, changed by `f` in place.
 pub(crate) fn each_widget(v: &mut Value, f: &mut impl FnMut(&mut Value)) {
     fn walk(v: &mut Value, f: &mut impl FnMut(&mut Value)) {
         f(v);
@@ -320,14 +261,12 @@ pub(crate) fn each_widget(v: &mut Value, f: &mut impl FnMut(&mut Value)) {
     }
 }
 
-/// Every widget tree of a project's JSON made compact (format 2), in place.
 pub fn compact_project(v: &mut Value) {
     for (_, root) in trees(v) {
         compact_tree(root);
     }
 }
 
-/// Every widget tree of a format-2 project's JSON brought back whole, in place.
 pub fn expand_project(v: &mut Value) -> Result<(), String> {
     for (name, root) in trees(v) {
         expand_tree(root).map_err(|e| format!("{name}: {e}"))?;
@@ -340,10 +279,6 @@ mod tests {
     use super::*;
     use crate::core::model::{project_from_json, project_to_json, Node, Project, PROJECT_FORMAT};
 
-    /// A colour of another kind than the template's (a hex Check Color where a new Checkbox has a theme colour) was
-    /// merged field by field: saved `{"Hex": …, "Theme": ""}`, the project no longer opened ("invalid value: map,
-    /// expected map with a single key"; ~30 colours of the registry: a TabBar's indicator, a Switch's track…). It is
-    /// saved whole, and a file an earlier build saved that way opens with the colour chosen.
     #[test]
     fn a_colour_of_another_kind_than_the_new_widgets_saves_and_opens() {
         let mut p = Project::blank("Colours");
@@ -356,7 +291,6 @@ mod tests {
         let saved = project_to_json(&p);
         let opened = project_from_json(&saved).expect("the project opens");
         assert_eq!((prop.get)(&opened.pages[0].root.children[0].props), serde_json::json!("#123456"));
-        // As an earlier build saved it.
         let mut v: Value = serde_json::from_str(&saved).unwrap();
         let color = v.pointer_mut("/pages/0/root/children/0/props/form/check_color").expect("saved apart from the template's");
         assert_eq!(color.as_object().map(|o| o.len()), Some(1), "{color}");
@@ -365,7 +299,6 @@ mod tests {
         assert_eq!((prop.get)(&opened.pages[0].root.children[0].props), serde_json::json!("#123456"));
     }
 
-    /// A template as golden/template/ keeps it: node ids (its own, its children's) at 0, since they are never compared.
     fn pinned(kind: Kind) -> Value {
         fn zero_ids(v: &mut Value) {
             if let Some(o) = v.as_object_mut() {
@@ -382,8 +315,6 @@ mod tests {
         crate::repo::root().join(format!("golden/template/{kind:?}.json"))
     }
 
-    /// Writes golden/template/ (`cargo test record_templates -- --ignored`): only with a format step in
-    /// `model::upgrade` for each default that changed (see `templates_are_the_ones_saved_files_rely_on`).
     #[test]
     #[ignore = "writes golden/template/: only with a format step for each changed default"]
     fn record_templates() {
@@ -393,8 +324,6 @@ mod tests {
         }
     }
 
-    /// Format-2 files leave out every value a widget shares with a new widget of its kind: the defaults are part of the
-    /// format, and a changed one would silently change every saved widget that relied on it.
     #[test]
     fn templates_are_the_ones_saved_files_rely_on() {
         let kinds: std::collections::HashSet<Kind> = crate::widget::ALL.iter().map(|s| s.kind).collect();
@@ -417,7 +346,6 @@ mod tests {
         );
     }
 
-    /// Two new widgets of a kind differ only by their ids: what a file leaves out is the same in every session.
     #[test]
     fn templates_are_the_same_on_every_call() {
         for spec in crate::widget::ALL {
@@ -427,8 +355,6 @@ mod tests {
         }
     }
 
-    /// Each field of each kind left at its default (as serde leaves it out) reads back the same: what the template
-    /// has and the widget doesn't is saved as empty.
     #[test]
     fn a_field_left_at_its_default_reads_back_the_same() {
         fn paths(v: &Value, at: &[String], out: &mut Vec<Vec<String>>) {
@@ -450,11 +376,9 @@ mod tests {
                 let (last, parents) = p.split_last().unwrap();
                 let at = parents.iter().fold(&mut v, |at, k| &mut at[k.as_str()]);
                 at.as_object_mut().unwrap().remove(last);
-                // Fields without a default can't be left out: nothing to check.
                 let Ok(n) = serde_json::from_value::<Node>(v) else { continue };
                 let mut saved = compact_node(&n);
                 expand_tree(&mut saved).unwrap();
-                // A field of another kind takes a new widget's value (format 5): the kind's own fields come back.
                 if serde_json::from_value::<Node>(saved).ok().as_ref() != Some(&crate::widget::own_only(&n)) {
                     wrong.push(format!("{:?} {}", spec.kind, p.join(".")));
                 }
@@ -468,7 +392,6 @@ mod tests {
         let mut files: Vec<_> = std::fs::read_dir(crate::repo::root().join("golden/project")).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")).map(|f| f.path()).collect();
         files.sort();
         for f in files {
-            // The fixtures are format-1 files: reading them is the upgrade.
             let text = std::fs::read_to_string(&f).unwrap();
             assert!(!text.contains("\"format_version\": 2") && !text.contains("\"format_version\":2"), "{f:?} must stay a format-1 file");
             out.push((f.file_stem().unwrap().to_string_lossy().into(), project_from_json(&text).unwrap()));
@@ -476,8 +399,6 @@ mod tests {
         out
     }
 
-    /// Every test project (format-1 fixtures and kitchen_sink): saved in format 2 and opened again, the same project;
-    /// saved again, the same bytes.
     #[test]
     fn every_test_project_reads_back_the_same_from_format_2() {
         for (name, p) in test_projects() {
@@ -491,8 +412,6 @@ mod tests {
         }
     }
 
-    /// golden/format2/tasks.json was saved in format 2 from golden/project/tasks.json (format 1): both open as the
-    /// same project, in this build and every later one.
     #[test]
     fn a_format_2_file_opens_as_the_format_1_file_it_was_saved_from() {
         let old = project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/project/tasks.json")).unwrap()).unwrap();
@@ -513,7 +432,6 @@ mod tests {
         let v = crate::core::model::project_to_value(&p);
         let saved = &v["pages"][0]["root"]["children"];
         assert_eq!(saved[0], serde_json::json!({ "id": text.id, "kind": "Text", "props": { "text": "Hello" }, "children": [] }));
-        // Children are always written, never taken from the template.
         assert_eq!(saved[1]["children"].as_array().unwrap().len(), 4);
         assert_eq!(saved[2]["children"], serde_json::json!([]));
         assert!(project_from_json(&v.to_string()).unwrap() == p);
@@ -529,8 +447,6 @@ mod tests {
         );
     }
 
-    /// Sizes of the test projects saved by the previous build (format 1, pretty) and now (format 2), for
-    /// PLAN_MIGRATION.md: `cargo test format_2_sizes -- --ignored --nocapture`.
     #[test]
     #[ignore = "measurement for PLAN_MIGRATION.md (--nocapture)"]
     fn format_2_sizes() {

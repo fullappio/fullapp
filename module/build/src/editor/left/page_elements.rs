@@ -1,9 +1,3 @@
-//! The page elements of the palette's PAGE ELEMENTS besides the AppBar (crate::editor::property::app_bar): the FloatingActionButton, the
-//! Drawer and the EndDrawer, as FlutterFlow Studio 7.2.44 adds, shows and edits them (evidence/parite/widgets/flutterflow
-//! 66-fab, 67-drawer, 68-enddrawer): their settings kept with the page, their panel (a widget's head; Visibility, Padding,
-//! Alignment, Value Key and FAB Properties for the button; Hide Drawer, Visibility and Drawer Properties for a drawer),
-//! their look on the canvas and their code.
-
 use crate::studio::*;
 use crate::core::bindings::Choice;
 use crate::core::model::*;
@@ -14,8 +8,6 @@ use crate::editor::Editor;
 
 pub use crate::core::model::page_options::{DrawerOptions, FabOptions};
 
-
-/// The new FAB's Icon: « add », white (the theme's Info), 24.
 pub fn new_fab_icon() -> Node {
     let mut icon = Node::new(Kind::Icon);
     *icon.props.icon_mut() = "add".into();
@@ -24,8 +16,6 @@ pub fn new_fab_icon() -> Node {
     icon
 }
 
-/// Turns the page element on, as a tile of PAGE ELEMENTS does; what the original says when the page has it already
-/// (65-appbar/00-refus-appbar-existe: « AppBar already exists in the Scaffold. »).
 pub fn add(editor: &mut Editor, key: &str) -> Option<&'static str> {
     let page = editor.page_mut()?;
     match key {
@@ -52,7 +42,6 @@ pub fn add(editor: &mut Editor, key: &str) -> Option<&'static str> {
     None
 }
 
-/// Its row picked in the Widget Tree: the panel on it.
 pub fn select(editor: &mut Editor, ctx: &egui::Context, key: &str) {
     let Some(page) = editor.page().map(|p| p.id) else { return };
     editor.selected = None;
@@ -60,7 +49,6 @@ pub fn select(editor: &mut Editor, ctx: &egui::Context, key: &str) {
     crate::editor::property::select_page_element(ctx, page, Some(key));
 }
 
-/// The FAB, the Drawer or the End Drawer when its row is the one picked (the AppBar has crate::editor::property::app_bar).
 pub fn selected(editor: &Editor, ctx: &egui::Context) -> Option<&'static str> {
     if editor.selected.is_some() { return None; }
     let page = editor.page()?;
@@ -72,7 +60,6 @@ pub fn selected(editor: &Editor, ctx: &egui::Context) -> Option<&'static str> {
     }
 }
 
-/// The name the tree, the head and the canvas give it.
 pub fn label(key: &str) -> &'static str {
     match key { "FloatingActionButton" => "FloatingActionButton", "Drawer" => "Drawer", "End Drawer" => "EndDrawer", _ => "AppBar" }
 }
@@ -88,16 +75,11 @@ pub fn rename(editor: &mut Editor, key: &str, name: &str) {
     match key { "FloatingActionButton" => page.fab_options.name = own, "Drawer" => page.drawer_options.name = own, _ => page.end_drawer_options.name = own }
 }
 
-/// The tabs of their panel (66-fab/01-ajout): Properties, Actions, Backend Query, Animations, Documentation &
-/// Accessibility.
 pub fn tabs() -> Vec<(RightTab, &'static str, &'static str)> {
     vec![(RightTab::Properties, "\u{e924}", "Properties"), (RightTab::Actions, "\u{e906}", "Actions"), (RightTab::BackendQuery, "\u{e902}", "Backend Query"),
         (RightTab::Animations, "\u{e13c}", "Animations"), (RightTab::Documentation, "\u{e99f}", "Documentation & Accessibility")]
 }
 
-// ---------------------------------------------------------------- panel
-
-/// The binding keys kept with the page.
 pub const FAB_VISIBLE: &str = "fab.visible";
 pub const FAB_COLOR: &str = "fab.color";
 pub const FAB_ELEVATION: &str = "fab.elevation";
@@ -108,14 +90,11 @@ pub const END_DRAWER_WIDTH: &str = "end_drawer.width";
 pub const END_DRAWER_ELEVATION: &str = "end_drawer.elevation";
 
 const LABEL: f32 = 13.0;
-/// The Hide Drawer / Edit Drawer button (67-drawer/01-ajout: 150 × 36 at the content's start, #4136E6).
 const DRAWER_BUTTON: Color32 = Color32::from_rgb(0x41, 0x36, 0xE6);
 
-/// The drawer shown on the canvas while it is selected, until Hide Drawer.
 fn hidden_id(page: u64, key: &str) -> egui::Id { egui::Id::new(("drawer_hidden", page, key.to_string())) }
 pub fn drawer_hidden(ctx: &egui::Context, page: u64, key: &str) -> bool { ctx.data(|d| d.get_temp::<bool>(hidden_id(page, key)).unwrap_or(false)) }
 
-/// « Label [⚙] » above its control.
 fn field_label(ui: &mut Ui, text: &str, var: Option<(u64, &'static str, VarType, &mut crate::core::bindings::Bindings, &[Choice])>) {
     fullapp_ui::control::horizontal(ui, 21.0, |ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
@@ -126,7 +105,6 @@ fn field_label(ui: &mut Ui, text: &str, var: Option<(u64, &'static str, VarType,
     });
 }
 
-/// A value bound by its ⚙: its chip in place of the control.
 fn bound_chip(ui: &mut Ui, key: &'static str, ty: VarType, bindings: &mut crate::core::bindings::Bindings) -> bool {
     let Some(b) = bindings.get(key).cloned() else { return false };
     let chip = crate::core::bindings::chip(ui, key, crate::core::bindings::type_glyph(b.ty.unwrap_or(ty), false), &crate::core::bindings::describe(&b), false);
@@ -134,7 +112,6 @@ fn bound_chip(ui: &mut Ui, key: &'static str, ty: VarType, bindings: &mut crate:
     true
 }
 
-/// « Label [⚙] ……… (switch) » on a 34-high row; a click on the label flips the switch too.
 fn switch_row(ui: &mut Ui, text: &str, var: Option<(u64, &'static str, &mut crate::core::bindings::Bindings, &[Choice])>, on: &mut bool) -> bool {
     let mut changed = false;
     fullapp_ui::control::horizontal(ui, 34.0, |ui| {
@@ -161,7 +138,6 @@ fn switch_row(ui: &mut Ui, text: &str, var: Option<(u64, &'static str, &mut crat
     changed
 }
 
-/// A number in a 30-high outlined box `width` wide, its text 10 in (Elevation « 8.0 »).
 fn number_field(ui: &mut Ui, salt: impl std::hash::Hash, width: f32, value: &mut f32) {
     let key = ui.make_persistent_id(("page-element-number", salt));
     let mut text: String = ui.data(|d| d.get_temp(key)).unwrap_or_else(|| crate::render::shaders::dart_double(*value as f64));
@@ -177,7 +153,6 @@ fn number_field(ui: &mut Ui, salt: impl std::hash::Hash, width: f32, value: &mut
     if response.has_focus() { ui.data_mut(|d| d.insert_temp(key, text)); } else { ui.data_mut(|d| d.remove::<String>(key)); }
 }
 
-/// « Additional Flutter Properties »: the arguments typed between `Name(` and `)`.
 fn additional_editor(ui: &mut Ui, dart: &str, text: &mut String) {
     let mono = FontId::monospace(12.0);
     egui::Frame::new().fill(Color32::from_rgb(0x14, 0x18, 0x1A)).stroke(Stroke::new(1.0, Color32::from_rgb(0x26, 0x2B, 0x32)))
@@ -190,7 +165,6 @@ fn additional_editor(ui: &mut Ui, dart: &str, text: &mut String) {
     });
 }
 
-/// The Properties tab of the FAB or a drawer.
 pub fn properties(editor: &mut Editor, ui: &mut Ui, key: &str) {
     let theme = editor.project.theme.clone();
     let q = editor.prop_query.clone();
@@ -247,7 +221,6 @@ pub fn properties(editor: &mut Editor, ui: &mut Ui, key: &str) {
             ui.add_space(1.0);
         });
         if o.extended {
-            // Extended: the label's icon, « None » until one is picked (04-extended-bascule).
             crate::editor::property::section(ui, &q, "Icon", "icon", |ui| {
                 ui.add_space(-1.0);
                 crate::editor::property::icon_picker::button_clearable(ui, ("fab-extended-icon", page), &mut o.extended_icon, &custom_icons);
@@ -260,7 +233,6 @@ pub fn properties(editor: &mut Editor, ui: &mut Ui, key: &str) {
     let (width_key, elevation_key) = if end { (END_DRAWER_WIDTH, END_DRAWER_ELEVATION) } else { (DRAWER_WIDTH, DRAWER_ELEVATION) };
     let bindings = &mut pg.bindings;
     let o = if end { &mut pg.end_drawer_options } else { &mut pg.drawer_options };
-    // Hide Drawer / Edit Drawer: the drawer off the canvas, then back (67-drawer/03-hide-drawer).
     if q.is_empty() {
         ui.add_space(12.0);
         let hidden = drawer_hidden(&ctx, page, key);
@@ -293,7 +265,6 @@ pub fn properties(editor: &mut Editor, ui: &mut Ui, key: &str) {
     crate::editor::property::section(ui, &q, "Additional Flutter Properties", "flutter", |ui| additional_editor(ui, "Drawer", &mut o.additional));
 }
 
-/// Width ⚙ with PX | % on its row, then a box with ∞ (67-drawer/01-ajout).
 fn width_cell(ui: &mut Ui, page: u64, key: &str, o: &mut DrawerOptions, binding: &'static str, bindings: &mut crate::core::bindings::Bindings, choices: &[Choice]) {
     let top = ui.cursor().min;
     let width = ui.available_width();
@@ -331,15 +302,10 @@ fn width_cell(ui: &mut Ui, page: u64, key: &str, o: &mut DrawerOptions, binding:
     if resp.clicked() { o.width_infinite = !o.width_infinite; if o.width_infinite { o.width = None; } }
 }
 
-/// Their other tabs: the Actions tab's Action Blocks (as the AppBar's); the others hold nothing for them.
 pub fn other_tab(editor: &mut Editor, ui: &mut Ui, tab: RightTab) {
     if tab == RightTab::Actions { crate::editor::property::app_bar::actions(editor, ui); }
 }
 
-// ---------------------------------------------------------------- canvas
-
-/// The FAB on the page: 56 round (stadium-shaped and 48 high extended), 16 from the body's corner, in its colour with
-/// its elevation's shadow, its Icon centred (66-fab/01-ajout).
 pub fn paint_fab(painter: &egui::Painter, body: Rect, s: f32, page: &Page, project: &Project, dark: bool) -> Option<Rect> {
     page.fab.as_ref()?;
     let o = &page.fab_options;
@@ -352,7 +318,6 @@ pub fn paint_fab(painter: &egui::Painter, body: Rect, s: f32, page: &Page, proje
         Some(c) => (c.props.icon().clone(), if *c.props.color() == ColorRef::None { Color32::WHITE } else { color(c.props.color()) }, c.props.icon_size()),
         None => (page.fab.clone().unwrap_or_default(), Color32::WHITE, 24.0),
     };
-    // Extended: 48 high, its label (the Icon) and an optional icon between 20-point margins (66-fab/04).
     let extra = if o.extended_icon.is_empty() { 0.0 } else { 24.0 + 8.0 };
     let size = if o.extended { vec2(icon_size.max(0.0) + 40.0 + extra, 48.0) } else { vec2(56.0, 56.0) } * s;
     let f = Rect::from_min_size(pos2(body.right() - 16.0 * s - size.x - o.padding[2] * s, body.bottom() - 16.0 * s - size.y - o.padding[3] * s), size);
@@ -368,7 +333,6 @@ pub fn paint_fab(painter: &egui::Painter, body: Rect, s: f32, page: &Page, proje
     Some(f)
 }
 
-/// A drawer's width on a screen `screen_w` wide: its Width (px or %), ∞, else Flutter's 304.
 pub fn drawer_width(o: &DrawerOptions, screen_w: f32, s: f32) -> f32 {
     if o.width_infinite { return screen_w; }
     match o.width { Some(v) if o.width_percent => screen_w * (v / 100.0).clamp(0.0, 1.0), Some(v) => (v * s).min(screen_w), None => (304.0 * s).min(screen_w) }
@@ -376,8 +340,6 @@ pub fn drawer_width(o: &DrawerOptions, screen_w: f32, s: f32) -> f32 {
 
 const SCRIM: Color32 = Color32::from_rgba_premultiplied(0, 0, 0, 149);
 
-/// A drawer picked in the tree, open on the canvas (67-drawer/01-ajout): the page under a scrim, the drawer 304 wide
-/// (its Width) from its side, white, outlined and tagged as a selected widget. `end`: the EndDrawer, on the right.
 pub fn paint_drawer(painter: &egui::Painter, screen: Rect, s: f32, page: &Page, project: &Project, dark: bool, end: bool) -> Rect {
     let o = if end { &page.end_drawer_options } else { &page.drawer_options };
     let w = drawer_width(o, screen.width(), s);
@@ -390,7 +352,6 @@ pub fn paint_drawer(painter: &egui::Painter, screen: Rect, s: f32, page: &Page, 
     rect
 }
 
-/// The FAB selected: its outline and its tag above it, at its right (66-fab/01-ajout: « FloatingActionButton » 17 high).
 pub fn paint_fab_selection(painter: &egui::Painter, rect: Rect, name: &str) {
     let teal = crate::editor::canvas::SELECTION_TEAL;
     painter.rect_stroke(rect, CornerRadius::same(2), Stroke::new(1.0, teal), StrokeKind::Inside);
@@ -400,8 +361,6 @@ pub fn paint_fab_selection(painter: &egui::Painter, rect: Rect, name: &str) {
     painter.galley(pos2(tag.left() + 6.0, tag.center().y - g.size().y / 2.0), g, Color32::WHITE);
 }
 
-/// The drawer open on the editor's canvas: the one picked in the tree, or the one holding the widget selected
-/// (`DrawerOptions::child`), until Hide Drawer.
 pub fn open_drawer(editor: &Editor, ctx: &egui::Context) -> Option<&'static str> {
     let page = editor.page()?;
     let key = match selected(editor, ctx) {
@@ -416,8 +375,6 @@ pub fn open_drawer(editor: &Editor, ctx: &egui::Context) -> Option<&'static str>
     (!drawer_hidden(ctx, page.id, key)).then_some(key)
 }
 
-/// The page elements on the editor's canvas: a click on the FAB picks it; the picked FAB outlined and tagged; an open
-/// drawer (`open_drawer`) over the page: its panel, for its content to be drawn in (None: no drawer open).
 pub fn canvas(canvas: &mut CanvasView, editor: &mut Editor, ui: &Ui, painter: &egui::Painter, screen: Rect, fab: Option<Rect>, s: f32) -> Option<(Rect, &'static str)> {
     let page = editor.page().cloned()?;
     if let Some(f) = fab {
@@ -427,28 +384,19 @@ pub fn canvas(canvas: &mut CanvasView, editor: &mut Editor, ui: &Ui, painter: &e
     let key = open_drawer(editor, ui.ctx())?;
     let clip = painter.with_clip_rect(screen);
     let rect = paint_drawer(&clip, screen, s, &page, &editor.project, canvas.dark, key == "End Drawer");
-    // Its outline and tag once its content is drawn (`paint_drawer_selection`).
-    // The drawer takes the clicks on it (its content's widgets above it); the scrim gives the page back.
     let _ = ui.interact(rect, ui.id().with("page_drawer"), Sense::click());
     Some((rect, key))
 }
 
-/// The drawer `key` picked in the tree: its outline and its tag, over its content.
 pub fn paint_drawer_selection(editor: &Editor, ctx: &egui::Context, painter: &egui::Painter, rect: Rect, key: &str) {
     let Some(page) = editor.page() else { return };
     if selected(editor, ctx) == Some(key) { crate::editor::property::app_bar::paint_selection(painter, rect, &name(page, key)); }
 }
 
-/// The drawer's content (`DrawerOptions::child`) of the drawer `key`.
 pub fn drawer_child<'a>(page: &'a Page, key: &str) -> Option<&'a Node> {
     if key == "End Drawer" { page.end_drawer_options.child.as_ref() } else { page.drawer_options.child.as_ref() }
 }
 
-// ---------------------------------------------------------------- code
-
-/// `floatingActionButton: FloatingActionButton(…)` as FlutterFlow writes it: its colour, elevation, autofocus and
-/// child Icon (`.extended` with the child as its label and the Icon section's icon), wrapped as its Visibility,
-/// Opacity, Padding and Alignment ask.
 pub fn fab_code(page: &Page, icon_code: &dyn Fn(&Node) -> String, color: &dyn Fn(&ColorRef) -> String, on_pressed: Option<&str>) -> Option<String> {
     page.fab.as_ref()?;
     let o = &page.fab_options;
@@ -456,7 +404,6 @@ pub fn fab_code(page: &Page, icon_code: &dyn Fn(&Node) -> String, color: &dyn Fn
         Some(c) => icon_code(c),
         None => format!("Icon(Icons.{}, color: {}, size: 24.0)", page.fab.as_deref().unwrap_or("add"), color(&ColorRef::theme("Info"))),
     };
-    // Its actions (On Tap), else FlutterFlow's placeholder.
     let mut args = vec![match on_pressed {
         Some(code) => format!("onPressed: () async {{\n{code}          }}"),
         None => "onPressed: () {\n            print('FloatingActionButton pressed ...');\n          }".to_string(),
@@ -464,7 +411,6 @@ pub fn fab_code(page: &Page, icon_code: &dyn Fn(&Node) -> String, color: &dyn Fn
     args.push(format!("backgroundColor: {}", color(&o.color)));
     args.push(format!("elevation: {}", crate::render::shaders::dart_double(o.elevation as f64)));
     if o.autofocus { args.push("autofocus: true".into()); }
-    // The original's canvas draws it round (Material 2's FAB); Material 3 squares it unless told.
     if !o.extended { args.push("shape: const CircleBorder()".into()); }
     for line in o.additional.lines().map(str::trim).filter(|l| !l.is_empty()) { args.push(line.trim_end_matches(',').to_string()); }
     let mut code = if o.extended {
@@ -488,7 +434,6 @@ pub fn fab_code(page: &Page, icon_code: &dyn Fn(&Node) -> String, color: &dyn Fn
     Some(code)
 }
 
-/// `Drawer(elevation: …, width: …, child: …)`: its elevation, its Width (a share of the screen for %), its opacity.
 pub fn drawer_args(o: &DrawerOptions) -> Vec<String> {
     let mut args = vec![format!("elevation: {}", crate::render::shaders::dart_double(o.elevation as f64))];
     if o.width_infinite { args.push("width: double.infinity".into()); }
@@ -562,7 +507,6 @@ mod tests {
         let back: Page = serde_json::from_str(&json).unwrap();
         assert_eq!(back.fab_options, page.fab_options);
         assert_eq!(back.drawer_options, page.drawer_options);
-        // A page saved before them reads with their defaults.
         let mut old: serde_json::Value = serde_json::from_str(&json).unwrap();
         old.as_object_mut().unwrap().remove("fab_options");
         old.as_object_mut().unwrap().remove("drawer_options");

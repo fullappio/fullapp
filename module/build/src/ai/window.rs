@@ -1,11 +1,6 @@
-//! Detached-agent frame rules from original functions 0x100008b3c/0x100009960.
-//! Coordinates use eframe's top-left origin; see MECHANICS.md for the adapter.
-
-// String 0x1009991f0 -> setup 0x100008b3c -> save callback 0x100009960.
 const FRAME_KEY: &str = "flutter.ff_agent_window_frame";
 const DECORATIONS_KEY: &str = "fullapp.agent_window_decorations";
 const WINDOW_TITLE: &str = "FullApp AI Agent";
-// Original 0x100008b3c at 0x100008c68: Double bit pattern 0x4048000000000000.
 #[cfg(target_os = "macos")]
 pub const HEADER_HEIGHT: f64 = fullapp_platform::native_window::DEFAULT_HEADER_HEIGHT;
 
@@ -15,8 +10,6 @@ pub fn header(ctx: &egui::Context) {
         use objc2::MainThreadMarker;
         use objc2_app_kit::{NSApplication, NSWindowStyleMask};
         let Some(marker) = MainThreadMarker::new() else { return };
-        // Child viewport callbacks do not expose a raw window handle. Match the
-        // unique title among windows owned by this process, never another app.
         let windows = NSApplication::sharedApplication(marker).windows();
         let Some(window) = windows.iter().find(|w| w.title().to_string() == WINDOW_TITLE) else { return };
         if window.styleMask().contains(NSWindowStyleMask::FullScreen) { return; }
@@ -35,15 +28,12 @@ pub struct Geometry {
     dirty: bool,
 }
 
-// The Swift code splits on commas, omits empty fields, compactMaps Double,
-// then requires exactly four numbers (0x100008d30..0x100008e60).
 fn parse_frame(text: &str) -> Option<[f64; 4]> {
     let numbers: Vec<f64> = text
         .split(',')
         .filter_map(|part| part.parse().ok())
         .collect();
     let frame: [f64; 4] = numbers.try_into().ok()?;
-    // Renderer safeguards in addition to the recovered parsing behavior.
     (frame.iter().all(|v| v.is_finite()) && frame[2] > 0.0 && frame[3] > 0.0).then_some(frame)
 }
 
@@ -96,8 +86,6 @@ impl Geometry {
         let builder = egui::ViewportBuilder::default()
             .with_title(WINDOW_TITLE)
             .with_min_inner_size([380.0, 420.0]);
-        // Original 0x100008c7c/88/9c: hidden title, transparent title bar,
-        // FullSizeContentView bit 0x8000; system buttons remain available.
         #[cfg(target_os = "macos")]
         let builder = builder.with_title_shown(false).with_titlebar_shown(false)
             .with_fullsize_content_view(true);
@@ -105,8 +93,6 @@ impl Geometry {
             return builder;
         }
         self.active = true;
-        // 0x100008ed8..0x100008f7c restores only on intersection with a visible
-        // screen. A partly visible frame is kept as-is; there is no clamping.
         if let Some(frame) = self
             .frame
             .filter(|f| screens.iter().any(|s| intersects(*f, *s)))
@@ -122,13 +108,10 @@ impl Geometry {
                 return builder.with_position(position).with_inner_size(size);
             }
         }
-        // Existing reconstruction defaults; no original dimensions recovered.
         builder.with_inner_size([520.0, 820.0])
     }
 
     pub fn observe(&mut self, info: &egui::ViewportInfo, zoom: f32) {
-        // Original save callback checks FullScreen style-mask bit 0x4000.
-        // Minimized/unknown rectangles are additionally skipped by this adapter.
         if info.fullscreen == Some(true) || info.minimized == Some(true) {
             return;
         }
@@ -189,7 +172,6 @@ fn visible_screens(_: &egui::Context) -> Vec<[f64; 4]> {
 
 #[cfg(not(target_os = "macos"))]
 fn visible_screens(ctx: &egui::Context) -> Vec<[f64; 4]> {
-    // eframe exposes one monitor here; native macOS checks every visible screen.
     ctx.input(|i| i.viewport().monitor_size)
         .map(|size| {
             let z = ctx.zoom_factor() as f64;

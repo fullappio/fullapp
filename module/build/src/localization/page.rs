@@ -1,15 +1,3 @@
-//! PROJECT SETUP > Languages as FlutterFlow Studio 7.2.44 lays it out
-//! (evidence/settings-parite-20261121/flutterflow/02-project-setup/03-languages, 1600×1000): "App languages" (the
-//! languages' chips with their padlock and ×, "Add a language", Primary and Display Language), then, once a primary
-//! language is chosen, "Translations": Translate All and Persist Selection (two languages or more), the iOS Permissions
-//! Messages and Preset In-App Messages cards, and one card per page and component whose table has a padlock per text
-//! (its row) and per language (its column, for that section only).
-//!
-//! The project keeps it all: `lang.list` (code, name), `lang.default` (primary), `lang.preview` (display),
-//! `lang.persist`, `lang.translations`, `lang.locked` (a language's padlock), `lang.fixed` (a text's padlock, for
-//! each target language) and `lang.section_locked` (scope, language). Translating calls what FullApp already has
-//! (`translation_editor::translate_dialog`), leaving out what is locked; `localization::export_files` writes the .arb
-//! files and the language code of the exported app.
 use crate::localization::{self as l10n, SourceText};
 use crate::core::model::Project;
 use crate::core::project_setting as setting;
@@ -17,8 +5,6 @@ use fullapp_ui::control::{self as k, icon};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
 const DOCS: &str = "https://docs.flutterflow.io/concepts/localization";
-/// Languages of FullApp's catalogue the original's list doesn't offer (its list goes Afar, Afrikaans, Akan, Albanian,
-/// Amharic, Arabic, Armenian, Assamese, Aymara, Azerbaijani…, and « fr » finds Afrikaans and French only).
 const NOT_LISTED: [&str; 5] = ["ab", "an", "av", "ae", "fy"];
 const PRIMARY_TIP: &str = "The base language of your application.";
 const DISPLAY_TIP: &str = "Select which language to view your app in the App Builder.";
@@ -29,7 +15,6 @@ pub fn language_name(code: &str) -> String {
     crate::localization::languages::CATALOG.iter().find(|(c, _)| *c == code).map(|(_, n)| n.to_string()).unwrap_or_else(|| code.into())
 }
 
-/// The languages the "Add a language" list offers: the catalogue by name, less those added, holding `query`.
 pub fn addable(p: &Project, query: &str) -> Vec<(String, String)> {
     let added: Vec<String> = crate::localization::selected_languages(p).into_iter().filter_map(|r| r.first().cloned()).collect();
     let q = query.trim().to_lowercase();
@@ -42,7 +27,6 @@ pub fn addable(p: &Project, query: &str) -> Vec<(String, String)> {
 
 pub fn languages(p: &Project) -> Vec<String> { crate::localization::selected_languages(p).into_iter().filter_map(|r| r.first().cloned()).collect() }
 
-/// The primary language, once chosen among the languages added.
 pub fn primary(p: &Project) -> Option<String> {
     let code = setting::lang::DEFAULT.raw(p)?.clone();
     languages(p).contains(&code).then_some(code)
@@ -55,13 +39,11 @@ pub fn add_language(p: &mut Project, code: &str) {
     setting::lang::LIST.set_rows(p, &list);
 }
 
-/// The primary language; the display language follows it until one is chosen.
 pub fn set_primary(p: &mut Project, code: &str) {
     setting::lang::DEFAULT.set(p, code);
     if !setting::lang::PREVIEW.raw(p).is_some_and(|d| languages(p).contains(d)) { setting::lang::PREVIEW.set(p, code); }
 }
 
-/// Removes a language and everything kept for it (translations, padlocks). The primary language can't be removed.
 pub fn remove_language(p: &mut Project, code: &str) -> Result<(), &'static str> {
     if primary(p).as_deref() == Some(code) { return Err("Cannot remove primary language."); }
     let mut list = crate::localization::selected_languages(p);
@@ -91,7 +73,6 @@ pub fn toggle_section_lock(p: &mut Project, scope: &str, code: &str) {
     if section_locked(p, scope, code) { r.retain(|x| !(x.len() >= 2 && x[0] == scope && x[1] == code)); } else { r.push(vec![scope.into(), code.into()]); }
     setting::lang::SECTION_LOCKED.set_rows(p, &r);
 }
-/// A text's padlock: locked when it is fixed for every language but the primary one.
 pub fn row_locked(p: &Project, key: &str) -> bool {
     let primary = primary(p).unwrap_or_default();
     let targets: Vec<String> = l10n::codes(p).into_iter().filter(|c| *c != primary).collect();
@@ -103,8 +84,6 @@ pub fn toggle_row_lock(p: &mut Project, key: &str) {
     for code in l10n::codes(p).into_iter().filter(|c| *c != primary) { crate::localization::translation_editor::set_fixed(p, key, &code, on); }
 }
 
-/// Whether an automatic translation may write this text in this language: not the primary language, nor a locked
-/// language, nor a section's locked column, nor a locked text.
 pub fn translatable(p: &Project, source: &SourceText, scope: &str, code: &str) -> bool {
     primary(p).as_deref() != Some(code) && !language_locked(p, code) && !crate::localization::translation_editor::fixed(p, &source.key, code)
         && !(scope != "All pages" && section_locked(p, scope, code))
@@ -129,7 +108,6 @@ pub fn page(app: &mut crate::studio::FlowApp, ui: &mut Ui) {
         content(app.project.scope(), ui, &mut v, card, x);
     });
     if let Some(code) = v.remove.clone() { remove_dialog(app.project.scope(), &ctx, &mut v, &code); }
-    // The translation dialog FullApp already has (Google Cloud Translation with the project's key).
     let id = Id::new("translate-scope");
     if let Some(scope) = ctx.data_mut(|d| d.get_temp::<String>(id)) {
         let mut close = false;
@@ -146,8 +124,6 @@ pub fn page(app: &mut crate::studio::FlowApp, ui: &mut Ui) {
     k::set(&ctx, "languages-view", v);
 }
 
-
-/// « Title ⌄ » at `cy`; a click folds it. Returns whether it is open.
 fn heading(ui: &mut Ui, v: &mut View, x: f32, cy: f32, title: &str) -> bool {
     let open = !v.folded.iter().any(|f| f == title);
     let t = k::text_at(ui, x, cy, title, k::semibold(15.0), k::TEXT);
@@ -177,7 +153,6 @@ fn content(p: &mut Project, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
             k::text_at(ui, x, hc + 30.0, "Add the languages your app supports. Then pick the primary one.", k::regular(k::BODY), k::MUTED);
             field_top = hc + 51.0;
         } else {
-            // The chips: the name, « Primary », the padlock and the ×.
             let mut cx = x;
             let cy = hc + 36.5;
             for code in &langs {
@@ -193,7 +168,6 @@ fn content(p: &mut Project, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
                 let locked = language_locked(p, code);
                 let lock_tip = format!("{} all {name} translations", if locked { "Unlock" } else { "Lock" });
                 if icon_button(ui, pos2(lx, cy), if locked { icon::LOCK } else { icon::LOCK_OPEN }, k::MUTED, ("lang-lock", code), &lock_tip).clicked() { toggle_language_lock(p, code); }
-                // The primary language's × turns red under the pointer: it can't be removed.
                 let xc = pos2(lx + 26.0, cy);
                 let hot = is_primary && ui.rect_contains_pointer(Rect::from_center_size(xc, vec2(22.0, 22.0)));
                 let xr = icon_button(ui, xc, icon::X, if hot { fullapp_ui::control::ERROR_TEXT } else { k::MUTED }, ("lang-remove", code), "Remove language");
@@ -204,7 +178,6 @@ fn content(p: &mut Project, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
             }
             field_top = cy + 15.5 + 12.0;
         }
-        // Add a language: the field is the list's search.
         let field = Rect::from_min_size(pos2(x, field_top), vec2(300.0, 32.0));
         let fid = Id::new("languages-add-field");
         let open = v.list == Some("add");
@@ -266,7 +239,6 @@ fn content(p: &mut Project, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
         ui.allocate_space(vec2(1.0, (y + 20.0 - ui.cursor().min.y).max(0.0)));
         return;
     };
-    // Translations.
     k::rule_at(ui, card, y);
     let several = langs.len() > 1;
     let tc = y + if several { 28.0 } else { 21.0 };
@@ -318,7 +290,6 @@ fn content(p: &mut Project, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
 
 fn mode_name(mode: &str) -> &'static str { if mode == "primary" { "primary" } else { "display" } }
 
-/// A folding card's header: name, chevron, the kind's pill; open, the translate button on the right.
 fn card_header(ui: &mut Ui, v: &mut View, x: f32, cy: f32, right: f32, name: &str, id: &str, kind: &str, button: Option<(&str, f32)>) -> (bool, bool) {
     let open = v.open.iter().any(|o| o == id);
     let t = k::text_at(ui, x + 24.0, cy, name, k::semibold(14.0), k::TEXT);
@@ -377,8 +348,6 @@ fn page_card(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, top: f32, w: f3
     bottom
 }
 
-/// The table: a column per language (its name and its padlock for this section), a row per text (its padlock, its
-/// text in each language). Returns the last row's bottom.
 fn table(p: &mut Project, ui: &mut Ui, x: f32, top: f32, scope: &str, entries: &[&SourceText], codes: &[String]) -> f32 {
     let primary = primary(p).unwrap_or_default();
     let mut ordered: Vec<String> = codes.iter().filter(|c| **c == primary).cloned().collect();
@@ -393,7 +362,6 @@ fn table(p: &mut Project, ui: &mut Ui, x: f32, top: f32, scope: &str, entries: &
         if icon_button(ui, pos2(cx + 238.0, hy), if locked { icon::LOCK } else { icon::LOCK_OPEN }, k::MUTED, ("col-lock", scope, code), &tip).clicked() { toggle_section_lock(p, scope, code); }
     }
     let mut y = hy + 21.0;
-    // The page's texts first, its nav bar label last, as the original lists them.
     let mut entries = entries.to_vec();
     entries.sort_by_key(|s| s.locations.iter().any(|l| l.ends_with("/ Nav Bar")));
     for source in entries {
@@ -453,7 +421,6 @@ mod tests {
         assert_eq!(addable(&p, "fr").iter().map(|l| l.1.as_str()).collect::<Vec<_>>(), ["Afrikaans", "French"]);
         assert!(addable(&p, "zZZ").is_empty());
         add_language(&mut p, "fr");
-        // Adding doesn't choose the primary language; choosing it sets the display language too.
         assert_eq!(primary(&p), None);
         assert!(!addable(&p, "fr").iter().any(|l| l.0 == "fr"));
         set_primary(&mut p, "fr");

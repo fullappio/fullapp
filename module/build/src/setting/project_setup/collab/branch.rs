@@ -143,7 +143,6 @@ pub fn merge_branch(p: &mut Project, name: &str) -> Result<(), String> {
     Ok(())
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;

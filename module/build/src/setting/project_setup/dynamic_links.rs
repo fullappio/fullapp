@@ -1,14 +1,3 @@
-//! DYNAMIC LINKS > Setup, Links and Analytics as FlutterFlow Studio 7.2.44 lays them out
-//! (evidence/settings-parite-20261121/flutterflow/04-dynamic-links, 1600×1000).
-//!
-//! In the original Dynamic Links is a paid add-on: its switch is greyed, the « Add-on » badge opens an offer, Links and
-//! Analytics show an empty card until it is on. FullApp sells nothing: the same page, texts and empty cards while it
-//! is off, but the switch works. On, Setup asks for what FullApp needs to make links that open the app (the domain
-//! that hosts them, the Android certificate, the Apple team), Links lists and makes the project's links
-//! (`https://<domain>/<page route>?<parameters>`), and the export gets them: Android App Links and iOS Universal Links
-//! for the domain, and the two files the domain serves (`web/.well-known/assetlinks.json`,
-//! `web/.well-known/apple-app-site-association`). Counting clicks needs the server that hosts the domain: Analytics
-//! says so.
 use crate::core::model::Project;
 use crate::core::project_setting::{dl, Key};
 use fullapp_ui::control::{self as k, icon};
@@ -18,28 +7,23 @@ const DOCS: &str = "https://docs.flutterflow.io/concepts/navigation/flutterflow-
 const CROWN: char = '\u{e1d6}';
 const UNLINK: char = '\u{e19c}';
 const CHART_LINE: char = '\u{e2a5}';
-/// The « Add-on » badge: its fill and edge (lit under the pointer), its text.
 const BADGE_FILL: Color32 = Color32::from_rgb(0x19, 0x1A, 0x28);
 const BADGE_FILL_HOVER: Color32 = Color32::from_rgb(0x1B, 0x1B, 0x32);
 const BADGE_EDGE: Color32 = Color32::from_rgb(0x1D, 0x1D, 0x3B);
 const BADGE_EDGE_HOVER: Color32 = Color32::from_rgb(0x23, 0x21, 0x52);
-/// An empty card's edge.
 const EMPTY_EDGE: Color32 = Color32::from_rgb(0x1E, 0x21, 0x26);
 const CARD_EDGE: Color32 = Color32::from_rgb(0x22, 0x26, 0x2C);
 const PAID: &str = "Dynamic Links is a paid add-on for each registered project.";
 
 pub fn enabled(p: &Project) -> bool { dl::ENABLED.on(p) }
 
-/// The domain the links are on (« links.example.com »), when it is one.
 pub fn domain(p: &Project) -> Option<String> {
     let d = dl::DOMAIN.str(p).trim().trim_start_matches("https://").trim_end_matches('/').to_lowercase();
     crate::setting::general::app_details::host_valid(&d).then_some(d).filter(|d| d.contains('.'))
 }
 
-/// The SHA-256 fingerprints of the Android signing certificates (one per line or comma), the valid ones.
 pub fn fingerprints(p: &Project) -> Vec<String> {
     let mut v: Vec<String> = dl::ANDROID_SHA256.str(p).split([',', '\n']).map(|s| s.trim().to_uppercase()).filter(|s| !s.is_empty()).collect();
-    // Older projects kept them as rows.
     v.extend(dl::SHA256.rows(p).into_iter().filter_map(|r| r.first().map(|s| s.trim().to_uppercase())).filter(|s| !s.is_empty()));
     v.retain(|s| fingerprint_error(s).is_none());
     v.dedup();
@@ -48,11 +32,8 @@ pub fn fingerprints(p: &Project) -> Vec<String> {
 
 pub fn team_valid(s: &str) -> bool { s.len() == 10 && s.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()) }
 
-/// Links are made and exported: Dynamic Links on with a domain.
 pub fn active(p: &Project) -> bool { enabled(p) && domain(p).is_some() }
 
-/// A link of the project: its name, the page it opens and the values of the page's parameters (text, converted to each
-/// parameter's type by the exported app: `RouteArguments`).
 #[derive(Clone, Default, Debug, PartialEq)]
 pub struct Link { pub name: String, pub page: String, pub params: Vec<(String, String)> }
 
@@ -75,8 +56,6 @@ pub fn remove_link(p: &mut Project, name: &str) {
     dl::LINKS.set_rows(p, &all);
 }
 
-/// The address a link opens: `https://<domain>/<the page's route name>?<its parameters>`, the path and query the
-/// exported app's first route reads (`initialRoutes`: `/DetailPage?id=3` → DetailPage with id 3).
 pub fn link_url(p: &Project, link: &Link) -> Option<String> {
     let domain = domain(p)?;
     let page = p.pages.iter().find(|pg| pg.name == link.page)?;
@@ -85,28 +64,22 @@ pub fn link_url(p: &Project, link: &Link) -> Option<String> {
     Some(format!("https://{domain}/{}{}", crate::export::codegen::pascal(&page.name), if query.is_empty() { String::new() } else { format!("?{}", query.join("&")) }))
 }
 
-/// A query's part, percent-encoded (RFC 3986's unreserved characters kept).
 fn encode(s: &str) -> String {
     s.bytes().map(|b| if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
 }
 
 fn xml(s: &str) -> String { s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;") }
 
-// ------------------------------------------------------------------------------------------------ the export
-
-/// The App Links intent filter of the main activity (AndroidManifest.xml): https links on the domain open the app.
 pub fn android_intent(p: &Project) -> String {
     let Some(domain) = domain(p).filter(|_| enabled(p)) else { return String::new() };
     format!("            <!-- Dynamic Links (Settings › Dynamic Links) -->\n            <intent-filter android:autoVerify=\"true\">\n                <action android:name=\"android.intent.action.VIEW\" />\n                <category android:name=\"android.intent.category.DEFAULT\" />\n                <category android:name=\"android.intent.category.BROWSABLE\" />\n                <data android:scheme=\"https\" android:host=\"{}\" />\n            </intent-filter>\n", xml(&domain))
 }
 
-/// The keys of ios/Runner/Runner.entitlements: the domain's Universal Links.
 pub fn ios_entitlements(p: &Project) -> String {
     let Some(domain) = domain(p).filter(|_| enabled(p)) else { return String::new() };
     format!("    <key>com.apple.developer.associated-domains</key>\n    <array>\n        <string>applinks:{}</string>\n    </array>\n", xml(&domain))
 }
 
-/// The Xcode project names the entitlements file in the app's build settings when it has keys.
 pub fn xcode_entitlements(p: &Project, pbxproj: &str) -> String {
     if ios_entitlements(p).is_empty() || pbxproj.contains("CODE_SIGN_ENTITLEMENTS") { return pbxproj.to_string(); }
     pbxproj.split_inclusive('\n').map(|line| {
@@ -118,8 +91,6 @@ pub fn xcode_entitlements(p: &Project, pbxproj: &str) -> String {
     }).collect()
 }
 
-/// The two files the domain serves at `/.well-known/` (in the web build's folder, to publish with it or on the
-/// domain's server).
 pub fn files(p: &Project) -> Vec<crate::export::codegen::CodeFile> {
     if !active(p) { return vec![]; }
     let mut v = vec![];
@@ -135,7 +106,6 @@ pub fn files(p: &Project) -> Vec<crate::export::codegen::CodeFile> {
     v
 }
 
-/// What still keeps links from opening the app (the Issues list's warnings).
 pub fn issues(p: &Project) -> Vec<String> {
     if !enabled(p) { return vec![]; }
     let mut v = vec![];
@@ -147,12 +117,9 @@ pub fn issues(p: &Project) -> Vec<String> {
     v
 }
 
-// ------------------------------------------------------------------------------------------------ the pages
-
 #[derive(Clone, Default)]
 struct View { dialog: Option<Draft> }
 
-/// Opens « Create a link » (the audit's screenshot of it).
 pub fn open_dialog(ctx: &egui::Context) {
     let mut v: View = k::get(ctx, "dynamic-links-view");
     v.dialog = Some(Draft::default());
@@ -183,8 +150,6 @@ fn page(app: &mut crate::studio::FlowApp, ui: &mut Ui, name: &str) {
     k::set(&ctx, "dynamic-links-view", v);
 }
 
-/// A page with a title and its Docs chip but no subtitle (Links): `content` gets the content's left edge, its cursor
-/// under the title.
 fn title_only(ui: &mut Ui, id: &str, title: &str, content: impl FnOnce(&mut Ui, f32)) {
     let card = ui.ctx().data(|d| d.get_temp::<Rect>(Id::new("settings_card_rect"))).unwrap_or_else(|| ui.max_rect());
     let inner = card.shrink(1.0);
@@ -205,8 +170,6 @@ fn title_only(ui: &mut Ui, id: &str, title: &str, content: impl FnOnce(&mut Ui, 
     });
 }
 
-/// The « Add-on » badge after the switch's label, its tooltip under it. FullApp sells nothing: the badge stays as the
-/// original shows it, without its offer.
 fn badge(ui: &mut Ui, x: f32, cy: f32) {
     let font = k::regular(k::BODY);
     let w = k::width(ui, "Add-on", font.clone()) + 34.0;
@@ -228,7 +191,6 @@ fn setup(p: &mut Project, ui: &mut Ui, _card: Rect, x: f32) {
     let mut bottom = cy + 34.0;
     if on {
         let mut y = cy + 59.0;
-        // The domain, then each platform: a card each, as the payment pages draw theirs.
         y = card(ui, x, y, "Link domain", "The domain your links are on. Serve the export's web/.well-known files from it.", |ui, first| {
             let error = (!dl::DOMAIN.is_blank(p) && domain(p).is_none()).then_some("Enter a domain, such as links.example.com.");
             setting(p, ui, x + 24.0, first, &dl::DOMAIN, "Domain", "links.example.com", error)
@@ -253,7 +215,6 @@ fn setup(p: &mut Project, ui: &mut Ui, _card: Rect, x: f32) {
     ui.allocate_space(vec2(1.0, used.max(0.0)));
 }
 
-/// A card from `top`: its title and help, then `body` from the first label's centre (returning where it ends).
 fn card(ui: &mut Ui, x: f32, top: f32, title: &str, help: &str, body: impl FnOnce(&mut Ui, f32) -> f32) -> f32 {
     k::text_at(ui, x + 24.0, top + 26.0, title, k::semibold(14.5), k::TEXT);
     k::text_at(ui, x + 24.0, top + 49.0, help, k::regular(k::BODY), k::MUTED);
@@ -277,8 +238,6 @@ fn setting(p: &mut Project, ui: &mut Ui, x: f32, cy: f32, key: &Key, label: &str
     }
 }
 
-/// The empty card under a title: its glyph, its title, its line and its button, centred; whether the button was
-/// clicked.
 fn empty_card(ui: &mut Ui, x: f32, top: f32, glyph: char, title: &str, line: &str, button: &str, id: &str) -> (bool, f32) {
     let right = x + 1152.0;
     let rect = Rect::from_min_max(pos2(x, top), pos2(right, top + 233.0));
@@ -294,8 +253,6 @@ fn empty_card(ui: &mut Ui, x: f32, top: f32, glyph: char, title: &str, line: &st
     (clicked, rect.bottom())
 }
 
-/// Links: the empty card while Dynamic Links is off (or has no domain), else the project's links and « Create a
-/// link ». Whether « Go to Setup » was clicked.
 fn links_page(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32) -> bool {
     let top = ui.cursor().min.y + 22.0;
     if !enabled(p) {
@@ -347,8 +304,6 @@ fn links_page(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32) -> bool {
     false
 }
 
-/// Analytics: the empty card while Dynamic Links is off; on, FullApp says where the counts are (the server of the
-/// domain counts them).
 fn analytics_page(p: &Project, ui: &mut Ui, x: f32) -> bool {
     let top = ui.cursor().min.y + 18.0;
     let (clicked, bottom) = if !enabled(p) {
@@ -360,7 +315,6 @@ fn analytics_page(p: &Project, ui: &mut Ui, x: f32) -> bool {
     clicked
 }
 
-/// « Create a link »: a name, the page, its parameters' values; Create saves it in the project.
 fn dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
     let Some(mut d) = v.dialog.take() else { return };
     let pages: Vec<String> = p.pages.iter().map(|pg| pg.name.clone()).collect();
@@ -392,7 +346,6 @@ fn dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
         k::text_at(ui, x, rect.top() + 140.0, "Page", k::regular(k::BODY), k::MUTED);
         let s = Rect::from_min_size(pos2(x, rect.top() + 154.0), vec2(rect.width() - 48.0, 32.0));
         if k::select_box(ui, s, "dl-dialog-page", &pages[d.page]).clicked() { d.list = !d.list; }
-        // The page's parameters: their values in the link's query.
         let mut y = s.bottom() + 26.0;
         for (i, name) in params.iter().enumerate() {
             k::text_at(ui, x, y, name, k::regular(k::BODY), k::MUTED);
@@ -475,7 +428,6 @@ mod tests {
         assert_eq!(pbx.matches("CODE_SIGN_ENTITLEMENTS").count(), 1);
         remove_link(&mut p, "Promo");
         assert!(links(&p).is_empty());
-        // Off: nothing in the export, the settings kept.
         dl::ENABLED.set(&mut p, false);
         assert!(android_intent(&p).is_empty() && files(&p).is_empty());
         assert_eq!(dl::TEAM_ID.or(&p, ""), "ABCDE12345");

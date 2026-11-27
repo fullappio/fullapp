@@ -1,4 +1,3 @@
-//! The upstream anchored font picker, including real font previews.
 use super::{
     Event, FontTarget, Studio,
     theme::{self, Palette},
@@ -48,7 +47,6 @@ impl Studio {
                     })
                     .show(ui, |ui| {
                         ui.set_width(anchor.width() - 2.);
-                        // Build's search field.
                         let search_response = egui::Frame::NONE
                             .inner_margin(8)
                             .show(ui, |ui| {

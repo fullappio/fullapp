@@ -1,18 +1,9 @@
-//! The artboards and animations of a Rive file (.riv), listed as the original's Rive Animation
-//! panel lists them (right/strips/riveanimation: Artboard "New Artboard"; Animations Lightning 0,
-//! Intro, Lightning 2, Intro Long, Main Loop, Lightning 3, Lightning 1 for jack-olantern.riv).
-//! Format: "RIVE", major and minor version, file id, a table of contents giving the type of
-//! the keys an older runtime may not know, then objects (type key, then properties until key 0).
-//! Property types come from the registry of the rive 0.13.20 runtime FlutterFlow exports with
-//! (rive_core_context.dart coreType), the table of contents for anything newer. The objects themselves (`objects`) and
-//! the bytes read (`bytes`) are what `crate::render::rive::paint` draws an artboard from.
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Artboard {
     pub name: String,
-    /// Linear animations, in file order (state machines aren't listed).
     pub animations: Vec<String>,
 }
 
@@ -26,7 +17,6 @@ pub enum State {
 const MAX_BYTES: usize = 32 * 1024 * 1024;
 const ARTBOARD: u64 = 1;
 const LINEAR_ANIMATION: u64 = 31;
-/// ComponentBase.name and AnimationBase.name.
 const COMPONENT_NAME: u64 = 4;
 const ANIMATION_NAME: u64 = 55;
 
@@ -64,7 +54,6 @@ const CALLBACK_KEYS: &[u16] = &[
     395, 401,
 ];
 
-/// Whether a property is a double or a colour (`RiveCoreContext.coreType`).
 pub fn is_double_or_color(key: u64) -> bool {
     u16::try_from(key).is_ok_and(|k| DOUBLE_KEYS.binary_search(&k).is_ok() || COLOR_KEYS.binary_search(&k).is_ok())
 }
@@ -108,9 +97,6 @@ impl Reader<'_> {
     }
 }
 
-/// One property of an object as the file stores it (`CoreFieldType.deserialize`: a varuint, a UTF-8 string, a float32,
-/// an ARGB uint32, a byte for a bool; a callback key carries no value; a list of bytes — an embedded asset, a mesh's
-/// triangles, a CDN uuid — is kept as bytes).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Prop {
     Uint(u64),
@@ -122,18 +108,14 @@ pub enum Prop {
     Bytes(Arc<Vec<u8>>),
 }
 
-/// The byte lists (`List<int>` / `Uint8List` fields): FileAssetContents.bytes (an embedded image, font or sound),
-/// Mesh.triangleIndexBytes, FileAsset.cdnUuid, NestedArtboard.dataBindPathIds, DataBind.sourcePathIds.
 const BYTE_KEYS: &[u64] = &[212, 223, 359, 582, 588];
 
-/// An object of the file: its type key and its properties in file order (`_readRuntimeObject`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Object {
     pub kind: u64,
     pub props: Vec<(u64, Prop)>,
 }
 
-/// Every object of a Rive file, in file order (rive_file.dart `RiveFile._`: the header, then objects until the end).
 pub fn objects(b: &[u8]) -> Result<Vec<Object>, String> {
     if !b.starts_with(b"RIVE") { return Err("Not a Rive file.".into()); }
     let mut r = Reader { b, at: 4 };
@@ -180,7 +162,6 @@ pub fn objects(b: &[u8]) -> Result<Vec<Object>, String> {
     Ok(out)
 }
 
-/// Every artboard of a Rive file with its linear animations.
 pub fn parse(b: &[u8]) -> Result<Vec<Artboard>, String> {
     let mut boards: Vec<Artboard> = vec![];
     for o in objects(b)? {
@@ -199,20 +180,17 @@ fn cache() -> &'static Mutex<HashMap<String, State>> {
     CACHE.get_or_init(Default::default)
 }
 
-/// The bytes of each file read, by source (what `crate::render::rive::paint` draws from).
 fn raw() -> &'static Mutex<HashMap<String, Arc<Vec<u8>>>> {
     static RAW: OnceLock<Mutex<HashMap<String, Arc<Vec<u8>>>>> = OnceLock::new();
     RAW.get_or_init(Default::default)
 }
 
-/// The bytes of a file `contents` has read (None while it loads, when it couldn't be read, or for a preset state).
 pub fn bytes(source: &str) -> Option<Arc<Vec<u8>>> {
     raw().lock().ok()?.get(source.trim()).cloned()
 }
 
 fn fetch(source: &str) -> Result<Vec<u8>, String> {
     const DOWNLOAD_ERROR: &str = "Could not download the Rive file. Check the path.";
-    // The T6 bench serves its own files (as for a Lottie: `media::test_network_file`).
     if let Some(file) = crate::render::media::test_network_file(source) {
         return std::fs::read(file).map_err(|_| DOWNLOAD_ERROR.to_owned());
     }
@@ -238,13 +216,11 @@ fn load(source: &str) -> State {
     }
 }
 
-/// The file's contents, downloaded once in the background (Loading meanwhile).
 pub fn contents(ctx: &egui::Context, source: &str) -> State {
     let source = source.trim();
     if source.is_empty() { return State::Error("Set the path of a Rive file.".into()); }
     let mut entries = cache().lock().unwrap();
     if let Some(state) = entries.get(source) { return state.clone(); }
-    // FULLAPP_SYNC_MEDIA: read before drawing, as a one-pass capture needs (crate::render::media::load).
     if std::env::var_os("FULLAPP_SYNC_MEDIA").is_some() {
         drop(entries);
         let state = load(source);
@@ -261,14 +237,12 @@ pub fn contents(ctx: &egui::Context, source: &str) -> State {
     State::Loading
 }
 
-/// Reads the file now (screenshots of the panel shouldn't catch it loading).
 pub fn load_now(source: &str) {
     let source = source.trim();
     let state = load(source);
     cache().lock().unwrap().insert(source.into(), state);
 }
 
-/// The contents a test gives a path beforehand (the panel then reads neither the disk nor the network).
 #[cfg(test)]
 pub fn preset(source: &str, state: State) {
     cache().lock().unwrap().insert(source.trim().into(), state);
@@ -280,7 +254,6 @@ mod tests {
 
     #[test]
     fn reads_artboards_and_animations() {
-        // An artboard "Board" (width 500) with one linear animation "Idle" and a state machine.
         let mut b = b"RIVE".to_vec();
         b.extend([7, 0, 1, 0]);
         b.extend([23, 0]);

@@ -1,7 +1,3 @@
-//! AI generation: a new design, new screens, changes to a screen, to one layer or to a
-//! component. Runs on a background thread with the person's Claude Code or Codex
-//! subscription (agents.rs) or their own Anthropic API key; the UI polls the channel.
-
 use std::process::Child;
 use std::sync::mpsc::{channel, Receiver};
 use std::sync::{Arc, Mutex};
@@ -11,7 +7,6 @@ use crate::model::{Component, Design, Kind, Node};
 
 pub const DEFAULT_MODEL: &str = "claude-sonnet-5-5";
 
-/// What runs the request.
 #[derive(Clone, Debug)]
 pub enum Engine {
     Api { key: String, model: String },
@@ -27,26 +22,15 @@ impl Engine {
     }
 }
 
-/// What is asked.
 #[derive(Clone, Debug)]
 pub enum Request {
-    /// A whole new app in one request (kept for older callers; new apps are planned, then
-    /// made screen by screen side by side).
     #[allow(dead_code)]
     NewDesign { prompt: String, desktop: bool },
-    /// One or more new screens for the open design.
     NewScreens { prompt: String, desktop: bool },
-    /// Change a whole screen.
     EditScreen { prompt: String, desktop: bool, name: String, screen: Node },
-    /// Change one layer (and what it holds) inside a screen or a component.
     EditNode { prompt: String, where_: String, node: Node },
-    /// Plan a new app: its name, theme, tabs and screens (made side by side afterwards).
-    /// `style` fixes the preset theme; `first` names a screen that already exists.
     Plan { prompt: String, desktop: bool, style: Option<String>, first: Option<String>, refs: Vec<std::path::PathBuf> },
-    /// One screen of a planned app.
     Page { idea: String, desktop: bool, app: String, name: String, brief: String, nav: Vec<(String, String)>, refs: Vec<std::path::PathBuf> },
-    /// A style proposal: the app's main screen in one style direction, on a fixed theme;
-    /// `base` + `change` for "More Like This" and "Prompt for Changes".
     Variant { idea: String, desktop: bool, direction: String, theme: crate::theme::Theme, base: Option<Node>, change: Option<String>, refs: Vec<std::path::PathBuf> },
 }
 
@@ -63,7 +47,6 @@ pub struct Job {
     pub started: std::time::Instant,
     pub label: String,
     pub engine: String,
-    /// the running agent, so "Stop" can end it
     pub child: Arc<Mutex<Option<Child>>>,
 }
 
@@ -73,7 +56,6 @@ impl Job {
     }
 }
 
-/// The system prompt of a request (prompts.rs).
 pub fn system_for(req: &Request) -> String {
     match req {
         Request::Plan { .. } => crate::prompts::PLAN.to_string(),
@@ -83,7 +65,6 @@ pub fn system_for(req: &Request) -> String {
     }
 }
 
-/// A theme as the model needs it: fonts, colour tokens, text styles, spacing and corners.
 pub fn theme_context(th: &crate::theme::Theme) -> String {
     format!(
         "THEME (fixed: use only these names)\nFonts: primary {}, secondary {}.\nColour tokens: {}.\nText styles: {}.\nSpacing scale: {}.\nCorner radii: {}.",
@@ -96,7 +77,6 @@ pub fn theme_context(th: &crate::theme::Theme) -> String {
     )
 }
 
-/// The design's theme and components, told to the model so it reuses them.
 pub fn design_context(d: &Design, skip_frame: Option<u64>) -> String {
     let mut s = crate::style::guide(d, skip_frame);
     s.push('\n');
@@ -121,7 +101,6 @@ fn component_line(c: &Component) -> String {
     format!("\"{}\" params({}) variants({})", c.name, params.join(","), axes.join(","))
 }
 
-/// Start a request on a background thread.
 pub fn start(engine: Engine, req: Request, context: String, components: Vec<Component>, label: String) -> Job {
     let (tx, rx) = channel();
     let child: Arc<Mutex<Option<Child>>> = Arc::new(Mutex::new(None));
@@ -208,8 +187,6 @@ fn user_message(req: &Request, context: &str, comps: &[Component]) -> String {
     }
 }
 
-/// Smaller JSON for the model: default-valued properties left out, and shared components
-/// written by name with their parameters and variant options, as the model must write them.
 pub fn strip_for_prompt(n: &Node, comps: &[Component]) -> serde_json::Value {
     if n.kind == Kind::Instance {
         if let Some(c) = comps.iter().find(|c| c.id == n.props.component) {
@@ -247,7 +224,6 @@ pub fn strip_for_prompt(n: &Node, comps: &[Component]) -> serde_json::Value {
     v
 }
 
-/// The picture formats the AI services read, by file name.
 pub fn media_type(p: &std::path::Path) -> Option<&'static str> {
     match p.extension()?.to_str()?.to_lowercase().as_str() {
         "png" => Some("image/png"),
@@ -258,7 +234,6 @@ pub fn media_type(p: &std::path::Path) -> Option<&'static str> {
     }
 }
 
-/// Standard base64 (for pictures sent to the Messages API).
 pub fn base64(data: &[u8]) -> String {
     const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
@@ -276,9 +251,7 @@ pub fn base64(data: &[u8]) -> String {
 fn run(engine: &Engine, req: &Request, context: &str, comps: &[Component], slot: &Arc<Mutex<Option<Child>>>) -> Result<String, String> {
     let user = user_message(req, context, comps);
     let system = system_for(req);
-    // quick tasks think less: proposals, plans and the pages of a new app
     let effort = matches!(req, Request::Variant { .. } | Request::Plan { .. } | Request::Page { .. }).then_some("low");
-    // pictures attached on the home page go with the app's plan, pages and proposals
     let refs: Vec<std::path::PathBuf> = match req {
         Request::Plan { refs, .. } | Request::Page { refs, .. } | Request::Variant { refs, .. } => refs.iter().filter(|p| p.exists()).cloned().collect(),
         _ => Vec::new(),
@@ -286,7 +259,6 @@ fn run(engine: &Engine, req: &Request, context: &str, comps: &[Component], slot:
     match engine {
         Engine::Agent { provider, path, model } => agents::ask(*provider, path, model, effort, &system, &user, &refs, slot),
         Engine::Api { key, model } => {
-            // the Messages API takes pictures as base64 blocks before the text
             let mut content: Vec<serde_json::Value> = Vec::new();
             for r in &refs {
                 if let (Ok(bytes), Some(mt)) = (std::fs::read(r), media_type(r)) {
@@ -330,11 +302,7 @@ fn json_in(text: &str) -> Result<serde_json::Value, String> {
     }
 }
 
-/// Mend the slips models make in long JSON: a missing comma between two values, trailing
-/// commas, or a reply cut short (then the last complete value is kept and the brackets are
-/// closed).
 pub fn repair_json(text: &str) -> Option<serde_json::Value> {
-    // 1. commas: between "}{", "]{", "}\"", "\"{" and trailing ones before a closer
     let mut s = String::with_capacity(text.len() + 64);
     let chars: Vec<char> = text.chars().collect();
     let mut in_str = false;
@@ -359,10 +327,7 @@ pub fn repair_json(text: &str) -> Option<serde_json::Value> {
         }
         let starts_value = c == '{' || c == '[' || c == '"' || c.is_ascii_digit() || c == '-' || c == 't' || c == 'f' || c == 'n';
         if starts_value && matches!(last_sig, Some('}') | Some(']') | Some('"')) {
-            // a value right after a finished value: a missing comma (unless it is a key's
-            // colon context, which a '"' followed by ':' would show; keys follow ',' or '{')
             let prev_is_value_end = last_sig != Some('"') || {
-                // after a string, a new value only follows if that string was a value
                 let before: String = s.trim_end().chars().rev().skip(1).take_while(|ch| *ch != '"').collect();
                 let _ = before;
                 true
@@ -372,7 +337,6 @@ pub fn repair_json(text: &str) -> Option<serde_json::Value> {
             }
         }
         if (c == '}' || c == ']') && last_sig == Some(',') {
-            // a trailing comma
             if let Some(pos) = s.rfind(',') {
                 s.remove(pos);
             }
@@ -387,7 +351,6 @@ pub fn repair_json(text: &str) -> Option<serde_json::Value> {
     if let Ok(v) = serde_json::from_str(&s) {
         return Some(v);
     }
-    // 2. a reply cut short: back off to the end of a complete value and close what is open
     let bytes: Vec<char> = s.chars().collect();
     let mut cuts: Vec<usize> = bytes.iter().enumerate().filter(|(_, c)| **c == '}' || **c == ']').map(|(i, _)| i + 1).collect();
     cuts.reverse();
@@ -514,7 +477,6 @@ fn node_from(v: &serde_json::Value, comps: &[Component]) -> Result<Node, String>
     Ok(n)
 }
 
-/// Kept for the tests and older callers: one screen from a reply.
 #[allow(dead_code)]
 pub fn parse_reply(text: &str) -> Result<AiResult, String> {
     let v = json_in(text)?;
@@ -528,7 +490,6 @@ pub struct AiResult {
     pub root: Node,
 }
 
-/// A number written as a scale token ("md", "lg"), "full", "16px" or "16".
 fn number_of(key: &str, v: &serde_json::Value) -> Option<f64> {
     match v {
         serde_json::Value::Number(n) => n.as_f64(),
@@ -548,11 +509,9 @@ fn number_of(key: &str, v: &serde_json::Value) -> Option<f64> {
     }
 }
 
-/// `val` made to fit the type of the field's default `def`; None when it can't.
 fn lenient(key: &str, def: &serde_json::Value, val: &serde_json::Value) -> Option<serde_json::Value> {
     use serde_json::Value as V;
     match (def, val) {
-        // whole-number fields (max_lines, columns...) take a whole number ("2.0" → 2)
         (V::Number(d), _) if d.is_u64() || d.is_i64() => number_of(key, val).map(|n| if d.is_u64() { serde_json::json!(n.max(0.0).round() as u64) } else { serde_json::json!(n.round() as i64) }),
         (V::Number(_), _) => number_of(key, val).map(|n| serde_json::json!(n)),
         (V::Bool(_), V::Bool(_)) => Some(val.clone()),
@@ -564,7 +523,6 @@ fn lenient(key: &str, def: &serde_json::Value, val: &serde_json::Value) -> Optio
         (V::Bool(_), V::Number(n)) => Some(V::Bool(n.as_f64().unwrap_or(0.0) != 0.0)),
         (V::String(_), V::String(_)) => Some(val.clone()),
         (V::String(_), V::Number(n)) => Some(V::String(n.to_string())),
-        // padding / margin: [l, t, r, b] from one value, [vertical, horizontal] or four
         (V::Array(d), _) if d.len() == 4 && d.iter().all(|x| x.is_number()) => {
             let nums: Vec<f64> = match val {
                 V::Array(a) => a.iter().filter_map(|x| number_of(key, x)).collect(),
@@ -580,13 +538,10 @@ fn lenient(key: &str, def: &serde_json::Value, val: &serde_json::Value) -> Optio
         }
         (V::Array(_), V::Array(_)) => Some(val.clone()),
         (V::Array(_), _) => None,
-        // sizes ("fill", "hug", numbers) and the rest are read by their own types
         _ => Some(val.clone()),
     }
 }
 
-/// Fill each node's missing fields with the defaults of its kind (a Button gets its colours…),
-/// and turn component references by name into the design's components.
 fn with_defaults(v: &serde_json::Value, comps: &[Component]) -> serde_json::Value {
     let Some(obj) = v.as_object() else { return v.clone() };
     let kind = obj
@@ -601,9 +556,6 @@ fn with_defaults(v: &serde_json::Value, comps: &[Component]) -> serde_json::Valu
             if k == "children" || k == "kind" {
                 continue;
             }
-            // models write values in many ways ("lg", "16px", "full", [8, 16], "true"):
-            // each is brought to the field's own type, and a value that can't be is dropped
-            // so one odd property never loses the whole screen
             match b.get(k) {
                 Some(def) => {
                     if let Some(v) = lenient(k, def, val) {
@@ -615,7 +567,6 @@ fn with_defaults(v: &serde_json::Value, comps: &[Component]) -> serde_json::Valu
                 }
             }
         }
-        // words models often use for the same thing
         if obj.get("text").is_none() {
             for alias in ["content", "label", "title", "value_text"] {
                 if let Some(t) = obj.get(alias).and_then(|v| v.as_str()) {
@@ -666,7 +617,6 @@ fn with_defaults(v: &serde_json::Value, comps: &[Component]) -> serde_json::Valu
                     }
                 }
                 None => {
-                    // an unknown component: keep the layer as an empty box
                     b.insert("type".into(), serde_json::json!("Container"));
                     b.insert("component".into(), serde_json::json!(0));
                 }

@@ -1,31 +1,6 @@
-//! The logic of a decoded marketplace template brought to the shape FlutterFlow's « Download Project YAMLs » writes.
-//!
-//! The templates were saved by older FlutterFlow editors: their actions, conditions, variables, page references and
-//! backend keep the proto's old fields (`legacy…`), which the editor migrates when it opens a project. This does the
-//! same for what the actions read (`ff_import_actions`, `ff_import_data`): the widgets' tree, properties and theme
-//! are `migrate`'s. Each rule only fills a current field that is absent, so running it twice changes nothing.
-//!
-//! - triggers: `legacyTriggerType` → `trigger.triggerType`; a widget's `legacyActions` (each action naming its
-//!   trigger) → `triggerActions`;
-//! - actions: the action's own `trigger` and `legacyHasBeenUpdated` dropped, `legacyNonBlocking` → `nonBlocking`, a
-//!   disabled action (`disableAction.actionNode`) → the action with `disableAction: true`, `legacyUploadMedia` →
-//!   `uploadData`; the widgets, pages and components an action names (`legacy…Key`, `legacy…NodeKey`,
-//!   `legacy…Name`) → their `…NodeKeyRef` / `…KeyPath`;
-//! - conditions: `legacyCondition` / `legacyTrueAction` → `trueActions`;
-//! - variables: `legacyNodeKey` → `nodeKeyRef`, `legacyActionKey` → `actionKeyRef`, `legacyFunctionCall` →
-//!   `functionCall`, `legacyReducers` → `operations`;
-//! - declared types: `legacyType`, `legacyIsList`, `legacyCollectionIdentifier`, `legacyDataStructIdentifier`,
-//!   `legacyNonNullable` → `dataType`;
-//! - queries: `legacyWhere` → `where.filters`, `legacyFilters` → `filters`;
-//! - the project: `authPageInfo`'s pages (by key, or by name in the oldest templates), the nav bar's page order, the
-//!   template author's Firebase configuration left out (the clone connects its own), the API calls kept in
-//!   `legacyEndpoints`, the Firestore collections (`collections/id-<key>.yaml`) and the pages' and components' own
-//!   action blocks (`…/widget-class-action-components/`).
-
 use super::json::{key_ref, obj, J, Obj};
 use indexmap::IndexMap;
 
-/// The widget, page or component an action or a variable names: the old field (a key, or a name) → the current one.
 const NODE_REFS: &[(&str, &str)] = &[
     ("legacyPageNodeKey", "pageNodeKeyRef"),
     ("legacyComponentClassNodeKey", "componentClassNodeKeyRef"),
@@ -45,14 +20,12 @@ const NODE_REFS: &[(&str, &str)] = &[
     ("legacySwipeableStackKey", "swipeableStackNodeKeyRef"),
     ("legacySmsCodeVerifyPageNodeKey", "smsCodeVerifyPageNodeKeyRef"),
 ];
-/// A page or component an action names by its name (the oldest templates): its key once the project's are known.
 const NAME_REFS: &[(&str, &str)] = &[
     ("legacyPageName", "pageNodeKeyRef"),
     ("legacyComponentClassName", "componentClassNodeKeyRef"),
     ("legacyFfWidgetClass", "widgetClassNodeKeyRef"),
     ("legacySmsCodeVerifyPageName", "smsCodeVerifyPageNodeKeyRef"),
 ];
-/// The same as a key path (`{keyPath: [{key}]}`), or a list of them.
 const NODE_PATHS: &[(&str, &str)] = &[("legacyFormKey", "formNodeKeyPath"), ("legacyFormKeyRef", "formNodeKeyPath")];
 const NODE_PATH_LISTS: &[(&str, &str)] = &[("legacyTextFieldNodeKeys", "nodeKeyPaths"), ("legacyTextFieldNodeKeyRefs", "nodeKeyPaths")];
 const NODE_REF_LISTS: &[(&str, &str)] = &[("legacySignatureNodeKeys", "signatureNodeKeyRefs")];
@@ -60,7 +33,6 @@ const NODE_REF_LISTS: &[(&str, &str)] = &[("legacySignatureNodeKeys", "signature
 const TYPE_FIELDS: &[&str] = &["legacyType", "legacyIsList", "legacyCollectionIdentifier", "legacyDataStructIdentifier", "legacyNonNullable",
     "legacyEnumIdentifier", "legacyWidgetPropertyType"];
 
-/// A trigger's old name → the current one.
 fn trigger_name(kind: &J) -> J {
     match kind.as_str() {
         Some("ON_FORM_WIDGET_SELECTED") => J::from("ON_SELECTED"),
@@ -72,7 +44,6 @@ fn pop(d: &mut Obj, key: &str) -> Option<J> {
     d.shift_remove(key)
 }
 
-/// `"Scaffold_x"` or `{key: …}` → `{key: …}`; None for an empty one.
 fn reference(value: &J) -> Option<J> {
     match value {
         J::Obj(o) => o.get("key").is_some_and(J::truthy).then(|| value.clone()),
@@ -81,7 +52,6 @@ fn reference(value: &J) -> Option<J> {
     }
 }
 
-/// `legacyType` & co. → `dataType` (`{scalarType}` or `{listType: {scalarType}}`, with its `subType`).
 fn data_type(v: &Obj) -> Option<J> {
     let kind = v.get("legacyType").filter(|k| k.truthy())?;
     if kind.as_str() == Some("DATA_TYPE_UNDEFINED") {
@@ -105,7 +75,6 @@ fn data_type(v: &Obj) -> Option<J> {
     Some(t)
 }
 
-/// The old operations on a variable (`legacyReducers`) as the current `operations`.
 fn reducers(reducers: &J, base_type: Option<&J>) -> Vec<J> {
     let mut out = vec![];
     let items = if reducers.truthy() { reducers.items() } else { &[] };
@@ -129,7 +98,6 @@ fn reducers(reducers: &J, base_type: Option<&J>) -> Vec<J> {
     out
 }
 
-/// A variable (`source`, `baseVariable`…) in the current shape.
 fn variable(v: &mut Obj) {
     if v.contains_key("legacyFunctionCall") && !v.contains_key("functionCall") {
         let call = pop(v, "legacyFunctionCall").unwrap();
@@ -145,7 +113,6 @@ fn variable(v: &mut Obj) {
     pop(v, "legacyInitialParameter");
 }
 
-/// `legacyCondition` / `legacyTrueAction` → `trueActions: [{condition, trueAction}]`.
 fn condition_actions(c: &mut Obj) {
     if c.contains_key("legacyCondition") || c.contains_key("legacyTrueAction") {
         let mut case = Obj::new();
@@ -161,7 +128,6 @@ fn condition_actions(c: &mut Obj) {
     }
 }
 
-/// An action (`{key, <kind>: {…}}`) in the current shape.
 fn action(a: &mut Obj) {
     pop(a, "trigger");
     pop(a, "legacyHasBeenUpdated");
@@ -187,7 +153,6 @@ fn action(a: &mut Obj) {
     pop(a, "legacyOutputParameter");
 }
 
-/// The old references of one object (a widget, a page, a component by key) as the current ones.
 fn keys(v: &mut Obj, classes: &Obj) {
     for (old, new) in NODE_REFS {
         if let Some(x) = pop(v, old) {
@@ -239,7 +204,6 @@ fn keys(v: &mut Obj, classes: &Obj) {
     }
 }
 
-/// A Firestore query's `legacyWhere` list → `where: {filters: [{baseFilter}]}`; a Supabase one's `legacyFilters`.
 fn where_(q: &mut Obj) {
     if let Some(filters) = pop(q, "legacyWhere") {
         let items = if filters.truthy() { filters.items().to_vec() } else { vec![] };
@@ -253,7 +217,6 @@ fn where_(q: &mut Obj) {
     }
 }
 
-/// Every object under `x` brought to the current shape.
 fn walk(x: &mut J, classes: &Obj) {
     match x {
         J::Arr(a) => {
@@ -279,7 +242,6 @@ fn walk_obj(x: &mut Obj, classes: &Obj) {
         }
     }
     if let Some(old) = pop(x, "legacyActions") {
-        // A widget's oldest actions: each one names its trigger; one chain per trigger, in their order.
         let mut chains: IndexMap<String, (J, Vec<J>)> = IndexMap::new();
         let items = if old.truthy() { old.items().to_vec() } else { vec![] };
         for a in items {
@@ -311,7 +273,6 @@ fn walk_obj(x: &mut Obj, classes: &Obj) {
         variable(x);
     }
     if x.contains_key("legacyType") && !x.contains_key("dataType") {
-        // An input value's own type (`inputValue.legacyType`) only says what it is: dropped.
         if let Some(t) = data_type(x) {
             if !x.contains_key("serializedValue") {
                 x.insert("dataType".into(), t);
@@ -332,7 +293,6 @@ fn walk_obj(x: &mut Obj, classes: &Obj) {
     }
 }
 
-/// A page named by its key, or (the oldest templates) by its name, as its Scaffold's key.
 fn page_key(name_or_key: &J, classes: &Obj) -> Option<J> {
     if !name_or_key.truthy() {
         return None;
@@ -350,7 +310,6 @@ fn page_key(name_or_key: &J, classes: &Obj) -> Option<J> {
     None
 }
 
-/// The Firestore collections (`backend.collections`) as `collections/id-<key>.yaml`: name, fields and their types.
 fn collections(data: &mut J, classes: &Obj, out: &mut IndexMap<String, J>) {
     let Some(J::Obj(cs)) = data.get_mut("backend").filter(|b| b.truthy()).and_then(|b| b.get_mut("collections")) else { return };
     for (key, c) in cs.iter_mut() {
@@ -379,18 +338,14 @@ fn collections(data: &mut J, classes: &Obj, out: &mut IndexMap<String, J>) {
     }
 }
 
-/// Whether widget class `reference` of `data` is a page (else a component).
 pub fn is_page(data: &J, reference: &str, root: &J) -> bool {
     let pages = data.get("pageKeys").filter(|p| p.truthy()).or_else(|| data.get("legacyPages")).filter(|p| p.truthy()).map(J::items).unwrap_or(&[]);
     pages.iter().any(|p| p.as_str() == Some(reference)) || root.get("key").is_some_and(|k| pages.contains(k))
         || (root.get("type").and_then(J::as_str) == Some("Scaffold") && !data.get("componentKeys").is_some_and(J::truthy))
 }
 
-/// The decoded project (`FFProject` as JSON) with its logic in the current shape; the files it adds.
 pub fn migrate(data: &mut J) -> IndexMap<String, J> {
     let classes: Obj = data.get("widgetClasses").and_then(J::as_obj).cloned().unwrap_or_default();
-    // Pages, components and blocks: their actions (and the variables they read), and the pages' and components'
-    // parameters and state.
     if let Some(J::Obj(ws)) = data.get_mut("widgetClasses") {
         for w in ws.values_mut() {
             let J::Obj(w) = w else { continue };
@@ -429,7 +384,6 @@ pub fn migrate(data: &mut J) -> IndexMap<String, J> {
             }
         }
     }
-    // The API calls kept by name (`legacyEndpoints`): in the list of endpoints.
     if let Some(J::Obj(api)) = d.get_mut("backend").filter(|b| b.truthy()).and_then(|b| b.get_mut("apiConfig")).filter(|a| a.truthy()) {
         if api.get("legacyEndpoints").is_some_and(J::is_obj) {
             let names: Vec<Option<J>> = api.get("endpoints").filter(|e| e.truthy()).map(J::items).unwrap_or(&[]).iter()
@@ -454,8 +408,6 @@ pub fn migrate(data: &mut J) -> IndexMap<String, J> {
             walk(x, &classes);
         }
     }
-    // The template author's Firebase project (its configuration files, web config with keys): never the clone's,
-    // which connects its own (Settings › Firebase), as FlutterFlow's clone does.
     if let Some(J::Obj(auth)) = d.get_mut("authentication") {
         for k in ["firebaseConfigFileInfos", "legacyFirebaseConfigFileInfo"] {
             pop(auth, k);
@@ -466,7 +418,6 @@ pub fn migrate(data: &mut J) -> IndexMap<String, J> {
             }
         }
     }
-    // The permissions' messages kept as old texts (`legacyText`).
     if let Some(J::Arr(perms)) = d.get_mut("appSettings").filter(|s| s.truthy()).and_then(|s| s.get_mut("permissionsSettings")).filter(|p| p.truthy())
         .and_then(|p| p.get_mut("userDefinedPermissions")).filter(|u| u.truthy()) {
         for perm in perms {
@@ -477,7 +428,6 @@ pub fn migrate(data: &mut J) -> IndexMap<String, J> {
             }
         }
     }
-    // The authentication's pages.
     if let Some(J::Obj(auth)) = d.get_mut("authPageInfo") {
         for (old, name, new) in [("legacyHomePageNodeKey", "legacyHomePageName", "homePageNodeKeyRef"), ("legacySignInPageNodeKey", "legacySignInPageName", "signInPageNodeKeyRef")] {
             let by_key = pop(auth, old).and_then(|k| page_key(&k, &classes)).filter(J::truthy);
@@ -493,7 +443,6 @@ pub fn migrate(data: &mut J) -> IndexMap<String, J> {
             }
         }
     }
-    // The nav bar's pages in their order.
     if let Some(J::Obj(nav)) = d.get_mut("navBar") {
         for old in ["legacyPageKeyOrder", "legacyPageOrder"] {
             if let Some(list) = pop(nav, old) {
@@ -511,8 +460,6 @@ pub fn migrate(data: &mut J) -> IndexMap<String, J> {
     added
 }
 
-/// The action blocks of a page or component (`classModel.actionComponentsConfig`) as the export writes them:
-/// `<page|component>/id-<root key>/widget-class-action-components/id-<key>.yaml` (`files::project_files`' folders).
 fn own_blocks(data: &J, out: &mut IndexMap<String, J>) {
     let Some(classes) = data.get("widgetClasses").filter(|c| c.truthy()).and_then(J::as_obj) else { return };
     for (reference, widget) in classes {

@@ -1,9 +1,3 @@
-//! Project home, laid out like the original's dashboard (DashboardV2Shell, measured on its live
-//! capture evidence/original-screens20261113/01-home.png at 1440 × 868): a 256-point sidebar
-//! (ProjectsSidebarState.build 0x215b4f8), the creation hero (CreationHeroState 0x2149fac, composer
-//! 0x214a4b8) and the projects grid or list (ProjectsPageState 0x21567dc, card 0x2152494).
-//! Teams, plans and the template marketplace are online in the original; here the workspace is
-//! the person's own ("Personal") and lives on this computer.
 use crate::studio::*;
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
 use serde::{Deserialize, Serialize};
@@ -25,7 +19,6 @@ pub enum Page {
     Billing,
 }
 
-/// The account page's appearance choice (the menu and Account › Appearance).
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub enum Appearance {
     #[default]
@@ -44,7 +37,6 @@ impl Appearance {
     }
 }
 
-/// The Account page's open dialog.
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub enum AccountDialog {
     #[default]
@@ -63,25 +55,19 @@ pub struct Dashboard {
     pub alphabetical: bool,
     pub ai_open: bool,
     pub page: Page,
-    /// The sidebar tag that filters the projects.
     pub tag_filter: Option<String>,
-    /// A tag being typed in the sidebar ("Add a tag").
     pub new_tag: Option<String>,
     pub template_query: String,
     pub(crate) marketplace: crate::marketplace::template_page::State,
     pub(crate) personal_templates: bool,
-    /// The Templates page's kind tab (Apps, Pages, Components, UI Elements) and source filter.
     pub template_kind: usize,
     pub template_source: usize,
     pub store: Option<Store>,
-    /// The bottom-left user menu (dashboard and editor) is open.
     pub user_menu: bool,
     pub profile_name: String,
     pub profile_email: String,
-    /// "Google" in the original's test account, "Local" for a project kept on this computer.
     pub sign_in: String,
     pub appearance: Appearance,
-    /// Index in INTERFACE_SIZES (100% is 3).
     pub interface_size: usize,
     pub new_ui: bool,
     pub account_dialog: AccountDialog,
@@ -105,14 +91,12 @@ impl Dashboard {
 
 pub const INTERFACE_SIZES: [f32; 9] = [0.75, 0.80, 0.90, 1.00, 1.10, 1.25, 1.50, 1.75, 2.00];
 
-/// Tags, pins and recently opened projects, kept beside the projects (dashboard.json).
 #[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Store {
     pub tags: Vec<String>,
     pub project_tags: BTreeMap<String, Vec<String>>,
     pub pinned: Vec<String>,
-    /// (project file, when it was last opened).
     pub recent: Vec<(String, u64)>,
 }
 
@@ -129,7 +113,6 @@ impl Store {
             let _ = std::fs::write(Self::path(), text);
         }
     }
-    /// The sidebar's RECENT list: three projects, the latest first (three of ten in the capture).
     pub fn recent_paths(&self) -> Vec<String> {
         let mut recent = self.recent.clone();
         recent.sort_by(|a, b| b.1.cmp(&a.1));
@@ -143,7 +126,6 @@ impl Store {
 
 pub const RECENT_LIMIT: usize = 3;
 pub const SIDEBAR_WIDTH: f32 = 256.0;
-/// The hero's composer is at most 680 wide (CreationHeroState.build 0x2149fac, double 680).
 pub const COMPOSER_MAX_WIDTH: f32 = 680.0;
 pub const CARD_HEIGHT: f32 = 150.0;
 pub const CARD_GAP: f32 = 16.0;
@@ -158,8 +140,6 @@ impl Palette {
             Self { background: Color32::from_rgb(244, 245, 250), surface: Color32::WHITE, selected: Color32::from_rgb(232, 234, 240),
                 border: Color32::from_rgb(228, 231, 237), text: Color32::from_rgb(25, 29, 36), muted: Color32::from_rgb(104, 112, 123) }
         } else {
-            // Sampled from the original's capture.
-            // Sampled on 01-home.png and converted from the display profile to sRGB.
             Self { background: Color32::from_rgb(0x11, 0x12, 0x15), surface: Color32::from_rgb(0x16, 0x19, 0x1d), selected: Color32::from_rgb(0x1c, 0x21, 0x26),
                 border: Color32::from_rgb(0x26, 0x2c, 0x32), text: Color32::from_rgb(0xf4, 0xf6, 0xf8), muted: Color32::from_rgb(0x9b, 0xa6, 0xaf) }
         }
@@ -178,7 +158,6 @@ impl Palette {
     }
 }
 
-/// The Lucide icons the original's dashboard uses (code points from its IconData).
 pub(crate) mod glyph {
     pub const PROJECTS: char = '\u{e0ff}';
     pub const MANAGE_TEAM: char = '\u{e245}';
@@ -221,7 +200,6 @@ pub(crate) fn bold(size: f32) -> FontId {
     FontId::new(size, crate::render::bold_family())
 }
 
-/// The workspace avatar and user initials (the person's account name on this computer).
 pub(crate) fn user_name() -> String {
     std::env::var("USER").ok().filter(|u| !u.is_empty()).map(|u| {
         let mut c = u.chars();
@@ -233,8 +211,6 @@ fn initials(name: &str) -> String {
     name.chars().filter(|c| c.is_alphanumeric()).take(2).collect::<String>().to_uppercase()
 }
 
-/// The bottom-left user menu, shared by the dashboard's user row and the editor's rail avatar.
-/// `at` is the menu's bottom-left corner (the dashboard) or its left edge at the avatar's bottom.
 pub fn user_menu(app: &mut FlowApp, ui: &mut Ui, at: egui::Pos2, pivot: Align2) {
     if !app.dashboard.user_menu { return; }
     let light = app.dashboard.light;
@@ -279,7 +255,6 @@ pub fn user_menu(app: &mut FlowApp, ui: &mut Ui, at: egui::Pos2, pivot: Align2) 
                     ui.ctx().open_url(egui::OpenUrl::new_tab("https://docs.flutterflow.io/"));
                     app.dashboard.user_menu = false;
                 }
-                // Theme: the original's three-way control (System, Light, Dark).
                 let (r, _) = ui.allocate_exact_size(vec2(262.0, 40.0), Sense::hover());
                 ui.painter().text(r.left_center() + vec2(44.0, 0.0), Align2::LEFT_CENTER, "Theme", FontId::proportional(13.5), p.text);
                 let seg = Rect::from_center_size(pos2(r.right() - 42.0, r.center().y), vec2(84.0, 26.0));
@@ -367,7 +342,6 @@ fn visible_projects(app: &FlowApp) -> Vec<usize> {
     indices
 }
 
-/// A sidebar row (32 high, radius 8; icon at 18, label at 33 from the row's left).
 fn nav_row(ui: &mut Ui, g: char, label: &str, selected: bool, p: Palette) -> egui::Response {
     let (r, response) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::click());
     if selected || response.hovered() {
@@ -380,7 +354,6 @@ fn nav_row(ui: &mut Ui, g: char, label: &str, selected: bool, p: Palette) -> egu
     response
 }
 
-/// A PINNED or RECENT row: 26 high, so rows sit 30 apart.
 fn list_row(ui: &mut Ui, g: char, label: &str, p: Palette) -> egui::Response {
     let (r, response) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::click());
     if response.hovered() { ui.painter().rect_filled(r, 8, p.selected); }
@@ -398,7 +371,6 @@ fn section_header(ui: &mut Ui, text: &str, p: Palette) -> Rect {
 
 fn sidebar(app: &mut FlowApp, ui: &mut Ui, p: Palette, actions: &mut Actions) {
     let store = app.dashboard.store.clone().unwrap_or_default();
-    // Workspace switcher: avatar, name, chevrons (one local workspace).
     ui.add_space(56.0);
     let (r, team) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
     let avatar = Rect::from_center_size(pos2(r.left() + 19.0, r.center().y), vec2(22.0, 22.0));
@@ -423,7 +395,6 @@ fn sidebar(app: &mut FlowApp, ui: &mut Ui, p: Palette, actions: &mut Actions) {
     if nav_row(ui, glyph::TEMPLATES, "Templates", page == Page::Templates, p).clicked() { app.dashboard.page = Page::Templates; }
     if nav_row(ui, glyph::RESOURCES, "Resources", page == Page::Resources, p).clicked() { app.dashboard.page = Page::Resources; }
 
-    // TAGS with its add button.
     ui.add_space(29.0);
     let header = section_header(ui, "Tags", p);
     let add = Rect::from_center_size(pos2(header.right() - 15.0, header.center().y), vec2(32.0, 32.0));
@@ -455,7 +426,6 @@ fn sidebar(app: &mut FlowApp, ui: &mut Ui, p: Palette, actions: &mut Actions) {
         app.dashboard.new_tag = Some(String::new());
     }
 
-    // PINNED.
     ui.add_space(27.0);
     section_header(ui, "Pinned", p);
     let find = |path: &str| app.projects.iter().position(|e| e.path.display().to_string() == path);
@@ -467,7 +437,6 @@ fn sidebar(app: &mut FlowApp, ui: &mut Ui, p: Palette, actions: &mut Actions) {
     for i in pinned {
         if list_row(ui, glyph::PIN, &app.projects[i].project.name.clone(), p).clicked() { actions.open = Some(i); }
     }
-    // RECENT.
     ui.add_space(28.0);
     section_header(ui, "Recent", p);
     for path in store.recent_paths() {
@@ -476,7 +445,6 @@ fn sidebar(app: &mut FlowApp, ui: &mut Ui, p: Palette, actions: &mut Actions) {
         }
     }
 
-    // Bottom: where projects are kept, and the person.
     let mut user_row_rect = None;
     ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
         ui.add_space(2.0);
@@ -506,15 +474,6 @@ fn sidebar(app: &mut FlowApp, ui: &mut Ui, p: Palette, actions: &mut Actions) {
     }
 }
 
-/// The top-right buttons (ShellTopBar.build 0x287c2f4): Help & support, Toggle appearance and
-/// Notifications, 36 apart.
-
-/// Account settings (the page behind the user menu's "Account settings"): profile, sign-in,
-/// appearance, interface size and New UI, in the dashboard's shell.
-
-/// The workspace's Billing page (the Account page's Billing button and the sidebar's Manage Team):
-/// plan, payment, seats and add-ons, as the original's workspace settings. Plans and payments
-/// themselves live online; the buttons say so instead of pretending.
 fn billing_page(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p: Palette) {
     ui.add_space(95.0);
     let width = (ui.available_width() - 64.0).max(720.0);
@@ -544,7 +503,6 @@ fn billing_page(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p: 
             ui.add_space(2.0);
             ui.label(RichText::new("Growth plan · 1 of 1 seats in use").size(13.0).color(p.muted));
             ui.add_space(18.0);
-            // Tabs, Billing selected.
             ui.horizontal(|ui| {
                 for (i, tab) in ["Members", "Libraries", "Assets", "Best practices", "Billing", "Activity", "Settings"].into_iter().enumerate() {
                     let selected = i == 4;
@@ -557,7 +515,6 @@ fn billing_page(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p: 
             ui.add_space(2.0);
             account_rule(ui, p);
             ui.add_space(18.0);
-            // Plan and Payment cards.
             ui.horizontal(|ui| {
                 let card_w = (ui.available_width() - 14.0) / 2.0;
                 for plan in [true, false] {
@@ -640,7 +597,6 @@ fn account_page(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p: 
         ui.add_space(32.0);
         ui.vertical(|ui| {
             ui.set_width(width);
-            // Back, title and Billing.
             ui.horizontal(|ui| {
                 let (r, back) = ui.allocate_exact_size(vec2(26.0, 30.0), Sense::click());
                 paint_glyph(ui, r.center(), '\u{e048}', 18.0, p.text);
@@ -660,7 +616,6 @@ fn account_page(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p: 
             ui.add_space(14.0);
             account_rule(ui, p);
 
-            // Profile.
             ui.add_space(24.0);
             ui.scope(|ui| {
                 ui.spacing_mut().item_spacing.y = 1.0;
@@ -676,7 +631,7 @@ fn account_page(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p: 
                 ui.vertical(|ui| {
                     ui.label(RichText::new("Name").size(12.0).color(p.muted));
                     let name = ui.add_sized([415.0, 32.0], egui::TextEdit::singleline(&mut dashboard.profile_name).vertical_align(egui::Align::Center));
-                    if name.changed() { /* kept until Save changes */ }
+                    if name.changed() { }
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
                         ui.vertical(|ui| {
@@ -714,7 +669,6 @@ fn account_page(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p: 
             ui.add_space(20.0);
             account_rule(ui, p);
 
-            // Sign in.
             ui.add_space(20.0);
             let google = dashboard.sign_in == "Google";
             ui.scope(|ui| {
@@ -756,7 +710,6 @@ fn account_page(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p: 
             ui.add_space(20.0);
             account_rule(ui, p);
 
-            // Appearance.
             ui.add_space(20.0);
             ui.label(RichText::new("Appearance").size(16.0).strong().color(p.text));
             ui.label(RichText::new("How the console looks on this device.").size(14.0).color(p.muted));
@@ -769,7 +722,6 @@ fn account_page(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p: 
             ui.add_space(24.0);
             account_rule(ui, p);
 
-            // Interface size.
             ui.add_space(24.0);
             ui.label(RichText::new("Interface size").size(16.0).strong().color(p.text));
             ui.label(RichText::new("How large text and controls are drawn on this device.").size(14.0).color(p.muted));
@@ -784,7 +736,6 @@ fn account_page(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p: 
             ui.add_space(24.0);
             account_rule(ui, p);
 
-            // New UI.
             ui.add_space(24.0);
             ui.label(RichText::new("New UI").size(16.0).strong().color(p.text));
             ui.label(RichText::new("The new dashboard and builder, on all your devices. Turn it off to go back to the classic UI.").size(14.0).color(p.muted));
@@ -809,7 +760,6 @@ fn lucide_label(glyph: char, size: f32, color: Color32) -> RichText {
     RichText::new(glyph.to_string()).font(lucide_font(size)).color(color)
 }
 
-/// The original's white pill: the selected option is white with dark text, the others plain.
 fn account_segment(ui: &mut Ui, value: &mut Appearance, options: &[(&str, Appearance)], p: Palette) -> bool {
     let mut changed = false;
     ui.horizontal(|ui| {
@@ -1007,7 +957,6 @@ fn top_bar(dashboard: &mut Dashboard, ui: &Ui, area: Rect, p: Palette) {
     }
 }
 
-/// An outlined pill button with a Lucide icon ("Start from a template", "Start blank").
 fn pill(ui: &mut Ui, at: Rect, g: char, label: &str, p: Palette) -> egui::Response {
     let resp = ui.interact(at, egui::Id::new(("dashboard_pill", label)), Sense::click());
     ui.painter().rect(at, 16, if resp.hovered() { p.selected } else { p.background }, Stroke::new(1.0, p.border), StrokeKind::Inside);
@@ -1021,8 +970,6 @@ fn pill_width(ui: &Ui, label: &str) -> f32 {
     ui.painter().layout_no_wrap(label.into(), FontId::proportional(14.0), Color32::WHITE).size().x + 47.0
 }
 
-/// The creation hero: "What should we build?" (_buildHeading 0x214b390), the composer and the two
-/// doors (QuietDoor 0x2897808). Returns its bottom.
 fn hero(home_ai: &mut HomeAi, dashboard: &mut Dashboard, dialogs: &mut Dialogs, ui: &mut Ui, area: Rect, top: f32, p: Palette) -> f32 {
     let cx = area.center().x;
     ui.painter().text(pos2(cx, top + 130.0), Align2::CENTER_CENTER, "What should we build?", FontId::proportional(32.0), p.text);
@@ -1033,7 +980,6 @@ fn hero(home_ai: &mut HomeAi, dashboard: &mut Dashboard, dialogs: &mut Dialogs, 
     ui.put(edit_rect, egui::TextEdit::multiline(&mut home_ai.prompt).id_salt("dashboard_prompt")
         .hint_text(RichText::new("Describe the app you want to build...").color(p.muted).size(16.0))
         .font(FontId::proportional(16.0)).frame(false).desired_rows(2));
-    // App idea examples (_buildExamplesMenu 0x214ac20: "Try one of these").
     let chip = Rect::from_min_size(pos2(composer.left() + 15.0, composer.top() + 78.0), vec2(167.0, 27.0));
     let chip_resp = ui.interact(chip, egui::Id::new("dashboard_examples"), Sense::click());
     ui.painter().rect(chip, 6, if chip_resp.hovered() { p.selected } else { p.surface }, Stroke::new(1.0, p.border), StrokeKind::Inside);
@@ -1046,7 +992,6 @@ fn hero(home_ai: &mut HomeAi, dashboard: &mut Dashboard, dialogs: &mut Dialogs, 
             if ui.button(*example).clicked() { home_ai.prompt = example.to_string(); ui.close(); }
         }
     });
-    // RoundSubmitButton (0x28975b4): "Start building from prompt".
     let send = Rect::from_center_size(pos2(composer.right() - 32.0, composer.top() + 92.0), vec2(34.0, 34.0));
     let ready = !home_ai.prompt.trim().is_empty();
     let send_resp = ui.interact(send, egui::Id::new("dashboard_send"), Sense::click()).on_hover_text("Start building from prompt");
@@ -1054,7 +999,6 @@ fn hero(home_ai: &mut HomeAi, dashboard: &mut Dashboard, dialogs: &mut Dialogs, 
     paint_glyph(ui, send.center(), glyph::SEND, 15.0, if ready { Color32::WHITE } else { Color32::from_rgb(0x69, 0x67, 0x80) });
     send_resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Start building from prompt"));
     if send_resp.clicked() && ready { dashboard.ai_open = true; }
-    // The two doors.
     let (a, b) = ("Start from a template", "Start blank");
     let (wa, wb) = (pill_width(ui, a), pill_width(ui, b));
     let left = cx - (wa + 13.0 + wb) / 2.0;
@@ -1068,7 +1012,6 @@ fn hero(home_ai: &mut HomeAi, dashboard: &mut Dashboard, dialogs: &mut Dialogs, 
     top + 343.0
 }
 
-/// Example prompts of the original's App idea examples menu (strings in the App).
 pub const IDEA_EXAMPLES: &[&str] = &[
     "A music streaming app inspired by Spotify",
     "A language learning flashcard app",
@@ -1077,9 +1020,7 @@ pub const IDEA_EXAMPLES: &[&str] = &[
     "A local events discovery app",
 ];
 
-/// Width of the projects list on a wide page (round13/home/dashboard.png).
 const PROJECTS_MAX_WIDTH: f32 = 1056.0;
-/// "Search in <team>..." (round13/home/dashboard.png); the team here is "Personal".
 const SEARCH_HINT: &str = "Search in Personal...";
 
 fn projects_page(app: &mut FlowApp, ui: &mut Ui, generating: bool, p: Palette, actions: &mut Actions) {
@@ -1091,19 +1032,15 @@ fn projects_page(app: &mut FlowApp, ui: &mut Ui, generating: bool, p: Palette, a
     let body = if app.dashboard.list { rows.max(indices.len()) as f32 * LIST_ROW_HEIGHT } else { rows as f32 * (CARD_HEIGHT + CARD_GAP) };
     let height = 492.0 + body.max(120.0) + 64.0;
     let (area, _) = ui.allocate_exact_size(vec2(full.width(), height), Sense::hover());
-    // round13/home/dashboard.png: the projects are 1056 wide, centred (cards 341, gap 16), when
-    // the page is wide enough (the maximum is measured, the rule estimated).
     let width = (area.width() - 128.0).min(PROJECTS_MAX_WIDTH);
     let content = Rect::from_center_size(pos2(area.center().x, area.center().y), vec2(width, area.height()));
     hero(&mut app.home_ai, &mut app.dashboard, &mut app.dialogs, ui, area, area.top(), p);
 
-    // Header: "Projects" and the count, search, grid / list.
     let y = area.top() + 447.0;
     ui.painter().text(pos2(content.left(), y), Align2::LEFT_CENTER, "Projects", bold(17.0), p.text);
     let w = ui.painter().layout_no_wrap("Projects".into(), bold(17.0), p.text).size().x;
     ui.painter().text(pos2(content.left() + w + 13.0, y), Align2::LEFT_CENTER, app.projects.len().to_string(), FontId::proportional(14.0), p.muted);
     if !app.unreadable_projects.is_empty() {
-        // Not in the original: a project file that can't be read used to disappear from the list without a word.
         let count = ui.painter().layout_no_wrap(app.projects.len().to_string(), FontId::proportional(14.0), p.muted).size().x;
         let n = app.unreadable_projects.len();
         let label = format!("⚠ {n} unreadable");
@@ -1150,13 +1087,11 @@ fn projects_page(app: &mut FlowApp, ui: &mut Ui, generating: bool, p: Palette, a
     }
 }
 
-/// The project's icon: the original falls back to a tile of its own mark (ProjectIcon 0x2898e6c), here FullApp's.
 fn project_icon(ui: &Ui, r: Rect) {
     ui.painter().rect_filled(r, 8, Color32::BLACK);
     crate::brand::paint_mark(ui.painter(), r.shrink(r.width() * 0.24), Color32::from_rgb(0xc9, 0xc4, 0xff), Color32::from_rgb(0x67, 0xe8, 0xf9));
 }
 
-/// The owner and where the project lives ("Personal", ProjectSharingLabel 0x289995c).
 fn sharing_label(ui: &Ui, right_center: egui::Pos2, p: Palette) -> f32 {
     let galley = ui.painter().layout_no_wrap("Personal".into(), FontId::proportional(13.0), p.muted);
     let w = galley.size().x;
@@ -1208,17 +1143,11 @@ fn project_row(app: &FlowApp, ui: &mut Ui, r: Rect, i: usize, generating: bool, 
     response.context_menu(|ui| project_menu(ui, app, i, generating, actions));
 }
 
-/// A page's title (centre 110) and subtitle (centre 144), 32 from the sidebar.
 fn page_header(ui: &Ui, area: Rect, title: &str, subtitle: &str, p: Palette) {
     ui.painter().text(pos2(area.left() + 32.0, area.top() + 110.0), Align2::LEFT_CENTER, title, bold(26.0), p.text);
     ui.painter().text(pos2(area.left() + 32.0, area.top() + 144.0), Align2::LEFT_CENTER, subtitle, FontId::proportional(14.0), p.muted);
 }
 
-/// Templates: the original lists FlutterFlow's online marketplace (categories, Mobile / Web);
-/// here, the local marketplace (`marketplace`): the projects the person exported from their
-/// FlutterFlow account and imported, the templates they saved, and the starters that come with
-/// the app, by kind and source, searchable. An app opens as a new project; a page, component or
-/// element goes into the open project.
 fn templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
     if app.dashboard.personal_templates {
         ui.add_space(54.0);
@@ -1248,7 +1177,6 @@ fn personal_templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
     ui.put(Rect::from_min_max(pos2(search.left() + 34.0, search.top() + 4.0), pos2(search.right() - 8.0, search.bottom() - 4.0)),
         egui::TextEdit::singleline(&mut app.dashboard.template_query).id_salt("dashboard_template_search").frame(false)
             .hint_text(RichText::new("Search templates...").color(p.muted)).font(FontId::proportional(15.0)).vertical_align(egui::Align::Center));
-    // Bringing templates in and out.
     let mut x = search.right() + 16.0;
     let mut button = |ui: &mut Ui, label: &str, tip: &str| -> bool {
         let w = ui.painter().layout_no_wrap(label.into(), FontId::proportional(13.5), p.text).size().x + 24.0;
@@ -1285,7 +1213,6 @@ fn personal_templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
             match market::export_to(&path, &mine) { Ok(n) => app.editor.toast(format!("Exported {n} templates")), Err(e) => app.editor.toast(e) }
         }
     }
-    // Kind tabs, then the sources.
     let mut tx = area.left() + 32.0;
     for (i, k) in kinds.iter().enumerate() {
         let label = k.label();
@@ -1329,8 +1256,6 @@ fn personal_templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
         let what = if kind == ItemKind::App { "Opens as a new project.".to_string() } else { format!("Adds it to {}.", app.editor.project.name) };
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, item.name.clone()));
         let resp = resp.on_hover_text(format!("{}\n{what}", item.description));
-        // The person's own templates can be removed (the blocks saved before the marketplace stay
-        // in their own file).
         if item.source != market::BUILT_IN && !item.id.starts_with(&format!("{}:Saved:", market::MINE)) {
             resp.context_menu(|ui| {
                 if ui.button("Remove from my templates").clicked() {
@@ -1384,12 +1309,10 @@ fn personal_templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
     }
 }
 
-/// Resources: the Resources tab's Learn and Help and tools cards (the Changelog tab is online).
 fn resources_page(ui: &mut Ui, p: Palette) {
     let full = ui.max_rect();
     let (area, _) = ui.allocate_exact_size(vec2(full.width(), 730.0), Sense::hover());
     page_header(ui, area, "Resources", "Learn FullApp, get help, and see what shipped.", p);
-    // Tabs: "Resources" selected, underlined; the rule spans the page.
     let left = area.left() + 32.0;
     let right = area.right() - 32.0;
     let tab_w = ui.painter().layout_no_wrap("Resources".into(), FontId::proportional(15.0), p.text).size().x + 24.0;
@@ -1554,7 +1477,6 @@ mod tests {
         for size in [[1100.0, 700.0], [1440.0, 868.0]] {
             let ctx = egui::Context::default();
             let mut app = fixture(&ctx);
-            // The composer's send button opens the AI builder with the prompt (RoundSubmitButton).
             app.home_ai.prompt = IDEA_EXAMPLES[0].into();
             ui_test::click(&ctx, &mut app, size, "\u{e04a}");
             assert!(app.dashboard.ai_open);
@@ -1569,7 +1491,6 @@ mod tests {
             ui_test::click(&ctx, &mut app, size, "Travel App");
             assert!(app.view == View::Editor);
             assert_eq!(app.project.name, "Travel App");
-            // Opening it puts it first in RECENT.
             assert_eq!(app.dashboard.store.as_ref().unwrap().recent_paths(), vec!["Travel App.json".to_string()]);
         }
     }
@@ -1585,7 +1506,6 @@ mod tests {
         assert_eq!(app.dashboard.page, Page::Resources);
         ui_test::click(&ctx, &mut app, size, "Projects");
         assert_eq!(app.dashboard.page, Page::Projects);
-        // A tag filters the projects tagged with it; a pin lists the project under PINNED.
         let mut store = Store::default();
         store.tags.push("Clients".into());
         store.project_tags.insert("Shop.json".into(), vec!["Clients".into()]);
@@ -1596,7 +1516,6 @@ mod tests {
         let shown: Vec<_> = visible_projects(&app).into_iter().map(|i| app.projects[i].project.name.clone()).collect();
         assert_eq!(shown, vec!["Shop".to_string()]);
         ui_test::frame(&ctx, &mut app, size, vec![]);
-        // "No pinned projects yet" only without pins.
         let out = ui_test::frame(&ctx, &mut app, size, vec![]);
         let texts: Vec<String> = out.shapes.iter().filter_map(|s| match &s.shape { egui::Shape::Text(t) => Some(t.galley.job.text.clone()), _ => None }).collect();
         assert!(!texts.iter().any(|t| t == "No pinned projects yet"));

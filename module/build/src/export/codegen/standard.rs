@@ -1,19 +1,6 @@
-//! The passes over the whole export (PLAN_CODE_PROPRE.md phases 4, 6 and 6c), run by `all_files` after every file is
-//! written (`finish`). The generator writes each expression as it is exported; these passes work on whole files: the
-//! widgets of FullApp go to a file each and the helpers to a file by subject (lots 4f, 4g: `split_support`), each Dart
-//! file imports what it uses (Provider, gen-l10n's texts) and keeps only the imports it uses (lot 4a), the theme file
-//! gets `AppThemeNames` when some code reads it. Three passes need the finished code: the `context.mounted` guard after
-//! an `await` (`standard_mounted`), the lints' small forms (`standard_lints`) and `const` (`standard_const`). The
-//! person's custom code written with FlutterFlow's names says the standard ones (`custom_code`, called by
-//! crate::editor::data::sources when it exports the code), and its theme and texts Flutter's (`standard_theme`, `standard_l10n`).
-//!
-//! The passes read the Dart word by word (`parts`): a string's text and a comment are never changed (an
-//! interpolation, `${…}` or `$name`, is code).
-
 use super::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-/// The passes over every file of the export (see the top of this file).
 pub fn finish(project: &Project, files: &mut Vec<CodeFile>) {
     let names = &Names::STANDARD;
     super::standard_state::finish(names, files);
@@ -27,20 +14,14 @@ pub fn finish(project: &Project, files: &mut Vec<CodeFile>) {
     super::standard_const::finish(files);
 }
 
-// ---------------------------------------------------------------- reading Dart word by word
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Part {
-    /// Code outside strings.
     Code,
-    /// Code inside a string: an interpolation (`${…}`, `$name`).
     Interpolation,
-    /// A string's text, with its quotes.
     Text,
     Comment,
 }
 
-/// The parts of a Dart text, in order and covering it whole: code, strings' text, comments, interpolations.
 pub(crate) fn parts(src: &str) -> Vec<(std::ops::Range<usize>, Part)> {
     let mut out = vec![];
     lex_code(src.as_bytes(), 0, false, Part::Code, &mut out);
@@ -51,7 +32,6 @@ pub(crate) fn parts(src: &str) -> Vec<(std::ops::Range<usize>, Part)> {
 fn ident_start(c: u8) -> bool { c.is_ascii_alphabetic() || c == b'_' }
 fn ident_char(c: u8) -> bool { c.is_ascii_alphanumeric() || c == b'_' || c == b'$' }
 
-/// Code from `i` to the end, or (`in_braces`) to the `}` that closes an interpolation, whose position it returns.
 fn lex_code(b: &[u8], mut i: usize, in_braces: bool, part: Part, out: &mut Vec<(std::ops::Range<usize>, Part)>) -> usize {
     let mut start = i;
     let mut depth = 0usize;
@@ -96,7 +76,6 @@ fn lex_code(b: &[u8], mut i: usize, in_braces: bool, part: Part, out: &mut Vec<(
     b.len()
 }
 
-/// A string literal starting at `i` (its `r` if raw): its text and interpolations; returns its end.
 fn lex_string(b: &[u8], i: usize, raw: bool, out: &mut Vec<(std::ops::Range<usize>, Part)>) -> usize {
     let q0 = if raw { i + 1 } else { i };
     let q = b[q0];
@@ -134,7 +113,6 @@ fn lex_string(b: &[u8], i: usize, raw: bool, out: &mut Vec<(std::ops::Range<usiz
     b.len()
 }
 
-/// `src` with each identifier of its code that `rename` names again replaced (strings' text and comments kept).
 pub(crate) fn rename_identifiers(src: &str, rename: impl Fn(&str) -> Option<String>) -> String {
     let mut out = String::with_capacity(src.len());
     for (range, part) in parts(src) {
@@ -159,16 +137,9 @@ pub(crate) fn rename_identifiers(src: &str, rename: impl Fn(&str) -> Option<Stri
     out
 }
 
-// ---------------------------------------------------------------- the custom code
-
-/// The custom code of a project in the standard style, written with FlutterFlow's names (every project made before,
-/// and FlutterFlow's imports): its code says the standard ones (classes and helpers of the table, the pages' and
-/// components' classes) and its imports the standard files; the automatic imports' comment names the product.
-/// Strings' text and the person's comments are kept. Phase 5 does the same when a project is opened.
 pub fn custom_code(project: &Project, source: &str) -> String {
     let (old, new) = (&Names::FLUTTERFLOW, &Names::STANDARD);
     let mut words: HashMap<String, String> = HashMap::new();
-    // The names of classes and helpers (not the files, suffixes and words of the table's end).
     for field in Names::FIELDS.iter().filter(|f| !Names::is_file_field(f) && !f.ends_with("_suffix") && !NOT_IDENTIFIERS.contains(f)) {
         let (from, to) = (old.get(field).unwrap(), new.get(field).unwrap());
         if from != to && !to.is_empty() { words.insert(from.into(), to.into()); }
@@ -187,9 +158,7 @@ pub fn custom_code(project: &Project, source: &str) -> String {
     }
     paths.push((format!("/{}/", old.support_dir), format!("/{}/", new.support_dir)));
     let text = rename_identifiers(source, |word| words.get(word).cloned());
-    // `AppState()`: the one way to the state without a BuildContext (lot 4b).
     let text = super::standard_state::custom_code_instance(new, &text);
-    // The paths of the import and export directives (`import '/core/util.dart';`).
     let mut out = String::with_capacity(text.len());
     for line in text.split_inclusive('\n') {
         let directive = line.starts_with("import ") || line.starts_with("export ");
@@ -208,13 +177,8 @@ pub fn custom_code(project: &Project, source: &str) -> String {
     out
 }
 
-/// The fields of the table that aren't names of the code.
 const NOT_IDENTIFIERS: [&str; 5] = ["support_dir", "private_prefix", "persist_prefix", "brightness_define", "product"];
 
-// ---------------------------------------------------------------- the support files by subject (lots 4f, 4g)
-
-/// The widgets of FullApp, each in a file of its own under lib/core/widgets/ (named after its class: `FullTimer`,
-/// `widgets/full_timer.dart`), with the names that go with it (its controller, options, helpers): fields of the table.
 const WIDGET_FILES: &[&[&str]] = &[
     &["button"],
     &["icon_button"],
@@ -241,12 +205,10 @@ const WIDGET_FILES: &[&[&str]] = &[
     &["mux_broadcast"],
     &["ad_banner", "ad_mob_supported", "ad_mob_initialize"],
     &["google_map", "move_google_map", "google_map_controllers"],
-    // In the standard style the button's options are only the Place Picker's (crate::widget::support).
     &["place_picker", "place", "places_error", "place_of", "button_options"],
     &["animated_widget", "run_widget_animation", "flip_effect", "radians_per_degree"],
 ];
 
-/// The helpers by subject, in lib/core/<subject>.dart: fields of the table, or names of the exported code.
 const SUBJECT_FILES: &[(&str, &[&str])] = &[
     ("random.dart", &["random_int", "random_double", "random_string", "random_color", "random_name", "random_image", "random_date"]),
     ("dates.dart", &["format_date", "chat_time"]),
@@ -257,7 +219,6 @@ const SUBJECT_FILES: &[(&str, &[&str])] = &[
     ("queries.dart", &["backend_query", "query_request_key", "query_path", "query_limit", "clear_query_cache", "clear_query_cache_named", "backend_configurations", "backend_stream", "firestore_query", "supabase_query", "algolia_query", "listen_to_loaded_documents"]),
 ];
 
-/// Where a top-level name of a support file goes, from lib/core/ (`widgets/full_timer.dart`, `random.dart`).
 fn destination(n: &Names, name: &str) -> Option<String> {
     let named = |field: &str| n.get(field).unwrap_or(field) == name;
     if let Some(group) = WIDGET_FILES.iter().find(|group| group.iter().any(|f| named(f))) {
@@ -266,15 +227,12 @@ fn destination(n: &Names, name: &str) -> Option<String> {
     SUBJECT_FILES.iter().find(|(_, fields)| fields.iter().any(|f| named(f))).map(|(file, _)| file.to_string())
 }
 
-/// A top-level part of a Dart file: a declaration with the comments before it, or a directive.
 struct Item {
     range: std::ops::Range<usize>,
     directive: bool,
-    /// The names it declares (an extension's members too).
     names: Vec<String>,
 }
 
-/// The top-level parts of a Dart file, in order and covering it whole (but what follows the last one).
 fn items(src: &str) -> Vec<Item> {
     let b = src.as_bytes();
     let mut ends = vec![];
@@ -288,7 +246,6 @@ fn items(src: &str) -> Vec<Item> {
                 b'}' => {
                     depth = depth.saturating_sub(1);
                     if depth == 0 {
-                        // The end of a body (class, function), unless the declaration goes on (`};`, `}.x`, `},`).
                         let next = src[i + 1..].trim_start().bytes().next();
                         if !matches!(next, Some(b';' | b'.' | b',' | b')' | b'?' | b'[')) { ends.push(i + 1); }
                     }
@@ -301,7 +258,6 @@ fn items(src: &str) -> Vec<Item> {
     let mut out = vec![];
     let mut start = 0;
     for end in ends {
-        // The rest of its line (spaces and the line break).
         let rest = src[end..].find('\n').filter(|&p| src[end..end + p].trim().is_empty()).map_or(end, |p| end + p + 1);
         let text = src[start..rest].trim_start();
         let directive = ["import ", "export ", "library ", "part "].iter().any(|d| text.lines().find(|l| !l.trim_start().starts_with("//") && !l.trim().is_empty()).is_some_and(|l| l.starts_with(d)));
@@ -314,8 +270,6 @@ fn items(src: &str) -> Vec<Item> {
     out
 }
 
-/// The packages the support files import whole for their helpers, with the names the helpers use: a file split out
-/// keeps such an import only when its code uses one of them (an import it doesn't use was an `unused_import`).
 const HELPER_PACKAGES: &[(&str, &[&str])] = &[
     ("package:video_player/", &["VideoPlayerController", "VideoPlayer"]),
     ("package:chewie/", &["Chewie", "ChewieController"]),
@@ -334,22 +288,16 @@ const HELPER_PACKAGES: &[(&str, &[&str])] = &[
     ("package:flutter_animate/", &["Animate", "animate", "BlurEffect", "CustomEffect", "FadeEffect", "FlipEffect", "MoveEffect", "RotateEffect", "SaturateEffect", "ScaleEffect", "ShakeEffect", "ShimmerEffect", "TintEffect", "Effect"]),
 ];
 
-/// Whether `text`'s code uses `name`.
 fn uses(text: &str, name: &str) -> bool {
     let u = usage(text, &[]);
     u.all.contains(name)
 }
 
-/// The widgets of FullApp and the helpers, out of the big support files (widgets.dart, variable_sources.dart,
-/// inspector_runtime.dart…) into a file each (lib/core/widgets/full_timer.dart) or by subject (lib/core/random.dart);
-/// each file that uses one imports its file, and a file nothing imports is left out (a widget the project doesn't use).
 fn split_support(n: &Names, files: &mut Vec<CodeFile>) -> BTreeSet<String> {
     let package = files.iter().find(|f| f.path == "pubspec.yaml").and_then(|f| f.text.lines().next()?.strip_prefix("name: ").map(|n| n.trim().to_string())).unwrap_or_default();
     let core = format!("lib/{}/", n.support_dir);
-    // What goes where: destination path → (imports, the sources it comes from, its code).
     let mut moved: BTreeMap<String, (BTreeSet<String>, BTreeSet<String>, String)> = BTreeMap::new();
     let mut emptied = vec![];
-    // The names each source file gave and no longer gives.
     let mut moved_out: HashMap<String, HashSet<String>> = HashMap::new();
     for file in files.iter_mut() {
         let Some(rest) = file.path.strip_prefix(&core) else { continue };
@@ -361,12 +309,10 @@ fn split_support(n: &Names, files: &mut Vec<CodeFile>) -> BTreeSet<String> {
             it.names.iter().find_map(|name| destination(n, name)).map(|d| format!("{core}{d}")).filter(|d| *d != file.path)
         }).collect();
         if dest.iter().all(Option::is_none) { continue; }
-        // A private declaration goes with the declarations that use it, when they all go to the same file.
         loop {
             let mut changed = false;
             for i in 0..items.len() {
                 if dest[i].is_some() || items[i].directive || items[i].names.is_empty() || !items[i].names.iter().all(|n| n.starts_with('_')) { continue; }
-                // Its users, but the private ones not placed yet (two private classes name each other).
                 let users: Vec<&Option<String>> = (0..items.len())
                     .filter(|&j| j != i && !items[j].directive && (dest[j].is_some() || !items[j].names.iter().all(|n| n.starts_with('_'))))
                     .filter(|&j| items[i].names.iter().any(|name| uses(&file.text[items[j].range.clone()], name)))
@@ -378,7 +324,6 @@ fn split_support(n: &Names, files: &mut Vec<CodeFile>) -> BTreeSet<String> {
             if !changed { break; }
         }
         let imports: BTreeSet<String> = items.iter().filter(|it| it.directive).map(|it| file.text[it.range.clone()].trim().to_string()).filter(|d| d.starts_with("import ")).map(|d| {
-            // A relative path is said from lib/ (the file moves to another folder).
             let uri = d.split('\'').nth(1).unwrap_or_default().to_string();
             match resolve(&file.path, &uri, &package) {
                 Some(path) if !uri.starts_with('/') && !uri.starts_with("package:") => d.replacen(&format!("'{uri}'"), &format!("'/{}'", path.trim_start_matches("lib/")), 1),
@@ -401,7 +346,6 @@ fn split_support(n: &Names, files: &mut Vec<CodeFile>) -> BTreeSet<String> {
             }
         }
         kept.push_str(&file.text[at..]);
-        // The helpers' packages its code no longer uses.
         let used = usage(&kept, &directives(&kept).iter().map(|d| d.range.clone()).collect::<Vec<_>>());
         let unused: Vec<_> = directives(&kept).into_iter().filter(|d| !d.export && d.prefix.is_none() && d.show.is_none())
             .filter(|d| HELPER_PACKAGES.iter().any(|(prefix, names)| d.uri.starts_with(prefix) && !names.iter().any(|n| used.all.contains(*n))))
@@ -409,12 +353,9 @@ fn split_support(n: &Names, files: &mut Vec<CodeFile>) -> BTreeSet<String> {
         for range in unused.into_iter().rev() { kept.replace_range(range, ""); }
         file.text = tidy_shows(&kept);
         moved_out.insert(file.path.clone(), items.iter().zip(&dest).filter(|(_, d)| d.is_some()).flat_map(|(it, _)| it.names.clone()).collect::<HashSet<_>>());
-        // Without declarations nor exports but Dart's names (the widgets file keeps those of the packages).
         if self::items(&file.text).iter().all(|it| it.directive) && directives(&file.text).iter().all(|d| !d.export || (d.uri.starts_with("dart:") && d.show.is_some())) { emptied.push(file.path.clone()); }
     }
     if moved.is_empty() { return BTreeSet::new(); }
-    // A file left with Dart's names only goes when another file gives them too, or no file uses them
-    // (`export 'dart:convert' show jsonDecode;`, also exported by variable_sources.dart).
     let all_used: HashSet<String> = files.iter().filter(|f| f.path.ends_with(".dart") && !emptied.contains(&f.path)).flat_map(|f| usage(&f.text, &directives(&f.text).iter().map(|d| d.range.clone()).collect::<Vec<_>>()).all).collect();
     let candidates = emptied.clone();
     let given_elsewhere = |uri: &str, name: &str, from: &str| files.iter().any(|f| f.path != from && !candidates.contains(&f.path) && directives(&f.text).iter().any(|d| d.export && d.uri == uri && d.show.as_ref().is_some_and(|s| s.iter().any(|n| n == name))));
@@ -422,13 +363,11 @@ fn split_support(n: &Names, files: &mut Vec<CodeFile>) -> BTreeSet<String> {
         let Some(file) = files.iter().find(|f| f.path == *path) else { return true };
         directives(&file.text).iter().filter(|d| d.export).all(|d| d.show.iter().flatten().all(|n| !all_used.contains(n) || given_elsewhere(&d.uri, n, path)))
     });
-    // The files left without declarations go, with the directives that name them.
     files.retain(|f| !emptied.contains(&f.path));
     for file in files.iter_mut().filter(|f| f.path.ends_with(".dart")) {
         let gone: Vec<_> = directives(&file.text).into_iter().filter(|d| resolve(&file.path, &d.uri, &package).is_some_and(|p| emptied.contains(&p))).map(|d| d.range).collect();
         for range in gone.into_iter().rev() { file.text.replace_range(range, ""); }
     }
-    // An import showing a name that moved shows it no more (the import of its new file is added below).
     for file in files.iter_mut().filter(|f| f.path.ends_with(".dart")) {
         let mut edits = vec![];
         for d in directives(&file.text).into_iter().filter(|d| !d.export && d.prefix.is_none()) {
@@ -441,7 +380,6 @@ fn split_support(n: &Names, files: &mut Vec<CodeFile>) -> BTreeSet<String> {
         }
         for (range, text) in edits.into_iter().rev() { file.text.replace_range(range, &text); }
     }
-    // The new files: the imports of the files they come from (and those files), then their code.
     let mut written = BTreeSet::new();
     for (path, (imports, sources, code)) in moved {
         let used = usage(&code, &[]);
@@ -452,7 +390,6 @@ fn split_support(n: &Names, files: &mut Vec<CodeFile>) -> BTreeSet<String> {
                 _ => true,
             }
         }).collect();
-        // A source file's own names (not those it exports, which its code never saw), when the code uses one.
         for source in sources.iter().filter(|s| !emptied.contains(s)) {
             let Some(text) = files.iter().find(|f| f.path == *source).map(|f| &f.text) else { continue };
             let d = declared(text);
@@ -460,7 +397,6 @@ fn split_support(n: &Names, files: &mut Vec<CodeFile>) -> BTreeSet<String> {
                 head.push(format!("import '/{}';", source.trim_start_matches("lib/")));
             }
         }
-        // Dart's, the packages', then the project's.
         head.sort_by_key(|d| (if d.contains("'dart:") { 0 } else if d.contains("'package:") { 1 } else { 2 }, d.clone()));
         match files.iter_mut().find(|f| f.path == path) {
             Some(file) => {
@@ -479,8 +415,6 @@ fn split_support(n: &Names, files: &mut Vec<CodeFile>) -> BTreeSet<String> {
     written
 }
 
-/// The imports that show names (`import '…' show a, b;`): one per library, showing only the names the code uses (none:
-/// no import). A file split out had its source's, with names its code doesn't use (`unused_shown_name`).
 fn tidy_shows(src: &str) -> String {
     let dirs = directives(src);
     let skip: Vec<_> = dirs.iter().map(|d| d.range.clone()).collect();
@@ -504,7 +438,6 @@ fn tidy_shows(src: &str) -> String {
     out
 }
 
-/// Each Dart file of lib/ imports the `targets` whose names it uses.
 fn add_imports(files: &mut [CodeFile], targets: &BTreeSet<String>, package: &str) {
     let given: Vec<(String, HashSet<String>, HashSet<String>)> = files.iter().filter(|f| targets.contains(&f.path)).map(|f| {
         let d = declared(&f.text);
@@ -531,7 +464,6 @@ fn add_imports(files: &mut [CodeFile], targets: &BTreeSet<String>, package: &str
     }
 }
 
-/// The files `split_support` wrote that no file imports any more (after `prune_imports`): left out, until none is.
 fn drop_unused(files: &mut Vec<CodeFile>, written: &BTreeSet<String>) {
     let package = files.iter().find(|f| f.path == "pubspec.yaml").and_then(|f| f.text.lines().next()?.strip_prefix("name: ").map(|n| n.trim().to_string())).unwrap_or_default();
     loop {
@@ -542,19 +474,14 @@ fn drop_unused(files: &mut Vec<CodeFile>, written: &BTreeSet<String>) {
     }
 }
 
-// ---------------------------------------------------------------- imports (lot 4a)
-
-/// An import or export directive of a Dart file.
 #[derive(Debug, Clone)]
 struct Directive {
-    /// Its text, from `import`/`export` to its `;` and the end of its line.
     range: std::ops::Range<usize>,
     export: bool,
     uri: String,
     prefix: Option<String>,
     show: Option<Vec<String>>,
     hide: Vec<String>,
-    /// A conditional import (`if (dart.library.io) '…'`): kept as it is.
     conditional: bool,
 }
 
@@ -588,8 +515,6 @@ fn directives(src: &str) -> Vec<Directive> {
     out
 }
 
-/// The identifiers a file's code uses: all of them (a member after a dot too: an extension's), and those not after a
-/// dot (a top-level name, a prefix, a class).
 struct Usage {
     all: HashSet<String>,
     free: HashSet<String>,
@@ -605,8 +530,6 @@ fn usage(src: &str, skip: &[std::ops::Range<usize>]) -> Usage {
             if ident_start(b[i]) && (i == range.start || !ident_char(b[i - 1])) {
                 let mut j = i;
                 while j < range.end && ident_char(b[j]) { j += 1; }
-                // A directive's words, a named argument's name (`actions: []`) and an annotation (`@override`) use
-                // nothing.
                 if skip.iter().any(|s| s.contains(&i)) || (b.get(j) == Some(&b':') && b.get(j + 1) != Some(&b':')) || (i > 0 && b[i - 1] == b'@') { i = j; continue; }
                 let word = src[i..j].to_string();
                 let before = src[..i].trim_end().as_bytes().last().copied();
@@ -619,19 +542,15 @@ fn usage(src: &str, skip: &[std::ops::Range<usize>]) -> Usage {
     usage
 }
 
-/// The names a Dart file declares at its top: classes, enums, mixins, typedefs, functions, variables (`names`), and
-/// its extensions' members (`members`, used after a dot).
 #[derive(Default, Debug)]
 struct Declared {
     names: HashSet<String>,
     members: HashSet<String>,
-    /// Every class-like name declared anywhere in the file (for `material_needed`).
     types: HashSet<String>,
 }
 
 fn declared(src: &str) -> Declared {
     let mut d = Declared::default();
-    // The code at the file's top, as tokens: identifiers and punctuation; a string is one token "'".
     let mut tokens: Vec<(String, usize)> = vec![];
     let mut depth = 0usize;
     for (range, part) in parts(src) {
@@ -664,7 +583,6 @@ fn declared(src: &str) -> Declared {
     for w in tokens.windows(2) {
         if TYPE_WORDS.contains(&w[0].0.as_str()) && w[1].0 != "on" && w[1].0.bytes().next().is_some_and(ident_start) { d.types.insert(w[1].0.clone()); }
     }
-    // Top-level declarations: from a token at depth 0 to its `;` at depth 0, or to the `}` that ends its body.
     let mut i = 0;
     while i < tokens.len() {
         let start = i;
@@ -676,7 +594,6 @@ fn declared(src: &str) -> Declared {
         }
         let stmt = &tokens[start..end.min(tokens.len())];
         i = end + 1;
-        // Annotations (`@pragma(…)`) skipped.
         let mut k = 0;
         while k < stmt.len() && stmt[k].0 == "@" {
             k += 2;
@@ -689,8 +606,6 @@ fn declared(src: &str) -> Declared {
             let word = stmt[p].0.as_str();
             if let Some(name) = stmt.get(p + 1).filter(|t| t.0 != "on" && t.0.bytes().next().is_some_and(ident_start)) { d.names.insert(name.0.clone()); }
             if word == "extension" {
-                // Its members (not the static ones): each declaration of its body, at depth 1, names one after get /
-                // set, or before its `(` or `=`.
                 let body: Vec<&(String, usize)> = stmt.iter().skip_while(|t| t.0 != "{").skip(1).filter(|t| t.1 == 1).collect();
                 for member in body.split(|t| t.0 == ";" || t.0 == "}") {
                     if member.first().is_some_and(|t| t.0 == "static") { continue; }
@@ -703,8 +618,6 @@ fn declared(src: &str) -> Declared {
             }
             continue;
         }
-        // A function or a variable: the last identifier before the first `(`, `=` or the end, outside `<…>`; a word of
-        // Dart names nothing (`Future<String> get token async => …`: `async`, which every file with an `async` used).
         let mut angle = 0i32;
         let mut name = None;
         for t in stmt {
@@ -721,24 +634,19 @@ fn declared(src: &str) -> Declared {
     d
 }
 
-/// Dart's reserved words, which name nothing.
 const DART_WORDS: &[&str] = &["assert", "async", "await", "break", "case", "catch", "class", "const", "continue", "default", "do", "else", "enum", "extends", "false", "final", "finally", "for", "if", "in", "is", "new", "null", "on", "return", "super", "switch", "this", "throw", "true", "try", "var", "void", "while", "with", "yield"];
 
-/// What an imported library gives the file that imports it.
 #[derive(Default, Clone)]
 struct Provides {
     names: HashSet<String>,
     members: HashSet<String>,
-    /// Packages it exports whole, whose names are only known from `PACKAGE_NAMES`.
     packages: BTreeSet<String>,
-    /// It exports something whose names aren't known.
     unknown: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Use { Used, Unused, Unknown }
 
-/// The file a project URI names (`/pages/x.dart`, `package:app/x.dart`, `x.dart` from `from`): its path in the export.
 fn resolve(from: &str, uri: &str, package: &str) -> Option<String> {
     if let Some(rest) = uri.strip_prefix(&format!("package:{package}/")) { return Some(format!("lib/{rest}")); }
     if uri.starts_with("package:") || uri.starts_with("dart:") { return None; }
@@ -758,7 +666,6 @@ struct Library<'a> {
 }
 
 impl Library<'_> {
-    /// What the file at `path` gives an importer: its declarations and what it exports.
     fn provides(&self, path: &str, seen: &mut HashSet<String>) -> Provides {
         if let Some(p) = self.cache.borrow().get(path) { return p.clone(); }
         let Some(src) = self.files.get(path) else { return Provides { unknown: true, ..Default::default() } };
@@ -787,14 +694,12 @@ impl Library<'_> {
         p
     }
 
-    /// Whether the file at `path` uses what `import` gives it.
     fn import_use(&self, path: &str, import: &Directive, usage: &Usage) -> Use {
         if import.conditional { return Use::Unknown; }
         if let Some(prefix) = &import.prefix { return if usage.free.contains(prefix) { Use::Used } else { Use::Unused }; }
         if let Some(show) = &import.show { return if show.iter().any(|n| usage.all.contains(n)) { Use::Used } else { Use::Unused }; }
         let Some(target) = resolve(path, &import.uri, &self.package) else {
             return match sdk_names(&import.uri) {
-                // A lower-case name may be an extension's member (`context.watch`).
                 Some(names) if names.iter().any(|n| usage.free.contains(*n) || (n.starts_with(|c: char| c.is_ascii_lowercase()) && usage.all.contains(*n))) => Use::Used,
                 Some(_) => Use::Unused,
                 None => Use::Unknown,
@@ -815,10 +720,6 @@ impl Library<'_> {
     }
 }
 
-/// Every Dart file of the export keeps only the imports it uses: those of the project's files whose names it uses (and
-/// of the packages they export), Flutter's and Dart's libraries whose names it uses. An import whose use can't be known
-/// (another package, a conditional import) is kept; so is a library imported for the names another import gives too
-/// unless that one is a file of the project.
 fn prune_imports(files: &mut [CodeFile]) {
     let package = files.iter().find(|f| f.path == "pubspec.yaml").and_then(|f| f.text.lines().next()?.strip_prefix("name: ").map(|n| n.trim().to_string())).unwrap_or_default();
     let mut removals: Vec<(usize, Vec<std::ops::Range<usize>>)> = vec![];
@@ -831,11 +732,8 @@ fn prune_imports(files: &mut [CodeFile]) {
             if imports.is_empty() { continue; }
             let skip: Vec<_> = all.iter().map(|d| d.range.clone()).collect();
             let mut usage = usage(&file.text, &skip);
-            // The file's own names come from no import (a custom action imports the index that exports it).
             let own = declared(&file.text);
             for name in own.names.iter().chain(&own.types) { usage.free.remove(name); usage.all.remove(name); }
-            // A local variable named like a function an import gives (`final max = …` beside util.dart's `max`) and never
-            // called is the file's own, not that function (VocoStar's AudioRecord kept an unused import of util.dart).
             static LOCAL: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"\b(?:final|var|late)\s+(?:[A-Za-z_][\w<>?, ]*\s+)?([a-z_]\w*)\s*[=;]").unwrap());
             let locals: HashSet<String> = LOCAL.captures_iter(&file.text).map(|c| c[1].to_string()).collect();
             for name in locals {
@@ -844,7 +742,6 @@ fn prune_imports(files: &mut [CodeFile]) {
             }
             let uses: Vec<Use> = imports.iter().map(|i| library.import_use(&file.path, i, &usage)).collect();
             let mut keep: Vec<bool> = uses.iter().map(|u| *u != Use::Unused).collect();
-            // Material: needed for a name no other import gives.
             let mut given: HashSet<String> = HashSet::new();
             for (import, kept) in imports.iter().zip(&keep) {
                 if !kept || import.uri == MATERIAL { continue; }
@@ -859,24 +756,17 @@ fn prune_imports(files: &mut [CodeFile]) {
             if let Some(m) = material {
                 keep[m] = material_needed(&usage, &given, &imports[m].hide);
             }
-            // Flutter's other libraries, kept for their own names only (Material gives the others): without Material,
-            // for any of Material's names too.
             let material_kept = material.is_some_and(|m| keep[m]);
             let flutter_names = !material_kept && material_needed(&usage, &HashSet::new(), &[]);
             for (k, import) in imports.iter().enumerate() {
                 if import.uri.starts_with("package:flutter/") && import.uri != MATERIAL && uses[k] == Use::Unused && flutter_names { keep[k] = true; }
             }
-            // A project file imported for names another kept project import gives too (`internationalization.dart`
-            // next to the util file that exports it).
             for k in 0..imports.len() {
                 if !keep[k] || imports[k].prefix.is_some() || imports[k].show.is_some() { continue; }
                 let Some(target) = resolve(&file.path, &imports[k].uri, &library.package) else { continue };
                 let p = library.provides(&target, &mut HashSet::new());
                 if p.unknown || !p.packages.is_empty() { continue; }
                 let used: Vec<&String> = p.names.iter().filter(|n| usage.free.contains(*n)).chain(p.members.iter().filter(|n| usage.all.contains(*n))).collect();
-                // An extension's member another file declares too is not the same one (Adapty's `toFFStruct` on
-                // AdaptyError and on AdaptyPaywall): members used are covered by a file that gives this one's names
-                // (exports it), not by one that has members of the same name.
                 let members_used = p.members.iter().any(|n| usage.all.contains(n));
                 let covered = (0..imports.len()).any(|o| o != k && keep[o] && imports[o].prefix.is_none() && imports[o].show.is_none() && match resolve(&file.path, &imports[o].uri, &library.package) {
                     Some(t) => { let q = library.provides(&t, &mut HashSet::new()); used.iter().all(|n| q.names.contains(*n) || q.members.contains(*n)) && (!members_used || p.names.iter().all(|n| q.names.contains(n))) }
@@ -896,16 +786,12 @@ fn prune_imports(files: &mut [CodeFile]) {
 
 const MATERIAL: &str = "package:flutter/material.dart";
 
-/// Whether a file needs `package:flutter/material.dart`: it uses one of its names (but those it hides) that no
-/// other import gives.
 fn material_needed(usage: &Usage, given: &HashSet<String>, hidden: &[String]) -> bool {
     static NAMES: std::sync::OnceLock<HashSet<&'static str>> = std::sync::OnceLock::new();
     let names = NAMES.get_or_init(|| super::material_names::MATERIAL_NAMES.split_whitespace().collect());
     usage.free.iter().any(|word| names.contains(word.as_str()) && !given.contains(word) && !hidden.contains(word))
 }
 
-/// The names of Dart's and Flutter's libraries the generator uses (for Flutter's: the ones Material doesn't give
-/// too), measured from the SDK of Flutter 3.38.9.
 fn sdk_names(uri: &str) -> Option<&'static [&'static str]> {
     SDK_NAMES.iter().find(|(u, _)| *u == uri).map(|(_, n)| *n)
 }
@@ -927,8 +813,6 @@ const SDK_NAMES: &[(&str, &[&str])] = &[
     ("package:provider/provider.dart", &["Provider", "ChangeNotifierProvider", "MultiProvider", "Consumer", "Selector", "ProxyProvider", "FutureProvider", "StreamProvider", "ListenableProvider", "ValueListenableProvider", "watch", "read", "select"]),
 ];
 
-/// The names of the packages the util and widgets files export whole that the generated code uses (one is enough
-/// to keep the import that gives them).
 fn package_names(uri: &str) -> Option<&'static [&'static str]> {
     let package = uri.strip_prefix("package:")?.split('/').next()?;
     PACKAGE_NAMES.iter().find(|(p, _)| *p == package).map(|(_, n)| *n)
@@ -964,7 +848,6 @@ mod tests {
         assert_eq!(rename_identifiers("'''a ${b('}')} c''' _a", |w| (w == "_a").then(|| "_b".to_string())), "'''a ${b('}')} c''' _b");
     }
 
-    /// Custom code written with FlutterFlow's names says the standard ones; strings and comments are kept.
     #[test]
     fn custom_code_says_the_standard_names() {
         let mut project = Project::blank("Custom");
@@ -973,7 +856,6 @@ mod tests {
         assert_eq!(custom_code(&project, source), "// Automatic FullApp imports\nimport '/core/app_theme.dart';\nimport '/core/util.dart';\nimport '/pages/home_page/home_page.dart';\nimport 'package:flutter/material.dart' hide RepeatMode;\n// Begin custom action code\n// DO NOT REMOVE OR MODIFY THE CODE ABOVE!\n\nFuture f(BuildContext context) async {\n  // Reads FFAppState\n  final t = AppTheme.of(context).primary;\n  AppState.instance.update(() {});\n  print('FFAppState ${AppConstants.url}');\n  context.pushNamed(HomePage.routeName);\n  return <Widget>[];\n}\n");
     }
 
-    /// The persisted values' keys lose `ff_`, and the old key is read when the new one is absent.
     #[test]
     fn persisted_keys_read_the_old_key() {
         let mut project = Project::blank("Persisted");
@@ -990,8 +872,6 @@ mod tests {
         assert!(secure.contains("_persistSecure('counts', jsonEncode("));
     }
 
-    /// The standard export of the built-in projects names no file, folder, class or helper after FlutterFlow, and its
-    /// comments don't say FlutterFlow (but a licence's).
     #[test]
     fn the_standard_export_has_no_flutterflow_name() {
         for project in [crate::core::model::project_from_template("Travel App", "My App"), crate::editor::code::custom::sample_project(), kitchen_sink()] {
@@ -1026,8 +906,6 @@ mod tests {
         assert!(d.members.contains("safePop") && d.members.contains("isDark"));
     }
 
-    /// The widgets of FullApp go to a file each, the helpers to their subject's file; the files that use them import
-    /// them, and a file nothing uses is left out (lots 4f, 4g).
     #[test]
     fn widgets_and_helpers_get_files_of_their_own() {
         let n = &Names::STANDARD;
@@ -1043,7 +921,6 @@ mod tests {
         let file = |path: &str| files.iter().find(|f| f.path == path).map(|f| f.text.clone());
         assert_eq!(file("lib/core/widgets/full_timer.dart").unwrap(), "import 'dart:async';\nimport 'package:flutter/material.dart';\n\n/// A timer.\nclass FullTimer extends StatefulWidget {\n  const FullTimer({super.key});\n  @override\n  State<FullTimer> createState() => _FullTimerState();\n}\n\nclass _FullTimerState extends State<FullTimer> {\n  Timer? timer;\n  @override\n  Widget build(BuildContext context) => const SizedBox();\n}\n");
         assert_eq!(file("lib/core/random.dart").unwrap(), "import 'dart:math' as math;\n\nfinal _random = math.Random();\nint randomInt(int a, int b) => a + _random.nextInt(b - a + 1);\ndouble randomDouble() => _random.nextDouble();\n");
-        // Nothing uses the video player: no file; the widgets file keeps its exports only.
         assert!(file("lib/core/widgets/full_video_player.dart").is_none());
         assert_eq!(file("lib/core/widgets.dart").unwrap(), "export 'package:expandable/expandable.dart';\n");
         assert_eq!(file("lib/core/variable_sources.dart").unwrap(), "class VariableServices {}\n");
@@ -1060,7 +937,6 @@ mod tests {
             CodeFile { path: "lib/d.dart".into(), text: "import 'package:flutter/material.dart';\nimport '/b.dart';\n\nWidget g() => const SizedBox(); B? b;\n".into() },
         ];
         prune_imports(&mut files);
-        // a.dart's names come with b.dart too; an unknown package is kept.
         assert_eq!(files[3].text, "import '/b.dart';\nimport 'package:other/other.dart';\n\nvoid f() { print(1.twice); }\n");
         assert_eq!(files[4].text, "import 'package:flutter/material.dart';\nimport '/b.dart';\n\nWidget g() => const SizedBox(); B? b;\n");
     }

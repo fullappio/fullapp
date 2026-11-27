@@ -1,4 +1,3 @@
-//! FullApp's Screens sidecar. The AppScreen wire format is kept at the import/export boundary.
 use super::{data_url, decode_url, parse_projects};
 use crate::model::Project;
 use anyhow::{Context, Result, ensure};
@@ -162,8 +161,6 @@ pub fn save_document(dir: &Path, document: &Document) -> Result<()> {
             "image/tiff" => "tiff",
             _ => "bin",
         };
-        // A later save can write new assets before publishing its manifest. Names already
-        // referenced by the previous manifest continue to identify the same body.
         let mut digest = Sha256::new();
         digest.update(mime.as_bytes());
         digest.update([0]);

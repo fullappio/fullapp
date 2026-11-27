@@ -1,24 +1,3 @@
-//! The widget registry (PLAN_MIGRATION.md, phase 3): each widget described in one module (its props, rules and
-//! code), and everything else (the agent's view and schema, the generator, the checks) read from there. Text was the
-//! pilot; Divider, VerticalDivider, Spacer, Wrap, Stack, Container, Row, Column and Flex followed (phase 4, family 1),
-//! then Icon, IconButton, ToggleIcon, Badge, Image, CircleImage, Button, Card, RichText and its RichTextSpan children (family 2),
-//! then Checkbox, CheckboxListTile, Switch, SwitchListTile, DropDown, RadioButton, ChoiceChips, CheckboxGroup,
-//! TextField, Slider, RatingBar, CountController, PinCode, CreditCardForm and Signature (family 3), then ListTile,
-//! SlidableListTile and its SlidableActionWidget children, ListView, GridView, StaggeredView, PaginatedDataTable and its
-//! DataTableHeader children and DataTable (family 4), then TabBar and its Tab children, PageView, Carousel, Expandable and
-//! StickyHeader (family 5), then ProgressBar, Timer, Tooltip, AspectRatio, Blur and Transform (family 6, group A), Form,
-//! ConditionalBuilder, MouseRegion, Draggable, DragTarget, SwipeableStack and FlippableCard (group B), Markdown, HtmlView,
-//! Barcode, LottieAnimation and RiveAnimation (group C), VideoPlayer, AudioPlayer, YoutubePlayer, MediaDisplay, WebView
-//! and PdfViewer (group D), GoogleMap, StaticMap, PlacePicker, LanguageSelector and Calendar (group E), Chart (group F),
-//! MuxBroadcast, AdBanner, ChatPage, GenUIChat and ChatPreview (group G), then ShaderWrapper and ShaderFill (family 7, group
-//! A), ComponentRef, CustomWidget, ChildSlot and PlaceholderWidget (group B): every widget kind. Their canvas drawing
-//! still lives in render.rs (phase 5).
-//!
-//! A widget's values are kept in `model::WidgetProps` (crate::core::model::props): the fields every widget has, then its
-//! kind's own values, read and written by typed accessors (`p.text()`, `p.text_mut()`). The registry says which of
-//! those a kind keeps (`own_fields`); each prop here says how to read and write them, under the name the agent uses
-//! (Flutter's argument name where there is one).
-
 pub mod animation;
 pub mod aspect_ratio;
 pub mod audio_player;
@@ -133,26 +112,18 @@ pub enum PropType {
     Number,
     Integer,
     Bool,
-    /// A theme colour name ("Primary"), "#RRGGBB" / "#AARRGGBB", or null for none.
     Color,
     Choice(&'static [&'static str]),
-    /// A JSON object or list, shaped as `help` says.
     Object,
 }
 
 pub struct PropSpec {
-    /// The name the agent reads and writes: Flutter's argument name where there is one.
     pub name: &'static str,
-    /// The label of its row in the properties panel.
     pub label: &'static str,
     pub ty: PropType,
-    /// Null is allowed (the prop is then unset).
     pub optional: bool,
     pub help: &'static str,
-    /// The ⚙ binding key that can set it from a variable.
     pub binding: Option<&'static str>,
-    /// The `WidgetProps` fields it is stored in (serialized names, nested with '.'), so the agent's view shows the prop
-    /// instead of them. A field ending in "@*" stands for each numbered entry (`field_covers`: a Chart's series).
     pub fields: &'static [&'static str],
     pub get: fn(&WidgetProps) -> Value,
     pub set: fn(&mut WidgetProps, Value) -> Result<(), String>,
@@ -174,18 +145,12 @@ pub fn prop_at_dart(kind: Kind, argument: &str) -> Option<&'static PropSpec> {
     spec(kind)?.props.iter().find(|p| p.dart.is_some_and(|d| d.split('|').any(|a| a == argument)))
 }
 
-/// What a widget's `code()` gives the generator (crate::export::codegen::Gen::node writes it inside the common wrappers).
 pub enum Code {
-    /// The widget as a call of the code tree (crate::core::dart).
     Call(crate::core::dart::Call),
-    /// One line written as it is (a missing definition, a component's Child Widget parameter).
     Line(String),
-    /// Already written by `code()` (a page slot writes its child), or nothing to write (a slidable action, written by
-    /// its tile).
     Written,
 }
 
-/// A widget's code at the indentation `ind`: built as a tree (`Code::Call`), the children written by the generator.
 pub type CodeFn = fn(&mut crate::export::codegen::Gen, &Node, usize) -> Code;
 
 pub struct WidgetSpec {
@@ -194,22 +159,13 @@ pub struct WidgetSpec {
     pub new: fn(&mut WidgetProps),
     pub children: fn() -> Vec<Node>,
     pub dropped: fn(&mut Node),
-    /// Its code: the only way the export writes a widget (`Gen::node` adds the common wrappers around it).
     pub code: CodeFn,
-    /// Its spec rows (crate::editor::property::widget_specs::R), drawn by `right::spec_ui`, values kept in `WidgetProps::spec`; empty for a
-    /// widget drawn by its own panel rows.
     pub rows: &'static [crate::editor::property::widget_specs::R],
-    /// The title of its spec rows' section, when it differs from "<Kind> Properties".
     pub title: Option<&'static str>,
-    /// The packages its code needs (names in crate::export::codegen::pubspec's list), added to the pubspec only when the
-    /// project uses the widget.
     pub packages: &'static [&'static str],
-    /// Stored fields of `WidgetProps` its code reads besides those of its props and spec rows (`own_fields`): top-level
-    /// names (`image_seed`), or spec entries (`spec.outer_padding`).
     pub stored: &'static [&'static str],
     pub description: &'static str,
     pub props: &'static [PropSpec],
-    /// Problems of one widget of this kind: (severity 2 error / 1 warning, message).
     pub rules: fn(&Project, &Node) -> Vec<(u8, String)>,
     pub icon: WidgetIcon,
     pub value: Option<WidgetValue>,
@@ -256,7 +212,6 @@ pub fn value(kind: Kind) -> Option<WidgetValue> {
     spec(kind).and_then(|s| s.value)
 }
 
-/// Every widget in the registry.
 pub static ALL: [&WidgetSpec; 91] = [
     &text::SPEC, &divider::SPEC, &vertical_divider::SPEC, &spacer::SPEC, &wrap::SPEC, &stack::SPEC, &container::SPEC, &flex::ROW, &flex::COLUMN, &flex::FLEX, &icon::SPEC, &icon_button::SPEC, &toggle_icon::SPEC, &badge::SPEC, &image::SPEC, &image::CIRCLE, &button::SPEC, &card::SPEC, &rich_text::SPEC, &rich_text::SPAN, &checkbox::SPEC, &checkbox::LIST_TILE, &switch::SPEC, &switch::LIST_TILE,
     &drop_down::SPEC, &radio_button::SPEC, &choice_chips::SPEC, &checkbox_group::SPEC, &text_field::SPEC, &slider::SPEC, &rating_bar::SPEC, &count_controller::SPEC, &pin_code::SPEC, &credit_card_form::SPEC, &signature::SPEC,
@@ -306,7 +261,6 @@ impl Node {
         let mut props = WidgetProps::default();
         (s.new)(&mut props);
         props.compact();
-        // Children first: their ids come before the parent's, which exported code and saved projects show.
         let children = (s.children)();
         Node { id: crate::core::model::new_id(), kind, name: String::new(), props, children, flows: vec![], animations: vec![], inspector: Default::default() }
     }
@@ -338,9 +292,6 @@ pub fn upgrade_project(project: &mut Project) {
     child_slot::sync_child_slots(project);
 }
 
-/// A new widget of the kind, to compare the agent's view with and to complete what the agent left out. Node::new
-/// gives each new photo a varying seed (model::default_photo); here the seed is fixed. Otherwise a stored photo that
-/// happened to have the template's seed was left out of the agent's view and came back as another photo.
 pub fn template(kind: Kind) -> Node {
     fn fix(v: &mut Value) {
         match v {
@@ -359,11 +310,6 @@ pub fn template(kind: Kind) -> Node {
 
 const TEMPLATE_PHOTO: &str = "https://picsum.photos/seed/0/600";
 
-/// The axes (width, height) whose ⚙ variable the widget's own code writes (`Gen::dimension` / `Gen::number` on the
-/// "width" / "height" binding): the common SizedBox around a widget (`Gen::node_inner`) leaves them out, else the
-/// size came twice. A ProgressBar's "height" is its Thickness, an IconButton's "width" its Button Size, a
-/// CircleImage's its Diameter, a RadioButton's "width" / "height" each option's size (not the widget's). A StaticMap
-/// writes its size twice on purpose: the Image's and the picture's in the URL.
 pub fn own_bound_size(kind: Kind) -> (bool, bool) {
     match kind {
         Kind::Container | Kind::Button | Kind::Image | Kind::PageView | Kind::Carousel | Kind::CountController | Kind::GoogleMap
@@ -376,31 +322,15 @@ pub fn own_bound_size(kind: Kind) -> (bool, bool) {
     }
 }
 
-/// The stored fields of `WidgetProps` every widget has (its plain fields): read by the common wrappers (`Gen::node`, `layout::wrap`), the
-/// common sections of the panel and the canvas's size.
 pub const COMMON_FIELDS: &[&str] = &["bindings", "widget_theme", "width_mode", "width", "height_mode", "height", "padding", "flex", "flexible",
     "visible", "visible_if", "responsive_visibility", "opacity", "show_in_builder"];
 
-/// The spec entries every widget has: its own alignment (the Align around it) and its size's % units; then what the
-/// FlutterFlow import marks for the builder's view (`ff_import`): a list generated from a variable ("generator"), an
-/// image without a path ("image_unset"), a text written lighter than its style ("weight_regular"), a Container that
-/// hands its size to its child ("fill_child"), an Expandable header's padding, a DropDown's builder label, a widget
-/// shown on a condition (« conditional_visibility », the Widget Tree's eye), a list generated from a backend query or a
-/// document's field (« generator_query »: its copies on the canvas); and the keys of the widget's « On Shortcut Press »
-/// triggers (« shortcut@<n> », crate::action::shortcuts); a component's root whose state is read from outside it
-/// (crate::editor::data::variable_sources::STATE_READ_OUTSIDE). Format 5
-/// kept only a kind's own keys: saving an imported project dropped them all, and the reopened project lost its
-/// generated lists' copies and its builder values (VocoStar, compared with FlutterFlow).
 pub const COMMON_SPEC: &[&str] = &["align_self", "width_unit", "height_unit",
     "generator", "image_unset", "weight_regular", "fill_child", "header_padding", "initial_label", "conditional_visibility",
     "generator_query", "shortcut", crate::editor::data::variable_sources::STATE_READ_OUTSIDE];
 
-/// The stored fields of a kind (project format 5, doc/phase4/props_par_type.md): the common ones, those of its
-/// registry props, its spec rows and its `stored`, and whatever a new widget of the kind sets. A widget keeps only
-/// these; the others are a new widget's, never read (`strip_foreign`).
 pub struct OwnFields {
     pub top: std::collections::BTreeSet<String>,
-    /// Spec entries by key; a key stands for its numbered entries too ("values" for "values@2").
     pub spec: std::collections::BTreeSet<String>,
 }
 
@@ -409,17 +339,12 @@ impl OwnFields {
         self.top.contains(field)
     }
     pub fn has_spec(&self, key: &str) -> bool {
-        // "builder_<field>": the UI Builder value the import gives a bound field (`bindings::resolve_in`), any kind.
         key.starts_with("builder_") || key.starts_with("sem_") || self.spec.contains(key) || self.spec.contains(key.split('@').next().unwrap_or(key))
     }
 }
 
-/// The ⚙ binding keys every widget has: its visibility and size (the common wrappers, `Gen::node`), its flex, and
-/// those of the Documentation panel (semantics and focus, `inspector::documentation_panel`).
 pub const COMMON_BINDINGS: &[&str] = &["visible", "width", "height", "flex", "semantic_label", "focus_order", "exclude_focus"];
 
-/// The binding keys a kind has besides its registry props' (`PropSpec::binding`) and its bindable spec rows: those
-/// its panel and its code read under their own names. "option_<n>" stands for each option's.
 const OWN_BINDINGS: &[(Kind, &[&str])] = &[
     (Kind::Container, CORNERS), (Kind::Button, CORNERS), (Kind::Card, CORNERS), (Kind::Image, CORNERS), (Kind::Checkbox, CORNERS),
     (Kind::ListTile, TILE_TEXTS), (Kind::ListTile, CORNERS), (Kind::SlidableListTile, TILE_TEXTS), (Kind::SlidableListTile, CORNERS),
@@ -433,15 +358,11 @@ const OWN_BINDINGS: &[(Kind, &[&str])] = &[
     (Kind::CreditCardForm, &["dense"]),
     (Kind::GridView, &["scroll_horizontal", "primary", "shrinkWrap"]), (Kind::StaggeredView, &["spacing"]),
     (Kind::PaginatedDataTable, &["num_columns"]), (Kind::Barcode, &["text"]), (Kind::VideoPlayer, &["pause_nav"]),
-    // The base widgets' panels (widgets/flutterflow 24 … 36): a span's text in the RichText's list, its spacing; the
-    // trailing icon's size; the state colours of the buttons; the Image's hero tag and uploaded file; the Calendar's and
-    // the AudioPlayer's style sections.
     (Kind::RichText, &["text"]), (Kind::RichTextSpan, &["line_height", "letter_spacing"]),
     (Kind::ListTile, &["icon_size"]), (Kind::SlidableListTile, &["icon_size"]),
     (Kind::Button, &["disabled_color", "disabled_text_color", "hover_color", "hover_border_color", "hover_text_color", "hover_elevation"]),
     (Kind::IconButton, &["disabled_color", "disabled_icon_color", "hover_color", "hover_border_color", "hover_icon_color"]),
     (Kind::Image, &["hero_tag", "uploaded_file"]), (Kind::CircleImage, &["uploaded_file"]),
-    // A TextField's Autocomplete: its options from a variable, its Text Style and Highlight Text Style.
     (Kind::TextField, CORNERS),
     (Kind::TextField, &[crate::widget::text_field::OPTIONS_BINDING, "option.size", "option.color", "option.line_height", "option.letter_spacing",
         "substring.size", "substring.color", "substring.line_height", "substring.letter_spacing"]),
@@ -451,10 +372,8 @@ const OWN_BINDINGS: &[(Kind, &[&str])] = &[
         "date_style.letter_spacing", "selected_style.size", "selected_style.color", "selected_style.line_height", "selected_style.letter_spacing",
         "today_style.size", "today_style.color", "today_style.line_height", "today_style.letter_spacing", "booked_style.size", "booked_style.color",
         "booked_style.line_height", "booked_style.letter_spacing", "inactive_style.size", "inactive_style.color", "inactive_style.line_height", "inactive_style.letter_spacing"]),
-    // Switches without ⚙ whose binding the code reads (`Gen::spec_on`).
     (Kind::GoogleMap, &["zooming", "zoom_buttons", "gestures", "toolbar"]), (Kind::PinCode, &["autofill", "autofocus", "cursor"]),
     (Kind::CreditCardForm, &["border_type", "filled", "obscure_cvv"]), (Kind::Expandable, &["tap_collapse", "tap_header"]),
-    // The panels of the « Widgets » parity (widgets/flutterflow 10 … 83): the ⚙ the original shows, each read by the code.
     (Kind::Badge, &["animate", "show_badge"]), (Kind::CheckboxGroup, &["initial"]), (Kind::ChoiceChips, &["radius"]),
     (Kind::CountController, &["border_width", "inc_icon_size", "radius"]),
     (Kind::Divider, &["indent", "end_indent", "line_width"]), (Kind::VerticalDivider, &["indent", "end_indent", "line_width"]),
@@ -466,15 +385,11 @@ const OWN_BINDINGS: &[(Kind, &[&str])] = &[
     (Kind::TextField, &["align_label_with_hint", "dense", "filled"]),
     (Kind::GenUIChat, &["auto_scroll", "avatars", "follow_ups", "header", "header_icon_on", "welcome", "welcome_icon_on"]),
 ];
-/// Each corner of a corner editor (`right::RADIUS_KEYS`).
 pub const RADIUS_KEYS: [&str; 4] = ["radius_tl", "radius_tr", "radius_bl", "radius_br"];
 const CORNERS: &[&str] = &RADIUS_KEYS;
-/// A list tile's title and subtitle looks (`right::look_keys`).
 const TILE_TEXTS: &[&str] = &["title_font_size", "title_text_color", "title_line_height", "title_letter_spacing",
     "subtitle_font_size", "subtitle_text_color", "subtitle_line_height", "subtitle_letter_spacing"];
 
-/// The keys under which a widget of the kind can bind a value to a variable (`WidgetProps::bindings`): the common ones,
-/// those of its registry props and spec rows, and its own. A binding under another key would do nothing.
 pub fn binding_keys(kind: Kind) -> &'static std::collections::BTreeSet<String> {
     use std::collections::{BTreeSet, HashMap};
     use std::sync::{Mutex, OnceLock};
@@ -496,8 +411,6 @@ pub fn binding_keys(kind: Kind) -> &'static std::collections::BTreeSet<String> {
     keys
 }
 
-/// Whether a widget of the kind binds a value under `key` (`binding_keys`; "option_2" for an "option_<n>"; a numbered
-/// entry, a Chart's series "color@1", for its key, as `OwnFields::has_spec`).
 pub fn has_binding(kind: Kind, key: &str) -> bool {
     let keys = binding_keys(kind);
     let key = match key.split_once('@') {
@@ -505,15 +418,12 @@ pub fn has_binding(kind: Kind, key: &str) -> bool {
         _ => key,
     };
     keys.contains(key) || key.strip_prefix("option_").is_some_and(|n| n.parse::<u32>().is_ok() && keys.contains("option_<n>"))
-        // A shader binds each parameter and colour of its presets (crate::widget::shader::code).
         || (matches!(kind, Kind::ShaderWrapper | Kind::ShaderFill) && crate::render::shaders::PRESETS.iter().any(|preset| {
             let (values, colors) = crate::render::shaders::default_params(preset.id);
             values.iter().any(|(k, _)| k == key) || colors.iter().any(|(k, _)| k == key)
         }))
 }
 
-/// What is wrong with a binding under `key` on a widget of the kind, when it has none there (it would do nothing): the
-/// key of the prop named so (`title` → "text"), else the nearest key, else the keys it has. None when it has it.
 pub fn binding_problem(kind: Kind, key: &str) -> Option<String> {
     if has_binding(kind, key) {
         return None;
@@ -525,10 +435,8 @@ pub fn binding_problem(kind: Kind, key: &str) -> Option<String> {
         true => format!("a {kind:?} binds only what every widget does: {}, sem_… (semantics)", COMMON_BINDINGS.join(", ")),
         false => format!("a {kind:?} binds {}, and what every widget does: {}, sem_… (semantics)", own.join(", "), COMMON_BINDINGS.join(", ")),
     };
-    // A prop's name (`title`, `fontSize`): the key it is bound under, or that it isn't bound.
     let prop = spec(kind).and_then(|s| s.props.iter().find(|p| plain(p.name) == plain(key) || plain(p.label) == plain(key)));
     let hint = match (prop, crate::ai::builder::closest(key, &keys)) {
-        // `fontSize` is 'font_size' written otherwise; `title` another name.
         (Some(p), _) if p.binding.is_some_and(|b| plain(b) == plain(key)) => format!("did you mean '{}'?", p.binding.unwrap_or_default()),
         (Some(p), _) if p.binding.is_some() => format!("did you mean '{}'? ({} is bound under '{0}')", p.binding.unwrap_or_default(), p.name),
         (Some(p), _) => format!("{} can't come from a variable; {listed}", p.name),
@@ -559,7 +467,6 @@ pub fn own_fields(kind: Kind) -> &'static OwnFields {
         s.rows.iter().filter(|r| !r.key.is_empty()).for_each(|r| add(&format!("spec.{}", r.key)));
         s.advanced.iter().for_each(|f| add(&format!("spec.{}", f.key)));
     }
-    // What a new widget of the kind sets is its own.
     let fresh = serde_json::to_value(&template(kind).props).unwrap_or_default();
     let default = serde_json::to_value(WidgetProps::default()).unwrap_or_default();
     for (k, v) in fresh.as_object().into_iter().flatten() {
@@ -574,9 +481,6 @@ pub fn own_fields(kind: Kind) -> &'static OwnFields {
     own
 }
 
-/// A widget's stored props (JSON, whole or compact) without what isn't its kind's (`own_fields`): another kind's
-/// field takes a new widget's value (`template_props`, the kind's new widget's props as JSON), another kind's spec
-/// entry goes. What the widget shows, exports and lays out is unchanged: no code of the kind reads them.
 pub fn strip_foreign(kind: Kind, props: &mut Value, template_props: &Value) {
     let own = own_fields(kind);
     let Some(o) = props.as_object_mut() else { return };
@@ -592,7 +496,6 @@ pub fn strip_foreign(kind: Kind, props: &mut Value, template_props: &Value) {
     }
 }
 
-/// A widget as format 5 keeps it (tests): its tree with only its kinds' fields (`strip_foreign`).
 #[cfg(test)]
 pub fn own_only(n: &Node) -> Node {
     let mut v = serde_json::to_value(n).unwrap_or_default();
@@ -604,14 +507,12 @@ pub fn own_only(n: &Node) -> Node {
     serde_json::from_value(v).unwrap_or_else(|_| n.clone())
 }
 
-/// The first lines that differ between two widgets' debug dumps (tests' messages).
 #[cfg(test)]
 pub fn node_diff(a: &Node, b: &Node) -> String {
     let (a, b) = (format!("{a:#?}"), format!("{b:#?}"));
     a.lines().zip(b.lines()).enumerate().filter(|(_, (x, y))| x != y).take(6).map(|(i, (x, y))| format!("{i}: {} | {}", x.trim(), y.trim())).collect::<Vec<_>>().join("\n")
 }
 
-/// A project as format 5 keeps it (tests): every widget with only its kind's fields (`own_only`).
 #[cfg(test)]
 pub fn own_only_project(p: &Project) -> Project {
     let mut p = p.clone();
@@ -621,18 +522,12 @@ pub fn own_only_project(p: &Project) -> Project {
     p
 }
 
-/// What a widget's own code writes of the wrappers common to every widget (`Gen::node`), which then leave it out.
 #[derive(Clone, Copy, Default)]
 pub struct OwnWrappers {
-    /// Its On Tap actions (its onPressed): no InkWell around it (Button, IconButton).
     pub tap: bool,
-    /// Its flex (a Spacer's `Spacer(flex:)`): no Expanded around it.
     pub flex: bool,
-    /// Its padding (inside its box): no Padding around it (Container, Card, Button).
     pub padding: bool,
-    /// Its focus border (TextField's decoration, RadioButton's options): no FullFocusIndicator around it.
     pub focus_border: bool,
-    /// Its focus border drawn by a FullFocusIndicator around it even without gestures, as it keeps its onPressed (Button).
     pub focus_indicator: bool,
 }
 
@@ -646,43 +541,33 @@ pub fn own_wrappers(kind: Kind) -> OwnWrappers {
     }
 }
 
-/// The padding around the widget besides the common one, inside it (a Button's, spec "outer_padding": its `padding` is
-/// FullButtonOptions' own).
 pub fn outer_padding(n: &Node) -> Option<[f32; 4]> {
     let outer = n.props.spec.get("outer_padding").filter(|_| n.kind == Kind::Button)?;
     let v: Vec<f32> = outer.split(',').filter_map(|x| x.trim().parse().ok()).collect();
     (v.len() == 4).then(|| [v[0], v[1], v[2], v[3]])
 }
 
-/// The widget's code with its Additional Properties (crate::editor::property::inspector) put in: a TextField's go into its own
-/// TextFormField (crate::widget::text_field::insert_advanced).
 pub fn insert_additional(code: &str, n: &Node) -> String {
     if n.kind == Kind::TextField { text_field::insert_advanced(code, n.id, &n.inspector.additional_properties) }
     else { crate::editor::property::inspector::insert_additional(code, n.kind, &n.inspector.additional_properties) }
 }
 
-/// The kinds the registry describes, for the agent: "Text, Divider, …".
 pub fn described_kinds() -> String {
     ALL.iter().map(|s| format!("{:?}", s.kind)).collect::<Vec<_>>().join(", ")
 }
 
-/// The rules of a widget that has none.
 pub fn no_rules(_: &Project, _: &Node) -> Vec<(u8, String)> {
     vec![]
 }
 
-/// A value of the agent's JSON as the field's type.
 pub fn from<T: serde::de::DeserializeOwned>(name: &str, v: Value) -> Result<T, String> {
     serde_json::from_value(v.clone()).map_err(|_| format!("\"{name}\" can't be {v}"))
 }
 
-/// A choice kept as the panel's label (`"Space Between"`), as the agent reads it: its Flutter name from `choices`
-/// (label, name), or the label itself when it isn't listed.
 pub fn choice_value(choices: &[(&str, &str)], label: &str) -> Value {
     json!(choices.iter().find(|(l, _)| *l == label).map_or(label, |(_, name)| *name))
 }
 
-/// A choice as the agent writes it, kept as the panel's label: a Flutter name of `choices`, or a label.
 pub fn choice_from(name: &str, choices: &[(&str, &'static str)], v: Value) -> Result<String, String> {
     let s: String = from(name, v)?;
     choices
@@ -692,13 +577,10 @@ pub fn choice_from(name: &str, choices: &[(&str, &'static str)], v: Value) -> Re
         .ok_or_else(|| format!("\"{name}\" is one of {}", choices.iter().map(|(_, n)| *n).collect::<Vec<_>>().join(", ")))
 }
 
-/// The widget's width with its unit (spec "width_unit"), as the agent reads it: a number, or "<n>%" of the screen
-/// (IconButton's buttonSize, CircleImage's diameter).
 pub fn width_value(p: &WidgetProps) -> Value {
     if p.spec.get("width_unit").is_some_and(|u| u == "%") { json!(format!("{}%", p.width)) } else { json!(p.width) }
 }
 
-/// The width and its unit from a number or "<n>%" (`name` is the prop's, for the error).
 pub fn set_width_value(p: &mut WidgetProps, name: &str, v: Value) -> Result<(), String> {
     let (value, percent) = match &v {
         Value::String(s) if s.ends_with('%') => (s.trim_end_matches('%').trim().parse::<f32>().map_err(|_| format!("\"{name}\" can't be {v}"))?, true),
@@ -709,11 +591,8 @@ pub fn set_width_value(p: &mut WidgetProps, name: &str, v: Value) -> Result<(), 
     Ok(())
 }
 
-/// A colour as the agent writes it: a theme colour name, "#RRGGBB" or "#AARRGGBB", `{"Hex": "#…"}`, the stored
-/// forms (`{"Theme": …}`, `{"Custom": [r, g, b, a]}`), or null for none.
 pub fn color_from(name: &str, v: Value) -> Result<ColorRef, String> {
     match &v {
-        // "None" is also how a project file stores no colour (ColorRef::None).
         Value::Null => Ok(ColorRef::None),
         Value::String(s) if s == "None" => Ok(ColorRef::None),
         Value::String(s) if s.starts_with('#') => hex(s).ok_or(format!("\"{name}\": {s} isn't a colour; write #RRGGBB or #AARRGGBB")),
@@ -723,7 +602,6 @@ pub fn color_from(name: &str, v: Value) -> Result<ColorRef, String> {
     }
 }
 
-/// The agent's form of a colour: the theme colour's name, "#RRGGBB" (with alpha when not opaque), or null.
 pub fn color_value(c: &ColorRef) -> Value {
     match c {
         ColorRef::Theme(n) => json!(n),
@@ -743,28 +621,17 @@ fn hex(s: &str) -> Option<ColorRef> {
     }
 }
 
-/// How the agent reads an entry of a widget's spec rows (`WidgetProps::spec`, widget_specs.rs), which keeps every value as
-/// the text the panel wrote.
 #[derive(Clone, Copy)]
 pub enum SpecValue {
     Bool,
     Number,
-    /// A decimal kept as written, read and written as a 64-bit number (map coordinates: an f32 would round them).
     Decimal,
-    /// A colour: a theme colour's name or "#rrggbbaa"; "" is "Unset" (none).
     Color,
     Text,
-    /// "start,top,end,bottom".
     Padding,
-    /// A choice kept as the panel's label: (label, Flutter name).
     Choice(&'static [(&'static str, &'static str)]),
 }
 
-/// A spec entry as the agent reads it: null while it isn't stored (the row's default holds); else its value typed
-/// (true / false, a number, a colour as `color_value` gives it, [start, top, end, bottom], the choice's Flutter name)
-/// when the stored text is that value's own form, or the text itself ("40.0" as typed in the panel, "" for an
-/// emptied number or an "Unset" colour), so that it reads back exactly (a colour written by hand in another form
-/// than the panel's comes back in the panel's).
 pub fn spec_value(p: &WidgetProps, key: &str, ty: SpecValue) -> Value {
     let Some(s) = p.spec.get(key) else { return Value::Null };
     let number = |s: &str| s.parse::<f32>().ok().filter(|v| v.is_finite() && v.to_string() == s).and_then(|_| serde_json::from_str::<Value>(s).ok());
@@ -772,7 +639,6 @@ pub fn spec_value(p: &WidgetProps, key: &str, ty: SpecValue) -> Value {
         SpecValue::Bool => match s.as_str() { "true" => Some(json!(true)), "false" => Some(json!(false)), _ => None },
         SpecValue::Number => number(s),
         SpecValue::Decimal => s.parse::<f64>().ok().filter(|v| v.is_finite() && v.to_string() == *s).and_then(|_| serde_json::from_str::<Value>(s).ok()),
-        // Any colour reads as itself (a hand-written "#FF5722" comes back stored as "#ff5722ff", the same colour).
         SpecValue::Color => (!s.is_empty()).then(|| color_value(&crate::editor::property::widget_specs::decode_color(s))),
         SpecValue::Text => Some(json!(s)),
         SpecValue::Padding => {
@@ -784,8 +650,6 @@ pub fn spec_value(p: &WidgetProps, key: &str, ty: SpecValue) -> Value {
     typed.unwrap_or_else(|| json!(s))
 }
 
-/// A spec entry as the agent writes it (`name` is the prop's, for errors): null takes the entry out (the row's
-/// default), a typed value is stored in the panel's form, and a text as `spec_value` reads it back is kept as it is.
 pub fn set_spec_value(p: &mut WidgetProps, key: &str, ty: SpecValue, name: &str, v: Value) -> Result<(), String> {
     let wrong = |v: &Value| format!("\"{name}\" can't be {v}");
     let text = match (ty, v) {
@@ -814,7 +678,6 @@ pub fn set_spec_value(p: &mut WidgetProps, key: &str, ty: SpecValue, name: &str,
     Ok(())
 }
 
-/// A prop kept in an entry of the spec rows (`spec_value`): null while unset, the row's default then holding.
 macro_rules! spec_prop {
     ($name:literal, $label:literal, $ty:expr, $value:expr, $key:literal, $binding:expr, $help:literal) => {
         $crate::widget::PropSpec { name: $name, label: $label, ty: $ty, optional: true, help: $help, binding: $binding, fields: &[concat!("spec.", $key)],
@@ -823,9 +686,6 @@ macro_rules! spec_prop {
 }
 pub(crate) use spec_prop;
 
-/// A size of a widget's spec rows (Width / Height: spec "<key>", its unit in "<key>_unit", as right::spec_ui's size
-/// cell writes them), as the agent reads it: "<n>%" of the screen while the unit is %, else as `spec_value` reads a
-/// number (null while unset, the row's default then holding; "inf" for ∞; "" emptied).
 pub fn spec_size_value(p: &WidgetProps, key: &str) -> Value {
     if p.spec.get(&format!("{key}_unit")).is_some_and(|u| u == "%") {
         return json!(format!("{}%", p.spec.get(key).map_or("", String::as_str)));
@@ -833,8 +693,6 @@ pub fn spec_size_value(p: &WidgetProps, key: &str) -> Value {
     spec_value(p, key, SpecValue::Number)
 }
 
-/// A spec size from the agent: "<n>%" (or "%" emptied) keeps the unit %, anything else is a number as
-/// `set_spec_value` takes it, without the unit (null: the row's default).
 pub fn set_spec_size_value(p: &mut WidgetProps, key: &str, name: &str, v: Value) -> Result<(), String> {
     let unit = format!("{key}_unit");
     if let Value::String(s) = &v {
@@ -852,7 +710,6 @@ pub fn set_spec_size_value(p: &mut WidgetProps, key: &str, name: &str, v: Value)
     Ok(())
 }
 
-/// A size kept in a widget's spec rows (`spec_size_value`), its ⚙ the row's key.
 macro_rules! spec_size_prop {
     ($name:literal, $label:literal, $key:literal, $help:literal) => {
         $crate::widget::PropSpec { name: $name, label: $label, ty: $crate::widget::PropType::Number, optional: true, help: $help, binding: Some($key),
@@ -862,13 +719,10 @@ macro_rules! spec_size_prop {
 }
 pub(crate) use spec_size_prop;
 
-/// A spec entry holding one text per line (DropDown's option labels, ChoiceChips' option icons, CheckboxGroup's
-/// options initially selected), as the agent reads it: a list of texts, or null while it isn't stored.
 pub fn spec_lines(p: &WidgetProps, key: &str) -> Value {
     p.spec.get(key).map_or(Value::Null, |s| json!(s.split('\n').collect::<Vec<_>>()))
 }
 
-/// The lines of a spec entry from the agent's list (null takes the entry out).
 pub fn set_spec_lines(p: &mut WidgetProps, key: &str, name: &str, v: Value) -> Result<(), String> {
     match from::<Option<Vec<String>>>(name, v)? {
         Some(lines) => { p.spec.insert(key.into(), lines.join("\n")); }
@@ -877,8 +731,6 @@ pub fn set_spec_lines(p: &mut WidgetProps, key: &str, name: &str, v: Value) -> R
     Ok(())
 }
 
-/// `{"Hex": "#…"}` anywhere in the agent's JSON, stored as `{"Custom": [r, g, b, a]}`: the form AGENTS.md used to
-/// give, which the project format never read.
 pub fn normalize_hex_colors(v: &mut Value) {
     match v {
         Value::Object(o) if o.len() == 1 && o.get("Hex").is_some_and(|h| h.is_string()) => {
@@ -892,9 +744,6 @@ pub fn normalize_hex_colors(v: &mut Value) {
     }
 }
 
-/// Whether a prop's stored field covers the stored field at `path`: the same one, or for a field ending in "@*" each
-/// numbered entry ("spec.color@*" covers "spec.color@1", "spec.color@2"…: whole numbers from 1, without leading zeros, as
-/// the Chart panel writes its series 2, 3…).
 pub fn field_covers(field: &str, path: &str) -> bool {
     match field.strip_suffix('*').filter(|prefix| prefix.ends_with('@')) {
         Some(prefix) => path.strip_prefix(prefix).is_some_and(|n| n.parse::<usize>().is_ok_and(|i| i >= 1 && i.to_string() == n)),
@@ -902,13 +751,10 @@ pub fn field_covers(field: &str, path: &str) -> bool {
     }
 }
 
-/// A widget's props as the agent sees them: the registry's props under their names, then any other field of the
-/// stored props, each only when it differs from a new widget of the kind. `stored` is the compact stored props.
 pub fn agent_props(n: &Node, stored: &mut Map<String, Value>) {
     agent_props_with(n, &template(n.kind), stored)
 }
 
-/// `agent_props`, compared with `fresh` (the Dart view's new widget, `dsl::dart_template`).
 pub fn agent_props_with(n: &Node, fresh: &Node, stored: &mut Map<String, Value>) {
     let Some(spec) = spec(n.kind) else { return };
     for prop in spec.props {
@@ -916,16 +762,13 @@ pub fn agent_props_with(n: &Node, fresh: &Node, stored: &mut Map<String, Value>)
             stored.remove(field.split('.').next().unwrap_or(field));
         }
     }
-    // A shared struct (`button`) holds fields of several props: put back what isn't covered by one.
     let covered: Vec<&str> = spec.props.iter().flat_map(|p| p.fields.iter().copied()).collect();
     let full = serde_json::to_value(&n.props).unwrap_or_default();
     let fresh_full = serde_json::to_value(&fresh.props).unwrap_or_default();
     for parent in covered.iter().filter_map(|f| f.split_once('.').map(|(p, _)| p)).collect::<std::collections::BTreeSet<_>>() {
-        // A map left empty isn't stored at all (`spec`).
         let empty = Map::new();
         let Some(cur) = full.get(parent).and_then(|v| v.as_object()) else { continue };
         let new = fresh_full.get(parent).and_then(|v| v.as_object()).unwrap_or(&empty);
-        // A spec entry of another kind isn't the widget's (format 5, `own_fields`).
         let own = own_fields(n.kind);
         let rest: Map<String, Value> = cur.iter().filter(|(k, v)| !covered.iter().any(|f| field_covers(f, &format!("{parent}.{k}"))) && new.get(*k) != Some(*v) && (parent != "spec" || own.has_spec(k))).map(|(k, v)| (k.clone(), v.clone())).collect();
         if !rest.is_empty() {
@@ -960,12 +803,9 @@ fn field_text(f: &Field, v: Value) -> Result<String, String> {
     }
 }
 
-/// Lay the agent's props over a widget's: the registry's props through their setters (in the registry's order),
-/// the rest left in `patch` for the stored fields. A registry prop given under a wrong type is refused.
 pub fn set_agent_props(kind: Kind, props: &mut WidgetProps, patch: &mut Map<String, Value>) -> Result<(), String> {
     let Some(spec) = spec(kind) else { return Ok(()) };
     for prop in spec.props {
-        // A stored field with the same name (text, color, italic…) goes through the prop too.
         if let Some(v) = patch.remove(prop.name) {
             (prop.set)(props, v)?;
         }
@@ -979,13 +819,10 @@ pub fn set_agent_props(kind: Kind, props: &mut WidgetProps, patch: &mut Map<Stri
     Ok(())
 }
 
-/// The names the agent may write for a widget's props.
 pub fn agent_names(kind: Kind) -> Vec<String> {
     spec(kind).map(|s| s.props.iter().map(|p| p.name.to_string()).collect()).unwrap_or_default()
 }
 
-/// What the agent is told about a kind: its props with type, default, choices and help. The description and the
-/// helps name the exported code with tokens (crate::export::codegen::Names::apply), said here in the project's names.
 pub fn schema(names: &crate::export::codegen::Names, kind: Kind) -> Option<Value> {
     let spec = spec(kind)?;
     let fresh = template(kind);
@@ -1031,8 +868,6 @@ pub fn schema(names: &crate::export::codegen::Names, kind: Kind) -> Option<Value
 
 #[cfg(test)]
 mod tests {
-    /// A reference of golden/widget: compared, or rewritten with UPDATE_WIDGET_GOLDEN=1 (only for a wanted change,
-    /// with its reason).
     macro_rules! golden_eq {
         ($got:expr, $file:literal) => {{
             let got: &str = &$got;
@@ -1046,8 +881,6 @@ mod tests {
 
     use super::*;
 
-    /// A width or height bound to a variable is written once: by the widget itself when it writes its own size
-    /// (Container, Button, Divider…), else by the common SizedBox around it, never by both.
     #[test]
     fn a_bound_size_is_written_once() {
         let bind = |p: &mut WidgetProps, key: &str, name: &str| {
@@ -1067,24 +900,15 @@ mod tests {
             bind(&mut n.props, "height", "h");
             p.pages[0].root.children.push(n);
             let code = crate::export::codegen::widgets_page_file(&p, &p.pages[0]).text;
-            // The reads of each value the page selects (`final w = context.select…`, then `w`), its declaration aside.
             let reads = |name: &str| regex::Regex::new(&format!(r"(?:^|[^.\w]){name}\b")).unwrap().find_iter(&code).count().saturating_sub(1);
             let (w, h) = (reads("w"), reads("h"));
-            // A height the widget doesn't write itself (a Slider's, a circle's…) stays in the SizedBox; a circle writes
-            // its Diameter as its width and its height.
             let own_height = !matches!(kind, Kind::Slider | Kind::DropDown | Kind::IconButton | Kind::CircleImage);
-            // A StaticMap writes its size in the Image and in the URL of the picture; an IconButton its Button Size as the
-            // width and the height of its SizedBox.
             let twice = if kind == Kind::StaticMap { 2 } else { 1 };
             assert_eq!((w, h, code.contains("SizedBox(width: null, height: (h")), (usize::from(width) * if matches!(kind, Kind::CircleImage | Kind::StaticMap | Kind::IconButton) { 2 } else { 1 }, twice, !own_height), "{kind:?}\n{code}");
-            // The Button's and the IconButton's own size is their SizedBox (Flutter's widgets have none), written once.
             assert!(matches!(kind, Kind::Button | Kind::IconButton) || !code.contains("SizedBox(width: (w).toDouble(), height:"), "{kind:?}\n{code}");
         }
     }
 
-    /// A Wrap holding a Text and a Stack (a Text and a Switch whose action body the generator writes at the margin),
-    /// then a Wrap of generated children: the code the generator wrote before Wrap and Stack moved to the registry
-    /// (a new Wrap's Spacing is 0 since, as the original's: 16-wrap/03).
     #[test]
     fn wrap_and_stack_with_children_export_as_before() {
         use crate::core::model::{ActionFlow, Align9, Trigger, VarType};
@@ -1130,14 +954,9 @@ mod tests {
         let got = &code[start..end];
         let expected = "            Wrap(spacing: 12.0, runSpacing: 4.0, direction: Axis.vertical, alignment: WrapAlignment.spaceBetween, runAlignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.end, verticalDirection: VerticalDirection.up, clipBehavior: Clip.hardEdge,\n              children: <Widget>[\n                Text('Hello',\n                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),\n                ),\n                Stack(\n                  alignment: AlignmentDirectional(1.0, 1.0),\n                  children: <Widget>[\n                    Padding(padding: EdgeInsets.all(4.0), child:\n                      AutoSizeText('Top',\n                        style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),\n                      ),\n                    ),\n                    Switch.adaptive(value: (_values['7001'] as bool? ?? true), onChanged: (v) async {\nsafeSetState(() { _values['7001'] = v; });\nif (v == true) {\n  ScaffoldMessenger.of(context).hideCurrentSnackBar();\n  ScaffoldMessenger.of(context).showSnackBar(\n    SnackBar(content: Text('On'), duration: Duration(milliseconds: 4000)),\n  );\n}\n}, activeThumbColor: Theme.of(context).platform == TargetPlatform.iOS || Theme.of(context).platform == TargetPlatform.macOS ? null : context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate, inactiveThumbColor: context.appColors.secondaryBackground),\n                  ],\n                ),\n              ],\n            ),\n            Wrap(spacing: 0.0, runSpacing: 0.0, direction: Axis.horizontal, alignment: WrapAlignment.start, runAlignment: WrapAlignment.start, crossAxisAlignment: WrapCrossAlignment.start, verticalDirection: VerticalDirection.down, clipBehavior: Clip.none,\n              children: (() {\n                final items7002 = ((names) as List? ?? const []);\n                return List<Widget>.generate(items7002.length, (nameIndex) {\n                  // ignore: unused_local_variable\n                  final name = items7002[nameIndex];\n                  return [\n                    Text('Hello World',\n                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),\n                    ),\n                  ].first;\n                });\n              })(),\n            ),";
         assert_eq!(got, expected, "\n{got}");
-        // The import of the AutoSizeText in the Stack reaches the page.
         assert!(code.contains(&format!("import '{}';", crate::widget::text::AUTO_SIZE_IMPORT)));
     }
 
-    /// Containers in their main states: a child with padding, alignment, % width and limits; a circle with a gradient,
-    /// animated; a border on some sides with its own corners and variables; a shadow, a background image and the
-    /// safe area on some edges around another Container; the safe area on every edge. The code the generator wrote
-    /// before Container moved to the registry (the Box Shadow's own values since: blur 4, offset 0 × 2, 14-box-shadow-on).
     #[test]
     fn containers_export_as_before() {
         use crate::core::model::{Align9, ColorRef, SizeMode};
@@ -1206,12 +1025,6 @@ mod tests {
         assert_eq!(got, expected, "\n{got}");
     }
 
-    /// Rows, Columns and Flex in their main states: a Row with spacing, minimum size and Start / End Spacing; a
-    /// scrollable Column, not primary, with physics, intrinsic width and a Scroll To controller; a Column of
-    /// generated children; a scrollable primary Column with an On Scrolled To End action; a vertical Flex with
-    /// intrinsic size set; a horizontal scrollable Flex from a variable; a Column holding a scrollable Row with
-    /// intrinsic height and a Text; variables on the axes, the spacing and Start / End Spacing; Apply to Start & End.
-    /// The code the generator wrote before Row, Column and Flex moved to the registry.
     #[test]
     fn rows_columns_and_flex_export_as_before() {
         use crate::core::model::{Action, ActionFlow, CrossAxis, MainAxis, ScrollPhysics, Trigger, VarType};
@@ -1296,17 +1109,9 @@ mod tests {
         let start = code.find("Row(").map(|i| code[..i].rfind('\n').unwrap() + 1).unwrap();
         let end = start + code[start..].find("FullButton(").unwrap();
         let got = &code[start..end];
-        // Main Axis Size "min" is written twice (the Additional Properties field added again by apply_advanced).
         golden_eq!(got, "rows_columns_flex.dart");
     }
 
-    /// Icons, icon buttons, toggle icons and badges in their main states: a new Icon; an Icon with its size and
-    /// colour from variables (and an icon from a String variable, which the code doesn't use); a Font Awesome icon;
-    /// an IconButton with an action, a focus border (not allowed on it), border, Disable, hover colours and the
-    /// loading indicator; an IconButton with its rows from variables; an IconButton sized in %; a ToggleIcon bound to a
-    /// variable with an On Toggle action; a ToggleIcon whose off icon follows the on icon, with the off icon, size and
-    /// colour from variables; a Badge holding a child (not exported), hidden, at the start, with its padding and text
-    /// from a variable; a new Badge. The code the generator wrote before they moved to the registry.
     #[test]
     fn icons_and_badges_export_as_before() {
         use crate::core::model::{Action, ActionFlow, ColorRef, Trigger, VarType};
@@ -1387,19 +1192,9 @@ mod tests {
         let start = code.find("Icon(").map(|i| code[..i].rfind('\n').unwrap() + 1).unwrap();
         let end = start + code[start..].find("\n          ],").unwrap();
         let got = &code[start..end];
-        // Bindings on Border Color and Border Width are left out while the colour is unset or the width 0; the % size
-        // is written as a number; the off icon from a String variable keeps the icon set; the Badge is the badges
-        // package's, with its child, elevation and Animate.
         golden_eq!(got, "icons_badges.dart");
     }
 
-    /// Images and circle images in their main states: a network picture with Blur Hash, Mem Width, an error image, an
-    /// alignment and the hero animation; a cached network picture with an error image, Mem Height, Box Fit contain
-    /// and its own corners; an asset, expandable, sized in % and ∞; a cached picture whose path comes from a
-    /// variable; Blur Hash and its string from variables over the sample photo, cached; the size, the radius and the
-    /// error image from variables, expandable with the hero; a circle of an asset in %, cached and expandable; a
-    /// circle with its diameter and path from variables and Mem Width. The code the generator wrote before they moved
-    /// to the registry, with the page's imports.
     #[test]
     fn images_export_as_before() {
         use crate::core::model::{Align9, ImageFit, SizeMode, VarType};
@@ -1468,9 +1263,6 @@ mod tests {
         let start = code.find("Hero(").map(|i| code[..i].rfind('\n').unwrap() + 1).unwrap();
         let end = start + code[start..].find("\n          ],").unwrap();
         let got = &code[start..end];
-        // Blur Hash gives OctoImage (memCacheWidth); Cached, CachedNetworkImage with memCacheHeight and errorWidget,
-        // an Image (its path a variable) errorBuilder; a bound error image keeps errorBuilder; Mem Width from a variable is written; a circle of an asset
-        // isn't cached (not a URL) but is expandable, and has no error image without Show Error Image on Failure.
         golden_eq!(got, "images.dart");
         assert_eq!(imports, [
             "import '/core/app_theme.dart';",
@@ -1483,11 +1275,6 @@ mod tests {
         ]);
     }
 
-    /// Buttons in their main states: a new Button with an action; an icon at the end with its padding and colour,
-    /// Disable (with its condition from a variable, its colours) and the hover style, without the loading indicator,
-    /// sized in %; a focus border, with the padding around it and an alignment; a theme widget style applied; the
-    /// text and most rows from variables; a translated text with every text style setting, ∞ wide, its own corners.
-    /// The code the generator wrote before Button moved to the registry.
     #[test]
     fn buttons_export_as_before() {
         use crate::core::model::{Action, ActionFlow, Align9, ColorRef, SizeMode, Trigger, VarType};
@@ -1566,19 +1353,9 @@ mod tests {
         let start = code.find("FullButton(").map(|i| code[..i].rfind('\n').unwrap() + 1).unwrap();
         let end = start + code[start..].find("\n          ],").unwrap();
         let got = &code[start..end];
-        // The variable on the width (and height) adds a SizedBox around the button as well as its own size; the icon
-        // from a String variable keeps the icon chosen; the padding is FullButtonOptions' own, the padding around it is
-        // spec "outer_padding"; the focus border wraps the button, outside its alignment and padding.
         golden_eq!(got, "buttons.dart");
     }
 
-    /// Cards, tooltips and rich texts in their main states: a Card holding a Text; a Card with padding, its own
-    /// corners, colour and elevation; a Card from variables without a child; a Card with a corner from a variable;
-    /// tooltips (sharing Card's code before) with and without a child, shown on focus; a RichText of spans (plain,
-    /// styled, tappable, from variables, a focus border with and without an action, a number from a variable)
-    /// aligned with Max Lines; a tappable RichText with padding; a span outside a RichText; a component holding a
-    /// RichText; a RichText of a project with Enable Text Selection. The code the generator wrote before Card,
-    /// RichText and RichTextSpan moved to the registry, with the imports.
     #[test]
     fn cards_and_rich_texts_export_as_before() {
         use crate::core::model::{Action, ActionFlow, ColorRef, TextAlignment, Trigger, VarType};
@@ -1642,7 +1419,6 @@ mod tests {
         let mut focused = span("focused");
         focused.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateBack] });
         focused.inspector.focus_border = Some(focus.clone());
-        // Without an action a span shows no focus border; with one, a dashed border and its padding.
         let mut focused_still = span("still");
         focused_still.inspector.focus_border = Some(focus.clone());
         let mut dashed = span("dashed");
@@ -1670,7 +1446,6 @@ mod tests {
         let end = start + code[start..].find("\n          ],").unwrap();
         let got = &code[start..end];
         let component_code = files.iter().find(|f| f.path.contains("rich_card")).unwrap().text.clone();
-        // Selectable: the RichText joins the app's SelectionArea.
         crate::core::project_setting::app::TEXT_SELECTION.set(&mut p, true);
         p.pages[0].root.children.truncate(7);
         p.pages[0].root.children.drain(..6);
@@ -1679,9 +1454,6 @@ mod tests {
         let s_start = selectable.find("Builder(").map(|i| selectable[..i].rfind('\n').unwrap() + 1).unwrap();
         let s_end = s_start + selectable[s_start..].find("\n          ],").unwrap();
         let selectable_got = &selectable[s_start..s_end];
-        // A Card writes its first child only; a span outside a RichText is `const SizedBox()`; the RichText's own
-        // Font Size, Text Color, Font Family, Font Weight, Line Height and Letter Spacing aren't exported, nor
-        // the variable on its Max Lines.
         golden_eq!(got, "cards_rich_texts.dart");
         assert_eq!(imports, [
             "import '/core/app_theme.dart';",
@@ -1700,9 +1472,6 @@ mod tests {
         assert_eq!(selectable_got, expected_selectable, "\n{selectable_got}");
     }
 
-    /// The layout widgets' problems, in the order the issues list gives them: nested dynamic children below a
-    /// Column, Row, Flex, Stack, Wrap, ListView and GridView, nested primary scrollables, a Row whose children hold
-    /// a RichTextSpan. The list FlowApp::issues gave before Row, Column and Flex moved to the registry.
     #[test]
     fn layout_issues_come_as_before() {
         let level = |kind: Kind, child: Option<Node>| {
@@ -1730,11 +1499,8 @@ mod tests {
         p.pages[0].root.children.push(row);
         let ctx = egui::Context::default();
         let app = crate::studio::FlowApp::for_test(&ctx, p);
-        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
-        // The widgets' ids depend on the tests run before (new_id): « #12 » is written « #… ».
         let ids = regex::Regex::new(r"#\d+:").unwrap();
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, _)| ids.replace(&format!("{severity} {message}"), "#…:").into_owned()).collect();
-        // The page's root Column warns too (its children hold the nested levels).
         let expected = [
             "2 Dynamic children variable name is invalid on Column",
             "2 Dynamic children variable name is invalid on Column",
@@ -1784,13 +1550,6 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
-    /// Checkboxes, switches and their list tiles in their main states: On Toggled On / Off actions; a circular,
-    /// standard check disabled by a variable with its colour; a check with its value, colours and radius from
-    /// variables and Disable Options without a condition; a focus border with an On Changed action; a switch with
-    /// both actions; an Android switch disabled by a variable with its state colours; a switch from variables;
-    /// Disable Options without colours; list tiles new, styled (title look, no subtitle, dense, leading, a corner from
-    /// a variable, circular, disabled by a variable), from variables (title, subtitle, their looks, the colours), with
-    /// state colours. The whole page file the generator wrote before they moved to the registry (its state lines).
     #[test]
     fn form_toggles_export_as_before() {
         use crate::core::model::{Action, ActionFlow, ColorRef, TextAlignment, TextOverflowMode, Trigger, VarType};
@@ -1909,15 +1668,6 @@ mod tests {
         golden_eq!(got, "form_toggles.dart");
     }
 
-    /// DropDowns, RadioButtons, ChoiceChips and CheckboxGroups in their main states: an On Selected action on each;
-    /// options from a list variable; a DropDown with every setting (labels, multi select, search, max height,
-    /// margin, the text style, colours, border, focus colour, offset, icon) and variables on its hint, width, colours
-    /// and sizes; a DropDown without icon and with a transparent fill; RadioButtons styled, laid out horizontally,
-    /// disabled, with a focus border (around the button only, then with its text), the selected text style off or
-    /// sized, colours unset or from variables; ChoiceChips with icons, a chip style changed, an option, the initial
-    /// option, Require Selection and the spacing from variables, disabled; CheckboxGroups with options initially
-    /// selected, disabled from a variable, styled, their colours from variables. The whole page file the generator
-    /// wrote before they moved to the registry.
     #[test]
     fn form_options_export_as_before() {
         use crate::core::model::{Action, ActionFlow, ColorRef, TextAlignment, TextOverflowMode, Trigger, VarType};
@@ -2053,13 +1803,6 @@ mod tests {
         golden_eq!(got, "form_options.dart");
     }
 
-    /// TextFields in each of their forms, on a whole page (its `_values` and `_focus` lines): new; label, hint and
-    /// initial value with On Change and On Submit actions; password fields (eye icon reachable by keyboard with a focus
-    /// border, not reachable, without the icon); mask, filter, clear icon and the other Additional Properties; multiline
-    /// with Min / Max Lines, Max Length and the counter hidden; custom label / hint / error styles with an underline,
-    /// the decoration rows and a prefix icon; no border; every ⚙ from variables; On Focus Change with an Additional
-    /// Property; Additional Flutter Properties; a fixed width and no label. The code the generator wrote before TextField
-    /// moved to the registry.
     #[test]
     fn text_fields_export_as_before() {
         use crate::core::bindings::Input;
@@ -2178,14 +1921,6 @@ mod tests {
         golden_eq!(got, "text_fields.dart");
     }
 
-    /// Sliders, RatingBars and CountControllers in their main states, on a whole page (its `_values` lines): new
-    /// with On Selected actions (Round Value on); Round Value off with On Selected and On Changed actions, Show Value,
-    /// a step, Adaptive; disabled with a fixed width; every ⚙ from a variable (the value, the limits, the colours, a
-    /// fixed width); a width in %; Additional Flutter Properties. A RatingBar new with actions; styled (icon, not
-    /// interactive, padding, vertical, a half rating); its ⚙ from variables and no icon. A CountController new with
-    /// On Changed actions; its count, step and limits; the older projects' limits; icons, colours, the text style
-    /// and the container changed; every ⚙ from variables. The code the generator wrote before they moved to the
-    /// registry.
     #[test]
     fn form_values_export_as_before() {
         use crate::core::model::{Action, ActionFlow, ColorRef, SizeMode, TextAlignment, TextOverflowMode, Trigger, VarType};
@@ -2315,12 +2050,6 @@ mod tests {
         golden_eq!(got, "form_values.dart");
     }
 
-    /// PinCodes, Signatures and CreditCardForms in their main states, on a whole page (its `_values`, `_focus` and
-    /// `_signatures` lines), with the shared widgets file (FullCreditCardForm) and the pubspec (pin_code_fields,
-    /// signature): new with On Changed and On Completed actions; every Pin Code Properties row changed, its text style
-    /// too; every ⚙ from a variable, On Completed only; On Focus Change and Additional Flutter Properties; Signatures
-    /// new, styled, with a pen width of 0 and bound, a button clearing one and uploading another; CreditCardForms new,
-    /// styled and bound.
     #[test]
     fn form_specialised_widgets_export_as_before() {
         use crate::core::model::{Action, ActionFlow, ColorRef, SizeMode, TextAlignment, TextOverflowMode, Trigger, VarType};
@@ -2431,15 +2160,6 @@ mod tests {
         golden_eq!(pubspec, "form_specialised_pubspec.yaml");
     }
 
-    /// ListTiles and SlidableListTiles in their main states, the whole page file, widgets.dart and
-    /// pubspec.yaml the generator wrote before they moved to the registry: a new ListTile; its looks, tile colour,
-    /// padding, different corners and Dense; corners never set with Border Radius from a variable; same corners with
-    /// one from a variable; leading and trailing icons; no icon, subtitle or colour; its text, subtitle, colour, icons,
-    /// Dense and looks from variables; a trailing icon without size, its colour variable without colour. A new
-    /// SlidableListTile; two actions (one with On Tap actions, one without icon and named); its title, subtitle,
-    /// colour, radius and Icon Color from variables, an action's text and colour too; no action; no subtitle or colour,
-    /// other theme styles in its looks; a ListTile made slidable with three actions (one label with a quote) and an On
-    /// Tap action of its own. Since format 3 a SlidableListTile writes the ListTile's code in its Slidable.
     #[test]
     fn list_tiles_export_as_before() {
         use crate::core::model::{Action, ActionFlow, ColorRef, TextAlignment, TextOverflowMode, Trigger, VarType};
@@ -2548,7 +2268,6 @@ mod tests {
         golden_eq!(pubspec, "list_tiles_pubspec.yaml");
     }
 
-    /// A ListView with two Text children, every id fixed (the export writes some).
     fn list_view(id: u64) -> Node {
         let mut n = Node::new(Kind::ListView);
         n.id = id;
@@ -2556,7 +2275,6 @@ mod tests {
         n
     }
 
-    /// Its children generated from the app state list `items` (one Text template).
     fn generated_from_items(n: &mut Node) {
         n.children.truncate(1);
         let mut value = crate::core::bindings::Binding::new(crate::core::bindings::Source::AppState, "items");
@@ -2564,7 +2282,6 @@ mod tests {
         n.inspector.dynamic = Some(crate::editor::property::inspector::DynamicChildren { variable: "item".into(), value: Some(value), max_items: 0 });
     }
 
-    /// A Text showing a value of a list (Widget State: its scroll offset, first visible index, scroll direction…).
     fn list_value_text(id: u64, list: u64, state: &str) -> Node {
         let mut text = Node::new(Kind::Text);
         text.id = id;
@@ -2575,13 +2292,6 @@ mod tests {
         text
     }
 
-    /// ListViews in their main states: plain; horizontal with the spacing at the ends, Primary, Reverse, no Shrink Wrap
-    /// and a physics; Start / End Spacing; Items and Start Spacing from a variable; a component separator; reorderable
-    /// with each drag handle (the whole item one starting at its end) and On Reorder reading the indexes; Start at End;
-    /// On Scrolled To End / Start and On Scroll Direction Changed reading the scroll values, its direction shown by a
-    /// Text; a Scroll To Index target (ScrollablePositionedList); a list whose visible items a Text shows; Empty List
-    /// Widget component and image; infinite scroll (Start at End ignored); a Scroll To target whose offset a Text shows.
-    /// The whole page file and pubspec.yaml the generator wrote before ListView moved to the registry.
     #[test]
     fn list_views_export_as_before() {
         use crate::core::model::{Action, ActionFlow, Component, DragHandle, SeparatorType, Trigger, VarType};
@@ -2685,12 +2395,6 @@ mod tests {
         golden_eq!(pubspec, "list_views_pubspec.yaml");
     }
 
-    /// Every rule a ListView has, in `FlowApp::issues()` order, as they came before ListView moved to the registry:
-    /// infinite scroll with Reorderable and Start at End, reorderable without generated children, custom drag handle
-    /// without a component or with a deleted one, the optimisation hint of a generated list that shrink-wraps, a
-    /// component separator without a component or with a deleted one (ignored on a reorderable list), a primary list in
-    /// a primary list, too many nested levels of dynamic children, Scroll To Index on a list that isn't generated or
-    /// without a list, and a generated list without its variable.
     #[test]
     fn list_view_issues_come_as_before() {
         use crate::core::model::{Action, DragHandle, SeparatorType, VarType};
@@ -2742,12 +2446,10 @@ mod tests {
             b.id = id;
             b
         };
-        // The page's root Column warns too (its children hold the nested levels).
         p.pages[0].root.id = 9900;
         p.pages[0].root.children = vec![everything, deleted_handle, no_separator, deleted_separator, not_wrapped, outer, deep, index(9912, Some(9903)), index(9913, None)];
         let ctx = egui::Context::default();
         let app = crate::studio::FlowApp::for_test(&ctx, p);
-        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
             "2 Collection not set in backend query for Everything Some(9901)",
@@ -2772,7 +2474,6 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
-    /// A GridView or StaggeredView with two Text children, every id fixed (the export writes some).
     fn grid(kind: Kind, id: u64) -> Node {
         let mut n = list_view(id);
         n.kind = kind;
@@ -2780,15 +2481,6 @@ mod tests {
         n
     }
 
-    /// GridViews and StaggeredViews in their main states, the whole page file and pubspec.yaml the generator wrote
-    /// before they moved to the registry. GridView: new; three columns, its spacings and aspect ratio; Start / End
-    /// Spacing; horizontal with one end spacing; Shrink Wrap off, Primary, a physics and horizontal (each of these
-    /// Additional Properties fields written once, by the GridView, since 16/11); Shrink Wrap on and the
-    /// Default physics written back; every number, Is Horizontal, Shrink Wrap and Primary from variables; Main Axis
-    /// Spacing unset; generated children; a Scroll To target; infinite scroll; Additional Flutter Properties.
-    /// StaggeredView: as the palette adds it; three columns, the spacings, Start / End Spacing, Shrink Wrap on and not
-    /// scrollable; only End Spacing; generated children; every number from a variable (the panel's ⚙ keys); no
-    /// column (written as one); Additional Flutter Properties.
     #[test]
     fn grids_export_as_before() {
         use crate::core::model::{Action, VarType};
@@ -2886,9 +2578,6 @@ mod tests {
         golden_eq!(pubspec, "grids_pubspec.yaml");
     }
 
-    /// Every rule a GridView or a StaggeredView meets, in `FlowApp::issues()` order, as they came before they moved to
-    /// the registry: too many nested levels of dynamic children below a GridView (not below a StaggeredView), a primary
-    /// GridView holding a primary ListView, Generate Dynamic Children without a list on both.
     #[test]
     fn grid_issues_come_as_before() {
         use crate::core::model::VarType;
@@ -2917,7 +2606,6 @@ mod tests {
         p.pages[0].root.children = vec![deep, staggered_deep, outer, primary_staggered];
         let ctx = egui::Context::default();
         let app = crate::studio::FlowApp::for_test(&ctx, p);
-        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
             "2 Dynamic children variable name is invalid on DeepGrid Some(9801)",
@@ -2935,13 +2623,9 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
-    /// A Paginated Data Table as new (three headers, three cells), every node numbered from `id` (the export writes
-    /// the table's id).
     fn data_table(id: u64) -> Node {
         let mut n = Node::new(Kind::PaginatedDataTable);
         n.id = id;
-        // As before a new table was Expanded (data_table::a_new_table_is_expanded_and_lays_out_without_error): the
-        // export of its options alone.
         n.props.flex = 0;
         let mut next = id * 10;
         for c in n.children.iter_mut() {
@@ -2952,21 +2636,12 @@ mod tests {
         n
     }
 
-    /// Its rows generated from the app state list `items` (its headers and cells kept).
     fn rows_from_items(n: &mut Node) {
         let mut value = crate::core::bindings::Binding::new(crate::core::bindings::Source::AppState, "items");
         value.ty = Some(crate::core::model::VarType::String);
         n.inspector.dynamic = Some(crate::editor::property::inspector::DynamicChildren { variable: "item".into(), value: Some(value), max_items: 0 });
     }
 
-    /// Paginated Data Tables and DataTables in their main states, the whole page file, a component holding a table,
-    /// pubspec.yaml and the support file, as the generator wrote them before they moved to the registry. Paginated:
-    /// new (rows from the UI Builder count); rows from a list with Selectable, Rebuild Page on Select, a sortable
-    /// header and a fixed-width header, every option switched; Number of Rows; Table Width in px, Table Height in % and
-    /// Min Width ∞; every colour unset and vertical dividers; styled heights, spacing, colours and radius; columns from
-    /// a variable with the Dynamic Column Index in the first header and cell; columns from a variable without any cell
-    /// (written out); more cells than headers; a header without its label; Widget State values in a Text; the Data
-    /// Table action. DataTable: new, edited, without columns.
     #[test]
     fn data_tables_export_as_before() {
         use crate::core::model::{Action, ColorRef, Component, SizeMode, VarType};
@@ -3094,18 +2769,13 @@ mod tests {
         let files = crate::export::codegen::all_files(&p);
         let support: Vec<_> = files.iter().filter(|f| f.path == "lib/core/widgets/full_data_table.dart").collect();
         assert_eq!(support.len(), 1);
-        // The support file, as the export's passes leave it (crate::export::codegen::standard: imports, `const`).
         assert!(support[0].text.contains("class FullDataTable<T> extends") && support[0].text.contains("PaginatedDataTable2("), "{}", support[0].text);
-        // Without a Paginated Data Table (a DataTable alone): no support file, no data_table_2.
         p.pages[0].root.children.retain(|n| n.kind == Kind::DataTable);
         p.components.clear();
         assert!(!crate::export::codegen::all_files(&p).iter().any(|f| f.path == "lib/core/widgets/full_data_table.dart"));
         assert!(!crate::export::codegen::pubspec(&p).text.contains("data_table_2"));
     }
 
-    /// Every rule a Paginated Data Table meets, in `FlowApp::issues()` order, as they came before it moved to the
-    /// registry: no header, rows not generated, headers and cells not matching, each with the checks around it (a
-    /// Visibility variable before, the semantic label warning after); a well-formed table has none.
     #[test]
     fn data_table_issues_come_as_before() {
         use crate::core::model::{Action, ActionFlow, Trigger};
@@ -3127,9 +2797,7 @@ mod tests {
         p.pages[0].root.children = vec![bare, uneven, good, not_generated];
         let ctx = egui::Context::default();
         let mut app = crate::studio::FlowApp::for_test(&ctx, p);
-        // Opening gives a table without headers one column (data_table::upgrade_data_tables): its children go afterwards.
         app.root_mut().unwrap().find_mut(9961).unwrap().children.clear();
-        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
             "1 Visibility uses an unknown variable \"missing\" Some(9961)",
@@ -3142,7 +2810,6 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
-    /// A TabBar as new (three tabs and their pages), every node numbered from `id`.
     fn tab_bar(id: u64) -> Node {
         let mut n = Node::new(Kind::TabBar);
         n.id = id;
@@ -3151,14 +2818,6 @@ mod tests {
         n
     }
 
-    /// TabBars in their main states, the whole page file, a component holding a button bar, pubspec.yaml and the
-    /// support file, as the generator wrote them before TabBar and Tab moved to the registry: new (indicator) with
-    /// tab icons (above, inline with and without a margin, with an icon margin) and tab actions; the button style with
-    /// every button setting at the bottom, scrollable; the toggle button style with Keep Tab State Alive, Prevent
-    /// Swiping and an Initial Tab Index beyond the tabs; the indicator's weight, Label Padding, a Tab Bar Margin, a
-    /// scrollable bar at the start, both label styles changed (italic, shadows…); the unselected style left to the
-    /// label's; a bold label; every ⚙ (and a tab's text from a variable); a page missing; no tab at all; a page before
-    /// its tab.
     #[test]
     fn tab_bars_export_as_before() {
         use crate::core::model::{Action, ColorRef, Component, TabBarStyle, TextAlignment, TextOverflowMode, VarType};
@@ -3285,16 +2944,12 @@ mod tests {
         let support: Vec<_> = files.iter().filter(|f| f.path == "lib/core/widgets/full_button_tab_bar.dart").collect();
         assert_eq!(support.len(), 1);
         assert_eq!(support[0].text, crate::export::codegen::Names::STANDARD.apply(include_str!("full_button_tab_bar.dart")));
-        // Only the button styles need the support file: indicator bars alone don't.
         p.pages[0].root.children.retain(|n| n.props.tab_bar().style == TabBarStyle::Indicator);
         p.components.clear();
         assert!(!crate::export::codegen::all_files(&p).iter().any(|f| f.path == "lib/core/widgets/full_button_tab_bar.dart"));
         assert!(!crate::export::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("flutter_flow_button_tabbar.dart"));
     }
 
-    /// Every rule a TabBar meets, in `FlowApp::issues()` order, as they came before it moved to the registry: no tab,
-    /// a page before its tab, a tab in a page's place, each with the checks around it (a Visibility variable before,
-    /// the semantic label warning after); a well-formed bar and one missing a page have none.
     #[test]
     fn tab_bar_issues_come_as_before() {
         use crate::core::model::{Action, ActionFlow, Trigger};
@@ -3317,9 +2972,7 @@ mod tests {
         p.pages[0].root.children = vec![bare, swapped, good, two_tabs, odd];
         let ctx = egui::Context::default();
         let mut app = crate::studio::FlowApp::for_test(&ctx, p);
-        // Opening gives a bar without tabs one tab (tab_bar::upgrade_tab_bars): its children go afterwards.
         app.root_mut().unwrap().find_mut(9861).unwrap().children.clear();
-        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
             "1 Visibility uses an unknown variable \"missing\" Some(9861)",
@@ -3331,19 +2984,15 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
-    /// A widget of `kind` as new, every node numbered from `id` (its children from `id * 10`).
     fn numbered(kind: Kind, id: u64) -> Node {
         let mut n = Node::new(kind);
         n.id = id;
         let mut next = id * 10;
         n.walk_mut(&mut |c| if c.id != id { c.id = next; next += 1; });
-        // A new photo's seed is random (model::default_photo).
         n.walk_mut(&mut |c| if c.kind == Kind::Image { *c.props.image_path_mut() = format!("https://picsum.photos/seed/{}/600", c.id % 1000); });
         n
     }
 
-    /// The project of `navigation_widgets_export_as_before`: PageViews, Carousels, Expandables and StickyHeaders in
-    /// their main states, and a component holding a PageView and a Carousel.
     fn navigation_project() -> Project {
         use crate::core::model::{Action, ActionFlow, ColorRef, Component, SizeMode, Trigger, VarType};
         let mut p = Project::blank("Navigation");
@@ -3364,11 +3013,8 @@ mod tests {
             n.inspector.dynamic = Some(crate::editor::property::inspector::DynamicChildren { variable: "item".into(), value: Some(value), max_items: 0 });
         };
 
-        // PageView: new, a Text in its first page.
         let mut plain = numbered(Kind::PageView, 7001);
         plain.children[0].children[0].children.push(text(70019, "First"));
-        // Every option: vertical, no swiping, Keep Page State Alive, Update Page on Swipe, a margin, an Initial Page
-        // Index beyond the pages, no indicator; Additional Flutter Properties.
         let mut options = numbered(Kind::PageView, 7002);
         {
             let v = options.props.page_view_mut();
@@ -3381,7 +3027,6 @@ mod tests {
             v.show_indicator = false;
         }
         options.inspector.additional_properties = "padEnds: false,".into();
-        // The indicator styled (ExpandingDotsEffect), no margin, On Page Swipe actions (Update Page on Swipe left out).
         let mut styled = numbered(Kind::PageView, 7003);
         {
             let v = styled.props.page_view_mut();
@@ -3400,18 +3045,15 @@ mod tests {
             v.outline = true;
         }
         styled.flows.push(ActionFlow { trigger: Trigger::OnPageSwipe, actions: snack("Swiped") });
-        // On Page Swipe without actions; a vertical indicator.
         let mut empty_swipe = numbered(Kind::PageView, 7004);
         empty_swipe.props.page_view_mut().vertical = true;
         empty_swipe.flows.push(ActionFlow { trigger: Trigger::OnPageSwipe, actions: vec![] });
-        // Every ⚙ of the panel (size, Initial Page Index, the indicator's colours and dots).
         let mut bound = numbered(Kind::PageView, 7005);
         for (key, name, ty) in [("width", "value", "Double"), ("height", "value", "Double"), ("initial_page_index", "count", "Integer"), ("indicator_inactive", "tint", "Color"),
             ("indicator_active", "tint", "Color"), ("dot_width", "value", "Double"), ("dot_height", "value", "Double"), ("dot_spacing", "value", "Double"),
             ("expansion_factor", "value", "Double"), ("dot_radius", "value", "Double")] {
             bind_var(&mut bound.props, key, name, ty);
         }
-        // A width in %, a fixed height; a second PageView in a page (its own controller).
         let mut sized = numbered(Kind::PageView, 7006);
         sized.props.width_mode = SizeMode::Fixed;
         sized.props.width = 80.0;
@@ -3423,16 +3065,12 @@ mod tests {
         inner.props.height_mode = SizeMode::Auto;
         inner.props.flex = 0;
         sized.children[1].children[0].children.push(inner);
-        // No page at all; generated pages (the template page).
         let mut no_pages = numbered(Kind::PageView, 7008);
         no_pages.children.clear();
         let mut generated_pages = numbered(Kind::PageView, 7009);
         generated(&mut generated_pages);
 
-        // Carousel: new (three photos).
         let carousel = numbered(Kind::Carousel, 7101);
-        // Every option: vertical, an Initial index beyond the pages, no loop, centred items, viewport fraction, no
-        // shrink factor; Additional Flutter Properties.
         let mut carousel_options = numbered(Kind::Carousel, 7102);
         {
             let c = carousel_options.props.carousel_mut();
@@ -3444,7 +3082,6 @@ mod tests {
             c.shrink_factor = 0.0;
         }
         carousel_options.inspector.additional_properties = "disableGesture: true,".into();
-        // Auto play, with and without Replay.
         let mut auto_play = numbered(Kind::Carousel, 7103);
         auto_play.props.carousel_mut().auto_play = true;
         auto_play.props.carousel_mut().auto_play_duration_ms = 1200;
@@ -3452,7 +3089,6 @@ mod tests {
         let mut replay = numbered(Kind::Carousel, 7104);
         replay.props.carousel_mut().auto_play = true;
         replay.props.carousel_mut().replay = true;
-        // Every ⚙ of the panel; generated items; no item.
         let mut carousel_bound = numbered(Kind::Carousel, 7105);
         for (key, name, ty) in [("width", "value", "Double"), ("height", "value", "Double"), ("center_items", "flag", "Boolean"), ("viewport_fraction", "value", "Double"),
             ("shrink_factor", "value", "Double"), ("auto_play", "flag", "Boolean"), ("auto_play_duration", "count", "Integer"), ("auto_play_delay", "count", "Integer")] {
@@ -3465,9 +3101,7 @@ mod tests {
         carousel_empty.props.width_mode = SizeMode::Auto;
         carousel_empty.props.height_mode = SizeMode::Auto;
 
-        // Expandable: new (no child).
         let expandable = numbered(Kind::Expandable, 7201);
-        // Every row changed, two children, a fixed size (not exported), Additional Flutter Properties.
         let mut expandable_options = numbered(Kind::Expandable, 7202);
         *expandable_options.props.text_mut() = "It's here".into();
         for (key, value) in [("view", "Expanded"), ("initial", "true"), ("tap_header", "false"), ("tap_expand", "true"), ("tap_collapse", "true"), ("background", "Primary"),
@@ -3483,21 +3117,17 @@ mod tests {
         let mut expandable_end = numbered(Kind::Expandable, 7203);
         expandable_end.props.spec.insert("header_align".into(), "End".into());
         expandable_end.children = vec![text(72031, "Body")];
-        // Every ⚙ (the header, the switches, the colours, the icons and their size, the size).
         let mut expandable_bound = numbered(Kind::Expandable, 7204);
         for (key, name, ty) in [("text", "name", "String"), ("initial", "flag", "Boolean"), ("has_icon", "flag", "Boolean"), ("background", "tint", "Color"), ("icon_color", "tint", "Color"),
             ("collapsed_icon", "name", "String"), ("expanded_icon", "name", "String"), ("icon_size", "value", "Double"), ("tap_expand", "flag", "Boolean"), ("width", "value", "Double")] {
             bind_var(&mut expandable_bound.props, key, name, ty);
         }
 
-        // StickyHeader: new (its « StickyHeader Header » and « StickyHeader Content » slots, 60-stickyheader/01).
         let sticky = numbered(Kind::StickyHeader, 7301);
-        // Header Overlap, a hidden child (the Column of the content slot), Additional Flutter Properties.
         let mut overlap = numbered(Kind::StickyHeader, 7302);
         overlap.props.spec.insert("overlap".into(), "true".into());
         overlap.children[1].children[0].props.visible_if = "flag".into();
         overlap.inspector.additional_properties = "reverse: true,".into();
-        // No child; only a header; Allow Header Overlap from a variable.
         let mut no_child = numbered(Kind::StickyHeader, 7303);
         no_child.children.clear();
         let mut header_only = numbered(Kind::StickyHeader, 7304);
@@ -3514,8 +3144,6 @@ mod tests {
         p
     }
 
-    /// PageViews, Carousels, Expandables and StickyHeaders in their main states, the whole page file, a component,
-    /// widgets.dart and pubspec.yaml, as the generator wrote them before the four moved to the registry.
     #[test]
     fn navigation_widgets_export_as_before() {
         let p = navigation_project();
@@ -3529,9 +3157,6 @@ mod tests {
         golden_eq!(pubspec, "navigation_pubspec.yaml");
     }
 
-    /// `FlowApp::issues()` for PageViews, Carousels, Expandables and StickyHeaders, as they came before the four moved
-    /// to the registry (none of them has a rule of its own): the checks around them (an unknown Visibility variable,
-    /// an action without a page, the semantic label warning, nested dynamic children below a Column) on each kind.
     #[test]
     fn navigation_widget_issues_come_as_before() {
         use crate::core::model::{Action, ActionFlow, Trigger};
@@ -3545,7 +3170,6 @@ mod tests {
             n.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateTo { page: 999 }] });
             kids.push(n);
         }
-        // Nested generated children: a Column of PageView pages of Carousels…
         let mut column = numbered(Kind::Column, 7510);
         column.inspector.dynamic = Some(Default::default());
         let mut pages = numbered(Kind::PageView, 7511);
@@ -3563,7 +3187,6 @@ mod tests {
         p.components.clear();
         let ctx = egui::Context::default();
         let app = crate::studio::FlowApp::for_test(&ctx, p);
-        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
             "2 Dynamic children variable name is invalid on Column Some(7510)",
@@ -3588,8 +3211,6 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
-    /// The project of `specialised_a_widgets_export_as_before`: ProgressBars, Timers, Tooltips, AspectRatios, Blurs and
-    /// Transforms in their main states, and a component holding a ProgressBar, a Timer and a Tooltip on focus.
     fn specialised_a_project() -> Project {
         use crate::core::model::{Action, ActionFlow, ColorRef, Component, SizeMode, Trigger, VarType};
         let mut p = Project::blank("Specialised");
@@ -3615,9 +3236,7 @@ mod tests {
             *p.text_overflow_mut() = Some(crate::core::model::TextOverflowMode::Ellipsis);
         };
 
-        // ProgressBar: new (circular, "50%").
         let progress = numbered(Kind::ProgressBar, 8001);
-        // Linear, a fixed width, another value, thickness and colours, no animation, Additional Flutter Properties.
         let mut linear = numbered(Kind::ProgressBar, 8002);
         *linear.props.circular_mut() = false;
         linear.props.width_mode = SizeMode::Fixed;
@@ -3628,7 +3247,6 @@ mod tests {
         *linear.props.color_mut() = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
         *linear.props.fill_mut() = ColorRef::theme("Secondary");
         linear.inspector.additional_properties = "isRTL: true,".into();
-        // A diameter in %, a start angle, the text block styled (its colour is the progress colour), a bold text.
         let mut percent = numbered(Kind::ProgressBar, 8003);
         percent.props.form_mut().diameter = 40.0;
         percent.props.spec.insert("diameter_unit".into(), "%".into());
@@ -3638,11 +3256,9 @@ mod tests {
         *bold.props.bold_mut() = true;
         bold.props.style_mut().clear();
         bold.props.form_mut().diameter = 64.0;
-        // No text, no animation.
         let mut no_text = numbered(Kind::ProgressBar, 8005);
         no_text.props.text_mut().clear();
         no_text.props.form_mut().animate = false;
-        // Every ⚙, circular then linear (the text from an Integer).
         let mut progress_bound = numbered(Kind::ProgressBar, 8006);
         for (key, name, ty) in [("value", "value", "Double"), ("diameter", "value", "Double"), ("height", "value", "Double"), ("start_angle", "value", "Double"), ("animate", "flag", "Boolean"),
             ("color", "tint", "Color"), ("fill", "tint", "Color"), ("text", "name", "String"), ("font_size", "value", "Double"), ("line_height", "value", "Double"), ("letter_spacing", "value", "Double")] {
@@ -3655,16 +3271,13 @@ mod tests {
             bind_var(&mut linear_bound.props, key, name, ty);
         }
 
-        // Timer: new (a minute, counting down).
         let timer = numbered(Kind::Timer, 8101);
-        // Counting up in HH:mm:ss from 90.5 s, every 10 ms (16 at least), the text block styled.
         let mut timer_up = numbered(Kind::Timer, 8102);
         timer_up.props.form_mut().count_up = true;
         timer_up.props.form_mut().timer_format = "HH:mm:ss".into();
         *timer_up.props.value_mut() = 90.5;
         timer_up.props.form_mut().update_interval_ms = 10.0;
         styled(&mut timer_up.props);
-        // No style (Headline Small), no colour, the ⚙ of the text block, weight 0.
         let mut timer_bound = numbered(Kind::Timer, 8103);
         timer_bound.props.style_mut().clear();
         *timer_bound.props.color_mut() = ColorRef::None;
@@ -3673,17 +3286,14 @@ mod tests {
         for (key, name, ty) in [("color", "tint", "Color"), ("font_size", "value", "Double"), ("line_height", "value", "Double"), ("letter_spacing", "value", "Double")] {
             bind_var(&mut timer_bound.props, key, name, ty);
         }
-        // A button starting the first timer.
         let mut start = numbered(Kind::Button, 8104);
         let mut call = crate::action::new_call(crate::action::def("timer").unwrap());
         call.params.insert("widget".into(), "8101".into());
         start.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::Do(call)] });
 
-        // Tooltip: new around a Text; without a child.
         let mut tooltip = numbered(Kind::Tooltip, 8201);
         tooltip.children = vec![text(82011, "Hover me")];
         let tooltip_empty = numbered(Kind::Tooltip, 8202);
-        // Long Press, Above, every spec row, Additional Flutter Properties.
         let mut tooltip_options = numbered(Kind::Tooltip, 8203);
         *tooltip_options.props.text_mut() = "It's here".into();
         tooltip_options.props.form_mut().tooltip_trigger = "Long Press".into();
@@ -3693,14 +3303,12 @@ mod tests {
         }
         tooltip_options.children = vec![text(82031, "Press")];
         tooltip_options.inspector.additional_properties = "enableFeedback: true,".into();
-        // Manual, on focus, the text block styled, no background (Unset).
         let mut tooltip_focus = numbered(Kind::Tooltip, 8204);
         tooltip_focus.props.form_mut().tooltip_trigger = "Manual".into();
         tooltip_focus.props.spec.insert("focus".into(), "true".into());
         tooltip_focus.props.spec.insert("background".into(), "".into());
         styled(&mut tooltip_focus.props);
         tooltip_focus.children = vec![numbered(Kind::TextField, 82041)];
-        // Every ⚙ (the durations' aren't exported); the message from an Integer.
         let mut tooltip_bound = numbered(Kind::Tooltip, 8205);
         for (key, name, ty) in [("text", "name", "String"), ("color", "tint", "Color"), ("font_size", "value", "Double"), ("tail_w", "value", "Double"), ("tail_l", "value", "Double"),
             ("background", "tint", "Color"), ("offset", "value", "Double"), ("radius", "value", "Double"), ("elevation", "value", "Double"), ("wait", "value", "Double"), ("show", "value", "Double")] {
@@ -3709,13 +3317,11 @@ mod tests {
         tooltip_bound.children = vec![text(82051, "Bound")];
         let mut tooltip_count = numbered(Kind::Tooltip, 8206);
         bind_var(&mut tooltip_count.props, "text", "count", "Integer");
-        // A focus border and an action on the tooltip itself.
         let mut tooltip_tap = numbered(Kind::Tooltip, 8207);
         tooltip_tap.children = vec![text(82071, "Tap")];
         tooltip_tap.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateBack] });
         tooltip_tap.inspector.focus_border = Some(crate::editor::property::inspector::FocusBorder { show: true, width: Some(2.0), color: ColorRef::theme("Primary"), radius: 8.0, ..Default::default() });
 
-        // AspectRatio: new around a Container; without a child; a preset; from a variable.
         let mut ratio = numbered(Kind::AspectRatio, 8301);
         ratio.children = vec![numbered(Kind::Container, 83011)];
         let ratio_empty = numbered(Kind::AspectRatio, 8302);
@@ -3726,8 +3332,6 @@ mod tests {
         let mut ratio_bound = numbered(Kind::AspectRatio, 8304);
         bind_var(&mut ratio_bound.props, "aspect", "value", "Double");
 
-        // Blur: new (no backdrop: the child blurred); without Should Apply Blur; a backdrop with its colour and corners;
-        // Sigma Y apart; every value from a variable; without a child.
         let mut blur = numbered(Kind::Blur, 8401);
         blur.children = vec![text(84011, "Blurred")];
         let mut no_blur = numbered(Kind::Blur, 8402);
@@ -3751,8 +3355,6 @@ mod tests {
         blur_sigma.props.form_mut().sigma_y = Some(0.5);
         bind_var(&mut blur_sigma.props, "value", "value", "Double");
 
-        // Transform: new (Rotate 0) around a Text; a rotation with its origin, animated or not; Scale, animated with an
-        // origin or not; Translate (its origin isn't written); old Scale slider values (2.0, 0.0); ⚙; no child.
         let transform = |id: u64, entries: &[(&str, &str)], f: &dyn Fn(&mut Node)| {
             let mut n = numbered(Kind::Transform, id);
             for (key, value) in entries { n.props.spec.insert((*key).into(), (*value).into()); }
@@ -3786,9 +3388,6 @@ mod tests {
         p
     }
 
-    /// ProgressBars, Timers, Tooltips, AspectRatios, Blurs and Transforms in their main states, the whole page file, a
-    /// component, widgets.dart and pubspec.yaml, as the generator wrote them before the six moved to the
-    /// registry.
     #[test]
     fn specialised_a_widgets_export_as_before() {
         let p = specialised_a_project();
@@ -3802,10 +3401,6 @@ mod tests {
         golden_eq!(pubspec, "specialised_a_pubspec.yaml");
     }
 
-    /// `FlowApp::issues()` for ProgressBars, Timers, Tooltips, AspectRatios, Blurs and Transforms, as they came before
-    /// the six moved to the registry (none of them has a rule of its own): the checks around them (an unknown
-    /// Visibility variable, an action without a page, the semantic label warning, a focus border without width or
-    /// colour, a Timer action without its Timer) on each kind.
     #[test]
     fn specialised_a_widget_issues_come_as_before() {
         use crate::core::model::{Action, ActionFlow, ColorRef, Trigger};
@@ -3828,7 +3423,6 @@ mod tests {
         p.components.clear();
         let ctx = egui::Context::default();
         let app = crate::studio::FlowApp::for_test(&ctx, p);
-        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
             "2 Navigate action for ProgressBarOne set to page that doesn't exist. Some(8701)",
@@ -3866,10 +3460,6 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
-    /// The project of `specialised_b_widgets_export_as_before`: Forms, ConditionalBuilders, MouseRegions, Draggables,
-    /// DragTargets, SwipeableStacks and FlippableCards in their main states, buttons with their actions (Validate Form,
-    /// Swipeable Stack, Flippable Card), and a component holding a Form, a MouseRegion, a Draggable and a
-    /// ConditionalBuilder.
     fn specialised_b_project() -> Project {
         use crate::core::model::{Action, ActionFlow, ColorRef, Component, Trigger, VarType};
         let mut p = Project::blank("SpecialisedB");
@@ -3891,7 +3481,6 @@ mod tests {
             Action::Do(c)
         };
 
-        // Form: new (two TextFields and a Button, Spacing 12); no spacing; Spacing from a variable; no children.
         let form = numbered(Kind::Form, 9001);
         let mut form_tight = numbered(Kind::Form, 9002);
         *form_tight.props.spacing_mut() = 0.0;
@@ -3904,8 +3493,6 @@ mod tests {
         let mut validate = numbered(Kind::Button, 9005);
         validate.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![call("validate_form", &[("widget", "9001")])] });
 
-        // ConditionalBuilder: new (no condition, two empty slots); a condition with its branches; two Else If, one
-        // without a condition, a branch missing; a page state condition; no children.
         let builder = numbered(Kind::ConditionalBuilder, 9101);
         let mut builder_flag = numbered(Kind::ConditionalBuilder, 9102);
         *builder_flag.props.label_mut() = "flag".into();
@@ -3920,7 +3507,6 @@ mod tests {
         let mut builder_empty = numbered(Kind::ConditionalBuilder, 9105);
         builder_empty.children.clear();
 
-        // MouseRegion: new around a Text; Opaque and Grab; Click, None; no child; Opaque from a variable.
         let mouse = |id: u64, entries: &[(&str, &str)], child: bool| {
             let mut n = numbered(Kind::MouseRegion, id);
             spec(&mut n, entries);
@@ -3932,8 +3518,6 @@ mod tests {
         let mice = vec![mouse(9201, &[], true), mouse(9202, &[("opaque", "true"), ("cursor", "Grab")], true), mouse(9203, &[("cursor", "Click")], true),
             mouse(9204, &[("cursor", "None"), ("opaque", "false")], false), mouse_bound];
 
-        // Draggable: new (a String, no child); each type with a value and a child; Child When Dragging; Custom Feedback
-        // with and without its third child; the value from a variable (not exported); a quote in the value.
         let drag = |id: u64, entries: &[(&str, &str)], kids: usize| {
             let mut n = numbered(Kind::Draggable, id);
             spec(&mut n, entries);
@@ -3947,7 +3531,6 @@ mod tests {
             drag(9306, &[("value", "card"), ("child_when_dragging", "true"), ("custom_feedback", "true")], 3), drag(9307, &[("custom_feedback", "true"), ("type", "Integer"), ("value", "x")], 1),
             drag_bound, drag(9309, &[("value", "it's")], 1)];
 
-        // DragTarget: new (no child: its outlined box); a child; no colour; colour, height and radius from variables.
         let target = numbered(Kind::DragTarget, 9401);
         let mut target_child = numbered(Kind::DragTarget, 9402);
         target_child.children = vec![text(94021, "Drop")];
@@ -3960,8 +3543,6 @@ mod tests {
             bind_var(&mut target_bound.props, key, name, ty);
         }
 
-        // SwipeableStack: new (three cards); Loop and Vertical; every number and the card padding; every ⚙; cards
-        // generated from a list; no cards.
         let stack = numbered(Kind::SwipeableStack, 9501);
         let mut stack_loop = numbered(Kind::SwipeableStack, 9502);
         spec(&mut stack_loop, &[("loop", "true"), ("direction", "Vertical"), ("active_page", "1")]);
@@ -3984,8 +3565,6 @@ mod tests {
         stack_empty.children.clear();
         spec(&mut stack_empty, &[("count", "0")]);
 
-        // FlippableCard: new (front and back); every option; one side only; no sides; Flip on Tap and the duration from
-        // variables (not exported).
         let flip = numbered(Kind::FlippableCard, 9601);
         let mut flip_options = numbered(Kind::FlippableCard, 9602);
         spec(&mut flip_options, &[("back", "true"), ("flip_tap", "false"), ("direction", "Vertical"), ("duration", "800")]);
@@ -3997,7 +3576,6 @@ mod tests {
         bind_var(&mut flip_bound.props, "flip_tap", "flag", "Boolean");
         bind_var(&mut flip_bound.props, "duration", "count", "Integer");
 
-        // Buttons acting on the stack and the card.
         let mut swipe = numbered(Kind::Button, 9701);
         swipe.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![call("swipeable_stack", &[("widget", "9501"), ("action", "Swipe Right")]), call("clear_swipeable_stack", &[("widget", "9502")])] });
         let mut flip_it = numbered(Kind::Button, 9702);
@@ -4019,9 +3597,6 @@ mod tests {
         p
     }
 
-    /// Forms, ConditionalBuilders, MouseRegions, Draggables, DragTargets, SwipeableStacks and FlippableCards in their
-    /// main states, the whole page file, a component, widgets.dart and pubspec.yaml, as the generator
-    /// wrote them before the seven moved to the registry.
     #[test]
     fn specialised_b_widgets_export_as_before() {
         let p = specialised_b_project();
@@ -4035,10 +3610,6 @@ mod tests {
         golden_eq!(pubspec, "specialised_b_pubspec.yaml");
     }
 
-    /// `FlowApp::issues()` for Forms, ConditionalBuilders, MouseRegions, Draggables, DragTargets, SwipeableStacks and
-    /// FlippableCards, as they came before the seven moved to the registry (none of them has a rule of its own): the
-    /// checks around them (an unknown Visibility variable, an action without a page, the semantic label warning, a
-    /// focus border without width or colour, actions on them without their widget) on each kind.
     #[test]
     fn specialised_b_widget_issues_come_as_before() {
         use crate::core::model::{Action, ActionFlow, ColorRef, Trigger};
@@ -4062,7 +3633,6 @@ mod tests {
         p.components.clear();
         let ctx = egui::Context::default();
         let app = crate::studio::FlowApp::for_test(&ctx, p);
-        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
         "2 Navigate action for FormOne set to page that doesn't exist. Some(9901)",
@@ -4108,9 +3678,6 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
-    /// The project of `specialised_c_widgets_export_as_before`: Markdowns, HtmlViews, Barcodes, LottieAnimations and
-    /// RiveAnimations in their main states, buttons with their actions (Lottie Animation, Rive Animation), and a
-    /// component holding one of each.
     fn specialised_c_project() -> Project {
         use crate::core::model::{Action, ActionFlow, Component, Trigger, VarType};
         let mut p = Project::blank("SpecialisedC");
@@ -4128,8 +3695,6 @@ mod tests {
         };
         let mut kids = vec![];
 
-        // Markdown: new; a text with a quote and lines, not selectable; the text from a String and from an Integer
-        // variable; Selectable from a variable (not exported); no text.
         kids.push(numbered(Kind::Markdown, 9001));
         let mut md = numbered(Kind::Markdown, 9002);
         *md.props.text_mut() = "It's *here*\n- one\n- two".into();
@@ -4148,7 +3713,6 @@ mod tests {
         md.props.text_mut().clear();
         kids.push(md);
 
-        // HtmlView: new; HTML with a quote; the HTML from a variable; none.
         kids.push(numbered(Kind::HtmlView, 9011));
         let mut html = numbered(Kind::HtmlView, 9012);
         *html.props.text_mut() = "<p class='x'>It's</p>".into();
@@ -4160,10 +3724,6 @@ mod tests {
         html.props.text_mut().clear();
         kids.push(html);
 
-        // Barcode: new (its stored text, not the panel's value); each 2D and 1D type with a value; an unknown type;
-        // the value from a variable; a value ⚙ without a typed value (the stored text then); the stored text from a
-        // variable; no text nor value (the row's default); sizes in %, ∞ and emptied; sizes from variables (not
-        // exported); colours custom, Unset and from variables; Show Text off and from a variable.
         kids.push(numbered(Kind::Barcode, 9021));
         for (i, ty) in ["Data Matrix", "PDF417", "Aztec", "QR-Code"].iter().enumerate() {
             kids.push(with(Kind::Barcode, 9022 + i as u64, &[("type", ty), ("value", "2D-42")]));
@@ -4198,9 +3758,6 @@ mod tests {
         bind_var(&mut bc.props, "show_text", "flag", "Boolean");
         kids.push(bc);
 
-        // LottieAnimation: new; an asset; Once, a frame rate and Cover; Auto Animate off and from a variable; the path
-        // from a variable (not exported); an old project's path (label); sizes in % and ∞; an emptied frame rate and
-        // path; the other fits.
         kids.push(numbered(Kind::LottieAnimation, 9051));
         kids.push(with(Kind::LottieAnimation, 9052, &[("source", "Asset"), ("path", "assets/lottie/hello.json")]));
         kids.push(with(Kind::LottieAnimation, 9053, &[("type", "Once"), ("frame_rate", "30"), ("fit", "Cover")]));
@@ -4218,9 +3775,6 @@ mod tests {
             kids.push(with(Kind::LottieAnimation, 9059 + i as u64, &[("fit", fit), ("type", "Loop")]));
         }
 
-        // RiveAnimation: new; an asset with an artboard and animations; no artboard nor animations; an artboard with
-        // spaces and an animation with a quote; an old project's path (label); sizes in % and ∞; Animation Type, Auto
-        // Animate and the preview (not exported); the path, size and Auto Animate from variables; the other fits.
         kids.push(numbered(Kind::RiveAnimation, 9071));
         kids.push(with(Kind::RiveAnimation, 9072, &[("source", "Asset"), ("path", "assets/rive/hero.riv"), ("artboard", "Second"), ("animations", "Intro, Main Loop")]));
         kids.push(with(Kind::RiveAnimation, 9073, &[("artboard", ""), ("animations", "")]));
@@ -4239,7 +3793,6 @@ mod tests {
             kids.push(with(Kind::RiveAnimation, 9079 + i as u64, &[("fit", fit)]));
         }
 
-        // Buttons playing, pausing and stopping the animations.
         let mut play = numbered(Kind::Button, 9091);
         play.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![call("lottie_animation", &[("widget", "9051"), ("action", "Play")]),
             call("lottie_animation", &[("widget", "9052"), ("action", "Pause")]), call("lottie_animation", &[("widget", "9053"), ("action", "Stop")])] });
@@ -4260,9 +3813,6 @@ mod tests {
         p
     }
 
-    /// Markdowns, HtmlViews, Barcodes, LottieAnimations and RiveAnimations in their main states, the whole page file, a
-    /// component, widgets.dart and pubspec.yaml, as the generator wrote them before the five moved to the
-    /// registry.
     #[test]
     fn specialised_c_widgets_export_as_before() {
         let p = specialised_c_project();
@@ -4276,10 +3826,6 @@ mod tests {
         golden_eq!(pubspec, "specialised_c_pubspec.yaml");
     }
 
-    /// `FlowApp::issues()` for Markdowns, HtmlViews, Barcodes, LottieAnimations and RiveAnimations, as they came before
-    /// the five moved to the registry (none of them has a rule of its own): the checks around them (an unknown
-    /// Visibility variable, an action without a page, the semantic label warning, a focus border without width or
-    /// colour, actions on them without their widget) on each kind.
     #[test]
     fn specialised_c_widget_issues_come_as_before() {
         use crate::core::model::{Action, ActionFlow, ColorRef, Trigger};
@@ -4303,7 +3849,6 @@ mod tests {
         p.components.clear();
         let ctx = egui::Context::default();
         let app = crate::studio::FlowApp::for_test(&ctx, p);
-        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
         "2 Navigate action for MarkdownOne set to page that doesn't exist. Some(9901)",
@@ -4335,8 +3880,6 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
-    /// The project of `specialised_d_widgets_export_as_before`: VideoPlayers, AudioPlayers, YoutubePlayers,
-    /// MediaDisplays, WebViews and PdfViewers in their main states, and a component holding one of each.
     fn specialised_d_project() -> Project {
         use crate::core::model::{Component, SizeMode, VarType};
         let mut p = Project::blank("SpecialisedD");
@@ -4347,7 +3890,6 @@ mod tests {
         p.app_state.push(crate::core::model::Variable::new("tint", VarType::Color, "#FF5722"));
         let spec = |n: &mut Node, entries: &[(&str, &str)]| { for (key, value) in entries { n.props.spec.insert((*key).into(), (*value).into()); } };
         let with = |kind: Kind, id: u64, entries: &[(&str, &str)]| { let mut n = numbered(kind, id); spec(&mut n, entries); n };
-        // The widget's own Width and Height as the size pair stores them (None: unset, ∞: Fill), in % when `percent`.
         let sized = |n: &mut Node, width: Option<f32>, height: Option<f32>, percent: bool| {
             let mode = |v: Option<f32>| match v { None => SizeMode::Auto, Some(x) if x.is_infinite() => SizeMode::Fill, Some(_) => SizeMode::Fixed };
             n.props.width_mode = mode(width);
@@ -4361,9 +3903,6 @@ mod tests {
         };
         let mut kids = vec![];
 
-        // VideoPlayer: new; every option changed (an asset path with a quote); a fixed width and an infinite height;
-        // sizes in %; an emptied path and aspect ratio; another aspect ratio; every ⚙ (Load on Page Load and Pause on
-        // Forward Navigation aren't exported).
         kids.push(numbered(Kind::VideoPlayer, 9101));
         kids.push(with(Kind::VideoPlayer, 9102, &[("aspect", "1.78"), ("source", "Asset"), ("path", "assets/videos/it's.mp4"), ("autoplay", "true"), ("loop", "false"),
             ("controls", "false"), ("fullscreen", "false"), ("speed", "true"), ("preload", "false"), ("pause_nav", "false")]));
@@ -4382,9 +3921,6 @@ mod tests {
         }
         kids.push(video);
 
-        // AudioPlayer: new; every option changed (a title with a quote, an asset, colours, an elevation; Pause on Forward
-        // Navigation and Play in Background aren't exported); the Title Text Style changed; no theme style; the
-        // Playback Duration Text Style changed; emptied colours, size, title and path; every ⚙.
         kids.push(numbered(Kind::AudioPlayer, 9111));
         kids.push(with(Kind::AudioPlayer, 9112, &[("title", "It's on"), ("source", "Asset"), ("path", "assets/audios/morning.mp3"), ("pause_nav", "false"), ("background", "Enabled"),
             ("fill", "#123456ff"), ("button", "Secondary"), ("active", "Tertiary"), ("inactive", "#00ff0080"), ("elevation", "4")]));
@@ -4421,8 +3957,6 @@ mod tests {
         }
         kids.push(audio);
 
-        // YoutubePlayer: new; every option changed (Pause on Forward Navigation isn't exported); an infinite width and a
-        // fixed height; sizes in %; an emptied URL; every ⚙.
         kids.push(numbered(Kind::YoutubePlayer, 9121));
         kids.push(with(Kind::YoutubePlayer, 9122, &[("url", "https://youtu.be/it's"), ("mute", "true"), ("controls", "false"), ("fullscreen", "false"), ("pause_nav", "false"),
             ("strict", "false")]));
@@ -4440,11 +3974,6 @@ mod tests {
         }
         kids.push(youtube);
 
-        // MediaDisplay: new (no path: the sample photo); a picture with a quote, a size, a radius, Contain and Cached
-        // (not exported); the other fits; a path of spaces; videos (.mp4 with the video options, .MOV with a query,
-        // .webm, .m3u8) as FullVideoPlayer; an emptied radius and aspect ratio; sizes in % and ∞ of a picture and of a
-        // video; the path, size and radius from variables (the path's ⚙ is exported only for a video); the switches'
-        // ⚙ of a video.
         kids.push(numbered(Kind::MediaDisplay, 9131));
         let mut media = with(Kind::MediaDisplay, 9132, &[("path", "https://example.com/it's.jpg"), ("radius", "16"), ("fit", "Contain"), ("cached", "true")]);
         sized(&mut media, Some(240.0), Some(180.0), false);
@@ -4477,9 +4006,6 @@ mod tests {
         }
         kids.push(media);
 
-        // WebView: new; content from HTML (with a quote); HTML from a variable; HTML typed but switched off; every other
-        // option changed (Bypass Domain Restrictions isn't exported); a fixed width and no height (500); sizes in %; an
-        // emptied URL; every ⚙.
         kids.push(numbered(Kind::WebView, 9151));
         kids.push(with(Kind::WebView, 9152, &[("html_on", "true"), ("html", "<h1>Hello</h1>\n<p>It's here</p>")]));
         let mut web = with(Kind::WebView, 9153, &[("html_on", "true")]);
@@ -4501,9 +4027,6 @@ mod tests {
         }
         kids.push(web);
 
-        // PdfViewer: new (the region's proxy); an asset scrolled horizontally without proxy (Use Proxy isn't exported);
-        // a custom proxy URL (trimmed); a custom proxy without its URL; a URL typed but not custom; sizes; an emptied
-        // path; every ⚙ (the proxy URL's isn't exported).
         kids.push(numbered(Kind::PdfViewer, 9171));
         kids.push(with(Kind::PdfViewer, 9172, &[("source", "Asset"), ("path", "assets/pdfs/it's.pdf"), ("horizontal", "true"), ("proxy", "false")]));
         kids.push(with(Kind::PdfViewer, 9173, &[("custom_proxy", "true"), ("proxy_url", "  https://proxy.example/?url=  ")]));
@@ -4519,8 +4042,6 @@ mod tests {
             bind_var(&mut pdf.props, key, name, ty);
         }
         kids.push(pdf);
-        // A new MediaDisplay's sample photo (its stored label, the canvas' and the export's) is picked at random: the same
-        // one for all here.
         for n in kids.iter_mut().filter(|n| n.kind == Kind::MediaDisplay) { *n.props.label_mut() = "https://picsum.photos/seed/7/600".into(); }
         p.pages[0].root.children = kids;
 
@@ -4534,15 +4055,10 @@ mod tests {
         p
     }
 
-    /// A page with a PdfViewer names the proxy of the computer's region (codegen::proxy_region): the same text
-    /// whatever the region.
     fn any_proxy_region(code: &str) -> String {
         crate::export::codegen::FF_CORS_PROXIES.iter().fold(code.to_string(), |code, (_, url)| code.replace(url, "<region proxy>"))
     }
 
-    /// VideoPlayers, AudioPlayers, YoutubePlayers, MediaDisplays, WebViews and PdfViewers in their main states, the
-    /// whole page file, a component, widgets.dart (their helper classes) and pubspec.yaml, as the
-    /// generator wrote them before the six moved to the registry.
     #[test]
     fn specialised_d_widgets_export_as_before() {
         let p = specialised_d_project();
@@ -4556,10 +4072,6 @@ mod tests {
         golden_eq!(pubspec, "specialised_d_pubspec.yaml");
     }
 
-    /// `FlowApp::issues()` for VideoPlayers, AudioPlayers, YoutubePlayers, MediaDisplays, WebViews and PdfViewers, as
-    /// they came before the six moved to the registry (none of them has a rule of its own): the checks around them (an
-    /// unknown Visibility variable, an action without a page, the semantic label warning, a focus border without width
-    /// or colour) on each kind.
     #[test]
     fn specialised_d_widget_issues_come_as_before() {
         use crate::core::model::{Action, ActionFlow, ColorRef, Trigger};
@@ -4579,7 +4091,6 @@ mod tests {
         p.components.clear();
         let ctx = egui::Context::default();
         let app = crate::studio::FlowApp::for_test(&ctx, p);
-        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
         "2 Navigate action for VideoPlayerOne set to page that doesn't exist. Some(9901)",
@@ -4617,8 +4128,6 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
-    /// The project of `specialised_e_widgets_export_as_before`: GoogleMaps, StaticMaps, PlacePickers, LanguageSelectors
-    /// and Calendars in their main states, and a component holding one of each.
     fn specialised_e_project() -> Project {
         use crate::core::model::{Component, DataType, SizeMode, VarType, Variable};
         let mut p = Project::blank("SpecialisedE");
@@ -4627,7 +4136,6 @@ mod tests {
         p.app_state.push(Variable::new("flag", VarType::Boolean, "true"));
         p.app_state.push(Variable::new("name", VarType::String, "Ada"));
         p.app_state.push(Variable::new("tint", VarType::Color, "#FF5722"));
-        // Marker sources: a LatLng, a list of them, data types with and without a LatLng field.
         p.data_types.push(DataType { name: "Place".into(), fields: vec![Variable::new("title", VarType::String, ""), Variable::new("location", VarType::LatLng, "")], folder: String::new() });
         p.data_types.push(DataType { name: "Thing".into(), fields: vec![Variable::new("title", VarType::String, "")], folder: String::new() });
         p.app_state.push(Variable::new("spot", VarType::LatLng, "13.1, -59.6"));
@@ -4639,7 +4147,6 @@ mod tests {
         p.app_state.push(typed("thing", "Thing"));
         let spec = |n: &mut Node, entries: &[(&str, &str)]| { for (key, value) in entries { n.props.spec.insert((*key).into(), (*value).into()); } };
         let with = |kind: Kind, id: u64, entries: &[(&str, &str)]| { let mut n = numbered(kind, id); spec(&mut n, entries); n };
-        // The widget's own Width and Height as the size pair stores them (None: unset, ∞: Fill), in % when `percent`.
         let sized = |n: &mut Node, width: Option<f32>, height: Option<f32>, percent: bool| {
             let mode = |v: Option<f32>| match v { None => SizeMode::Auto, Some(x) if x.is_infinite() => SizeMode::Fill, Some(_) => SizeMode::Fixed };
             n.props.width_mode = mode(width);
@@ -4669,12 +4176,6 @@ mod tests {
         };
         let mut kids = vec![];
 
-        // GoogleMap: new; a single typed LatLng; a single one typed on two lines (the first kept); several typed (a bad
-        // line and one out of range left out); Document markers (none), single and multiple; a LatLng variable, a list
-        // of them; a data type variable and a list of them (their LatLng field); a data type without a LatLng field; a
-        // variable of another type (the typed text then); None with LatLngs typed; every other option changed; the
-        // other map types and styles; each marker colour; an emptied and a wrong centre and zoom; sizes, in %, ∞; every
-        // ⚙ (the centre's, zoom's, Show Compass's and Allow Interacting's aren't exported).
         kids.push(numbered(Kind::GoogleMap, 9201));
         kids.push(with(Kind::GoogleMap, 9202, &[("markers", "Single"), ("marker_type", "LatLng"), ("marker_latlng", "13.1, -59.6")]));
         kids.push(with(Kind::GoogleMap, 9203, &[("markers", "Single"), ("marker_type", "LatLng"), ("marker_latlng", "13.1, -59.6\n13.2, -59.7")]));
@@ -4715,10 +4216,6 @@ mod tests {
         }
         kids.push(map);
 
-        // StaticMap: new (no key); every option changed (a key and centre with spaces, a radius, a fit; Cached isn't
-        // exported); the other styles; a marker URL with spaces and a quote (percent-encoded, before the colour); a
-        // theme marker colour; an Unset one; sizes clamped to 1…1280, in % and ∞ (the stored numbers); an emptied
-        // centre and zoom; every ⚙ (the numbers' variables land in the URL text).
         kids.push(numbered(Kind::StaticMap, 9241));
         kids.push(with(Kind::StaticMap, 9242, &[("key", " pk.test "), ("lat", " 48.8566 "), ("lng", "2.3522"), ("style", "Dark"), ("zoom", "14"), ("tilt", "30"), ("rotation", "45"),
             ("marker_color", "#ff0000ff"), ("radius", "12"), ("cached", "true"), ("fit", "Contain")]));
@@ -4746,10 +4243,6 @@ mod tests {
         }
         kids.push(map);
 
-        // PlacePicker: new; every option changed (a size, colours, elevation, border, radius, a text with a quote, the
-        // icon's size, colour and padding); the text block changed with Max Lines; Max Lines 0 (none); no icon; no theme
-        // style; an infinite width and a height in %; emptied colours and size; every ⚙ (the size's aren't exported; an
-        // icon from a String variable keeps the icon set).
         kids.push(numbered(Kind::PlacePicker, 9261));
         let mut picker = with(Kind::PlacePicker, 9262, &[("w", "250"), ("h", "48"), ("fill", "#123456ff"), ("elevation", "2"), ("border", "Primary"), ("border_w", "2"),
             ("radius", "12"), ("icon", "map"), ("icon_size", "20"), ("icon_color", "Secondary"), ("btn_pad", "4,0,8,0")]);
@@ -4776,9 +4269,6 @@ mod tests {
         }
         kids.push(picker);
 
-        // LanguageSelector: new (flags hidden); every option changed (colours, a radius, a flag size and gap, flags
-        // shown); flags shown with the default gap; the text block changed; no theme style; a fixed width and an
-        // infinite height; sizes in %; emptied colours and numbers; every ⚙ (the gap's isn't exported).
         kids.push(numbered(Kind::LanguageSelector, 9281));
         kids.push(with(Kind::LanguageSelector, 9282, &[("background", "#123456ff"), ("radius", "12"), ("border", "Primary"), ("items", "Secondary Background"), ("icon", "Tertiary"),
             ("flag", "28"), ("gap", "6"), ("hide_flags", "false")]));
@@ -4805,11 +4295,6 @@ mod tests {
         }
         kids.push(selector);
 
-        // Calendar: new; every option changed (Classic, a date range, an initial date and booked dates with spaces and a
-        // quote, colours, every switch, a row height, the header hidden, two months, a cell radius); every style
-        // changed; emptied colours, initial date and numbers (months: at least 1); months rounded, a selection and a
-        // style of another form; every ⚙ (the initial and booked dates' aren't exported); an On Changed action (not
-        // exported).
         kids.push(numbered(Kind::Calendar, 9301));
         kids.push(with(Kind::Calendar, 9302, &[("style", "Material"), ("selection", "Date Range"), ("initial", "  2026-11-13  "), ("color", "#123456ff"), ("icon_color", "Tertiary"),
             ("week", "true"), ("monday", "true"), ("row_h", "48"), ("header", "Hidden"), ("months", "2"), ("cell_radius", "4.5"), ("outside", "false"), ("fixed", "true"),
@@ -4841,10 +4326,6 @@ mod tests {
         p
     }
 
-    /// GoogleMaps, StaticMaps, PlacePickers, LanguageSelectors and Calendars in their main states, the whole page file,
-    /// a component, widgets.dart (FullGoogleMap with the map styles, FullCalendar), pubspec.yaml and
-    /// lat_lng.dart, as the generator wrote them before the five moved to the registry. Nothing here depends on the
-    /// date or the machine (the Calendar's days are chosen by the app, at run time).
     #[test]
     fn specialised_e_widgets_export_as_before() {
         let p = specialised_e_project();
@@ -4860,29 +4341,17 @@ mod tests {
         golden_eq!(lat_lng, "specialised_e_lat_lng.dart");
     }
 
-    /// `FlowApp::issues()` for GoogleMaps, StaticMaps, PlacePickers, LanguageSelectors and Calendars, as they came before
-    /// the five moved to the registry (since, the original's errors: a GoogleMap without the Google Maps API keys, Document
-    /// markers unset, a LanguageSelector with one language; a Calendar without action a suggestion; a StaticMap or a
-    /// PlacePicker without an API key no issue): the checks around them (an unknown
-    /// Visibility variable, an action without a page, the semantic label warning, a focus border without width or
-    /// colour) on each kind, and the project above (its data types and marker sources).
     #[test]
     fn specialised_e_widget_issues_come_as_before() {
         use crate::core::model::{Action, ActionFlow, ColorRef, Trigger};
         let full = specialised_e_project();
         let ctx = egui::Context::default();
         let app = crate::studio::FlowApp::for_test(&ctx, full);
-        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let mut expected: Vec<String> = vec![
-            // FlutterFlow's message, naming the widget (7.2.41: shots/chasse-bugs/ff/C6-5).
             "2 Navigate action for Calendar set to page that doesn't exist. Some(9307)".into(),
-            // Allow Interacting set from a variable does nothing (no ⚙, the code reads the switch): a warning at the map.
             format!("1 {} Some(9232)", super::binding_problem(Kind::GoogleMap, "interact").unwrap()),
         ];
-        // Each map without the Google Maps API keys of Android and iOS (the project sets none): two errors (39-googlemap,
-        // crate::widget::google_map's rule); Document markers unset (17/11: a variable only, "Unset" in red as the
-        // original's): an error each.
         for id in 9201..=9232u64 {
             for platform in ["Android", "iOS"] {
                 expected.push(format!("2 Google Map requires a Google Maps API key for {platform}. Please add it in Settings › Google Maps, or remove the GoogleMap widget from your project. Some({id})"));
@@ -4893,10 +4362,7 @@ mod tests {
                 _ => {}
             }
         }
-        // A static map without a Mapbox API Key has no issue (38-staticmap: « No issues »), nor a place picker without a
-        // Google Maps API key. The project has one language: an error each LanguageSelector (51-languageselector/02).
         expected.extend((9281..=9289).map(|id| format!("2 Widget Configuration: LanguageSelector needs at least two languages in the project's Languages settings. Some({id})")));
-        // A Calendar without any action: a suggestion each (crate::widget::rules::missing_action).
         expected.extend((9301..=9306).map(|id| format!("0 Calendar on HomePage has no action Some({id})")));
         assert_eq!(got, expected, "\n{got:#?}");
         let mut p = specialised_e_project();
@@ -4915,7 +4381,6 @@ mod tests {
         p.components.clear();
         let ctx = egui::Context::default();
         let app = crate::studio::FlowApp::for_test(&ctx, p);
-        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
         "2 Navigate action for GoogleMapOne set to page that doesn't exist. Some(9901)",
@@ -4950,8 +4415,6 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
-    /// The project of `chart_widgets_export_as_before`: Charts in their main states (each type, series, data sources,
-    /// legend, axes, bounds, sizes, variables), and a component holding two.
     fn chart_project() -> Project {
         use crate::core::model::{Component, VarType, Variable};
         let mut p = Project::blank("Charts");
@@ -4973,10 +4436,6 @@ mod tests {
             ("y_label_size", "9"), ("y_label_color", "Tertiary"), ("y_label_align", "Center"), ("y_label_overflow", "Visible")];
         let mut kids = vec![];
 
-        // Line: new (the sample points); an old chart whose type is its hint (Bar, Pie, an unknown one) and points its
-        // options; the type set over the hint; every line and chart setting changed (curved off, overshooting, dashed,
-        // dots, no fill, thickness, colours, grid, border, tooltip, the four bounds); emptied numbers and colours; bad
-        // bounds; typed values with junk; a Double and an Integer list variable; sizes ∞ and in %.
         kids.push(numbered(Kind::Chart, 9401));
         for (i, hint) in ["Bar", "Pie", "Area"].iter().enumerate() {
             let mut old = numbered(Kind::Chart, 9402 + i as u64);
@@ -5002,9 +4461,6 @@ mod tests {
         kids.push(with(9412, &[("w", "inf"), ("h", "50"), ("h_unit", "%")]));
         kids.push(with(9413, &[("w", "80"), ("w_unit", "%"), ("h", "inf")]));
 
-        // Series: two (the second typed, its own settings); two, the second Unset (the first's points); three, the
-        // second from a variable, the third with its own colour and fill; a series count of 0 and one unreadable; a
-        // stale series beyond the count (not drawn).
         kids.push(with(9421, &[("series", "2"), ("values", "1, 2, 3"), ("values@1", "3, 2, 1"), ("color@1", "Secondary"), ("thickness@1", "4"), ("curved@1", "false"),
             ("overshoot@1", "true"), ("dashed@1", "true"), ("dots@1", "true"), ("fill_below@1", "false"), ("fill@1", "Alternate")]));
         kids.push(with(9422, &[("series", "2"), ("values", "5, 6")]));
@@ -5015,14 +4471,11 @@ mod tests {
         kids.push(with(9425, &[("series", "abc"), ("values@1", "1, 1")]));
         kids.push(with(9426, &[("series", "1"), ("values@1", "2, 2"), ("color@1", "Primary")]));
 
-        // Legend: one series (a name with a quote and spaces), two series (the second's colour), Bar and Pie.
         kids.push(with(9431, &[("legend_on", "true"), ("legend", " It's ")]));
         kids.push(with(9432, &[("legend_on", "true"), ("series", "2"), ("legend", "A"), ("legend@1", "B"), ("color@1", "#00ff00ff")]));
         kids.push(with(9433, &[("legend_on", "true"), ("type", "Bar"), ("legend", "Bars")]));
         kids.push(with(9434, &[("legend_on", "true"), ("type", "Pie"), ("legend", "Slices"), ("background", "Primary")]));
 
-        // Bar: new; typed values, colour, thickness (×6, at least 4), background, grid, border, bounds (not written); a
-        // list variable; thin bars.
         kids.push(with(9441, &[("type", "Bar")]));
         kids.push(with(9442, &[("type", "Bar"), ("values", "2, 4, 6"), ("color", "Secondary"), ("thickness", "3"), ("background", "#eeeeeeff"), ("grid", "true"),
             ("border", "true"), ("min_y", "0"), ("tooltip", "true")]));
@@ -5031,8 +4484,6 @@ mod tests {
         kids.push(bar);
         kids.push(with(9444, &[("type", "Bar"), ("thickness", "0.5")]));
 
-        // Pie: new (no box colour: Secondary Background); typed values (labels empty), more than eight slices (the
-        // alpha stops at 55); a list variable; an Unset background; axes set (not drawn).
         kids.push(with(9451, &[("type", "Pie")]));
         kids.push(with(9452, &[("type", "Pie"), ("values", "1,2,3,4,5,6,7,8,9,10"), ("color", "#ff0000ff")]));
         let mut pie = with(9453, &[("type", "Pie")]);
@@ -5040,8 +4491,6 @@ mod tests {
         kids.push(pie);
         kids.push(with(9454, &[("type", "Pie"), ("background", ""), ("x_title", "Ignored"), ("x_labels", "true")]));
 
-        // Axes: every setting of both (line and bar); a title only (no size: the theme style's + 12); labels only; a
-        // blank title with labels; a weight of 400 and an odd one, bad shadows, unknown align and overflow.
         let mut axes = numbered(Kind::Chart, 9461);
         spec(&mut axes, axes_all);
         kids.push(axes);
@@ -5054,8 +4503,6 @@ mod tests {
         kids.push(with(9466, &[("y_title", "Y"), ("y_title_weight", "400 - Normal"), ("y_title_shadows", "1,2;a,b,c;3,3,3"), ("y_title_align", "Middle"),
             ("y_title_overflow", "Wrap"), ("y_labels", "true"), ("y_label_weight", "Bold")]));
 
-        // Variables: on the colours (exported), on the rest (Width, Height, thickness, switches, names, sizes:
-        // not exported); a Data Source variable that isn't a list.
         let mut bound = with(9471, &[("series", "2"), ("legend_on", "true"), ("x_title", "X"), ("x_labels", "true"), ("y_title", "Y"), ("overshoot", "true")]);
         for (key, name, ty) in [("color", "tint", "Color"), ("fill", "tint", "Color"), ("background", "tint", "Color"), ("x_title_color", "tint", "Color"),
             ("x_label_color", "tint", "Color"), ("y_title_color", "tint", "Color"), ("color@1", "tint", "Color"), ("fill@1", "tint", "Color"), ("legend", "name", "String"),
@@ -5084,8 +4531,6 @@ mod tests {
         p
     }
 
-    /// Charts in their main states, the whole page file, a component, widgets.dart (no chart class:
-    /// the page draws fl_chart) and pubspec.yaml (fl_chart), as the generator wrote them before Chart moved to the registry.
     #[test]
     fn chart_widgets_export_as_before() {
         let p = chart_project();
@@ -5099,19 +4544,13 @@ mod tests {
         golden_eq!(pubspec, "chart_pubspec.yaml");
     }
 
-    /// `FlowApp::issues()` for Charts, as they came before Chart moved to the registry, but for the original's error of
-    /// a series without a data source (53-chart/02, crate::widget::chart's rule): the checks around it (an unknown
-    /// Visibility variable, an action without a page, the semantic label warning, a focus border without width or
-    /// colour), and the project above.
     #[test]
     fn chart_widget_issues_come_as_before() {
         use crate::core::model::{Action, ActionFlow, ColorRef, Trigger};
         let full = chart_project();
         let ctx = egui::Context::default();
         let app = crate::studio::FlowApp::for_test(&ctx, full);
-        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
-        // The charts with a series left without a data source (no values, no variable): an error each.
         let unsourced = [9401, 9402, 9403, 9404, 9405, 9406, 9407, 9408, 9412, 9413, 9423, 9424, 9425, 9426, 9431, 9432, 9433, 9434, 9441, 9444, 9451, 9454,
             9461, 9462, 9463, 9464, 9465, 9466, 9471];
         let expected: Vec<String> = unsourced.iter().map(|id| format!("2 Widget Configuration: Chart data source is not set. Some({id})")).collect();
@@ -5128,7 +4567,6 @@ mod tests {
         p.components.clear();
         let ctx = egui::Context::default();
         let app = crate::studio::FlowApp::for_test(&ctx, p);
-        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
         "2 Navigate action for ChartOne set to page that doesn't exist. Some(9901)",
@@ -5141,9 +4579,6 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
-    /// The project of `specialised_g_widgets_export_as_before`: MuxBroadcasts, AdBanners, ChatPages, GenUIChats and
-    /// ChatPreviews in their main states (MuxBroadcast a stand-in, FullEmbed; the chats FullChat; the banners
-    /// FullAdBanner), and a component holding one of each.
     fn specialised_g_project() -> Project {
         use crate::core::model::{ColorRef, Component, SizeMode, VarType, Variable};
         let mut p = Project::blank("SpecialisedG");
@@ -5151,13 +4586,11 @@ mod tests {
         p.app_state.push(Variable::new("name", VarType::String, "Ada"));
         p.app_state.push(Variable::new("count", VarType::Integer, "1"));
         p.app_state.push(Variable::new("tint", VarType::Color, "#FF5722"));
-        // AdMob and Mux set up in the settings (the export reads AdMob's: Show Test Ads, unset here, is on).
         for (key, value) in [(crate::core::project_setting::admob::ENABLED.key(), "true"), (&crate::core::project_setting::admob::ANDROID_APP, "ca-app-pub-1~1"), (&crate::core::project_setting::admob::IOS_APP, "ca-app-pub-1~2"), (crate::core::project_setting::mux::ENABLED.key(), "true")] {
             key.set(&mut p, value);
         }
         let mut kids = vec![];
 
-        // MuxBroadcast: new; another height; a height from a variable; an unset height (fill).
         kids.push(numbered(Kind::MuxBroadcast, 9001));
         let mut mux = numbered(Kind::MuxBroadcast, 9002);
         mux.props.height = 320.5;
@@ -5169,7 +4602,6 @@ mod tests {
         mux.props.height_mode = SizeMode::Fill;
         kids.push(mux);
 
-        // AdBanner: new; another height and a width.
         kids.push(numbered(Kind::AdBanner, 9011));
         let mut ad = numbered(Kind::AdBanner, 9012);
         ad.props.height = 90.0;
@@ -5177,7 +4609,6 @@ mod tests {
         ad.props.width = 320.0;
         kids.push(ad);
 
-        // ChatPage: new; another hint, bubble colour and height; the hint and colour from variables.
         kids.push(numbered(Kind::ChatPage, 9021));
         let mut chat = numbered(Kind::ChatPage, 9022);
         *chat.props.hint_mut() = "Say hi".into();
@@ -5189,7 +4620,6 @@ mod tests {
         bind_var(&mut chat.props, "fill", "tint", "Color");
         kids.push(chat);
 
-        // GenUIChat: new; another hint, colour and height.
         kids.push(numbered(Kind::GenUIChat, 9031));
         let mut genui = numbered(Kind::GenUIChat, 9032);
         *genui.props.hint_mut() = "Ask the agent".into();
@@ -5197,8 +4627,6 @@ mod tests {
         genui.props.height = 250.0;
         kids.push(genui);
 
-        // ChatPreview: new; a name and message with quotes and a non-ASCII initial; emptied (no initial); the name,
-        // message and tile colour from variables; no tile colour; a custom colour; a name with a variable in it.
         kids.push(numbered(Kind::ChatPreview, 9041));
         let mut preview = numbered(Kind::ChatPreview, 9042);
         *preview.props.text_mut() = "Élise O'Neil".into();
@@ -5232,10 +4660,6 @@ mod tests {
         p
     }
 
-    /// MuxBroadcasts, AdBanners, ChatPages, GenUIChats and ChatPreviews in their main states, the whole page file (and
-    /// again with two languages: the ChatPreview's texts translated), a component, widgets.dart (FullEmbed, FullChat,
-    /// FullAdBanner) and pubspec.yaml (google_mobile_ads), as the generator wrote them since the chats and the
-    /// banner carry their settings (bugs of PLAN_MIGRATION.md, 17/11).
     #[test]
     fn specialised_g_widgets_export_as_before() {
         let mut p = specialised_g_project();
@@ -5252,20 +4676,13 @@ mod tests {
         golden_eq!(translated, "specialised_g_translated.dart");
     }
 
-    /// `FlowApp::issues()` for MuxBroadcasts, AdBanners, ChatPages, GenUIChats and ChatPreviews, as they came before the
-    /// five moved to the registry, but for GenUI Chat's error without Firebase (64-genui-chat/14): the project above,
-    /// then the checks around them (an unknown Visibility variable, an action without a page, the semantic label
-    /// warning, a focus border without width or colour) on each kind.
     #[test]
     fn specialised_g_widget_issues_come_as_before() {
         use crate::core::model::{Action, ActionFlow, ColorRef, Trigger};
         let ctx = egui::Context::default();
         let app = crate::studio::FlowApp::for_test(&ctx, specialised_g_project());
-        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
-        // The settings pages' own Issues (Mux's tokens and deployment) are the integrations' tests' (crate::setting::integration).
         let pages: Vec<String> = crate::setting::integration::issues(&app.project).into_iter().map(|(_, m)| m).collect();
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ") && !pages.contains(message)).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
-        // The GenUI Chats without Firebase set up: the original's error each (64-genui-chat/14).
         let expected: Vec<String> = [9031, 9032].iter().map(|id| format!("2 GenUI Chat Configuration: Firebase must be configured to use Firebase AI Logic backend Some({id})")).collect();
         assert_eq!(got, expected, "\n{got:#?}");
         let mut p = specialised_g_project();
@@ -5284,10 +4701,7 @@ mod tests {
         p.components.clear();
         let ctx = egui::Context::default();
         let app = crate::studio::FlowApp::for_test(&ctx, p);
-        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs), the
-        // settings pages' own Issues (Mux's tokens and deployment) with the integrations (crate::setting::integration).
         let pages: Vec<String> = crate::setting::integration::issues(&app.project).into_iter().map(|(_, m)| m).collect();
-        // GenUI Chat's own configuration issue (Firebase AI Logic, 64-genui-chat/14) is the widget's check.
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ") && !pages.contains(message)).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
         "2 Navigate action for MuxBroadcastOne set to page that doesn't exist. Some(9901)",
@@ -5320,10 +4734,6 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
-    /// The project of `shaders_export_as_before`: ShaderWrappers and ShaderFills in their main states (presets of each kind,
-    /// tap and background-colour presets, changed parameters, Implicit / Explicit, Cache, custom shaders, an empty wrapper,
-    /// a preset of the other kind, an unknown one, sizes the fill ignores), two of them driven by Shader Animation actions,
-    /// and a component holding one of each.
     fn shaders_project() -> Project {
         use crate::core::model::{Action, ActionFlow, ColorRef, Component, SizeMode, Trigger, VarType, Variable};
         use crate::render::shaders::{set_preset, AnimationMode, TapAnimation};
@@ -5354,12 +4764,10 @@ mod tests {
         };
         let mut kids = vec![];
 
-        // ShaderWrapper: new around a Text (driven by a Shader Animation action); empty (child: Container()).
         let mut w = numbered(Kind::ShaderWrapper, 9001);
         w.children.push(child(9101, "Shaded"));
         kids.push(w);
         kids.push(numbered(Kind::ShaderWrapper, 9002));
-        // Burn (no background colour) with its parameters and colour changed.
         let mut w = numbered(Kind::ShaderWrapper, 9003);
         set_preset(w.props.shader_mut(), "BURN");
         w.props.shader_mut().values[0].1 = 2.75;
@@ -5367,14 +4775,12 @@ mod tests {
         w.props.shader_mut().colors[0].1 = ColorRef::theme("Primary");
         w.children.push(child(9103, "Burnt"));
         kids.push(w);
-        // Clickable Ripple (taps and a background colour): Interactive, Persist Taps and the Tap Animation set, Explicit set.
         let mut w = numbered(Kind::ShaderWrapper, 9004);
         set_preset(w.props.shader_mut(), "CLICKABLE_RIPPLE");
         tapped(w.props.shader_mut());
         explicit(w.props.shader_mut());
         w.children.push(numbered(Kind::Image, 9104));
         kids.push(w);
-        // Tappable Burn set by hand (Ripple's parameters kept), Implicit, only some tap fields.
         let mut w = numbered(Kind::ShaderWrapper, 9005);
         w.props.shader_mut().preset = "TAPPABLE_BURN".into();
         w.props.shader_mut().interactive = Some(true);
@@ -5382,14 +4788,12 @@ mod tests {
         w.props.shader_mut().time = 0.5;
         w.props.shader_mut().tap.range_end = Some(0.5);
         kids.push(w);
-        // Pixel Dissolve (no colours), Cache on; interactive / persist set on a preset without taps (not written).
         let mut w = numbered(Kind::ShaderWrapper, 9006);
         set_preset(w.props.shader_mut(), "PIXEL_DISSOLVE");
         w.props.shader_mut().cache = Some(true);
         w.props.shader_mut().interactive = Some(false);
         w.props.shader_mut().persist_taps = Some(true);
         kids.push(w);
-        // An unknown preset; a fill's preset on a wrapper; Explicit unset; Cache off.
         let mut w = numbered(Kind::ShaderWrapper, 9007);
         set_preset(w.props.shader_mut(), "");
         kids.push(w);
@@ -5401,8 +4805,6 @@ mod tests {
         w.props.shader_mut().animation_mode = AnimationMode::Explicit;
         w.props.shader_mut().cache = Some(false);
         kids.push(w);
-        // Custom shaders: a file and two uniforms, Explicit and Cache, around a Text (driven by an action); a file without
-        // uniforms; no file (exported as its preset).
         let mut w = numbered(Kind::ShaderWrapper, 9010);
         w.props.shader_mut().custom = true;
         w.props.shader_mut().asset = "/fullapp-missing/glow.frag".into();
@@ -5419,7 +4821,6 @@ mod tests {
         w.props.shader_mut().custom = true;
         set_preset(w.props.shader_mut(), "SMOKE");
         kids.push(w);
-        // A wrapper with ⚙ bindings (not exported) and padding.
         let mut w = numbered(Kind::ShaderWrapper, 9013);
         set_preset(w.props.shader_mut(), "TURBULENCE_WRAP");
         bind_var(&mut w.props, "time", "value", "Double");
@@ -5427,9 +4828,6 @@ mod tests {
         w.props.padding = [8.0, 4.0, 8.0, 4.0];
         kids.push(w);
 
-        // ShaderFill: new (driven by a Shader Animation action); a fixed width and a filled height; Fur (taps and a
-        // background colour) with the tap settings, Implicit; Metal Smoke with colours none and translucent, Cache off;
-        // Perlin, Cache unset; a wrapper's preset on a fill.
         kids.push(numbered(Kind::ShaderFill, 9021));
         let mut f = numbered(Kind::ShaderFill, 9022);
         f.props.width_mode = SizeMode::Fixed;
@@ -5457,8 +4855,6 @@ mod tests {
         let mut f = numbered(Kind::ShaderFill, 9026);
         set_preset(f.props.shader_mut(), "RIPPLE");
         kids.push(f);
-        // Custom fills: a file and a uniform, a fixed height; a file without uniforms; a size bound to a variable and in %
-        // (the fill reads neither).
         let mut f = numbered(Kind::ShaderFill, 9027);
         f.props.shader_mut().custom = true;
         f.props.shader_mut().asset = "/fullapp-missing/glow.frag".into();
@@ -5480,7 +4876,6 @@ mod tests {
         bind_var(&mut f.props, "height", "value", "Double");
         kids.push(f);
 
-        // The buttons driving three shaders (Start, Stop, Reset).
         for (i, (target, action)) in [(9001, "Start Shader Animation"), (9021, "Stop Shader Animation"), (9010, "Reset Shader Animation")].into_iter().enumerate() {
             let mut b = numbered(Kind::Button, 9041 + i as u64);
             let mut call = crate::action::new_call(crate::action::def("shader_animation").unwrap());
@@ -5503,9 +4898,6 @@ mod tests {
         p
     }
 
-    /// ShaderWrappers and ShaderFills in their main states, the whole page file, a component, widgets.dart
-    /// and pubspec.yaml (material_palette, the custom shaders under `shaders:`), as the generator wrote them before the two
-    /// moved to the registry.
     #[test]
     fn shaders_export_as_before() {
         let p = shaders_project();
@@ -5519,23 +4911,17 @@ mod tests {
         golden_eq!(pubspec, "shaders_pubspec.yaml");
     }
 
-    /// `FlowApp::issues()` for ShaderWrappers and ShaderFills, as they came before the two moved to the registry (neither
-    /// has a rule of its own): the project above, then the checks around them (an unknown Visibility variable, an action
-    /// without a page, the semantic label warning, a focus border without width or colour) on each kind.
     #[test]
     fn shader_issues_come_as_before() {
         use crate::core::model::{Action, ActionFlow, ColorRef, Trigger};
         let ctx = egui::Context::default();
         let app = crate::studio::FlowApp::for_test(&ctx, shaders_project());
-        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
-        // The custom shaders' files are missing (a check of the project's media, not of the shaders).
         let mut expected: Vec<String> = [
         "2 Wave Lines.frag: Shader unavailable (no file at /fullapp-missing/Wave Lines.frag) None",
         "2 glow.frag: Shader unavailable (no file at /fullapp-missing/glow.frag) None",
         "2 noise.frag: Shader unavailable (no file at /fullapp-missing/noise.frag) None",
         ].map(String::from).to_vec();
-        // The wrapper's Time and Cache set from variables do nothing (neither its panel nor its code reads them): a warning.
         expected.extend(["cache", "time"].map(|key| format!("1 {} Some(9013)", super::binding_problem(Kind::ShaderWrapper, key).unwrap())));
         assert_eq!(got, expected, "\n{got:#?}");
         let mut p = shaders_project();
@@ -5554,7 +4940,6 @@ mod tests {
         p.components.clear();
         let ctx = egui::Context::default();
         let app = crate::studio::FlowApp::for_test(&ctx, p);
-        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
         "2 Navigate action for ShaderWrapperOne set to page that doesn't exist. Some(9901)",
@@ -5571,8 +4956,6 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
-    /// The custom code widgets of `components_project`: RatingCard with parameters of each kind (a text, numbers, a
-    /// switch, a nullable text, a list, two callbacks), Blank without any, Hidden left out of compilation.
     fn component_custom_widgets() -> Vec<crate::editor::data::sources::SourceFile> {
         use crate::editor::code::custom::Parameter;
         let file = |name: &str, parameters: Vec<Parameter>, exclude: bool| {
@@ -5591,13 +4974,6 @@ mod tests {
         ]
     }
 
-    /// The project of `components_export_as_before`: Custom Widgets (every kind of value, callbacks connected or not, an
-    /// On Tap callback and an On Tap flow, Enforce Width and Height on and off, sizes in % and from a variable, a
-    /// definition left out of compilation, a missing one), component instances (no value, a value of each kind, from
-    /// variables, from an import's `custom_args`, a Child Widget filled and empty, a deleted component, a component
-    /// without parameters, a slot whose parameter is gone), the page slots of a PageView, a TabBar, a Carousel and a
-    /// ConditionalBuilder, PlaceholderWidgets on their own, and components holding ChildSlots (one orphaned), an
-    /// instance and a custom widget.
     fn components_project() -> Project {
         use crate::core::bindings::Input;
         use crate::core::model::{Action, ActionFlow, Component, SizeMode, Trigger, VarType, Variable};
@@ -5626,19 +5002,14 @@ mod tests {
         };
         let mut kids = vec![];
 
-        // Custom Widgets: every value, onRate connected to On Tap (its flow is the callback, no gesture), onClear not.
         let mut w = custom(9201, "RatingCard", &[("caption", "Rate us"), ("stars", "4"), ("ratio", "0.75"), ("enabled", "true"), ("note", ""), ("labels", "[\"a\",\"b\"]"),
             ("onRate", "On Tap"), ("onClear", "")]);
         w.flows.push(snack(Trigger::OnTap, "Rated"));
         kids.push(w);
-        // onClear on Long Press with its flow; an On Tap flow while no callback takes it (a gesture around); a variable,
-        // values left empty (a nullable one is null).
         let mut w = custom(9202, "RatingCard", &[("caption", "{{name}}"), ("stars", "{{count}}"), ("onClear", "On Long Press")]);
         w.flows.push(snack(Trigger::OnLongPress, "Cleared"));
         w.flows.push(snack(Trigger::OnTap, "Tapped"));
         kids.push(w);
-        // No parameters: enforced (a Container around), not enforced, a width in % and a height from a variable, an
-        // automatic height; padding around.
         kids.push(custom(9203, "Blank", &[]));
         let mut w = custom(9204, "Blank", &[]);
         *w.props.enforce_custom_widget_dimensions_mut() = false;
@@ -5653,20 +5024,15 @@ mod tests {
         w.props.height_mode = SizeMode::Auto;
         *w.props.enforce_custom_widget_dimensions_mut() = false;
         kids.push(w);
-        // Left out of compilation; no definition.
         kids.push(custom(9207, "Hidden", &[("caption", "Hi")]));
         kids.push(custom(9208, "Gone", &[]));
-        // No name, enforced without a size.
         let mut w = numbered(Kind::CustomWidget, 9209);
         w.name = "Unnamed".into();
         kids.push(w);
 
-        // Component instances: no value (the defaults, the Child Widget empty).
         let mut i = numbered(Kind::ComponentRef, 9301);
         *i.props.component_mut() = 9700;
         kids.push(i);
-        // A value of each kind (literals, a variable, a list, a callback), one from an import's custom_args, the slot
-        // filled with a Text, a slot whose parameter is gone.
         let mut i = numbered(Kind::ComponentRef, 9302);
         *i.props.component_mut() = 9700;
         let args = &mut i.inspector.component_arguments;
@@ -5689,7 +5055,6 @@ mod tests {
         i.children = vec![slot, gone];
         i.props.padding = [4.0; 4];
         kids.push(i);
-        // A deleted component; a component without parameters; an empty slot.
         let mut i = numbered(Kind::ComponentRef, 9303);
         *i.props.component_mut() = 9999;
         kids.push(i);
@@ -5703,8 +5068,6 @@ mod tests {
         i.children = vec![slot];
         kids.push(i);
 
-        // Page slots: a PageView's, a TabBar's, a Carousel's, a ConditionalBuilder's (empty), and PlaceholderWidgets on
-        // their own, empty and holding a Text.
         kids.push(numbered(Kind::PageView, 9401));
         kids.push(numbered(Kind::TabBar, 9402));
         kids.push(numbered(Kind::Carousel, 9403));
@@ -5716,8 +5079,6 @@ mod tests {
         kids.push(slot);
         p.pages[0].root.children = kids;
 
-        // ProductCard: a parameter of each kind, its Child Widget shown by a ChildSlot, a ChildSlot whose parameter is
-        // gone, an EmptyBadge instance.
         let mut card = Node::new(Kind::Column);
         card.id = 9701;
         let mut tags = Variable::new("tags", VarType::String, "[\"new\"]");
@@ -5739,7 +5100,6 @@ mod tests {
         let mut badge = numbered(Kind::Container, 9711);
         badge.props.width = 24.0;
         p.components.push(Component { id: 9710, name: "EmptyBadge".into(), root: badge });
-        // Shell: a ProductCard with its slot filled and a custom widget.
         let mut shell = Node::new(Kind::Column);
         shell.id = 9721;
         let mut i = numbered(Kind::ComponentRef, 9722);
@@ -5753,9 +5113,6 @@ mod tests {
         p
     }
 
-    /// Custom Widgets, component instances, ChildSlots and PlaceholderWidgets in their main states, the whole page file,
-    /// the three components, widgets.dart and pubspec.yaml, as the generator wrote them before the four
-    /// moved to the registry.
     #[test]
     fn components_export_as_before() {
         let p = components_project();
@@ -5771,21 +5128,12 @@ mod tests {
         golden_eq!(pubspec, "components_pubspec.yaml");
     }
 
-    /// `FlowApp::issues()` for Custom Widgets, component instances, ChildSlots and PlaceholderWidgets, as they came before
-    /// the four moved to the registry: the project above (an orphaned ChildSlot, a deleted component, an instance slot
-    /// whose parameter is gone, custom widgets without a definition or a size), then the checks around them (an
-    /// unknown Visibility variable, an action without a page, the semantic label warning, a focus border without width
-    /// or colour) on each kind.
     #[test]
     fn component_issues_come_as_before() {
         use crate::core::model::{Action, ActionFlow, ColorRef, Trigger};
         let ctx = egui::Context::default();
         let app = crate::studio::FlowApp::for_test(&ctx, components_project());
-        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
-        // A custom widget without a definition or a size (crate::editor::code::custom's checks, sorted), the orphaned ChildSlot, the
-        // instance's slot whose parameter is gone, the deleted component; the new ConditionalBuilder's two errors, its
-        // condition unset and its branch empty (59-conditionalbuilder/02).
         let expected = [
         "2 HomePage › Custom Widget #9208: Custom widget 'Gone' has no definition None",
         "2 HomePage › Unnamed #9209: Custom widget has no definition selected: choose one of the project's custom widgets None",
@@ -5816,9 +5164,7 @@ mod tests {
         p.components.retain(|c| c.id == 9710);
         let ctx = egui::Context::default();
         let app = crate::studio::FlowApp::for_test(&ctx, p);
-        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
-        // A new custom widget has no size (crate::editor::code::custom's check, first), then the same checks on each kind.
         let expected = [
         "2 HomePage › CustomWidgetOne #9901: Dimensions not specified for custom code widget. Set a width and height, or uncheck 'Enforce Width and Height'. None",
         "2 Navigate action for CustomWidgetOne set to page that doesn't exist. Some(9901)",
@@ -5846,9 +5192,7 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
-    /// The named arguments written twice in one call of `code` (`color: …, color: …`), which Dart refuses.
     fn repeated_arguments(code: &str) -> Vec<String> {
-        // Each open bracket starts a call; its depth-1 names are gathered until it closes.
         let mut stack: Vec<Vec<String>> = vec![vec![]];
         let mut found = vec![];
         let bytes: Vec<char> = code.chars().collect();
@@ -5871,7 +5215,6 @@ mod tests {
                     let name: String = bytes[start..i].iter().collect();
                     let mut j = i;
                     while j < bytes.len() && bytes[j] == ' ' { j += 1; }
-                    // `name:` but not `a ? b : c` nor `name::`.
                     let before = bytes[..start].iter().rev().find(|c| !c.is_whitespace()).copied();
                     if j < bytes.len() && bytes[j] == ':' && bytes.get(j + 1) != Some(&':') && matches!(before, Some('(' | ',' | '{') | None) {
                         let names = stack.last_mut().unwrap();
@@ -5901,8 +5244,6 @@ mod tests {
         p
     }
 
-    /// A list tile's Title / Subtitle with a variable on its font size, colour, line height and letter spacing: each
-    /// variable replaces the style's own value (ListTile, CheckboxListTile and SwitchListTile share the code).
     #[test]
     fn a_list_tile_text_variable_replaces_the_style_value() {
         use crate::core::model::ColorRef;
@@ -5932,7 +5273,6 @@ mod tests {
         assert!(!got.contains("fontSize: 14.0") && !got.contains("lineHeight: 1.50") && !got.contains("letterSpacing: 0.5"), "\n{got}");
     }
 
-    /// A TextField with a Mask and a Filter: one inputFormatters, the filter then the mask.
     #[test]
     fn a_text_field_with_mask_and_filter_writes_one_input_formatters() {
         use crate::core::bindings::Input;
@@ -5948,8 +5288,6 @@ mod tests {
         assert!(got.contains("\ninputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9]')), MaskTextInputFormatter(mask: '(###) ###-####')],\n"), "\n{got}");
     }
 
-    /// A TextField's Additional Properties and Additional Flutter Properties go into its TextFormField, also when
-    /// it sits in the Focus of On Focus Change whose actions write a `Text(` (a SnackBar).
     #[test]
     fn a_text_field_additional_properties_go_into_its_text_form_field() {
         use crate::core::bindings::Input;
@@ -5970,7 +5308,6 @@ mod tests {
         assert!(got.contains("SnackBar(content: Text('Focus'), duration") && got.contains("SnackBar(content: Text('Sent'), duration"), "\n{got}");
         assert!(got.contains("child:             TextFormField(onFieldSubmitted: (value) async {"), "\n{got}");
         assert_eq!(got.matches("TextFormField(").count(), 2, "\n{got}");
-        // Each field's arguments end with its own Additional Properties.
         for (id, tail) in [(9511, "\nmaxLength: 10,\n\nenableSuggestions: false,\n)"), (9512, "\nenableSuggestions: false,\n)")] {
             let start = got.find(&format!("focusNode: _focus['{id}']")).unwrap();
             let end = start + got[start..].find("\n)").unwrap() + 2;
@@ -5979,7 +5316,6 @@ mod tests {
         }
     }
 
-    /// The page code of `nodes` on the bug project with a photo variable.
     fn bug_page(nodes: Vec<Node>) -> String {
         let mut p = bug_project();
         p.app_state.push(crate::core::model::Variable::new("photo", crate::core::model::VarType::ImagePath, "https://example.com/v.png"));
@@ -5995,7 +5331,6 @@ mod tests {
         n
     }
 
-    /// A Cached image's Mem Width / Height are CachedNetworkImage's memCacheWidth / memCacheHeight.
     #[test]
     fn a_cached_image_writes_mem_cache_width_and_height() {
         let mut n = cached_image(9520);
@@ -6006,7 +5341,6 @@ mod tests {
         assert!(!got.contains(" cacheWidth:") && !got.contains(" cacheHeight:"), "\n{got}");
     }
 
-    /// A Cached image whose path is a variable is an Image: its error image is errorBuilder.
     #[test]
     fn a_cached_image_from_a_variable_writes_error_builder() {
         let mut n = cached_image(9521);
@@ -6018,7 +5352,6 @@ mod tests {
         assert!(!got.contains("errorWidget"), "\n{got}");
     }
 
-    /// A Cached image with Show Error Image from a variable: CachedNetworkImage's errorWidget.
     #[test]
     fn a_cached_image_with_a_bound_error_image_writes_error_widget() {
         let mut n = cached_image(9522);
@@ -6029,8 +5362,6 @@ mod tests {
         assert!(!got.contains("errorBuilder"), "\n{got}");
     }
 
-    /// A ToggleIcon's off icon bound to a String variable keeps the icon set on it (a String isn't IconData), as the
-    /// on icon does.
     #[test]
     fn a_toggle_icon_off_icon_from_a_string_keeps_the_chosen_icon() {
         let mut n = Node::new(Kind::ToggleIcon);
@@ -6044,7 +5375,6 @@ mod tests {
         assert!(!got.contains("Icon(name"), "\n{got}");
     }
 
-    /// A CountController's Decrement / Increment Icon bound to a String variable keeps the icon set on it.
     #[test]
     fn a_count_controller_icon_from_a_string_keeps_the_chosen_icon() {
         let mut n = Node::new(Kind::CountController);
@@ -6058,7 +5388,6 @@ mod tests {
         assert!(!got.contains("(s) => s.name)"), "\n{got}");
     }
 
-    /// A ListTile's leading icon bound to a String variable keeps the icon set on it; without one it has no leading.
     #[test]
     fn a_list_tile_leading_icon_from_a_string_keeps_the_chosen_icon() {
         let mut chosen = Node::new(Kind::ListTile);
@@ -6075,7 +5404,6 @@ mod tests {
         assert!(!got.contains("(s) => s.name)"), "\n{got}");
     }
 
-    /// The page code of `n` with an Integer variable `count` on its Start and End Spacing.
     fn integer_start_end_spacing(mut n: Node) -> String {
         let mut p = bug_project();
         p.app_state.push(crate::core::model::Variable::new("count", crate::core::model::VarType::Integer, "3"));
@@ -6085,15 +5413,12 @@ mod tests {
         crate::export::codegen::widgets_page_file(&p, &p.pages[0]).text
     }
 
-    /// A ListView's Start / End Spacing from an Integer variable is a double in EdgeInsets, as Items Spacing.
     #[test]
     fn a_list_view_integer_start_end_spacing_is_a_double() {
         let got = integer_start_end_spacing(list_view(9534));
         assert!(got.contains("padding: EdgeInsets.fromLTRB(0, (count).toDouble(), 0, (count).toDouble()),"), "\n{got}");
     }
 
-    /// A GridView's (and a ListView's) Axis, Shrink Wrap, Primary and Scroll Physics set, by value or from a variable,
-    /// are each written once: the GridView writes them, its Additional Properties fields don't add them again.
     #[test]
     fn grid_and_list_scroll_fields_are_written_once() {
         use crate::core::bindings::Input;
@@ -6115,7 +5440,6 @@ mod tests {
         }
         let got = bug_page(nodes);
         assert_eq!(repeated_arguments(&got), Vec::<String>::new(), "\n{got}");
-        // Each value is still written, once.
         let grids: Vec<&str> = got.split("GridView(").skip(1).map(|g| g.split("ListView(").next().unwrap()).collect();
         assert_eq!(grids.len(), 2, "\n{got}");
         for arg in ["scrollDirection: Axis.horizontal,", "shrinkWrap: false,", "primary: true,", "physics: const BouncingScrollPhysics(),"] {
@@ -6126,7 +5450,6 @@ mod tests {
         }
     }
 
-    /// A GridView's Start / End Spacing from an Integer variable is a double in EdgeInsets, as ListView's.
     #[test]
     fn a_grid_view_integer_start_end_spacing_is_a_double() {
         let mut n = Node::new(Kind::GridView);
@@ -6135,8 +5458,6 @@ mod tests {
         assert!(got.contains("padding: EdgeInsets.fromLTRB(0, (count).toDouble(), 0, (count).toDouble()),"), "\n{got}");
     }
 
-    /// A font weight of 0 (the style's, from the agent or an import) writes no fontWeight, on every widget: a Button
-    /// and a Text wrote `FontWeight.w0`.
     #[test]
     fn a_zero_font_weight_writes_no_font_weight() {
         let kinds: Vec<Kind> = crate::core::model::PALETTE.iter().flat_map(|c| c.kinds.iter().copied()).collect();
@@ -6155,7 +5476,6 @@ mod tests {
         assert!(!got.contains("FontWeight.w0"), "\n{got}");
     }
 
-    /// A Blur without Should Apply Blur writes its child as it is (no `Builder(builder: (context) => child:`).
     #[test]
     fn a_blur_without_apply_blur_writes_its_child() {
         let mut n = Node::new(Kind::Blur);
@@ -6174,7 +5494,6 @@ mod tests {
         assert!(got.contains("            [\n              const SizedBox(),\n            ][0],\n"), "\n{got}");
     }
 
-    /// A Transform's Translate X / Y from a variable aren't in a `const Offset(…)`; written values keep `const`.
     #[test]
     fn a_translate_from_a_variable_is_not_const() {
         let translate = |id: u64| {
@@ -6196,9 +5515,6 @@ mod tests {
         assert!(!got.contains("const Offset((value)") && !got.contains("const Offset(12.0, (value)"), "\n{got}");
     }
 
-    /// A ConditionalBuilder's conditions read each variable where it lives: the app state and the constants in
-    /// AppState, the page state in the page, the environment values in EnvironmentValues (the panel offers the
-    /// four).
     #[test]
     fn a_conditional_builder_condition_reads_its_variable_source() {
         use crate::core::model::{VarType, Variable};
@@ -6215,7 +5531,6 @@ mod tests {
         assert!(got.contains("][pageOpen ? 0 : flag ? 1 : isBeta ? 2 : EnvironmentValues().debugMode ? 3 : 4],\n"), "\n{got}");
     }
 
-    /// A PlacePicker's icon bound to a String variable keeps the icon set on it (none when it is cleared).
     #[test]
     fn a_place_picker_icon_from_a_string_keeps_the_chosen_icon() {
         let mut n = Node::new(Kind::PlacePicker);
@@ -6232,7 +5547,6 @@ mod tests {
         assert!(!got.contains("Icon(name"), "\n{got}");
     }
 
-    /// "inf", "infinity" and "NaN" typed in a chart's Data Source aren't numbers: skipped, as an unreadable entry.
     #[test]
     fn a_chart_skips_values_that_are_not_finite() {
         let chart = |id: u64, ty: &str, values: &str| {
@@ -6257,8 +5571,6 @@ mod tests {
         assert!(got.contains("sections: [PieChartSectionData(value: 4.00, "), "\n{got}");
     }
 
-    /// A chart's Data Source bound to a variable that isn't a list keeps its typed points, as if unbound; a list
-    /// variable still feeds it.
     #[test]
     fn a_chart_data_source_from_a_variable_that_is_not_a_list_keeps_its_points() {
         let mut p = bug_project();
@@ -6289,8 +5601,6 @@ mod tests {
         assert!(got.contains("spots: [...List.generate((points).length, (i) => FlSpot(i.toDouble(), (points)[i].toDouble()))]"), "\n{got}");
     }
 
-    /// A ChildSlot whose Child Widget parameter is gone writes what it shows without a value (`const
-    /// SizedBox.shrink()`), not `widget.<name> ?? …`, a field the class no longer has; the project still lists the error.
     #[test]
     fn a_child_slot_without_its_parameter_writes_its_fallback() {
         use crate::core::model::{Component, VarType, Variable};
@@ -6307,9 +5617,6 @@ mod tests {
         assert_eq!(crate::widget::child_slot::orphaned(&p.components[0]).len(), 1);
     }
 
-    /// An instance of a deleted component writes a placeholder that compiles, `const SizedBox.shrink()` with a comment
-    /// naming the component, not `MissingWidget()`; the project still lists the error. In a slot of another instance
-    /// it stays one expression.
     #[test]
     fn an_instance_of_a_deleted_component_writes_a_placeholder() {
         use crate::core::model::{Component, VarType, Variable};
@@ -6339,7 +5646,6 @@ mod tests {
         assert!(app.issues().iter().any(|i| i.1 == "A component instance points to a deleted component"), "{:?}", app.issues());
     }
 
-    /// Each kind is in the registry once.
     #[test]
     fn each_kind_has_one_spec() {
         for s in ALL.iter() {
@@ -6347,8 +5653,6 @@ mod tests {
         }
     }
 
-    /// A registry name that is also a stored field must be that same field: the agent's project.json carries stored
-    /// fields, and the registry would read a field of another meaning as the prop (`width` on VerticalDivider).
     #[test]
     fn a_prop_name_never_shadows_another_stored_field() {
         let stored: Vec<String> = serde_json::to_value(WidgetProps::default()).unwrap().as_object().unwrap().keys().cloned().collect();

@@ -1,11 +1,3 @@
-//! INTEGRATIONS › Google Analytics as FlutterFlow Studio 7.2.44 draws it (evidence/settings-parite-20261121/
-//! flutterflow/06-integrations/05-google-analytics): « Enable Google Analytics », then the folding « Automatically
-//! Log Events » card and its four switches, each with its ⓘ.
-//!
-//! The settings are `ga.enabled`, `ga.page_view`, `ga.action_start`, `ga.actions` and `ga.auth`; turning Analytics off
-//! keeps the four, as the original. The exported app logs with firebase_analytics (`export_*`): a screen_view per
-//! page shown (the navigator's observer), « WIDGET_TRIGGER » when a widget's actions start, « WIDGET_ACTION » for each
-//! action, the authentication events.
 use crate::studio::FlowApp;
 use crate::core::model::Project;
 use crate::core::project_setting::{ga, Flag};
@@ -22,7 +14,6 @@ pub const SWITCHES: [(Flag, &str, &str); 4] = [
 
 pub fn on(p: &Project) -> bool { ga::ENABLED.on(p) }
 
-/// The Issues panel's « Firebase Setup » error: Analytics needs the project's Firebase configuration.
 pub fn issues(p: &Project) -> Vec<(u8, String)> {
     if on(p) && !crate::setting::integration::firebase_configured(p) {
         return vec![(2, "Firebase Setup: Project uses Firebase Analytics but Firebase config files are not uploaded.".into())];
@@ -57,32 +48,24 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     let _ = regular(BODY);
 }
 
-// ------------------------------------------------------------------------------------------------ the export
-
-/// The exported app logs to Analytics: on, and Firebase started (its options), without which the SDK can't run.
 pub fn exported(p: &Project) -> bool { on(p) && crate::setting::project_setup::firebase::export::initializes(p) }
 
 pub const FILE: &str = "lib/backend/firebase_analytics/analytics.dart";
 
-/// `logFirebaseEvent`, the one function the generated code calls (exported by the support library).
 pub fn export_file(p: &Project) -> Option<crate::export::codegen::CodeFile> {
     exported(p).then(|| crate::export::codegen::CodeFile { path: FILE.into(), text: "import 'package:firebase_analytics/firebase_analytics.dart';\n\n/// Logs an event to Google Analytics (Settings › Google Analytics): its name made of letters, digits and « _ », 40\n/// at most, as Analytics takes them.\nvoid logFirebaseEvent(String eventName, {Map<String, Object>? parameters}) {\n  var name = eventName.replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');\n  if (name.length > 40) name = name.substring(0, 40);\n  FirebaseAnalytics.instance.logEvent(name: name, parameters: parameters);\n}\n".into() })
 }
 
 thread_local! {
-    /// The widgets being written (innermost last): their name and their flows' triggers and actions.
     static NODES: std::cell::RefCell<Vec<(String, Vec<(String, Vec<crate::core::model::Action>)>)>> = const { std::cell::RefCell::new(Vec::new()) };
-    /// The widget whose flow is being written (its name), for « On Each Individual Action ».
     static WIDGET: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
 }
 
-/// The name an event gives a node: its name, else its kind.
 pub fn widget_name(n: &crate::core::model::Node) -> String {
     let name = n.name.trim();
     if name.is_empty() { format!("{:?}", n.kind) } else { name.to_string() }
 }
 
-/// A widget being written (codegen::tree::widget), until dropped.
 pub struct WidgetScope;
 impl WidgetScope {
     pub fn enter(n: &crate::core::model::Node) -> WidgetScope {
@@ -95,8 +78,6 @@ impl Drop for WidgetScope {
     fn drop(&mut self) { NODES.with(|s| { s.borrow_mut().pop(); }); }
 }
 
-/// A widget's flow being written (codegen::action_code), until dropped: the line that logs `WIDGET_TRIGGER` (« On
-/// Actions Start »), and the widget its actions' events name.
 pub struct FlowScope { pub start_line: Option<String>, previous: Option<String> }
 impl FlowScope {
     pub fn begin(p: &Project, actions: &[crate::core::model::Action]) -> Option<FlowScope> {
@@ -112,7 +93,6 @@ impl Drop for FlowScope {
     fn drop(&mut self) { let previous = self.previous.take(); WIDGET.with(|w| *w.borrow_mut() = previous); }
 }
 
-/// An action's name in its events: its kind (« login », « navigate_to »…).
 pub fn action_kind(a: &crate::core::model::Action) -> String {
     match a {
         crate::core::model::Action::Do(c) => c.kind.clone(),
@@ -126,8 +106,6 @@ pub fn action_kind(a: &crate::core::model::Action) -> String {
 
 const AUTH: [&str; 9] = ["login", "logout", "create_account", "reset_password", "delete_user", "update_email", "update_password", "phone_sign_in", "verify_sms_code"];
 
-/// « On Each Individual Action » (`WIDGET_ACTION`) and « On Authentication » (the auth action's kind): the lines
-/// written before an action.
 pub fn action_lines(p: &Project, a: &crate::core::model::Action) -> Vec<String> {
     if !exported(p) { return vec![]; }
     let kind = action_kind(a);

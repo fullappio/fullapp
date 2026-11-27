@@ -31,7 +31,6 @@ struct State {
 impl State {
     fn changed(&self) {
         self.revision.set(self.revision.get() + 1);
-        // Outside a frame of the editor a change is a setup (a harness, a test): the editor never recorded those.
         if self.in_frame.get() {
             self.open.set(true);
             self.unsaved.set(true);

@@ -1,10 +1,3 @@
-//! INTEGRATIONS › Google Maps as FlutterFlow Studio 7.2.44 draws it (evidence/settings-parite-20261121/flutterflow/
-//! 06-integrations/06-google-maps): no switch, the folding « API Keys » card and its three keys (Android, iOS, Web),
-//! shown in clear, each with its « × »; a long key wraps and its field grows.
-//!
-//! The keys are `maps.android`, `maps.ios` and `maps.web`; a project with a Google Map gives them to the SDK
-//! (AndroidManifest.xml's com.google.android.geo.API_KEY, the AppDelegate's GMSServices.provideAPIKey,
-//! file_editor::with_google_maps; web/index.html's Maps script, platform_scaffold).
 use crate::studio::FlowApp;
 use crate::core::project_setting::{maps, Key};
 use fullapp_ui::control::{self as kit, regular, icon, space, text, FieldOptions, BODY, MUTED};
@@ -36,8 +29,6 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     });
 }
 
-/// A key's field: one line, or the lines a long key wraps to (the field grows), its « × » centred on its height.
-/// Its bottom.
 fn key_field(p: &mut crate::core::model::Project, ui: &mut Ui, x: f32, top: f32, w: f32, key: &Key) -> f32 {
     let id = Id::new(("integration-field", key.name()));
     let shown = kit::draft(ui, id, key.str(p));
@@ -52,8 +43,6 @@ fn key_field(p: &mut crate::core::model::Project, ui: &mut Ui, x: f32, top: f32,
 mod tests {
     use fullapp_ui::control::{regular, flutter_wrapped, BODY, TEXT};
 
-    /// A long key wraps as Flutter wraps it (capture 06-integrations/06-google-maps/10-cle-longue): after the dashes,
-    /// but never between « - » and a digit, the text and its characters unchanged.
     #[test]
     fn a_long_key_wraps_at_flutters_line_breaks() {
         let key = "fake-key-tres-longue-cle-fictive-pour-tester-le-defilement-du-champ-0123456789-abcdefghijklmnopqrstuvwxyz";

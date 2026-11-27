@@ -1,7 +1,3 @@
-//! The generation picker: Claude Code / Codex connections (checked automatically), their
-//! models, the API key and offline templates; the agent pill at the top of the canvas and the
-//! connection rows at the bottom of the left panel.
-
 use egui::{pos2, vec2, Align2, Color32, Context, Id, Rect, RichText, Sense, Stroke, Ui};
 
 use crate::agents::{self, AgentStatus, Provider};
@@ -37,7 +33,6 @@ fn status_line(s: &AgentStatus) -> (Color32, String) {
 }
 
 impl App {
-    /// The provider actually used now (Automatic resolves to the first connected one).
     pub fn active_provider(&self) -> Provider {
         match self.engine() {
             Some(crate::ai::Engine::Agent { provider, .. }) => provider,
@@ -46,7 +41,6 @@ impl App {
         }
     }
 
-    /// Short label for the picker: "Claude · Sonnet 5.5", "Codex · Default", "Offline".
     pub fn engine_label(&self) -> String {
         let model_label = |s: &AgentStatus, id: &str| {
             s.models
@@ -87,7 +81,6 @@ impl App {
         }
     }
 
-    /// The menu: generators with their connection state, and the active agent's models.
     pub fn agent_menu(&mut self, ui: &mut Ui) {
         ui.set_style(self.ui_style());
         let p = pal(self.settings.dark_ui);
@@ -162,7 +155,6 @@ impl App {
         if let Some(pv) = connect {
             self.connect(&ctx, pv);
         }
-        // models of the agent chosen (or the one Automatic uses)
         let model_owner = match self.settings.provider {
             Provider::Claude | Provider::Codex => self.settings.provider,
             _ => self.active_provider(),
@@ -215,7 +207,6 @@ impl App {
         }
     }
 
-    /// The picker as a chip in the prompt box: icon, "Claude · Sonnet 5.5", status dot, ⌄.
     pub fn agent_chip(&mut self, ui: &mut Ui) {
         let p = pal(self.settings.dark_ui);
         let label = self.engine_label();
@@ -233,15 +224,12 @@ impl App {
         egui::Popup::menu(&resp).show(|ui| self.agent_menu(ui));
     }
 
-    /// The original's "Agent Session Idle" at the top left of the canvas, in Build's floating
-    /// pill: idle, or the running generation with its time and a Stop button.
     pub fn agent_pill(&mut self, ctx: &Context) {
         if self.studio.is_some() {
             return;
         }
         let p = pal(self.settings.dark_ui);
         let cr = self.canvas_rect;
-        // the original's pill: "1 Active Agent" while it works (capture t5_probe)
         let jobs: Vec<(u64, String, String)> = self.ai_jobs.iter().map(|(j, _)| (j.started.elapsed().as_secs(), j.engine.clone(), j.label.clone())).collect();
         let running = jobs.first().map(|(s, e, _)| (*s, e.clone(), jobs.iter().map(|(s, _, l)| format!("{l} ({s} s)")).collect::<Vec<_>>().join("\n")));
         let text = match &running {
@@ -310,7 +298,6 @@ impl App {
         });
     }
 
-    /// Connection rows (kept for a possible account view; the side panels stay free of them).
     #[allow(dead_code)]
     pub fn agent_footer(&mut self, ui: &mut Ui, rect: Rect) {
         let p = pal(self.settings.dark_ui);

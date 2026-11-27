@@ -1,8 +1,3 @@
-//! Widget icons read from FlutterFlow Studio 7.2.41, with explicit font families.
-//! The byte-matched getters, constant objects and font hashes are retained in
-//! evidence/widget-icons20261111/reference.json. Private-use code points overlap
-//! across fonts, so a glyph's numeric range must never choose its font.
-
 #[cfg(test)]
 use crate::core::model::Kind;
 pub use crate::core::model::icon::*;
@@ -28,8 +23,6 @@ impl IconPaint for WidgetIcon {
         job.append(&self.glyph.to_string(), 0.0, TextFormat {
             font_id: self.font(size), color, valign: Align::Center, ..Default::default()
         });
-        // Dedicated icon fonts need not contain a space glyph. Inter owns
-        // the spacing as well as the label, so neither can collapse to tofu.
         job.append(&format!("  {label}"), 0.0, TextFormat {
             font_id: FontId::proportional(size), color, valign: Align::Center, ..Default::default()
         });
@@ -37,10 +30,8 @@ impl IconPaint for WidgetIcon {
     }
 }
 
-/// Font Awesome's brands (the "font-awesome-brands" family).
 pub const BRANDS_FONT: &[u8] = include_bytes!("../../../../asset/FontAwesomeBrands.otf");
 
-/// These three original families were previously absent from the reconstruction.
 pub fn register_fonts(fonts: &mut egui::FontDefinitions) {
     for (name, bytes) in [
         ("textfield-icons", include_bytes!("../../../../asset/TextFieldIcon.ttf").as_slice()),
@@ -64,8 +55,6 @@ mod tests {
         let _ = ctx.run(egui::RawInput::default(), |ctx| {
             ctx.fonts_mut(|fonts| {
                 for (name, expected) in reference["icons"].as_object().unwrap() {
-                    // ListTile's getter is the base class's (Icons.add, "inherited_default"); the live
-                    // original draws ▤ in its tree and panel head (right/00-explorer.png).
                     if name == "ListTile" { continue; }
                     let kind: Kind = serde_json::from_value(serde_json::Value::String(name.clone())).unwrap();
                     let icon = kind.icon();
@@ -85,4 +74,3 @@ mod tests {
         });
     }
 }
-

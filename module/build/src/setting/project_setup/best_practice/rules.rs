@@ -1,19 +1,3 @@
-//! The best practices of Settings › Best practices (crate::setting::project_setup::best_practice::page): how closely the agents follow each
-//! one in a project, and what FullApp does about it.
-//!
-//! - Off: the agents aren't told about it.
-//! - Guide: each message to the agent carries the practice and a reminder (`agent_context`, ai_builder::turn_prompt).
-//! - Warn: also, the problems of new work are said after each edit of an agent: the reports of --check-project,
-//!   --check-dart / --apply-dart, the MCP tools (ai_builder::check_problems: known-issues.txt holds those already
-//!   there), and the agent panel when it takes the agent's project (`report_new`, ai_builder::apply_pending).
-//! - Block: also, an edit with problems in new work is refused: those reports fail (--apply-dart and apply_page_dart
-//!   apply nothing) and the agent panel keeps the person's project.
-//!
-//! The edits made by hand in the editor are never checked: the editor's Issues panel doesn't list these problems.
-//! Levels are the project's (`practices.<id>` in its settings); « Just for me: Guide » is the person's own, kept with
-//! their preferences (studio-preferences.json, « practices »), in every project. Practices written by an agent: the
-//! project's in `practices.custom` (a JSON list of {name, description, level}), the person's in their preferences (an
-//! agent writes one in `practices.personal_new`; the agent panel moves it there).
 use crate::core::model::{Action, Project};
 use crate::core::project_setting::{practices, Key};
 use serde::{Deserialize, Serialize};
@@ -29,7 +13,6 @@ impl Level {
     pub fn parse(s: &str) -> Level {
         Level::ALL.into_iter().find(|l| l.name().eq_ignore_ascii_case(s.trim())).unwrap_or(Level::Off)
     }
-    /// The original's tooltip of each button.
     pub fn tooltip(self) -> &'static str {
         match self {
             Level::Off => "Agents are not told about this practice.",
@@ -40,8 +23,6 @@ impl Level {
     }
 }
 
-/// One of FullApp's practices: its id (the settings key), name, description (the original's) and how an agent follows
-/// it in FullApp.
 pub struct Practice { pub id: &'static str, pub name: &'static str, pub description: &'static str, pub how: &'static str }
 
 pub const PRACTICES: [Practice; 3] = [
@@ -67,13 +48,11 @@ pub const PRACTICES: [Practice; 3] = [
 
 pub fn key(id: &str) -> Key { crate::core::project_setting::practices::level(id) }
 
-/// The project's level for a practice.
 pub fn level(p: &Project, id: &str) -> Level { Level::parse(key(id).str(p)) }
 pub fn set_level(p: &mut Project, id: &str, level: Level) {
     if level == Level::Off { key(id).clear(p); } else { key(id).set(p, level.name()); }
 }
 
-/// A practice an agent wrote, for the project (`practices.custom`) or for the person (their preferences).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Custom { pub name: String, pub description: String, pub level: Level }
@@ -85,7 +64,6 @@ pub fn set_project_custom(p: &mut Project, list: &[Custom]) {
     if list.is_empty() { practices::CUSTOM.clear(p); } else { practices::CUSTOM.store(p, list); }
 }
 
-/// The person's own: « Just for me: Guide » per practice, and the practices written just for them.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Personal { pub guide: Vec<String>, pub custom: Vec<Custom> }
@@ -98,7 +76,6 @@ impl Personal {
     }
 }
 
-/// The person's practices, from their preferences (none when FullApp keeps no preferences: tests, audits).
 pub fn personal() -> Personal {
     fullapp_store::preference::read_preferences::<Personal>("practices").ok().flatten().unwrap_or_default()
 }
@@ -106,22 +83,16 @@ pub fn save_personal(personal: &Personal) {
     let _ = fullapp_store::preference::write_preferences("practices", personal);
 }
 
-/// The level that applies to this person: the project's, or Guide when it is Off and they chose « Just for me ».
 pub fn effective(p: &Project, personal: &Personal, id: &str) -> Level {
     let l = level(p, id);
     if l == Level::Off && personal.guides(id) { Level::Guide } else { l }
 }
 
-// ------------------------------------------------------------------------------------------------ the checks
-
-/// A practice's problem in a project: the practice and what is wrong, said with where it is.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Problem { pub practice: &'static str, pub message: String }
 
-/// Every problem the three practices find in `p`, whatever their level.
 pub fn problems(p: &Project) -> Vec<Problem> {
     let mut out = vec![];
-    // Typed data: an API call whose response isn't parsed into a Data Type.
     for c in &p.api_calls {
         let typed = !c.response_data_type.is_empty() && p.data_types.iter().any(|d| d.name == c.response_data_type);
         if !typed {
@@ -133,7 +104,6 @@ pub fn problems(p: &Project) -> Vec<Problem> {
             out.push(Problem { practice: "typed_data", message });
         }
     }
-    // Error states: an API call action without a failure branch.
     let mut check = |actions: &[Action], place: String| {
         let mut found = vec![];
         failure_branches(actions, false, &mut found);
@@ -149,7 +119,6 @@ pub fn problems(p: &Project) -> Vec<Problem> {
         c.root.walk(&mut |n| for f in &n.flows { check(&f.actions, format!("Component {} › {}", c.name, n.display_name())) });
     }
     for b in &p.action_blocks { check(&b.actions, format!("Action block {}", b.name)); }
-    // Environments: a base URL written in instead of an environment value.
     for g in &p.api_groups {
         if hard_coded(&g.base_url) {
             out.push(Problem { practice: "environments", message: format!("API group « {} » has its base URL « {} » written in: take it from an environment value ({{{{env.<name>}}}}).", g.name, g.base_url) });
@@ -163,14 +132,11 @@ pub fn problems(p: &Project) -> Vec<Problem> {
     out
 }
 
-/// A URL whose server is written in it (http://…, https://…) rather than taken from an environment value.
 fn hard_coded(url: &str) -> bool {
     let u = url.trim().to_ascii_lowercase();
     (u.starts_with("http://") || u.starts_with("https://")) && !url.contains("{{env.")
 }
 
-/// The API calls of `list` (and of the lists in it) with no failure branch: no Conditional on their output's
-/// `succeeded` after them whose failing side does something, outside a Try/Catch whose Catch does something.
 fn failure_branches(list: &[Action], caught: bool, out: &mut Vec<String>) {
     for (i, a) in list.iter().enumerate() {
         match a {
@@ -187,7 +153,6 @@ fn failure_branches(list: &[Action], caught: bool, out: &mut Vec<String>) {
     }
 }
 
-/// `a` is a Conditional on `<output>.succeeded` whose failing side has actions.
 fn fails_into(a: &Action, output: &str) -> bool {
     let Action::Conditional { condition, then, otherwise, .. } = a else { return false };
     let on = condition.left.trim().trim_start_matches("{{").trim_end_matches("}}") == format!("{output}.succeeded");
@@ -197,8 +162,6 @@ fn fails_into(a: &Action, output: &str) -> bool {
     }
 }
 
-/// The problems a report says for the project's levels: (errors, warnings), each « Best practice « Name » (Level): … ».
-/// Guide and Off say nothing.
 pub fn report(p: &Project) -> (Vec<String>, Vec<String>) {
     let (mut errors, mut warnings) = (vec![], vec![]);
     for problem in problems(p) {
@@ -214,8 +177,6 @@ pub fn report(p: &Project) -> (Vec<String>, Vec<String>) {
     (errors, warnings)
 }
 
-/// What an agent's project brings that `before` didn't have, at the levels of `before` (the person's): (blocked,
-/// warned).
 pub fn report_new(before: &Project, after: &Project) -> (Vec<String>, Vec<String>) {
     let mut judged = after.clone();
     for practice in &PRACTICES { set_level(&mut judged, practice.id, level(before, practice.id)); }
@@ -224,8 +185,6 @@ pub fn report_new(before: &Project, after: &Project) -> (Vec<String>, Vec<String
     (e.into_iter().filter(|x| !old_e.contains(x)).collect(), w.into_iter().filter(|x| !old_w.contains(x)).collect())
 }
 
-/// The agent's project as the panel takes it: the person's levels kept (an agent doesn't change them), a practice
-/// written for the person (`practices.personal_new`) moved to their preferences.
 pub fn take_agent_settings(before: &Project, incoming: &mut Project) {
     for practice in &PRACTICES {
         let k = key(practice.id);
@@ -244,9 +203,6 @@ pub fn take_agent_settings(before: &Project, incoming: &mut Project) {
     }
 }
 
-/// What each message to the agent says of the practices (ai_builder::turn_prompt): those at Guide or more for this
-/// person, how to follow them in FullApp and what their level does, then a reminder; and how to write a practice
-/// when the person asks for one.
 pub fn agent_context(p: &Project, personal: &Personal) -> String {
     let mut lines = vec![];
     for practice in &PRACTICES {
@@ -305,7 +261,6 @@ mod tests {
         assert_eq!((level(&back, "typed_data"), level(&back, "environments"), level(&back, "error_states")), (Level::Block, Level::Warn, Level::Off));
         set_level(&mut p, "typed_data", Level::Off);
         assert!(!practices::TYPED_DATA.is_set(&p));
-        // « Just for me: Guide » is the person's: Guide while the project says Off.
         let mut me = Personal::default();
         me.set_guide("error_states", true);
         let me: Personal = serde_json::from_str(&serde_json::to_string(&me).unwrap()).unwrap();
@@ -320,15 +275,12 @@ mod tests {
         let found = |p: &Project, id: &str| problems(p).into_iter().filter(|x| x.practice == id).count();
         assert_eq!(found(&p, "typed_data"), 1);
         assert_eq!(found(&p, "environments"), 1);
-        // Typed: a Data Type that exists.
         p.api_calls[0].response_data_type = "User".into();
         assert_eq!(found(&p, "typed_data"), 1);
         p.data_types.push(crate::core::model::DataType { name: "User".into(), fields: vec![crate::core::model::Variable::new("name", crate::core::model::VarType::String, "")], folder: String::new() });
         assert_eq!(found(&p, "typed_data"), 0);
-        // Environments: the base URL from an environment value.
         p.api_groups[0].base_url = "{{env.apiBaseUrl}}".into();
         assert_eq!(found(&p, "environments"), 0);
-        // Error states: a call alone, then followed by a Conditional whose Else says something.
         p.pages[0].on_load = vec![call("userResult")];
         assert_eq!(found(&p, "error_states"), 1);
         let condition = Condition { left: "userResult.succeeded".into(), op: CondOp::IsTrue, ..Default::default() };
@@ -336,7 +288,6 @@ mod tests {
         assert_eq!(found(&p, "error_states"), 1, "an empty Else tells nothing");
         p.pages[0].on_load[1] = Action::Conditional { condition, then: vec![], else_ifs: vec![], otherwise: vec![Action::ShowSnackBar { message: "Couldn't load".into(), millis: 3000 }] };
         assert_eq!(found(&p, "error_states"), 0);
-        // In a Try/Catch whose Catch does something.
         p.pages[0].on_load = vec![Action::TryCatch { body: vec![call("r")], catch: vec![Action::ShowSnackBar { message: "x".into(), millis: 1 }] }];
         assert_eq!(found(&p, "error_states"), 0);
     }
@@ -356,7 +307,6 @@ mod tests {
         set_level(&mut p, "environments", Level::Block);
         let (e, _) = report(&p);
         assert!(e.len() == 1 && e[0].contains("« Main »"), "{e:?}");
-        // Only new work counts, at the person's levels: the agent can't lower them.
         let before = p.clone();
         let mut after = p.clone();
         after.api_groups.push(crate::editor::data::schema::ApiGroup { name: "Other".into(), base_url: "http://other.example.com".into(), headers: vec![] });
@@ -370,8 +320,6 @@ mod tests {
 
     #[test]
     fn agent_check_reports_follow_the_levels() {
-        // --check-project's report: Warn is a warning, Block fails it; problems already there (known-issues.txt)
-        // don't count.
         let dir = std::env::temp_dir().join(format!("fullapp-practices-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();

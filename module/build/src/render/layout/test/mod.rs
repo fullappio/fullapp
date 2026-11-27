@@ -1,8 +1,3 @@
-//! Ports of Flutter's rendering tests (`packages/flutter/test/rendering/*`, Flutter 3.38.9): same inputs, same
-//! expected numbers. Each Rust test names the Dart test it ports. Tests about painting, layers, semantics, hit
-//! testing or `toString` dumps are not ported (nothing to compare in a layout engine without them).
-//! `subtle.rs` holds the engine's own cases listed by the design (conception § 2).
-
 mod box_constraints;
 mod flex;
 mod layers;
@@ -18,14 +13,10 @@ use super::prim::{layout_root, CustomBox, Intrinsic, LeafRule, Prim};
 use super::tree::{BoxId, BoxTree, RBox};
 use std::rc::Rc;
 
-/// The test view of `TestRenderingFlutterBinding`: 800×600 logical pixels, tight.
 pub(super) fn view() -> Constraints {
     Constraints::tight(Size::new(800.0, 600.0))
 }
 
-/// rendering_tester.dart `layout(box, constraints:, alignment:)`: with constraints, the box is put in
-/// `RenderPositionedBox(alignment, RenderConstrainedBox(constraints, box))`; the root fills the 800×600 view.
-/// Returns the root, to lay out again with `pump`.
 pub(super) fn layout_with(t: &mut BoxTree, b: BoxId, constraints: Option<Constraints>, alignment: Alignment) -> BoxId {
     let root = match constraints {
         Some(c) => {
@@ -42,7 +33,6 @@ pub(super) fn layout_box(t: &mut BoxTree, b: BoxId, constraints: Option<Constrai
     layout_with(t, b, constraints, Alignment::CENTER)
 }
 
-/// `pumpFrame()`.
 pub(super) fn pump(t: &mut BoxTree, root: BoxId) {
     layout_root(t, root, view());
 }
@@ -51,22 +41,18 @@ pub(super) fn add(t: &mut BoxTree, prim: Prim, children: &[BoxId]) -> BoxId {
     t.add_with(prim, children)
 }
 
-/// `RenderConstrainedBox(additionalConstraints: c)` without child.
 pub(super) fn cbox(t: &mut BoxTree, c: Constraints) -> BoxId {
     t.add_with(Prim::ConstrainedBox(c), &[])
 }
 
-/// `RenderConstrainedBox(BoxConstraints.tightFor(width, height))`.
 pub(super) fn square(t: &mut BoxTree, w: f64, h: f64) -> BoxId {
     cbox(t, Constraints::tight_for(Some(w), Some(h)))
 }
 
-/// `RenderDecoratedBox(decoration: BoxDecoration())` without child (a proxy).
 pub(super) fn decorated(t: &mut BoxTree) -> BoxId {
     t.add_with(Prim::Proxy, &[])
 }
 
-/// rendering_tester.dart `RenderSizedBox`.
 pub(super) fn sized(t: &mut BoxTree, w: f64, h: f64) -> BoxId {
     t.add_with(Prim::Leaf(LeafRule::Fixed(Size::new(w, h))), &[])
 }
@@ -108,12 +94,10 @@ pub(super) fn dry_base(t: &mut BoxTree, id: BoxId, c: Constraints) -> Option<f64
 
 pub(super) const INF: f64 = f64::INFINITY;
 
-/// `closeTo(v, tol)`.
 pub(super) fn close(a: f64, b: f64, tol: f64) -> bool {
     (a - b).abs() <= tol
 }
 
-/// rendering/intrinsic_width_test.dart `RenderTestBox`: intrinsics read from the four bounds, size halfway.
 pub(super) struct TestBox(pub Constraints);
 
 impl CustomBox for TestBox {
@@ -131,7 +115,6 @@ impl CustomBox for TestBox {
     }
 }
 
-/// rendering/flex_test.dart `RenderFlowBaselineTestBox`: 10×10 grid cells flowing in lines.
 pub(super) struct FlowBaselineTestBox {
     pub grid_count: usize,
     pub baseline_placer: fn(f64) -> Option<f64>,

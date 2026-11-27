@@ -22,7 +22,6 @@ cd "$(dirname "$0")/.."
 SRC=${1:?usage: golden/analyze.sh <dossier> [--update]}
 UPDATE=0
 [[ "${2:-}" == "--update" ]] && UPDATE=1
-# Les comptes de référence : golden/analyze (ANALYZE_REF pour un autre dossier).
 REF=${ANALYZE_REF:-golden/analyze}
 
 FLUTTER=${FLUTTER:-$(command -v flutter || echo "$HOME/development/flutter/bin/flutter")}
@@ -71,7 +70,6 @@ for d in "$SRC"/*/; do
   ref="$REF/$name.txt"
   [[ -f "$ref" ]] || { echo "Analyse T5 ÉCHEC : $name : pas de référence $ref (golden/export.sh --update)"; FAIL=1; continue; }
   ref_version=$(head -1 "$ref" | awk '{print $NF}')
-  # Comptes comparés règle par règle : hausse = échec (même version de Flutter), baisse = référence à refaire.
   changes=$(awk 'NR == FNR { if ($0 !~ /^#/) old[$1 " " $2] = $3; next } { new[$1 " " $2] = $3 }
     END { for (k in new) if (new[k] > old[k] + 0) print "hausse", k, old[k] + 0, "->", new[k]
           for (k in old) if (old[k] > new[k] + 0) print "baisse", k, old[k], "->", new[k] + 0 }' "$ref" "$WORK/$name.counts" | sort)

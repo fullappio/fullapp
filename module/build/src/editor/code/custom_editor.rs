@@ -1,9 +1,3 @@
-//! A custom function, action or widget open in the code editor, as the original shows it
-//! (evidence/rubriques20261114/orig/08-custom-items): the code tabs (code, Code Copilot or Preview
-//! widget) with the analyzer, restart and format buttons, the line-numbered editor, and on the right
-//! the settings: header icons and Save/Cancel, the name with Duplicate/Delete, the description, the
-//! return value, the options of actions and widgets, and the argument (parameter) cards.
-
 use crate::studio::{ACCENT, MUTED, RED};
 use crate::editor::code::custom::Parameter;
 use crate::editor::code::file_editor::{FILE_BORDER, FILE_MUTED, FILE_SURFACE, FILE_TEXT};
@@ -18,18 +12,14 @@ const LUCIDE: &str = "lucide-light";
 const FIELD: Color32 = Color32::from_rgb(0x2F, 0x34, 0x3A);
 const CARD: Color32 = Color32::from_rgb(0x2A, 0x2D, 0x33);
 
-/// The types a function's return value and arguments offer (orig/08-custom-items/10-12).
 pub const FUNCTION_TYPES: &[&str] = &["Integer", "Double", "Boolean", "String", "ImagePath", "VideoPath", "AudioPath", "Color", "DocumentReference",
     "Document", "JSON", "DateTime", "TimestampRange", "LatLng", "GooglePlace", "Data Type", "Enum", "SQLiteRow", "UploadedFile", "Built-in Enum"];
-/// An action's argument types: the function's and Action (orig/08-custom-items/36-38).
 pub const ACTION_TYPES: &[&str] = &["Integer", "Double", "Boolean", "String", "ImagePath", "VideoPath", "AudioPath", "Color", "DocumentReference",
     "Document", "JSON", "DateTime", "TimestampRange", "LatLng", "GooglePlace", "Data Type", "Enum", "SQLiteRow", "UploadedFile", "Built-in Enum", "Action"];
-/// A widget's parameter types (orig/08-custom-items/52-54).
 pub const WIDGET_TYPES: &[&str] = &["Icon", "Integer", "Double", "String", "ImagePath", "VideoPath", "AudioPath", "Boolean", "Color", "DocumentReference",
     "Document", "DateTime", "JSON", "TimestampRange", "LatLng", "GooglePlace", "Enum", "Data Type", "SQLite Row", "Uploaded File (Bytes)", "Action",
     "Widget Builder", "Child Widget", "Custom Class", "Custom Enum", "Built-in Enum"];
 
-/// The saved type of a label (Integer → int …) and back.
 pub fn stored(label: &str) -> String {
     match label { "Integer" => "int", "Double" => "double", "Boolean" => "bool", other => other }.to_string()
 }
@@ -37,9 +27,7 @@ pub fn label(ty: &str) -> &str {
     match ty { "int" => "Integer", "double" => "Double", "bool" => "Boolean", "" => "", other => other }
 }
 
-/// Each type's Lucide icon, as the menus show them.
 fn type_icon(label: &str) -> char {
-    // Matched on the original's menus (orig/08-custom-items/10-12, 52-54).
     match label {
         "Integer" => '\u{e0ef}', "Double" => '\u{e132}', "Boolean" => '\u{e18b}', "String" => '\u{e198}', "ImagePath" => '\u{e0f6}',
         "VideoPath" => '\u{e1a5}', "AudioPath" => '\u{e55a}', "Color" => '\u{e1dd}', "DocumentReference" | "Document" => '\u{e0ad}',
@@ -50,12 +38,9 @@ fn type_icon(label: &str) -> char {
     }
 }
 
-/// What the workspace keeps between frames for one open source.
 #[derive(Clone, Default)]
 pub struct Draft {
     pub file: SourceFile,
-    /// The saved source the draft started from: when the project changes underneath (undo, redo),
-    /// an untouched draft follows it.
     pub base: SourceFile,
     pub tab: usize,
     pub return_folded: bool,
@@ -69,7 +54,6 @@ pub struct Draft {
     pub preview: [String; 2],
     pub error: Option<String>,
     pub index: usize,
-    /// Places that use this source (a used one can't be deleted).
     pub uses: usize,
 }
 
@@ -79,7 +63,6 @@ fn kind(file: &SourceFile) -> (&'static str, &'static str) {
 
 fn draft_id(path: &str) -> egui::Id { egui::Id::new(("custom_editor", path.to_string())) }
 
-/// Audit states (F30-F45): which tab, the argument added, a menu, a dialog.
 pub fn audit(ctx: &egui::Context, editor: &mut Editor, index: usize, name: &str) {
     let saved = editor.project.custom_code[index].clone();
     let path = crate::editor::data::sources::source_path(&saved);
@@ -112,7 +95,6 @@ fn icon_button(ui: &mut Ui, rect: Rect, glyph: char, tip: &str, id: impl std::ha
     r.on_hover_text(tip)
 }
 
-/// A field-sized outlined button with a glyph and label ("+ Add Arguments").
 fn outline(ui: &mut Ui, glyph: char, text: &str) -> egui::Response {
     let font = FontId::proportional(13.0);
     let w = ui.painter().layout_no_wrap(text.into(), font.clone(), FILE_TEXT).size().x + 50.0;
@@ -124,7 +106,6 @@ fn outline(ui: &mut Ui, glyph: char, text: &str) -> egui::Response {
     r
 }
 
-/// A bold section title with its fold chevron (Return Value, Define Arguments).
 fn section(ui: &mut Ui, title: &str, folded: &mut bool, id: &str) {
     let (row, r) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
     ui.painter().text(row.left_center(), Align2::LEFT_CENTER, title, FontId::new(13.0, crate::render::bold_family()), FILE_TEXT);
@@ -137,7 +118,6 @@ fn small_label(ui: &mut Ui, text: &str) {
     ui.painter().text(r.left_center(), Align2::LEFT_CENTER, text, FontId::proportional(12.0), FILE_MUTED);
 }
 
-/// A label with a switch at the right and its tooltip (Exclude from compilation…).
 fn switch_row(ui: &mut Ui, text: &str, bold: bool, tip: Option<&str>, on: &mut bool, height: f32) {
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
     let font = if bold { FontId::new(13.0, crate::render::bold_family()) } else { FontId::proportional(13.0) };
@@ -147,8 +127,6 @@ fn switch_row(ui: &mut Ui, text: &str, bold: bool, tip: Option<&str>, on: &mut b
     crate::editor::property::toggle(&mut ui.new_child(egui::UiBuilder::new().max_rect(switch)), on);
 }
 
-/// The type field: its icon and label (or "Select"), a chevron; the menu lists the types with
-/// their icons, the chosen one ticked.
 fn type_field(ui: &mut Ui, value: &mut String, types: &[&str], menu: &str) -> bool {
     let (row, hit) = ui.allocate_exact_size(vec2(ui.available_width(), 31.0), Sense::click());
     ui.painter().rect_stroke(row, 6, egui::Stroke::new(1.0, FIELD), egui::StrokeKind::Inside);
@@ -193,7 +171,6 @@ fn checks(ui: &mut Ui, list: &mut bool, nullable: &mut bool) -> bool {
     before != (*list, *nullable)
 }
 
-/// The editor for the custom source at `index`.
 pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, code_check: &mut Checker, editor: &mut Editor, ui: &mut Ui, index: usize) {
     let saved = editor.project.custom_code[index].clone();
     let path = crate::editor::data::sources::source_path(&saved);
@@ -209,7 +186,6 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, code_check: &mut C
     let widget = saved.category == "Widgets";
     let dirty = draft.file != saved;
     let bounds = ui.available_rect_before_wrap();
-    // orig/08-custom-items/03: the settings card 338 wide at the right, the code card 6 apart.
     let right = Rect::from_min_max(egui::pos2(bounds.right() - 338.0, bounds.top()), bounds.max);
     let left = Rect::from_min_max(bounds.min, egui::pos2(right.left() - 7.0, bounds.bottom()));
     let mut save = false;
@@ -218,20 +194,17 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, code_check: &mut C
     let mut toast: Option<String> = None;
     let check_state = code_check.state();
     let mut recheck = false;
-    // A diagnostic clicked (`file_editor::open_at`): the code shown, at that line.
     let goto = editor.file_editor.goto_line.take_if(|(p, _)| *p == path).map(|(_, line)| line);
     if goto.is_some() {
         draft.tab = 0;
     }
 
-    // ---- The settings card.
     ui.scope_builder(egui::UiBuilder::new().id_salt(("custom_settings", &path)).max_rect(right), |ui| {
         ui.set_clip_rect(right);
         egui::Frame::new().fill(FILE_SURFACE).stroke(egui::Stroke::new(1.0, FILE_BORDER)).corner_radius(12).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             ui.set_min_height((right.height() - 2.0).max(0.0));
             ui.set_width((right.width() - 2.0).max(0.0));
-            // Header: references, dependencies, VS Code, the boilerplate (actions, widgets); Cancel and Save.
             let (head, _) = ui.allocate_exact_size(vec2(ui.available_width(), 48.0), Sense::hover());
             let mut x = head.left() + 24.0;
             let y = head.center().y;
@@ -281,7 +254,6 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, code_check: &mut C
         });
     });
 
-    // ---- The code card.
     ui.scope_builder(egui::UiBuilder::new().id_salt(("custom_code", &path)).max_rect(left), |ui| {
         ui.set_clip_rect(left);
         egui::Frame::new().fill(FILE_SURFACE).stroke(egui::Stroke::new(1.0, FILE_BORDER)).corner_radius(12).show(ui, |ui| {
@@ -301,12 +273,10 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, code_check: &mut C
                 if ui.interact(r, ui.id().with(("ce-tab", i)), Sense::click()).clicked() { draft.tab = i; }
                 tx += w + 24.0;
             }
-            // The analyzer's state, restart and format (orig/08-custom-items/15-17); the preview's recompile.
             let iy = bar.center().y;
             if widget && draft.tab == 1 {
                 icon_button(ui, Rect::from_center_size(egui::pos2(bar.right() - 24.0, iy), vec2(28.0, 28.0)), '\u{e145}', "Recompile preview", "recompile");
             } else {
-                // What Dart's analyzer said at the last save (crate::editor::code::check), as the original's state icon.
                 let analyzer = match &check_state {
                     crate::editor::code::check::State::Idle => "Dart's analyzer checks the code when you save it".to_string(),
                     crate::editor::code::check::State::Running => "Checking the code with Dart's analyzer…".to_string(),
@@ -329,15 +299,12 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, code_check: &mut C
             }
             ui.painter().hline(bar.left()..=bar.right(), bar.bottom(), egui::Stroke::new(1.0, FILE_BORDER));
             if draft.tab == 0 {
-                // The errors at their lines: the analyzer's for the saved code (they follow it while it isn't
-                // changed), and the syntax check of what is typed (all there is without Flutter).
                 let mut marks: std::collections::BTreeMap<usize, Vec<String>> = std::collections::BTreeMap::new();
                 if draft.file.source == saved.source {
                     for (line, errors) in crate::editor::code::check::errors_in(&editor.project, &saved.name) {
                         marks.entry(line).or_default().extend(errors.iter().map(|e| format!("{} ({})", e.message, e.code)));
                     }
                 }
-                // FlutterFlow's names left in the code (codegen::custom_rewrite), with what to write instead.
                 if crate::export::codegen::custom_rewrite::is_dart(&draft.file) {
                     for (line, message) in crate::export::codegen::custom_rewrite::leftovers(&editor.project, &draft.file.source) {
                         marks.entry(line).or_default().push(message);
@@ -358,7 +325,6 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, code_check: &mut C
         });
     });
 
-    // ---- Dialogs.
     if draft.discard_prompt {
         let mut close = false;
         egui::Modal::new(egui::Id::new(("ce-discard", &path))).show(ui.ctx(), |ui| {
@@ -373,7 +339,6 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, code_check: &mut C
         if close { draft.discard_prompt = false; }
     }
     if draft.duplicate_prompt {
-        // orig/09-finish/14: "Duplicate the widget NewCustomWidget?" Cancel | Yes.
         let mut close = false;
         egui::Modal::new(egui::Id::new(("ce-duplicate", &path))).show(ui.ctx(), |ui| {
             ui.set_width(350.0);
@@ -388,12 +353,10 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, code_check: &mut C
     }
     if draft.delete_prompt {
         let mut close = false;
-        // The original names the widget with a lower-case first letter here (orig/08-custom-items/58).
         let shown = if widget { let mut c = saved.name.chars(); c.next().map(|f| f.to_lowercase().collect::<String>() + c.as_str()).unwrap_or_default() } else { saved.name.clone() };
         egui::Modal::new(egui::Id::new(("ce-delete", &path))).show(ui.ctx(), |ui| {
             ui.set_width(350.0);
             ui.label(RichText::new(format!("Are you sure you want to delete the {lower} {shown}?")).font(FontId::new(14.0, crate::render::bold_family())).color(FILE_TEXT));
-            // A used source stays: its uses are listed first (kept from this app's references).
             if draft.uses > 0 { ui.add_space(6.0); ui.label(RichText::new(format!("{} use(s)", draft.uses)).size(12.5).color(MUTED)); }
             ui.add_space(16.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -431,7 +394,6 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, code_check: &mut C
             egui::Frame::new().stroke(egui::Stroke::new(1.0, FIELD)).corner_radius(8).inner_margin(egui::Margin::same(14)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.set_min_height(450.0);
-                // A fixed-height box that scrolls (orig/09-finish/10-11).
                 egui::ScrollArea::vertical().id_salt("ce-boilerplate-scroll").max_height(450.0).auto_shrink([false, true]).show(ui, |ui| ui.horizontal_top(|ui| {
                     let numbers = (1..=code_text.lines().count().max(1)).map(|n| n.to_string()).collect::<Vec<_>>().join("\n");
                     let mut job = egui::text::LayoutJob::simple(numbers, FontId::monospace(12.0), FILE_MUTED, f32::INFINITY);
@@ -453,7 +415,6 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, code_check: &mut C
         if close { draft.boilerplate = false; }
     }
 
-    // ---- What the buttons asked for.
     if let Some(text) = toast { editor.toast(text); }
     if recheck {
         crate::editor::code::check::request_for_app(local, code_check, editor, true, Some(ui.ctx().clone()));
@@ -470,20 +431,17 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, code_check: &mut C
         let taken = |n: &str| editor.project.custom_code.iter().any(|f| f.name == n);
         copy.name = (1..).map(|i| if i == 1 { format!("{}Copy", saved.name) } else { format!("{}Copy{i}", saved.name) }).find(|n| !taken(n)).unwrap();
         if copy.category == "Functions" { crate::editor::code::custom::managed_function(&crate::export::codegen::Names::STANDARD, &mut copy); }
-        // The copy joins the list; the editor stays on the original (orig/09-finish/15).
         editor.project.scope().custom_code.push(copy);
         ui.data_mut(|d| d.insert_temp(id, draft));
         return;
     }
     if save {
         let mut file = draft.file.clone();
-        // A renamed action or widget keeps its code in step: its definition takes the new name.
         if file.name != saved.name && file.category != "Functions" {
             let (old, new) = if file.category == "Widgets" { (crate::export::codegen::pascal(&saved.name), crate::export::codegen::pascal(&file.name)) } else { (saved.name.clone(), file.name.clone()) };
             file.source = crate::editor::data::sources::rename_identifier(&file.source, &old, &new);
         }
         if file.category == "Functions" { crate::editor::code::custom::managed_function(&crate::export::codegen::Names::STANDARD, &mut file); }
-        // Code pasted with FlutterFlow's names is saved with the standard ones (codegen::custom_rewrite).
         if crate::export::codegen::custom_rewrite::is_dart(&file) {
             let (text, changes) = crate::export::codegen::custom_rewrite::to_standard(&editor.project, &file.source);
             if !changes.is_empty() {
@@ -504,22 +462,19 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, code_check: &mut C
                 draft.base = file.clone();
                 draft.error = None;
                 editor.save();
-                // Dart's analyzer checks it now, off this thread (crate::editor::code::check).
                 crate::editor::code::check::request_for_app(local, code_check, editor, false, Some(ui.ctx().clone()));
                 let new_path = crate::editor::data::sources::source_path(&file);
                 if new_path != path { ui.data_mut(|d| d.remove::<Draft>(id)); ui.data_mut(|d| d.insert_temp(draft_id(&new_path), draft)); crate::editor::code::file_editor::open(schema, editor, &new_path); return; }
             }
         }
     } else if draft.file.category == "Functions" && draft.file != saved && draft.tab == 0 {
-        // The managed signature follows the settings as they change.
         let before = draft.file.source.clone();
         crate::editor::code::custom::managed_function(&crate::export::codegen::Names::STANDARD, &mut draft.file);
-        if draft.file.source == before { /* unchanged */ }
+        if draft.file.source == before { }
     }
     ui.data_mut(|d| d.insert_temp(id, draft));
 }
 
-/// Title, name, description, return value, options and arguments (orig/08-custom-items/03, 27, 46).
 fn settings(ui: &mut Ui, draft: &mut Draft, noun: &str, _duplicate: &mut bool) {
     let file = &mut draft.file;
     let (title, _) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::hover());
@@ -527,7 +482,6 @@ fn settings(ui: &mut Ui, draft: &mut Draft, noun: &str, _duplicate: &mut bool) {
     lucide(ui, egui::pos2(title.left() + 7.0, title.center().y), glyph, 14.0, FILE_TEXT);
     ui.painter().text(egui::pos2(title.left() + 22.0, title.center().y), Align2::LEFT_CENTER, format!("Custom {noun}"), FontId::new(14.0, crate::render::bold_family()), FILE_TEXT);
     ui.add_space(4.0);
-    // The name, Duplicate and Delete.
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
     let name_rect = Rect::from_min_max(row.min, egui::pos2(row.right() - 76.0, row.bottom()));
     ui.put(name_rect, egui::TextEdit::singleline(&mut file.name).id(egui::Id::new(("source_name_input", draft.index))).vertical_align(egui::Align::Center).margin(egui::Margin::symmetric(9, 0)));
@@ -541,7 +495,6 @@ fn settings(ui: &mut Ui, draft: &mut Draft, noun: &str, _duplicate: &mut bool) {
     ui.add_space(12.0);
     let file = &mut draft.file;
     ui.add_sized([ui.available_width(), 63.0], egui::TextEdit::multiline(&mut file.description).desired_rows(2).hint_text("Describe your custom code here...").margin(egui::Margin::symmetric(9, 8)));
-    // Measured on orig/08-custom-items/03, 27, 46: the next row's middle 29 below the box.
     ui.add_space(if file.category == "Functions" { 14.0 } else { 9.0 });
     match file.category.as_str() {
         "Functions" => {
@@ -587,8 +540,6 @@ fn settings(ui: &mut Ui, draft: &mut Draft, noun: &str, _duplicate: &mut bool) {
 
 const EXCLUDE_TIP: &str = "If for some reason this action fails to compile but you still want to compile the others, turn this on and it will be excluded from the compile process.";
 
-/// The arguments (or a widget's parameters): the section, its note, Width and Height for widgets,
-/// one card each and the add button.
 fn arguments(ui: &mut Ui, draft: &mut Draft, title: &str, note: Option<&str>, card_name: &str, types: &[&str], first: usize) {
     section(ui, title, &mut draft.arguments_folded, "arguments");
     if draft.arguments_folded { return; }
@@ -644,7 +595,6 @@ fn arguments(ui: &mut Ui, draft: &mut Draft, title: &str, note: Option<&str>, ca
     }
 }
 
-/// The widget preview's values (orig/08-custom-items/48).
 fn preview_settings(ui: &mut Ui, draft: &mut Draft) {
     let (title, _) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::hover());
     lucide(ui, egui::pos2(title.left() + 7.0, title.center().y), '\u{e29c}', 14.0, FILE_TEXT);
@@ -664,9 +614,6 @@ fn preview_settings(ui: &mut Ui, draft: &mut Draft) {
     });
 }
 
-/// The line-numbered editor, 18 pixels a line (orig/08-custom-items/03). `marks`: the errors by line (1-based), whose
-/// numbers are red and whose code is underlined, listed above the code; `note`: why the check is only partial.
-/// `goto`: the line (from 1) to put the cursor on and scroll to, this frame.
 fn code(ui: &mut Ui, source: &mut String, path: &str, marks: &std::collections::BTreeMap<usize, Vec<String>>, note: Option<&str>, goto: Option<usize>) {
     if !marks.is_empty() || note.is_some() {
         egui::Frame::new().fill(RED.gamma_multiply(0.08)).inner_margin(egui::Margin { left: 16, right: 16, top: 8, bottom: 8 }).show(ui, |ui| {
@@ -717,7 +664,6 @@ fn code(ui: &mut Ui, source: &mut String, path: &str, marks: &std::collections::
     });
 }
 
-/// The character index where `line` (from 1) of `text` starts; its end past the last line.
 pub(crate) fn line_start(text: &str, line: usize) -> usize {
     let mut index = 0;
     for (n, l) in text.split('\n').enumerate() {
@@ -729,7 +675,6 @@ pub(crate) fn line_start(text: &str, line: usize) -> usize {
     text.chars().count()
 }
 
-/// Underline the code of the lines that have an error.
 fn underline_lines(mut job: egui::text::LayoutJob, text: &str, marks: &std::collections::BTreeMap<usize, Vec<String>>) -> egui::text::LayoutJob {
     if marks.is_empty() {
         return job;
@@ -744,7 +689,6 @@ fn underline_lines(mut job: egui::text::LayoutJob, text: &str, marks: &std::coll
     job
 }
 
-/// Code Copilot (orig/08-custom-items/19): the assistant, a description to generate from, examples.
 fn copilot(ui: &mut Ui, prompt: &mut String, lower: &str, toast: &mut Option<String>) {
     egui::Frame::new().inner_margin(egui::Margin { left: 24, right: 24, top: 22, bottom: 12 }).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
@@ -778,7 +722,6 @@ fn copilot(ui: &mut Ui, prompt: &mut String, lower: &str, toast: &mut Option<Str
     });
 }
 
-/// Preview widget (orig/08-custom-items/48): not compiled yet, a Compile button.
 fn preview(ui: &mut Ui, toast: &mut Option<String>) {
     let rect = ui.available_rect_before_wrap();
     let c = rect.center();

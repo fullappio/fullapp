@@ -1,6 +1,3 @@
-//! Responsive export helper recovered from the original App's template at
-//! 0x3d498c0; the generator function itself is unresolved (see MECHANICS.md).
-//! Default thresholds 600/900/1200 still come from official documentation.
 use crate::core::model::*;
 use egui::{RichText, Ui};
 use serde::{Deserialize, Serialize};
@@ -9,8 +6,6 @@ pub use crate::core::model::responsive::*;
 
 pub const LABELS: [&str; 4] = ["Mobile", "Tablet", "Tablet (landscape)", "Desktop"];
 
-// Keep the recovered helper intact so imported FlutterFlow custom code can
-// use its named context, optional flags, isMobileWidth and breakpoint constants.
 pub const DART_HELPER: &str = include_str!("../../../../evidence/responsive-original-helper.dart");
 
 pub fn dart_helpers(breakpoints: Breakpoints) -> String {
@@ -18,7 +13,6 @@ pub fn dart_helpers(breakpoints: Breakpoints) -> String {
     format!("\nconst kBreakpointSmall = {:?};\nconst kBreakpointMedium = {:?};\nconst kBreakpointLarge = {:?};\n{}", b.small, b.medium, b.large, DART_HELPER)
 }
 
-/// A device button's tooltip, as the original words it (03-column/52…55-hover-responsive-*).
 pub fn tip(i: usize, b: Breakpoints) -> String {
     match i {
         0 => format!("Visibility on phone\n\n[screen width smaller than {:.1}px]", b.small),
@@ -31,8 +25,6 @@ pub fn tip(i: usize, b: Breakpoints) -> String {
 pub fn visibility_ui(ui: &mut Ui, visibility: &mut Visibility, breakpoints: Breakpoints, width: f32) -> Vec<egui::Rect> {
     let active = breakpoints.category(width);
     let mut rects = vec![];
-    // "Responsive" on the left, four 32×32 device buttons 8 apart ending 5 before the content's edge; on: #23282E edged
-    // #2A2E35, off: the bare grey glyph (03-column/01-panneau-haut, 70-responsive-1-off).
     let (row, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 32.0), egui::Sense::hover());
     let label = ui.painter().text(row.left_center(), egui::Align2::LEFT_CENTER, "Responsive", egui::FontId::proportional(crate::editor::property::ROW_LABEL), crate::studio::MUTED);
     crate::editor::property::panel_tip_wrapped(ui, ui.id().with("responsive-label"), label, ui.rect_contains_pointer(label), "Control whether this node is visible on different screen sizes.", 270.0, true);
@@ -72,7 +64,6 @@ pub fn breakpoints_ui(ui: &mut Ui, b: &mut Breakpoints) {
     if ui.small_button("Reset breakpoints").clicked() { *b = Breakpoints::default(); }
 }
 
-/// Exported through the same runtime as the editor, for responsive regression review.
 pub fn sample_project() -> Project {
     let mut p = Project::blank("Responsive Visibility");
     p.theme.heading_font = "Roboto".into();
@@ -142,7 +133,6 @@ mod tests {
         let ctx = egui::Context::default();
         crate::setup_style(&ctx);
         let mut project = sample_project();
-        // This width is deliberately narrower than every viewport.
         project.pages[0].root.props.width_mode = SizeMode::Fixed;
         project.pages[0].root.props.width = 280.0;
         let rt = crate::render::Runtime::from_project(&project);
@@ -180,7 +170,6 @@ mod tests {
         node.props.visible_if = "showDetails".into();
         node.props.show_in_builder = false;
         let mut rt = crate::render::Runtime::from_project(&project);
-        // The canvas's rule (`layout::wrap::shown`): the editor (Builder) hides it, the preview (Exact) reads the constant.
         use crate::render::layout::{wrap::{shown, Shown}, BuildCx, Edges, Media, Mode, Platform, Size};
         let engine = crate::render::layout::text::fixed::FixedTextEngine;
         let media = Media { size: Size::new(402.0, 874.0), padding: Edges::ZERO, text_scale: 1.0 };
@@ -213,7 +202,6 @@ mod tests {
         assert!(text.contains("].divide(SizedBox(height: 16.0))"));
         assert!(!text.contains("Visibility(visible:"));
         let component = Component { id: new_id(), name: "ResponsiveHeader".into(), root: p.pages[0].root.clone() };
-        // Components use the same responsive generator (without a page state reference).
         p.pages[0].root.children[1].props.visible_if.clear();
         let mut component = component;
         component.root.children[1].props.visible_if.clear();

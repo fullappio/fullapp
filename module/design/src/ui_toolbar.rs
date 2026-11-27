@@ -1,5 +1,3 @@
-//! Editor panels, canvas controls, prompt and minimap.
-
 use egui::{pos2, vec2, Color32, Context, Id, Rect, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2};
 use fullapp_ui as kit;
 
@@ -7,11 +5,9 @@ use crate::app::{pal, Action, App};
 use crate::icons;
 use crate::model::*;
 
-/// Where the canvas's floating pills start and how high they are (Build's zoom pill).
 pub const PILL_INSET: Vec2 = vec2(16.0, 4.0);
 pub const PILL_H: f32 = 36.0;
 
-/// A tool in a pill drawn with a Lucide glyph of Design's icon font: Build's 28 px button.
 fn pill_glyph(ui: &mut Ui, r: Rect, id: &str, glyph: &str, tip: &str, enabled: bool) -> egui::Response {
     let font = crate::ui_left::glyph_font(17.0);
     let resp = ui.interact(r, Id::new(("design_pill", id)), if enabled { Sense::click() } else { Sense::hover() });
@@ -76,8 +72,6 @@ impl App {
 
     }
 
-    /// The canvas's floating tools in Build's pills, at the top right: undo / redo, the canvas
-    /// brightness, zoom and the generator, comments; then Share.
     fn top_bar(&mut self, ui: &mut Ui, snap: &Design) {
         let r = ui.max_rect();
         let y = r.min.y + PILL_INSET.y;
@@ -90,7 +84,6 @@ impl App {
             }
             right = b.min.x - 10.0;
         }
-        // Share: the accent button, its menu below
         let sr = Rect::from_min_size(pos2(right - 92.0, y), vec2(92.0, PILL_H));
         let share = ui.interact(sr, Id::new("design_share"), Sense::click());
         let glyph = (icons::lucide_char("share"), egui::FontFamily::Name("design:lucide".into()));
@@ -120,7 +113,6 @@ impl App {
             }
         });
         right = sr.min.x - 10.0;
-        // the tools' pill: [undo redo] | [brightness] | [zoom ⌄  generator ⌄] | [comments]
         let zoom_text = format!("{:.0}%", self.zoom * 100.0);
         let zoom_font = kit::bold(kit::SECTION_SIZE);
         let zoom_w = ui.painter().layout_no_wrap(zoom_text.clone(), zoom_font.clone(), Color32::WHITE).size().x + 36.0;
@@ -149,7 +141,6 @@ impl App {
         }
         let d2 = cell(5.0);
         kit::pill_divider(ui, pill, d2.center().x);
-        // zoom: the value and a chevron, its menu below
         let zr = cell(zoom_w);
         let zresp = kit::pill_button(ui, zr, Id::new("design_zoom"), "", zoom_font.clone());
         ui.painter().text(zr.left_center() + vec2(10.0, 0.0), egui::Align2::LEFT_CENTER, &zoom_text, zoom_font, kit::tone(ui, fullapp_ui::chrome::TEXT));
@@ -171,7 +162,6 @@ impl App {
                 }
             }
         });
-        // the generator: its icon (accent while one is connected) and a chevron
         let mr = cell(model_w);
         let mresp = kit::pill_button(ui, mr, Id::new("design_model"), "", kit::body(kit::BODY_SIZE));
         let prov = self.active_provider();
@@ -195,7 +185,6 @@ impl App {
         }
     }
 
-    /// Bottom-right overview of every frame with the visible area, as in the original.
     fn minimap(&mut self, ctx: &Context, snap: &Design) {
         if self.studio.is_some() || snap.frames.is_empty() {
             return;
@@ -236,4 +225,3 @@ impl App {
         });
     }
 }
-

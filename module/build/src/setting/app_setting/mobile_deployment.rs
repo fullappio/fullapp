@@ -1,21 +1,8 @@
-//! APP SETTINGS › Mobile Deployment as FlutterFlow Studio 7.2.44 draws it, measured on its captures
-//! (evidence/settings-parite-20261121/flutterflow/03-app-settings/04-mobile-deployment, 1600×1000): Deployment
-//! Source, Version, the App Store (App Store Connect, Privacy Manifest, Deployment History) and the Google Play Store
-//! (Google Play Console, Advanced Settings, Deployment History), with the original's validations and tooltips.
-//!
-//! The settings are the project's (`project.settings`; the deployment's own per environment, as
-//! `dev_environment::connection` scopes them). Their effect on the exported code is here too: the pubspec's
-//! `version: x.y.z+n` (Android's versionName/versionCode and iOS's build name/number follow it), the release signing
-//! with the upload keystore (`android/key.properties`, `signingConfigs.release`) and iOS's privacy manifest
-//! (`ios/Runner/PrivacyInfo.xcprivacy`, in the Runner target's resources). Uploads to the stores are FlutterFlow's
-//! build servers': Deploy says how to build and upload locally instead.
 use crate::studio::FlowApp;
 use fullapp_ui::control::{self as kit, bold, regular, icon, lucide, row, space, text, Border, BODY, MUTED, SECTION, TEXT};
 use crate::core::model::Project;
 use crate::core::project_setting as setting;
 use egui::{pos2, vec2, Align2, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
-
-// ------------------------------------------------------------------------------------------------ the original's words
 
 pub const SUBTITLE_TEXT: &str = "Deploy your app to the App Store and Play Store.";
 pub const SOURCE_HELP: &str = "Deploy from the FullApp branch, or from any branch of the GitHub repo connected to this project.";
@@ -46,10 +33,8 @@ pub const PLAY_STORE_TUTORIAL: &str = "https://docs.flutterflow.io/deployment/mo
 pub const SERVICE_ACCOUNT_DOCS: &str = "https://docs.flutterflow.io/deployment/deploy-to-play-store#service-account";
 pub const REASON_DOCS: &str = "https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api";
 
-/// Google Play's tracks (the list's options; the setting keeps the lower-case name Codemagic takes).
 pub const TRACKS: &[&str] = &["Internal", "Alpha", "Beta", "Production"];
 
-/// The required reason APIs of the privacy manifest: the switch's label, the category Apple names and its reasons.
 pub struct Api { pub id: &'static str, pub label: &'static str, pub category: &'static str, pub reasons: &'static [&'static str] }
 pub const APIS: &[Api] = &[
     Api { id: "file_timestamp", label: "File timestamp APIs", category: "NSPrivacyAccessedAPICategoryFileTimestamp", reasons: &["DDA9.1", "C617.1", "3B52.1", "0A2A.1"] },
@@ -64,17 +49,12 @@ impl Api {
     pub fn reason_key(&self) -> setting::Text { setting::privacy::api_reason(self.id) }
 }
 
-// Colours sampled on the captures.
 const LINK: Color32 = Color32::from_rgb(0x7F, 0x74, 0xF9);
-/// A field's hint (« 1.0.0 »), dimmer than a label.
 const HINT: Color32 = Color32::from_rgb(0x4F, 0x52, 0x55);
-/// « Incomplete »'s icon.
 const ORANGE: Color32 = Color32::from_rgb(0xEC, 0x8B, 0x23);
 const GREEN: Color32 = Color32::from_rgb(0x3F, 0xB9, 0x50);
-/// The cards' edge and the page's rules.
 const CARD_EDGE: Color32 = Color32::from_rgb(0x1F, 0x22, 0x28);
 
-// Lucide (the original's widget font).
 const KEY_ROUND: char = '\u{e4a3}';
 const SHIELD_CHECK: char = '\u{e1ff}';
 const HISTORY: char = '\u{e1f5}';
@@ -82,14 +62,10 @@ const SLIDERS: char = '\u{e29a}';
 const CIRCLE_DASHED: char = '\u{e4b0}';
 const CIRCLE_ALERT: char = '\u{e077}';
 const CIRCLE_CHECK: char = '\u{e226}';
-// Font Awesome brands.
 const APPLE: char = '\u{f179}';
 const GOOGLE_PLAY: char = '\u{f3ab}';
 
-// ------------------------------------------------------------------------------------------------ the settings
-
 fn key(p: &Project, field: &setting::Key) -> setting::Key { crate::setting::project_setup::environment::model::connection(p, field) }
-/// A deployment setting of the current environment.
 pub fn value(p: &Project, field: &setting::Key) -> String { crate::setting::project_setup::environment::model::connection_value(p, field) }
 fn put(p: &mut Project, field: &setting::Key, v: impl Into<String>) {
     let k = key(p, field);
@@ -98,18 +74,14 @@ fn put(p: &mut Project, field: &setting::Key, v: impl Into<String>) {
 }
 fn flag(p: &Project, field: &setting::Key) -> bool { value(p, field) == "true" }
 
-/// An app version FullApp accepts: x.y.z, or x.y.z+n as the tooltip's example (1.0.3+2).
 pub fn version_valid(s: &str) -> bool {
     let (name, build) = match s.split_once('+') { Some((n, b)) => (n, Some(b)), None => (s, None) };
     let parts: Vec<&str> = name.split('.').collect();
     parts.len() == 3 && parts.iter().all(|p| !p.is_empty() && p.len() <= 9 && p.chars().all(|c| c.is_ascii_digit()))
         && build.is_none_or(|b| !b.is_empty() && b.len() <= 9 && b.chars().all(|c| c.is_ascii_digit()))
 }
-/// An App Store app's ID: ten digits (or none).
 pub fn app_id_valid(s: &str) -> bool { s.is_empty() || (s.len() == 10 && s.chars().all(|c| c.is_ascii_digit())) }
 
-/// The pubspec's `version`: App Version's x.y.z (1.0.0 without one), then the build number: Build Number's, else
-/// App Version's +n, else 1.
 pub fn pubspec_version(p: &Project) -> String {
     let version = value(p, &setting::deploy::VERSION);
     let version = if version_valid(version.trim()) { version.trim().to_string() } else { "1.0.0".into() };
@@ -121,20 +93,16 @@ pub fn pubspec_version(p: &Project) -> String {
     format!("{name}+{build}")
 }
 
-/// Whether an API of the privacy manifest is on, and its reason (kept while it is off: turned back on, it has it).
 pub fn api_on(p: &Project, api: &Api) -> bool { api.key().on(p) }
 pub fn api_reason(p: &Project, api: &Api) -> String { api.reason_key().get(p) }
 pub fn declared(p: &Project) -> usize { APIS.iter().filter(|a| api_on(p, a)).count() }
 
-/// App Store Connect's state: none of its four values, some, all.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Setup { NotSetUp, Incomplete, Ready }
 pub fn app_store_setup(p: &Project) -> Setup {
     let filled = [setting::deploy::ASC_ISSUER, setting::deploy::ASC_PRIVATE_KEY, setting::deploy::ASC_KEY_ID, setting::deploy::APP_ID].iter().filter(|f| !value(p, f).trim().is_empty()).count();
     match filled { 0 => Setup::NotSetUp, 4 => Setup::Ready, _ => Setup::Incomplete }
 }
-/// Google Play Console's: the service account's credentials make it; a track without them doesn't (the original stays
-/// « Not set up » with a track chosen).
 pub fn play_setup(p: &Project) -> Setup {
     match (!value(p, &setting::deploy::PLAY_SERVICE_ACCOUNT).is_empty(), !value(p, &setting::deploy::TRACK).is_empty()) {
         (false, _) => Setup::NotSetUp,
@@ -143,17 +111,11 @@ pub fn play_setup(p: &Project) -> Setup {
     }
 }
 
-/// The problems this page's settings make (severity 2 error, 1 warning; message). The original lists none, even for
-/// an API declared without a reason, which App Store Connect refuses: FullApp warns about it.
 pub fn issues(p: &Project) -> Vec<(u8, String)> {
     APIS.iter().filter(|a| api_on(p, a) && api_reason(p, a).is_empty())
         .map(|a| (1, format!("Privacy Manifest: choose a reason for {}.", a.label))).collect()
 }
 
-// ------------------------------------------------------------------------------------------------ export
-
-/// The privacy manifest (`ios/Runner/PrivacyInfo.xcprivacy`) with the APIs declared and their reasons; None when no
-/// API is on.
 pub fn privacy_manifest(p: &Project) -> Option<String> {
     let apis: Vec<&Api> = APIS.iter().filter(|a| api_on(p, a)).collect();
     if apis.is_empty() { return None; }
@@ -166,8 +128,6 @@ pub fn privacy_manifest(p: &Project) -> Option<String> {
     Some(format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n\t<key>NSPrivacyAccessedAPITypes</key>\n\t<array>\n{types}\t</array>\n\t<key>NSPrivacyCollectedDataTypes</key>\n\t<array/>\n\t<key>NSPrivacyTracking</key>\n\t<false/>\n</dict>\n</plist>\n"))
 }
 
-/// The keystore the release is signed with (Upload Keystore on and a file chosen) and its alias (« mykey » when the
-/// field is empty, as its tooltip says).
 pub fn upload_keystore(p: &Project) -> Option<(String, String)> {
     let file = value(p, &setting::deploy::KEYSTORE);
     if !flag(p, &setting::deploy::UPLOAD_KEYSTORE) || file.trim().is_empty() { return None; }
@@ -175,9 +135,6 @@ pub fn upload_keystore(p: &Project) -> Option<(String, String)> {
     Some((file, if alias.trim().is_empty() { "mykey".into() } else { alias.trim().to_string() }))
 }
 
-/// `android/key.properties`: where the keystore is and its alias. No password: they stay out of the exported files
-/// (Gradle reads them from KEYSTORE_PASSWORD and KEY_PASSWORD, or from lines added to this file, which
-/// android/.gitignore keeps out of the repository).
 pub fn key_properties(p: &Project) -> Option<String> {
     let (file, alias) = upload_keystore(p)?;
     let escape = |s: &str| s.replace('\\', "\\\\").replace(':', "\\:").replace('=', "\\=");
@@ -187,8 +144,6 @@ pub fn key_properties(p: &Project) -> Option<String> {
 const GRADLE_PROPERTIES: &str = "def keystoreProperties = new Properties()\ndef keystorePropertiesFile = rootProject.file('key.properties')\nif (keystorePropertiesFile.exists()) {\n    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }\n}\n\n";
 const GRADLE_SIGNING: &str = "    signingConfigs {\n        release {\n            keyAlias keystoreProperties['keyAlias']\n            keyPassword keystoreProperties['keyPassword'] ?: System.getenv('KEY_PASSWORD')\n            storeFile keystoreProperties['storeFile'] ? file(keystoreProperties['storeFile']) : null\n            storePassword keystoreProperties['storePassword'] ?: System.getenv('KEYSTORE_PASSWORD')\n        }\n    }\n";
 
-/// `android/app/build.gradle` signing its release with the upload keystore (debug keys while key.properties is
-/// missing, so that a checkout without it still builds).
 pub fn gradle_signing(gradle: &str) -> String {
     if gradle.contains("signingConfigs {") { return gradle.to_string(); }
     let mut g = gradle.replacen("\nandroid {\n", &format!("\n{GRADLE_PROPERTIES}android {{\n"), 1);
@@ -196,8 +151,6 @@ pub fn gradle_signing(gradle: &str) -> String {
     g.replacen("signingConfig signingConfigs.debug", "signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug", 1)
 }
 
-/// What this page adds to the exported platform files (crate::editor::code::file_editor::export_files): the release signing and
-/// key.properties (Android), the privacy manifest (iOS).
 pub fn export_files(p: &Project, files: &mut Vec<crate::export::codegen::CodeFile>) {
     let platforms = crate::setting::platform_settings::enabled(p);
     if platforms.contains(&"android") {
@@ -217,8 +170,6 @@ const PBXPROJ: &str = "ios/Runner.xcodeproj/project.pbxproj";
 const PRIVACY_FILE_REF: &str = "F0A1B2C3D4E5F60718293A01";
 const PRIVACY_BUILD_FILE: &str = "F0A1B2C3D4E5F60718293A02";
 
-/// The Xcode project with PrivacyInfo.xcprivacy in the Runner group and its resources (Xcode copies only the files
-/// a target lists into the app). Unchanged when it has it already.
 pub fn xcode_with_privacy(pbx: &str) -> String {
     if pbx.contains("PrivacyInfo.xcprivacy") { return pbx.to_string(); }
     let mut out = String::with_capacity(pbx.len() + 600);
@@ -238,8 +189,6 @@ pub fn xcode_with_privacy(pbx: &str) -> String {
     out
 }
 
-/// After the export wrote the platform folders: the Xcode project of `dir` lists the privacy manifest when the export
-/// wrote one (crate::export::codegen::export_report).
 pub fn patch_xcode(p: &Project, dir: &std::path::Path) -> std::io::Result<()> {
     let path = dir.join(PBXPROJ);
     if !dir.join(PRIVACY_MANIFEST).exists() || privacy_manifest(p).is_none() { return Ok(()); }
@@ -249,9 +198,6 @@ pub fn patch_xcode(p: &Project, dir: &std::path::Path) -> std::io::Result<()> {
     Ok(())
 }
 
-// ------------------------------------------------------------------------------------------------ the pieces
-
-/// An ⓘ (Lucide info, 13; white under the pointer) with its tooltip under it; its rect.
 fn info(ui: &Ui, x: f32, cy: f32, id: Id, tooltip: &str) -> Rect {
     let r = Rect::from_center_size(pos2(x + 6.5, cy), vec2(13.0, 13.0));
     let hovered = ui.rect_contains_pointer(r.expand(2.0));
@@ -260,14 +206,12 @@ fn info(ui: &Ui, x: f32, cy: f32, id: Id, tooltip: &str) -> Rect {
     r
 }
 
-/// A muted label with its tooltip above it (the fields' labels).
 fn label_tip(ui: &Ui, x: f32, cy: f32, s: &str, id: Id, tooltip: &str) -> Rect {
     let r = kit::label(ui, x, cy, s, false);
     kit::tip(ui, id, r, tooltip);
     r
 }
 
-/// A link in the accent's light tone, underlined under the pointer; whether it was clicked.
 fn link(ui: &mut Ui, x: f32, cy: f32, s: &str, id: Id) -> (Rect, bool) {
     let galley = ui.painter().layout_no_wrap(s.to_string(), regular(BODY), LINK);
     let r = Rect::from_min_size(pos2(x, cy - galley.size().y / 2.0), galley.size());
@@ -280,7 +224,6 @@ fn link(ui: &mut Ui, x: f32, cy: f32, s: &str, id: Id) -> (Rect, bool) {
     (r, resp.clicked())
 }
 
-/// A bold title and its chevron, a click folds it; whether it is open.
 fn fold_title(ui: &mut Ui, x: f32, cy: f32, title: &str, size: f32, gap: f32, id: Id, open_default: bool) -> (bool, Rect) {
     let mut open = ui.ctx().data(|d| d.get_temp::<bool>(id).unwrap_or(open_default));
     let t = text(ui, pos2(x, cy), Align2::LEFT_CENTER, title, bold(size), TEXT);
@@ -292,8 +235,6 @@ fn fold_title(ui: &mut Ui, x: f32, cy: f32, title: &str, size: f32, gap: f32, id
     (open, t.union(c))
 }
 
-/// A one-line field: kit::edit_with, plus the original's « × » that clears it while it has the focus (`clear`), its
-/// hint in `hint_color`. The edit as kit's.
 #[allow(clippy::too_many_arguments)]
 fn field(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str, hint_color: Color32, allow: fn(char) -> bool, border: Border, clear: bool) -> kit::Edit {
     let draft_id = id.with("draft");
@@ -339,8 +280,6 @@ fn switch_at(ui: &mut Ui, x: f32, cy: f32, id: Id, label_text: &str, value: bool
     clicked
 }
 
-/// A file chooser button (the outlined « ⇪ Upload … »): once a file is chosen, its name and a « × » that forgets it.
-/// The path is kept in the project (never the file's contents).
 fn upload(ui: &mut Ui, p: &mut Project, rect: Rect, field: &setting::Key, label: &str, filter: &str, extensions: &[&str]) {
     let id = Id::new(("mobile-deployment-upload", field.name()));
     let path = value(p, field);
@@ -362,7 +301,6 @@ fn upload(ui: &mut Ui, p: &mut Project, rect: Rect, field: &setting::Key, label:
     if forget.clicked() { put(p, field, ""); }
 }
 
-/// A status at the right of a card's title: « Not set up », « Incomplete » or « Ready » and its icon.
 fn status(ui: &Ui, right: f32, cy: f32, s: Setup) {
     let (glyph, gc, label, tc) = match s {
         Setup::NotSetUp => (CIRCLE_DASHED, MUTED, "Not set up", MUTED),
@@ -373,8 +311,6 @@ fn status(ui: &Ui, right: f32, cy: f32, s: Setup) {
     text(ui, pos2(t.left() - 13.0, cy), Align2::CENTER_CENTER, &glyph.to_string(), lucide(12.0), gc);
 }
 
-/// A bordered card: its icon, « Title ⌄ » (a click folds it), `right` at the right of the title's row; open, `help`
-/// under the title and `content` (given the content's left edge and the card's top). Folded, 51 high.
 #[allow(clippy::too_many_arguments)]
 fn card(ui: &mut Ui, x: f32, id: &str, glyph: char, title: &str, help: &str, open_default: bool,
     right: impl FnOnce(&mut Ui, f32, f32), pad: f32, content: impl FnOnce(&mut Ui, f32, f32)) {
@@ -401,8 +337,6 @@ fn card(ui: &mut Ui, x: f32, id: &str, glyph: char, title: &str, help: &str, ope
     ui.painter().set(edge, egui::Shape::rect_stroke(rect, 10, Stroke::new(1.0, CARD_EDGE), StrokeKind::Inside));
 }
 
-/// A store's header: its logo, « Title ⌄ » (bold 18), Tutorial and Docs, Deploy at the right; « Not deployed yet »
-/// under it. Whether it is open.
 fn store(app: &mut FlowApp, ui: &mut Ui, x: f32, logo: char, title: &str, tutorial: &str, docs: &str, deploy: &str, how: &str) -> bool {
     let r = row(ui, 32.0);
     let cy = r.center().y;
@@ -425,17 +359,12 @@ fn store(app: &mut FlowApp, ui: &mut Ui, x: f32, logo: char, title: &str, tutori
 }
 
 const LABEL_ROW: f32 = 16.0;
-/// A store's title (« App Store », « Google Play Store ») and a card's (« App Store Connect »).
 const STORE_TITLE: f32 = 17.0;
 const CARD_TITLE: f32 = 13.6;
 const FIELD: f32 = 32.0;
 const HALF: f32 = 480.0;
 
-// ------------------------------------------------------------------------------------------------ the page
-
-/// Draws the page.
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
-    // Deployment Source folds again when the page is opened again, as the original's.
     let pass = ui.ctx().cumulative_pass_nr();
     let last_id = Id::new("mobile-deployment-last-pass");
     let last = ui.ctx().data(|d| d.get_temp::<u64>(last_id));
@@ -446,7 +375,6 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
 
 fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     kit::app_header(ui, x, "Mobile Deployment", &[], SUBTITLE_TEXT);
-    // Deployment Source.
     space(ui, 17.5);
     let r = row(ui, 18.0);
     let (open, _) = fold_title(ui, x, r.center().y, "Deployment Source", SECTION, 14.0, Id::new("mobile-deployment-source"), false);
@@ -463,7 +391,6 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     kit::rule(ui, card);
     version(app, ui, x);
     kit::rule(ui, card);
-    // App Store.
     space(ui, 12.5);
     let how = "FullApp doesn't upload builds to App Store Connect: build the app with `flutter build ipa` (or Local Run), then upload it with Xcode or Transporter.";
     if store(app, ui, x, APPLE, "App Store", APP_STORE_TUTORIAL, APP_STORE_DOCS, "Deploy to App Store", how) {
@@ -478,7 +405,6 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
         space(ui, 13.0);
     }
     kit::rule(ui, card);
-    // Google Play Store.
     space(ui, 12.0);
     let how = "FullApp doesn't upload builds to Google Play: build the app with `flutter build appbundle`, then upload the .aab in the Google Play Console.";
     if store(app, ui, x, GOOGLE_PLAY, "Google Play Store", PLAY_STORE_TUTORIAL, PLAY_STORE_DOCS, "Deploy to Play Store", how) {
@@ -494,8 +420,6 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     space(ui, 38.0);
 }
 
-/// « Version ⓘ », its help, App Version (x.y.z or x.y.z+n; an invalid one is red and dropped when left) and Build
-/// Number (digits only).
 fn version(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     space(ui, 11.5);
     let r = row(ui, 18.0);
@@ -523,7 +447,6 @@ fn version(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     space(ui, 19.5);
 }
 
-/// App Store Connect: Issuer ID, Private Key (a .p8 file), Key ID and App ID (ten digits), its state at the right.
 fn app_store_connect(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let setup = app_store_setup(&app.project);
     card(ui, x, "app-store-connect", KEY_ROUND, "App Store Connect", ASC_HELP, true, |ui, right, cy| status(ui, right, cy, setup), 24.0, |ui, cx, _| {
@@ -543,7 +466,6 @@ fn app_store_connect(app: &mut FlowApp, ui: &mut Ui, x: f32) {
         space(ui, 6.0);
         let r = row(ui, FIELD);
         text_field(ui, p, Rect::from_min_size(pos2(cx, r.top()), vec2(HALF, FIELD)), &setting::deploy::ASC_KEY_ID);
-        // App ID: ten digits or nothing (the original refused to empty it once set: FullApp lets it be emptied).
         let id = Id::new("mobile-deployment-app-id");
         let saved = value(p, &setting::deploy::APP_ID);
         let shown = kit::draft(ui, id, &saved);
@@ -553,15 +475,12 @@ fn app_store_connect(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     });
 }
 
-/// A field saved at each keystroke.
 fn text_field(ui: &mut Ui, p: &mut Project, rect: Rect, field_key: &setting::Key) {
     let saved = value(p, field_key);
     let e = field(ui, rect, Id::new(("mobile-deployment-field", field_key.name())), &saved, "", HINT, kit::any, Border::Normal, false);
     if e.changed { put(p, field_key, e.text); }
 }
 
-/// The privacy manifest: « n APIs declared » at the right; open, a switch per required reason API and, on, its
-/// reason; the link to Apple's page.
 fn privacy(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let n = declared(&app.project);
     let count = match n { 0 => "No APIs declared".to_string(), 1 => "1 API declared".to_string(), n => format!("{n} APIs declared") };
@@ -592,7 +511,6 @@ fn privacy(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     });
 }
 
-/// Deployment History, folded at first: no deployment is made from FullApp.
 fn history(ui: &mut Ui, x: f32, id: &str) {
     card(ui, x, &format!("{id}-history"), HISTORY, "Deployment History", "", false, |_, _, _| {}, 24.0, |ui, cx, _| {
         space(ui, 22.0);
@@ -601,7 +519,6 @@ fn history(ui: &mut Ui, x: f32, id: &str) {
     });
 }
 
-/// Google Play Console: the track (Unset until one is chosen) and the service account's credentials (.json).
 fn play_console(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let setup = play_setup(&app.project);
     card(ui, x, "google-play-console", KEY_ROUND, "Google Play Console", GPC_HELP, true, |ui, right, cy| status(ui, right, cy, setup), 24.0, |ui, cx, _| {
@@ -623,7 +540,6 @@ fn play_console(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     });
 }
 
-/// Advanced Settings: Upload Keystore (its file and alias), Changes not sent for review, Submit as draft.
 fn advanced(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     card(ui, x, "play-advanced", SLIDERS, "Advanced Settings", "", false, |_, _, _| {}, 18.0, |ui, cx, _| {
         let p = app.project.scope();
@@ -658,8 +574,6 @@ fn advanced(app: &mut FlowApp, ui: &mut Ui, x: f32) {
         }
     });
 }
-
-// ------------------------------------------------------------------------------------------------ tests
 
 #[cfg(test)]
 mod tests {
@@ -737,7 +651,6 @@ mod tests {
         assert!(m.contains("NSPrivacyAccessedAPICategoryUserDefaults") && !m.contains("SystemBootTime"), "{m}");
         assert!(roxmltree::Document::parse_with_options(&m, roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() }).is_ok());
         assert_eq!(issues(&p), vec![(1, "Privacy Manifest: choose a reason for User defaults APIs.".to_string())]);
-        // Off then on again: the reason is kept.
         setting::privacy::api("file_timestamp").set(&mut p, false);
         assert!(!privacy_manifest(&p).unwrap().contains("FileTimestamp"));
         setting::privacy::api("file_timestamp").set(&mut p, true);
@@ -789,7 +702,6 @@ mod tests {
         assert_eq!(privacy_manifest(&back), privacy_manifest(&p));
     }
 
-    /// A project using every setting of the page, as the parity states set them.
     pub fn sample() -> Project {
         let mut p = blank();
         for (k, v) in [(setting::deploy::VERSION, "1.0.3+2"), (setting::deploy::ASC_ISSUER, "abc"), (setting::deploy::ASC_KEY_ID, "K1"), (setting::deploy::APP_ID, "0000000000"),
@@ -827,7 +739,6 @@ mod tests {
         assert!(read("android/key.properties").contains("keyAlias=upload"));
         assert!(read("android/.gitignore").lines().any(|l| l == "key.properties"));
         assert!(read("android/app/build.gradle").contains("signingConfigs.release"));
-        // Exported again into the same folder: the Xcode project lists it once.
         crate::export::codegen::export_report(&p, &dir).unwrap();
         assert_eq!(read(PBXPROJ).matches("PrivacyInfo.xcprivacy").count(), 6);
         let _ = std::fs::remove_dir_all(&dir);

@@ -1,9 +1,3 @@
-//! The widget's Animations tab, as the original draws it (evidence/rubriques20261114/orig/06-animations):
-//! the trigger switch, Preview / Preview All, the trigger's options with their tooltips, one card per
-//! effect (curve, duration, delay and the effect's values, each a slider with a number box and a
-//! "Set from variable" button, folding to a summary), the card's ⋮ menu (copy, copy all, delete,
-//! delete all), Paste Animation / Paste All Animations, and "+ Add Animation" with its effect menu.
-
 use crate::studio::{ACCENT, MUTED, TEXT};
 use crate::core::bindings::{Choice, Input};
 use crate::core::model::{AnimTrigger, Animation, Effect, VarType};
@@ -17,16 +11,11 @@ const FIELD_BORDER: Color32 = fullapp_ui::control::EDITOR_FIELD_BORDER;
 const CARD_BORDER: Color32 = Color32::from_rgb(0x2A, 0x2D, 0x33);
 const RED: Color32 = Color32::from_rgb(0xE5, 0x48, 0x4D);
 
-/// The effect menu's order (orig/06-animations/06).
 pub const EFFECT_MENU: [Effect; 11] = [Effect::Fade, Effect::Slide, Effect::Scale, Effect::Rotate, Effect::Shake, Effect::Blur,
     Effect::Saturate, Effect::Tilt, Effect::Flip, Effect::Shimmer, Effect::Tint];
 
-/// The name the panel shows (the saved effect of Slide is "Move").
 pub fn effect_name(effect: Effect) -> &'static str { if effect == Effect::Slide { "Slide" } else { effect.label() } }
 
-/// Each effect's Lucide icon, matched on the original's menu (orig/06-animations/06): blend,
-/// move-right, scaling, rotate-cw, vibrate, droplets, contrast, rotate-3d, flip-horizontal-2,
-/// sparkles, paint-bucket.
 pub fn effect_icon(effect: Effect) -> char {
     match effect {
         Effect::Fade => '\u{e59c}', Effect::Slide => '\u{e490}', Effect::Scale => '\u{e2ec}', Effect::Rotate => '\u{e149}',
@@ -35,7 +24,6 @@ pub fn effect_icon(effect: Effect) -> char {
     }
 }
 
-/// The ⓘ beside each effect's name (hovered on the original, orig/06-animations/tip-*).
 pub fn effect_info(effect: Effect) -> &'static str {
     match effect {
         Effect::Fade => "Animate widget opacity/transparency.",
@@ -56,12 +44,8 @@ const CURVE_INFO: &str = "Curves dictate how the animation behaves over the spec
 const SATURATE_INITIAL: &str = "Saturation strength initially.\n\n0% indicates fully de-saturated\n100% indicates normal saturation\n(100% +) indicates over-saturated";
 const SATURATE_FINAL: &str = "Saturation animates to this strength.\n\n0% indicates fully de-saturated\n100% indicates normal saturation\n(100% +) indicates over-saturated";
 
-/// One line of an effect's card: a heading ("Horizontal Slide"), a value with its slider range, or
-/// the colour of Tint and Shimmer.
 enum Line { Heading(&'static str), Value { key: &'static str, label: &'static str, info: Option<&'static str>, default: f64, min: f64, max: f64 }, Color }
 
-/// The lines of each effect's card, in the original's order with its labels, tooltips and slider
-/// ranges (measured from the knobs' positions on orig/06-animations/90-97).
 fn lines(effect: Effect) -> Vec<Line> {
     use Line::*;
     let v = |key, label, info, default, min, max| Value { key, label, info, default, min, max };
@@ -88,7 +72,6 @@ fn lines(effect: Effect) -> Vec<Line> {
             v("endX", "Final Radius X", Some("Animates upto this blur radius value along X-axis.\n\nNOTE: Only positive values are supported"), 4.0, 0.0, 10.0),
             v("endY", "Final Radius Y", Some("Animates upto this blur radius value along Y-axis.\n\nNOTE: Only positive values are supported"), 4.0, 0.0, 10.0)],
         Effect::Saturate => vec![v("begin", "Initial Strength (%)", Some(SATURATE_INITIAL), 0.0, 0.0, 200.0), v("end", "Final Strength (%)", Some(SATURATE_FINAL), 100.0, 0.0, 200.0)],
-        // "Horizontal" tilts around the vertical axis: its final 20° is the saved endY.
         Effect::Tilt => vec![Heading("Horizontal Tilt"), v("beginY", "Initial Tilt (degrees)", None, 0.0, -180.0, 180.0), v("endY", "Final Tilt (degrees)", None, 20.0, -180.0, 180.0),
             Heading("Vertical Tilt"), v("beginX", "Initial Tilt (degrees)", None, 0.0, -180.0, 180.0), v("endX", "Final Tilt (degrees)", None, 0.0, -180.0, 180.0)],
         Effect::Flip => vec![
@@ -101,12 +84,9 @@ fn lines(effect: Effect) -> Vec<Line> {
     }
 }
 
-/// The default colour of Tint (black) and Shimmer (#80ffffff), as the original shows them.
 pub fn default_color(effect: Effect) -> &'static str { if effect == Effect::Tint { "#FF000000" } else { "#80FFFFFF" } }
 
-/// A number as the original's summaries print it: 0, 1, 0.5.
 fn short(v: f64) -> String { if v.fract() == 0.0 { format!("{}", v as i64) } else { format!("{v}") } }
-/// A number as the original's boxes print it: 600.0, 0.0, 1.0.
 fn boxed(v: f64) -> String { if v.fract() == 0.0 { format!("{v:.1}") } else { format!("{v}") } }
 
 fn value_of(animation: &Animation, key: &str, default: f64) -> f64 {
@@ -121,8 +101,6 @@ fn default_of(effect: Effect, key: &str) -> f64 {
     lines(effect).iter().find_map(|l| match l { Line::Value { key: k, default, .. } if *k == key => Some(*default), _ => None }).unwrap_or(0.0)
 }
 
-/// A new effect, staggered after the others when "Apply same duration & delay" is off: its delay is
-/// the sum of every earlier animation's delay and duration (orig/06-animations: 0, 600, 2200, 5000…).
 pub fn added(effect: Effect, trigger: AnimTrigger, earlier: &[&Animation], staggered: bool) -> Animation {
     let mut a = crate::editor::property::inspector::new_animation(effect, trigger);
     if staggered { a.delay_ms = earlier.iter().map(|e| e.delay_ms + e.duration_ms).sum(); }
@@ -132,7 +110,6 @@ pub fn added(effect: Effect, trigger: AnimTrigger, earlier: &[&Animation], stagg
     a
 }
 
-/// The right-hand summary of a folded card (orig/06-animations/326-328).
 fn summary(a: &Animation) -> [(&'static str, String); 2] {
     let g = |k: &str| value_of(a, k, default_of(a.effect, k));
     match a.effect {
@@ -160,7 +137,6 @@ fn lucide(ui: &Ui, pos: egui::Pos2, glyph: char, size: f32, color: Color32) {
     ui.painter().text(pos, Align2::CENTER_CENTER, glyph.to_string(), FontId::new(size, egui::FontFamily::Name(LUCIDE.into())), color);
 }
 
-/// An ⓘ that shows `text` when hovered; returns its width.
 fn info(ui: &mut Ui, pos: egui::Pos2, text: &str, id: impl std::hash::Hash) -> f32 {
     let rect = Rect::from_center_size(pos + vec2(6.5, 0.0), vec2(14.0, 14.0));
     lucide(ui, rect.center(), '\u{e0f9}', 13.0, MUTED);
@@ -168,7 +144,6 @@ fn info(ui: &mut Ui, pos: egui::Pos2, text: &str, id: impl std::hash::Hash) -> f
     14.0
 }
 
-/// An outlined button filling `rect`, its glyph and label centred (Preview, Paste Animation).
 fn outline_button(ui: &mut Ui, rect: Rect, glyph: char, label: &str, id: impl std::hash::Hash) -> egui::Response {
     let response = ui.interact(rect, ui.id().with(("anim-outline", id)), Sense::click());
     if response.hovered() { ui.painter().rect_filled(rect, 6, Color32::from_rgb(0x22, 0x25, 0x2B)); }
@@ -181,17 +156,14 @@ fn outline_button(ui: &mut Ui, rect: Rect, glyph: char, label: &str, id: impl st
     response
 }
 
-/// A label and a switch on a 40-high row; the label's tooltip explains the option.
 fn option_row(ui: &mut Ui, label: &str, tip: &str, on: &mut bool) {
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::hover());
     let text = ui.painter().text(row.left_center(), Align2::LEFT_CENTER, label, FontId::proportional(13.0), Color32::from_rgb(0xC4, 0xC6, 0xCB));
     ui.interact(text, ui.id().with(("anim-option", label)), Sense::hover()).on_hover_text(tip);
     let switch = Rect::from_center_size(egui::pos2(row.right() - 17.0, row.center().y), vec2(34.0, 20.0));
-    // A child that doesn't move the panel's cursor back up to the switch.
     crate::editor::property::toggle(&mut ui.new_child(egui::UiBuilder::new().max_rect(switch)), on);
 }
 
-/// The capture's slider over `min..=max`: a 4-high rail, accent up to the value, a white knob.
 fn slider(ui: &mut Ui, rect: Rect, value: &mut f64, min: f64, max: f64, id: impl std::hash::Hash) -> bool {
     let response = ui.interact(rect, ui.id().with(("anim-slider", id)), Sense::click_and_drag());
     let (left, right) = (rect.left() + 8.0, rect.right() - 8.0);
@@ -212,7 +184,6 @@ fn slider(ui: &mut Ui, rect: Rect, value: &mut f64, min: f64, max: f64, id: impl
     changed
 }
 
-/// A 96-wide number box (600.0); typing replaces the value when it parses.
 fn number(ui: &mut Ui, rect: Rect, value: &mut f64, id: impl std::hash::Hash) -> bool {
     let key = ui.id().with(("anim-number", id));
     let mut text: String = ui.data(|d| d.get_temp(key)).unwrap_or_else(|| boxed(*value));
@@ -223,7 +194,6 @@ fn number(ui: &mut Ui, rect: Rect, value: &mut f64, id: impl std::hash::Hash) ->
     changed
 }
 
-/// "Duration (ms) ⚙" over a slider and its box; bound to a variable it shows the binding instead.
 #[allow(clippy::too_many_arguments)]
 fn value_line(ui: &mut Ui, label: &str, info_text: Option<&str>, key: &'static str, input: &mut Input, default: f64, min: f64, max: f64,
     owner: u64, choices: &[Choice]) -> bool {
@@ -233,7 +203,6 @@ fn value_line(ui: &mut Ui, label: &str, info_text: Option<&str>, key: &'static s
         let text = ui.painter().text(head.left_center(), Align2::LEFT_CENTER, label, FontId::proportional(12.5), MUTED);
         let mut x = text.right() + 6.0;
         if let Some(tip) = info_text { x += info(ui, egui::pos2(x, head.center().y), tip, key) + 6.0; }
-        // The orange "Set from variable" (Type: Double), with the shared picker.
         let mut bindings = crate::core::bindings::Bindings::new();
         if let Some(b) = input.variable.as_ref() { bindings.insert(key.to_string(), (**b).clone()); }
         let had = input.variable.is_some();
@@ -260,14 +229,11 @@ fn value_line(ui: &mut Ui, label: &str, info_text: Option<&str>, key: &'static s
     changed
 }
 
-/// What the card's ⋮ menu, the paste buttons or the effect menu asked for.
 enum Request { CopyOne(usize), CopyAll, Delete(usize), DeleteAll, PasteOne, PasteAll { replace: bool }, Add(Effect) }
 
 #[derive(Clone, Default)]
 struct Clipboard { one: Option<Animation>, all: Option<Vec<Animation>> }
 
-/// The effect menu under "+ Add Animation": a search field and the effects, each with a square that
-/// plays the effect while its row is hovered (orig/06-animations/06-10, 26).
 fn effect_menu(ui: &mut Ui, id: egui::Id) -> Option<Effect> {
     let query_id = id.with("query");
     let mut query: String = ui.data(|d| d.get_temp(query_id)).unwrap_or_default();
@@ -302,9 +268,6 @@ fn effect_menu(ui: &mut Ui, id: egui::Id) -> Option<Effect> {
     picked
 }
 
-/// The effects matching a search, best first. The original ranks by a fuzzy (Jaro-Winkler) score;
-/// this ranks on the name's prefix as long as the query, which gives the original's lists for "sh",
-/// "rotate", "tilt" and "tint" and close ones for the others.
 pub fn search(query: &str) -> Vec<Effect> {
     let q = query.trim().to_lowercase();
     if q.is_empty() { return EFFECT_MENU.to_vec(); }
@@ -339,7 +302,6 @@ fn jaro_winkler(a: &str, b: &str) -> f64 {
     j + prefix * 0.1 * (1.0 - j)
 }
 
-/// The menu row's square: grey, and purple playing its effect while the row is hovered.
 fn preview_square(ui: &Ui, center: egui::Pos2, effect: Effect, playing: bool) {
     let p = ui.painter();
     if !playing { p.rect_filled(Rect::from_center_size(center, vec2(10.0, 10.0)), 2, Color32::from_rgb(0x3A, 0x3D, 0x44)); return; }
@@ -363,7 +325,6 @@ fn preview_square(ui: &Ui, center: egui::Pos2, effect: Effect, playing: bool) {
     p.add(egui::Shape::convex_polygon(pts.to_vec(), color, egui::Stroke::NONE));
 }
 
-/// The widget's Animations tab.
 pub fn panel(canvas: &mut CanvasView, preview: &mut PreviewState, editor: &mut Editor, ui: &mut Ui) {
     let choices = crate::editor::property::inspector::scoped_choices(editor);
     let node_id = editor.selected.unwrap_or(0);
@@ -371,7 +332,6 @@ pub fn panel(canvas: &mut CanvasView, preview: &mut PreviewState, editor: &mut E
     let node = &mut *node_part;
     let tab_id = egui::Id::new(("animation_trigger", node_id));
     let tab = ui.ctx().data(|d| d.get_temp::<usize>(tab_id)).unwrap_or(0).min(1);
-    // The triggers 3 under the tabs, the rest 13 under them (03-column/92).
     ui.spacing_mut().item_spacing.y = 0.0;
     ui.add_space(3.0);
     let tab = crate::editor::property::column_tabs::trigger_bar(ui, tab_id.with("bar"), ["On Page Load", "On Action Trigger"], tab);
@@ -386,8 +346,6 @@ pub fn panel(canvas: &mut CanvasView, preview: &mut PreviewState, editor: &mut E
     let indices: Vec<usize> = node.animations.iter().enumerate().filter(|(_, a)| a.trigger == trigger).map(|(i, _)| i).collect();
     ui.add_space(12.0);
     if indices.is_empty() {
-        // The empty trigger: the paste buttons after a copy, "+ Add Animation", then the effect menu
-        // or the empty card (orig/06-animations/03, 278, 298).
         paste_buttons(ui, &clipboard, false, &mut request, node_id);
         if crate::editor::property::column_tabs::accent_button(ui, menu_id.with("add"), '\u{e13d}', "Add Animation", menu_open).clicked() { menu_open = !menu_open; ui.data_mut(|d| d.insert_temp(menu_id.with("focus"), true)); }
         ui.add_space(12.0);
@@ -397,7 +355,6 @@ pub fn panel(canvas: &mut CanvasView, preview: &mut PreviewState, editor: &mut E
             crate::editor::property::column_tabs::no_animations(ui);
         }
     } else {
-        // Preview and Preview All side by side (orig/06-animations/12).
         let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
         let half = (row.width() - 9.0) / 2.0;
         let left = Rect::from_min_size(row.min, vec2(half, 32.0));
@@ -416,8 +373,6 @@ pub fn panel(canvas: &mut CanvasView, preview: &mut PreviewState, editor: &mut E
         option_row(ui, "Apply same duration & delay", "Allows you to apply all the animation effects at the same time.\n\nWhen this toggle is disabled, adding new animations should make them staggered by default, i.e., the delay of the newly added animation is calculated based on the duration and delay of all the previous animations", &mut options.apply_same);
         let apply_same = options.apply_same;
         ui.add_space(17.0);
-        // With the same duration and delay, both sit above the cards and the cards lose theirs
-        // (orig/06-animations/259).
         if apply_same {
             let owner = egui::Id::new(("anim-shared", node_id, tab)).value();
             let first = &node.animations[indices[0]];
@@ -456,7 +411,6 @@ pub fn panel(canvas: &mut CanvasView, preview: &mut PreviewState, editor: &mut E
             let options = &node.inspector.animation_options[tab];
             let earlier: Vec<&Animation> = node.animations.iter().filter(|a| a.trigger == trigger).collect();
             let mut a = added(effect, trigger, &earlier, !options.apply_same);
-            // With the same duration and delay, the new effect takes the shared ones.
             if options.apply_same {
                 if let Some(first) = earlier.first() {
                     a.duration_ms = first.duration_ms; a.delay_ms = first.delay_ms;
@@ -473,7 +427,6 @@ pub fn panel(canvas: &mut CanvasView, preview: &mut PreviewState, editor: &mut E
         Some(Request::PasteOne) => if let Some(mut a) = clipboard.one.clone() { a.trigger = trigger; node.animations.push(a); },
         Some(Request::PasteAll { replace }) => if let Some(all) = clipboard.all.clone() {
             if replace { node.animations.retain(|a| a.trigger != trigger); }
-            // Pasted all at once, the cards arrive folded (orig/06-animations/314, orig/11-add-existing/06).
             let start = node.animations.iter().filter(|a| a.trigger == trigger).count();
             let count = all.len();
             for position in 0..start + count {
@@ -494,8 +447,6 @@ pub fn panel(canvas: &mut CanvasView, preview: &mut PreviewState, editor: &mut E
     }
 }
 
-/// "Paste Animation" and "Paste All Animations" (a fold with Add to Existing | Replace All once the
-/// trigger has animations), shown only after a copy (orig/06-animations/278, 298, 311-312).
 fn paste_buttons(ui: &mut Ui, clipboard: &Clipboard, existing: bool, request: &mut Option<Request>, node_id: u64) {
     if clipboard.one.is_some() {
         let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
@@ -532,8 +483,6 @@ fn paste_buttons(ui: &mut Ui, clipboard: &Clipboard, existing: bool, request: &m
     ui.add_space(13.0);
 }
 
-/// One effect's card: its header (icon, name, ⓘ, ⋮, fold chevron), then its values or, folded, the
-/// summary (orig/06-animations/12, 13, 21, 326-328).
 #[allow(clippy::too_many_arguments)]
 fn card(ui: &mut Ui, a: &mut Animation, folded: &mut bool, apply_same: bool, several: bool, index: usize, owner: u64, choices: &[Choice],
     request: &mut Option<Request>) {
@@ -545,7 +494,6 @@ fn card(ui: &mut Ui, a: &mut Animation, folded: &mut bool, apply_same: bool, sev
             lucide(ui, egui::pos2(head.left() + 6.0, head.center().y), effect_icon(a.effect), 13.0, TEXT);
             let name = ui.painter().text(egui::pos2(head.left() + 22.0, head.center().y), Align2::LEFT_CENTER, effect_name(a.effect), FontId::new(13.5, crate::render::bold_family()), TEXT);
             info(ui, egui::pos2(name.right() + 5.0, head.center().y), effect_info(a.effect), "effect");
-            // The fold chevron and the ⋮ menu at the right.
             let chevron = Rect::from_center_size(egui::pos2(head.right() - 4.0, head.center().y), vec2(20.0, 20.0));
             lucide(ui, chevron.center(), if *folded { crate::studio::LUCIDE_CHEVRON_RIGHT } else { crate::studio::LUCIDE_CHEVRON_DOWN }, 14.0, TEXT);
             if ui.interact(chevron, ui.id().with("fold"), Sense::click()).clicked() { *folded = !*folded; }
@@ -553,7 +501,6 @@ fn card(ui: &mut Ui, a: &mut Animation, folded: &mut bool, apply_same: bool, sev
             lucide(ui, kebab.center(), '\u{e0b7}', 14.0, TEXT);
             let menu = ui.interact(kebab, ui.id().with("kebab"), Sense::click());
             if audit_open(ui, &format!("kebab:{index}")) { egui::Popup::open_id(ui.ctx(), egui::Popup::default_response_id(&menu)); }
-            // Opened as a click opens it: the search field takes the focus (orig 18-duration-variable).
             if audit_open(ui, &format!("variable:{index}")) {
                 egui::Popup::open_id(ui.ctx(), crate::core::bindings::button_id(owner, "duration").with("popup"));
                 ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new("variable_search_autofocus"), true));
@@ -574,7 +521,6 @@ fn card(ui: &mut Ui, a: &mut Animation, folded: &mut bool, apply_same: bool, sev
             });
             if *folded { folded_body(ui, a); return; }
             ui.add_space(5.0);
-            // Animation Curve: a field that turns into a search over the curves, the chosen one ticked.
             let (label, _) = ui.allocate_exact_size(vec2(ui.available_width(), 20.0), Sense::hover());
             let text = ui.painter().text(label.left_center(), Align2::LEFT_CENTER, "Animation Curve", FontId::proportional(12.5), MUTED);
             ui.interact(text, ui.id().with("curve-tip"), Sense::hover()).on_hover_text(CURVE_INFO);
@@ -619,8 +565,6 @@ fn card(ui: &mut Ui, a: &mut Animation, folded: &mut bool, apply_same: bool, sev
     });
 }
 
-/// A folded card: the curve (Shake adds its frequency, Tint its colour), a line, then the duration
-/// and delay on the left and the effect's values on the right.
 fn folded_body(ui: &mut Ui, a: &Animation) {
     let (line, _) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::hover());
     let curve = ui.painter().text(line.left_center(), Align2::LEFT_CENTER, &a.settings.curve, FontId::proportional(12.0), MUTED);
@@ -645,8 +589,6 @@ fn folded_body(ui: &mut Ui, a: &Animation) {
     }
 }
 
-/// The colour of Tint and Shimmer: a 148-wide box with its swatch and name ("Black", "#80ffffff");
-/// clicked, a colour picker (orig/06-animations/93, 96).
 fn color_chip(ui: &mut Ui, hex: &mut String, owner: u64) {
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 31.0), Sense::hover());
     let rect = Rect::from_min_size(row.min, vec2(148.0, 31.0));
@@ -670,8 +612,6 @@ fn swatch(ui: &Ui, center: egui::Pos2, color: Color32) {
     ui.painter().rect(r, 2, color, egui::Stroke::new(1.0, Color32::from_white_alpha(40)), egui::StrokeKind::Inside);
 }
 
-/// The curve field: the curve and a chevron; open, a search field with × over the seven curves, the
-/// chosen one ticked (orig/06-animations/16).
 fn curve_field(ui: &mut Ui, curve: &mut String) {
     let (row, hit) = ui.allocate_exact_size(vec2(ui.available_width(), 31.0), Sense::click());
     let id = ui.id().with("curve-menu");
@@ -708,7 +648,6 @@ fn curve_field(ui: &mut Ui, curve: &mut String) {
     });
 }
 
-/// An audit state asked for this popup to be open (once: it stays open by itself).
 fn audit_open(ui: &Ui, what: &str) -> bool {
     let id = egui::Id::new("anim_audit_open");
     let hit = ui.data(|d| d.get_temp::<String>(id)).is_some_and(|s| s == what);
@@ -716,8 +655,6 @@ fn audit_open(ui: &Ui, what: &str) -> bool {
     hit
 }
 
-/// Audit states (R-anim-*): which trigger, the effect menu (and its search), the folded cards, what
-/// was copied, the Paste All fold and a popup to open ("kebab:0", "curve:0", "variable:0").
 #[allow(clippy::too_many_arguments)]
 pub fn audit(ctx: &egui::Context, node_id: u64, tab: usize, menu: bool, query: &str, folded: &[usize], one: Option<Animation>, all: Option<Vec<Animation>>,
     paste_all_open: bool, open: Option<&str>) {

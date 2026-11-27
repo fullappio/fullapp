@@ -1,14 +1,8 @@
-//! Draws a Lottie file's own frames on the canvas instead of a stand-in: shape layers (ellipses,
-//! rectangles, bezier paths, fills, strokes with their caps, trim paths, group and layer
-//! transforms, parenting, in/out points) with their keyframes and easing curves. Masks, mattes,
-//! gradients, precompositions and images aren't drawn: what is drawn comes from the file.
-
 use egui::{pos2, Color32, Mesh, Painter, Pos2, Rect, Shape, Stroke};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
-/// A parsed file, cached by path.
 pub struct Anim {
     pub w: f32,
     pub h: f32,
@@ -16,8 +10,6 @@ pub struct Anim {
     pub ip: f32,
     pub op: f32,
     layers: Vec<Value>,
-    /// Embedded pictures (data: URLs) by asset id: width, height, RGBA pixels.
-    /// Embedded pictures (straight RGBA), registered with the textures made of them (`media::register_pixels`).
     images: HashMap<String, Arc<crate::render::media::TexPixels>>,
 }
 
@@ -68,14 +60,11 @@ fn read(source: &str) -> Option<Arc<Anim>> {
     parse(&std::fs::read_to_string(crate::render::media::local_path(source)).ok()?)
 }
 
-/// The sources that couldn't be read (as opposed to a download still running).
 fn failures() -> &'static Mutex<std::collections::HashSet<String>> {
     static FAILED: OnceLock<Mutex<std::collections::HashSet<String>>> = OnceLock::new();
     FAILED.get_or_init(Default::default)
 }
 
-/// Whether `source` was read and isn't a Lottie file (or couldn't be downloaded): the app's `LottieBuilder` shows its
-/// error then.
 pub fn failed(source: &str) -> bool {
     failures().lock().is_ok_and(|f| f.contains(source.trim()))
 }
@@ -95,8 +84,6 @@ fn cache() -> &'static Mutex<HashMap<String, Option<Arc<Anim>>>> {
     CACHE.get_or_init(Default::default)
 }
 
-/// The file at `source` (a path, or a web address downloaded once in the background: None
-/// until it arrives, then a repaint). None too when it can't be read as Lottie.
 pub fn load(ctx: &egui::Context, source: &str) -> Option<Arc<Anim>> {
     let source = source.trim();
     if source.is_empty() { return None; }
@@ -117,7 +104,6 @@ pub fn load(ctx: &egui::Context, source: &str) -> Option<Arc<Anim>> {
     anim
 }
 
-/// 2D affine transform [a b c d e f]: x' = a x + c y + e, y' = b x + d y + f.
 #[derive(Clone, Copy)]
 struct M([f32; 6]);
 impl M {
@@ -135,8 +121,6 @@ fn first_num(v: Option<&Value>) -> Option<f32> {
     v.and_then(|v| v.as_f64().or_else(|| v.as_array()?.first()?.as_f64())).map(|f| f as f32)
 }
 
-/// The eased progress for linear progress `u` along a keyframe's curve (its "o" and "i"
-/// handles, as in After Effects' cubic bezier from (0,0) to (1,1)).
 fn ease(kf: &Value, u: f32) -> f32 {
     let (Some(o), Some(i)) = (kf.get("o"), kf.get("i")) else { return u };
     let (x1, y1, x2, y2) = match (first_num(o.get("x")), first_num(o.get("y")), first_num(i.get("x")), first_num(i.get("y"))) {
@@ -152,7 +136,6 @@ fn ease(kf: &Value, u: f32) -> f32 {
     bez((lo + hi) / 2.0, y1, y2)
 }
 
-/// A property's value at `frame` ({"a":0,"k":v} or keyframes {"t","s","e"/next "s","h","o","i"}).
 fn value(prop: Option<&Value>, frame: f32) -> Option<Value> {
     let prop = prop?;
     let k = prop.get("k")?;
@@ -174,7 +157,6 @@ fn value(prop: Option<&Value>, frame: f32) -> Option<Value> {
         }
     }
     let last = keys.iter().rev().find(|kf| kf.get("s").is_some())?;
-    // Old files end on a keyframe holding only "t"; the one before it carries its "e".
     if last.get("t").is_some() && keys.last().is_some_and(|l| l.get("s").is_none()) {
         return last.get("e").or_else(|| last.get("s")).cloned();
     }
@@ -196,11 +178,9 @@ fn nums(v: &Option<Value>) -> Vec<f32> {
 
 fn scalar(item: &Value, key: &str, frame: f32, default: f32) -> f32 { nums(&value(item.get(key), frame)).first().copied().unwrap_or(default) }
 
-/// A transform block (layer "ks" or group "tr") at `frame`, and its opacity (0..1).
 fn transform(t: &Value, frame: f32) -> (M, f32) {
     let get = |k: &str| value(t.get(k), frame);
     let a = nums(&get("a")); let s = nums(&get("s"));
-    // Position, or its separated x and y.
     let p = match t.get("p") {
         Some(sep) if sep.get("s").and_then(Value::as_bool) == Some(true) => vec![scalar(sep, "x", frame, 0.0), scalar(sep, "y", frame, 0.0)],
         _ => nums(&get("p")),
@@ -217,20 +197,17 @@ fn transform(t: &Value, frame: f32) -> (M, f32) {
 
 fn color(v: &Option<Value>, opacity: f32) -> Color32 {
     let c = nums(v);
-    // Old files write 0..255 channels.
     let scale = if c.iter().take(3).any(|x| *x > 1.0) { 255.0 } else { 1.0 };
     let ch = |i: usize| ((c.get(i).copied().unwrap_or(0.0) / scale).clamp(0.0, 1.0) * 255.0).round() as u8;
     let a = (c.get(3).copied().unwrap_or(scale) / scale).clamp(0.0, 1.0) * opacity.clamp(0.0, 1.0);
     Color32::from_rgba_unmultiplied(ch(0), ch(1), ch(2), (a * 255.0).round() as u8)
 }
 
-/// One shape's outline points in its group's space, and whether it's closed.
 fn outline(item: &Value, frame: f32) -> Option<(Vec<[f32; 2]>, bool)> {
     match item.get("ty")?.as_str()? {
         "el" => {
             let p = nums(&value(item.get("p"), frame)); let s = nums(&value(item.get("s"), frame));
             let (cx, cy, rx, ry) = (p.first().copied()?, p.get(1).copied()?, s.first().copied()? / 2.0, s.get(1).copied()? / 2.0);
-            // From the top, clockwise, as After Effects starts an ellipse (trim paths follow it).
             Some(((0..64).map(|i| { let a = i as f32 / 64.0 * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2; [cx + rx * a.cos(), cy + ry * a.sin()] }).collect(), true))
         }
         "rc" => {
@@ -275,8 +252,6 @@ fn outline(item: &Value, frame: f32) -> Option<(Vec<[f32; 2]>, bool)> {
     }
 }
 
-/// The part of a path between `start` and `end` (0..1 of its length, end may pass 1 on a
-/// closed path), as an open path.
 fn trim(pts: &[[f32; 2]], closed: bool, start: f32, end: f32) -> Vec<[f32; 2]> {
     let mut ring = pts.to_vec();
     if closed { if let Some(f) = pts.first() { ring.push(*f); } }
@@ -317,7 +292,6 @@ fn is_convex(pts: &[Pos2]) -> bool {
     true
 }
 
-/// A filled polygon of any shape (ear clipping); convex ones go straight to egui.
 fn fill_polygon(painter: &Painter, pts: Vec<Pos2>, color: Color32) {
     if pts.len() < 3 || color.a() == 0 { return; }
     if is_convex(&pts) { painter.add(Shape::convex_polygon(pts, color, Stroke::NONE)); return; }
@@ -355,8 +329,6 @@ struct Paint {
     trim: Option<(f32, f32)>,
 }
 
-/// Paint a group's items (Lottie lists the topmost first: drawn from the end). Fills, strokes and
-/// trim paths of a group apply to the shapes of that group and the groups inside it.
 fn group(painter: &Painter, items: &[Value], frame: f32, m: M, opacity: f32, to_screen: &dyn Fn([f32; 2]) -> Pos2, unit: f32, outer: &Paint) {
     let mut paint = Paint { fills: vec![], strokes: vec![], trim: outer.trim };
     for it in items {
@@ -407,8 +379,6 @@ fn group(painter: &Painter, items: &[Value], frame: f32, m: M, opacity: f32, to_
     }
 }
 
-/// Paint the file's frame at `seconds` (looping) into `rect`, sized by the Box Fit `fit`
-/// ("Contain", "Cover", "Fill", "Fit Width", "Fit Height", "None", "Scale Down") and centred.
 pub fn paint(painter: &Painter, anim: &Anim, rect: Rect, seconds: f64, fit: &str) {
     let span = (anim.op - anim.ip).max(1.0);
     let frame = anim.ip + ((seconds as f32 * anim.fr) % span);
@@ -431,12 +401,10 @@ pub fn paint(painter: &Painter, anim: &Anim, rect: Rect, seconds: f64, fit: &str
         let n = |key: &str| layer.get(key).and_then(Value::as_f64).map(|v| v as f32);
         let ty = layer.get("ty").and_then(Value::as_i64);
         if !matches!(ty, Some(4) | Some(2)) || layer.get("hd").and_then(Value::as_bool) == Some(true) { continue; }
-        // Track matte sources aren't shown themselves.
         if layer.get("td").and_then(Value::as_i64).unwrap_or(0) != 0 { continue; }
         if frame < n("ip").unwrap_or(f32::MIN) || frame >= n("op").unwrap_or(f32::MAX) { continue; }
         let Some(ks) = layer.get("ks") else { continue };
         let (mut m, o) = transform(ks, frame);
-        // Parents' transforms (not their opacity), up the chain.
         let mut parent = layer.get("parent").and_then(Value::as_i64);
         let mut guard = 0;
         while let Some(pi) = parent.filter(|_| guard < 16) {
@@ -447,11 +415,9 @@ pub fn paint(painter: &Painter, anim: &Anim, rect: Rect, seconds: f64, fit: &str
             guard += 1;
         }
         if ty == Some(2) {
-            // An image layer: its picture through the layer's transform (track mattes aren't applied).
             let Some(id) = layer.get("refId").and_then(Value::as_str) else { continue };
             let Some(pixels) = anim.images.get(id) else { continue };
             let ([w, h], px) = (&pixels.size, &pixels.rgba);
-            // Kept per egui context (a texture belongs to the context that made it), by picture.
             let textures = clip.ctx().data_mut(|d| d.get_temp_mut_or_default::<Textures>(egui::Id::new("lottie-textures")).clone());
             let key = format!("{:p}-{id}", px.as_ptr());
             let tex = {
@@ -486,18 +452,14 @@ mod tests {
 
     #[test]
     fn keyframes_ease_and_trim() {
-        // Linear handles give linear progress; a hold keeps the start value.
         let kf = serde_json::json!({"o": {"x": 0.0, "y": 0.0}, "i": {"x": 1.0, "y": 1.0}});
         assert!((ease(&kf, 0.3) - 0.3).abs() < 0.01);
         let prop = serde_json::json!({"a": 1, "k": [{"t": 0, "s": [0.0], "h": 1}, {"t": 10, "s": [50.0]}]});
         assert_eq!(nums(&value(Some(&prop), 5.0)), vec![0.0]);
         assert_eq!(nums(&value(Some(&prop), 12.0)), vec![50.0]);
-        // Half of a 10-long line.
         let half = trim(&[[0.0, 0.0], [10.0, 0.0]], false, 0.0, 0.5);
         assert_eq!(half.last().copied(), Some([5.0, 0.0]));
         assert!(trim(&[[0.0, 0.0], [10.0, 0.0]], false, 0.0, 0.0).is_empty());
         assert_eq!(base64("aGk=").as_deref(), Some(&b"hi"[..]));
     }
 }
-
-

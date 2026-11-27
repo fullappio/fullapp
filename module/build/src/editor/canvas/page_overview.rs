@@ -1,7 +1,3 @@
-//! View All Pages / View All Components, in the canvas's place (FlutterFlow Studio 7.2.44,
-//! evidence/parite/explorer/flutterflow/04-vue-toutes-pages). The device frames preference is kept on the desktop
-//! (0x246cd00 / 0x1748b24 in 7.2.41); the cards draw the pages without running their actions.
-
 use crate::render::widget_icons::IconPaint;
 use crate::{studio::*, render::Runtime, editor::canvas::screen::*};
 use egui::{vec2, Align2, Color32, FontFamily, FontId, Rect, RichText, Sense, Stroke, StrokeKind};
@@ -13,11 +9,9 @@ pub struct PageOverview {
     pub open: bool,
     pub query: String,
     pub bezels: bool,
-    /// The Components tab (View All Components).
     pub components: bool,
 }
 
-// 0x246cd00 / 0x1748b24, object-pool entry +0x117230.
 pub const BEZELS_PREFERENCE: &str = "__builder_v2_page_browser_bezels__";
 
 impl PageOverview {
@@ -33,15 +27,9 @@ impl PageOverview {
     pub fn close_for_project_change(&mut self) {
         self.open = false;
         self.query.clear();
-        // The original stores this on the desktop, independently of projects.
     }
 }
 
-/// View All Pages (View All Components) as FlutterFlow Studio 7.2.44 shows it (evidence/parite/explorer/flutterflow/
-/// 04-vue-toutes-pages): a card 720 wide in the canvas's place, the panels on both sides staying; its title and count,
-/// « + New page », × (Escape); the Pages / Components tabs, « Show device frames », the search (focused as it opens);
-/// then the cards, 165 × 318 and 12 apart, each page drawn whole without its device, its name under it (the open page's
-/// in violet with « Open », the others dimmed until the pointer rests on them).
 const CARD_W: f32 = 165.0;
 const CARD_H: f32 = 318.0;
 const CARD_GAP: f32 = 12.0;
@@ -63,19 +51,16 @@ fn empty_message(query: &str) -> &'static str {
     if query.is_empty() { "No pages yet" } else { "No pages match your search" }
 }
 
-/// Opens the view (from the explorer's grid or the command palette), its search taking the focus.
 pub fn open(page_overview: &mut PageOverview, ctx: &egui::Context, components: bool) {
     page_overview.open = true;
     page_overview.components = components;
     page_overview.query.clear();
-    // The field takes the focus the first time it is drawn.
     ctx.data_mut(|d| d.insert_temp(egui::Id::new("page_overview_focus"), true));
 }
 
 fn font(size: f32, bold: bool) -> FontId { FontId::new(size, FontFamily::Name(if bold { "storyboard-bold" } else { "storyboard" }.into())) }
 fn lucide(size: f32) -> FontId { fullapp_ui::control::lucide(size) }
 
-/// A tooltip under an icon button, after the pointer rests on it.
 fn tip(ui: &egui::Ui, response: &egui::Response, text: &str) {
     crate::editor::left::tip_at(ui, response, text, egui::pos2(response.rect.center().x, response.rect.bottom() + 10.0), Align2::CENTER_TOP, 365.0);
 }
@@ -86,13 +71,11 @@ pub fn panel(canvas: &mut CanvasView, page_overview: &mut PageOverview, editor: 
     ui.painter().rect(card, 12, crate::editor::left::CARD_FILL, Stroke::new(1.0, crate::editor::left::CARD_EDGE), StrokeKind::Inside);
     let components = page_overview.components;
     let (left, top) = (card.left() + 13.0, card.top());
-    // Title and count.
     let title = if components { "Components" } else { "Pages" };
     let count = if components { editor.project.components.len() } else { editor.project.pages.len() };
     let t = ui.painter().text(egui::pos2(left, top + 29.0), Align2::LEFT_CENTER, title, font(14.0, true), WHITE);
     ui.painter().text(egui::pos2(t.right() + 8.0, top + 29.0), Align2::LEFT_CENTER, count.to_string(), font(13.0, false), LABEL);
     let mut close = false;
-    // « × » (Close (Esc)) and « + New page ».
     let x = Rect::from_center_size(egui::pos2(card.right() - 25.0, top + 29.0), vec2(26.0, 26.0));
     let x_hit = ui.interact(x, egui::Id::new("page_overview_close"), Sense::click());
     if x_hit.hovered() { ui.painter().rect_filled(x, 6, HOVER); }
@@ -111,7 +94,6 @@ pub fn panel(canvas: &mut CanvasView, page_overview: &mut PageOverview, editor: 
     if new_hit.clicked() {
         editor.new_page = Some(NewPageDialog { name: String::new(), template: 0, component: components, description: String::new(), templates: false, item: None });
     }
-    // Pages / Components.
     let well = Rect::from_min_max(egui::pos2(left, top + 54.0), egui::pos2(left + 257.0, top + 86.0));
     ui.painter().rect(well, 8, WELL, Stroke::new(1.0, WELL_EDGE), StrokeKind::Inside);
     for (index, (glyph, name)) in [('\u{e914}', "Pages"), ('\u{e915}', "Components")].into_iter().enumerate() {
@@ -129,7 +111,6 @@ pub fn panel(canvas: &mut CanvasView, page_overview: &mut PageOverview, editor: 
         if hit.clicked() && !on { page_overview.components = index == 1; page_overview.query.clear(); }
     }
     let components = page_overview.components;
-    // Show device frames (pages only), then the search.
     let mut field_left = well.right() + 9.0;
     if !components {
         let device = Rect::from_center_size(egui::pos2(well.right() + 25.0, well.center().y), vec2(26.0, 26.0));
@@ -154,7 +135,6 @@ pub fn panel(canvas: &mut CanvasView, page_overview: &mut PageOverview, editor: 
         .vertical_align(egui::Align::Center).desired_width(text_rect.width());
     let response = child.add_sized(text_rect.size(), edit);
     if ui.ctx().data_mut(|d| d.remove_temp::<bool>(egui::Id::new("page_overview_focus"))).unwrap_or(false) { response.request_focus(); }
-    // Escape closes the view, even from the search (capture 08).
     if ui.input(|i| i.key_pressed(egui::Key::Escape)) && (focused || response.lost_focus() || ui.memory(|m| m.focused().is_none())) { close = true; }
     let query = page_overview.query.trim().to_lowercase();
     let grid = Rect::from_min_max(egui::pos2(left, top + 101.0), egui::pos2(card.right() - 12.0, card.bottom() - 1.0));
@@ -174,7 +154,6 @@ pub fn panel(canvas: &mut CanvasView, page_overview: &mut PageOverview, editor: 
         } else {
             chosen = cards(canvas, page_overview, editor, ui, grid, &items, false, !query.is_empty()).map(|id| (id, false));
         }
-        // Enter opens the first page found.
         if response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) && !query.is_empty() {
             chosen = items.first().map(|(id, _)| (*id, false));
         }
@@ -189,16 +168,12 @@ pub fn panel(canvas: &mut CanvasView, page_overview: &mut PageOverview, editor: 
     if close { page_overview.open = false; page_overview.query.clear(); }
 }
 
-/// The empty view: its icon and line, centred in the card (captures 05, 06).
 fn empty(ui: &egui::Ui, card: Rect, glyph: char, message: &str) {
     let c = egui::pos2(card.center().x, card.top() + 491.0);
     ui.painter().text(c, Align2::CENTER_CENTER, glyph.to_string(), lucide(20.0), WHITE);
     ui.painter().text(c + vec2(0.0, 38.0), Align2::CENTER_CENTER, message, font(13.0, true), WHITE);
 }
 
-/// The cards: each page (or component) drawn whole in 165 × 318 without its device (with it, « Show device frames »),
-/// its name under it. The open one is named in violet with « Open »; the others are dimmed until the pointer rests on
-/// one (lifted 3 %, its name white, its « ⋯ » menu shown) or the search finds it first. Returns the one clicked.
 fn cards(canvas: &mut CanvasView, page_overview: &mut PageOverview, editor: &mut Editor, ui: &mut egui::Ui, grid: Rect, items: &[(u64, String)], components: bool, searching: bool) -> Option<u64> {
     let columns = (((grid.width() + CARD_GAP) / (CARD_W + CARD_GAP)).floor() as usize).max(1);
     let device = canvas.current_device();
@@ -226,7 +201,6 @@ fn cards(canvas: &mut CanvasView, page_overview: &mut PageOverview, editor: &mut
                 match editor.project.pages.iter().find(|p| p.id == *id) { Some(p) => (p.root.clone(), Some(p.clone())), None => continue }
             };
             let bezels = page_overview.bezels && !components;
-            // The page drawn at the device's width, as tall as the card allows.
             let scale = rect.width() / viewport.x;
             let view = vec2(viewport.x, rect.height() / scale);
             if let Some(page) = &page { runtime.page_state = page_state_defaults(page); }
@@ -237,11 +211,9 @@ fn cards(canvas: &mut CanvasView, page_overview: &mut PageOverview, editor: &mut
                 dark: canvas.dark, preview: false, time: 0.0, anim_t0: 0.0,
                 s: scale, viewport: view, scroll: 0.0, can_go_back: false, device: &device,
             });
-            // An empty page body: « Drag Widgets Into Column » in the card's middle, as the canvas shows it (capture 01).
             if root.children.is_empty() && matches!(root.kind, crate::core::model::Kind::Column | crate::core::model::Kind::Flex) {
                 let hint = Color32::from_rgb(0x92, 0x9B, 0xA4);
                 let c = egui::pos2(rect.center().x, rect.top() + rect.height() * 0.49);
-                // A little larger than the page's own scale, as the original's thumbnails draw it.
                 let k = scale * 1.25;
                 let r = Rect::from_center_size(c, vec2(46.0, 46.0) * k);
                 screen_painter.rect_stroke(r, (9.0 * k) as u8, Stroke::new(2.5 * k, hint), StrokeKind::Inside);
@@ -251,7 +223,6 @@ fn cards(canvas: &mut CanvasView, page_overview: &mut PageOverview, editor: &mut
                 let galley = screen_painter.layout_job(job);
                 screen_painter.galley(egui::pos2(c.x, r.bottom() + 8.0 * k), galley, hint);
             }
-            // Rounded corners: the card's fill drawn over what the page left outside them.
             painter.rect_stroke(rect, 12, Stroke::new(8.0, crate::editor::left::CARD_FILL), StrokeKind::Outside);
             if !open && !lifted { painter.rect_filled(rect, 12, Color32::from_black_alpha(54)); }
             let y = base.bottom() + 20.0;
@@ -299,12 +270,10 @@ mod tests {
         let size = [1600.0, 1000.0];
         for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
         let cards: Vec<Rect> = app.project.pages.iter().map(|page| ctx.read_response(egui::Id::new(("page_overview_card", page.id))).unwrap().rect).collect();
-        // 165 wide, 12 apart (04-vue-toutes-pages/01), as many to a row as the 720-wide view's 694 hold: three.
         assert!((cards[0].width() - CARD_W).abs() < 0.1);
         assert!((cards[1].left() - cards[0].right() - CARD_GAP).abs() < 0.1);
         assert_eq!(cards.iter().take_while(|r| r.top() == cards[0].top()).count(), 3);
         assert!((cards[0].left() - 391.0).abs() < 1.0 && (cards[0].top() - 146.0).abs() < 1.0, "{:?}", cards[0]);
-        // The search has the focus as the view opens; the explorer and the right panel stay.
         assert!(ctx.memory(|m| m.has_focus(egui::Id::new(SEARCH_ID))));
         let device = ctx.read_response(egui::Id::new("page_overview_bezels")).unwrap().rect.center();
         click_at(&ctx, &mut app, size, device);

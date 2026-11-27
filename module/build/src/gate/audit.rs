@@ -1,11 +1,8 @@
-//! Offline UI review: run the real egui layout and rasterize its meshes on the CPU.
-//! These images check layout, not native-window integration or original-app parity.
 use crate::studio::{Editing, FlowApp, LeftTab, View};
 use crate::core::project_setting as setting;
 use egui::{ColorImage, Context, TextureId};
 use std::{collections::HashMap, path::Path};
 
-// Synthetic protocol replay for layout review, never a live agent execution.
 fn agent_chat_fixture(working: bool, failed: bool) -> Vec<crate::ai::builder::Line> {
     use crate::ai::builder::{append_lines, line, parse, Agent, Role};
     let mut chat = vec![line(Role::User, "Connecter les App States, les types de données et Firebase."),
@@ -57,7 +54,6 @@ fn agent_chat_subject_fixture() -> Vec<crate::ai::builder::Line> {
     chat
 }
 
-/// Synthetic verification content, not another claimed FlutterFlow screen.
 pub(crate) fn scaffold_fixture() -> crate::core::model::Project {
     use crate::core::model::*;
     let mut project = Project::blank("Scaffold Options");
@@ -89,7 +85,6 @@ pub(crate) fn scaffold_fixture() -> crate::core::model::Project {
     project
 }
 
-/// Verification fixture only; none of these pages is claimed as an original screen.
 pub(crate) fn component_parameters_fixture() -> crate::core::model::Project {
     use crate::core::{bindings::{Binding, Input, Source}, model::*};
     let mut project = Project::blank("Component parameter verification");
@@ -144,7 +139,6 @@ pub(crate) fn component_parameters_fixture() -> crate::core::model::Project {
     project
 }
 
-/// Verification fixture only; none of these pages is claimed as an original screen.
 pub(crate) fn opacity_fixture() -> crate::core::model::Project {
     use crate::core::{bindings::{Binding, Source}, model::*};
     let mut project = Project::blank("Opacity Probe");
@@ -209,7 +203,6 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
         ("Dashboard-Light".into(), LeftTab::Pages, None),
         ("Dashboard-Search".into(), LeftTab::Pages, None),
         ("Dashboard-Empty-Search".into(), LeftTab::Pages, None),
-        // Verification fixtures: the local marketplace (whatever this computer's library holds).
         ("Dashboard-Templates-Apps".into(), LeftTab::Pages, None),
         ("Dashboard-Templates-Pages".into(), LeftTab::Pages, None),
         ("Dashboard-Templates-Components".into(), LeftTab::Pages, None),
@@ -279,11 +272,7 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
         }
     }
     for i in 0..4 { cases.push((format!("Preview-{i}"), LeftTab::Pages, None)); }
-    // Verification fixture only: widgets left open in a preview (a menu, a tooltip, a failed
-    // field, a date range); not an original screen.
     cases.push(("Preview-Open-Widgets".into(), LeftTab::Pages, None));
-    // Verification fixture: a FlutterFlow "Download Project YAMLs" archive read back (the one
-    // named by FULLAPP_FF_ARCHIVE, else the rebuild's own export of the Travel App), each page.
     for i in 0..4 { cases.push((format!("Imported-FlutterFlow-{i}"), LeftTab::Pages, None)); }
     cases.extend(["Native-Preview-Zoom-Quarter", "Native-Preview-Zoom-Default", "Native-Preview-Zoom-Double"]
         .into_iter().map(|name| (name.into(), LeftTab::Pages, None)));
@@ -482,8 +471,6 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                 app.canvas.landscape = name.ends_with("Landscape");
             }
             if name.starts_with("Pages-Overview") {
-                // Synthetic project for checking scroll and clipping; these
-                // names and page contents are not attributed to FlutterFlow.
                 while app.project.pages.len() < 23 {
                     let page = crate::core::model::page_from_template("Sign In", &format!("SamplePage{:02}", app.project.pages.len() + 1));
                     app.project.setup().pages.push(page);
@@ -1000,20 +987,14 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                 };
                 if let Ok((project, _)) = crate::import::flutterflow::project_from_at(&files, archive.as_deref().map(std::path::Path::new)) {
                     let page = project.pages.get(i * project.pages.len().max(1) / 4).map(|p| p.id);
-                    // FULLAPP_FF_SHOW names a page or component to open instead.
                     let shown = std::env::var("FULLAPP_FF_SHOW").ok();
                     let named_page = shown.as_ref().and_then(|n| project.pages.iter().find(|p| &p.name == n)).map(|p| p.id);
                     let named_component = shown.as_ref().and_then(|n| project.components.iter().find(|c| &c.name == n)).map(|c| c.id);
                     app.open_project(project, None);
-                    // FULLAPP_FF_DEVICE picks the device the original's capture used (e.g. Pixel 9).
                     if let Some(i) = std::env::var("FULLAPP_FF_DEVICE").ok().and_then(|d| crate::editor::canvas::screen::DEVICES.iter().position(|x| x.name == d)) { app.canvas.device = i; }
-                    // FULLAPP_FF_FRAME=off matches captures taken with the device frame hidden.
                     if std::env::var("FULLAPP_FF_FRAME").is_ok_and(|v| v == "off") { app.canvas.frame = false; }
-                    // FULLAPP_FF_SAFE=off matches captures taken with the canvas safe area off.
                     if std::env::var("FULLAPP_FF_SAFE").is_ok_and(|v| v == "off") { app.canvas.safe_area = false; }
-                    // FULLAPP_FF_TAB=media opens the imported project's Media Assets instead.
                     if std::env::var("FULLAPP_FF_TAB").is_ok_and(|v| v == "media") { app.left = crate::studio::LeftTab::Media; }
-                    // FULLAPP_FF_TAB=appstate, datatypes, settings, customcode, appevents, apicalls: that panel of the left rail.
                     match std::env::var("FULLAPP_FF_TAB").as_deref() {
                         Ok("appstate") => app.left = crate::studio::LeftTab::AppState,
                         Ok("datatypes") => app.left = crate::studio::LeftTab::DataTypes,
@@ -1023,12 +1004,10 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                         Ok("apicalls") => app.left = crate::studio::LeftTab::ApiCalls,
                         _ => {}
                     }
-                    // FULLAPP_FF_SETTINGS=<section name> (« Permissions », « App Details »…): that section of the settings.
                     if let Some(i) = std::env::var("FULLAPP_FF_SETTINGS").ok().and_then(|n| crate::setting::SECTIONS.iter().position(|s| s.name == n)) {
                         app.left = crate::studio::LeftTab::Settings;
                         app.schema.settings_sel = i;
                     }
-                    // FULLAPP_FF_FOLDED=components,CustomCode: those explorer folders folded, as in the capture.
                     if let Ok(names) = std::env::var("FULLAPP_FF_FOLDED") {
                         for name in names.split(',').filter(|n| !n.is_empty()) {
                             ctx.data_mut(|d| d.insert_persisted(egui::Id::new(("explorer_folder", name)), false));
@@ -1036,15 +1015,10 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                     }
                     if let Some(id) = named_component { app.editing = Editing::Component(id); }
                     else if let Some(id) = named_page.or(page) { app.editing = Editing::Page(id); }
-                    // The rewrite dialog of the custom code covers the canvas: not in these captures.
                     if std::env::var("FULLAPP_FF_REWRITES").is_err() { app.dialogs.code_rewrites.clear(); }
-                    // FULLAPP_FF_SELECT=<widget name, else kind, then #n>: that widget selected (the n-th of that
-                    // name, from 0), and FULLAPP_FF_RIGHT=<Properties|Actions|DynamicChildren|BackendQuery> the right
-                    // panel's tab, to capture the panels as the original's (rubriques captures).
                     if let Ok(want) = std::env::var("FULLAPP_FF_SELECT") {
                         let (name, nth) = want.split_once('#').map(|(n, i)| (n.to_string(), i.parse::<usize>().unwrap_or(0))).unwrap_or((want.clone(), 0));
                         let mut found = vec![];
-                        // By its name, its kind, or (an instance) its component's name.
                         let project = &app.project;
                         if let Some(root) = app.root() { root.walk(&mut |n| {
                             let component = (n.kind == crate::core::model::Kind::ComponentRef).then(|| project.component(n.props.component()).map(|c| c.name.clone())).flatten();
@@ -1053,8 +1027,6 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                         }); }
                         if let Some(id) = found.get(nth) { app.selected = Some(*id); }
                     }
-                    // FULLAPP_FF_FLOW=1: the selected widget's first flow open in the Action Flow Editor (the page's On Page
-                    // Load with nothing selected).
                     if std::env::var("FULLAPP_FF_FLOW").is_ok() {
                         let target = match app.selected { Some(id) => crate::action::FlowTarget::Widget(id), None => match app.editing { Editing::Page(p) => crate::action::FlowTarget::PageLoad(p), _ => crate::action::FlowTarget::Widget(0) } };
                         let trigger = app.selected.and_then(|id| app.root().and_then(|r| r.find(id)).and_then(|n| n.flows.first().map(|f| f.trigger))).unwrap_or(crate::core::model::Trigger::OnTap);
@@ -1064,9 +1036,6 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                         app.right = match tab.as_str() { "Actions" => crate::studio::RightTab::Actions, "DynamicChildren" => crate::studio::RightTab::DynamicChildren,
                             "BackendQuery" => crate::studio::RightTab::BackendQuery, "LocalState" => crate::studio::RightTab::LocalState, _ => crate::studio::RightTab::Properties };
                     }
-                    // FULLAPP_WIDGET_TEST=<palette label>: that widget as the palette adds it, alone
-                    // in a new blank page (app bar, Column), nothing selected, as the original's
-                    // WidgetsTest page shows one dropped widget (rebuild-after/22-widget-captures).
                     if let Ok(label) = std::env::var("FULLAPP_WIDGET_TEST") {
                         use crate::core::model::*;
                         let kinds: Vec<Kind> = PALETTE.iter().flat_map(|c| c.kinds.iter().copied()).collect();
@@ -1173,11 +1142,9 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
             let mut variable_button = None;
             let mut variable_target = None;
             let mut variable_scroll_point = None;
-            // After the audit's own fixtures, so a parity state's setup has the last word.
             if name.starts_with('P') || name.starts_with("R-") || name.starts_with('F') { crate::gate::panel_parity::setup(name, &mut app, &ctx); }
             let mut prev_shapes: Vec<egui::epaint::ClippedShape> = vec![];
             let mut held = None;
-            // Multiple frames let egui settle its panels, fonts and scroll areas.
             for frame in 0..120 {
                 let scripted = crate::gate::panel_parity::events(name, frame, &prev_shapes, &mut held);
                 if name == "Storyboard-Focus" && frame == 60 {
@@ -1259,7 +1226,6 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
             }
             let out = output.unwrap();
             if name.starts_with("R-") {
-                // The right panel's texts, top to bottom, for the right-panel parity comparison.
                 let mut texts: Vec<(f32, f32, String)> = vec![];
                 fn walk(shape: &egui::Shape, clip: egui::Rect, out: &mut Vec<(f32, f32, String)>) {
                     match shape {
@@ -1275,7 +1241,6 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                 std::fs::write(dir.join(format!("{name}.json")), serde_json::to_string(&rows)?)?;
             }
             if name.starts_with("Imported-FlutterFlow-") {
-                // Where the device screen sits, to crop it beside the original's capture.
                 if let Some(r) = ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("canvas_capture_rect"))) {
                     std::fs::write(dir.join(format!("{name}-{w}-screen.json")), serde_json::json!([r.min.x, r.min.y, r.max.x, r.max.y]).to_string())?;
                 }
@@ -1432,8 +1397,6 @@ pub(crate) mod ui_test {
         click_at(ctx, app, size, pos);
     }
 
-    /// The centre of a widget of the canvas (or of the preview) whose text, label or hint is `label`, in the last frame
-    /// drawn: the canvas's text is SkParagraph's, painted as textures, not egui text shapes (`canvas_placed`).
     pub fn canvas_text_at(ctx: &Context, app: &FlowApp, label: &str) -> Option<egui::Pos2> {
         if let Some((_, r)) = crate::render::layout::paint::painted_texts(ctx).into_iter().find(|(t, r)| t == label && r.is_positive()) {
             return Some(r.center());
@@ -1452,7 +1415,6 @@ pub(crate) mod ui_test {
         placed.iter().filter(|p| ids.contains(&p.id) && p.rect.is_positive()).max_by_key(|p| p.depth).map(|p| p.rect.center())
     }
 
-    /// One character typed in the focused field.
     pub fn type_char(ctx: &Context, app: &mut FlowApp, size: [f32; 2], c: char) {
         frame(ctx, app, size, vec![egui::Event::Text(c.to_string())]);
     }
@@ -1473,7 +1435,6 @@ pub(crate) mod ui_test {
             let mut app = FlowApp::for_test_sample(&ctx);
             app.left = LeftTab::Firestore;
             app.project.setup().collections.clear();
-            // "+" opens Create Collection; the gear opens Firestore Settings (panels/06-firestore).
             click(&ctx, &mut app, size, "+");
             frame(&ctx, &mut app, size, vec![egui::Event::Text("users".into())]);
             click(&ctx, &mut app, size, "Create");

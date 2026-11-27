@@ -96,7 +96,6 @@ pub fn create_nav_bar_component(project: &mut Project) -> Result<u64, String> {
     Ok(id)
 }
 
-
 pub fn nav_component_sides(project: &Project, key: &setting::Key) -> [f32; 4] {
     let mut sides = [0.0; 4];
     for (i, v) in key.get(project).split(',').take(4).enumerate() {
@@ -156,4 +155,3 @@ mod tests {
         assert!(crate::export::codegen::main_file(&p).text.contains("BottomNavigationBar("));
     }
 }
-

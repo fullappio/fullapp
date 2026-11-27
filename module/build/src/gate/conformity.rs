@@ -1,26 +1,3 @@
-//! The conformity inventory of the local marketplace: every widget type, widget property, trigger, action and value
-//! source the templates' archives hold, how many templates and occurrences use it, and for each whether FullApp
-//! (a) reads it at the import, (b) draws it on the canvas and in the preview, (c) shows it in the properties panel
-//! (or the Actions panel), and (d) exports it in the Flutter code.
-//!
-//! The states are measured, not declared: one occurrence of each property (each trigger, action and source) is
-//! changed in its archive — its value perturbed (a number moved, a flag flipped, a colour or a text changed), else
-//! the value removed — and the template imported again as « Clone for Free » does. The property is read when the
-//! project differs; drawn when the canvas (the preview) of its page draws differently; shown when the panel of its
-//! widget does; exported when the code of its page or component does. Each comparison is first made between two
-//! imports of the unchanged archive: what differs between them (an animation, a time) can't be told and says so.
-//!
-//! A property is measured where its value isn't the one most templates give it (often FlutterFlow's default, which
-//! changes nothing), changed to another value the templates give it, then perturbed, then removed; one that isn't read
-//! there is measured again in up to two other templates. A source is measured in up to three of the places it is used
-//! (a padding, a text, an action's value). The canvas and the preview are compared with the pictures they draw (the
-//! texts and layers FullApp rasterizes into textures), not only their shapes.
-//!
-//! `fullapp --conformity <marketplace-local | folder of zips> [--only <id>,…] [--jobs <n>] [--json <report.json>]
-//!  [--markdown <file.md>] [--no-ui] [--limit <n>]`
-//!
-//! `--no-ui` leaves out (b) and (c) (no frames drawn); `--limit <n>` measures the first n properties only.
-
 use crate::core::model::{Kind, Node, Project};
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -29,16 +6,11 @@ use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
-/// What a measure found for one state.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub enum State {
-    /// The change shows.
     Yes,
-    /// It doesn't.
     No,
-    /// The unchanged archive itself gives two different results (an animation, a time): nothing can be told.
     Unstable,
-    /// Not measured (the property isn't read, a component's widget has no preview, `--no-ui`).
     Na,
 }
 
@@ -48,10 +20,8 @@ impl State {
     }
 }
 
-/// One line of the inventory.
 #[derive(Clone, Debug, serde::Serialize)]
 pub struct Row {
-    /// "widget", "property", "trigger", "action" or "source".
     pub family: &'static str,
     pub name: String,
     pub templates: usize,
@@ -61,20 +31,15 @@ pub struct Row {
     pub preview: State,
     pub panel: State,
     pub export: State,
-    /// How it was measured, or why not (the mutation, the template).
     pub note: String,
 }
 
-/// An occurrence of something of the archives: the file it is in, the path to it there, the widget's key.
 #[derive(Clone, Debug)]
 struct Site {
     template: Source,
-    /// Files in the template (the smallest template is measured).
     size: usize,
     file: String,
-    /// Where the thing to change is in the file's JSON ("props.text.textValue"; "" for the whole file).
     path: Vec<String>,
-    /// The widget the file is (or holds the action of), by its key.
     key: String,
 }
 
@@ -83,13 +48,10 @@ struct Tally {
     templates: BTreeSet<String>,
     occurrences: usize,
     site: Option<Site>,
-    /// The values it is given (a property's) or the places it is used in (a source's), with how many times.
     values: BTreeMap<String, usize>,
-    /// The smallest template's site for each of those values.
     by_value: BTreeMap<String, Site>,
 }
 
-/// The distinct values kept for a row (the others are counted with the first ones).
 const VALUES_KEPT: usize = 24;
 
 impl Tally {
@@ -107,13 +69,10 @@ impl Tally {
         if self.site.as_ref().is_none_or(|s| site.size < s.size) { self.site = Some(site); }
     }
 
-    /// The value most occurrences have (for a property, mostly FlutterFlow's default).
     fn mode(&self) -> Option<&String> {
         self.values.iter().max_by_key(|(_, n)| **n).map(|(v, _)| v)
     }
 
-    /// Where to measure it: up to three sites of templates whose value isn't the most common one (the smallest
-    /// templates first), else the smallest template's.
     fn sites(&self) -> Vec<Site> {
         let mode = self.mode();
         let mut others: Vec<&Site> = self.by_value.iter().filter(|(v, _)| Some(*v) != mode).map(|(_, s)| s).collect();
@@ -127,7 +86,6 @@ impl Tally {
         out
     }
 
-    /// The values the templates give it, the most common first: what a measure changes a value to.
     fn observed(&self) -> Vec<Value> {
         let mut v: Vec<(&String, &usize)> = self.values.iter().collect();
         v.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
@@ -135,7 +93,6 @@ impl Tally {
     }
 }
 
-/// What a measure compares of a value: its typed value (`inputValue`), else the value itself, as JSON.
 fn value_key(v: &Value) -> String {
     let v = v.as_object().filter(|o| is_value(o)).and_then(|o| o.get("inputValue")).unwrap_or(v);
     let text = v.to_string();
@@ -144,7 +101,6 @@ fn value_key(v: &Value) -> String {
     format!("{}…", &text[..end])
 }
 
-/// The value at `path` in `v`.
 fn value_at<'a>(v: &'a Value, path: &[String]) -> Option<&'a Value> {
     path.iter().try_fold(v, |x, p| match x { Value::Array(a) => a.get(p.parse::<usize>().ok()?), Value::Object(o) => o.get(p), _ => None })
 }
@@ -158,12 +114,10 @@ struct Inventory {
     sources: BTreeMap<String, Tally>,
 }
 
-/// A value FlutterFlow keeps as a value (typed or bound), where a property's path ends.
 fn is_value(o: &Map<String, Value>) -> bool {
     ["inputValue", "variable", "mostRecentInputValue"].iter().any(|k| o.contains_key(*k))
 }
 
-/// The paths to a widget's properties (`props`): each down to a value or a plain setting, lists by their first entry.
 fn property_paths(v: &Value, prefix: &mut Vec<String>, out: &mut Vec<Vec<String>>) {
     match v {
         Value::Object(o) if o.is_empty() => {}
@@ -182,12 +136,10 @@ fn property_paths(v: &Value, prefix: &mut Vec<String>, out: &mut Vec<Vec<String>
     }
 }
 
-/// The property's name in the inventory: its path, list entries as `[]`.
 fn path_name(path: &[String]) -> String {
     path.iter().map(|p| if p.parse::<usize>().is_ok() { "[]".to_string() } else { p.clone() }).collect::<Vec<_>>().join(".").replace(".[]", "[]")
 }
 
-/// The name of an action (`{key, navigate: {…}}`): its kind, with its `type` when it has one (`auth:LOGIN`).
 fn action_name(a: &Map<String, Value>) -> Option<(String, String)> {
     let (k, v) = a.iter().find(|(k, _)| !matches!(k.as_str(), "key" | "shouldSetState" | "disableAction" | "outputVariableName" | "actionName" | "nonBlocking"))?;
     let ty = v.get("type").and_then(Value::as_str).filter(|t| !t.is_empty());
@@ -225,7 +177,6 @@ fn scan(path: &Source, inv: &Mutex<Inventory>) {
                 local.triggers.entry(t.to_string()).or_default().add(&template, at(vec![]), None);
             }
         }
-        // The actions (in the triggers, the action blocks) and the value sources, anywhere.
         let mut stack: Vec<(Vec<String>, &Value)> = vec![(vec![], &v)];
         while let Some((p, x)) = stack.pop() {
             match x {
@@ -239,7 +190,6 @@ fn scan(path: &Source, inv: &Mutex<Inventory>) {
                     }
                     if let Some(Value::String(s)) = o.get("source") {
                         if s.chars().all(|c| c.is_ascii_uppercase() || c == '_') && o.len() > 1 && p.last().is_some_and(|l| l == "variable") {
-                            // Where it is used (« padding/leftValue », « textValue », an action's value): its places.
                             let place = p.iter().rev().skip(1).filter(|x| x.parse::<usize>().is_err()).take(2).cloned().collect::<Vec<_>>().join("/");
                             local.sources.entry(s.clone()).or_default().add(&template, at(p.clone()), Some(json!(place).to_string()));
                         }
@@ -277,13 +227,8 @@ fn scan(path: &Source, inv: &Mutex<Inventory>) {
     merge(&mut all.sources, local.sources);
 }
 
-// ---------------------------------------------------------------- measuring
-
-/// Ids made from here are above every number of a project's values: they're told apart (`normal`).
 const ID_FLOOR: u64 = 1 << 40;
 
-/// A JSON text with its ids (made by `new_id`, above `ID_FLOOR`) numbered in the order they come, and the long
-/// numbers in its texts (ids written in a text) blanked: two imports of the same archive give the same text.
 fn normal(v: &Value) -> String {
     fn walk(v: &Value, ids: &mut BTreeMap<u64, usize>) -> Value {
         match v {
@@ -300,7 +245,6 @@ fn normal(v: &Value) -> String {
     walk(v, &mut BTreeMap::new()).to_string()
 }
 
-/// A text's runs of 13 digits or more (ids above `ID_FLOOR`) as `#`.
 fn blank_ids(s: &str) -> String {
     if !s.bytes().any(|b| b.is_ascii_digit()) { return s.to_string() }
     let mut out = String::with_capacity(s.len());
@@ -320,7 +264,6 @@ enum Owner {
     Component(u64),
 }
 
-/// One import of a template's files, and what is compared of it.
 struct Snapshot {
     project: Project,
     report: crate::import::flutterflow::Report,
@@ -335,7 +278,6 @@ fn import(files: &BTreeMap<String, String>, cache: Option<&Path>) -> Option<Snap
     Some(Snapshot { project, report, whole })
 }
 
-/// The widget (or the page, for a Scaffold) an archive's key went to, and where it is.
 fn locate(s: &Snapshot, key: &str) -> Option<(Owner, Option<u64>)> {
     let p = &s.project;
     if let Some(page) = s.report.page_keys.get(key).and_then(|id| p.page(*id)) { return Some((Owner::Page(page.id), None)) }
@@ -353,7 +295,6 @@ fn locate(s: &Snapshot, key: &str) -> Option<(Owner, Option<u64>)> {
     None
 }
 
-/// The owner's name (pages and components keep theirs from one import to the next, their ids don't).
 fn owner_name(p: &Project, o: Owner) -> String {
     match o {
         Owner::Page(id) => p.page(id).map(|x| format!("page {}", x.name)).unwrap_or_default(),
@@ -361,15 +302,12 @@ fn owner_name(p: &Project, o: Owner) -> String {
     }
 }
 
-/// The owner found again by its name in another import.
 fn same_owner(p: &Project, name: &str) -> Option<Owner> {
     if let Some(n) = name.strip_prefix("page ") { return p.pages.iter().find(|x| x.name == n).map(|x| Owner::Page(x.id)) }
     let n = name.strip_prefix("component ")?;
     p.components.iter().find(|c| c.name == n).map(|c| Owner::Component(c.id))
 }
 
-/// The exported code of a page — its file and `lib/main.dart`, where its nav bar item (`navBarItem`), route and title
-/// go — or of a component (its file).
 fn code(p: &Project, o: Owner) -> String {
     let file = std::panic::catch_unwind(|| match o {
         Owner::Page(id) => p.page(id).map(|page| format!("{}\n{}", crate::export::codegen::page_file(p, page).text, crate::export::codegen::main_file(p).text)),
@@ -379,7 +317,6 @@ fn code(p: &Project, o: Owner) -> String {
 }
 
 const SCREEN: [f32; 2] = [1500.0, 2600.0];
-/// Where the properties panel begins on that screen (`panel_dump`).
 const PANEL_X: f32 = 1150.0;
 
 fn frame(ctx: &egui::Context, app: &mut crate::studio::FlowApp) -> egui::FullOutput {
@@ -390,8 +327,6 @@ fn frame(ctx: &egui::Context, app: &mut crate::studio::FlowApp) -> egui::FullOut
     }, |ctx| app.draw_ui(ctx))
 }
 
-/// What the editor draws with the widget selected: the canvas and the panel (the `tab` of the right side), each as a
-/// fingerprint; with `preview`, the preview of the page instead of the canvas.
 fn drawn(p: &Project, owner: Owner, id: Option<u64>, tab: crate::studio::RightTab, preview: bool) -> Option<(u64, u64)> {
     use std::hash::{Hash, Hasher};
     let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -402,8 +337,6 @@ fn drawn(p: &Project, owner: Owner, id: Option<u64>, tab: crate::studio::RightTa
         app.selected = id;
         app.right = tab;
         if preview { app.start_preview(); }
-        // What each texture holds (the texts and layers FullApp rasterizes, the pictures), from every frame's uploads:
-        // a text drawn in another colour is another picture on the same rectangle.
         let mut pictures: std::collections::HashMap<egui::TextureId, u64> = std::collections::HashMap::new();
         let keep = |out: &egui::FullOutput, pictures: &mut std::collections::HashMap<egui::TextureId, u64>| {
             for (id, delta) in &out.textures_delta.set {
@@ -438,10 +371,7 @@ fn drawn(p: &Project, owner: Owner, id: Option<u64>, tab: crate::studio::RightTa
     run.ok()
 }
 
-/// What a shape draws, without what changes from one drawing to the next: where the font atlas placed its glyphs, the
-/// textures' numbers (pictures loaded in another order).
 fn fingerprint(shape: &egui::Shape, pictures: &std::collections::HashMap<egui::TextureId, u64>) -> String {
-    // A texture by what it holds (the font atlas, laid out anew each time, is left out).
     let picture = |id: &egui::TextureId| if *id == egui::TextureId::default() { String::new() } else { format!(" P{:?}", pictures.get(id)) };
     match shape {
         egui::Shape::Vec(v) => v.iter().map(|s| fingerprint(s, pictures)).collect::<Vec<_>>().join(";"),
@@ -456,19 +386,14 @@ fn fingerprint(shape: &egui::Shape, pictures: &std::collections::HashMap<egui::T
         egui::Shape::Callback(c) => format!("C{:?}", c.rect),
         other => {
             let d = format!("{other:?}");
-            // A rectangle's picture: its texture's number left out, what it holds kept.
             let texture = match other { egui::Shape::Rect(r) => r.brush.as_ref().map(|b| picture(&b.fill_texture_id)).unwrap_or_default(), _ => String::new() };
             match d.find("fill_texture_id") { Some(i) => format!("{}{texture}", &d[..i]), None => d }
         }
     }
 }
 
-/// What FlutterFlow keeps for its editor only, which its generated code never reads: the last value typed before a
-/// binding (`mostRecentInputValue`), what the builder shows for a variable (`uiBuilderValue`), the template an AppBar
-/// was made from (`templateType`), how the padding editor shows its sides (`padding.type`).
 const EDITOR_ONLY: &[&str] = &["mostRecentInputValue", "uiBuilderValue", "templateType"];
 
-/// `v` without what only FlutterFlow's editor reads (`EDITOR_ONLY`, a padding's `type`).
 fn without_editor_only(v: &Value) -> Value {
     match v {
         Value::Object(o) => Value::Object(o.iter().filter(|(k, x)| !EDITOR_ONLY.contains(&k.as_str())
@@ -479,16 +404,11 @@ fn without_editor_only(v: &Value) -> Value {
     }
 }
 
-/// Whether the change made at `site` (`files` → `changed`) touches only what FlutterFlow's editor reads
-/// (`EDITOR_ONLY`): its generated code is the same, so the export has nothing to show.
 fn editor_only(files: &BTreeMap<String, String>, changed: &BTreeMap<String, String>, site: &Site) -> bool {
     let (Some(a), Some(b)) = (crate::import::flutterflow::yaml(files, &site.file), crate::import::flutterflow::yaml(changed, &site.file)) else { return false };
     a != b && without_editor_only(&a) == without_editor_only(&b)
 }
 
-/// Rows whose measured change can't show in FlutterFlow's code either, where the inventory measures them, and why
-/// (each checked in its template: the setting is read under a switch that is off there, or isn't one FlutterFlow
-/// writes).
 const NOT_IN_FLUTTERFLOW_CODE: &[(&str, &str)] = &[
     ("ProgressBar.progressBar.text.themeStyle", "the bar's text is empty: FlutterFlow writes no centre Text to style"),
     ("PageView.pageView.indicatorOptions.alignment.xValue", "the page view has no indicator (hasIndicator off): its alignment isn't written"),
@@ -517,15 +437,10 @@ const NOT_IN_FLUTTERFLOW_CODE: &[(&str, &str)] = &[
     ("MediaDisplay.mediaDisplay.image.pathValue", "the picture FlutterFlow's builder shows while the media comes from a variable: not in its code"),
 ];
 
-/// Why a measured change can't show in FlutterFlow's code either, for the widget `id`: an Expanded / Flexible
-/// (`expanded.expandedType`) under a parent that isn't a Row, a Column or a Flex, where FlutterFlow doesn't offer it
-/// and its code doesn't write it.
 fn inapplicable(p: &Project, id: Option<u64>, row: &str) -> Option<&'static str> {
-    // An authentication action in a template without authentication: FlutterFlow generates no sign-in either.
     if row.starts_with("auth:") && !crate::core::project_setting::auth::ENABLED.on(p) {
         return Some("the template has no authentication set up: FlutterFlow writes no authentication call either");
     }
-    // A nav bar item of an app without a nav bar (navBar show off): FlutterFlow writes no nav bar to put it in.
     if row.starts_with("Scaffold.scaffold.navBarItem.") && !p.show_nav_bar {
         return Some("the app has no nav bar (navBar show off): FlutterFlow writes none of its pages' items");
     }
@@ -546,8 +461,6 @@ fn inapplicable(p: &Project, id: Option<u64>, row: &str) -> Option<&'static str>
     None
 }
 
-/// Whether the widget `id` is under a child after the first of a widget whose children are generated from a list
-/// (Generate Dynamic Children): only the first child is the items' template, the others aren't in the code.
 fn after_first_generated(p: &Project, id: u64) -> bool {
     for root in p.roots() {
         if root.find(id).is_none() { continue }
@@ -562,8 +475,6 @@ fn after_first_generated(p: &Project, id: u64) -> bool {
     false
 }
 
-/// Why the setting `row` of the widget `n` can't show in FlutterFlow's code, by what the widget is: a setting read
-/// under a switch that is off there, or that another of its settings takes the place of.
 fn not_written_here(n: &Node, row: &str) -> Option<&'static str> {
     let tail = row.split_once('.').map(|(_, t)| t).unwrap_or(row);
     if let Some(why) = crate::widget::spec(n.kind).and_then(|s| (s.unwritten)(n, tail)) { return Some(why) }
@@ -571,39 +482,28 @@ fn not_written_here(n: &Node, row: &str) -> Option<&'static str> {
         .then_some("the text is bound to a variable: the typed one isn't written")
 }
 
-/// How one occurrence is changed.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Change {
-    /// Its value changed to another one the templates give it (`Job::observed`).
     Observed,
-    /// Its value moved (a number, a flag, a colour, a text).
     Perturb,
-    /// Its value removed.
     Remove,
 }
 
-/// A JSON value perturbed in place: false when it has nothing to perturb.
 fn perturb(v: &mut Value) -> bool {
     perturb_as(v, false)
 }
 
-/// Whether the setting at `path` is a whole number (a step, a count, an index, lines): its 0 or 1 is moved by 7, not
-/// halved as an opacity or a fraction (a count controller's step of 0.5 means nothing).
 fn whole_number(path: &[String]) -> bool {
     path.last().is_some_and(|k| ["step", "count", "index", "lines", "length", "decimal", "places", "months", "items"].iter().any(|w| k.to_lowercase().contains(w)))
 }
 
-/// What names another part of the project in a value (a state variable, a parameter, a field, an enum, a widget, a
-/// function): left as it is by `perturb_as`.
 const REFERENCES: &[&str] = &["fieldIdentifier", "paramIdentifier", "enumIdentifier", "enumElementIdentifier", "nodeKeyRef", "widgetClassNodeKeyRef",
     "customFunction", "customActionIdentifier", "collectionIdentifier", "dataStructIdentifier"];
 
-/// `perturb`, a whole number (`whole_number`) moved by 7.
 fn perturb_as(v: &mut Value, whole: bool) -> bool {
     match v {
         Value::Bool(b) => { *b = !*b; true }
         Value::Number(n) => {
-            // An opacity, a fraction (0 … 1): halved; a size, a count: moved by 7.
             *v = match (n.as_i64(), n.as_f64().unwrap_or(0.0)) {
                 (Some(i), _) if whole => json!(i + 7),
                 (Some(0), _) => json!(0.5),
@@ -614,54 +514,42 @@ fn perturb_as(v: &mut Value, whole: bool) -> bool {
             };
             true
         }
-        // A colour (`{value: "4285887861"}`) or a number written as text.
         Value::String(s) if !s.is_empty() && s.chars().all(|c| c.is_ascii_digit()) => {
             *s = if s == "4294198070" { "4278255360".into() } else { "4294198070".into() };
             true
         }
-        // A theme colour or style, an enum: another one.
         Value::String(s) if !s.is_empty() && s.chars().all(|c| c.is_ascii_uppercase() || c == '_' || c.is_ascii_digit()) => {
             *s = match s.as_str() { "PRIMARY" => "ERROR", "ERROR" => "PRIMARY", "SECONDARY" => "TERTIARY", "BODY_MEDIUM" => "HEADLINE_LARGE",
                 "TITLE_MEDIUM" | "TITLE_LARGE" | "TITLE_SMALL" => "BODY_SMALL", "CENTER" => "END", "START" => "END", "END" => "START",
                 _ => return false }.into();
             true
         }
-        // A decimal written as text (a gradient's transition point « 0.0 », a serializedValue): another number, a
-        // fraction kept between 0 and 1.
         Value::String(s) if s.contains('.') && s.trim().parse::<f64>().is_ok_and(f64::is_finite) => {
             let x: f64 = s.trim().parse().unwrap_or(0.0);
             *s = if (0.0..=1.0).contains(&x) { format!("{}", (x + 1.0) / 2.0) } else { format!("{}", x * 1.5 + 3.0) };
             true
         }
-        // An endless size isn't a text: nothing to perturb (it is removed instead).
         Value::String(s) if s == "Infinity" || s == "-Infinity" => false,
         Value::String(s) => { s.push_str(" ✱"); true }
-        // A colour of the old palette (`paletteColorName`): a theme colour instead (a name with « ✱ » names no colour).
         Value::Object(o) if o.contains_key("paletteColorName") => {
             o.remove("paletteColorName");
             o.insert("themeColor".into(), json!("ERROR"));
             true
         }
         Value::Object(o) => {
-            // The typed value first, then the colour, then any setting.
             for k in ["inputValue", "mostRecentInputValue", "value", "themeColor", "textValue", "translatableText"] {
                 if let Some(x) = o.get_mut(k) { if perturb_as(x, whole) { return true } }
             }
-            // Not the names a value refers to (a variable, a field, a function renamed: unknown to the project, as
-            // FlutterFlow's code can't write it either), the value itself.
             o.iter_mut().filter(|(k, _)| !REFERENCES.contains(&k.as_str())).any(|(_, x)| perturb_as(x, whole))
         }
-        // The first item that has something to perturb.
         Value::Array(a) => a.iter_mut().any(|x| perturb_as(x, whole)),
         Value::Null => false,
     }
 }
 
-/// `files` with the occurrence at `site` changed: None when it can't be.
 fn mutate(files: &BTreeMap<String, String>, site: &Site, change: Change, observed: &[Value]) -> Option<BTreeMap<String, String>> {
     let mut out = files.clone();
     if site.path.is_empty() {
-        // The whole file (a trigger): removed.
         if change != Change::Remove { return None }
         out.remove(&site.file);
         return Some(out);
@@ -676,11 +564,9 @@ fn mutate(files: &BTreeMap<String, String>, site: &Site, change: Change, observe
         (Change::Observed, parent) => {
             let target = match parent { Value::Array(a) => a.get_mut(last.parse::<usize>().ok()?)?, Value::Object(o) => o.get_mut(last)?, _ => return None };
             let now = value_key(target);
-            // Another value, not the same number written otherwise (85 and 85.0).
             let number = |t: &str| t.trim_matches('"').parse::<f64>().ok();
             let other = observed.iter().find(|x| x.to_string() != now && (number(&x.to_string()).is_none() || number(&x.to_string()) != number(&now)))?.clone();
             match target {
-                // A typed value: the other one typed (a binding left as it is).
                 Value::Object(o) if is_value(o) => {
                     if o.contains_key("mostRecentInputValue") { o.insert("mostRecentInputValue".into(), other.clone()); }
                     o.insert("inputValue".into(), other);
@@ -698,23 +584,16 @@ fn mutate(files: &BTreeMap<String, String>, site: &Site, change: Change, observe
     Some(out)
 }
 
-/// What to measure of one row.
 struct Job {
     row: usize,
-    /// The row's name (`Image.expanded.expandedType`).
     name: String,
-    /// Where to measure it, in order: the next one when the first isn't read (`Tally::sites`).
     sites: Vec<Site>,
-    /// The values the templates give it, the most common first (`Change::Observed`).
     observed: Vec<Value>,
-    /// The changes to try, in order, until one is read.
     changes: &'static [Change],
-    /// Drawn on the canvas (widgets' properties, sources), shown in the panel's `tab`.
     canvas: bool,
     tab: crate::studio::RightTab,
 }
 
-/// The states of each job of one template.
 fn measure(template: &Source, jobs: &[(&Job, &Site)], ui: bool, results: &Mutex<Vec<(usize, [State; 5], String)>>) {
     let Ok(files) = template.files() else { return };
     let cache = template.cache();
@@ -728,7 +607,6 @@ fn measure(template: &Source, jobs: &[(&Job, &Site)], ui: bool, results: &Mutex<
         let mut states = [State::Na; 5];
         let mut note = String::new();
         let Some((owner, id)) = locate(&base, &site.key) else {
-            // Outside the widgets (the app state, an action block, the authentication): the project and all its code.
             results.lock().unwrap().push((job.row, app_level(&files, cache, &base, &again, whole_stable, job, site), format!("{}: {} (the app's)", template.id(), site.file)));
             continue;
         };
@@ -760,8 +638,6 @@ fn measure(template: &Source, jobs: &[(&Job, &Site)], ui: bool, results: &Mutex<
             Some(o) if !code_stable => { let _ = o; State::Unstable }
             Some(o) => if code(&m.project, o) != base_code { State::Yes } else { State::No },
         };
-        // What FlutterFlow's code doesn't show either: not measured (a metadata of its editor, an Expanded it can't write,
-        // the one value every template gives it removed: FlutterFlow's default, the same code).
         if states[4] == State::No {
             let why = if metadata { Some("editor metadata, not in FlutterFlow's code") }
                 else if change == Change::Remove && job.observed.len() == 1 { Some("one value in every template, removed: FlutterFlow's default, the same code") }
@@ -770,7 +646,6 @@ fn measure(template: &Source, jobs: &[(&Job, &Site)], ui: bool, results: &Mutex<
                 else { inapplicable(&base.project, id, &job.name) };
             if let Some(why) = why { states[4] = State::Na; note = format!("{note} — {why}"); }
         }
-        // What was changed where the export didn't follow, for a look (FULLAPP_CONFORMITY_DUMP=<folder>).
         if states[4] == State::No {
             if let Some(dir) = std::env::var_os("FULLAPP_CONFORMITY_DUMP") {
                 let at = |f: &BTreeMap<String, String>| crate::import::flutterflow::yaml(f, &site.file).and_then(|v| value_at(&v, &site.path).cloned());
@@ -803,7 +678,6 @@ fn measure(template: &Source, jobs: &[(&Job, &Site)], ui: bool, results: &Mutex<
     }
 }
 
-/// The states of something outside the widgets: read when the project differs, exported when its code does.
 fn app_level(files: &BTreeMap<String, String>, cache: Option<&Path>, base: &Snapshot, again: &Snapshot, whole_stable: bool, job: &Job, site: &Site) -> [State; 5] {
     let all = |p: &Project| blank_ids(&std::panic::catch_unwind(|| crate::export::codegen::all_files(p).into_iter().map(|f| f.text).collect::<Vec<_>>().join("\n")).unwrap_or_default());
     for change in job.changes {
@@ -812,19 +686,13 @@ fn app_level(files: &BTreeMap<String, String>, cache: Option<&Path>, base: &Snap
         if m.whole == base.whole { continue }
         let code = all(&base.project);
         let export = if all(&again.project) != code { State::Unstable } else if all(&m.project) != code { State::Yes } else { State::No };
-        // A metadata of FlutterFlow's editor (an AppBar's template): not in its code either.
         let export = if export == State::No && editor_only(files, &files2, site) { State::Na } else { export };
         return [State::Yes, State::Na, State::Na, State::Na, export];
     }
     [if whole_stable { State::No } else { State::Unstable }, State::Na, State::Na, State::Na, State::Na]
 }
 
-// ---------------------------------------------------------------- the widget types
-
-/// A widget type's states, from FullApp's registry: the kind it is read as (an unknown type is a labelled box), whether
-/// the exact engine lays it out (drawn by its parent: a span, a tab), whether it has panel rows, and its code.
 fn widget_states(ty: &str, kinds: &std::collections::HashMap<&'static str, Kind>) -> ([State; 5], String) {
-    // The Scaffold, its parts and a placeholder are the page's (its settings, its slots).
     let page_part = matches!(ty, "Scaffold" | "AppBar" | "Drawer" | "EndDrawer" | "FloatingActionButton" | "PlaceholderWidget");
     let Some(kind) = kinds.get(ty).copied() else {
         return if page_part { ([State::Yes, State::Yes, State::Yes, State::Yes, State::Yes], "a part of the page (Page::slots, page settings)".into()) }
@@ -838,27 +706,22 @@ fn widget_states(ty: &str, kinds: &std::collections::HashMap<&'static str, Kind>
     ([State::Yes, drawn, drawn, panel, State::Yes], format!("{kind:?}{}", if by_parent { ", drawn and exported by its parent" } else { "" }))
 }
 
-// ---------------------------------------------------------------- the report
-
 pub fn run(args: &crate::cli::Args) -> Result<(), String> {
     let dir = args.value("--conformity").ok_or("--conformity <marketplace-local | folder of zips>")?;
     let only: Vec<String> = args.value("--only").map(|s| s.split(',').map(str::to_string).collect()).unwrap_or_default();
     let ui = !args.has("--no-ui");
     let limit: usize = args.value("--limit").and_then(|l| l.parse().ok()).unwrap_or(usize::MAX);
-    // The editor drawn for each measure holds a template's pictures: a few at a time (12 ran this machine out of memory).
     let jobs_n: usize = args.value("--jobs").and_then(|j| j.parse().ok())
         .unwrap_or_else(|| (std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4) / 3).clamp(1, 6));
     let paths: Vec<Source> = Source::all(Path::new(&dir))?.into_iter().filter(|s| only.is_empty() || only.contains(&s.id())).collect();
     crate::core::model::ids_from(ID_FLOOR);
     let began = std::time::Instant::now();
-    // 1. What the archives hold.
     let inv = Mutex::new(Inventory::default());
     let next = AtomicUsize::new(0);
     std::thread::scope(|s| for _ in 0..jobs_n { s.spawn(|| while let Some(p) = paths.get(next.fetch_add(1, Ordering::SeqCst)) { scan(p, &inv) }); });
     let inv = inv.into_inner().unwrap();
     println!("{} templates: {} widget types, {} properties, {} triggers, {} actions, {} value sources ({:.0} s)", paths.len(), inv.widgets.len(),
         inv.props.len(), inv.triggers.len(), inv.actions.len(), inv.sources.len(), began.elapsed().as_secs_f32());
-    // 2. The rows, and what to measure of each.
     let kinds = crate::import::flutterflow::kinds();
     let mut rows = vec![];
     let mut jobs = vec![];
@@ -886,13 +749,11 @@ pub fn run(args: &crate::cli::Args) -> Result<(), String> {
         rows.push(row("action", name.clone(), t));
     }
     for (name, t) in &inv.sources {
-        // The bound value removed: what it gave is gone. In up to three of the places it is used.
         let sites = t.sites();
         let canvas = sites.first().is_some_and(|site| site.file.contains("/node/") && !site.file.contains("/trigger_actions/"));
         jobs.push(Job { row: rows.len(), name: name.clone(), sites, observed: vec![], changes: REMOVE, canvas, tab: if canvas { crate::studio::RightTab::Properties } else { crate::studio::RightTab::Actions } });
         rows.push(row("source", name.clone(), t));
     }
-    // 3. Measured, by template (its imports made once); what isn't read at its first site, at the next one.
     let mut pending: Vec<&Job> = jobs.iter().collect();
     for attempt in 0..3 {
         let mut by_template: BTreeMap<String, (Source, Vec<(&Job, &Site)>)> = BTreeMap::new();
@@ -908,7 +769,6 @@ pub fn run(args: &crate::cli::Args) -> Result<(), String> {
         let done = AtomicUsize::new(0);
         std::thread::scope(|s| for _ in 0..jobs_n {
             s.spawn(|| while let Some((t, js)) = groups.get(next.fetch_add(1, Ordering::SeqCst)) {
-                // A template that panics is that template's rows left unmeasured, not the inventory's end.
                 if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| measure(t, js, ui, &results))).is_err() {
                     for (j, _) in js { results.lock().unwrap().push((j.row, [State::Na; 5], format!("{}: the measure panicked", t.id()))); }
                 }
@@ -918,16 +778,12 @@ pub fn run(args: &crate::cli::Args) -> Result<(), String> {
         });
         for (i, [a, b, p, c, d], note) in results.into_inner().unwrap() {
             let r = &mut rows[i];
-            // Another site's measure counts once it reads the change where the first didn't, or exports it where the
-            // first didn't (a setting measured under a switch that is off there: a hover colour without the hover
-            // style); the first one's stays otherwise.
             if attempt == 0 || (a == State::Yes && (r.read != State::Yes || (r.export == State::No && d == State::Yes))) {
                 (r.read, r.canvas, r.preview, r.panel, r.export, r.note) = (a, b, p, c, d, note);
             }
         }
         pending.retain(|j| (rows[j.row].read == State::No || rows[j.row].export == State::No) && matches!(rows[j.row].family, "property" | "source"));
     }
-    // 4. The table.
     let mut md = String::from("| family | name | templates | occurrences | a read | b canvas | b preview | c panel | d export | note |\n|---|---|---:|---:|:-:|:-:|:-:|:-:|:-:|---|\n");
     for r in &rows {
         md.push_str(&format!("| {} | `{}` | {} | {} | {} | {} | {} | {} | {} | {} |\n", r.family, r.name.replace('|', "\\|"), r.templates, r.occurrences,
@@ -1059,7 +915,6 @@ mod tests {
         chart.props.spec.insert("type".into(), "Bar".into());
         assert!(not_written_here(&chart, "Chart.chart.lineChart.lines[].curvedValue").is_some());
         assert!(not_written_here(&chart, "Chart.chart.barChart.barBorderRadius.allValue").is_none());
-        // Under the second child of a generated Column: not in the code.
         let mut p = Project::blank("t");
         let mut column = Node::new(Kind::Column);
         column.inspector.dynamic = Some(Default::default());

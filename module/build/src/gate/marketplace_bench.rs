@@ -1,20 +1,6 @@
-//! The marketplace import bench: every template of the local marketplace (`marketplace-local`, its sources
-//! `templates/<id>.pbtxt`) imported as the « Clone for Free » button does (`marketplace_import::import`, then what
-//! opening the project does: `app::prepare_opened`), with what each one gives: the actions read and left out (by kind
-//! and by reason), the values left unread, and the errors of the problems panel (`diagnostics::of_project`). The media
-//! come from the cache only (the same figures on every run). A folder of « Download Project YAMLs » archives
-//! (`<id>.zip`) is read as well.
-//!
-//! `fullapp --marketplace-bench <marketplace-local | folder of zips> [--only <id>,<id>…] [--json <report.json>] [--verbose] [--export <folder>]`
-//!
-//! `--export <folder>`: each project's Flutter code written as Test Live writes it (`codegen::export`) in
-//! `<folder>/<id>` (a Flutter project made beforehand, `flutter create --platforms=web --empty`, keeps its files),
-//! for `flutter analyze` and `flutter build web`.
-
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// What one archive gave.
 #[derive(Default, serde::Serialize)]
 pub struct Entry {
     pub id: String,
@@ -29,12 +15,10 @@ pub struct Entry {
     pub notes: Vec<String>,
     pub errors: Vec<String>,
     pub warnings: usize,
-    /// The page the project opens on (its name), and the one the archive names as initial.
     pub opens_on: String,
     pub failed: Option<String>,
 }
 
-/// What a bench imports: a template of the marketplace folder, or an archive.
 #[derive(Clone, Debug)]
 pub enum Source {
     Template(std::path::PathBuf, String),
@@ -49,7 +33,6 @@ impl Source {
         }
     }
 
-    /// The templates of `dir` (a marketplace folder, else a folder of archives) in the order of their identifiers.
     pub fn all(dir: &Path) -> Result<Vec<Source>, String> {
         if dir.join("catalog.json").is_file() && dir.join("templates").is_dir() {
             let sources = crate::marketplace::import::Sources::of(dir)?;
@@ -63,7 +46,6 @@ impl Source {
         Ok(paths.into_iter().map(Source::Archive).collect())
     }
 
-    /// The template's files (the archive's, or those FullApp makes from the source).
     pub fn files(&self) -> Result<BTreeMap<String, String>, String> {
         match self {
             Source::Template(root, id) => crate::marketplace::import::Sources::of(root)?.files(id),
@@ -71,7 +53,6 @@ impl Source {
         }
     }
 
-    /// The media cache it is imported with.
     pub fn cache(&self) -> Option<std::path::PathBuf> {
         match self {
             Source::Template(root, _) => crate::marketplace::import::assets::cache_dir(root),
@@ -79,7 +60,6 @@ impl Source {
         }.filter(|c| c.join("index.json").is_file())
     }
 
-    /// The template imported as « Clone for Free » does, its media from the cache only.
     pub fn import(&self) -> Result<(crate::core::model::Project, crate::import::flutterflow::Report), String> {
         match self {
             Source::Template(root, id) => crate::marketplace::import::import(root, id, crate::marketplace::import::Media::Cached),
@@ -88,16 +68,12 @@ impl Source {
     }
 }
 
-/// One template imported and checked.
 pub fn measure(source: &Source) -> Entry {
     measure_project(source).1
 }
 
-/// One template imported and checked, with the project it gives (none when the import failed).
 pub fn measure_project(source: &Source) -> (Option<crate::core::model::Project>, Entry) {
     let mut e = Entry { id: source.id(), ..Default::default() };
-    // As « Clone for Free » imports it: with the templates' media cached beside the catalogue (`template-assets`), else
-    // in $FULLAPP_TEMPLATE_ASSETS (a template's picture outside the cache is an error of its project).
     let result = source.import();
     let (mut project, report) = match result {
         Ok(x) => x,
@@ -131,7 +107,6 @@ pub fn run(args: &crate::cli::Args) -> Result<(), String> {
     let paths: Vec<Source> = Source::all(Path::new(&dir))?.into_iter().filter(|s| only.is_empty() || only.contains(&s.id())).collect();
     let export = args.value("--export").map(std::path::PathBuf::from);
     let entries: Vec<Entry> = paths.iter().map(|p| {
-        // A panic in one import is that archive's failure, not the bench's.
         let (project, mut entry) = std::panic::catch_unwind(|| measure_project(p)).unwrap_or_else(|_| (None, Entry { id: p.id(), failed: Some("the import panicked".into()), ..Default::default() }));
         if let (Some(dir), Some(project)) = (&export, project) {
             let app = dir.join(&entry.id);
@@ -157,7 +132,6 @@ pub fn run(args: &crate::cli::Args) -> Result<(), String> {
         for (k, n) in &e.skips { let s = skips.entry(k.clone()).or_default(); s.0 += n; s.1 += 1; }
         let mut seen = std::collections::BTreeSet::new();
         for m in &e.errors {
-            // The message without what names its place (quoted names, numbers): the kind of error.
             let kind: String = m.split('"').enumerate().map(|(i, s)| if i % 2 == 1 { "…" } else { s }).collect::<Vec<_>>().join("\"");
             let s = errors.entry(kind.clone()).or_default();
             s.0 += 1;

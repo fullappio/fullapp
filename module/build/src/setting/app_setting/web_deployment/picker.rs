@@ -1,7 +1,3 @@
-//! Web Deployment's Branding pickers as FlutterFlow Studio 7.2.44 draws them: the asset field (« Select asset », its
-//! list, its upload button; 52-favicon-liste, 51-hover-envoi-favicon) and the colour field with its picker (swatch, hex
-//! value, ×; Custom / Theme, the saturation square, hue and opacity, HEX, Recent and Project colors;
-//! 53…56-status-bar-*).
 use super::{get, key, normalize_hex, hex_valid, hex_char, tip, Place, STATUS_BAR_DEFAULT};
 use crate::studio::FlowApp;
 use crate::core::project_setting as setting;
@@ -14,11 +10,6 @@ const ERASER: char = '\u{e28f}';
 const TABS: Color32 = Color32::from_rgb(0x25, 0x29, 0x2F);
 const DARK: Color32 = Color32::from_rgb(0x12, 0x14, 0x15);
 
-// ------------------------------------------------------------------------------------------------ assets
-
-/// « 🖼 Select asset ⌄ » (or the asset's name) and the upload button beside it; a click opens the project's images
-/// (the empty state when it has none). `scoped`: the setting is per environment (Social Share Image), else the
-/// app's own (Favicon, shared with App Assets).
 pub fn asset_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect, field: &setting::Key, scoped: bool, extensions: &[&str]) {
     let k = if scoped { key(&app.project, field) } else { field.clone() };
     let current = k.or(&app.project, "");
@@ -35,7 +26,6 @@ pub fn asset_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect, field: &setting::
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     if resp.clicked() { open = !open; }
     let mut upload = false;
-    // The upload button, its tooltip under it.
     let up = Rect::from_center_size(pos2(rect.right() + 20.5, rect.center().y), vec2(28.0, 28.0));
     let ur = ui.interact(up, id.with("upload"), Sense::click());
     if ur.hovered() { ui.painter().rect_filled(up, 6, MENU_HIGHLIGHT); ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
@@ -97,9 +87,6 @@ pub fn asset_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect, field: &setting::
     }
 }
 
-// ------------------------------------------------------------------------------------------------ colours
-
-/// A colour as CSS writes it: `#rrggbb` or `#rrggbbaa` (`#rgb` too).
 fn color_of(hex: &str) -> Option<Color32> {
     if !hex_valid(hex) { return None; }
     let h = normalize_hex(hex);
@@ -111,7 +98,6 @@ fn hex_of(c: Color32) -> String {
     let [r, g, b, a] = c.to_srgba_unmultiplied();
     if a == 255 { format!("#{r:02x}{g:02x}{b:02x}") } else { format!("#{r:02x}{g:02x}{b:02x}{a:02x}") }
 }
-/// The checkerboard under a translucent swatch.
 fn checker(p: &egui::Painter, rect: Rect) {
     p.rect_filled(rect, 4, Color32::from_gray(0xF4));
     let s = 4.0;
@@ -136,9 +122,6 @@ fn swatch(p: &egui::Painter, rect: Rect, c: Option<Color32>) {
     p.rect_stroke(rect, 4, Stroke::new(1.0, Color32::from_white_alpha(18)), StrokeKind::Inside);
 }
 
-/// The Status Bar Color field: its swatch (a click opens the picker), its hex value (clicked, all selected; only hex
-/// digits are typed, « Hex value... » when empty; a valid value is kept when left, else the previous comes back) and ×,
-/// which clears it.
 pub fn color_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect) {
     let saved = get(&app.project, &setting::web::STATUS_BAR_COLOR, STATUS_BAR_DEFAULT);
     let id = Id::new(setting::web::STATUS_BAR_COLOR.name());
@@ -172,7 +155,6 @@ pub fn color_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect) {
     ui.ctx().data_mut(|d| d.insert_temp(open_id, open));
 }
 
-/// A colour picked goes first in Recent (16 at most).
 fn remember(p: &mut crate::core::model::Project, hex: &str) {
     let Some(c) = color_of(hex) else { return };
     let [r, g, b, a] = c.to_srgba_unmultiplied();
@@ -202,7 +184,6 @@ fn gradient(p: &egui::Painter, rect: Rect, cols: usize, rows: usize, color: impl
     p.add(egui::Shape::mesh(mesh));
 }
 
-/// The picker beside the field; false when it closes (×, Escape or a click outside).
 fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> bool {
     let hsva_id = id.with("hsva");
     let tab_id = id.with("tab");
@@ -218,7 +199,6 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
         p.add(egui::epaint::Shadow { offset: [0, 4], blur: 16, spread: 0, color: Color32::from_black_alpha(100) }.as_shape(m, 10));
         p.rect(m, 10, PANEL, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
         let (x, y) = (m.left(), m.top());
-        // Custom | Theme
         let group = Rect::from_min_size(pos2(x + 12.0, y + 10.0), vec2(150.0, 31.5));
         p.rect_filled(group, 8, TABS);
         for (i, name) in ["Custom", "Theme"].into_iter().enumerate() {
@@ -233,8 +213,6 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
             p.text(c, Align2::CENTER_CENTER, glyph.to_string(), lucide(14.0), if r.hovered() { TEXT } else { MUTED });
             if r.clicked() {
                 match i {
-                    // The screen's colour under the pointer is a macOS service (color_sampler): elsewhere the pipette
-                    // takes the swatch's colour back.
                     0 => set = Some(hex_of(rgb(hsva))),
                     1 => set = Some(String::new()),
                     _ => keep = false,
@@ -242,7 +220,6 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
             }
         }
         if tab == 0 {
-            // The saturation / value square.
             let sv = Rect::from_min_size(pos2(x + 12.0, y + 47.0), vec2(264.0, 167.0));
             let h = hsva.h;
             gradient(&p, sv, 24, 12, |u, v| rgb(hg(h, u, 1.0 - v, 1.0)));
@@ -255,7 +232,6 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
             }
             let k = pos2(sv.left() + hsva.s * sv.width(), sv.top() + (1.0 - hsva.v) * sv.height());
             p.circle_stroke(k, 6.5, Stroke::new(2.0, Color32::WHITE));
-            // The colour, then hue and opacity.
             let prev = Rect::from_min_size(pos2(x + 13.0, y + 231.0), vec2(30.0, 30.0));
             swatch(&p, prev, Some(rgb(hsva)));
             let hue = Rect::from_min_size(pos2(x + 54.0, y + 228.0), vec2(222.0, 12.0));
@@ -264,7 +240,6 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
             checker(&p, alpha);
             let opaque: Color32 = rgb(egui::ecolor::HsvaGamma { a: 1.0, ..hsva });
             gradient(&p, alpha, 12, 1, |u, _| opaque.gamma_multiply(u));
-            // Round ends, as the original's sliders.
             for bar in [hue, alpha] { p.rect_stroke(bar.expand(4.0), 10, Stroke::new(4.0, PANEL), StrokeKind::Inside); }
             for (bar, value, hid) in [(hue, hsva.h, "hue"), (alpha, hsva.a, "alpha")] {
                 let r = ui.interact(bar.expand(4.0), id.with(hid), Sense::click_and_drag());
@@ -278,7 +253,6 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
                 let inner: Color32 = if hid == "hue" { rgb(hg(hsva.h, 1.0, 1.0, 1.0)) } else { Color32::WHITE };
                 p.circle_filled(k, 5.0, inner);
             }
-            // HEX ⌄ | # value | 100 %
             let fmt = Rect::from_min_size(pos2(x + 12.5, y + 275.5), vec2(71.0, 30.0));
             let hexr = Rect::from_min_size(pos2(x + 90.5, y + 275.5), vec2(125.0, 30.0));
             let pct = Rect::from_min_size(pos2(x + 222.5, y + 275.5), vec2(53.0, 30.0));
@@ -296,7 +270,6 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
             }
             p.text(pos2(pct.right() - 26.0, pct.center().y), Align2::RIGHT_CENTER, &format!("{}", (hsva.a * 100.0).round() as i32), regular(BODY), TEXT);
             p.text(pos2(pct.right() - 10.0, pct.center().y), Align2::RIGHT_CENTER, "%", regular(NOTE), MUTED);
-            // Recent, then the project's colours.
             let grid = |ui: &mut Ui, top: f32, colors: &[(String, Color32)], tag: &str| -> Option<Color32> {
                 let mut picked = None;
                 for (i, (name, c)) in colors.iter().take(16).enumerate() {
@@ -316,7 +289,6 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
             let b = grid(ui, y + 449.5, &project, "project");
             if let Some(c) = a.or(b) { hsva = hsv_of(c); set = Some(hex_of(c)); }
         } else {
-            // Theme: the project's colours by name.
             for (i, (name, c)) in project.iter().enumerate() {
                 let item = Rect::from_min_size(pos2(x + 7.0, y + 50.0 + i as f32 * 28.0), vec2(m.width() - 14.0, 28.0));
                 if item.bottom() > m.bottom() - 6.0 { break; }
@@ -336,10 +308,8 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
     keep
 }
 
-/// A colour by hue, saturation, value and opacity in the picker's (perceptual) space.
 fn hg(h: f32, s: f32, v: f32, a: f32) -> egui::ecolor::HsvaGamma { egui::ecolor::HsvaGamma { h, s, v, a } }
 
-/// HSV (sRGB, as colour pickers show it) to a colour.
 fn rgb(c: egui::ecolor::HsvaGamma) -> Color32 {
     let h = (c.h.rem_euclid(1.0)) * 6.0;
     let (s, v) = (c.s.clamp(0.0, 1.0), c.v.clamp(0.0, 1.0));
@@ -349,7 +319,6 @@ fn rgb(c: egui::ecolor::HsvaGamma) -> Color32 {
     let u = |x: f32| (x * 255.0).round() as u8;
     Color32::from_rgba_unmultiplied(u(r), u(g), u(b), u(c.a.clamp(0.0, 1.0)))
 }
-/// A colour to HSV (sRGB).
 fn hsv_of(c: Color32) -> egui::ecolor::HsvaGamma {
     let [r, g, b, a] = c.to_srgba_unmultiplied().map(|x| x as f32 / 255.0);
     let max = r.max(g).max(b);

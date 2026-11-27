@@ -171,7 +171,6 @@ fn send_to_screen_renders_the_full_frame_outside_the_visible_canvas() {
 
 #[test]
 fn native_fixture_import_layout_and_png() {
-    // The native verification bundle is external to the repository. Set its path to run this gate.
     let Some(gate) = std::env::var_os("FULLAPP_DESIGN_NATIVE_GATE").map(PathBuf::from) else {
         return;
     };

@@ -270,7 +270,6 @@ fn received_captures_persist_as_distinct_localized_screens_when_not_drawn() {
     }
 }
 
-/// Every text shape inside `shape`, with where it is drawn.
 fn texts(shape: &egui::Shape, out: &mut Vec<(std::sync::Arc<egui::Galley>, egui::Pos2)>) {
     match shape {
         egui::Shape::Text(text) => out.push((text.galley.clone(), text.pos)),

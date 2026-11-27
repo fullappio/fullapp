@@ -1,11 +1,3 @@
-//! Live Activities › Accent Color: the field (its swatch, « Unset » or the colour's name, the hex value typed in it)
-//! and the colour picker beside it, as FlutterFlow Studio 7.2.44 draws them
-//! (evidence/settings-parite-20261121/flutterflow/03-app-settings/03-live-activities, captures 13 to 26): the Custom
-//! and Theme tabs, the pipette, the eraser and ×; Custom's saturation and value square, hue and opacity bars, the
-//! HEX / RGB / HSL values, Recent and the project's colours; Theme's search and list.
-//!
-//! The original drops what is typed in the field (and Enter opens the picker on its default colour): FullApp keeps a
-//! valid hex value, on leaving the field or on Enter (which then opens the picker on it).
 use super::{color, hex_text, parse_hex, LiveActivity};
 use crate::studio::FlowApp;
 use fullapp_ui::control::{self as kit, regular, icon, lucide, semibold, FIELD_BORDER, ACCENT, MENU_HIGHLIGHT, MUTED, PANEL, TEXT};
@@ -16,17 +8,13 @@ const ERASER: char = '\u{e28f}';
 const SEARCH: char = '\u{e151}';
 const SEGMENT: Color32 = Color32::from_rgb(0x23, 0x28, 0x2E);
 const SWATCH_EDGE: Color32 = Color32::from_rgb(0x2B, 0x2D, 0x30);
-/// The picker's width and its heights with each tab (17-accent-ff0000-entree, 18-couleur-onglet-theme).
 const WIDTH: f32 = 288.0;
 const CUSTOM_HEIGHT: f32 = 507.0;
 const THEME_HEIGHT: f32 = 415.0;
-/// Recent's colours before any is picked in this session (the original's, sampled on its capture).
 const RECENT: [u32; 16] = [0x182C4A, 0x696968, 0x121212, 0x8E8D8E, 0x8C7E8D, 0x4C4342, 0xFDF0C7, 0xFBE69E,
     0xF7C52F, 0xC1C1C0, 0x212121, 0x4BC250, 0xDE3B13, 0x000000, 0xFFFFFF, 0xFFFFFF];
 pub const FORMATS: [&str; 3] = ["HEX", "RGB", "HSL"];
 
-/// The picker, kept in the context's memory: the activity it is open for, the tab, the format, the colour being
-/// edited (hue kept for greys) and the bar being dragged.
 #[derive(Clone, Default)]
 struct State {
     open: Option<usize>,
@@ -42,7 +30,6 @@ fn anchor_id(i: usize) -> Id { Id::new(("live-activity-accent-rect", i)) }
 fn load(ui: &Ui) -> State { ui.ctx().data(|d| d.get_temp::<State>(state_id())).unwrap_or_default() }
 fn save(ui: &Ui, s: State) { ui.ctx().data_mut(|d| d.insert_temp(state_id(), s)); }
 
-/// Opens the picker for the activity `i` on its Custom tab.
 pub fn open(ui: &Ui, i: usize) {
     let mut s = load(ui);
     s.open = Some(i);
@@ -55,8 +42,6 @@ pub fn open(ui: &Ui, i: usize) {
         d.remove::<String>(Id::new("live-activities-theme-search").with("query"));
     });
 }
-
-// ------------------------------------------------------------------------------------------------ colour spaces
 
 pub fn rgb_to_hsv(c: [u8; 4]) -> [f32; 4] {
     let [r, g, b] = [c[0] as f32 / 255.0, c[1] as f32 / 255.0, c[2] as f32 / 255.0];
@@ -76,7 +61,6 @@ pub fn hsv_to_rgb(hsva: [f32; 4]) -> [u8; 4] {
     let to = |f: f32| ((f + m) * 255.0).round().clamp(0.0, 255.0) as u8;
     [to(r), to(g), to(b), (a * 255.0).round().clamp(0.0, 255.0) as u8]
 }
-/// Hue in degrees, saturation and lightness in percent, rounded as the original shows them (#FF5963: 356 100 67).
 pub fn rgb_to_hsl(c: [u8; 4]) -> [u32; 3] {
     let [r, g, b] = [c[0] as f32 / 255.0, c[1] as f32 / 255.0, c[2] as f32 / 255.0];
     let max = r.max(g).max(b);
@@ -96,10 +80,6 @@ pub fn hsl_to_rgb(h: f32, s: f32, l: f32, a: u8) -> [u8; 4] {
     c
 }
 
-// ------------------------------------------------------------------------------------------------ the field
-
-/// The Accent Color field of the activity `i`: a click on it types a hex value (« Hex value... »), its swatch opens
-/// the picker, × unsets it.
 pub fn field(ui: &mut Ui, rect: Rect, i: usize, a: &mut LiveActivity, rgba: Option<[u8; 4]>) {
     ui.ctx().data_mut(|d| d.insert_temp(anchor_id(i), rect));
     let id = Id::new(("live-activity-accent", i));
@@ -142,7 +122,6 @@ pub fn field(ui: &mut Ui, rect: Rect, i: usize, a: &mut LiveActivity, rgba: Opti
     }
 }
 
-/// A colour's swatch: filled (a checkerboard under a translucent one), or the empty square of « Unset ».
 fn draw_swatch(ui: &Ui, r: Rect, rgba: Option<[u8; 4]>) {
     let p = ui.painter();
     match rgba {
@@ -170,9 +149,6 @@ fn checker(ui: &Ui, r: Rect, radius: f32) {
     }
 }
 
-// ------------------------------------------------------------------------------------------------ the picker
-
-/// The picker of the activity it is open for, beside its field (moved up to stay inside the window).
 pub fn show(app: &mut FlowApp, ui: &mut Ui) {
     let mut s = load(ui);
     let Some(i) = s.open else { return };
@@ -183,7 +159,6 @@ pub fn show(app: &mut FlowApp, ui: &mut Ui) {
     let shown = current.unwrap_or([0x4B, 0x39, 0xEF, 0xFF]);
     if s.seen != Some(shown) && s.drag == 0 {
         let hsva = rgb_to_hsv(shown);
-        // A grey keeps the hue it had (its own is undefined).
         s.hsva = if hsva[1] == 0.0 && s.seen.is_some() { [s.hsva[0], 0.0, hsva[2], hsva[3]] } else { hsva };
         s.seen = Some(shown);
     }
@@ -201,7 +176,6 @@ pub fn show(app: &mut FlowApp, ui: &mut Ui) {
         p.add(egui::epaint::Shadow { offset: [0, 6], blur: 18, spread: 0, color: Color32::from_black_alpha(110) }.as_shape(panel, 8));
         p.rect(panel, 8, PANEL, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
         let (x, y) = (panel.left(), panel.top());
-        // The tabs.
         let seg = Rect::from_min_size(pos2(x + 12.0, y + 10.0), vec2(150.0, 32.0));
         ui.painter().rect(seg, 8, SEGMENT, Stroke::new(1.0, Color32::from_rgb(0x2A, 0x2F, 0x36)), StrokeKind::Inside);
         for (k, (name, cx)) in [("Custom", x + 51.0), ("Theme", x + 124.0)].into_iter().enumerate() {
@@ -216,7 +190,6 @@ pub fn show(app: &mut FlowApp, ui: &mut Ui) {
                 if s.theme { ui.ctx().data_mut(|d| d.insert_temp(Id::new("live-activities-theme-search").with("want-focus"), true)); }
             }
         }
-        // The pipette (Custom only), the eraser (« Clear »: unset, closed) and ×.
         if !s.theme {
             let r = icon_button(ui, pos2(x + 202.0, y + 26.0), PIPETTE, Id::new("live-activities-pipette"), "Pick from screen");
             let sample = Rect::from_center_size(r.rect.center(), vec2(24.0, 24.0));
@@ -233,7 +206,6 @@ pub fn show(app: &mut FlowApp, ui: &mut Ui) {
             picked = Some(v);
         }
     });
-    // A click elsewhere closes it (not the click that opened it, on the field).
     let pointer = ctx.input(|i| i.pointer.interact_pos());
     if ctx.input(|i| i.pointer.any_pressed()) && pointer.is_some_and(|p| !area.response.rect.contains(p) && !anchor.contains(p)) && s.drag == 0 {
         close = true;
@@ -254,11 +226,9 @@ fn icon_button(ui: &mut Ui, c: egui::Pos2, glyph: char, id: Id, tooltip: &str) -
     r
 }
 
-/// The screen sampler (fullapp_platform::color_sampler: macOS's NSColorSampler) behind the pipette; its colour once picked.
 fn sampler(ui: &mut Ui, rect: Rect, current: [u8; 4]) -> Option<[u8; 4]> {
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::centered_and_justified(egui::Direction::LeftToRight)));
     child.set_opacity(0.0);
-    // Its own tooltip would show over the original's « Pick from screen ».
     let before = ui.ctx().style();
     ui.ctx().style_mut(|st| st.interaction.tooltip_delay = f32::INFINITY);
     let picked = fullapp_platform::color_sampler::button(&mut child, "live-activities-accent", current);
@@ -266,7 +236,6 @@ fn sampler(ui: &mut Ui, rect: Rect, current: [u8; 4]) -> Option<[u8; 4]> {
     picked
 }
 
-/// Colours picked in this session go first in Recent.
 fn remember(ctx: &egui::Context, c: [u8; 4]) {
     let id = Id::new("live-activities-recent");
     let mut recent = ctx.data(|d| d.get_temp::<Vec<[u8; 4]>>(id)).unwrap_or_else(default_recent);
@@ -276,11 +245,9 @@ fn remember(ctx: &egui::Context, c: [u8; 4]) {
     ctx.data_mut(|d| d.insert_temp(id, recent));
 }
 fn default_recent() -> Vec<[u8; 4]> {
-    // The last one is clear (its checkerboard).
     RECENT.iter().enumerate().map(|(k, v)| [(v >> 16) as u8, (v >> 8) as u8, *v as u8, if k == 15 { 0 } else { 255 }]).collect()
 }
 
-/// A row of swatches (8, 33 apart from `x + 25`) centred on `cy`; the index clicked. `ring`: the one ringed.
 fn swatches(ui: &mut Ui, x: f32, cy: f32, colors: &[[u8; 4]], ring: Option<usize>, id: Id) -> Option<usize> {
     let mut clicked = None;
     for (k, c) in colors.iter().enumerate() {
@@ -295,11 +262,9 @@ fn swatches(ui: &mut Ui, x: f32, cy: f32, colors: &[[u8; 4]], ring: Option<usize
     clicked
 }
 
-/// Custom: the square, the bars, the values in the chosen format, Recent and Project colors. The accent chosen.
 fn custom_tab(ui: &mut Ui, p: &crate::core::model::Project, s: &mut State, x: f32, y: f32, shown: [u8; 4], accent: &str) -> Option<String> {
     let mut out = None;
     let hue_rgb = hsv_to_rgb([s.hsva[0], 1.0, 1.0, 1.0]);
-    // Saturation (across) and value (down) for the hue.
     let sv = Rect::from_min_size(pos2(x + 12.0, y + 48.0), vec2(264.0, 168.0));
     let n = 24;
     let mut mesh = egui::Mesh::default();
@@ -319,7 +284,6 @@ fn custom_tab(ui: &mut Ui, p: &crate::core::model::Project, s: &mut State, x: f3
     }
     let _ = hue_rgb;
     ui.painter().add(egui::Shape::mesh(mesh));
-    // Rounded corners: the panel's colour over the square's corners.
     ui.painter().rect_stroke(sv.expand(2.0), 8, Stroke::new(4.0, PANEL), StrokeKind::Inside);
     let sv_resp = ui.interact(sv, Id::new("live-activities-sv"), Sense::click_and_drag());
     let hue = Rect::from_min_size(pos2(x + 54.0, y + 228.0), vec2(222.0, 14.0));
@@ -344,7 +308,6 @@ fn custom_tab(ui: &mut Ui, p: &crate::core::model::Project, s: &mut State, x: f3
     };
     let sv_knob = pos2(sv.left() + s.hsva[1] * sv.width(), sv.top() + (1.0 - s.hsva[2]) * sv.height());
     knob(ui, sv_knob, color(hsv_to_rgb([s.hsva[0], s.hsva[1], s.hsva[2], 1.0])));
-    // The hue bar, its ends rounded.
     let mut mesh = egui::Mesh::default();
     let steps = 36;
     let inner = hue.shrink2(vec2(7.0, 0.0));
@@ -360,7 +323,6 @@ fn custom_tab(ui: &mut Ui, p: &crate::core::model::Project, s: &mut State, x: f3
     ui.painter().rect_filled(Rect::from_min_max(pos2(inner.right() - 1.0, hue.top()), hue.max), egui::CornerRadius { nw: 0, sw: 0, ne: 7, se: 7 }, Color32::from_rgb(255, 0, 0));
     ui.painter().add(egui::Shape::mesh(mesh));
     knob(ui, pos2(inner.left() + inner.width() * s.hsva[0] / 360.0, hue.center().y), color(hue_rgb));
-    // The opacity bar: the colour from clear to opaque over a checkerboard.
     checker(ui, alpha, 7.0);
     let opaque = hsv_to_rgb([s.hsva[0], s.hsva[1], s.hsva[2], 1.0]);
     let mut mesh = egui::Mesh::default();
@@ -377,7 +339,6 @@ fn custom_tab(ui: &mut Ui, p: &crate::core::model::Project, s: &mut State, x: f3
     ui.painter().add(egui::Shape::mesh(mesh));
     ui.painter().rect_filled(Rect::from_min_max(pos2(ai.right() - 1.0, alpha.top()), alpha.max), egui::CornerRadius { nw: 0, sw: 0, ne: 7, se: 7 }, color(opaque));
     knob(ui, pos2(ai.left() + ai.width() * s.hsva[3], alpha.center().y), color(opaque));
-    // The swatch of the colour.
     let sw = Rect::from_min_size(pos2(x + 12.0, y + 230.0), vec2(31.0, 31.0));
     if shown[3] < 255 { checker(ui, sw, 6.0); }
     ui.painter().rect_filled(sw, 6, color(shown));
@@ -386,7 +347,6 @@ fn custom_tab(ui: &mut Ui, p: &crate::core::model::Project, s: &mut State, x: f3
         s.seen = Some(c);
         out = Some(hex_text(c));
     }
-    // The format and its values.
     let fy = y + 276.0;
     let fmt = Rect::from_min_size(pos2(x + 12.0, fy), vec2(71.0, 30.0));
     let fr = ui.interact(fmt, Id::new("live-activities-format"), Sense::click());
@@ -431,7 +391,6 @@ fn custom_tab(ui: &mut Ui, p: &crate::core::model::Project, s: &mut State, x: f3
             out = Some(hex_text(c));
         }
     }
-    // Recent and the project's colours (a theme colour is kept by its name).
     kit::text(ui, pos2(x + 12.0, y + 326.0), Align2::LEFT_CENTER, "Recent", regular(12.0), MUTED);
     let recent = ui.ctx().data(|d| d.get_temp::<Vec<[u8; 4]>>(Id::new("live-activities-recent"))).unwrap_or_else(default_recent);
     for (row, cy) in [y + 354.0, y + 387.0].into_iter().enumerate() {
@@ -446,7 +405,6 @@ fn custom_tab(ui: &mut Ui, p: &crate::core::model::Project, s: &mut State, x: f3
         let ring = part.iter().position(|(n, _)| n == accent);
         if let Some(k) = swatches(ui, x, cy, &colors, ring, Id::new(("live-activities-project", row))) { out = Some(part[k].0.clone()); }
     }
-    // The format's list, over what is under it.
     if s.format_open {
         let menu = Rect::from_min_size(pos2(fmt.left(), fmt.bottom() + 5.0), vec2(119.0, 3.0 * 32.0 + 8.0));
         let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, Id::new("live-activities-format-menu")));
@@ -468,11 +426,9 @@ fn custom_tab(ui: &mut Ui, p: &crate::core::model::Project, s: &mut State, x: f3
     out
 }
 
-/// Theme: the search (focused when the tab opens) and the theme's colours, their name and hex; the name chosen.
 fn theme_tab(ui: &mut Ui, p: &crate::core::model::Project, x: f32, y: f32, accent: &str) -> Option<String> {
     let search = Rect::from_min_size(pos2(x + 12.0, y + 48.0), vec2(264.0, 32.0));
     let id = Id::new("live-activities-theme-search");
-    // The search takes the focus when the tab opens (asked until it has it: the tab's click would drop it).
     if ui.ctx().data(|d| d.get_temp::<bool>(id.with("want-focus")).unwrap_or(false)) {
         if ui.memory(|m| m.has_focus(id)) { ui.ctx().data_mut(|d| d.remove::<bool>(id.with("want-focus"))); } else { ui.memory_mut(|m| m.request_focus(id)); }
     }
@@ -484,7 +440,6 @@ fn theme_tab(ui: &mut Ui, p: &crate::core::model::Project, x: f32, y: f32, accen
     let colors: Vec<(String, [u8; 4])> = super::theme_colors(p).into_iter().filter(|(n, _)| n.to_lowercase().contains(&query)).collect();
     let list = Rect::from_min_max(pos2(x + 1.0, y + 86.0), pos2(x + WIDTH - 1.0, y + THEME_HEIGHT - 8.0));
     let mut out = None;
-    // The wheel anywhere over the picker scrolls the list (it holds 10 of the 16 colours).
     let offset_id = Id::new("live-activities-theme-offset");
     let mut offset = ui.ctx().data(|d| d.get_temp::<f32>(offset_id)).unwrap_or(0.0);
     let panel = Rect::from_min_size(pos2(x, y), vec2(WIDTH, THEME_HEIGHT));

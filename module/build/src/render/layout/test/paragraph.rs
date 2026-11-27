@@ -1,6 +1,3 @@
-//! rendering/paragraph_intrinsics_test.dart, plus the width rules of `TextPainter` / `RenderParagraph`
-//! (conception § 2.8) on the fixed test engine.
-
 use super::*;
 use crate::render::layout::geom::{Offset, TextBaseline};
 use crate::render::layout::prim::{ParagraphBox, TextOverflow, TextWidthBasis};
@@ -37,7 +34,6 @@ fn list_body_and_paragraph_intrinsics() {
     assert_eq!(max_h(&mut t, p, INF), one_line);
     assert_eq!(max_h(&mut t, p, constrained_width), two_lines);
     assert_eq!(max_h(&mut t, p, 0.0), many_lines);
-    // (The RenderListBody half of the Dart test is not a primitive of the engine.)
 }
 
 #[test]
@@ -69,8 +65,6 @@ fn strut_style_affects_intrinsics() {
     assert_eq!(max_h(&mut t, p, INF), 100.0);
 }
 
-// ---- TextPainter / RenderParagraph width rules ----
-
 fn text_in(spec: ParagraphSpec, c: Constraints, p: impl FnOnce(ParagraphBox) -> ParagraphBox) -> (BoxTree, BoxId) {
     let mut t = BoxTree::new();
     let b = crate::render::layout::compose::paragraph(&mut t, p(ParagraphBox::text(&FixedTextEngine, spec)));
@@ -78,12 +72,10 @@ fn text_in(spec: ParagraphSpec, c: Constraints, p: impl FnOnce(ParagraphBox) -> 
     (t, b)
 }
 
-/// `TextWidthBasis.parent`: a wrapped text takes the whole width offered (text_painter.dart:417), a short one its
-/// own width.
 #[test]
 fn width_basis_parent_takes_the_max_width_once_wrapped() {
     let (t, b) = text_in(ParagraphSpec::plain("aaaa bbbb cccc", 10.0), Constraints::max(100.0, INF), |p| p);
-    assert_eq!(t.size(b), Size::new(100.0, 20.0)); // "aaaa bbbb" (90) / "cccc"
+    assert_eq!(t.size(b), Size::new(100.0, 20.0));
     let (t, b) = text_in(ParagraphSpec::plain("aaaa", 10.0), Constraints::max(100.0, INF), |p| p);
     assert_eq!(t.size(b), Size::new(40.0, 10.0));
 }
@@ -97,21 +89,16 @@ fn width_basis_longest_line() {
     assert_eq!(t.size(b), Size::new(90.0, 20.0));
 }
 
-/// The alignment shifts the paragraph inside the content width (`paintOffset`), never the box.
 #[test]
 fn alignment_offset_within_the_content_width() {
     let spec = ParagraphSpec { align: TextAlign::Center, ..ParagraphSpec::plain("aaaa", 10.0) };
-    // A tight 100-wide box: content width 100, the 40-wide line centered at 30.
     let (t, b) = text_in(spec.clone(), Constraints::tight_for(Some(100.0), None), |p| p);
     assert_eq!(t.size(b).w, 100.0);
     let layout = t.node(b).text.clone().unwrap();
-    // The paragraph is laid out at 100: its line is centered by the engine; paintOffset = 0.5 × (100 − 100).
     assert_eq!(layout.paint_offset, Offset::new(0.0, 0.0));
-    // A loose box: content width 40, laid out at 100 → paintOffset = 0.5 × (40 − 100) = −30.
     let (t, b) = text_in(spec.clone(), Constraints::max(100.0, INF), |p| p);
     assert_eq!(t.size(b).w, 40.0);
     assert_eq!(t.node(b).text.as_ref().unwrap().paint_offset, Offset::new(-30.0, 0.0));
-    // Unbounded and not left-aligned: laid out again at the max intrinsic width (text_painter.dart:1273).
     let p = ParagraphBox::text(&FixedTextEngine, spec);
     let layout = crate::render::layout::prim::paragraph::text_painter_layout(&p, 0.0, INF);
     assert_eq!(layout.lines.width(), 40.0);
@@ -130,7 +117,6 @@ fn max_lines_and_ellipsis_overflow() {
     assert_eq!(t.node(b).overflow, None);
 }
 
-/// `softWrap: false`: laid out at an infinite width, clipped to the constraints.
 #[test]
 fn soft_wrap_false_does_not_wrap() {
     let (t, b) = text_in(ParagraphSpec::plain("aaaa bbbb", 10.0), Constraints::max(60.0, INF), |p| ParagraphBox {
@@ -146,7 +132,6 @@ fn soft_wrap_false_does_not_wrap() {
 fn paragraph_baselines() {
     let (mut t, b) = text_in(ParagraphSpec::plain("aaaa", 10.0), Constraints::max(100.0, INF), |p| p);
     assert_eq!(crate::render::layout::prim::actual_baseline(&mut t, b, TextBaseline::Alphabetic), Some(8.0));
-    // RenderParagraph answers the alphabetic baseline for both (paragraph.dart:886).
     assert_eq!(crate::render::layout::prim::actual_baseline(&mut t, b, TextBaseline::Ideographic), Some(8.0));
     assert_eq!(dry_base(&mut t, b, Constraints::max(100.0, INF)), Some(8.0));
 }

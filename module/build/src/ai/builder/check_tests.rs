@@ -21,8 +21,6 @@ fn a_misspelt_prop_fails_the_check_and_names_the_right_one() {
     assert!(report.contains("HomePage › Text #") && report.contains("\"fontsize\" doesn't exist and was ignored; did you mean \"font_size\"?"), "{report}");
 }
 
-/// The agent's fullapp/project.json is saved in format 2 (compact widgets) and loads back as the same project,
-/// for every test project.
 #[test]
 fn the_agent_project_file_loads_back_the_same() {
     let dir = agent_dir("format2");
@@ -31,28 +29,22 @@ fn the_agent_project_file_loads_back_the_same() {
         projects.push(crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join(format!("golden/project/{name}.json"))).unwrap()).unwrap());
     }
     for p in projects {
-        // The project as format 5 keeps it: the kitchen sink is built in memory, with fields of other kinds.
         let p = crate::widget::own_only_project(&p);
         write_project_file(&dir, &p).unwrap();
         let text = std::fs::read_to_string(dir.join(PROJECT_FILE)).unwrap();
         assert!(text.contains(&format!("\"format_version\": {}", crate::core::model::PROJECT_FORMAT)) && text == crate::core::model::project_to_json(&p), "{}", p.name);
         assert!(load_agent_project(&text, &p).unwrap() == p, "{} changed", p.name);
         assert!(crate::core::model::project_from_json(&text).unwrap() == p, "{} changed", p.name);
-        // The check reads it too: nothing new, no field dropped.
         let (ok, report) = check_report(&dir.join(PROJECT_FILE));
         assert!(ok && report.starts_with("OK:"), "{report}");
     }
 }
 
-/// A turn on a project that can't be exported (here: a data source that no longer exists, as in 5 of the 7
-/// test projects) still prepares the agent's folder: before, the turn stopped at "Couldn't export", so the agent
-/// could never be asked to fix those errors.
 #[test]
 fn a_project_that_cannot_be_exported_still_gets_its_turn() {
     let dir = agent_dir("no-export");
     let p = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/project/ai_small.json")).unwrap()).unwrap();
     let prepared = prepare_turn(&dir, &p, None).unwrap();
-    // The turn's message says that lib/ is missing or stale, and why (T7 bench: the agent searched lib/).
     let note = export_note(&prepared.export).expect("a note");
     let prompt = turn_prompt(&p, "Fix the errors", "edit", Some(&note)).unwrap();
     assert!(note.starts_with("Note: FullApp couldn't export the code at the start of this turn (") && note.contains("lib/ and pubspec.yaml are missing or out of date"), "{note}");
@@ -68,13 +60,9 @@ fn a_project_that_cannot_be_exported_still_gets_its_turn() {
     for f in ["AGENTS.md", "CLAUDE.md", ".claude/settings.json"] {
         assert!(prepared.written.iter().any(|w| w == f) && dir.join(f).exists(), "{f}");
     }
-    // The errors are the person's: the check passes, listing them apart.
     let (ok, report) = check_report(&dir.join(PROJECT_FILE));
     assert!(ok && report.contains("Already there before this change"), "{report}");
-    // A project that exports gets its code too.
     let dir = agent_dir("export");
-    // (online_actions: tasks no longer exports, its customAction1 isn't Dart; nor tiny, whose Conditional has an
-    // unset check and whose Navigate To goes nowhere, which FlutterFlow can't generate.)
     let mut tasks = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/project/online_actions.json")).unwrap()).unwrap();
     crate::core::project_setting::sqlite::DATABASE.set(&mut tasks, crate::repo::root().join("golden/sqlite/online_actions.db").display().to_string());
     let export = prepare_turn(&dir, &tasks, None).unwrap().export;
@@ -90,14 +78,12 @@ fn a_project_that_cannot_be_exported_still_gets_its_turn() {
 fn problems_from_before_the_agent_do_not_fail_the_check() {
     let dir = agent_dir("known");
     let mut p = crate::core::model::Project::blank("Known");
-    // An error the person already had: Navigate To without a page.
     p.pages[0].on_load = vec![crate::core::model::Action::NavigateTo { page: 999 }];
     write_project_file(&dir, &p).unwrap();
     let file = dir.join(PROJECT_FILE);
     let (ok, report) = check_report(&file);
     assert!(ok, "{report}");
     assert!(report.starts_with("OK:") && report.contains("Already there before this change") && report.contains("Navigate action for HomePage set to page that doesn't exist."), "{report}");
-    // The same error made by the agent on another page is new: it fails.
     p.pages.push(crate::core::model::Page::new("Second"));
     p.pages[1].on_load = vec![crate::core::model::Action::NavigateTo { page: 999 }];
     std::fs::write(&file, crate::core::model::project_to_json(&p)).unwrap();
@@ -106,8 +92,6 @@ fn problems_from_before_the_agent_do_not_fail_the_check() {
     assert!(report.contains("- Second: Navigate action for Second set to page that doesn't exist."), "{report}");
 }
 
-/// The agent's project.json: an old binding under a key its widget doesn't have is a warning from before (the
-/// check passes); one the agent adds is an error of the check.
 #[test]
 fn a_binding_the_widget_lacks_fails_the_check_only_when_added() {
     use crate::core::bindings::{Binding, Source};
@@ -131,7 +115,6 @@ fn a_binding_the_widget_lacks_fails_the_check_only_when_added() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A project file that isn't there was said "project.json isn't valid JSON".
 #[test]
 fn a_missing_project_file_is_said_missing() {
     let file = std::env::temp_dir().join(format!("fullapp-missing-{}/nope.json", std::process::id()));

@@ -1,14 +1,9 @@
-//! Installed 7.2.41 palette view: key 0x1f5bfe4, load 0x1f5c0b8,
-//! save 0x1f5bf7c, change callback 0x1f5be78. See MECHANICS.md.
-//! Local file paths stand in for the original cloud project identifiers.
-
 use std::{collections::{BTreeMap, BTreeSet}, path::Path};
 
 pub const PREFERENCE_PREFIX: &str = "__builder_v2_palette_view__";
 const GRID: &str = "grid";
 const LIST: &str = "list";
 
-/// The original interpolates prefix, underscore and projectId ?? "".
 pub fn preference_key(project_id: Option<&str>) -> String {
     format!("{PREFERENCE_PREFIX}_{}", project_id.unwrap_or(""))
 }
@@ -21,7 +16,6 @@ pub fn local_key(path: Option<&Path>) -> String {
     preference_key(id.as_ref().map(|path| path.to_string_lossy()).as_deref())
 }
 
-/// 0x1f5c0b8: exact String equality with "list"; every other value is grid.
 fn is_list(value: Option<&str>) -> bool {
     value == Some(LIST)
 }
@@ -48,8 +42,6 @@ impl Preferences {
         self.pending.insert(key);
     }
 
-    /// A newly saved local file acquires its path identity. Preserve an
-    /// choice made before that file existed, without modifying project data.
     pub fn bind_new_file(&mut self, path: &Path) {
         if let Some(list) = self.views.get(&preference_key(None)).copied() {
             self.select(Some(path), list);

@@ -1,13 +1,7 @@
-//! Single-child and leaf boxes: `rendering/proxy_box.dart` (RenderConstrainedBox :211, RenderLimitedBox :341,
-//! RenderAspectRatio :447, RenderIntrinsicWidth :621, RenderIntrinsicHeight :780, RenderProxyBoxMixin :64,
-//! RenderOffstage :3759) and `rendering/shifted_box.dart` (RenderPadding :109, RenderPositionedBox :378,
-//! RenderConstrainedOverflowBox :589).
-
 use super::{dry_baseline, intrinsic, layout, report, Intrinsic, Prim};
 use crate::render::layout::geom::{Alignment, Constraints, Offset, Size, TextBaseline};
 use crate::render::layout::tree::{BoxId, BoxTree};
 
-/// `OverflowBoxFit`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum OverflowFit {
     #[default]
@@ -15,7 +9,6 @@ pub enum OverflowFit {
     DeferToChild,
 }
 
-/// `RenderConstrainedOverflowBox`: replaces the parent's bounds that are given.
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub struct OverflowSpec {
     pub alignment: Alignment,
@@ -27,7 +20,6 @@ pub struct OverflowSpec {
 }
 
 impl OverflowSpec {
-    /// `_getInnerConstraints`.
     pub fn inner(&self, c: Constraints) -> Constraints {
         Constraints {
             min_w: self.min_w.unwrap_or(c.min_w),
@@ -38,29 +30,21 @@ impl OverflowSpec {
     }
 }
 
-/// A leaf whose size follows a fixed rule (conception § 3.4 `Leaf`).
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum LeafRule {
-    /// `constraints.constrain(size)`, intrinsics = the size (`RenderSizedBox` of Flutter's tests; fixed-size
-    /// indicators such as CircularProgressIndicator 36×36).
     Fixed(Size),
-    /// `constraints.smallest` (an empty proxy, `SizedBox.shrink`-like leaves).
     Smallest,
-    /// `constraints.biggest` (an error when unbounded: the fallback applies).
     Biggest,
 }
 
-/// A childless render box with its own layout rule.
 pub trait CustomBox {
     fn name(&self) -> &'static str {
         "RenderBox"
     }
-    /// `computeDryLayout` = the size `performLayout` gives.
     fn dry_layout(&self, c: Constraints) -> Size;
     fn intrinsic(&self, _dim: Intrinsic, _extent: f64) -> f64 {
         0.0
     }
-    /// The baseline for a box of this size (`computeDistanceToActualBaseline`; the dry baseline uses the dry size).
     fn baseline(&self, _size: Size, _which: TextBaseline) -> Option<f64> {
         None
     }
@@ -72,7 +56,6 @@ impl std::fmt::Debug for dyn CustomBox {
     }
 }
 
-/// Dart's `double.toString` for the error messages (`1.0`, `0.5`).
 pub(crate) fn dart_double(v: f64) -> String {
     if v.is_finite() && v.fract() == 0.0 {
         format!("{v:.1}")
@@ -90,7 +73,6 @@ fn apply_step(input: f64, step: Option<f64>) -> f64 {
     }
 }
 
-/// `RenderAspectRatio._applyAspectRatio` (proxy_box.dart:505).
 pub(crate) fn apply_aspect_ratio(ratio: f64, c: Constraints) -> Size {
     if c.is_tight() {
         return c.smallest();
@@ -122,7 +104,6 @@ pub(crate) fn apply_aspect_ratio(ratio: f64, c: Constraints) -> Size {
     c.constrain(Size::new(w, h))
 }
 
-/// `RenderIntrinsicWidth._childConstraints`.
 fn intrinsic_width_constraints(
     t: &mut BoxTree,
     child: BoxId,
@@ -139,7 +120,6 @@ fn intrinsic_width_constraints(
     c.tighten(w, h)
 }
 
-/// `RenderIntrinsicHeight._childConstraints`.
 fn intrinsic_height_constraints(t: &mut BoxTree, child: BoxId, c: Constraints) -> Constraints {
     if c.has_tight_height() {
         c
@@ -175,7 +155,6 @@ pub(super) fn perform(
             }
         }
         Prim::LimitedBox { max_w, max_h } => {
-            // `_limitConstraints`.
             let limited = Constraints {
                 min_w: c.min_w,
                 max_w: if c.has_bounded_width() { c.max_w } else { c.constrain_width(*max_w) },
@@ -222,7 +201,6 @@ pub(super) fn perform(
             if dry {
                 return match spec.fit {
                     OverflowFit::Max => c.biggest(),
-                    // Flutter passes the outer constraints here, not the inner ones (shifted_box.dart:694).
                     OverflowFit::DeferToChild => child.map_or(c.smallest(), |ch| layout(t, ch, c, true)),
                 };
             }
@@ -258,8 +236,6 @@ pub(super) fn perform(
             let size = apply_aspect_ratio(*ratio, c);
             if !dry {
                 if let Some(ch) = child {
-                    // The size is finite unless both axes were unbounded (an error): lay the child out in the
-                    // fallback size then.
                     let fallback = Size::new(
                         if size.w.is_finite() { size.w } else { 0.0 },
                         if size.h.is_finite() { size.h } else { 0.0 },
@@ -289,7 +265,6 @@ pub(super) fn perform(
             }
         },
         Prim::Offstage(true) => {
-            // `sizedByParent`: the child is still laid out (to keep its state), but takes no room.
             if !dry {
                 if let Some(ch) = child {
                     layout(t, ch, c, false);
@@ -313,7 +288,6 @@ pub(super) fn perform(
         },
         Prim::Custom(b) => b.dry_layout(c),
         Prim::InputPadding(min) => match child {
-            // `_RenderInputPadding._computeSize` (button_style_button.dart:697) and `performLayout`.
             Some(ch) => {
                 let cs = layout(t, ch, c, dry);
                 let size = c.constrain(Size::new(cs.w.max(min.w), cs.h.max(min.h)));
@@ -347,7 +321,6 @@ pub(super) fn intrinsic_size(t: &mut BoxTree, prim: &Prim, child: Option<BoxId>,
     let child_or_zero = |t: &mut BoxTree, d: Intrinsic, e: f64| child.map_or(0.0, |ch| intrinsic(t, ch, d, e));
     match prim {
         Prim::ConstrainedBox(a) => {
-            // proxy_box.dart:235-290: a tight bounded axis answers directly, else the child's clamped value.
             let (bounded_tight, infinite) = if dim.is_width() {
                 (a.has_bounded_width() && a.has_tight_width(), a.has_infinite_width())
             } else {
@@ -366,7 +339,6 @@ pub(super) fn intrinsic_size(t: &mut BoxTree, prim: &Prim, child: Option<BoxId>,
             }
         }
         Prim::Padding(p) => {
-            // "Relies on double.infinity absorption" (shifted_box.dart:167).
             let (inner_extent, add) = if dim.is_width() {
                 ((extent - p.vertical()).max(0.0), p.horizontal())
             } else {
@@ -395,7 +367,6 @@ pub(super) fn intrinsic_size(t: &mut BoxTree, prim: &Prim, child: Option<BoxId>,
         Prim::IntrinsicWidth { step_width, step_height } => {
             let Some(ch) = child else { return 0.0 };
             match dim {
-                // computeMinIntrinsicWidth = getMaxIntrinsicWidth.
                 Intrinsic::MinWidth | Intrinsic::MaxWidth => {
                     apply_step(intrinsic(t, ch, Intrinsic::MaxWidth, extent), *step_width)
                 }
@@ -420,7 +391,6 @@ pub(super) fn intrinsic_size(t: &mut BoxTree, prim: &Prim, child: Option<BoxId>,
                     };
                     intrinsic(t, ch, dim, h)
                 }
-                // computeMinIntrinsicHeight = getMaxIntrinsicHeight.
                 Intrinsic::MinHeight | Intrinsic::MaxHeight => intrinsic(t, ch, Intrinsic::MaxHeight, extent),
             }
         }
@@ -438,7 +408,6 @@ pub(super) fn intrinsic_size(t: &mut BoxTree, prim: &Prim, child: Option<BoxId>,
             Some(ch) => intrinsic(t, ch, dim, extent).max(if dim.is_width() { min.w } else { min.h }),
             None => 0.0,
         },
-        // Proxies, LimitedBox, OverflowBox: the child's.
         _ => child_or_zero(t, dim, extent),
     }
 }
@@ -454,8 +423,6 @@ pub(super) fn baseline_dry(
         Prim::Leaf(_) => None,
         Prim::Custom(b) => b.baseline(b.dry_layout(c), which),
         Prim::Offstage(true) => None,
-        // RenderPositionedBox does not implement computeDryBaseline: RenderBox's default answers null (and asserts
-        // in debug).
         Prim::Align { .. } => None,
         _ => {
             let ch = child?;
@@ -490,7 +457,6 @@ pub(super) fn baseline_dry(
                     };
                     Some(b + spec.alignment.along_offset(size.minus(cs)).y)
                 }
-                // Proxies and LimitedBox (which inherits the proxy's: the outer constraints).
                 _ => dry_baseline(t, ch, c, which),
             }
         }

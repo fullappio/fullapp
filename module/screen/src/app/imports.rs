@@ -1,4 +1,3 @@
-//! Native file selection, localized images and captures sent by other FullApp modules.
 use super::{AssetTarget, Event, PendingImport, Studio};
 use crate::{model::*, storage};
 use anyhow::{Result, ensure};

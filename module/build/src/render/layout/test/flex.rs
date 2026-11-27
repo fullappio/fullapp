@@ -1,5 +1,3 @@
-//! rendering/flex_test.dart (+ stack_test.dart "Stack in Flex can layout with no children").
-
 use super::*;
 use crate::render::layout::geom::{Axis, Offset, TextDirection, VerticalDirection};
 use crate::render::layout::prim::{CrossAxisAlignment, FlexSpec, MainAxisAlignment, MainAxisSize, OverflowSpec, StackSpec};
@@ -66,7 +64,6 @@ fn inconsequential_overflow_is_ignored() {
     assert!(t.errors.is_empty());
 }
 
-/// "Clip behavior is respected": the clip itself is painting; the overflow that triggers it is layout.
 #[test]
 fn clip_behavior_overflow_is_detected() {
     let mut t = BoxTree::new();
@@ -183,7 +180,6 @@ fn stretch() {
     assert_eq!(t.size(box2), Size::new(100.0, 100.0));
 }
 
-/// The six "MainAxisAlignment… with RenderFlex.spacing" tests and "Space evenly": three 100×100 boxes in 500×400.
 fn alignment_case(alignment: MainAxisAlignment, spacing: f64) -> (BoxTree, BoxId, BoxId, [BoxId; 3]) {
     let mut t = BoxTree::new();
     let boxes = three_squares(&mut t);
@@ -293,7 +289,7 @@ fn main_axis_size_min_inside_unconstrained() {
     set_flex(&mut t, b[1], 1, FlexFit::Loose);
     pump(&mut t, parent);
     assert_eq!(t.size(flex), Size::new(300.0, 100.0));
-    edit_overflow(&mut t, parent, |s| s.max_w = Some(500.0)); // now with constrained boundaries
+    edit_overflow(&mut t, parent, |s| s.max_w = Some(500.0));
     pump(&mut t, parent);
     assert_eq!(t.size(flex), Size::new(300.0, 100.0));
     edit(&mut t, flex, |s| s.main_axis_size = MainAxisSize::Max);
@@ -436,7 +432,7 @@ fn intrinsics_main_axis_with_render_aspect_ratio_1() {
     let inner = square(&mut t, 100.0, 100.0);
     let box3 = add(&mut t, Prim::AspectRatio(1.0), &[inner]);
     let flex = flex_box(&mut t, FlexSpec::row(), &[box1, box2, box3]);
-    set_flex(&mut t, box2, 1, FlexFit::Tight); // In intrinsics FlexFit.tight should have no effect.
+    set_flex(&mut t, box2, 1, FlexFit::Tight);
     assert_eq!(min_w(&mut t, flex, INF), 300.0);
     assert_eq!(max_w(&mut t, flex, INF), 300.0);
     assert_eq!(min_w(&mut t, flex, 300.0), 200.0 + 300.0);
@@ -477,7 +473,7 @@ fn flow_layout_case(flex2: u32, flex3: u32) -> (BoxTree, BoxId) {
     let box2 = crate::render::layout::compose::text(&mut t, &engine, text());
     let box3 = crate::render::layout::compose::text(&mut t, &engine, text());
     let flex = flex_box(&mut t, FlexSpec::row(), &[box1, box2, box3]);
-    set_flex(&mut t, box2, flex2, FlexFit::Tight); // In intrinsics FlexFit.tight should have no effect.
+    set_flex(&mut t, box2, flex2, FlexFit::Tight);
     set_flex(&mut t, box3, flex3, FlexFit::Tight);
     (t, flex)
 }
@@ -546,7 +542,6 @@ fn intrinsics_children_with_no_baselines_do_not_affect_the_baseline_location() {
     assert_eq!(dry_base(&mut t, flex, c), Some(10.0));
 }
 
-/// stack_test.dart "Stack in Flex can layout with no children".
 #[test]
 fn stack_in_flex_can_layout_with_no_children() {
     let mut t = BoxTree::new();
@@ -556,8 +551,6 @@ fn stack_in_flex_can_layout_with_no_children() {
     assert!(t.errors.is_empty(), "{:?}", t.errors);
 }
 
-/// baseline_test.dart "RenderFlex and RenderIgnoreBaseline (control test -- with baseline)": a baseline-aligned
-/// row places its children on the highest baseline.
 #[test]
 fn flex_baseline_alignment_places_children_on_the_baseline() {
     let mut t = BoxTree::new();
@@ -567,10 +560,9 @@ fn flex_baseline_alignment_places_children_on_the_baseline() {
     let spec = FlexSpec { cross_axis_alignment: CrossAxisAlignment::Baseline, text_baseline: Some(TextBaseline::Alphabetic), ..FlexSpec::row() };
     let flex = flex_box(&mut t, spec, &[a, b]);
     layout_box(&mut t, flex, None);
-    // Ascents 8 and 24: the small text moves down by 16; the row is max ascent + max descent = 24 + 6.
     assert_eq!(t.offset(a), Offset::new(0.0, 16.0));
     assert_eq!(t.offset(b), Offset::new(10.0, 0.0));
-    assert_eq!(t.size(flex), Size::new(800.0, 600.0)); // tight view
+    assert_eq!(t.size(flex), Size::new(800.0, 600.0));
     let c = Constraints::loose(Size::new(800.0, 600.0));
     assert_eq!(dry(&mut t, flex, c), Size::new(800.0, 30.0));
     assert_eq!(super::super::prim::actual_baseline(&mut t, flex, TextBaseline::Alphabetic), Some(24.0));

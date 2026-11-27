@@ -1,10 +1,3 @@
-//! PROJECT SETUP > Collaboration as FlutterFlow Studio 7.2.44 lays it out
-//! (evidence/settings-parite-20261121/flutterflow/02-project-setup/01-collaboration, 1600×1000): "Plan Sharing
-//! Settings" and "Read-Only Access" side by side, then "Access control and activity" with the "Project-level access"
-//! table (search, role and status filter, "Add users" row of e-mail chips, sort by user) and "Branch-level access".
-//!
-//! Everything is kept with the project (`collab.*` settings); FullApp sends nothing: an invited address is listed as
-//! "Pending" with its role, and the copied URL is the project file's.
 use crate::core::model::Project;
 use crate::core::project_setting as setting;
 use fullapp_ui::control::{self as k, icon};
@@ -22,11 +15,9 @@ const USERS_TIP: &str = "Only the project owner, team owner, or managers can inv
 const BRANCH_TIP: &str = "Read-only users in this project have read-only access on all branches.";
 const INVITE: &str = "Invite people by email. Anyone not on FlutterFlow yet gets an invite, and people outside the team join as read-only.";
 
-/// A user of the table: name, e-mail, role, status, and its row in `collab.people` (None: the owner).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Member { pub name: String, pub email: String, pub role: String, pub status: String, pub row: Option<usize> }
 
-/// A valid e-mail address as the original's chip input accepts it: one "@", a dotted domain, no spaces.
 pub fn valid_email(s: &str) -> bool {
     let s = s.trim();
     match s.split_once('@') {
@@ -35,7 +26,6 @@ pub fn valid_email(s: &str) -> bool {
     }
 }
 
-/// The owner (this computer's account: its name, its git e-mail when there is one) and the invited users.
 pub fn members(p: &Project) -> Vec<Member> {
     let mut out = vec![Member { name: owner_name(), email: owner_email(), role: "Owner".into(), status: "Active".into(), row: None }];
     for (i, r) in setting::collab::PEOPLE.rows(p).iter().enumerate() {
@@ -61,7 +51,6 @@ fn owner_email() -> String {
         .unwrap_or_else(|| "Saved on this computer".into())).clone()
 }
 
-/// The users shown: the search (name or e-mail), the role and status filters, the sort (1 A→Z, -1 Z→A).
 pub fn visible(all: &[Member], query: &str, roles: &[String], statuses: &[String], sort: i8) -> Vec<Member> {
     let q = query.trim().to_lowercase();
     let mut list: Vec<Member> = all.iter().filter(|m| (q.is_empty() || m.name.to_lowercase().contains(&q) || m.email.to_lowercase().contains(&q))
@@ -73,7 +62,6 @@ pub fn visible(all: &[Member], query: &str, roles: &[String], statuses: &[String
     list
 }
 
-/// Invites the chips' addresses (new ones only) as pending users with the role chosen.
 pub fn invite(p: &mut Project, emails: &[String], role: &str) -> usize {
     let mut people = setting::collab::PEOPLE.rows(p);
     let mut added = 0;
@@ -117,11 +105,9 @@ fn content(app: &mut crate::studio::FlowApp, ui: &mut Ui, card: Rect, x0: f32) {
     let ctx = ui.ctx().clone();
     let mut v: View = k::get(&ctx, "collab-view");
     let top = ui.cursor().min.y + 18.5;
-    // The cards end 29 short of the card's right edge (1561 in a card to 1590).
     let w = card.right() - 28.0 - x0;
     let p = app.editor.project.scope();
 
-    // ---- the two cards
     let card_w = (w - 16.0) / 2.0;
     let left = Rect::from_min_size(pos2(x0, top), vec2(card_w, 205.0));
     let right = Rect::from_min_size(pos2(x0 + card_w + 16.0, top), vec2(card_w, 205.0));
@@ -130,7 +116,6 @@ fn content(app: &mut crate::studio::FlowApp, ui: &mut Ui, card: Rect, x0: f32) {
     let title_y = top + 33.0;
     let t = k::text_at(ui, left.left() + 17.0, title_y, "Plan Sharing Settings", k::semibold(15.0), k::TEXT);
     k::info(ui, pos2(t.right() + 13.0, title_y), "plan-sharing", PLAN_TIP);
-    // "Choose whether to share this project with some or all team members in your plan." ("team members": a link).
     {
         let mut job = egui::text::LayoutJob::default();
         let fmt = |c: Color32| egui::TextFormat { font_id: k::regular(14.0), color: c, line_height: Some(20.0), ..Default::default() };
@@ -174,7 +159,6 @@ fn content(app: &mut crate::studio::FlowApp, ui: &mut Ui, card: Rect, x0: f32) {
         }
     }
 
-    // ---- Access control and activity
     let heading_y = top + 247.0;
     k::text_at(ui, x0, heading_y, "Access control and activity", k::semibold(15.0), k::TEXT);
     let tabs_y = top + 283.0;
@@ -196,7 +180,6 @@ fn content(app: &mut crate::studio::FlowApp, ui: &mut Ui, card: Rect, x0: f32) {
     let bottom = if v.tab == 1 { branches(p, ui, x0, block, w) } else { users(p, ui, &mut v, x0, block, w) };
     ui.allocate_rect(Rect::from_min_max(pos2(x0, ui.cursor().min.y), pos2(x0 + w, bottom + 24.0)), Sense::hover());
 
-    // ---- popups
     if v.plan_menu {
         let rect = Rect::from_min_size(pos2(select.left(), select.bottom() + 5.0), vec2(select.width(), 104.0));
         let mut chosen = None;
@@ -218,8 +201,6 @@ fn content(app: &mut crate::studio::FlowApp, ui: &mut Ui, card: Rect, x0: f32) {
     k::set(&ctx, "collab-view", v);
 }
 
-/// "Branch-level access": the project's branches (`collab.snapshots`, made from the bottom bar's branch menu), or the
-/// original's empty card.
 fn branches(p: &Project, ui: &mut Ui, x0: f32, top: f32, w: f32) -> f32 {
     let names: Vec<String> = crate::setting::project_setup::collab::branch::branch_names(p);
     if names.is_empty() {
@@ -257,14 +238,12 @@ fn users(p: &mut Project, ui: &mut Ui, v: &mut View, x0: f32, top: f32, w: f32) 
     let shown = visible(&all, &v.query, &v.roles, &v.statuses, v.sort);
     let filtered = !v.query.trim().is_empty() || !v.roles.is_empty() || !v.statuses.is_empty();
     let right_edge = x0 + w - 17.0;
-    // The card goes under everything: its height is known once the rows are counted.
     let card_slot = ui.painter().add(egui::Shape::Noop);
     let title_y = top + 28.0;
     let t = k::text_at(ui, x0 + 17.0, title_y, "Users with access", k::semibold(15.0), k::TEXT);
     let count = if filtered { format!("{} of {}", shown.len(), all.len()) } else { all.len().to_string() };
     let header_bottom;
     let desc_x = x0 + 17.0;
-    // Search, filter and "Add users": beside the title and its text, or above the e-mail row while adding.
     let (search, filter, add) = if v.adding {
         let filter = Rect::from_min_size(pos2(right_edge - 32.0, top + 24.0), vec2(32.0, 32.0));
         (Rect::from_min_max(pos2(filter.left() - 288.0, top + 24.0), pos2(filter.left() - 9.0, top + 56.0)), filter, None)
@@ -286,7 +265,6 @@ fn users(p: &mut Project, ui: &mut Ui, v: &mut View, x0: f32, top: f32, w: f32) 
     k::info(ui, pos2(pill.right() + 14.0, title_y), "users-with-access", USERS_TIP);
     k::text_block(ui, desc_x, top + 44.0, desc_w, INVITE, 14.0, k::MUTED, 20.0);
 
-    // Search users.
     let search_id = ui.id().with("search-users");
     let search_focused = ui.ctx().memory(|m| m.has_focus(search_id));
     k::outlined(ui, search, false, if search_focused { Color32::from_rgb(0x60, 0x55, 0xEF) } else { Color32::from_rgb(0x2E, 0x32, 0x3A) });
@@ -303,7 +281,6 @@ fn users(p: &mut Project, ui: &mut Ui, v: &mut View, x0: f32, top: f32, w: f32) 
     let _ = response;
     v.query = query;
 
-    // Filter by role and status.
     let filter_response = ui.interact(filter, ui.id().with("filter"), Sense::click());
     k::outlined(ui, filter, filter_response.hovered(), k::FIELD_BORDER);
     k::glyph(ui, filter.center(), icon::SLIDERS, 14.0, k::TEXT);
@@ -327,7 +304,6 @@ fn users(p: &mut Project, ui: &mut Ui, v: &mut View, x0: f32, top: f32, w: f32) 
         invite_row(p, ui, v, email_row);
     }
 
-    // The table.
     ui.painter().line_segment([pos2(x0, header_bottom), pos2(x0 + w, header_bottom)], egui::Stroke::new(1.0, k::RULE));
     let header_y = header_bottom + 18.5;
     let role_x = x0 + (w * 0.4826).round();
@@ -436,8 +412,6 @@ fn users(p: &mut Project, ui: &mut Ui, v: &mut View, x0: f32, top: f32, w: f32) 
     bottom
 }
 
-/// The "Add users" row: e-mail chips in a focused field, "Confirm" (enabled once a chip is there) and "Cancel".
-/// Enter, a comma or a space turns a valid address into a chip; an invalid one stays as typed.
 fn invite_row(p: &mut Project, ui: &mut Ui, v: &mut View, row: Rect) {
     let cancel = Rect::from_min_max(pos2(row.right() - 76.0, row.top()), row.max);
     let confirm = Rect::from_min_max(pos2(cancel.left() - 110.0, row.top()), pos2(cancel.left() - 9.0, row.bottom()));
@@ -509,7 +483,6 @@ mod tests {
         let m = members(&back);
         assert_eq!(m.len(), 2);
         assert_eq!((m[1].email.as_str(), m[1].role.as_str(), m[1].status.as_str()), ("test@example.invalid", "Editor", "Pending"));
-        // The filters and the search, as the original's "0 of 1".
         assert_eq!(visible(&m, "", &["Editor".into()], &[], 0).len(), 1);
         assert_eq!(visible(&m, "", &[], &["Active".into()], 0).len(), 1);
         assert_eq!(visible(&m, "zZZ", &[], &[], 0).len(), 0);

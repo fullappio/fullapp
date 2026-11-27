@@ -4,7 +4,6 @@ les paquets, puis sky_engine/lib/ui et sky_engine/lib/core>. Une classe déjà d
 import os, re, sys, glob, collections
 
 def strip(src):
-    # retire commentaires et textes (remplacés par des espaces), garde les accolades du code
     out=[]; i=0; n=len(src)
     while i<n:
         c=src[i]
@@ -27,13 +26,11 @@ const_ctors=set(); other_ctors=set(); static_consts=set(); static_other=collecti
 decl=re.compile(r'\b(?:(?:abstract|base|final|sealed|interface|mixin)\s+)*(class|enum|mixin|extension\s+type)\s+([A-Za-z_]\w*)')
 def scan(path):
     src=strip(open(path,encoding='utf-8',errors='replace').read())
-    # pile des déclarations : (nom, genre, profondeur)
     stack=[]; depth=0; i=0; pending=None
     for m in re.finditer(r'[{}]|' + decl.pattern, src):
         pass
     tokens=[(m.start(),m) for m in re.finditer(r'[{}]', src)]
     decls=[(m.start(),m) for m in decl.finditer(src)]
-    # parcours ligne par ligne avec la profondeur
     pos=0; depth=0; stack=[]
     events=sorted([(p,'b',m) for p,m in tokens]+[(p,'d',m) for p,m in decls], key=lambda e:e[0])
     body_ranges=[]
@@ -53,7 +50,6 @@ def scan(path):
         if name.startswith('_') or name in earlier: continue
         here.add(name)
         body=src[start+1:end]
-        # seulement le niveau 1 du corps
         lvl=[]; d=0
         for ch in body:
             if ch=='{': d+=1; lvl.append(' '); continue

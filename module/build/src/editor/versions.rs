@@ -1,5 +1,3 @@
-//! Local versions and automatic snapshots, corresponding to reference 364–365.
-//! These are project backups; they do not impersonate remote Git commits.
 use crate::{studio::*, core::model::*};
 use egui::{RichText, Ui};
 use serde::{Deserialize, Serialize};
@@ -40,14 +38,12 @@ pub fn list(path: &Path) -> io::Result<Vec<Snapshot>> {
     for entry in std::fs::read_dir(dir)? {
         let file = entry?.path();
         if file.extension().and_then(|s| s.to_str()) != Some("json") { continue; }
-        // A malformed snapshot does not hide the remaining usable versions.
         if let Some(snapshot) = read_snapshot(&std::fs::read(file)?) { out.push(snapshot); }
     }
     out.sort_by_key(|s| std::cmp::Reverse(s.created_ms));
     Ok(out)
 }
 
-/// A saved snapshot, its project brought up to the current format like any project file (model::project_from_value).
 fn read_snapshot(bytes: &[u8]) -> Option<Snapshot> {
     let mut v: serde_json::Value = serde_json::from_slice(bytes).ok()?;
     let project = project_from_value(v.get_mut("project")?.take()).ok()?;
@@ -60,13 +56,10 @@ pub fn capture(path: &Path, project: &Project, label: &str, automatic: bool) -> 
     std::fs::create_dir_all(&dir)?;
     let name = format!("{}-{}.json", snapshot.created_ms, new_id());
     let target = dir.join(name);
-    // Its project as a project file saves it (compact widgets), read back by read_snapshot.
     let saved = serde_json::json!({ "created_ms": snapshot.created_ms, "label": snapshot.label, "automatic": snapshot.automatic, "project": project_to_value(&snapshot.project) });
     fullapp_store::atomic_write(&target, &serde_json::to_vec_pretty(&saved)?)
 }
 
-/// Keep the previous saved state before replacing it. Ignore the save timestamp
-/// when detecting changes, and limit automatic snapshots to one per five minutes.
 pub fn before_save(path: &Path, next: &Project) -> io::Result<()> {
     if !path.exists() { return Ok(()); }
     let Ok(previous) = crate::core::model::project_from_json(&String::from_utf8_lossy(&std::fs::read(path)?)) else { return Ok(()) };
@@ -166,8 +159,6 @@ pub fn window(schema: &mut SchemaUi, preview: &mut PreviewState, dialogs: &mut D
     if let Some(snapshot) = restore {
         match capture(&path, &editor.project, "Before restore", false) {
             Ok(()) => {
-                // A version saved before the custom code said the standard names was rewritten when read: said once
-                // (Edit › Undo undoes the restore).
                 let mut restored = snapshot.project;
                 dialogs.code_rewrites = std::mem::take(&mut restored.code_rewrites);
                 editor.project.replace(restored);
@@ -214,19 +205,14 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
-    /// A snapshot keeps its project as a project file does (format 2, compact widgets) and reads back the same; one
-    /// saved by an earlier build (format 1, whole widgets) still reads.
     #[test]
     fn snapshots_are_saved_compact_and_older_ones_still_read() {
         let dir = std::env::temp_dir().join(format!("fullapp-history-format-{}-{}", std::process::id(), new_id()));
         let path = dir.join("project.json");
         let mut p = crate::export::codegen::kitchen_sink();
-        // A Barcode of an older file without a value of its own keeps the older default (format 7): each has its own here.
-        // Likewise each row a format-8 file leaves at its default (format 8 changed some): each has its own value here.
         for page in &mut p.pages {
             page.root.walk_mut(&mut |n| {
                 if n.kind == crate::core::model::Kind::Barcode { n.props.spec.entry("value".into()).or_insert_with(|| "https://fullapp.dev".into()); }
-                // A TextField of an older file without a focus colour gets Primary (format 8 made it transparent).
                 if n.kind == crate::core::model::Kind::TextField { n.props.text_field_mut().focus_border_color = crate::core::model::ColorRef::theme("Primary"); }
                 for row in crate::editor::property::widget_specs::rows(n.kind).iter().filter(|r| !r.key.is_empty() && !matches!(r.f, crate::editor::property::widget_specs::F::Head)) {
                     let value = crate::editor::property::widget_specs::raw(&n.props, n.kind, row.key);
@@ -240,7 +226,6 @@ mod tests {
         assert!(text.contains(&format!("\"format_version\": {}", crate::core::model::PROJECT_FORMAT)) && text.len() * 5 < serde_json::to_string_pretty(&p).unwrap().len());
         let versions = list(&path).unwrap();
         assert!(versions.len() == 1 && versions[0].label == "Compact" && versions[0].project == p);
-        // As an earlier build wrote it.
         let mut whole = serde_json::to_value(&p).unwrap();
         whole["format_version"] = 1.into();
         std::fs::write(directory(&path).join("1-older.json"), serde_json::json!({ "created_ms": 1, "label": "Older", "automatic": true, "project": whole }).to_string()).unwrap();

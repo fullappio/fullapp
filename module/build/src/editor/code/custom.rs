@@ -1,4 +1,3 @@
-//! Custom-code definitions, typed calls and links back to their action flows.
 use crate::{studio::*, core::model::*, editor::data::sources::SourceFile};
 use egui::{RichText, Ui};
 use serde::{Deserialize, Serialize};
@@ -29,9 +28,7 @@ pub fn ty(name: &str, list: bool, nullable: bool) -> String {
     if name == "Action" {
         return "Future<void> Function()?".into();
     }
-    // The media path types are strings (orig/08-custom-items type lists).
     let name = if matches!(name, "ImagePath" | "VideoPath" | "AudioPath") { "String" } else { name };
-    // A data struct of the project (« AppBoardStruct », a FlutterFlow function's argument) keeps its class.
     let structure = name.len() > 6 && name.ends_with("Struct") && name.starts_with(|c: char| c.is_ascii_uppercase()) && name.chars().all(|c| c.is_ascii_alphanumeric());
     let base = if TYPES.contains(&name) || name == "void" || structure {
         name
@@ -54,12 +51,10 @@ pub fn ty(name: &str, list: bool, nullable: bool) -> String {
 }
 
 pub fn string_dart(value: &str, project: &Project) -> String {
-    // A value set from a variable source (crate::core::bindings::bound_value), as text.
     if let Some(b) = crate::core::bindings::bound(value) {
         return format!("({}).toString()", crate::editor::data::variable_sources::dart(&b, project));
     }
     if let Some(binding) = decode(value) {
-        // A function that returns a String is one already (`unnecessary_string_interpolations`).
         let string = find(project, "Functions", &binding.name).is_some_and(|f| f.return_type == "String" && !f.return_list && !f.return_nullable);
         return if string { function_dart(&binding, project) } else { format!("'${{{}}}'", function_dart(&binding, project)) };
     }
@@ -84,18 +79,12 @@ pub fn string_dart(value: &str, project: &Project) -> String {
     result.push('\'');
     result
 }
-/// What makes a custom code file not Dart, found without the analyzer (the builder's « Code analyzer is up and
-/// running » never analyzed anything): a character Dart can't read outside a string or a comment (tasks'
-/// customAction1 kept a line « è¨olpèok » and the export said ok), a bracket closed by another or never closed, a
-/// string or a comment never closed. "line L: …", or None.
 pub fn syntax_error(source: &str) -> Option<String> {
     let chars: Vec<char> = source.chars().collect();
     let mut line = 1;
     let mut i = 0;
-    // Open brackets (with their line) and, for each `${` of a string, the string to go back to.
     enum Open { Bracket(char, usize), Interpolation(char, bool, bool, usize) }
     let mut open: Vec<Open> = vec![];
-    // Inside a string: (quote, triple, raw, line it started on).
     let mut string: Option<(char, bool, bool, usize)> = None;
     let at = |i: usize, s: &str| chars[i..].iter().take(s.chars().count()).copied().eq(s.chars());
     while i < chars.len() {
@@ -181,7 +170,6 @@ pub fn label(category: &str) -> &str {
     }
 }
 
-/// A new code file (« Add Code File »): `code_file.dart`, else the first `code_file<n>.dart` no source has.
 pub fn new_code_file(project: &Project) -> SourceFile {
     let taken = |name: &str| project.custom_code.iter().any(|f| f.category == crate::editor::data::sources::CODE_FILES && f.name.eq_ignore_ascii_case(name));
     let name = std::iter::once("code_file.dart".to_string()).chain((2..).map(|i| format!("code_file{i}.dart"))).find(|n| !taken(n)).unwrap();
@@ -222,21 +210,16 @@ pub fn new_file(project: &Project, category: &str) -> SourceFile {
     if category == "Cloud Functions" {
         file.source = crate::editor::data::sources::cloud_boilerplate_with_region(&file, crate::core::project_setting::firebase::REGION.str(project));
     }
-    // A Supabase Edge Function verifies the caller's JWT unless turned off (Supabase's default); its code is Supabase's
-    // template.
     if category == crate::action::online::EDGE {
         file.cloud.require_authentication = true;
         file.source = crate::action::online::edge_boilerplate(&file);
     }
     file
 }
-/// The original's import block over a new custom function (orig/08-custom-items/03), said with tokens
-/// (crate::export::codegen::Names::apply).
 pub const FUNCTION_IMPORTS: &str = "import 'dart:convert';\nimport 'dart:math' as math;\n\nimport 'package:flutter/material.dart';\nimport 'package:google_fonts/google_fonts.dart';\nimport 'package:intl/intl.dart';\nimport 'package:timeago/timeago.dart' as timeago;\nimport '/«support_dir»/custom_functions.dart';\nimport '/«support_dir»/lat_lng.dart';\nimport '/«support_dir»/place.dart';\nimport '/«support_dir»/uploaded_file.dart';\nimport '/backend/schema/structs/index.dart';\nimport '/«support_dir»/«builtin_enums_file»';\nimport '/backend/sqlite/sqlite_manager.dart';\n\n";
 const BELOW: &str = "  /// MODIFY CODE ONLY BELOW THIS LINE\n";
 const ABOVE: &str = "  /// MODIFY CODE ONLY ABOVE THIS LINE\n";
 
-/// The comment-only start of a new custom action or widget (orig/08-custom-items/27, 46).
 pub fn original_template(names: &crate::export::codegen::Names, category: &str) -> String {
     let (kind, plural) = if category == "Widgets" { ("widget", "widgets") } else { ("action", "actions") };
     let mut text = format!("// Automatic {product} imports\nimport '/backend/schema/structs/index.dart';\nimport '/{support_dir}/{builtin_enums_file}';\nimport '/backend/sqlite/sqlite_manager.dart';\nimport '/{support_dir}/{theme_file}';\nimport '/{support_dir}/{util_file}';\nimport '/custom_code/{plural}/index.dart'; // Imports other custom {plural}\nimport '/{support_dir}/custom_functions.dart'; // Imports custom functions\nimport 'package:flutter/material.dart' hide RepeatMode;\n// Begin custom {kind} code\n// DO NOT REMOVE OR MODIFY THE CODE ABOVE!\n\n", product = names.product, support_dir = names.support_dir, builtin_enums_file = names.builtin_enums_file, theme_file = names.theme_file, util_file = names.util_file);
@@ -245,8 +228,6 @@ pub fn original_template(names: &crate::export::codegen::Names, category: &str) 
     text
 }
 
-/// The code "View Boilerplate Code" offers for an action or widget: the template's header and the
-/// signature its settings describe (orig/08-custom-items/33).
 pub fn boilerplate(names: &crate::export::codegen::Names, file: &SourceFile) -> String {
     let header = original_template(names, &file.category);
     let header = header.split("\n\n").next().unwrap_or("").to_string() + "\n\n";
@@ -264,9 +245,6 @@ pub fn boilerplate(names: &crate::export::codegen::Names, file: &SourceFile) -> 
     }
 }
 
-/// A new custom function, action or widget as the original makes one from "Add Custom Code":
-/// newCustomFunction (String, nullable), newCustomAction (no return value, no BuildContext),
-/// NewCustomWidget, then numbered.
 pub fn new_original(project: &Project, category: &str) -> SourceFile {
     if category == crate::editor::data::sources::CODE_FILES { return new_code_file(project); }
     let base = match category { "Widgets" => "NewCustomWidget", "Functions" => "newCustomFunction", _ => "newCustomAction" };
@@ -274,15 +252,12 @@ pub fn new_original(project: &Project, category: &str) -> SourceFile {
     let name = std::iter::once(base.to_string()).chain((2..).map(|i| format!("{base}{i}"))).find(|n| !taken(n)).unwrap();
     let mut file = SourceFile { name, category: category.into(), return_type: if category == "Functions" { "String".into() } else { "void".into() },
         return_nullable: category == "Functions", include_context: false, ..Default::default() };
-    // The custom code says the names of the exported code (codegen::custom_rewrite).
     let names = &crate::export::codegen::Names::STANDARD;
     file.source = if category == "Functions" { String::new() } else { original_template(names, category) };
     if category == "Functions" { managed_function(names, &mut file); }
     file
 }
 
-/// Rewrites a function's signature from its settings, keeping its imports and the code between the
-/// "MODIFY CODE ONLY" lines (the original manages the signature, orig/08-custom-items/03).
 pub fn managed_function(names: &crate::export::codegen::Names, file: &mut SourceFile) {
     let (head, body) = match (file.source.find("/// MODIFY CODE ONLY BELOW THIS LINE"), file.source.find("  /// MODIFY CODE ONLY ABOVE THIS LINE")) {
         (Some(b), Some(a)) if a > b => {
@@ -293,7 +268,6 @@ pub fn managed_function(names: &crate::export::codegen::Names, file: &mut Source
         _ if file.source.is_empty() => (names.apply(FUNCTION_IMPORTS), "\n".to_string()),
         _ => { update_signature(file); return; }
     };
-    // An argument joins the signature once it has a name (orig/08-custom-items/14).
     let params: Vec<String> = file.parameters.iter().filter(|p| !p.name.is_empty()).map(|p| format!("{} {}", ty(&p.ty, p.is_list, p.nullable), p.name)).collect();
     let ret = ty(&file.return_type, file.return_list, file.return_nullable);
     file.source = format!("{head}{ret} {}({}) {{\n{BELOW}{body}{ABOVE}}}\n", file.name, params.join(", "));
@@ -304,7 +278,6 @@ pub fn update_signature(file: &mut SourceFile) {
         file.source = crate::editor::data::sources::cloud_boilerplate(file);
         return;
     }
-    // An Edge Function's TypeScript is the person's: its definition never rewrites it.
     if file.category == crate::action::online::EDGE {
         return;
     }
@@ -382,7 +355,6 @@ pub fn definition_error(file: &SourceFile) -> Option<&'static str> {
     }
     let mut names = std::collections::HashSet::new();
     for p in &file.parameters {
-        // Original custom-code validation messages at 0x427f380 and 0x41e7d30.
         if p.name.is_empty() {
             return Some("Parameter name cannot be empty");
         }
@@ -395,9 +367,6 @@ pub fn definition_error(file: &SourceFile) -> Option<&'static str> {
         if !names.insert(&p.name) {
             return Some("Argument names must be unique.");
         }
-        // A widget's constructor has its key, width and height; an action may be given the BuildContext. A function's
-        // arguments, and an action's width, height or key, are plain Dart parameters (« Caption Generator »'s
-        // getPicsumUrlFromId(id, width, height), « supabase - storage »'s download(…, width, height)).
         let reserved: &[&str] = match file.category.as_str() { "Widgets" => &["context", "width", "height", "key"], "Actions" => &["context"], _ => &[] };
         if reserved.contains(&p.name.as_str()) {
             return Some("context, width, height and key are reserved argument names.");
@@ -481,8 +450,6 @@ pub fn project_errors(project: &Project) -> Vec<String> {
         .chain(project.components.iter().map(|c| (&c.name, &c.root)))
     {
         root.walk(&mut |n| {
-            // A Custom Widget without a definition or a size (crate::widget::custom_widget), said with where it is:
-            // its name alone was empty for a new one (": Dimensions not specified…").
             let at = format!("{owner} › {} #{}", n.display_name(), n.id);
             if let Some(error) = crate::widget::custom_widget::missing_definition(project, n) {
                 errors.push(format!("{at}: {error}"));
@@ -512,17 +479,10 @@ fn quote(value: &str) -> String {
             .replace('\r', "\\r")
     )
 }
-/// A value given to an argument typed with one of the project's data structs (`CartItemStruct`,
-/// `List<CartItemStruct>`): the struct, from the map the app state keeps or as it is (a page's or component's state
-/// holds `dynamic` values), as FlutterFlow's typed state gives it. A `List<dynamic>` given as is didn't compile
-/// (CartComponent's findIndexAndUpdate).
 pub fn struct_argument(code: String, p: &Parameter, project: &Project) -> String {
     let ty = p.ty.trim().trim_end_matches('?');
     let (inner, list) = match ty.strip_prefix("List<").and_then(|t| t.strip_suffix('>')) { Some(t) => (t.trim().trim_end_matches('?'), true), None => (ty, p.is_list) };
-    // The argument names the struct by its class (`TrailDataStruct`) or by its name (`trailData`).
     let Some(d) = project.data_types.iter().find(|d| { let class = crate::export::codegen::pascal(&d.name); inner == format!("{class}Struct") || inner == class || inner == d.name }) else {
-        // A list of numbers, texts or Booleans read as a list of anything (`(x as List? ?? const [])…`): its items as
-        // the argument's type (Footique's filterData(…, List<int> filterList) was given a List<dynamic>).
         let element = match inner { "int" => "(e as num).toInt()", "double" => "(e as num).toDouble()", "num" => "e as num", "String" => "e.toString()", "bool" => "e == true", _ => return code };
         if !list || !code.contains("as List?") { return code; }
         return format!("((({code}) as List?) ?? const []).map((e) => {element}).toList()");
@@ -530,20 +490,14 @@ pub fn struct_argument(code: String, p: &Parameter, project: &Project) -> String
     let inner = format!("{}Struct", crate::export::codegen::pascal(&d.name));
     let one = format!("(e is {inner} ? e : {inner}.fromMap(Map<String, dynamic>.from(e as Map)))");
     if list { format!("((({code}) as List?) ?? const []).map((e) => {one}).toList()") }
-    // An argument that can't be null is given the struct itself (`MessageStruct`, not `MessageStruct?`).
     else if p.nullable { format!("((e) => e == null ? null : {one})({code})") }
     else { format!("((e) => {one})({code})") }
 }
 
-/// A value given to a custom action's or widget's argument `p`: its Dart (`value_dart`), a data struct as the type the
-/// argument declares (`struct_argument`), and a custom function's result given to an argument that can't be null with
-/// a default for none (a custom function's `double?` to a widget's `double ratio`: thetrailmix's VerticalProgressBar), as
-/// FlutterFlow's code gives it (`valueOrDefault`).
 pub fn argument_dart(value: &str, p: &Parameter, project: &Project) -> String {
     let code = value_dart(value, p, project);
     if value.trim().is_empty() || code == "null" { return code; }
     let code = struct_argument(code, p, project);
-    // A custom function's result may be null (its return type is nullable); a variable's value is its type's.
     let from_function = (crate::core::bindings::bound(value).is_some() || value.trim_start().starts_with("{{")) && code.contains("functions.");
     if !from_function || p.nullable || p.is_list { return code; }
     let default = match p.ty.trim() { "double" => "0.0", "int" => "0", "num" => "0", "String" => "''", "bool" => "false", _ => return code };
@@ -552,8 +506,6 @@ pub fn argument_dart(value: &str, p: &Parameter, project: &Project) -> String {
 
 pub fn value_dart(value: &str, p: &Parameter, project: &Project) -> String {
     let dart = value_dart_raw(value, p, project);
-    // A variable's value given to a data struct parameter (`List<CartItemStruct>`): the app keeps a struct list as
-    // `List<dynamic>` of structs or maps, the custom code's parameter is typed.
     let class = p.ty.as_str();
     let bound = value.trim_start().starts_with("{{");
     if bound && class.ends_with("Struct") && project.data_types.iter().any(|d| format!("{}Struct", crate::export::codegen::pascal(&d.name)) == class) {
@@ -566,10 +518,7 @@ pub fn value_dart(value: &str, p: &Parameter, project: &Project) -> String {
 
 fn value_dart_raw(value: &str, p: &Parameter, project: &Project) -> String {
     let n = &crate::export::codegen::Names::STANDARD;
-    // A value set from a variable source (crate::core::bindings::bound_value).
     if let Some(mut b) = crate::core::bindings::bound(value) {
-        // A list item's field given to a typed parameter (an int, a double, a switch): read as that type, not as text
-        // (Kumquat's SlidingTile took `unreadCount` as a String).
         if b.source == crate::core::bindings::Source::DynamicItem && b.ty == Some(crate::core::model::VarType::String) && !p.is_list {
             b.ty = match p.ty.trim() { "int" => Some(crate::core::model::VarType::Integer), "double" => Some(crate::core::model::VarType::Double), "bool" => Some(crate::core::model::VarType::Boolean), _ => b.ty };
         }
@@ -580,17 +529,13 @@ fn value_dart_raw(value: &str, p: &Parameter, project: &Project) -> String {
     }
     if let Some(key) = value.strip_prefix("{{").and_then(|v| v.strip_suffix("}}")) {
         let key = key.trim();
-        // A callback written where it is given (`actions::inline_callback`): its Dart.
         if let Some(code) = key.strip_prefix("dart:") { return code.to_string(); }
-        // A Widget Builder (crate::import::flutterflow::Reader::widget_builder): a closure building its component, its
-        // arguments the builder's parameters.
         if let Some(spec) = key.strip_prefix("builder:").and_then(|j| serde_json::from_str::<serde_json::Value>(j).ok()) {
             let Some(c) = spec.get("component").and_then(serde_json::Value::as_u64).and_then(|id| project.components.iter().find(|c| c.id == id)) else { return "() => const SizedBox()".into() };
             let params: Vec<String> = spec.get("params").and_then(serde_json::Value::as_array).map(|a| a.iter().filter_map(|p| p.as_str().map(crate::export::codegen::camel)).collect()).unwrap_or_default();
             let declared = &c.root.inspector.component_parameters;
             let given = spec.get("args").and_then(serde_json::Value::as_object).cloned().unwrap_or_default();
             let mut args: Vec<String> = given.iter().filter_map(|(name, v)| {
-                // A value for a parameter the component no longer has: not passed (it wouldn't compile).
                 if !declared.iter().any(|d| d.name == *name) { return None; }
                 let v = v.as_str()?;
                 let dart = match v.strip_prefix("{{builderparam:").and_then(|r| r.strip_suffix("}}")) {
@@ -603,8 +548,6 @@ fn value_dart_raw(value: &str, p: &Parameter, project: &Project) -> String {
                 };
                 Some(format!("{}: {dart}", crate::export::codegen::camel(name)))
             }).collect();
-            // The parameters given nothing: their defaults, as an instance of the component placed on a page gets them
-            // (GemLuxe's ImageComponent and DetailComponent, built for a custom widget, missed their required ones).
             for d in declared.iter().filter(|d| !given.contains_key(&d.name)) {
                 let value = match d.ty {
                     crate::core::model::VarType::ChildWidget => "const SizedBox.shrink()".to_string(),
@@ -616,25 +559,18 @@ fn value_dart_raw(value: &str, p: &Parameter, project: &Project) -> String {
             }
             return format!("({}) => {}({})", params.join(", "), n.component_class(&c.name), args.join(", "));
         }
-        // An action block given as a callback (a custom action's Action argument): a function running it with its
-        // arguments.
         if let Some(name) = key.strip_prefix("block:") {
-            // A callback's block is named for it alone (`ff_import_actions::callback_block`): a page's or component's
-            // own is a method of its State.
             let Some(block) = project.action_blocks.iter().find(|b| b.name == name.trim()) else { return "null".into() };
             let params: Vec<String> = block.params.iter().map(|v| crate::export::codegen::camel(&v.name)).collect();
             let passed: String = params.iter().map(|p| format!(", {p}: {p}")).collect();
             return format!("({}) async {{ await {}(context{passed}); }}", params.join(", "), crate::action::block_callee(project, &block.name, block.page));
         }
-        // A code expression (crate::action::code_expr): its names read as `{{name}}` is; one that can't be read is an error of
-        // the project (crate::core::diagnostics), written null.
         if let Some(source) = crate::action::code_expr::of_key(key) {
             return match crate::action::code_expr::parse(source) {
                 Ok(e) => crate::action::code_expr::dart(&e, &|name: &str| value_dart(&format!("{{{{{name}}}}}"), &Parameter::default(), project)),
                 Err(_) => "null".into(),
             };
         }
-        // A widget's value ({{widget:57}}).
         if let Some(id) = crate::editor::data::variable_sources::widget_ref(key) {
             return crate::editor::data::variable_sources::widget_value_dart(id, project);
         }
@@ -667,7 +603,6 @@ fn value_dart_raw(value: &str, p: &Parameter, project: &Project) -> String {
             "[]".into()
         };
     }
-    // One of the project's enums: its element (a text isn't one: Ultimate Widget Pack's RadialBarCorner took '').
     if let Some(e) = project.enums.iter().find(|e| crate::export::codegen::pascal(&e.name) == p.ty.trim_end_matches('?')) {
         let class = crate::export::codegen::pascal(&e.name);
         let element = value.trim().rsplit('.').next().unwrap_or_default();
@@ -782,7 +717,6 @@ pub fn arguments_ui(
                     .color(MUTED)
                     .size(12.0),
             );
-            // Drawing changes nothing: a value is stored once edited (an empty one as before).
             let key = format!("{prefix}{}", p.name);
             let stored = args.get(&key).cloned();
             let mut owned = stored.clone().unwrap_or_default();
@@ -796,8 +730,6 @@ pub fn arguments_ui(
                     })
                     .show_ui(ui, |ui| {
                         ui.selectable_value(value, String::new(), "Not connected");
-                        // On Accept is a DragTarget's own (a drop), not a custom widget's callback.
-                        // The callback triggers (« Callback 1 »…) only once an import connected one: the menu is the original's.
                         let imported = args.values().any(|v| matches!(Trigger::from_label(v), Some(Trigger::Callback(_))));
                         let callbacks = if imported { file.parameters.iter().filter(|p| p.ty == "Action").count() } else { 0 };
                         for trigger in Trigger::ALL.into_iter().filter(|t| *t != Trigger::OnAccept).chain(Trigger::callbacks(callbacks)) {
@@ -805,14 +737,12 @@ pub fn arguments_ui(
                         }
                     });
             } else if prefix == "arg:" && p.ty == "bool" && !p.is_list && !value.starts_with("{{") {
-                // A custom action's Boolean argument: True / False (never the text « true »).
                 ui.horizontal(|ui| {
                     let mut on = value.trim() == "true";
                     if crate::editor::property::toggle(ui, &mut on).changed() { *value = on.to_string(); }
                     ui.label(RichText::new(if on { "True" } else { "False" }).color(TEXT).size(12.5));
                 });
             } else if crate::core::bindings::bound(value).is_some() || value.starts_with("{{block:") {
-                // Set from a variable (an import's value), or an action block given as a callback: what it is, and ×.
                 ui.horizontal(|ui| {
                     let shown = match value.strip_prefix("{{block:").and_then(|b| b.strip_suffix("}}")) { Some(block) => format!("Action block {block}"), None => crate::core::bindings::shown_value(value) };
                     ui.label(RichText::new(shown).color(ACCENT).size(12.5).monospace());
@@ -1049,8 +979,6 @@ pub fn usages(project: &Project, file: &SourceFile) -> Vec<Usage> {
     }
     out
 }
-/// Include named references that are still waiting in the File settings draft.
-/// The project-only query above remains suitable for exports and persisted data.
 pub fn editor_usages(editor: &Editor, file: &SourceFile) -> Vec<Usage> {
     let mut uses = usages(&editor.project, file);
     if file.category == "Actions" && crate::editor::code::file_editor::uses_action_in_editor(editor, &file.name)
@@ -1171,7 +1099,6 @@ pub fn definition_ui(ui: &mut Ui, file: &mut SourceFile) {
     });
 }
 
-/// A reproducible project for checking export and the custom-code editing screens.
 pub fn sample_project() -> Project {
     let mut project = Project::blank("Custom Code Demo");
     let mut function = new_file(&project, "Functions");
@@ -1251,9 +1178,6 @@ pub fn sample_project() -> Project {
 mod tests {
     use super::*;
 
-    /// Custom code that isn't Dart is an error of the project that blocks the export, said with its line (the
-    /// synthetic sources below); every custom file of the test projects reads well (strings, raw strings,
-    /// interpolations, nested comments).
     #[test]
     fn custom_code_that_isnt_dart_is_said() {
         assert_eq!(syntax_error("void f() {\n  return;\n\nè¨olpèok\n}\n").as_deref(), Some("line 4: « è » isn't Dart outside a string or a comment"));
@@ -1398,7 +1322,6 @@ mod tests {
         app.selected = Some(app.project.pages[0].root.children[1].id);
         app.left = LeftTab::Pages;
         app.right = RightTab::Properties;
-        // Padding, Alignment and Value Key come first now (live captures): search the section.
         app.prop_query = "width".into();
         for _ in 0..3 { frame(&ctx, &mut app, vec![]); }
         click_label(&ctx, &mut app, "Enforce Width and Height");

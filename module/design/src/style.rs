@@ -1,20 +1,11 @@
-//! Keeps every screen of a design on ONE design system: a screen made by the AI (or by the
-//! offline templates) is brought back to the design's own colour tokens, text styles, spacing
-//! and corner scales, its shadow habit, and its shared components (Button, TextField, Switch,
-//! Checkbox) — so a new page looks like it belongs to the same app.
-
 use egui::Color32;
 
 use crate::model::{Component, Design, Kind, Node, Size};
 use crate::theme::{parse_hex, Theme, COLOR_TOKENS};
 
-/// What the design's existing screens do, so new ones do the same.
 pub struct Profile {
     pub uses_shadow: bool,
-    /// radii actually used by boxes (most common first)
     pub radii: Vec<f32>,
-    /// gaps and paddings the screens use at least twice (the scale in practice: MediConnect's
-    /// theme lists 16 then 48, its screens also use 20 and 24)
     pub spacing: Vec<f32>,
 }
 
@@ -67,8 +58,6 @@ fn dist(a: Color32, b: Color32) -> f32 {
     d(a.r(), b.r()) + d(a.g(), b.g()) + d(a.b(), b.b()) + d(a.a(), b.a()) * 0.5
 }
 
-/// A colour as one of the design's tokens: "#hex" → the closest token, a made-up name → the
-/// token it means; tokens (and "token/NN" opacities) stay.
 pub fn token_for(value: &str, th: &Theme) -> String {
     let v = value.trim();
     if v.is_empty() {
@@ -84,7 +73,6 @@ pub fn token_for(value: &str, th: &Theme) -> String {
             return "transparent".into();
         }
         let mut best = ("primary".to_string(), f32::MAX);
-        // on equal colours the everyday tokens win (white is "surface", not "on_primary")
         const FIRST: [&str; 9] = ["surface", "background", "primary_text", "secondary_text", "primary", "secondary", "accent", "outline", "divider"];
         let rank = |k: &str| FIRST.iter().position(|x| *x == k).unwrap_or(if k.starts_with("on_") { 99 } else { 50 });
         let mut tokens: Vec<&(String, String)> = th.light.iter().collect();
@@ -122,7 +110,6 @@ pub fn token_for(value: &str, th: &Theme) -> String {
     COLOR_TOKENS.iter().find(|t| l.contains(*t) || t.contains(l.as_str())).map(|t| t.to_string()).unwrap_or_else(|| "primary_text".into())
 }
 
-/// Bring one generated tree onto the design's system (see the module comment).
 pub fn conform(root: &mut Node, d: &Design) {
     let th = &d.theme;
     let prof = profile(d);
@@ -139,13 +126,11 @@ pub fn conform(root: &mut Node, d: &Design) {
 #[allow(clippy::too_many_arguments)]
 fn conform_node(n: &mut Node, th: &Theme, prof: &Profile, spacing: &[f32], radii: &[f32], full_radius: f32, styles: &[(String, f32, u16)], comps: &[Component]) {
     let p = &mut n.props;
-    // colours: tokens only
     p.fill = token_for(&p.fill, th);
     p.color = token_for(&p.color, th);
     if !p.border_color.is_empty() {
         p.border_color = token_for(&p.border_color, th);
     }
-    // spacing scale
     if p.gap > 0.0 {
         p.gap = nearest(p.gap, spacing);
     }
@@ -154,15 +139,12 @@ fn conform_node(n: &mut Node, th: &Theme, prof: &Profile, spacing: &[f32], radii
             *v = nearest(*v, spacing);
         }
     }
-    // corner scale
     if p.radius > 0.0 && !matches!(n.kind, Kind::Avatar) {
         p.radius = if p.radius >= 100.0 { full_radius } else { nearest(p.radius, radii) };
     }
-    // the design's shadow habit
     if !prof.uses_shadow {
         p.shadow = "none".into();
     }
-    // text styles only
     if matches!(n.kind, Kind::Text | Kind::Button | Kind::Chip | Kind::Badge | Kind::TextField) {
         if !styles.iter().any(|(k, _, _)| *k == p.text_style) {
             let fam = p.text_style.split('_').next().unwrap_or("body").to_string();
@@ -179,7 +161,6 @@ fn conform_node(n: &mut Node, th: &Theme, prof: &Profile, spacing: &[f32], radii
             p.font_size = 0.0;
         }
     }
-    // shared components instead of loose controls, as the design's screens use them
     let comp = |name: &str| comps.iter().find(|c| c.name == name);
     match n.kind {
         Kind::Button => {
@@ -266,7 +247,6 @@ fn into_instance(n: &mut Node, c: &Component, params: Vec<(String, String)>, cho
     *n = inst;
 }
 
-/// A short style guide of the design for the AI, plus up to two of its screens as references.
 pub fn guide(d: &Design, skip_frame: Option<u64>) -> String {
     let th = &d.theme;
     let prof = profile(d);
@@ -288,7 +268,6 @@ pub fn guide(d: &Design, skip_frame: Option<u64>) -> String {
         if prof.uses_shadow { "shadows as in the references" } else { "no shadows" }
     );
     let mut refs: Vec<&crate::model::Frame> = d.frames.iter().filter(|f| Some(f.id) != skip_frame && !f.pending).collect();
-    // screens with a bottom navigation and the most shared components show the style best
     refs.sort_by_key(|f| {
         let mut inst = 0usize;
         f.root.walk_mut_ref(&mut |n| {

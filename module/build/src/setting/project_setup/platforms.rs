@@ -1,14 +1,3 @@
-//! PROJECT SETUP › Platforms as FlutterFlow Studio 7.2.44 draws it, measured on its captures
-//! (evidence/settings-parite-20261121/flutterflow/02-project-setup/04-platforms, 1600×1000): the four folding cards
-//! (Target Platforms, Advanced Android / iOS / Web Settings), every row's place from its card's top, the locked
-//! Android and iOS switches, the desktop platforms' alpha warnings, the fields' validation, the lists and the
-//! tooltips as the original breaks their lines.
-//!
-//! The settings are the project's (`project.settings`, keys kept from the earlier page: `platform.*`, `android.*`,
-//! `ios.*`, `web.*`); their effect on the exported app is in `platform_settings` (platform folders, Gradle, Podfile,
-//! Xcode project, styles.xml, main.dart's URL strategy, web/flutter_bootstrap.js, the CORS proxy of network images).
-//! Where the original keeps an invalid value without a word (a version that isn't one, a Compile SDK under the
-//! Minimum SDK, a proxy URL that isn't a URL), FullApp says why under the field and doesn't keep it.
 use crate::studio::FlowApp;
 use fullapp_ui::control::{self as kit, regular, bold, lucide, space, text, Border, BODY, FIELD, MUTED, NOTE, ORANGE, TEXT, WIDE};
 use crate::setting::platform_settings as ps;
@@ -17,9 +6,7 @@ use egui::{pos2, vec2, Align2, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind
 
 pub const DOCS: &str = "https://docs.flutterflow.io/settings-and-integrations/project-setup/platforms";
 
-/// A field's hint in the Android and iOS cards (sampled #4F5254 on the captures), darker than a label.
 const HINT: Color32 = Color32::from_rgb(0x50, 0x52, 0x55);
-/// The « Not deployed » pill's red (its text and dot), and the warning of a value the export replaces.
 const PILL_RED: Color32 = Color32::from_rgb(0xD6, 0x61, 0x53);
 const WARNING: Color32 = Color32::from_rgb(crate::render::status_rules::WARNING_COLOR[0], crate::render::status_rules::WARNING_COLOR[1], crate::render::status_rules::WARNING_COLOR[2]);
 const ERROR_NOTE: Color32 = fullapp_ui::control::ERROR_TEXT;
@@ -29,18 +16,14 @@ const LUCIDE_TRIANGLE_ALERT: char = '\u{e193}';
 const LUCIDE_ROCKET: char = '\u{e286}';
 
 const CARD_GAP: f32 = 16.0;
-/// A column of the Target Platforms card (433, 769, 1105) and of the Android fields (236 wide, 16 apart).
 const PLATFORM_COLUMN: f32 = 336.0;
 const SDK_FIELD: f32 = 236.0;
 const SDK_GAP: f32 = 16.0;
-/// The Web card's drop-downs and fields.
 const WEB_FIELD: f32 = 330.0;
 
 pub const URL_STRATEGIES: &[&str] = &["Path (default)", "Hash", "Don't update URL"];
 pub const CORS_PROXIES: &[&str] = &["None", "Deploy with Firebase", "Custom Proxy URL"];
 
-// The tooltips, their lines as the original breaks them (its tooltip wraps at 279, the newer ones wider, and a URL
-// never breaks where egui would).
 pub const TIP_MACOS: &str = "macOS support is in alpha. Proceed with\ncaution.";
 pub const TIP_WINDOWS: &str = "Windows support is in alpha. Proceed with\ncaution.\n\nFirebase is not supported on Windows.";
 pub const TIP_LINUX: &str = "Proceed with caution.\n\nFirebase is not supported on Linux.";
@@ -59,10 +42,6 @@ pub const TIP_EMOJI: &str = "Importing the Emoji library is necessary if your\na
 pub const TIP_CANVASKIT: &str = "When enabled, CanvasKit will be served from\nyour own server instead of a CDN. Useful for\napps that need to work offline or in restricted\nnetwork environments.";
 pub const TIP_WASM: &str = "(Advanced) If checked, your app will build using\nFlutter's WASM web renderer. This is currently in\nbeta, so proceed with caution. For more info,\nvisit:\nhttps://docs.flutter.dev/platform-integration/web/renderers\n\nNote: WASM is not supported in test mode.";
 
-// ------------------------------------------------------------------------------------------------ validation
-
-/// Why a field's text can't be kept (shown red under it while it is typed; the field goes back to the saved value
-/// when left), or None.
 pub fn field_error(p: &crate::core::model::Project, key: &setting::Key, value: &str) -> Option<String> {
     let value = value.trim();
     if value.is_empty() { return None; }
@@ -103,7 +82,6 @@ pub fn field_error(p: &crate::core::model::Project, key: &setting::Key, value: &
     }
 }
 
-/// What the export does instead of a saved value it can't use as is (said under the field, in the warning colour).
 pub fn field_note(p: &crate::core::model::Project, key: &setting::Key) -> Option<String> {
     let saved = key.or(p, "");
     let saved = saved.trim();
@@ -120,8 +98,6 @@ pub fn field_note(p: &crate::core::model::Project, key: &setting::Key) -> Option
     }
 }
 
-/// The problems this page's settings give the project (FlowApp::project_issues): the CORS proxy chosen to be
-/// deployed with Firebase, which FullApp doesn't deploy (the original's « CanvasKit CORS Proxy » error).
 pub fn issues(p: &crate::core::model::Project) -> Vec<(u8, String)> {
     let mut v = vec![];
     if ps::enabled(p).contains(&"web") && setting::web::CORS_PROXY.str(p) == "Deploy with Firebase" {
@@ -129,8 +105,6 @@ pub fn issues(p: &crate::core::model::Project) -> Vec<(u8, String)> {
     }
     v
 }
-
-// ------------------------------------------------------------------------------------------------ the pieces
 
 fn tip(ui: &Ui, id: Id, target: Rect, tip_text: &str, below: bool) {
     kit::tip_with(ui, id, target, tip_text, if below { kit::TipStyle::PLATFORMS_BELOW } else { kit::TipStyle::PLATFORMS_ABOVE });
@@ -160,11 +134,8 @@ fn card(ui: &mut Ui, x: f32, title: &str, open_default: bool, content: impl FnOn
     kit::fold_card_with(ui, Id::new(("platforms-card", title)), x, x + WIDE, title, None, open_default, kit::FoldCardStyle::PLATFORMS, content);
 }
 
-/// What a field did this frame.
 struct Field { text: String, changed: bool, focused: bool }
 
-/// A one-line field (control::edit_draft's, with its hint's own colour and the original's « × » that empties it while it
-/// holds text): the draft typed while it has the focus, else `saved`; `allow` filters the characters typed.
 fn field(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str, hint_color: Color32, allow: fn(char) -> bool, border: Border) -> Field {
     let draft_id = id.with("draft");
     let mut value = ui.ctx().data(|d| d.get_temp::<String>(draft_id)).unwrap_or_else(|| saved.to_string());
@@ -192,7 +163,6 @@ fn field(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str, hint_color: C
         changed = true;
     }
     let focused = resp.has_focus();
-    // Left (a click elsewhere, Enter, or the focus taken between two frames): the draft goes, the saved value shows.
     let was_id = id.with("was-focused");
     let was = ui.ctx().data(|d| d.get_temp::<bool>(was_id).unwrap_or(false));
     let enter = focused && ui.input(|i| i.key_pressed(Key::Enter));
@@ -206,8 +176,6 @@ fn field(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str, hint_color: C
     Field { text: value, changed, focused }
 }
 
-/// A setting's field: kept as typed while valid (empty: back to the default), red with the reason under it while
-/// not, the saved value back when left; a value the export can't use as is said under it in the warning colour.
 fn setting_field(p: &mut crate::core::model::Project, ui: &mut Ui, rect: Rect, key: &setting::Key, hint: &str, hint_color: Color32, allow: fn(char) -> bool) {
     let id = Id::new(("platforms-field", key.name()));
     let saved = key.or(p, "");
@@ -223,7 +191,6 @@ fn setting_field(p: &mut crate::core::model::Project, ui: &mut Ui, rect: Rect, k
         Some(e) => (e, ERROR_NOTE),
         None => match field_note(p, key).filter(|_| !f.focused) { Some(n) => (n, WARNING), None => return },
     };
-    // Under the field, in the gap before the next row; cut to the field's width.
     let galley = ui.painter().layout_job({
         let mut job = egui::text::LayoutJob::simple_singleline(message, regular(NOTE), color);
         job.wrap = egui::text::TextWrapping { max_width: rect.width() - 4.0, max_rows: 1, break_anywhere: false, overflow_character: Some('…') };
@@ -232,17 +199,13 @@ fn setting_field(p: &mut crate::core::model::Project, ui: &mut Ui, rect: Rect, k
     ui.painter().galley(pos2(rect.left() + 2.0, rect.bottom() + 14.5 - galley.size().y / 2.0), galley, color);
 }
 
-// ------------------------------------------------------------------------------------------------ the page
-
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     kit::page(ui, "platforms-scroll", |ui, card_rect, x| content(app, ui, card_rect, x));
     kit::draw_page_toast(ui.ctx());
 }
 
 fn content(app: &mut FlowApp, ui: &mut Ui, _card_rect: Rect, x: f32) {
-    // The page's top as it scrolls.
     let origin = ui.cursor().top();
-    // The header as App Details': the title and its Docs chip, the one-line subtitle centred in its row.
     space(ui, 28.5);
     let r = kit::row(ui, 25.0);
     let t = text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Platforms", bold(fullapp_ui::control::TITLE), TEXT);
@@ -252,7 +215,6 @@ fn content(app: &mut FlowApp, ui: &mut Ui, _card_rect: Rect, x: f32) {
     space(ui, 4.0);
     let r = kit::row(ui, 17.0);
     text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Select which platforms to include in your generated project.", regular(fullapp_ui::control::SUBTITLE), MUTED);
-    // The first card's top 92 under the page card's inside (140.5 on the captures).
     kit::goto(ui, origin + 92.0);
     card(ui, x, "Target Platforms", true, |ui, top| target(app, ui, x, top));
     space(ui, CARD_GAP);
@@ -263,11 +225,9 @@ fn content(app: &mut FlowApp, ui: &mut Ui, _card_rect: Rect, x: f32) {
         space(ui, CARD_GAP);
         card(ui, x, "Advanced Web Settings", false, |ui, top| web(app, ui, x, top));
     }
-    // FullApp's page card is 2 higher than the original's: the last card ends 30 above its bottom.
     space(ui, 30.0);
 }
 
-/// Mobile (Android and iOS, always on), Web, then the desktop platforms with their alpha warning.
 fn target(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
     let x = x + 24.0;
     text(ui, pos2(x, top + 49.5), Align2::LEFT_CENTER, "Android and iOS are always included.", regular(BODY), MUTED);
@@ -284,7 +244,6 @@ fn target(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
         let value = flag.on(p);
         let (l, clicked) = switch(ui, x + i as f32 * PLATFORM_COLUMN, top + 310.0, key, name, value, false, None);
         if let Some(v) = clicked { flag.set(p, v); }
-        // The warning dims while its tooltip shows.
         let at = pos2(l.right() + 11.5, top + 310.5);
         let hovered = ui.rect_contains_pointer(Rect::from_center_size(at, vec2(13.0, 12.0)));
         let t = text(ui, at, Align2::CENTER_CENTER, &LUCIDE_TRIANGLE_ALERT.to_string(), lucide(13.0), if hovered { ORANGE.gamma_multiply(0.5) } else { ORANGE });
@@ -293,7 +252,6 @@ fn target(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
     kit::goto(ui, top + 350.0);
 }
 
-/// Kotlin Version, Minimum / Compile / Target SDK Version, then the two switches.
 fn android(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
     let x = x + 24.0;
     let p = app.project.scope();
@@ -312,8 +270,6 @@ fn android(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
     kit::goto(ui, top + 231.0);
 }
 
-/// Minimum iOS Version, Disable iPad Support (saved as the earlier « Support iPad », `ios.ipad`), Disable Swift
-/// Package Manager.
 fn ios(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
     let x = x + 24.0;
     let p = app.project.scope();
@@ -327,14 +283,11 @@ fn ios(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
     kit::goto(ui, top + 231.0);
 }
 
-/// URL Strategy, CORS Proxy for Images (its URL, or Firebase's deployment), then the switches (CanvasKit's base URL
-/// under its own).
 fn web(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
     let x = x + 24.0;
     let p = app.project.scope();
     label(ui, x, top + 65.0, "URL Strategy", Some(TIP_URL_STRATEGY));
     label(ui, x, top + 135.5, "CORS Proxy for Images (Optional)", Some(TIP_CORS));
-    // The drop-downs last, so that an open list's clicks aren't the rows' under it.
     let mut y = top + 182.0;
     let proxy = setting::web::CORS_PROXY.get(p);
     match proxy.as_str() {
@@ -353,7 +306,6 @@ fn web(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
             painter.galley(pos2(pill.left() + 21.0, cy - galley.size().y / 2.0), galley, PILL_RED);
             let deploy = Rect::from_min_size(pos2(pill.right() + 12.0, cy - 16.0), vec2(96.0, 32.0));
             if kit::button_styled(ui, deploy, LUCIDE_ROCKET, "Deploy", Id::new("platforms-deploy-cors-proxy"), true, true) {
-                // Deploying FlutterFlow's proxy function needs its Firebase account: out of FullApp's reach.
                 kit::show_page_toast(ui.ctx(), "Deploy the CORS proxy from your Firebase project, or use a Custom Proxy URL.");
             }
             y += 44.0;
@@ -373,7 +325,6 @@ fn web(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
     }
     setting_switch(p, ui, x, cy, &setting::web::WASM, "Use WASM (beta)", Some(TIP_WASM));
     kit::goto(ui, cy + 39.5);
-    // The two drop-downs over the rest.
     let strategy = URL_STRATEGIES.iter().position(|s| ps::url_strategy_label(p) == *s).unwrap_or(0);
     if let Some(i) = kit::select(ui, Rect::from_min_size(pos2(x, top + 79.0), vec2(WEB_FIELD, FIELD)), Id::new(setting::web::URL_STRATEGY.name()), strategy, URL_STRATEGIES) {
         setting::web::URL_STRATEGY.set(p, ["path", "hash", "none"][i]);
@@ -391,11 +342,9 @@ mod tests {
 
     fn reread(p: &Project) -> Project { crate::core::model::project_from_json(&serde_json::to_string(p).unwrap()).unwrap() }
 
-    /// Every setting of the page is the project's: saved, then read back from the project's file.
     #[test]
     fn platforms_settings_survive_the_project_file() {
         let mut p = crate::core::model::project_from_template("Blank", "mytesta");
-        // FullApp's blank project keeps Web on (the original's mytesta had it off: the parity states set it).
         assert_eq!(ps::enabled(&p), vec!["android", "ios", "web"]);
         setting::platform::WEB.set(&mut p, true);
         setting::platform::MACOS.set(&mut p, true);
@@ -430,8 +379,6 @@ mod tests {
         assert_eq!(ps::web_build_args(&back), vec!["--wasm"]);
     }
 
-    /// The original keeps « abc » as a Kotlin version, a Compile SDK under the Minimum SDK and « pas une url » as a
-    /// proxy without a word; FullApp says why and doesn't keep them.
     #[test]
     fn invalid_values_are_explained_and_not_kept() {
         let mut p = Project::blank("t");
@@ -457,7 +404,6 @@ mod tests {
         for ok in ["/canvaskit/", "canvaskit/", "https://cdn.example.com/canvaskit/"] { assert_eq!(field_error(&p, &setting::web::CANVASKIT_BASE_URL, ok), None, "{ok}"); }
     }
 
-    /// A value the export replaces (below what Flutter 3.38 builds) is said under its field.
     #[test]
     fn values_the_export_replaces_are_said() {
         let mut p = Project::blank("t");
@@ -473,7 +419,6 @@ mod tests {
         assert_eq!(field_note(&p, &setting::ios::DEPLOYMENT_TARGET), None);
     }
 
-    /// Deploy with Firebase isn't deployed by FullApp: the project says so, as the original's Issues panel.
     #[test]
     fn an_undeployed_firebase_proxy_is_an_issue() {
         let mut p = Project::blank("t");
@@ -488,8 +433,6 @@ mod tests {
         crate::export::codegen::all_files(p).into_iter().find(|f| f.path == path).map(|f| f.text)
     }
 
-    /// Target Platforms gives the exported folders: web/ (index.html, flutter_bootstrap.js) only with Web on, the
-    /// desktop folders only with theirs.
     #[test]
     fn target_platforms_choose_the_exported_folders() {
         let mut p = crate::core::model::project_from_template("Blank", "Shop");
@@ -502,8 +445,6 @@ mod tests {
         assert!(file(&p, "web/index.html").is_some() && file(&p, "web/flutter_bootstrap.js").is_some());
     }
 
-    /// URL Strategy in main.dart (and flutter_web_plugins in pubspec.yaml): Path is FlutterFlow's usePathUrlStrategy(),
-    /// Hash is Flutter's default, Don't update URL leaves the address bar alone; nothing without the web.
     #[test]
     fn url_strategy_is_written_in_main_dart() {
         let mut p = crate::core::model::project_from_template("Blank", "Shop");
@@ -521,8 +462,6 @@ mod tests {
         assert!(main(&p).contains("  WidgetsFlutterBinding.ensureInitialized();\n  setUrlStrategy(null);\n"));
     }
 
-    /// Use Edge to Edge on: main.dart draws behind the system bars; off: styles.xml opts out of Android 15's
-    /// enforcement (not under a Compile SDK below 35, which doesn't know the attribute).
     #[test]
     fn edge_to_edge_is_main_dart_or_the_styles_opt_out() {
         let mut p = crate::core::model::project_from_template("Blank", "Shop");
@@ -550,8 +489,6 @@ mod tests {
         assert!(!std::fs::read_to_string(dir.join("android/app/src/main/res/values/styles.xml")).unwrap().contains("windowOptOutEdgeToEdgeEnforcement"));
     }
 
-    /// The SDK levels in build.gradle(.kts): the ones set, Flutter's otherwise; an incoherent one saved by an older
-    /// version (compile under the minimum) is not written. Kotlin 2.1.0 is written as typed (FlutterFlow's).
     #[test]
     fn android_levels_and_kotlin_reach_gradle() {
         let mut p = crate::core::model::project_from_template("Blank", "Shop");
@@ -577,7 +514,6 @@ mod tests {
         write(&dir);
         ps::patch(&p, &dir).unwrap();
         let (g, k) = read(&dir);
-        // The target follows a lower compile SDK.
         assert!(g.contains("compileSdk = 35") && g.contains("minSdk = 26") && g.contains("targetSdk = 35"), "{g}");
         assert!(k.contains("version \"2.1.0\""), "{k}");
         setting::android::COMPILE_SDK.set(&mut p, "20");
@@ -588,8 +524,6 @@ mod tests {
         assert!(g.contains("compileSdk = flutter.compileSdkVersion") && g.contains("targetSdk = flutter.targetSdkVersion"), "{g}");
     }
 
-    /// iOS: the minimum in the Podfile and the Xcode project (« 16.0.0 » as « 16.0 »), iPhone only with Disable iPad
-    /// Support (TARGETED_DEVICE_FAMILY), Swift Package Manager off in pubspec.yaml.
     #[test]
     fn ios_settings_reach_the_xcode_project_and_pubspec() {
         let mut p = crate::core::model::project_from_template("Blank", "Shop");
@@ -617,8 +551,6 @@ mod tests {
         assert!(file(&p, "pubspec.yaml").unwrap().contains("enable-swift-package-manager: false"));
     }
 
-    /// The web engine's configuration (flutter_bootstrap.js): color emoji with Import Emoji Library, CanvasKit from the
-    /// app's own server with Bundle CanvasKit; WASM in the web runs' options.
     #[test]
     fn web_switches_reach_flutter_bootstrap_and_the_build() {
         let mut p = crate::core::model::project_from_template("Blank", "Shop");
@@ -635,12 +567,9 @@ mod tests {
         assert!(ps::web_build_args(&p).is_empty());
         setting::web::WASM.set(&mut p, true);
         assert_eq!(ps::web_build_args(&p), vec!["--wasm"]);
-        // The template's index.html loads it.
         assert!(file(&p, "web/index.html").unwrap().contains("flutter_bootstrap.js"));
     }
 
-    /// Custom Proxy URL: network images load through it on the web (webImageUrl, exported from the util file);
-    /// None, Deploy with Firebase (not deployed) or an invalid URL leave the code as it was.
     #[test]
     fn the_cors_proxy_wraps_network_images() {
         let mut p = crate::core::model::project_from_template("Blank", "Shop");
@@ -661,8 +590,6 @@ mod tests {
         assert!(page_file(&p).contains("Image.network('https://example.com/a.png'"));
     }
 
-    /// Request Broad Access to Media: the photo library's READ_MEDIA_IMAGES in AndroidManifest.xml (the legacy
-    /// storage permission only without it).
     #[test]
     fn broad_media_access_declares_the_media_permission() {
         let mut p = crate::core::model::project_from_template("Blank", "Shop");

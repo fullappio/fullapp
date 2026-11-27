@@ -1,5 +1,3 @@
-//! Dashboard, dialogs, the code viewer and the command palette.
-
 use crate::render::widget_icons::IconPaint;
 use crate::studio::*;
 use crate::core::model::*;
@@ -23,8 +21,6 @@ pub struct Dialogs {
     pub code_rewrites: Vec<crate::export::codegen::custom_rewrite::Rewritten>,
     pub code_rewrite_undo: bool,
 }
-
-// ---------------------------------------------------------------- dashboard
 
 pub fn dashboard(app: &mut FlowApp, ctx: &egui::Context) {
     crate::dashboard::show(app, ctx);
@@ -103,10 +99,8 @@ pub fn new_project(app: &mut FlowApp, ctx: &egui::Context) {
     }
 }
 
-/// Which tab the template gallery opens on: 0 New Page, 1 New Component, 2 Flows.
 pub const GALLERY_TAB: &str = "template_gallery_tab";
 
-/// The template gallery opened by "Use Template" and "Add Flow" (panels/01-palette/37, 41, 42).
 fn template_gallery(editor: &mut Editor, ctx: &egui::Context) {
     let Some(d) = editor.new_page.as_mut() else { return };
     let tab_id = egui::Id::new(GALLERY_TAB);
@@ -119,7 +113,6 @@ fn template_gallery(editor: &mut Editor, ctx: &egui::Context) {
     let mut desktop = ctx.data(|m| m.get_temp::<bool>(desktop_id)).unwrap_or(false);
     let (mut close, mut blank, mut pick) = (false, false, None::<usize>);
     let mut pick_item: Option<String> = None;
-    // Opened by Insert Widget (⌘+Shift+F): an "Insert" tab comes first (panels/02-explorer/34).
     let insert_id = egui::Id::new("template_gallery_insert");
     let insert_mode = tab == 3 || ctx.data(|m| m.get_temp::<bool>(insert_id).unwrap_or(false));
     ctx.data_mut(|m| m.insert_temp(insert_id, insert_mode));
@@ -154,8 +147,6 @@ fn template_gallery(editor: &mut Editor, ctx: &egui::Context) {
             }
         });
         ui.add_space(8.0);
-        // The original filters its online gallery by category; here the templates are the
-        // person's own, filtered by where they come from (marketplace::sources).
         let sources = crate::marketplace::sources();
         let chips: &[&str] = match tab {
             0 | 1 => &sources,
@@ -176,7 +167,6 @@ fn template_gallery(editor: &mut Editor, ctx: &egui::Context) {
         let height = (ctx.content_rect().height() - 360.0).max(240.0);
         egui::ScrollArea::vertical().max_height(height).min_scrolled_height(height).auto_shrink([false, false]).show(ui, |ui| {
             if tab == 3 {
-                // The palette's sections as tiles; a click inserts into the selected widget.
                 let q = query.trim().to_lowercase();
                 for category in PALETTE {
                     let kinds: Vec<Kind> = category.kinds.iter().copied().filter(|k| palette_label(*k).to_lowercase().contains(&q)).collect();
@@ -204,7 +194,6 @@ fn template_gallery(editor: &mut Editor, ctx: &egui::Context) {
             }
             if tab > 1 { return; }
             let _ = &runtime;
-            // Pages or components of the local marketplace, from the chosen source.
             let kind = if tab == 0 { crate::marketplace::ItemKind::Page } else { crate::marketplace::ItemKind::Component };
             let items = crate::marketplace::find(&crate::marketplace::cached(), kind, chips[chip.min(chips.len() - 1)], &query);
             if items.is_empty() {
@@ -268,8 +257,6 @@ pub fn new_page(story: &mut StoryUi, editor: &mut Editor, ctx: &egui::Context) {
     let mut create = false;
     let mut cancel = false;
     let comp = d.component;
-    // "New Page" / "New Component" (dialogs/new-page-dialog-crop.png): name, description, Cancel,
-    // Create Page / Create Component.
     let frame = egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(egui::Margin::same(16));
     egui::Modal::new(egui::Id::new("newpage")).frame(frame).show(ctx, |ui| {
         ui.set_width(506.0);
@@ -297,12 +284,10 @@ pub fn new_page(story: &mut StoryUi, editor: &mut Editor, ctx: &egui::Context) {
     if create {
         let name = d.name.clone();
         let description = d.description.clone();
-        // The template picked in the gallery (Blank for "Create Blank").
         let template = PAGE_TEMPLATES[d.template.min(PAGE_TEMPLATES.len() - 1)];
         let item = d.item.as_deref().and_then(crate::marketplace::by_id);
         editor.new_page = None;
         if let Some(item) = item {
-            // A marketplace template: its page, or a copy of its component, with the components it uses.
             if comp {
                 let name = crate::core::document_names::unique(&editor.project, &name, &format!("Component{}", editor.project.components.len() + 1), false);
                 if let Some(id) = crate::marketplace::new_component(&item, editor.project.scope(), &name) {
@@ -375,8 +360,6 @@ pub fn logs(local: &mut LocalRun, dialogs: &mut Dialogs, ctx: &egui::Context) {
         return;
     }
     let mut open = true;
-    // The bottom bar's Logs panel (barre du bas, 07-barre-du-bas/02-logs): the Flutter run's output, its filter and
-    // the log level, in a wide panel over the canvas.
     egui::Window::new("Logs").open(&mut open).default_pos([380.0, 480.0]).default_size(vec2(720.0, 340.0)).resizable(true).show(ctx, |ui| {
         ui.add(egui::TextEdit::singleline(&mut local.log_filter).hint_text("Filter logs…").desired_width(f32::INFINITY));
         let q = local.log_filter.to_lowercase();
@@ -395,8 +378,6 @@ pub fn logs(local: &mut LocalRun, dialogs: &mut Dialogs, ctx: &egui::Context) {
     });
     dialogs.logs = open;
 }
-/// The custom code the project's opening (or its import from FlutterFlow) said with the standard names
-/// (codegen::custom_rewrite): what changed, file by file, shown once; Undo puts the old code back.
 pub fn code_rewrites(app: &mut FlowApp, ctx: &egui::Context) {
     if app.dialogs.code_rewrites.is_empty() || app.view != View::Editor {
         return;
@@ -427,8 +408,6 @@ pub fn code_rewrites(app: &mut FlowApp, ctx: &egui::Context) {
     if undo { app.do_undo(); }
     if keep || undo { app.dialogs.code_rewrites.clear(); }
 }
-
-// ---------------------------------------------------------------- code viewer
 
 const KEYWORDS: &[&str] = &[
     "import", "class", "extends", "return", "final", "const", "late", "static", "void", "async", "await", "if", "else", "true", "false", "null", "super", "this", "new", "get", "set", "abstract", "override", "Future", "Widget", "State", "BuildContext", "String", "int", "double", "bool",
@@ -564,8 +543,6 @@ pub fn code_view(app: &mut FlowApp, ctx: &egui::Context) {
     }
 }
 
-// ---------------------------------------------------------------- command palette
-
 enum Cmd {
     ViewAllPages,
     BuilderTheme,
@@ -588,8 +565,6 @@ pub fn command_palette(app: &mut FlowApp, ctx: &egui::Context) {
     if !app.dialogs.command_open {
         return;
     }
-    // FlutterFlow's command palette, in its order (captures 01-palette/40-search-command, 22/11): the settings,
-    // theme and Add commands first, the page and widget commands below them.
     let mut items: Vec<(String, Cmd)> = vec![
         ("</>  View Code".into(), Cmd::Code),
         ("App Settings: AI Skills".into(), Cmd::Tab(LeftTab::Settings)),
@@ -646,12 +621,10 @@ pub fn command_palette(app: &mut FlowApp, ctx: &egui::Context) {
         items.push(("</>  View code".into(), Cmd::Code));
         items.push(("⬇  Download code".into(), Cmd::Download));
         items.push(("+  New page".into(), Cmd::NewPage));
-        // viewAllPages (0x13e7204) opens the page browser; App string 0x3f10170.
         items.push(("View All Pages".into(), Cmd::ViewAllPages));
         items.push(("↶  Undo".into(), Cmd::Undo));
         items.push(("↷  Redo".into(), Cmd::Redo));
         items.push(("☾  Toggle dark canvas".into(), Cmd::Dark));
-        // The builder's own look (round13/cmd-dark.png): "Light Mode" while dark, "Dark Mode" while light.
         items.push((if app.dashboard.light { "☾  Dark Mode".into() } else { "☀  Light Mode".into() }, Cmd::BuilderTheme));
         items.push(("⌂  Back to dashboard".into(), Cmd::Dashboard));
     }
@@ -734,7 +707,6 @@ mod syntax_tests {
     }
 }
 
-/// "Download code?" before downloading a project with errors (round18/download-code.png).
 pub fn download_warning(app: &mut FlowApp, ctx: &egui::Context) {
     let Some(errors) = app.dialogs.download_warning else { return };
     let mut answer = None;

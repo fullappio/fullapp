@@ -1,10 +1,5 @@
-//! Installed 7.2.41 named-item search: 0x1f58ab4 / 0x1f58c7c.
-//! Scorer 0x1497740, Jaro-Winkler 0x1497d1c, strict filter 0x14ab8d8.
-//! See MECHANICS.md and evidence/deep-function-pass20261111 for original bytes.
+pub const MATCH_THRESHOLD: f64 = 2.0;
 
-pub const MATCH_THRESHOLD: f64 = 2.0; // Boxed Double at PP+0x23bb0.
-
-/// ReCase 0xecfb0 and 0x15b6404. Its uppercase boundary is ASCII [A-Z].
 fn sentence_case(name: &str) -> String {
     let chars: Vec<_> = name.chars().collect();
     let all_caps = name == name.to_uppercase();
@@ -27,13 +22,11 @@ fn sentence_case(name: &str) -> String {
     words.join(" ")
 }
 
-/// The original stores exactly these five terms, each with zero penalty.
 fn terms(name: &str) -> [String; 5] {
     let packed = name.replace(' ', "");
     [name.into(), sentence_case(name), name.to_lowercase(), packed.clone(), packed.to_lowercase()]
 }
 
-/// Preserve Dart String length/index semantics, including supplementary characters.
 fn len(text: &str) -> usize { text.encode_utf16().count() }
 
 fn jaro_winkler(first: &str, second: &str) -> f64 {
@@ -41,7 +34,6 @@ fn jaro_winkler(first: &str, second: &str) -> f64 {
     let b: Vec<_> = second.encode_utf16().collect();
     if a.is_empty() || b.is_empty() { return 0.0; }
     if a == b { return 1.0; }
-    // This original uses the first string's length, not max(a.len(), b.len()).
     let distance = a.len().div_ceil(2) - 1;
     let mut matched_a = vec![false; a.len()];
     let mut matched_b = vec![false; b.len()];
@@ -75,7 +67,6 @@ fn jaro_winkler(first: &str, second: &str) -> f64 {
 }
 
 fn score_term(query: &str, term: &str, always_match_prefix: bool) -> f64 {
-    // These checks deliberately precede case folding in the original.
     if len(term) == 1 { return if query.starts_with(term) { 0.0 } else { 4.0 }; }
     if always_match_prefix && term.starts_with(query) { return 0.0; }
     let query = query.to_lowercase();
@@ -99,9 +90,6 @@ pub fn named_score(name: &str, query: &str) -> f64 {
     terms(name).iter().map(|term| score_term(query, term, true)).fold(f64::INFINITY, f64::min)
 }
 
-/// main.dart's action chooser (0x2340a58 / 0x1939838) indexes one raw
-/// action name, with no prefix override, and calls fastSearch at PP+0x23bb0.
-/// Empty input retains source order; stable score ties are a local choice.
 pub fn action_items<'a, T>(items: impl Iterator<Item=&'a T>, name: impl Fn(&T) -> &str, query: &str) -> Vec<&'a T> {
     if query.is_empty() { return items.collect(); }
     let mut ranked: Vec<_> = items.filter_map(|item| {
@@ -112,20 +100,13 @@ pub fn action_items<'a, T>(items: impl Iterator<Item=&'a T>, name: impl Fn(&T) -
     ranked.into_iter().map(|(item,_)|item).collect()
 }
 
-// Variable hierarchy: 0x16125dc calls fastSearch with PP+0x1d808 = 1.0.
-// Unlike named items, fromTerms (0x230d9a0 / 0x1498680) uses each display
-// name/alias as-is and term-score-map 0x14976ac passes alwaysMatchPrefix=false.
 pub const VARIABLE_MATCH_THRESHOLD: f64 = 1.0;
 
 pub fn variable_matches(name: &str, query: &str) -> bool {
-    // _filterHierarchy 0x161279c retains literal name/alias matches as well
-    // as fuzzy hits, and keeps their descendants in hierarchy order.
     query.is_empty() || name.to_lowercase().contains(&query.to_lowercase())
         || score_term(query, name, false) < VARIABLE_MATCH_THRESHOLD
 }
 
-/// Empty input keeps source order. Otherwise lower scores appear first.
-/// Stable ties are a local adapter choice; Dart List.sort does not promise them.
 pub fn named_items<'a, T>(items: impl Iterator<Item=&'a T>, name: impl Fn(&T) -> &str, query: &str) -> Vec<&'a T> {
     if query.is_empty() { return items.collect(); }
     let mut ranked: Vec<_> = items.filter_map(|item| {
@@ -205,7 +186,6 @@ mod tests {
         assert!(!found.contains(&&"zzzzzzzz"));
         assert!(named_score("ProfileHeader", "profil hedar") < MATCH_THRESHOLD);
         assert_eq!(named_items(names.iter(), |name|name, ""), names.iter().collect::<Vec<_>>());
-        // The filter is strictly < 2, so a score at the threshold is excluded.
         assert_eq!(score_term("zz", "aaaa", true), MATCH_THRESHOLD);
         assert!(named_items(["aaaa"].iter(), |name|name, "zz").is_empty());
     }
@@ -244,5 +224,3 @@ mod tests {
         assert!(variable_matches("Global Properties", "globl propertes"));
     }
 }
-
-

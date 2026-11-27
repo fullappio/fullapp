@@ -1,4 +1,3 @@
-//! Native framebuffer capture for visual comparison of the embedded Screens editor.
 use eframe::egui;
 use fullapp_module::{Module, ProjectDirs, Shell};
 use std::{

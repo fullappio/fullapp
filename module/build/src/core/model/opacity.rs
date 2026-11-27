@@ -30,13 +30,10 @@ impl Default for OpacityAnimation {
 }
 
 impl Opacity {
-    // nodeHasOpacitySet 0x18d800: variables need a wrapper; literal 1 does not.
     pub fn is_set(&self) -> bool {
         self.value.variable.is_some() || self.value.value.parse::<f64>().unwrap_or(1.0) != 1.0
     }
 
-    // AnimatedOpacityProperty enable callback 0x24b9ea4 creates a fresh
-    // 300 ms / EASE_IN_OUT configuration. Disabling clears that message.
     pub fn set_animated(&mut self, enabled: bool) {
         self.animation = enabled.then(OpacityAnimation::default);
     }

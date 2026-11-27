@@ -1,7 +1,3 @@
-//! Project format 5 (doc/phase4/props_par_type.md): a widget keeps only its kind's stored fields (`own_fields`). These
-//! tests check that no code of a kind reads another field, that older files read the same project, and that a
-//! widget in memory holds only its kind's groups.
-
 use crate::core::model::*;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -29,8 +25,6 @@ fn each_json_widget(v: &Value, f: &mut impl FnMut(&Value)) {
     }
 }
 
-/// What a widget gives the rest of the app: its code, its problems, its registry props and its layout (the exact
-/// canvas's boxes with what they paint).
 fn signature(project: &Project, rt: &crate::render::Runtime, ctx: &egui::Context, n: &Node) -> String {
     use crate::render::layout::{BuildCx, Constraints, Edges, Media, Mode, Platform, Size};
     let mut out = crate::export::codegen::widget_code(project, n);
@@ -50,12 +44,8 @@ fn signature(project: &Project, rt: &crate::render::Runtime, ctx: &egui::Context
     out
 }
 
-/// Every stored field and spec entry that isn't a kind's own (`own_fields`), set on widgets of the kind (a new one
-/// and those of the test projects) to the values other widgets of the test projects give it, changes nothing the
-/// widget gives the app: no code of the kind reads it, so format 5 can leave it out.
 #[test]
 fn a_kind_reads_only_its_own_fields() {
-    // The values each field and spec entry takes in the test files (as saved: a format-1 file has every field).
     let mut pool: BTreeMap<String, Vec<Value>> = BTreeMap::new();
     let mut add = |key: String, v: &Value| {
         let values = pool.entry(key).or_default();
@@ -73,7 +63,6 @@ fn a_kind_reads_only_its_own_fields() {
             }
         });
     }
-    // Widgets of each kind: a new one, then up to three of the test projects (small enough to build quickly).
     let mut projects = vec![crate::export::codegen::kitchen_sink()];
     projects.extend(golden_files().iter().filter(|f| f.starts_with(crate::repo::root().join("golden/project"))).map(|f| project_from_json(&std::fs::read_to_string(f).unwrap()).unwrap()));
     let blank = Project::blank("Fields");
@@ -106,8 +95,6 @@ fn a_kind_reads_only_its_own_fields() {
             for (field, values) in &pool {
                 let foreign = match field.strip_prefix("spec.") { Some(key) => !own.has_spec(key), None => !own.has(field) };
                 if !foreign || read.contains(&format!("{kind:?} {field}")) { continue; }
-                // The test files' values, then one made from the widget's own (another number, the other boolean, a
-                // longer text): a field the files never change is tried too.
                 let current = match field.strip_prefix("spec.") { Some(key) => props["spec"].get(key).cloned(), None => props.get(field).cloned() };
                 let made = match &current {
                     Some(Value::Bool(b)) => Some(Value::Bool(!b)),
@@ -125,8 +112,6 @@ fn a_kind_reads_only_its_own_fields() {
                     let Ok(changed) = serde_json::from_value::<WidgetProps>(changed) else { continue };
                     let mut m = n.clone();
                     m.props = changed;
-                    // A file loaded in the background (a Lottie's) changes the widget between two calls: compared again
-                    // once the widget itself gives the same twice.
                     let mut differs = signature(p, &rt, &ctx, &m) != before;
                     for _ in 0..20 {
                         if !differs { break; }
@@ -147,8 +132,6 @@ fn a_kind_reads_only_its_own_fields() {
     assert!(read.is_empty(), "fields read by kinds that don't own them (add them to the kind's `stored`):\n{}", read.into_iter().collect::<Vec<_>>().join("\n"));
 }
 
-/// The parts a widget paints itself (`widgets::ui::paint_part`) read its props when painted, after the layout the test
-/// above compares: the fields they read (read in their `paint`) are the kind's own.
 #[test]
 fn painted_parts_read_their_kinds_fields() {
     let read: &[(&[Kind], &[&str])] = &[
@@ -171,9 +154,6 @@ fn painted_parts_read_their_kinds_fields() {
     }
 }
 
-/// Prints, for each widget module, the stored fields its code reads (`p.<field>`, `props.<field>`) that aren't the own
-/// fields of every kind the module describes: to read by hand (a read under a condition on another field escapes
-/// `a_kind_reads_only_its_own_fields`; a module's helper may serve another kind). `cargo test module_reads -- --ignored --nocapture`
 #[test]
 #[ignore = "audit for doc/phase4/props_par_type.md (--nocapture)"]
 fn module_reads() {
@@ -195,9 +175,6 @@ fn module_reads() {
     }
 }
 
-/// Projects saved before tabs, spans, table headers and slidable actions were widgets kept them in fields of the
-/// parent (`options`, a tile's `icon` / `color`): read from a file of format 1, they still become those widgets when the
-/// project opens (`widgets::upgrade_project`, after the format steps): the format step keeps the fields these readers need.
 #[test]
 fn old_fields_read_when_opening_survive_the_format_step() {
     let mut p = Project::blank("Old");
@@ -216,7 +193,6 @@ fn old_fields_read_when_opening_survive_the_format_step() {
     *tile.props.icon_mut() = "delete".into();
     *tile.props.color_mut() = ColorRef::theme("Error");
     p.pages[0].root.children = vec![bar, rich, table, tile];
-    // A format-1 file: every widget whole, no format number.
     let mut v = serde_json::to_value(&p).unwrap();
     v.as_object_mut().unwrap().remove("format_version");
     let mut read = project_from_json(&v.to_string()).unwrap();
@@ -234,8 +210,6 @@ fn old_fields_read_when_opening_survive_the_format_step() {
     assert_eq!((kids[3].children[0].props.icon().as_str(), kids[3].children[0].props.color()), ("delete", &ColorRef::theme("Error")));
 }
 
-/// After reading any test file, a widget holds no field of another kind (`own_fields`) that differs from a new widget
-/// of its kind, and it stores no value of another kind (`WidgetProps::stored_names`).
 #[test]
 fn widgets_read_hold_only_their_kinds_fields() {
     for f in golden_files() {
@@ -261,9 +235,6 @@ fn widgets_read_hold_only_their_kinds_fields() {
     }
 }
 
-/// The format step changes nothing the app shows (doc/phase4/props_par_type.md): every test file read with it and
-/// without it gives the same export (every file), and each widget the same code, problems, registry props, common fields
-/// and layout. Saved again, the project reads back the same, and saving it twice gives the same bytes.
 #[test]
 fn the_props_step_changes_nothing_the_app_shows() {
     let ctx = egui::Context::default();
@@ -294,7 +265,6 @@ fn the_props_step_changes_nothing_the_app_shows() {
         }
         for (a, b) in all {
             assert!(common(a) == common(b), "{f:?}: {:?} #{} changed its common fields", a.kind, a.id);
-            // A widget alone (its children are compared on their own), so that a big tree is laid out once.
             let (mut a1, mut b1) = (a.clone(), b.clone());
             a1.children.clear();
             b1.children.clear();
@@ -307,9 +277,6 @@ fn the_props_step_changes_nothing_the_app_shows() {
     }
 }
 
-/// The test projects saved in format 3 by an earlier build (golden/format3/) and in format 4 (golden/format4/: the
-/// format-3 file of a project without a PaginatedDataTable, the only widget format 4 changed, with its number) open as
-/// the format-1 files they were saved from.
 #[test]
 fn format_3_and_4_files_open_as_the_files_they_were_saved_from() {
     for (format, name) in [(3, "travel_app"), (3, "rendez_vous"), (4, "travel_app")] {

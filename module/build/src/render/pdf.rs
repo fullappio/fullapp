@@ -1,12 +1,6 @@
-//! The first page of a PdfViewer's file, drawn on the canvas as the original's builder shows it (49-pdfviewer/01: the
-//! sample PDF's first page, as tall as the viewer, centred across): the file is read (downloaded once, in the
-//! background unless FULLAPP_SYNC_MEDIA asks for it before drawing, as the media are), its first page rasterised by
-//! hayro (pure Rust, on the CPU) at 1.5 × its size, kept as a texture.
-
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-/// A file's first page: loading, its texture and its size in pixels, or why it can't be shown.
 #[derive(Clone)]
 pub enum State {
     Loading,
@@ -14,14 +8,12 @@ pub enum State {
     Error(String),
 }
 
-/// The pages read so far, by path (their pixels until made a texture).
 fn cache() -> &'static Mutex<HashMap<String, Result<egui::ColorImage, String>>> {
     static CACHE: OnceLock<Mutex<HashMap<String, Result<egui::ColorImage, String>>>> = OnceLock::new();
     CACHE.get_or_init(Default::default)
 }
 
 const MAX_BYTES: usize = 64 << 20;
-/// The page's pixels per PDF point.
 const SCALE: f32 = 1.5;
 
 fn read(source: &str) -> Result<Vec<u8>, String> {
@@ -38,7 +30,6 @@ fn read(source: &str) -> Result<Vec<u8>, String> {
     }
 }
 
-/// The first page of a PDF file's bytes, on white.
 pub fn first_page(bytes: Vec<u8>) -> Result<egui::ColorImage, String> {
     let pdf = hayro::hayro_syntax::Pdf::new(std::sync::Arc::new(bytes)).map_err(|_| "Not a PDF file.".to_string())?;
     let pages = pdf.pages();
@@ -55,7 +46,6 @@ fn load(source: &str) -> Result<egui::ColorImage, String> {
     read(source).and_then(first_page)
 }
 
-/// The first page of the file at `source` (a web address or a file of the project).
 pub fn page(ctx: &egui::Context, source: &str) -> State {
     let source = source.trim().to_string();
     if source.is_empty() { return State::Error("Set the path of a PDF.".into()); }
@@ -78,7 +68,6 @@ pub fn page(ctx: &egui::Context, source: &str) -> State {
             page(ctx, &source)
         }
         None => {
-            // Marked as loading (an error until it is read), then read in the background.
             let loading = egui::Id::new(("pdf-page-loading", &source));
             if !ctx.data(|d| d.get_temp::<bool>(loading)).unwrap_or(false) {
                 ctx.data_mut(|d| d.insert_temp(loading, true));
@@ -94,7 +83,6 @@ pub fn page(ctx: &egui::Context, source: &str) -> State {
     }
 }
 
-/// The page painted in `rect`: as tall as it, centred across, clipped to it; whether it was drawn.
 pub fn paint(painter: &egui::Painter, rect: egui::Rect, source: &str) -> bool {
     let State::Ready(texture, [w, h]) = page(painter.ctx(), source) else { return false };
     let height = rect.height();
@@ -106,8 +94,6 @@ pub fn paint(painter: &egui::Painter, rect: egui::Rect, source: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    /// A one-page PDF drawn by hand: its first page is rasterised at 1.5 × its size, on white, the rectangle it fills
-    /// in black where it is.
     #[test]
     fn rasterises_the_first_page() {
         let content = "0 0 0 rg 10 10 30 20 re f";
@@ -129,7 +115,6 @@ mod tests {
         pdf.extend(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objects.len() + 1).as_bytes());
         let image = super::first_page(pdf).unwrap();
         assert_eq!(image.size, [150, 75]);
-        // The rectangle's middle (25, 20 in PDF points from the bottom left) is black, the top left corner white.
         let at = |x: usize, y: usize| image.pixels[y * 150 + x];
         assert_eq!(at(37, 37), egui::Color32::BLACK);
         assert_eq!(at(2, 2), egui::Color32::WHITE);

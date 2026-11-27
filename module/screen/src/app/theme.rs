@@ -1,11 +1,8 @@
-//! The Screen studio's look: Build's fonts, style and controls from [`fullapp_ui`], with the
-//! studio's own SVG icons and colour emoji.
 use egui::{Align2, Color32, FontId, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2};
 use fullapp_ui as kit;
 use fullapp_ui::chrome;
 use std::{collections::BTreeMap, sync::OnceLock};
 
-/// Lucide glyphs of the studio's controls (`Lucide300.ttf`, as Build).
 pub(super) mod glyph {
     pub(in crate::app) const CHEVRON_UP: char = '\u{e070}';
     pub(in crate::app) const CHEVRON_DOWN: char = '\u{e06d}';
@@ -37,11 +34,8 @@ pub(super) mod glyph {
     pub(in crate::app) const ZOOM_IN: char = '\u{e1b6}';
 }
 
-/// A field's fill in Build's properties panel (`src/right.rs`), behind the kit's field edge.
 const FIELD_FILL: Color32 = Color32::from_rgb(0x16, 0x19, 0x1D);
-/// The number box beside a slider.
 const VALUE_WIDTH: f32 = 64.;
-/// The reset glyph at its end.
 const RESET_WIDTH: f32 = 18.;
 
 #[derive(Clone, Copy)]
@@ -72,18 +66,14 @@ impl Palette {
     }
 }
 
-/// Inter, the text of the whole studio.
 pub(in crate::app) fn sans(size: f32) -> FontId {
     kit::body(size)
 }
 
-/// A Lucide glyph.
 pub(in crate::app) fn lucide(size: f32) -> FontId {
     kit::lucide(size)
 }
 
-/// The studio's interface fonts are Build's (Inter, Lucide, Material); the fonts users pick for
-/// their screenshots are rendered by [`crate::render::text`].
 pub(crate) fn register_fonts(fonts: &mut egui::FontDefinitions) {
     kit::register_fonts(fonts);
 }
@@ -92,12 +82,10 @@ pub(super) fn popup_style(ui: &Ui) -> egui::style::StyleModifier {
     kit::popup_style(ui)
 }
 
-/// Build's style, with Build's properties-panel fields.
 pub(super) fn apply(ui: &mut Ui, light: bool) {
     let mut style = kit::style(light);
     let tone = |dark| chrome::color(dark, light);
     let v = &mut style.visuals;
-    // egui panels inside the studio take the card's colour.
     v.panel_fill = tone(chrome::PANEL);
     v.extreme_bg_color = tone(FIELD_FILL);
     v.widgets.inactive.bg_stroke = Stroke::new(1., tone(kit::FIELD_EDGE));
@@ -118,8 +106,6 @@ pub(super) fn bold(ui: &Ui, pos: Pos2, align: Align2, label: &str, size: f32, co
     ui.painter().text(pos, align, label, kit::bold(size), color);
 }
 
-/// Build's frameless icon button with a Lucide glyph; `on` keeps the hover chip (a style that
-/// is set, as Build's canvas toggles).
 pub(super) fn glyph_button(ui: &mut Ui, glyph: char, size: f32, tip: &str, on: bool) -> Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(28.), Sense::click());
     let enabled = ui.is_enabled();
@@ -152,18 +138,15 @@ pub(super) fn glyph_button(ui: &mut Ui, glyph: char, size: f32, tip: &str, on: b
     response.on_hover_text(tip)
 }
 
-/// The muted caption above a field.
 pub(super) fn label(ui: &mut Ui, label: &str) {
     kit::field_label(ui, label);
 }
 
-/// The end of a group: Build's section rule.
 pub(super) fn section_end(ui: &mut Ui) {
     ui.add_space(2.);
     kit::separator(ui);
 }
 
-/// Text choices in Build's well. Returns whether `value` changed.
 pub(super) fn segmented(ui: &mut Ui, value: &mut String, choices: &[(&str, &str)]) -> bool {
     let labels: Vec<_> = choices.iter().map(|(_, label)| (None, *label)).collect();
     let selected = choices
@@ -179,10 +162,6 @@ pub(super) fn segmented(ui: &mut Ui, value: &mut String, choices: &[(&str, &str)
     true
 }
 
-/// A section whose head carries a switch, as Build's section heads: bold title, the switch, the
-/// chevron. The switch turns the value on or off (and opens the section when it turns on); the
-/// rest of the head folds it. Returns whether the value changed and whether the body shows. The
-/// caller ends the section with [`section_end`].
 pub(super) fn toggle(
     ui: &mut Ui,
     id: &str,
@@ -222,8 +201,6 @@ pub(super) fn toggle(
     (flipped, open && *value)
 }
 
-/// A caption, Build's slider and its value in a number box; a double click on the rail or the ↺
-/// after the box puts the default back.
 pub(super) fn slider(
     ui: &mut Ui,
     label_text: &str,
@@ -273,7 +250,6 @@ pub(super) fn slider_step(
         response.widget_info(|| egui::WidgetInfo::slider(true, *value as f64, label_text));
         let (edited, field) = number_box(ui, response.id.with("value"), value, suffix, snap);
         changed |= edited;
-        // The reset glyph shows at the end of the box while the row is hovered.
         let reset_rect = Rect::from_center_size(
             field.right_center() - Vec2::new(RESET_WIDTH / 2. + 3., 0.),
             Vec2::splat(RESET_WIDTH),
@@ -308,7 +284,6 @@ pub(super) fn slider_step(
     changed
 }
 
-/// The value as the slider shows it: whole numbers without decimals.
 fn shown(value: f32, suffix: &str) -> String {
     if value.fract().abs() < 0.01 {
         format!("{value:.0}{suffix}")
@@ -321,8 +296,6 @@ fn shown(value: f32, suffix: &str) -> String {
     }
 }
 
-/// Build's 30-high number box. The typed text is kept while the box has the focus; a number in it
-/// goes through `accept` (clamping, steps).
 pub(super) fn number_box(
     ui: &mut Ui,
     id: egui::Id,
@@ -364,13 +337,11 @@ pub(super) fn number_box(
     (changed, response.rect)
 }
 
-/// The colour of a `#rrggbb` value.
 fn colour_of(value: &str) -> Color32 {
     let c = crate::render::raster::color(value, 100.);
     Color32::from_rgb(c[0], c[1], c[2])
 }
 
-/// A colour swatch as Build draws it (15 × 15, rounded, outlined) that opens egui's colour picker.
 pub(super) fn swatch(ui: &mut Ui, rect: Rect, value: &mut String) -> bool {
     let response = ui.interact(rect.expand(4.), ui.auto_id_with("swatch"), Sense::click());
     let mut c = colour_of(value);
@@ -407,7 +378,6 @@ pub(super) fn swatch(ui: &mut Ui, rect: Rect, value: &mut String) -> bool {
     changed
 }
 
-/// A 30-high outlined box of `width` (Build's colour chip) holding the swatch and the hex value.
 pub(super) fn color_box(ui: &mut Ui, value: &mut String, width: f32) -> bool {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 30.), Sense::hover());
     ui.painter().rect(
@@ -426,7 +396,6 @@ pub(super) fn color_box(ui: &mut Ui, value: &mut String, width: f32) -> bool {
         Pos2::new(rect.left() + 29., rect.top() + 1.),
         Pos2::new(rect.right() - 6., rect.bottom() - 1.),
     );
-    // A child keeps the row's cursor where the box ends.
     let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(field).layout(
         egui::Layout::centered_and_justified(egui::Direction::TopDown),
     ));
@@ -446,12 +415,10 @@ pub(super) fn color_field(ui: &mut Ui, name: &str, value: &mut String) -> bool {
     color_box(ui, value, ui.available_width())
 }
 
-/// Build's dropdown ([`kit::dropdown`]), its menu in the studio's style.
 pub(super) fn dropdown<R>(ui: &mut Ui, text: &str, add: impl FnOnce(&mut Ui) -> R) -> Option<R> {
     kit::dropdown(ui, text, add)
 }
 
-/// Build's dropdown over `(value, label)` choices.
 pub(super) fn combo(ui: &mut Ui, id: &str, value: &mut String, choices: &[(&str, &str)]) -> bool {
     let mut changed = false;
     let shown = choices

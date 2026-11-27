@@ -1,19 +1,11 @@
-//! The multi-child render boxes of Material's form widgets (conception § 3.4, step 6): `_RenderListTile`
-//! (material/list_tile.dart:1252), `_RenderDecoration` (material/input_decorator.dart:717, the InputDecorator of a
-//! TextField, a DropdownButtonFormField…) and `_RenderChip` (material/chip.dart, a ChoiceChip). Each is ported from
-//! its `_computeSizes` / `_layout`, one function for the real and the dry layout (`ChildLayoutHelper`), the children
-//! in the order of their slots.
-
 use super::{actual_baseline, dry_baseline, intrinsic, layout, Intrinsic};
 use crate::render::layout::geom::{Constraints, Edges, Offset, Size, TextBaseline};
 use crate::render::layout::tree::{BoxId, BoxTree};
 
-/// `ChildLayoutHelper.layoutChild` / `dryLayoutChild`.
 fn lay(t: &mut BoxTree, c: BoxId, cons: Constraints, dry: bool) -> Size {
     layout(t, c, cons, dry)
 }
 
-/// `ChildLayoutHelper.getBaseline` / `getDryBaseline` (alphabetic).
 fn base(t: &mut BoxTree, c: BoxId, cons: Constraints, dry: bool) -> Option<f64> {
     if dry {
         dry_baseline(t, c, cons, TextBaseline::Alphabetic)
@@ -32,10 +24,6 @@ fn children(t: &BoxTree, id: BoxId) -> Vec<BoxId> {
     t.nodes[id.index()].children.clone()
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// ListTile
-
-/// `_ListTile`'s settings (the children are `[leading?, title, subtitle?, trailing?]`).
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct ListTileSpec {
     pub leading: bool,
@@ -43,7 +31,6 @@ pub struct ListTileSpec {
     pub trailing: bool,
     pub dense: bool,
     pub three_line: bool,
-    /// `visualDensity` (horizontal, vertical).
     pub density: (f64, f64),
     pub horizontal_title_gap: f64,
     pub min_vertical_padding: f64,
@@ -52,7 +39,6 @@ pub struct ListTileSpec {
 }
 
 impl ListTileSpec {
-    /// The Material 3 defaults (`_LisTileDefaultsM3`, `ListTile.build`).
     pub fn m3(leading: bool, subtitle: bool, trailing: bool, dense: bool, density: (f64, f64)) -> ListTileSpec {
         ListTileSpec {
             leading,
@@ -83,7 +69,6 @@ impl ListTileSpec {
                 }
         })
     }
-    /// `[leading, title, subtitle, trailing]` from the children.
     fn slots(&self, kids: &[BoxId]) -> [Option<BoxId>; 4] {
         let mut it = kids.iter().copied();
         let leading = if self.leading { it.next() } else { None };
@@ -92,13 +77,11 @@ impl ListTileSpec {
         let trailing = if self.trailing { it.next() } else { None };
         [leading, title, subtitle, trailing]
     }
-    /// `ListTileTitleAlignment.threeLine._yOffsetFor` (the Material 3 default).
     fn y_for(&self, child_h: f64, tile_h: f64) -> f64 {
         if self.three_line { self.min_vertical_padding } else { (tile_h - child_h) / 2.0 }
     }
 }
 
-/// `_RenderListTile._computeSizes` (+ positions in the real layout).
 pub fn list_tile_perform(t: &mut BoxTree, id: BoxId, s: &ListTileSpec, c: Constraints, dry: bool) -> Size {
     let kids = children(t, id);
     let [leading, title, subtitle, trailing] = s.slots(&kids);
@@ -159,22 +142,14 @@ pub fn list_tile_intrinsic(t: &mut BoxTree, id: BoxId, s: &ListTileSpec, dim: In
     }
 }
 
-/// The title's baseline (`computeDistanceToActualBaseline`).
 pub fn list_tile_baseline(t: &mut BoxTree, id: BoxId, s: &ListTileSpec, which: TextBaseline) -> Option<f64> {
     let kids = children(t, id);
     let title = s.slots(&kids)[1]?;
     actual_baseline(t, title, which).map(|b| b + t.nodes[title.index()].offset.y)
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// InputDecorator
-
-/// `_Decoration`'s settings for the layout (the children are `[container, input?, label?, hint?, prefixIcon?,
-/// suffixIcon?, helperError?]`; no icon, prefix / suffix text, helper or counter yet — the export writes none of them
-/// on the canvas's fields; the error is the message of a field that failed Validate Form in the preview).
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct DecoratorSpec {
-    /// Start, top, end, bottom (LTR).
     pub content_padding: Edges,
     pub input_gap: f64,
     pub floating_label_height: f64,
@@ -183,10 +158,8 @@ pub struct DecoratorSpec {
     pub is_collapsed: bool,
     pub is_empty: bool,
     pub maintain_hint_size: bool,
-    /// `visualDensity.baseSizeAdjustment.dy`.
     pub density_dy: f64,
     pub floating_label_progress: f64,
-    /// The border's width: an outline's floating label sits across its top (`floatingY`).
     pub border_weight: f64,
     pub align_label_with_hint: bool,
     pub expands: bool,
@@ -195,7 +168,6 @@ pub struct DecoratorSpec {
     pub hint: bool,
     pub prefix_icon: bool,
     pub suffix_icon: bool,
-    /// `_HelperError` with an error text (its `Text`).
     pub helper_error: bool,
 }
 
@@ -211,7 +183,6 @@ impl DecoratorSpec {
         let helper_error = if self.helper_error { it.next() } else { None };
         [container, input, label, hint, prefix, suffix, helper_error]
     }
-    /// `TextAlignVertical.center` for an outline, `top` otherwise (`_defaultTextAlignVertical`), as -1..1.
     fn text_align_vertical(&self) -> f64 {
         if self.is_outline_aligned() { 0.0 } else { -1.0 }
     }
@@ -220,21 +191,16 @@ impl DecoratorSpec {
     }
 }
 
-/// `_InputDecoratorState` positions the label (and the border's gap) after layout; what the paint step needs.
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub struct DecoratorLayout {
     pub container_height: f64,
     pub baseline: f64,
 }
 
-/// The `prefixToInputGap` / `inputToSuffixGap` of Material 3.
 const ICON_GAP: f64 = 4.0;
-/// `kMinInteractiveDimension`.
 const MIN_INTERACTIVE: f64 = 48.0;
-/// `_RenderDecoration.subtextGap` (Material 3).
 const SUBTEXT_GAP: f64 = 4.0;
 
-/// `_RenderDecoration._layout` then `performLayout`'s positions.
 pub fn decorator_perform(t: &mut BoxTree, id: BoxId, s: &DecoratorSpec, c: Constraints, dry: bool) -> Size {
     let kids = children(t, id);
     let [container, input, label, hint, prefix_icon, suffix_icon, helper_error] = s.slots(&kids);
@@ -242,7 +208,6 @@ pub fn decorator_perform(t: &mut BoxTree, id: BoxId, s: &DecoratorSpec, c: Const
     let bc = c.loosen();
     let container_c = bc;
     let content_c = container_c.deflate(Edges::ltrb(p.left + s.input_gap, 0.0, p.right + s.input_gap, 0.0));
-    // `_computeSubtextSizes`: the error under the container (no counter).
     let subtext = helper_error.and_then(|b| {
         let size = lay(t, b, content_c, dry);
         (size.h > 0.0).then(|| (base(t, b, content_c, dry).unwrap_or(size.h) + SUBTEXT_GAP, size.h + SUBTEXT_GAP))
@@ -309,7 +274,6 @@ pub fn decorator_perform(t: &mut BoxTree, id: BoxId, s: &DecoratorSpec, c: Const
     if dry {
         return size;
     }
-    // performLayout: the container, then the children on the baseline or centred.
     if let Some(b) = container {
         lay(t, b, Constraints::tight(Size::new(size.w, container_h)), false);
         place(t, b, Offset::ZERO, false);
@@ -335,8 +299,6 @@ pub fn decorator_perform(t: &mut BoxTree, id: BoxId, s: &DecoratorSpec, c: Const
     }
     if let Some(l) = label {
         if s.floating_label_progress >= 1.0 {
-            // Floating (`_RenderDecoration.paint`'s `floatingY`): across an outline's top, else at the content's top; its
-            // box keeps its size, scaled to 0.75 from its top left when painted (`layout::forms::input_decorator`).
             let h = t.nodes[l.index()].size.h;
             let y = if s.outline { -h * 0.75 / 2.0 + s.border_weight / 2.0 } else { p.top + s.density_dy / 2.0 };
             t.nodes[l.index()].offset = Offset::new(start, y);
@@ -352,7 +314,6 @@ pub fn decorator_perform(t: &mut BoxTree, id: BoxId, s: &DecoratorSpec, c: Const
     if let Some(b) = hint {
         on_baseline(t, b, start);
     }
-    // The suffix icon against the end (the suffix text, not ported, would follow it).
     if let Some(b) = suffix_icon {
         let w = t.nodes[b.index()].size.w;
         center(t, b, end + p.right - w);
@@ -397,30 +358,21 @@ pub fn decorator_intrinsic(t: &mut BoxTree, id: BoxId, s: &DecoratorSpec, dim: I
     }
 }
 
-/// The input's baseline (`computeDistanceToActualBaseline`).
 pub fn decorator_baseline(t: &mut BoxTree, id: BoxId, s: &DecoratorSpec, which: TextBaseline) -> Option<f64> {
     let kids = children(t, id);
     let input = s.slots(&kids)[1]?;
     actual_baseline(t, input, which).map(|b| b + t.nodes[input.index()].offset.y)
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// Chip
-
-/// `_ChipRenderTheme`'s layout settings (the child is the label; no avatar, no delete icon, no checkmark: a
-/// FlutterFlowChoiceChips chip without an icon).
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct ChipSpec {
     pub padding: Edges,
     pub label_padding: Edges,
-    /// `visualDensity.baseSizeAdjustment.dy`.
     pub density_dy: f64,
 }
 
-/// `_kChipHeight`.
 const CHIP_HEIGHT: f64 = 32.0;
 
-/// `_RenderChip._computeSizes` (+ the label's position).
 pub fn chip_perform(t: &mut BoxTree, id: BoxId, s: &ChipSpec, c: Constraints, dry: bool) -> Size {
     let kids = children(t, id);
     let Some(label) = kids.first().copied() else { return c.smallest() };
@@ -436,7 +388,6 @@ pub fn chip_perform(t: &mut BoxTree, id: BoxId, s: &ChipSpec, c: Constraints, dr
     let density = s.density_dy / 2.0;
     let overall = Size::new(label_size.w, content + density);
     let padded = Size::new(overall.w + s.padding.horizontal(), overall.h + s.padding.vertical());
-    // The label, centred in the content's height (`performLayout`).
     let y = (content - label_size.h + density) / 2.0 + ((label_size.h - lp.vertical()) - ls.h) / 2.0;
     place(t, label, Offset::new(s.padding.left + lp.left, s.padding.top + y + lp.top), dry);
     c.constrain(padded)

@@ -1,19 +1,10 @@
-//! The product's name and site, and the folders it keeps the person's data in.
-
 use std::path::{Path, PathBuf};
 
-/// The product's name, everywhere the person sees it.
 pub const NAME: &str = "FullApp";
-/// The product's site.
 pub const SITE: &str = "https://fullapp.dev";
-/// eframe's application id: it names the folder of the window and preference settings (`app.ron`).
 pub const APP_ID: &str = "FullApp";
-/// In a project's code folder: the agent's copy of the builder's project (`fullapp/project.json`, `fullapp/dsl/`).
 pub const AGENT_DIR: &str = "fullapp";
 
-/// Folders under the home folder. The data folder (projects, downloaded Flutter SDKs, the custom code checks) is under
-/// Application Support on a Mac and in a dot folder elsewhere, the caches (fonts, FlutterFlow assets) and the code
-/// folders of the projects are under the home folder.
 const SUPPORT_DIR: &str = "Library/Application Support/FullApp";
 const DOT_DIR: &str = ".fullapp";
 const CACHE_DIR: &str = "Library/Caches/fullapp";
@@ -29,31 +20,24 @@ fn home() -> PathBuf {
     PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into()))
 }
 
-/// The data folder: projects, downloaded Flutter SDKs, the custom code checks.
 pub fn data_dir() -> PathBuf {
     if let Some(directory) = AUDIT_DATA_DIR.get() { return directory.clone(); }
     if cfg!(target_os = "macos") { home().join(SUPPORT_DIR) } else { home().join(DOT_DIR) }
 }
 
-/// Where downloaded Flutter SDKs go (the original keeps its own under Application Support; this is so everywhere).
 pub fn sdk_dir() -> PathBuf {
     home().join(SUPPORT_DIR)
 }
 
-/// The caches: Google Fonts, the assets of imported FlutterFlow projects.
 pub fn cache_dir() -> PathBuf {
     home().join(CACHE_DIR)
 }
 
-/// The folder the projects' Flutter code goes to (`localrun::project_folder`).
 pub fn code_root() -> PathBuf {
     home().join(CODE_DIR)
 }
 
-/// The mark, the icon's three blocks (`asset/icon/fullapp.svg`), painted in the middle of `r` as wide as it is: the
-/// top block and the left tile in `color`, the right tile in `accent`.
 pub fn paint_mark(painter: &egui::Painter, r: egui::Rect, color: egui::Color32, accent: egui::Color32) {
-    // the blocks in the SVG's units: the mark is 462 × 428, its corners 48
     let k = r.width().min(r.height()) / 462.0;
     let origin = r.center() - egui::vec2(231.0, 214.0) * k;
     for (x, y, w, h, fill) in [(0.0, 0.0, 462.0, 148.0, color), (0.0, 214.0, 206.0, 214.0, color), (256.0, 214.0, 206.0, 214.0, accent)] {
@@ -62,7 +46,6 @@ pub fn paint_mark(painter: &egui::Painter, r: egui::Rect, color: egui::Color32, 
     }
 }
 
-/// The icon at `size`, drawn from `asset/icon/<svg>` (the mark: a screen of blocks, the top one the full width).
 #[cfg(test)]
 fn render_icon(svg: &str, size: u32) -> Vec<u8> {
     let data = std::fs::read(crate::repo::root().join("asset/icon").join(svg)).unwrap();
@@ -73,15 +56,12 @@ fn render_icon(svg: &str, size: u32) -> Vec<u8> {
     pixmap.encode_png().unwrap()
 }
 
-/// The icon's PNG at 256 px, for the window (taskbar) on Linux and Windows.
 pub const WINDOW_ICON: &[u8] = include_bytes!("../../../asset/icon/fullapp_256.png");
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// The icon files, drawn again from their SVG: `cargo test write_the_icons -- --ignored`. The Dock's four
-    /// (`asset/dock/`, light and dark, beta), the PNGs of every size, the macOS `.icns` and the Windows `.ico`.
     #[test]
     #[ignore = "writes the icon files from asset/icon/*.svg"]
     fn write_the_icons() {
@@ -93,7 +73,6 @@ mod tests {
         for size in [16, 32, 48, 64, 128, 256, 512, 1024] {
             std::fs::write(root.join(format!("asset/icon/fullapp_{size}.png")), png(size)).unwrap();
         }
-        // .icns: "icns", its length, then each image as its type, its length (with the 8 bytes of both) and a PNG
         let mut body = vec![];
         for (kind, size) in [("ic11", 32), ("ic12", 64), ("ic07", 128), ("ic13", 256), ("ic08", 256), ("ic14", 512), ("ic09", 512), ("ic10", 1024)] {
             let data = png(size);
@@ -105,7 +84,6 @@ mod tests {
         icns.extend_from_slice(&(body.len() as u32 + 8).to_be_bytes());
         icns.extend_from_slice(&body);
         std::fs::write(root.join("asset/icon/fullapp.icns"), icns).unwrap();
-        // .ico: its header, one entry per size (PNG images, as Windows Vista and later read them), then the images
         let sizes = [16u32, 32, 48, 256];
         let images: Vec<Vec<u8>> = sizes.iter().map(|s| png(*s)).collect();
         let mut ico = vec![0, 0, 1, 0, sizes.len() as u8, 0];
@@ -121,7 +99,6 @@ mod tests {
         std::fs::write(root.join("asset/icon/fullapp.ico"), ico).unwrap();
     }
 
-    /// The icon files are the ones their SVG draws (`write_the_icons` was run after the SVG changed), at their sizes.
     #[test]
     fn the_icon_files_follow_their_svg() {
         let root = crate::repo::root();
@@ -148,10 +125,8 @@ mod tests {
         }
     }
 
-    /// The product's earlier name, put together here so that this file doesn't say it either.
     const EARLIER: [&str; 2] = ["flow", "craft"];
 
-    /// `text` says the earlier name, in any case, its two words joined or split by a space, `_` or `-`.
     fn says_the_earlier_name(text: &str) -> bool {
         let text = text.to_lowercase();
         let (first, second) = (EARLIER[0], EARLIER[1]);
@@ -173,16 +148,12 @@ mod tests {
         assert!(!says_the_earlier_name("FlutterFlow, a flow, a craft, flow__craft"));
     }
 
-    /// No file under version control says the product's earlier name: the program, its tests and test data, the
-    /// references, the plans and the history. "FlutterFlow Studio" names only the original in the program's texts,
-    /// never this product.
     #[test]
     fn no_file_says_the_earlier_name() {
         let root = crate::repo::root();
         let listed = std::process::Command::new("git").args(["ls-files", "-z"]).current_dir(root).output();
         let files: Vec<PathBuf> = match listed {
             Ok(out) if out.status.success() => out.stdout.split(|b| *b == 0).filter(|f| !f.is_empty()).map(|f| root.join(String::from_utf8_lossy(f).as_ref())).collect(),
-            // not a git checkout (a source archive): every file but the build output
             _ => {
                 let mut all = vec![];
                 for e in std::fs::read_dir(root).into_iter().flatten().flatten() {
@@ -203,7 +174,6 @@ mod tests {
             for (i, l) in text.lines().enumerate().filter(|(_, l)| says_the_earlier_name(l)) {
                 wrong.push(format!("{name}:{}: {}", i + 1, l.trim().chars().take(160).collect::<String>()));
             }
-            // "FlutterFlow Studio" in the program's texts names the original, never this product
             if name.starts_with("module/build/src/") && name.ends_with(".rs") && name != "module/build/src/brand.rs" {
                 for (i, l) in text.lines().enumerate() {
                     let code = l.split("//").next().unwrap_or("");
@@ -216,9 +186,6 @@ mod tests {
         assert!(wrong.is_empty(), "the earlier name, or FlutterFlow Studio for this product:\n{}", wrong.join("\n"));
     }
 
-    /// What FullApp writes for the person and the agent says its name only: a turn's folder (the exported code,
-    /// AGENTS.md, CLAUDE.md, GEMINI.md, the agents' settings, fullapp/project.json, README.md,
-    /// dsl/README.md, FORMATS.md, the pages as Dart), the MCP server's tools, and the T5 references of the code.
     #[test]
     fn what_is_written_for_the_person_and_the_agent_has_no_earlier_name() {
         let mut wrong = vec![];
@@ -231,7 +198,6 @@ mod tests {
             let mut files = vec![];
             files_under(&dir, &mut files);
             assert!(files.iter().any(|f| f.ends_with("fullapp/dsl/README.md")) && files.iter().any(|f| f.ends_with("AGENTS.md")), "{files:?}");
-            // the paths of this computer (the program, the turn's folder) are not what FullApp writes
             let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_default();
             let here = dir.display().to_string();
             for file in files {

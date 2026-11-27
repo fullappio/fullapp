@@ -1,80 +1,29 @@
-//! `fullapp --audit <dir> --settings-parity [--only <motif>]`: the Settings & Integrations states of
-//! `golden/settings_parity/*.json` replayed without a window and drawn with the audit's CPU rasterizer, one
-//! `<dir>/<capture>.png` (and the texts drawn, `<capture>.txt`) per state, to lay over the original's capture of the
-//! same name (evidence/settings-parite-20261121/flutterflow/<capture>.png).
-//!
-//! A state: `{"capture": "01-general/01-app-details/04-override-transition-on", "section": "App Details",
-//! "settings": {"routing.override_transition": "true"}, "project": {"name": "mytesta"}, "steps": [...],
-//! "size": [1600, 1000]}`. The project is a new blank one named « mytesta » (what the original's captures show).
-//! Steps, played in order on the frames drawn (each reads the previous frame's texts):
-//! `{"scroll": -400}` (right panel; negative = down), `{"scroll_left": -300}` (the settings column),
-//! `{"click": "text", "dx": 0, "dy": 0, "nth": 0}`, `{"double_click": "text"}`, `{"right_click": "text"}`,
-//! `{"click_at": [x, y]}`, `{"hover": "text", "dx": 0, "dy": 0}`, `{"hover_at": [x, y]}`, `{"type": "abc"}`,
-//! `{"key": "Escape" | "Enter" | "Backspace" | "Tab" | "Cmd+A" | "End" …, "times": 1}`, `{"wait": 10}` (frames),
-//! `{"blur": true}` (the focused field loses the focus, as a click in an empty area), `{"wheel": -120, "at": [x, y]}`
-//! (= `{"scroll": -120, "at": [x, y]}`, the wheel over a point). The keys' modifiers are held in the input's state
-//! while the key is pressed, so `{"key": "Cmd+Z"}` reaches the app's shortcuts. A screenshot the app asks for
-//! (fullapp_ui::backdrop) is drawn and given back on the next frame, as the window does.
-//! `"project"` may also add pages (`"pages": ["SecondPage"]`), their nav bar items (`"nav_items": true`) and test
-//! images (`"assets": ["test-asset.png"]`, cited by a setting as `"@asset:test-asset.png"`); `"projects"` lists other
-//! local projects (files under the states folder).
-//! A text may be bounded like panel_parity's: `"x>380,y<500:Docs"` (the first match whose centre fits).
-//!
-//! `"panel": "explorer"` opens the editor on a page with the File Explorer & Widget Tree panel instead of a settings
-//! page. The project is then prepared as the original's: `"project": {"pages": ["SecondPage"], "page_title":
-//! "Page Title", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage",
-//! "children": {"Column": ["Text"]}}` (see OUTIL-EXPLORER.md next to the section's evidence).
-//! With it, `"select"` picks what the panel on the right shows, as a click on its Widget Tree row does: `"page"` (the
-//! open page, its Scaffold) or a row's label (`"Column"`, `"AppBar"`, `"Text"`; `"Text#1"` for the second row of that
-//! label); `"tab"` opens a tab of that panel by its tooltip (`"Actions"`, `"Backend Query"`, `"Generate Dynamic
-//! Children"`, `"Animations"`, `"State Management"`, `"Documentation & Accessibility"`).
-//! `"project": {"add": "Container"}` adds a widget to the open page's Column and selects it (see `add_widgets`).
-//! `"panel": "datatypes" | "appvalues" | "api"` opens the left rail's Data Types, App Values or API Calls section on
-//! the original test project: `Appointment` and `Todo` data types, the persisted `appointments` list, no API call.
-//! `"panel": "firestore"`, `"cloud-functions"` or `"app-events"` opens the editor's left panel of that name (the
-//! Firestore collections, the Cloud Functions list, the App Events list), its project emptied as the original's test
-//! project is (see `panel_parity`).
 use crate::studio::{FlowApp, LeftTab, View};
 use egui::{pos2, ColorImage, Context, Event, Modifiers, Pos2, TextureId};
 use serde_json::Value;
 use std::{collections::HashMap, path::{Path, PathBuf}};
 
-/// Where the macOS window buttons sit (the original's window: 12-point circles centred 24 points down, 23 apart).
 pub const WINDOW_BUTTONS: [(f32, [u8; 3]); 3] = [(24.0, [0xFF, 0x5F, 0x57]), (47.0, [0xFE, 0xBC, 0x2E]), (70.0, [0x28, 0xC8, 0x40])];
-/// The editor's top bar starts after the window buttons, as on a Mac (`native_window::update`, integrated title bar).
 pub const TITLE_BAR_INSET: f32 = 94.0;
 
-/// Set while the states are rendered: what would read the network or this computer's projects (Project
-/// Dependencies' pub.dev, its library projects) answers from the embedded data and the state's own projects.
 static RENDERING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 pub fn rendering() -> bool { RENDERING.load(std::sync::atomic::Ordering::Relaxed) }
 
 #[derive(Debug, Clone)]
 pub struct State {
     pub capture: String,
-    /// The states file it comes from, without `.json` (`explorer-01-pages`): `--only` matches it too.
     pub file: String,
     pub section: String,
-    /// The editor's left panel the state opens instead of a settings page: `"explorer"` (File Explorer & Widget Tree),
-    /// `"theme"`, `"datatypes"`, `"appvalues"`, `"api"`, `"firestore"`, `"cloud-functions"` or `"app-events"`.
     pub panel: Option<String>,
     pub settings: Vec<(String, String)>,
     pub project: serde_json::Map<String, Value>,
     pub steps: Vec<Step>,
     pub size: [u32; 2],
-    /// What the editor's panel on the right shows (`"panel": "explorer"`): `"page"` or a Widget Tree row's label.
     pub select: Option<String>,
-    /// The tab of that panel, by its tooltip (`"Actions"`…); none: Properties.
     pub tab: Option<String>,
-    /// The device the canvas shows (`"iPhone 17e"`), as the original's device menu had it.
     pub device: Option<String>,
-    /// The canvas zoom (`0.8` = 80 %), as the original's toolbar showed it.
     pub zoom: Option<f32>,
-    /// Other local projects (files under the states folder, `"projects": ["project/x.json"]`), listed as the
-    /// dashboard lists this computer's projects (the library projects of Project Dependencies).
     pub projects: Vec<String>,
-    /// The dashboard/account state: `"page"`, `"profile_name"`, `"profile_email"`, `"sign_in"`, `"appearance"`,
-    /// `"interface_size"`, `"new_ui"`, `"user_menu"`, `"account_dialog"`.
     pub dashboard: serde_json::Map<String, Value>,
 }
 
@@ -87,11 +36,9 @@ pub enum Target {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Step {
     Scroll { dy: f32, left: bool },
-    /// `{"scroll": -400, "at": [x, y]}`: the wheel over a given point (an open list, a horizontal row of cards).
     ScrollAt { dy: f32, at: Pos2 },
     Click { target: Target, count: u8, secondary: bool },
     Hover(Target),
-    /// `{"hover": "text", "frames": 20}`: the pointer rests `frames` frames, before egui shows a tooltip (half a second).
     HoverFor(Target, u32),
     Type(String),
     Key { key: egui::Key, modifiers: Modifiers, times: u32 },
@@ -113,7 +60,6 @@ fn target(step: &serde_json::Map<String, Value>, key: &str) -> Option<Target> {
     })
 }
 
-/// "Cmd+A", "Shift+Tab", "Escape" → the key and its modifiers.
 pub fn parse_key(spec: &str) -> Result<(egui::Key, Modifiers), String> {
     let mut modifiers = Modifiers::NONE;
     let mut parts: Vec<&str> = spec.split('+').collect();
@@ -190,7 +136,6 @@ pub fn parse_state(v: &Value) -> Result<State, String> {
     })
 }
 
-/// Every state of the folder's files, in file then list order.
 pub fn load(folder: &Path) -> Result<Vec<State>, String> {
     let mut files: Vec<PathBuf> = std::fs::read_dir(folder).map_err(|e| format!("{}: {e}", folder.display()))?
         .filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.extension().is_some_and(|x| x == "json")).collect();
@@ -223,7 +168,6 @@ pub fn load(folder: &Path) -> Result<Vec<State>, String> {
     Ok(out)
 }
 
-/// A tab of the panel on the right by its tooltip.
 pub fn right_tab(name: &str) -> Option<crate::studio::RightTab> {
     use crate::studio::RightTab::*;
     Some(match name {
@@ -238,18 +182,15 @@ pub fn right_tab(name: &str) -> Option<crate::studio::RightTab> {
     })
 }
 
-/// The settings section a state names: "App Details", or "GROUP > Name" when two share a name.
 pub fn section_index(name: &str) -> Option<usize> {
     let (group, name) = match name.split_once('>') { Some((g, n)) => (Some(g.trim()), n.trim()), None => (None, name.trim()) };
     crate::setting::SECTIONS.iter().position(|s| s.name.eq_ignore_ascii_case(name) && group.is_none_or(|g| s.group.eq_ignore_ascii_case(g)))
 }
 
-/// The project the original's captures were made on: a new blank project named « mytesta », as « Create Blank » makes it.
 pub fn start_project(name: &str) -> crate::core::model::Project {
     crate::core::model::project_from_template("Blank", name)
 }
 
-/// Every text drawn and visible, with its box: (rect, text), in paint order.
 pub fn texts(shapes: &[egui::epaint::ClippedShape]) -> Vec<(egui::Rect, String)> {
     fn walk(shape: &egui::Shape, clip: egui::Rect, out: &mut Vec<(egui::Rect, String)>) {
         match shape {
@@ -266,7 +207,6 @@ pub fn texts(shapes: &[egui::epaint::ClippedShape]) -> Vec<(egui::Rect, String)>
     out
 }
 
-/// The centre of the `nth` visible text equal to `label` (with panel_parity's optional bounds), topmost layer first.
 pub fn locate(shapes: &[egui::epaint::ClippedShape], label: &str, nth: usize) -> Option<Pos2> {
     let (bounds, name) = match label.split_once(':') {
         Some((b, n)) if !b.is_empty() && b.split(',').all(|c| (c.starts_with('x') || c.starts_with('y')) && (c.contains('<') || c.contains('>'))) => (b, n),
@@ -277,7 +217,6 @@ pub fn locate(shapes: &[egui::epaint::ClippedShape], label: &str, nth: usize) ->
         let limit: f32 = c[2..].parse().unwrap_or(0.0);
         if c.as_bytes()[1] == b'<' { value < limit } else { value > limit }
     });
-    // Several matches: counted top to bottom, then left to right.
     let mut found: Vec<Pos2> = texts(shapes).into_iter().filter(|(_, t)| t == name).map(|(r, _)| r.center()).filter(|p| fits(*p)).collect();
     found.sort_by(|a, b| a.y.total_cmp(&b.y).then(a.x.total_cmp(&b.x)));
     found.get(nth).copied()
@@ -293,16 +232,13 @@ struct Player<'a> {
     pointer: Option<Pos2>,
     capture: &'a str,
     opened: Vec<String>,
-    /// The keys held: egui's shortcuts read them from the input's state (`i.modifiers`), not from the key's event.
     modifiers: Modifiers,
-    /// A screenshot the app asked for (fullapp_ui::backdrop), given back on the next frame as the window would.
     screenshot: Option<egui::Event>,
 }
 
 impl Player<'_> {
     fn run(&mut self, events: Vec<Event>) -> Result<(), String> {
         self.ctx.data_mut(|d| d.insert_temp(egui::Id::new("title_bar_inset"), TITLE_BAR_INSET));
-        // Rendered without a GPU: the canvas draws a shader's stand-in instead of its GL callback (crate::render::shader_canvas).
         self.ctx.data_mut(|d| d.insert_temp(egui::Id::new(crate::render::shader_canvas::SOFTWARE_RASTER), true));
         let app = &mut self.app;
         let mut out = self.ctx.run(egui::RawInput {
@@ -384,7 +320,6 @@ impl Player<'_> {
                 let pos = self.resolve(target)?;
                 self.pointer = Some(pos);
                 self.run(vec![Event::PointerMoved(pos)])?;
-                // Tooltips wait for a still pointer (egui: half a second); the original's stayed until it moved.
                 self.idle(70)
             }
             Step::HoverFor(target, frames) => {
@@ -416,7 +351,6 @@ impl Player<'_> {
     }
 }
 
-/// The window's own parts the toolkit does not draw: the macOS buttons left of the top bar.
 pub fn window_chrome(img: &mut image::RgbaImage, active: bool) {
     for (cx, rgb) in WINDOW_BUTTONS {
         let rgb = if active { rgb } else { [0x3B, 0x3C, 0x3F] };
@@ -433,11 +367,8 @@ pub fn window_chrome(img: &mut image::RgbaImage, active: bool) {
     }
 }
 
-/// One state: its project, its section, its steps; its image and its texts.
 pub fn render(state: &State, dir: &Path) -> Result<PathBuf, String> {
     let mut player = start(state, dir)?;
-    // A step that cannot be played (a text FullApp does not show) is skipped: the image is still written, and the
-    // state is reported failed.
     let mut errors = vec![];
     let mut opened = vec![];
     for step in &state.steps {
@@ -447,8 +378,6 @@ pub fn render(state: &State, dir: &Path) -> Result<PathBuf, String> {
     finish(player, state, dir, errors, opened)
 }
 
-/// The original test project's data, as the captures of panels 07 to 09 show it: `Appointment` (six fields) and
-/// `Todo` data types, the persisted `appointments` app state list, no enum and no API call.
 fn seed_panel(project: &mut crate::core::model::Project, panel: Option<&str>) {
     use crate::core::model::{DataType, VarType, Variable};
     if !matches!(panel, Some("datatypes" | "appvalues")) { return; }
@@ -470,7 +399,6 @@ fn seed_panel(project: &mut crate::core::model::Project, panel: Option<&str>) {
     project.constants.clear();
 }
 
-/// The state's project opened on its section, drawn for half a second.
 fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
     let ctx = Context::default();
     let mut app = FlowApp::for_test_sample(&ctx);
@@ -482,16 +410,12 @@ fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
         crate::setting::visual::apply_app_bar_default(&project, &mut page);
         project.pages.push(page);
     }
-    // `"project": {"nav_items": true}`: each page has its nav bar item as the original's pages do (« Home » for
-    // HomePage, its label among the texts to translate).
     if state.project.get("nav_items").and_then(Value::as_bool) == Some(true) {
         for page in &mut project.pages {
             let label = page.name.strip_suffix("Page").filter(|l| !l.is_empty()).unwrap_or(&page.name).to_string();
             page.nav_item.get_or_insert(crate::core::model::NavItem { label, icon: "home".into() });
         }
     }
-    // `"project": {"collections": ["zz_test_algolia"]}`: Firestore collections without fields, as the original's test
-    // collection (INTEGRATIONS › Algolia).
     if let Some(names) = state.project.get("collections").and_then(Value::as_array) {
         for name in names.iter().filter_map(Value::as_str) {
             project.collections.push(crate::core::model::DataType { name: name.to_string(), fields: vec![], folder: String::new() });
@@ -500,16 +424,12 @@ fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
     prepare_pages(&mut project, &state.project)?;
     seed_panel(&mut project, state.panel.as_deref());
     for (key, value) in &state.settings {
-        // "@asset:test-asset.png": the media file the state's project holds under that name; "@page:SecondPage": the id
-        // of the state's page of that name (a page chosen in a list).
         let value = if let Some(name) = value.strip_prefix("@asset:") { media.get(name).cloned().unwrap_or_default() }
             else if let Some(name) = value.strip_prefix("@page:") { project.pages.iter().find(|p| p.name == name).map(|p| p.id.to_string()).unwrap_or_default() }
             else { value.clone() };
         project.settings.insert(key.clone(), value);
     }
     app.open_project(project, None);
-    // `"project": {"devices": [...]}`: the run menu's Local run list, as FlutterFlow's own machine showed it
-    // (`flutter devices` can't run inside the headless renderer).
     if let Some(devices) = state.project.get("devices").and_then(Value::as_array) {
         app.local.detected = true;
         app.local.devices = devices.iter().filter_map(|d| Some(crate::run::localrun::FDevice {
@@ -532,8 +452,6 @@ fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
         if let Some(i) = crate::editor::canvas::screen::DEVICES.iter().position(|d| d.name == name) { app.canvas.device = i; }
     }
     if let Some(zoom) = state.zoom { app.canvas.zoom = Some(zoom); }
-    // The user space (profile, menu, account page) can be set for any panel: the editor's rail avatar
-    // shows the same menu as the dashboard.
     {
         let d = &state.dashboard;
         if let Some(page) = d.get("page").and_then(Value::as_str) {
@@ -571,8 +489,6 @@ fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
     }
     match state.panel.as_deref() {
         Some("explorer") => {
-            // The File Explorer & Widget Tree, on the page the state opens (else the entry page) and its folders folded
-            // or not as the original's.
             app.left = LeftTab::Pages;
             if let Some(name) = state.project.get("open").and_then(Value::as_str) {
                 let id = app.project.pages.iter().find(|p| p.name == name).map(|p| p.id).ok_or_else(|| format!("{}: no page {name}", state.capture))?;
@@ -589,7 +505,6 @@ Some("theme") => app.left = LeftTab::Theme,
         Some("dashboard") => app.view = View::Dashboard,
         Some("test-mode") => app.left = LeftTab::TestMode,
         Some("versions") => {
-            // The versions panel reads the project file: save it here, then open the panel.
             std::fs::create_dir_all(dir).ok();
             app.path = Some(dir.join("versions.fullapp"));
             app.save();
@@ -599,7 +514,6 @@ Some("theme") => app.left = LeftTab::Theme,
         Some("appvalues") => app.left = LeftTab::AppState,
         Some("api") => app.left = LeftTab::ApiCalls,
         Some("firestore") => {
-            // The original's test project has no collections.
             app.project.setup().collections.clear();
             app.left = LeftTab::Firestore;
         }
@@ -625,8 +539,6 @@ Some("theme") => app.left = LeftTab::Theme,
     let explorer = state.panel.as_deref() == Some("explorer");
     if let Some(select) = &state.select {
         if !explorer { return Err(format!("{}: \"select\" needs the explorer", state.capture)); }
-        // A click on the Widget Tree row (left of 380, under the tree's head), then the pointer leaves the window as the
-        // original's did before each capture.
         let (label, nth) = match select.rsplit_once('#') { Some((l, n)) => (l, n.parse().unwrap_or(0)), None => (select.as_str(), 0) };
         let label = if label == "page" { player.app.page().map(|p| p.name.clone()).unwrap_or_default() } else { label.to_string() };
         player.play(&Step::Click { target: Target::Text { text: format!("x<380,y>600:{label}"), dx: 0.0, dy: 0.0, nth }, count: 1, secondary: false })?;
@@ -641,12 +553,6 @@ Some("theme") => app.left = LeftTab::Theme,
     Ok(player)
 }
 
-/// `"project": {"add": "Container"}` (section « Widgets »): the widget added to the open page's first Column as the
-/// Widget Tree's « add a child » adds it (the palette's defaults, `FlowApp::add_kind`), then selected as the original's
-/// is once added. `["Row", "VerticalDivider"]`: each widget added inside the one before (a widget only a Row, a
-/// scrolling parent… accepts). A page element (`"FloatingActionButton"` or `"FAB"`, `"Drawer"`, `"End Drawer"` or
-/// `"EndDrawer"`) is turned on for the page as the palette's tile does. A name is the palette tile's (`"DataTable"`,
-/// `"Form Validation"`, `"GenUI Chat"`) or the widget's own.
 pub fn add_widgets(app: &mut FlowApp, spec: &Value) -> Result<(), String> {
     let labels: Vec<&str> = match spec {
         Value::String(s) => vec![s.as_str()],
@@ -678,16 +584,10 @@ pub fn add_widgets(app: &mut FlowApp, spec: &Value) -> Result<(), String> {
     Ok(())
 }
 
-/// `"project"`'s pages as the original's project holds them: `"page_title"` (every app bar's title, « Page Title » for a
-/// page made blank), `"folders"` (`[{"name": "pages", "pages": ["HomePage"]}]`, the explorer's folders and the pages
-/// they hold) and `"children"` (`{"Column": ["Text"]}`: widgets added, as the palette adds them, to the first widget
-/// of that kind on every page).
 pub fn prepare_pages(project: &mut crate::core::model::Project, spec: &serde_json::Map<String, Value>) -> Result<(), String> {
     if let Some(title) = spec.get("page_title").and_then(Value::as_str) {
         for page in &mut project.pages { if let Some(bar) = page.app_bar.as_mut() { crate::editor::property::app_bar_title::set_text(bar, title); } }
     }
-    // `"page_title_color": "Primary Text"`: the titles' colour, a theme colour by name (mytesta's App Bar › Text Color
-    // after the Settings exploration, which every page made since has: 05-text).
     if let Some(color) = spec.get("page_title_color").and_then(Value::as_str) {
         for page in &mut project.pages { if let Some(bar) = page.app_bar.as_mut() { bar.text_color = crate::core::model::ColorRef::theme(color); } }
     }
@@ -722,22 +622,18 @@ pub fn prepare_pages(project: &mut crate::core::model::Project, spec: &serde_jso
     Ok(())
 }
 
-/// The image and the texts of the last frame.
 fn finish(mut player: Player, state: &State, dir: &Path, mut errors: Vec<String>, mut opened: Vec<String>) -> Result<PathBuf, String> {
     player.idle(4)?;
-    // What the state's gestures set is kept: saved and opened again, the same project.
     if let Some(changed) = changed_once_saved(&player.app.project) { errors.push(format!("{}: saved and opened again, {changed}", state.capture)); }
     opened.extend(player.opened.drain(..));
     let out = player.last.take().ok_or("nothing drawn")?;
     let found = texts(&out.shapes);
     let jobs = player.ctx.tessellate(out.shapes, out.pixels_per_point);
     let mut img = crate::gate::audit::rasterize(&jobs, &player.textures, state.size[0], state.size[1]).map_err(|e| e.to_string())?;
-    // A link opened in the browser takes the focus from the window: its buttons turn grey, as in the original.
     window_chrome(&mut img, opened.is_empty());
     let file = dir.join(format!("{}.png", state.capture));
     if let Some(parent) = file.parent() { std::fs::create_dir_all(parent).map_err(|e| e.to_string())?; }
     img.save(&file).map_err(|e| e.to_string())?;
-    // The texts drawn, as the original's OCR files: "x y width height<TAB>text", top to bottom.
     let mut rows = found;
     rows.sort_by(|a, b| a.0.min.y.total_cmp(&b.0.min.y).then(a.0.min.x.total_cmp(&b.0.min.x)));
     let txt: String = rows.iter().map(|(r, t)| format!("{} {} {} {}\t{}\n", r.min.x.round(), r.min.y.round(), r.width().round(), r.height().round(), t.replace('\n', " ⏎ "))).collect();
@@ -746,7 +642,6 @@ fn finish(mut player: Player, state: &State, dir: &Path, mut errors: Vec<String>
     if errors.is_empty() { Ok(file) } else { Err(errors.join("\n")) }
 }
 
-/// What differs in a project saved then opened again (the first values that changed, by their JSON path), or None.
 fn changed_once_saved(project: &crate::core::model::Project) -> Option<String> {
     let back = match crate::core::model::project_from_json(&crate::core::model::project_to_json(project)) {
         Ok(back) if back == *project => return None,
@@ -772,8 +667,6 @@ fn changed_once_saved(project: &crate::core::model::Project) -> Option<String> {
     Some(if out.is_empty() { "the project changed".into() } else { out.join("; ") })
 }
 
-/// The test images a state's project holds (`"project": {"assets": ["test-asset.png"]}`): 512 × 512 PNGs of the blue the
-/// original's test image shows (0x366ad2), written under `<dir>/_media`, by name → source.
 fn test_media(state: &State, dir: &Path) -> Result<std::collections::BTreeMap<String, String>, String> {
     let mut out = std::collections::BTreeMap::new();
     for name in state.project.get("assets").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
@@ -787,7 +680,6 @@ fn test_media(state: &State, dir: &Path) -> Result<std::collections::BTreeMap<St
     Ok(out)
 }
 
-/// The folder of the states: `golden/settings_parity` from the working folder, else from the source tree.
 pub fn states_folder() -> PathBuf {
     let here = crate::repo::root().join("golden/settings_parity");
     if here.is_dir() { here } else { crate::repo::root().join("golden/settings_parity") }
@@ -796,11 +688,8 @@ pub fn states_folder() -> PathBuf {
 pub fn run(dir: &Path, only: Option<&str>) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     RENDERING.store(true, std::sync::atomic::Ordering::Relaxed);
-    // A web picture, a Lottie or a Rive file is downloaded before the frame is drawn (one pass per state), as the
-    // original's capture shows it once loaded (widgets: 41-lottieanimation, 47-mediadisplay, 48-riveanimation).
     if std::env::var_os("FULLAPP_SYNC_MEDIA").is_none() { std::env::set_var("FULLAPP_SYNC_MEDIA", "1"); }
     let states = load(&states_folder())?;
-    // The motif matches the capture's name or the states file's (`--only explorer-` : every state of that section).
     let chosen: Vec<&State> = states.iter().filter(|s| only.is_none_or(|o| s.capture.contains(o) || s.file.contains(o))).collect();
     if chosen.is_empty() { return Err(format!("no state matches {:?}", only.unwrap_or(""))); }
     let mut failed = 0;
@@ -815,8 +704,6 @@ pub fn run(dir: &Path, only: Option<&str>) -> Result<(), String> {
     if failed > 0 { Err(format!("{failed} states failed")) } else { Ok(()) }
 }
 
-/// `fullapp --vignettes <width>`: each stdin line "source.png<TAB>vignette.jpg" made a JPEG that wide (for
-/// script/parite_settings.py where Pillow is missing).
 pub fn vignettes(width: u32) -> Result<(), String> {
     use std::io::BufRead;
     for line in std::io::stdin().lock().lines() {
@@ -890,7 +777,6 @@ mod tests {
 
     #[test]
     fn cmd_z_reaches_the_apps_shortcuts() {
-        // The modifiers are held in the input's state while the key is pressed: the app's undo runs.
         let s = state(r#"{"capture": "x/cmd-z", "section": "App Details", "steps": [{"click": "Override Default Transition"}]}"#);
         let dir = std::env::temp_dir().join("fullapp-settings-parity-cmd-z");
         let mut player = start(&s, &dir).unwrap();
@@ -906,14 +792,11 @@ mod tests {
 
     #[test]
     fn the_window_behind_the_firebase_wizard_is_blurred() {
-        // The tool answers the app's screenshot as the window does: the page behind the wizard is drawn blurred
-        // (fullapp_ui::backdrop), not veiled.
         let states = load(&states_folder()).unwrap();
         let dir = std::env::temp_dir().join("fullapp-settings-parity-blur");
         let sharp = render(states.iter().find(|s| s.capture.ends_with("02-firebase/01-page-haut")).unwrap(), &dir).unwrap();
         let blurred = render(states.iter().find(|s| s.capture.ends_with("02-firebase/32-assistant-ouvert")).unwrap(), &dir).unwrap();
         let (a, b) = (image::open(&sharp).unwrap().to_rgb8(), image::open(&blurred).unwrap().to_rgb8());
-        // The column's texts (x 60–360, y 180–320): sharp edges before, soft after, the same mean colour.
         let edges = |img: &image::RgbImage| (180..320).flat_map(|y| (60..360).map(move |x| (x, y)))
             .map(|(x, y)| (img.get_pixel(x + 1, y).0[1] as i32 - img.get_pixel(x, y).0[1] as i32).abs()).max().unwrap();
         let mean = |img: &image::RgbImage| (180..320).flat_map(|y| (60..360).map(move |x| (x, y))).map(|(x, y)| img.get_pixel(x, y).0[1] as u32).sum::<u32>() / (140 * 300);
@@ -926,7 +809,6 @@ mod tests {
 
 #[cfg(test)]
 mod explorer_tests {
-    //! The File Explorer & Widget Tree (section « Pages et arbre des widgets »), driven as the parity states drive it.
     use super::*;
     use crate::core::model::Kind;
 
@@ -942,7 +824,6 @@ mod explorer_tests {
         let shown: String = texts(player.shapes()).into_iter().map(|(r, t)| format!("{}:{}:{t}\n", r.center().x as i32, r.center().y as i32)).collect();
         (player, shown)
     }
-    /// The texts drawn in the explorer card (x < 380, above the Widget Tree).
     fn explorer(player: &Player) -> Vec<String> {
         texts(player.shapes()).into_iter().filter(|(r, _)| r.center().x < 380.0 && r.center().x > 52.0 && r.center().y > 100.0 && r.center().y < 500.0).map(|(_, t)| t).collect()
     }
@@ -968,7 +849,6 @@ mod explorer_tests {
         let state: &'static State = Box::leak(Box::new(parse_state(&serde_json::from_str(json).unwrap()).unwrap()));
         let player = start(state, &std::env::temp_dir().join("fullapp-add-tests")).unwrap();
         let page = &player.app.project.pages[1];
-        // A blank page's root is its Column.
         let column = &page.root;
         assert_eq!(column.kind, Kind::Column);
         assert_eq!(column.children.iter().map(|c| c.kind).collect::<Vec<_>>(), [Kind::Row]);
@@ -977,7 +857,6 @@ mod explorer_tests {
         let mut elsewhere = 0;
         player.app.project.pages[0].root.walk(&mut |n| elsewhere += usize::from(matches!(n.kind, Kind::Row | Kind::VerticalDivider)));
         assert_eq!(elsewhere, 0, "only the open page gets the widget");
-        // A page element is turned on for the page; a name the palette lacks is an error.
         let mut app = player.app;
         add_widgets(&mut app, &serde_json::json!("FAB")).unwrap();
         assert!(app.page().unwrap().fab.is_some());
@@ -1097,7 +976,6 @@ mod explorer_tests {
     fn add_a_child_opens_the_palette_and_a_click_adds_the_widget() {
         let (player, shown) = play(r#"[{"click_at": [331, 658]}]"#);
         let column = player.app.project.pages[0].root.id;
-        // The panel stays on the page; the row it adds to is lit, not selected (31-slidablelisttile/00).
         assert_eq!(player.app.selected, None);
         assert_eq!(player.ctx.data_mut(|d| d.get_temp::<u64>(egui::Id::new("tree_add_popover"))), Some(column));
         assert!(shown.contains(":FREQUENTLY USED ELEMENTS") || shown.contains("Search widget..."), "{shown}");
@@ -1139,8 +1017,6 @@ mod explorer_tests {
 
 #[cfg(test)]
 mod glyph_sheet {
-    /// `GLYPHS=family:e900:ea00 OUT=sheet.png cargo test glyph_sheet -- --ignored`: a sheet of a font's glyphs with their
-    /// code points, to find the original's icon among them.
     #[test]
     #[ignore]
     fn glyph_sheet() {
@@ -1183,7 +1059,6 @@ mod glyph_sheet {
 
 #[cfg(test)]
 mod app_bar_panel_tests {
-    //! The AppBar's panel (section « Propriétés des widgets », 04-appbar), driven as its parity states drive it.
     use super::*;
 
     const PROJECT: &str = r#"{"pages":["SecondPage"],"page_title":"Page Title","folders":[{"name":"pages","pages":["HomePage"],"open":false}],"open":"SecondPage"}"#;
@@ -1209,7 +1084,6 @@ mod app_bar_panel_tests {
             "Add Bottom Section", "Title Properties", "Center Title", "Use Flexible Space"] {
             assert!(shown.iter().any(|t| t == text), "missing {text:?} in {shown:?}");
         }
-        // Title and Text Color are the title Text's (its own panel), not the bar's; Visibility has no Opacity.
         for text in ["Title", "Text Color", "Opacity", "Responsive", "Default Button Color", "Pinned", "Bottom Height"] {
             assert!(!shown.iter().any(|t| t == text), "{text:?} shown: {shown:?}");
         }
@@ -1247,7 +1121,6 @@ mod app_bar_panel_tests {
         assert!(shown.iter().any(|t| t == "Edit in UI Builder"), "{shown:?}");
         let tree: Vec<String> = texts(player.shapes()).into_iter().filter(|(r, _)| r.center().x < 380.0 && r.center().y > 600.0).map(|(_, t)| t).collect();
         assert!(tree.iter().any(|t| t == "AppBar Background") && tree.iter().any(|t| t == "Image"), "{tree:?}");
-        // The switch stays on: a second click leaves the background.
         let (player, _) = play("Properties", r#"[{"scroll": -2000, "at": [1440, 600]}, {"click": "x>1280:Add Background Widget", "dx": 186}, {"click": "x>1280:Add Background Widget", "dx": 186}]"#);
         assert!(bar(&player).options.background.is_some());
     }
@@ -1269,8 +1142,6 @@ mod app_bar_panel_tests {
     }
 }
 
-/// Plays the state `json` (its gestures included) for the tests of other modules: the app as it is left, the texts
-/// drawn.
 #[cfg(test)]
 pub(crate) fn play_json(json: &str) -> (Box<dyn crate::studio::window::Window>, Vec<(egui::Rect, String)>) {
     let state: &'static State = Box::leak(Box::new(parse_state(&serde_json::from_str(json).unwrap()).unwrap()));
@@ -1284,8 +1155,6 @@ pub(crate) fn play_json(json: &str) -> (Box<dyn crate::studio::window::Window>, 
 
 #[cfg(test)]
 mod common_props_tests {
-    //! The panel on the right of a widget (section « Propriétés des widgets »): the head, the tabs and the sections every
-    //! widget shares (Visibility, Padding, Alignment, Value Key), driven as the parity states drive them.
     use super::*;
     use crate::core::model::Kind;
 
@@ -1316,7 +1185,6 @@ mod common_props_tests {
         assert_eq!(right_tab(s.tab.as_deref().unwrap()), Some(crate::studio::RightTab::Documentation));
         assert_eq!(right_tab("Generate Dynamic Children"), Some(crate::studio::RightTab::DynamicChildren));
         assert!(right_tab("Nope").is_none());
-        // Every proprietes state names a tab the panel has.
         for state in load(&states_folder()).unwrap().iter().filter(|s| s.file.starts_with("proprietes-")) {
             if let Some(tab) = &state.tab { assert!(right_tab(tab).is_some(), "{}", state.capture); }
             assert!(state.panel.is_some(), "{}", state.capture);
@@ -1330,7 +1198,6 @@ mod common_props_tests {
         for text in ["Column", "Search properties...", "Visibility", "Conditional", "Responsive", "Opacity", "Padding", "Alignment", "Value Key"] {
             assert!(has(&shown, text), "{text}: {shown:?}");
         }
-        // The tab bar: Properties, Actions, Backend Query, Generate Dynamic Children, Animations, Documentation & Accessibility.
         let tabs: Vec<_> = crate::editor::property::inspector::tabs(&player.app).into_iter().map(|(_, _, tip)| tip).collect();
         assert_eq!(tabs, ["Properties", "Actions", "Backend Query", "Generate Dynamic Children", "Animations", "Documentation & Accessibility"]);
     }
@@ -1367,7 +1234,6 @@ mod common_props_tests {
     fn uniform_padding_sets_every_side_and_reset_clears_them() {
         let (mut player, shown) = play("Column", r#"[{"click_at": [1361, 480]}, {"click_at": [1520, 512]}, {"type": "16"}, {"key": "Enter"}]"#);
         assert_eq!(column(&player).props.padding, [16.0; 4], "{shown:?}");
-        // Back to Independent: the four sides show the value.
         player.play(&parse_step(&serde_json::json!({"click_at": [1321, 480]})).unwrap()).unwrap();
         player.idle(4).unwrap();
         let shown: Vec<_> = texts(player.shapes()).into_iter().filter(|(r, t)| r.center().x > 1290.0 && t == "16.0").collect();
@@ -1385,7 +1251,6 @@ mod common_props_tests {
         player.play(&parse_step(&serde_json::json!({"click_at": [1565, 734]})).unwrap()).unwrap();
         player.idle(4).unwrap();
         assert_eq!(crate::editor::property::common_props::align_self(&column(&player).props), None);
-        // The centre point is a set alignment of its own (0, 0), not an unset one.
         let mut p = column(&player).props;
         crate::editor::property::common_props::set_align_self(&mut p, Some((0.0, 0.0)));
         assert_eq!(crate::editor::property::common_props::align_self(&p), Some((0.0, 0.0)));
@@ -1402,10 +1267,8 @@ mod common_props_tests {
     }
 }
 
-
 #[cfg(test)]
 mod theme_tests {
-    //! The Theme panel (section « Theme »), driven as its parity states drive it (15-theme).
     use super::*;
 
     fn play(capture: &str) -> (Player<'static>, PathBuf) {

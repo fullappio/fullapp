@@ -20,7 +20,6 @@ CATALOG = EVIDENCE / 'editor-chrome-deep20261112/action-catalog.json'
 names = re.findall(r'"(flutter_webapp\$src\$[^"]+)"', (SNAP / 'ida_script/addNames.py').read_text())
 actions_rs = (APP / 'module/build/src/action/mod.rs').read_text()
 
-# Action class → (the rebuild's catalogue ids, remark).
 ACTIONS = {
     'CustomInterfaceMethodCallActionClass': ('class_call_method, class_set_field, class_call_static_method, class_set_static_field', 'ajouté (module/build/src/editor/data/custom_classes.rs)'),
     'CancelStreamingResponseSubscriptionActionClass': ('cancel_streaming_response', "ajouté avec les réponses d'API en continu (« Process Streaming Response ») ; export selon le pool 0x6bbf0"),
@@ -118,7 +117,6 @@ ACTIONS = {
     'WalkthroughActionClass': ('walkthrough', ''),
 }
 
-# (group, original module) → (status, where in the rebuild, remark).
 MODULES = {
     ('Modules principaux', 'agent_builder'): ('intégré', 'AI Agents → studio/dialogs.rs, editor/left/mod.rs, editor/data/schema.rs', ''),
     ('Modules principaux', 'api_config_page'): ('intégré', 'API Calls → studio/mod.rs, studio/dialogs.rs, editor/property/inspector.rs; API Call → action/mod.rs, studio/mod.rs, gate/audit.rs', ''),
@@ -212,10 +210,8 @@ MODULES = {
 PREFIX = {'Modules principaux': 'flutter_webapp$src$pages$', 'Réglages du projet': 'flutter_webapp$src$pages$app_settings_page$',
           'Éditeur (workspace)': 'flutter_webapp$src$pages$workspace_page$', 'Fonctions du projet': 'flutter_webapp$src$pages$project_page$'}
 
-# Four action classes aren't named *ActionClass (action_catalog.py missed them): class, function, label.
 EXTRA = [('ScrollToPercentageClass', '0xc260d8', 'Scroll To'), ('ScrollToIndexClass', '0xc24720', 'Scroll To Index'),
          ('UpdateAppBadgeCountClass', '0xc37aa0', 'Update App Badge Count'), ('DisableActionClass', '0xc14aec', 'Disable Action')]
-# Classes whose last string is a hint: the picker's label.
 LABELS = {'LocalStateUpdate': 'Update App State / Page / Component State', 'TriggerAppEvent': 'Trigger App Event',
           'Auth': 'Authentication', 'Navigate': 'Navigate To / Navigate Back', 'AddLocalAppEventHandler': 'Add Local App Event Handler',
           'CancelLocalAppEventHandler': 'Cancel Local App Event Handler',
@@ -232,7 +228,7 @@ def label_of(row):
 
 def action_status(cls, rebuild):
     if cls == 'DisableActionClass':
-        return 'intégré'  # an option of the action editor, not a catalogue action
+        return 'intégré'
     ids = [i.strip() for i in rebuild.split(',') if i.strip() and i.strip() != '—']
     return 'intégré' if ids and all(f'a("{i}"' in actions_rs for i in ids) else 'non intégré'
 

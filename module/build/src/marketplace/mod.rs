@@ -1,11 +1,3 @@
-//! The local template marketplace. FlutterFlow keeps its templates and its marketplace on its
-//! servers (collections `marketplace_items` and `user_templates`, loaded once signed in); they
-//! belong to FlutterFlow and to the creators who publish or sell them, and aren't copied here.
-//! The marketplace holds what is the person's: projects they exported from their own FlutterFlow
-//! account with "Download Project YAMLs" (each as an app, its pages and its components, read by
-//! `ff_import`), the templates they save from their projects here, template files they import,
-//! and the few starter templates that come with the app. Everything lives on this computer.
-
 use crate::editor::property::inspector::Fresh;
 use crate::core::model::*;
 use serde::{Deserialize, Serialize};
@@ -30,13 +22,10 @@ impl ItemKind {
     }
 }
 
-/// Where a template comes from, as the galleries filter them.
 pub const FROM_FLUTTERFLOW: &str = "From FlutterFlow";
 pub const MINE: &str = "My Templates";
 pub const BUILT_IN: &str = "Built in";
 
-/// What a template holds: a whole project, a page, or a widget tree (a component's root or an
-/// element to drop into a page).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Content {
     Project(Project),
@@ -49,23 +38,17 @@ pub struct Item {
     pub id: String,
     pub name: String,
     pub kind: ItemKind,
-    /// FROM_FLUTTERFLOW, MINE or BUILT_IN.
     pub source: String,
-    /// The FlutterFlow project it came from, or the gallery category it was saved under.
     pub group: String,
     pub description: String,
     pub content: Content,
-    /// The components its widgets use, carried along so they show in another project.
     #[serde(default)]
     pub components: Vec<Component>,
-    /// The theme of the project it came from, for its preview (added to a project, it takes that
-    /// project's theme, as the original's templates do).
     #[serde(default)]
     pub theme: Option<Theme>,
 }
 
 impl Item {
-    /// A fresh copy of the template's page, with new ids and the given name.
     pub fn page(&self, name: &str) -> Option<Page> {
         let Content::Page(page) = &self.content else { return None };
         let mut page = page.clone();
@@ -77,7 +60,6 @@ impl Item {
         Some(page)
     }
 
-    /// A fresh copy of the template's widget tree.
     pub fn node(&self) -> Option<Node> {
         match &self.content {
             Content::Node(n) => Some(n.cloned_fresh()),
@@ -86,7 +68,6 @@ impl Item {
         }
     }
 
-    /// A fresh project from an app template, named `name`.
     pub fn project(&self, name: &str) -> Option<Project> {
         let Content::Project(p) = &self.content else { return None };
         let mut p = p.clone();
@@ -97,7 +78,6 @@ impl Item {
         Some(p)
     }
 
-    /// Adds the components the template uses to a project that doesn't have them yet.
     pub fn bring_components(&self, project: &mut Project) {
         for c in &self.components {
             if project.components.iter().all(|have| have.id != c.id) { project.components.push(c.clone()); }
@@ -105,7 +85,6 @@ impl Item {
     }
 }
 
-/// The components a tree uses (and the ones those use), from a project.
 fn used_components(project: &Project, roots: &[&Node]) -> Vec<Component> {
     let mut ids: Vec<u64> = vec![];
     let mut queue: Vec<Node> = roots.iter().map(|n| (*n).clone()).collect();
@@ -120,13 +99,10 @@ fn used_components(project: &Project, roots: &[&Node]) -> Vec<Component> {
     project.components.iter().filter(|c| ids.contains(&c.id)).cloned().collect()
 }
 
-// ---------------------------------------------------------------- in the editor
-
 type Cache = (Option<std::time::SystemTime>, Option<std::time::SystemTime>, std::sync::Arc<Vec<Item>>);
 static CACHE: std::sync::Mutex<Option<Cache>> = std::sync::Mutex::new(None);
 static PREVIEWS: std::sync::Mutex<Option<std::collections::HashMap<String, std::sync::Arc<Project>>>> = std::sync::Mutex::new(None);
 
-/// The catalog, read again only when the person's library files change.
 pub fn cached() -> std::sync::Arc<Vec<Item>> {
     let modified = |p: PathBuf| std::fs::metadata(p).and_then(|m| m.modified()).ok();
     let stamps = (modified(library_file()), modified(crate::editor::left::widget_templates::file()));
@@ -142,11 +118,8 @@ pub fn cached() -> std::sync::Arc<Vec<Item>> {
     }
 }
 
-/// The template with this id.
 pub fn by_id(id: &str) -> Option<Item> { cached().iter().find(|i| i.id == id).cloned() }
 
-/// The project a template's preview is drawn with: an app's own, else the open project's theme
-/// with the components the template carries.
 fn preview_project(item: &Item, theme: &Theme) -> std::sync::Arc<Project> {
     let mut previews = PREVIEWS.lock().unwrap();
     previews.get_or_insert_with(Default::default).entry(item.id.clone()).or_insert_with(|| {
@@ -157,8 +130,6 @@ fn preview_project(item: &Item, theme: &Theme) -> std::sync::Arc<Project> {
     }).clone()
 }
 
-/// A template drawn in `area`: an app's start page, a page at phone width, a widget tree
-/// scaled to fit.
 pub fn draw_preview(painter: &egui::Painter, area: egui::Rect, item: &Item, theme: &Theme, time: f64) {
     let project = preview_project(item, theme);
     let painter = painter.with_clip_rect(area.intersect(painter.clip_rect()));
@@ -182,8 +153,6 @@ pub fn draw_preview(painter: &egui::Painter, area: egui::Rect, item: &Item, them
     }
 }
 
-/// A template's main component (for "New Component" from a component template): a copy named
-/// `name`, with the components it uses added to the project.
 pub fn new_component(item: &Item, project: &mut Project, name: &str) -> Option<u64> {
     let Content::Node(node) = &item.content else { return None };
     let main = item.components.iter().find(|c| node.kind == Kind::ComponentRef && c.id == node.props.component())?;
@@ -196,11 +165,8 @@ pub fn new_component(item: &Item, project: &mut Project, name: &str) -> Option<u
     Some(id)
 }
 
-// ---------------------------------------------------------------- built in
-
 static STARTERS: std::sync::OnceLock<Vec<Item>> = std::sync::OnceLock::new();
 
-/// The starter apps and page templates that come with the app.
 pub fn built_in() -> &'static [Item] {
     STARTERS.get_or_init(|| {
         let item = |kind, name: &str, description: &str, content| Item { id: format!("{BUILT_IN}:{}:{name}", ItemKind::label(kind)), name: name.into(), kind, source: BUILT_IN.into(), group: BUILT_IN.into(), description: description.into(), content, components: vec![], theme: None };
@@ -210,16 +176,12 @@ pub fn built_in() -> &'static [Item] {
     })
 }
 
-// ---------------------------------------------------------------- the person's library
-
-/// Where the person's templates live: beside the projects folder, for every project.
 pub fn library_file() -> PathBuf {
     crate::studio::projects_dir().parent().map(Path::to_path_buf).unwrap_or_else(crate::studio::projects_dir).join("template-library.json")
 }
 
 pub fn load_library(path: &Path) -> Vec<Item> {
     let items: Vec<Item> = std::fs::read_to_string(path).ok().and_then(|t| serde_json::from_str::<Vec<Item>>(&t).ok()).unwrap_or_default();
-    // Ids made from now on stay clear of the ones the templates carry.
     for item in &items {
         match &item.content {
             Content::Project(p) => bump_ids(p),
@@ -240,8 +202,6 @@ fn store_library(path: &Path, items: &[Item]) -> Result<(), String> {
     std::fs::write(path, text).map_err(|e| e.to_string())
 }
 
-/// The person's library: what they imported or saved, and the widget blocks saved with "Save as
-/// Template".
 pub fn library() -> Vec<Item> {
     let mut items = load_library(&library_file());
     items.extend(crate::editor::left::widget_templates::list().into_iter().map(|t| Item {
@@ -251,18 +211,14 @@ pub fn library() -> Vec<Item> {
     items
 }
 
-/// Every template: the person's first, then the built-in ones.
 pub fn catalog() -> Vec<Item> {
     let mut all = library();
     all.extend(built_in().iter().cloned());
     all
 }
 
-/// The sources the galleries offer as filters, with "All" first.
 pub fn sources() -> [&'static str; 4] { ["All", FROM_FLUTTERFLOW, MINE, BUILT_IN] }
 
-/// Templates of one kind from a source ("All" for any) whose name, group or description holds
-/// the query.
 pub fn find(items: &[Item], kind: ItemKind, source: &str, query: &str) -> Vec<Item> {
     let q = query.trim().to_lowercase();
     items.iter().filter(|i| i.kind == kind && (source == "All" || i.source == source))
@@ -283,7 +239,6 @@ fn add(items: &mut Vec<Item>, mut item: Item) -> String {
     name
 }
 
-/// Saves one of the person's pages, components or widget trees as a template of theirs.
 pub fn save_to(path: &Path, project: &Project, kind: ItemKind, name: &str, description: &str, content: Content) -> Result<String, String> {
     let components = match &content {
         Content::Page(p) => used_components(project, &[&p.root]),
@@ -300,23 +255,18 @@ pub fn save(project: &Project, kind: ItemKind, name: &str, description: &str, co
     save_to(&library_file(), project, kind, name, description, content)
 }
 
-/// Removes one of the person's templates.
 pub fn remove_from(path: &Path, id: &str) -> Result<(), String> {
     let mut items = load_library(path);
     items.retain(|i| i.id != id);
     store_library(path, &items)
 }
 
-/// What importing a FlutterFlow archive added.
 #[derive(Clone, Debug, Default)]
 pub struct Imported {
     pub report: crate::import::flutterflow::Report,
     pub added: usize,
 }
 
-/// Adds a project exported from FlutterFlow ("Download Project YAMLs") to the library: the app
-/// itself, each page and each component, carrying the components they use. A project imported
-/// again replaces its earlier templates.
 pub fn import_flutterflow_into(library: &Path, archive: &Path) -> Result<Imported, String> {
     let files = crate::import::flutterflow::read_archive(archive)?;
     let (project, report) = crate::import::flutterflow::project_from_at(&files, Some(archive))?;
@@ -334,7 +284,6 @@ pub fn import_flutterflow_into(library: &Path, archive: &Path) -> Result<Importe
     for c in &project.components {
         let description = if c.root.inspector.description.trim().is_empty() { from.clone() } else { format!("{} {from}", c.root.inspector.description.trim()) };
         let mut root = c.root.clone();
-        // Placed in a page, the component is an instance of itself, its parameters at their defaults.
         let mut uses = used_components(&project, &[&root]);
         uses.push(c.clone());
         root = Node::new(Kind::ComponentRef).with(|p| *p.component_mut() = c.id);
@@ -350,14 +299,12 @@ pub fn import_flutterflow(archive: &Path) -> Result<Imported, String> {
     import_flutterflow_into(&library_file(), archive)
 }
 
-/// A template file to share: some of the person's templates, as JSON.
 pub fn export_to(path: &Path, items: &[Item]) -> Result<usize, String> {
     let text = serde_json::to_string(items).map_err(|e| e.to_string())?;
     std::fs::write(path, text).map_err(|e| e.to_string())?;
     Ok(items.len())
 }
 
-/// Adds the templates of a file saved by `export_to` to the library; returns how many.
 pub fn import_file_into(library: &Path, file: &Path) -> Result<usize, String> {
     let text = std::fs::read_to_string(file).map_err(|e| e.to_string())?;
     let incoming: Vec<Item> = serde_json::from_str(&text).map_err(|_| "This file isn't a template file saved by this app.".to_string())?;
@@ -387,7 +334,6 @@ mod tests {
         let dir = temp("ff-library");
         let library = dir.join("library.json");
         let mut original = project_from_template("Travel App", "Round Trip");
-        // A component used by a page, to see it carried along.
         let card = Component { id: new_id(), name: "PlaceCard".into(), root: Node::new(Kind::Container) };
         original.pages[0].root.children.push(Node::new(Kind::ComponentRef).with(|p| *p.component_mut() = card.id));
         original.components.push(card);
@@ -399,7 +345,6 @@ mod tests {
         assert_eq!(items.iter().filter(|i| i.kind == ItemKind::Page).count(), original.pages.len());
         let first = items.iter().find(|i| i.kind == ItemKind::Page && i.name == original.pages[0].name).unwrap();
         assert!(first.components.iter().any(|c| c.name == "PlaceCard"));
-        // Importing again replaces, doesn't duplicate.
         import_flutterflow_into(&library, &archive).unwrap();
         assert_eq!(load_library(&library).len(), items.len());
         let app = items.iter().find(|i| i.kind == ItemKind::App).unwrap().project("Copy").unwrap();

@@ -1,29 +1,3 @@
-//! The Dart page format for the agent (PLAN_MIGRATION.md, phase 6): a page or a component written as a Dart
-//! expression that reads like Flutter, and read back exactly.
-//!
-//! ```dart
-//! final homePage = Page(
-//!   id: 12,
-//!   name: 'HomePage',
-//!   route: '/homePage',
-//!   root: Column(
-//!     id: 34,
-//!     children: [
-//!       Text(id: 56, text: 'Hello', fontSize: 24.0, color: '#FF5722'),
-//!     ],
-//!   ),
-//! );
-//! ```
-//!
-//! A widget is the agent's view of it (`ai_builder::compact_node`) without the JSON around it: `Kind(…)` with its
-//! `id`, its props (the registry's under their Flutter names, then the other stored fields), its other non-default
-//! fields (`name`, `inspector`, `animations`, `flows`) and `children: […]`. Values are JSON written as Dart literals.
-//! Reading builds the same JSON and completes it as the agent's project file is completed (`ai_builder::fix_node`,
-//! `ai_builder::complete_page`), so the Dart view and the JSON view are one and the same data.
-//!
-//! Only pages and components are written in Dart; app state, data types, theme and settings stay JSON (MCP) for now.
-//! The agent's files, `--check-dart` / `--apply-dart` and the MCP tools: `workspace`.
-
 mod flutter;
 pub mod formats;
 mod parse;
@@ -37,18 +11,12 @@ use crate::core::model::{Component, Kind, Node, Page, Project};
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 
-/// What the agent reads to write these files (dsl/README.md in its folder).
 pub const README: &str = include_str!("README.md");
 
-/// Lines are kept within this many characters where they can be (a long string stays on its line).
 const WIDTH: usize = 100;
 
-/// Fields of a widget's JSON that aren't props: written as named arguments of their own.
 const NODE_FIELDS: [&str; 4] = ["name", "inspector", "animations", "flows"];
 
-/// The argument a widget field of `NODE_FIELDS` is written as: its own name, or `widget<Name>` when the kind has a
-/// prop of that name (RiveAnimation's `animations` is the list of its Rive animations; its effects are
-/// `widgetAnimations`).
 fn node_arg(kind: Option<Kind>, field: &str) -> String {
     match kind.is_some_and(|k| crate::widget::agent_names(k).iter().any(|n| n == field)) {
         true => format!("widget{}{}", field[..1].to_uppercase(), &field[1..]),
@@ -56,29 +24,20 @@ fn node_arg(kind: Option<Kind>, field: &str) -> String {
     }
 }
 
-/// The widget field an argument stands for, if it isn't a prop.
 fn node_field(kind: Option<Kind>, arg: &str) -> Option<&'static str> {
     NODE_FIELDS.iter().copied().find(|f| node_arg(kind, f) == arg)
 }
 
-// ---------------------------------------------------------------- writer
-
-/// A page as the agent reads it in Dart.
 pub fn page_to_dart(project: &Project, page: &Page) -> String {
     let mut v = serde_json::to_value(page).expect("a page is always JSON");
     let mut template = serde_json::to_value(Page::new(&page.name)).expect("a page is always JSON");
     for o in [v.as_object_mut(), template.as_object_mut()].into_iter().flatten() {
         o.remove("root");
     }
-    // What differs from a new page, as a project file keeps a widget (crate::core::storage): read back by
-    // `ai_builder::complete_page`.
     crate::core::storage::strip_defaults(&mut v, &template);
-    // Its parameters and state variables without what a new variable has (read back by complete_variables).
     for k in ["params", "state"] {
         if let Some(x) = v.get_mut(k) { compact_variables(x); }
     }
-    // The settings a Scaffold says are written as one (`root: Scaffold(appBar: AppBar(…), body: …)`), when the page
-    // reads back the same from it; else under the names of project.json (`app_bar: {…}`), as before.
     let fields = v.as_object().cloned().unwrap_or_default();
     let mut rest = fields.clone();
     let scaffold = flutter::show_scaffold(&mut rest);
@@ -91,8 +50,6 @@ pub fn page_to_dart(project: &Project, page: &Page) -> String {
     page_text(project, page, &fields, vec![])
 }
 
-/// A page's file: its fields (those that differ from a new page's), then its root, in a `Scaffold` with `scaffold`'s
-/// arguments when there are some.
 fn page_text(project: &Project, page: &Page, fields: &serde_json::Map<String, Value>, scaffold: Vec<(String, String)>) -> String {
     let mut args: Vec<(String, Item)> = vec![
         ("id".into(), Item::Value(json!(page.id))),
@@ -104,7 +61,6 @@ fn page_text(project: &Project, page: &Page, fields: &serde_json::Map<String, Va
             args.push((k.clone(), Item::Value(x.clone())));
         }
     }
-    // Compared with a new page's root (no Fill / Fill on every page): read back from the same (fix_page_root).
     let root = crate::ai::builder::compact_page_root_dart(&page.root);
     args.push(("root".into(), match scaffold.is_empty() {
         true => Item::Widget(root),
@@ -113,8 +69,6 @@ fn page_text(project: &Project, page: &Page, fields: &serde_json::Map<String, Va
     file(project, "page", &page.name, "Page", args)
 }
 
-/// A component as the agent reads it in Dart.
-/// Its parameters and state variables are written `params:` and `state:` (as a page's), not in its root's inspector.
 pub fn component_to_dart(project: &Project, component: &Component) -> String {
     let mut root = crate::ai::builder::compact_node_dart(&component.root);
     let mut args = vec![
@@ -136,16 +90,12 @@ pub fn component_to_dart(project: &Project, component: &Component) -> String {
 
 enum Item {
     Value(Value),
-    /// A widget's JSON as `compact_node` gives it.
     Widget(Value),
-    /// A page's `Scaffold(…)`: its arguments as Dart code, then its body (the page's root).
     Scaffold(Vec<(String, String)>, Value),
 }
 
-/// A component's own fields kept in its root's inspector, and the argument of `Component(…)` each is written as.
 const COMPONENT_FIELDS: [(&str, &str); 2] = [("component_parameters", "params"), ("component_state", "state")];
 
-/// Variables as the files write them: without what a new variable has (`complete_variables` gives it back).
 fn compact_variables(list: &mut Value) {
     let template = serde_json::to_value(crate::core::model::Variable::new("", crate::core::model::VarType::String, "")).expect("a variable is JSON");
     for v in list.as_array_mut().into_iter().flatten().filter_map(|v| v.as_object_mut()) {
@@ -163,7 +113,6 @@ fn file(project: &Project, what: &str, name: &str, constructor: &str, args: Vec<
     out
 }
 
-/// The Dart variable a page or component is assigned to: its name in lowerCamelCase (`HomePage` → `homePage`).
 fn variable_name(name: &str, what: &str) -> String {
     let mut s = String::new();
     for word in name.split(|c: char| !c.is_alphanumeric() && c != '_').filter(|w| !w.is_empty()) {
@@ -182,7 +131,6 @@ fn pad(level: usize) -> String {
     "  ".repeat(level)
 }
 
-/// `name(\n  arg: value,\n  …\n)` at `level`.
 fn call_multiline(name: &str, args: &[(String, Item)], level: usize, project: &Project) -> String {
     let mut out = format!("{name}(\n");
     for (k, item) in args {
@@ -206,8 +154,6 @@ fn call_multiline(name: &str, args: &[(String, Item)], level: usize, project: &P
     out
 }
 
-/// The named arguments of a widget, in order: `id`, `name`, the registry's props (in its order), the other stored
-/// fields, `inspector`, `animations`, `flows`; then its children, if it has them.
 fn widget_args(w: &Value, project: &Project, root: bool) -> (String, Vec<(String, Value)>, Option<Vec<Value>>) {
     let mut w = w.clone();
     let kind = w.get("kind").and_then(|k| k.as_str()).unwrap_or_default().to_string();
@@ -232,7 +178,6 @@ fn widget_args(w: &Value, project: &Project, root: bool) -> (String, Vec<(String
             }
         }
     }
-    // A component instance's values for the component's parameters (inspector.component_arguments).
     if k == Some(Kind::ComponentRef) {
         if let Some(arguments) = w.get_mut("inspector").and_then(|i| i.as_object_mut()).and_then(|i| i.remove("component_arguments")) {
             let component = w.pointer("/props/component").and_then(|c| c.as_u64()).unwrap_or(0);
@@ -242,7 +187,6 @@ fn widget_args(w: &Value, project: &Project, root: bool) -> (String, Vec<(String
             w.as_object_mut().map(|o| o.remove("inspector"));
         }
     }
-    // The animations' options by trigger (inspector.animation_options), next to the animations.
     let options = w.get_mut("inspector").and_then(|i| i.as_object_mut()).and_then(|i| i.remove("animation_options")).map(|o| short_options(&o));
     if w.get("inspector").and_then(|i| i.as_object()).is_some_and(|i| i.is_empty()) {
         w.as_object_mut().map(|o| o.remove("inspector"));
@@ -264,13 +208,10 @@ fn widget_args(w: &Value, project: &Project, root: bool) -> (String, Vec<(String
     (kind, args, children)
 }
 
-/// A parameter of a project's component by name.
 fn component_parameter<'p>(project: &'p Project, component: u64, name: &str) -> Option<&'p crate::core::model::Variable> {
     project.component(component)?.root.inspector.component_parameters.iter().find(|v| v.name == name)
 }
 
-/// An instance's arguments as the files write them: an input of the parameter's type is its value as text, or the
-/// binding it reads (when it has no value); any other input is written whole. `long_arguments` reads them back.
 fn short_arguments(project: &Project, component: u64, arguments: Value) -> Value {
     let Value::Object(map) = arguments else { return arguments };
     Value::Object(map.into_iter().map(|(name, input)| {
@@ -284,8 +225,6 @@ fn short_arguments(project: &Project, component: u64, arguments: Value) -> Value
     }).collect())
 }
 
-/// A widget at `level`, its first line starting at column `lead`: on one line when it has no children and fits.
-/// `root`: a page's root (compared with a new page's root).
 fn widget(w: &Value, level: usize, lead: usize, project: &Project, root: bool) -> String {
     let (kind, args, children) = widget_args(w, project, root);
     let named = |k: &str| if k.is_empty() { String::new() } else { format!("{k}: ") };
@@ -320,8 +259,6 @@ fn widget(w: &Value, level: usize, lead: usize, project: &Project, root: bool) -
     out
 }
 
-/// A JSON value as a Dart literal at `level`, starting at column `lead`: on one line when it fits, else a list or a
-/// map with one item per line.
 fn value(v: &Value, level: usize, lead: usize) -> String {
     if let Some(code) = flutter::raw_code(v) {
         return code.replace('\n', &format!("\n{}", pad(level)));
@@ -354,7 +291,6 @@ fn inline(v: &Value) -> String {
     match v {
         Value::Null => "null".into(),
         Value::Bool(b) => b.to_string(),
-        // The JSON number's own text: an f32 stored as 24.0 stays 24.0 (and an integer stays an integer).
         Value::Number(n) => n.to_string(),
         Value::String(s) => match flutter::raw_code(v) {
             Some(code) => code.to_string(),
@@ -365,7 +301,6 @@ fn inline(v: &Value) -> String {
     }
 }
 
-/// A Dart string literal in single quotes: `\`, `'`, `$` and control characters escaped.
 pub(crate) fn string(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     out.push('\'');
@@ -385,11 +320,6 @@ pub(crate) fn string(s: &str) -> String {
     out
 }
 
-// ---------------------------------------------------------------- reader
-
-/// Read a page written in Dart. `current` is the id of the page it replaces (None for a new page): its id is kept
-/// when the file says none (or 0), and its widgets' ids aren't taken as used elsewhere. On success, the page and
-/// warnings (ids given anew…); else every problem found, each with its line and column.
 pub fn page_from_dart(text: &str, project: &Project, current: Option<u64>) -> Result<(Page, Vec<String>), Vec<DslError>> {
     let mut call = parse_file(text, "Page")?;
     let mut low = flutter::Lower::new(project);
@@ -400,14 +330,11 @@ pub fn page_from_dart(text: &str, project: &Project, current: Option<u64>) -> Re
     let (mut page, mut warnings): (Page, Vec<String>) = r.finish(page, true, |r, item| r.complete_page(item, &call))?;
     link_self_refs(&mut page.root);
     warnings.extend(link_widget_refs(&mut page.root, Some(&mut page.on_load), text)?);
-    // Where the Widget Tree lists the bar isn't said in Dart: the page it replaces keeps its order, a new page is
-    // listed as one made in the builder (body, then bar).
     let after_body = current.and_then(|id| project.page(id)).map(|p| p.app_bar.as_ref().is_some_and(|b| b.after_body)).unwrap_or(true);
     if let Some(bar) = page.app_bar.as_mut() { bar.after_body = after_body; }
     Ok((page, warnings))
 }
 
-/// Read a component written in Dart (as `page_from_dart`, `current` being the component it replaces).
 pub fn component_from_dart(text: &str, project: &Project, current: Option<u64>) -> Result<(Component, Vec<String>), Vec<DslError>> {
     let mut call = parse_file(text, "Component")?;
     let mut low = flutter::Lower::new(project);
@@ -421,9 +348,6 @@ pub fn component_from_dart(text: &str, project: &Project, current: Option<u64>) 
     Ok((component, warnings))
 }
 
-/// One widget of a page or component, with its children, as its file writes it (`get_page_dart(page, widget)`: a part
-/// of a big page, to read and send back without the rest). `owner`: `page "HomePage"`. A page's root is compared with
-/// a new page's root, as in the page's file.
 pub fn widget_to_dart(project: &Project, owner: &str, node: &Node, page_root: bool) -> String {
     let v = match page_root {
         true => crate::ai::builder::compact_page_root_dart(node),
@@ -432,10 +356,6 @@ pub fn widget_to_dart(project: &Project, owner: &str, node: &Node, page_root: bo
     format!("// FullApp {owner}, widget {:?} #{} and its children — edit it, then send it back for this widget.\n{}\n", node.kind, node.id, widget(&v, 0, 0, project, page_root))
 }
 
-/// Read one widget written in Dart (`widget_to_dart`, edited) in place of the widget `id` of `root` (the root of the
-/// page or component `owner`; `page`: a page's, whose own root is completed from a new page's root): the root it
-/// gives, and warnings. The ids of the rest of the project and of the rest of `root` are taken; generated children's
-/// items above the widget are known to it.
 pub fn widget_from_dart(text: &str, project: &Project, owner: u64, root: &Node, id: u64, page: bool) -> Result<(Node, Vec<String>), Vec<DslError>> {
     let at = |message: String| vec![DslError::at(Pos { line: 1, column: 1 }, None, message)];
     let Some(old) = root.find(id) else { return Err(at(format!("no widget #{id} there"))) };
@@ -456,7 +376,6 @@ pub fn widget_from_dart(text: &str, project: &Project, owner: u64, root: &Node, 
     let Some(call) = low.widget_call(call) else { return Err(sorted(low.errors)) };
     let mut r = Reader::new(project, Some(owner));
     r.take(low);
-    // The rest of the page or component keeps its ids.
     let mut kept = HashSet::new();
     root.walk(&mut |n| { kept.insert(n.id); });
     old.walk(&mut |n| { kept.remove(&n.id); });
@@ -467,7 +386,6 @@ pub fn widget_from_dart(text: &str, project: &Project, owner: u64, root: &Node, 
     let mut seen = r.elsewhere.clone();
     let fixed = crate::ai::builder::fix_tree(&mut v, &mut seen, page && id == root.id, true, &r.kept);
     fixed.map_err(at)?;
-    // The generated children's items above it (link_dynamic_items, as on the whole page).
     let mut generating = vec![];
     fn above(n: &Node, id: u64, path: &mut Vec<(String, u64)>) -> bool {
         if n.id == id {
@@ -501,8 +419,6 @@ pub fn widget_from_dart(text: &str, project: &Project, owner: u64, root: &Node, 
     Ok((new_root, warnings))
 }
 
-/// What a Dart file declares, before it is read: its constructor (`Page`, `Component`…) and the `id` and `name` it
-/// gives as plain values. None when it doesn't parse (reading it says why, where).
 pub fn peek(text: &str) -> Option<(String, Option<u64>, Option<String>)> {
     let call = Parser::new(text).ok()?.file("Page").ok()?;
     let arg = |name: &str| call.args.iter().find(|a| a.name == name).map(|a| &a.value.kind);
@@ -546,12 +462,8 @@ struct Reader<'a> {
     current: Option<u64>,
     errors: Vec<DslError>,
     warnings: Vec<String>,
-    /// Widget ids taken: by the other pages and components, then by the widgets read so far.
     seen: HashSet<u64>,
-    /// Widget ids of the other pages and components (fix_node gives a widget repeating one a new id).
     elsewhere: HashSet<u64>,
-    /// The project's bindings under a key their widget doesn't have, by widget id: kept when the widget keeps its id
-    /// (the project's diagnostics say them); a new one is refused.
     kept: crate::ai::builder::KeptBindings,
 }
 
@@ -566,14 +478,11 @@ impl<'a> Reader<'a> {
         Reader { project, current, errors: vec![], warnings: vec![], seen: elsewhere.clone(), elsewhere, kept }
     }
 
-    /// What reading Flutter's forms found (`flutter::Lower`): its problems and warnings come first.
     fn take(&mut self, low: flutter::Lower) {
         self.errors.extend(low.errors);
         self.warnings.extend(low.warnings);
     }
 
-    /// The JSON read, completed (`complete`), as `T`; or the errors. A page's root is completed from a new page's
-    /// root, as the writer compared it (`page`).
     fn finish<T: serde::de::DeserializeOwned>(mut self, item: Option<Value>, page: bool, complete: impl Fn(&mut Self, &mut Value)) -> Result<(T, Vec<String>), Vec<DslError>> {
         let Some(mut item) = item.filter(|_| self.errors.is_empty()) else { return Err(sorted(self.errors)) };
         complete(&mut self, &mut item);
@@ -587,15 +496,12 @@ impl<'a> Reader<'a> {
         }
         let mut unknown = vec![];
         match serde_ignored::deserialize::<_, _, T>(item, |path| unknown.push(path.to_string())) {
-            // Each argument was checked where it is: what is left has no place in the text.
             Ok(_) if !unknown.is_empty() => Err(unknown.iter().map(|p| DslError::at(Pos { line: 1, column: 1 }, None, format!("\"{p}\" doesn't exist in the format"))).collect()),
             Ok(x) => Ok((x, self.warnings)),
             Err(e) => Err(vec![DslError::at(Pos { line: 1, column: 1 }, None, e.to_string())]),
         }
     }
 
-    /// Where a value of the format's own (flows, inspector, bindings, a page's on_load…) goes wrong: its innermost part
-    /// that doesn't read, said at its place with its path and how it is written. Whether something was said.
     fn explain(&mut self, shape: Shape, e: &Expr, label: &str, path: &str) -> bool {
         let Some(v) = expr_json(e) else { return false };
         let Err(error) = shape.reads(&completed(shape, &v)) else { return false };
@@ -627,7 +533,6 @@ impl<'a> Reader<'a> {
         true
     }
 
-    /// The catalogue calls of actions that read (`call_problem`), each said at its place. Whether all are fine.
     fn check_calls(&mut self, shape: Shape, e: &Expr, label: &str, path: &str) -> bool {
         let mut ok = true;
         if shape == Shape::Action {
@@ -644,10 +549,7 @@ impl<'a> Reader<'a> {
         ok
     }
 
-    /// `explain` for an argument whose value the reader completed (`v`: actions without fields made plain, variables
-    /// completed): it is checked as read, and said at the text's places.
     fn explain_value(&mut self, shape: Shape, e: &Expr, v: &Value, label: &str, path: &str) -> bool {
-        // What the reader completes isn't the agent's mistake.
         if shape.reads(&completed(shape, v)).is_ok() {
             return false;
         }
@@ -658,9 +560,6 @@ impl<'a> Reader<'a> {
         self.errors.push(DslError::at(pos, widget, message));
     }
 
-    /// The keys of a widget's `bindings:` (a page's: `kind` None), each said at its place when the widget doesn't have
-    /// it (`widgets::binding_problem`): the binding would do nothing. One the project already had on the widget of that
-    /// id stays. Whether all are fine.
     fn check_bindings(&mut self, kind: Option<Kind>, id: Option<u64>, call: &Call, label: &str) -> bool {
         let Some(ExprKind::Map(entries)) = call.args.iter().find(|a| a.name == "bindings").map(|a| &a.value.kind) else { return true };
         let mut ok = true;
@@ -680,7 +579,6 @@ impl<'a> Reader<'a> {
         ok
     }
 
-    /// Named arguments of a page or component: those it knows, each once; the others refused with the nearest name.
     fn own_args<'c>(&mut self, call: &'c Call, label: &str, known: &[String]) -> Vec<&'c Arg> {
         for p in &call.positional {
             self.error(p.pos, Some(label), format!("positional argument: every argument is named ({})", known.iter().take(3).map(|k| format!("{k}: …")).collect::<Vec<_>>().join(", ")));
@@ -703,7 +601,6 @@ impl<'a> Reader<'a> {
     fn page(&mut self, call: &Call) -> Option<Value> {
         let template = serde_json::to_value(Page::new("")).expect("a page is always JSON");
         let mut known: Vec<String> = template.as_object().into_iter().flatten().map(|(k, _)| k.clone()).collect();
-        // Left out of the JSON when empty, like the bindings.
         known.extend(["bindings".into(), "on_dispose".into(), "nav_style".into()]);
         known.sort_by_key(|k| ["id", "name", "route", "root"].iter().position(|x| x == k).unwrap_or(4));
         let args = self.own_args(call, "Page", &known);
@@ -750,7 +647,6 @@ impl<'a> Reader<'a> {
         Some(Value::Object(item))
     }
 
-    /// A page field of the text: refused where it is when it isn't of its type.
     fn check_page_field(&mut self, a: &Arg, v: &Value) {
         let mut item = json!({ "name": "Check", "root": serde_json::to_value(crate::widget::template(Kind::Column)).unwrap_or_default() });
         item[a.name.as_str()] = v.clone();
@@ -791,8 +687,6 @@ impl<'a> Reader<'a> {
             }
             _ => {}
         }
-        // The root is completed in `finish`, from a new page's root of its own kind (complete_page would give a new
-        // root a new page's Column).
         let root = item.as_object_mut().and_then(|o| o.remove("root"));
         crate::ai::builder::complete_page(item, &name, &mut page_ids);
         match root {
@@ -811,7 +705,6 @@ impl<'a> Reader<'a> {
                 if let Some(r) = self.root(a, "Component") { item.insert("root".into(), r); }
                 continue;
             }
-            // Its parameters and state variables, kept in its root's inspector.
             if let Some((field, _)) = COMPONENT_FIELDS.iter().find(|(_, arg)| *arg == a.name) {
                 let Some(mut v) = self.json(&a.value, Some("Component")) else { continue };
                 complete_variables(&mut v);
@@ -877,13 +770,10 @@ impl<'a> Reader<'a> {
         }
     }
 
-    /// A value of the text as JSON; None (with an error) when it holds something that isn't a value.
     fn json(&mut self, e: &Expr, widget: Option<&str>) -> Option<Value> {
         Some(match &e.kind {
             ExprKind::Str(s) => Value::String(s.clone()),
             ExprKind::Num(n) => match serde_json::from_str::<serde_json::Number>(n) {
-                // Past an f32 (sizes, colours' parts…) a number is infinite once read, then written `null`: the error
-                // was "invalid type: null, expected f32", with no word of the number.
                 Ok(x) if x.is_f64() && x.as_f64().is_some_and(|f| (f as f32).is_infinite()) => {
                     self.error(e.pos, widget, format!("{n} is too big: numbers go up to 3.4e38"));
                     return None;
@@ -923,7 +813,6 @@ impl<'a> Reader<'a> {
                 }
                 if !ok { return None; }
                 let mut v = Value::Object(out);
-                // {'Hex': '#FF5722'}, a colour as the agent's JSON may give it: stored as {'Custom': [r, g, b, a]}.
                 if v.as_object().is_some_and(|o| o.len() == 1 && o.contains_key("Hex")) {
                     crate::widget::normalize_hex_colors(&mut v);
                 }
@@ -962,7 +851,6 @@ impl<'a> Reader<'a> {
         })
     }
 
-    /// A widget of the text as the agent's JSON (`compact_node`'s form), each argument checked where it is.
     fn widget(&mut self, call: &Call) -> Option<Value> {
         let kind = serde_json::from_value::<Kind>(json!(call.name)).ok();
         let id_arg = call.args.iter().find(|a| a.name == "id");
@@ -975,7 +863,6 @@ impl<'a> Reader<'a> {
             let kinds: Vec<String> = crate::widget::ALL.iter().map(|s| format!("{:?}", s.kind)).collect();
             self.error(call.pos, None, unknown_kind(&call.name, &kinds));
         }
-        // Ids are taken in the order fix_node takes them: a widget before its children.
         if let Some(id) = id.filter(|id| *id != 0 && kind.is_some()) {
             if !self.seen.insert(id) {
                 let where_ = if self.elsewhere.contains(&id) { "another page or component of the project" } else { "another widget of this file" };
@@ -1029,9 +916,7 @@ impl<'a> Reader<'a> {
                         ok = false;
                     }
                 },
-                // A component instance's arguments: read once its component is known (below).
                 "arguments" if kind == Some(Kind::ComponentRef) => arguments = Some(a),
-                // A component instance's component by name (one made in the same apply has no id yet to give).
                 "component" if kind == Some(Kind::ComponentRef) && matches!(a.value.kind, ExprKind::Str(_)) => {
                     let ExprKind::Str(name) = &a.value.kind else { unreachable!() };
                     match self.project.components.iter().find(|c| c.name.eq_ignore_ascii_case(name.trim())) {
@@ -1044,7 +929,6 @@ impl<'a> Reader<'a> {
                         }
                     }
                 }
-                // Flutter's `child:`, read as a list of one.
                 "child" => match &a.value.kind {
                     ExprKind::Call(c) => match self.widget(c) { Some(w) => children = Some(vec![w]), None => ok = false },
                     ExprKind::Invalid => ok = false,
@@ -1132,10 +1016,6 @@ impl<'a> Reader<'a> {
         Some(v)
     }
 
-    /// An instance's `arguments:` as stored (`inspector.component_arguments`, inputs by parameter name), from what
-    /// `short_arguments` writes and what an agent writes: a value (text, a number, true, a list: its text), a binding
-    /// (`{'source': …}`), or a whole input (`{'ty': …, 'value': …}`; ty left out: the parameter's). A parameter the
-    /// component doesn't have is refused with the ones it has.
     fn long_arguments(&mut self, component: u64, e: &Expr, label: &str) -> Option<Value> {
         let ExprKind::Map(entries) = &e.kind else {
             if !matches!(e.kind, ExprKind::Invalid) {
@@ -1182,8 +1062,6 @@ impl<'a> Reader<'a> {
         ok.then_some(Value::Object(out))
     }
 
-    /// One widget's own arguments (its JSON without children) completed and read as the builder reads them; a
-    /// problem is said at the argument it comes from. Whether it is fine.
     fn check(&mut self, kind: Kind, own: &Value, call: &Call, label: &str) -> bool {
         match read_widget(own) {
             Ok(unknown) if unknown.is_empty() => match call.args.iter().find(|a| node_field(Some(kind), &a.name) == Some("flows")) {
@@ -1220,8 +1098,6 @@ impl<'a> Reader<'a> {
         }
     }
 
-    /// A field of a widget that doesn't exist (`props.fontsize`, `props.button.foo`, `inspector.bar`), said at its
-    /// argument with the nearest name.
     fn unknown_field(&mut self, kind: Kind, path: &str, call: &Call, label: &str) {
         let parts: Vec<&str> = path.split('.').collect();
         let (arg, rest) = match parts.as_slice() {
@@ -1250,7 +1126,6 @@ impl<'a> Reader<'a> {
             let hint = crate::ai::builder::closest(arg, &known).map(|k| format!("; did you mean {k}?")).unwrap_or_else(|| format!(" ({} takes {}…; see get_schema)", call.name, known.iter().take(6).cloned().collect::<Vec<_>>().join(", ")));
             self.error(pos, Some(label), format!("unknown argument {arg}{hint}"));
         } else {
-            // The object the field was in, in a new widget of the kind: its fields are the ones to suggest.
             let (field, within) = rest.split_last().expect("rest isn't empty");
             let base = if parts.first() == Some(&"props") { &template["props"] } else { &template };
             let first = if parts.first() == Some(&"props") { parts[1] } else { parts[0] };
@@ -1262,8 +1137,6 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// A value of the text as JSON, without saying anything (the reader has said what is wrong already); None when it
-/// holds something that isn't a value.
 pub(crate) fn expr_json(e: &Expr) -> Option<Value> {
     Some(match &e.kind {
         ExprKind::Str(s) => Value::String(s.clone()),
@@ -1282,15 +1155,10 @@ pub(crate) fn expr_json(e: &Expr) -> Option<Value> {
     })
 }
 
-// ---------------------------------------------------------------- what an agent writes that reads the same
-
-/// The actions without fields (`'NavigateBack'`), which an agent may write as a map: `{'NavigateBack': {}}`.
 fn plain_actions() -> Vec<String> {
     formats::action_examples().iter().filter(|(a, _)| matches!(serde_json::to_value(a), Ok(Value::String(_)))).map(|(a, _)| formats::action_variant(a)).collect()
 }
 
-/// A list of actions as the agent may write it, in the files' form: `{'ToggleDarkMode': {}}` (or `: null`) is
-/// `'ToggleDarkMode'`, in nested lists too (Conditional, Loop, Parallel, TryCatch).
 fn normalize_actions(list: &mut Value) {
     let plain = plain_actions();
     fn walk(list: &mut Value, plain: &[String]) {
@@ -1319,15 +1187,12 @@ fn normalize_actions(list: &mut Value) {
     walk(list, &plain);
 }
 
-/// A widget's flows as the agent may write them (`normalize_actions` in each).
 fn normalize_flows(flows: &mut Value) {
     for f in flows.as_array_mut().into_iter().flatten() {
         if let Some(l) = f.get_mut("actions") { normalize_actions(l); }
     }
 }
 
-/// Variables as the agent may write them: what a new variable has (`is_list` false, `default` '', `persisted`
-/// false…) when left out.
 fn complete_variables(list: &mut Value) {
     let template = serde_json::to_value(crate::core::model::Variable::new("", crate::core::model::VarType::String, "")).expect("a variable is JSON");
     for v in list.as_array_mut().into_iter().flatten().filter(|v| v.is_object()) {
@@ -1337,28 +1202,18 @@ fn complete_variables(list: &mut Value) {
     }
 }
 
-/// A binding to generated children's item left without `page` gets the id of the nearest widget above generating
-/// children under that name (`task`, `taskIndex`, `task.title`); bindings that have one keep it.
-// ---------------------------------------------------------------- animations
-
-/// The argument holding a widget's animation options (`inspector.animation_options`, one per trigger), written by
-/// trigger: `animationOptions: {'OnPageLoad': {'looping': true}}`.
 const OPTIONS_ARG: &str = "animationOptions";
 
-/// The triggers of animations, in the order of `inspector.animation_options`.
 pub(crate) fn animation_triggers() -> Vec<String> {
     formats::variant_names::<crate::core::model::AnimTrigger>()
 }
 
-/// A new effect of an animation's effect and trigger (`inspector::new_animation`): what the files leave out.
 fn animation_template(a: &Value) -> Option<Value> {
     let effect = serde_json::from_value(a.get("effect")?.clone()).ok()?;
     let trigger = serde_json::from_value(a.get("trigger")?.clone()).ok()?;
     serde_json::to_value(crate::editor::property::inspector::new_animation(effect, trigger)).ok()
 }
 
-/// An effect's value as the files write it, when it is a plain one: a number (a Double's text, when the number reads
-/// back as the same text) or the colour's text (`color`).
 fn short_effect_value(key: &str, input: &Value) -> Option<Value> {
     if !input.get("variable").is_none_or(|v| v.is_null()) {
         return None;
@@ -1374,8 +1229,6 @@ fn short_effect_value(key: &str, input: &Value) -> Option<Value> {
     }
 }
 
-/// A widget's animations as the files write them: each without what a new effect of its kind has, its plain values
-/// as numbers or colours (`long_animations` reads them back).
 fn short_animations(list: &mut Value) {
     for a in list.as_array_mut().into_iter().flatten() {
         let Some(template) = animation_template(a) else { continue };
@@ -1401,9 +1254,6 @@ fn short_animations(list: &mut Value) {
     }
 }
 
-/// Animations as the files write them (`short_animations`) or as an agent does, completed: a field left out is a new
-/// effect's, an effect's value given as a number is a Double, as a string its colour (`color`) or its text. A whole
-/// form is left as it is.
 fn long_animations(list: &mut Value) {
     for a in list.as_array_mut().into_iter().flatten() {
         let Some(template) = animation_template(a) else { continue };
@@ -1430,7 +1280,6 @@ fn long_animations(list: &mut Value) {
     }
 }
 
-/// `inspector.animation_options` as the files write it: by trigger, each without what a new widget's has.
 fn short_options(list: &Value) -> Value {
     let default = serde_json::to_value(crate::editor::property::inspector::AnimationOptions::default()).expect("options are JSON");
     let mut out = Map::new();
@@ -1444,7 +1293,6 @@ fn short_options(list: &Value) -> Value {
     Value::Object(out)
 }
 
-/// `animationOptions` read back as `inspector.animation_options`; or what is wrong with it.
 fn long_options(v: &Value) -> Result<Value, String> {
     let default = serde_json::to_value(crate::editor::property::inspector::AnimationOptions::default()).expect("options are JSON");
     let fields: Vec<String> = default.as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
@@ -1476,7 +1324,6 @@ fn quoted(names: &[String]) -> String {
     names.iter().map(|n| format!("'{n}'")).collect::<Vec<_>>().join(", ")
 }
 
-/// A widget's own value in its flows (`flutter::SELF_REF`, from `onChanged: (value) => … = value`): its id.
 fn link_self_refs(root: &mut Node) {
     root.walk_mut(&mut |n| {
         if n.flows.is_empty() {
@@ -1493,10 +1340,6 @@ fn link_self_refs(root: &mut Node) {
     });
 }
 
-/// The widgets' values the actions of `root` (and a page's `on_load`) read, `{{widget:…}}` in a value and `widget:…` as
-/// a condition's left side: a widget named there (`{{widget:emailField}}`, the agent may not know a new widget's id)
-/// becomes its id. A name that isn't a widget of `root` with a value is an error, said where the text has it; an id
-/// that isn't one is a warning (it reads an empty value). Ok: the warnings.
 fn link_widget_refs(root: &mut Node, on_load: Option<&mut Vec<crate::core::model::Action>>, text: &str) -> Result<Vec<String>, Vec<DslError>> {
     use crate::editor::data::variable_sources::{value_type, WIDGET_REF};
     let mut widgets: Vec<(u64, Kind, String)> = vec![];
@@ -1504,7 +1347,6 @@ fn link_widget_refs(root: &mut Node, on_load: Option<&mut Vec<crate::core::model
     let valued: Vec<String> = widgets.iter().filter(|w| value_type(w.1).is_some()).map(|w| if w.2.is_empty() { format!("{:?} #{}", w.1, w.0) } else { format!("{} ({:?} #{})", w.2, w.1, w.0) }).collect();
     let listed = || if valued.is_empty() { "none here has one".to_string() } else { format!("those with one here: {}", valued.join(", ")) };
     let (mut errors, mut warnings) = (vec![], vec![]);
-    // Where `widget:<what>` first is in the text.
     let place = |what: &str| -> Pos {
         let needle = format!("{WIDGET_REF}{what}");
         text.lines().enumerate().find_map(|(i, l)| l.find(&needle).map(|c| Pos { line: i + 1, column: l[..c].chars().count() + 1 })).unwrap_or(Pos { line: 1, column: 1 })
@@ -1530,7 +1372,6 @@ fn link_widget_refs(root: &mut Node, on_load: Option<&mut Vec<crate::core::model
             }
         }
     };
-    // Every string of the actions: `{{widget:x}}` inside, or a condition's `left: 'widget:x'`.
     fn rewrite(v: &mut Value, key: &str, resolve: &mut dyn FnMut(&str) -> Option<String>) {
         match v {
             Value::String(s) => {
@@ -1605,14 +1446,9 @@ fn link_dynamic_items(node: &mut Value, generating: &mut Vec<(String, u64)>) {
     if pushed { generating.pop(); }
 }
 
-// ---------------------------------------------------------------- saying where a field of the format goes wrong
-
-/// The parts of the format a value may be: what an argument (flows, inspector, bindings, a page's on_load…) is
-/// checked as, part by part, to say where it goes wrong and how it is written (`Reader::explain`).
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Shape { Flows, Flow, Trigger, Actions, Action, ElseIfs, Branches, Condition, Bindings, Binding, Inputs, Input, Inspector, Dynamic, Variables, Variable, Animations, Animation }
 
-/// Whether `v` reads as `T`: serde's message, or the first field that doesn't exist.
 fn reads<T: serde::de::DeserializeOwned>(v: &Value) -> Result<(), String> {
     let mut unknown = vec![];
     serde_ignored::deserialize::<_, _, T>(v.clone(), |p| unknown.push(p.to_string())).map_err(|e: serde_json::Error| e.to_string())?;
@@ -1649,7 +1485,6 @@ impl Shape {
         }
     }
 
-    /// How a value of the shape is written, and the get_formats topic saying more.
     fn written(self) -> (String, &'static str) {
         match self {
             Shape::Flows | Shape::Flow => ("{'trigger': 'OnTap', 'actions': [ … ]}".into(), "actions"),
@@ -1666,7 +1501,6 @@ impl Shape {
     }
 }
 
-/// A serde message in the files' words: `missing field `millis`` → `millis is missing`, backquotes as quotes.
 fn plain_error(e: &str) -> String {
     let e = e.split(" at line ").next().unwrap_or(e);
     if let Some(field) = e.strip_prefix("missing field `").and_then(|f| f.strip_suffix('`')) {
@@ -1678,7 +1512,6 @@ fn plain_error(e: &str) -> String {
     e.replace("invalid type: map, expected unit", "takes no fields").replace('`', "'")
 }
 
-/// The JSON key of an action written `{'Kind': …}` or `'Kind'`.
 fn action_key(v: &Value) -> Option<String> {
     match v {
         Value::String(s) => Some(s.clone()),
@@ -1687,7 +1520,6 @@ fn action_key(v: &Value) -> Option<String> {
     }
 }
 
-/// Why an action doesn't read, with how it is written.
 fn action_problem(v: &Value, error: &str) -> String {
     let variants = formats::variant_names::<crate::core::model::Action>();
     let Some(key) = action_key(v) else {
@@ -1711,8 +1543,6 @@ fn action_problem(v: &Value, error: &str) -> String {
             _ => {}
         }
         if let Some((name, x)) = v.pointer("/Do/params").and_then(|p| p.as_object()).and_then(|p| p.iter().find(|(_, x)| !x.is_string())) {
-            // A map or a list isn't a value to write as text (T7 bench: a binding map stringified as JSON was taken
-            // for the right form): say what a param can read instead.
             if x.is_object() || x.is_array() {
                 return format!("Do: params are all text, {name} can't be {}: a param holds a value ('300', 'true', 'Hello') or reads a variable as '{{{{name}}}}' (app or page state, a constant, an earlier action's result, the trigger's inputs); a binding ({{'source': …}}) can't be a param", short(&inline(x)));
             }
@@ -1725,7 +1555,6 @@ fn action_problem(v: &Value, error: &str) -> String {
     format!("{key}: {}{text}{fields}; it is written {example}", plain_error(error))
 }
 
-/// A value of a shape as the reader completes it before reading it (`normalize_actions`, `complete_variables`).
 fn completed(shape: Shape, v: &Value) -> Value {
     let mut v = v.clone();
     match shape {
@@ -1757,17 +1586,12 @@ fn completed(shape: Shape, v: &Value) -> Value {
     v
 }
 
-/// What is wrong with a catalogue call that reads (`{'Do': …}`): an unknown kind, a param its kind doesn't have (it
-/// would be dropped without a word). Params kept by older projects (`position` of Scroll To) and those named after
-/// arguments (`arg:…`) are its own.
 fn call_problem(v: &Value, project: &Project) -> Option<String> {
     let call = v.get("Do")?;
     let kind = call.get("kind")?.as_str()?;
     if crate::editor::data::custom_classes::is_class_action(kind) {
         return None;
     }
-    // A custom action's or function's arguments are its `arg:<parameter>` params; its catalogue param `arguments`
-    // isn't read by anything (always empty in saved projects): a value there would be dropped without a word.
     if matches!(kind, "custom_action" | "custom_function") {
         let params = call.get("params").and_then(|p| p.as_object());
         let category = if kind == "custom_action" { "Actions" } else { "Functions" };
@@ -1784,8 +1608,6 @@ fn call_problem(v: &Value, project: &Project) -> Option<String> {
             }
         }
     }
-    // A cloud function's, edge function's, Postgres function's or API call's arguments are its `arg:<parameter>` params
-    // (crate::action::online): one naming no parameter of what it calls would be dropped without a word.
     if let Some(params) = call.get("params").and_then(|p| p.as_object()) {
         let strings: std::collections::BTreeMap<String, String> = params.iter().filter_map(|(k, v)| v.as_str().map(|v| (k.clone(), v.to_string()))).collect();
         if let Some((name, list)) = crate::action::online::arg_parameters(kind, &strings, project) {
@@ -1801,8 +1623,6 @@ fn call_problem(v: &Value, project: &Project) -> Option<String> {
         let hint = crate::ai::builder::closest(kind, &kinds).map(|x| format!("; did you mean '{x}'?")).unwrap_or_default();
         return Some(format!("Do: unknown action kind '{kind}'{hint} (every kind and its params: get_formats('actions'))"));
     };
-    // The settings an action keeps besides its catalogue params: the index of the list operations, an event's parameters
-    // (`param:<key>`), the page of a FlutterFlow library an import's Navigate To named (crate::import::flutterflow::action).
     let own = |k: &str| d.params.iter().any(|p| p.key == k) || k.starts_with("arg:") || matches!((kind, k), ("update_app_state" | "update_page_state" | "update_component_state", "index") | ("scroll_to", "position") | ("navigate_to", "library_page")
         | ("update_app_state" | "update_page_state" | "update_component_state", "more"))
         || (kind == "firebase_analytics" && k.starts_with("param:"))
@@ -1813,7 +1633,6 @@ fn call_problem(v: &Value, project: &Project) -> Option<String> {
     Some(format!("Do: {kind} has no param '{wrong}': {hint}its params are {}", if names.is_empty() { "none".to_string() } else { names.join(", ") }))
 }
 
-/// A list's or a map's parts with the shape each is checked as, and the path said for it.
 fn parts<'e>(shape: Shape, e: &'e Expr, path: &str) -> Vec<(Shape, &'e Expr, String)> {
     let entry = |key: &str| match &e.kind {
         ExprKind::Map(entries) => entries.iter().find(|(k, _, _)| k == key).map(|(_, _, x)| x),
@@ -1834,7 +1653,6 @@ fn parts<'e>(shape: Shape, e: &'e Expr, path: &str) -> Vec<(Shape, &'e Expr, Str
         Shape::Actions => items(Shape::Action),
         Shape::Branches => items(Shape::Actions),
         Shape::Action => match &e.kind {
-            // An action is {'Kind': {…}}: its nested lists, by the kind's fields.
             ExprKind::Map(entries) if entries.len() == 1 => {
                 let (key, _, inner) = &entries[0];
                 let nested = [("condition", Shape::Condition), ("then", Shape::Actions), ("otherwise", Shape::Actions), ("body", Shape::Actions),
@@ -1884,7 +1702,6 @@ fn parts<'e>(shape: Shape, e: &'e Expr, path: &str) -> Vec<(Shape, &'e Expr, Str
     }
 }
 
-/// The shape a widget's argument is checked as, when it is one of the format's own.
 fn arg_shape(kind: Kind, name: &str) -> Option<Shape> {
     match node_field(Some(kind), name) {
         Some("flows") => Some(Shape::Flows),
@@ -1896,14 +1713,12 @@ fn arg_shape(kind: Kind, name: &str) -> Option<Shape> {
     }
 }
 
-/// A widget's JSON (no children) completed and read: the fields that don't exist, or why it can't be read.
 fn read_widget(own: &Value) -> Result<Vec<String>, String> {
     let mut v = own.clone();
     v["children"] = json!([]);
     if let Some(a) = v.get_mut("animations") {
         long_animations(a);
     }
-    // The bindings' keys were checked where they are (`Reader::check_bindings`: refused, or an old one kept).
     let kind = v.get("kind").and_then(|k| serde_json::from_value::<Kind>(k.clone()).ok());
     if let (Some(kind), Some(bindings)) = (kind, v.pointer_mut("/props/bindings").and_then(|b| b.as_object_mut())) {
         bindings.retain(|key, _| crate::widget::has_binding(kind, key));
@@ -1914,7 +1729,6 @@ fn read_widget(own: &Value) -> Result<Vec<String>, String> {
     Ok(unknown)
 }
 
-/// A long value cut for a message.
 fn short(s: &str) -> String {
     match s.chars().count() > 60 {
         true => s.chars().take(57).collect::<String>() + "…",
@@ -1922,7 +1736,6 @@ fn short(s: &str) -> String {
     }
 }
 
-/// Why a value doesn't fit an argument, with what it takes.
 fn wrong_value(kind: Kind, name: &str, value: &Value, error: &str) -> String {
     let error = error.strip_prefix(&format!("{kind:?}: ")).unwrap_or(error);
     let shown = short(&inline(value));
@@ -1945,7 +1758,6 @@ fn wrong_value(kind: Kind, name: &str, value: &Value, error: &str) -> String {
     format!("{name} can't be {shown}: expected {expected}{}", if prop.optional { " or null" } else { "" })
 }
 
-/// An unknown widget kind, with the nearest one, or what to write instead of a Flutter widget that is a setting here.
 fn unknown_kind(name: &str, kinds: &[String]) -> String {
     let setting = match name {
         "Padding" => Some("padding is a prop of every widget: padding: [start, top, end, bottom] on the widget itself"),

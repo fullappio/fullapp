@@ -30,7 +30,6 @@ pub struct CloudSettings {
 
 impl Default for CloudSettings {
     fn default() -> Self {
-        // 0x2294884 emits only configured options; 0x2294b40 omits an empty region.
         Self { memory: String::new(), timeout_seconds: 0, require_authentication: false, region: String::new() }
     }
 }
@@ -48,7 +47,6 @@ pub struct SourceFile {
     pub return_nullable: bool,
     pub include_context: bool,
     pub cloud: CloudSettings,
-    /// "Exclude from compilation" (actions and widgets, orig/08-custom-items/29): left out of the build.
     pub exclude: bool,
 }
 
@@ -58,14 +56,10 @@ impl Default for SourceFile {
     }
 }
 
-
-/// What the rewrite changed in one custom code file, kept in the project until the editor has shown it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Rewritten {
     pub name: String,
     pub category: String,
-    /// The code as it was: Undo puts it back.
     pub before: String,
-    /// Each change and how many times: "`FFAppState()` → `AppState.instance` (12)".
     pub changes: Vec<String>,
 }

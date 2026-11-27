@@ -1,10 +1,3 @@
-//! INTEGRATIONS › GitHub as FlutterFlow Studio 7.2.44 draws it (evidence/settings-parite-20261121/flutterflow/
-//! 06-integrations/03-github): the « Repository » card (Repository URL, checked as it is typed, and Connect) and
-//! « Advanced Settings » (Run "dart fix", on by default).
-//!
-//! The original links the repository through its own GitHub App, on its servers: FullApp keeps the repository Connect
-//! was given (`github.repo`) and says how to push the downloaded code to it. The URL typed isn't saved until Connect,
-//! as the original's. Run "dart fix" is `github.dart_fix` (the project's « applyFixesToGithub »).
 use crate::studio::FlowApp;
 use fullapp_ui::control::{self as kit, regular, icon, space, text, Border, FieldOptions, BODY, ERROR_TEXT, MUTED, NOTE};
 use egui::{pos2, vec2, Align2, Id, Rect, Ui};
@@ -15,7 +8,6 @@ pub const HINT: &str = "https://github.com/owner/repository";
 pub const INVALID: &str = "Use a URL like https://github.com/owner/repository";
 pub const TIP_DART_FIX: &str = "Cleans up generated code before each push. Pushes take longer.";
 
-/// https://github.com/owner/repo (a trailing « .git » allowed): the original's check.
 pub fn valid_repository(url: &str) -> bool {
     let Some(path) = url.trim().strip_prefix("https://github.com/") else { return false };
     let parts: Vec<&str> = path.split('/').collect();
@@ -23,9 +15,6 @@ pub fn valid_repository(url: &str) -> bool {
     parts.len() == 2 && ok(parts[0]) && ok(parts[1].trim_end_matches(".git"))
 }
 
-
-/// When `FULLAPP_EMULATE` is set (http://mabzawork:4000), check the repository against the local GitHub emulator
-/// (https://emulate.dev) instead of only saving the URL. The token is the one seeded there for `fullapp-test`.
 fn emulated_repository(url: &str) -> Result<(), String> {
     let Ok(base) = std::env::var("FULLAPP_EMULATE") else { return Ok(()) };
     let base = base.trim_end_matches('/');
@@ -51,7 +40,6 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             text(ui, pos2(x + 24.0, top + 67.0), Align2::LEFT_CENTER, "Repository URL", regular(NOTE), MUTED);
             let field = Rect::from_min_max(pos2(x + 24.0, top + 77.0), pos2(right - 139.0, top + 108.5));
             let id = Id::new("github-url");
-            // The URL typed is kept while the page is open, not in the project, until Connect.
             let saved = crate::core::project_setting::github::REPO.get(p);
             let typed: String = ui.ctx().data(|d| d.get_temp::<String>(id.with("typed"))).unwrap_or(saved);
             let e = kit::field_with(ui, field, id, &typed, HINT, kit::any, Border::Normal, FieldOptions { filled: true, ..Default::default() });
@@ -94,8 +82,6 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
 mod tests {
     use super::*;
 
-    /// Run with FULLAPP_EMULATE=http://mabzawork:4000 to exercise the local emulator:
-    /// `FULLAPP_EMULATE=... cargo test github_page::tests::the_emulated_repository_is_reachable`.
     #[test]
     fn the_emulated_repository_is_reachable() {
         if std::env::var("FULLAPP_EMULATE").is_err() { return; }

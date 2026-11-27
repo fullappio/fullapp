@@ -1,12 +1,9 @@
-//! Local rendering and saved data for reference-aligned general settings.
 use crate::{studio::*, core::{model::*, project_setting as setting}};
 use egui::{
     pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, Stroke, StrokeKind, Ui,
 };
 use serde::{Deserialize, Serialize};
 
-// Original createNonAuthSplashWidgetConfigCode, 0x2496a8. The unboxed
-// default 0x3e8 is boxed at 0x249924 before interpolation, giving 1000 ms.
 pub const DEFAULT_MIN_SPLASH_DURATION: &str = "1000";
 
 pub fn number(p: &Project, key: &crate::core::project_setting::Key, default: f32, min: f32, max: f32) -> f32 {
@@ -20,7 +17,6 @@ pub fn number(p: &Project, key: &crate::core::project_setting::Key, default: f32
 
 pub fn color(p: &Project, key: &crate::core::project_setting::Key, default: &str) -> Color32 {
     let value = key.or(p, default);
-    // A theme colour by name ("Primary Background"), as the original's defaults are.
     if let Some(c) = p.theme.colors.iter().find(|c| c.name == value.trim()) {
         return Color32::from_rgba_unmultiplied(c.light[0], c.light[1], c.light[2], c.light[3]);
     }
@@ -121,7 +117,6 @@ pub(crate) fn loading_preview(p: &Project, ui: &mut Ui) {
         .request_repaint_after(std::time::Duration::from_millis(40));
 }
 
-/// A stable navigation ordering without rearranging the project's page tree.
 pub fn nav_pages(p: &Project) -> Vec<&Page> {
     let order: Vec<u64> = setting::navbar::ORDER.load(p);
     let mut pages: Vec<_> = p.pages.iter().filter(|pg| pg.nav_item.is_some()).collect();
@@ -134,16 +129,10 @@ pub fn nav_pages(p: &Project) -> Vec<&Page> {
     pages
 }
 
-/// The nav bar's height above the system's inset (dp). The default style is the export's Material
-/// `BottomNavigationBar` (codegen `navigation_bar_code`), which doesn't take Nav Bar Height: `kBottomNavigationBarHeight`
-/// (56), or its tiles when they are taller (`_BottomNavigationTile`: the label's size above the icon, the label's
-/// line below it, hidden or not). The other styles are a Container of Nav Bar Height.
 pub fn nav_bar_height(p: &Project) -> f32 {
-    // A Custom Nav Bar Component without its component falls back to the default bar (the canvas then draws this).
     if matches!(setting::navbar::STYLE.str(p), "Flutter Default Nav Bar" | "Custom Nav Bar Component") {
         let icon = number(p, &setting::navbar::ICON_SIZE, 24.0, 10.0, 48.0);
         let font = number(p, &setting::navbar::LABEL_SIZE, 12.0, 8.0, 24.0);
-        // The label's line: the platform font's (Roboto, San Francisco) height, ≈ 1.17 of its size.
         return (icon + font + font * 1.17).max(56.0);
     }
     number(p, &setting::navbar::HEIGHT, 60.0, 48.0, 120.0)
@@ -351,8 +340,6 @@ pub fn apply_app_bar_default(p: &Project, page: &mut Page) {
     bar.center_title = setting::appbar::CENTER_TITLE.on(p);
     bar.back_button = setting::appbar::BACK.str(p) != "Hidden";
     bar.elevation = number(p, &setting::appbar::ELEVATION, 2.0, 0.0, 24.0);
-    // App Bar › TYPE (crate::setting::general::nav_bar_settings): a Large Header has no back button; « Large Header → Back Button »
-    // is the tall bar; the back-button types centre the title or not.
     if let Some(kind) = setting::appbar::TYPE.raw(p) {
         let types = crate::setting::general::nav_bar_settings::APP_BAR_TYPES;
         bar.back_button = *kind != types[0];
@@ -360,11 +347,9 @@ pub fn apply_app_bar_default(p: &Project, page: &mut Page) {
         bar.template = match types.iter().position(|t| t == kind) { Some(0) => "LARGE_HEADER", Some(1) => "LARGE_HEADER_BACK_BUTTON", Some(2) => "BACK_BUTTON_CENTER_TITLE", _ => "BACK_BUTTON_LEFT_TITLE" }.into();
         if *kind == types[1] { bar.toolbar_height = Some(bar.toolbar_height.unwrap_or(100.0)); }
     }
-    // STYLE › Height (PX) for the new page's bar.
     if let Some(h) = setting::appbar::HEIGHT.parse::<f32>(p).filter(|v| v.is_finite() && *v > 0.0) {
         if setting::appbar::HEIGHT_UNIT.str(p) != "%" { bar.toolbar_height = Some(h); }
     }
-    // Add App Bar on new pages off: the page starts without one.
     if setting::appbar::SHOW.str(p) == "false" { page.app_bar = None; }
 }
 
@@ -417,7 +402,6 @@ pub struct TourStep {
     pub placement: String,
     pub shape: String,
     pub padding: f32,
-    /// « Disabled » (the step's pop-up): left out of the exported walkthrough.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub disabled: bool,
 }
@@ -430,7 +414,6 @@ impl Default for TourStep {
             content: 0,
             overlay: "#000000".into(),
             skip_alignment: "Bottom Right".into(),
-            // The original's new step: no name (« Step N »), no description, no content alignment chosen.
             title: String::new(),
             description: String::new(),
             placement: String::new(),
@@ -441,9 +424,6 @@ impl Default for TourStep {
     }
 }
 
-/// Original Dart UI validator 0x1ebc18c. Its final regular expression is
-/// applied after removing ASCII spaces, while the first-letter check uses
-/// the original name. Dart String.length counts UTF-16 code units.
 pub(crate) fn tour_name_error(name: &str) -> Option<&'static str> {
     if name.is_empty() {
         return Some("Walkthrough name cannot be empty.");
@@ -460,8 +440,6 @@ pub(crate) fn tour_name_error(name: &str) -> Option<&'static str> {
     None
 }
 
-/// Original project/step validation at 0x451254 and 0x451ba8. The page's
-/// root node is this renderer's representation of the whole-page target.
 pub(crate) fn tour_errors(p: &Project, tour: &Tour) -> Vec<String> {
     let mut errors = Vec::new();
     if let Some(error) = tour_name_error(&tour.name) {
@@ -478,7 +456,6 @@ pub(crate) fn tour_errors(p: &Project, tour: &Tour) -> Vec<String> {
         return errors;
     };
     for (index, step) in tour.steps.iter().enumerate() {
-        // A disabled step isn't shown, so it isn't checked (the original's issues drop with Disabled on).
         if step.disabled { continue; }
         let reason = if step.target == page.root.id {
             Some("focus widget cannot be the entire page.")
@@ -511,7 +488,6 @@ pub fn tours(p: &Project) -> Vec<Tour> {
         }
         return tours;
     }
-    // Read the former name/page/count table without throwing away existing entries.
     setting::walk::LIST.rows(p)
         .into_iter()
         .enumerate()
@@ -552,15 +528,12 @@ mod tests {
     use super::*;
     use crate::gate::audit::ui_test::click;
 
-    /// The default bar is the export's Material BottomNavigationBar, 56 dp whatever Nav Bar Height says (the page
-    /// bench's « My App »: the canvas drew 60); the drawn styles are a Container of Nav Bar Height.
     #[test]
     fn the_default_nav_bar_is_materials_height() {
         let mut p = Project::blank("Nav");
         assert_eq!(nav_bar_height(&p), 56.0);
         setting::navbar::HEIGHT.set(&mut p, "72");
         assert_eq!(nav_bar_height(&p), 56.0);
-        // Taller tiles grow it: the label's size above the icon, its line below.
         setting::navbar::ICON_SIZE.set(&mut p, "40");
         assert!((nav_bar_height(&p) - (40.0 + 12.0 + 12.0 * 1.17)).abs() < 1e-3);
         setting::navbar::STYLE.set(&mut p, "Google Nav Bar");
@@ -613,7 +586,6 @@ mod tests {
         app.left = LeftTab::Settings;
         app.schema.settings_sel = crate::setting::SECTIONS.iter().position(|s| s.name == "Walkthroughs").unwrap();
         let size = [1600.0, 1000.0];
-        // A component for the step's content and a text to point at.
         let component = Component { id: new_id(), name: "TourContent".into(), root: Node::new(Kind::Text) };
         let component_id = component.id;
         app.project.setup().components.push(component);
@@ -624,9 +596,7 @@ mod tests {
         click(&ctx, &mut app, size, "Create New");
         assert!(crate::setting::general::walkthroughs::editing(&ctx));
         click(&ctx, &mut app, size, "Add step");
-        // The step's target, picked in the preview and confirmed.
         click(&ctx, &mut app, size, "Unset");
-        // The widget highlighted in the preview (its place in the preview isn't an egui text), then Confirm.
         ctx.data_mut(|d| {
             let id = egui::Id::new("walkthrough-editor");
             let mut draft = d.get_temp::<crate::setting::general::walkthroughs::Draft>(id).unwrap();
@@ -635,12 +605,10 @@ mod tests {
             d.insert_temp(id, draft);
         });
         click(&ctx, &mut app, size, "Confirm");
-        // Its content and alignment.
         click(&ctx, &mut app, size, "Select a component");
         click(&ctx, &mut app, size, "TourContent");
         click(&ctx, &mut app, size, "Select content alignment");
         click(&ctx, &mut app, size, "bottom");
-        // No name yet: Add walkthrough refuses (the issues badge says why).
         click(&ctx, &mut app, size, "Add walkthrough");
         assert!(crate::setting::general::walkthroughs::editing(&ctx));
         assert!(tours(&app.project).is_empty());
@@ -656,7 +624,6 @@ mod tests {
         assert_eq!((saved[0].steps[0].target, saved[0].steps[0].content, saved[0].steps[0].placement.as_str()), (target_id, component_id, "Bottom"));
         let loaded: Project = serde_json::from_str(&serde_json::to_string(&app.project).unwrap()).unwrap();
         assert_eq!(tours(&loaded), saved);
-        // The list: a row opens it again; the bin deletes it.
         click(&ctx, &mut app, size, "Welcome Tour");
         assert!(crate::setting::general::walkthroughs::editing(&ctx));
         click(&ctx, &mut app, size, "Save walkthrough");

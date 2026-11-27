@@ -1,12 +1,8 @@
-//! The template page: a full page laid out like the marketplace listing it was captured from
-//! (photos and screenshots on the left; title, price, description, actions and tabbed details on the right).
 use super::*;
 use egui::{pos2, Align, Color32, Layout, Rect, RichText};
 
-/// Where the template page sends the person next.
 pub(super) enum Nav {
     Stay,
-    /// Back to the catalogue as it was left (Escape, the logo).
     Back,
     Home,
     Apps,
@@ -19,7 +15,6 @@ const HEADER_WIDTH: f32 = 1368.0;
 const BODY_WIDTH: f32 = 1248.0;
 const GAP: f32 = 48.0;
 
-/// Lays `add` out in a column at most `width` wide, centred in the available space.
 fn centered<R>(ui: &mut Ui, width: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
     let full = ui.available_width();
     let w = width.min(full - 32.0).max(120.0);
@@ -82,7 +77,6 @@ pub(super) fn draw(
 fn header(ui: &mut Ui, p: Palette, nav: &mut Nav) {
     ui.horizontal(|ui| {
         ui.set_min_height(40.0);
-        // The window's traffic lights sit over the top-left corner when the page has no margin.
         if cfg!(target_os = "macos") && ui.min_rect().left() < 80.0 {
             ui.add_space(64.0);
         }
@@ -144,8 +138,6 @@ fn header(ui: &mut Ui, p: Palette, nav: &mut Nav) {
     });
 }
 
-// ---------------------------------------------------------------- left column
-
 fn media_path(catalog: &Catalog, path: &Path) -> Option<PathBuf> {
     (path.starts_with("media")
         && path
@@ -154,7 +146,6 @@ fn media_path(catalog: &Catalog, path: &Path) -> Option<PathBuf> {
     .then(|| catalog.root.join(path))
 }
 
-/// Height over width of the picture at `path`, read once.
 fn ratio(ui: &Ui, path: &Path) -> f32 {
     let id = egui::Id::new(("template-photo-ratio", path));
     ui.ctx()
@@ -271,8 +262,6 @@ fn media(ui: &mut Ui, catalog: &Catalog, item: &Listing, p: Palette, nav: &mut N
     }
 }
 
-// ---------------------------------------------------------------- right column
-
 fn kind_title(item: &Listing) -> &'static str {
     match item.kind.as_str() {
         "SAMPLE_APP" => "Template App",
@@ -378,7 +367,6 @@ fn info(ui: &mut Ui, state: &mut State, catalog: &Catalog, item: &Listing, p: Pa
             ui.ctx().open_url(egui::OpenUrl::new_tab(listing_url(item)));
         }
         if item.available {
-            // Run on this computer: a FullApp window of its own imports the template, compiles it and opens it.
             let running = test_live_running(state, item);
             let test = ui
                 .add_enabled(!running, outlined("▶   Test Live", p))
@@ -523,7 +511,6 @@ fn tabs(ui: &mut Ui, state: &mut State, item: &Listing, p: Palette) {
     });
 }
 
-/// A bordered card with a title and an optional caption.
 fn card(ui: &mut Ui, p: Palette, title: &str, caption: &str, add: impl FnOnce(&mut Ui)) {
     bordered(p)
         .corner_radius(10)
@@ -635,7 +622,6 @@ fn title_case(key: &str) -> String {
         .join(" ")
 }
 
-/// Round accent badges with a caption under each, as in the integrations and features cards.
 fn badges(ui: &mut Ui, p: Palette, entries: impl Iterator<Item = (&'static str, String)>) {
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = vec2(4.0, 14.0);
@@ -689,7 +675,6 @@ fn long_date(iso: &str) -> String {
     }
 }
 
-/// One row of a details card: label on the left, `value` drawn on the right.
 fn row(ui: &mut Ui, p: Palette, icon: Option<&str>, label: &str, value: impl FnOnce(&mut Ui)) {
     ui.horizontal(|ui| {
         ui.set_min_height(if icon.is_some() { 30.0 } else { 38.0 });
@@ -765,7 +750,6 @@ fn details_tab(ui: &mut Ui, state: &mut State, item: &Listing, p: Palette) {
                 const ORDER: [&str; 6] = ["IOS", "ANDROID", "WEB", "MACOS", "WINDOWS", "LINUX"];
                 let mut platforms: Vec<_> = item.platforms.iter().collect();
                 platforms.sort_by_key(|p| ORDER.iter().position(|o| o == p).unwrap_or(ORDER.len()));
-                // Laid out right to left: the last platform is added first.
                 for platform in platforms.into_iter().rev() {
                     let icon = match platform.as_str() {
                         "IOS" => "apple",
@@ -974,8 +958,6 @@ fn license_tab(ui: &mut Ui, item: &Listing, p: Palette) {
     });
 }
 
-// ---------------------------------------------------------------- actions
-
 fn start_import(state: &mut State, catalog: &Catalog, item: &Listing) {
     let (root, id) = (catalog.root.clone(), item.id.clone());
     state.error.clear();
@@ -989,7 +971,6 @@ fn start_import(state: &mut State, catalog: &Catalog, item: &Listing) {
     }
 }
 
-/// Whether this template's Test Live window is open. One that stopped on its own says why here.
 fn test_live_running(state: &mut State, item: &Listing) -> bool {
     let Some(instance) = state.test_live.get(&item.id) else { return false };
     if let Some(failure) = instance.take_failure() {
@@ -1032,8 +1013,6 @@ fn save_original(state: &mut State, catalog: &Catalog, item: &Listing) {
     };
 }
 
-// ---------------------------------------------------------------- Markdown
-
 enum Span {
     Text(RichText),
     Link(RichText, String),
@@ -1047,8 +1026,6 @@ struct Block {
     depth: usize,
 }
 
-/// Renders the listing's Markdown: paragraphs, headings, nested lists, bold, italics, code and
-/// links (written or bare URLs). Images inside the text are left out, as on the listing page.
 fn prose(ui: &mut Ui, source: &str, p: Palette) {
     use pulldown_cmark::{Event, Parser, Tag, TagEnd};
     let mut blocks: Vec<Block> = Vec::new();
@@ -1093,7 +1070,6 @@ fn prose(ui: &mut Ui, source: &str, p: Palette) {
                 current.heading = true;
             }
             Event::Start(Tag::Paragraph) => {
-                // A list item's first paragraph continues the item's line.
                 if !current.spans.is_empty() {
                     flush(&mut current, &mut blocks);
                 }
@@ -1134,7 +1110,6 @@ fn prose(ui: &mut Ui, source: &str, p: Palette) {
                     ));
                     continue;
                 }
-                // Bare URLs become links too.
                 let mut rest: &str = &t;
                 while let Some(at) = rest.find("https://").or_else(|| rest.find("http://")) {
                     if at > 0 {

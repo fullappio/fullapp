@@ -1,15 +1,3 @@
-//! The page bench (golden/page/): every page of the real projects (golden/project/*.json and the built-in
-//! sample, kitchen sink and custom sample) drawn by the canvas and by the exported Flutter app, on an iPhone and an
-//! Android phone, box by box and pixel by pixel. T6 (src/canvas_t6.rs) checks widgets one by one; this bench checks
-//! them together, as projects use them.
-//!
-//! `cargo test pages_export -- --ignored` writes each project's app into `$PAGES_OUT/<project>/` (target/pages by
-//! default): the generated code (`codegen::all_files`) of the project with every node's id as its Testing Key, its
-//! pictures, `lib/pages_bench.dart` (the pages, the devices) and the test `golden/page/test/pages_test.dart`;
-//! `flutter test` there draws each page into golden/page/ref/<project>/<device>/<page>.png and writes each node's
-//! box with the app's errors into <page>.json; `cargo test pages_bench -- --ignored --nocapture` draws the same pages
-//! with the canvas and scores them. golden/page/run.sh does all of it, golden/page/README.md tells how to read it.
-
 #[cfg(test)]
 pub(crate) mod tests {
     use crate::gate::canvas_t6::tests::{compare, compare_boxes, heatmap, offenders_text, parse_boxes, render_on, BoxScore, DumpBox, Score};
@@ -17,12 +5,8 @@ pub(crate) mod tests {
     use std::collections::{BTreeMap, HashMap};
     use std::path::{Path, PathBuf};
 
-    /// The devices every page is drawn on: an iPhone (Flutter on iOS) and an Android phone with the original's safe
-    /// area preset (`screen::safe_insets`).
     pub const DEVICES: [&str; 2] = ["iPhone 18 Pro", "Pixel 9"];
-    /// The pixel ratio of both images (1: the references stay small; the bench judges the boxes first).
     pub const DPR: f32 = 1.0;
-    /// The package name every exported app gets, so that the one test file imports the bench's list.
     const PACKAGE: &str = "pages_bench";
 
     pub fn golden_dir() -> PathBuf {
@@ -38,7 +22,6 @@ pub(crate) mod tests {
         std::fs::write(path, bytes).unwrap();
     }
 
-    /// A device's folder name: `iPhone 18 Pro` → `iphone_18_pro`.
     pub fn slug(name: &str) -> String {
         let mut out = String::new();
         for c in name.chars() {
@@ -51,10 +34,6 @@ pub(crate) mod tests {
         *crate::editor::canvas::screen::DEVICES.iter().find(|d| d.name == name).unwrap_or_else(|| panic!("no device {name}"))
     }
 
-    /// The projects of the bench, by name: golden/project/*.json (sorted), then the sample (« My App », the Travel
-    /// App template), the kitchen sink (`--all`) and the custom code sample, as golden/export.sh (T5) lists them.
-    /// The file a bench project was read from (golden/project/<name>.json; none for a built-in one): its media
-    /// (golden/project/<name>.media/) are found from it (media::local_path).
     pub fn project_file(name: &str) -> Option<PathBuf> {
         Some(crate::repo::root().join("golden/project").join(format!("{name}.json"))).filter(|f| f.is_file())
     }
@@ -63,9 +42,6 @@ pub(crate) mod tests {
         let dir = crate::repo::root().join("golden/project");
         let mut files: Vec<PathBuf> = std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.extension().is_some_and(|e| e == "json")).collect();
         files.sort();
-        // The built-in projects first: their widgets take new ids, from a counter that reading a project file moves
-        // past that file's ids. Made after the files, their ids (the reference boxes' keys) changed with any test
-        // project (replacing vocostar.json shifted every box of sample and custom_sample).
         let built_in = [
             ("sample".to_string(), crate::core::model::project_from_template("Travel App", "My App")),
             ("kitchen_sink".to_string(), crate::export::codegen::kitchen_sink()),
@@ -77,7 +53,6 @@ pub(crate) mod tests {
             (f.file_stem().unwrap().to_string_lossy().to_string(), project)
         }).collect();
         out.extend(built_in);
-        // `PAGES_ONLY=medica,travel_app`: those projects only (while working on them).
         if let Some(only) = std::env::var("PAGES_ONLY").ok().filter(|v| !v.trim().is_empty()) {
             let only: Vec<&str> = only.split(',').map(str::trim).collect();
             out.retain(|(name, _)| only.contains(&name.as_str()));
@@ -85,10 +60,6 @@ pub(crate) mod tests {
         out
     }
 
-    /// The project as the bench exports it, [`repaired`] (with what was changed): every node of its pages and
-    /// components has its id as its Testing Key
-    /// (the export wraps it in `KeyedSubtree(key: ValueKey('<id>'))`, without effect on the layout), and the package
-    /// is the bench's.
     pub fn keyed(project: &Project) -> (Project, Vec<String>) {
         let mut p = project.clone();
         let repairs = repaired(&mut p);
@@ -102,20 +73,9 @@ pub(crate) mod tests {
         (p, repairs)
     }
 
-    /// The widgets `flutter test` can't draw as the app does (golden/canvas/README.md, end of the step 7).
     const PLATFORM_VIEWS: [Kind; 9] = [Kind::VideoPlayer, Kind::YoutubePlayer, Kind::WebView, Kind::GoogleMap, Kind::PdfViewer, Kind::RiveAnimation,
         Kind::ShaderFill, Kind::ShaderWrapper, Kind::MuxBroadcast];
 
-    /// The bench's copy of a project its export refuses (golden/code/<project>/EXPORT_RESULT.txt): what blocks the export
-    /// taken out the simplest way, so that the app compiles and both sides draw the same project. A backend query, a
-    /// widget field or a Generate Dynamic Children that the export rejects is removed (the widget stays, as with no
-    /// query); a binding to a variable that doesn't exist is removed (the prop's own value shows); an icon that
-    /// doesn't exist is cleared; a custom code line the export can't read is commented out. The pictures not on this
-    /// disk stay (the app shows Flutter's error for them, the canvas the same).
-    ///
-    /// Then what the canvas doesn't draw as the app by design: a platform view (`PLATFORM_VIEWS`) or a custom widget
-    /// is a Container of its size, a custom function's value or condition is taken out
-    /// ([`without_custom_functions`]). Returns what was changed.
     pub fn repaired(p: &mut Project) -> Vec<String> {
         let mut done = vec![];
         let project = p.clone();
@@ -159,8 +119,6 @@ pub(crate) mod tests {
                 done.push(format!("{name}: {key} no longer set from « {} », which doesn't exist", n.props.bindings[&key].name));
                 n.props.bindings.remove(&key);
             }
-            // A DateTime parameter nobody sets shows the current time in both (`?? DateTime.now()`): a text that changes
-            // from run to run, unbound so that the references stay the same.
             let now: Vec<String> = n.props.bindings.iter().filter(|(_, b)| {
                 matches!(b.source, crate::core::bindings::Source::ComponentParameter | crate::core::bindings::Source::PageParameter)
                     && b.operation.is_empty() && crate::core::bindings::declared(&project, b).is_some_and(|v| v.ty == crate::core::model::VarType::DateTime && v.default.trim().is_empty())
@@ -185,12 +143,7 @@ pub(crate) mod tests {
             let owner = c.name.clone();
             c.root.walk_mut(&mut |n| fix(&owner, n));
         }
-        // The widgets `flutter test` can't draw (platform views, FFI, shaders: golden/canvas/README.md, « Hors banc »):
-        // a Container of their size in their place, under their id (their own boxes are checked by the unit tests of
-        // src/layout/reserved.rs).
         let stand_in = |owner: &str, n: &mut Node, done: &mut Vec<String>| {
-            // The project's own Dart (custom functions, custom widgets) runs in Dart Preview and the app, never on the
-            // canvas (variable_sources: « never faked in egui »): the bench's copy goes without it.
             let custom = n.kind == Kind::CustomWidget;
             if PLATFORM_VIEWS.contains(&n.kind) || custom {
                 let why = if custom { "custom code runs in Dart Preview only" } else { "flutter test can't draw it" };
@@ -226,18 +179,11 @@ pub(crate) mod tests {
                 file.source = lines.join("\n") + "\n";
             }
         }
-        // Nothing else may block the export.
         let left: Vec<String> = crate::core::diagnostics::export_groups(p).into_iter().flatten().collect();
         assert!(left.is_empty(), "{}: the bench can't repair {left:?}", p.name);
         done
     }
 
-    /// Actions without what FlutterFlow can't generate (`diagnostics::generation_failures`, which blocks the export): a
-    /// Conditional whose check is unset, a Navigate To a page that doesn't exist; taken out of the bench's copy, at any
-    /// depth, each noted in `done` (tiny.json, « My App »: HomePage's empty check, Page2's navigation to page 0).
-    /// The Google families the bench's app gets in test_font/: Inter and Inter Tight, then each one its exported code
-    /// asks google_fonts for (`GoogleFonts.rubik(…)`, `GoogleFonts.getFont('Rubik', …)`). The canvas draws the same ones
-    /// with their files (`layout::text::app::set_test_families`).
     pub fn bench_families(code: &str) -> Vec<&'static crate::render::text_engine::fonts::GoogleFamily> {
         let mut wanted: Vec<&'static crate::render::text_engine::fonts::GoogleFamily> = ["Inter", "Inter Tight"].iter().filter_map(|f| crate::render::text_engine::fonts::google_family(f)).collect();
         for fam in crate::render::text_engine::fonts::families() {
@@ -271,9 +217,6 @@ pub(crate) mod tests {
         }
     }
 
-    /// A node without the custom functions it calls (see [`repaired`]): a visibility condition from one is taken out
-    /// (the node shows), a value from one is the text the canvas shows in its place (`ƒ name · Dart Preview`), a prop
-    /// bound to one is unbound.
     fn without_custom_functions(owner: &str, n: &mut Node, done: &mut Vec<String>) {
         fn strings(v: &mut serde_json::Value, key: &str, changed: &mut Vec<String>) {
             match v {
@@ -287,7 +230,6 @@ pub(crate) mod tests {
                     while let Some(i) = rest.find("{{fn:") {
                         out.push_str(&rest[..i]);
                         let Some(j) = rest[i..].find("}}") else { break };
-                        // The JSON of the call holds no "}}" of its own before its end (`custom::decode`).
                         let end = rest[i..].match_indices("}}").map(|(k, _)| i + k + 2).find(|&k| crate::editor::code::custom::decode(&rest[i..k]).is_some()).unwrap_or(i + j + 2);
                         out.push_str(&crate::render::Runtime::default().resolve(&rest[i..end]));
                         rest = &rest[end..];
@@ -312,10 +254,6 @@ pub(crate) mod tests {
         }
     }
 
-    /// The nodes whose box the Flutter test measures on a page, with their kind: the page's own nodes, and those of
-    /// a component placed once on the page (with its nested components), whose ids are then the page's only ones.
-    /// Nodes built several times (a list's generated children) or not at all (a hidden widget, a tab not shown) are
-    /// told apart by the test (it counts the keys it finds).
     pub fn measured_nodes(project: &Project, page: &crate::core::model::Page) -> Vec<(u64, Kind)> {
         fn walk(project: &Project, n: &Node, uses: &mut HashMap<u64, usize>, out: &mut Vec<(u64, Kind)>, depth: usize) {
             out.push((n.id, n.kind));
@@ -331,7 +269,6 @@ pub(crate) mod tests {
         }
         let (mut uses, mut nodes) = (HashMap::new(), vec![]);
         walk(project, &page.root, &mut uses, &mut nodes, 0);
-        // A component used twice: its nodes' ids come twice; leave them out (the instance's own node stays).
         let mut twice: Vec<u64> = vec![];
         for (component, count) in &uses {
             if *count > 1 {
@@ -345,13 +282,10 @@ pub(crate) mod tests {
         nodes
     }
 
-    /// The pictures of the project that exist, under their exported paths; the others are left out (the app then
-    /// shows Flutter's error for them, as an app built without them would) and named.
     fn pictures(project: &Project) -> (Vec<(String, Vec<u8>)>, Vec<String>) {
         let (mut files, mut missing) = (vec![], vec![]);
         for source in crate::render::media::sources(project) {
             let mut one = project.clone();
-            // `export_files` reads every source of a project: ask it for one at a time.
             one.pages = vec![];
             one.components = vec![];
             let mut page = crate::core::model::Page::new("one");
@@ -361,14 +295,12 @@ pub(crate) mod tests {
             one.pages.push(page);
             one.assets = vec![];
             one.settings.clear();
-            // (The project's settings may name other files: its launcher icon…)
             let path = crate::render::media::export_path(&source);
             match crate::render::media::export_files(&one).ok().and_then(|f| f.into_iter().find(|(p, _)| *p == path)) {
                 Some(file) => files.push(file),
                 None => missing.push(path),
             }
         }
-        // The SQLite database the export copies (codegen::export_report).
         if crate::editor::property::inspector_export::uses_sqlite(project) {
             match std::fs::read(crate::render::media::local_path(&crate::core::project_setting::sqlite::DATABASE.get(project))) {
                 Ok(bytes) => files.push(("assets/database.db".into(), bytes)),
@@ -378,12 +310,9 @@ pub(crate) mod tests {
         (files, missing)
     }
 
-    /// `main()`'s body between `WidgetsFlutterBinding.ensureInitialized();` and `runApp(…);`, as a function that
-    /// returns the app instead of running it, appended to main.dart (its imports are there).
     fn bench_app(main: &str) -> String {
         let body = main.split_once("void main() async {").map(|(_, b)| b).unwrap_or_else(|| panic!("no main() in main.dart"));
         let body = body.split_once("\n}\n").map(|(b, _)| b).unwrap_or(body);
-        // `runApp(…);` may span several lines (the standard style's `MultiProvider(…)`): its argument, brackets matched.
         let run = body.find("runApp(").unwrap_or_else(|| panic!("no runApp in main()"));
         let mut depth = 0usize;
         let mut end = run;
@@ -400,8 +329,6 @@ pub(crate) mod tests {
         for line in body.lines() {
             let t = line.trim();
             if t.is_empty() || t == "WidgetsFlutterBinding.ensureInitialized();" { continue; }
-            // A service that can't start without its backend or the device (Supabase, RevenueCat, notifications) doesn't
-            // keep the app from showing its pages: each step may fail or hang (10 s), as the test has neither.
             if t.starts_with("final ") || t.starts_with("var ") || t.starts_with("late ") || t.starts_with("const ") || !t.ends_with(';') {
                 lines.push(format!("  {t}"));
             } else if let Some(call) = t.strip_prefix("await ").and_then(|c| c.strip_suffix(';')) {
@@ -410,12 +337,10 @@ pub(crate) mod tests {
                 lines.push(format!("  try {{ {t} }} catch (e) {{ debugPrint('pages bench: $e'); }}"));
             }
         }
-        // The app state is one instance for the whole run (AppState() is a singleton): not disposed with each page's app.
         let app = app.unwrap_or_else(|| panic!("no runApp in main()")).replace("ChangeNotifierProvider(create: (context) => appState,", "ChangeNotifierProvider.value(value: appState,");
         format!("\n/// The page bench (golden/page/): what main() does before runApp, then the app it runs.\nFuture<Widget> pagesBenchApp() async {{\n{}\n  return {app};\n}}\n", lines.join("\n"))
     }
 
-    /// `GoogleFontsVariant.toApiFilenamePrefix`'s variant: `Regular`, `SemiBold`, `BoldItalic`, `Italic`.
     fn asset_variant(weight: u16, italic: bool) -> String {
         let name = match weight { 100 => "Thin", 200 => "ExtraLight", 300 => "Light", 400 => "Regular", 500 => "Medium", 600 => "SemiBold", 700 => "Bold", 800 => "ExtraBold", _ => "Black" };
         match (weight, italic) {
@@ -429,7 +354,6 @@ pub(crate) mod tests {
         format!("'{}'", s.replace('\\', "\\\\").replace('\'', "\\'").replace('$', "\\$"))
     }
 
-    /// Each project's app into `$PAGES_OUT/<project>/`, ready for `flutter test` (see the module's comment).
     #[test]
     #[ignore]
     fn pages_export() {
@@ -443,7 +367,6 @@ pub(crate) mod tests {
             let _ = std::fs::remove_dir_all(dir.join("assets"));
             let files = crate::export::codegen::all_files(&p);
             let keyed_code: String = files.iter().filter(|f| f.path.ends_with(".dart")).map(|f| f.text.as_str()).collect();
-            // lib/ and the standard style's l10n.yaml (gen-l10n makes lib/l10n/app_localizations.dart at `pub get`).
             for f in files.iter().filter(|f| f.path.starts_with("lib/") || f.path == "l10n.yaml") {
                 let mut text = f.text.clone();
                 if f.path == "lib/main.dart" {
@@ -471,16 +394,9 @@ pub(crate) mod tests {
                 pubspec = pubspec.replace("\nflutter:\n", "\ndev_dependencies:\n  flutter_test:\n    sdk: flutter\n\nflutter:\n");
             }
             write(&dir.join("pubspec.yaml"), &pubspec);
-            // The fonts: the emoji font of T6 (golden/canvas/run.sh), then every variant of the theme's families.
             let _ = std::fs::remove_dir_all(dir.join("test_font"));
             let store = crate::render::text_engine::fonts::FontStore::default();
             write(&dir.join("test_font/TwemojiMozilla.ttf"), store.bytes(&crate::render::text_engine::fonts::TWEMOJI_COLR).expect("Twemoji Mozilla"));
-            // Every variant of the theme's families (a style's own weight is `GoogleFonts.getFont(…, fontWeight:)`):
-            // google_fonts finds them among the assets by file name (`Inter-Medium.ttf`), the files the canvas uses.
-            // Inter and Inter Tight (the default theme's), then every family the exported code asks google_fonts for
-            // (`GoogleFonts.rubik(…)`, `GoogleFonts.getFont('Rubik', …)`): without its files, google_fonts (no network
-            // in the bench) never ended `pendingFonts()` and every VocoStar page (Rubik) waited until its test's
-            // 10 minutes ran out.
             for fam in bench_families(&keyed_code) {
                 let family = fam.family;
                 for file in fam.files {
@@ -489,7 +405,6 @@ pub(crate) mod tests {
                 }
             }
             write(&dir.join("test/pages_test.dart"), std::fs::read(golden.join("test/pages_test.dart")).unwrap());
-            // The list: the pages (their route, the nodes to measure), the devices, where the references go.
             let mut imports = String::new();
             let mut pages = String::new();
             for page in &p.pages {
@@ -497,8 +412,6 @@ pub(crate) mod tests {
                 let class = file.text.lines().find_map(|l| l.strip_prefix("class ")?.split_once(" extends State").filter(|(c, _)| !c.starts_with('_')).map(|(c, _)| c.to_string()))
                     .unwrap_or_else(|| panic!("no page class in {}", file.path));
                 imports.push_str(&format!("import '{}' as p{};\n", file.path.trim_start_matches("lib/"), page.id));
-                // Only the nodes the app builds under their key (as T6, canvas_t6::tests::unbuilt): not a tab of a
-                // TabBar (written without its node's wrappers) nor the content of a page or tab not shown.
                 let mut unbuilt = crate::gate::canvas_t6::tests::unbuilt(&page.root);
                 for c in &p.components { unbuilt.extend(crate::gate::canvas_t6::tests::unbuilt(&c.root)); }
                 let nodes: Vec<String> = measured_nodes(&p, page).iter()
@@ -513,11 +426,9 @@ pub(crate) mod tests {
                 let platform = if crate::render::layout::Platform::of_device(name) == crate::render::layout::Platform::Ios { "TargetPlatform.iOS" } else { "TargetPlatform.android" };
                 devices.push_str(&format!("  BenchDevice('{}', {}, {:.1}, {:.1}, {top:.1}, {bottom:.1}, {platform}),\n", slug(name), dart_string(name), d.w, d.h));
             }
-            // `PAGES_REFS=<dir>`: the references elsewhere than golden/page/ref (an app compared with another run's).
             let refs = std::env::var_os("PAGES_REFS").map(PathBuf::from).unwrap_or_else(|| golden.join("ref")).join(&name);
             let images = golden.join("image");
             let missing_list = missing.iter().map(|m| dart_string(m)).collect::<Vec<_>>().join(", ");
-            // The app's saved values (AppState's persisted fields) start empty.
             let (mocks_import, mocks) = if pubspec.contains("\n  shared_preferences:") {
                 ("import 'package:shared_preferences/shared_preferences.dart';\n", "SharedPreferences.setMockInitialValues({});")
             } else {
@@ -550,16 +461,10 @@ pub(crate) mod tests {
         }
     }
 
-    // ------------------------------------------------------------------ comparison
-
-    /// What the Flutter test wrote for a page on a device (`ref/<project>/<device>/<page>.json`).
     struct Reference {
         boxes: Vec<DumpBox>,
-        /// Nodes with no box: not built (hidden, a tab not shown…).
         absent: Vec<String>,
-        /// The app's errors (Flutter's reports while the page was built and laid out), first lines.
         errors: Vec<String>,
-        /// The overflows of the settled page, as Flutter words them.
         overflows: Vec<String>,
     }
 
@@ -571,9 +476,6 @@ pub(crate) mod tests {
         Some(Reference { boxes, absent: strings("absent"), errors: strings("errors"), overflows: strings("overflows") })
     }
 
-    /// The app's errors split: Flutter's overflow reports, the layout errors (an assertion of a render object's
-    /// layout: the page is then only partly laid out, its boxes say nothing), the others (a picture that can't load…).
-    /// The layout's aftermath (« RenderBox was not laid out », the semantics' assertions) is left out.
     fn split_errors(errors: &[String]) -> (Vec<String>, Vec<String>, Vec<String>) {
         let (mut overflows, mut layout, mut other) = (vec![], vec![], vec![]);
         for e in errors {
@@ -590,7 +492,6 @@ pub(crate) mod tests {
         (overflows, layout, other)
     }
 
-    /// The first words of Flutter's layout assertions (`BoxConstraints`, `RenderFlex`, viewports).
     const LAYOUT_ERRORS: [&str; 6] = ["BoxConstraints forces an infinite", "non-zero flex but incoming", "viewport was given unbounded",
         "BoxConstraints has a negative", "constraints are unbounded", "was given an infinite size"];
 
@@ -600,19 +501,15 @@ pub(crate) mod tests {
         page: String,
         boxes: BoxScore,
         score: Option<Score>,
-        /// The app's layout failed (a layout assertion): its boxes aren't scored, the canvas must report the error.
         app_failed: bool,
-        /// Nodes absent in the app but drawn by the canvas.
         extra: Vec<String>,
         app_errors: Vec<String>,
         app_overflows: Vec<String>,
         canvas_errors: Vec<String>,
         canvas_overflows: Vec<String>,
-        /// What doesn't agree: an error or an overflow only one side has.
         mismatch: Vec<String>,
     }
 
-    /// The baseline (golden/page/baseline.tsv): per page and device, the boxes the canvas matched, or `app_error`.
     fn baseline() -> BTreeMap<(String, String, String), (String, String)> {
         let text = std::fs::read_to_string(golden_dir().join("baseline.tsv")).unwrap_or_default();
         text.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()).filter_map(|l| {
@@ -621,7 +518,6 @@ pub(crate) mod tests {
         }).collect()
     }
 
-    /// Sorted, each once.
     fn set(v: &[String]) -> Vec<String> {
         let mut v = v.to_vec();
         v.sort();
@@ -629,11 +525,6 @@ pub(crate) mod tests {
         v
     }
 
-    /// Every page of every project on each device: the canvas's image, boxes, errors and overflows against the app's
-    /// (golden/page/ref/), the tables in `$PAGES_OUT/out/pages.md`, the canvas images, the heatmaps and the canvas's
-    /// boxes beside them. Fails when a page matches fewer boxes than golden/page/baseline.tsv says, when the canvas
-    /// and the app don't report the same overflows and layout errors, or when a page has no reference;
-    /// `PAGES_BASELINE=update` writes the baseline from this run.
     #[test]
     #[ignore]
     fn pages_bench() {
@@ -673,8 +564,6 @@ pub(crate) mod tests {
                         heatmap(&r, &image, &s).save(out.join("diff").join(format!("{file}.png"))).unwrap();
                         s
                     });
-                    // What the canvas shows on the screen (a list's item past the screen isn't built by Flutter's lazy
-                    // list, nor seen on the canvas).
                     let on_screen = |r: &[f64; 4]| r[2] > 0.0 && r[3] > 0.0 && r[0] < d.w as f64 && r[1] < d.h as f64 && r[0] + r[2] > 0.0 && r[1] + r[3] > 0.0;
                     let drawn: std::collections::HashSet<&str> = canvas_boxes.iter().filter(|b| on_screen(&b.rect)).map(|b| b.id.as_str()).collect();
                     let (_, app_layout, app_other) = split_errors(&reference.errors);
@@ -682,13 +571,10 @@ pub(crate) mod tests {
                     let app_failed = !app_layout.is_empty();
                     let extra = if app_failed { vec![] } else { reference.absent.iter().filter(|id| drawn.contains(id.as_str())).cloned().collect() };
                     let (canvas_errors, canvas_overflows) = page_errors(&p, page, &d);
-                    // An error of a node the app hasn't built yet (a list's item past the screen: Flutter meets it once
-                    // scrolled to) isn't the page's as it shows.
                     let canvas_errors: Vec<String> = canvas_errors.into_iter().filter(|(_, node)| {
                         app_failed || node.is_none_or(|id| drawn.contains(id.to_string().as_str()) || !reference.absent.contains(&id.to_string()))
                     }).map(|(e, _)| e).collect();
                     let mut mismatch = vec![];
-                    // A failed layout stops Flutter before the rest is painted: its overflows can't be compared.
                     if !app_failed && set(&app_overflows) != set(&canvas_overflows) {
                         mismatch.push(format!("overflows: app {:?}, canvas {:?}", set(&app_overflows), set(&canvas_overflows)));
                     }
@@ -707,7 +593,6 @@ pub(crate) mod tests {
                 }
             }
         }
-        // The tables (a page whose layout fails in the app is left out of the boxes).
         let scored = |rs: &[&Row]| -> (usize, usize) { rs.iter().filter(|r| !r.app_failed).fold((0, 0), |(m, t), r| (m + r.boxes.matched, t + r.boxes.total)) };
         let cell = |rs: &[&Row]| {
             let (m, t) = scored(rs);
@@ -755,7 +640,6 @@ pub(crate) mod tests {
         write(&out.join("pages.md"), &report);
         println!("{report}");
         println!("canvas images: {}\nheatmaps (app | canvas | differences): {}\ncanvas boxes: {}", out.join("canvas").display(), out.join("diff").display(), out.join("boxes").display());
-        // The baseline.
         let value = |r: &Row| if r.app_failed { ("app_error".to_string(), "-".to_string()) } else { (r.boxes.matched.to_string(), r.boxes.total.to_string()) };
         let mut current = String::from("# project\tdevice\tpage\tmatched\ttotal (golden/page/README.md; PAGES_BASELINE=update rewrites it)\n");
         for r in &rows {
@@ -787,8 +671,6 @@ pub(crate) mod tests {
         assert!(worse.is_empty(), "{} disagreements:\n{}", worse.len(), worse.join("\n"));
     }
 
-    /// The canvas's constraint errors on a page (what the exact engine reports, as Flutter would) and its overflow
-    /// reports (`layout::dump::overflows`).
     fn page_errors(project: &Project, page: &crate::core::model::Page, d: &crate::editor::canvas::screen::Device) -> (Vec<(String, Option<u64>)>, Vec<String>) {
         use crate::editor::canvas::screen::{ScreenArgs, ScreenChrome};
         let size = crate::editor::canvas::screen::device_size(d, false);
@@ -814,8 +696,6 @@ pub(crate) mod tests {
         found
     }
 
-    /// What FlutterFlow can't generate (an unset Conditional check, a Navigate To a missing page) blocks the export
-    /// since the rules of 18/11; the bench's copy goes without it, noted (tiny.json, « My App »).
     #[test]
     fn the_bench_takes_out_actions_flutterflow_cant_generate() {
         let (_, tiny) = projects().into_iter().find(|(name, _)| name == "tiny").unwrap();
@@ -830,7 +710,6 @@ pub(crate) mod tests {
     fn device_slugs_and_measured_nodes() {
         assert_eq!(slug("iPhone 18 Pro"), "iphone_18_pro");
         assert_eq!(slug("Pixel 9"), "pixel_9");
-        // A component placed twice: its nodes are left out, the instances stay.
         let mut p = Project::blank("t");
         let mut c = crate::core::model::Component { id: 77, name: "C".into(), root: Node::new(Kind::Container) };
         c.root.children.push(Node::new(Kind::Text));

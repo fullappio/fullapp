@@ -1,14 +1,3 @@
-//! APP SETTINGS › Live Activities as FlutterFlow Studio 7.2.44 draws it
-//! (evidence/settings-parite-20261121/flutterflow/03-app-settings/03-live-activities, 1600×1000): « Enable Live
-//! Activities », the « What you need » banner, one folding card per activity (its template among four drawn
-//! previews, Name, Android Channel Name, Description, Accent Color with its picker, Icon), the confirmation before a
-//! delete, and the duplicate name warning (also an error of the issues panel, `issues`).
-//!
-//! The activities are the project's (`project.settings`: « live_activities.enabled » and the list
-//! « live_activities.list », JSON); turning the switch off puts the defaults back, as the original's « Live
-//! Activity Settings: reset to default ». Their effect on the exported code is in `export` (live_activities_export.rs):
-//! the Dart service that starts, updates and ends a card, the iOS widget extension (ActivityKit) and Android's
-//! ongoing notification. The accent colour picker is in `picker` (live_activities_picker.rs).
 use crate::studio::FlowApp;
 use crate::core::project_setting as setting;
 use fullapp_ui::control::{self as kit, regular, bold, icon, lucide, semibold, CARD_EDGE, MENU_HIGHLIGHT, MUTED, PANEL, TEXT};
@@ -18,7 +7,6 @@ use serde::{Deserialize, Serialize};
 pub mod export;
 mod picker;
 
-/// The name of an added activity, and the one a name emptied goes back to.
 pub const DEFAULT_NAME: &str = "Live Activity";
 
 pub const SUBTITLE: &str = "Show a live card for something in progress, such as an order or a match. Covers iOS Live Activities and Android Live Updates.";
@@ -28,7 +16,6 @@ pub const EMPTY_TITLE: &str = "No live activities yet";
 pub const EMPTY_TEXT: &str = "Add one for each kind of card your app shows, then pick its template.";
 pub const DUPLICATE_WARNING: &str = "Another live activity has this name. Give each one its own name so actions can tell them apart.";
 
-// Colours sampled on the captures (04-add-live-activity-dialogue, 17-accent-ff0000-entree, 29-hover-corbeille).
 const BANNER_FILL: Color32 = Color32::from_rgb(0x1B, 0x1D, 0x27);
 const BANNER_EDGE: Color32 = Color32::from_rgb(0x28, 0x27, 0x40);
 const LAVENDER: Color32 = Color32::from_rgb(0xAD, 0xA5, 0xFA);
@@ -39,12 +26,8 @@ const BADGE: Color32 = Color32::from_rgb(0x23, 0x28, 0x2E);
 const TIP_FILL: Color32 = Color32::from_rgb(0x22, 0x26, 0x2B);
 const TIP_EDGE: Color32 = Color32::from_rgb(0x2D, 0x33, 0x3A);
 const DANGER_BUTTON: Color32 = Color32::from_rgb(0xD0, 0x4A, 0x38);
-/// The previews' colour while Accent Color is unset.
 pub const DEFAULT_ACCENT: [u8; 4] = [0x53, 0x8F, 0xFA, 0xFF];
 
-// ------------------------------------------------------------------------------------------------ the settings
-
-/// A card's template: the four the original offers, with their description (the card's help while it has none).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Template { #[default] Progress, Countdown, Score, Queue }
 
@@ -63,21 +46,17 @@ impl Template {
     }
 }
 
-/// One live activity of the list.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LiveActivity {
     pub name: String,
     #[serde(default)]
     pub template: Template,
-    /// Android's notification channel name; empty: the activity's name.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub channel: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
-    /// "" unset, `#RRGGBB` (or `#AARRGGBB`), or the name of a theme colour (« Error »).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub accent: String,
-    /// The icon's media source (an imported image), "" without one.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub icon: String,
 }
@@ -89,15 +68,12 @@ impl Default for LiveActivity {
 }
 
 impl LiveActivity {
-    /// The channel Android shows: the one given, else the name.
     pub fn channel_name(&self) -> &str { if self.channel.trim().is_empty() { &self.name } else { &self.channel } }
-    /// The text under the card's title: the description, else the template's.
     pub fn help(&self) -> &str { if self.description.trim().is_empty() { self.template.description() } else { &self.description } }
 }
 
 pub fn enabled(p: &crate::core::model::Project) -> bool { setting::live_activities::ENABLED.on(p) }
 
-/// The activities of the project, in the list's order (none while the page is off).
 pub fn activities(p: &crate::core::model::Project) -> Vec<LiveActivity> {
     if !enabled(p) { return vec![]; }
     stored(p)
@@ -108,13 +84,11 @@ fn stored(p: &crate::core::model::Project) -> Vec<LiveActivity> {
 pub fn store(p: &mut crate::core::model::Project, list: &[LiveActivity]) {
     if list.is_empty() { setting::live_activities::LIST.clear(p); } else { setting::live_activities::LIST.store(p, list); }
 }
-/// « Live Activity Settings: reset to default »: the switch off and no activity.
 pub fn reset(p: &mut crate::core::model::Project) {
     setting::live_activities::LIST.clear(p);
     setting::live_activities::ENABLED.clear(p);
 }
 
-/// The names given to more than one activity, with how many have each (in the list's order).
 pub fn duplicates(list: &[LiveActivity]) -> Vec<(String, usize)> {
     let mut out: Vec<(String, usize)> = vec![];
     for a in list {
@@ -124,15 +98,12 @@ pub fn duplicates(list: &[LiveActivity]) -> Vec<(String, usize)> {
     out
 }
 
-/// The problems this page's settings make (severity 2 error, 1 warning; message): the original's « Live Activities
-/// Config » error for each name two activities share.
 pub fn issues(p: &crate::core::model::Project) -> Vec<(u8, String)> {
     duplicates(&activities(p)).into_iter()
         .map(|(name, n)| (2, format!("Live Activities Config — {n} live activities are named \"{name}\". Give each one its own name in Settings > Live Activities.")))
         .collect()
 }
 
-/// A hex colour as typed: `RGB`, `RRGGBB` or `AARRGGBB`, with or without `#`. Its RGBA.
 pub fn parse_hex(s: &str) -> Option<[u8; 4]> {
     let h = s.trim().trim_start_matches('#');
     if !h.chars().all(|c| c.is_ascii_hexdigit()) { return None; }
@@ -147,12 +118,9 @@ pub fn parse_hex(s: &str) -> Option<[u8; 4]> {
         _ => None,
     }
 }
-/// `#RRGGBB`, or `#AARRGGBB` when not opaque.
 pub fn hex_text(c: [u8; 4]) -> String {
     if c[3] == 255 { format!("#{:02X}{:02X}{:02X}", c[0], c[1], c[2]) } else { format!("#{:02X}{:02X}{:02X}{:02X}", c[3], c[0], c[1], c[2]) }
 }
-/// The theme colours as the picker lists them (the original's order: its Semantic Colors after the accents), then
-/// the project's own.
 pub fn theme_colors(p: &crate::core::model::Project) -> Vec<(String, [u8; 4])> {
     const ORDER: [&str; 16] = ["Primary", "Secondary", "Tertiary", "Alternate", "Primary Text", "Secondary Text", "Primary Background",
         "Secondary Background", "Accent 1", "Accent 2", "Accent 3", "Accent 4", "Success", "Warning", "Error", "Info"];
@@ -165,7 +133,6 @@ pub fn theme_colors(p: &crate::core::model::Project) -> Vec<(String, [u8; 4])> {
     }
     out
 }
-/// An activity's accent as RGBA (a theme colour's light value), None when unset or unknown.
 pub fn accent_rgba(p: &crate::core::model::Project, accent: &str) -> Option<[u8; 4]> {
     if accent.trim().is_empty() { return None; }
     if accent.starts_with('#') { return parse_hex(accent); }
@@ -173,12 +140,8 @@ pub fn accent_rgba(p: &crate::core::model::Project, accent: &str) -> Option<[u8;
 }
 fn color(c: [u8; 4]) -> Color32 { Color32::from_rgba_unmultiplied(c[0], c[1], c[2], c[3]) }
 
-// ------------------------------------------------------------------------------------------------ the page
-
-/// What the delete confirmation is open for (the activity's index), kept in the context's memory.
 fn delete_id() -> Id { Id::new("live-activities-delete") }
 
-/// Draws the page.
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     kit::page(ui, "live-activities-scroll", |ui, card, x| content(app, ui, card, x));
     picker::show(app, ui);
@@ -205,7 +168,6 @@ fn content(app: &mut FlowApp, ui: &mut Ui, _card: Rect, x: f32) {
         let dups: Vec<String> = duplicates(&list).into_iter().map(|(n, _)| n).collect();
         let mut icon_pick = None;
         for i in 0..list.len() {
-            // 12 between cards, 13 under a folded one (02-…/35-premiere-carte-repliee).
             if i > 0 {
                 let folded = !ui.ctx().data(|d| d.get_temp::<bool>(Id::new(("live-activity", i - 1)).with("open")).unwrap_or(true));
                 kit::space(ui, if folded { 13.0 } else { 12.0 });
@@ -224,7 +186,6 @@ fn content(app: &mut FlowApp, ui: &mut Ui, _card: Rect, x: f32) {
     if list != before { store(app.project.scope(), &list); }
 }
 
-/// « What you need »: ⓘ, the bold title and the text wrapped under it, in the information banner the width of the page.
 fn need_banner(ui: &mut Ui, x: f32) {
     let r = kit::row(ui, 82.0);
     let rect = Rect::from_min_size(pos2(x, r.top()), vec2(kit::WIDE, 82.0));
@@ -235,7 +196,6 @@ fn need_banner(ui: &mut Ui, x: f32) {
     kit::paragraph(ui, pos2(x + 39.0, r.top() + 33.5), NEED_TEXT, regular(kit::BODY), MUTED, kit::WIDE - 39.0 - 4.0, 19.0);
 }
 
-/// The card shown while the list is empty; whether its « Add Live Activity » was clicked.
 fn empty_card(ui: &mut Ui, x: f32, width: f32) -> bool {
     let r = kit::row(ui, 90.0);
     let rect = Rect::from_min_size(pos2(x, r.top()), vec2(width, 90.0));
@@ -246,9 +206,7 @@ fn empty_card(ui: &mut Ui, x: f32, width: f32) -> bool {
     kit::primary_button(ui, button, icon::PLUS, "Add Live Activity", Id::new("live-activities-add-first"), true).clicked()
 }
 
-/// A tooltip under its target, centred on it (the original's for the trash can and the upload icon).
 fn tip_below(ui: &Ui, id: Id, target: Rect, tip_text: &str) { tip_below_at(ui, id, target, tip_text, 10.0) }
-/// [`tip_below`] `gap` under its target.
 fn tip_below_at(ui: &Ui, id: Id, target: Rect, tip_text: &str, gap: f32) {
     let hovered = ui.rect_contains_pointer(target);
     let since_id = id.with("tip-since");
@@ -273,7 +231,6 @@ fn square_icon(ui: &mut Ui, center: egui::Pos2, glyph: char, id: Id, tooltip: &s
     resp
 }
 
-/// `s` cut with « … » to fit `width` in `font`.
 fn elide(ui: &Ui, s: &str, font: FontId, width: f32) -> String {
     let w = |t: &str| ui.painter().layout_no_wrap(t.to_string(), font.clone(), TEXT).size().x;
     if w(s) <= width { return s.to_string(); }
@@ -287,8 +244,6 @@ fn elide(ui: &Ui, s: &str, font: FontId, width: f32) -> String {
     chars[..lo].iter().collect::<String>() + "..."
 }
 
-/// One activity's card (folded: its title row only). The activity is changed in place; true when its « Upload
-/// image » was clicked.
 fn activity_card(ui: &mut Ui, x: f32, width: f32, i: usize, a: &mut LiveActivity, dup: bool, accent: Option<[u8; 4]>) -> bool {
     let id = Id::new(("live-activity", i));
     let top = ui.cursor().top();
@@ -297,17 +252,13 @@ fn activity_card(ui: &mut Ui, x: f32, width: f32, i: usize, a: &mut LiveActivity
     let ix = x + 24.0;
     let right = x + width - 24.0;
     let cy = top + 32.0;
-    // The trash can and the template's badge, right of the title row.
     let trash = square_icon(ui, pos2(x + width - 32.0, cy), icon::TRASH, id.with("trash"), "Delete");
     if trash.clicked() { ui.ctx().data_mut(|d| d.insert_temp(delete_id(), i)); }
     let badge_text = ui.painter().layout_no_wrap(a.template.name().to_string(), regular(12.0), MUTED);
     let badge = Rect::from_min_max(pos2(x + width - 52.5 - badge_text.size().x - 18.0, cy - 12.0), pos2(x + width - 52.5, cy + 11.0));
     ui.painter().rect_filled(badge, 11.5, BADGE);
     ui.painter().galley(pos2(badge.left() + 9.0, badge.center().y - badge_text.size().y / 2.0), badge_text, MUTED);
-    // The title (bold, cut before the badge) and its chevron; a click folds the card.
     let title_room = right - 145.0 - ix;
-    // A long name a little too wide is drawn narrower (the original's face runs narrower on lower case: its 120
-    // letters fit before the badge), a longer one is cut.
     let full = ui.painter().layout_no_wrap(a.name.clone(), semibold(15.2), TEXT).size().x;
     let size = if full > title_room && full * 0.9 <= title_room { 15.2 * title_room / full } else { 15.2 };
     let title = elide(ui, &a.name, semibold(size), title_room);
@@ -345,7 +296,6 @@ fn activity_card(ui: &mut Ui, x: f32, width: f32, i: usize, a: &mut LiveActivity
     upload
 }
 
-/// A template to choose: its name (ticked when chosen) and its preview in the activity's accent. Whether clicked.
 fn template_card(ui: &mut Ui, r: Rect, id: Id, t: Template, chosen: bool, accent: Color32) -> bool {
     let resp = ui.interact(r, id, Sense::click());
     let p = ui.painter();
@@ -366,7 +316,6 @@ fn template_card(ui: &mut Ui, r: Rect, id: Id, t: Template, chosen: bool, accent
     resp.clicked()
 }
 
-/// The template's preview as the original draws it (Order #1042, Pizza order 12:45, Lions 2 – Hawks 1, place 4).
 pub fn preview(ui: &Ui, pv: Rect, t: Template, accent: Color32) {
     let p = ui.painter();
     p.rect(pv, 14, PREVIEW_FILL, Stroke::new(1.0, PREVIEW_EDGE), StrokeKind::Inside);
@@ -406,7 +355,6 @@ pub fn preview(ui: &Ui, pv: Rect, t: Template, accent: Color32) {
     }
 }
 
-/// The × that empties a field, inside its right edge; whether clicked.
 fn clear_button(ui: &mut Ui, field: Rect, id: Id) -> bool {
     let c = pos2(field.right() - 18.0, field.center().y);
     let r = Rect::from_center_size(c, vec2(18.0, 18.0));
@@ -416,8 +364,6 @@ fn clear_button(ui: &mut Ui, field: Rect, id: Id) -> bool {
     resp.clicked()
 }
 
-/// A field left with its caret at the end of a text too long for it keeps showing that end, as the original's
-/// (egui's TextEdit goes back to the start once it loses the focus): the text is painted over it, right-aligned.
 fn keep_end(ui: &Ui, rect: Rect, id: Id, e: &kit::Edit, saved: &str) {
     let flag = id.with("keep-end");
     if e.left {
@@ -426,7 +372,6 @@ fn keep_end(ui: &Ui, rect: Rect, id: Id, e: &kit::Edit, saved: &str) {
         ui.ctx().data_mut(|d| if at_end { d.insert_temp(flag, saved.to_string()) } else { d.remove::<String>(flag) });
     }
     if e.focused { return; }
-    // Only for the text it was left with.
     if ui.ctx().data(|d| d.get_temp::<String>(flag)).as_deref() != Some(saved) { return; }
     let galley = ui.painter().layout_no_wrap(saved.to_string(), regular(kit::BODY), TEXT);
     let inner = rect.shrink2(vec2(10.0, 0.0));
@@ -435,13 +380,11 @@ fn keep_end(ui: &Ui, rect: Rect, id: Id, e: &kit::Edit, saved: &str) {
     ui.painter().with_clip_rect(inner).galley(pos2(inner.right() - galley.size().x, rect.center().y - galley.size().y / 2.0), galley, TEXT);
 }
 
-/// DETAILS: Name, Android Channel Name, Description, Accent Color and Icon. True when « Upload image » was clicked.
 fn details(ui: &mut Ui, ix: f32, top: f32, i: usize, a: &mut LiveActivity, rgba: Option<[u8; 4]>) -> bool {
     let col = 480.0;
     let ix2 = ix + col + 16.0;
     kit::label(ui, ix, top + 300.0, "Name", true);
     kit::label(ui, ix2, top + 300.0, "Android Channel Name", false);
-    // Name: saved as typed; emptied, the default name until something is typed (left empty, it shows that name).
     let name_rect = Rect::from_min_size(pos2(ix, top + 314.0), vec2(col, 32.0));
     let name_id = Id::new(("live-activity-name", i));
     let e = kit::edit(ui, name_rect, name_id, &a.name, "", kit::any, kit::Border::Normal);
@@ -469,7 +412,6 @@ fn details(ui: &mut Ui, ix: f32, top: f32, i: usize, a: &mut LiveActivity, rgba:
     kit::label(ui, ix2, top + 442.0, "Icon", false);
     let accent_rect = Rect::from_min_size(pos2(ix, top + 456.0), vec2(col, 32.0));
     picker::field(ui, accent_rect, i, a, rgba);
-    // Icon: « Upload image » (the system's file dialog) and the upload icon, the image's name once there is one.
     let up = Rect::from_min_size(pos2(ix2, top + 456.0), vec2(139.0, 32.0));
     let mut upload = kit::button_response(ui, up, icon::UPLOAD, "Upload image", Id::new(("live-activity-upload", i))).clicked();
     if !a.icon.is_empty() {
@@ -482,8 +424,6 @@ fn details(ui: &mut Ui, ix: f32, top: f32, i: usize, a: &mut LiveActivity, rgba:
     upload
 }
 
-/// « Upload image »: the system's file dialog; the image chosen is copied with the project's media and becomes the
-/// activity's icon (cancelled: nothing changes, as the original).
 fn upload_icon(app: &mut FlowApp, a: &mut LiveActivity) {
     let Some(path) = crate::studio::file_dialog::FileDialog::new().add_filter("Images", &["png", "jpg", "jpeg"]).pick_file() else { return };
     match crate::render::media::import_file(&path, &crate::render::media::storage_dir(app.path.as_deref())) {
@@ -495,7 +435,6 @@ fn upload_icon(app: &mut FlowApp, a: &mut LiveActivity) {
     }
 }
 
-/// « Delete <Name>? »: the page veiled behind it (egui doesn't blur), Cancel and the red Delete.
 fn delete_dialog(app: &mut FlowApp, ui: &mut Ui) {
     let Some(i) = ui.ctx().data(|d| d.get_temp::<usize>(delete_id())) else { return };
     let mut list = stored(&app.project);
@@ -539,7 +478,6 @@ fn delete_dialog(app: &mut FlowApp, ui: &mut Ui) {
     if delete {
         list.remove(i);
         store(app.project.scope(), &list);
-        // The folding of the cards after it follows them.
         for k in i..list.len() {
             let next = ctx.data(|d| d.get_temp::<bool>(Id::new(("live-activity", k + 1)).with("open")));
             ctx.data_mut(|d| match next { Some(v) => d.insert_temp(Id::new(("live-activity", k)).with("open"), v), None => d.remove::<bool>(Id::new(("live-activity", k)).with("open")) });

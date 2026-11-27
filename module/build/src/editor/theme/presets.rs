@@ -1,9 +1,3 @@
-//! "Start from..." in the Theme panel (string 0x4296da0): "Explore theme presets" (0x3e81b10)
-//! opens "Preview Theme Colors" with Edit and Explore tabs, "Import from Coolors" (0x41b95a0)
-//! and "Extract from image". The presets, their fonts and colours were read from captures of the
-//! original's Explore list (evidence/original-screens20261113/theme, capture-tools/presets_vote.py,
-//! converted to sRGB; within ±2 of the app's values); their dark colours from the same list in dark
-//! mode (round14). Accents follow the brand colours, translucent as the default theme's.
 use crate::studio::*;
 use crate::core::model::*;
 use egui::{vec2, Color32, RichText, Stroke, Ui};
@@ -13,11 +7,7 @@ pub struct Preset {
     pub name: &'static str,
     pub heading: &'static str,
     pub body: &'static str,
-    /// Primary, Secondary, Tertiary, Alternate, Primary Text, Primary Background, Secondary Text,
-    /// Secondary Background (light mode).
     pub colors: [u32; 8],
-    /// The same in dark mode (round14/preset_dark_colors.json: the Explore list in dark mode,
-    /// sRGB from the capture's display profile, within ±2).
     pub dark: [u32; 8],
 }
 
@@ -41,7 +31,6 @@ fn hex(c: [u8; 4]) -> String {
     if c[3] == 255 { format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2]) } else { format!("#{:02x}{:02x}{:02x}{:02x}", c[3], c[0], c[1], c[2]) }
 }
 
-/// A theme with a preset's fonts and light colours; accents follow its brand colours.
 pub fn apply_preset(theme: &Theme, preset: &Preset) -> Theme {
     let mut next = theme.clone();
     next.heading_font = preset.heading.into();
@@ -62,7 +51,6 @@ pub fn apply_preset(theme: &Theme, preset: &Preset) -> Theme {
     next
 }
 
-/// The brand colours a list of colours fills, in order (Coolors palettes, extracted colours).
 pub fn apply_palette(theme: &Theme, palette: &[[u8; 4]]) -> Theme {
     let mut next = theme.clone();
     for (name, value) in ["Primary", "Secondary", "Tertiary", "Alternate"].iter().zip(palette) {
@@ -71,7 +59,6 @@ pub fn apply_palette(theme: &Theme, palette: &[[u8; 4]]) -> Theme {
     next
 }
 
-/// Hex colours in a Coolors URL ("https://coolors.co/264653-2a9d8f-…") or a copied list.
 pub fn parse_coolors(text: &str) -> Vec<[u8; 4]> {
     let mut out = vec![];
     for word in text.split(|c: char| !c.is_ascii_hexdigit()) {
@@ -82,8 +69,6 @@ pub fn parse_coolors(text: &str) -> Vec<[u8; 4]> {
     out
 }
 
-/// Main colours of an image: pixels quantised to 4 levels per channel, the most frequent
-/// buckets kept when they're not near-white, near-black or too close to one already chosen.
 pub fn extract_colors(image: &image::RgbaImage, count: usize) -> Vec<[u8; 4]> {
     let mut buckets: std::collections::HashMap<u32, (u64, [u64; 3])> = Default::default();
     let step = ((image.width() * image.height()) as usize / 40_000).max(1);
@@ -125,14 +110,12 @@ pub fn open_preview(ctx: &egui::Context, theme: &Theme, page: u64, tab: usize) {
     ctx.data_mut(|d| d.insert_temp(egui::Id::new(PREVIEW), Draft { theme: theme.clone(), tab, page, dark: false, preset: None }));
 }
 
-/// The example the original's dialog opens with (a Coolors "Object" export).
 const COOLORS_EXAMPLE: &str = "{\"Rich Black FOGRA 39\":\"070707\",\n\"Blue\":\"3a28de\",\n\"Turquoise\":\"34d1bf\",\n\"Cultured\":\"efefef\",\n\"Cerise\":\"d1345b\"}";
 
 pub fn open_coolors(ctx: &egui::Context) {
     ctx.data_mut(|d| d.insert_temp(egui::Id::new(COOLORS), COOLORS_EXAMPLE.to_string()));
 }
 
-/// A Coolors "Object" export (`{"Name":"rrggbb", ...}`): its entries in the object's order.
 pub fn parse_coolors_object(text: &str) -> Vec<(String, [u8; 4])> {
     let mut strings = vec![];
     let mut chars = text.chars();
@@ -151,7 +134,6 @@ pub fn parse_coolors_object(text: &str) -> Vec<(String, [u8; 4])> {
     }).filter(|(name, _)| !name.is_empty()).collect()
 }
 
-/// Import adds each entry as a Custom colour (light and dark the same), replacing one of that name.
 pub fn import_coolors(theme: &mut Theme, entries: &[(String, [u8; 4])]) {
     for (name, value) in entries {
         match theme.colors.iter_mut().skip(16).find(|c| c.name == *name) {
@@ -161,7 +143,6 @@ pub fn import_coolors(theme: &mut Theme, entries: &[(String, [u8; 4])]) {
     }
 }
 
-/// "Extract from image": pick a picture and preview its main colours as the brand colours.
 pub fn extract_from_image(editor: &mut Editor, ctx: &egui::Context) {
     let Some(path) = crate::studio::file_dialog::FileDialog::new().add_filter("Images", &["png", "jpg", "jpeg", "webp", "gif", "bmp"]).pick_file() else { return };
     match image::open(&path) {
@@ -175,7 +156,6 @@ pub fn extract_from_image(editor: &mut Editor, ctx: &egui::Context) {
     }
 }
 
-/// The dialogs, drawn every frame from the Theme panel's owner.
 pub fn dialogs(editor: &mut Editor, ctx: &egui::Context) {
     coolors_dialog(editor, ctx);
     preview_dialog(editor, ctx);
@@ -205,7 +185,6 @@ fn coolors_dialog(editor: &mut Editor, ctx: &egui::Context) {
         ui.add_space(16.0);
         let entries = parse_coolors_object(&text);
         ui.horizontal_top(|ui| {
-            // Where the original shows a picture of Coolors' export, the colours read so far.
             ui.allocate_ui(vec2(600.0, 376.0), |ui| {
                 ui.set_min_size(vec2(600.0, 376.0));
                 let rect = ui.max_rect();
@@ -269,7 +248,6 @@ fn preview_dialog(editor: &mut Editor, ctx: &egui::Context) {
         ui.add_space(12.0);
         let body_height = height - 120.0;
         ui.horizontal_top(|ui| {
-            // Left: the page shown with the draft theme.
             ui.vertical(|ui| {
                 ui.set_width(330.0);
                 ui.label(RichText::new("Select page").size(12.0).color(MUTED));
@@ -351,7 +329,6 @@ fn edit_tab(ui: &mut Ui, draft: &mut Draft, project: &Project) {
     }
     ui.label(RichText::new("Common Colors").font(fullapp_ui::control::bold(13.0)).color(TEXT));
     ui.add_space(8.0);
-    // Colours used on the project's widgets that aren't theme colours yet.
     let id = ui.make_persistent_id("theme-common-colors");
     let mut found: Option<Vec<[u8; 4]>> = ui.data(|d| d.get_temp(id));
     ui.vertical_centered(|ui| {
@@ -438,7 +415,6 @@ fn preset_card(ui: &mut Ui, title: &str, heading: &str, body: &str, colors: [[u8
 }
 
 fn explore_tab(ui: &mut Ui, draft: &mut Draft, current: &Theme) {
-    // The utility colours in the order the cards show them.
     let order = ["Primary", "Secondary", "Tertiary", "Alternate", "Primary Text", "Primary Background", "Secondary Text", "Secondary Background"];
     let pick = |theme: &Theme| order.map(|n| theme.colors.iter().find(|c| c.name == n).map(|c| c.light).unwrap_or([0, 0, 0, 255]));
     egui::Frame::new().stroke(Stroke::new(1.0, fullapp_ui::control::EDITOR_CARD_BORDER)).corner_radius(10).show(ui, |ui| {
@@ -476,7 +452,6 @@ mod tests {
         for (x, _, p) in img.enumerate_pixels_mut() { *p = if x < 20 { image::Rgba([200, 30, 40, 255]) } else { image::Rgba([30, 60, 200, 255]) }; }
         let colors = extract_colors(&img, 4);
         assert_eq!(colors.len(), 2);
-        // Coolors' Object export becomes Custom colours, in order, named by its keys (round16).
         let entries = parse_coolors_object(COOLORS_EXAMPLE);
         let names: Vec<&str> = entries.iter().map(|(n, _)| n.as_str()).collect();
         assert_eq!(names, ["Rich Black FOGRA 39", "Blue", "Turquoise", "Cultured", "Cerise"]);

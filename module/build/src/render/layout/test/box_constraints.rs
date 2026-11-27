@@ -1,5 +1,3 @@
-//! rendering/box_constraints_test.dart.
-
 use crate::render::layout::geom::{Constraints, Size};
 
 const C: Constraints = Constraints::new(3.0, 7.0, 11.0, 17.0);
@@ -92,14 +90,12 @@ fn box_constraints_constrain_size_and_attempt_to_preserve_aspect_ratio_can_handl
     assert_eq!(c.constrain_size_and_attempt_to_preserve_aspect_ratio(Size::new(15.0, 0.0)), Size::new(15.0, 10.0));
 }
 
-// The operations the layout relies on, with Flutter's arithmetic (box.dart:190-330).
 #[test]
 fn box_constraints_operations() {
     let c = Constraints::new(10.0, 100.0, 20.0, 200.0);
     assert_eq!(c.deflate(crate::render::layout::geom::Edges::all(15.0)), Constraints::new(0.0, 70.0, 0.0, 170.0));
     assert_eq!(c.deflate(crate::render::layout::geom::Edges::all(200.0)), Constraints::new(0.0, 0.0, 0.0, 0.0));
     assert_eq!(c.loosen(), Constraints::new(0.0, 100.0, 0.0, 200.0));
-    // enforce clamps every bound of the inner constraints into the outer ones.
     assert_eq!(Constraints::tight_for(Some(300.0), None).enforce(c), Constraints::new(100.0, 100.0, 20.0, 200.0));
     assert_eq!(Constraints::expand().enforce(c), Constraints::new(100.0, 100.0, 200.0, 200.0));
     assert_eq!(c.tighten(Some(5.0), Some(50.0)), Constraints::new(10.0, 10.0, 50.0, 50.0));

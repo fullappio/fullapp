@@ -1,7 +1,6 @@
 use egui::{ColorImage, TextureId};
 use std::collections::HashMap;
 
-/// Rasterize egui meshes in framebuffer coordinates using the native canvas audit rules.
 pub fn rasterize(
     jobs: &[egui::ClippedPrimitive],
     textures: &HashMap<TextureId, ColorImage>,
@@ -54,9 +53,6 @@ pub fn rasterize(
                     if !job.clip_rect.contains(p) {
                         continue;
                     }
-                    // A pixel centre on an edge two triangles share must be drawn once, as a GPU's
-                    // fill rule does; nudging the sample off the edge picks exactly one of them
-                    // (otherwise translucent rounded fills got a dark doubled rim in captures).
                     let q = p + egui::vec2(1.0e-3, 1.7e-3);
                     let (qa, qb) = (
                         edge(v[1].pos, v[2].pos, q) / area,
@@ -65,7 +61,6 @@ pub fn rasterize(
                     if qa < 0.0 || qb < 0.0 || 1.0 - qa - qb < 0.0 {
                         continue;
                     }
-                    // Colours and texture coordinates still come from the pixel centre itself.
                     let a = (edge(v[1].pos, v[2].pos, p) / area).max(0.0);
                     let b = (edge(v[2].pos, v[0].pos, p) / area).max(0.0);
                     let c = (1.0 - a - b).max(0.0);

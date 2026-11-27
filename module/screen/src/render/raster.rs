@@ -68,7 +68,6 @@ pub fn sample(img: &RgbaImage, uv: Vec2) -> Rgba<u8> {
         (1. - tx) * ty,
         tx * ty,
     ];
-    // Interpolate premultiplied color to keep transparent edges clean.
     let a: f32 = (0..4).map(|i| p[i][3] as f32 * weights[i]).sum();
     let mut out = Rgba([0, 0, 0, a.round() as u8]);
     if a > 0. {
@@ -99,7 +98,6 @@ pub fn triangle(
 ) {
     triangle_impl(out, depth, v, texture, tint, light, None);
 }
-/// Parameters for the upstream MeshStandardMaterial lighting model.
 #[derive(Clone, Copy)]
 pub struct Surface<'a> {
     pub color: Vec3,
@@ -161,7 +159,6 @@ fn triangle_impl(
                 edge(p[2], p[0], pixel) / area,
                 edge(p[0], p[1], pixel) / area,
             ];
-            // Half-open edge ownership prevents an alpha seam along the quad diagonal.
             if b.iter().any(|b| *b < 0.) {
                 continue;
             }
@@ -189,7 +186,6 @@ fn triangle_impl(
                     + surface.normals[1] * weights.y
                     + surface.normals[2] * weights.z)
                     .normalize_or_zero();
-                // Projection reverses Y; a negative area is the back face.
                 if area < 0. {
                     normal = -normal;
                 }
@@ -326,7 +322,6 @@ pub fn rounded(img: &mut RgbaImage, radius: f32) {
     }
 }
 
-/// Quadratic corners used by the original 3D display texture.
 pub fn rounded_quadratic(image: &mut RgbaImage, radius: f32) {
     let r = radius
         .min(image.width() as f32 / 2.)

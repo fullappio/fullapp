@@ -1,4 +1,3 @@
-//! App State and schema field tables aligned with captures 202–206.
 use crate::studio::*;
 use crate::core::model::*;
 use egui::{vec2, RichText, Ui};
@@ -46,7 +45,6 @@ pub fn page(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
                 crate::core::project_setting::state::SECURE_PERSISTED.set(editor.project.scope(), secure);
             }
             ui.label("Secure persisted fields");
-            // ⚠ with the original's text (panels/08-appvalues/hover-warn).
             ui.label(RichText::new("⚠").color(crate::studio::YELLOW)).on_hover_ui(|ui| {
                 ui.set_max_width(334.0);
                 ui.label(RichText::new("Enable encrypted local storage for persisted app\nstate fields.").size(13.0));
@@ -110,7 +108,6 @@ pub fn page(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
         &mut *editor.project.part(|p| &mut p.app_state)
     };
     if constant && values.is_empty() {
-        // panels/08-appvalues/02-constants.
         ui.add_space((ui.available_height() / 2.0 - 120.0).max(20.0));
         ui.vertical_centered(|ui| {
             let path = &*crate::repo::root().join("asset/empty-app-constants.png").to_string_lossy().into_owned();
@@ -143,10 +140,6 @@ pub(crate) fn type_names(project: &Project) -> Vec<String> {
         .collect()
 }
 
-/// An app value's default as the original's App State shows it (the user's VocoStar, FlutterFlow 7.2.44:
-/// evidence/vocostar-panels-20261120/flutterflow/09): a field with its type's icon (# for a number, T for a text, a
-/// calendar for a date) and the type in grey until a value is typed; a list « ≡ List < String > › » and a struct
-/// « + Tap to Edit Fields », opening their value (JSON) in place when clicked.
 fn default_cell(ui: &mut Ui, value: &mut Variable, width: f32) {
     let editing_id = ui.id().with("editing-default");
     let compound = value.is_list || value.ty == VarType::DataType;
@@ -157,7 +150,6 @@ fn default_cell(ui: &mut Ui, value: &mut Variable, width: f32) {
     let icon = |ui: &Ui, glyph: &str, font: egui::FontId| { ui.painter().text(rect.left_center() + vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, glyph, font, MUTED); };
     if compound && !editing {
         if value.is_list {
-            // Three lines (the list icon).
             let c = rect.left_center() + vec2(14.0, 0.0);
             for dy in [-4.0, 0.0, 4.0] { ui.painter().line_segment([c + vec2(-5.0, dy), c + vec2(5.0, dy)], egui::Stroke::new(1.2, MUTED)); }
             ui.painter().text(rect.right_center() - vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, '\u{e06f}'.to_string(), lucide('\u{e06f}'), MUTED);
@@ -209,10 +201,8 @@ pub(crate) fn field_table(
     egui::ScrollArea::horizontal()
         .id_salt("field_table_scroll")
         .show(ui, |ui| {
-            // App State's table starts 12 inside the page (the original's 86 for a content at 72).
             if persisted { ui.add_space(12.0); }
             let available = ui.available_width().max(680.0);
-            // Data types leave 28 free to the card's edge (the table ends at 1428, the content at 1456).
             let table_width = if duplicate { (available - 28.0).max(680.0) } else { available };
             let columns = if persisted { 5.0 } else { 4.0 };
             let usable = table_width - 8.0 * (columns - 1.0);
@@ -227,8 +217,6 @@ pub(crate) fn field_table(
                 .min_row_height(if persisted { 32.0 } else { 36.0 })
                 .spacing(vec2(8.0, 8.0))
                 .show(ui, |ui| {
-                    // panels/07-datatypes/hover-fieldinfo.
-                    // Data types show ⓘ beside Field Name and Default Value (panels/07-datatypes); app values don't (panels/08-appvalues).
                     let name_label = table_header(ui, name_width, "Field Name", duplicate, false);
                     if duplicate { name_label.on_hover_text("Double click the field name to rename it."); }
                     table_label(ui, type_width, RichText::new("Data Type").color(MUTED));
@@ -272,7 +260,6 @@ pub(crate) fn field_table(
                             } else if !duplicate {
                                 default_cell(ui, value, default_width);
                             } else {
-                                // The original's data type field stops 38 short of Actions (capture 00-page).
                                 ui.add_sized([default_width - 32.0, 32.0], egui::TextEdit::singleline(&mut value.default));
                             }
                         });
@@ -352,7 +339,6 @@ pub(crate) fn field_table(
             .show(ui.ctx(), |ui| {
                 crate::editor::canvas::workspace::resource_style(ui);
                 ui.set_width(300.0);
-                // As FlutterFlow's name field: what isn't a letter, a digit or `_` is dropped as it is typed.
                 if ui.add(
                     egui::TextEdit::singleline(&mut value.name)
                         .hint_text("Field Name")
@@ -377,8 +363,6 @@ pub(crate) fn field_table(
                 if persisted {
                     ui.checkbox(&mut value.persisted, "Persisted");
                 }
-                // FlutterFlow's check and messages (variableNameValidator, 7.2.41: shots/chasse-bugs/ff/C8): « class »
-                // was taken here ("Enter a valid field name" for less), and its export didn't compile.
                 let others: Vec<&str> = other_names.iter().map(String::as_str)
                     .chain(names.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, n)| n.as_str())).collect();
                 error = crate::editor::property::inspector::variable_name_error(&value.name, &others);
@@ -389,7 +373,6 @@ pub(crate) fn field_table(
                     done = true;
                 }
             });
-        // A name FlutterFlow refuses isn't kept: closed with one, the field gets back the name it had.
         let original = editor_id.with("original");
         if !open || done {
             if error.is_some() {
@@ -441,7 +424,6 @@ fn table_label(ui: &mut Ui, width: f32, text: RichText) -> egui::Response {
     ).inner
 }
 
-/// A column title: « Field Name » starts after the drag handle, the ⓘ follows it, « Actions » is centred.
 fn table_header(ui: &mut Ui, width: f32, text: &str, info: bool, centre: bool) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(vec2(width, 32.0), egui::Sense::hover());
     let font = egui::FontId::new(13.0, egui::FontFamily::Name("storyboard".into()));
@@ -457,7 +439,6 @@ fn table_header(ui: &mut Ui, width: f32, text: &str, info: bool, centre: bool) -
     }
     response
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -499,7 +480,6 @@ mod tests {
         let shared = crate::export::codegen::app_state_file(&project).text;
         assert!(shared.contains("List<int> _counts = [1, 2, 3]"));
         assert!(shared.contains("prefs.setString('counts', jsonEncode("));
-        // The key of the apps exported before (`ff_counts`) is read when the new one is absent.
         assert!(shared.contains("prefs.get('counts') ?? prefs.get('ff_counts')"), "{shared}");
         assert!(shared.contains("(value as List).map((item) => (item as num).toInt()).toList()"));
         project

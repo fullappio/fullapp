@@ -1,5 +1,3 @@
-//! App generation and image references within the current Design.
-
 use std::path::PathBuf;
 use std::sync::mpsc::{self, TryRecvError};
 
@@ -29,7 +27,6 @@ impl App {
                     .desired_rows(3)
                     .hint_text("Describe the app and the screens you want to add…"),
             );
-            // Build's segmented controls: the device, then how to generate
             let device = kit::segmented(ui, "design_generation_device", &[(None, "Mobile"), (None, "Desktop")], self.generation_desktop as usize);
             self.generation_desktop = device == 1;
             let enabled = self.ai_enabled();

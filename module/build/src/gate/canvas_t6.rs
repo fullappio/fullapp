@@ -1,14 +1,3 @@
-//! Gate T6 (PLAN_MIGRATION.md, phase 5): the canvas against Flutter, image by image.
-//!
-//! The cases ([`cases`]) are pages of one project. `cargo test canvas_t6_export -- --ignored` writes that project's
-//! generated code into golden/canvas/ (lib/, pubspec.yaml, the list lib/t6_cases.dart); `flutter test
-//! --update-goldens` there renders each page with Flutter into golden/canvas/ref/<widget>/<case>.png, and each
-//! node's box into ref/<widget>/<case>.boxes.json; `cargo test canvas_t6 -- --ignored --nocapture` draws the same
-//! pages with the canvas (no frame, no status bar, no safe area: only the page) at the same logical size and pixel
-//! ratio, and scores each pair: the images, and the canvas's boxes against Flutter's (conception § 3.10, the dump
-//! format `[{ id, kind, role, rect }]` in dp, from the exact engine's dump). golden/canvas/run.sh does the three;
-//! golden/canvas/README.md has the baseline and how to read the scores.
-
 #[cfg(test)]
 pub(crate) mod tests {
     use crate::core::model::{Align9, ColorRef, CrossAxis, Kind, MainAxis, Node, Project, SizeMode, TextAlignment, TextOverflowMode};
@@ -16,16 +5,10 @@ pub(crate) mod tests {
     use std::collections::HashMap;
     use std::path::{Path, PathBuf};
 
-    /// The device pixel ratio of both images (a Retina screen at 100 %).
     const DPR: f32 = 2.0;
-    /// A pixel matches when no channel differs by more than this (antialiasing, colour rounding).
     const TOLERANCE: i32 = 16;
-    /// A pixel is content (not the page's background) past this difference.
     const CONTENT: i32 = 12;
-    /// A pixel belongs to the nearest layout colour (or the background) within this.
     const COLOR_MATCH: i32 = 24;
-    /// Pieces of one colour this many pixels apart or less (across, down) are one region: the glyphs of a line join
-    /// into one box, the lines of a paragraph stay apart.
     const MERGE: (i32, i32) = (10, 2);
 
     pub struct Case {
@@ -34,8 +17,6 @@ pub(crate) mod tests {
         pub size: [f32; 2],
         pub root: Node,
     }
-
-    // ------------------------------------------------------------------ cases
 
     fn boxed(w: f32, h: f32, color: &str) -> Node {
         Node::new(Kind::Container).with(|p| {
@@ -94,13 +75,11 @@ pub(crate) mod tests {
         n
     }
 
-    /// Main Axis Size: min (a field of the widget's inspector, as the panel writes it).
     fn min_size(mut n: Node) -> Node {
         crate::widget::field::write(&mut n.props, "mainAxisSize", crate::core::bindings::Input::literal(crate::core::model::VarType::String, "min"));
         n
     }
 
-    /// A Container sized by its constraints and its child (Width and Height Auto).
     fn auto(color: &str) -> Node {
         boxed(0.0, 0.0, color).with(|p| { p.width_mode = SizeMode::Auto; p.height_mode = SizeMode::Auto; })
     }
@@ -137,20 +116,14 @@ pub(crate) mod tests {
     }
 
     const LONG: &str = "The quick brown fox jumps over the lazy dog, then naps in the warm afternoon sun.";
-    /// The local pictures of the image cases (golden/canvas/image, relative to the crate: the canvas reads them from
-    /// there, the export copies them into the Flutter project's assets/images/).
     const WIDE: &str = "golden/canvas/image/t6_wide.png";
     const TALL: &str = "golden/canvas/image/t6_tall.png";
 
-    /// The text-free cases of family 1 (conception § 3.11: Container, Row, Column, Flex, Stack, Wrap, Spacer,
-    /// Divider, VerticalDivider): coloured boxes only, so their boxes isolate the layout from the text engine. They
-    /// come after the first set so its node ids stay put.
     fn layout_cases() -> Vec<Case> {
         let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
         let s = [240.0, 160.0];
         let b = |w, h, color| boxed(w, h, color);
         vec![
-            // Row: the alignments the first set leaves out, Main Axis Size, Expanded / Flexible, Align around a child.
             c("flex_row", "main_end", s, row(MainAxis::End, CrossAxis::Center, three())),
             c("flex_row", "main_space_around", s, row(MainAxis::SpaceAround, CrossAxis::Center, three())),
             c("flex_row", "cross_center", s, row(MainAxis::Start, CrossAxis::Center, uneven())),
@@ -171,7 +144,6 @@ pub(crate) mod tests {
                 row(MainAxis::Center, CrossAxis::Start, uneven()),
                 row(MainAxis::SpaceEvenly, CrossAxis::End, three()),
             ])),
-            // Column
             c("flex_column", "main_end", s, column(MainAxis::End, CrossAxis::Start, three())),
             c("flex_column", "main_space_between", s, column(MainAxis::SpaceBetween, CrossAxis::Start, three())),
             c("flex_column", "main_space_evenly", s, column(MainAxis::SpaceEvenly, CrossAxis::Start, three())),
@@ -188,10 +160,8 @@ pub(crate) mod tests {
                 column(MainAxis::Center, CrossAxis::End, three()),
                 column(MainAxis::SpaceAround, CrossAxis::Start, uneven()),
             ])),
-            // Flex (a Row or a Column chosen by Is Horizontal)
             c("flex", "horizontal", s, layout(Kind::Flex, three(), |p| { *p.flex_horizontal_mut() = true; *p.main_axis_mut() = MainAxis::SpaceBetween; *p.cross_axis_mut() = CrossAxis::Center; })),
             c("flex", "vertical", s, layout(Kind::Flex, three(), |p| { *p.main_axis_mut() = MainAxis::Center; *p.cross_axis_mut() = CrossAxis::End; })),
-            // Stack: children placed by their own Align (the export has no Positioned), a sized Stack, a filling child.
             c("stack_align", "aligned_children", s, layout(Kind::Stack, vec![
                 b(160.0, 100.0, "Alternate"), aligned(b(40.0, 30.0, "Primary"), "1,1"), aligned(b(40.0, 30.0, "Secondary"), "-1,1"),
             ], |p| *p.align_mut() = Align9::TOP_LEFT)),
@@ -203,7 +173,6 @@ pub(crate) mod tests {
                 p.height = 120.0;
             })),
             c("stack_align", "fill_child", s, layout(Kind::Stack, vec![fill("Alternate"), b(60.0, 40.0, "Primary")], |p| *p.align_mut() = Align9 { x: 1, y: 1 })),
-            // Wrap
             c("wrap", "start", s, wrap(six(false), |_| {})),
             c("wrap", "center", s, wrap(six(false), |p| p.form_mut().wrap_alignment = "Center".into())),
             c("wrap", "end", s, wrap(six(false), |p| p.form_mut().wrap_alignment = "End".into())),
@@ -212,7 +181,6 @@ pub(crate) mod tests {
             c("wrap", "cross_center", s, wrap(six(true), |p| { p.form_mut().wrap_cross = "Center".into(); p.form_mut().run_spacing = 12.0; })),
             c("wrap", "cross_end", s, wrap(six(true), |p| { p.form_mut().wrap_cross = "End".into(); *p.spacing_mut() = 4.0; })),
             c("wrap", "vertical", s, wrap(six(false), |p| { p.form_mut().wrap_vertical = true; p.form_mut().run_spacing = 10.0; })),
-            // Container: constraints, padding, alignment, border
             c("box", "max_constraints", s, auto("Primary").with(|p| { p.container_mut().max_width = 120.0; p.container_mut().max_height = 80.0; })),
             c("box", "min_constraints", s, row(MainAxis::Start, CrossAxis::Start, vec![
                 with_child(auto("Alternate").with(|p| { p.container_mut().min_width = 100.0; p.container_mut().min_height = 60.0; }), b(40.0, 20.0, "Primary"))])),
@@ -226,7 +194,6 @@ pub(crate) mod tests {
             c("box", "nested_padding", s, with_child(b(200.0, 140.0, "Alternate").with(|p| p.padding = [12.0; 4]),
                 with_child(auto("Secondary").with(|p| p.padding = [8.0; 4]), fill("Primary")))),
             c("box", "auto_in_row", s, row(MainAxis::Center, CrossAxis::Center, vec![with_child(auto("Alternate").with(|p| p.padding = [10.0; 4]), b(40.0, 40.0, "Primary"))])),
-            // Divider and VerticalDivider
             c("divider", "in_column", s, column(MainAxis::Start, CrossAxis::Start, vec![b(80.0, 30.0, "Primary"), divider(|_| {}), b(80.0, 30.0, "Secondary")])),
             c("divider", "in_column_indent", s, column(MainAxis::Start, CrossAxis::Start, vec![b(80.0, 30.0, "Primary"), divider(|p| {
                 p.height = 30.0;
@@ -239,12 +206,10 @@ pub(crate) mod tests {
             c("divider", "vertical_in_row", s, row(MainAxis::Start, CrossAxis::Center, vec![b(40.0, 40.0, "Primary"), Node::new(Kind::VerticalDivider), b(40.0, 40.0, "Secondary")])),
             c("divider", "vertical_in_column", s, column(MainAxis::Start, CrossAxis::Center, vec![b(40.0, 30.0, "Primary"),
                 Node::new(Kind::VerticalDivider).with(|p| { p.height = 50.0; *p.border_width_mut() = 6.0; p.form_mut().line_width = Some(30.0); }), b(40.0, 30.0, "Secondary")])),
-            // Spacer
             c("spacer", "in_row", s, row(MainAxis::Start, CrossAxis::Center, vec![b(40.0, 40.0, "Primary"), spacer(1), b(40.0, 40.0, "Secondary")])),
             c("spacer", "row_flex", s, row(MainAxis::Start, CrossAxis::Center, vec![b(40.0, 40.0, "Primary"), spacer(1), b(40.0, 40.0, "Secondary"), spacer(2), b(40.0, 40.0, "Tertiary")])),
             c("spacer", "in_column", s, column(MainAxis::Start, CrossAxis::Start, vec![b(40.0, 40.0, "Primary"), spacer(1), b(40.0, 40.0, "Secondary")])),
             c("spacer", "with_expanded", s, row(MainAxis::Start, CrossAxis::Center, vec![flexed(b(10.0, 40.0, "Primary"), 1), spacer(2), b(40.0, 40.0, "Secondary")])),
-            // Scrolling Row and Column, one inside the other (scrolled to the start)
             c("scroll", "column", s, scrolling(column(MainAxis::Start, CrossAxis::Start, (0..5).map(|i| b(60.0, 50.0, ["Primary", "Secondary", "Tertiary"][i % 3])).collect()))),
             c("scroll", "row", s, scrolling(row(MainAxis::Start, CrossAxis::Center, (0..5).map(|i| b(70.0, 40.0, ["Primary", "Secondary", "Tertiary"][i % 3])).collect()))),
             c("scroll", "nested", s, scrolling(column(MainAxis::Start, CrossAxis::Start, vec![
@@ -256,16 +221,12 @@ pub(crate) mod tests {
         ]
     }
 
-    /// The first set (PLAN_MIGRATION.md, phase 5): Container, Padding / Align, Row, Column, Stack and Text, each case
-    /// small and about one setting. Each is the root of its own page.
     pub fn cases() -> Vec<Case> {
         let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
         let s = [240.0, 160.0];
         let wide = [280.0, 160.0];
-        // Room around a box so its shadow isn't cut by the page's edge.
         let around = |n: Node| layout(Kind::Column, vec![n], |p| p.padding = [30.0; 4]);
         vec![
-            // Container
             c("container", "size", s, boxed(120.0, 80.0, "Primary")),
             c("container", "fill_custom", s, boxed(100.0, 60.0, "Primary").with(|p| *p.fill_mut() = custom(0x2E7D32))),
             c("container", "radius", s, boxed(140.0, 90.0, "Primary").with(|p| *p.radius_mut() = 16.0)),
@@ -290,12 +251,10 @@ pub(crate) mod tests {
             }),
             c("container", "shadow", s, around(boxed(120.0, 80.0, "Secondary Background").with(|p| { *p.radius_mut() = 12.0; *p.elevation_mut() = 4.0; }))),
             c("container", "circle", s, boxed(100.0, 100.0, "Secondary").with(|p| *p.circular_mut() = true)),
-            // Padding and Align (the common props: the Padding and Align around a widget)
             c("common", "padding_text", s, layout(Kind::Column, vec![text("Padded text", "Body Medium").with(|p| p.padding = [20.0, 12.0, 0.0, 0.0])], |_| {})),
             c("common", "padding_row", s, row(MainAxis::Start, CrossAxis::Center, three()).with(|p| p.padding = [16.0, 24.0, 16.0, 0.0])),
             c("common", "align_center", s, column(MainAxis::Start, CrossAxis::Start, vec![aligned(boxed(60.0, 40.0, "Primary"), "0,0")])),
             c("common", "align_end", s, column(MainAxis::Start, CrossAxis::Start, vec![aligned(boxed(60.0, 40.0, "Primary"), "1,0")])),
-            // Row
             c("row", "main_start", s, row(MainAxis::Start, CrossAxis::Center, three())),
             c("row", "main_center", s, row(MainAxis::Center, CrossAxis::Center, three())),
             c("row", "main_space_between", s, row(MainAxis::SpaceBetween, CrossAxis::Center, three())),
@@ -305,7 +264,6 @@ pub(crate) mod tests {
             c("row", "spacing", s, row(MainAxis::Start, CrossAxis::Center, three()).with(|p| *p.spacing_mut() = 12.0)),
             c("row", "expanded", s, row(MainAxis::Start, CrossAxis::Center,
                 vec![boxed(40.0, 40.0, "Primary"), flexed(boxed(100.0, 40.0, "Secondary"), 1), flexed(boxed(100.0, 40.0, "Tertiary"), 2)])),
-            // Column
             c("column", "main_start", s, column(MainAxis::Start, CrossAxis::Start, three())),
             c("column", "main_center", s, column(MainAxis::Center, CrossAxis::Start, three())),
             c("column", "main_space_around", s, column(MainAxis::SpaceAround, CrossAxis::Start, three())),
@@ -314,11 +272,9 @@ pub(crate) mod tests {
             c("column", "spacing", s, column(MainAxis::Start, CrossAxis::Start, three()).with(|p| *p.spacing_mut() = 10.0)),
             c("column", "expanded", s, column(MainAxis::Start, CrossAxis::Start,
                 vec![boxed(80.0, 30.0, "Primary"), flexed(boxed(80.0, 100.0, "Secondary"), 1), flexed(boxed(80.0, 100.0, "Tertiary"), 2)])),
-            // Stack
             c("stack", "top_left", s, layout(Kind::Stack, vec![boxed(160.0, 100.0, "Alternate"), boxed(60.0, 40.0, "Primary")], |p| *p.align_mut() = Align9::TOP_LEFT)),
             c("stack", "center", s, layout(Kind::Stack, vec![boxed(160.0, 100.0, "Alternate"), boxed(60.0, 40.0, "Primary")], |p| *p.align_mut() = Align9::CENTER)),
             c("stack", "bottom_end", s, layout(Kind::Stack, vec![boxed(160.0, 100.0, "Alternate"), boxed(60.0, 40.0, "Primary")], |p| *p.align_mut() = Align9 { x: 1, y: 1 })),
-            // Text
             c("text", "body_medium", s, text("Hello World", "Body Medium")),
             c("text", "label_small", s, text("Label small, muted", "Label Small")),
             c("text", "title_large", s, text("Title Large", "Title Large")),
@@ -349,7 +305,6 @@ pub(crate) mod tests {
         ].into_iter().chain(layout_cases()).collect()
     }
 
-    /// Each node of a tree, parents first.
     fn walk<'a>(n: &'a Node, out: &mut Vec<&'a Node>) {
         out.push(n);
         for c in &n.children { walk(c, out); }
@@ -362,8 +317,6 @@ pub(crate) mod tests {
         for c in &mut n.children { renumber(c, next); }
     }
 
-    /// The nodes Flutter doesn't build (no box to measure): the pages of a PageView or a TabBar other than the one
-    /// shown at first (`PageView` lays out no page past its viewport: no cache extent), with their content.
     pub(crate) fn unbuilt(root: &Node) -> std::collections::HashSet<u64> {
         let mut out = std::collections::HashSet::new();
         let mut all = vec![];
@@ -379,14 +332,12 @@ pub(crate) mod tests {
                     let shown = (n.props.tab_bar().initial_index as usize).min(pages.len().saturating_sub(1));
                     pages.into_iter().enumerate().filter(|(i, _)| *i != shown).map(|(_, c)| c).collect()
                 }
-                // `PageView(viewportFraction:)` builds the pages that meet the view, the shown one centred (no cache).
                 Kind::Carousel => {
                     let c = n.props.carousel();
                     let count = n.children.len();
                     let shown = (c.initial_index as usize).min(count.saturating_sub(1));
                     let f = c.viewport_fraction as f64;
                     n.children.iter().enumerate().filter(|(i, _)| {
-                        // The page of item i, the shown page being 0: around it when infinite.
                         let k = if c.loop_items {
                             let d = (*i + count - shown) % count;
                             if d > count / 2 { d as f64 - count as f64 } else { d as f64 }
@@ -408,27 +359,20 @@ pub(crate) mod tests {
         out
     }
 
-    /// Whether a case has text (its boxes then also depend on the text engine).
     fn has_text(c: &Case) -> bool {
         let mut nodes = vec![];
         walk(&c.root, &mut nodes);
         nodes.iter().any(|n| n.kind == Kind::Text)
     }
 
-    /// The device every case is drawn on: a desktop of the case's logical size (square corners, no frame, no safe
-    /// area), so the page is the whole image.
     fn device(size: [f32; 2]) -> crate::editor::canvas::screen::Device {
         crate::editor::canvas::screen::Device { name: "T6", w: size[0], h: size[1], kind: crate::editor::canvas::screen::DeviceKind::Desktop, island: false }
     }
 
-    /// The platform Flutter emulates for a device (decision 2 of the phase 5, PLAN_MIGRATION.md): iOS for an iPhone,
-    /// Android for every other device. The references are made on it (`debugDefaultTargetPlatformOverride`).
     fn platform(device: &crate::editor::canvas::screen::Device) -> &'static str {
         if device.name.starts_with("iPhone") { "TargetPlatform.iOS" } else { "TargetPlatform.android" }
     }
 
-    /// The cases of the later steps of the phase 5 (conception § 3.11), each set in a block of ids of its own (see
-    /// [`project`]) so sets written side by side keep their node ids: step 4 (family 2), block 200.
     fn family2_cases() -> Vec<Case> {
         let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
         let s = [240.0, 160.0];
@@ -446,22 +390,17 @@ pub(crate) mod tests {
         let auto_size = |p: &mut crate::core::model::WidgetProps| { p.width_mode = SizeMode::Auto; p.height_mode = SizeMode::Auto; };
         let wrapper = |kind: Kind, child: Option<Node>, f: &dyn Fn(&mut crate::core::model::WidgetProps)| { let mut n = Node::new(kind).with(f); n.children = child.into_iter().collect(); n };
         vec![
-            // Icon: SizedBox(size) › Center › glyph.
             c("icon", "sizes", s, top(vec![icon(24.0), icon(40.0).with(|p| p.padding = [8.0; 4]), icon(16.0)])),
             c("icon", "row", s, row(MainAxis::Start, CrossAxis::Center, vec![icon(16.0), icon(32.0), icon(48.0).with(|p| *p.color_mut() = ColorRef::theme("Primary"))])),
             c("icon", "centered", s, column(MainAxis::Center, CrossAxis::Center, vec![icon(36.0).with(|p| *p.icon_mut() = "favorite".into())])),
-            // IconButton (FullIconButton): Material › InkWell › SizedBox(buttonSize) › Center › Icon.
             c("icon_button", "default", s, top(vec![icon_button(&|_| {})])),
             c("icon_button", "large_border", s, top(vec![icon_button(&|p| { p.width = 64.0; *p.icon_size_mut() = 32.0; *p.radius_mut() = 32.0; *p.border_color_mut() = ColorRef::theme("Primary Text"); *p.border_width_mut() = 2.0; })])),
             c("icon_button", "percent", s, top(vec![icon_button(&|p| { p.width = 25.0; p.spec.insert("width_unit".into(), "%".into()); })])),
             c("icon_button", "row", s, row(MainAxis::SpaceEvenly, CrossAxis::Center, vec![icon_button(&|_| {}), icon_button(&|p| { p.width = 30.0; *p.icon_size_mut() = 20.0; }), icon_button(&|p| p.width = 50.0)])),
-            // ToggleIcon (Material's IconButton, M3): InputPadding(48) › ConstrainedBox(min 40) › Padding(8) › Icon.
             c("toggle_icon", "on", s, top(vec![toggle(&|p| *p.checked_mut() = true)])),
             c("toggle_icon", "off_small", s, top(vec![toggle(&|p| p.form_mut().off_icon_size = Some(18.0))])),
             c("toggle_icon", "large", s, top(vec![toggle(&|p| { *p.checked_mut() = true; *p.icon_size_mut() = 40.0; })])),
             c("toggle_icon", "row", s, row(MainAxis::Start, CrossAxis::Center, vec![toggle(&|_| {}), toggle(&|p| *p.checked_mut() = true), b(40.0, 30.0, "Primary")])),
-            // Button (FullButton → ElevatedButton): SizedBox › InputPadding(48) › ConstrainedBox(min 64 × 40) ›
-            // Material › Padding › Align(1, 1) › label.
             c("button", "default", s, top(vec![button(&|_| {})])),
             c("button", "fixed", s, top(vec![button(&|p| { p.width_mode = SizeMode::Fixed; p.width = 160.0; p.height = 50.0; })])),
             c("button", "short", s, top(vec![button(&|p| *p.text_mut() = "OK".into())])),
@@ -473,12 +412,10 @@ pub(crate) mod tests {
             c("button", "elevation_border", s, column(MainAxis::Start, CrossAxis::Start, vec![button(&|p| { *p.elevation_mut() = 3.0; *p.border_width_mut() = 2.0; *p.border_color_mut() = ColorRef::theme("Primary Text"); *p.radius_mut() = 20.0; })]).with(|p| p.padding = [16.0; 4])),
             c("button", "in_row", s, row(MainAxis::SpaceBetween, CrossAxis::Center, vec![button(&|p| *p.text_mut() = "Cancel".into()), button(&|p| *p.text_mut() = "Save".into())])),
             c("button", "long_text", s, top(vec![button(&|p| { p.width_mode = SizeMode::Fixed; p.width = 140.0; *p.text_mut() = "Continue with a longer label".into(); *p.style_mut() = "Body Medium".into(); })])),
-            // Card: Padding(4) › Material › [Padding] › child.
             c("card", "child", s, top(vec![card(b(120.0, 60.0, "Primary"), &|_| {})])),
             c("card", "padding", s, top(vec![card(b(100.0, 50.0, "Secondary"), &|p| { p.padding = [12.0; 4]; *p.radius_mut() = 16.0; *p.elevation_mut() = 2.0; })])),
             c("card", "stretch", s, column(MainAxis::Start, CrossAxis::Stretch, vec![card(b(60.0, 40.0, "Primary"), &|_| {}), card(b(60.0, 30.0, "Tertiary"), &|p| p.padding = [8.0, 4.0, 8.0, 4.0])])),
             c("card", "in_row", s, row(MainAxis::Center, CrossAxis::Center, vec![card(b(50.0, 50.0, "Primary"), &|_| {}), card(b(70.0, 40.0, "Secondary"), &|p| *p.elevation_mut() = 4.0)])),
-            // RichText: spans over the RichText's style, no Material 3 inheritance.
             c("rich_text", "spans", s, top(vec![rich(vec![span("Hello ", "Body Medium", &|_| {}), span("World", "Body Medium", &|p| *p.color_mut() = ColorRef::theme("Primary"))], &|_| {})])),
             c("rich_text", "styled", s, top(vec![rich(vec![
                 span("Big ", "Title Large", &|p| *p.bold_mut() = true),
@@ -488,12 +425,10 @@ pub(crate) mod tests {
             c("rich_text", "wrap_center", s, column(MainAxis::Start, CrossAxis::Stretch, vec![rich(vec![span(LONG, "Body Medium", &|_| {}), span(" The end.", "Label Large", &|p| *p.bold_mut() = true)], &|p| *p.text_align_mut() = TextAlignment::Center)])),
             c("rich_text", "max_lines_spacing", s, with_child(b(180.0, 140.0, "Secondary Background").with(|p| *p.align_mut() = Align9::TOP_LEFT),
                 rich(vec![span(LONG, "Body Medium", &|_| {})], &|p| { *p.max_lines_mut() = 2; p.button_mut().letter_spacing = 1.0; p.button_mut().line_height = 1.6; }))),
-            // Badge (badges 2.0.2): the badge alone, or a Stack with the badge positioned over the child.
             c("badge", "alone", s, column(MainAxis::Start, CrossAxis::Start, vec![badge(None, &|_| {})]).with(|p| p.padding = [20.0; 4])),
             c("badge", "on_icon", s, column(MainAxis::Center, CrossAxis::Center, vec![badge(Some(icon(32.0)), &|_| {})])),
             c("badge", "top_start", s, column(MainAxis::Center, CrossAxis::Center, vec![badge(Some(b(60.0, 40.0, "Alternate")), &|p| { *p.text_mut() = "12".into(); p.form_mut().badge_start = true; p.form_mut().badge_padding = [6.0, 4.0, 6.0, 4.0]; })])),
             c("badge", "hidden", s, column(MainAxis::Center, CrossAxis::Center, vec![badge(Some(b(60.0, 40.0, "Alternate")), &|p| { p.form_mut().show_badge = false; p.form_mut().animate = false; })])),
-            // Image (Image.asset): RenderImage._sizeForConstraints with the picture's own size (120 × 80, 60 × 90).
             c("image", "fixed", s, top(vec![image(WIDE, &|p| { p.width = 120.0; p.height = 80.0; })])),
             c("image", "natural", s, top(vec![image(WIDE, &auto_size)])),
             c("image", "width_only", s, top(vec![image(WIDE, &|p| { p.width = 100.0; p.height_mode = SizeMode::Auto; })])),
@@ -501,10 +436,8 @@ pub(crate) mod tests {
             c("image", "tall_in_row", s, row(MainAxis::Start, CrossAxis::Start, vec![image(TALL, &auto_size), image(TALL, &|p| { p.width_mode = SizeMode::Auto; p.height = 40.0; *p.image_fit_mut() = crate::core::model::ImageFit::Contain; })])),
             c("image", "too_big", s, with_child(b(80.0, 50.0, "Alternate").with(|p| *p.align_mut() = Align9::CENTER), image(WIDE, &auto_size))),
             c("image", "radius", s, top(vec![image(TALL, &|p| { p.width = 100.0; p.height = 100.0; *p.radius_mut() = 16.0; })])),
-            // CircleImage: Container(d, d, circle) › Image(∞, ∞).
             c("circle_image", "default", s, top(vec![Node::new(Kind::CircleImage).with(|p| { *p.image_path_mut() = WIDE.into(); p.width = 80.0; })])),
             c("circle_image", "percent", s, row(MainAxis::Center, CrossAxis::Center, vec![Node::new(Kind::CircleImage).with(|p| { *p.image_path_mut() = TALL.into(); p.width = 30.0; p.spec.insert("width_unit".into(), "%".into()); })])),
-            // AspectRatio, Blur, Transform, Tooltip, MouseRegion, Draggable, DragTarget, Form: wrappers.
             c("aspect_ratio", "in_column", s, top(vec![wrapper(Kind::AspectRatio, Some(fill("Primary")), &|p| *p.aspect_mut() = 2.0)])),
             c("aspect_ratio", "in_row", s, row(MainAxis::Start, CrossAxis::Start, vec![wrapper(Kind::AspectRatio, Some(fill("Secondary")), &|p| *p.aspect_mut() = 0.75)])),
             c("aspect_ratio", "sixteen_nine", s, column(MainAxis::Start, CrossAxis::Stretch, vec![wrapper(Kind::AspectRatio, Some(fill("Tertiary")), &|p| *p.aspect_mut() = 16.0 / 9.0)])),
@@ -522,7 +455,6 @@ pub(crate) mod tests {
         ]
     }
 
-    /// An Additional Properties field of a widget (`scrollDirection`, `shrinkWrap`…), as its panel writes it.
     fn field(mut n: Node, key: &str, value: &str) -> Node {
         let ty = if value == "true" || value == "false" { crate::core::model::VarType::Boolean } else { crate::core::model::VarType::String };
         crate::widget::field::write(&mut n.props, key, crate::core::bindings::Input::literal(ty, value));
@@ -537,12 +469,10 @@ pub(crate) mod tests {
         ["Primary", "Secondary", "Tertiary", "Alternate"][i % 4]
     }
 
-    /// `count` boxes of the given size, the colours in turn.
     fn boxes(count: usize, w: f32, h: f32) -> Vec<Node> {
         (0..count).map(|i| boxed(w, h, colors(i))).collect()
     }
 
-    /// A page of a PageView / tab of a TabBar: its slot (`PlaceholderWidget`) holding the content.
     fn slot(child: Node) -> Node {
         layout(Kind::PlaceholderWidget, vec![child], |_| {})
     }
@@ -561,19 +491,15 @@ pub(crate) mod tests {
         layout(Kind::TabBar, children, f)
     }
 
-    /// A widget the export wraps in `Expanded` (GridView, StaggeredView, PageView and TabBar have Flex 1 when added),
-    /// in a Column as on a page.
     fn in_column(n: Node) -> Node {
         column(MainAxis::Start, CrossAxis::Start, vec![n])
     }
 
-    /// Step 5 (scrolling: scroll views, lists, grids, pages, carousels, tabs), block 300.
     fn scroll_cases() -> Vec<Case> {
         let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
         let s = [240.0, 160.0];
         let b = |w, h, color| boxed(w, h, color);
         vec![
-            // ListView: items stretched across, one after the other; the viewport shrink-wraps them up to its room.
             c("list", "vertical", s, list(boxes(4, 60.0, 50.0), |_| {})),
             c("list", "spacing", s, list(boxes(3, 80.0, 40.0), |p| *p.spacing_mut() = 10.0)),
             c("list", "start_end_spacing", s, list(boxes(3, 80.0, 30.0), |p| {
@@ -594,9 +520,7 @@ pub(crate) mod tests {
                 b(120.0, 20.0, "Tertiary"),
             ])),
             c("list", "row_items", s, list((0..3).map(|i| row(MainAxis::SpaceBetween, CrossAxis::Center, vec![b(40.0, 30.0, colors(i)), b(60.0, 20.0, colors(i + 1))])).collect(), |p| *p.spacing_mut() = 12.0)),
-            // Start at End: the export jumps to the end after the first frame (a scroll offset that isn't 0).
             c("list", "start_at_end", s, list(boxes(5, 60.0, 50.0), |p| p.list_view_mut().start_at_end = true)),
-            // GridView: each child tight in its cell.
             c("grid", "two_columns", s, in_column(layout(Kind::GridView, boxes(4, 30.0, 30.0), |p| { *p.columns_mut() = 2; *p.spacing_mut() = 10.0; *p.aspect_mut() = 1.5; }))),
             c("grid", "three_columns", s, in_column(layout(Kind::GridView, boxes(6, 30.0, 30.0), |p| { *p.columns_mut() = 3; *p.spacing_mut() = 8.0; p.form_mut().main_spacing = Some(4.0); *p.aspect_mut() = 1.0; }))),
             c("grid", "end_spacing", s, in_column(layout(Kind::GridView, boxes(3, 30.0, 30.0), |p| {
@@ -609,7 +533,6 @@ pub(crate) mod tests {
             c("grid", "horizontal", s, in_column(field(layout(Kind::GridView, boxes(5, 30.0, 30.0), |p| { *p.columns_mut() = 2; *p.spacing_mut() = 10.0; *p.aspect_mut() = 1.0; }), "scrollDirection", "horizontal"))),
             c("grid", "in_column", s, column(MainAxis::Start, CrossAxis::Center, vec![b(120.0, 24.0, "Alternate"),
                 layout(Kind::GridView, boxes(4, 30.0, 30.0), |p| { *p.columns_mut() = 4; *p.spacing_mut() = 4.0; *p.aspect_mut() = 1.0; p.flex = 0; })])),
-            // StaggeredView (MasonryGridView): each child at the column's width, in the first shortest column.
             c("staggered", "two_columns", s, in_column(layout(Kind::StaggeredView, (0..5).map(|i| b(40.0, [40.0, 70.0, 30.0, 50.0, 20.0][i], colors(i))).collect(), |p| { *p.columns_mut() = 2; *p.spacing_mut() = 8.0; }))),
             c("staggered", "three_columns", s, in_column(layout(Kind::StaggeredView, (0..6).map(|i| b(40.0, [30.0, 50.0, 20.0, 40.0, 30.0, 60.0][i], colors(i))).collect(), |p| {
                 *p.columns_mut() = 3;
@@ -617,7 +540,6 @@ pub(crate) mod tests {
                 p.form_mut().main_spacing = Some(10.0);
                 p.list_view_mut().start_spacing = Some(6.0);
             }))),
-            // PageView: each page tight to the view (in its margin), the shown one in view, the dots over them.
             c("page_view", "default", s, in_column(page_view(vec![fill("Primary"), fill("Secondary"), fill("Tertiary")], |_| {}))),
             c("page_view", "initial_page", s, in_column(page_view(vec![fill("Primary"), b(60.0, 40.0, "Secondary"), fill("Tertiary")], |p| p.page_view_mut().initial_index = 1))),
             c("page_view", "no_margin_expanding", s, in_column(page_view(vec![fill("Secondary"), fill("Tertiary"), fill("Primary"), fill("Alternate")], |p| {
@@ -631,14 +553,11 @@ pub(crate) mod tests {
                 p.page_view_mut().show_indicator = false;
                 p.page_view_mut().margin = [8.0, 8.0, 8.0, 8.0];
             }))),
-            // TabBar: the bar (its tabs aren't keyed in the export), then the shown tab's page in an Expanded TabBarView.
             c("tab_bar", "default", s, in_column(tab_bar(vec![fill("Primary"), fill("Secondary"), fill("Tertiary")], |_| {}))),
             c("tab_bar", "initial_bottom", s, in_column(tab_bar(vec![fill("Primary"), column(MainAxis::Start, CrossAxis::Start, boxes(2, 50.0, 30.0))], |p| {
                 p.tab_bar_mut().initial_index = 1;
                 p.tab_bar_mut().at_bottom = true;
             }))),
-            // Carousel (carousel_slider): pages of half the view, the shown one centred; not enlarged (the scale of the
-            // others is a transform, not yet in the boxes).
             c("carousel", "infinite", s, layout(Kind::Carousel, vec![slot(fill("Primary")), slot(fill("Secondary")), slot(fill("Tertiary"))], |p| {
                 p.width_mode = SizeMode::Fill;
                 p.height_mode = SizeMode::Fixed;
@@ -654,7 +573,6 @@ pub(crate) mod tests {
                 p.carousel_mut().initial_index = 0;
                 p.carousel_mut().center_items = true;
             })),
-            // Scrolling Row and Column elsewhere than at the root.
             c("scroll_more", "column_in_expanded", s, row(MainAxis::Start, CrossAxis::Stretch, vec![b(60.0, 40.0, "Alternate"),
                 flexed(scrolling(column(MainAxis::Start, CrossAxis::Start, boxes(4, 80.0, 50.0))), 1)])),
             c("scroll_more", "row_in_column", s, column(MainAxis::Start, CrossAxis::Start, vec![b(100.0, 30.0, "Alternate"),
@@ -664,16 +582,13 @@ pub(crate) mod tests {
         ]
     }
 
-    /// Step 6 (forms and tiles: list tiles, checkboxes, switches, sliders, chips, text fields, dropdowns…), block 400.
     fn forms_cases() -> Vec<Case> {
         let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
         let s = [320.0, 200.0];
         let n = Node::new;
-        // A form widget alone at the top of a Column (start, start), as it is dropped on a page.
         let top = |w: Node| column(MainAxis::Start, CrossAxis::Start, vec![w]);
         let tile = |kind: Kind, f: fn(&mut crate::core::model::WidgetProps)| top(n(kind).with(f));
         vec![
-            // ListTile (Material › ListTile): two lines, one line, dense, a leading icon, Content Padding, stacked.
             c("list_tile", "default", s, tile(Kind::ListTile, |_| {})),
             c("list_tile", "title_only", s, tile(Kind::ListTile, |p| p.label_mut().clear())),
             c("list_tile", "dense", s, tile(Kind::ListTile, |p| p.list_tile_mut().dense = true)),
@@ -682,16 +597,13 @@ pub(crate) mod tests {
             c("list_tile", "no_trailing", s, tile(Kind::ListTile, |p| { p.icon_mut().clear(); p.label_mut().clear(); })),
             c("list_tile", "stacked", s, column(MainAxis::Start, CrossAxis::Stretch, vec![
                 n(Kind::ListTile), n(Kind::ListTile).with(|p| { p.label_mut().clear(); *p.fill_mut() = ColorRef::theme("Alternate"); })])),
-            // CheckboxListTile, SwitchListTile
             c("checkbox_list_tile", "default", s, tile(Kind::CheckboxListTile, |_| {})),
             c("checkbox_list_tile", "leading", s, tile(Kind::CheckboxListTile, |p| p.list_tile_mut().leading = true)),
             c("checkbox_list_tile", "dense_title_only", s, tile(Kind::CheckboxListTile, |p| { p.list_tile_mut().dense = true; p.label_mut().clear(); *p.checked_mut() = false; })),
             c("switch_list_tile", "default", s, tile(Kind::SwitchListTile, |_| {})),
             c("switch_list_tile", "leading_off", s, tile(Kind::SwitchListTile, |p| { p.list_tile_mut().leading = true; *p.checked_mut() = false; })),
             c("switch_list_tile", "title_only", s, tile(Kind::SwitchListTile, |p| p.label_mut().clear())),
-            // Its actions aren't laid out while the pane is closed (no box to read): the tile alone.
             c("slidable_list_tile", "default", s, top(n(Kind::SlidableListTile).kids(vec![]))),
-            // Checkbox, Switch, RadioButton
             c("checkbox", "default", s, top(n(Kind::Checkbox))),
             c("checkbox", "row", s, row(MainAxis::Start, CrossAxis::Center, vec![
                 n(Kind::Checkbox), n(Kind::Checkbox).with(|p| *p.checked_mut() = false), n(Kind::Checkbox).with(|p| p.form_mut().density = "Standard".into())])),
@@ -699,16 +611,12 @@ pub(crate) mod tests {
             c("switch", "row", s, row(MainAxis::Start, CrossAxis::Center, vec![n(Kind::Switch), n(Kind::Switch).with(|p| *p.checked_mut() = false)])),
             c("radio_button", "default", s, top(n(Kind::RadioButton))),
             c("radio_button", "horizontal", s, top(n(Kind::RadioButton).with(|p| { p.spec.insert("axis".into(), "Horizontal".into()); }))),
-            // Slider, RatingBar, CountController
             c("slider", "default", s, top(n(Kind::Slider))),
             c("slider", "stretched", s, column(MainAxis::Start, CrossAxis::Stretch, vec![n(Kind::Slider), n(Kind::Slider).with(|p| *p.value_mut() = 2.0)])),
             c("rating_bar", "default", s, top(n(Kind::RatingBar))),
-            // The default 120 dp overflows in the app (12 + 48 + count + 48 + 12): wide enough here.
             c("count_controller", "default", s, top(n(Kind::CountController).with(|p| { p.width_mode = SizeMode::Fixed; p.width = 160.0; }))),
-            // ChoiceChips, CheckboxGroup
             c("choice_chips", "default", s, top(n(Kind::ChoiceChips))),
             c("checkbox_group", "default", s, top(n(Kind::CheckboxGroup))),
-            // The InputDecorator's widgets: TextField, DropDown, PinCode, CreditCardForm; and Signature.
             c("text_field", "default", s, top(n(Kind::TextField))),
             c("text_field", "fixed_width", s, top(n(Kind::TextField).with(|p| { p.width_mode = SizeMode::Fixed; p.width = 200.0; }))),
             c("text_field", "hint", s, top(n(Kind::TextField).with(|p| { p.label_mut().clear(); *p.hint_mut() = "Type here".into(); }))),
@@ -718,9 +626,6 @@ pub(crate) mod tests {
         ]
     }
 
-    /// Step 7 (the rest: packages, media, maps, charts, animations, components, custom widgets), block 500. The
-    /// package widgets are tested for their outer box: alone where the package renders under `flutter test`, else in
-    /// a sized parent (golden/canvas/README.md « Étape 7 »).
     fn rest_cases() -> Vec<Case> {
         let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
         let s = [240.0, 160.0];
@@ -743,33 +648,21 @@ pub(crate) mod tests {
         };
         let b = |w, h, color| boxed(w, h, color);
         vec![
-            // percent_indicator: the ring's square in a Column(min), the line across the room.
             c("progress_bar", "circular", s, col(vec![w(Kind::ProgressBar, &|p| { *p.circular_mut() = true; p.form_mut().diameter = 120.0; })])),
             c("progress_bar", "circular_small", s, col(vec![w(Kind::ProgressBar, &|p| { *p.circular_mut() = true; p.form_mut().diameter = 60.0; p.text_mut().clear(); })])),
             c("progress_bar", "linear", s, col(vec![w(Kind::ProgressBar, &|p| { *p.circular_mut() = false; p.height = 12.0; p.text_mut().clear(); })])),
-            // FullTimer: its text.
             c("timer", "default", s, col(vec![w(Kind::Timer, &|_| {})])),
-            // signature: the room's width, its height.
             c("signature", "sized", s, col(vec![w(Kind::Signature, &|p| { p.height = 80.0; p.width_mode = SizeMode::Fixed; p.width = 160.0; })])),
-            // barcode_widget: SizedBox(width, height).
             c("barcode", "qr", s, col(vec![w(Kind::Barcode, &|p| spec(p, &[("w", "120"), ("h", "120")]))])),
-            // fl_chart in its Container.
             c("chart", "line", s, col(vec![w(Kind::Chart, &|p| spec(p, &[("w", "200"), ("h", "120")]))])),
-            // FullCalendar: a fixed month (no today mark), six weeks.
             c("calendar", "fixed_weeks", [300.0, 340.0], col(vec![w(Kind::Calendar, &|p| spec(p, &[("initial", "2020-02-01"), ("fixed", "true"), ("row_h", "30")]))])),
-            // FullButton of the Place Picker.
             c("place_picker", "default", s, col(vec![w(Kind::PlacePicker, &|_| {})])),
-            // FullEmbed stand-ins.
             c("embed", "ad_banner", s, col(vec![w(Kind::AdBanner, &|_| {})])),
             c("embed", "chat_page", s, col(vec![w(Kind::ChatPage, &|p| p.height = 100.0)])),
             c("embed", "mux_aspect", s, stretch(vec![w(Kind::MuxBroadcast, &|p| p.height_mode = SizeMode::Auto)])),
-            // Short texts: one line each (the subtitle is in Roboto, the test font under `flutter test`).
             c("chat", "preview", s, col(vec![w(Kind::ChatPreview, &|p| { *p.text_mut() = "Ann".into(); *p.label_mut() = "Hi".into(); })])),
-            // Wrappers and builders.
             c("form", "spacing", s, kids(w(Kind::Form, &|p| *p.spacing_mut() = 10.0), vec![b(60.0, 30.0, "Primary"), b(100.0, 30.0, "Secondary"), b(80.0, 30.0, "Tertiary")])),
             c("conditional_builder", "if", s, col(vec![kids(w(Kind::ConditionalBuilder, &|_| {}), vec![b(80.0, 40.0, "Primary")])])),
-            // The back face at rest is turned edge-on by its perspective `Transform` (`getRect` 0 wide), which the canvas
-            // doesn't apply to boxes: the front alone.
             c("flippable_card", "front", s, col(vec![kids(w(Kind::FlippableCard, &|_| {}), vec![fill("Primary")])])),
             c("sticky_header", "in_scroll", s, scrolling(col(vec![kids(w(Kind::StickyHeader, &|_| {}), vec![
                 b(0.0, 30.0, "Alternate").with(|p| p.width_mode = SizeMode::Fill), b(120.0, 40.0, "Primary"), b(80.0, 40.0, "Secondary"),
@@ -778,28 +671,20 @@ pub(crate) mod tests {
             c("expandable", "expanded", s, stretch(vec![kids(w(Kind::Expandable, &|p| { p.flex = 0; *p.text_mut() = "Header".into(); spec(p, &[("initial", "true")]); }),
                 vec![b(80.0, 30.0, "Primary"), b(120.0, 30.0, "Secondary")])])),
             c("swipeable_stack", "one_card", s, col(vec![kids(w(Kind::SwipeableStack, &|p| { p.flex = 0; p.height = 150.0; }), vec![b(100.0, 60.0, "Primary")])])),
-            // Text the canvas doesn't parse, in a box forced by its parent.
             c("markdown", "expanded", [240.0, 320.0], stretch(vec![w(Kind::Markdown, &|p| p.flex = 1)])),
             c("html", "expanded", [240.0, 320.0], stretch(vec![w(Kind::HtmlView, &|p| p.flex = 1)])),
-            // Components, slots, custom widgets.
             c("component", "instance", s, col(vec![w(Kind::ComponentRef, &|p| *p.component_mut() = REST_COMPONENT)])),
             c("component", "slot", s, col(vec![kids(w(Kind::ComponentRef, &|p| *p.component_mut() = REST_SLOT_COMPONENT), vec![
                 { let mut slot = kids(Node::new(Kind::PlaceholderWidget), vec![b(60.0, 20.0, "Tertiary")]); slot.name = "content".into(); slot },
             ])])),
             c("custom_widget", "missing", s, col(vec![w(Kind::CustomWidget, &|p| *p.custom_name_mut() = "NotInTheProject".into())])),
             c("placeholder", "child", s, col(vec![kids(w(Kind::PlaceholderWidget, &|_| {}), vec![b(80.0, 40.0, "Primary")])])),
-            // An animation, the language selector, a table. Video, YouTube, web views, Google maps, PDF (pdfx throws
-            // PlatformNotSupportedException under `flutter test` on Linux), network pictures, Rive and the shaders
-            // don't render under `flutter test` (platform views, FFI, network, shader assets): their boxes are unit
-            // tests of layout::reserved.
             c("lottie", "sized", s, col(vec![w(Kind::LottieAnimation, &|p| spec(p, &[("w", "100"), ("h", "100")]))])),
             c("language_selector", "default", s, col(vec![w(Kind::LanguageSelector, &|_| {})])),
             c("data_table", "rows", [240.0, 260.0], stretch(vec![w(Kind::DataTable, &|_| {})])),
         ]
     }
 
-    /// The rest of step 7, block 700 (conception § 3.18, contenu réservé): the content of the package widgets drawn
-    /// by the new engine. Same helpers as [`rest_cases`].
     fn reserved_cases() -> Vec<Case> {
         let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
         let kids = |mut n: Node, children: Vec<Node>| {
@@ -820,22 +705,16 @@ pub(crate) mod tests {
             }
         };
         vec![
-            // The new widget's texts: the subtitle wraps beside the trailing time, the tile grows past 72.
             c("chat", "preview_wraps", s, col(vec![w(Kind::ChatPreview, &|_| {})])),
-            // barcode 2.2.9's codes, the bars where the package puts them (barcode_codes.rs); a 1D code's text in the
-            // Material bodyMedium (Roboto: the test font).
             c("barcode", "code128_text", s, col(vec![w(Kind::Barcode, &|p| spec(p, &[("dims", "1D Barcode"), ("type1", "Code 128"), ("value", "FullApp-128"), ("w", "220"), ("h", "100")]))])),
             c("barcode", "ean13_text", s, col(vec![w(Kind::Barcode, &|p| spec(p, &[("dims", "1D Barcode"), ("type1", "EAN-13"), ("value", "590123412345"), ("w", "200"), ("h", "90"), ("fg", "Primary")]))])),
             c("barcode", "data_matrix", s, col(vec![w(Kind::Barcode, &|p| spec(p, &[("type", "Data Matrix"), ("w", "110"), ("h", "110")]))])),
             c("barcode", "pdf417", s, col(vec![w(Kind::Barcode, &|p| spec(p, &[("type", "PDF417"), ("w", "230"), ("h", "100"), ("bg", "Secondary Background")]))])),
             c("barcode", "aztec", s, col(vec![w(Kind::Barcode, &|p| spec(p, &[("type", "Aztec"), ("w", "130"), ("h", "150")]))])),
-            // The cards behind the top one, moved by backCardOffset × k and scaled by nextCardScale ^ k (at rest).
             c("swipeable_stack", "three_cards", [240.0, 220.0], col(vec![kids(w(Kind::SwipeableStack, &|p| { p.flex = 0; p.height = 200.0; spec(p, &[("offset_y", "20")]); }),
                 vec![boxed(100.0, 60.0, "Primary"), boxed(100.0, 60.0, "Secondary"), boxed(100.0, 60.0, "Tertiary")])])),
-            // The back face at rest, edge-on (rotateY(pi / 2)): a box without width at the card's centre.
             c("flippable_card", "both_faces", s, col(vec![kids(w(Kind::FlippableCard, &|p| { p.width_mode = SizeMode::Fixed; p.width = 160.0; p.height_mode = SizeMode::Fixed; p.height = 100.0; }),
                 vec![fill("Primary"), fill("Secondary")])])),
-            // fl_chart 1.0.0: bars, a pie, a straight dashed line with its dots, grid and border, axis names, a legend.
             c("chart", "bar", s, col(vec![w(Kind::Chart, &|p| spec(p, &[("type", "Bar"), ("w", "220"), ("h", "140")]))])),
             c("chart", "pie", [240.0, 200.0], col(vec![w(Kind::Chart, &|p| spec(p, &[("type", "Pie"), ("w", "200"), ("h", "180")]))])),
             c("chart", "line_grid", s, col(vec![w(Kind::Chart, &|p| spec(p, &[("w", "220"), ("h", "140"), ("grid", "true"), ("border", "true"),
@@ -844,8 +723,6 @@ pub(crate) mod tests {
             c("chart", "legend", s, col(vec![w(Kind::Chart, &|p| spec(p, &[("w", "220"), ("h", "140"), ("legend_on", "true"), ("legend", "Sales")]))])),
             c("chart", "labels", s, col(vec![w(Kind::Chart, &|p| spec(p, &[("w", "220"), ("h", "150"), ("x_labels", "true"), ("x_interval", "1"), ("y_labels", "true"),
                 ("y_interval", "2"), ("y_reserved", "28"), ("x_reserved", "22")]))])),
-            // The bench's network (golden/canvas/test/canvas_test.dart `_T6HttpOverrides`, media::set_test_network):
-            // a picture and a Lottie file served from golden/canvas/image/.
             c("media", "network_image", s, col(vec![w(Kind::MediaDisplay, &|p| { p.width_mode = SizeMode::Fixed; p.width = 150.0; p.height_mode = SizeMode::Fixed; p.height = 100.0;
                 spec(p, &[("path", "https://t6.fullapp.test/t6_wide.png"), ("radius", "12"), ("fit", "Contain")]); })])),
             c("lottie", "network_file", s, col(vec![w(Kind::LottieAnimation, &|p| spec(p, &[("path", "https://t6.fullapp.test/t6_lottie.json"), ("w", "120"), ("h", "120"), ("auto", "false")]))])),
@@ -853,9 +730,6 @@ pub(crate) mod tests {
         ]
     }
 
-    /// Calendar, DataTable and PaginatedDataTable drawn by the new engine, block 900 (conception § 3.18, contenu
-    /// réservé): FullCalendar's settings (months always fixed by an Initial Date: no today mark), Material's DataTable,
-    /// data_table_2's PaginatedDataTable2 with the project's headers and cells.
     fn table_cases() -> Vec<Case> {
         let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
         let col = |kids: Vec<Node>| layout(Kind::Column, kids, |_| {});
@@ -875,11 +749,9 @@ pub(crate) mod tests {
             *n.props.columns_mut() = rows;
             n
         };
-        // A PaginatedDataTable as the palette adds it (three headers, three cells), in a bounded height.
         let paginated = |height: f32, f: &dyn Fn(&mut Node)| {
             let mut n = Node::new(Kind::PaginatedDataTable);
             n.props.data_table_mut().table_height = Some(height);
-            // Its own height, not Expanded as a new table is (these references were made so).
             n.props.flex = 0;
             f(&mut n);
             n
@@ -891,17 +763,12 @@ pub(crate) mod tests {
             c("calendar", "outside_hidden", cal, col(vec![calendar(&[("initial", "2020-02-01"), ("outside", "false"), ("fixed", "true")])])),
             c("calendar", "week_view", [300.0, 160.0], col(vec![calendar(&[("initial", "2020-02-12"), ("week", "true")])])),
             c("calendar", "two_months", [300.0, 480.0], col(vec![calendar(&[("initial", "2019-12-01"), ("months", "2"), ("row_h", "24")])])),
-            // 2021-01-01 is in the ISO week 53 of 2020.
             c("calendar", "week_numbers", cal, col(vec![calendar(&[("initial", "2021-01-01"), ("week_numbers", "true"), ("monday", "true")])])),
             c("calendar", "booked_styles", cal, col(vec![calendar(&[("initial", "2020-02-01"), ("booked", "2020-02-10, 2020-02-11"), ("booked_style", "Title Large"),
                 ("title_style", "Headline Small"), ("dow_style", "Body Small"), ("inactive_style", "Label Small"), ("header", "Label"), ("style", "Classic")])])),
             c("calendar", "header_hidden", [300.0, 300.0], col(vec![calendar(&[("initial", "2020-02-01"), ("header", "Hidden"), ("row_h", "32")])])),
-            // Material's DataTable: intrinsic columns of different widths (a long label in a heading that doesn't wrap),
-            // and a single column (its flex fills the room).
             c("data_table", "widths", [560.0, 220.0], col(vec![data_table(&["ID", "Longer column", "Qty"], 2)])),
             c("data_table", "one_column", [240.0, 220.0], stretch(vec![data_table(&["Name"], 2)])),
-            // data_table_2: the palette's table, selectable rows (a fixed and a sortable column), the pages of 120 rows,
-            // the dividers, a table wider than its room, one not paginated.
             c("paginated_data_table", "default", [400.0, 320.0], col(vec![paginated(300.0, &|_| {})])),
             c("paginated_data_table", "selectable", [400.0, 260.0], col(vec![paginated(240.0, &|n| {
                 n.props.data_table_mut().selectable = true;
@@ -933,7 +800,6 @@ pub(crate) mod tests {
                 n.props.data_table_mut().builder_rows = 3;
                 n.props.data_table_mut().paginated = false;
             })])),
-            // Number of Rows past the list (App State t6Rows, 3 items): data_table_2's progress row after the third.
             c("paginated_data_table", "progress_row", [400.0, 320.0], col(vec![paginated(300.0, &|n| {
                 let mut value = crate::core::bindings::Binding::new(crate::core::bindings::Source::AppState, "t6Rows");
                 value.ty = Some(crate::core::model::VarType::String);
@@ -943,10 +809,6 @@ pub(crate) mod tests {
         ]
     }
 
-    /// Markdown and HtmlView drawn by the new engine, block 800 (conception § 3.18, contenu réservé): every construction
-    /// of flutter_markdown's MarkdownBody and flutter_widget_from_html_core's HtmlWidget the canvas lays out, in a
-    /// column that stretches them and lets them take their own height (no Expanded: the box measures the content), the
-    /// texts long enough to wrap.
     fn markdown_cases() -> Vec<Case> {
         let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
         let stretch = |kids: Vec<Node>| column(MainAxis::Start, CrossAxis::Stretch, kids);
@@ -997,7 +859,6 @@ pub(crate) mod tests {
         ]
     }
 
-    /// The components the step-7 cases place (ids out of every case's block).
     const REST_COMPONENT: u64 = 599_000;
     const REST_SLOT_COMPONENT: u64 = 599_100;
 
@@ -1016,7 +877,6 @@ pub(crate) mod tests {
         ]
     }
 
-    /// A page-load animation of one effect, with its fields (the panel's values).
     fn animated(mut n: Node, effect: crate::core::model::Effect, values: &[(&str, f64)]) -> Node {
         let mut a = crate::editor::property::inspector::new_animation(effect, crate::core::model::AnimTrigger::OnPageLoad);
         for (k, v) in values {
@@ -1031,8 +891,6 @@ pub(crate) mod tests {
         n
     }
 
-    /// The leftovers of step 3 (shared engine: paint and text), block 600: rounded and oval clips, opacity layers,
-    /// transforms (of settled page-load animations: the app's state after `pumpAndSettle`), AutoSizeText, GradientText.
     fn paint_cases() -> Vec<Case> {
         use crate::core::model::{Effect, GradientDirection, TextGradient};
         let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
@@ -1049,7 +907,6 @@ pub(crate) mod tests {
         };
         let gradient = |direction, radial| TextGradient { colors: vec![ColorRef::theme("Primary"), ColorRef::theme("Tertiary")], direction, radial, radius: 1.0 };
         let in_box = |w: f32, h: f32, child: Node| with_child(boxed(w, h, "Secondary Background").with(|p| *p.align_mut() = Align9::TOP_LEFT), child);
-        // A box with a smaller one in it, alone in the middle of the page.
         let two = || with_child(boxed(120.0, 60.0, "Primary").with(|p| *p.align_mut() = Align9::TOP_LEFT), boxed(40.0, 20.0, "Tertiary"));
         let centred = |n: Node| column(MainAxis::Center, CrossAxis::Center, vec![n]);
         vec![
@@ -1077,8 +934,6 @@ pub(crate) mod tests {
                 text("Top to bottom gradient", "Title Large").with(|p| { *p.text_gradient_mut() = Some(gradient(GradientDirection::Ttb, false)); *p.text_align_mut() = TextAlignment::Center; }),
             ])),
             c("paint", "gradient_radial", s, text("Radial gradient", "Headline Medium").with(|p| *p.text_gradient_mut() = Some(gradient(GradientDirection::Ltr, true)))),
-            // flutter_animate's painting effects at rest (after `pumpAndSettle`): a blur, a desaturation, a tint, a
-            // shimmer (its band swept out, its Padding(0.5) left), a tilt and two flips with their perspective.
             c("paint", "blur", s, centred(animated(two(), Effect::Blur, &[]))),
             c("paint", "saturate", s, centred(animated(two(), Effect::Saturate, &[("begin", 100.0), ("end", 0.0)]))),
             c("paint", "tint", s, centred(animated(two(), Effect::Tint, &[("begin", 0.0), ("end", 0.5)]))),
@@ -1090,18 +945,15 @@ pub(crate) mod tests {
                 n.animations[0].settings.original_units = true;
                 n
             })),
-            // The blur over an icon's glyph and over a picture (in its rounded ClipRRect), drawn by Skia like the rest.
             c("paint", "blur_icon", s, centred(animated(Node::new(Kind::Icon).with(|p| { *p.icon_size_mut() = 48.0; *p.color_mut() = ColorRef::theme("Primary"); }), Effect::Blur, &[]))),
             c("paint", "blur_image", s, centred(animated(Node::new(Kind::Image).with(|p| { *p.image_path_mut() = WIDE.into(); p.width = 120.0; p.height = 80.0; *p.radius_mut() = 12.0; }),
                 Effect::Blur, &[("endX", 3.0), ("endY", 3.0)]))),
-            // What a widget paints itself (a checkbox, a switch) and a chart under the blur, drawn by Skia too.
             c("paint", "blur_checkbox", s, centred(animated(Node::new(Kind::Checkbox), Effect::Blur, &[("endX", 2.0), ("endY", 2.0)]))),
             c("paint", "blur_switch", s, centred(animated(Node::new(Kind::Switch), Effect::Blur, &[("endX", 2.0), ("endY", 2.0)]))),
             c("paint", "blur_chart", s, centred(animated(Node::new(Kind::Chart).with(|p| {
                 p.spec.insert("w".into(), "180".into());
                 p.spec.insert("h".into(), "110".into());
             }), Effect::Blur, &[("endX", 2.0), ("endY", 2.0)]))),
-            // A Blur with Backdrop over a text and an icon: what is behind it blurred within its ClipRRect.
             c("paint", "backdrop_text_icon", s, layout(Kind::Stack, vec![
                 column(MainAxis::Center, CrossAxis::Center, vec![
                     text("Behind the glass", "Headline Medium"),
@@ -1116,8 +968,6 @@ pub(crate) mod tests {
         ]
     }
 
-    /// Colour emoji, block 1100: the Language Selector's flag (the project's language, English: 🇬🇧) and a Text with
-    /// emoji, drawn with the bench's emoji font on both sides (Twemoji, COLRv0: `layout::text::app::set_test_fonts`).
     fn emoji_cases() -> Vec<Case> {
         let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
         let s = [240.0, 160.0];
@@ -1130,10 +980,6 @@ pub(crate) mod tests {
         ]
     }
 
-    /// A network picture that fails to load (the bench's network answers 404 for a file it doesn't serve), block 1200:
-    /// `Image`'s `_debugBuildErrorWidget` in the app in debug (the dark red Placeholder and the
-    /// `NetworkImageLoadException` text in a FittedBox), or an Image's errorBuilder (Show Error Image on Failure: the
-    /// broken-image icon); a Static Map whose Mapbox address the bench doesn't serve, and a Media Display's picture.
     fn image_error_cases() -> Vec<Case> {
         let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
         let s = [240.0, 160.0];
@@ -1154,16 +1000,11 @@ pub(crate) mod tests {
         ]
     }
 
-    /// The sets of cases with the block of ids each starts at.
     fn case_sets() -> Vec<(u64, Vec<Case>)> {
         vec![(0, cases()), (200, family2_cases()), (300, scroll_cases()), (400, forms_cases()), (500, rest_cases()), (600, paint_cases()), (700, reserved_cases()), (800, markdown_cases()), (900, table_cases()),
             (1100, emoji_cases()), (1200, image_error_cases())]
     }
 
-    /// The project with one page per case (no app bar, no safe area), set after set. The nodes of the j-th case (from
-    /// 0) of the set at block `base` are numbered (base + j + 1) × 1000 + 0, 1, 2… parents first, the same from run to
-    /// run, and each has its id as its Testing Key: the export wraps it in `KeyedSubtree(key: ValueKey('<id>'))`, which
-    /// the Flutter test finds to read the node's box.
     pub fn project() -> (Project, Vec<Case>) {
         let sets = case_sets();
         let bases: Vec<u64> = sets.iter().map(|s| s.0).collect();
@@ -1189,7 +1030,6 @@ pub(crate) mod tests {
         }).collect();
         project.initial_page = project.pages[0].id;
         project.components.extend(rest_components());
-        // The list of `paginated_data_table/progress_row`.
         let mut rows = crate::core::model::Variable::new("t6Rows", crate::core::model::VarType::String, "[\"a\",\"b\",\"c\"]");
         rows.is_list = true;
         project.app_state.push(rows);
@@ -1209,8 +1049,6 @@ pub(crate) mod tests {
         std::fs::write(path, text).unwrap();
     }
 
-    /// The generated code of the cases' project into golden/canvas/ (lib/ and pubspec.yaml, with flutter_test and the
-    /// fonts folder added), and lib/t6_cases.dart: each case's page widget, size and pixel ratio.
     #[test]
     #[ignore]
     fn canvas_t6_export() {
@@ -1224,7 +1062,6 @@ pub(crate) mod tests {
         let mut pubspec = crate::export::codegen::pubspec(&project).text;
         assert!(!pubspec.contains("  flutter_test:"), "{pubspec}");
         pubspec = pubspec.replace("\ndev_dependencies:\n", "\ndev_dependencies:\n  flutter_test:\n    sdk: flutter\n");
-        // The project's pictures (assets/images/…, declared by the export) and the fonts folder.
         let _ = std::fs::remove_dir_all(dir.join("assets"));
         for (path, bytes) in crate::render::media::export_files(&project).expect("the cases' pictures") {
             std::fs::create_dir_all(dir.join(&path).parent().unwrap()).unwrap();
@@ -1245,14 +1082,9 @@ pub(crate) mod tests {
             imports.push_str(&format!("import '{}';\n", file.path.trim_start_matches("lib/")));
             let mut nodes = vec![];
             walk(&case.root, &mut nodes);
-            // Only the nodes the app builds under their key: not a tab of a TabBar (written without its node's
-            // wrappers) nor the content of a page that isn't shown; a RichText's spans are TextSpans of its
-            // paragraph, not widgets: no key, no box.
             let unbuilt = unbuilt(&case.root);
-            // A component instance's slots aren't widgets of their own (component_ref::code writes what fills them).
             let slots: Vec<u64> = nodes.iter().filter(|n| n.kind == Kind::ComponentRef)
                 .flat_map(|n| n.children.iter().filter(|c| c.kind == Kind::PlaceholderWidget).map(|c| c.id)).collect();
-            // A paginated table's cells are built once per row shown (each row's cell has the key): no single box.
             let mut repeated: Vec<&Node> = vec![];
             for table in nodes.iter().filter(|n| n.kind == Kind::PaginatedDataTable && n.props.data_table().num_rows.unwrap_or(n.props.data_table().builder_rows) > 1) {
                 for cell in table.children.iter().filter(|c| c.kind != Kind::DataTableHeader) {
@@ -1282,25 +1114,15 @@ pub(crate) mod tests {
         println!("{} cases written to {}", cases.len(), dir.display());
     }
 
-    // ------------------------------------------------------------------ canvas images
-
-    /// The page drawn by the canvas as the editor draws it (`screen::draw_screen` with the frame, the status bar and
-    /// the safe area off), on a screen of the case's logical size, rasterized at [`DPR`]. As the preview draws it
-    /// (Exact mode, like its boxes): the running app, its animations at rest.
     fn render(project: &Project, page: &crate::core::model::Page, size: [f32; 2]) -> RgbaImage {
         render_on(project, page, &device(size), size, false, DPR)
     }
 
-    /// A page drawn by the canvas on `device` (a screen of `size` dp) as the preview draws it, without the frame and
-    /// the status bar, with the safe area when `safe_area`, rasterized at `dpr` (the page bench, golden/page/, draws
-    /// its pages on phones with their safe area).
     pub(crate) fn render_on(project: &Project, page: &crate::core::model::Page, device: &crate::editor::canvas::screen::Device, size: [f32; 2], safe_area: bool, dpr: f32) -> RgbaImage {
         crate::editor::canvas::page_capture::render(project, page, &crate::editor::canvas::page_capture::Capture {
             device, size, scale: dpr, safe_area, dark: false,
         }).expect("rasterize the reference page")
     }
-
-    // ------------------------------------------------------------------ comparison
 
     fn diff(a: &Rgba<u8>, b: &Rgba<u8>) -> i32 {
         (0..3).map(|k| (a[k] as i32 - b[k] as i32).abs()).max().unwrap()
@@ -1322,8 +1144,6 @@ pub(crate) mod tests {
         }
     }
 
-    /// The regions of a mask: pixels at most [`MERGE`] apart joined, each region's bounding box (of the mask's own
-    /// pixels); specks under 6 pixels left out.
     fn regions(mask: &[bool], w: i32, h: i32) -> Vec<Bounds> {
         let mut grown = vec![false; mask.len()];
         for y in 0..h {
@@ -1361,7 +1181,6 @@ pub(crate) mod tests {
         out.into_iter().flatten().collect()
     }
 
-    /// How well the regions of `a` are found in `b`: each region's best IoU, weighted by its area.
     fn found(a: &[Bounds], b: &[Bounds]) -> (f64, f64) {
         let total: f64 = a.iter().map(Bounds::area).sum();
         let hit: f64 = a.iter().map(|r| r.area() * b.iter().map(|o| r.iou(o)).fold(0.0, f64::max)).sum();
@@ -1369,11 +1188,8 @@ pub(crate) mod tests {
     }
 
     pub(crate) struct Score {
-        /// Pixels within [`TOLERANCE`], over the whole image.
         pub(crate) pixels: f64,
-        /// The same over the pixels that are content in either image.
         pub(crate) content: f64,
-        /// Regions of each colour (bounding boxes, IoU), both ways.
         pub(crate) layout: f64,
         boxes: Vec<(Bounds, bool)>,
     }
@@ -1393,9 +1209,6 @@ pub(crate) mod tests {
                 }
             }
         }
-        // The reference's colours that cover a part of it (flat fills, the cores of glyphs), at least COLOR_MATCH
-        // apart (shades of one shadow are one colour), the background first: a pixel nearer to the background than to
-        // any colour is no colour's (white on the light page is a colour, 14 from it).
         let mut counts: HashMap<[u8; 3], u64> = HashMap::new();
         for p in reference.pixels() { *counts.entry([p[0], p[1], p[2]]).or_default() += 1; }
         let mut colors: Vec<([u8; 3], u64)> = counts.into_iter().filter(|(c, n)| *n >= 40 && !near(&Rgba([c[0], c[1], c[2], 255]), background, CONTENT)).collect();
@@ -1428,28 +1241,16 @@ pub(crate) mod tests {
         Score { pixels: pct(same as f64, (w * h) as f64), content: pct(content_same as f64, content as f64), layout: pct(hit, total), boxes }
     }
 
-    // ------------------------------------------------------------------ boxes
-
-    /// Two boxes match when each of x, y, width and height is within this, in dp (conception § 3.10).
     const BOX_TOLERANCE: f64 = 0.5;
 
-    /// One box of a layout dump (conception § 3.10, the format of `layout/dump.rs`): `{ id, kind, role, rect }`, the
-    /// rectangle in dp from the page's top-left corner. The Flutter references (`ref/<widget>/<case>.boxes.json`)
-    /// have no role: theirs is always the node's outer box.
     #[derive(Clone, Debug, PartialEq)]
     pub struct DumpBox {
-        /// The node's id (a number in the JSON, kept as its decimal text; a string is taken as it is).
         pub id: String,
         pub kind: String,
-        /// "outer" (a wrapper of `Gen::node_inner`: padding, Align…), "own" (the widget's top box) or "wrapper" (a box
-        /// inside the widget), as `layout::tree::Role`; any case.
         pub role: Option<String>,
-        /// x, y, width, height.
         pub rect: [f64; 4],
     }
 
-    /// Reads a dump: an array of `{ id, kind, role?, rect }`, `rect` either `[x, y, w, h]` or an object
-    /// `{ x, y, w, h }` (also `left`, `top`, `width`, `height`).
     pub fn parse_boxes(json: &str) -> Result<Vec<DumpBox>, String> {
         let value: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
         let items = value.as_array().ok_or("not an array")?;
@@ -1475,10 +1276,6 @@ pub(crate) mod tests {
         }).collect()
     }
 
-    /// The outer box of each node of a dump: the one Flutter's `tester.getRect(find.byKey(ValueKey(id)))` measures,
-    /// the first render box under the node's `KeyedSubtree`, so with its `Align`, `Padding` and bound `SizedBox`
-    /// (Expanded is only parent data). Of the node's boxes that aren't "wrapper", the largest (it holds the others);
-    /// the first of them on a tie. In the order of the nodes' first boxes.
     pub fn outer_boxes(boxes: &[DumpBox]) -> Vec<DumpBox> {
         let mut out: Vec<DumpBox> = vec![];
         let area = |b: &DumpBox| b.rect[2].max(0.0) * b.rect[3].max(0.0);
@@ -1491,9 +1288,6 @@ pub(crate) mod tests {
         out
     }
 
-    /// The exact engine's dump of a case's page (JSON): a dump written beforehand by the command line
-    /// (`--layout-dump`) at `$T6_DUMP/<widget>/<case>.json` when there is one, else `layout::dump` on the page at the
-    /// case's size.
     fn exact_dump(project: &Project, page: &crate::core::model::Page, case: &Case) -> Option<String> {
         if let Some(dir) = std::env::var_os("T6_DUMP") {
             if let Ok(json) = std::fs::read_to_string(Path::new(&dir).join(case.widget).join(format!("{}.json", case.name))) {
@@ -1503,14 +1297,11 @@ pub(crate) mod tests {
         crate::render::layout::dump::page_on(project, page, &device(case.size)).ok().map(|rows| crate::render::layout::dump::to_json(&rows))
     }
 
-    /// The canvas's boxes for a case: the exact engine's dump ([`exact_dump`]).
     fn canvas_boxes(project: &Project, page: &crate::core::model::Page, case: &Case) -> Vec<DumpBox> {
         let json = exact_dump(project, page, case).unwrap_or_else(|| panic!("{}/{}: no layout dump", case.widget, case.name));
         parse_boxes(&json).unwrap_or_else(|e| panic!("{}/{}: layout dump: {e}", case.widget, case.name))
     }
 
-    /// A reference box the canvas doesn't match: what Flutter has, what the canvas has (`None`: no box for the node),
-    /// and the largest difference of the four numbers.
     #[derive(Clone, Debug)]
     pub struct Offender {
         pub id: String,
@@ -1524,7 +1315,6 @@ pub(crate) mod tests {
     pub struct BoxScore {
         pub matched: usize,
         pub total: usize,
-        /// The boxes that don't match, the farthest first.
         pub offenders: Vec<Offender>,
     }
 
@@ -1534,8 +1324,6 @@ pub(crate) mod tests {
         }
     }
 
-    /// Each reference box against the canvas's outer box of the same node ([`outer_boxes`]): matched when x, y,
-    /// width and height are all within [`BOX_TOLERANCE`].
     pub fn compare_boxes(reference: &[DumpBox], canvas: &[DumpBox]) -> BoxScore {
         let (reference, canvas) = (outer_boxes(reference), outer_boxes(canvas));
         let mut score = BoxScore { total: reference.len(), ..Default::default() };
@@ -1557,15 +1345,11 @@ pub(crate) mod tests {
         format!("{},{} {}×{}", n(r[0]), n(r[1]), n(r[2]), n(r[3]))
     }
 
-    /// The worst offenders of a case, at most `count`: `id Kind expected → got`.
     pub(crate) fn offenders_text(score: &BoxScore, count: usize) -> String {
         score.offenders.iter().take(count).map(|o| format!("{} {} {} → {}", o.id, o.kind, rect_text(&o.expected),
             o.got.as_ref().map_or("absent".to_string(), rect_text))).collect::<Vec<_>>().join(" ; ")
     }
 
-    /// The family a case gates (conception § 3.11): family 1 for the text-free cases of Container, Padding / Align,
-    /// Row, Column, Flex, Stack, Wrap, Spacer, Divider and the scrolling Row / Column; "text" for the cases with a Text
-    /// (their boxes also measure the text engine).
     fn family(c: &Case) -> &'static str {
         if FORMS.contains(&c.widget) {
             "forms"
@@ -1578,22 +1362,15 @@ pub(crate) mod tests {
         }
     }
 
-    /// The widgets of step 7 (the rest: packages, media, components…), gated together whatever their text. `form` and
-    /// `placeholder` (steps 4 and 5) and `signature` (step 6) stay with their step.
     const REST: [&str; 23] = ["progress_bar", "timer", "barcode", "chart", "calendar", "place_picker", "embed", "chat", "conditional_builder",
         "flippable_card", "sticky_header", "expandable", "swipeable_stack", "markdown", "html", "component", "custom_widget", "lottie",
         "language_selector", "data_table", "paginated_data_table", "media", "audio"];
 
-    /// The widgets of step 6 (forms and tiles), gated together whatever their text.
     const FORMS: [&str; 16] = ["list_tile", "checkbox_list_tile", "switch_list_tile", "slidable_list_tile", "checkbox", "switch", "radio_button",
         "slider", "rating_bar", "count_controller", "choice_chips", "checkbox_group", "text_field", "drop_down", "credit_card_form", "signature"];
 
-    /// The canvas draws emoji in colour with the platform's emoji font (the system's, else google_fonts' Noto Color
-    /// Emoji), as the app does: the Language Selector's flag (it was a grey mark with the country's letters) and a
-    /// Text's emoji.
     #[test]
     fn emoji_and_flags_are_drawn_in_colour() {
-        // The pixels of a saturated red, blue and yellow (the Union Jack's red and blue, the emoji's yellow).
         let count = |image: &RgbaImage| {
             let mut n = [0usize; 3];
             for p in image.pixels() {
@@ -1646,9 +1423,6 @@ pub(crate) mod tests {
         assert!(parse_boxes(r#"[{"id": 1, "rect": [0, 0, 1]}]"#).is_err());
     }
 
-    /// The reference, the canvas and their differences side by side: in the third, the reference faded, the pixels
-    /// past the tolerance in red (darker for a larger difference), the reference's regions in green and the
-    /// canvas's in magenta.
     pub(crate) fn heatmap(reference: &RgbaImage, canvas: &RgbaImage, score: &Score) -> RgbaImage {
         let (w, h) = (reference.width(), reference.height());
         let gap = 8;
@@ -1687,9 +1461,6 @@ pub(crate) mod tests {
         boxes: BoxScore,
     }
 
-    /// Each case drawn by the canvas and compared to its Flutter reference (golden/canvas/ref/): the image scores and
-    /// the boxes score per case, per widget and per family, the canvas images, the heatmaps, the canvas's boxes
-    /// (`boxes/<widget>/<case>.json`, the dump format) and the tables (`t6.md`) in $T6_OUT (target/t6 by default).
     #[test]
     #[ignore]
     fn canvas_t6() {
@@ -1702,7 +1473,6 @@ pub(crate) mod tests {
         let background = [background[0], background[1], background[2]];
         let mut rows: Vec<Row> = vec![];
         let mut missing = vec![];
-        // `T6_ONLY=markdown,html`: those widgets' cases only (while working on them).
         let only: Option<Vec<String>> = std::env::var("T6_ONLY").ok().filter(|v| !v.is_empty()).map(|v| v.split(',').map(|w| w.trim().to_string()).collect());
         for (case, page) in cases.iter().zip(&project.pages) {
             if only.as_ref().is_some_and(|o| !o.iter().any(|w| w == case.widget)) {

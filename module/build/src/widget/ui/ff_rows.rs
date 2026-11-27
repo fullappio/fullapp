@@ -8,7 +8,6 @@ pub use crate::widget::code::{corners, decimal};
 
 pub const TEXT: Color32 = fullapp_ui::control::TEXT;
 pub const MUTED: Color32 = fullapp_ui::control::MUTED;
-/// A field's edge (#2E333A), a closed list's fill (#111315), the wells of the bars (#23272E).
 pub const EDGE: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
 pub const LIST_FILL: Color32 = Color32::from_rgb(0x11, 0x13, 0x15);
 pub const WELL: Color32 = Color32::from_rgb(0x23, 0x27, 0x2E);
@@ -730,7 +729,6 @@ pub fn bold_switch(ui: &mut Ui, f: &mut Form, id: Id, title: &str, on: bool, che
     let mut v = on;
     let changed = switch(ui, id, right, cap + 4.5, &mut v).changed();
     if chevron {
-        // ⌄ while on (its rows open under it), › off (44-shaderwrapper/05, 06).
         let chevron = if v { fullapp_ui::control::icon::CHEVRON_DOWN } else { fullapp_ui::control::icon::CHEVRON_RIGHT };
         ui.painter().text(pos2(f.x + f.w - 8.0, cap + 5.0), Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
     }

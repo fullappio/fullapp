@@ -1,10 +1,5 @@
-//! Offline screen generator: picks a built-in template from the prompt's words and
-//! builds a node tree that uses theme tokens. Also understands simple edit prompts.
-
 use crate::model::*;
 use crate::theme::Theme;
-
-// ------------------------------------------------------------------ small builders
 
 fn txt(s: &str, style: &str) -> Node {
     Node::new(Kind::Text).with(|p| {
@@ -151,8 +146,6 @@ fn list_row(ic: &str, title: &str, sub: &str, trailing: Node) -> Node {
     ])
     .with(|p| p.gap = 14.0)
 }
-
-// ------------------------------------------------------------------ templates
 
 pub struct Template {
     pub key: &'static str,
@@ -675,11 +668,9 @@ pub fn title_from_prompt(prompt: &str) -> String {
     }
 }
 
-/// Create frames for a prompt (one, or several when the prompt names several screens).
 pub fn frames_for_prompt(prompt: &str, desktop: bool) -> Vec<(String, Node)> {
     let l = prompt.to_lowercase();
     let mut out = Vec::new();
-    // several named screens: "login, dashboard and settings"
     for part in l.split(|c| c == ',' || c == '+' || c == ';').flat_map(|s| s.split(" and ")).flat_map(|s| s.split(" et ")) {
         if let Some(t) = pick_template(part) {
             if !out.iter().any(|(k, _): &(String, Node)| k == t.title) {
@@ -726,7 +717,6 @@ pub fn wants_dark(prompt: &str) -> Option<bool> {
     }
 }
 
-/// Apply a local edit prompt to one frame. Returns a short note about what changed.
 pub fn edit_frame(prompt: &str, frame: &mut Frame, theme: &mut Theme, dark: &mut bool, selected: Option<u64>) -> String {
     let l = prompt.to_lowercase();
     let mut notes = Vec::new();
@@ -844,7 +834,6 @@ pub fn edit_frame(prompt: &str, frame: &mut Frame, theme: &mut Theme, dark: &mut
 }
 
 fn find_content_column(root: &Node) -> u64 {
-    // desktop shell: the Main column; mobile: the screen itself
     if root.kind == Kind::Row {
         if let Some(m) = root.children.iter().find(|c| c.name == "Main") {
             return m.id;
@@ -852,8 +841,6 @@ fn find_content_column(root: &Node) -> u64 {
     }
     root.id
 }
-
-// ------------------------------------------------------------------ sample component
 
 pub fn sample_component() -> Component {
     let symbol = bold(txt("{symbol}", "title_medium"));
@@ -928,7 +915,6 @@ pub fn sample_component() -> Component {
         ],
         overrides: Vec::new(),
     };
-    // Is Positive = false → error colours
     let mut neg_badge = change.props.clone();
     neg_badge.fill = "error".into();
     neg_badge.color = "on_error".into();
@@ -936,7 +922,6 @@ pub fn sample_component() -> Component {
     neg_line.color = "error".into();
     c.overrides.push(Override { axis: 0, option: 0, node: change_id, props: neg_badge });
     c.overrides.push(Override { axis: 0, option: 0, node: line_id, props: neg_line });
-    // Chart Type = bar → swap visibility
     let mut hide_line = line.props.clone();
     hide_line.visible = false;
     let mut show_bars = bars.props.clone();
@@ -946,7 +931,6 @@ pub fn sample_component() -> Component {
     c
 }
 
-/// A demo design with a few screens, used on first start and for screenshots.
 #[allow(dead_code)]
 pub fn demo_design(theme: Theme) -> Design {
     let mut d = Design::new("Northwind App", theme);
@@ -960,18 +944,10 @@ pub fn demo_design(theme: Theme) -> Design {
     d
 }
 
-// ------------------------------------------------------------------ the person's project
-// The original opened on the person's own project "MediConnect". Its seven screens, its
-// eighteen components and its theme were read out of the original itself (frame.implementation
-// and component.node_query through its own script API, see tool/convert_original.py) and are
-// shipped as data, so the rebuild shows exactly what the original holds instead of a redraw.
-
 const MEDICONNECT_JSON: &str = include_str!("../data/mediconnect_design.json");
 
-/// The real MediConnect project, with fresh ids.
 pub fn mediconnect_design() -> Design {
     let mut d: Design = serde_json::from_str(MEDICONNECT_JSON).expect("bundled MediConnect project");
-    // give everything ids that cannot clash with designs already loaded
     let base = crate::model::new_id();
     let shift = |id: u64| if id == 0 { 0 } else { base + id };
     d.id = shift(d.id);

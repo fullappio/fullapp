@@ -1,4 +1,3 @@
-//! FlutterFlow Studio 7.2.41 ARM64 rules. Addresses and adapter limits: MECHANICS.md.
 use crate::ai::builder::{Line, ToolState};
 use serde::Deserialize;
 use serde_json::Value;
@@ -36,7 +35,6 @@ fn name(line: &Line) -> &str {
         .unwrap_or_else(|| if crate::ai::builder::is_shell(line) { "Bash" } else { "" })
 }
 
-// _mcpTool 0x16fcc74: project_ prefix, or mcp__server__tool (keep embedded __).
 fn mcp_name(name: &str) -> Option<String> {
     if let Some(tool) = name.strip_prefix("project_") { return Some(tool.into()); }
     let (_, tool) = name.strip_prefix("mcp__")?.split_once("__")?;
@@ -78,11 +76,9 @@ fn screen(line: &Line) -> Option<String> {
 
 fn can_fold(line: &Line) -> bool {
     if name(line) == "Agent" { return false; }
-    // The local protocol adapter has no image list. Do not fold an unfinished empty call.
     line.tool.as_ref().is_none_or(|t| t.state != ToolState::Running || !t.output.is_empty())
 }
 
-// _subjectOf 0x16fc8f0, with the exact constant sets from its object-pool loads.
 fn subject(line: &Line, edited_paths: &HashSet<String>, current_screen: Option<&str>) -> Option<String> {
     if !can_fold(line) { return None; }
     let tool = name(line);
@@ -99,8 +95,6 @@ fn subject(line: &Line, edited_paths: &HashSet<String>, current_screen: Option<&
     None
 }
 
-// _groupBurst 0x16fc180: collect edited paths, then group by first-seen subject.
-// Other message roles end the burst in groupTranscriptRows 0x16fbea4.
 pub(crate) fn group_burst(chat: &[Line], start: usize, end: usize) -> Vec<Group> {
     let edited_paths = chat[start..end].iter().filter(|l| can_fold(l) && rules().edits.iter().any(|n| n == name(l)))
         .filter_map(path).collect();

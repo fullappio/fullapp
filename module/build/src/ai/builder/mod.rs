@@ -1,11 +1,3 @@
-//! AI Builder: build and edit the exported Flutter project by chatting with a coding agent the person already
-//! uses (Claude Code, Codex, Gemini CLI or Antigravity), as the original's agent_chat does ("Build and edit this
-//! project by chatting with a coding agent, powered by your own Claude or Codex.", 0x3dfcd50).
-//!
-//! Each message runs the agent's own command line once, non-interactively, in the project folder; its output is
-//! read line by line (JSON events where the agent offers them). Nothing is sent anywhere else: the agent uses its
-//! own sign-in and plan. See MECHANICS.md, "AI Builder".
-
 use crate::studio::*;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -106,14 +98,10 @@ pub(crate) use project::MEDIA_PROJECT_FILE;
 pub struct Status {
     pub path: Option<PathBuf>,
     pub version: String,
-    /// Some(true) signed in, Some(false) not, None can't tell without a test.
     pub signed_in: Option<bool>,
-    /// Result of "Test connection": (worked, what it said).
     pub test: Option<(bool, String)>,
     pub testing: bool,
-    /// Models the agent accepts, from its own list where it has one.
     pub models: Vec<String>,
-    /// This agent has been looked for (until then the card says "Checking…", not "Not installed").
     pub looked: bool,
 }
 
@@ -128,31 +116,20 @@ pub struct AiBuilder {
     pub chat: Shared<Vec<Line>>,
     pub(crate) expanded_tools: std::collections::HashSet<usize>,
     pub running: Shared<bool>,
-    /// Last output or valid project update, used for visible stalled-request feedback.
     pub activity: Shared<Option<Instant>>,
     child: fullapp_agent::run::ChildSlot,
     stop_requested: Shared<bool>,
     pub started: Option<Instant>,
-    /// Turns sent in this conversation (to continue it).
     pub turns: usize,
-    /// Generated files someone changed, kept at the last sync (they no longer follow the builder until locked).
     pub kept: Vec<String>,
-    /// The project.json written for the agent this turn (its hash) and, after the turn, what the agent left there.
     pub project_hash: Shared<String>,
     pub pending_project: Shared<Option<String>>,
-    /// What the agent's project.json was based on: the project when the turn started, then the agent's last import.
-    /// Changes the person made meanwhile are merged with the agent's instead of being overwritten.
     pub agent_base: Option<crate::core::model::Project>,
-    /// The project the conversation belongs to: another project starts a new conversation.
     pub for_project: String,
-    /// The AI Agent panel is open ("Open AI Agent Panel" / "Close AI Agent Panel", 0x4183890 / 0x3e6a240).
     pub open: bool,
-    /// Docked on the left instead of the right (agent_chat_dock_left_aligned, 0x3c75a90).
     pub left: bool,
-    /// Undocked into its own window ("Dock into editor" brings it back, 0x3ec82f0).
     pub window: bool,
     pub window_geometry: crate::ai::window::Geometry,
-    /// Showing the agent set-up ("Set up your AI agent", 0x3d2ef40) instead of the chat.
     pub setup: bool,
 }
 
@@ -189,11 +166,8 @@ impl Default for AiBuilder {
 }
 
 impl AiBuilder {
-    /// Stop a running agent (Stop button, closing the app).
     pub fn stop(&mut self) {
         *self.stop_requested.lock().unwrap() = true;
-        // Also terminate synchronously when the desktop app is closing: its
-        // worker may not get another scheduling turn before process exit.
         if let Some(child) = self.child.lock().unwrap().as_mut() { fullapp_agent::run::terminate(child); }
     }
 }

@@ -1,10 +1,5 @@
-//! The files crate::action::export's actions need: the Firestore records, the authentication manager, makeCloudCall,
-//! the action utilities, walkthroughs, analytics, push notifications, the payments, RevenueCat, AdMob, Gemini, the AI
-//! agents, and the Cloud Functions they call (the original's templates, pool 0xb1ab8…0xb1b30 for Stripe and Braintree).
-
 use super::*;
 
-/// lib/backend/backend.dart: one record per collection (reference, data, typed fields) and createXRecordData.
 fn backend_file(p: &Project) -> String {
     let names = &crate::export::codegen::Names::STANDARD;
     let mut t = String::from(&names.apply("import 'package:cloud_firestore/cloud_firestore.dart';\n\nextension «map_without_nulls» on Map<String, dynamic> {\n  Map<String, dynamic> get withoutNulls =>\n      Map.fromEntries(entries.where((e) => e.value != null));\n}\n"));
@@ -52,14 +47,11 @@ pub(crate) fn record_type(ty: VarType) -> &'static str {
     }
 }
 
-/// Whether the project's custom code names the app's uploaded file class (`UploadedFile`; FlutterFlow's
-/// `FFUploadedFile` is declared for it by `sources::custom_imports`): action_utils.dart, exported by util, is written.
 pub fn custom_code_uploads(p: &Project) -> bool {
     static WORD: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"\bUploadedFile\b").unwrap());
     p.custom_code.iter().any(|f| !f.exclude && WORD.is_match(&f.source))
 }
 
-/// The files of the actions the project uses.
 pub fn export_files(p: &Project) -> Vec<CodeFile> {
     let names = &crate::export::codegen::Names::STANDARD;
     let mut v = vec![];
@@ -69,8 +61,6 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
         let users = dart_str(setting::auth::USERS_COLLECTION.str(p).trim());
         add(true, "lib/auth/auth_util.dart", if auth_type(p) == Some("Supabase") { SUPABASE_AUTH.into() } else { FIREBASE_AUTH.replace("USERS_COLLECTION", &users) });
     } else {
-        // No authentication written (none set up yet): the signed-in user the values read is nobody, so that what reads
-        // it (an import's conditions and values) compiles.
         add(true, "lib/auth/auth_stub.dart", AUTH_STUB.into());
     }
     add(uses_cloud_calls(p), "lib/backend/cloud_functions/cloud_functions.dart", CLOUD_FUNCTIONS.into());
@@ -84,8 +74,6 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
         add(true, "lib/backend/push_notifications/push_notifications_util.dart", crate::setting::app_setting::push::util_dart(p, PUSH_UTIL));
         add(true, "functions/push_notifications.js", crate::setting::app_setting::push::functions_js(p, PUSH_FUNCTIONS.replace("USERS_COLLECTION", &dart_str(setting::auth::USERS_COLLECTION.str(p).trim()))));
     }
-    // The payment services' files, with the keys of the mode chosen (crate::setting::integration::payment::model). Stripe's is there as soon as
-    // Stripe is on: main() calls its initializeStripe().
     if crate::setting::integration::payment::model::enabled(p, crate::setting::integration::payment::model::Provider::Stripe) || uses(p, &["stripe_payment"]) {
         let with_payment = uses(p, &["stripe_payment"]) && firebase(p);
         add(true, "lib/backend/stripe/payment_manager.dart", crate::setting::integration::payment::model::stripe_dart(p, with_payment));
@@ -115,7 +103,6 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
     v
 }
 
-/// The Cloud Functions these actions add to functions/index.js.
 pub fn function_modules(p: &Project) -> Vec<&'static str> {
     let mut v = vec![];
     let fb = firebase(p);
@@ -127,7 +114,6 @@ pub fn function_modules(p: &Project) -> Vec<&'static str> {
     v
 }
 
-/// The npm packages of these Cloud Functions.
 pub fn function_dependencies(p: &Project) -> Vec<(&'static str, &'static str)> {
     let m = function_modules(p);
     let mut v = vec![];
@@ -139,8 +125,6 @@ pub fn function_dependencies(p: &Project) -> Vec<(&'static str, &'static str)> {
 
 fn action_utils(p: &Project) -> String {
     let names = &crate::export::codegen::Names::STANDARD;
-    // The imports, said with tokens (crate::export::codegen::Names::apply).
-    // Uint8List comes with foundation.dart (`dart:typed_data` beside it was an unnecessary_import).
     let mut imports: BTreeSet<&str> = ["import 'dart:convert';", "import 'package:flutter/foundation.dart';", "import 'package:flutter/material.dart';"].into_iter().collect();
     let mut body = names.apply(ACTION_UTILS_HEAD);
     if uses(p, &["download_file"]) {
@@ -155,7 +139,6 @@ fn action_utils(p: &Project) -> String {
         imports.extend(["import 'dart:convert';", "import 'package:http/http.dart' as http;"]);
         body.push_str(&names.apply(ALGOLIA).replace("APP_ID", &dart_str(&setting::algolia::APP_ID.get(p))).replace("SEARCH_KEY", &dart_str(&setting::algolia::SEARCH_KEY.get(p))));
     }
-    // App Details › Persist Text Scaling Factor: the factor an action set is kept on the device across launches.
     if uses(p, &["update_text_scaling"]) && setting::display::PERSIST_TEXT_SCALE.on(p) {
         imports.insert("import 'package:shared_preferences/shared_preferences.dart';");
         body.push_str("\nconst _textScaleFactorKey = 'textScaleFactor';\n\n/// Persist Text Scaling Factor: the factor kept from the last launch, saved at each change.\nFuture<void> initializeTextScaleFactor() async {\n  final prefs = await SharedPreferences.getInstance();\n  textScaleFactorNotifier.value = prefs.getDouble(_textScaleFactorKey);\n  textScaleFactorNotifier.addListener(() {\n    final factor = textScaleFactorNotifier.value;\n    if (factor != null) prefs.setDouble(_textScaleFactorKey, factor);\n  });\n}\n");
@@ -168,14 +151,11 @@ fn action_utils(p: &Project) -> String {
         imports.extend(["import 'package:url_launcher/url_launcher.dart';", "import '/«support_dir»/lat_lng.dart';"]);
         body.push_str(LAUNCH_MAP);
     }
-    // dart: imports first, then packages, then the app's files.
     let mut sorted: Vec<String> = imports.into_iter().map(|i| names.apply(i)).collect();
     sorted.sort_by_key(|i| (!i.contains("'dart:"), i.contains("'/"), i.clone()));
     format!("{}\n{body}", sorted.join("\n"))
 }
 
-/// lib/walkthroughs/walkthroughs.dart: each walkthrough of App Settings as the original's createPageWalkthrough
-/// (tutorial_coach_mark), its steps on the widgets keyed by `walkthroughKeys`.
 fn walkthroughs_file(p: &Project) -> String {
     let names = &crate::export::codegen::Names::STANDARD;
     let mut t = String::from(&names.apply("import 'package:flutter/material.dart';\nimport 'package:tutorial_coach_mark/tutorial_coach_mark.dart';\n\n/// The keys of the widgets the walkthroughs point at, by widget id.\nfinal Map<String, GlobalKey> «walkthrough_keys» = {};\n\n/// The walkthroughs being shown, by name.\nfinal Map<String, TutorialCoachMark?> «walkthrough_controllers» = {};\n\nGlobalKey «walkthrough_key»(String id) => «walkthrough_keys».putIfAbsent(id, () => GlobalKey());\n"));
@@ -184,11 +164,9 @@ fn walkthroughs_file(p: &Project) -> String {
         let steps: Vec<String> = tour.steps.iter().filter(|s| s.target != 0 && !s.disabled).map(|s| {
             let align = match s.placement.as_str() { "Top" => "ContentAlign.top", "Left" => "ContentAlign.left", "Right" => "ContentAlign.right", _ => "ContentAlign.bottom" };
             let shape = if s.shape == "Circle" { "ShapeLightFocus.Circle" } else { "ShapeLightFocus.RRect" };
-            // Skip Alignment and Overlay Color (Unset: the package's black).
             let skip = match s.skip_alignment.as_str() { "Top Left" => "Alignment.topLeft", "Top Center" => "Alignment.topCenter", "Top Right" => "Alignment.topRight",
                 "Bottom Left" => "Alignment.bottomLeft", "Bottom Center" => "Alignment.bottomCenter", _ => "Alignment.bottomRight" };
             let color = crate::setting::control::color_of(p, &s.overlay).map(|c| { let [r, g, b, a] = c.to_srgba_unmultiplied(); format!("        color: const Color(0x{a:02X}{r:02X}{g:02X}{b:02X}),\n") }).unwrap_or_default();
-            // The step's content: its component (the original's), else its name and description.
             let content = match p.components.iter().find(|c| c.id == s.content) {
                 Some(c) => {
                     let line = format!("import '/{}';\n", names.component_path(&c.name));
@@ -603,7 +581,6 @@ class FirebaseAuthManager {
 }
 "#;
 
-/// The signed-in user's getters when no authentication is written (`export_files`): nobody.
 const AUTH_STUB: &str = r#"/// No authentication is set up: the signed-in user is nobody (Settings › Authentication).
 String get currentUserUid => '';
 String get currentUserEmail => '';
@@ -1526,8 +1503,6 @@ Future<String> uploadSupabaseStorageFile({
 }
 "#;
 
-/// The media part of lib/flutter_flow/upload_data.dart (Upload/Save Media): the original's selectMedia,
-/// selectMediaWithSourceBottomSheet and validateFileFormat on image_picker; the uploads kept by output name.
 pub const MEDIA_UPLOAD: &str = r#"
 /// The URLs of the uploaded files, by the Upload/Save Media action's output (Clear Uploaded Data forgets them).
 final Map<String, String> «uploaded_file_urls» = {};

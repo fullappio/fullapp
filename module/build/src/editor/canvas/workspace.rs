@@ -1,18 +1,13 @@
-//! Builder tools, including Theme, keep the canvas and inspector visible.
-//! Data, settings and source editors use the full workspace, following the supplied visual report.
-
 use crate::studio::*;
 use crate::core::model::*;
 use egui::{pos2, vec2, Color32, CornerRadius, Rect, RichText, Stroke, Ui};
 use crate::editor::Editor;
 use crate::editor::data::schema::SchemaUi;
 
-/// Builder tabs: the left panel, the canvas and the properties panel stay.
 pub fn is_builder_tab(t: LeftTab) -> bool {
     matches!(t, LeftTab::Palette | LeftTab::Pages | LeftTab::Search | LeftTab::Components | LeftTab::Theme)
 }
 
-/// Full workspace with resource navigation and the selected editor.
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     let full = ui.available_rect_before_wrap();
     ui.painter().rect_filled(full, CornerRadius::ZERO, BG);
@@ -42,7 +37,6 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             } else if app.schema.group_open.is_some() {
                 crate::editor::data::schema::group_editor(&mut app.schema, &mut app.editor, ui);
             } else {
-                // "Define API Call" with Docs, then the empty state (panels/09-api/00-page).
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("Define API Call").family(egui::FontFamily::Name("storyboard-bold".into())).size(20.0));
                     ui.add_space(0.0);
@@ -67,8 +61,6 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         }),
         LeftTab::AppEvents => two_columns(app, ui, body, 320.0, |app, ui| crate::editor::data::schema::app_events(&mut app.schema, &mut app.editor, ui, false), |app, ui| {
             if app.project.app_events.is_empty() {
-                // panels/14-appevents/00-page: the bolt, then the title, its two lines and the button, as the original
-                // centres them (1600 × 1000 window: 617, 655, 681/702, 743).
                 let area = ui.available_rect_before_wrap();
                 let c = area.center();
                 let font = |size: f32, bold: bool| egui::FontId::new(size, egui::FontFamily::Name(if bold { "storyboard-bold" } else { "storyboard" }.into()));
@@ -136,7 +128,6 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     }
 }
 
-// Dimensions and colours sampled from report captures 201–216, 300 and 361.
 pub(crate) fn resource_style(ui: &mut Ui) {
     let style = ui.style_mut();
     for font in style.text_styles.values_mut() {
@@ -160,7 +151,6 @@ pub(crate) fn nav_header(ui: &mut Ui, title: &str) -> egui::Response {
     nav_header_tip(ui, title, "")
 }
 
-/// A panel header whose "+" shows the original's tooltip (empty for none).
 pub(crate) fn nav_header_tip(ui: &mut Ui, title: &str, tip: &str) -> egui::Response {
     let mut response = None;
     ui.horizontal(|ui| {
@@ -177,7 +167,6 @@ pub(crate) fn nav_header_tip(ui: &mut Ui, title: &str, tip: &str) -> egui::Respo
     response.unwrap()
 }
 
-/// The original's "Docs" pill: a book icon and the word in a rounded outline (App Values, API Calls).
 pub(crate) fn docs_pill(ui: &mut Ui, url: &str) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(vec2(64.0, 27.0), egui::Sense::click());
     ui.painter().rect(rect, CornerRadius::same(14), Color32::TRANSPARENT, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
@@ -189,13 +178,10 @@ pub(crate) fn docs_pill(ui: &mut Ui, url: &str) -> egui::Response {
     response
 }
 
-/// A panel header with a documentation button left of "+" (the original's Cloud Functions, Agents
-/// and App Events panels).
 pub(crate) fn nav_header_docs(ui: &mut Ui, title: &str, url: &str) -> egui::Response {
     nav_header_docs_tip(ui, title, url, "Documentation", "")
 }
 
-/// A panel header with a documentation button showing the original's tooltip; `plus_tip` is the "+" button's.
 pub(crate) fn nav_header_docs_tip(ui: &mut Ui, title: &str, url: &str, docs_tip: &str, plus_tip: &str) -> egui::Response {
     let mut response = None;
     ui.horizontal(|ui| {
@@ -216,7 +202,6 @@ pub(crate) fn nav_header_docs_tip(ui: &mut Ui, title: &str, url: &str, docs_tip:
     response.unwrap()
 }
 
-/// Two or more tabs sharing the width equally (the original's Data Schema tabs).
 pub(crate) fn segmented_full(ui: &mut Ui, selected: &mut usize, names: &[&str]) {
     egui::Frame::new().fill(PANEL2).corner_radius(6).inner_margin(3).show(ui, |ui| {
         let width = (ui.available_width() / names.len() as f32).floor();
@@ -267,24 +252,18 @@ fn card_frame() -> egui::Frame {
     egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(egui::Margin::same(12))
 }
 
-/// The list on the left, the selected item's full editor on the right.
 fn two_columns(app: &mut FlowApp, ui: &mut Ui, body: Rect, list_w: f32, list: impl FnOnce(&mut FlowApp, &mut Ui), main: impl FnOnce(&mut FlowApp, &mut Ui)) {
     let resource = app.left != LeftTab::Settings;
-    // Data Schema and API Calls: the original's page starts 30 from the card's edge (408/410), not 20.
     let wide = matches!(app.left, LeftTab::DataTypes | LeftTab::ApiCalls);
     let mut left = Rect::from_min_size(body.min, vec2(list_w.min(body.width() * 0.36), body.height()));
     let mut right = Rect::from_min_max(pos2(left.right() + 6.0, body.top()), body.max);
     if !resource {
-        // App Settings as the original lays it out (evidence/settings-parite-20261121, 1600×1000): the column's card
-        // from 52 to 374 under the top bar (45), the page's card from 380 to 10 short of the window's edge, 47 down;
-        // both end 966 down, over the status bar.
         let full = body.expand(4.0);
         left = Rect::from_min_max(pos2(full.left() + 4.0, full.top()), pos2(full.left() + 4.0 + 322.0, full.bottom() - 4.0));
         right = Rect::from_min_max(pos2(left.right() + 6.0, full.top() + 2.0), pos2(full.right() - 10.0, left.bottom()));
         ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("settings_card_rect"), right));
     }
     let frame = |column: bool| if resource { card_frame() } else {
-        // The original's cards: 0x15181b with a 0x2e333a edge (the column), 0x16181b with 0x23272d (the page).
         if column { card_frame().fill(egui::Color32::from_rgb(0x15, 0x18, 0x1B)).stroke(Stroke::new(1.0, egui::Color32::from_rgb(0x2E, 0x33, 0x3A))).corner_radius(10) }
         else { card_frame().fill(fullapp_ui::control::PANEL).stroke(Stroke::new(1.0, egui::Color32::from_rgb(0x23, 0x27, 0x2D))).corner_radius(10) }
     };
@@ -293,15 +272,12 @@ fn two_columns(app: &mut FlowApp, ui: &mut Ui, body: Rect, list_w: f32, list: im
             let padding = if resource { 26.0 } else { 24.0 };
             ui.set_min_size(left.size() - vec2(padding, padding));
             ui.set_max_width(left.width() - padding);
-            // Settings: the column scrolls its list itself, under its title and search field.
             if resource { egui::ScrollArea::vertical().id_salt("ws_list").auto_shrink([false, false]).show(ui, |ui| list(app, ui)); } else { list(app, ui); }
         });
     });
     ui.scope_builder(egui::UiBuilder::new().max_rect(right), |ui| {
         let margin = if resource { 20 } else { 12 };
-        // package.json's editor starts at the card's top edge, its File Name row 5 down (panels/11-cloudfunctions/04).
         let package_editor = app.left == LeftTab::CloudFunctions && app.schema.cloud_package_open;
-        // Settings: the pages keep their content where it was (409 across, 61 down) in the moved card.
 let inner = if package_editor { egui::Margin { left: 16, right: 16, top: 5, bottom: 12 } }
             else if wide { egui::Margin { left: 30, right: 30, top: 20, bottom: 20 } }
             else if resource { egui::Margin::same(margin) } else { egui::Margin { left: 8, right: 8, top: 13, bottom: 12 } };
@@ -316,7 +292,6 @@ let inner = if package_editor { egui::Margin { left: 16, right: 16, top: 5, bott
     });
 }
 
-/// One centred column (Theme, Settings, Media).
 fn single(app: &mut FlowApp, ui: &mut Ui, body: Rect, max_w: f32, content: impl FnOnce(&mut FlowApp, &mut Ui)) {
     let w = body.width().min(max_w);
     let r = Rect::from_min_size(pos2(body.center().x - w / 2.0, body.top()), vec2(w, body.height()));
@@ -334,7 +309,6 @@ fn single(app: &mut FlowApp, ui: &mut Ui, body: Rect, max_w: f32, content: impl 
 
 fn list_row(ui: &mut Ui, on: bool, text: &str, sub: &str, bad: bool) -> egui::Response {
     let w = ui.available_width();
-    // The Data Schema's rows are 40 high (text 210 in a row from 199 to 238), not the 28 of the other lists.
     let (r, resp) = ui.allocate_exact_size(vec2(w, 40.0), egui::Sense::click());
     let p = ui.painter();
     if on {
@@ -352,9 +326,6 @@ fn list_row(ui: &mut Ui, on: bool, text: &str, sub: &str, bad: bool) -> egui::Re
     resp
 }
 
-/// Data Schema's folder tree (the original's data_schema_folder_tree and data_schema_context_menu): Data Types and
-/// Enums, each grouped by folder. "Create Folder" (0x3c84000) with "New Folder Name..." (0x412da60); right-click an
-/// item for "Move to folder..." (0x3d6bf30) and "Move to New Folder" (0x42301d0).
 fn schema_list(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     let add = nav_header_tip(ui, "Data Schema", "Add");
     egui::Popup::menu(&add).show(|ui| {
@@ -372,7 +343,6 @@ fn schema_list(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     });
     data_type_dialogs(schema, editor, ui.ctx());
     segmented_full(ui, &mut schema.schema_tab, &["Data Types", "Enums"]);
-    // The Enums tab has no search field in the original (panels/07-datatypes/04-enums).
     if schema.schema_tab == 0 {
         ui.add_space(12.0);
         crate::editor::left::search_box(ui, &mut schema.schema_query, "Search Data Types...");
@@ -406,7 +376,6 @@ fn schema_list(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
         }
     }
     let mut moves: Vec<(bool, usize, String)> = vec![];
-    // one section per kind; inside, items without a folder first, then each folder
     let kind = schema.schema_tab.min(1);
     for kind in [kind] {
         let is_enum = kind == 1;
@@ -446,7 +415,6 @@ fn schema_list(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
                         schema.schema_tab = kind;
                     }
                     resp.context_menu(|ui| {
-                        // Edit, Copy, Copy AI Selector, Duplicate, Move to New Folder, Delete (panels/07-datatypes/01-rclick-type).
                         if !is_enum {
                             data_type_menu(editor, ui, i, false);
                         }
@@ -476,7 +444,6 @@ fn schema_list(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
             }
         }
     }
-    // folders with nothing in them yet
     let empty_folders: Vec<String> = editor.project.schema_folders.iter().filter(|f| !editor.project.data_types.iter().any(|d| &d.folder == *f) && !editor.project.enums.iter().any(|e| &e.folder == *f)).cloned().collect();
     if !empty_folders.is_empty() {
         ui.add_space(10.0);
@@ -516,8 +483,6 @@ fn open_data_type_dialog(ctx: &egui::Context, index: Option<usize>, name: String
     ctx.data_mut(|d| d.insert_temp(egui::Id::new(DATA_TYPE_DIALOG), (index, name, description)));
 }
 
-/// A menu item with the original's leading line icon (panels/07-datatypes/01-rclick-type-b-after). The label is
-/// painted as its own text shape so a parity state can click it by name.
 pub(crate) fn menu_item(ui: &mut Ui, icon: char, text: &str, color: egui::Color32) -> egui::Response {
     let font = egui::FontId::new(13.0, egui::FontFamily::Name("storyboard".into()));
     let galley = ui.painter().layout_no_wrap(text.to_string(), font, color);
@@ -530,7 +495,6 @@ pub(crate) fn menu_item(ui: &mut Ui, icon: char, text: &str, color: egui::Color3
     response
 }
 
-/// A data type's menu items shared by the list's right click and the editor's ⋮.
 fn data_type_menu(editor: &mut Editor, ui: &mut Ui, i: usize, _kebab: bool) {
     let Some(dt) = editor.project.data_types.get(i).cloned() else { return };
     if menu_item(ui, '\u{e21a}', "Edit Data Type", TEXT).clicked() {
@@ -543,7 +507,6 @@ fn data_type_menu(editor: &mut Editor, ui: &mut Ui, i: usize, _kebab: bool) {
     if menu_item(ui, '\u{e190}', "Duplicate Data Type", TEXT).clicked() { ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(DUPLICATE_TYPE), i)); ui.close(); }
 }
 
-/// "Create Data Type" / "Confirm Data Type", the JSON box and pending duplicate / delete.
 fn data_type_dialogs(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
     if let Some(i) = ctx.data_mut(|d| d.remove_temp::<usize>(egui::Id::new(DUPLICATE_TYPE))) {
         if let Some(mut copy) = editor.project.data_types.get(i).cloned() {
@@ -636,7 +599,6 @@ fn data_type_dialogs(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Con
     }
 }
 
-/// The selected data type's fields (the original's data_types_view).
 fn data_type_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     if editor.project.data_types.is_empty() {
         empty(ui, "No data types yet. Create one with + in Data Schema.");
@@ -654,7 +616,6 @@ fn data_type_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let menu = ui.add(egui::Button::new(RichText::new("\u{e404}")
                 .family(egui::FontFamily::Name("material".into())).size(18.0).color(MUTED)).frame(false));
-            // Edit, Copy, Copy AI Selector, Duplicate, Delete (panels/07-datatypes/02-kebab).
             egui::Popup::menu(&menu).show(|ui| {
                 if menu_item(ui, '\u{e21a}', "Edit Data Type", TEXT).clicked() { open_data_type_dialog(ui.ctx(), Some(idx), dt.name.clone(),
                     description.clone()); ui.close(); }

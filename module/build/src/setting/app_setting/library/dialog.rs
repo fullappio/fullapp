@@ -1,20 +1,14 @@
-//! Publish as Library's dialogs: « Add Library Value » as FlutterFlow Studio 7.2.44 draws it (captures 16-28: Name
-//! and its checks, the 13 Data Types with their list, the Data Type and Enum choices, an Action's parameters, Nullable,
-//! Cancel and Create), and the confirmation FullApp asks before deleting a value (the original deletes at once).
 use super::*;
 
-// Colours sampled on the captures.
 const DIALOG_EDGE: Color32 = Color32::from_rgb(0x20, 0x23, 0x28);
 const DIALOG_FOCUS: Color32 = Color32::from_rgb(0x60, 0x55, 0xEF);
 const CANCEL_FILL: Color32 = Color32::from_rgb(0x18, 0x1B, 0x1F);
 const CANCEL_EDGE: Color32 = Color32::from_rgb(0x28, 0x2B, 0x31);
 const CHECK_EDGE: Color32 = Color32::from_rgb(0x3F, 0x44, 0x4A);
 const PARAM_EDGE: Color32 = Color32::from_rgb(0x22, 0x26, 0x2C);
-/// A type's glyph in the lists (bindings::chip's grey).
 const GLYPH: Color32 = Color32::from_rgb(0xA0, 0xA6, 0xAD);
 const LINK: Color32 = Color32::from_rgb(0x7E, 0x73, 0xF9);
 const DELETE_FILL: Color32 = Color32::from_rgb(0xD9, 0x3F, 0x3F);
-/// The page behind a dialog, darkened (0x16181B → 0x0C0E0F).
 const VEIL: u8 = 115;
 
 const WIDTH: f32 = 440.0;
@@ -30,7 +24,6 @@ struct Draft {
     params: Vec<ParamDraft>,
     type_open: bool,
     sub_open: bool,
-    /// Frames left to ask the focus for the name (an Area is not shown on its first frame, which drops a focus).
     focus_name: u8,
     height: f32,
 }
@@ -39,14 +32,12 @@ fn draft_id() -> Id { Id::new("library-add-dialog") }
 fn delete_id() -> Id { Id::new("library-delete-dialog") }
 fn name_id() -> Id { Id::new("library-add-name") }
 
-/// Opens « Add Library Value » (String, Nullable, the name focused).
 pub fn open(ctx: &egui::Context) {
     ctx.data_mut(|d| {
         d.remove::<String>(name_id().with("draft"));
         d.insert_temp(draft_id(), Draft { focus_name: 3, height: 316.0, ..Default::default() });
     });
 }
-/// Asks before deleting the value `i`.
 pub fn confirm_delete(ctx: &egui::Context, i: usize) { ctx.data_mut(|d| d.insert_temp(delete_id(), i)); }
 
 pub fn show(app: &mut FlowApp, ui: &mut Ui) {
@@ -59,7 +50,6 @@ fn veil(ui: &mut Ui, screen: Rect) {
     ui.painter().rect_filled(r, 0, Color32::from_black_alpha(VEIL));
 }
 
-/// A field of the dialog: kit::edit with the dialog's lighter focus edge.
 fn field(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str, allow: fn(char) -> bool, error: bool) -> kit::Edit {
     let focused = ui.memory(|m| m.has_focus(id));
     let e = kit::edit(ui, rect, id, saved, hint, allow, if error { kit::Border::Error } else { kit::Border::Normal });
@@ -71,7 +61,6 @@ fn field(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str, allow: fn(cha
     e
 }
 
-/// A select box: the type's glyph, its name and the chevron; its response.
 fn select_box(ui: &mut Ui, rect: Rect, id: Id, glyph: Option<char>, text: &str, placeholder: bool) -> egui::Response {
     let resp = ui.interact(rect, id, Sense::click());
     kit::field_frame(ui, rect, false, kit::Border::Normal);
@@ -86,8 +75,6 @@ fn select_box(ui: &mut Ui, rect: Rect, id: Id, glyph: Option<char>, text: &str, 
     resp
 }
 
-/// The list of a select under `anchor`: `rows` (glyph, text), `row_h` each, at most `max_h` high, scrolled to keep
-/// `hi` in view; the current one ticked. The row clicked, and whether a click fell outside it.
 #[allow(clippy::too_many_arguments)]
 fn list(ui: &Ui, id: Id, anchor: Rect, gap: f32, rows: &[(Option<char>, String)], current: Option<usize>, hi: Option<usize>, row_h: f32, max_h: f32, text_x: f32, glyph_x: f32) -> (Option<usize>, bool) {
     let content_h = rows.len().max(1) as f32 * row_h + 8.0;
@@ -147,7 +134,6 @@ fn checkbox(ui: &mut Ui, x: f32, cy: f32, id: Id, label: &str, on: bool) -> Opti
     resp.clicked().then_some(!on)
 }
 
-/// An outlined dialog button (Cancel; « + Add Parameter »).
 fn outlined(ui: &mut Ui, rect: Rect, id: Id, glyph: Option<char>, label: &str) -> egui::Response {
     let resp = ui.interact(rect, id, Sense::click());
     let p = ui.painter();
@@ -331,7 +317,6 @@ fn body_of(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, x: f32, w: f32, close:
     kit::space(ui, 25.0);
 }
 
-/// « Action Parameter N »: its name, description, type (a field that filters the types' list), Is List, Nullable.
 fn param_card(ui: &mut Ui, pd: &mut ParamDraft, i: usize, x: f32, w: f32) {
     let top = ui.cursor().top();
     let edge = ui.painter().add(egui::Shape::Noop);
@@ -387,8 +372,6 @@ fn param_card(ui: &mut Ui, pd: &mut ParamDraft, i: usize, x: f32, w: f32) {
     ui.painter().set(edge, egui::Shape::rect_stroke(rect, 8, Stroke::new(1.0, PARAM_EDGE), StrokeKind::Inside));
 }
 
-/// A parameter's type: a field (« Select » until a type is chosen) whose text filters the list opened under it;
-/// Up and Down move in the list, Enter or a click picks.
 fn type_field(ui: &mut Ui, pd: &mut ParamDraft, i: usize, rect: Rect) {
     let id = Id::new(("library-param-type", i));
     let focused_before = ui.memory(|m| m.has_focus(id));
@@ -433,7 +416,6 @@ fn pick(ui: &Ui, pd: &mut ParamDraft, id: Id, j: usize) {
     ui.memory_mut(|m| m.surrender_focus(id));
 }
 
-/// « Delete <name>? »: Cancel, or Delete (red) which removes the value.
 fn delete_dialog(app: &mut FlowApp, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     let Some(i) = ctx.data(|d| d.get_temp::<usize>(delete_id())) else { return };
@@ -467,7 +449,6 @@ fn delete_dialog(app: &mut FlowApp, ui: &mut Ui) {
     if delete {
         list.remove(i);
         store(app.project.scope(), &list);
-        // The drafts of the rows after it follow them.
         for k in i..=list.len() {
             ctx.data_mut(|d| { d.remove::<String>(Id::new(("library-value-name", k)).with("draft")); d.remove::<String>(Id::new(("library-value-default", k)).with("draft")); });
         }

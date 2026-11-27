@@ -1,10 +1,6 @@
-//! Desktop appearance from main-program functions 0x1000047e8, 0x100005ab0
-//! and 0x10000cdc8. Eframe storage and embedded PNG lookup are adapters.
-
 pub const PREFERENCE_KEY: &str = "flutter.__theme_mode__";
 
 pub fn load_light(storage: &dyn eframe::Storage) -> bool {
-    // Native startup uses boolForKey: absent/false is DarkAqua, true is Aqua.
     storage.get_string(PREFERENCE_KEY).and_then(|s| s.parse::<bool>().ok()).unwrap_or(false)
 }
 
@@ -44,13 +40,11 @@ pub fn apply(frame: &eframe::Frame, ctx: &egui::Context, light: bool) {
     let Some(marker) = MainThreadMarker::new() else { return };
     let Ok(handle) = frame.window_handle() else { return };
     let RawWindowHandle::AppKit(handle) = handle.as_raw() else { return };
-    // Eframe's view is borrowed for this call on the UI thread.
     let view = unsafe { &*handle.ns_view.as_ptr().cast::<NSView>() };
     let Some(window) = view.window() else { return };
     let key = egui::Id::new(("desktop_theme_applied", handle.ns_view.as_ptr() as usize));
     if ctx.data(|data| data.get_temp::<bool>(key)) == Some(light) { return; }
 
-    // 0x100005ab0 selects the named native appearance, then updates the Dock.
     let name = unsafe { if light { NSAppearanceNameAqua } else { NSAppearanceNameDarkAqua } };
     window.setAppearance(NSAppearance::appearanceNamed(name).as_deref());
     let bundle_icon = NSBundle::mainBundle().objectForInfoDictionaryKey(ns_string!("CFBundleIconName"))
@@ -58,11 +52,9 @@ pub fn apply(frame: &eframe::Frame, ctx: &egui::Context, light: bool) {
     let name = dock_icon_name(bundle_icon.as_deref(), !light);
     if let Some(bytes) = icon_bytes(name) {
         if let Some(image) = NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(bytes)) {
-            // Just like the original, leave the previous icon if lookup fails.
             unsafe { NSApplication::sharedApplication(marker).setApplicationIconImage(Some(&image)); }
         }
     }
-    // Egui redraws continuously; apply native mutations only on a theme change.
     ctx.data_mut(|data| data.insert_temp(key, light));
 }
 

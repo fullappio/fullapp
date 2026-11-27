@@ -1,9 +1,5 @@
-//! The backend actions of the archive: Firestore's (create, update, delete, read a document, query a collection),
-//! Supabase's (insert, update, delete, query rows), and the authentication's.
-
 use super::*;
 
-/// A Supabase filter's relation as `action_exports::filter_dart` reads it (`column <op> value`).
 fn relation_op(relation: &str) -> &'static str {
     match relation {
         "NOT_EQUAL_TO" | "NOT_EQUALS" => "!=", "GREATER_THAN" => ">", "LESS_THAN" => "<",
@@ -12,7 +8,6 @@ fn relation_op(relation: &str) -> &'static str {
 }
 
 impl Reader<'_> {
-    /// A value as a code expression (`Source::CustomExpression`) over the variables its code reads.
     pub(super) fn expression(&mut self, code: String, args: BTreeMap<String, Input>, ty: Option<VarType>) -> String {
         let mut args = args;
         args.insert("expression".into(), Input::literal(VarType::String, code));
@@ -22,8 +17,6 @@ impl Reader<'_> {
         bound_value(&b)
     }
 
-    /// A Firestore write's fields (`write.updates`): « name: value » lines, a field's operation (increment, array union
-    /// or remove, server time) as its Dart (`FieldValue.…`).
     fn document_fields(&mut self, write: Option<&Value>, owner: Owner) -> String {
         let updates: Vec<Value> = match write.and_then(|w| w.get("updates")) {
             Some(Value::Object(o)) => o.values().cloned().collect(),
@@ -46,7 +39,6 @@ impl Reader<'_> {
                     _ => self.value(f.get("value"), owner, None),
                 }
             } else if u.get("uploadVariableNodeKey").is_some() || u.get("uploadVariableNodeKeyRef").is_some() {
-                // The file the page's last Upload Media action uploaded (its output).
                 self.expression("(uploadedFileUrls['uploadedFileUrl'] ?? '')".into(), BTreeMap::new(), Some(VarType::String))
             } else if u.get("datePickerNodeKey").is_some() || u.get("datePickerNodeKeyRef").is_some() {
                 self.expression("datePicked".into(), BTreeMap::new(), Some(VarType::DateTime))
@@ -60,7 +52,6 @@ impl Reader<'_> {
         lines.join("\n")
     }
 
-    /// The collection a document reference points at (its declared type), for a write that doesn't name it.
     fn reference_collection(v: Option<&Value>) -> Option<String> {
         let mut stack = vec![v?.clone()];
         while let Some(x) = stack.pop() {
@@ -76,7 +67,6 @@ impl Reader<'_> {
         None
     }
 
-    /// `database: {createDocument | updateDocument | deleteDocument | readDocument | firestoreQuery | postgresAction}`.
     pub(super) fn database(&mut self, v: &Value, owner: Owner, body: &Value, output: &str) -> Result<Vec<Action>, String> {
         let call = |id: &str| crate::action::def(id).map(crate::action::new_call).ok_or_else(|| format!("{id} isn't in the catalogue"));
         let reference = |this: &mut Self, r: Option<&Value>| -> String {
@@ -93,7 +83,6 @@ impl Reader<'_> {
             c.params.insert("collection".into(), text_of(d, "collectionIdentifier.name").unwrap_or_default());
             let fields = self.document_fields(d.get("write"), owner);
             c.params.insert("fields".into(), fields);
-            // A parent left unset (a widget state of no widget: FlutterFlow writes none) isn't one.
             if d.get("parentReference").is_some_and(|p| p.as_object().is_some_and(|o| !o.is_empty()) && !names_nothing(p)) { let parent = reference(self, d.get("parentReference")); c.params.insert("parent".into(), parent); }
             if d.get("documentId").is_some() { let id = self.value(d.get("documentId"), owner, Some(VarType::String)); c.params.insert("document_id".into(), id); }
             c.output = output.to_string();
@@ -165,7 +154,6 @@ impl Reader<'_> {
         Ok(vec![Action::Do(c)])
     }
 
-    /// A text field's value, by the field's key.
     fn field_value(&self, key: Option<String>) -> String {
         let Some(id) = key.and_then(|k| self.keys.widgets.get(&k).copied()) else { return String::new() };
         let mut b = Binding::new(Source::WidgetState, id.to_string());
@@ -173,7 +161,6 @@ impl Reader<'_> {
         bound_value(&b)
     }
 
-    /// An authentication setting: its variable, else the text field it names.
     fn auth_value(&mut self, v: &Value, variable: &str, field: &str, owner: Owner) -> String {
         match v.get(variable).filter(|x| x.as_object().is_some_and(|o| o.contains_key("source"))) {
             Some(x) => self.value(Some(&serde_json::json!({ "variable": x })), owner, Some(VarType::String)),
@@ -181,15 +168,12 @@ impl Reader<'_> {
         }
     }
 
-    /// The page an authentication action opens after it (FlutterFlow's « auto navigate »: the logged-in page after a
-    /// sign-in, the entry page after a sign-out), unless it says not to.
     pub(super) fn auth_page(&self, v: &Value, page: &str) -> String {
         if flag(v, "disableAutoNavigate") == Some(true) { return String::new(); }
         yaml(self.files, "app-details.yaml").and_then(|d| text_of(&d, &format!("authPageInfo.{page}.key")))
             .and_then(|k| self.keys.pages.get(&k)).map(|id| id.to_string()).unwrap_or_default()
     }
 
-    /// The authentication actions besides Log Out and custom authentication's.
     pub(super) fn auth(&mut self, kind: &str, v: &Value, owner: Owner) -> Result<ActionCall, String> {
         let call = |id: &str| crate::action::def(id).map(crate::action::new_call).ok_or_else(|| format!("{id} isn't in the catalogue"));
         let provider = match text_of(v, "provider").as_deref() {
@@ -219,7 +203,6 @@ impl Reader<'_> {
                 let confirm = self.auth_value(v, "confirmPasswordVariable", "confirmPasswordFieldKeyRef", owner);
                 c.params.insert("email".into(), email);
                 c.params.insert("password".into(), password.clone());
-                // No confirmation field: the password itself (FlutterFlow checks only a confirmation it has).
                 c.params.insert("confirm".into(), if confirm.is_empty() { password } else { confirm });
                 c.params.insert("then".into(), self.auth_page(v, "homePageNodeKeyRef"));
                 c

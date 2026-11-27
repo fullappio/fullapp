@@ -1,8 +1,3 @@
-//! Turns a project into a Flutter project's source files (what "View Code" and "Download Code" show).
-//!
-//! Only the assembly of the files lives here, one module per file or group of files; the code of each widget is its
-//! registry entry's (crate::widget), written inside the common wrappers of `tree::Gen`.
-
 use crate::core::model::*;
 
 mod action_code;
@@ -54,7 +49,6 @@ pub struct CodeFile {
     pub text: String,
 }
 
-/// One widget's exported code (for comparing with the original's "Copy Widget Code").
 pub fn widget_code(project: &Project, node: &Node) -> String {
     let mut g = Gen::new(project);
     g.node(node, 0);

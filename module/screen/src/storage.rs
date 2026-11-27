@@ -86,7 +86,6 @@ pub fn read_asset(path: &Path) -> Result<Asset> {
         image.width() <= 16384 && image.height() <= 16384,
         "Image dimensions exceed 16384 pixels"
     );
-    // Normalize every input format and orientation into a portable PNG.
     let mut png = std::io::Cursor::new(Vec::new());
     image.write_to(&mut png, image::ImageFormat::Png)?;
     Ok(Asset {
@@ -140,7 +139,6 @@ pub fn parse_projects(bytes: &[u8]) -> Result<Vec<Project>> {
     let mut out = Vec::new();
     for mut v in records {
         ensure!(v.is_object(), "Invalid project record");
-        // IndexedDB backups keep project names in the meta store.
         if v.get("name").is_none()
             && let Some(meta) = raw.get("meta").and_then(Value::as_array)
         {
@@ -234,7 +232,6 @@ pub fn safe_name(s: &str) -> String {
     }
 }
 
-/// The original importer labels wide screenshots as iPad and other images as iPhone.
 pub fn asset_device_type(asset: &Asset) -> String {
     let dimensions = decode_url(&asset.src).ok().and_then(|bytes| {
         if asset.src.starts_with("data:image/svg+xml") {

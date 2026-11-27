@@ -1,6 +1,3 @@
-//! Contextual object inspector. Reference images and field provenance are in
-//! evidence/object-inspector-reference; a saved configuration is never a claim
-//! that an authenticated backend request has succeeded.
 use crate::{studio::*, core::{bindings::{Binding, Choice, Input, Source}, model::*}};
 use egui::{RichText, Ui};
 use crate::core::project_setting as setting;
@@ -26,12 +23,6 @@ impl Fresh for Node {
     }
 }
 
-
-
-/// allowFocusBorderConfig (0x13f6d94): never a DropDown (it has its own Focus Border Color),
-/// otherwise only a widget with actions. (Tooltips and a Text Field's password icon have their own
-/// cases in the original, not rebuilt. Icon Buttons aren't wrapped by any generator that calls
-/// wrapWithFocusIndicator, so they're left out too.)
 pub fn allow_focus_border(n: &Node) -> bool {
     if n.kind == Kind::TextField && password_icon_focusable(n) {
         return true;
@@ -39,18 +30,14 @@ pub fn allow_focus_border(n: &Node) -> bool {
     !matches!(n.kind, Kind::DropDown | Kind::IconButton) && n.flows.iter().any(|f| !f.actions.is_empty())
 }
 
-/// isPasswordIconKeyboardFocusConfigAvailable (0x480ca4): a password field whose eye icon is shown
-/// and can be reached with the keyboard.
 pub fn password_icon_focusable(n: &Node) -> bool {
     n.kind == Kind::TextField && n.props.obscure() && n.props.password_toggle() && n.props.password_icon_traversal()
 }
 
-/// Whether the node draws a focus border when it has keyboard focus.
 pub fn shows_focus_border(n: &Node) -> bool {
     allow_focus_border(n) && n.inspector.focus_border.as_ref().is_some_and(|f| f.show)
 }
 
-/// _misconfiguredFocusBorderErrors (0x13f5db4).
 pub fn focus_border_errors(n: &Node) -> Vec<&'static str> {
     let mut errors = Vec::new();
     if let Some(f) = n.inspector.focus_border.as_ref().filter(|_| shows_focus_border(n)) {
@@ -60,19 +47,12 @@ pub fn focus_border_errors(n: &Node) -> Vec<&'static str> {
     errors
 }
 
-
 pub fn dynamic_supported(kind: Kind) -> bool {
-    // Verified multi-child families; Form, TabBar, ConditionalBuilder, and the
-    // two-sided FlippableCard are deliberately not treated as list builders.
     matches!(kind, Kind::Column | Kind::Row | Kind::Flex | Kind::Stack | Kind::ListView | Kind::GridView |
         Kind::PageView | Kind::Wrap | Kind::StaggeredView | Kind::Carousel | Kind::SwipeableStack | Kind::PaginatedDataTable
-        // 60-stickyheader/01: its content can be generated (the tab bar has the tab).
         | Kind::StickyHeader)
 }
 
-/// Original inspector predicate 0x1f9cecc: allowDynamicChildren(node) &&
-/// !node.backendQuery.parameter.isList. API responses here are raw JSON;
-/// they still need an explicit list/path selection in the generator.
 pub fn dynamic_configurable(node: &Node) -> bool {
     let backend_list = node.inspector.backend.as_ref().is_some_and(|query| match query.kind {
         QueryKind::Collection | QueryKind::Supabase => !query.single,
@@ -82,8 +62,6 @@ pub fn dynamic_configurable(node: &Node) -> bool {
     dynamic_supported(node.kind) && !backend_list
 }
 
-/// Default checks observed in 0xbb8cf0, called by 0x1f94d14. Project/library
-/// collision discovery remains the local identifier adapter (see MECHANICS).
 pub fn dynamic_name_error(name: &str) -> Option<&'static str> {
     if name.is_empty() { return Some("Name cannot be empty"); }
     if name.len() < 2 { return Some("Name must be at least 2 characters long."); }
@@ -91,8 +69,6 @@ pub fn dynamic_name_error(name: &str) -> Option<&'static str> {
     if !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') { return Some("Name contains invalid character."); }
     if name.contains("__") { return Some("Invalid name (double underscore)."); }
     if name.starts_with('_') || name.ends_with('_') { return Some("Name shouldn't start or end with an underscore."); }
-    // Original literal collection PP+0x3b310 (44 words), not an invented list
-    // of every current Dart keyword. Compare its raw and camel-case names.
     const RESERVED: &[&str] = &["else","enum","in","assert","super","extends","is","switch",
         "break","this","case","throw","catch","false","new","true","class","final","null",
         "try","const","finally","on","continue","for","var","void","default","while",
@@ -105,9 +81,6 @@ pub fn dynamic_name_error(name: &str) -> Option<&'static str> {
     None
 }
 
-/// FlutterFlow's name check of a variable (App State, constants, a data type's fields: variableNameValidator
-/// 0x3d058c / 0xbb8cf0, seen in 7.2.41: shots/chasse-bugs/ff/C8), with its exact messages: the rules of
-/// `dynamic_name_error`, the reserved word said by name, then a name another of the list already has.
 pub fn variable_name_error(name: &str, others: &[&str]) -> Option<String> {
     if let Some(error) = dynamic_name_error(name) {
         return Some(if error.starts_with("Cannot use") {
@@ -119,8 +92,6 @@ pub fn variable_name_error(name: &str, others: &[&str]) -> Option<String> {
     others.contains(&name).then(|| format!("Name \"{name}\" already in use."))
 }
 
-/// What FlutterFlow's name fields keep of a typed name: letters, digits and `_` (it drops a space as it is typed,
-/// `my var` → `myvar`).
 pub fn variable_name_text(text: &str) -> String {
     text.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_').collect()
 }
@@ -130,19 +101,13 @@ pub fn triggers(node: &Node) -> Vec<Trigger> {
     let declared = crate::widget::spec(node.kind).map_or(crate::widget::TAPS, |s| s.triggers);
     let mut result: Vec<Trigger> = declared.iter().copied().filter(|t| *t != OnReorder || node.props.list_view().reorderable).collect();
     for flow in &node.flows { if !result.contains(&flow.trigger) { result.push(flow.trigger); } }
-    // « On Shortcut Press » on a widget with gestures: one more than it has (crate::action::shortcuts).
     if result.contains(&OnTap) { result.push(OnShortcut(crate::action::shortcuts::next(node))); }
     result
 }
 
 pub fn tabs(editor: &Editor) -> Vec<(RightTab, &'static str, &'static str)> {
-    // Glyphs of the original's tab bar (NewFFIcons, the play sign is Lucide); right::tabs picks
-    // each tab's font.
     let mut tabs = vec![(RightTab::Properties, "\u{e924}", "Properties"),
         (RightTab::Actions, "\u{e906}", "Actions")];
-    // GenUI Chat has no Backend Query (64-genui-chat/01-ajout: four tabs).
-    // A RichTextSpan neither (24-richtext/08-clic-style-span-selectionne: four tabs).
-    // A DataTable neither (21-datatable/01-ajout: its rows come from Generate Dynamic Children).
     if !editor.selected_node().is_some_and(|n| matches!(n.kind, Kind::GenUIChat | Kind::RichTextSpan | Kind::PaginatedDataTable)) { tabs.push((RightTab::BackendQuery, "\u{e902}", "Backend Query")); }
     if editor.selected_node().is_some_and(dynamic_configurable) {
         tabs.push((RightTab::DynamicChildren, "\u{e90d}", "Generate Dynamic Children"));
@@ -167,7 +132,6 @@ fn text(ui: &mut Ui, name: &str, value: &mut String) {
     field(ui, name, |ui| { ui.add(egui::TextEdit::singleline(value).desired_width(f32::INFINITY)); });
 }
 fn select(ui: &mut Ui, name: &str, value: &mut String, options: &[&str]) {
-    // "value|Label" options show their label (TextField's lists, right/live/menu-tf-*).
     let split = |o: &str| -> (String, String) { match o.split_once('|') { Some((v, l)) => (v.into(), l.into()), None => (o.into(), o.into()) } };
     let shown = options.iter().map(|o| split(o)).find(|(v, _)| v == value).map(|(_, l)| l).unwrap_or_else(|| if value.is_empty() { "Select…".into() } else { value.clone() });
     field(ui, name, |ui| { egui::ComboBox::from_id_salt(name).width(ui.available_width() - 8.0)
@@ -222,16 +186,12 @@ fn input_ui_list_named(ui: &mut Ui, key: &str, label: &str, input: &mut Input, c
     });
 }
 
-// ComponentPropertyEditor.get_title, 0x24b743c; parameterTypeTitle,
-// 0x111e990. Data Type/Enum retain this model's local labels.
 pub fn component_parameter_title(variable: &Variable) -> String {
     let ty = if variable.ty == VarType::ImagePath { "Image Path" } else { variable.ty.label() };
     let ty = if variable.is_list { format!("List < {ty} >") } else { ty.into() };
     format!("{}  [{}]", variable.name, ty)
 }
 
-/// A parameter's title as FlutterFlow's instance panel writes it (04-…-rightpanel.png): « mediaID  [String] », a red *
-/// when it is required, then the orange ⚙ whose menu sets it from a variable (`choices` of its type).
 pub fn parameter_title(ui: &mut Ui, salt: &str, variable: &Variable, input: &mut Input, choices: &[Choice]) {
     let ty = if variable.ty == VarType::ImagePath { "Image Path".to_string() } else if variable.ty == VarType::Json { "Json".to_string() } else { variable.ty.label().to_string() };
     let ty = if variable.is_list { format!("List < {ty} >") } else { ty };
@@ -260,19 +220,13 @@ pub fn parameter_title(ui: &mut Ui, salt: &str, variable: &Variable, input: &mut
     });
 }
 
-/// A component instance's parameter: its title (`parameter_title`), then its value: a variable as FlutterFlow's chip
-/// (its type's icon, « getUserMedia item → id », × while hovered), a Boolean as a switch, anything else typed. The value
-/// is its input, else the one an import left (`imported`, the one exported), else the parameter's default.
 pub fn component_parameter_ui(ui: &mut Ui, variable: &Variable, arguments: &mut BTreeMap<String, Input>, choices: &[Choice], imported: Option<&str>) {
     let mut input = arguments.get(&variable.name).cloned()
         .unwrap_or_else(|| Input::literal(variable.ty, imported.unwrap_or(&variable.default)));
     let before = input.clone();
     let literal_string = variable.ty == VarType::String && !variable.is_list && input.variable.is_none();
-    // 0x24b8010: presence and string length are separate checks. An empty
-    // literal remains a supplied value; clearing it removes its presence.
     let hint = if !literal_string { "" } else if arguments.contains_key(&variable.name) { "[Empty String]" } else { "Unset" };
     ui.push_id(("component_parameter", variable.name.as_str()), |ui| {
-        // The title close over its value (04-…: rows 58 apart).
         ui.spacing_mut().item_spacing.y = 3.0;
         parameter_title(ui, &variable.name, variable, &mut input, choices);
         if let Some(binding) = input.variable.clone() {
@@ -290,8 +244,6 @@ pub fn component_parameter_ui(ui: &mut Ui, variable: &Variable, arguments: &mut 
     if literal_string && arguments.contains_key(&variable.name) {
         let clear = ui.push_id(("component_parameter_clear", &variable.name), |ui| ui.small_button("Clear value")).inner;
         ui.ctx().data_mut(|data|data.insert_temp(egui::Id::new(("component_parameter_clear_rect",variable.name.as_str())),clear.rect));
-        // String clear callback 0x24b82a0 and setter 0x24b8304. The Rust
-        // model represents an absent override by omitting its map entry.
         if clear.clicked() { arguments.remove(&variable.name); }
     }
 }
@@ -328,8 +280,6 @@ pub fn scoped_choices(editor: &Editor) -> Vec<Choice> {
                 choices.push(choice);
             }
             if node.id != selected {
-                // stateVariables 0x490ffc / canAccessStateVariable 0x3feb34: "Dynamic Column Index"
-                // for the widgets inside a table whose columns are generated.
                 if crate::core::model::data_table_columns_dynamic(node) {
                     let mut choice = Choice::new(Source::WidgetState, format!("{} Dynamic Column Index", node.display_name()), VarType::Integer);
                     choice.binding.ty = Some(VarType::Integer);
@@ -375,27 +325,21 @@ fn query_fields<'a>(project: &'a Project, query: &BackendQuery) -> Vec<&'a Varia
     schema.iter().find(|c| c.name == query.source).map(|c| c.fields.iter().collect()).unwrap_or_default()
 }
 
-/// The "Backend Query" window's state: open, the chosen type (index in its menu), the source.
 #[derive(Clone, Default)]
 pub struct QueryWindow { pub open: bool, pub kind: Option<usize>, pub source: String, pub menu: bool }
 
-/// Audit states (R-page-backend-*): the window open, on a type ("" for the menu).
 pub fn query_window_audit(ctx: &egui::Context, kind: Option<usize>) {
     ctx.data_mut(|d| d.insert_temp(egui::Id::new("backend_query_window"), QueryWindow { open: true, kind, source: String::new(), menu: kind.is_none() }));
 }
 
-/// The query types the window offers, in the original's order (orig/05-backend/03): Supabase
-/// only once its tables are imported; Custom Class Query isn't part of this version.
 fn window_kinds(project: &Project) -> Vec<(&'static str, Option<QueryKind>)> {
     let mut v = vec![("Query Collection", Some(QueryKind::Collection)), ("Document from Reference", Some(QueryKind::Document)), ("API Call", Some(QueryKind::Api))];
     if !query_sources(project, QueryKind::Supabase).is_empty() { v.push(("Supabase Query", Some(QueryKind::Supabase))); }
-    // SQLite only once the project has its queries, as Supabase (02-onglets-page/09: FlutterFlow 7.2.44 lists five).
     if !query_sources(project, QueryKind::Sqlite).is_empty() { v.push(("SQLite Query", Some(QueryKind::Sqlite))); }
     v.extend([("Algolia Search", Some(QueryKind::Algolia)), ("Custom Class Query", None)]);
     v
 }
 
-/// The window's picture: a page with two nodes sending arrows to the FlutterFlow mark.
 fn query_illustration(ui: &mut Ui) {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 160.0), egui::Sense::hover());
     let p = ui.painter();
@@ -431,8 +375,6 @@ fn query_illustration(ui: &mut Ui) {
     for j in 0..4 { p.rect_filled(egui::Rect::from_min_size(egui::pos2(inner.right() - 70.0, inner.center().y + 10.0 + j as f32 * 7.0), egui::vec2(56.0 - (j % 2) as f32 * 12.0, 3.0)), 1, egui::Color32::from_rgb(0x46, 0x4A, 0x52)); }
 }
 
-/// The window's dropdown menus (orig/05-backend/03): 30-pixel rows, text 17 pixels in, a lighter
-/// card with a border. Returns the clicked row.
 fn query_menu(ui: &mut Ui, items: &[&str], selected: Option<usize>) -> Option<usize> {
     let mut picked = None;
     ui.spacing_mut().item_spacing.y = 0.0;
@@ -447,10 +389,8 @@ fn query_menu(ui: &mut Ui, items: &[&str], selected: Option<usize>) -> Option<us
     picked
 }
 
-/// One of the window's 31-pixel dropdown fields; the menu hangs below it, as wide.
 fn query_dropdown(ui: &mut Ui, shown: &str, placeholder: bool, focused: bool, open: bool, items: &[&str], selected: Option<usize>) -> Option<usize> {
     let (row, hit) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 31.0), egui::Sense::click());
-    // Lit, with the caret after its text, while its menu is open (02-onglets-page/09-query-type-liste).
     let menu_open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&hit)) || open;
     let focused = focused || menu_open;
     crate::editor::property::text_panel::frame(ui, row, egui::Color32::TRANSPARENT, focused);
@@ -464,9 +404,6 @@ fn query_dropdown(ui: &mut Ui, shown: &str, placeholder: bool, focused: bool, op
         .show(|ui| { let picked = query_menu(ui, items, selected); if picked.is_some() { ui.close(); } picked }).and_then(|r| r.inner)
 }
 
-/// The "Backend Query" window beside the panel (orig/05-backend): its type dropdown, the chosen
-/// type's source (or its picture and what's missing), Cancel and Confirm. Returns the query on Confirm.
-/// Measured on the original: 309 by 599 pixels, 315 left of the panel's button and 49 above it.
 fn query_window(editor: &mut Editor, ui: &mut Ui, anchor: egui::Rect) -> Option<BackendQuery> {
     let id = egui::Id::new("backend_query_window");
     let mut w: QueryWindow = ui.data(|d| d.get_temp(id)).unwrap_or_default();
@@ -492,12 +429,10 @@ fn query_window(editor: &mut Editor, ui: &mut Ui, anchor: egui::Rect) -> Option<
                 });
             });
             ui.add_space(10.0);
-            // The type: empty until chosen.
             let labels: Vec<&str> = kinds.iter().map(|k| k.0).collect();
             let shown = w.kind.and_then(|i| kinds.get(i)).map(|k| k.0).unwrap_or("");
             if let Some(i) = query_dropdown(ui, shown, false, false, menu_open, &labels, w.kind) { w.kind = Some(i); w.source.clear(); }
             let mut ready = false;
-            // A line across the window under the type, chosen or not (02-onglets-page/08-add-query).
             ui.add_space(12.0);
             let y = ui.cursor().min.y;
             ui.painter().hline(left..=right, y, egui::Stroke::new(1.0, fullapp_ui::control::EDITOR_FIELD_BORDER));
@@ -521,7 +456,6 @@ fn query_window(editor: &mut Editor, ui: &mut Ui, anchor: egui::Rect) -> Option<
                         ui.spacing_mut().item_spacing.y = 2.0;
                         ui.add(egui::Label::new(RichText::new(text).size(13.0).color(MUTED).line_height(Some(19.0))).wrap());
                     });
-                    // The original lets Confirm through for SQLite only (orig/05-backend/010).
                     ready = kind == Some(QueryKind::Sqlite);
                 } else if let Some(kind) = kind {
                     ui.add_space(16.0);
@@ -535,7 +469,6 @@ fn query_window(editor: &mut Editor, ui: &mut Ui, anchor: egui::Rect) -> Option<
                     ready = !w.source.is_empty();
                 }
             }
-            // The buttons sit at the window's foot (orig/05-backend/03): a line, then Cancel and Confirm.
             let rest = (599.0 - 14.0 - 59.0 - (ui.cursor().min.y - top)).max(0.0);
             ui.add_space(rest);
             let y = ui.cursor().min.y;
@@ -568,12 +501,8 @@ pub fn backend_panel(editor: &mut Editor, ui: &mut Ui) {
     let clipboard = egui::Id::new("backend_query_clipboard");
     let has_query = target(editor).is_some_and(|n| n.inspector.backend.is_some());
     if !has_query {
-        // Only "Add Query" until there is one (right/tabs/tab-backend-0.png); it opens the
-        // "Backend Query" window to choose the type and source (orig/05-backend).
-        // A widget's tab starts 4 lower than the page's (05-text/42: Add Query at 169).
         if editor.selected.is_some() { ui.add_space(4.0); }
         let add = crate::editor::property::page_tabs::accent(ui, "add-query", Some(('\u{e0ad}', "lucide-light")), "Add Query");
-        // The window opens with its type box closed (02-onglets-page/08-add-query, FlutterFlow 7.2.44).
         if add.clicked() { ui.data_mut(|d| d.insert_temp(egui::Id::new("backend_query_window"), QueryWindow { open: true, menu: false, ..Default::default() })); }
         if let Some(query) = query_window(editor, ui, add.rect) {
             if let Some(mut node) = target_mut(editor) { node.inspector.backend = Some(query); }
@@ -770,7 +699,6 @@ fn query_widget_ui(ui: &mut Ui, widget: &mut QueryWidget, project: &Project) {
     toggle(ui, "Center Image", &mut widget.center);
 }
 
-/// The query window's hint while no source is chosen (the project's error says it in FlutterFlow's words: `node_errors`).
 const SOURCE_HINT: &str = "Select an existing data source.";
 
 pub fn query_errors(project: &Project, query: &BackendQuery) -> Vec<String> {
@@ -783,13 +711,10 @@ pub fn query_errors(project: &Project, query: &BackendQuery) -> Vec<String> {
     if query.infinite_scroll && query.kind == QueryKind::Supabase && query.orders.is_empty() { issues.push("Order by the table's primary key for infinite scroll.".into()); }
     if query.kind == QueryKind::Supabase && !setting::supabase::ENABLED.on(project) { issues.push("Enable and connect Supabase in Settings before running this query.".into()); }
     if query.kind == QueryKind::Sqlite && setting::sqlite::DATABASE.str(project).is_empty() { issues.push("Upload the SQLite database in Settings before running this query.".into()); }
-    // A call processing a streaming response is only run by an API Call action (crate::action::online).
     if query.kind == QueryKind::Api { if let Some(error) = crate::action::online::streaming_query_error(project, &query.source) { issues.push(error.into()); } }
     issues
 }
 
-/// Each problem said with its page or component ("HomePage › Collection not set in backend query for Column"), for
-/// the export's report; the editor lists them at their widget (`widget_errors`).
 pub fn project_errors(project: &Project) -> Vec<String> {
     widget_errors(project).into_iter().map(|(owner, _, message)| {
         let name = project.page(owner).map(|pg| pg.name.clone()).or_else(|| project.component(owner).map(|c| c.name.clone())).unwrap_or_default();
@@ -797,9 +722,6 @@ pub fn project_errors(project: &Project) -> Vec<String> {
     }).collect()
 }
 
-/// The widgets' problems with their page or component and widget ids: FlutterFlow's messages, which name the widget
-/// ("Collection not set in backend query for Column", 7.2.41 pp+0xd79a0; seen: shots/chasse-bugs/ff/C10). They were
-/// "Column: Select an existing data source.", which didn't say which of a project's Columns.
 pub fn widget_errors(project: &Project) -> Vec<(u64, u64, String)> {
     let mut errors = vec![];
     let owners = project.owned_roots().into_iter();
@@ -809,7 +731,6 @@ pub fn widget_errors(project: &Project) -> Vec<(u64, u64, String)> {
     errors
 }
 
-/// A widget's problems.
 fn node_errors(project: &Project, node: &Node) -> Vec<String> {
     let mut errors = vec![];
     let name = node.display_name();
@@ -820,8 +741,6 @@ fn node_errors(project: &Project, node: &Node) -> Vec<String> {
     errors.extend(additional_errors(node.kind,&node.inspector.additional_properties).into_iter().map(|error|format!("{name}: {error}")));
     if let Some(query) = &node.inspector.backend {
         let sourced = query_sources(project, query.kind).contains(&query.source);
-        // FlutterFlow's messages for the source of each kind of query (pp+0xd79a0…, "API call not found", "SQLite
-        // query not found", "Table is not properly set in database query for …").
         let source_error = match query.kind {
             _ if sourced => None,
             QueryKind::Collection | QueryKind::Document if query.source.trim().is_empty() => Some(format!("Collection not set in backend query for {name}")),
@@ -835,7 +754,6 @@ fn node_errors(project: &Project, node: &Node) -> Vec<String> {
         errors.extend(query_errors(project,query).into_iter().filter(|e| e != SOURCE_HINT).map(|error|format!("{name}: {error}")));
     }
     if let Some(dynamic) = &node.inspector.dynamic {
-        // FlutterFlow's two messages (pp+0xd7980, pp+0xd7990).
         if dynamic_name_error(&dynamic.variable).is_some() {
             errors.push(format!("Dynamic children variable name is invalid on {name}"));
         } else if dynamic.value.is_none() || node.children.is_empty() {
@@ -852,8 +770,6 @@ pub fn remap_references(node: &mut Node, ids: &std::collections::HashMap<u64,u64
         for value in binding.args.values_mut() { input(value,ids); }
     }
     fn input(value: &mut Input, ids:&std::collections::HashMap<u64,u64>) {if let Some(b)=value.variable.as_mut(){binding(b,ids);}}
-    // An action's widget (Validate Form's Form, Set Form Field's field…): the copy's own when it was copied with it,
-    // as FlutterFlow's paste and Duplicate (shots/chasse-bugs/ff2, D1); a widget outside the copy stays the original.
     fn actions(list: &mut [crate::core::model::Action], ids: &std::collections::HashMap<u64,u64>) {
         use crate::core::model::Action;
         for action in list {
@@ -912,8 +828,6 @@ pub fn valid_identifier(name: &str) -> bool {
         !["class", "if", "else", "return", "null", "true", "false", "final", "var", "void", "this", "widget", "context", "super"].contains(&name)
 }
 
-/// One field of the State Management draft (rubriques20261114/orig/02-page-tabs): the variable,
-/// whether a type was chosen ("Select type" until then), the card open, the list editor open.
 #[derive(Clone, PartialEq)]
 pub struct DraftField { pub var: Variable, pub typed: bool, pub open: bool, pub list_open: bool }
 
@@ -922,7 +836,6 @@ struct StateDraft { owner: u64, fields: Vec<DraftField>, type_menu: Option<usize
 
 fn state_draft_id() -> egui::Id { egui::Id::new("local_state_draft") }
 
-/// Audit states (panel_parity R-page-state-*): what the original showed after each click.
 pub fn local_state_audit(editor: &mut Editor, ctx: &egui::Context, name: &str) {
     let Some(page) = editor.page_mut() else { return };
     let owner = page.id;
@@ -933,7 +846,6 @@ pub fn local_state_audit(editor: &mut Editor, ctx: &egui::Context, name: &str) {
     };
     let mut draft = StateDraft { owner, fields: vec![], type_menu: None, focus: None };
     match name {
-        // Added as a click adds it: its name has the focus.
         "R-page-state-draft" => { draft.fields.push(field("", None, false, true, false, "")); draft.focus = Some(0); }
         "R-page-state-type" => { draft.fields.push(field("", None, false, true, false, "")); draft.type_menu = Some(0); }
         "R-page-state-string" => draft.fields.push(field("parityTest", Some(VarType::String), false, true, false, "")),
@@ -949,7 +861,6 @@ pub fn local_state_audit(editor: &mut Editor, ctx: &egui::Context, name: &str) {
     ctx.data_mut(|d| d.insert_temp(state_draft_id(), draft));
 }
 
-/// The type's label as the original's cards show it ("List < String >").
 fn state_type_label(v: &Variable) -> String {
     let base = match v.ty { VarType::DataType | VarType::Enum | VarType::CustomClass if !v.data_type.is_empty() => v.data_type.clone(), ty => ty.label().to_string() };
     if v.is_list { format!("List < {base} >") } else { base }
@@ -963,12 +874,8 @@ fn glyph_button(ui: &mut Ui, glyph: char, tip: &str) -> egui::Response {
     ui.add(egui::Button::new(lucide(glyph, 14.0, MUTED)).frame(false)).on_hover_text(tip)
 }
 
-/// "Local Page State Variables" (State Management, orig/02-page-tabs/09..28): a draft of the
-/// fields, each a "State Field" card (Field Name, Description, Type with its 22 kinds, Is List |
-/// Nullable, Initial Field Value), "+ Add Field", and Cancel / Confirm while it differs.
 pub fn local_state_panel(editor: &mut Editor, ui: &mut Ui) {
     let component = matches!(editor.editing, Editing::Component(_));
-    // 02-onglets-page/04: the title 4 under the tabs' foot, the note 33 under it on 18-high lines, Add Field 8 under it.
     ui.add_space(5.0);
     ui.label(RichText::new(if component { "Local Component State Variables" } else { "Local Page State Variables" }).font(fullapp_ui::control::bold(13.5)).color(TEXT));
     ui.add_space(4.0);
@@ -1015,22 +922,18 @@ pub fn local_state_panel(editor: &mut Editor, ui: &mut Ui) {
                     });
                 });
                 if !field.open { return; }
-                // Measured on orig/02-page-tabs/10-add-field: a rule under the header, fields 32
-                // tall, 22 px from a field to the next label.
                 let rule = ui.min_rect().bottom();
                 ui.painter().hline(ui.min_rect().x_range(), rule, egui::Stroke::new(1.0, fullapp_ui::control::EDITOR_FIELD_BORDER));
                 egui::Frame::new().inner_margin(egui::Margin { left: 12, right: 12, top: 10, bottom: 14 }).show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 6.0;
                     ui.label(RichText::new("Field Name").size(12.5).color(MUTED));
                     let name_edit = ui.add_sized([ui.available_width(), 32.0], egui::TextEdit::singleline(&mut field.var.name).vertical_align(egui::Align::Center));
-                    // A new field's name takes the focus (orig/02-page-tabs/10-add-field).
                     if focus == Some(i) { name_edit.request_focus(); }
                     ui.add_space(8.0);
                     ui.label(RichText::new("Description").size(12.5).color(MUTED));
                     ui.add_sized([ui.available_width(), 32.0], egui::TextEdit::singleline(&mut field.var.description).vertical_align(egui::Align::Center));
                     ui.add_space(8.0);
                     ui.label(RichText::new("Type").size(12.5).color(MUTED));
-                    // The type dropdown: "Select type" until chosen, each kind with its icon.
                     let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 32.0), egui::Sense::click());
                     ui.painter().rect_stroke(rect, 8, egui::Stroke::new(1.0, fullapp_ui::control::EDITOR_FIELD_BORDER), egui::StrokeKind::Inside);
                     if field.typed {
@@ -1043,9 +946,7 @@ pub fn local_state_panel(editor: &mut Editor, ui: &mut Ui) {
                     let popup_id = egui::Popup::default_response_id(&response);
                     if type_menu == Some(i) { egui::Popup::open_id(ui.ctx(), popup_id); }
                     egui::Popup::menu(&response).width(rect.width()).gap(7.0).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
-                        // Ten rows, Integer to Document, the others under them (02-onglets-page/11-field-type-liste).
                         egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
-                            // One row every 32 px (orig/02-page-tabs/11-type-menu).
                             ui.spacing_mut().item_spacing.y = 0.0;
                             for (ty, glyph) in VarType::STATE_TYPES {
                                 let (row, hit) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 32.0), egui::Sense::click());
@@ -1067,7 +968,6 @@ pub fn local_state_panel(editor: &mut Editor, ui: &mut Ui) {
                     if field.var.ty == VarType::CustomClass && field.typed {
                         select(ui, "Class", &mut field.var.data_type, &types.iter().filter_map(|name| name.strip_prefix("class:")).collect::<Vec<_>>());
                     }
-                    // Is List | Nullable (Nullable only for a single, typed value).
                     ui.columns(2, |cols| {
                         let before = field.var.is_list;
                         crate::editor::property::square_check(&mut cols[0], &mut field.var.is_list, "Is List", MUTED);
@@ -1080,12 +980,10 @@ pub fn local_state_panel(editor: &mut Editor, ui: &mut Ui) {
                     if !field.typed { return; }
                     ui.add_space(4.0);
                     let required = field.var.required && !field.var.is_list;
-                    // Spacing measured on orig/02-page-tabs/24-add-item.
                     ui.add_space(12.0);
                     ui.label(RichText::new(if required { "Initial Field Value (Required)" } else { "Initial Field Value (Optional)" }).size(12.5).color(MUTED));
                     let icon = field.var.ty.state_icon();
                     if field.var.is_list {
-                        // "☰ List < T > ›": opens the items, each numbered with a trash, and "+ Add Item".
                         let (row, hit) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 32.0), egui::Sense::click());
                         ui.painter().rect_stroke(row, 8, egui::Stroke::new(1.0, fullapp_ui::control::EDITOR_FIELD_BORDER), egui::StrokeKind::Inside);
                         ui.painter().text(row.left_center() + egui::vec2(16.0, 0.0), egui::Align2::CENTER_CENTER, "\u{e106}", egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
@@ -1148,7 +1046,6 @@ pub fn local_state_panel(editor: &mut Editor, ui: &mut Ui) {
         let mut confirm = false; let mut cancel = false;
         ui.horizontal(|ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                // Drawn as the original's (02-onglets-page/10): no focus ring once clicked.
                 confirm = crate::editor::property::page_tabs::button(ui, "state-confirm", "Confirm", true, 81.0).clicked();
                 ui.add_space(8.0);
                 cancel = crate::editor::property::page_tabs::button(ui, "state-cancel", "Cancel", false, 76.0).clicked();
@@ -1156,7 +1053,6 @@ pub fn local_state_panel(editor: &mut Editor, ui: &mut Ui) {
         });
         let valid = draft.fields.iter().all(|f| f.typed && valid_identifier(&f.var.name))
             && draft.fields.iter().all(|f| draft.fields.iter().filter(|g| g.var.name == f.var.name).count() == 1);
-        // The original's toast (02-onglets-page/12-confirm-vide).
         if confirm && !valid { fullapp_ui::control::show_toast_kind(ui.ctx(), "Current state variable fields not properly set.", true); }
         if confirm && valid {
             *state = draft.fields.iter().map(|f| f.var.clone()).collect();
@@ -1171,8 +1067,6 @@ pub fn variables_ui(ui: &mut Ui, variables: &mut Vec<Variable>, types: &[String]
     variables_ui_with(ui, variables, types, base, false);
 }
 
-/// `child_widget` also offers the "Child Widget" type (component parameters only,
-/// allowedWidgetClassParametersMap 0xbcc298 includeChildWidget).
 pub fn variables_ui_with(ui: &mut Ui, variables: &mut Vec<Variable>, types: &[String], base: &str, child_widget: bool) {
     let names: Vec<_> = variables.iter().map(|v| v.name.clone()).collect();
     let mut remove = None;
@@ -1224,8 +1118,6 @@ pub fn variables_ui_with(ui: &mut Ui, variables: &mut Vec<Variable>, types: &[St
     }
 }
 
-/// The advanced semantic properties the original lists, in order (orig/10-documentation/04-06):
-/// a switch, a text field, or a short (half-width) field.
 pub(crate) const SEMANTIC_PROPERTIES: &[(&str, u8)] = &[
     ("Is Container", 0), ("Is Image", 0), ("Is Button", 0), ("Is Heading", 0), ("Explicit Child Nodes", 0), ("Exclude Semantics", 0),
     ("Merge Semantics", 0), ("Is Live Region", 0), ("Hint Text", 1), ("Tooltip Text", 1), ("On Tap Hint", 1), ("On Long Press Hint", 1),
@@ -1235,10 +1127,8 @@ pub(crate) const SEMANTIC_PROPERTIES: &[(&str, u8)] = &[
     ("In Mutually Exclusive Group", 0), ("Block User Actions", 0), ("Mixed", 0), ("Link URL", 1), ("Heading Level", 2), ("Max Value Length", 2),
     ("Current Value Length", 2), ("Identifier", 1), ("On Tap Hint ", 1), ("On Long Press Hint ", 1),
 ];
-/// The semantic roles (orig/10-documentation/07-09).
 pub(crate) const SEMANTIC_ROLES: &[&str] = &["None", "Main", "Navigation", "Region", "Complementary", "Content Info", "Form", "Dialog", "Alert Dialog", "Alert", "Status", "List", "Tab Panel", "Loading Spinner"];
 
-/// A bold title for the docs tab's blocks, with its optional Lucide glyph.
 fn docs_title(ui: &mut Ui, glyph: Option<char>, title: &str) -> egui::Rect {
     let (row, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 26.0), egui::Sense::hover());
     let x = if let Some(g) = glyph {
@@ -1249,7 +1139,6 @@ fn docs_title(ui: &mut Ui, glyph: Option<char>, title: &str) -> egui::Rect {
     row
 }
 
-/// "Label ⓘ ⚙" over a field or beside a switch: the ⓘ shows `info`, the ⚙ binds a variable.
 fn docs_label(ui: &mut Ui, row: egui::Rect, text: &str, info: Option<&str>, owner: u64, key: &'static str, ty: VarType, bindings: &mut crate::core::bindings::Bindings, choices: &[Choice]) {
     let t = ui.painter().text(row.left_center(), egui::Align2::LEFT_CENTER, text, egui::FontId::proportional(13.0), egui::Color32::from_rgb(0xC4, 0xC6, 0xCB));
     let mut x = t.right() + 6.0;
@@ -1266,7 +1155,6 @@ fn docs_field(ui: &mut Ui, value: &mut String, hint: &str, width: f32) -> egui::
     ui.add_sized([width, 31.0], egui::TextEdit::singleline(value).hint_text(hint).vertical_align(egui::Align::Center).margin(egui::Margin::symmetric(10, 0)))
 }
 
-/// A semantic property's key among the widget fields.
 pub(crate) fn semantic_key(name: &str) -> String { format!("sem_{}", name.trim().to_lowercase().replace(' ', "_")) }
 
 pub fn documentation_panel(editor: &mut Editor, ui: &mut Ui) {
@@ -1274,8 +1162,6 @@ pub fn documentation_panel(editor: &mut Editor, ui: &mut Ui) {
     crate::editor::property::column_tabs::documentation(editor, ui, &choices);
 }
 
-/// The focus border's rows under Focus Traversal Order, for a widget whose border can show (0x13f6d94): Exclude
-/// Focus, Show Border on Focus and, while on, its width, colour, radius, style, dashes and padding.
 pub(crate) fn focus_border_rows(ui: &mut Ui, node: &mut Node, theme: &Theme, choices: &[Choice]) {
     let id = node.id;
     ui.spacing_mut().item_spacing.y = 0.0;
@@ -1284,7 +1170,6 @@ pub(crate) fn focus_border_rows(ui: &mut Ui, node: &mut Node, theme: &Theme, cho
                 let switch = egui::Rect::from_center_size(egui::pos2(row.right() - 17.0, row.center().y), egui::vec2(34.0, 20.0));
                 crate::editor::property::toggle(&mut ui.new_child(egui::UiBuilder::new().max_rect(switch)), &mut node.inspector.exclude_focus)
                     .on_hover_text("When this condition is true, the widget will be excluded from keyboard focus traversal and the focus border will not appear. Use this when your widget is conditionally disabled.");
-                // A password field's border is its eye icon's (0x480c24).
                 let password = password_icon_focusable(node);
                 let is_radio = node.kind == Kind::RadioButton;
                 let focus = node.inspector.focus_border.get_or_insert_with(FocusBorder::default);
@@ -1321,7 +1206,6 @@ pub(crate) fn focus_border_rows(ui: &mut Ui, node: &mut Node, theme: &Theme, cho
                         egui::ComboBox::from_id_salt(("focus-border-style", id)).selected_text(focus.style.label()).show_ui(ui, |ui| {
                             for style in FocusBorderStyle::ALL { ui.selectable_value(&mut focus.style, style, style.label()); }
                         }).response.on_hover_text("The style of the focus border line: solid (default), dotted, dashed, or dash-dotted.");
-                        // 0x2783118: a styled style gets a dash length and gap.
                         if focus.style != before && focus.style.styled() {
                             focus.dash_length.get_or_insert(FOCUS_DASH_LENGTH);
                             focus.dash_gap.get_or_insert(FOCUS_DASH_GAP);
@@ -1346,7 +1230,6 @@ pub(crate) fn focus_border_rows(ui: &mut Ui, node: &mut Node, theme: &Theme, cho
 
 pub(crate) fn target_node(editor: &mut Editor) -> Option<crate::core::edit::Part<'_, Node>> { target_mut(editor) }
 
-/// _missingSemanticLabelWarning (0x13fa3c8) when _nodeMissingSemanticLabel (0x13fa4ac) holds.
 pub fn missing_semantic_label_warning(project: &crate::core::model::Project, n: &Node) -> Option<String> {
     let on = setting::a11y::SEMANTIC_WARNINGS.on(project);
     let acts = n.flows.iter().any(|f| matches!(f.trigger, Trigger::OnTap | Trigger::OnLongPress) && !f.actions.is_empty());
@@ -1355,18 +1238,12 @@ pub fn missing_semantic_label_warning(project: &crate::core::model::Project, n: 
 }
 
 pub fn additional_supported(kind: Kind) -> bool {
-    // The original shows the section on these too (right/strips: AspectRatio, Badge, Barcode, Blur,
-    // Carousel, Checkbox, ConditionalBuilder, Draggable, Expandable, Flex, FlippableCard,
-    // IconButton, LottieAnimation, Markdown, MouseRegion, ProgressBar, RatingBar, RichText,
-    // RiveAnimation, Signature, Slider, StaggeredView, StickyHeader, Switch, TextField,
-    // ToggleIcon, Transform).
     matches!(kind, Kind::Text | Kind::Container | Kind::Card | Kind::Image | Kind::CircleImage | Kind::Icon |
         Kind::Row | Kind::Column | Kind::Stack | Kind::ListView | Kind::GridView | Kind::Wrap | Kind::Divider | Kind::VerticalDivider | Kind::Spacer
         | Kind::AspectRatio | Kind::Badge | Kind::Barcode | Kind::DragTarget | Kind::Blur | Kind::Carousel | Kind::Checkbox | Kind::ConditionalBuilder
         | Kind::Draggable | Kind::Expandable | Kind::Flex | Kind::FlippableCard | Kind::IconButton | Kind::LottieAnimation | Kind::Markdown
         | Kind::MouseRegion | Kind::ProgressBar | Kind::RatingBar | Kind::RichText | Kind::RiveAnimation | Kind::Signature | Kind::Slider
         | Kind::StaggeredView | Kind::Form | Kind::StickyHeader | Kind::Switch | Kind::TextField | Kind::ToggleIcon | Kind::Transform | Kind::SlidableListTile | Kind::ListTile | Kind::PageView | Kind::PinCode | Kind::TabBar | Kind::CheckboxListTile | Kind::SwitchListTile | Kind::Tooltip
-        // widgets/flutterflow/44-shaderwrapper, 45-shaderfill.
         | Kind::ShaderWrapper | Kind::ShaderFill)
 }
 pub fn additional_errors(kind: Kind, code: &str) -> Vec<String> {
@@ -1415,9 +1292,7 @@ pub fn apply_advanced(code:&str,node:&Node,project:&Project)->String {
         let (key,options,prefix)=(f.key,f.options,f.written);
         let Some(input)=f.input(&node.props) else{continue};
         let input=&input;
-        // TextField's (crate::widget::text_field).
         if prefix=="special" {
-            // A special field set from a variable writes the variable (a TextField's Cursor Color ⚙).
             if input.variable.is_some() && key=="cursorColor" { arguments.push(format!("{key}: {},", input_dart(input,project))); continue; }
             if let Some(argument)=crate::widget::text_field::special_argument(key,&input.value,&mut code) { arguments.push(argument); }
             continue;
@@ -1425,24 +1300,19 @@ pub fn apply_advanced(code:&str,node:&Node,project:&Project)->String {
         if prefix=="list" { if !input.value.is_empty() { arguments.push(format!("{key}: [{}],", input.value)); } continue; }
         if !options.is_empty() && input.value.is_empty() { continue; }
         if key=="maxLength"&&input.variable.is_none()&&input.value=="0"{continue;}
-        // ScrollablePositionedList has no `primary` argument (crate::widget::list_view).
         if crate::widget::list_view::advanced_left_out(key,&code){continue;}
-        // Row, Column and Flex write Main Axis Size themselves (crate::widget::flex): adding it here wrote it twice.
         if key=="mainAxisSize"&&matches!(node.kind,Kind::Row|Kind::Column|Kind::Flex){continue;}
-        // A GridView writes Axis, Shrink Wrap, Primary and Scroll Physics itself when set (crate::widget::grid_view).
         if node.kind==Kind::GridView&&crate::widget::grid_view::writes_field(project,node,key){continue;}
         let value=if !options.is_empty(){
             if !options.iter().any(|o| o.split('|').next()==Some(input.value.as_str())){continue;}
             if prefix=="constructor"{if input.value=="Default"{continue;}format!("const {}()",input.value)}else{format!("{prefix}.{}",input.value)}
         }else{input_dart(input,project)};
-        // A ListView writes `primary: false,` and `scrollDirection: Axis.vertical,` itself (crate::widget::list_view).
         let default=match key {"mainAxisSize"=>Some("MainAxisSize.max"),"shrinkWrap"=>Some("true"),_ if node.kind==Kind::ListView=>crate::widget::list_view::written_default(key),_=>None};
         if let Some(default)=default{let old=format!("{key}: {default},");if code.contains(&old){code=code.replacen(&old,&format!("{key}: {value},"),1);continue;}}
         arguments.push(format!("{key}: {value},"));
     }
     if node.kind==Kind::TextField{crate::widget::text_field::join_formatters(&mut arguments);}
     if arguments.is_empty(){code}
-    // TextField uses TextFormField (crate::widget::text_field::insert_advanced).
     else if node.kind==Kind::TextField{crate::widget::text_field::insert_advanced(&code,node.id,&arguments.join("\n"))}
     else{insert_additional(&code,node.kind,&arguments.join("\n"))}
 }
@@ -1495,28 +1365,21 @@ pub fn insert_additional(code: &str, kind: Kind, arguments: &str) -> String {
     let constructor = match kind {
         Kind::Image | Kind::CircleImage => "Image.", Kind::VerticalDivider => "VerticalDivider(",
         Kind::ListView => crate::widget::list_view::constructor(code),
-        // An Expandable's code is a Container around its ExpandablePanel.
         Kind::Expandable => "ExpandablePanel(",
         _ => kind.dart_name(),
     };
-    // A Text's constructor is Text, AutoSizeText or GradientText, maybe inside a SelectionArea or an
-    // AnimatedDefaultTextStyle: the first one standing as a word (not the "Text" of "TextStyle").
     let found = if kind == Kind::Text {
         code.match_indices("Text(").map(|(i, _)| i)
             .find(|&i| { let before = &code[..i]; before.is_empty() || before.ends_with("AutoSize") || before.ends_with("Gradient") || !before.ends_with(|c: char| c.is_alphanumeric() || c == '_') })
             .map(|i| i + "Text".len())
     } else if kind == Kind::StaggeredView {
-        // A StaggeredView's MasonryGridView comes after its children (`final children = …; return
-        // MasonryGridView.count(…)`): the last one is its own.
         code.rfind("MasonryGridView.count(").map(|start| start + "MasonryGridView.count".len())
     } else {
         code.find(constructor).and_then(|start| code[start..].find('(').map(|i|start+i))
     };
     let Some(start) = found else { return code.into() };
-    // Before its child (`child:` / `children:` written last, as Dart wants them: sort_child_properties_last).
     match child_argument(code, start) {
         Some(at) => {
-            // At the child's indentation when it starts its line.
             let line = code[..at].rfind('\n').map_or(0, |i| i + 1);
             let indent = &code[line..at];
             let mut result = code.to_string();
@@ -1529,8 +1392,6 @@ pub fn insert_additional(code: &str, kind: Kind, arguments: &str) -> String {
     }
 }
 
-/// Where the last argument of the call whose parenthesis is at `open` starts in `code`, when it is its `child:` or
-/// `children:` (strings skipped, nested brackets counted).
 fn child_argument(code: &str, open: usize) -> Option<usize> {
     let mut depth = 0; let mut quote = None; let mut escaped = false;
     let mut last = None; let mut start = None;
@@ -1557,7 +1418,6 @@ fn child_argument(code: &str, open: usize) -> Option<usize> {
     None
 }
 
-/// The index of the parenthesis closing the one at `open` in `code` (strings skipped).
 pub fn closing_paren(code: &str, open: usize) -> Option<usize> {
     let mut depth = 0; let mut quote = None; let mut escaped = false;
     for (i, c) in code[open..].char_indices() {
@@ -1572,7 +1432,6 @@ pub fn closing_paren(code: &str, open: usize) -> Option<usize> {
     None
 }
 
-/// `arguments` on their own lines before the parenthesis closing the one at `open`.
 pub fn insert_at_close(code: &str, open: usize, arguments: &str) -> String {
     let Some(at) = closing_paren(code, open) else { return code.into() };
     let mut result = code.to_string();
@@ -1612,12 +1471,8 @@ pub fn list_values(dynamic: &DynamicChildren, project: &Project, runtime: &crate
             _ => vec![],
         };
         vars.iter().find(|v| v.name == binding.name).map(|v| v.default.clone())
-            // A backend query with no answer yet (no data in the runtime): no child, as the app builds the list before
-            // the call answers or when it fails (VocoStar's clones drew their template).
             .or_else(|| (binding.source == Source::BackendQuery).then(String::new))
     })?;
-    // An empty list (a list variable with no default: VocoStar's appQuestions) generates no child, as in the app; it
-    // drew the template once.
     if value.trim().is_empty() { return Some(vec![]); }
     let mut json: serde_json::Value = serde_json::from_str(&value).ok()?;
     if binding.source == Source::BackendQuery {
@@ -1631,12 +1486,9 @@ pub fn list_values(dynamic: &DynamicChildren, project: &Project, runtime: &crate
     Some(values)
 }
 
-/// Expand a saved template for the native canvas, retaining its selectable ids.
-/// Backend data is used only when present; no example records are invented.
 pub fn expand_dynamic(node: &Node, project: &Project, runtime: &crate::render::Runtime) -> Option<Node> {
     let dynamic = node.inspector.dynamic.as_ref()?;
     if !dynamic_supported(node.kind) || dynamic_name_error(&dynamic.variable).is_some() { return None; }
-    // A paginated data table keeps its headers and cells: it draws one row per item itself.
     if node.kind == Kind::PaginatedDataTable { return None; }
     let values = list_values(dynamic, project, runtime)?;
     let template = node.children.first()?;
@@ -1646,8 +1498,6 @@ pub fn expand_dynamic(node: &Node, project: &Project, runtime: &crate::render::R
     Some(expanded)
 }
 
-/// A generated child (or table cell) with the list item's values in place of its
-/// Generated Dynamic Children bindings.
 pub fn bind_item(template: &Node, owner: u64, variable: &str, index: usize, value: &serde_json::Value) -> Node {
     let item = |binding: &mut Binding| {
         if binding.source != Source::DynamicItem || binding.page != Some(owner) { return; }
@@ -1664,8 +1514,6 @@ pub fn bind_item(template: &Node, owner: u64, variable: &str, index: usize, valu
     let mut child = template.clone();
     child.walk_mut(&mut |n| {
         n.props.bindings.values_mut().for_each(item);
-        // The item passed to a component (VocoStar UserLibrary's media cards) and read by a list inside it (onboard02's
-        // answers of each question): each copy gets its own item.
         n.inspector.component_arguments.values_mut().filter_map(|input| input.variable.as_deref_mut()).for_each(item);
         if let Some(list) = n.inspector.dynamic.as_mut().and_then(|d| d.value.as_mut()) {
             list.args.values_mut().filter_map(|input| input.variable.as_deref_mut()).for_each(item);
@@ -1674,8 +1522,6 @@ pub fn bind_item(template: &Node, owner: u64, variable: &str, index: usize, valu
     child
 }
 
-/// The builder repeats a generated table's first header and cell once per column, each with that
-/// column's "Dynamic Column Index" (FFPaginatedDataTableClass builder 0xb6b608).
 pub fn bind_column(template: &Node, table: u64, index: usize) -> Node {
     let state = format!("{table}:_DynamicColumnIndex_");
     let mut child = template.clone();
@@ -1690,8 +1536,6 @@ pub fn bind_column(template: &Node, table: u64, index: usize) -> Node {
 }
 
 pub fn animation_fields(effect: Effect) -> Vec<(&'static str, &'static str, f64, f64, f64)> {
-    // getAnimationEffectDefaults (0x1610460), isInSelector=false. The selector
-    // demo has different values; it is not the saved effect's default.
     match effect {
         Effect::Fade => vec![("begin", "Initial Opacity", 0.0, 0.0, 1.0), ("end", "Final Opacity", 1.0, 0.0, 1.0)],
         Effect::Slide => vec![("beginX", "Initial Position X", 0.0, -2000.0, 2000.0), ("beginY", "Initial Position Y", 0.0, -2000.0, 2000.0),
@@ -1728,12 +1572,10 @@ pub fn new_animation(effect: Effect, trigger: AnimTrigger) -> Animation {
     Animation { trigger, effect, delay_ms: 0, duration_ms: if effect == Effect::Shake { 1000 } else { 600 }, settings: Default::default() }
 }
 pub const ANIMATION_CURVES: &[&str] = &["Ease In", "Ease In Out", "Ease Out", "Bounce", "Elastic", "Linear", "Ease In Out Quint"];
-// Original ffValueDegreesToRadians, 0x1e369c / PP+0x3ff10. Exported to Dart.
 pub use crate::verified::RADIANS_PER_DEGREE;
 
 pub fn animations_panel(canvas: &mut CanvasView, preview: &mut PreviewState, editor: &mut Editor, ui: &mut Ui) {
     if editor.selected.is_none() {
-        // The original's page tab: a full-width warning, nothing to configure (orig/06-animations/01).
         let text = if matches!(editor.editing, Editing::Component(_)) { "Animations not allowed for Component" } else { "Animations not allowed for Scaffold" };
         crate::editor::property::page_tabs::banner(ui, text);
         return;
@@ -1749,15 +1591,11 @@ pub fn animation_number(animation: &Animation, key: &str, default: f32, project:
 
 pub fn curve(curve: &str, t: f32) -> f32 {
     let t = t.clamp(0.0, 1.0);
-    // kCurveNameToCurveMap (0x4ecca8). Solve cubic x before evaluating y;
-    // applying a polynomial directly to time does not match Flutter's Cubic.
     let cubic = |x1: f32, x2: f32| {
         let (mut lo, mut hi) = (0.0_f32, 1.0_f32);
         for _ in 0..24 {
             let u = (lo + hi) * 0.5;
             let x = 3.0*(1.0-u).powi(2)*u*x1 + 3.0*(1.0-u)*u*u*x2 + u.powi(3);
-            // Flutter Cubic's stopping criterion is an x error below 0.001.
-            // A more precise solve visibly disagrees near the steep Quint bend.
             if (x-t).abs()<0.001 { return 3.0*(1.0-u)*u*u+u.powi(3); }
             if x < t { lo = u; } else { hi = u; }
         }
@@ -1812,7 +1650,6 @@ mod tests {
     }
     #[test]
     fn native_curve_samples_are_available_for_comparison_with_flutter() {
-        // Flutter Cubic solves x; these reference points differ from smoothstep.
         assert!((curve("Ease In",0.5)-0.31640625).abs()<0.00001);
         assert!((curve("Ease Out",0.5)-0.68359375).abs()<0.00001);
         assert!((curve("Ease In Out",0.25)-0.1291619).abs()<0.001);
@@ -1832,7 +1669,6 @@ mod tests {
         let mut position=None;
         for _ in 0..3 {
             let output=frame(ctx,app,vec![]);
-            // The topmost match: windows and menus paint after the panel behind them.
             position=output.shapes.iter().rev().find_map(|shape|match &shape.shape {
                 egui::Shape::Text(text) if text.galley.job.text==label && shape.clip_rect.contains(text.pos+text.galley.size()/2.0)=>Some(text.pos+text.galley.size()/2.0),_=>None,
             });
@@ -1849,8 +1685,6 @@ mod tests {
         assert!(tabs(&app).iter().any(|(tab,_,_)|*tab==RightTab::DynamicChildren));
         app.selected=None;
         assert!(tabs(&app).iter().any(|(tab,_,_)|*tab==RightTab::LocalState));
-        // The page has an Animations tab that only says animations aren't allowed, and no
-        // Documentation tab (right/page-tab4.png, page-tab5.png).
         assert!(tabs(&app).iter().any(|(tab,_,_)|*tab==RightTab::Animations));
         assert!(!tabs(&app).iter().any(|(tab,_,_)|*tab==RightTab::Documentation));
         assert_eq!(triggers(&Node::new(Kind::TextField)),vec![Trigger::OnChanged,Trigger::OnSubmit,Trigger::OnFocusChange]);
@@ -1868,7 +1702,6 @@ mod tests {
         assert!(!visible(&frame(&ctx,&mut app,vec![]),"Generate Dynamic Children"));
         let configured=app.project.pages[0].root.children[1].id;
         app.selected=Some(configured);
-        // The settings have their own tab (no block in Properties on the live captures).
         app.right=RightTab::DynamicChildren;
         for _ in 0..3 {let _=frame(&ctx,&mut app,vec![]);}
         assert!(visible(&frame(&ctx,&mut app,vec![]),"Variable Name"),
@@ -1878,8 +1711,6 @@ mod tests {
         let mut second=Node::new(Kind::ListView);second.name="SecondList".into();
         let second_id=second.id;app.project.setup().pages[0].root.children.push(second);
         app.selected=Some(second_id);
-        // The tab opens the form on a draft (crate::editor::property::column_tabs, proprietes 03-column/91): nothing is written before
-        // Save, and the other widget keeps its own generator.
         assert!(visible(&frame(&ctx,&mut app,vec![]),"Generating Children from Variable"));
         assert!(app.selected_node().unwrap().inspector.dynamic.is_none());
         assert_eq!(app.root().unwrap().find(configured).unwrap().inspector.dynamic,
@@ -1903,7 +1734,6 @@ mod tests {
             .chain([Kind::ComponentRef,Kind::CustomWidget,Kind::DataTable]) {
             let supported=matches!(kind,Kind::Column|Kind::Row|Kind::Flex|Kind::Stack|Kind::ListView|Kind::GridView|
                 Kind::PageView|Kind::Wrap|Kind::StaggeredView|Kind::Carousel|Kind::SwipeableStack|Kind::PaginatedDataTable|
-                // Its content (widgets/flutterflow/60-stickyheader/01).
                 Kind::StickyHeader);
             let node=Node::new(kind);let id=node.id;
             app.project.setup().pages[0].root.children=vec![node];app.selected=Some(id);
@@ -1911,7 +1741,6 @@ mod tests {
             let output=frame(&ctx,&mut app,vec![]);
             let has_controls=output.shapes.iter().any(|shape|
                 matches!(&shape.shape,egui::Shape::Text(text) if text.galley.job.text=="Generating Children from Variable"));
-            // The data table's own sections come first, so its button sits below the frame's fold.
             if kind != Kind::PaginatedDataTable { assert_eq!(has_controls,supported,"{}",kind.label()); }
             assert_eq!(tabs(&app).iter().any(|(tab,_,_)|*tab==RightTab::DynamicChildren),supported);
             let output=ctx.run(Default::default(),|ctx|{
@@ -1955,9 +1784,7 @@ mod tests {
         let position=ctx.read_response(id).unwrap().rect.center();
         for pressed in [true,false] {let _=frame(&ctx,&mut app,vec![egui::Event::PointerMoved(position),
             egui::Event::PointerButton{pos:position,button:egui::PointerButton::Primary,pressed,modifiers:Default::default()}]);}
-        // Separate events matter: a transient minus sign must survive its frame.
         for value in ["-","7"] {let _=frame(&ctx,&mut app,vec![egui::Event::Text(value.into())]);}
-        // The form edits a draft that Save writes (crate::editor::property::column_tabs).
         click(&ctx,&mut app,"Save");
         assert_eq!(app.selected_node().unwrap().inspector.dynamic.as_ref().unwrap().max_items,-7);
         let runtime=crate::render::Runtime::from_project(&app.project);
@@ -1986,17 +1813,13 @@ mod tests {
     fn pointer_actions_add_copy_paste_remove_queries_and_local_fields() {
         let ctx=egui::Context::default();let mut app=app(&ctx);
         click(&ctx,&mut app,"\u{e902}");assert!(app.right==RightTab::BackendQuery);
-        // Add Query opens the "Backend Query" window (orig/05-backend): a type, a source, Confirm.
         if !app.project.api_calls.iter().any(|c|c.name=="getItems") { app.project.setup().api_calls.push(crate::editor::data::schema::ApiCall { name: "getItems".into(), ..Default::default() }); }
         click(&ctx,&mut app,"Add Query");assert!(app.selected_node().unwrap().inspector.backend.is_none());
-        // The type list opens from its empty field (02-onglets-page/09-query-type-liste).
         click(&ctx,&mut app,"\u{e06d}");click(&ctx,&mut app,"API Call");click(&ctx,&mut app,"Select…");click(&ctx,&mut app,"getItems");click(&ctx,&mut app,"Confirm");
         assert!(app.selected_node().unwrap().inspector.backend.is_some());
         click(&ctx,&mut app,"Copy Query");click(&ctx,&mut app,"Remove Query");
         assert!(app.selected_node().unwrap().inspector.backend.is_none());
         click(&ctx,&mut app,"Paste Backend Query");assert!(app.selected_node().unwrap().inspector.backend.is_some());
-        // State Management (orig/02-page-tabs): Add Field opens a draft "State Field"; it becomes a
-        // page variable once named, typed and confirmed.
         app.selected=None;app.right=RightTab::LocalState;let count=app.page().unwrap().state.len();
         click(&ctx,&mut app,"Add Field");assert_eq!(app.page().unwrap().state.len(),count);
         let _=frame(&ctx,&mut app,vec![]);
@@ -2040,7 +1863,6 @@ mod tests {
         assert!(!additional_errors(Kind::Text,"child: Text('bad'),").is_empty());
         assert!(!additional_errors(Kind::Text,"softWrap: true,\nsoftWrap: false,").is_empty());
         assert!(!additional_supported(Kind::Button));
-        // Before the child, which Dart wants last (sort_child_properties_last).
         let list=insert_additional("ListView(\n  padding: EdgeInsets.zero,\n  children: [Text('a, (b'), Container(width: 1)].divide(x),\n),",Kind::ListView,"primary: true,");
         assert_eq!(list,"ListView(\n  padding: EdgeInsets.zero,\n  primary: true,\n  children: [Text('a, (b'), Container(width: 1)].divide(x),\n),");
         let builder=insert_additional("ListView.builder(itemBuilder: (context, i) => Text(i), itemCount: 2)",Kind::ListView,"primary: true,");
@@ -2076,7 +1898,6 @@ mod tests {
         std::fs::create_dir_all(&directory).unwrap();
         std::fs::write(directory.join("project.json"),serde_json::to_string_pretty(&project).unwrap()).unwrap();
         crate::export::codegen::export(&project,&directory).unwrap();
-        // A second fixture type-checks all six query branches and eleven effects.
         let mut complete=project;
         setting::supabase::ENABLED.set(&mut complete, true);
         for kind in QueryKind::ALL {

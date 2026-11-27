@@ -1,13 +1,9 @@
-//! The files, packages and exports crate::action::export's actions need, and the integrations' Dart.
-
 use super::*;
 
-/// The Dart of the integration actions (Stripe, Braintree, Razorpay, RevenueCat, AdMob, OneSignal, Gemini, the AI agents).
 pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<String>> {
     let t = |k: &str| text(c, k, p);
     let n = |k: &str, d: f64| number(c, k, p, d);
     Some(match c.kind.as_str() {
-        // processStripePayment (pool 0x6a480…0x6a528).
         "stripe_payment" => {
             if !firebase(p) || !setting::stripe::ENABLED.on(p) || c.get("email").trim().is_empty() {
                 return Some(vec![]);
@@ -21,7 +17,6 @@ pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<S
                 "}".into(),
             ]
         }
-        // The Braintree drop-in (pool 0x6bc60…0x6bdb0): its nonce, then processBraintreePayment.
         "braintree" => {
             if !firebase(p) || !setting::braintree::ENABLED.on(p) {
                 return Some(vec![]);
@@ -42,7 +37,6 @@ pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<S
                 "}".into(),
             ]
         }
-        // processRazorpayPayment (pool 0x6ab50…0x6abf0).
         "razorpay" => {
             if !setting::razorpay::ENABLED.on(p) {
                 return Some(vec![]);
@@ -52,9 +46,7 @@ pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<S
                 format!("await processRazorpayPayment(context, amount: {}, currency: {}, onReceivedResponse: (paymentId) => {out} = paymentId,);", n("amount", 0.0), t("currency")),
             ]
         }
-        // The RevenueCat generator (pool 0x6aa48…0x6ab28).
         "revenuecat" => {
-            // On the local backend without RevenueCat keys: the purchase confirmed in a dialog (crate::run::local_backend).
             if crate::run::local_backend::simulates_purchases(p) {
                 return Some(match c.get("action") {
                     "Restore Purchases" => vec!["await LocalBackend.simulatedRestore(context);".into()],
@@ -71,7 +63,6 @@ pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<S
                 _ => vec![format!("final {out} = await revenue_cat.purchasePackage({});", t("package"))],
             }
         }
-        // The AdMob generator (pool 0x6c680…0x6c6d8): load the interstitial, then show it.
         "admob" => {
             if !setting::admob::ENABLED.on(p) || c.get("ad_unit").trim().is_empty() {
                 return Some(vec![]);
@@ -83,7 +74,6 @@ pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<S
                 format!("if (!{out}) {{ debugPrint('The interstitial ad could not be shown.'); }}"),
             ]
         }
-        // OneSignal Add User / Delete User (pool 0x69990…0x69a10): the project's Cloud Functions.
         "onesignal" => {
             if !setting::onesignal::ENABLED.on(p) || !firebase_auth(p) {
                 return Some(vec![]);
@@ -101,14 +91,12 @@ pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<S
                 vec![format!("await makeCloudCall('addUser', {{'user_id': currentUserUid, 'tags': <String, String>{{}}, 'subscriptions': [{}],}},);", subs.join(", "))]
             }
         }
-        // geminiGenerateText (pool 0x6b0f0…0x6b150).
         "gemini" => {
             if !crate::setting::integration::gemini_on(p) {
                 return Some(vec![]);
             }
             vec![format!("final {out} = await geminiGenerateText(context, {},);", t("prompt"))]
         }
-        // callAiAgent and the media agents (pool 0x6c278…0x6c678): the agent's Cloud Function.
         "ai_agent" => {
             let Some(agent) = p.ai_agents.iter().find(|a| a.name == c.get("agent")).filter(|_| firebase(p)) else { return Some(vec![]) };
             vec![format!("final {out} = await callAiAgent(context: context, prompt: {}, threadId: 'default', agentCloudFunctionName: {}, provider: {}, responseType: {},);", t("message"), dart_str(&agent_function(&agent.name)), dart_str(&agent.provider), dart_str(&agent.response_type))]
@@ -136,7 +124,6 @@ pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<S
     })
 }
 
-/// The prefixed imports the original gives a page for these actions (RevenueCat, AdMob: pool 0x6aa50, 0x6c6a0).
 pub fn page_imports(p: &Project) -> String {
     let names = &crate::export::codegen::Names::STANDARD;
     let mut s = String::new();
@@ -149,15 +136,10 @@ pub fn page_imports(p: &Project) -> String {
     s
 }
 
-/// The Cloud Function of an AI agent.
 pub fn agent_function(name: &str) -> String {
     format!("aiAgent{}", pascal(name))
 }
 
-// ---------------------------------------------------------------- packages, exports, files
-
-/// The packages the actions add, with the original's versions (its dependency table, snapshot `_Dependency` objects,
-/// MECHANICS.md "Package versions of the actions").
 pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> {
     let mut v = vec![];
     let mut add = |kinds: &[&str], name: &'static str, version: &'static str, why: &'static str| if uses(p, kinds) { v.push((name, version, why)) };
@@ -180,8 +162,6 @@ pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> 
     }
     add(&["razorpay"], "razorpay_flutter", "1.4.0", "Razorpay Payment");
     add(&["revenuecat"], "purchases_flutter", "10.2.3", "RevenueCat");
-    // The original's dependency table, slot @9ca78 (between google_maps_flutter_web 0.5.12 @9ca79 and google_nav_bar
-    // 5.0.5 @9ca77): the AdBanner's version too (project_settings::dependencies).
     add(&["admob"], "google_mobile_ads", "8.0.0", "AdMob");
     add(&["gemini"], "google_generative_ai", "0.4.7", "Gemini");
     if uses_cloud_calls(p) {
@@ -215,12 +195,10 @@ pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> 
     v
 }
 
-/// Whether Firebase is initialised for these actions (crate::editor::data::variable_sources).
 pub fn uses_firebase(p: &Project) -> bool {
     firebase(p) && (uses_cloud_calls(p) || uses_records(p) || uses(p, &["firebase_analytics", "trigger_push_notification"]) || (uses_auth(p) && auth_type(p) == Some("Firebase")) || (uses_media(p) && media_to_firebase(p)))
 }
 
-/// What widgets.dart exports for these actions.
 pub fn widget_exports(p: &Project) -> String {
     let names = &crate::export::codegen::Names::STANDARD;
     let mut s = String::new();

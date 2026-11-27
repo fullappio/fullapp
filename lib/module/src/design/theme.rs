@@ -1,8 +1,3 @@
-//! Design theme: three fonts, colour tokens (light + dark), text styles, spacing, radii and
-//! shadows, as the original's theme snapshot (theme.get(): fonts, colors, text_styles, spacing,
-//! radii, radius_scale, shadows). The 15 preset themes are the original's own values, read
-//! from it one by one (tools/theme_data.py, MECHANICS.md §17).
-
 use egui::Color32;
 use serde::{Deserialize, Serialize};
 
@@ -72,9 +67,6 @@ pub const SPACING: &[(&str, f32)] = &[
     ("xxxl", 64.0),
 ];
 
-/// The corner scale at the Corner Radius slider's base position (0.25, "Subtle"); the slider
-/// multiplies it by 4 × its value (measured: 0.125 → 0, 1, 2, 4, 6, 8, 12; 0.5 → 0, 4, 8, 16,
-/// 24, 32, 48; "full" stays 9999).
 pub const RADII: &[(&str, f32)] = &[
     ("none", 0.0),
     ("xs", 2.0),
@@ -88,7 +80,6 @@ pub const RADII: &[(&str, f32)] = &[
 
 pub const SHADOWS: &[&str] = &["none", "xs", "sm", "md", "lg", "xl", "xxl"];
 
-/// Which of the theme's three fonts a text style uses.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum FontRole {
@@ -118,7 +109,6 @@ pub struct TextStyle {
     pub font: FontRole,
 }
 
-/// One shadow token as the original stores it: colour (#RRGGBBAA), offset, blur and spread.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ShadowDef {
     pub color: String,
@@ -137,7 +127,6 @@ pub struct Shadow {
     pub spread: f32,
 }
 
-/// Shadows of a theme saved before it carried its own (the original's MediConnect values).
 fn default_shadow(name: &str) -> ShadowDef {
     let (dy, blur) = match name {
         "xs" => (1.0, 2.0),
@@ -171,34 +160,25 @@ pub struct Theme {
     pub light: Vec<(String, String)>,
     pub dark: Vec<(String, String)>,
     pub text_styles: Vec<(String, TextStyle)>,
-    /// the design's spacing scale (xs, sm, md…); empty = the default scale
     #[serde(default)]
     pub spacing: Vec<(String, f32)>,
-    /// the design's corner radius scale; empty = the default scale
     #[serde(default)]
     pub radii: Vec<(String, f32)>,
-    /// the Corner Radius slider (0..1), the original's radius_scale
     #[serde(default = "default_radius_value")]
     pub radius_value: f32,
-    /// the Text Size slider's multiplier (0.5x..2.0x)
     #[serde(default = "one")]
     pub text_scale: f32,
-    /// shadow tokens none..xxl; empty = the default ones
     #[serde(default)]
     pub shadows: Vec<(String, ShadowDef)>,
 }
 
-/// The base scales the theme sliders multiply (measured on the original, MECHANICS.md §17).
 pub const SPACING_BASE: &[(&str, f32)] = SPACING;
 
-/// The word the original shows above the Spacing / Corner Radius slider for a value 0..1
-/// (fifths: measured at 0, 0.125 ... 1 on both sliders).
 pub fn step_label(v: f32, radius: bool) -> &'static str {
     let names = if radius { ["Sharp", "Subtle", "Default", "Rounded", "Pill"] } else { ["Compact", "Tight", "Default", "Relaxed", "Spacious"] };
     names[((v.clamp(0.0, 1.0) * 5.0) as usize).min(4)]
 }
 
-/// The Text Size slider's 0..1 position for a multiplier (0.5x at the left, 2.0x at the right).
 pub fn text_slider_pos(scale: f32) -> f32 {
     ((scale - 0.5) / 1.5).clamp(0.0, 1.0)
 }
@@ -234,7 +214,6 @@ pub fn to_hex(c: Color32) -> String {
 }
 
 impl Theme {
-    /// The spacing scale in use (the design's own, else the default one).
     pub fn spacing_scale(&self) -> Vec<(String, f32)> {
         if self.spacing.is_empty() {
             SPACING.iter().map(|(k, v)| (k.to_string(), *v)).collect()
@@ -243,7 +222,6 @@ impl Theme {
         }
     }
 
-    /// The radius scale in use (the design's own, else the default one).
     pub fn radius_scale(&self) -> Vec<(String, f32)> {
         if self.radii.is_empty() {
             RADII.iter().map(|(k, v)| (k.to_string(), *v)).collect()
@@ -252,7 +230,6 @@ impl Theme {
         }
     }
 
-    /// A shadow token (the design's own, else the default one).
     pub fn shadow(&self, name: &str) -> Shadow {
         let d = self.shadows.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone()).unwrap_or_else(|| default_shadow(name));
         Shadow { color: parse_hex(&d.color).unwrap_or(Color32::TRANSPARENT), dx: d.dx, dy: d.dy, blur: d.blur, spread: d.spread }
@@ -273,7 +250,6 @@ impl Theme {
         }
     }
 
-    /// The font family a text style's role names ("Source Sans 3").
     pub fn font_for(&self, role: FontRole) -> &str {
         match role {
             FontRole::Primary => &self.font_primary,
@@ -290,27 +266,22 @@ impl Theme {
         }
     }
 
-    /// The Spacing slider's position: the original reads it from the scale (md / 64; md 16 =
-    /// 0.25 "Tight").
     pub fn spacing_value(&self) -> f32 {
         let md = self.spacing_scale().iter().find(|(k, _)| k == "md").map(|(_, v)| *v).unwrap_or(16.0);
         (md / 64.0).clamp(0.0, 1.0)
     }
 
-    /// Moving the Spacing slider: every step is the base scale × 4 × value, rounded.
     pub fn set_spacing_value(&mut self, v: f32) {
         let m = 4.0 * v.clamp(0.0, 1.0);
         self.spacing = SPACING_BASE.iter().map(|(k, b)| (k.to_string(), (b * m).round())).collect();
     }
 
-    /// Moving the Corner Radius slider: the base corners × 4 × value, rounded; "full" stays.
     pub fn set_radius_value(&mut self, v: f32) {
         let v = v.clamp(0.0, 1.0);
         self.radius_value = v;
         self.radii = RADII.iter().map(|(k, b)| (k.to_string(), if *b >= 1000.0 { *b } else { (b * 4.0 * v).round() })).collect();
     }
 
-    /// Moving the Text Size slider: every style's size × new / old multiplier, rounded.
     pub fn set_text_scale(&mut self, scale: f32) {
         let scale = scale.clamp(0.5, 2.0);
         let old = if self.text_scale > 0.0 { self.text_scale } else { 1.0 };
@@ -327,7 +298,6 @@ impl Theme {
         if token.starts_with('#') {
             return parse_hex(token);
         }
-        // "primary/10": a token at 10 % opacity (the original's opacityPercent)
         if let Some((base, pct)) = token.split_once('/') {
             let c = self.color(base, dark)?;
             let f = pct.trim().parse::<f32>().ok()?.clamp(0.0, 100.0) / 100.0;
@@ -363,7 +333,6 @@ impl Theme {
         }
     }
 
-    /// Shift every saturated colour's hue.
     #[allow(dead_code)]
     pub fn remix(&mut self, seed: u64) {
         let shift = ((seed % 360) as f32 + 47.0) % 360.0;
@@ -383,7 +352,6 @@ impl Theme {
         self.ensure_readable();
     }
 
-    /// Re-tint the brand colours to a hue (used by prompts such as "make it green").
     pub fn tint(&mut self, hue: f32) {
         for set in [&mut self.light, &mut self.dark] {
             for (k, v) in set.iter_mut() {
@@ -404,11 +372,8 @@ impl Theme {
     }
 }
 
-/// Minimum text contrast the original asks for (sub_abd12c default: 4.5, WCAG AA).
 pub const MIN_CONTRAST: f32 = 4.5;
 
-/// Relative luminance as Flutter computes it (0.03928 / 12.92 / 1.055 / 2.4 and
-/// 0.2126 / 0.7152 / 0.0722, all present in the original's constant pool).
 pub fn luminance(c: Color32) -> f32 {
     let lin = |v: u8| {
         let x = v as f32 / 255.0;
@@ -421,13 +386,11 @@ pub fn luminance(c: Color32) -> f32 {
     0.2126 * lin(c.r()) + 0.7152 * lin(c.g()) + 0.0722 * lin(c.b())
 }
 
-/// Contrast ratio (Lmax + 0.05) / (Lmin + 0.05), as in sub_abd12c.
 pub fn contrast(a: Color32, b: Color32) -> f32 {
     let (la, lb) = (luminance(a), luminance(b));
     (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
 }
 
-/// First candidate whose contrast with `bg` reaches `min`, else the best one (sub_abd12c).
 pub fn readable_on(bg: Color32, candidates: &[Color32], min: f32) -> Color32 {
     for c in candidates {
         if contrast(*c, bg) >= min {
@@ -442,7 +405,6 @@ pub fn readable_on(bg: Color32, candidates: &[Color32], min: f32) -> Color32 {
 }
 
 impl Theme {
-    /// Keep every "on_" colour readable on its base colour (contrast ≥ 4.5).
     pub fn ensure_readable(&mut self) {
         const PAIRS: &[(&str, &str)] = &[
             ("primary", "on_primary"),
@@ -459,7 +421,7 @@ impl Theme {
             for (base, on) in PAIRS {
                 let (Some(b), Some(cur)) = (self.color(base, dark), self.color(on, dark)) else { continue };
                 if b.a() < 200 {
-                    continue; // translucent bases depend on what is under them
+                    continue;
                 }
                 let pick = readable_on(b, &[cur, Color32::WHITE, Color32::from_rgb(0x11, 0x11, 0x11)], MIN_CONTRAST);
                 if pick != cur {
@@ -512,8 +474,6 @@ pub fn hsl_to_rgb(h: f32, s: f32, l: f32) -> Color32 {
     )
 }
 
-/// The original's 15 preset themes, in its list order ("Bold & Vibrant" ... "Nature &
-/// Grounded"), with all their values (data/theme_presets.json, tools/theme_data.py).
 pub fn presets() -> Vec<Theme> {
     thread_local! {
         static PRESETS: Vec<Theme> = serde_json::from_str(include_str!("../../../../module/design/data/theme_presets.json")).unwrap_or_default();
@@ -521,15 +481,12 @@ pub fn presets() -> Vec<Theme> {
     PRESETS.with(|p| p.clone())
 }
 
-/// Two themes say the same thing (the name aside): how the panel knows which preset is on.
 pub fn same_values(a: &Theme, b: &Theme) -> bool {
     let mut x = a.clone();
     x.name = b.name.clone();
     x == *b
 }
 
-/// A theme saved by an earlier version of the rebuild: its made-up font names become real
-/// fonts and the fields the original's theme has are filled in.
 pub fn upgrade(t: &mut Theme) {
     for f in [&mut t.font_primary, &mut t.font_secondary] {
         let real = match f.as_str() {
@@ -555,7 +512,6 @@ pub fn spacing_token(v: f32) -> Option<&'static str> {
     SPACING.iter().find(|(_, x)| (*x - v).abs() < 0.01).map(|(k, _)| *k)
 }
 
-/// Apply Build's compatible colour tokens and type styles to this Design theme.
 pub fn apply_build_theme(theme: &Theme, source: crate::SharedTheme) -> Theme {
     let mut theme = theme.clone();
     theme.font_primary = source.body_font;

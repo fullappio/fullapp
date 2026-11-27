@@ -1,7 +1,3 @@
-//! Left panel (window buttons, project, Frames / Components / Theme tabs, frames and layers)
-//! and the right panel header, laid out after a capture of the original
-//! (app/shots/original/start.png).
-
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, Rect, RichText, Sense, Stroke, Ui};
 use fullapp_ui::chrome::{CONTROL_RADIUS, PANEL2};
 use fullapp_ui as kit;
@@ -11,24 +7,18 @@ use crate::icons::{self, Ic};
 use crate::model::*;
 use crate::ui_panels::{bool_switch, section, seg, Target};
 
-/// Frame, layer and component rows: Build's widget tree rows (27 px, Inter 12).
 const ROW_H: f32 = 27.0;
-const INDENT: f32 = 12.0; // layer indent per level
-/// The panels' inner margin (Build's left card).
+const INDENT: f32 = 12.0;
 pub const PANEL_MARGIN: i8 = 10;
 
-/// A Lucide glyph of Design's icon font.
 pub fn glyph_font(size: f32) -> egui::FontId {
     egui::FontId::new(size, egui::FontFamily::Name("design:lucide".into()))
 }
 
-/// Build's frameless icon button with a Lucide glyph of Design's icon font.
 pub fn icon_button(ui: &mut Ui, name: &str, tip: &str) -> egui::Response {
     kit::icon_button(ui, icons::lucide_char(name), glyph_font(16.0), tip)
 }
 
-/// A list head ("Frames (7)", "Layers (66)"): Build's bold section title, the count muted after
-/// it. Returns the head's rect.
 fn header_count(ui: &mut Ui, title: &str, count: usize) -> egui::Rect {
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::hover());
     paint_header_count(ui, r, title, count);
@@ -40,12 +30,10 @@ fn paint_header_count(ui: &Ui, r: Rect, title: &str, count: usize) {
     paint_count(ui, r, g.width(), count);
 }
 
-/// "(7)" after a head's title `title_w` wide.
 fn paint_count(ui: &Ui, r: Rect, title_w: f32, count: usize) {
     ui.painter().text(pos2(r.min.x + title_w + 5.0, r.center().y), Align2::LEFT_CENTER, format!("({count})"), kit::body(kit::SECTION_SIZE), kit::tone(ui, fullapp_ui::chrome::MUTED));
 }
 
-/// A "+" at the right of a list head: Build's icon button, muted until hovered.
 fn head_plus(ui: &mut Ui, r: Rect, id: egui::Id, tip: &str) -> egui::Response {
     let resp = ui.interact(r, id, Sense::click());
     if resp.hovered() {
@@ -57,17 +45,12 @@ fn head_plus(ui: &mut Ui, r: Rect, id: egui::Id, tip: &str) -> egui::Response {
     resp.on_hover_text(tip)
 }
 
-
-
-/// The original's standard components (its "Standard" group); others are the project's own.
 const STANDARD_COMPONENTS: &[&str] = &[
     "Accordion", "AccordionItem", "App Layout", "Bottom Nav", "Bottom Sheet", "Button", "Checkbox",
     "Drawer Layout", "Floating Action Button", "NavItem", "Pie Chart", "Radio", "Slider", "Switch",
     "Tab Group", "Tab Item", "TextField",
 ];
 
-/// Layers the original lists: its IconButton is one row (the rebuild's inner Icon is not
-/// listed) and a margin wrapper is not a layer of its own.
 pub fn listed_count(n: &Node) -> usize {
     if n.name == "$divider" {
         return 0;
@@ -81,7 +64,6 @@ pub fn listed_count(n: &Node) -> usize {
     1 + n.children.iter().map(listed_count).sum::<usize>()
 }
 
-/// The Lucide icon of a layer row, after the original's node type.
 fn layer_icon(n: &Node) -> &'static str {
     match n.name.as_str() {
         "IconButton" | "Icon Button" => "circle-dot",
@@ -100,8 +82,6 @@ impl App {
         let inner = full.shrink(PANEL_MARGIN as f32);
         let mut top = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::top_down(egui::Align::Min)));
         top.spacing_mut().item_spacing = vec2(2.0, 0.0);
-        // Build's explorer tabs (Frames, Components, Theme) and, at the right, the search and
-        // the panel toggle
         top.horizontal(|ui| {
             for (i, (name, tip)) in [("smartphone", "Frames"), ("component", "Components"), ("palette", "Theme")].iter().enumerate() {
                 let on = self.left_tab == i;
@@ -126,7 +106,6 @@ impl App {
             });
         });
         top.add_space(8.0);
-        // the design's name: Build's dropdown, its menu below it
         let renaming = self.renaming.clone().filter(|(rid, _)| *rid == snap.id);
         if let Some((rid, text)) = renaming {
             let mut t = text;
@@ -166,8 +145,6 @@ impl App {
         ui.allocate_exact_size(vec2(full.width(), used), Sense::hover());
         let margin = egui::Margin { left: PANEL_MARGIN, right: PANEL_MARGIN, top: 0, bottom: 0 };
         if self.studio.is_none() && self.left_tab == 0 {
-            // as the original: the Frames list and the Layers header stay put, only the layer
-            // rows scroll (a layer picked on the canvas is scrolled into view there)
             egui::Frame::new().inner_margin(margin).show(ui, |ui| {
                 ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
                 self.frames_block(ui, snap);
@@ -215,7 +192,6 @@ impl App {
         let open_id = ui.id().with("frames_open");
         let mut open = ui.data_mut(|d| *d.get_temp_mut_or_insert_with(open_id, || true));
         ui.add_space(4.0);
-        // Build's section head (bold title, chevron at the right) with the count and a "+"
         let (head, hr, title_w) = kit::section_head(ui, "Frames", open);
         paint_count(ui, hr, title_w, snap.frames.len());
         let plus = Rect::from_center_size(pos2(hr.max.x - 34.0, hr.center().y), vec2(24.0, 24.0));
@@ -257,7 +233,6 @@ impl App {
             if resp.hovered() {
                 self.list_hover_frame = Some(id);
             }
-            // Build's tree row: a chip under the selected or hovered row
             if selected || also {
                 ui.painter().rect_filled(rect, CONTROL_RADIUS, p.row_sel);
             } else if resp.hovered() || self.hover_frame == Some(id) {
@@ -315,12 +290,10 @@ impl App {
         let Some(r) = self.current_root().cloned() else { return };
         self.layers_header(ui, snap);
         self.layer_rows_info.clear();
-        // the screen's own body ("Scaffold") heads the tree, as in the original
         self.layer_rows(ui, &r, 0, true);
         self.layer_drop(ui, &r);
     }
 
-    /// "Layers (n)" with its + (search to insert); nothing while no frame is selected.
     fn layers_header(&mut self, ui: &mut Ui, snap: &Design) {
         let Some(r) = self.current_root().cloned() else { return };
         ui.add_space(4.0);
@@ -331,9 +304,6 @@ impl App {
         ui.add_space(2.0);
     }
 
-    /// While a layer is dragged in the list: where it would land (between rows = a line at
-    /// that depth, on the middle of a box's row = inside it), a ghost label under the pointer,
-    /// and the move itself when the button is released (captures e_mid2 / e_mid3).
     fn layer_drop(&mut self, ui: &mut Ui, root: &Node) {
         let Some(dragged) = self.layer_drag else { return };
         let p = pal(self.settings.dark_ui);
@@ -370,7 +340,6 @@ impl App {
         }
         self.drop_spot = spot.map(|s| s.0);
         if let (Some(pp), Some(n)) = (pos, root.find(dragged)) {
-            // ghost label: white chip with the layer's icon and name, floating over everything
             let lp = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("layer_ghost")));
             let g = lp.layout_no_wrap(n.name.clone(), fullapp_ui::body(fullapp_ui::BODY_SIZE), p.text);
             let r = Rect::from_min_size(pp + vec2(12.0, -2.0), vec2(g.size().x + 40.0, 28.0));
@@ -390,28 +359,23 @@ impl App {
 
     fn layer_rows(&mut self, ui: &mut Ui, n: &Node, depth: usize, is_root: bool) {
         let p = pal(self.settings.dark_ui);
-        // a column's automatic dividers aren't layers in the original
         if n.name == "$divider" {
             return;
         }
-        // a margin wrapper isn't a layer in the original: its child takes its place
         if n.name == "Margin" && !is_root {
             for c in &n.children {
                 self.layer_rows(ui, c, depth, false);
             }
             return;
         }
-        // the frame's body row is selected while the frame itself is (original: "Scaffold")
         let selected = if is_root { self.sel_node.is_none() || self.sel_node == Some(n.id) } else { self.sel_node == Some(n.id) };
         let instance = n.kind == Kind::Instance;
         let icon_button = n.name == "IconButton" || n.name == "Icon Button";
-        // an instance lists the layers placed in its slot (Bottom Nav → NavItem), as the original
         let has_kids = !n.children.is_empty() && !icon_button;
         let collapsed = self.collapsed.contains(&n.id);
         let dragging_me = self.layer_drag == Some(n.id);
         let w = ui.available_width();
         let (rect, resp) = ui.allocate_exact_size(vec2(w, ROW_H), Sense::click_and_drag());
-        // a layer picked on the canvas is scrolled into view in the list, as the original does
         if selected && !is_root && self.scroll_layer == Some(n.id) {
             ui.scroll_to_rect(rect, Some(egui::Align::Center));
             self.scroll_layer = None;
@@ -420,7 +384,6 @@ impl App {
         self.layer_rows_info.push((n.id, rect, depth, container));
         let painter = ui.painter().clone();
         if selected && !dragging_me {
-            // selected layer: Build's selected tree row; an instance keeps its pink
             painter.rect_filled(rect, CONTROL_RADIUS, p.row_sel);
         } else if self.layer_drag.is_none() && (resp.hovered() || self.hover_node == Some(n.id)) {
             painter.rect_filled(rect, CONTROL_RADIUS, p.band);
@@ -434,7 +397,6 @@ impl App {
         } else {
             p.faint
         };
-        // chevron centre 12 px + 12 per level in, icon 20 px after it, name 33 px after it
         let xc = rect.min.x + 12.0 + depth as f32 * INDENT;
         let arrow_rect = Rect::from_center_size(pos2(xc, rect.center().y), vec2(16.0, ROW_H));
         if has_kids {
@@ -491,9 +453,6 @@ impl App {
         let _ = Ic::Frame;
     }
 
-    /// Components list as in the original (capture o_comps): "Components (n)", then "Project"
-    /// and "Standard" groups (26 px subheads, Geist 10.5 #8E8E93), each sorted by name with
-    /// repeated names numbered "(1)", "(2)"; 30 px rows, Lucide component icon, name at x 35.
     fn components_tab(&mut self, ui: &mut Ui, snap: &Design) {
         let p = pal(self.settings.dark_ui);
         ui.add_space(4.0);
@@ -518,7 +477,6 @@ impl App {
                 continue;
             }
             list.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
-            // Build's group captions ("PAGE ELEMENTS"): small, muted, upper case
             let (sr, _) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::hover());
             ui.painter().text(pos2(sr.min.x + 4.0, sr.center().y + 1.5), Align2::LEFT_CENTER, title.to_uppercase(), kit::body(kit::SMALL_SIZE), p.weak);
             let names: Vec<String> = list.iter().map(|x| x.0.clone()).collect();
@@ -559,14 +517,10 @@ impl App {
         }
     }
 
-    // ============================================================ right panel
-
     pub fn right_panel(&mut self, ui: &mut Ui, snap: &Design) {
         let p = pal(self.settings.dark_ui);
         let target = self.target();
         let node = target.and_then(|t| self.read_target(t));
-        // Build's panel title (icon, bold name) with the panel toggle at the right, a separator
-        // under it; the properties scroll below
         let full = ui.max_rect().shrink(PANEL_MARGIN as f32);
         let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(full).layout(egui::Layout::top_down(egui::Align::Min)));
         let ui = &mut ui;
@@ -582,7 +536,6 @@ impl App {
         } else if let Some(f) = self.sel_frame.and_then(|f| snap.frame(f)) {
             (f.name.clone(), Some("frame"))
         } else {
-            // nothing selected: the panel's title is just "Properties"
             ("Properties".to_string(), None)
         };
         let tc = p.text;
@@ -620,7 +573,6 @@ impl App {
                 } else if let Some(fid) = self.sel_frame {
                     self.frame_props_ui(ui, snap, fid);
                 } else {
-                    // centred "No selection" message in the middle of the panel
                     let area = ui.max_rect();
                     let cy = 50.0 + (ui.ctx().content_rect().height() - 50.0) / 2.0;
                     let x = area.center().x;
@@ -632,9 +584,6 @@ impl App {
         });
     }
 
-    /// Properties of a component instance, as in the capture: Edit / Detach, Layout
-    /// (Dimensions W / H), Appearance (Visible, Opacity), Style Dimensions (variant axes) and
-    /// Parameters.
     fn instance_props_ui(&mut self, ui: &mut Ui, t: Target, node: Node, snap: &Design) {
         let Some(comp) = snap.component(node.props.component).cloned() else { return };
         let mut n = node.clone();
@@ -695,7 +644,6 @@ impl App {
                         .collect();
                     let refs: Vec<&str> = labels.iter().map(|s| s.as_str()).collect();
                     if refs.len() > 3 {
-                        // many options don't fit side by side: a dropdown instead
                         let cur = refs.get(n.props.variant[ai]).copied().unwrap_or("");
                         let w = ui.available_width();
                         let resp = crate::ui_panels::drop_box(ui, &format!("axis{}", ai), cur, w);
@@ -763,7 +711,6 @@ impl App {
     }
 }
 
-/// Build's slider for an opacity in percent.
 pub fn opacity_slider(ui: &mut Ui, pct: &mut f32, w: f32) {
     let (r, resp) = ui.allocate_exact_size(vec2(w.max(40.0), 30.0), Sense::click_and_drag());
     let x0 = r.min.x + 8.0;
@@ -776,7 +723,6 @@ pub fn opacity_slider(ui: &mut Ui, pct: &mut f32, w: f32) {
     kit::paint_slider(ui, r, *pct / 100.0);
 }
 
-/// "W  Hug ⌄" dimension picker in Build's dropdown; returns a new size when one is picked.
 pub fn dim_box(ui: &mut Ui, prefix: &str, cur: Size, w: f32) -> Option<Size> {
     let p = pal(ui.visuals().dark_mode);
     let (r, resp) = ui.allocate_exact_size(vec2(w, kit::FIELD_HEIGHT), Sense::click());

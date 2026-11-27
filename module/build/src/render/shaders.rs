@@ -1,16 +1,8 @@
-//! Shader Wrapper and Shader Fill: the material_palette effects FlutterFlow puts over a child or
-//! across an area. The preset table comes from the original's FFShaderPresetType enum (labels
-//! beside each value in the object pool) and its ShaderPresetCodegenInfo records (class, shader
-//! file, category, tap and background support). See MECHANICS.md, "Shader Wrapper and Shader Fill".
-
 use crate::core::model::ColorRef;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-/// One preset: enum name, label in the editor, material_palette class, `.frag` file, whether it
-/// fills an area (otherwise it wraps a child), whether it reacts to taps (ShaderPresetCodegenInfo
-/// off_20 == 3) and whether it takes a background colour (off_30 == 3).
 pub struct Preset {
     pub id: &'static str,
     pub label: &'static str,
@@ -25,7 +17,6 @@ const fn p(id: &'static str, label: &'static str, class: &'static str, frag: &'s
     Preset { id, label, class, frag, fill, taps, background }
 }
 
-/// The 38 presets, in the enum's order.
 pub const PRESETS: &[Preset] = &[
     p("RIPPLE", "Ripple", "RippleShaderWrap", "ripple.frag", false, false, true),
     p("CLICKABLE_RIPPLE", "Clickable Ripple", "ClickableRippleShaderWrap", "click_ripple.frag", false, true, true),
@@ -71,12 +62,10 @@ pub fn preset(id: &str) -> Option<&'static Preset> {
     PRESETS.iter().find(|p| p.id == id)
 }
 
-/// The presets a Shader Fill (`fill`) or a Shader Wrapper offers.
 pub fn presets_for(fill: bool) -> impl Iterator<Item = &'static Preset> {
     PRESETS.iter().filter(move |p| p.fill == fill)
 }
 
-/// "Time Animation Behavior" (FFShaderAnimationMode).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AnimationMode {
     Implicit,
@@ -96,7 +85,6 @@ impl AnimationMode {
         }
     }
 
-    /// generateShaderAnimModeProp (0x470f4c).
     pub fn dart(self) -> &'static str {
         match self {
             AnimationMode::Implicit => "ShaderAnimationMode.implicit",
@@ -106,18 +94,12 @@ impl AnimationMode {
     }
 }
 
-/// FFShaderProperties as the rebuild keeps it. The defaults are the wrapper's
-/// (FFShaderWrapperClass.defaultProto 0xedfdfc: preset mode, Ripple, Continuous, asset source).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ShaderSettings {
-    /// FFShaderPresetType without its FF_SHADER_PRESET_ prefix.
     pub preset: String,
     pub animation_mode: AnimationMode,
-    /// "Time" (Implicit).
     pub time: f32,
-    /// Explicit: "Animation Curve", "Duration (ms)", "Delay (ms)", "Loop", "Reverse", "Invert",
-    /// "Range Start", "Range End".
     pub curve: Option<String>,
     pub duration_ms: Option<f32>,
     pub delay_ms: Option<f32>,
@@ -126,20 +108,13 @@ pub struct ShaderSettings {
     pub invert: bool,
     pub range_start: Option<f32>,
     pub range_end: Option<f32>,
-    /// "Cache"; the fill sets it on (0xedfbdc), the wrapper leaves it unset.
     pub cache: Option<bool>,
-    /// "Interactive" and "Persist Taps", for the presets that react to taps.
     pub interactive: Option<bool>,
     pub persist_taps: Option<bool>,
-    /// "Tap Animation" (buildTapAnimationEditors 0xc9da9c): every field starts unset.
     pub tap: TapAnimation,
-    /// "Shader Mode" = "Shader Asset": the project's .frag file and its float uniforms
-    /// (customUniformValues, "Uniform <n>").
     pub custom: bool,
     pub asset: String,
     pub uniforms: Vec<f32>,
-    /// The preset's parameters (FFShaderParam rows): numbers, then colours, in the definition's
-    /// order (buildDefaultShaderParams 0xca3b2c).
     pub values: Vec<(String, f64)>,
     pub colors: Vec<(String, ColorRef)>,
 }
@@ -172,7 +147,6 @@ impl Default for ShaderSettings {
     }
 }
 
-/// The tap presets' "Tap Animation" (FFShaderProperties tap* fields).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct TapAnimation {
@@ -185,15 +159,12 @@ pub struct TapAnimation {
     pub range_end: Option<f32>,
 }
 
-/// FFShaderFillClass.defaultProto (0xedfbdc): Gritty Gradient, Continuous, cache on.
 pub fn fill_defaults() -> ShaderSettings {
     let mut s = ShaderSettings { cache: Some(true), ..ShaderSettings::default() };
     set_preset(&mut s, "GRITTY_GRADIENT");
     s
 }
 
-/// One preset's parameters as material_palette defines them: default numbers and colours
-/// (ARGB hex), slider ranges (label, min, max) and descriptions.
 #[derive(Deserialize)]
 pub struct PresetParams {
     pub values: Vec<(String, f64)>,
@@ -212,12 +183,10 @@ fn argb(hex: &str) -> ColorRef {
     ColorRef::Custom([(v >> 16) as u8, (v >> 8) as u8, v as u8, (v >> 24) as u8])
 }
 
-/// buildDefaultShaderParams (0xca3b2c): every default number, then every default colour.
 pub fn default_params(preset: &str) -> (Vec<(String, f64)>, Vec<(String, ColorRef)>) {
     params(preset).map(|p| (p.values.clone(), p.colors.iter().map(|(k, c)| (k.clone(), argb(c))).collect())).unwrap_or_default()
 }
 
-/// Choosing another preset starts from its default parameters.
 pub fn set_preset(s: &mut ShaderSettings, preset: &str) {
     s.preset = preset.to_string();
     let (values, colors) = default_params(preset);
@@ -225,7 +194,6 @@ pub fn set_preset(s: &mut ShaderSettings, preset: &str) {
     s.colors = colors;
 }
 
-/// A Dart double literal as `toString()` writes it (`5.0`, `0.65`).
 pub fn dart_double(v: f64) -> String {
     if v.fract() == 0.0 && v.abs() < 1e15 { format!("{v:.1}") } else { format!("{v}") }
 }

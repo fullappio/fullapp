@@ -8,13 +8,10 @@ pub struct Breakpoints {
 }
 
 impl Default for Breakpoints {
-    /// The original's Breakpoints flyout: Mobile up to 479, Tablet up to 767, Tablet
-    /// (landscape) up to 991, Desktop everything wider (theme/17-breakpoints.png).
     fn default() -> Self { Self { small: 479.0, medium: 767.0, large: 991.0 } }
 }
 
 impl Breakpoints {
-    /// Older or hand-edited projects cannot supply unordered/non-finite limits.
     pub fn normalized(self) -> Self {
         let defaults = Self::default();
         let clean = |value: f32, fallback: f32| if value.is_finite() && value >= 1.0 { value } else { fallback };
@@ -63,4 +60,3 @@ impl Visibility {
             self.mobile, self.tablet, self.tablet_landscape, self.desktop)
     }
 }
-

@@ -1,34 +1,22 @@
-//! What a widget paints itself with the new engine (conception § 3.18, contenu réservé) : the `paint` of a
-//! `CustomPainter` or of a package's render object (a progress ring, a chart's lines, a barcode's modules), as
-//! `ui.Path`s drawn with a `ui.Paint`, in the root's dp. A box carries its painter as `Special::Sketch`: a function of
-//! the box's rectangle (after layout) that returns display-list ops, `Op::Path` for the shapes and any other op
-//! (a paragraph laid out at paint, a picture). Paths are always drawn by Skia (`paint_skia`), the painter of Flutter's
-//! engine: the same anti-aliasing, caps, joins and arcs as `Canvas.drawPath`.
-
 use super::geom::{Offset, Rect};
 use super::paint::Op;
 use super::tree::ShaderGradient;
 use std::rc::Rc;
 
-/// One verb of a [`Path`] (`ui.Path`'s methods).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Seg {
     MoveTo(Offset),
     LineTo(Offset),
     QuadTo(Offset, Offset),
     CubicTo(Offset, Offset, Offset),
-    /// `Path.arcTo(oval, startAngle, sweepAngle, forceMoveTo)`, radians, clockwise from the positive x axis.
     ArcTo { oval: Rect, start: f64, sweep: f64, force_move: bool },
-    /// `Path.addArc(oval, startAngle, sweepAngle)`.
     AddArc { oval: Rect, start: f64, sweep: f64 },
     AddRect(Rect),
-    /// Radii top-left, top-right, bottom-right, bottom-left (circular).
     AddRRect(Rect, [f64; 4]),
     AddOval(Rect),
     Close,
 }
 
-/// `ui.Path`: verbs in the root's dp, filled by the non-zero rule unless `even_odd`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Path {
     pub segs: Vec<Seg>,
@@ -85,7 +73,6 @@ impl Path {
     pub fn is_empty(&self) -> bool {
         self.segs.is_empty()
     }
-    /// A rectangle (the path's own, before any stroke) around every point the verbs name.
     pub fn bounds(&self) -> Option<Rect> {
         let mut b: Option<(f64, f64, f64, f64)> = None;
         let mut add = |x: f64, y: f64| {
@@ -117,7 +104,6 @@ impl Path {
     }
 }
 
-/// `StrokeCap`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub enum Cap {
     #[default]
@@ -126,7 +112,6 @@ pub enum Cap {
     Square,
 }
 
-/// `StrokeJoin`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub enum Join {
     #[default]
@@ -135,7 +120,6 @@ pub enum Join {
     Bevel,
 }
 
-/// `PaintingStyle.stroke` with its width, cap and join.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Stroke {
     pub width: f64,
@@ -143,14 +127,12 @@ pub struct Stroke {
     pub join: Join,
 }
 
-/// `ui.Paint`: a colour (ARGB) or a gradient over a rectangle, filled or stroked.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SketchPaint {
     pub color: u32,
     pub stroke: Option<Stroke>,
     pub shader: Option<(ShaderGradient, Rect)>,
     pub anti_alias: bool,
-    /// Dash intervals (on, off, …) along the path, from its start (`dashPath` / `DashPathEffect`).
     pub dash: Option<Vec<f64>>,
 }
 
@@ -171,7 +153,6 @@ impl SketchPaint {
         self.dash = dash.filter(|d| d.len() >= 2 && d.iter().any(|v| *v > 0.0));
         self
     }
-    /// How far the paint reaches out of the path (half a stroke, more at a miter join).
     pub fn outset(&self) -> f64 {
         match self.stroke {
             Some(s) => s.width * if s.join == Join::Miter { 2.0 } else { 0.5 } + 1.0,
@@ -180,22 +161,18 @@ impl SketchPaint {
     }
 }
 
-/// A path op.
 pub fn path(path: Path, paint: SketchPaint) -> Op {
     Op::Path { path: Rc::new(path), paint }
 }
 
-/// A filled rectangle op (`Canvas.drawRect`).
 pub fn rect(r: Rect, color: u32) -> Op {
     Op::Fill { rect: r, radius: [0.0; 4], circle: false, color }
 }
 
-/// `Canvas.drawLine(p1, p2, paint)`.
 pub fn line(a: Offset, b: Offset, paint: SketchPaint) -> Op {
     let mut p = Path::new();
     p.move_to(a.x, a.y).line_to(b.x, b.y);
     path(p, paint)
 }
 
-/// A painter: the ops of a box from its rectangle in the root's dp, at paint.
 pub type SketchFn = Rc<dyn Fn(Rect) -> Vec<Op>>;

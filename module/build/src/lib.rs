@@ -1,19 +1,9 @@
-//! FullApp: an offline visual builder for Flutter apps.
-//! Run with `--screenshot <file.png>` to draw about 120 frames, save the window and quit.
-
-
 use egui::{Color32, FontData, FontDefinitions, FontFamily};
 use std::sync::Arc;
 
-// Installed main (edca4544...) handler 0x100005cb8 defaults a missing/failed
-// Double cast to 1.0 at 0x1000065d0. Fresh reads: evidence/palette-view-deep20261111.
 use fullapp_platform::native_window::{self, DEFAULT_INTERFACE_SCALE};
 
-/// Original scalar rules shared by the native renderer and generated code.
-/// Function/byte provenance remains in mechanics.json and MECHANICS.md.
 mod verified {
-    // Main 0x100003fd0, Double bits 0x3fd3333333333333 at
-    // 0x10000409c..0x1000040a8; accepted only when elapsed > interval.
 #[cfg(target_os = "macos")]
     pub const SYNTHETIC_PASTE_INTERVAL: f64 = 0.3;
     pub const RADIANS_PER_DEGREE: f64 = 0.017453292519943295;
@@ -23,15 +13,11 @@ mod verified {
 }
 
 pub(crate) fn interface_scale(value: Option<&str>) -> f32 {
-    // The original method-channel handler casts to Swift Double (64-bit).
     let requested = value.and_then(|v| v.parse::<f64>().ok())
         .unwrap_or(DEFAULT_INTERFACE_SCALE);
     let scale = native_window::interface_scale_update(DEFAULT_INTERFACE_SCALE, requested)
         .unwrap_or(DEFAULT_INTERFACE_SCALE);
-    // This finite guard belongs to the egui renderer adapter. The original
-    // native closure only compares requested > 0 and requested != current.
     let scale = if scale.is_finite() { scale } else { DEFAULT_INTERFACE_SCALE };
-    // egui consumes f32; reject overflow/underflow introduced by that conversion.
     let renderer_scale = scale as f32;
     if renderer_scale.is_finite() && renderer_scale > 0.0 {
         renderer_scale
@@ -53,11 +39,6 @@ pub(crate) fn setup_style_at(ctx: &egui::Context, scale: f32, studio_fonts: bool
         fonts.font_data.insert("symbols".into(), Arc::new(FontData::from_owned(s)));
         fonts.families.get_mut(&FontFamily::Proportional).unwrap().push("symbols".into());
     }
-    // Installed 7.2.41 ModernDarkModeTheme.primaryFontFamily at 0x296acd8
-    // returns Inter (PP+0x20538). Both faces are byte-identical to the bundle;
-    // see evidence/mission-parity-20261111/fonts.json.
-    // Inter ("ui", "storyboard", "storyboard-bold", "bold"), Lucide and the Material icons
-    // (Apache-2.0, the icon font the original ships in flutter_assets/fonts), shared with the studios.
     fullapp_ui::register_fonts(&mut fonts);
     fonts.font_data.insert("inter-tight".into(), Arc::new(FontData::from_static(include_bytes!("../../../asset/InterTight-Regular.ttf"))));
     fonts.families.insert(FontFamily::Name("inter-tight".into()), vec!["inter-tight".into()]);

@@ -1,11 +1,9 @@
-//! Test Pilot project navigation and reusable instruction parameters.
 use crate::{studio::*, core::model::Project, editor::data::schema::{KeyValue, PilotTest, TestGroup}};
 use egui::{RichText, Ui};
 use std::collections::BTreeMap;
 use crate::editor::Editor;
 use crate::editor::data::schema::SchemaUi;
 
-/// Original 0x1e7d174 trims before testing the pattern from 0x1e760ec.
 pub(crate) fn group_name_error(name: &str) -> Option<&'static str> {
     let name = name.trim();
     if name.is_empty() {
@@ -17,8 +15,6 @@ pub(crate) fn group_name_error(name: &str) -> Option<&'static str> {
     }
 }
 
-/// Test-local values override project parameters. Expand only the original
-/// instruction, so a value containing {{another}} is not expanded recursively.
 pub fn instructions(project: &Project, test: &PilotTest) -> String {
     let values: BTreeMap<_, _> = project.test_parameters.iter().chain(&test.params)
         .map(|p| (p.key.as_str(), p.value.as_str())).collect();
@@ -147,7 +143,6 @@ fn group_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     let pages: Vec<_> = editor.project.pages.iter().map(|page| (page.id, page.name.clone())).collect();
     let group_index = schema.pilot_group;
     if editor.project.test_groups.get(group_index).is_none() {
-        // panels/12-tests/00-page.
         let mut create = false;
         ui.add_space((ui.available_height() / 2.0 - 220.0).max(20.0));
         ui.vertical_centered(|ui| {

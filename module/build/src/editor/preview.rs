@@ -107,7 +107,6 @@ impl PreviewState {
         self.kind = PreviewKind::Test;
     }
 
-
     pub fn run_actions(&mut self, project: &Project, ctx: &egui::Context, time: f64) {
         let Some(pv) = self.running.as_mut() else { return };
         if time - pv.last_tick >= 1.0 {

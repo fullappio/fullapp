@@ -1,21 +1,14 @@
-//! GENERAL › App Details as FlutterFlow Studio 7.2.44 draws it, measured on its captures
-//! (evidence/settings-parite-20261121/flutterflow/01-general/01-app-details, 1600×1000): every row's place, the
-//! fields' validation while typing and on leaving, the lists, the folding sections and the label tooltips.
-//! The settings are the project's (`project.settings`); their effect on the exported code is in codegen and
-//! file_editor (routes, deep linking, transitions, text scaling, names per platform).
 use crate::studio::FlowApp;
 use fullapp_ui::control::{any, bold, chip, decimal, digits, edit, button, icon, label, lucide, regular, row, section, select, semibold, space, switch, switch_row, text,
     tip, Border, BODY, CARD_BORDER, ERROR_TEXT, FIELD, MUTED, NOTE, SUBTITLE, TEXT, TITLE, WIDE};
 use crate::core::project_setting as setting;
 use egui::{pos2, vec2, Align2, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
-/// A field column (409…745), the gap between two.
 pub const COLUMN: f32 = 336.0;
 pub const GAP: f32 = 16.0;
 
 pub const DOCS: &str = "https://docs.flutterflow.io/settings-and-integrations/general-settings/app-details";
 pub const PINNED_DOCS: &str = "https://docs.flutterflow.io/resources/projects/settings/flutterflow-version-management";
-// The original's TutorialLinkWidget beside « Routing & Deep Linking » (pp+0x12e8e8).
 pub const ROUTING_TUTORIAL: &str = "https://www.youtube.com/watch?v=WHSe-fzhREI";
 
 pub const TRANSITIONS: &[&str] = &["Default", "Instant", "Fade", "Slide Up", "Slide Down", "Slide Left", "Slide Right", "Scale"];
@@ -35,14 +28,9 @@ pub const TIP_DEEPLINK: &str = "Turn this on if your app handles deep links with
 pub const TIP_COMPONENT_PREVIEW: &str = "Whether to show the component preview in the palette.\n\nConsider disabling this if you have a lot of components in your project and the palette takes too long to load.";
 pub const TIP_TEXT_SELECTION: &str = "Whether to make all text in the app selectable by wrapping the app in a SelectionArea.\n\nWhen enabled, the \"Selectable\" option on individual Text widgets has no additional effect.\n\nOn pages with a large amount of text, especially long non-scrolling layouts, enabling this can add rendering overhead, most noticeably on web and desktop. Test your text-heavy pages after turning it on, or consider lazy-loading long layouts with ListView/GridView.";
 
-// The original's messages (pp+0x14d028, pp+0x14d048).
 pub const SCHEME_ERROR: &str = "Can only contain letters, numbers, +, ., or -";
 pub const HOST_ERROR: &str = "Invalid host name.";
 
-
-// ------------------------------------------------------------------------------------------------ the settings
-
-/// The URL scheme: the one set, else the project's name in lower case without what a scheme can't hold (« mytesta »).
 pub fn url_scheme(p: &crate::core::model::Project) -> String {
     setting::routing::SCHEME.or(p, &default_scheme(&p.name))
 }
@@ -50,7 +38,6 @@ pub fn default_scheme(name: &str) -> String {
     let s: String = name.to_lowercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect();
     if s.is_empty() || !s.starts_with(|c: char| c.is_ascii_alphabetic()) { format!("app{s}") } else { s }
 }
-/// The deep links' host: the one set, else `<scheme>.com` (« mytesta.com »).
 pub fn url_host(p: &crate::core::model::Project) -> String {
     setting::routing::HOST.or(p, &format!("{}.com", default_scheme(&p.name)))
 }
@@ -61,12 +48,10 @@ pub fn host_valid(s: &str) -> bool {
     !s.is_empty() && s.len() <= 253 && s.split('.').all(|l| !l.is_empty() && l.len() <= 63 && !l.starts_with('-') && !l.ends_with('-')
         && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
 }
-/// A package name / bundle id: two segments or more, each a letter then letters, digits or underscores.
 pub fn package_valid(s: &str) -> bool {
     let parts: Vec<&str> = s.split('.').collect();
     parts.len() >= 2 && parts.iter().all(|p| p.starts_with(|c: char| c.is_ascii_alphabetic()) && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
 }
-/// The transition chosen, as the list names it (older projects kept the previous list's names).
 pub fn transition(p: &crate::core::model::Project) -> &'static str {
     match setting::routing::TRANSITION.str(p) {
         "Instant" | "None" => "Instant",
@@ -79,15 +64,12 @@ pub fn transition(p: &crate::core::model::Project) -> &'static str {
         _ => "Default",
     }
 }
-/// A text scaling factor as the field shows it once left: « 5 » → « 5.0 ».
 pub fn scale_text(s: &str) -> String {
     match s.trim().parse::<f64>() {
         Ok(v) if v.is_finite() => if v.fract() == 0.0 { format!("{v:.1}") } else { format!("{v}") },
         _ => String::new(),
     }
 }
-/// The custom navigator observers of the custom code: each top-level `NavigatorObserver name()` without
-/// parameters (« NavigatorObserver myObserver() => MyNavigatorObserver(); »), with the file that declares it.
 pub fn navigator_observers(p: &crate::core::model::Project) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = vec![];
     for file in p.custom_code.iter().filter(|f| !crate::editor::data::sources::is_server(f) && !f.exclude) {
@@ -101,7 +83,6 @@ pub fn navigator_observers(p: &crate::core::model::Project) -> Vec<(String, Stri
     }
     out
 }
-/// The name the app shows: Display Name, else the project's name (« If empty, the project name will be used. »).
 pub fn display_name(p: &crate::core::model::Project) -> String {
     let d = setting::app::DISPLAY_NAME.get(p);
     if d.trim().is_empty() { p.name.clone() } else { d }
@@ -109,21 +90,16 @@ pub fn display_name(p: &crate::core::model::Project) -> String {
 fn per_platform(p: &crate::core::model::Project, key: &setting::Key) -> Option<String> {
     setting::app::PLATFORM_NAMES.on(p).then(|| key.get(p)).filter(|v| !v.trim().is_empty())
 }
-/// Android's application id and label (« Use different names per platform », else the names above).
 pub fn android_package(p: &crate::core::model::Project) -> String {
     per_platform(p, &setting::app::ANDROID_PACKAGE).filter(|v| package_valid(v)).unwrap_or_else(|| crate::core::model::bundle_id(p))
 }
 pub fn android_label(p: &crate::core::model::Project) -> String { per_platform(p, &setting::app::ANDROID_NAME).unwrap_or_else(|| display_name(p)) }
-/// iOS's bundle id and display name.
 pub fn ios_bundle(p: &crate::core::model::Project) -> String {
     per_platform(p, &setting::app::IOS_BUNDLE).filter(|v| package_valid(v)).unwrap_or_else(|| crate::core::model::bundle_id(p))
 }
 pub fn ios_display_name(p: &crate::core::model::Project) -> String { per_platform(p, &setting::app::IOS_NAME).unwrap_or_else(|| display_name(p)) }
-/// Flutter routes deep links itself unless « Disable Flutter's Built-In Deep Link Handling » is on.
 pub fn flutter_deep_linking(p: &crate::core::model::Project) -> bool { !setting::routing::DISABLE_DEEPLINKING.on(p) }
 
-/// App Details' default transition as the `TransitionInfo` the routes take (None: the platform's own, when the
-/// override is off or its type is Default).
 pub fn default_transition_dart(p: &crate::core::model::Project) -> Option<String> {
     if !setting::routing::OVERRIDE_TRANSITION.on(p) { return None; }
     let ms: u32 = setting::routing::TRANSITION_MS.num(p);
@@ -136,8 +112,6 @@ pub fn default_transition_dart(p: &crate::core::model::Project) -> Option<String
     Some(format!("const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.{kind}, duration: Duration(milliseconds: {ms}))"))
 }
 
-/// `.clamp(minScaleFactor: …, maxScaleFactor: …)` for App Details' Min and Max Text Scaling Factor (None without
-/// either). A maximum under the minimum is raised to it, as Flutter asks.
 pub fn text_scale_clamp(p: &crate::core::model::Project) -> Option<String> {
     let read = |k: &setting::Key| k.str(p).trim().parse::<f64>().ok().filter(|v| v.is_finite() && *v >= 0.0);
     let (min, max) = (read(&setting::display::MIN_TEXT_SCALE), read(&setting::display::MAX_TEXT_SCALE_FACTOR));
@@ -148,7 +122,6 @@ pub fn text_scale_clamp(p: &crate::core::model::Project) -> Option<String> {
     Some(format!(".clamp(minScaleFactor: {}{})", f(lo), hi.map(|h| format!(", maxScaleFactor: {}", f(h))).unwrap_or_default()))
 }
 
-/// Run « dart fix --apply » in the downloaded code (`flutter pub get` first, so that the packages resolve).
 pub fn dart_fix(sdk: Option<&std::path::Path>, dir: &std::path::Path) -> Result<(), String> {
     let sdk = sdk.ok_or("no Flutter SDK found")?;
     for (tool, args) in [("flutter", &["pub", "get"][..]), ("dart", &["fix", "--apply"][..])] {
@@ -160,14 +133,11 @@ pub fn dart_fix(sdk: Option<&std::path::Path>, dir: &std::path::Path) -> Result<
 
 fn xml(s: &str) -> String { s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;") }
 
-/// The deep linking part of the main activity in AndroidManifest.xml, as the original writes it
-/// (pp+0xb238…0xb230): Flutter's handling flag and the `<scheme>://<host>` intent filter.
 pub fn android_deep_link(p: &crate::core::model::Project) -> String {
     format!("            <!-- Deep linking -->\n            <meta-data android:name=\"flutter_deeplinking_enabled\" android:value=\"{}\" />\n            <intent-filter android:autoVerify=\"true\">\n                <action android:name=\"android.intent.action.VIEW\" />\n                <category android:name=\"android.intent.category.DEFAULT\" />\n                <category android:name=\"android.intent.category.BROWSABLE\" />\n                <data android:scheme=\"{}\" android:host=\"{}\" />\n            </intent-filter>\n",
         flutter_deep_linking(p), xml(&url_scheme(p)), xml(&url_host(p)))
 }
 
-/// The deep linking keys of Info.plist (pp+0x7718…0x7740): the URL type of `<scheme>://<host>` and Flutter's flag.
 pub fn ios_deep_link(p: &crate::core::model::Project) -> String {
     format!("    <key>CFBundleURLTypes</key>\n    <array>\n        <dict>\n        <key>CFBundleTypeRole</key>\n        <string>Editor</string>\n        <key>CFBundleURLName</key>\n        <string>{}</string>\n        <key>CFBundleURLSchemes</key>\n        <array>\n        <string>{}</string>\n        </array>\n        </dict>\n    </array>\n    <key>FlutterDeepLinkingEnabled</key>\n    <{}/>\n",
         xml(&url_host(p)), xml(&url_scheme(p)), flutter_deep_linking(p))
@@ -175,18 +145,14 @@ pub fn ios_deep_link(p: &crate::core::model::Project) -> String {
 
 fn package_char(c: char) -> bool { c.is_ascii_alphanumeric() || c == '.' || c == '_' }
 
-/// A label row (16 high, its centre 8 down) then a 32-high field 5.5 under it, for one column of a row.
 const LABEL_ROW: f32 = 16.0;
 const LABEL_GAP: f32 = 5.5;
-
-// ------------------------------------------------------------------------------------------------ the page
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     fullapp_ui::control::page(ui, "app-details-scroll", |ui, inner, x| content(app, ui, inner, x));
 }
 
 fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
-    // The header: « App Details » and its Docs chip (centre 41.5 under the card's top), the subtitle under it.
     space(ui, 28.5);
     let r = row(ui, 25.0);
     let t = text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "App Details", bold(TITLE), TEXT);
@@ -222,8 +188,6 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     space(ui, 17.5);
 }
 
-/// Project Name (checked as it is typed, kept while valid, the last valid name back when left) and Project
-/// Description (1000 characters at most).
 fn names_row(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let id = Id::new("app-details-project-name");
     let enter_id = id.with("enter");
@@ -262,8 +226,6 @@ fn names_row(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     }
 }
 
-/// Package Name (letters, digits, dots and underscores only; an invalid one is shown red and dropped when left) and
-/// Display Name; then « Use different names per platform » and, on, Android's and iOS's own names.
 fn app_names(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let r = row(ui, LABEL_ROW);
     let pl = label(ui, x, r.center().y, "Package Name", true);
@@ -277,7 +239,6 @@ fn app_names(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let shown = ui.ctx().data(|d| d.get_temp::<String>(pid.with("draft"))).unwrap_or_else(|| package.clone());
     let e = edit(ui, Rect::from_min_size(pos2(x, r.top()), vec2(COLUMN, FIELD)), pid, &package, "", package_char,
         if package_valid(&shown) { Border::Normal } else { Border::Error });
-    // Kept when left (or Enter) valid; an invalid one is dropped when left, the previous one back.
     if (e.left || e.enter) && package_valid(&e.text) && e.text != package { setting::app::PACKAGE_ID.set(app.project.scope(), e.text.clone()); }
     let display = setting::app::DISPLAY_NAME.get(&app.project);
     let d = edit(ui, Rect::from_min_size(pos2(x + COLUMN + GAP, r.top()), vec2(COLUMN, FIELD)), Id::new(setting::app::DISPLAY_NAME.name()), &display, "", any, Border::Normal);
@@ -407,7 +368,6 @@ fn routing(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     space(ui, 1.0);
 }
 
-/// « Custom Navigator Observers » with Rescan, the observers found in the custom code, and how to declare one.
 fn route_observers(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     space(ui, 13.0);
     let r = row(ui, 32.0);
@@ -435,14 +395,12 @@ fn route_observers(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     para(ui, "To add a custom navigator observer, declare a top-level function in a custom code file (here or in a library this project depends on) that takes no arguments and returns a NavigatorObserver. For example:");
     space(ui, 18.0);
     let r = row(ui, 19.0);
-    // « => » as the original's Inter draws it (its ligature): an arrow.
     text(ui, pos2(x + 15.0, r.center().y), Align2::LEFT_CENTER, "NavigatorObserver myObserver() \u{21D2} MyNavigatorObserver();", regular(BODY), MUTED);
     space(ui, 21.0);
     para(ui, "Return your own observer, or one from a package you have added as a dependency. Save the file, then use Rescan above to pick it up.");
     space(ui, -4.5);
 }
 
-/// « scheme :// host », each checked as typed (its message under it), the last valid value back when left.
 fn url_row(p: &mut crate::core::model::Project, ui: &mut Ui, x: f32) {
     let sid = Id::new(setting::routing::SCHEME.name());
     let hid = Id::new(setting::routing::HOST.name());
@@ -469,7 +427,6 @@ fn url_row(p: &mut crate::core::model::Project, ui: &mut Ui, x: f32) {
     if (e.left || e.enter) && host_valid(&e.text) && e.text != host { setting::routing::HOST.set(p, e.text); }
     for (error, rect, message) in [(s_error, sr, SCHEME_ERROR), (h_error, hr, HOST_ERROR)] {
         if !error { continue; }
-        // The message is cut to the field's width, as the original's « Can only contain letters, numbers, ... ».
         let galley = ui.painter().layout_job({
             let mut job = egui::text::LayoutJob::simple_singleline(message.to_string(), regular(NOTE), ERROR_TEXT);
             job.wrap = egui::text::TextWrapping { max_width: rect.width() - 20.0, max_rows: 1, break_anywhere: false, overflow_character: Some('…') };
@@ -479,7 +436,6 @@ fn url_row(p: &mut crate::core::model::Project, ui: &mut Ui, x: f32) {
     }
 }
 
-/// The « Advanced Route Settings » card, folded at first.
 fn advanced(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let id = Id::new("advanced-route-settings");
     let mut open = ui.ctx().data(|d| d.get_temp::<bool>(id).unwrap_or(false));
@@ -497,7 +453,6 @@ fn advanced(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     if resp.clicked() { open = !open; ui.ctx().data_mut(|d| d.insert_temp(id, open)); }
     if !open { return; }
     let p = app.project.scope();
-    // Two switches inside the card, 46 and 82 under its title.
     for (i, (key, name, t)) in [(setting::routing::SUBROUTES_ROOT, "Pages Are Subroutes of Root Page", TIP_SUBROUTES),
         (setting::routing::DISABLE_DEEPLINKING, "Disable Flutter's Built-In Deep Link Handling", TIP_DEEPLINK)].into_iter().enumerate() {
         let cy = top + 25.5 + 46.0 + 36.0 * i as f32;
@@ -588,7 +543,6 @@ mod export_tests {
             (setting::routing::HOST, "testa.example.com"), (setting::display::MIN_TEXT_SCALE, "0.8"), (setting::display::MAX_TEXT_SCALE_FACTOR, "1.5"), (setting::app::TEXT_SELECTION.key().clone(), "true")]
     }
 
-    /// A blank « mytesta » with every App Details setting changed, as the parity states set them.
     pub fn sample() -> Project {
         let mut p = crate::core::model::project_from_template("Blank", "mytesta");
         let mut second = Page::new("DetailPage");

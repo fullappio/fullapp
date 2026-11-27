@@ -70,7 +70,6 @@ gate() {
   record kitchen_sink --all
 
   if (( UPDATE )); then
-    # Les résultats d'export propres à un système sont gardés ; hors de macOS, celui de macOS aussi.
     for d in "$REF"/*/; do
       [[ -d "$d" ]] || continue
       name=$(basename "$d")

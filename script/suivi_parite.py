@@ -52,7 +52,6 @@ def fr(n):
     return f"{n:,}".replace(",", " ")
 
 
-# ------------------------------------------------------------------ INVENTORY.md : modules de FlutterFlow
 modules = {}
 for line in text(REPO / "doc" / "inventaire" / "INVENTORY.md").splitlines():
     c = [x.strip() for x in line.strip().strip("|").split("|")]
@@ -61,7 +60,6 @@ for line in text(REPO / "doc" / "inventaire" / "INVENTORY.md").splitlines():
 mod_ok = sum(1 for m in modules.values() if m["statut"] == "intégré")
 mod_total = sum(1 for m in modules.values() if m["statut"] != "hors périmètre")
 
-# ------------------------------------------------------------------ autres mesures, comptées dans le dépôt
 P14 = EV / "original-screens20261114"
 pairs14 = Counter(x["original"].split("/")[0] for x in load(P14 / "panels" / "pairs.json", []))
 droite = [int(p) for _, p in re.findall(r"^\| (\S[^|]*?) \| (\d+) % \|", text(P14 / "right" / "RAPPORT_DROITE.md"), re.M)]
@@ -104,7 +102,6 @@ def autres(s, cap14):
     return out
 
 
-# ------------------------------------------------------------------ « pas fait » : la vraie raison, en clair
 RAISONS = [
     ("historique", r"histori|barre du haut", "Pas encore fait : menu « Edit History »",
      "Le menu d'historique de la barre du haut (clic droit sur la flèche d'annulation) n'existe pas encore dans FullApp. C'est une tâche à faire."),
@@ -128,21 +125,18 @@ def raison(g):
     return next(key for key, pat, *_ in RAISONS if re.search(pat, t))
 
 
-# ------------------------------------------------------------------ chiffres de chaque section
 sections, all_gaps = [], []
 for s in DATA["sections"]:
     r = dict(s)
     mods = [modules[m] for m in s.get("modules", []) if m in modules]
     r["code"] = sorted({f.strip() for m in mods for part in m["ou"].split(";") for f in part.split("→")[-1].split(",") if f.strip().endswith((".rs", "/"))})
     r["cap14"] = len(pngs(P14 / "panels" / s["captures14"])) if s.get("captures14") else 0
-    # Construit
     if s.get("total"):
         r["construit"] = (s["present"], s["total"])
     elif mods:
         r["construit"] = (sum(1 for m in mods if m["statut"] == "intégré"), len(mods))
     else:
         r["construit"] = None
-    # Vérifié
     pages = []
     if s.get("dossier"):
         d = REPO / s["dossier"]
@@ -158,7 +152,7 @@ for s in DATA["sections"]:
                 gaps = ecarts.get(rub)
             gaps = gaps or []
             caps = pngs(inv.parent)
-            pre = s.get("etats", "")   # préfixe des fichiers d'états de la section (« explorer- »)
+            pre = s.get("etats", "")
             sf = STATES_DIR / f"{pre}{key}.json"
             if not sf.exists():
                 sf = STATES_DIR / f"{pre}{rub}.json"
@@ -170,7 +164,7 @@ for s in DATA["sections"]:
             pages.append({"rel": rel, "key": key, "rubrique": data.get("rubrique", rub), "nom": data.get("page", rel), "caps": caps,
                           "elements": data.get("elements", []), "gaps": gaps, "ouverts": ouverts, "verifies": ok,
                           "etats": sum(1 for c in caps if c in st), "apres": sum(1 for c in caps if c in apres)})
-        if s["id"] == "settings":   # écart d'une page de FullApp sans équivalent (Gemini, retirée)
+        if s["id"] == "settings":
             used = {p["key"] for p in pages} | {p["rel"].split("/")[0] for p in pages}
             extra = [g for k, v in ecarts.items() if k not in used and not k.startswith("07") for g in v]
             if extra:
@@ -184,11 +178,9 @@ for s in DATA["sections"]:
              ouverts=sum(p["ouverts"] for p in pages), elements=sum(len(p["elements"]) for p in pages))
     r["autres"] = autres(s, r["cap14"])
     r["complet"] = bool(r["caps"]) and r["verifies"] == r["caps"] and not s.get("non_explore")
-    # Étape suivante
     if s.get("en_ligne"):
         r["suite"] = "—"
     elif s.get("verifie_mesure"):
-        # A section measured by a gate (T5 export, T6 canvas) rather than by FlutterFlow states.
         r["complet"] = True
         r["suite"] = "Vérifiée"
     elif r["complet"]:
@@ -232,7 +224,6 @@ tot_caps = sum(r["caps"] for r in work)
 tot_verifies = sum(r["verifies"] for r in work)
 
 
-# ------------------------------------------------------------------ markdown minimal → HTML (pour la méthode)
 def md(src):
     out, lines, i = [], src.splitlines(), 0
     inline = lambda s: re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", re.sub(r"`([^`]+)`", r"<code>\1</code>", esc(s)))
@@ -280,7 +271,6 @@ def md(src):
     return "\n".join(out)
 
 
-# ------------------------------------------------------------------ la page
 CSS = """
 :root{--bg:#f6f7f9;--card:#fff;--fg:#14171b;--mu:#5d6672;--li:#e2e6eb;--ac:#4338ca;--acs:#eef0ff;--ok:#15803d;--oks:#dcfce7;
 --wip:#b45309;--wips:#fef3c7;--no:#b91c1c;--nos:#fee2e2;--inf:#1d4ed8;--infs:#dbeafe;--f:system-ui,-apple-system,'Segoe UI',Inter,sans-serif;--fm:ui-monospace,Menlo,monospace}
@@ -382,7 +372,6 @@ w('<div class="agent"><b>Pour un agent :</b> lis la partie <a href="#methode">M�
   '<a href="#suite">À faire ensuite</a> et sa <a href="#fiches">fiche de travail</a>. À la fin, mets à jour '
   '<code>doc/parite_suivi.json</code> et relance <code>python3 script/suivi_parite.py</code>.</div>')
 
-# Chiffres : trois mesures séparées
 w('<section id="chiffres"><h2>Chiffres</h2><div class="grp">')
 w('<div class="box"><h3>1. Vérifié contre FlutterFlow</h3><p>Chaque état capturé dans FlutterFlow, rejoué dans FullApp, sans écart ouvert. '
   'C\'est la seule preuve de parité.</p>'
@@ -402,7 +391,6 @@ w('<div class="box"><h3>3. Écarts et tâches</h3><p>Écarts relevés dans les s
   + metric("Tâches faites", t_done, len(reste)) + '</div>')
 w('</div></section>')
 
-# À faire ensuite
 w('<section id="suite"><h2>À faire ensuite, dans cet ordre</h2><div class="list">')
 k = 0
 for t in [t for t in reste if t["statut"] == "en-cours"]:
@@ -416,7 +404,6 @@ for r in nexts[:8]:
       f'<span class="mu sm">construit {compte(c, unite(r))} · vérifié {pc(r["verifies"], r["caps"])} %</span></div>')
 w('</div></section>')
 
-# Sections
 w('<section id="sections"><h2>Toutes les sections</h2><div class="tw"><table><thead><tr><th>Section</th><th>Construit</th>'
   '<th>Vérifié contre FlutterFlow</th><th>Écarts corrigés</th><th>Autres mesures (datées)</th><th>Étape suivante</th></tr></thead><tbody>')
 zone = None
@@ -441,7 +428,6 @@ for r in sorted(sections, key=lambda r: (r["zone"], r.get("ordre", 0))):
       f'<td class="sm">{chip("ok", "Vérifiée") if r["suite"] == "Vérifiée" else esc(r["suite"])}</td></tr>')
 w('</tbody></table></div></section>')
 
-# Pas fait et pourquoi
 w(f'<section id="pasfait"><h2>Pas fait, et pourquoi ({gap_st["hors-portee"] + gap_st["defaut-original"]} écarts)</h2><div class="mu sm">'
   'Les écarts qui ne sont pas « corrigés », rangés par raison. Deux raisons demandent encore du travail : le menu Edit History (à faire) '
   'et les comptes en ligne (à décider).</div><div class="stack">')
@@ -458,7 +444,6 @@ for key in ["historique", "compte", "defaut", "offre", "fichier", "chargement", 
                                               for r, g in items) + '</ul></div></details>')
 w('</div></section>')
 
-# Tâches
 w(f'<section id="taches"><h2>Tâches ({t_done} / {len(reste)} faites, {pc(t_done, len(reste))} %)</h2><div class="list">')
 order = {"en-cours": 0, "a-faire": 1, "a-decider": 2, "fait": 3}
 for t in sorted(reste, key=lambda t: order.get(t["statut"], 9)):
@@ -467,7 +452,6 @@ for t in sorted(reste, key=lambda t: order.get(t["statut"], 9)):
     w(f'<div>{chip(cls, lab)}<span style="flex:1">{esc(t["titre"])}</span><span class="mu sm">{esc(sec)}</span></div>')
 w('</div></section>')
 
-# Fiches de travail
 w('<section id="fiches"><h2>Fiches de travail (une par section)</h2><div class="mu sm">Tout ce qu\'un agent doit savoir pour avancer sur une section.</div><div class="stack">')
 for r in sorted(work, key=lambda r: r.get("ordre", 0)):
     d = r.get("dossier") or f"evidence/parite/{r['id']}"
@@ -489,7 +473,6 @@ for r in sorted(work, key=lambda r: r.get("ordre", 0)):
       f'puis <code>"dossier": "{esc(d)}"</code> sur la ligne de la section dans <code>doc/parite_suivi.json</code></dd></dl></div></details>')
 w('</div></section>')
 
-# Settings page par page
 w(f'<section id="settings"><h2>Settings &amp; Integrations, page par page ({set_done} / {len(set_pages)} vérifiées)</h2>'
   '<div class="tw"><table><thead><tr><th>Page</th><th>Vérifié</th><th>Écarts corrigés</th>'
   '<th class="r">Bugs FF</th><th class="r">Pas faits</th><th class="r">Ouverts</th><th></th></tr></thead><tbody>')
@@ -501,10 +484,8 @@ for p in settings["pages"]:
       f'<td class="r">{p["ouverts"]}</td><td class="sm">{link}</td></tr>')
 w('</tbody></table></div></section>')
 
-# Méthode
 w(f'<section id="methode"><h2>Méthode (doc/parite_methode.md)</h2><div class="methode">{md(METHODE)}</div></section>')
 
-# Vérifications
 w('<section id="verif"><h2>Vérifications</h2><div class="list">')
 for v in DATA.get("verifications", []):
     w(f'<div>{chip("ok" if v.get("ok") else "no", v["resultat"])}<span style="flex:1">{esc(v["quoi"])}</span><code>{esc(v.get("version", ""))}</code></div>')

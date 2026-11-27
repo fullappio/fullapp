@@ -1,4 +1,3 @@
-//! The original inline emoji/icon pickers, including their categories and search.
 use super::{
     Command, Event, Studio, inspector,
     theme::{self, Palette},
@@ -65,7 +64,6 @@ impl Studio {
             .corner_radius(fullapp_ui::FIELD_RADIUS)
             .inner_margin(6)
             .show(ui, |ui| {
-                // Build's search field.
                 let response = fullapp_ui::search_box(
                     ui,
                     &mut self.picker_search,

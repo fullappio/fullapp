@@ -83,7 +83,6 @@ pub(super) fn delete(file: &Path) -> io::Result<()> {
         })
         .collect();
     if let Err(error) = move_files(&moves) {
-        // Leave the directory available for recovery if any rollback failed.
         let _ = fs::remove_dir(&stage);
         return Err(error);
     }

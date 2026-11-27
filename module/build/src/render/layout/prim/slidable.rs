@@ -1,24 +1,15 @@
-//! flutter_slidable 3.1's `Slidable` with an end `ActionPane(motion: ScrollMotion())` (the export's
-//! `SlidableListTile`): a `Stack` as big as its content, which a `SlideTransition` moves left by the open part of the
-//! pane, the pane (`extentRatio` of the width) coming in with it from the right edge, clipped to the box. Closed, the
-//! pane isn't laid out (the build leaves it out). Children: the content, then the pane.
-
 use super::{intrinsic, layout, Intrinsic};
 use crate::render::layout::geom::{Constraints, Offset, Size};
 use crate::render::layout::tree::{BoxId, BoxTree};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct SlidableSpec {
-    /// `ActionPane.extentRatio`.
     pub ratio: f64,
-    /// 1 when open, 0 when closed.
     pub open: f64,
-    /// A drag in progress, in dp (positive: to the right, closing).
     pub drag: f64,
 }
 
 impl SlidableSpec {
-    /// How far the content is moved left for a box `width` wide.
     pub fn offset(&self, width: f64) -> f64 {
         let pane = self.ratio * width;
         (self.open * pane - self.drag).clamp(0.0, pane)

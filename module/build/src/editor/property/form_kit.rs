@@ -1,17 +1,3 @@
-//! The rows of the form widgets' panels as FlutterFlow Studio 7.2.44 draws them (evidence/parite/widgets, captures
-//! 69-textfield and the form widgets after it): each row is placed by the ink top of its label (`ink`, the top of
-//! the capitals), measured at the pixel on the captures, in a 1600-wide window (content from x = 1301 to 1577).
-//!
-//! - a label at `ink`, its ⚙ « Set from Variable » just after it (`gear`);
-//! - its field 19 under the label's ink, 32 high (`FIELD`); two halves of 132, 12 apart (`HALF`, `RIGHT`);
-//! - a switch row: the label at `ink`, the 30 × 18 switch at the content's end, centred 5 under the ink;
-//! - the text style group of a text (Theme Text Style … Text Overflow Replacement) over any props (`style_group`):
-//!   the widget's own, or a copy made from a custom style kept in the spec (`spec_style`, `store_spec_style`);
-//! - a dropdown with its list (`select`), a colour chip (`color`), a number or text field, a sub-section head.
-//!
-//! Section bodies drawn with this kit set the item spacing to 0 and allocate their whole height (`body`), the rule
-//! 9 under their last field (crate::editor::property::section then puts the next title 22 under the rule).
-
 use crate::core::bindings::{Bindings, Choice};
 use crate::core::model::{ColorRef, Kind, TextOverflowMode, Theme, VarType, WidgetProps};
 use crate::editor::property::text_panel as tp;
@@ -20,25 +6,17 @@ use egui::{pos2, vec2, Align2, Color32, FontId, Id, Rect, Sense, Stroke, StrokeK
 
 pub const FIELD: f32 = 32.0;
 pub const HALF: f32 = 132.0;
-/// The second column's x from the first's.
 pub const RIGHT: f32 = 144.0;
-/// From a label's ink to its field's top.
 pub const UNDER: f32 = 19.0;
-/// From one row of fields' label to the next one's.
 pub const PITCH: f32 = 63.0;
-/// From one switch row's ink to the next one's.
 pub const SWITCH_PITCH: f32 = 40.0;
-/// From a section's body start to its first label's ink (the title's ink + 30).
 pub const FIRST: f32 = 7.0;
-/// From the last field's bottom to the end of the body (the rule).
 pub const END_FIELD: f32 = 9.0;
-/// From the last switch's ink to the end of the body.
 pub const END_SWITCH: f32 = 30.0;
 const TEXT: Color32 = fullapp_ui::control::TEXT;
 const MUTED: Color32 = fullapp_ui::control::MUTED;
 const ORANGE: Color32 = Color32::from_rgb(0xDD, 0x97, 0x6D);
 
-/// A body of `h` from the cursor, drawn in a child: the spacing is set to 0 (the section adds nothing under it).
 pub fn body(ui: &mut Ui, h: f32, add: impl FnOnce(&mut Ui, f32, f32, f32)) {
     ui.spacing_mut().item_spacing.y = 0.0;
     let w = ui.available_width();
@@ -48,25 +26,19 @@ pub fn body(ui: &mut Ui, h: f32, add: impl FnOnce(&mut Ui, f32, f32, f32)) {
     add(&mut child, area.left(), w, top);
 }
 
-/// A 13 label whose capitals' ink starts at `ink`; its rect.
 pub fn label(ui: &Ui, x: f32, ink: f32, s: &str) -> Rect { tp::label(ui, x, ink - 3.0, s) }
 
-/// A bold 13 title (a sub-section's), its ink at `ink`.
 pub fn title(ui: &Ui, x: f32, ink: f32, s: &str) -> Rect {
     ui.painter().text(pos2(x, ink - 2.0), Align2::LEFT_TOP, s, FontId::new(13.0, crate::render::bold_family()), TEXT)
 }
 
-/// The ⚙ after a label.
 #[allow(clippy::too_many_arguments)]
 pub fn gear(ui: &mut Ui, after: Rect, name: &str, id: u64, key: &'static str, ty: VarType, bindings: &mut Bindings, choices: &[Choice]) {
     tp::variable(ui, after, name, id, key, ty, bindings, choices);
 }
 
-/// The field under a label at `ink`.
 pub fn field(x: f32, ink: f32, w: f32) -> Rect { Rect::from_min_size(pos2(x, ink + UNDER), vec2(w, FIELD)) }
 
-/// A label and, when `key` is set, its ⚙; with a variable set on it, the variable's chip in `r` instead of the field
-/// (true then).
 #[allow(clippy::too_many_arguments)]
 pub fn labelled(ui: &mut Ui, x: f32, ink: f32, name: &str, var: Option<(u64, &'static str, VarType)>, bindings: &mut Bindings, choices: &[Choice]) -> Rect {
     let l = label(ui, x, ink, name);
@@ -74,17 +46,12 @@ pub fn labelled(ui: &mut Ui, x: f32, ink: f32, name: &str, var: Option<(u64, &'s
     l
 }
 
-/// The variable's chip in `r` when `key` is bound (true then).
 pub fn bound(ui: &mut Ui, r: Rect, id: u64, key: &str, bindings: &mut Bindings) -> bool { tp::bound_chip(ui, r, (id, key), bindings, key) }
 
-/// A one-line text field.
 pub fn text_field(ui: &mut Ui, r: Rect, id: Id, text: &mut String, hint: &str) -> bool { tp::line(ui, r, id, text, hint).changed() }
 
-/// A number field (empty: None); the value typed, when it parses.
 pub fn number(ui: &mut Ui, r: Rect, id: Id, value: Option<f32>) -> Option<Option<f32>> { tp::number(ui, r, id, value) }
 
-/// A number field typed in `r` (its frame drawn over `frame`, the room after the text kept for an icon): the text
-/// kept while typed, the value written when it parses (empty: None); integers without « .0 » when `integer`.
 pub fn number_in(ui: &mut Ui, r: Rect, frame: Rect, id: Id, value: Option<f32>, integer: bool) -> Option<Option<f32>> {
     let shown = value.map(|v| if integer { format!("{}", v.round() as i64) } else { crate::export::codegen::dart_f32(v) }).unwrap_or_default();
     let key = id.with("draft");
@@ -103,10 +70,8 @@ pub fn number_in(ui: &mut Ui, r: Rect, frame: Rect, id: Id, value: Option<f32>, 
     out
 }
 
-/// An integer field (Min Lines, Max Length).
 pub fn integer(ui: &mut Ui, r: Rect, id: Id, value: Option<f32>) -> Option<Option<f32>> { number_in(ui, r, r, id, value, true) }
 
-/// « × » at the end of a field, `r` the field; clicked or not.
 pub fn clear_button(ui: &mut Ui, r: Rect, id: Id) -> bool {
     let x = Rect::from_center_size(pos2(r.right() - 18.0, r.center().y), vec2(20.0, 20.0));
     let resp = ui.interact(x, id, Sense::click());
@@ -114,8 +79,6 @@ pub fn clear_button(ui: &mut Ui, r: Rect, id: Id) -> bool {
     resp.clicked()
 }
 
-/// An integer field with « × » at its end while it holds a value (Max Lines: 69-textfield/02); the value typed or
-/// cleared.
 pub fn number_clearable(ui: &mut Ui, r: Rect, id: Id, value: Option<f32>) -> Option<Option<f32>> {
     let inner = if value.is_some() { Rect::from_min_max(r.min, pos2(r.right() - 26.0, r.bottom())) } else { r };
     let mut out = number_in(ui, inner, r, id, value, true);
@@ -123,7 +86,6 @@ pub fn number_clearable(ui: &mut Ui, r: Rect, id: Id, value: Option<f32>) -> Opt
     out
 }
 
-/// A text field with « × » at its end (an autocomplete option: 69-textfield/24); edited, cleared.
 pub fn text_clearable(ui: &mut Ui, r: Rect, id: Id, text: &mut String) -> (bool, bool) {
     let focused = ui.memory(|m| m.has_focus(id));
     tp::frame(ui, r, Color32::TRANSPARENT, focused);
@@ -132,7 +94,6 @@ pub fn text_clearable(ui: &mut Ui, r: Rect, id: Id, text: &mut String) -> (bool,
     (resp.changed(), clear_button(ui, r, id.with("clear")))
 }
 
-/// A switch row: the label at `ink` (its ⚙ when `var`), the switch at `x + w`; true when clicked.
 #[allow(clippy::too_many_arguments)]
 pub fn switch(ui: &mut Ui, x: f32, w: f32, ink: f32, salt: (u64, &str), name: &str, var: Option<(u64, &'static str, VarType)>, bindings: &mut Bindings, choices: &[Choice], on: &mut bool) -> bool {
     let l = label(ui, x, ink, name);
@@ -145,7 +106,6 @@ pub fn switch(ui: &mut Ui, x: f32, w: f32, ink: f32, salt: (u64, &str), name: &s
     false
 }
 
-/// A checkbox and its text (Read Only: 69-textfield/10), the text's ink at `ink`; true when clicked.
 pub fn check(ui: &mut Ui, x: f32, ink: f32, salt: (u64, &str), name: &str, on: &mut bool) -> bool {
     let b = Rect::from_min_size(pos2(x, ink + 5.0 - 8.0), vec2(16.0, 16.0));
     let l = label(ui, x + 24.0, ink, name);
@@ -155,8 +115,6 @@ pub fn check(ui: &mut Ui, x: f32, ink: f32, salt: (u64, &str), name: &str, on: &
     false
 }
 
-/// A dropdown with its list: `shown` in the box, the row picked from `rows` (`current` ticked, `visible` rows).
-/// The list opens under its box only with 300 of room under it, as the original's (69-textfield/29…35).
 pub fn select(ui: &mut Ui, r: Rect, id: Id, shown: &str, rows: &[&str], current: Option<usize>, visible: usize) -> Option<usize> {
     tp::select(ui, r, id, tp::DARK, shown);
     let rows: Vec<String> = rows.iter().map(|s| s.to_string()).collect();
@@ -166,7 +124,6 @@ pub fn select(ui: &mut Ui, r: Rect, id: Id, shown: &str, rows: &[&str], current:
     picked
 }
 
-/// A colour chip in `r` (its × sets `default`); a chip equal to `inherited` reads without ×.
 pub fn color(ui: &mut Ui, r: Rect, salt: impl std::hash::Hash, c: &mut ColorRef, theme: &Theme, default: ColorRef, inherited: bool) {
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(r).layout(egui::Layout::left_to_right(egui::Align::Center)));
     if inherited { child.data_mut(|d| d.insert_temp(Id::new("color_chip_inherit"), true)); }
@@ -174,8 +131,6 @@ pub fn color(ui: &mut Ui, r: Rect, salt: impl std::hash::Hash, c: &mut ColorRef,
     if inherited { child.data_mut(|d| d.remove::<bool>(Id::new("color_chip_inherit"))); }
 }
 
-/// A sub-section's head (Toggle Hide Password Icon, Clear Field Icon, Autocomplete Options…): its bold title at
-/// `ink`, the chevron at the end; open or not (kept under `id`), and the title's rect.
 pub fn sub_head(ui: &mut Ui, x: f32, w: f32, ink: f32, id: Id, name: &str) -> (bool, Rect) {
     let open = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(true);
     let row = Rect::from_min_size(pos2(x, ink - 7.0), vec2(w, 24.0));
@@ -187,20 +142,16 @@ pub fn sub_head(ui: &mut Ui, x: f32, w: f32, ink: f32, id: Id, name: &str) -> (b
     (open, t)
 }
 
-/// An orange link (« Add Option »), its ink at `ink`; clicked or not.
 pub fn link(ui: &mut Ui, x: f32, ink: f32, id: Id, name: &str) -> bool {
     let r = ui.painter().text(pos2(x, ink - 3.0), Align2::LEFT_TOP, name, FontId::proportional(13.0), ORANGE);
     ui.interact(r.expand(3.0), id, Sense::click()).clicked()
 }
 
-/// Width (or Height) ⚙ with PX | % after it and its 132 field with ∞ (69-textfield/02): the label at `ink`. The
-/// size in pixels or percent, `None` for unset, infinity for ∞; true when changed.
 #[allow(clippy::too_many_arguments)]
 pub fn size(ui: &mut Ui, x: f32, ink: f32, id: u64, name: &str, key: &'static str, value: &mut Option<f32>, percent: &mut bool, bindings: &mut Bindings, choices: &[Choice]) -> bool {
     let l = label(ui, x, ink, name);
     gear(ui, l, name, id, key, VarType::Double, bindings, choices);
     let mut changed = false;
-    // PX | % on a 48 × 22 track 8 after the ⚙.
     let track = Rect::from_min_size(pos2(l.right() + 21.0, ink - 6.0), vec2(48.0, 22.0));
     ui.painter().rect_filled(track, 6, Color32::from_rgb(0x1B, 0x1E, 0x22));
     for (i, (text, pct)) in [("PX", false), ("%", true)].into_iter().enumerate() {
@@ -227,15 +178,12 @@ pub fn size(ui: &mut Ui, x: f32, ink: f32, id: u64, name: &str, key: &'static st
     changed
 }
 
-/// Border Radius (69-textfield/08): the label at `ink`, on its row the corners' locks, copy, design token and reset;
-/// under it the rail to 24 and the 96 field with its ⚙. The radius typed or slid.
 #[allow(clippy::too_many_arguments)]
 pub fn radius(ui: &mut Ui, x: f32, w: f32, ink: f32, id: u64, key: &'static str, value: &mut f32, bindings: &mut Bindings, choices: &[Choice]) -> bool {
     label(ui, x, ink, "Border Radius");
     let rid = Id::new(("form-radius", id, key));
     let cy = ink + 5.0;
     let mut changed = false;
-    // The locks on a 80 × 24 track (all corners locked: the second lit).
     let track = Rect::from_min_size(pos2(x + w - 167.0, cy - 12.0), vec2(80.0, 24.0));
     ui.painter().rect_filled(track, 6, Color32::from_rgb(0x1B, 0x1E, 0x22));
     let lit = Rect::from_min_size(track.min + vec2(42.0, 2.0), vec2(36.0, 20.0));
@@ -264,9 +212,6 @@ pub fn radius(ui: &mut Ui, x: f32, w: f32, ink: f32, id: u64, key: &'static str,
     changed
 }
 
-/// Border Radius never set (74-switchlisttile/03): « Each corner » lit on the 80 × 24 track, token and reset (no
-/// Copy), the four corners' fields (105 wide, 23 and 63 under the label's ink, each with its ⚙) around the corners'
-/// mark (50 square, 113 in). The value to set: every corner (the lock clicked) or the corner typed.
 pub fn radius_unset(ui: &mut Ui, x: f32, w: f32, ink: f32, id: u64, bindings: &mut Bindings, choices: &[Choice]) -> Option<serde_json::Value> {
     label(ui, x, ink, "Border Radius");
     let rid = Id::new(("form-radius-unset", id));
@@ -302,7 +247,6 @@ pub fn radius_unset(ui: &mut Ui, x: f32, w: f32, ink: f32, id: u64, bindings: &m
         let at = Rect::from_center_size(pos2(fr.right() - 16.0, fr.center().y), vec2(20.0, 20.0));
         crate::core::bindings::variable_button_at(ui, at, &format!("Border Radius {name}"), id, key, VarType::Double, bindings, choices);
     }
-    // The corners' mark: brackets of 14 at the four corners of a 50 square.
     let mark = Rect::from_min_size(pos2(x + 113.0, ink + 34.0), vec2(50.0, 50.0));
     let stroke = Stroke::new(1.5, MUTED);
     for (c, dx, dy) in [(mark.left_top(), 1.0, 1.0), (mark.right_top(), -1.0, 1.0), (mark.left_bottom(), 1.0, -1.0), (mark.right_bottom(), -1.0, -1.0)] {
@@ -312,14 +256,8 @@ pub fn radius_unset(ui: &mut Ui, x: f32, w: f32, ink: f32, id: u64, bindings: &m
     set
 }
 
-
-
-
-/// The heights of the group from its Theme Text Style field's top `t` to the bottom of its Text Overflow
-/// Replacement field: the rows, Text Align when `align`, the shadows' cards.
 pub fn style_group_height(shadows: usize, align: bool) -> f32 { style_group_height_with(shadows, align, true) }
 
-/// `style_group_height` with or without Styling beside Font Weight (a DropDown's has none: its rows 2 higher).
 pub fn style_group_height_with(shadows: usize, align: bool, styling: bool) -> f32 {
     let last = if align { 321.0 } else { 258.0 } + FIELD - if styling { 0.0 } else { 2.0 };
     let shadows_ink = last + if align { 18.0 } else { 26.0 };
@@ -327,15 +265,11 @@ pub fn style_group_height_with(shadows: usize, align: bool, styling: bool) -> f3
     add + FIELD + 12.0 + UNDER + FIELD
 }
 
-/// The text style group (69-textfield/03…05): Theme Text Style (field top `t`), Font Family, Font Weight | Styling,
-/// Font Size ⚙ | Text Color ⚙, Line Height ⚙ | Letter Spacing ⚙, Text Align (`align`), Shadows and Add Shadow, Text
-/// Overflow Replacement. `salt` keeps the lists of two groups apart. The bottom of the last field.
 #[allow(clippy::too_many_arguments)]
 pub fn style_group(ui: &mut Ui, x: f32, w: f32, t: f32, id: u64, salt: u64, p: &mut WidgetProps, theme: &Theme, bindings: &mut Bindings, choices: &[Choice], keys: StyleKeys, align: bool) -> f32 {
     style_group_with(ui, x, w, t, id, salt, p, theme, bindings, choices, keys, align, true)
 }
 
-/// `style_group` with or without Styling beside Font Weight (a DropDown's: Font Weight across, 70-dropdown/05).
 #[allow(clippy::too_many_arguments)]
 pub fn style_group_with(ui: &mut Ui, x: f32, w: f32, t: f32, id: u64, salt: u64, p: &mut WidgetProps, theme: &Theme, bindings: &mut Bindings, choices: &[Choice], keys: StyleKeys, align: bool, styling: bool) -> f32 {
     let lift = if styling { 0.0 } else { 2.0 };
@@ -343,7 +277,6 @@ pub fn style_group_with(ui: &mut Ui, x: f32, w: f32, t: f32, id: u64, salt: u64,
     let right = x + RIGHT;
     label(ui, x, t - UNDER, "Theme Text Style");
     tp::theme_style(ui, Rect::from_min_size(pos2(x, t), vec2(w, FIELD)), gid, p, theme);
-    // Font Family: the style's own family while none is chosen (Body styles: « Secondary Family »).
     label(ui, x, t + 63.0 - UNDER, "Font Family");
     let unset = p.button().font_family.is_empty();
     let heading = theme.style(p.style()).heading_font;
@@ -398,7 +331,6 @@ pub fn style_group_with(ui: &mut Ui, x: f32, w: f32, t: f32, id: u64, salt: u64,
         tp::text_align(ui, Rect::from_min_size(pos2(x, ta), vec2(HALF, FIELD)), gid, p);
         last = ta + FIELD;
     }
-    // Shadows: its title, a card each, Add Shadow.
     let shadows_ink = last + if align { 18.0 } else { 26.0 };
     ui.painter().text(pos2(x, shadows_ink - 3.0), Align2::LEFT_TOP, "Shadows", fullapp_ui::control::semibold(13.0), TEXT);
     let top = shadows_ink + 26.0;
@@ -420,7 +352,6 @@ pub fn style_group_with(ui: &mut Ui, x: f32, w: f32, t: f32, id: u64, salt: u64,
         b.text_shadows.push([2.0, 2.0, 2.0]);
         b.text_shadow_colors.push(ColorRef::theme("Secondary Text"));
     }
-    // Text Overflow Replacement.
     let oi = add_top + FIELD + 12.0;
     label(ui, x, oi, "Text Overflow Replacement");
     let or = field(x, oi, w);
@@ -432,8 +363,6 @@ pub fn style_group_with(ui: &mut Ui, x: f32, w: f32, t: f32, id: u64, salt: u64,
     or.bottom()
 }
 
-
-/// Writes back what the group changed in a custom style (`spec_style`): only the keys that changed.
 pub fn store_spec_style(p: &mut WidgetProps, prefix: &str, before: &WidgetProps, after: &WidgetProps) {
     if before == after { return; }
     let mut put = |s: &str, v: String, empty: bool| { let key = format!("{prefix}.{s}"); if empty { p.spec.remove(&key); } else { p.spec.insert(key, v); } };
@@ -456,20 +385,14 @@ pub fn store_spec_style(p: &mut WidgetProps, prefix: &str, before: &WidgetProps,
     if before.text_overflow() != after.text_overflow() { put("overflow", after.text_overflow().map(|m| m.label().to_string()).unwrap_or_default(), after.text_overflow().is_none()); }
 }
 
-/// The custom style's keys (cleared when the style is switched off, so that it starts again from Body Medium).
 pub fn clear_spec_style(p: &mut WidgetProps, prefix: &str) {
     p.spec.retain(|k, _| !(k.starts_with(prefix) && k[prefix.len()..].starts_with('.') && k != &format!("{prefix}.custom")));
     let keys = prefixed(prefix);
     for k in [keys.size, keys.color, keys.line_height, keys.letter_spacing] { p.bindings.remove(k); }
 }
 
-
-/// The ⚙ keys of the written options (« Option N ⚙ »).
 pub const OPTION_KEYS: [&str; 10] = ["option_0", "option_1", "option_2", "option_3", "option_4", "option_5", "option_6", "option_7", "option_8", "option_9"];
 
-/// Written options (70-dropdown/03): with `labels`, « Option N ⚙ » over each field (63 apart), else the fields 40
-/// apart; each field with × . From the first label's (or field's) ink `ink`; the bottom of the last field and the
-/// option removed.
 #[allow(clippy::too_many_arguments)]
 pub fn options(ui: &mut Ui, x: f32, w: f32, ink: f32, id: u64, salt: &str, opts: &mut [String], labels: bool, bindings: &mut Bindings, choices: &[Choice]) -> (f32, Option<usize>) {
     let mut remove = None;
@@ -487,8 +410,6 @@ pub fn options(ui: &mut Ui, x: f32, w: f32, ink: f32, id: u64, salt: &str, opts:
     (bottom, remove)
 }
 
-/// The icons at the end of a section's head (Define Options' reset and its options from a data type: 70-dropdown/03),
-/// left of the chevron; the one clicked.
 pub fn head_icons(ui: &mut Ui, id: Id, glyphs: &[(char, &str, &str)]) -> Option<usize> {
     let (r, _) = ui.data(|d| d.get_temp::<(Rect, f32)>(Id::new("section_head")))?;
     let mut clicked = None;
@@ -500,10 +421,7 @@ pub fn head_icons(ui: &mut Ui, id: Id, glyphs: &[(char, &str, &str)]) -> Option<
     clicked
 }
 
-/// A section's head drawn in a body (Disable Dropdown: 70-dropdown/04): the bold title at `ink`, its switch at the
-/// end; true when clicked.
 pub fn title_switch(ui: &mut Ui, x: f32, w: f32, ink: f32, salt: (u64, &str), name: &str, on: &mut bool) -> bool {
-    // Lighter than a section's title: Inter SemiBold (70-dropdown/04 « Disable Dropdown », 71-checkbox/06).
     ui.painter().text(pos2(x, ink - 2.0), Align2::LEFT_TOP, name, fullapp_ui::control::semibold(13.0), TEXT);
     let s = Rect::from_min_size(pos2(x + w - 30.0, ink + 5.0 - 9.0), vec2(30.0, 18.0));
     let resp = ui.interact(s.expand(3.0), Id::new(("form-title-switch", salt)), Sense::click());
@@ -513,7 +431,6 @@ pub fn title_switch(ui: &mut Ui, x: f32, w: f32, ink: f32, salt: (u64, &str), na
     false
 }
 
-/// A red « Unset » box (a value to set from a variable: Disable Dropdown's condition, 70-dropdown/10); clicked.
 pub fn unset_box(ui: &mut Ui, r: Rect, id: Id) -> egui::Response {
     let resp = ui.interact(r, id, Sense::click());
     ui.painter().rect_stroke(r, 8, Stroke::new(1.0, Color32::from_rgb(0x22, 0x26, 0x2B)), StrokeKind::Inside);
@@ -521,8 +438,6 @@ pub fn unset_box(ui: &mut Ui, r: Rect, id: Id) -> egui::Response {
     resp
 }
 
-/// A size with PX | % at the end of its label row (a DropDown's Width, Height, Max Height: 70-dropdown/05), in a
-/// column `w` wide; true when changed.
 #[allow(clippy::too_many_arguments)]
 pub fn size_cell(ui: &mut Ui, x: f32, w: f32, ink: f32, id: u64, name: &str, key: &'static str, value: &mut Option<f32>, percent: &mut bool, infinity: bool, bindings: &mut Bindings, choices: &[Choice]) -> bool {
     labelled(ui, x, ink, name, Some((id, key, VarType::Double)), bindings, choices);
@@ -554,7 +469,6 @@ pub fn size_cell(ui: &mut Ui, x: f32, w: f32, ink: f32, id: u64, name: &str, key
     changed
 }
 
-/// An icon chip (the icon picker in a 132 cell, its × to clear: 70-dropdown/08).
 pub fn icon_chip(ui: &mut Ui, r: Rect, salt: impl std::hash::Hash, icon: &mut String, custom: &[String]) -> bool {
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(r).layout(egui::Layout::left_to_right(egui::Align::Center)));
     crate::editor::property::icon_picker::button_clearable(&mut child, salt, icon, custom)

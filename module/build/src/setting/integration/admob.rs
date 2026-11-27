@@ -1,12 +1,3 @@
-//! INTEGRATIONS › AdMob as FlutterFlow Studio 7.2.44 draws it (evidence/settings-parite-20261121/flutterflow/
-//! 06-integrations/07-admob): « Enable AdMob », the folding « Ad Requests » card (Show Test Ads, on by default; the
-//! GDPR consent dialog at launch; child-directed; under the age of consent; Ad content filtering G / PG / T / MA)
-//! and « API Keys » (the iOS and Android app keys).
-//!
-//! The settings are `admob.*`; turning AdMob off keeps them, as the original. Where the original can't go back to
-//! « Unset » once a rating is chosen, FullApp's box has a « × » that does. The exported app: google_mobile_ads, the
-//! app keys in AndroidManifest.xml and Info.plist (admob_page::patch_admob), the request configuration and
-//! the test ads in main.dart's adMobInitialize (widgets::embed), the consent form at launch.
 use crate::studio::FlowApp;
 use crate::core::model::Project;
 use crate::core::project_setting::{admob, Flag};
@@ -27,7 +18,6 @@ pub const TIP_RATING: &str = "Only ads rated at or below this level are returned
 
 pub fn on(p: &Project) -> bool { admob::ENABLED.on(p) }
 
-/// The exported app shows ads: an AdBanner, or an AdMob action with AdMob on.
 pub fn ads_used(p: &Project) -> bool { crate::widget::embed::uses_ad_banner(p) || (on(p) && crate::action::export::uses(p, &["admob"])) }
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
@@ -66,13 +56,11 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     });
 }
 
-/// Ad content filtering: « Unset » or a rating; its list G / PG / T / MA; a « × » back to Unset.
 fn rating(p: &mut Project, ui: &mut Ui, rect: Rect) {
     let current = admob::CONTENT_RATING.get(p);
     let index = RATINGS.iter().position(|r| *r == current);
     let id = Id::new("admob-rating");
     if index.is_some() {
-        // The « × » first: its click isn't the box's.
         let at = pos2(rect.right() - 38.0, rect.center().y);
         let r = Rect::from_center_size(at, vec2(20.0, 20.0));
         let resp = ui.interact(r, id.with("clear"), Sense::click());
@@ -112,7 +100,6 @@ fn list(p: &mut Project, ui: &Ui, anchor: Rect, id: Id, current: Option<usize>) 
     }
 }
 
-
 pub fn patch_admob(p: &Project, dir: &std::path::Path) -> Vec<String> {
     let banner = crate::widget::embed::uses_ad_banner(p) || crate::setting::integration::admob::ads_used(p);
     let key = |k: &crate::core::project_setting::Key| Some(k.get(p).trim().to_string()).filter(|v| banner && !v.is_empty());
@@ -149,4 +136,3 @@ pub fn patch_admob(p: &Project, dir: &std::path::Path) -> Vec<String> {
     }
     log
 }
-

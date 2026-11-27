@@ -1,5 +1,3 @@
-//! rendering/wrap_test.dart (+ RenderWrap placement).
-
 use super::*;
 use crate::render::layout::geom::{Axis, Offset};
 use crate::render::layout::prim::{WrapAlignment, WrapCrossAlignment, WrapSpec};
@@ -73,7 +71,6 @@ fn compute_intrinsic_width_for_only_one_run() {
     }
 }
 
-/// `_computeRuns` / `_positionChildren`: runs, run spacing, alignments.
 #[test]
 fn wrap_runs_and_alignments() {
     let mut t = BoxTree::new();
@@ -90,13 +87,11 @@ fn wrap_runs_and_alignments() {
     };
     let w = add(&mut t, Prim::Wrap(spec), &children);
     layout_with(&mut t, w, Some(Constraints::max(150.0, INF)), Alignment::TOP_LEFT);
-    // Runs of 3 (40+10+40+10+40 = 140) and 3; heights 30 and 20; width = max run = 140.
     assert_eq!(t.size(w), Size::new(140.0, 30.0 + 4.0 + 20.0));
-    assert_eq!(t.offset(b[0]), Offset::new(0.0, 10.0)); // end-aligned in the 30 high run
+    assert_eq!(t.offset(b[0]), Offset::new(0.0, 10.0));
     assert_eq!(t.offset(tall), Offset::new(50.0, 0.0));
     assert_eq!(t.offset(b[1]), Offset::new(100.0, 10.0));
     assert_eq!(t.offset(b[2]), Offset::new(0.0, 34.0));
-    // A loose parent: the wrap shrinks to its runs, and center has no free space.
     t.set_prim(w, Prim::Wrap(WrapSpec { alignment: WrapAlignment::SpaceBetween, ..spec }));
     let root = layout_with(&mut t, w, Some(Constraints::new(150.0, 150.0, 0.0, INF)), Alignment::TOP_LEFT);
     let _ = root;

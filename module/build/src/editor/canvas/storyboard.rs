@@ -1,47 +1,32 @@
-//! Storyboard: every page (and, when shown, every component) as a live card on a board you can pan and zoom,
-//! with arrows for the navigation between them. Follows the original's Storyboard V2 (StoryboardPageV2,
-//! StoryboardPageCard, StoryboardEdge, StoryboardMiniMap, StoryboardLegendV2; see MECHANICS.md).
-
 use crate::render::widget_icons::IconPaint;
 use crate::studio::*;
 use crate::core::model::*;
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui, Vec2};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-/// Width of a card's screen on the board at 100 % zoom (estimated).
 pub const CARD_W: f32 = 240.0;
-// computeStoryboardLayout 0x1ed6eb8: PP 0x10d5a0 = 160, PP 0x20ad8 = 120.
 const GAP_X: f32 = 160.0;
 const GAP_Y: f32 = 120.0;
 const HEADER: f32 = 30.0;
-/// View › Descriptions (panels/04-storyboard/01-view-menu).
 const DESCRIPTIONS: &str = "storyboard_descriptions";
-// StoryboardController::ctor 0x22dc658 and InfiniteCanvasController zoom helpers.
 use crate::verified::STORYBOARD_ZOOM_MIN as ZOOM_MIN;
 const ZOOM_MAX: f32 = 2.0;
-const ZOOM_IN: f32 = 1.25; // 0x1edb64c
-const ZOOM_OUT: f32 = 0.8; // 0x1edb568, PP 0x59208
-const FIT_PADDING: f32 = 48.0; // 0x1edb788, PP 0xdbe00 (viewport pixels)
-const FOCUS_PADDING: f32 = 96.0; // focusPage 0x1edeea8, PP 0x174b90
-// storyboardEdgeHiddenAtOverview 0x1117800 and storyboardEdgeTierColor 0x1115e78.
+const ZOOM_IN: f32 = 1.25;
+const ZOOM_OUT: f32 = 0.8;
+const FIT_PADDING: f32 = 48.0;
+const FOCUS_PADDING: f32 = 96.0;
 const EDGE_OVERVIEW_ZOOM: f32 = 0.25;
 const EDGE_OVERVIEW_SPAN: f32 = 3200.0;
 const EDGE_FADED_ALPHA: f32 = 0.25;
-// _StoryboardEdgePainter::paint 0x1113e28..0x1113eb4 uses view-space widths.
 const EDGE_WIDTH: f32 = 2.5;
 const EDGE_HIGHLIGHT_WIDTH: f32 = 3.0;
-// _dashPath 0x1114e7c and _LegendLinePainter::paint 0x1127dd4.
 const EDGE_DASH_LENGTH: f32 = 9.0;
-// _orthogonalPath 0x1115b78..0x1115c5c: min(12, min(lengths) / 2), curve iff >= 1.
 const EDGE_CORNER_RADIUS: f32 = 12.0;
 const EDGE_MIN_CORNER_RADIUS: f32 = 1.0;
-// _paintArrowHead 0x1115394: PP 0x16d7e8 = IEEE-754 0x4015999999999999.
 use crate::verified::STORYBOARD_ARROW_HALF_WIDTH as EDGE_ARROW_HALF_WIDTH;
 use crate::editor::canvas::CanvasView;
 use crate::editor::Editor;
-// _StoryboardMiniMap layout 0x27be4e8, PP 0x121dd0.
 const MINIMAP_SIZE: Vec2 = vec2(190.0, 132.0);
-/// Id of the Navigation Bar hub chip (StoryboardSceneHubChipGroup).
 const NAV_HUB: u64 = u64::MAX;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -61,7 +46,6 @@ impl EdgeKind {
             EdgeKind::BottomSheet => "Bottom Sheet",
         }
     }
-    /// Neutral connections visible in the original 200_storyboard capture.
     pub fn color(self) -> Color32 {
         Color32::from_rgb(0x34, 0x38, 0x3D)
     }
@@ -69,9 +53,7 @@ impl EdgeKind {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Edge {
-    /// Source page or component (NAV_HUB for the navigation bar).
     pub from: u64,
-    /// The widget whose action navigates (the arrow starts there); None for page-load actions.
     pub anchor: Option<u64>,
     pub anchor_name: String,
     pub to: u64,
@@ -97,9 +79,7 @@ pub struct StoryUi {
     pub selected: HashSet<u64>,
     pub edge: Option<Edge>,
     pub marquee: Option<(Pos2, Pos2)>,
-    /// Card the context menu was opened on.
     menu_card: Option<u64>,
-    /// Card being dragged and where it was grabbed.
     drag: Option<u64>,
 }
 
@@ -114,7 +94,6 @@ impl StoryUi {
         self.selected.contains(&edge.from) || self.selected.contains(&edge.to)
     }
 
-    // focusNeighborhood 0x1118150: selected keys plus their incoming/outgoing neighbours.
     fn focus_neighborhood(&self, edges: &[Edge]) -> HashSet<u64> {
         if !self.focus_flow || self.selected.is_empty() {
             return HashSet::new();
@@ -128,12 +107,10 @@ impl StoryUi {
     }
 
     fn shows_edge(&self, edge: &Edge, focus: &HashSet<u64>) -> bool {
-        // computeStoryboardEdgeScene 0x1116950..0x1116984 tests either endpoint.
         self.show_nav && (focus.is_empty() || focus.contains(&edge.from) || focus.contains(&edge.to))
     }
 
     fn edge_tier(&self, edge: &Edge) -> EdgeTier {
-        // tierFor 0x111807c: an active edge identity takes precedence over page selection.
         if let Some(active) = &self.edge {
             if active == edge { EdgeTier::Highlighted } else { EdgeTier::Faded }
         } else if self.selected.is_empty() {
@@ -160,7 +137,6 @@ impl EdgeTier {
     fn color(self, base: Color32) -> Color32 {
         match self {
             Self::Normal => base,
-            // Highlight RGB remains a reconstruction choice; the original receives it from its theme.
             Self::Highlighted => Color32::from_rgb(0x4B, 0x9B, 0xFF),
             Self::Faded => {
                 let [r, g, b, alpha] = base.to_srgba_unmultiplied();
@@ -185,7 +161,6 @@ fn call_of(a: &Action) -> Option<ActionCall> {
     }
 }
 
-/// Keep the action's branch path so an arrow opens the exact source action.
 fn navigation_actions(actions: &[Action]) -> Vec<(ActionCall, crate::action::Sel)> {
     let mut found = Vec::new();
     for (idx, action) in actions.iter().enumerate() {
@@ -203,8 +178,6 @@ fn navigation_actions(actions: &[Action]) -> Vec<(ActionCall, crate::action::Sel
     found
 }
 
-/// The arrows of the storyboard (the original's computeStoryboardEdgeScene): Navigate To actions, the
-/// navigation bar, and the components opened as a dialog or bottom sheet.
 pub fn edges(p: &Project, show_nav: bool, show_components: bool) -> Vec<Edge> {
     let mut out = vec![];
     let add_from = |from: u64, anchor: Option<u64>, name: &str, trigger: Option<Trigger>, acts: &[Action], out: &mut Vec<Edge>| {
@@ -253,7 +226,6 @@ pub fn edges(p: &Project, show_nav: bool, show_components: bool) -> Vec<Edge> {
     out
 }
 
-/// Original three-pass row ordering, recovered from 0x1ed84e4..0x1ed9304.
 fn reduce_crossings(columns: &mut BTreeMap<usize, Vec<u64>>, depth: &HashMap<u64, usize>, edges: &[Edge], entry: u64) {
     if columns.len() < 2 {
         return;
@@ -265,10 +237,8 @@ fn reduce_crossings(columns: &mut BTreeMap<usize, Vec<u64>>, depth: &HashMap<u64
     }
     let mut indices: HashMap<u64, usize> = columns.values().flat_map(|rows|
         rows.iter().enumerate().map(|(index, id)| (*id, index))).collect();
-    // Original keys are strings. Use the reconstruction's persistent IDs as decimal strings.
     let keys: HashMap<u64, String> = indices.keys().map(|id| (*id, id.to_string())).collect();
     let order: Vec<usize> = columns.keys().copied().collect();
-    // Ascending with earlier-column neighbors, descending with later neighbors, then ascending again.
     for forward in [true, false, true] {
         let mut sweep = order.clone();
         if !forward {
@@ -296,7 +266,6 @@ fn reduce_crossings(columns: &mut BTreeMap<usize, Vec<u64>>, depth: &HashMap<u64
             }
             rows.sort_by(|a, b| scores[a].total_cmp(&scores[b]).then_with(|| keys[a].cmp(&keys[b])));
             if let Some(index) = rows.iter().position(|id| *id == entry) {
-                // 0x1ed8e40..0x1ed8eb4 removes the entry and inserts it at index zero.
                 rows[..=index].rotate_right(1);
             }
             indices.extend(rows.iter().enumerate().map(|(index, id)| (*id, index)));
@@ -304,8 +273,6 @@ fn reduce_crossings(columns: &mut BTreeMap<usize, Vec<u64>>, depth: &HashMap<u64
     }
 }
 
-/// Automatic layout uses recovered row sweeps and 160/120 spacing. Column assignment
-/// follows the reconstruction's breadth-first traversal; component placement is local.
 pub fn auto_layout(p: &Project, card: Vec2) -> BTreeMap<u64, [f32; 2]> {
     let es = edges(p, true, false);
     let mut depth: HashMap<u64, usize> = HashMap::new();
@@ -313,7 +280,6 @@ pub fn auto_layout(p: &Project, card: Vec2) -> BTreeMap<u64, [f32; 2]> {
     let mut queue = std::collections::VecDeque::new();
     depth.insert(entry, 0);
     queue.push_back(entry);
-    // nav bar pages sit in the first column, next to the entry page
     for e in es.iter().filter(|e| e.kind == EdgeKind::NavBar) {
         if !depth.contains_key(&e.to) {
             depth.insert(e.to, 0);
@@ -339,8 +305,6 @@ pub fn auto_layout(p: &Project, card: Vec2) -> BTreeMap<u64, [f32; 2]> {
     let mut pos = BTreeMap::new();
     let step = vec2(card.x + GAP_X, card.y + HEADER + GAP_Y);
     for (column, rows) in &columns {
-        // Original 0x1ed7b4c starts at -120 before summing height+120,
-        // then 0x1ed7c4c..50 starts the column at -total_height / 2.
         let total_height = rows.len() as f32 * step.y - GAP_Y;
         for (row, id) in rows.iter().enumerate() {
             pos.insert(*id, [*column as f32 * step.x, row as f32 * step.y - total_height / 2.0]);
@@ -359,7 +323,6 @@ fn card_size(canvas: &CanvasView) -> (Vec2, crate::editor::canvas::screen::Devic
     (vec2(dev.w * k, dev.h * k), dev)
 }
 
-/// Card positions: saved ones (FFStoryboard.Position) and, for cards never moved, the automatic layout.
 fn positions(editor: &Editor, card: Vec2) -> BTreeMap<u64, [f32; 2]> {
     let auto = auto_layout(&editor.project, card);
     let mut out = BTreeMap::new();
@@ -371,8 +334,6 @@ fn positions(editor: &Editor, card: Vec2) -> BTreeMap<u64, [f32; 2]> {
     out
 }
 
-/// Orthogonal routes with rounded corners, as seen in capture 200_storyboard.
-/// Lane spacing remains a renderer choice; rounding follows the original painter below.
 fn route(a: Pos2, b: Pos2, z: f32) -> Vec<Pos2> {
     let lane = 60.0 * z;
     if b.x >= a.x {
@@ -385,7 +346,6 @@ fn route(a: Pos2, b: Pos2, z: f32) -> Vec<Pos2> {
     }
 }
 
-/// Original _orthogonalPath works on transformed view coordinates, not world units.
 fn polyline(waypoints: &[Pos2]) -> Vec<Pos2> {
     let Some(&first) = waypoints.first() else { return vec![]; };
     let mut points = vec![first];
@@ -412,11 +372,9 @@ fn polyline(waypoints: &[Pos2]) -> Vec<Pos2> {
 
 fn arrow_head(waypoints: &[Pos2], zoom: f32) -> Option<[Pos2; 3]> {
     let (end, previous) = (*waypoints.last()?, *waypoints.get(waypoints.len().checked_sub(2)?)?);
-    // Original 0x1115278..0x11152b4 normalizes the final segment and uses (1,0) for zero length.
     let delta = end - previous;
     let direction = if delta.length_sq() == 0.0 { Vec2::X } else { delta.normalized() };
     let normal = vec2(-direction.y, direction.x);
-    // Longitudinal placement remains the local adapter: original boxed PP0x11cd90 is unresolved.
     let length = (10.0 * zoom.sqrt()).clamp(5.0, 12.0);
     let base = end - direction * length;
     Some([end, base + normal * EDGE_ARROW_HALF_WIDTH, base - normal * EDGE_ARROW_HALF_WIDTH])
@@ -444,8 +402,6 @@ fn zoom_at(story: &mut StoryUi, zoom: f32, anchor: Pos2) {
     story.pan = anchor.to_vec2() - world * story.zoom;
 }
 
-/// InfiniteCanvasController::_fitPose (0x1edb8d4). Padding is removed from
-/// the viewport before computing the scale; it does not expand world bounds.
 fn fit_pose(bounds: Rect, viewport: Rect, padding: f32) -> Option<(f32, Vec2)> {
     let available = viewport.size() - Vec2::splat(2.0 * padding);
     if !bounds.is_finite() || !viewport.is_finite() || !bounds.is_positive()
@@ -466,7 +422,6 @@ fn toolbar_icon(ui: &mut Ui, glyph: char, label: &str, enabled: bool) -> egui::R
     response.on_hover_text(label)
 }
 
-/// The board, drawn where the canvas usually is.
 pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, ui: &mut Ui) {
     ui.style_mut().override_font_id = Some(FontId::new(13.0, egui::FontFamily::Name("storyboard".into())));
     let full = ui.available_rect_before_wrap();
@@ -474,7 +429,6 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
     let painter = ui.painter_at(full);
     painter.rect_filled(full, CornerRadius::ZERO, BG);
 
-    // toolbar
     let bar = Rect::from_min_size(full.min + vec2(20.0, 6.0), vec2(full.width() - 36.0, 38.0));
     let mut fit_now = false;
     let mut rearrange = false;
@@ -502,7 +456,6 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let pill = || egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER))
                     .corner_radius(18).inner_margin(egui::Margin::symmetric(11, 3));
-                // panels/04-storyboard/hover-*: three pills, right to left.
                 pill().show(ui, |ui| {
                     if toolbar_icon(ui, '\u{e514}', "Rebuild the storyboard from the current project", true).clicked() {
                         story.fitted = false;
@@ -531,7 +484,6 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
                 pill().show(ui, |ui| {
                     let r = ui.add(egui::Button::new("View").frame(false));
                     egui::Popup::menu(&r).show(|ui| {
-                        // Components, Unused components (n), Unused pages (n), Descriptions (n) (panels/04-storyboard/01-view-menu).
                         let used: HashSet<u64> = editor.project.pages.iter().flat_map(|p| { let mut v = vec![]; p.root.walk(&mut |n| if n.kind == Kind::ComponentRef { v.push(n.props.component()); }); v }).collect();
                         let unused_components = editor.project.components.iter().filter(|c| !used.contains(&c.id)).count();
                         let linked = edges(&editor.project, true, false);
@@ -556,7 +508,6 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
                     });
                     ui.label(egui::RichText::new("\u{f4a1}").family(egui::FontFamily::Name("material".into())).size(16.0));
                     let search = toolbar_icon(ui, crate::render::nav_icons::glyph("search"), "Search pages and components", true);
-                    // "Search pages..." over the page list (panels/04-storyboard/03-search).
                     egui::Popup::menu(&search).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
                         ui.set_width(250.0);
                         let r = ui.add(egui::TextEdit::singleline(&mut story.search).hint_text("Search pages...").desired_width(f32::INFINITY));
@@ -590,7 +541,6 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
         painter.text(area.center(), Align2::CENTER_CENTER, "No pages yet", FontId::proportional(18.0), MUTED);
         return;
     }
-    // what is shown
     let mut cards: Vec<(u64, bool)> = editor.project.pages.iter().map(|p| (p.id, false)).collect();
     if story.show_components {
         cards.extend(editor.project.components.iter().filter(|c| editor.project.storyboard_components.contains(&c.id)).map(|c| (c.id, true)));
@@ -639,7 +589,6 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
         zoom_at(story, zoom, area.center());
     }
 
-    // pan and zoom
     let resp = ui.interact(area, ui.id().with("story_board"), Sense::click_and_drag());
     let (scroll, zoom_d, hover, shift) = ui.input(|i| (i.smooth_scroll_delta, i.zoom_delta(), i.pointer.hover_pos(), i.modifiers.shift));
     if hover.map(|h| area.contains(h)).unwrap_or(false) {
@@ -660,8 +609,6 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
         Rect::from_min_max(to_screen(w.min), to_screen(w.max))
     };
 
-    // dot grid
-    // The reference keeps a sparse grid at overview zoom instead of dropping it.
     let step = (40.0 * z).max(28.0);
     {
         let ox = pan.x.rem_euclid(step);
@@ -680,7 +627,6 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
     let q = story.search.to_lowercase();
     let dimmed = |id: u64| (!focus.is_empty() && !focus.contains(&id)) || (!q.is_empty() && !name_of(&editor.project, id).to_lowercase().contains(&q));
 
-    // cards
     let rt = crate::editor::canvas::editor_runtime(&editor.project);
     let mut anchors: HashMap<(u64, u64), Rect> = HashMap::new();
     let mut card_hits: Vec<(u64, Rect, Rect)> = vec![];
@@ -697,7 +643,6 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
         let entry = !is_comp && *id == editor.project.initial_page;
         let title = name_of(&editor.project, *id);
         let fs = (13.0 * z).clamp(7.0, 18.0);
-        // View › Descriptions: each page's description under its card.
         if !is_comp && painter.ctx().data(|d| d.get_temp::<bool>(egui::Id::new(DESCRIPTIONS)).unwrap_or(false)) {
             if let Some(page) = editor.project.page(*id).filter(|p| !p.description.trim().is_empty()) {
                 let galley = painter.layout(page.description.clone(), FontId::proportional((11.0 * z).clamp(6.0, 14.0)), MUTED, r.width());
@@ -719,8 +664,6 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
             tx = badge.right() + 10.0;
         }
         painter.text(pos2(tx, head.center().y), Align2::LEFT_CENTER, &title, FontId::new(fs, crate::render::bold_family()), tcol);
-        // Render the actual page at every zoom. The original uses snapshots for
-        // distant cards; the shared screen renderer provides their content here.
         let rad = (14.0 * z).min(40.0) as u8;
         let page = editor.project.page(*id);
         let root = page.map(|page| &page.root).or_else(|| editor.project.component(*id).map(|component| &component.root));
@@ -754,9 +697,7 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
         card_hits.push((*id, r, head));
     }
 
-    // nav bar hub chip, left of the entry page
     let hub_rect = if es.iter().any(|e| e.from == NAV_HUB) {
-        // centred on the pages it leads to, left of them
         let targets: Vec<Rect> = es.iter().filter(|e| e.from == NAV_HUB).map(|e| screen_rect(e.to)).collect();
         let left = targets.iter().map(|r| r.left()).fold(f32::MAX, f32::min);
         let mid = targets.iter().map(|r| r.top() + HEADER * z * 0.5).sum::<f32>() / targets.len().max(1) as f32;
@@ -770,7 +711,6 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
         None
     };
 
-    // arrows
     let mut hit_edge: Option<(usize, f32)> = None;
     let pointer = hover;
     for (k, e) in es.iter().enumerate() {
@@ -818,7 +758,6 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
         }
     }
 
-    // pointer: cards, arrows, marquee, panning
     let ctrl = ui.input(|i| i.modifiers.command);
     if resp.drag_started() {
         let p = ui.input(|i| i.pointer.press_origin()).unwrap_or_default();
@@ -842,7 +781,6 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
         if let Some((a, _)) = story.marquee {
             story.marquee = Some((a, resp.interact_pointer_pos().unwrap_or(a)));
         } else if story.drag.is_some() {
-            // move every selected card (the original's marquee selection moves together)
             for id in story.selected.clone() {
                 let cur = pos.get(&id).copied().unwrap_or([0.0, 0.0]);
                 editor.project.scope().storyboard.insert(id, [cur[0] + d.x / z, cur[1] + d.y / z]);
@@ -895,7 +833,6 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
     if let Some(id) = story.menu_card {
         let is_page = editor.project.page(id).is_some();
         let entry = id == editor.project.initial_page;
-        // "Open in UI Builder" and "Focus flow" (panels/04-storyboard/02-rclick-page).
         let _ = (is_page, entry);
         resp.context_menu(|ui| {
             if ui.button("✎  Open in UI Builder").clicked() {
@@ -929,7 +866,6 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
 
-    // selected arrow: where it comes from, and a jump to the widget (storyboard-edge-jump-to-widget)
     if let Some(e) = story.edge.clone() {
         let r = Rect::from_min_size(pos2(area.center().x - 200.0, area.top() + 8.0), vec2(400.0, 64.0));
         let mut jump = false;
@@ -974,7 +910,6 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
         });
     }
 
-    // minimap (StoryboardMiniMap)
     if story.show_minimap {
         let mm = Rect::from_min_size(pos2(area.right() - MINIMAP_SIZE.x - 20.0, area.bottom() - MINIMAP_SIZE.y - 16.0), MINIMAP_SIZE);
         painter.rect(mm, CornerRadius::same(14), Color32::from_rgb(0x1A, 0x1B, 0x2D), Stroke::new(1.0, BORDER), StrokeKind::Inside);
@@ -1000,7 +935,6 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
     }
 }
 
-/// Open a page (or component) in the editor, optionally selecting a widget.
 fn open_card(editor: &mut Editor, id: u64, node: Option<u64>) {
     if editor.project.page(id).is_some() {
         editor.editing = Editing::Page(id);
@@ -1023,7 +957,6 @@ fn open_action(editor: &mut Editor, edge: &Edge) {
     editor.right = RightTab::Actions;
 }
 
-/// Center the board on a card (storyboard-search-select).
 pub fn focus_on(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, id: u64, area_center: Pos2) {
     let (card, _) = card_size(canvas);
     let pos = positions(editor, card);
@@ -1038,7 +971,6 @@ pub fn focus_on(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Edito
     }
 }
 
-/// Left panel while the storyboard is open: pages to jump to, and what links where.
 pub fn side_panel(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, ui: &mut Ui) {
     ui.label(egui::RichText::new("Storyboard").strong().size(15.0).color(TEXT));
     ui.label(egui::RichText::new("Every page as a card. Arrows are the navigation: Navigate To actions, the navigation bar and, when shown, components opened as a dialog or bottom sheet.").color(MUTED).size(12.0));
@@ -1166,7 +1098,6 @@ mod tests {
             for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
             assert_eq!(navigation_paths(&frame(&ctx, &mut app, size, vec![])).len(), 1);
             app.story.edge = edges(&app.project, true, false).into_iter().next();
-            // The original's View menu has no navigation switch; the state still hides the arrows.
             app.story.show_nav = false;
             frame(&ctx, &mut app, size, vec![]);
             if app.story.show_nav { app.story.edge = None; }
@@ -1220,7 +1151,6 @@ mod tests {
             let active_paths = navigation_paths(&active_output);
             assert!(matches!(active_paths[3].stroke.color, egui::epaint::ColorMode::Solid(color) if color.a() == 64), "An active arrow overrides the incident page highlight");
             app.story.edge = None;
-            // "Focus flow" now sits in a page's right-click menu (panels/04-storyboard/02-rclick-page).
             app.story.focus_flow = true;
             let output = frame(&ctx, &mut app, size, vec![]);
             assert_eq!(navigation_paths(&output).len(), 3, "Focus includes arrows touching an immediate neighbor, while hiding separate flows");
@@ -1253,7 +1183,6 @@ mod tests {
         let mut output = None;
         for _ in 0..4 { output = Some(crate::gate::audit::ui_test::frame(&ctx, &mut app, [1100.0, 700.0], vec![])); }
         assert!(card_size(&app.canvas).0.x * app.story.zoom < 110.0);
-        // The page's text is the canvas engine's (SkParagraph, painted as a texture).
         let _ = output;
         assert!(crate::render::layout::paint::painted_texts(&ctx).iter().any(|(t, _)| t == "Real destination content"), "Zoomed-out cards must show the project's actual screens");
     }
@@ -1366,8 +1295,6 @@ mod tests {
 
     #[test]
     fn recovered_camera_fit_reserves_viewport_pixels_and_respects_limits() {
-        // A 400x200 scene in an 896x596 viewport leaves 800x500 after padding:
-        // width limits zoom to 2, regardless of the world's origin.
         let viewport = Rect::from_min_size(pos2(56.0, 106.0), vec2(896.0, 596.0));
         let bounds = Rect::from_min_size(pos2(100.0, -200.0), vec2(400.0, 200.0));
         let (zoom, pan) = fit_pose(bounds, viewport, FIT_PADDING).unwrap();
@@ -1428,7 +1355,6 @@ mod tests {
             assert!((moved[0] - original[0] - delta.x / app.story.zoom).abs() < 0.01);
             assert!((moved[1] - original[1] - delta.y / app.story.zoom).abs() < 0.01);
 
-            // The board starts under the 45 px top bar (58 px of the storyboard's own header).
             let center = pos2((56.0 + size[0] - 8.0) / 2.0, (103.0 + size[1] - 36.0) / 2.0);
             let world = (center.to_vec2() - app.story.pan) / app.story.zoom;
             let zoom = app.story.zoom;
@@ -1515,7 +1441,6 @@ mod tests {
         let edges = [navigation(5, 3), navigation(1, 2), navigation(2, 4),
             navigation(2, 3), navigation(4, 999)];
         reduce_crossings(&mut columns, &depth, &edges, 5);
-        // The last ascending sweep is required. Two sweeps leave column 1 as [2, 3].
         assert_eq!(columns[&0], vec![5, 1]);
         assert_eq!(columns[&1], vec![3, 2]);
         assert_eq!(columns[&2], vec![4, 6]);
@@ -1525,7 +1450,6 @@ mod tests {
             rows.iter().map(|id| (*id, *column))).collect();
         let edges = [navigation(7, 3), navigation(7, 20)];
         reduce_crossings(&mut columns, &depth, &edges, 8);
-        // Equal scores use string-key order. The designated entry remains first.
         assert_eq!(columns[&0], vec![8, 7]);
         assert_eq!(columns[&1], vec![20, 3]);
 
@@ -1545,9 +1469,6 @@ mod tests {
             let mut project = Project::blank("Crossings");
             project.pages.extend([Page::new("Left"), Page::new("Right"),
                 Page::new("Bottom"), Page::new("Top")]);
-            // Original 0x1ed9114 uses StringBase.compareTo after equal scores.
-            // Global IDs from other parallel tests can cross 99/100, so creation
-            // order is not the expected tie order. Exercise both key shapes.
             for (page, id) in project.pages.iter_mut().zip(fixed_ids) { page.id = id; }
             project.initial_page = fixed_ids[0];
             let ids: Vec<_> = project.pages.iter().map(|page| page.id).collect();
@@ -1579,7 +1500,6 @@ mod tests {
     #[test]
     fn edges_and_layout() {
         let mut p = project_from_template("Travel App", "x");
-        // components only take part once they are added to the storyboard
         let comp = Component { id: new_id(), name: "Sheet".into(), root: Node::new(Kind::Column) };
         p.components.push(comp.clone());
         assert!(!auto_layout(&p, vec2(240.0, 520.0)).contains_key(&comp.id));
@@ -1593,7 +1513,6 @@ mod tests {
         let lay = auto_layout(&p, vec2(240.0, 520.0));
         assert_eq!(lay.len(), p.pages.len() + p.storyboard_components.len());
         assert_eq!(lay[&p.initial_page][0], 0.0);
-        // a page reached from the entry page sits to its right
         if let Some(e) = es.iter().find(|e| e.from == p.initial_page && e.kind == EdgeKind::Navigate) {
             assert!(lay[&e.to][0] > 0.0);
         }

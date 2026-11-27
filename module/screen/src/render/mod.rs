@@ -56,7 +56,6 @@ impl Renderer {
     ) -> Result<RgbaImage> {
         self.render_mode(p, index, lang, max_side, 50., true)
     }
-    /// Neighboring previews and ZIP export follow the original secondary Canvas noise strength.
     pub fn render_secondary(
         &mut self,
         p: &Project,
@@ -181,8 +180,6 @@ impl Renderer {
                 .map(|s| raster::color(&s.color, 100.))
                 .collect();
             let angle = b.gradient.angle.to_radians();
-            // Match Canvas.createLinearGradient endpoints, which scale X and Y
-            // independently by output width and height in the original renderer.
             let d = Vec2::new(angle.cos() * w as f32, angle.sin() * h as f32);
             let denominator = (2. * d.length_squared()).max(1.);
             for (x, y, p) in out.enumerate_pixels_mut() {
@@ -764,7 +761,6 @@ pub fn export_zip(
     Ok(())
 }
 
-/// Aspect-preserving thumbnails, matching object-fit rather than stretching.
 pub fn thumbnail(image: &image::RgbaImage, max_w: u32, max_h: u32) -> image::RgbaImage {
     let factor = (max_w as f32 / image.width() as f32)
         .min(max_h as f32 / image.height() as f32)

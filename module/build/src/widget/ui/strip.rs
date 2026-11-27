@@ -5,11 +5,9 @@ use egui::{Align2, Color32, CornerRadius, FontId, Id, Rect, Sense, Stroke, Strok
 
 pub const TEXT: Color32 = fullapp_ui::control::TEXT;
 pub const MUTED: Color32 = fullapp_ui::control::MUTED;
-/// A field's edge.
 pub const EDGE: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
 const WELL: Color32 = Color32::from_rgb(0x23, 0x28, 0x2E);
 const CHOSEN: Color32 = fullapp_ui::control::PANEL;
-/// Half a row: 132 wide, the other half 12 after it.
 pub const HALF: f32 = 132.0;
 pub const GAP: f32 = 12.0;
 pub const GEAR: f32 = 12.0;

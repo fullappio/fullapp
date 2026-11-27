@@ -1,22 +1,10 @@
-//! What the canvas paints with: the preview's runtime values (`Runtime`), the boxes the editor hit-tests (`Placed`)
-//! and the `Renderer`, the painter, zoom and theme a widget's own drawing uses (`widgets::<w>::paint`, the builder's
-//! hints, the overflow band, `widgets::platform_paint`). The layout itself is the exact
-//! engine's (`crate::render::layout`, doc/phase5/conception_mise_en_page.md): `Renderer::size` and `Renderer::draw` lay a
-//! node out and draw it with it, outside a page (thumbnails, previews of a component or of a dragged item).
-
 use crate::core::model::*;
 use egui::{epaint, pos2, vec2, Align2, Color32, CornerRadius, FontFamily, FontId, Painter, Pos2, Rect, Stroke, StrokeKind, Vec2};
 use std::collections::HashMap;
 pub use crate::widget::toggle_icon::toggle_off_icon;
 
-/// DebugOverflowIndicatorMixin as compiled in the App: the marker is the last tenth of the box
-/// (_calculateOverflowRegions 0xfeacc0, PP+0x4978), its label sits 8.5 from the edge (PP+0x1b2a58),
-/// the stripes repeat every Offset(10, 10) (_indicatorPaint 0xfeb4ec, PP+0x1b2a78); the label's
-/// size is a boxed double in the App (7.5 estimated).
 pub use crate::editor::canvas::{OVERFLOW_BAND_SHARE, OVERFLOW_LABEL_SIZE, OVERFLOW_STRIPE_END};
 
-/// _formatPixels (0xfe9bf0): above 10 no decimals, above 1 one decimal, else three significant
-/// digits (toStringAsPrecision(3)).
 pub fn overflow_pixels(value: f32) -> String {
     if value > 10.0 {
         format!("{value:.0}")
@@ -28,7 +16,6 @@ pub fn overflow_pixels(value: f32) -> String {
     }
 }
 
-/// Live values of a running preview (what the user typed, toggled or picked).
 #[derive(Clone, Default, Debug)]
 pub struct RtVal {
     pub text: String,
@@ -36,29 +23,21 @@ pub struct RtVal {
     pub num: Option<f32>,
     pub sel: Option<usize>,
     pub multi: Vec<usize>,
-    /// Signature strokes, in 0..1 coordinates of the widget.
     pub points: Vec<Vec<(f32, f32)>>,
-    /// Chat input being typed.
     pub draft: String,
-    /// A scrollable's offset in logical pixels, or a Scroll To fraction of its furthest offset.
     pub scroll: f32,
     pub scroll_fraction: Option<f32>,
-    /// A Swipeable Stack's card dragged down or up (the across drag is `num`).
     pub drag_y: f32,
 }
 
 #[derive(Clone, Default)]
 pub struct Runtime {
-    /// Canvas Settings › Adjust Text Sizing: the scale applied to text styles (none = 1).
     pub text_scale: Option<f32>,
-    /// Canvas Settings › Show Overflows: Flutter's overflow bands on Rows and Columns.
     pub show_overflows: bool,
-    /// The preview: its text fields are live egui text boxes over the canvas, which draws them without their text.
     pub live_inputs: bool,
     pub vals: HashMap<u64, RtVal>,
     pub app_state: HashMap<String, String>,
     pub constants: HashMap<String, String>,
-    /// The shown page's state variables.
     pub page_state: HashMap<String, String>,
     pub animation_starts: HashMap<u64, f64>,
 }
@@ -69,7 +48,6 @@ impl Runtime {
         let mut values = self.constants.clone();
         values.extend(self.page_state.clone());
         values.extend(self.app_state.clone());
-        // The widgets' values an action reads ({{widget:57}}).
         if text.contains(crate::editor::data::variable_sources::WIDGET_REF) {
             for id in self.vals.keys() {
                 if let Some(v) = self.widget_value(*id) {
@@ -80,7 +58,6 @@ impl Runtime {
         crate::studio::resolve_vars(text, &values)
     }
 
-    /// A widget's value in the preview, as an action reads it (`{{widget:57}}`): its state, number or text.
     pub fn widget_value(&self, id: u64) -> Option<String> {
         let v = self.vals.get(&id)?;
         Some(match (v.on, v.num) {
@@ -104,9 +81,6 @@ impl Runtime {
     }
 }
 
-/// A variable's value before anything sets it, as the generated app starts it: its default, else for a number or a
-/// Boolean the type's zero (`int _userCredits = 0;`). The exact canvas had an empty text where the app shows « 0 »
-/// (VocoStar's Remaining Credits); the editor keeps the empty value (a bound size keeps the widget's own).
 pub fn initial_value(v: &crate::core::model::Variable) -> String {
     use crate::core::model::VarType;
     if !v.default.trim().is_empty() || v.is_list { return v.default.clone(); }
@@ -119,14 +93,9 @@ pub struct Placed {
     pub kind: Kind,
     pub rect: Rect,
     pub depth: usize,
-    /// The (outermost) component when this node is drawn inside a component instance: the editor hits the instance.
     pub in_component: Option<u64>,
-    /// How far a scrollable can scroll, in logical pixels (0 for the others).
     pub scroll_extent: f32,
-    /// A scrollable along the horizontal axis (the wheel's sideways delta moves it).
     pub scroll_horizontal: bool,
-    /// The parts of the widget the preview hits, by index (a chip, a radio, a star, a counter's button…), cut like
-    /// `rect`: the exact engine's boxes (`layout::BuildCx::part`).
     pub parts: Vec<Rect>,
 }
 
@@ -139,16 +108,11 @@ pub struct Renderer<'a> {
     pub preview: bool,
     pub time: f64,
     pub out: Vec<Placed>,
-    /// When the shown page appeared (for page-load animations in the preview).
     pub anim_t0: f64,
-    /// Logical app viewport, independent of widget width and editor zoom.
     pub viewport: Vec2,
-    /// What is painted behind the root (the page's background): where a backdrop filter starts from.
     pub backdrop: Option<Color32>,
 }
 
-/// A text as the canvas shows it: a custom function's label, the preview language, {{variable}} replaced with its
-/// value (app state, page state, constants), `[name]` for an unknown one.
 pub fn resolve_text(project: &Project, rt: &Runtime, text: &str) -> String {
     if let Some(binding) = crate::editor::code::custom::decode(text) { return format!("ƒ {} · Dart Preview", binding.name); }
     let localized = crate::localization::preview_text(project,text);
@@ -185,16 +149,12 @@ pub fn c32(c: [u8; 4]) -> Color32 {
     Color32::from_rgba_unmultiplied(c[0], c[1], c[2], c[3])
 }
 
-/// A font for egui text drawn on the canvas, no larger than egui's font atlas can hold: a glyph wider than the atlas
-/// panics in egui (« Tried to allocate a … wide glyph »), and an Icon Size or a font size typed as 100000 must not
-/// close the builder. What such a glyph would show is far larger than the screen anyway.
 pub fn atlas_safe_font(ctx: &egui::Context, font: egui::FontId) -> egui::FontId {
     let max = ctx.fonts(|f| f.max_texture_side()) as f32 / ctx.pixels_per_point().max(0.1) / 2.0;
     let size = if font.size.is_finite() { font.size.clamp(0.0, max) } else { 0.0 };
     egui::FontId { size, ..font }
 }
 
-/// Glyph used to draw a named icon (Material icon names, drawn with the fonts we ship).
 pub fn icon_glyph(name: &str) -> char {
     crate::editor::property::icon_picker::glyph(name)
 }
@@ -207,43 +167,26 @@ pub const ICON_NAMES: &[&str] = &[
     "dark_mode",
 ];
 
-
-/// A widget's own alignment ("align_self": the Align the original wraps it in), x and y in -1..1.
 pub fn align_self(n: &Node) -> Option<(f32, f32)> {
     let (x, y) = n.props.spec.get("align_self")?.split_once(',')?;
     Some((x.trim().parse().ok()?, y.trim().parse().ok()?))
 }
 
-/// FlutterFlow's builder shows a generated vertical list that has no data as its template this
-/// many times, the copies faded to this opacity (measured on two captures of the original's
-/// HomePage: rubriques20261114/orig/09-finish/19-open-homepage, original-screens20261113/right/listview/lv-0).
 pub const BUILDER_COPIES: usize = 4;
 pub const BUILDER_COPY_OPACITY: f32 = 0.55;
 
 const HINT_FONT: f32 = 14.0;
-/// Flutter's Colors.grey (#9E9E9E): the builder's hint text (raw #939393 in the captures).
 const HINT_GREY: Color32 = Color32::from_rgb(0x9E, 0x9E, 0x9E);
-/// The builder's orange hint for Blur, Shader Wrapper and Aspect Ratio (raw #E08959 → sRGB).
 const HINT_ORANGE: Color32 = Color32::from_rgb(0xEF, 0x8B, 0x5F);
 
-/// What the original's builder shows in an empty widget (its WidgetsTest page, one widget dropped
-/// at a time, 2026-11-16).
 pub enum Hint {
-    /// "Example", an arrow, the widget: down (Column, ListView, vertical Flex) or across (Row);
-    /// the bool says it spans the width (ListView).
     Example(&'static str, bool, bool),
-    /// Stack: "Top Start" and "Bottom End".
     Corners,
-    /// GridView: GridView → GridView / → GridView →.
     Grid,
-    /// A wrapper's own sentence, centred (orange or grey, its size).
     Lines(&'static str, bool, f32),
-    /// StaggeredView: its sample photos faded in two columns under « Drag Widgets Here ».
     Staggered,
 }
 
-/// The sample tiles of an empty StaggeredView (18-staggeredview/01-ajout): in each column (10 and 210 in, 170 wide)
-/// from 41 under its top, 31 apart, their heights and the faded photos' average colours.
 const STAGGERED_TILES: [(usize, f32, [u8; 3]); 7] = [
     (0, 255.0, [0x77, 0x82, 0x80]), (0, 255.0, [0x82, 0x7C, 0x77]), (0, 112.0, [0x89, 0x76, 0x77]),
     (1, 128.0, [0x72, 0x7C, 0x6E]), (1, 254.0, [0x63, 0x68, 0x6A]), (1, 128.0, [0x70, 0x73, 0x6E]), (1, 254.0, [0xAA, 0x9E, 0x90]),
@@ -272,7 +215,6 @@ pub fn builder_hint(n: &Node) -> Option<Hint> {
     })
 }
 
-/// Laid out along x: a Row, a horizontal Flex, or a ListView set to Is Horizontal.
 fn lays_out_across(n: &Node) -> bool {
     crate::core::model::lays_out_horizontally(n) || (n.kind == Kind::ListView && crate::core::model::list_horizontal(n))
 }
@@ -281,8 +223,6 @@ pub fn bold_family() -> FontFamily {
     FontFamily::Name("bold".into())
 }
 
-/// Inter Tight, the theme's default heading font: the font picker draws a family's name in that family
-/// (the Theme panel's "Inter Tight" is narrower than Inter, capture 15-theme/00-page).
 pub fn inter_tight_family() -> FontFamily {
     FontFamily::Name("inter-tight".into())
 }
@@ -302,7 +242,6 @@ pub fn hsv(h: f32, s: f32, v: f32) -> Color32 {
     Color32::from_rgb(((r + m) * 255.0) as u8, ((g + m) * 255.0) as u8, ((b + m) * 255.0) as u8)
 }
 
-/// A rounded rectangle filled with a vertical gradient (a fan of triangles from its centre).
 pub fn gradient_rrect(painter: &Painter, rect: Rect, radius: f32, top: Color32, bottom: Color32) {
     let r = radius.min(rect.width() / 2.0).min(rect.height() / 2.0).max(0.0);
     let mut pts = vec![];
@@ -357,12 +296,10 @@ impl<'a> Renderer<'a> {
         c32(self.project.theme.color(name, self.dark))
     }
 
-    /// A property-sheet colour (widget_specs), its default when unset.
     pub fn sc(&self, p: &WidgetProps, k: Kind, key: &str) -> Color32 {
         self.color(&crate::editor::property::widget_specs::color(p, k, key))
     }
 
-    /// Replace {{variable}} with the app state value.
     pub fn resolve(&self, text: &str) -> String {
         resolve_text(self.project, self.rt, text)
     }
@@ -371,20 +308,13 @@ impl<'a> Renderer<'a> {
         self.rt.vals.get(&id)
     }
 
-    // ------------------------------------------------------------ the exact engine outside a page
-
-    /// The size (points) the exact engine gives `n` in loose room of `max_w` × `max_h` points (a maximum may be
-    /// infinite), in the editor's Builder mode or the preview's Exact mode.
     pub fn size(&mut self, n: &Node, max_w: f32, max_h: f32) -> Vec2 {
         crate::render::layout::canvas::measure(self, n, max_w, max_h)
     }
 
-    /// Lays `n` out in `rect` (tight: the caller chose its size, usually with `size`) and draws it, its `Placed`
-    /// added to `out`.
     pub fn draw(&mut self, n: &Node, rect: Rect, depth: usize) {
         crate::render::layout::canvas::draw_in(self, n, rect, depth)
     }
-
 
     pub(crate) fn text_color(&self, c: &ColorRef, style: &str) -> Color32 {
         match c {
@@ -393,16 +323,13 @@ impl<'a> Renderer<'a> {
         }
     }
 
-    /// "Preview in UI Builder" of … Disable Options: the disabled colour in `slot` when it is set.
     pub(crate) fn preview_disabled(&self, p: &WidgetProps, slot: usize) -> Option<Color32> {
         let f = p.form();
         (f.disable_options && f.disable_preview && f.disabled_colors[slot] != ColorRef::None).then(|| self.color(&f.disabled_colors[slot]))
     }
 
-    /// A check box in the panel's look: Check Border Color, Check Color, Circular Check (right/strips/checkbox).
     pub(crate) fn draw_check_with(&self, c: Pos2, on: bool, col: Color32, form: Option<&crate::core::model::FormExtras>) {
         let s = self.s;
-        // 18 dp square, as in the original's builder (calendar-0.png).
         let r = Rect::from_center_size(c, Vec2::splat(18.0 * s));
         let circular = form.is_some_and(|f| f.circular_check);
         let cr = if circular { CornerRadius::same((9.0 * s) as u8) } else { CornerRadius::same((form.map(|f| f.check_radius).filter(|v| *v > 0.0).unwrap_or(4.0) * s) as u8) };
@@ -419,8 +346,6 @@ impl<'a> Renderer<'a> {
         }
     }
 
-    /// A switch in the panel's look: Active Color for the thumb when on, Active / Inactive Track
-    /// Color, Inactive Thumb Color (right/strips/switch).
     pub(crate) fn draw_switch_with(&self, rect: Rect, on: bool, col: Color32, form: Option<&crate::core::model::FormExtras>) {
         let s = self.s;
         let cr = CornerRadius::same((rect.height() / 2.0) as u8);
@@ -432,12 +357,8 @@ impl<'a> Renderer<'a> {
         self.painter.circle_filled(pos2(kx, rect.center().y), rect.height() / 2.0 - 3.0 * s, thumb);
     }
 
-    /// Flutter's debug overflow indicator (DebugOverflowIndicatorMixin): black and yellow
-    /// stripes along the overflowing edge, a tenth of the box deep, labelled
-    /// "BOTTOM/RIGHT OVERFLOWED BY <n> PIXELS" in dark red 7.5 px heavy text.
     pub(crate) fn overflow_band(&self, inner: Rect, overflow: f32, bottom: bool) {
         let s = self.s;
-        // _calculateOverflowRegions: from 0.9 of the box to its end.
         let band = if bottom {
             Rect::from_min_max(pos2(inner.left(), inner.top() + inner.height() * (1.0 - OVERFLOW_BAND_SHARE)), inner.max)
         } else {
@@ -445,14 +366,11 @@ impl<'a> Renderer<'a> {
         };
         let clip = self.painter.clip_rect();
         let painter = self.painter.with_clip_rect(band.intersect(clip));
-        // _indicatorPaint: black where (x + y) / 20 is within a quarter of a whole number,
-        // yellow in between; both at alpha 0xBF.
         painter.rect_filled(band, CornerRadius::ZERO, Color32::from_rgba_unmultiplied(0xFF, 0xFF, 0x00, 0xBF));
         let step = 2.0 * OVERFLOW_STRIPE_END * s;
         let black = Stroke::new(OVERFLOW_STRIPE_END * s / std::f32::consts::SQRT_2, Color32::from_rgba_unmultiplied(0, 0, 0, 0xBF));
         let mut c = ((band.left() + band.top()) / step).floor() * step;
         while c <= band.right() + band.bottom() + step {
-            // The line x + y = c across the band.
             painter.line_segment([pos2(c - band.top(), band.top()), pos2(c - band.bottom(), band.bottom())], black);
             c += step;
         }
@@ -460,8 +378,6 @@ impl<'a> Renderer<'a> {
         let painter = self.painter.with_clip_rect(clip);
         let galley = painter.layout_no_wrap(label, FontId::new(OVERFLOW_LABEL_SIZE * s, bold_family()), Color32::from_rgb(0x90, 0x00, 0x00));
         let (w, h) = (galley.size().x, galley.size().y);
-        // paintOverflowIndicator: the label over a white box, centred on the marker, 8.5 from the
-        // edge (Offset PP+0x1b2a58 / PP+0x1b2a20).
         let label_offset = std::hint::black_box(crate::editor::canvas::OVERFLOW_LABEL_OFFSET) as f32 * s;
         if bottom {
             let top_left = pos2(band.center().x - w / 2.0, band.bottom() - label_offset);
@@ -474,7 +390,6 @@ impl<'a> Renderer<'a> {
         }
     }
 
-    /// The size the original's builder gives an empty widget with a hint (see `builder_hint`).
     pub fn hint_size(&self, n: &Node, w: f32) -> Option<Vec2> {
         let s = self.s;
         let wf = if w.is_finite() { w } else { 412.0 * s };
@@ -486,8 +401,6 @@ impl<'a> Renderer<'a> {
                     let width = if full { wf } else { tw("Example").max(tw(label)) + 18.0 * s };
                     vec2(width, if full { 87.0 } else { 77.0 } * s)
                 } else if matches!(n.kind, Kind::Row | Kind::Flex) && !n.props.scroll().scrollable && crate::widget::field::of(&n).get("mainAxisSize").is_none_or(|i| i.value != "min") {
-                    // A Row takes the width it's given (Main Axis Size max): « Example → Row » at its start
-                    // (widgets/flutterflow/03-row/01-ajout).
                     vec2(wf, 33.0 * s)
                 } else { vec2(tw("Example") + tw(label) + (18.0 + 30.0) * s, 33.0 * s) }
             }
@@ -499,9 +412,6 @@ impl<'a> Renderer<'a> {
         })
     }
 
-    /// Paint an empty widget's hint as the original's builder does (WidgetsTest captures:
-    /// "Example ↓ Column", "Top Start … Bottom End", "Add child here to make it draggable"…, grey
-    /// #9E9E9E, orange #EF8B5F where it's the wrapper's own colour).
     pub fn draw_hint(&self, n: &Node, r: Rect) -> bool {
         let Some(hint) = builder_hint(n) else { return false };
         let s = self.s;
@@ -512,7 +422,6 @@ impl<'a> Renderer<'a> {
             Hint::Example(label, down, full) => {
                 let arrow = if down { "arrow_downward" } else { "arrow_forward" };
                 if down {
-                    // The arrow 20 high in a list, 13 in a Column (07-listview/01-ajout, 04-column/01-ajout).
                     let icon = if full { 32.0 } else { 20.0 } * s;
                     let cx = r.center().x;
                     p.text(pos2(cx, r.top() + 8.0 * s), Align2::CENTER_TOP, "Example", font.clone(), grey);
@@ -523,7 +432,6 @@ impl<'a> Renderer<'a> {
                     let y = r.top() + 8.0 * s;
                     let first = p.text(pos2(r.left() + 9.0 * s, y), Align2::LEFT_TOP, "Example", font.clone(), grey);
                     let ax = first.right() + 6.0 * s;
-                    // The arrow 13 wide, 8 after « Example », the label 8 after it (03-row/01-ajout).
                     p.text(pos2(ax + 10.0 * s, first.center().y + 1.0 * s), Align2::CENTER_CENTER, icon_glyph(arrow), crate::render::nav_icons::font(20.0 * s), grey);
                     p.text(pos2(ax + 24.0 * s, y), Align2::LEFT_TOP, label, font, grey);
                 }
@@ -533,8 +441,6 @@ impl<'a> Renderer<'a> {
                 p.text(pos2(r.right() - 18.0 * s, r.top()), Align2::RIGHT_TOP, "Bottom End", font, grey);
             }
             Hint::Grid => {
-                // Three rows (08-gridview/01-ajout), as far as the grid goes; a horizontal one in three rows the
-                // grid's height, its square cells along it (08-gridview/04-is-horizontal-on).
                 let horizontal = crate::widget::field::of(&n).get("scrollDirection").is_some_and(|i| i.value == "horizontal");
                 let (cw, ch, gap) = if horizontal { let c = (r.height() - 24.0 * s) / 3.0; (c + 12.0 * s, c, 12.0 * s) } else { (r.width() / 3.0, 129.0 * s, 12.0 * s) };
                 let cells = [["GridView", "→", "GridView"], ["→", "GridView", "→"], ["GridView", "→", "GridView"]];
@@ -542,7 +448,6 @@ impl<'a> Renderer<'a> {
                 for (row, labels) in cells.iter().enumerate() {
                     for (col, t) in labels.iter().enumerate() {
                         let c = pos2(r.left() + cw * (col as f32 + 0.5) - if horizontal { gap / 2.0 } else { 0.0 }, r.top() + ch / 2.0 + row as f32 * (ch + gap));
-                        // 20 wide (08-gridview/01-ajout).
                         if *t == "→" { p.text(c, Align2::CENTER_CENTER, icon_glyph("arrow_forward"), crate::render::nav_icons::font(32.0 * s), grey); }
                         else { p.text(c, Align2::CENTER_CENTER, *t, font.clone(), grey); }
                     }
@@ -565,8 +470,6 @@ impl<'a> Renderer<'a> {
                 let g = p.layout_job(job);
                 let at = pos2(r.center().x, r.center().y - g.size().y / 2.0);
                 if n.kind == Kind::Blur {
-                    // The Blur blurs its own hint on the original's canvas: the text spread over
-                    // its neighbourhood at low strength.
                     for (dx, dy) in [(-2.0, 0.0), (2.0, 0.0), (0.0, -2.0), (0.0, 2.0), (-1.5, -1.5), (1.5, 1.5), (-1.5, 1.5), (1.5, -1.5), (0.0, 0.0)] {
                         p.galley_with_override_text_color(at + vec2(dx, dy) * s, g.clone(), col.gamma_multiply(0.3));
                     }
@@ -625,7 +528,6 @@ mod component_parameter_tests {
                 boxes=renderer.out.iter().filter(|node|node.id==box_id).map(|node|node.rect.size()).collect();
             });
             let _=output;
-            // The texts the exact engine painted (SkParagraph textures).
             let painted=crate::render::layout::paint::painted_texts(&ctx);
             let text:Vec<&str>=painted.iter().map(|(t,_)|t.as_str()).collect();
             for label in ["First component","App driven component","Default component","Nested component"] {

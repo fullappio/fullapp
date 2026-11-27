@@ -1,4 +1,3 @@
-//! Background results, autosave and render scheduling.
 use super::preview::spawn_renderer;
 use super::{AssetTarget, Event, RenderRequest, Studio};
 use crate::{model::*, render, services, storage};

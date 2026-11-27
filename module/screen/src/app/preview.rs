@@ -1,4 +1,3 @@
-//! CPU composition worker for the active screen and neighboring previews.
 use super::{Preview, PreviewResult, RenderRequest, image_data};
 use crate::render::{self, Renderer};
 use anyhow::Result;

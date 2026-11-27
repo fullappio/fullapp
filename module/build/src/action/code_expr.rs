@@ -1,19 +1,3 @@
-//! A Code Expression in an action's value (FlutterFlow's « Code Expression » value source): `{{= expression}}`.
-//!
-//! Written where a value reads a variable as `{{name}}`, it computes the value from variables (app state, page state,
-//! constants, an earlier action's result, the trigger's inputs such as `reorderableOldIndex`) with a small part of Dart:
-//! numbers, 'text', `true` / `false`, `+ - * / %`, comparisons, `&& || !`, `cond ? a : b`, parentheses, an item of a
-//! list `items[i]` and a list's or text's `.length`. It is what lets a reorderable list's On Reorder move its item with
-//! Update App State alone (the original needs a custom action):
-//!
-//! ```text
-//! Insert at Index   index '{{reorderableNewIndex}}'  value '{{= tasks[reorderableOldIndex]}}'
-//! Remove from Index index '{{= reorderableOldIndex < reorderableNewIndex ? reorderableOldIndex : reorderableOldIndex + 1}}'
-//! ```
-//!
-//! The export writes it as Dart, each name read as `{{name}}` is (`custom::value_dart`); the preview computes it with
-//! the variables' values (`app::resolve_vars`). Anything else is refused with a message (`error`).
-
 use std::collections::HashMap;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -36,21 +20,15 @@ pub enum Expr {
     Neg(Box<Expr>),
     Bin(&'static str, Box<Expr>, Box<Expr>),
     Cond(Box<Expr>, Box<Expr>, Box<Expr>),
-    /// A field of a value that isn't a name (`items[0].title`, `e.app_page` inside a lambda is a dotted `Var`).
     Field(Box<Expr>, String),
-    /// `list.where(e => condition)`: the items for which the condition holds (FlutterFlow's « Filter List Items »).
     Where(Box<Expr>, String, Box<Expr>),
-    /// `list.contains(value)`.
     Contains(Box<Expr>, Box<Expr>),
-    /// `list.sortBy(e => key)` / `list.sortByDesc(e => key)` (FlutterFlow's « Sort List Items »).
     SortBy(Box<Expr>, String, Box<Expr>, bool),
-    /// `list.uniqueBy(e => key)`: the first item of each key, in order (FlutterFlow's « Unique List Items »).
     UniqueBy(Box<Expr>, String, Box<Expr>),
 }
 
 const OPS: [&str; 23] = ["&&", "||", "==", "=>", "!=", "<=", ">=", "<", ">", "+", "-", "*", "/", "%", "!", "?", ":", "(", ")", "[", "]", ".", ","];
 
-/// The text after `{{=` of a value that is a code expression (`{{= tasks[i]}}` → `tasks[i]`).
 pub fn of_key(key: &str) -> Option<&str> {
     key.trim().strip_prefix('=').map(str::trim)
 }
@@ -195,7 +173,6 @@ impl Parser {
             } else if self.eat(".") {
                 match self.peek().cloned() {
                     Some(Tok::Name(n)) if n == "length" => { self.at += 1; e = Expr::Length(Box::new(e)); }
-                    // `.where(e => …)`, `.sortBy(e => …)`, `.sortByDesc(e => …)`: a lambda over the items.
                     Some(Tok::Name(n)) if matches!(n.as_str(), "where" | "sortBy" | "sortByDesc" | "uniqueBy") && matches!(self.toks.get(self.at + 1), Some(Tok::Op("("))) => {
                         self.at += 2;
                         let wrapped = self.eat("(");
@@ -217,7 +194,6 @@ impl Parser {
                         self.expect(")")?;
                         e = Expr::Contains(Box::new(e), Box::new(item));
                     }
-                    // A field of a variable (`user.name`), read as `{{user.name}}` is.
                     Some(Tok::Name(n)) => {
                         self.at += 1;
                         e = match e {
@@ -235,7 +211,6 @@ impl Parser {
     }
 }
 
-/// The expression read, or why it can't be.
 pub fn parse(source: &str) -> Result<Expr, String> {
     let mut p = Parser { toks: tokens(source)?, at: 0 };
     if p.toks.is_empty() {
@@ -248,12 +223,10 @@ pub fn parse(source: &str) -> Result<Expr, String> {
     Ok(e)
 }
 
-/// Why a code expression can't be used (None: it can).
 pub fn error(source: &str) -> Option<String> {
     parse(source).err().map(|e| format!("code expression {{{{= {source}}}}}: {e}"))
 }
 
-/// The expression in Dart, each name written by `name` (the way `{{name}}` is: `custom::value_dart`).
 pub fn dart(e: &Expr, name: &dyn Fn(&str) -> String) -> String {
     match e {
         Expr::Num(n) => n.clone(),
@@ -266,7 +239,6 @@ pub fn dart(e: &Expr, name: &dyn Fn(&str) -> String) -> String {
         Expr::Neg(x) => format!("-{}", dart(x, name)),
         Expr::Bin(op, a, b) => format!("({} {op} {})", dart(a, name), dart(b, name)),
         Expr::Cond(c, a, b) => format!("({} ? {} : {})", dart(c, name), dart(a, name), dart(b, name)),
-        // These come from an import's generated lists, written by `dart_dynamic`; here as plain Dart.
         Expr::Field(x, f) => format!("{}.{f}", dart(x, name)),
         Expr::Where(l, p, c) => format!("{}.where(({p}) => {}).toList()", dart(l, name), dart(c, name)),
         Expr::Contains(l, x) => format!("{}.contains({})", dart(l, name), dart(x, name)),
@@ -274,15 +246,9 @@ pub fn dart(e: &Expr, name: &dyn Fn(&str) -> String) -> String {
     }
 }
 
-/// The expression in Dart over JSON-like values (`List<dynamic>` of maps: the app state lists of the export), names
-/// written as they are (local variables): a field is read from a map or a struct (`operator []`), comparisons go through text as the
-/// preview's do (`eval`), a condition is true when it reads « true ». An import's generated lists (FlutterFlow's
-/// filtered, sorted, conditional list values) are written so.
 pub fn dart_dynamic(e: &Expr) -> String {
     let d = dart_dynamic;
     let truthy = |x: &Expr| format!("(({}).toString() == 'true')", d(x));
-    // A JSON map's field, or a data struct's (its `operator []`, codegen::app_state): an app state list holds either
-    // (VocoStar's custom actions put structs in the lists; `as Map?` threw on them).
     let field = |base: String, path: &str| path.split('.').filter(|f| !f.is_empty()).fold(base, |acc, f| format!("(({acc} as dynamic)?[{}])", crate::export::codegen::state_literal(crate::core::model::VarType::String, f)));
     let list = |x: &Expr| format!("(({}) as List? ?? const [])", d(x));
     match e {
@@ -313,7 +279,6 @@ pub fn dart_dynamic(e: &Expr) -> String {
     }
 }
 
-/// A value of the preview: text, or JSON (a list, a number).
 fn json(v: &str) -> serde_json::Value {
     serde_json::from_str(v).unwrap_or_else(|_| serde_json::Value::String(v.to_string()))
 }
@@ -337,14 +302,10 @@ fn number(v: &serde_json::Value) -> Option<f64> {
     }
 }
 
-/// The expression's value in the preview, from the variables' values as the preview keeps them (text; a list as its
-/// JSON); None when a name is unknown or a value isn't of its kind.
 pub fn eval(e: &Expr, vars: &HashMap<String, String>) -> Option<String> {
     value(e, vars).map(|v| text(&v))
 }
 
-/// A list's items: a list variable never set reads as nothing (« », null) in the preview and as `[]` in the app, where
-/// filtering or sorting it gives an empty list (VocoStar's library, empty until the API fills it, drew its template).
 fn items_of(v: serde_json::Value) -> Option<Vec<serde_json::Value>> {
     match v {
         serde_json::Value::Array(a) => Some(a),
@@ -363,7 +324,6 @@ fn value(e: &Expr, vars: &HashMap<String, String>) -> Option<serde_json::Value> 
         Expr::Bool(b) => Value::Bool(*b),
         Expr::Var(v) => match vars.get(v) {
             Some(x) => json(x),
-            // A field of a variable holding JSON (an item of a list in a lambda: `e.title`).
             None => {
                 let (base, path) = v.split_once('.')?;
                 let mut x = json(vars.get(base)?);
@@ -465,12 +425,6 @@ mod tests {
         pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
     }
 
-    /// A reorderable list moves its item with Update App State alone (FORMATS.md's recipe): exported as Dart that
-    /// inserts the old item at the new index and removes its old place, and the preview moves it the same way, up or
-    /// down (Flutter's onReorder gives the new index before the item is taken out). An expression that can't be read is
-    /// an error of the project that blocks the export.
-    /// A page with a reorderable list of the app state list `tasks`, moving its item in On Reorder (FORMATS.md's
-    /// recipe); the id of the list.
     fn reorder_project() -> (crate::core::model::Project, u64) {
         use crate::core::model::{ActionFlow, Kind, Node, Project, Trigger, VarType, Variable};
         let mut p = Project::blank("Reorder");
@@ -489,7 +443,6 @@ mod tests {
         (p, list_id)
     }
 
-    /// `reorder_project` written for `flutter analyze` (T2): FULLAPP_T2_OUT=<file.json>, then --export it.
     #[test]
     #[ignore = "writes a project for flutter analyze (FULLAPP_T2_OUT)"]
     fn reorder_t2_project() {
@@ -505,7 +458,6 @@ mod tests {
         assert!(code.contains("appState.tasks = appState.tasks.toList()..insert(reorderableNewIndex, appState.tasks[reorderableOldIndex]);"), "{code}");
         assert!(code.contains("appState.tasks = appState.tasks.toList()..removeAt(((reorderableOldIndex < reorderableNewIndex) ? reorderableOldIndex : (reorderableOldIndex + 1)));"), "{code}");
         assert!(crate::core::diagnostics::of_project(&p).iter().all(|d| !d.message.contains("code expression")));
-        // The preview: each action's value and index resolved with the variables, then the list operation.
         let moved = |old: usize, new: usize| {
             let mut vars: HashMap<String, String> = HashMap::new();
             vars.insert("tasks".into(), r#"["a","b","c","d"]"#.into());
@@ -519,11 +471,9 @@ mod tests {
             }
             vars["tasks"].clone()
         };
-        // Flutter's ReorderableListView: dragging "a" below "c" gives (0, 3); "d" above "b" gives (3, 1).
         assert_eq!(moved(0, 3), r#"["b","c","a","d"]"#);
         assert_eq!(moved(3, 1), r#"["a","d","b","c"]"#);
         assert_eq!(moved(1, 1), r#"["a","b","c","d"]"#);
-        // A mistake in an expression is an error that blocks the export.
         let Action::UpdateAppState { index, .. } = &mut p.pages[0].root.find_mut(list_id).unwrap().flows[0].actions[1] else { unreachable!() };
         *index = "{{= reorderableOldIndex +}}".into();
         let d = crate::core::diagnostics::of_project(&p);
@@ -551,8 +501,6 @@ mod tests {
         assert!(error("1 # 2").unwrap().contains("# isn't part of a code expression"));
     }
 
-    /// FlutterFlow's list operations as the import writes them (VocoStar's generated lists): filtered, sorted, without
-    /// duplicates, chosen by a condition, in the preview and in the exported Dart.
     #[test]
     fn list_operations_are_computed_and_written() {
         let items = r#"[{"id":1,"name":"b","type":"x","tags":["a"]},{"id":2,"name":"a","type":"y","tags":[]},{"id":1,"name":"c","type":"x","tags":["a"]}]"#;

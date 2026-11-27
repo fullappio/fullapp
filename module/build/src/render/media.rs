@@ -1,4 +1,3 @@
-//! Real project images shared by the library, canvas, preview and Flutter export.
 use crate::{studio::*, core::model::*};
 use crate::core::project_setting as setting;
 use egui::{
@@ -29,18 +28,14 @@ pub fn asset_kind(source: &str) -> AssetKind {
     }
 }
 
-/// A picture's address rather than a file of the project: a web address, or a `data:` URI (the picture itself, which
-/// FlutterFlow's network image takes as it is: ecomhomepage's base64 JPEGs).
 pub fn is_remote(source: &str) -> bool {
     source.starts_with("https://") || source.starts_with("http://") || is_data_uri(source)
 }
 
-/// A `data:<type>;base64,<bytes>` URI.
 pub fn is_data_uri(source: &str) -> bool {
     source.starts_with("data:")
 }
 
-/// The bytes a base64 `data:` URI holds.
 pub fn data_uri_bytes(source: &str) -> Option<Vec<u8>> {
     let (head, body) = source.strip_prefix("data:")?.split_once(',')?;
     if !head.ends_with(";base64") { return Some(body.as_bytes().to_vec()); }
@@ -74,8 +69,6 @@ pub fn name(source: &str) -> String {
     filename
 }
 
-/// The project file the open project was read from or saved to (the editor's `FlowApp::path`, the command line's
-/// `--project`): its media are found from it ([`local_path`]).
 static PROJECT_FILE: Mutex<Option<PathBuf>> = Mutex::new(None);
 
 thread_local! {
@@ -93,7 +86,6 @@ pub(crate) fn with_project_file<T>(path: Option<PathBuf>, action: impl FnOnce() 
     action()
 }
 
-/// Records where the open project lives (none: a new project not saved yet).
 pub fn set_project_file(file: Option<&Path>) {
     let mut current = PROJECT_FILE.lock().unwrap_or_else(|e| e.into_inner());
     if current.as_deref() != file {
@@ -106,22 +98,10 @@ pub fn project_file() -> Option<PathBuf> {
         .unwrap_or_else(|| PROJECT_FILE.lock().unwrap_or_else(|e| e.into_inner()).clone())
 }
 
-/// The file of a project's own media `source` on this computer. A project's media live with it: an imported file is
-/// copied into `<project>.media/` beside the project file ([`storage_dir`], [`import_file`]), and a path is read
-///
-/// 1. an absolute path as it is, when that file exists;
-/// 2. a relative path from the project file's folder (`medica.media/doctor_lea_….jpg`: the test projects of
-///    golden/project/, a project moved with its `.media` folder), else from the working folder (as before);
-/// 3. by its file name in the project's `.media` folder (an absolute path written on another computer, or into the
-///    `.media` folder of the project's old name: `/Users/…/my_ai_app-…-5.media/x.png`).
-///
-/// Nothing else: not an old export folder (`~/FullApp Projects/<package>/assets/images/`, which the code generator
-/// rewrites), nor a search of the disk. Not found: the path as it is (the caller reports it missing).
 pub fn local_path(source: &str) -> PathBuf {
     local_path_in(source, project_file())
 }
 
-/// [`local_path`] for the project of `file`.
 pub fn local_path_in(source: &str, file: Option<PathBuf>) -> PathBuf {
     let path = Path::new(source.trim());
     if is_remote(source) || (path.is_absolute() && path.exists()) {
@@ -160,7 +140,6 @@ pub fn pick_files() -> Option<Vec<PathBuf>> {
 }
 
 fn read_file(path: &Path) -> Result<Vec<u8>, String> {
-    // A custom shader's .frag file (Shader Asset) is a shader, not an image.
     let what = if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("frag")) { "Shader" } else { "Image" };
     let metadata = std::fs::metadata(path).map_err(|e| format!("{what} unavailable: {e}"))?;
     if metadata.len() > MAX_BYTES {
@@ -197,7 +176,6 @@ fn decode(bytes: &[u8]) -> Result<image::RgbaImage, String> {
         resvg::tiny_skia::Transform::identity(),
         &mut pixmap.as_mut(),
     );
-    // tiny-skia is premultiplied; PNG/egui require straight RGBA here.
     let mut pixels = pixmap.take();
     for p in pixels.chunks_exact_mut(4) {
         if p[3] != 0 {
@@ -210,7 +188,6 @@ fn decode(bytes: &[u8]) -> Result<image::RgbaImage, String> {
         .ok_or_else(|| "Invalid SVG pixels".into())
 }
 
-/// Own a copy: moving/deleting the original file no longer breaks the project.
 pub fn import_file(source: &Path, directory: &Path) -> Result<String, String> {
     let bytes = read_file(source)?;
     if asset_kind(&source.to_string_lossy()) == AssetKind::Image {
@@ -236,7 +213,6 @@ pub fn import_file(source: &Path, directory: &Path) -> Result<String, String> {
         crate::run::localrun::podfile_hash(&bytes),
         extension
     ));
-    // Reimporting the same file has no effect, and never mutates a file referenced by undo.
     if !path.exists() {
         std::fs::write(&path, &bytes).map_err(|e| e.to_string())?;
     }
@@ -260,9 +236,6 @@ pub fn references(project: &Project, source: &str) -> usize {
     count
 }
 
-/// The media the exported app carries. App Details › Download Unused Project Assets on: every one of the project's
-/// (`sources`); off, as the original, only those the project names somewhere besides its asset list (a widget, a
-/// variable's value, a setting, custom code by the asset's source or exported path).
 pub fn export_sources(project: &Project) -> BTreeSet<String> {
     let all = sources(project);
     if setting::download::UNUSED_ASSETS.on(project) { return all; }
@@ -289,32 +262,23 @@ pub fn sources(project: &Project) -> BTreeSet<String> {
             {
                 sources.insert(n.props.image_path().trim().into());
             }
-            // A Google Map's Marker Image (Marker Icon "Asset").
             if n.kind == Kind::GoogleMap {
                 if let Some(image) = crate::widget::google_map::marker_image_source(&n.props) { sources.insert(image); }
             }
-            // A Lottie or Rive file from the app's assets (Animation Source « Asset »): copied and declared like an
-            // image; the code reads it at its exported path (`widgets::animation`). It was written at the project's
-            // path (`vocostar.media/…`), never copied when the project didn't list it: the app couldn't load it.
             if matches!(n.kind, Kind::LottieAnimation | Kind::RiveAnimation) && !n.props.bindings.contains_key("path") {
                 if let Some(path) = crate::widget::animation::asset_path(&n.props, n.kind) { sources.insert(path); }
             }
-            // A custom shader's .frag file ("Shader Asset").
             if matches!(n.kind, Kind::ShaderWrapper | Kind::ShaderFill) && n.props.shader().custom && !n.props.shader().asset.trim().is_empty() {
                 sources.insert(n.props.shader().asset.trim().into());
             }
         });
     }
-    // The project's own icon fonts (« theme.icon_fonts »: the VocoStar crown), declared under `fonts:` (codegen::pubspec).
     for (_, file) in icon_fonts(project) { sources.insert(file); }
-    // The theme's own text fonts (« theme.text_fonts »: a template's SF Pro), declared under `fonts:` too.
     for (_, files) in text_fonts(project) { sources.extend(files); }
     sources.retain(|s| !s.is_empty() && !is_remote(s));
     sources
 }
 
-/// The project's text fonts that google_fonts doesn't have: family → its files, regular then bold (« theme.text_fonts »,
-/// an import's), those on this computer.
 pub fn text_fonts(project: &Project) -> Vec<(String, Vec<String>)> {
     setting::theme::TEXT_FONTS.raw(project)
         .and_then(|map| serde_json::from_str::<std::collections::BTreeMap<String, Vec<String>>>(map).ok())
@@ -322,14 +286,12 @@ pub fn text_fonts(project: &Project) -> Vec<(String, Vec<String>)> {
         .unwrap_or_default()
 }
 
-/// The project's icon fonts: family → file (« theme.icon_fonts », an import's).
 pub fn icon_fonts(project: &Project) -> Vec<(String, String)> {
     setting::theme::ICON_FONTS.raw(project)
         .and_then(|map| serde_json::from_str::<std::collections::BTreeMap<String, String>>(map).ok())
         .map(|m| m.into_iter().filter(|(_, f)| !f.trim().is_empty()).collect()).unwrap_or_default()
 }
 
-/// Source-based suffix avoids collisions between files sharing a name.
 pub fn export_path(source: &str) -> String {
     let path = Path::new(source);
     let stem = crate::export::codegen::snake(&path.file_stem().unwrap_or_default().to_string_lossy());
@@ -344,7 +306,6 @@ pub fn export_path(source: &str) -> String {
         .to_string_lossy()
         .to_ascii_lowercase();
     let kind = asset_kind(source);
-    // ShaderWrapperCodeGen._generateCustomCode (0x473f74): assetPath("shaders", …).
     if ext == "frag" {
         return format!("assets/shaders/{stem}_{}.frag", crate::run::localrun::podfile_hash(source.as_bytes()));
     }
@@ -372,8 +333,6 @@ pub fn export_files(project: &Project) -> std::io::Result<Vec<(String, Vec<u8>)>
                 let bytes = read_file(&local_path(&source))?;
                 if asset_kind(&source) != AssetKind::Image { return Ok(bytes); }
                 let format = image::guess_format(&bytes).ok();
-                // A picture Flutter reads as it is goes into the app as it is: not decoded (a template's 10 000-pixel
-                // poster was over the decoder's limit and failed the export).
                 if matches!(format, Some(image::ImageFormat::Png | image::ImageFormat::Jpeg | image::ImageFormat::Gif | image::ImageFormat::WebP)) {
                     return Ok(bytes);
                 }
@@ -387,7 +346,7 @@ pub fn export_files(project: &Project) -> std::io::Result<Vec<(String, Vec<u8>)>
                             | image::ImageFormat::WebP
                     )
                 ) {
-                    Ok(bytes) // Preserve GIF/WebP animation in the exported app.
+                    Ok(bytes)
                 } else {
                     let mut out = Cursor::new(Vec::new());
                     pixels
@@ -423,9 +382,6 @@ fn cache(ctx: &Context) -> Cache {
     })
 }
 
-/// Each picture `load` made a texture of, kept once: its file's bytes (encoded) and its own size; the decoded
-/// pixels live in the texture. What Skia draws a layer's picture from (`layout::paint_skia`) is decoded again from the
-/// bytes when needed, a few at a time (`pixels`). And each texture's picture (`texture_pixels`).
 #[derive(Default)]
 struct Encoded {
     by_source: HashMap<String, (Arc<Vec<u8>>, [usize; 2])>,
@@ -437,18 +393,14 @@ fn encoded_cache(ctx: &Context) -> EncodedCache {
     ctx.data_mut(|d| d.get_temp_mut_or_default::<EncodedCache>(egui::Id::new("project_image_bytes")).clone())
 }
 
-/// The pictures decoded again from their bytes, the most recently used last (a few: a layer's).
 type Decoded = Vec<(String, Arc<Vec<u8>>, Arc<image::RgbaImage>)>;
 
 thread_local! {
     static DECODED: std::cell::RefCell<Decoded> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
-/// A picture's pixels as `load` gives them to its texture: decoded, a larger one scaled down to 2048 px a side.
 fn texture_pixels_of(bytes: &[u8]) -> Result<image::RgbaImage, String> {
     let pixels = decode(bytes)?;
-    // Only a larger picture is scaled down: `thumbnail` resamples even one that fits (a level darker, its edges a
-    // pixel off).
     Ok(if pixels.width() > 2048 || pixels.height() > 2048 {
         image::DynamicImage::ImageRgba8(pixels).thumbnail(2048, 2048).into_rgba8()
     } else {
@@ -456,7 +408,6 @@ fn texture_pixels_of(bytes: &[u8]) -> Result<image::RgbaImage, String> {
     })
 }
 
-/// The pixels of `source` (unpremultiplied RGBA, its texture's) and its own size, once `load` has it `Ready`.
 pub fn pixels(ctx: &Context, source: &str) -> Option<(Arc<image::RgbaImage>, [usize; 2])> {
     let (bytes, size) = encoded_cache(ctx).lock().ok()?.by_source.get(source).cloned()?;
     if let Some(p) = DECODED.with(|d| {
@@ -481,12 +432,10 @@ pub fn pixels(ctx: &Context, source: &str) -> Option<(Arc<image::RgbaImage>, [us
     Some((p, size))
 }
 
-/// Whether [`pixels`] has `source` (its bytes are kept: it is `Ready`).
 pub fn has_pixels(ctx: &Context, source: &str) -> bool {
     encoded_cache(ctx).lock().is_ok_and(|e| e.by_source.contains_key(source))
 }
 
-/// Tests: the pixels [`pixels`] gives for `source` (with [`preset`]'s `Ready`), kept as a PNG's bytes.
 #[cfg(test)]
 pub fn preset_pixels(ctx: &Context, source: &str, pixels: image::RgbaImage) {
     let size = [pixels.width() as usize, pixels.height() as usize];
@@ -495,18 +444,14 @@ pub fn preset_pixels(ctx: &Context, source: &str, pixels: image::RgbaImage) {
     encoded_cache(ctx).lock().unwrap().by_source.insert(source.into(), (Arc::new(png), size));
 }
 
-/// Pixels a texture shows, kept by what made it (a Rive frame, a video frame, a Lottie picture) and registered here
-/// (`register_pixels`) so that Skia can draw the texture too.
 pub struct TexPixels {
     pub size: [usize; 2],
-    /// Premultiplied (else straight) RGBA.
     pub premultiplied: bool,
     pub rgba: Vec<u8>,
 }
 
 static REGISTERED: Mutex<Option<HashMap<egui::TextureId, std::sync::Weak<TexPixels>>>> = Mutex::new(None);
 
-/// Registers what `id` shows (dropped with the last `Arc` its maker keeps).
 pub fn register_pixels(id: egui::TextureId, pixels: &Arc<TexPixels>) {
     if let Ok(mut r) = REGISTERED.lock() {
         let map = r.get_or_insert_with(HashMap::new);
@@ -515,19 +460,15 @@ pub fn register_pixels(id: egui::TextureId, pixels: &Arc<TexPixels>) {
     }
 }
 
-/// What a texture shows, when its maker keeps it: a picture `load` made (decoded again from its bytes) or registered
-/// pixels.
 pub enum TextureSource {
     Picture(Arc<image::RgbaImage>),
     Pixels(Arc<TexPixels>),
 }
 
-/// What a picture is (its bytes kept, by address): a drawing made from it stays good while this doesn't change.
 pub fn picture_identity(ctx: &Context, source: &str) -> Option<usize> {
     encoded_cache(ctx).lock().ok()?.by_source.get(source).map(|(b, _)| Arc::as_ptr(b) as usize)
 }
 
-/// What a texture shows (its pixels or its picture's bytes, by address).
 pub fn texture_identity(ctx: &Context, id: egui::TextureId) -> Option<usize> {
     if let Some(p) = REGISTERED.lock().ok().and_then(|r| r.as_ref().and_then(|m| m.get(&id)).and_then(|w| w.upgrade())) {
         return Some(Arc::as_ptr(&p) as usize);
@@ -552,21 +493,15 @@ pub fn forget(ctx: &Context, source: &str) {
     e.by_texture.retain(|_, s| s != source);
 }
 
-/// Tests: what `load` gives for `source` from now on, without reading or downloading it (a panel drawn headless
-/// must not depend on the network).
 #[cfg(test)]
 pub fn preset(ctx: &Context, source: &str, state: ImageState) {
     cache(ctx).lock().unwrap().insert(source.into(), (Instant::now(), state));
 }
 
-/// Marks a context that is never shown (the layout diagnostics'): `load` never reads nor downloads a picture for it,
-/// a picture not loaded there yet stays `Loading` (its texture would never be uploaded nor freed).
 pub fn set_offline(ctx: &Context) {
     ctx.data_mut(|d| d.insert_temp(egui::Id::new("project_image_offline"), true));
 }
 
-/// The T6 bench's network (`canvas_t6`): `https://t6.fullapp.test/<file>` is `<dir>/<file>`, as the Flutter test's
-/// `HttpOverrides` serve it (golden/canvas/test/canvas_test.dart).
 static TEST_NETWORK: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
 
 #[cfg(test)]
@@ -574,8 +509,6 @@ pub fn set_test_network(dir: Option<std::path::PathBuf>) {
     *TEST_NETWORK.lock().unwrap() = dir;
 }
 
-/// The picture the bench's network serves for every other address, when set (the page bench, golden/page/: the
-/// projects' photos, picsum.photos…, are one stand-in picture in the canvas as in the Flutter test).
 static TEST_NETWORK_FALLBACK: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
 
 #[cfg(test)]
@@ -583,8 +516,6 @@ pub fn set_test_network_fallback(file: Option<std::path::PathBuf>) {
     *TEST_NETWORK_FALLBACK.lock().unwrap() = file;
 }
 
-/// The file the bench serves for `source` while its network is on: the file of one of its addresses, for any other
-/// web address the stand-in picture when there is one, else a path that doesn't exist (the Flutter test answers 404).
 pub fn test_network_file(source: &str) -> Option<std::path::PathBuf> {
     if !(source.starts_with("http://") || source.starts_with("https://")) {
         return None;
@@ -596,8 +527,6 @@ pub fn test_network_file(source: &str) -> Option<std::path::PathBuf> {
     })
 }
 
-/// The HTTP status of the last failed download of each address (curl's « returned error: 404 », the bench's 404):
-/// what `NetworkImageLoadException` reports in the app (`media::error_text`).
 static HTTP_STATUS: std::sync::Mutex<Option<HashMap<String, u16>>> = std::sync::Mutex::new(None);
 
 fn set_http_status(source: &str, status: Option<u16>) {
@@ -613,18 +542,11 @@ fn set_http_status(source: &str, status: Option<u16>) {
     }
 }
 
-/// Tests: the HTTP status the last download of `source` failed with.
 #[cfg(test)]
 pub fn preset_status(source: &str, status: Option<u16>) {
     set_http_status(source, status);
 }
 
-/// The text of a picture's load error as the app's `Image` shows it in debug (`_debugBuildErrorWidget`: `'$error'`):
-/// `HTTP request failed, statusCode: <n>, <url>` when the server answered an error status; for a picture of the
-/// project that can't be read, the error of `Image.asset` without its asset (`PlatformAssetBundle.load`: the export
-/// can't copy it), `Unable to load asset: "<exported path>".` and `The asset does not exist or has empty data.` on a
-/// second line (the `FlutterError`'s two parts; VocoStar's logo, medica's photos); else the canvas's
-/// error.
 pub fn error_text(source: &str, error: &str) -> String {
     let status = HTTP_STATUS.lock().ok().and_then(|m| m.as_ref().and_then(|m| m.get(source).copied()));
     match status {
@@ -634,8 +556,6 @@ pub fn error_text(source: &str, error: &str) -> String {
     }
 }
 
-/// A picture the app carries: the Mux Broadcast camera's place in the builder (the original's sample photo,
-/// 54-muxbroadcast/01 and 08).
 pub const MUX_CAMERA: &str = "fullapp:mux-camera.jpg";
 
 fn embedded(source: &str) -> Option<&'static [u8]> {
@@ -676,8 +596,6 @@ pub fn load(ctx: &Context, source: &str) -> ImageState {
         |bytes: Result<Vec<u8>, String>, ctx: &Context, source: &str| match bytes.and_then(|b| decode(&b).map(|p| (b, p))) {
             Ok((bytes, pixels)) => {
                 let original = [pixels.width() as usize, pixels.height() as usize];
-                // Only a larger picture is scaled down: `thumbnail` resamples even one that fits (a level darker,
-                // its edges a pixel off).
                 let pixels = if pixels.width() > 2048 || pixels.height() > 2048 {
                     image::DynamicImage::ImageRgba8(pixels).thumbnail(2048, 2048).into_rgba8()
                 } else {
@@ -705,7 +623,6 @@ pub fn load(ctx: &Context, source: &str) -> ImageState {
         return state;
     }
     if let Some(file) = test_network_file(source) {
-        // The bench's network answers 404 for what it doesn't serve.
         set_http_status(source, (!file.is_file()).then_some(404));
         let state = finish(std::fs::read(&file).map_err(|e| e.to_string()), ctx, source);
         cache.lock().unwrap().insert(source.into(), (Instant::now(), state.clone()));
@@ -714,8 +631,6 @@ pub fn load(ctx: &Context, source: &str) -> ImageState {
     if is_remote(source) {
         let source = source.to_owned();
         let ctx = ctx.clone();
-        // FULLAPP_SYNC_MEDIA: download before drawing, so a one-pass capture (the audit's) shows
-        // the picture as a live editor does a moment later.
         let sync = std::env::var_os("FULLAPP_SYNC_MEDIA").is_some()
             || ctx.data(|data| data.get_temp::<bool>(egui::Id::new("offscreen-page-capture"))).unwrap_or(false);
         let fetch = move || {
@@ -750,7 +665,6 @@ pub fn load(ctx: &Context, source: &str) -> ImageState {
     }
 }
 
-/// Mapping shared by thumbnails and both image widget kinds. UV crop is centred.
 pub fn image_rect(rect: Rect, size: Vec2, fit: ImageFit) -> (Rect, Rect) {
     let full_uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
     if rect.width() <= 0.0 || rect.height() <= 0.0 || size.x <= 0.0 || size.y <= 0.0 {
@@ -770,7 +684,6 @@ pub fn image_rect(rect: Rect, size: Vec2, fit: ImageFit) -> (Rect, Rect) {
             let uv_size = rect.size() / (size * scale);
             (rect, Rect::from_center_size(pos2(0.5, 0.5), uv_size))
         }
-        // BoxFit.fitWidth / fitHeight / none / scaleDown: scaled, centred, cropped to the box.
         ImageFit::FitWidth | ImageFit::FitHeight | ImageFit::None | ImageFit::ScaleDown => {
             let scale = match fit {
                 ImageFit::FitWidth => rect.width() / size.x,
@@ -786,8 +699,6 @@ pub fn image_rect(rect: Rect, size: Vec2, fit: ImageFit) -> (Rect, Rect) {
     }
 }
 
-/// A picture on the page canvas: while it loads or when it can't be read, nothing, as the
-/// original's builder shows it (WidgetsTest captures) rather than a box of our own.
 pub fn paint_on_canvas(painter: &Painter, source: &str, rect: Rect, fit: ImageFit, radius: f32) -> ImageState {
     if matches!(load(painter.ctx(), source), ImageState::Ready(..)) { paint(painter, source, rect, fit, radius) } else { load(painter.ctx(), source) }
 }
@@ -803,7 +714,6 @@ pub fn paint(
     if let ImageState::Ready(texture, size) = &state {
         let (dest, uv) = image_rect(rect, vec2(size[0] as f32, size[1] as f32), fit);
         let rad = radius.max(0.0).min(rect.width().min(rect.height()) / 2.0);
-        // Clip the rounded mask to the fitted rectangle, including circular Contain images.
         let mut polygon = vec![];
         for (center, angle) in [
             (pos2(rect.right() - rad, rect.top() + rad), -90.0f32),
@@ -914,7 +824,6 @@ pub fn library(left_panel: &mut LeftPanel, editor: &mut Editor, ui: &mut egui::U
     ui.ctx().data_mut(|data| data.insert_temp(tab_id, team));
     if team {
         ui.add_space(60.0);
-        // panels/10-media/01-team.
         ui.label(RichText::new("Images, videos and files shared across every project in your team.").color(MUTED));
         ui.add_space((ui.available_height() / 2.0 - 120.0).max(20.0));
         ui.vertical_centered(|ui| {
@@ -927,7 +836,6 @@ pub fn library(left_panel: &mut LeftPanel, editor: &mut Editor, ui: &mut egui::U
     }
     ui.label(RichText::new("Upload images, videos, audio and other files to use throughout your project.").color(MUTED));
     ui.add_space(10.0);
-    // With no media, the row holds only "Upload Media" (panels/10-media/00-page).
     let has_media = !editor.project.assets.is_empty();
     ui.horizontal_wrapped(|ui| {
         if has_media { ui.add(egui::TextEdit::singleline(&mut left_panel.media_query).hint_text("Search media assets...").desired_width(280.0)); }
@@ -994,7 +902,6 @@ pub fn library(left_panel: &mut LeftPanel, editor: &mut Editor, ui: &mut egui::U
         .collect();
     if sources.is_empty() {
         if editor.project.assets.is_empty() {
-            // panels/10-media/00-page.
             ui.add_space((ui.available_height() / 2.0 - 100.0).max(20.0));
             ui.vertical_centered(|ui| {
                 ui.label(RichText::new("Project Media").strong().size(15.0));
@@ -1031,7 +938,6 @@ pub fn library(left_panel: &mut LeftPanel, editor: &mut Editor, ui: &mut egui::U
                             let state = if is_image {
                                 paint(ui.painter(), source, rect, ImageFit::Contain, 6.0)
                             } else if asset_kind(source) == AssetKind::Video {
-                                // Its first frame, as the original's Media Assets cards show a video.
                                 if let crate::render::video::State::Ready(poster) = crate::render::video::poster(ui.ctx(), source) {
                                     let ratio = poster.size[0] as f32 / poster.size[1].max(1) as f32;
                                     let uv = if rect.width() / rect.height() > ratio {
@@ -1125,9 +1031,6 @@ pub fn library(left_panel: &mut LeftPanel, editor: &mut Editor, ui: &mut egui::U
         pending_delete = Some((false, BTreeSet::from([source])));
     }
     if let Some((bulk, sources)) = &pending_delete {
-        // Original confirmDeleteMediaAssetV2 0x19bad54 and
-        // _confirmBulkDeleteV2 0x19bdcb8 both await confirmation.
-        // The separate typed DELETE ALL dialog does not belong to this path.
         let title = if *bulk { format!("Delete {} assets?", sources.len()) } else { "Delete asset?".into() };
         let mut open = true;
         let mut accepted = false;
@@ -1162,8 +1065,6 @@ pub fn library(left_panel: &mut LeftPanel, editor: &mut Editor, ui: &mut egui::U
 
 #[cfg(test)]
 mod tests {
-    /// A project's media live with it: a path relative to the project file, or an absolute path of another computer
-    /// (or of the project's old `.media` folder) found by its name in the project's own `.media` folder.
     #[test]
     fn media_are_found_beside_the_project() {
         let dir = std::env::temp_dir().join(format!("fullapp-media-test-{}", std::process::id()));
@@ -1174,7 +1075,6 @@ mod tests {
         let own = dir.join("shop.media/logo_0123456789abcdef.png");
         assert_eq!(super::local_path_in("shop.media/logo_0123456789abcdef.png", file.clone()), own);
         assert_eq!(super::local_path_in("/Users/someone/Library/old-name.media/logo_0123456789abcdef.png", file.clone()), own);
-        // Without the project's file, or not there: the path as it is (reported missing).
         assert_eq!(super::local_path_in("shop.media/logo_0123456789abcdef.png", None), std::path::PathBuf::from("shop.media/logo_0123456789abcdef.png"));
         assert_eq!(super::local_path_in("assets/images/other.png", file), std::path::PathBuf::from("assets/images/other.png"));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1186,7 +1086,6 @@ mod tests {
     fn media_files_keep_their_bytes_extensions_and_export_categories() {
         let directory = scratch("all-kinds");
         let mut project = Project::blank("Media");
-        // Media no widget uses: exported with Download Unused Project Assets (App Details).
         setting::download::UNUSED_ASSETS.set(&mut project, true);
         for (filename, bytes, folder) in [
             ("config.json", b"{\"enabled\":true}".as_slice(), "files"),
@@ -1265,7 +1164,6 @@ mod tests {
         assert_eq!(restored, p);
         assert_eq!(references(&p, &second), 1);
         let export_dir = dir.join("flutter");
-        // Reset only the generated test files, so repeated test runs have identical conditions.
         let _ = std::fs::remove_dir_all(&export_dir);
         crate::export::codegen::export(&p, &export_dir).unwrap();
         let path = export_dir.join(export_path(&first));
@@ -1281,13 +1179,11 @@ mod tests {
                 .unwrap();
         assert!(page.contains("Image.asset(") && page.contains("fit: BoxFit.contain"));
         assert!(page.contains("Image.network('https://example.com/a.jpg?x=1&y=2'"));
-        // Keep the fixture for an independent Dart analyzer pass.
         std::fs::write(dir.join("project.json"), json).unwrap();
         std::fs::write(&path, b"user-edited-image").unwrap();
         let (_, kept) = crate::export::codegen::export_report(&p, &export_dir).unwrap();
         assert!(kept.contains(&export_path(&first)));
         assert_eq!(std::fs::read(&path).unwrap(), b"user-edited-image");
-        // Put back a real image after checking edit protection.
         std::fs::copy(&first, &path).unwrap();
         *p.pages[0].root.children[0].props.image_path_mut() =
             dir.join("missing.png").to_string_lossy().into_owned();
@@ -1324,7 +1220,6 @@ mod tests {
             .unwrap();
         drop(encoder);
         let mut p = Project::blank("Formats");
-        // Media no widget uses: exported with Download Unused Project Assets (App Details).
         setting::download::UNUSED_ASSETS.set(&mut p, true);
         p.assets = vec![source.clone(), gif.to_string_lossy().into_owned()];
         for extension in ["jpg", "webp", "bmp"] {

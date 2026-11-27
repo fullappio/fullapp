@@ -1,23 +1,9 @@
-//! The schema of FlutterFlow's project proto, learned from the marketplace's templates, and its check.
-//!
-//! Each template existed twice when FlutterFlow's own Dart classes were at hand: serialized (`templates/<id>.pbtxt`)
-//! and as their proto3 JSON (`decoded/<id>.json`). Both write a message's fields in the order of their numbers, so
-//! walking them side by side names every field number, its kind (the JSON's value against the wire's) and its enum's
-//! values, by the message it sits in (`proto::Path`): `schema.json`, which `proto::decode` reads the templates with.
-//! The same walk gives `legacy_tags.json`, the field numbers of the widget properties the oldest templates bind by
-//! number (`props.legacyOverrides[].tagPath`, migrate.rs), as the former `legacy_tags.py` learned them.
-//!
-//! `fullapp --marketplace-schema learn <marketplace-local>` writes both files into `src/marketplace_import/`;
-//! `fullapp --marketplace-schema check <marketplace-local>` decodes every template with the built-in schema and
-//! compares it with its JSON (expected: identical, 629 / 629).
-
 use super::json::{dumps, loads, Obj, J};
 use super::proto::{base64, double_json, parse, scalar, timestamp, unpack, Field, Kind, Path, Scalar, Schema, Wire, DEPTH};
 use indexmap::IndexMap;
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path as FsPath;
 
-/// What one value says of its field.
 struct Obs {
     name: Option<String>,
     repeated: bool,
@@ -30,7 +16,6 @@ struct Obs {
 struct Acc {
     names: IndexMap<Option<String>, usize>,
     repeated: [usize; 2],
-    /// By wire type: the observations, and how many each kind agrees with.
     kinds: BTreeMap<u8, (usize, BTreeMap<Kind, usize>)>,
     values: BTreeMap<u64, IndexMap<String, usize>>,
 }
@@ -40,8 +25,6 @@ struct Learner {
     ids: HashMap<String, u32>,
     names: Vec<String>,
     acc: HashMap<(u32, u32), Acc>,
-    /// Messages whose fields and JSON keys didn't pair up (unknown fields among them): walked again once the others
-    /// are known.
     deferred: Vec<(J, Vec<u8>, Path)>,
     stats: BTreeMap<String, usize>,
 }
@@ -54,7 +37,6 @@ fn zigzag(v: u64) -> i64 {
     ((v >> 1) as i64) ^ -((v & 1) as i64)
 }
 
-/// The kinds one value read from the wire agrees with, against its JSON.
 fn candidates(w: Wire, j: &J) -> (Vec<Kind>, Option<(u64, String)>) {
     let mut out = vec![];
     let mut value = None;
@@ -161,7 +143,6 @@ impl Learner {
         }
     }
 
-    /// The name the learned fields give field `tag` here (for the second walk).
     fn known(&self, ctxs: &[u32], tag: u32) -> Option<(Option<String>, bool)> {
         let mut best = None;
         for c in ctxs {
@@ -216,7 +197,6 @@ impl Learner {
                 for i in rest {
                     let tag = by_tag[i].0;
                     match self.known(&ctxs, tag) {
-                        // An enum value FlutterFlow's classes didn't know: left out, the field is known.
                         Some((Some(_), true)) => self.stat("unknown enum value"),
                         _ => {
                             self.record(&ctxs, tag, Obs { name: None, repeated: false, wire: by_tag[i].1[0].code(), kinds: vec![], value: None });
@@ -255,7 +235,6 @@ impl Learner {
                 }
             }
             J::Arr(items) => {
-                // Each value on its own, else packed lists (numbers, enums) of one wire type.
                 let mut expansions: Vec<Vec<Wire>> = vec![values.to_vec()];
                 for kind in [Scalar::Int, Scalar::Float, Scalar::Double] {
                     expansions.push(values.iter().flat_map(|w| match w {
@@ -327,7 +306,6 @@ impl Learner {
         }
     }
 
-    /// The map's kind when the values are a map's entries whose keys and values are the JSON object's.
     fn map_kind(&self, o: &Obj, values: &[Wire]) -> Option<Kind> {
         let mut int_key = false;
         let mut scalar_value: Option<Option<Vec<Kind>>> = None;
@@ -355,7 +333,6 @@ impl Learner {
                     }
                     Some(k)
                 }
-                // A value left at its default.
                 (J::Str(s), None) if s.is_empty() || s == "0" => Some(vec![Kind::Scalar(Scalar::String)]),
                 (J::Int(0) | J::Bool(false), None) => Some(vec![]),
                 _ => return None,
@@ -377,7 +354,6 @@ impl Learner {
         if distinct.len() != o.len() || !distinct.iter().zip(o.keys()).all(|(a, b)| *a == b) {
             return None;
         }
-        // One entry that is also a message's field: a map only when its value isn't a field of its own.
         if values.len() == 1 {
             if let Wire::Len(b) = values[0] {
                 let tags: std::collections::BTreeSet<u32> = parse(b)?.iter().map(|(t, _)| *t).collect();
@@ -427,7 +403,6 @@ impl Learner {
             let repeated = acc.repeated[1] > acc.repeated[0];
             fields.insert((*c, *tag), (Field { name, repeated, kinds, values }, ambiguous));
         }
-        // Kept: each field's shortest context, and a longer one only when the one it extends is ambiguous.
         let mut enums: Vec<BTreeMap<u64, String>> = vec![];
         let mut contexts: BTreeMap<String, BTreeMap<u32, serde_json::Value>> = BTreeMap::new();
         for ((c, tag), (field, ambiguous)) in &fields {
@@ -482,18 +457,15 @@ fn map_key(entry: &[(u32, Wire)]) -> String {
     }).unwrap_or_default()
 }
 
-/// The templates with their source and JSON, in the order of their identifiers: (id, message, source, JSON).
 fn templates(root: &FsPath) -> Result<Vec<(String, String)>, String> {
     let report: BTreeMap<String, serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(root.join("decode-report.json")).map_err(|e| format!("decode-report.json: {e}"))?)
         .map_err(|e| e.to_string())?;
     Ok(report.into_iter().filter_map(|(id, r)| Some((id, r["schema"].as_str()?.to_string()))).collect())
 }
 
-/// `legacy_tags.json`, as `legacy_tags.py` learned it.
 mod legacy_tags {
     use super::*;
 
-    /// Python's `parse`: the fields, or None.
     fn py_parse(b: &[u8]) -> Option<Vec<(u32, Wire<'_>)>> {
         parse(b)
     }
@@ -550,8 +522,6 @@ mod legacy_tags {
         }
     }
 
-    /// Fields never set in any template, deduced from their neighbours (the modern field beside them, or the same
-    /// message elsewhere): the overrides pointing at them are rare (19 of 5 582 in the 629 templates).
     const GUESSED: &[(&str, &str, &str)] = &[("props.mediaDisplay", "1", "legacyPath"), ("props.calendar", "12", "legacyInitialDate"),
         ("props.dropDown.disabled", "1", "legacyDisabled"), ("props.dropDown.disabled", "2", "disabledValue"), ("props.webView", "7", "urlValue")];
 
@@ -578,8 +548,6 @@ mod legacy_tags {
     }
 }
 
-/// Learns the schema and the legacy tags from the templates of `root` (a `marketplace-local` folder with its
-/// `decoded/` JSON): (schema.json, legacy_tags.json, what the walk met).
 pub fn learn(root: &FsPath) -> Result<(String, String, BTreeMap<String, usize>), String> {
     let mut learner = Learner::default();
     let mut tags = IndexMap::new();
@@ -596,8 +564,6 @@ pub fn learn(root: &FsPath) -> Result<(String, String, BTreeMap<String, usize>),
     Ok((schema, legacy_tags::write(&tags), stats))
 }
 
-/// Every template of `root` decoded with `schema` and compared with its JSON: (identical, the others with the first
-/// difference).
 pub fn check(root: &FsPath, schema: &Schema) -> Result<(usize, Vec<(String, String)>), String> {
     let mut same = 0;
     let mut different = vec![];
@@ -613,7 +579,6 @@ pub fn check(root: &FsPath, schema: &Schema) -> Result<(usize, Vec<(String, Stri
     Ok((same, different))
 }
 
-/// Where two values first differ (a path, and the two values there).
 pub fn first_difference(a: &J, b: &J, at: String) -> Option<String> {
     match (a, b) {
         (J::Obj(x), J::Obj(y)) => {
@@ -648,7 +613,6 @@ fn short(v: &J) -> String {
     if s.chars().count() > 160 { s.chars().take(160).collect::<String>() + "…" } else { s }
 }
 
-/// `fullapp --marketplace-schema learn|check <marketplace-local> [--out <folder>]`.
 pub fn cli(args: &crate::cli::Args) -> Result<(), String> {
     let (Some(action), Some(root)) = (args.first(), args.get(1)) else {
         return Err("--marketplace-schema learn|check <marketplace-local> [--out <folder>]".into());

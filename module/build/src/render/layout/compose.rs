@@ -1,15 +1,9 @@
-//! The compositions of Flutter's own widgets (`widgets/basic.dart`, `container.dart`, `spacer.dart`…) into
-//! primitive boxes: what a widget's `build()` returns, ported once so that the registry's `build` functions (step 3)
-//! and the tests write `container(…)` / `expanded(…)` like the exported Dart does. Each box records the Flutter
-//! widget it stands for in `origin.flutter` (structure test T6a).
-
 use super::geom::{Alignment, Constraints, Edges};
 use super::prim::{FlexSpec, LeafRule, ParagraphBox, Prim, StackSpec, WrapSpec};
 use super::text::{ParagraphSpec, TextEngine};
 use super::tree::{BoxId, BoxTree, Decoration, DecorationPosition, FlexFit, Origin, Paint, Positioned, RBox, Transform};
 use std::rc::Rc;
 
-/// Adds a box with at most one child.
 pub fn single(t: &mut BoxTree, prim: Prim, child: Option<BoxId>, flutter: &'static str) -> BoxId {
     let mut b = RBox::new(prim);
     b.children = child.into_iter().collect();
@@ -17,7 +11,6 @@ pub fn single(t: &mut BoxTree, prim: Prim, child: Option<BoxId>, flutter: &'stat
     t.add(b)
 }
 
-/// Adds a box with children.
 pub fn multi(t: &mut BoxTree, prim: Prim, children: &[BoxId], flutter: &'static str) -> BoxId {
     let mut b = RBox::new(prim);
     b.children = children.to_vec();
@@ -25,29 +18,24 @@ pub fn multi(t: &mut BoxTree, prim: Prim, children: &[BoxId], flutter: &'static 
     t.add(b)
 }
 
-/// A pass-through box with a paint effect (DecoratedBox, Opacity, Transform, Clip…).
 pub fn proxy(t: &mut BoxTree, paint: Paint, child: Option<BoxId>, flutter: &'static str) -> BoxId {
     let id = single(t, Prim::Proxy, child, flutter);
     t.node_mut(id).paint = paint;
     id
 }
 
-/// `ConstrainedBox(constraints:)`.
 pub fn constrained_box(t: &mut BoxTree, c: Constraints, child: Option<BoxId>) -> BoxId {
     single(t, Prim::ConstrainedBox(c), child, "ConstrainedBox")
 }
 
-/// `SizedBox(width:, height:)` = `ConstrainedBox(BoxConstraints.tightFor(width, height))`.
 pub fn sized_box(t: &mut BoxTree, w: Option<f64>, h: Option<f64>, child: Option<BoxId>) -> BoxId {
     single(t, Prim::ConstrainedBox(Constraints::tight_for(w, h)), child, "SizedBox")
 }
 
-/// `SizedBox.shrink()`.
 pub fn sized_box_shrink(t: &mut BoxTree, child: Option<BoxId>) -> BoxId {
     sized_box(t, Some(0.0), Some(0.0), child)
 }
 
-/// `SizedBox.expand()`.
 pub fn sized_box_expand(t: &mut BoxTree, child: Option<BoxId>) -> BoxId {
     sized_box(t, Some(f64::INFINITY), Some(f64::INFINITY), child)
 }
@@ -60,7 +48,6 @@ pub fn align(t: &mut BoxTree, alignment: Alignment, child: Option<BoxId>) -> Box
     single(t, Prim::Align { alignment, width_factor: None, height_factor: None }, child, "Align")
 }
 
-/// `Align(widthFactor:, heightFactor:)`.
 pub fn align_factors(
     t: &mut BoxTree,
     alignment: Alignment,
@@ -71,7 +58,6 @@ pub fn align_factors(
     single(t, Prim::Align { alignment, width_factor, height_factor }, child, "Align")
 }
 
-/// `Center` = `Align(alignment: Alignment.center)`.
 pub fn center(t: &mut BoxTree, child: Option<BoxId>) -> BoxId {
     single(t, Prim::Align { alignment: Alignment::CENTER, width_factor: None, height_factor: None }, child, "Center")
 }
@@ -108,7 +94,6 @@ pub fn transform(t: &mut BoxTree, tr: Transform, child: Option<BoxId>) -> BoxId 
     proxy(t, Paint::Transform(tr), child, "Transform")
 }
 
-/// `Offstage` / `Visibility(maintainState: true, visible: false)`.
 pub fn offstage(t: &mut BoxTree, offstage: bool, child: Option<BoxId>) -> BoxId {
     single(t, Prim::Offstage(offstage), child, "Offstage")
 }
@@ -129,22 +114,18 @@ pub fn wrap(t: &mut BoxTree, spec: WrapSpec, children: &[BoxId]) -> BoxId {
     multi(t, Prim::Wrap(spec), children, "Wrap")
 }
 
-/// `SingleChildScrollView(scrollDirection: axis)` at a scroll offset.
 pub fn scroll_view(t: &mut BoxTree, axis: super::geom::Axis, offset: f64, child: Option<BoxId>) -> BoxId {
     scroll_view_at(t, axis, super::prim::ScrollOffset::Pixels(offset), child)
 }
 
-/// `SingleChildScrollView(scrollDirection: axis)` where the runtime has it.
 pub fn scroll_view_at(t: &mut BoxTree, axis: super::geom::Axis, offset: super::prim::ScrollOffset, child: Option<BoxId>) -> BoxId {
     single(t, Prim::ScrollView { axis, offset }, child, "SingleChildScrollView")
 }
 
-/// A scroll view on slivers (`ListView`, `GridView`, `PageView`…) with its children.
 pub fn viewport(t: &mut BoxTree, spec: super::prim::ViewportSpec, children: &[BoxId], flutter: &'static str) -> BoxId {
     multi(t, Prim::Viewport(spec), children, flutter)
 }
 
-/// `Text` (`RichText` → `RenderParagraph`) with the defaults of `Text`.
 pub fn text(t: &mut BoxTree, engine: &dyn TextEngine, spec: ParagraphSpec) -> BoxId {
     single(t, Prim::Paragraph(Rc::new(ParagraphBox::text(engine, spec))), None, "RichText")
 }
@@ -153,12 +134,10 @@ pub fn paragraph(t: &mut BoxTree, p: ParagraphBox) -> BoxId {
     single(t, Prim::Paragraph(Rc::new(p)), None, "RichText")
 }
 
-/// A fixed-size leaf.
 pub fn leaf(t: &mut BoxTree, rule: LeafRule) -> BoxId {
     single(t, Prim::Leaf(rule), None, "RenderBox")
 }
 
-/// `Expanded(flex:, child:)`: parent data on the child (no box of its own).
 pub fn expanded(t: &mut BoxTree, flex: u32, child: BoxId) -> BoxId {
     let n = t.node_mut(child);
     n.parent_data.flex = flex;
@@ -166,7 +145,6 @@ pub fn expanded(t: &mut BoxTree, flex: u32, child: BoxId) -> BoxId {
     child
 }
 
-/// `Flexible(flex:, fit: FlexFit.loose, child:)`.
 pub fn flexible(t: &mut BoxTree, flex: u32, child: BoxId) -> BoxId {
     let n = t.node_mut(child);
     n.parent_data.flex = flex;
@@ -174,20 +152,17 @@ pub fn flexible(t: &mut BoxTree, flex: u32, child: BoxId) -> BoxId {
     child
 }
 
-/// `Spacer(flex:)` = `Expanded(flex:, child: SizedBox.shrink())` (widgets/spacer.dart).
 pub fn spacer(t: &mut BoxTree, flex: u32) -> BoxId {
     let b = sized_box_shrink(t, None);
     t.node_mut(b).origin.flutter = "Spacer";
     expanded(t, flex, b)
 }
 
-/// `Positioned(…)`: parent data on the child.
 pub fn positioned(t: &mut BoxTree, p: Positioned, child: BoxId) -> BoxId {
     t.node_mut(child).parent_data.positioned = p;
     child
 }
 
-/// The arguments of `Container(…)`.
 #[derive(Clone, Default, Debug)]
 pub struct ContainerSpec {
     pub alignment: Option<Alignment>,
@@ -200,13 +175,10 @@ pub struct ContainerSpec {
     pub constraints: Option<Constraints>,
     pub margin: Option<Edges>,
     pub transform: Option<Transform>,
-    /// `clipBehavior != Clip.none` (needs a decoration).
     pub clip: bool,
     pub child: Option<BoxId>,
 }
 
-/// `widgets/container.dart` `Container`: the constructor's constraints (`tighten` / `tightFor` with width and
-/// height) and `build()` from the inside out. Returns the outermost box.
 pub fn container(t: &mut BoxTree, spec: ContainerSpec) -> BoxId {
     let constraints = if spec.width.is_some() || spec.height.is_some() {
         Some(match spec.constraints {
@@ -225,7 +197,6 @@ pub fn container(t: &mut BoxTree, spec: ContainerSpec) -> BoxId {
         current = Some(align(t, a, current));
     }
 
-    // `_paddingIncludingDecoration`: a decoration always contributes (EdgeInsets.zero without a border).
     let effective_padding = match (spec.padding, spec.decoration.as_ref().map(|d| d.padding())) {
         (None, p) => p,
         (p, None) => p,
@@ -261,25 +232,16 @@ pub fn container(t: &mut BoxTree, spec: ContainerSpec) -> BoxId {
     current.expect("a Container always builds a box")
 }
 
-/// The arguments of `Material(…)` the export writes (FFButtonWidget's style, FlutterFlowIconButton, Card, a badge).
 #[derive(Clone, Copy, Default, Debug)]
 pub struct MaterialSpec {
-    /// ARGB (0: `Colors.transparent` / `MaterialType.transparency`).
     pub color: u32,
     pub elevation: f64,
-    /// Corner radii of a `RoundedRectangleBorder` (top-left, top-right, bottom-right, bottom-left).
     pub radius: Option<[f64; 4]>,
-    /// `CircleBorder` / `StadiumBorder` of a square.
     pub circle: bool,
-    /// The shape's `side`.
     pub side: Option<super::tree::BorderSide>,
-    /// `clipBehavior != Clip.none`.
     pub clip: bool,
 }
 
-/// `material/material.dart` `Material`: a physical shape (fill, elevation), its border painted over the child
-/// (`borderOnForeground`), the child clipped to the shape with a clip behavior. A layout proxy: the child's size,
-/// `smallest` without a child. Returns the outermost box.
 pub fn material(t: &mut BoxTree, spec: MaterialSpec, child: Option<BoxId>) -> BoxId {
     let mut current = child;
     if spec.clip {
@@ -297,17 +259,14 @@ pub fn material(t: &mut BoxTree, spec: MaterialSpec, child: Option<BoxId>) -> Bo
     proxy(t, Paint::Material { color: spec.color, elevation: spec.elevation, radius: spec.radius, circle: spec.circle }, current, "Material")
 }
 
-/// `_InputPadding(minSize:)` of a Material button (button_style_button.dart:635).
 pub fn input_padding(t: &mut BoxTree, min: super::geom::Size, child: Option<BoxId>) -> BoxId {
     single(t, Prim::InputPadding(min), child, "_InputPadding")
 }
 
-/// `FittedBox(child:)` (`BoxFit.contain`, centred: `Prim::FittedBox`).
 pub fn fitted_box(t: &mut BoxTree, child: Option<BoxId>) -> BoxId {
     single(t, Prim::FittedBox, child, "FittedBox")
 }
 
-/// `RotatedBox(quarterTurns:)`: the layout turned (`Prim::RotatedBox`), the paint turned about the box's centre.
 pub fn rotated_box(t: &mut BoxTree, quarter_turns: u8, child: Option<BoxId>) -> BoxId {
     let b = single(t, Prim::RotatedBox { quarter_turns }, child, "RotatedBox");
     let angle = quarter_turns as f64 * std::f64::consts::FRAC_PI_2;

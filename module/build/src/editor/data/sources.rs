@@ -1,4 +1,3 @@
-//! Local schema and source editors corresponding to report captures 201, 208 and 360–361.
 use crate::studio::*;
 use crate::core::model::*;
 use egui::{pos2, vec2, Align2, Color32, FontFamily, FontId, Rect, RichText, Sense, Stroke, Ui};
@@ -25,19 +24,13 @@ pub fn cloud_package_error(project: &Project) -> Option<String> {
     }
 }
 
-/// Whether the source runs on a server (a Firebase Cloud Function or a Supabase Edge Function), not in the app.
-/// The category of the custom code's own Dart files (FlutterFlow's « Add Code File »): classes, services and helpers
-/// its widgets and actions import (`/custom_code/intl_phone_field.dart`). Its name is its path under lib/custom_code
-/// (`providers/chat_provider.dart`).
 pub const CODE_FILES: &str = "Files";
 
-/// Whether a name is a code file's: path segments of letters, digits and `_`, the last one a `.dart` file.
 pub fn code_file_name_ok(name: &str) -> bool {
     let Some(stem) = name.strip_suffix(".dart") else { return false };
     !stem.is_empty() && stem.split('/').all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') && !part.starts_with(|c: char| c.is_ascii_digit()))
 }
 
-/// Whether `name` may be this source's name: a code file's path, else a Dart identifier.
 pub fn valid_name(file: &SourceFile, name: &str) -> bool {
     if file.category == CODE_FILES { code_file_name_ok(name) } else { valid_identifier(name) }
 }
@@ -108,7 +101,6 @@ pub fn list(app: &mut FlowApp, ui: &mut Ui) {
             }
         }
         if cloud {
-            // Supabase Edge Function is listed after it (panels/11-cloudfunctions/01-plus); it needs Supabase.
             let supabase = crate::action::online::supabase(&app.editor.project);
             if ui.add_enabled(supabase, egui::Button::new("Supabase Edge Function")).on_disabled_hover_text("Supabase Edge Functions run on a Supabase project: enable Supabase in Settings -> Supabase.").clicked() {
                 let file = crate::editor::code::custom::new_file(&app.editor.project, crate::action::online::EDGE);
@@ -120,7 +112,6 @@ pub fn list(app: &mut FlowApp, ui: &mut Ui) {
         }
     });
     crate::editor::left::search_box(ui, &mut app.schema.code_search, if cloud { "Search cloud functions..." } else { "Search custom code..." });
-    // The original's first category sits 25 under the search field (its text at 152 after the search's 122).
     ui.add_space(if cloud { -1.0 } else { 8.0 });
     let query = app.schema.code_search.to_lowercase();
     if cloud {
@@ -142,14 +133,10 @@ pub fn list(app: &mut FlowApp, ui: &mut Ui) {
     }
 }
 
-/// Which mark a Cloud Functions category header carries.
 #[derive(Clone, Copy)]
 enum CloudMark { Firebase, Supabase }
 
-/// The Cloud Functions list (panels/11-cloudfunctions): the original's rows are 31 high, the Firebase and Supabase
-/// marks before their bold titles, `package.json` under Firebase and the function files under their category.
 fn cloud_list(app: &mut FlowApp, ui: &mut Ui, query: &str) {
-    // The original's rows touch: 31 high, 30 for package.json (panels/11-cloudfunctions/00-page).
     ui.spacing_mut().item_spacing.y = 0.0;
     let firebase = app.project.custom_code.iter().filter(|f| f.category == "Cloud Functions").count();
     cloud_category(app, ui, "cloud_firebase_open", "Firebase Cloud Functions", firebase, CloudMark::Firebase, |app, ui| {
@@ -189,7 +176,6 @@ fn cloud_category(app: &mut FlowApp, ui: &mut Ui, id: &str, title: &str, count: 
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 31.0), Sense::click());
     let c = rect.left_center();
     if response.hovered() { ui.painter().rect_filled(rect, 5, Color32::from_rgb(0x23, 0x28, 0x2E)); }
-    // The chevron of a collapsed list, the original's small filled triangle.
     let (cx, cy) = (c.x + 11.0, c.y);
     let triangle = if open { vec![pos2(cx - 4.0, cy - 2.0), pos2(cx + 4.0, cy - 2.0), pos2(cx, cy + 3.0)] }
         else { vec![pos2(cx - 2.0, cy - 4.0), pos2(cx - 2.0, cy + 4.0), pos2(cx + 3.0, cy)] };
@@ -211,7 +197,6 @@ fn cloud_category(app: &mut FlowApp, ui: &mut Ui, id: &str, title: &str, count: 
     ui.add_space(2.0);
 }
 
-/// One full-width row of the Cloud Functions list; true when clicked. The original lights the whole row.
 fn cloud_row(ui: &mut Ui, label: &str, indent: f32, selected: bool) -> bool {
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
     if selected || response.hovered() {
@@ -222,7 +207,6 @@ fn cloud_row(ui: &mut Ui, label: &str, indent: f32, selected: bool) -> bool {
     response.clicked()
 }
 
-/// A small isometric package, the mark left of Save in `package.json`'s editor.
 fn package_mark(p: &egui::Painter, c: egui::Pos2, s: f32) {
     let pt = |x: f32, y: f32| pos2(c.x + x * s, c.y + y * s);
     let outline = vec![pt(0.0, -0.5), pt(0.5, -0.22), pt(0.5, 0.24), pt(0.0, 0.5), pt(-0.5, 0.24), pt(-0.5, -0.22)];
@@ -232,8 +216,6 @@ fn package_mark(p: &egui::Painter, c: egui::Pos2, s: f32) {
     p.line_segment([pt(0.5, -0.22), pt(0.0, 0.0)], Stroke::new(1.5, MUTED));
 }
 
-/// `package.json`'s editor (panels/11-cloudfunctions/04-click-package): the File Name field, the package mark, Save,
-/// the code area's line number and its two tools, as the original draws them.
 fn cloud_package_editor(editor: &mut Editor, ui: &mut Ui) {
     let area = ui.available_rect_before_wrap();
     let p = ui.painter().clone();
@@ -243,11 +225,9 @@ fn cloud_package_editor(editor: &mut Editor, ui: &mut Ui) {
     let field = Rect::from_min_size(pos2(area.left() + 6.0, area.top() + 28.0), vec2(290.0, 32.0));
     p.rect(field, 6, Color32::TRANSPARENT, Stroke::new(1.0, crate::studio::BORDER), egui::StrokeKind::Inside);
     p.text(pos2(field.left() + 12.0, field.center().y), Align2::LEFT_CENTER, "package.json", text_font.clone(), crate::studio::TEXT);
-    // The package mark and Save, at the card's right edge.
     package_mark(&p, pos2(area.right() - 90.0, area.top() + 36.0), 16.0);
     let save = Rect::from_min_size(pos2(area.right() - 64.0, area.top() + 17.0), vec2(60.0, 30.0));
     if ui.put(save, egui::Button::new(RichText::new("Save").color(Color32::WHITE)).fill(ACCENT).corner_radius(6)).clicked() { editor.save(); }
-    // The code area: its top rule, the gutter's numbers, the two tools at its top right.
     let rule = area.top() + 67.0;
     p.line_segment([pos2(area.left(), rule), pos2(area.right(), rule)], Stroke::new(1.0, crate::studio::BORDER));
     let tools = Rect::from_min_size(pos2(area.right() - 68.0, rule + 8.0), vec2(58.0, 30.0));
@@ -353,7 +333,6 @@ pub fn editor(local: &mut LocalRun, schema: &mut SchemaUi, dart_preview: &mut Da
         {
             renamed = Some((file.category.clone(), old_name.clone(), draft.clone()));
             file.name = draft.clone();
-            // A code file's name is its path, not a name its code says.
             if file.category != CODE_FILES { file.source = rename_identifier(&file.source, &old_name, &file.name); }
             if file.category == "Widgets" {
                 file.source = rename_identifier(
@@ -362,8 +341,6 @@ pub fn editor(local: &mut LocalRun, schema: &mut SchemaUi, dart_preview: &mut Da
                     &crate::export::codegen::pascal(&file.name),
                 );
             }
-            // An accepted name is now in the project. Keeping the old field's
-            // buffer would redisplay that name after Undo restored its key.
             ui.ctx().data_mut(|data|data.remove::<String>(name_id));
         }
     }
@@ -386,7 +363,6 @@ pub fn editor(local: &mut LocalRun, schema: &mut SchemaUi, dart_preview: &mut Da
         ui.label(RichText::new("Enter a valid source name.").color(RED));
     }
     if edge {
-        // The original's Edge Function settings: its identifier, description, JWT verification, parameters (the body).
         ui.label(RichText::new("The unique identifier (key, name) of the Edge Function. Exported to supabase/functions/; deploy it with the Supabase CLI.").color(MUTED).size(12.0));
         ui.horizontal(|ui| {
             ui.label("Verify JWT");
@@ -609,7 +585,6 @@ pub fn cloud_boilerplate(file: &SourceFile) -> String {
 }
 
 pub fn cloud_boilerplate_with_region(file: &SourceFile, project_region: &str) -> String {
-    // Original generator 0x2293f8c, config 0x2294884, region 0x2294b40.
     let selected_region = if file.cloud.region.is_empty() { project_region } else { &file.cloud.region };
     let region = if selected_region.is_empty() { String::new() } else {
         format!("region({}).", serde_json::to_string(selected_region).unwrap())
@@ -617,7 +592,6 @@ pub fn cloud_boilerplate_with_region(file: &SourceFile, project_region: &str) ->
     let mut options = Vec::new();
     if file.cloud.timeout_seconds != 0 { options.push(format!("timeoutSeconds: {}", file.cloud.timeout_seconds)); }
     if !file.cloud.memory.is_empty() {
-        // Migrate the earlier v2 adapter's saved unit spellings for the v1 generator.
         let memory = file.cloud.memory.replace("MiB", "MB").replace("GiB", "GB");
         options.push(format!("memory: {}", serde_json::to_string(&memory).unwrap()));
     }
@@ -629,7 +603,6 @@ pub fn cloud_boilerplate_with_region(file: &SourceFile, project_region: &str) ->
     } else { "" };
     let params = file.parameters.iter().filter(|parameter| valid_identifier(&parameter.name))
         .map(|parameter| format!("    const {} = data.{};\n", parameter.name, parameter.name)).collect::<String>();
-    // _getReturnTypeCode 0x2294324 deliberately seeds lists with one value.
     let scalar = match file.return_type.as_str() {
         "String" => Some("''"), "bool" => Some("false"), "int" => Some("0"),
         "double" => Some("0.0"), "JSON" => Some("{}"), _ => None,
@@ -710,31 +683,20 @@ pub(crate) fn rename_identifier(source: &str, old: &str, new: &str) -> String {
     output
 }
 
-/// Whether a source goes into the build: valid, not excluded from compilation, and holding its
-/// definition (a new action or widget is only comments until its boilerplate is copied in).
 pub fn exportable(file: &SourceFile, all: &[SourceFile]) -> bool {
     if file.exclude || source_error(file, all).is_some() { return false; }
-    // A code file holds what it holds (classes, helpers): no definition to look for.
     if file.category == CODE_FILES { return true; }
     let name = if file.category == "Widgets" { crate::export::codegen::pascal(&file.name) } else { file.name.clone() };
     file.category == "Cloud Functions" || file.source.contains(&format!("{name}("))
 }
 
-/// The source as exported: the original's editor imports FlutterFlow paths ('/flutter_flow/…',
-/// '/backend/…') and packages this export doesn't generate; those lines are left out.
 pub fn exported_source(names: &crate::export::codegen::Names, source: &str) -> String {
-    // google_mobile_ads has an `AppState` of its own (its app's foreground state): the app's state class keeps the name
-    // the code reads (`AppState.instance`), the package's is hidden.
     const ADS: &str = "import 'package:google_mobile_ads/google_mobile_ads.dart';";
     let hide_ads = source.contains(ADS) && source.contains(&format!("{}.", names.app_state));
     let source = if hide_ads { source.replace(ADS, "import 'package:google_mobile_ads/google_mobile_ads.dart' hide AppState;") } else { source.to_string() };
     if !source.lines().any(|line| unresolved_import(names, line)) { return source; }
     source.split_inclusive('\n').filter(|line| !unresolved_import(names, line)).collect()
 }
-/// The relative imports of a Dart file at `path` (lib/…) said from lib's root (`'../../custom_code/x.dart'` →
-/// `'/custom_code/x.dart'`), as FlutterFlow's own files say them: an import climbing above lib (a widget FlutterFlow
-/// kept in a folder of its own, `'../../../custom_code/intl_phone_field.dart'`) stops at lib, and a code file's
-/// imports of its neighbours (`'../models/message.dart'`) are kept wherever the file is.
 pub fn rooted_imports(path: &str, source: &str) -> String {
     let dir: Vec<&str> = path.strip_prefix("lib/").unwrap_or(path).rsplit_once('/').map(|(d, _)| d.split('/').collect()).unwrap_or_default();
     let mut changed = false;
@@ -754,30 +716,17 @@ pub fn rooted_imports(path: &str, source: &str) -> String {
     if changed { out } else { source.to_string() }
 }
 
-/// An import line `exported_source` leaves out.
 fn unresolved_import(names: &crate::export::codegen::Names, line: &str) -> bool {
-    // These the export does generate (codegen): a widget brought from the original keeps them.
     let support = [names.theme_file, names.util_file, names.widgets_file, "lat_lng.dart", "internationalization.dart"].map(|f| format!("import '{}'", names.support_import(f)));
     let generated: Vec<&str> = support.iter().map(String::as_str).chain(["import '/app_state.dart'", "import '/app_constants.dart'", "import '/custom_code/widgets/index.dart'", "import '/custom_code/actions/index.dart'", "import '/backend/schema/structs/", "import '/backend/schema/enums/enums.dart'", "import '/custom_code/ff_uploaded_file.dart'", "import '/library_values.dart'"]).collect();
     let l = line.trim_start();
-    // Another custom code file (`import '../widgets/circulat_indicator.dart' as custom_widgets;`): the export writes it.
     if ["import '/custom_code/", "import '../widgets/", "import '../actions/", "import '../functions/"].iter().any(|p| l.starts_with(p)) { return false; }
-    // google_fonts stays: every export depends on it (the theme's fonts, codegen::theme), and a custom widget naming
-    // GoogleFonts didn't compile without its import (Smart Utilities Pack, Content Creator Toolkit).
     ((l.starts_with("import '/") || l.starts_with("import '../")) && (!generated.iter().any(|g| l.starts_with(g)) || l.contains("/structs/index.dart"))) || l.starts_with("import 'package:timeago/")
 }
-/// For each line of `exported_source(names, source)`, the line of `source` it comes from (1-based): an error the
-/// analyzer finds in the exported file is shown at its line in the editor. `source` is the code in the export's style
-/// (`exported_custom_code`, which keeps the lines).
 pub fn exported_lines(names: &crate::export::codegen::Names, source: &str) -> Vec<usize> {
     source.split_inclusive('\n').enumerate().filter(|(_, line)| !unresolved_import(names, line)).map(|(i, _)| i + 1).collect()
 }
 
-/// For each line of `exported` (the custom code file as the export wrote it, 1-based), the line of `code` (the file in
-/// export, `exported_custom_code`) it comes from: the export leaves out some imports, removes
-/// the unused ones, adds those of the files it splits and says some lines another way (codegen::standard). A line
-/// found again within the next lines is that one; one that isn't is a line added (when the next one is the line
-/// expected) or said another way.
 pub fn line_origins(code: &str, exported: &str) -> Vec<usize> {
     let code: Vec<&str> = code.lines().map(str::trim).collect();
     let exported: Vec<&str> = exported.lines().map(str::trim).collect();
@@ -794,17 +743,10 @@ pub fn line_origins(code: &str, exported: &str) -> Vec<usize> {
     out
 }
 
-/// A custom code file's Dart as the export says it, line for line: the project's custom code says the standard names
-/// (codegen::custom_rewrite), and what is left over is said in them (`codegen::standard::custom_code`).
 pub fn exported_custom_code(project: &Project, source: &str) -> String {
     crate::export::codegen::standard::custom_code(project, source)
 }
 
-/// The imports custom code needs that its own lines don't give (an import's code: FlutterFlow writes every function in
-/// one file, custom_functions.dart, under the same imports, and an action or a widget under its automatic imports,
-/// which export `Uint8List`, `DocumentReference`, `FFUploadedFile`…): the ones its code uses, and for a function the
-/// other functions (`index.dart`), which it may call (Autocomplete's parseValue and parsePartialArray, thetrailmix's
-/// getLimit). Without them `json`, `math`, `Uint8List`, the structs, the enums and the documents were undefined.
 fn custom_imports(project: &Project, file: &SourceFile, text: &str) -> String {
     let word = |w: &str| text.match_indices(w).any(|(i, _)| {
         let before = text[..i].chars().next_back();
@@ -821,15 +763,11 @@ fn custom_imports(project: &Project, file: &SourceFile, text: &str) -> String {
     if any(&["Timer", "Completer", "StreamSubscription", "StreamController"]) { wanted.push("import 'dart:async';".into()); }
     if function { wanted.push("import 'package:flutter/material.dart';".into()); }
     if any(&["DateFormat", "NumberFormat"]) { wanted.push("import 'package:intl/intl.dart';".into()); }
-    // package:collection's extensions and equalities, which FlutterFlow's automatic imports give its custom code
-    // (Kumquat's PopupMenu: `values.mapIndexed`).
     let extension = |m: &str| text.contains(&format!(".{m}("));
     if ["mapIndexed", "forEachIndexed", "whereIndexed", "expandIndexed", "firstWhereOrNull", "lastWhereOrNull", "singleWhereOrNull", "sortedBy", "sortedByCompare", "groupListsBy", "groupFoldBy", "whereNotIndexed", "slices", "splitBefore", "splitAfter"].iter().any(|m| extension(m))
         || any(&["ListEquality", "DeepCollectionEquality", "MapEquality", "SetEquality", "IterableEquality", "PriorityQueue", "HeapPriorityQueue", "groupBy", "mergeSort", "lowerBound", "binarySearch"]) {
         wanted.push("import 'package:collection/collection.dart';".into());
     }
-    // What FlutterFlow's util file gives through Flutter's services and material.dart doesn't (a phone field's
-    // TextInputFormatter, the clipboard).
     if any(&["TextInputFormatter", "FilteringTextInputFormatter", "LengthLimitingTextInputFormatter", "Clipboard", "ClipboardData", "HapticFeedback",
         "SystemChrome", "SystemUiOverlayStyle", "DeviceOrientation", "MethodChannel", "EventChannel", "PlatformException", "rootBundle", "LogicalKeyboardKey", "SystemNavigator", "SystemSound"]) {
         wanted.push("import 'package:flutter/services.dart';".into());
@@ -844,19 +782,15 @@ fn custom_imports(project: &Project, file: &SourceFile, text: &str) -> String {
         wanted.push(format!("import '/backend/schema/structs/{}_struct.dart';", crate::export::codegen::snake(&d.name)));
     }
     if project.enums.iter().any(|e| word(&crate::export::codegen::pascal(&e.name))) { wanted.push("import '/backend/schema/enums/enums.dart';".into()); }
-    // The records of the project's collections (`List<ProductsRecord>`) and the rows of its Supabase tables
-    // (`ProductsRow`), as FlutterFlow's automatic imports give them (ElectroStock's exportProductsToCSV).
     if crate::action::export::uses_records(project) && project.collections.iter().any(|c| word(&crate::action::export::record_class(&c.name))) {
         wanted.push("import '/backend/backend.dart';".into());
     }
     if project.data_types.iter().any(|t| t.folder == "Supabase" && (word(&format!("{}Row", crate::export::codegen::pascal(&t.name))) || word(&format!("{}Table", crate::export::codegen::pascal(&t.name))))) {
         wanted.push("import '/backend/supabase/supabase.dart';".into());
     }
-    // The util file's helpers FlutterFlow's custom code calls (`dateTimeFormat`, `launchURL`: Voyago's date pickers).
     if any(&["dateTimeFormat", "launchURL", "showSnackbar", "isMobileWidth", "responsiveVisibility", "getCurrentTimestamp", "safeSetState"]) {
         wanted.push(format!("import '{}';", names.support_import(names.util_file)));
     }
-    // A component or page the code builds (`Sonner(…)`, Aumadi's customSonner): its file.
     if !function {
         for c in &project.components {
             let class = names.component_class(&c.name);
@@ -871,15 +805,12 @@ fn custom_imports(project: &Project, file: &SourceFile, text: &str) -> String {
         let mut others = project.custom_code.iter().filter(|f| f.category == "Functions" && f.name != file.name && exportable(f, &project.custom_code));
         if others.any(|f| text.contains(&format!("{}(", f.name)) && word(&f.name)) { wanted.push("import 'index.dart';".into()); }
     }
-    // A package or a file imported already (by another path, or with a prefix) isn't again.
     let target = |line: &str| line.split('\'').nth(1).map(str::to_string).unwrap_or_default();
     let have: Vec<String> = text.lines().filter(|l| l.trim_start().starts_with("import ")).map(|l| target(l.trim())).collect();
     let lines: String = wanted.into_iter().filter(|l| !have.contains(&target(l))).map(|l| l + "\n").collect();
     if lines.is_empty() { lines } else { lines + "\n" }
 }
 
-/// The top-level types a code file declares (`class GroqModelRegistry`, `enum MessageRole`, `mixin`, `typedef`,
-/// `extension type`).
 fn declared_types(source: &str) -> Vec<String> {
     let mut out = vec![];
     for line in source.lines().filter(|l| !l.starts_with(char::is_whitespace)) {
@@ -898,9 +829,6 @@ fn declared_types(source: &str) -> Vec<String> {
     out
 }
 
-/// The code files (« Add Code File ») imported by the generated files that name their classes (a page calling
-/// `GroqModelRegistry.getMultiModalModels()`, a component's parameter of custom class `Message`), as FlutterFlow imports
-/// them into its generated code. A class named like a page or a component is that page's or component's there.
 pub fn import_code_files(project: &Project, files: &mut [crate::export::codegen::CodeFile]) {
     let names = &crate::export::codegen::Names::STANDARD;
     let taken: std::collections::HashSet<String> = project.pages.iter().map(|p| names.page_class(&p.name))
@@ -924,8 +852,6 @@ pub fn import_code_files(project: &Project, files: &mut [crate::export::codegen:
     }
 }
 
-/// FlutterFlow's `FFUploadedFile` for the custom code naming it (its automatic imports give it): a file's name and
-/// bytes, as FlutterFlow's uploaded_file.dart declares it (dkCS « Legacy »'s convertAudioPathToUploadedFile).
 const UPLOADED_FILE_IMPORT: &str = "/custom_code/ff_uploaded_file.dart";
 const UPLOADED_FILE: &str = "import 'dart:typed_data';\n\nclass FFUploadedFile {\n  const FFUploadedFile({this.name, this.bytes, this.height, this.width, this.blurHash});\n\n  final String? name;\n  final Uint8List? bytes;\n  final double? height;\n  final double? width;\n  final String? blurHash;\n}\n";
 
@@ -934,16 +860,12 @@ pub fn export_files(project: &Project) -> Vec<crate::export::codegen::CodeFile> 
     let mut files = vec![];
     for file in project.custom_code.iter().filter(|f| f.category != crate::action::online::EDGE) {
         if exportable(file, &project.custom_code) {
-            // A Cloud Function is JavaScript: as it is.
             let text = if crate::export::codegen::custom_rewrite::is_dart(file) { exported_custom_code(project, &file.source) } else { file.source.clone() };
             let text = if crate::export::codegen::custom_rewrite::is_dart(file) { rooted_imports(&source_path(file), &text) } else { text };
-            // The imports it needs, after the original's that don't resolve are left out (`exported_source`): those
-            // name the export's own files (its records, components, pages), which that filter takes for the original's.
             let text = if crate::export::codegen::custom_rewrite::is_dart(file) { custom_imports(project, file, &text) + &exported_source(&crate::export::codegen::Names::STANDARD, &text) } else { exported_source(&crate::export::codegen::Names::STANDARD, &text) };
             files.push(CodeFile { path: source_path(file), text });
         }
     }
-    // FFUploadedFile, for the custom code naming it without declaring it (`custom_imports`).
     let uploaded = project.custom_code.iter().filter(|f| exportable(f, &project.custom_code) && crate::export::codegen::custom_rewrite::is_dart(f))
         .any(|f| f.source.contains("FFUploadedFile") && !f.source.contains("class FFUploadedFile"));
     if uploaded { files.push(CodeFile { path: format!("lib{UPLOADED_FILE_IMPORT}"), text: UPLOADED_FILE.into() }); }
@@ -974,8 +896,6 @@ pub fn export_files(project: &Project) -> Vec<crate::export::codegen::CodeFile> 
             )
         })
         .collect::<String>();
-    // The Cloud Functions the actions call (crate::action::export: payments, push notifications, OneSignal, AI agents),
-    // with their npm packages.
     let modules = crate::action::export::function_modules(project);
     let cloud = cloud + &modules.iter().map(|m| format!("Object.assign(exports, require('./{m}.js'));\n")).collect::<String>();
     if !cloud.is_empty() || crate::core::project_setting::cloud::PACKAGE_JSON.is_set(project) {
@@ -1020,9 +940,6 @@ mod tests {
         assert_eq!(super::declared_types("abstract class A {}\nenum MessageRole { user }\n  class Inner {}\nfinal class B {}\nvoid f() {}\n"), ["A", "MessageRole", "B"]);
     }
 
-    /// Custom functions imported without imports (FlutterFlow writes them all in one file under the same imports): the
-    /// imports their code uses, the other functions they call; a struct's enum field typed with its enum. And an action
-    /// naming FlutterFlow's FFUploadedFile and Uint8List.
     #[test]
     fn imported_custom_code_gets_the_imports_it_uses() {
         use super::*;
@@ -1191,7 +1108,6 @@ pub fn collections_list(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui)
     }
 }
 
-/// "Create Collection" (panels/06-firestore/01-plus).
 fn create_collection_dialog(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
     let key = egui::Id::new(CREATE_COLLECTION);
     let Some((mut name, mut sub, mut description)) = ctx.data(|d| d.get_temp::<(String, bool, String)>(key)) else { return };
@@ -1201,11 +1117,9 @@ fn create_collection_dialog(schema: &mut SchemaUi, editor: &mut Editor, ctx: &eg
     let mut done = None;
     let frame = egui::Frame::new().fill(crate::studio::PANEL).stroke(egui::Stroke::new(1.0, crate::studio::BORDER)).corner_radius(12).inner_margin(egui::Margin::same(22));
     egui::Modal::new(egui::Id::new("create_collection_modal")).frame(frame).show(ctx, |ui| {
-        // The original's dialog is 480 wide and 405 high (panels/06-firestore/01-plus: 511..988, 471..876).
         ui.set_width(436.0);
         ui.label(RichText::new("Create Collection").strong().size(15.0));
         ui.add_space(12.0);
-        // An info box, as in panels/06-firestore/01-plus.
         egui::Frame::new().fill(crate::studio::PANEL2).stroke(egui::Stroke::new(1.0, crate::studio::ACCENT.gamma_multiply(0.4))).corner_radius(6).inner_margin(egui::Margin::symmetric(10, 10)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.label(RichText::new("ⓘ  This name should exactly match your collection name in\n     Firestore.").color(crate::studio::TEXT));
@@ -1219,12 +1133,10 @@ fn create_collection_dialog(schema: &mut SchemaUi, editor: &mut Editor, ctx: &eg
         ui.horizontal(|ui| { ui.label("Is Subcollection"); ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { crate::editor::property::toggle(ui, &mut sub); }); });
         ui.add_space(8.0);
         ui.horizontal(|ui| { ui.label(RichText::new("Description (optional)").strong()); ui.label(RichText::new("ⓘ").color(MUTED)).on_hover_text("A note for you and your team; it isn't part of Firestore."); });
-        // The original's description field is 78 high (panels/06-firestore/01-plus).
         ui.add_sized([ui.available_width(), 64.0], egui::TextEdit::multiline(&mut description).hint_text("Description (optional)"));
         ui.add_space(12.0);
         ui.spacing_mut().item_spacing.x = 25.0;
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            // The original's Create is the full accent, even on the empty field; clicking it reports the name.
             if ui.add(egui::Button::new(RichText::new("Create").color(egui::Color32::WHITE)).fill(crate::studio::ACCENT).corner_radius(8).min_size(vec2(81.0, 30.0))).clicked() {
                 if name.trim().is_empty() { new_error = Some("Enter a collection name.".to_string()); }
                 else if editor.project.collections.iter().any(|c| c.name == name.trim()) { new_error = Some("A collection with this name already exists.".to_string()); }
@@ -1249,7 +1161,6 @@ fn create_collection_dialog(schema: &mut SchemaUi, editor: &mut Editor, ctx: &eg
     }
 }
 
-/// The Firebase flame of "Firestore Settings", 16 wide: the orange/yellow mark of the original's first step.
 fn firebase_flame(ui: &Ui, c: egui::Pos2, s: f32) {
     let p = ui.painter();
     let pt = |x: f32, y: f32| pos2(c.x + x * s, c.y + y * s);
@@ -1263,7 +1174,6 @@ fn firebase_flame(ui: &Ui, c: egui::Pos2, s: f32) {
     p.add(egui::Shape::convex_polygon(core, Color32::from_rgb(0xFF, 0xE0, 0x82), Stroke::NONE));
 }
 
-/// "Firestore Settings" (panels/06-firestore/02-gear): the two setup steps, their icons and the line between them.
 fn firestore_settings(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     ui.add_space(14.0);
     ui.spacing_mut().item_spacing.y = 2.0;
@@ -1277,8 +1187,6 @@ fn firestore_settings(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
         ("Turn on authentication", "Enable Firebase Authentication so new users can be added to a users\ncollection when they sign up.", "Open Authentication settings", "Authentication"),
     ].into_iter().enumerate() {
         ui.horizontal_top(|ui| {
-            // The original's circles sit 10 right of the content edge, the titles 17 after them
-            // (panels/06-firestore/02-gear: circles 409..440, titles at 458).
             ui.add_space(10.0);
             let (rect, _) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::hover());
             circles.push(rect);
@@ -1302,15 +1210,12 @@ fn firestore_settings(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
         });
         ui.add_space(if step == 0 { 22.0 } else { 18.0 });
     }
-    // The two steps' link, drawn between the circles (the original's line at x 424, from 171 to 274).
     if let [first, second] = circles.as_slice() {
         let x = first.center().x;
         ui.painter().line_segment([pos2(x, first.bottom() + 1.0), pos2(x, second.top() - 1.0)], Stroke::new(1.0, crate::studio::BORDER));
     }
 }
 
-/// The empty Firestore's picture (panels/06-firestore/00-page): a document on a ladder, a worker, a laptop and its
-/// cable, over a soft dark blob. Drawn in a 320 × 200 box.
 fn firestore_empty_illustration(ui: &Ui, b: Rect) {
     let p = ui.painter().with_clip_rect(b.expand(24.0));
     let x = |v: f32| b.left() + v;
@@ -1319,12 +1224,10 @@ fn firestore_empty_illustration(ui: &Ui, b: Rect) {
     let blob = vec![pt(28.0, 88.0), pt(42.0, 42.0), pt(82.0, 22.0), pt(250.0, 18.0), pt(288.0, 46.0), pt(300.0, 120.0),
         pt(282.0, 174.0), pt(232.0, 192.0), pt(88.0, 194.0), pt(45.0, 158.0)];
     p.add(egui::Shape::convex_polygon(blob, Color32::from_rgb(0x1B, 0x1E, 0x22), Stroke::NONE));
-    // Page and its shadow.
     p.add(egui::Shape::convex_polygon(vec![pt(86.0, 22.0), pt(236.0, 16.0), pt(232.0, 156.0), pt(82.0, 162.0)],
         Color32::from_rgb(0x10, 0x12, 0x15), Stroke::NONE));
     p.add(egui::Shape::convex_polygon(vec![pt(82.0, 16.0), pt(232.0, 10.0), pt(228.0, 150.0), pt(78.0, 156.0)],
         Color32::from_rgb(0xF4, 0xC6, 0xA6), Stroke::new(1.0, Color32::from_rgb(0xE8, 0xB0, 0x8A))));
-    // The page's columns and its writing.
     for i in 0..5 {
         p.line_segment([pt(94.0 + i as f32 * 26.0, 24.0), pt(92.0 + i as f32 * 26.0, 146.0)], Stroke::new(1.0, Color32::from_rgba_unmultiplied(0xD9, 0x9A, 0x7A, 90)));
     }
@@ -1333,7 +1236,6 @@ fn firestore_empty_illustration(ui: &Ui, b: Rect) {
         let yy = 32.0 + i as f32 * 8.4;
         p.rect_filled(Rect::from_min_size(pos2(x(96.0), y(yy)), vec2(*length, 4.0)), 1.0, Color32::from_rgb(0xD3, 0x88, 0x67));
     }
-    // Ladder, its rungs leaning with it.
     p.line_segment([pt(42.0, 184.0), pt(62.0, 54.0)], Stroke::new(2.5, Color32::from_rgb(0x6C, 0x5B, 0xFA)));
     p.line_segment([pt(60.0, 184.0), pt(80.0, 54.0)], Stroke::new(2.5, Color32::from_rgb(0x6C, 0x5B, 0xFA)));
     for i in 0..10 {
@@ -1342,21 +1244,18 @@ fn firestore_empty_illustration(ui: &Ui, b: Rect) {
         let lx = 44.0 - f * 18.0;
         p.line_segment([pt(lx, ly), pt(lx + 18.0, ly - 1.0)], Stroke::new(2.0, Color32::from_rgb(0x6C, 0x5B, 0xFA)));
     }
-    // The worker.
     p.circle_filled(pt(72.0, 46.0), 5.5, Color32::from_rgb(0xC9, 0x7A, 0x4A));
     p.add(egui::Shape::convex_polygon(vec![pt(67.0, 52.0), pt(78.0, 52.0), pt(77.0, 82.0), pt(68.0, 82.0)],
         Color32::from_rgb(0xD9, 0x8A, 0x4F), Stroke::NONE));
     p.line_segment([pt(76.0, 58.0), pt(92.0, 42.0)], Stroke::new(3.0, Color32::from_rgb(0xD9, 0x8A, 0x4F)));
     p.line_segment([pt(70.0, 82.0), pt(64.0, 106.0)], Stroke::new(3.0, Color32::from_rgb(0x3D, 0x4C, 0x6B)));
     p.line_segment([pt(75.0, 82.0), pt(80.0, 106.0)], Stroke::new(3.0, Color32::from_rgb(0x3D, 0x4C, 0x6B)));
-    // The laptop and the cable looping to the page.
     p.add(egui::Shape::convex_polygon(vec![pt(158.0, 160.0), pt(190.0, 160.0), pt(194.0, 180.0), pt(154.0, 180.0)],
         Color32::from_rgb(0x2F, 0x2A, 0x94), Stroke::new(1.0, Color32::from_rgb(0x6A, 0x5C, 0xF5))));
     p.add(egui::Shape::convex_polygon(vec![pt(150.0, 180.0), pt(194.0, 180.0), pt(202.0, 190.0), pt(144.0, 190.0)],
         Color32::from_rgb(0x4B, 0x39, 0xEF), Stroke::NONE));
     let cable = vec![pt(194.0, 175.0), pt(214.0, 168.0), pt(236.0, 154.0), pt(242.0, 136.0), pt(232.0, 124.0)];
     p.add(egui::Shape::line(cable, Stroke::new(2.5, Color32::from_rgb(0x4B, 0x39, 0xEF))));
-    // A small blue eraser at the page's foot.
     p.add(egui::Shape::convex_polygon(vec![pt(228.0, 150.0), pt(240.0, 146.0), pt(244.0, 158.0), pt(232.0, 162.0)],
         Color32::from_rgb(0x4B, 0x39, 0xEF), Stroke::NONE));
 }
@@ -1367,8 +1266,6 @@ pub fn collection_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui
         return;
     }
     if editor.project.collections.is_empty() {
-        // The original's block: picture from 505 to 705, title at 734, two lines at 760/780, button at 820
-        // (panels/06-firestore/00-page, 1600 × 1000 window).
         let area = ui.available_rect_before_wrap();
         let c = area.center();
         let top = c.y - 172.0;

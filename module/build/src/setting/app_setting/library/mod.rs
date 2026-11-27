@@ -1,14 +1,3 @@
-//! APP SETTINGS › Publish as Library as FlutterFlow Studio 7.2.44 draws it, measured on its captures
-//! (evidence/settings-parite-20261121/flutterflow/03-app-settings/06-publish-as-library, 1600×1000): the New Version
-//! card (Version x.y.z, its proposal and Refresh, Description, Commit Changes and Publish), the Library Values card
-//! (the values each project using the library sets: name, type, default value, nullable) and its « Add Library Value »
-//! dialog (src/library_page_dialog.rs).
-//!
-//! The settings are the project's (`project.settings`): `lib.version`, `lib.description`, `lib.values` (rows: name,
-//! type, default, nullable, data type or enum, the Action's parameters as JSON). The versions published are
-//! crate::setting::project_setup::dependency::model's (`lib.published` and each version's content), which the projects depending on the
-//! library read (Project Dependencies). In the exported code the values are the class `LibraryValues`
-//! (lib/library_values.dart) and the version is the pubspec's.
 use crate::studio::FlowApp;
 use fullapp_ui::control::{self as kit, regular, bold, lucide, icon, MUTED, TEXT, PANEL, FIELD_BORDER, ERROR, MENU_HIGHLIGHT, BODY, NOTE, ACCENT};
 use crate::core::project_setting as setting;
@@ -25,20 +14,16 @@ pub const TIP_DELETE: &str = "Delete library value";
 pub const VERSION_HINT: &str = "Enter version (e.g. 1.0.0)...";
 pub const DESCRIPTION_HINT: &str = "Enter description of changes...";
 
-/// The value types of the original's « Data Type » list, in its order.
 pub const TYPES: [&str; 13] = ["Integer", "Double", "String", "Color", "ImagePath", "VideoPath", "AudioPath", "Boolean", "DateTime", "JSON", "Data Type", "Enum", "Action"];
-/// An Action parameter's types (its « Type » list).
 pub const PARAM_TYPES: [&str; 22] = ["Icon", "Integer", "Double", "String", "ImagePath", "VideoPath", "AudioPath", "Boolean", "Color", "DocumentReference",
     "Document", "DateTime", "JSON", "TimestampRange", "LatLng", "GooglePlace", "Enum", "Data Type", "Uploaded File (Bytes)", "Custom Class", "Custom Enum", "Built-in Enum"];
 
-// Colours sampled on the captures.
 const ACCENT_PRESSED: Color32 = Color32::from_rgb(0x3B, 0x2C, 0xA9);
 const TABLE_RULE: Color32 = Color32::from_rgb(0x1B, 0x1D, 0x21);
 const NAME_HOVER: Color32 = Color32::from_rgb(0x1C, 0x1F, 0x22);
 const TRASH_HOVER: Color32 = Color32::from_rgb(0x23, 0x28, 0x2E);
 const DANGER: Color32 = Color32::from_rgb(0xE0, 0x52, 0x4A);
 
-/// The Lucide glyph of a value or parameter type, as the original's lists show it.
 pub fn type_glyph(ty: &str) -> char {
     match ty {
         "Icon" => '\u{e154}', "Integer" => '\u{e0ef}', "Double" => '\u{e132}', "String" => '\u{e198}', "Color" => '\u{e1dd}',
@@ -50,13 +35,9 @@ pub fn type_glyph(ty: &str) -> char {
 }
 pub fn type_font(size: f32) -> egui::FontId { egui::FontId::new(size, egui::FontFamily::Name("lucide-light".into())) }
 
-// ------------------------------------------------------------------------------------------------ the settings
-
-/// An Action value's parameter (« Action Parameter N »).
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Param { pub name: String, pub description: String, pub ty: String, pub is_list: bool, pub nullable: bool }
 
-/// A library value: what each project using the library sets for itself.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LibValue { pub name: String, pub ty: String, pub default: String, pub nullable: bool, pub data_type: String, pub params: Vec<Param> }
 
@@ -76,7 +57,6 @@ fn params_of(text: &str) -> Vec<Param> {
     }).collect()
 }
 
-/// The values, read from `lib.values` (older rows: name, type, default and maybe nullable).
 pub fn values(p: &crate::core::model::Project) -> Vec<LibValue> {
     setting::lib::VALUES.rows(p).into_iter().filter(|r| r.first().is_some_and(|n| !n.is_empty())).map(|r| {
         let cell = |i: usize| r.get(i).cloned().unwrap_or_default();
@@ -102,20 +82,16 @@ pub fn store(p: &mut crate::core::model::Project, list: &[LibValue]) {
     setting::lib::VALUES.set_rows(p, &rows);
 }
 
-/// A version as the original takes it: three numbers, `x.y.z`.
 pub fn version_valid(s: &str) -> bool {
     let parts: Vec<&str> = s.split('.').collect();
     parts.len() == 3 && parts.iter().all(|n| !n.is_empty() && n.len() <= 9 && n.chars().all(|c| c.is_ascii_digit()))
 }
-/// A version's three numbers (a pre-release or build suffix left out).
 fn numbers(s: &str) -> [u64; 3] {
     let core = s.split(['-', '+']).next().unwrap_or("");
     let mut out = [0; 3];
     for (i, n) in core.split('.').take(3).enumerate() { out[i] = n.parse().unwrap_or(0); }
     out
 }
-/// The versions published from this project (crate::setting::project_setup::dependency::model, `lib.published`): (version, description,
-/// time in s), newest first.
 pub fn history(p: &crate::core::model::Project) -> Vec<(String, String, u64)> {
     let rows = setting::lib::PUBLISHED.rows(p);
     crate::setting::project_setup::dependency::model::published_versions(p).into_iter().map(|v| {
@@ -125,37 +101,27 @@ pub fn history(p: &crate::core::model::Project) -> Vec<(String, String, u64)> {
         (v, description, time)
     }).collect()
 }
-/// The latest version published, if any.
 pub fn latest(p: &crate::core::model::Project) -> Option<String> {
     crate::setting::project_setup::dependency::model::published_versions(p).into_iter().max_by_key(|v| numbers(v))
 }
-/// The version proposed: the patch after the latest published, 0.0.1 for the first.
 pub fn proposal(p: &crate::core::model::Project) -> String {
     match latest(p) { Some(v) => { let n = numbers(&v); format!("{}.{}.{}", n[0], n[1], n[2] + 1) } None => "0.0.1".into() }
 }
-/// The version of the library: the one typed (kept while valid), else the proposal.
 pub fn version(p: &crate::core::model::Project) -> String {
     let typed = setting::lib::VERSION.or(p, "");
     if version_valid(&typed) { typed } else { proposal(p) }
 }
-/// A project is a library once it has values, a version typed or a version published.
 pub fn is_library(p: &crate::core::model::Project) -> bool {
     !values(p).is_empty() || !history(p).is_empty() || version_valid(&setting::lib::VERSION.or(p, ""))
 }
 
-/// The name check of the « Add Library Value » dialog (its messages, captures 19 and 28), then FullApp's own rules of a
-/// Dart name (a reserved word, a name another value has).
 pub fn name_error(name: &str, others: &[&str]) -> Option<String> {
     if name.is_empty() { return Some("Name cannot be empty".into()); }
     if name.starts_with(|c: char| c.is_ascii_digit()) { return Some("First character can't be number.".into()); }
     crate::editor::property::inspector::variable_name_error(name, others)
 }
-/// What the name fields keep of what is typed: letters, digits and `_` (« -1 é » → « 1 »).
 pub fn name_char(c: char) -> bool { c.is_ascii_alphanumeric() || c == '_' }
 
-/// Publishes the version shown locally: a commit of the project (its saved versions), then the version published by
-/// crate::setting::project_setup::dependency::model (its content kept, so that a project depending on the library can choose it), the field
-/// back to the next proposal. Sending it to FlutterFlow's library service is outside FullApp.
 pub fn publish(app: &mut FlowApp) -> Result<String, String> {
     let v = version(&app.project);
     if let Some(last) = latest(&app.project) {
@@ -172,11 +138,8 @@ pub fn publish(app: &mut FlowApp) -> Result<String, String> {
     Ok(v)
 }
 
-// ------------------------------------------------------------------------------------------------ the export
-
 fn dart_str(s: &str) -> String { crate::localization::dart_string(s) }
 
-/// A parameter's Dart type (`List<int>?`); the types FullApp has no class for in a library's code are `dynamic`.
 pub fn param_dart(p: &Param) -> String {
     let base = match p.ty.as_str() {
         "Icon" => "Widget", "Integer" => "int", "Double" => "double", "String" | "ImagePath" | "VideoPath" | "AudioPath" => "String",
@@ -187,7 +150,6 @@ pub fn param_dart(p: &Param) -> String {
     if ty == "dynamic" || !p.nullable { ty } else { format!("{ty}?") }
 }
 
-/// The value's Dart type without `?` and its initial value (None: null).
 fn value_dart(p: &crate::core::model::Project, v: &LibValue) -> (String, Option<String>) {
     let d = v.default.trim();
     let or = |s: Option<String>, fallback: &str| if v.nullable { s } else { Some(s.unwrap_or_else(|| fallback.to_string())) };
@@ -224,12 +186,8 @@ fn color_dart(s: &str) -> Option<String> {
     h.chars().all(|c| c.is_ascii_hexdigit()).then(|| format!("const Color(0x{})", h.to_uppercase()))
 }
 
-/// `lib/library_values.dart`: the class each project using the library fills (`LibraryValues().apiKey = …`) and the
-/// library's code reads.
 pub fn values_file(p: &crate::core::model::Project) -> Option<crate::export::codegen::CodeFile> {
     let list = values(p);
-    // The values the custom code reads (`FFLibraryValues().appName`) that the project doesn't declare (a template's
-    // archive leaves its library's settings out): unset, of any type.
     static READ: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"\b(?:FF)?LibraryValues\(\)\s*\.\s*([A-Za-z_]\w*)").unwrap());
     let declared: std::collections::BTreeSet<String> = list.iter().map(|v| crate::export::codegen::camel(&v.name)).collect();
     let read: std::collections::BTreeSet<String> = p.custom_code.iter().filter(|f| !f.exclude).flat_map(|f| READ.captures_iter(&f.source).map(|c| c[1].to_string()).collect::<Vec<_>>())
@@ -268,8 +226,6 @@ pub fn values_file(p: &crate::core::model::Project) -> Option<crate::export::cod
     Some(crate::export::codegen::CodeFile { path: "lib/library_values.dart".into(), text: t })
 }
 
-/// The library's part of the export (codegen::files): its values' class, exported by the util file, and its version
-/// in the pubspec.
 pub fn export(p: &crate::core::model::Project, files: &mut Vec<crate::export::codegen::CodeFile>) {
     let Some(file) = values_file(p) else {
         if is_library(p) { set_pubspec_version(p, files); }
@@ -284,7 +240,6 @@ pub fn export(p: &crate::core::model::Project, files: &mut Vec<crate::export::co
 }
 fn set_pubspec_version(p: &crate::core::model::Project, files: &mut [crate::export::codegen::CodeFile]) {
     let Some(pubspec) = files.iter_mut().find(|f| f.path == "pubspec.yaml") else { return };
-    // The library's x.y.z, the build number Mobile Deployment gives (crate::setting::app_setting::mobile_deployment::pubspec_version).
     pubspec.text = pubspec.text.lines().map(|l| match l.strip_prefix("version: ") {
         Some(old) => format!("version: {}{}", version(p), old.split_once('+').map(|(_, b)| format!("+{b}")).unwrap_or_default()),
         None => l.to_string(),
@@ -292,7 +247,6 @@ fn set_pubspec_version(p: &crate::core::model::Project, files: &mut [crate::expo
         .collect::<Vec<_>>().join("\n") + "\n";
 }
 
-/// The problems the values make: a Data Type or Enum value whose type is gone (the export reads it as `dynamic`).
 pub fn issues(p: &crate::core::model::Project) -> Vec<(u8, String)> {
     let mut out = vec![];
     for v in values(p) {
@@ -306,15 +260,10 @@ pub fn issues(p: &crate::core::model::Project) -> Vec<(u8, String)> {
     out
 }
 
-// ------------------------------------------------------------------------------------------------ the page
-
-/// A label row (16 high), then a field 5.5 under it.
 const LABEL_ROW: f32 = 16.0;
 const LABEL_GAP: f32 = 5.5;
 const FIELD: f32 = 32.0;
 
-/// The page. The version is worked out on the spot (the original waits for its library service's latest version and
-/// shows a spinner meanwhile; FullApp has nothing to wait for).
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     kit::page(ui, "library-page-scroll", |ui, card, x| content(app, ui, card, x));
     dialog::show(app, ui);
@@ -360,7 +309,6 @@ fn new_version(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     let shown = kit::draft(ui, id, &saved);
     let invalid = ui.memory(|m| m.has_focus(id)) && !version_valid(&shown);
     let e = kit::edit(ui, field, id, &saved, VERSION_HINT, kit::any, if invalid { kit::Border::Error } else { kit::Border::Normal });
-    // Kept while valid; an invalid one is dropped when left (the field shows the version before it).
     if e.changed && version_valid(&e.text) { setting::lib::VERSION.set(app.project.scope(), e.text.clone()); }
     let refresh = pos2(ix + 504.0, field.center().y);
     {
@@ -370,7 +318,6 @@ fn new_version(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
         ui.painter().text(refresh, Align2::CENTER_CENTER, crate::studio::LUCIDE_ROTATE_CW.to_string(), lucide(13.0), if resp.hovered() { TEXT } else { MUTED });
         tip_at(ui, Id::new("library-tip-refresh"), hit, TIP_REFRESH, 279.0, true, 14.0);
         if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-        // Refresh: the version proposed after the latest published, at once.
         if resp.clicked() {
             setting::lib::VERSION.clear(app.project.scope());
             ui.memory_mut(|m| m.surrender_focus(id));
@@ -400,7 +347,6 @@ fn new_version(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     }
 }
 
-/// A multi-line field (the description); the new text when typed.
 fn multiline(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str) -> Option<String> {
     let mut text = saved.to_string();
     let focused = ui.memory(|m| m.has_focus(id));
@@ -415,9 +361,6 @@ fn multiline(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str) -> Option
     resp.changed().then_some(text)
 }
 
-// ------------------------------------------------------------------------------------------------ Library Values
-
-/// The table's columns from the card's inside edge: Name, Data Type, Default Value, Nullable, Actions (captures 29-36).
 struct Columns { name: f32, ty: f32, default: f32, default_end: f32, nullable: f32, actions_end: f32 }
 fn columns(ix: f32, w: f32) -> Columns {
     let ty = ix + (w * 0.2346).round();
@@ -430,7 +373,6 @@ fn columns(ix: f32, w: f32) -> Columns {
 fn library_values(app: &mut FlowApp, ui: &mut Ui, ix: f32, w: f32) {
     let list = values(&app.project);
     if list.is_empty() {
-        // The empty state, centred in the card.
         let cx = ix + w / 2.0;
         kit::space(ui, 22.0);
         let r = kit::row(ui, 26.0);
@@ -465,7 +407,6 @@ fn library_values(app: &mut FlowApp, ui: &mut Ui, ix: f32, w: f32) {
         kit::space(ui, 6.0);
         let r = kit::row(ui, FIELD);
         let cy = r.center().y;
-        // The name: bold, a field once clicked (a valid new name is kept when left, else the name before).
         let others: Vec<&str> = names.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, n)| n.as_str()).collect();
         if let Some(new) = name_cell(ui, Rect::from_min_max(pos2(c.name - 7.0, r.top()), pos2(c.ty - 20.0, r.bottom())), Id::new(("library-value-name", i)), &v.name) {
             if name_error(&new, &others).is_none() { v.name = new; }
@@ -475,7 +416,6 @@ fn library_values(app: &mut FlowApp, ui: &mut Ui, ix: f32, w: f32) {
         if v.ty != "Action" {
             let field = Rect::from_min_max(pos2(c.default, r.top()), pos2(c.default_end, r.bottom()));
             let id = Id::new(("library-value-default", i));
-            // The frame the whole width, the × inside it.
             let e = framed_edit(ui, field, Rect::from_min_max(field.min, pos2(field.right() - 28.0, field.bottom())), id, &v.default);
             if e.changed { v.default = e.text.clone(); }
             let x = pos2(field.right() - 16.5, cy);
@@ -503,7 +443,6 @@ fn library_values(app: &mut FlowApp, ui: &mut Ui, ix: f32, w: f32) {
     if add_button(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(116.0, FIELD)), Id::new("library-add")).clicked() { dialog::open(ui.ctx()); }
 }
 
-/// A one-line field framed by `frame`, its text in `text_rect` (kit::edit's draft and focus, room for an icon).
 fn framed_edit(ui: &mut Ui, frame: Rect, text_rect: Rect, id: Id, saved: &str) -> kit::Edit {
     let draft_id = id.with("draft");
     let mut text = ui.ctx().data(|d| d.get_temp::<String>(draft_id)).unwrap_or_else(|| saved.to_string());
@@ -523,7 +462,6 @@ fn framed_edit(ui: &mut Ui, frame: Rect, text_rect: Rect, id: Id, saved: &str) -
     kit::Edit { text, changed, left, enter, focused }
 }
 
-/// « + Add Value », outlined.
 fn add_button(ui: &mut Ui, rect: Rect, id: Id) -> egui::Response {
     let resp = ui.interact(rect, id, Sense::click());
     let p = ui.painter();
@@ -534,8 +472,6 @@ fn add_button(ui: &mut Ui, rect: Rect, id: Id) -> egui::Response {
     resp
 }
 
-/// A value's name in the table: bold text, lit when hovered, a field once clicked. The name typed, when left or
-/// on Enter.
 fn name_cell(ui: &mut Ui, rect: Rect, id: Id, saved: &str) -> Option<String> {
     let draft_id = id.with("draft");
     let mut text = ui.ctx().data(|d| d.get_temp::<String>(draft_id)).unwrap_or_else(|| saved.to_string());
@@ -584,7 +520,6 @@ fn publish_history(app: &mut FlowApp, ui: &mut Ui, ix: f32, w: f32) {
 fn when(ms: u64) -> String {
     let secs = (ms / 1000) as i64;
     let days = secs.div_euclid(86_400);
-    // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z - era * 146_097;
@@ -621,7 +556,6 @@ mod tests {
         assert!(is_library(&p));
         setting::lib::VERSION.set(&mut p, "abc");
         assert_eq!(version(&p), "0.0.1", "an invalid version is never used");
-        // The versions published (crate::setting::project_setup::dependency::model), whatever order they were published in.
         crate::setting::project_setup::dependency::model::publish(&mut p, "1.2.3", "first").unwrap();
         crate::setting::project_setup::dependency::model::publish(&mut p, "0.9.0", "").unwrap();
         assert_eq!(latest(&p).as_deref(), Some("1.2.3"));
@@ -659,7 +593,6 @@ mod tests {
         assert_eq!(values(&back), list);
         assert_eq!(setting::lib::VERSION.or(&back, ""), "1.0.0");
         assert_eq!(setting::lib::DESCRIPTION.get(&back), "First version");
-        // Older rows (name, type, default) read as nullable Strings.
         setting::lib::VALUES.set_rows(&mut p, &[vec!["APIKey".into(), "String".into(), "x".into()]]);
         assert_eq!(values(&p), vec![LibValue { name: "APIKey".into(), default: "x".into(), ..Default::default() }]);
         store(&mut p, &[]);
@@ -680,7 +613,6 @@ mod tests {
         assert_eq!(history(&app.project)[0].1, "desc test");
         assert_eq!(setting::lib::DESCRIPTION.get(&app.project), "");
         assert_eq!(version(&app.project), "0.0.2");
-        // A project depending on the library gets its latest version.
         let mut user = project();
         assert_eq!(deps::add_library(&mut user, &app.project), Ok(0));
         assert_eq!(deps::library_deps(&user)[0].version, "0.0.1");
@@ -689,7 +621,6 @@ mod tests {
         setting::lib::VERSION.set(app.project.setup(), "1.0.0");
         assert_eq!(publish(&mut app).unwrap(), "1.0.0");
         assert_eq!(proposal(&app.project), "1.0.1");
-        // The new version is there for it to choose.
         assert!(deps::release(&app.project, "1.0.0").is_some());
         assert_eq!(deps::set_library_version(&mut user, 0, &app.project, "1.0.0"), Ok(()));
         assert_eq!(deps::library_deps(&user)[0].version, "1.0.0");

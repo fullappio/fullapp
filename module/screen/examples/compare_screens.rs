@@ -1,4 +1,3 @@
-//! Compare real browser/native screenshots at CSS-pixel resolution.
 use anyhow::{Context, Result, ensure};
 use image::imageops::FilterType;
 fn main() -> Result<()> {

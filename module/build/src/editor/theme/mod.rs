@@ -1,11 +1,3 @@
-//! The Theme panel as the original's captures (evidence/original-screens20261113/theme): "Theme",
-//! "Search theme", "Start from...", Fonts, Colors (Dark mode, Brand, Text & surfaces, Accents,
-//! Status, Custom), Typography, Custom fonts, Custom icons, Spacing, Corner radius, Shadows, Theme
-//! widgets and "Design system & app theme" with its flyouts (Design library, Connect Figma,
-//! Breakpoints, Loading indicator, Scrollbar, Pull to refresh, Date & time picker, Material
-//! theme). Strings: "Custom fonts" 0x3de5ba0, "Custom icons" 0x3f820e0, "Theme widgets" 0x3f8f270,
-//! "Design system & app theme" 0x40dd010, "Responsive typography." 0x417feb0, "Start from"
-//! 0x4296da0, "Explore theme presets" 0x3e81b10, "Import from Coolors" 0x41b95a0.
 use crate::studio::*;
 use crate::core::model::*;
 use crate::core::project_setting as setting;
@@ -17,13 +9,10 @@ use crate::editor::data::schema::SchemaUi;
 fn lucide(size: f32) -> egui::FontId { egui::FontId::new(size, egui::FontFamily::Name("lucide-light".into())) }
 fn bold(size: f32) -> egui::FontId { fullapp_ui::control::bold(size) }
 
-/// Defaults the original shows for a new project (Spacing xs–xl, Corner radius sm–full,
-/// Shadows sm–xl as y offset and blur).
 pub const DEFAULT_SPACING: [(&str, &str); 5] = [("xs", "4.0"), ("sm", "8.0"), ("md", "16.0"), ("lg", "24.0"), ("xl", "32.0")];
 pub const DEFAULT_RADII: [(&str, &str); 4] = [("sm", "8.0"), ("md", "16.0"), ("lg", "24.0"), ("full", "9999.0")];
 pub const DEFAULT_SHADOWS: [(&str, &str, &str); 4] = [("sm", "1", "3"), ("md", "3", "6"), ("lg", "8", "15"), ("xl", "16", "25")];
 
-/// Saved token rows, or the original's defaults when the project has none yet.
 pub fn token_rows(p: &Project, key: &setting::Rows) -> Vec<Vec<String>> {
     let rows = key.rows(p);
     if !rows.is_empty() { return rows; }
@@ -60,8 +49,6 @@ fn edit_table(p: &mut Project, ui: &mut Ui, key: &setting::Rows, columns: &[&str
     if entries != before { key.set_rows(p, &entries); }
 }
 
-/// A section head: bold title, an optional muted count, glyph buttons and a chevron, all in a
-/// 40-high row with a rule above (Fonts, Colors, Typography, Spacing…).
 fn section(ui: &mut Ui, id: &str, title: &str, count: Option<usize>, icons: &[(char, &str, bool)], default_open: bool, rule: bool) -> (bool, Option<usize>) {
     let key = ui.make_persistent_id(("theme-section", id));
     let mut open = ui.data(|d| d.get_temp::<bool>(key).unwrap_or(default_open));
@@ -82,8 +69,6 @@ fn section(ui: &mut Ui, id: &str, title: &str, count: Option<usize>, icons: &[(c
     for (i, (glyph, tip, accent)) in icons.iter().enumerate().rev() {
         let r = egui::Rect::from_center_size(egui::pos2(x, rect.center().y), vec2(32.0, 30.0));
         let hit = ui.interact(r, key.with(i), egui::Sense::click());
-        // The original's well: the dark-mode icon once its tooltip is up (hover-darkmode2; hover-darkmode has none),
-        // and an icon just clicked while the pointer stays on it (+ in 02-colors-plus-b-after).
         let hover_key = key.with(("hover-at", i));
         let active_key = key.with(("active", i));
         let hover_start = if hit.hovered() {
@@ -109,8 +94,6 @@ fn section(ui: &mut Ui, id: &str, title: &str, count: Option<usize>, icons: &[(c
     (open, clicked)
 }
 
-/// The original's tooltip under a section icon: panel fill, a thin border, 12-point text, centred. Its box is
-/// 29 points high (348-376 under the Colors head).
 fn tooltip(ui: &Ui, center: egui::Pos2, text: &str) {
     let galley = ui.painter().layout_no_wrap(text.to_owned(), egui::FontId::proportional(12.0), TEXT);
     let size = galley.size() + vec2(20.0, 14.0);
@@ -122,7 +105,6 @@ fn tooltip(ui: &Ui, center: egui::Pos2, text: &str) {
     });
 }
 
-/// A group head inside Colors: chevron, bold name, then dots of its colours and the count.
 fn group(ui: &mut Ui, id: &str, title: &str, colors: &[[u8; 4]], default_open: bool) -> bool {
     let key = ui.make_persistent_id(("theme-group", id));
     let mut open = ui.data(|d| d.get_temp::<bool>(key).unwrap_or(default_open));
@@ -140,7 +122,6 @@ fn group(ui: &mut Ui, id: &str, title: &str, colors: &[[u8; 4]], default_open: b
     open
 }
 
-/// The text cut to `width` with a trailing "...", as a Flutter row's ellipsis.
 fn ellipsized(ui: &Ui, text: &str, font: &egui::FontId, width: f32) -> String {
     if ui.painter().layout_no_wrap(text.to_owned(), font.clone(), MUTED).size().x <= width { return text.to_owned(); }
     let mut cut = text.to_owned();
@@ -152,10 +133,8 @@ fn ellipsized(ui: &Ui, text: &str, font: &egui::FontId, width: f32) -> String {
     "...".into()
 }
 
-/// "Name ………… [■ #4B39EF  100%]": a colour row; the box opens a picker.
 fn color_row(ui: &mut Ui, name: &mut String, editable: bool, rgba: &mut [u8; 4], removable: bool, sample: (u64, usize, bool)) -> bool {
     let mut remove = false;
-    // The original's row: the field's edges at 199-356 in the 1500-wide capture (row 3 narrower than the scroll's).
     let full = ui.available_width();
     let field_w = 158.0_f32.min(full * 0.55);
     fullapp_ui::control::horizontal(ui, 36.0, |ui| {
@@ -166,7 +145,6 @@ fn color_row(ui: &mut Ui, name: &mut String, editable: bool, rgba: &mut [u8; 4],
         } else {
             let (r, resp) = ui.allocate_exact_size(vec2(label_w, 28.0), egui::Sense::hover());
             let clip = ui.painter().with_clip_rect(r);
-            // The original ends a long name with "..." ("Secondary Backgr...", 00-page).
             let font = egui::FontId::proportional(13.0);
             let shown = ellipsized(ui, name, &font, label_w - 4.0);
             clip.text(r.left_center() + vec2(4.0, 0.0), egui::Align2::LEFT_CENTER, &shown, font, MUTED);
@@ -184,7 +162,6 @@ fn color_row(ui: &mut Ui, name: &mut String, editable: bool, rgba: &mut [u8; 4],
             if let Some(value) = fullapp_platform::color_sampler::button(ui, sample, *rgba) { *rgba = value; }
         });
         if removable {
-            // Hidden until the row is hovered, as the original's custom colours (02-colors-plus-b-after has none).
             let (r, x) = ui.allocate_exact_size(vec2(16.0, 28.0), egui::Sense::click());
             if x.hovered() || ui.rect_contains_pointer(ui.max_rect()) {
                 ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, LUCIDE_X.to_string(), lucide(11.0), MUTED);
@@ -195,7 +172,6 @@ fn color_row(ui: &mut Ui, name: &mut String, editable: bool, rgba: &mut [u8; 4],
     remove
 }
 
-/// A row with a glyph, a title, a count and "›" (Custom fonts, Custom icons, design-system rows).
 fn link_row(ui: &mut Ui, glyph: char, title: &str, right: &str, external: bool) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), egui::Sense::click());
     if response.hovered() { ui.painter().rect_filled(rect, 6, PANEL2); }
@@ -209,7 +185,6 @@ fn link_row(ui: &mut Ui, glyph: char, title: &str, right: &str, external: bool) 
     response
 }
 
-/// A flyout beside the panel (the original's design-system editors): title, "×", content.
 fn flyout(ctx: &egui::Context, id: &str, anchor: egui::Rect, title: &str, width: f32, content: impl FnOnce(&mut Ui)) -> bool {
     let mut keep = true;
     let screen = ctx.content_rect();
@@ -452,7 +427,6 @@ pub fn panel(schema: &mut SchemaUi, canvas: &mut CanvasView, editor: &mut Editor
                     if !query.is_empty() && !matches(&query, "Typography") && !style.name.to_lowercase().contains(&query) { continue; }
                     let key = ui.make_persistent_id(("typography-style", i));
                     let mut style_open = ui.data(|d| d.get_temp::<bool>(key).unwrap_or(false));
-                    // Typography rows are 32 apart on the capture.
                     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), egui::Sense::click());
                     ui.painter().text(rect.left_center() - vec2(4.5, 0.0), egui::Align2::CENTER_CENTER, if style_open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT }.to_string(), lucide(12.0), MUTED);
                     ui.painter().text(rect.left_center() + vec2(3.0, 0.0), egui::Align2::LEFT_CENTER, &style.name,
@@ -641,7 +615,6 @@ fn matches(query: &str, text: &str) -> bool {
     query.is_empty() || text.to_lowercase().contains(query)
 }
 
-/// "Primary ………… [Inter Tight ⌄]"
 fn font(ui: &mut Ui, label: &str, value: &mut String) {
     let full = ui.available_width();
     fullapp_ui::control::horizontal(ui, 36.0, |ui| {

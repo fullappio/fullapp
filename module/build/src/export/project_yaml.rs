@@ -1,37 +1,18 @@
-//! Developer Menu › "Download Project YAMLs" (round14/download-yamls.png: the original saves
-//! `<project id>_yamls.zip` in Downloads and says "YAMLs downloaded!"). The archive follows the
-//! original's layout (its 458 files for "My App"): folders.yaml, app-details.yaml, app-state.yaml,
-//! app-constants.yaml, data-structs/id-<key>.yaml, the theme and settings files, custom code
-//! (custom-actions/id-<key>.yaml with action-code.dart…), page/id-Scaffold_<key>.yaml with page/id-Scaffold_<key>/
-//! page-widget-tree-outline.yaml and one node/id-<Type>_<key>.yaml per widget with its trigger_actions, the same for
-//! components (whose tree is component-widget-tree-outline.yaml).
-//!
-//! Since 18/11 it holds the whole project (it held names, keys, the tree, data types, a few props of eight widget
-//! types and a few settings): every setting of every widget, page and component, every action, the theme, state,
-//! constants, data, enums, custom code, API calls, settings… in the original's shapes where they are known (the fields
-//! `ff_import` reads, checked on a real archive) and its conventions elsewhere (see « the complete archive » below).
-//! `project_yaml_read` reads it back to the same project; "Project YAMLs" (crate::editor::data::yaml_edit) applies any edited file.
-
 use crate::core::model::{Component, Node, Project, VarType, Variable};
 use crate::core::project_setting as setting;
 use std::fmt::Write as _;
 
-/// 36⁸: the keys' space (8 characters of 0-9a-z).
 const KEY_SPACE: u64 = 2_821_109_907_456;
-/// `key`'s permutation of the space: id × MULT + ADD (mod KEY_SPACE), MULT prime to 36, INV its inverse.
 const KEY_MULT: u128 = 679_535_556_991;
 const KEY_ADD: u128 = 1_540_483_477;
 const KEY_INV: u128 = 2_258_851_726_975;
 const DIGITS: &[u8; 36] = b"0123456789abcdefghijklmnopqrstuvwxyz";
 
-/// An 8-character key like the original's ("cix4ym67"), stable for an id, and the id back from it (`id_of_key`) for
-/// the ids of a project (below 36⁸): a permutation of the keys' space, so the archive reads back with its ids.
 pub(crate) fn key(id: u64) -> String {
     let mut v = if id < KEY_SPACE { ((id as u128 * KEY_MULT + KEY_ADD) % KEY_SPACE as u128) as u64 } else { id.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0x5bd1_e995 };
     (0..8).map(|_| { let c = DIGITS[(v % 36) as usize] as char; v /= 36; c }).collect()
 }
 
-/// The id a `key` was made from (None for a key that isn't one of `key`'s: FlutterFlow's own, or a hash).
 pub(crate) fn id_of_key(k: &str) -> Option<u64> {
     if k.len() != 8 { return None; }
     let mut v: u128 = 0;
@@ -40,7 +21,6 @@ pub(crate) fn id_of_key(k: &str) -> Option<u64> {
     (key(id) == k).then_some(id)
 }
 
-/// A YAML scalar for a string that reads back as the same string: plain when it can't be read as anything else.
 pub(crate) fn yaml_string(s: &str) -> String {
     let plain = !s.is_empty() && s.trim() == s
         && s.chars().next().is_some_and(|c| c.is_alphabetic() || c == '_' || c == '/')
@@ -63,7 +43,6 @@ pub(crate) fn yaml_string(s: &str) -> String {
     out
 }
 
-/// A JSON value inline in YAML, when it is a scalar or empty.
 fn yaml_inline(v: &serde_json::Value) -> Option<String> {
     use serde_json::Value;
     Some(match v {
@@ -77,7 +56,6 @@ fn yaml_inline(v: &serde_json::Value) -> Option<String> {
     })
 }
 
-/// A JSON map or list as YAML block lines at `indent`.
 fn yaml_block(out: &mut String, indent: usize, v: &serde_json::Value) {
     use serde_json::Value;
     let pad = "  ".repeat(indent);
@@ -94,7 +72,6 @@ fn yaml_block(out: &mut String, indent: usize, v: &serde_json::Value) {
                 None => {
                     let mut inner = String::new();
                     yaml_block(&mut inner, indent + 1, x);
-                    // The item's first line starts after "- ".
                     out.push_str(&pad);
                     out.push_str("- ");
                     out.push_str(&inner[pad.len() + 2..]);
@@ -105,7 +82,6 @@ fn yaml_block(out: &mut String, indent: usize, v: &serde_json::Value) {
     }
 }
 
-/// A YAML document of a JSON value (a map or a list).
 pub(crate) fn yaml_doc(v: &serde_json::Value) -> String {
     let mut out = String::new();
     match yaml_inline(v) {
@@ -141,12 +117,10 @@ pub(crate) fn style_name(style: &str) -> String {
 }
 
 pub(crate) fn type_name(n: &Node) -> String {
-    // A component instance is written as its component's root (a Container) pointing at it.
     if n.kind == crate::core::model::Kind::ComponentRef { return "Container".into(); }
     kind_name(n.kind)
 }
 
-/// A widget kind's name in the archive: the model's (Text, TextField, PageView…).
 pub(crate) fn kind_name(kind: crate::core::model::Kind) -> String {
     serde_json::to_value(kind).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_else(|| kind.label().replace(' ', ""))
 }
@@ -160,7 +134,6 @@ fn outline(out: &mut String, n: &Node, indent: usize) {
     }
 }
 
-/// A colour as the YAML writes it: a theme role or an ARGB value.
 fn color_yaml(out: &mut String, indent: &str, field: &str, c: &crate::core::model::ColorRef) {
     match c {
         crate::core::model::ColorRef::Theme(name) => { let _ = write!(out, "{indent}{field}:\n{indent}  inputValue:\n{indent}    themeColor: {}\n", style_name(name)); }
@@ -193,14 +166,12 @@ fn padding_yaml(out: &mut String, p: &[f32; 4]) {
         if p[0] > 0.0 { let _ = write!(out, "  padding:\n    type: FF_PADDING_ALL\n    allValue:\n      inputValue: {}\n", number(p[0])); }
         return;
     }
-    // Uneven: FF_PADDING_ONLY with each side (start, top, end, bottom).
     out.push_str("  padding:\n    type: FF_PADDING_ONLY\n");
     for (name, v) in ["leftValue", "topValue", "rightValue", "bottomValue"].iter().zip(p) {
         if *v != 0.0 { let _ = write!(out, "    {name}:\n      inputValue: {}\n", number(*v)); }
     }
 }
 
-/// `expanded:` for a widget that fills its Row or Column.
 fn expanded_yaml(out: &mut String, p: &crate::core::model::WidgetProps) {
     if p.flex > 0 { let _ = write!(out, "  expanded:\n    expandedType: {}\n", if p.flexible { "FLEXIBLE" } else { "EXPANDED" }); }
 }
@@ -213,7 +184,6 @@ fn axis_names(p: &crate::core::model::WidgetProps) -> (&'static str, &'static st
     (main, cross)
 }
 
-/// The original's `props:` block for the widgets it's mapped for.
 fn props_yaml(n: &Node) -> String {
     use crate::core::model::Kind;
     let p = &n.props;
@@ -221,7 +191,6 @@ fn props_yaml(n: &Node) -> String {
     match n.kind {
         Kind::Text => {
             let _ = write!(out, "props:\n  text:\n    themeStyle: {}\n    textValue:\n      inputValue: {}\n", style_name(p.style()), quote(p.text()));
-            // The Text's own colour, size and weight over its theme style.
             color_yaml(&mut out, "    ", "colorValue", p.color());
             if p.bold() { out.push_str("    fontWeightValue:\n      inputValue: w600\n"); }
         }
@@ -230,7 +199,6 @@ fn props_yaml(n: &Node) -> String {
             let mut decoration = String::new();
             radius_yaml(&mut decoration, "      ", p.radius());
             color_yaml(&mut decoration, "      ", "colorValue", p.fill());
-            // A colour without a width is written alone (FlutterFlow's 1 px `Border.all(color: …)`).
             if *p.border_color() != crate::core::model::ColorRef::None {
                 decoration.push_str("      border:\n");
                 color_yaml(&mut decoration, "        ", "colorValue", p.border_color());
@@ -307,7 +275,6 @@ fn known_node_file(n: &Node) -> String {
     out
 }
 
-/// "Primary Text" → primaryText, "Accent 1" → accent1 (color-scheme.yaml's keys).
 fn camel_key(name: &str) -> String {
     let mut out = String::new();
     for (i, word) in name.split_whitespace().enumerate() {
@@ -320,12 +287,10 @@ fn camel_key(name: &str) -> String {
     out
 }
 
-/// A colour as the YAML's ARGB number ("4283120111").
 pub(crate) fn argb(c: [u8; 4]) -> String {
     (((c[3] as u32) << 24) | ((c[0] as u32) << 16) | ((c[1] as u32) << 8) | c[2] as u32).to_string()
 }
 
-/// A setting's colour: a theme colour by role (`themeColor: PRIMARY_TEXT`) or a value.
 fn color_lines(out: &mut String, indent: &str, field: &str, project: &Project, key: &setting::Key) {
     let value = key.get(project);
     let value = value.trim();
@@ -382,7 +347,6 @@ fn settings_files(files: &mut Vec<(String, String)>, project: &Project) {
     let mut languages = String::from("languages:\n");
     for code in &codes { let _ = writeln!(languages, "  - language: {code}"); }
     let first = codes.first().cloned().unwrap_or_else(|| "en".into());
-    // Translation editor: lang.default (Primary Language) and lang.preview (Display Language).
     let primary = setting::lang::DEFAULT.or(project, &first);
     let display = setting::lang::PREVIEW.or(project, &primary);
     let _ = write!(languages, "primaryLanguage:\n  language: {primary}\ndisplayLanguage:\n  language: {display}\n");
@@ -399,47 +363,30 @@ fn settings_files(files: &mut Vec<(String, String)>, project: &Project) {
     files.push(("tests.yaml".into(), if project.test_groups.is_empty() { "rootGroup: {}\n".into() } else { format!("rootGroup:\n  groups: {}\n", project.test_groups.len()) }));
     files.push(("authentication.yaml".into(), format!("active: {}\nfirebase: {{}}\n", setting::auth::ENABLED.on(project))));
     files.push(("push-notifications.yaml".into(), format!("autoPromptUsersForNotificationsPermission: {}\n", setting::push::PERMISSION_ON_LAUNCH.on(project))));
-    // Settings › Google Analytics: the switch and its four automatic events.
     files.push(("firebase-analytics.yaml".into(), format!("enabled: {}\nautomaticEventSettings:\n  onPageLoad: {}\n  onActionsStart: {}\n  onIndividualActions: {}\n  onAuth: {}\n", setting::ga::ENABLED.on(project), setting::ga::PAGE_VIEW.on(project), setting::ga::ACTION_START.on(project), setting::ga::ACTIONS.on(project), setting::ga::AUTH.on(project))));
     files.push(("ad-mob.yaml".into(), format!("showTestAds: {}\nenabled: {}\n", setting::admob::TEST_ADS.on(project), setting::admob::ENABLED.on(project))));
     files.push(("revenue-cat.yaml".into(), format!("enabled: {}\nloadDataAfterAppLaunch: {}\n", setting::revenuecat::ENABLED.on(project), setting::revenuecat::LOAD_ON_LAUNCH.on(project))));
     files.push(("sqlite.yaml".into(), format!("enabled: {}\n", setting::sqlite::ENABLED.on(project))));
 }
 
-/// "On Tap" → ON_TAP.
 pub(crate) fn trigger_name(trigger: crate::core::model::Trigger) -> String {
     trigger.label().trim().to_uppercase().replace([' ', '-'], "_")
 }
 
-// ---------------------------------------------------------------- the complete archive
-//
-// Every file is built as JSON and written by `yaml_doc`. What the original's format is known for (the fields
-// `ff_import` reads, checked on a real archive: VocoStar's) is written in that shape; everything else of the project
-// follows the original's conventions: a widget's setting is `<argument>Value: {inputValue: …}` in its type's section
-// (`fontSizeValue`, `maxLinesValue`…, the registry's Flutter names; a stored field camelCased), a setting from a
-// variable `<argument>Value: {variable: …}`, colours `{themeColor: PRIMARY}` / `{value: "<ARGB>"}`, font weights
-// `w600`, alignments `main_axis_*` / `cross_axis_*` / `ALIGN_*`, variables as `identifier` + `dataType` +
-// `defaultValue`, actions in trigger_actions files, one per action. Each widget lists what differs from a new widget of
-// its kind, as a project file saves it. `project_yaml_read::read` reads such an archive back to the same project.
-
 use serde_json::{json, Map, Value};
 
-/// The archive's format, in app-details.yaml: an archive this build wrote reads back whole (`project_yaml_read`).
 pub const FORMAT_KEY: &str = "fullappFormat";
 
-/// "TextField" → "textField".
 pub(crate) fn lower_first(s: &str) -> String {
     let mut c = s.chars();
     c.next().map(|f| f.to_lowercase().collect::<String>() + c.as_str()).unwrap_or_default()
 }
 
-/// "textField" → "TextField".
 pub(crate) fn upper_first(s: &str) -> String {
     let mut c = s.chars();
     c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
 }
 
-/// A stored field's name camelCased as the original's ("width_mode" → "widthMode"); a camelCase name stays.
 pub(crate) fn camel_name(name: &str) -> String {
     let mut out = String::new();
     let mut up = false;
@@ -450,7 +397,6 @@ pub(crate) fn camel_name(name: &str) -> String {
     out
 }
 
-/// Back: "widthMode" → "width_mode".
 pub(crate) fn snake_name(name: &str) -> String {
     let mut out = String::new();
     for c in name.chars() {
@@ -459,7 +405,6 @@ pub(crate) fn snake_name(name: &str) -> String {
     out
 }
 
-/// A colour in the original's shape: `{themeColor: PRIMARY_TEXT}` or `{value: "<ARGB>"}`; null for none.
 pub(crate) fn ff_color(c: &crate::core::model::ColorRef) -> Value {
     match c {
         crate::core::model::ColorRef::Theme(n) => json!({ "themeColor": style_name(n) }),
@@ -468,13 +413,11 @@ pub(crate) fn ff_color(c: &crate::core::model::ColorRef) -> Value {
     }
 }
 
-/// A prop's value in the original's encoding (colours, font weights, alignments), from the agent's (crate::widget).
 fn encode_prop(kind: crate::core::model::Kind, name: &str, v: &Value) -> Value {
     let color = crate::widget::spec(kind).and_then(|s| s.props.iter().find(|p| p.name == name)).is_some_and(|p| matches!(p.ty, crate::widget::PropType::Color));
     if color {
         return crate::widget::color_from(name, v.clone()).map(|c| ff_color(&c)).unwrap_or_else(|_| v.clone());
     }
-    // A stored colour ({"Theme": …} / {"Custom": […]}).
     if let Some(o) = v.as_object().filter(|o| o.len() == 1 && (o.contains_key("Theme") || o.contains_key("Custom"))) {
         if let Ok(c) = serde_json::from_value::<crate::core::model::ColorRef>(Value::Object(o.clone())) { return ff_color(&c); }
     }
@@ -487,7 +430,6 @@ fn encode_prop(kind: crate::core::model::Kind, name: &str, v: &Value) -> Value {
     }
 }
 
-/// A variable's declared type: `scalarType`, the data struct, enum or class it names, `listType` around a list.
 fn data_type_json(v: &Variable) -> Value {
     let mut inner = Map::new();
     inner.insert("scalarType".into(), json!(scalar(v.ty)));
@@ -504,8 +446,6 @@ fn data_type_json(v: &Variable) -> Value {
     }
 }
 
-/// A variable (app state, constant, parameter, state, field) as the original declares one: its identifier, type and
-/// default, then what else it has.
 pub(crate) fn variable_json(v: &Variable) -> Value {
     let mut o = Map::new();
     o.insert("identifier".into(), json!({ "name": v.name, "key": name_key(&v.name) }));
@@ -518,9 +458,6 @@ pub(crate) fn variable_json(v: &Variable) -> Value {
     Value::Object(o)
 }
 
-/// A widget's file: the original's fields for what they are known for, then every setting of the widget that differs
-/// from a new one (`ai_builder::compact_node`): its props and variables in its type's section, its inspector's
-/// settings, its generated children (`generatorVariable`) and its animations.
 fn node_json(n: &Node) -> Value {
     let mut file = match crate::editor::data::yaml_edit::to_json(&known_node_file(n)) { Ok(Value::Object(o)) => o, _ => Map::new() };
     let declared = declared_props(n);
@@ -539,19 +476,15 @@ fn node_json(n: &Node) -> Value {
     let sec = props.entry(section).or_insert_with(|| json!({}));
     if !sec.is_object() { *sec = json!({}); }
     let sec = sec.as_object_mut().expect("an object");
-    // What the original's fields above hold for a setting the generic fields below give (written once, below).
     sec.retain(|k, _| !k.strip_suffix("Value").is_some_and(|name| maps(name)));
     if let Some(own) = compact.get("props").and_then(Value::as_object) {
         for (name, value) in own.iter().filter(|(k, _)| *k != "bindings") {
-            // A stored field whose camelCase name is a registry prop's (a DropDown's border_width beside its
-            // borderWidth) keeps its own name.
             let field = match registry.iter().any(|r| *r == camel_name(name)) && !registry.iter().any(|r| r == name) { true => name.clone(), false => camel_name(name) };
             sec.insert(format!("{field}Value"), json!({ "inputValue": encode_prop(n.kind, name, value) }));
         }
         for (key, b) in own.get("bindings").and_then(Value::as_object).into_iter().flatten() {
             let name = camel_name(key);
             let mut variable = b.clone();
-            // A key the camelCase name doesn't give back is said.
             if snake_name(&name) != *key { variable["bindingKey"] = json!(key); }
             let entry = sec.entry(format!("{name}Value")).or_insert_with(|| json!({}));
             entry["variable"] = variable;
@@ -564,7 +497,6 @@ fn node_json(n: &Node) -> Value {
             file.insert(camel_name(field), value.clone());
         }
     }
-    // Generated children, as the original names them: the item's name and the list it comes from.
     if let Some(d) = &n.inspector.dynamic {
         file.insert("generatorVariable".into(), json!({ "identifier": { "name": d.variable }, "variable": d.value, "maxItems": d.max_items }));
     }
@@ -644,7 +576,6 @@ fn merge_absent(into: &mut Value, from: Value) {
     }
 }
 
-/// The original's shape of an action, where known (navigate, snackBar, waitAction, alertDialog, localStateUpdate).
 fn known_action(a: &crate::core::model::Action) -> Option<(&'static str, Value)> {
     use crate::core::model::{Action, StateOp};
     Some(match a {
@@ -659,11 +590,8 @@ fn known_action(a: &crate::core::model::Action) -> Option<(&'static str, Value)>
     })
 }
 
-/// The keys of `known_action`'s shapes.
 pub(crate) const KNOWN_ACTIONS: [&str; 5] = ["navigate", "snackBar", "waitAction", "alertDialog", "localStateUpdate"];
 
-/// One action's file: the original's shape where known, and the action whole under its type's name (a call of the
-/// builder's catalogue under its kind's: `launchUrl: {kind: launch_url, params: {…}}`).
 pub(crate) fn action_json(a: &crate::core::model::Action, action_key: &str) -> Value {
     let mut o = Map::new();
     if let Some((k, v)) = known_action(a) { o.insert(k.into(), v); }
@@ -682,7 +610,6 @@ pub(crate) fn action_json(a: &crate::core::model::Action, action_key: &str) -> V
     Value::Object(o)
 }
 
-/// The trigger files of a widget (or a page's On Page Load): the chain of its actions and one file per action.
 fn chain_files(files: &mut Vec<(String, Value)>, node_dir: &str, seed_id: u64, trigger: &str, actions: &[crate::core::model::Action], index: usize) {
     let seed = |i: usize, salt: u64| key(seed_id.wrapping_mul(31).wrapping_add(i as u64 * 7919 + salt).wrapping_add(trigger.len() as u64 * 104_729) % KEY_SPACE.saturating_sub(1) + KEY_SPACE);
     let mut steps: Vec<(String, String)> = vec![];
@@ -691,14 +618,12 @@ fn chain_files(files: &mut Vec<(String, Value)>, node_dir: &str, seed_id: u64, t
         files.push((format!("{node_dir}/trigger_actions/id-{trigger}/action/id-{action_key}.yaml"), action_json(a, &action_key)));
         steps.push((seed(i, 2), action_key));
     }
-    // rootAction › followUpAction › followUpAction…
     let mut chain = Value::Null;
     for (step, action) in steps.into_iter().rev() {
         let mut s = json!({ "key": step, "action": { "key": action } });
         if !chain.is_null() { s["followUpAction"] = chain; }
         chain = s;
     }
-    // The widget's flows in their order.
     let mut file = json!({ "trigger": { "triggerType": trigger }, "index": index });
     if !chain.is_null() { file["rootAction"] = chain; }
     files.push((format!("{node_dir}/trigger_actions/id-{trigger}.yaml"), file));
@@ -726,7 +651,6 @@ fn tree_files(files: &mut Vec<(String, Value)>, base: &str, scaffold: &str, root
     }
 }
 
-/// A page's file: its name and node, then what differs from a new page (its route, app bar, parameters, state…).
 fn page_json(page: &crate::core::model::Page) -> Value {
     let scaffold = format!("Scaffold_{}", key(page.id));
     let mut o = json!({ "name": page.name, "node": { "key": scaffold } });
@@ -741,7 +665,6 @@ fn page_json(page: &crate::core::model::Page) -> Value {
     o
 }
 
-/// A page's Scaffold props as the original writes them: its background and its nav bar item.
 fn scaffold_props(page: &crate::core::model::Page) -> Value {
     let mut s = Map::new();
     if page.background != crate::core::model::ColorRef::None { s.insert("backgroundColorValue".into(), json!({ "inputValue": ff_color(&page.background) })); }
@@ -752,7 +675,6 @@ fn scaffold_props(page: &crate::core::model::Page) -> Value {
     if s.is_empty() { json!({}) } else { json!({ "scaffold": Value::Object(s) }) }
 }
 
-/// Settings grouped as the original's files hold them; the others in a file named after their group.
 fn settings_file(prefix: &str) -> String {
     match prefix {
         "navbar" => "nav-bar.yaml".into(),
@@ -770,14 +692,11 @@ fn settings_file(prefix: &str) -> String {
     }
 }
 
-/// A list kept in its own file, the items in their order (`index` in the files of a folder).
 fn indexed(mut v: Value, i: usize) -> Value {
     if let Some(o) = v.as_object_mut() { o.insert("index".into(), json!(i)); }
     v
 }
 
-/// The folder and code file of a custom code category (as the original: custom-actions/id-<key>.yaml with
-/// action-code.dart).
 pub(crate) fn code_folder(category: &str) -> (String, String) {
     match category {
         "Actions" => ("custom-actions".into(), "action-code.dart".into()),
@@ -788,13 +707,10 @@ pub(crate) fn code_folder(category: &str) -> (String, String) {
     }
 }
 
-/// Every file of the archive, path and text.
 pub fn files(project: &Project) -> Vec<(String, String)> {
-    // A code file (custom code) is its text.
     json_files(project).into_iter().map(|(path, v)| match v { Value::String(text) => (path, text), v => (path, yaml_doc(&v)) }).collect()
 }
 
-/// Every file of the archive as JSON.
 pub fn json_files(project: &Project) -> Vec<(String, Value)> {
     let mut files: Vec<(String, Value)> = Vec::new();
     let yaml = |text: &str| crate::editor::data::yaml_edit::to_json(text).unwrap_or_else(|_| json!({}));
@@ -813,8 +729,6 @@ pub fn json_files(project: &Project) -> Vec<(String, Value)> {
     for (file, list) in [("design-tokens.yaml", &project.design_tokens), ("remote-config.yaml", &project.remote_config)] {
         files.push((file.into(), json!({ "fields": list.iter().map(|v| json!({ "parameter": variable_json(v) })).collect::<Vec<_>>() })));
     }
-    // The theme: the original's color-scheme.yaml, theme.yaml (typography), nav-bar.yaml and app-bar.yaml, and in
-    // theme.yaml every setting of the theme.
     let mut theme_text = Vec::new();
     theme_files(&mut theme_text, project);
     for (path, text) in theme_text {
@@ -827,7 +741,6 @@ pub fn json_files(project: &Project) -> Vec<(String, Value)> {
     let mut settings_text = Vec::new();
     settings_files(&mut settings_text, project);
     for (path, text) in settings_text { files.push((path, yaml(&text))); }
-    // Every setting, in its group's file (the original's where it has one).
     for (k, v) in &project.settings {
         let prefix = k.split('.').next().unwrap_or(k);
         let path = settings_file(prefix);
@@ -860,7 +773,6 @@ pub fn json_files(project: &Project) -> Vec<(String, Value)> {
         files.push((format!("{folder}/id-{k}.yaml"), indexed(v, i)));
         files.push((format!("{folder}/id-{k}/{code}"), Value::String(f.source.clone())));
     }
-    // The rest of the project, each in its own file.
     let whole = serde_json::to_value(project).unwrap_or_default();
     for (field, file) in [("api_calls", "api-calls.yaml"), ("api_groups", "api-groups.yaml"), ("app_events", "app-events.yaml"), ("ai_agents", "ai-agents.yaml"),
         ("env_values", "environment-values.yaml"), ("test_groups", "test-groups.yaml"), ("test_parameters", "test-parameters.yaml"), ("storyboard", "storyboard.yaml"),
@@ -884,7 +796,6 @@ pub fn json_files(project: &Project) -> Vec<(String, Value)> {
     files
 }
 
-/// The archive's file name: `<project id>_yamls.zip` (the project's package name stands for its id).
 pub fn archive_name(project: &Project) -> String {
     format!("{}_yamls.zip", project.package_name.replace('_', "-"))
 }
@@ -898,7 +809,6 @@ fn crc32(data: &[u8]) -> u32 {
     !crc
 }
 
-/// A ZIP archive of the files, stored without compression.
 pub fn zip(files: &[(String, String)]) -> Vec<u8> {
     let mut out = Vec::new();
     let mut central = Vec::new();
@@ -964,7 +874,6 @@ mod tests {
         assert!(names.iter().any(|n| n.starts_with(&format!("{scaffold}/page-widget-tree-outline/node/id-"))));
         let details = &files.iter().find(|(p, _)| p == "app-details.yaml").unwrap().1;
         assert!(details.contains("\nname: My App\n") || details.starts_with("name: My App\n"), "{details}");
-        // Theme files as the original's: ARGB numbers with dark mode colours, typography families.
         let scheme = &files.iter().find(|(p, _)| p == "theme/color-scheme.yaml").unwrap().1;
         assert!(scheme.contains("\nprimary:\n  darkModeColor:\n    value: \"4283120111\"\n  value: \"4283120111\"\n"), "{scheme}");
         assert!(scheme.contains("primaryText:\n  darkModeColor:\n    value: \"4294967295\"\n  value: \"4279506971\"\n"), "{scheme}");
@@ -975,7 +884,6 @@ mod tests {
         for expected in ["languages.yaml", "material-theme.yaml", "web-publishing.yaml", "environment-settings.yaml", "tests.yaml", "sqlite.yaml"] { assert!(names.contains(&expected), "{expected}"); }
         let languages = &files.iter().find(|(p, _)| p == "languages.yaml").unwrap().1;
         assert!(languages.contains("languages:\n  - language: ") && languages.contains("primaryLanguage:\n  language: "), "{languages}");
-        // Widget properties in the original's shape.
         let mut boxed = crate::core::model::Node::new(crate::core::model::Kind::Container);
         *boxed.props.radius_mut() = 12.0;
         *boxed.props.fill_mut() = crate::core::model::ColorRef::theme("Secondary Background");
@@ -991,7 +899,6 @@ mod tests {
         let text = yaml_doc(&node_json(&field));
         assert!(text.contains("    inputDecoration:\n      filledValue:\n        inputValue: true\n      inputBorderType: outline\n      labelText:\n        textValue:\n          inputValue: Nom complet\n"), "{text}");
         assert!(text.contains("  expanded:\n    expandedType: EXPANDED\n"), "{text}");
-        // Actions: the chain file and one file per action, in the original's shape and whole.
         let actions = vec![crate::core::model::Action::NavigateTo { page: 42 }, crate::core::model::Action::ShowSnackBar { message: "Rendez-vous confirmé".into(), millis: 4000 }];
         let mut action_out = Vec::new();
         chain_files(&mut action_out, "node/id-Button_x", 7, "ON_TAP", &actions, 0);
@@ -1008,14 +915,12 @@ mod tests {
         with_component.components.push(crate::core::model::Component { id: 7, name: "Card".into(), root: crate::core::model::Node::new(crate::core::model::Kind::Column) });
         let component_files = super::files(&with_component);
         assert!(component_files.iter().any(|(p, _)| p == &format!("component/id-Container_{}/component-widget-tree-outline.yaml", key(7))));
-        // The archive opens: local headers, central directory and its end record.
         let bytes = zip(&files);
         assert_eq!(&bytes[..4], &[0x50, 0x4b, 0x03, 0x04]);
         assert_eq!(&bytes[bytes.len() - 22..bytes.len() - 18], &[0x50, 0x4b, 0x05, 0x06]);
         assert_eq!(key(42).len(), 8);
     }
 
-    /// The keys are the ids, back: an archive reads back with its ids.
     #[test]
     fn keys_give_their_ids_back() {
         for id in [0u64, 1, 7, 42, 1714, 56_009, 999_999_999, KEY_SPACE - 1] {
@@ -1023,30 +928,23 @@ mod tests {
         }
         assert_eq!(id_of_key("zzzzzzzz").map(key).as_deref(), Some("zzzzzzzz"));
         assert_eq!(id_of_key("Text"), None);
-        // Strings that could read as something else are quoted, the others written plain.
         for s in ["true", "Null", "12", "0x1F", "", " lead", "a: b", "#tag", "- item", "été", "Hello World", "line\nbreak", "tab\there", "quote\"s", "back\\slash", "~"] {
             let doc = yaml_doc(&serde_json::json!({ "v": s }));
             assert_eq!(crate::editor::data::yaml_edit::to_json(&doc).unwrap()["v"], serde_json::json!(s), "{s:?}: {doc}");
         }
     }
 
-    /// The archive holds every setting of every widget that differs from a new widget of its kind (the props, in
-    /// the original's `<argument>Value: {inputValue: …}`), and reads back to the very same project: kitchen_sink, the
-    /// test projects of golden/project and the samples, ids, pages, components, theme, state, actions and settings
-    /// included.
     #[test]
     fn every_setting_goes_in_the_archive_and_reads_back() {
         let mut projects = vec![crate::export::codegen::kitchen_sink(), crate::core::model::project_from_template("Travel App", "My App")];
         for f in std::fs::read_dir(crate::repo::root().join("golden/project")).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")) {
             let mut project = crate::core::model::project_from_json(&std::fs::read_to_string(f.path()).unwrap()).unwrap();
-            // What the opening of an older file rewrote in the custom code is the editor's to show, not an archive's.
             project.code_rewrites.clear();
             projects.push(project);
         }
         let mut checked = 0;
         for project in &projects {
             let files = files(project);
-            // Each widget's file has each of its settings.
             for (owner, root) in project.pages.iter().map(|p| (format!("page/id-Scaffold_{}", key(p.id)), &p.root))
                 .chain(project.components.iter().map(|c| (format!("component/id-Container_{}", key(c.id)), &c.root))) {
                 root.walk(&mut |n| {

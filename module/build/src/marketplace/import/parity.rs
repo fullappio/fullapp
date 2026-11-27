@@ -1,23 +1,15 @@
-//! The Rust import against archives made otherwise (`fullapp --marketplace-parity <marketplace-local> <folder of
-//! <id>.zip> [--only <id>,…]`): for each template, the files `files` writes must be those of its archive, text for
-//! text, and the project imported from them the project imported from the archive (serialized, ids restarted).
-//! This proved the port of the former Python chain on the 629 templates before it was removed.
-
 use super::Sources;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// Files the Rust import writes that the former chain didn't (`files::files_of`): left out of the comparison.
 pub const ADDED: &[&str] = &["custom-code-files/", "library-values.yaml", "folders.yaml", "gemini.yaml", "ai-agents.yaml", "supabase-edge-functions.yaml"];
 
 fn added(path: &str) -> bool {
     ADDED.iter().any(|a| path.starts_with(a))
 }
 
-/// How long each template's Rust import took (source → project), with its identifier.
 static TIMES: std::sync::Mutex<Vec<(f64, String)>> = std::sync::Mutex::new(Vec::new());
 
-/// How one template compares: None when identical, else the first difference.
 pub fn compare(sources: &Sources, id: &str, archive: &Path, cache: Option<&Path>) -> Result<Option<String>, String> {
     let started = std::time::Instant::now();
     let ours = sources.files(id)?;
@@ -25,7 +17,6 @@ pub fn compare(sources: &Sources, id: &str, archive: &Path, cache: Option<&Path>
     let imported = crate::import::flutterflow::marketplace_project_at(&ours, cache).map(|(p, _)| crate::core::model::project_to_json(&p));
     TIMES.lock().unwrap().push((started.elapsed().as_secs_f64(), id.to_string()));
     let theirs = crate::import::flutterflow::read_archive(archive)?;
-    // The project compared is the one the same files give: without the added ones.
     let ours: BTreeMap<String, String> = ours.into_iter().filter(|(p, _)| !added(p)).collect();
     if let Some(d) = first_file_difference(&ours, &theirs) {
         return Ok(Some(d));
@@ -44,7 +35,6 @@ pub fn compare(sources: &Sources, id: &str, archive: &Path, cache: Option<&Path>
     Ok(None)
 }
 
-/// The first file that differs between two archives' files.
 pub fn first_file_difference(ours: &BTreeMap<String, String>, theirs: &BTreeMap<String, String>) -> Option<String> {
     for (path, text) in ours.iter().filter(|(p, _)| !added(p)) {
         match theirs.get(path) {
@@ -94,7 +84,6 @@ pub fn cli(args: &crate::cli::Args) -> Result<(), String> {
         let mean = times.iter().map(|t| t.0).sum::<f64>() / times.len() as f64;
         println!("Rust import (source → project): mean {:.3} s, median {:.3} s, longest {:.3} s ({})", mean, times[times.len() / 2].0, max.0, max.1);
     }
-    // The Templates page's listings against the archives' catalogue.
     if let Ok(text) = std::fs::read_to_string(Path::new(dir).join("catalog.json")) {
         let theirs: Vec<serde_json::Value> = serde_json::from_str(&text).map_err(|e| e.to_string())?;
         let ours = super::catalog::listings(root)?;

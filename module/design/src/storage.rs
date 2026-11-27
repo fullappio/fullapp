@@ -1,5 +1,3 @@
-//! Project documents and Design preferences.
-
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::ErrorKind;
@@ -17,14 +15,10 @@ pub struct Settings {
     pub ai_model: String,
     #[serde(skip_serializing)]
     pub dark_ui: bool,
-    /// what generates: Automatic (a connected subscription first), Claude, Codex, API key, Offline
     pub provider: crate::agents::Provider,
-    /// chosen models ("" = the agent's own default)
     pub claude_model: String,
     pub codex_model: String,
-    /// the person's free Pixabay key: real photos in Image layers (images.rs)
     pub pixabay_key: String,
-    /// the bundled MediConnect project was put in once: deleting it keeps it deleted
     pub sample_added: bool,
 }
 
@@ -110,7 +104,6 @@ fn validate_ids(design: &Design) -> Result<(), String> {
     Ok(())
 }
 
-/// Make a uniquely named durable backup before removing the corrupted file.
 fn archive_unreadable(path: &Path, bytes: &[u8]) -> Result<PathBuf, String> {
     let protect_error = |err| format!("Could not protect {}: {err}", path.display());
     let archive = tempfile::Builder::new()

@@ -19,7 +19,6 @@ pub struct ApiVariable {
     pub ty: VarType,
     pub is_list: bool,
     pub default: String,
-    /// Value used by "Test API Call".
     pub test: String,
 }
 
@@ -36,7 +35,6 @@ pub const BODY_TYPES: [&str; 5] = ["JSON", "Text", "X-WWW-FORM-URL-ENCODED", "Mu
 #[serde(default)]
 pub struct ApiCall {
     pub name: String,
-    /// API group name; empty when the call is on its own.
     pub group: String,
     pub method: String,
     pub url: String,
@@ -45,18 +43,13 @@ pub struct ApiCall {
     pub body_type: String,
     pub body: String,
     pub variables: Vec<ApiVariable>,
-    /// Named JSON paths of the response ("Selected").
     pub json_paths: Vec<KeyValue>,
     pub private: bool,
     pub cache: bool,
     pub decode_json: bool,
     pub escape: bool,
-    /// "Process Streaming Response" (Advanced Settings; strings 0x1f698, help 0x4add): the endpoint answers with a
-    /// stream of Server-Sent Events, which the API Call action processes with its Streaming Response Actions.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub streaming: bool,
-    /// The Data Type its response is parsed into (Settings › Best practices › Typed data): the export writes
-    /// `<Name>Call.dataType(response)`; empty: the response is only read through its JSON paths.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub response_data_type: String,
 }
@@ -96,15 +89,11 @@ pub struct ApiGroup {
 #[serde(default)]
 pub struct AppEvent {
     pub name: String,
-    /// "LOCAL" (pages and components listen) or "GLOBAL" (one handler for the whole app).
     pub scope: String,
     pub description: String,
-    /// Data type sent with the event; empty for none.
     pub data_type: String,
     pub nullable: bool,
-    /// GLOBAL: the action block that handles it.
     pub handler: String,
-    /// GLOBAL: wait for the handler before the next event.
     pub wait: bool,
 }
 
@@ -125,7 +114,6 @@ pub fn provider_label(p: &str) -> &'static str {
     }
 }
 
-/// Models offered per provider (ids from the original's text where it names them).
 pub fn provider_models(p: &str) -> &'static [&'static str] {
     match p {
         "ANTHROPIC" => &["claude-opus-4-20250514", "claude-sonnet-4-20250514", "claude-3-5-haiku-latest"],
@@ -142,7 +130,6 @@ pub struct AiAgent {
     pub provider: String,
     pub model: String,
     pub system_message: String,
-    /// Preloaded Messages: key is the role (user or assistant).
     pub preloaded: Vec<KeyValue>,
     pub temperature: f32,
     pub top_p: f32,
@@ -180,7 +167,6 @@ impl Default for AiAgent {
 pub struct EnumDef {
     pub name: String,
     pub values: Vec<String>,
-    /// Data Schema folder; empty for none.
     pub folder: String,
 }
 
@@ -192,7 +178,6 @@ pub struct EnvValue {
     pub name: String,
     pub ty: VarType,
     pub private: bool,
-    /// One value per environment, in the order of ENVIRONMENTS.
     pub values: Vec<String>,
 }
 
@@ -206,11 +191,9 @@ impl Default for EnvValue {
 #[serde(default)]
 pub struct PilotTest {
     pub name: String,
-    /// What to test, in plain words; parameters are used as {{name}}.
     pub description: String,
     pub params: Vec<KeyValue>,
     pub disabled: bool,
-    /// Page id, or None for the project's default route.
     pub entry_page: Option<u64>,
     pub expected_outcome: String,
     pub restart_before_test: bool,

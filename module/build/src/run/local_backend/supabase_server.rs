@@ -1,19 +1,3 @@
-//! FullApp's own Supabase server for the projects on the local Supabase: what `supabase_flutter` asks of a Supabase
-//! project, on the loopback, with nothing to install.
-//!
-//! - **Auth (GoTrue)**: sign-up (confirmed at once), sign-in with a password, refresh, the user (read and update),
-//!   sign-out, password recovery (accepted). The demonstration account (`demo@fullapp.dev`) exists.
-//! - **Tables (PostgREST)**: `select` (columns, `*`), the filters `eq neq gt gte lt lte like ilike is in cs cd` (and
-//!   `not.`), `or=(…)`, `order`, `limit`, `offset`, `Range`, a single object (`vnd.pgrst.object+json`), insert (one
-//!   row or several, upsert), update, delete, `Prefer: return=representation` and `count=exact`; the OpenAPI schema
-//!   on `/rest/v1/`. A table the schema doesn't know is created by its first insert.
-//! - **Storage**: upload, public and signed downloads.
-//! - **Realtime**: the socket the app's `.stream()` joins (Phoenix protocol 1.0.0 and 2.0.0), with the inserts,
-//!   updates and deletes of the tables sent to the subscribed channels.
-//!
-//! The data is kept per project in `<data>/local-backend/supabase/<name>.json` (the files beside it). Row Level
-//! Security isn't applied: every row is readable and writable, as the local data is the person's.
-
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -43,7 +27,6 @@ struct User {
 
 struct Subscriber {
     sender: mpsc::Sender<String>,
-    /// (topic, table, binding id, join ref, protocol 2).
     channels: Vec<(String, String, u64, Value, bool)>,
 }
 
@@ -56,7 +39,6 @@ struct State {
     ids: AtomicU64,
 }
 
-/// A running server: stops when dropped.
 pub struct Server {
     pub port: u16,
     pub url: String,
@@ -66,7 +48,6 @@ pub struct Server {
 impl Drop for Server {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
-        // Wakes the accept loop.
         let _ = TcpStream::connect(("127.0.0.1", self.port));
     }
 }
@@ -84,7 +65,6 @@ fn epoch() -> u64 {
 }
 
 impl Server {
-    /// Starts the server for the project (its data under `name`), its tables filled from `seed` the first time.
     pub fn start(name: &str, seed: BTreeMap<String, Vec<Map<String, Value>>>, accounts: &[(String, String)]) -> Result<Server, String> {
         let dir = dir();
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -105,7 +85,6 @@ impl Server {
             metadata.insert("display_name".into(), json!(super::DEMO_NAME));
             data.users.push(User { id: uuid(1), email: super::DEMO_EMAIL.into(), password: super::DEMO_PASSWORD.into(), metadata, created_at: now() });
         }
-        // The template's own sign-in accounts.
         for (i, (email, password)) in accounts.iter().enumerate() {
             if !data.users.iter().any(|u| &u.email == email) {
                 data.users.push(User { id: uuid(100 + i as u64), email: email.clone(), password: password.clone(), metadata: Map::new(), created_at: now() });
@@ -135,7 +114,6 @@ impl Server {
         Ok(Server { port, url: format!("http://127.0.0.1:{port}"), stop })
     }
 
-    /// The runtime configuration the app reads (`fullapp_backend.json`), Supabase's part.
     pub fn config(&self) -> Value {
         json!({ "url": self.url, "anonKey": super::SUPABASE_ANON_KEY })
     }
@@ -150,7 +128,6 @@ impl State {
         }
     }
 
-    /// Sends a change of `table` to the channels subscribed to it.
     fn broadcast(&self, table: &str, kind: &str, record: &Map<String, Value>, old: &Map<String, Value>) {
         let Ok(subscribers) = self.subscribers.lock() else { return };
         for s in subscribers.iter() {
@@ -226,7 +203,6 @@ fn b64url_decode(s: &str) -> Vec<u8> {
     out
 }
 
-/// A session for `user`: an access token (a JWT the app reads its expiry and user from), a refresh token.
 fn session(user: &User) -> Value {
     let exp = epoch() + 3600;
     let header = b64url(br#"{"alg":"HS256","typ":"JWT"}"#);
@@ -239,7 +215,6 @@ fn user_json(user: &User) -> Value {
     json!({ "id": user.id, "aud": "authenticated", "role": "authenticated", "email": user.email, "email_confirmed_at": user.created_at, "phone": "", "confirmed_at": user.created_at, "last_sign_in_at": now(), "app_metadata": { "provider": "email", "providers": ["email"] }, "user_metadata": user.metadata, "identities": [], "created_at": user.created_at, "updated_at": now(), "is_anonymous": false })
 }
 
-/// The user a request's bearer token names.
 fn bearer_user(data: &Data, headers: &BTreeMap<String, String>) -> Option<User> {
     let token = headers.get("authorization")?.strip_prefix("Bearer ")?.trim();
     let claims: Value = serde_json::from_slice(&b64url_decode(token.split('.').nth(1)?)).ok()?;
@@ -344,8 +319,6 @@ fn handle(stream: TcpStream, state: &State) -> std::io::Result<()> {
     respond_json(&mut stream, 404, &json!({ "message": "Not found on FullApp's local Supabase." }), &[])
 }
 
-// ---------------------------------------------------------------- auth
-
 fn auth_error(stream: &mut TcpStream, status: u16, code: &str, message: &str) -> std::io::Result<()> {
     respond_json(stream, status, &json!({ "code": status, "error_code": code, "msg": message, "error": code, "error_description": message, "message": message }), &[])
 }
@@ -423,8 +396,6 @@ fn auth(stream: &mut TcpStream, rest: &str, req: &Request, state: &State) -> std
     }
 }
 
-// ---------------------------------------------------------------- storage
-
 fn storage(stream: &mut TcpStream, rest: &str, req: &Request, state: &State) -> std::io::Result<()> {
     let safe = |p: &str| p.split('/').filter(|s| !s.is_empty() && *s != "..").collect::<Vec<_>>().join("/");
     let file_of = |p: &str| state.files.join(safe(p));
@@ -467,9 +438,6 @@ fn storage(stream: &mut TcpStream, rest: &str, req: &Request, state: &State) -> 
     respond_json(stream, 404, &json!({ "message": "Not found" }), &[])
 }
 
-// ---------------------------------------------------------------- tables
-
-/// A value of the query compared with a row's: numbers as numbers, the rest as text.
 fn compare(a: &Value, b: &str) -> Option<std::cmp::Ordering> {
     match a {
         Value::Number(n) => n.as_f64().zip(b.parse::<f64>().ok()).and_then(|(x, y)| x.partial_cmp(&y)),
@@ -498,7 +466,6 @@ fn list_values(s: &str) -> Vec<String> {
     s.trim_start_matches(['(', '{', '[']).trim_end_matches([')', '}', ']']).split(',').map(|x| x.trim().trim_matches('"').to_string()).filter(|x| !x.is_empty()).collect()
 }
 
-/// Whether `row` passes `column=op.value`.
 fn passes(row: &Map<String, Value>, column: &str, spec: &str) -> bool {
     let (negate, spec) = match spec.strip_prefix("not.") { Some(s) => (true, s), None => (false, spec) };
     let (op, value) = spec.split_once('.').unwrap_or((spec, ""));
@@ -534,7 +501,6 @@ fn passes(row: &Map<String, Value>, column: &str, spec: &str) -> bool {
     result != negate
 }
 
-/// `or=(a.eq.1,b.gt.2)`.
 fn passes_or(row: &Map<String, Value>, expr: &str) -> bool {
     let inner = expr.trim().trim_start_matches('(').trim_end_matches(')');
     inner.split(',').any(|cond| match cond.split_once('.') {
@@ -581,7 +547,6 @@ fn project_columns(row: &Map<String, Value>, select: &str) -> Map<String, Value>
             out.extend(row.clone());
             continue;
         }
-        // An embedded table (`author(*)`): not related locally.
         if let Some((name, _)) = p.split_once('(') {
             let name = name.split(':').next().unwrap_or(name).split('!').next().unwrap_or(name);
             out.insert(name.trim().to_string(), Value::Null);
@@ -766,8 +731,6 @@ fn rest_api(stream: &mut TcpStream, table: &str, req: &Request, state: &State) -
     }
 }
 
-// ---------------------------------------------------------------- realtime
-
 fn ws_send(stream: &mut TcpStream, opcode: u8, payload: &[u8]) -> std::io::Result<()> {
     let mut head = vec![0x80 | opcode];
     match payload.len() {
@@ -780,7 +743,6 @@ fn ws_send(stream: &mut TcpStream, opcode: u8, payload: &[u8]) -> std::io::Resul
     stream.flush()
 }
 
-/// One frame from the client: (opcode, payload). None: nothing yet (the read timed out).
 fn ws_read(reader: &mut BufReader<TcpStream>) -> std::io::Result<Option<(u8, Vec<u8>)>> {
     let mut head = [0u8; 2];
     match reader.read_exact(&mut head) {
@@ -834,7 +796,6 @@ fn websocket(mut stream: TcpStream, mut reader: BufReader<TcpStream>, req: &Requ
                 9 => ws_send(&mut stream, 10, &payload)?,
                 1 => {
                     let Ok(msg) = serde_json::from_slice::<Value>(&payload) else { continue };
-                    // Protocol 2.0.0: [join_ref, ref, topic, event, payload]; 1.0.0: an object.
                     let v2 = msg.is_array();
                     let (join_ref, r#ref, topic, event, body) = if v2 {
                         (msg[0].clone(), msg[1].clone(), msg[2].as_str().unwrap_or("").to_string(), msg[3].as_str().unwrap_or("").to_string(), msg[4].clone())
@@ -900,7 +861,6 @@ mod tests {
         seed.insert("products".to_string(), rows);
         let server = Server::start("test-shop", seed, &[("owner@shop.dev".into(), "secret99".into())]).unwrap();
         let port = server.port;
-        // Sign-in with the demonstration account, sign-up, the user from the token.
         let (code, body) = call(port, "POST", "/auth/v1/token?grant_type=password", &[], &json!({ "email": "demo@fullapp.dev", "password": "fullapp123" }).to_string());
         assert_eq!(code, 200, "{body}");
         let token = serde_json::from_str::<Value>(&body).unwrap()["access_token"].as_str().unwrap().to_string();
@@ -910,7 +870,6 @@ mod tests {
         assert_eq!(code, 200, "{body}");
         let (code, body) = call(port, "GET", "/auth/v1/user", &[("Authorization", &format!("Bearer {token}"))], "");
         assert!(code == 200 && body.contains("demo@fullapp.dev"), "{body}");
-        // Filters, order, limit, a single object, insert, update, delete.
         let (_, body) = call(port, "GET", "/rest/v1/products?select=name,price&price=gte.20&order=price.desc", &[], "");
         assert_eq!(serde_json::from_str::<Value>(&body).unwrap(), json!([{ "name": "Lamp 3", "price": 30.0 }, { "name": "Lamp 2", "price": 20.0 }]));
         let (_, body) = call(port, "GET", "/rest/v1/products?name=ilike.*lamp%202*&tags=cs.%7Ba%7D", &[], "");
@@ -925,10 +884,8 @@ mod tests {
         assert_eq!(serde_json::from_str::<Value>(&body).unwrap().as_array().unwrap().iter().map(|r| r["id"].as_i64().unwrap()).collect::<Vec<_>>(), [1, 4]);
         let (code, _) = call(port, "DELETE", "/rest/v1/products?id=eq.4", &[], "");
         assert_eq!(code, 204);
-        // A table not in the schema: empty, then created by its first insert.
         let (_, body) = call(port, "GET", "/rest/v1/notes", &[], "");
         assert_eq!(body, "[]");
-        // The data is kept.
         drop(server);
         let kept = std::fs::read_to_string(dir().join("test-shop.json")).unwrap();
         assert!(kept.contains("ana@example.com") && kept.contains("Lamp 3") && !kept.contains("Desk"));

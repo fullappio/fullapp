@@ -1,23 +1,9 @@
-//! "Refactor Project" after "Create Commit" (Developer Menu): the original starts a refactor
-//! session on the committed project ("Starting refactor session...") and opens its refactor view, an editor of the
-//! project's YAML files with a search across files (Match Case, Match Whole Word, Use Regular Expression), a
-//! replacement in every file ("Replace with...", "Replace All"), a commit of the changed files ("Create Commit (N)",
-//! "No changes to commit.") and its cancelling ("Cancel the project refactor?", "All refactor progress will be lost.",
-//! "Keep refactor", "Cancel refactor"). Labels are the original's (pool 0x150c30…0x150e80, 0xdd508…0xdd580,
-//! 0x195d30…0x195d48); the layout of its page isn't captured and is this app's (MECHANICS.md). The session lock that
-//! keeps other editors out (acquireRefactorLock, "… is refactoring this project") is FlutterFlow's servers' and has no
-//! counterpart for a project edited on one computer (RESTE_A_FAIRE.md § 1, « Impossible hors ligne »).
-//!
-//! The changed files are kept as drafts until the commit, which applies them all to the project (or none, saying which
-//! file can't be applied: crate::editor::data::yaml_edit::apply) and keeps a version with the commit message.
-
 use crate::studio::*;
 use crate::core::model::Project;
 use egui::RichText;
 use std::collections::BTreeMap;
 use crate::editor::Editor;
 
-/// The refactor view's state: the drafts of the changed files, the open file, the search and replace.
 #[derive(Clone, Default)]
 pub struct State {
     pub open: bool,
@@ -32,7 +18,6 @@ pub struct State {
     pub message: Option<(bool, String)>,
     pub confirm_cancel: bool,
     pub commit: Option<String>,
-    /// "Find key references": searching a page's, component's or data type's key; replacing it by another's.
     pub keys: bool,
     pub same_type: bool,
 }
@@ -41,21 +26,16 @@ fn state_id() -> egui::Id {
     egui::Id::new("refactor_project")
 }
 
-/// Opens the refactor view (after the commit that starts it).
 pub fn open(ctx: &egui::Context) {
     ctx.data_mut(|d| d.insert_temp(state_id(), State { open: true, ..Default::default() }));
 }
 
-/// The search as a pattern: the text escaped unless it is a regular expression, word bounds for Match Whole Word,
-/// case-insensitive unless Match Case. Err: the regular expression's error.
 pub fn pattern(query: &str, case: bool, word: bool, regex: bool) -> Result<regex::Regex, String> {
     let body = if regex { query.to_string() } else { regex::escape(query) };
     let body = if word { format!(r"\b(?:{body})\b") } else { body };
     regex::RegexBuilder::new(&body).case_insensitive(!case).multi_line(true).build().map_err(|e| e.to_string())
 }
 
-/// The keys "Find key references" offers ("Pick a page, component, data type or enum to see every file that uses its
-/// key."): (label, key, type). The YAML archive has no enum files, so enums have no key to find.
 pub fn keys(project: &Project) -> Vec<(String, String, &'static str)> {
     let mut v = vec![];
     for p in &project.pages {
@@ -70,13 +50,10 @@ pub fn keys(project: &Project) -> Vec<(String, String, &'static str)> {
     v
 }
 
-/// Every file's text with its draft (the files as the refactor has them).
 pub fn current_files(project: &Project, drafts: &BTreeMap<String, String>) -> Vec<(String, String)> {
     crate::export::project_yaml::files(project).into_iter().map(|(p, t)| { let t = drafts.get(&p).cloned().unwrap_or(t); (p, t) }).collect()
 }
 
-/// The matches of the search in each file (path, number of matches), files without any left out. "Type at least 3
-/// characters to search every file.": a shorter search finds nothing.
 pub fn search(files: &[(String, String)], re: &regex::Regex, query: &str) -> Vec<(String, usize)> {
     if query.chars().count() < 3 {
         return vec![];
@@ -84,8 +61,6 @@ pub fn search(files: &[(String, String)], re: &regex::Regex, query: &str) -> Vec
     files.iter().filter_map(|(p, t)| { let n = re.find_iter(t).count(); (n > 0).then(|| (p.clone(), n)) }).collect()
 }
 
-/// Replace All: every match in every file, as drafts; returns how many were replaced. A file whose text ends up as it
-/// was saved loses its draft.
 pub fn replace_all(project: &Project, drafts: &mut BTreeMap<String, String>, re: &regex::Regex, with: &str, regex: bool) -> usize {
     let saved: BTreeMap<String, String> = crate::export::project_yaml::files(project).into_iter().collect();
     let mut count = 0;
@@ -101,9 +76,6 @@ pub fn replace_all(project: &Project, drafts: &mut BTreeMap<String, String>, re:
     count
 }
 
-/// Applies every draft to a copy of the project: the changed project, or the files that can't be applied. A draft is
-/// applied when the changed project writes that file exactly so: a file the project writes from another (a name used
-/// in several files) is right once that other is applied; one whose change the project can't hold stops the commit.
 pub fn apply_drafts(project: &Project, drafts: &BTreeMap<String, String>) -> Result<Project, Vec<String>> {
     let mut changed = project.clone();
     let mut errors = vec![];
@@ -124,7 +96,6 @@ pub fn apply_drafts(project: &Project, drafts: &BTreeMap<String, String>) -> Res
     if errors.is_empty() { Ok(changed) } else { Err(errors) }
 }
 
-/// The refactor view, over the editor.
 pub fn window(editor: &mut Editor, ctx: &egui::Context) {
     let mut st: State = ctx.data(|d| d.get_temp(state_id())).unwrap_or_default();
     if !st.open {
@@ -132,7 +103,6 @@ pub fn window(editor: &mut Editor, ctx: &egui::Context) {
     }
     let files = current_files(&editor.project, &st.drafts);
     let saved: BTreeMap<String, String> = crate::export::project_yaml::files(&editor.project).into_iter().collect();
-    // A draft back to the saved text isn't a change.
     st.drafts.retain(|p, t| saved.get(p) != Some(t));
     let re = pattern(&st.query, st.case, st.word, st.regex);
     let results = re.as_ref().map(|re| search(&files, re, &st.query)).unwrap_or_default();
@@ -270,7 +240,6 @@ pub fn window(editor: &mut Editor, ctx: &egui::Context) {
             });
         });
     });
-    // "Cancel the project refactor?"
     if st.confirm_cancel {
         egui::Modal::new(egui::Id::new("refactor_cancel")).show(ctx, |ui| {
             ui.set_width(380.0);
@@ -288,7 +257,6 @@ pub fn window(editor: &mut Editor, ctx: &egui::Context) {
             });
         });
     }
-    // "Create Commit": the message, then the drafts applied and a version kept.
     if let Some(mut message) = st.commit.clone() {
         let mut close = false;
         let mut commit = false;
@@ -343,7 +311,6 @@ mod tests {
         assert_eq!(search_with("HomePage", true, false, false), vec![("a.yaml".to_string(), 1), ("b.yaml".to_string(), 1)]);
         assert_eq!(search_with("HomePage", true, true, false), vec![("a.yaml".to_string(), 1)]);
         assert_eq!(search_with("Home\\w+", true, false, true), vec![("a.yaml".to_string(), 1), ("b.yaml".to_string(), 1)]);
-        // A short search finds nothing; a broken expression says why.
         assert!(search_with("Ho", false, false, false).is_empty());
         assert!(pattern("(", false, false, true).is_err());
     }
@@ -358,12 +325,9 @@ mod tests {
         assert!(n >= 1 && !drafts.is_empty());
         let changed = apply_drafts(&project, &drafts).unwrap();
         assert_eq!(changed.pages[0].name, "RenamedPage");
-        // Replacing back leaves no draft.
         let back = pattern("name: RenamedPage", true, false, false).unwrap();
         replace_all(&project, &mut drafts, &back, &format!("name: {page}"), false);
         assert!(drafts.is_empty(), "{:?}", drafts.keys().collect::<Vec<_>>());
-        // A file that can't be applied stops the whole commit (every file of the archive applies since 18/11: a
-        // widget's file whose type isn't its key's can't).
         let node = crate::export::project_yaml::files(&project).into_iter().map(|(p, _)| p).find(|p| p.contains("/node/id-Text_")).unwrap();
         drafts.insert(node.clone(), "key: x\ntype: Spaceship\n".into());
         assert!(apply_drafts(&project, &drafts).unwrap_err()[0].starts_with(&format!("{node}: ")));

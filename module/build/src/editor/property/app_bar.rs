@@ -1,13 +1,3 @@
-//! The page's AppBar as FlutterFlow 7.2.44 shows it once selected in the Widget Tree
-//! (evidence/parite/proprietes/flutterflow/04-appbar): the panel of a widget (head « AppBar », its name, ◇ and the
-//! layout button, the tabs Properties / Actions / Animations, the search), its settings (Visibility › Conditional,
-//! Background Color, Elevation, Show Default Button, AppBar Behavior, Layout Properties, Title Properties, Background
-//! Properties, Additional Flutter Properties), what they show on the canvas and the code they write.
-//!
-//! The bar's look stays in `model::AppBar` (fill, elevation, back button, heights, centre title); what this panel adds
-//! is kept in `AppBar::options` (`Options`), absent from a project saved before and from a bar left as it was made.
-//! The title is the bar's Text (crate::editor::property::app_bar_title): it has its own panel.
-
 use crate::core::bindings::BindingDart;
 use crate::editor::property::inspector::Fresh;
 use crate::studio::*;
@@ -20,10 +10,6 @@ use crate::editor::Editor;
 
 pub use crate::core::model::page_options::AppBarOptions as Options;
 
-// ---------------------------------------------------------------- model
-
-
-/// The page bindings the bar's ⚙ set (`Page::bindings`).
 pub const VISIBLE: &str = "app_bar.visible";
 pub const FILL: &str = "app_bar.fill";
 pub const ELEVATION: &str = "app_bar.elevation";
@@ -32,22 +18,17 @@ pub const BUTTON_COLOR: &str = "app_bar.button_color";
 pub const PINNED: &str = "app_bar.pinned";
 pub const CENTER_TITLE: &str = "app_bar.center_title";
 
-/// The bar's heights: AppBar Height, Toolbar Height, Expanded Height, Collapsed Height, Bottom Height.
 pub const HEIGHTS: [&str; 5] = ["appbar", "toolbar", "expanded", "collapsed", "bottom"];
 
-/// The Bottom Height a new bottom section has (27-bottom-section-on).
 pub const BOTTOM_HEIGHT: f32 = 70.0;
 
-/// A height as set: in points, in % of the screen's height, or ∞.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Height { Px(f32), Percent(f32), Infinite }
 
 impl Height {
-    /// In points on a screen `screen` high.
     pub fn points(self, screen: f32) -> f32 {
         match self { Height::Px(v) => v, Height::Percent(v) => screen * v / 100.0, Height::Infinite => screen }
     }
-    /// As Dart.
     pub fn dart(self) -> String {
         match self {
             Height::Px(v) => crate::export::codegen::dart_f32(v),
@@ -67,7 +48,6 @@ fn slot<'a>(bar: &'a mut AppBar, key: &str) -> &'a mut Option<f32> {
     }
 }
 
-/// The height `key` of the bar, None while unset.
 pub fn height(bar: &AppBar, key: &str) -> Option<Height> {
     if bar.options.infinite.iter().any(|k| k == key) { return Some(Height::Infinite); }
     let value = match key {
@@ -80,7 +60,6 @@ pub fn height(bar: &AppBar, key: &str) -> Option<Height> {
     Some(if bar.options.percent.iter().any(|k| k == key) { Height::Percent(value) } else { Height::Px(value) })
 }
 
-/// Whether the height `key` is in % (its PX | % switch).
 pub fn in_percent(bar: &AppBar, key: &str) -> bool { bar.options.percent.iter().any(|k| k == key) }
 
 fn set_flag(list: &mut Vec<String>, key: &str, on: bool) {
@@ -88,20 +67,16 @@ fn set_flag(list: &mut Vec<String>, key: &str, on: bool) {
     if on { list.push(key.to_string()); }
 }
 
-/// Sets the height `key`: a value (None: unset), ∞, and whether it is in %.
 pub fn set_height(bar: &mut AppBar, key: &str, value: Option<f32>, infinite: bool, percent: bool) {
     *slot(bar, key) = value.filter(|v| v.is_finite());
     set_flag(&mut bar.options.infinite, key, infinite);
     set_flag(&mut bar.options.percent, key, percent);
 }
 
-/// The name the bar goes by (the panel's name field, the Widget Tree's row).
 pub fn name(bar: &AppBar) -> &str {
     if bar.options.name.is_empty() { "AppBar" } else { &bar.options.name }
 }
 
-/// Add Background Widget: « AppBar Background » holding an Image that fills it, a photo as a new Image has
-/// (30-background-widget-on).
 pub fn new_background() -> Node {
     let mut image = Node::new(Kind::Image);
     image.props.width_mode = SizeMode::Fill;
@@ -113,23 +88,17 @@ pub fn new_background() -> Node {
     slot
 }
 
-/// The background's row in the Widget Tree.
 pub const BACKGROUND_NAME: &str = "AppBar Background";
 
-// ---------------------------------------------------------------- panel
-
-/// Whether the panel on the right shows the page's AppBar (its row picked in the Widget Tree).
 pub fn selected(editor: &Editor, ctx: &egui::Context) -> bool {
     editor.selected.is_none() && editor.page().is_some_and(|pg| pg.app_bar.is_some()
         && crate::editor::property::page_element(ctx, pg.id).as_deref() == Some("AppBar"))
 }
 
-/// The AppBar's tabs (07…09-hover-onglet-*): Properties, Actions, Animations.
 pub fn tabs() -> Vec<(RightTab, &'static str, &'static str)> {
     vec![(RightTab::Properties, "\u{e924}", "Properties"), (RightTab::Actions, "\u{e906}", "Actions"), (RightTab::Animations, "\u{e13c}", "Animations")]
 }
 
-/// The head's name field: the bar's name, kept when it is not « AppBar ».
 pub fn rename(editor: &mut Editor, name: &str) {
     if let Some(bar) = editor.page_mut().and_then(|pg| pg.app_bar.as_mut()) {
         bar.options.name = if name == "AppBar" { String::new() } else { name.to_string() };
@@ -141,13 +110,11 @@ pub fn current_name(editor: &Editor) -> String {
 }
 
 const LABEL: f32 = 12.5;
-/// What a section ending on a switch takes off before its line (the next title 52 under the switch's label).
 const LAST_ROW: f32 = -2.0;
 const TIP_WRAP: f32 = 280.0;
 
 fn label_font() -> FontId { FontId::proportional(LABEL) }
 
-/// A label that shows `tip` above it, centred, after the pointer rests on it (13-hover-show-default-button).
 fn label(ui: &mut Ui, text: &str, tip: Option<&str>) -> egui::Response {
     let r = ui.add(egui::Label::new(RichText::new(text).color(MUTED).font(label_font())).selectable(false).sense(Sense::click()));
     if let Some(tip) = tip {
@@ -157,13 +124,11 @@ fn label(ui: &mut Ui, text: &str, tip: Option<&str>) -> egui::Response {
     r
 }
 
-/// « Label [⚙] ……… (switch) » on a 34-high row; a click on the label flips the switch too.
 #[allow(clippy::too_many_arguments)]
 fn switch_row(ui: &mut Ui, text: &str, tip: Option<&str>, var: Option<(u64, &'static str, &mut Bindings, &[Choice])>, on: &mut bool) -> bool {
     switch_row_locked(ui, text, tip, var, on, false)
 }
 
-/// switch_row with its switch greyed and fixed when `locked` (the label keeps its colour: 30-background-widget-on).
 fn switch_row_locked(ui: &mut Ui, text: &str, tip: Option<&str>, var: Option<(u64, &'static str, &mut Bindings, &[Choice])>, on: &mut bool, locked: bool) -> bool {
     let mut changed = false;
     fullapp_ui::control::horizontal(ui, 34.0, |ui| {
@@ -190,7 +155,6 @@ fn switch_row_locked(ui: &mut Ui, text: &str, tip: Option<&str>, var: Option<(u6
     changed
 }
 
-/// « Label [⚙] » above its control.
 fn field_label(ui: &mut Ui, text: &str, var: Option<(u64, &'static str, VarType, &mut Bindings, &[Choice])>) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
@@ -201,7 +165,6 @@ fn field_label(ui: &mut Ui, text: &str, var: Option<(u64, &'static str, VarType,
     });
 }
 
-/// A value bound by its ⚙: FlutterFlow's chip in place of the control.
 fn bound_chip(ui: &mut Ui, key: &'static str, ty: VarType, bindings: &mut Bindings) -> bool {
     let Some(b) = bindings.get(key).cloned() else { return false };
     let chip = crate::core::bindings::chip(ui, key, crate::core::bindings::type_glyph(b.ty.unwrap_or(ty), false), &crate::core::bindings::describe(&b), false);
@@ -209,8 +172,6 @@ fn bound_chip(ui: &mut Ui, key: &'static str, ty: VarType, bindings: &mut Bindin
     true
 }
 
-/// One of the bar's heights as the original draws it (01-panneau-haut: « AppBar Height » with PX | % on its row, then
-/// a 30-high box with ∞ for those that take it); `tip` on the label (24-hover-expanded-height).
 fn height_cell(ui: &mut Ui, bar: &mut AppBar, page: u64, key: &str, text: &str, tip: Option<&str>, infinity: bool) {
     ui.add_space(1.0);
     let top = ui.cursor().min;
@@ -258,7 +219,6 @@ fn height_cell(ui: &mut Ui, bar: &mut AppBar, page: u64, key: &str, text: &str, 
     }
 }
 
-/// A number in a 30-high outlined box `width` wide, its text 10 in (01-panneau-haut: Elevation « 2.0 »).
 fn number_field(ui: &mut Ui, salt: impl std::hash::Hash, width: f32, value: &mut f32) {
     let key = ui.make_persistent_id(("app-bar-number", salt));
     let mut text: String = ui.data(|d| d.get_temp(key)).unwrap_or_else(|| crate::render::shaders::dart_double(*value as f64));
@@ -274,14 +234,12 @@ fn number_field(ui: &mut Ui, salt: impl std::hash::Hash, width: f32, value: &mut
     if response.has_focus() { ui.data_mut(|d| d.insert_temp(key, text)); } else { ui.data_mut(|d| d.remove::<String>(key)); }
 }
 
-/// The AppBar's Properties tab (01…03-panneau-*).
 pub fn properties(editor: &mut Editor, ui: &mut Ui) {
     let theme = editor.project.theme.clone();
     let q = editor.prop_query.clone();
     let choices = crate::editor::property::inspector::scoped_choices(editor);
     let spacing_tokens: Vec<(String, f32)> = crate::editor::theme::token_rows(&editor.project, &crate::core::project_setting::theme::SPACING).into_iter()
         .filter_map(|r| Some((r.first()?.clone(), r.get(1)?.parse::<f32>().ok()?))).collect();
-    // Sections read the kind for their ⓘ descriptions (crate::editor::property::section_info).
     ui.data_mut(|d| d.insert_temp(egui::Id::new("right_panel_kind"), "AppBar".to_string()));
     let Some(pg) = editor.page_mut() else { return };
     let page = pg.id;
@@ -289,9 +247,7 @@ pub fn properties(editor: &mut Editor, ui: &mut Ui) {
     let Some(bar) = pg.app_bar.as_mut() else { return };
     let mut background_added = false;
 
-    // Visibility: Conditional only (no Responsive, no Opacity for the AppBar).
     section(ui, &q, "Visibility", "conditional", |ui| {
-        // Conditional sits 30 under the title (01-panneau-haut: 219 → 249), 7 closer than the other sections' rows.
         ui.add_space(-6.0);
         let mut on = bar.options.conditional;
         if switch_row(ui, "Conditional", None, None, &mut on) {
@@ -303,9 +259,7 @@ pub fn properties(editor: &mut Editor, ui: &mut Ui) {
         }
     });
 
-    // Background Color, Elevation, Show Default Button (Default Button Color): a block without a title.
     section(ui, &q, "\0AppBar", "background color elevation show default button color", |ui| {
-        // Background Color 48 under Conditional (01-panneau-haut: 249 → 297).
         ui.add_space(1.0);
         if matches_query(&q, "Background Color") || matches_query(&q, "AppBar") {
             field_label(ui, "Background Color", Some((page, FILL, VarType::Color, bindings, &choices)));
@@ -333,8 +287,6 @@ pub fn properties(editor: &mut Editor, ui: &mut Ui) {
                 }
             }
         }
-        // The next title 52 under the last switch's label (01-panneau-haut: 434 → 486), the block's line 2 higher;
-        // 54 under Default Button Color's box (20-show-default-button-on).
         ui.add_space(if bar.back_button || bindings.contains_key(BACK_BUTTON) { -7.0 } else { LAST_ROW - 9.0 });
     });
 
@@ -380,7 +332,6 @@ pub fn properties(editor: &mut Editor, ui: &mut Ui) {
     });
 
     section(ui, &q, "Background Properties", "add background widget edit in ui builder", |ui| {
-        // Once added, the switch stays on and greyed: the background goes by deleting its widget (or undoing).
         let mut on = bar.options.background.is_some();
         if on {
             switch_row_locked(ui, "Add Background Widget", Some(BACKGROUND_TIP), None, &mut on, true);
@@ -398,12 +349,10 @@ pub fn properties(editor: &mut Editor, ui: &mut Ui) {
     let _ = background_added;
 }
 
-/// FlexibleSpaceBar's own title padding (left, top, right, bottom): 72 at the start and 16 below, 16 below when centred.
 pub fn default_title_padding(centred: bool) -> [f32; 4] {
     if centred { [0.0, 0.0, 0.0, 16.0] } else { [72.0, 0.0, 0.0, 16.0] }
 }
 
-/// « AppBar( … ) » with the arguments typed between, as a widget's Additional Flutter Properties.
 fn additional_editor(ui: &mut Ui, text: &mut String) {
     let mono = FontId::monospace(12.0);
     egui::Frame::new().fill(Color32::from_rgb(0x14, 0x18, 0x1A)).stroke(Stroke::new(1.0, Color32::from_rgb(0x26, 0x2B, 0x32)))
@@ -425,7 +374,6 @@ pub const EXPANDED_HEIGHT_TIP: &str = "The overall expanded height of the Sliver
 pub const COLLAPSED_HEIGHT_TIP: &str = "The collapsed height of the SliverAppBar toolbar (typically unset). This does not include the Bottom section height. By default this will be just the Toolbar height.";
 pub const BACKGROUND_TIP: &str = "Add a background widget to the AppBar that will be stacked behind the Toolbar (leading, title, actions) and the Bottom section. If the AppBar is collapsible (SliverAppBar), it will only show while the AppBar is expanded.";
 
-/// The ⓘ of the AppBar's section titles (16-hover-info-layout, 26-hover-info-behavior).
 pub fn section_info(title: &str) -> Option<&'static str> {
     match title {
         "AppBar Behavior" => Some("Configure properties related to how this AppBar should behave."),
@@ -434,7 +382,6 @@ pub fn section_info(title: &str) -> Option<&'static str> {
     }
 }
 
-/// The Actions tab: the AppBar has no trigger of its own, only Action Blocks (32-onglet-actions).
 pub fn actions(editor: &mut Editor, ui: &mut Ui) {
     ui.add_space(2.0);
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
@@ -448,7 +395,6 @@ pub fn actions(editor: &mut Editor, ui: &mut Ui) {
     crate::editor::property::action_blocks_view(editor, ui);
 }
 
-/// The Animations tab: « Animations not allowed for AppBar » (33-onglet-animations).
 pub fn animations(ui: &mut Ui) {
     ui.add_space(3.0);
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::hover());
@@ -458,8 +404,6 @@ pub fn animations(ui: &mut Ui) {
     ui.painter().text(rect.left_center() + vec2(38.0, 0.0), Align2::LEFT_CENTER, "Animations not allowed for AppBar", FontId::proportional(13.0), TEXT);
 }
 
-/// ◇ « Convert to reusable custom component. »: a component made from the bar (a Container of its colour and height
-/// holding its title), its name « AppBarComponent » (then 2, 3…); the page keeps its bar.
 pub fn convert_to_component(editor: &mut Editor) {
     let Some(page) = editor.page() else { return };
     let Some(bar) = page.app_bar.as_ref() else { return };
@@ -473,7 +417,6 @@ pub fn convert_to_component(editor: &mut Editor) {
     if bar.leading.is_none() && bar.actions.is_empty() {
         root.children.extend(title);
     } else {
-        // Its Leading, its title taking the room left, its Actions, in a Row as the toolbar places them.
         let mut row = Node::new(Kind::Row);
         row.props.width_mode = SizeMode::Fill;
         row.children.extend(bar.leading.as_deref().map(Node::cloned_fresh));
@@ -486,7 +429,6 @@ pub fn convert_to_component(editor: &mut Editor) {
     editor.toast(format!("Converted the AppBar to {name}"));
 }
 
-/// « Save this widget block as a template »: a page template holding the bar alone.
 pub fn save_as_template(editor: &mut Editor) {
     let Some(page) = editor.page() else { return };
     let mut template = page.clone();
@@ -498,10 +440,6 @@ pub fn save_as_template(editor: &mut Editor) {
     }
 }
 
-// ---------------------------------------------------------------- canvas
-
-/// The toolbar's and the bottom section's heights on the canvas, in points: the Toolbar Height (else the AppBar
-/// Height, else `default`), a collapsible bar's Expanded Height in place of both, on a screen `screen` high.
 pub fn canvas_heights(bar: &AppBar, default: f32, screen: f32) -> (f32, f32) {
     let get = |key: &str| height(bar, key).map(|h| h.points(screen).clamp(0.0, screen.max(0.0)));
     let toolbar = get("toolbar").or_else(|| (!bar.options.collapsible).then(|| get("appbar")).flatten()).unwrap_or(default);
@@ -512,8 +450,6 @@ pub fn canvas_heights(bar: &AppBar, default: f32, screen: f32) -> (f32, f32) {
     }
 }
 
-/// Where the title is drawn and how it is aligned: in the toolbar `row` (centred, or at `x` after the leading
-/// button), or with Use Flexible Space at the bottom of the bar, inside its Title Padding (29-flexible-space-on).
 pub fn title_anchor(bar: &AppBar, row: Rect, whole: Rect, x: f32, s: f32) -> (egui::Pos2, Align2) {
     if bar.options.flexible_space {
         let [left, _, right, bottom] = bar.options.title_padding.unwrap_or_else(|| default_title_padding(bar.center_title));
@@ -524,7 +460,6 @@ pub fn title_anchor(bar: &AppBar, row: Rect, whole: Rect, x: f32, s: f32) -> (eg
     if bar.center_title { (row.center(), Align2::CENTER_CENTER) } else { (pos2(x, row.center().y), Align2::LEFT_CENTER) }
 }
 
-/// The background's Image filling the bar (its photo, cover), behind the toolbar.
 pub fn paint_background(painter: &egui::Painter, bar: &AppBar, rect: Rect, corners: CornerRadius) {
     let Some(image) = bar.options.background.as_ref().and_then(|b| b.children.first()).filter(|n| n.kind == Kind::Image) else { return };
     let source = if image.props.image_path().is_empty() { crate::widget::image::sample_photo(&image.props) } else { image.props.image_path().clone() };
@@ -533,7 +468,6 @@ pub fn paint_background(painter: &egui::Painter, bar: &AppBar, rect: Rect, corne
     let _ = corners;
 }
 
-/// The selected bar on the canvas: a 1-point SELECTION_TEAL outline and its name on a tag in its top left corner.
 pub fn paint_selection(painter: &egui::Painter, rect: Rect, name: &str) {
     let teal = crate::editor::canvas::SELECTION_TEAL;
     painter.rect_stroke(rect, CornerRadius::same(2), Stroke::new(1.0, teal), StrokeKind::Inside);
@@ -543,24 +477,16 @@ pub fn paint_selection(painter: &egui::Painter, rect: Rect, name: &str) {
     painter.galley(tag.min + vec2(6.0, 1.0), g, Color32::WHITE);
 }
 
-// ---------------------------------------------------------------- export
-
-/// What the page's file says of its bar, made in crate::export::codegen::page: the title's code, the leading button's lines
-/// (`leading:` and `iconTheme:`, empty without), and the App Bar settings' toolbar height when they set one.
 pub struct Parts<'a> {
     pub title: &'a str,
     pub leading_lines: &'a str,
     pub has_back: bool,
     pub settings_toolbar: Option<f32>,
-    /// The Leading widget's code (`AppBar::leading`), the Actions' (`AppBar::actions`) and the Bottom's
-    /// (`AppBar::bottom`).
     pub leading: Option<&'a str>,
     pub actions: &'a [String],
     pub bottom: Option<&'a str>,
 }
 
-/// The bar as the Scaffold's `appBar:` lines, or, collapsible, as the SliverAppBar of the body's NestedScrollView
-/// (the second value: the sliver's lines, and the first empty).
 pub fn scaffold_code(project: &Project, page: &Page, ab: &AppBar, parts: &Parts) -> (String, Option<String>) {
     use crate::export::codegen::{color, dart_f32};
     let o = &ab.options;
@@ -569,7 +495,6 @@ pub fn scaffold_code(project: &Project, page: &Page, ab: &AppBar, parts: &Parts)
     if o.collapsible {
         args.push(format!("pinned: {}", bound(PINNED).unwrap_or_else(|| o.pinned.to_string())));
         args.push(format!("floating: {}", o.floating));
-        // Snap needs Floating (SliverAppBar's assertion).
         if o.snap && o.floating { args.push("snap: true".into()); }
         if let Some(h) = height(ab, "expanded") { args.push(format!("expandedHeight: {}", h.dart())); }
         if let Some(h) = height(ab, "collapsed") { args.push(format!("collapsedHeight: {}", h.dart())); }
@@ -637,7 +562,6 @@ pub fn scaffold_code(project: &Project, page: &Page, ab: &AppBar, parts: &Parts)
     (format!("        appBar: {bar},\n"), None)
 }
 
-/// A collapsible bar: whether its header floats (`NestedScrollView.floatHeaderSlivers`).
 pub fn floats(ab: &AppBar) -> bool { ab.options.floating }
 
 #[cfg(test)]
@@ -652,7 +576,6 @@ mod tests {
 
     fn page_code(p: &Project) -> String { crate::export::codegen::page_file(p, &p.pages[1]).text }
 
-    /// A bar left as it was made saves as before: no `options` in the project, and an older project reads the same.
     #[test]
     fn an_unchanged_bar_saves_as_before_and_an_older_one_reads_the_same() {
         let p = project();
@@ -662,7 +585,6 @@ mod tests {
         assert_eq!(back.pages[1].app_bar, p.pages[1].app_bar);
     }
 
-    /// Every setting of the panel is saved with the project and read back.
     #[test]
     fn the_panels_settings_are_saved_and_read_back() {
         let mut p = project();
@@ -695,7 +617,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// The canvas: the bottom section adds its height (27-bottom-section-on: 70 more), % is of the screen, ∞ fills it.
     #[test]
     fn heights_on_the_canvas() {
         let mut bar = AppBar::default();
@@ -706,12 +627,10 @@ mod tests {
         assert_eq!(canvas_heights(&bar, 56.0, 800.0), (80.0, 70.0));
         set_height(&mut bar, "toolbar", None, true, false);
         assert_eq!(canvas_heights(&bar, 56.0, 800.0).0, 800.0);
-        // A collapsible bar shows its Expanded Height.
         let mut bar = AppBar::default();
         bar.options.collapsible = true;
         set_height(&mut bar, "expanded", Some(150.0), false, false);
         assert_eq!(canvas_heights(&bar, 56.0, 800.0), (56.0, 94.0));
-        // The title: centred, after the leading button, or in the flexible space's padding (72 in, 16 up).
         let row = Rect::from_min_size(pos2(0.0, 0.0), vec2(390.0, 56.0));
         assert_eq!(title_anchor(&bar, row, row, 16.0, 1.0), (pos2(16.0, 28.0), Align2::LEFT_CENTER));
         bar.options.flexible_space = true;
@@ -720,7 +639,6 @@ mod tests {
         assert_eq!(title_anchor(&bar, row, row, 16.0, 1.0), (pos2(195.0, 40.0), Align2::CENTER_BOTTOM));
     }
 
-    /// An unchanged bar's code is the one written before; each setting changes it as FlutterFlow writes it.
     #[test]
     fn each_setting_changes_the_exported_bar() {
         let mut p = project();
@@ -744,7 +662,6 @@ mod tests {
         assert!(page_code(&p).contains("background: "), "{}", page_code(&p));
         edit(&mut p, &|b| b.options.additional = "scrolledUnderElevation: 0.0,".into());
         assert!(page_code(&p).contains("          scrolledUnderElevation: 0.0,\n"));
-        // Collapsible: a SliverAppBar over the body in a NestedScrollView, Pinned and Floating as set.
         edit(&mut p, &|b| { b.options.collapsible = true; b.options.pinned = true; set_height(b, "expanded", Some(200.0), false, false); });
         let code = page_code(&p);
         assert!(!code.contains("appBar:"), "{code}");
@@ -752,7 +669,6 @@ mod tests {
         assert!(code.contains("          body: Builder(\n            builder: (context) {\n              return "), "{code}");
     }
 
-    /// Visibility › Conditional: the bar only while its condition holds.
     #[test]
     fn a_conditional_bar_is_written_with_its_condition() {
         let mut p = project();
@@ -764,8 +680,6 @@ mod tests {
         assert!(code.contains("appBar: ") && code.contains("\n          ? AppBar(") && code.contains("          : null,\n"), "{code}");
     }
 
-    /// `FULLAPP_APP_BAR_SAMPLE=<file> cargo test write_sample -- --ignored`: a project using every setting (one page
-    /// with a bar of each kind), for `fullapp --export <dir> --project <file>` and `flutter analyze`.
     #[test]
     #[ignore]
     fn write_sample() {
@@ -806,7 +720,6 @@ mod tests {
     }
 }
 
-/// The bar's ID in the head's tooltip (04-hover-titre-type: « ID: AppBar_owy8itgw »): stable for its page.
 pub fn id_text(page: &Page) -> String {
     format!("AppBar_{}", crate::export::project_yaml::key(page.id.rotate_left(17) ^ 0xA99B_A12B))
 }

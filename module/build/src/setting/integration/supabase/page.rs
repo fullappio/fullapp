@@ -1,15 +1,3 @@
-//! INTEGRATIONS › Supabase as FlutterFlow Studio 7.2.44 draws it, measured on its captures
-//! (evidence/settings-parite-20261121/flutterflow/06-integrations/01-supabase, 1600×1000): the folding « Connection »
-//! card and its two tabs (Supabase OAuth, Self-hosted), the self-hosted switch, API URL (a text, or a variable: the
-//! « Set Variable » panel, Combine Text and the constants) and API key (its dots and its eye), the « Stored key » row
-//! that names the key from its prefix (publishable, secret, legacy anon or service_role JWT, unrecognised) with the
-//! warnings of a secret or legacy key, and « Get schema » with its « Enter secret key » dialog.
-//!
-//! The settings are the project's: `supabase.enabled` (the self-hosted connection), `supabase.url`,
-//! `supabase.anon_key` and `supabase.url_variable` (the URL's variable, JSON), each of them per environment
-//! (`dev_environment::connection`). Turning the connection off resets them (« Supabase Self Hosted Config:
-//! reset to default »). The exported app initialises Supabase with them (`project_settings`, SUPABASE_CODE).
-//! Where the original keeps a Combine Text that Cancel was pressed on, FullApp gives back the value from before.
 use crate::studio::FlowApp;
 use crate::core::model::Project;
 use crate::setting::project_setup::environment::model::{connection, connection_value};
@@ -38,20 +26,15 @@ pub const ENTER_KEY: &str = "Enter a key.";
 pub const PUBLISHABLE_KEY: &str = "This is a publishable key. Reading the schema needs a secret key (sb_secret_...).";
 pub const UNREACHABLE: &str = "This instance could not be reached from your browser or from FullApp's servers. If it is on a private network, open this page from a machine that can reach it and allow requests from this editor. Otherwise check the API URL.";
 
-/// The constants a String may be set from (the original lists the non-text ones too).
 pub const CONSTANTS: &[(&str, char)] = &[
     ("Empty String", icon::TYPE), ("True", icon::TOGGLE_LEFT), ("False", icon::TOGGLE_LEFT), ("Null", icon::CIRCLE_HELP),
     ("Breakpoint Small", icon::PERCENT), ("Breakpoint Medium", icon::PERCENT), ("Breakpoint Large", icon::PERCENT),
     ("Infinity", icon::PERCENT), ("Empty List", icon::CIRCLE_HELP),
 ];
 
-// ------------------------------------------------------------------------------------------------ the key
-
-/// What the API key is, read from its prefix (the « Stored key » pill).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum KeyKind { Unrecognised, Publishable, Secret, LegacyAnon, LegacyServiceRole }
 
-/// A JWT's role (its payload's « role »), None when the key isn't a JWT.
 fn jwt_role(key: &str) -> Option<String> {
     let parts: Vec<&str> = key.split('.').collect();
     if parts.len() != 3 || !parts[0].starts_with("eyJ") { return None; }
@@ -60,7 +43,6 @@ fn jwt_role(key: &str) -> Option<String> {
     v.get("role").and_then(|r| r.as_str()).map(String::from)
 }
 
-/// Base64url without padding (a JWT's parts), or None.
 fn base64url(s: &str) -> Option<Vec<u8>> {
     let mut bits = 0u32;
     let mut n = 0;
@@ -106,7 +88,6 @@ impl KeyKind {
     }
 }
 
-/// The key as the « Stored key » row shows it: its prefix, four dots, and the last four of a publishable key.
 pub fn masked(key: &str) -> String {
     let key = key.trim();
     match key_kind(key) {
@@ -121,12 +102,8 @@ pub fn masked(key: &str) -> String {
     }
 }
 
-// ------------------------------------------------------------------------------------------------ the URL's variable
-
-/// The API URL set from a variable: a Combine Text (its texts, the default value) or a constant.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct UrlVariable {
-    /// « combine » or « constant ».
     pub source: String,
     #[serde(default)]
     pub texts: Vec<String>,
@@ -139,11 +116,9 @@ pub struct UrlVariable {
 impl UrlVariable {
     pub fn combine() -> Self { UrlVariable { source: "combine".into(), texts: vec![String::new()], ..Default::default() } }
     pub fn constant(name: &str) -> Self { UrlVariable { source: "constant".into(), constant: name.into(), ..Default::default() } }
-    /// The field's text: « Text Combination », or the constant's name.
     pub fn describe(&self) -> String {
         if self.source == "constant" { self.constant.clone() } else { "Text Combination".into() }
     }
-    /// The value it gives: the texts joined (the default when that's empty), a constant's text.
     pub fn value(&self) -> String {
         if self.source == "constant" {
             return match self.constant.as_str() { "True" => "true", "False" => "false", "Infinity" => "Infinity", _ => "" }.into();
@@ -167,12 +142,10 @@ impl Field {
 
 pub fn url_variable(p: &Project) -> Option<UrlVariable> { variable(p, Field::Url) }
 
-/// A field's variable (`supabase.url` or `supabase.anon_key`), kept under « …_variable ».
 pub fn variable(p: &Project, field: Field) -> Option<UrlVariable> {
     serde_json::from_str(&connection_value(p, &field.variable())).ok()
 }
 
-/// The URL the app connects to: the variable's value, else the URL typed.
 pub fn api_url(p: &Project) -> String {
     match url_variable(p) { Some(v) => v.value(), None => connection_value(p, &supabase::URL) }.trim().to_string()
 }
@@ -185,15 +158,12 @@ fn set_conn(p: &mut Project, key: &setting::Key, value: impl Into<String>) {
     key.set(p, value);
 }
 
-/// « Supabase Self Hosted Config: reset to default »: the switch off forgets the URL, its variable and the key in
-/// every environment.
 pub fn reset(p: &mut Project) {
     let fields: [&setting::Key; 4] = [&supabase::URL, &supabase::ANON_KEY, &supabase::URL_VARIABLE, &supabase::ANON_KEY_VARIABLE];
     p.settings.retain(|k, _| !fields.iter().any(|f| k == f.name() || (k.starts_with(crate::core::project_setting::environment::PREFIX) && k.ends_with(&format!(".{}", f.name())))));
     supabase::ENABLED.set(p, false);
 }
 
-/// The Issues panel's « Supabase Setup » errors (as the original words them).
 pub fn issues(p: &Project) -> Vec<(u8, String)> {
     let mut v = vec![];
     if !supabase::ENABLED.on(p) { return v; }
@@ -202,7 +172,6 @@ pub fn issues(p: &Project) -> Vec<(u8, String)> {
     let key_absent = !connection(p, &supabase::ANON_KEY).is_set(p) && variable(p, Field::AnonKey).is_none();
     if !url_set { v.push((2, "Supabase Setup: Project uses Supabase but Project URL is not valid".into())); }
     if key.is_empty() {
-        // Never given: « not valid »; emptied: « not specified » (the original's two messages).
         if key_absent && !url_set { v.push((2, "Supabase Setup: Project uses Supabase but API key is not valid".into())); }
         else { v.push((2, "Supabase Setup: Project uses Supabase but API key is not specified".into())); }
     } else if key_kind(&key).secret() {
@@ -212,13 +181,9 @@ pub fn issues(p: &Project) -> Vec<(u8, String)> {
     v
 }
 
-// ------------------------------------------------------------------------------------------------ the state
-
-/// What the page keeps between frames (not the project): the tab, the panel, the dialog, the request.
 #[derive(Clone, Default)]
 struct View {
     tab: usize,
-    /// The pass the page was last drawn on: back on the page, the tab is Supabase OAuth again.
     pass: u64,
     panel: Option<Panel>,
     dialog: Option<Dialog>,
@@ -227,13 +192,9 @@ struct View {
 
 #[derive(Clone, Default)]
 struct Panel {
-    /// The field it sets: `supabase.url` or `supabase.anon_key`.
     target: Field,
-    /// The panel's top (it opens beside its button).
     top: f32,
-    /// None: the list of sources; Some: the Combine Text being edited.
     editing: Option<UrlVariable>,
-    /// The variable before the panel opened (Cancel gives it back).
     before: Option<UrlVariable>,
     constants_open: bool,
     query: String,
@@ -244,7 +205,6 @@ struct Panel {
 struct Dialog { key: String, error: Option<&'static str>, shown: bool }
 
 impl Dialog {
-    /// The key typed shows by default (the original's field opens with its eye struck through).
     fn new() -> Self { Dialog { shown: true, ..Default::default() } }
 }
 
@@ -265,7 +225,6 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     fullapp_ui::control::set(&ctx, VIEW, v);
 }
 
-/// The schema request's answer: the tables imported, or the instance that couldn't be reached.
 fn poll(app: &mut FlowApp, ctx: &egui::Context, v: &mut View) {
     let Some(job) = v.fetching.clone() else { return };
     let done = job.lock().ok().and_then(|mut j| j.take());
@@ -284,7 +243,6 @@ fn content(app: &mut FlowApp, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
     let origin = ui.cursor().top();
     kit::header_chips(ui, x, "Supabase", &[(icon::BOOK_OPEN, "Docs", DOCS)], &[(SUBTITLE, None)]);
     kit::goto(ui, origin + 92.0);
-    // The local backend (crate::run::local_backend): its block above the connection.
     if crate::run::local_backend::supabase(&app.project) {
         let top = ui.cursor().top();
         let area = Rect::from_min_size(egui::pos2(x, top), vec2(fullapp_ui::control::WIDE, 600.0));
@@ -304,8 +262,6 @@ fn oauth(ui: &mut Ui, x: f32, top: f32) {
     text(ui, pos2(x, top + 133.0), Align2::LEFT_CENTER, SIGN_IN, regular(BODY), Color32::from_rgb(0xD6, 0xDA, 0xDF));
     let b = Rect::from_min_size(pos2(x, top + 154.5), vec2(185.0, 32.0));
     let w = kit::accent_button(ui, b, icon::ZAP, "Connect to Supabase", Id::new("supabase-connect"), true, regular(BODY));
-    // The OAuth sign-in is FlutterFlow's own (its client and its servers): FullApp opens Supabase's dashboard, where
-    // the project's URL and publishable key are, to be set in Self-hosted.
     if w.clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab(OAUTH_URL)); }
     kit::goto(ui, top + 210.0);
 }
@@ -321,10 +277,8 @@ fn self_hosted(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32,
         if nv { supabase::ENABLED.set(p, true); } else { reset(p); v.panel = None; }
     }
     if !on { kit::goto(ui, top + 210.0); return; }
-    // The fields stop 40 inside the card (the warnings 24).
     let half = (right - 16.0 - x - 16.0) / 2.0;
     let key_x = x + half + 16.0;
-    // API URL: its label, ⓘ and variable button; its field, or its variable.
     let (_, info) = kit::label_info(ui, x, top + 177.0, "API URL", Some(TIP_URL));
     let var_at = pos2(info.map_or(x + 70.0, |r| r.center().x + 24.0), top + 177.5);
     if variable_button(ui, var_at, Id::new("supabase-url-var")) { open_panel(p, v, Field::Url, var_at.y - 60.0); }
@@ -342,7 +296,6 @@ fn self_hosted(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32,
         let e = kit::field_with(ui, url_rect, Id::new("supabase-url"), &saved, hint, kit::any, Border::Normal, FieldOptions { clear: true, ..Default::default() });
         if e.changed { set_conn(p, &supabase::URL, e.text.trim().to_string()); }
     }
-    // API key: a secret field.
     let (_, info) = kit::label_info(ui, key_x, top + 177.0, "API key", Some(TIP_KEY));
     let kvar_at = pos2(info.map_or(key_x + 70.0, |r| r.center().x + 24.0), top + 177.5);
     if variable_button(ui, kvar_at, Id::new("supabase-key-var")) { open_panel(p, v, Field::AnonKey, kvar_at.y - 60.0); }
@@ -358,7 +311,6 @@ fn self_hosted(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32,
         if e.changed { set_conn(p, &supabase::ANON_KEY, e.text.trim().to_string()); }
         e.text
     };
-    // Get schema: once both are given.
     let ready = !api_url(p).is_empty() && !api_key(p).is_empty();
     let b = Rect::from_min_size(pos2(x, top + 250.5), vec2(126.0, 32.0));
     let fetching = v.fetching.is_some() || v.dialog.is_some();
@@ -371,7 +323,6 @@ fn self_hosted(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32,
     };
     if !ready { kit::tip_below(ui, Id::new("supabase-schema-tip"), resp.rect, TIP_SCHEMA); }
     if ready && !fetching && resp.clicked() { v.dialog = Some(Dialog::new()); }
-    // Stored key: what the key is, and the warning of a secret or legacy one.
     let key = key_text.trim().to_string();
     if key.is_empty() { kit::goto(ui, top + 305.5); return; }
     let kind = key_kind(&key);
@@ -406,7 +357,6 @@ fn self_hosted(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32,
     kit::goto(ui, rect.bottom() + 24.0);
 }
 
-/// A field set from a variable: its type, its name in orange, the pencil that opens it.
 fn bound_field(p: &Project, ui: &mut Ui, v: &mut View, rect: Rect, var: &UrlVariable, target: Field) {
     kit::field_frame(ui, rect, false, Border::Normal);
     text(ui, pos2(rect.left() + 17.0, rect.center().y), Align2::CENTER_CENTER, &icon::TYPE.to_string(), lucide(12.5), MUTED);
@@ -422,7 +372,6 @@ fn bound_field(p: &Project, ui: &mut Ui, v: &mut View, rect: Rect, var: &UrlVari
     }
 }
 
-/// The key's pill: its kind in its colour, a thin edge of it, left at `x`.
 fn pill(ui: &Ui, x: f32, cy: f32, label: &str, color: Color32) -> Rect {
     let galley = ui.painter().layout_no_wrap(label.to_string(), regular(NOTE), color);
     let rect = Rect::from_min_size(pos2(x, cy - 10.0), vec2(galley.size().x + 16.0, 20.0));
@@ -431,13 +380,11 @@ fn pill(ui: &Ui, x: f32, cy: f32, label: &str, color: Color32) -> Rect {
     rect
 }
 
-/// The orange « Set from variable » button (its tooltip under it); clicked.
 fn variable_button(ui: &mut Ui, at: egui::Pos2, id: Id) -> bool {
     let r = Rect::from_center_size(at, vec2(18.0, 18.0));
     let resp = ui.interact(r, id, Sense::click());
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     ui.painter().text(at, Align2::CENTER_CENTER, "\u{e986}", egui::FontId::new(13.0, egui::FontFamily::Name("flutterflow-icons".into())), VARIABLE_ORANGE);
-    // Its tooltip opens a little lower than under the glyph (over the field), as the original's.
     kit::tip_below(ui, id.with("tip"), r.translate(vec2(0.0, 10.0)), "Set from variable");
     resp.clicked()
 }
@@ -446,8 +393,6 @@ fn open_panel(p: &Project, v: &mut View, target: Field, top: f32) {
     v.panel = Some(Panel { target, top, before: variable(p, target), ..Default::default() });
 }
 
-/// The tables the schema gave (shown once fetched): their names and fields, as the original lists a connected
-/// project's.
 fn tables(p: &mut Project, ui: &mut Ui, _card: Rect, x: f32) {
     let list: Vec<_> = p.data_types.iter().filter(|t| t.folder == "Supabase").cloned().collect();
     if list.is_empty() { return; }
@@ -470,8 +415,6 @@ fn tables(p: &mut Project, ui: &mut Ui, _card: Rect, x: f32) {
     });
 }
 
-// ------------------------------------------------------------------------------------------------ the panel
-
 const PANEL_LEFT: f32 = 100.5;
 const PANEL_W: f32 = 308.0;
 const PANEL_H: f32 = 478.0;
@@ -489,7 +432,6 @@ fn panel(p: &mut Project, ctx: &egui::Context, v: &mut View) {
         let x = rect.left() + 11.5;
         let right = rect.right() - 11.5;
         if let Some(var) = pn.editing.as_mut() {
-            // The Combine Text: its header, its texts, its default value, its footer.
             text(ui, pos2(x, rect.top() + 20.0), Align2::LEFT_CENTER, "Set Variable", regular(NOTE), MUTED);
             text(ui, pos2(x, rect.top() + 41.0), Align2::LEFT_CENTER, "Type: String", semibold(BODY), TEXT);
             rule(ui, rect, rect.top() + 62.0);
@@ -499,14 +441,12 @@ fn panel(p: &mut Project, ctx: &egui::Context, v: &mut View) {
             text(ui, pos2(x, rect.top() + 133.0), Align2::LEFT_CENTER, &preview, regular(NOTE), VARIABLE_ORANGE);
             let pencil = pos2(rect.left() + 260.0, rect.top() + 86.0);
             if icon(ui, pencil, icon::PENCIL, Id::new("supabase-var-pencil"), Some("Change variable"), false) {
-                // Back to the sources: another variable may replace this one.
                 pn.editing = None;
                 return;
             }
             let dots = pos2(rect.left() + 286.0, rect.top() + 86.0);
             if icon(ui, dots, icon::ELLIPSIS_VERTICAL, Id::new("supabase-var-menu"), None, false) { pn.menu = !pn.menu; }
             rule(ui, rect, rect.top() + 154.0);
-            // The scrolling middle.
             let body_rect = Rect::from_min_max(pos2(rect.left() + 1.0, rect.top() + 155.0), pos2(rect.right() - 1.0, rect.bottom() - 57.0));
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body_rect).layout(egui::Layout::top_down(egui::Align::Min)));
             let mut remove_text = None;
@@ -538,7 +478,6 @@ fn panel(p: &mut Project, ctx: &egui::Context, v: &mut View) {
                 kit::goto(ui, y + 92.0);
             });
             if let Some(i) = remove_text { var.texts.remove(i); }
-            // The footer.
             rule(ui, rect, rect.bottom() - 56.0);
             if icon(ui, pos2(rect.left() + 29.5, rect.bottom() - 27.0), icon::TRASH, Id::new("supabase-var-remove"), Some("Remove variable"), true) { apply = Some(None); }
             let cancel = Rect::from_min_max(pos2(rect.left() + 125.5, rect.bottom() - 42.0), pos2(rect.left() + 199.5, rect.bottom() - 12.0));
@@ -546,7 +485,6 @@ fn panel(p: &mut Project, ctx: &egui::Context, v: &mut View) {
             let confirm = Rect::from_min_max(pos2(rect.left() + 209.5, rect.bottom() - 42.0), pos2(rect.left() + 288.5, rect.bottom() - 12.0));
             if kit::accent_button(ui, confirm, '\0', "Confirm", Id::new("supabase-var-confirm"), true, regular(BODY)).clicked() { apply = Some(Some(var.clone())); }
         } else {
-            // The sources: the search, Combine Text, the constants.
             text(ui, pos2(x, rect.top() + 21.0), Align2::LEFT_CENTER, "Set Variable", semibold(BODY), TEXT);
             text(ui, pos2(x, rect.top() + 42.0), Align2::LEFT_CENTER, "Type: String", regular(NOTE), MUTED);
             if icon(ui, pos2(rect.left() + 290.5, rect.top() + 23.0), icon::X, Id::new("supabase-var-close"), None, false) { apply = Some(pn.before.clone()); }
@@ -607,7 +545,6 @@ fn panel(p: &mut Project, ctx: &egui::Context, v: &mut View) {
             pn.menu = false;
         }
     }
-    // A click outside the panel or Escape: as Cancel.
     let outside = ctx.input(|i| i.pointer.any_pressed()) && !ctx.input(|i| i.pointer.interact_pos()).is_some_and(|p| rect.contains(p) || (pn.menu && Rect::from_min_size(pos2(rect.left() + 276.5, rect.top() + 102.0), vec2(238.0, 83.0)).contains(p)));
     if apply.is_none() && (outside || ctx.input(|i| i.key_pressed(Key::Escape))) && !close { apply = Some(pn.before.clone()); }
     match apply {
@@ -618,7 +555,6 @@ fn panel(p: &mut Project, ctx: &egui::Context, v: &mut View) {
                 None => {
                     let key = connection(p, &vkey);
                     key.clear(p);
-                    // Removed, the field is empty (not « Unset »), as the original shows it.
                     if pn.before.is_some() || pn.editing.is_some() { set_conn(p, &pn.target.key(), String::new()); }
                 }
             }
@@ -639,7 +575,6 @@ fn icon(ui: &mut Ui, at: egui::Pos2, g: char, id: Id, tooltip: Option<&str>, dan
     resp.clicked()
 }
 
-/// A row of the sources (32 high, lit under the pointer): its glyph at `gx`, its name after it, a chevron.
 #[allow(clippy::too_many_arguments)]
 fn source_row(ui: &mut Ui, panel: Rect, cy: f32, gx: f32, g: char, name: &str, chevron: Option<char>, id: Id) -> bool {
     let r = Rect::from_min_max(pos2(panel.left() + 4.0, cy - 15.0), pos2(panel.right() - 4.0, cy + 15.0));
@@ -659,8 +594,6 @@ fn menu_row(ui: &mut Ui, menu: Rect, cy: f32, g: char, name: &str, color: Color3
     text(ui, pos2(menu.left() + 36.0, cy), Align2::LEFT_CENTER, name, regular(BODY), color);
     resp.clicked()
 }
-
-// ------------------------------------------------------------------------------------------------ the dialog
 
 fn dialog(app: &mut FlowApp, ctx: &egui::Context, v: &mut View) {
     let Some(mut d) = v.dialog.take() else { return };
@@ -718,8 +651,6 @@ impl EnterPressed for kit::FieldEdit {
     fn enter_pressed(&self, ui: &Ui) -> bool { self.left && ui.input(|i| i.key_pressed(Key::Enter)) }
 }
 
-/// The schema request, in the background: the OpenAPI description of the API URL's REST endpoint, read with the
-/// secret key (a new secret key goes in « apikey » only; a service_role JWT also as the bearer).
 fn start_fetch(p: &Project, v: &mut View, key: String, kind: KeyKind, ctx: &egui::Context) {
     let url = api_url(p).trim_end_matches('/').to_string();
     let schema = supabase::SCHEMA.get(p);
@@ -733,16 +664,12 @@ fn start_fetch(p: &Project, v: &mut View, key: String, kind: KeyKind, ctx: &egui
     });
 }
 
-/// The request's headers: the key as « apikey » (and, a service_role JWT, as the bearer), the OpenAPI description of
-/// the schema asked.
 pub fn schema_headers(key: &str, kind: KeyKind, schema: &str) -> Vec<(String, String)> {
     let mut headers = vec![("apikey".to_string(), key.to_string()), ("Accept".into(), "application/openapi+json".into()), ("Accept-Profile".into(), schema.to_string())];
     if kind != KeyKind::Secret { headers.push(("Authorization".into(), format!("Bearer {key}"))); }
     headers
 }
 
-/// The answer, or the original's message when the instance can't be reached (any failure to connect, an URL that
-/// isn't one); an answer that is an error says it.
 pub fn fetch_schema(url: &str, headers: &[(String, String)]) -> Result<serde_json::Value, String> {
     if !(url.starts_with("https://") || url.starts_with("http://")) { return Err(UNREACHABLE.into()); }
     crate::setting::integration::service_request::request(&format!("{url}/rest/v1/"), headers, None).map_err(|e| {
@@ -810,7 +737,6 @@ mod tests {
         assert_eq!(fetch_schema("https://fake-test.invalid", &[]).unwrap_err(), UNREACHABLE);
     }
 
-    /// Get schema with a secret key reads a real instance (a local server here) and imports its tables.
     #[test]
     fn the_schema_of_a_real_instance_is_imported() {
         use std::io::{Read, Write};

@@ -10,7 +10,6 @@ use crate::ai::builder::AiBuilder;
 use crate::editor::Editor;
 use crate::run::localrun::LocalRun;
 
-/// Hash of every file under lib/ and pubspec.yaml, to tell what the agent changed.
 pub(crate) fn snapshot(dir: &Path) -> std::collections::BTreeMap<String, String> {
     let mut out = std::collections::BTreeMap::new();
     fn walk(base: &Path, d: &Path, out: &mut std::collections::BTreeMap<String, String>) {
@@ -32,8 +31,6 @@ pub(crate) fn snapshot(dir: &Path) -> std::collections::BTreeMap<String, String>
     out
 }
 
-/// Ignore a partially-written/invalid draft until it is complete. At the end,
-/// forward invalid edits too so apply_pending can report the actual error.
 pub(crate) fn publish_project(dir: &Path, base: &crate::core::model::Project, observed: &mut String,
     pending: &Shared<Option<String>>, final_scan: bool) -> bool {
     let Ok(text) = std::fs::read_to_string(dir.join(PROJECT_FILE)) else { return false };
@@ -44,12 +41,10 @@ pub(crate) fn publish_project(dir: &Path, base: &crate::core::model::Project, ob
     true
 }
 
-/// Send one message to the selected agent.
 pub fn send(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor, ctx: &egui::Context) {
     send_with(local, ai, editor, ctx, &[]);
 }
 
-/// Send, with `once`: rules allowed for this turn only ("Allow once", 0x3e227a0).
 pub fn send_with(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor, ctx: &egui::Context, once: &[String]) {
     send_turn(local, ai, editor, ctx, once, false);
 }
@@ -58,9 +53,6 @@ pub fn send_generation(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Ed
     send_turn(local, ai, editor, ctx, &[], true);
 }
 
-/// What the agent is sent for one message: the turn's rules for `mode` (`plan`, or editing), the project's skills,
-/// then the person's request. Err: a project skill is invalid.
-/// `export_note`: what the message says when the code couldn't be exported at the start of the turn.
 pub fn turn_prompt(project: &crate::core::model::Project, prompt: &str, mode: &str, export_note: Option<&str>) -> Result<String, String> {
     let contract = if mode == "plan" {
         "Inspect the editable builder project with read-only tools and explain your proposed changes. Keep the project unchanged during this planning turn."
@@ -68,47 +60,30 @@ pub fn turn_prompt(project: &crate::core::model::Project, prompt: &str, mode: &s
         "Apply requested changes directly to the editable builder project: edit the page and component Dart files of fullapp/dsl/ and apply them with --apply-dart (see AGENTS.md), or use the fullapp MCP tools or fullapp/project.json. Publish a first useful page/widget change early, then refine it; changes appear live in the builder. Keep UI in the builder project. Validate with --check-dart and --check-project from AGENTS.md. For builder-only edits, skip Flutter dependency installs, analysis and builds. Preview and Local Run are available to the person after generation; finish this turn after applying and checking the changes. Never start flutter run, a server, a watcher or another persistent command during this turn."
     };
     let skill_context = crate::ai::skills::agent_context(project)?;
-    // The best practices at Guide or more for this person, and a reminder (Settings › Best practices).
     let practices = crate::setting::project_setup::best_practice::rules::agent_context(project, &crate::setting::project_setup::best_practice::rules::personal());
     let note = export_note.map(|n| format!("{n}\n")).unwrap_or_default();
     Ok(format!("{contract}\n{note}{skill_context}{practices}\nUser request\n\n{prompt}"))
 }
 
-/// The turn's word on a project that couldn't be exported at its start (`prepare_turn`): lib/ is missing or stale,
-/// and why (T7 bench: the agent searched lib/ and pubspec.yaml that weren't there). None when the export went well.
 pub fn export_note(export: &Result<TurnExport, String>) -> Option<String> {
     let e = export.as_ref().err()?;
     let first: String = e.lines().find(|l| !l.trim().is_empty()).unwrap_or("").chars().take(300).collect();
     Some(format!("Note: FullApp couldn't export the code at the start of this turn ({first}), so lib/ and pubspec.yaml are missing or out of date: don't read or search them. Work on the builder's project (fullapp/dsl/, fullapp/project.json, the MCP tools); its problems, already there before your turn, are in fullapp/known-issues.txt."))
 }
 
-/// The code exported for a turn (`prepare_turn`).
 pub struct TurnExport {
     pub files: usize,
-    /// Files someone changed, kept as they are.
     pub kept: Vec<String>,
-    /// Files under lib/ and pubspec.yaml that changed.
     pub changed: usize,
-    /// The first export into this folder.
     pub first: bool,
 }
 
-/// What `prepare_turn` did.
 pub struct Prepared {
-    /// The code exported, or why the project can't be exported.
     pub export: Result<TurnExport, String>,
-    /// The hash of fullapp/project.json as written (the watcher compares the agent's file with it).
     pub project_hash: String,
-    /// The instruction and settings files written (AGENTS.md…).
     pub written: Vec<String>,
 }
 
-/// The agent's folder `dir` for one turn on `project`, as every turn prepares it: the code brought up to date with
-/// the builder (files someone changed are kept), fullapp/project.json with known-issues.txt and the Dart files of
-/// fullapp/dsl/, then AGENTS.md / CLAUDE.md / GEMINI.md and the agents' settings (`flutter`: the SDK named in
-/// them). A project that can't be exported (errors that block the export) still gets its turn: the agent works on
-/// the builder's project, not on the code, and may be asked to fix exactly those errors. Err: project.json can't
-/// be written.
 pub fn prepare_turn(dir: &Path, project: &crate::core::model::Project, flutter: Option<(&Path, &str)>) -> Result<Prepared, String> {
     let first = !dir.join("pubspec.yaml").exists();
     let before = snapshot(dir);
@@ -134,7 +109,6 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
     };
     let dir = project_dir(local, editor);
     let flutter = agent_flutter(local);
-    // The custom code's check of the turn (get_diagnostics, --check-project: other processes) takes Local Run's SDK.
     crate::editor::code::check::record_agent_sdk(&dir, local.chosen_sdk().map(|s| s.path).as_deref());
     let mut chat = ai.chat.lock().unwrap();
     chat.push(line(Role::User, prompt.clone()));
@@ -154,7 +128,6 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
             }
             ai.kept = export.kept.clone();
             if !export.kept.is_empty() && ai.turns == 0 {
-                // Generated code changed by hand: an error each (crate::export::codegen::hand_edit_errors); the rest a notice.
                 let others: Vec<&str> = export.kept.iter().filter(|k| !crate::export::codegen::is_generated_code(k)).map(String::as_str).collect();
                 if !others.is_empty() {
                     chat.push(line(Role::Info, format!("Kept your changes in {} (they no longer follow the builder)", others.join(", "))));
@@ -164,11 +137,9 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
                 }
             }
         }
-        // The agent still works on the builder's project (fullapp/): it may well be asked to fix these errors.
         Err(e) => chat.push(line(Role::Info, format!("The code in {} wasn't updated, the project can't be exported yet: {e}\nThe agent works on the builder's project.", dir.display()))),
     }
     if ai.turns == 0 {
-        // "Registering the MCP server" (0x3d560c0)
         chat.push(line(Role::Info, format!("Registering the MCP server ({})", crate::ai::mcp_tools::SERVER)));
     }
     *ai.project_hash.lock().unwrap() = prepared.project_hash;
@@ -188,7 +159,6 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
         allow.push(format!("command(\"{}\")", exe.display()));
     }
     if let Some((root, _)) = &flutter {
-        // the SDK's own path, in case the agent calls it by its full name
         for b in ["flutter", "dart"] {
             allow.push(format!("command({}/bin/{b})", root.display()));
         }
@@ -204,8 +174,6 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
     };
     let argv = args_rules(a, &context_prompt, &dir, &model, &mode, cont, &allow, &deny);
     let chime = crate::core::project_setting::ai::CHIME.on(&editor.project);
-    // Original native handler 0x10001bd5c: absent name -> Glass; a supplied
-    // String is forwarded verbatim. This project preference is our UI adapter.
     let chime_name = crate::core::project_setting::ai::CHIME_NAME.raw(&editor.project).cloned();
     ai.prompt.clear();
     ai.turns += 1;
@@ -219,7 +187,6 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
     let activity = ai.activity.clone();
     let base_project = editor.project.clone();
     ai.agent_base = Some(base_project.clone());
-    // A version to go back to, whatever the agent does.
     if let Some(path) = &editor.path {
         let label = format!("Before AI: {}", prompt.chars().take(60).collect::<String>());
         if let Err(e) = crate::editor::versions::capture(path, &base_project, &label, true) {
@@ -266,7 +233,6 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
         let mut cancelled = false;
         let mut timeout = false;
         let code = streaming.wait(|| {
-            // Poll independently of stdout: MCP can save a page without producing an agent event.
             if last_scan.elapsed() >= Duration::from_millis(300) {
                 if publish_project(&dir, &base_project, &mut observed_hash, &pending, false) {
                     *activity.lock().unwrap() = Some(Instant::now());
@@ -329,7 +295,6 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
     });
 }
 
-/// "Test connection": one tiny message, read-only, that must answer OK.
 pub(crate) fn test(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor, i: usize, ctx: &egui::Context) {
     let a = AGENTS[i];
     let Some(bin) = ai.status.lock().unwrap()[i].path.clone() else { return };

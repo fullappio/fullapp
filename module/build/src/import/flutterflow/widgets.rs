@@ -1,34 +1,22 @@
-//! The widgets `ff_import::Reader::apply` didn't read (their settings were lost on the canvas, which drew them at a new
-//! widget's defaults: « Example Tab », « Title », the Markdown sample): Tab and TabBar, the check boxes and switches with
-//! a title, VerticalDivider, Markdown, RatingBar, Slider, Badge, Blur, Transform, ToggleIcon, Carousel, StaggeredView,
-//! CountController, VideoPlayer, Timer, PinCode, Tooltip, RadioButton, CheckboxGroup, Barcode, Calendar, Signature,
-//! AspectRatio, the hero of a picture, and the Scaffold's FloatingActionButton and drawers (`page_elements`).
-//! The names are those of FlutterFlow's current export (`marketplace_import::migrate` brings the old templates to it).
-
 use super::{at, colour, dimensions, flag, icon_value, num, padding_of, radius, text_of, words, Reader};
 use crate::core::model::*;
 use serde_json::Value;
 
-/// An icon value (`{inputValue: {iconDataValue, sizeValue, colorValue}}`): its name, size and colour.
 fn icon_of(v: &Value, path: &str) -> (Option<String>, Option<f32>, Option<ColorRef>) {
     let Some(icon) = at(v, path).map(|i| i.get("inputValue").unwrap_or(i)) else { return (None, None, None) };
     (at(icon, "iconDataValue.inputValue").and_then(icon_value), num(icon, "sizeValue.inputValue"), colour(icon, "colorValue"))
 }
 
-/// A text style (`{themeStyle, colorValue, fontSizeValue, fontWeightValue}`) on a widget's own text.
 fn style(p: &mut WidgetProps, v: &Value) {
     if let Some(s) = text_of(v, "themeStyle") { *p.style_mut() = super::theme_style(&s); }
     if let Some(c) = colour(v, "colorValue") { *p.color_mut() = c; }
     if let Some(size) = num(v, "fontSizeValue.inputValue") { *p.font_size_mut() = size; }
-    // The weight as written (w700 is w700, not the w600 of Bold), as `ff_import_props::text_look` keeps it.
     if let Some(w) = text_of(v, "fontWeightValue.inputValue").and_then(|w| w.trim_start_matches('w').parse::<u16>().ok()) {
         *p.bold_mut() = w == 600;
         p.button_mut().font_weight = w;
     }
 }
 
-/// A text style (`{themeStyle, colorValue, fontSizeValue, fontWeightValue, fontFamily, heightValue, letterSpacingValue}`)
-/// as a look of its own (a list tile's title or subtitle, `TextLook`).
 fn text_look(l: &mut TextLook, v: &Value) {
     if let Some(s) = text_of(v, "themeStyle") { l.style = super::theme_style(&s); }
     if let Some(c) = colour(v, "colorValue") { l.color = c; }
@@ -39,8 +27,6 @@ fn text_look(l: &mut TextLook, v: &Value) {
     if let Some(s) = num(v, "letterSpacingValue.inputValue") { l.letter_spacing = s; }
 }
 
-/// A radius (`{allValue, topLeftValue, …, type}`) as its four corners (top left, top right, bottom left, bottom
-/// right): « all » for FF_BORDER_RADIUS_ALL or when no corner is written, else each corner (0 when left out).
 fn corners_of(r: Option<&Value>) -> Option<[f32; 4]> {
     let r = r.filter(|r| r.is_object())?;
     let all = num(r, "allValue.inputValue").filter(|x| x.is_finite());
@@ -50,9 +36,6 @@ fn corners_of(r: Option<&Value>) -> Option<[f32; 4]> {
     Some(c.map(|x| x.unwrap_or(0.0)))
 }
 
-/// A size kept as two rows of the panel (`w_key`, `h_key`: a number, "inf" to fill, with "<key>_unit" "%" for a share
-/// of the screen), from FlutterFlow's `dimensions` at `path`; a size set from a variable is bound to its row once the
-/// project's variables are known (`ff_import_actions::import`).
 fn spec_dims(p: &mut WidgetProps, v: &Value, path: &str, w_key: &str, h_key: &str) {
     let Some(d) = at(v, path) else { return };
     for (axis, key) in [("width", w_key), ("height", h_key)] {
@@ -68,9 +51,6 @@ fn spec_dims(p: &mut WidgetProps, v: &Value, path: &str, w_key: &str, h_key: &st
     }
 }
 
-/// A text style written on a widget (`{themeStyle, colorValue, fontSizeValue, fontWeightValue, fontFamily}`) as a style
-/// group of the panel's rows: `key` the theme style's name, `<key>.color`, `<key>.size`, `<key>.weight`, `<key>.family`
-/// (`form_kit::spec_style`).
 fn spec_style_of(p: &mut WidgetProps, key: &str, v: &Value) {
     if let Some(s) = text_of(v, "themeStyle") { p.spec.insert(key.into(), super::theme_style(&s)); }
     if let Some(c) = colour(v, "colorValue") { p.spec.insert(format!("{key}.color"), crate::editor::property::widget_specs::encode_color(&c)); }
@@ -80,11 +60,9 @@ fn spec_style_of(p: &mut WidgetProps, key: &str, v: &Value) {
 }
 
 impl Reader<'_> {
-    /// The settings of the widgets `apply` leaves out (see the module).
     pub(super) fn apply_more(&mut self, n: &mut Node, v: &Value, owner: Option<u64>) {
         let kind = n.kind;
         let p = &mut n.props;
-        // A picture's Hero (any widget may carry one in the old templates: Container, Image).
         if let Some(hero) = v.get("hero") {
             if flag(hero, "enabled") == Some(true) {
                 p.form_mut().hero = true;
@@ -92,7 +70,6 @@ impl Reader<'_> {
             }
         }
         let group = |name: &str| v.get(name).cloned().unwrap_or(Value::Null);
-        // A Container's shadow as written (its colour, blur, spread and offset), not only an elevation's.
         if let Some(sh) = at(v, "container.boxDecoration.boxShadow").filter(|_| kind == Kind::Container) {
             if num(sh, "blurRadiusValue.inputValue").is_some_and(|b| b > 0.0) || colour(sh, "colorValue").is_some() {
                 p.container_mut().box_shadow = true;
@@ -102,7 +79,6 @@ impl Reader<'_> {
                 }
             }
         }
-        // A Container's gradient (its colours, transition points, angle; linear or radial): FinWallet's VISA card.
         if let Some(g) = at(v, "container.boxDecoration.gradient").filter(|_| kind == Kind::Container) {
             let stops: Vec<(ColorRef, Option<f32>)> = g.get("colors").and_then(Value::as_array).cloned().unwrap_or_default().iter()
                 .filter_map(|c| Some((colour(c, "color")?, text_of(c, "transitionPoint.inputValue.serializedValue").and_then(|t| t.parse().ok()).or_else(|| num(c, "transitionPoint.inputValue")))))
@@ -121,10 +97,8 @@ impl Reader<'_> {
                 }
             }
         }
-        // A text FlutterFlow didn't write is empty (proto3 leaves out ""), not a new widget's sample text.
         let says = |t: Option<&Value>| t.is_some_and(|t| ["textValue", "translatableText", "inputValue", "variable", "legacyText"].iter()
             .any(|k| t.get(*k).is_some_and(|x| !x.as_object().is_some_and(|o| o.is_empty()))));
-        // A text's own family, line height and letter spacing (Text, RichTextSpan, a Button's text).
         let own = match kind { Kind::Text => v.get("text"), Kind::RichTextSpan => at(v, "richTextSpan.textSpan"), Kind::Button => at(v, "button.text"), _ => None };
         if let Some(t) = own {
             if let Some(f) = text_of(t, "fontFamily").filter(|f| !f.is_empty()) { p.button_mut().font_family = f; }
@@ -136,8 +110,6 @@ impl Reader<'_> {
                 }
             }
         }
-        // A button's text without a colour of its own is in its style's colour, not a new button's white (Treads.io's
-        // « Continue as guest » on a light fill).
         if kind == Kind::Button && at(v, "button.text.colorValue").is_none() {
             *p.color_mut() = self.style_colours.get(p.style()).cloned().unwrap_or_else(|| ColorRef::theme(Theme::style_default_color(p.style())));
         }
@@ -179,7 +151,6 @@ impl Reader<'_> {
             }
             Kind::VerticalDivider => {
                 let d = group("verticalDivider");
-                // Thickness is the line's (`thickness:`); Width the divider's own extent (`width:`, Line Width in the panel).
                 if let Some(h) = num(&d, "heightValue.inputValue") {
                     if h.is_finite() { p.height_mode = SizeMode::Fixed; p.height = h; } else { p.height_mode = SizeMode::Fill; }
                 }
@@ -190,8 +161,6 @@ impl Reader<'_> {
                 if let Some(col) = colour(&c, "checkColorValue") { p.form_mut().check_color = col; }
                 if let Some(col) = colour(&c, "uncheckedColorValue").or_else(|| colour(&c, "checkboxBorderColorValue")) { p.form_mut().check_border_color = col; }
                 if let Some(on) = flag(&c, "circularCheckValue.inputValue").or_else(|| flag(&c, "circularCheck")) { p.form_mut().circular_check = on; }
-                // Density as the panel names it (`widgets::checkbox::DENSITY_LIST`): Dense (COMPACT), Padded (PADDED, Flutter's
-                // VisualDensity.standard), Platform Default.
                 if let Some(d) = text_of(&c, "density") {
                     p.form_mut().density = if d.contains("PADDED") || d.contains("STANDARD") { "Standard" } else if d.contains("PLATFORM") { "Platform" } else { "Dense" }.into();
                 }
@@ -201,9 +170,6 @@ impl Reader<'_> {
                 } else {
                     if let Some(s) = self.text(p, "text", c.get("title"), owner) { *p.text_mut() = s; }
                     if let Some(s) = self.text(p, "label", c.get("subtitle"), owner) { *p.label_mut() = s; }
-                    // The tile's own settings (`ListTileExtras`, what the panel and the code read): the title's and the
-                    // subtitle's looks (not the widget's colour, which is the box's Active Color), Content Padding and
-                    // the tile's corners (`shape: RoundedRectangleBorder(…)`).
                     let lt = p.list_tile_mut();
                     if let Some(t) = c.get("title") { text_look(&mut lt.title, t); }
                     if let Some(t) = c.get("subtitle") { text_look(&mut lt.subtitle, t); }
@@ -266,8 +232,6 @@ impl Reader<'_> {
             Kind::ToggleIcon => {
                 let t = group("toggleIcon");
                 if let Some(on) = flag(&t, "valueValue.inputValue").or_else(|| flag(&t, "valueValue.mostRecentInputValue")) { *p.checked_mut() = on; }
-                // Its value set from a variable (a page state, a list that contains the item…): bound once the
-                // project's variables are known (`ff_import_actions::import`).
                 if let Some(value) = t.get("valueValue").filter(|v| v.get("variable").is_some()) {
                     p.spec.insert(crate::import::flutterflow::action::raw_bind_key("checked", VarType::Boolean), value.to_string());
                 }
@@ -287,8 +251,6 @@ impl Reader<'_> {
                 s.vertical = text_of(&c, "axis").is_some_and(|a| a.contains("VERTICAL"));
                 if let Some(b) = flag(&c, "wrapItemsInCenterValue.inputValue") { s.center_items = b; }
                 if let Some(a) = c.get("autoPlayOptions") {
-                    // FlutterFlow's names (`autoPlayEnabledValue`, `animationDurationValue`, `animationDelayValue`,
-                    // `replayAtLastItemValue`), and older ones.
                     if let Some(b) = flag(a, "autoPlayEnabledValue.inputValue").or_else(|| flag(a, "autoPlay")).or_else(|| flag(a, "autoPlayValue.inputValue")) { s.auto_play = b; }
                     if let Some(ms) = num(a, "animationDurationValue.inputValue").or_else(|| num(a, "autoPlayAnimationDurationMillisValue.inputValue")).or_else(|| num(a, "animationDurationMillisValue.inputValue")) { s.auto_play_duration_ms = ms as u32; }
                     if let Some(ms) = num(a, "animationDelayValue.inputValue").or_else(|| num(a, "autoPlayIntervalMillisValue.inputValue")).or_else(|| num(a, "delayMillisValue.inputValue")) { s.auto_play_delay_ms = ms as u32; }
@@ -297,7 +259,6 @@ impl Reader<'_> {
             }
             Kind::CountController => {
                 let c = group("countController");
-                // Step Size (`p.step`, what the panel and `stepSize:` read).
                 let (icon, size, col) = icon_of(&c, "decrementIconValue");
                 if let Some(icon) = icon { p.form_mut().decrement_icon = icon; }
                 if let Some(col) = col { p.form_mut().decrement_color = col; }
@@ -313,17 +274,12 @@ impl Reader<'_> {
                 }
             }
             Kind::VideoPlayer | Kind::MediaDisplay => {
-                // Its settings are rows of the panel (`widgets::video_player::ROWS`, `MEDIA_ROWS`), which the canvas
-                // and the code read: the path, the source and the player's switches.
                 let vp = if kind == Kind::VideoPlayer { group("videoPlayer") } else { group("mediaDisplay") };
                 if let Some(path) = text_of(&vp, "pathValue.inputValue") { p.spec.insert("path".into(), self.asset(&path)); }
-                // Its media set from a variable (a document's photo, an uploaded file): bound once the project's
-                // variables are known (`ff_import_actions::import`).
                 else if let Some(value) = vp.get("pathValue").filter(|v| v.get("variable").is_some()) {
                     p.spec.insert(crate::import::flutterflow::action::raw_bind_key("path", VarType::String), value.to_string());
                 }
                 if kind == Kind::VideoPlayer && text_of(&vp, "type").is_some_and(|t| t.contains("ASSET")) { p.spec.insert("source".into(), "Asset".into()); }
-                // A Media Display's video settings are its Video Player's (`videoPlayer`), its picture's its Image's.
                 let player = if kind == Kind::VideoPlayer { vp.clone() } else { vp.get("videoPlayer").cloned().unwrap_or(Value::Null) };
                 for (key, path) in [("autoplay", "autoPlayValue.inputValue"), ("loop", "loopingValue.inputValue"), ("controls", "showControlsValue.inputValue"),
                     ("fullscreen", "allowFullScreenValue.inputValue"), ("speed", "allowPlaybackSpeedMenuValue.inputValue"), ("pause_nav", "pauseOnNavigateValue.inputValue")] {
@@ -336,7 +292,6 @@ impl Reader<'_> {
                 } else {
                     spec_dims(p, &player, "dimensions", "video_w", "video_h");
                     let img = vp.get("image").cloned().unwrap_or(Value::Null);
-                    // The picture the builder shows while the media comes from a variable (its UI Builder sample).
                     if let Some(path) = text_of(&img, "pathValue.inputValue") { *p.label_mut() = self.asset(&path); }
                     dimensions(p, &img, "dimensions");
                     if let Some(r) = radius(&img, "borderRadius") { p.spec.insert("radius".into(), r.to_string()); }
@@ -364,9 +319,7 @@ impl Reader<'_> {
                 let t = group("tooltip");
                 if let Some(s) = self.text(p, "text", t.get("message"), owner) { *p.text_mut() = s; }
                 if let Some(m) = t.get("message") { style(p, m); }
-                // The bubble's settings are rows of the panel (`widgets::tooltip::ROWS`), which the code reads.
                 if let Some(pad) = t.get("innerPadding").and_then(padding_of) { p.spec.insert("padding".into(), pad.map(|v| v.to_string()).join(",")); }
-                // ON_TAP, ON_LONG_PRESS (TooltipTriggerMode), as the panel and the code name them.
                 if let Some(m) = text_of(&t, "triggerMode") {
                     p.form_mut().tooltip_trigger = match m.as_str() { "ON_LONG_PRESS" | "LONG_PRESS" => "Long Press", "MANUAL" | "ON_MANUAL" => "Manual", _ => "Tap" }.into();
                 }
@@ -387,8 +340,6 @@ impl Reader<'_> {
                 if let Some(Value::Array(texts)) = at(&r, "initiallySelected.texts") {
                     p.form_mut().initial_option = texts.iter().filter_map(|t| text_of(t, "textValue.inputValue")).collect::<Vec<_>>().join("\n");
                 }
-                // The colours, Option Height and Axis are rows of the panel (`widgets::radio_button::ROWS`,
-                // `widgets::checkbox_group::ROWS`), which the canvas and the code read; the widget's colour is its text's.
                 let spec_colour = |p: &mut WidgetProps, key: &str, c: Option<ColorRef>| if let Some(c) = c { p.spec.insert(key.into(), crate::editor::property::widget_specs::encode_color(&c)); };
                 if kind == Kind::RadioButton {
                     spec_colour(p, "selected_color", colour(&r, "radioButtonColorValue").or_else(|| colour(&r, "activeColorValue")));
@@ -399,20 +350,17 @@ impl Reader<'_> {
                     spec_colour(p, "checked", colour(&r, "activeColorValue"));
                     spec_colour(p, "border", colour(&r, "borderColorValue").or_else(|| colour(&r, "checkboxBorderColorValue")));
                     spec_colour(p, "check", colour(&r, "checkColorValue"));
-                    // Initially Selected, one option a line (`spec.initial`).
                     let initial = p.form().initial_option.clone();
                     if !initial.is_empty() { p.spec.insert("initial".into(), initial); }
                 }
                 if let Some(t) = r.get("textStyle") { style(p, t); }
             }
             Kind::Barcode => {
-                // Every setting is a row of the panel (`widgets::barcode::ROWS`), which the canvas and the code read.
                 let b = group("barcode");
                 if let Some(s) = text_of(&b, "valueValue.inputValue") { p.spec.insert("value".into(), s.clone()); *p.text_mut() = s; }
                 else if let Some(value) = b.get("valueValue").filter(|v| v.get("variable").is_some()) {
                     p.spec.insert(crate::import::flutterflow::action::raw_bind_key("value", VarType::String), value.to_string());
                 }
-                // Barcode Dimensions and Type (typeCategory ONE_DIMENSION / TWO_DIMENSION, type CODE_128, QR_CODE…).
                 let label = match text_of(&b, "type").as_deref() {
                     Some("QR_CODE") => "QR-Code", Some("PDF_417" | "PDF417") => "PDF417", Some("DATA_MATRIX") => "Data Matrix", Some("AZTEC") => "Aztec",
                     Some("RM4SCC" | "RM_4_SCC") => "RM4SCC", Some("CODE_128") => "Code 128", Some("CODE_39") => "Code 39", Some("CODE_93") => "Code 93",
@@ -425,13 +373,11 @@ impl Reader<'_> {
                 if one_d { p.spec.insert("dims".into(), "1D Barcode".into()); }
                 dimensions(p, &b, "dimensions");
                 spec_dims(p, &b, "dimensions", "w", "h");
-                // An older template's size (widthValue / heightValue).
                 for (key, path) in [("w", "widthValue.inputValue"), ("h", "heightValue.inputValue")] {
                     if !p.spec.contains_key(key) { if let Some(x) = num(&b, path) { p.spec.insert(key.into(), if x.is_finite() { x.to_string() } else { "inf".into() }); } }
                 }
             }
             Kind::Calendar => {
-                // Every setting is a row of the panel (`widgets::calendar::ROWS`), which the canvas and the code read.
                 let c = group("calendar");
                 for (key, name) in [("title_style", "titleStyle"), ("dow_style", "dayOfWeekStyle"), ("date_style", "dateStyle"), ("selected_style", "selectedDateStyle"),
                     ("inactive_style", "inactiveDateStyle")] {
@@ -449,8 +395,6 @@ impl Reader<'_> {
                 let b = at(v, "placePicker.buttonOptions").cloned().unwrap_or(Value::Null);
                 if let Some(s) = self.text(p, "text", b.get("text"), owner) { *p.text_mut() = s; }
                 if let Some(t) = b.get("text") { style(p, t); }
-                // The button's settings are rows of the panel (`widgets::place_picker::ROWS`: w, h, fill, border,
-                // border_w, radius, icon, icon_size, icon_color, elevation), which the canvas and `buttonOptions` read.
                 let put = |p: &mut WidgetProps, key: &str, value: String| { p.spec.insert(key.into(), value); };
                 match corners_of(b.get("borderRadius")) {
                     Some(r) if r.iter().any(|x| *x != r[0]) => {
@@ -464,16 +408,13 @@ impl Reader<'_> {
                 if let Some(icon) = icon { put(p, "icon", icon); }
                 if let Some(size) = size.filter(|s| s.is_finite()) { put(p, "icon_size", size.to_string()); }
                 if let Some(c) = c { put(p, "icon_color", crate::editor::property::widget_specs::encode_color(&c)); }
-                // Width and Height: pixels, Infinity to fill, or a share of the screen (`w_unit` / `h_unit`).
                 for (axis, key) in [("width", "w"), ("height", "h")] {
                     if let Some(px) = num(&b, &format!("dimensions.{axis}.pixelsValue.inputValue")) { put(p, key, px.to_string()); }
                     else if let Some(pct) = num(&b, &format!("dimensions.{axis}.percentOfScreenSizeValue.inputValue")) { put(p, key, pct.to_string()); put(p, &format!("{key}_unit"), "%".into()); }
                 }
-                // The picker is its button: no size of its own around it.
                 p.width_mode = SizeMode::Auto;
                 p.height_mode = SizeMode::Auto;
             }
-            // The widgets whose settings are rows of the panel (`p.spec`, their `ROWS`).
             Kind::YoutubePlayer | Kind::FlippableCard | Kind::SwipeableStack | Kind::LanguageSelector | Kind::AudioPlayer | Kind::PdfViewer
             | Kind::StaticMap | Kind::StickyHeader | Kind::GoogleMap | Kind::Chart => {
                 let name = match kind {
@@ -496,8 +437,6 @@ impl Reader<'_> {
                         if let Some(t) = text_of(&g, "audio.title.textValue.inputValue") { rows.push(("title", t.clone())); *p.text_mut() = t; }
                         else if let Some(t) = text_of(&g, "audio.titleValue.inputValue") { rows.push(("title", t.clone())); *p.text_mut() = t; }
                         if let Some(path) = text_of(&g, "audio.pathValue.inputValue") { rows.push(("path", self.asset(&path))); }
-                        // The path and the title set from a variable (a list item's audio): bound once the project's
-                        // variables are known (`ff_import_actions::import`).
                         for (key, path) in [("path", "audio.pathValue"), ("title", "audio.titleValue")] {
                             if let Some(value) = at(&g, path).filter(|v| v.get("variable").is_some() && v.get("inputValue").is_none()) {
                                 p.spec.insert(crate::import::flutterflow::action::raw_bind_key(key, VarType::String), value.to_string());
@@ -526,7 +465,6 @@ impl Reader<'_> {
                     }
                     Kind::StickyHeader => flag_row(&mut rows, "overlap", "allowOverlapValue.inputValue"),
                     Kind::GoogleMap => {
-                        // Map Type and Marker Icon as the panel names them (NORMAL is Roadmap; an asset marker is Image).
                         if let Some(t) = text_of(&g, "mapType") { rows.push(("map_type", if t == "NORMAL" { "Roadmap".to_string() } else { words(&t) })); }
                         word_row(&mut rows, "map_style", "mapStyle", "");
                         word_row(&mut rows, "marker_color", "markerColor", "");
@@ -541,7 +479,6 @@ impl Reader<'_> {
                             ("traffic", "showTrafficValue.inputValue"), ("center_tap", "centerMapOnMarkerTapValue.inputValue")] { flag_row(&mut rows, key, path); }
                     }
                     _ => {
-                        // Chart: its kind, frame and look (its series are data, bound in the templates).
                         word_row(&mut rows, "type", "chartType", "");
                         colour_row(&mut rows, "border_color", "borderColorValue");
                         num_row(&mut rows, "border_width", "borderWidthValue.inputValue");
@@ -555,9 +492,6 @@ impl Reader<'_> {
                         for (key, axis) in [("w", "width"), ("h", "height")] {
                             if let Some(x) = num(&g, &format!("dimensions.{axis}.pixelsValue.inputValue")) { rows.push((key, if x.is_finite() { x.to_string() } else { "inf".into() })); }
                         }
-                        // Its series (`data`): each one's values (a list of numbers from a variable, or a field of the
-                        // documents its query gives), legend and colour. The values are bound once the project's
-                        // variables are known (`ff_import_actions::import`).
                         let series = g.get("data").and_then(Value::as_array).cloned().unwrap_or_default();
                         if series.len() > 1 { p.spec.insert("series".into(), series.len().to_string()); }
                         for (i, s) in series.iter().enumerate() {
@@ -631,7 +565,6 @@ impl Reader<'_> {
                 for (k, val) in rows { p.spec.insert(k.into(), val); }
             }
             Kind::Draggable | Kind::DragTarget => {
-                // The type of the data dragged (its value is bound to the list's item: the actions read it).
                 let d = group(if kind == Kind::Draggable { "draggable" } else { "dragTarget" });
                 let ty = at(&d, "dataType.dataType").map(|t| { let (vt, structure, _) = super::declared_type(t); if structure.is_empty() { format!("{vt:?}") } else { structure } })
                     .or_else(|| text_of(&d, "dataType.dataType.subType.collectionIdentifier.name"));
@@ -640,8 +573,6 @@ impl Reader<'_> {
             Kind::SlidableActionWidget => {
                 let a = group("slidableActionWidget");
                 if let Some(s) = self.text(p, "text", a.get("text"), owner) { *p.text_mut() = s; }
-                // Color is the action's backgroundColor (`p.color`, what the panel and SlidableAction read); its icon is
-                // a glyph only (SlidableAction has no icon size nor colour).
                 if let Some(c) = colour(&a, "colorValue") { *p.color_mut() = c; }
                 let (icon, size, _) = icon_of(&a, "iconValue");
                 if let Some(icon) = icon { *p.icon_mut() = icon; }
@@ -649,13 +580,9 @@ impl Reader<'_> {
             }
             _ => {}
         }
-        // A colour bound to the component's caller keeps its binding (as `apply` does for Text and Icon).
         if matches!(kind, Kind::VerticalDivider) { let d = group("verticalDivider"); self.bind_parameter(&mut n.props, "color", d.get("colorValue"), owner, VarType::Color); }
     }
 
-    /// The Scaffold's own elements besides its app bar and body (the outline's other entries): its
-    /// FloatingActionButton (colour, elevation, extended, its child), Drawer and EndDrawer (width, elevation). A drawer's
-    /// content has no place in the rebuild's page (`Page::drawer` is a switch): it is said in the report.
     pub(super) fn page_elements(&mut self, page: &mut Page, scaffold: &Value, dir: &str) {
         let entries: Vec<Value> = scaffold.get("children").and_then(Value::as_array).cloned().unwrap_or_default();
         for entry in entries {
@@ -675,7 +602,6 @@ impl Reader<'_> {
                     let child = ["children", "body"].iter().filter_map(|s| entry.get(*s)).flat_map(|v| match v { Value::Array(a) => a.clone(), other => vec![other.clone()] })
                         .next().and_then(|c| self.node(&c, dir, None));
                     let icon = child.as_ref().and_then(|c| (c.kind == Kind::Icon).then(|| c.props.icon().clone())).unwrap_or_else(|| "add".into());
-                    // The button's own actions (On Tap) go to its child: the rebuild's FAB keeps none of its own.
                     if let Some(c) = &child { self.widget_keys.insert(key, c.id); }
                     o.child = child;
                     page.fab = Some(icon);
@@ -689,7 +615,6 @@ impl Reader<'_> {
                     else if let Some(w) = num(&d, "width.percentOfScreenSizeValue.inputValue") { o.width = Some(w); o.width_percent = true; }
                     if end { page.end_drawer = true; } else { page.drawer = true; }
                     if let Some(name) = text_of(&file, "name") { o.name = name; }
-                    // What it holds (a Drawer takes one child; more are put in a Column, in their order).
                     let mut kids: Vec<Node> = ["children", "body"].iter().filter_map(|s| entry.get(*s))
                         .flat_map(|v| match v { Value::Array(a) => a.clone(), other => vec![other.clone()] })
                         .filter_map(|c| self.node(&c, dir, None)).collect();

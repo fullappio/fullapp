@@ -1,6 +1,3 @@
-//! The text engine against Flutter 3.38.9 (golden/text, made by golden/text/flutter_ref with `flutter test`):
-//! every number must be identical, not merely close. The width rules are the layout's port of TextPainter
-//! (`layout::prim::paragraph::text_painter_layout`), so the whole path Text → RenderParagraph → ui.Paragraph is checked.
 use std::sync::Arc;
 
 use serde_json::{json, Value};
@@ -16,8 +13,6 @@ fn golden(name: &str) -> Value {
     serde_json::from_str(&exact_floats(&std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}")))).unwrap()
 }
 
-/// serde_json's float parsing can be one ulp off on 17-digit numbers (Dart prints the shortest round-trip form), so
-/// the reference's floats are kept as text (`{"f": "…"}`) and parsed with `str::parse`, which rounds correctly.
 fn exact_floats(json: &str) -> String {
     let mut out = String::with_capacity(json.len() + json.len() / 4);
     let mut chars = json.chars().peekable();
@@ -55,7 +50,6 @@ fn exact_floats(json: &str) -> String {
     out
 }
 
-/// A reference number: an integer, or a float kept as `{"f": "…"}`.
 fn num(v: &Value) -> Option<f64> {
     match v {
         Value::Number(n) => n.as_f64(),
@@ -64,8 +58,6 @@ fn num(v: &Value) -> Option<f64> {
     }
 }
 
-/// What `flutter test` has: Inter (the editor's assets = google_fonts 6.3.3's files) loaded with FontLoader, no
-/// system fallback.
 fn engine() -> SkiaTextEngine {
     let e = SkiaTextEngine::new(EngineConfig { fallback: false, default_families: vec![default_family().into()], emoji: None });
     for f in ["Inter-Regular.ttf", "Inter-SemiBold.ttf", "Inter-Bold.ttf"] {
@@ -88,8 +80,6 @@ fn inter(text: &str, size: f64) -> Span {
     Span { font_family: "Inter".into(), ..Span::new(text, size) }
 }
 
-/// The case as golden/text/flutter_ref/lib/dump.dart builds it, with the child spans resolved the way the engine's
-/// style stack resolves them (unset fields from the root style, except the leading distribution).
 fn spec(c: &Value) -> ParagraphSpec {
     let root = Span {
         font_weight: c["weight"].as_u64().unwrap() as u16,
@@ -142,8 +132,6 @@ fn skia(lines: &Arc<dyn TextLines>) -> &SkiaLines {
     lines.as_any().downcast_ref::<SkiaLines>().expect("the skia engine's lines")
 }
 
-/// The metrics dump.dart writes, measured through the layout's RenderParagraph port and the engine.
-/// `relayoutFirst` is ignored: the layout's TextPainter has no layout cache (it claims the same result).
 fn measure_with(e: &SkiaTextEngine, c: &Value, basis: TextWidthBasis) -> Value {
     let spec = spec(c);
     let overflow = if c["ellipsis"] == json!(true) { TextOverflow::Ellipsis } else { TextOverflow::Clip };
@@ -156,7 +144,6 @@ fn measure_with(e: &SkiaTextEngine, c: &Value, basis: TextWidthBasis) -> Value {
     let mut starts: Vec<usize> = skia(&para).line_ranges_utf16().iter().filter(|(s, e)| e > s).map(|(s, _)| *s).collect();
     starts.dedup();
     let n16 = spec.text().encode_utf16().count();
-    // `TextPainter.computeLineMetrics`: shifted by the paint offset.
     let lines: Vec<LineMetrics> = if pl.paint_offset_x.is_finite() {
         pl.lines.lines().iter().map(|l| LineMetrics { left: l.left + pl.paint_offset_x, ..*l }).collect()
     } else {
@@ -168,7 +155,6 @@ fn measure_with(e: &SkiaTextEngine, c: &Value, basis: TextWidthBasis) -> Value {
         "height": pl.lines.height(),
         "paraHeight": para.height(),
         "longestLine": para.longest_line(),
-        // TextPainter's intrinsics are those of its current layout.
         "minIntrinsicWidth": skia(&pl.lines).min_intrinsic_width,
         "maxIntrinsicWidth": pl.lines.max_intrinsic_line_extent(),
         "alphabeticBaseline": para.alphabetic_baseline(),
@@ -183,7 +169,6 @@ fn measure_with(e: &SkiaTextEngine, c: &Value, basis: TextWidthBasis) -> Value {
     })
 }
 
-/// Every difference between two dumps (numbers compared exactly, as f64).
 fn diff(path: &str, a: &Value, b: &Value, out: &mut Vec<String>) {
     if let (Some(x), Value::Number(y)) = (num(a), b) {
         if Some(x) != y.as_f64() {
@@ -214,7 +199,6 @@ fn diff(path: &str, a: &Value, b: &Value, out: &mut Vec<String>) {
     }
 }
 
-/// The cases whose dump differs from Flutter's, with their differences.
 fn compare(e: &SkiaTextEngine, cases: &str, reference: &str, basis: TextWidthBasis) -> Vec<(String, Vec<String>)> {
     let cases = golden(cases);
     let reference = golden(&per_os(reference));
@@ -232,9 +216,6 @@ fn compare(e: &SkiaTextEngine, cases: &str, reference: &str, basis: TextWidthBas
     bad
 }
 
-/// The reference of a Flutter on the same OS: the glyph scaler is the platform's (CoreText on macOS, FreeType on
-/// Linux), and their numbers differ by ~1e-4 px. macOS's are `flutter.json`, another OS's `flutter.<os>.json`
-/// (golden/text/flutter_ref writes the one of the OS it runs on).
 fn per_os(reference: &str) -> String {
     if cfg!(target_os = "macos") {
         reference.to_string()
@@ -251,16 +232,12 @@ fn report(bad: &[(String, Vec<String>)]) -> String {
 fn ids(bad: &[(String, Vec<String>)]) -> Vec<&str> {
     bad.iter().map(|(id, _)| id.as_str()).collect()
 }
-/// The spike's 48 cases (45 Latin + 3 that would need the system fallback, which `flutter test` turns off):
-/// line breaks, widths, heights, baselines, line metrics and boxes identical to Flutter's.
 #[test]
 fn golden_text_cases_identical_to_flutter() {
     let bad = compare(&engine(), "cases.json", "flutter.json", TextWidthBasis::Parent);
     assert!(bad.is_empty(), "{} of 48 cases differ from Flutter:\n{}", bad.len(), report(&bad));
 }
 
-/// Tabs, word spacing, text scale, struts, several spans, TextPainter's offsets, min width and relayouts, font
-/// matching (Inter has 400/600/700 here), TextHeightBehavior, fractional widths.
 #[test]
 fn golden_text_settings_cases_identical_to_flutter() {
     let bad = compare(&engine(), "cases_settings.json", "flutter_settings.json", TextWidthBasis::Parent);
@@ -268,7 +245,6 @@ fn golden_text_settings_cases_identical_to_flutter() {
     assert!(bad.is_empty(), "{} of {n} cases differ from Flutter:\n{}", bad.len(), report(&bad));
 }
 
-/// The settings `ParagraphBuilderSkia::TxtToSkia` imposes are the ones the engine builds with.
 #[test]
 fn paragraph_style_has_flutters_settings() {
     let e = engine();
@@ -277,13 +253,11 @@ fn paragraph_style_has_flutters_settings() {
     assert!(!ps.hinting_is_on());
     assert!(ps.replace_tab_characters());
     assert!(!ps.apply_rounding_hack());
-    // Untouched by Flutter: SkParagraph's defaults.
     assert!(ps.fake_missing_font_styles());
     assert!(!ps.strut_style().strut_enabled());
     assert_eq!(ps.text_height_behavior(), skia_safe::textlayout::TextHeightBehavior::All);
     assert_eq!(ps.text_style().font_size(), 14.0);
     assert!(ps.max_lines().is_none());
-    // A StrutStyle with every field null is no strut (`_encodeStrut` sends nothing).
     let empty = ParagraphSpec { strut: Some(Strut::default()), ..spec.clone() };
     assert!(!e.paragraph_style(&empty).strut_style().strut_enabled());
     let strut = ParagraphSpec { strut: Some(Strut { font_size: Some(20.0), ..Default::default() }), ..spec };
@@ -296,8 +270,6 @@ fn flipped(settings: FlutterSettings) -> SkiaTextEngine {
     e
 }
 
-/// SkParagraph's rounding hack (widths floored before line breaking) is off in Flutter: with it, "Hello World"
-/// (75.59 wide) wraps in a 75.6 box, and paragraphs break elsewhere.
 #[test]
 fn rounding_hack_off_like_flutter() {
     let e = flipped(FlutterSettings { apply_rounding_hack: true, ..Default::default() });
@@ -306,13 +278,8 @@ fn rounding_hack_off_like_flutter() {
     assert!(ids(&bad).contains(&"frac_w75.6"), "{:?}", ids(&bad));
 }
 
-/// Tabs are replaced by spaces in Flutter; SkParagraph would otherwise shape U+0009 with the font.
 #[test]
 fn tabs_replaced_like_flutter() {
-    // On macOS U+0009 gets Inter's space glyph, so the setting changes nothing (the tab cases match either way; the
-    // macOS system fonts probed — Helvetica, Times, Courier, Menlo, SF… — give a tab a space's advance too). Inter's
-    // cmap has no U+0009, so that is CoreText's doing: on Linux (FreeType) the tab has no glyph and the setting moves
-    // the tab cases.
     let e = flipped(FlutterSettings { replace_tab_characters: false, ..Default::default() });
     let bad = compare(&e, "cases_settings.json", "flutter_settings.json", TextWidthBasis::Parent);
     if cfg!(target_os = "macos") {
@@ -328,12 +295,9 @@ fn tabs_replaced_like_flutter() {
     } else {
         assert_eq!(font.unichar_to_glyph('\t' as i32), 0);
     }
-    // So the setting is checked on the style; the golden tab cases pin the result.
     assert!(engine().paragraph_style(&ParagraphSpec::plain("a\tb", 14.0)).replace_tab_characters());
 }
 
-/// Hinting is off in Flutter. With CoreText the outlines measure the same either way (no golden case moves), so the
-/// setting is checked on the style.
 #[test]
 fn hinting_off_like_flutter() {
     let on = flipped(FlutterSettings { hinting_off: false, ..Default::default() });
@@ -345,16 +309,12 @@ fn hinting_off_like_flutter() {
     assert!(!engine().paragraph_style(&spec).hinting_is_on());
 }
 
-/// TextPainter's default width basis (`parent`: clamp(maxIntrinsicLineExtent, min, max)) is what matches; with
-/// `longestLine` a wrapped paragraph is as wide as its longest line.
 #[test]
 fn width_is_clamped_intrinsic_like_text_painter() {
     let bad = compare(&engine(), "cases.json", "flutter.json", TextWidthBasis::LongestLine);
     assert!(ids(&bad).contains(&"p_14_w300"), "{:?}", ids(&bad));
 }
 
-/// `ui.LineMetrics.height` is `round(ascent + descent)` (lib/ui/text/paragraph.cc), not SkParagraph's line height:
-/// they differ when `height` is not applied to the first ascent or last descent.
 #[test]
 fn line_height_is_rounded_ascent_plus_descent() {
     let e = engine();
@@ -367,7 +327,6 @@ fn line_height_is_rounded_ascent_plus_descent() {
     assert_ne!(raw.get_line_metrics()[0].height, l.height);
 }
 
-/// Laying a shaped paragraph out at other widths and back gives the same lines as a fresh one.
 #[test]
 fn relayout_is_stable() {
     let e = engine();
@@ -379,15 +338,12 @@ fn relayout_is_stable() {
     let _ = a.layout(f64::INFINITY);
     let again = a.layout(300.0);
     assert_eq!(first, again.lines());
-    // The cache answers the same object for the same spec.
     assert!(Arc::ptr_eq(&e.shape(&spec), &a));
-    // A fresh engine (new paragraph) agrees.
     let fresh = engine().shape(&spec).layout(300.0);
     assert_eq!(first, fresh.lines());
     assert_eq!(again.height(), fresh.height());
 }
 
-/// The paintable result: the paragraph drawn into an RGBA image at the given scale.
 #[test]
 fn raster_draws_the_glyphs() {
     let e = engine();
@@ -400,16 +356,13 @@ fn raster_draws_the_glyphs() {
     assert!(r2.width >= 2 * r1.width - 2 && r2.width <= 2 * r1.width + 2, "{} {}", r1.width, r2.width);
     let covered = r2.rgba_premultiplied.chunks(4).filter(|p| p[3] > 0).count();
     assert!(covered > 200, "{covered} pixels drawn");
-    // The margin around the line boxes, black text.
     assert!(r2.origin.0 < 0.0 && r2.origin.1 < 0.0);
     assert!(r2.rgba_premultiplied.chunks(4).all(|p| p[0] == 0 && p[1] == 0 && p[2] == 0));
-    // Empty text: no lines (like Flutter's), nothing to draw.
     let empty = e.shape(&ParagraphSpec::new(vec![])).layout(100.0);
     assert!(empty.lines().is_empty());
     assert!(skia(&empty).raster(1.0).is_none());
 }
 
-/// WidgetSpan boxes: a placeholder takes its width in the line, at its `char` index.
 #[test]
 fn placeholders_reserve_their_box() {
     let e = engine();
@@ -434,12 +387,10 @@ fn placeholders_reserve_their_box() {
     assert!((with.max_intrinsic_line_extent() - without.max_intrinsic_line_extent() - 24.0).abs() < 1e-3);
 }
 
-/// The google_fonts table: Inter's files are the editor's assets, the variant choice and names are the package's.
 #[test]
 fn google_fonts_like_the_package() {
     assert_eq!(fonts::GOOGLE_FONTS_VERSION, "6.3.3");
     assert_eq!(fonts::table_version(), fonts::GOOGLE_FONTS_VERSION);
-    // Every family of `GoogleFonts.asMap()`, not only the editor's: by its name or the one the package registers.
     assert_eq!(fonts::families().len(), 1709);
     assert!(fonts::families().windows(2).all(|w| w[0].family < w[1].family));
     let mono = fonts::google_family("Roboto Mono").unwrap();
@@ -447,7 +398,6 @@ fn google_fonts_like_the_package() {
     assert_eq!(fonts::google_family("RobotoMono").map(|f| f.family), Some("Roboto Mono"));
     assert_eq!(fonts::google_fonts_families("Pacifico", 700, false).unwrap().0, ["Pacifico_regular", "Pacifico"]);
     assert!(fonts::google_family("Not A Google Font").is_none());
-    // Every family the editor offers (left.rs FONTS) is in the table, with a regular file.
     for f in crate::editor::left::FONTS {
         let fam = fonts::google_family(f).unwrap_or_else(|| panic!("{f} missing"));
         assert!(fam.files.iter().any(|x| x.weight == 400 && !x.italic), "{f}");
@@ -458,27 +408,22 @@ fn google_fonts_like_the_package() {
         assert!(fonts::verify(file, &bytes), "{asset} is google_fonts' Inter w{w}");
         assert_eq!(families[1], "Inter");
     }
-    // Names: GoogleFontsFamilyWithVariant.toString().
     assert_eq!(fonts::google_fonts_families("Inter", 400, false).unwrap().0, ["Inter_regular", "Inter"]);
     assert_eq!(fonts::google_fonts_families("Inter Tight", 600, false).unwrap().0, ["InterTight_600", "InterTight"]);
     assert_eq!(fonts::google_fonts_families("Inter Tight", 400, true).unwrap().0, ["InterTight_italic", "InterTight"]);
     assert_eq!(fonts::google_fonts_families("Lato", 700, true).unwrap().0, ["Lato_700italic", "Lato"]);
-    // _closestMatch: Readex Pro stops at 700; Inter has no italic in 6.3.3 (style counts 2, weight 1 per 100).
     let readex = fonts::google_family("Readex Pro").unwrap();
     assert_eq!(fonts::closest_file(readex, 900, false).weight, readex.files.iter().map(|f| f.weight).max().unwrap());
     let inter = fonts::google_family("Inter").unwrap();
     assert!(inter.files.iter().all(|f| !f.italic));
     let f = fonts::closest_file(inter, 500, true);
     assert_eq!((f.weight, f.italic), (500, false));
-    // A tie goes to the first variant of the package's map.
     let lato = fonts::google_family("Lato").unwrap();
     let f = fonts::closest_file(lato, 500, false);
     let first_tie = lato.files.iter().find(|x| !x.italic && (x.weight as i32 - 500).abs() == 100).map(|x| x.weight);
     assert_eq!(Some(f.weight), first_tie);
 }
 
-/// The store gives the bundled Inter offline, checks hashes, and fails cleanly when a file is neither cached nor
-/// downloadable; the engine registers what it loads under google_fonts' name.
 #[test]
 fn font_store_offline() {
     let dir = std::env::temp_dir().join(format!("te_fonts_{}", std::process::id()));
@@ -487,7 +432,6 @@ fn font_store_offline() {
     assert!(fonts::verify(inter600, &store.bytes(inter600).unwrap()));
     let (_, sora) = fonts::google_fonts_families("Sora", 400, false).unwrap();
     assert!(store.bytes(sora).is_err());
-    // A corrupt cached file is refused and removed.
     std::fs::create_dir_all(&dir).unwrap();
     let cached = dir.join(format!("{}.ttf", sora.sha256));
     std::fs::write(&cached, b"not a font").unwrap();
@@ -503,11 +447,6 @@ fn font_store_offline() {
     assert_eq!(w, engine().shape(&ParagraphSpec::new(vec![direct])).max_intrinsic_width());
 }
 
-
-/// Emoji are drawn with the platform's colour emoji font (`EngineConfig::emoji`), named after a style's families
-/// rather than left to the host's fallback. A style whose families aren't there keeps the default family for its
-/// other characters (without it, SkParagraph would take the emoji font alone and draw the spaces with it). Without
-/// fallback (`flutter test`), nothing is added.
 #[test]
 fn emoji_are_drawn_in_colour() {
     use super::skia::{default_emoji_family, has_emoji};
@@ -517,14 +456,12 @@ fn emoji_are_drawn_in_colour() {
         for f in ["Inter-Regular.ttf", "Inter-SemiBold.ttf", "Inter-Bold.ttf"] {
             e.register_font("Inter", &std::fs::read(format!("{}/asset/{f}", crate::repo::root().display())).unwrap()).unwrap();
         }
-        // As layout::text::app settles it: the system's font, else the pinned Noto Color Emoji.
         if !e.has_family(default_emoji_family()) {
             assert!(matches!(e.pinned_font(&FontStore::default(), "Emoji", &fonts::NOTO_COLOR_EMOJI, true), super::skia::GoogleFont::Ready(..)));
             e.set_emoji_family(Some("Emoji".into()));
         }
         e
     };
-    // [blue, red] pixels of the paragraph drawn at ×2.
     let colours = |e: &SkiaTextEngine, span: Span| {
         let lines = e.shape(&ParagraphSpec::new(vec![span])).layout(f64::INFINITY);
         let r = skia(&lines).raster(2.0).unwrap();
@@ -540,9 +477,7 @@ fn emoji_are_drawn_in_colour() {
     assert!(e.emoji_family().is_some_and(|f| e.has_family(&f)));
     let [blue, red] = colours(&e, inter("\u{1F1EB}\u{1F1F7}", 24.0));
     assert!(blue > 100 && red > 100, "the French flag: blue {blue}, red {red}");
-    // Under `flutter test` (no fallback) no emoji font is added: no colour.
     assert_eq!(colours(&engine(), inter("\u{1F1EB}\u{1F1F7}", 24.0)), [0, 0]);
-    // A family that isn't there: its letters in the default family, as without emoji.
     let missing = |text: &str| Span { font_family: "No Such Family".into(), ..Span::new(text, 20.0) };
     let w = |text: &str| e.shape(&ParagraphSpec::new(vec![missing(text)])).max_intrinsic_width();
     assert!(!e.has_family("No Such Family"));

@@ -1,14 +1,8 @@
-//! Pictured source glyphs use their own original font, not a Material fallback.
-//! Source roots: original-controls.json; modern substitutions: 0x16152f8 and
-//! 0x14a6f44. Picture 2 supplies the modern shapes where a legacy root differs.
-//! Lucide300 is copied byte for byte from the installed bundle.
 use crate::render::widget_icons::IconPaint;
 use crate::{core::bindings::Source, render::widget_icons::WidgetIcon};
 
 pub fn paint(source: Source, painter: &egui::Painter, center: egui::Pos2, color: egui::Color32) {
     if source == Source::RemoteConfig {
-        // _variableSourceV2Leading/closure 0x161508c/0x1615494 use this asset
-        // with srcIn tint; the Material flame is only its legacy identifier.
         let id=egui::Id::new(("remote_config_source_icon",color));
         let texture=painter.ctx().data_mut(|data|data.get_temp::<egui::TextureHandle>(id));
         let texture=texture.unwrap_or_else(|| {
@@ -50,7 +44,6 @@ pub fn for_source(source: Source) -> WidgetIcon {
         RemoteConfig => ("material", '\u{e547}'),
         Constant => ("lucide-light", '\u{e10b}'),
         CombineText => ("lucide-light", '\u{e198}'),
-        // These additional local groups were not present in supplied picture 2.
         AppState | PageState | ComponentState | Environment | BackendQuery | DynamicItem =>
             ("navigation-material", '\u{f3ec}'),
     };

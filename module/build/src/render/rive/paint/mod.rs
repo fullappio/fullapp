@@ -1,39 +1,3 @@
-//! Draws a Rive file's artboard on the canvas the way the exported app's `RiveAnimation` (rive 0.13.20, a runtime in
-//! pure Dart that paints with Flutter's Canvas) shows it, with Skia into a texture laid on the box (as
-//! `layout::paint_skia` does for the layers: fill rules, joins, gradients and clip paths are Skia's own).
-//!
-//! What the app does, from the package's sources:
-//! - `RiveAnimationState.build` (widgets/rive_animation.dart) shows `placeHolder ?? const SizedBox()` until the file is
-//!   imported: nothing is drawn while it loads, nor when it can't be read (the error of `_configure` is only reported).
-//! - `_init` takes `file.artboardByName(artboard)` (the export passes the trimmed name when there is one), else
-//!   `file.mainArtboard` (the first); a missing artboard, or one without any animation or state machine, throws
-//!   (`FormatException`): nothing is drawn either.
-//! - The export passes its controllers (`OneShotAnimation` for Animation Type Once, `SimpleAnimation` for Loop, each
-//!   `autoplay:` Auto Animate) and no `animations:`; without controllers, `_init` adds `SimpleAnimation` of
-//!   `artboard.animations.first.name` (autoplay true). `SimpleAnimation.init` finds the *linear* animation of that name
-//!   (`animationByName`), else the controller isn't added; an inactive one (autoplay false) is never applied.
-//! - `RiveRenderBox.paint` advances before drawing: the first frame (one advance by 0) applies each active controller's
-//!   animation at its start time (`LinearAnimationInstance` starts at `animation.startTime`), mix 1, over the setup pose
-//!   (the values of the file), then `updateComponents` and `draw`; each later frame shows the time before it advances.
-//! - `computeAlignment`: the artboard's (0, 0, width, height) fitted into the box by the BoxFit, `Alignment.center`;
-//!   `RiveRenderObject.beforeDraw` clips to the box and `Artboard.draw` to the artboard when `clip` (default true);
-//!   then the artboard's own fills, then its drawables from `firstDrawable` along `prev`.
-//!
-//! Ported: the hierarchy (`parentId`), Node / Shape / path transforms (x, y, rotation, scaleX, scaleY) and opacity
-//! (matrices kept in f32 as `Mat2D`), bones (a bone's x is its parent bone's length) and skins, Solo, PointsPath with
-//! StraightVertex (corner radius), CubicMirrored / CubicAsymmetric / CubicDetached vertices, Rectangle (linked or
-//! separate radii), Ellipse, Triangle, Polygon, Star, Fill (fill rule) and Stroke (thickness, cap, join,
-//! transformAffectsStroke, TrimPath) with SolidColor, LinearGradient, RadialGradient and their stops, the paints' blend
-//! mode, the draw order with DrawRules / DrawTarget, ClippingShape, the artboard's clip and fills, the keyframes (hold,
-//! linear, cubic ease, cubic value, elastic) of the animations played, at the start or at a time, mixed (`mix`), and
-//! the joysticks' animations; the update in the order of the dependencies with the constraints (`constraints`: IK,
-//! distance, transform, translation, scale, rotation, follow path); images and meshes (`images`); nested artboards
-//! with their simple, remap animations and state machines (`nested`, `machine`); text, its styles and modifier groups
-//! (`text`, HarfBuzz as rive_common shapes with it); layout components (`layout`, rive_common's Yoga).
-//! Not run, having nothing to show on the canvas: the top artboard's state machines (the export only plays linear
-//! animations), pointer listeners, events, audio, data binding. A blend mode other than srcOver blends with what is
-//! inside the texture, not with the page under it.
-
 mod constraints;
 mod images;
 mod layout;
@@ -53,7 +17,6 @@ use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Mutex, OnceLock};
 
-// Type keys (generated/*_base.dart `typeKey`).
 const ARTBOARD: u64 = 1;
 const NODE: u64 = 2;
 const SHAPE: u64 = 3;
@@ -106,8 +69,6 @@ const LAYOUT_COMPONENT: u64 = 409;
 const MESH: u64 = 109;
 const KEYFRAME_UINT: u64 = 450;
 
-/// The types rive 0.13.20 makes (`RiveCoreContext.makeCoreInstance`, plus Artboard and NestedArtboard which
-/// `_readRuntimeObject` makes itself); any other type is read as null, which still takes an id in its artboard.
 const MADE: &[u64] = &[
     1, 2, 3, 4, 5, 6, 7, 8, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 30, 31, 34, 35, 37, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50,
     51, 52, 53, 56, 57, 58, 59, 61, 62, 63, 64, 65, 68, 70, 71, 73, 75, 76, 77, 78, 81, 82, 83, 84, 87, 88, 89, 92, 95, 96, 98, 100, 102,
@@ -115,39 +76,29 @@ const MADE: &[u64] = &[
     158, 159, 162, 163, 164, 165, 168, 169, 171, 174, 406, 407, 409, 420, 426, 427, 429, 430, 431, 432, 433, 434, 435, 436, 437, 438, 439,
     440, 441, 442, 443, 444, 445, 446, 447, 448, 449, 450, 471, 472, 473, 474, 475, 479, 481, 482, 483, 484, 485, 486, 487,
 ];
-/// The made types an artboard gives an id to (`ArtboardImporter.addComponent` / `addAnimation`, and the importers'
-/// `context.addObject`): components, interpolators, animations and state machines, keyed objects and properties,
-/// keyframes, state machine inputs / layers / listeners, layer states, transitions and their conditions. The others
-/// (listener actions, blend animations, comparators, data binds, view models, assets) take none.
 const IDENTIFIED: &[u64] = &[
     1, 2, 3, 4, 5, 6, 7, 8, 16, 17, 18, 19, 20, 22, 24, 25, 26, 28, 30, 31, 34, 35, 37, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52,
     53, 56, 57, 58, 59, 61, 62, 63, 64, 65, 68, 70, 71, 73, 76, 78, 81, 82, 83, 84, 87, 88, 89, 92, 95, 96, 98, 100, 108, 109, 111, 114,
     122, 123, 124, 127, 128, 129, 130, 131, 134, 135, 137, 138, 142, 144, 147, 148, 158, 159, 162, 163, 164, 165, 171, 174, 407, 409, 420,
     437, 450, 482,
 ];
-/// Components that aren't `ContainerComponent`s (a child's `parent` must be one: `context.resolve<ContainerComponent>`).
 const LEAF_COMPONENTS: &[u64] = &[
     18, 19, 42, 44, 45, 46, 47, 48, 81, 82, 83, 87, 88, 89, 122, 123, 124, 127, 129, 130, 135, 144, 148, 162, 163, 164, 165, 420, 437,
 ];
-/// Components (descendants of `ComponentBase`).
 const COMPONENTS: &[u64] = &[
     1, 2, 3, 4, 5, 6, 7, 8, 16, 17, 18, 19, 20, 22, 24, 34, 35, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 52, 81, 82, 83, 87, 88, 89, 92,
     95, 96, 98, 100, 108, 109, 111, 122, 123, 124, 127, 128, 129, 130, 131, 134, 135, 137, 144, 147, 148, 158, 159, 162, 163, 164, 165, 407,
     409, 420, 437,
 ];
-/// `Node` and its descendants (x and y are keys 13 and 14).
 const NODES: &[u64] = &[NODE, SHAPE, ELLIPSE, RECTANGLE, TRIANGLE, POINTS_PATH, POLYGON, STAR, NESTED_ARTBOARD, IMAGE, TEXT, SOLO];
-/// `TransformComponent`s: the nodes and the bones.
 const TRANSFORMS: &[u64] = &[NODE, SHAPE, ELLIPSE, RECTANGLE, TRIANGLE, POINTS_PATH, POLYGON, STAR, NESTED_ARTBOARD, IMAGE, TEXT, SOLO, BONE, ROOT_BONE];
 const PATHS: &[u64] = &[ELLIPSE, RECTANGLE, TRIANGLE, POINTS_PATH, POLYGON, STAR];
 const DRAWABLES: &[u64] = &[SHAPE, NESTED_ARTBOARD, IMAGE, TEXT];
 const VERTICES: &[u64] = &[STRAIGHT_VERTEX, CUBIC_DETACHED, CUBIC_ASYMMETRIC, CUBIC_MIRRORED];
 const KEYFRAMES: &[u64] = &[KEYFRAME_DOUBLE, KEYFRAME_COLOR, KEYFRAME_ID, KEYFRAME_BOOL, KEYFRAME_STRING, KEYFRAME_CALLBACK, KEYFRAME_UINT];
 
-/// The colour fields (`RiveCoreContext.colorType`).
 const COLOR_DEFAULT_KEYS: &[u64] = &[37, 38, 88, 555, 638, 651];
 
-/// The initial value of a double field (`*InitialValue` of the generated bases; 0 for the others).
 fn default_double(key: u64) -> f64 {
     match key {
         16 | 17 | 18 | 46 | 47 | 58 | 66 | 96 | 99 | 104 | 107 | 172 | 199 | 292 | 318 | 324 | 330 | 331 | 334 | 336 | 340 | 406 | 407 | 522
@@ -162,23 +113,17 @@ fn default_double(key: u64) -> f64 {
     }
 }
 
-/// `circleConstant` (rive_common math).
 const CIRCLE_CONSTANT: f64 = 0.552284749831;
 
-/// A file's artboards, as imported (rive_file.dart `RiveFile._`).
 pub struct Riv {
     pub boards: Vec<Board>,
 }
 
-/// An artboard's objects by id (0 is the artboard; None for a type the runtime doesn't know) and its animations.
 pub struct Board {
     pub name: String,
     objects: Vec<Option<Obj>>,
-    /// `artboard.animations`: the linear animations and state machines in file order.
     animations: Vec<Animation>,
-    /// The file's assets.
     assets: Arc<images::Assets>,
-    /// Each animation's object id to its index in `animations`.
     anim_ids: HashMap<usize, usize>,
 }
 
@@ -198,7 +143,6 @@ struct Linear {
     fps: f64,
     duration: f64,
     speed: f64,
-    /// `Loop`: oneShot, loop, pingPong.
     looping: u64,
     work_start: f64,
     work_end: f64,
@@ -263,16 +207,11 @@ fn bool_of(props: &HashMap<u64, Prop>, key: u64, default: bool) -> bool {
     }
 }
 
-/// Imports the objects of a file (rive_file.dart `RiveFile._` and the importers): the objects of each artboard by id,
-/// its linear animations with their keyed objects, properties and keyframes (sorted by frame, `KeyedProperty.sort`).
 pub fn import(objects: Vec<crate::render::rive::file::Object>) -> Riv {
     let mut boards: Vec<Board> = vec![];
-    // The latest importers of their kinds (the import stack keeps one per type).
     let (mut linear, mut keyed, mut keyed_prop): (Option<usize>, bool, bool) = (None, false, false);
-    // The state machine being imported (its index in the artboard's animations).
     let mut machine: Option<usize> = None;
     let mut assets = images::Assets::default();
-    // The latest FileAssetImporter's asset (None for an asset already listed).
     let mut asset: Option<Option<usize>> = None;
     for o in objects {
         let kind = o.kind;
@@ -383,7 +322,6 @@ pub fn import(objects: Vec<crate::render::rive::file::Object>) -> Riv {
     let assets = Arc::new(assets);
     for b in &mut boards {
         b.assets = assets.clone();
-        // A state or a blend animation names a linear animation.
         let linear: Vec<bool> = b.animations.iter().map(|a| matches!(a, Animation::Linear(_))).collect();
         for a in &mut b.animations {
             if let Animation::Machine(m) = a {
@@ -403,30 +341,19 @@ pub fn import(objects: Vec<crate::render::rive::file::Object>) -> Riv {
     Riv { boards }
 }
 
-/// The controllers the exported widget gives its artboard (`RiveAnimationState._init` and the export's
-/// `controllers:`), by index into `artboard.animations`, the ones `init` accepts (a linear animation of that name).
 struct Controller {
     animation: usize,
-    /// `OneShotAnimation` (Animation Type Once): back to the start once a one-shot animation has ended.
     one_shot: bool,
 }
 
-/// What the widget asks for (its export: artboard, animations, Animation Type, Auto Animate, Box Fit).
 pub struct Spec<'a> {
-    /// The artboard's name (trimmed; empty: the file's first).
     pub artboard: &'a str,
-    /// The animations named (Animations, comma separated); empty: the artboard's first animation.
     pub animations: &'a str,
-    /// Animation Type Once (`OneShotAnimation`), else Loop (`SimpleAnimation`).
     pub once: bool,
-    /// The controllers' `autoplay` (Auto Animate).
     pub autoplay: bool,
-    /// BoxFit's Dart name (`contain`, `cover`, …).
     pub fit: &'a str,
 }
 
-/// The artboard and the active controllers `_init` sets up, or None when it throws (no such artboard, or an artboard
-/// without animations).
 fn setup<'a>(riv: &'a Riv, spec: &Spec) -> Option<(&'a Board, Vec<Controller>)> {
     let name = spec.artboard.trim();
     let board = if name.is_empty() { riv.boards.first()? } else { riv.boards.iter().find(|b| b.name == name)? };
@@ -451,8 +378,6 @@ fn setup<'a>(riv: &'a Riv, spec: &Spec) -> Option<(&'a Board, Vec<Controller>)> 
     Some((board, controllers))
 }
 
-/// The animation's local time after `elapsed` seconds of play from its start (`LinearAnimationInstance.advance`), and
-/// whether it is still playing (`keepGoing`).
 fn local_time(l: &Linear, elapsed: f64, one_shot_controller: bool) -> (f64, bool) {
     let start = l.start_time();
     let (s0, s1) = (l.start_seconds(), l.end_seconds());
@@ -473,7 +398,6 @@ fn local_time(l: &Linear, elapsed: f64, one_shot_controller: bool) -> (f64, bool
             if !ended {
                 (t, true)
             } else if one_shot_controller {
-                // OneShotAnimation.onActiveChanged: `reset()` once it stops, then the last apply is at the start.
                 (start, false)
             } else {
                 (if delta > 0.0 { s1 } else { s0 }, false)
@@ -482,7 +406,6 @@ fn local_time(l: &Linear, elapsed: f64, one_shot_controller: bool) -> (f64, bool
     }
 }
 
-/// gre/bezier-easing as `InterpolatorCubicFactor` computes it (cubic_interpolator.dart).
 struct CubicFactor {
     values: [f64; 11],
     x1: f64,
@@ -548,7 +471,6 @@ impl CubicFactor {
     }
 }
 
-/// `ElasticEase` (elastic_interpolator.dart).
 fn elastic(easing: i64, amplitude: f64, period: f64, value: f64) -> f64 {
     use std::f64::consts::PI;
     let s = if amplitude < 1.0 { period / 4.0 } else { period / (2.0 * PI) * (1.0 / amplitude).asin() };
@@ -579,7 +501,6 @@ fn elastic(easing: i64, amplitude: f64, period: f64, value: f64) -> f64 {
     }
 }
 
-/// The pose being computed: every object's properties, the file's values with the animations applied over them.
 #[derive(Clone)]
 struct Pose<'a> {
     board: &'a Board,
@@ -608,20 +529,16 @@ impl<'a> Pose<'a> {
             _ => default,
         }
     }
-    /// The interpolator `interpolatorId` resolves to (`context.resolve` of an `Interpolator`).
     fn interpolator(&self, id: Option<usize>) -> Option<(u64, usize)> {
         let id = id?;
         let kind = self.kind(id)?;
         matches!(kind, CUBIC_EASE | CUBIC_VALUE | ELASTIC).then_some((kind, id))
     }
 
-    /// `LinearAnimation.apply(time, mix: 1)`: each keyed property of each keyed object that resolves.
     fn apply(&mut self, l: &Linear, time: f64) {
         self.apply_mix(l, time, 1.0);
     }
 
-    /// `LinearAnimation.apply(time, mix)`: a double or a colour moves from its current value towards the keyed one by
-    /// `mix` (`value × (1 - mix) + keyed × mix`, `Color.lerp`), anything else takes the keyed value.
     fn apply_mix(&mut self, l: &Linear, time: f64, mix: f64) {
         let time = if l.quantize { (time * l.fps).floor() / l.fps } else { time };
         for k in &l.keyed {
@@ -644,7 +561,6 @@ impl<'a> Pose<'a> {
         }
     }
 
-    /// A property's current value: the value set, else the default of its field (`*InitialValue`).
     fn current(&self, id: usize, key: u64) -> Prop {
         if let Some(v) = self.vals.get(id).and_then(|p| p.get(&key)) {
             return v.clone();
@@ -658,8 +574,6 @@ impl<'a> Pose<'a> {
         }
     }
 
-    /// `KeyedProperty.apply`: the value at `seconds` (the first keyframe before it, the last after it, else the one
-    /// at it, the previous one held, or interpolated towards the next).
     fn keyed_value(&self, p: &KeyedProp, seconds: f64) -> Option<Prop> {
         let frames = &p.frames;
         if frames.is_empty() || frames.iter().any(|f| f.kind == KEYFRAME_CALLBACK) {
@@ -704,7 +618,6 @@ impl<'a> Pose<'a> {
                 let (a, b) = (*a as f64, *b as f64);
                 let v = match self.interpolator(from.interpolator) {
                     Some((CUBIC_VALUE, id)) => {
-                        // `_CubicValue(x1, x2, from, y1, y2, to)`.
                         let (y1, y2, y3, y4) = (a, self.num(id, 64, 0.0), self.num(id, 66, 1.0), b);
                         let (ca, cb, cc, cd) = (y4 + 3.0 * (y2 - y3) - y1, 3.0 * (y3 - y2 * 2.0 + y1), 3.0 * (y2 - y1), y1);
                         let t = CubicFactor::new(self.num(id, 63, 0.42), self.num(id, 65, 0.58)).get_t(f);
@@ -726,16 +639,13 @@ impl<'a> Pose<'a> {
         }
     }
 
-    /// `transform(f)` of a cubic ease or elastic interpolator.
     fn ease(&self, kind: u64, id: usize, f: f64) -> f64 {
         if kind == ELASTIC {
             let period = self.num(id, 407, 1.0);
             return elastic(self.uint(id, 405, 1), self.num(id, 406, 1.0), if period == 0.0 { 0.5 } else { period }, f);
         }
-        // CubicEaseInterpolator's keys, or CubicInterpolatorComponent's.
         let k = if kind == CUBIC_INTERPOLATOR_COMPONENT { 337 } else { 63 };
         let (x1, y1, x2, y2) = (self.num(id, k, 0.42), self.num(id, k + 1, 0.0), self.num(id, k + 2, 0.58), self.num(id, k + 3, 1.0));
-        // `CubicEase.make`: linear when the handles lie on the diagonal.
         if x1 == y1 && x2 == y2 {
             return f;
         }
@@ -743,7 +653,6 @@ impl<'a> Pose<'a> {
     }
 }
 
-/// `Color.lerp` of Flutter 3.38 (float channels, then `.value`: each channel × 255 rounded).
 fn lerp_color(a: u32, b: u32, t: f64) -> u32 {
     let ch = |c: u32, shift: u32| ((c >> shift) & 0xff) as f64 / 255.0;
     let mut out = 0u32;
@@ -755,7 +664,6 @@ fn lerp_color(a: u32, b: u32, t: f64) -> u32 {
     out
 }
 
-/// A 2D affine transform as rive's `Mat2D` [a, b, c, d, tx, ty]: x' = a x + c y + tx, y' = b x + d y + ty.
 type Mat = [f64; 6];
 const IDENTITY: Mat = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
 
@@ -787,7 +695,6 @@ fn sk_matrix(m: Mat) -> Matrix {
     Matrix::new_all(m[0] as f32, m[2] as f32, m[4] as f32, m[1] as f32, m[3] as f32, m[5] as f32, 0.0, 0.0, 1.0)
 }
 
-/// A path vertex in its path's space: its position, and for a cubic one its in and out handles.
 #[derive(Clone, Copy)]
 struct Vertex {
     pos: (f64, f64),
@@ -807,14 +714,12 @@ fn scale_add(a: (f64, f64), b: (f64, f64), s: f64) -> (f64, f64) {
     (a.0 + b.0 * s, a.1 + b.1 * s)
 }
 
-/// `_computeIdealControlPointDistance` (path.dart).
 fn ideal_distance(to_prev: (f64, f64), to_next: (f64, f64), radius: f64) -> f64 {
     use std::f64::consts::PI;
     let angle = (to_prev.0 * to_next.1 - to_prev.1 * to_next.0).atan2(to_prev.0 * to_next.0 + to_prev.1 * to_next.1).abs();
     radius.min((4.0 / 3.0) * (PI / (2.0 * ((2.0 * PI) / angle))).tan() * radius * (if angle < PI / 2.0 { 1.0 + angle.cos() } else { 2.0 - angle.sin() }))
 }
 
-/// `Path.buildPath` (path.dart): straight vertices with a radius get a rounded corner.
 fn build_path(vertices: &[Vertex], closed: bool) -> Option<Path> {
     let n = vertices.len();
     if n < 2 {
@@ -905,7 +810,6 @@ fn build_path(vertices: &[Vertex], closed: bool) -> Option<Path> {
     Some(b.detach())
 }
 
-/// A shape paint (Fill or Stroke) with its mutator.
 struct ShapePaint {
     id: usize,
     stroke: bool,
@@ -913,33 +817,21 @@ struct ShapePaint {
     trim: Option<usize>,
 }
 
-/// What `updateComponents` leaves for drawing: the tree, transforms, opacities, shapes' paths and the draw order.
 struct Scene<'a> {
     pose: Pose<'a>,
     parent: Vec<Option<usize>>,
     children: Vec<Vec<usize>>,
     collapsed: Vec<bool>,
-    /// Each transform component's local transform (`transform`; an IK constraint rewrites its chain's).
     transform: Vec<Mat>,
     world: Vec<Mat>,
-    /// Each follow path constraint's target path in world space (`_worldPath`).
     follow_paths: HashMap<usize, Path>,
-    /// Each layout component's bounds placed by Yoga (left, top, width, height in its parent's space).
     layout: HashMap<usize, (f64, f64, f64, f64)>,
-    /// The opacity of the artboard's own fills and strokes (`Artboard.update` sets it at the artboard's first update
-    /// only: a later change of its opacity, a nested artboard's render opacity, doesn't reach them; measured against
-    /// the Dart runtime).
     fill_opacity: Option<f64>,
-    /// The size a layout gives each text it places (`controlSize`).
     layout_sizes: HashMap<usize, (f64, f64)>,
-    /// Each nested artboard's mounted artboard, as it is drawn.
     nested: HashMap<usize, Box<Scene<'a>>>,
     opacity: Vec<f64>,
-    /// Each path's own geometry (in its space) when it builds.
     path_geometry: HashMap<usize, Path>,
-    /// Each shape's paths, in order.
     shape_paths: HashMap<usize, Vec<usize>>,
-    /// The drawables from first to last drawn.
     order: Vec<usize>,
 }
 
@@ -948,11 +840,9 @@ impl<'a> Scene<'a> {
         Self::build_placed(pose, None)
     }
 
-    /// The scene of a pose, its layouts at the bounds a layout pass gave them.
     fn build_placed(pose: Pose<'a>, placed: Option<&layout::Placed>) -> Self {
         let n = pose.board.objects.len();
         let is_component = |k: Option<u64>| k.is_some_and(|k| COMPONENTS.contains(&k));
-        // `onAddedDirty`: `parent = context.resolve(parentId)`, a ContainerComponent; children in id order.
         let mut parent = vec![None; n];
         let mut children = vec![vec![]; n];
         for id in 1..n {
@@ -986,7 +876,6 @@ impl<'a> Scene<'a> {
         if n == 0 {
             return scene;
         }
-        // Depth first from the artboard: Solo's collapse, transforms and opacities (parents before children).
         let mut stack = vec![(0usize, false, 0usize)];
         let mut tree = vec![];
         while let Some((id, collapsed, depth)) = stack.pop() {
@@ -1004,7 +893,6 @@ impl<'a> Scene<'a> {
                 stack.push((c, c_collapsed, depth + 1));
             }
         }
-        // Paths of each shape: the first Shape among the path's ancestors (`Path.visitAncestor`), in id order.
         for &id in &tree {
             let Some(kind) = scene.pose.kind(id) else { continue };
             if !PATHS.contains(&kind) {
@@ -1028,8 +916,6 @@ impl<'a> Scene<'a> {
             scene.layout = placed.bounds.clone();
             scene.layout_sizes = placed.text_sizes.clone();
         }
-        // updateComponents: the transforms (with their constraints) and the follow paths' world paths in the order of
-        // the dependencies; a collapsed component isn't updated.
         for node in scene.dependency_order() {
             if node >= n || scene.collapsed[node] {
                 continue;
@@ -1056,8 +942,6 @@ impl<'a> Scene<'a> {
         self.pose.kind(id).is_some_and(|k| TRANSFORMS.contains(&k))
     }
 
-    /// The opacity a child multiplies by (`childOpacity`): a TransformComponent's render opacity, another
-    /// WorldTransformComponent's (the artboard's, a layout's) own opacity.
     fn child_opacity(&self, id: usize) -> f64 {
         if self.is_transform(id) { self.opacity[id] } else { self.pose.num(id, 18, 1.0) }
     }
@@ -1066,7 +950,6 @@ impl<'a> Scene<'a> {
         self.is_transform(id) || matches!(self.pose.kind(id), Some(ARTBOARD) | Some(LAYOUT_COMPONENT))
     }
 
-    /// `TransformComponent.updateTransform` and `updateWorldTransform` (constraints aren't applied).
     fn update_transform(&mut self, id: usize) {
         let Some(kind) = self.pose.kind(id) else { return };
         if kind == ARTBOARD {
@@ -1076,7 +959,6 @@ impl<'a> Scene<'a> {
         }
         let parent = self.parent[id];
         if kind == LAYOUT_COMPONENT {
-            // LayoutComponent.update: its parent's world × its position from the layout pass.
             let (left, top) = self.layout.get(&id).map_or((0.0, 0.0), |b| (b.0, b.1));
             self.world[id] = stm(mul(self.parent_world(id), [1.0, 0.0, 0.0, 1.0, st(left), st(top)]));
             self.opacity[id] = self.pose.num(id, 18, 1.0);
@@ -1088,7 +970,6 @@ impl<'a> Scene<'a> {
         let (x, y) = self.local_xy(id);
         let r = self.pose.num(id, 15, 0.0);
         let (sx, sy) = (self.pose.num(id, 16, 1.0), self.pose.num(id, 17, 1.0));
-        // updateTransform (each value stored in the Mat2D's Float32List).
         let mut local = if r != 0.0 { stm([r.cos(), r.sin(), -r.sin(), r.cos(), 0.0, 0.0]) } else { IDENTITY };
         local[4] = st(x);
         local[5] = st(y);
@@ -1108,7 +989,6 @@ impl<'a> Scene<'a> {
         }
     }
 
-    /// A path's vertices (`vertices` of each path type) built into its geometry.
     fn path_of(&self, id: usize, kind: u64) -> Option<Path> {
         let p = &self.pose;
         let (w, h) = (p.num(id, 20, 0.0), p.num(id, 21, 0.0));
@@ -1195,8 +1075,6 @@ impl<'a> Scene<'a> {
         build_path(&verts, closed)
     }
 
-    /// Where a joystick's handle sits in its bounds, -1 to 1 on each axis (`Joystick.update` with a handle source:
-    /// `localBounds.factorFrom(inverse world × handle's world translation)`).
     fn joystick_position(&self, j: usize, handle: usize) -> (f64, f64) {
         let p = &self.pose;
         let local = [1.0, 0.0, 0.0, 1.0, p.num(j, 303, 0.0), p.num(j, 304, 0.0)];
@@ -1212,7 +1090,6 @@ impl<'a> Scene<'a> {
         (if w == 0.0 { 0.0 } else { (pos.0 - left) * 2.0 / w - 1.0 }, if h == 0.0 { 0.0 } else { (pos.1 - top) * 2.0 / h - 1.0 })
     }
 
-    /// A PointsPath's Skin (`Skinnable.addSkin`: the last one added).
     fn skin(&self, path: usize) -> Option<usize> {
         if self.pose.kind(path) != Some(POINTS_PATH) {
             return None;
@@ -1220,8 +1097,6 @@ impl<'a> Scene<'a> {
         self.children[path].iter().rev().copied().find(|c| self.pose.kind(*c) == Some(SKIN))
     }
 
-    /// A skinned vertex moved by its bones (`Skin.update`, `Skin.deform`, `Weight.deform`): the skin's bind world
-    /// transform, then the weighted sum of each tendon's bone world × inverse bind (index 0 is the identity).
     fn deformed(&self, v: Vertex, vertex: usize, skin: usize) -> Vertex {
         let p = &self.pose;
         let Some(weight) = self.children[vertex].iter().rev().copied().find(|c| matches!(p.kind(*c), Some(WEIGHT) | Some(CUBIC_WEIGHT))) else {
@@ -1245,7 +1120,6 @@ impl<'a> Scene<'a> {
                 if w == 0 {
                     continue;
                 }
-                // Past the tendons that resolved: zeros, as the runtime's buffer.
                 let b = bones.get(((indices >> (i * 8)) & 0xff) as usize).copied().unwrap_or([0.0; 6]);
                 for (k, v) in m.iter_mut().enumerate() {
                     *v += b[k] * w as f64 / 255.0;
@@ -1263,7 +1137,6 @@ impl<'a> Scene<'a> {
         Vertex { pos, radius: v.radius, cubic }
     }
 
-    /// A shape's paths composed (`PathComposer`): in world space, or in the shape's space (`localPath`).
     fn composed(&self, shape: usize, local: bool) -> Path {
         let mut b = PathBuilder::new();
         let inverse = if local {
@@ -1279,7 +1152,6 @@ impl<'a> Scene<'a> {
                 continue;
             }
             let Some(geometry) = self.path_geometry.get(&path) else { continue };
-            // `pathTransform`: a skinned path's vertices are already in world space.
             let transform = if self.skin(path).is_some() { IDENTITY } else { self.world[path] };
             let m = match inverse { Some(inv) => mul(inv, transform), None => transform };
             b.add_path_with_transform(geometry, &sk_matrix(m), None);
@@ -1287,7 +1159,6 @@ impl<'a> Scene<'a> {
         b.detach()
     }
 
-    /// The fills and strokes of a shape paint container, in order, with their mutators (the last one added).
     fn paints(&self, container: usize) -> Vec<ShapePaint> {
         self.children[container]
             .iter()
@@ -1300,11 +1171,7 @@ impl<'a> Scene<'a> {
             .collect()
     }
 
-    /// `Artboard.computeDrawOrder` and `sortDrawOrder`: the drawables in tree order with their draw rules, the rules'
-    /// targets sorted by their dependencies, each target's drawables moved before or after its drawable; drawn from
-    /// the last to the first.
     fn draw_order(&self) -> Vec<usize> {
-        // buildDrawOrder.
         let mut drawables: Vec<usize> = vec![];
         let mut flattened: HashMap<usize, usize> = HashMap::new();
         let mut rules: Vec<usize> = vec![];
@@ -1350,8 +1217,6 @@ impl<'a> Scene<'a> {
             let t = usize::try_from(self.pose.uint(r, 121, -1)).ok()?;
             (self.pose.kind(t) == Some(DRAW_TARGET)).then_some(t)
         };
-        // The rules' dependencies: the root before every target, a rule's target before the targets of the drawables
-        // it orders (DependencySorter: depth first, reversed).
         const ROOT: usize = usize::MAX;
         let mut dependents: HashMap<usize, Vec<usize>> = HashMap::new();
         let push = |d: &mut HashMap<usize, Vec<usize>>, from: usize, to: usize| {
@@ -1389,7 +1254,6 @@ impl<'a> Scene<'a> {
             true
         }
         let sorted: Vec<usize> = if visit(ROOT, &dependents, &mut perm, &mut temp, &mut order) { order.into_iter().rev().skip(1).collect() } else { vec![] };
-        // sortDrawOrder, on a linked list by index into `drawables`.
         let m = drawables.len();
         let index: HashMap<usize, usize> = drawables.iter().enumerate().map(|(i, d)| (*d, i)).collect();
         let (mut prev, mut next) = (vec![None::<usize>; m], vec![None::<usize>; m]);
@@ -1430,7 +1294,6 @@ impl<'a> Scene<'a> {
             let Some(&(Some(rf), Some(rl))) = first_last.get(&t) else { continue };
             let Some(td) = target_drawable(t).and_then(|d| index.get(&d).copied()) else { continue };
             if self.pose.uint(t, 120, 0) == 0 {
-                // before
                 if let Some(p) = prev[td] {
                     next[p] = Some(rf);
                     prev[rf] = Some(p);
@@ -1453,7 +1316,6 @@ impl<'a> Scene<'a> {
             }
         }
         let _ = first;
-        // `firstDrawable = lastDrawable`, then drawn along `prev`.
         let mut out = vec![];
         let mut at = last;
         while let Some(i) = at {
@@ -1466,8 +1328,6 @@ impl<'a> Scene<'a> {
         out
     }
 
-    /// A drawable's clipping paths: its own ClippingShapes and its ancestors' (`Drawable.update` with
-    /// `ComponentDirt.clip`), each the union of the fill paths of the shapes under its source, in world space.
     fn clips(&self, id: usize) -> Vec<Path> {
         let mut out = vec![];
         let mut p = Some(id);
@@ -1496,7 +1356,6 @@ impl<'a> Scene<'a> {
         out
     }
 
-    /// A paint's Skia paint: its color or gradient at the container's render opacity, its blend mode.
     fn sk_paint(&self, sp: &ShapePaint, render_opacity: f64, world_gradient: Option<Mat>, blend: i64) -> Option<Paint> {
         let m = sp.mutator?;
         let mut paint = Paint::default();
@@ -1552,7 +1411,6 @@ impl<'a> Scene<'a> {
         Some(paint)
     }
 
-    /// `Artboard.draw` from the artboard's space (after `translate(width × originX, height × originY)`).
     fn draw(&self, canvas: &skia_safe::Canvas) {
         let (w, h) = (self.pose.num(0, 7, 0.0), self.pose.num(0, 8, 0.0));
         let (ox, oy) = (self.pose.num(0, 11, 0.0), self.pose.num(0, 12, 0.0));
@@ -1584,12 +1442,10 @@ impl<'a> Scene<'a> {
         }
     }
 
-    /// `Shape.draw`.
     fn draw_shape(&self, canvas: &skia_safe::Canvas, shape: usize) {
         let paints = self.paints(shape);
         let (fills, strokes): (Vec<&ShapePaint>, Vec<&ShapePaint>) = paints.iter().partition(|p| !p.stroke);
         let tas = |sp: &ShapePaint| self.pose.flag(sp.id, 50, true);
-        // Shape.update (ComponentDirt.path).
         let want_local = strokes.iter().any(|s| tas(s));
         let want_world = strokes.iter().any(|s| !tas(s));
         let mut fill_in_world = want_world || !want_local;
@@ -1645,7 +1501,6 @@ impl<'a> Scene<'a> {
         }
     }
 
-    /// `TrimPath.effectPath` (trim_path.dart, trim_path_drawing.dart).
     fn trimmed(&self, source: &Path, trim: usize) -> Path {
         let p = &self.pose;
         let sequential = p.uint(trim, 117, 0) == 1;
@@ -1681,7 +1536,6 @@ fn fill_type(rule: i64) -> PathFillType {
     if rule == 1 { PathFillType::EvenOdd } else { PathFillType::Winding }
 }
 
-/// `withOpacity`: the alpha byte of an opacity (× 255 rounded).
 fn alpha(opacity: f64) -> u32 {
     (opacity.clamp(0.0, 1.0) * 255.0).round() as u32
 }
@@ -1695,8 +1549,6 @@ fn blend_mode(i: i64) -> Option<BlendMode> {
     .copied()
 }
 
-/// `updateTrimPath`: the parts of the contours between `start` and `stop` (fractions of the whole length when
-/// sequential, of each contour's otherwise), or outside them when `complement`.
 fn trim_path(path: &Path, start_t: f64, stop_t: f64, complement: bool, sequential: bool) -> Path {
     let metrics: Vec<skia_safe::ContourMeasure> = ContourMeasureIter::new(path, false, None).collect();
     let mut result = PathBuilder::new();
@@ -1708,7 +1560,6 @@ fn trim_path(path: &Path, start_t: f64, stop_t: f64, complement: bool, sequentia
     if sequential {
         let total: f64 = metrics.iter().map(|m| m.length() as f64).sum();
         let (trim_start, trim_stop) = (total * start_t, total * stop_t);
-        // `_appendPathSegmentSequential`, with the first extracted contour kept apart.
         struct First {
             path: PathBuilder,
             metric: usize,
@@ -1799,7 +1650,6 @@ fn trim_path(path: &Path, start_t: f64, stop_t: f64, complement: bool, sequentia
     result.detach()
 }
 
-/// `RiveRenderBox.computeAlignment` for a `frame` (w, h) and the artboard's size: `Alignment.center`.
 fn alignment(fit: &str, frame: (f64, f64), content: (f64, f64)) -> Mat {
     let (cw, ch) = content;
     if cw == 0.0 || ch == 0.0 {
@@ -1827,10 +1677,6 @@ fn alignment(fit: &str, frame: (f64, f64), content: (f64, f64)) -> Mat {
     [sx, 0.0, 0.0, sy, fw / 2.0 - cw / 2.0 * sx, fh / 2.0 - ch / 2.0 * sy]
 }
 
-/// The frames the app draws until `elapsed` seconds of play: the first advances by 0 (a nested state machine has only
-/// left its entry state when it shows: measured against `flutter test`), then a frame each 1/60 s; the last one shows
-/// the time `elapsed` (the controllers apply before they advance) and advances its nested artboards one frame
-/// further.
 pub fn frames(elapsed: Option<f64>) -> Vec<f64> {
     let mut out = vec![0.0];
     let Some(e) = elapsed.filter(|e| *e > 0.0) else { return out };
@@ -1845,8 +1691,6 @@ pub fn frames(elapsed: Option<f64>) -> Vec<f64> {
     out
 }
 
-/// The controllers' animations at `shown` seconds over the file's values, then the joysticks: the values the update
-/// of that frame starts from, and whether an animation is still playing.
 fn pose_at<'a>(board: &'a Board, controllers: &[Controller], shown: f64) -> (Pose<'a>, bool) {
     let mut pose = Pose::new(board);
     let mut playing = false;
@@ -1859,7 +1703,6 @@ fn pose_at<'a>(board: &'a Board, controllers: &[Controller], shown: f64) -> (Pos
     (apply_joysticks(pose), playing)
 }
 
-/// `pose_at` with the values a layout sets first (`controlSize`, before the controllers apply).
 fn pose_at_scaled<'a>(board: &'a Board, controllers: &[Controller], shown: f64, writes: &[(usize, u64, f64)]) -> (Pose<'a>, bool) {
     let mut pose = Pose::new(board);
     for &(id, key, v) in writes {
@@ -1877,7 +1720,6 @@ fn pose_at_scaled<'a>(board: &'a Board, controllers: &[Controller], shown: f64, 
     (apply_joysticks(pose), playing)
 }
 
-/// Each nested artboard's mounted artboard's size (`originalArtboardWidth` / `Height`).
 fn nested_sizes(riv: &Riv, pose: &Pose) -> HashMap<usize, (f64, f64)> {
     nested::nested_artboards(pose)
         .into_iter()
@@ -1889,8 +1731,6 @@ fn nested_sizes(riv: &Riv, pose: &Pose) -> HashMap<usize, (f64, f64)> {
         .collect()
 }
 
-/// Artboard.advanceInternal: the joysticks after the controllers, before the update when none has a handle
-/// (`canPreApplyJoysticks`), else after it, each one with a handle after another update.
 fn apply_joysticks(mut pose: Pose) -> Pose {
     let board = pose.board;
     let joysticks: Vec<usize> = (0..board.objects.len()).filter(|j| pose.kind(*j) == Some(JOYSTICK)).collect();
@@ -1917,9 +1757,6 @@ fn apply_joysticks(mut pose: Pose) -> Pose {
     scene.pose
 }
 
-/// The scene the last of `frames` draws (see `frames`), with its nested artboards played frame by frame, and
-/// whether an animation is still playing.
-/// What playing frame by frame leaves (the nested artboards' instances, the layouts) after `n` frames.
 #[derive(Clone)]
 struct Sim<'a> {
     n: usize,
@@ -1929,7 +1766,6 @@ struct Sim<'a> {
 }
 
 impl<'a> Sim<'a> {
-    /// The artboard's instance as it is made (its nested artboards mounted from the file's values).
     fn new(riv: &'a Riv, board: &'a Board) -> Self {
         let pose = Pose::new(board);
         let nested = nested::nested_artboards(&pose).into_iter().filter_map(|id| nested::Mounted::mount(riv, &pose, id, 0).map(|m| (id, m))).collect();
@@ -1937,13 +1773,10 @@ impl<'a> Sim<'a> {
         Sim { n: 0, t: 0.0, nested, layout }
     }
 
-    /// Plays `frames` from the `n` already played up to `upto` (excluded); `last` is the frame drawn.
     fn play(&mut self, riv: &'a Riv, board: &'a Board, controllers: &[Controller], frames: &[f64], upto: usize, last: usize) {
         while self.n < upto {
             let k = self.n;
             let dt = frames[k];
-            // advanceInternal: the layout pass first (the values of the frame before: the file's at the first frame),
-            // then the controllers, the update, the nested artboards.
             if let Some(l) = self.layout.as_mut() {
                 let before = if k == 0 {
                     let mut p = Pose::new(board);
@@ -1972,14 +1805,9 @@ impl<'a> Sim<'a> {
 }
 
 thread_local! {
-    /// The play state of the artboards the canvas animates, kept at the frame before the last two (the next frame
-    /// played starts from there): its file, the frames played, the state.
     static SIMS: RefCell<HashMap<u64, (Arc<Riv>, Vec<f64>, Sim<'static>)>> = RefCell::new(HashMap::new());
 }
 
-/// The scene the last of `frames` draws (see `frames`), with its nested artboards and layouts played frame by frame,
-/// and whether an animation is still playing. With the file's `Arc` (the canvas), the play state is kept between
-/// calls: a later time continues from it.
 fn posed<'a>(riv: &'a Riv, shared: Option<&Arc<Riv>>, board: &'a Board, controllers: &[Controller], frames: &[f64]) -> (Scene<'a>, bool) {
     let shown: f64 = frames[..frames.len().saturating_sub(1)].iter().sum();
     let last = frames.len().saturating_sub(1);
@@ -2002,7 +1830,6 @@ fn posed<'a>(riv: &'a Riv, shared: Option<&Arc<Riv>>, board: &'a Board, controll
                 let s = s.borrow();
                 let (owner, played, sim) = s.get(&key)?;
                 (Arc::ptr_eq(owner, arc) && played.len() <= keep && frames.starts_with(played)).then(|| {
-                    // The state borrows the file the entry holds (`owner`, the same as `riv`).
                     let sim: Sim<'static> = sim.clone();
                     unsafe { std::mem::transmute::<Sim<'static>, Sim<'a>>(sim) }
                 })
@@ -2042,7 +1869,6 @@ fn posed<'a>(riv: &'a Riv, shared: Option<&Arc<Riv>>, board: &'a Board, controll
     (scene, playing || nested_playing)
 }
 
-/// A joystick's animations (`Joystick.onAdded`: indices into `artboard.animations`, linear ones).
 fn joystick_animations<'a>(pose: &Pose<'a>, j: usize) -> (Option<&'a Linear>, Option<&'a Linear>) {
     let board = pose.board;
     let get = |key: u64| match usize::try_from(pose.uint(j, key, -1)).ok().and_then(|i| board.animations.get(i)) {
@@ -2052,7 +1878,6 @@ fn joystick_animations<'a>(pose: &Pose<'a>, j: usize) -> (Option<&'a Linear>, Op
     (get(301), get(302))
 }
 
-/// `Joystick.apply`: its x animation at (x + 1) / 2 of its duration, its y animation likewise (inverted by its flags).
 fn joystick(pose: &mut Pose, j: usize) {
     let (xa, ya) = joystick_animations(pose, j);
     let flags = pose.uint(j, 312, 0);
@@ -2064,8 +1889,6 @@ fn joystick(pose: &mut Pose, j: usize) {
     }
 }
 
-/// Draws the artboard into `canvas`, whose unit is the widget's logical pixel with the box at (0, 0) and `size` big:
-/// `RiveRenderObject.paint` (beforeDraw's clip, the fit's transform, `Artboard.draw`).
 fn render(canvas: &skia_safe::Canvas, scene: &Scene, size: (f64, f64), fit: &str) {
     let (w, h) = (scene.pose.num(0, 7, 0.0), scene.pose.num(0, 8, 0.0));
     let clip = scene.pose.flag(0, 196, true);
@@ -2084,32 +1907,26 @@ fn render(canvas: &skia_safe::Canvas, scene: &Scene, size: (f64, f64), fit: &str
     canvas.restore();
 }
 
-/// The artboard drawn into `px` × `py` pixels (premultiplied RGBA), the box of logical `size` at pixel `off` scaled
-/// by `k`; None when the app shows nothing (see `setup`). Also whether an animation is still playing.
 #[cfg(test)]
 pub fn raster(riv: &Riv, spec: &Spec, elapsed: Option<f64>, size: (f64, f64), k: f64, off: (f64, f64), px: (usize, usize)) -> Option<(Vec<u8>, bool)> {
     raster_frames(riv, spec, &frames(elapsed), size, k, off, px)
 }
 
-/// `raster` after the frames given (each one's time advanced).
 #[cfg(test)]
 pub fn raster_frames(riv: &Riv, spec: &Spec, frames: &[f64], size: (f64, f64), k: f64, off: (f64, f64), px: (usize, usize)) -> Option<(Vec<u8>, bool)> {
     let (board, controllers) = setup(riv, spec)?;
     raster_board(riv, None, board, &controllers, spec.fit, frames, size, k, off, px)
 }
 
-/// `raster` of the canvas's file (its play state kept between frames).
 #[allow(clippy::too_many_arguments)]
 fn raster_shared(riv: &Arc<Riv>, spec: &Spec, elapsed: Option<f64>, size: (f64, f64), k: f64, off: (f64, f64), px: (usize, usize)) -> Option<(Vec<u8>, bool)> {
     let (board, controllers) = setup(riv, spec)?;
     raster_board(riv, Some(riv), board, &controllers, spec.fit, &frames(elapsed), size, k, off, px)
 }
 
-/// `raster_frames` of an artboard with these controllers.
 #[allow(clippy::too_many_arguments)]
 fn raster_board(riv: &Riv, shared: Option<&Arc<Riv>>, board: &Board, controllers: &[Controller], fit: &str, frames: &[f64], size: (f64, f64), k: f64, off: (f64, f64), px: (usize, usize)) -> Option<(Vec<u8>, bool)> {
     let (scene, playing) = posed(riv, shared, board, controllers, frames);
-    // An sRGB surface, as the engine's: an image with another colour profile is converted as it is sampled.
     let info = ImageInfo::new((px.0 as i32, px.1 as i32), ColorType::RGBA8888, AlphaType::Premul, Some(skia_safe::ColorSpace::new_srgb()));
     let mut surface = skia_safe::surfaces::raster(&info, None, None)?;
     let canvas = surface.canvas();
@@ -2121,7 +1938,6 @@ fn raster_board(riv: &Riv, shared: Option<&Arc<Riv>>, board: &Board, controllers
     surface.read_pixels(&info, &mut rgba, px.0 * 4, (0, 0)).then_some((rgba, playing))
 }
 
-/// The files parsed, by the bytes `rive_file` read.
 fn parsed(source: &str) -> Option<Arc<Riv>> {
     static CACHE: OnceLock<Mutex<HashMap<String, (usize, Arc<Riv>)>>> = OnceLock::new();
     let bytes = crate::render::rive::file::bytes(source)?;
@@ -2139,10 +1955,8 @@ fn parsed(source: &str) -> Option<Arc<Riv>> {
 
 struct Cached {
     texture: egui::TextureHandle,
-    /// Its pixels, registered with the texture (`media::register_pixels`): a layer's Skia draws it too.
     _pixels: Arc<crate::render::media::TexPixels>,
     used: u64,
-    /// A frame of an animation playing (kept two passes only: the next frame draws another).
     frame: bool,
     playing: bool,
 }
@@ -2151,9 +1965,6 @@ thread_local! {
     static TEXTURES: RefCell<HashMap<u64, Cached>> = RefCell::new(HashMap::new());
 }
 
-/// Draws the file at `source` in `rect` (the RiveAnimation's box on the screen, `zoom` points per logical pixel) as the
-/// app shows it: nothing while the file loads or when it can't be shown, else the artboard at its first frame
-/// (`elapsed` None) or after `elapsed` seconds of play. Returns whether an animation is still playing.
 pub fn paint(painter: &egui::Painter, rect: egui::Rect, zoom: f32, source: &str, spec: &Spec, elapsed: Option<f64>) -> bool {
     let ctx = painter.ctx();
     if !matches!(crate::render::rive::file::contents(ctx, source), crate::render::rive::file::State::Ready(_)) {
@@ -2165,7 +1976,6 @@ pub fn paint(painter: &egui::Painter, rect: egui::Rect, zoom: f32, source: &str,
     let clip = board.objects.first().and_then(|o| o.as_ref()).is_none_or(|o| bool_of(&o.props, 196, true));
     let ppp = ctx.pixels_per_point() as f64;
     let k = zoom as f64 * ppp;
-    // The pixels drawn: the box (clipped to it) or, unclipped, what of the screen is visible.
     let area = if clip { rect.intersect(painter.clip_rect()) } else { painter.clip_rect() };
     if area.width() <= 0.0 || area.height() <= 0.0 {
         return false;
@@ -2181,8 +1991,6 @@ pub fn paint(painter: &egui::Painter, rect: egui::Rect, zoom: f32, source: &str,
     let mut hasher = DefaultHasher::new();
     (Arc::as_ptr(&riv) as usize, spec.artboard, spec.animations, spec.once, spec.autoplay, spec.fit, elapsed.map(f64::to_bits)).hash(&mut hasher);
     (k.to_bits(), off.0.to_bits(), off.1.to_bits(), size.0.to_bits(), size.1.to_bits(), w as usize, h as usize).hash(&mut hasher);
-    // The context's own number (a context made after another one was dropped may sit at its address, its textures
-    // gone: one render per state of the settings-parity tool).
     static CONTEXTS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let context = ctx.data_mut(|d| *d.get_temp_mut_or_insert_with(egui::Id::new("rive-paint-context"), || CONTEXTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1));
     (context, images::generation()).hash(&mut hasher);
@@ -2234,21 +2042,15 @@ mod tests {
         assert_eq!(riv.boards.len(), 1);
         let (board, controllers) = setup(&riv, &spec("contain")).unwrap();
         assert_eq!(board.name, "New Artboard");
-        // No animation named: the artboard's first ("idle"), a SimpleAnimation.
         assert_eq!(controllers.len(), 1);
         let (scene, _) = posed(&riv, None, board, &controllers, &frames(None));
-        // The 12 shapes of the file, drawn (the DrawRules moves one before its target).
         assert_eq!(scene.shapes().len(), 12);
-        // The artboard's white fill, the first shape's SolidColor.
         let fills = scene.paints(0);
         assert_eq!(fills.len(), 1);
         assert_eq!(scene.pose.color(fills[0].mutator.unwrap(), 37, 0), 0xffffffff);
-        // Id 2 (the file's third object: the backboard takes none) is a Shape whose Ellipse (233.58 wide) is stroked
-        // 47.13 thick in 0xffff1b70.
         let paints = scene.paints(2);
         assert!(paints[0].stroke);
         assert_eq!(scene.pose.color(paints[0].mutator.unwrap(), 37, 0), 0xffff1b70);
-        // Its circle in world space: centred on node 1 (300, 306.65) moved by the shape's y (-10.73) × 0.5768.
         let world = scene.composed(2, false);
         let b = world.compute_tight_bounds();
         let r = 233.58438 / 2.0 * 0.5767869;
@@ -2259,18 +2061,15 @@ mod tests {
 
     #[test]
     fn rive_rectangle_corners_and_keyframes() {
-        // A rectangle with a rounded top-left corner: the corner cut, the rest square.
         let path = build_path(&[straight(0.0, 0.0, 10.0), straight(100.0, 0.0, 0.0), straight(100.0, 50.0, 0.0), straight(0.0, 50.0, 0.0)], true).unwrap();
         let b = path.compute_tight_bounds();
         assert_eq!((b.left, b.top, b.right, b.bottom), (0.0, 0.0, 100.0, 50.0));
         assert!(!path.contains(Point::new(1.0, 1.0)));
         assert!(path.contains(Point::new(4.0, 4.0)) && path.contains(Point::new(99.0, 1.0)) && path.contains(Point::new(1.0, 49.0)));
-        // Cubic ease (0.42, 0, 0.58, 1) is symmetric; the elastic ease out ends at 1.
         let f = CubicFactor::new(0.42, 0.58);
         assert!((calc_bezier(f.get_t(0.5), 0.0, 1.0) - 0.5).abs() < 1e-6);
         assert!((elastic(1, 1.0, 1.0, 1.0) - 1.0).abs() < 1e-3);
         assert_eq!(lerp_color(0xff000000, 0xffffffff, 0.5), 0xff808080);
-        // Loop and ping-pong times.
         let l = Linear { name: String::new(), fps: 60.0, duration: 60.0, speed: 1.0, looping: 1, work_start: -1.0, work_end: -1.0, work_area: false, quantize: false, keyed: vec![] };
         assert!((local_time(&l, 1.25, false).0 - 0.25).abs() < 1e-9);
         let p = Linear { looping: 2, ..l };
@@ -2285,14 +2084,12 @@ mod tests {
         let riv = file("rocket.riv");
         assert!(setup(&riv, &Spec { artboard: "New Artboard ", ..spec("contain") }).is_some());
         assert!(setup(&riv, &Spec { artboard: "Missing", ..spec("contain") }).is_none());
-        // Named animations that don't exist: no controller (the setup pose); Auto Animate off: none either.
         let (_, c) = setup(&riv, &Spec { animations: "Nope", ..spec("contain") }).unwrap();
         assert!(c.is_empty());
         let (_, c) = setup(&riv, &Spec { animations: "idle", autoplay: false, ..spec("contain") }).unwrap();
         assert!(c.is_empty());
     }
 
-    /// On the canvas: nothing until the file is read, then one texture over the box (at the zoom's pixels).
     #[test]
     fn rive_paints_a_texture_once_the_file_is_read() {
         let path = crate::repo::root().join("golden/rive/rocket.riv").to_string_lossy().into_owned();
@@ -2317,7 +2114,6 @@ mod tests {
 
     fn compare(riv: &Riv, spec: &Spec, frames: &[f64], reference: &image::RgbaImage) -> (Vec<u8>, f64, f64) {
         let (w, h) = (reference.width() as usize, reference.height() as usize);
-        // `!`: the artboard as is, without controllers (a Rive widget in the bench).
         let (ours, _) = if spec.animations == "!" {
             let name = spec.artboard.trim();
             let board = if name.is_empty() { riv.boards.first() } else { riv.boards.iter().find(|b| b.name == name) }.unwrap();
@@ -2341,8 +2137,6 @@ mod tests {
         (ours, diff as f64 / (w * h * 4) as f64, off as f64 / (w * h) as f64)
     }
 
-    /// The images the Dart runtime drew of rocket.riv (`flutter test` with rive 0.13.20: `RiveAnimation.direct` in a
-    /// Container, the first frame, `RenderRepaintBoundary.toImage`; premultiplied RGBA kept as is in the PNG).
     #[test]
     fn rive_rocket_matches_the_dart_runtime() {
         let dir = crate::repo::root().join("golden/rive");
@@ -2350,12 +2144,10 @@ mod tests {
         for (name, fit) in [("rocket_contain.png", "contain"), ("rocket_cover_wide.png", "cover")] {
             let reference = image::open(dir.join(name)).unwrap().to_rgba8();
             let (_, mean, off) = compare(&riv, &spec(fit), &frames(None), &reference);
-            // Anti-aliased edges differ a little (Skia here, the engine of flutter_tester there).
             assert!(mean < 0.5 && off < 0.01, "{name}: mean channel difference {mean:.3}, {:.2} % of pixels off by more than 16", off * 100.0);
         }
     }
 
-    /// The frames the bench pumped: the first, then `step` ms frames until `total` seconds.
     fn bench_frames(total: Option<f64>, step: f64) -> Vec<f64> {
         let mut frames = vec![0.0];
         if let Some(total) = total {
@@ -2369,10 +2161,6 @@ mod tests {
         frames
     }
 
-    /// Every part of the port against the images the Dart runtime drew of golden/rive's files (`flutter test` with rive
-    /// 0.13.20, frames of 16 ms): IK and the other constraints (skins_demo), follow path, a nested artboard with its
-    /// state machine and nested inputs, a skinned image mesh, layouts (Yoga) with a layout animation, text with a
-    /// modifier group.
     #[test]
     fn rive_features_match_the_dart_runtime() {
         let dir = crate::repo::root().join("golden/rive");
@@ -2394,8 +2182,6 @@ mod tests {
         }
     }
 
-    /// The canvas keeps the play state of nested artboards and layouts between frames: a later time continues from it
-    /// and draws what playing from the start draws.
     #[test]
     fn rive_play_state_continues_between_frames() {
         let path = crate::repo::root().join("golden/rive/nested.riv");
@@ -2413,10 +2199,6 @@ mod tests {
         }
     }
 
-    /// Measures the gap with references drawn by the Dart runtime: `RIVE_DART_REFERENCES` is a directory with a
-    /// `cases.txt` (lines `file|artboard|animations or -|once or loop|autoplay|fit|width|height|name`, then optionally
-    /// `|seconds` played after the first frame) and the reference `<name>.png` of each; writes ours to
-    /// `<dir>/ours/<name>.png`.
     #[test]
     #[ignore]
     fn rive_measure_against_dart_references() {
@@ -2442,7 +2224,6 @@ mod tests {
                 println!("{:<24} nothing drawn here, the Dart runtime drew", f[8]);
                 continue;
             }
-            // `|shown|total|step`: the bench pumped frames of `step` ms until `total` seconds after the first.
             let total = f.get(10).and_then(|t| t.parse::<f64>().ok());
             let step = f.get(11).and_then(|t| t.parse::<f64>().ok()).unwrap_or(16.0) / 1000.0;
             let frames = bench_frames(total, step);
@@ -2451,7 +2232,6 @@ mod tests {
             if std::env::var_os("RIVE_TIMING").is_some() {
                 println!("{:<24} {} frames, {:.1} ms", f[8], frames.len(), started.elapsed().as_secs_f64() * 1000.0);
             }
-            // Side by side on grey: the reference, ours, their difference × 4.
             let (w, h) = (reference.width(), reference.height());
             let mut sbs = image::RgbaImage::new(w * 3, h);
             for (x, y, px) in reference.enumerate_pixels() {

@@ -1,6 +1,3 @@
-//! Project skills. Original 7.2.41 function reads and rules:
-//! evidence/skills-pseudocode-deep20261112 and skills-trim-deep20261112.
-//! Storage and workspace sync are local adapters.
 use crate::{studio::*, core::model::Project};
 use egui::{RichText, Ui};
 use serde::{Deserialize, Serialize};
@@ -11,8 +8,6 @@ use crate::editor::data::schema::SchemaUi;
 pub const INTRO: &str = "Skills are procedures a coding agent follows when a task matches them: a release checklist, a review routine, your team's conventions. Publish them to this project, to yourself, or to your whole team. When two share a name, the project's wins over a personal one, and a personal one over the team's. FlutterFlow's built-in skills come with the agent workspace, so they aren't listed here.";
 pub const STARTER: &str = "# When this applies\n\nState the trigger precisely. An agent only sees the description when deciding\nwhether to load this, so the two should agree.\n\n## Steps\n\n1.\n2.\n\n## Rules\n\n-\n\n## Done when\n\n-\n";
 
-/// Exact characters in original StringBase scan functions 0x8a08 / 0x88ac,
-/// called by String.trim 0x87d8. Includes NEXT LINE and BOM.
 fn dart_whitespace(c: char) -> bool {
     matches!(c, '\u{0009}'..='\u{000d}' | '\u{0020}' | '\u{0085}' | '\u{00a0}'
         | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}'
@@ -21,8 +16,6 @@ fn dart_whitespace(c: char) -> bool {
 
 fn dart_trim(value: &str) -> &str { value.trim_matches(dart_whitespace) }
 
-/// parseWorkspaceSkill 0x2a0064: replace RegExp(r'\s+') with a space, then trim.
-/// The regex uses ECMAScript whitespace, which excludes NEXT LINE.
 fn agent_description(value: &str) -> String {
     let collapsed = value.split(|c| dart_whitespace(c) && c != '\u{0085}')
         .filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" ");
@@ -57,10 +50,7 @@ impl Draft {
     fn new(original: Option<Skill>) -> Self {
         Self { skill: original.clone().unwrap_or_default(), original, error: String::new() }
     }
-    /// Original changed 0x1a6f6e8 compares controller text with its raw initial
-    /// snapshot. Save trims separately (0x1a6fa58), so whitespace is still an edit.
     pub fn changed(&self) -> bool { self.skill != self.original.clone().unwrap_or_default() }
-    /// Original untouchedTemplate 0x1a6f8ec applies only when existing == null.
     pub fn untouched_template(&self) -> bool {
         self.original.is_none() && dart_trim(&self.skill.body) == dart_trim(STARTER)
     }
@@ -77,8 +67,6 @@ pub struct SkillsUi {
     pub notice: String,
 }
 
-/// Original isValidSkillName 0x1a6f9a8 checks length <= 64, then hyphen-separated
-/// lowercase alphanumeric runs. The same restriction protects workspace paths.
 pub fn valid_name(name: &str) -> bool {
     !name.is_empty() && name.len() <= 64
         && name.split('-').all(|run| !run.is_empty() && run.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()))
@@ -162,8 +150,6 @@ pub fn page(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
             egui::Frame::new().stroke(egui::Stroke::new(1.0, BORDER)).corner_radius(6).inner_margin(24.0).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.vertical_centered(|ui| {
-                    // Original _EmptyState._buildModern 0x265c1fc,
-                    // PP+0x116478: Lucide300 codepoint 0xe05f.
                     ui.label(RichText::new("\u{e05f}").font(egui::FontId::new(24.0, egui::FontFamily::Name("lucide-light".into()))).color(MUTED));
                     ui.label(RichText::new("No skills yet").strong().size(13.0));
                     ui.label(RichText::new("Write down how something should be done here, and every agent working on this project will follow it.").color(MUTED).size(12.0));
@@ -274,7 +260,6 @@ fn editor(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
     if !close { schema.skills.editor = Some(draft); } else { schema.skills.discard = false; }
 }
 
-/// Agent context contains descriptions and pointers, leaving instructions on disk.
 pub fn agent_context(project: &Project) -> Result<String,String> {
     let skills = load(project)?;
     if skills.is_empty() { return Ok(String::new()); }
@@ -287,8 +272,6 @@ pub fn agent_context(project: &Project) -> Result<String,String> {
     Ok(context)
 }
 
-/// Synchronize only files owned by this manager; edited workspace files are retained
-/// and reported as conflicts. Removed skills disappear on the following sync.
 pub fn sync_workspace(project: &Project, dir: &Path) -> std::io::Result<usize> {
     use std::io::{Error,ErrorKind};
     let invalid = |message| Error::new(ErrorKind::InvalidInput,message);
@@ -332,7 +315,6 @@ pub fn sync_workspace(project: &Project, dir: &Path) -> std::io::Result<usize> {
     for name in previous.keys().filter(|name|!files.contains_key(*name)) {
         let folder=base.join(name);
         match std::fs::remove_file(folder.join("SKILL.md")) {Ok(())=>{},Err(error) if error.kind()==ErrorKind::NotFound=>{},Err(error)=>return Err(error)}
-        // Companion files belong to their author and remain intact.
         let _=std::fs::remove_dir(folder);
     }
     if !hashes.is_empty() || manifest.exists() {

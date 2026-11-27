@@ -1,11 +1,5 @@
-//! State machines as rive 0.13.20 runs them (rive_core/state_machine_controller.dart `StateMachineController` and
-//! `LayerController`, the state instances, `StateTransition.allowed`, the blend states, `animation_reset_factory`) and
-//! `LinearAnimationInstance`. The canvas runs them for the nested artboards' `NestedStateMachine`s (the exported widget
-//! only plays linear animations at the top); pointer listeners and events have no input on the canvas and aren't run.
-
 use super::*;
 
-// Type keys.
 pub(super) const STATE_MACHINE_NUMBER: u64 = 56;
 pub(super) const STATE_MACHINE_LAYER: u64 = 57;
 pub(super) const STATE_MACHINE_TRIGGER: u64 = 58;
@@ -26,7 +20,6 @@ const BLEND_STATE_TRANSITION: u64 = 78;
 
 pub(super) const STATES: &[u64] = &[ANIMATION_STATE, ANY_STATE, ENTRY_STATE, EXIT_STATE, BLEND_STATE_DIRECT, BLEND_STATE_1D];
 
-// StateTransitionFlags and LayerStateFlags.
 const DISABLED: i64 = 1;
 const DURATION_IS_PERCENTAGE: i64 = 2;
 const ENABLE_EXIT_TIME: i64 = 4;
@@ -36,7 +29,6 @@ const ENABLE_EARLY_EXIT: i64 = 32;
 const RANDOM: i64 = 1;
 const RESET: i64 = 2;
 
-/// A state machine of an artboard.
 pub struct Machine {
     pub(super) name: String,
     inputs: Vec<Input>,
@@ -57,19 +49,16 @@ struct Layer {
 
 struct State {
     kind: u64,
-    /// The linear animation (`animationId`, an index into the artboard's animations).
     animation: Option<usize>,
     speed: f64,
     flags: i64,
     transitions: Vec<Transition>,
     blends: Vec<Blend>,
-    /// BlendState1D's input (index into the machine's inputs).
     input: Option<usize>,
 }
 
 struct Blend {
     animation: Option<usize>,
-    /// The raw `animationId` (`animation_reset_factory` resolves it as an object id).
     animation_id: i64,
     value: f64,
     input: Option<usize>,
@@ -101,8 +90,6 @@ impl Machine {
         Machine { name, inputs: vec![], layers: vec![] }
     }
 
-    /// Adds an object of the machine; false when it isn't one.
-    /// The importers' stack inside a machine: its latest layer, layer state and transition.
     pub(super) fn add(&mut self, kind: u64, props: &HashMap<u64, Prop>) -> bool {
         let m = self;
         let input_index = |key: u64, m: &Machine| usize::try_from(uint_of(props, key, -1)).ok().filter(|i| *i < m.inputs.len());
@@ -163,14 +150,12 @@ impl Machine {
                     });
                 }
             }
-            // Listeners, their actions, fire events: no pointer on the canvas.
             114..=118 | 125..=126 | 168..=169 | 487 => {}
             _ => return false,
         }
         true
     }
 
-    /// Drops the animations that aren't linear ones (`found is LinearAnimation`).
     pub(super) fn resolve(&mut self, linear_animations: &[bool]) {
         let linear = |i: Option<usize>| i.filter(|i| linear_animations.get(*i).copied().unwrap_or(false));
         for layer in &mut self.layers {
@@ -198,7 +183,6 @@ impl Linear {
     fn end_time(&self) -> f64 {
         if self.speed >= 0.0 { self.end_seconds() } else { self.start_seconds() }
     }
-    /// `globalToLocalTime`.
     pub(super) fn global_to_local(&self, seconds: f64) -> f64 {
         let (start, end) = (self.start_time(), self.end_time());
         match self.looping {
@@ -213,7 +197,6 @@ impl Linear {
     }
 }
 
-/// `LinearAnimationInstance`.
 #[derive(Clone)]
 pub(super) struct Instance {
     pub(super) animation: usize,
@@ -231,7 +214,6 @@ impl Instance {
         Instance { animation, time, total: 0.0, last_total: 0.0, direction: 1.0, spilled: 0.0 }
     }
 
-    /// The `time` setter.
     fn set_time(&mut self, value: f64) {
         if self.time == value {
             return;
@@ -260,7 +242,6 @@ impl Instance {
         l.looping != 0 || (multiplier * directed > 0.0 && self.time < l.end_seconds()) || (multiplier * directed < 0.0 && self.time > l.start_seconds())
     }
 
-    /// `advance`.
     pub(super) fn advance(&mut self, board: &Board, elapsed: f64) -> bool {
         let l = linear_of(board, self.animation);
         let delta = elapsed * l.speed * self.direction;
@@ -334,16 +315,13 @@ impl Instance {
     }
 }
 
-/// A state's instance (`makeInstance`).
 #[derive(Clone)]
 enum StateInst {
     System(usize),
     Anim(usize, Instance),
-    /// A blend state: each blend animation's instance and mix (`BlendStateAnimationInstance`), and its reset.
     Blend(usize, Vec<(usize, Instance, f64)>, Option<Reset>),
 }
 
-/// `AnimationReset`: values written when made, set back each time it is applied.
 #[derive(Clone, Default)]
 struct Reset(Vec<(usize, u64, Prop)>);
 
@@ -357,12 +335,8 @@ impl Reset {
     }
 }
 
-/// `animation_reset_factory.fromAnimations`: each double or colour property the animations key (an object's property
-/// once, in the order met), with the first keyframe's value of the first animation when `baseline`, else its current
-/// value.
 fn reset_from(pose: &Pose, animations: &[usize], baseline: bool) -> Reset {
     let board = pose.board;
-    // (object, property key, the baseline's keyframe value when it is one).
     let mut objects: Vec<(usize, Vec<(u64, Option<Prop>)>)> = vec![];
     for (n, &a) in animations.iter().enumerate() {
         let first = baseline && n == 0;
@@ -407,7 +381,6 @@ impl StateInst {
                     state.blends.iter().enumerate().filter_map(|(i, b)| b.animation.map(|a| (i, Instance::new(pose.board, a, 1.0), 0.0))).collect();
                 let mut reset = None;
                 if state.kind == BLEND_STATE_1D {
-                    // Sorted by value (a stable sort, as List.sort of these few).
                     insts.sort_by(|a, b| state.blends[a.0].value.partial_cmp(&state.blends[b.0].value).unwrap_or(std::cmp::Ordering::Equal));
                     if state.flags & RESET == RESET {
                         let anims: Vec<usize> = insts.iter().map(|i| i.1.animation).collect();
@@ -457,7 +430,6 @@ impl StateInst {
                     }
                 } else {
                     let value = number(state.input).unwrap_or(0.0);
-                    // animationIndex: a binary search of the sorted values.
                     let (mut idx, mut start, mut end) = (0i64, 0i64, insts.len() as i64 - 1);
                     while start <= end {
                         let mid = (start + end) >> 1;
@@ -520,7 +492,6 @@ impl StateInst {
     fn animations(&self, layer: &Layer, board: &Board) -> Vec<usize> {
         match self {
             StateInst::Anim(_, inst) => vec![inst.animation],
-            // `core.resolve<LinearAnimation>(animationId)`: the animation whose object id is that number.
             StateInst::Blend(s, _, _) => layer.states[*s]
                 .blends
                 .iter()
@@ -532,7 +503,6 @@ impl StateInst {
     }
 }
 
-/// `LayerController`.
 #[derive(Clone)]
 struct LayerCtl {
     layer: usize,
@@ -549,12 +519,10 @@ struct LayerCtl {
     hold: Option<(usize, f64)>,
 }
 
-/// `StateMachineController` of a machine on an artboard instance.
 #[derive(Clone)]
 pub(super) struct MachineInst {
     machine: usize,
     layers: Vec<LayerCtl>,
-    /// `_inputValues`, by input index.
     inputs: Vec<Prop>,
     pub(super) active: bool,
 }
@@ -566,11 +534,9 @@ fn machine_of<'a>(board: &'a Board, i: usize) -> &'a Machine {
     }
 }
 
-/// An input value nobody set (`HashMap` without the key).
 const UNSET: Prop = Prop::Callback;
 
 impl MachineInst {
-    /// `StateMachineController(machine)` then `init`: each layer at its entry state, the triggers reset.
     pub(super) fn new(pose: &Pose, machine: usize) -> Self {
         let m = machine_of(pose.board, machine);
         let layers = m
@@ -602,7 +568,6 @@ impl MachineInst {
         MachineInst { machine, layers, inputs, active: false }
     }
 
-    /// `setInputValue` by input index (the nested inputs' `inputId`).
     pub(super) fn set_input(&mut self, index: usize, value: Prop) {
         if let Some(v) = self.inputs.get_mut(index) {
             *v = value;
@@ -614,7 +579,6 @@ impl MachineInst {
         machine_of(board, self.machine).inputs.get(index).map(|i| i.kind)
     }
 
-    /// `apply(core, elapsedSeconds)`.
     pub(super) fn apply(&mut self, pose: &mut Pose, elapsed: f64) {
         let board = pose.board;
         let machine = machine_of(board, self.machine);
@@ -625,7 +589,6 @@ impl MachineInst {
                 keep_going = true;
             }
         }
-        // advanceInputs: the triggers reset.
         for (i, input) in machine.inputs.iter().enumerate() {
             if input.kind == STATE_MACHINE_TRIGGER {
                 inputs[i] = Prop::Bool(false);
@@ -677,7 +640,6 @@ impl LayerCtl {
     fn transform(pose: &Pose, layer: &Layer, transition: Option<(usize, usize)>, v: f64) -> f64 {
         let Some((s, t)) = transition else { return v };
         let tr = &layer.states[s].transitions[t];
-        // `interpolator` resolves only when the transition can interpolate (its target isn't the entry state).
         let can = layer.states.get(tr.state_to as usize).is_some_and(|st| st.kind != ENTRY_STATE);
         match pose.interpolator(tr.interpolator.filter(|_| can)) {
             Some((kind, id)) if kind != CUBIC_VALUE => pose.ease(kind, id, v),
@@ -751,7 +713,6 @@ impl LayerCtl {
         }
     }
 
-    /// `StateTransition.allowed`: 0 no, 1 waiting for exit, 2 yes.
     fn allowed(pose: &Pose, machine: &Machine, layer: &Layer, t: &Transition, from: &StateInst, inputs: &[Prop], ignore_triggers: bool) -> u8 {
         if t.flags & DISABLED != 0 {
             return 0;
@@ -788,7 +749,6 @@ impl LayerCtl {
                                 _ => 0.0,
                             },
                         };
-                        // The condition's value is a double field read from a float32.
                         match c.op {
                             0 => v == c.value,
                             1 => v != c.value,
@@ -824,7 +784,6 @@ impl LayerCtl {
         match from {
             StateInst::Anim(_, inst) if t.kind == STATE_TRANSITION => Some(inst),
             StateInst::Blend(s, insts, _) if t.kind == BLEND_STATE_TRANSITION => {
-                // exitBlendAnimation: the blend animation at that index of the state.
                 let b = usize::try_from(t.exit_blend).ok().filter(|b| *b < layer.states[*s].blends.len())?;
                 insts.iter().find(|i| i.0 == b).map(|i| &i.1)
             }
@@ -860,7 +819,6 @@ impl LayerCtl {
         let valid = |t: &Transition| usize::try_from(t.state_to).ok().filter(|s| *s < layer.states.len()).is_some();
         let mut found = None;
         if from_state.flags & RANDOM == RANDOM {
-            // A random transition among the allowed ones (Random().nextDouble()); the first is taken here.
             let mut total = 0.0;
             for (i, t) in from_state.transitions.iter().enumerate() {
                 if !valid(t) {
@@ -911,7 +869,6 @@ impl LayerCtl {
             self.reset = Some(reset_from(pose, &anims, false));
         }
         if let Some(mut o) = out {
-            // applyExitCondition.
             let use_exit = t.flags & ENABLE_EXIT_TIME != 0 && matches!(o, StateInst::Anim(..));
             if use_exit {
                 if t.flags & PAUSE_ON_EXIT != 0 {

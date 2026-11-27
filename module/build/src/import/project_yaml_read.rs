@@ -1,9 +1,3 @@
-//! Reading back an archive this build's « Download Project YAMLs » wrote (crate::export::project_yaml, marked with
-//! `fullappFormat` in app-details.yaml): the same project, ids included (the 8-character keys are made from them,
-//! `project_yaml::id_of_key`). Each widget is gathered back as the agent's compact view (its settings under their
-//! names, `ai_builder::compact_node`) and completed as the agent's are (`ai_builder::fix_node`). An archive of the
-//! original goes through `ff_import`, which knows its own defaults.
-
 use crate::core::model::*;
 use crate::export::project_yaml::{camel_name, id_of_key, lower_first, snake_name, style_name, FORMAT_KEY, KNOWN_ACTIONS};
 use serde_json::{json, Map, Value};
@@ -18,24 +12,20 @@ fn yaml(files: &BTreeMap<String, String>, path: &str) -> Option<Value> {
     files.get(path).and_then(|t| crate::editor::data::yaml_edit::to_json(t).ok())
 }
 
-/// The archive was written by this build (app-details.yaml says its format).
 pub fn is_fullapp(files: &BTreeMap<String, String>) -> bool {
     yaml(files, "app-details.yaml").is_some_and(|d| format_of(&d).is_some())
 }
 
-/// The format an archive of this build was written in (`fullappFormat`).
 fn format_of(details: &Value) -> Option<&Value> {
     details.get(FORMAT_KEY)
 }
 
-/// "PRIMARY_TEXT" → the theme's colour of that name ("Primary Text"), else the words.
 fn theme_name(constant: &str, theme: &Theme) -> String {
     theme.colors.iter().find(|c| style_name(&c.name) == constant).map(|c| c.name.clone()).unwrap_or_else(|| {
         constant.split('_').filter(|w| !w.is_empty()).map(|w| { let l = w.to_lowercase(); let mut c = l.chars(); c.next().map(|f| f.to_uppercase().chain(c).collect::<String>()).unwrap_or_default() }).collect::<Vec<_>>().join(" ")
     })
 }
 
-/// A colour in the original's shape (`{themeColor: …}` or `{value: "<ARGB>"}`), exactly those.
 fn ff_color(v: &Value, theme: &Theme) -> Option<ColorRef> {
     let o = v.as_object().filter(|o| o.len() == 1)?;
     if let Some(name) = o.get("themeColor").and_then(Value::as_str) { return Some(ColorRef::Theme(theme_name(name, theme))); }
@@ -43,7 +33,6 @@ fn ff_color(v: &Value, theme: &Theme) -> Option<ColorRef> {
     Some(ColorRef::Custom([(n >> 16) as u8, (n >> 8) as u8, n as u8, (n >> 24) as u8]))
 }
 
-/// A setting's value back in the agent's form (project_yaml::encode_prop's inverse).
 fn decode_prop(kind: Kind, name: &str, v: &Value, theme: &Theme) -> Value {
     let color = crate::widget::spec(kind).and_then(|s| s.props.iter().find(|p| p.name == name)).is_some_and(|p| matches!(p.ty, crate::widget::PropType::Color));
     if color {
@@ -59,7 +48,6 @@ fn decode_prop(kind: Kind, name: &str, v: &Value, theme: &Theme) -> Value {
     }
 }
 
-/// A declared type: (type, the struct / enum / class it names, list).
 fn data_type(t: &Value) -> (VarType, String, bool) {
     let (inner, list) = match t.get("listType") { Some(i) => (i, true), None => (t, false) };
     let scalar = inner.get("scalarType").and_then(Value::as_str).unwrap_or("String");
@@ -70,7 +58,6 @@ fn data_type(t: &Value) -> (VarType, String, bool) {
     (ty, named, list)
 }
 
-/// A variable as `project_yaml::variable_json` wrote it.
 fn variable(v: &Value) -> Variable {
     let name = v.pointer("/identifier/name").and_then(Value::as_str).unwrap_or_default();
     let (ty, named, list) = data_type(v.get("dataType").unwrap_or(&Value::Null));
@@ -88,11 +75,9 @@ fn variables(file: Option<Value>, inner: &str) -> Vec<Variable> {
     file.and_then(|f| f.get("fields").and_then(Value::as_array).cloned()).unwrap_or_default().iter().map(|f| variable(if inner.is_empty() { f } else { f.get(inner).unwrap_or(f) })).collect()
 }
 
-/// One action file back (project_yaml::action_json): the action whole under its type's name.
 fn action(file: &Value) -> Option<Action> {
     for (k, v) in file.as_object()? {
         if k == "key" { continue; }
-        // A call of the builder's catalogue: its kind and params.
         if v.get("kind").is_some() && v.get("params").is_some() {
             return serde_json::from_value(json!({ "Do": v })).ok();
         }
@@ -104,7 +89,6 @@ fn action(file: &Value) -> Option<Action> {
     None
 }
 
-/// A widget's (or page's On Page Load) actions by trigger, from its trigger_actions folder, in their order.
 fn chains(files: &BTreeMap<String, String>, dir: &str) -> Vec<(String, Vec<Action>, i64)> {
     let base = format!("{dir}/trigger_actions/");
     let mut out = vec![];
@@ -133,7 +117,6 @@ struct Reader<'a> {
 }
 
 impl Reader<'_> {
-    /// A widget of an outline (`key` and its `children`) as the agent's compact JSON, its children too.
     fn node(&self, entry: &Value, dir: &str) -> Result<Value, String> {
         let full = entry.get("key").and_then(Value::as_str).ok_or("a widget of the outline has no key")?;
         let (ty, k) = full.rsplit_once('_').ok_or_else(|| format!("{full} isn't a widget key"))?;
@@ -148,9 +131,7 @@ impl Reader<'_> {
         let mut n = Map::new();
         n.insert("id".into(), json!(id_of_key(k).unwrap_or(0)));
         n.insert("kind".into(), serde_json::to_value(kind).unwrap_or_default());
-        // The name a widget shows while it has none (« DataTable » for a PaginatedDataTable) isn't one of its own.
         if let Some(name) = file.get("name").and_then(Value::as_str).filter(|name| *name != kind.label() && *name != crate::core::model::default_name(kind)) { n.insert("name".into(), json!(name)); }
-        // Its settings, in its type's section.
         let registry = crate::widget::agent_names(kind);
         let template = crate::core::storage::template_value(kind);
         let stored: Vec<String> = template["props"].as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
@@ -168,15 +149,12 @@ impl Reader<'_> {
             if registry.iter().any(|r| r == name) || crate::widget::field::find(kind, name).is_some() {
                 props.insert(name.to_string(), decode_prop(kind, name, input, &self.theme));
             } else {
-                // A stored field: its name camelCased, or as it is when that would be a registry prop's (an empty
-                // map, `spec`, isn't in the template: any other name is a stored one too).
                 let s = [snake_name(name), name.to_string()].into_iter().find(|s| stored.contains(s)).unwrap_or_else(|| snake_name(name));
                 props.insert(s.clone(), decode_prop(kind, &s, input, &self.theme));
             }
         }
         if !bindings.is_empty() { props.insert("bindings".into(), Value::Object(bindings)); }
         if !props.is_empty() { n.insert("props".into(), Value::Object(props)); }
-        // Its inspector's settings, and its generated children.
         let mut inspector = Map::new();
         for (field, v) in file.as_object().into_iter().flatten() {
             let snake = snake_name(field);
@@ -199,7 +177,6 @@ impl Reader<'_> {
         Ok(Value::Object(n))
     }
 
-    /// The root widget of a page's or component's outline (`node.body`), complete.
     fn root(&self, base: &str, outline: &str) -> Result<Node, String> {
         let tree = yaml(self.files, &format!("{base}/{outline}.yaml")).ok_or_else(|| format!("{base}/{outline}.yaml is missing"))?;
         let body = tree.pointer("/node/body").ok_or_else(|| format!("{base}/{outline}.yaml has no body"))?;
@@ -209,7 +186,6 @@ impl Reader<'_> {
     }
 }
 
-/// The items of a folder (`<folder>/id-<key>.yaml`), in their order.
 fn folder(files: &BTreeMap<String, String>, folder: &str) -> Vec<(String, Value)> {
     let mut items: Vec<(String, Value)> = files.keys()
         .filter(|k| k.starts_with(&format!("{folder}/id-")) && k.ends_with(".yaml") && k.matches('/').count() == 1)
@@ -218,7 +194,6 @@ fn folder(files: &BTreeMap<String, String>, folder: &str) -> Vec<(String, Value)
     items
 }
 
-/// The project an archive of this build holds.
 pub fn read(files: &BTreeMap<String, String>) -> Result<Project, String> {
     let details = yaml(files, "app-details.yaml").ok_or("This archive has no app-details.yaml.")?;
     let format = format_of(&details).and_then(Value::as_u64).unwrap_or(1);
@@ -232,7 +207,6 @@ pub fn read(files: &BTreeMap<String, String>) -> Result<Project, String> {
         if let Some(v) = details.get(key) { p[field] = v.clone(); }
     }
     if details.get("updated").is_none() { p["updated"] = json!(0); }
-    // The theme first: colours are named after it.
     if let Some(Value::Object(t)) = yaml(files, "theme.yaml") {
         for (k, v) in t.iter().filter(|(k, _)| *k != "defaultTypography") { p["theme"][snake_name(k)] = v.clone(); }
     }
@@ -251,7 +225,6 @@ pub fn read(files: &BTreeMap<String, String>) -> Result<Project, String> {
     }
     p["enums"] = Value::Array(folder(files, "enums").into_iter().map(|(_, v)| json!({ "name": v.pointer("/identifier/name").cloned().unwrap_or(json!("")),
         "values": v.get("values").cloned().unwrap_or(json!([])), "folder": v.get("folder").cloned().unwrap_or(json!("")) })).collect());
-    // Custom code: each category's folder, its settings and its code file.
     let mut code = vec![];
     let folders: std::collections::BTreeSet<String> = files.keys().filter_map(|k| k.split_once("/id-").map(|(f, _)| f.to_string())).filter(|f| !f.contains('/') && (f.starts_with("custom-") || f == "cloud-functions")).collect();
     for dir in folders {
@@ -267,7 +240,6 @@ pub fn read(files: &BTreeMap<String, String>) -> Result<Project, String> {
     }
     code.sort_by_key(|(i, _)| *i);
     p["custom_code"] = Value::Array(code.into_iter().map(|(_, v)| v).collect());
-    // Every setting, from its group's file.
     let mut settings = Map::new();
     for (path, _) in files.iter().filter(|(k, _)| !k.contains('/') && k.ends_with(".yaml")) {
         if let Some(Value::Object(s)) = yaml(files, path).and_then(|v| v.get("settings").cloned()) { settings.extend(s); }

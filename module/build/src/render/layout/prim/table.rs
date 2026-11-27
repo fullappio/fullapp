@@ -1,35 +1,16 @@
-//! `rendering/table.dart` `RenderTable` (:358): the column widths (`_computeColumnWidths` :1049, the four steps:
-//! ideal widths, flex growth, growth to the minimum width, shrinking to the maximum one), the rows laid out one
-//! after the other with each cell's vertical alignment (`performLayout` :1310), the dry layout (:1270) and the
-//! intrinsics (:958-1006). Material's `DataTable` and data_table_2's `DataTable2` are built on it (conception
-//! § 3.18).
-//!
-//! What the table paints is done with boxes of its own, laid out by the table after its cells (no paint code of its
-//! own): the children are, in order, a box per row when `decorated` (laid over the row, painting the `TableRow`'s
-//! decoration, `RenderTable.paint` :1456 paints them before the cells), the `rows × columns` cells row by row, and a
-//! box over the whole table when `overlay` (its painter draws the `TableBorder` after the cells, from
-//! [`TableGeometry`]). Also `RenderLayoutBuilder` ([`LayoutHook`]): a box that tells its constraints to its widget
-//! before laying out its child (data_table_2 sizes its columns from them).
-
 use super::{intrinsic, layout, Intrinsic};
 use crate::render::layout::geom::{Constraints, Offset, Size, PRECISION_ERROR_TOLERANCE};
 use crate::render::layout::tree::{BoxId, BoxTree};
 use std::cell::RefCell;
 use std::rc::Rc;
 
-/// `TableColumnWidth`.
 #[derive(Clone, Debug)]
 pub enum ColumnWidth {
-    /// `FixedColumnWidth(value)`.
     Fixed(f64),
-    /// `IntrinsicColumnWidth(flex:)`: the widest of the cells' intrinsic widths.
     Intrinsic { flex: Option<f64> },
-    /// `FixedColumnWidth` of a width known at layout only (`widths[index]` of the cell, written by a
-    /// [`LayoutHook`] above the table before it is laid out).
     Shared(Rc<RefCell<Vec<f64>>>, usize),
 }
 
-/// `TableCellVerticalAlignment` (no `baseline`: neither table the export builds uses it).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum CellAlign {
     #[default]
@@ -39,8 +20,6 @@ pub enum CellAlign {
     Fill,
 }
 
-/// Where the rows and columns ended up (`_rowTops`, `_columnLefts`, `_tableWidth`), for the painters of the
-/// decorations and the border.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TableGeometry {
     pub row_tops: Vec<f64>,
@@ -48,20 +27,14 @@ pub struct TableGeometry {
     pub width: f64,
 }
 
-/// A `Table`'s settings.
 #[derive(Clone, Debug)]
 pub struct TableSpec {
     pub rows: usize,
     pub columns: usize,
-    /// One per column.
     pub widths: Vec<ColumnWidth>,
-    /// One per cell, row by row (`TableCell(verticalAlignment:)` or the table's default).
     pub align: Vec<CellAlign>,
-    /// The first `rows` children are the rows' decorations.
     pub decorated: bool,
-    /// The last child is laid over the whole table (the border's painter).
     pub overlay: bool,
-    /// Written by each real layout.
     pub geometry: Rc<RefCell<TableGeometry>>,
 }
 
@@ -74,7 +47,6 @@ impl TableSpec {
     }
 }
 
-/// The table's children: (row decorations, cells, overlay).
 fn parts(t: &BoxTree, id: BoxId, s: &TableSpec) -> (Vec<BoxId>, Vec<BoxId>, Option<BoxId>) {
     let kids = &t.nodes[id.index()].children;
     let start = s.cell_offset();
@@ -89,7 +61,6 @@ fn column_cells(s: &TableSpec, cells: &[BoxId], x: usize) -> Vec<BoxId> {
     (0..s.rows).filter_map(|y| cells.get(x + y * s.columns).copied()).collect()
 }
 
-/// `TableColumnWidth.minIntrinsicWidth` / `maxIntrinsicWidth` of column `x`.
 fn column_intrinsic(t: &mut BoxTree, s: &TableSpec, cells: &[BoxId], x: usize, dim: Intrinsic) -> f64 {
     match &s.widths[x] {
         ColumnWidth::Fixed(v) => *v,
@@ -105,14 +76,12 @@ fn column_flex(s: &TableSpec, x: usize) -> Option<f64> {
     }
 }
 
-/// `_computeColumnWidths` (table.dart:1049).
 fn column_widths(t: &mut BoxTree, s: &TableSpec, cells: &[BoxId], c: Constraints) -> Vec<f64> {
     let n = s.columns;
     let mut widths = vec![0.0; n];
     let mut min_widths = vec![0.0; n];
     let mut flexes: Vec<Option<f64>> = vec![None; n];
     let (mut table_width, mut unflexed_table_width, mut total_flex) = (0.0, 0.0, 0.0);
-    // 1. The ideal widths.
     for x in 0..n {
         let max = column_intrinsic(t, s, cells, x, Intrinsic::MaxWidth);
         widths[x] = max;
@@ -128,7 +97,6 @@ fn column_widths(t: &mut BoxTree, s: &TableSpec, cells: &[BoxId], c: Constraints
         }
     }
     let (max_w, min_w) = (c.max_w, c.min_w);
-    // 2. The flex columns grow to the maximum width (the minimum when unbounded).
     if total_flex > 0.0 {
         let target = if max_w.is_finite() { max_w } else { min_w };
         if table_width < target {
@@ -144,15 +112,12 @@ fn column_widths(t: &mut BoxTree, s: &TableSpec, cells: &[BoxId], c: Constraints
             }
         }
     } else if table_width < min_w {
-        // 3. Without flex, every column grows to the minimum width.
         let delta = (min_w - table_width) / n as f64;
         for w in widths.iter_mut() {
             *w += delta;
         }
         table_width = min_w;
     }
-    // 4. The maximum width: the flex columns shrink first (proportionally, down to their minimum), then the others
-    // by equal amounts.
     if table_width > max_w {
         let mut deficit = table_width - max_w;
         let mut available = n as i64;
@@ -266,8 +231,6 @@ pub(super) fn intrinsic_size(t: &mut BoxTree, id: BoxId, s: &TableSpec, dim: Int
     }
     match dim {
         Intrinsic::MinWidth | Intrinsic::MaxWidth => (0..s.columns).map(|x| column_intrinsic(t, s, &cells, x, dim)).sum(),
-        // `computeMinIntrinsicHeight` (the max one is the same): the rows' tallest cells at the widths the table
-        // would have at that width.
         Intrinsic::MinHeight | Intrinsic::MaxHeight => {
             if s.rows * s.columns == 0 {
                 return 0.0;
@@ -286,14 +249,11 @@ pub(super) fn intrinsic_size(t: &mut BoxTree, id: BoxId, s: &TableSpec, dim: Int
     }
 }
 
-/// `RenderLayoutBuilder`'s widget: told the constraints of each real layout before its child is laid out.
 pub trait LayoutHook {
     fn name(&self) -> &'static str {
         "_RenderLayoutBuilder"
     }
     fn constraints(&self, c: Constraints);
-    /// What the builder sets in the boxes it built from the constraints before its child is laid out (a transform
-    /// reading `constraints.maxWidth`: FullSwipeableStack's dragged card).
     fn build(&self, _t: &mut BoxTree, _c: Constraints) {}
 }
 
@@ -303,8 +263,6 @@ impl std::fmt::Debug for dyn LayoutHook {
     }
 }
 
-/// `RenderLayoutBuilder.performLayout`: the child in the same constraints, the box its size constrained. It has no
-/// dry layout (`Size.zero`, an assertion in debug) and no intrinsics (0).
 pub(super) fn layout_builder(t: &mut BoxTree, id: BoxId, hook: &Rc<dyn LayoutHook>, c: Constraints, dry: bool) -> Size {
     if dry {
         return Size::ZERO;
@@ -331,9 +289,6 @@ mod tests {
         compose::leaf(t, LeafRule::Fixed(Size::new(w, h)))
     }
 
-    /// Intrinsic columns at their widest; a table wider than its room shrinks its columns by equal amounts down to
-    /// their minimum (a fixed-size leaf's minimum is its width: no shrinking), rows as high as their tallest cell,
-    /// cells aligned in their row.
     #[test]
     fn intrinsic_columns_and_middle_cells() {
         let mut t = BoxTree::new();
@@ -349,7 +304,6 @@ mod tests {
         assert_eq!(geometry.borrow().row_tops, vec![0.0, 20.0, 50.0]);
     }
 
-    /// A flex column takes the room left by the others; a tight minimum spreads over the columns without flex.
     #[test]
     fn flex_and_minimum_width() {
         let mut t = BoxTree::new();

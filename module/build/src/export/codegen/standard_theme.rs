@@ -1,22 +1,8 @@
-//! The theme of the person's custom code (lot 4c, PLAN_CODE_PROPRE.md phases 4 and 6c).
-//!
-//! The generator writes the theme as the export says it, `context.appColors.primary` and
-//! `context.appTextStyles.bodyMedium` (codegen::expr::theme_color, codegen::style): the theme file is Flutter's
-//! `ThemeData` with the project's colours and text styles as theme extensions (codegen::theme). The custom code
-//! written with FlutterFlow's theme (`FlutterFlowTheme.of(context).primary`, which `standard::custom_code` names
-//! `AppTheme.of(context).primary`) is said the same way by this step of `standard::finish`, over the person's code only.
-//!
-//! What can't be said so (the theme kept in a variable, `final theme = AppTheme.of(context);`, or a style's font,
-//! `bodyMediumFamily`: VocoStar's custom widgets, the chat widget of lib/core/) reads `AppThemeNames.of(context)`, the
-//! colours and styles by their names, added to the theme file only when some code says it.
-
 use super::standard::{parts, Part};
 use super::*;
 
 fn ident_char(c: u8) -> bool { c.is_ascii_alphanumeric() || c == b'_' || c == b'$' }
 
-/// `src` with each `AppTheme.of(<context>).<member>` of its code said by the theme extensions; the others (no member,
-/// a member that isn't a colour or a style) by `AppThemeNames.of(<context>)`. Whether some code still needs it.
 fn rewrite(project: &Project, src: &str) -> (String, bool) {
     let n = &Names::STANDARD;
     let call = format!("{}.of(", n.theme);
@@ -65,7 +51,6 @@ fn rewrite(project: &Project, src: &str) -> (String, bool) {
     (out, by_name)
 }
 
-/// Whether the code of `src` (not a string's text or a comment) says the word `name`.
 fn text_uses(src: &str, name: &str) -> bool {
     src.contains(name) && parts(src).into_iter().any(|(r, p)| {
         let text = &src[r];
@@ -76,7 +61,6 @@ fn text_uses(src: &str, name: &str) -> bool {
     })
 }
 
-/// The custom code's theme, and `AppThemeNames` when some code reads it (a step of `standard::finish`).
 pub(crate) fn finish(project: &Project, files: &mut [CodeFile]) {
     let n = &Names::STANDARD;
     let theme_path = format!("lib/{}", n.support(n.theme_file));
@@ -88,8 +72,6 @@ pub(crate) fn finish(project: &Project, files: &mut [CodeFile]) {
             file.text = text;
             by_name |= needs;
         }
-        // The generator (the chat widget) and the custom code rewritten when the project was opened
-        // (codegen::custom_rewrite) say `AppThemeNames.of(context)` themselves.
         by_name |= text_uses(&file.text, &class);
     }
     if by_name {

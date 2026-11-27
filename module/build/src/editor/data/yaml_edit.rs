@@ -1,16 +1,9 @@
-//! Reading YAML: API definitions given as .yaml / .yml (as the original's "Swagger or OpenAPI, as
-//! .json, .yaml or .yml"), and "Project YAMLs" — the project's YAML files in a tree, each viewed
-//! and edited in place with its validation errors, the edits applied back to the project ("Edit
-//! your project YAMLs directly.", "Pick a file from the tree to view and edit its YAML.",
-//! "YAML Validation Errors", "No YAML errors" in the original's strings).
-
 use crate::studio::{ACCENT, BORDER, MUTED, RED, TEXT};
 use crate::core::model::Project;
 use egui::RichText;
 use yaml_rust2::{Yaml, YamlLoader};
 use crate::editor::Editor;
 
-/// A JSON or YAML document as JSON ("The input is empty. Make sure it is valid YAML or JSON.").
 pub fn to_json(text: &str) -> Result<serde_json::Value, String> {
     if text.trim().is_empty() { return Err("The input is empty. Make sure it is valid YAML or JSON.".into()); }
     if let Ok(v) = serde_json::from_str::<serde_json::Value>(text) { return Ok(v); }
@@ -18,8 +11,6 @@ pub fn to_json(text: &str) -> Result<serde_json::Value, String> {
     docs.first().map(yaml_json).ok_or_else(|| "The input is empty. Make sure it is valid YAML or JSON.".into())
 }
 
-/// The keys of the mapping at `path` (dotted) of a YAML document, in the order the text writes them: `to_json` sorts
-/// them (serde_json's map), and FlutterFlow lists a component's parameters in their declaration order.
 pub fn key_order(text: &str, path: &str) -> Vec<String> {
     let Ok(docs) = YamlLoader::load_from_str(text) else { return vec![] };
     let Some(mut y) = docs.into_iter().next() else { return vec![] };
@@ -47,7 +38,6 @@ fn yaml_json(y: &Yaml) -> serde_json::Value {
     }
 }
 
-/// The problems of one file: parse errors with their line, then values of the wrong kind.
 pub fn validate(path: &str, text: &str) -> Vec<String> {
     let docs = match YamlLoader::load_from_str(text) {
         Ok(d) => d,
@@ -67,7 +57,6 @@ pub fn validate(path: &str, text: &str) -> Vec<String> {
 
 fn is_node(path: &str) -> bool { path.contains("/node/id-") && !path.contains("/trigger_actions/") }
 
-/// "page/…/node/id-Text_ab12cd34.yaml" → "Text".
 fn node_type(path: &str) -> Option<String> {
     let file = path.rsplit('/').next()?.strip_prefix("id-")?.strip_suffix(".yaml")?;
     Some(file.rsplit_once('_')?.0.to_string())
@@ -77,11 +66,6 @@ fn node_key(path: &str) -> Option<String> {
     Some(file.rsplit_once('_')?.1.to_string())
 }
 
-/// Applies an edited file to the project: the archive of the project with this file as edited is read back whole
-/// (crate::import::project_yaml_read), so whatever the file sets is applied — a widget's settings, its variables and actions,
-/// a page's, the theme, the app state, a setting, custom code. Before, only a few props of eight widget types, the
-/// app's name, page and component names and the theme colours were applied; the other files were "shown for
-/// reference". A file that doesn't make a project says why and changes nothing.
 pub fn apply(project: &mut Project, path: &str, text: &str) -> Result<String, String> {
     if path.ends_with(".yaml") {
         YamlLoader::load_from_str(text).map_err(|e| format!("Fix YAML errors first. ({})", e.info()))?;
@@ -101,14 +85,12 @@ pub fn apply(project: &mut Project, path: &str, text: &str) -> Result<String, St
     Ok(format!("{what} updated"))
 }
 
-/// What the "Project YAMLs" view keeps.
 #[derive(Clone, Default)]
 pub struct State { pub open: bool, pub path: Option<String>, pub draft: Option<String>, pub errors_open: bool, pub query: String, pub message: Option<(bool, String)> }
 
 fn state_id() -> egui::Id { egui::Id::new("project_yamls") }
 pub fn open(ctx: &egui::Context) { ctx.data_mut(|d| d.insert_temp(state_id(), State { open: true, ..Default::default() })); }
 
-/// "Project YAMLs": a file tree on the left, the chosen file's YAML on the right with its errors.
 pub fn window(editor: &mut Editor, ctx: &egui::Context) {
     let mut st: State = ctx.data(|d| d.get_temp(state_id())).unwrap_or_default();
     if !st.open { return; }
@@ -231,7 +213,6 @@ mod tests {
         let files = crate::export::project_yaml::files(&project);
         let (path, text) = files.iter().find(|(p, t)| p.contains("/node/id-Text_") && t.contains("inputValue")).cloned().unwrap();
         assert!(validate(&path, &text).is_empty());
-        // The line under "textValue:" holds the text.
         let lines: Vec<&str> = text.lines().collect();
         let at = lines.iter().position(|l| l.trim() == "textValue:").unwrap() + 1;
         let edited = lines.iter().enumerate().map(|(i, l)| if i == at { format!("{}inputValue: Edited from YAML", &l[..l.len() - l.trim_start().len()]) } else { l.to_string() }).collect::<Vec<_>>().join("\n");
@@ -239,15 +220,12 @@ mod tests {
         let after = crate::export::project_yaml::files(&project);
         assert!(after.iter().any(|(p, t)| *p == path && t.contains("Edited from YAML")));
         assert!(!validate(&path, "props: [unclosed").is_empty());
-        // Every widget file of the archive reads back to the same file (nothing lost on Save).
         let before = crate::export::project_yaml::files(&project);
         for (path, text) in before.iter().filter(|(p, _)| p.contains("/node/id-") && !p.contains("trigger_actions")) {
             let _ = apply(&mut project, path, text);
         }
         assert_eq!(crate::export::project_yaml::files(&project), before);
         assert!(apply(&mut project, &path, "props: [unclosed").is_err());
-        // Any other file applies too: a page's, a setting's, an action's, the theme's (they were "shown for
-        // reference").
         let files = crate::export::project_yaml::files(&project);
         let page = &project.pages[0];
         let page_path = format!("page/id-Scaffold_{}.yaml", crate::export::project_yaml::key(page.id));
@@ -272,7 +250,6 @@ mod tests {
         let font = project.theme.body_font.clone();
         apply(&mut project, "theme.yaml", &theme.replacen(&format!("bodyFont: {font}"), "bodyFont: Lato", 1)).unwrap();
         assert_eq!(project.theme.body_font, "Lato");
-        // A file that doesn't make a project changes nothing.
         let before = project.clone();
         assert!(apply(&mut project, &path, "key: x\ntype: Spaceship\n").is_err() || project == before);
     }

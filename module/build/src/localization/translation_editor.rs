@@ -1,4 +1,3 @@
-//! Languages page reproduced from the official FlutterFlow localization demo.
 use crate::{studio::*, localization::{self as l10n, SourceText}, core::{model::*, project_setting as setting}};
 use egui::Ui;
 
@@ -12,7 +11,6 @@ pub(crate) fn set_fixed(p: &mut Project, key: &str, locale: &str, on: bool) {
     setting::lang::FIXED.set_rows(p, &entries);
 }
 
-/// Apply only intact results whose text and Fixed state have not changed in flight.
 pub fn apply_results(p: &mut Project, data: &serde_json::Value) -> usize {
     let sources=l10n::sources(p);
     let codes=l10n::codes(p);
@@ -63,7 +61,6 @@ fn select_language(p: &mut Project, mode: &str, code: &str) {
     }
 }
 
-/// Representative saved data for the layout review and regression checks.
 pub fn review_project() -> Project {
     let mut p = Project::blank("Translation Review");
     p.pages[0].name = "WelcomePage".into();
@@ -121,7 +118,6 @@ mod tests {
         click(&ctx,&mut app,size,"Add a language");
         click(&ctx,&mut app,size,"Afrikaans");
         assert!(l10n::codes(&app.project).contains(&"af".to_string()));
-        // The toolbar has the same page name: click the last matching label.
         let output=frame(&ctx,&mut app,size,vec![]);
         fn locate(s:&egui::Shape)->Option<egui::Pos2>{match s {egui::Shape::Text(t) if t.galley.job.text=="WelcomePage"=>Some(t.pos+t.galley.size()/2.0),egui::Shape::Vec(ss)=>ss.iter().rev().find_map(locate),_=>None}}
         let pos=output.shapes.iter().rev().find_map(|s|locate(&s.shape)).unwrap();
@@ -139,7 +135,6 @@ mod tests {
         assert_eq!(setting::lang::TRANSLATIONS.or(&roundtrip,""),saved);
     }
 }
-
 
 pub(crate) fn translate_dialog(p: &mut Project, ui: &mut Ui, scope: &str) {
     fullapp_ui::control::note_size(ui, "Automatic translation uses Google Cloud Translation. This standalone app requires your Google API key.", 12.0);

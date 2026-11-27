@@ -1,4 +1,3 @@
-//! Generation from the dashboard, using the same agent and project import as the editor.
 use crate::{ai::builder as ai_builder, studio::*, core::model::*};
 use egui::{vec2, Color32, RichText, Ui};
 use std::path::PathBuf;
@@ -183,8 +182,6 @@ pub fn composer(app: &mut FlowApp, ui: &mut Ui) {
 #[cfg(target_os = "macos")]
 fn paste_image(home_ai: &mut HomeAi) -> bool {
     let Some(image) = fullapp_platform::clipboard::read_clipboard_image() else { return false };
-    // Home drafts have no project yet. Keep their PNG bytes separate from the
-    // last open project's export; the absolute attachment path survives creation.
     attach_image(home_ai, image, &projects_dir().join(".draft-attachments"));
     true
 }
@@ -206,7 +203,6 @@ pub fn setup_window(local: &mut LocalRun, ai: &mut AiBuilder, home_ai: &mut Home
     egui::Window::new("Set up AI generation").id(egui::Id::new("home_ai_setup")).open(&mut open)
         .default_size(vec2(620.0, 540.0)).max_height((ctx.content_rect().height() - 100.0).max(350.0))
         .vscroll(true).show(ctx, |ui| {
-        // Configure the home draft without changing or autosaving the last open project.
         let mut settings = std::mem::take(&mut home_ai.settings);
         editor.project.swap_settings(&mut settings);
         ai_builder::home_agents_panel(local, ai, editor, ui);
@@ -238,7 +234,6 @@ fn start(app: &mut FlowApp, ctx: &egui::Context) {
     }
     let target = if app.home_ai.kind == Generation::App { None } else { app.home_ai.target.clone() };
     let (mut project, path) = if let Some(path) = target {
-        // Reload the saved project so generation never starts from a stale dashboard thumbnail.
         match std::fs::read_to_string(&path).map_err(|e| e.to_string())
             .and_then(|s| crate::core::model::project_from_json(&s)) {
             Ok(project) => (project, path),
@@ -254,7 +249,6 @@ fn start(app: &mut FlowApp, ctx: &egui::Context) {
     for (key, value) in &app.home_ai.settings {
         project.settings.insert(key.clone(), value.clone());
     }
-    // Generation must apply edits even if a previous conversation was in planning mode.
     if crate::core::project_setting::ai::MODE.str(&project) == "plan" { crate::core::project_setting::ai::MODE.set(&mut project, "edit"); }
     project.updated = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs();
     if !app.no_save {
@@ -266,7 +260,6 @@ fn start(app: &mut FlowApp, ctx: &egui::Context) {
     let creation = crate::ai::home::progress::Creation::new(app.home_ai.kind, project.name.clone(), app.home_ai.prompt.clone(), app.home_ai.images.clone());
     let prompt = request(app.home_ai.kind, &app.home_ai.prompt, &app.home_ai.images);
     app.open_project(project, Some(path.clone()));
-    // Isolate this request from another project's agent conversation and export directory.
     crate::run::localrun::ensure_folder(&mut app.local, &mut app.editor);
     app.ai.for_project = path.display().to_string();
     app.ai.chat.lock().unwrap().clear();
@@ -283,7 +276,6 @@ fn start(app: &mut FlowApp, ctx: &egui::Context) {
         app.dashboard.ai_open = false;
         ctx.request_repaint();
     }
-    // Retain the dashboard draft on a synchronous export failure, so retrying is possible.
     if app.ai.prompt.is_empty() { app.home_ai.prompt.clear(); app.home_ai.images.clear(); }
 }
 
@@ -371,7 +363,6 @@ mod tests {
         let file = std::fs::read_dir(&root).unwrap().next().unwrap().unwrap().path();
         assert_eq!(std::fs::read(&file).unwrap(), bytes);
         assert_eq!(app.home_ai.images, vec![file.clone()]);
-        // A path is passed through, even when it needs quoting, without creating another file.
         let source = root.join("reference \"screen\"\n.HEIC");
         attach_image(&mut app.home_ai, ClipboardImage::Path(source.clone()), &root);
         assert_eq!(app.home_ai.images, vec![file.clone(), source.clone()]);
@@ -384,7 +375,6 @@ mod tests {
         assert_eq!(app.project, before);
         assert!(!app.ai.open);
         assert!(app.home_ai.setup);
-        // A storage failure preserves the entire draft and exposes an error.
         attach_image(&mut app.home_ai, ClipboardImage::Png(vec![1]), &file);
         assert_eq!(app.home_ai.prompt, draft);
         assert_eq!(app.home_ai.images, vec![file.clone(), source]);
@@ -426,7 +416,6 @@ mod tests {
         generated.pages[0].root.children.push(Node::new(Kind::Text).with(|p| *p.text_mut() = "Visible during generation".into()));
         std::fs::write(root.join("generated.json"), serde_json::to_string(&generated).unwrap()).unwrap();
         let agent = root.join("fixture-agent");
-        // A child inheriting both pipes reproduces an agent waiting on a long-running command.
         std::fs::write(&agent, "#!/bin/sh\ncp ../generated.json fullapp/project.json\nsleep 60 &\nprintf '%s' $! > descendant.pid\nwait\n").unwrap();
         std::fs::set_permissions(&agent, std::fs::Permissions::from_mode(0o755)).unwrap();
         app.home_ai.kind = Generation::Content;
@@ -437,8 +426,6 @@ mod tests {
         app.ai.status.lock().unwrap()[0].path = Some(agent);
         app.ai.status.lock().unwrap()[0].signed_in = Some(true);
         start(&mut app, &ctx);
-        // Each wait ends as soon as its condition holds; 30 s, not 2 or 3, for a full test run on a loaded machine
-        // (the test failed now and then there).
         let deadline = Instant::now() + Duration::from_secs(30);
         while app.project.pages != generated.pages && Instant::now() < deadline {
             ui_test::frame(&ctx, &mut app, [1600.0, 1000.0], vec![]);
@@ -454,15 +441,12 @@ mod tests {
         let stopped = !*app.ai.running.lock().unwrap();
         let instructions = std::fs::read_to_string(root.join("export/AGENTS.md")).unwrap();
         assert!(!instructions.contains("- Run the app with `flutter run`."));
-        // Exercise the real watchdog without waiting three minutes in the test.
         if live_import && stopped {
             std::fs::remove_file(root.join("export/descendant.pid")).unwrap();
             app.ai.prompt = "Refine the current builder page".into();
             ai_builder::send(&mut app.local, &mut app.ai, &mut app.editor, &ctx);
             let deadline = Instant::now() + Duration::from_secs(30);
             while !root.join("export/descendant.pid").exists() && Instant::now() < deadline { std::thread::sleep(Duration::from_millis(20)); }
-            // The agent stays silent for three minutes: the last activity is kept 181 s back on every turn, since
-            // the import of its project file may land after the first write on a loaded machine and count as activity.
             let deadline = Instant::now() + Duration::from_secs(30);
             while *app.ai.running.lock().unwrap() && Instant::now() < deadline {
                 *app.ai.activity.lock().unwrap() = Some(Instant::now() - Duration::from_secs(181));
@@ -472,7 +456,6 @@ mod tests {
             assert!(app.ai.chat.lock().unwrap().iter().any(|l| l.role == ai_builder::Role::Error && l.text.contains("timed out")));
             assert_eq!(app.project.pages, generated.pages, "Timeout must retain generated widgets");
         }
-        // Clean up the fixture even when testing the unfixed implementation.
         if let Ok(pid) = std::fs::read_to_string(root.join("export/descendant.pid")) {
             let _ = std::process::Command::new("/bin/kill").args(["-KILL", pid.trim()]).stderr(std::process::Stdio::null()).status();
         }
@@ -496,7 +479,6 @@ mod tests {
         let mut generated = project.clone();
         generated.pages[0].root.children.push(Node::new(Kind::Text).with(|p| *p.text_mut() = "Bienvenue dans votre prochaine aventure".into()));
         std::fs::write(root.join("generated.json"), serde_json::to_string(&generated).unwrap()).unwrap();
-        // A local transport fixture, not a real AI call. It records the request and edits the builder project.
         let agent = root.join("fixture-agent");
         std::fs::write(&agent, "#!/bin/sh\nprintf '%s\\n' \"$@\" > received-args.txt\nwhile [ ! -f release-agent ]; do sleep 0.01; done\ncp ../generated.json fullapp/project.json\nprintf '%s\\n' '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Applied French copy\"}]}}'\n").unwrap();
         std::fs::set_permissions(&agent, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -539,7 +521,6 @@ mod tests {
         assert!(args.contains("Generate and apply"));
         assert!(!args.contains("--continue"));
         assert!(args.contains("acceptEdits"));
-        // Returning home while the agent works must not strand or discard its result.
         app.view = View::Dashboard;
         ui_test::frame(&ctx, &mut app, [1600.0, 1000.0], vec![]);
         assert_eq!(app.project.pages, generated.pages);

@@ -1,5 +1,3 @@
-//! Draw a frame at one pixel per design point in an isolated egui context.
-
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -49,7 +47,6 @@ pub(crate) fn pixel_size(frame: &Frame) -> Result<[u32; 2], String> {
         return Err("Generation is still in progress.".into());
     }
     let [w, h] = [frame.w, frame.h].map(|points| points.round().max(1.0));
-    // Bound allocation even for malformed imported dimensions.
     if !w.is_finite() || !h.is_finite() || frame.w <= 0.0 || frame.h <= 0.0 || w * h > 64_000_000.0
     {
         return Err("Frame dimensions are outside the supported PNG size.".into());
@@ -68,8 +65,6 @@ pub(crate) fn raster_frame(
     let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(frame.w, frame.h));
     let screen = Rect::from_min_size(rect.min, vec2(size[0] as f32, size[1] as f32));
     let ctx = egui::Context::default();
-    // Egui uses its active theme to convert glyph coverage into atlas alpha.
-    // Use the exported design's mode, independent of the editor's appearance.
     ctx.set_theme(if design.dark {
         egui::Theme::Dark
     } else {
@@ -123,7 +118,6 @@ fn rasterize(
     textures: &HashMap<TextureId, ColorImage>,
     [width, height]: [u32; 2],
 ) -> Result<RgbaImage, String> {
-    // Design exports compose into an opaque, eight-bit framebuffer like the native capture.
     let mut dst = RgbaImage::from_pixel(width, height, Rgba([16, 17, 20, 255]));
     let screen = Rect::from_min_max(Pos2::ZERO, pos2(width as f32, height as f32));
     for job in jobs {
@@ -167,7 +161,6 @@ fn paint_triangle(
     let [a, b, c] = vertices.map(|v| v.pos);
     let bounds = Rect::from_points(&[a, b, c]).intersect(clip);
     let edges = [(b, c), (c, a), (a, b)];
-    // A shared edge owns its pixel centers on exactly one side.
     let inclusive = edges.map(|(from, to)| to.y < from.y || (to.y == from.y && to.x > from.x));
     let edges = edges.map(|(from, to)| edge(from, to));
     let inverse_area = 1.0 / area.abs();
@@ -194,8 +187,6 @@ fn paint_triangle(
                 *value *= color / 255.0;
             }
 
-            // Egui's textures and vertex colors use gamma-space premultiplied alpha.
-            // Round each blend to the nearest RGBA8 value to avoid darkening layered fills.
             let pixel = dst.get_pixel_mut(x, y);
             let remaining = 1.0 - src[3] / 255.0;
             for channel in 0..3 {
@@ -211,13 +202,11 @@ fn edge(from: Pos2, to: Pos2) -> impl Fn(f64, f64) -> f64 {
     let [x0, y0, x1, y1] = [from.x, from.y, to.x, to.y].map(f64::from);
     let dx = x1 - x0;
     let dy = y1 - y0;
-    // Reversing this edge negates its equation, including at shared pixel centers.
     let offset = x0 * y1 - x1 * y0;
     move |x, y| dx * y - dy * x + offset
 }
 
 fn sample_linear(texture: &ColorImage, uv: egui::Vec2) -> [f32; 4] {
-    // Both the font atlas and the photo textures use linear filtering and clamp to edge.
     let [width, height] = texture.size;
     let x = (uv.x * width as f32 - 0.5).clamp(0.0, (width - 1) as f32);
     let y = (uv.y * height as f32 - 0.5).clamp(0.0, (height - 1) as f32);

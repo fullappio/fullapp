@@ -1,5 +1,3 @@
-//! Compiled Flutter preview. The Rust canvas remains an instant layout preview;
-//! this path runs the project's actual Dart, including custom code.
 use crate::{studio::*, run::localrun::Sdk, core::model::Project, editor::preview::PreviewKind};
 use egui::{vec2, Color32, RichText};
 use crate::ai::builder::AiBuilder;
@@ -19,10 +17,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-// Installed 7.2.41 main, SHA256 edca4544…: factory 0x10000d154,
-// default at 0x10000d280. The constructor 0x10000a854 does not clamp zoom.
-// Full Ghidra results and the separately awaited Craft reads are preserved in
-// evidence/main-preview-deep20261111; these are not Dart editor zoom limits.
 const DEFAULT_PAGE_ZOOM: f64 = f64::from_bits(0x3ff0000000000000);
 #[cfg(target_os = "macos")]
 const USER_SCRIPT_INJECTION_TIME: isize = 0;
@@ -35,8 +29,6 @@ const URL_REQUEST_CACHE_POLICY: usize = 0;
 #[cfg(target_os = "macos")]
 const URL_REQUEST_TIMEOUT_SECONDS: f64 = f64::from_bits(0x404e000000000000);
 
-/// Native construction supplies 1.0 only when the Double cast is absent or
-/// fails. Finite/positive rejection is our WebKit renderer safeguard.
 fn renderer_page_zoom(requested: f64) -> f64 {
     if requested.is_finite() && requested > 0.0 {
         requested
@@ -50,9 +42,6 @@ fn zoom_control(ui: &mut egui::Ui, zoom: &mut f64) -> bool {
     let before = *zoom;
     ui.horizontal_wrapped(|ui| {
         ui.label("Zoom");
-        // The original factory passes a supplied Double through unchanged.
-        // Keep positive finite renderer input; do not impose the old 0.5–1.5
-        // reconstruction-only bounds. The control's layout/step are adapters.
         ui.add(egui::DragValue::new(zoom)
             .speed(0.01).max_decimals(3).suffix("×"));
         if ui.button("100%").clicked() {
@@ -72,20 +61,15 @@ struct BuildState {
 
 #[derive(Clone)]
 pub struct RunVersion {
-    /// Local date and time of the build, as the menu lists it.
     pub at: String,
-    /// The loopback link the session serves.
     pub url: String,
-    /// The same build on the local network (phone), when one is reachable.
     pub share_url: Option<String>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub enum OpenWhenBuilt {
-    /// Test Mode shows the device in its own session page.
     #[default]
     None,
-    /// The default browser, as FlutterFlow's Run Mode.
     Browser,
 }
 
@@ -162,15 +146,12 @@ pub struct DartPreview {
     server: Option<PreviewServer>,
     directory: Option<PathBuf>,
     pub url: Option<String>,
-    /// Run versions of this process, newest first (RunModeMenu's list).
     pub versions: Vec<RunVersion>,
-    /// What to do with the compiled app when the build finishes.
     auto_open: OpenWhenBuilt,
     error: Option<String>,
     zoom: f64,
     snapshot: String,
     building_snapshot: String,
-    /// The project being compiled (its local backend's configuration goes beside the app).
     building_project: Option<Project>,
     #[cfg(target_os = "macos")]
     native: Option<native::Window>,
@@ -181,7 +162,6 @@ impl DartPreview {
         self.zoom
     }
 
-    /// CPU-rendered review state; does not build, open or impersonate a preview.
     pub(crate) fn review_zoom(&mut self, zoom: f64) {
         self.open = true;
         self.zoom = renderer_page_zoom(zoom);
@@ -200,7 +180,6 @@ impl DartPreview {
         }
     }
 
-    /// Run Mode starts the same local web build without switching the workspace to Test Mode.
     pub fn begin(&mut self, project: &Project, ctx: &egui::Context, custom_sdk: &str, open_when_built: OpenWhenBuilt) -> bool {
         if self.sdks.is_empty() {
             self.sdks = crate::run::localrun::detect_sdks(custom_sdk);
@@ -213,19 +192,16 @@ impl DartPreview {
 
     pub fn versions(&self) -> &[RunVersion] { &self.versions }
 
-    /// The link a phone on the same network can open (falls back to the loopback link).
     pub fn share_link(&self) -> Option<String> {
         self.server.as_ref().and_then(|s| s.share_url.clone()).or_else(|| self.url.clone())
     }
 
-    /// Whether the running compiled session was built from the current project.
     pub fn is_synced(&self, project: &Project) -> bool {
         self.snapshot == serde_json::to_string(project).unwrap_or_default()
     }
 
     pub fn building(&self) -> bool { self.state.lock().unwrap().running }
 
-    /// Test Mode's floating-window button: the compiled app in its own window (macOS).
     pub fn open_floating(&mut self) { self.open_native(); }
 
     fn record_version(&mut self) {
@@ -265,7 +241,6 @@ impl DartPreview {
         let cancel = self.cancel.clone();
         let project = project.clone();
         self.building_snapshot = serde_json::to_string(&project).unwrap_or_default();
-        // The local backend starts while the app compiles (crate::run::local_backend).
         if crate::run::local_backend::firebase(&project) || crate::run::local_backend::supabase(&project) {
             crate::run::local_backend::shared::start(&project, false);
         }
@@ -330,7 +305,6 @@ impl DartPreview {
         match result {
             Err(error) => self.error = Some(error),
             Ok(web) => match {
-                // The local backend's ports beside the app (crate::run::local_backend).
                 if let Some(project) = &self.building_project { crate::run::local_backend::shared::give_config(project, &web); }
                 PreviewServer::start(&web)
             } {
@@ -354,7 +328,6 @@ impl DartPreview {
         }
     }
 
-    /// Open an already compiled preview without taking ownership of its files.
     pub fn open_compiled(&mut self, web: &Path) -> Result<(), String> {
         if !web.join("index.html").is_file() {
             return Err("Preview index.html is missing.".into());
@@ -382,7 +355,6 @@ impl DartPreview {
         }
     }
 
-    /// Run Mode's outcome: the default browser, not the editor's floating window.
     fn open_in_browser(&self) {
         if let Some(url) = &self.url {
             open_in_browser(url);
@@ -390,7 +362,6 @@ impl DartPreview {
     }
 }
 
-/// The default browser on `url` (Run Mode, Test Live).
 pub(crate) fn open_in_browser(url: &str) -> bool {
     #[cfg(target_os = "macos")]
     let mut command = Command::new("open");
@@ -400,7 +371,6 @@ pub(crate) fn open_in_browser(url: &str) -> bool {
     return false;
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     {
-        // Reaped by a thread of its own: an opener left unwaited stays a zombie until FullApp quits.
         match command.arg(url).stdout(Stdio::null()).stderr(Stdio::null()).spawn() {
             Ok(mut child) => {
                 std::thread::spawn(move || child.wait());
@@ -413,7 +383,6 @@ pub(crate) fn open_in_browser(url: &str) -> bool {
 impl Drop for DartPreview {
     fn drop(&mut self) {
         self.stop();
-        // Give the worker time to terminate and reap Flutter on application exit.
         let began = Instant::now();
         while self.state.lock().unwrap().running && began.elapsed() < Duration::from_secs(2) {
             std::thread::sleep(Duration::from_millis(25));
@@ -421,8 +390,6 @@ impl Drop for DartPreview {
     }
 }
 
-/// Test Mode is a workspace entry. The purple Test button starts a local session: the device below is the
-/// builder's live renderer, and the compiled Flutter web build runs beside it (browser or floating window).
 pub fn test_mode_page(local: &mut LocalRun, ai: &mut AiBuilder, canvas: &mut CanvasView, preview: &mut PreviewState, test_mode: &mut TestMode, dart_preview: &mut DartPreview, editor: &mut Editor, ui: &mut egui::Ui) {
     dart_preview.tick();
     if dart_preview.zoom == 0.0 { dart_preview.zoom = DEFAULT_PAGE_ZOOM; }
@@ -430,7 +397,6 @@ pub fn test_mode_page(local: &mut LocalRun, ai: &mut AiBuilder, canvas: &mut Can
         dart_preview.sdks = crate::run::localrun::detect_sdks(&local.custom_sdk);
     }
     let running = dart_preview.state.lock().unwrap().running;
-    // The toolbar's Test button asked for a session: start it now that the page is laid out.
     let autostart = std::mem::take(&mut test_mode.autostart);
     if autostart && preview.running.is_none() && !running && dart_preview.error.is_none() {
         if dart_preview.sdks.is_empty() {
@@ -450,7 +416,6 @@ pub fn test_mode_page(local: &mut LocalRun, ai: &mut AiBuilder, canvas: &mut Can
         return;
     }
 
-    // No active session (Test Mode's entry panel): New Session at the top right and the two centred lines.
     let mut start = false;
     ui.horizontal(|ui| {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -492,7 +457,6 @@ pub fn test_mode_page(local: &mut LocalRun, ai: &mut AiBuilder, canvas: &mut Can
     }
 }
 
-/// The running Test Mode session: FlutterFlow's session toolbar, then the device and its app.
 fn session(local: &mut LocalRun, ai: &mut AiBuilder, canvas: &mut CanvasView, preview: &mut PreviewState, test_mode: &mut TestMode, dart_preview: &mut DartPreview, editor: &mut Editor, ui: &mut egui::Ui) {
     let running = dart_preview.state.lock().unwrap().running;
     let full = ui.available_rect_before_wrap();
@@ -502,7 +466,6 @@ fn session(local: &mut LocalRun, ai: &mut AiBuilder, canvas: &mut CanvasView, pr
     panel.rect_filled(bar, 0.0, BG);
     panel.line_segment([egui::pos2(full.left(), bar.bottom()), egui::pos2(full.right(), bar.bottom())], egui::Stroke::new(1.0, BORDER));
 
-    // "Pauses in ∞" (paid sessions do not expire), as the original's session pill.
     let pause = egui::Rect::from_min_size(egui::pos2(full.left() + 12.0, cy - 15.0), egui::vec2(136.0, 30.0));
     panel.rect(pause, egui::CornerRadius::same(15), PANEL2, egui::Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
     panel.text(pause.left_center() + egui::vec2(13.0, 0.0), egui::Align2::LEFT_CENTER,
@@ -528,7 +491,6 @@ fn session(local: &mut LocalRun, ai: &mut AiBuilder, canvas: &mut CanvasView, pr
         }
     }
 
-    // Device pill, centred like the original's.
     let dev = canvas.current_device();
     let devrect = egui::Rect::from_center_size(egui::pos2(full.center().x, cy), egui::vec2(196.0, 30.0));
     panel.rect(devrect, egui::CornerRadius::same(15), PANEL2, egui::Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
@@ -541,7 +503,6 @@ fn session(local: &mut LocalRun, ai: &mut AiBuilder, canvas: &mut CanvasView, pr
     let dev_resp = ui.interact(devrect, egui::Id::new("test-session-device"), egui::Sense::click());
     egui::Popup::menu(&dev_resp).show(|ui| crate::editor::canvas::device_menu(canvas, ui));
 
-    // Right controls: hot reload, hot restart, brightness, zoom, then the red End session.
     let mut right = full.right() - 12.0;
     let end = egui::Rect::from_min_size(egui::pos2(right - 128.0, cy - 15.0), egui::vec2(128.0, 30.0));
     panel.rect(end, egui::CornerRadius::same(15), RED, egui::Stroke::NONE, egui::StrokeKind::Inside);
@@ -580,15 +541,11 @@ fn session(local: &mut LocalRun, ai: &mut AiBuilder, canvas: &mut CanvasView, pr
     right -= 34.0;
     let hot = running;
     if session_icon(ui, egui::pos2(right - 14.0, cy), crate::studio::LUCIDE_ZAP, if hot { "Building…" } else { "Hot reload" }, hot) && !hot {
-        // Keep the running device and its navigation; only the compiled web build is refreshed.
         dart_preview.begin(&editor.project, ui.ctx(), &local.custom_sdk, OpenWhenBuilt::None);
         editor.toast("Hot reload: rebuilding the local session…");
     }
 
-    // The device, without Preview Mode's header.
     let body = egui::Rect::from_min_max(egui::pos2(full.left(), bar.bottom() + 1.0), full.max);
-    // Inspect Mode: a click in the running app selects the widget under the pointer and jumps to the builder.
-    // Checked before the preview handles the click, using the previous frame's placed widgets.
     if test_mode.inspect && ui.ctx().input(|i| i.pointer.primary_clicked()) {
         if let Some(pos) = ui.ctx().input(|i| i.pointer.interact_pos()).filter(|p| body.contains(*p)) {
             let hit = ui.ctx().data(|d| d.get_temp::<Vec<crate::render::Placed>>(egui::Id::new("canvas_placed")))
@@ -607,7 +564,6 @@ fn session(local: &mut LocalRun, ai: &mut AiBuilder, canvas: &mut CanvasView, pr
     }
     ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| crate::editor::canvas::preview_body(canvas, preview, dart_preview, editor, ui));
     crate::editor::canvas::preview_quick_toggles(canvas, ui, full);
-    // Secondary toolbar: Widget Tree, Inspect, Debug Info, Errors, Info, Settings, QR.
     let tools_width = 7.0 * 31.0 + 16.0;
     let tools_y = bar.bottom() + 22.0;
     let tools_bg = egui::Rect::from_center_size(egui::pos2(full.left() + 12.0 + tools_width / 2.0, tools_y), egui::vec2(tools_width, 34.0));
@@ -640,7 +596,6 @@ fn session(local: &mut LocalRun, ai: &mut AiBuilder, canvas: &mut CanvasView, pr
     if tool(ui, "qr_code_2", "Test Mode on your phone", test_mode.panel == TestPanel::Qr) {
         test_mode.panel = if test_mode.panel == TestPanel::Qr { TestPanel::None } else { TestPanel::Qr };
     }
-
 
     if let Some(id) = test_mode.highlight {
         let rect = ui.ctx().data(|d| d.get_temp::<Vec<crate::render::Placed>>(egui::Id::new("canvas_placed")))
@@ -1040,8 +995,6 @@ pub fn window(local: &mut LocalRun, dart_preview: &mut DartPreview, editor: &mut
                     ui.colored_label(GREEN, "Build succeeded. The preview is ready.");
                 }
             }
-            // Configure the constructor's pageZoom before the first build too.
-            // Global interface scale and this native page zoom are independent.
             #[cfg(target_os = "macos")]
             if zoom_control(ui, &mut p.zoom) {
                 if let Some(window) = &p.native {
@@ -1080,7 +1033,6 @@ pub fn window(local: &mut LocalRun, dart_preview: &mut DartPreview, editor: &mut
     }
 }
 
-/// What must hold before Flutter runs: no unresolved definitions become stubs.
 pub(crate) fn validate(project: &Project) -> Result<(), String> {
     let mut errors = crate::editor::code::custom::project_errors(project);
     errors.extend(crate::editor::code::file_editor::project_errors(project));
@@ -1095,8 +1047,6 @@ pub(crate) fn validate(project: &Project) -> Result<(), String> {
     Ok(())
 }
 
-/// Shared by the UI and CLI verification. Export and compile a fresh snapshot,
-/// so removed/renamed sources and old successful JS cannot mask Dart errors.
 pub fn build(
     project: &Project,
     sdk: &Path,
@@ -1126,8 +1076,6 @@ pub fn build(
     )?;
     crate::export::codegen::export(project, dir).map_err(|e| e.to_string())?;
     let _ = std::fs::remove_file(dir.join("test/widget_test.dart"));
-    // Cached dependencies make previews usable offline. Retry online only when
-    // the cache cannot satisfy this project's dependencies.
     if run(sdk, dir, &["pub", "get", "--offline"], cancel, log).is_err() {
         if cancel.load(Ordering::Relaxed) {
             return Err("Preview cancelled.".into());
@@ -1157,7 +1105,6 @@ pub fn build(
     Ok(web)
 }
 
-/// One `flutter` command in `dir`, its output sent line by line to `log`; stopped by `cancel` or after 10 minutes.
 pub(crate) fn run(
     sdk: &Path,
     dir: &Path,
@@ -1222,7 +1169,6 @@ pub(crate) fn run(
         }
         match child.try_wait() {
             Ok(Some(status)) => {
-                // Both pipes close after the child exits; keep final compiler diagnostics.
                 for line in rx {
                     log(line);
                 }
@@ -1245,11 +1191,8 @@ pub(crate) fn run(
     }
 }
 
-/// Loopback-only static server, kept alive exactly as long as its preview.
 pub struct PreviewServer {
-    /// Loopback link, used by the editor and the tests.
     pub url: String,
-    /// The same session on the local network, when one is reachable (Test Mode's phone link).
     pub share_url: Option<String>,
     stop: Arc<AtomicBool>,
     thread: Option<std::thread::JoinHandle<()>>,
@@ -1257,8 +1200,6 @@ pub struct PreviewServer {
 impl PreviewServer {
     pub fn start(root: &Path) -> std::io::Result<Self> {
         let root = root.canonicalize()?;
-        // Bind every interface so the QR/phone link works on the same network; the editor keeps the
-        // loopback URL. The server is ephemeral and stops with the session.
         let listener = TcpListener::bind((std::net::Ipv4Addr::UNSPECIFIED, 0))?;
         let address = listener.local_addr()?;
         let port = address.port();
@@ -1272,7 +1213,6 @@ impl PreviewServer {
                 match listener.accept() {
                     Ok((stream, _)) => {
                         let root = root.clone();
-                        // Concurrent reads are needed for Flutter's JS, fonts and CanvasKit.
                         std::thread::spawn(move || {
                             let _ = serve(stream, &root, port, lan);
                         });
@@ -1290,7 +1230,6 @@ impl PreviewServer {
     }
 }
 
-/// The machine's address on the local network, learned without sending a packet (a UDP connect only picks the route).
 fn lan_ip() -> Option<std::net::IpAddr> {
     let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
     socket.connect("8.8.8.8:80").ok()?;
@@ -1307,8 +1246,6 @@ impl Drop for PreviewServer {
 }
 
 fn serve(mut stream: TcpStream, root: &Path, port: u16, lan: Option<std::net::IpAddr>) -> std::io::Result<()> {
-    // macOS accepts inherit the listener's nonblocking flag. Each worker must
-    // block while sending large JS/WASM files instead of stopping at WouldBlock.
     stream.set_nonblocking(false)?;
     stream.set_read_timeout(Some(Duration::from_secs(3)))?;
     stream.set_write_timeout(Some(Duration::from_secs(5)))?;
@@ -1484,8 +1421,6 @@ mod tests {
         }
         assert!(request("GET", "/", "example.com").contains("403 Forbidden"));
         drop(server);
-        // Stopped: nothing serves this preview any more. The port is free again, and another test running at the same
-        // time may have been given it since (connecting alone then succeeded: the test failed now and then under load).
         if let Ok(mut stream) = TcpStream::connect(&address) {
             stream.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
             let _ = write!(stream, "GET / HTTP/1.1\r\nHost: {address}\r\n\r\n");

@@ -1,5 +1,3 @@
-//! The centre: the editable canvas with its device frame, and Preview mode (the app running).
-
 use crate::render::widget_icons::IconPaint;
 use crate::studio::*;
 use crate::core::model::*;
@@ -72,7 +70,6 @@ mod editor_interaction_tests {
         assert_eq!(ctx.data_mut(|d| d.get_temp::<u64>(egui::Id::new("reveal_widget"))), Some(id));
         click(&ctx, &mut app, [1600.0, 1000.0], "\u{e10c}");
         assert!(crate::editor::left::tree_scroll_locked(&ctx));
-        // Stale requests must also be cancelled when the lock is enabled.
         assert_eq!(ctx.data_mut(|d| d.get_temp::<u64>(egui::Id::new("reveal_widget"))), None);
         click(&ctx, &mut app, [1600.0, 1000.0], "Drag this button");
         assert_eq!(app.selected, Some(id));
@@ -88,7 +85,6 @@ mod editor_interaction_tests {
         assert_eq!(ctx.data_mut(|d| d.get_temp::<u64>(egui::Id::new("reveal_widget"))), Some(id));
     }
 
-    /// Presses at `from`, moves to `to` in steps and releases there.
     fn drag(ctx: &egui::Context, app: &mut FlowApp, size: [f32; 2], from: egui::Pos2, to: egui::Pos2) {
         let button = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
         frame(ctx, app, size, vec![egui::Event::PointerMoved(from)]);
@@ -112,8 +108,6 @@ mod editor_interaction_tests {
         out.shapes.iter().find_map(|s| locate(&s.shape, label)).or_else(|| crate::gate::audit::ui_test::canvas_text_at(ctx, app, label)).unwrap_or_else(|| panic!("no {label}"))
     }
 
-    /// The centre of the `n`-th box the last frame placed for node `id` (a generated list's copies share the
-    /// template's id).
     fn placed_center(ctx: &egui::Context, id: u64, n: usize) -> egui::Pos2 {
         let placed: Vec<crate::render::Placed> = ctx.data(|d| d.get_temp(egui::Id::new("canvas_placed"))).unwrap_or_default();
         placed.iter().filter(|p| p.id == id && p.rect.is_positive()).nth(n).unwrap_or_else(|| panic!("no box {n} of {id}")).rect.center()
@@ -126,11 +120,9 @@ mod editor_interaction_tests {
         let ctx = egui::Context::default();
         let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Drag fixture");
-        // A slidable tile whose action shows a snack bar (ListTileCodeGen 0x45ab84).
         let mut tile = Node::new(Kind::SlidableListTile);
         tile.children[0] = tile.children[0].clone().on_tap(Action::ShowSnackBar { message: "archived".into(), millis: 4000 });
         let tile_id = tile.id;
-        // A reorderable list picked up anywhere on an item, telling where an item moved.
         let mut items = Variable::new("items", VarType::String, "[\"Alpha\",\"Beta\",\"Gamma\"]");
         items.is_list = true;
         project.app_state.push(items);
@@ -149,7 +141,6 @@ mod editor_interaction_tests {
         app.open_project(project, None);
         app.start_preview();
         for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
-        // Dragging the tile left opens it; its action runs when tapped, then the tile closes.
         let title = text_at(&ctx, &mut app, size, "Title");
         drag(&ctx, &mut app, size, title + vec2(150.0, 0.0), title + vec2(-60.0, 0.0));
         assert_eq!(app.preview.running.as_ref().unwrap().rt.vals.get(&tile_id).and_then(|v| v.on), Some(true));
@@ -159,7 +150,6 @@ mod editor_interaction_tests {
         let pv = app.preview.running.as_ref().unwrap();
         assert_eq!(pv.snack.as_ref().map(|s| s.0.as_str()), Some("archived"));
         assert_eq!(pv.rt.vals.get(&tile_id).and_then(|v| v.on), Some(false));
-        // Dragging "Alpha" below "Gamma": onReorder(0, 3), as Flutter counts it.
         let alpha = text_at(&ctx, &mut app, size, "Alpha");
         let gamma = text_at(&ctx, &mut app, size, "Gamma");
         drag(&ctx, &mut app, size, alpha, gamma + vec2(0.0, 12.0));
@@ -174,19 +164,16 @@ mod editor_interaction_tests {
         let ctx = egui::Context::default();
         let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Menu fixture");
-        // A DropDown opens its menu; picking an option closes it.
         let mut dd = Node::new(Kind::DropDown);
         *dd.props.options_mut() = vec!["One".into(), "Two".into(), "Three".into()];
         *dd.props.hint_mut() = "Pick".into();
         let dd_id = dd.id;
-        // A Tooltip shows its message when its child is tapped.
         let mut tip = Node::new(Kind::Tooltip);
         *tip.props.text_mut() = "Helpful".into();
         let mut child = Node::new(Kind::Text);
         *child.props.text_mut() = "Tap me".into();
         tip.children = vec![child];
         let tip_id = tip.id;
-        // A Date Range calendar keeps its first and last tapped days.
         let mut cal = Node::new(Kind::Calendar);
         cal.props.spec.insert("selection".into(), "Date Range".into());
         cal.props.spec.insert("initial".into(), "2026-03-01".into());
@@ -214,14 +201,11 @@ mod editor_interaction_tests {
         assert_eq!((v.sel, v.num), (Some(10), Some(14.0)));
     }
 
-    /// The parts the last frame placed for node `id` (`Placed::parts`).
     fn parts_of(ctx: &egui::Context, id: u64) -> Vec<Rect> {
         let placed: Vec<crate::render::Placed> = ctx.data(|d| d.get_temp(egui::Id::new("canvas_placed"))).unwrap_or_default();
         placed.into_iter().find(|p| p.id == id).unwrap_or_else(|| panic!("no box for {id}")).parts
     }
 
-    /// The preview's gestures land in the exact engine's boxes of each control (the canvas before step 8 guessed them:
-    /// 36 dp per option, thirds of a counter, a track 10 dp in…).
     #[test]
     fn preview_gestures_hit_the_exact_boxes() {
         let size = [1600.0, 1000.0];
@@ -236,11 +220,9 @@ mod editor_interaction_tests {
         app.start_preview();
         for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
         let val = |app: &FlowApp, id: u64| app.preview.running.as_ref().unwrap().rt.vals.get(&id).cloned().unwrap_or_default();
-        // The slider's track ends 24 dp in: a tap past its end gives the maximum.
         let track = parts_of(&ctx, ids[0])[0];
         crate::gate::audit::ui_test::click_at(&ctx, &mut app, size, egui::pos2(track.right() - 2.0, track.center().y));
         assert_eq!(val(&app, ids[0]).num, Some(max));
-        // The second radio, the third box of the group.
         let radios = parts_of(&ctx, ids[1]);
         assert_eq!(radios.len(), 3);
         crate::gate::audit::ui_test::click_at(&ctx, &mut app, size, radios[1].center());
@@ -248,19 +230,15 @@ mod editor_interaction_tests {
         frame(&ctx, &mut app, size, vec![]);
         crate::gate::audit::ui_test::click_at(&ctx, &mut app, size, parts_of(&ctx, ids[2])[2].center());
         assert_eq!(val(&app, ids[2]).multi, vec![2]);
-        // The third star, in its cell.
         frame(&ctx, &mut app, size, vec![]);
         let stars = crate::widget::ui::rating_bar::cells(&rating_node, parts_of(&ctx, ids[3])[0]);
         crate::gate::audit::ui_test::click_at(&ctx, &mut app, size, stars[2].center());
         assert_eq!(val(&app, ids[3]).num, Some(3.0));
-        // The counter's increment button.
         frame(&ctx, &mut app, size, vec![]);
         crate::gate::audit::ui_test::click_at(&ctx, &mut app, size, parts_of(&ctx, ids[4])[1].center());
         assert_eq!(val(&app, ids[4]).num, Some(start + step));
     }
 
-    /// A tab is picked by its own box; Scroll To Index scrolls the list (not the page, which never scrolls) so that
-    /// the item starts its view.
     #[test]
     fn preview_tabs_and_scroll_to_index_follow_the_exact_layout() {
         use crate::core::bindings::{Binding, Source};
@@ -271,7 +249,6 @@ mod editor_interaction_tests {
         let mut items = Variable::new("items", VarType::String, &format!("[{}]", (0..30).map(|i| format!("\"Item {i}\"")).collect::<Vec<_>>().join(",")));
         items.is_list = true;
         project.app_state.push(items);
-        // A list sharing the page with the TabBar (both Expanded).
         let mut list = Node::new(Kind::ListView);
         list.props.flex = 1;
         list.children = vec![Node::new(Kind::Text)];
@@ -283,7 +260,6 @@ mod editor_interaction_tests {
         item.ty = Some(VarType::String);
         list.children[0].props.bindings.insert("text".into(), item);
         let (list_id, item_id) = (list.id, list.children[0].id);
-        // The TabBar takes the rest of the page (its TabBarView needs a bounded height).
         let mut tabs = Node::new(Kind::TabBar);
         tabs.props.flex = 1;
         let (tab_bar, second_tab) = (tabs.id, crate::core::model::tab_bar_parts(&tabs).0[1].id);
@@ -307,7 +283,6 @@ mod editor_interaction_tests {
 
     #[test]
     fn project_ages_follow_format_relative_timestamp() {
-        // formatRelativeTimestamp 0x28996d4.
         use crate::studio::format_relative_timestamp as age;
         assert_eq!(age(59), "just now");
         assert_eq!(age(60), "1m ago");
@@ -324,7 +299,6 @@ mod editor_interaction_tests {
 
     #[test]
     fn overflow_pixels_follow_format_pixels() {
-        // _formatPixels 0xfe9bf0: toStringAsFixed(0) / (1) / toStringAsPrecision(3).
         assert_eq!(crate::render::overflow_pixels(80.0), "80");
         assert_eq!(crate::render::overflow_pixels(2.5), "2.5");
         assert_eq!(crate::render::overflow_pixels(1.0), "1.00");
@@ -338,7 +312,6 @@ mod editor_interaction_tests {
         let ctx = egui::Context::default();
         let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Overflow fixture");
-        // A Column in a Container 100 high (a Column's own height isn't exported: the app's Column takes the room).
         let mut column = Node::new(Kind::Column);
         for _ in 0..3 {
             let mut boxed = Node::new(Kind::Container);
@@ -366,17 +339,14 @@ mod editor_interaction_tests {
         };
         for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
         assert!(!texts(&frame(&ctx, &mut app, size, vec![])).iter().any(|t| t.contains("OVERFLOWED")));
-        // Show Overflows (0x1e710e0): Flutter's band, 3 × 60 = 180 in a 100 high column.
         app.canvas.settings.show_overflows = true;
         let shown = texts(&frame(&ctx, &mut app, size, vec![]));
         assert!(shown.iter().any(|t| t == "BOTTOM OVERFLOWED BY 80 PIXELS"), "{shown:?}");
-        // Adjust Text Sizing: the Default step keeps the scale, Biggest enlarges.
         assert_eq!(app.canvas.settings.text_scale(), 1.0);
         app.canvas.settings.adjust_text = true;
         assert_eq!(app.canvas.settings.text_scale(), 1.0);
         app.canvas.settings.text_step = TEXT_STEPS.len() - 1;
         assert!(app.canvas.settings.text_scale() > 1.0);
-        // The button opens the menu with the original's sections.
         for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
         let rect = ctx.read_response(egui::Id::new("canvas_settings_button")).unwrap().rect;
         crate::gate::audit::ui_test::click_at(&ctx, &mut app, size, rect.center());
@@ -401,12 +371,10 @@ mod editor_interaction_tests {
         app.selected = Some(id);
         app.canvas.zoom = Some(1.0);
         for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
-        // The width handle of a centred, fixed-width Container: both sides follow the pointer.
         let handle = ctx.read_response(egui::Id::new(("widget-resize-handle", id, 0usize))).expect("width handle").rect.center();
         drag(&ctx, &mut app, size, handle, handle + vec2(20.0, 0.0));
         let width = app.root().unwrap().find(id).unwrap().props.width;
         assert!((width - 140.0).abs() < 6.0, "{width}");
-        // Enable Snapping with ↳ Width 25: the width goes to a multiple of 25.
         app.canvas.settings.snapping = true;
         app.canvas.settings.snap = [25.0, 25.0];
         for _ in 0..2 { frame(&ctx, &mut app, size, vec![]); }
@@ -414,7 +382,6 @@ mod editor_interaction_tests {
         drag(&ctx, &mut app, size, handle, handle + vec2(9.0, 0.0));
         let width = app.root().unwrap().find(id).unwrap().props.width;
         assert_eq!(width % 25.0, 0.0, "{width}");
-        // Show Resize Bars: the right bar makes the device Custom and wider about its centre.
         app.canvas.settings.resize_bars = true;
         let before = app.canvas.current_device().w;
         for _ in 0..2 { frame(&ctx, &mut app, size, vec![]); }
@@ -424,9 +391,6 @@ mod editor_interaction_tests {
         assert!(app.canvas.current_device().w > before + 40.0, "{} -> {}", before, app.canvas.current_device().w);
     }
 
-    /// medica's HomePage: a Row wider than the screen lays its Button out past the right edge (as Flutter does). The
-    /// selected Button's resize handle stayed on the canvas beside the device (a teal pill in the void): a widget
-    /// off the screen keeps its handles hidden, nothing of the selection is drawn outside the device.
     #[test]
     fn an_overflowed_widget_draws_no_handle_outside_the_device() {
         let ctx = egui::Context::default();
@@ -463,7 +427,6 @@ mod editor_interaction_tests {
             let mut app = FlowApp::for_test_sample(&ctx);
             let project = app.project.clone();
             let device = app.canvas.device;
-            // "status" first: it is only offered while the frame is on (0x28090cc).
             for key in ["status", "frame", "safe_area", "keyboard", "dark"] {
                 for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
                 let rect = ctx.read_response(egui::Id::new(("canvas_preview_control", key))).unwrap().rect;
@@ -500,7 +463,6 @@ mod editor_interaction_tests {
         ctx.data_mut(|d| d.insert_temp(egui::Id::new("widget_tree_query"), "CanvasButton".to_string()));
         for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
         let out = frame(&ctx, &mut app, size, vec![]);
-        // The original says it in the Widget Tree title's tooltip only, not under the search (02-arbre/28).
         assert!(!out.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Text(t)
             if t.galley.job.text == "Drag and drop is disabled when searching for widgets.")));
         let start = out.shapes.iter().find_map(|s| match &s.shape {
@@ -517,8 +479,6 @@ mod editor_interaction_tests {
         assert_eq!(app.selected, Some(id));
     }
 
-    /// A widget dragged from the palette lands where the pointer is among the exact engine's boxes: below the lower
-    /// half of a Column's child, after it.
     #[test]
     fn a_palette_widget_dropped_on_the_canvas_is_inserted_at_the_pointer() {
         let ctx = egui::Context::default();
@@ -533,8 +493,6 @@ mod editor_interaction_tests {
         assert_eq!(kids, vec![Kind::Button, Kind::Text, Kind::Image]);
     }
 
-    /// Hovering a widget outlines its exact box; the wheel moves the scroll view under the pointer (the page itself
-    /// never scrolls) and a pinch zooms the canvas.
     #[test]
     fn hover_wheel_and_zoom_follow_the_exact_canvas() {
         let ctx = egui::Context::default();
@@ -552,7 +510,6 @@ mod editor_interaction_tests {
         let placed: Vec<crate::render::Placed> = ctx.data(|d| d.get_temp(egui::Id::new("canvas_placed"))).unwrap_or_default();
         let view = placed.iter().find(|p| p.id == list_id).expect("the list").clone();
         assert!(view.scroll_extent > 0.0);
-        // The hover outline (#8C82F8) around the deepest box under the pointer: an item.
         let at = view.rect.center();
         let out = frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(at)]);
         let item = placed.iter().filter(|p| p.rect.contains(at)).max_by_key(|p| p.depth).unwrap().rect;
@@ -651,8 +608,6 @@ fn pill(ui: &mut Ui, rect: Rect) {
 }
 
 fn draw_keyboard(ui: &Ui, screen: Rect, device: &Device, landscape: bool, dark: bool) {
-    // These are the original keyboard bitmaps, not a fabricated keyboard UI.
-    // Selection and fitting are egui adapters; no OS keyboard input is claimed.
     let (name, bytes): (&str, &[u8]) = if device.kind == DeviceKind::Desktop { return; }
     else if device.name.starts_with("iPad") {
         if landscape { ("ipad-landscape", include_bytes!("../../../../../asset/keyboard/ipad_landscape_keyboard.png")) }
@@ -665,8 +620,6 @@ fn draw_keyboard(ui: &Ui, screen: Rect, device: &Device, landscape: bool, dark: 
     let texture = ui.ctx().data_mut(|data| data.get_temp::<egui::TextureHandle>(key)).unwrap_or_else(|| {
         let source = image::load_from_memory(bytes).expect("original keyboard PNG");
         let maximum = ui.ctx().input(|input| input.max_texture_side) as u32;
-        // Keep the source artifact unchanged. Downsample only the in-memory
-        // texture when a renderer cannot accept the original iPad bitmap.
         let image = if source.width() > maximum || source.height() > maximum {
             source.resize(maximum, maximum, image::imageops::FilterType::Lanczos3)
         } else { source }.into_rgba8();
@@ -716,30 +669,22 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
     let dsize = device_size(dev, canvas.landscape);
     let compact_toolbar = full.width() < 412.0;
     let canvas_area = if compact_toolbar { Rect::from_min_max(full.min + vec2(0.0, 44.0), full.max) } else { full };
-    // Fit never zooms in past 100 %, as FlutterFlow's (390 dp wide at 1:1 beside its panels,
-    // evidence/vocostar-panels-20261120/pairs).
     let fit = fit_scale(canvas_area, dsize).min(canvas.fit_max);
     let s = canvas.zoom.unwrap_or(fit);
 
-    // Background dots
     let painter = ui.painter().clone();
     painter.rect_filled(full, CornerRadius::ZERO, canvas.settings.canvas_color.unwrap_or(BG));
 
-    // A component is shown on its own, in a box of its own size (at most the device's width) on
-    // the canvas, no phone around it: the original's "Custom" canvas (VocoStar Header 390x60,
-    // ButtonSettings, CardVocalList, Paycreditv1 captures, 2026-11-15).
     let component_size = if let Editing::Component(_) = editor.editing {
         editor.root().cloned().map(|root| {
             let rt = editor_runtime(&editor.project);
             let mut r = Renderer::new(&editor.project, &rt, painter.clone(), canvas.dark, 1.0, false, editor.time);
             r.viewport = dsize;
-            // Laid out at the device's width, unbounded in height (conception § 3.8).
             let sz = crate::render::layout::canvas::component_size(&mut r, &root, dsize, crate::render::layout::Platform::of_device(dev.name));
             vec2(sz.x.clamp(1.0, dsize.x), sz.y.max(1.0))
         })
     } else { None };
 
-    // Device and screen
     let center = pos2(canvas_area.center().x, canvas_area.top() + 50.0 + (canvas_area.height() - 110.0) / 2.0 + 10.0);
     let screen_size = component_size.unwrap_or(dsize) * s;
     let screen_rect = if canvas.frame && component_size.is_none() { draw_frame(&painter, center, screen_size, dev, s) }
@@ -775,17 +720,13 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
         device: dev,
     };
     let out = draw_screen(&painter, screen_rect, &args);
-    // What the canvas placed this frame (tools and tests find a widget there: its text is a texture).
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("canvas_placed"), out.placed.clone()));
     if canvas.keyboard { draw_keyboard(ui, screen_rect, dev, canvas.landscape, canvas.dark); }
 
-    // scroll the canvas content with the wheel when it is taller than the screen
     let canvas_resp = ui.interact(screen_rect, ui.id().with("screen"), Sense::click_and_drag());
     if canvas_resp.hovered() {
         let (delta, zoom_delta) = ui.input(|i| (i.smooth_scroll_delta, i.zoom_delta()));
         let dy = delta.y;
-        // The wheel moves the deepest scroll view under the pointer, the page itself never scrolls (conception
-        // § 3.8); a component taller than the window scrolls its frame.
         let view = if delta != egui::Vec2::ZERO {
             canvas_resp.hover_pos().and_then(|at| out.placed.iter().filter(|p| p.scroll_extent > 0.0 && p.rect.contains(at)).max_by_key(|p| p.depth))
         } else {
@@ -802,8 +743,6 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
             canvas.scroll = (canvas.scroll - dy).clamp(0.0, max);
         }
     }
-    // FULLAPP_LAYOUT_DUMP=<file>: every widget's box in screen dp, to measure a rebuild against
-    // the original's captures instead of guessing.
     if let Ok(path) = std::env::var("FULLAPP_LAYOUT_DUMP") {
         let rows: Vec<_> = out.placed.iter().map(|p| {
             let r = p.rect.translate(-screen_rect.min.to_vec2()) / s;
@@ -811,8 +750,6 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
         }).collect();
         let _ = std::fs::write(path, serde_json::to_string(&rows).unwrap_or_default());
     }
-    // One input surface, with explicit deepest-first hit testing. Nested boxes
-    // must not steal a button's click or the origin of its drag.
     let hit = |pos: egui::Pos2| out.placed.iter().enumerate()
         .filter(|(_, p)| p.in_component.is_none() && p.rect.intersect(out.body).contains(pos))
         .max_by_key(|(index, p)| (p.depth, *index)).map(|(_, p)| p);
@@ -842,14 +779,10 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
             editor.right = RightTab::Properties;
             if let Some(page) = editor.page().map(|p| p.id) { crate::editor::property::select_page_element(ui.ctx(), page, Some("AppBar")); }
         }
-        // The AppBar selected: its outline and its tag in SELECTION_TEAL, the tag inside its top left corner
-        // (04-appbar/01-panneau-haut).
         if crate::editor::property::app_bar::selected(editor, ui.ctx()) {
             let name = editor.page().and_then(|p| p.app_bar.as_ref()).map(|b| crate::editor::property::app_bar::name(b).to_string()).unwrap_or_default();
             crate::editor::property::app_bar::paint_selection(&painter, app_bar, &name);
         }
-        // The title is a Text widget (crate::editor::property::app_bar_title): a click selects it, its outline and tag when selected
-        // (05-text/01-panneau-haut).
         if let Some(page) = editor.page().map(|p| p.id) {
             let title = ui.ctx().data(|d| d.get_temp::<Rect>(egui::Id::new(("app_bar_title_rect", page)))).filter(|r| r.is_positive());
             if let Some(title) = title {
@@ -866,10 +799,7 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
         }
     }
 
-    // The FAB and the drawers (crate::editor::left::page_elements).
     let drawer = crate::editor::left::page_elements::canvas(canvas, editor, ui, &painter, screen_rect, out.fab, s);
-    // The widgets of the page's slots (`Page::slots`): the AppBar's Leading, Actions, title and Bottom, an open drawer's
-    // content. A click selects the one under the pointer (the deepest), its outline and tag while selected or hovered.
     let mut slots = out.slots.clone();
     if let Some((panel, key)) = drawer {
         if let Some(child) = page.as_ref().and_then(|p| crate::editor::left::page_elements::drawer_child(p, key)) {
@@ -894,7 +824,6 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
         crate::editor::left::page_elements::paint_fab_selection(&painter, sel.rect, &name);
     }
 
-    // Outlines: tree hover, canvas hover, selection
     let outline = |r: Rect, col: Color32, w: f32| painter.rect_stroke(r, CornerRadius::same(2), Stroke::new(w, col), StrokeKind::Outside);
     let body_clip = painter.with_clip_rect(out.body.expand(2.0));
     if let Some(h) = editor.hovered_tree.and_then(|id| out.placed.iter().find(|p| p.id == id)) {
@@ -904,18 +833,11 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
     if let Some((_, r)) = hovered {
         body_clip.rect_stroke(r, CornerRadius::same(2), Stroke::new(1.0, Color32::from_rgb(0x8C, 0x82, 0xF8)), StrokeKind::Outside);
     }
-    // A span has no box of its own: its RichText is outlined (generateOverlay 0xc9a8d8).
     let outlined = editor.selected.map(|id| match editor.root().and_then(|r| r.find(id)) {
-        // Tabs and tab pages have no box of their own either: their TabBar is outlined.
         Some(n) if matches!(n.kind, crate::core::model::Kind::RichTextSpan | crate::core::model::Kind::Tab | crate::core::model::Kind::PlaceholderWidget | crate::core::model::Kind::SlidableActionWidget) => editor.root().and_then(|r| r.parent_of(id)).map(|(p, _)| p).unwrap_or(id),
         _ => id,
     });
     if let Some(sel) = outlined.and_then(|id| out.placed.iter().find(|p| p.id == id)) {
-        // round13/canvas-settings.png, image-selected.png: a 1 px outline and a tag in SELECTION_TEAL.
-        // widgets/flutterflow/23-text, 28-button/01-ajout: a square 1 px outline (#3C877E) and the name on a tag 17.5
-        // high sitting on the outline's top left corner, above the widget (over the app bar for the body's first
-        // widget), its top corners rounded, the name in white semibold 12, 7 in.
-        // A widget without width or height (a Spacer in a Column): its tag alone (widgets/flutterflow/09-spacer/01-ajout).
         if sel.rect.width() >= 1.0 && sel.rect.height() >= 1.0 { body_clip.rect_stroke(sel.rect, CornerRadius::ZERO, Stroke::new(1.0, SELECTION_TEAL), StrokeKind::Outside); }
         let node = editor.root().and_then(|r| r.find(editor.selected.unwrap_or(sel.id)));
         if let Some(node) = node {
@@ -923,7 +845,6 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
             let g = painter.layout_no_wrap(label, FontId::new(12.0, crate::render::bold_family()), Color32::WHITE);
             let tag_h = 17.5;
             let mut tag = Rect::from_min_size(pos2(sel.rect.left() - 1.0, sel.rect.top() - 1.0 - tag_h), vec2(g.size().x + 14.0, tag_h));
-            // No room above the screen's top: inside the widget's corner.
             if tag.top() < screen_rect.top() { tag = tag.translate(vec2(0.0, tag_h + 1.0)); }
             let tag_clip = painter.with_clip_rect(screen_rect.intersect(painter.clip_rect()));
             tag_clip.rect_filled(tag, CornerRadius { nw: 3, ne: 3, sw: 0, se: 0 }, SELECTION_TEAL);
@@ -935,11 +856,9 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
     if canvas.settings.resize_bars { screen_resize_bars(canvas, ui, screen_rect, dsize, s); }
 
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("canvas_body"), out.body));
-    // Drop from the palette / tree / components
     if let Some(item) = egui::DragAndDrop::payload::<DragItem>(ui.ctx()) {
         let pointer = ui.input(|i| i.pointer.hover_pos());
         if let Some(pos) = pointer {
-            // ghost label
             let (icon, label) = match &*item {
                 DragItem::New(k) => (Some(k.icon()), k.label().to_string()),
                 DragItem::Component(c) => (Some(crate::render::widget_icons::COMPONENT), editor.project.component(*c).map(|c| c.name.clone()).unwrap_or_default()),
@@ -956,7 +875,6 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
             fg.galley(r.min + vec2(8.0, 4.0), g, Color32::WHITE);
 
             if out.body.contains(pos) {
-                // deepest widget under the pointer that can hold children, else insert after the deepest one
                 let moving = match &*item { DragItem::Move(id) => root.find(*id), _ => None };
                 let under: Vec<&crate::render::Placed> = out.placed.iter().filter(|p| p.rect.contains(pos)
                     && p.in_component.is_none() && !moving.is_some_and(|node| node.find(p.id).is_some())).collect();
@@ -966,7 +884,6 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
                     let root = root_now.as_ref()?;
                     let n = root.find(d.id)?;
                     if n.can_take_child() {
-                        // place among children by pointer position
                         let idx = n
                             .children
                             .iter()
@@ -983,9 +900,6 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
                         Some((parent, if after { i + 1 } else { i }, prect))
                     }
                 });
-                // A target that would refuse the widget (a Container that already has its child, a Tab Bar under a
-                // Tab Bar…) was outlined as a drop target, then the drop only toasted a refusal: the widget goes after
-                // the branch, in the first ancestor that takes it, and that one is outlined.
                 let dropped: Option<Node> = match &*item {
                     DragItem::New(k) => Some(Node::new(*k)),
                     DragItem::Component(_) => Some(Node::new(Kind::ComponentRef)),
@@ -1022,7 +936,6 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
         }
     }
 
-    // Top toolbar: zoom and device
     let tb = Rect::from_min_size(full.min + vec2(16.0, 4.0), vec2(150.0, 36.0));
     pill(ui, tb);
     let mut x = tb.left() + 8.0;
@@ -1042,7 +955,6 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
         canvas.zoom = Some(zoom_step(s, false));
     }
     let zl = if canvas.zoom.is_none() { "Fit".to_string() } else { format!("{:.0}%", s * 100.0) };
-    // The label only shows the zoom (clicking it does nothing in the original).
     let _ = btn(ui, &mut x, 50.0, &zl, "");
     if btn(ui, &mut x, 28.0, "+", "") {
         canvas.zoom = Some(zoom_step(s, true));
@@ -1051,8 +963,6 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
         canvas.zoom = None;
     }
 
-    // Device pill as in the builder tour videos: phone icon, name, chevron, a
-    // divider, then the rotate control.
     let lucide = |size: f32| FontId::new(size, egui::FontFamily::Name("lucide-light".into()));
     let name_w = ui.painter().layout_no_wrap(dev.name.to_string(), FontId::new(13.5, crate::render::bold_family()), TEXT).size().x;
     let db = Rect::from_min_size(if compact_toolbar { pos2(tb.left(), tb.bottom() + 6.0) } else { pos2(tb.right() + 10.0, tb.top()) }, vec2(name_w + 112.0, 36.0));
@@ -1063,7 +973,6 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
     ui.painter().text(db.left_center() + vec2(48.0 + name_w, 0.0), Align2::CENTER_CENTER, crate::studio::LUCIDE_CHEVRON_DOWN.to_string(), lucide(14.0), TEXT);
     ui.painter().line_segment([pos2(db.right() - 44.0, db.top() + 8.0), pos2(db.right() - 44.0, db.bottom() - 8.0)], Stroke::new(1.0, BORDER));
     egui::Popup::menu(&dresp).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| device_menu(canvas, ui));
-    // Canvas Settings (WorkspaceOptionsBar closure 0x1fa5de8: NewFFIcons 0xe9c1) beside the device.
     let cs = Rect::from_center_size(pos2(full.right() - 31.0, tb.center().y), vec2(36.0, 36.0));
     ui.painter().circle(cs.center(), 18.0, PANEL, Stroke::new(1.0, BORDER));
     let cresp = ui.interact(cs, egui::Id::new("canvas_settings_button"), Sense::click());
@@ -1079,25 +988,17 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
         canvas.zoom = None;
     }
 
-    // Editing a component banner
     if let Editing::Component(_) = editor.editing {
         let r = Rect::from_center_size(pos2(full.center().x, full.top() + 30.0), vec2(260.0, 30.0));
         ui.painter().rect_filled(r.translate(vec2(160.0, 0.0)), CornerRadius::same(8), Color32::from_rgb(0x26, 0x22, 0x4A));
         ui.painter().text(r.translate(vec2(160.0, 0.0)).center(), Align2::CENTER_CENTER, format!("Editing component  ◇ {}", editor.editing_name()), FontId::proportional(13.0), TEXT);
     }
 
-    // PreviewQuickToggles.build (0x2808cc0): device frame ("bezel", Lucide 0xe163), system UI
-    // ("system_ui", 0xe435) and safe area ("safe_area", 0xe1cb); a divider; the keyboard
-    // ("keyboard", 0xe284); a divider; light or dark ("app_brightness": sun 0xe178 while dark,
-    // moon 0xe11e while light). Download screenshot is the older bar's (0x3fa6c00). These are
-    // view preferences, not project edits.
-    // "system UI" is only offered while the frame is on (0x28090cc).
     let buttons = if canvas.frame { 6.0 } else { 5.0 };
     let bb = Rect::from_center_size(pos2(full.center().x, full.bottom() - 30.0), vec2(buttons * 32.0 + 3.0 * 9.0 + 14.0, 36.0));
     pill(ui, bb);
     let mut bx = bb.left() + 8.0;
     let lucide = |glyph: char| (glyph.to_string(), FontId::new(18.0, egui::FontFamily::Name("lucide-light".into())));
-    // `toggle`: the preference a button switches (`None`: a plain button, the screenshot's, which opens a dialog).
     let bottom_btn = |ui: &mut Ui, bx: &mut f32, key: &str, (glyph, font): (String, FontId), toggle: Option<bool>, tip: &str| -> bool {
         let on = toggle == Some(true);
         let r = Rect::from_min_size(pos2(*bx, bb.top() + 4.0), vec2(30.0, 28.0));
@@ -1111,7 +1012,6 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
         });
         resp.on_hover_text(tip).clicked()
     };
-    // BuilderCapsuleDivider between the groups.
     let divider = |ui: &mut Ui, bx: &mut f32| {
         let x = *bx + 3.0;
         ui.painter().line_segment([pos2(x, bb.top() + 10.0), pos2(x, bb.bottom() - 10.0)], Stroke::new(1.0, BORDER));
@@ -1148,7 +1048,6 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
         }
     }
 
-    // side buttons near the device
     let sb = Rect::from_center_size(pos2((screen_rect.right() + 52.0).min(full.right() - 18.0), screen_rect.top() + 14.0), vec2(30.0, 30.0));
     let resp = ui.interact(sb, ui.id().with("sidebtn1"), Sense::click());
     ui.painter().circle(sb.center(), 15.0, PANEL, Stroke::new(1.0, BORDER));
@@ -1217,11 +1116,9 @@ impl CanvasView {
     }
 }
 
-/// Canvas Settings (CanvasSettingsMenuWidgetState 0x1e6f4e8, modern layout).
 #[derive(Clone, Debug, PartialEq)]
 pub struct CanvasSettings {
     pub adjust_text: bool,
-    /// Index into TEXT_STEPS.
     pub text_step: usize,
     pub snapping: bool,
     pub snap: [f32; 2],
@@ -1237,23 +1134,14 @@ impl Default for CanvasSettings {
     }
 }
 
-/// The "Scale:" slider's steps (_buildTextScalerSlider 0x1e72a00 names them; the factors are
-/// estimated from the platforms' accessibility text sizes).
 pub const TEXT_STEPS: [(&str, f32); 7] = [("Smallest", 0.8), ("Smaller", 0.85), ("Small", 0.9), ("Default", 1.0), ("Big", 1.15), ("Bigger", 1.3), ("Biggest", 1.5)];
-/// Show Overflows draws the App's DebugOverflowIndicatorMixin: the last tenth of the box
-/// (_calculateOverflowRegions 0xfeacc0, PP+0x4978), the label 8.5 from the edge (PP+0x1b2a58),
-/// stripes repeating every Offset(10, 10) (_indicatorPaint 0xfeb4ec); label size 7.5 estimated.
 pub const OVERFLOW_BAND_SHARE: f32 = 0.1;
 pub const OVERFLOW_STRIPE_END: f32 = 10.0;
-/// Distance of the label from the overflowing edge (Offset(0, 8.5) PP+0x1b2a58, Offset(8.5, 0) PP+0x1b2a20).
 pub static OVERFLOW_LABEL_OFFSET: f64 = 8.5;
 pub const OVERFLOW_LABEL_SIZE: f32 = 7.5;
 
-/// The canvas selection's outline and name tag (measured on the live captures, converted from the
-/// display profile to sRGB: #239689, the theme's Success #249689).
 pub const SELECTION_TEAL: Color32 = Color32::from_rgb(0x3C, 0x87, 0x7E);
 
-/// Snap grid width and height: ↳ Width / ↳ Height 1.0 on round13/snapping-on.png.
 pub const SNAP_DEFAULT: f32 = 1.0;
 
 impl CanvasSettings {
@@ -1262,9 +1150,6 @@ impl CanvasSettings {
     }
 }
 
-/// The canvas device menu as the original's (theme/20-devices.png): "Search devices...",
-/// "Frequently used", the Phones / Foldables / Tablets / Desktop groups with year and physical
-/// pixels under each name, and "Custom size (px)" with Apply.
 pub(crate) fn device_menu(canvas: &mut CanvasView, ui: &mut egui::Ui) {
     let lucide = |size: f32| FontId::new(size, egui::FontFamily::Name("lucide-light".into()));
     let search_id = egui::Id::new("device-menu-search");
@@ -1358,13 +1243,8 @@ pub(crate) fn device_menu(canvas: &mut CanvasView, ui: &mut egui::Ui) {
     ui.data_mut(|d| { d.insert_temp(search_id, query); d.insert_temp(recent_id, recent); });
 }
 
-/// Canvas Settings as the live menu (round13/canvas-settings.png, snapping-on.png): CANVAS (Enable
-/// Snapping with ↳ Width / ↳ Height, Show Resize Bars, Set Canvas Color), PREVIEW (Show Overflows,
-/// Adjust Text Sizing, Display Language) and PROPERTIES PANEL. The builder's light look is a
-/// command ("Light Mode" / "Dark Mode") of the search bar, not an item of this menu.
 fn canvas_settings_menu(ui: &mut Ui, cs: &mut CanvasSettings, project: &mut crate::core::model::Project) {
     ui.set_min_width(300.0);
-    // _buildSectionHeader 0x1e733d8.
     let header = |ui: &mut Ui, text: &str| {
         ui.add_space(6.0);
         ui.label(RichText::new(text).size(12.0).color(MUTED).strong());
@@ -1388,7 +1268,6 @@ fn canvas_settings_menu(ui: &mut Ui, cs: &mut CanvasSettings, project: &mut crat
         }
     }
     toggle(ui, &mut cs.resize_bars, "Show Resize Bars", "Enables the handlebars allowing you to resize the preview screen to any custom size.");
-    // _buildCanvasColorRow (0x1e7129c): CanvasSettingsLabelWithTooltip.
     ui.horizontal(|ui| {
         ui.label(RichText::new("Set Canvas Color").size(13.0).color(TEXT)).on_hover_text("Change the background color of the canvas.");
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -1403,7 +1282,6 @@ fn canvas_settings_menu(ui: &mut Ui, cs: &mut CanvasSettings, project: &mut crat
     if cs.adjust_text {
         ui.horizontal(|ui| {
             ui.label(RichText::new(format!("Scale: {}", TEXT_STEPS[cs.text_step.min(6)].0)).size(12.5).color(TEXT));
-            // _buildTextScalerSlider (0x1e72a00): 116 wide, 6 divisions from 0 to 6.
             ui.spacing_mut().slider_width = 116.0;
             ui.add(egui::Slider::new(&mut cs.text_step, 0..=TEXT_STEPS.len() - 1).show_value(false));
         });
@@ -1427,29 +1305,15 @@ fn canvas_settings_menu(ui: &mut Ui, cs: &mut CanvasSettings, project: &mut crat
     toggle(ui, &mut cs.keep_collapsed, "Keep Common Properties Collapsed", "When enabled, the Visibility, Padding, and Alignment sections in the property panel will remain collapsed by default.");
 }
 
-/// The widget resize handles (round13/image-selected.png): on the selected widget, a pill on the
-/// right edge when its width is fixed and one on the bottom edge when its height is fixed, filled
-/// #C8E5E2 with a #324E4B edge (sRGB). Dragging resizes the widget (both sides move for a centred
-/// widget, as image-resized.png: 200 → 273.9 for a 37 px pull); with Enable Snapping the size
-/// goes to multiples of ↳ Width / ↳ Height. Only on the device's screen (`body`, the page's area): a widget laid out
-/// past it (a Row that overflows) keeps its handles hidden with it, cut like its outline.
 fn widget_resize_handles(canvas: &mut CanvasView, editor: &mut Editor, ui: &mut Ui, placed: &[crate::render::Placed], body: Rect, s: f32) {
     let Some(id) = editor.selected else { return };
     let Some(sel) = placed.iter().find(|p| p.id == id) else { return };
     let Some(root) = editor.root() else { return };
     if root.id == id { return; }
     let Some(node) = root.find(id) else { return };
-    // A divider's height is its space, not a size the handles drag (widgets/flutterflow/11-verticaldivider: none); a
-    // TextField's width is set in its panel only (69-textfield/01: none).
-    // Nor do PageView, Expandable, FlippableCard and SwipeableStack (13-pageview, 15-expandable, 19-flippablecard,
-    // 20-swipeablestack/01-ajout: none).
     if matches!(node.kind, Kind::Divider | Kind::VerticalDivider | Kind::TextField | Kind::PageView | Kind::Expandable | Kind::FlippableCard | Kind::SwipeableStack
-        // Nor a map, a shader fill, a media display or a progress bar (widgets/flutterflow/38, 39, 45, 47, 50: none).
         | Kind::StaticMap | Kind::GoogleMap | Kind::ShaderFill | Kind::MediaDisplay | Kind::ProgressBar
-        // Nor a CountController (80-counter-button/01: its box's size is set in Container Properties only).
         | Kind::CountController) { return; }
-    // An IconButton's size is its width (one handle at its right), a CircleImage's diameter has none
-    // (widgets/flutterflow/29-iconbutton, 26-circleimage/01-ajout).
     let fixed = match node.kind {
         Kind::IconButton => [true, false],
         Kind::CircleImage => [false, false],
@@ -1483,9 +1347,6 @@ fn widget_resize_handles(canvas: &mut CanvasView, editor: &mut Editor, ui: &mut 
     }
 }
 
-/// Show Resize Bars (round13/resize-bars-on.png, resize-dragged.png): grips 4 × 20 (#636A72) 9
-/// from the right and bottom edges of the screen and a corner grip; dragging resizes the preview
-/// screen about its centre and the device becomes "Custom" (the scale stays while dragging).
 fn screen_resize_bars(canvas: &mut CanvasView, ui: &mut Ui, screen: Rect, dsize: egui::Vec2, s: f32) {
     let grip = Color32::from_rgb(0x63, 0x6A, 0x72);
     let bars = [
@@ -1519,9 +1380,6 @@ fn screen_resize_bars(canvas: &mut CanvasView, ui: &mut Ui, screen: Rect, dsize:
     }
 }
 
-// ---------------------------------------------------------------- preview
-
-/// A Mouse Region's Mouse Cursor as egui's (Automatic leaves the cursor alone).
 fn mouse_cursor(name: &str) -> Option<egui::CursorIcon> {
     use egui::CursorIcon as C;
     Some(match name {
@@ -1533,10 +1391,8 @@ fn mouse_cursor(name: &str) -> Option<egui::CursorIcon> {
 
 pub fn preview(canvas: &mut CanvasView, preview: &mut PreviewState, dart_preview: &mut DartPreview, editor: &mut Editor, ui: &mut Ui) { preview_with_header(canvas, preview, dart_preview, editor, ui, true); }
 
-/// The device without Preview Mode's header: Test Mode draws its own session toolbar above it.
 pub fn preview_body(canvas: &mut CanvasView, preview: &mut PreviewState, dart_preview: &mut DartPreview, editor: &mut Editor, ui: &mut Ui) { preview_with_header(canvas, preview, dart_preview, editor, ui, false); }
 
-/// PreviewQuickToggles (0x2808cc0), shared by Preview Mode and Test Mode's session.
 pub(crate) fn preview_quick_toggles(canvas: &mut CanvasView, ui: &mut Ui, full: Rect) {
     let buttons = if canvas.frame { 6.0 } else { 5.0 };
     let bb = Rect::from_center_size(pos2(full.center().x, full.bottom() - 28.0), vec2(buttons * 32.0 + 3.0 * 9.0 + 14.0, 34.0));
@@ -1578,7 +1434,6 @@ pub(crate) fn preview_quick_toggles(canvas: &mut CanvasView, ui: &mut Ui, full: 
 fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart_preview: &mut DartPreview, editor: &mut Editor, ui: &mut Ui, header: bool) {
     let full = ui.max_rect();
     ui.painter().rect_filled(full, CornerRadius::ZERO, Color32::from_rgb(0x10, 0x11, 0x14));
-    // Leave the header and the quick toggles their bands: the device fits between them.
     let area = Rect::from_min_max(
         pos2(full.left(), if header { if preview.screenshot_mode { full.top() + 8.0 } else { full.top() + 110.0 } } else { full.top() }),
         pos2(full.right(), full.bottom() - 52.0),
@@ -1587,8 +1442,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
     let dsize = device_size(&dev, canvas.landscape);
     let s = (fit_scale(area, dsize).min(1.2) * preview.zoom).clamp(0.1, 3.0);
 
-    // Preview App as FlutterFlow's preview page: breadcrumb and Share above, Known Issues/Screenshot
-    // Mode/zoom below, the preview rail on the left, then the device.
     if header && !preview.screenshot_mode {
         let bar = Rect::from_min_size(full.min, vec2(full.width(), 98.0));
         ui.painter().rect_filled(bar, 0.0, BG);
@@ -1598,7 +1451,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
             ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), crate::render::nav_icons::font(17.0), if active { Color32::WHITE } else { MUTED });
             resp.on_hover_text(tip).clicked()
         };
-        // Row 1: back, project › Preview, device, Share.
         let row1 = Rect::from_min_size(full.min, vec2(full.width(), 52.0));
         let back = Rect::from_center_size(pos2(full.left() + 30.0, row1.center().y), vec2(28.0, 28.0));
         ui.painter().text(back.center(), Align2::CENTER_CENTER, crate::render::nav_icons::glyph("arrow_back").to_string(), crate::render::nav_icons::font(17.0), MUTED);
@@ -1618,7 +1470,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
         cx += 18.0;
         ui.painter().text(pos2(cx + 6.0, row1.center().y), Align2::CENTER_CENTER, crate::render::nav_icons::glyph("visibility").to_string(), crate::render::nav_icons::font(15.0), MUTED);
         text(ui, cx + 18.0, "Preview".into(), TEXT, 13.0);
-        // Device pill, centred.
         let dr = Rect::from_center_size(pos2(full.center().x, row1.center().y), vec2(196.0, 32.0));
         ui.painter().rect(dr, CornerRadius::same(16), PANEL2, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
         ui.painter().text(dr.left_center() + vec2(14.0, 0.0), Align2::LEFT_CENTER,
@@ -1644,7 +1495,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
                 if ui.button("Copy link").clicked() { ui.ctx().copy_text(link); ui.close(); }
             }
         });
-        // Row 2: Known Issues, Screenshot Mode, zoom, fullscreen, settings.
         let row2 = Rect::from_min_size(pos2(full.left(), full.top() + 52.0), vec2(full.width(), 42.0));
         let issues = editor.issues();
         let errors = issues.iter().filter(|(s, _, _)| *s == 2).count();
@@ -1701,7 +1551,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
         if ui.interact(shot, ui.id().with("preview-screenshot-mode"), Sense::click()).clicked() {
             preview.screenshot_mode = true;
         }
-        // The preview rail (icons of the original's preview page).
         let rail = [
             ("file_download", "Save the preview"), ("view_list", "Pages"), ("visibility", "Preview"),
             ("edit", "Inspect"), ("build", "Tools"), ("layers", "Widgets"), ("style", "Theme"),
@@ -1749,12 +1598,10 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
         time: editor.time,
         anim_t0: pv.t0,
         s,
-        // A page never scrolls as a whole (its scroll views do, in the runtime).
         scroll: 0.0,
         can_go_back: pv.stack.len() > 1,
         device: &dev,
     };
-    // page transition (TransitionInfo: fade by default, 300 ms)
     let (tkind, tms) = pv.transition.clone();
     let tt = if tms > 0.0 { (((editor.time - pv.t0) * 1000.0) as f32 / tms).clamp(0.0, 1.0) } else { 1.0 };
     let ease = 1.0 - (1.0 - tt).powi(3);
@@ -1773,20 +1620,17 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
         }
         ui.ctx().request_repaint();
     }
-    // The page the transition leaves stays under the one coming in.
     if let Some(from) = pv.from.filter(|_| tt < 1.0 && tkind != "None").and_then(|id| editor.project.page(id)).cloned() {
         let under = ScreenArgs { root: &from.root, page: Some(&from), anim_t0: pv.t0 - 10.0, can_go_back: pv.stack.len() > 2, ..args };
         crate::render::layout::paint::unrecorded(|| draw_screen(&painter.with_clip_rect(screen_rect), screen_rect, &under));
     }
     let out = draw_screen(&screen_painter, shown, &args);
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("canvas_placed"), out.placed.clone()));
-    // The wheel over a scrollable moves it (its deepest one), not the page.
     let (delta, pointer) = ui.input(|i| (i.smooth_scroll_delta, i.pointer.hover_pos()));
     let wheel = delta.y;
     let mut wheel_used = false;
     if delta != egui::Vec2::ZERO {
         if let Some(area) = pointer.and_then(|at| out.placed.iter().filter(|p| p.scroll_extent > 0.0 && p.rect.contains(at)).max_by_key(|p| p.depth)) {
-            // A horizontal scroll view takes the sideways delta (a vertical wheel when there is none).
             let d = if area.scroll_horizontal && delta.x != 0.0 { delta.x } else { delta.y };
             let state = pv.rt.vals.entry(area.id).or_default();
             let current = state.scroll_fraction.take().map(|f| f * area.scroll_extent).unwrap_or(state.scroll);
@@ -1796,8 +1640,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
         }
     }
     let _ = wheel_used;
-    // Theme › Scrollbar: the thumb on the page and on each scrollable, always when "Thumb always
-    // visible" is on, otherwise while it scrolls.
     {
         let get = |k: &str| crate::core::project_setting::theme::scrollbar(k).or(&editor.project, "");
         let num = |k: &str, d: f32| get(k).trim().parse::<f32>().ok().filter(|v| v.is_finite()).unwrap_or(d);
@@ -1823,9 +1665,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
             }
         }
     }
-    // Scroll To Index: the list scrolls so that the generated item's leading edge sits at the alignment of its view
-    // (ScrollablePositionedList's `scrollTo(index:, alignment:)`), from the items' whole boxes (the dump's rows, not
-    // cut to the view) and the list's offset now; applied from the next frame.
     if let Some((list, index, alignment)) = pv.scroll_to_item.take() {
         let template = crate::studio::find_node(&editor.project, list).and_then(|n| n.children.first()).map(|t| t.id);
         let area = out.placed.iter().find(|p| p.id == list && p.scroll_extent > 0.0);
@@ -1841,13 +1680,10 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
             }
         }
     }
-    // A chip's box: the exact engine's parts of the widget (`Placed::parts`).
     let chip_layout: Vec<(u64, Vec<Rect>)> = out.placed.iter().filter(|p| p.kind == Kind::ChoiceChips).map(|p| (p.id, p.parts.clone())).collect();
 
     let mut to_run: Vec<Action> = vec![];
     let pointer = ui.input(|i| i.pointer.interact_pos());
-    // Reorderable ListViews: each generated item and where it can be picked up (the default
-    // drag_handle icon at the end, the whole item, or the custom handle at the item's end).
     let reorder_lists: Vec<(u64, Vec<Rect>, Vec<Rect>)> = out
         .placed
         .iter()
@@ -1864,8 +1700,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
                 .iter()
                 .map(|item| match lv.drag_handle {
                     DragHandle::EntireItem => *item,
-                    // On Android and iOS the default handle is the whole item (ReorderableListView's
-                    // `ReorderableDelayedDragStartListener`), as the exact canvas draws it (no handle icon).
                     DragHandle::Default => *item,
                     DragHandle::Custom => Rect::from_min_max(pos2(item.right() - crate::widget::list_view::CUSTOM_HANDLE_ZONE * s, item.top()), item.max),
                 })
@@ -1873,9 +1707,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
             Some((p.id, items, zones))
         })
         .collect();
-    // The engine places a node's children before it; egui gives a click to the region registered last. Registered
-    // from the outermost in, the deepest widget is on top and wins the tap, as in Flutter's gesture arena (a Button in
-    // a Container with On Tap, in a Page View or a Carousel ran the parent's tap instead of its own).
     let mut order: Vec<&crate::render::Placed> = out.placed.iter().collect();
     order.sort_by_key(|p| p.depth);
     for pl in order {
@@ -1923,13 +1754,9 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
                 | Kind::ChatPage
                 | Kind::GenUIChat
         );
-        // A Mouse Region's Mouse Cursor while the pointer is over it (a child's own cursor, set
-        // after, wins as in Flutter).
         if k == Kind::MouseRegion && ui.input(|i| i.pointer.hover_pos()).is_some_and(|q| r.contains(q)) {
             if let Some(icon) = mouse_cursor(&crate::editor::property::widget_specs::text(&node.props, k, "cursor")) { ui.ctx().set_cursor_icon(icon); }
         }
-        // A Tooltip shows on its Trigger Mode: a tap, or a long press (a secondary click here),
-        // for its Show Duration (1.5 s until set).
         if k == Kind::Tooltip {
             let (tap, long, at) = ui.input(|i| (i.pointer.primary_clicked(), i.pointer.secondary_clicked(), i.pointer.interact_pos()));
             let trigger = node.props.form().tooltip_trigger.as_str();
@@ -1943,8 +1770,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
         }
         let key = (pl.id, pl.in_component);
         if k == Kind::TextField {
-            // The live text box over the field's input line (the exact engine's input box: its label, hint, border
-            // and error are the canvas's, which leaves the text to this box).
             let v = pv.rt.vals.entry(pl.id).or_default();
             let inner = pl.parts.first().copied().unwrap_or(pl.rect);
             let style = editor.project.theme.style(node.props.style());
@@ -1973,7 +1798,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
             continue;
         }
         if matches!(k, Kind::ChatPage | Kind::GenUIChat) {
-            // The chat's input line: the room of its text field, between the hint's start and the send button.
             let Some(input) = pl.parts.first().copied() else { continue };
             let v = pv.rt.vals.entry(pl.id).or_default();
             let te = egui::TextEdit::singleline(&mut v.draft)
@@ -1993,7 +1817,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
         let mut changed = false;
-        // A tap on a slid-open tile's action runs that action instead of the tile's On Tap.
         let mut pane_tap = false;
         let p = &node.props;
         let local = pointer.map(|q| q - pl.rect.min).unwrap_or_default();
@@ -2015,14 +1838,12 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
             }
             Kind::Slider => {
                 if resp.dragged() || resp.clicked() {
-                    // Along the track `slider::paint` draws in the slider's box.
                     let (l, right) = crate::widget::ui::slider::track(pl.parts.first().copied().unwrap_or(pl.rect), s);
                     let t = ((pointer.map_or(l, |q| q.x) - l) / (right - l).max(1.0)).clamp(0.0, 1.0);
                     v.num = Some(p.min() + (p.max() - p.min()) * t);
                     changed = true;
                 }
             }
-            // A DropDown or Language Selector opens its menu; a second tap closes it.
             Kind::DropDown | Kind::LanguageSelector => {
                 if resp.clicked() {
                     pv.menu = if pv.menu == Some(pl.id) { None } else { Some(pl.id) };
@@ -2031,7 +1852,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
             }
             Kind::RadioButton => {
                 if resp.clicked() {
-                    // The option's box (its radio and label) under the pointer.
                     let i = pointer.and_then(|q| pl.parts.iter().position(|r| r.contains(q))).unwrap_or(usize::MAX);
                     if i < p.options().len() {
                         v.sel = Some(i);
@@ -2051,7 +1871,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
             }
             Kind::RatingBar => {
                 if resp.clicked() {
-                    // The item under the pointer (its icon and padding), along the bar's direction.
                     let cells = crate::widget::ui::rating_bar::cells(node, pl.parts.first().copied().unwrap_or(pl.rect));
                     if let Some(i) = pointer.and_then(|q| cells.iter().position(|r| r.contains(q))) {
                         v.num = Some(((i + 1) as f32).clamp(0.0, p.max()));
@@ -2061,10 +1880,8 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
             }
             Kind::CountController => {
                 if resp.clicked() {
-                    // canDecrement / canIncrement: minimum == null || count -/+ step stays within it
                     let cur = v.num.unwrap_or(p.value());
                     let step = if p.step() > 0.0 { p.step() } else { 1.0 };
-                    // Its IconButtons: decrement, increment.
                     let on = |i: usize| pointer.is_some_and(|q| pl.parts.get(i).is_some_and(|r| r.contains(q)));
                     let next = if on(0) {
                         Some(cur - step)
@@ -2087,7 +1904,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
                 }
             }
             Kind::TabBar => {
-                // The tab under the pointer: the boxes the TabBar gave its tabs.
                 let (tab_nodes, _) = crate::core::model::tab_bar_parts(node);
                 let tabs: Vec<Rect> = tab_nodes.iter().map(|tab| out.placed.iter().find(|q| q.id == tab.id).map_or(Rect::NOTHING, |q| q.rect)).collect();
                 if let Some(i) = resp.interact_pointer_pos().filter(|_| resp.clicked()).and_then(|at| tabs.iter().position(|r| r.contains(at))) {
@@ -2100,7 +1916,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
                     v.sel = Some((v.sel.unwrap_or(0) + 1) % n);
                 }
             }
-            // Tap Header to Toggle; Tap Body to Expand (when collapsed) or to Collapse (when open).
             Kind::Expandable => {
                 if resp.clicked() {
                     use crate::editor::property::widget_specs as ws;
@@ -2113,9 +1928,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
                     }
                 }
             }
-            // Allowed Swipe Direction, Swipe Threshold (the share of the card's width a drag must pass, as exported:
-            // `drag.distance > w * threshold`) and Loop: without it the stack ends once every card has gone. The
-            // drag moves and turns the top card (`widgets::ui::swipeable_stack::build`).
             Kind::SwipeableStack => {
                 use crate::editor::property::widget_specs as ws;
                 let n = node.children.len().max(1);
@@ -2150,9 +1962,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
                     changed = true;
                 }
             }
-            // Slidable: dragging left opens the action pane, right closes it; it settles open
-            // past half the pane (estimated). A tapped action runs and closes the tile
-            // (SlidableAction autoClose); a tap elsewhere opens or closes it.
             Kind::SlidableListTile => {
                 let actions: Vec<&Node> = node.children.iter().filter(|c| c.kind == Kind::SlidableActionWidget).collect();
                 let pane_w = (pl.rect.width() * 0.25 * actions.len() as f32).min(pl.rect.width());
@@ -2167,7 +1976,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
                 } else if resp.clicked() {
                     let left = pl.rect.right() - pane_w;
                     if let (true, Some(q)) = (open && !actions.is_empty(), pointer) {
-                        // The action under the pointer: its box in the open pane (the exact engine's parts).
                         let hit = pl.parts.iter().position(|r| r.contains(q))
                             .or_else(|| (q.x >= left).then(|| (((q.x - left) / (pane_w / actions.len() as f32)) as usize).min(actions.len() - 1)));
                         if let Some(index) = hit.filter(|i| *i < actions.len()) {
@@ -2181,7 +1989,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
                     changed = true;
                 }
             }
-            // Flip on Tap turns the card over (the start of the flip kept for its animation).
             Kind::FlippableCard => {
                 if resp.clicked() && crate::editor::property::widget_specs::on(p, k, "flip_tap") {
                     v.on = Some(!v.on.unwrap_or(false));
@@ -2189,7 +1996,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
                     changed = true;
                 }
             }
-            // A tap plays or pauses; an Auto Play video starts playing.
             Kind::VideoPlayer | Kind::AudioPlayer | Kind::YoutubePlayer | Kind::MuxBroadcast => {
                 if resp.clicked() {
                     let auto = k == Kind::VideoPlayer && crate::editor::property::widget_specs::on(p, k, "autoplay");
@@ -2238,11 +2044,9 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
             }
             Kind::Calendar => {
                 if resp.clicked() {
-                    // The day cells the exact canvas built (`BuildCx::hits`).
                     let days: Vec<(u32, Rect)> = out.hits.iter().filter(|h| h.0 == pl.id && h.1 >= 1).map(|h| (h.1 as u32, h.2)).collect();
                     if let Some(q) = pointer {
                         if let Some((d, _)) = days.iter().find(|(_, r)| r.contains(q)) {
-                            // Date Range: the first tap starts the range, the next later day ends it.
                             let range = crate::editor::property::widget_specs::text(p, k, "selection") == "Date Range";
                             match (range, v.sel, v.num) {
                                 (true, Some(start), None) if *d as usize > start => v.num = Some(*d as f32),
@@ -2254,7 +2058,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
                 }
             }
             Kind::PaginatedDataTable => {
-                // The page buttons of the exact canvas's footer.
                 if let (true, Some(q)) = (resp.clicked(), pointer) {
                     if let Some(h) = out.hits.iter().find(|h| h.0 == pl.id && h.2.contains(q)) {
                         v.sel = Some(h.1.max(0) as usize);
@@ -2295,9 +2098,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
         }
     }
 
-    // Reorderable ListView: an item picked up at its drag zone follows the pointer; dropped
-    // elsewhere it runs On Reorder with Flutter's onReorder indices (the new index counts the
-    // dragged item when it moves down). The list itself changes only through those actions.
     let hover = ui.input(|i| i.pointer.hover_pos());
     for (list, items, zones) in &reorder_lists {
         for (index, zone) in zones.iter().enumerate() {
@@ -2314,10 +2114,8 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
             let Some((dragging, from, start_y)) = pv.reorder.filter(|r| r.0 == *list && r.1 == index) else { continue };
             let y = hover.map(|q| q.y).unwrap_or(start_y);
             let moved = items[from].translate(vec2(0.0, y - start_y));
-            // Where it lands: the number of other items whose middle is above the dragged one's.
             let to = items.iter().enumerate().filter(|(i, r)| *i != from && r.center().y < moved.center().y).count();
             if resp.dragged() {
-                // The item as generated, with its own values.
                 let item = crate::studio::find_node(&editor.project, dragging).and_then(|n| {
                     crate::editor::property::inspector::expand_dynamic(n, &editor.project, &pv.rt).and_then(|e| e.children.get(from).cloned()).or_else(|| n.children.first().cloned())
                 });
@@ -2347,7 +2145,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
         }
     }
 
-    // pin code typing
     if let Some(pid) = pv.focus_pin {
         let len = crate::studio::find_node(&editor.project, pid).map(|n| n.props.columns() as usize).unwrap_or(4);
         let events = ui.input(|i| i.events.clone());
@@ -2375,9 +2172,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
         }
     }
 
-    // An open DropDown / Language Selector menu over the page (FullDropDown's
-    // DropdownButton2): Fill Color, Menu Elevation, Max Height, the Horizontal / Vertical offset,
-    // Is Searchable's field and Search Hint Text, Allow Multi Select's ticks. A tap elsewhere closes it.
     if let Some(id) = pv.menu {
         match out.placed.iter().find(|q| q.id == id).map(|q| q.rect).zip(crate::studio::find_node(&editor.project, id).cloned()) {
             None => pv.menu = None,
@@ -2400,13 +2194,9 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
                 let item_h = 48.0 * s;
                 let search_h = if search { 52.0 * s } else { 0.0 };
                 let query = pv.menu_search.to_lowercase();
-                // A LanguageSelector lists the app's languages by name (`localization::codes`, `languageName`: what its
-                // build shows).
                 let options: Vec<String> = if k == Kind::LanguageSelector {
                     crate::localization::codes(&editor.project).iter().map(|c| crate::widget::language_selector::language_name(c)).collect()
                 } else {
-                    // Each option as the app shows it: its label when it has one (Add Option Labels), in the language
-                    // shown (VocoStar's language menu listed « ar », « zh »…).
                     let labels: Vec<String> = p.spec.get("option_labels").filter(|v| *v == "true").and_then(|_| p.spec.get("option_label_list"))
                         .map(|l| l.split('\n').map(str::to_string).collect()).unwrap_or_default();
                     p.options().iter().enumerate().map(|(i, o)| crate::localization::preview_text(&editor.project, labels.get(i).filter(|l| !l.is_empty()).unwrap_or(o))).collect()
@@ -2461,7 +2251,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
                         } else {
                             v.sel = Some(*i);
                             picked = true;
-                            // A Language Selector sets the app's language (`setAppLanguage` in its onChanged).
                             if k == Kind::LanguageSelector { pv.language = crate::localization::codes(&editor.project).get(*i).cloned(); }
                         }
                         for f in node.flows.iter().filter(|f| f.trigger == Trigger::OnChanged || f.trigger == Trigger::OnSelected) {
@@ -2474,13 +2263,9 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
             }
         }
     }
-    // The menu's widget draws its Focus Border Color while open.
     pv.rt.constants.retain(|key, _| !key.starts_with("menu."));
     if let Some(id) = pv.menu { pv.rt.constants.insert(format!("menu.{id}"), "true".into()); }
 
-    // A Tooltip's bubble (AlignedTooltip): Background Color, Border Radius, Elevation, the tail
-    // (Tail Width, Tail Length) and Offset, below its widget or above it (Prefer Above, or when
-    // there's no room below).
     if let Some((id, until)) = pv.tooltip {
         match out.placed.iter().find(|q| q.id == id).map(|q| q.rect).zip(crate::studio::find_node(&editor.project, id).cloned()) {
             Some((target, node)) if editor.time < until => {
@@ -2516,7 +2301,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
         }
     }
 
-    // app bar back, nav bar, fab
     if let Some(b) = out.back_button {
         if ui.interact(b, ui.id().with("pvback"), Sense::click()).clicked() {
             to_run.push(Action::NavigateBack);
@@ -2539,16 +2323,11 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
     }
     if let Some(f) = out.fab {
         if ui.interact(f, ui.id().with("pvfab"), Sense::click()).clicked() {
-            // The FAB runs its actions (kept on its child, `ff_import_widgets`), else says it was tapped.
             let flows: Vec<Action> = page.fab_options.child.as_ref().map(|c| c.flows.iter().filter(|f| f.trigger == Trigger::OnTap).flat_map(|f| f.actions.clone()).collect()).unwrap_or_default();
             if flows.is_empty() { pv.snack = Some(("Floating button tapped".into(), editor.time + 2.0)); } else { to_run.extend(flows); }
         }
     }
-    // The widgets of the AppBar's slots (Leading, Actions, title, Bottom): their taps run their actions, the deepest
-    // first registered last (it wins the tap, as in the body).
     slot_taps(ui, &editor.project, &out.slots, "pv-slot", &mut to_run);
-    // Keyboard focus: Tab / Shift+Tab through the widgets that take focus (Focus Order first, then
-    // reading order), Enter or Space runs On Tap; the focus border as FullFocusIndicator draws it.
     {
         let typing = ui.ctx().wants_keyboard_input();
         let (tab, back, enter) = ui.input(|i| (i.key_pressed(egui::Key::Tab), i.modifiers.shift, i.key_pressed(egui::Key::Enter) || i.key_pressed(egui::Key::Space)));
@@ -2594,8 +2373,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
             }
         }
     }
-    // On Shortcut Press: the shortcuts of the page (its body's root) and of its widgets run as their keys are pressed,
-    // while no field is being typed in (crate::action::shortcuts).
     if !ui.ctx().wants_keyboard_input() {
         let mut shortcuts: Vec<(Vec<u64>, Vec<Action>)> = vec![];
         page.walk_all(&mut |n| for f in &n.flows {
@@ -2607,7 +2384,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
     }
     pv.queue.extend(to_run);
 
-    // snack bar and alert dialog
     let clip = painter.with_clip_rect(screen_rect);
     if let Some(end) = pv.drawer {
         clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(&dev, s) as u8), Color32::from_black_alpha(110));
@@ -2617,7 +2393,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
         let fg = crate::render::c32(editor.project.theme.color("Primary Text", pv.dark));
         clip.rect_filled(panel, CornerRadius::same((16.0 * s) as u8), bg);
         let block = ui.interact(screen_rect, ui.id().with("pvdrawerbg"), Sense::click());
-        // The drawer's own content (`DrawerOptions::child`), its taps running its actions; else the app's pages.
         if let Some(child) = crate::editor::left::page_elements::drawer_child(&page, if end { "End Drawer" } else { "Drawer" }) {
             let cx = crate::editor::canvas::screen::SlotCx { project: &editor.project, rt: &pv.rt, painter: clip.clone(), dark: pv.dark, s, preview: true, time: editor.time, viewport: dsize, device: &dev };
             let placed = crate::editor::canvas::screen::draw_drawer_child(&cx, child, panel);
@@ -2673,7 +2448,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
         }
     }
 
-    // confirm dialog (awaited by the action flow)
     if let Some(cf) = pv.confirm.clone() {
         clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(&dev, s) as u8), Color32::from_black_alpha(120));
         let r = Rect::from_center_size(screen_rect.center(), vec2(screen_rect.width() * 0.8, 180.0 * s));
@@ -2705,7 +2479,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
             }
         }
     }
-    // bottom sheet / custom dialog showing a component
     if let Some((cid, centred, dismissible)) = pv.sheet {
         if let Some(comp) = editor.project.component(cid) {
             clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(&dev, s) as u8), Color32::from_black_alpha(110));
@@ -2738,10 +2511,8 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
     ui.ctx().request_repaint();
 }
 
-/// The original's canvas zoom levels (round20: read from its label while pressing − and +).
 pub const ZOOM_LEVELS: [f32; 13] = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0];
 
-/// The next zoom level above (or below) a scale, stopping at both ends.
 pub fn zoom_step(scale: f32, up: bool) -> f32 {
     if up {
         ZOOM_LEVELS.iter().copied().find(|z| *z > scale + 0.005).unwrap_or(ZOOM_LEVELS[ZOOM_LEVELS.len() - 1])
@@ -2765,20 +2536,15 @@ mod zoom_levels {
     }
 }
 
-/// The canvas laid out by the exact engine (doc/phase5/conception_mise_en_page.md, steps 3 to 8), drawn off screen.
-/// Where it differs from the canvas before step 8 (which imitated the builder's captures) it shows what the app shows;
-/// each test says why.
 #[cfg(test)]
 mod exact_canvas {
     use crate::core::model::*;
     use crate::editor::canvas::screen::{draw_screen, Device, DeviceKind, ScreenArgs, ScreenChrome, ScreenOut};
 
-    /// The page drawn at zoom 1 on a frameless screen of `size` (no status bar, no safe area), and the texts drawn.
     fn draw(project: &Project, size: [f32; 2], preview: bool) -> (ScreenOut, Vec<String>) {
         draw_with(project, size, preview, |_| {})
     }
 
-    /// `draw` with the runtime's values set by `f` (scroll offsets, Show Overflows…).
     fn draw_with(project: &Project, size: [f32; 2], preview: bool, f: impl Fn(&mut crate::render::Runtime)) -> (ScreenOut, Vec<String>) {
         fn walk(shape: &egui::Shape, v: &mut Vec<String>) {
             match shape {
@@ -2846,9 +2612,6 @@ mod exact_canvas {
 
     const LONG: &str = "The quick brown fox jumps over the lazy dog, then naps in the warm afternoon sun.";
 
-    /// The AppBar's slots drawn in its toolbar (`Page::slots`): the Leading 56 wide from its start, in place of the
-    /// default button; the Actions at its end, side by side; a title that isn't a Text (a Row with a logo) between
-    /// them; each placed for the canvas to pick it (`ScreenOut::slots`), none in the body.
     #[test]
     fn the_app_bars_slots_are_drawn_in_its_toolbar() {
         let mut p = page(vec![text("Body")]);
@@ -2875,15 +2638,12 @@ mod exact_canvas {
         }
     }
 
-    /// FlutterFlow repeats on its canvas a list generated from a query or a document's field even without data (Meal
-    /// Planner's four diets, an import's « generator_query »); a list whose generator wasn't read shows its child once.
     #[test]
     fn a_list_from_a_query_is_repeated_on_the_canvas() {
         let item = text("[dietType]");
         let mut list = with_children(Kind::Column, vec![item.clone()]);
         list.props.spec.insert("generator".into(), "diet".into());
         let once = page(vec![list.clone()]);
-        // The template's boxes (its copies keep its id).
         let count = |p: &Project, preview: bool| draw(p, [400.0, 800.0], preview).0.placed.iter().filter(|q| q.id == item.id).count();
         assert_eq!(count(&once, false), 1);
         list.props.spec.insert("generator_query".into(), "true".into());
@@ -2892,10 +2652,6 @@ mod exact_canvas {
         assert_eq!(count(&repeated, true), 1, "the app has no data: no copies");
     }
 
-
-    /// A Text in a Row gets an unbounded width in Flutter (`_constraintsForNonFlexChild`): a long one doesn't wrap
-    /// but overflows the Row, with the yellow and black band (the app's, in the preview). The old canvas gave it the
-    /// Row's room and wrapped it.
     #[test]
     fn a_long_text_in_a_row_overflows_instead_of_wrapping() {
         let t = text(LONG);
@@ -2907,8 +2663,6 @@ mod exact_canvas {
         assert!(texts.iter().any(|t| t.starts_with("RIGHT OVERFLOWED BY")), "{texts:?}");
     }
 
-    /// A Divider is `SizedBox(height: 16, Center(Container(height: thickness)))`: in a Row (unbounded across) it
-    /// is 0 wide, invisible as in the app. The old canvas gave it the rest of the Row.
     #[test]
     fn a_divider_in_a_row_is_invisible() {
         let d = Node::new(Kind::Divider);
@@ -2919,8 +2673,6 @@ mod exact_canvas {
         assert_eq!(rect(&new, id).height(), 16.0);
     }
 
-    /// The exported Container always writes `alignment:` when it has a child, an `Align` that takes all the room
-    /// it is given: a Container without a width in a Column is as wide as the page (gap 8 of the design).
     #[test]
     fn a_container_with_a_child_fills_the_columns_width() {
         let mut c = Node::new(Kind::Container).with(|p| {
@@ -2934,8 +2686,6 @@ mod exact_canvas {
         assert_eq!(rect(&new, id), egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(240.0, 40.0)));
     }
 
-    /// Expanded children of a Column share the room the others leave by their flex (`spacePerFlex`), whatever
-    /// their own height: T6 `column/expanded` (gap 6 of golden/canvas/README.md).
     #[test]
     fn expanded_children_of_a_column_share_by_flex() {
         let a = boxed(80.0, 30.0);
@@ -2951,8 +2701,6 @@ mod exact_canvas {
         assert!((rc.top() - (30.0 + 130.0 / 3.0)).abs() < 0.01 && (rc.bottom() - 160.0).abs() < 0.01, "{rc:?}");
     }
 
-    /// A page doesn't scroll (decision 4 of 17/11): taller than the screen, it overflows with the band. The preview
-    /// shows the band as the app in Test Mode does; the editor only with Show Overflows on, as before step 8.
     #[test]
     fn a_tall_page_overflows_instead_of_scrolling() {
         let project = page(vec![boxed(100.0, 300.0)]);
@@ -2967,8 +2715,6 @@ mod exact_canvas {
         assert!(band(&texts), "{texts:?}");
     }
 
-    /// A hidden widget is left out of its Column's list in the app (`if (…)` before `.divide`): no spacing for it.
-    /// The editor still shows it, greyed, in its place.
     #[test]
     fn a_hidden_widget_takes_no_room_in_the_app() {
         let a = boxed(40.0, 40.0);
@@ -2985,7 +2731,6 @@ mod exact_canvas {
         assert_eq!(rect(&editor, cid).top(), 100.0);
     }
 
-    /// The builder's hint in an empty Row stays (Builder mode); the app draws nothing there (Exact mode).
     #[test]
     fn an_empty_row_keeps_its_hint_in_the_editor_only() {
         let row = Node::new(Kind::Row);
@@ -2999,34 +2744,26 @@ mod exact_canvas {
         assert_eq!(rect(&preview, id).height(), 0.0);
     }
 
-    /// The content of a package's widget is built by the exact engine too (conception § 3.18): a PaginatedDataTable,
-    /// 200 high, and the widgets it holds (the Text of a header, in its cell).
     #[test]
     fn reserved_content_draws_its_children_with_the_engine() {
         let above = boxed(60.0, 30.0);
         let mut table = Node::new(Kind::PaginatedDataTable);
         table.props.data_table_mut().table_height = Some(200.0);
-        // Not Expanded (a new table is): its own height.
         table.props.flex = 0;
         let header = table.children.iter().find(|c| c.kind == Kind::DataTableHeader).expect("a header");
         let label = header.children[0].id;
         let (aid, tid) = (above.id, table.id);
         let project = page(vec![above, table]);
         let (out, texts) = draw(&project, [300.0, 400.0], false);
-        // The table's box is the new engine's: the room's width, its height, under the Container.
         let r = rect(&out, tid);
         assert_eq!((r.left(), r.top(), r.width(), r.height()), (0.0, 30.0, 300.0, 200.0), "{r:?}");
         assert!(rect(&out, aid).bottom() <= r.top() + 0.5);
-        // The header's Text is inside it, in its cell, laid out by SkParagraph and drawn as a texture, not as an egui
-        // text shape.
         let l = rect(&out, label);
         assert!(r.contains_rect(l) && l.top() > r.top(), "{l:?} in {r:?}");
         assert!(!texts.iter().any(|t| t == "Edit Header 1"), "{texts:?}");
         assert!(out.placed.iter().filter(|p| p.id == tid).count() == 1, "one Placed for the table");
     }
 
-    /// An Expanded in a scrollable Column is an error in Flutter (unbounded height): the box is hatched and the
-    /// project's diagnostics say so.
     #[test]
     fn a_constraint_error_is_reported() {
         let mut e = boxed(40.0, 40.0);
@@ -3044,7 +2781,6 @@ mod exact_canvas {
         assert!(found.iter().any(|(page, node, m)| *page == project.pages[0].id && *node == cid && m.starts_with(flex)), "{found:?}");
     }
 
-    /// The T6 rows: each node's outer box and own box, in dp from the screen (Exact mode).
     #[test]
     fn the_layout_dump_gives_outer_and_own_boxes() {
         let mut inner = boxed(60.0, 40.0);
@@ -3055,16 +2791,12 @@ mod exact_canvas {
         let (out, _) = draw(&project, [240.0, 160.0], true);
         let rows = out.rows;
         let row = |role: &str| rows.iter().find(|r| r.id == id && r.role == role).unwrap_or_else(|| panic!("{role} of {id}")).rect;
-        // The Align takes the Column's width; the Container (inside its Container padding) is at the right.
         assert_eq!(row("outer"), [0.0, 0.0, 240.0, 40.0]);
         assert_eq!(row("own"), [180.0, 0.0, 60.0, 40.0]);
         let json = crate::render::layout::dump::to_json(&rows);
         assert!(json.contains("\"role\": \"outer\"") && json.contains("\"rect\": ["), "{json}");
     }
 
-    /// Step 5: a list scrolled by the runtime (the wheel's offset in dp, or a Scroll To fraction of its furthest offset)
-    /// moves its items; the rectangle of an item is cut to the list's view (scrolled out: nothing left to hover or
-    /// pick), and the list says how far it scrolls, vertically, for the wheel.
     #[test]
     fn a_scrolled_list_moves_and_cuts_its_items() {
         let list = with_children(Kind::ListView, (0..4).map(|_| boxed(60.0, 50.0)).collect()).with(|p| *p.spacing_mut() = 0.0);
@@ -3079,7 +2811,6 @@ mod exact_canvas {
         assert_eq!(rect(&out, ids[3]), egui::Rect::from_min_max(egui::pos2(0.0, 120.0), egui::pos2(240.0, 160.0)));
         let rows = &out.rows;
         assert_eq!(rows.iter().find(|r| r.id == ids[0] && r.role == "outer").unwrap().rect, [0.0, -30.0, 240.0, 50.0]);
-        // Scroll To (a fraction) wins over the offset: the end.
         let (out, _) = draw_with(&project, [240.0, 160.0], true, |rt| {
             let v = rt.vals.entry(lid).or_default();
             v.scroll = 30.0;
@@ -3089,8 +2820,6 @@ mod exact_canvas {
     }
 }
 
-/// The taps of the widgets drawn outside the body (`ScreenOut::slots`, a drawer's content): On Tap, On Double Tap and
-/// On Long Press run their actions; the deepest widget, registered last, wins the tap.
 fn slot_taps(ui: &Ui, project: &crate::core::model::Project, placed: &[crate::render::Placed], salt: &str, to_run: &mut Vec<Action>) {
     let mut order: Vec<&crate::render::Placed> = placed.iter().collect();
     order.sort_by_key(|p| p.depth);

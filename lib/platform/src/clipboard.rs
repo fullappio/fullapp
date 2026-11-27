@@ -1,6 +1,3 @@
-//! macOS composer image rules recovered from main function 0x100006644.
-//! File URLs take priority, followed by PNG bytes and TIFF converted to PNG.
-
 use objc2::ClassType;
 use objc2_app_kit::{
     NSBitmapImageFileType, NSBitmapImageRep, NSPasteboard, NSPasteboardTypePNG,
@@ -15,8 +12,6 @@ pub enum ClipboardImage {
     Png(Vec<u8>),
 }
 
-/// CLI adapter for the original's `path`/typed PNG `bytes` return value.
-/// Both composers use this so format selection and byte preservation stay identical.
 pub fn attachment(image: ClipboardImage, directory: &Path) -> std::io::Result<PathBuf> {
     let path = match image {
         ClipboardImage::Path(path) => path,
@@ -39,15 +34,12 @@ pub fn attachment(image: ClipboardImage, directory: &Path) -> std::io::Result<Pa
 }
 
 pub fn read_clipboard_image() -> Option<ClipboardImage> {
-    // The service can be unavailable in a restricted process. Accept a nil
-    // result instead of relying on the framework binding's non-null guarantee.
     let board: Option<objc2::rc::Retained<NSPasteboard>> =
         unsafe { objc2::msg_send![NSPasteboard::class(), generalPasteboard] };
     let board = board?;
     read_image(&board)
 }
 
-// Static Swift array at 0x100bcfcc0..0x100bcfd30, used at 0x100006924.
 fn supported_extension(extension: &str) -> bool {
     ["png", "jpg", "jpeg", "gif", "webp", "heic", "bmp", "tiff"]
         .contains(&extension.to_lowercase().as_str())
@@ -55,7 +47,6 @@ fn supported_extension(extension: &str) -> bool {
 
 pub fn read_image(pasteboard: &NSPasteboard) -> Option<ClipboardImage> {
     let classes = NSArray::from_slice(&[NSURL::class()]);
-    // NSURL implements NSPasteboardReading. No options matches the original.
     let objects = unsafe { pasteboard.readObjectsForClasses_options(&classes, None) };
     if let Some(objects) = objects {
         for object in &objects {
@@ -73,7 +64,6 @@ pub fn read_image(pasteboard: &NSPasteboard) -> Option<ClipboardImage> {
             }
         }
     }
-    // These exported NSString constants remain valid for the process lifetime.
     if let Some(data) = pasteboard.dataForType(unsafe { NSPasteboardTypePNG }) {
         return Some(ClipboardImage::Png(data.to_vec()));
     }
@@ -83,7 +73,6 @@ pub fn read_image(pasteboard: &NSPasteboard) -> Option<ClipboardImage> {
 
 fn tiff_to_png(tiff: &objc2_foundation::NSData) -> Option<Vec<u8>> {
     let bitmap = NSBitmapImageRep::imageRepWithData(tiff)?;
-    // An empty properties dictionary is valid for PNG encoding (enum value 4).
     let png = unsafe {
         bitmap.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new())
     }?;
@@ -108,7 +97,6 @@ mod tests {
     #[test]
     #[ignore = "requires access to the macOS pasteboard service, denied by this sandbox"]
     fn file_urls_precede_png_and_png_bytes_are_preserved() {
-        // A private test pasteboard leaves the user's general clipboard alone.
         let board = NSPasteboard::pasteboardWithUniqueName();
         let bytes = NSData::with_bytes(&[1, 2, 3]);
         assert!(board.setData_forType(Some(&bytes), unsafe { NSPasteboardTypePNG }));

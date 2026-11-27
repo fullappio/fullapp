@@ -1,12 +1,3 @@
-//! IN APP PURCHASES & SUBSCRIPTIONS > Stripe, Braintree, RevenueCat and Razorpay as FlutterFlow Studio 7.2.44 lays
-//! them out (evidence/settings-parite-20261121/flutterflow/05-in-app-purchases, 1600×1000): the service's switch, which
-//! reveals « Production mode » (or RevenueCat's two switches) and the folding cards of keys, merchant and deployment.
-//! A field holding text has its buttons (copy with its « Copy » tooltip, clear); a secret key its eye.
-//!
-//! Where the original goes wrong FullApp does not follow it, with the same look: turning a service off keeps the values
-//! typed, RevenueCat keeps « Load data after app launch », Razorpay's card says which keys production mode uses, and
-//! an empty required field (or a value that cannot work: a country code, a merchant ID, a paywall link) says so under
-//! it. The settings, the Issues messages and the export are in `crate::setting::integration::payment::model`.
 use crate::core::model::Project;
 use crate::setting::integration::payment::model::{self as pay, Provider};
 use crate::core::project_setting::{braintree, razorpay, revenuecat, stripe, Flag, Key};
@@ -16,42 +7,32 @@ use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui}
 const ROCKET: char = '\u{e286}';
 const EYE: char = '\u{e0ba}';
 const EYE_OFF: char = '\u{e0bb}';
-/// The « Not deployed » pill: its text and dot, its fill, its edge.
 const PILL_RED: Color32 = Color32::from_rgb(0xD5, 0x61, 0x53);
 const PILL_FILL: Color32 = Color32::from_rgb(0x25, 0x1E, 0x20);
 const PILL_EDGE: Color32 = Color32::from_rgb(0x4A, 0x2B, 0x2B);
 const PILL_GREEN: Color32 = Color32::from_rgb(0x39, 0xD2, 0xC0);
 const PILL_GREEN_FILL: Color32 = Color32::from_rgb(0x17, 0x26, 0x26);
 const PILL_GREEN_EDGE: Color32 = Color32::from_rgb(0x1F, 0x4A, 0x46);
-/// A card's edge.
 const CARD_EDGE: Color32 = Color32::from_rgb(0x22, 0x26, 0x2C);
 
-/// Card geometry, measured on the captures: the card is the page's width, its content 24 inside it; a column of
-/// fields is 480 wide, 16 between two.
 const CARD_W: f32 = 1040.0;
 const PAD: f32 = 24.0;
 const COL: f32 = 480.0;
 const GAP: f32 = 16.0;
 const FIELD_H: f32 = 32.0;
-/// Between two rows of fields (label to label), and from a label's centre to its field.
 const ROW: f32 = 71.0;
 const LABEL_TO_FIELD: f32 = 14.0;
-/// Room an error message takes under a field.
 const ERROR_ROW: f32 = 16.0;
 
 const REQUIRED: &str = "This field is required";
 
 #[derive(Clone, Default)]
 struct View {
-    /// The folded cards, by title.
     folded: Vec<String>,
-    /// The secret fields shown in clear, by setting.
     shown: Vec<String>,
-    /// The fields edited or left once (their « required » message shows from then on).
     touched: Vec<String>,
 }
 
-/// How a field is drawn: its buttons.
 #[derive(Clone, Copy, PartialEq)]
 enum Kind { Copy, Clear, Secret }
 
@@ -68,7 +49,6 @@ fn docs(provider: Provider) -> (&'static str, &'static str, &'static str) {
     }
 }
 
-/// The page of a payment service; false for another page.
 pub fn page(app: &mut crate::studio::FlowApp, ui: &mut Ui, provider: Provider) {
     let name = provider.name();
     let ctx = ui.ctx().clone();
@@ -96,7 +76,6 @@ fn content(p: &mut Project, ui: &mut Ui, v: &mut View, provider: Provider, _card
         Provider::Razorpay => "Enable Razorpay payments",
     };
     let mut on = pay::enabled(p, provider);
-    // Off keeps every value (the original wiped them, and Production mode, without a word).
     if k::switch_row_gap(ui, x, cy, &mut on, label, k::BODY, k::MUTED, 42.0) { provider.enabled_key().set(p, on); }
     let mut bottom = cy + 9.0;
     if on {
@@ -153,7 +132,6 @@ fn content(p: &mut Project, ui: &mut Ui, v: &mut View, provider: Provider, _card
                 }) + 17.0;
             }
             Provider::Razorpay => {
-                // The original keeps « Test keys are used while production mode is off. » in production mode too.
                 let help = if pay::production(p, provider) { "Production keys are used while production mode is on." } else { "Test keys are used while production mode is off." };
                 y = card(p, ui, v, x, y, "API keys", Some(help), |p, ui, v, top| {
                     k::caps(ui, x + PAD, top - 2.0, "TEST", k::CapsStyle::PAYMENTS);
@@ -174,7 +152,6 @@ fn content(p: &mut Project, ui: &mut Ui, v: &mut View, provider: Provider, _card
     ui.allocate_space(vec2(1.0, used.max(0.0)));
 }
 
-/// The label centre of the row after a row whose fields end at `field_bottom` (its errors included).
 fn next_label(field_bottom: f32) -> f32 { field_bottom + ROW - FIELD_H - LABEL_TO_FIELD }
 
 fn switch_info(p: &mut Project, ui: &mut Ui, x: f32, cy: f32, key: &Flag, label: &str, tip: &str) {
@@ -182,8 +159,6 @@ fn switch_info(p: &mut Project, ui: &mut Ui, x: f32, cy: f32, key: &Flag, label:
     k::info(ui, pos2(r.right() + 15.0, cy), ("payments-info", key.name()), tip);
 }
 
-/// A folding card from `top`: its title and chevron (a click folds it), its help line, then `body` from the first
-/// label's centre (it returns where its last field ends). Returns the card's bottom.
 fn card(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, top: f32, title: &str, help: Option<&str>, body: impl FnOnce(&mut Project, &mut Ui, &mut View, f32) -> f32) -> f32 {
     let folded = v.folded.iter().any(|t| t == title);
     let tcy = top + 26.0;
@@ -207,8 +182,6 @@ fn card(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, top: f32, title: &st
     bottom
 }
 
-/// A row of one or two labelled fields, labels centred on `cy`; returns the bottom of its fields (with the room an
-/// error under one takes).
 fn fields_row(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, cy: f32, specs: &[FieldSpec]) -> f32 {
     let mut error = false;
     for (i, s) in specs.iter().enumerate() {
@@ -223,8 +196,6 @@ fn fields_row(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, cy: f32, specs
     cy + LABEL_TO_FIELD + FIELD_H + if error { ERROR_ROW } else { 0.0 }
 }
 
-/// A small square button inside a field (`field_bottom` its field's bottom): its glyph (the original's light Lucide,
-/// muted, lit under the pointer on a lighter square), its tooltip under the field; clicked.
 fn field_button(ui: &mut Ui, center: egui::Pos2, field_bottom: f32, g: char, id: impl std::hash::Hash, tip: Option<&str>) -> bool {
     let rect = Rect::from_center_size(center, vec2(20.0, 20.0));
     let response = ui.interact(rect, ui.id().with(("payments-field-button", id)), Sense::click());
@@ -238,7 +209,6 @@ fn field_button(ui: &mut Ui, center: egui::Pos2, field_bottom: f32, g: char, id:
     response.clicked()
 }
 
-/// A field bound to its setting (saved as it is typed) with its buttons, and its message under it; whether it shows one.
 fn field(p: &mut Project, ui: &mut Ui, v: &mut View, rect: Rect, s: &FieldSpec) -> bool {
     let name = s.key.name();
     let id = Id::new(("payments-field", name));
@@ -277,8 +247,6 @@ fn field(p: &mut Project, ui: &mut Ui, v: &mut View, rect: Rect, s: &FieldSpec) 
     message.is_some()
 }
 
-/// The « Deployment status » card: the pill (deployed with the keys the project has now, or not) and Deploy. Deploying
-/// the Cloud Functions needs the person's Firebase account (`firebase deploy` in the downloaded code).
 fn deployment(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, top: f32, provider: Provider, help: &str) -> f32 {
     card(p, ui, v, x, top, "Deployment status", Some(help), |p, ui, _, first| {
         let cy = first + 6.0;
@@ -326,7 +294,6 @@ mod tests {
         assert_eq!(stripe::ENABLED.or(&a.project, ""), "false");
         assert_eq!(stripe::TEST_PUBLISHABLE.or(&a.project, ""), "pk_test_fake");
         assert_eq!(stripe::TEST_MODE.or(&a.project, ""), "false");
-        // Undo brings the switch back.
         a.do_undo();
         frame(&ctx, &mut a, SIZE, vec![]);
         let mut a = app(&ctx, "RevenueCat");
@@ -335,7 +302,6 @@ mod tests {
         assert_eq!(revenuecat::LOAD_ON_LAUNCH.or(&a.project, ""), "false");
         click(&ctx, &mut a, SIZE, "Enable RevenueCat");
         click(&ctx, &mut a, SIZE, "Enable RevenueCat");
-        // The original turned it back on in secret.
         assert_eq!(revenuecat::LOAD_ON_LAUNCH.or(&a.project, ""), "false");
         let mut a = app(&ctx, "Braintree");
         click(&ctx, &mut a, SIZE, "Enable Braintree/PayPal");
@@ -353,15 +319,12 @@ mod tests {
         let mut a = app(&ctx, "Stripe");
         stripe::ENABLED.set(a.project.setup(), true);
         frame(&ctx, &mut a, SIZE, vec![]);
-        // Publishable key (test): the field at 433…913, 317…349.
         click_at(&ctx, &mut a, SIZE, pos2(672.0, 333.0));
         frame(&ctx, &mut a, SIZE, vec![egui::Event::Text("pk_test_fake".into())]);
         assert_eq!(stripe::TEST_PUBLISHABLE.or(&a.project, ""), "pk_test_fake");
-        // Its clear button (right − 18).
         frame(&ctx, &mut a, SIZE, vec![]);
         click_at(&ctx, &mut a, SIZE, pos2(913.0 - 18.0, 333.0));
         assert_eq!(stripe::TEST_PUBLISHABLE.or(&a.project, "x"), "");
-        // The project file keeps the settings.
         stripe::MERCHANT.set(a.project.setup(), "Test Shop");
         let json = serde_json::to_string(&a.project).unwrap();
         let back: Project = serde_json::from_str(&json).unwrap();

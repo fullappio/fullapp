@@ -1,20 +1,3 @@
-//! The pictures, animations and fonts the templates use, cached so a cloned template shows them without network.
-//!
-//! The templates name their files by address: their own uploads as `projects/<project>/assets/<key>/<name>` (kept in
-//! FlutterFlow's storage bucket, sometimes written with the bucket's whole address), and pictures from the web
-//! (picsum.photos, unsplash, imgur, firebasestorage…). Each is downloaded once into the cache folder
-//! (`<marketplace-local>/template-assets`, else `$FULLAPP_TEMPLATE_ASSETS`):
-//!
-//! ```text
-//! <cache>/<sha256 of the reference>[:2]/<sha256><extension found from the content>
-//! <cache>/index.json   {reference: "ab/ab12….png"}   what `ff_import::marketplace_project_at` reads
-//! <cache>/errors.json  {reference: {error, templates}}   addresses that couldn't be fetched (dead)
-//! ```
-//!
-//! Safe to resume: files already there aren't fetched again (`refresh` does), errors are retried (`retry_dead` for
-//! the 404s too). Videos and sounds aren't cached: the canvas doesn't play them. A clone fetches what its template
-//! misses (`ensure`); `fullapp --marketplace-assets <marketplace-local>` fills the cache for every template.
-
 use super::catalog::{hex, percent_decode};
 use super::json::J;
 use sha2::{Digest, Sha256};
@@ -32,16 +15,11 @@ const HOSTS: &[&str] = &["picsum.photos", "images.unsplash.com", "source.unsplas
     "lottie.host", "assets.lottiefiles.com", "lottiefiles.com", "i.pravatar.cc", "randomuser.me", "ui-avatars.com",
     "res.cloudinary.com", "img.icons8.com", "cdn-icons-png.flaticon.com", "dummyimage.com", "via.placeholder.com",
     "placehold.co", "i.ibb.co", "raw.githubusercontent.com"];
-/// What an address in a picture's field ends with when it isn't a picture whatever it serves.
 const NOT_MEDIA: &[&str] = &[".html", ".htm", ".js", ".css", ".txt", ".csv", ".xml", ".zip", ".md"];
-/// Services shut down since the templates were made: every address of theirs is dead (Unsplash Source answers 503 to
-/// all since 2024).
 const DISCONTINUED: &[&str] = &["source.unsplash.com"];
 const MAX_BYTES: u64 = 64 << 20;
-/// The HTTP statuses that say an address is dead: not tried again unless asked.
 const DEAD: &[&str] = &["404", "403", "410", "400", "401"];
 
-/// The media cache of the marketplace folder `root`: `<root>/template-assets`, else `$FULLAPP_TEMPLATE_ASSETS`.
 pub fn cache_dir(root: &Path) -> Option<PathBuf> {
     let beside = root.join("template-assets");
     if beside.is_dir() {
@@ -50,7 +28,6 @@ pub fn cache_dir(root: &Path) -> Option<PathBuf> {
     std::env::var_os("FULLAPP_TEMPLATE_ASSETS").map(PathBuf::from)
 }
 
-/// The suffix of a path's last part, lower-cased (Python's `PurePath(p).suffix`).
 fn suffix(path: &str) -> String {
     let name = path.trim_end_matches('/').rsplit('/').next().unwrap_or("");
     match name.rfind('.') {
@@ -59,7 +36,6 @@ fn suffix(path: &str) -> String {
     }
 }
 
-/// An address split as `urllib.parse.urlsplit` does: (host, path).
 fn split_url(url: &str) -> Option<(Option<String>, String)> {
     let (_, rest) = url.split_once("://")?;
     let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
@@ -75,10 +51,6 @@ fn split_url(url: &str) -> Option<(Option<String>, String)> {
     Some((host, path))
 }
 
-/// The reference a string makes to a file, normalised (`projects/…` or `teams/…` for the bucket's own, a stray
-/// trailing backslash dropped), or None. A web address without a media extension counts on a known picture host, or
-/// in a field holding a picture (`media_field`: a path or image field, a component's image parameter) whatever its host
-/// and its ending (`image.axd?picture=….jpg`, `images?q=tbn:…`): what it serves is checked when fetched (`fetch`).
 pub fn reference(value: &str, media_field: bool) -> Option<String> {
     if value.starts_with("data:image/") && value.chars().take(64).collect::<String>().contains(";base64,") {
         return (value.chars().count() < 8 << 20).then(|| value.to_string());
@@ -95,8 +67,6 @@ pub fn reference(value: &str, media_field: bool) -> Option<String> {
         let parts: Vec<&str> = v.split('/').collect();
         return (parts.len() >= 5 && parts[2] == "assets" && !parts[4].is_empty() && !parts.contains(&"..")).then(|| v.clone());
     }
-    // FlutterFlow's former random pictures, its search alone (« 500x500?paris cafe#4 »): Unsplash Source's address,
-    // as the import reads it (`ff_import::Reader::asset`).
     if media_field {
         let size = v.split_once('?').map(|(size, _)| size).filter(|size| size.split_once('x').is_some_and(|(w, h)| !w.is_empty() && !h.is_empty() && w.chars().chain(h.chars()).all(|c| c.is_ascii_digit())));
         if size.is_some() {
@@ -121,7 +91,6 @@ pub fn reference(value: &str, media_field: bool) -> Option<String> {
     None
 }
 
-/// Whether an address is a picture's by itself: a media ending, or a picture host.
 fn known(reference: &str) -> bool {
     let Some((host, path)) = split_url(reference) else { return true };
     let host = host.unwrap_or_default();
@@ -132,8 +101,6 @@ fn word(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
-/// The addresses inside a text (JSON kept as a string, a sample response): `https?://…`, and `projects/…` or
-/// `teams/…` not inside a word or a path.
 fn embedded(s: &str) -> Vec<&str> {
     let mut out = vec![];
     let mut i = 0;
@@ -164,15 +131,12 @@ fn embedded(s: &str) -> Vec<&str> {
     out
 }
 
-/// Every reference a decoded template makes (its JSON, as read from its source).
 pub fn collect(value: &J, out: &mut BTreeSet<String>) {
     let mut images = BTreeSet::new();
     image_parameters(value, &mut images);
     walk(value, false, &images, out);
 }
 
-/// The keys of the parameters and fields holding a picture (`dataType.scalarType: ImagePath`): a component's image
-/// parameter is given by its key (`parameterPasses: {g8e8tr: …}`), which says nothing of a picture.
 fn image_parameters(v: &J, out: &mut BTreeSet<String>) {
     match v {
         J::Obj(o) => {
@@ -205,7 +169,6 @@ fn walk(v: &J, media: bool, images: &BTreeSet<String>, out: &mut BTreeSet<String
             if let Some(r) = reference(s, media) {
                 out.insert(r);
             } else if s.contains("http") || s.contains("projects/") {
-                // Addresses inside a text: JSON kept as a string (a data default, a sample response).
                 for found in embedded(s) {
                     if let Some(r) = reference(found, media) {
                         out.insert(r);
@@ -217,7 +180,6 @@ fn walk(v: &J, media: bool, images: &BTreeSet<String>, out: &mut BTreeSet<String
     }
 }
 
-/// Python's `urllib.parse.quote(s)`: everything but letters, digits, `_.-~` and `/` percent-encoded.
 fn quote(s: &str) -> String {
     let mut out = String::new();
     for b in s.bytes() {
@@ -239,7 +201,6 @@ fn name_of(reference: &str, ext: &str) -> String {
     format!("{}/{key}{ext}", &key[..2])
 }
 
-/// The file's extension, from its first bytes, else its type, else its address.
 fn sniff(head: &[u8], content_type: &str, reference: &str) -> String {
     for (magic, ext) in [(&b"\x89PNG"[..], ".png"), (b"\xff\xd8\xff", ".jpg"), (b"GIF8", ".gif"), (b"RIFF", ".webp"), (b"BM", ".bmp"),
         (b"\x00\x01\x00\x00", ".ttf"), (b"OTTO", ".otf"), (b"true", ".ttf"), (b"RIVE", ".riv"), (b"\x00\x00\x01\x00", ".ico")] {
@@ -280,7 +241,6 @@ fn base64_decode(s: &str) -> Result<Vec<u8>, String> {
             b'+' => 62,
             b'/' => 63,
             b'=' => break,
-            // Python's b64decode leaves out what isn't of the alphabet.
             _ => continue,
         };
         buf = buf << 6 | v as u32;
@@ -293,7 +253,6 @@ fn base64_decode(s: &str) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// How a missing file is fetched: how many tries, how many at once, whether files already there are fetched again.
 #[derive(Clone)]
 pub struct Fetch {
     pub attempts: usize,
@@ -303,13 +262,11 @@ pub struct Fetch {
 }
 
 impl Default for Fetch {
-    /// A clone's: one try each (offline, the clone isn't held up), 16 at once.
     fn default() -> Self {
         Fetch { attempts: 1, workers: 16, refresh: false, retry_dead: false }
     }
 }
 
-/// One reference fetched into the cache: its file's name there, or why it couldn't be.
 fn fetch(reference: &str, cache: &Path, index: &BTreeMap<String, String>, how: &Fetch) -> Result<String, String> {
     if !how.refresh {
         if let Some(name) = index.get(reference).filter(|n| !n.contains("..") && cache.join(n).is_file()) {
@@ -317,7 +274,6 @@ fn fetch(reference: &str, cache: &Path, index: &BTreeMap<String, String>, how: &
         }
     }
     if let Some(data) = reference.strip_prefix("data:") {
-        // An inline picture: written out as a file like the others.
         let body = base64_decode(data.split_once(',').map(|(_, b)| b).unwrap_or(""))?;
         let kind = &data[..data.find(';').unwrap_or(0)];
         let name = name_of(reference, &sniff(&body[..body.len().min(512)], kind, reference));
@@ -335,8 +291,6 @@ fn fetch(reference: &str, cache: &Path, index: &BTreeMap<String, String>, how: &
         match download(&url) {
             Ok((body, content_type)) => {
                 let ext = sniff(&body[..body.len().min(512)], &content_type, reference);
-                // An address taken for being in a picture's field (no media ending, no picture host) is kept only if
-                // it served a picture, an animation or a font.
                 if ext == ".bin" && !known(reference) {
                     return Err(format!("Not a media file ({})", if content_type.is_empty() { "no type" } else { content_type.as_str() }));
                 }
@@ -358,7 +312,6 @@ fn fetch(reference: &str, cache: &Path, index: &BTreeMap<String, String>, how: &
     Err(last)
 }
 
-/// The body at `url` and its type; else why not, and whether the address is dead.
 fn download(url: &str) -> Result<(Vec<u8>, String), (String, bool)> {
     let client = fullapp_platform::http::client().map_err(|e| (e.to_string(), false))?;
     let response = client.get(url).header("User-Agent", "Mozilla/5.0 (template asset cache)").timeout(Duration::from_secs(300)).send()
@@ -388,7 +341,6 @@ fn read_index(cache: &Path) -> BTreeMap<String, String> {
     std::fs::read_to_string(cache.join("index.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
 }
 
-/// The addresses that couldn't be fetched: reference → (error, templates).
 fn read_errors(cache: &Path) -> BTreeMap<String, (String, BTreeSet<String>)> {
     let v: serde_json::Value = std::fs::read_to_string(cache.join("errors.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
     v.as_object().into_iter().flatten().map(|(r, e)| {
@@ -408,12 +360,10 @@ fn write_errors(cache: &Path, errors: &BTreeMap<String, (String, BTreeSet<String
     write_atomic(&cache.join("errors.json"), super::json::dumps_ascii(&v, Some(1)).as_bytes())
 }
 
-/// Whether an address answered as dead before.
 fn is_dead(error: &str) -> bool {
     DEAD.iter().any(|c| error.contains(c)) || error.starts_with("Discontinued service") || error.starts_with("Not a media file")
 }
 
-/// What a fetch did.
 #[derive(Default, Debug)]
 pub struct Outcome {
     pub references: usize,
@@ -422,9 +372,6 @@ pub struct Outcome {
     pub failed: usize,
 }
 
-/// Fetches into `cache` the references of `wanted` (reference → the templates using it) it doesn't have yet, in
-/// parallel, then writes the index and the errors (merged with what another FullApp wrote meanwhile). Nothing is
-/// fetched (no network) when every reference is cached or dead.
 pub fn fetch_missing(cache: &Path, wanted: &BTreeMap<String, BTreeSet<String>>, how: &Fetch, all: bool, progress: &(dyn Fn(usize, usize, usize) + Sync)) -> Result<Outcome, String> {
     std::fs::create_dir_all(cache).map_err(|e| format!("{}: {e}", cache.display()))?;
     let index = read_index(cache);
@@ -452,11 +399,9 @@ pub fn fetch_missing(cache: &Path, wanted: &BTreeMap<String, BTreeSet<String>>, 
             });
         }
     });
-    // Merged with the index and errors as they are now (another FullApp may have written them meanwhile).
     let mut index = read_index(cache);
     let mut errors = read_errors(cache);
     if all {
-        // The whole cache's errors: those of references no template makes any more left out.
         errors.retain(|r, _| wanted.contains_key(r));
     }
     for (r, got) in results.into_inner().unwrap() {
@@ -485,7 +430,6 @@ pub fn fetch_missing(cache: &Path, wanted: &BTreeMap<String, BTreeSet<String>>, 
     Ok(outcome)
 }
 
-/// The references template `id` makes (its source, and the libraries it takes components from).
 pub fn template_references(sources: &super::Sources, id: &str, decoded: &J) -> BTreeMap<String, BTreeSet<String>> {
     let mut refs = BTreeSet::new();
     collect(decoded, &mut refs);
@@ -497,13 +441,10 @@ pub fn template_references(sources: &super::Sources, id: &str, decoded: &J) -> B
     refs.into_iter().map(|r| (r, BTreeSet::from([id.to_string()]))).collect()
 }
 
-/// Whether a clone may fetch the media its template misses (not in tests, nor with FULLAPP_NO_ASSET_DOWNLOAD).
 pub fn may_download() -> bool {
     !cfg!(test) && std::env::var_os("FULLAPP_NO_ASSET_DOWNLOAD").is_none()
 }
 
-/// `fullapp --marketplace-assets <marketplace-local> [--workers N] [--refresh] [--retry-dead]`: every template's
-/// media fetched into the cache.
 pub fn cli(args: &crate::cli::Args) -> Result<(), String> {
     let root = PathBuf::from(args.first().ok_or("--marketplace-assets <marketplace-local> [--workers N] [--refresh] [--retry-dead]")?);
     let workers = args.parsed("--workers").unwrap_or(16);
@@ -543,10 +484,8 @@ mod tests {
         assert_eq!(reference("https://example.com/v.mp4", true), None);
         assert_eq!(reference("https://example.com/x", false), None);
         assert_eq!(reference("https://example.com/x", true).as_deref(), Some("https://example.com/x"));
-        // In a picture's field, whatever the host and the ending; not a page.
         assert!(reference("https://www.news-medical.net/image.axd?picture=2019%2F4%2FBy_Rido.jpg", true).is_some());
         assert!(reference("https://example.com/page.html", true).is_none());
-        // A component's image parameter is given by its key.
         let mut refs = BTreeSet::new();
         collect(&super::super::json::loads(r#"{"widgetClasses": {"c": {"params": {"g8e8tr": {"identifier": {"name": "pic", "key": "g8e8tr"}, "dataType": {"scalarType": "ImagePath"}}}}},
             "node": {"parameterValues": {"parameterPasses": {"g8e8tr": {"inputValue": {"serializedValue": "https://lh5.googleusercontent.com/p/AF1Qip=w231-h385"}}}}}}"#).unwrap(), &mut refs);

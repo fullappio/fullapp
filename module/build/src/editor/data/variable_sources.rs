@@ -1,10 +1,7 @@
-//! Set from Variable sources, configured values and export support.
-//! Rules: original 7.2.41 random_data module, recorded in evidence/variable-sources-deep.
 use crate::{core::{bindings::{Argument, Binding, Bindings, Choice, Input, Source}, model::*}, render::Runtime};
 use egui::{RichText, Ui, Vec2};
 use std::collections::BTreeMap;
 
-// Original 7.2.41 random date fallback, 0x1058014 / PP+0x3a968.
 const RANDOM_DATE_MAX_EPOCH_SECONDS: i64 = 1735689600;
 
 fn arg(key: &str, label: &str, ty: VarType, default: &str) -> Argument {
@@ -25,7 +22,6 @@ pub fn default_value(ty: VarType) -> &'static str {
 
 pub fn extend_choices(project: &Project, root: Option<&Node>, out: &mut Vec<Choice>) {
     use VarType::*;
-    // These sources have the property's return type, chosen when opened.
     for source in [Source::Responsive, Source::Conditional, Source::InlineFunction, Source::CustomExpression, Source::CombineText] {
         out.push(Choice::new(source, source.label(), if source == Source::CombineText { String } else { DataType }));
     }
@@ -48,7 +44,6 @@ pub fn extend_choices(project: &Project, root: Option<&Node>, out: &mut Vec<Choi
         if label == "Current Device Location" { c.hint = "Requires location permission on the running device.".into(); }
         out.push(c);
     }
-    // Custom authentication's session (the values its Log In action keeps).
     if custom_auth(project) {
         for (label, ty) in [("Auth Token", String), ("Auth Refresh Token", String), ("Auth Token Expiry", DateTime), ("Auth User ID", String)] {
             out.push(configured(Source::Global, label, ty, vec![]));
@@ -68,7 +63,6 @@ pub fn extend_choices(project: &Project, root: Option<&Node>, out: &mut Vec<Choi
         c.hint = crate::editor::data::sources::source_error(f, &project.custom_code).unwrap_or("").into();
         out.push(c);
     }
-    // Original FFRevenueCatVariable_VariableType: six defined values.
     for (name, ty, list) in [("Current Offering", DataType, false), ("All Offerings", DataType, false),
         ("Active Entitlement IDs", String, true), ("Customer Info", DataType, false),
         ("Original App User ID", String, false), ("Has Active Subscription", Boolean, false)] {
@@ -80,7 +74,6 @@ pub fn extend_choices(project: &Project, root: Option<&Node>, out: &mut Vec<Choi
     }
     out.push(Choice::new(Source::Internationalization, "Current Language Code", String));
     for (name, ty, parameters) in [
-        // Selecting a type follows the original type-change callback 0x205d728.
         ("Random Integer", Integer, vec![arg("min", "Min", Integer, "0"), arg("max", "Max", Integer, "1000")]),
         ("Random Double", Double, vec![arg("min", "Min", Double, "0"), arg("max", "Max", Double, "1000")]),
         ("Random String", String, vec![arg("min_length", "Min Length", Integer, "1"), arg("max_length", "Max Length", Integer, "10"),
@@ -88,7 +81,6 @@ pub fn extend_choices(project: &Project, root: Option<&Node>, out: &mut Vec<Choi
         ("Random Date", DateTime, vec![]),
         ("Random Color", Color, vec![]),
     ] { out.push(configured(Source::Random, name, ty, parameters)); }
-    // randomDataOptions (0x1204a4c) puts these two types under SAMPLE_DATA.
     out.push(configured(Source::Sample, "Name", String, vec![options("name_type", "Name Type", &["First and Last Name", "First Name", "Last Name"])]));
     out.push(configured(Source::Sample, "Image", ImagePath, vec![arg("width", "Width", Integer, "200"), arg("height", "Height", Integer, "200")]));
     for v in &project.remote_config {
@@ -102,18 +94,12 @@ pub fn value_type(kind: Kind) -> Option<VarType> {
     crate::widget::value(kind).map(|v| v.ty)
 }
 
-/// An action reading a widget's value (FlutterFlow's Widget State in an action's value): `{{widget:57}}` in a value,
-/// `widget:57` as a condition's left side, 57 being the widget's id (the agent's Dart may give its name instead: the
-/// reader writes the id).
 pub const WIDGET_REF: &str = "widget:";
 
-/// The widget an action's value names (`widget:57` → `57`), if it is one.
 pub fn widget_ref(key: &str) -> Option<&str> {
     key.trim().strip_prefix(WIDGET_REF).map(str::trim)
 }
 
-/// The Dart of a widget's value read by an action: the page's or component's `_values`, as a Widget State binding
-/// reads it, typed as the widget's value (a Slider's a double…), in parentheses (it goes in conditions and texts).
 pub fn widget_value_dart(id: &str, project: &Project) -> String {
     let mut b = Binding::new(Source::WidgetState, id);
     b.ty = Some(node(project, id.parse().unwrap_or(0)).map(|n| widget_type(n.kind)).unwrap_or(VarType::String));
@@ -128,8 +114,6 @@ fn widget_choices(n: &Node, out: &mut Vec<Choice>) {
         c.is_list = n.kind == Kind::ChoiceChips;
         c.binding.name = n.id.to_string(); c.binding.page = Some(n.id); out.push(c);
     }
-    // A list's scroll values (ListViewCodeGen.stateVariables 0x4907fc); the visible items only
-    // on a list that can scroll by item (scrollTargetSupportsItemBranch 0x4094d0).
     if n.kind == Kind::ListView {
         for (label, state, ty, list) in LIST_VALUES {
             if ITEM_STATES.contains(&state) && !crate::action::supports_item_branch(n) {
@@ -143,7 +127,6 @@ fn widget_choices(n: &Node, out: &mut Vec<Choice>) {
             out.push(c);
         }
     }
-    // A paginated data table's values (PaginatedDataTableCodeGen.stateVariables 0x490ffc).
     if n.kind == Kind::PaginatedDataTable {
         for (label, state, ty, list) in TABLE_VALUES {
             let mut c = Choice::new(Source::WidgetState, format!("{} {label}", n.display_name()), ty);
@@ -162,8 +145,6 @@ fn widget_choices(n: &Node, out: &mut Vec<Choice>) {
     for child in &n.children { widget_choices(child, out); }
 }
 
-/// The data table's values: label, state name, type and whether it is a list
-/// (stateVariables 0x490ffc).
 const TABLE_VALUES: [(&str, &str, VarType, bool); 4] = [
     ("Selected Rows", "_SelectedIndexes_", VarType::Integer, true),
     ("Sort Column Index", "_SortColumnIndex_", VarType::Integer, false),
@@ -171,8 +152,6 @@ const TABLE_VALUES: [(&str, &str, VarType, bool); 4] = [
     ("Rows Per Page", "_RowsPerPage_", VarType::Integer, false),
 ];
 
-/// A ListView's values (ListViewCodeGen.stateVariables 0x4907fc): label, state name, type, list.
-/// Scroll Direction is FFScrollDirection in the original; the rebuild gives its name as text.
 pub const LIST_VALUES: [(&str, &str, VarType, bool); 6] = [
     ("Scroll Offset", "_ScrollOffset_", VarType::Double, false),
     ("Max Scroll Extent", "_ScrollMaxExtent_", VarType::Double, false),
@@ -181,12 +160,9 @@ pub const LIST_VALUES: [(&str, &str, VarType, bool); 6] = [
     ("Last Visible Index", "_LastVisibleIndex_", VarType::Integer, false),
     ("Visible Indexes", "_VisibleIndexes_", VarType::Integer, true),
 ];
-/// Values read from the scroll position (nodeReadsPixelScrollState 0x3f0fcc).
 pub const PIXEL_STATES: [&str; 2] = ["_ScrollOffset_", "_ScrollMaxExtent_"];
-/// Values read from the visible items (nodeReadsItemPositionsState 0x3f0e60).
 pub const ITEM_STATES: [&str; 3] = ["_FirstVisibleIndex_", "_LastVisibleIndex_", "_VisibleIndexes_"];
 
-/// Whether something under `root` binds one of these values of the list.
 pub fn root_reads(root: &Node, list: u64, states: &[&str]) -> bool {
     let needles: Vec<String> = states.iter().map(|s| format!("\"{list}:{s}\"")).collect();
     let mut found = false;
@@ -199,15 +175,12 @@ pub fn root_reads(root: &Node, list: u64, states: &[&str]) -> bool {
     found
 }
 
-/// Whether the page or component holding the list binds one of these values.
 pub fn list_reads(project: &Project, list: u64, states: &[&str]) -> bool {
     project.roots().into_iter()
         .find(|root| root.find(list).is_some())
         .is_some_and(|root| root_reads(root, list, states))
 }
 
-/// stateVarCode (0x3ead5c) / internalGenerateStateInfo (0x49bad4): each list value's field,
-/// 0.0 / ListScrollDirection.idle / 0 / [] until the list reports it.
 fn list_value_dart(names: &crate::export::codegen::Names, id: &str, state: &str) -> String {
     match state {
         "_ScrollOffset_" => format!("(_scrollOffsets['{id}'] ?? 0.0)"),
@@ -219,14 +192,12 @@ fn list_value_dart(names: &crate::export::codegen::Names, id: &str, state: &str)
     }
 }
 
-/// stateVarCode (0x3ebac0): the controller field each table value reads.
 fn table_value_dart(id: &str, state: &str) -> String {
     let controller = format!("_dataTableControllers['{id}']");
     match state {
         "_SelectedIndexes_" => format!("({controller}?.selectedRows.toList() ?? <int>[])"),
         "_SortColumnIndex_" => format!("({controller}?.sortColumnIndex ?? 0)"),
         "_SortedAscending_" => format!("({controller}?.sortAscending ?? false)"),
-        // The generated column's index, in scope inside List.generate (0x464bc0).
         "_DynamicColumnIndex_" => "columnIndex".into(),
         _ => format!("({controller}?.rowsPerPage ?? 0)"),
     }
@@ -280,7 +251,6 @@ pub fn type_compatible(expected: VarType, actual: VarType) -> bool {
         || expected == VarType::String && matches!(actual, VarType::ImagePath | VarType::Enum)
 }
 fn usable(c: &Choice, ty: VarType) -> bool {
-    // crossesStringMediaLine / baseVariableErrorMessage: 0x205ba30 / 0x23f6b80.
     if matches!(c.binding.source, Source::Random | Source::Sample)
         && matches!((ty, c.ty), (VarType::String, VarType::ImagePath) | (VarType::ImagePath, VarType::String)) { return false; }
     c.available && (polymorphic(c.binding.source) || type_compatible(ty, c.ty)
@@ -323,8 +293,6 @@ fn source_is_direct(source: Source) -> bool {
     matches!(source, Source::Responsive | Source::Conditional | Source::InlineFunction | Source::CustomExpression | Source::CombineText)
 }
 
-// Original _onV2KeyEvent 0x1648f78 wraps vertical movement, consumes Tab,
-// activates with Enter and opens/closes groups with the horizontal arrows.
 fn move_cursor(rows: &[PickerRow], cursor: Option<&PickerRow>, down: bool) -> Option<PickerRow> {
     if rows.is_empty() { return None; }
     let index=cursor.and_then(|row|rows.iter().position(|r|r==row));
@@ -335,10 +303,6 @@ fn move_cursor(rows: &[PickerRow], cursor: Option<&PickerRow>, down: bool) -> Op
     Some(rows[next].clone())
 }
 
-// _resolveCursor 0x1646928 retains the identity, then its visible ancestor,
-// then clamps the previous index. With no identity, _firstMatchIndex
-// 0x1646ca4 prefers a matching actionable leaf, then a matching row, then 0.
-// Its matching predicate is literal (0x1646f78), independently of fuzzy filtering.
 fn resolve_cursor(rows: &[PickerRow], navigation: &PickerNavigation, choices: &[Choice], expected: VarType) -> Option<PickerRow> {
     if rows.is_empty() { return None; }
     if let Some(cursor) = &navigation.cursor {
@@ -366,7 +330,6 @@ fn resolve_cursor(rows: &[PickerRow], navigation: &PickerNavigation, choices: &[
 
 fn saved_choice(binding: &Binding, choices: &[Choice], expected: VarType) -> Option<Choice> {
     if let Some(c) = choices.iter().find(|c| c.binding.source == binding.source && c.binding.name == binding.name) { return Some(c.clone()); }
-    // Retain editing of projects saved before the original source grouping was recovered.
     if binding.source == Source::Sample && binding.name == "Sample Data" {
         return Some(Choice::new(Source::Sample, "Sample Data", expected));
     }
@@ -377,15 +340,12 @@ fn saved_choice(binding: &Binding, choices: &[Choice], expected: VarType) -> Opt
     None
 }
 
-/// The full source catalogue stays discoverable even if a project has no values yet.
 pub fn picker(ui: &mut Ui, expected: VarType, key: &str, bindings: &mut Bindings, choices: &[Choice], title: &str) {
     use crate::studio::{MUTED, TEXT};
-    // Supplied picture 2 uses a 32 px source pitch and 13 px labels.
     ui.spacing_mut().item_spacing.y = 2.0;
     let draft_id = ui.make_persistent_id("variable_draft");
     let mut draft = ui.data(|d| d.get_temp::<Draft>(draft_id));
     let mut clear_draft = false;
-    // A Custom Code Expression has its own editor (01-page/91-variable-code-expression).
     if let Some(d) = draft.as_mut().filter(|d| d.choice.binding.source == Source::CustomExpression && d.choice.binding.name != "__comparison") {
         match expression_editor(ui, d, title, expected) {
             Some(true) => {
@@ -409,7 +369,6 @@ pub fn picker(ui: &mut Ui, expected: VarType, key: &str, bindings: &mut Bindings
         ui.separator();
         ui.label(RichText::new(&d.choice.label).color(TEXT).strong());
         if !d.choice.hint.is_empty() { ui.label(RichText::new(&d.choice.hint).color(MUTED).size(11.5)); }
-        // Leave room for validation and Confirm/Cancel when the dialog is resized.
         let height = (ui.available_height() - 84.0).max(24.0);
         let scroll = egui::ScrollArea::vertical().id_salt("variable_parameters").max_height(height).show(ui, |ui| {
             parameters(ui, &mut d.choice, expected, choices);
@@ -474,26 +433,19 @@ pub fn picker(ui: &mut Ui, expected: VarType, key: &str, bindings: &mut Bindings
         ui.separator();
         ui.label(RichText::new("SOURCE").family(egui::FontFamily::Name("storyboard-bold".into())).color(MUTED).size(11.0));
         ui.add_space(6.0);
-        // The original stores the typed term without trimming (0x164c078),
-        // then filters the hierarchy with fastSearch + literal matches.
         let query = search; let mut found = 0;
-        // Original resize bars change height, so scrolling follows the actual body.
         let footer = if bindings.contains_key(key) { 70.0 } else { 0.0 };
         let height = (ui.available_height() - footer).max(24.0);
         let mut rows=vec![];
         let mut cursor_rect=None;
-        // A thin bar over the list, shown while it scrolls (01-page/78-variable-liste-bas).
         ui.spacing_mut().scroll = egui::style::ScrollStyle { bar_width: 4.0, floating_width: 3.0, dormant_handle_opacity: 0.0, dormant_background_opacity: 0.0,
             active_background_opacity: 0.0, interact_background_opacity: 0.0, ..egui::style::ScrollStyle::floating() };
         let scroll = egui::ScrollArea::vertical().id_salt("variable_sources").max_height(height).auto_shrink([false, true]).show(ui, |ui| {
-            // « Conditions » heads the list of a Boolean (03-column/68-conditional-unset-clic): a comparison.
             if expected == VarType::Boolean && (query.is_empty() || crate::editor::left::palette_search::variable_matches("Conditions", &query)) {
                 found += 1;
                 let response = ui.push_id("Conditions", |ui| plain_row(ui, "Conditions", '\u{e1c4}', Trail::Chevron(false))).inner;
                 if response.clicked() { draft = Some(Draft { choice: conditions_choice(), error: String::new() }); }
             }
-            // An Uploaded File (Bytes) has neither Responsive Value nor Inline Function, and Design Tokens after the custom
-            // classes (25-image/14-type-uploaded-file).
             let uploaded = expected == VarType::UploadedFile;
             let order: Vec<Source> = if uploaded {
                 let mut o: Vec<Source> = Source::ALL.iter().copied().filter(|s| !matches!(s, Source::Responsive | Source::InlineFunction | Source::DesignToken)).collect();
@@ -506,10 +458,8 @@ pub fn picker(ui: &mut Ui, expected: VarType, key: &str, bindings: &mut Bindings
                     | Source::WidgetState | Source::WidgetFocus)
                     && !choices.iter().any(|c| c.binding.source == source) { continue; }
                 if source == Source::CombineText && expected != VarType::String { continue; }
-                // Revenue Cat only once it is set up, the language code only for a String (01-page/77-…: not for a Double).
                 if source == Source::RevenueCat && !choices.iter().any(|c| c.binding.source == source && c.available) { continue; }
                 if source == Source::Internationalization && expected != VarType::String { continue; }
-                // Custom Enum and Custom Class Static Fields/Methods come before Constants (01-page/78-variable-liste-bas).
                 if source == (if uploaded { Source::DesignToken } else { Source::Constant }) {
                     for (name, glyph) in [("Custom Enum", '\u{e093}'), ("Custom Class Static Fields/Methods", '\u{e093}')] {
                         if !query.is_empty() && !crate::editor::left::palette_search::variable_matches(name, &query) { continue; }
@@ -541,9 +491,6 @@ pub fn picker(ui: &mut Ui, expected: VarType, key: &str, bindings: &mut Bindings
                     }
                 } else {
                     let id = ui.make_persistent_id(("variable_group", source.label()));
-                    // Searching reveals matches without changing the expansion
-                    // chosen in the unfiltered list. Keep a separate transient
-                    // state so filtered groups can still be opened and closed.
                     let searching = !query.is_empty();
                     let search_group_id = id.with("search");
                     let auto = matching.iter().any(|c| bindings.get(key) == Some(&c.binding));
@@ -569,14 +516,12 @@ pub fn picker(ui: &mut Ui, expected: VarType, key: &str, bindings: &mut Bindings
                     if open {
                         let body = ui.vertical(|ui| {
                             match source {
-                                // « + Create New … » where the original offers to make one (81-, 84-variable-*).
                                 Source::PageParameter if matching.is_empty() => if create_row(ui, "Create New Page Parameter").clicked() {
                                     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("variable_create_page_parameter"), true)); clear_draft = true; ui.close();
                                 },
                                 Source::CustomFunction if matching.is_empty() => if create_row(ui, "Create New Function").clicked() {
                                     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("variable_create_function"), true)); clear_draft = true; ui.close();
                                 },
-                                // The original's built-in constant (90-variable-constants).
                                 Source::Constant => {
                                     let enabled = expected == VarType::String;
                                     if child_row(ui, "Empty String", VarType::String, false, enabled, false).clicked() && enabled {
@@ -605,11 +550,7 @@ pub fn picker(ui: &mut Ui, expected: VarType, key: &str, bindings: &mut Bindings
                                 }
                             }
                         });
-                        // A click opens a source in place (01-page/85-variable-random-data); the keys bring it into view.
                         if activate.as_ref()==Some(&row) || forced==Some(true) {
-                            // 0x1615a14 reveals descendants at the end and keeps
-                            // their parent visible at the start. When the subtree
-                            // exceeds the viewport, anchor its parent at the top.
                             let subtree=response.rect.union(body.response.rect);
                             if subtree.height()>height {response.scroll_to_me(Some(egui::Align::Min));}
                             else {ui.scroll_to_rect(subtree,None);}
@@ -618,14 +559,12 @@ pub fn picker(ui: &mut Ui, expected: VarType, key: &str, bindings: &mut Bindings
                 }
             }
             if found == 0 {
-                // _buildV2Body 0x1613930–0x1613944, PP+0x1aec60/0x1aec68.
                 ui.label(RichText::new(if query.is_empty() {
                     "No variables available"
                 } else { "No matching variables" }).color(MUTED));
             }
         });
         ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new("variable_scroll_rect"), scroll.inner_rect));
-        // The search keeps the focus while the sources are opened and closed (85-, 89-variable-*).
         if ui.input(|i| i.pointer.any_click()) && scroll.inner_rect.contains(ui.input(|i| i.pointer.interact_pos().unwrap_or_default())) {
             ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new("variable_search_autofocus"), true));
         }
@@ -663,7 +602,6 @@ fn source_row(ui: &mut Ui, source: Source, open: bool, selected: bool) -> egui::
     ui.painter().text(rect.left_center() + egui::vec2(25.0, 0.0), egui::Align2::LEFT_CENTER,
         source.label(), egui::FontId::proportional(13.0), crate::studio::TEXT);
     let direct = matches!(source, Source::Responsive | Source::Conditional | Source::InlineFunction | Source::CustomExpression | Source::CombineText);
-    // The ⓘ's text under it (01-page/79-, 80-hover-info-*).
     let info = match source {
         Source::Responsive => "Define a variable which depends on the screen width and the break points (under the hood it is still a conditional value and the conditions are customizable)",
         Source::Conditional => "Define a variable which depends on one or more conditions (e.g. if A is true, return B, otherwise return C).",
@@ -673,7 +611,6 @@ fn source_row(ui: &mut Ui, source: Source, open: bool, selected: bool) -> egui::
     if !info.is_empty() && ui.rect_contains_pointer(info_rect) && ui.input(|i| i.pointer.time_since_last_movement()) >= 0.35 {
         fullapp_ui::control::tooltip_rich(ui.ctx(), egui::pos2(info_rect.center().x, info_rect.bottom() + 3.0), egui::Align2::CENTER_TOP, ("variable_info", source.label()), &[(info, crate::studio::TEXT)], 430.0);
     }
-    // Supplied picture 2 has no trailing information icon on Inline Function.
     if source != Source::InlineFunction {
         ui.painter().text(rect.right_center() - egui::vec2(9.0, 0.0), egui::Align2::CENTER_CENTER,
             if direct { '\u{e0f9}' } else if open { '\u{e06d}' } else { '\u{e06f}' },
@@ -683,9 +620,6 @@ fn source_row(ui: &mut Ui, source: Source, open: bool, selected: bool) -> egui::
     response
 }
 
-/// The editor of a Custom Code Expression: the variable's name, the expression (« Expected an identifier. » while
-/// empty), its Default Variable Value and UI Builder Display Value, the bin, Cancel and Confirm. Some(confirmed) once
-/// a button is pressed (the bin and Cancel: false).
 fn expression_editor(ui: &mut Ui, d: &mut Draft, title: &str, expected: VarType) -> Option<bool> {
     use crate::studio::{MUTED, TEXT};
     use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Sense, Stroke, StrokeKind};
@@ -754,7 +688,6 @@ fn expression_editor(ui: &mut Ui, d: &mut Draft, title: &str, expected: VarType)
     answer
 }
 
-/// What the expression editor says of an expression (empty: « Expected an identifier. »; unbalanced brackets).
 pub fn expression_error(expression: &str) -> Option<&'static str> {
     let e = expression.trim();
     if e.is_empty() { return Some("Expected an identifier."); }
@@ -762,11 +695,9 @@ pub fn expression_error(expression: &str) -> Option<&'static str> {
     None
 }
 
-/// Where a picker row's label ends: an ⓘ, a chevron (open or not), nothing.
 #[derive(Clone, Copy)]
 enum Trail { Chevron(bool) }
 
-/// A source row that is not one of `Source` (« Conditions », « Custom Enum »…), drawn as `source_row`.
 fn plain_row(ui: &mut Ui, label: &str, glyph: char, trail: Trail) -> egui::Response {
     let width = ui.available_width();
     let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 32.0), egui::Sense::click());
@@ -780,8 +711,6 @@ fn plain_row(ui: &mut Ui, label: &str, glyph: char, trail: Trail) -> egui::Respo
     response
 }
 
-/// A value of an open source: its type's icon, its label (muted when it does not fit the property), a list's type at the
-/// right (« List < String > »), 32 high (83-variable-global-properties).
 fn child_row(ui: &mut Ui, label: &str, ty: VarType, list: bool, enabled: bool, selected: bool) -> egui::Response {
     let width = ui.available_width();
     let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 32.0), if enabled { egui::Sense::click() } else { egui::Sense::hover() });
@@ -797,7 +726,6 @@ fn child_row(ui: &mut Ui, label: &str, ty: VarType, list: bool, enabled: bool, s
     response
 }
 
-/// « + Create New … » under an empty source.
 fn create_row(ui: &mut Ui, label: &str) -> egui::Response {
     let width = ui.available_width();
     let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 32.0), egui::Sense::click());
@@ -808,13 +736,11 @@ fn create_row(ui: &mut Ui, label: &str) -> egui::Response {
     response
 }
 
-/// The muted line of an empty source (« No options available »).
 fn empty_row(ui: &mut Ui, label: &str) {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 32.0), egui::Sense::hover());
     ui.painter().text(rect.left_center() + egui::vec2(25.0, 0.0), egui::Align2::LEFT_CENTER, label, egui::FontId::proportional(13.0), crate::studio::MUTED);
 }
 
-/// « Conditions »: a comparison of two values (a Boolean's first source).
 fn conditions_choice() -> Choice {
     let mut c = Choice::new(Source::InlineFunction, "Conditions", VarType::Boolean);
     let mut b = Binding::new(Source::InlineFunction, "__comparison"); b.ty = Some(VarType::Boolean);
@@ -991,11 +917,7 @@ fn input_value(input: &Input, p: Option<&Project>, rt: &Runtime, viewport: Vec2,
     if let Some(b) = &input.variable { evaluate(b, p, rt, viewport, dark) } else { Some(rt.resolve(&input.value)) }
 }
 
-/// The name of a Custom Code Expression binding written in `code_expr` (its `expression` argument), its other arguments
-/// the variables it reads: an import's generated list (FlutterFlow's filtered, sorted or conditional list values).
 pub const CODE: &str = "__code";
-/// A Dart expression in the export's names over its arguments (each a variable, `final dynamic <name> = …`), its value
-/// dynamic: an import's value (FlutterFlow's functions, operations, conditions: `ff_import_actions`).
 pub const DART: &str = "__dart";
 
 pub fn evaluate(b: &Binding, p: Option<&Project>, rt: &Runtime, viewport: Vec2, dark: bool) -> Option<String> {
@@ -1093,10 +1015,8 @@ pub fn evaluate(b: &Binding, p: Option<&Project>, rt: &Runtime, viewport: Vec2, 
             if b.name == "__comparison" {
                 return expression(&format!("left {} right", arg("operator")?), &BTreeMap::from([("left".into(), arg("left")?), ("right".into(), arg("right")?)]));
             }
-            // Dart (an import's value): computed by the app only.
             if b.name == DART { return None; }
             if b.name == CODE {
-                // A code expression over variables (an import's generated list: `code_expr`), each argument a variable.
                 let source = b.args.get("expression").map(|v| v.value.clone())?;
                 let vars: std::collections::HashMap<String, String> = b.args.iter().filter(|(k, _)| k.as_str() != "expression")
                     .map(|(k, v)| (k.clone(), input_value(v, p, rt, viewport, dark).unwrap_or_default())).collect();
@@ -1105,7 +1025,7 @@ pub fn evaluate(b: &Binding, p: Option<&Project>, rt: &Runtime, viewport: Vec2, 
             let vars: BTreeMap<_, _> = b.args.iter().filter(|(k, _)| k.as_str() != "expression").filter_map(|(k, v)| input_value(v, p, rt, viewport, dark).map(|value| (k.clone(), value))).collect();
             expression(arg("expression")?.as_str(), &vars)
         }
-        Source::CustomFunction => None, // Executed by the existing Dart Preview, never faked in egui.
+        Source::CustomFunction => None,
     }?;
     match b.operation.as_str() {
         "Number of Items" => Some(serde_json::from_str::<Vec<serde_json::Value>>(&result).ok()?.len().to_string()),
@@ -1133,8 +1053,6 @@ fn sample_names() -> &'static (Vec<String>, Vec<String>) {
         serde_json::from_str(include_str!("sample_last_names.json")).expect("recovered last names")))
 }
 
-// Runtime formulas: original contribute 0x1058014, PP+0x3a968 / PP+0x3a970.
-// Native preview keeps its stable local PRNG so values do not change every repaint.
 fn random_value(b: &Binding, rt: &Runtime) -> Option<String> {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
@@ -1171,8 +1089,6 @@ fn random_value(b: &Binding, rt: &Runtime) -> Option<String> {
     })
 }
 
-/// Whether `code` changes its local `name` (`++name`, `name--`, `name = …`, `name += …`): the local is then declared
-/// without `final` (Cafeza's `++previousQuantity`, a code expression's argument, didn't compile).
 pub(crate) fn reassigned(code: &str, name: &str) -> bool {
     if name.is_empty() { return false }
     let b = code.as_bytes();
@@ -1184,7 +1100,6 @@ pub(crate) fn reassigned(code: &str, name: &str) -> bool {
         if (i > 0 && ident(b[i - 1])) || (end < b.len() && ident(b[end])) { continue }
         let before = code[..i].trim_end();
         let after = code[end..].trim_start();
-        // A field of something else (`x.name = …`) isn't the local.
         if before.ends_with('.') { continue }
         if before.ends_with("++") || before.ends_with("--") || after.starts_with("++") || after.starts_with("--") { return true }
         const COMPOUND: [&str; 12] = ["+=", "-=", "*=", "/=", "~/=", "%=", "??=", "|=", "&=", "^=", "<<=", ">>="];
@@ -1210,7 +1125,6 @@ fn random_dart(b: &Binding, project: &Project) -> String {
         "Random Double" => format!("{random_double}({}, {})", arg("min"), arg("max"), random_double = n.random_double),
         "Random String" => format!("{random_string}({}, {}, {}, {}, {})", arg("min_length"), arg("max_length"), arg("lowercase"), arg("uppercase"), arg("digits"), random_string = n.random_string),
         "Random Color" => n.apply("«random_color»()"),
-        // A name without its type (an import's « Sample Data »): a full name.
         "Name" | "Random Name" => format!("{random_name}({})", b.args.get("name_type").map(|v| literal(v, project)).filter(|v| v != "null").unwrap_or_else(|| "'Full Name'".into()), random_name = n.random_name),
         "Image" | "Random Image" => format!("{random_image}({}, {})", arg("width"), arg("height"), random_image = n.random_image),
         "Random Date" if b.args.contains_key("start") => format!("{random_date}({}, {})", arg("start"), arg("end"), random_date = n.random_date),
@@ -1222,7 +1136,6 @@ thread_local! {
     static OUTSIDE_BODY: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
-/// While a page's App Bar, drawers or other slots are written (outside the builder of its body's query).
 pub struct OutsideBody;
 impl OutsideBody {
     pub fn enter() -> Self { OUTSIDE_BODY.with(|c| c.set(c.get() + 1)); OutsideBody }
@@ -1240,10 +1153,7 @@ pub fn dart(b: &Binding, project: &Project) -> String {
     let q = |s: &str| crate::export::codegen::state_literal(String, s);
     let raw = match b.source {
         Source::AppState | Source::Constant => crate::export::codegen::app_state_value(&name),
-        // The result of a widget's query (`query<id>`, declared by its builder): null for a widget that has none (an
-        // imported value naming a query this build doesn't make), whose name no code declares.
         Source::BackendQuery => match b.page.and_then(|id| crate::studio::find_node(project, id)) {
-            // A page's own query read from its App Bar or drawers (outside its body's builder): its last result.
             Some(n) if n.inspector.backend.is_some() && OutsideBody::active() && project.pages.iter().any(|p| p.root.id == n.id) => format!("{}.lastResults['{}']", names.backend_query, n.id),
             Some(n) if n.inspector.backend.is_some() => format!("query{}", n.id),
             _ => "null".into(),
@@ -1290,7 +1200,6 @@ pub fn dart(b: &Binding, project: &Project) -> String {
             "Current Route Stack" => names.apply("«route_observer».routes"),
             "Is User Logged In" => names.apply("«variable_services».loggedIn"),
             "Current Device Location" => names.apply("«variable_services».location"),
-            // Custom authentication's session (Authentication › Custom: `custom_auth_dart`).
             "Auth Token" => names.apply("«variable_services».authToken"),
             "Auth Refresh Token" => names.apply("«variable_services».authRefreshToken"),
             "Auth Token Expiry" => names.apply("«variable_services».authTokenExpiry"),
@@ -1323,9 +1232,6 @@ pub fn dart(b: &Binding, project: &Project) -> String {
         Source::InlineFunction | Source::CustomExpression if b.name == DART => {
             let source = b.args.get("expression").map(|v| v.value.as_str()).unwrap_or("null");
             let declarations: std::string::String = b.args.iter().filter(|(key, _)| key.as_str() != "expression").map(|(key, value)| format!("{}dynamic {key} = {}; ", if reassigned(source, key) { "" } else { "final " }, literal(value, project))).collect();
-            // An expression that awaits (a permission's status, `ff_import_actions`) in an async closure, awaited: the
-            // expression is read in an action's async callback (AI Receptionist's, Boat Rental's « await » in a closure
-            // that wasn't async).
             if source.contains("await ") {
                 format!("(await (() async {{ {declarations}final dynamic computed = {source}; return computed; }})())")
             } else {
@@ -1334,8 +1240,6 @@ pub fn dart(b: &Binding, project: &Project) -> String {
         }
         Source::InlineFunction | Source::CustomExpression if b.name == CODE => {
             let source = b.args.get("expression").map(|v| v.value.as_str()).unwrap_or("null");
-            // The expression's names in lowerCamelCase (`v_appBoard` → `vAppBoard`, the names the FlutterFlow import
-            // gives): Dart's convention for a local variable (`non_constant_identifier_names`).
             let local = |key: &str| if key.contains('_') { crate::export::codegen::camel(key) } else { key.to_string() };
             let code = crate::action::code_expr::parse(source).map(|e| crate::action::code_expr::dart_dynamic(&e)).unwrap_or_else(|_| "null".into());
             let code = crate::export::codegen::standard::rename_identifiers(&code, |word| b.args.contains_key(word).then(|| local(word)).filter(|n| n != word));
@@ -1360,7 +1264,6 @@ pub fn dart(b: &Binding, project: &Project) -> String {
         "Number of Items" => format!("(({raw}) as List? ?? const []).length"), "Is Set and Not Empty" => format!("(({raw}) as List? ?? const []).isNotEmpty"),
         "Item at Index" => format!("{list_item}({raw}, {})", arg("index"), list_item = names.list_item), "First Item" => format!("{list_item}({raw}, 0)", list_item = names.list_item), "Last Item" => format!("{list_item}({raw}, -1)", list_item = names.list_item),
         "Get JSON Field" => format!("{json_field}({raw}, {})", arg("path"), json_field = names.json_field),
-        // A date as a number (FlutterFlow's dateTimeToInteger).
         "Milliseconds Since Epoch" => format!("({raw}).millisecondsSinceEpoch"), "Microseconds Since Epoch" => format!("({raw}).microsecondsSinceEpoch"),
         "Seconds Since Epoch" => format!("({raw}).millisecondsSinceEpoch ~/ 1000"),
         _ => raw,
@@ -1377,11 +1280,9 @@ fn widget_type(k: Kind) -> VarType {
 
 #[cfg(test)]
 mod tests {
-    /// An unset DateTime parameter is the app's `?? DateTime.now()`: the current time as Dart writes it.
     #[test]
     fn an_unset_date_parameter_shows_the_current_time() {
         let v = super::unset_date(String::new(), Some(crate::core::model::VarType::DateTime));
-        // 2026-11-18 09:15:01.123456
         assert_eq!(v.len(), 26, "{v}");
         assert_eq!((&v[4..5], &v[10..11], &v[19..20]), ("-", " ", "."), "{v}");
         assert_eq!(super::unset_date("2020-01-01".into(), Some(crate::core::model::VarType::DateTime)), "2020-01-01");
@@ -1436,8 +1337,6 @@ mod tests {
             Source::Random, Source::Sample, Source::RemoteConfig, Source::Constant, Source::CustomExpression] {
             assert!(labels.iter().any(|l| l == source.label()), "Missing {} in {labels:?}", source.label());
         }
-        // The sources that don't apply here stay out of the list, as in the original (proprietes 01-page/77…91): no
-        // widget state without a selected widget, no Revenue Cat nor language code in a project without them.
         for source in [Source::WidgetState, Source::RevenueCat, Source::Internationalization] {
             assert!(!labels.iter().any(|l| l == source.label()), "{} shown in {labels:?}", source.label());
         }
@@ -1634,14 +1533,11 @@ mod tests {
         }
         let pos = ctx.read_response(crate::core::bindings::button_id(id, "image_path")).unwrap().rect.center();
         click_at(&ctx, &mut app, size, pos);
-        // The original-height popup scrolls. Search for the lower source instead
-        // of clicking the old offscreen text shape (which closes the popup).
         for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
         let search = ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new(("search_box_rect", "Search variables")))).unwrap();
         click_at(&ctx, &mut app, size, search.center());
         frame(&ctx, &mut app, size, vec![egui::Event::Text("Sample Data".into())]);
         click(&ctx, &mut app, size, "Sample Data");
-        // The selected widget is also named Image; choose the source menu's last matching row.
         let out = frame(&ctx, &mut app, size, vec![]);
         let target = out.shapes.iter().rev().find_map(|s| match &s.shape {
             egui::Shape::Text(t) if t.galley.job.text == "Image" && s.clip_rect.contains(t.pos + t.galley.size()/2.0) => Some(t.pos + t.galley.size()/2.0), _ => None,
@@ -1691,13 +1587,11 @@ mod tests {
     }
 }
 
-/// Small deterministic canvas evaluator. Full Dart expressions execute through Dart Preview.
 fn expression(source: &str, vars: &BTreeMap<String, String>) -> Option<String> {
     let source = source.trim();
     if let Some(value) = vars.get(source) { return Some(value.clone()); }
     if matches!(source, "true" | "false") || source.parse::<f64>().is_ok() { return Some(source.into()); }
     if source.starts_with('(') && source.ends_with(')') && balanced(&source[1..source.len()-1]) { return expression(&source[1..source.len()-1], vars); }
-    // Split the lowest-precedence top-level operator, right to left.
     for operators in [&["||"][..], &["&&"][..], &["==", "!="][..], &[">=", "<=", ">", "<"][..], &["+", "-"][..], &["*", "/", "%"][..]] {
         let mut depth = 0; let mut quote = None; let bytes = source.as_bytes();
         for (i, ch) in source.char_indices().rev() {
@@ -1739,9 +1633,6 @@ fn date_seconds(value: &str) -> Option<i64> {
     let second = parts.next().and_then(|v| v.trim_end_matches('Z').parse::<i64>().ok()).unwrap_or(0);
     Some(days * 86400 + hour * 3600 + minute * 60 + second)
 }
-/// A DateTime parameter nobody set: the export reads it as `widget.x ?? DateTime.now()` (`codegen::expr::literal`), so
-/// the app shows the current time, as `DateTime.toString()` writes it (`2026-11-18 09:15:01.123456`, VocoStar's
-/// CardCloneList); another value stays.
 fn unset_date(value: String, ty: Option<VarType>) -> String {
     if !value.trim().is_empty() || ty != Some(VarType::DateTime) {
         return value;
@@ -1760,14 +1651,10 @@ fn format_time(seconds: i64, pattern: &str) -> String {
         .replace("HH", &format!("{:02}", time / 3600)).replace("mm", &format!("{:02}", time / 60 % 60)).replace("ss", &format!("{:02}", time % 60))
 }
 
-/// The Dart that reads field `field` of the state of component `component` from outside it (a page or a component
-/// around it: SmartPickers' phonePicker, Legacy's toggle, Stylla's selectedAddress), from the registry of the variable
-/// services (`export_file`, `component_registration`).
 pub fn component_state_dart(component: u64, field: &str) -> String {
     format!("({}.components['{component}'] as dynamic)?.{}", crate::export::codegen::Names::STANDARD.variable_services, crate::export::codegen::camel(field))
 }
 
-/// The components whose state is read from outside them (`component_state_dart` in a value of the project).
 pub fn components_read_ids(p: &Project) -> std::collections::BTreeSet<u64> {
     let marker = format!("{}.components['", crate::export::codegen::Names::STANDARD.variable_services);
     let text = serde_json::to_string(p).unwrap_or_default();
@@ -1780,7 +1667,6 @@ pub fn components_read_ids(p: &Project) -> std::collections::BTreeSet<u64> {
     ids
 }
 
-/// The mark of a component whose state is read from outside it (its root's `spec`, set by the import).
 pub const STATE_READ_OUTSIDE: &str = "state_read_outside";
 
 fn components_read(p: &Project) -> bool {
@@ -1792,8 +1678,6 @@ pub fn export_file(p: &Project) -> crate::export::codegen::CodeFile {
     let mut text = names.apply(include_str!("variable_helpers.dart"))
         .replace("/*FF_FIRST_NAMES*/", include_str!("sample_first_names.json").trim())
         .replace("/*FF_LAST_NAMES*/", include_str!("sample_last_names.json").trim());
-    // Enable Route Observers (App Details): the observer is a RouteObserver, so custom widgets can implement
-    // RouteAware and subscribe to it, as the original's `RouteObserver<ModalRoute>`.
     if crate::core::project_setting::routing::OBSERVERS.on(p) {
         let observer = names.apply("class «variable_route_observer» extends NavigatorObserver {");
         text = text.replacen(&observer, &observer.replace("extends NavigatorObserver", "extends RouteObserver<ModalRoute<dynamic>>"), 1)
@@ -1802,8 +1686,6 @@ pub fn export_file(p: &Project) -> crate::export::codegen::CodeFile {
             .replacen("void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) { _stack.remove(route); }", "void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) { super.didRemove(route, previousRoute); _stack.remove(route); }", 1)
             .replacen("void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {\n", "void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {\n    super.didReplace(newRoute: newRoute, oldRoute: oldRoute);\n", 1);
     }
-    // FlutterFlow's `dateTimeFormat`, for the custom code that calls it (Voyago's date pickers): the date in a
-    // DateFormat pattern, '' without one.
     if p.custom_code.iter().any(|f| !f.exclude && f.source.contains("dateTimeFormat(")) && !text.contains("dateTimeFormat(") {
         text.push_str("\nString dateTimeFormat(String format, DateTime? dateTime, {String? locale}) => dateTime == null ? '' : DateFormat(format, locale).format(dateTime);\n");
     }
@@ -1811,11 +1693,9 @@ pub fn export_file(p: &Project) -> crate::export::codegen::CodeFile {
     let revenue = crate::core::project_setting::revenuecat::ENABLED.on(p);
     let auth = crate::core::project_setting::auth::ENABLED.on(p);
     let firebase_auth = auth && crate::core::project_setting::auth::TYPE.str(p) == "Firebase Auth";
-    // A Firestore query, or a Google Map's Document markers.
     let firestore_query = crate::editor::property::inspector_export::uses_firestore(p);
     let location = uses_global(p, "Current Device Location");
     let supabase = auth && crate::core::project_setting::auth::TYPE.str(p) == "Supabase" && crate::core::project_setting::supabase::ENABLED.on(p);
-    // The actions calling Firebase (Cloud Functions, Storage, chat) need it initialised too (crate::action::online).
     let firebase_actions = crate::action::online::uses_firebase(p) || crate::action::export::uses_firebase(p);
     if remote || firebase_auth || firestore_query || firebase_actions { text.insert_str(0, "import 'package:firebase_core/firebase_core.dart';\n"); }
     if remote { text.insert_str(0, "import 'package:firebase_remote_config/firebase_remote_config.dart';\n"); }
@@ -1827,8 +1707,6 @@ pub fn export_file(p: &Project) -> crate::export::codegen::CodeFile {
     text.insert_str(0, "import 'package:flutter/foundation.dart';\n");
     let defaults = p.remote_config.iter().map(|v| format!("{}: {}", crate::export::codegen::state_literal(VarType::String, &v.name), crate::export::codegen::state_literal(v.ty, &v.default))).collect::<Vec<_>>().join(", ");
     text.push_str(&format!("\nfinal {variable_services} = {variable_services_class}();\nclass {variable_services_class} extends ChangeNotifier {{\n  final Map<String, dynamic> _remote = {{{defaults}}};\n  final Map<String, dynamic> revenue = {{}};\n  dynamic location;\n", variable_services = names.variable_services, variable_services_class = names.variable_services_class));
-    // The State of each component a page reads the state of (FlutterFlow's child models: `_model.phonePickerModel`),
-    // by the component's id; its changes rebuild the pages (`component_changed`).
     if components_read(p) {
         text.push_str("  final Map<String, State> components = {};\n  bool _componentNotifying = false;\n  void componentChanged() {\n    if (_componentNotifying) return;\n    _componentNotifying = true;\n    notifyListeners();\n    _componentNotifying = false;\n  }\n");
     }
@@ -1852,7 +1730,6 @@ pub fn export_file(p: &Project) -> crate::export::codegen::CodeFile {
         text.push_str("    } catch (error) { debugPrint('Remote Config uses in-app defaults: $error'); }\n");
     }
     if revenue {
-        // Settings › RevenueCat: the key of the platform, the debug logs, when the plans load (crate::setting::integration::payment::model).
         text.push_str(&crate::setting::integration::payment::model::revenuecat_init(p));
     }
     text.push_str("    notifyListeners();\n  }\n");
@@ -1898,7 +1775,6 @@ pub fn export_file(p: &Project) -> crate::export::codegen::CodeFile {
   }
 "#);
     }
-    // Settings › RevenueCat › Web paywall link: the page Open Web Paywall and Show Paywall on web open.
     if let Some(url) = crate::setting::integration::payment::model::revenuecat_paywall(p).filter(|_| revenue) {
         text.push_str(&format!("  /// The web paywall (Settings › RevenueCat), for the user given.\n  String webPaywallLink(String appUserId) => Uri.parse({}).replace(queryParameters: {{'app_user_id': appUserId}}).toString();\n", crate::export::codegen::state_literal(VarType::String, &url)));
     }
@@ -1907,14 +1783,10 @@ pub fn export_file(p: &Project) -> crate::export::codegen::CodeFile {
     crate::export::codegen::CodeFile { path: names.apply("lib/«support_dir»/variable_sources.dart"), text }
 }
 
-/// Whether the project signs its users in with Custom authentication (Settings › Authentication › Custom): its Log In
-/// action keeps a session the app reads (`custom_auth_dart`).
 pub fn custom_auth(p: &Project) -> bool {
     crate::core::project_setting::auth::ENABLED.on(p) && crate::core::project_setting::auth::TYPE.str(p) == "Custom"
 }
 
-/// Custom authentication's session in the variable services: the token, refresh token, expiry, user id and user data
-/// its Log In action keeps (`custom_auth_login`), cleared by Log Out.
 fn custom_auth_dart() -> &'static str {
     "  String authToken = '';\n  String authRefreshToken = '';\n  DateTime? authTokenExpiry;\n  String authUserId = '';\n  dynamic authUserData;\n  void signIn({String? token, String? refreshToken, DateTime? expiry, String? userId, dynamic userData}) {\n    authToken = token ?? '';\n    authRefreshToken = refreshToken ?? '';\n    authTokenExpiry = expiry;\n    authUserId = userId ?? '';\n    authUserData = userData;\n    notifyListeners();\n  }\n  void signOut() => signIn();\n"
 }
@@ -1934,49 +1806,35 @@ pub fn uses_global(project: &Project, name: &str) -> bool {
 pub fn widget_fields(root: &Node, project: &Project) -> String {
     let names = &crate::export::codegen::Names::STANDARD;
     let mut defaults = vec![]; let mut focus = vec![];
-    // Carousel controllers (CarouselCodeGen 0x422410) only where a carousel is.
     let mut has_carousel = false;
     root.walk(&mut |n| has_carousel |= n.kind == Kind::Carousel);
-    // ... and where a Control Carousel action reaches one (actions::dart_lines).
     let mut calls = std::collections::HashSet::new();
     root.walk(&mut |n| for f in &n.flows {
         crate::action::walk(&f.actions, &mut |a| if let crate::core::model::Action::Do(c) = a { calls.insert(c.kind.clone()); });
     });
     has_carousel |= calls.contains("carousel");
     let carousels = if has_carousel { "  final Map<String, dynamic> _carouselControllers = {};\n" } else { "" };
-    // Item scroll controllers and positions listeners (scrollableStateCode 0x496b58) only where
-    // a list is moved by Scroll To Index.
     let mut has_positioned = false;
     root.walk(&mut |n| has_positioned |= crate::action::uses_positioned_list(project, n));
-    // Start at End (wrapInStartAtEnd 0x45c628) remembers per list that it jumped once.
     let mut starts_at_end = false;
     root.walk(&mut |n| starts_at_end |= crate::widget::list_view::starts_at_end_as_plain_list(project, n));
     let start_at_end = if starts_at_end { "  final Map<String, bool> _startAtEndApplied = {};\n" } else { "" };
-    // The data tables' controllers (PaginatedDataTableCodeGen.stateVarCode 0x3ebac0).
     let mut has_table = false;
     root.walk(&mut |n| has_table |= n.kind == Kind::PaginatedDataTable);
     let tables = if has_table { &names.apply("  final Map<String, «data_table_controller»<dynamic>> _dataTableControllers = {};\n") } else { "" };
-    // internalGenerateStateInfo (0x49d818) disposes the table's controller with the page.
     let table_dispose = if has_table { "    for (final controller in _dataTableControllers.values) { controller.dispose(); }\n" } else { "" };
-    // generateShaderAnimStateInfo (0x49ecb0): a running flag per shader a Shader Animation
-    // action drives (`bool <name>ShaderAnimRunning = false;`), kept here in one map by widget id.
     let shader_flags = if serde_json::to_string(root).unwrap_or_default().contains("\"shader_animation\"")
         || crate::action::shader_animation_targets(project).iter().any(|id| id.parse().ok().and_then(|id| root.find(id)).is_some()) {
         "  final Map<String, bool> _shaderAnimRunning = {};\n"
     } else {
         ""
     };
-    // The controllers the widget actions reach (actions::controller_fields).
     let tables = format!("{tables}{shader_flags}{}", crate::action::controller_fields(project, root));
-    // The Expandables' controllers (ExpandableCodeGen: ExpandableNotifier's controller, which Toggle Expandable
-    // toggles), disposed with the page.
     let mut has_expandable = calls.contains("toggle_expandable");
     root.walk(&mut |n| has_expandable |= n.kind == Kind::Expandable);
     let tables = if has_expandable { format!("{tables}  final Map<String, ExpandableController> _expandableControllers = {{}};\n") } else { tables };
     let table_dispose = if has_expandable { format!("{table_dispose}    for (final controller in _expandableControllers.values) {{ controller.dispose(); }}\n") } else { table_dispose.to_string() };
-    // On Scroll Direction Changed remembers each list's last direction (scrollLastDirectionFieldName 0x45d7a4).
     let directions = if crate::widget::list_view::uses_scroll_direction_trigger(root) { "  final Map<String, ScrollDirection> _scrollLastDirections = {};\n" } else { "" };
-    // internalGenerateStateInfo (0x49bad4): the values a page reads from its lists.
     let mut reads = (false, false, false);
     root.walk(&mut |n| {
         if n.kind == Kind::ListView {
@@ -2006,7 +1864,5 @@ pub fn widget_fields(root: &Node, project: &Project) -> String {
         if let Some(initial) = own.initial { defaults.push(format!("'{}': {}", n.id, initial(n))); }
         if own.focus { focus.push(format!("'{}': FocusNode()", n.id)); }
     });
-    // Signature controllers live in the state, keyed by widget id, so Clear Signatures
-    // and Upload Signature can reach them (createClearSignatureCode 0x1141cc0).
     format!("  final Map<String, dynamic> _values = {{{}}};\n  final Map<String, FocusNode> _focus = {{{}}};\n  final Map<String, dynamic> _signatures = {{}};\n  final Map<String, dynamic> _eventSubscriptions = {{}};\n  final Map<String, PageController> _pageControllers = {{}};\n  final Map<String, ScrollController> _scrollControllers = {{}};\n{}{}{}{}{}  void _variableChanged() {{ if (mounted) setState(() {{}}); }}\n  @override\n  void dispose() {{\n    {variable_services}.removeListener(_variableChanged);\n    for (final node in _focus.values) {{ node.dispose(); }}\n    for (final signature in _signatures.values) {{ signature.dispose(); }}\n    for (final subscription in _eventSubscriptions.values) {{ subscription.cancel(); }}\n    for (final controller in _pageControllers.values) {{ controller.dispose(); }}\n    for (final controller in _scrollControllers.values) {{ controller.dispose(); }}\n{}    super.dispose();\n  }}\n", defaults.join(", "), focus.join(", "), carousels, positioned, start_at_end, directions, tables, table_dispose, variable_services = names.variable_services)
 }

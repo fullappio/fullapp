@@ -1,11 +1,3 @@
-//! The Theme tab of the left panel, laid out as the original's (captures in
-//! shots/original/theme, MECHANICS.md §17): Preset Themes (a list of the 15 presets with their
-//! two colour dots, "Generated Theme" first, "Custom" once edited), Assets, Fonts (primary,
-//! secondary, mono, each with a searchable font list), Colors (Light / Dark) in four groups
-//! (Brand 12, Surfaces & Content 12, Status 8, Utility 2) with a colour picker, the Spacing /
-//! Corner Radius / Text Size sliders with their word ("Tight", "Subtle", "1.0x"), then the
-//! Spacing, Radii, Typography and Shadows constants.
-
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
 use fullapp_ui::chrome::{BORDER, MUTED, PANEL2, TEXT};
@@ -15,10 +7,8 @@ use crate::app::App;
 use crate::icons;
 use crate::model::Design;
 use crate::theme::{self, parse_hex, FontRole, Theme};
-/// where fields start, from the panel's content edge (label column)
 const FIELD_X: f32 = 85.0;
 
-/// The token groups of the Colors section, in the original's order.
 pub const COLOR_GROUPS: [(&str, &[&str]); 4] = [
     (
         "Brand",
@@ -32,7 +22,6 @@ pub const COLOR_GROUPS: [(&str, &[&str]); 4] = [
     ("Utility", &["transparent", "full_contrast"]),
 ];
 
-/// The fonts the original lists first in its font menu, then every family it offers.
 const TOP_FONTS: [&str; 13] = ["Inter", "Roboto", "Open Sans", "Lato", "Poppins", "Montserrat", "Noto Sans", "Source Sans 3", "Merriweather", "Work Sans", "Sora", "JetBrains Mono", "Geist"];
 
 pub fn all_fonts() -> Vec<&'static str> {
@@ -53,13 +42,10 @@ pub const WEIGHTS: [(u16, &str); 9] = [
     (900, "900 - Black"),
 ];
 
-/// "Primary Container" from "primary_container".
 pub fn token_title(t: &str) -> String {
     t.split('_').map(|w| w[..1].to_uppercase() + &w[1..]).collect::<Vec<_>>().join(" ")
 }
 
-/// What the Preset Themes field says: "Generated Theme" while the design has the theme it was
-/// made with, a preset's name while it has exactly that preset, else "Custom".
 pub fn preset_label(d: &Design) -> String {
     if theme::same_values(&d.theme, d.generated_theme.as_ref().unwrap_or(&d.theme)) {
         return "Generated Theme".into();
@@ -86,10 +72,6 @@ fn look(ui: &Ui) -> Look {
     }
 }
 
-
-
-/// A section head as Build's ("Fonts (3)", bold, its chevron at the right) under the separator
-/// of the section above. Returns whether it is open.
 fn header(ui: &mut Ui, id: &str, title: &str, count: Option<usize>, default_open: bool, first: bool) -> bool {
     let key = Id::new(("theme_section", id));
     let mut open = ui.data(|d| d.get_temp::<bool>(key)).unwrap_or(default_open);
@@ -112,7 +94,6 @@ fn header(ui: &mut Ui, id: &str, title: &str, count: Option<usize>, default_open
     open
 }
 
-/// A label at the left of a 30 px row, cut with "…" to the label column.
 fn row_label(ui: &Ui, r: Rect, text: &str, x: f32, max_w: f32) {
     let lk = look(ui);
     let mut job = egui::text::LayoutJob::simple_singleline(text.to_string(), kit::body(kit::LABEL_SIZE), lk.label);
@@ -124,12 +105,10 @@ fn row_label(ui: &Ui, r: Rect, text: &str, x: f32, max_w: f32) {
     ui.painter().galley(pos2(r.min.x + x, r.center().y - g.size().y / 2.0), g, lk.label);
 }
 
-/// A field's box (Build's).
 fn field_box(ui: &Ui, r: Rect, hovered: bool) {
     kit::field_frame(ui, r, hovered);
 }
 
-/// Build's dropdown over `r` with its text; returns the click response.
 fn drop_field(ui: &mut Ui, r: Rect, id: Id, text: &str) -> egui::Response {
     let resp = ui.interact(r, id, Sense::click());
     let edge = if resp.hovered() { kit::FIELD_EDGE_HOVER } else { kit::FIELD_EDGE };
@@ -142,7 +121,6 @@ fn drop_field(ui: &mut Ui, r: Rect, id: Id, text: &str) -> egui::Response {
     resp
 }
 
-/// A small checkerboard (transparent colours), clipped to `r`.
 fn checker(ui: &Ui, r: Rect) {
     let p = ui.painter().with_clip_rect(r);
     p.rect_filled(r, 0, Color32::WHITE);
@@ -160,7 +138,6 @@ fn checker(ui: &Ui, r: Rect) {
     }
 }
 
-/// "#RRGGBB" or "#RRGGBBAA" as straight (not premultiplied) red, green, blue, alpha.
 pub fn rgba_of(hex: &str) -> [u8; 4] {
     let h = hex.trim().trim_start_matches('#');
     let byte = |i: usize| u8::from_str_radix(h.get(i..i + 2).unwrap_or("00"), 16).unwrap_or(0);
@@ -171,7 +148,6 @@ pub fn rgba_of(hex: &str) -> [u8; 4] {
     }
 }
 
-/// "#RRGGBB" when opaque, else "#RRGGBBAA" (the original's notation).
 pub fn hex_of(c: [u8; 4]) -> String {
     if c[3] == 255 {
         format!("#{:02X}{:02X}{:02X}", c[0], c[1], c[2])
@@ -180,8 +156,6 @@ pub fn hex_of(c: [u8; 4]) -> String {
     }
 }
 
-/// The swatch: the colour, or for a see-through one the solid colour on its left half and
-/// the colour over a checkerboard on its right half (as the original draws it).
 fn swatch(ui: &Ui, sw: Rect, c: [u8; 4]) {
     let solid = Color32::from_rgb(c[0], c[1], c[2]);
     if c[3] < 255 {
@@ -194,7 +168,6 @@ fn swatch(ui: &Ui, sw: Rect, c: [u8; 4]) {
     ui.painter().rect_stroke(sw, 4, Stroke::new(1.0, tone(ui, kit::FIELD_EDGE_HOVER)), StrokeKind::Inside);
 }
 
-/// The colour field: swatch, #RRGGBB, opacity %.
 fn color_field(ui: &mut Ui, r: Rect, id: Id, c: [u8; 4]) -> egui::Response {
     let resp = ui.interact(r, id, Sense::click());
     field_box(ui, r, false);
@@ -206,18 +179,14 @@ fn color_field(ui: &mut Ui, r: Rect, id: Id, c: [u8; 4]) -> egui::Response {
     resp
 }
 
-/// The original's colour picker: saturation/brightness square, hue bar, opacity bar and a
-/// hex row. Works on straight RGBA; returns the new colour when changed.
 fn color_picker(ui: &mut Ui, key: Id, c: [u8; 4]) -> Option<[u8; 4]> {
     let from = |c: [u8; 4]| egui::ecolor::Hsva::from_srgba_unmultiplied(c);
     let mut hsva: egui::ecolor::Hsva = ui.data(|d| d.get_temp::<[f32; 4]>(key)).map(|v| egui::ecolor::Hsva::new(v[0], v[1], v[2], v[3])).unwrap_or_else(|| from(c));
-    // keep the hue the person chose while the colour is grey
     if hsva.to_srgba_unmultiplied() != c {
         hsva = from(c);
     }
     let mut changed = false;
     let w = 256.0;
-    // saturation / value square
     let (sq, resp) = ui.allocate_exact_size(vec2(w, 178.0), Sense::click_and_drag());
     let hue: Color32 = egui::ecolor::Hsva::new(hsva.h, 1.0, 1.0, 1.0).into();
     let mut mesh = egui::Mesh::default();
@@ -248,7 +217,6 @@ fn color_picker(ui: &mut Ui, key: Id, c: [u8; 4]) -> Option<[u8; 4]> {
     ui.painter().circle_stroke(knob, 7.0, Stroke::new(1.5, Color32::WHITE));
     ui.painter().circle_stroke(knob, 8.0, Stroke::new(0.5, Color32::from_black_alpha(90)));
     ui.add_space(18.0);
-    // hue bar
     let bar = |ui: &mut Ui| -> (Rect, egui::Response) {
         let (r, resp) = ui.allocate_exact_size(vec2(w, 14.0), Sense::click_and_drag());
         (Rect::from_min_max(pos2(r.min.x + 14.0, r.center().y - 3.0), pos2(r.max.x - 14.0, r.center().y + 3.0)), resp)
@@ -279,7 +247,6 @@ fn color_picker(ui: &mut Ui, key: Id, c: [u8; 4]) -> Option<[u8; 4]> {
     ui.painter().circle_filled(hk, 7.0, hue);
     ui.painter().circle_stroke(hk, 7.0, Stroke::new(2.0, Color32::WHITE));
     ui.add_space(6.0);
-    // opacity bar
     let (ab, aresp) = bar(ui);
     checker(ui, ab);
     let solid: Color32 = egui::ecolor::Hsva::new(hsva.h, hsva.s, hsva.v, 1.0).into();
@@ -301,7 +268,6 @@ fn color_picker(ui: &mut Ui, key: Id, c: [u8; 4]) -> Option<[u8; 4]> {
     ui.painter().circle_filled(ak, 7.0, solid);
     ui.painter().circle_stroke(ak, 7.0, Stroke::new(2.0, Color32::WHITE));
     ui.add_space(12.0);
-    // hex row
     let (hr, _) = ui.allocate_exact_size(vec2(w, 29.0), Sense::hover());
     field_box(ui, hr, false);
     let now = hsva.to_srgba_unmultiplied();
@@ -335,7 +301,6 @@ fn color_picker(ui: &mut Ui, key: Id, c: [u8; 4]) -> Option<[u8; 4]> {
     }
 }
 
-/// Build's slider. Value 0..1; returns it while dragged or clicked.
 fn slider(ui: &mut Ui, id: Id, v: f32) -> Option<f32> {
     let w = ui.available_width();
     let (r, _) = ui.allocate_exact_size(vec2(w, 20.0), Sense::hover());
@@ -353,7 +318,6 @@ fn slider(ui: &mut Ui, id: Id, v: f32) -> Option<f32> {
     out
 }
 
-/// The chip at the right above a slider ("Tight", "1.0x").
 fn chip(ui: &mut Ui, text: &str) {
     let w = ui.available_width();
     let (r, _) = ui.allocate_exact_size(vec2(w, 20.0), Sense::hover());
@@ -363,7 +327,6 @@ fn chip(ui: &mut Ui, text: &str) {
     ui.painter().galley(pos2(cr.min.x + 7.0, cr.center().y - g.size().y / 2.0), g, tone(ui, MUTED));
 }
 
-/// A label + number field row (the constants), 30 px, 8 px apart.
 fn num_row(ui: &mut Ui, id: Id, label: &str, label_x: f32, field_x: f32, v: f32) -> Option<f32> {
     let w = ui.available_width();
     let (r, _) = ui.allocate_exact_size(vec2(w, 30.0), Sense::hover());
@@ -418,7 +381,6 @@ impl App {
         let w = ui.available_width();
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
 
-        // ---------------------------------------------------------------- Preset Themes
         let presets = theme::presets();
         ui.add_space(2.0);
         if header(ui, "presets", "Preset Themes", Some(presets.len()), true, true) {
@@ -461,14 +423,12 @@ impl App {
             ui.add_space(6.0);
         }
 
-        // ---------------------------------------------------------------- Assets
         if header(ui, "assets", "Assets", Some(0), false, false) {
             let (r, _) = ui.allocate_exact_size(vec2(w, 18.0), Sense::hover());
             ui.painter().text(pos2(r.min.x, r.center().y), Align2::LEFT_CENTER, "No assets yet.", kit::body(kit::BODY_SIZE), lk.label);
             ui.add_space(6.0);
         }
 
-        // ---------------------------------------------------------------- Fonts
         if header(ui, "fonts", "Fonts", Some(3), true, false) {
             for role in [FontRole::Primary, FontRole::Secondary, FontRole::Mono] {
                 let (r, _) = ui.allocate_exact_size(vec2(w, 30.0), Sense::hover());
@@ -483,7 +443,6 @@ impl App {
             }
         }
 
-        // ---------------------------------------------------------------- Colors
         let title = if dark { "Colors (Dark)" } else { "Colors (Light)" };
         if header(ui, "colors", title, Some(theme::COLOR_TOKENS.len()), true, false) {
             for (gi, (gname, toks)) in COLOR_GROUPS.iter().enumerate() {
@@ -517,7 +476,6 @@ impl App {
             }
         }
 
-        // ---------------------------------------------------------------- sliders
         if header(ui, "spacing", "Spacing", None, true, false) {
             let v = th.spacing_value();
             chip(ui, theme::step_label(v, false));
@@ -545,7 +503,6 @@ impl App {
             ui.add_space(6.0);
         }
 
-        // ---------------------------------------------------------------- constants
         let spacing = th.spacing_scale();
         if header(ui, "spacing_consts", "Spacing Constants", Some(spacing.len()), false, false) {
             let mut sp = spacing.clone();
@@ -590,7 +547,6 @@ impl App {
                 if open {
                     ui.add_space(4.0);
                     let mut ch = false;
-                    // font
                     let (fr0, _) = ui.allocate_exact_size(vec2(w, 30.0), Sense::hover());
                     row_label(ui, fr0, "font", 8.0, 80.0);
                     let fr = Rect::from_min_max(pos2(fr0.min.x + 90.0, fr0.min.y), fr0.max);
@@ -604,7 +560,6 @@ impl App {
                         }
                     });
                     ui.add_space(8.0);
-                    // size
                     let (sr0, _) = ui.allocate_exact_size(vec2(w, 30.0), Sense::hover());
                     row_label(ui, sr0, "size", 8.0, 80.0);
                     if let Some(n) = number_box(ui, Rect::from_min_max(pos2(sr0.min.x + 90.0, sr0.min.y), sr0.max), Id::new(("theme_typo_size", name.as_str())), ts.size) {
@@ -612,7 +567,6 @@ impl App {
                         ch = true;
                     }
                     ui.add_space(8.0);
-                    // weight
                     let (wr0, _) = ui.allocate_exact_size(vec2(w, 30.0), Sense::hover());
                     row_label(ui, wr0, "weight", 8.0, 80.0);
                     let wl = WEIGHTS.iter().find(|(x, _)| *x == ts.weight).map(|(_, l)| l.to_string()).unwrap_or_else(|| ts.weight.to_string());
@@ -627,7 +581,6 @@ impl App {
                         }
                     });
                     ui.add_space(8.0);
-                    // line height
                     let (hr0, _) = ui.allocate_exact_size(vec2(w, 30.0), Sense::hover());
                     row_label(ui, hr0, "height", 8.0, 80.0);
                     if let Some(n) = number_box(ui, Rect::from_min_max(pos2(hr0.min.x + 90.0, hr0.min.y), hr0.max), Id::new(("theme_typo_height", name.as_str())), ts.height) {
@@ -650,7 +603,6 @@ impl App {
                 icons::lucide(ui.painter(), pos2(r.min.x + 5.0, r.center().y), 12.0, if open { "chevron-down" } else { "chevron-right" }, lk.label);
                 ui.painter().text(pos2(r.min.x + 16.0, r.center().y), Align2::LEFT_CENTER, *name, kit::body(kit::ROW_SIZE), lk.text);
                 if *name != "none" {
-                    // a small white square wearing the shadow
                     let sq = Rect::from_min_size(pos2(r.max.x - 20.0, r.center().y - 10.0), vec2(20.0, 20.0));
                     let s = th.shadow(name);
                     if s.color.a() > 0 {
@@ -707,12 +659,10 @@ impl App {
             }
             ui.add_space(6.0);
         }
-        // the separator under the last section
         ui.add_space(2.0);
         kit::separator(ui);
 
         if th != snap.theme || dark != snap.dark {
-            // fonts of a newly chosen theme start loading at once
             for role in FontRole::ALL {
                 crate::gfonts::request(th.font_for(role));
             }
@@ -722,12 +672,10 @@ impl App {
                 d.dark = dark;
             }
         }
-        // keep `dark` editable from the top bar's sun / moon toggle (the original's place)
         let _ = &mut dark;
     }
 }
 
-/// A colour field that shows the full #RRGGBBAA (the shadows' colour rows).
 fn color_field_hex8(ui: &mut Ui, r: Rect, id: Id, c: [u8; 4]) -> egui::Response {
     let resp = ui.interact(r, id, Sense::click());
     field_box(ui, r, false);
@@ -738,8 +686,6 @@ fn color_field_hex8(ui: &mut Ui, r: Rect, id: Id, c: [u8; 4]) -> egui::Response 
     resp
 }
 
-/// The font menu under a font field: a search box and the families, each written in its own
-/// font when it is on this computer (the first ones are fetched when the menu opens).
 fn font_menu(ui: &mut Ui, resp: &egui::Response, id: &str, current: &str) -> Option<String> {
     let mut pick = None;
     let lk = look(ui);

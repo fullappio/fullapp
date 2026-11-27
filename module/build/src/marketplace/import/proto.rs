@@ -1,18 +1,7 @@
-//! The templates' sources (`templates/<id>.pbtxt`): FlutterFlow's project proto, serialized, read as the proto3 JSON
-//! FlutterFlow's own Dart classes write (`toProto3Json`): field names, enum names, 64-bit integers as text, whole
-//! numbers written without decimals, timestamps as RFC 3339 text, the unknown fields and enum values left out.
-//!
-//! The proto's definition isn't published: what each field number means is learned from the templates themselves
-//! (`learn`), which existed twice when FlutterFlow's classes were at hand: serialized, and as their JSON. The schema
-//! (`schema.json`) names each field by the message it sits in, a message being known by the fields that lead to it
-//! (`^FFProject/widgetClasses{}/node/children/children+`, a field inside itself marked once); a field whose meaning
-//! the last field names don't settle is looked up with more of them (`Schema::field`).
-
 use super::json::{Obj, J};
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-/// One field of a serialized message.
 #[derive(Clone, Copy, Debug)]
 pub enum Wire<'a> {
     Varint(u64),
@@ -47,7 +36,6 @@ pub fn varint(b: &[u8], i: &mut usize) -> Option<u64> {
     }
 }
 
-/// The fields of a message as (number, value), or None when `b` isn't one.
 pub fn parse(b: &[u8]) -> Option<Vec<(u32, Wire<'_>)>> {
     let mut out = vec![];
     let mut i = 0;
@@ -82,15 +70,11 @@ pub fn parse(b: &[u8]) -> Option<Vec<(u32, Wire<'_>)>> {
     Some(out)
 }
 
-/// What a field's value is, as the JSON writes it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Scalar {
     Bool,
-    /// int32 or uint32: a number.
     Int,
-    /// int64: a signed number as text.
     Int64,
-    /// uint64: a number as text.
     UInt64,
     SInt32,
     SInt64,
@@ -103,7 +87,6 @@ pub enum Scalar {
     SFixed32,
     String,
     Bytes,
-    /// google.protobuf.Timestamp: RFC 3339 text.
     Timestamp,
 }
 
@@ -121,7 +104,6 @@ impl Scalar {
         SCALARS.iter().find(|(_, n)| *n == name).map(|(s, _)| *s)
     }
 
-    /// The wire type of one value of this kind (packed lists hold them one after the other).
     pub fn wire(self) -> u8 {
         match self {
             Scalar::Bool | Scalar::Int | Scalar::Int64 | Scalar::UInt64 | Scalar::SInt32 | Scalar::SInt64 | Scalar::Enum => 0,
@@ -132,12 +114,10 @@ impl Scalar {
     }
 }
 
-/// A field's kind.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Kind {
     Scalar(Scalar),
     Message,
-    /// A map: its key (string, or a number written as text) and its value (a message, else a scalar).
     Map { int_key: bool, value: Option<Scalar> },
 }
 
@@ -162,8 +142,6 @@ impl Kind {
     }
 }
 
-/// A field of the schema: its name (None: a field FlutterFlow's classes didn't know, left out), its kind for each
-/// wire type it is written with, whether the JSON lists it, and its enum's values.
 #[derive(Clone, Debug, Default)]
 pub struct Field {
     pub name: Option<String>,
@@ -175,24 +153,19 @@ pub struct Field {
 impl Field {
     fn kind(&self, wire: u8) -> Option<&Kind> {
         self.kinds.iter().find(|(w, _)| *w == wire).map(|(_, k)| k)
-            // A packed list of numbers: written as one length-delimited value.
             .or_else(|| (wire == 2).then(|| self.kinds.iter().find(|(_, k)| matches!(k, Kind::Scalar(s) if s.wire() != 2)).map(|(_, k)| k)).flatten())
     }
 }
 
-/// The learned schema: the fields of the messages known by their context (the last field names leading to them).
 #[derive(Default)]
 pub struct Schema {
     pub contexts: HashMap<String, HashMap<u32, Field>>,
-    /// Contexts whose fields need a longer one: (context, field number).
     pub ambiguous: std::collections::HashSet<(String, u32)>,
     pub depth: usize,
 }
 
-/// The longest context a field is looked up with.
 pub const DEPTH: usize = 12;
 
-/// The path to a message, a field repeated inside itself (`children/children`) counted once.
 #[derive(Clone, Default)]
 pub struct Path(pub Vec<String>);
 
@@ -201,9 +174,6 @@ impl Path {
         Path(vec![format!("^{schema}")])
     }
 
-    /// The path to a field's message: a field inside a field of the same name is marked (`children`, then
-    /// `children+` however deep the tree goes), so a message holding a list of its own name
-    /// (`customCodeLibraries.customCodeLibraries`) isn't taken for the list's items.
     pub fn child(&self, name: &str) -> Self {
         let mut p = self.clone();
         let again = format!("{name}+");
@@ -215,7 +185,6 @@ impl Path {
         p
     }
 
-    /// Its contexts, the shortest first.
     pub fn contexts(&self, depth: usize) -> Vec<String> {
         let n = self.0.len();
         (1..=depth.min(n)).map(|l| self.0[n - l..].join("/")).collect()
@@ -223,7 +192,6 @@ impl Path {
 }
 
 impl Schema {
-    /// The schema FullApp reads the templates with (`schema.json`, written by `learn`).
     pub fn builtin() -> &'static Schema {
         static SCHEMA: OnceLock<Schema> = OnceLock::new();
         SCHEMA.get_or_init(|| Schema::read(include_str!("schema.json")).expect("schema.json"))
@@ -239,7 +207,6 @@ impl Schema {
             let mut out = HashMap::new();
             for (tag, f) in fields.as_object().ok_or("fields")? {
                 let tag: u32 = tag.parse().map_err(|_| "tag")?;
-                // [name, "repeated"/"", [[wire, kind], …], enum, "ambiguous"?]
                 let a = f.as_array().ok_or("field")?;
                 let field = Field {
                     name: a[0].as_str().map(str::to_string),
@@ -257,8 +224,6 @@ impl Schema {
         Ok(schema)
     }
 
-    /// Field `tag` of the message at `contexts` (shortest first): the shortest context that settles it, else the
-    /// longest one known.
     pub fn field(&self, contexts: &[String], tag: u32) -> Option<&Field> {
         let mut best = None;
         for ctx in contexts {
@@ -276,7 +241,6 @@ fn zigzag(v: u64) -> i64 {
     ((v >> 1) as i64) ^ -((v & 1) as i64)
 }
 
-/// A decimal number as FlutterFlow's JSON writes it: whole numbers without decimals, NaN and infinities as text.
 pub fn double_json(f: f64) -> J {
     if f.is_nan() {
         J::Str("NaN".into())
@@ -289,11 +253,9 @@ pub fn double_json(f: f64) -> J {
     }
 }
 
-/// RFC 3339 text of a timestamp, its fraction in milli-, micro- or nanoseconds as needed.
 pub fn timestamp(seconds: i64, nanos: i64) -> String {
     let days = seconds.div_euclid(86400);
     let secs = seconds.rem_euclid(86400);
-    // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
     let z = days + 719468;
     let era = z.div_euclid(146097);
     let doe = z.rem_euclid(146097);
@@ -334,7 +296,6 @@ pub fn base64(b: &[u8]) -> String {
     out
 }
 
-/// A scalar value read from the wire, as the JSON writes it (None: an enum value the schema doesn't know).
 pub fn scalar(kind: Scalar, wire: Wire, values: &HashMap<u64, String>) -> Option<J> {
     Some(match (kind, wire) {
         (Scalar::Bool, Wire::Varint(v)) => J::Bool(v != 0),
@@ -367,7 +328,6 @@ pub fn scalar(kind: Scalar, wire: Wire, values: &HashMap<u64, String>) -> Option
     })
 }
 
-/// The values a packed list holds.
 pub fn unpack(kind: Scalar, b: &[u8]) -> Vec<Wire<'_>> {
     let mut out = vec![];
     let mut i = 0;
@@ -397,7 +357,6 @@ pub fn unpack(kind: Scalar, b: &[u8]) -> Vec<Wire<'_>> {
     out
 }
 
-/// The text field `name` of a serialized `schema` message's root (a library's project name), read without the rest.
 pub fn root_text(bytes: &[u8], schema: &str, name: &str) -> Option<String> {
     let s = Schema::builtin();
     let contexts = Path::root(schema).contexts(s.depth);
@@ -412,9 +371,6 @@ pub fn root_text(bytes: &[u8], schema: &str, name: &str) -> Option<String> {
     found
 }
 
-/// The fields of a serialized `schema` message the learned schema doesn't know at all (`<message context> #<number>`):
-/// a field FlutterFlow added since the schema was learned, which `decode` leaves out. (The fields FlutterFlow's
-/// classes didn't know either are known, without a name.)
 pub fn unknown_fields(bytes: &[u8], schema: &str) -> std::collections::BTreeSet<String> {
     let mut out = std::collections::BTreeSet::new();
     unknown_in(Schema::builtin(), bytes, &Path::root(schema), &mut out);
@@ -444,8 +400,6 @@ fn unknown_in(s: &Schema, bytes: &[u8], path: &Path, out: &mut std::collections:
     }
 }
 
-/// A template's source read as FlutterFlow's JSON of it, `schema` its message (FFProject, FFWidgetClass,
-/// FFCustomCode).
 pub fn decode(bytes: &[u8], schema: &str) -> Result<J, String> {
     decode_with(Schema::builtin(), bytes, schema)
 }
@@ -457,7 +411,6 @@ pub fn decode_with(s: &Schema, bytes: &[u8], schema: &str) -> Result<J, String> 
 fn message(s: &Schema, bytes: &[u8], path: &Path) -> Option<Obj> {
     let fields = parse(bytes)?;
     let contexts = path.contexts(s.depth);
-    // The values of each field in their order, the fields in the order of their numbers.
     let mut by_tag: Vec<(u32, Vec<Wire>)> = vec![];
     for (tag, w) in fields {
         match by_tag.iter_mut().find(|(t, _)| *t == tag) {
@@ -525,14 +478,12 @@ fn value(s: &Schema, field: &Field, name: &str, values: &[Wire], path: &Path) ->
             (!out.is_empty()).then_some(J::Arr(out))
         }
         Kind::Message => {
-            // A message written in parts is their merge: the parts one after the other.
             let parts: Vec<&[u8]> = values.iter().filter_map(|w| if let Wire::Len(b) = w { Some(*b) } else { None }).collect();
             let joined;
             let bytes = if parts.len() == 1 { parts[0] } else { joined = parts.concat(); &joined };
             Some(J::Obj(message(s, bytes, &path.child(name))?))
         }
         Kind::Scalar(_) => {
-            // The last value it was given (an unknown enum value leaves the one before).
             values.iter().rev().find_map(|w| match field.kind(w.code())? {
                 Kind::Scalar(k) => scalar(*k, *w, &field.values),
                 _ => None,
@@ -541,7 +492,6 @@ fn value(s: &Schema, field: &Field, name: &str, values: &[Wire], path: &Path) ->
     }
 }
 
-/// The value a map's entry has when its value isn't written.
 pub fn default_scalar(kind: Scalar, values: &HashMap<u64, String>) -> J {
     match kind {
         Scalar::Bool => J::Bool(false),

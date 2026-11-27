@@ -1,21 +1,14 @@
-//! The Templates page's listings, read from the marketplace's catalogue snapshot (`catalog.json`, the published
-//! items as the marketplace's Firestore gives them) and its media (`media/<sha256 of the address>.<ext>`), and the
-//! listings' cover thumbnails, made once in FullApp's cache.
-
 use sha2::{Digest, Sha256};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-/// Published cards in the marketplace's Featured collections at capture time.
 const FEATURED: &[&str] = &["1Eeqnrfmq7mxFo2Y9B1Z", "ITGGXshlBT1ydLn42xDJ", "WfNCaCxXYzYt1jEofZmL", "ZVBmWMGpXe6vqnASRHDA", "7zGelBCZegMNkfBNRGET",
     "8doEh16pNyhYwDF0WEID", "cNlm0zWW1Nfq11cFXBmp", "dm1cuOwYzDv6yQL2QOFb"];
 
-/// A listing's identifier as the catalogue writes them (also a file name: letters and digits only).
 pub fn valid_id(id: &str) -> bool {
     !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric())
 }
 
-/// The catalogue's listings, as published.
 pub fn raw_items(root: &Path) -> Result<Vec<Value>, String> {
     let path = root.join("catalog.json");
     let text = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -26,7 +19,6 @@ pub fn raw_items(root: &Path) -> Result<Vec<Value>, String> {
     }
 }
 
-/// Where the catalogue's picture at `url` is kept: `media/<first 2>/<sha256 of the address><extension>`.
 pub fn media_path(url: &str) -> String {
     let key = hex(&Sha256::digest(url.as_bytes()));
     let path = url.split(['?', '#']).next().unwrap_or("");
@@ -44,7 +36,6 @@ pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// Python's `urllib.parse.unquote`: `%XX` sequences decoded as UTF-8 (invalid ones replaced).
 pub fn percent_decode(s: &str) -> String {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
@@ -73,7 +64,6 @@ fn list(item: &Value, key: &str) -> Value {
     }
 }
 
-/// The addresses in their order, each once, empty ones left out.
 fn distinct<'a>(urls: impl IntoIterator<Item = &'a Value>) -> Vec<String> {
     let mut out: Vec<String> = vec![];
     for u in urls {
@@ -86,8 +76,6 @@ fn distinct<'a>(urls: impl IntoIterator<Item = &'a Value>) -> Vec<String> {
     out
 }
 
-/// One listing as the Templates page reads it (`local_marketplace::Listing`); `available`: its source is in the
-/// marketplace folder.
 pub fn listing(item: &Value, available: bool) -> Value {
     let id = text(item, "objectID");
     let name = text(item, "name");
@@ -136,7 +124,6 @@ pub fn listing(item: &Value, available: bool) -> Value {
     })
 }
 
-/// The catalogue's listings of `root`, the most added first (then by name): what the Templates page shows.
 pub fn listings(root: &Path) -> Result<Vec<Value>, String> {
     let items = raw_items(root)?;
     let sources = super::Sources::from_items(root, &items);
@@ -151,14 +138,10 @@ pub fn listings(root: &Path) -> Result<Vec<Value>, String> {
     Ok(out)
 }
 
-/// The folder of the listings' cover thumbnails.
 fn thumbnails_dir() -> PathBuf {
     crate::brand::cache_dir().join("marketplace-thumbnails")
 }
 
-/// The cover thumbnail of a listing (360 × 230 at most, JPEG), made from `cover` (a file of the marketplace's media)
-/// when it is missing or older than the cover; None when the picture can't be read. It is named by the cover too
-/// (`<id>-<start of the cover's name>.jpg`): a new cover (« Update marketplace ») gets its own.
 pub fn thumbnail(id: &str, cover: &Path) -> Option<PathBuf> {
     if !valid_id(id) {
         return None;

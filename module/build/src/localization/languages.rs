@@ -1,5 +1,3 @@
-//! ISO 639-1 language catalogue plus common locale variants.
-
 pub const CATALOG: &[(&str, &str)] = &[
     ("ab", "Abkhazian"),
     ("aa", "Afar"),

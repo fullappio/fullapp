@@ -1,49 +1,24 @@
-//! A marketplace template's widgets, components, theme and custom code brought to the current FlutterFlow format.
-//!
-//! The templates are stored as FlutterFlow saved them, often years ago: their values sit in the proto's old fields
-//! (`text: {legacyText: "Sign In"}`, `padding: {legacyTop: 24}`, `opacity: {legacyOpacity: 1}`), which FlutterFlow's
-//! editor migrates when a project is opened, while « Download Project YAMLs » (what `ff_import` reads) writes the
-//! current ones (`textValue: {inputValue: "Sign In"}`, `topValue: {inputValue: 24}`). This does that migration:
-//!
-//! - the general rule, true of 300 000 values in the 629 templates: `legacyFoo: v` → `fooValue: {inputValue: v}`;
-//! - the fields with another form, by name (`TEXT_FIELDS`…) or by name and parent (animation values, gradients…);
-//! - the bindings of the old format, `props.legacyOverrides: [{tagPath, variable}]`: each tagPath (proto field
-//!   numbers, named with `legacy_tags.json`, see `schema::learn`) points at the value it binds, which gets the variable;
-//! - old references by key or name (`legacyNodeKey`, `legacyComponentClassKey`, `legacyFfWidgetClass`) → `…KeyRef`;
-//! - old types (`legacyType`, `legacyIsList`, `legacyCollectionIdentifier`…) → `dataType`.
-//!
-//! The actions (`triggerActions`, `legacyActions`), the routing (authPageInfo, the pages' order, the initial page),
-//! the backend collections and the API config are migrated by `logic`: they are left as they are here.
-//!
-//! Nothing is dropped without being counted: `Report` counts every field migrated, the obsolete ones left out
-//! (`OBSOLETE`, settings of the editor itself) and lists anything that couldn't be placed (`lost`, expected empty).
-
 use super::json::{key_ref, obj, J, Obj};
 use indexmap::IndexMap;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::OnceLock;
 
-/// The field numbers of the widget properties (`props`), by message: `{"props.text": {"1": "legacyText", …}}`.
 fn tags() -> &'static HashMap<String, HashMap<String, String>> {
     static TAGS: OnceLock<HashMap<String, HashMap<String, String>>> = OnceLock::new();
     TAGS.get_or_init(|| serde_json::from_str(include_str!("legacy_tags.json")).expect("legacy_tags.json"))
 }
 
-/// Subtrees migrated elsewhere (`logic`) or not FlutterFlow values.
 const SKIP: &[&str] = &["triggerActions", "legacyActions", "editMetadata"];
-/// Fields of the editor's own housekeeping, with no meaning in the project's content.
 const OBSOLETE: &[&str] = &["legacyHasMigrated", "legacyMigratedToNullSafety", "legacyUseLegacyFolders", "legacyNullSafety",
     "legacyVisibleToTeam", "legacyRandomData", "legacyAnimationKey", "legacyHasBeenUpdated"];
 const SUBTYPE: &[(&str, &str)] = &[("legacyCollectionIdentifier", "collectionIdentifier"), ("legacyDataStructIdentifier", "dataStructIdentifier"),
     ("legacyEnumIdentifier", "enumIdentifier"), ("legacyTableIdentifier", "tableIdentifier"), ("legacySqliteQueryIdentifier", "sqliteQueryIdentifier")];
-/// Animation effects and generated data keep their numbers as text: `{inputValue: {serializedValue: "600"}}`.
 const SERIALIZED_PARENTS: &[&str] = &["effects", "animations", "fade", "slide", "move", "scale", "rotate", "tilt", "shake", "saturate",
     "blur", "randomData", "integer", "double", "shimmer", "flipH", "flipV", "rotate3d"];
 const SERIALIZED_KEYS: &[&str] = &["legacyBegin", "legacyEnd", "legacyBeginDx", "legacyBeginDy", "legacyEndDx", "legacyEndDy",
     "legacyDuration", "legacyDelay", "legacyBeginVertical", "legacyBeginHorizontal", "legacyEndVertical",
     "legacyEndHorizontal", "legacyHz", "legacyOffsetDx", "legacyOffsetDy", "legacyRotationDegrees",
     "legacyMinLength", "legacyMaxLength", "legacyMin", "legacyMax", "legacyAngle", "legacySize"];
-/// Texts kept as plain strings in the old format, now a text value of their own.
 const TEXT_FIELDS: &[(&str, &str)] = &[("legacyHintText", "hintText"), ("legacyLabelText", "labelText"), ("legacyInitialText", "initialText"),
     ("legacyLabel", "label"), ("legacyTitle", "title"), ("legacySubtitle", "subtitle"), ("legacyDismissText", "dismissText"),
     ("legacyMessage", "message")];
@@ -57,7 +32,6 @@ fn text_field(key: &str) -> Option<&'static str> {
     TEXT_FIELDS.iter().find(|(k, _)| *k == key).map(|(_, v)| *v)
 }
 
-/// What the migration did: fields migrated and obsolete (counted), the values it couldn't place (by kind).
 #[derive(Default, Debug, Clone)]
 pub struct Report {
     pub migrated: usize,
@@ -71,7 +45,6 @@ impl Report {
         *self.lost.entry(what).or_default() += 1;
     }
 
-    /// `fullapp-migration.json`.
     pub fn as_json(&self) -> J {
         obj([("migrated", J::Int(self.migrated as i64)), ("obsolete", J::Int(self.obsolete as i64)),
             ("lost", J::Obj(self.lost.iter().map(|(k, n)| (k.clone(), J::Int(*n as i64))).collect())), ("overrides", J::Int(self.overrides as i64))])
@@ -86,7 +59,6 @@ pub(super) fn lower(name: &str) -> String {
     }
 }
 
-/// Python's `str(v)` of a number kept as text: `600.0` → "600", `true` → "true".
 fn number_text(v: &J) -> String {
     match v {
         J::Float(f) if f.is_finite() && f.fract() == 0.0 => format!("{}", *f as i64),
@@ -102,12 +74,10 @@ fn text_value(v: J) -> J {
     }
 }
 
-/// legacyFoo → fooValue (legacyLegacyFoo → legacyFooValue: the field was renamed twice).
 fn default_name(key: &str) -> String {
     lower(&key["legacy".len()..]) + "Value"
 }
 
-/// Python's `key[6:]`: the name without « legacy ».
 fn after_legacy(key: &str) -> &str {
     key.get(6..).unwrap_or("")
 }
@@ -116,16 +86,12 @@ fn pop(d: &mut Obj, key: &str) -> Option<J> {
     d.shift_remove(key)
 }
 
-/// `d.setdefault(key, {})` read as an object (None when the key holds something else).
 fn setdefault_obj<'a>(d: &'a mut Obj, key: &str) -> Option<&'a mut Obj> {
     d.entry(key.to_string()).or_insert_with(|| J::Obj(Obj::new())).as_obj_mut()
 }
 
 struct Migration {
     report: Report,
-    /// Components by name, for the oldest references (`legacyFfWidgetClass: "NavBarWithMiddleButton"`), as the key of
-    /// their root widget: the archive names a component by it (`component/id-<root key>`), and the oldest projects key
-    /// their classes by name (`widgetClasses: {messagePreview: {node: {key: Container_dr31gpj7}}}`).
     components: HashMap<Option<String>, J>,
 }
 
@@ -145,15 +111,11 @@ impl Migration {
         Self { report: Report::default(), components }
     }
 
-    // ------------------------------------------------------------------ types
-
-    /// legacyType & co. → dataType (a list: listType; a collection, struct or enum: subType).
     fn types(&mut self, d: &mut Obj, parent: &str) {
         if !d.contains_key("legacyType") && !SUBTYPE.iter().any(|(k, _)| d.contains_key(*k)) {
             return;
         }
         if parent == "widgetProperty" {
-            // Which of its values a property pass holds (ICON, COLOR, DIMENSIONS): said by the value itself now.
             pop(d, "legacyType");
             self.report.obsolete += 1;
             return;
@@ -198,9 +160,6 @@ impl Migration {
         self.report.migrated += 1;
     }
 
-    // ------------------------------------------------------------------ overrides
-
-    /// props.legacyOverrides: each variable set on the value its tagPath names (resolved by `legacy_tags.json`).
     fn place_overrides(&mut self, props: &mut Obj) {
         let overrides = pop(props, "legacyOverrides").filter(J::truthy);
         for o in overrides.as_ref().map(J::items).unwrap_or(&[]) {
@@ -239,7 +198,6 @@ impl Migration {
             let value = d.get(&new);
             let value_is_obj = value.is_some_and(J::is_obj);
             if new == "optionsLabels" || value.and_then(J::as_obj).is_some_and(|v| !(v.contains_key("inputValue") || v.contains_key("mostRecentInputValue") || new.ends_with("Value"))) {
-                // A message bound whole (an icon a component's caller passes, a list of labels).
                 if !value_is_obj && !d.contains_key(&new) {
                     d.insert(new.clone(), J::Obj(Obj::new()));
                 }
@@ -251,8 +209,6 @@ impl Migration {
             let mut recent = None;
             if let Some(input) = value.and_then(|v| v.get("inputValue")) {
                 recent = Some(input.clone());
-                // A bound picture: FlutterFlow's builder keeps showing the one it had (Meal Planner's meal cards), as
-                // the variable's UI Builder value.
                 if new == "pathValue" {
                     if let (J::Obj(var), J::Str(path)) = (&mut variable, input) {
                         if !path.is_empty() {
@@ -269,8 +225,6 @@ impl Migration {
             d.insert(new, J::Obj(bound));
         }
     }
-
-    // ------------------------------------------------------------------ the walk
 
     fn tree(&mut self, v: &mut J, parent: &str) {
         match v {
@@ -304,7 +258,6 @@ impl Migration {
         self.apply_overrides(d);
     }
 
-    /// Sets `name` unless the current format already has it (then the old value is superseded, not lost).
     fn put(&mut self, d: &mut Obj, name: &str, value: J) {
         if d.get(name).is_some_and(|v| !(v.is_null() || v.as_obj().is_some_and(Obj::is_empty))) {
             self.report.migrated += 1;
@@ -321,7 +274,6 @@ impl Migration {
             return;
         }
         if key.ends_with("NodeKey") || key.ends_with("ActionKey") || ["legacyComponentClassKey", "legacyFormKey", "legacyScrollableKey", "legacyPageViewKey", "legacyTimerActionKey"].contains(&key) {
-            // legacyNodeKey: "Text_x" → nodeKeyRef: {key: "Text_x"}
             if let J::Str(_) = v {
                 self.put(d, &(lower(after_legacy(key)) + "Ref"), key_ref(v));
                 return;
@@ -503,7 +455,6 @@ impl Migration {
             }
         }
         if key == "legacyPubspecDependencies" {
-            // Gathered into customCode.pubspecPackageInfo by `project`.
             d.insert(PUBSPEC.into(), v);
             self.report.migrated += 1;
             return;
@@ -516,7 +467,6 @@ impl Migration {
             return;
         }
         if (key == "legacyWidth" || key == "legacyHeight") && parent == "button" {
-            // The button's size before `dimensions`: kept when `dimensions` doesn't say it.
             let axis = if key == "legacyWidth" { "width" } else { "height" };
             let dims = d.entry("dimensions".to_string()).or_insert_with(|| J::Obj(Obj::new()));
             if let J::Obj(dims) = dims {
@@ -537,7 +487,6 @@ impl Migration {
         self.put(d, &name, obj([("inputValue", v)]));
     }
 
-    /// What depends on other fields being migrated first.
     fn late(&mut self, d: &mut Obj, parent: &str) {
         if let Some(size) = pop(d, ICON_SIZE) {
             let placed = setdefault_obj(d, "iconValue").and_then(|icon| {
@@ -549,7 +498,6 @@ impl Migration {
             }
             self.report.migrated += 1;
         }
-        // A colour passed to a component's parameter (widgetProperty.legacyColor) is the pass's value now.
         if let Some(J::Obj(prop)) = d.get_mut("widgetProperty") {
             if prop.get("colorValue").is_some_and(J::is_obj) {
                 let colour = pop(prop, "colorValue").and_then(|c| c.get("inputValue").cloned()).filter(|c| !c.is_null());
@@ -564,7 +512,6 @@ impl Migration {
                 }
             }
         }
-        // The old `dataType.legacyNonNullable`.
         if parent == "dataType" {
             if let Some(v) = pop(d, "nonNullableValue") {
                 let input = v.get("inputValue").cloned().unwrap_or(J::Null);
@@ -573,8 +520,6 @@ impl Migration {
         }
     }
 
-    /// A variable's old declaration: its name is the component parameter it reads; its type is said again by the
-    /// variable's source and operations.
     fn initial_parameter(&mut self, d: &mut Obj, v: J) {
         if !v.is_obj() {
             self.report.obsolete += 1;
@@ -589,7 +534,6 @@ impl Migration {
         }
     }
 
-    /// An old operation on a value: a document's field, or the operation itself (item at the current index…).
     fn reducer(&mut self, r: J, parent: &str) -> Vec<J> {
         let J::Obj(mut r) = r else { return vec![] };
         if r.contains_key("accessField") {
@@ -628,24 +572,20 @@ fn rename(name: &str) -> String {
         return field.into();
     }
     if name.starts_with("legacyLegacy") && name != "legacyLegacyOverriddenTextMaxChars" {
-        // The oldest value of a field renamed twice (legacyLegacyFillColor): the current field's.
         return default_name(&name["legacy".len()..]);
     }
     default_name(name)
 }
 
-/// Python's `round(x, 6)`.
 fn round6(x: f64) -> f64 {
     format!("{x:.6}").parse().unwrap_or(x)
 }
 
-/// What the walk gathered on the way (`\0…`), in its order.
 enum Lifted {
     AppBar(J),
     Pubspec(J),
 }
 
-/// The values gathered on the way (`\0…`) put where the current format keeps them.
 fn lift(data: &mut J) {
     let mut found = vec![];
     gather(data, &mut found);
@@ -701,8 +641,6 @@ const LIST_OPERATIONS: &[&str] = &["listContains", "listNumItems", "listItemAtIn
     "listMapOperation", "listFilterOperation", "listSortOperation", "listUniqueOperation", "indexInList"];
 const LIST_UPDATES: &[&str] = &["addToList", "removeFromList", "removeFromListAtIndex", "updateAtIndex", "insertAtIndex", "clearList"];
 
-/// How an undeclared state variable is used: the values it is given, read or updated as a list, the kinds of update
-/// (`updateType`) and the type of the property it is read for.
 #[derive(Default, Clone)]
 struct Use {
     values: BTreeSet<String>,
@@ -711,7 +649,6 @@ struct Use {
     hint: Option<&'static str>,
 }
 
-/// The type of the value a property `key` takes (the variable set on it).
 fn hint(key: Option<&str>) -> Option<&'static str> {
     let key = key.unwrap_or("").to_lowercase();
     if key.contains("color") {
@@ -729,7 +666,6 @@ fn hint(key: Option<&str>) -> Option<&'static str> {
     }
 }
 
-/// Python's `int(x)` succeeds.
 fn python_int(s: &str) -> bool {
     let t = s.trim();
     let t = t.strip_prefix(['+', '-']).unwrap_or(t);
@@ -740,7 +676,6 @@ fn digits_with_underscores(t: &str) -> bool {
     !t.is_empty() && !t.starts_with('_') && !t.ends_with('_') && !t.contains("__") && t.chars().all(|c| c.is_ascii_digit() || c == '_')
 }
 
-/// Python's `float(x)` succeeds.
 fn python_float(s: &str) -> bool {
     let t = s.trim();
     let t = t.strip_prefix(['+', '-']).unwrap_or(t);
@@ -781,7 +716,6 @@ fn kind_of(u: &Use) -> &'static str {
         if let Some(h) = u.hint {
             return h;
         }
-        // A list nothing types: of texts (a generated list's items, compared with them).
         if u.list {
             return "String";
         }
@@ -789,7 +723,6 @@ fn kind_of(u: &Use) -> &'static str {
     scalar(&u.values)
 }
 
-/// The `localState` an old template reads without saying whose it is, with its name.
 fn untyped_local(v: &Obj) -> Option<&str> {
     let local = v.get("baseVariable").filter(|b| b.is_obj())?.get("localState")?.as_obj()?;
     if local.contains_key("stateVariableType") || !local.get("fieldIdentifier").is_some_and(J::is_obj) {
@@ -806,11 +739,9 @@ fn uses_walk(v: &J, refs: &mut Vec<String>, uses: &mut HashMap<String, Use>, upd
                 refs.push(name.to_string());
                 let use_ = uses.entry(name.to_string()).or_default();
                 let operations: Vec<&Obj> = d.get("operations").map(J::items).unwrap_or(&[]).iter().filter_map(J::as_obj).collect();
-                // A list when read as one, or when a list is generated from it.
                 if operations.iter().any(|o| LIST_OPERATIONS.iter().any(|k| o.contains_key(*k))) || prop == Some("generatorVariable") {
                     use_.list = true;
                 }
-                // Read as it is, or as a list's item: the type of the property it is set on.
                 if let Some(h) = hint(prop) {
                     if operations.is_empty() || operations.iter().all(|o| o.contains_key("listItemAtIndex")) {
                         use_.hint.get_or_insert(h);
@@ -877,15 +808,6 @@ fn declared_type(kind: &str, list: bool) -> J {
     if list { obj([("listType", obj([("scalarType", J::from(kind))]))]) } else { obj([("scalarType", J::from(kind))]) }
 }
 
-/// A state variable an old template reads without saying whose it is (`localState: {fieldIdentifier}` without
-/// `stateVariableType`): the page's or component's own when it declares one of that name
-/// (`classModel.stateFields`), else the app's (iMessage's « messageReaction »).
-///
-/// A variable declared nowhere (a page or component template of the marketplace, which comes without the project's
-/// app state: BMW APP's « Blue », Dynamic item selector's « itemsSelected ») is declared: the page's or component's
-/// when its updates say so (`updateType: WIDGET`), else the app's (FlutterFlow's former « Local State »), with the
-/// type its uses give it: a list when it is read or updated as one, of the values it is given (Boolean when they are
-/// true or false, or none is given).
 fn state_kinds(data: &mut J, report: &mut Report) {
     let app: HashSet<Option<String>> = data.sub("appState").get("fields").filter(|f| f.truthy()).map(J::items).unwrap_or(&[]).iter()
         .map(state_name).collect();
@@ -960,7 +882,6 @@ fn state_kinds(data: &mut J, report: &mut Report) {
     }
 }
 
-/// The project (FFProject, as `files` wraps the other schemas) in the current format; `report` accumulates.
 pub fn project(data: &mut J, report: &mut Report) {
     let mut m = Migration::new(data);
     let Some(d) = data.as_obj_mut() else { return };
@@ -976,7 +897,7 @@ pub fn project(data: &mut J, report: &mut Report) {
         let keep = if key == "navBar" { pop(part, "legacyPageKeyOrder").filter(|k| !k.is_null()) } else { None };
         m.tree_obj(part, key);
         if let Some(keep) = keep {
-            part.insert("legacyPageKeyOrder".into(), keep); // logic's
+            part.insert("legacyPageKeyOrder".into(), keep);
         }
     }
     if let Some(J::Obj(settings)) = d.get_mut("appSettings") {

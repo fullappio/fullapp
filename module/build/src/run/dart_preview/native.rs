@@ -1,5 +1,3 @@
-//! Small main-thread WebKit host. Native settings follow the recovered
-//! CustomWidgetWebView initializer (7.2.41: 0x10000a854); see MECHANICS.md.
 use objc2::{
     msg_send,
     rc::{Allocated, Retained},
@@ -9,8 +7,6 @@ use objc2::{
 use objc2_app_kit::{NSBackingStoreType, NSColor, NSView, NSWindow, NSWindowStyleMask};
 use objc2_foundation::{ns_string, NSPoint, NSRect, NSSize, NSString, NSURL};
 
-// Share the settings verified against the current original, rather than keep
-// duplicate literals in the native host. See main-preview-deep20261111/*.c.
 use super::{USER_SCRIPT_INJECTION_TIME, USER_SCRIPT_MAIN_FRAME_ONLY,
     WEBVIEW_AUTORESIZING_MASK, URL_REQUEST_CACHE_POLICY, URL_REQUEST_TIMEOUT_SECONDS};
 
@@ -26,8 +22,6 @@ impl Window {
     pub fn open(url: &str, zoom: f64) -> Result<Self, String> {
         let mtm = MainThreadMarker::new().ok_or("Native preview must open on the main thread.")?;
         let url = NSURL::URLWithString(&NSString::from_str(url)).ok_or("Invalid preview URL.")?;
-        // WebKit objects are all allocated, used and dropped on eframe's main
-        // thread. The dynamic calls below use the SDK's Objective-C signatures.
         unsafe {
             let configuration = new_object(c"WKWebViewConfiguration")?;
             let controller: Retained<AnyObject> = msg_send![&configuration, userContentController];
@@ -58,8 +52,6 @@ impl Window {
             window.setTitle(ns_string!("Dart Preview — FullApp"));
             window.setOpaque(false);
             window.setBackgroundColor(Some(&NSColor::clearColor()));
-            // Original 0x10000aa44..0x10000ac50 backs both views with clear,
-            // nonopaque layers, then sizes the web view to its host bounds.
             let host = NSView::initWithFrame(NSView::alloc(mtm), rect);
             let view = &*((&*web as *const AnyObject).cast::<NSView>());
             make_layer_transparent(&host);
@@ -95,7 +87,6 @@ fn make_layer_transparent(view: &NSView) {
         let layer: Option<Retained<AnyObject>> = msg_send![view, layer];
         if let Some(layer) = layer {
             let _: () = msg_send![&layer, setOpaque: false];
-            // Preserve CGColor's Objective-C encoding and ownership.
             let color = NSColor::clearColor().CGColor();
             let _: () = msg_send![&layer, setBackgroundColor: &*color];
         }

@@ -1,5 +1,3 @@
-//! Inspector content follows the order and grouping in upstream index.html, drawn with Build's
-//! sections and controls.
 use super::{
     Command, FontTarget,
     theme::{self, Palette, glyph},
@@ -51,11 +49,9 @@ fn border(ui: &mut Ui, id: &str, b: &mut Border, min: f32, max: f32, default: f3
     theme::section_end(ui);
     changed
 }
-/// A full-width outlined button with a Lucide glyph.
 fn outline(ui: &mut Ui, glyph: char, label: &str) -> egui::Response {
     kit::outline_button(ui, Some((glyph, kit::lucide_family())), label)
 }
-/// Two outlined buttons side by side.
 fn outline_pair(ui: &mut Ui, left: (char, &str), right: (char, &str)) -> (bool, bool) {
     ui.horizontal(|ui| {
         let half = (ui.available_width() - ui.spacing().item_spacing.x) / 2.;
@@ -97,7 +93,6 @@ pub(super) fn background(
                         serde_json::from_str(include_str!("../../asset/gradient-presets.json"))
                             .expect("bundled gradient presets")
                     });
-                    // As wide as the dropdown (its menu's minimum width).
                     let size = (ui.min_rect().width().max(200.) - 24.) / 5.;
                     egui::Grid::new("gradient-preset-grid")
                         .num_columns(5)
@@ -564,7 +559,6 @@ fn style_bar(
     });
     changed
 }
-/// A caption with Build's translate glyph at its end, over a two-line field.
 fn translated_input(
     ui: &mut Ui,
     caption: &str,
@@ -1084,8 +1078,6 @@ pub(super) fn popouts(
     changed
 }
 
-/// A row of a layer list, as Build's tree rows: a hover fill, the selected fill, the thumbnail,
-/// the name and a caption; move and delete on hover.
 fn layer_row(
     ui: &mut Ui,
     id: &str,

@@ -1,9 +1,5 @@
-//! Dart expressions of values: colours, theme styles, strings, icons, insets, sizes, literals of the variable types,
-//! and the statement of an App State list update.
-
 use super::*;
 
-/// A colour: the theme's (`context.appColors.primary`, lot 4c), its value, or none.
 pub(crate) fn color(c: &ColorRef) -> String {
     match c {
         ColorRef::Theme(name) => theme_color(name),
@@ -12,7 +8,6 @@ pub(crate) fn color(c: &ColorRef) -> String {
     }
 }
 
-/// Dart Curves for a curve label of the specs (None for "Unset").
 pub(crate) fn curve_dart(label: &str) -> Option<&'static str> {
     Some(match label {
         "Linear" => "Curves.linear", "Ease" => "Curves.ease", "Ease In" => "Curves.easeIn", "Ease Out" => "Curves.easeOut",
@@ -22,28 +17,23 @@ pub(crate) fn curve_dart(label: &str) -> Option<&'static str> {
     })
 }
 
-/// MainAxisAlignment names for the six alignment labels.
 pub(crate) fn main_axis_name(label: &str) -> &'static str {
     match label { "Center" => "center", "End" => "end", "Space Evenly" => "spaceEvenly", "Space Around" => "spaceAround", "Space Between" => "spaceBetween", _ => "start" }
 }
 
-/// BoxFit names for the specs' fit labels.
 pub(crate) fn fit_dart(label: &str) -> &'static str {
     match label { "Contain" => "contain", "Fill" => "fill", "Fit Width" => "fitWidth", "Fit Height" => "fitHeight", "None" => "none", "Scale Down" => "scaleDown", _ => "cover" }
 }
 
-/// A text style of the theme: `context.appTextStyles.bodyMedium` (lot 4c, codegen::theme).
 pub(crate) fn style(name: &str) -> String {
     format!("context.{}.{}", super::theme::STYLES_GETTER, camel(name))
 }
 
-/// A colour of the theme: `context.appColors.primary` (lot 4c, codegen::theme).
 pub(crate) fn theme_color(name: &str) -> String {
     format!("context.{}.{}", super::theme::COLORS_GETTER, camel(name))
 }
 
 pub fn dart_str(s: &str) -> String {
-    // {{var}} becomes the app state's var
     let mut out = String::from("'");
     let mut rest = s;
     while let Some(i) = rest.find("{{") {
@@ -78,7 +68,6 @@ pub(crate) fn edge(p: &[f32; 4]) -> String {
     }
 }
 
-/// A double as Dart reads it, not rounded: `0.25`, `2.0`.
 pub(crate) fn dart_f32(v: f32) -> String {
     if v.fract() == 0.0 { format!("{v:.1}") } else { format!("{v}") }
 }
@@ -104,7 +93,6 @@ pub(super) fn literal(ty: VarType, v: &str) -> String {
             let parts: Vec<f64> = v.split(',').filter_map(|s| s.trim().parse::<f64>().ok()).filter(|f| f.is_finite()).collect();
             match parts.as_slice() { [lat, lng] => format!("LatLng({lat:?}, {lng:?})"), _ => "LatLng(0.0, 0.0)".into() }
         }
-        // An empty child slot (_generateChildSlotParamsCode 0x188e10).
         VarType::ChildWidget => "const SizedBox.shrink()".into(),
         VarType::VideoPath | VarType::AudioPath => format!("'{}'", esc(v)),
         VarType::TimestampRange | VarType::DocumentReference | VarType::Document | VarType::Json | VarType::GooglePlace
@@ -112,12 +100,8 @@ pub(super) fn literal(ty: VarType, v: &str) -> String {
     }
 }
 
-/// The value Update App State sets (Set, Increment, Decrement): a text with `{{name}}` in it interpolates the variable
-/// (a widget's value, an action input…), a number or boolean given as a whole `{{name}}` is that variable; else the
-/// literal of the variable's type.
 pub(super) fn state_value(project: &Project, ty: VarType, value: &str) -> String {
     let text = matches!(ty, VarType::String | VarType::ImagePath | VarType::VideoPath | VarType::AudioPath | VarType::Enum);
-    // A value set from a variable source is its value, whatever the type.
     if crate::core::bindings::bound(value).is_some() { return crate::editor::code::custom::value_dart(value.trim(), &Default::default(), project); }
     let reference = value.trim().strip_prefix("{{").and_then(|r| r.strip_suffix("}}")).is_some_and(|r| !r.contains("{{") && !r.starts_with("fn:"));
     match (text, value.contains("{{")) {
@@ -127,10 +111,6 @@ pub(super) fn state_value(project: &Project, ty: VarType, value: &str) -> String
     }
 }
 
-/// An app state list operation (Update App State's Add to List, Remove from List, Remove from Index, Insert at
-/// Index, Update Item at Index, Clear List): the list copied, changed and assigned back, so that its setter saves a
-/// persisted variable. A value or index `{{name}}` is that variable (or action input), a function value its call; a
-/// variable that isn't a list (an error of the project) gets a comment.
 pub(crate) fn list_update_dart(project: &Project, variable: &str, op: StateOp, value: &str, index: &str) -> String {
     let Some(var) = project.app_state.iter().find(|x| x.name == variable).filter(|x| x.is_list) else {
         return format!("// Update App State: {} needs a list variable", op.label());

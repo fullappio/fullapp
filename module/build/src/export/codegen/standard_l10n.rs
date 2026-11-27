@@ -1,24 +1,11 @@
-//! The translations of the person's custom code (lot 4d, PLAN_CODE_PROPRE.md phases 4 and 6c).
-//!
-//! The texts are Flutter's localizations: `flutter gen-l10n` makes `AppLocalizations` from the .arb files
-//! (crate::localization::standard_files). The generator says each text by its name
-//! (crate::localization::expression): `AppLocalizations.of(context)!.selectLocation`, a text with variables a call,
-//! `AppLocalizations.of(context)!.hello(userName)`; the language chosen while the app runs is `AppLanguage`
-//! (lib/core/internationalization.dart). The custom code written with FlutterFlow's localizations
-//! (`FFLocalizations.of(context).getText('txt_…', …)`, `AppLocalizations.of(context).getText(…)` once
-//! `standard::custom_code` renamed it) is said the same way by this step of `standard::finish`, over the person's code
-//! only; and every file that reads the texts imports what gen-l10n makes.
-
 use super::standard::{parts, Part};
 use super::*;
 use std::collections::BTreeMap;
 
 fn ident_char(c: u8) -> bool { c.is_ascii_alphanumeric() || c == b'_' || c == b'$' }
 
-/// The members of FlutterFlow's localizations class that are `AppLanguage`'s in the standard style.
 const LANGUAGE_MEMBERS: &[&str] = &["initialize", "localeNotifier", "supportedLocales", "parseLocale", "resolveCode", "storeLocale", "getStoredLocale", "defaultCode"];
 
-/// Where each code character of `src` is (not in a string's text or a comment).
 fn code_mask(src: &str) -> Vec<bool> {
     let mut mask = vec![false; src.len()];
     for (range, part) in parts(src) {
@@ -27,7 +14,6 @@ fn code_mask(src: &str) -> Vec<bool> {
     mask
 }
 
-/// The `)` that closes the `(` at `open`, in code.
 fn closing(src: &str, mask: &[bool], open: usize) -> Option<usize> {
     let b = src.as_bytes();
     let mut depth = 0i32;
@@ -45,7 +31,6 @@ fn closing(src: &str, mask: &[bool], open: usize) -> Option<usize> {
     None
 }
 
-/// `src[range]` split at its top-level commas (in code), each part trimmed.
 fn split_top(src: &str, mask: &[bool], range: std::ops::Range<usize>, separator: u8) -> Vec<std::ops::Range<usize>> {
     let b = src.as_bytes();
     let mut out = vec![];
@@ -75,14 +60,11 @@ fn trimmed(src: &str, ranges: Vec<std::ops::Range<usize>>) -> Vec<std::ops::Rang
     }).filter(|r| !r.is_empty()).collect()
 }
 
-/// A simple string literal's text (`'txt_1'`), None for anything else.
 fn literal(text: &str) -> Option<String> {
     let inner = text.strip_prefix('\'')?.strip_suffix('\'')?;
     (!inner.contains(['\\', '$', '\''])).then(|| inner.to_string())
 }
 
-/// What a text's translation says in the standard style: `AppLocalizations.of(context)!.name`, a call with its
-/// variables' values (in its placeholders' order), else (a text the project doesn't have) its fallback.
 fn text_call(src: &str, mask: &[bool], context: &str, args: std::ops::Range<usize>, names: &BTreeMap<String, String>, texts: &BTreeMap<String, String>, class: &str) -> Option<String> {
     let parts = split_top(src, mask, args, b',');
     let key = literal(&src[parts.first()?.clone()])?;
@@ -105,7 +87,6 @@ fn text_call(src: &str, mask: &[bool], context: &str, args: std::ops::Range<usiz
     Some(format!("{class}.of({context})!.{name}({})", args?.join(", ")))
 }
 
-/// `(user.name).toString()` → `user.name.toString()`: the parentheses only around a name.
 fn simpler_to_string(value: &str) -> String {
     if let Some(inner) = value.strip_prefix('(').and_then(|v| v.strip_suffix(").toString()")) {
         if !inner.is_empty() && inner.split('.').all(|w| !w.is_empty() && w.bytes().all(ident_char) && !w.starts_with(|c: char| c.is_ascii_digit())) {
@@ -115,7 +96,6 @@ fn simpler_to_string(value: &str) -> String {
     value.to_string()
 }
 
-/// `src` with FlutterFlow's localizations said in the standard style (see the top of this file).
 fn rewrite(src: &str, class: &str, names: &BTreeMap<String, String>, texts: &BTreeMap<String, String>) -> String {
     if !src.contains(class) { return src.to_string(); }
     let mask = code_mask(src);
@@ -128,7 +108,6 @@ fn rewrite(src: &str, class: &str, names: &BTreeMap<String, String>, texts: &BTr
         search = i + class.len();
         if !mask[i] || (i > 0 && (ident_char(b[i - 1]) || b[i - 1] == b'.')) || src[search..].bytes().next().is_some_and(ident_char) { continue; }
         let rest = &src[search..];
-        // `AppLocalizations.of(context).getText(…)`, `.languageCode`.
         if let Some(after) = rest.strip_prefix(".of(") {
             let context_len = after.bytes().take_while(|&c| ident_char(c)).count();
             if context_len == 0 || !after[context_len..].starts_with(')') { continue; }
@@ -152,7 +131,6 @@ fn rewrite(src: &str, class: &str, names: &BTreeMap<String, String>, texts: &BTr
             }
             continue;
         }
-        // The language's own members: `AppLanguage`.
         if let Some(member) = rest.strip_prefix('.') {
             let len = member.bytes().take_while(|&c| ident_char(c)).count();
             if LANGUAGE_MEMBERS.contains(&&member[..len]) {
@@ -166,8 +144,6 @@ fn rewrite(src: &str, class: &str, names: &BTreeMap<String, String>, texts: &BTr
     out
 }
 
-/// The translations of the custom code, each text by its name and the language's members `AppLanguage`'s; a file that
-/// reads the texts imports what gen-l10n makes (a step of `standard::finish`).
 pub(crate) fn finish(project: &Project, files: &mut [CodeFile]) {
     let class = Names::STANDARD.localizations;
     let names = crate::localization::standard_names(project);

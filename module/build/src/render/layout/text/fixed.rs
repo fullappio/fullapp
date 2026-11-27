@@ -1,9 +1,3 @@
-//! A deterministic text engine with the metrics of Flutter's test font (Ahem / FlutterTest): every glyph is a square
-//! of the font size, the line height is the font size (times `TextStyle.height`), ascent 0.8 em, descent 0.2 em.
-//! Line breaks after spaces and U+200B, hard breaks on `\n`, a word wider than the line is broken between glyphs.
-//! It is the test double of the ported Flutter tests (their numbers assume this font) and of the layout tests; the
-//! real engine (SkParagraph) implements the same traits.
-
 use super::{LineMetrics, ParagraphSpec, ShapedText, TextEngine, TextLines};
 use crate::render::layout::geom::{Rect, PRECISION_ERROR_TOLERANCE};
 use std::any::Any;
@@ -26,9 +20,7 @@ impl TextEngine for FixedTextEngine {
 struct Glyph {
     ch: char,
     advance: f64,
-    /// Font size after the text scale.
     size: f64,
-    /// Line height contributed by this glyph.
     line_height: f64,
 }
 
@@ -39,9 +31,7 @@ impl Glyph {
 }
 
 pub struct FixedShaped {
-    /// Hard lines (split on `\n`), each a list of words; a word keeps its trailing break characters.
     hard_lines: Vec<Vec<Vec<Glyph>>>,
-    /// Size of an empty line (the first span's style, or the strut).
     empty_line_height: f64,
     strut_height: Option<f64>,
     max_lines: Option<u32>,
@@ -95,7 +85,6 @@ impl FixedShaped {
     }
 
     fn break_lines(&self, width: f64) -> FixedLines {
-        // Each output line: (glyphs, hard_break).
         let mut out: Vec<(Vec<Glyph>, bool)> = Vec::new();
         for (i, words) in self.hard_lines.iter().enumerate() {
             let hard = i + 1 < self.hard_lines.len();
@@ -105,7 +94,6 @@ impl FixedShaped {
                 if !line.is_empty() && full_width(&line) + visible_width(word) - width > PRECISION_ERROR_TOLERANCE {
                     out.push((std::mem::take(&mut line), false));
                 }
-                // A word wider than the line is broken between glyphs (at least one glyph per line).
                 while line.is_empty() && visible_width(word) - width > PRECISION_ERROR_TOLERANCE && word.len() > 1 {
                     let mut n = 1;
                     let mut acc = word[0].advance;
@@ -233,14 +221,12 @@ impl TextLines for FixedLines {
 }
 
 impl FixedShaped {
-    /// The text shaped (tests).
     pub fn text(&self) -> String {
         let lines: Vec<String> = self.hard_lines.iter().map(|words| words.iter().flatten().map(|g| g.ch).collect()).collect();
         lines.join("\n")
     }
 }
 
-/// The text of every paragraph of `tree` shaped by this engine, in box order (tests).
 #[cfg(test)]
 pub fn texts(tree: &crate::render::layout::tree::BoxTree) -> Vec<String> {
     tree.nodes.iter().filter_map(|b| match &b.prim {

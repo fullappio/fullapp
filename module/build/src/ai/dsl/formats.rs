@@ -1,20 +1,9 @@
-//! The formats of what isn't a widget prop, described for the agent from the code itself (T7 bench, phase 6: the
-//! agent learnt them from serde's errors, one round trip per field): actions and their triggers (`flows`, a page's
-//! `on_load`), conditions, bindings to variables, generated (dynamic) children, a page's other fields, variables,
-//! components' parameters and an instance's arguments.
-//!
-//! Every list here comes from the model (the enums' variants, the action catalogue, a new page's fields), and each
-//! example is a value of the model written as the Dart reader reads it: tests check that every variant has its entry
-//! and that every example reads back. Served by the MCP tool `get_formats`, written to `fullapp/dsl/FORMATS.md`, and
-//! summed up in `dsl/README.md`.
-
 use crate::action::{ActionDef, P};
 use crate::core::bindings::{Binding, Input, Source};
 use crate::core::model::{Action, ActionCall, CondOp, Condition, StateOp, Trigger, VarType, Variable};
 use crate::editor::data::variable_sources::WIDGET_REF;
 use serde_json::{json, Value};
 
-/// The topics of `get_formats`, each with what it covers.
 pub const TOPICS: [(&str, &str); 7] = [
     ("actions", "a widget's actions (flows) and a page's on_load: triggers, every action with its fields, conditions, values, a widget's value"),
     ("bindings", "a prop set from a variable (bindings): the sources, list operations, inputs"),
@@ -25,7 +14,6 @@ pub const TOPICS: [(&str, &str); 7] = [
     ("variables", "a variable (page parameters and state, component parameters and state, app state) and its types"),
 ];
 
-/// One topic's text, or None for an unknown topic.
 pub fn topic(name: &str) -> Option<String> {
     Some(match name.trim().to_ascii_lowercase().as_str() {
         "actions" | "action" | "flows" | "on_load" | "conditions" | "triggers" => actions(),
@@ -39,7 +27,6 @@ pub fn topic(name: &str) -> Option<String> {
     })
 }
 
-/// The topics, one line each (what get_formats says without one, or for an unknown one).
 pub fn index() -> String {
     let mut out = String::from("Formats of what isn't a widget prop (widget props: get_schema). Topics:\n");
     for (name, what) in TOPICS {
@@ -48,7 +35,6 @@ pub fn index() -> String {
     out
 }
 
-/// Every topic, as `fullapp/dsl/FORMATS.md` holds them.
 pub fn all() -> String {
     let mut out = String::from("# Formats\n\nWhat isn't a widget prop, as the Dart files write it (widget props: get_schema; the files: README.md).\nThe MCP tool get_formats gives each part (topics: ");
     out.push_str(&TOPICS.iter().map(|(n, _)| *n).collect::<Vec<_>>().join(", "));
@@ -60,9 +46,6 @@ pub fn all() -> String {
     out
 }
 
-// ---------------------------------------------------------------- the model's lists
-
-/// The variants serde knows for `T` (from its error on an unknown one), in declaration order.
 pub fn variant_names<T: serde::de::DeserializeOwned>() -> Vec<String> {
     let Err(e) = serde_json::from_value::<T>(json!("\u{1}not a variant")) else { return vec![] };
     let text = e.to_string();
@@ -74,8 +57,6 @@ fn quoted(names: &[String]) -> String {
     names.iter().map(|n| format!("'{n}'")).collect::<Vec<_>>().join(", ")
 }
 
-/// A value of the model as the Dart files write it, without the fields left at their defaults (`extra: []`,
-/// `any: false`, `disabled: false`, `output: ''`, `else_ifs: []`, an empty `index`).
 pub fn dart_of<T: serde::Serialize>(value: &T) -> String {
     let mut v = serde_json::to_value(value).expect("the model is JSON");
     trim(&mut v);
@@ -107,8 +88,6 @@ fn call(kind: &str, params: &[(&str, &str)]) -> ActionCall {
     ActionCall { kind: kind.into(), params: params.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), ..Default::default() }
 }
 
-/// One example of each action variant, with what it does. `covers` makes a new variant a compile error until it has
-/// its entry here (and `every_action_variant_is_described` checks the list against serde's).
 pub fn action_examples() -> Vec<(Action, &'static str)> {
     let snack = || Action::ShowSnackBar { message: "Saved!".into(), millis: 4000 };
     vec![
@@ -134,7 +113,6 @@ pub fn action_examples() -> Vec<(Action, &'static str)> {
     ]
 }
 
-/// Every variant of `Action` has its example in `action_examples` (a new one doesn't compile until it has).
 #[allow(dead_code)]
 fn covers(a: &Action) {
     match a {
@@ -145,7 +123,6 @@ fn covers(a: &Action) {
     }
 }
 
-/// The name of an action's variant (`'UpdateAppState'`), as its key in the files.
 pub fn action_variant(a: &Action) -> String {
     match serde_json::to_value(a) {
         Ok(Value::String(s)) => s,
@@ -154,19 +131,15 @@ pub fn action_variant(a: &Action) -> String {
     }
 }
 
-/// The example of a variant by its name, written as the files write it.
 pub fn action_example(variant: &str) -> Option<String> {
     action_examples().into_iter().find(|(a, _)| action_variant(a) == variant).map(|(a, _)| dart_of(&a))
 }
 
-/// The fields of a variant's map (`variable, op, value, index`), from its example; empty for a plain string one.
 pub fn action_fields(variant: &str) -> Vec<String> {
     let Some((a, _)) = action_examples().into_iter().find(|(a, _)| action_variant(a) == variant) else { return vec![] };
-    // Untrimmed: the fields a value of the variant has, those left at their default too.
     match serde_json::to_value(&a) {
         Ok(Value::Object(o)) => {
             let mut fields: Vec<String> = o.values().next().and_then(|x| x.as_object()).map(|m| m.keys().cloned().collect()).unwrap_or_default();
-            // Not written while empty.
             if variant == "UpdateAppState" { fields.push("index".into()); }
             fields
         }
@@ -195,7 +168,6 @@ fn param_text(p: &crate::action::ParamDef) -> String {
 
 fn catalogue_line(d: &ActionDef) -> String {
     let mut s = format!("- {} ({})", d.id, d.label);
-    // Their arguments are params of their own, one per parameter of the custom code (`arguments` isn't read).
     if matches!(d.id, "custom_action" | "custom_function") {
         s.push_str(": name: the custom code's name; arg:<parameter>: each parameter's value, e.g. 'arg:oldIndex': '{{reorderableOldIndex}}'");
     } else if d.id == "cloud_function_call" {
@@ -222,7 +194,6 @@ fn catalogue_line(d: &ActionDef) -> String {
     }
     if let Some(out) = d.output.filter(|o| !o.is_empty()) {
         s.push_str(&format!(" → {{{{{out}}}}}"));
-        // crate::action::new_output_name: the editor's name for a new one; one written here keeps 'output' or this.
         match d.id {
             "cloud_function_call" | "api_call" => s.push_str(&format!(" without 'output' (the editor names a new one {out} + 3 random letters or digits and adds a Conditional on its succeeded after it)")),
             "supabase_edge_function_call" => s.push_str(&format!(" without 'output' (the editor names a new one {out} + 3 random letters or digits)")),
@@ -232,8 +203,6 @@ fn catalogue_line(d: &ActionDef) -> String {
     }
     s
 }
-
-// ---------------------------------------------------------------- topics
 
 pub fn actions() -> String {
     let mut out = String::from("## Actions\n\n");
@@ -279,8 +248,6 @@ pub fn actions() -> String {
     out
 }
 
-/// The On Reorder actions that move the item of the app state list `list` (crate::action::code_expr): Insert at Index at the new
-/// index the item at the old one, then Remove from Index its old place (one further when it was after the new index).
 pub fn reorder_example(list: &str) -> [Action; 2] {
     [
         Action::UpdateAppState { variable: list.into(), op: StateOp::InsertAtIndex, value: format!("{{{{= {list}[reorderableOldIndex]}}}}"), index: "{{reorderableNewIndex}}".into() },
@@ -292,22 +259,18 @@ fn binding(source: Source, name: &str, page: Option<u64>) -> Binding {
     Binding { page, ..Binding::new(source, name) }
 }
 
-/// The example of a binding, written as the files write it.
 pub fn binding_example() -> String {
     dart_of(&binding(Source::PageState, "showDetails", Some(12)))
 }
 
-/// The example of an input (the value of a binding's args, a component instance's argument…).
 pub fn input_example() -> String {
     dart_of(&Input::literal(VarType::Integer, "3"))
 }
 
-/// The example of generated children's settings (`inspector: {'dynamic': …}`).
 pub fn dynamic_example() -> String {
     dart_of(&crate::editor::property::inspector::DynamicChildren { variable: "task".into(), value: Some(Binding::new(Source::AppState, "tasks")), max_items: 0 })
 }
 
-/// The example of a variable.
 pub fn variable_example() -> String {
     dart_of(&Variable::new("count", VarType::Integer, "0"))
 }
@@ -356,7 +319,6 @@ pub fn dynamic() -> String {
     out
 }
 
-/// An animation as the files write it (`short_animations`).
 fn animation_dart(a: &crate::core::model::Animation) -> String {
     let mut list = Value::Array(vec![serde_json::to_value(a).expect("an animation is JSON")]);
     super::short_animations(&mut list);
@@ -373,7 +335,6 @@ fn effect_with(effect: crate::core::model::Effect, trigger: crate::core::model::
     a
 }
 
-/// The example of an animation, written as the files write it.
 pub fn animation_example() -> String {
     use crate::core::model::{AnimTrigger, Effect};
     animation_dart(&effect_with(Effect::Fade, AnimTrigger::OnPageLoad, &[("begin", "0.2")], None))
@@ -453,22 +414,18 @@ mod tests {
     use super::*;
     use crate::core::model::{Page, Project};
 
-    /// A value written in Dart, read as the files are.
     fn read_value<T: serde::de::DeserializeOwned>(text: &str) -> T {
         let call = super::super::parse::Parser::new(&format!("X(v: {text})")).unwrap().file("X").unwrap();
         let v = super::super::expr_json(&call.args[0].value).unwrap_or_else(|| panic!("{text}"));
         serde_json::from_value(v).unwrap_or_else(|e| panic!("{text}: {e}"))
     }
 
-    /// Each variant serde knows has its example (`covers` makes a new one a compile error; this checks the names).
     #[test]
     fn every_action_variant_is_described() {
         let described: Vec<String> = action_examples().iter().map(|(a, _)| action_variant(a)).collect();
         let all = variant_names::<Action>();
         assert!(all.len() >= 16, "{all:?}");
         assert_eq!(described, all);
-        // The enums listed come from the model: all their variants, in the files' spelling.
-        // The gestures, then the callbacks (`Callback(n)`) and the shortcuts (`OnShortcut(n)`), not gestures: not in ALL.
         assert_eq!(Trigger::ALL.iter().map(|t| format!("{t:?}")).chain(["Callback".to_string(), "OnShortcut".to_string()]).collect::<Vec<_>>(), variant_names::<Trigger>());
         assert_eq!(CondOp::ALL.iter().map(|t| format!("{t:?}")).collect::<Vec<_>>(), variant_names::<CondOp>());
         assert_eq!(StateOp::ALL.iter().map(|t| format!("{t:?}")).collect::<Vec<_>>(), variant_names::<StateOp>());
@@ -477,7 +434,6 @@ mod tests {
         let mut serde_sources = variant_names::<Source>();
         serde_sources.sort();
         assert_eq!(sources, serde_sources);
-        // Every catalogue action is in the actions topic, and every action variant's example.
         let text = actions();
         for d in crate::action::CATALOG {
             assert!(text.contains(&format!("- {} ({})", d.id, d.label)), "{}", d.id);
@@ -487,7 +443,6 @@ mod tests {
         }
     }
 
-    /// Every example of every topic is a Dart value the reader takes: each page of examples reads back.
     #[test]
     fn every_example_reads_back() {
         let mut p = Project::blank("Formats");
@@ -501,7 +456,6 @@ mod tests {
             assert_eq!(back, a);
             actions.push(dart_of(&a));
         }
-        // All of them in one flow of a widget, and as a page's on_load.
         let text = format!("Page(name: 'Examples', on_load: [{}], root: Column(children: [Button(text: 'Go', flows: [{{'trigger': 'OnTap', 'actions': [{}]}}])]))", actions.join(", "), actions.join(", "));
         let (read, _) = crate::ai::dsl::page_from_dart(&text, &p, None).unwrap_or_else(|e| panic!("{}", e.iter().map(|e| e.to_string()).collect::<Vec<_>>().join("\n")));
         assert_eq!(read.on_load.len(), action_examples().len());
@@ -512,13 +466,11 @@ mod tests {
         let _: crate::editor::property::inspector::DynamicChildren = read_value(&dynamic_example());
         let _: Variable = read_value(&variable_example());
         let _: crate::core::model::AppBar = read_value(&dart_of(&crate::core::model::AppBar::default()));
-        // The animations' examples, on a widget.
         let text = format!("Page(name: 'Moving', root: Column(children: [Text(animations: [{}], {}: {{'OnPageLoad': {{'looping': true}}}})]))", animation_example(), super::super::OPTIONS_ARG);
         let (moving, _) = crate::ai::dsl::page_from_dart(&text, &p, None).unwrap_or_else(|e| panic!("{}", e.iter().map(|e| e.to_string()).collect::<Vec<_>>().join("\n")));
         assert_eq!(moving.root.children[0].animations[0].settings.values["begin"].value, "0.2");
         assert!(moving.root.children[0].inspector.animation_options[0].looping);
         assert!(animations().contains(&animation_example()));
-        // Every topic is there, and the index names them all.
         for (name, _) in TOPICS {
             assert!(topic(name).is_some_and(|t| t.starts_with("## ")), "{name}");
             assert!(index().contains(&format!("- {name}: ")));

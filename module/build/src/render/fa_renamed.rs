@@ -1,6 +1,3 @@
-//! The icons font_awesome_flutter 11.0.0 renamed: (old name, new name), sorted by the old one. The old name is a
-//! deprecated alias of the new one (the same glyph). Written by script/fa_renamed.py; don't edit.
-
 pub const RENAMED: &[(&str, &str)] = &[
     ("ad", "rectangleAd"),
     ("add", "plus"),
@@ -719,7 +716,6 @@ pub const RENAMED: &[(&str, &str)] = &[
     ("zap", "bolt"),
 ];
 
-/// The name font_awesome_flutter gives an icon now (`solidFileAlt` → `solidFileLines`); the name itself otherwise.
 pub fn current(name: &str) -> &str {
     RENAMED.binary_search_by(|(old, _)| (*old).cmp(name)).map_or(name, |i| RENAMED[i].1)
 }

@@ -1,15 +1,3 @@
-//! INTEGRATIONS › SQLite as FlutterFlow Studio 7.2.44 draws it, measured on its captures
-//! (evidence/settings-parite-20261121/flutterflow/06-integrations/02-sqlite, 1600×1000): « Enable SQLite », the three
-//! tabs (Configuration, Read Queries, Update Queries), the folding « Database » card (Database Name, filtered as it is
-//! typed; Database File (.db), an asset of the project, and Upload asset), the query lists and the « New SQLite
-//! query » dialog (Query name, the SQL editor with its line numbers and keywords, Variables and Output columns: name,
-//! one of the nine types, List, Nullable — List hides Nullable — the filter, the row that folds) and « Discard new
-//! query? » when there is something to lose.
-//!
-//! The settings are the project's: `sqlite.enabled`, `sqlite.name`, `sqlite.database` (the asset's source),
-//! `sqlite.read_queries` and `sqlite.update_queries` (JSON, `SqlQuery`). Turning SQLite off keeps them, as the
-//! original. The exported app opens the database from its asset under the name given, and has a function per query
-//! (`export_files`: lib/backend/sqlite/, sqflite and path in pubspec.yaml, SQLiteManager.initialize() in main.dart).
 use crate::studio::FlowApp;
 use crate::core::model::Project;
 use crate::core::project_setting as setting;
@@ -25,21 +13,14 @@ pub const TIP_VARIABLES: &str = "Values you pass in, used in the query as ${vari
 pub const TIP_COLUMNS: &str = "Names must match the columns your query returns. Order does not matter.";
 pub const TABS: [&str; 3] = ["Configuration", "Read Queries", "Update Queries"];
 
-/// The nine types a variable or a column may have (the original's _kAllowedSQLiteParameterTypes, in its order),
-/// with their glyph.
 pub const TYPES: [(&str, char); 9] = [
     ("Integer", '\u{e0ef}'), ("Double", '\u{e132}'), ("String", '\u{e198}'), ("ImagePath", '\u{e0f6}'),
     ("VideoPath", '\u{e1a5}'), ("AudioPath", '\u{e122}'), ("Boolean", '\u{e18b}'), ("DateTime", '\u{e087}'), ("JSON", '\u{e36a}'),
 ];
 
-// ------------------------------------------------------------------------------------------------ the rules
-
-/// Database Name and a query's name keep letters, digits and spaces (the original drops the rest as it is typed).
 pub fn name_char(c: char) -> bool { c.is_ascii_alphanumeric() || c == ' ' }
-/// A variable's or a column's name: letters, digits and « _ » (it is a Dart and SQL identifier).
 pub fn ident_char(c: char) -> bool { c.is_ascii_alphanumeric() || c == '_' }
 
-/// The Issues panel's « SQLite Configuration » errors.
 pub fn issues(p: &Project) -> Vec<(u8, String)> {
     let mut v = vec![];
     if !setting::sqlite::ENABLED.on(p) { return v; }
@@ -52,7 +33,6 @@ pub fn issues(p: &Project) -> Vec<(u8, String)> {
     v
 }
 
-/// The variables a query's SQL names: `${name}` (the original's) and FullApp's older `[name]`.
 pub fn sql_variables(sql: &str) -> Vec<String> {
     let mut out: Vec<String> = vec![];
     let mut rest = sql;
@@ -68,7 +48,6 @@ pub fn sql_variables(sql: &str) -> Vec<String> {
 
 const STATEMENTS: [&str; 14] = ["SELECT", "WITH", "INSERT", "UPDATE", "DELETE", "REPLACE", "CREATE", "DROP", "ALTER", "PRAGMA", "VALUES", "EXPLAIN", "BEGIN", "UPSERT"];
 
-/// Why a query can't be added (the original's toast), or None: its name, its SQL, its variables and columns.
 pub fn query_error(q: &SqlQuery, read: bool, others: &[SqlQuery]) -> Option<String> {
     if q.name.trim().is_empty() { return Some("SQLite query has no name.".into()); }
     let first = q.sql.trim_start().split(|c: char| !c.is_ascii_alphabetic()).next().unwrap_or("").to_ascii_uppercase();
@@ -80,14 +59,11 @@ pub fn query_error(q: &SqlQuery, read: bool, others: &[SqlQuery]) -> Option<Stri
         }
     }
     if read && q.columns.iter().any(|v| v.first().is_none_or(|n| n.trim().is_empty())) { return Some("One of the output columns has no name.".into()); }
-    // A statement SQLite can't start with, or quotes and brackets left open (the original lets them through to the
-    // app, where the query fails).
     if !STATEMENTS.contains(&first.as_str()) || !balanced(&q.sql) { return Some("SQLite query is invalid.".into()); }
     if others.iter().any(|o| o.name.trim() == q.name.trim()) { return Some(format!("A query named \"{}\" already exists.", q.name.trim())); }
     None
 }
 
-/// Quotes and brackets that close.
 fn balanced(sql: &str) -> bool {
     let (mut depth, mut quote) = (0i32, None::<char>);
     for c in sql.chars() {
@@ -103,7 +79,6 @@ fn balanced(sql: &str) -> bool {
     depth == 0 && quote.is_none()
 }
 
-/// A field (variable or column): [name, type, list, nullable]; older rows have only the first two.
 fn row_of(r: &[String]) -> (String, String, bool, bool) {
     let get = |i: usize| r.get(i).cloned().unwrap_or_default();
     let ty = if get(1).is_empty() { "String".to_string() } else { get(1) };
@@ -111,8 +86,6 @@ fn row_of(r: &[String]) -> (String, String, bool, bool) {
 }
 
 fn queries_key(read: bool) -> setting::Json { if read { setting::sqlite::READ_QUERIES } else { setting::sqlite::UPDATE_QUERIES } }
-
-// ------------------------------------------------------------------------------------------------ the state
 
 #[derive(Clone, Default)]
 struct View {
@@ -124,18 +97,14 @@ struct View {
 #[derive(Clone, Default)]
 struct Dialog {
     read: bool,
-    /// The query edited (its index), or a new one.
     index: Option<usize>,
     query: SqlQuery,
-    /// What it was when the dialog opened (nothing lost: no confirmation).
     before: SqlQuery,
-    /// 0: Variables, 1: Output columns.
     side: usize,
     open_row: Option<usize>,
     filter: String,
     type_list: Option<usize>,
     confirm: bool,
-    /// The row just added: its name field takes the focus.
     focus_new: bool,
 }
 
@@ -150,7 +119,6 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     fullapp_ui::control::set(&ctx, VIEW, v);
 }
 
-/// The SQLite logo before the title: a page of blue with its dark fold.
 fn logo(ui: &Ui, at: egui::Pos2) {
     let r = Rect::from_min_size(at, vec2(10.0, 17.0));
     let mut mesh = egui::Mesh::default();
@@ -170,7 +138,6 @@ fn content(app: &mut FlowApp, ui: &mut Ui, v: &mut View, _card: Rect, x: f32) {
     let top = ui.cursor().top();
     kit::header_chips(ui, x + 28.0, "SQLite", &[(icon::BOOK_OPEN, "Docs", DOCS)], &[]);
     logo(ui, pos2(x + 1.0, top + 30.5));
-    // The subtitle under the logo, at the page's edge.
     text(ui, pos2(x, top + 66.0), Align2::LEFT_CENTER, SUBTITLE, regular(fullapp_ui::control::SUBTITLE), MUTED);
     let p = app.project.scope();
     let on = setting::sqlite::ENABLED.on(p);
@@ -215,7 +182,6 @@ fn database(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32, to
     ui.painter().with_clip_rect(select.shrink(1.0)).text(pos2(select.left() + 30.0, select.center().y), Align2::LEFT_CENTER, &shown, regular(BODY), TEXT);
     text(ui, pos2(select.right() - 16.5, select.center().y + 0.5), Align2::CENTER_CENTER, &icon::CHEVRON_DOWN.to_string(), lucide(13.0), MUTED);
     if resp.clicked() { v.asset_list = !v.asset_list; }
-    // Upload asset: a .db file of the computer becomes an asset of the project, and the database.
     let up = pos2(right - 17.0, select.center().y);
     let ur = Rect::from_center_size(up, vec2(26.0, 26.0));
     let uresp = ui.interact(ur, Id::new("sqlite-upload"), Sense::click());
@@ -227,7 +193,6 @@ fn database(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32, to
     kit::goto(ui, top + 157.0);
 }
 
-/// The database files of the project (.db, .sqlite, .sqlite3).
 fn db_assets(p: &Project) -> Vec<String> {
     p.assets.iter().filter(|a| { let l = a.to_ascii_lowercase(); l.ends_with(".db") || l.ends_with(".sqlite") || l.ends_with(".sqlite3") }).cloned().collect()
 }
@@ -243,7 +208,6 @@ fn upload(app: &mut FlowApp) {
     }
 }
 
-/// The list under Select asset: the project's database files, or « No assets yet » and its Upload asset.
 fn asset_list(app: &mut FlowApp, ctx: &egui::Context, v: &mut View, anchor: Rect) {
     let files = db_assets(&app.project);
     let h = if files.is_empty() { 166.0 } else { files.len().min(8) as f32 * 32.0 + 10.0 };
@@ -279,7 +243,6 @@ fn asset_list(app: &mut FlowApp, ctx: &egui::Context, v: &mut View, anchor: Rect
     if outside || ctx.input(|i| i.key_pressed(Key::Escape)) { v.asset_list = false; }
 }
 
-/// Read Queries / Update Queries: the line that says what they are, Add Query, and the list (or its empty card).
 fn queries_tab(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, right: f32, origin: f32, read: bool) {
     let key = queries_key(read);
     let line = if read { "Queries that read rows from your database." } else { "Queries that insert, update or delete rows." };
@@ -321,9 +284,6 @@ fn queries_tab(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, right: f32, o
     if let Some(i) = remove { let mut list = list; list.remove(i); key.store(p, &list); }
 }
 
-// ------------------------------------------------------------------------------------------------ the dialog
-
-/// The SQL editor's colours: keywords, the rest, the line numbers.
 const KEYWORD: Color32 = Color32::from_rgb(0xE0, 0x8E, 0x56);
 const CODE: Color32 = Color32::from_rgb(0xD6, 0xDA, 0xDF);
 const KEYWORDS: &[&str] = &["SELECT", "FROM", "WHERE", "AND", "OR", "NOT", "INSERT", "INTO", "VALUES", "UPDATE", "SET", "DELETE", "JOIN", "LEFT", "RIGHT", "INNER", "OUTER", "ON", "AS", "ORDER", "BY", "GROUP", "HAVING", "LIMIT", "OFFSET", "DISTINCT", "NULL", "IS", "IN", "LIKE", "BETWEEN", "CREATE", "TABLE", "DROP", "ALTER", "WITH", "UNION", "ALL", "ASC", "DESC", "CASE", "WHEN", "THEN", "ELSE", "END", "EXISTS", "REPLACE", "COUNT", "PRAGMA"];
@@ -370,7 +330,6 @@ fn dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
         text(ui, xr.center(), Align2::CENTER_CENTER, &icon::X.to_string(), lucide(13.0), if xresp.hovered() { TEXT } else { MUTED });
         kit::tip_below(ui, Id::new("sqlite-dialog-close-tip"), xr, "Close");
         if xresp.clicked() { close_asked = true; }
-        // Query name and the SQL.
         text(ui, pos2(l + 29.0, t + 84.0), Align2::LEFT_CENTER, "Query name", regular(BODY), MUTED);
         let nf = Rect::from_min_max(pos2(l + 29.0, t + 98.5), pos2(l + 586.0, t + 129.5));
         let e = kit::field_with(ui, nf, Id::new("sqlite-query-name"), &d.query.name, "", name_char, Border::Normal, FieldOptions::default());
@@ -378,7 +337,6 @@ fn dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
         text(ui, pos2(l + 29.0, t + 151.0), Align2::LEFT_CENTER, "SQLite query", regular(BODY), MUTED);
         let ed = Rect::from_min_max(pos2(l + 29.0, t + 165.0), pos2(l + 586.0, t + 823.0));
         sql_editor(ui, ed, &mut d.query.sql);
-        // Variables / Output columns.
         side(ui, &mut d, l, t);
         let cancel = Rect::from_min_max(pos2(l + 887.0, t + 849.0), pos2(l + 961.0, t + 880.0));
         if fullapp_ui::control::secondary(ui, cancel, "Cancel", "sqlite-dialog-cancel").clicked() { close_asked = true; }
@@ -404,7 +362,6 @@ fn dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
         }
     }
     if close_asked {
-        // Nothing typed (or nothing changed): it closes; else the original's « Discard new query? ».
         if d.query.name == d.before.name && d.query.sql == d.before.sql && d.query.variables == d.before.variables && d.query.columns == d.before.columns { return; }
         d.confirm = true;
     }
@@ -414,7 +371,6 @@ fn dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
     v.dialog = Some(d);
 }
 
-/// « Discard new query? »: Yes (red) discards, No goes back. None while it waits.
 fn discard(ctx: &egui::Context) -> Option<bool> {
     let _ = kit::dim(ctx, "sqlite-discard-dim");
     let screen = ctx.content_rect();
@@ -436,7 +392,6 @@ fn discard(ctx: &egui::Context) -> Option<bool> {
     out
 }
 
-/// The SQL editor: its line numbers, the keywords in colour, the text scrolling sideways (no wrapping).
 fn sql_editor(ui: &mut Ui, rect: Rect, sql: &mut String) {
     let id = Id::new("sqlite-query-sql");
     let focused = ui.memory(|m| m.has_focus(id));
@@ -454,8 +409,6 @@ fn sql_editor(ui: &mut Ui, rect: Rect, sql: &mut String) {
     });
 }
 
-/// The right side: the Variables / Output columns switch (an update query has Variables only), the filter and Add,
-/// the table (or its empty state).
 fn side(ui: &mut Ui, d: &mut Dialog, l: f32, t: f32) {
     let left = l + 613.0;
     let right = l + 1066.0;
@@ -521,7 +474,6 @@ fn side(ui: &mut Ui, d: &mut Dialog, l: f32, t: f32) {
         if kit::button(ui, b, icon::PLUS, add_label, Id::new(("sqlite-empty-add", d.side))) { add_row(d); }
         return;
     }
-    // The filter and Add.
     let ff = Rect::from_min_max(pos2(left, body_top), pos2(right - 140.0, body_top + 31.0));
     let hint = if d.side == 0 { "Filter variables" } else { "Filter columns" };
     let focused = ui.memory(|m| m.has_focus(Id::new("sqlite-filter")));
@@ -532,7 +484,6 @@ fn side(ui: &mut Ui, d: &mut Dialog, l: f32, t: f32) {
         .font(regular(BODY)).text_color(TEXT).hint_text(egui::RichText::new(hint).color(MUTED).font(regular(BODY))));
     let ab = Rect::from_min_max(pos2(right - 131.0, body_top), pos2(right, body_top + 31.0));
     if kit::button(ui, ab, icon::PLUS, add_label, Id::new(("sqlite-add-row", d.side))) { add_row(d); }
-    // The table.
     let table = Rect::from_min_max(pos2(left, t + 165.0), pos2(right, t + 823.0));
     ui.painter().rect(table, 8, Color32::TRANSPARENT, Stroke::new(1.0, TIP_BORDER), StrokeKind::Inside);
     let head = Rect::from_min_max(table.min, pos2(table.right(), table.top() + 30.0));
@@ -589,7 +540,6 @@ fn side(ui: &mut Ui, d: &mut Dialog, l: f32, t: f32) {
             text(ui, pos2(sr.right() - 14.5, sr.center().y + 0.5), Align2::CENTER_CENTER, &icon::CHEVRON_DOWN.to_string(), lucide(13.0), MUTED);
             if sresp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
             if sresp.clicked() { d_type_toggle(&mut d.type_list, i, sr, ui.ctx()); }
-            // List, and Nullable unless it is a list.
             let cy = y + 183.5;
             if let (_, Some(nv)) = kit::checkbox(ui, fx, cy, Id::new(("sqlite-row-list", d.side, i)), "List", regular(BODY), TEXT, list) {
                 rows[i].resize(4, String::new()); rows[i][2] = nv.to_string();
@@ -620,14 +570,12 @@ fn d_type_toggle(list: &mut Option<usize>, i: usize, anchor: Rect, ctx: &egui::C
     ctx.data_mut(|dd| dd.insert_temp(Id::new("sqlite-type-anchor"), anchor));
 }
 
-/// The rows the filter keeps (all of them when it's empty).
 fn filtered(d: &Dialog, side: usize) -> Vec<usize> {
     let rows = if side == 0 { &d.query.variables } else { &d.query.columns };
     let q = d.filter.trim().to_lowercase();
     (0..rows.len()).filter(|i| q.is_empty() || rows[*i].first().is_some_and(|n| n.to_lowercase().contains(&q))).collect()
 }
 
-/// A new row: unnamed, String, not a list, nullable; open.
 fn add_row(d: &mut Dialog) {
     let rows = if d.side == 0 { &mut d.query.variables } else { &mut d.query.columns };
     rows.push(vec![String::new(), "String".into(), "false".into(), "true".into()]);
@@ -637,7 +585,6 @@ fn add_row(d: &mut Dialog) {
     d.type_list = None;
 }
 
-/// The nine types under the row's Type.
 fn type_list(ctx: &egui::Context, d: &mut Dialog, _dialog: Rect) {
     let Some(i) = d.type_list else { return };
     let Some(anchor) = ctx.data(|dd| dd.get_temp::<Rect>(Id::new("sqlite-type-anchor"))) else { d.type_list = None; return };
@@ -673,9 +620,6 @@ fn type_list(ctx: &egui::Context, d: &mut Dialog, _dialog: Rect) {
     if outside || ctx.input(|i| i.key_pressed(Key::Escape)) { d.type_list = None; }
 }
 
-// ------------------------------------------------------------------------------------------------ the export
-
-/// Whether the exported app has the database: SQLite on, a name of 4 or more, its file.
 pub fn exported(p: &Project) -> bool {
     setting::sqlite::ENABLED.on(p) && issues(p).is_empty()
 }
@@ -684,14 +628,12 @@ fn dart_type(ty: &str) -> &'static str {
     match ty { "Integer" => "int", "Double" => "double", "Boolean" => "bool", "DateTime" => "DateTime", "JSON" => "dynamic", _ => "String" }
 }
 
-/// A variable's or a column's Dart type: `List<T>`, `T?` when nullable.
 fn field_type(r: &[String]) -> String {
     let (_, ty, list, nullable) = row_of(r);
     let base = dart_type(&ty);
     if list { format!("List<{base}>") } else if base == "dynamic" || !nullable { base.to_string() } else { format!("{base}?") }
 }
 
-/// The query's SQL with its `${name}` as `?`, and the variables in the order they come.
 fn bound(sql: &str) -> (String, Vec<String>) {
     let mut out = String::new();
     let mut names = vec![];
@@ -708,10 +650,8 @@ fn bound(sql: &str) -> (String, Vec<String>) {
     (out, names)
 }
 
-/// A query's Dart name: perform + its name in PascalCase.
 fn function_name(name: &str) -> String { format!("perform{}", crate::export::codegen::pascal(name)) }
 
-/// The value a variable gives the query (a DateTime as milliseconds, a list as JSON, a bool as 0/1).
 fn arg(r: &[String]) -> String {
     let (name, ty, list, nullable) = row_of(r);
     let v = crate::action::ident(&name);
@@ -725,7 +665,6 @@ fn arg(r: &[String]) -> String {
     }
 }
 
-/// The files of lib/backend/sqlite/: the manager that opens the database, the read and update queries.
 pub fn export_files(p: &Project) -> Vec<crate::export::codegen::CodeFile> {
     if !exported(p) { return vec![]; }
     let name = setting::sqlite::NAME.str(p).trim().to_string();
@@ -750,7 +689,6 @@ pub fn export_files(p: &Project) -> Vec<crate::export::codegen::CodeFile> {
     };
     let uses_json = reads.iter().chain(&updates).any(|q| q.variables.iter().any(|r| { let (_, ty, list, _) = row_of(r); list || ty == "JSON" }))
         || reads.iter().any(|q| q.columns.iter().any(|r| { let (_, ty, list, _) = row_of(r); list || ty == "JSON" }));
-    // The manager.
     let mut m = String::from("import 'dart:io';\n\nimport 'package:flutter/foundation.dart';\nimport 'package:flutter/services.dart';\nimport 'package:path/path.dart' as p;\nimport 'package:sqflite/sqflite.dart';\n\n");
     if !reads.is_empty() { m.push_str("import 'queries/read.dart';\n"); }
     if !updates.is_empty() { m.push_str("import 'queries/update.dart';\n"); }
@@ -900,7 +838,6 @@ pub(crate) fn migrate_sqlite(p: &mut Project) {
     }
     setting::sqlite::QUERIES_MIGRATED.set(p, true);
 }
-
 
 #[cfg(test)]
 mod migration_tests {

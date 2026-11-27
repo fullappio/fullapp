@@ -1,4 +1,3 @@
-//! Typed property bindings. The inspector follows FlutterFlow's Set from Variable menu.
 use crate::core::model::*;
 use crate::render::Runtime;
 use serde::{Deserialize, Serialize};
@@ -6,14 +5,8 @@ use std::collections::BTreeMap;
 
 pub use crate::core::model::bindings::*;
 
-
-
-/// The orange of a value set from a variable in FlutterFlow's panel (its chip's text, 04-…-rightpanel.png).
 pub const CHIP_ORANGE: egui::Color32 = egui::Color32::from_rgb(223, 137, 89);
 
-/// A value set from a variable as FlutterFlow's panel names it: an item of a generated list « getUserMedia item → id »,
-/// a custom function « parseJson(a) » (its arguments a, b…), « Text Combination », a comparison « type == 'home' », a
-/// variable by its name; the import's description when it kept one (`shown`).
 pub fn describe(b: &Binding) -> String {
     if !b.shown.is_empty() { return b.shown.clone(); }
     let value = |input: &Input| match &input.variable {
@@ -46,15 +39,12 @@ pub fn describe(b: &Binding) -> String {
     format!("{base}{field}{operation}")
 }
 
-/// The icon of a value's type in its chip (T a text, { } JSON, a clock a date, a toggle a Boolean, % a number, a picture
-/// an image path…), as the custom code menus show the types.
 pub fn type_glyph(ty: VarType, list: bool) -> char {
     if list { return '\u{e36a}'; }
     match ty {
         VarType::Integer => '\u{e0ef}', VarType::Double => '\u{e132}', VarType::Boolean => '\u{e18b}', VarType::String => '\u{e198}',
         VarType::ImagePath => '\u{e0f6}', VarType::VideoPath => '\u{e1a5}', VarType::AudioPath => '\u{e55a}', VarType::Color => '\u{e1dd}',
         VarType::Json | VarType::DataType => '\u{e36a}', VarType::DateTime => '\u{e24e}', VarType::LatLng => '\u{e111}',
-        // 62-draggable/06: the database, calendar-range, map-pin, database-list and file-up icons.
         VarType::DocumentReference | VarType::Document => '\u{e0ad}', VarType::TimestampRange => '\u{e2bd}',
         VarType::GooglePlace => '\u{e468}', VarType::SqliteRow => '\u{e58a}', VarType::UploadedFile => '\u{e32a}',
         VarType::Action => crate::studio::LUCIDE_ZAP,
@@ -62,11 +52,8 @@ pub fn type_glyph(ty: VarType, list: bool) -> char {
     }
 }
 
-/// What a chip reports: its box clicked (edit the value), or its × (take the variable out).
 pub struct ChipResponse { pub clicked: bool, pub removed: bool, pub rect: egui::Rect }
 
-/// A value set from a variable as FlutterFlow's panel shows it: a box the field's width, 32 high, its type's icon, its
-/// description in orange; a pencil at its end (`pencil`), else a × while hovered to take the variable out.
 pub fn chip(ui: &mut egui::Ui, salt: impl std::hash::Hash, glyph: char, text: &str, pencil: bool) -> ChipResponse {
     let width = ui.available_width();
     let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 32.0), egui::Sense::click());
@@ -76,9 +63,7 @@ pub fn chip(ui: &mut egui::Ui, salt: impl std::hash::Hash, glyph: char, text: &s
     let lucide = egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into()));
     painter.text(egui::pos2(rect.left() + 17.0, rect.center().y), egui::Align2::CENTER_CENTER, glyph.to_string(), lucide.clone(), egui::Color32::from_rgb(160, 166, 173));
     let end = if pencil || response.hovered() { 28.0 } else { 8.0 };
-    // A long one wraps on two smaller lines (03b-…: « Sorted appMenu → List Contains / Item by Item in List → menu_index »).
     let wrap = rect.width() - 33.0 - end;
-    // A comparison's operator in white (07-…-switch: « type == 'home' »).
     let job = |size: f32| {
         let mut job = egui::text::LayoutJob { wrap: egui::text::TextWrapping { max_width: wrap, ..Default::default() }, ..Default::default() };
         let format = |color| egui::TextFormat { font_id: egui::FontId::new(size, crate::render::bold_family()), color, ..Default::default() };
@@ -107,49 +92,37 @@ pub fn chip(ui: &mut egui::Ui, salt: impl std::hash::Hash, glyph: char, text: &s
     out
 }
 
-/// A setting of an action set from a variable source, as the action keeps it: `{{var:<binding>}}`, the whole value (an
-/// app state field, a parameter, the authenticated user, a code expression over them…). Its Dart is the binding's
-/// (`variable_sources::dart`), written where a value `{{name}}` is (`custom::value_dart`). FlutterFlow's actions set
-/// their values so (an import: `ff_import_actions`).
 pub fn bound_value(b: &Binding) -> String {
     format!("{{{{var:{}}}}}", serde_json::to_string(b).unwrap_or_default())
 }
 
-/// How an action shows a value: a value set from a variable source as `[App State › credits]` (a code expression as
-/// its code), anything else as it is.
 pub fn shown_value(value: &str) -> String {
     let Some(b) = bound(value) else { return value.to_string() };
     if matches!(b.source, Source::CustomExpression | Source::InlineFunction) {
         if let Some(code) = b.args.get("expression") { return format!("[{}]", code.value); }
     }
     let field = b.args.get("field").map(|f| format!(" › {}", f.value)).unwrap_or_default();
-    // A variable by its name, as the original's conditions and summaries say it (« creditcheck == true »).
     match b.source {
         Source::AppState | Source::PageState | Source::ComponentState | Source::PageParameter | Source::ComponentParameter | Source::Constant => b.name,
         _ => format!("{}{field}", b.name),
     }
 }
 
-/// The binding of a value set from a variable source (`bound_value`), None for a typed value or `{{name}}`.
 pub fn bound(value: &str) -> Option<Binding> {
     serde_json::from_str(value.trim().strip_prefix("{{var:")?.strip_suffix("}}")?).ok()
 }
 
-// Original 7.2.41: fixed width at 0x20e3c04 / PP+0x164988,
-// vertical resize at 0x20e85d0. Earlier notes incorrectly called these width limits.
-/// The dialog's title on the original (orig/03-custom-code, orig/06-animations/18).
 const VARIABLE_DIALOG_TITLE: &str = "Set Variable";
 pub const VARIABLE_DIALOG_WIDTH: f32 = 310.0;
 pub const VARIABLE_DIALOG_MIN_HEIGHT: f32 = 260.0;
 pub const VARIABLE_DIALOG_MAX_HEIGHT: f32 = 800.0;
-const VARIABLE_DIALOG_INITIAL_HEIGHT: f32 = 480.0; // Size at PP+0x164988.
-const VARIABLE_DIALOG_GRIP_HEIGHT: f32 = 20.0; // Modern chrome, 0x20e8000.
+const VARIABLE_DIALOG_INITIAL_HEIGHT: f32 = 480.0;
+const VARIABLE_DIALOG_GRIP_HEIGHT: f32 = 20.0;
 
 #[derive(Clone, Copy)]
 struct VariableDialogDrag { height: f32, pointer_y: f32 }
 
 impl VariableDialogDrag {
-    // Bottom bar branch of original 0x20e85d0: direction +1, absolute pointer Y.
     fn height(self, pointer_y: f32, maximum: f32) -> f32 {
         (self.height + pointer_y - self.pointer_y)
             .max(VARIABLE_DIALOG_MIN_HEIGHT).min(maximum)
@@ -160,8 +133,6 @@ fn variable_dialog_body(ui: &mut egui::Ui, node: u64, key: &str,
     margin: egui::epaint::MarginF32, add: impl FnOnce(&mut egui::Ui)) {
     let size_id = egui::Id::new(("variable_selector_vertical_size", node, key));
     let drag_id = size_id.with("drag");
-    // Fit this docked popup inside egui's viewport. This cap is an adapter;
-    // the original accepts an optional maximum before its 800-point fallback.
     let maximum = (ui.ctx().content_rect().height() - 114.0)
         .clamp(VARIABLE_DIALOG_MIN_HEIGHT, VARIABLE_DIALOG_MAX_HEIGHT);
     let height = ui.data(|d| d.get_temp::<f32>(size_id))
@@ -236,20 +207,17 @@ pub fn choices(project: &Project, page: Option<&Page>) -> Vec<Choice> {
     result
 }
 
-/// Labels refer to existing inspector controls, never to invented widget types.
 pub fn field(kind: Kind, label: &str) -> Option<(&'static str, VarType)> {
     use VarType::*;
     Some(match label {
         "Text" | "Title" | "Header" | "Message" | "Data" | "Button text" => ("text", String),
         "Label" | "Subtitle" | "URL" | "Animation URL" | "Media path" | "Video URL" | "Audio URL" | "YouTube URL" | "PDF URL" => ("label", String),
         "Hint" | "Hint Text" => ("hint", String),
-        // Both image rows may be visible together: one binding control per property.
         "Image asset" | "Asset Image" => ("image_path", ImagePath),
         "Path" if matches!(kind, Kind::Image | Kind::CircleImage) => ("image_path", ImagePath),
         "Visible" | "Conditional" => ("visible", Boolean),
         "On at start" => ("checked", Boolean),
         "Initial Value" if matches!(kind, Kind::Switch | Kind::Checkbox | Kind::ToggleIcon | Kind::SwitchListTile | Kind::CheckboxListTile) => ("checked", Boolean),
-        // Flex direction can follow a condition (FFFlexClass 0xd39f5c, flex.isHorizontalValue).
         "Is Horizontal" => ("flex_horizontal", Boolean),
         "Width" | "Button size" | "Button Size" => ("width", Double),
         "Height" | "Space" => ("height", Double),
@@ -265,7 +233,6 @@ pub fn field(kind: Kind, label: &str) -> Option<(&'static str, VarType)> {
         "Min" | "Minimum" => ("min", Double),
         "Max" | "Maximum" | "Stars" => ("max", Double),
         "Progress" | "Rating" | "Start value" | "Start count" | "Initial Value" | "Initial Count" => ("value", Double),
-        // FFPaginatedDataTableClass 0xd6eb40: "Number of Columns" (numColumnsValue) can be set from a variable.
         "Number of Columns" if kind == Kind::PaginatedDataTable => ("num_columns", Integer),
         "Columns" | "Rows" | "Length" | "Cross Axis Count" => ("columns", Integer),
         "Flex" => ("flex", Integer),
@@ -285,14 +252,10 @@ fn compatible(expected: VarType, choice: &Choice) -> bool {
         || (expected == VarType::String && matches!(choice.ty, VarType::ImagePath | VarType::Enum)))
 }
 
-/// The keys of the ⚙ buttons drawn on this thread (tests: `widgets::binding_keys` has each one a panel shows).
 #[cfg(test)]
 thread_local! { pub static SHOWN_KEYS: std::cell::RefCell<Vec<String>> = Default::default(); }
 pub fn button_id(node: u64, key: &str) -> egui::Id { egui::Id::new(("set_from_variable", node, key)) }
 
-/// The condition of "… Disable Options" (round13/switch/condition.png): a full-width box showing
-/// the bound variable, or "Unset" in red while it has none; a click opens "Set from Variable"
-/// (Type: Boolean) and the binding is kept under `key`.
 pub fn condition_box(ui: &mut egui::Ui, id: u64, key: &str, bindings: &mut Bindings, choices: &[Choice]) {
     #[cfg(test)] SHOWN_KEYS.with(|s| s.borrow_mut().push(key.to_string()));
     let bound = bindings.get(key).cloned();
@@ -303,7 +266,6 @@ pub fn condition_box(ui: &mut egui::Ui, id: u64, key: &str, bindings: &mut Bindi
         Some(b) => (format!("{} · {}", b.source.label(), b.name), crate::studio::ACCENT_HI),
         None => ("Unset".to_string(), crate::editor::property::UNSET_RED),
     };
-    // « Unset » as the original's: #CB4D3B, 13, 12 in (28-button/07, 29-iconbutton/06); a variable's name as before.
     let (dx, size) = if bound.is_some() { (10.0, 13.5) } else { (12.0, 13.0) };
     ui.painter().text(rect.left_center() + egui::vec2(dx, 0.0), egui::Align2::LEFT_CENTER, &text, egui::FontId::proportional(size), color);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("Disabled condition: {text}")));
@@ -333,8 +295,6 @@ pub fn row(ui: &mut egui::Ui, label: &str, kind: Kind, id: u64, bindings: &mut B
     row_keyed(ui, label, id, key, expected, bindings, choices, add);
 }
 
-/// "Label ⚙ …… [control]" on one row: the variable button after the label, the control on the right
-/// (switch rows such as the list tiles' "Dense").
 #[allow(clippy::too_many_arguments)]
 pub fn row_inline(ui: &mut egui::Ui, label: &str, id: u64, key: &'static str, expected: VarType, bindings: &mut Bindings, choices: &[Choice], add: impl FnOnce(&mut egui::Ui)) {
     use crate::studio::MUTED;
@@ -346,7 +306,6 @@ pub fn row_inline(ui: &mut egui::Ui, label: &str, id: u64, key: &'static str, ex
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), add);
             }
         });
-        // Set from a variable: FlutterFlow's chip under the label, in place of the switch.
         if let Some(binding) = bindings.get(key).cloned() {
             let chip = chip(ui, key, type_glyph(binding.ty.unwrap_or(expected), false), &describe(&binding), false);
             if chip.removed { bindings.remove(key); }
@@ -354,14 +313,12 @@ pub fn row_inline(ui: &mut egui::Ui, label: &str, id: u64, key: &'static str, ex
     });
 }
 
-/// The orange "Set from variable" button and its picker (BuilderV2SetFromVariableIcon).
 #[allow(clippy::too_many_arguments)]
 pub fn variable_button(ui: &mut egui::Ui, label: &str, id: u64, key: &'static str, expected: VarType, bindings: &mut Bindings, choices: &[Choice]) {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(23.0, 21.0), egui::Sense::hover());
     variable_button_at(ui, rect, label, id, key, expected, bindings, choices);
 }
 
-/// The variable button drawn in `rect` (a section title's ⚙).
 #[allow(clippy::too_many_arguments)]
 pub fn variable_button_at(ui: &mut egui::Ui, rect: egui::Rect, label: &str, id: u64, key: &'static str, expected: VarType, bindings: &mut Bindings, choices: &[Choice]) {
     #[cfg(test)] SHOWN_KEYS.with(|s| s.borrow_mut().push(key.to_string()));
@@ -370,18 +327,13 @@ pub fn variable_button_at(ui: &mut egui::Ui, rect: egui::Rect, label: &str, id: 
     ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "\u{e986}",
         egui::FontId::new(15.0, egui::FontFamily::Name("flutterflow-icons".into())), orange);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("Set from Variable: {label}")));
-    // No tooltip on ⚙: the original shows none (04-appbar/10-hover-variable-couleur).
     variable_popup(ui, &response, id, key, expected, bindings, choices);
 }
 
-/// The « Set Variable » dialog of a ⚙, opened by a click on `response` (a box standing for the ⚙: Marker Documents).
 #[allow(clippy::too_many_arguments)]
 pub fn variable_popup(ui: &mut egui::Ui, response: &egui::Response, id: u64, key: &'static str, expected: VarType, bindings: &mut Bindings, choices: &[Choice]) {
     let popup_frame = egui::Frame::popup(ui.style()).inner_margin(12).corner_radius(12);
-    // Beside the panel, to its left (orig/06-animations/18).
     let gap = (response.rect.left() - ui.clip_rect().left() + 6.0).max(4.0);
-    // Its top 67 above the button (orig/06-animations/18: title at 459 for a button at 507); 49 above an Uploaded File's
-    // box (25-image/14: the menu's top at 507 for the box at 556).
     let anchor = response.rect.translate(egui::vec2(0.0, if key == "uploaded_file" { -49.0 } else { -67.0 }));
     egui::Popup::menu(response).anchor(egui::PopupAnchor::ParentRect(anchor)).frame(popup_frame).align(egui::RectAlign::LEFT_START).gap(gap).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
         if response.clicked() { ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new("variable_search_autofocus"), true)); }
@@ -391,8 +343,6 @@ pub fn variable_popup(ui: &mut egui::Ui, response: &egui::Response, id: u64, key
     });
 }
 
-/// A property row shown as `label` whose value can be set from a variable kept under `key` (the
-/// list tiles' Subtitle shows "Text" like the Title but binds "label").
 #[allow(clippy::too_many_arguments)]
 pub fn row_keyed(ui: &mut egui::Ui, label: &str, id: u64, key: &'static str, expected: VarType, bindings: &mut Bindings, choices: &[Choice], add: impl FnOnce(&mut egui::Ui)) {
     #[cfg(test)] SHOWN_KEYS.with(|s| s.borrow_mut().push(key.to_string()));
@@ -401,8 +351,6 @@ pub fn row_keyed(ui: &mut egui::Ui, label: &str, id: u64, key: &'static str, exp
         ui.vertical(|ui| {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
-                // A label too long for its half column ("Inactive Thumb Color ⚙") is set a little
-                // smaller instead of widening the panel.
                 let text_w = ui.painter().layout_no_wrap(label.to_string(), egui::FontId::proportional(12.5), MUTED).size().x;
                 let room = ui.available_width() - 22.0;
                 let size = if text_w > room && text_w > 0.0 { (12.5 * room / text_w).clamp(10.5, 12.5) } else { 12.5 };
@@ -410,11 +358,9 @@ pub fn row_keyed(ui: &mut egui::Ui, label: &str, id: u64, key: &'static str, exp
                 let (rect, _) = ui.allocate_exact_size(egui::vec2(20.0, 21.0), egui::Sense::hover());
                 let response = ui.interact(rect, button_id(id, key), egui::Sense::click());
                 let orange = egui::Color32::from_rgb(221, 151, 109);
-                // BuilderV2SetFromVariableIcon (0x2540858): NewFFIcons 0xe986 (_glyph 0x2540948).
                 ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "\u{e986}",
                     egui::FontId::new(15.0, egui::FontFamily::Name("flutterflow-icons".into())), orange);
                 response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("Set from Variable: {label}")));
-                // No tooltip on ⚙: the original shows none (04-appbar/10-hover-variable-couleur).
     let response = response;
                 let popup_frame = egui::Frame::popup(ui.style()).inner_margin(12).corner_radius(12);
                 let gap = (response.rect.left() - ui.clip_rect().left() + 6.0).max(4.0);
@@ -433,7 +379,6 @@ pub fn row_keyed(ui: &mut egui::Ui, label: &str, id: u64, key: &'static str, exp
                 });
             });
             if let Some(binding) = bindings.get(key).cloned() {
-                // FlutterFlow's chip: the value's type, its description (07-…-switch: « Is Light Mode »).
                 let chip = chip(ui, key, type_glyph(binding.ty.unwrap_or(expected), false), &describe(&binding), false);
                 if chip.removed { bindings.remove(key); }
             } else { ui.horizontal_wrapped(add); }
@@ -460,9 +405,6 @@ pub fn resolve_in(props: &WidgetProps, project: Option<&Project>, rt: &Runtime, 
     resolved.data_table_mut().columns_dynamic = props.bindings.contains_key("num_columns");
     for (key, binding) in &props.bindings {
         let Some(value) = crate::editor::data::variable_sources::evaluate(binding, project, rt, viewport, dark) else { continue; };
-        // A variable's label ("[userCredits]", the editor's stand-in for a value passed in) or an
-        // empty value gives way to the widget's own default, as the original shows it and its
-        // generated valueOrDefault(widget.x, 'voiceName') does (VocoStar CardVocalList).
         let value = match props.spec.get(&format!("builder_{key}")) {
             Some(own) if value.is_empty() || (value.starts_with('[') && value.ends_with(']')) => own.clone(),
             _ => value,
@@ -470,7 +412,6 @@ pub fn resolve_in(props: &WidgetProps, project: Option<&Project>, rt: &Runtime, 
         match key.as_str() {
             "text" => *resolved.text_mut() = value.into(), "label" => *resolved.label_mut() = value.into(),
             "hint" => *resolved.hint_mut() = value.into(), "image_path" => *resolved.image_path_mut() = value.into(),
-            // A ChatPreview's Time (crate::widget::chat::time).
             "chat_time" => { resolved.spec.insert("time".into(), value); }
             "icon" => if !value.trim().is_empty() { *resolved.icon_mut() = value.into() },
             "visible" | "checked" | "flex_horizontal" => if let Ok(value) = value.parse::<bool>() {
@@ -511,8 +452,6 @@ pub fn dart_value(project: &Project, props: &WidgetProps, key: &str) -> Option<S
     props.bindings.get(key).map(|b| b.dart(project))
 }
 
-/// The variable a binding reads when the project declares it (app state, constants, design tokens, page and component
-/// state and parameters): its type, whether it's a list, its data type. None for another source or a missing one.
 pub fn declared<'a>(project: &'a Project, b: &Binding) -> Option<&'a Variable> {
     fn find<'a>(mut vars: impl Iterator<Item = &'a Variable>, name: &str) -> Option<&'a Variable> { vars.find(|v| v.name == name) }
     match b.source {
@@ -617,13 +556,11 @@ mod tests {
         click(&ctx, &mut app, size, "buttonCaption");
         assert_eq!(app.selected_node().unwrap().props.bindings.get("text"), Some(&bind(Source::AppState, "buttonCaption")));
         frame(&ctx, &mut app, size, vec![]);
-        // The button's text on the canvas (SkParagraph, painted as a texture).
         assert!(crate::render::layout::paint::painted_texts(&ctx).iter().any(|(t, _)| t == "Dynamic caption"));
         let restored: Project = serde_json::from_str(&serde_json::to_string(&app.project).unwrap()).unwrap();
         assert_eq!(restored.pages[0].root.children[0].props.bindings, app.selected_node().unwrap().props.bindings);
         let dart = crate::export::codegen::page_file(&restored, &restored.pages[0]).text;
         assert!(dart.contains("child: Text(buttonCaption"), "{dart}");
-        // The variable shows as FlutterFlow's chip, its × while hovered takes it out.
         let output = frame(&ctx, &mut app, size, vec![]);
         let chip = output.shapes.iter().find_map(|s| match &s.shape { egui::Shape::Text(t) if t.galley.job.text == "buttonCaption" => Some(t.pos + t.galley.size() / 2.0), _ => None }).expect("the chip");
         frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(chip)]);
@@ -667,8 +604,6 @@ mod tests {
         project.pages[0].root.children.push(button);
         let dart = crate::export::codegen::widgets_page_file(&project, &project.pages[0]).text;
         for expected in ["this.caption", "final String? caption", "widget.caption ?? 'Default caption'", "SizedBox(width: (buttonWidth).toDouble()", "backgroundColor: tint", "context.select<AppState, bool>((s) => s.shown)"] { assert!(dart.contains(expected), "Missing {expected}: {dart}"); }
-        // Layout widgets have no native width parameter; the binding must still
-        // reach Flutter through the common size wrapper.
         project.pages[0].root.props.bindings.insert("width".into(), bind(Source::AppState, "buttonWidth"));
         let dart = crate::export::codegen::page_file(&project, &project.pages[0]).text;
         assert!(dart.contains("SizedBox(width: (buttonWidth).toDouble(), height: null, child:"));
@@ -701,7 +636,6 @@ mod tests {
     #[test]
     fn palette_uses_original_names_and_categories() {
         assert_eq!(Kind::ConditionalBuilder.label(), "ConditionalBuilder");
-        // The Form's tile reads « Form Validation », the widget « Form » (17-form-validation/01-ajout).
         assert_eq!((Kind::Form.label(), crate::core::model::palette_label(Kind::Form)), ("Form", "Form Validation"));
         assert!(!PALETTE.iter().any(|c| matches!(c.name, "Media & Maps" | "Chat & AI")));
         let kinds: std::collections::HashSet<_> = PALETTE.iter().flat_map(|c| c.kinds.iter()).collect();
@@ -709,9 +643,6 @@ mod tests {
         let reference: serde_json::Value = serde_json::from_str(include_str!("../../../../evidence/widget-catalog-alignment/catalog-reference.json")).unwrap();
         assert_eq!(kinds.len(), reference["original_unique_widget_count"].as_u64().unwrap() as usize
             - reference["unavailable"].as_array().unwrap().len());
-        // The paginated table's tile reads "DataTable" (panels/01-palette/18-list-scroll-*).
-        // The original's fuzzy scorer (palette_search::named_score, threshold 2.0) also keeps near
-        // names: "text" finds Text, TextField and RichText first, then fainter matches (aliases included: model::PALETTE_ALIASES).
         assert_eq!(palette_widget_count(" datatable "), 2);
         assert_eq!(palette_widget_count("Form Validation"), 1);
         assert_eq!(palette_widget_count("text"), 15);

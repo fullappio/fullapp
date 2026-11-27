@@ -1,14 +1,3 @@
-//! What the AI is told. One system prompt per task (a screen, an app plan, a style
-//! proposal, a change), all sharing the same node format and design rules.
-//!
-//! Written for this rebuild from what the original shows of its own instructions (its
-//! component usage notes, layout notes and style packs, MECHANICS.md §18): a Container holds
-//! one child and several children go in a Row / Column / Stack / Wrap; charts always get a
-//! bounded size; a bottom navigation is the same on every tab with only the active item
-//! moving; settings switches sit at the right of full-width rows; colours come from the
-//! theme's token names; one screen is one strong idea with realistic content.
-
-/// The node format and the design rules every screen request shares.
 pub const NODES: &str = r##"NODE FORMAT
 A node is {"type": T, "name": "...", ...props, "children": [nodes]}. Leave out every prop that keeps its default.
 Types: Column, Row, Stack, Container, Wrap, Text, Button, Icon, Image, TextField, Switch, Checkbox, Slider,
@@ -55,7 +44,6 @@ DESIGN RULES
 - Keep a screen between 25 and 60 nodes.
 - Write the JSON minified on one line (no indentation, no line breaks): a program reads it."##;
 
-/// One screen (new, or the whole screen changed).
 pub fn screen() -> String {
     format!(
         "You are a senior product designer. You design one app screen at a time for a design tool and answer with JSON only: \
@@ -63,7 +51,6 @@ no prose, no comments, no code fences.\n\n{NODES}"
     )
 }
 
-/// A whole app planned before its screens are made side by side.
 pub const PLAN: &str = r##"You are a senior product designer planning a new app for a design tool. Answer with JSON only.
 Given the app idea, decide:
 - "name": a short original product name (no real brand);
@@ -73,7 +60,6 @@ Given the app idea, decide:
   "name" (2 to 3 words, in the language of the idea) and a "brief": one sentence saying what it shows and its main action.
 Reply {"name": "...", "style": "...", "navigation": [{"label": "...", "icon": "..."}], "screens": [{"name": "...", "brief": "..."}]}"##;
 
-/// A style proposal: the app's main screen in one style direction.
 pub fn variant() -> String {
     format!(
         "You are an art director exploring style directions for a new app. You design the app's main screen in the style \
@@ -82,7 +68,6 @@ the screen stays useful and realistic. Keep it to about 30 to 45 nodes: it is a 
     )
 }
 
-/// A change to one layer.
 pub fn node_edit() -> String {
     format!(
         "You are a senior product designer editing one layer of an app screen in a design tool. Change only what is asked, \
@@ -90,8 +75,6 @@ keep everything else (names, content, structure) as it is, and answer with JSON 
     )
 }
 
-/// Style directions for the Style Explorer, each on one of the original's preset themes
-/// (this rebuild's own words; the original's are generated per idea).
 pub const DIRECTIONS: [(&str, &str, &str); 16] = [
     ("Soft & Organic", "Soft & Organic", "soft organic calm: muted earthy palette, frosted cards with large radii, airy spacing, rounded pill filters, gentle photography"),
     ("Warm & Cozy", "Warm & Cozy", "warm editorial: cream canvas, serif headlines, photo-led cards with rich imagery, terracotta actions, relaxed spacing"),
@@ -111,7 +94,6 @@ pub const DIRECTIONS: [(&str, &str, &str); 16] = [
     ("Luxe Night", "Luxe & Editorial", "luxury dark: deep charcoal, gold accents, elegant serif, wide letter spacing, few large images"),
 ];
 
-/// Eight directions for one generation; "More like" picks the ones nearest a variant instead.
 pub fn pick_directions(round: usize, n: usize) -> Vec<(&'static str, &'static str, &'static str)> {
     (0..n).map(|i| DIRECTIONS[(round * n + i) % DIRECTIONS.len()]).collect()
 }

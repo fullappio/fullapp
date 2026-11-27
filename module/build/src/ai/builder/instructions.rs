@@ -8,19 +8,13 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use crate::run::localrun::LocalRun;
 
-
-/// Instructions for the agents, written next to the code once: AGENTS.md for every agent and, for Claude Code,
-/// CLAUDE.md plus a check after each edit ("Made for Claude Code; other agents get the same files and AGENTS.md,
-/// without the automatic check after each edit.", 0x3dd9650).
 pub fn write_agent_files(dir: &Path, names: &crate::export::codegen::Names, project_name: &str) -> Vec<String> {
     write_agent_files_for(dir, names, project_name, None)
 }
 
-/// The lines around FullApp's part of AGENTS.md / CLAUDE.md / GEMINI.md.
 pub(crate) const AGENTS_START: &str = "<!-- FullApp writes this part before each message; add your own notes after its end line -->";
 pub(crate) const AGENTS_END: &str = "<!-- end of FullApp's part -->";
 
-/// `old` with FullApp's part replaced by `block`, when it has one.
 pub(crate) fn replace_block(old: &str, block: &str) -> Option<String> {
     let start = old.find(AGENTS_START)?;
     let end = old[start..].find(AGENTS_END)? + start + AGENTS_END.len();
@@ -28,7 +22,6 @@ pub(crate) fn replace_block(old: &str, block: &str) -> Option<String> {
     Some(format!("{}{block}{}", &old[..start], &old[end..]))
 }
 
-/// `flutter`: the SDK Local Run uses (root, version), named in the instructions so the agent never looks for another.
 pub fn write_agent_files_for(dir: &Path, names: &crate::export::codegen::Names, project_name: &str, flutter: Option<(&Path, &str)>) -> Vec<String> {
     let mut written = vec![];
     let sdk = match flutter {
@@ -88,16 +81,12 @@ the builder, so build what they ask *in the builder's project*:\n\n\
 - Never start `flutter run`, a server, a watcher or another persistent command in an AI turn. The person uses\n  Preview or Local Run in FullApp when ready. Finish after applying and checking the project.\n",
         support_dir = names.support_dir,
     );
-    // FullApp's part of the file, between two lines it finds again: rewritten before each message, the person's
-    // own lines around it kept.
     let block = format!("{AGENTS_START}\n{agents}{AGENTS_END}\n");
     let files = [
         ("AGENTS.md", block.clone()),
         ("CLAUDE.md", format!("{block}\nSee also AGENTS.md.\n")),
-        // the original writes GEMINI.md too (0x3fe0000): Gemini CLI reads that file, not AGENTS.md
         ("GEMINI.md", format!("{block}\nSee also AGENTS.md.\n")),
         (".claude/settings.json", claude_settings()),
-        // Gemini CLI reads MCP servers from the project's .gemini/settings.json; `trust` skips its confirmations
         (".gemini/settings.json", serde_json::to_string_pretty(&serde_json::json!({ "mcpServers": { crate::ai::mcp_tools::SERVER: {
             "command": std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_default(),
             "args": ["--mcp-server", dir.display().to_string()], "trust": true } } })).unwrap_or_default() + "\n"),
@@ -105,8 +94,6 @@ the builder, so build what they ask *in the builder's project*:\n\n\
     for (name, text) in files {
         let p = dir.join(name);
         let old = std::fs::read_to_string(&p).unwrap_or_default();
-        // our own files (not edited by the person) follow the current instructions and SDK (an agent's settings file
-        // names our MCP server)
         let ours = old.contains("\"Bash(flutter:*)\"") || old.contains("\"--mcp-server\"");
         let text = replace_block(&old, &block).unwrap_or(text);
         let current = old.contains(AGENTS_START);
@@ -122,8 +109,6 @@ the builder, so build what they ask *in the builder's project*:\n\n\
     written
 }
 
-/// The Flutter SDK the agent uses: the one Local Run uses (`LocalRun::chosen_sdk`: the person's choice), else the
-/// one found on this computer, as (root, version).
 pub fn agent_flutter(local: &LocalRun) -> Option<(PathBuf, String)> {
     if let Some(s) = local.chosen_sdk() {
         return Some((s.path, s.version));
@@ -131,16 +116,12 @@ pub fn agent_flutter(local: &LocalRun) -> Option<(PathBuf, String)> {
     detected_flutter()
 }
 
-/// The Flutter SDK found on this computer, the version Local Run needs first (when the person chose none:
-/// `LocalRun::chosen_sdk`).
 pub fn detected_flutter() -> Option<(PathBuf, String)> {
     let sdks = crate::run::localrun::detect_sdks("");
     let pick = sdks.iter().find(|s| s.version == crate::run::localrun::REQUIRED_FLUTTER).or_else(|| sdks.first())?;
     Some((pick.path.clone(), pick.version.clone()))
 }
 
-/// Claude Code's project settings: the same allow list as DEV_TOOLS, so an interactive `claude` in the folder
-/// doesn't ask either.
 pub(crate) fn claude_settings() -> String {
     let allow: Vec<serde_json::Value> = DEV_TOOLS.iter().map(|t| serde_json::Value::String(t.to_string())).collect();
     serde_json::to_string_pretty(&serde_json::json!({ "permissions": { "allow": allow } })).unwrap_or_default() + "\n"

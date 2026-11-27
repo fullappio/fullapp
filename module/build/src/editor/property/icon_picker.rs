@@ -1,23 +1,8 @@
-//! The icon picker of Icon, Button, IconButton and Toggle Icon (live captures, 13 November 2026:
-//! evidence/original-screens20261113/right/icon/i-picker*.png). The "Icon" property is an outlined
-//! button with the glyph and its name; it opens a 400 × 440 pop-up to its left: "Search icons",
-//! the Material / Font Awesome / Custom tabs and an 8-column grid of 40-point cells.
-//!
-//! Material lists 100 common icons first (read glyph by glyph off the capture), then every icon in
-//! the order of their Material names ("10k", "10mp", "11mp", "123"...), each as filled, sharp,
-//! rounded and outlined. Font Awesome lists the Solid and Regular icons of font_awesome_flutter
-//! 10.7.0 (the export depends on 11.0.0, the original's version, which has the same names but vectorSquare); its Brands style (company logos) is left out.
-//! Custom lists the theme's custom icons. Values: a Material name, `fa:<Dart name>`, or
-//! `custom:<family>:<code point>:<name>`.
-
 use crate::studio::{ACCENT, MUTED, PANEL2, TEXT};
 use crate::core::project_setting as setting;
 use egui::{vec2, Align2, Color32, FontFamily, FontId, Rect, Sense, Stroke, StrokeKind, Ui};
 use std::sync::OnceLock;
 
-/// The first 100 cells of the Material tab, row by row (i-picker.png and its scrolled frames).
-/// Names that draw the same glyph (chevron_left / navigate_before, keyboard_arrow_down /
-/// expand_more) can't be told apart on the capture.
 pub const POPULAR: [&str; 100] = [
     "home", "search", "menu", "close", "add", "arrow_back", "arrow_forward", "arrow_upward",
     "arrow_downward", "chevron_left", "chevron_right", "navigate_before", "navigate_next", "keyboard_arrow_up", "keyboard_arrow_down", "expand_more",
@@ -48,7 +33,6 @@ fn material_map() -> &'static std::collections::HashMap<String, u32> {
     MAP.get_or_init(|| serde_json::from_str(include_str!("../../../../../asset/material-icons.json")).expect("valid bundled Material icon map"))
 }
 
-/// A Dart icon name's Material name: number words back to digits ("ten_k" → "10k").
 fn material_source_name(base: &str) -> String {
     const WORDS: [(&str, &str); 29] = [
         ("twenty_four", "24"), ("twenty_three", "23"), ("twenty_two", "22"), ("twenty_one", "21"), ("twenty", "20"),
@@ -67,7 +51,6 @@ fn material_source_name(base: &str) -> String {
     base.into()
 }
 
-/// The Material tab's cells: the 100 common icons, then every icon in Material-name order.
 pub fn material_names() -> &'static [String] {
     static NAMES: OnceLock<Vec<String>> = OnceLock::new();
     NAMES.get_or_init(|| {
@@ -82,17 +65,14 @@ pub fn material_names() -> &'static [String] {
     })
 }
 
-/// Font Awesome rows: Dart name, solid?, code point (asset/fa-icons.json).
 pub fn fa_icons() -> &'static [(String, bool, u32)] {
     static ROWS: OnceLock<Vec<(String, bool, u32)>> = OnceLock::new();
     ROWS.get_or_init(|| {
         let rows: Vec<(String, String, u32)> = serde_json::from_str(include_str!("../../../../../asset/fa-icons.json")).expect("valid bundled Font Awesome list");
-        // vectorSquare is the one name font_awesome_flutter 11 (the export's) no longer has.
         rows.into_iter().filter(|(name, _, _)| name != "vectorSquare").map(|(name, style, code)| (name, style == "s", code)).collect()
     })
 }
 
-/// Every Font Awesome icon (solid, regular, brands) by name, as the picker lists them.
 fn fa_sorted() -> &'static [String] {
     static ROWS: OnceLock<Vec<String>> = OnceLock::new();
     ROWS.get_or_init(|| {
@@ -103,8 +83,6 @@ fn fa_sorted() -> &'static [String] {
     })
 }
 
-/// Font Awesome's brand icons (Google, Apple…) of the exported package, font_awesome_flutter 11.0.0: Dart name and code
-/// point (asset/fa-brands.json), drawn with its brands font.
 pub fn fa_brands() -> &'static [(String, u32)] {
     static ROWS: OnceLock<Vec<(String, u32)>> = OnceLock::new();
     ROWS.get_or_init(|| serde_json::from_str(include_str!("../../../../../asset/fa-brands.json")).expect("valid bundled Font Awesome brands"))
@@ -114,8 +92,6 @@ fn fa_lookup(name: &str) -> Option<&'static (String, bool, u32)> {
     fa_icons().iter().find(|row| row.0 == name)
 }
 
-/// Font Awesome 5 names font_awesome_flutter still accepts (`redoAlt` = `rotateRight`) and the brands' code points,
-/// from font_awesome_flutter 10.8.0 (asset/fa5-names.json; the names Material doesn't have).
 fn fa5_names() -> &'static (std::collections::HashMap<String, String>, std::collections::HashMap<String, String>) {
     static NAMES: OnceLock<(std::collections::HashMap<String, String>, std::collections::HashMap<String, String>)> = OnceLock::new();
     NAMES.get_or_init(|| {
@@ -126,10 +102,6 @@ fn fa5_names() -> &'static (std::collections::HashMap<String, String>, std::coll
     })
 }
 
-/// An icon value as this build writes it. Older imports kept a Font Awesome icon by its bare name (VocoStar:
-/// "solidBell", "redoAlt", "google"), which was then drawn as nothing and exported `Icons.redoAlt` (no such Material
-/// icon: the app didn't compile): a bare name Material doesn't have is the Font Awesome icon of that name (`fa:`), of
-/// the Font Awesome 6 name a Font Awesome 5 one became, or the brand (`fab:<name>:<code>`).
 pub fn canonical(value: &str) -> std::borrow::Cow<'_, str> {
     use std::borrow::Cow;
     if value.is_empty() || value.contains(':') || material_map().contains_key(value) {
@@ -148,7 +120,6 @@ pub fn canonical(value: &str) -> std::borrow::Cow<'_, str> {
     }
 }
 
-/// An icon value names an icon this build knows (a Material, Font Awesome or theme icon); "" is no icon.
 pub fn known(value: &str) -> bool {
     let value = canonical(value);
     value.is_empty() || material_map().contains_key(&*value) || value.strip_prefix("fa:").is_some_and(|n| fa_lookup(n).is_some())
@@ -158,7 +129,6 @@ pub fn known(value: &str) -> bool {
 const FA_SOLID: &[u8] = include_bytes!("../../../../../asset/fa-solid-900.ttf");
 const FA_REGULAR: &[u8] = include_bytes!("../../../../../asset/fa-regular-400.ttf");
 
-/// The Solid and Regular Font Awesome fonts of the exported package (SIL OFL 1.1).
 pub fn register_fonts(fonts: &mut egui::FontDefinitions) {
     for (name, bytes) in [
         ("fa-solid", FA_SOLID),
@@ -170,24 +140,17 @@ pub fn register_fonts(fonts: &mut egui::FontDefinitions) {
 }
 
 thread_local! {
-    /// The project fonts egui has applied in the context being drawn (set each pass by
-    /// `register_project_fonts`): only these may be named, or egui stops on an unknown family.
     static READY_FONTS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 fn font_loaded(key: &str) -> bool { READY_FONTS.with(|r| r.borrow().iter().any(|f| f == key)) }
 
-/// The system's Unicode font (macOS Arial Unicode), read once and kept for every text family.
 fn unicode_fallback() -> Option<&'static [u8]> {
     static BYTES: std::sync::OnceLock<Option<&'static [u8]>> = std::sync::OnceLock::new();
     *BYTES.get_or_init(|| std::fs::read("/System/Library/Fonts/Supplemental/Arial Unicode.ttf").ok().map(|b| &*Box::leak(b.into_boxed_slice())))
 }
 
-/// Load the project's own icon fonts ("theme.icon_fonts": family → file) so their icons draw as
-/// the original shows them (the VocoStar crown, U+E801 of MyFlutterApp.ttf).
 pub fn register_project_fonts(ctx: &egui::Context, project: &crate::core::model::Project) {
-    // Per egui context: fonts added in one pass are applied from the next, so they become
-    // "ready" (nameable) a pass later.
     let ready_id = egui::Id::new("project-fonts-ready");
     let asked_id = egui::Id::new("project-fonts-asked");
     let mut ready: Vec<String> = ctx.data(|d| d.get_temp(ready_id)).unwrap_or_default();
@@ -197,13 +160,10 @@ pub fn register_project_fonts(ctx: &egui::Context, project: &crate::core::model:
         if ready.contains(&key) || asked.contains(&key) { return; }
         let mut ok = false;
         for (name, file) in faces {
-            // Found as any media of the project (`media::local_path`): beside its file, in its `.media` folder.
             let Ok(bytes) = std::fs::read(crate::render::media::local_path(&file)) else { continue };
             if name.starts_with("icons-") { keep_icon_font(&name, &bytes); }
             ctx.add_font(egui::epaint::text::FontInsert::new(&name, egui::FontData::from_owned(bytes),
                 vec![egui::epaint::text::InsertFontFamily { family: FontFamily::Name(name.clone().into()), priority: egui::epaint::text::FontPriority::Highest }]));
-            // Characters the face lacks (Korean, Japanese…) come from the system's Unicode font, as
-            // Flutter falls back to the system's: VocoStar SettingsLanguage's 한국인 and 日本語.
             if name.starts_with("text-") {
                 if let Some(symbols) = unicode_fallback() {
                     ctx.add_font(egui::epaint::text::FontInsert::new(&format!("{name}-fallback"), egui::FontData::from_static(symbols),
@@ -229,9 +189,6 @@ pub fn register_project_fonts(ctx: &egui::Context, project: &crate::core::model:
     ctx.data_mut(|d| { d.insert_temp(ready_id, ready); d.insert_temp(asked_id, asked); });
 }
 
-/// Parsed `fab:<name>:<code>` (a Font Awesome brand icon), or `fas:`/`far:` (solid, regular)
-/// kept by code point: FlutterFlow projects carry Font Awesome 5 names ("redoAlt",
-/// "solidWindowClose") the 6 font still draws at the same code point.
 fn brand_parts(value: &str) -> Option<(&str, u32)> {
     let rest = value.strip_prefix("fab:").or_else(|| value.strip_prefix("fas:")).or_else(|| value.strip_prefix("far:"))?;
     let (name, code) = rest.rsplit_once(':')?;
@@ -242,7 +199,6 @@ fn coded_family(value: &str) -> &'static str {
     if value.starts_with("fas:") { "fa-solid" } else if value.starts_with("far:") { "fa-regular" } else { "font-awesome-brands" }
 }
 
-/// Parsed `custom:<family>:<code>:<name>`.
 fn custom_parts(value: &str) -> Option<(&str, u32, &str)> {
     let mut parts = value.strip_prefix("custom:")?.splitn(3, ':');
     let family = parts.next()?;
@@ -250,7 +206,6 @@ fn custom_parts(value: &str) -> Option<(&str, u32, &str)> {
     Some((family, code, parts.next().unwrap_or("")))
 }
 
-/// The glyph drawn for an icon value (in the font from [`font`]).
 pub fn glyph(value: &str) -> char {
     let value = &*canonical(value);
     if let Some((_, code)) = brand_parts(value) { return char::from_u32(code).unwrap_or('?'); }
@@ -267,8 +222,6 @@ pub fn glyph(value: &str) -> char {
     crate::render::nav_icons::glyph(value)
 }
 
-/// The bytes of the project's icon fonts egui was given (`icons-<family>` → file), for Skia's layers: each file once
-/// for the process (a font changed on disk is kept again).
 static ICON_FONT_BYTES: std::sync::Mutex<Vec<(String, &'static [u8])>> = std::sync::Mutex::new(Vec::new());
 
 fn keep_icon_font(name: &str, bytes: &[u8]) {
@@ -278,9 +231,6 @@ fn keep_icon_font(name: &str, bytes: &[u8]) {
     kept.push((name.to_string(), Box::leak(bytes.to_vec().into_boxed_slice())));
 }
 
-/// The font file and the family name of an icon value's glyph, as [`font`] and [`glyph`] draw it (Skia draws the
-/// same glyph from it: `layout::paint_skia`); `None` for the initial a `custom:` icon shows while its font isn't
-/// loaded (a letter of the text font).
 pub fn glyph_font(value: &str) -> Option<(String, &'static [u8])> {
     let value = &*canonical(value);
     let family: String = if brand_parts(value).is_some() { coded_family(value).into() }
@@ -300,11 +250,7 @@ pub fn glyph_font(value: &str) -> Option<(String, &'static [u8])> {
     Some((family, bytes))
 }
 
-/// The font an icon value's glyph is drawn with.
 pub fn font(value: &str, size: f32) -> FontId {
-    // egui can't lay out a glyph at size 0 (or negative, or NaN) and panics: an Icon whose size was emptied in the
-    // panel, or set to 0 by the agent, crashed the editor each time its page was drawn. Drawn tiny instead; the
-    // export keeps the stored size.
     let size = if size.is_finite() { size.max(0.1) } else { 0.1 };
     let value = &*canonical(value);
     if brand_parts(value).is_some() { return FontId::new(size, FontFamily::Name(coded_family(value).into())); }
@@ -317,17 +263,9 @@ pub fn font(value: &str, size: f32) -> FontId {
     crate::render::nav_icons::font(size)
 }
 
-/// The Dart expression of an icon value in the exported app. No icon is `null` (`Icon(null)` draws an empty square
-/// of its size, as the canvas does); `Icons.` alone didn't compile (an Icon whose icon was cleared, VocoStar's Header
-/// once its unknown « crownn » was taken out). A custom font's icon is a `const IconData`: a release build (`flutter
-/// build web`, `apk`) shakes the icon fonts and stops on any non-constant `IconData(…)` (VocoStar's Header and
-/// ButtonSettingsLarge, seen with golden/build_web.sh).
 pub fn dart(value: &str) -> String {
     let value = &*canonical(value);
     if value.trim().is_empty() { return "null".into(); }
-    // font_awesome_flutter 11 (the original's, App string "font_awesome_flutter: 11.0.0") wraps
-    // its icons in FaIconData: Icon() takes the IconData inside. An icon the package renamed is written by its new
-    // name (the old one is a deprecated alias of the same glyph: crate::render::fa_renamed).
     if let Some(name) = value.strip_prefix("fa:") { return format!("FontAwesomeIcons.{}.data", crate::render::fa_renamed::current(name)); }
     if let Some((name, _)) = brand_parts(value) { return format!("FontAwesomeIcons.{}.data", crate::render::fa_renamed::current(name)); }
     if let Some((family, code, _)) = custom_parts(value) { return format!("const IconData(0x{code:x}, fontFamily: '{}')", family.replace('\'', "\\'")); }
@@ -339,7 +277,6 @@ pub fn is_font_awesome(value: &str) -> bool {
     value.starts_with("fa:") || brand_parts(value).is_some()
 }
 
-/// The name on the "Icon" button: words capitalised ("event" → "Event"; estimated past one word).
 pub fn label(value: &str) -> String {
     let value = &*canonical(value);
     let raw = if let Some(name) = value.strip_prefix("fa:") {
@@ -357,7 +294,6 @@ pub fn label(value: &str) -> String {
     raw.split(' ').filter(|w| !w.is_empty()).map(|w| { let mut c = w.chars(); c.next().map(|f| f.to_uppercase().chain(c).collect::<String>()).unwrap_or_default() }).collect::<Vec<_>>().join(" ")
 }
 
-/// The theme's custom icons ("theme.icons": Name, Font Family, Code Point) as picker values.
 pub fn custom_icons(project: &crate::core::model::Project) -> Vec<String> {
     setting::theme::ICONS.rows(project).into_iter().filter_map(|row| {
         let name = row.first()?.trim();
@@ -373,14 +309,10 @@ enum Tab { #[default] Material, FontAwesome, Custom }
 #[derive(Clone, Default)]
 struct State { open: bool, tab: Tab, query: String, just_opened: bool }
 
-/// Review aid (`--icon-picker <tab>`): the first picker drawn opens on that tab.
 pub const REVIEW_OPEN: &str = "icon-picker-review-open";
 
-/// Flag the editor reads to open the Theme panel's custom icons (the Custom tab's "Add icons").
 pub const OPEN_CUSTOM_ICONS: &str = "icon-picker-open-custom-icons";
 
-/// The "Icon" property: the outlined button and its picker. Returns whether the value changed.
-/// The picker as the list tiles' icons: "None" while empty, × to clear once set (right/strips/listtile).
 pub fn button_clearable(ui: &mut Ui, id: impl std::hash::Hash, value: &mut String, custom: &[String]) -> bool {
     let start = ui.cursor().min;
     let wide = ui.data(|d| d.get_temp::<bool>(egui::Id::new("icon_picker_wide"))).unwrap_or(false);
@@ -396,7 +328,6 @@ pub fn button_clearable(ui: &mut Ui, id: impl std::hash::Hash, value: &mut Strin
     changed
 }
 
-/// button_clearable as wide as the panel (a ChoiceChips option's icon: right/strips/choicechips).
 pub fn button_clearable_wide(ui: &mut Ui, id: impl std::hash::Hash, value: &mut String, custom: &[String]) -> bool {
     ui.data_mut(|d| d.insert_temp(egui::Id::new("icon_picker_wide"), true));
     let changed = button_clearable(ui, id, value, custom);
@@ -410,7 +341,6 @@ pub fn button(ui: &mut Ui, id: impl std::hash::Hash, value: &mut String, custom:
     let wide = ui.data(|d| d.get_temp::<bool>(egui::Id::new("icon_picker_wide"))).unwrap_or(false);
     let (rect, response) = ui.allocate_exact_size(vec2(if wide { ui.available_width() } else { 132.0_f32.min(ui.available_width()) }, 30.0), Sense::click());
     let painter = ui.painter();
-    // No hover fill while its picker is open (01-page/52-selecteur-icone).
     painter.rect(rect, 8, if response.hovered() && !state.open { PANEL2 } else { Color32::TRANSPARENT }, Stroke::new(1.0, fullapp_ui::control::EDITOR_FIELD_BORDER), StrokeKind::Inside);
     if value.is_empty() {
         let none = ui.data(|d| d.get_temp::<bool>(egui::Id::new("icon_picker_none"))).unwrap_or(false);
@@ -419,9 +349,7 @@ pub fn button(ui: &mut Ui, id: impl std::hash::Hash, value: &mut String, custom:
         painter.text(rect.left_center() + vec2(18.0, 0.0), Align2::CENTER_CENTER, glyph(value), font(value, 16.0), TEXT);
         let none = ui.data(|d| d.get_temp::<bool>(egui::Id::new("icon_picker_none"))).unwrap_or(false);
         let clip = Rect::from_min_max(rect.min, rect.max - vec2(if none { 28.0 } else { 8.0 }, 0.0));
-        // A name too long for the button ends in « ... » (01-page/45-show-nav-bar-on-bas: « Home Outli... »).
         let mut name = label(value);
-        // A clearable chip's name keeps 66.6 (54-muxbroadcast/05: « Play Arro... », « Stop Ro... »).
         let room = clip.right() - rect.left() - 35.0 - if none { 2.4 } else { 0.0 };
         if painter.layout_no_wrap(name.clone(), FontId::proportional(13.0), TEXT).size().x > room {
             while name.chars().count() > 1 && painter.layout_no_wrap(format!("{name}..."), FontId::proportional(13.0), TEXT).size().x > room { name.pop(); }
@@ -450,7 +378,6 @@ pub fn button(ui: &mut Ui, id: impl std::hash::Hash, value: &mut String, custom:
                 ui.set_width(POPUP.x - 24.0);
                 ui.set_height(POPUP.y - 24.0);
                 ui.spacing_mut().item_spacing = vec2(0.0, 8.0);
-                // "Search icons", focused on opening (accent edge).
                 let (search, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
                 let mut child = ui.new_child(egui::UiBuilder::new().max_rect(search.shrink2(vec2(34.0, 1.0))));
                 let edit = child.add_sized(vec2(search.width() - 44.0, 30.0), egui::TextEdit::singleline(&mut state.query)
@@ -459,14 +386,12 @@ pub fn button(ui: &mut Ui, id: impl std::hash::Hash, value: &mut String, custom:
                 let p = ui.painter();
                 p.rect_stroke(search, 8, Stroke::new(if edit.has_focus() { 1.5 } else { 1.0 }, if edit.has_focus() { ACCENT } else { EDGE }), StrokeKind::Inside);
                 p.text(search.left_center() + vec2(17.0, 0.0), Align2::CENTER_CENTER, '\u{e151}', FontId::new(15.0, FontFamily::Name("lucide-light".into())), MUTED);
-                // Material / Font Awesome / Custom.
                 let (bar, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
                 ui.painter().rect(bar, 8, TAB_BAR, Stroke::new(1.0, EDGE), StrokeKind::Inside);
                 let tab_w = (bar.width() - 6.0) / 3.0;
                 for (i, (tab, name)) in [(Tab::Material, "Material"), (Tab::FontAwesome, "Font Awesome"), (Tab::Custom, "Custom")].into_iter().enumerate() {
                     let r = Rect::from_min_size(bar.min + vec2(3.0 + i as f32 * tab_w, 3.0), vec2(tab_w, 26.0));
                     let resp = ui.interact(r, key.with(("tab", i)), Sense::click());
-                    // The search keeps the focus (01-page/53-…: its accent edge after a tab is chosen).
                     if resp.clicked() { state.tab = tab; state.just_opened = true; }
                     let on = state.tab == tab;
                     if on { ui.painter().rect(r, 6, DARK, Stroke::new(1.0, EDGE), StrokeKind::Inside); }
@@ -479,12 +404,9 @@ pub fn button(ui: &mut Ui, id: impl std::hash::Hash, value: &mut String, custom:
                     Tab::Material => {
                         let mut seen = std::collections::HashSet::new();
                         let mut found: Vec<String> = material_names().iter().filter(|n| n.contains(&query) && seen.insert(n.as_str())).cloned().collect();
-                        // The name itself first, then the names it starts, then the rest (01-page/55-…-recherche-star).
                         found.sort_by_key(|n| if *n == query { 0 } else if n.starts_with(&query) { 1 } else { 2 });
                         found
                     }
-                    // Solid and Regular, then the brands (« google », « apple »…).
-                    // One alphabetical list, the brands among the others (01-page/53-selecteur-icone-font-awesome).
                     Tab::FontAwesome => fa_sorted().iter()
                         .filter(|v| query.is_empty() || label(v).to_lowercase().replace(' ', "_").contains(&query)).cloned().collect(),
                     Tab::Custom => custom.iter().filter(|v| query.is_empty() || label(v).to_lowercase().replace(' ', "_").contains(&query)).cloned().collect(),
@@ -526,10 +448,8 @@ pub fn button(ui: &mut Ui, id: impl std::hash::Hash, value: &mut String, custom:
     changed
 }
 
-/// The Custom tab with no icons: shapes glyph, "No custom icons yet", the hint and "+ Add icons".
 fn empty_custom(ui: &mut Ui) -> bool {
     ui.add_space(110.0);
-    // Lucide "shapes" (e4b3), as the capture.
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::hover());
     ui.painter().text(r.center(), Align2::CENTER_CENTER, '\u{e4b3}', FontId::new(20.0, FontFamily::Name("lucide-light".into())), MUTED);
     ui.add_space(6.0);
@@ -554,8 +474,6 @@ mod tests {
 
     use super::*;
 
-    /// The Font Awesome tab has the brands too (it listed Solid and Regular only): the 550 of the exported package,
-    /// drawn with its brands font and exported by name; a bare Font Awesome 5 name an old import kept is Font Awesome.
     #[test]
     fn font_awesome_has_its_brands() {
         assert_eq!(fa_brands().len(), 550);
@@ -570,7 +488,6 @@ mod tests {
 
     #[test]
     fn brand_and_project_icons_draw_their_own_glyphs() {
-        // VocoStar: "Continue with Apple / Google" and the crown of its own MyFlutterApp font.
         assert_eq!(glyph("fab:apple:f179"), '\u{f179}');
         assert_eq!(dart("fab:google:f1a0"), "FontAwesomeIcons.google.data");
         let ctx = egui::Context::default();
@@ -578,7 +495,6 @@ mod tests {
         let _ = ctx.run(egui::RawInput::default(), |_| {});
         let has = |value: &str| ctx.fonts_mut(|f| f.has_glyph(&font(value, 20.0), glyph(value)));
         assert!(has("fab:apple:f179"), "Font Awesome Brands draws the Apple logo");
-        // A project font beside the archive, loaded while the app runs, keeps the others.
         let file = std::path::Path::new(env!("HOME")).join("Downloads/flutter-icons-0b4b34bb/fonts/MyFlutterApp.ttf");
         if file.exists() {
             let mut project = crate::core::model::Project::blank("Icons");
@@ -594,7 +510,6 @@ mod tests {
         let names = material_names();
         assert_eq!(&names[..8], ["home", "search", "menu", "close", "add", "arrow_back", "arrow_forward", "arrow_upward"]);
         assert_eq!(names[39], "event");
-        // After the 100 common icons: 10k (filled, sharp, rounded, outlined), 10mp, 11mp, 123, 12mp.
         assert_eq!(&names[100..104], ["ten_k", "ten_k_sharp", "ten_k_rounded", "ten_k_outlined"]);
         assert_eq!(names[104], "ten_mp");
         assert_eq!(names[108], "eleven_mp");

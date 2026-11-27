@@ -1,17 +1,3 @@
-//! What a FlutterFlow archive (« Download Project YAMLs ») holds besides its widgets and their actions: the backend
-//! queries of the widgets (Firestore, Supabase, SQLite, Algolia, API calls) with their filters, ordering, limit and
-//! cache (app-query-cache.yaml), the folders (folders.yaml), the project's media (app-assets.yaml and every uploaded
-//! file, fetched from FlutterFlow's storage or found in the code export beside the archive, then kept in the
-//! project's own media folder), the action blocks (app-action-components/, and a component's own), the app events
-//! (app_event/), the enums, the environment values, the storyboard, the custom files (main.dart's initial actions,
-//! Info.plist and entitlement hooks) and the settings of the archive's root files (authentication, Firebase,
-//! Supabase, AdMob, RevenueCat, permissions, app bar, routing, deployment…).
-//!
-//! `ff_import` calls each part; the actions inside the action blocks are read by the importer's own action reader
-//! (passed as `convert`). The keys of the blocks and of the events (`Keys`) are what an archive's
-//! `executeActionComponent` and `triggerAppEventAction` name them by: their current names are found from those keys
-//! (an archive keeps the name an action had when it was made: VocoStar's « paywallCredits » is « paywallR1 »).
-
 use crate::core::bindings::Input;
 use crate::import::flutterflow::{argb, at, declared_type, flag, num, text_of, words, yaml};
 use crate::editor::property::inspector::{BackendQuery, QueryCache, QueryFilter, QueryKind, QueryOrder};
@@ -21,32 +7,24 @@ use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
-/// The names an archive's references point at, by key.
 #[derive(Clone, Debug, Default)]
 pub struct Keys {
-    /// Action blocks (app-action-components/ and each component's widget-class-action-components/): key → name.
     pub action_blocks: HashMap<String, String>,
-    /// App events (app_event/): key → name.
     pub app_events: HashMap<String, String>,
-    /// Query caches (app-query-cache.yaml's databaseRequestManagers): key → name.
     pub query_caches: HashMap<String, String>,
-    /// Data structs (data-structs/): key → name.
     pub data_structs: HashMap<String, String>,
 }
 
-/// The files of a folder of the archive: `<dir>/id-<key>.yaml`, not the files inside their own folders.
 fn defs<'a>(files: &'a BTreeMap<String, String>, dir: &str) -> Vec<(&'a String, Value)> {
     let prefix = format!("{dir}/id-");
     files.iter().filter(|(k, _)| k.starts_with(&prefix) && k.ends_with(".yaml") && !k[prefix.len()..].contains('/'))
         .filter_map(|(k, t)| crate::editor::data::yaml_edit::to_json(t).ok().map(|v| (k, v))).collect()
 }
 
-/// The key a definition file is named by (`…/id-<key>.yaml`), when its identifier has none.
 fn file_key(path: &str) -> String {
     path.rsplit('/').next().unwrap_or(path).trim_start_matches("id-").trim_end_matches(".yaml").to_string()
 }
 
-/// The keys of the archive's action blocks, app events, query caches and data structs.
 pub fn keys(files: &BTreeMap<String, String>) -> Keys {
     let mut keys = Keys::default();
     for (path, v) in defs(files, "app-action-components") {
@@ -69,9 +47,6 @@ pub fn keys(files: &BTreeMap<String, String>) -> Keys {
     keys
 }
 
-// ---------------------------------------------------------------- backend queries
-
-/// FFPostgresFilter / FFFirestoreFilter relations, as the inspector names them.
 fn relation(r: &str) -> String {
     match r {
         "EQUAL_TO" | "EQUALS" => "Equal To", "NOT_EQUAL_TO" | "NOT_EQUALS" => "Not Equal To",
@@ -85,7 +60,6 @@ fn relation(r: &str) -> String {
     }.into()
 }
 
-/// The field a filter or an ordering names (a column, a Firestore field, a field of a struct field).
 fn field_name(v: &Value) -> Option<String> {
     let mut parts: Vec<String> = vec![];
     for path in ["fieldIdentifier.name", "collectionFieldIdentifier.name", "columnIdentifier.name", "field.name", "fieldName", "column"] {
@@ -97,8 +71,6 @@ fn field_name(v: &Value) -> Option<String> {
     (!parts.is_empty()).then(|| parts.join("."))
 }
 
-/// The filters of a query: a list, or a tree of « where » groups (`isAnd`, `filters`), flattened; whether any of them
-/// is an « or ».
 fn filters(v: &Value, value: &mut dyn FnMut(&Value) -> Option<Input>, out: &mut Vec<QueryFilter>, any: &mut bool) {
     match v {
         Value::Array(items) => for f in items { filters(f, value, out, any) },
@@ -139,8 +111,6 @@ fn orders(v: &Value) -> Vec<QueryOrder> {
     out
 }
 
-/// The cache of a query (`requestManagerSettings`: « Enable Query Caching », its scope and its name from
-/// app-query-cache.yaml).
 pub fn query_cache(request: &Value, keys: &Keys, value: &mut dyn FnMut(&Value) -> Option<Input>) -> QueryCache {
     let mut cache = QueryCache::default();
     let Some(settings) = request.get("requestManagerSettings") else { return cache };
@@ -154,14 +124,9 @@ pub fn query_cache(request: &Value, keys: &Keys, value: &mut dyn FnMut(&Value) -
     cache
 }
 
-/// A widget's backend query that isn't an API call (`databaseRequest`: firestore, document, postgres — a Supabase
-/// query —, sqlite, algolia), with its filters, ordering, limit, single row, streaming and pagination. `value` reads
-/// a value passed to it (a filter's), as the widget's other values are read.
 pub fn backend_query(request: &Value, keys: &Keys, value: &mut dyn FnMut(&Value) -> Option<Input>) -> Option<BackendQuery> {
     let mut q = BackendQuery::default();
     let mut any = false;
-    // The collection or table its result names, for a query that doesn't name it itself (a Supabase query keeps it in
-    // `returnParameter` only: ElectroStock's products).
     let returned = |k: &str| text_of(request, &format!("returnParameter.dataType.subType.{k}.name"));
     if let Some(f) = request.get("firestore").or_else(|| request.get("firestoreQuery")) {
         q.kind = QueryKind::Collection;
@@ -169,7 +134,6 @@ pub fn backend_query(request: &Value, keys: &Keys, value: &mut dyn FnMut(&Value)
         if let Some(w) = f.get("where").or_else(|| f.get("legacyWhere")).or_else(|| f.get("filters")) { filters(w, value, &mut q.filters, &mut any); }
         q.orders = orders(f);
         q.limit = num(f, "limit").or_else(|| num(f, "limitValue.inputValue")).unwrap_or(0.0).max(0.0) as u32;
-        // « Single Document »: the query's flag, or what it returns (a Document, not a list of them).
         let returns_one = request.pointer("/returnParameter/dataType").is_some_and(|t| t.get("listType").is_none() && text_of(t, "scalarType").as_deref() == Some("Document"));
         q.single = flag(f, "returnSingleDocument").or_else(|| flag(f, "isSingleDocument")).unwrap_or(returns_one);
         q.single_time = flag(f, "singleTimeQuery").unwrap_or(false);
@@ -180,8 +144,6 @@ pub fn backend_query(request: &Value, keys: &Keys, value: &mut dyn FnMut(&Value)
     } else if let Some(d) = request.get("document") {
         q.kind = QueryKind::Document;
         q.source = text_of(d, "collectionIdentifier.name").or_else(|| returned("collectionIdentifier")).unwrap_or_default();
-        // The reference: a value (`{variable: …}`), or the variable itself (Meal Planners MealDetails: its parameters
-        // REFERENCE).
         let reference = d.get("reference").or_else(|| d.get("documentReference")).cloned()
             .map(|r| if r.get("source").is_some() { serde_json::json!({ "variable": r }) } else { r });
         if let Some(input) = reference.as_ref().and_then(|r| value(r)) { q.reference = input; }
@@ -220,16 +182,9 @@ pub fn backend_query(request: &Value, keys: &Keys, value: &mut dyn FnMut(&Value)
     Some(q)
 }
 
-// ---------------------------------------------------------------- folders, storyboard
-
-/// folders.yaml: the folders of the pages and components, inside one another as in the original (« pages › OnBoard,
-/// main, Settings »), each page and component in its own. FlutterFlow's own custom code folder (`__ff_custom_code__`
-/// and its Actions, Functions and Widgets) holds the project's custom code: FlutterFlow 7.2.44 lists it as
-/// « CustomCode 44 » among the person's folders (VocoStar's 30 actions, 7 functions and 7 widgets).
 pub fn folders(files: &BTreeMap<String, String>, project: &mut Project, page_ids: &HashMap<String, u64>, component_ids: &HashMap<String, u64>) -> usize {
     let Some(v) = yaml(files, "folders.yaml") else { return 0 };
     let mut config = crate::editor::code::file_editor::configuration(project);
-    // Each folder by key: its unique name, its parent's.
     let mut by_key: HashMap<String, String> = HashMap::new();
     fn walk(list: &Value, parent: &str, config: &mut crate::editor::code::file_editor::Configuration, by_key: &mut HashMap<String, String>) {
         for f in list.as_array().cloned().unwrap_or_default() {
@@ -242,7 +197,6 @@ pub fn folders(files: &BTreeMap<String, String>, project: &mut Project, page_ids
                 _ if key.starts_with("__ff_") => continue,
                 _ => "",
             };
-            // Folder names are unique in the explorer: a second « Settings » is « Settings 2 ».
             let mut unique = name.clone();
             let mut n = 2;
             while config.folders.iter().any(|x| x.name.eq_ignore_ascii_case(&unique)) { unique = format!("{name} {n}"); n += 1; }
@@ -261,8 +215,6 @@ pub fn folders(files: &BTreeMap<String, String>, project: &mut Project, page_ids
             if let Some(id) = component_ids.get(class) { if !f.components.contains(id) { f.components.push(*id); } }
         }
     }
-    // The custom code a folder of the person holds (`folderKey`: FlutterFlow's « CustomCode › Utility »): its code
-    // files, actions, widgets and functions, listed by the folder as the explorer shows them.
     for (dir, category) in [("custom-code-files", crate::editor::data::sources::CODE_FILES), ("custom-actions", "Actions"), ("custom-widgets", "Widgets"), ("custom-functions", "Functions")] {
         for (_, def) in defs(files, dir) {
             let Some(folder) = text_of(&def, "folderKey").and_then(|k| by_key.get(&k)) else { continue };
@@ -270,7 +222,6 @@ pub fn folders(files: &BTreeMap<String, String>, project: &mut Project, page_ids
             let Some(name) = name else { continue };
             let path = crate::editor::data::sources::source_path(&crate::editor::data::sources::SourceFile { name, category: category.into(), ..Default::default() });
             let Some(f) = config.folders.iter_mut().find(|f| &f.name == folder) else { continue };
-            // A folder holding its category's code already (FlutterFlow's own Actions, Widgets) needn't list it.
             if f.code == category || f.code == "*" && category == crate::editor::data::sources::CODE_FILES { continue; }
             if !f.sources.contains(&path) { f.sources.push(path); }
         }
@@ -280,9 +231,6 @@ pub fn folders(files: &BTreeMap<String, String>, project: &mut Project, page_ids
     added
 }
 
-/// library-values.yaml (a library's « Publish as Library › Library Values », FlutterFlow's
-/// `appSettings.librarySettings.libraryParameters`): each value's name, type, default and nullability, as the
-/// Library Values settings keep them (`library_page::values`); an enum's default is said by its value's name.
 pub fn library_values(files: &BTreeMap<String, String>, project: &mut Project) -> usize {
     let Some(v) = yaml(files, "library-values.yaml") else { return 0 };
     let Some(Value::Array(params)) = v.get("libraryParameters") else { return 0 };
@@ -299,7 +247,6 @@ pub fn library_values(files: &BTreeMap<String, String>, project: &mut Project) -
             "Enum" => {
                 value.ty = "Enum".into();
                 value.data_type = text_of(&t, "subType.enumIdentifier.name").unwrap_or_default();
-                // FlutterFlow keeps the value by its key: its name, as the settings show it.
                 let key = text_of(&t, "subType.enumIdentifier.key");
                 value.default = defs(files, "enums").into_iter().map(|(_, e)| e)
                     .find(|e| text_of(e, "identifier.key") == key || text_of(e, "identifier.name").as_deref() == Some(value.data_type.as_str()))
@@ -316,7 +263,6 @@ pub fn library_values(files: &BTreeMap<String, String>, project: &mut Project) -
             other => {
                 let ty = match other { "ImagePath" | "VideoPath" | "AudioPath" | "Integer" | "Double" | "String" | "Color" | "Boolean" | "DateTime" | "JSON" | "Action" => other, _ => "String" };
                 value.ty = ty.into();
-                // A colour as the settings type it (#RRGGBB), not FlutterFlow's ARGB number.
                 value.default = match (ty, default.parse::<u64>()) {
                     ("Color", Ok(n)) => format!("#{:06X}", n & 0xFF_FFFF),
                     _ => default,
@@ -330,9 +276,6 @@ pub fn library_values(files: &BTreeMap<String, String>, project: &mut Project) -
     added
 }
 
-/// storyboard.yaml: where each page and component card sits; the components placed on it are on the storyboard.
-/// The walkthroughs (`walkthrough/id-<key>.yaml`, App Settings › Walkthroughs): each one's page and steps (the widget
-/// it shows, the component it shows it with, where and in what shape), kept as the Walkthroughs page keeps them.
 pub fn walkthroughs(files: &BTreeMap<String, String>, project: &mut Project, page_ids: &HashMap<String, u64>, component_ids: &HashMap<String, u64>, widget_ids: &HashMap<String, u64>) {
     use crate::setting::visual::{Tour, TourStep};
     let mut tours = crate::setting::visual::tours(project);
@@ -370,9 +313,6 @@ pub fn storyboard(files: &BTreeMap<String, String>, project: &mut Project, page_
     }
 }
 
-// ---------------------------------------------------------------- action blocks, app events
-
-/// A parameter list (`parameters: [{identifier, dataType}]`).
 fn params(v: &Value, keys: &Keys) -> Vec<Variable> {
     v.get("parameters").and_then(Value::as_array).cloned().unwrap_or_default().iter().filter_map(|p| {
         let name = text_of(p, "identifier.name")?;
@@ -388,21 +328,16 @@ fn params(v: &Value, keys: &Keys) -> Vec<Variable> {
     }).collect()
 }
 
-/// The data struct a type names by key only.
 fn struct_of(t: &Value, keys: &Keys) -> String {
     text_of(t, "subType.dataStructIdentifier.key").or_else(|| text_of(t, "listType.subType.dataStructIdentifier.key"))
         .and_then(|k| keys.data_structs.get(&k).cloned()).unwrap_or_default()
 }
 
-/// The action blocks: the app's (app-action-components/), then each component's own (its
-/// widget-class-action-components/, a block of that component's scope, as a page's), with their parameters,
-/// description and actions (read by `convert` over the inline chain). Returns the actions read and left out.
 pub fn action_blocks(files: &BTreeMap<String, String>, project: &mut Project, keys: &Keys, component_ids: &HashMap<String, u64>, page_ids: &HashMap<String, u64>,
     convert: &mut dyn FnMut(&Value) -> (Vec<Action>, usize)) -> (usize, usize) {
     let mut found: Vec<(Value, Option<u64>)> = defs(files, "app-action-components").into_iter().map(|(_, v)| (v, None)).collect();
     for (path, text) in files.iter().filter(|(k, _)| k.contains("/widget-class-action-components/id-") && k.ends_with(".yaml")) {
         let Ok(v) = crate::editor::data::yaml_edit::to_json(text) else { continue };
-        // component/id-<Container_key>/widget-class-action-components/… or page/id-<Scaffold_key>/…
         let owner = path.split('/').nth(1).map(|d| d.trim_start_matches("id-").to_string()).unwrap_or_default();
         let scope = component_ids.get(&owner).or_else(|| page_ids.get(&owner)).copied();
         found.push((v, scope));
@@ -422,8 +357,6 @@ pub fn action_blocks(files: &BTreeMap<String, String>, project: &mut Project, ke
     (read, skipped)
 }
 
-/// The app events (app_event/): name, scope (« GLOBAL » when the archive says so; FlutterFlow leaves the other
-/// scope out), the data they carry, and the global handler block, found by its key.
 pub fn app_events(files: &BTreeMap<String, String>, project: &mut Project, keys: &Keys) {
     for (path, v) in defs(files, "app_event") {
         let Some(name) = keys.app_events.get(&text_of(&v, "identifier.key").unwrap_or_else(|| file_key(path))).cloned() else { continue };
@@ -437,8 +370,6 @@ pub fn app_events(files: &BTreeMap<String, String>, project: &mut Project, keys:
         }).unwrap_or_default();
         let nullable = v.get("dataTypeParameter").and_then(|p| flag(p, "dataType.nonNullable")).map(|n| !n).unwrap_or(true);
         project.app_events.push(crate::editor::data::schema::AppEvent {
-            // A global handler makes it global (VocoStar's four events leave the scope out, and FlutterFlow's code runs
-            // their handler blocks in handleGlobalEvent).
             scope: if text_of(&v, "scope").as_deref() == Some("GLOBAL") || !handler.is_empty() { "GLOBAL" } else { "LOCAL" }.into(),
             name,
             description: text_of(&v, "description").unwrap_or_default(), data_type: if flag(&v, "hasData") == Some(false) { String::new() } else { data },
@@ -447,11 +378,6 @@ pub fn app_events(files: &BTreeMap<String, String>, project: &mut Project, keys:
     }
 }
 
-// ---------------------------------------------------------------- enums, environment values
-
-/// The enums (enums/id-<key>.yaml: FFEnumDefinition, its elements).
-/// The Firestore collections (`collections/id-<key>.yaml`: name and fields with their types), as the Firestore page
-/// lists them (`Project::collections`).
 pub fn collections(files: &BTreeMap<String, String>, project: &mut Project) {
     for (_, v) in defs(files, "collections") {
         let Some(name) = text_of(&v, "identifier.name") else { continue };
@@ -479,11 +405,8 @@ pub fn enums(files: &BTreeMap<String, String>, project: &mut Project) {
     }
 }
 
-/// environment-settings.yaml: the environment the app is built for and the environment values (FFEnvironmentValue:
-/// one value per environment in `valuesMap`, private or not).
 pub fn environment(files: &BTreeMap<String, String>, project: &mut Project) {
     let Some(v) = yaml(files, "environment-settings.yaml") else { return };
-    // Production is the default one (an empty `current_env`).
     if let Some(name) = text_of(&v, "currentEnvironment.name").filter(|n| n != crate::editor::data::schema::ENVIRONMENTS[0]) {
         if crate::editor::data::schema::ENVIRONMENTS.contains(&name.as_str()) { project.current_env = name; }
     }
@@ -507,13 +430,10 @@ pub fn environment(files: &BTreeMap<String, String>, project: &mut Project) {
     }
 }
 
-// ---------------------------------------------------------------- settings
-
 fn set(project: &mut Project, key: &setting::Key, value: impl ToString) { key.set(project, value.to_string()); }
 
 fn hex(c: [u8; 4]) -> String { format!("#{:02X}{:02X}{:02X}", c[0], c[1], c[2]) }
 
-/// A colour (`{themeColor}` or `{value}`) as the settings keep one (#RRGGBB).
 fn colour_hex(project: &Project, v: Option<&Value>) -> Option<String> {
     let v = v?;
     let v = v.get("inputValue").unwrap_or(v);
@@ -523,42 +443,30 @@ fn colour_hex(project: &Project, v: Option<&Value>) -> Option<String> {
     }
 }
 
-/// The settings of the archive's root files, as the project's settings keep them. `asset` gives a file's place in
-/// the project (« projects/<id>/assets/… » → the file). What isn't taken (a private key) is said in `notes`.
 pub fn settings(files: &BTreeMap<String, String>, project: &mut Project, keys: &Keys, page_ids: &HashMap<String, u64>, asset: &dyn Fn(&str) -> String, notes: &mut Vec<String>) {
     let file = |name: &str| yaml(files, name).unwrap_or(Value::Null);
     let details = file("app-details.yaml");
-    // The app's package name (app-details.yaml › allAppNames, the current environment's, else Production's) and display
-    // name.
     let env = text_of(&file("environment-settings.yaml"), "currentEnvironment.key").unwrap_or_else(|| "PROD".into());
     let names = details.pointer(&format!("/allAppNames/appNames/{env}")).or_else(|| details.pointer("/allAppNames/appNames/PROD"));
-    // The application id (App Details › Package Name: `app.package_id`); the Dart package stays the project's name in
-    // snake_case, as FlutterFlow names its pubspec (« voco_star »).
     if let Some(package) = names.and_then(|n| text_of(n, "packageName")).filter(|p| !p.is_empty()) { set(project, &setting::app::PACKAGE_ID, package); }
     if let Some(display) = names.and_then(|n| text_of(n, "displayName")).filter(|p| !p.is_empty()) { set(project, &setting::app::DISPLAY_NAME, display); }
-    // The deep link's URL scheme and host: FlutterFlow's are the project's name (« vocostar :// vocostar.com ») until
-    // set otherwise; the archive keeps only those set otherwise.
     let scheme: String = text_of(&details, "name").unwrap_or_default().to_lowercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect();
     if !scheme.is_empty() {
         let routing = details.get("routingSettings");
         set(project, &setting::routing::SCHEME, routing.and_then(|r| text_of(r, "urlScheme")).unwrap_or_else(|| scheme.clone()));
         set(project, &setting::routing::HOST, routing.and_then(|r| text_of(r, "host").or_else(|| text_of(r, "urlHost"))).unwrap_or_else(|| format!("{scheme}.com")));
     }
-    // Routing (app-details.yaml › routingSettings).
     if let Some(r) = details.get("routingSettings") {
         if let Some(on) = flag(r, "enableRouting") { set(project, &setting::app::ROUTING, on); }
         if let Some(on) = flag(r, "overrideDefaultTransition") { set(project, &setting::routing::OVERRIDE_TRANSITION, on); }
         if let Some(ms) = num(r, "transition.durationMillis") { set(project, &setting::routing::TRANSITION_MS, ms as u32); }
         if let Some(t) = text_of(r, "transition.transitionType") {
-            // As App Details' Transition Type names them (7.2.44).
             let label = match t.as_str() { "FADE" => "Fade", "RIGHT_TO_LEFT" => "Slide Left", "LEFT_TO_RIGHT" => "Slide Right", "TOP_TO_BOTTOM" => "Slide Down", "BOTTOM_TO_TOP" => "Slide Up", "SCALE" => "Scale", "NONE" | "INSTANT" => "Instant", _ => "Default" };
             set(project, &setting::routing::TRANSITION, label);
         }
         if let Some(on) = flag(r, "defaultPageRequiresAuth") { set(project, &setting::routing::AUTH_DEFAULT, on); }
         if let Some(on) = flag(r, "enableRouteObservers") { set(project, &setting::routing::OBSERVERS, on); }
     }
-    // Authentication (authentication.yaml): on, its kind, the user's data struct; the app opens on the sign-in page
-    // when signed out and on the home page when signed in (app-details.yaml › authPageInfo).
     let auth = file("authentication.yaml");
     if flag(&auth, "active") == Some(true) {
         set(project, &setting::auth::ENABLED, true);
@@ -576,7 +484,6 @@ pub fn settings(files: &BTreeMap<String, String>, project: &mut Project, keys: &
             project.initial_page = sign_in;
         }
     }
-    // Firebase: the project of its web config (authentication.yaml › firebaseConfigFileInfos), its services.
     if let Some(web) = at(&auth, "firebaseConfigFileInfos.0.webConfig").and_then(Value::as_str) {
         let field = |name: &str| web.split(&format!("\"{name}\": \"")).nth(1).and_then(|r| r.split('"').next()).map(str::to_string);
         if let Some(id) = field("projectId") { set(project, &setting::firebase::PROJECT_ID, id); }
@@ -608,8 +515,6 @@ pub fn settings(files: &BTreeMap<String, String>, project: &mut Project, keys: &
     }
     if let Some(on) = flag(&file("push-notifications.yaml"), "autoPromptUsersForNotificationsPermission") { set(project, &setting::push::PERMISSION_ON_LAUNCH, on); }
     if let Some(on) = flag(&file("gemini.yaml"), "enableGemini") { set(project, &setting::gemini::ENABLED, on); }
-    // The Supabase Edge Functions (`marketplace_import::files`' supabase-edge-functions.yaml): their code and
-    // parameters, which the Edge Function action invokes (`online_actions::edge_function`).
     for e in file("supabase-edge-functions.yaml").get("edgeFunctions").and_then(Value::as_array).cloned().unwrap_or_default() {
         let Some(name) = text_of(&e, "identifier.name").filter(|n| !n.trim().is_empty()) else { continue };
         if project.custom_code.iter().any(|f| f.category == crate::action::online::EDGE && f.name == name) { continue }
@@ -623,7 +528,6 @@ pub fn settings(files: &BTreeMap<String, String>, project: &mut Project, keys: &
             source: text_of(&e, "code").unwrap_or_default(), parameters, return_type: "dynamic".into(), include_context: false, ..Default::default()
         });
     }
-    // The AI agents (`marketplace_import::files`' ai-agents.yaml): Send Message to an agent names one by its key.
     for a in file("ai-agents.yaml").get("agents").and_then(Value::as_array).cloned().unwrap_or_default() {
         let Some(name) = text_of(&a, "identifier.name").or_else(|| text_of(&a, "name")) else { continue };
         if project.ai_agents.iter().any(|x| x.name == name) { continue }
@@ -655,20 +559,16 @@ pub fn settings(files: &BTreeMap<String, String>, project: &mut Project, keys: &
     let download = file("download-code-settings.yaml");
     if let Some(on) = flag(&download, "applyFixesToGithub") { set(project, &setting::github::DART_FIX, on); }
     if let Some(on) = flag(&download, "applyFixesToDownload") { set(project, &setting::download::DART_FIX, on); }
-    // Supabase (miscellaneous.yaml › backend, postgres.yaml): its URL and anon key when the archive has them.
     let misc = file("miscellaneous.yaml");
     let supabase = at(&misc, "backend.supabaseConfig").or_else(|| at(&misc, "backend.supabaseSelfHostedConfig")).cloned().unwrap_or(Value::Null);
     if let Some(url) = text_of(&supabase, "projectConfig.apiUrl").or_else(|| text_of(&supabase, "projectConfig.url")) { set(project, &setting::supabase::URL, url); set(project, &setting::supabase::ENABLED, true); }
     if let Some(key) = text_of(&supabase, "projectConfig.anonKey") { set(project, &setting::supabase::ANON_KEY, key); }
     if flag(&supabase, "projectConfig.enabled") == Some(true) { set(project, &setting::supabase::ENABLED, true); }
-    // Web publishing (web-publishing.yaml › webSettings.PROD).
     let web = file("web-publishing.yaml");
     if let Some(sub) = text_of(&web, "webSettings.PROD.subdomain") { set(project, &setting::web::SUBDOMAIN, sub); }
     if let Some(o) = text_of(&web, "webSettings.PROD.orientation") {
         set(project, &setting::app::ORIENTATION, if o.starts_with("PORTRAIT") { "Portrait" } else if o.starts_with("LANDSCAPE") { "Landscape" } else { "None" });
     }
-    // Mobile deployment (mobile-deployment.yaml): the App Store and Google Play settings, not the App Store private
-    // key (a secret: entered again in Settings › Mobile Deployment).
     let deploy = file("mobile-deployment.yaml");
     if let Some(prod) = at(&deploy, "codemagicSettingsMap.PROD") {
         for (path, key) in [("appStoreSettings.ascKeyId", setting::deploy::ASC_KEY_ID), ("appStoreSettings.ascIssuerId", setting::deploy::ASC_ISSUER), ("appStoreSettings.ascAppId", setting::deploy::APP_ID), ("buildVersion.buildVersion", setting::deploy::VERSION)] {
@@ -679,8 +579,6 @@ pub fn settings(files: &BTreeMap<String, String>, project: &mut Project, keys: &
             notes.push("mobile-deployment.yaml: the App Store Connect private key isn't imported (enter it again in Settings › Mobile Deployment)".into());
         }
     }
-    // Permissions (permissions.yaml): the app's own, with their messages; the others are custom permissions (Settings ›
-    // Permissions › Custom: their iOS key, Android name and message, as FlutterFlow lists them).
     let mut custom: Vec<Vec<String>> = vec![];
     for p in file("permissions.yaml").get("userDefinedPermissions").and_then(Value::as_array).cloned().unwrap_or_default() {
         let message = text_of(&p, "message.textValue.inputValue").unwrap_or_default();
@@ -698,7 +596,6 @@ pub fn settings(files: &BTreeMap<String, String>, project: &mut Project, keys: &
         set(project, &setting::perm::message(name), message);
     }
     if !custom.is_empty() { setting::perm::CUSTOM.set_rows(project, &custom); }
-    // App assets (app-assets.yaml): icon, splash, error image.
     let assets = file("app-assets.yaml");
     for (path, key) in [("appIconPath", setting::assets::LAUNCHER_ICON), ("splashImage.path", setting::assets::SPLASH_IMAGE), ("errorImagePath", setting::assets::ERROR_IMAGE),
         ("androidAdaptiveIcon.foregroundImagePath", setting::assets::ADAPTIVE_ICON), ("webFaviconPath", setting::assets::FAVICON), ("faviconPath", setting::assets::FAVICON)] {
@@ -713,10 +610,8 @@ pub fn settings(files: &BTreeMap<String, String>, project: &mut Project, keys: &
     }
     for (side, key) in [("width", setting::assets::SPLASH_WIDTH), ("height", setting::assets::SPLASH_HEIGHT)] {
         if let Some(px) = num(&assets, &format!("splashImage.dimensions.{side}.pixelsValue.inputValue")) { set(project, &key, px); }
-        // A share of the screen: on the 393 dp wide phone the canvas shows.
         else if let Some(pc) = num(&assets, &format!("splashImage.dimensions.{side}.percentOfScreenSizeValue.inputValue")) { set(project, &key, (pc / 100.0 * 393.0).round()); }
     }
-    // The loading indicator (theme.yaml › loadingIndicatorStyle).
     let theme = file("theme.yaml");
     if let Some(style) = theme.get("loadingIndicatorStyle") {
         let kind = match text_of(style, "type").as_deref() {
@@ -727,7 +622,6 @@ pub fn settings(files: &BTreeMap<String, String>, project: &mut Project, keys: &
         if let Some(c) = colour_hex(project, style.get("color")) { set(project, &setting::assets::LOADING_COLOR, c); }
         if let Some(d) = num(style, "diameter") { set(project, &setting::assets::LOADING_SIZE, d); }
     }
-    // The default app bar (app-bar.yaml).
     let bar = file("app-bar.yaml");
     if bar.is_object() {
         if let Some(c) = colour_hex(project, bar.get("backgroundColor")) { set(project, &setting::appbar::BACKGROUND, c); }
@@ -741,11 +635,9 @@ pub fn settings(files: &BTreeMap<String, String>, project: &mut Project, keys: &
             set(project, &setting::appbar::BACK, if name.contains("chevron") || name.contains("ios") { "Chevron" } else { "Arrow" });
         }
     }
-    // The FlutterFlow libraries the project uses (dependencies.yaml).
     let libraries: Vec<Vec<String>> = file("dependencies.yaml").get("dependencies").and_then(Value::as_array).cloned().unwrap_or_default().iter()
         .filter_map(|d| Some(vec![text_of(d, "name")?, text_of(d, "projectId").unwrap_or_default(), text_of(d, "version").unwrap_or_default()])).collect();
     if !libraries.is_empty() { setting::deps::LIBRARIES.set_rows(project, &libraries); }
-    // Custom files (custom-file/): main.dart's initial and final actions, Info.plist and entitlements entries.
     let mut config = crate::editor::code::file_editor::configuration(project);
     for (path, v) in defs(files, "custom-file") {
         let _ = path;
@@ -756,8 +648,6 @@ pub fn settings(files: &BTreeMap<String, String>, project: &mut Project, keys: &
         };
         let settings = config.files.entry(target.to_string()).or_default();
         for a in v.get("actions").and_then(Value::as_array).cloned().unwrap_or_default() {
-            // By its key: the reference keeps the name the action had when it was added (PNTA's
-            // « pntaInitializeMain », now « pntaInitialize »).
             let current = text_of(&a, "identifier.key").and_then(|k| yaml(files, &format!("custom-actions/id-{k}.yaml"))).and_then(|d| text_of(&d, "identifier.name"));
             let Some(name) = current.or_else(|| text_of(&a, "identifier.name")) else { continue };
             let list = if text_of(&a, "type").as_deref() == Some("FINAL_ACTION") { &mut settings.final_actions } else { &mut settings.initial_actions };
@@ -770,14 +660,10 @@ pub fn settings(files: &BTreeMap<String, String>, project: &mut Project, keys: &
                 Some("GRADLE_REPOSITORY") => "repository", Some("APP_DELEGATE_IMPORT") => "import", Some("APP_DELEGATE_SNIPPET") => "snippet", _ => continue,
             };
             let mut value = text_of(&h, "content").unwrap_or_default();
-            // An entitlement written as its key alone (« Waveform Display »'s audio-input): a capability's switch,
-            // whose value is true; a plist key needs one.
             if kind == "entitlement" && value.trim_end().ends_with("</key>") && value.matches("<key>").count() == 1 { value = format!("{}\n<true/>", value.trim_end()); }
             let entry = crate::editor::code::file_editor::FileEntry { kind: kind.into(), name: text_of(&h, "identifier.name").unwrap_or_default(), value };
             if !settings.entries.iter().any(|e| e.kind == entry.kind && e.name == entry.name) { settings.entries.push(entry); }
         }
-        // The {{variables}} its hooks use: a typed value, else one the library's user sets (a Library Value, which a
-        // clone of the library itself leaves empty: Branch's « branchKey »).
         for p in v.get("parameters").and_then(Value::as_object).map(|o| o.values().cloned().collect::<Vec<_>>()).unwrap_or_default() {
             let Some(name) = text_of(&p, "parameter.identifier.name") else { continue };
             if settings.variables.iter().any(|x| x.name == name) { continue; }
@@ -789,15 +675,9 @@ pub fn settings(files: &BTreeMap<String, String>, project: &mut Project, keys: &
     if !config.files.is_empty() { crate::editor::code::file_editor::store(project, &config); }
 }
 
-
-// ---------------------------------------------------------------- custom functions
-
-/// A function's or argument's type in Dart: (type, list, nullable). A data struct is its class (« AppBoardStruct »).
 fn dart_type(t: &Value, keys: &Keys) -> (String, bool, bool) {
     let list = t.get("listType").is_some();
     let scalar = text_of(t, "scalarType").or_else(|| text_of(t, "listType.scalarType")).unwrap_or_default();
-    // By its key first: a reference keeps the name the struct had when it was made (VocoStar's « appVocal », now
-    // « appVocals »).
     let structure = Some(struct_of(t, keys)).filter(|s| !s.is_empty())
         .or_else(|| text_of(t, "subType.dataStructIdentifier.name").or_else(|| text_of(t, "listType.subType.dataStructIdentifier.name"))).unwrap_or_default();
     let ty = match scalar.as_str() {
@@ -809,9 +689,6 @@ fn dart_type(t: &Value, keys: &Keys) -> (String, bool, bool) {
     (ty, list, flag(t, "nonNullable") != Some(true))
 }
 
-/// The custom functions (custom-functions/id-<key>.yaml, its code in function-code.dart): FlutterFlow keeps only the
-/// body; the function is written whole, its arguments and return typed as declared (a data struct by its class),
-/// the body between the markers the editor keeps it in. Before, none was read (VocoStar's 7).
 pub fn custom_functions(files: &BTreeMap<String, String>, project: &mut Project, keys: &Keys) -> usize {
     let mut added = 0;
     let functions: Vec<String> = defs(files, "custom-functions").into_iter().filter_map(|(_, v)| text_of(&v, "identifier.name")).collect();
@@ -832,16 +709,13 @@ pub fn custom_functions(files: &BTreeMap<String, String>, project: &mut Project,
             None => ("void".into(), false, false),
         };
         if return_type.ends_with("Struct") { structs.push(return_type.clone()); }
-        // What the body uses: the original's automatic imports, only those it needs (an unused one is a warning).
         let mut head = String::new();
         if ["jsonDecode", "jsonEncode", "utf8", "base64", "json.", "latin1", "ascii"].iter().any(|w| body.contains(w)) { head.push_str("import 'dart:convert';
 "); }
         if body.contains("Uint8List") || body.contains("ByteData") { head.push_str("import 'dart:typed_data';\n"); }
-        // A place (LatLng), a file: FlutterFlow's custom functions file imports them.
         if body.contains("LatLng") || parameters.iter().any(|p| p.ty.contains("LatLng")) || return_type.contains("LatLng") {
             head.push_str(&format!("import '{}';\n", crate::export::codegen::Names::FLUTTERFLOW.support_import("lat_lng.dart")));
         }
-        // Another custom function: FlutterFlow keeps them all in one file, the export one file each (index.dart).
         if functions.iter().any(|f| f != &name && body.contains(&format!("{f}("))) { head.push_str("import '/custom_code/functions/index.dart';\n"); }
         if body.contains("math.") { head.push_str("import 'dart:math' as math;
 "); }
@@ -867,9 +741,6 @@ pub fn custom_functions(files: &BTreeMap<String, String>, project: &mut Project,
     added
 }
 
-// ---------------------------------------------------------------- media
-
-/// The project's id in the archive's file paths (« projects/<id>/assets/… »), the one most of them name.
 pub fn project_id(referenced: &std::collections::BTreeSet<String>, archive: Option<&Path>) -> Option<String> {
     archive.and_then(|a| a.file_stem()).map(|s| s.to_string_lossy().split("_yamls").next().unwrap_or("").to_string())
         .filter(|id| referenced.iter().any(|p| p.starts_with(&format!("projects/{id}/"))))
@@ -880,11 +751,6 @@ pub fn project_id(referenced: &std::collections::BTreeSet<String>, archive: Opti
         })
 }
 
-/// The media of the project's code export beside the archive (FlutterFlow's « Download Code »: a folder named by the
-/// project id, or holding a pubspec.yaml, with assets/images, videos, audios, jsons, pdfs, rive_animations): the
-/// files the project uploaded, the ones no widget names too (VocoStar's 001-003.mp4, paywall.png). FlutterFlow's
-/// placeholder favicon.png in each folder, the icons it makes from the app's settings and the fonts (declared apart)
-/// aren't.
 pub fn code_export_media(archive: Option<&Path>, project_id: Option<&str>) -> Vec<PathBuf> {
     let Some(dir) = archive.and_then(Path::parent) else { return vec![] };
     let Ok(entries) = std::fs::read_dir(dir) else { return vec![] };
@@ -899,7 +765,6 @@ pub fn code_export_media(archive: Option<&Path>, project_id: Option<&str>) -> Ve
             let Ok(files) = std::fs::read_dir(root.join("assets").join(kind)) else { continue };
             let mut files: Vec<PathBuf> = files.flatten().map(|e| e.path()).filter(|p| p.is_file()).filter(|p| {
                 let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-                // FlutterFlow writes these from the app's settings, they aren't uploads (app-assets.yaml names the uploads).
                 !name.starts_with('.') && !matches!(name.as_str(), "favicon.png" | "app_launcher_icon.png" | "adaptive_foreground_icon.png" | "error_image.png" | "splash_image.png")
             }).collect();
             files.sort();
@@ -909,10 +774,6 @@ pub fn code_export_media(archive: Option<&Path>, project_id: Option<&str>) -> Ve
     out
 }
 
-/// Every file the project names on this computer (its media, app assets, fonts, the images and animations of its
-/// widgets): copied into `dir` as a media added by hand is (`media::import_file`), and named there, relative to
-/// `base` when the folder is inside it (« vocostar.media/logo_<hash>.png », the same on every machine). Returns the
-/// files copied.
 pub fn own_media(project: &mut Project, dir: &Path, base: Option<&Path>) -> Result<usize, String> {
     let mut sources = crate::render::media::sources(project);
     for value in project.settings.iter().filter(|(k, _)| k.starts_with(setting::theme::TEXT_FONTS.name()) || k.starts_with(setting::theme::ICON_FONTS.name())).map(|(_, v)| v.clone()).collect::<Vec<_>>() {
@@ -931,13 +792,10 @@ pub fn own_media(project: &mut Project, dir: &Path, base: Option<&Path>) -> Resu
         moved.push((source, named));
     }
     if moved.is_empty() { return Ok(0); }
-    // Every place a file is named (widgets, settings, bindings, the media list): the project as text, each name
-    // replaced as a whole JSON string.
     let mut text = serde_json::to_string(project).map_err(|e| e.to_string())?;
     for (from, to) in &moved {
         let (from, to) = (serde_json::to_string(from).unwrap_or_default(), serde_json::to_string(to).unwrap_or_default());
         text = text.replace(&from, &to);
-        // Inside a setting's JSON value (« theme.icon_fonts »), the name is escaped once more.
         let (from_inner, to_inner) = (serde_json::to_string(&from).unwrap_or_default(), serde_json::to_string(&to).unwrap_or_default());
         text = text.replace(&from_inner[1..from_inner.len() - 1], &to_inner[1..to_inner.len() - 1]);
     }
@@ -947,12 +805,6 @@ pub fn own_media(project: &mut Project, dir: &Path, base: Option<&Path>) -> Resu
     Ok(moved.len())
 }
 
-/// The data structs a reference names by an earlier name: a reference keeps the name the struct had when it was made
-/// (VocoStar's app state « authUserData: Data (users) » points at the struct « user », key 42en8; « supportMessages »
-/// at « appSupportMessages »). Each variable, field and event data type naming one is renamed to the struct's name now.
-/// The (name, key) pairs an identifier field (`dataStructIdentifier`, `enumIdentifier`) gives in the archive's files,
-/// in YAML (`name: x` on the lines after it) or in JSON (`"name":"x"` in its object): a reference keeps the name the
-/// definition had when it was made.
 fn identifier_refs(files: &BTreeMap<String, String>, field: &str) -> Vec<(String, String)> {
     let mut out = vec![];
     for text in files.values() {
@@ -961,7 +813,6 @@ fn identifier_refs(files: &BTreeMap<String, String>, field: &str) -> Vec<(String
             rest = &rest[at + field.len()..];
             let tail = rest.trim_start_matches('"').trim_start();
             let Some(tail) = tail.strip_prefix(':') else { continue };
-            // Its object: JSON up to its closing brace, YAML its next two lines.
             let block: String = if tail.trim_start().starts_with('{') { tail[..tail.find('}').unwrap_or(tail.len().min(300))].to_string() } else { tail.lines().skip(1).take(2).collect::<Vec<_>>().join("\n") };
             let value = |k: &str| -> Option<String> {
                 if let Some(i) = block.find(&format!("\"{k}\"")) {
@@ -976,12 +827,7 @@ fn identifier_refs(files: &BTreeMap<String, String>, field: &str) -> Vec<(String
     out
 }
 
-/// The data structs and enums a reference names by an earlier name: a reference keeps the name the definition had
-/// when it was made (VocoStar's app state « authUserData: Data (users) » points at the struct « user », key 42en8;
-/// « supportMessages » at « appSupportMessages »; Autocomplete's struct field « type: Modifier » at the enum
-/// « ModifierType »). Each variable, field and event data type naming one is renamed to its name now.
 pub fn rename_structs(files: &BTreeMap<String, String>, project: &mut Project) {
-    // A struct's earlier name and an enum's are apart (Autocomplete has a struct « Modifier » and an enum once named so).
     let (mut renames, mut enum_renames): (HashMap<String, String>, HashMap<String, String>) = Default::default();
     for (field, dirs, current, renames) in [
         ("dataStructIdentifier", &["data-structs"][..], project.data_types.iter().map(|d| d.name.clone()).collect::<Vec<_>>(), &mut renames),
@@ -1018,8 +864,6 @@ mod tests {
 
     #[test]
     fn a_query_returning_one_document_is_a_single_document_query() {
-        // Meal Planner's Profile: « company_information », a Document (not a list of them): its fields read from the
-        // document, not from a list (« Invalid argument (index): "email" » in the browser).
         let one: Value = crate::editor::data::yaml_edit::to_json("returnParameter:\n  dataType:\n    scalarType: Document\n    subType:\n      collectionIdentifier:\n        name: company_information\nfirestore:\n  collectionIdentifier:\n    name: company_information\n").unwrap();
         let list: Value = crate::editor::data::yaml_edit::to_json("returnParameter:\n  dataType:\n    listType:\n      scalarType: Document\nfirestore:\n  collectionIdentifier:\n    name: meals\n").unwrap();
         let mut value = |_: &Value| None;
@@ -1059,10 +903,8 @@ mod tests {
         let onboard = c.folders.iter().find(|f| f.name == "OnBoard").unwrap();
         assert_eq!((onboard.parent.as_str(), onboard.pages.as_slice()), ("pages", &[11u64][..]));
         assert_eq!(c.folders.iter().find(|f| f.name == "components").unwrap().components, [22]);
-        // By name whatever the case, as FlutterFlow 7.2.44 lists them (evidence/vocostar-panels-20261120/flutterflow/01).
         assert_eq!(c.folder_tree().iter().map(|(i, d)| (c.folders[*i].name.as_str(), *d)).collect::<Vec<_>>(),
             [("components", 0), ("CustomCode", 0), ("Actions", 1), ("Functions", 1), ("pages", 0), ("main", 1), ("OnBoard", 1)]);
-        // The custom code sits in its category's folder unless a folder lists it.
         let action = crate::editor::data::sources::SourceFile { name: "share".into(), category: "Actions".into(), ..Default::default() };
         assert_eq!(c.source_folder(&action).map(|i| c.folders[i].name.as_str()), Some("Actions"));
         let widget = crate::editor::data::sources::SourceFile { name: "TextArea".into(), category: "Widgets".into(), ..Default::default() };
@@ -1082,7 +924,6 @@ mod tests {
         assert_eq!(keys.app_events.get("e2").map(String::as_str), Some("getUserMedia"));
         let mut project = Project::blank("A");
         let components = HashMap::from([("Container_c1".to_string(), 7)]);
-        // The chain is given to the converter (crate::import::flutterflow::action reads it), which says what it read.
         let (read, skipped) = action_blocks(&files, &mut project, &keys, &components, &HashMap::new(), &mut |chain| {
             (if chain.get("rootAction").is_some() { vec![Action::Wait { millis: 300 }] } else { vec![] }, 1)
         });
@@ -1092,9 +933,7 @@ mod tests {
         assert_eq!(project.action_blocks.iter().find(|b| b.name == "test").unwrap().page, Some(7));
         app_events(&files, &mut project, &keys);
         let global = project.app_events.iter().find(|e| e.name == "getAppDatabase").unwrap();
-        // The handler named by its key: the block's name now, not the one it had (« refreshAppVocals »).
         assert_eq!((global.scope.as_str(), global.handler.as_str()), ("GLOBAL", "getAppVocals"));
-        // Without a scope or a handler: local.
         assert_eq!(project.app_events.iter().find(|e| e.name == "getUserMedia").unwrap().scope, "LOCAL");
     }
 
@@ -1126,7 +965,6 @@ mod tests {
         assert!(!project.settings.values().any(|v| v.contains("SECRET")) && notes.len() == 1);
         let c = crate::editor::code::file_editor::configuration(&project);
         assert_eq!(c.files[crate::editor::code::file_editor::MAIN].initial_actions, ["initApp"]);
-        // A permission named by its Info.plist key: a custom permission (Settings › Permissions › Custom).
         assert_eq!(setting::perm::CUSTOM.rows(&project), [vec!["Custom".to_string(), "NSUserTrackingUsageDescription".into(), String::new(), "Ads & you.".into(), String::new()]]);
         assert_eq!(c.files["ios/Runner/Runner.entitlements"].entries[0].kind, "entitlement");
         assert_eq!(project.env_values[0].values, ["https://api", "https://dev"]);

@@ -1,6 +1,3 @@
-//! rendering/aspect_ratio_test.dart, limited_box_test.dart, intrinsic_width_test.dart, positioned_box_test.dart,
-//! offstage_test.dart, box_test.dart ("Flex and padding").
-
 use super::*;
 use crate::render::layout::geom::{Axis, Edges};
 use crate::render::layout::prim::{CrossAxisAlignment, FlexSpec, OverflowSpec};
@@ -8,8 +5,6 @@ use crate::render::layout::prim::{CrossAxisAlignment, FlexSpec, OverflowSpec};
 fn intrinsics4(t: &mut BoxTree, b: BoxId, e: f64) -> [f64; 4] {
     [min_w(t, b, e), max_w(t, b, e), min_h(t, b, e), max_h(t, b, e)]
 }
-
-// ---- aspect_ratio_test.dart ----
 
 #[test]
 fn aspect_ratio_intrinsic_sizing_2() {
@@ -63,8 +58,6 @@ fn aspect_ratio_unbounded() {
          was given both unbounded width and unbounded height constraints. Because both constraints were unbounded, \
          this render object doesn't know how much size to consume."
     );
-    // Deterministic fallback (conception § 3.8): the smallest size on the infinite axes (the OverflowBox keeps
-    // the view's minimums, 800×600).
     assert_eq!(t.size(ar), Size::new(800.0, 600.0));
 }
 
@@ -105,8 +98,6 @@ fn aspect_ratio_sizing() {
     set(&mut t, 2.0, (80.0, 80.0), (90.0, INF), (90.0, 80.0));
 }
 
-// ---- limited_box_test.dart ----
-
 fn limited_case(spec: OverflowSpec, with_child: bool) -> (BoxTree, BoxId, BoxId) {
     let mut t = BoxTree::new();
     let children: Vec<BoxId> = if with_child { vec![square(&mut t, 300.0, 400.0)] } else { vec![] };
@@ -122,7 +113,6 @@ fn limited_box_parent_max_size_is_unconstrained() {
     let spec = OverflowSpec { min_w: Some(0.0), max_w: Some(INF), min_h: Some(0.0), max_h: Some(INF), ..OverflowSpec::default() };
     let (t, parent, child) = limited_case(spec, true);
     assert_eq!(t.size(child), Size::new(100.0, 200.0));
-    // From the expected dump: the LimitedBox is centered in the 800×600 parent.
     let limited = t.node(child).parent.unwrap();
     assert_eq!(t.offset(limited), crate::render::layout::geom::Offset::new(350.0, 200.0));
     assert_eq!(t.size(parent), Size::new(800.0, 600.0));
@@ -156,8 +146,6 @@ fn limited_box_no_child_use_parent() {
     let (t, _, b) = limited_case(spec, false);
     assert_eq!(t.size(b), Size::new(10.0, 600.0));
 }
-
-// ---- intrinsic_width_test.dart ----
 
 const DIMS: Constraints = Constraints::new(10.0, 100.0, 20.0, 200.0);
 
@@ -296,8 +284,6 @@ fn padding_and_interesting_intrinsics() {
     assert_eq!(t.size(b), Size::new(10.0, 10.0));
 }
 
-// ---- positioned_box_test.dart ----
-
 fn positioner_case(width_factor: Option<f64>, height_factor: Option<f64>) -> (BoxTree, BoxId, BoxId) {
     let mut t = BoxTree::new();
     let d = decorated(&mut t);
@@ -344,13 +330,10 @@ fn positioned_box_width_and_height_factors() {
     assert_eq!(t.size(p), Size::new(200.0, 200.0));
 }
 
-// ---- offstage_test.dart ----
-
 #[test]
 fn offstage() {
     let mut t = BoxTree::new();
     let child = square(&mut t, 10.0, 10.0);
-    // RenderCustomPaint is a proxy for layout.
     let paint = add(&mut t, Prim::Proxy, &[child]);
     let off = add(&mut t, Prim::Offstage(true), &[paint]);
     let cb = cbox(&mut t, Constraints::tight_for(Some(800.0), None));
@@ -362,8 +345,6 @@ fn offstage() {
     assert_eq!(t.size(child), Size::new(800.0, 10.0));
     assert_eq!(t.size(off), Size::new(800.0, 0.0));
 }
-
-// ---- box_test.dart ----
 
 #[test]
 fn flex_and_padding() {

@@ -1,8 +1,3 @@
-//! PROJECT SETUP › Best practices as FlutterFlow Studio 7.2.44 draws it, measured on its captures
-//! (evidence/settings-parite-20261121/flutterflow/02-project-setup/08-best-practices, 1600×1000): the practices
-//! written for this project and for the person, then FullApp's three practices (Typed data, Error states,
-//! Environments), each at Off, Guide, Warn or Block, with « Just for me: Guide » while the project says Off.
-//! What the levels do is in crate::setting::project_setup::best_practice::rules.
 use crate::studio::FlowApp;
 use crate::setting::project_setup::best_practice::rules::{self as rules, Custom, Level, Personal};
 use fullapp_ui::control::{self as kit, regular, bold, ACCENT, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, NOTE, PANEL, TEXT, WIDE};
@@ -15,7 +10,6 @@ pub const TIP_JUST_FOR_ME: &str = "Turns on Guide for you in every project, with
 
 const BADGE_FILL: Color32 = Color32::from_rgb(0x23, 0x27, 0x2D);
 
-/// The person's practices, read once from their preferences and kept in the context while the page is drawn.
 fn personal(ctx: &egui::Context) -> Personal {
     let id = Id::new("best-practices-personal");
     if let Some(p) = ctx.data(|d| d.get_temp::<Personal>(id)) { return p; }
@@ -39,7 +33,6 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
 fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     kit::header(ui, x, "Best practices", None, SUBTITLE);
     let mut mine = personal(ui.ctx());
-    // This project's practices, then the person's.
     let mut custom = rules::project_custom(&app.project);
     section(ui, x, "This project", PROJECT_NONE, custom.is_empty());
     let mut changed = false;
@@ -53,7 +46,6 @@ fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
         changed |= custom_card(ui, x, c, Id::new(("best-practices-personal", i)));
     }
     if changed { save_personal(ui.ctx(), &mine); }
-    // FullApp's practices.
     kit::space(ui, 10.0);
     for (i, practice) in rules::PRACTICES.iter().enumerate() {
         if i > 0 { kit::space(ui, 8.0); }
@@ -69,7 +61,6 @@ fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     kit::space(ui, 24.0);
 }
 
-/// « This project » / « Just for you » and, while it has none, what to do.
 fn section(ui: &mut Ui, x: f32, title: &str, none: &str, empty: bool) {
     kit::space(ui, if title == "This project" { 16.0 } else { 13.0 });
     let r = kit::row(ui, 18.0);
@@ -83,20 +74,16 @@ fn section(ui: &mut Ui, x: f32, title: &str, none: &str, empty: bool) {
     }
 }
 
-/// A practice written by an agent: its card, without the badge; true when its level changed.
 fn custom_card(ui: &mut Ui, x: f32, c: &mut Custom, id: Id) -> bool {
     kit::space(ui, 8.0);
     let (picked, _) = practice_card(ui, x, &c.name, None, &c.description, c.level, None, id);
     match picked { Some(l) if l != c.level => { c.level = l; true } _ => false }
 }
 
-/// A practice's card: its name (and badge), its description, the four levels and, when given, « Just for me:
-/// Guide ». The level clicked, the box's new value.
 #[allow(clippy::too_many_arguments)]
 fn practice_card(ui: &mut Ui, x: f32, name: &str, badge: Option<&str>, description: &str, level: Level, just: Option<bool>, id: Id) -> (Option<Level>, Option<bool>) {
     let left = x + 16.0;
     let width = WIDE - 33.0;
-    // Its lines 20 apart, the last one 20 high too.
     let desc_h = (kit::paragraph_height(ui, description, regular(14.0), width, 20.0) / 20.0).ceil() * 20.0;
     let h = 45.0 + desc_h + 12.0 + 30.0 + if just.is_some() { 40.0 } else { 15.0 };
     let card = kit::card(ui, x, x + WIDE - 1.0, h);
@@ -109,7 +96,6 @@ fn practice_card(ui: &mut Ui, x: f32, name: &str, badge: Option<&str>, descripti
     let by = top + 45.0 + desc_h + 12.0;
     let mut picked = None;
     let mut bx = left;
-    // The original's buttons: 44, 61, 56 and 58 wide, 4 apart.
     for (l, w) in Level::ALL.into_iter().zip([44.0, 61.0, 56.0, 58.0]) {
         let galley = ui.painter().layout_no_wrap(l.name().to_string(), kit::semibold(13.0), TEXT);
         let rect = Rect::from_min_size(pos2(bx, by), vec2(w, 30.0));

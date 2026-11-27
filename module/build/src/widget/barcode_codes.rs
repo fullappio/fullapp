@@ -1,12 +1,7 @@
-//! The barcodes of the Barcode widget as the app draws them: barcode 2.2.9 (the encoders of barcode_widget 2.0.3)
-//! and qr 3.0.3, ported line for line (conception § 3.18): `make` returns the recipe `RenderBarcode.paint` draws
-//! (`Barcode.make(data, width:, height:, drawText:, fontHeight:, textPadding:)`: the black bars, the texts of a 1D
-//! code) or the `BarcodeException`'s message. The tests compare it with the Dart package's output.
 #![allow(clippy::needless_range_loop)]
 
 #[rustfmt::skip]
 mod t {
-    // Generated from barcode 2.2.9 barcode_maps.dart and qr 3.0.3 rs_block.dart (order kept).
     pub const CODE39: &[(i32, u32)] = &[(48, 0xb65), (49, 0xd4b), (50, 0xd4d), (51, 0xa9b), (52, 0xd65), (53, 0xacb), (54, 0xacd), (55, 0xda5), (56, 0xb4b), (57, 0xb4d), (65, 0xd2b), (66, 0xd2d), (67, 0xa5b), (68, 0xd35), (69, 0xa6b), (70, 0xa6d), (71, 0xd95), (72, 0xb2b), (73, 0xb2d), (74, 0xb35), (75, 0xcab), (76, 0xcad), (77, 0x95b), (78, 0xcb5), (79, 0x96b), (80, 0x96d), (81, 0xcd5), (82, 0x9ab), (83, 0x9ad), (84, 0x9b5), (85, 0xd53), (86, 0xd59), (87, 0xab3), (88, 0xd69), (89, 0xad3), (90, 0xad9), (45, 0xda9), (46, 0xb53), (32, 0xb59), (36, 0xa49), (47, 0x949), (43, 0x929), (37, 0x925)];
     pub const CODE93: &[(i32, u32)] = &[(48, 0x51), (49, 0x25), (50, 0x45), (51, 0x85), (52, 0x29), (53, 0x49), (54, 0x89), (55, 0x15), (56, 0x91), (57, 0xa1), (65, 0x2b), (66, 0x4b), (67, 0x8b), (68, 0x53), (69, 0x93), (70, 0xa3), (71, 0x2d), (72, 0x4d), (73, 0x8d), (74, 0x59), (75, 0xb1), (76, 0x35), (77, 0x65), (78, 0xc5), (79, 0x69), (80, 0xd1), (81, 0x5b), (82, 0x9b), (83, 0x6b), (84, 0xcb), (85, 0xd3), (86, 0xb3), (87, 0x6d), (88, 0xcd), (89, 0xd9), (90, 0xb9), (45, 0xe9), (46, 0x57), (32, 0x97), (36, 0xa7), (47, 0xed), (43, 0xdd), (37, 0xeb), (-1, 0xc9), (-2, 0xb7), (-3, 0xd7), (-4, 0x99), (-5, 0xf5), (-6, 0xbd)];
     pub const CODE128_A: &[(i32, u32)] = &[(32, 0x0), (33, 0x1), (34, 0x2), (35, 0x3), (36, 0x4), (37, 0x5), (38, 0x6), (39, 0x7), (40, 0x8), (41, 0x9), (42, 0xa), (43, 0xb), (44, 0xc), (45, 0xd), (46, 0xe), (47, 0xf), (48, 0x10), (49, 0x11), (50, 0x12), (51, 0x13), (52, 0x14), (53, 0x15), (54, 0x16), (55, 0x17), (56, 0x18), (57, 0x19), (58, 0x1a), (59, 0x1b), (60, 0x1c), (61, 0x1d), (62, 0x1e), (63, 0x1f), (64, 0x20), (65, 0x21), (66, 0x22), (67, 0x23), (68, 0x24), (69, 0x25), (70, 0x26), (71, 0x27), (72, 0x28), (73, 0x29), (74, 0x2a), (75, 0x2b), (76, 0x2c), (77, 0x2d), (78, 0x2e), (79, 0x2f), (80, 0x30), (81, 0x31), (82, 0x32), (83, 0x33), (84, 0x34), (85, 0x35), (86, 0x36), (87, 0x37), (88, 0x38), (89, 0x39), (90, 0x3a), (91, 0x3b), (92, 0x3c), (93, 0x3d), (94, 0x3e), (95, 0x3f), (0, 0x40), (1, 0x41), (2, 0x42), (3, 0x43), (4, 0x44), (5, 0x45), (6, 0x46), (7, 0x47), (8, 0x48), (9, 0x49), (10, 0x4a), (11, 0x4b), (12, 0x4c), (13, 0x4d), (14, 0x4e), (15, 0x4f), (16, 0x50), (17, 0x51), (18, 0x52), (19, 0x53), (20, 0x54), (21, 0x55), (22, 0x56), (23, 0x57), (24, 0x58), (25, 0x59), (26, 0x5a), (27, 0x5b), (28, 0x5c), (29, 0x5d), (30, 0x5e), (31, 0x5f), (252, 0x60), (251, 0x61), (-6, 0x62), (-9, 0x63), (-8, 0x64), (253, 0x65), (250, 0x66)];
@@ -22,14 +17,12 @@ mod t {
     pub const PDF417_MIXED: &[(u32, u32)] = &[(48, 0), (49, 1), (50, 2), (51, 3), (52, 4), (53, 5), (54, 6), (55, 7), (56, 8), (57, 9), (38, 10), (13, 11), (9, 12), (44, 13), (58, 14), (35, 15), (45, 16), (46, 17), (36, 18), (47, 19), (43, 20), (37, 21), (42, 22), (61, 23), (94, 24), (32, 26)];
     pub const PDF417_PUNCT: &[(u32, u32)] = &[(59, 0), (60, 1), (62, 2), (64, 3), (91, 4), (92, 5), (93, 6), (95, 7), (96, 8), (126, 9), (33, 10), (13, 11), (9, 12), (44, 13), (58, 14), (10, 15), (45, 16), (46, 17), (36, 18), (47, 19), (34, 20), (124, 21), (42, 22), (40, 23), (41, 24), (63, 25), (123, 26), (125, 27), (39, 28)];
 }
-/// One element of a barcode's recipe (barcode_operations.dart): a black bar, or a text (1D codes).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Element {
     Bar { left: f64, top: f64, width: f64, height: f64 },
     Text { left: f64, top: f64, width: f64, height: f64, text: String, align: TextAlign },
 }
 
-/// `BarcodeTextAlign`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TextAlign {
     Left,
@@ -37,7 +30,6 @@ pub enum TextAlign {
     Right,
 }
 
-/// The barcodes the Barcode widget exports (`Barcode.<constructor>()`, default arguments).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Code {
     Qr,
@@ -54,7 +46,6 @@ pub enum Code {
 }
 
 impl Code {
-    /// By the name of its `Barcode` constructor (`qrCode`, `code128`…).
     pub fn from_constructor(name: &str) -> Option<Code> {
         Some(match name {
             "qrCode" => Code::Qr,
@@ -91,8 +82,6 @@ impl Code {
     }
 }
 
-/// `Barcode.make(data, width:, height:, drawText:, fontHeight:, textPadding:)`: the black bars and the texts, or the
-/// `BarcodeException`'s message.
 pub fn make(code: Code, data: &str, width: f64, height: f64, draw_text: bool, font_height: f64, text_padding: f64) -> Result<Vec<Element>, String> {
     if code.is_2d() {
         let m = match code {
@@ -141,7 +130,6 @@ pub fn make(code: Code, data: &str, width: f64, height: f64, draw_text: bool, fo
     Ok(out)
 }
 
-/// A 2D code's modules (`Barcode2DMatrix`): `pixels[y * width + x]`.
 pub struct Matrix {
     pub width: usize,
     pub height: usize,
@@ -150,14 +138,12 @@ pub struct Matrix {
 }
 
 impl Matrix {
-    /// `Barcode2DMatrix.fromXY`: the pixel `p` is `isDark(p ~/ height, p % height)` (row, column).
     fn from_xy(width: usize, height: usize, ratio: f64, is_dark: impl Fn(usize, usize) -> bool) -> Matrix {
         let pixels = (0..width * height).map(|p| is_dark(p / height, p % height)).collect();
         Matrix { width, height, ratio, pixels }
     }
 }
 
-/// `Barcode2D.makeBytes`: the matrix fitted in the box (centred, its ratio kept), each row's runs of black.
 fn make_2d(m: &Matrix, width: f64, height: f64) -> Vec<Element> {
     let mh = m.height as f64 * m.ratio;
     let (w, h) = if width / height > m.width as f64 / mh { (m.width as f64 * height / mh, height) } else { (width, mh * width / m.width as f64) };
@@ -191,13 +177,10 @@ fn make_2d(m: &Matrix, width: f64, height: f64) -> Vec<Element> {
     out
 }
 
-// ------------------------------------------------------------------------------------------------------------- 1D
-
 fn lookup(map: &[(i32, u32)], key: i32) -> Option<u32> {
     map.iter().find(|(k, _)| *k == key).map(|(_, v)| *v)
 }
 
-/// `Barcode1D.add`: `count` bits of `data`, the lowest first.
 fn add(out: &mut Vec<bool>, data: u32, count: u32) {
     for i in 0..count {
         out.push((data >> i) & 1 == 1);
@@ -325,7 +308,6 @@ fn ean(c: i32) -> Option<[u32; 3]> {
     t::EAN.iter().find(|(k, _)| *k == c).map(|(_, v)| *v)
 }
 
-/// `BarcodeEan.checkSumModulo10`.
 fn modulo10(data: &[i32]) -> char {
     let mut sum = 0i64;
     let mut fak = data.len();
@@ -340,7 +322,6 @@ fn modulo10(data: &[i32]) -> char {
     }
 }
 
-/// `BarcodeEan.checkLength`.
 fn ean_check_length(code: Code, data: &str, length: usize) -> Result<String, String> {
     let cu = units(data);
     if cu.len() == length - 1 {
@@ -359,7 +340,6 @@ fn ean_check_length(code: Code, data: &str, length: usize) -> Result<String, Str
     Ok(data.to_string())
 }
 
-/// `BarcodeCode128.shortestCode` (tables A, B and C allowed, no escapes, not GS1).
 fn code128_shortest(data: &[i32]) -> Result<Vec<i32>, String> {
     const FNC1: i32 = 0xfa;
     const CODE_A: i32 = -7;
@@ -559,7 +539,6 @@ fn make_text(code: Code, data: &str, width: f64, height: f64, font_height: f64, 
     let mut out = Vec::new();
     match code {
         Code::Code39 => {
-            // drawSpacers: `*data*`, each character over its 13 modules.
             let t: Vec<char> = format!("*{data}*").chars().collect();
             for (i, c) in t.iter().enumerate() {
                 out.push(text(line_width * 13.0 * i as f64, top, line_width * 13.0, font_height, c.to_string(), TextAlign::Center));
@@ -615,10 +594,6 @@ fn make_text(code: Code, data: &str, width: f64, height: f64, font_height: f64, 
     Ok(out)
 }
 
-// ------------------------------------------------------------------------------------------------------------- QR
-
-/// qr 3.0.3: `QrCode.fromUint8List(data, errorCorrectLevel: L)` (byte mode, the smallest type that holds it), then
-/// `QrImage` (the mask of the least « lost points »).
 fn qr_matrix(data: &[u8]) -> Result<Matrix, String> {
     const LEVEL_L: usize = 1;
     let blocks = |type_number: usize| -> Vec<(usize, usize)> {
@@ -641,7 +616,6 @@ fn qr_matrix(data: &[u8]) -> Result<Matrix, String> {
         }
         type_number += 1;
     }
-    // _createData
     let rs = blocks(type_number);
     let mut buffer = BitBuffer::default();
     buffer.put(4, 4);
@@ -734,7 +708,6 @@ impl Gf {
     }
 }
 
-/// `QrPolynomial(thing, shift)`: leading zeros dropped, `shift` zeros appended.
 fn poly(thing: &[u8], shift: usize) -> Vec<u8> {
     let offset = thing.iter().take_while(|v| **v == 0).count();
     let mut v = thing[offset..].to_vec();
@@ -939,7 +912,6 @@ fn qr_make(type_number: usize, n: usize, level: u32, mask: usize, data: &[u8], t
             m[i % 3 + n - 8 - 3][i / 3] = Some(on);
         }
     }
-    // _mapData
     let mut inc: i64 = -1;
     let mut row = n as i64 - 1;
     let mut bit_index: i32 = 7;
@@ -1032,9 +1004,6 @@ fn qr_lost_point(m: &Modules, n: usize) -> f64 {
     lost + ratio * 10.0
 }
 
-// ------------------------------------------------------------------------------------------------------- Reed-Solomon
-
-/// reedsolomon.dart: `GaloisField`, `GFPoly`, `ReedSolomonEncoder` (Data Matrix, Aztec).
 mod rs {
     pub struct Field {
         pub size: usize,
@@ -1122,14 +1091,12 @@ mod rs {
         poly(product)
     }
 
-    /// `ReedSolomonEncoder.encode(data, eccCount)`.
     pub fn encode(f: &Field, data: &[usize], ecc_count: usize) -> Vec<usize> {
         let mut generator = vec![1];
         for d in 1..=ecc_count {
             generator = multiply(f, &generator, &[1, f.alog[d - 1 + f.base]]);
         }
         let info = mult_monominal(f, &poly(data.to_vec()), ecc_count, 1);
-        // divide(generator)[1]
         let lead = generator[0];
         let inv = f.invers(lead);
         let mut remainder = info;
@@ -1146,10 +1113,6 @@ mod rs {
     }
 }
 
-// ------------------------------------------------------------------------------------------------------- Data Matrix
-
-/// datamatrix.dart: `make` encodes the text in ASCII mode (`DataMatrixEncoder.ascii`), `convert` picks the smallest
-/// square size, pads, adds the Reed-Solomon codewords and places them.
 mod datamatrix {
     use super::Matrix;
 
@@ -1202,7 +1165,6 @@ mod datamatrix {
         s(104, 104, 4, 4, 336, 6), s(120, 120, 6, 6, 408, 6), s(132, 132, 6, 6, 496, 8), s(144, 144, 6, 6, 620, 10),
     ];
 
-    /// `DataMatrixEncoder.ascii`: digit pairs, extended characters behind 0xEB, the others + 1.
     fn ascii(data: &[u8]) -> Vec<usize> {
         let input: Vec<u32> = String::from_utf8_lossy(data).encode_utf16().map(|u| u as u32).collect();
         let mut out = Vec::new();
@@ -1235,7 +1197,6 @@ mod datamatrix {
             let r = ((149 * (text.len() + 1)) % 253) + 1;
             text.push((0x81 + r) % 254);
         }
-        // _ErrorCorrection.calcECC
         let field = super::rs::Field::new(301, 256, 1);
         let data_size = text.len();
         text.extend(std::iter::repeat_n(0, size.ecc));
@@ -1415,10 +1376,6 @@ mod datamatrix {
     }
 }
 
-// ------------------------------------------------------------------------------------------------------- PDF417
-
-/// pdf417.dart (security level 2, module height 2, preferred ratio 3): high-level encoding (text, numeric, byte
-/// compaction), the dimensions closest to the ratio, the error correction, each row's codewords as bars.
 mod pdf417 {
     use super::t;
     use super::Matrix;
@@ -1467,7 +1424,6 @@ mod pdf417 {
         result
     }
 
-    /// `_encodeNumeric`: chunks of 44 digits, `1` + the digits in base 900.
     fn numeric(d: &[u32], out: &mut Vec<u32>) {
         for chunk in d.chunks(44) {
             let mut num: Vec<u32> = std::iter::once(1).chain(chunk.iter().map(|c| c - 0x30)).collect();
@@ -1721,7 +1677,6 @@ mod pdf417 {
         if !(2..=60).contains(&columns) || !(2..=60).contains(&rows) {
             return Err("Unable to fit data in barcode".into());
         }
-        // _encodeData
         let total = words.len() + ec_count() + 1;
         if total % columns > 0 {
             words.extend(std::iter::repeat_n(900, columns - total % columns));
@@ -1754,10 +1709,6 @@ mod pdf417 {
     }
 }
 
-// ------------------------------------------------------------------------------------------------------- Aztec
-
-/// aztec.dart (minimum ECC 33 %, layers chosen): the shortest high-level encoding (states of modes and binary
-/// shifts), the layers that hold it, bit stuffing, Reed-Solomon words, the mode message and the bull's eye.
 mod aztec {
     use super::Matrix;
     use std::rc::Rc;
@@ -2170,7 +2121,6 @@ mod aztec {
             }
             row_offset += row_size * 8;
         }
-        // _drawModeMessage
         let center = size / 2;
         if compact {
             for i in 0..7 {
@@ -2205,7 +2155,6 @@ mod aztec {
                 }
             }
         }
-        // _drawBullsEye
         let eye = if compact { 5 } else { 7 };
         let mut i = 0;
         while i < eye {
@@ -2262,8 +2211,6 @@ mod tests {
         assert!(a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-9), "{a:?} != {b:?}");
     }
 
-    /// The counts and the first and last bars printed by the Dart package (`Barcode.<code>().make(…)`) for the
-    /// widget's default value.
     #[test]
     fn two_d_codes_match_the_dart_package() {
         let qr = bars(Code::Qr, "https://flutterflow.io/", 120.0, 120.0, false);
@@ -2303,7 +2250,6 @@ mod tests {
         assert_eq!(bars(Code::Itf, "12345678", 200.0, 100.0, true).len(), 25);
     }
 
-    /// The package's exceptions, as `RenderBarcode` reports them.
     #[test]
     fn invalid_data_is_the_package_error() {
         assert_eq!(make(Code::Ean13, "https://flutterflow.io/", 200.0, 100.0, false, 14.0, 5.0).unwrap_err(), "Unable to encode \"https://flutterflow.io/\" to EAN 13 Barcode, it is not 13 digits");

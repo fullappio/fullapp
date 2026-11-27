@@ -1,8 +1,5 @@
-//! The built-in project holding every widget and every action.
-
 use super::*;
 
-/// A project holding every widget and every action (used to check the export with a real Flutter SDK).
 pub fn kitchen_sink() -> Project {
     let mut p = Project::blank("All Widgets");
     let custom_demo = crate::editor::code::custom::sample_project();
@@ -23,9 +20,6 @@ pub fn kitchen_sink() -> Project {
             }
         }
     }
-    // The settings whose generated code only appears once set: a searchable multi-select menu
-    // with a focus border and an offset, a Classic date-range calendar, a chart with axis names,
-    // labels and a legend, and a bar chart.
     let with = |k: Kind, settings: &[(&str, &str)]| {
         let mut node = Node::new(k);
         for (key, value) in settings { node.props.spec.insert((*key).into(), (*value).into()); }

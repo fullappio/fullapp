@@ -13,8 +13,6 @@ pub enum Source {
 }
 
 impl Source {
-    /// The picker's order (orig/06-animations/18: Responsive Value, Page Parameters, the list's
-    /// item, Design Tokens, Global Properties, App State, Widget State…).
     pub const ALL: [Self; 24] = [Self::Responsive, Self::PageParameter, Self::ComponentParameter, Self::DynamicItem,
         Self::PageState, Self::ComponentState, Self::DesignToken, Self::Global, Self::AppState,
         Self::WidgetState, Self::WidgetFocus, Self::Conditional, Self::InlineFunction,
@@ -60,9 +58,6 @@ pub struct Binding {
     pub ty: Option<VarType>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub operation: String,
-    /// How FlutterFlow describes the value, kept by an import when the binding computes it otherwise (a list filtered
-    /// and sorted, made a code expression: « Sorted appMenu → List Contains Item by Item in List → menu_index »). The
-    /// panel shows it (`describe`); the code never reads it.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub shown: String,
 }

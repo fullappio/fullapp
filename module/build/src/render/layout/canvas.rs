@@ -1,7 +1,3 @@
-//! The exact engine in the canvas (conception § 3.8, § 3.19): a page body or a component laid out and drawn with it
-//! (`draw_root`), and any node outside a page (`measure`, `draw_in`, `component_size`: a component edited on its own,
-//! the thumbnails and previews that draw a widget).
-
 use super::build::{BuildCx, Media, Mode, Platform};
 use super::geom::{Constraints, Edges, Size};
 use super::hint::Measurer;
@@ -9,7 +5,6 @@ use super::LayoutError;
 use crate::core::model::Node;
 use crate::render::{Placed, Renderer};
 
-/// The renderer of the frame as the measurer of the builder's hints (`layout::hint`), its zoom `s` divided out.
 struct RendererMeasurer<'r, 'a> {
     r: &'r mut Renderer<'a>,
 }
@@ -21,35 +16,26 @@ impl Measurer for RendererMeasurer<'_, '_> {
     }
 }
 
-/// What a root drawn by the new engine leaves: its size (dp), the `Placed` of its nodes, the T6 rows and the
-/// constraint errors.
 pub struct RootOut {
     pub size: Size,
     pub placed: Vec<Placed>,
     pub rows: Vec<super::dump::Row>,
     pub errors: Vec<LayoutError>,
-    /// Flutter's overflow reports for what this layout painted (`dump::overflows`; none when it only measures).
     pub overflows: Vec<String>,
-    /// The tap regions of the preview (`BuildCx::hits`) on the screen, cut to the scroll views around them.
     pub hits: Vec<(u64, i64, egui::Rect)>,
 }
 
-/// Where and how a root is laid out.
 pub struct RootArgs {
     pub constraints: Constraints,
     pub media: Media,
     pub platform: Platform,
     pub mode: Mode,
     pub depth: usize,
-    /// The root's top left on the screen (points).
     pub origin: egui::Pos2,
-    /// The screen's top left (points), for the T6 rows.
     pub screen: egui::Pos2,
-    /// Lay out only (a size asked for), nothing drawn.
     pub paint: bool,
 }
 
-/// Builds, lays out and (unless `paint` is off) draws `root` with the renderer's painter and zoom.
 pub fn draw_root(r: &mut Renderer, root: &Node, a: &RootArgs) -> RootOut {
     let project = r.project;
     let rt = r.rt;
@@ -86,7 +72,6 @@ pub fn draw_root(r: &mut Renderer, root: &Node, a: &RootArgs) -> RootOut {
     RootOut { size, placed, rows, errors: cx.tree.errors.clone(), overflows, hits }
 }
 
-/// A font downloaded in the background asks this context for a frame when it lands (`text_engine::fonts`).
 fn watch_fonts(ctx: &egui::Context) {
     if ctx.data(|data| data.get_temp::<bool>(egui::Id::new("offscreen-page-capture"))).unwrap_or(false) {
         return;
@@ -103,7 +88,6 @@ fn watch_fonts(ctx: &egui::Context) {
     *CTX.lock().unwrap_or_else(|e| e.into_inner()) = Some(ctx.clone());
 }
 
-/// The media of a node drawn outside a page: the renderer's viewport, no system padding.
 fn media(r: &Renderer) -> Media {
     Media {
         size: Size::new(r.viewport.x as f64, r.viewport.y as f64),
@@ -120,7 +104,6 @@ fn mode(r: &Renderer) -> Mode {
     }
 }
 
-/// `n` laid out in loose room of `max_w` × `max_h` points (`Renderer::size`): its size in points.
 pub fn measure(r: &mut Renderer, n: &Node, max_w: f32, max_h: f32) -> egui::Vec2 {
     let s = r.s;
     let args = RootArgs {
@@ -137,8 +120,6 @@ pub fn measure(r: &mut Renderer, n: &Node, max_w: f32, max_h: f32) -> egui::Vec2
     egui::vec2(out.size.w as f32 * s, out.size.h as f32 * s)
 }
 
-/// `n` laid out at the size of `rect` (tight: the caller decided it) and drawn there (`Renderer::draw`), its
-/// `Placed` added to the renderer's.
 pub fn draw_in(r: &mut Renderer, n: &Node, rect: egui::Rect, depth: usize) {
     let s = r.s;
     let args = RootArgs {
@@ -155,7 +136,6 @@ pub fn draw_in(r: &mut Renderer, n: &Node, rect: egui::Rect, depth: usize) {
     r.out.extend(out.placed);
 }
 
-/// A component edited on its own: its size at the device's width, unbounded in height (conception § 3.8).
 pub fn component_size(r: &mut Renderer, root: &Node, device: egui::Vec2, platform: Platform) -> egui::Vec2 {
     let s = r.s;
     let args = RootArgs {

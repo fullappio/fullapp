@@ -72,8 +72,6 @@ impl Typography {
         let line = size * s.line_height.clamp(0.7, 3.);
         let mut buffer = Buffer::new(&mut self.fonts, Metrics::new(size, line));
         buffer.set_size(&mut self.fonts, Some(s.width.max(1) as f32), None);
-        // Resolve the entire CSS family list, including the metric-compatible
-        // families used by Chromium on systems without Apple's fonts.
         let families = self.families();
         let family_name = s
             .family
@@ -153,7 +151,6 @@ impl Typography {
         let col = Color::rgba(s.color[0], s.color[1], s.color[2], s.color[3]);
         buffer.draw(&mut self.fonts, &mut self.cache, col, |x, y, w, h, c| {
             let (r, g, b, a) = c.as_rgba_tuple();
-            // cosmic-text 0.14 supplies glyph coverage but omits the base alpha.
             let a = ((a as u16 * s.color[3] as u16 + 127) / 255) as u8;
             for py in y..y + h as i32 {
                 for px in x..x + w as i32 {

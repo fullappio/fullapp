@@ -1,7 +1,3 @@
-//! The « medias » widgets of the parity (evidence/parite/widgets 38-staticmap … 50-progressbar): their defaults and
-//! lists as the original's, the rows their switches reveal in the panel, a value saved and read back, its effect on the
-//! exported code, and the project's issues they make.
-
 use crate::studio::{FlowApp, LeftTab, RightTab};
 use crate::gate::audit::ui_test::{click_at, frame};
 use crate::core::model::{Kind, Node, Project};
@@ -10,7 +6,6 @@ use egui::{pos2, Context, Pos2};
 
 const SIZE: [f32; 2] = [1600.0, 4000.0];
 
-/// A blank project with `node` on its page, selected, its Properties open.
 fn open(node: Node) -> (Context, FlowApp, u64) {
     let ctx = Context::default();
     let mut app = FlowApp::for_test_sample(&ctx);
@@ -25,7 +20,6 @@ fn open(node: Node) -> (Context, FlowApp, u64) {
     (ctx, app, id)
 }
 
-/// The panel's texts (right of the canvas) and their top left corners, in the last frame.
 fn texts(ctx: &Context, app: &mut FlowApp) -> Vec<(String, Pos2)> {
     let output = frame(ctx, app, SIZE, vec![]);
     fn walk(shape: &egui::Shape, out: &mut Vec<(String, Pos2)>) {
@@ -44,7 +38,6 @@ fn at(ctx: &Context, app: &mut FlowApp, label: &str) -> Option<Pos2> {
     texts(ctx, app).into_iter().find(|(t, _)| t == label).map(|(_, p)| p)
 }
 
-/// Clicks the switch at the end of the line of `label` (its capitals 3 under the galley's top, the switch 4.5 under them).
 fn toggle(ctx: &Context, app: &mut FlowApp, label: &str) {
     let p = at(ctx, app, label).unwrap_or_else(|| panic!("no {label}: {:?}", texts(ctx, app).iter().map(|t| t.0.clone()).collect::<Vec<_>>()));
     click_at(ctx, app, SIZE, pos2(1562.0, p.y + 3.0 + 4.5));
@@ -57,14 +50,12 @@ fn saved_and_read(app: &FlowApp) -> Project { serde_json::from_str(&serde_json::
 
 fn code(p: &Project) -> String { crate::export::codegen::widgets_page_file(p, &p.pages[0]).text }
 
-/// A new widget as the palette adds it (its kind's defaults, crate::extra).
 fn new(kind: Kind) -> Node {
     let mut n = Node::new(kind);
     (crate::widget::spec(kind).unwrap().new)(&mut n.props);
     n
 }
 
-/// The lists in the original's order and their defaults.
 #[test]
 fn the_lists_and_defaults_are_the_originals() {
     let choices = |kind: Kind, key: &str| match ws::rows(kind).iter().find(|r| r.key == key).map(|r| r.f) {
@@ -84,18 +75,14 @@ fn the_lists_and_defaults_are_the_originals() {
     assert_eq!(choices(Kind::Transform, "type"), (vec!["Scale", "Skew", "Rotate", "Translate"], "Rotate"));
     let blur = new(Kind::Blur);
     assert_eq!((blur.props.value(), blur.props.fill().clone()), (2.0, crate::core::model::ColorRef::None));
-    // Dropped from the palette: Width 100 % of the screen (its template keeps no spec entry).
     let mut ad = new(Kind::AdBanner);
     crate::widget::palette_defaults(&mut ad);
     assert_eq!((ad.props.width_mode, ad.props.width, ad.props.spec.get("width_unit").map(String::as_str), ad.props.height),
         (crate::core::model::SizeMode::Fixed, 100.0, Some("%"), 50.0));
-    // The static map's tilt and rotation read « 0 », its zoom « 12 ».
     let map = Node::new(Kind::StaticMap);
     assert_eq!((ws::text(&map.props, Kind::StaticMap, "zoom"), ws::text(&map.props, Kind::StaticMap, "tilt")), ("12".to_string(), "0".to_string()));
 }
 
-/// Google Map: Allow Interacting off hides Allow Zooming, Show Zoom Buttons and Map Takes Gesture Preference; Allow
-/// Zooming off hides the two last; the switches are saved and read back, and exported.
 #[test]
 fn google_map_switches_reveal_their_rows() {
     let (ctx, mut app, id) = open(Node::new(Kind::GoogleMap));
@@ -114,9 +101,6 @@ fn google_map_switches_reveal_their_rows() {
     assert!(code.contains("compass: true") && code.contains("zooming: false"), "{code}");
 }
 
-/// The Google Map's errors (39-googlemap: « 2 Errors » placed, « 3 Errors » with Document markers unset); a Static Map
-/// without a key has none (38-staticmap: « No issues »); a Media Display without its path has one (47-mediadisplay); the
-/// AdBanner's is « AdMob Config » (40-adbanner/04).
 #[test]
 fn the_widgets_make_the_originals_issues() {
     let mut p = Project::blank("Issues");
@@ -137,8 +121,6 @@ fn the_widgets_make_the_originals_issues() {
     assert_eq!(crate::core::diagnostics::entry(&p, &d).title, "AdMob Config");
 }
 
-/// Blur: Backdrop reveals Apply Clip, the clip's shape and its Border Radius; a circle is exported as a ClipOval, the
-/// clip off as the BackdropFilter alone; Should Apply Blur greyed until set.
 #[test]
 fn blur_backdrop_reveals_the_clip() {
     let (ctx, mut app, id) = open(new(Kind::Blur));
@@ -156,8 +138,6 @@ fn blur_backdrop_reveals_the_clip() {
     assert!(c.contains("BackdropFilter(") && !c.contains("ClipOval") && !c.contains("ClipRRect"), "{c}");
 }
 
-/// PdfViewer: Use Proxy off greys Use Custom Proxy URL; on, Use Custom Proxy URL reveals Proxy Prefix URL; the prefix is
-/// exported.
 #[test]
 fn pdf_viewer_proxy_settings() {
     let (ctx, mut app, id) = open(Node::new(Kind::PdfViewer));
@@ -166,7 +146,6 @@ fn pdf_viewer_proxy_settings() {
     assert!(at(&ctx, &mut app, "Proxy Prefix URL").is_some());
     toggle(&ctx, &mut app, "Use Proxy");
     assert!(at(&ctx, &mut app, "Proxy Prefix URL").is_none());
-    // Greyed while Use Proxy is off: a click changes nothing.
     toggle(&ctx, &mut app, "Use Custom Proxy URL");
     assert!(ws::on(&node(&app, id).props, Kind::PdfViewer, "custom_proxy"));
     let mut p = saved_and_read(&app);
@@ -176,8 +155,6 @@ fn pdf_viewer_proxy_settings() {
     assert!(code(&p).contains("proxyUrl: 'https://proxy.example/?u='"), "{}", code(&p));
 }
 
-/// Transform: « Transform Origin and Alignment » opens the origin's rows; Implicit Animation reveals its curve and
-/// duration; the origin's X | Y, its offset, a skew and the duration are exported.
 #[test]
 fn transform_origin_and_animation() {
     let (ctx, mut app, id) = open(Node::new(Kind::Transform));
@@ -202,8 +179,6 @@ fn transform_origin_and_animation() {
     assert!(code(&p).contains("duration: const Duration(milliseconds: 500), curve: Curves.linear"), "{}", code(&p));
 }
 
-/// Progress Bar: Linear shows Width and End Radius instead of Diameter and Start Angle; a line's width and end radius
-/// are exported.
 #[test]
 fn progress_bar_linear_rows() {
     let (ctx, mut app, id) = open(new(Kind::ProgressBar));
@@ -216,8 +191,6 @@ fn progress_bar_linear_rows() {
     assert!(c.contains("LinearPercentIndicator(") && c.contains("width: 120.0") && c.contains("barRadius: Radius.circular(3.0)"), "{c}");
 }
 
-/// Lottie Boomerang plays forward then back (reverse); a Rive's Continuous loops (SimpleAnimation); a static map's corners
-/// set one by one are a BorderRadius.only.
 #[test]
 fn new_choices_are_exported() {
     let mut p = Project::blank("Export");
@@ -233,4 +206,3 @@ fn new_choices_are_exported() {
     assert!(c.contains("SimpleAnimation('Main Loop'"), "{c}");
     assert!(c.contains("BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(8.0), bottomLeft: Radius.circular(0.0), bottomRight: Radius.circular(2.0))"), "{c}");
 }
-

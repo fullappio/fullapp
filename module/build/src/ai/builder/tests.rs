@@ -22,7 +22,6 @@ fn structured_tool_lifecycles_keep_outputs_in_one_collapsed_call() {
     let groups = crate::ai::tool_groups::group_burst(&chat, 1, 5);
     assert_eq!(groups[0].indices, vec![1, 3, 4], "Shell calls share a subject inside a tool burst");
     assert_eq!(groups[1].indices, vec![2]);
-    // IDs can restart in another turn and must not rewrite the previous one.
     append_lines(&mut chat, vec![line(Role::User, "Again")], false);
     append_lines(&mut chat, parse(Agent::Gemini, r#"{"type":"tool_use","tool_id":"gemini-1","tool_name":"run_shell_command","parameters":{"command":"ls"}}"#), false);
     assert_eq!(chat.len(), 7);
@@ -130,10 +129,8 @@ fn delivered_pastes_bypass_the_synthetic_timer_in_the_real_egui_input_path() {
     };
     assert!(request(vec![egui::Event::Paste("first".into())], 0));
     assert!(request(vec![egui::Event::Paste("second".into())], 50));
-    // Normal delivery does not delay the first key-only fallback.
     assert!(request(vec![command_v()], 60));
     assert!(!request(vec![command_v()], 100));
-    // Delivery remains valid even while a synthetic request is throttled.
     assert!(request(vec![command_v(), egui::Event::Paste("third".into())], 120));
     assert!(!request(vec![command_v()], 360));
     assert!(request(vec![command_v()], 361));
@@ -149,7 +146,6 @@ fn synthetic_paste_requires_more_than_point_three_seconds() {
     assert!(builder.accept_synthetic_paste(start));
     assert!(!builder.accept_synthetic_paste(start + std::time::Duration::from_millis(299)));
     assert!(!builder.accept_synthetic_paste(start + std::time::Duration::from_millis(300)));
-    // Rejected duplicate events do not push the next eligible time back.
     assert!(builder.accept_synthetic_paste(start + std::time::Duration::from_millis(301)));
 }
 use super::*;
@@ -170,27 +166,21 @@ fn commands_and_events() {
     assert!(g.contains(&"auto_edit".to_string()));
     let a = args(Agent::Antigravity, "hi", d, "", true, false);
     assert!(a.contains(&"auto".to_string()));
-    // Claude stream-json
     let l = parse(Agent::Claude, r#"{"type":"assistant","message":{"content":[{"type":"text","text":"Hello"},{"type":"tool_use","name":"Edit","input":{"file_path":"lib/main.dart"}}]}}"#);
     assert_eq!(l.len(), 2);
     assert_eq!(l[0].role, Role::Agent);
     assert!(l[1].text.contains("lib/main.dart"));
     assert!(parse(Agent::Claude, r#"{"type":"result","result":"x","total_cost_usd":0.01,"duration_ms":2000}"#)[0].text.starts_with("Done"));
-    // Codex exec --json
     assert_eq!(parse(Agent::Codex, r#"{"type":"item.completed","item":{"type":"agent_message","text":"Done it"}}"#)[0].text, "Done it");
     assert_eq!(parse(Agent::Codex, r#"{"type":"turn.failed","error":{"message":"boom"}}"#)[0].role, Role::Error);
-    // plain text
     assert_eq!(parse(Agent::Gemini, "Sure, here it is")[0].role, Role::Agent);
     assert!(needs_sign_in("Error: Not logged in. Please run /login"));
     assert!(needs_sign_in("Please set an Auth method in your settings.json"));
-    // Antigravity stream-json, as agy prints it
     assert_eq!(parse(Agent::Antigravity, r#"{"event":"step_update","step_update":{"step_type":"agent_response","state":"ACTIVE","text_delta":"OK"}}"#)[0].role, Role::Delta);
     assert!(parse(Agent::Antigravity, r#"{"event":"result","result":{"status":"SUCCESS","response":"OK\n","duration_seconds":10.8}}"#)[0].text.starts_with("Done"));
     assert!(parse(Agent::Antigravity, r#"{"event":"step_update","step_update":{"step_type":"user_input","state":"DONE"}}"#).is_empty());
-    // Codex warnings are not failures
     assert_eq!(parse(Agent::Codex, r#"{"type":"item.completed","item":{"type":"error","message":"Model metadata not found"}}"#)[0].role, Role::Info);
     assert!(model_refused("The 'gpt-6-astra' model is not supported when using Codex with a ChatGPT account."));
-    // permissions: development commands go through, refusals become one-click rules
     let c = args_for(Agent::Claude, "hi", d, "", "edit", false, &["Bash(npm:*)".to_string()]);
     assert!(c.contains(&"--allowedTools".to_string()) && c.contains(&"Bash(flutter:*)".to_string()) && c.contains(&"Bash(npm:*)".to_string()));
     assert!(args_for(Agent::Claude, "hi", d, "", "full", false, &[]).contains(&"--dangerously-skip-permissions".to_string()));
@@ -200,7 +190,6 @@ fn commands_and_events() {
     let r = parse(Agent::Claude, r#"{"type":"result","result":"I need permission","permission_denials":[{"tool_name":"Bash","tool_input":{"command":"npm install"}},{"tool_name":"Bash","tool_input":{"command":"npm test"}}]}"#);
     assert_eq!(r.iter().filter(|l| l.role == Role::Blocked).count(), 1);
     assert_eq!(r[0].text, "command(npm)");
-    // the original's rule syntax, translated for each agent; deny wins over ask, ask over allow
     assert_eq!(to_claude("command(git)").as_deref(), Some("Bash(git:*)"));
     assert_eq!(to_claude("write_file(src/)").as_deref(), Some("Edit(src/**)"));
     assert_eq!(to_claude("read_url(google.com)").as_deref(), Some("WebFetch(domain:google.com)"));
@@ -217,16 +206,13 @@ fn commands_and_events() {
     assert_eq!(deny, vec!["command(git)".to_string()]);
     let c = args_rules(Agent::Claude, "hi", d, "", "edit", false, &allow, &deny);
     assert!(c.contains(&"Bash(curl:*)".to_string()) && c.contains(&"--disallowedTools".to_string()) && !c.contains(&"Bash(npm:*)".to_string()));
-    // defaults when nothing is set, and rules allowed before the lists existed carry over
     let mut old = crate::core::model::Project::blank("Demo");
     crate::core::project_setting::ai::ALLOWED.set(&mut old, "Bash(npm:*)");
     let r = rules(&old, "allow");
-    // the defaults always apply (cd and the person's command proxy included), deny still wins
     let (a2, _) = effective_rules(&old, &[]);
     assert!(a2.contains(&"command(cd)".to_string()) && a2.contains(&"command(rtk)".to_string()));
     assert!(r.contains(&"command(flutter)".to_string()) && r.contains(&"command(npm)".to_string()));
     assert!(asks_permission("Could you approve running flutter pub get?"));
-    // tool names as the agents report them (Claude, Gemini) all read back to the project operation
     assert_eq!(flutterflow_tool("mcp__fullapp__add_page").as_deref(), Some("add_page"));
     assert_eq!(flutterflow_tool("fullapp__insert_widget").as_deref(), Some("insert_widget"));
     assert_eq!(flutterflow_tool("mcp_fullapp_get_project").as_deref(), Some("get_project"));
@@ -239,7 +225,6 @@ fn commands_and_events() {
 fn agent_edits_the_builder_project() {
     let cur = crate::export::codegen::kitchen_sink();
     let mut v = serde_json::to_value(&cur).unwrap();
-    // the agent adds a page with a minimal widget tree and id 0, as the README says
     v["pages"].as_array_mut().unwrap().push(serde_json::json!({
         "id": 0, "name": "Booking",
         "root": { "id": 0, "kind": "Column", "children": [ { "id": 0, "kind": "Text", "props": { "text": "Book an appointment" } }, { "id": 0, "kind": "Button" } ] }
@@ -249,7 +234,6 @@ fn agent_edits_the_builder_project() {
     let pg = p.pages.last().unwrap();
     assert!(pg.id != 0 && pg.route == "/booking" && pg.root.children.len() == 2 && pg.root.children[0].props.text() == "Book an appointment");
     assert!(project_diff(&cur, &p).contains("added Booking"));
-    // A project setting is said by name (T7 bench, 9: the bottom bar switched on was only "settings").
     let mut nav = cur.clone();
     nav.show_nav_bar = !cur.show_nav_bar;
     assert_eq!(project_diff(&cur, &nav), format!("show_nav_bar: {} → {}", cur.show_nav_bar, nav.show_nav_bar));
@@ -257,7 +241,6 @@ fn agent_edits_the_builder_project() {
     let said = project_diff(&cur, &nav);
     assert!(said.starts_with(&format!("name: {} → {} 2; ", cur.name, cur.name)) && said.contains("show_nav_bar: "), "{said}");
     assert!(crate::export::codegen::all_files(&p).iter().any(|f| f.path.contains("booking")));
-    // unknown widgets are refused with a clear reason, and the project stays as it was
     let mut bad = serde_json::to_value(&cur).unwrap();
     bad["pages"][0]["root"]["kind"] = serde_json::json!("Spaceship");
     assert!(load_agent_project(&bad.to_string(), &cur).unwrap_err().contains("Spaceship"));
@@ -281,8 +264,6 @@ fn live_import_waits_for_a_complete_valid_project() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
-/// AGENTS.md / CLAUDE.md with an older FullApp part get the new instructions, the person's notes kept;
-/// FullApp's part, found again by its lines, follows FullApp and nothing else changes.
 #[test]
 fn instructions_follow_fullapp_and_keep_the_persons_notes() {
     let dir = std::env::temp_dir().join(format!("fullapp-instructions-{}", std::process::id()));
@@ -302,7 +283,6 @@ fn instructions_follow_fullapp_and_keep_the_persons_notes() {
         assert_eq!(std::fs::read_to_string(dir.join(name)).unwrap(), format!("{block}\nSee also AGENTS.md.\n"), "{name}");
     }
     assert!(write_agent_files(&dir, &crate::export::codegen::Names::STANDARD, "Demo").is_empty());
-    // Notes before FullApp's part stay too when the part is rewritten.
     std::fs::write(dir.join("AGENTS.md"), format!("My notes first.\n{}", agents.replace("apply your edits before you finish", "old words"))).unwrap();
     assert_eq!(write_agent_files(&dir, &crate::export::codegen::Names::STANDARD, "Demo"), ["AGENTS.md"]);
     assert_eq!(std::fs::read_to_string(dir.join("AGENTS.md")).unwrap(), format!("My notes first.\n{agents}"));

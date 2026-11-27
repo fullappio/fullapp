@@ -1,11 +1,3 @@
-//! The designs' own fonts. A theme names Google Fonts families ("Source Sans 3", "Cabin",
-//! "JetBrains Mono"); the original fetches them at run time with its google_fonts package and
-//! keeps the files (~/Library/Application Support/<its id>/SourceSans3_500_<hash>.ttf). The
-//! rebuild does the same: the first time a family is drawn it is asked from Google Fonts'
-//! public CSS service (weights 400, 500, 600, 700, or 400 alone when a family has fewer),
-//! saved under the data folder's fonts/, and registered with egui one family per weight.
-//! Until it is there, and when there is no network, text falls back to the bundled Inter.
-
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -13,7 +5,6 @@ use std::sync::{Arc, Mutex, OnceLock};
 use egui::{FontData, FontDefinitions, FontFamily};
 
 const WEIGHTS: [u16; 4] = [400, 500, 600, 700];
-/// Fonts fetched at the same time at most.
 const MAX_PARALLEL: usize = 4;
 
 #[derive(Default)]
@@ -22,7 +13,6 @@ struct Registry {
     failed: HashSet<String>,
     arrived: Vec<(String, Result<Vec<(u16, Vec<u8>)>, String>)>,
     loaded: HashMap<String, Vec<(u16, Arc<FontData>)>>,
-    /// families waiting for a free fetch slot
     queue: Vec<String>,
     running: usize,
 }
@@ -32,7 +22,6 @@ fn reg() -> &'static Mutex<Registry> {
     R.get_or_init(|| Mutex::new(Registry::default()))
 }
 
-/// Families the app carries itself: Inter and Geist are bundled.
 fn builtin(family: &str, weight: f32) -> Option<Option<String>> {
     match family.trim() {
         "" | "Inter" => Some(None),
@@ -54,8 +43,6 @@ fn key(family: &str, w: u16) -> String {
     format!("design:gf:{family}:{w}")
 }
 
-/// The egui family to draw `family` at `weight` with, when it is ready; otherwise asks for it
-/// (once) and returns None so the caller uses Inter meanwhile.
 pub fn family_for(ctx: &egui::Context, family: &str, weight: f32) -> Option<String> {
     if let Some(builtin) = builtin(family, weight) {
         return builtin;
@@ -67,7 +54,6 @@ pub fn family_for(ctx: &egui::Context, family: &str, weight: f32) -> Option<Stri
     installed
 }
 
-/// Preview a font present in this context without starting a download.
 pub fn family_for_preview(ctx: &egui::Context, family: &str) -> Option<String> {
     match family {
         "Inter" => Some("design:design-400".into()),
@@ -85,8 +71,6 @@ fn installed_family(ctx: &egui::Context, family: &str, weight: f32) -> Option<St
     })
 }
 
-/// Ask for a family without drawing it yet (the theme's fonts when a design opens, the
-/// font picker's first rows).
 pub fn request(family: &str) {
     if builtin(family, 400.0).is_some() {
         return;
@@ -123,7 +107,6 @@ fn start_more(r: &mut Registry) {
     }
 }
 
-/// Extend the live host definitions, preserving the host's families and fallbacks.
 pub fn poll(ctx: &egui::Context) {
     let Ok(mut r) = reg().lock() else { return };
     let arrived = std::mem::take(&mut r.arrived);
@@ -169,7 +152,6 @@ fn register_family(defs: &mut FontDefinitions, family: &str, weight: u16, font: 
     defs.families.insert(FontFamily::Name(name.into()), faces);
 }
 
-/// Populate an isolated export context from cached fonts even if no canvas has been drawn.
 pub fn register_for_export(defs: &mut FontDefinitions, cache: &Path, families: &[&str]) {
     if let Ok(r) = reg().lock() {
         register_loaded(defs, &r.loaded);
@@ -200,7 +182,6 @@ fn read_cache(dir: &Path, family: &str) -> Vec<(u16, Vec<u8>)> {
     }).collect()
 }
 
-/// The family's files: from the fonts folder, else from Google Fonts.
 fn fetch(family: &str) -> Result<Vec<(u16, Vec<u8>)>, String> {
     let dir = crate::storage::fonts_dir();
     let cached = read_cache(&dir, family);
@@ -243,7 +224,6 @@ fn fetch(family: &str) -> Result<Vec<(u16, Vec<u8>)>, String> {
     }
     Ok(files)
 }
-
 
 fn get(url: &str) -> Result<fullapp_platform::http::Response, String> {
     fullapp_platform::http::client().map_err(|error| error.to_string())?

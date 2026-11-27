@@ -1,9 +1,5 @@
-//! The checks and the Dart of crate::action::export's actions.
-
 use super::*;
 
-/// What an action of this module can't run without, with the original's messages where it has one ("{owner}": the
-/// page or component where the problem is listed).
 pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
     let mut v: Vec<String> = vec![];
     let label = crate::action::def(&c.kind).map(|d| d.label).unwrap_or("Action");
@@ -86,7 +82,6 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
                 v.push("Refresh Database Request action for {owner} refers to a widget without a backend query.".into());
             }
         }
-        // AlgoliaSearchActionCodeGen's errors (pool 0xd7cb8…0xd7d00).
         "algolia_search" => {
             if !setting::algolia::ENABLED.on(p) {
                 v.push("Algolia search for {owner} cannot be used if Algolia integration is not enabled.".into());
@@ -98,9 +93,7 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
                 v.push("Algolia search {owner} must specify either a search term or location".into());
             }
         }
-        // The list searched: an app state list, or a list set from a variable (an action's output, a query's documents).
         "simple_search" if crate::core::bindings::bound(c.get("list")).is_some() => {}
-        // A Firestore collection's documents, searched in the fields it names.
         "simple_search" if !c.get("collection").trim().is_empty() => {
             if !p.collections.iter().any(|x| x.name == c.get("collection").trim()) {
                 v.push(format!("The collection \"{}\" searched by the Simple search action for {{owner}} isn't in the project's Firestore schema.", c.get("collection").trim()));
@@ -115,8 +108,6 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
             if !setting::auth::ENABLED.on(p) {
                 v.push(format!("{label} cannot be used because authentication is not enabled."));
             } else if auth_type(p).is_none() {
-                // Turned on but its service not set up yet: that is the service's own error (Firebase Setup, Supabase
-                // Setup), said once for the project, not at each action.
             } else {
                 let supa = auth_type(p) == Some("Supabase");
                 match kind {
@@ -193,7 +184,6 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
                 v.push("Razorpay Payment action for {owner} cannot be used if Razorpay integration is not enabled.".into());
             }
         }
-        // On the local backend, purchases are simulated in the app (crate::run::local_backend).
         "revenuecat" if !setting::revenuecat::ENABLED.on(p) && !crate::run::local_backend::services(p) => v.push("RevenueCat action for {owner} cannot be used if RevenueCat integration is not enabled.".into()),
         "admob" => {
             if !setting::admob::ENABLED.on(p) {
@@ -204,7 +194,6 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
             }
         }
         "gemini" => {
-            // The original 7.2.44 has no Gemini settings page: the keys are Dev Environments values (crate::setting::integration).
             v.extend(crate::setting::integration::gemini_errors(p).into_iter().map(String::from));
         }
         "ai_agent" | "image_gen" | "video_gen" | "text_to_speech" | "speech_to_text" => {
@@ -221,7 +210,6 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
     v
 }
 
-/// The Dart of an action of this module, `out` its output's name; None for the others.
 pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) -> Option<Vec<String>> {
     if !KINDS.contains(&c.kind.as_str()) {
         return None;
@@ -229,25 +217,19 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
     let p = g.project;
     let has_out = !c.output.trim().is_empty();
     let t = |k: &str| text(c, k, p);
-    // In lib/actions/action_blocks.dart there is no page state.
     let block = g.in_action_block;
     let set_state = |body: &str| if block { body.to_string() } else { format!("safeSetState(() {{ {body} }});") };
     let page_route = |k: &str| p.page(c.get(k).parse().unwrap_or(0)).map(|x| format!("{}.routeName", g.names.page_class(&x.name)));
     Some(match c.kind.as_str() {
-        // The Firestore backend calls (pool 0x6b5b8…0x6b5e8): XRecord.collection.doc(), set(createXRecordData(…)),
-        // getDocumentFromData; update(…) and delete() on the document's reference.
         "create_document" => {
             let Some(col) = collection(p, c.get("collection")).filter(|_| firebase(p)) else { return Some(vec![]) };
             let class = record_class(&col.name);
             let data = create_data(c, col, p);
             let reference = format!("{}Reference", camel(out));
-            // In a parent document's subcollection, under the id given, when the action says so.
             let parent = c.get("parent").trim();
             let collection_ref = if parent.is_empty() { format!("{class}.collection") } else { format!("{}.collection({})", reference_dart(parent, p), dart_str(&col.name)) };
             let id = c.get("document_id").trim();
             let id = if id.is_empty() { String::new() } else { crate::editor::code::custom::value_dart(id, &param("id", "String", false), p) };
-            // Without an output the document is only written: no reference named after the catalogue's output (two
-            // such actions in a flow declared `createdDocumentReference` twice: DBwtGJ3AJc4vh0csGewE's Kanban).
             if !has_out {
                 return Some(vec![format!("await {collection_ref}.doc({id}).set({data});")]);
             }
@@ -273,8 +255,6 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
             }
             vec![format!("await {}.delete();", reference_dart(c.get("document"), p))]
         }
-        // A document from its reference (its collection's record when it is known), the documents of a collection
-        // matching the filters.
         "read_document" => {
             if !firebase(p) || c.get("document").trim().is_empty() {
                 return Some(vec![format!("dynamic {out};")]);
@@ -299,8 +279,6 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
             if c.get("single") == "true" { vec![format!("final {out}List = {docs};"), format!("final {out} = {out}List.isEmpty ? null : {out}List.first;")] }
             else { vec![format!("final {out} = {docs};")] }
         }
-        // The Supabase row calls (pool 0x6b4a0…0x6b4d0): XTable().insert / update(data:, matchingRows:) /
-        // delete(matchingRows:) / queryRows(queryFn:, limit:).
         "insert_row" | "update_row" | "delete_row" | "query_rows" => {
             let Some(tb) = table(p, c.get("table")).filter(|_| supabase(p)) else { return Some(vec![]) };
             let class = format!("{}Table", pascal(&tb.name));
@@ -330,7 +308,6 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
             }
             vec![format!("final {out} = await {sqlite_read}({}, []);", dart_str(c.get("query").trim()), sqlite_read = g.names.sqlite_read)]
         }
-        // The refresh of a widget's request (RefreshRequest, pool 0x6eac8…0x6eb48): its request starts again.
         "refresh_database_request" => {
             let Some(n) = node(p, c.get("widget")).filter(|n| n.inspector.backend.is_some()) else { return Some(vec![]) };
             vec![set_state(&format!("{refresh_backend_request}('{}');", n.id, refresh_backend_request = g.names.refresh_backend_request))]
@@ -342,8 +319,6 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
             let max = c.get("max").trim().parse::<i64>().unwrap_or(20).max(1);
             vec![format!("final {out} = await {algolia_search}(index: {}, term: {}, maxResults: {max},).onError((_, __) => []);", dart_str(c.get("index").trim()), t("term"), algolia_search = g.names.algolia_search)]
         }
-        // createSimpleSearchCode (pool 0x6a718…0x6a7a8): TextSearch over the list's strings.
-        // Documents (a query's, a collection's): each searched in the fields the action names, the documents kept.
         "simple_search" if !c.get("fields").trim().is_empty() && (crate::core::bindings::bound(c.get("list")).is_some() || !c.get("collection").trim().is_empty()) => {
             let terms = c.get("fields").split(',').map(str::trim).filter(|f| !f.is_empty())
                 .map(|f| format!("((e as dynamic)[{}] ?? '').toString()", dart_str(f))).collect::<Vec<_>>().join(", ");
@@ -364,8 +339,6 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
             let items = if list.ty == VarType::String { crate::export::codegen::app_state_value(&camel(&list.name)) } else { format!("{}.map((e) => e.toString())", crate::export::codegen::app_state_value(&camel(&list.name))) };
             vec![format!("final {out} = TextSearch({items}.map((str) => TextSearchItem.fromTerms(str, [str])).toList(),).search({}).map((r) => r.object).toList();", t("term"))]
         }
-        // The authentication generator (pool 0x6f178…0x6f3d8): authManager calls, `if (user == null) { return; }`, then
-        // the page to go to.
         kind if AUTH.contains(&kind) => {
             if auth_type(p).is_none() {
                 return Some(vec![]);
@@ -423,14 +396,12 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
             if matches!(kind, "update_email") && !block {
                 v.push("safeSetState(() {});".into());
             }
-            // Its locals (user, phoneNumberVal…) in a block of their own: two sign-in actions can follow each other.
             if v.iter().any(|l| l.starts_with("final ")) {
                 v.insert(0, "{".into());
                 v.push("}".into());
             }
             v
         }
-        // The Expand Image generator (pool 0x6b1a8…0x6b1e0): FlutterFlowExpandedImageView in a fading route.
         "expand_image" => {
             if c.get("image").trim().is_empty() {
                 return Some(vec![]);
@@ -438,16 +409,12 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
             let url = t("image");
             vec![format!("await Navigator.push(context, PageRouteBuilder(pageBuilder: (_, __, ___) => {expanded_image_view}(image: Image.network({}, fit: BoxFit.contain,), allowRotation: false, tag: {url}, useHeroAnimation: true,), transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),),);", crate::setting::platform_settings::web_image_url(g.project, &url), expanded_image_view = g.names.expanded_image_view)]
         }
-        // The Launch Map generator (pool 0x6ad20…0x6ad78): launchMap(location:, title:).
         "map_launcher" => vec![format!("await launchMap(location: LatLng({}, {}), title: {},);", number(c, "latitude", p, 0.0), number(c, "longitude", p, 0.0), t("title"))],
-        // The Tab Bar generator (pool 0x6ac60…0x6acc8): the controller animates to the tab.
         "tab_bar" => {
             let Some(n) = node(p, c.get("widget")).filter(|n| n.kind == Kind::TabBar) else { return Some(vec![]) };
             let index = c.get("index").trim().parse::<i64>().unwrap_or(0).max(0);
             vec![format!("{animate_tab}('{}', {index});", n.id, animate_tab = g.names.animate_tab)]
         }
-        // Clear Text Fields/Pin Codes, Set Form Field, Reset Form Fields (pool 0x6ba40…0x6baf0, 0x6ef58…0x6f0a0): the
-        // value the page keeps, and the field's key so that it shows it.
         "clear_text_fields" | "reset_form_fields" | "set_form_field" | "multiselect" => {
             if block {
                 return Some(vec![]);
@@ -484,12 +451,10 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
             }
             if body.is_empty() { vec![] } else { vec![format!("safeSetState(() {{ {} }});", body.join(" "))] }
         }
-        // The Color Picker generator (pool 0x6b948…0x6b9b8): showFFColorPicker with the theme's colours.
         "color_picker" => {
             let initial = crate::editor::code::custom::value_dart(c.get("initial"), &param("initial", "Color", false), p);
             vec![format!("final {out} = await showFFColorPicker(context, currentColor: {initial}, showRecentColors: true, allowOpacity: true, textColor: {primary_text}, secondaryTextColor: {secondary_text}, backgroundColor: {background}, primaryButtonBackgroundColor: {primary}, primaryButtonTextColor: Colors.white, primaryButtonBorderColor: Colors.transparent, displayAsBottomSheet: isMobileWidth(context),);", primary_text = crate::export::codegen::theme_color("primaryText"), secondary_text = crate::export::codegen::theme_color("secondaryText"), background = crate::export::codegen::theme_color("secondaryBackground"), primary = crate::export::codegen::theme_color("primary"))]
         }
-        // Start Walkthrough (pool 0x69ce8…0x69d18): createPageWalkthrough, then show; Next and Skip on its controller.
         "walkthrough" => {
             let tours = crate::setting::visual::tours(p);
             let Some(tour) = tours.iter().find(|x| x.name == c.get("tour")).or_else(|| tours.first()) else { return Some(vec![]) };
@@ -500,34 +465,26 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
                 _ => vec![format!("{walkthrough_controllers}['{name}'] = create{}Walkthrough(context);", pascal(&tour.name), walkthrough_controllers = g.names.walkthrough_controllers), format!("{walkthrough_controllers}['{name}']?.show(context: context);", walkthrough_controllers = g.names.walkthrough_controllers)],
             }
         }
-        // The Google Map generator (pool 0x6e778…0x6e788): the map's controller moves the camera.
         "google_map" => {
             let Some(n) = node(p, c.get("widget")).filter(|n| n.kind == Kind::GoogleMap) else { return Some(vec![]) };
             vec![format!("await {move_google_map}('{}', LatLng({}, {}), zoom: {},);", n.id, number(c, "latitude", p, 0.0), number(c, "longitude", p, 0.0), number(c, "zoom", p, 12.0), move_google_map = g.names.move_google_map)]
         }
-        // Update Text Scaling Factor (pool 0x6a370): setTextScaleFactorSetting.
         "update_text_scaling" => vec![format!("setTextScaleFactorSetting(context, {});", number(c, "factor", p, 1.0))],
-        // Update App Badge Count (pool 0x6a390…0x6a3a0): iOS only.
         "update_app_badge_count" => vec![format!("if (isiOS) {{ FlutterAppBadger.updateBadgeCount({}); }}", crate::editor::code::custom::value_dart(c.get("count").trim(), &param("count", "int", false), p))],
-        // Download File (pool 0x6af20…0x6af58): downloadFile(filename:, url:).
         "download_file" => {
             if c.get("url").trim().is_empty() || c.get("filename").trim().is_empty() {
                 return Some(vec![]);
             }
             vec![format!("await downloadFile(filename: {}, url: {},);", t("filename"), t("url"))]
         }
-        // Google Analytics Event (pool 0x6b170…0x6b180): logFirebaseEvent.
         "firebase_analytics" => {
             if !firebase(p) || c.get("event").trim().is_empty() {
                 return Some(vec![]);
             }
-            // Its parameters (`param:<key>`, FlutterFlow's eventParameters): text or a variable's value.
             let parameters: Vec<String> = c.params.iter().filter_map(|(k, _)| k.strip_prefix("param:").map(|name| format!("{}: {}", dart_str(name), text(c, k, p)))).collect();
             if parameters.is_empty() { vec![format!("logFirebaseEvent({});", dart_str(c.get("event").trim()))] }
             else { vec![format!("logFirebaseEvent({}, parameters: {{{}}});", dart_str(c.get("event").trim()), parameters.join(", "))] }
         }
-        // The Upload Data generator (pool 0x6a0b0…0x6a360): selectMedia(WithSourceBottomSheet), the upload of each file,
-        // its messages; the uploaded URL kept for Clear Uploaded Data.
         "upload_save_media" => {
             if !media_to_firebase(p) && !supabase(p) {
                 return Some(vec![]);
@@ -544,7 +501,6 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
             } else {
                 format!("await uploadSupabaseStorageFiles(bucketName: {}, selectedFiles: selectedMedia,)", dart_str(&setting::supabase::BUCKET.get(p)))
             };
-            // The file, kept for a Form's rule too (crate::editor::property::form_validation::KEEP: `_values['<widget>']`, read by Validate Form).
             let rule = c.get(crate::editor::property::form_validation::KEEP).trim().parse::<u64>().ok().filter(|_| !block);
             let keep = match rule {
                 _ if block => format!(" {uploaded_file_urls}['{out}'] = {out};", uploaded_file_urls = g.names.uploaded_file_urls),
@@ -564,18 +520,14 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
                 "}".into(),
             ]
         }
-        // Clear Uploaded Data (pool 0x6ba00…0x6ba18): the uploads kept are forgotten.
         "clear_uploaded_data" if !media_to_firebase(p) && !supabase(p) => vec![],
         "clear_uploaded_data" => vec![set_state(&g.names.apply("«uploaded_file_urls».clear();"))],
-        // Start / Stop Audio Recording (pool 0x6a5c0…0x6a6c8): the recorder, then its file.
         "start_audio_recording" => vec![g.names.apply("«audio_recorder» ??= AudioRecorder();"), g.names.apply("await startAudioRecording(context, audioRecorder: «audio_recorder»!,);")],
         "stop_audio_recording" => vec![
             format!("String? {out};"),
             format!("await stopAudioRecording(audioRecorder: {audio_recorder}, audioName: 'recordedFileBytes', onRecordingComplete: (audioFilePath, audioBytes) {{ {out} = audioFilePath; {recorded_audio} = audioBytes; }},);", audio_recorder = g.names.audio_recorder, recorded_audio = g.names.recorded_audio),
         ],
-        // Trigger Push Notification (pool 0x6a3b0…0x6a3e0): triggerPushNotification, the users being every user.
         "trigger_push_notification" => {
-            // On the local backend nothing sends notifications: the app shows it (crate::run::local_backend).
             if crate::run::local_backend::simulates_push(p) {
                 return Some(vec![format!("await LocalBackend.simulatedPush(context, {}, {});", t("title"), t("message"))]);
             }
@@ -589,13 +541,10 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
     })
 }
 
-/// An expression in parentheses when an operator after it would bind to its last part only (a widget's value
-/// `x?.toString() ?? ''`).
 fn grouped(e: &str) -> String {
     if e.contains("??") || e.contains(" : ") { format!("({e})") } else { e.to_string() }
 }
 
-/// A Query Collection's filters: « field op value », one per line.
 fn query_filters(text: &str) -> Vec<(String, String, String)> {
     text.lines().filter_map(|l| {
         let mut words = l.trim().splitn(3, ' ');
@@ -604,19 +553,16 @@ fn query_filters(text: &str) -> Vec<(String, String, String)> {
     }).collect()
 }
 
-/// `createXRecordData(field: value, …)` from the Fields setting.
 fn create_data(c: &ActionCall, col: &DataType, p: &Project) -> String {
     let args: Vec<String> = field_lines(c.get("fields")).iter().filter_map(|(k, val)| col.fields.iter().find(|f| f.name == *k).map(|f| format!("{}: {}", record_field(&f.name), field_value(val, f.ty, f.is_list, p)))).collect();
     format!("create{}Data({})", record_class(&col.name), if args.is_empty() { String::new() } else { format!("{},", args.join(", ")) })
 }
 
-/// A record field's Dart name (`user_a` → `userA`; one clashing with the record's own members gets `Field`).
 pub fn record_field(name: &str) -> String {
     let n = camel(name);
     if matches!(n.as_str(), "reference" | "snapshotData" | "collection" | "hashCode" | "runtimeType") { format!("{n}Field") } else { n }
 }
 
-/// A document reference: a variable (`{{doc.reference}}`), or a path ("users/abc").
 fn reference_dart(value: &str, p: &Project) -> String {
     let v = value.trim();
     if v.starts_with("{{") {

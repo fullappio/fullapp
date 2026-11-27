@@ -1,17 +1,3 @@
-//! A Rive file's assets and its images: `FileAsset`s (images, fonts, sounds) with their embedded bytes
-//! (`FileAssetContents`) or their CDN address, the `Image` drawable and its `Mesh` (rive_core/shapes/image.dart,
-//! mesh.dart, assets/, asset_loader.dart).
-//!
-//! - The importer keeps every `FileAsset` the file lists (`BackboardImporter.fileAssets`, an asset whose `assetId` is
-//!   already there is that one again); an `Image`'s `assetId` is an index into that list.
-//! - Embedded bytes are decoded by the engine's codecs (`ui.instantiateImageCodec`: Skia's here too); an asset without
-//!   bytes but with a CDN uuid is downloaded by `CDNAssetLoader` (`cdnBaseUrl` / the uuid in its variant 2 form) and
-//!   decoded once it arrives; any other is never loaded and its images draw nothing.
-//! - `Image.draw`: nothing until its image is decoded; else, clipped like any drawable, `drawImage` at
-//!   (-width × originX, -height × originY) in its world transform, the paint black at the render opacity with
-//!   `FilterQuality.high` and the drawable's blend mode; with a mesh that has triangles, `drawVertices` of the mesh's
-//!   vertices (deformed by its skin, in world space then) with the image as a shader scaled by 1 / its size.
-
 use super::*;
 use skia_safe::{CubicResampler, Data, Image as SkImage, SamplingOptions};
 
@@ -22,27 +8,21 @@ pub(super) const FILE_ASSET_CONTENTS: u64 = 106;
 pub(super) const MESH_VERTEX: u64 = 108;
 pub(super) const CONTOUR_MESH_VERTEX: u64 = 111;
 
-/// One `FileAsset` of the file.
 pub struct Asset {
     pub(super) kind: u64,
     pub(super) props: HashMap<u64, Prop>,
-    /// The embedded bytes (`FileAssetContents`).
     pub(super) bytes: Option<Arc<Vec<u8>>>,
     image: OnceLock<Option<SkImage>>,
     font: OnceLock<Option<Arc<super::text::HbFont>>>,
 }
 
-/// The file's assets (`fileAssets`, by the index referencers give).
 #[derive(Default)]
 pub struct Assets {
     pub(super) list: Vec<Asset>,
-    /// Each referencer index to its asset in `list`.
     pub(super) index: Vec<usize>,
 }
 
 impl Assets {
-    /// `FileAsset.import`: a new asset, or the one already listed with that `assetId`. Returns its place in `list`
-    /// when it is new (the following `FileAssetContents` fill it).
     pub(super) fn add(&mut self, kind: u64, props: HashMap<u64, Prop>) -> Option<usize> {
         let id = uint_of(&props, 204, 0);
         if let Some(i) = self.list.iter().position(|a| uint_of(&a.props, 204, 0) == id) {
@@ -54,14 +34,12 @@ impl Assets {
         Some(self.list.len() - 1)
     }
 
-    /// The asset a referencer's `assetId` names (`fileAssets[assetId]`).
     pub(super) fn referenced(&self, asset_id: i64) -> Option<&Asset> {
         self.list.get(*self.index.get(usize::try_from(asset_id).ok()?)?)
     }
 }
 
 impl Asset {
-    /// The CDN address `CDNAssetLoader` downloads an asset without embedded bytes from.
     pub(super) fn cdn_url(&self) -> Option<String> {
         if self.bytes.is_some() {
             return None;
@@ -86,7 +64,6 @@ impl Asset {
         Some(url + &uuid)
     }
 
-    /// The asset's bytes: embedded, else downloaded from the CDN (None while it downloads or when it can't be).
     pub(super) fn data(&self) -> Option<Arc<Vec<u8>>> {
         if let Some(b) = &self.bytes {
             return Some(b.clone());
@@ -94,7 +71,6 @@ impl Asset {
         cdn(&self.cdn_url()?)
     }
 
-    /// The decoded font (`Font.decode`; None until its bytes are there, or when HarfBuzz can't read them).
     pub(super) fn font(&self) -> Option<Arc<super::text::HbFont>> {
         if let Some(f) = self.font.get() {
             return f.clone();
@@ -104,14 +80,11 @@ impl Asset {
         self.font.get_or_init(|| font).clone()
     }
 
-    /// The decoded image (None until its bytes are there, or when they aren't an image the engine decodes).
     pub(super) fn image(&self) -> Option<SkImage> {
         if let Some(i) = self.image.get() {
             return i.clone();
         }
         let bytes = self.data()?;
-        // Decoded with its colour profile (a Display P3 screenshot stays P3): the engine converts each sample into
-        // the sRGB surface when it draws.
         let image = SkImage::from_encoded(Data::new_copy(&bytes)).and_then(|i| i.make_raster_image(None, None));
         self.image.get_or_init(|| image).clone()
     }
@@ -127,14 +100,12 @@ fn downloads() -> &'static Mutex<HashMap<String, Download>> {
     D.get_or_init(Default::default)
 }
 
-/// Counts the downloads ended (a drawing made before may now have its images).
 static GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 pub(super) fn generation() -> u64 {
     GENERATION.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// Asked to repaint once a download ends (the canvas sets it).
 static REPAINT: Mutex<Option<egui::Context>> = Mutex::new(None);
 
 pub(super) fn set_repaint(ctx: &egui::Context) {
@@ -145,7 +116,6 @@ pub(super) fn set_repaint(ctx: &egui::Context) {
     }
 }
 
-/// `http.get` of a CDN asset, in the background (a 2xx answer's body).
 fn cdn(url: &str) -> Option<Arc<Vec<u8>>> {
     let served = crate::render::media::test_network_file(url);
     if cfg!(test) && served.is_none() {
@@ -178,13 +148,11 @@ fn cdn(url: &str) -> Option<Arc<Vec<u8>>> {
     None
 }
 
-/// `FilterQuality.high`: the engine's cubic sampling (Mitchell).
 fn high() -> SamplingOptions {
     SamplingOptions::from(CubicResampler::mitchell())
 }
 
 impl Scene<'_> {
-    /// An image's mesh (`Image.mesh`: its last Mesh child), when it is valid (`Mesh.validate`).
     fn mesh(&self, image: usize) -> Option<usize> {
         let m = self.children[image].iter().rev().copied().find(|c| self.pose.kind(*c) == Some(MESH))?;
         let n = self.mesh_vertices(m).len();
@@ -193,16 +161,13 @@ impl Scene<'_> {
     }
 
     fn mesh_vertices(&self, mesh: usize) -> Vec<usize> {
-        // MeshVertex and ContourMeshVertex.
         self.children[mesh].iter().copied().filter(|c| matches!(self.pose.kind(*c), Some(MESH_VERTEX) | Some(CONTOUR_MESH_VERTEX))).collect()
     }
 
-    /// A mesh's skin (`Skinnable.addSkin`: the last added).
     fn mesh_skin(&self, mesh: usize) -> Option<usize> {
         self.children[mesh].iter().rev().copied().find(|c| self.pose.kind(*c) == Some(SKIN))
     }
 
-    /// An image's size (`Image.width` / `height`): its decoded image's, else its asset's.
     pub(super) fn image_size(&self, id: usize) -> Option<(f64, f64)> {
         let asset = self.pose.board.assets.referenced(self.pose.uint(id, 206, -1))?;
         match asset.image() {
@@ -211,7 +176,6 @@ impl Scene<'_> {
         }
     }
 
-    /// `Image.draw`.
     pub(super) fn draw_image(&self, canvas: &skia_safe::Canvas, id: usize) {
         let Some(asset) = self.pose.board.assets.referenced(self.pose.uint(id, 206, -1)) else { return };
         if asset.kind != IMAGE_ASSET {
@@ -234,7 +198,6 @@ impl Scene<'_> {
         let (w, h) = (image.width() as f64, image.height() as f64);
         let mesh = self.mesh(id).filter(|m| !triangles(&self.pose, *m).is_empty());
         let skin = mesh.and_then(|m| self.mesh_skin(m));
-        // renderTransform: the mesh's (identity when skinned, the image's world otherwise) or the image's world.
         let transform = if skin.is_some() { IDENTITY } else { self.world[id] };
         canvas.save();
         canvas.concat(&sk_matrix(transform));
@@ -284,7 +247,6 @@ impl Scene<'_> {
     }
 }
 
-/// `Mesh._deserializeTriangleIndices`: the varuints of `triangleIndexBytes`.
 fn triangles(pose: &Pose, mesh: usize) -> Vec<u16> {
     let Some(Prop::Bytes(b)) = pose.vals.get(mesh).and_then(|p| p.get(&223)) else { return vec![] };
     let mut out = vec![];

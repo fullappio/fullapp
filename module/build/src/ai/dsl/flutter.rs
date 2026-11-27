@@ -1,17 +1,6 @@
-//! Flutter as an agent writes it, read into the format (PLAN_CODE_PROPRE.md, phase 0): `MainAxisAlignment.center`,
-//! `Colors.red`, `EdgeInsets.all(8)`, `TextStyle(…)`, `Padding(child: …)`, `Text('Hi')`, `FilledButton(onPressed: …,
-//! child: Text('OK'))`, `onTap: () => context.pushNamed('Home')`… Each is turned, where it is written, into what the
-//! format keeps (a prop's value, a setting of the widget, the widget's `flows`), before the reader reads it as usual;
-//! what the builder has no place for is refused there, with what to write instead. Nothing understood is dropped
-//! without a word: an argument it doesn't keep is an error, or a warning when it changes nothing the builder shows.
-//!
-//! The writer side (`show`) writes values back in these forms, so that what the agent reads is what it may write.
-
 use super::parse::{app_state_read, Arg, Call, Closure, DslError, Expr, ExprKind, Pos, StmtKind};
 use crate::core::model::{Kind, Project};
 use serde_json::{json, Value};
-
-// ---------------------------------------------------------------- building expressions
 
 fn ex(pos: Pos, kind: ExprKind) -> Expr {
     Expr { pos, kind }
@@ -21,7 +10,6 @@ fn s(pos: Pos, text: &str) -> Expr {
     ex(pos, ExprKind::Str(text.into()))
 }
 
-/// A number as JSON text (`40`, `0.5`).
 fn num(pos: Pos, v: f64) -> Expr {
     ex(pos, ExprKind::Num(number_text(v)))
 }
@@ -56,14 +44,10 @@ fn str_of(e: &Expr) -> Option<&str> {
     }
 }
 
-/// The registry kind a name is, if it is one.
 pub(crate) fn registry_kind(name: &str) -> Option<Kind> {
     serde_json::from_value::<Kind>(json!(name)).ok().filter(|k| crate::widget::spec(*k).is_some())
 }
 
-// ---------------------------------------------------------------- colours
-
-/// Flutter's Material colours (`Colors.red`, `Colors.red.shade100`, `Colors.redAccent`): ARGB.
 fn material_color(path: &str) -> Option<u32> {
     let rest = path.strip_prefix("Colors.")?;
     let fixed: &[(&str, u32)] = &[
@@ -133,7 +117,6 @@ fn material_color(path: &str) -> Option<u32> {
     None
 }
 
-/// The theme colour a `Theme.of(context)…` member names (`colorScheme.primary` → Primary).
 fn theme_color(member: &str) -> Option<&'static str> {
     let m = member.strip_prefix("colorScheme.").unwrap_or(member);
     Some(match m {
@@ -154,7 +137,6 @@ fn theme_color(member: &str) -> Option<&'static str> {
     })
 }
 
-/// The theme text style a `Theme.of(context).textTheme.<name>` is (`titleLarge` → Title Large).
 fn theme_text_style(member: &str) -> Option<String> {
     let m = member.strip_prefix("textTheme.")?;
     let names = ["display", "headline", "title", "body", "label"];
@@ -178,33 +160,20 @@ fn hex_text(argb: u32) -> String {
     }
 }
 
-/// `Theme.of(context)`.
 fn is_theme_of(e: &Expr) -> bool {
     matches!(&e.kind, ExprKind::Call(c) if c.name == "Theme.of" && c.target.is_none())
 }
 
-// ---------------------------------------------------------------- a new widget, as Flutter has it
-
-/// A new widget of the kind as the Dart view compares and completes it (`ai_builder::compact_node_dart`): the
-/// builder's, except where Flutter's widget of that name looks otherwise, so that `Container(child: …)` is
-/// Flutter's Container: no colour and the size of its child; an Image has square corners; an IconButton no fill;
-/// a tile or a text field no placeholder text.
 pub(crate) fn dart_template(kind: Kind) -> crate::core::model::Node {
     crate::widget::dart_template(kind)
 }
 
-// ---------------------------------------------------------------- the reader's side
-
-/// What a callback's parameter stands for while its body is read.
 #[derive(Clone, Copy, PartialEq)]
 enum Param {
-    /// The widget's own new value: `{{widget:@self}}`.
     WidgetValue,
-    /// A toggle's new state (read by the two flows OnToggledOn / OnToggledOff).
     Toggle,
 }
 
-/// The widget value of the widget whose flow holds it, made its id once ids are given (`super::link_self_refs`).
 pub(crate) const SELF_REF: &str = "{{widget:@self}}";
 
 pub(crate) struct Lower<'a> {
@@ -226,7 +195,6 @@ impl<'a> Lower<'a> {
         self.warnings.push(format!("{pos}: {}", message.into()));
     }
 
-    /// A page: its `root: Scaffold(…)` becomes the page's settings and its body the root; every widget is read.
     pub fn page(&mut self, call: &mut Call) {
         let Some(i) = call.args.iter().position(|a| a.name == "root") else { return };
         let root = std::mem::replace(&mut call.args[i].value, ex(call.pos, ExprKind::Invalid));
@@ -248,7 +216,6 @@ impl<'a> Lower<'a> {
         call.args[i].value = root;
     }
 
-    /// A component: its root is read.
     pub fn component(&mut self, call: &mut Call) {
         if let Some(a) = call.args.iter_mut().find(|a| a.name == "root") {
             let root = std::mem::replace(&mut a.value, ex(a.pos, ExprKind::Invalid));
@@ -256,7 +223,6 @@ impl<'a> Lower<'a> {
         }
     }
 
-    /// A widget written alone (one part of a page).
     pub fn widget_call(&mut self, call: Call) -> Option<Call> {
         self.widget(call)
     }
@@ -271,7 +237,6 @@ impl<'a> Lower<'a> {
         }
     }
 
-    /// `Scaffold(appBar:, body:, backgroundColor:, …)`: the page's root (its body) and the page's settings.
     fn scaffold(&mut self, mut c: Call) -> (Expr, Vec<Arg>) {
         let mut settings = vec![];
         self.no_positional(&c);
@@ -282,7 +247,6 @@ impl<'a> Lower<'a> {
             match a.name.as_str() {
                 "body" => body = Some(a.value),
                 "appBar" => {
-                    // PreferredSize(preferredSize: Size.fromHeight(h), child: AppBar(…)): the bar's own height.
                     let (bar, height) = match a.value.kind {
                         ExprKind::Call(ps) if ps.name == "PreferredSize" => {
                             let height = match ps.arg("preferredSize").map(|e| &e.kind) {
@@ -346,7 +310,6 @@ impl<'a> Lower<'a> {
                 return (ex(c.pos, ExprKind::Invalid), settings);
             }
         };
-        // SafeArea(child: …) as the body: the page's own safe area.
         let body = match body.kind {
             ExprKind::Call(sa) if sa.name == "SafeArea" && sa.args.iter().all(|a| a.name == "child") => {
                 settings.push(Arg { name: "safe_area".into(), pos: sa.pos, value: ex(sa.pos, ExprKind::Bool(true)) });
@@ -355,7 +318,6 @@ impl<'a> Lower<'a> {
             kind => ex(body.pos, kind),
         };
         let mut body = self.widget_expr(body);
-        // The app bar's buttons: a Row at the top of the body.
         if let Some((pos, actions)) = bar_actions {
             let mut row = Call::new("Row", pos);
             row.args.push(arg("mainAxisAlignment", ex(pos, ExprKind::Name("MainAxisAlignment.end".into()))));
@@ -381,7 +343,6 @@ impl<'a> Lower<'a> {
                 }
             }
         }
-        // A floating button that does something: over the body, at the bottom end, in a Stack.
         if let Some(fab) = fab_widget {
             let pos = fab.pos;
             if let ExprKind::Call(b) = &mut body.kind {
@@ -394,7 +355,6 @@ impl<'a> Lower<'a> {
         (body, settings)
     }
 
-    /// A FloatingActionButton that does something: an IconButton (or a Button with its label) at the bottom end.
     fn floating_button(&mut self, fab: Call) -> Option<Call> {
         let pos = fab.pos;
         self.warn(pos, "floatingActionButton: the page's own floating button has no actions here; this one is a button over the body, at its bottom end (a Stack)");
@@ -449,20 +409,17 @@ impl<'a> Lower<'a> {
         Some(out)
     }
 
-    /// `AppBar(…)` as the page's `app_bar` (its stored form, a map).
     fn app_bar(&mut self, bar: Call) -> (Option<Expr>, Option<(Pos, Vec<Expr>)>) {
         let pos = bar.pos;
         let mut actions: Option<(Pos, Vec<Expr>)> = None;
         let mut title_widget: Option<Expr> = None;
         let mut v = serde_json::to_value(crate::core::model::AppBar::default()).expect("an app bar is JSON");
-        // Flutter shows the back arrow when the page can go back.
         v["back_button"] = json!(true);
         let mut ok = true;
         for a in &bar.args {
             match a.name.as_str() {
                 "title" => match self.text_of(&a.value) {
                     Some((text, mut style)) => {
-                        // The builder's own props on the Text (`Text('…', themeStyle: 'Title Large', color: 'Primary')`).
                         if let ExprKind::Call(t) = &a.value.kind {
                             for x in &t.args {
                                 if x.name == "themeStyle" || x.name == "color" {
@@ -506,7 +463,6 @@ impl<'a> Lower<'a> {
                     }
                     None => ok = false,
                 },
-                // iconTheme: IconThemeData(color: …): the colour of the bar's buttons (its back arrow).
                 "iconTheme" => match &a.value.kind {
                     ExprKind::Call(t) if t.name == "IconThemeData" && t.args.iter().all(|x| x.name == "color") && t.arg("color").is_some() => {
                         match self.color_value(t.arg("color").expect("given")) {
@@ -533,7 +489,6 @@ impl<'a> Lower<'a> {
                     _ => self.error(a.value.pos, "automaticallyImplyLeading is true or false"),
                 },
                 "leading" => {
-                    // the back arrow, written out
                     let back = matches!(&a.value.kind, ExprKind::Call(b) if b.name == "IconButton" || b.name == "BackButton");
                     if back {
                         self.warn(a.pos, "AppBar: leading is read as the page's back arrow (back_button), which goes back");
@@ -577,7 +532,6 @@ impl<'a> Lower<'a> {
         }
     }
 
-    /// A widget of the text, in the format: a kind of the registry with its props, settings and flows.
     fn widget(&mut self, c: Call) -> Option<Call> {
         let mut w = self.widget_inner(c)?;
         fixed_sizes(&mut w);
@@ -631,19 +585,15 @@ impl<'a> Lower<'a> {
                     self.error(c.pos, format!("{name} isn't a widget of the builder: {hint}"));
                     return None;
                 }
-                // The reader says it's unknown, with the nearest kind.
                 Some(c)
             }
         }
     }
 
-    /// A widget whose kind is the registry's, written with Flutter's forms or the format's: its values, callbacks
-    /// and children read.
     fn kind_widget(&mut self, kind: Kind, mut c: Call) -> Option<Call> {
         let mut out = Call::new(&c.name, c.pos);
         let positional = std::mem::take(&mut c.positional);
         if let Some(first) = positional.first() {
-            // Text('…'), Icon(Icons.x): the kind's first prop (the reader refuses the others).
             let main = match kind {
                 Kind::Text | Kind::Button => Some("text"),
                 Kind::Icon | Kind::IconButton => Some("icon"),
@@ -666,7 +616,6 @@ impl<'a> Lower<'a> {
         Some(out)
     }
 
-    /// One argument of a registry widget: children read, callbacks into flows, Flutter values into the prop's.
     fn kind_arg(&mut self, kind: Kind, a: Arg, out: &mut Call, flows: &mut Vec<Expr>) {
         match a.name.as_str() {
             "children" if !matches!(a.value.kind, ExprKind::List(_) | ExprKind::Invalid) => {
@@ -683,7 +632,6 @@ impl<'a> Lower<'a> {
                 if let ExprKind::Closure(f) = &a.value.kind {
                     flows.extend(self.callback(kind, name, f, a.value.pos));
                 } else if matches!(a.value.kind, ExprKind::Null) {
-                    // onPressed: null, a disabled button: nothing to do.
                 } else {
                     self.error(a.value.pos, format!("{name} is a function: {name}: () => context.pushNamed('Page'), or {name}: () {{ … }}"));
                 }
@@ -704,7 +652,6 @@ impl<'a> Lower<'a> {
             }
             "width" | "height" => self.size(out, &a),
             _ => {
-                // Flutter's name of a prop the builder names otherwise (`Button(backgroundColor: …)` is its fillColor).
                 let own = crate::widget::prop_at_dart(kind, &a.name).map(|p| p.name).or_else(|| icon_button_fill(kind, &a.name));
                 let name = match own {
                     Some(own) if !crate::widget::agent_names(kind).contains(&a.name) => own.to_string(),
@@ -716,7 +663,6 @@ impl<'a> Lower<'a> {
         }
     }
 
-    /// An argument left aside: a warning when it changes nothing the builder keeps.
     fn ignored(&mut self, a: &Arg, kind: Kind) {
         match a.name.as_str() {
             "key" | "textDirection" | "heroTag" => {}
@@ -729,7 +675,6 @@ impl<'a> Lower<'a> {
         }
     }
 
-    /// The flows read from callbacks, put in the widget's `flows` (after those it gives itself).
     fn add_flows(&mut self, out: &mut Call, flows: Vec<Expr>) {
         if flows.is_empty() {
             return;
@@ -746,7 +691,6 @@ impl<'a> Lower<'a> {
         }
     }
 
-    /// width / height: a number, or double.infinity for the whole space (`width_mode: 'Fill'`).
     fn size(&mut self, out: &mut Call, a: &Arg) {
         let mode = format!("{}_mode", a.name);
         match &a.value.kind {
@@ -762,7 +706,6 @@ impl<'a> Lower<'a> {
         }
     }
 
-    /// The value of a prop of `kind`, from a Flutter value: a colour, a choice, a number, an app state read…
     fn prop_value(&mut self, kind: Kind, prop: &str, e: Expr) -> Expr {
         let spec = crate::widget::spec(kind).and_then(|s| s.props.iter().find(|p| p.name == prop));
         let ty = spec.map(|p| p.ty);
@@ -792,7 +735,6 @@ impl<'a> Lower<'a> {
                     if spec.is_some_and(|p| p.ty == crate::widget::PropType::Text) {
                         return s(e.pos, &format!("{{{{{variable}}}}}"));
                     }
-                    // The key the prop is bound under (`widgets::binding_keys`); a prop without one is written as it is.
                     let key = spec.and_then(|p| p.binding).or_else(|| crate::widget::has_binding(kind, prop).then_some(prop));
                     match key {
                         Some(key) => self.error(e.pos, format!("{prop} set from the app state variable {variable}: write the prop's binding, bindings: {{'{key}': {{'source': 'AppState', 'name': '{variable}'}}}} (get_formats('bindings'))")),
@@ -805,14 +747,10 @@ impl<'a> Lower<'a> {
         }
     }
 
-    /// The app state variable a value reads (`context.watch<AppState>().name`…).
     fn state_read(&self, e: &Expr) -> Option<String> {
         app_state_read(&expr_text(e)?)
     }
 
-    /// A Flutter value as a literal of the format: an enum constant as its name, `Colors.x` / `Color(…)` as
-    /// '#RRGGBB', `EdgeInsets.*` as [start, top, end, bottom], `BorderRadius.circular(r)` as r, `FontWeight.bold` as
-    /// 700, `Duration(…)` as milliseconds; lists and maps item by item. Anything else is left for the reader.
     fn value(&mut self, e: &Expr) -> Expr {
         let pos = e.pos;
         match &e.kind {
@@ -879,8 +817,6 @@ impl<'a> Lower<'a> {
         }
     }
 
-    /// `EdgeInsets.all(8)`, `.symmetric(horizontal: 16, vertical: 8)`, `.only(left: 4)`, `.fromLTRB(1, 2, 3, 4)`,
-    /// `EdgeInsetsDirectional.only(start: 4)`: [start, top, end, bottom].
     fn edge_insets(&mut self, c: &Call) -> Option<Expr> {
         let pos = c.pos;
         let named = |n: &str| c.arg(n).and_then(num_of).unwrap_or(0.0);
@@ -907,8 +843,6 @@ impl<'a> Lower<'a> {
         Some(list(pos, v.iter().map(|x| num(pos, *x)).collect()))
     }
 
-    /// A colour of the text as the props take it: '#RRGGBB' / '#AARRGGBB' or a theme colour's name. None (said)
-    /// when it isn't one.
     fn color_value(&mut self, e: &Expr) -> Option<String> {
         match &e.kind {
             ExprKind::Str(s) => Some(s.clone()),
@@ -941,8 +875,6 @@ impl<'a> Lower<'a> {
         }
     }
 
-    /// `Color(0xFF…)`, `Color.fromARGB(a, r, g, b)`, `Color.fromRGBO(r, g, b, o)`, `x.withOpacity(o)` /
-    /// `x.withValues(alpha: o)` / `x.withAlpha(a)` on a colour with its own value.
     fn color_call(&mut self, e: &Expr) -> Option<String> {
         let ExprKind::Call(c) = &e.kind else { return None };
         let n: Vec<f64> = c.positional.iter().filter_map(num_of).collect();
@@ -977,7 +909,6 @@ impl<'a> Lower<'a> {
     fn base_argb(&mut self, e: &Expr) -> Option<u32> {
         match &e.kind {
             ExprKind::Name(n) => material_color(n),
-            // A theme colour with an opacity: its light value (a stored colour has no theme and opacity at once).
             ExprKind::Member(..) => {
                 let name = self.theme_member_color(e)?;
                 let c = self.project.theme.colors.iter().find(|c| c.name == name)?.light;
@@ -994,9 +925,6 @@ impl<'a> Lower<'a> {
         }
     }
 
-    /// `Theme.of(context).colorScheme.primary`, `Theme.of(context).primaryColor`: the theme colour's name.
-    /// Also a colour of the project's theme by its name in lowerCamelCase (`colorScheme.secondaryBackground`,
-    /// `colorScheme.accent1`), as FlutterFlow's theme names them.
     fn theme_member_color(&self, e: &Expr) -> Option<String> {
         match &e.kind {
             ExprKind::Member(target, member) if is_theme_of(target) => theme_color(member).map(str::to_string).or_else(|| {
@@ -1008,7 +936,6 @@ impl<'a> Lower<'a> {
         }
     }
 
-    /// An icon's name: `Icon(Icons.home)`, `Icons.home`, `const Icon(Icons.home, …)` (its other settings refused).
     fn icon_name(&mut self, e: &Expr) -> Option<String> {
         match &e.kind {
             ExprKind::Name(n) if n.starts_with("Icons.") => Some(n["Icons.".len()..].into()),
@@ -1027,7 +954,6 @@ impl<'a> Lower<'a> {
         }
     }
 
-    /// `Icon(…)`'s own settings besides its icon: size and colour, as (name, value).
     fn icon_settings(&mut self, e: &Expr) -> (Option<Expr>, Option<Expr>) {
         let ExprKind::Call(c) = &e.kind else { return (None, None) };
         let size = c.arg("size").map(|x| self.value(x));
@@ -1035,7 +961,6 @@ impl<'a> Lower<'a> {
         (size, color)
     }
 
-    /// A text widget's text and style: `Text('Hi', style: …)` → ('Hi', [(prop, value)]). None when it isn't a Text.
     fn text_of(&mut self, e: &Expr) -> Option<(String, Vec<(String, Value)>)> {
         let ExprKind::Call(c) = &e.kind else { return None };
         if c.name != "Text" {
@@ -1082,8 +1007,6 @@ impl<'a> Lower<'a> {
         self.error(p.pos, format!("a text here is written as it is ('Hello'); {what} isn't kept: a variable of the project is '{{{{name}}}}' in the text ('Hello {{{{userName}}}}'), a computed text a custom function's (get_formats('bindings'))"));
     }
 
-    /// `TextStyle(fontSize:, fontWeight:, color:, …)`, `Theme.of(context).textTheme.titleLarge` and its
-    /// `.copyWith(…)`: the Text props they are. The props, and whether all was read.
     fn text_style(&mut self, e: &Expr) -> (Vec<Arg>, bool) {
         let mut out = vec![];
         let mut ok = true;
@@ -1172,10 +1095,6 @@ impl<'a> Lower<'a> {
         (out, ok)
     }
 
-    // ------------------------------------------------------------ wrappers and settings
-
-    /// `Padding`, `Center`, `Align`, `Expanded`, `Flexible`, `SizedBox`, `Opacity`, `Visibility`, `SafeArea`,
-    /// `SingleChildScrollView`, `GestureDetector` / `InkWell`, `ClipRRect`: settings of the widget they hold.
     fn wrapper(&mut self, mut c: Call) -> Option<Call> {
         self.no_positional(&c);
         let Some(i) = c.args.iter().position(|a| a.name == "child") else {
@@ -1318,8 +1237,6 @@ impl<'a> Lower<'a> {
         Some(w)
     }
 
-    /// Padding around a widget: its padding (added to the one it has); a Button's around it; a Container's, a
-    /// Card's is inside them, so it has no place.
     fn add_padding(&mut self, w: &mut Call, kind: Option<Kind>, p: [f64; 4], at: Pos, wrapper: &str) {
         match kind {
             Some(Kind::Container | Kind::Card) if wrapper == "Padding" => outer_space(w, p, at),
@@ -1346,7 +1263,6 @@ impl<'a> Lower<'a> {
         }
     }
 
-    /// `SizedBox(height: 16)` (no child): an empty space, a Container without colour of that size.
     fn space(&mut self, c: Call) -> Option<Call> {
         self.no_positional(&c);
         let mut w = Call::new("Container", c.pos);
@@ -1364,8 +1280,6 @@ impl<'a> Lower<'a> {
         }
         Some(w)
     }
-
-    // ------------------------------------------------------------ widgets
 
     fn text(&mut self, mut c: Call) -> Option<Call> {
         let mut out = Call::new("Text", c.pos);
@@ -1411,7 +1325,6 @@ impl<'a> Lower<'a> {
         Some(out)
     }
 
-    /// `FilledButton`, `ElevatedButton`, `OutlinedButton`, `TextButton` (and `.icon`): a Button, its look as theirs.
     fn button(&mut self, c: Call) -> Option<Call> {
         self.no_positional(&c);
         let pos = c.pos;
@@ -1478,7 +1391,6 @@ impl<'a> Lower<'a> {
         Some(out)
     }
 
-    /// A button's child: `Text('OK', style: …)`, or a Row of an Icon and a Text. (text, icon, text style props).
     fn button_content(&mut self, e: &Expr) -> Option<(String, Option<String>, Vec<(String, Value)>)> {
         if let ExprKind::Computed(what) = &e.kind {
             self.error(e.pos, format!("{what} isn't kept: a button shows one text (child: Text('…')); a spinner while its actions run is showLoadingIndicator: true, another look from a variable a binding (get_formats('bindings'))"));
@@ -1516,7 +1428,6 @@ impl<'a> Lower<'a> {
         None
     }
 
-    /// `ElevatedButton.styleFrom(…)` and the others' `styleFrom`: the Button's props.
     fn button_style(&mut self, e: &Expr, out: &mut Call) {
         let ExprKind::Call(c) = &e.kind else {
             self.error(e.pos, "style is FilledButton.styleFrom(backgroundColor: …, foregroundColor: …, padding: …, shape: …)");
@@ -1622,7 +1533,6 @@ impl<'a> Lower<'a> {
         let pos = c.pos;
         let mut out = Call::new("IconButton", pos);
         if c.name != "IconButton" {
-            // IconButton.filled / .outlined: the builder's filled button
             let t = crate::widget::template(Kind::IconButton);
             for p in ["fillColor", "iconColor"] {
                 if let Some(v) = crate::widget::spec(Kind::IconButton).and_then(|s| s.props.iter().find(|x| x.name == p)).map(|x| (x.get)(&t.props)) {
@@ -1710,7 +1620,6 @@ impl<'a> Lower<'a> {
         Some(out)
     }
 
-    /// `NetworkImage(url)`, `AssetImage(path)`, `Image.network(url)`: the image's path.
     fn image_provider(&mut self, e: &Expr) -> Option<String> {
         if let ExprKind::Call(c) = &e.kind {
             if matches!(c.name.as_str(), "NetworkImage" | "CachedNetworkImageProvider") {
@@ -1728,8 +1637,6 @@ impl<'a> Lower<'a> {
         None
     }
 
-    /// An image of the project named in `Image.asset(…)` / `AssetImage(…)`: its path as the project keeps it
-    /// (`app.media/logo_1a2b.png`), also when written as the exported app names it (`assets/images/logo_1a2b.png`).
     fn asset(&mut self, e: &Expr) -> Option<String> {
         let Some(path) = str_of(e) else {
             self.error(e.pos, "the image's path is a text: Image.asset('…')");
@@ -1781,7 +1688,6 @@ impl<'a> Lower<'a> {
         Some(out)
     }
 
-    /// `Container(color:, decoration: BoxDecoration(…), padding:, width:, height:, alignment:, child:)`.
     fn container(&mut self, c: Call) -> Option<Call> {
         self.no_positional(&c);
         let pos = c.pos;
@@ -1834,7 +1740,6 @@ impl<'a> Lower<'a> {
         Some(out)
     }
 
-    /// `BoxDecoration(color:, borderRadius:, border:, boxShadow:, shape:, gradient:, image:)`: the Container's props.
     fn box_decoration(&mut self, e: &Expr, out: &mut Call) {
         let ExprKind::Call(c) = &e.kind else {
             self.error(e.pos, "decoration is BoxDecoration(color: …, borderRadius: BorderRadius.circular(12), border: Border.all(…))");
@@ -1872,7 +1777,6 @@ impl<'a> Lower<'a> {
                     set_arg(out, "shape", v);
                 }
                 "boxShadow" => {
-                    // a shadow: the Container's elevation, its blur
                     let blur = match &a.value.kind {
                         ExprKind::List(items) => items.first().and_then(|x| match &x.kind {
                             ExprKind::Call(sh) if sh.name == "BoxShadow" => Some(sh.arg("blurRadius").and_then(num_of).unwrap_or(4.0)),
@@ -1932,7 +1836,6 @@ impl<'a> Lower<'a> {
             _ => None,
         });
         if let Some((radius, side)) = side {
-            // a Card with a border: a Container with its colour, corners, border and shadow
             self.warn(pos, "Card with a border: read as a Container (the builder's Card has no border) with its colour, corners, border and shadow");
             let mut deco = Call::new("BoxDecoration", pos);
             deco.args.push(arg("color", c.arg("color").cloned().unwrap_or_else(|| s(pos, "Secondary Background"))));
@@ -1988,7 +1891,6 @@ impl<'a> Lower<'a> {
         Some(out)
     }
 
-    /// `ListTile(leading:, title:, subtitle:, trailing:, onTap:)`, `SwitchListTile`, `CheckboxListTile`.
     fn list_tile(&mut self, c: Call) -> Option<Call> {
         self.no_positional(&c);
         let kind = registry_kind(&c.name).unwrap_or(Kind::ListTile);
@@ -2055,8 +1957,6 @@ impl<'a> Lower<'a> {
         Some(out)
     }
 
-    /// A ListTile with a picture or a widget the builder's tile hasn't (its tile has icons and texts): a Row of
-    /// leading, title over subtitle, trailing, in a Container with the tile's padding and taps.
     fn tile_as_row(&mut self, c: Call) -> Option<Call> {
         let pos = c.pos;
         self.warn(pos, "ListTile: the builder's tile has an icon, two texts and an icon; this one is read as a Row (leading, title over subtitle, trailing) in a Container with its padding and its taps");
@@ -2106,7 +2006,6 @@ impl<'a> Lower<'a> {
         self.widget_inner(container)
     }
 
-    /// A SwitchListTile / CheckboxListTile with a `secondary` widget: a Row of it and the tile.
     fn tile_with_secondary(&mut self, mut c: Call) -> Option<Call> {
         let pos = c.pos;
         self.warn(pos, format!("{}: the builder's tile has no secondary widget; it is read as a Row of the secondary widget and the tile", c.name));
@@ -2122,7 +2021,6 @@ impl<'a> Lower<'a> {
         self.widget_inner(row)
     }
 
-    /// `ActionChip(label: Text('…'), avatar: Icon(…), onPressed: …)`, `Chip(label: …)`: a small outlined Button.
     fn chip(&mut self, c: Call) -> Option<Call> {
         let pos = c.pos;
         self.warn(pos, format!("{}: read as a small outlined Button (the builder's chips are a ChoiceChips, a set of options to choose)", c.name));
@@ -2148,7 +2046,6 @@ impl<'a> Lower<'a> {
         Some(w)
     }
 
-    /// `ExpansionTile(title: Text('…'), children: […])`: an Expandable, its header the title's text.
     fn expansion_tile(&mut self, c: Call) -> Option<Call> {
         let pos = c.pos;
         let mut out = Call::new("Expandable", pos);
@@ -2189,7 +2086,6 @@ impl<'a> Lower<'a> {
         Some(out)
     }
 
-    /// A toggle's `value:`: true / false, or an app state variable (its binding).
     fn toggle_value(&mut self, a: &Arg, out: &mut Call) {
         match &a.value.kind {
             ExprKind::Bool(b) => set_arg(out, "initialValue", ex(a.value.pos, ExprKind::Bool(*b))),
@@ -2247,7 +2143,6 @@ impl<'a> Lower<'a> {
         Some(out)
     }
 
-    /// `DropdownButton<String>(value:, items: [DropdownMenuItem(value: 'a', child: Text('A'))…], onChanged:, hint:)`.
     fn dropdown(&mut self, c: Call) -> Option<Call> {
         self.no_positional(&c);
         let pos = c.pos;
@@ -2265,7 +2160,6 @@ impl<'a> Lower<'a> {
                                 self.error(it.pos, "an item is DropdownMenuItem(value: 'a', child: Text('A'))");
                                 continue;
                             };
-                            // DropdownMenuItem(value: 2, …): the option '2' (the builder's options are texts).
                             let value = item.arg("value").and_then(|v| match &v.kind {
                                 ExprKind::Num(n) => Some(n.clone()),
                                 _ => str_of(v).map(str::to_string),
@@ -2455,7 +2349,6 @@ impl<'a> Lower<'a> {
         Some(out)
     }
 
-    /// `TextField(decoration: InputDecoration(…), obscureText:, keyboardType:, style:, onChanged:, …)`.
     fn text_field(&mut self, c: Call) -> Option<Call> {
         self.no_positional(&c);
         let pos = c.pos;
@@ -2609,10 +2502,6 @@ impl<'a> Lower<'a> {
         }
     }
 
-    // ------------------------------------------------------------ actions
-
-    /// A callback's flows: `onTap: () => …` → [{'trigger': 'OnTap', 'actions': […]}]; a toggle's `onChanged` gives
-    /// its On Toggled On / Off; an empty function, none.
     fn callback(&mut self, kind: Kind, name: &str, f: &Closure, pos: Pos) -> Vec<Expr> {
         self.callback_as(kind, name, f, pos, false)
     }
@@ -2627,7 +2516,6 @@ impl<'a> Lower<'a> {
         }
         let param = f.params.first().cloned();
         if trigger == "Toggle" {
-            // onChanged: (value) => state.x = value → On: x = true; Off: x = false
             if let ([stmt], Some(p)) = (f.body.as_slice(), &param) {
                 if let StmtKind::Assign(target, op, Some(value)) = &stmt.kind {
                     if op == "=" && matches!(&value.kind, ExprKind::Name(n) if n == p) {
@@ -2652,7 +2540,6 @@ impl<'a> Lower<'a> {
         }
     }
 
-    /// The statements of a function as actions; None when one isn't an action (said where it is).
     fn actions(&mut self, f: &Closure, param: Option<&str>, p: Option<Param>) -> Option<Vec<Expr>> {
         let mut out = vec![];
         let mut ok = true;
@@ -2676,7 +2563,6 @@ impl<'a> Lower<'a> {
                     Some(list) => out.extend(list),
                     None => ok = false,
                 },
-                // `final result = await http.get(…)`: an API call whose result is named (its output).
                 StmtKind::Local(name, e) => match self.api_call(e, Some(name), param, p) {
                     Some(Some(a)) => out.push(a),
                     Some(None) => ok = false,
@@ -2690,13 +2576,9 @@ impl<'a> Lower<'a> {
         ok.then_some(out)
     }
 
-    /// An API call: `http.get(Uri.parse('https://…'))` (also post, put, patch, delete, with `headers: {…}` and
-    /// `body: '…'`), or a call of the project's API Calls tab `GetUsersCall.call(userId: '42')` (as the exported code
-    /// calls it), `await` in front or not. None when `e` isn't one; Some(None) when it is one with a mistake (said).
     fn api_call(&mut self, e: &Expr, output: Option<&str>, param: Option<&str>, p: Option<Param>) -> Option<Option<Expr>> {
         let ExprKind::Call(c) = &e.kind else { return None };
         let pos = e.pos;
-        // `http.get` is one dotted name, or `get` on the target `http`.
         let full = match c.target.as_deref().and_then(expr_text) {
             Some(t) => format!("{t}.{}", c.name),
             None => c.name.clone(),
@@ -2778,7 +2660,6 @@ impl<'a> Lower<'a> {
         Some(Some(json_expr(pos, &json!({ "Do": action }))))
     }
 
-    /// The app state variable an assignment's target is (`context.read<AppState>().count`, `AppState.instance.count`).
     fn state_target(&self, target: &Expr) -> Option<String> {
         app_state_read(&expr_text(target)?)
     }
@@ -2801,7 +2682,6 @@ impl<'a> Lower<'a> {
             ("+=", Some(v)) => ("Increment", self.action_text(v, param, p)?),
             ("-=", Some(v)) => ("Decrement", self.action_text(v, param, p)?),
             ("=", Some(v)) => {
-                // x = !x
                 if let ExprKind::Computed(w) = &v.kind {
                     if w.starts_with("a negation") {
                         return Some(update(pos, &var, "Toggle", ""));
@@ -2817,7 +2697,6 @@ impl<'a> Lower<'a> {
         Some(update(pos, &var, op_name, &text))
     }
 
-    /// A value in an action, as the action keeps it (text): a literal, the callback's value, an app state variable.
     fn action_text(&mut self, v: &Expr, param: Option<&str>, p: Option<Param>) -> Option<String> {
         match &v.kind {
             ExprKind::Str(s) => Some(s.clone()),
@@ -2841,7 +2720,6 @@ impl<'a> Lower<'a> {
         }
     }
 
-    /// A call in a callback, as actions: navigation, a SnackBar, the app state's lists, a custom action….
     fn action_call(&mut self, e: &Expr, param: Option<&str>, p: Option<Param>) -> Option<Vec<Expr>> {
         let pos = e.pos;
         let ExprKind::Call(c) = &e.kind else {
@@ -2871,7 +2749,6 @@ impl<'a> Lower<'a> {
                 Some(vec![navigate(pos, page, name != "pushNamed")])
             }
             (None, "Navigator.push" | "Navigator.pushReplacement") | (Some("Navigator.of(context)"), "push" | "pushReplacement") => {
-                // MaterialPageRoute(builder: (context) => const HomePage())
                 let route = c.positional.iter().find(|x| matches!(&x.kind, ExprKind::Call(r) if r.name.ends_with("PageRoute")));
                 let page_name = route.and_then(|r| match &r.kind {
                     ExprKind::Call(r) => r.arg("builder").and_then(|b| match &b.kind {
@@ -3041,7 +2918,6 @@ impl<'a> Lower<'a> {
         }
     }
 
-    /// The page a navigation names (its name, its route, or its class), as its id.
     fn page_ref(&mut self, what: Option<String>, c: &Call, pos: Pos) -> Option<u64> {
         let Some(w) = what else {
             self.error(pos, format!("{}: the page is written out: context.pushNamed('HomePage')", c.name));
@@ -3061,7 +2937,6 @@ impl<'a> Lower<'a> {
     }
 }
 
-/// The actions written as calls, for the messages.
 const ACTION_CALLS: &str = "the actions written as calls are context.pushNamed('Page') (or Navigator.pushNamed(context, '/route')), context.goNamed('Page'), context.pop(), ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('…'))), context.read<AppState>().name = value (+=, ++, .add(x), .remove(x), .clear()), actions.myAction(…), launchUrl(Uri.parse('…')), Clipboard.setData(ClipboardData(text: '…')), Future.delayed(Duration(…)), showDialog(… AlertDialog …); any other action of the builder goes in flows: (get_formats('actions')), your own code in a custom action";
 
 fn navigate(pos: Pos, page: u64, replace: bool) -> Expr {
@@ -3079,8 +2954,6 @@ fn flow(pos: Pos, trigger: &str, actions: Vec<Expr>) -> Expr {
     map(pos, vec![("trigger", s(pos, trigger)), ("actions", list(pos, actions))])
 }
 
-/// The trigger a callback argument stands for on a widget of `kind` (`Toggle`: a toggle's onChanged, its two
-/// triggers).
 fn callback_trigger(kind: Kind, name: &str) -> Option<&'static str> {
     let declared = crate::widget::spec(kind).map_or(crate::widget::TAPS, |s| s.triggers);
     let toggles = declared.contains(&crate::core::model::Trigger::OnToggledOn);
@@ -3092,19 +2965,16 @@ fn callback_trigger(kind: Kind, name: &str) -> Option<&'static str> {
         "onChanged" if toggles => "Toggle",
         "onChanged" | "onSelected" if selects => "OnSelected",
         "onChanged" if declared.contains(&crate::core::model::Trigger::OnChanged) => "OnChanged",
-        // The day chosen: the Calendar's On Date Changed (crate::widget::calendar).
         "onChanged" | "onDaySelected" if kind == Kind::Calendar => "OnChanged",
         "onSubmitted" | "onFieldSubmitted" if kind == Kind::TextField => "OnSubmit",
         _ => return None,
     })
 }
 
-/// A function that does nothing: `() {}`.
 fn empty_callback(e: &Expr) -> bool {
     matches!(&e.kind, ExprKind::Closure(f) if f.body.is_empty()) || matches!(e.kind, ExprKind::Null)
 }
 
-/// The enum types whose constants are read as their name: `MainAxisAlignment.spaceBetween` → 'spaceBetween'.
 const ENUMS: &[&str] = &[
     "MainAxisAlignment", "CrossAxisAlignment", "MainAxisSize", "TextAlign", "BoxFit", "TextOverflow", "Clip", "BoxShape",
     "Axis", "WrapAlignment", "WrapCrossAlignment", "VerticalDirection", "ListTileControlAffinity", "BorderStyle",
@@ -3119,14 +2989,12 @@ fn font_weight(n: &str) -> Option<u32> {
     })
 }
 
-/// [start, top, end, bottom] of a list of four numbers.
 fn padding_of(e: &Expr) -> Option<[f64; 4]> {
     let ExprKind::List(items) = &e.kind else { return None };
     let n: Vec<f64> = items.iter().filter_map(num_of).collect();
     (n.len() == 4 && items.len() == 4).then(|| [n[0], n[1], n[2], n[3]])
 }
 
-/// `Alignment.center`, `Alignment.topRight`, `AlignmentDirectional.centerStart`, `Alignment(x, y)`: (x, y).
 fn alignment_of(e: &Expr) -> Option<(f64, f64)> {
     match &e.kind {
         ExprKind::Name(n) => {
@@ -3153,7 +3021,6 @@ fn alignment_of(e: &Expr) -> Option<(f64, f64)> {
     }
 }
 
-/// An alignment as the Container's and Stack's choices name it (`topStart`…).
 fn alignment_name(e: &Expr) -> Option<&'static str> {
     let (x, y) = alignment_of(e)?;
     const NAMES: [[&str; 3]; 3] = [["topStart", "topCenter", "topEnd"], ["centerStart", "center", "centerEnd"], ["bottomStart", "bottomCenter", "bottomEnd"]];
@@ -3161,7 +3028,6 @@ fn alignment_name(e: &Expr) -> Option<&'static str> {
     Some(NAMES[i(y)?][i(x)?])
 }
 
-/// `const BouncingScrollPhysics()`, `NeverScrollableScrollPhysics()`: the physics' class name.
 fn scroll_physics(e: &Expr) -> Option<String> {
     let name = match &e.kind {
         ExprKind::Call(c) if c.args.is_empty() && c.positional.is_empty() && c.target.is_none() => c.name.clone(),
@@ -3171,7 +3037,6 @@ fn scroll_physics(e: &Expr) -> Option<String> {
     ["BouncingScrollPhysics", "ClampingScrollPhysics", "NeverScrollableScrollPhysics", "AlwaysScrollableScrollPhysics"].contains(&name.as_str()).then_some(name)
 }
 
-/// What a Flutter widget the builder doesn't have is, instead.
 fn flutter_hint(name: &str) -> Option<&'static str> {
     Some(match name {
         "ExpansionTile" => "an Expandable (get_schema('Expandable')) holds a header and a body that opens",
@@ -3192,17 +3057,12 @@ fn flutter_hint(name: &str) -> Option<&'static str> {
     })
 }
 
-// ---------------------------------------------------------------- helpers on calls
-
-/// Space around a Container or a Card (Flutter's margin, a Padding around it): its own padding is inside it, so a
-/// Container without colour around it, with that padding.
 fn outer_space(w: &mut Call, p: [f64; 4], at: Pos) {
     let inner = std::mem::replace(w, Call::new("Container", at));
     w.args.push(arg("padding", list(at, p.iter().map(|x| num(at, *x)).collect())));
     w.args.push(arg("children", list(at, vec![ex(at, ExprKind::Call(inner))])));
 }
 
-/// A width or height given as a number is a fixed size (`width_mode: 'Fixed'`), unless the mode is given too.
 fn fixed_sizes(w: &mut Call) {
     for axis in ["width", "height"] {
         let mode = format!("{axis}_mode");
@@ -3226,13 +3086,11 @@ fn icon_button_fill(kind: Kind, name: &str) -> Option<&'static str> {
     (kind == Kind::IconButton && name == "backgroundColor").then_some("fillColor")
 }
 
-/// Sets an argument, replacing the one of that name.
 fn set_arg(w: &mut Call, name: &str, value: Expr) {
     w.args.retain(|a| a.name != name);
     w.args.push(arg(name, value));
 }
 
-/// Sets an entry of the widget's `spec` map (its stored settings: `align_self`, `outer_padding`).
 fn set_spec(w: &mut Call, key: &str, value: &str, pos: Pos) {
     match w.args.iter_mut().find(|a| a.name == "spec") {
         Some(a) => {
@@ -3245,7 +3103,6 @@ fn set_spec(w: &mut Call, key: &str, value: &str, pos: Pos) {
     }
 }
 
-/// Adds a binding of the prop `key` to an app state variable.
 fn set_bindings(w: &mut Call, key: &str, variable: &str, pos: Pos) {
     let binding = map(pos, vec![("source", s(pos, "AppState")), ("name", s(pos, variable))]);
     match w.args.iter_mut().find(|a| a.name == "bindings") {
@@ -3259,7 +3116,6 @@ fn set_bindings(w: &mut Call, key: &str, variable: &str, pos: Pos) {
     }
 }
 
-/// A JSON value as an expression of the text, at `pos`.
 pub(crate) fn json_expr(pos: Pos, v: &Value) -> Expr {
     let kind = match v {
         Value::Null => ExprKind::Null,
@@ -3272,7 +3128,6 @@ pub(crate) fn json_expr(pos: Pos, v: &Value) -> Expr {
     ex(pos, kind)
 }
 
-/// A colour of the props ('#RRGGBB', a theme name, '' for none) in its stored form, for a page's settings.
 fn color_json(c: &str) -> Value {
     if c.is_empty() {
         return json!("None");
@@ -3288,8 +3143,6 @@ fn stored_color(pos: Pos, c: &str) -> Expr {
     json_expr(pos, &color_json(c))
 }
 
-/// A short Dart text of an expression made of names and calls (for app state reads and messages):
-/// `context.watch<AppState>().count`, `Theme.of(context).colorScheme.primary`.
 pub(crate) fn expr_text(e: &Expr) -> Option<String> {
     match &e.kind {
         ExprKind::Name(n) => Some(n.clone()),
@@ -3312,22 +3165,16 @@ pub(crate) fn expr_text(e: &Expr) -> Option<String> {
     }
 }
 
-// ---------------------------------------------------------------- the writer's side
-
-/// A value the writer writes as Dart code, as it is (`Colors…`, `EdgeInsets.all(8.0)`, a callback): a JSON string
-/// with this mark in front, which no text of a page holds.
 pub(crate) const RAW: &str = "\u{0}dart:";
 
 fn raw(code: impl Into<String>) -> Value {
     Value::String(format!("{RAW}{}", code.into()))
 }
 
-/// The Dart code of a value marked `RAW`.
 pub(crate) fn raw_code(v: &Value) -> Option<&str> {
     v.as_str().and_then(|s| s.strip_prefix(RAW))
 }
 
-/// Flutter's enum of a choice prop, by its name, where the builder's choices are that enum's values.
 fn choice_enum(kind: Kind, prop: &str) -> Option<&'static str> {
     Some(match (kind, prop) {
         (_, "mainAxisAlignment") => "MainAxisAlignment",
@@ -3352,13 +3199,10 @@ fn is_ident(s: &str) -> bool {
     s.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_') && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
-/// The props whose value is a Material icon's name.
 fn icon_prop(prop: &str) -> bool {
     prop == "icon" || prop.ends_with("Icon")
 }
 
-/// `[s, t, e, b]` as Flutter writes it: `EdgeInsets.all(8.0)`, `EdgeInsets.symmetric(horizontal: 16.0)`,
-/// `EdgeInsetsDirectional.fromSTEB(…)`.
 fn show_padding(v: &Value) -> Option<String> {
     let items = v.as_array().filter(|a| a.len() == 4)?;
     let n: Vec<&serde_json::Number> = items.iter().filter_map(|x| x.as_number()).collect();
@@ -3378,13 +3222,8 @@ fn show_padding(v: &Value) -> Option<String> {
     Some(format!("EdgeInsetsDirectional.fromSTEB({}, {}, {}, {})", n[0], n[1], n[2], n[3]))
 }
 
-/// A widget's arguments as the Dart view writes them (`super::widget_args`), in Flutter's forms where the reader
-/// reads them back the same: colours `Color(0xFF…)`, choices `MainAxisAlignment.center`, `FontWeight.w600`,
-/// paddings `EdgeInsets…`, icons `Icons.home`, a Text's text first and unnamed (`Text('Hi', …)`, an argument named
-/// ''), sizes (a width given is a fixed one), and the flows as callbacks when each reads back the same.
 pub(crate) fn show_args(kind_name: &str, args: &mut Vec<(String, Value)>, project: &Project, root: bool, id: Option<u64>) {
     let Some(kind) = registry_kind(kind_name) else { return };
-    // Sizes: `width: 72.0` is a fixed width; another mode is written beside it.
     let template = match root {
         true => crate::core::storage::page_root_template(kind),
         false => serde_json::to_value(dart_template(kind)).unwrap_or_default(),
@@ -3432,7 +3271,6 @@ pub(crate) fn show_args(kind_name: &str, args: &mut Vec<(String, Value)>, projec
             *v = raw(code);
         }
     }
-    // Text('Hi', …), Icon(Icons.home, …)
     let first = match kind {
         Kind::Text => args.iter().position(|(k, v)| k == "text" && v.is_string()),
         Kind::Icon => args.iter().position(|(k, v)| k == "icon" && raw_code(v).is_some()),
@@ -3442,7 +3280,6 @@ pub(crate) fn show_args(kind_name: &str, args: &mut Vec<(String, Value)>, projec
         let (_, v) = args.remove(i);
         args.insert(0, (String::new(), v));
     }
-    // flows → callbacks
     if let Some(i) = args.iter().position(|(k, _)| k == "flows") {
         if let Some(callbacks) = show_flows(kind, &args[i].1, project, id) {
             args.remove(i);
@@ -3453,8 +3290,6 @@ pub(crate) fn show_args(kind_name: &str, args: &mut Vec<(String, Value)>, projec
     }
 }
 
-/// A colour of a page's settings as the files write one: `{'Theme': 'Primary'}` → `'Primary'`, `{'Custom': [r, g, b,
-/// a]}` → `Color(0xAARRGGBB)`, `'None'` → `null` (read back by `color_value` and `color_json`).
 fn color_ref_code(v: &Value) -> Option<String> {
     if let Some(t) = v.get("Theme").and_then(|t| t.as_str()) {
         return Some(super::string(t));
@@ -3467,7 +3302,6 @@ fn color_ref_code(v: &Value) -> Option<String> {
     (v.as_str() == Some("None")).then(|| "null".into())
 }
 
-/// `Theme.of(context).textTheme.titleLarge` for the theme text style 'Title Large'.
 fn text_theme_code(style: &str) -> Option<String> {
     let mut words = style.split(' ');
     let (n, size) = (words.next()?, words.next()?);
@@ -3475,13 +3309,10 @@ fn text_theme_code(style: &str) -> Option<String> {
     (words.next().is_none() && theme_text_style(&member).as_deref() == Some(style)).then(|| format!("Theme.of(context).{member}"))
 }
 
-/// The page's app bar (its stored map) as `AppBar(…)`: only what differs from the app bar Flutter gives a page that
-/// can go back, as `Lower::app_bar` reads it. None when the map holds what an AppBar can't say (the bar's own height).
 fn app_bar_code(bar: &Value) -> Option<String> {
     let mut read = serde_json::to_value(crate::core::model::AppBar::default()).ok()?;
     read["back_button"] = json!(true);
     let o = bar.as_object()?;
-    // `after_body` is the Widget Tree's order (the builder's), not something the AppBar says.
     if o.keys().any(|k| read.get(k).is_none() && k != "after_body") {
         return None;
     }
@@ -3543,9 +3374,6 @@ fn app_bar_code(bar: &Value) -> Option<String> {
     })
 }
 
-/// The page's settings a `Scaffold(…)` says (`appBar`, `backgroundColor`, `floatingActionButton`,
-/// `resizeToAvoidBottomInset`), taken out of `fields` (the page's fields that differ from a new page's): the
-/// arguments of the Scaffold, its body aside. Those it can't say stay in `fields` (written `app_bar: {…}`).
 pub(crate) fn show_scaffold(fields: &mut serde_json::Map<String, Value>) -> Vec<(String, String)> {
     let mut out = vec![];
     if let Some(code) = fields.get("app_bar").filter(|b| b.is_object()).and_then(app_bar_code) {
@@ -3567,8 +3395,6 @@ pub(crate) fn show_scaffold(fields: &mut serde_json::Map<String, Value>) -> Vec<
     out
 }
 
-/// A widget's flows as callbacks (`onTap: () => context.pushNamed('Home')`), when each reads back as the same flow;
-/// None to keep `flows: […]`.
 fn show_flows(kind: Kind, flows: &Value, project: &Project, id: Option<u64>) -> Option<Vec<(String, String)>> {
     let list = flows.as_array()?;
     let original: Vec<crate::core::model::ActionFlow> = serde_json::from_value(flows.clone()).ok()?;
@@ -3595,7 +3421,6 @@ fn show_flows(kind: Kind, flows: &Value, project: &Project, id: Option<u64>) -> 
             return None;
         }
         let code = if take == 2 {
-            // On: x = true and Off: x = false → (value) => x = value; the same actions on both → (value) { … }
             let next = list.get(i + 1)?;
             if next.get("trigger")?.as_str()? != "OnToggledOff" {
                 return None;
@@ -3617,7 +3442,6 @@ fn show_flows(kind: Kind, flows: &Value, project: &Project, id: Option<u64>) -> 
         out.push((name.to_string(), code));
         i += take;
     }
-    // Read back, they must give the same flows.
     let mut low = Lower::new(project);
     let mut back = vec![];
     for (name, code) in &out {
@@ -3640,7 +3464,6 @@ fn show_flows(kind: Kind, flows: &Value, project: &Project, id: Option<u64>) -> 
     (back == original).then_some(out)
 }
 
-/// The function of a flow's actions: `() => a` for one, `() async {\n  a;\n  b;\n}` for more.
 fn closure(actions: &[Value], project: &Project, param: bool, id: Option<u64>) -> Option<String> {
     let statements: Vec<String> = actions.iter().map(|a| statement(a, project, id)).collect::<Option<_>>()?;
     let head = if param { "(value)" } else { "()" };
@@ -3653,7 +3476,6 @@ fn closure(actions: &[Value], project: &Project, param: bool, id: Option<u64>) -
     }
 }
 
-/// A value of an action as a Dart literal the reader reads back as the same text.
 fn literal(v: &str) -> String {
     let plain_number = {
         let t = v.strip_prefix('-').unwrap_or(v);
@@ -3668,7 +3490,6 @@ fn literal(v: &str) -> String {
     }
 }
 
-/// One action as a call (`context.pushNamed('Home')`), when it is one the reader reads back.
 fn statement(a: &Value, project: &Project, id: Option<u64>) -> Option<String> {
     if a.as_str() == Some("NavigateBack") {
         return Some("context.pop()".into());
@@ -3727,7 +3548,6 @@ fn statement(a: &Value, project: &Project, id: Option<u64>) -> Option<String> {
                 "api_call" => {
                     let get = |k: &str| params.get(k).and_then(|v| v.as_str());
                     let call = if let Some(name) = get("call") {
-                        // A call of the API Calls tab, as the exported code calls it.
                         let class: String = name.split(|c: char| !c.is_ascii_alphanumeric()).filter(|w| !w.is_empty()).map(|w| w[..1].to_uppercase() + &w[1..]).collect();
                         if !is_ident(&class) || class.starts_with(|c: char| c.is_ascii_digit()) {
                             return None;

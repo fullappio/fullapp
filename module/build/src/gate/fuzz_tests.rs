@@ -1,12 +1,3 @@
-//! A small fuzz of project files (robustness): the test projects of golden/project/ and the built-in ones, mutated at
-//! random with a fixed seed (numbers made extreme, strings odd, fields removed, set to null or to another type, lists
-//! cut or repeated), go through what the editor and the agent do with a project outside the canvas: reading it,
-//! the diagnostics, the generated code, saving it, the agent's Dart pages read back. A damaged file may be refused
-//! with a message; nothing may panic.
-//!
-//! `FULLAPP_FUZZ_ROUNDS=<n>` runs more mutants per project (10 by default, a short run: 150 was run once without a
-//! panic, ~25 min).
-
 use crate::core::model::Project;
 use serde_json::Value;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -15,8 +6,6 @@ thread_local! {
     static QUIET: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// The panics this test provokes on purpose are caught and counted, not printed; only on its own thread: replacing
-/// the process's panic hook silenced the panics of every other test running meanwhile.
 pub(crate) struct QuietPanics;
 
 impl QuietPanics {
@@ -37,7 +26,6 @@ impl Drop for QuietPanics {
     }
 }
 
-/// xorshift64*: the same mutants on every run.
 struct Rng(u64);
 
 impl Rng {
@@ -70,7 +58,6 @@ fn numbers(r: &mut Rng) -> Value {
     }
 }
 
-/// Every path in `v` (object keys and list indexes) where a value is.
 fn paths(v: &Value, at: &mut Vec<String>, out: &mut Vec<Vec<String>>) {
     out.push(at.clone());
     match v {
@@ -96,7 +83,6 @@ fn get_mut<'a>(v: &'a mut Value, path: &[String]) -> Option<&'a mut Value> {
     })
 }
 
-/// One mutation at a random place; what was done, for the report.
 fn mutate(v: &mut Value, r: &mut Rng) -> String {
     let mut all = vec![];
     paths(v, &mut vec![], &mut all);
@@ -126,7 +112,6 @@ fn mutate(v: &mut Value, r: &mut Rng) -> String {
     }
 }
 
-/// What the editor and the agent do with a project outside the canvas.
 fn exercise(p: &Project) {
     let _ = crate::core::diagnostics::of_project(p);
     let _ = crate::core::diagnostics::export_groups(p);
@@ -161,7 +146,6 @@ fn seeds() -> Vec<(String, Value)> {
     out
 }
 
-/// Runs `rounds` mutants of each seed; the panics, with their seed, mutations and message.
 fn fuzz(rounds: usize) -> Vec<String> {
     let mut failures = vec![];
     let _quiet = crate::gate::fuzz_tests::QuietPanics::here();
@@ -195,8 +179,6 @@ fn damaged_project_files_never_panic() {
 const TOKENS: &[&str] = &["(", ")", "[", "]", "{", "}", "'", "\"", ",", ":", ";", "0x", "0xZZ", "1e999", "-", "--1", "\\", "\\u{", "é", "$", "${", "//", "/*",
     "null", "true", "Text(", "Page(", "id: ", "id: -1", "id: 0", "children: [", "root: ", "18446744073709551616", ".5", "5.", "1.2.3", "'''", "r'", "\n", "\t", "😀", "#", "@", "=>", "?.", "!"];
 
-/// The agent's Dart pages, damaged at random (tokens inserted, characters cut): read back, each is a page or an
-/// error with its place, never a panic.
 #[test]
 fn damaged_dart_pages_never_panic() {
     let rounds = std::env::var("FULLAPP_FUZZ_ROUNDS").ok().and_then(|n| n.parse::<usize>().ok()).unwrap_or(10) * 10;
@@ -241,9 +223,6 @@ fn damaged_dart_pages_never_panic() {
 const YAML_TOKENS: &[&str] = &[": ", "- ", "\n  ", "\n", "key: ", "inputValue: ", "-1", "1e400", "99999999999999999999", "null", "~", "[]", "{}", "[", "{", "\"",
     "'", "é", "😀", "#", "&a", "*a", "!!int", "type: Column", "type: Unknown", "Scaffold_", "0x", "true", "\t", "---", "|", ">"];
 
-/// A FlutterFlow "Download Project YAMLs" archive damaged at random (the rebuild's own YAML of the test projects, a
-/// file cut, tokens inserted, a line dropped): imported, it is a project or an error, never a panic, and the project
-/// it gives goes through the rest like any other.
 #[test]
 fn damaged_flutterflow_archives_never_panic() {
     let rounds = std::env::var("FULLAPP_FUZZ_ROUNDS").ok().and_then(|n| n.parse::<usize>().ok()).unwrap_or(10) * 2;
@@ -301,8 +280,6 @@ fn damaged_flutterflow_archives_never_panic() {
     assert!(failures.is_empty(), "{} panics:\n{}", failures.len(), failures.join("\n"));
 }
 
-/// The ZIP reader of the FlutterFlow import (its own: offsets read from the file) on archives damaged at random
-/// (bytes changed, the file cut): the files it holds, or "This file isn't a ZIP archive.", never a panic.
 #[test]
 fn damaged_zip_archives_never_panic() {
     let files = crate::export::project_yaml::files(&crate::core::model::project_from_template("Travel App", "Zip"));
@@ -320,7 +297,6 @@ fn damaged_zip_archives_never_panic() {
                 b.truncate(at);
                 steps.push(format!("cut at {at}"));
             } else if !b.is_empty() {
-                // Near the end (the directory) as often as anywhere.
                 let at = if r.below(2) == 0 { b.len() - 1 - r.below(b.len().min(200)) } else { r.below(b.len()) };
                 let v = [0x00, 0xff, 0x7f, 0x80, 0x50, 0x4b, 0x01, 0x02, 0x05, 0x06, 0x08][r.below(11)];
                 b[at] = v;

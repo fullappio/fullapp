@@ -1,5 +1,3 @@
-//! Visible feedback for the actual home-screen agent request. The illustration
-//! loops while the process runs; completion and activity come from that process.
 use crate::{ai::{builder::Role, home::Generation}, studio::*};
 use egui::{pos2, vec2, Align2, Color32, FontId, Rect, RichText, Stroke, Ui};
 use std::{path::PathBuf, time::Duration};
@@ -83,8 +81,6 @@ pub fn show(app: &mut FlowApp, ctx: &egui::Context) {
             .stroke(Stroke::new(1.0, Color32::from_rgb(69, 58, 104))).inner_margin(24))
         .show(ctx, |ui| {
         ui.set_width((ctx.content_rect().width() - 100.0).clamp(240.0, 680.0));
-        // A new egui Area starts with a 400px height estimate. Reserve the
-        // content height so its scroll viewport includes activity and controls.
         let height = (ctx.content_rect().height() - 110.0).clamp(180.0, 520.0);
         ui.set_min_height(height);
         egui::ScrollArea::vertical().id_salt("home_ai_creation_scroll")
@@ -183,8 +179,6 @@ fn illustration(ui: &mut Ui, running: bool, ready: bool, attention: bool, time: 
     for (y, width) in [(48.0, 48.0), (60.0, 64.0), (72.0, 54.0), (94.0, 64.0)] {
         painter.rect_filled(Rect::from_min_size(card.min + vec2(0.0, y), vec2(width, 6.0)), 3, Color32::from_rgb(86, 72, 122));
     }
-    // A moving highlight on the placeholder makes the waiting state visible
-    // even while the provider is silent. It never represents a percentage.
     let scan = phone.top() + 12.0 + (time * 35.0).rem_euclid(120.0);
     let clipped = painter.with_clip_rect(phone.shrink(3.0));
     for offset in 0..14 {

@@ -1,7 +1,3 @@
-//! The tabs of a widget's panel as FlutterFlow Studio 7.2.44 draws them for a Column (captures 03-column, 89 to 98):
-//! Generate Dynamic Children's form (« Generating Children from Variable »: Variable Name, Max Items, Value, then
-//! Remove | Cancel | Save). The form edits a draft of the generator, written into the widget by Save only.
-
 use crate::core::bindings::{Binding, Choice, Source};
 use crate::editor::property::column_props::{label_at, MUTED, TEXT};
 use crate::editor::property::inspector::{dynamic_name_error, DynamicChildren};
@@ -13,12 +9,10 @@ const ORANGE: Color32 = crate::core::bindings::CHIP_ORANGE;
 const FIELD_EDGE: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
 const RED: Color32 = Color32::from_rgb(0xCB, 0x4C, 0x3A);
 const ACCENT: Color32 = Color32::from_rgb(0x41, 0x36, 0xE6);
-/// Where the title's ink starts under the tab's top.
 const TITLE: f32 = 8.0;
 
 fn bold(size: f32) -> FontId { FontId::new(size, crate::render::bold_family()) }
 
-/// A one-line field in `rect` (its edge #2E333A, 8 round, the text 13 inset 10), with its hint.
 fn line_field(ui: &mut Ui, rect: Rect, id: Id, text: &mut String, hint: &str) -> egui::Response {
     let focused = ui.memory(|m| m.has_focus(id));
     ui.painter().rect(rect, CornerRadius::same(8), Color32::TRANSPARENT, Stroke::new(if focused { 1.5 } else { 1.0 }, if focused { Color32::from_rgb(0x60, 0x54, 0xEF) } else { FIELD_EDGE }), StrokeKind::Inside);
@@ -28,7 +22,6 @@ fn line_field(ui: &mut Ui, rect: Rect, id: Id, text: &mut String, hint: &str) ->
         .hint_text(egui::RichText::new(hint).color(MUTED).size(13.0)).vertical_align(egui::Align::Center).margin(vec2(0.0, 0.0)))
 }
 
-/// A button of the form's last row: its edge, its fill, its text.
 fn button(ui: &mut Ui, rect: Rect, id: Id, text: &str, color: Color32, fill: Option<Color32>, edge: Color32, strong: bool) -> egui::Response {
     let response = ui.interact(rect, id, Sense::click());
     let fill = fill.map(|f| if response.hovered() { f.gamma_multiply(0.9) } else { f }).unwrap_or(if response.hovered() { Color32::from_rgb(0x1C, 0x1F, 0x23) } else { Color32::TRANSPARENT });
@@ -38,17 +31,12 @@ fn button(ui: &mut Ui, rect: Rect, id: Id, text: &str, color: Color32, fill: Opt
     response
 }
 
-/// Generate Dynamic Children (03-column/91): the orange title, Variable Name, Max Items (« Leave empty for no
-/// limit... »), Value (« (x) UNSET » and a pencil, or the list chosen; a click lists the lists in scope), then Remove
-/// (red), Cancel and Save. The form shows the widget's generator, or an empty one; Save writes it (a value is needed),
-/// Cancel puts back what the widget has, Remove takes the generator out.
 pub fn dynamic_children(ui: &mut Ui, node: &mut Node, choices: &[Choice]) {
     let draft_id = Id::new(("dynamic-draft", node.id));
     let max_id = Id::new(("dynamic_max_items", node.id));
     let name_id = Id::new(("dynamic_variable_name", node.id));
     let stored = node.inspector.dynamic.clone();
     let saved: Option<(Option<DynamicChildren>, DynamicChildren, String)> = ui.data(|d| d.get_temp(draft_id));
-    // A form not opened yet, or the widget changed elsewhere (undo, another panel): the form shows the widget's.
     let (mut draft, mut max_text) = match saved {
         Some((owner, draft, text)) if owner == stored => (draft, text),
         _ => { let d = stored.clone().unwrap_or_default(); let t = d.max_items_text(); (d, t) }
@@ -62,7 +50,6 @@ pub fn dynamic_children(ui: &mut Ui, node: &mut Node, choices: &[Choice]) {
     label_at(ui, x, t + 28.0, "Variable Name", MUTED);
     let name_rect = Rect::from_min_size(pos2(x, t + 46.0), vec2(width, 30.0));
     if line_field(ui, name_rect, name_id, &mut draft.variable, "").changed() {
-        // Original generator build 0x1f93640: allow [a-zA-Z0-9_].
         draft.variable.retain(|c| c.is_ascii_alphanumeric() || c == '_');
     }
     let mut y = t + 93.0;
@@ -99,7 +86,6 @@ pub fn dynamic_children(ui: &mut Ui, node: &mut Node, choices: &[Choice]) {
         }
     });
     y = value_rect.bottom() + 1.0;
-    // A backend query's list is read at a JSON path.
     if let Some(binding) = draft.value.as_mut().filter(|b: &&mut Binding| b.source == Source::BackendQuery) {
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_size(pos2(x, y + 8.0), vec2(width, 70.0))));
         crate::editor::property::inspector::input_ui(&mut child, "JSON Path", binding.args.entry("path".into()).or_insert_with(|| crate::core::bindings::Input::literal(VarType::String, "$")), &[]);
@@ -132,12 +118,10 @@ pub fn dynamic_children(ui: &mut Ui, node: &mut Node, choices: &[Choice]) {
     ui.data_mut(|d| d.insert_temp(draft_id, (owner, draft, max_text)));
 }
 
-/// The lines between the blocks: from the card's edge to its edge (12 outside the content), #1C1F23.
 fn rule(ui: &Ui, x: f32, width: f32, y: f32) {
     ui.painter().hline((x - 12.0)..=(x + width + 12.0), y + 0.5, Stroke::new(1.0, Color32::from_rgb(0x20, 0x24, 0x2A)));
 }
 
-/// A block's title: its glyph (grey, 14) then the bold 13 white title 22 in, or the title alone; its ink at `ink`.
 fn title(ui: &Ui, x: f32, ink: f32, glyph: Option<char>, text: &str) -> Rect {
     let tx = if let Some(g) = glyph {
         ui.painter().text(pos2(x + 7.0, ink + 5.5), Align2::CENTER_CENTER, g.to_string(), fullapp_ui::lucide(14.0), MUTED);
@@ -146,7 +130,6 @@ fn title(ui: &Ui, x: f32, ink: f32, glyph: Option<char>, text: &str) -> Rect {
     ui.painter().text(pos2(tx, ink - 3.0), Align2::LEFT_TOP, text, bold(13.0), TEXT)
 }
 
-/// A wrapped grey note (12 on 17-point lines) whose first line's ink starts at `ink`; its height.
 fn note(ui: &Ui, x: f32, ink: f32, width: f32, text: &str) -> f32 {
     let mut job = egui::text::LayoutJob::simple(text.to_string(), FontId::proportional(12.0), MUTED, width);
     for s in &mut job.sections { s.format.line_height = Some(17.0); }
@@ -156,8 +139,6 @@ fn note(ui: &Ui, x: f32, ink: f32, width: f32, text: &str) -> f32 {
     h
 }
 
-/// « Label ⓘ ⚙ »: the ⓘ (its tooltip under it) 16 after the label, the ⚙ 40 after the ⓘ (24 after the label without
-/// ⓘ); a trash at the right end when `trash`, which returns true when clicked.
 #[allow(clippy::too_many_arguments)]
 fn docs_label(ui: &mut Ui, x: f32, width: f32, ink: f32, text: &str, info: Option<&str>, owner: u64, key: &'static str, ty: VarType, bindings: &mut crate::core::bindings::Bindings, choices: &[Choice], trash: bool) -> bool {
     let r = label_at(ui, x, ink, text, MUTED);
@@ -179,7 +160,6 @@ fn docs_label(ui: &mut Ui, x: f32, width: f32, ink: f32, text: &str, info: Optio
     response.clicked()
 }
 
-/// A 32-high field with its hint, its text 13 inset 12.
 fn docs_field(ui: &mut Ui, rect: Rect, id: Id, value: &mut String, hint: &str) -> egui::Response {
     line_field(ui, rect, id, value, hint)
 }
@@ -188,11 +168,6 @@ const DOC_INK: f32 = 14.0;
 const FOCUS_ORDER_TIP: &str = "The order in which widgets are focused when the user navigates using the keyboard. This is used to determine the order of focus traversal for accessibility.\n\nWidgets with lower order values receive focus earlier, and focus moves in ascending order.";
 const WARNINGS_TIP: &str = "If true, this will add a project warning whenever any widget that has an onTap or onLongPress action does not have a description (for accessibility). This prevents you from forgetting to add descriptions for any widgets that have actions.";
 
-/// Documentation & Accessibility (03-column/93 to 96): Documentation and its comment box (focused on opening), a line,
-/// Semantic Label (its note, « Semantic Label ⓘ ⚙ 🗑 », the « Unset » field), Advanced Semantic Properties (folded:
-/// Role's searchable list, the switches and fields), a line, Focus Configuration (Wrap in Focus Traversal Group,
-/// Focus Traversal Order ⓘ ⚙ 🗑 and its field, the focus border's rows where a border can show), a line, Project
-/// Settings (Add Warnings for Semantic Widgets). Placed at the original's pixels from the tab's top.
 pub fn documentation(editor: &mut Editor, ui: &mut Ui, choices: &[Choice]) {
     use crate::editor::property::inspector::{semantic_key, SEMANTIC_PROPERTIES, SEMANTIC_ROLES};
     ui.spacing_mut().item_spacing.y = 0.0;
@@ -206,7 +181,6 @@ pub fn documentation(editor: &mut Editor, ui: &mut Ui, choices: &[Choice]) {
     let owner_id = editor.selected.unwrap_or_default();
     let area = Rect::from_min_size(pos2(x, ink + 47.0), vec2(width, 92.0));
     let edit_id = Id::new(("docs-description", owner_id, page_selected));
-    // The comment box takes the focus when the tab opens (03-column/93).
     let opened = Id::new("docs-tab-opened");
     if ui.data(|d| d.get_temp::<u64>(opened)) != Some(owner_id) {
         ui.data_mut(|d| d.insert_temp(opened, owner_id));
@@ -241,7 +215,6 @@ pub fn documentation(editor: &mut Editor, ui: &mut Ui, choices: &[Choice]) {
         }
         let field = Rect::from_min_size(pos2(x, ink + 92.0), vec2(width, 32.0));
         docs_field(ui, field, Id::new(("semantic-label", owner)), &mut node.inspector.semantic_label, "Unset");
-        // Advanced Semantic Properties ›, folded at first.
         ink += 142.0;
         let fold_id = Id::new(("semantics_open", owner));
         let mut open = ui.data(|d| d.get_temp::<bool>(fold_id)).unwrap_or(false);
@@ -286,7 +259,6 @@ pub fn documentation(editor: &mut Editor, ui: &mut Ui, choices: &[Choice]) {
                     after_field = true;
                 }
             }
-            // The flows the widget's actions hold, as the Action Flow Editor opens them.
             let callbacks = if after_field { y + 20.0 } else { y - 6.0 };
             label_at(ui, x, callbacks, "Action Callbacks", MUTED);
             let card = Rect::from_min_size(pos2(x, callbacks + 18.0), vec2(width, 52.0));
@@ -298,7 +270,6 @@ pub fn documentation(editor: &mut Editor, ui: &mut Ui, choices: &[Choice]) {
         }
         let sep = last + 22.0;
         rule(ui, x, width, sep);
-        // Focus Configuration.
         ink = sep + 23.0;
         title(ui, x, ink, None, "Focus Configuration");
         label_at(ui, x, ink + 41.0, "Wrap in Focus Traversal Group", MUTED);
@@ -323,7 +294,6 @@ pub fn documentation(editor: &mut Editor, ui: &mut Ui, choices: &[Choice]) {
         end = bottom + 12.0;
         rule(ui, x, width, end);
     }
-    // Project Settings: an app-wide switch, shown with a widget's annotations.
     if editor.selected.is_some() {
         let ink = end + 23.0;
         title(ui, x, ink, None, "Project Settings");
@@ -338,9 +308,6 @@ pub fn documentation(editor: &mut Editor, ui: &mut Ui, choices: &[Choice]) {
     ui.allocate_exact_size(vec2(width, end + 20.0 - top), Sense::hover());
 }
 
-/// The two triggers of the Animations tab (03-column/92, 97): a #23282E well 32 high with a #2B3137 edge, the chosen
-/// one on a #16181B chip 3 inside it with a #2E333A edge; the labels bold 13, white when chosen, grey otherwise.
-/// The chosen index.
 pub fn trigger_bar(ui: &mut Ui, id: Id, labels: [&str; 2], selected: usize) -> usize {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
     let p = ui.painter().clone();
@@ -359,8 +326,6 @@ pub fn trigger_bar(ui: &mut Ui, id: Id, labels: [&str; 2], selected: usize) -> u
     chosen
 }
 
-/// The accent button the width of the panel, 32 high, 8 round: a Lucide glyph then its label (13, white).
-/// `pressed`: its list is open, the button darker (#3B2DAA, 03-column/98).
 pub fn accent_button(ui: &mut Ui, id: Id, glyph: char, label: &str, pressed: bool) -> egui::Response {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
     let response = ui.interact(rect, id, Sense::click());
@@ -376,8 +341,6 @@ pub fn accent_button(ui: &mut Ui, id: Id, glyph: char, label: &str, pressed: boo
     response
 }
 
-/// The empty trigger's card: 155 high, 10 round, a #202329 edge; the play glyph, « No animations defined » (bold 13)
-/// and its note (12, grey, centred on 17-point lines).
 pub fn no_animations(ui: &mut Ui) {
     let (card, _) = ui.allocate_exact_size(vec2(ui.available_width(), 155.0), Sense::hover());
     let p = ui.painter();
@@ -419,8 +382,6 @@ mod tests {
 
     fn dynamic(app: &FlowApp, id: u64) -> Option<crate::editor::property::inspector::DynamicChildren> { app.project.pages[0].root.find(id).unwrap().inspector.dynamic.clone() }
 
-    /// Generate Dynamic Children's form opens filled in, edits a draft: Save writes it once a list is chosen and the
-    /// name is valid, Cancel puts back the widget's, Remove takes the generator out; the export generates the children.
     #[test]
     fn dynamic_children_saves_cancels_and_removes() {
         let (ctx, mut app, id) = open(RightTab::DynamicChildren);
@@ -431,7 +392,6 @@ mod tests {
         click(&ctx, &mut app, SIZE, "App State · items");
         click(&ctx, &mut app, SIZE, "Save");
         assert!(dynamic(&app, id).is_none(), "nothing is saved without a valid name");
-        // Type the name in its field (a click 30 under Variable Name's label).
         let output = frame(&ctx, &mut app, SIZE, vec![]);
         let label = output.shapes.iter().find_map(|s| match &s.shape { egui::Shape::Text(t) if t.galley.job.text == "Variable Name" => Some(t.pos), _ => None }).unwrap();
         crate::gate::audit::ui_test::click_at(&ctx, &mut app, SIZE, label + egui::vec2(40.0, 33.0));
@@ -442,7 +402,6 @@ mod tests {
         assert_eq!(saved.value.as_ref().map(|b| b.name.as_str()), Some("items"));
         let code = crate::export::codegen::widgets_page_file(&app.project, &app.project.pages[0]).text;
         assert!(code.contains("row"), "{code}");
-        // A change then Cancel: the widget's generator is shown again.
         crate::gate::audit::ui_test::click_at(&ctx, &mut app, SIZE, label + egui::vec2(60.0, 33.0));
         type_char(&ctx, &mut app, SIZE, 's');
         click(&ctx, &mut app, SIZE, "Cancel");
@@ -451,8 +410,6 @@ mod tests {
         assert!(dynamic(&app, id).is_none());
     }
 
-    /// Documentation & Accessibility: Advanced Semantic Properties unfolds Role and its searchable list; a role chosen
-    /// is kept in the widget.
     #[test]
     fn documentation_role_list_sets_the_role() {
         let (ctx, mut app, id) = open(RightTab::Documentation);

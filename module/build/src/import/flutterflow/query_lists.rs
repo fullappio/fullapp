@@ -1,15 +1,3 @@
-//! FlutterFlow's lists generated from their own backend query: a ListView, GridView, Column, Row, Wrap or PageView
-//! whose Firestore (or Supabase) query returns a list repeats its only child for each document, without a « Generate
-//! Dynamic Children » variable; the child reads the document through `FIRESTORE_REQUEST` (`nodeKeyRef`: the list).
-//! Before, the export wrote that child once with nothing in it (Meal Planner's meals grid `MealCard(mealRef: null)`,
-//! Threads' feed « A document path must point to a valid document »), so no data of the local backend
-//! (crate::run::local_backend) showed in a list.
-//!
-//! [`rewrite`] turns such a list into an explicit generator before the archive is read: the list gets a
-//! `generatorVariable` (named as FlutterFlow names it: `gridViewMealsRecord`) over its own query, and its child's reads
-//! of the query become reads of that item (`GENERATOR_VARIABLE`, the document's fields as the item's): the reader's
-//! generated lists (`Reader::node`, `ff_import_actions`) do the rest.
-
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
 
@@ -20,8 +8,6 @@ fn text<'a>(v: &'a Value, path: &str) -> Option<&'a str> {
     v.pointer(path).and_then(Value::as_str)
 }
 
-/// Each node's children keys (`children`) and the nodes of its other slots (`slots`: an Expandable's header,
-/// collapsed and expanded, a Scaffold's body…), from a widget tree outline.
 fn tree(outline: &Value, children: &mut HashMap<String, Vec<String>>, slots: &mut HashMap<String, Vec<String>>) {
     fn walk(v: &Value, children: &mut HashMap<String, Vec<String>>, slots: &mut HashMap<String, Vec<String>>) -> Vec<String> {
         match v {
@@ -36,7 +22,6 @@ fn tree(outline: &Value, children: &mut HashMap<String, Vec<String>>, slots: &mu
                             }
                         }
                     } else if k != "key" {
-                        // Other slots (body, appBar…) are nodes too, not children of a list, but inside the node.
                         slotted.extend(walk(x, children, slots));
                     }
                 }
@@ -56,8 +41,6 @@ fn tree(outline: &Value, children: &mut HashMap<String, Vec<String>>, slots: &mu
     walk(outline, children, slots);
 }
 
-/// The node and everything inside it: its children and the nodes of its other slots (WTia2voc…'s CheckboxListTile in
-/// an Expandable's `expanded`, inside its ListView's item: its reads of the query weren't the item's).
 fn descendants(key: &str, children: &HashMap<String, Vec<String>>, slots: &HashMap<String, Vec<String>>, out: &mut Vec<String>) {
     out.push(key.to_string());
     for c in children.get(key).into_iter().chain(slots.get(key)).flatten() {
@@ -65,7 +48,6 @@ fn descendants(key: &str, children: &HashMap<String, Vec<String>>, slots: &HashM
     }
 }
 
-/// `ListView` + `meals` → `listViewMealsRecord` (Supabase: `…Row`).
 fn item_name(kind: &str, source: &str, supabase: bool) -> String {
     let mut s: String = kind.chars().next().map(|c| c.to_ascii_lowercase()).into_iter().chain(kind.chars().skip(1)).collect();
     s.push_str(&crate::export::codegen::pascal(source));
@@ -73,7 +55,6 @@ fn item_name(kind: &str, source: &str, supabase: bool) -> String {
     s
 }
 
-/// The parameters' types (pages' and components' `params`): parameter key → scalar type.
 fn parameter_types(files: &BTreeMap<String, String>) -> HashMap<String, String> {
     let mut out = HashMap::new();
     for (_, body) in files.iter().filter(|(p, _)| (p.starts_with("component/") || p.starts_with("page/")) && p.matches('/').count() == 1) {
@@ -89,8 +70,6 @@ fn parameter_types(files: &BTreeMap<String, String>) -> HashMap<String, String> 
     out
 }
 
-/// The reads of `list`'s query in a node of its template: the item's (its fields the item's fields; the document
-/// given to a DocumentReference parameter, its `reference`). Whether something changed.
 fn point_at_item(v: &mut Value, list: &str, parameter: Option<&str>, types: &HashMap<String, String>) -> bool {
     let mut changed = false;
     match v {
@@ -110,7 +89,6 @@ fn point_at_item(v: &mut Value, list: &str, parameter: Option<&str>, types: &Has
                         }
                     }
                 }
-                // The whole document given to a document reference parameter (FlutterFlow passes its reference).
                 if ops.is_empty() && parameter.and_then(|k| types.get(k)).is_some_and(|t| t == "DocumentReference") {
                     ops.push(json!({ "accessDataStructField": { "fieldIdentifier": { "name": "reference" } } }));
                 }
@@ -132,7 +110,6 @@ fn point_at_item(v: &mut Value, list: &str, parameter: Option<&str>, types: &Has
     changed
 }
 
-/// Rewrites the archive's lists generated from their own query (see the module's documentation): how many.
 pub fn rewrite(files: &mut BTreeMap<String, String>) -> usize {
     let outlines: Vec<String> = files.keys().filter(|k| k.ends_with("-widget-tree-outline.yaml")).cloned().collect();
     let types = parameter_types(files);
@@ -168,7 +145,6 @@ pub fn rewrite(files: &mut BTreeMap<String, String>) -> usize {
             let query_source = if supabase { "POSTGRES_QUERY" } else { "FIRESTORE_REQUEST" };
             node["generatorVariable"] = json!({ "identifier": { "name": item }, "variable": { "source": query_source, "baseVariable": { "firestore": {} }, "nodeKeyRef": { "key": key } } });
             files.insert(path, node.to_string());
-            // The template and everything in it: its own file, its folder (its actions).
             let mut inside = vec![];
             descendants(&kids[0], &children, &slots, &mut inside);
             for d in inside {
@@ -192,7 +168,6 @@ pub fn rewrite(files: &mut BTreeMap<String, String>) -> usize {
 mod tests {
     use super::*;
 
-    /// Meal Planner's dashboard: a GridView querying `meals`, its MealCard given the document (`mealRef`).
     #[test]
     fn a_list_of_its_own_query_generates_its_child() {
         let mut files = BTreeMap::new();
@@ -200,10 +175,8 @@ mod tests {
         files.insert(format!("{dir}.yaml"), r#"{"node":{"key":"Scaffold_d","body":{"key":"Column_c","children":[{"key":"GridView_g","children":[{"key":"Container_m"}]}]}}}"#.to_string());
         files.insert(format!("{dir}/node/id-GridView_g.yaml"), r#"{"key":"GridView_g","type":"GridView","databaseRequest":{"returnParameter":{"dataType":{"listType":{"scalarType":"Document"},"subType":{"collectionIdentifier":{"name":"meals"}}}},"firestore":{"collectionIdentifier":{"name":"meals"}}}}"#.to_string());
         files.insert(format!("{dir}/node/id-Container_m.yaml"), r#"{"key":"Container_m","type":"Container","parameterValues":{"parameterPasses":{"k1":{"paramIdentifier":{"name":"mealRef","key":"k1"},"variable":{"source":"FIRESTORE_REQUEST","baseVariable":{"firestore":{}},"nodeKeyRef":{"key":"GridView_g"}}},"k2":{"paramIdentifier":{"name":"meal","key":"k2"},"variable":{"source":"FIRESTORE_REQUEST","baseVariable":{"firestore":{}},"nodeKeyRef":{"key":"GridView_g"}}}}}}"#.to_string());
-        // The component's parameters: a reference, a document.
         files.insert("component/id-Container_card.yaml".into(), r#"{"params":{"k1":{"identifier":{"name":"mealRef","key":"k1"},"dataType":{"scalarType":"DocumentReference"}},"k2":{"identifier":{"name":"meal","key":"k2"},"dataType":{"scalarType":"Document"}}}}"#.to_string());
         files.insert(format!("{dir}/node/id-Container_m/trigger_actions/id-0.yaml"), r#"{"x":{"source":"FIRESTORE_REQUEST","operations":[{"accessDocumentField":{"fieldIdentifier":{"name":"meal_name"}}}],"nodeKeyRef":{"key":"GridView_g"}}}"#.to_string());
-        // A Column of one child without a query: unchanged.
         files.insert(format!("{dir}/node/id-Column_c.yaml"), r#"{"key":"Column_c","type":"Column"}"#.to_string());
         assert_eq!(rewrite(&mut files), 1);
         let grid: Value = serde_json::from_str(&files[&format!("{dir}/node/id-GridView_g.yaml")]).unwrap();
@@ -212,17 +185,13 @@ mod tests {
         let pass = card.pointer("/parameterValues/parameterPasses/k1/variable").unwrap();
         assert_eq!(pass["source"], "GENERATOR_VARIABLE");
         assert_eq!(pass.pointer("/operations/0/accessDataStructField/fieldIdentifier/name").and_then(Value::as_str), Some("reference"));
-        // A Document parameter (Meal Planner's MealCard « mealRef »): the document itself.
         assert_eq!(card.pointer("/parameterValues/parameterPasses/k2/variable/operations").and_then(Value::as_array).map(Vec::len), Some(0));
         let action: Value = serde_json::from_str(&files[&format!("{dir}/node/id-Container_m/trigger_actions/id-0.yaml")]).unwrap();
         assert_eq!(action.pointer("/x/operations/0/accessDataStructField/fieldIdentifier/name").and_then(Value::as_str), Some("meal_name"));
         assert!(!files[&format!("{dir}/node/id-Column_c.yaml")].contains("generatorVariable"));
-        // Read again: nothing more to rewrite.
         assert_eq!(rewrite(&mut files), 0);
     }
 
-    /// WTia2voc…'s `detalhes`: the ListView's item holds an Expandable whose `expanded` slot holds a CheckboxListTile
-    /// titled with the document's `nomePacote`; it was left reading the query (`Text('[nomePacote]')`).
     #[test]
     fn the_nodes_of_a_slot_inside_the_item_read_the_item() {
         let mut files = BTreeMap::new();

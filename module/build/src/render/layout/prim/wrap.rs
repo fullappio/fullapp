@@ -1,6 +1,3 @@
-//! `rendering/wrap.dart` `RenderWrap`: `_computeRuns` (:734), `_positionChildren` (:772), `performLayout` (:708),
-//! `_computeDryLayout` (:656), intrinsics (:511), `computeDryBaseline` (:617).
-
 use super::{dry_baseline, intrinsic, layout, min_baseline, Intrinsic};
 use crate::render::layout::geom::{Axis, Constraints, Offset, Size, TextBaseline, TextDirection, VerticalDirection, PRECISION_ERROR_TOLERANCE};
 use crate::render::layout::tree::{BoxId, BoxTree, Overflow};
@@ -17,7 +14,6 @@ pub enum WrapAlignment {
 }
 
 impl WrapAlignment {
-    /// `WrapAlignment._distributeSpace` (wrap.dart:95).
     pub fn distribute_space(self, free: f64, item_spacing: f64, count: usize, flipped: bool) -> (f64, f64) {
         use WrapAlignment::*;
         let n = count as f64;
@@ -68,12 +64,10 @@ pub struct WrapSpec {
     pub cross_axis_alignment: WrapCrossAlignment,
     pub text_direction: TextDirection,
     pub vertical_direction: VerticalDirection,
-    /// `clipBehavior != Clip.none` (default none; paint only).
     pub clip: bool,
 }
 
 impl WrapSpec {
-    /// `_areAxesFlipped`: (main, cross).
     fn axes_flipped(&self) -> (bool, bool) {
         let h = self.text_direction == TextDirection::Rtl;
         let v = self.vertical_direction == VerticalDirection::Up;
@@ -82,7 +76,6 @@ impl WrapSpec {
             Axis::Vertical => (v, h),
         }
     }
-    /// The children's constraints and the main-axis limit.
     fn child_constraints(&self, c: Constraints) -> (Constraints, f64) {
         match self.direction {
             Axis::Horizontal => (Constraints::max(c.max_w, f64::INFINITY), c.max_w),
@@ -91,7 +84,6 @@ impl WrapSpec {
     }
 }
 
-/// `_RunMetrics`: main / cross extents, child count, leading child (index in the children).
 #[derive(Clone, Copy, Debug)]
 struct Run {
     main: f64,
@@ -100,14 +92,12 @@ struct Run {
     leading: usize,
 }
 
-/// `_computeRuns`: (children main, children cross) and the runs.
 fn compute_runs(t: &mut BoxTree, id: BoxId, spec: &WrapSpec, c: Constraints, dry: bool) -> ((f64, f64), Vec<Run>) {
     let children = t.nodes[id.index()].children.clone();
     let (cc, limit) = spec.child_constraints(c);
     let (flip_main, _) = spec.axes_flipped();
     let dir = spec.direction;
     let mut runs: Vec<Run> = Vec::new();
-    // `childrenAxisSize` accumulates the runs flipped: (sum of run cross extents, max of run main extents).
     let (mut acc_sum, mut acc_max): (f64, f64) = (0.0, 0.0);
     for (i, &child) in children.iter().enumerate() {
         let s = layout(t, child, cc, dry);
@@ -115,7 +105,6 @@ fn compute_runs(t: &mut BoxTree, id: BoxId, spec: &WrapSpec, c: Constraints, dry
         let new_run = match runs.last_mut() {
             None => Some(Run { main: m, cross: x, count: 1, leading: i }),
             Some(run) => {
-                // `_RunMetrics.tryAddingNewChild`.
                 if run.main + m + spec.spacing - limit > PRECISION_ERROR_TOLERANCE {
                     Some(Run { main: m, cross: x, count: 1, leading: i })
                 } else {
@@ -144,14 +133,11 @@ fn compute_runs(t: &mut BoxTree, id: BoxId, spec: &WrapSpec, c: Constraints, dry
     ((acc_max, acc_sum), runs)
 }
 
-/// How `_positionChildren` reads sizes and what it does with each position.
 enum Positioner<'a> {
     Real,
-    /// `findHighestBaseline` of `computeDryBaseline`.
     DryBaseline { cc: Constraints, which: TextBaseline, result: &'a mut Option<f64> },
 }
 
-/// `_positionChildren` (wrap.dart:772).
 fn position_children(
     t: &mut BoxTree,
     id: BoxId,
@@ -199,7 +185,6 @@ fn position_children(
     }
 }
 
-/// `_AxisSize.applyConstraints`.
 fn apply_constraints(spec: &WrapSpec, c: Constraints, main: f64, cross: f64) -> (f64, f64) {
     let effective = match spec.direction {
         Axis::Horizontal => c,
@@ -209,7 +194,6 @@ fn apply_constraints(spec: &WrapSpec, c: Constraints, main: f64, cross: f64) -> 
     (s.w, s.h)
 }
 
-/// `_computeDryLayout` (wrap.dart:656): a separate algorithm in Flutter (no precision tolerance).
 fn dry_size(t: &mut BoxTree, id: BoxId, spec: &WrapSpec, c: Constraints) -> Size {
     let children = t.nodes[id.index()].children.clone();
     let (cc, limit) = spec.child_constraints(c);
@@ -276,7 +260,6 @@ pub(super) fn baseline_dry(t: &mut BoxTree, id: BoxId, spec: &WrapSpec, c: Const
     let (children_size, runs) = compute_runs(t, id, spec, c, true);
     let container = apply_constraints(spec, c, children_size.0, children_size.1);
     let mut result = None;
-    // Flutter passes the children's size where `_positionChildren` expects the free space (wrap.dart:640).
     position_children(t, id, spec, &runs, children_size, container, Positioner::DryBaseline { cc, which, result: &mut result });
     result
 }

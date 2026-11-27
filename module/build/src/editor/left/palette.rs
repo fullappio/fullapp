@@ -1,10 +1,3 @@
-//! The Widget Palette (the rail's first icon, « Add Elements ») as FlutterFlow Studio 7.2.44 draws it in a 1600 × 1000
-//! window (evidence/parite/widgets/flutterflow/01-palette, project mytesta): its tabs (Built-in, Components, Templates,
-//! Theme widgets) in a well, Detach palette and « + », the search with Grid view / List view, the collapsible sections
-//! of tiles or rows, the search's TOP RESULTS, MARKETPLACE and « Request Widget », the Templates' sections and Use My
-//! Theme. The same body serves the docked column, the detached window and the palette « Add a child to this widget »
-//! opens from the Widget Tree.
-
 use crate::render::widget_icons::IconPaint;
 use crate::studio::*;
 use crate::core::model::*;
@@ -46,44 +39,29 @@ impl PaletteState {
     }
 }
 
-// ---------------------------------------------------------------- measures (01-palette/01-palette-haut)
-
-/// The cards' fill and edge (the explorer's).
 const CARD_FILL: Color32 = crate::editor::left::CARD_FILL;
 const CARD_EDGE: Color32 = crate::editor::left::CARD_EDGE;
-/// The tabs' and the views' well, a tile's edge, a tile under the pointer.
 const WELL: Color32 = Color32::from_rgb(0x1B, 0x1E, 0x22);
 const TILE_EDGE: Color32 = Color32::from_rgb(0x1E, 0x21, 0x25);
 const TILE_HOVER: Color32 = Color32::from_rgb(0x23, 0x27, 0x2D);
 const BUTTON_HOVER: Color32 = Color32::from_rgb(0x23, 0x28, 0x2E);
-/// Glyphs and names (#919AA4), a section's title (#6C737B), white.
 const INK: Color32 = Color32::from_rgb(0x91, 0x9A, 0xA4);
 const SECTION_INK: Color32 = INK;
 const WHITE: Color32 = Color32::from_rgb(0xF3, 0xF5, 0xF8);
 const PLUS_GLYPH: Color32 = Color32::from_rgb(0x8B, 0x95, 0x9D);
-/// The search field's edge, lit with a query or the focus.
 const SEARCH_EDGE: Color32 = Color32::from_rgb(0x21, 0x25, 0x29);
 const SEARCH_FOCUS: Color32 = Color32::from_rgb(0x60, 0x54, 0xF0);
-/// « Request Widget ».
 const REQUEST_FILL: Color32 = Color32::from_rgb(0x4B, 0x39, 0xEF);
-/// The line between « No Results » and « Not seeing the widget you want? ».
 const RULE: Color32 = Color32::from_rgb(0x1F, 0x22, 0x26);
 
-/// Inside margin of the card: the well, the search and the tiles start 13 in.
 const MARGIN: f32 = 13.0;
-/// The content's first section title 8 under the list's top (the search's foot).
 const LIST_TOP_PAD: f32 = 8.0;
-/// A section's title row: 37 high, its capitals centred 20.5 down.
 const SECTION_ROW: f32 = 37.0;
 const SECTION_CAP: f32 = 20.5;
-/// Tiles: 3 a row in 296, 6 apart, 82 high in a 1600 window (aspect 1.15).
 const GRID_GAP: f32 = 6.0;
 const GRID_PITCH: f32 = 90.0;
 pub use crate::verified::PALETTE_TILE_ASPECT;
-/// Under a section's tiles before the next title; the list view's rows start 4 higher and end 2.5 nearer.
 const GRID_FOOT: f32 = 4.0;
-/// The Widget Tree's palette (65-appbar/00, 66-fab/00): its first title 4.5 nearer the search, its tiles 7 apart and
-/// 73 high, 1.5 lower under their title, 4.5 more under them.
 const POPOVER_TOP_PAD: f32 = 3.5;
 const POPOVER_GAP: f32 = 7.0;
 const POPOVER_TILE: f32 = 73.0;
@@ -92,7 +70,6 @@ const POPOVER_FOOT: f32 = 8.0;
 const LIST_HEAD: f32 = 0.5;
 const LIST_FOOT: f32 = 1.0;
 const LIST_ROW: f32 = 34.0;
-/// MARKETPLACE's tiles: 112 high, 12 apart.
 const MARKET_TILE: f32 = 112.0;
 const MARKET_GAP: f32 = 12.0;
 
@@ -100,26 +77,20 @@ fn inter(size: f32) -> FontId { FontId::new(size, egui::FontFamily::Name("storyb
 fn semibold(size: f32) -> FontId { FontId::new(size, egui::FontFamily::Name("storyboard-bold".into())) }
 fn lucide(size: f32) -> FontId { FontId::new(size, egui::FontFamily::Name("lucide-light".into())) }
 
-/// How many tiles a row holds in `width` (the original's 90-point pitch, at least 3).
 pub fn palette_columns(width: f32) -> usize {
     (width / GRID_PITCH).floor().max(3.0) as usize
 }
 
-/// Where the palette is drawn: the left column, the detached window, or the palette « Add a child to this widget » opens
-/// beside the Widget Tree (no Detach, no views: the search is the row's whole width).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Place { Docked, Floating, Popover }
 
-/// The palette's tab: 0 Built-in, 1 Components, 2 Templates, 3 Theme widgets.
 const TAB: &str = "palette_tab";
-/// The detached palette is open.
 pub const FLOATING: &str = "palette_detached";
 
 fn tab_of(editor: &Editor, ctx: &egui::Context) -> usize {
     if editor.left == LeftTab::Components { 1 } else { ctx.data_mut(|d| d.get_temp::<usize>(egui::Id::new(TAB)).unwrap_or(0)) }
 }
 
-/// The left column on the palette: one card the column's height (52-373 × 45-965 in a 1600 × 1000 window).
 pub fn panel(schema: &mut SchemaUi, canvas: &mut CanvasView, left_panel: &mut LeftPanel, palette: &mut PaletteState, editor: &mut Editor, ui: &mut Ui) {
     let card = ui.available_rect_before_wrap();
     ui.allocate_rect(card, Sense::hover());
@@ -127,13 +98,11 @@ pub fn panel(schema: &mut SchemaUi, canvas: &mut CanvasView, left_panel: &mut Le
     body(schema, canvas, left_panel, palette, editor, ui, card, card.top(), Place::Docked);
 }
 
-/// The palette in `frame` (its left, right and foot), its head starting at `top` (the tabs' well 13 under it).
 pub fn body(schema: &mut SchemaUi, canvas: &mut CanvasView, left_panel: &mut LeftPanel, palette: &mut PaletteState, editor: &mut Editor, ui: &mut Ui, frame: Rect, top: f32, place: Place) {
     let ctx = ui.ctx().clone();
     let mut tab = tab_of(editor, &ctx);
     let left = frame.left() + MARGIN;
     let right = frame.right() - MARGIN;
-    // The tabs in their well: 148 × 32, each cell 36 wide, the one shown lit in the card's fill.
     let well = Rect::from_min_size(pos2(left, top + MARGIN), vec2(148.0, 32.0));
     ui.painter().rect_filled(well, 8, WELL);
     for (index, (glyph, tip)) in [('\u{ef37}', "Built-in FullApp widgets"), ('\u{e915}', "Components and custom widgets defined in this project"),
@@ -153,7 +122,6 @@ pub fn body(schema: &mut SchemaUi, canvas: &mut CanvasView, left_panel: &mut Lef
         response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, tip));
         crate::editor::left::tip_at(ui, &response, tip, pos2(cell.center().x, well.bottom() + 10.0), Align2::CENTER_TOP, 365.0);
         if response.clicked() && tab != index {
-            // Back on Templates, its list is at the top and its sections folded but UI ELEMENTS (step 82).
             if index == 2 { reset_templates(&ctx); }
             tab = index;
             if place == Place::Docked { editor.left = if index == 1 { LeftTab::Components } else { LeftTab::Palette }; }
@@ -161,7 +129,6 @@ pub fn body(schema: &mut SchemaUi, canvas: &mut CanvasView, left_panel: &mut Lef
         }
     }
     ctx.data_mut(|d| d.insert_temp(egui::Id::new(TAB), tab));
-    // « + »: 32 square, outlined, 13 from the edge; Detach palette 20 left of it (docked only).
     let plus = Rect::from_min_size(pos2(right - 32.0, top + MARGIN), vec2(32.0, 32.0));
     let add = ui.interact(plus, ui.id().with(("palette_add", place)), Sense::click());
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("explorer_control", "Add Page, Component, Custom Code, or Flow")), plus));
@@ -178,12 +145,10 @@ pub fn body(schema: &mut SchemaUi, canvas: &mut CanvasView, left_panel: &mut Lef
         response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Detach palette"));
         crate::editor::left::tip_at(ui, &response, "Detach palette", pos2(detach.center().x, detach.bottom() + 10.0), Align2::CENTER_TOP, 365.0);
         if response.clicked() {
-            // The palette floats over the canvas as « Add Elements »; the column shows the explorer (step 101).
             ctx.data_mut(|d| d.insert_temp(egui::Id::new(FLOATING), true));
             editor.left = LeftTab::Pages;
         }
     }
-    // The search: 32 high, 44 under the well's top; Grid view and List view in a well at its right on Built-in.
     let views = tab == 0 && place != Place::Popover;
     let search_top = top + MARGIN + 44.0 + if place == Place::Popover { 1.0 } else { 0.0 };
     let field = Rect::from_min_max(pos2(left, search_top), pos2(if views { right - 84.0 } else { right }, search_top + 32.0));
@@ -206,7 +171,6 @@ pub fn body(schema: &mut SchemaUi, canvas: &mut CanvasView, left_panel: &mut Lef
             if response.clicked() { palette.select_view(editor.path.as_deref(), list); }
         }
     }
-    // The list under the search, to the card's foot; Templates keep Use My Theme under it.
     let foot = if tab == 2 { frame.bottom() - 41.0 } else { frame.bottom() - 1.0 };
     let list = Rect::from_min_max(pos2(left, field.bottom() + 1.0), pos2(frame.right() - 2.0, foot));
     if tab == 2 { use_my_theme(ui, frame, place); }
@@ -216,8 +180,6 @@ pub fn body(schema: &mut SchemaUi, canvas: &mut CanvasView, left_panel: &mut Lef
     let style = child.style_mut();
     style.spacing.scroll = egui::style::ScrollStyle { bar_width: 4.0, floating_allocated_width: 0.0, bar_inner_margin: 2.0, bar_outer_margin: 0.0, ..egui::style::ScrollStyle::floating() };
     style.spacing.item_spacing = vec2(0.0, 0.0);
-    // Its bar shows a moment after a click or a turn of the wheel in it (96-section-frequents-repliee), not on a mere
-    // hover (17-hover-tuile-text).
     let active_id = egui::Id::new(("palette_scroll_active", place));
     let now = ui.input(|i| i.time);
     if ui.rect_contains_pointer(list) && ui.input(|i| i.pointer.any_pressed() || i.raw_scroll_delta != egui::Vec2::ZERO) { ctx.data_mut(|d| d.insert_temp(active_id, now)); }
@@ -238,11 +200,8 @@ pub fn body(schema: &mut SchemaUi, canvas: &mut CanvasView, left_panel: &mut Lef
     });
 }
 
-/// The search field: 32 high, the Lucide magnifier 16 in, the text 31 in; lit violet with the focus or a query, an ×
-/// clearing it (the focus stays). Escape leaves it as it is (step 95).
 fn search(ui: &mut Ui, rect: Rect, text: &mut String, hint: &str, id: egui::Id) -> egui::Response {
     let focused = ui.memory(|m| m.has_focus(id));
-    // Violet while it has the focus only (65-appbar/00: a query typed, the focus gone, grey).
     let lit = focused;
     ui.painter().rect(rect, 8, CARD_FILL, Stroke::new(1.0, if lit { SEARCH_FOCUS } else { SEARCH_EDGE }), StrokeKind::Inside);
     ui.painter().text(pos2(rect.left() + 16.0, rect.center().y), Align2::CENTER_CENTER, fullapp_ui::control::icon::SEARCH.to_string(), lucide(14.0), INK);
@@ -254,9 +213,7 @@ fn search(ui: &mut Ui, rect: Rect, text: &mut String, hint: &str, id: egui::Id) 
         .hint_text(egui::RichText::new(hint).font(font).color(INK)).margin(egui::Margin::ZERO)
         .vertical_align(egui::Align::Center).desired_width(text_rect.width());
     let response = child.add_sized(text_rect.size(), edit);
-    // Escape neither clears the query nor leaves the field (step 95).
     if response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Escape)) { response.request_focus(); }
-    // A field asked to take the focus as it opens (the palette « Add a child to this widget » opens).
     let autofocus = egui::Id::new(("search_autofocus", "Search widget..."));
     if ui.ctx().data_mut(|d| d.get_temp::<bool>(autofocus)).unwrap_or(false) {
         if response.has_focus() { ui.ctx().data_mut(|d| d.remove::<bool>(autofocus)); } else { response.request_focus(); }
@@ -274,10 +231,6 @@ fn search(ui: &mut Ui, rect: Rect, text: &mut String, hint: &str, id: egui::Id) 
     response
 }
 
-// ---------------------------------------------------------------- sections
-
-/// A section's title: its capitals spaced, a chevron at the right (› folded); a click folds or unfolds it.
-/// Returns whether it is open.
 fn section_title(ui: &mut Ui, salt: impl std::hash::Hash, name: &str, default_open: bool) -> bool {
     let id = egui::Id::new(("palette_section", salt, name));
     let mut open = ui.ctx().data_mut(|d| d.get_temp::<bool>(id)).unwrap_or(default_open);
@@ -291,14 +244,12 @@ fn section_title(ui: &mut Ui, salt: impl std::hash::Hash, name: &str, default_op
     open
 }
 
-/// FREQUENTLY USED ELEMENTS…: Inter 12.5 in capitals, 0.9 between letters.
 fn section_galley(ui: &Ui, name: &str) -> std::sync::Arc<egui::Galley> {
     let job = egui::text::LayoutJob::single_section(name.to_uppercase(), egui::TextFormat {
         font_id: inter(12.5), color: SECTION_INK, extra_letter_spacing: 0.5, ..Default::default() });
     ui.painter().layout_job(job)
 }
 
-/// The tiles' names: Inter 12.5, the part matching the search in SemiBold white (« Icon**Button** »).
 fn name_job(label: &str, query: &str, size: f32, width: Option<f32>, ellipsis: bool) -> egui::text::LayoutJob {
     let mut job = egui::text::LayoutJob::default();
     let q = query.trim().to_lowercase();
@@ -324,12 +275,9 @@ fn name_job(label: &str, query: &str, size: f32, width: Option<f32>, ellipsis: b
     job
 }
 
-/// What a tile adds: a widget, or a page element (its key, its tile's name, its name in the tree's palette).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Hit { Widget(Kind), Page(&'static str, &'static str, &'static str) }
 
-/// The page elements as their tiles read (PAGE ELEMENTS: AppBar, FAB, Drawer, EndDrawer; the Widget Tree's palette
-/// names the FAB in full: 66-fab/00-recherche-fab).
 const PAGE_TILES: [(&str, &str, &str); 4] = [("AppBar", "AppBar", "AppBar"), ("FloatingActionButton", "FAB", "FloatingActionButton"),
     ("Drawer", "Drawer", "Drawer"), ("End Drawer", "EndDrawer", "EndDrawer")];
 
@@ -347,7 +295,6 @@ impl Hit {
     }
 }
 
-/// Built-in: the sections, or the search's TOP RESULTS, the sections holding a match, MARKETPLACE and the request.
 fn built_in(palette: &mut PaletteState, editor: &mut Editor, ui: &mut Ui, width: f32, place: Place) {
     let query = palette.query.trim().to_string();
     ui.add_space(if place == Place::Popover { POPOVER_TOP_PAD } else { LIST_TOP_PAD });
@@ -358,8 +305,6 @@ fn built_in(palette: &mut PaletteState, editor: &mut Editor, ui: &mut Ui, width:
         scored.into_iter().map(|(_, _, h)| h).collect()
     };
     let mut sections: Vec<(&str, Vec<Hit>)> = vec![];
-    // The Widget Tree's palette lists a VerticalDivider in its section only for a Row; the search's TOP RESULTS still
-    // has it (widgets/flutterflow/11-verticaldivider/00-refus-dans-column: TOP RESULTS alone).
     let target = ui.ctx().data_mut(|d| d.get_temp::<u64>(egui::Id::new("palette_add_target")));
     let off_row = place == Place::Popover && target.and_then(|t| editor.root().and_then(|r| r.find(t))).is_some_and(|n| n.kind != Kind::Row);
     let mut listed: Vec<Hit> = vec![];
@@ -374,7 +319,6 @@ fn built_in(palette: &mut PaletteState, editor: &mut Editor, ui: &mut Ui, width:
         return;
     }
     if !query.is_empty() {
-        // TOP RESULTS: the three best widgets or page elements; they stay in their sections too.
         let mut seen = vec![];
         let all: Vec<Hit> = sections.iter().flat_map(|(_, h)| h.iter().copied()).chain(ranked(listed.clone())).filter(|h| { let new = !seen.contains(h); seen.push(*h); new }).collect();
         let top: Vec<Hit> = ranked(all).into_iter().take(3).collect();
@@ -385,13 +329,10 @@ fn built_in(palette: &mut PaletteState, editor: &mut Editor, ui: &mut Ui, width:
         if section_title(ui, place, name, true) { hits_block(palette, editor, ui, name, &hits, width, place, &query); }
     }
     if !market.is_empty() && section_title(ui, place, "Marketplace", true) { market_block(editor, ui, &market, width); }
-    // In the Widget Tree's palette 32 under where another section would start (11-verticaldivider/00, 60-stickyheader/00).
     if !query.is_empty() { request_footer(ui, width, if place == Place::Popover { 42.0 } else { 70.0 }); }
-    // The list ends 56 under the last section (07-palette-defile, 88-vue-liste-defile).
     else { ui.add_space(56.0); }
 }
 
-/// A section's tiles (3 a row) or rows (List view).
 fn hits_block(palette: &mut PaletteState, editor: &mut Editor, ui: &mut Ui, section: &str, hits: &[Hit], width: f32, place: Place, query: &str) {
     if palette.list && place != Place::Popover {
         ui.add_space(LIST_HEAD);
@@ -400,14 +341,11 @@ fn hits_block(palette: &mut PaletteState, editor: &mut Editor, ui: &mut Ui, sect
         return;
     }
     let columns = palette_columns(width);
-    // The Widget Tree's palette: tiles 7 apart, 73 high, 1.5 lower under their title and 4.5 more under them
-    // (65-appbar/00-refus-appbar-existe: 85.7 × 73 in 271).
     let popover = place == Place::Popover;
     let (gap, width) = if popover { (POPOVER_GAP, width - 1.0) } else { (GRID_GAP, width) };
     let tile_w = (width - gap * (columns - 1) as f32) / columns as f32;
     let tile_h = if popover { POPOVER_TILE } else { tile_w / PALETTE_TILE_ASPECT };
     if popover { ui.add_space(POPOVER_HEAD); }
-    // The block at once: rows 88.33 apart in the column (01-palette-haut), the cursor not rounding each row.
     let rows = hits.len().div_ceil(columns);
     let (block, _) = ui.allocate_exact_size(vec2(width, rows as f32 * tile_h + rows.saturating_sub(1) as f32 * gap), Sense::hover());
     for (i, chunk) in hits.chunks(columns).enumerate() {
@@ -423,12 +361,8 @@ fn hit_icon(hit: Hit) -> Option<crate::render::widget_icons::WidgetIcon> {
     match hit { Hit::Widget(kind) => Some(kind.icon()), Hit::Page(key, _, _) => crate::render::widget_icons::page_element(key) }
 }
 
-/// A tile: edged, its glyph 31 down, its name 57 down (cut with « … »; a page element's long name only clipped);
-/// under the pointer lighter and white (17-hover-tuile-text). A tile is dragged onto the page; in the Widget Tree's
-/// palette a click adds it.
 fn tile(editor: &mut Editor, ui: &mut Ui, section: &str, rect: Rect, hit: Hit, place: Place, query: &str) {
     let response = ui.interact(rect, ui.id().with(("palette_tile", section, hit_key(hit))), Sense::click_and_drag());
-    // After a refusal the palette is drawn again: no hover until the pointer moves (11-verticaldivider/00).
     let pointer = ui.input(|i| i.pointer.latest_pos());
     let refused_at = ui.ctx().data(|d| d.get_temp::<egui::Pos2>(egui::Id::new(REFUSED_AT)));
     let still = refused_at.is_some() && refused_at == pointer;
@@ -436,13 +370,10 @@ fn tile(editor: &mut Editor, ui: &mut Ui, section: &str, rect: Rect, hit: Hit, p
     let hovered = response.hovered() && !ui.input(|i| i.pointer.any_down()) && !still;
     ui.painter().rect(rect, 8, if hovered { TILE_HOVER } else { CARD_FILL }, Stroke::new(1.0, TILE_EDGE), StrokeKind::Inside);
     let ink = if hovered { WHITE } else { INK };
-    // The Widget Tree's palette draws its tiles smaller (65-appbar/00: glyph 18 at 23, name at 47).
     let (glyph_y, glyph_size, name_y, name_size) = if place == Place::Popover { (23.0, 18.0, 47.0, 12.0) } else { (31.0, 26.0, 57.0, 12.5) };
     if let Some(icon) = hit_icon(hit) { icon.paint(ui.painter(), pos2(rect.center().x, rect.top() + glyph_y), glyph_size, ink); }
     let label = hit.label(place);
     let ellipsis = !matches!(hit, Hit::Page(..)) || place != Place::Popover;
-    // A page element's name is not marked by the search (65-appbar/00: « AppBar » plain), its long name only clipped.
-    // Nor a widget's in the Widget Tree's palette (11-verticaldivider/00, 60-stickyheader/00: « VerticalDivider » plain, whole).
     let marked = if matches!(hit, Hit::Page(..)) || place == Place::Popover { "" } else { query };
     let mut job = name_job(label, marked, name_size, ellipsis.then_some(rect.width() - 4.0), ellipsis);
     if hovered { for s in &mut job.sections { s.format.color = WHITE; } }
@@ -453,7 +384,6 @@ fn tile(editor: &mut Editor, ui: &mut Ui, section: &str, rect: Rect, hit: Hit, p
     activate(editor, ui, &response, hit);
 }
 
-/// A row of List view: its glyph 17 in, its whole name 32 in.
 fn row(editor: &mut Editor, ui: &mut Ui, section: &str, hit: Hit, width: f32, place: Place, query: &str) {
     let (rect, _) = ui.allocate_exact_size(vec2(width, LIST_ROW), Sense::hover());
     let response = ui.interact(rect, ui.id().with(("palette_row", section, hit_key(hit))), Sense::click_and_drag());
@@ -474,11 +404,8 @@ fn hit_key(hit: Hit) -> String {
     match hit { Hit::Widget(kind) => format!("{kind:?}"), Hit::Page(key, _, _) => key.to_string() }
 }
 
-/// Where the pointer was when the Widget Tree's palette refused a widget (`activate`, `tile`).
 const REFUSED_AT: &str = "palette_refused_at";
 
-/// A drag carries the tile; a click adds it only in the Widget Tree's palette (02-arbre/33), a page element on the page
-/// (a 2nd AppBar refused: 65-appbar/00-refus-appbar-existe).
 fn activate(editor: &mut Editor, ui: &Ui, response: &egui::Response, hit: Hit) {
     if response.drag_started() {
         egui::DragAndDrop::set_payload(ui.ctx(), match hit { Hit::Widget(kind) => DragItem::New(kind), Hit::Page(key, _, _) => DragItem::PageElement(key) });
@@ -489,8 +416,6 @@ fn activate(editor: &mut Editor, ui: &Ui, response: &egui::Response, hit: Hit) {
         Hit::Widget(kind) => {
             let index = editor.root().and_then(|r| r.find(target)).map(|n| n.children.len()).unwrap_or(0);
             editor.add_kind(kind, Some((target, index)));
-            // Refused (« VerticalDivider can only be added to Row »): the page is selected, the palette stays open
-            // on its search (widgets/flutterflow/11-verticaldivider/00-refus-dans-column).
             if editor.selected.is_some() {
                 editor.collapsed.remove(&target);
                 ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("palette_added"), true));
@@ -509,10 +434,6 @@ fn activate(editor: &mut Editor, ui: &Ui, response: &egui::Response, hit: Hit) {
     }
 }
 
-// ---------------------------------------------------------------- search: marketplace, request, no results
-
-/// MARKETPLACE: the original lists FlutterFlow's online marketplace (its servers); here the local marketplace's widget
-/// blocks and components that match, in the same tiles.
 fn marketplace(query: &str) -> Vec<crate::marketplace::Item> {
     let catalog = crate::marketplace::cached();
     let mut items = crate::marketplace::find(&catalog, crate::marketplace::ItemKind::Element, "All", query);
@@ -547,8 +468,6 @@ fn market_block(editor: &mut Editor, ui: &mut Ui, items: &[crate::marketplace::I
     ui.add_space(GRID_FOOT);
 }
 
-/// « Not seeing the widget you want? » `gap` under the results, « + Request Widget » 57.5 under it (a request goes to
-/// FlutterFlow's team: its dialog, crate::editor::left::request_widget_dialog).
 fn request_footer(ui: &mut Ui, width: f32, gap: f32) {
     ui.add_space(gap);
     let (line, _) = ui.allocate_exact_size(vec2(width, 18.0), Sense::hover());
@@ -567,8 +486,6 @@ fn request_footer(ui: &mut Ui, width: f32, gap: f32) {
     ui.add_space(28.0);
 }
 
-/// No widget matches (94-recherche-sans-resultat): the illustration 97 under the list's start, « No Results » centred
-/// 236 down, the note in 12.5 wrapped at 205 (lines 16.5 apart from 268), a line at 320, then the request.
 fn no_results(ui: &mut Ui, width: f32) {
     let (area, _) = ui.allocate_exact_size(vec2(width, 340.0), Sense::hover());
     let y0 = area.top();
@@ -584,13 +501,11 @@ fn no_results(ui: &mut Ui, width: f32) {
     request_footer(ui, width, 13.0);
 }
 
-/// The original's « No Results » drawing: a grey card cut at the top left, a page sketched in orange and white.
 fn illustration(p: &egui::Painter, o: egui::Pos2) {
     let at = |x: f32, y: f32| pos2(o.x + x, o.y + y);
     let shape = Color32::from_rgb(0x23, 0x26, 0x2B);
     let orange = Color32::from_rgb(0xC4, 0x6E, 0x47);
     let white = Color32::from_rgb(0xE8, 0xEA, 0xED);
-    // The card: rounded 45 at the top left, its foot slightly curved.
     let mut points = vec![];
     for i in 0..=8 { let a = std::f32::consts::PI + std::f32::consts::FRAC_PI_2 * i as f32 / 8.0; points.push(at(45.0 + 45.0 * a.cos(), 45.0 + 45.0 * a.sin())); }
     points.push(at(178.0, 0.0));
@@ -616,9 +531,6 @@ fn illustration(p: &egui::Painter, o: egui::Pos2) {
     for r in 0..6 { for c in 0..4 { p.circle_filled(at(11.0 + c as f32 * 3.5, 50.5 + r as f32 * 4.0), 0.8, dots); } }
 }
 
-// ---------------------------------------------------------------- Components and Theme widgets
-
-/// Components: the project's components and custom widgets (none in a new project: an empty list, 19-onglet-components).
 fn components(schema: &mut SchemaUi, canvas: &mut CanvasView, palette: &mut PaletteState, editor: &mut Editor, ui: &mut Ui, place: Place) {
     let query = palette.query.trim().to_string();
     let components: Vec<_> = crate::editor::left::palette_search::named_items(editor.project.components.iter(), |c| &c.name, &query).into_iter().cloned().collect();
@@ -648,7 +560,6 @@ fn components(schema: &mut SchemaUi, canvas: &mut CanvasView, palette: &mut Pale
     }
     let runtime = crate::editor::canvas::editor_runtime(&editor.project);
     if !components.is_empty() && section_title(ui, place, "Project Components", true) {
-        // App Details › Show Component Preview in Palette: off, each component is its name only.
         let previews = crate::core::project_setting::app::COMPONENT_PREVIEW.on(&editor.project);
         for component in &components {
             let (rect, response) = ui.allocate_exact_size(vec2(width, if previews { 316.0 } else { 42.0 }), Sense::click_and_drag());
@@ -701,7 +612,6 @@ fn components(schema: &mut SchemaUi, canvas: &mut CanvasView, palette: &mut Pale
     }
 }
 
-/// Theme widgets: the project's widget styles (none in a new project: an empty list, 81-onglet-theme-widgets).
 fn theme_widgets(palette: &mut PaletteState, editor: &mut Editor, ui: &mut Ui) {
     let query = palette.query.trim().to_lowercase();
     let styles: Vec<_> = editor.project.theme.widgets.iter().filter(|s| s.name.to_lowercase().contains(&query)).cloned().collect();
@@ -720,9 +630,6 @@ fn theme_widgets(palette: &mut PaletteState, editor: &mut Editor, ui: &mut Ui) {
     }
 }
 
-// ---------------------------------------------------------------- Templates
-
-/// Use My Theme under the Templates' list: its ⓘ and its switch (44-hover-use-my-theme, 45-use-my-theme-on).
 fn use_my_theme(ui: &mut Ui, frame: Rect, place: Place) {
     let y = frame.bottom() - 22.0;
     let label = ui.painter().text(pos2(frame.left() + 10.0, y), Align2::LEFT_CENTER, "Use My Theme", inter(14.0), INK);
@@ -742,19 +649,13 @@ fn use_my_theme(ui: &mut Ui, frame: Rect, place: Place) {
     ui.painter().circle_filled(pos2(knob, y), 8.0, Color32::WHITE);
 }
 
-/// Back on Templates: the list at its top, its sections folded but UI ELEMENTS.
 fn reset_templates(ctx: &egui::Context) {
     ctx.data_mut(|d| d.insert_temp(egui::Id::new("palette_templates_top"), true));
     crate::editor::left::palette_templates::fold_all(ctx);
 }
 
-/// Whether the docked palette shows the Templates (their list ends above Use My Theme).
 pub fn shows_templates(editor: &Editor, ctx: &egui::Context) -> bool { tab_of(editor, ctx) == 2 }
 
-// ---------------------------------------------------------------- the detached window
-
-/// « Add Elements », the palette detached (101-palette-detachee): a 300 × 650 window over the canvas's right, a grip,
-/// its title and ×; × closes it (the column stays on the explorer), the rail's palette icon docks it again.
 pub fn floating(schema: &mut SchemaUi, canvas: &mut CanvasView, left_panel: &mut LeftPanel, palette: &mut PaletteState, editor: &mut Editor, ctx: &egui::Context) {
     let id = egui::Id::new(FLOATING);
     if !ctx.data(|d| d.get_temp::<bool>(id).unwrap_or(false)) { return; }
@@ -788,7 +689,6 @@ pub fn floating(schema: &mut SchemaUi, canvas: &mut CanvasView, left_panel: &mut
     if close { ctx.data_mut(|d| d.insert_temp(id, false)); }
 }
 
-/// The rail's palette icon docks a detached palette (104-palette-rattachee).
 pub fn dock(ctx: &egui::Context) { ctx.data_mut(|d| d.insert_temp(egui::Id::new(FLOATING), false)); }
 
 #[cfg(test)]

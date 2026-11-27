@@ -1,24 +1,12 @@
-//! The AppBar's title as the widget it is in FlutterFlow 7.2.44: a Text, child of the AppBar (the Widget Tree's
-//! « Text » row under « AppBar », its panel « Tт Text » with the ID `Text_…`), with every setting, action, animation
-//! and documentation of a Text (evidence/parite/proprietes/flutterflow/05-text).
-//!
-//! The bar keeps it in `AppBar::title_widget`. A bar saved before keeps its title as three fields (`title`,
-//! `title_style`, `text_color`) and the App Bar settings' family and size: it gets its Text, made from them, the first
-//! time the title is selected (`ensure`); until then every reader sees that same Text (`node`). Once the bar has its
-//! Text, the three fields mirror it (`sync`) for what still reads them.
-
 use crate::core::model::{AppBar, ColorRef, Kind, Node, Page, Project};
 use std::borrow::Cow;
 
-/// What the canvas shows for a title without text (05-text/40-texte-vide: « [Text Widget] »).
 pub const EMPTY_TEXT: &str = "[Text Widget]";
 
-/// Whether the bar has a title Text (a bar imported without one, or written `title: ''` by an older FullApp, has none).
 pub fn has_title(bar: &AppBar) -> bool {
     bar.title_widget.is_some() || !bar.title.is_empty()
 }
 
-/// The title's text as written (variables and translations aside).
 pub fn text(bar: &AppBar) -> &str {
     match &bar.title_widget {
         Some(n) => n.props.text(),
@@ -26,9 +14,6 @@ pub fn text(bar: &AppBar) -> &str {
     }
 }
 
-/// The title as a Text made from an older bar's fields: its text, its colour, its theme style, else the App Bar
-/// settings' (crate::setting::general::nav_bar_settings: the style chosen, Headline Medium for Custom, the size, 22.0 unless Custom, and
-/// the family).
 pub fn from_fields(project: &Project, bar: &AppBar) -> Node {
     let mut n = Node::new(Kind::Text);
     let p = &mut n.props;
@@ -51,7 +36,6 @@ pub fn from_fields(project: &Project, bar: &AppBar) -> Node {
     n
 }
 
-/// The title's Text: the bar's own, else the one its fields make (`from_fields`); None when the bar has no title.
 pub fn node<'a>(project: &Project, bar: &'a AppBar) -> Option<Cow<'a, Node>> {
     match &bar.title_widget {
         Some(n) => Some(Cow::Borrowed(n.as_ref())),
@@ -60,7 +44,6 @@ pub fn node<'a>(project: &Project, bar: &'a AppBar) -> Option<Cow<'a, Node>> {
     }
 }
 
-/// The bar of the page gets its title Text when it has a title without one; its id. None without a bar or a title.
 pub fn ensure(project: &mut Project, page: u64) -> Option<u64> {
     let made = {
         let pg = project.page(page)?;
@@ -78,9 +61,7 @@ pub fn ensure(project: &mut Project, page: u64) -> Option<u64> {
     Some(id)
 }
 
-/// The fields an older reader looks at, from the Text: `title`, `title_style` and `text_color` (its colour when set).
 pub fn sync(bar: &mut AppBar) {
-    // A title that isn't a Text (a Row with a logo) keeps the text the import mirrored.
     let Some(n) = bar.title_widget.as_deref().filter(|n| n.kind == Kind::Text) else { return };
     let (text, style, color) = (n.props.text().clone(), n.props.style().clone(), n.props.color().clone());
     if bar.title != text { bar.title = text; }
@@ -88,7 +69,6 @@ pub fn sync(bar: &mut AppBar) {
     if color != ColorRef::None && bar.text_color != color { bar.text_color = color; }
 }
 
-/// Sets the title's text (and the Text's, when the bar has it).
 pub fn set_text(bar: &mut AppBar, text: &str) {
     if let Some(n) = bar.title_widget.as_deref_mut() {
         *n.props.text_mut() = text.to_string();
@@ -96,19 +76,14 @@ pub fn set_text(bar: &mut AppBar, text: &str) {
     bar.title = text.to_string();
 }
 
-/// The title Text of id `id` among the page's (its bar's, or a widget under it).
 pub fn find(page: &Page, id: u64) -> Option<&Node> {
     page.app_bar.as_ref()?.title_widget.as_deref()?.find(id)
 }
 
-/// The page whose bar holds the title Text `id`.
 pub fn page_of(project: &Project, id: u64) -> Option<u64> {
     project.pages.iter().find(|p| find(p, id).is_some()).map(|p| p.id)
 }
 
-/// The title on the canvas at `at` (`align` as the bar places it), its scale `s`: its text (« [Text Widget] » while
-/// empty), its theme style with its own size, weight, italic, underline, strikethrough, letter spacing, colour (the
-/// gradient's first one; `fallback` while unset and without a style colour), and its shadows under it. Its box.
 #[allow(clippy::too_many_arguments)]
 pub fn paint(painter: &egui::Painter, project: &Project, bar: &AppBar, at: egui::Pos2, align: egui::Align2, s: f32, dark: bool, fallback: egui::Color32) -> Option<egui::Rect> {
     let n = node(project, bar)?;
@@ -156,7 +131,6 @@ mod tests {
         p
     }
 
-    /// An older bar's title becomes a Text with its text, colour and the App Bar settings' style (Headline Medium, 22).
     #[test]
     fn an_older_title_becomes_its_text_widget_once() {
         let mut p = project();
@@ -171,14 +145,11 @@ mod tests {
         assert_eq!(n.props.font_size(), 22.0);
         assert_eq!(*n.props.color(), ColorRef::Custom([255, 255, 255, 255]));
         assert_eq!(page_of(&p, id), Some(page));
-        // A bar without a title has no Text.
         set_text(p.pages[0].app_bar.as_mut().unwrap(), "");
         let home = p.pages[0].id;
         assert_eq!(ensure(&mut p, home), None);
     }
 
-    /// The exported page writes the title as its Text: its settings (gradient, shadows with their colour, max lines,
-    /// selectable…); a bar without its Text keeps the code it had.
     #[test]
     fn the_title_is_exported_as_its_text() {
         let mut p = project();
@@ -199,7 +170,6 @@ mod tests {
         assert!(code.contains("title: GradientText(") && code.contains("simple_gradient_text"), "{code}");
     }
 
-    /// The canvas draws the title's own text, « [Text Widget] » while it is empty.
     #[test]
     fn an_empty_title_shows_text_widget_on_the_canvas() {
         let mut p = project();
@@ -219,7 +189,6 @@ mod tests {
         assert!(drawn.is_some_and(|r| r.width() > 50.0));
     }
 
-    /// The page written in the agent's Dart and read back keeps its title Text whole.
     #[test]
     fn the_title_widget_survives_the_dart_round_trip() {
         let mut p = project();
@@ -231,9 +200,6 @@ mod tests {
         assert_eq!(back.app_bar, p.pages[1].app_bar, "{text}");
     }
 
-    /// `FULLAPP_TITLE_SAMPLE=<file> cargo test write_title_sample -- --ignored`: a project whose titles use every
-    /// setting of the Text (one page each: shadows and max lines, a gradient, auto size, animate changes and
-    /// selectable), to export and analyse with Flutter.
     #[test]
     #[ignore]
     fn write_title_sample() {
@@ -262,7 +228,6 @@ mod tests {
         std::fs::write(path, crate::core::model::project_to_json(&p)).unwrap();
     }
 
-    /// The Text is saved with the project and read back, the older fields following it.
     #[test]
     fn the_title_widget_is_saved_and_read_back() {
         let mut p = project();

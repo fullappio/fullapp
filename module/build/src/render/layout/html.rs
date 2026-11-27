@@ -1,32 +1,3 @@
-//! The HtmlView widget's content in the new engine (conception § 3.18, contenu réservé): `HtmlWidget(html)` of
-//! flutter_widget_from_html_core 0.16 as the exported app builds it (`RenderMode.column`), ported from the package's
-//! source (`core_widget_factory.dart`, `internal/core_build_tree.dart`, `internal/flattener.dart`,
-//! `internal/ops/*.dart`, `internal/margin_vertical.dart`, `widgets/css_sizing.dart`, `widgets/html_list_item.dart`,
-//! `widgets/html_list_marker.dart`):
-//!
-//! - the HTML is parsed by a small tolerant parser (elements, attributes, text, character references, comments; void
-//!   elements; a `p` closed by a block, an `li` by the next one, a heading by another; the line break after `<pre>`
-//!   dropped), like package:html's `parseFragment` does for these documents;
-//! - the styles inherit from the page's `DefaultTextStyle` (Material 3 `bodyMedium`, its height 1.43 kept by every
-//!   size): `h1`…`h6` 2, 1.5, 1.17, 1, 0.83, 0.67 em and bold, `b`/`strong` bold, `i`/`em` italic, `u`/`ins`
-//!   underlined, `s`/`del`/`strike` struck, `a[href]` in `colorScheme.primary` and underlined, `code`/`pre` in
-//!   `Courier, monospace`, `pre` keeping its white space;
-//! - the build tree (`CoreBuildTree`): an element with a block op is built on its own (`WidgetBit.block`), an inline
-//!   one adds its bits to its parent's; the `Flattener` turns a block's run of inline bits into one `RichText` (the
-//!   first strings in the block's style, one span per change of style; whitespace collapsed, swallowed next to a
-//!   block, trimmed at both ends), each block bit into a child;
-//! - the ops in their priority order: `hr`'s `Container()`, a list item's `HtmlListItem` (its marker painted 5 left of
-//!   it, on its first baseline: `1.`, `a.`, `i.` in its style, or the disc, circle or square of `HtmlListMarker`), `pre`'s
-//!   horizontal `SingleChildScrollView`, `display: block`'s `CssBlock` (as wide as the room), the lists' 40 px
-//!   `padding-inline-start`, `hr`'s top border, the margins (`h1` 0.67em…, `p` 1em, `blockquote` 1em 40px, top-level
-//!   lists 1em, `hr` 0.5em) as `HeightPlaceholder`s that collapse with their neighbours and leave their column
-//!   (`ColumnPlaceholder`), and `_MinWidthZero` around a list's items;
-//! - the body (`buildBodyWidget`): its first and last margins dropped, one child or a `Column(min, start)`.
-//!
-//! Not ported: `style` attributes and `<style>` sheets, tables, images, `text-align` (`center`), `sub`/`sup`
-//! placement (only their smaller size), `mark`'s background, `details`, `ruby`, `q`; an element without an op is
-//! inline text.
-
 use super::build::BuildCx;
 use super::compose::{self, ContainerSpec};
 use super::geom::{Alignment, Axis, Constraints, Edges, Offset, Rect, TextBaseline};
@@ -38,9 +9,6 @@ use super::text::{FontStyle, ParagraphSpec, Span, TextLines};
 use super::tree::{Border, BorderSide, BoxId, Decoration};
 use std::rc::Rc;
 use std::sync::Arc;
-
-// ---------------------------------------------------------------------------------------------------------------
-// The parse.
 
 #[derive(Clone, Debug, PartialEq)]
 enum HNode {
@@ -65,7 +33,6 @@ impl HEl {
 }
 
 const VOID: [&str; 15] = ["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr", "keygen"];
-/// Start tags that close an open `p` (the HTML parser's « close a p element »).
 const CLOSES_P: [&str; 34] = [
     "address", "article", "aside", "blockquote", "center", "details", "dialog", "dir", "div", "dl", "fieldset", "figcaption",
     "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hgroup", "hr", "main", "menu", "nav", "ol",
@@ -73,7 +40,6 @@ const CLOSES_P: [&str; 34] = [
 ];
 const HEADINGS: [&str; 6] = ["h1", "h2", "h3", "h4", "h5", "h6"];
 
-/// Character references (named ones the documents use, decimal, hexadecimal).
 fn decode_entities(s: &str) -> String {
     if !s.contains('&') {
         return s.to_string();
@@ -86,7 +52,6 @@ fn decode_entities(s: &str) -> String {
         ("ensp", "\u{2002}"), ("emsp", "\u{2003}"), ("thinsp", "\u{2009}"), ("zwnj", "\u{200c}"), ("zwj", "\u{200d}"),
         ("larr", "←"), ("rarr", "→"), ("uarr", "↑"), ("darr", "↓"), ("hearts", "♥"),
     ];
-    // Named references the parser accepts without a semicolon.
     const BARE: [&str; 7] = ["amp", "lt", "gt", "quot", "nbsp", "copy", "reg"];
     let mut out = String::with_capacity(s.len());
     let mut rest = s;
@@ -125,7 +90,6 @@ fn decode_entities(s: &str) -> String {
     out
 }
 
-/// `HtmlParser(html).parseFragment().nodes`, for the markup an HtmlView holds.
 fn parse_html(src: &str) -> Vec<HNode> {
     let mut stack: Vec<HEl> = vec![HEl::new("", Vec::new())];
     let mut drop_newline = false;
@@ -181,13 +145,11 @@ fn parse_html(src: &str) -> Vec<HNode> {
         let name_start = at + if end_tag { 2 } else { 1 };
         let name_len = src[name_start..].chars().take_while(|c| c.is_ascii_alphanumeric()).count();
         if name_len == 0 || !bytes[name_start].is_ascii_alphabetic() {
-            // A lone `<`: text.
             text(&mut stack, "<", &mut drop_newline);
             i = at + 1;
             continue;
         }
         let name = src[name_start..name_start + name_len].to_ascii_lowercase();
-        // The attributes, up to the closing `>` (outside quotes).
         let mut j = name_start + name_len;
         let mut attrs = Vec::new();
         let mut self_closing = false;
@@ -240,7 +202,6 @@ fn parse_html(src: &str) -> Vec<HNode> {
         if end_tag {
             match name.as_str() {
                 "br" => stack.last_mut().expect("an element").children.push(HNode::El(HEl::new("br", Vec::new()))),
-                // `</p>` without an open `p`: an empty paragraph.
                 "p" if !stack.iter().any(|e| e.tag == "p") => stack.last_mut().expect("an element").children.push(HNode::El(HEl::new("p", Vec::new()))),
                 h if HEADINGS.contains(&h) => {
                     if let Some(k) = stack.iter().rposition(|e| HEADINGS.contains(&e.tag.as_str())).filter(|k| *k > 0) {
@@ -258,7 +219,6 @@ fn parse_html(src: &str) -> Vec<HNode> {
         }
         match name.as_str() {
             "li" => {
-                // Close an open item of this list (list item scope).
                 if let Some(k) = stack.iter().rposition(|e| matches!(e.tag.as_str(), "li" | "ul" | "ol")).filter(|k| stack[*k].tag == "li") {
                     while stack.len() > k {
                         close(&mut stack);
@@ -280,7 +240,6 @@ fn parse_html(src: &str) -> Vec<HNode> {
             continue;
         }
         if matches!(name.as_str(), "script" | "style" | "textarea" | "title") {
-            // Raw text up to its end tag.
             let end = format!("</{name}");
             let body_end = src[i..].to_ascii_lowercase().find(&end).map_or(src.len(), |e| i + e);
             let mut el = HEl::new(&name, attrs);
@@ -301,9 +260,6 @@ fn parse_html(src: &str) -> Vec<HNode> {
     stack.pop().map(|r| r.children).unwrap_or_default()
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// The styles (InheritedProperties).
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Ws {
     Normal,
@@ -311,8 +267,6 @@ enum Ws {
     Pre,
 }
 
-/// The resolved properties of an element: its prepared text style, its white space, and the identity of its
-/// resolvers (a new one for an element that inherits something: its text is a span of its own).
 #[derive(Clone, Debug)]
 struct St {
     span: Span,
@@ -320,7 +274,6 @@ struct St {
     id: u32,
 }
 
-/// A list a `li` belongs to: its marker type, start, direction and the items rendered so far.
 #[derive(Clone, Debug)]
 struct ListData {
     style_type: &'static str,
@@ -330,25 +283,14 @@ struct ListData {
     items: i64,
 }
 
-/// The context an element is parsed in.
 #[derive(Clone)]
 struct Ctx {
     st: St,
-    /// The parent element is `display: block` (its children get `_MinWidthZero` when not blocks themselves).
     parent_block: bool,
-    /// The parent element is a list (its `li` children are items), by index in `Html::lists`.
     list: Option<usize>,
-    /// How many lists are around (a nested `ul`'s marker).
     list_depth: usize,
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// The build tree and its placeholders.
-
-/// A `WidgetPlaceholder` before it is built: `Empty` (`_WidgetPlaceholderDefault`, `isEmpty`), `Void` (a text that
-/// builds to `widget0`), a `HeightPlaceholder` (a margin), a text that builds to one (`LazyHeight`, a lone line break:
-/// a margin in a column, but the builders wrapped around it see its `SizedBox`), a built widget, or a
-/// `ColumnPlaceholder` with the builders wrapped around its inner column.
 #[derive(Clone)]
 enum Ph {
     Empty,
@@ -359,20 +301,13 @@ enum Ph {
     Col(Vec<Ph>, Vec<Wrapper>),
 }
 
-/// A builder `wrapWith` adds.
 #[derive(Clone)]
 enum Wrapper {
-    /// `hr`'s `Container()` (the child is dropped).
     HrContainer,
-    /// `HtmlListItem(marker:, child:)`.
     ListItem(Rc<Marker>),
-    /// `pre`'s `SingleChildScrollView(scrollDirection: horizontal)`.
     ScrollH,
-    /// `CssBlock`: as wide as the room (`preferredWidth: 100%`).
     CssBlock,
-    /// `HorizontalMargin(left:, right:)`.
     HorizontalMargin(f64, f64),
-    /// `_MinWidthZero`: `ConstraintsTransformBox(minWidth: 0, alignment: topLeft)`.
     MinWidthZero,
 }
 
@@ -382,7 +317,6 @@ enum Item {
     Box(BoxId),
 }
 
-/// A `li`'s marker: a text (`1.`, `a.`…) or a shape over the metrics of `1.` in the item's style.
 struct Marker {
     kind: MarkerKind,
     lines: Arc<dyn TextLines>,
@@ -400,7 +334,6 @@ enum MarkerKind {
     Square,
 }
 
-/// A bit of a build tree (`BuildBit`).
 enum Bit {
     Text(String),
     Ws(String),
@@ -415,8 +348,6 @@ struct Tree {
 }
 
 impl Tree {
-    /// `BuildTree.addText` of a text node (`CoreBuildTree._addText`): white space runs other than one space are bits
-    /// of their own.
     fn add_text(&mut self, data: &str) {
         let is_ws = |c: char| matches!(c, '\t' | '\n' | '\u{c}' | '\r' | ' ');
         let start = data.find(|c: char| !is_ws(c));
@@ -454,7 +385,6 @@ impl Tree {
     }
 }
 
-/// One bit of a block's flattened run, with its parent tree.
 struct FBit {
     kind: FKind,
     parent: usize,
@@ -474,14 +404,12 @@ struct FTree {
     last: Option<usize>,
 }
 
-/// A string of the flattener (`_String`).
 struct Str {
     data: String,
     ws: bool,
     swallowed: bool,
 }
 
-/// `List<_String>.toText`.
 fn to_text(strs: &[Str], ws: Ws, is_first: bool, is_last: bool) -> String {
     if strs.is_empty() {
         return String::new();
@@ -517,7 +445,6 @@ fn to_text(strs: &[Str], ws: Ws, is_first: bool, is_last: bool) -> String {
     out
 }
 
-/// The CSS lengths of a block's margins: top and bottom in em of its font size, left and right in px.
 #[derive(Clone, Copy, Default)]
 struct Margin {
     top_em: f64,
@@ -525,9 +452,6 @@ struct Margin {
     left: f64,
     right: f64,
 }
-
-// ---------------------------------------------------------------------------------------------------------------
-// The builder.
 
 struct Html<'c, 'a> {
     cx: &'c mut BuildCx<'a>,
@@ -542,10 +466,8 @@ impl Html<'_, '_> {
         St { id: self.next_id, ..st.clone() }
     }
 
-    /// An element (`CoreBuildTree._addBitsFromNode`): its bit in its parent, if any.
     fn element(&mut self, el: &HEl, ctx: &Ctx) -> Option<Bit> {
         let tag = el.tag.as_str();
-        // `display: none`.
         if matches!(tag, "style" | "script") {
             return None;
         }
@@ -660,7 +582,6 @@ impl Html<'_, '_> {
         if inherits {
             st = self.fresh(&st);
         }
-        // A list's item (`TagLi`'s item op: a block with its marker).
         let item = ctx.list.filter(|_| tag == "li");
         let is_list = matches!(tag, "ul" | "ol");
         let list = is_list.then(|| {
@@ -707,7 +628,6 @@ impl Html<'_, '_> {
         if !block && item.is_none() {
             return Some(Bit::Tree(tree));
         }
-        // `CoreBuildTree.build`: the flattened children, then the ops in their priority order.
         let widgets = self.flatten(tree);
         let mut ph = column_placeholder(widgets);
         if tag == "hr" {
@@ -730,7 +650,6 @@ impl Html<'_, '_> {
             ph = Ph::Leaf(compose::padding(&mut self.cx.tree, Edges::ltrb(padding_left, 0.0, 0.0, 0.0), Some(child)));
         }
         if border_top {
-            // `1px solid` in the current colour: `Container(decoration: BoxDecoration(border: Border(top: …)))`.
             let child = self.build(ph);
             let side = BorderSide::solid(1.0, st.span.color.unwrap_or(self.scheme.on_surface));
             let d = Decoration { border: Some(Border { top: side, ..Border::default() }), ..Decoration::default() };
@@ -759,7 +678,6 @@ impl Html<'_, '_> {
         Some(Bit::Block(ph))
     }
 
-    /// `TagLi._buildItem`'s marker (`buildListMarker`), in the item's style without wrapping (`nowrap`, one line).
     fn marker(&mut self, list: usize, st: &St) -> Option<Marker> {
         let data = &mut self.lists[list];
         let i = data.items;
@@ -804,7 +722,6 @@ impl Html<'_, '_> {
         })
     }
 
-    /// `Flattener(wf, tree).widgets`.
     fn flatten(&mut self, tree: Tree) -> Vec<Ph> {
         let mut trees: Vec<FTree> = Vec::new();
         let mut bits: Vec<FBit> = Vec::new();
@@ -824,7 +741,6 @@ impl Html<'_, '_> {
                 };
                 let k = bits.len();
                 bits.push(FBit { kind, parent: me });
-                // The tree and its ancestors' first and last bits.
                 let mut t = Some(me);
                 while let Some(i) = t {
                     trees[i].first.get_or_insert(k);
@@ -835,7 +751,6 @@ impl Html<'_, '_> {
         }
         let root_st = tree.st.clone();
         walk(tree, None, &mut trees, &mut bits);
-        // `BuildTree.first` / `last` see the bits of a tree's subtrees, so an ancestor's last is the last bit seen.
         let next_non_ws = |k: usize| (k + 1..bits.len()).find(|&n| !matches!(bits[n].kind, FKind::Ws(_)));
         let effective = |k: usize| -> Option<St> {
             let bit = &bits[k];
@@ -895,7 +810,6 @@ impl Html<'_, '_> {
         f.widgets
     }
 
-    /// `_completeLoop`: the run so far as a text widget.
     fn complete(&mut self, f: &mut Flat) {
         f.save_span();
         let Some(builders) = f.builders.take() else {
@@ -918,7 +832,6 @@ impl Html<'_, '_> {
         }
         let text = to_text(&first_strings, first.ws, true, is_last);
         let ph = if text.is_empty() && children.is_empty() {
-            // A lone line break: one em of height.
             let non_ws: Vec<&Str> = first_strings.iter().filter(|s| !s.ws).collect();
             if non_ws.len() == 1 && non_ws[0].data == "\n" {
                 Ph::LazyHeight(first.span.font_size)
@@ -926,7 +839,6 @@ impl Html<'_, '_> {
                 Ph::Void
             }
         } else {
-            // `buildTextSpan(children:, style:, text:)`, then `RichText(text:, softWrap:)`.
             let (root, spans) = if text.is_empty() && children.len() == 1 {
                 (Span { text: String::new(), ..children[0].clone() }, children)
             } else {
@@ -942,7 +854,6 @@ impl Html<'_, '_> {
         f.widgets.push(ph);
     }
 
-    /// `placeholder.wrapWith(builder)`.
     fn wrap(&mut self, ph: Ph, w: Wrapper) -> Ph {
         match ph {
             Ph::Leaf(b) => Ph::Leaf(self.apply(&w, Some(b))),
@@ -950,13 +861,11 @@ impl Html<'_, '_> {
                 wraps.push(w);
                 Ph::Col(children, wraps)
             }
-            // `HeightPlaceholder.wrapWith` keeps the placeholder as it is.
             Ph::Height(h) => Ph::Height(h),
             Ph::LazyHeight(h) => {
                 let b = compose::sized_box(&mut self.cx.tree, None, Some(h), None);
                 Ph::Leaf(self.apply(&w, Some(b)))
             }
-            // The builder gets `widget0`.
             Ph::Empty | Ph::Void => Ph::Leaf(self.apply(&w, None)),
         }
     }
@@ -965,7 +874,6 @@ impl Html<'_, '_> {
         let t = &mut self.cx.tree;
         let child = match (w, child) {
             (Wrapper::HrContainer, _) => return compose::container(t, ContainerSpec::default()),
-            // `HtmlListItem(child: widget0)`: as high as its marker.
             (Wrapper::ListItem(m), None) => {
                 let b = compose::sized_box(t, Some(0.0), Some(m.lines.height()), None);
                 return self.list_item(m.clone(), b);
@@ -977,11 +885,7 @@ impl Html<'_, '_> {
             Wrapper::HrContainer => unreachable!("handled above"),
             Wrapper::ListItem(m) => self.list_item(m.clone(), child),
             Wrapper::ScrollH => compose::scroll_view(t, Axis::Horizontal, 0.0, Some(child)),
-            // `StyleSizing._build`: a `CssBlock` already is one.
             Wrapper::CssBlock if t.node(child).origin.flutter == "CssBlock" => child,
-            // `_RenderCssSizing(preferredWidth: 100%)`: as wide as a bounded room, as its child in an unbounded one, as
-            // high as its child. Its child gets the room's width tight where this gets it loose: the same boxes
-            // outside, and the same drawing (start-aligned text, columns aligned at the start).
             Wrapper::CssBlock => {
                 let b = compose::align_factors(t, Alignment::TOP_LEFT, None, Some(1.0), Some(child));
                 t.node_mut(b).origin.flutter = "CssBlock";
@@ -1000,8 +904,6 @@ impl Html<'_, '_> {
         }
     }
 
-    /// `HtmlListItem`: the child's box, the marker painted `markerWidth + 5` left of it, its baseline on the child's
-    /// first one (`_ListItemRenderObject._compute`).
     fn list_item(&mut self, m: Rc<Marker>, child: BoxId) -> BoxId {
         let room = Constraints::new(0.0, self.cx.media.size.w, 0.0, f64::INFINITY);
         let child_baseline = super::prim::dry_baseline(&mut self.cx.tree, child, room, TextBaseline::Alphabetic).unwrap_or(m.baseline);
@@ -1012,7 +914,6 @@ impl Html<'_, '_> {
             if m.kind == MarkerKind::Text {
                 return vec![Op::Text { origin, lines: m.lines.clone() }];
             }
-            // `_ListMarkerRenderObject.paint` over `1.`'s first line.
             let line = m.lines.lines().first().copied().unwrap_or_default();
             let h = m.lines.height();
             let cy = if line.descent.is_finite() && line.unscaled_ascent.is_finite() {
@@ -1042,7 +943,6 @@ impl Html<'_, '_> {
         b
     }
 
-    /// A placeholder built (`WidgetPlaceholder.build`): `widget0` is `SizedBox.shrink()`.
     fn build(&mut self, ph: Ph) -> BoxId {
         match ph {
             Ph::Empty | Ph::Void => compose::sized_box_shrink(&mut self.cx.tree, None),
@@ -1055,7 +955,6 @@ impl Html<'_, '_> {
         }
     }
 
-    /// `ColumnPlaceholder._buildWidgets`: the margins at both ends leave the column, the ones inside collapse.
     fn build_widgets(&mut self, children: Vec<Ph>, wraps: Vec<Wrapper>) -> Vec<Item> {
         let mut flat: Vec<Item> = Vec::new();
         for child in children {
@@ -1100,7 +999,6 @@ impl Html<'_, '_> {
         top.map(Item::Height).into_iter().chain(column.map(Item::Box)).chain(bottom).collect()
     }
 
-    /// `buildColumnWidget`: one child, or a `Column(min, start)` of them.
     fn column_widget(&mut self, items: Vec<Item>) -> BoxId {
         let t = &mut self.cx.tree;
         if items.len() == 1 {
@@ -1121,7 +1019,6 @@ impl Html<'_, '_> {
     }
 }
 
-/// The flattener's state.
 struct Flat {
     widgets: Vec<Ph>,
     builders: Option<Vec<(St, Vec<Str>)>>,
@@ -1149,7 +1046,6 @@ impl Flat {
             self.strings.push(s);
         }
     }
-    /// `_saveSpan`: the strings since the last change of style as a span of their own.
     fn save_span(&mut self) {
         if !self.strings_is_first && !self.strings.is_empty() {
             let strings = std::mem::take(&mut self.strings);
@@ -1162,7 +1058,6 @@ impl Flat {
     }
 }
 
-/// `buildColumnPlaceholder`: none, the one child, or a `ColumnPlaceholder`.
 fn column_placeholder(mut children: Vec<Ph>) -> Ph {
     match children.len() {
         0 => Ph::Empty,
@@ -1171,7 +1066,6 @@ fn column_placeholder(mut children: Vec<Ph>) -> Ph {
     }
 }
 
-/// `RomanNumeralsConverter.convertToRoman`.
 fn roman(mut n: i64) -> String {
     const TABLE: [(i64, &str); 13] = [
         (1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"), (50, "L"), (40, "XL"), (10, "X"), (9, "IX"),
@@ -1187,14 +1081,12 @@ fn roman(mut n: i64) -> String {
     out
 }
 
-/// `HtmlWidget(html)` (`RenderMode.column`): the body of the document.
 pub fn html_widget(cx: &mut BuildCx, html: &str) -> BoxId {
     let scheme = Scheme::of(cx.dark);
     if html.is_empty() {
         return compose::sized_box_shrink(&mut cx.tree, None);
     }
     let nodes = parse_html(html);
-    // `InheritedProperties.root`: the `DefaultTextStyle`, its size scaled by `MediaQuery.textScaleFactor`.
     let mut root = body_medium(scheme);
     root.font_size *= cx.media.text_scale;
     let st = St { span: root, ws: Ws::Normal, id: 0 };
@@ -1212,7 +1104,6 @@ pub fn html_widget(cx: &mut BuildCx, html: &str) -> BoxId {
         }
     }
     let widgets = h.flatten(tree);
-    // `buildBodyWidget`: the first and last margins dropped, a lone column's children.
     let body = match column_placeholder(widgets) {
         Ph::Empty | Ph::Void => compose::sized_box_shrink(&mut h.cx.tree, None),
         Ph::Height(v) | Ph::LazyHeight(v) => compose::sized_box(&mut h.cx.tree, None, Some(v), None),
@@ -1235,8 +1126,6 @@ pub fn html_widget(cx: &mut BuildCx, html: &str) -> BoxId {
 mod tests {
     use super::{decode_entities, parse_html, HEl, HNode};
 
-    /// The boxes of Flutter's render tree for the same `HtmlWidget` (Flutter 3.38.9, flutter_widget_from_html_core
-    /// 0.16.1, `flutter test` in a 240 × 320 `Expanded`): blocks, collapsed margins, list items, quote, rule, `pre`.
     #[test]
     fn lays_out_like_flutter() {
         use crate::render::layout::markdown::probe::{assert_rects, of, rects};
@@ -1269,7 +1158,6 @@ mod tests {
         HNode::Text(t.into())
     }
 
-    /// The tolerant parse: implied ends, void elements, references, the line break after `<pre>`.
     #[test]
     fn parses_like_package_html() {
         assert_eq!(parse_html("<h2>Hi</h2><p>a <b>b</b><p>c<ul><li>1<li>2</ul><br>x<hr>"), vec![

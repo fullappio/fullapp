@@ -1,8 +1,3 @@
-//! The names `package:flutter/material.dart` gives (Flutter 3.38.9): what decides whether a file needs it
-//! (crate::export::codegen::standard). Made from the SDK's sources by following material.dart's exports; to make again with a
-//! new Flutter, list the top-level classes, enums, mixins, typedefs, extensions, functions and variables of every
-//! library material.dart exports (whole, or the names of its `show`).
-
 pub(super) const MATERIAL_NAMES: &str = concat!(
     "AboutDialog AboutListTile AbsorbPointer AbstractLayoutBuilder Accumulator Action ActionChip ActionDispatcher ",
     "ActionIconTheme ActionIconThemeData ActionListener ActionListenerCallback Actions ActivateAction ActivateIntent ",

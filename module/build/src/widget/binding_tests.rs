@@ -1,14 +1,7 @@
-//! `binding_keys`: the keys under which each kind binds a value. A binding under another key does nothing, and the
-//! readers refuse it (`binding_problem`), so the list holds every key the generated code and the panel use.
-
 use crate::core::model::*;
 
-/// Every key the generated code of a new widget reads, among all the keys some kind binds (and the canvas's,
-/// `bindings::resolve_in`), is one its kind has: a key read without being listed would be refused to the agent.
 #[test]
 fn the_code_of_each_kind_reads_only_its_binding_keys() {
-    // The keys some kind binds, and every setting a kind keeps in its spec rows (read by the code through
-    // `Gen::spec_on`, `spec_text`…, which take a binding under the row's key).
     let mut all: std::collections::BTreeSet<String> = super::ALL.iter().flat_map(|s| super::binding_keys(s.kind).iter().cloned()).collect();
     all.extend(super::ALL.iter().flat_map(|s| s.rows.iter().map(|r| r.key.to_string())).filter(|k| !k.is_empty()));
     all.extend(super::ALL.iter().flat_map(|s| s.props.iter().flat_map(|p| p.fields.iter())).filter_map(|f| f.strip_prefix("spec.")).map(|k| k.trim_end_matches("@*").to_string()));
@@ -32,7 +25,6 @@ fn the_code_of_each_kind_reads_only_its_binding_keys() {
     assert!(missing.is_empty(), "read by the code, missing from binding_keys:\n{}", missing.join("\n"));
 }
 
-/// Every ⚙ the properties panel of a new widget shows binds a key its kind has.
 #[test]
 fn the_panel_of_each_kind_shows_only_its_binding_keys() {
     use crate::studio::{FlowApp, LeftTab};
@@ -60,7 +52,6 @@ fn the_panel_of_each_kind_shows_only_its_binding_keys() {
     assert!(missing.is_empty(), "shown by the panel, missing from binding_keys:\n{}", missing.join("\n"));
 }
 
-/// A Text's panel shows its ⚙ (the panel test above reads them).
 #[test]
 fn the_panel_test_sees_the_variable_buttons() {
     use crate::studio::{FlowApp, LeftTab};
@@ -80,7 +71,6 @@ fn the_panel_test_sees_the_variable_buttons() {
     assert!(["text", "color", "font_size"].iter().all(|k| shown.iter().any(|s| s == k)), "{shown:?}");
 }
 
-/// The key meant: a prop's name gives its key, a near key the key; else the keys the kind has. The ones it has pass.
 #[test]
 fn a_binding_problem_names_the_key_meant() {
     assert_eq!(super::binding_problem(Kind::ListTile, "title").unwrap(), "bindings: a ListTile has no binding 'title', it would do nothing; did you mean 'text'? (title is bound under 'text')");

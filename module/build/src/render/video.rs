@@ -1,8 +1,3 @@
-//! The Video Player's real picture: the video's first frame and its length (read once per source
-//! with ffmpeg / ffprobe), shown on the canvas as the original's builder shows it, and in a preview
-//! the video itself, decoded at its own pace (ffmpeg -re) so the latest frame is always on screen.
-//! Without ffmpeg on this computer the player stays dark with its controls (nothing made up).
-
 use egui::{Context, TextureHandle};
 use std::collections::HashMap;
 use std::io::Read;
@@ -10,10 +5,8 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
-/// The first frame, the video's size and its length in seconds.
 pub struct Poster {
     pub texture: TextureHandle,
-    /// Its pixels, registered with the texture (`media::register_pixels`).
     _pixels: Arc<crate::render::media::TexPixels>,
     pub size: [usize; 2],
     pub duration: f32,
@@ -35,7 +28,6 @@ fn ok_source(source: &str) -> bool {
     !s.is_empty() && !s.starts_with('-') && (s.starts_with("http://") || s.starts_with("https://") || crate::render::media::local_path(s).exists())
 }
 
-/// Width and height of the first video stream, and the length.
 fn probe(source: &str) -> Result<([usize; 2], f32), String> {
     let ffprobe = tool("ffprobe").ok_or("ffprobe isn't installed")?;
     let o = Command::new(ffprobe)
@@ -49,7 +41,6 @@ fn probe(source: &str) -> Result<([usize; 2], f32), String> {
     }
 }
 
-/// The frame size decoded for the canvas: at most 960 across, even sides.
 fn scaled(size: [usize; 2]) -> [usize; 2] {
     let w = size[0].min(960).max(2) & !1;
     let h = ((size[1] as f32 * w as f32 / size[0].max(1) as f32).round() as usize).max(2) & !1;
@@ -79,13 +70,10 @@ fn load_poster(ctx: &Context, source: &str) -> State {
 
 type Posters = Arc<Mutex<HashMap<String, State>>>;
 
-/// Each egui context keeps its own posters: a texture belongs to the context that made it.
 fn posters_of(ctx: &Context) -> Posters {
     ctx.data_mut(|d| d.get_temp_mut_or_default::<Posters>(egui::Id::new("video-posters")).clone())
 }
 
-/// The video's first frame and length, read once in the background (Loading meanwhile; at once
-/// with FULLAPP_SYNC_MEDIA, for one-pass captures).
 pub fn poster(ctx: &Context, source: &str) -> State {
     let source = source.trim().to_string();
     if !ok_source(&source) { return State::Error("No video.".into()); }
@@ -106,13 +94,11 @@ pub fn poster(ctx: &Context, source: &str) -> State {
     State::Loading
 }
 
-/// A video playing in a preview: ffmpeg decoding at the video's own pace, the newest frame kept.
 struct Stream {
     child: Child,
     frame: Arc<Mutex<Option<Vec<u8>>>>,
     size: [usize; 2],
     texture: Option<TextureHandle>,
-    /// The frame shown, registered with the texture.
     pixels: Option<Arc<crate::render::media::TexPixels>>,
     started: Instant,
     used: Instant,
@@ -130,8 +116,6 @@ fn streams() -> &'static Mutex<HashMap<(u64, String), Stream>> {
     STREAMS.get_or_init(Default::default)
 }
 
-/// The newest frame of widget `id` playing `source`, and how far it has played (seconds), starting
-/// it if needed; streams not asked for in the last second are stopped.
 pub fn playing_frame(ctx: &Context, id: u64, source: &str, looping: bool, poster: &Poster) -> Option<(TextureHandle, f32)> {
     let source = source.trim().to_string();
     if !ok_source(&source) { return None; }
@@ -177,7 +161,6 @@ pub fn playing_frame(ctx: &Context, id: u64, source: &str, looping: bool, poster
     Some((s.texture.clone().unwrap_or_else(|| poster.texture.clone()), played))
 }
 
-/// "00:00" for a number of seconds, as the player's time label writes it.
 pub fn clock(seconds: f32) -> String {
     let t = seconds.max(0.0) as u32;
     format!("{:02}:{:02}", t / 60, t % 60)
@@ -197,7 +180,6 @@ mod tests {
 
 #[cfg(test)]
 mod playback_probe {
-    /// A real video plays: frames keep arriving while it's asked for (needs ffmpeg and a file).
     #[test]
     #[ignore = "needs ffmpeg and a video file in FULLAPP_TEST_VIDEO"]
     fn frames_arrive() {

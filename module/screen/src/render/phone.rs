@@ -113,8 +113,6 @@ impl Phone {
         let min = all.clone().reduce(Vec3::min).context("Empty phone model")?;
         let max = all.reduce(Vec3::max).unwrap();
         let base_scale = 3.75 / (max - min).max_element();
-        // Keep the display calibration from the original GLB integration. The iPhone's
-        // largest material named "glass" is the rear camera plate, not the screen.
         let screen_height = 4.3 * if samsung { 0.66 } else { 0.826 };
         let aspect = if samsung {
             1440.0 / 3120.0

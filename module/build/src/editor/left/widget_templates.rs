@@ -1,7 +1,3 @@
-//! "Save as Template" from a widget's name row (layout-template glyph; App strings "Save as
-//! Template", "Save this widget block as a template that you can reuse across projects."). The
-//! blocks are kept beside the projects folder, so every project's Templates tab lists them.
-
 use crate::editor::property::inspector::Fresh;
 use crate::core::model::Node;
 use serde::{Deserialize, Serialize};
@@ -29,7 +25,6 @@ pub fn list() -> Vec<Template> {
     load_from(&file())
 }
 
-/// Saves a copy of the block under its widget name (made unique) and returns that name.
 pub fn save_to(path: &Path, node: &Node) -> Result<String, String> {
     let mut all = load_from(path);
     let base = node.display_name();

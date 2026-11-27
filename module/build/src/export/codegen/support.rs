@@ -1,9 +1,5 @@
-//! The fixed files of `lib/core/`: util.dart and widgets.dart (the helpers the
-//! widgets need come from crate::widget::support).
-
 use super::*;
 
-/// FlutterFlow's regional CORS proxies (FFProxyRegion), each a prefix for the encoded file URL.
 pub const FF_CORS_PROXIES: [(&str, &str); 3] = [
     ("americas", "https://us-central1-flutterflowcors.cloudfunctions.net/corsAmericas?url="),
     ("emea", "https://europe-west1-flutterflowcors.cloudfunctions.net/corsEMEA?url="),
@@ -26,7 +22,6 @@ const _brightness = String.fromEnvironment('«brightness_define»');\n\nfinal th
 pub fn widgets_file(project: &Project) -> CodeFile {
     let pkgs = used_packages(project);
     let (kinds, acts) = usage(project);
-    // The API Call helper; http also for the Place Picker (Google's Places API).
     let api = acts.contains("api_call") || !project.api_calls.is_empty();
     let http = pkgs.iter().any(|p| p.name == "http");
     let mut head = String::from("import 'dart:async';\nimport 'dart:math' as math;\nimport 'package:flutter/material.dart';\nimport 'package:url_launcher/url_launcher.dart';\nexport 'dart:ui' show ImageFilter;\n");
@@ -39,7 +34,6 @@ pub fn widgets_file(project: &Project) -> CodeFile {
     if pkgs.iter().any(|p| p.name == "permission_handler") {
         head.push_str("export 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;\n");
     }
-    // What the actions calling online services use (crate::action::online).
     head.push_str(&crate::action::online::widget_exports(project));
     head.push_str(&crate::action::export::widget_exports(project));
     if http {
@@ -49,10 +43,7 @@ pub fn widgets_file(project: &Project) -> CodeFile {
     if api {
         body.push_str(&Names::STANDARD.apply(API_HELPER));
     }
-    // Helpers of the widgets the project uses, with their imports.
     crate::widget::support::helpers(project, &kinds, &mut head, &mut body);
-    // Several helpers import the same thing (kIsWeb for the PDF viewer and the ad banner): written twice, it was a
-    // duplicate_import warning.
     let mut seen = std::collections::HashSet::new();
     let head: String = head.lines().filter(|l| !l.starts_with("import ") || seen.insert(*l)).map(|l| format!("{l}\n")).collect();
     let n = &Names::STANDARD;

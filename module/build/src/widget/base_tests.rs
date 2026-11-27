@@ -1,6 +1,3 @@
-//! The base widgets' parity with FlutterFlow 7.2.44 (evidence/parite/widgets, 23-text … 37-webview): what their
-//! panels write is kept, read back and exported; their rules.
-
 use crate::core::model::*;
 
 fn page_with(node: Node) -> Project {
@@ -13,7 +10,6 @@ fn source(p: &Project) -> String { crate::export::codegen::widgets_page_file(p, 
 
 fn issues(p: &Project) -> Vec<(u8, String)> { crate::studio::FlowApp::project_issues(p).into_iter().map(|(s, m, _)| (s, m)).collect() }
 
-/// A project saved and read back (the panel's spec keys survive).
 fn reread(p: &Project) -> Project { serde_json::from_str(&serde_json::to_string(p).unwrap()).unwrap() }
 
 #[test]
@@ -83,7 +79,6 @@ fn calendar_options_and_style_sections_are_exported() {
     assert!(code.contains("classic: true"), "{code}");
     assert!(code.contains("fontSize: 22.0"), "{code}");
     assert!(super::calendar::classic(&p.pages[0].root.children[0].props));
-    // An older project's « Classic » is Material.
     let mut old = Node::new(Kind::Calendar);
     old.props.spec.insert("style".into(), "Classic".into());
     assert!(super::calendar::classic(&old.props));

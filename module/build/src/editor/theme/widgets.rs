@@ -1,24 +1,19 @@
-//! Named widget themes and the visual style editor, following captures 355–356.
 use crate::{studio::*, core::model::*};
 use crate::core::project_setting as setting;
 use egui::{vec2, RichText, Ui};
 use crate::editor::Editor;
 use crate::editor::data::schema::SchemaUi;
 
-// The widgets whose name row carries "Save As Theme Widget" on the live captures
-// (evidence/original-screens20261113/right/head_buttons.json and the panels).
 const KINDS: [Kind; 35] = [Kind::Divider, Kind::VerticalDivider, Kind::Button, Kind::Text, Kind::TextField, Kind::Card, Kind::Container, Kind::Icon, Kind::ChoiceChips,
     Kind::IconButton, Kind::Checkbox, Kind::CheckboxGroup, Kind::CheckboxListTile, Kind::Switch, Kind::SwitchListTile, Kind::DropDown,
     Kind::Slider, Kind::RadioButton, Kind::RatingBar, Kind::CountController, Kind::PinCode, Kind::ProgressBar, Kind::ToggleIcon,
     Kind::ListTile, Kind::SlidableListTile, Kind::Badge, Kind::Calendar, Kind::Timer, Kind::Tooltip, Kind::AudioPlayer, Kind::Transform, Kind::Signature,
     Kind::CreditCardForm, Kind::LanguageSelector, Kind::PlacePicker];
 
-/// Widgets that take theme widgets: they show "Widget Styling" and "Save As Theme Widget".
 pub fn supports(kind: Kind) -> bool {
     KINDS.contains(&kind)
 }
 
-/// "Save As Theme Widget": a theme widget from this widget's look, which the widget then uses.
 pub fn from_node(project: &Project, node: &Node) -> WidgetTheme {
     let mut style = create(project, node.kind);
     style.props = node.props.clone();
@@ -34,8 +29,6 @@ pub fn create(project: &Project, kind: Kind) -> WidgetTheme {
     WidgetTheme { id: new_id(), name, kind, props: node.props }
 }
 
-/// Shared styles change appearance. Content, dimensions, bindings and actions
-/// remain on the individual widget, including when a style is updated/deleted.
 pub fn apply(style: &WidgetTheme, node: &mut Node) {
     if node.kind != style.kind { return; }
     let p = &mut node.props;
@@ -123,17 +116,10 @@ pub fn panel(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
         });
 }
 
-/// The inspector uses the same style application as the editor's Save action.
 pub fn selector(ui: &mut Ui, themes: &[WidgetTheme], node: &mut Node) {
-    // A component's or a custom widget's instance shows it too, unset (04-, 05-…-rightpanel.png), without the head's
-    // Save As Theme Widget.
     if !supports(node.kind) && !matches!(node.kind, Kind::ComponentRef | Kind::CustomWidget) { return; }
     let name = themes.iter().find(|s| s.id == node.props.widget_theme).map(|s| s.name.as_str()).unwrap_or("Theme Style Unset");
     let mut chosen = node.props.widget_theme;
-    // "Widget Styling" over a full-width outlined button (live captures; 05-text/01: its ink 17 under the search box,
-    // the button 38 under it).
-    // widgets/flutterflow/23-text/01-ajout: the title's ink 25 under the search box, semibold; the button's edge #21252A,
-    // the rule 11 under it.
     ui.add_space(12.0);
     ui.label(RichText::new("Widget Styling").font(fullapp_ui::control::semibold(13.5)).color(TEXT));
     ui.add_space(8.0);
@@ -145,9 +131,6 @@ pub fn selector(ui: &mut Ui, themes: &[WidgetTheme], node: &mut Node) {
     if let Some(picked) = styles_popup(ui, &response, rect, &styles, chosen) { chosen = picked; }
     ui.add_space(2.0);
     ui.separator();
-    // A section right under it (Visibility: 50-progressbar, 46-transform/01) has its head 21 under the rule, as under
-    // any section's rule: the separator's own spacing taken back.
-    // So does every widget's (34-calendar, 28-button, 35-toggleicon/01) but Text's, whose Text field follows.
     if node.kind != Kind::Text { ui.add_space(-10.0); }
     if chosen != node.props.widget_theme {
         if let Some(style) = themes.iter().find(|s| s.id == chosen) { apply(style, node); }
@@ -335,9 +318,6 @@ mod tests {
     }
 }
 
-/// The list under « Theme Style Unset » (05-text/18-theme-style-clic): « Search widget styles... » focused, the widget
-/// styles of the kind (Unset first), or « No Widget Styling » with its picture, its note and « + Create Widget Style »
-/// (it opens the Theme panel's widgets). The style picked.
 fn styles_popup(ui: &mut Ui, button: &egui::Response, anchor: egui::Rect, styles: &[(u64, String)], chosen: u64) -> Option<u64> {
     use egui::{pos2, vec2, Align2, Color32, FontId, Id, Rect, Sense, Stroke, StrokeKind};
     let id = Id::new("widget-styles-popup");
@@ -362,7 +342,6 @@ fn styles_popup(ui: &mut Ui, button: &egui::Response, anchor: egui::Rect, styles
                 .vertical_align(egui::Align::Center).hint_text(RichText::new("Search widget styles...").size(14.0).color(MUTED)));
         if !ui.data(|d| d.get_temp::<bool>(id.with("focused"))).unwrap_or(false) { edit.request_focus(); ui.data_mut(|d| d.insert_temp(id.with("focused"), true)); }
         if shown.is_empty() {
-            // The picture: four keys, a purple pill on a panel with a switch, a signature card.
             let c = rect.center().x;
             let p = ui.painter();
             let top = rect.top() + 93.0;
@@ -417,5 +396,4 @@ fn styles_popup(ui: &mut Ui, button: &egui::Response, anchor: egui::Rect, styles
     picked
 }
 
-/// « + Create Widget Style »: the panel on the right asks for the Theme panel (crate::editor::property::panel).
 pub const OPEN_THEME_WIDGETS: &str = "theme-widgets-create";

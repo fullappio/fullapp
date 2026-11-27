@@ -1,4 +1,3 @@
-//! Pixel comparison for exported compositions, plus optional normalized previews.
 use anyhow::{Result, ensure};
 use image::{
     GenericImageView,

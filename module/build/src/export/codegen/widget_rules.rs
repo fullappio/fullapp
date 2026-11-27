@@ -1,29 +1,6 @@
-//! The widget code rules of the standard style (lot 4i, PLAN_CODE_PROPRE.md phase 4), applied to a page's or a
-//! component's file as `page.rs` writes it (`page_file`, `component_file`), in the standard style only:
-//!
-//! 1. **Only the state it uses.** The generator gives every page the same State fields (maps of focus nodes, page and
-//!    scroll controllers, signatures, subscriptions…) and listens to the app's variable services. A field no widget
-//!    or action reads is left out with its `dispose` loop; the listener (`_variableChanged`) only stays when the code
-//!    reads `variableServices` or a focus node; an empty `initState`, post-frame callback or `dispose` goes, and the
-//!    Scaffold's key when no action opens a drawer.
-//! 2. **Every controller freed in `dispose`.** The generator already disposes the focus nodes, page, scroll, table and
-//!    expandable controllers, signatures and subscriptions; a periodic action the page starts (`periodicTimers['x']`)
-//!    is now cancelled with the page, as FlutterFlow's page model did. (The timer, swipeable stack, flip card and
-//!    carousel controllers hold no resource; a RiveAnimation disposes its controllers itself.)
-//! 3. **`StatelessWidget` when nothing is left.** A page or component whose State keeps nothing but its `build` (no
-//!    field, `initState`, `dispose`, `setState`, `mounted`) becomes a `StatelessWidget`: its build moves into the widget,
-//!    `widget.x` becomes `x`.
-//! 4. **Big builds cut into named widgets** (`split_builds`, see there).
-//!
-//! The generator writes the private fields as they are exported (`_values`, `_focus`…), and marks each app state value
-//! a build reads (`/*@state count*/`, a comment): once the builds are cut, the page's assembly selects them in every
-//! build of the file (crate::export::codegen::standard_state::select_in_builds).
-
 use super::dart_tokens::tokens;
 use super::*;
 
-/// The rules over a page's or component's file (`class`: its widget class, `root`: its widget tree, `state`: the
-/// names of its state variables).
 pub(super) fn apply(class: &str, root: &Node, state: &[String], text: String) -> String {
     let n = &Names::STANDARD;
     let text = split_builds(class, root, state, text);
@@ -32,11 +9,9 @@ pub(super) fn apply(class: &str, root: &Node, state: &[String], text: String) ->
     let text = cancel_periodic_timers(n, class, text);
     let text = empty_lifecycle(text);
     let text = stateless(class, text);
-    // One blank line between the members of a class, none after its `{`.
     text.replace("  }\n  @override\n", "  }\n\n  @override\n").replace(";\n  @override\n", ";\n\n  @override\n").replace(&format!("class _{class}State extends State<{class}> {{\n\n"), &format!("class _{class}State extends State<{class}> {{\n"))
 }
 
-/// Whether `name` is said in `text` as a whole word.
 fn says(text: &str, name: &str) -> bool {
     let b = text.as_bytes();
     let word = |c: u8| c.is_ascii_alphanumeric() || c == b'_' || c == b'$';
@@ -50,8 +25,6 @@ fn says(text: &str, name: &str) -> bool {
     false
 }
 
-/// `widget.x` → `x` in the code and the interpolations of `src` (not in a string's text nor a comment);
-/// `${widget.x}` → `$x`.
 fn without_widget(src: &str) -> String {
     use super::standard::{parts, Part};
     let braces = regex::Regex::new(r"\$\{widget\.([A-Za-z_][A-Za-z0-9_]*)\}([^A-Za-z0-9_]|$)").unwrap();
@@ -73,13 +46,11 @@ fn without_widget(src: &str) -> String {
     out
 }
 
-/// Whether the code of `text` (not its strings and comments) says `name` on its own (not after a `.`).
 fn bare(text: &str, name: &str) -> bool {
     let t = tokens(text);
     (0..t.toks.len()).any(|k| t.ident(k) == Some(name) && !(k > 0 && t.is(k - 1, b'.')))
 }
 
-/// Rule 1: the State fields, the listener and the Scaffold's key the code doesn't use.
 fn unused_state(n: &Names, mut text: String) -> String {
     let field = regex::Regex::new(r"(?m)^  final Map<String, .*> (_[a-z][A-Za-z]+) = \{.*\};\n").unwrap();
     let fields: Vec<(String, String)> = field.captures_iter(&text).map(|c| (c[0].to_string(), c[1].to_string())).collect();
@@ -92,7 +63,6 @@ fn unused_state(n: &Names, mut text: String) -> String {
         }
         if !says(&without, &name) { text = without; }
     }
-    // The variable services' listener: kept when the code reads them or a focus node calls it.
     let services = n.variable_services;
     let add = [format!("    {services}.addListener(_variableChanged);\n"), format!(" {services}.addListener(_variableChanged);")];
     let remove = format!("    {services}.removeListener(_variableChanged);\n");
@@ -100,7 +70,6 @@ fn unused_state(n: &Names, mut text: String) -> String {
     let mut without = text.replace(&remove, "").replacen(method, "", 1);
     for a in &add { without = without.replace(a.as_str(), ""); }
     if !says(&without, services) && !says(&without, "_variableChanged") { text = without; }
-    // The Scaffold's key, when no action opens or closes a drawer.
     let key_field = "  final scaffoldKey = GlobalKey<ScaffoldState>();\n";
     let key_use = "        key: scaffoldKey,\n";
     let without = text.replacen(key_field, "", 1).replacen(key_use, "", 1);
@@ -108,7 +77,6 @@ fn unused_state(n: &Names, mut text: String) -> String {
     text
 }
 
-/// Rule 2: each periodic action the file starts is cancelled in its `dispose`.
 fn cancel_periodic_timers(n: &Names, class: &str, mut text: String) -> String {
     let start = regex::Regex::new(&format!(r"{}\['(\w+)'\] = InstantTimer\.periodic\(", regex::escape(n.periodic_timers))).unwrap();
     let mut names: Vec<String> = start.captures_iter(&text).map(|c| c[1].to_string()).collect();
@@ -127,7 +95,6 @@ fn cancel_periodic_timers(n: &Names, class: &str, mut text: String) -> String {
     text
 }
 
-/// An `initState`, post-frame callback or `dispose` with nothing left in it.
 fn empty_lifecycle(text: String) -> String {
     text.replace("    SchedulerBinding.instance.addPostFrameCallback((_) async {\n    });\n", "")
         .replace("  @override\n  void initState() {\n    super.initState();\n  }\n\n", "")
@@ -135,7 +102,6 @@ fn empty_lifecycle(text: String) -> String {
         .replace("  @override\n  void dispose() {\n    super.dispose();\n  }\n", "")
 }
 
-/// Rule 3: a State that keeps nothing but its builds becomes a StatelessWidget.
 fn stateless(class: &str, text: String) -> String {
     let header = format!("class _{class}State extends State<{class}> {{\n");
     let Some(state_at) = text.find(&header) else { return text };
@@ -143,7 +109,6 @@ fn stateless(class: &str, text: String) -> String {
     let Some(open) = (0..t.toks.len()).find(|&k| t.toks[k].start == state_at + header.len() - 2 && t.is(k, b'{')) else { return text };
     let Some(close) = t.pair[open] else { return text };
     let body = &text[t.toks[open].end..t.toks[close].start];
-    // The members: only builds (`Widget build(…)`, `Widget _buildX(…)`), each `@override` or not.
     let mut k = open + 1;
     while k < close {
         if t.is(k, b'@') && t.ident(k + 1) == Some("override") { k += 2; continue; }
@@ -153,7 +118,6 @@ fn stateless(class: &str, text: String) -> String {
         if !t.is(params_close + 1, b'{') { return text; }
         k = t.pair[params_close + 1].map_or(close, |c| c + 1);
     }
-    // Nothing of a State in them; `widget.x` becomes `x`, unless an `x` of its own is there.
     for word in ["setState", "safeSetState", "mounted", "this", "initState", "dispose"] {
         if bare(body, word) { return text; }
     }
@@ -184,42 +148,30 @@ fn stateless(class: &str, text: String) -> String {
     )
 }
 
-// ---------------------------------------------------------------- rule 4: big builds cut into named widgets
-
-/// A build longer than this (in lines) has its biggest parts taken out, until it fits (when its parts allow it).
 pub(crate) const BUILD_LINES: usize = 60;
-/// A part shorter than this stays where it is.
 pub(crate) const PART_LINES: usize = 10;
 
-/// The mark `Gen` writes before each widget's code (`Gen::mark_nodes`), with its line.
 static MARK: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"[ ]*/\*@node (\d+)\*/\n?").unwrap());
 
-/// The widgets a part may be: all but those whose code is not a Widget (a RichText's span, a table's column header)
-/// or whose parent reads their type (a TabBar measures its `Tab`s, a PreferredSizeWidget), and a component's child
-/// slot (its parameter).
 fn may_be_a_part(kind: Kind) -> bool {
     !matches!(kind, Kind::Tab | Kind::RichTextSpan | Kind::DataTableHeader | Kind::ChildSlot)
 }
 
 struct Part {
     id: u64,
-    /// The expression's tokens and bytes.
     first: usize,
     end: usize,
     start_byte: usize,
     end_byte: usize,
     parent: Option<usize>,
     children: Vec<usize>,
-    /// Lines once its parts taken out are one line each.
     size: usize,
     out: Option<Out>,
 }
 
 #[derive(Clone)]
 enum Out {
-    /// A private StatelessWidget of the file: `const _Name()`.
     Widget(String),
-    /// A method of the State (or of the widget): `_buildName(context)`.
     Method(String),
 }
 
@@ -234,7 +186,6 @@ impl Out {
 
 fn lines(s: &str) -> usize { s.matches('\n').count() + 1 }
 
-/// The identifiers `src` says on their own (code and interpolations, not after a `.`).
 fn identifiers(src: &str) -> std::collections::HashSet<String> {
     use super::standard::{parts, Part as P};
     let mut out = std::collections::HashSet::new();
@@ -257,7 +208,6 @@ fn identifiers(src: &str) -> std::collections::HashSet<String> {
     out
 }
 
-/// The parameters of the closure whose parameter list opens at `open`: `(context, i)`, `({this.x = 1})`.
 fn parameters(t: &super::dart_tokens::Tokens, open: usize, names: &mut std::collections::HashSet<String>) {
     for (a, b) in t.items(open) {
         let name = (a..b).find(|&k| t.is(k, b'=')).and_then(|eq| t.ident(eq - 1))
@@ -266,14 +216,11 @@ fn parameters(t: &super::dart_tokens::Tokens, open: usize, names: &mut std::coll
     }
 }
 
-/// The names declared around the tokens `first..end` inside the bracket that opens at `outer`: the parameters of
-/// each closure around them, the locals of each block around them before them, a collection `for`'s variable.
 fn names_around(t: &super::dart_tokens::Tokens, outer: usize, first: usize, end: usize) -> std::collections::HashSet<String> {
     let mut names = std::collections::HashSet::new();
     for o in outer..first {
         let Some(c) = t.pair[o] else { continue };
         if !(t.is(o, b'(') || t.is(o, b'[') || t.is(o, b'{')) || c < end { continue; }
-        // A block (a closure's body): its parameters, then its locals before the part.
         if t.is(o, b'{') && o > 0 {
             let mut before = o - 1;
             if t.ident(before) == Some("async") && before > 0 { before -= 1; }
@@ -295,8 +242,6 @@ fn names_around(t: &super::dart_tokens::Tokens, outer: usize, first: usize, end:
                 k += 1;
             }
         }
-        // The item of the bracket the part is in: an arrow closure (`(context, i) => …`) or a collection `for`
-        // before it.
         for (a, b) in t.items(o) {
             if !(a <= first && end <= b) { continue; }
             let mut k = a;
@@ -317,8 +262,6 @@ fn names_around(t: &super::dart_tokens::Tokens, outer: usize, first: usize, end:
     names
 }
 
-/// A part's name: the widget's name in the editor, else the first words of the first text in it with the kind
-/// (`VotreEspaceColumn`), else the kind; a number when it is already taken.
 fn part_name(node: &Node, taken: &mut std::collections::HashSet<String>) -> String {
     let words = |s: &str| -> String {
         let plain = crate::localization::fold_accents(s);
@@ -330,7 +273,6 @@ fn part_name(node: &Node, taken: &mut std::collections::HashSet<String>) -> Stri
     let mut base = words(&node.name);
     if base.is_empty() || base.eq_ignore_ascii_case(&kind) || base.starts_with(|c: char| c.is_ascii_digit()) {
         let mut text = String::new();
-        // A Text's or a Button's text, the widget's own first.
         node.walk(&mut |n| if text.is_empty() && matches!(n.kind, Kind::Text | Kind::Button) && !n.props.text().contains("{{") { text = words(n.props.text()); });
         base = if text.is_empty() || text.starts_with(|c: char| c.is_ascii_digit()) { kind.clone() } else { format!("{text}{kind}") };
     }
@@ -340,7 +282,6 @@ fn part_name(node: &Node, taken: &mut std::collections::HashSet<String>) -> Stri
     name
 }
 
-/// The text of the part `i`, each of its parts taken out replaced by its call.
 fn written(text: &str, parts: &[Part], i: usize) -> String {
     let p = &parts[i];
     let mut out = String::new();
@@ -354,7 +295,6 @@ fn written(text: &str, parts: &[Part], i: usize) -> String {
     out
 }
 
-/// The parts taken out first found under `children`, in their order.
 fn taken_out(parts: &[Part], children: &[usize]) -> Vec<usize> {
     let mut stack: Vec<usize> = children.to_vec();
     let mut found = vec![];
@@ -365,7 +305,6 @@ fn taken_out(parts: &[Part], children: &[usize]) -> Vec<usize> {
     found
 }
 
-/// `code` (whose first line goes after a `return `) with its other lines at `margin`.
 fn reindent(code: &str, margin: &str) -> String {
     let mut lines = code.lines();
     let mut out = lines.next().unwrap_or("").to_string();
@@ -378,16 +317,10 @@ fn reindent(code: &str, margin: &str) -> String {
     out
 }
 
-/// Rule 4: a build longer than `BUILD_LINES` has its biggest parts taken out, children first, until it fits: each
-/// part a private StatelessWidget of the file (`const _Header()`), or, when it uses the State (its fields, `setState`,
-/// `widget`), a method of the State (`_buildHeader(context)`). A part that uses a name of the build around it (a
-/// generated child's item, a builder's parameter) stays. A part is a widget (`may_be_a_part`) of at least
-/// `PART_LINES` lines; its name comes from the editor (`part_name`).
 fn split_builds(class: &str, root: &Node, state: &[String], text: String) -> String {
     let marks: Vec<(usize, u64)> = MARK.captures_iter(&text).map(|c| (c.get(0).unwrap().end(), c[1].parse().unwrap_or(0))).collect();
     if marks.is_empty() { return text; }
     let t = tokens(&text);
-    // The build method: its body's braces.
     let Some(build) = (0..t.toks.len()).find(|&k| t.ident(k) == Some("Widget") && t.ident(k + 1) == Some("build") && t.is(k + 2, b'(')) else { return text };
     let Some(open) = t.pair[build + 2].map(|c| c + 1).filter(|&o| t.is(o, b'{')) else { return text };
     let Some(close) = t.pair[open] else { return text };
@@ -398,7 +331,6 @@ fn split_builds(class: &str, root: &Node, state: &[String], text: String) -> Str
         if end <= first || end > close { continue; }
         parts.push(Part { id, first, end, start_byte: t.toks[first].start, end_byte: t.toks[end - 1].end, parent: None, children: vec![], size: 0, out: None });
     }
-    // Nesting: the closest part around each one (the parts are in the order of their start).
     for i in 0..parts.len() {
         let parent = (0..i).rev().find(|&j| parts[j].first <= parts[i].first && parts[i].end <= parts[j].end);
         parts[i].parent = parent;
@@ -408,12 +340,10 @@ fn split_builds(class: &str, root: &Node, state: &[String], text: String) -> Str
     let state_words: std::collections::HashSet<&str> = ["setState", "safeSetState", "mounted", "widget", "this", "scaffoldKey"].into_iter().chain(state.iter().map(String::as_str)).collect();
     let mut taken: std::collections::HashSet<String> = identifiers(&text).into_iter().map(|w| w.trim_start_matches('_').to_string()).collect();
     taken.insert(class.into());
-    // Children before their parents: in reverse order of their start.
     for i in (0..parts.len()).rev() {
         let own = lines(&text[parts[i].start_byte..parts[i].end_byte]);
         let shrink: usize = parts[i].children.iter().map(|&c| { let p = &parts[c]; lines(&text[p.start_byte..p.end_byte]) - if p.out.is_some() { 1 } else { p.size } }).sum();
         parts[i].size = own - shrink;
-        // The widget at the top of the build shares it with the page's Scaffold.
         let limit = if parts[i].parent.is_none() { BUILD_LINES.saturating_sub(build_lines.saturating_sub(own)).max(PART_LINES) } else { BUILD_LINES };
         if parts[i].size <= limit { continue; }
         let mut candidates: Vec<usize> = parts[i].children.clone();
@@ -444,7 +374,6 @@ fn split_builds(class: &str, root: &Node, state: &[String], text: String) -> Str
             Out::Method(name) => methods.push_str(&format!("\n\n  Widget _build{name}(BuildContext context) {{\n    return {code};\n  }}")),
         }
     }
-    // The build with its parts taken out, the methods after it, the widgets at the end of the file.
     let tops: Vec<usize> = (0..parts.len()).filter(|&i| parts[i].parent.is_none()).collect();
     let mut out = String::new();
     let mut at = 0;

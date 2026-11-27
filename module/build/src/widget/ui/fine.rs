@@ -121,7 +121,6 @@ pub fn color(ui: &mut Ui, r: Rect, id: Id, c: &mut ColorRef, theme: &Theme, defa
     let shown = color_name(c);
     let room = r.width() - 33.0 - if clear { 23.5 } else { 8.0 };
     let mut name = shown.clone();
-    // A name that fits keeps its whole (54-muxbroadcast/03: « Transparent × »).
     if fullapp_ui::control::width(ui, &name, font()) > room {
         while name.chars().count() > 1 && fullapp_ui::control::width(ui, &format!("{name}…"), font()) > room { name.pop(); }
     }

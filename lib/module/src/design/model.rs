@@ -1,5 +1,3 @@
-//! Data model: designs, frames (screens), node trees, components and variants.
-
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -11,12 +9,9 @@ pub fn new_id() -> u64 {
     NEXT_ID.fetch_add(1, Ordering::Relaxed)
 }
 
-/// Make sure freshly created ids never collide with loaded ones.
 pub fn bump_ids_past(max: u64) {
     NEXT_ID.fetch_max(max.saturating_add(1), Ordering::Relaxed);
 }
-
-// ---------------------------------------------------------------- sizing
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Size {
@@ -109,8 +104,6 @@ pub enum TextAlign {
     #[serde(alias = "Justify")]
     Justify,
 }
-
-// ---------------------------------------------------------------- node kinds
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {
@@ -237,27 +230,21 @@ impl<'de> Deserialize<'de> for Kind {
     }
 }
 
-// ---------------------------------------------------------------- properties
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Props {
     pub width: Size,
     pub height: Size,
-    /// left, top, right, bottom
     pub padding: [f32; 4],
     pub gap: f32,
     pub main_align: MainAlign,
     pub cross_align: CrossAlign,
-    /// child alignment inside Container / Stack, -1..1
     pub align_x: f32,
     pub align_y: f32,
-    /// colour token name or #RRGGBB[AA]; empty = none
     pub fill: String,
     pub radius: f32,
     pub border_width: f32,
     pub border_color: String,
-    /// shadow token name (none, sm, md, lg, xl, xxl)
     pub shadow: String,
     pub opacity: f32,
     pub text: String,
@@ -274,29 +261,20 @@ pub struct Props {
     pub curved: bool,
     pub filled_chart: bool,
     pub component: u64,
-    /// parameter values of a component instance
     pub params: Vec<(String, String)>,
     pub variant: Vec<usize>,
-    /// which sides the border is drawn on (1 left, 2 top, 4 right, 8 bottom; 0 = all)
     pub border_sides: u8,
-    /// most lines of text shown, ending with "…" (0 = no limit)
     pub max_lines: u32,
     pub underline: bool,
-    /// a Wrap with columns > 0 is a grid of square cells
     pub columns: u32,
-    /// font weight (0 = the text style's own)
     pub weight: f32,
-    /// line height multiplier (0 = the text style's own)
     pub line_height: f32,
-    /// space around the box: left, top, right, bottom
     pub margin: [f32; 4],
     pub clip: bool,
     pub scroll: bool,
     pub italic: bool,
     pub strike: bool,
-    /// how text that doesn't fit ends: "", "clip", "ellipsis" or "fade"
     pub overflow: String,
-    /// "primary" or "secondary" theme font
     pub font: String,
 }
 
@@ -365,18 +343,17 @@ pub struct Node {
 }
 
 impl Node {
-    /// A new node with the defaults the original uses for each kind.
     pub fn new(kind: Kind) -> Node {
         let mut p = Props::default();
         match kind {
             Kind::Row => {
-                p.width = Size::Fill; // rows default to Fill on the main axis
+                p.width = Size::Fill;
                 p.cross_align = CrossAlign::Center;
                 p.gap = 8.0;
             }
             Kind::Column => {
                 p.width = Size::Fill;
-                p.height = Size::Hug; // columns default to Hug on the main axis
+                p.height = Size::Hug;
                 p.gap = 8.0;
             }
             Kind::Container => {
@@ -534,7 +511,6 @@ impl Node {
         self.children.iter_mut().find_map(|c| c.find_mut(id))
     }
 
-    /// Parent id of `id` within this tree.
     pub fn parent_of(&self, id: u64) -> Option<u64> {
         for c in &self.children {
             if c.id == id {
@@ -547,7 +523,6 @@ impl Node {
         None
     }
 
-    /// Remove `id` from the tree, returning it with its index in the parent.
     pub fn remove(&mut self, id: u64) -> Option<(Node, u64, usize)> {
         if let Some(i) = self.children.iter().position(|c| c.id == id) {
             let n = self.children.remove(i);
@@ -580,7 +555,6 @@ impl Node {
         }
     }
 
-    /// Visit every node (read-only, no depth).
     pub fn walk_mut_ref<F: FnMut(&Node)>(&self, f: &mut F) {
         f(self);
         for c in &self.children {
@@ -597,8 +571,6 @@ impl Node {
 
 }
 
-// ---------------------------------------------------------------- frames
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Device {
     pub id: &'static str,
@@ -607,7 +579,6 @@ pub struct Device {
     pub h: f32,
 }
 
-/// Device presets (sizes estimated, see MECHANICS.md §3).
 pub const DEVICES: &[Device] = &[
     Device { id: "phone-small", label: "Small phone", w: 375.0, h: 667.0 },
     Device { id: "phone", label: "Phone", w: 402.0, h: 874.0 },
@@ -622,8 +593,6 @@ pub const DEVICES: &[Device] = &[
     Device { id: "desktop", label: "Desktop", w: 1440.0, h: 1024.0 },
 ];
 
-/// Default phone frame: the original's canvas-frame reader (sub_108d600) falls back to
-/// 440 × 956 when a frame has no size.
 pub const DEFAULT_PHONE: &str = "phone-max";
 pub const DEFAULT_FRAME_W: f32 = 440.0;
 pub const DEFAULT_FRAME_H: f32 = 956.0;
@@ -644,8 +613,6 @@ pub struct Frame {
     pub root: Node,
     #[serde(default)]
     pub prompt: String,
-    /// A screen the agent is still making: drawn as the original's pulsing skeleton until the
-    /// reply fills it (dropped on load if the app closed meanwhile).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pending: bool,
 }
@@ -677,8 +644,6 @@ impl Frame {
     }
 }
 
-// ---------------------------------------------------------------- components
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Param {
     pub name: String,
@@ -701,17 +666,13 @@ pub struct Override {
     pub props: Props,
 }
 
-/// A component parameter driving one property of one node inside it (the original's
-/// prop bindings: mode direct, visibility_when_present, or a value map).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Binding {
     pub param: String,
     pub node: u64,
-    /// text, icon, color, fill or visible
     pub prop: String,
     #[serde(default)]
     pub mode: String,
-    /// for mode "map": (parameter value, property value); "*" matches anything
     #[serde(default)]
     pub map: Vec<(String, String)>,
 }
@@ -728,8 +689,6 @@ pub struct Component {
     pub bindings: Vec<Binding>,
 }
 
-/// Copy onto `target` only the properties where `variant` differs from `base`, so overrides
-/// of several axes (variant + size + full width...) add up instead of replacing each other.
 pub fn patch_props(target: &mut Props, base: &Props, variant: &Props) {
     if base == variant {
         return;
@@ -752,7 +711,6 @@ pub fn patch_props(target: &mut Props, base: &Props, variant: &Props) {
 }
 
 impl Component {
-    /// The component tree with the given variant choice applied (one option per axis).
     pub fn resolve(&self, choice: &[usize], params: &[(String, String)]) -> Node {
         let mut root = self.root.clone();
         for (ai, axis) in self.axes.iter().enumerate() {
@@ -767,7 +725,6 @@ impl Component {
                 }
             }
         }
-        // parameter bindings
         for b in &self.bindings {
             let val = params
                 .iter()
@@ -799,7 +756,6 @@ impl Component {
                 _ => {}
             }
         }
-        // parameter substitution: {name} in text
         root.walk_mut(&mut |n| {
             if n.props.text.contains('{') {
                 let mut t = n.props.text.clone();
@@ -833,8 +789,6 @@ pub fn parse_values(s: &str) -> Vec<f32> {
         .collect()
 }
 
-// ---------------------------------------------------------------- design
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Comment {
     pub id: u64,
@@ -859,8 +813,6 @@ pub struct Design {
     pub prompts: Vec<String>,
     #[serde(default)]
     pub updated: u64,
-    /// The theme the design was made with: the Preset Themes list's "Generated Theme", which
-    /// brings it back (the original's theme.restore_generated).
     #[serde(default)]
     pub generated_theme: Option<Theme>,
 }
@@ -897,7 +849,6 @@ impl Design {
         self.components.iter_mut().find(|c| c.id == id)
     }
 
-    /// Where the next frame goes: right of the right-most frame.
     pub fn next_frame_pos(&self) -> (f32, f32) {
         let x = self.frames.iter().map(|f| f.x + f.w).fold(f32::MIN, f32::max);
         if x == f32::MIN {
@@ -931,7 +882,6 @@ impl Design {
     }
 }
 
-/// Gap between frames: the original's frame.list gives x = 0, 470, 940… for 440-wide frames.
 pub const FRAME_GAP: f32 = 30.0;
 
 pub fn now_secs() -> u64 {

@@ -1,5 +1,3 @@
-//! The editor application: dashboard, builder, preview and their shared state.
-
 use crate::editor::property::inspector::Fresh;
 use crate::action::ActionTitle;
 use crate::core::model::*;
@@ -11,24 +9,16 @@ use fullapp_module::{Module, ModuleId, ModuleResult, ProjectDirs, Request, Shell
 use std::collections::HashSet;
 use std::path::PathBuf;
 
-// ---------------------------------------------------------------- editor palette (dark builder chrome)
-
 pub use fullapp_ui::chrome::{ACCENT, ACCENT_HI, BG, BORDER, MUTED, PANEL, PANEL2, TEXT};
 pub const GREEN: Color32 = Color32::from_rgb(0x3C, 0xC2, 0x7A);
 pub const RED: Color32 = Color32::from_rgb(0xF0, 0x5A, 0x63);
 pub const YELLOW: Color32 = Color32::from_rgb(0xF2, 0xC5, 0x4B);
-/// The properties panel on the right: its cards 302 wide from 1288 to 1590 in a 1600 window (FlutterFlow 7.2.44,
-/// evidence/parite/proprietes/flutterflow/*/01-panneau-haut), inside the panel's margins (6 left, 10 right).
 pub const RIGHT_PANEL_WIDTH: f32 = 318.0;
 
-// The original toolbar uses line icons (reference 001). Resolve their names
-// through the map for the exact bundled font instead of platform emoji.
 fn chrome_icon(name: &str, size: f32) -> RichText {
     RichText::new(crate::render::nav_icons::glyph(name).to_string()).font(crate::render::nav_icons::font(size))
 }
 
-/// Draw `add` `dy` points higher than the cursor, then put the cursor back where it would have been:
-/// a label that sits above its row without moving the rest of the panel.
 fn shifted_up(ui: &mut Ui, dy: f32, add: impl FnOnce(&mut Ui)) {
     let start = ui.cursor().min;
     let rect = egui::Rect::from_min_size(start - vec2(0.0, dy), vec2(ui.available_width(), 64.0));
@@ -36,9 +26,6 @@ fn shifted_up(ui: &mut Ui, dy: f32, add: impl FnOnce(&mut Ui)) {
     ui.add_space(dy);
 }
 
-// Codepoints in the original's Lucide300.ttf, identified on rendered glyph sheets
-// (evidence/original-capture20261112/tools/lucide-*.png) and matched to the
-// icons in the original's builder tour videos.
 pub const LUCIDE_GIT_BRANCH: char = '\u{e0e2}';
 pub const LUCIDE_TERMINAL: char = '\u{e181}';
 pub const LUCIDE_CLOUD: char = '\u{e66e}';
@@ -116,14 +103,12 @@ pub enum Editing {
     Component(u64),
 }
 
-/// What is being dragged: a new widget from the palette, a component, or an existing widget.
 #[derive(Clone, Debug)]
 pub enum DragItem {
     New(Kind),
     Component(u64),
     CustomWidget(String),
     Move(u64),
-    /// AppBar, FloatingActionButton, Drawer or End Drawer from the palette's PAGE ELEMENTS.
     PageElement(&'static str),
 }
 
@@ -137,9 +122,7 @@ pub struct NewPageDialog {
     pub template: usize,
     pub component: bool,
     pub description: String,
-    /// Opened from "Use Template" (shows the templates) rather than "Create Blank …".
     pub templates: bool,
-    /// The marketplace template picked in the gallery (its id), if any.
     pub item: Option<String>,
 }
 
@@ -148,9 +131,7 @@ pub struct ProjectEntry {
     pub project: Project,
 }
 
-/// The mark of a refusal's toast (`FlowApp::toast_error`), not shown.
 pub const TOAST_ERROR: &str = "\u{1}";
-/// The warning of a change undone (the layout would have crashed), its title and body.
 pub const UNDONE_TITLE: &str = "Change undone";
 pub const UNDONE_BODY: &str = "That change would have crashed the layout,\nso it was undone.";
 
@@ -238,8 +219,6 @@ pub fn ago(t: u64) -> String {
     }
 }
 
-/// formatRelativeTimestamp (0x28996d4): the dashboard's age of a project, from whole minutes, hours
-/// and days (weeks of 7, months of 30 and years of 365 days).
 pub fn format_relative_timestamp(elapsed_secs: u64) -> String {
     let minutes = elapsed_secs / 60;
     if minutes < 1 {
@@ -264,23 +243,17 @@ pub fn format_relative_timestamp(elapsed_secs: u64) -> String {
     }
 }
 
-/// projectMetaLine (0x28995a4) for a project of the person's own: "Edited <time> by you".
 pub fn project_meta_line(updated: u64) -> String {
-    // A project without a saved time (a demo) was made now.
     let updated = if updated == 0 { now_secs() } else { updated };
     format!("Edited {} by you", format_relative_timestamp(now_secs().saturating_sub(updated)))
 }
 
-/// Find a widget anywhere in the project (pages, then components).
 pub fn find_node(p: &Project, id: u64) -> Option<&Node> {
     p.pages.iter().find_map(|pg| pg.find_any(id)).or_else(|| p.components.iter().find_map(|c| c.root.find(id)))
 }
 
-/// What opening a project does to it before it is shown (`FlowApp::open_project`): older shapes brought up to date.
-/// The marketplace bench (crate::gate::marketplace_bench) checks a cloned template after the same steps.
 pub fn prepare_opened(p: &mut Project) {
     crate::widget::upgrade_project(p);
-    // Settings › Gemini isn't a page of the original 7.2.44: its keys become Dev Environments values.
     crate::setting::integration::upgrade(p);
 }
 
@@ -714,44 +687,30 @@ impl FlowApp {
         self.palette.follow(self.editor.path.as_deref());
     }
 
-    /// The same problems for any project: severity (2 error, 1 warning, 0 suggestion), message and, when it has
-    /// one, the page or component and widget it is about. `--check-project` gives them to the AI agent.
     pub fn project_issues(p: &Project) -> Vec<(u8, String, Option<(u64, u64)>)> {
         let mut v = vec![];
-        // IN APP PURCHASES: what a service turned on still lacks (crate::setting::integration::payment::model, the original's messages).
-        // « Stripe Config: … » : the Issues panel shows the source in bold and opens its page (crate::core::diagnostics::entry).
         for (group, message) in crate::setting::integration::payment::model::issues(p) { v.push((2, format!("{group}: {message}"), None)); }
         for message in crate::setting::project_setup::dynamic_links::issues(p) { v.push((1, message, None)); }
         for (owner, node, error) in crate::editor::property::inspector::widget_errors(p) { v.push((2, error, Some((owner, node)))); }
-        // _orphanedChildSlotErrors (0x13f546c): a ChildSlot whose parameter is gone (crate::widget::child_slot).
         for component in &p.components {
             for (severity, message) in crate::widget::child_slot::orphaned(component) {
                 v.push((severity, message, None));
             }
         }
-        // On a page there is no Child Widget parameter (FlutterFlow can't place a slot there: shots/chasse-bugs/ff/C7);
-        // one an import or the agent put there is its orphaned slot.
         for page in &p.pages {
             page.root.walk(&mut |n| if n.kind == Kind::ChildSlot {
                 v.push((2, format!("Child Widget \"{}\" references a parameter that no longer exists. Delete this node or re-add the parameter.", n.props.label()), Some((page.id, n.id))));
             });
         }
-        // A binding under a key its widget doesn't have does nothing: an old project keeps it (and previews), said at
-        // its widget; the readers refuse a new one (ai_builder::fix_node, the Dart reader, --check-project).
         for (owner, _, node, _, problem) in crate::ai::builder::binding_issues(p) { v.push((1, problem, Some((owner, node)))); }
         if let Some(error) = crate::editor::data::sources::cloud_package_error(p) { v.push((2, error, None)); }
-        // FlutterFlow's « Data Type Setup » error (7.2.41, pp+0xf1210; seen: shots/chasse-bugs/ff/C8-11).
         for d in &p.data_types {
             if d.fields.is_empty() { v.push((2, format!("Data Type \"{}\" currently has no fields.", d.name), None)); }
         }
-        // Platforms › Advanced Web Settings: a CORS proxy to deploy with Firebase, which FullApp doesn't deploy.
         for (severity, message) in crate::setting::project_setup::platforms::issues(p) { v.push((severity, message, None)); }
-        // Firestore (« Firestore Setup »), then the INTEGRATIONS (Supabase Setup, SQLite Configuration, …), then what the
-        // Firestore collections need from Firebase (« Firebase Setup », « Firestore Rules Setup »), in the original's order.
         for (severity, message) in crate::setting::project_setup::firebase::page::firestore_collection_issues(p) { v.push((severity, message, None)); }
         for (severity, message) in crate::setting::integration::issues(p) { v.push((severity, message, None)); }
         for (severity, message) in crate::setting::project_setup::firebase::page::firestore_project_issues(p) { v.push((severity, message, None)); }
-        // FlutterFlow's « Environment Values Config » error (7.2.44): a value left empty in an environment.
         for (value, env) in crate::setting::project_setup::environment::page::missing_values(p) {
             v.push((2, crate::setting::project_setup::environment::page::missing_value_message(&value, &env), None));
         }
@@ -775,7 +734,6 @@ impl FlowApp {
             let mut all = vec![];
             crate::action::walk(acts, &mut |a| all.push(a));
             for a in all {
-                // ScrollToIndexActionCodeGen.projectErrorsInternal (0x11cc2bc).
                 if let Action::Do(c) = a {
                     if c.kind == "scroll_to_index" && !c.disabled {
                         let owner = p.page(page).map(|pg| &pg.root).or_else(|| p.component(page).map(|component| &component.root));
@@ -784,8 +742,6 @@ impl FlowApp {
                         }
                     }
                 }
-                // FlutterFlow names the widget whose action it is ("Alert Dialog action for Button…", seen in 7.2.41:
-                // shots/chasse-bugs/ff/C4-1, C6-5), the page for a page's own actions; this said the page always.
                 let root = p.page(page).map(|pg| &pg.root).or_else(|| p.component(page).map(|c| &c.root));
                 let owner = root.and_then(|r| r.find(node)).filter(|_| node != 0).map(|n| n.display_name())
                     .or_else(|| p.page(page).map(|pg| pg.name.clone()).or_else(|| p.component(page).map(|c| c.name.clone())))
@@ -815,7 +771,6 @@ impl FlowApp {
                     if let Some(j) = rest[i..].find("}}") {
                         let key = rest[i + 2..i + j].trim();
                         if let Some(code) = key.strip_prefix('=') {
-                            // A code expression is an action's value only (crate::action::code_expr), not a text's.
                             v.push((2, format!("\"{{{{={code}}}}}\": a code expression is only an action's value; a text shows a variable ({{{{name}}}}): compute the value into an app state variable in an action, or use a custom function"), Some((pg.id, n.id))));
                         } else if !vars.contains(key) {
                             v.push((2, format!("\"{key}\" isn't an app state variable"), Some((pg.id, n.id))));
@@ -825,16 +780,12 @@ impl FlowApp {
                         break;
                     }
                 }
-                // A Button or IconButton without actions (crate::widget::rules), before the other checks.
                 if let Some((severity, message)) = crate::widget::rules::missing_action(n, &pg.name) {
                     v.push((severity, message, Some((pg.id, n.id))));
                 }
-                // A component instance of a deleted component (crate::widget::component_ref).
                 if let Some((severity, message)) = crate::widget::component_ref::missing_component(p, n) {
                     v.push((severity, message, Some((pg.id, n.id))));
                 }
-                // A condition from a custom function (`fn:{"name": …, "args": {"left": "{{x}}", …}}`): the variables its
-                // arguments read; it said the whole call was an unknown variable (medica's specialty filter).
                 if let Some(call) = n.props.visible_if.strip_prefix("fn:") {
                     let mut rest = call;
                     while let Some(i) = rest.find("{{") {
@@ -848,55 +799,42 @@ impl FlowApp {
                 } else if !n.props.visible_if.is_empty() && !vars.contains(n.props.visible_if.as_str()) {
                     v.push((1, format!("Visibility uses an unknown variable \"{}\"", n.props.visible_if), Some((pg.id, n.id))));
                 }
-                // _orphanedChildSlotErrors (0x13f546c): an instance slot whose parameter is gone (crate::widget::component_ref).
                 for (severity, message, slot) in crate::widget::component_ref::orphaned_slots(p, n, &pg.name) {
                     v.push((severity, message, Some((pg.id, slot))));
                 }
-                // A SlidableListTile without actions (crate::widget::slidable_list_tile), before the checks below.
                 if let Some((severity, message)) = crate::widget::slidable_list_tile::missing_actions(n) {
                     v.push((severity, message, Some((pg.id, n.id))));
                 }
-                // Nested primary scrollables (Column, ListView, GridView), before the widget's own checks.
                 if let Some((severity, message)) = crate::widget::rules::nested_primary_scroll(n) {
                     v.push((severity, message, Some((pg.id, n.id))));
                 }
-                // ListViewCodeGen.projectErrorsInternal (0x4df278), in the original's order (crate::widget::list_view).
                 for (severity, message) in crate::widget::list_view::issues(p, n) {
                     v.push((severity, message, Some((pg.id, n.id))));
                 }
-                // paginatedDataTableErrors (0x4e058c), at its place (crate::widget::data_table).
                 for (severity, message) in crate::widget::data_table::issues(n) {
                     v.push((severity, message, Some((pg.id, n.id))));
                 }
-                // ActionInputsModule.baseVariableErrorMessage (0x23f1868).
                 for error in crate::action::action_input_errors(n) {
                     v.push((2, error.to_string(), Some((pg.id, n.id))));
                 }
-                // TabBarCodeGen.projectErrorsInternal (0x4e4544), at its place (crate::widget::tab_bar).
                 for (severity, message) in crate::widget::tab_bar::issues(n) {
                     v.push((severity, message, Some((pg.id, n.id))));
                 }
-                // _misconfiguredFocusBorderErrors (0x13f5db4).
                 for error in crate::editor::property::inspector::focus_border_errors(n) {
                     v.push((2, error.into(), Some((pg.id, n.id))));
                 }
-                // "Add Warnings for Semantic Widgets" (0x13fa3c8, a warning).
                 if let Some(warning) = crate::editor::property::inspector::missing_semantic_label_warning(p, n) {
                     v.push((1, warning, Some((pg.id, n.id))));
                 }
-                // Spans outside a RichText, before the registry's rules, whose nested dynamic children warning
-                // (crate::widget::rules) came after it.
                 for (severity, message, span) in crate::widget::rules::misplaced_spans(n) {
                     v.push((severity, message, Some((pg.id, span))));
                 }
-                // The rules of the widget's kind in the registry (crate::widget).
                 if let Some(spec) = crate::widget::spec(n.kind) {
                     for (severity, message) in (spec.rules)(p, n) {
                         v.push((severity, message, Some((pg.id, n.id))));
                     }
                 }
             });
-            // An empty page is not a problem: FlutterFlow's new blank project (an empty HomePage) shows « No issues ».
         }
         v
     }
@@ -944,12 +882,7 @@ impl FlowApp {
         self.preview.run_actions(&self.editor.project, ctx, self.editor.time);
     }
 
-    // ------------------------------------------------------------ chrome
-
     pub fn shortcuts(&mut self, ctx: &egui::Context) {
-        // Let an open menu/picker handle its own keys. In particular, Escape
-        // must close the picker before it can deselect the canvas widget, and
-        // Delete must not remove a widget behind the picker.
         if egui::Popup::is_any_open(ctx) || self.schema.skills.editor.is_some() || self.schema.skills.deleting.is_some() { return; }
         let typing = ctx.wants_keyboard_input();
         let (z, shift_z, y, k, d, c, v, del, esc, p, up, down) = ctx.input(|i| {
@@ -973,12 +906,10 @@ impl FlowApp {
             self.dialogs.command_open = !self.dialogs.command_open;
             self.dialogs.command_query.clear();
         }
-        // ⌘⇧D: the builder's light / dark look (project menu "Light Mode ⌘⇧D", round13/home).
         if ctx.input(|i| i.modifiers.command && i.modifiers.shift && i.key_pressed(egui::Key::D)) {
             self.dashboard.light = !self.dashboard.light;
         }
         if esc && self.editor.flow_editor.is_some() {
-            // the Action Flow Editor closes itself
         } else if esc {
             if self.dialogs.command_open {
                 self.dialogs.command_open = false;
@@ -995,8 +926,6 @@ impl FlowApp {
         if self.view != View::Editor || self.preview.running.is_some() {
             return;
         }
-        // Tab+1, Tab+2, Tab+3: the palette, the File Explorer & Widget Tree (the File Explorer when the views are
-        // separate, the Widget Tree on Tab+3 then), Search.
         let separated = crate::editor::left::explorer_separated(ctx);
         if let Some((tab, tree)) = ctx.input(|input| {
             if !input.key_down(egui::Key::Tab) { return None; }
@@ -1022,9 +951,6 @@ impl FlowApp {
         if shift_z || y {
             self.editor.do_redo();
         }
-        // These commands edit the canvas selection. File workspaces and full
-        // pages keep that selection for when the person returns, but must not
-        // delete, duplicate or move a widget that is no longer on screen.
         if !crate::editor::canvas::workspace::is_builder_tab(self.editor.left)
             || crate::editor::code::file_editor::active(self)
             || self.page_overview.open || self.dialogs.code_open || self.dialogs.command_open
@@ -1059,9 +985,6 @@ impl FlowApp {
             .on_hover_text(&self.editor.project.name);
         egui::Popup::menu(&r).show(|ui| {
             ui.set_min_width(200.0);
-            // FlutterFlow's project menu (captures 22/11, barre-haut/01-menu-projet): its entries first, then FullApp's
-            // own (rename, history, download…) under a separator. Where FlutterFlow writes its name, FullApp writes
-            // « FullApp » (doc/parite_methode.md).
             let project_id = format!("{}-{:06x}", self.editor.project.name.to_lowercase().replace(' ', "-"),
                 self.editor.project.pages.iter().map(|p| p.id).fold(0u64, |a, b| a.wrapping_mul(31).wrapping_add(b)) & 0xffffff);
             if ui.button("⧉  Copy Project ID").clicked() {
@@ -1126,7 +1049,6 @@ impl FlowApp {
                 self.design_import_warnings = warnings;
                 ui.close();
             }
-            // round13/home/project-menu.png: "Light Mode  ⌘⇧D" ("Dark Mode" while light).
             if ui.button(format!("{}    ⌘⇧D", if self.dashboard.light { "☾  Dark Mode" } else { "☀  Light Mode" })).clicked() {
                 self.dashboard.light = !self.dashboard.light;
                 ui.close();
@@ -1139,8 +1061,6 @@ impl FlowApp {
         });
         if width >= 310.0 {
             let can_undo = self.editor.project.can_undo();
-            // FlutterFlow's undo button: hovering says what Undo would do; right-click opens Edit History
-            // (captures 22/11, barre-haut/02-menu-edit-history).
             let undo = ui.add_enabled(can_undo, egui::Button::new(chrome_icon("undo_outlined", 17.0)).frame(false))
                 .on_hover_text(if can_undo { "Undo Changes (⌘Z)" } else { "Undo Changes (⌘Z)\nNothing to undo\nRight-click or long-press for history" });
             if undo.clicked() {
@@ -1194,8 +1114,6 @@ impl FlowApp {
             self.dialogs.command_open = true;
             self.dialogs.command_query.clear();
         }
-        // "Open it from the brain button beside the command palette"
-        // (changelog.d/20260711-061410-ai-agent-panel.md; tooltips 0x4183890 / 0x3e6a240).
         ui.add_space(8.0);
         let on = self.ai.open;
         let brain = egui::Button::new(lucide(LUCIDE_BRAIN, 19.0).color(if on { Color32::WHITE } else { TEXT }))
@@ -1207,7 +1125,6 @@ impl FlowApp {
 
     pub fn build_toolbar_right(&mut self, ui: &mut Ui) {
         ui.add_space(10.0);
-        // Purple split button: the bolt starts Test Mode; the chevron opens the Test, Run & Publish menu.
         ui.spacing_mut().item_spacing.x = 0.0;
         let running = self.local.running_count();
         let test_active = self.preview.running.is_some() && self.preview.kind == PreviewKind::Test;
@@ -1221,7 +1138,6 @@ impl FlowApp {
         let zap = egui::Button::new(chrome_icon("bolt", 19.0).color(Color32::WHITE)).fill(ACCENT)
             .corner_radius(CornerRadius { nw: 8, sw: 8, ne: 0, se: 0 }).min_size(vec2(36.0, 30.0));
         let zap = ui.add(zap).on_hover_text(if test_active { "Test Mode running" } else { "Test Mode" });
-        // The bolt starts Test Mode; only the chevron opens the menu (the original's split button).
         if zap.clicked() {
             self.open_test_mode();
         }
@@ -1236,8 +1152,6 @@ impl FlowApp {
         let sim_sdk = self.local.xcode.lock().unwrap().sim_sdk.clone();
         let emulator_lines = self.local.emulators_task.lock().unwrap().lines.clone();
         let emulator_busy = self.local.emulators_task.lock().unwrap().running;
-        // The original's run panel: a 430-wide menu whose right edge sits under the split button's
-        // chevron, square corners and a 1 px #23262c edge (capture 03-menu-run).
         let menu_fill = Color32::from_rgb(0x15, 0x18, 0x1b);
         let menu_edge = Color32::from_rgb(0x23, 0x26, 0x2c);
         let menu_width = 430.0;
@@ -1264,8 +1178,6 @@ impl FlowApp {
                 .inner_margin(egui::Margin { left: 11, right: 11, top: 10, bottom: 1 })
                 .shadow(egui::epaint::Shadow { offset: [0, 6], blur: 18, spread: 0, color: Color32::from_black_alpha(90) }))
             .show(|ui| {
-                // RunModeMenuState.build (0x1d0d3a8) as FlutterFlow 7.2.44 draws it: Test/Run, the new-test-mode
-                // switch, Local run with its devices and simulators, web publishing, and the run versions.
                 crate::run::localrun::auto_probe_devices(&mut self.local, ui.ctx());
                 ui.set_min_width(row_w);
                 ui.set_max_width(row_w);
@@ -1293,7 +1205,6 @@ impl FlowApp {
                 ui.add_space(9.0);
                 rule(ui);
                 ui.add_space(8.0);
-                // Use new test mode: the original's 30 × 17 pill at the right, its label at the left.
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
                         if ui.add(egui::Label::new(RichText::new("Use new test mode").size(13.0).strong().color(TEXT)).sense(egui::Sense::click())).clicked() {
@@ -1470,7 +1381,6 @@ impl FlowApp {
                         "darwin" | "macos" => (Some(crate::render::nav_icons::glyph("laptop_mac").to_string()), crate::render::nav_icons::font(15.0)),
                         "web" | "chrome" => (Some(crate::render::nav_icons::glyph("public").to_string()), crate::render::nav_icons::font(15.0)),
                         "android" => (Some('\u{f17b}'.to_string()), FontId::new(15.0, egui::FontFamily::Name("font-awesome-brands".into()))),
-                        // The original's unavailable iPhone has no device icon, only its warning and checkbox.
                         "ios" => (None, crate::render::nav_icons::font(15.0)),
                         _ => (Some(crate::render::nav_icons::glyph("devices").to_string()), crate::render::nav_icons::font(15.0)),
                     };
@@ -1522,7 +1432,6 @@ impl FlowApp {
                     }
                 });
                 if emulator_lines.is_empty() && !emulator_busy {
-                    // First open: ask the Android SDK for its AVDs; the next frame fills the submenu.
                     crate::run::localrun::list_android_emulators(&self.local.emulators_task, ui.ctx());
                 }
                 ui.add_space(6.0);
@@ -1587,16 +1496,12 @@ impl FlowApp {
                 }
             });
         ui.add_space(8.0);
-        // Local Run's top bar controls (_localRunTopBarControls 0x414e490) only
-        // while it is open or running; the tour videos show none otherwise.
         let local_controls = self.local.panel || running > 0;
         let compact = ui.max_rect().width() < 940.0;
         if local_controls && !compact {
             crate::run::localrun::top_bar_controls(&mut self.local, &mut self.editor, ui);
             ui.add_space(4.0);
         }
-        // _PreviewProjectButtonState::build 0x14a0784: Lucide eye at size 19;
-        // without a valid project (blocking errors, 0x18e4808) it is disabled.
         let blocking = self.editor.issues().iter().any(|issue| issue.0 == 2);
         let preview = ui.add_enabled(!blocking, egui::Button::new(lucide(LUCIDE_EYE, 19.0).color(TEXT)).frame(false));
         let preview = if blocking { preview.on_disabled_hover_text("Make sure your project is valid before previewing.") } else { preview.on_hover_text("Preview App") };
@@ -1604,25 +1509,16 @@ impl FlowApp {
             self.start_preview();
         }
         ui.add_space(4.0);
-        // Share Project (closure 0x1cb964c, NewFFIcons 0xe999) opens the sharing dialog
-        // (ShareProjectDialogState._buildV2 0x1d5362c).
         let share = ui.add(egui::Button::new(RichText::new("\u{e999}").font(FontId::new(18.0, egui::FontFamily::Name("flutterflow-icons".into()))).color(TEXT)).frame(false)).on_hover_text("Share Project");
         egui::Popup::menu(&share).show(|ui| {
             ui.set_min_width(280.0);
             ui.label(RichText::new("Share Project").strong().color(TEXT));
             ui.label(RichText::new("Let others view and clone this project.").size(12.5).color(MUTED));
             ui.add_space(6.0);
-            // Public projects and their share URL live on FlutterFlow's servers.
             ui.add_enabled(false, egui::Button::new("Make public"));
         });
         ui.add_space(4.0);
-        // DeveloperMenuButton (0x2702f84) opens _buildDeveloperOptionsMenu
-        // (0x22f4208): "Developer Menu". Refactor Project commits, then opens the
-        // refactor view (crate::editor::refactor).
         let dev = ui.add(egui::Button::new(lucide(LUCIDE_CODE, 18.0).color(TEXT)).frame(false)).on_hover_text("Developer Menu");
-        // round14/developer-menu.png: View Code, Connect GitHub Repo, Download Code, Open in
-        // VS Code, Refactor Project (BETA), Download Project YAMLs, Download APK, then the
-        // FlutterFlow CLI command (account-bound items are shown disabled here).
         egui::Popup::menu(&dev).show(|ui| {
             ui.set_min_width(240.0);
             if ui.button("View Code").clicked() {
@@ -1647,7 +1543,6 @@ impl FlowApp {
                 ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("create-commit"), String::new()));
                 ui.close();
             }
-            // "Project YAMLs": view, validate and edit the YAML files (yaml_edit.rs).
             if ui.button("Project YAMLs").clicked() {
                 crate::editor::data::yaml_edit::open(ui.ctx());
                 ui.close();
@@ -1661,8 +1556,6 @@ impl FlowApp {
         if local_controls && compact && ui.button("Local Run").clicked() {
             self.local.panel = true;
         }
-        // The coloured mark beside the developer menu (the original's FlutterFlow logo button): the Designer
-        // menu, drawn with FullApp's own mark in the original's colours.
         let (mark_rect, mark) = ui.allocate_exact_size(vec2(30.0, 30.0), egui::Sense::click());
         if mark.hovered() { ui.painter().rect_filled(mark_rect, 6, PANEL2); }
         crate::brand::paint_mark(ui.painter(), egui::Rect::from_center_size(mark_rect.center(), vec2(18.0, 18.0)),
@@ -1684,9 +1577,6 @@ impl FlowApp {
         crate::editor::refactor::window(self, ui.ctx());
     }
 
-    /// Refactor Project starts with "Create Commit" on the branch (round14/refactor.png): a commit
-    /// message and Commit, which keeps a version of the project with that message; then the refactor
-    /// session starts ("Starting refactor session...", crate::editor::refactor).
     fn create_commit_dialog(&mut self, ctx: &egui::Context) {
         let id = egui::Id::new("create-commit");
         let Some(mut message) = ctx.data(|d| d.get_temp::<String>(id)) else { return };
@@ -1723,7 +1613,6 @@ impl FlowApp {
     }
 
     pub fn download_code(&mut self) {
-        // With project errors the original asks first ("Download code?", "Download anyway").
         let errors = self.editor.issues().iter().filter(|i| i.0 == 2).count();
         if errors > 0 {
             self.dialogs.download_warning = Some(errors);
@@ -1736,7 +1625,6 @@ impl FlowApp {
         if let Some(dir) = crate::studio::file_dialog::FileDialog::new().set_title("Choose where to save the Flutter project").pick_folder() {
             let dir = dir.join(&self.editor.project.package_name);
             match crate::export::codegen::export(&self.editor.project, &dir) {
-                // App Details › Run "dart fix": the downloaded code gets `dart fix --apply` (Flutter's SDK found).
                 Ok(n) if crate::core::project_setting::download::DART_FIX.on(&self.editor.project) => {
                     let sdk = crate::editor::code::check::sdk(self.local.chosen_sdk().as_ref().map(|s| s.path.as_path()));
                     match crate::setting::general::app_details::dart_fix(sdk.as_deref(), &dir) {
@@ -1751,11 +1639,7 @@ impl FlowApp {
     }
 
     fn status_bar(&mut self, ui: &mut Ui) {
-        // `issues` and the file and line of an error of Dart's analyzer in the custom code (`code_check`).
         let diagnostics = self.editor.project.diagnostics();
-        // Items, icons and zero-count states follow the original's status bar in
-        // builder_v2_tour_status_bar_dark.mp4 / ff_studio_showcase_agent_dark.mp4
-        // (evidence/original-capture20261112). Tooltips are App strings.
         ui.horizontal_centered(|ui| {
             ui.add_space(8.0);
             ui.spacing_mut().item_spacing.x = 4.0;
@@ -1769,14 +1653,12 @@ impl FlowApp {
                 self.versions.open = true;
             }
             ui.add_space(6.0);
-            // The environments of Settings › Dev Environments, the active one checked (crate::editor::bottom_bar).
             crate::editor::bottom_bar::environment(&mut self.schema, &mut self.editor, ui);
             ui.add_space(6.0);
             if item(ui, LUCIDE_TERMINAL, "Logs", MUTED).clicked() {
                 self.dialogs.logs = !self.dialogs.logs;
             }
             ui.add_space(6.0);
-            // SyncIndicator::build 0x272e6c4: label, tooltip and icon by SyncStatus.
             use crate::render::status_rules::{AnalysisIcon, AnalysisStatus, SyncStatus};
             let sync = if self.editor.dirty_at.is_some() { SyncStatus::Pending } else { self.editor.sync_status };
             let color = if sync == SyncStatus::TimedOut { YELLOW } else { MUTED };
@@ -1786,8 +1668,6 @@ impl FlowApp {
             };
             response.on_hover_text(sync.tooltip());
             ui.add_space(6.0);
-            // _analyzerLabel 0x270b320 / toStatusWidget 0x1cd3d20: the state of the custom code's check by Dart's
-            // analyzer (crate::editor::code::check), or the code export running.
             let check = self.code_check.state();
             let analysis = match &check {
                 _ if self.local.export_task.lock().unwrap().running => AnalysisStatus::ProjectGenerating,
@@ -1827,7 +1707,6 @@ impl FlowApp {
                 ui.add_space(8.0);
                 item(ui, LUCIDE_HEADPHONES, "Help", MUTED);
                 ui.add_space(6.0);
-                // « No issues » or the warnings and errors, the suggestions, and their panels (crate::editor::bottom_bar).
                 crate::editor::bottom_bar::issues(&mut self.schema, &mut self.editor, ui, &diagnostics);
                 ui.add_space(6.0);
                 item(ui, LUCIDE_MESSAGE_SQUARE, "Comments", MUTED);
@@ -1839,9 +1718,6 @@ impl FlowApp {
     fn toasts_ui(&mut self, ctx: &egui::Context) {
         let t = self.editor.time;
         self.editor.toasts.retain(|x| x.1 > t);
-        // FlutterFlow's toasts (widgets/flutterflow/11-verticaldivider/00, 07-listview/05): 360 wide at the window's
-        // bottom right, 17 from its edge and 43 from its bottom, stacked upwards. A refusal (`toast_error`): a red ⓘ and
-        // its line; « Change undone »: an orange ⚠, the title, the body and « Layout docs »; another: its lines.
         let screen = ctx.content_rect();
         let mut bottom = screen.bottom() - 43.0;
         let mut closed = None;
@@ -1899,7 +1775,6 @@ impl FlowApp {
         let path = path.clone();
         let shot = ctx.input(|i| {
             i.raw.events.iter().find_map(|e| match e {
-                // Not a capture of fullapp_ui::backdrop (the window behind a modal).
                 egui::Event::Screenshot { image, user_data, .. } if user_data.data.as_ref().is_none_or(|d| !d.is::<fullapp_ui::backdrop::Tag>()) => Some(image.clone()),
                 _ => None,
             })
@@ -1940,7 +1815,6 @@ pub fn resolve_vars(text: &str, vars: &std::collections::HashMap<String, String>
         if let Some(j) = rest[i..].find("}}") {
             let key = rest[i + 2..i + j].trim();
             match crate::action::code_expr::of_key(key) {
-                // A code expression (crate::action::code_expr), computed with the variables' values.
                 Some(source) => out.push_str(&crate::action::code_expr::parse(source).ok().and_then(|e| crate::action::code_expr::eval(&e, vars)).unwrap_or_default()),
                 None => out.push_str(vars.get(key).map(|s| s.as_str()).unwrap_or("")),
             }
@@ -2271,23 +2145,15 @@ impl FlowApp {
             egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::editor::canvas::preview(&mut self.canvas, &mut self.preview, &mut self.dart_preview, &mut self.editor, ui));
         } else {
             egui::SidePanel::left("rail").exact_width(48.0).resizable(false).show_separator_line(false).frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::editor::left::rail(self, ui));
-            // the AI Agent panel docks beside the editor, whatever page is open
             crate::ai::builder::dock(self, ctx);
             if !crate::editor::canvas::workspace::is_builder_tab(self.editor.left) {
-                // a full page (API Calls, Data Schema, App Values, Storyboard...): no side panels, no canvas
                 egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::editor::canvas::workspace::page(self, ui));
             } else {
-            // A custom function, action or widget narrows the explorer (orig/08-custom-items/03: its
-            // edge at 373 instead of 421).
             let code_open = self.editor.file_editor.path.as_ref().is_some_and(|path| self.editor.project.custom_code.iter()
                 .any(|f| !crate::editor::data::sources::is_server(f) && crate::editor::data::sources::source_path(f) == *path));
-            // The File Explorer & Widget Tree column is narrower than the palette's (card 52-372 in a 1600 window).
             let explorer = self.editor.left == LeftTab::Pages && !code_open;
-            // Separate views: 2 wider (card 52-374, 03-vue-separee).
             let split = explorer && crate::editor::left::explorer_separated(ctx);
-            // The palette's card 2 wider than the explorer's (52-373 against 52-371, widgets/01-palette/01-palette-haut).
             let palette = matches!(self.editor.left, LeftTab::Palette | LeftTab::Components) && !code_open;
-            // Theme's card is the palette's width (52-374 in the original's 1500 x 1346 captures).
             let theme = self.editor.left == LeftTab::Theme && !code_open;
             let width = if code_open { 332.0 } else if explorer { crate::editor::left::panel_width(ctx.content_rect().width()).min(crate::editor::left::EXPLORER_PANEL_WIDTH) + if split { 2.0 } else { 0.0 } }
                 else if palette || theme { crate::editor::left::panel_width(ctx.content_rect().width()).min(crate::editor::left::EXPLORER_PANEL_WIDTH) + 2.0 } else { crate::editor::left::panel_width(ctx.content_rect().width()) };
@@ -2308,7 +2174,6 @@ impl FlowApp {
                 crate::editor::property::panel(self, &mut content);
                 ui.allocate_rect(bounds, egui::Sense::hover());
             });
-            // View All Pages takes the canvas's place, the panels on both sides staying (04-vue-toutes-pages).
             if self.page_overview.open && self.editor.left == LeftTab::Pages {
                 egui::CentralPanel::default().frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 0, right: 0, top: 0, bottom: 6 })).show(ctx, |ui| crate::editor::canvas::page_overview::panel(&mut self.canvas, &mut self.page_overview, &mut self.editor, ui));
             } else {
@@ -2391,7 +2256,6 @@ impl eframe::App for FlowApp {
     }
 }
 
-/// Section header used in both side panels.
 pub fn section_title(ui: &mut Ui, t: &str) {
     ui.add_space(6.0);
     ui.label(RichText::new(t.to_uppercase()).size(11.5).color(MUTED).strong());

@@ -1,16 +1,6 @@
-//! The builder's light look ("Light Mode" in the search bar, round13/light-editor.png). The
-//! editor is drawn with its dark colours, then everything painted outside the app's screen is
-//! recoloured: the neutral greys of the dark builder go to the light builder's, read off the two
-//! captures of the same screen (round13/resize-dragged.png dark, light-editor.png light; sRGB from
-//! the captures' display profile): window #111215 → #F2F4F7, panels #14191D → #FFFFFF, header
-//! strips #1C2126 → #F6F8FA, lines #333C44 → #EAECEF, field edges #38454D → #E1E3E8, muted text
-//! #9BA6AE → #59626B, text #F4F6F8 → #070E13, selected row → #ECECFD, errors → #D2302E. Coloured
-//! accents (purple, green, the user's theme colours) and white stay as they are.
-
 use egui::epaint::{ClippedShape, ColorMode, Shape};
 use egui::{Color32, Rect};
 
-/// The app screen of the canvas or the preview this frame, which keeps its own colours.
 pub const KEEP_RECT: &str = "light_editor_keep_rect";
 
 pub use fullapp_ui::chrome::recolour;
@@ -33,7 +23,6 @@ pub fn recolour_shape(shape: &mut Shape) {
             if let Some(c) = t.override_text_color {
                 t.override_text_color = Some(recolour(c));
             } else {
-                // One colour for the whole text: recolour it; several (icon + label): leave them.
                 let sections = &t.galley.job.sections;
                 if let Some(first) = sections.first().map(|s| s.format.color) {
                     if sections.iter().all(|s| s.format.color == first) && first != Color32::PLACEHOLDER {
@@ -52,8 +41,6 @@ pub fn recolour_shape(shape: &mut Shape) {
     }
 }
 
-/// White text is the dark builder's strong text unless it sits on a coloured fill (a purple
-/// button, a tag): on the light builder it becomes the text colour.
 const LIGHT_TEXT: Color32 = Color32::from_rgb(0x07, 0x0E, 0x13);
 
 fn saturated(c: Color32) -> bool {
@@ -61,8 +48,6 @@ fn saturated(c: Color32) -> bool {
     a > 0 && r.max(g).max(b) - r.min(g).min(b) > 26
 }
 
-/// Recolour this frame's painting, leaving the app's own screen (`keep`) as drawn. Texts of
-/// several colours (a name and its chevron) are laid out again with their sections recoloured.
 pub fn apply(ctx: &egui::Context, keep: Option<Rect>) {
     let layers: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
     let mut relayout: Vec<(egui::LayerId, usize, egui::text::LayoutJob)> = Vec::new();
@@ -70,7 +55,6 @@ pub fn apply(ctx: &egui::Context, keep: Option<Rect>) {
         for layer in layers {
             let Some(list) = graphics.get_mut(layer) else { continue };
             let count = list.next_idx().0;
-            // Coloured fills painted so far in this layer, to keep white text on them white.
             let mut coloured: Vec<Rect> = Vec::new();
             for i in 0..count {
                 list.mutate_shape(egui::layers::ShapeIdx(i), |clipped: &mut ClippedShape| {
@@ -122,8 +106,6 @@ pub fn apply(ctx: &egui::Context, keep: Option<Rect>) {
     });
 }
 
-/// The same recolouring for shapes already taken out of a context (the headless state renderer):
-/// the app's own screen (`keep`) is left as drawn, white text on a coloured fill stays white.
 pub fn apply_to_shapes(shapes: &mut [egui::epaint::ClippedShape], keep: Option<Rect>) {
     let mut coloured: Vec<Rect> = Vec::new();
     let mut fills: Vec<(Rect, Color32)> = Vec::new();
@@ -153,8 +135,6 @@ fn apply_shape(shape: &mut Shape, keep: Option<Rect>, coloured: &mut Vec<Rect>, 
         }
         Shape::Text(t) => {
             let bounds = t.visual_bounding_rect();
-            // A surface already drawn light (the user menu's white panel while the builder is light) keeps its
-            // dark text: recolouring it again would turn it white.
             let light_surface = fills.iter().rev().take(48)
                 .find(|(r, _)| r.expand(2.0).contains_rect(bounds))
                 .is_some_and(|(_, c)| c.a() > 0 && c.r() > 200 && c.g() > 200 && c.b() > 200);
@@ -184,7 +164,6 @@ mod tests {
     #[test]
     fn the_dark_builder_greys_become_the_captured_light_ones() {
         let hex = |c: Color32| format!("#{:02X}{:02X}{:02X}", c.r(), c.g(), c.b());
-        // Panels white, text near black, muted grey; accents and white untouched.
         assert_eq!(hex(recolour(crate::studio::PANEL)), "#FFFFFF");
         let text = recolour(crate::studio::TEXT);
         assert!(text.r() < 0x20 && text.g() < 0x20, "{}", hex(text));

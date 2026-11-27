@@ -196,7 +196,6 @@ impl Streaming {
             }
             match child.try_wait() {
                 Ok(Some(status)) => {
-                    // Background commands of a finished agent still hold its output pipes.
                     terminate(child);
                     slot.take();
                     break status.code();

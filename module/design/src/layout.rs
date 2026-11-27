@@ -1,6 +1,3 @@
-//! Box layout: Hug / Fixed / Fill sizing for Row, Column, Stack and leaves
-//! (rules in MECHANICS.md §4). Works in design pixels; the canvas scales afterwards.
-
 use egui::{pos2, text::LayoutJob, vec2, Align, Color32, FontId, Painter, Rect, Vec2};
 
 use crate::model::{CrossAlign, Kind, MainAlign, Node, Size, TextAlign};
@@ -16,14 +13,11 @@ pub struct Laid<'a> {
     pub rect: Rect,
     #[allow(dead_code)]
     pub depth: usize,
-    /// The node a click selects (instances keep their own id; their insides are 0).
     pub pick: u64,
 }
 
 pub use fullapp_module::design::resolve::{expand, text_family, text_size};
 
-/// The design font for a family and weight: the theme's Google font once it is loaded
-/// (gfonts), else the bundled Inter cut nearest to the weight (see setup_fonts).
 pub fn design_font(ctx: &egui::Context, size: f32, weight: f32, family: &str) -> FontId {
     if let Some(name) = crate::gfonts::family_for(ctx, family, weight) {
         return FontId::new(size.max(1.0), egui::FontFamily::Name(name.into()));
@@ -74,7 +68,6 @@ fn measure_text(cx: &Cx, n: &Node, text: &str, wrap: f32) -> Vec2 {
         job.wrap.max_rows = n.props.max_lines as usize;
     }
     let g = cx.painter.layout_job(job);
-    // galley size is a little loose on the last line; keep it as the box size
     vec2(g.size().x.ceil(), g.size().y.ceil())
 }
 
@@ -85,7 +78,6 @@ fn pad_v(n: &Node) -> f32 {
     n.props.padding[1] + n.props.padding[3]
 }
 
-/// Natural (Hug) size of a node with `max_w` available.
 pub fn intrinsic(n: &Node, max_w: f32, cx: &Cx) -> Vec2 {
     let max_w = match n.props.width {
         Size::Fixed(v) => v,
@@ -119,9 +111,6 @@ pub fn intrinsic(n: &Node, max_w: f32, cx: &Cx) -> Vec2 {
         Kind::Row => {
             let kids: Vec<&Node> = n.children.iter().filter(|c| c.props.visible).collect();
             let gaps = if kids.len() > 1 { p.gap * (kids.len() - 1) as f32 } else { 0.0 };
-            // widths as the row will lay them out: fixed and hugging children first, then
-            // the Fill children share what is left (so a grid beside an avatar is measured
-            // at its real width, not the whole row's)
             let mut widths: Vec<Option<f32>> = kids
                 .iter()
                 .map(|c| match c.props.width {
@@ -138,7 +127,6 @@ pub fn intrinsic(n: &Node, max_w: f32, cx: &Cx) -> Vec2 {
                 for (i, c) in kids.iter().enumerate() {
                     if widths[i].is_none() {
                         let natural = intrinsic(c, each.max(1.0), cx).x;
-                        // when measured for a hugging parent, a Fill child counts at its natural width
                         let cw = if inner_max.is_finite() { each } else { natural };
                         widths[i] = Some(cw);
                         w += natural.min(cw);
@@ -210,7 +198,6 @@ pub fn intrinsic(n: &Node, max_w: f32, cx: &Cx) -> Vec2 {
     s + vec2(m[0] + m[2], m[1] + m[3])
 }
 
-/// Lay out `root` filling `size` (a frame); rects are relative to the frame's top-left.
 pub fn layout<'a>(root: &'a Node, size: Vec2, cx: &Cx) -> Vec<Laid<'a>> {
     let mut out = Vec::new();
     let rect = Rect::from_min_size(pos2(0.0, 0.0), size);
@@ -218,7 +205,6 @@ pub fn layout<'a>(root: &'a Node, size: Vec2, cx: &Cx) -> Vec<Laid<'a>> {
     out
 }
 
-/// Lay out a free-standing tree (component cell) at its natural size.
 pub fn layout_hug<'a>(root: &'a Node, max_w: f32, cx: &Cx) -> (Vec<Laid<'a>>, Vec2) {
     let mut s = intrinsic(root, max_w, cx);
     if root.props.width == Size::Fill {
@@ -231,7 +217,6 @@ pub fn layout_hug<'a>(root: &'a Node, max_w: f32, cx: &Cx) -> (Vec<Laid<'a>>, Ve
 
 fn place<'a>(n: &'a Node, rect: Rect, depth: usize, pick: u64, cx: &Cx, out: &mut Vec<Laid<'a>>) {
     let pick = if n.id != 0 { n.id } else { pick };
-    // the margin is room the box keeps around itself inside the space it was given
     let m = n.props.margin;
     let rect = if m == [0.0; 4] {
         rect
@@ -273,7 +258,6 @@ fn place<'a>(n: &'a Node, rect: Rect, depth: usize, pick: u64, cx: &Cx, out: &mu
             } else {
                 matches!(p.height, Size::Hug)
             };
-            // first pass: cross sizes for columns (width) are needed before heights
             let mut mains = vec![0.0f32; kids.len()];
             let mut crosses = vec![0.0f32; kids.len()];
             let mut fills = Vec::new();
@@ -296,7 +280,6 @@ fn place<'a>(n: &'a Node, rect: Rect, depth: usize, pick: u64, cx: &Cx, out: &mu
                         }
                     }
                 } else {
-                    // column: width first
                     let cw = match csize {
                         Size::Fixed(v) => v,
                         Size::Fill => cross_len,
@@ -389,7 +372,6 @@ fn place<'a>(n: &'a Node, rect: Rect, depth: usize, pick: u64, cx: &Cx, out: &mu
             }
         }
         _ => {
-            // Container / Stack / Instance: overlay, aligned
             for c in kids {
                 let cs = intrinsic(c, inner.width(), cx);
                 let w = match c.props.width {
@@ -410,12 +392,10 @@ fn place<'a>(n: &'a Node, rect: Rect, depth: usize, pick: u64, cx: &Cx, out: &mu
     }
 }
 
-/// Flow children left to right, starting a new run when the width is used up.
 fn wrap_runs<'a>(n: &'a Node, max_w: f32, cx: &Cx) -> (Vec<(&'a Node, Rect)>, Vec2) {
     let gap = n.props.gap;
     let mut out = Vec::new();
     if n.props.columns > 0 {
-        // grid: square cells (Flutter's GridView.count, child aspect ratio 1)
         let cols = n.props.columns as usize;
         let cell = ((max_w - gap * (cols - 1) as f32) / cols as f32).max(1.0);
         let kids: Vec<&Node> = n.children.iter().filter(|c| c.props.visible).collect();

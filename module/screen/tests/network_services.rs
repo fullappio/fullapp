@@ -1,4 +1,3 @@
-//! Optional service compatibility checks; no AI requests or credentials are used.
 #[test]
 #[ignore = "requires internet access; run with an isolated APPSCREEN_DATA_DIR"]
 fn google_fonts_and_lucide_contracts() {

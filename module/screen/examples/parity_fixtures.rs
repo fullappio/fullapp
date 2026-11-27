@@ -1,4 +1,3 @@
-//! Reproducible inputs for browser/native visual comparison (no user data).
 use fullapp_screen::{model::*, render, storage};
 fn main() -> anyhow::Result<()> {
     let dir = std::env::args()

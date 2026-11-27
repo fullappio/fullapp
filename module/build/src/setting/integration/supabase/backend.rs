@@ -60,7 +60,6 @@ pub(crate) fn apply_schema(p: &mut Project, schema: &Value) -> Result<usize, Str
     Ok(count)
 }
 
-
 pub fn export_file(p: &Project) -> Option<crate::export::codegen::CodeFile> {
     if setting::supabase::ENABLED.on(p) {
         let q = crate::localization::dart_string;
@@ -139,7 +138,6 @@ class SupaFlow {
   static Future<String> signedUrl(String path, {int expiresIn = SIGNED_EXPIRY}) => client.storage.from(defaultBucket).createSignedUrl(path, expiresIn);
 }
 "#;
-
 
 #[cfg(test)]
 mod tests {

@@ -1,12 +1,3 @@
-//! The display list's layers drawn by Skia (conception § 3.7, "a Skia backend into a texture"): a transform, a rounded
-//! or oval clip, an opacity layer, a shader mask, a blur or a colour filter, with what is inside, painted the way
-//! Flutter's engine paints them (`TransformLayer` with its perspective, `ClipRRectLayer` anti-aliased, `OpacityLayer` =
-//! `saveLayer` with an alpha, `ShaderMaskLayer`, `ImageFilterLayer` and `ColorFilterLayer` = `saveLayer` with the filter,
-//! `BoxDecoration`'s shadows blurred by sigma, the text by `ui.Paragraph.paint`, an icon's glyph as `Icon`'s
-//! `RichText`, a picture as `paintImage` in its `ClipRRect`), into an egui texture laid on the screen's pixels.
-//! Textures are kept by what was drawn (ops, zoom, sub-pixel position) and dropped after 120 frames unused, like the
-//! text's.
-
 use super::geom::Rect;
 use super::paint::{is_pop, is_push, Op};
 use super::text::TextLines;
@@ -22,18 +13,12 @@ use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-/// A layer's pictures by source: their decoded pixels (unpremultiplied RGBA, at most 2048 px a side) and their own
-/// size (`media::pixels`).
 pub type Pictures = HashMap<String, (Arc<image::RgbaImage>, [usize; 2])>;
 
-/// The textures egui's triangles in a layer sample (`Op::Meshes`): its font atlas, a picture's, registered pixels.
 pub type Textures = HashMap<egui::TextureId, skia_safe::Image>;
 
-/// The largest layer (pixels); a larger one is cut to the visible part of the screen.
 const LAYER_LIMIT: f64 = (16 << 20) as f64;
 
-/// Whether Skia draws every op of the layer (a widget's own painting, the editor's hints and the overflow band are
-/// egui's, and so are a picture not decoded yet and the letter of a `custom:` icon whose font isn't loaded).
 pub fn drawable(ops: &[Op], pictures: &Pictures, textures: &Textures) -> bool {
     ops.iter().all(|op| match op {
         Op::Meshes(m) => m.meshes.iter().all(|mesh| textures.contains_key(&mesh.texture_id)),
@@ -45,7 +30,6 @@ pub fn drawable(ops: &[Op], pictures: &Pictures, textures: &Textures) -> bool {
     })
 }
 
-/// `Shadow.convertRadiusToSigma`.
 fn sigma(radius: f64) -> f64 {
     if radius > 0.0 { radius * 0.57735 + 0.5 } else { 0.0 }
 }
@@ -65,7 +49,6 @@ fn intersect(a: Rect, b: Rect) -> Rect {
     Rect::new(x0, y0, (a.right().min(b.right()) - x0).max(0.0), (a.bottom().min(b.bottom()) - y0).max(0.0))
 }
 
-/// The bounding box of `r` moved by `m` (row-major 3 × 3).
 fn moved(m: [f64; 9], r: Rect) -> Rect {
     let pts = [(r.x, r.y), (r.right(), r.y), (r.x, r.bottom()), (r.right(), r.bottom())].map(|(x, y)| apply3(m, super::geom::Offset::new(x, y)));
     let (x0, y0) = pts.iter().fold((f64::INFINITY, f64::INFINITY), |a, p| (a.0.min(p.x), a.1.min(p.y)));
@@ -73,7 +56,6 @@ fn moved(m: [f64; 9], r: Rect) -> Rect {
     Rect::new(x0, y0, x1 - x0, y1 - y0)
 }
 
-/// Where the ops may paint, in the root's dp (a blur spreads what is inside it by 3 σ).
 fn bounds(ops: &[Op]) -> Option<Rect> {
     const IDENTITY: [f64; 9] = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
     let mut out = None;
@@ -88,7 +70,6 @@ fn bounds(ops: &[Op]) -> Option<Rect> {
                 Some(Rect::new(rect.x + shadow.dx - grow, rect.y + shadow.dy - grow, rect.w + 2.0 * grow, rect.h + 2.0 * grow))
             }
             Op::Fill { rect, .. } | Op::Gradient { rect, .. } | Op::Border { rect, .. } | Op::Image { rect, .. } => Some(*rect),
-            // A glyph may stand out of its em square (a wide Font Awesome icon, an overhang).
             Op::Glyph { rect, size, .. } => {
                 let (w, h) = (rect.w.max(2.0 * size), rect.h.max(2.0 * size));
                 Some(Rect::new(rect.x + rect.w / 2.0 - w / 2.0, rect.y + rect.h / 2.0 - h / 2.0, w, h))
@@ -104,7 +85,6 @@ fn bounds(ops: &[Op]) -> Option<Rect> {
                 .map(|[x, y, w, h]| Rect::new(origin.x + x, origin.y + y, w, h)),
             Op::ClipPush(rect) | Op::ClipRRect { rect, .. } => {
                 stack.push((m, clip, grow));
-                // What it keeps is still spread by the blurs around it.
                 let c = moved(m, Rect::new(rect.x - grow, rect.y - grow, rect.w + 2.0 * grow, rect.h + 2.0 * grow));
                 clip = Some(clip.map_or(c, |k| intersect(k, c)));
                 None
@@ -118,7 +98,6 @@ fn bounds(ops: &[Op]) -> Option<Rect> {
                 grow += 3.0 * sigma_x.max(*sigma_y);
                 None
             }
-            // A backdrop filter paints everywhere its clip lets it (what is behind, blurred).
             Op::BackdropPush { .. } => {
                 stack.push((m, clip, grow));
                 Some(Rect::new(-1e6, -1e6, 2e6, 2e6))
@@ -176,8 +155,6 @@ fn hash_gradient(h: &mut DefaultHasher, g: &ShaderGradient) {
     g.transform.map(|t| (t.ratio.to_bits(), t.angle.to_bits(), t.scale.to_bits())).hash(h);
 }
 
-/// A fingerprint of what the ops draw (a paragraph and a picture's pixels by their address: the cache keeps them
-/// alive).
 fn fingerprint(ops: &[Op], pictures: &Pictures, textures: &Textures, h: &mut DefaultHasher) {
     for op in ops {
         std::mem::discriminant(op).hash(h);
@@ -265,7 +242,6 @@ fn color_paint(c: u32) -> Paint {
     p
 }
 
-/// `_BoxDecorationPainter._paintBox`: a circle in the shortest side, else the rounded rectangle.
 fn draw_box(canvas: &skia_safe::Canvas, r: &Rect, radius: [f64; 4], circle: bool, paint: &Paint) {
     if circle {
         let c = Point::new((r.x + r.w / 2.0) as f32, (r.y + r.h / 2.0) as f32);
@@ -277,13 +253,10 @@ fn draw_box(canvas: &skia_safe::Canvas, r: &Rect, radius: [f64; 4], circle: bool
     }
 }
 
-/// `Alignment.withinRect`.
 fn within(a: super::geom::Alignment, r: &Rect) -> Point {
     Point::new((r.x + (a.x + 1.0) / 2.0 * r.w) as f32, (r.y + (a.y + 1.0) / 2.0 * r.h) as f32)
 }
 
-/// `LinearGradient.createShader(rect)` / `RadialGradient.createShader(rect)` (clamped, stops even when unset), its
-/// `transform` (made for the box at the origin) as the shader's local matrix, moved to the box.
 pub(super) fn shader(g: &ShaderGradient, r: &Rect) -> Option<Shader> {
     let colors: Vec<Color> = g.colors.iter().map(|c| Color::new(*c)).collect();
     let stops: Option<Vec<f32>> = g.stops.as_ref().map(|s| s.iter().map(|v| *v as f32).collect());
@@ -307,13 +280,11 @@ pub(super) fn shader(g: &ShaderGradient, r: &Rect) -> Option<Shader> {
     }
 }
 
-/// A row-major 3 × 3 matrix as Skia's.
 fn sk_matrix(m: [f64; 9]) -> Matrix {
     let m = m.map(|v| v as f32);
     Matrix::new_all(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8])
 }
 
-/// `ui.Path` as Skia's.
 fn sk_path(path: &super::sketch::Path) -> skia_safe::Path {
     use super::sketch::Seg;
     let pt = |o: &super::geom::Offset| Point::new(o.x as f32, o.y as f32);
@@ -355,7 +326,6 @@ fn sk_path(path: &super::sketch::Path) -> skia_safe::Path {
     b.detach()
 }
 
-/// `ui.Paint` as Skia's.
 fn sk_paint(paint: &super::sketch::SketchPaint) -> Paint {
     use super::sketch::{Cap, Join};
     let mut p = color_paint(paint.color);
@@ -384,7 +354,6 @@ fn sk_paint(paint: &super::sketch::SketchPaint) -> Paint {
     p
 }
 
-/// The typefaces of the icon fonts (by family and file) in the collection their glyphs are shaped with.
 struct IconFonts {
     provider: TypefaceFontProvider,
     collection: FontCollection,
@@ -393,13 +362,9 @@ struct IconFonts {
 
 thread_local! {
     static ICON_FONTS: RefCell<Option<IconFonts>> = const { RefCell::new(None) };
-    /// The pictures as Skia images, by their pixels' address (kept alive here), the most recently used last.
     static IMAGES: RefCell<Vec<(Arc<image::RgbaImage>, skia_safe::Image)>> = const { RefCell::new(Vec::new()) };
 }
 
-/// `Icon`'s glyph (widgets/icon.dart): a `RichText` of the code point in the icon's font at `fontSize: size`,
-/// `height: 1.0`, `TextLeadingDistribution.even` (SkParagraph, with the settings Flutter imposes: hinting off, no
-/// rounding hack), at most `size` wide, centred in the icon's `SizedBox(size, size)` (`rect`'s centre).
 fn draw_glyph(canvas: &skia_safe::Canvas, rect: &Rect, icon: &str, size: f64, color: u32) {
     use skia_safe::textlayout::{ParagraphBuilder, ParagraphStyle, TextStyle};
     let Some((family, bytes)) = crate::editor::property::icon_picker::glyph_font(icon) else { return };
@@ -447,7 +412,6 @@ fn draw_glyph(canvas: &skia_safe::Canvas, rect: &Rect, icon: &str, size: f64, co
     para.paint(canvas, (((rect.x + rect.w / 2.0) - w / 2.0) as f32, ((rect.y + rect.h / 2.0) - h / 2.0) as f32));
 }
 
-/// A picture as a Skia image (made once for its pixels).
 fn sk_image(pixels: &Arc<image::RgbaImage>) -> Option<skia_safe::Image> {
     IMAGES.with(|cache| {
         let mut cache = cache.borrow_mut();
@@ -468,9 +432,6 @@ fn sk_image(pixels: &Arc<image::RgbaImage>) -> Option<skia_safe::Image> {
     })
 }
 
-/// A picture in `rect` as the app draws it: `paintImage` (BoxFit, centred, `FilterQuality.medium`: bilinear and
-/// mipmaps, not anti-aliased) inside the `ClipRRect` of its corners (anti-aliased), the same fitting and corners as
-/// the egui backend (`media::paint`).
 fn draw_picture(canvas: &skia_safe::Canvas, rect: &Rect, fit: crate::core::model::ImageFit, radius: f64, picture: &(Arc<image::RgbaImage>, [usize; 2])) {
     if rect.w <= 0.0 || rect.h <= 0.0 {
         return;
@@ -494,12 +455,8 @@ fn draw_picture(canvas: &skia_safe::Canvas, rect: &Rect, fit: crate::core::model
     canvas.restore();
 }
 
-/// The tile mode of a `BackdropFilter`'s blur (`ImageFilter.blur` without one). It only shows where the blur reaches
-/// the edge of the surface: on T6 `paint/backdrop_text_icon`, clamp, mirror and decal score the same.
 const BACKDROP_TILE: TileMode = TileMode::Clamp;
 
-/// egui's triangles (`Op::Meshes`, in dp) as egui draws them: each vertex's colour times its texture's colour there
-/// (premultiplied), the texture sampled bilinearly.
 fn draw_meshes(canvas: &skia_safe::Canvas, m: &super::paint::Meshes, textures: &Textures) {
     use skia_safe::vertices::{Builder, BuilderFlags, VertexMode};
     for mesh in &m.meshes {
@@ -523,7 +480,6 @@ fn draw_meshes(canvas: &skia_safe::Canvas, m: &super::paint::Meshes, textures: &
             }
             if let Some(c) = b.colors() {
                 for (c, v) in c.iter_mut().zip(&part.vertices) {
-                    // egui's colours are premultiplied, Skia's vertex colours not.
                     let [r, g, bl, a] = v.color.to_array();
                     let un = |x: u8| if a == 0 { 0 } else { ((x as u32 * 255 + a as u32 / 2) / a as u32).min(255) as u8 };
                     *c = Color::from_argb(a, un(r), un(g), un(bl));
@@ -537,7 +493,6 @@ fn draw_meshes(canvas: &skia_safe::Canvas, m: &super::paint::Meshes, textures: &
     }
 }
 
-/// egui's font atlas as a Skia image (premultiplied), fetched once a pass at most.
 fn atlas_image(ctx: &egui::Context) -> Option<skia_safe::Image> {
     thread_local! {
         static ATLAS: RefCell<Option<((u64, u64), skia_safe::Image)>> = const { RefCell::new(None) };
@@ -555,7 +510,6 @@ fn atlas_image(ctx: &egui::Context) -> Option<skia_safe::Image> {
     Some(image)
 }
 
-/// The Skia image of a texture egui's triangles sample, when its pixels are known.
 fn texture_image(ctx: &egui::Context, id: egui::TextureId) -> Option<skia_safe::Image> {
     thread_local! {
         static PIXELS: RefCell<Vec<(Arc<crate::render::media::TexPixels>, skia_safe::Image)>> = const { RefCell::new(Vec::new()) };
@@ -583,13 +537,11 @@ fn texture_image(ctx: &egui::Context, id: egui::TextureId) -> Option<skia_safe::
     }
 }
 
-/// Paints the ops on a canvas whose units are the root's dp, the pictures' pixels from `pictures`.
 pub fn draw(canvas: &skia_safe::Canvas, ops: &[Op], pictures: &Pictures, textures: &Textures) {
     let mut masks: Vec<(Rect, ShaderGradient, MaskBlend)> = Vec::new();
     for op in ops {
         match op {
             Op::Shadow { rect, radius, circle, shadow } => {
-                // `BoxShadow.toPaint` and `_paintShadows`: the box moved and grown, the same radii, blurred by sigma.
                 let mut p = color_paint(shadow.color);
                 let s = sigma(shadow.blur_radius);
                 if s > 0.0 {
@@ -614,7 +566,6 @@ pub fn draw(canvas: &skia_safe::Canvas, ops: &[Op], pictures: &Pictures, texture
             Op::Border { rect, radius, circle, border } => {
                 let sides = [border.top, border.right, border.bottom, border.left];
                 if *circle {
-                    // `_paintUniformBorderWithCircle`, inside.
                     let w = border.top.width;
                     let mut p = color_paint(border.top.color);
                     p.set_style(skia_safe::paint::Style::Stroke);
@@ -622,7 +573,6 @@ pub fn draw(canvas: &skia_safe::Canvas, ops: &[Op], pictures: &Pictures, texture
                     let c = Point::new((rect.x + rect.w / 2.0) as f32, (rect.y + rect.h / 2.0) as f32);
                     canvas.draw_circle(c, ((rect.w.min(rect.h) - w) / 2.0) as f32, &p);
                 } else if sides.iter().all(|x| x.width == sides[0].width && x.color == sides[0].color) {
-                    // `_paintUniformBorderWithRadius`: the ring between the box and the box less the width.
                     let w = sides[0].width;
                     if w > 0.0 {
                         let outer = rrect(rect, *radius);
@@ -631,7 +581,6 @@ pub fn draw(canvas: &skia_safe::Canvas, ops: &[Op], pictures: &Pictures, texture
                         canvas.draw_drrect(outer, inner, &color_paint(sides[0].color));
                     }
                 } else {
-                    // `paintBorder`: each side a trapezoid.
                     let (l, t, r, b) = (rect.x as f32, rect.y as f32, rect.right() as f32, rect.bottom() as f32);
                     let (lw, tw, rw, bw) = (border.left.width as f32, border.top.width as f32, border.right.width as f32, border.bottom.width as f32);
                     let quads = [
@@ -677,7 +626,6 @@ pub fn draw(canvas: &skia_safe::Canvas, ops: &[Op], pictures: &Pictures, texture
                 canvas.clip_rrect(r, ClipOp::Intersect, true);
             }
             Op::OpacityPush(o) => {
-                // `Color.getAlphaFromOpacity`.
                 canvas.save_layer_alpha(None, (o.clamp(0.0, 1.0) * 255.0).round() as u32);
             }
             Op::TransformPush(m) => {
@@ -705,13 +653,11 @@ pub fn draw(canvas: &skia_safe::Canvas, ops: &[Op], pictures: &Pictures, texture
                 canvas.restore();
             }
             Op::BlurPush { sigma_x, sigma_y } => {
-                // `ImageFilterLayer`: the blur's sigmas are the layer's (dp), mapped by the canvas's scale.
                 let mut p = Paint::default();
                 p.set_image_filter(skia_safe::image_filters::blur((*sigma_x as f32, *sigma_y as f32), TileMode::Decal, None, None));
                 canvas.save_layer(&skia_safe::canvas::SaveLayerRec::default().paint(&p));
             }
             Op::BackdropPush { sigma_x, sigma_y } => {
-                // `BackdropFilterLayer`: a layer starting from what is painted behind it, blurred (within the clip).
                 let filter = skia_safe::image_filters::blur((*sigma_x as f32, *sigma_y as f32), BACKDROP_TILE, None, None);
                 match filter {
                     Some(f) => canvas.save_layer(&skia_safe::canvas::SaveLayerRec::default().backdrop(&f)),
@@ -720,7 +666,6 @@ pub fn draw(canvas: &skia_safe::Canvas, ops: &[Op], pictures: &Pictures, texture
             }
             Op::Meshes(m) => draw_meshes(canvas, m, textures),
             Op::ColorMatrixPush(m) => {
-                // `ColorFilter.matrix`: Flutter's offsets are in 0…255, Skia's in 0…1 (color_filter.cc).
                 let mut a = m.map(|v| v as f32);
                 for k in [4, 9, 14, 19] {
                     a[k] /= 255.0;
@@ -737,19 +682,16 @@ pub fn draw(canvas: &skia_safe::Canvas, ops: &[Op], pictures: &Pictures, texture
     }
 }
 
-/// A layer rasterized: premultiplied RGBA, `w × h` pixels.
 pub struct LayerRaster {
     pub w: usize,
     pub h: usize,
     pub rgba: Vec<u8>,
 }
 
-/// The ops drawn into `w × h` pixels, the root's dp `p` landing on pixel `off + k × p`.
 pub fn raster(ops: &[Op], k: f64, off: (f64, f64), w: usize, h: usize) -> Option<LayerRaster> {
     raster_with(ops, &[], &Pictures::new(), &Textures::new(), k, off, w, h)
 }
 
-/// [`raster`] with the layer's pictures and textures, what is behind it drawn first (`before`: for a backdrop filter).
 #[allow(clippy::too_many_arguments)]
 pub fn raster_with(ops: &[Op], before: &[Op], pictures: &Pictures, textures: &Textures, k: f64, off: (f64, f64), w: usize, h: usize) -> Option<LayerRaster> {
     let info = ImageInfo::new((w as i32, h as i32), ColorType::RGBA8888, AlphaType::Premul, None);
@@ -770,7 +712,6 @@ pub fn raster_with(ops: &[Op], before: &[Op], pictures: &Pictures, textures: &Te
 }
 
 struct Cached {
-    /// Keeps the paragraphs (and so the addresses in the key) alive.
     _lines: Vec<Arc<dyn TextLines>>,
     texture: egui::TextureHandle,
     used: u64,
@@ -780,8 +721,6 @@ thread_local! {
     static TEXTURES: RefCell<HashMap<(u64, u64), Cached>> = RefCell::new(HashMap::new());
 }
 
-/// Draws a layer (`ops` from its push to its pop) with Skia into a texture, laid on the screen's pixels; false when
-/// Skia can't draw one of its ops (the egui backend then captures it).
 pub fn layer(ops: &[Op], before: &[Op], painter: &egui::Painter, origin: egui::Pos2, s: f32) -> bool {
     let ctx = painter.ctx();
     let mut pictures = Pictures::new();
@@ -790,7 +729,6 @@ pub fn layer(ops: &[Op], before: &[Op], painter: &egui::Painter, origin: egui::P
         for op in list {
             match op {
                 Op::Image { source, .. } if !pictures.contains_key(source) => {
-                    // Not decoded yet (or not readable): egui's, which loads it.
                     let Some(p) = crate::render::media::pixels(ctx, source) else { return false };
                     pictures.insert(source.clone(), p);
                 }
@@ -810,12 +748,10 @@ pub fn layer(ops: &[Op], before: &[Op], painter: &egui::Painter, origin: egui::P
     if !gather(ops, &mut pictures, &mut textures) || !drawable(ops, &pictures, &textures) {
         return false;
     }
-    // What is behind a backdrop filter: drawn first when Skia can (else the filter blurs nothing).
     let before = if !before.is_empty() && gather(before, &mut pictures, &mut textures) && drawable(before, &pictures, &textures) { before } else { &[] };
     let Some(b) = bounds(ops) else { return true };
     let ppp = ctx.pixels_per_point() as f64;
     let k = s as f64 * ppp;
-    // The bounds in the screen's pixels, whole pixels.
     let (ox, oy) = (origin.x as f64 * ppp, origin.y as f64 * ppp);
     let mut px = [(ox + k * b.x).floor(), (oy + k * b.y).floor(), (ox + k * b.right()).ceil(), (oy + k * b.bottom()).ceil()];
     if (px[2] - px[0]) * (px[3] - px[1]) > LAYER_LIMIT {
@@ -831,8 +767,6 @@ pub fn layer(ops: &[Op], before: &[Op], painter: &egui::Painter, origin: egui::P
     }
     let (mut w, mut h) = ((px[2] - px[0]) as usize, (px[3] - px[1]) as usize);
     let mut off = (ox - px[0], oy - px[1]);
-    // A texture can't be larger than the GPU allows (egui panics): a layer that big on the screen (a high zoom) is
-    // rasterized at the largest scale that fits and stretched over the same pixels.
     let max_side = ctx.input(|i| i.max_texture_side).max(1);
     let mut k = k;
     if w.max(h) > max_side {
@@ -844,8 +778,6 @@ pub fn layer(ops: &[Op], before: &[Op], painter: &egui::Painter, origin: egui::P
     let mut hasher = DefaultHasher::new();
     fingerprint(ops, &pictures, &textures, &mut hasher);
     fingerprint(before, &pictures, &textures, &mut hasher);
-    // What the pictures and textures are (their bytes or pixels kept by their makers; the atlas by its size: it only
-    // grows, a glyph added changes the triangles).
     let mut sources: Vec<&String> = pictures.keys().collect();
     sources.sort();
     for source in sources {

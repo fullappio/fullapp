@@ -1,4 +1,3 @@
-//! Compiles Yoga as rive_common 0.4.15 does, for the layout of Rive files (third_party/rive_yoga/README.md).
 fn main() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../third_party/rive_yoga");
     let dir = dir.as_path();

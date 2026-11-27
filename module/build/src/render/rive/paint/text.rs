@@ -1,14 +1,3 @@
-//! Rive text as rive 0.13.20 lays it out and draws it: the shaping of rive_common's native library (rive_text.cpp,
-//! rive-cpp's font_hb.cpp, line_breaker.cpp and `Font::shapeText`) ported over HarfBuzz — the HarfBuzz Skia links,
-//! called the way font_hb.cpp calls it (a face at scale 2048, `hb_ot_font_set_funcs`, `hb_shape` of each run with its
-//! script and direction, the glyph outlines by `hb_font_draw_glyph`) — and rive's Text component (text.dart: the
-//! styled runs, the lines, overflow, ellipsis, fit, vertical alignment, origin) drawn by its styles' fills and
-//! strokes.
-//!
-//! Text is passed as UTF-16 code units (`text.codeUnits`), as the Dart side does. Bidirectional levels follow the
-//! Unicode algorithm for the strong, number and neutral classes of the common scripts (SheenBidi there); explicit
-//! embeddings and isolates aren't read. No fallback font is set (`setFallbackFonts` is never called by the runtime).
-
 use super::*;
 use std::os::raw::c_void;
 
@@ -115,7 +104,6 @@ const SCRIPT_COMMON: u32 = tag(b"Zyyy");
 const SCRIPT_INHERITED: u32 = tag(b"Zinh");
 const NON_SPACING_MARK: u32 = 12;
 
-/// A font (`HBFont`): its HarfBuzz font at scale 2048, line metrics in em, the features shaped with, its glyph paths.
 pub struct HbFont {
     font: *mut c_void,
     draw: *mut c_void,
@@ -127,7 +115,6 @@ pub struct HbFont {
     paths: Mutex<HashMap<u16, Path>>,
 }
 
-// HarfBuzz fonts are immutable once made: shaping and drawing read them from any thread.
 unsafe impl Send for HbFont {}
 unsafe impl Sync for HbFont {}
 
@@ -162,7 +149,6 @@ extern "C" fn close(_: *mut c_void, d: *mut c_void, _: *mut c_void, _: *mut c_vo
     b.0.close();
 }
 
-/// The draw functions (made once, immutable).
 fn draw_funcs() -> *mut c_void {
     static FUNCS: OnceLock<usize> = OnceLock::new();
     *FUNCS.get_or_init(|| unsafe {
@@ -180,7 +166,6 @@ fn draw_funcs() -> *mut c_void {
 
 impl HbFont {
     fn wrap(font: *mut c_void, axis_values: Vec<(u32, f32)>, feature_values: Vec<(u32, u32)>, features: Vec<hb::hb_feature_t>) -> Arc<HbFont> {
-        // make_lmx.
         let mut e = hb::hb_font_extents_t { ascender: 0, descender: 0, line_gap: 0, reserved: [0; 9] };
         unsafe {
             hb::hb_ot_font_set_funcs(font);
@@ -199,10 +184,8 @@ impl HbFont {
         })
     }
 
-    /// `HBFont::Decode`.
     pub(super) fn decode(bytes: &[u8]) -> Option<Arc<HbFont>> {
         unsafe {
-            // HB_MEMORY_MODE_DUPLICATE.
             let blob = hb::hb_blob_create_or_fail(bytes.as_ptr() as *const _, bytes.len() as u32, 0, std::ptr::null_mut(), std::ptr::null_mut());
             if blob.is_null() {
                 return None;
@@ -221,7 +204,6 @@ impl HbFont {
         }
     }
 
-    /// `HBFont::withOptions`: a sub font with these axis values and features over its own.
     pub(super) fn with_options(&self, coords: &[(u32, f32)], features: &[(u32, u32)]) -> Arc<HbFont> {
         let mut axis = self.axis_values.clone();
         for &(t, v) in coords {
@@ -246,7 +228,6 @@ impl HbFont {
         }
     }
 
-    /// `getAxisValue`: the value set, else the face's default for the axis, else 0.
     pub(super) fn axis_value(&self, axis: u32) -> f32 {
         if let Some(v) = self.axis_values.iter().find(|a| a.0 == axis) {
             return v.1;
@@ -266,7 +247,6 @@ impl HbFont {
         0.0
     }
 
-    /// `getPath` as `Font.getUiPath` keeps it: the outline in em units, y down.
     pub(super) fn glyph_path(&self, glyph: u16) -> Path {
         if let Some(p) = self.paths.lock().ok().and_then(|p| p.get(&glyph).cloned()) {
             return p;
@@ -283,7 +263,6 @@ impl HbFont {
     }
 }
 
-/// A run of styled text to shape (`TextRun`).
 #[derive(Clone)]
 pub(super) struct TextRun {
     pub(super) font: Arc<HbFont>,
@@ -296,7 +275,6 @@ pub(super) struct TextRun {
     pub(super) level: u8,
 }
 
-/// `GlyphRun`.
 #[derive(Clone)]
 pub(super) struct GlyphRun {
     pub(super) font: Arc<HbFont>,
@@ -343,14 +321,12 @@ impl GlyphLine {
     fn empty(&self) -> bool {
         self.start_run == self.end_run && self.start_index == self.end_index
     }
-    /// `GlyphLine.width(paragraph)`.
     pub(super) fn width(&self, p: &Paragraph) -> f64 {
         (p.runs[self.end_run as usize].xpos[self.end_index as usize] - p.runs[self.start_run as usize].xpos[self.start_index as usize]
             - p.runs[self.end_run as usize].letter_spacing) as f64
     }
 }
 
-/// `shape_run`.
 fn shape_run(text: &[u32], tr: &TextRun, offset: u32) -> GlyphRun {
     unsafe {
         let buf = hb::hb_buffer_create();
@@ -395,7 +371,6 @@ fn shape_run(text: &[u32], tr: &TextRun, offset: u32) -> GlyphRun {
     }
 }
 
-/// The bidi class of a code unit, for the classes the levels are resolved from.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Bidi {
     L,
@@ -437,8 +412,6 @@ fn bidi_class(c: u32) -> Bidi {
     }
 }
 
-/// The paragraphs of the text (each ends after its separator) with their base level and each unit's level (UAX #9 for
-/// the implicit classes: W1–W7, N1–N2, I1–I2, L1).
 fn bidi_paragraphs(text: &[u32]) -> Vec<(usize, usize, u8, Vec<u8>)> {
     let mut out = vec![];
     let mut start = 0;
@@ -466,7 +439,6 @@ fn bidi_paragraphs(text: &[u32]) -> Vec<(usize, usize, u8, Vec<u8>)> {
         if classes.iter().any(|c| matches!(c, Bidi::R | Bidi::AL | Bidi::AN)) || base == 1 {
             let sor = if base & 1 == 1 { Bidi::R } else { Bidi::L };
             let mut t = classes.clone();
-            // W1: NSM takes the previous type.
             let mut prev = sor;
             for c in t.iter_mut() {
                 if *c == Bidi::NSM {
@@ -474,7 +446,6 @@ fn bidi_paragraphs(text: &[u32]) -> Vec<(usize, usize, u8, Vec<u8>)> {
                 }
                 prev = *c;
             }
-            // W2: EN after AL is AN. W3: AL is R.
             let mut last_strong = sor;
             for c in t.iter_mut() {
                 match *c {
@@ -488,7 +459,6 @@ fn bidi_paragraphs(text: &[u32]) -> Vec<(usize, usize, u8, Vec<u8>)> {
                     *c = Bidi::R;
                 }
             }
-            // W4: a single ES between ENs, a single CS between numbers of the same type.
             for i in 1..t.len().saturating_sub(1) {
                 if t[i] == Bidi::ES && t[i - 1] == Bidi::EN && t[i + 1] == Bidi::EN {
                     t[i] = Bidi::EN;
@@ -496,7 +466,6 @@ fn bidi_paragraphs(text: &[u32]) -> Vec<(usize, usize, u8, Vec<u8>)> {
                     t[i] = t[i - 1];
                 }
             }
-            // W5: ETs next to EN are EN.
             for i in 0..t.len() {
                 if t[i] == Bidi::EN {
                     let mut j = i;
@@ -511,13 +480,11 @@ fn bidi_paragraphs(text: &[u32]) -> Vec<(usize, usize, u8, Vec<u8>)> {
                     }
                 }
             }
-            // W6: the remaining separators and terminators are ON.
             for c in t.iter_mut() {
                 if matches!(*c, Bidi::ES | Bidi::ET | Bidi::CS) {
                     *c = Bidi::ON;
                 }
             }
-            // W7: EN after L (or sor L) is L.
             let mut last_strong = sor;
             for c in t.iter_mut() {
                 match *c {
@@ -526,7 +493,6 @@ fn bidi_paragraphs(text: &[u32]) -> Vec<(usize, usize, u8, Vec<u8>)> {
                     _ => {}
                 }
             }
-            // N1, N2: a sequence of neutrals takes the direction around it when both sides agree, else the embedding's.
             let strong = |c: Bidi| match c {
                 Bidi::L => Some(Bidi::L),
                 Bidi::R | Bidi::EN | Bidi::AN => Some(Bidi::R),
@@ -549,7 +515,6 @@ fn bidi_paragraphs(text: &[u32]) -> Vec<(usize, usize, u8, Vec<u8>)> {
                     i += 1;
                 }
             }
-            // I1, I2.
             for (l, c) in levels.iter_mut().zip(&t) {
                 *l = match (base & 1, c) {
                     (0, Bidi::R) => base + 1,
@@ -559,7 +524,6 @@ fn bidi_paragraphs(text: &[u32]) -> Vec<(usize, usize, u8, Vec<u8>)> {
                 };
             }
         }
-        // L1: separators and the whitespace before them or at the end take the paragraph level.
         let mut trailing = true;
         for i in (0..units.len()).rev() {
             match classes[i] {
@@ -581,7 +545,6 @@ fn is_white_space(c: u32) -> bool {
     c <= ' ' as u32 || c == 0x2028
 }
 
-/// `Font::shapeText` (`onShapeText` then the word breaks).
 pub(super) fn shape_text(text: &[u32], truns: &[TextRun]) -> Vec<Paragraph> {
     let mut paragraphs: Vec<Paragraph> = vec![];
     if truns.is_empty() || text.is_empty() {
@@ -651,7 +614,6 @@ pub(super) fn shape_text(text: &[u32], truns: &[TextRun]) -> Vec<Paragraph> {
         }
         paragraphs.push(Paragraph { runs: gruns, level: paragraph_level });
     }
-    // The breaks: each word's start and end glyph, a forced break twice at a newline.
     let mut want_white_space = false;
     let mut builder: Vec<u32> = vec![];
     let mut last: Option<(usize, usize)> = None;
@@ -687,14 +649,12 @@ pub(super) fn shape_text(text: &[u32], truns: &[TextRun]) -> Vec<Paragraph> {
     paragraphs
 }
 
-/// `GlyphLine::BreakLines`.
 fn break_lines(runs: &[GlyphRun], width: f32) -> Vec<GlyphLine> {
     let max_line_width = if width < 0.0 { f32::MAX } else { width };
     let mut lines = vec![];
     if runs.is_empty() {
         return lines;
     }
-    // A word marker: (run, index into its breaks), advanced by 2.
     let next = |m: &mut (usize, i64)| -> bool {
         m.1 += 2;
         while m.1 >= runs[m.0].breaks.len() as i64 {
@@ -790,7 +750,6 @@ fn break_lines(runs: &[GlyphRun], width: f32) -> Vec<GlyphLine> {
     lines
 }
 
-/// `RunIterator::back`.
 fn iter_back(runs: &[GlyphRun], it: &mut (usize, u32)) -> bool {
     if it.1 == 0 {
         if it.0 == 0 {
@@ -808,7 +767,6 @@ fn iter_back(runs: &[GlyphRun], it: &mut (usize, u32)) -> bool {
     true
 }
 
-/// `RunIterator::forward`.
 fn iter_forward(runs: &[GlyphRun], it: &mut (usize, u32)) -> bool {
     if it.1 as usize == runs[it.0].glyphs.len() {
         if it.0 + 1 >= runs.len() {
@@ -833,7 +791,6 @@ fn compute_max_width(lines: &[GlyphLine], runs: &[GlyphRun]) -> f32 {
     max
 }
 
-/// `computeLineMetrics`.
 fn line_metrics(font: &HbFont, custom: f32, size: f32) -> (f32, f32) {
     if custom < 0.0 {
         return (font.ascent * size, font.descent * size);
@@ -845,7 +802,6 @@ fn line_metrics(font: &HbFont, custom: f32, size: f32) -> (f32, f32) {
     (ascent, custom + ascent)
 }
 
-/// `GlyphLine::ComputeLineSpacing`.
 fn line_spacing(is_first: bool, lines: &mut [GlyphLine], runs: &[GlyphRun], width: f32, align: u8) {
     let mut first = is_first;
     let mut y = 0.0f32;
@@ -876,7 +832,6 @@ fn line_spacing(is_first: bool, lines: &mut [GlyphLine], runs: &[GlyphRun], widt
     }
 }
 
-/// rive_text.cpp `breakLines`: each paragraph's lines (`-1` width: auto width) aligned in the widest line or `width`.
 pub(super) fn break_paragraphs(paragraphs: &[Paragraph], width: f32, align: u8, wrap: u8) -> Vec<Vec<GlyphLine>> {
     let auto = width == -1.0;
     let mut paragraph_width = width;
@@ -894,14 +849,12 @@ pub(super) fn break_paragraphs(paragraphs: &[Paragraph], width: f32, align: u8, 
     out
 }
 
-/// A glyph of a line (`LineRunGlyph`): its paragraph run and index.
 #[derive(Clone, Copy)]
 pub(super) struct LineGlyph<'a> {
     pub(super) run: &'a GlyphRun,
     pub(super) index: usize,
 }
 
-/// `Paragraph.orderVisually`.
 fn order_visually<'a>(level: u8, runs: Vec<&'a GlyphRun>) -> Vec<&'a GlyphRun> {
     if level & 1 == 0 || runs.is_empty() {
         return runs;
@@ -925,7 +878,6 @@ fn order_visually<'a>(level: u8, runs: Vec<&'a GlyphRun>) -> Vec<&'a GlyphRun> {
     out
 }
 
-/// `GlyphLine.glyphs(paragraph)`: the glyphs of a line in visual order.
 pub(super) fn line_glyphs<'a>(line: &GlyphLine, p: &'a Paragraph) -> Vec<LineGlyph<'a>> {
     let display: Vec<&GlyphRun> = p.runs[line.start_run as usize..=line.end_run as usize].iter().collect();
     let (first, last) = (display[0] as *const GlyphRun, display[display.len() - 1] as *const GlyphRun);
@@ -955,7 +907,6 @@ fn push_glyphs<'a>(out: &mut Vec<LineGlyph<'a>>, run: &'a GlyphRun, start: usize
     }
 }
 
-/// `GlyphLine.glyphsWithEllipsis`: the line cut where `...` (shaped in the run's font and size) still fits in `width`.
 pub(super) fn line_glyphs_with_ellipsis<'a>(line: &GlyphLine, p: &'a Paragraph, width: f64, is_last: bool, ellipses: &'a mut Vec<Vec<Paragraph>>) -> Vec<LineGlyph<'a>> {
     let runs = &p.runs;
     let mut x = 0.0f64;
@@ -978,7 +929,6 @@ pub(super) fn line_glyphs_with_ellipsis<'a>(line: &GlyphLine, p: &'a Paragraph, 
             return line_glyphs(line, p);
         }
     }
-    // The ellipsis shapes, made first (they must outlive the glyphs borrowing them).
     let mut shapes: Vec<(usize, Vec<Paragraph>)> = vec![];
     let (mut font, mut size): (Option<*const HbFont>, f32) = (None, 0.0);
     for i in line.start_run as usize..=line.end_run as usize {
@@ -1055,10 +1005,7 @@ const TEXT_STYLE: u64 = 137;
 const TEXT_STYLE_AXIS: u64 = 144;
 const TEXT_STYLE_FEATURE: u64 = 164;
 
-/// What `_buildRenderStyles` leaves for `Text.draw`: each style's glyph paths (in the order styles were first used),
-/// with the paths of glyphs drawn at another opacity, the transform of the fit / alignment, the overflow's clip.
 pub(super) struct TextRender {
-    /// `localBounds`: (left, top, width, height).
     pub(super) local_bounds: (f64, f64, f64, f64),
     styles: Vec<(usize, Path, Vec<(f64, Path)>)>,
     transform: Mat,
@@ -1066,13 +1013,11 @@ pub(super) struct TextRender {
 }
 
 impl Scene<'_> {
-    /// A font asset's font (`FontAsset.font`).
     fn asset_font(&self, asset_id: i64) -> Option<Arc<HbFont>> {
         let a = self.pose.board.assets.referenced(asset_id)?;
         (a.kind == images::FONT_ASSET).then(|| a.font()).flatten()
     }
 
-    /// `TextStyle.font`: its font asset's, with its axes and features when it has any (`TextVariationHelper`).
     fn style_font(&self, style: usize) -> Option<Arc<HbFont>> {
         let font = self.asset_font(self.pose.uint(style, 279, -1))?;
         let axes: Vec<(u32, f32)> = self.children[style]
@@ -1092,7 +1037,6 @@ impl Scene<'_> {
         }
     }
 
-    /// A run's style (`context.resolve(styleId)` as a TextStyle).
     fn run_style(&self, run: usize) -> Option<usize> {
         usize::try_from(self.pose.uint(run, 272, -1)).ok().filter(|s| self.pose.kind(*s) == Some(TEXT_STYLE))
     }
@@ -1101,10 +1045,8 @@ impl Scene<'_> {
         self.children[text].iter().copied().filter(|c| self.pose.kind(*c) == Some(TEXT_VALUE_RUN)).collect()
     }
 
-    /// `makeStyled`: the code units and runs to shape (no modifier changes them here), None without any font.
     fn styled(&self, text: usize) -> Option<(Vec<u32>, Vec<TextRun>)> {
         let runs = self.text_runs(text);
-        // `_defaultFont`: the first font a run's style has.
         let default = runs.iter().find_map(|r| self.run_style(*r).and_then(|s| self.style_font(s)))?;
         let mut units: Vec<u32> = vec![];
         let mut text_runs = vec![];
@@ -1133,7 +1075,6 @@ impl Scene<'_> {
         Some((units, text_runs))
     }
 
-    /// `computeShape` and `_buildRenderStyles` of a Text.
     pub(super) fn text_render(&self, id: usize) -> Option<TextRender> {
         let (units, runs) = self.styled(id)?;
         let p = &self.pose;
@@ -1149,8 +1090,6 @@ impl Scene<'_> {
         let paragraph_spacing = p.num(id, 371, 0.0);
         let (origin_x, origin_y) = (p.num(id, 366, 0.0), p.num(id, 367, 0.0));
         let break_width = if effective_sizing == 0 { -1.0 } else { width as f32 };
-        // computeShape: with modifier groups, their coverage (from a first shape when a group needs one: shape
-        // modifiers, ranges in lines), then the runs their shape modifiers change.
         let group_ids = self.modifier_groups(id);
         let precompute = group_ids.iter().any(|g| self.group_needs_shape(*g));
         let mut groups: Vec<Group> = vec![];
@@ -1178,7 +1117,6 @@ impl Scene<'_> {
             groups = group_ids.iter().map(|&g| Group { id: g, coverage: self.group_coverage(id, g, &units, &shape, &lines, &lk) }).collect();
             lookup = Some(lk);
         }
-        // glyphCoverage: the mean coverage of the code units of a glyph.
         let glyph_coverage = |g: &Group, glyph: &LineGlyph| -> f64 {
             let index = glyph.run.text_indices[glyph.index] as usize;
             let count = lookup.as_ref().map_or(1, |l| l.count(index));
@@ -1235,7 +1173,6 @@ impl Scene<'_> {
             _ => 0.0,
         };
         let clip = (overflow == 2).then(|| {
-            // localBounds translated by (width × originX, verticalAlignOffset + height × originY).
             let (lx, ly) = (bounds.0 - bw * origin_x, bounds.1 - bh * origin_y);
             Rect::from_xywh((lx + bw * origin_x) as f32, (ly + vertical_offset + bh * origin_y) as f32, bw as f32, bh as f32)
         });
@@ -1295,7 +1232,6 @@ impl Scene<'_> {
                     let m = if groups.is_empty() {
                         Matrix::new_all(scale, 0.0, (x + ox as f64) as f32, 0.0, scale, (y + line.baseline as f64 + oy as f64) as f32, 0.0, 0.0, 1.0)
                     } else {
-                        // Scaled about the glyph's centre, each group's transform by its coverage, then placed.
                         let center = run.advances[g.index] as f64 / 2.0;
                         let mut t = stm([scale as f64, 0.0, 0.0, scale as f64, -center, 0.0]);
                         for group in &groups {
@@ -1378,7 +1314,6 @@ impl Scene<'_> {
         })
     }
 
-    /// `Text._measure(maxSize)`: the size the text takes laid out within `max` (its runs without modifiers).
     pub(super) fn text_measure(&self, id: usize, max: (f64, f64)) -> Option<(f64, f64)> {
         let (units, runs) = self.styled(id)?;
         let p = &self.pose;
@@ -1421,12 +1356,10 @@ impl Scene<'_> {
         Some((max.0.min(bw.ceil()), max.1.min(bh.ceil())))
     }
 
-    /// The size a layout gives a text (`controlSize`), when it is in one.
     fn text_size_override(&self, id: usize) -> Option<(f64, f64)> {
         self.layout_sizes.get(&id).copied()
     }
 
-    /// `Text.draw`.
     pub(super) fn draw_text(&self, canvas: &skia_safe::Canvas, id: usize) {
         let Some(r) = self.text_render(id) else { return };
         let clips = self.clips(id);
@@ -1441,7 +1374,6 @@ impl Scene<'_> {
         }
         let opacity = self.opacity[id];
         for (style, path, others) in &r.styles {
-            // TextStyle.draw: each fill then each stroke paints the glyphs (non zero fill), then at the other opacities.
             let paints = self.paints(*style);
             let (fills, strokes): (Vec<&ShapePaint>, Vec<&ShapePaint>) = paints.iter().partition(|p| !p.stroke);
             for sp in fills.into_iter().chain(strokes) {
@@ -1466,7 +1398,6 @@ const TEXT_MODIFIER_GROUP: u64 = 159;
 const TEXT_MODIFIER_RANGE: u64 = 158;
 const TEXT_VARIATION_MODIFIER: u64 = 162;
 
-/// `GlyphLookup`: the glyph each code unit belongs to.
 struct GlyphLookup(Vec<i64>);
 
 impl GlyphLookup {
@@ -1506,7 +1437,6 @@ impl GlyphLookup {
     }
 }
 
-/// `RangeMapper`: each unit's first code unit and length.
 struct RangeMapper {
     indices: Vec<usize>,
     lengths: Vec<usize>,
@@ -1599,7 +1529,6 @@ impl RangeMapper {
     }
 }
 
-/// A modifier group's coverage of each code unit (`TextModifierGroup.computeCoverage`).
 struct Group {
     id: usize,
     coverage: Vec<f32>,
@@ -1618,19 +1547,16 @@ impl Scene<'_> {
         self.children[group].iter().copied().filter(|c| self.pose.kind(*c) == Some(TEXT_VARIATION_MODIFIER)).collect()
     }
 
-    /// `needsShape`: shape modifiers, or a range in lines.
     fn group_needs_shape(&self, group: usize) -> bool {
         !self.group_variations(group).is_empty() || self.group_ranges(group).iter().any(|r| self.pose.uint(*r, 316, 0) == 3)
     }
 
-    /// `computeRangeMap` then `computeCoverage` of a group.
     fn group_coverage(&self, text: usize, group: usize, units: &[u32], shape: &[Paragraph], lines: &[Vec<GlyphLine>], lookup: &GlyphLookup) -> Vec<f32> {
         let mut coverage = vec![0.0f32; units.len()];
         let runs = self.text_runs(text);
         for r in self.group_ranges(group) {
             let p = &self.pose;
             let (mut start, mut end) = (0usize, units.len());
-            // `run`: the TextValueRun it is limited to (`runId`), at its offset among the text's runs.
             if let Some(run) = usize::try_from(p.uint(r, 378, -1)).ok().filter(|id| p.kind(*id) == Some(TEXT_VALUE_RUN)) {
                 let len = |id: usize| match p.vals.get(id).and_then(|v| v.get(&268)) {
                     Some(Prop::Str(s)) => s.encode_utf16().count(),
@@ -1705,8 +1631,6 @@ impl Scene<'_> {
         coverage
     }
 
-    /// `applyShapeModifiers`: the runs split where the group's coverage changes, the covered ones with their axis
-    /// variations (`TextVariationModifier.modify`, mixed by the coverage) from the style's font.
     fn apply_shape_modifiers(&self, text: usize, group: &Group, runs: Vec<(TextRun, Vec<(u32, f64)>)>) -> Vec<(TextRun, Vec<(u32, f64)>)> {
         let modifiers = self.group_variations(group.id);
         if modifiers.is_empty() {
@@ -1752,7 +1676,6 @@ impl Scene<'_> {
         out
     }
 
-    /// `TextModifierGroup.transform(t, glyphTransform)`.
     fn group_transform(&self, g: usize, t: f64, glyph: Mat) -> Mat {
         let p = &self.pose;
         let flags = p.uint(g, 335, 0);
@@ -1784,7 +1707,6 @@ impl Scene<'_> {
         result
     }
 
-    /// `computeOpacity`.
     fn group_opacity(&self, g: usize, current: f64, t: f64) -> f64 {
         let o = self.pose.num(g, 324, 1.0);
         if self.pose.uint(g, 335, 0) & 64 != 0 { current * (1.0 - t) + o * t } else { current * o * t }

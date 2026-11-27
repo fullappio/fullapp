@@ -1,7 +1,3 @@
-//! Diagnostic: which property edits change what the canvas draws. For every widget with a property
-//! sheet, each sheet row and the common style fields are changed one at a time and the drawn shapes
-//! compared. `cargo test --release render_check -- --nocapture` prints the edits the canvas ignores.
-
 #[cfg(test)]
 mod tests {
     use crate::core::model::{ColorRef, Kind, Node, Project};
@@ -23,7 +19,6 @@ mod tests {
         out
     }
 
-    /// A different value for a sheet row, as the panel would write it.
     fn changed(f: &F) -> Option<String> {
         Some(match f {
             F::Switch(on) | F::Check(on) => (!on).to_string(),
@@ -42,7 +37,6 @@ mod tests {
         })
     }
 
-    /// A field that failed Validate Form grows a line for its message and draws it.
     #[test]
     fn failed_fields_show_their_message() {
         let project = crate::core::model::project_from_template("Travel App", "Check");
@@ -62,18 +56,15 @@ mod tests {
                 plain = crate::render::Renderer::new(&project, &no_error, ui.painter().clone(), false, 1.0, true, 0.0).size(&field, 380.0, f32::INFINITY);
             });
         });
-        // `_RenderDecoration`: the error line (Material 3's bodySmall, 16 high) 4 below the container.
         assert_eq!(size.y, plain.y + 20.0, "{size:?} {plain:?}");
         assert!(crate::render::layout::paint::painted_texts(&ctx).iter().any(|(t, _)| t == "Field is required"));
     }
 
-    /// Without Loop, a Swipeable Stack has nothing left once every card is swiped.
     #[test]
     fn swipeable_stack_ends_without_loop() {
         let project = crate::core::model::project_from_template("Travel App", "Check");
         let ctx = egui::Context::default();
         crate::setup_style(&ctx);
-        // Cards that draw something (a new stack's slots are empty placeholders).
         let mut stack = Node::new(Kind::SwipeableStack);
         stack.children = (0..3).map(|_| Node::new(Kind::Card)).collect();
         let count = stack.children.len();
@@ -95,7 +86,6 @@ mod tests {
         assert!(drawn(count - 1, false) > drawn(count, false));
     }
 
-    /// A sheet's own Width / Height rows size the widget on the canvas.
     #[test]
     fn sheet_width_and_height_size_the_widget() {
         let project = crate::core::model::project_from_template("Travel App", "Check");
@@ -125,12 +115,10 @@ mod tests {
         let kinds: Vec<Kind> = crate::core::model::PALETTE.iter().flat_map(|c| c.kinds.iter().copied()).collect();
         for kind in kinds {
             let mut base = Node::new(kind);
-            // Content the looks apply to: a label and hint, a chosen option, flags shown.
             if kind == Kind::TextField { *base.props.label_mut() = "Label".into(); *base.props.hint_mut() = "Hint".into(); }
             if kind == Kind::RadioButton { base.props.form_mut().initial_option = base.props.options().first().cloned().unwrap_or_default(); }
             if kind == Kind::CheckboxGroup { let first = base.props.options().first().cloned().unwrap_or_default(); base.props.spec.insert("initial".into(), first); }
             if kind == Kind::LanguageSelector { base.props.spec.insert("hide_flags".into(), "false".into()); }
-            // A wrapper's look needs something to wrap.
             if matches!(kind, Kind::Transform) && base.children.is_empty() { let mut t = Node::new(Kind::Text); *t.props.text_mut() = "Wrapped".into(); base.children.push(t); }
             if kind == Kind::Chart {
                 for (key, v) in [("x_title", "Month"), ("y_title", "Sales"), ("x_labels", "true"), ("y_labels", "true"), ("legend", "2026")] { base.props.spec.insert(key.into(), v.into()); }
@@ -138,7 +126,6 @@ mod tests {
             for row in crate::editor::property::widget_specs::rows(kind) {
                 if row.key.is_empty() { continue; }
                 let Some(mut value) = changed(&row.f) else { continue };
-                // A row shown under a switch or a choice is tested with that condition met.
                 let mut start = base.clone();
                 for condition in row.when.split('&').filter(|c| !c.is_empty() && !c.contains("!=")) {
                     match condition.split_once('=') {
@@ -146,7 +133,6 @@ mod tests {
                         None => { start.props.spec.insert(condition.into(), "true".into()); }
                     }
                 }
-                // A switch the setup already turned on is tested by turning it off.
                 if matches!(row.f, F::Switch(_) | F::Check(_)) && start.props.spec.get(row.key).is_some_and(|v| *v == value) { value = (value != "true").to_string(); }
                 let before = drawn(&project, &start);
                 let mut n = start.clone();
@@ -155,7 +141,6 @@ mod tests {
                 if drawn(&project, &n) == before { ignored.push(format!("{:?}: {} ({}) = {value}", kind, row.label, row.key)); }
             }
             let before = drawn(&project, &base);
-            // The style fields most panels share.
             let edits: Vec<(&str, Box<dyn Fn(&mut crate::core::model::WidgetProps)>)> = vec![
                 ("Fill Color", Box::new(|p| *p.fill_mut() = ColorRef::Custom([255, 0, 0, 255]))),
                 ("Color", Box::new(|p| *p.color_mut() = ColorRef::Custom([255, 0, 0, 255]))),

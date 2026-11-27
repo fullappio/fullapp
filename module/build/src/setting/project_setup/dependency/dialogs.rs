@@ -1,10 +1,3 @@
-//! The dialogs of PROJECT SETUP › Project Dependencies as FlutterFlow Studio 7.2.44 draws them
-//! (evidence/settings-parite-20261121/flutterflow/02-project-setup/06-project-dependencies): a library's details
-//! (Library Pages with their Path and Nav bar, Custom Widgets, Custom Actions, Configuration File Snippets, Collapse
-//! all / Expand all), « Nav Bar Settings for <page> » and its icon picker, « Add Custom Pub Dependency » / « Edit
-//! Dependency » (pub.dev suggestions, the package's versions, `^`, a custom git or path source) and « Add Custom Class
-//! Source » (the libraries of the dependencies). Each is centred in the window over a dimmed editor; what they save
-//! is in dependencies_model.rs.
 use crate::studio::FlowApp;
 use crate::setting::project_setup::dependency::model as model;
 use crate::setting::project_setup::dependency::page::{show_error, tip_below, tip_below_at, LUCIDE_ARROW_LEFT, LUCIDE_FILES, LUCIDE_FILE_CODE, LUCIDE_INFO, LUCIDE_PANEL_BOTTOM, LUCIDE_SEARCH, LUCIDE_TEXT_QUOTE};
@@ -28,7 +21,6 @@ pub const GIT_FORMAT_DOCS: &str = "https://dart.dev/tools/pub/dependencies#git-p
 pub const CLASS_TEXT: &str = "Provide the URI of the custom class source to add. Usually it is in the format of package:[package name]/[package name].dart";
 pub const CLASS_HINT: &str = "package:[package name]/[file name].dart";
 
-/// The editor dimmed under a dialog (sampled: #16181B → #0C0E0F).
 const DIM: Color32 = Color32::from_rgba_premultiplied(0, 0, 0, 115);
 const EDGE: Color32 = Color32::from_rgb(0x23, 0x27, 0x2C);
 const CODE_BAR: Color32 = Color32::from_rgb(0x23, 0x27, 0x2D);
@@ -37,31 +29,24 @@ const LINK_TEAL: Color32 = Color32::from_rgb(0x50, 0xB2, 0xA5);
 const PILL: Color32 = Color32::from_rgb(0xEC, 0x8B, 0x23);
 const SEPARATOR: Color32 = Color32::from_rgb(0x23, 0x27, 0x2C);
 
-// ------------------------------------------------------------------------------------------------ state
-
 #[derive(Clone, Debug)]
 struct Details { id: String, link: bool, open: [bool; 4] }
 #[derive(Clone, Debug, Default)]
 struct NavBar { id: String, page: String, closed: bool, icon_closed: bool, active_closed: bool, picker: Option<bool>, picker_tab: usize, picker_query: String }
 #[derive(Clone, Debug, Default)]
 pub struct PubDialog {
-    /// The row edited (Edit Dependency), else a new one.
     pub edit: Option<usize>,
     pub text: String,
     pub custom: bool,
-    /// The field was typed in or Add pressed: its message shows.
     pub touched: bool,
-    /// The package chosen in the suggestions (the package view: ← name, Version, ^).
     pub package: Option<String>,
     pub caret: bool,
     pub results: Vec<String>,
     pub searched: String,
     pub submit_error: Option<String>,
-    /// The field takes the focus once the click that opened the dialog is over.
     pub focus: bool,
     pub version_open: bool,
     pub version_query: String,
-    /// The tallest the dialog has been (it doesn't shrink back, as the original's).
     pub height: f32,
 }
 #[derive(Clone, Debug, Default)]
@@ -72,14 +57,11 @@ fn put<T: Clone + Send + Sync + 'static>(ctx: &egui::Context, key: &str, value: 
     ctx.data_mut(|d| match value { Some(v) => d.insert_temp(Id::new(key), v), None => d.remove::<T>(Id::new(key)) });
 }
 
-/// Open a library's details (`link`: with the ↗ to its project, as View Details shows it; `section`: only that one
-/// unfolded, as a chip of the row opens it).
 pub fn open_details(ctx: &egui::Context, id: &str, link: bool, section: Option<usize>) {
     let open = match section { Some(k) => { let mut o = [false; 4]; o[k] = true; o } None => [true; 4] };
     put(ctx, "deps-details", Some(Details { id: id.to_string(), link, open }));
     put::<NavBar>(ctx, "deps-navbar", None);
 }
-/// Open a library's details half a second from now (after it was added: the original's open once it has loaded).
 pub fn open_details_later(ctx: &egui::Context, id: &str) {
     let now = ctx.input(|i| i.time);
     put(ctx, "deps-details-later", Some((id.to_string(), now + 0.5)));
@@ -93,7 +75,6 @@ pub fn close_all(ctx: &egui::Context) {
     put::<PubDialog>(ctx, "deps-pub", None);
     put::<ClassDialog>(ctx, "deps-class", None);
 }
-/// Open « Add Custom Pub Dependency », or « Edit Dependency » on a row.
 pub fn open_pub(ctx: &egui::Context, edit: Option<(usize, model::PubDep)>) {
     let mut d = PubDialog { caret: true, focus: true, ..Default::default() };
     if let Some((i, dep)) = edit {
@@ -136,10 +117,6 @@ pub fn show(app: &mut FlowApp, ctx: &egui::Context) {
     class_dialog(app, ctx);
 }
 
-// ------------------------------------------------------------------------------------------------ pieces
-
-/// A dialog `width` wide centred in the window over the dimmed editor, as tall as its content was last frame;
-/// `content` gets the dialog's rect and returns its content's bottom. Whether the dim was clicked.
 fn modal(ctx: &egui::Context, key: &str, order: Order, width: f32, min_height: f32, content: impl FnOnce(&mut Ui, Rect) -> f32) -> bool {
     let h_id = Id::new(key).with("height");
     let h = ctx.data(|d| d.get_temp::<f32>(h_id)).unwrap_or(min_height).max(min_height);
@@ -152,7 +129,6 @@ fn modal(ctx: &egui::Context, key: &str, order: Order, width: f32, min_height: f
         ui.painter().rect_filled(full, 0, DIM);
         ui.painter().add(egui::epaint::Shadow { offset: [0, 8], blur: 24, spread: 0, color: Color32::from_black_alpha(100) }.as_shape(rect, 12));
         ui.painter().rect(rect, 12, PANEL, Stroke::new(1.0, EDGE), StrokeKind::Inside);
-        // The dialog takes the pointer: nothing under it reacts.
         let _ = ui.interact(rect, Id::new(key).with("body"), Sense::click());
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::top_down(egui::Align::Min)));
         child.spacing_mut().item_spacing = vec2(0.0, 0.0);
@@ -166,7 +142,6 @@ fn modal(ctx: &egui::Context, key: &str, order: Order, width: f32, min_height: f
 }
 fn forget_height(ctx: &egui::Context, key: &str) { ctx.data_mut(|d| d.remove::<f32>(Id::new(key).with("height"))); }
 
-/// A text field bound to `value` in `rect` (the original's frame); its response.
 fn field(ui: &mut Ui, rect: Rect, id: Id, value: &mut String, hint: &str, hint_color: Color32, border: Border, multiline: bool, margin_left: i8, margin_right: i8) -> egui::Response {
     let focused = ui.memory(|m| m.has_focus(id));
     frame(ui, rect, focused, border, FIELD_FILL);
@@ -180,12 +155,9 @@ fn field(ui: &mut Ui, rect: Rect, id: Id, value: &mut String, hint: &str, hint_c
     child.add_sized(rect.size(), te)
 }
 
-/// The fill of a dialog's fields, and the line round the one with the focus (sampled on the captures).
 pub const FIELD_FILL: Color32 = Color32::from_rgb(0x11, 0x13, 0x15);
 pub const FOCUS_LINE: Color32 = Color32::from_rgb(0x60, 0x55, 0xF0);
 
-/// A field's frame as the original's dialogs draw it: `fill`, a 1-point edge (light accent with the focus, red with an
-/// error).
 pub fn frame(ui: &Ui, rect: Rect, focused: bool, border: Border, fill: Color32) {
     let edge = match (border, focused) { (Border::Error, _) => ERROR, (_, true) => FOCUS_LINE, _ => FIELD_BORDER };
     ui.painter().rect(rect, 6, fill, Stroke::new(1.0, edge), StrokeKind::Inside);
@@ -195,12 +167,10 @@ fn close_button(ui: &mut Ui, center: egui::Pos2, id: Id) -> bool {
     icon_box(ui, center, crate::studio::LUCIDE_X, id, IconLook { size: 24.0, radius: 6, glyph: 17.0, color: TEXT, ..IconLook::SETTINGS }, false).clicked()
 }
 
-/// A paragraph wrapped at `width`, lines `line` apart, from `top`; its bottom.
 fn para(ui: &Ui, x: f32, top: f32, s: &str, size: f32, color: Color32, width: f32, line: f32) -> f32 {
     paragraph(ui, pos2(x, top), s, regular(size), color, width, line).bottom()
 }
 
-/// Cancel and the filled button (Add, Save) at the right, their top at `top`; (cancel, confirm).
 fn buttons(ui: &mut Ui, right: f32, top: f32, confirm: &str, key: &str) -> (bool, bool) {
     let cg = ui.painter().layout_no_wrap(confirm.to_string(), semibold(BODY), TEXT);
     let ok = Rect::from_min_size(pos2(right - cg.size().x - 30.0, top), vec2(cg.size().x + 30.0, 32.0));
@@ -209,8 +179,6 @@ fn buttons(ui: &mut Ui, right: f32, top: f32, confirm: &str, key: &str) -> (bool
     let o = crate::setting::project_setup::dependency::page::text_button(ui, ok, confirm, Id::new((key, "ok")), true);
     (c, o)
 }
-
-// ------------------------------------------------------------------------------------------------ details
 
 fn details(app: &mut FlowApp, ctx: &egui::Context) {
     let Some(mut d) = get::<Details>(ctx, "deps-details") else { return };
@@ -303,9 +271,6 @@ fn details(app: &mut FlowApp, ctx: &egui::Context) {
     put(ctx, "deps-details", Some(d));
 }
 
-/// Library Pages unfolded: « Path » and its variable icon over the paths, then each page (its icon and name, its Path
-/// field, the Nav bar button). A path is checked as it is typed; an invalid one says why under it and is not saved
-/// (put back when the field is left, with a toast). The section's bottom.
 #[allow(clippy::too_many_arguments)]
 fn library_pages(app: &mut FlowApp, ui: &mut Ui, id: &str, content: &model::LibraryContent, left: f32, right: f32, top: f32, open_nav: &mut Option<String>) -> f32 {
     let path_x = left + 290.0;
@@ -327,7 +292,6 @@ fn library_pages(app: &mut FlowApp, ui: &mut Ui, id: &str, content: &model::Libr
         if e.changed && model::path_error(&app.project, id, &page.name, &e.text).is_none() {
             model::set_page_settings(app.project.scope(), id, &page.name, &model::PageSettings { path: e.text.trim().to_string(), ..settings.clone() });
         }
-        // Left (or the focus taken away) with a path that isn't valid: the saved one comes back, and a toast says why.
         let left = e.left || (!e.focused && e.text != settings.path);
         if left {
             if let Some(err) = model::path_error(&app.project, id, &page.name, &e.text).filter(|_| e.text != settings.path) {
@@ -351,7 +315,6 @@ fn library_pages(app: &mut FlowApp, ui: &mut Ui, id: &str, content: &model::Libr
     y - 8.0 + 3.0
 }
 
-/// « ▭ Nav bar »: an outlined button; clicked.
 fn nav_button(ui: &mut Ui, rect: Rect, id: Id) -> bool {
     let resp = ui.interact(rect, id, Sense::click());
     let p = ui.painter();
@@ -362,8 +325,6 @@ fn nav_button(ui: &mut Ui, rect: Rect, id: Id) -> bool {
     resp.clicked()
 }
 
-/// Configuration File Snippets unfolded: each snippet's name, then its file (a link to the library project) and kind
-/// over its code, numbered, with the copy button. The section's bottom, and whether the file's link was clicked.
 fn snippets(ui: &mut Ui, content: &model::LibraryContent, left: f32, right: f32, top: f32) -> (f32, bool) {
     let mut y = top + 49.0;
     let mut bottom = top + 38.0;
@@ -386,7 +347,6 @@ fn snippets(ui: &mut Ui, content: &model::LibraryContent, left: f32, right: f32,
         let f = p.text(pos2(block.left() + 14.0, bar.center().y), Align2::LEFT_CENTER, &file, regular(BODY), LINK_TEAL);
         p.hline(f.x_range(), f.bottom() - 1.0, Stroke::new(1.0, LINK_TEAL));
         p.text(pos2(f.right() + 4.0, bar.center().y), Align2::LEFT_CENTER, s.kind_label(), regular(BODY), MUTED);
-        // The file's name opens the library project (where its Configuration Files are edited).
         let link = ui.interact(f, Id::new(("deps-snippet-file", k)), Sense::click());
         if link.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
         if link.clicked() { open = true; }
@@ -410,8 +370,6 @@ fn snippets(ui: &mut Ui, content: &model::LibraryContent, left: f32, right: f32,
     }
     (bottom, open)
 }
-
-// ------------------------------------------------------------------------------------------------ nav bar
 
 fn nav_bar(app: &mut FlowApp, ctx: &egui::Context) {
     let Some(mut n) = get::<NavBar>(ctx, "deps-navbar") else { return };
@@ -494,13 +452,11 @@ fn nav_bar(app: &mut FlowApp, ctx: &egui::Context) {
     put(ctx, "deps-navbar", Some(n));
 }
 
-/// An « ⓘ » (muted) with its tooltip under it.
 fn info_below(ui: &Ui, center: egui::Pos2, id: Id, tooltip: &str) {
     let r = text(ui, center, Align2::CENTER_CENTER, &LUCIDE_INFO.to_string(), lucide(12.0), MUTED);
     tip_below_at(ui, id, r.expand(2.0), tooltip, center.y + 13.0);
 }
 
-/// A section's chevron at the right (down when open); whether its header row was clicked.
 fn section_header(ui: &mut Ui, chevron: egui::Pos2, hit: Rect, open: bool, id: Id) -> bool {
     let glyph = if open { crate::studio::LUCIDE_CHEVRON_DOWN } else { crate::studio::LUCIDE_CHEVRON_RIGHT };
     text(ui, chevron, Align2::CENTER_CENTER, &glyph.to_string(), lucide(12.5), MUTED);
@@ -509,7 +465,6 @@ fn section_header(ui: &mut Ui, chevron: egui::Pos2, hit: Rect, open: bool, id: I
     resp.clicked()
 }
 
-/// An icon's field: the icon and its name, or « None »; clicked.
 fn icon_field(ui: &mut Ui, rect: Rect, value: &str, id: Id) -> bool {
     let resp = ui.interact(rect, id, Sense::click());
     field_frame(ui, rect, false, Border::Normal);
@@ -523,8 +478,6 @@ fn icon_field(ui: &mut Ui, rect: Rect, value: &str, id: Id) -> bool {
     resp.clicked()
 }
 
-/// The icon picker right of the dialog (the original's: « Search icons », Material / Font Awesome / Custom, a grid of
-/// 8 a row). `Some(Some(icon))` chosen, `Some(None)` closed, `None` still open.
 fn icon_picker(ctx: &egui::Context, n: &mut NavBar, anchor: Rect, dialog_right: f32, custom: &[String]) -> Option<Option<String>> {
     let size = vec2(400.0, 440.0);
     let screen = ctx.content_rect();
@@ -588,9 +541,6 @@ fn icon_picker(ctx: &egui::Context, n: &mut NavBar, anchor: Rect, dialog_right: 
     result
 }
 
-// ------------------------------------------------------------------------------------------------ pub dependency
-
-/// What the pub dialog's field says, live: the original's message for the text typed.
 fn pub_error(d: &PubDialog) -> Option<String> {
     if d.custom { model::parse_custom(&d.text).err() } else { model::parse_hosted(&d.text).err() }
 }
@@ -605,7 +555,6 @@ fn pub_dialog(app: &mut FlowApp, ctx: &egui::Context) {
         Some(dep) => format!("Update the version constraint for \"{}\". If you are trying to depend on a Github repository, see the format specified here.", dep.name),
         None => PUB_TEXT.to_string(),
     };
-    // pub.dev's suggestions for the name typed (asked when the typing changes it, kept when a suggestion fills it).
     if !d.custom && d.package.is_none() && !d.searched.is_empty() {
         d.results = model::search(Some(ctx), &d.searched);
     }
@@ -623,20 +572,17 @@ fn pub_dialog(app: &mut FlowApp, ctx: &egui::Context) {
         let w = right - x;
         text(ui, pos2(x, rect.top() + 36.5), Align2::LEFT_CENTER, title, bold(14.0), TEXT);
         let pb = para(ui, x, rect.top() + 56.5, &intro, BODY, MUTED, w + 2.0, 19.0);
-        // « here » links to the git format.
         let here = ui.interact(Rect::from_min_max(pos2(x, pb - 19.0), pos2(x + w, pb)), Id::new("deps-pub-here"), Sense::click());
         if here.clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab(GIT_FORMAT_DOCS)); }
         let scy = pb + 23.5;
         text(ui, pos2(x, scy), Align2::LEFT_CENTER, PUB_SWITCH, regular(BODY), MUTED);
         if let Some(v) = switch_at(ui, right - 40.0, scy, Id::new("deps-pub-custom"), d.custom) {
             d.custom = v;
-            // Another field: the dialog takes its own height again.
             d.height = 0.0;
             reset_height = true;
             d.submit_error = None;
             d.version_open = false;
             let name = model::typed_name(&d.text);
-            // Editing, back on pub.dev: the package's view (its versions, or why they can't be read).
             d.package = (!v && editing.is_some() && model::name_error(&name).is_none()).then(|| name.clone());
             d.text = if v { if name.is_empty() { String::new() } else { format!("{name}:") } }
                 else if name.is_empty() { String::new() } else { format!("{name}: ") };
@@ -672,7 +618,6 @@ fn pub_dialog(app: &mut FlowApp, ctx: &egui::Context) {
             text(ui, pos2(x, y + 14.0), Align2::LEFT_CENTER, help, regular(11.0), MUTED);
             y += 22.5;
             if let Some(name) = d.package.clone() {
-                // The package view: ← name (back to the suggestions; not when editing), Version, ^.
                 let ncy = y + 25.5;
                 let back = editing.is_none();
                 let mut nx = x;
@@ -732,7 +677,6 @@ fn pub_dialog(app: &mut FlowApp, ctx: &egui::Context) {
                     text(ui, pos2(x, y + 26.0), Align2::LEFT_CENTER, model::NO_PACKAGES, regular(BODY), MUTED);
                     y += 40.5;
                 } else {
-                    // The suggestions, 45 apart, each with ↗ (its pub.dev page); the constraint typed beside its own.
                     let (sel_name, sel_c) = model::parse_hosted(&d.text).ok().unzip();
                     for (k, name) in d.results.clone().iter().enumerate() {
                         let item = Rect::from_min_size(pos2(x, y + 6.5 + k as f32 * 45.0), vec2(w, 45.0));
@@ -771,7 +715,6 @@ fn pub_dialog(app: &mut FlowApp, ctx: &egui::Context) {
         if o { submit = true; }
         y + 21.0 + 32.0 + 25.0
     });
-    // The version list under the Version field.
     if let Some(anchor) = version_anchor {
         let current = current_version(&d.text).unwrap_or_default();
         let q = d.version_query.trim().to_string();
@@ -822,15 +765,12 @@ fn pub_dialog(app: &mut FlowApp, ctx: &egui::Context) {
     put(ctx, "deps-pub", Some(d));
 }
 
-/// The version in `name: ^1.2.3` (without its `^`).
 fn current_version(text: &str) -> Option<String> {
     let (_, c) = model::parse_hosted(text).ok()?;
     let v = c.trim_start_matches('^').to_string();
     model::version_valid(&v).then_some(v)
 }
 
-/// Add or Save: the dependency checked (its text, then pub.dev for a package of pub.dev) and saved. `Err(None)`: the
-/// field's own message says why; `Err(Some(m))`: shown under the suggestions.
 fn submit_pub(app: &mut FlowApp, ctx: &egui::Context, d: &PubDialog) -> Result<(), Option<String>> {
     let dep = if d.custom {
         let (name, source) = model::parse_custom(&d.text).map_err(|_| None)?;
@@ -850,8 +790,6 @@ fn submit_pub(app: &mut FlowApp, ctx: &egui::Context, d: &PubDialog) -> Result<(
     model::set_pub_deps(app.project.scope(), &deps);
     Ok(())
 }
-
-// ------------------------------------------------------------------------------------------------ class source
 
 fn class_dialog(app: &mut FlowApp, ctx: &egui::Context) {
     let Some(mut d) = get::<ClassDialog>(ctx, "deps-class") else { return };
@@ -927,7 +865,6 @@ fn class_dialog(app: &mut FlowApp, ctx: &egui::Context) {
             all.push(d.text.trim().to_string());
             model::set_class_sources(app.project.scope(), &all);
             close = true;
-            // The new row's field has the focus, as the original's.
             let i = all.len() - 1;
             ctx.memory_mut(|m| m.request_focus(Id::new(("deps-class", i))));
         }

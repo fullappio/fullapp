@@ -1,5 +1,3 @@
-//! Passage d'un cadre Design à une page Build. L'appelant installe la page et le thème ensemble.
-
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use fullapp_module::design::{model as design, resolve as layout, theme as design_theme};
@@ -11,8 +9,6 @@ use design::{Kind as DesignKind, Size};
 
 type Rgba = [u8; 4];
 
-/// Réserve des identifiants Build neufs. Le filtre couvre aussi un projet construit en mémoire
-/// dont les identifiants n'ont pas encore été enregistrés auprès de l'allocateur.
 pub(crate) fn convert(
     project: &Project,
     design: &design::Design,
@@ -90,7 +86,6 @@ pub(crate) fn convert(
     ))
 }
 
-/// Ajoute les couleurs et styles de texte Design au thème Build existant.
 pub(crate) fn share_theme_to_build(
     build: &Theme,
     source: &design_theme::Theme,
@@ -98,9 +93,6 @@ pub(crate) fn share_theme_to_build(
     let imported = ThemeImport::new(build, source);
     (imported.build, imported.diagnostics)
 }
-
-/// Applique les valeurs Build compatibles aux rôles Design. Conserve les données Design
-/// spécifiques du thème fourni, dont les hauteurs de ligne et les échelles.
 
 pub(crate) fn theme_for_design(source: &Theme) -> (fullapp_module::SharedTheme, Vec<String>) {
     let mut diagnostics = Vec::new();
@@ -175,7 +167,6 @@ fn share_theme_to_design(
 }
 
 fn design_key(name: &str) -> String {
-    // Le camelCase et les noms composés Build doivent converger vers la même clé Design.
     crate::export::codegen::snake(&camel(name))
 }
 
@@ -200,7 +191,6 @@ fn color_label(token: &str) -> String {
 
 fn rgba(hex: &str) -> Option<Rgba> {
     let hex = hex.trim().trim_start_matches('#');
-    // Préserve les canaux même pour les alpha faibles (Color32 prémultiplie).
     let v = u32::from_str_radix(hex, 16).ok()?;
     match hex.len() {
         3 => Some([
@@ -366,8 +356,6 @@ impl<'a> ThemeImport<'a> {
     }
 
     fn member_available(&self, name: &str, style: bool) -> bool {
-        // Les deux extensions ont leurs champs propres. AppThemeNames expose en plus
-        // les couleurs, les styles et les accesseurs *Family ensemble.
         let key = camel(name);
         let family = format!("{key}Family");
         !matches!(
@@ -414,8 +402,6 @@ fn describe(node: &design::Node) -> &str {
     }
 }
 
-/// L'expansion conserve les ids du cadre et remet à zéro ceux des définitions. On peut
-/// ainsi repérer les enfants fournis par le cadre qui ont été écartés par un slot absent.
 fn diagnose_slots(source: &design::Node, expanded: &design::Node, imported: &mut ThemeImport<'_>) {
     let mut surviving = HashSet::new();
     expanded.walk_mut_ref(&mut |n| {
@@ -569,7 +555,6 @@ impl Converter<'_> {
         };
         let mut node = self.widget(kind);
         let margin = p.margin.map(nonnegative);
-        // Sur un axe fixe, Design réserve la marge à l'intérieur de la taille demandée.
         let inner_size = (
             inset_size(size.0, margin[0] + margin[2]),
             inset_size(size.1, margin[1] + margin[3]),
@@ -637,8 +622,6 @@ impl Converter<'_> {
             Row | Column => {
                 let (main, cross) = axis_sizes(source.kind, inner_size);
                 *node.props.main_axis_mut() = main_axis(p.main_align);
-                // Flutter stretch force aussi les enfants de taille fixe. La conversion
-                // applique Stretch aux enfants Hug et conserve Start au parent.
                 *node.props.cross_axis_mut() = cross_axis(p.cross_align);
                 *node.props.spacing_mut() = nonnegative(p.gap);
                 if p.gap > 0.0
@@ -656,7 +639,6 @@ impl Converter<'_> {
                     crate::widget::field::write(&mut node.props, "mainAxisSize", Input::literal(VarType::String, "min"));
                 }
                 node.props.scroll_mut().scrollable = p.scroll;
-                // Une taille de ligne/colonne est une contrainte du parent dans Build.
                 needs_box |= main != Size::Hug || cross != Size::Hug;
             }
             Wrap => {
@@ -707,8 +689,6 @@ impl Converter<'_> {
                 }
             }
             Badge | Chip | Avatar => {
-                // Badge Build superpose un compteur à un enfant. Le Container et son Text
-                // gardent le libellé et la décoration Design indépendamment éditables.
                 self.decorate(source, &mut node.props);
                 let mut label = self.widget(Kind::Text);
                 if source.kind == Avatar {
@@ -844,7 +824,6 @@ impl Converter<'_> {
                 if let Size::Fixed(w) = box_size.0 {
                     node.props.form_mut().line_width = Some(w);
                 }
-                // Le registre omet height lorsque les deux valeurs sont égales.
                 node.props.height = if height == thickness {
                     height + 0.1
                 } else {
@@ -908,7 +887,6 @@ impl Converter<'_> {
                 outer.props.container_mut().clip = true;
             }
             if matches!(kind, Kind::Button | Kind::Stack) {
-                // La boîte intérieure prend la place allouée par le parent décoré.
                 dimensions(
                     &mut node.props,
                     (fill_fixed(box_size.0), fill_fixed(box_size.1)),
@@ -946,7 +924,6 @@ impl Converter<'_> {
         if margin != [0.0; 4] {
             let mut outer = self.box_widget();
             outer.props.padding = margin;
-            // Sur l'axe Expanded, la marge est à l'intérieur de la contrainte serrée.
             dimensions(&mut outer.props, size);
             outer.children.push(node);
             node = outer;
@@ -1070,7 +1047,6 @@ impl Converter<'_> {
     }
 
     fn adjust_border_padding(&mut self, source: &design::Node, props: &mut WidgetProps) {
-        // Flutter compte la bordure dans le padding. Design la peint sur la boîte.
         let width = props.border_width();
         if width == 0.0 {
             return;
@@ -1140,7 +1116,6 @@ impl Converter<'_> {
         button.strikethrough = p.strike;
         if normalized_weight == 400 && base.bold {
             if source.kind == DesignKind::Button {
-                // Button treats 400 as inherit, so assign a regular base style.
                 let token = format!("{} regular", p.text_style);
                 let regular = design_theme::TextStyle {
                     weight: 400,
@@ -1320,7 +1295,6 @@ impl Converter<'_> {
                 .insert("fill".into(), crate::editor::property::widget_specs::encode_color(&fill));
         }
         if !bar && !p.text.trim().is_empty() {
-            // Le widget Chart ne contient pas de libellés catégoriels par point.
             props.spec.insert("x_title".into(), p.text.clone());
             props.spec.insert("min_y".into(), "0".into());
             let maximum = p

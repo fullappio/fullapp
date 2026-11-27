@@ -1,13 +1,5 @@
-//! The app's file dialogs (open, open several, choose a folder, save as), over `rfd::FileDialog`.
-//!
-//! Every dialog of the app goes through here so that a test never opens a native one: under `cargo test` nothing
-//! is shown and the dialog answers what the test asked it to (`answer`), else nothing, as if cancelled. rfd's macOS
-//! backend panics when a dialog is opened off the main thread ("You are running RFD in NonWindowed environment…"),
-//! which a test's thread is: the left-tab monkey test failed there on Download screenshot.
-
 use std::path::PathBuf;
 
-/// A file dialog being set up; the same builder as rfd's for the parts the app uses.
 #[derive(Default)]
 pub struct FileDialog {
     #[cfg(not(test))]
@@ -94,13 +86,11 @@ impl FileDialog {
     }
 }
 
-/// The next dialog on this thread answers `paths` (one for a single file or folder); later ones are cancelled.
 #[cfg(test)]
 pub fn answer(paths: Vec<PathBuf>) {
     ANSWER.with(|answer| *answer.borrow_mut() = Some(paths));
 }
 
-/// The titles of the dialogs opened on this thread so far (empty for an untitled one), and forget them.
 #[cfg(test)]
 pub fn asked() -> Vec<String> {
     ASKED.with(|asked| std::mem::take(&mut *asked.borrow_mut()))

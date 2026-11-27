@@ -1,4 +1,3 @@
-//! Project text inventory and Flutter localization. Keys depend on source text, never page order.
 use crate::{export::codegen::CodeFile, core::model::*};
 use crate::core::project_setting as setting;
 use std::collections::{BTreeMap, BTreeSet};
@@ -73,8 +72,6 @@ pub fn sources(p: &Project) -> Vec<SourceText> {
             ) {
                 add(props.text(), format!("{location} / text"));
             }
-            // A text passed to a component (VocoStar's headers and cards: translated in the original).
-            // Not an icon's name passed as text (VocoStar's ButtonSettings: « fas:language:f1ab », read by an Icon).
             if node.kind == ComponentRef {
                 for (name, input) in &node.inspector.component_arguments {
                     if input.variable.is_none() && input.ty == VarType::String && !names_an_icon(p, node.props.component(), name) {
@@ -95,13 +92,11 @@ pub fn sources(p: &Project) -> Vec<SourceText> {
                 node.kind,
                 DropDown | ChoiceChips | RadioButton | CheckboxGroup
             ) {
-                // Values shown through their labels are keys, never translated (VocoStar's « fr » for « French »).
                 let labelled = node.kind == DropDown && props.spec.get("option_labels").is_some_and(|v| v == "true");
                 for option in props.options().iter().filter(|_| !labelled) {
                     add(option, format!("{location} / option"));
                 }
             }
-            // A DropDown's option labels (shown in place of its values: VocoStar's language menu).
             if node.kind == DropDown && props.spec.get("option_labels").is_some_and(|v| v == "true") {
                 for label in props.spec.get("option_label_list").map(|s| s.split('\n').collect::<Vec<_>>()).unwrap_or_default() {
                     add(label, format!("{location} / option label"));
@@ -131,7 +126,6 @@ pub fn sources(p: &Project) -> Vec<SourceText> {
     found.into_values().collect()
 }
 
-/// Whether a component's parameter gives an icon (a widget of the component binds an icon to it).
 fn names_an_icon(p: &Project, component: u64, parameter: &str) -> bool {
     let Some(c) = p.component(component) else { return false };
     let mut found = false;
@@ -141,7 +135,6 @@ fn names_an_icon(p: &Project, component: u64, parameter: &str) -> bool {
     found
 }
 
-/// Unique placeholders, with whitespace normalized to match the generated runtime.
 pub fn variables(text: &str) -> BTreeSet<String> {
     let mut result = BTreeSet::new();
     let mut rest = text;
@@ -185,7 +178,6 @@ pub fn variable_issues(source: &str, translated: &str) -> VariableIssues {
     }
 }
 
-/// Check each usage independently: a variable on a different page does not bind this text.
 pub fn undefined_variables(p: &Project, source: &SourceText) -> Vec<String> {
     let mut missing = BTreeSet::new();
     for location in &source.locations {
@@ -210,7 +202,6 @@ pub fn undefined_variables(p: &Project, source: &SourceText) -> Vec<String> {
             if let Some(page) = page { known.extend(page.state.iter().chain(&page.params).map(|v| v.name.clone())); }
         }
         for name in variables(&source.text) {
-            // env values are exact; output properties are rooted in their declared output.
             let root = name.split('.').next().unwrap_or(&name);
             if !known.contains(&name) && (root == "env" || !known.contains(root)) { missing.insert(name); }
         }
@@ -258,8 +249,6 @@ pub fn codes(p: &Project) -> Vec<String> {
         code.chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
     });
-    // The original helper uses Locale.toString() keys (underscores). Accept
-    // saved BCP-47 aliases from the rebuild while exporting canonical keys.
     for code in &mut codes { *code = code.replace('-', "_"); }
     let mut seen = std::collections::BTreeSet::new();
     codes.retain(|c| seen.insert(c.clone()));
@@ -272,7 +261,6 @@ pub fn codes(p: &Project) -> Vec<String> {
 pub fn translation(p: &Project, source: &SourceText, locale: &str) -> String {
     let locale = locale.replace('-', "_");
     with_translations(p, |index| {
-        // The last row that names the text (by its key or its text itself) in this language, as the table keeps them.
         let by_key = index.get(&(source.key.clone(), locale.clone()));
         let by_text = index.get(&(source.text.clone(), locale.clone()));
         match (by_key, by_text) {
@@ -283,13 +271,9 @@ pub fn translation(p: &Project, source: &SourceText, locale: &str) -> String {
     })
 }
 
-/// The translations table (`lang.translations`) by (text or key, language): the row's place and its translation.
 type TranslationIndex = std::collections::HashMap<(String, String), (usize, String)>;
 
 thread_local! {
-    /// The index of the last table read, with the table's text: an export asks for each text in each language (a
-    /// marketplace template's 1 314 texts in 15 languages, 18 398 rows: the table was read again for each, and the
-    /// export never finished).
     static TRANSLATIONS: std::cell::RefCell<Option<(String, std::rc::Rc<TranslationIndex>)>> = const { std::cell::RefCell::new(None) };
 }
 
@@ -321,8 +305,6 @@ thread_local! {
     static RUNNING: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
 }
 
-/// The language the running preview switched to (Set App Language, a Language Selector), None outside it: the
-/// canvas shows its texts in it rather than in the Display Language.
 pub fn set_running_language(code: Option<String>) { RUNNING.with(|r| *r.borrow_mut() = code); }
 
 pub(crate) fn with_running_language<T>(code: String, action: impl FnOnce() -> T) -> T {
@@ -335,7 +317,6 @@ pub(crate) fn with_running_language<T>(code: String, action: impl FnOnce() -> T)
     action()
 }
 
-/// The language the canvas shows: the running preview's, else the Display Language, else the primary one.
 pub fn shown_language(p: &Project) -> String {
     RUNNING.with(|r| r.borrow().clone()).unwrap_or_else(|| {
         let default = setting::lang::DEFAULT.get(p);
@@ -364,9 +345,6 @@ pub fn dart_string(text: &str) -> String {
     )
 }
 
-/// A text of the app in Dart: a string literal in a project with one language, else its translation by its name
-/// (lot 4d), `AppLocalizations.of(context)!.selectLocation`, or a call with its variables' values in the order of its
-/// placeholders, `AppLocalizations.of(context)!.hello(user.name.toString())`.
 pub fn expression(p: &Project, text: &str) -> String {
     let n = &crate::export::codegen::Names::STANDARD;
     let literal = || crate::editor::code::custom::string_dart(text, p);
@@ -390,16 +368,12 @@ pub fn expression(p: &Project, text: &str) -> String {
         let value = crate::editor::code::custom::value_dart(&format!("{{{{{variable}}}}}"), &Default::default(), p);
         to_string_dart(&value)
     }).collect();
-    // The arguments are in the order of the placeholders (their names'); a build selects the values the text names in
-    // the order the text names them (crate::export::codegen::state_access::read_order).
     let order = crate::export::codegen::read_order(&crate::editor::code::custom::string_dart(text, p));
     let call = args.into_iter().fold(crate::core::dart::Call::new(&getter), crate::core::dart::Call::inline);
     order + &call.flat()
 }
 
-/// A value as a text argument: `value.toString()`, in parentheses unless it is a name (`user.name.toString()`).
 fn to_string_dart(value: &str) -> String {
-    // A value a build selects is a name (`count`, crate::export::codegen::state_access).
     let name = crate::export::codegen::is_build_mark(value) || !value.is_empty() && value.split('.').all(|w| !w.is_empty() && w.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'$') && !w.starts_with(|c: char| c.is_ascii_digit()));
     if name { format!("{value}.toString()") } else { format!("({value}).toString()") }
 }
@@ -418,7 +392,6 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
             entries.insert(source.key.clone(), usable_translation(p, source, locale));
         }
         files.push(CodeFile { path: format!("lib/l10n/app_{locale}.arb"), text: standard_arb(p, locale, &entries, *locale == default) });
-        // gen-l10n wants the language of a regional one (pt for pt_BR): the first regional one's texts.
         let base = locale.split('_').next().unwrap_or_default();
         if locale.contains('_') && !codes.iter().any(|c| c == base) && !files.iter().any(|f| f.path == format!("lib/l10n/app_{base}.arb")) {
             files.push(CodeFile { path: format!("lib/l10n/app_{base}.arb"), text: standard_arb(p, base, &entries, false) });
@@ -440,23 +413,16 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
     files
 }
 
-// ---------------------------------------------------------------- the standard style (lot 4d)
-
-/// The name of each text in the standard style (lot 4d, PLAN_CODE_PROPRE.md), by its key (`txt_…`): its first words
-/// in lowerCamelCase (`selectLocation` for « Select Location »), unique in the project. It names the text in the .arb
-/// files and in `AppLocalizations` (`AppLocalizations.of(context)!.selectLocation`).
 pub fn standard_names(p: &Project) -> BTreeMap<String, String> {
     names_of(&sources(p))
 }
 
-/// The project's text whose name (`standard_names`) is `name`.
 pub fn text_named(p: &Project, name: &str) -> Option<String> {
     let texts = sources(p);
     let key = names_of(&texts).into_iter().find_map(|(key, n)| (n == name).then_some(key))?;
     texts.into_iter().find(|s| s.key == key).map(|s| s.text)
 }
 
-/// `standard_names` of the project's texts (`sources`).
 fn names_of(texts: &[SourceText]) -> BTreeMap<String, String> {
     let mut taken = BTreeSet::new();
     let mut out = BTreeMap::new();
@@ -473,17 +439,13 @@ fn names_of(texts: &[SourceText]) -> BTreeMap<String, String> {
     out
 }
 
-/// A lowerCamelCase name from a text's first words (accents dropped); `text` when it has none, and a name Dart or
-/// `AppLocalizations` already uses ends with `Text`.
 fn text_name(text: &str) -> String {
-    // A text that is mostly its variables (« {{date}} à {{time}} ») is named after them too.
     let own = remove_variables(text);
     let source = if own.chars().filter(|c| c.is_alphanumeric()).count() < 3 { text.replace(['{', '}'], " ") } else { own };
     let words: Vec<String> = fold_accents(&source)
         .split(|c: char| !c.is_ascii_alphanumeric())
         .filter(|w| !w.is_empty())
         .take(4)
-        // A word in capitals is a word (« ANNUAIRE »); another keeps its own capitals (« selectedDate »).
         .map(|w| if w.chars().any(|c| c.is_ascii_lowercase()) { w.to_string() } else { w.to_ascii_lowercase() })
         .collect();
     let mut name = String::new();
@@ -503,7 +465,6 @@ fn text_name(text: &str) -> String {
     name
 }
 
-/// A text without its variables (`{{name}}`): its name says its words.
 fn remove_variables(text: &str) -> String {
     let mut out = String::new();
     let mut rest = text;
@@ -516,7 +477,6 @@ fn remove_variables(text: &str) -> String {
     if out.trim().is_empty() { text.replace(['{', '}'], " ") } else { out }
 }
 
-/// The Latin letters of a text without their accents (« Réservé » → « Reserve »); other letters are dropped.
 pub(crate) fn fold_accents(text: &str) -> String {
     text.chars().map(|c| match c {
         'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' => 'a', 'À' | 'Á' | 'Â' | 'Ã' | 'Ä' | 'Å' => 'A', 'ç' => 'c', 'Ç' => 'C',
@@ -527,8 +487,6 @@ pub(crate) fn fold_accents(text: &str) -> String {
     }).collect()
 }
 
-/// The placeholders of a text in the standard style: each variable (`{{user.name}}`) and the name gen-l10n gives its
-/// argument (`userName`), in the order of `variables`.
 pub fn standard_placeholders(text: &str) -> Vec<(String, String)> {
     let mut taken = BTreeSet::new();
     variables(text).into_iter().map(|variable| {
@@ -546,14 +504,11 @@ pub fn standard_placeholders(text: &str) -> Vec<(String, String)> {
     }).collect()
 }
 
-/// Whether a project's texts need ICU's escaping in the .arb files: one has a brace that isn't a variable's.
 fn needs_escaping(p: &Project) -> bool {
     let codes = codes(p);
     sources(p).iter().any(|s| codes.iter().any(|c| remove_variables(&usable_translation(p, s, c)).contains(['{', '}'])) || remove_variables(&s.text).contains(['{', '}']))
 }
 
-/// A text as an ICU message of the .arb files: its variables `{name}`, with ICU's escaping when the project needs it
-/// (`'` doubled, a brace quoted).
 fn icu_message(text: &str, placeholders: &[(String, String)], escape: bool) -> String {
     let mut out = String::new();
     let mut rest = text;
@@ -571,8 +526,6 @@ fn icu_message(text: &str, placeholders: &[(String, String)], escape: bool) -> S
     out
 }
 
-/// A language's .arb file in the standard style: each text under its name; the template (the default language) also
-/// says each text's placeholders.
 fn standard_arb(p: &Project, locale: &str, entries: &BTreeMap<String, String>, template: bool) -> String {
     let names = standard_names(p);
     let escape = needs_escaping(p);
@@ -592,8 +545,6 @@ fn standard_arb(p: &Project, locale: &str, entries: &BTreeMap<String, String>, t
     format!("{{\n{}\n}}\n", lines.join(",\n"))
 }
 
-/// The standard style's other files: l10n.yaml (what `flutter gen-l10n` reads) and lib/core/internationalization.dart
-/// (`AppLanguage`: the language chosen at run time, and the fallback of Flutter's own texts).
 fn standard_files(p: &Project, codes: &[String], default: &str) -> Vec<CodeFile> {
     let names = &crate::export::codegen::Names::STANDARD;
     let escape = if needs_escaping(p) { "use-escaping: true\n" } else { "" };
@@ -604,7 +555,6 @@ fn standard_files(p: &Project, codes: &[String], default: &str) -> Vec<CodeFile>
         .replace("DEFAULT_LOCALE", &dart_string(default))
         .replace("LANGUAGE_CODES", &codes.iter().map(|c| dart_string(c)).collect::<Vec<_>>().join(", "));
     let start = if detect { "null" } else { "parseLocale(defaultCode)" };
-    // Only the code the settings use: a constant condition would be dead code in the app.
     let (stored, read, store) = if persist { (STORED_LANGUAGE, READ_STORED_LANGUAGE, STORE_LANGUAGE) } else { ("", "", "") };
     code = code.replace("READ_STORED_LANGUAGE", read).replace("STORE_LANGUAGE", store).replace("STORED_LANGUAGE", stored);
     if persist {
@@ -618,7 +568,6 @@ fn standard_files(p: &Project, codes: &[String], default: &str) -> Vec<CodeFile>
     ]
 }
 
-/// Kept between launches (Settings › Languages › Persist Language): the stored language, FlutterFlow's key read too.
 const STORED_LANGUAGE: &str = r#"  static late SharedPreferences _prefs;
   static const _storageKey = '__locale_key__';
 
@@ -761,7 +710,6 @@ mod tests {
         assert!(!variable_issues(&source.text,"Bonjour {{ name }} {{name}}").any());
         set_translation(&mut p,&source.key,"fr","Bonjour {{ name }}".into());
         assert_eq!(usable_translation(&p,source,"fr"),"Bonjour {{ name }}");
-        // Text must be in the inventory to generate localization; repeated tokens use a single binding.
         p.pages[0].root.children.push(Node::new(Kind::Text).with(|props|*props.text_mut()="Hello {{name}} {{name}}".into()));
         let code = expression(&p,"Hello {{name}} {{name}}");
         assert_eq!(code.matches(".toString()").count(),1,"{code}");
@@ -776,7 +724,6 @@ mod tests {
         let files = export_files(&p);
         let fr = &files.iter().find(|f|f.path.ends_with("app_fr.arb")).unwrap().text;
         assert!(fr.contains("Bonjour {name}"), "{fr}");
-        // Reproducible Flutter fixture: broken saved translation, valid variable text and language switching.
         let mut runtime = crate::localization::translation_editor::review_project();
         runtime.package_name = "translation_review".into();
         runtime.app_state.push(Variable::new("bookingCode",VarType::String,"AB12"));
@@ -820,10 +767,8 @@ mod tests {
         let exported = super::export_files(&p);
         let arb = exported.iter().find(|f| f.path.ends_with("app_fr_CA.arb")).unwrap();
         let values: serde_json::Value = serde_json::from_str(&arb.text).unwrap();
-        // Each text under its name (lot 4d).
         assert_eq!(values[&super::standard_names(&p)[&source.key]], "Texte enregistré");
         assert_eq!(values["@@locale"], "fr_CA");
-        // Updating through either spelling replaces the same saved translation.
         super::set_translation(&mut p, &source.key, "fr_CA", "Nouveau texte".into());
         assert_eq!(setting::lang::TRANSLATIONS.rows(&p).len(), 1);
         assert_eq!(super::translation(&p, &source, "fr-CA"), "Nouveau texte");

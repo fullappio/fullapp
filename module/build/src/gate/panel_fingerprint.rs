@@ -1,26 +1,12 @@
-//! Gate T4 for panels moved to the registry (PLAN_MIGRATION.md, phase 3): the properties panel of a widget is drawn
-//! headless in several configurations, and every shape it draws (text, position, size, colour) is compared with
-//! the reference in golden/panel/. A panel built from the registry must draw exactly what the hand-written one did.
-//!
-//!     cargo test panel_fingerprint                         compare
-//!     UPDATE_PANELS=1 cargo test panel_fingerprint         rewrite the reference (only for a wanted change)
-//!
-//! The references `<widget>/<case>.txt` are macOS's; on another OS a panel that draws differently there has its own,
-//! `<case>.<os>.txt` (see `compare_clicked`).
-
 #[cfg(test)]
 mod tests {
     use crate::studio::*;
     use crate::core::model::*;
 
-    /// The panel's shapes, one a line, in drawing order: kind, rounded geometry, colour and text. The panel is the
-    /// one of the widget `id` of `node`: `node` itself, or one of its children (a RichText's span).
     fn fingerprint_selected(node: Node, id: u64, clicks: &[&str]) -> String {
         let ctx = egui::Context::default();
         let mut app = FlowApp::for_test_sample(&ctx);
         let mut project = Project::blank("Panels");
-        // An image's picture: an asset of the project, or a network one that stays loading ("…/broken…": that
-        // failed), so that the panel never depends on the disk or the network.
         if matches!(node.kind, Kind::Image | Kind::CircleImage) {
             let source = node.props.image_path().trim().to_string();
             if source.starts_with("assets/") {
@@ -30,7 +16,6 @@ mod tests {
                 crate::render::media::preset(&ctx, &source, state);
             }
         }
-        // A theme widget style the widget uses (its Widget Styling row names it).
         if node.props.widget_theme != 0 {
             let mut style = crate::editor::theme::widgets::create(&project, node.kind);
             style.id = node.props.widget_theme;
@@ -39,7 +24,6 @@ mod tests {
             style.props.widget_theme = 0;
             project.theme.widgets.push(style);
         }
-        // The components a list may place: a separator, a drag handle, its Empty List Widget.
         if node.kind == Kind::ListView {
             for (cid, name) in [(4301, "ItemDivider"), (4302, "Grip"), (4303, "NoItems")] {
                 let mut root = Node::new(Kind::Container);
@@ -47,15 +31,11 @@ mod tests {
                 project.components.push(Component { id: cid, name: name.into(), root });
             }
         }
-        // The variables a ConditionalBuilder's conditions offer (Boolean ones only).
         if node.kind == Kind::ConditionalBuilder {
             project.app_state.push(Variable::new("flag", VarType::Boolean, "true"));
             project.app_state.push(Variable::new("ready", VarType::Boolean, "false"));
             project.app_state.push(Variable::new("count", VarType::Integer, "1"));
         }
-        // A Rive file's artboards and animations: given to the path beforehand ("…ready…": three artboards,
-        // "…missing…": not found, any other path: still loading), so that the panel never depends on the disk or the
-        // network.
         if node.kind == Kind::RiveAnimation {
             let path = crate::editor::property::widget_specs::text(&node.props, Kind::RiveAnimation, "path");
             let state = if path.contains("ready") {
@@ -68,12 +48,9 @@ mod tests {
             };
             crate::render::rive::file::preset(&path, state);
         }
-        // A Google Maps API key, so that a Place Picker has no warning (its rule) in the status bar under the panel.
         if node.kind == Kind::PlacePicker {
             crate::core::project_setting::maps::WEB.set(&mut project, "key");
         }
-        // The variables a Google Map's marker sources offer (LatLng ones, lists for Multiple), and its Marker Image, an
-        // asset of the project.
         if node.kind == Kind::GoogleMap {
             let image = crate::editor::property::widget_specs::text(&node.props, Kind::GoogleMap, "marker_image");
             if image.starts_with("assets/") { project.assets.push(image); }
@@ -82,7 +59,6 @@ mod tests {
             spots.is_list = true;
             project.app_state.push(spots);
         }
-        // The list variables a Chart's Data Source offers (numbers: a Double list and an Integer list).
         if node.kind == Kind::Chart {
             for (name, ty) in [("points", VarType::Double), ("counts", VarType::Integer)] {
                 let mut list = Variable::new(name, ty, "");
@@ -90,8 +66,6 @@ mod tests {
                 project.app_state.push(list);
             }
         }
-        // The components an instance may place (one with a parameter of each kind, one without) and the custom code
-        // widgets a Custom Widget may name, with the variables their values may name.
         if matches!(node.kind, Kind::ComponentRef | Kind::CustomWidget) {
             project.app_state.push(Variable::new("name", VarType::String, "Ada"));
             project.app_state.push(Variable::new("count", VarType::Integer, "1"));
@@ -106,8 +80,6 @@ mod tests {
         app.right = RightTab::Properties;
         app.canvas.fit_max = 2.0;
         let size = [1500.0, 9000.0];
-        // Labels clicked first (a section folded by default opened), the pointer then gone so that nothing shows
-        // hovered.
         for label in clicks {
             crate::gate::audit::ui_test::click(&ctx, &mut app, size, label);
             crate::gate::audit::ui_test::frame(&ctx, &mut app, size, vec![egui::Event::PointerGone]);
@@ -122,8 +94,6 @@ mod tests {
             let c = |c: egui::Color32| format!("{:02x}{:02x}{:02x}{:02x}", c.r(), c.g(), c.b(), c.a());
             match shape {
                 egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, clip, out)),
-                // Only the properties panel, on the right of the window, above the bottom bar (crate::editor::bottom_bar, 28
-                // high: not the panel).
                 egui::Shape::Text(t) if t.pos.x < 1100.0 || t.pos.y >= BAR_TOP => {}
                 egui::Shape::Rect(s) if s.rect.min.x < 1100.0 || s.rect.min.y >= BAR_TOP => {}
                 egui::Shape::LineSegment { points, .. } if points[0].x < 1100.0 || points[0].y >= BAR_TOP => {}
@@ -153,8 +123,6 @@ mod tests {
         n
     }
 
-    /// The Text panel in each of its states: plain, every styling setting, auto size, both gradients, animation,
-    /// selectable, a variable on the font size.
     fn text_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", text(|_| {})),
@@ -203,10 +171,6 @@ mod tests {
         app.project.pages[0].root.find(id).unwrap().props.clone()
     }
 
-    /// The common Alignment grid places the widget in its parent ("align_self", the Align around it); a Container's
-    /// Child Alignment, a Stack's Default Child Alignment and an Image's Image Alignment are grids of their own, with
-    /// ids of their own (no egui "First use / Second use of widget ID"). Clicking the common grid's top right dot sets
-    /// align_self, never the children's alignment.
     #[test]
     fn alignment_grids_are_apart() {
         let size = [1500.0, 9000.0];
@@ -217,7 +181,6 @@ mod tests {
             let id = node.id;
             let shapes = fingerprint_selected(node.clone(), id, &[]);
             assert!(!shapes.contains("widget ID"), "{kind:?}\n{shapes}");
-            // The common grid comes first: centred (empty fields) as align_self is unset.
             let grid = shapes.lines().find(|l| l.starts_with("rect ") && l.contains(" 95 95 ")).expect("the grid");
             let v: Vec<f32> = grid.split(' ').skip(1).take(2).map(|x| x.parse().unwrap()).collect();
             let ctx = egui::Context::default();
@@ -236,8 +199,6 @@ mod tests {
         }
     }
 
-    /// Selecting a CircleImage whose height differs from its width (the agent, an import) and drawing its panel
-    /// leaves the project as it is.
     #[test]
     fn drawing_a_circle_panel_changes_nothing() {
         let size = [1500.0, 9000.0];
@@ -261,22 +222,18 @@ mod tests {
         assert_eq!((p.width, p.height), (80.0, 50.0));
     }
 
-    /// A Button's Bold (a theme widget style sets it) shows as Font Weight 600 while no weight is chosen.
     #[test]
     fn a_bold_button_shows_its_weight() {
         let mut node = Node::new(Kind::Button);
         *node.props.bold_mut() = true;
         let id = node.id;
         assert!(fingerprint_selected(node, id, &[]).contains("\"600 - Semi Bold\""));
-        // Unset, its theme style's weight (widgets/flutterflow/28-button).
         let node = Node::new(Kind::Button);
         let id = node.id;
         let weight = if crate::core::model::Theme::default().style(node.props.style()).bold { "600 - Semi Bold" } else { "400 - Normal" };
         assert!(fingerprint_selected(node, id, &[]).contains(&format!("\"{weight}\"")));
     }
 
-    /// A Button's common Padding section shows the padding around it (spec "outer_padding": 4 / 8 / 4 / 8), not
-    /// Button Padding (inside it: 16 / 0 / 16 / 0).
     #[test]
     fn a_button_padding_section_is_the_one_around_it() {
         let button = |outer: Option<&str>, inner: [f32; 4]| {
@@ -286,7 +243,6 @@ mod tests {
             let id = node.id;
             fingerprint_selected(node, id, &[])
         };
-        // The Padding section, up to its "Add Animated Padding".
         let section = |shapes: &str| shapes.split("\"Padding\"").nth(1).and_then(|s| s.split("Add Animated Padding").next()).expect("the Padding section").to_string();
         let plain = section(&button(None, [16.0, 0.0, 16.0, 0.0]));
         assert!(!plain.contains("\"16.0\""), "{plain}");
@@ -294,8 +250,6 @@ mod tests {
         assert!(around.contains("\"8.0\"") && around.contains("\"4.0\"") && !around.contains("\"16.0\""), "{around}");
     }
 
-    /// Drawing the panel of a RichText whose theme style is empty (the agent, an import) shows Body Medium and leaves
-    /// the style empty.
     #[test]
     fn drawing_a_rich_text_panel_keeps_its_empty_style() {
         let mut node = Node::new(Kind::RichText);
@@ -316,23 +270,16 @@ mod tests {
         assert!(fingerprint_selected(node, id, &[]).contains("\"Body Medium\""));
     }
 
-    /// A RichTextSpan whose Text, Color and Font Size come from variables (an import, the agent) shows each variable
-    /// in its row (with its ⚙ to change or remove it) instead of the value it no longer uses.
     #[test]
     fn a_bound_span_shows_its_variables() {
         let (node, id) = rich_text_span_configurations().into_iter().find(|(name, _, _)| *name == "bound").map(|(_, n, id)| (n, id)).unwrap();
         let shapes = fingerprint_selected(node, id, &[]);
-        // Each as FlutterFlow's chip, its description in orange.
         let shown = shapes.lines().filter(|l| l.starts_with("text") && l.contains("df8959ff")).count();
         assert_eq!(shown, 3, "{shapes}");
     }
 
-    /// The fixtures' hand-written ids never meet an id the shared counter gives (`model::NEXT_ID`): with the
-    /// RichText around the bound span given the span's id, the panel shown was the RichText's and no row read its
-    /// variable (the failure of `a_bound_span_shows_its_variables` under load).
     #[test]
     fn fixture_ids_never_meet_new_ids() {
-        // The counter starts at 1 << 32 (model::NEXT_ID under test): the first id given may be that one.
         assert!(crate::core::model::new_id() >= 1 << 32);
         let (node, id) = rich_text_span_configurations().into_iter().find(|(name, _, _)| *name == "bound").map(|(_, n, id)| (n, id)).unwrap();
         let mut ids = vec![];
@@ -340,7 +287,6 @@ mod tests {
         assert_eq!(ids.iter().filter(|i| **i == id).count(), 1, "{ids:?}");
     }
 
-    /// Clicking in the registry's Text panel changes the Text: italic, centre alignment, Selectable.
     #[test]
     fn panel_edits_reach_the_text() {
         let size = [1500.0, 9000.0];
@@ -349,7 +295,6 @@ mod tests {
         assert!(props(&app, id).italic());
         crate::gate::audit::ui_test::click(&ctx, &mut app, size, "\u{e182}");
         assert_eq!(props(&app, id).text_align(), TextAlignment::Center);
-        // The switch sits at the right end of its row (switch_line); the label itself doesn't toggle.
         let output = crate::gate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
         fn find(shape: &egui::Shape, label: &str) -> Option<f32> {
             match shape {
@@ -363,8 +308,6 @@ mod tests {
         assert!(props(&app, id).selectable());
     }
 
-    /// Clicking in the registry's TextField panel changes the TextField: italic and centre alignment (text block),
-    /// Align Label With Hint and Filled (switches of its sections), Password Field (Additional Properties).
     #[test]
     fn panel_edits_reach_the_text_field() {
         let size = [1500.0, 9000.0];
@@ -390,7 +333,6 @@ mod tests {
                 _ => None,
             }
         }
-        // The switches sit at the right end of their rows.
         for label in ["Align Label With Hint", "Filled", "Password Field"] {
             let output = crate::gate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
             let y = output.shapes.iter().find_map(|s| find(&s.shape, label)).unwrap_or_else(|| panic!("the {label} row"));
@@ -400,9 +342,6 @@ mod tests {
         assert_eq!((p.text_field().align_label_with_hint, p.text_field().not_filled, p.obscure()), (true, true, true));
     }
 
-    /// The RichText's spans editor and the span's panel, now in the registry's module, still edit the project: "Add
-    /// TextSpan" adds a span with the theme's defaults, a span's style button selects it, "Back to RichText" selects
-    /// the RichText again.
     #[test]
     fn rich_text_panels_edit_the_spans() {
         let size = [1500.0, 9000.0];
@@ -427,8 +366,6 @@ mod tests {
         assert_eq!(app.selected, Some(id));
     }
 
-    /// The list tiles' panels edit the project: the Slidable switch makes a ListTile a SlidableListTile with one
-    /// action, "Add Action" adds one, the switch turned off makes it a ListTile without actions again; Dense switches.
     #[test]
     fn list_tile_panels_edit_the_tile() {
         let size = [1500.0, 9000.0];
@@ -466,7 +403,6 @@ mod tests {
         assert_eq!((tile.kind, tile.children.len()), (Kind::ListTile, 0));
     }
 
-    /// TextField shared its panel code with Text: its own reference shows the move left it as it was.
     fn text_field_configurations() -> Vec<(&'static str, Node)> {
         let field = |f: fn(&mut WidgetProps)| { let mut n = Node::new(Kind::TextField); n.id = 4243; f(&mut n.props); n };
         vec![
@@ -475,7 +411,6 @@ mod tests {
         ]
     }
 
-    /// A TextField with its Additional Properties fields (`inspector.widget_fields`) set.
     fn text_field_with(f: impl FnOnce(&mut Node)) -> Node {
         let mut n = Node::new(Kind::TextField);
         n.id = 4243;
@@ -489,12 +424,6 @@ mod tests {
         }
     }
 
-    /// The TextField panel before it moved to the registry (phase 4), in every state: label, hint and initial value;
-    /// the custom label / hint / error styles; each border type with the decoration rows changed; the text block
-    /// styled; a fixed width with Min / Max Lines; the Icon Properties section (folded by default) opened, empty and
-    /// with a prefix icon; the password field, its eye icon and keyboard traversal (with a focus border); the
-    /// Additional Properties (keyboard type, capitalization, submit type, autofill, max length and its counter, mask,
-    /// filter, clear icon, read only, disabled, autofocus, cursor colour); the ⚙ rows from variables.
     fn text_field_more_configurations() -> Vec<(&'static str, Node, &'static [&'static str])> {
         vec![
             ("label_hint", text_field_with(|n| {
@@ -531,7 +460,6 @@ mod tests {
                 field_input(n, &[("minLines", VarType::Integer, "2"), ("maxLines", VarType::Integer, "5")]);
             }), &[]),
             ("prefix_icon", text_field_with(|n| *n.props.icon_mut() = "email".into()), &["Icon Properties"]),
-            // A new TextField's icon is "star", which the export reads as none.
             ("default_icon", text_field_with(|n| *n.props.icon_mut() = "star".into()), &["Icon Properties"]),
             ("no_icon", text_field_with(|n| n.props.icon_mut().clear()), &["Icon Properties"]),
             ("password", text_field_with(|n| *n.props.obscure_mut() = true), &[]),
@@ -582,7 +510,6 @@ mod tests {
         p.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "value", "ty": ty })).unwrap());
     }
 
-    /// The Divider panel: new, every setting changed, Height and Color from variables.
     fn divider_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", node(Kind::Divider, |_| {})),
@@ -598,7 +525,6 @@ mod tests {
         ]
     }
 
-    /// The VerticalDivider panel: new, every setting changed, Height and Thickness from variables.
     fn vertical_divider_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", node(Kind::VerticalDivider, |_| {})),
@@ -614,7 +540,6 @@ mod tests {
         ]
     }
 
-    /// The Spacer panel: new, an imported flex 0 (shown as 1), flex 3, Flex from a variable.
     fn spacer_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", node(Kind::Spacer, |_| {})),
@@ -624,8 +549,6 @@ mod tests {
         ]
     }
 
-    /// The Wrap panel: new, every setting changed, an imported value its dropdown doesn't list, Spacing from a
-    /// variable.
     fn wrap_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", node(Kind::Wrap, |_| {})),
@@ -644,8 +567,6 @@ mod tests {
         ]
     }
 
-    /// The Stack panel: new, a fixed and an infinite size with the children at the bottom end, a % width with the
-    /// children centred (empty X / Y), Width and Height from variables.
     fn stack_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", node(Kind::Stack, |_| {})),
@@ -665,10 +586,6 @@ mod tests {
         ]
     }
 
-    /// The Container panel in each of its states: new; fill and border colours; the gradient; a border on some
-    /// sides, dashed; each corner its own radius; a shadow; a background image (open); a circle; fixed, % and ∞
-    /// sizes with min / max limits; clip, animation and the safe area on some edges; variables on Fill Color,
-    /// Border Width, a corner, Gradient To and Min W.
     fn container_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", node(Kind::Container, |_| {})),
@@ -725,8 +642,6 @@ mod tests {
         ]
     }
 
-    /// A Row, Column or Flex with two Text children, changed by `f` (props, Additional Properties fields, generated
-    /// children).
     fn layout(kind: Kind, f: impl FnOnce(&mut Node)) -> Node {
         let mut n = Node::new(kind);
         n.id = 4245;
@@ -739,14 +654,12 @@ mod tests {
         crate::widget::field::write(&mut n.props, "mainAxisSize", crate::core::bindings::Input::literal(VarType::String, "min"));
     }
 
-    /// Children generated from a list (Generate Dynamic Children).
     fn generated(n: &mut Node) {
         let mut value = crate::core::bindings::Binding::new(crate::core::bindings::Source::AppState, "names");
         value.ty = Some(VarType::String);
         n.inspector.dynamic = Some(crate::editor::property::inspector::DynamicChildren { variable: "name".into(), value: Some(value), max_items: 0 });
     }
 
-    /// Variables on Main Axis Size, Main / Cross Axis Alignment, Items Spacing, Start / End Spacing.
     fn bind_layout(p: &mut WidgetProps) {
         bind(p, "main_axis_size", "String");
         bind(p, "main_axis", "String");
@@ -756,8 +669,6 @@ mod tests {
         bind(p, "end_spacing", "Double");
     }
 
-    /// The Row panel: new; minimum size, space between, stretch, spacing and intrinsic height; scrollable with
-    /// physics and Apply to Start & End; Start / End Spacing; variables; generated children; a flex child.
     fn row_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", layout(Kind::Row, |_| {})),
@@ -781,8 +692,6 @@ mod tests {
         ]
     }
 
-    /// The Column panel: new; minimum size, end, centre and intrinsic width; scrollable and primary with physics;
-    /// scrollable not primary; Start / End Spacing; variables; generated children.
     fn column_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", layout(Kind::Column, |_| {})),
@@ -809,9 +718,6 @@ mod tests {
         ]
     }
 
-    /// The Flex panel: new (vertical); horizontal with minimum size, space evenly, end and spacing; scrollable
-    /// horizontal with physics and Apply to Start & End; Start / End Spacing; Is Horizontal and the others from
-    /// variables; intrinsic size set (the panel doesn't show it); generated children.
     fn flex_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", layout(Kind::Flex, |_| {})),
@@ -835,7 +741,6 @@ mod tests {
         ]
     }
 
-    /// A ListView with two Text children, changed by `f`.
     fn list(f: impl FnOnce(&mut Node)) -> Node {
         let mut n = Node::new(Kind::ListView);
         n.id = 4246;
@@ -844,12 +749,10 @@ mod tests {
         n
     }
 
-    /// An Additional Properties field of the list (Axis, Shrink Wrap, Primary, Reverse, Scroll Physics).
     fn list_field(n: &mut Node, key: &str, ty: VarType, value: &str) {
         crate::widget::field::write(&mut n.props, key, crate::core::bindings::Input::literal(ty, value));
     }
 
-    /// A list generated from a variable (one Text template), reorderable with `handle`.
     fn reorderable(n: &mut Node, handle: DragHandle, component: u64) {
         n.children.truncate(1);
         generated(n);
@@ -858,13 +761,6 @@ mod tests {
         n.props.list_view_mut().drag_component = component;
     }
 
-    /// The ListView panel before it moved to the registry (phase 4): new; horizontal with spacing applied to the
-    /// start and end; Shrink Wrap off, Primary, Reverse and a physics with Start / End Spacing; a component separator
-    /// with its size; a component separator without a component; Start at End; Start at End locked by a Scroll To Index
-    /// action; reorderable with each drag handle (the custom one with and without its component); reorderable over a
-    /// component separator (the separator disabled); generated children; infinite scroll (Reorderable disabled) and
-    /// infinite scroll already reorderable; Items / Start / End Spacing and the separator's Width / Height from
-    /// variables.
     fn list_view_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", list(|_| {})),
@@ -926,8 +822,6 @@ mod tests {
         ]
     }
 
-    /// The ListView's Empty List Widget section (folded by default, opened by a click): off; a component with its size
-    /// and centred; an image shown in the UI Builder.
     fn list_view_empty_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         let configs = vec![
             ("empty_off", list(|n| { n.children.truncate(1); generated(n); })),
@@ -956,7 +850,6 @@ mod tests {
         configs.into_iter().map(|(name, node)| { let id = node.id; (name, node, id, &["Empty List Widget"] as &[&str]) }).collect()
     }
 
-    /// Clicking in the ListView panel changes the list: Apply to Start & End, Start at End, Reorderable, Shrink Wrap.
     #[test]
     fn list_view_panel_edits_the_list() {
         let size = [1500.0, 9000.0];
@@ -979,7 +872,6 @@ mod tests {
                 _ => None,
             }
         }
-        // The switches sit at the right end of their rows.
         let mut click = |app: &mut FlowApp, label: &str| {
             let output = crate::gate::audit::ui_test::frame(&ctx, app, size, vec![]);
             let y = output.shapes.iter().find_map(|s| find(&s.shape, label)).unwrap_or_else(|| panic!("the {label} row"));
@@ -989,18 +881,14 @@ mod tests {
         let n = app.project.pages[0].root.find(id).unwrap();
         let lv = n.props.list_view();
         assert_eq!((lv.apply_to_start_end, lv.start_at_end, lv.reorderable), (true, true, true));
-        // Reorderable shows the drag handle.
         let output = crate::gate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
         assert!(output.shapes.iter().any(|s| find(&s.shape, "Drag Handle").is_some()));
-        // In the page's Column, Shrink Wrap stays on (off, the list would take an unbounded height: layout_props, the
-        // page selected as in the original, 07-listview/05).
         click(&mut app, "Shrink Wrap");
         let n = app.project.pages[0].root.find(id).unwrap();
         assert_eq!(n.props.spec.get("shrinkWrap").map(String::as_str), Some("true"));
         assert_ne!(app.selected, Some(id));
     }
 
-    /// A GridView or StaggeredView with two Text children, changed by `f`.
     fn grid(kind: Kind, f: impl FnOnce(&mut Node)) -> Node {
         let mut n = Node::new(kind);
         n.id = 4247;
@@ -1009,17 +897,12 @@ mod tests {
         n
     }
 
-    /// An Additional Properties field set from a variable (Shrink Wrap ⚙, Primary ⚙ of a GridView).
     fn bound_field(n: &mut Node, key: &str) {
         let mut input = crate::core::bindings::Input::literal(VarType::Boolean, "true");
         input.variable = Some(Box::new(serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "value", "ty": "Boolean" })).unwrap()));
         crate::widget::field::write(&mut n.props, key, input);
     }
 
-    /// The GridView panel before it moved to the registry (phase 4): new; horizontal; Cross Axis Count, the spacings,
-    /// Child Aspect Ratio and Start / End Spacing set; Shrink Wrap off, Primary and a physics; every number, Is
-    /// Horizontal, Shrink Wrap and Primary from variables; Main Axis Spacing unset with another Cross Axis Spacing (it
-    /// shows the cross one); generated children; infinite scroll.
     fn grid_view_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", grid(Kind::GridView, |_| {})),
@@ -1056,10 +939,6 @@ mod tests {
         ]
     }
 
-    /// The StaggeredView panel before it moved to the registry (phase 4): new (as the palette adds it, and bare);
-    /// Cross Axis Count, the spacings and Start / End Spacing set, Shrink Wrap on and not scrollable; Shrink Wrap and
-    /// Scrollable written back to their defaults; Main Axis Spacing unset with another Cross Axis Spacing; every
-    /// number from a variable; generated children.
     fn staggered_view_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", grid(Kind::StaggeredView, |n| (crate::widget::spec(Kind::StaggeredView).unwrap().new)(&mut n.props))),
@@ -1088,8 +967,6 @@ mod tests {
         ]
     }
 
-    /// Clicking in the GridView and StaggeredView panels changes them: Shrink Wrap and Primary (GridView's Additional
-    /// Properties fields), Shrink Wrap (StaggeredView's spec entry).
     #[test]
     fn grid_panels_edit_the_grids() {
         let size = [1500.0, 9000.0];
@@ -1105,7 +982,6 @@ mod tests {
             let mut app = FlowApp::for_test_sample(&ctx);
             let mut project = Project::blank("Panels");
             let mut node = grid(kind, |_| {});
-            // As the palette drops it (08-gridview: Shrink Wrap off, Primary on).
             crate::widget::palette_defaults(&mut node);
             node.id = crate::core::model::new_id();
             let id = node.id;
@@ -1115,7 +991,6 @@ mod tests {
             app.left = LeftTab::Pages;
             app.selected = Some(id);
             app.right = RightTab::Properties;
-            // The switches sit at the right end of their rows.
             for label in labels {
                 let output = crate::gate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
                 let y = output.shapes.iter().find_map(|s| find(&s.shape, label)).unwrap_or_else(|| panic!("the {label} row"));
@@ -1123,7 +998,6 @@ mod tests {
             }
             let n = app.project.pages[0].root.find(id).unwrap();
             if kind == Kind::GridView {
-                // Each click turns its switch over (08-gridview/05, 06).
                 assert_eq!(n.props.spec.get("shrinkWrap").map(String::as_str), Some("true"));
                 assert_eq!(n.props.spec.get("primary").map(String::as_str), Some("false"));
             } else {
@@ -1132,8 +1006,6 @@ mod tests {
         }
     }
 
-    /// A Paginated Data Table (three headers, three cells as new) changed by `f`, its children numbered from 4291
-    /// (headers first, their labels from 4391).
     fn table(f: impl FnOnce(&mut Node)) -> Node {
         let mut n = Node::new(Kind::PaginatedDataTable);
         n.id = 4248;
@@ -1145,12 +1017,6 @@ mod tests {
         n
     }
 
-    /// The PaginatedDataTable panel before it moved to the registry (phase 4): new; heights, spacing, colours (unset
-    /// alternate row colour), radius and dividers changed (vertical ones shown, horizontal ones off); every paginated
-    /// option on with Number of Rows and UI Builder Number of Rows; Selectable alone (its checkbox colours as new);
-    /// Selectable with every checkbox colour changed; Table Width in px, Table Height in % and Min Width ∞; rows
-    /// generated from a list; Number of Columns from a variable (⚙), with and without UI Builder Number of Columns;
-    /// five columns; no column at all.
     fn paginated_data_table_configurations() -> Vec<(&'static str, Node)> {
         let custom = |r: u8| ColorRef::Custom([r, 0x34, 0x56, 0xFF]);
         vec![
@@ -1214,8 +1080,6 @@ mod tests {
         ]
     }
 
-    /// Clicking in the PaginatedDataTable and DataTableHeader panels changes them: Selectable and Add Vertical
-    /// Dividers on the table, Sortable on a header.
     #[test]
     fn data_table_panels_edit_the_table() {
         let size = [1500.0, 9000.0];
@@ -1236,7 +1100,6 @@ mod tests {
         app.left = LeftTab::Pages;
         app.selected = Some(4248);
         app.right = RightTab::Properties;
-        // The switches sit at the right end of their rows.
         for label in ["Selectable", "Add Vertical Dividers"] {
             let output = crate::gate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
             let at = output.shapes.iter().find_map(|s| find(&s.shape, label)).unwrap_or_else(|| panic!("the {label} row"));
@@ -1244,7 +1107,6 @@ mod tests {
         }
         let t = app.project.pages[0].root.find(4248).unwrap().props.data_table();
         assert!(t.selectable && t.add_vertical_dividers);
-        // A header's Sortable switch sits under its label.
         app.selected = Some(4292);
         let output = crate::gate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
         let at = output.shapes.iter().find_map(|s| find(&s.shape, "Sortable")).expect("the Sortable row");
@@ -1252,8 +1114,6 @@ mod tests {
         assert!(app.project.pages[0].root.find(4292).unwrap().props.sortable());
     }
 
-    /// The DataTableHeader panel (a header selected in its table) before it moved to the registry: new (auto width,
-    /// not sortable); a fixed width; sortable; both; a fixed width of 0 (agent, import).
     fn data_table_header_configurations() -> Vec<(&'static str, Node, u64)> {
         let header = |f: fn(&mut Node)| (table(|n| f(&mut n.children[1])), 4292);
         let configs = vec![
@@ -1266,8 +1126,6 @@ mod tests {
         configs.into_iter().map(|(name, (node, id))| (name, node, id)).collect()
     }
 
-    /// The DataTable panel (not in the palette: the agent, old projects) before it moved to the registry: new; its
-    /// columns and row count changed; no column.
     fn data_table_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", node(Kind::DataTable, |_| {})),
@@ -1276,8 +1134,6 @@ mod tests {
         ]
     }
 
-    /// The Icon panel: new; another icon, size and colour; a Font Awesome icon; Icon, Icon Size and Icon Color from
-    /// variables.
     fn icon_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", node(Kind::Icon, |_| {})),
@@ -1291,9 +1147,6 @@ mod tests {
         ]
     }
 
-    /// The IconButton panel: new; every style row changed; a % size; Show Loading Indicator; Disable with its
-    /// colours; Button Hover Style with its colours; a focus border and an action (the inspector's sections);
-    /// every ⚙ row from a variable.
     fn icon_button_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", node(Kind::IconButton, |_| {})),
@@ -1333,8 +1186,6 @@ mod tests {
         ]
     }
 
-    /// The ToggleIcon panel: new; shown on, other icons, sizes and colours; an off icon left empty (derived from
-    /// the on icon) with no off size; every ⚙ from a variable.
     fn toggle_icon_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", node(Kind::ToggleIcon, |_| {})),
@@ -1356,9 +1207,6 @@ mod tests {
         ]
     }
 
-    /// The Badge panel: new; every text block row and badge setting changed (hidden, colour, elevation, at the
-    /// start, padding, animated); the text, its colour, size, line height, letter spacing and the elevation from
-    /// variables.
     fn badge_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", node(Kind::Badge, |_| {})),
@@ -1390,15 +1238,10 @@ mod tests {
         ]
     }
 
-    /// An image with the sample photo (no path: the field shows the picsum.photos URL), changed by `f`.
     fn image(kind: Kind, f: impl FnOnce(&mut WidgetProps)) -> Node {
         node(kind, |p| { *p.image_path_mut() = String::new(); f(p) })
     }
 
-    /// The Image panel: the sample photo; a network picture (loading, then failed); an asset; the path from a
-    /// variable; Box Fit contain and scale down; Use Blur Hash with a short hash, with a hash and an infinite width,
-    /// and from variables; Cached; Show Error Image, an alignment, Make Expandable and Use Hero Animation; % and ∞
-    /// sizes; auto sizes; each corner its own radius with Mem Width / Height; every other ⚙ from a variable.
     fn image_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", image(Kind::Image, |_| {})),
@@ -1444,9 +1287,6 @@ mod tests {
         ]
     }
 
-    /// The CircleImage panel: the sample photo; a network picture (loading, then failed); an asset; the path from a
-    /// variable; a % diameter; Cached, Show Error Image and Make Expandable; Diameter and Show Error Image from
-    /// variables; a height other than the diameter (the panel sets it back).
     fn circle_image_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", image(Kind::CircleImage, |_| {})),
@@ -1461,10 +1301,6 @@ mod tests {
         ]
     }
 
-    /// The Button panel: new; every text style row set; an icon at the start, then at the end with its padding; fill,
-    /// border, elevation and each corner its own radius; the button's padding; fixed, % and ∞ sizes; Disable with its
-    /// condition, colours and preview; the hover style with every row; no loading indicator; an action with a focus
-    /// border; a theme widget style; the text and the other ⚙ from variables.
     fn button_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", node(Kind::Button, |_| {})),
@@ -1536,8 +1372,6 @@ mod tests {
         ]
     }
 
-    /// The Card panel: new; colour, elevation and radius; each corner its own radius; padding; a theme widget style;
-    /// Color, Elevation, the radius and a corner from variables.
     fn card_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", node(Kind::Card, |_| {})),
@@ -1562,7 +1396,6 @@ mod tests {
         ]
     }
 
-    /// A span of a RichText, changed by `f`.
     fn span(id: u64, text: &str, f: impl FnOnce(&mut Node)) -> Node {
         let mut n = Node::new(Kind::RichTextSpan);
         n.id = id;
@@ -1571,7 +1404,6 @@ mod tests {
         n
     }
 
-    /// Three spans: plain, styled, tappable.
     fn three_spans() -> Vec<Node> {
         vec![
             span(4261, "Hello ", |_| {}),
@@ -1588,9 +1420,6 @@ mod tests {
         n
     }
 
-    /// The RichText panel: new (seven spans); three spans, one tappable; no span; every text style row set; Primary
-    /// Family and bold; an empty theme style (the panel sets Body Medium); Font Size, Text Color, Line Height,
-    /// Letter Spacing and Max Lines from variables.
     fn rich_text_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", rich_text(|_| {})),
@@ -1618,8 +1447,6 @@ mod tests {
         ]
     }
 
-    /// The RichTextSpan panel, its RichText around it: a new span; every style row set; a span with an action and
-    /// a focus border; a span whose text, colour and size come from variables; a Value Key.
     fn rich_text_span_configurations() -> Vec<(&'static str, Node, u64)> {
         let around = |s: Node| { let id = s.id; (rich_text(|n| n.children = vec![span(4264, "Before ", |_| {}), s]), id) };
         let configs = vec![
@@ -1643,9 +1470,6 @@ mod tests {
         configs.into_iter().map(|(name, (node, id))| (name, node, id)).collect()
     }
 
-    /// The Checkbox panel: new; unchecked; its colours and radius; a circular, standard-density check; Disable
-    /// Options on (its colour, Preview in UI Builder), then with its condition from a variable; every ⚙ from a
-    /// variable; a focus border with an action.
     fn checkbox_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", node(Kind::Checkbox, |_| {})),
@@ -1677,8 +1501,6 @@ mod tests {
         ]
     }
 
-    /// The Switch panel: new; off; its colours; Android; Disable Options on with its four colours, then with its
-    /// condition from a variable; every ⚙ from a variable.
     fn switch_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", node(Kind::Switch, |_| {})),
@@ -1704,7 +1526,6 @@ mod tests {
         ]
     }
 
-    /// A list tile's Title and Subtitle with every text setting changed.
     fn styled_looks(p: &mut WidgetProps) {
         let t = &mut p.list_tile_mut().title;
         t.style = "Headline Small".into();
@@ -1729,7 +1550,6 @@ mod tests {
         s.align = TextAlignment::End;
     }
 
-    /// The tile settings both list tiles share: Tile Color, Content Padding, corners, Dense, Leading.
     fn styled_tile(p: &mut WidgetProps) {
         *p.checked_mut() = false;
         *p.fill_mut() = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
@@ -1739,7 +1559,6 @@ mod tests {
         p.list_tile_mut().leading = true;
     }
 
-    /// The variables both list tiles can take: the value, Tile Color, the title and subtitle, their looks, a corner.
     fn bound_tile(p: &mut WidgetProps) {
         for (key, ty) in [("checked", "Boolean"), ("fill", "Color"), ("text", "String"), ("label", "String"), ("title_font_size", "Double"), ("title_text_color", "Color"),
             ("title_line_height", "Double"), ("title_letter_spacing", "Double"), ("subtitle_font_size", "Double"), ("subtitle_text_color", "Color"), ("subtitle_line_height", "Double"),
@@ -1748,9 +1567,6 @@ mod tests {
         }
     }
 
-    /// The CheckboxListTile panel: new; its tile settings, circular, standard density; its colours; the Title and
-    /// Subtitle styled; no subtitle, no corners; Disable Options on (its colour, Preview), then from a variable;
-    /// every ⚙ from a variable.
     fn checkbox_list_tile_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", node(Kind::CheckboxListTile, |_| {})),
@@ -1773,8 +1589,6 @@ mod tests {
         ]
     }
 
-    /// The SwitchListTile panel: new; its tile settings and Android; its colours; the Title and Subtitle styled;
-    /// no subtitle; Disable Options on with its four colours, then from a variable; every ⚙ from a variable.
     fn switch_list_tile_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", node(Kind::SwitchListTile, |_| {})),
@@ -1797,8 +1611,6 @@ mod tests {
         ]
     }
 
-    /// The ListTile panel, whose Title and Subtitle sections the list tiles of the registry share: new; its Title
-    /// and Subtitle styled; the title, subtitle and their looks from variables.
     fn list_tile_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", node(Kind::ListTile, |_| {})),
@@ -1811,10 +1623,6 @@ mod tests {
         ]
     }
 
-    /// More ListTile states, taken before it moved to the registry (phase 4): its tile settings (colour, padding,
-    /// different corners, Dense); corners never set (the panel copies Border Radius into them); leading and trailing
-    /// icons with the trailing size and colour; no icon, no subtitle, no colours; the tile's other ⚙ from variables
-    /// (Color, a corner, Border Radius, Dense, both icons).
     fn list_tile_more_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("tile", node(Kind::ListTile, |p| {
@@ -1840,7 +1648,6 @@ mod tests {
         ]
     }
 
-    /// A SlidableListTile changed by `f`, its actions numbered from 4281.
     fn slidable(f: impl FnOnce(&mut Node)) -> Node {
         let mut n = Node::new(Kind::SlidableListTile);
         n.id = 4244;
@@ -1849,10 +1656,6 @@ mod tests {
         n
     }
 
-    /// The SlidableListTile panel, the ListTile's since format 3 (and Slidable Properties): new (one action); its
-    /// title, subtitle, their theme styles (in their looks), a trailing icon and a colour; no subtitle, icon or colour;
-    /// Title, Subtitle, Icon Color, Color and Border Radius from variables; three actions; no action; a ListTile made
-    /// slidable (its own props kept).
     fn slidable_list_tile_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", slidable(|_| {})),
@@ -1877,9 +1680,6 @@ mod tests {
         ]
     }
 
-    /// The SlidableActionWidget panel (the action selected in its tile) before it moved to the registry: new; its
-    /// text, colour and icon changed; no icon; no colour; an On Tap action; its text and colour from variables (the
-    /// export reads them; the panel has no ⚙).
     fn slidable_action_widget_configurations() -> Vec<(&'static str, Node, u64)> {
         let action = |f: fn(&mut Node)| (slidable(|n| { n.children.insert(0, Node::new(Kind::SlidableActionWidget)); f(&mut n.children[1]); }), 4282);
         let configs = vec![
@@ -1893,8 +1693,6 @@ mod tests {
         configs.into_iter().map(|(name, (node, id))| (name, node, id)).collect()
     }
 
-    /// A TabBar (three tabs and their pages as new) changed by `f`, its children numbered from 4501 (each page's
-    /// content from 4601).
     fn tab_bar(f: impl FnOnce(&mut Node)) -> Node {
         let mut n = Node::new(Kind::TabBar);
         n.id = 4249;
@@ -1906,12 +1704,6 @@ mod tests {
         n
     }
 
-    /// The TabBar panel before it moved to the registry (phase 4): new (indicator); the indicator's colour and weight
-    /// with the label colours and Label Padding; the button style with every button setting changed; the toggle
-    /// button style; the bar at the bottom, scrollable and aligned at the start, with a Tab Bar Margin, Prevent Swiping
-    /// and an Initial Tab Index; Keep Tab State Alive (aligned at the end, a uniform margin); both label styles
-    /// changed; a bold label without a custom unselected style; every ⚙; the second tab active; five tabs, the last
-    /// active; a single tab.
     fn tab_bar_configurations() -> Vec<(&'static str, Node)> {
         let custom = |r: u8| ColorRef::Custom([r, 0x34, 0x56, 0xFF]);
         vec![
@@ -1995,9 +1787,6 @@ mod tests {
         ]
     }
 
-    /// The Tab panel (the second tab selected in its TabBar) before it moved to the registry: new (no icon); an icon;
-    /// an icon with its size, colour, Align Horizontally and margin; an empty label; a tab of a toggle button bar
-    /// with an icon; its text from a variable (the export reads it; the panel has no ⚙).
     fn tab_configurations() -> Vec<(&'static str, Node, u64)> {
         let tab = |f: fn(&mut Node)| (tab_bar(|n| f(&mut n.children[2])), 4503);
         let configs = vec![
@@ -2017,8 +1806,6 @@ mod tests {
         configs.into_iter().map(|(name, (node, id))| (name, node, id)).collect()
     }
 
-    /// Clicking in the TabBar and Tab panels changes them: Keep Tab State Alive and Tab Bar Scrollable on the bar;
-    /// "Edit Label Style" on a tab selects its bar.
     #[test]
     fn tab_bar_panels_edit_the_bar() {
         let size = [1500.0, 9000.0];
@@ -2037,7 +1824,6 @@ mod tests {
         app.left = LeftTab::Pages;
         app.selected = Some(4249);
         app.right = RightTab::Properties;
-        // The switches sit at the right end of their rows.
         for label in ["Keep Tab State Alive", "Tab Bar Scrollable"] {
             let output = crate::gate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
             let at = output.shapes.iter().find_map(|s| find(&s.shape, label)).unwrap_or_else(|| panic!("the {label} row"));
@@ -2045,7 +1831,6 @@ mod tests {
         }
         let t = app.project.pages[0].root.find(4249).unwrap().props.tab_bar();
         assert!(t.keep_alive && t.scrollable);
-        // A tab's "Edit Label Style" goes back to its bar.
         app.selected = Some(4503);
         let output = crate::gate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
         let at = output.shapes.iter().find_map(|s| find(&s.shape, "Edit Label Style")).expect("the Edit Label Style button");
@@ -2053,8 +1838,6 @@ mod tests {
         assert_eq!(app.selected, Some(4249));
     }
 
-    /// A widget of `kind` (id 4244) changed by `f`, its children and their descendants numbered from 4701, so that
-    /// nothing in the panel depends on the ids a new widget draws.
     fn paged(kind: Kind, f: impl FnOnce(&mut Node)) -> Node {
         let mut n = Node::new(kind);
         n.id = 4244;
@@ -2071,11 +1854,6 @@ mod tests {
         n
     }
 
-    /// The PageView panel before it moved to the registry (phase 4): new; every option changed (vertical, swiping off,
-    /// Keep Page State Alive, Update Page on Swipe, a margin, Initial Page Index); the indicator hidden; the indicator
-    /// styled (alignment, padding, colours, dots, spacing, expansion factor, radius, outline); a width in % and an
-    /// infinite height; every ⚙; the second page active; five pages, the last active; a single page; Indicator
-    /// Properties folded.
     fn page_view_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
             ("plain", paged(Kind::PageView, |_| {}), &[]),
@@ -2127,10 +1905,6 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
 
-    /// The Carousel panel before it moved to the registry: new; every option changed (vertical, Initial index, loop
-    /// off, centred items, viewport fraction, shrink factor 0); auto play on with its duration and delay (and Replay,
-    /// which has no row); a width in % and an infinite height; every ⚙; the second page active; a single page; Auto
-    /// Play Properties folded.
     fn carousel_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
             ("plain", paged(Kind::Carousel, |_| {}), &[]),
@@ -2169,10 +1943,6 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
 
-    /// The Expandable panel before it moved to the registry: new; every option changed (expanded view, initially
-    /// expanded, the tap switches, a background, the header at the start, a fixed size); no icon; its icons, size and
-    /// colour; an empty header; every ⚙ (the header's text, the background, the icons, their size and colour, Tap Body
-    /// to Expand, the size); Icon Properties folded.
     fn expandable_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
             ("plain", paged(Kind::Expandable, |_| {}), &[]),
@@ -2201,7 +1971,6 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
 
-    /// The StickyHeader panel before it moved to the registry: new; Allow Header Overlap on; its ⚙.
     fn sticky_header_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", paged(Kind::StickyHeader, |_| {})),
@@ -2210,9 +1979,6 @@ mod tests {
         ]
     }
 
-    /// The ProgressBar panel before it moved to the registry: new (circular); linear with a fixed width; a diameter in
-    /// %; a start angle without animation; other colours and value; no centre text; the text block styled; a theme
-    /// widget style; every ⚙ (circular, then linear).
     fn progress_bar_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
             ("plain", node(Kind::ProgressBar, |_| {}), &[]),
@@ -2253,8 +2019,6 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
 
-    /// The Timer panel before it moved to the registry: new; counting up in HH:mm:ss; another time and interval; the
-    /// text block styled; every ⚙ of the text block; Timer Text Style folded.
     fn timer_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
             ("plain", node(Kind::Timer, |_| {}), &[]),
@@ -2271,9 +2035,6 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
 
-    /// The Tooltip panel before it moved to the registry: new (an empty message, then a Text child); every option
-    /// (Long Press, Above, a message); Manual; every spec row changed (on focus, tail, colour, offset, radius,
-    /// elevation, durations); the text block styled; every ⚙.
     fn tooltip_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", paged(Kind::Tooltip, |_| {})),
@@ -2292,8 +2053,6 @@ mod tests {
         ]
     }
 
-    /// The AspectRatio panel before it moved to the registry: new (Custom 1.0); a custom value; each preset kind (16:9,
-    /// 3:4); the value from a variable (no ⚙ shown).
     fn aspect_ratio_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", paged(Kind::AspectRatio, |_| {})),
@@ -2304,8 +2063,6 @@ mod tests {
         ]
     }
 
-    /// The Blur panel before it moved to the registry: new; Sigma X and Y apart; Should Apply Blur off; Backdrop on;
-    /// the colour, radius and sigma from variables (no ⚙ shown).
     fn blur_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", paged(Kind::Blur, |_| {})),
@@ -2316,8 +2073,6 @@ mod tests {
         ]
     }
 
-    /// The Transform panel before it moved to the registry: new (Rotate 0); a rotation with its origin and animation;
-    /// Scale; Translate; an old Scale slider value without a type; every ⚙.
     fn transform_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", paged(Kind::Transform, |_| {})),
@@ -2335,8 +2090,6 @@ mod tests {
         ]
     }
 
-    /// The Form panel before it moved to the registry: new (three fields, Spacing 12); another spacing; no spacing;
-    /// Spacing from a variable; without children.
     fn form_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", paged(Kind::Form, |_| {})),
@@ -2347,10 +2100,6 @@ mod tests {
         ]
     }
 
-    /// The ConditionalBuilder panel before it moved to the registry: new (IF and ELSE empty); a condition; two Else If
-    /// with named branches (a Text in a slot, a Container) and the third branch shown; an Else If without its branch
-    /// yet (the panel adds it); a branch more than the conditions (the panel takes it away); the first condition's
-    /// menu of Boolean variables open.
     fn conditional_builder_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         let named = |n: &mut Node| {
             *n.props.label_mut() = "flag".into();
@@ -2374,7 +2123,6 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
 
-    /// The MouseRegion panel before it moved to the registry: new; Opaque and another cursor; Opaque from a variable.
     fn mouse_region_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", paged(Kind::MouseRegion, |_| {})),
@@ -2384,8 +2132,6 @@ mod tests {
         ]
     }
 
-    /// The Draggable panel before it moved to the registry: new; each data type with a value; Child When Dragging and
-    /// Use Custom Feedback on, their sections folded (by default) then opened; the value from a variable.
     fn draggable_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
             ("plain", paged(Kind::Draggable, |_| {}), &[]),
@@ -2400,8 +2146,6 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
 
-    /// The DragTarget panel before it moved to the registry: new (Primary border); a custom colour; no colour; the
-    /// colour, height and radius from variables.
     fn drag_target_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", paged(Kind::DragTarget, |_| {})),
@@ -2411,8 +2155,6 @@ mod tests {
         ]
     }
 
-    /// The SwipeableStack panel before it moved to the registry: new (three cards); Loop and a direction; every number
-    /// and the card padding set; every ⚙; the third card active.
     fn swipeable_stack_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", paged(Kind::SwipeableStack, |_| {})),
@@ -2430,8 +2172,6 @@ mod tests {
         ]
     }
 
-    /// The FlippableCard panel before it moved to the registry: new; the back edited; every option changed (no flip on
-    /// tap, vertical, 800 ms); the ⚙ of Flip on Tap and of the duration.
     fn flippable_card_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", paged(Kind::FlippableCard, |_| {})),
@@ -2441,8 +2181,6 @@ mod tests {
         ]
     }
 
-    /// The Markdown panel before it moved to the registry: new; another text, not selectable; no text; Data and
-    /// Selectable from variables.
     fn markdown_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", paged(Kind::Markdown, |_| {})),
@@ -2453,8 +2191,6 @@ mod tests {
         ]
     }
 
-    /// The HtmlView panel before it moved to the registry: new; other HTML; none; its text from a variable (the
-    /// panel has no ⚙, the export reads it).
     fn html_view_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", paged(Kind::HtmlView, |_| {})),
@@ -2464,8 +2200,6 @@ mod tests {
         ]
     }
 
-    /// The Barcode panel before it moved to the registry: new (QR code); another 2D type; a 1D code without its text;
-    /// a value, size and colours; a width in % and an infinite height; emptied sizes and Unset colours; every ⚙.
     fn barcode_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", paged(Kind::Barcode, |_| {})),
@@ -2485,8 +2219,6 @@ mod tests {
         ]
     }
 
-    /// The LottieAnimation panel before it moved to the registry: new; an asset; every option changed (no Auto Animate,
-    /// Once, a frame rate, a size, Cover); sizes in %; an emptied path and frame rate; every ⚙.
     fn lottie_animation_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", paged(Kind::LottieAnimation, |_| {})),
@@ -2503,9 +2235,6 @@ mod tests {
         ]
     }
 
-    /// The RiveAnimation panel before it moved to the registry: new (the file loading); the file read (Main Loop
-    /// ticked); another artboard and its animation; an artboard without animations; a file not found; no path; every
-    /// option changed and the preview playing; the Animations folded; every ⚙.
     fn rive_animation_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         const READY: &str = "https://example.com/fingerprint-ready.riv";
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
@@ -2529,8 +2258,6 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
 
-    /// The widget's own Width and Height as the size pair stores them (`None`: unset, ∞: Fill), a share of the screen
-    /// when `percent`.
     fn sized(p: &mut WidgetProps, width: Option<f32>, height: Option<f32>, percent: bool) {
         let mode = |v: Option<f32>| match v { None => SizeMode::Auto, Some(x) if x.is_infinite() => SizeMode::Fill, Some(_) => SizeMode::Fixed };
         p.width_mode = mode(width);
@@ -2543,9 +2270,6 @@ mod tests {
         }
     }
 
-    /// The VideoPlayer panel before it moved to the registry: new; every option changed (an aspect ratio, an asset,
-    /// Auto Play, no loop, controls, full screen, a speed menu, no preload, no pause); a fixed width and an infinite
-    /// height; sizes in %; an emptied path and aspect ratio; every ⚙.
     fn video_player_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", paged(Kind::VideoPlayer, |_| {})),
@@ -2554,8 +2278,6 @@ mod tests {
             ("sized", paged(Kind::VideoPlayer, |n| sized(&mut n.props, Some(320.0), Some(f32::INFINITY), false))),
             ("percent", paged(Kind::VideoPlayer, |n| sized(&mut n.props, Some(80.0), Some(40.0), true))),
             ("emptied", paged(Kind::VideoPlayer, |n| spec(&mut n.props, &[("path", ""), ("aspect", "")]))),
-            // Load on Page Load has no ⚙ and its code reads the switch: a binding of it does nothing (a warning of the
-            // project, `widgets::binding_keys`), so it isn't bound here.
             ("bound", paged(Kind::VideoPlayer, |n| {
                 for (key, ty) in [("width", "Double"), ("height", "Double"), ("path", "String"), ("autoplay", "Boolean"), ("loop", "Boolean"), ("controls", "Boolean"),
                     ("fullscreen", "Boolean"), ("speed", "Boolean"), ("pause_nav", "Boolean")] {
@@ -2565,9 +2287,6 @@ mod tests {
         ]
     }
 
-    /// The AudioPlayer panel before it moved to the registry: new; every option changed (a title, an asset, no pause,
-    /// playing in background, colours, an elevation); the Title Text Style changed; the Playback Duration Text Style
-    /// changed; emptied colours and size; every ⚙; Audio Options and Audio Player Properties folded.
     fn audio_player_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
             ("plain", paged(Kind::AudioPlayer, |_| {}), &[]),
@@ -2588,8 +2307,6 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
 
-    /// The YoutubePlayer panel before it moved to the registry: new; every option changed (another URL, muted, no
-    /// controls, no full screen, no pause, related videos not strict); sizes; an emptied URL; every ⚙.
     fn youtube_player_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", paged(Kind::YoutubePlayer, |_| {})),
@@ -2607,9 +2324,6 @@ mod tests {
         ]
     }
 
-    /// The MediaDisplay panel before it moved to the registry: new; the image options changed (a path, a size, a
-    /// radius, a fit, cached); the video options changed (UI Builder View Video, an aspect ratio, every switch); sizes in
-    /// % and ∞; an emptied radius and aspect ratio; every ⚙; Image Properties and Video Player Properties folded.
     fn media_display_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
             ("plain", paged(Kind::MediaDisplay, |_| {}), &[]),
@@ -2632,8 +2346,6 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
 
-    /// The WebView panel before it moved to the registry: new; content from HTML; every other option changed (a URL,
-    /// bypass, both scrolls); sizes (no ∞) and in %; an emptied URL; every ⚙ (the HTML's shown).
     fn web_view_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", paged(Kind::WebView, |_| {})),
@@ -2652,9 +2364,6 @@ mod tests {
         ]
     }
 
-    /// The PdfViewer panel before it moved to the registry: new; an asset scrolled horizontally without proxy; a custom
-    /// proxy URL; a custom proxy without its URL; sizes; an emptied path; every ⚙ (the proxy URL's shown); Proxy
-    /// Settings folded.
     fn pdf_viewer_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
             ("plain", paged(Kind::PdfViewer, |_| {}), &[]),
@@ -2665,7 +2374,6 @@ mod tests {
             ("emptied", paged(Kind::PdfViewer, |n| spec(&mut n.props, &[("path", "")])), &[]),
             ("bound", paged(Kind::PdfViewer, |n| {
                 spec(&mut n.props, &[("custom_proxy", "true")]);
-                // Use Proxy has no ⚙ and its code reads the switch: not bound (`widgets::binding_keys`).
                 for (key, ty) in [("width", "Double"), ("height", "Double"), ("path", "String"), ("horizontal", "Boolean"), ("proxy_url", "String")] {
                     bind(&mut n.props, key, ty);
                 }
@@ -2675,9 +2383,6 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
 
-    /// The Calendar panel before it moved to the registry: new; every option changed (Classic, a date range, an initial
-    /// date, colours, every switch, a row height, the header hidden, two months, a cell radius, booked dates); every
-    /// style changed; emptied colours, initial date and numbers; every ⚙.
     fn calendar_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", paged(Kind::Calendar, |_| {})),
@@ -2696,9 +2401,6 @@ mod tests {
         ]
     }
 
-    /// The LanguageSelector panel before it moved to the registry: new; every option changed (colours, a radius, a flag
-    /// size and gap, flags shown); the text block changed; a fixed width and an infinite height; sizes in %; emptied
-    /// colours and numbers; every ⚙; Text Style folded.
     fn language_selector_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
             ("plain", paged(Kind::LanguageSelector, |_| {}), &[]),
@@ -2719,13 +2421,6 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
 
-    /// The GoogleMap panel before it moved to the registry: new; each Num Markers / Marker Type pair (a single LatLng,
-    /// Document and Data Type; multiple of each); every other option changed (an asset icon, a colour, the map type and
-    /// style, the centre, the zoom, every switch); an emptied centre and zoom; every ⚙ (its section has no size row);
-    /// the marker's variable menu open (Marker LatLngs is a variable box, « Unset » in red, without ⚙: a click on the
-    /// box lists the variables; the harness gives this widget LatLng variables); an asset icon with
-    /// its Marker Image chosen (decided 17/11); Marker Document from a variable (17/11: Marker Document(s) is a variable
-    /// box, "Unset" in red while it has none, as the original's).
     fn google_map_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
             ("plain", paged(Kind::GoogleMap, |_| {}), &[]),
@@ -2748,7 +2443,6 @@ mod tests {
             }), &[]),
             ("marker_menu", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("markers", "Multiple"), ("marker_type", "LatLng")])), &["Unset"]),
             ("marker_image", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("marker_icon", "Image"), ("marker_image", "assets/pin_0123456789abcdef.png")])), &[]),
-            // Marker Document from a variable (17/11: a variable box, as the original's).
             ("document_bound", paged(Kind::GoogleMap, |n| {
                 spec(&mut n.props, &[("markers", "Single")]);
                 bind(&mut n.props, "marker_document", "Document");
@@ -2757,9 +2451,6 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
 
-    /// The StaticMap panel before it moved to the registry: new; every option changed (a key, the location, a style,
-    /// zoom, tilt, rotation, a marker colour and URL, a radius, Cached, a fit); sizes and in %; emptied numbers and
-    /// colour; every ⚙; Static Map Image folded.
     fn static_map_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
             ("plain", paged(Kind::StaticMap, |_| {}), &[]),
@@ -2779,9 +2470,6 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
 
-    /// The PlacePicker panel before it moved to the registry: new; every option changed (a size, colours, elevation,
-    /// border, radius, the text, the icon's size, colour and padding); the text block changed with Max Lines; no icon;
-    /// an infinite width and a height in %; emptied colours and size; every ⚙; Button Text folded.
     fn place_picker_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
             ("plain", paged(Kind::PlacePicker, |_| {}), &[]),
@@ -2809,17 +2497,10 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
 
-    /// A Data Source set to the list variable `name` (the harness gives this widget `points` and `counts`).
     fn chart_source(p: &mut WidgetProps, key: &str, name: &str, ty: &str) {
         p.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
     }
 
-    /// The Chart panel before it moved to the registry: new; Bar and Pie; an old chart (its type in `hint`, its points in
-    /// `options`); the line's settings changed (curved off, dashed, dots, no fill); overshooting prevented; a fill colour;
-    /// every chart setting changed (size, legend, background, grid, border, tooltip, the four bounds); a size in ∞ and %;
-    /// typed values; a list variable; the Data Source menu open; two series, three (one from a variable); the series' ⋮
-    /// menu; a series, its Line Properties and Chart Data folded; both axes open (new, every setting changed); emptied
-    /// numbers and colours; every ⚙.
     fn chart_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         const AXES: &[&str] = &["X Axis Properties", "Y Axis Properties"];
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
@@ -2873,8 +2554,6 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
 
-    /// The MuxBroadcast panel before it moved to the registry: a note only (live streaming is online); new; another
-    /// height and its ⚙ (not shown).
     fn mux_broadcast_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", paged(Kind::MuxBroadcast, |_| {})),
@@ -2882,8 +2561,6 @@ mod tests {
         ]
     }
 
-    /// The AdBanner panel before it moved to the registry: a note only (ads are online); new; another size and its ⚙
-    /// (not shown).
     fn ad_banner_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", paged(Kind::AdBanner, |_| {})),
@@ -2891,8 +2568,6 @@ mod tests {
         ]
     }
 
-    /// The ChatPage panel before it moved to the registry: new; another hint and bubble colour; an emptied hint and no
-    /// colour; the hint and colour from variables (the panel has no ⚙).
     fn chat_page_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", paged(Kind::ChatPage, |_| {})),
@@ -2902,8 +2577,6 @@ mod tests {
         ]
     }
 
-    /// The GenUIChat panel before it moved to the registry (ChatPage's rows): new; another hint and bubble colour; an
-    /// emptied hint and no colour.
     fn gen_ui_chat_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", paged(Kind::GenUIChat, |_| {})),
@@ -2912,8 +2585,6 @@ mod tests {
         ]
     }
 
-    /// The ChatPreview panel before it moved to the registry: new; another name and message; both emptied; the name,
-    /// message and tile colour from variables (the panel has no ⚙; the export reads them).
     fn chat_preview_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", paged(Kind::ChatPreview, |_| {})),
@@ -2923,12 +2594,10 @@ mod tests {
         ]
     }
 
-    /// A shader widget with its settings changed by `f` (crate::render::shaders::ShaderSettings).
     fn shaded(kind: Kind, f: impl FnOnce(&mut crate::render::shaders::ShaderSettings)) -> Node {
         paged(kind, |n| f(n.props.shader_mut()))
     }
 
-    /// The Tap Animation of a tap preset, every field set.
     fn tapped(s: &mut crate::render::shaders::ShaderSettings) {
         s.interactive = Some(false);
         s.persist_taps = Some(true);
@@ -2936,7 +2605,6 @@ mod tests {
             range_start: Some(0.2), range_end: Some(0.9) };
     }
 
-    /// Explicit animation, every field set.
     fn explicit(s: &mut crate::render::shaders::ShaderSettings) {
         s.animation_mode = crate::render::shaders::AnimationMode::Explicit;
         s.curve = Some("Bounce Out".into());
@@ -2949,12 +2617,6 @@ mod tests {
         s.range_end = Some(0.8);
     }
 
-    /// The ShaderWrapper panel before it moved to the registry: new (Ripple, a background colour); presets without a
-    /// background colour (Burn) or without colours (Pixel Dissolve); a tap preset with a background colour (Clickable
-    /// Ripple), a tap preset with Interactive, Persist Taps and every Tap Animation row set; parameters and colour
-    /// changed; a preset set without its parameters (Ripple's kept: rows named by key, without a range); Implicit (Time);
-    /// Explicit unset and set; Cache on and off; Shader Asset without a file and with one and uniforms; an unknown preset;
-    /// the preset and animation menus open; ⚙ bindings (the panel shows none).
     fn shader_wrapper_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         use crate::render::shaders::{set_preset, AnimationMode};
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
@@ -2979,18 +2641,11 @@ mod tests {
             ("unknown", shaded(Kind::ShaderWrapper, |s| set_preset(s, "")), &[]),
             ("preset_menu", shaded(Kind::ShaderWrapper, |_| {}), &["Ripple"]),
             ("animation_menu", shaded(Kind::ShaderWrapper, |_| {}), &["Continuous"]),
-            // Time and Cache have no ⚙ and the code reads neither from a variable: the panel draws as without them, and a
-            // binding of either is a warning of the project (`widgets::binding_keys`); the size's is one the panel shows.
             ("bound", paged(Kind::ShaderWrapper, |n| { bind(&mut n.props, "width", "Double"); }), &[]),
         ];
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
 
-    /// The ShaderFill panel before it moved to the registry: new (Gritty Gradient, Cache on); a preset with a value
-    /// without a range (Perlin Gradient's edgeFadeMode); a tap preset with a background colour (Fur), then with
-    /// Interactive, Persist Taps and every Tap Animation row set; parameters and colours changed (Metal Smoke); Implicit;
-    /// Explicit set; Cache off and unset; another size (no row); Shader Asset with a file and a uniform; the preset menu
-    /// open.
     fn shader_fill_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         use crate::render::shaders::{set_preset, AnimationMode};
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
@@ -3015,9 +2670,6 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
 
-    /// The components the instances of the panels below place: ProductCard (4311) with a parameter of each kind the panel
-    /// edits (a text, numbers, a switch, a list, a colour, a callback, a Child Widget that the panel leaves out), and
-    /// EmptyBadge (4312) without any.
     fn panel_components() -> Vec<Component> {
         let mut card = Node::new(Kind::Column);
         card.id = 4411;
@@ -3034,8 +2686,6 @@ mod tests {
         vec![Component { id: 4311, name: "ProductCard".into(), root: card }, Component { id: 4312, name: "EmptyBadge".into(), root: badge }]
     }
 
-    /// The custom code widgets of the panels below: RatingCard with a parameter of each kind the panel edits (a text,
-    /// numbers, a switch, a nullable value, a list, two callbacks), Blank without any, Hidden left out of compilation.
     fn panel_custom_widgets() -> Vec<crate::editor::data::sources::SourceFile> {
         use crate::editor::code::custom::Parameter;
         let file = |name: &str, parameters: Vec<Parameter>, exclude: bool| {
@@ -3054,10 +2704,6 @@ mod tests {
         ]
     }
 
-    /// The ComponentRef panel before it moved to the registry: a deleted component (Missing); ProductCard with no
-    /// value given (its defaults), with a value of each kind given, with a value from a variable, with values an
-    /// import left in `custom_args` (not shown); EmptyBadge (no parameters); a ⚙ binding (none shown). The component
-    /// menu can't be opened by the harness (its label is also the component's in the page list).
     fn component_ref_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         use crate::core::bindings::{Binding, Input, Source};
         let instance = |component: u64, f: fn(&mut Node)| paged(Kind::ComponentRef, |n| { n.name = "Featured".into(); *n.props.component_mut() = component; f(n); });
@@ -3086,10 +2732,6 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
 
-    /// The Custom Widget panel before it moved to the registry: no widget named (new), a name without a definition;
-    /// Blank (no parameters); RatingCard with no value, with every value given (a callback connected to On Tap, the
-    /// other not), with a variable; a definition left out of compilation; Enforce Width and Height off; a size in %
-    /// and from a variable; a callback's trigger menu open (the widget menu can't be: its label is also the code's).
     fn custom_widget_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         let widget = |name: &'static str, f: fn(&mut WidgetProps)| paged(Kind::CustomWidget, |n| {
             n.name = "Rater".into();
@@ -3123,8 +2765,6 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
 
-    /// The ChildSlot panel before it moved to the registry (it replaces the whole panel): new (100 × 100), named;
-    /// another size; a ⚙ binding (the panel shows none).
     fn child_slot_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
             ("plain", paged(Kind::ChildSlot, |_| {}), &[]),
@@ -3135,9 +2775,6 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
 
-    /// The PlaceholderWidget panel before it moved to the registry: alone on the page, empty and holding a Text; its
-    /// colour changed, none, from a variable; a page of a PageView, of a TabBar, of a Carousel, a branch of a
-    /// ConditionalBuilder; in a Column (the Expansion row).
     fn placeholder_widget_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         let first_slot = |n: &Node| n.children.iter().find(|c| c.kind == Kind::PlaceholderWidget).map(|c| c.id).unwrap();
         let mut configs: Vec<(&'static str, Node, u64, &'static [&'static str])> = vec![
@@ -3157,15 +2794,12 @@ mod tests {
         configs
     }
 
-    /// Entries of the widget's spec rows (widget_specs.rs), as the panel stores them.
     fn spec(p: &mut WidgetProps, entries: &[(&str, &str)]) {
         for (key, value) in entries {
             p.spec.insert((*key).into(), (*value).into());
         }
     }
 
-    /// The text block's settings changed (Theme Text Style, family, weight, styling, size, colour, spacing, align,
-    /// shadows, overflow).
     fn styled_text_block(p: &mut WidgetProps) {
         *p.style_mut() = "Title Medium".into();
         p.button_mut().font_family = "Inter".into();
@@ -3181,9 +2815,6 @@ mod tests {
         *p.text_overflow_mut() = Some(TextOverflowMode::Ellipsis);
     }
 
-    /// The DropDown panel: new; written options with their labels, an initial option and a hint; options from a
-    /// variable; multi select, search and disabled; every style row changed (text style, size, max height in %,
-    /// margin, colours, border, menu offset, icon); no icon; the ⚙ rows from variables.
     fn drop_down_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", node(Kind::DropDown, |_| {})),
@@ -3219,9 +2850,6 @@ mod tests {
         ]
     }
 
-    /// The RadioButton panel: new; options from a variable; the text block styled and another initial option; the
-    /// selected text style off; every layout row changed (option sizes, spacing, margin, horizontal, centred, button
-    /// on the right, colours, Allow Unselected, Disable); the ⚙ rows from variables.
     fn radio_button_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", node(Kind::RadioButton, |_| {})),
@@ -3246,9 +2874,6 @@ mod tests {
         ]
     }
 
-    /// The ChoiceChips panel: new; options from a variable; icons on options, another initial option, multiselect
-    /// and Require Selection; the layout (spacing, row spacing unset, alignment) and Disable; both chip styles
-    /// changed; the ⚙ rows from variables.
     fn choice_chips_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", node(Kind::ChoiceChips, |_| {})),
@@ -3295,9 +2920,6 @@ mod tests {
         ]
     }
 
-    /// The CheckboxGroup panel: new; options from a variable; options initially selected; Disable, the paddings,
-    /// the checkbox colours and radius, the label's text block and the unchecked label's style; the ⚙ rows from
-    /// variables.
     fn checkbox_group_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", node(Kind::CheckboxGroup, |_| {})),
@@ -3317,10 +2939,6 @@ mod tests {
         ]
     }
 
-    /// The Slider panel before it moved to the registry (phase 4): new (Android, as a new Slider is); its values,
-    /// limits, step and a fixed width; colours (one unset); an automatic width; Show Value with Round Value off; more
-    /// decimal places; disabled; every ⚙ from a variable; the Platform section (folded by default) opened, Android
-    /// then Adaptive.
     fn slider_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         let slider = |f: fn(&mut WidgetProps)| node(Kind::Slider, f);
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
@@ -3349,9 +2967,6 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| { let id = node.id; (name, node, id, clicks) }).collect()
     }
 
-    /// The RatingBar panel before it moved to the registry: new; every setting changed (rating, not interactive, icon
-    /// count and size, icon, colours, icon padding, vertical axis); no icon chosen (the star shows); every ⚙ from a
-    /// variable.
     fn rating_bar_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", node(Kind::RatingBar, |_| {})),
@@ -3375,10 +2990,6 @@ mod tests {
         ]
     }
 
-    /// The CountController panel before it moved to the registry: new; the count, step and limits; the older
-    /// projects' limits (min / max behind `limit`); the icons, their size and colours; the Count Text Style changed;
-    /// the Container Properties changed (size, colours, corners, elevation, border); the content padding; every ⚙
-    /// from a variable; Style Properties, Count Text Style and Container Properties folded.
     fn count_controller_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         let counter = |f: fn(&mut WidgetProps)| node(Kind::CountController, f);
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
@@ -3419,11 +3030,6 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| { let id = node.id; (name, node, id, clicks) }).collect()
     }
 
-    /// The PinCode panel before it moved to the registry (phase 4): new; every Pin Code Properties row changed (Pin
-    /// Length, keyboard, animation, its curve and duration, obscuring, blink, hint character, focus, autofill,
-    /// alignment, shape, field and border sizes, colours, error rows, Read Only, haptic, active fill, cursor and its
-    /// colour); hint and cursor off (their rows hidden) and the duration emptied; the Pin Code Text Style changed;
-    /// every ⚙ from a variable; Pin Code Text Style folded.
     fn pin_code_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         let pin = |f: fn(&mut WidgetProps)| node(Kind::PinCode, f);
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
@@ -3451,9 +3057,6 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| { let id = node.id; (name, node, id, clicks) }).collect()
     }
 
-    /// The CreditCardForm panel before it moved to the registry: new; every row changed (obscuring, line spacing,
-    /// border type, filled, colours, one unset, border width and radius, content padding, dense); the Text Style
-    /// changed; every ⚙ from a variable; Text Style and Input Decoration Properties folded.
     fn credit_card_form_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         let card = |f: fn(&mut WidgetProps)| node(Kind::CreditCardForm, f);
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
@@ -3474,9 +3077,6 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| { let id = node.id; (name, node, id, clicks) }).collect()
     }
 
-    /// The Signature panel before it moved to the registry: new; every setting changed (a fixed size, pen colour and
-    /// width, no background, a theme export background); automatic sizes and a pen width of 0 (drawn at 2); a width
-    /// in %; every ⚙ from a variable.
     fn signature_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", node(Kind::Signature, |_| {})),
@@ -3508,8 +3108,6 @@ mod tests {
         ]
     }
 
-    /// Clicking in the registry's PinCode and CreditCardForm panels changes their spec rows: Auto Fill and Read Only
-    /// (a switch with ⚙), Dense and Obscure CVV.
     #[test]
     fn panel_edits_reach_the_pin_code_and_the_credit_card_form() {
         let size = [1500.0, 9000.0];
@@ -3559,8 +3157,6 @@ mod tests {
         compare("signature", signature_configurations());
     }
 
-    /// Clicking in the registry's Slider and RatingBar panels changes them: Show Value, Round Value and Disable (switches
-    /// through the props), Interactive (its inverse, ignoreGestures).
     #[test]
     fn panel_edits_reach_the_slider_and_the_rating_bar() {
         let size = [1500.0, 9000.0];
@@ -3583,7 +3179,6 @@ mod tests {
             app.left = LeftTab::Pages;
             app.selected = Some(id);
             app.right = RightTab::Properties;
-            // The switches sit at the right end of their rows.
             for label in labels {
                 let output = crate::gate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
                 let y = output.shapes.iter().find_map(|s| find(&s.shape, label)).unwrap_or_else(|| panic!("the {label} row"));
@@ -3730,9 +3325,6 @@ mod tests {
         compare("aspect_ratio", aspect_ratio_configurations());
     }
 
-    /// A variable the export reads shows on its row's ⚙, which removes it: AspectRatio's Value, HtmlView's HTML, Blur's
-    /// Sigma X, Sigma Y and Should Apply Blur, Barcode's Show Text, VideoPlayer's Auto Play, YoutubePlayer's Show Full
-    /// Screen Control, ProgressBar's Text Color (PLAN_MIGRATION.md, bugs; nothing showed them).
     #[test]
     fn a_variable_the_export_reads_shows_on_its_row() {
         for (kind, key, ty) in [(Kind::AspectRatio, "aspect", "Double"), (Kind::HtmlView, "text", "String"), (Kind::Blur, "value", "Double"), (Kind::Blur, "sigma_y", "Double"),
@@ -4049,12 +3641,10 @@ mod tests {
         compare_selected(widget, configurations.into_iter().map(|(name, node)| { let id = node.id; (name, node, id) }).collect());
     }
 
-    /// `compare` with the widget selected in each configuration (a span of the RichText).
     fn compare_selected(widget: &str, configurations: Vec<(&'static str, Node, u64)>) {
         compare_clicked(widget, configurations.into_iter().map(|(name, node, id)| (name, node, id, &[] as &[&str])).collect());
     }
 
-    /// `compare_selected` with labels clicked before the panel is taken (a folded section opened).
     fn compare_clicked(widget: &str, configurations: Vec<(&'static str, Node, u64, &'static [&'static str])>) {
         let dir = crate::repo::root().join("golden/panel").join(widget);
         let update = std::env::var("UPDATE_PANELS").is_ok();
@@ -4063,10 +3653,6 @@ mod tests {
             let now = fingerprint_selected(node, id, clicks);
             let path = dir.join(format!("{name}.txt"));
             if cfg!(not(target_os = "macos")) {
-                // `<case>.txt` is macOS's panel (the reference platform). Elsewhere a panel can draw differently: no
-                // Pick button (the screen colour sampler is AppKit's), and the characters Inter lacks (✕…) from
-                // egui's fallback fonts instead of macOS's Arial Unicode. Such a panel has its own reference,
-                // `<case>.<os>.txt`, kept only where it differs from macOS's.
                 let os_path = dir.join(format!("{name}.{}.txt", std::env::consts::OS));
                 let mac = std::fs::read_to_string(&path).ok();
                 if update {
@@ -4098,8 +3684,6 @@ mod tests {
         }
         assert!(differ.is_empty(), "the {widget} panel draws differently:\n{}", differ.join("\n"));
     }
-    /// The app state variables a widget (and its children) is set from exist in the bench's project, of the bindings'
-    /// types: an unknown one is an error of the project (crate::core::diagnostics), which the status bar under the panel shows.
     fn declare_bound_variables(project: &mut crate::core::model::Project, node: &crate::core::model::Node) {
         node.walk(&mut |n| {
             for b in n.props.bindings.values().filter(|b| b.source == crate::core::bindings::Source::AppState) {
@@ -4116,8 +3700,6 @@ mod icon_size_zero {
     use crate::studio::*;
     use crate::core::model::*;
 
-    /// An Icon of size 0 (an emptied Icon Size field, or an agent's `size: 0`) crashed the editor while drawing the
-    /// canvas (egui: "Bad px_scale_factor: 0"), every time the page was opened.
     #[test]
     fn a_zero_size_icon_draws_without_crashing() {
         let ctx = egui::Context::default();
@@ -4132,7 +3714,6 @@ mod icon_size_zero {
         let mut text = Node::new(Kind::Text);
         *text.props.style_mut() = "Tiny".into();
         project.pages[0].root.children.push(text);
-        // A theme text style of size 0.
         let mut tiny = project.theme.styles[0].clone();
         tiny.name = "Tiny".into();
         tiny.size = 0.0;

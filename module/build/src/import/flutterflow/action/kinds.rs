@@ -1,17 +1,11 @@
-//! The kinds of actions `Reader::action` doesn't read itself: each FlutterFlow action (`<kind>: {…}` in the archive)
-//! as the catalogue's action (crate::action::CATALOG) with its settings, or several when FlutterFlow's does more
-//! (Validate Form stops the flow on an invalid form, Clear Text Fields clears several fields).
-
 use super::*;
 
-/// The last key of a key path (`{keyPath: [{key: …}]}`) or a reference (`{key: …}`).
 fn path_key(v: Option<&Value>) -> Option<String> {
     let v = v?;
     if let Some(Value::Array(path)) = v.get("keyPath") { return path.last().and_then(|k| text_of(k, "key")).filter(|k| !k.is_empty()); }
     text_of(v, "key").filter(|k| !k.is_empty())
 }
 
-/// FlutterFlow's permission types as the catalogue names them (`crate::setting::project_setup::permission::model::PERMISSION_NAMES`).
 fn permission(kind: &str) -> &'static str {
     match kind {
         "CAMERA" => "Camera", "MICROPHONE" => "Microphone", "PHOTO_LIBRARY" | "PHOTOS" => "Photo Library", "LOCATION" => "Location",
@@ -25,14 +19,11 @@ fn permission(kind: &str) -> &'static str {
 }
 
 impl Reader<'_> {
-    /// A widget's id by its key.
     fn widget_id(&self, key: Option<String>) -> Option<u64> {
         key.and_then(|k| self.keys.widgets.get(&k).copied())
     }
 
-    /// The widgets of `kind` of the page or component whose actions are read.
     fn owner_widgets(&self, owner: Owner, kinds: &[Kind]) -> Vec<u64> {
-        // A page's body and slots (its AppBar's, FAB's and drawers' widgets: `Page::slots`).
         let roots: Vec<&Node> = match owner {
             Owner::Page(id) => self.project.pages.iter().find(|p| p.id == id).map(|p| std::iter::once(&p.root).chain(p.slots()).collect()).unwrap_or_default(),
             Owner::Component(id) => self.project.components.iter().find(|c| c.id == id).map(|c| vec![&c.root]).unwrap_or_default(),
@@ -43,8 +34,6 @@ impl Reader<'_> {
         out
     }
 
-    /// A search, then its results kept in the state of its page or component (`field`), which what shows them reads,
-    /// as FlutterFlow keeps them in the page's model.
     fn keep_results(&self, mut c: ActionCall, body: &Value, owner: Owner, field: &str) -> Vec<Action> {
         if flag(body, "disableAction") == Some(true) { c.disabled = true; }
         let kind = match owner { Owner::Page(_) => "update_page_state", Owner::Component(_) => "update_component_state", Owner::Block => return vec![Action::Do(c)] };
@@ -59,8 +48,6 @@ impl Reader<'_> {
         vec![Action::Do(c), Action::Do(keep)]
     }
 
-    /// A Date/Time Picker or an Upload Media of a widget a Form's rule checks (FlutterFlow's `datePicker`, `uploadData`
-    /// rules): it keeps its result for the rule (crate::editor::property::form_validation::KEEP).
     fn keep_for_rule(&self, c: &mut crate::core::model::ActionCall, check: &str) {
         let Some(w) = self.widget else { return };
         if crate::editor::property::form_validation::rule_of(self.project, w).is_some_and(|r| r.check == check) {
@@ -68,11 +55,9 @@ impl Reader<'_> {
         }
     }
 
-    /// One of the kinds of actions `action` leaves to this; None for a kind no FlutterFlow template has.
     pub(super) fn more(&mut self, kind: &str, v: &Value, body: &Value, owner: Owner, output: &str) -> Option<Result<Vec<Action>, String>> {
         let call = |id: &str| crate::action::def(id).map(crate::action::new_call).ok_or_else(|| format!("{id} isn't in the catalogue"));
         let mut c = match kind {
-            // Execute Callback: the component's Action parameter, with the values given to its arguments.
             "executeCallbackAction" => {
                 let mut c = match call("execute_callback") { Ok(c) => c, Err(e) => return Some(Err(e)) };
                 let scope = self.owner_key(owner);
@@ -85,8 +70,6 @@ impl Reader<'_> {
                 }
                 c
             }
-            // Validate Form: the form's check, and the flow stops when it fails (FlutterFlow's generated
-            // `if (… !validate()) { return; }`).
             "validateFormAction" => {
                 let Some(id) = self.widget_id(path_key(v.get("formNodeKeyPath"))) else { return Some(Err("its form isn't in the imported tree".into())) };
                 let mut c = match call("validate_form") { Ok(c) => c, Err(e) => return Some(Err(e)) };
@@ -97,7 +80,6 @@ impl Reader<'_> {
                 if flag(body, "disableAction") == Some(true) { c.disabled = true; return Some(Ok(vec![Action::Do(c)])); }
                 return Some(Ok(vec![Action::Do(c), stop]));
             }
-            // Timer: Start, Pause, Reset, Stop on the page's timer (the action names none: a page has one).
             "timer" => {
                 let mut c = match call("timer") { Ok(c) => c, Err(e) => return Some(Err(e)) };
                 let named = self.widget_id(path_key(v.get("timerNodeKeyRef")).or_else(|| path_key(v.get("timerNodeKeyPath"))));
@@ -109,7 +91,6 @@ impl Reader<'_> {
                 c.params.insert("action".into(), action.into());
                 c
             }
-            // Widget Animation, Lottie and Rive.
             "animation" => {
                 let (id, a) = if let Some(w) = v.get("widgetAnimation") {
                     let mut c = match call("widget_animation") { Ok(c) => c, Err(e) => return Some(Err(e)) };
@@ -128,7 +109,6 @@ impl Reader<'_> {
                 } else {
                     return Some(Err("an animation of another kind".into()));
                 };
-                // A disabled action on a widget deleted since: kept, disabled, as FlutterFlow keeps it (its code leaves it out).
                 let id = match id { Some(id) => id.to_string(), None if flag(body, "disableAction") == Some(true) => { self.note("a disabled animation of a widget deleted since: kept, disabled".into()); String::new() } None => return Some(Err("its animated widget isn't in the imported tree".into())) };
                 let mut c = a;
                 c.params.insert("widget".into(), id);
@@ -144,7 +124,6 @@ impl Reader<'_> {
                 c.params.insert("value".into(), value);
                 c
             }
-            // Clear Text Fields: one per field it names (the catalogue's clears one, or all of the page's).
             "clearTextFieldAction" => {
                 let paths = v.get("nodeKeyPaths").and_then(Value::as_array).cloned().unwrap_or_default();
                 let ids: Vec<u64> = paths.iter().filter_map(|p| self.widget_id(path_key(Some(p)))).collect();
@@ -160,7 +139,6 @@ impl Reader<'_> {
                 if out.is_empty() { let mut c = match call("clear_text_fields") { Ok(c) => c, Err(e) => return Some(Err(e)) }; c.disabled = disabled; out.push(Action::Do(c)); }
                 return Some(Ok(out));
             }
-            // Reset Form Fields: the catalogue's resets the page's fields, which holds the ones FlutterFlow names.
             "resetFormField" => match call("reset_form_fields") { Ok(c) => c, Err(e) => return Some(Err(e)) },
             "scrollToPercentage" => {
                 let Some(id) = self.widget_id(path_key(v.get("scrollableNodeKeyRef"))) else { return Some(Err("its scrollable isn't in the imported tree".into())) };
@@ -228,12 +206,10 @@ impl Reader<'_> {
                 self.keep_for_rule(&mut c, crate::editor::property::form_validation::DATE);
                 c
             }
-            // Expand Image: the image of the widget it is on (FlutterFlow's names none: the tapped one).
             "expandImage" => {
                 let mut c = match call("expand_image") { Ok(c) => c, Err(e) => return Some(Err(e)) };
                 let image = v.get("imagePath").or_else(|| v.get("image")).map(|x| self.value(Some(x), owner, Some(VarType::ImagePath)))
                     .or_else(|| self.widget.and_then(|id| crate::studio::find_node(self.project, id)).and_then(|n| {
-                        // The widget's own picture, else the first one it holds (an image in a container).
                         let mut found = None;
                         n.walk(&mut |x| if found.is_none() && (x.props.bindings.contains_key("image_path") || !x.props.image_path().trim().is_empty()) && matches!(x.kind, Kind::Image | Kind::CircleImage) {
                             found = Some(match x.props.bindings.get("image_path") { Some(b) => bound_value(b), None => x.props.image_path().clone() });
@@ -241,17 +217,12 @@ impl Reader<'_> {
                         found
                     }))
                     .unwrap_or_default();
-                // Else the picture its file names (an asset or a URL, as the archive keeps it).
                 let image = if !image.trim().is_empty() { image } else {
                     self.widget_file.as_ref().and_then(|f| yaml(self.files, f)).and_then(|w| text_of(&w, "props.image.pathValue.inputValue").or_else(|| text_of(&w, "props.image.legacyPath"))).unwrap_or_default()
                 };
-                // Else its picture set from a variable the tree's reader left unbound (a component's parameter, a
-                // list's item, a state variable with operations): that value, as FlutterFlow's code passes it.
                 let image = if !image.trim().is_empty() { image } else {
                     let path = self.widget_file.as_ref().and_then(|f| yaml(self.files, f)).and_then(|w| at(&w, "props.image.pathValue").filter(|p| p.get("variable").is_some()).cloned());
                     let value = path.as_ref().map(|p| self.value(Some(p), owner, Some(VarType::ImagePath))).unwrap_or_default();
-                    // A variable this build can't name (the item of a list it doesn't generate): the picture the
-                    // builder shows, as the widget itself does.
                     if !value.is_empty() { value } else {
                         path.as_ref().and_then(|p| text_of(p, "mostRecentInputValue").or_else(|| text_of(p, "variable.uiBuilderValue.serializedValue"))).unwrap_or_default()
                     }
@@ -293,7 +264,6 @@ impl Reader<'_> {
                 c.params.insert("name".into(), text_of(v, "periodicTimerName").unwrap_or_else(|| "periodicAction".into()));
                 c.params.insert("interval".into(), text_of(v, "durationMillis").unwrap_or_else(|| "1000".into()));
                 c.params.insert("start_immediately".into(), (flag(v, "startImmediately") != Some(false)).to_string());
-                // Its actions: an action block of its own, run at each tick.
                 if let Some(chain) = v.get("actions").or_else(|| v.get("periodicAction")) {
                     let name = text_of(v, "periodicTimerName").unwrap_or_else(|| "periodicAction".into());
                     let block = self.callback_block("periodic", &name, chain, vec![], owner);
@@ -392,8 +362,6 @@ impl Reader<'_> {
             }
             "simpleSearchAction" => {
                 let mut c = match call("simple_search") { Ok(c) => c, Err(e) => return Some(Err(e)) };
-                // The list searched: strings, documents (a query's), or a whole collection, with the fields it
-                // searches in the documents.
                 let list = v.get("strings").or_else(|| v.pointer("/documents/variable").map(|_| &v["documents"])).map(|x| self.value(Some(x), owner, None)).unwrap_or_default();
                 c.params.insert("list".into(), list);
                 if let Some(collection) = text_of(v, "collection.collectionIdentifier.name") { c.params.insert("collection".into(), collection); }
@@ -447,7 +415,6 @@ impl Reader<'_> {
             "aiAgent" => {
                 let mut c = match call("ai_agent") { Ok(c) => c, Err(e) => return Some(Err(e)) };
                 let m = v.get("sendMessage").unwrap_or(v);
-                // The agent by its key (`agentId`, the agents of ai-agents.yaml), else by the name the action kept.
                 let by_key = text_of(m, "agentId.key").and_then(|k| {
                     let agents = yaml(self.files, "ai-agents.yaml")?.get("agents")?.as_array()?.clone();
                     agents.iter().find(|a| text_of(a, "identifier.key").as_deref() == Some(k.as_str())).and_then(|a| text_of(a, "identifier.name"))
@@ -472,7 +439,6 @@ impl Reader<'_> {
                 c.output = if output.is_empty() { "didPurchase".into() } else { output.to_string() };
                 c
             }
-            // A method of a custom class's instance (Custom Class Actions › Call Method).
             "customInterfaceMethodCall" => {
                 let mut c = match call("class_call_method") { Ok(c) => c, Err(e) => return Some(Err(e)) };
                 c.params.insert("class".into(), text_of(v, "interfaceIdentifier.name").or_else(|| self.instance_class(v.get("interfaceInstance"))).unwrap_or_default());
@@ -485,7 +451,6 @@ impl Reader<'_> {
                 c.output = output.to_string();
                 c
             }
-            // Dart written in the flow (FlutterFlow's Custom Code action).
             "customCodeCall" => {
                 let mut c = match call("custom_code_call") { Ok(c) => c, Err(e) => return Some(Err(e)) };
                 c.params.insert("code".into(), text_of(v, "code").unwrap_or_default());

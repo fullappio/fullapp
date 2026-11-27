@@ -150,7 +150,6 @@ def build(root):
         elements = inv.get("elements", []) if isinstance(inv, dict) else []
         gaps = load_json(root / "ecarts" / f"{key}.json", None)
         if gaps is None and page:
-            # A section-wide file (ecarts/07-barre-du-bas.json) holds the gaps of its only page.
             gaps = load_json(root / "ecarts" / f"{rub}.json", [])
         if not isinstance(gaps, list):
             gaps = []

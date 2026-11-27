@@ -8,7 +8,6 @@ use fullapp_ui as kit;
 use fullapp_module::{ModuleId, Request, Shell};
 use fullapp_ui::chrome as kit_chrome;
 
-/// The inspector's tabs: name, Lucide glyph.
 const TABS: [(&str, char); 5] = [
     ("Background", glyph::PALETTE),
     ("Device", glyph::SMARTPHONE),
@@ -16,7 +15,6 @@ const TABS: [(&str, char); 5] = [
     ("Elements", glyph::LAYOUT_GRID),
     ("Popouts", glyph::ZOOM_IN),
 ];
-/// Height of the left panel's actions under its list: a rule, two rows of buttons.
 const ACTIONS_HEIGHT: f32 = 98.;
 
 impl Studio {
@@ -113,7 +111,6 @@ impl Studio {
             .show_inside(ui, |ui| {
                 let area = kit::card(ui);
                 ui.set_clip_rect(ui.clip_rect().intersect(area));
-                // Build's left cards keep 10 inside their edge.
                 let inner = area.shrink(10.);
                 let actions_top = area.bottom() - ACTIONS_HEIGHT;
                 let mut top = ui.new_child(UiBuilder::new().id_salt("project-controls").max_rect(
@@ -445,7 +442,6 @@ impl Studio {
                     ui.disable();
                     ui.multiply_opacity(0.4);
                 }
-                // Build's properties card keeps 12 inside its edge.
                 let inner = area.shrink(12.);
                 let mut panel = ui.new_child(UiBuilder::new().id_salt("inspector").max_rect(inner));
                 panel.set_clip_rect(area.intersect(ui.clip_rect()));
@@ -521,7 +517,6 @@ impl Studio {
                 let index = project.selected_index;
                 let key = project.current().map_or("empty", |s| s.id.as_str());
                 let (w, h) = project.dimensions();
-                // Room above for the canvas tools, as Build's canvas.
                 let factor = ((area.width() - 30.).clamp(1., 400.) / w as f32)
                     .min((area.height() - 110.).clamp(1., 700.) / h as f32)
                     * self.document.zoom;
@@ -735,7 +730,6 @@ impl Studio {
                     }
                 }
                 let before = self.document.zoom;
-                // Build's canvas tools: the zoom pill and, beside it, the output size.
                 let tb = Rect::from_min_size(area.min + Vec2::new(16., 4.), Vec2::new(150., 36.));
                 kit::pill(ui, tb);
                 let mut x = tb.left() + 8.;

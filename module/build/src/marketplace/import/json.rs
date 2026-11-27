@@ -1,10 +1,3 @@
-//! The values a template is migrated as: JSON whose objects keep their keys in the order they were set, as the
-//! migration's rules expect (a key renamed goes last, a key replaced keeps its place), with integers and decimals
-//! told apart (`1` and `1.0` are different values of the export).
-//!
-//! `dumps` writes them as the archives of the former Python chain did (`json.dumps(v, ensure_ascii=False,
-//! separators=(",", ":"))`): the files given to the importer are the same text.
-
 use indexmap::IndexMap;
 use std::fmt::Write as _;
 
@@ -63,12 +56,10 @@ impl From<i64> for J {
     }
 }
 
-/// An object of `pairs`, in their order.
 pub fn obj<const N: usize>(pairs: [(&str, J); N]) -> J {
     J::Obj(pairs.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
 }
 
-/// `{key: <key>}`.
 pub fn key_ref(key: J) -> J {
     obj([("key", key)])
 }
@@ -110,7 +101,6 @@ impl J {
         matches!(self, J::Null)
     }
 
-    /// `self[key]` when `self` is an object holding it.
     pub fn get(&self, key: &str) -> Option<&J> {
         self.as_obj().and_then(|o| o.get(key))
     }
@@ -119,7 +109,6 @@ impl J {
         self.as_obj_mut().and_then(|o| o.get_mut(key))
     }
 
-    /// `self.get(key) or {}` read as an object (Python's `(x.get(k) or {}).get(…)`): the object, else an empty one.
     pub fn sub(&self, key: &str) -> &J {
         static EMPTY: std::sync::OnceLock<J> = std::sync::OnceLock::new();
         match self.get(key) {
@@ -128,12 +117,10 @@ impl J {
         }
     }
 
-    /// The object's key `key`, as a string.
     pub fn str_at(&self, key: &str) -> Option<&str> {
         self.get(key).and_then(J::as_str)
     }
 
-    /// Python's truth of a value: `None`, `False`, `0`, `""`, `[]` and `{}` are false.
     pub fn truthy(&self) -> bool {
         match self {
             J::Null => false,
@@ -146,7 +133,6 @@ impl J {
         }
     }
 
-    /// The elements of a list (none for anything else): Python's `for x in v or []` on a list.
     pub fn items(&self) -> &[J] {
         match self {
             J::Arr(a) => a,
@@ -154,7 +140,6 @@ impl J {
         }
     }
 
-    /// Python's `str(v)`.
     pub fn py_str(&self) -> String {
         match self {
             J::Str(s) => s.clone(),
@@ -162,7 +147,6 @@ impl J {
         }
     }
 
-    /// Python's `repr(v)`.
     pub fn py_repr(&self) -> String {
         match self {
             J::Null => "None".into(),
@@ -193,7 +177,6 @@ impl std::ops::Index<usize> for J {
     }
 }
 
-/// Python's `repr` of a string (the quotes it picks, the escapes of the characters it doesn't print).
 pub fn py_str_repr(s: &str) -> String {
     let quote = if s.contains('\'') && !s.contains('"') { '"' } else { '\'' };
     let mut out = String::with_capacity(s.len() + 2);
@@ -218,8 +201,6 @@ pub fn py_str_repr(s: &str) -> String {
     out
 }
 
-/// Python's `repr` of a float: the shortest digits that read back the same number, written plainly from 1e-4 to
-/// 1e16 (`0.0001`, `1e-05`, `1e+16`, `3.0`).
 pub fn float_repr(f: f64) -> String {
     if f.is_nan() {
         return "nan".into();
@@ -257,8 +238,6 @@ pub fn float_repr(f: f64) -> String {
     format!("{sign}{body}")
 }
 
-/// The shortest digits as Python picks them: of two as short that both read back the same number and lie as close
-/// to it (`514.81817626953125` between `…312` and `…313`), the even one (Rust's formatting takes the upper one).
 fn half_even(f: f64, digits: String, exp: i32) -> (String, i32) {
     let n = digits.len();
     let exact = |precision: usize| {
@@ -274,7 +253,6 @@ fn half_even(f: f64, digits: String, exp: i32) -> (String, i32) {
     if !(tail.starts_with('5') && tail[1..].bytes().all(|b| b == b'0')) {
         return (digits, exp);
     }
-    // Possibly a tie: the whole expansion says.
     (m, e) = exact(800);
     if e != exp || !(m.as_bytes()[n] == b'5' && m[n + 1..].bytes().all(|b| b == b'0')) {
         return (digits, exp);
@@ -289,7 +267,6 @@ fn half_even(f: f64, digits: String, exp: i32) -> (String, i32) {
     }
 }
 
-/// The value as Python's `json.dumps(v, ensure_ascii=False, separators=(",", ":"))` writes it.
 pub fn dumps(v: &J) -> String {
     let mut out = String::new();
     write_json(v, &mut out);
@@ -300,16 +277,12 @@ fn write_json(v: &J, out: &mut String) {
     write_any(v, out, false);
 }
 
-/// The value as JavaScript's `JSON.stringify(v)` writes it (the catalogue's files, as the former Node collector wrote
-/// them): numbers as JavaScript writes them, NaN and infinities as null.
 pub fn dumps_js(v: &J) -> String {
     let mut out = String::new();
     write_any(v, &mut out, true);
     out
 }
 
-/// JavaScript's `Number.prototype.toString()` of a finite number: the shortest digits that read back the same,
-/// without exponent from 1e-6 up to 1e21.
 pub fn js_number(f: f64) -> String {
     if f == 0.0 {
         return "0".into();
@@ -392,8 +365,6 @@ fn write_str(s: &str, out: &mut String) {
     out.push('"');
 }
 
-/// The value as Python's `json.dumps(v, indent=indent)` writes it (ASCII only, `", "` and `": "` between items when
-/// not indented): the cache's index and errors.
 pub fn dumps_ascii(v: &J, indent: Option<usize>) -> String {
     let mut out = String::new();
     write_ascii(v, indent, 0, &mut out);
@@ -450,8 +421,6 @@ fn write_ascii(v: &J, indent: Option<usize>, depth: usize, out: &mut String) {
     }
 }
 
-/// A JSON text read with its objects' keys in their order and its decimals read exactly (Python's `json.loads`;
-/// serde_json's quick reading of decimals is off by one unit in the last place for some).
 pub fn loads(text: &str) -> Result<J, String> {
     let mut p = Parser { b: text.as_bytes(), i: 0, text };
     p.ws();
@@ -632,7 +601,6 @@ impl Parser<'_> {
     }
 }
 
-/// The value as the app's JSON (`serde_json::Value`, its objects sorted by key).
 pub fn to_value(v: &J) -> serde_json::Value {
     use serde_json::Value;
     match v {
@@ -646,7 +614,6 @@ pub fn to_value(v: &J) -> serde_json::Value {
     }
 }
 
-/// The app's JSON as a value of the migration (objects in their sorted order).
 pub fn from_value(v: &serde_json::Value) -> J {
     use serde_json::Value;
     match v {

@@ -14,7 +14,6 @@ pub(crate) struct Capture<'a> {
     pub dark: bool,
 }
 
-/// Rasterize the native page renderer using the same pipeline as the canvas benchmark.
 pub(crate) fn render(
     project: &Project,
     page: &Page,
@@ -49,7 +48,6 @@ pub(crate) fn render(
     let mut textures = HashMap::new();
     let mut last = None;
 
-    // Fonts supplied by the renderer apply on the following pass.
     for _ in 0..3 {
         let mut input = egui::RawInput {
             screen_rect: Some(screen),

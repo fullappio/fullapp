@@ -1,11 +1,3 @@
-//! The Style Explorer, as the original's (filmed 2026-11-19, MECHANICS.md §18): the generation
-//! prompt in "Explore Styles" mode opens it at once with eight skeleton phone cards that fill
-//! side by side with the app's main screen in eight different style directions (the original
-//! had all eight in about 20 s). A sidebar explains it: hover a proposal to reveal its actions,
-//! More Like This makes nearby variations (a new group), Remix Colors shifts the palette at
-//! once, Prompt for Changes edits one, the ↻ regenerates one, Use This Style starts the full
-//! app in that style.
-
 use egui::{pos2, vec2, Align2, Color32, Context, CornerRadius, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
 
 use crate::ai;
@@ -17,17 +9,13 @@ use crate::model::*;
 use crate::render::{frame_background, paint_nodes, Paint};
 use crate::theme::{self, Theme};
 
-/// Proposals in one generation, as the original (8 cards).
 pub const FIRST_BATCH: usize = 8;
-/// Nearby variations made by More Like This.
 pub const MORE_BATCH: usize = 4;
-/// Card size of a phone proposal (the original's 300 × 655 cards, 33 px apart).
 const CARD_W: f32 = 300.0;
 const GAP: f32 = 33.0;
 const SIDEBAR_W: f32 = 330.0;
 
 pub struct Variant {
-    /// the style's name ("Zen Sanctuary"), the direction's until the AI names it
     pub name: String,
     pub direction: String,
     pub preset: String,
@@ -42,15 +30,11 @@ pub struct Explorer {
     pub idea: String,
     pub desktop: bool,
     pub variants: Vec<Variant>,
-    /// "Original styles", then "More like <name>" for each More Like This
     pub groups: Vec<String>,
     pub generations: usize,
-    /// the proposals shown dark (the sidebar's sun / moon)
     pub dark: bool,
-    /// the proposal whose "Prompt for Changes" box is open, and its text
     pub change_for: Option<usize>,
     pub change_text: String,
-    /// pictures attached to the app prompt, shown to the AI with every proposal
     pub refs: Vec<std::path::PathBuf>,
 }
 
@@ -65,7 +49,6 @@ fn preset_theme(name: &str) -> Theme {
 }
 
 impl App {
-    /// The app prompt in Explore Styles mode: open the explorer and ask for eight proposals.
     pub fn start_explorer(&mut self, idea: &str, desktop: bool) {
         let refs = self.take_attachments();
         let mut ex = Explorer { idea: idea.to_string(), desktop, variants: Vec::new(), groups: vec!["Original styles".into()], generations: 0, dark: false, change_for: None, change_text: String::new(), refs };
@@ -103,7 +86,6 @@ impl App {
         for k in 0..MORE_BATCH {
             let mut t = th.clone();
             if k > 0 {
-                // the nearby variations shift the accent a little each
                 t.remix(k as u64 * 23);
             }
             ex.variants.push(Variant { name: format!("{name} {}", k + 1), direction: direction.clone(), preset: preset.clone(), theme: t, root: None, busy: true, error: None, group: g });
@@ -205,7 +187,6 @@ impl App {
                 let mut job = egui::text::LayoutJob::default();
                 let plain = egui::TextFormat::simple(kit::body(kit::LABEL_SIZE), p.weak);
                 let strong = egui::TextFormat::simple(kit::semibold(kit::LABEL_SIZE), p.text);
-                // the first tip's key words are plain in the original; the others stand out
                 let (kf, pf) = if k == 0 { (plain.clone(), plain.clone()) } else { (strong.clone(), plain.clone()) };
                 job.append(pre, 0.0, pf.clone());
                 job.append(key, 0.0, kf);
@@ -302,13 +283,11 @@ impl App {
                     ui.ctx().request_repaint();
                 }
             });
-            // Pixabay asks for a mention wherever its photos appear
             if self.photos.take_shown() {
                 let r = ui.max_rect();
                 ui.painter().text(r.right_bottom() + vec2(-16.0, -12.0), Align2::RIGHT_BOTTOM, "Photos: Pixabay", kit::body(kit::SMALL_SIZE), p.faint);
             }
         });
-        // the "Prompt for Changes" box
         if let Some(i) = self.explorer.as_ref().and_then(|e| e.change_for) {
             let mut submit = false;
             let mut close = false;
@@ -370,8 +349,6 @@ impl App {
     }
 }
 
-/// A grey phone card while its proposal is being made: the original shows several layouts
-/// (a big picture, a list of rows, a profile with buttons), breathing like the frame skeleton.
 fn card_skeleton(painter: &egui::Painter, r: Rect, i: usize, now: f64) {
     painter.rect_filled(r, 10, Color32::from_rgb(0xF6, 0xF6, 0xF6));
     let pulse = crate::ui_canvas::skeleton_pulse(now % 3.0 + 0.7);
@@ -409,7 +386,6 @@ fn card_skeleton(painter: &egui::Painter, r: Rect, i: usize, now: f64) {
             painter.rect_filled(at(154.0, 568.0, 132.0, 36.0), rr, c(1.0));
         }
     }
-    // the tab bar dots
     for k2 in 0..4 {
         painter.rect_filled(at(52.0 + k2 as f32 * 58.0, 617.0, 20.0, 20.0), rr, c(1.0));
     }
@@ -420,15 +396,11 @@ fn frosted(painter: &egui::Painter, r: Rect, radius: u8) {
     painter.rect_stroke(r, radius, Stroke::new(1.0, Color32::from_rgba_unmultiplied(0xFF, 0xFF, 0xFF, 200)), StrokeKind::Inside);
 }
 
-/// The actions over a hovered proposal: a frosted strip at the top with ↻ (regenerate), and a
-/// frosted panel at the bottom with More Like This, Remix Colors, Prompt for Changes and the
-/// black Use This Style button.
 fn card_overlay(ui: &mut Ui, r: Rect, i: usize, name: &str, prompting: bool) -> Option<(usize, &'static str)> {
     let painter = ui.painter().clone();
     let mut out = None;
     let top = Rect::from_min_size(r.min + vec2(8.0, 6.0), vec2(r.width() - 16.0, 44.0));
     frosted(&painter, top, 10);
-    // the style's name at the left of the strip (the original's "Otl Aicher Yoga Functionalism")
     let mut job = egui::text::LayoutJob::simple_singleline(name.to_string(), kit::semibold(kit::BODY_SIZE), Color32::from_rgb(0x1A, 0x1A, 0x1C));
     job.wrap.max_width = top.width() - 54.0;
     job.wrap.max_rows = 1;

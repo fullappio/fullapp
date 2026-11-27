@@ -1,16 +1,3 @@
-//! APP SETTINGS › Authentication as FlutterFlow Studio 7.2.44 draws it, measured on its captures
-//! (evidence/settings-parite-20261121/flutterflow/03-app-settings/01-authentication, 1600×1000): Enable
-//! Authentication, the type (Unset, Firebase, Supabase, Custom) and its banner, the Initial Page card, the Sign In
-//! Providers guides with Facebook's fields, the Custom Authentication Settings and the label tooltips; the problems
-//! the original lists for them; their effect on the exported code (the opening page, Custom authentication's
-//! session kept on the device, Facebook's keys in AndroidManifest.xml, strings.xml and Info.plist).
-//!
-//! The settings (`project.settings`): `auth.enabled`; `auth.type` (« Unset », « Firebase Auth », « Supabase »,
-//! « Custom »; a project without the key is an older one, read as Firebase Auth as everywhere else); `auth.entry_page`
-//! (« » while no page is chosen here, else the page's id, which also becomes `project.initial_page`; a project without
-//! the key is an older one whose entry page is `project.initial_page`); `app.logged_in_page`;
-//! `auth.facebook_app_name`, `auth.facebook_app_id`, `auth.facebook_client_token`; `auth.persist`,
-//! `auth.secure_storage`, `auth.associate_data`, `auth.user_data_type`.
 use crate::studio::FlowApp;
 use fullapp_ui::control::*;
 use crate::setting::control::{open_section, text_setting};
@@ -18,7 +5,6 @@ use crate::core::model::Project;
 use crate::core::project_setting as setting;
 use egui::{pos2, vec2, Align2, Id, Rect, Ui};
 
-/// The types as they are kept (`auth.type`) and as the list names them.
 pub const TYPES: [(&str, &str); 3] = [("Firebase Auth", "Firebase"), ("Supabase", "Supabase"), ("Custom", "Custom")];
 pub const UNSET: &str = "Unset";
 
@@ -34,7 +20,6 @@ pub const TIP_PERSIST: &str = "Switch on to persist authentication data so that 
 pub const TIP_SECURE: &str = "Encrypt the persisted authentication token, refresh token, and user data using platform secure storage: Keychain on iOS, Keystore-backed encrypted storage on Android, and encrypted browser storage on Web.\n\nThis is separate from \"Secure Persisted Fields\" on the App Values page, which only covers persisted App State fields, not Custom Authentication session data.\n\nNote: on Web, encrypted storage does not protect against malicious JavaScript already running in your app's origin. For the highest security on Web, consider having your backend set the session as an HttpOnly cookie instead of returning it in the response body.";
 pub const TIP_ASSOCIATE: &str = "Switch on to associate user data with a specific Data Type. If set, you'll be able to set the corresponding fields in the \"Sign In\" action and then use these fields throughout your app via the \"Authenticated User\" variable.";
 
-// The original's messages (banners and issues panel, captures 03, 05, 08, 24, 25, 36).
 pub const CHOOSE_TYPE: &str = "Choose an authentication type to set up sign in.";
 pub const SAME_PAGES: &str = "Entry Page and Logged In Page should be different.";
 pub const ERROR_NO_TYPE: &str = "Auth Setup — Choose an authentication type to set up sign in.";
@@ -45,7 +30,6 @@ pub const ERROR_FIREBASE: &str = "Firebase Setup — Project uses Firebase Auth 
 pub const ERROR_SUPABASE: &str = "Supabase Setup — Supabase must be enabled in order to use Supabase Auth.";
 pub const ERROR_DATA_TYPE: &str = "Auth Setup — Authentication specifies user data type that does not exist.";
 
-/// The Sign In Providers' guides: name, icon (font, glyph), Tutorial and Docs links (Tutorial empty: none).
 struct Provider { name: &'static str, brand: bool, glyph: char, tutorial: &'static str, docs: &'static str }
 const FIREBASE_PROVIDERS: [Provider; 6] = [
     Provider { name: "Google", brand: true, glyph: '\u{f1a0}', tutorial: "https://www.youtube.com/watch?v=xRrN0sXsAJ0", docs: "https://docs.flutterflow.io/integrations/authentication/firebase/google-auth/" },
@@ -61,19 +45,13 @@ const SUPABASE_PROVIDERS: [Provider; 3] = [
     Provider { name: "Email", brand: false, glyph: '\u{e10f}', tutorial: "", docs: "https://docs.flutterflow.io/integrations/authentication/supabase/email-auth/" },
 ];
 
-// ------------------------------------------------------------------------------------------------ the settings
-
 pub fn enabled(p: &Project) -> bool { setting::auth::ENABLED.on(p) }
 
-/// The type kept: « Unset », « Firebase Auth », « Supabase » or « Custom » (an older project without the key:
-/// Firebase Auth, as the rest of FullApp reads it).
 pub fn auth_type(p: &Project) -> String {
     let t = setting::auth::TYPE.get(p);
     if TYPES.iter().any(|(k, _)| *k == t) { t } else { UNSET.into() }
 }
 
-/// Enable Authentication: turned on for the first time (no type kept yet), the type is Unset and no Entry Page is
-/// chosen, as in the original; turned off, the type, the pages and the Custom settings stay (they come back).
 pub fn set_enabled(p: &mut Project, on: bool) {
     setting::auth::ENABLED.set(p, on);
     if on && !setting::auth::TYPE.is_set(p) {
@@ -82,20 +60,16 @@ pub fn set_enabled(p: &mut Project, on: bool) {
     }
 }
 
-/// A page the lists offer: one of the app's, or one of a library it depends on (Project Dependencies), kept as the
-/// library's id and the page's name since the library's pages get their ids when the export adds them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PageRef { Page(u64), Library(String, String) }
 const LIBRARY_REF: &str = "library:";
 
-/// The pages of the libraries the project depends on, (library id, page name), as their content was kept.
 pub fn library_pages(p: &Project) -> Vec<(String, String)> {
     crate::setting::project_setup::dependency::model::library_deps(p).into_iter()
         .filter_map(|d| crate::setting::project_setup::dependency::model::vendored(p, &d.id).map(|c| (d.id, c)))
         .flat_map(|(id, c)| c.pages.into_iter().map(move |page| (id.clone(), page.name)))
         .collect()
 }
-/// A library page as the original lists it: « waveform_display_qz4b4f.WaveformDemo ».
 pub fn library_label(id: &str, page: &str) -> String { format!("{}.{}", id.replace('-', "_"), page) }
 fn library_ref(p: &Project, value: &str) -> Option<PageRef> {
     let (id, page) = value.strip_prefix(LIBRARY_REF)?.split_once('/')?;
@@ -105,8 +79,6 @@ fn ref_value(r: &PageRef) -> String {
     match r { PageRef::Page(id) => id.to_string(), PageRef::Library(id, page) => format!("{LIBRARY_REF}{id}/{page}") }
 }
 
-/// The Entry Page chosen here: a library page, else the app's entry page (`project.initial_page`) once one is
-/// chosen; none while the key is kept empty (« No page selected ») or names a library page no longer there.
 pub fn entry_page(p: &Project) -> Option<PageRef> {
     let v = setting::auth::ENTRY_PAGE.raw(p).map(|v| v.trim().to_string());
     if let Some(v) = &v {
@@ -115,14 +87,11 @@ pub fn entry_page(p: &Project) -> Option<PageRef> {
     }
     p.page(p.initial_page).map(|page| PageRef::Page(page.id))
 }
-/// Choosing an app page makes it the app's entry page too (App Details' Entry Page).
 pub fn set_entry_page(p: &mut Project, r: PageRef) {
     setting::auth::ENTRY_PAGE.set(p, ref_value(&r));
     if let PageRef::Page(id) = r { p.initial_page = id; }
 }
 
-/// The Logged In Page (`app.logged_in_page`: a page's id, a library page's reference; an older project may keep
-/// the page's name).
 pub fn logged_in_page(p: &Project) -> Option<PageRef> {
     let v = setting::app::LOGGED_IN_PAGE.get(p);
     let v = v.trim();
@@ -132,8 +101,6 @@ pub fn logged_in_page(p: &Project) -> Option<PageRef> {
 }
 pub fn set_logged_in_page(p: &mut Project, r: PageRef) { setting::app::LOGGED_IN_PAGE.set(p, ref_value(&r)); }
 
-/// Once the export has added the libraries' pages (crate::setting::project_setup::dependency::model::with_libraries, `merged`), the library
-/// pages chosen here become the app's: the Entry Page its entry page, the Logged In Page its page's id.
 pub fn resolve_library_pages(merged: &mut Project) {
     let find = |p: &Project, v: &str| -> Option<u64> {
         let (_, page) = v.strip_prefix(LIBRARY_REF)?.split_once('/')?;
@@ -148,21 +115,18 @@ pub fn resolve_library_pages(merged: &mut Project) {
     }
 }
 
-/// Whether Firebase has been set up (Settings › Firebase: a project), and whether its config files are there.
 pub fn firebase_set_up(p: &Project) -> bool { crate::action::online::firebase(p) }
 fn firebase_files(p: &Project) -> bool {
     firebase_set_up(p) && (crate::run::local_backend::firebase(p) || !setting::firebase::ANDROID_CONFIG.is_blank(p) || !setting::firebase::IOS_CONFIG.is_blank(p))
 }
 pub fn supabase_set_up(p: &Project) -> bool { crate::action::online::supabase(p) }
 
-/// The Data Type associated with the signed-in user (Custom, Associate User Data Type), when it exists.
 pub fn user_data_type(p: &Project) -> Option<&crate::core::model::DataType> {
     if !setting::auth::ASSOCIATE_DATA.on(p) { return None; }
     let name = setting::auth::USER_DATA_TYPE.get(p);
     p.data_types.iter().find(|d| d.name == name)
 }
 
-/// The problems the original's issues panel lists for these settings (2 error, 1 warning).
 pub fn issues(p: &Project) -> Vec<(u8, String)> {
     let mut v = vec![];
     if !enabled(p) { return v; }
@@ -181,12 +145,9 @@ pub fn issues(p: &Project) -> Vec<(u8, String)> {
     v
 }
 
-// ------------------------------------------------------------------------------------------------ the page
-
 const LABEL_ROW: f32 = 16.0;
 const LABEL_GAP: f32 = 5.5;
 const FIELD: f32 = 32.0;
-/// A column of the cards (433…753), the gap between two, the card's width (409…1449).
 const CARD_COLUMN: f32 = 320.0;
 const CARD_GAP: f32 = 16.0;
 
@@ -213,7 +174,6 @@ fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     }
     if !on { space(ui, 20.0); return; }
 
-    // Authentication Type: Unset until a type is chosen (Unset is not an option of the list).
     space(ui, 20.0);
     let r = row(ui, LABEL_ROW);
     label(ui, x, r.center().y, "Authentication Type", false);
@@ -259,11 +219,9 @@ fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     space(ui, 40.0);
 }
 
-/// A switch at the page's left edge (Enable Authentication): its label 42 after the switch's left edge.
 pub fn top_switch(ui: &mut Ui, x: f32, id: Id, label_text: &str, value: bool, info_tip: Option<&str>) -> Option<bool> {
     switch_line(ui, x, id, label_text, value, true, info_tip, 42.0, 285.0)
 }
-/// A switch in a card: its label 38 after the switch's left edge.
 fn card_switch(ui: &mut Ui, x: f32, id: Id, label_text: &str, value: bool, enabled: bool, info_tip: Option<&str>) -> Option<bool> {
     switch_line(ui, x, id, label_text, value, enabled, info_tip, 38.0, 285.0)
 }
@@ -296,7 +254,6 @@ fn initial_page(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     space(ui, LABEL_GAP);
     let r = row(ui, FIELD);
     let p = app.project.scope();
-    // The app's pages, then the pages of the libraries it depends on.
     let refs: Vec<PageRef> = p.pages.iter().map(|page| PageRef::Page(page.id))
         .chain(library_pages(p).into_iter().map(|(id, page)| PageRef::Library(id, page))).collect();
     let names: Vec<String> = refs.iter().map(|r| match r {
@@ -313,7 +270,6 @@ fn initial_page(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     if let Some(i) = select_with(ui, Rect::from_min_size(pos2(x + CARD_COLUMN + CARD_GAP, r.top()), vec2(CARD_COLUMN, FIELD)), Id::new("auth.logged_in_page"), li, &options, "No page selected", SelectStyle::AUTHENTICATION) {
         set_logged_in_page(p, refs[i].clone());
     }
-    // The banner while both are the same, both unchosen included.
     if entry_page(p) == logged_in_page(p) {
         space(ui, 13.0);
         notice(ui, x, NoticeStyle::WARNING, SAME_PAGES, "", Id::new("auth-same-pages"));
@@ -347,7 +303,6 @@ fn providers(p: &mut Project, ui: &mut Ui, x: f32, firebase: bool) {
         }
     }
     if !firebase { return; }
-    // Facebook's keys (no check: « abc » and « -1 » are kept as typed).
     space(ui, 25.5);
     let r = row(ui, 15.0);
     caps(ui, x, r.center().y, "FACEBOOK", CapsStyle::AUTHENTICATION);
@@ -370,7 +325,6 @@ fn custom(p: &mut Project, ui: &mut Ui, x: f32) {
     space(ui, 18.0);
     if let Some(v) = card_switch(ui, x, Id::new(setting::auth::PERSIST.name()), "Persist Auth Sessions", persist, true, Some(TIP_PERSIST)) { setting::auth::PERSIST.set(p, v); }
     space(ui, 10.0);
-    // Greyed and inert while sessions are not persisted; it keeps its value.
     if let Some(v) = card_switch(ui, x, Id::new(setting::auth::SECURE_STORAGE.name()), "Store Auth Session Securely", secure, persist, Some(TIP_SECURE)) { setting::auth::SECURE_STORAGE.set(p, v); }
     space(ui, 10.0);
     if let Some(v) = card_switch(ui, x, Id::new(setting::auth::ASSOCIATE_DATA.name()), "Associate User Data Type", associate, true, Some(TIP_ASSOCIATE)) { setting::auth::ASSOCIATE_DATA.set(p, v); }
@@ -393,12 +347,8 @@ fn custom(p: &mut Project, ui: &mut Ui, x: f32) {
     }
 }
 
-// ------------------------------------------------------------------------------------------------ the export
-
 fn xml(s: &str) -> String { s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;") }
 
-/// lib/main.dart (crate::export::codegen::main_file) with these settings: with authentication on and a Logged In Page, a
-/// signed-in user opens on it, a signed-out one on the Entry Page.
 pub fn main_dart(p: &Project, main: String) -> String {
     if !enabled(p) || auth_type(p) == UNSET { return main; }
     let Some(logged) = logged_in_page(p).and_then(|r| match r { PageRef::Page(id) => p.page(id), PageRef::Library(..) => None }) else { return main };
@@ -410,12 +360,8 @@ pub fn main_dart(p: &Project, main: String) -> String {
         &format!("      initialRoute: {}.loggedIn ? {logged}.routeName : {entry}.routeName,\n", n.variable_services), 1)
 }
 
-/// Custom authentication's session as crate::editor::data::variable_sources writes it (kept in memory).
 const MEMORY_SESSION: &str = "  void signIn({String? token, String? refreshToken, DateTime? expiry, String? userId, dynamic userData}) {\n    authToken = token ?? '';\n    authRefreshToken = refreshToken ?? '';\n    authTokenExpiry = expiry;\n    authUserId = userId ?? '';\n    authUserData = userData;\n    notifyListeners();\n  }\n";
 
-/// lib/core/variable_sources.dart with Custom authentication's settings: Persist Auth Sessions keeps the session on
-/// the device and gives it back when the app starts (Store Auth Session Securely: flutter_secure_storage, else
-/// shared_preferences); Associate User Data Type keeps the user data as that Data Type's map.
 pub fn session_dart(p: &Project, text: &mut String) {
     if !crate::editor::data::variable_sources::custom_auth(p) || !text.contains(MEMORY_SESSION) { return; }
     let data = match user_data_type(p) {
@@ -469,7 +415,6 @@ pub fn session_dart(p: &Project, text: &mut String) {
     *text = text.replacen(MEMORY_SESSION, &session, 1);
 }
 
-/// The packages these settings add (crate::setting::project_setup::dependency::model::detected_dependencies).
 pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> {
     let mut v = vec![];
     if crate::editor::data::variable_sources::custom_auth(p) && setting::auth::PERSIST.on(p) {
@@ -482,7 +427,6 @@ pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> 
     v
 }
 
-/// Facebook's keys when the app signs in with Firebase and Facebook App ID is set: (app id, client token, name).
 fn facebook(p: &Project) -> Option<(String, String, String)> {
     if !enabled(p) || auth_type(p) != "Firebase Auth" { return None; }
     let id = setting::auth::FACEBOOK_APP_ID.str(p).trim().to_string();
@@ -492,16 +436,12 @@ fn facebook(p: &Project) -> Option<(String, String, String)> {
     Some((id, setting::auth::FACEBOOK_CLIENT_TOKEN.str(p).trim().to_string(), name))
 }
 
-/// android/app/src/main/res/values/strings.xml's lines for Facebook (the manifest names them).
 pub fn android_strings(p: &Project) -> String {
     let Some((id, token, _)) = facebook(p) else { return String::new() };
     let s = crate::export::platform_scaffold::android_string;
     format!("    <string name=\"facebook_app_id\">{}</string>\n    <string name=\"fb_login_protocol_scheme\">fb{}</string>\n    <string name=\"facebook_client_token\">{}</string>\n", s(&id), s(&id), s(&token))
 }
 
-/// AndroidManifest.xml and Info.plist (crate::editor::code::file_editor::render) with Facebook's keys: the SDK's meta-data in the
-/// manifest; FacebookAppID, FacebookClientToken, FacebookDisplayName, the `fb<id>` URL scheme and the schemes the SDK
-/// queries in Info.plist. Already there (a source written by hand), nothing is added.
 pub fn platform_file(p: &Project, path: &str, source: String) -> String {
     let Some((id, _, name)) = facebook(p) else { return source };
     match path {
@@ -542,8 +482,6 @@ pub(crate) mod tests {
         files.iter().find(|f| f.path == path || f.path.ends_with(path)).map(|f| f.text.as_str()).unwrap_or_else(|| panic!("no {path}"))
     }
 
-    /// A blank « mytesta » with SecondPage, authentication on (Custom, sessions kept securely, a user Data Type), as
-    /// the Flutter build check uses it.
     pub fn sample(kind: &str) -> Project {
         let mut p = project_from_template("Blank", "mytesta");
         let mut second = Page::new("SecondPage");
@@ -590,7 +528,6 @@ pub(crate) mod tests {
         set_enabled(&mut p, false);
         set_enabled(&mut p, true);
         assert_eq!((auth_type(&p).as_str(), setting::auth::PERSIST.or(&p, "")), ("Custom", "false".into()));
-        // An older project (type absent, authentication on) stays Firebase; its entry page is the app's.
         let mut old = project_from_template("Blank", "old");
         setting::auth::ENABLED.set(&mut old, true);
         assert_eq!(auth_type(&old), "Firebase Auth");
@@ -623,7 +560,6 @@ pub(crate) mod tests {
         p.data_types.push(DataType { name: "Member".into(), fields: vec![Variable::new("email", VarType::String, "")], folder: String::new() });
         setting::auth::USER_DATA_TYPE.set(&mut p, "Member");
         assert!(!issues(&p).contains(&(2, ERROR_DATA_TYPE.to_string())));
-        // In the project's list of problems (the status bar's).
         let all: Vec<String> = crate::core::diagnostics::of_project(&p).into_iter().map(|d| d.message).collect();
         assert!(all.contains(&WARNING_SAME.to_string()), "{all:?}");
         set_enabled(&mut p, false);
@@ -652,7 +588,6 @@ pub(crate) mod tests {
         let home = same.pages[0].id;
         setting::app::LOGGED_IN_PAGE.set(&mut same, home.to_string());
         assert!(file(&crate::export::codegen::all_files(&same), "lib/main.dart").contains("initialRoute: HomePage.routeName,"));
-        // The entry page chosen here is the app's entry page.
         let mut q = p.clone();
         let second = q.pages[1].id;
         set_entry_page(&mut q, PageRef::Page(second));
@@ -692,26 +627,22 @@ pub(crate) mod tests {
         assert_eq!(library_label(id, "WaveformDemo"), "waveform_display_qz4b4f.WaveformDemo");
         let waveform = PageRef::Library(id.into(), "WaveformDemo".into());
         let (home, second) = (p.pages[0].id, p.pages[1].id);
-        // Kept as the library and the page's name, read back after saving.
         set_entry_page(&mut p, waveform.clone());
         assert_eq!(p.initial_page, home, "the app's own entry page is not a library page");
         let back = project_from_json(&project_to_json(&p)).unwrap();
         assert_eq!((entry_page(&back), logged_in_page(&back)), (Some(waveform.clone()), Some(PageRef::Page(second))));
         assert!(!issues(&back).iter().any(|i| i.1 == ERROR_ENTRY));
-        // The export: the library's page, once added to the app, is the page signed-out users open on.
         let n = &crate::export::codegen::Names::STANDARD;
         let files = crate::export::codegen::all_files(&back);
         let main = file(&files, "lib/main.dart");
         let class = n.page_class("WaveformDemo");
         assert!(main.contains(&format!("initialRoute: variableServices.loggedIn ? SecondPage.routeName : {class}.routeName,")), "{main}");
         assert!(main.contains(&format!("'/': (context) => const {class}(),")) && main.contains(&format!("root: {class}.routeName")), "{main}");
-        // As the Logged In Page.
         set_entry_page(&mut p, PageRef::Page(home));
         set_logged_in_page(&mut p, waveform.clone());
         assert_eq!(setting::app::LOGGED_IN_PAGE.get(&p), "library:waveform-display-qz4b4f/WaveformDemo");
         let main = file(&crate::export::codegen::all_files(&p), "lib/main.dart").to_string();
         assert!(main.contains(&format!("initialRoute: variableServices.loggedIn ? {class}.routeName : HomePage.routeName,")), "{main}");
-        // Both the same library page: the warning; a library no longer there: no page selected.
         set_entry_page(&mut p, waveform.clone());
         assert!(issues(&p).contains(&(1, WARNING_SAME.to_string())));
         setting::app::LOGGED_IN_PAGE.set(&mut p, "library:gone-abcdef/Page");
@@ -736,7 +667,6 @@ pub(crate) mod tests {
         assert!(roxmltree::Document::parse_with_options(plist, roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() }).is_ok());
         assert!(roxmltree::Document::parse(manifest).is_ok());
         assert!(crate::editor::code::file_editor::project_errors(&p).is_empty());
-        // Not Firebase, or no App ID: nothing.
         let mut custom = p.clone();
         setting::auth::TYPE.set(&mut custom, "Custom");
         let files = crate::editor::code::file_editor::export_files(&custom);
@@ -751,7 +681,6 @@ fn write_authentication_sample() {
     let out = std::env::var("FULLAPP_SAMPLE_OUT").expect("FULLAPP_SAMPLE_OUT");
     let kind = std::env::var("FULLAPP_AUTH_TYPE").unwrap_or_else(|_| "Custom".into());
     let mut p = tests::sample(&kind);
-    // Push Notifications on with scheduling, its action used (Firebase Auth samples).
     setting::push::ENABLED.set(&mut p, true);
     setting::push::SCHEDULING.set(&mut p, true);
     setting::push::GRANULARITY.set(&mut p, "5 minutes");
@@ -762,7 +691,6 @@ fn write_authentication_sample() {
     c.params.insert("message".into(), "World".into());
     c.params.insert("scheduled_time".into(), "2026-12-01T09:30:00".into());
     p.pages[0].on_load.push(crate::core::model::Action::Do(c));
-    // A library page (Audio Waveform Display) as the Logged In Page.
     let lib = crate::core::model::project_from_json(&std::fs::read_to_string(&*crate::repo::root().join("golden/settings_parity/project/audio_waveform_display.json").to_string_lossy().into_owned()).unwrap()).unwrap();
     crate::setting::project_setup::dependency::model::add_library(&mut p, &lib).unwrap();
     set_logged_in_page(&mut p, PageRef::Library("waveform-display-qz4b4f".into(), "WaveformDemo".into()));

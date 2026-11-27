@@ -225,7 +225,6 @@ fn overflow_can_hide_and_open_modules_and_home_resets_the_project() {
     let mut app = fixture(&ctx);
     click(&ctx, &mut app, NARROW, chrome::OVERFLOW_ICON);
     for _ in 0..2 {
-        // egui keeps its debug options only in debug builds (`cargo test --release` compiles without them).
         #[cfg(debug_assertions)]
         ctx.all_styles_mut(|style| style.debug.show_interactive_widgets = true);
         frame(&ctx, &mut app, NARROW, vec![]);
@@ -355,7 +354,6 @@ fn lazy_open_and_failed_writes_keep_the_project_and_module_available_for_retry()
     send(&mut app, &ctx, Request::Activate(ModuleId::Build));
     fs::remove_file(&document).unwrap();
     fs::remove_dir(&dirs.design).unwrap();
-    // Activating does not reopen a successfully loaded module, even if its sidecar vanished.
     send(&mut app, &ctx, Request::Activate(ModuleId::Design));
     assert_eq!(app.studios.borrow_mut().active(), ModuleId::Design);
     send(&mut app, &ctx, Request::Dashboard);
@@ -401,7 +399,6 @@ fn demo_activation_does_not_open_sidecars() {
     assert_eq!(app.studios.borrow_mut().active(), ModuleId::Design);
 }
 
-/// Font sizes of the words painted in `area`, icon glyphs left out.
 fn text_sizes(output: &egui::FullOutput, area: egui::Rect) -> Vec<(String, f32)> {
     output
         .shapes

@@ -1,18 +1,3 @@
-//! GENERAL › Nav Bar & App Bar as FlutterFlow Studio 7.2.44 draws it (evidence/settings-parite-20261121/flutterflow/
-//! 01-general/03-nav-bar-app-bar): the Nav Bar section (Show Nav Bar, its responsive visibility; with two pages or
-//! more the Layout card — Nav Bar Style and its preview — and the Styling card of that style; the Pages card with
-//! each page's label and icons) and the App Bar section (Add App Bar on new pages, its responsive visibility, and
-//! the Styling card: TYPE, STYLE, ICON, TEXT).
-//!
-//! Settings (`project.settings`): navbar.visibility, navbar.style, navbar.background / selected / unselected /
-//! indicator / border, navbar.labels_selected / labels_unselected, navbar.border_width, navbar.radius,
-//! navbar.button_radius, navbar.gap, navbar.animation_ms, navbar.alignment, navbar.unselected_border, navbar.haptic,
-//! navbar.safe_area, navbar.width (+ navbar.width_unit), navbar.elevation, navbar.button_margin /
-//! navbar.button_padding (« l,t,r,b »), navbar.component, navbar.order; each page's `nav_item` and `nav_style`;
-//! appbar.show, appbar.visibility, appbar.type, appbar.height (+ appbar.height_unit), appbar.elevation,
-//! appbar.background, appbar.back_icon, appbar.icon_size, appbar.icon_color, appbar.font_family, appbar.title_size,
-//! appbar.title_color, appbar.text_style. Their effect on the exported code: codegen::main_file (the nav bar) and
-//! codegen::page (each page's app bar, settings_visual::apply_app_bar_default for new pages).
 use crate::studio::{Editing, FlowApp, LeftTab};
 use fullapp_ui::control::*;
 use crate::setting::control::{color_field_at, color_of, number_field};
@@ -43,7 +28,6 @@ pub const ALIGNMENTS: [(&str, &str); 6] = [
     ("Space Around", "Space Around. Place the free space evenly between the child elements with some extra space at the beginning and end."),
     ("Space Between", "Space Between. Place the free space evenly between the child elements."),
 ];
-/// The device glyphs of the responsive buttons (Lucide: smartphone, tablet, tablet landscape, monitor).
 const DEVICES: [char; 4] = ['\u{e163}', '\u{e17e}', '\u{e1cd}', '\u{e11d}'];
 
 const COL: f32 = 280.0;
@@ -71,27 +55,22 @@ pub fn app_bar_type(p: &Project) -> &'static str {
     APP_BAR_TYPES.iter().copied().find(|x| *x == t).unwrap_or(APP_BAR_TYPES[0])
 }
 
-/// The App Bar's back icon (an icon picker value): « arrow_back_rounded » unless chosen.
 pub fn back_icon(p: &Project) -> String {
     let v = setting::appbar::BACK_ICON.get(p);
     if !v.is_empty() { return v; }
     match setting::appbar::BACK.or(p, "").as_str() { "Chevron" => "chevron_left_rounded".into(), _ => "arrow_back_rounded".into() }
 }
 
-/// The App Bar's title style: the theme style chosen (Headline Medium), or « Custom ».
 pub fn text_style(p: &Project) -> String { setting::appbar::TEXT_STYLE.or(p, "Headline Medium") }
 
-/// The App Bar's title size, colour and family: the theme style's unless Custom; the fields override them.
 pub fn title_size(p: &Project) -> Option<f32> {
     let v = setting::appbar::TITLE_SIZE.get(p);
     if text_style(p) == "Custom" { return v.trim().parse().ok(); }
     v.trim().parse().ok().or(Some(22.0))
 }
 
-/// A new nav bar item: « Home » and the outlined home icon (the original gives every page added the same).
 pub fn new_item() -> NavItem { NavItem { label: "Home".into(), icon: "home_outlined".into() } }
 
-/// Margin or padding of the nav buttons: left, top, right, bottom (« 4 » alone for all four).
 pub fn sides(p: &Project, key: &setting::Key) -> Option<[f32; 4]> {
     let v = key.or(p, "");
     let parts: Vec<Option<f32>> = v.split(',').map(|s| s.trim().parse::<f32>().ok().filter(|v| v.is_finite())).collect();
@@ -101,8 +80,6 @@ pub fn sides(p: &Project, key: &setting::Key) -> Option<[f32; 4]> {
         _ => None,
     }
 }
-
-// ------------------------------------------------------------------------------------------------ the page
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     let card_rect = ui.ctx().data(|d| d.get_temp::<Rect>(Id::new("settings_card_rect"))).unwrap_or_else(|| ui.max_rect());
@@ -123,7 +100,6 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     });
 }
 
-/// The icons a Dart file generated with an icon font declares: `static const IconData name = IconData(0xe800, …)`.
 pub fn dart_icons(dart: &str) -> Vec<(String, u32)> {
     let mut out = vec![];
     for line in dart.lines() {
@@ -138,8 +114,6 @@ pub fn dart_icons(dart: &str) -> Vec<(String, u32)> {
     out
 }
 
-/// Add Custom Icons (the icon picker's Custom tab): the icon font, then the Dart file generated with it; Add icons
-/// keeps the font (« theme.icon_fonts ») and its icons (« theme.icons »).
 fn custom_icons_dialog(app: &mut FlowApp, ui: &mut Ui) -> bool {
     let id = Id::new("add-custom-icons-dialog");
     let mut font: Option<String> = ui.data(|d| d.get_temp::<String>(id.with("font")));
@@ -199,7 +173,6 @@ fn custom_icons_dialog(app: &mut FlowApp, ui: &mut Ui) -> bool {
 }
 
 fn content(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
-    // The icon picker's « Add icons »: the dialog over this page.
     let dialog = Id::new("add-custom-icons-open");
     if ui.ctx().data_mut(|d| d.remove_temp::<bool>(Id::new(crate::editor::property::icon_picker::OPEN_CUSTOM_ICONS))).unwrap_or(false) { ui.data_mut(|d| d.insert_temp(dialog, true)); }
     if ui.data(|d| d.get_temp::<bool>(dialog).unwrap_or(false)) && !custom_icons_dialog(app, ui) { ui.data_mut(|d| d.remove::<bool>(dialog)); }
@@ -207,7 +180,6 @@ fn content(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
         &[(fullapp_ui::control::icon::PLAY, "Tutorial", TUTORIAL), (fullapp_ui::control::icon::BOOK_OPEN, "Docs", DOCS)]);
     block(ui, ui.available_width(), 17.5);
     if section_title(ui, "nav-bar", "Nav Bar") { nav_bar(app, ui); } else { block(ui, ui.available_width(), 9.5); }
-    // The rule between the two sections, across the page's card.
     let r = block(ui, ui.available_width(), 1.0);
     ui.painter().hline(inner.x_range(), r.top() + 0.5, Stroke::new(1.0, Color32::from_rgb(0x1B, 0x1D, 0x20)));
     block(ui, ui.available_width(), 13.0);
@@ -215,7 +187,6 @@ fn content(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
     block(ui, ui.available_width(), 38.0);
 }
 
-/// « Nav Bar ⌄ »: bold, foldable, 18 high.
 fn section_title(ui: &mut Ui, id: &str, title: &str) -> bool {
     let key = Id::new(("nav-bar-section", id));
     let open = !ui.ctx().data_mut(|d| d.get_persisted::<bool>(key).unwrap_or(false));
@@ -230,7 +201,6 @@ fn section_title(ui: &mut Ui, id: &str, title: &str) -> bool {
 
 pub fn switch(ui: &mut Ui, id: Id, center: egui::Pos2, on: bool) -> bool { switch_at(ui, center.x - 15.0, center.y, id, on).is_some() }
 
-/// « Responsive Visibility » and its four device buttons from `x` (pitch 40, 30 × 32, the active ones filled).
 fn visibility_row(ui: &mut Ui, id: &str, x: f32, cy: f32, value: &mut crate::export::responsive::Visibility) -> bool {
     let l = text(ui, pos2(x, cy), Align2::LEFT_CENTER, "Responsive Visibility", regular(BODY), MUTED);
     let mut changed = false;
@@ -245,8 +215,6 @@ fn visibility_row(ui: &mut Ui, id: &str, x: f32, cy: f32, value: &mut crate::exp
     }
     changed
 }
-
-// ------------------------------------------------------------------------------------------------ Nav Bar
 
 fn nav_bar(app: &mut FlowApp, ui: &mut Ui) {
     let left = ui.cursor().left();
@@ -318,7 +286,6 @@ fn layout(app: &mut FlowApp, ui: &mut Ui) {
     ui.allocate_rect(Rect::from_min_max(pos2(left, top), pos2(left + 10.0, bottom)), Sense::hover());
 }
 
-/// The nav bar as the app draws it, in `r`: one icon per page (the first selected), labels when shown.
 fn preview(ui: &Ui, p: &Project, r: Rect) {
     let pages = crate::setting::visual::nav_pages(p);
     let s = style(p);
@@ -332,7 +299,6 @@ fn preview(ui: &Ui, p: &Project, r: Rect) {
         if on && page.nav_style.different_active_icon && !page.nav_style.active_icon.is_empty() { page.nav_style.active_icon.clone() } else { item.icon.clone() }
     };
     if s == STYLES[1] {
-        // Google: the selected tab as its icon and label, the others as icons, spread to the end.
         painter.rect(r, 6.0, bg, edge, StrokeKind::Inside);
         let n = pages.len();
         for (i, page) in pages.iter().enumerate() {
@@ -354,7 +320,6 @@ fn preview(ui: &Ui, p: &Project, r: Rect) {
     let label_sel = floating || setting::navbar::LABELS_SELECTED.on(p);
     let label_unsel = floating || setting::navbar::LABELS_UNSELECTED.on(p);
     let n = pages.len().max(1) as f32;
-    // Floating spreads its tabs over the bar's width; the default bar centres each in its share.
     let (x0, w) = if floating { (r.left() + 8.0, r.width() - 16.0) } else { (r.left(), r.width()) };
     for (i, page) in pages.iter().enumerate() {
         let on = i == 0;
@@ -371,7 +336,6 @@ fn preview(ui: &Ui, p: &Project, r: Rect) {
     }
 }
 
-/// Custom Nav Bar Component: the component field, the help, the create button (or the chosen one's contract).
 fn component_section(app: &mut FlowApp, ui: &mut Ui, left: f32, top: f32) -> f32 {
     let l = text(ui, pos2(left, top + 7.0), Align2::LEFT_CENTER, "Nav Bar Component", regular(BODY), MUTED);
     let info = Rect::from_center_size(pos2(l.right() + 10.0, top + 7.0), vec2(14.0, 14.0));
@@ -384,7 +348,6 @@ fn component_section(app: &mut FlowApp, ui: &mut Ui, left: f32, top: f32) -> f32
     let field = Rect::from_min_size(pos2(left, top + 21.0), vec2(320.0, 32.0));
     let shown = current.as_ref().map(|c| c.1.clone()).unwrap_or_default();
     if compatible.is_empty() {
-        // The original's empty list.
         let resp = ui.interact(field, Id::new("nav-component-field"), Sense::click());
         frame(ui, field, false, resp.hovered());
         glyph(ui, pos2(field.left() + 17.0, field.center().y), icon::SEARCH, 13.0, MUTED);
@@ -457,7 +420,6 @@ fn pages(app: &mut FlowApp, ui: &mut Ui, custom: bool) {
         text(ui, pos2(warn.left() + 39.0, warn.center().y), Align2::LEFT_CENTER, "Add at least two pages to display the Nav Bar.", regular(BODY), TEXT);
         y = warn.bottom() + 15.0;
     }
-    // « Choose a page to add » (the pages not in the bar yet, with a search) and « + Add Page ».
     let field = Rect::from_min_size(pos2(left, y), vec2(420.0, 32.0));
     let choice_id = Id::new("nav-page-choice");
     let mut chosen: Option<u64> = ui.data(|d| d.get_temp::<u64>(choice_id));
@@ -480,7 +442,6 @@ fn pages(app: &mut FlowApp, ui: &mut Ui, custom: bool) {
     }
     match chosen { Some(c) => ui.data_mut(|d| d.insert_temp(choice_id, c)), None => ui.data_mut(|d| d.remove::<u64>(choice_id)) }
     y = field.bottom() + 16.0;
-    // The pages, each a card that unfolds its editor.
     let width = 931.0f32.min(ui.available_width());
     let mut remove = None;
     let mut moved: Option<(usize, usize)> = None;
@@ -490,7 +451,6 @@ fn pages(app: &mut FlowApp, ui: &mut Ui, custom: bool) {
         let top = y;
         let header = Rect::from_min_size(pos2(left, top), vec2(width, 44.0));
         let name = app.project.page(*id).map(|p| p.name.clone()).unwrap_or_default();
-        // The grip (drag to reorder), the page glyph, the name.
         let grip = Rect::from_center_size(pos2(left + 23.0, header.center().y), vec2(14.0, 20.0));
         let gr = ui.interact(grip, Id::new(("nav-grip", *id)), Sense::drag());
         glyph(ui, grip.center(), icon::GRIP_VERTICAL, 12.0, MUTED);
@@ -538,7 +498,6 @@ fn pages(app: &mut FlowApp, ui: &mut Ui, custom: bool) {
 
 fn text_width(ui: &Ui, s: &str) -> f32 { ui.fonts_mut(|f| f.layout_no_wrap(s.to_string(), regular(BODY), TEXT)).size().x }
 
-/// The page mark of the original's lists: a sheet with lines, a second sheet behind it.
 pub fn page_glyph(ui: &Ui, c: egui::Pos2, color: Color32) {
     let p = ui.painter();
     let front = Rect::from_center_size(c + vec2(1.0, 1.0), vec2(10.0, 11.0));
@@ -548,8 +507,6 @@ pub fn page_glyph(ui: &Ui, c: egui::Pos2, color: Color32) {
     p.line_segment([pos2(front.left() - 2.0, front.top() - 2.0), pos2(front.right() - 2.0, front.top() - 2.0)], Stroke::new(1.2, color));
 }
 
-/// « Choose a page to add »: a search field; open, the pages that can be added (or « No matching pages » / « No
-/// pages available »).
 fn page_choice(ui: &mut Ui, field: Rect, candidates: &[(u64, String)], chosen: &mut Option<u64>) {
     let id = Id::new("nav-page-field");
     let open_id = id.with("open");
@@ -602,8 +559,6 @@ fn page_choice(ui: &mut Ui, field: Rect, candidates: &[(u64, String)], chosen: &
     ui.data_mut(|d| { d.insert_temp(open_id, open); d.insert_temp(q_id, query); });
 }
 
-/// A page's editor in the Pages card: Label, Nav Bar Icon (folding), Icon Size; Different Active Icon and, on, the
-/// Active Icon and its size. Returns the editor's bottom.
 fn item_editor(app: &mut FlowApp, ui: &mut Ui, id: u64, area: Rect) -> f32 {
     let left = area.left();
     let w = 441.0;
@@ -612,7 +567,6 @@ fn item_editor(app: &mut FlowApp, ui: &mut Ui, id: u64, area: Rect) -> f32 {
     let custom_icons = crate::editor::property::icon_picker::custom_icons(&app.project);
     let Some(page) = app.project.scope().pages.iter_mut().find(|p| p.id == id) else { return top };
     let item = page.nav_item.get_or_insert_with(new_item);
-    // Label: a text that grows with its lines.
     text(ui, pos2(left, top + 28.0), Align2::LEFT_CENTER, "Label", regular(BODY), MUTED);
     let label_id = Id::new(("nav-label", id));
     let g = wrapped(ui, if item.label.is_empty() { " " } else { &item.label }, regular(BODY), TEXT, w - 20.0);
@@ -624,7 +578,6 @@ fn item_editor(app: &mut FlowApp, ui: &mut Ui, id: u64, area: Rect) -> f32 {
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(lr.shrink2(vec2(10.0, 8.0))).layout(egui::Layout::top_down(egui::Align::Min)));
     child.add_sized(lr.shrink2(vec2(10.0, 8.0)).size(), egui::TextEdit::multiline(&mut item.label).id(label_id).frame(false).font(regular(BODY)).text_color(TEXT)
         .margin(egui::Margin::ZERO).desired_rows(1));
-    // Nav Bar Icon: a folding title (ⓘ on hover), the picker.
     let fold_id = Id::new(("nav-icon-open", id));
     let icon_open = ui.data(|d| d.get_temp::<bool>(fold_id).unwrap_or(true));
     let ty = lr.bottom() + 28.0;
@@ -632,7 +585,6 @@ fn item_editor(app: &mut FlowApp, ui: &mut Ui, id: u64, area: Rect) -> f32 {
     let title_r = Rect::from_min_max(pos2(left, ty - 10.0), pos2(left + w, ty + 10.0));
     let tr = ui.interact(title_r, Id::new(("nav-icon-title", id)), Sense::click());
     if tr.hovered() || !icon_open {
-        // The ⓘ beside the title and, the pointer on the title, its tooltip under it.
         let i = Rect::from_center_size(pos2(t.right() + 10.0, ty), vec2(14.0, 14.0));
         glyph(ui, i.center(), icon::INFO, 12.0, MUTED);
         let lr = ui.interact(t.union(i), Id::new(("nav-icon-info", id)), Sense::hover());
@@ -650,7 +602,6 @@ fn item_editor(app: &mut FlowApp, ui: &mut Ui, id: u64, area: Rect) -> f32 {
         size_field(ui, Id::new(("nav-icon-size", id)), sr, &mut page.nav_style.icon_size);
         y = sr.bottom();
     }
-    // Different Active Icon.
     let style = &mut page.nav_style;
     text(ui, pos2(rx, top + 32.0), Align2::LEFT_CENTER, "Different Active Icon", regular(BODY), MUTED);
     if switch(ui, Id::new(("nav-active-switch", id)), pos2(area.right() - 15.0, top + 32.0), style.different_active_icon) {
@@ -671,7 +622,6 @@ fn item_editor(app: &mut FlowApp, ui: &mut Ui, id: u64, area: Rect) -> f32 {
     y.max(ry) + 15.0
 }
 
-/// An icon field: the glyph and the icon's name; a click opens the icon picker (Material, Font Awesome, Custom).
 fn icon_field(ui: &mut Ui, id: Id, r: Rect, value: &mut String, custom: &[String]) {
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(r).layout(egui::Layout::left_to_right(egui::Align::Center)));
     child.data_mut(|d| d.insert_temp(Id::new("icon_picker_wide"), true));
@@ -681,7 +631,6 @@ fn icon_field(ui: &mut Ui, id: Id, r: Rect, value: &mut String, custom: &[String
     let _ = before;
 }
 
-/// A size field (« 24.0 »): digits and a point; empty is the default (24).
 fn size_field(ui: &mut Ui, id: Id, r: Rect, value: &mut Option<f32>) {
     let buf_id = id.with("buf");
     let edit_id = id.with("edit");
@@ -704,7 +653,6 @@ fn size_field(ui: &mut Ui, id: Id, r: Rect, value: &mut Option<f32>) {
     }
 }
 
-/// The Styling card of the chosen style (Flutter Default, Google, Floating).
 fn styling(app: &mut FlowApp, ui: &mut Ui) {
     let left = ui.cursor().left();
     let top = ui.cursor().top() - 1.5;
@@ -779,8 +727,6 @@ fn styling(app: &mut FlowApp, ui: &mut Ui) {
     ui.allocate_rect(Rect::from_min_max(pos2(left, top), pos2(left + 10.0, bottom)), Sense::hover());
 }
 
-/// A « Nav Button … » block: the truncated name on two lines, Independent Padding, the spacing token and Reset, and
-/// the T / L / R / B box whose sides are typed in place.
 fn edges(app: &mut FlowApp, ui: &mut Ui, x: f32, y: f32, key: &setting::Key, name: &str, with_tip: bool) {
     let l1 = text(ui, pos2(x, y - 6.0), Align2::LEFT_CENTER, "Nav", regular(BODY), MUTED);
     let l2 = text(ui, pos2(x, y + 11.0), Align2::LEFT_CENTER, "Button ...", regular(BODY), MUTED);
@@ -788,7 +734,6 @@ fn edges(app: &mut FlowApp, ui: &mut Ui, x: f32, y: f32, key: &setting::Key, nam
     if with_tip { pointer_tip(ui, &lr, TIP_PADDING); } else { let _ = name; }
     let independent_id = Id::new(("edges-independent", key.name()));
     let independent = ui.data(|d| d.get_temp::<bool>(independent_id).unwrap_or(true));
-    // Independent / uniform sides: a two-cell toggle of glyphs.
     let track = Rect::from_min_size(pos2(x + 65.0, y - 10.0), vec2(79.0, 24.0));
     ui.painter().rect_filled(track, 5.0, TRACK);
     for (i, (ch, name)) in [(crate::studio::LUCIDE_SCAN, "Independent Padding"), (crate::studio::LUCIDE_SQUARE, "Uniform Padding")].into_iter().enumerate() {
@@ -807,7 +752,6 @@ fn edges(app: &mut FlowApp, ui: &mut Ui, x: f32, y: f32, key: &setting::Key, nam
     ui.painter().rect(bx, 6.0, PANEL, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
     let mut v: [String; 4] = match sides(&app.project, key) { Some(s) => s.map(|x| if x == 0.0 { String::new() } else { crate::export::codegen::dart_f32(x) }), None => Default::default() };
     let before = v.clone();
-    // Left, top, right, bottom: where the original puts its letters.
     let spots = [(bx.left() + 40.0, bx.center().y, "L"), (bx.center().x, bx.top() + 33.0, "T"), (bx.right() - 40.0, bx.center().y, "R"), (bx.center().x, bx.bottom() - 32.0, "B")];
     for (i, (cx, cy, letter)) in spots.into_iter().enumerate() {
         let r = Rect::from_center_size(pos2(cx, cy), vec2(34.0, 18.0));
@@ -822,7 +766,6 @@ fn edges(app: &mut FlowApp, ui: &mut Ui, x: f32, y: f32, key: &setting::Key, nam
             if !independent { let s = v[i].clone(); v = [s.clone(), s.clone(), s.clone(), s]; }
         }
         let _ = focused;
-        // The handles on the box's edges.
         let (hx, hy) = match i { 0 => (bx.left() + 5.0, bx.center().y), 1 => (bx.center().x, bx.top() + 5.0), 2 => (bx.right() - 5.0, bx.center().y), _ => (bx.center().x, bx.bottom() - 5.0) };
         let handle = if i % 2 == 0 { Rect::from_center_size(pos2(hx, hy), vec2(3.0, 12.0)) } else { Rect::from_center_size(pos2(hx, hy), vec2(12.0, 3.0)) };
         ui.painter().rect_filled(handle, 1.5, Color32::from_rgb(0x4A, 0x50, 0x57));
@@ -834,7 +777,6 @@ fn edges(app: &mut FlowApp, ui: &mut Ui, x: f32, y: f32, key: &setting::Key, nam
     }
 }
 
-/// Nav Button Alignment: six buttons in a track (Start by default).
 fn alignment(app: &mut FlowApp, ui: &mut Ui, x: f32, y: f32) {
     text(ui, pos2(x, y - 6.0), Align2::LEFT_CENTER, "Nav Button Alignment", regular(BODY), MUTED);
     let current = setting::navbar::ALIGNMENT.get(&app.project);
@@ -851,8 +793,6 @@ fn alignment(app: &mut FlowApp, ui: &mut Ui, x: f32, y: f32) {
         if r.clicked() { setting::navbar::ALIGNMENT.set(app.project.scope(), name.to_string()); }
     }
 }
-
-// ------------------------------------------------------------------------------------------------ App Bar
 
 fn app_bar(app: &mut FlowApp, ui: &mut Ui) {
     let left = ui.cursor().left();
@@ -887,7 +827,6 @@ fn app_bar_styling(app: &mut FlowApp, ui: &mut Ui) {
     }
     let y = top + 170.0;
     caps(ui, left, y, "STYLE", CapsStyle::NAV_BAR);
-    // Height (PX / %), Elevation, Background Color.
     text(ui, pos2(col(0), y + 32.0), Align2::LEFT_CENTER, "Height", regular(BODY), MUTED);
     let unit = setting::appbar::HEIGHT_UNIT.get(&app.project);
     let toggle = Rect::from_min_size(pos2(col(0) + FIELD_W - 47.0, y + 23.0), vec2(47.0, 18.0));
@@ -928,12 +867,10 @@ fn app_bar_styling(app: &mut FlowApp, ui: &mut Ui) {
     ui.allocate_rect(Rect::from_min_max(pos2(left, top), pos2(left + 10.0, y + 75.0)), Sense::hover());
 }
 
-/// The Google fonts listed first, as the original's list (most used first); the others follow by name.
 const POPULAR_FONTS: [&str; 24] = ["Roboto", "Open Sans", "Noto Sans JP", "Lato", "Montserrat", "Roboto Condensed", "Oswald", "Source Sans 3", "Poppins",
     "Raleway", "Roboto Mono", "Noto Sans", "Roboto Slab", "Ubuntu", "Nunito", "Playfair Display", "Merriweather", "PT Sans", "Rubik", "Work Sans",
     "Lora", "Mukta", "Nunito Sans", "Kanit"];
 
-/// The project's custom fonts (Theme › Custom fonts): family names.
 pub fn custom_fonts(p: &Project) -> Vec<String> {
     let map: std::collections::BTreeMap<String, Vec<String>> = setting::theme::TEXT_FONTS.load(p);
     let mut out: Vec<String> = map.into_keys().collect();
@@ -941,7 +878,6 @@ pub fn custom_fonts(p: &Project) -> Vec<String> {
     out
 }
 
-/// Font Family: « Primary Family », « Secondary Family » or a font; a click opens the Google / Custom pop-up.
 fn font_field(app: &mut FlowApp, ui: &mut Ui, r: Rect, default: &str) {
     let id = Id::new("appbar-font-family");
     let value = setting::appbar::FONT_FAMILY.or(&app.project, default);
@@ -956,9 +892,6 @@ fn font_field(app: &mut FlowApp, ui: &mut Ui, r: Rect, default: &str) {
     if ui.data(|d| d.get_temp::<bool>(dialog_id).unwrap_or(false)) && !custom_font_dialog(app, ui) { ui.data_mut(|d| d.remove::<bool>(dialog_id)); }
 }
 
-/// The Google | Custom fonts pop-up of a Font Family box `r` (the App Bar's, a Text's: 05-text/20), opened and closed
-/// by a click on the box (`clicked`): beside the box, to its right, or to the panel's left (`left`); the font picked
-/// (« Primary Family », « Secondary Family » or a family). Add custom font opens Add Custom Font (`custom_font_dialog`).
 pub fn font_popup(ui: &mut Ui, id: Id, r: Rect, clicked: bool, value: &str, theme: &crate::core::model::Theme, left: bool) -> Option<String> {
     font_popup_with(ui, id, r, clicked, value, theme, &[], left)
 }
@@ -984,8 +917,6 @@ fn font_popup_with(ui: &mut Ui, id: Id, r: Rect, clicked: bool, value: &str, the
         }
         let q = query.to_lowercase();
         let mut shown: Vec<String> = fonts.iter().filter(|f| f.to_lowercase().contains(&q)).cloned().collect();
-        // The original's search is approximate: with no name containing the query, the fonts starting with its first
-        // letter (« zzzq » lists the Z fonts).
         if shown.is_empty() && tab == 0 {
             if let Some(first) = q.chars().next() { let mut z: Vec<String> = fonts.into_iter().filter(|f| f.to_lowercase().starts_with(first)).collect(); z.sort(); shown = z; }
         }
@@ -993,7 +924,6 @@ fn font_popup_with(ui: &mut Ui, id: Id, r: Rect, clicked: bool, value: &str, the
             .into_iter().filter(|(f, _, _)| f.to_lowercase().contains(&q)).collect();
         let screen = ui.ctx().content_rect();
         let h = if tab == 0 { 421.0 } else { 214.0 };
-        // To the panel's left the pop-up runs 5 lower, past the window's foot (05-text/20: top at 564).
         let pos = pos2(if left { r.left() - 20.0 - 300.0 } else { r.right() + 7.0 }, (screen.bottom() - 10.0 - h + if left { 5.0 } else { 0.0 }).min(r.top()));
         let mut close = false;
         let area = egui::Area::new(id.with("pop")).order(egui::Order::Foreground).fixed_pos(pos).show(ui.ctx(), |ui| {
@@ -1045,7 +975,6 @@ fn font_popup_with(ui: &mut Ui, id: Id, r: Rect, clicked: bool, value: &str, the
         });
         ui.data_mut(|d| { d.insert_temp(tab_id, tab); d.insert_temp(id.with("q"), query); });
         let pointer = ui.input(|i| i.pointer.interact_pos());
-        // Behind the Add Custom Font dialog the pop-up stays (the original's).
         let dialog = ui.data(|data| data.get_temp::<bool>(dialog_id).unwrap_or(false));
         if picked.is_some() || close || (!dialog && (ui.input(|i| i.key_pressed(egui::Key::Escape)) || (ui.input(|i| i.pointer.any_pressed()) && pointer.is_some_and(|p| !r.contains(p) && !area.response.rect.contains(p))))) { open = false; }
     }
@@ -1053,8 +982,6 @@ fn font_popup_with(ui: &mut Ui, id: Id, r: Rect, clicked: bool, value: &str, the
     picked
 }
 
-/// A dimmed modal of the original's (Add Custom Font, Add Custom Icons): `w` × `h` centred, its title, its close
-/// button. Returns whether it stays open, and draws `body` at its inside.
 pub fn modal(ui: &mut Ui, id: Id, size: egui::Vec2, title: &str, body: impl FnOnce(&mut Ui, Rect) -> bool) -> bool {
     let screen = ui.ctx().content_rect();
     let mut keep = true;
@@ -1075,7 +1002,6 @@ pub fn modal(ui: &mut Ui, id: Id, size: egui::Vec2, title: &str, body: impl FnOn
     keep
 }
 
-/// Add Custom Font: the family's name and its files; Add Font keeps them as the project's custom font.
 fn custom_font_dialog(app: &mut FlowApp, ui: &mut Ui) -> bool {
     let id = Id::new("add-custom-font-dialog");
     let mut name = ui.data(|d| d.get_temp::<String>(id.with("name")).unwrap_or_default());
@@ -1112,7 +1038,6 @@ fn custom_font_dialog(app: &mut FlowApp, ui: &mut Ui) -> bool {
         true
     });
     if add {
-        // The theme's custom fonts (the canvas writes with « theme.text_fonts »: regular, then bold).
         let mut map: std::collections::BTreeMap<String, Vec<String>> = setting::theme::TEXT_FONTS.load(&app.project);
         map.insert(name.trim().to_string(), files.clone());
         setting::theme::TEXT_FONTS.store(app.project.scope(), &map);
@@ -1126,7 +1051,6 @@ fn custom_font_dialog(app: &mut FlowApp, ui: &mut Ui) -> bool {
     keep && !add
 }
 
-/// A number setting whose empty value shows its default (« 2.0 »): typing replaces it, emptying keeps it empty.
 fn default_number(app: &mut FlowApp, ui: &mut Ui, key: &setting::Key, default: &str, r: Rect) {
     let had = key.is_set(&app.project);
     if !had && !default.is_empty() { key.set(app.project.scope(), default); }
@@ -1136,7 +1060,6 @@ fn default_number(app: &mut FlowApp, ui: &mut Ui, key: &setting::Key, default: &
     }
 }
 
-/// The Theme Text Style list: a swatch of the style's colour, its name, its weight and size.
 fn style_field(app: &mut FlowApp, ui: &mut Ui, r: Rect) {
     let id = Id::new("appbar-text-style");
     let current = text_style(&app.project);
@@ -1185,7 +1108,6 @@ fn style_field(app: &mut FlowApp, ui: &mut Ui, r: Rect) {
     if let Some(name) = picked {
         let p = app.project.scope();
         if name == "Custom" {
-            // Custom: the style's family, size and colour are unset.
             setting::appbar::FONT_FAMILY.set(p, "");
             setting::appbar::TITLE_SIZE.set(p, "");
             setting::appbar::TITLE_COLOR.set(p, "");
@@ -1200,7 +1122,6 @@ fn style_field(app: &mut FlowApp, ui: &mut Ui, r: Rect) {
     }
 }
 
-/// One App Bar type with its preview (the App Bar's colours and sizes), outlined and ticked when chosen.
 fn type_card(ui: &mut Ui, p: &Project, r: Rect, name: &str, selected: bool) -> bool {
     let resp = ui.interact(r, Id::new(("appbar-type", name)), Sense::click());
     let painter = ui.painter();

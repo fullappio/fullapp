@@ -1,7 +1,3 @@
-//! Local Run: run the project on real devices with the Flutter SDK installed on this computer.
-//! Steps and wording follow the original's Local Run (RunnerDialog: Setup Flutter, Flutter Doctor,
-//! Code Export, Configure IDE, run on devices; see MECHANICS.md).
-
 use crate::studio::*;
 use egui::{vec2, Color32, RichText, Stroke, Ui};
 use std::collections::HashSet;
@@ -11,12 +7,8 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use crate::editor::Editor;
 
-/// The Flutter version the original's generated apps use ("Generated apps, Test Mode, and web and
-/// Android builds now use Flutter 3.47.8" in its changelog; "the current Flutter SDK (3.47.8)" in its UI).
 pub const REQUIRED_FLUTTER: &str = "3.47.8";
 
-/// Where the original downloads Flutter SDKs from (text in the program at 0x3e1e190);
-/// macOS archives are `macos/flutter_macos_<arch>_<version>-stable.zip` under it.
 pub const SDK_DOWNLOAD_BASE: &str = "https://storage.googleapis.com/flutter_infra_release/releases/stable/";
 
 pub fn sdk_archive_url(version: &str) -> String {
@@ -28,7 +20,6 @@ pub fn sdk_archive_url(version: &str) -> String {
     }
 }
 
-/// Folder where FullApp keeps SDKs it downloads.
 pub fn managed_sdk_dir() -> PathBuf {
     crate::brand::sdk_dir()
 }
@@ -54,8 +45,6 @@ pub struct FDevice {
     pub id: String,
     pub name: String,
     pub platform: String,
-    /// The run menu's right column: "macOS 26.6.2 25G83 darwin-arm64", "Google Chrome 157.0.8103.80" (the
-    /// original shows the device's OS and browser versions, not just its target platform).
     pub detail: String,
     pub emulator: bool,
     pub supported: bool,
@@ -67,10 +56,8 @@ pub struct Session {
     pub stdin: Shared<Option<ChildStdin>>,
     pub log: Shared<Vec<String>>,
     pub status: Shared<String>,
-    /// How far the log was checked for "hot reload can't apply this" messages.
     pub scanned: usize,
     pub started: std::time::Instant,
-    /// When "Stop" was pressed: the run is ended for good if flutter hasn't quit 5 s later.
     pub kill_at: Shared<Option<std::time::Instant>>,
 }
 
@@ -88,7 +75,6 @@ pub struct LocalRun {
     pub prereqs: Vec<(String, bool, String)>,
     pub doctor: Shared<Task>,
     pub export_dir: String,
-    /// The project export_dir was chosen for.
     pub export_for: String,
     pub format_code: bool,
     pub export_task: Shared<Task>,
@@ -115,38 +101,24 @@ pub struct LocalRun {
     pub run_after_export: bool,
     pub download_task: Shared<Task>,
     pub download_version: String,
-    /// What the running apps were last given: pubspec text and the state model (fields and types).
     pub last_pubspec: String,
     pub last_state_sig: String,
-    /// Xcode, its iOS Simulator SDK and the installed iOS runtimes (checked in the background).
     pub xcode: Shared<XcodeInfo>,
     pub platform_task: Shared<Task>,
-    /// "Clean and run again": flutter clean and the CocoaPods files, then a fresh export and run.
     pub clean_task: Shared<Task>,
-    /// A run to start as soon as nothing else is busy (Try again, Clean and run again).
     pub pending_run: Option<Vec<String>>,
-    /// The devices of the last run started, for Try again.
     pub last_targets: Vec<String>,
-    /// The docked Local Run panel (the original's LocalRunPanelV2); `open` is the setup window.
     pub panel: bool,
-    /// Device filter of the panel (the original's local-run-device-filter): All, iOS, Android, macOS, Web.
     pub device_filter: usize,
     pub show_logs: bool,
-    /// The debug logs are in their own window (the original's "Open in separate window", 0x3e3c0c0).
     pub logs_popped: bool,
-    /// Tab of the Local Run window: 0 Run, 1 Setup.
     pub tab: usize,
-    /// Draw the Local Run window inside the main window (test scenes, so screenshots show it).
     pub embed: bool,
-    /// Devices the next run starts on (all selected ones, or the one whose Run button was pressed).
     pub run_targets: Vec<String>,
-    /// Waiting for the person to confirm running on iOS while the iOS platform is missing.
     pub confirm_ios: bool,
     pub log_filter: String,
-    /// Log filter (the original's local-run-filter-menu): 0 all, 1 errors, 2 warnings and errors, 3 Local Run messages.
     pub log_level: usize,
     pub sim_task: Shared<Task>,
-    /// When "Open in Xcode" was last pressed, to show "Opening in Xcode..." for a moment.
     pub xcode_opened: Option<f64>,
 }
 
@@ -215,8 +187,6 @@ fn home() -> PathBuf {
     PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into()))
 }
 
-// ---------------------------------------------------------------- SDK and tools
-
 fn sdk_version(root: &Path) -> Option<String> {
     let json = std::fs::read_to_string(root.join("bin/cache/flutter.version.json")).ok();
     if let Some(v) = json.and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()).and_then(|v| v.get("frameworkVersion").and_then(|x| x.as_str()).map(String::from)) {
@@ -225,9 +195,6 @@ fn sdk_version(root: &Path) -> Option<String> {
     std::fs::read_to_string(root.join("version")).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
 }
 
-/// The folder a project's Flutter code goes to: ~/FullApp Projects/<package>, unless another project already uses
-/// it (two projects named "my_app" would otherwise share one folder and mix their code); then <package>-<project id>.
-/// The owner is recorded in .fullapp/owner.
 pub fn project_folder(project: &crate::core::model::Project, path: Option<&Path>) -> PathBuf {
     let me = path.and_then(|p| p.file_stem()).map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| project.package_name.clone());
     let root = crate::brand::code_root();
@@ -245,7 +212,6 @@ pub fn project_folder(project: &crate::core::model::Project, path: Option<&Path>
     dir
 }
 
-/// Point Local Run (and the AI agent) at the open project's own folder; switching projects switches folders.
 pub fn ensure_folder(local: &mut LocalRun, editor: &mut Editor) {
     let key = editor.path.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| editor.project.package_name.clone());
     if local.export_dir.is_empty() || local.export_for != key {
@@ -254,7 +220,6 @@ pub fn ensure_folder(local: &mut LocalRun, editor: &mut Editor) {
     }
 }
 
-/// Flutter SDKs found on this computer (the original keeps its own under Application Support).
 pub fn detect_sdks(custom: &str) -> Vec<Sdk> {
     let h = home();
     let mut cands: Vec<(PathBuf, &str)> = vec![];
@@ -304,7 +269,6 @@ fn parse_ver(v: &str) -> Vec<u32> {
     v.split(|c: char| !c.is_ascii_digit()).filter(|x| !x.is_empty()).take(3).filter_map(|x| x.parse().ok()).collect()
 }
 
-/// (label, colour, ok to run) for an SDK version against the version generated code targets.
 pub fn version_status(v: &str) -> (&'static str, Color32, bool) {
     let (a, b) = (parse_ver(v), parse_ver(REQUIRED_FLUTTER));
     if a.is_empty() {
@@ -337,23 +301,16 @@ pub struct XcodeInfo {
     pub checked: bool,
     pub installed: bool,
     pub version: String,
-    /// Version of Xcode's iOS Simulator SDK (e.g. 26.5): the iOS platform Xcode builds for.
     pub sim_sdk: String,
-    /// iOS simulator runtimes that are installed and available.
     pub runtimes: Vec<String>,
 }
 
 impl XcodeInfo {
-    /// Xcode can't build for iOS when no installed runtime matches its iOS SDK
-    /// ("iOS 26.5 is not installed. Please download and install the platform from Xcode > Settings > Components").
     pub fn missing_ios(&self) -> bool {
         self.installed && !self.sim_sdk.is_empty() && !self.runtimes.iter().any(|v| *v == self.sim_sdk)
     }
 }
 
-/// The original's runtime pattern (text at 0x3d76c90):
-/// `com\.apple\.CoreSimulator\.SimRuntime\.([A-Za-z]+)-(\d+(?:-\d+)*)`. Gives ("iOS", "26.2") for
-/// `com.apple.CoreSimulator.SimRuntime.iOS-26-2`.
 pub fn parse_runtime_id(id: &str) -> Option<(String, String)> {
     let rest = id.strip_prefix("com.apple.CoreSimulator.SimRuntime.")?;
     let (os, ver) = rest.split_once('-')?;
@@ -383,8 +340,6 @@ pub struct Sim {
     pub booted: bool,
 }
 
-/// iOS simulators from `xcrun simctl list devices available -j` (the original runs `xcrun` + `simctl`, texts at
-/// 0x3e66610 and 0x42414b0, and reads the "Booted" state, 0x4235900).
 pub fn list_sims() -> Vec<Sim> {
     let Some(o) = Command::new("/usr/bin/xcrun").args(["simctl", "list", "devices", "available", "-j"]).output().ok().filter(|o| o.status.success()) else {
         return vec![];
@@ -414,9 +369,6 @@ fn version_key(v: &str) -> Vec<u32> {
     v.split('.').map(|p| p.parse().unwrap_or(0)).collect()
 }
 
-/// The original's `_defaultIosSimulator`: an already booted iPhone first, then an iPhone whose name matches
-/// `^iPhone \d+ Pro$` (text at 0x3c85040), then any iPhone; the newest iOS runtime wins, preferring the one
-/// Xcode builds for. None gives "No iPhone simulator found. Add one in Xcode, or check that Xcode is installed."
 pub fn default_sim(sims: &[Sim], sdk: &str) -> Option<Sim> {
     let iphones: Vec<&Sim> = sims.iter().filter(|s| s.name.starts_with("iPhone")).collect();
     if let Some(b) = iphones.iter().find(|s| s.booted) {
@@ -429,8 +381,6 @@ pub fn default_sim(sims: &[Sim], sdk: &str) -> Option<Sim> {
     iphones.into_iter().max_by(|a, b| rank(a).cmp(&rank(b))).cloned()
 }
 
-/// The Android SDK as the original finds it: `ANDROID_HOME` (0x3d15c30), then `ANDROID_SDK_ROOT` (0x417a1f0),
-/// then Android Studio's default folder (estimated: not in the original's text).
 pub fn android_sdk() -> Option<PathBuf> {
     let home = std::env::var("HOME").unwrap_or_default();
     ["ANDROID_HOME", "ANDROID_SDK_ROOT"]
@@ -440,13 +390,10 @@ pub fn android_sdk() -> Option<PathBuf> {
         .find(|p| p.is_dir())
 }
 
-/// The original's `formatAndroidEmulatorName` (name at 0x3d5d040): AVD folder names use underscores
-/// ("Medium_Phone_API_36"), shown with spaces ("Medium Phone API 36"). The exact rule is estimated.
 pub fn format_android_emulator_name(avd: &str) -> String {
     avd.replace('_', " ").trim().to_string()
 }
 
-/// `adb devices` serials of running emulators: they start with "emulator-" (0x4229180).
 pub fn running_emulator_serials(adb_output: &str) -> Vec<String> {
     adb_output
         .lines()
@@ -466,7 +413,6 @@ fn adb_serials(sdk: &Path) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// `listAndroidEmulators` (0x41133d0): `<sdk>/emulator/emulator -list-avds` (0x422b400).
 pub fn list_android_emulators(task: &Shared<Task>, ctx: &egui::Context) {
     *task.lock().unwrap() = Task { running: true, ..Default::default() };
     let (task, ctx) = (task.clone(), ctx.clone());
@@ -488,8 +434,6 @@ pub fn list_android_emulators(task: &Shared<Task>, ctx: &egui::Context) {
     });
 }
 
-/// `startAndroidEmulator` (0x428a6a0, "Start Android Emulator" 0x3d487a0): `emulator -avd <name>`, then wait for its
-/// "emulator-" serial in `adb devices` (up to 90 s, estimated).
 pub fn start_android_emulator(task: &Shared<Task>, ctx: &egui::Context, avd: String) {
     let shown = format_android_emulator_name(&avd);
     *task.lock().unwrap() = Task { running: true, lines: vec![format!("Starting {shown}...")], code: None };
@@ -523,7 +467,6 @@ pub fn start_android_emulator(task: &Shared<Task>, ctx: &egui::Context, avd: Str
     });
 }
 
-/// "Close emulator" (0x3f70740): `adb -s emulator-NNNN emu kill`; "Could not close the emulator." (0x411ca80).
 fn close_android_emulator(task: &Shared<Task>, ctx: &egui::Context, serial: String) {
     *task.lock().unwrap() = Task { running: true, lines: vec![], code: None };
     let (task, ctx) = (task.clone(), ctx.clone());
@@ -543,7 +486,6 @@ fn close_android_emulator(task: &Shared<Task>, ctx: &egui::Context, serial: Stri
 
 pub const NO_SIMULATOR: &str = "No iPhone simulator found. Add one in Xcode, or check that Xcode is installed.";
 
-/// "Start iOS Simulator" (0x40e3bb0): boot the default simulator and show the Simulator app.
 pub fn start_ios_simulator(task: &Shared<Task>, ctx: &egui::Context, sdk: String) {
     *task.lock().unwrap() = Task { running: true, lines: vec!["Launching iOS Simulator...".into()], code: None };
     let (task, ctx) = (task.clone(), ctx.clone());
@@ -574,7 +516,6 @@ pub fn start_ios_simulator(task: &Shared<Task>, ctx: &egui::Context, sdk: String
     });
 }
 
-/// "Shut down simulator" (0x3c624c0) for every booted iOS simulator.
 fn shutdown_ios_simulators(task: &Shared<Task>, ctx: &egui::Context) {
     *task.lock().unwrap() = Task { running: true, lines: vec![], code: None };
     let (task, ctx) = (task.clone(), ctx.clone());
@@ -627,9 +568,7 @@ pub fn check_xcode() -> XcodeInfo {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Fix {
     InstallIosPlatform,
-    /// Start the last run again (export, then run).
     Retry,
-    /// flutter clean and the CocoaPods files, then the last run again.
     CleanRun,
     RefreshDevices,
     StopAll,
@@ -647,7 +586,6 @@ pub struct Issue {
     pub fixes: Vec<(String, Fix)>,
 }
 
-/// Known Flutter / Xcode / Android problems in a run's log, explained in plain words with fixes.
 pub fn diagnose(lines: &[String], xc: &XcodeInfo) -> Vec<Issue> {
     let text = lines.join("\n");
     let has = |p: &str| text.contains(p);
@@ -754,8 +692,6 @@ pub fn diagnose(lines: &[String], xc: &XcodeInfo) -> Vec<Issue> {
             ],
         });
     }
-    // A package made for an older Android Gradle Plugin: "Namespace not specified. Specify a namespace in the module's
-    // build file: …/.pub-cache/hosted/pub.dev/record-4.4.4/android/build.gradle" (VocoStar's custom code).
     let namespace = lines.iter().find(|l| l.contains("Namespace not specified"));
     if let Some(line) = namespace {
         let package = line.split("pub.dev/").nth(1).and_then(|rest| rest.split('/').next())
@@ -794,8 +730,6 @@ pub fn diagnose(lines: &[String], xc: &XcodeInfo) -> Vec<Issue> {
     v
 }
 
-/// Open the exported project in Xcode as the original's `_openXcode` does: `ios/Runner.xcodeproj` (text at
-/// 0x3f82d40; the original has no `.xcworkspace` text), with "Opening in Xcode..." (0x3d4d710) on screen.
 pub fn open_in_xcode(dir: &Path, macos: bool) -> bool {
     let base = dir.join(if macos { "macos" } else { "ios" });
     for f in ["Runner.xcodeproj", "Runner.xcworkspace"] {
@@ -883,7 +817,6 @@ fn issue_card(lr: &mut LocalRun, ui: &mut Ui, ctx: &egui::Context, issue: &Issue
     ui.add_space(6.0);
 }
 
-/// The known IDEs installed: their application on macOS, their command in the PATH elsewhere (fullapp_platform::open_with).
 fn detect_ides() -> Vec<(String, PathBuf)> {
     fullapp_platform::open_with::installed(fullapp_platform::open_with::Os::current(), &home(), &fullapp_platform::open_with::which)
 }
@@ -900,8 +833,6 @@ fn path_env(sdk: &Path) -> String {
     fullapp_platform::tools::join_unique(dirs).to_string_lossy().into_owned()
 }
 
-/// The environment every Flutter command gets: the PATH above, UTF-8 (CocoaPods refuses to run without it,
-/// "Unicode Normalization not appropriate for ASCII-8BIT"), and the Android SDK when it is found.
 fn tool_env(cmd: &mut Command, path: &str) {
     cmd.env("PATH", path).env("LANG", "en_US.UTF-8").env("LC_ALL", "en_US.UTF-8");
     if std::env::var("ANDROID_HOME").is_err() {
@@ -916,10 +847,6 @@ impl LocalRun {
         self.sdks.get(self.sdk)
     }
 
-    /// The Flutter SDK Local Run builds with, as the person set it up: the custom folder of Setup until the SDKs are
-    /// detected again, else the one of its list (the custom folder first: `refresh_detection`). None before any setup:
-    /// the custom code's check and the agent then take the one found on this computer
-    /// (`ai_builder::detected_flutter`).
     pub fn chosen_sdk(&self) -> Option<Sdk> {
         let custom = Path::new(self.custom_sdk.trim());
         if !self.detected && !self.custom_sdk.trim().is_empty() && custom.join("bin/flutter").exists() {
@@ -935,7 +862,6 @@ impl LocalRun {
 
     pub fn refresh_detection(&mut self) {
         self.sdks = detect_sdks(&self.custom_sdk);
-        // the custom folder the person chose, else the version generated code targets, then the newest
         self.sdk = self
             .sdks
             .iter()
@@ -957,7 +883,6 @@ impl LocalRun {
         PathBuf::from(&self.export_dir)
     }
 
-    /// Test scene: sample devices and a run that failed the way it does when the iOS platform is missing.
     pub fn demo_run(&mut self) {
         let dev = |id: &str, name: &str, platform: &str, emulator: bool| FDevice { id: id.into(), name: name.into(), platform: platform.into(), detail: platform.into(), emulator, supported: true };
         self.devices = vec![
@@ -1027,8 +952,6 @@ impl LocalRun {
     }
 }
 
-// ---------------------------------------------------------------- running commands
-
 fn run_into(task: &Shared<Task>, ctx: &egui::Context, program: &Path, args: &[String], cwd: Option<&Path>, path: &str) -> i32 {
     task.lock().unwrap().lines.push(format!("$ {} {}", program.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default(), args.join(" ")));
     let mut cmd = Command::new(program);
@@ -1077,7 +1000,6 @@ fn spawn_task(task: &Shared<Task>, ctx: &egui::Context, program: PathBuf, args: 
     });
 }
 
-/// FNV-1a over the Podfile's bytes, as hex (the original's hash function isn't readable; estimated).
 pub fn podfile_hash(bytes: &[u8]) -> String {
     let mut h: u64 = 0xcbf29ce484222325;
     for b in bytes {
@@ -1087,9 +1009,6 @@ pub fn podfile_hash(bytes: &[u8]) -> String {
     format!("{h:016x}")
 }
 
-/// Write the generated files; files changed since FullApp last wrote them are kept (see codegen::write_generated)
-/// and reported at the next Code Export: "[CLI ERROR] …" for generated code (codegen::hand_edit_errors), "[CLI WARN]
-/// Kept your changes in …" for the others.
 fn write_files(dir: &Path, files: &[crate::export::codegen::CodeFile], project: &crate::core::model::Project) -> std::io::Result<usize> {
     let errors = crate::editor::code::file_editor::project_errors(project);
     if !errors.is_empty() { return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, errors.join("\n"))); }
@@ -1104,14 +1023,12 @@ fn write_files(dir: &Path, files: &[crate::export::codegen::CodeFile], project: 
     Ok(n+images.len())
 }
 
-/// Files kept by the last writes, waiting to be logged.
 static KEPT: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 pub fn take_kept() -> Vec<String> {
     std::mem::take(&mut *KEPT.lock().unwrap())
 }
 
-/// The state model: app state and page state fields with their types (a change needs a full restart).
 fn state_sig(p: &crate::core::model::Project) -> String {
     let mut s = String::new();
     for v in &p.app_state {
@@ -1137,19 +1054,14 @@ fn project_hash(p: &crate::core::model::Project) -> u64 {
     h.finish()
 }
 
-/// Local Run's export step, as its button starts it (tests of other modules).
 #[cfg(test)]
 pub fn start_export_for_test(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
     start_export(local, editor, ctx);
 }
 
-/// Said after the custom code's errors, when Local Run stops on them.
 pub const CUSTOM_CODE_ERRORS: &str = "[CLI ERROR] The custom code doesn't compile: fix it first (Custom Code shows each error at its line).";
 
-/// Code Export: create the Flutter project once (flutter create), write the generated code,
-/// format it (optional), fetch packages and point VS Code at the chosen SDK.
 fn start_export(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
-    // Custom code Dart's analyzer already found wrong (crate::editor::code::check): stop now, before minutes of build.
     let known = crate::editor::code::check::known_errors(&editor.project);
     let check_dir = crate::editor::code::check::work_dir(&editor.project, &crate::editor::code::check::owner_of(&editor.project, editor.path.as_deref()));
     let lr = &mut *local;
@@ -1187,7 +1099,6 @@ fn start_export(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) 
         };
         say("Exporting project...".into());
         say(format!("[CLI INFO] Flutter version: {}", sdk.version));
-        // The custom code checked by Dart's analyzer first; not run again when it didn't change since its last check.
         if crate::editor::code::check::has_dart_code(&project) {
             say("[CLI INFO] Checking custom code...".into());
             match crate::editor::code::check::check(&project, Some(&sdk.path), &check_dir, &std::sync::atomic::AtomicBool::new(false), false) {
@@ -1224,15 +1135,12 @@ fn start_export(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) 
             );
         }
         if code == 0 {
-            // the template's sample test refers to the counter app; the generated app replaces it
             let _ = std::fs::remove_file(dir.join("test/widget_test.dart"));
             match write_files(&dir, &files, &project) {
                 Ok(n) => {
                     say(format!("Wrote {n} generated files"));
                     let kept_exports = take_kept();
                     let preserved = crate::editor::code::file_editor::preserve_kept(&dir, &kept_exports);
-                    // Generated code changed by hand is an error (the file is kept, never overwritten); a changed
-                    // platform file or image stays a notice (codegen::hand_edit_errors).
                     for k in kept_exports.iter().filter(|k| !crate::export::codegen::is_generated_code(k)) {
                         say(format!("[CLI WARN] Kept your changes in {k} (changed since FullApp wrote it)"));
                     }
@@ -1256,8 +1164,6 @@ fn start_export(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) 
                     code = 1;
                 }
             }
-            // .ff_podfile_lock_hash (0x3fa4250, next to "Podfile.lock" 0x3fbc830): when the Podfile changed since
-            // the last export, CocoaPods starts over instead of failing on an old Podfile.lock.
             for os in ["ios", "macos"] {
                 let podfile = dir.join(os).join("Podfile");
                 if let Ok(bytes) = std::fs::read(&podfile) {
@@ -1292,11 +1198,8 @@ fn start_export(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) 
             t.running = false;
             ctx.request_repaint();
         }
-        // Formatting doesn't hold up the run: the original formats in the background and only warns when it
-        // fails ("[CLI WARN] Background formatting failed: " 0x427e200, "...error: " 0x4028ed0).
         if code == 0 && format {
             let ft: Shared<Task> = Default::default();
-            // The files still as FullApp wrote them: once formatted, they stay the builder's (codegen::record_formatted).
             let before = crate::export::codegen::unchanged_since_written(&dir);
             let fcode = run_into(&ft, &ctx, &dart, &["format".into(), "lib".into()], Some(&dir), &path);
             if fcode == 0 {
@@ -1313,14 +1216,12 @@ fn start_export(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) 
     });
 }
 
-/// The output of a small system query, trimmed; empty when the tool is missing (not every platform has it).
 fn command_text(command: &str, args: &[&str]) -> String {
     Command::new(command).args(args).output().ok()
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
         .unwrap_or_default()
 }
 
-/// The run menu's right column (the original shows the device's OS or browser version beside its name).
 fn device_detail(platform: &str) -> String {
     if platform.contains("darwin") {
         let version = command_text("sw_vers", &["-productVersion"]);
@@ -1337,7 +1238,6 @@ fn device_detail(platform: &str) -> String {
 
 fn parse_devices(lines: &[String]) -> Vec<FDevice> {
     let text = lines.iter().filter(|l| !l.starts_with("$ ")).cloned().collect::<Vec<_>>().join("\n");
-    // warnings before the JSON can hold brackets too ("[!]"): the list starts at a line beginning with '['
     let mut offset = 0;
     let mut found = None;
     for line in text.split('\n') {
@@ -1394,10 +1294,8 @@ fn start_session(lr: &mut LocalRun, ctx: &egui::Context, dev: FDevice, extra: &[
     let Some(sdk) = lr.current_sdk().cloned() else { return };
     let dir = lr.project_dir();
     let mut args = vec!["run".to_string(), "-d".into(), dev.id.clone(), format!("--{}", MODES[lr.mode].to_lowercase())];
-    // A web device builds as Platforms › Advanced Web Settings asks (Use WASM: --wasm).
     args.extend(extra.iter().map(|a| a.to_string()));
     if lr.brightness > 0 {
-        // The define the exported app reads (crate::export::codegen::Names::brightness_define).
         args.push(format!("--dart-define={}={}", crate::export::codegen::Names::STANDARD.brightness_define, BRIGHTNESS[lr.brightness].to_lowercase()));
     }
     let log: Shared<Vec<String>> = Arc::new(Mutex::new(vec![format!("[CLI INFO] Code exported to {}", dir.display()), format!("$ flutter {}", args.join(" "))]));
@@ -1428,8 +1326,6 @@ fn start_session(lr: &mut LocalRun, ctx: &egui::Context, dev: FDevice, extra: &[
             let (l3, s3, c3, ch3) = (log.clone(), status.clone(), ctx.clone(), child.clone());
             std::thread::spawn(move || {
                 if let Some(o) = out {
-                    // each successful reload or restart is a new generation of the app, as the original logs it:
-                    // "Hot reload completed (generation=" (0x4299590), "Hot restart completed (generation=" (0x3d418c0)
                     let mut generation = 0u32;
                     for l in BufReader::new(o).lines().map_while(Result::ok) {
                         let done = if l.contains("Reloaded ") && l.contains("libraries") {
@@ -1482,7 +1378,6 @@ fn start_session(lr: &mut LocalRun, ctx: &egui::Context, dev: FDevice, extra: &[
     lr.log_view = Some(lr.sessions.len() - 1);
 }
 
-/// flutter clean, then the CocoaPods files (they are made again by the next iOS or macOS build).
 fn start_clean(lr: &mut LocalRun, ctx: &egui::Context) {
     let Some(sdk) = lr.current_sdk().cloned() else { return };
     let dir = lr.project_dir();
@@ -1505,14 +1400,7 @@ fn start_clean(lr: &mut LocalRun, ctx: &egui::Context) {
     });
 }
 
-/// Auto hot reload: "Local Run will automatically trigger a hot reload whenever you make changes to the
-/// project". Auto hot restart (off by default): "automatically perform a full restart (including pub
-/// get) when it detects runtime errors that hot reload can't fix, such as new dependencies added or new
-/// state model fields".
-/// Work that runs every frame while Local Run is in use (setup window, panel or runs): device list, queued
-/// runs, forced stops and runs waiting for their export.
 fn housekeeping(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
-    // parse the device list once its command finishes
     {
         let t = local.devices_task.lock().unwrap();
         if !t.running && t.code.is_some() && local.parsed_devices_at != t.lines.len() {
@@ -1528,12 +1416,10 @@ fn housekeeping(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) 
             }
         }
     }
-    // Try again / Clean and run again: start once the clean and the export are done
     if local.pending_run.is_some() && !local.clean_task.lock().unwrap().running && !local.export_task.lock().unwrap().running && !local.run_after_export {
         let t = local.pending_run.take().unwrap_or_default();
         start_run(local, editor, ctx, t);
     }
-    // a stopped run that didn't quit: end it
     for s in &local.sessions {
         let due = s.kill_at.lock().unwrap().map(|t| t.elapsed().as_secs_f32() > 5.0).unwrap_or(false);
         if due {
@@ -1544,7 +1430,6 @@ fn housekeeping(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) 
             }
         }
     }
-    // a run waiting for the export to finish
     if local.run_after_export {
         let (running, code) = {
             let t = local.export_task.lock().unwrap();
@@ -1584,7 +1469,6 @@ pub fn tick(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
         return;
     }
     local.last_check = editor.time;
-    // a reload the running app rejected: restart it, when allowed
     if local.auto_restart {
         for s in local.sessions.iter_mut() {
             let log = s.log.lock().unwrap();
@@ -1607,8 +1491,6 @@ pub fn tick(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
     if h == local.exported_hash {
         return;
     }
-    // "[CLI INFO] Hot reload already in progress, skipping" (0x3e3f740): wait for the reload that's running;
-    // the change is picked up on a later check because the exported hash isn't updated yet.
     let busy: Vec<Shared<Vec<String>>> = local.sessions.iter().filter(|s| matches!(s.status.lock().unwrap().as_str(), "Reloading" | "Restarting")).map(|s| s.log.clone()).collect();
     if !busy.is_empty() {
         for log in busy {
@@ -1656,7 +1538,6 @@ pub fn tick(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
         }
         return;
     }
-    // full restart, with pub get first when packages changed
     let Some(sdk) = local.current_sdk().cloned() else { return };
     let ctx = ctx.clone();
     std::thread::spawn(move || {
@@ -1683,7 +1564,6 @@ pub fn tick(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
     });
 }
 
-/// Download a Flutter SDK the way the original does, into FullApp's own folder.
 fn start_download(lr: &mut LocalRun, ctx: &egui::Context) {
     let version = lr.download_version.trim().to_string();
     let url = sdk_archive_url(&version);
@@ -1719,8 +1599,6 @@ fn start_download(lr: &mut LocalRun, ctx: &egui::Context) {
         ctx.request_repaint();
     });
 }
-
-// ---------------------------------------------------------------- window
 
 fn pill(ui: &mut Ui, text: &str, col: Color32) {
     egui::Frame::new().fill(col.gamma_multiply(0.15)).stroke(Stroke::new(1.0, col)).corner_radius(10).inner_margin(egui::Margin::symmetric(8, 2)).show(ui, |ui| {
@@ -1762,11 +1640,7 @@ fn status_color(s: &str) -> Color32 {
     }
 }
 
-/// Local Run lives in one window of its own (a separate OS window, not inside the editor), with two tabs:
-/// Run (devices, runs and logs) and Setup (Flutter SDK, Doctor, Code Export, IDE). The editor keeps only the
-/// small controls in its top bar.
 pub fn window(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
-    // older entry points ask for the setup steps: open the window on its Setup tab
     if local.open {
         local.open = false;
         local.panel = true;
@@ -1796,7 +1670,6 @@ pub fn window(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
     let builder = egui::ViewportBuilder::default().with_title(&title).with_inner_size([760.0, 900.0]).with_min_inner_size([520.0, 560.0]);
     ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("local_run_window"), builder, |vctx, class| {
         if class == egui::ViewportClass::Embedded {
-            // this platform can't open another window: show it on top of the editor instead
             let mut open = true;
             egui::Window::new(RichText::new("⚡ Local Run").strong()).open(&mut open).fixed_size(vec2(760.0, 860.0)).show(vctx, |ui| contents(local, editor, ui));
             local.panel = open;
@@ -1838,7 +1711,6 @@ fn contents(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
     }
 }
 
-/// The setup steps, one after the other (the original's "Local Run setup", 0x41d9e60).
 fn setup_tab(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui, ctx: &egui::Context) {
     if local.step > 3 {
         local.step = 0;
@@ -1887,7 +1759,6 @@ fn setup_tab(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui, ctx: &egui:
     });
 }
 
-/// Always-visible strip: SDK, project folder and quick access to Xcode, the IDE and Finder.
 fn header_bar(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
     let lr = &mut *local;
     let dir = lr.project_dir();
@@ -2233,9 +2104,6 @@ fn platform_icon(platform: &str) -> (&'static str, &'static str) {
     }
 }
 
-/// Where a run is: Export → Packages → Build → Running (read from its log).
-/// The steps of a run, with the original's texts: "Exporting project..." (0x4000b80), "Running pub get"
-/// (0x4253bb0), "Building the app" (0x405f3c0), installing, "Running on devices" (0x3d50ee0).
 pub const PHASES: [(&str, &str); 5] = [
     ("Export", "Exporting project..."),
     ("Packages", "Running pub get"),
@@ -2244,9 +2112,6 @@ pub const PHASES: [(&str, &str); 5] = [
     ("Running", "Running on devices"),
 ];
 
-/// Where a run is, read from its log the way the original does: each line lower-cased and matched against
-/// "launching" (0x3d2c400), "building" (0x3f4bd50), "running gradle" (0x41dddc0), "running xcode build"
-/// (0x42420e0) and "installing " (0x3df2ce0).
 pub fn phase(lines: &[String], status: &str) -> usize {
     if status == "Running" || status == "Reloading" || status == "Restarting" {
         return 4;
@@ -2268,7 +2133,6 @@ pub fn phase(lines: &[String], status: &str) -> usize {
     ph
 }
 
-/// The tab text of a run's state; "Reloading your app" (0x3fcc090) and "Restarting..." (0x4241000) as in the original.
 fn status_text(st: &str) -> &str {
     match st {
         "Reloading" => "Reloading your app",
@@ -2293,7 +2157,6 @@ fn run_step(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui, ctx: &egui::
         let e = local.emulators_task.lock().unwrap();
         (d.running, e.running, e.lines.clone())
     };
-    // first visit: fetch devices on our own
     if local.devices.is_empty() && !dev_running && local.devices_task.lock().unwrap().code.is_none() {
         if let (Some(f), Some(p)) = (local.flutter(), path.clone()) {
             spawn_task(&local.devices_task, ctx, f, vec!["devices".into(), "--machine".into()], None, p);
@@ -2317,7 +2180,6 @@ fn run_step(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui, ctx: &egui::
     ui.label(RichText::new("Choose the devices, run mode and brightness for this run. Can't find your device? Reconnect it or refresh the list.").color(MUTED));
     ui.add_space(6.0);
 
-    // device cards grouped by platform
     let lr = &mut *local;
     let mut quick_run: Option<String> = None;
     let mut groups: Vec<(&'static str, &'static str, Vec<FDevice>)> = vec![];
@@ -2429,7 +2291,6 @@ fn run_step(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui, ctx: &egui::
     }
     ui.separator();
 
-    // options in one row
     ui.horizontal_wrapped(|ui| {
         ui.label(RichText::new("Run Mode").color(MUTED));
         for (i, m) in MODES.iter().enumerate() {
@@ -2478,7 +2339,6 @@ fn run_step(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui, ctx: &egui::
     if let Some(id) = quick_run {
         run_on = Some(vec![id]);
     }
-    // iOS preflight: say why it would fail before spending minutes on a build
     if let Some(targets) = run_on {
         let ios = lr.devices.iter().any(|d| targets.contains(&d.id) && d.platform.starts_with("ios"));
         if ios && xc.missing_ios() {
@@ -2510,7 +2370,6 @@ fn run_step(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui, ctx: &egui::
 
     export_problems(lr, ui, ctx, &xc);
 
-    // runs as tabs
     if lr.sessions.is_empty() {
         return;
     }
@@ -2543,7 +2402,6 @@ fn run_step(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui, ctx: &egui::
     let mut rerun: Option<String> = None;
     egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(10).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
         ui.set_width(ui.available_width());
-        // progress
         let ph = phase(&lines, &st);
         ui.horizontal(|ui| {
             for (k, (name, what)) in PHASES.iter().enumerate() {
@@ -2598,7 +2456,6 @@ fn run_step(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui, ctx: &egui::
         });
     });
     if let Some(id) = rerun {
-        // export the latest project, then start on this device again
         lr.sessions.remove(i);
         lr.log_view = None;
         start_run(local, editor, ctx, vec![id]);
@@ -2616,11 +2473,9 @@ fn run_step(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui, ctx: &egui::
         });
     }
     ui.add_space(6.0);
-    // problems explained
     for issue in diagnose(&lines, &xc) {
         issue_card(lr, ui, ctx, &issue, macos);
     }
-    // logs
     ui.horizontal(|ui| {
         ui.label(RichText::new(format!("Local Run Logs — {}", dev.name)).strong());
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -2659,17 +2514,12 @@ fn run_step(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui, ctx: &egui::
     }
 }
 
-
-// ---------------------------------------------------------------- Local Run panel and top bar (the original's
-// LocalRunPanelV2 and _localRunTopBarControls, texts at 0x3ebd960 and 0x414e490)
-
 const DEVICE_FILTERS: [&str; 5] = ["All devices", "iOS", "Android", "macOS", "Web"];
 
 fn device_matches(filter: usize, d: &FDevice) -> bool {
     filter == 0 || platform_icon(&d.platform).1 == DEVICE_FILTERS[filter]
 }
 
-/// "Open DevTools" (0x3dddcc0): the address flutter run prints for DevTools.
 pub fn devtools_url(lines: &[String]) -> Option<String> {
     lines
         .iter()
@@ -2681,8 +2531,6 @@ pub fn devtools_url(lines: &[String]) -> Option<String> {
 
 pub const LOG_LEVELS: [&str; 4] = ["All logs", "Errors", "Warnings", "Local Run messages"];
 
-/// The level of a log line. The original tags its own lines "[CLI INFO]", "[CLI WARN]" and "[CLI ERROR]"
-/// (e.g. 0x3d2fe30, 0x3d447a0, 0x40cb730); Flutter's own lines are classed by their words.
 pub fn line_level(l: &str) -> (bool, bool, bool) {
     let low = l.to_lowercase();
     let error = l.starts_with("[CLI ERROR]") || low.contains("error") || low.contains("failed") || l.contains("Exception") || l.contains("[✗]");
@@ -2705,7 +2553,6 @@ fn alive(st: &str) -> bool {
     matches!(st, "Running" | "Building" | "Reloading" | "Restarting")
 }
 
-/// "Local Run Status: " (0x3d82ef0) with the original's wording.
 pub fn status_line(lr: &LocalRun) -> (String, Color32) {
     let sts: Vec<String> = lr.sessions.iter().map(|s| s.status.lock().unwrap().clone()).collect();
     let running = sts.iter().filter(|s| matches!(s.as_str(), "Running" | "Reloading" | "Restarting")).count();
@@ -2728,8 +2575,6 @@ pub fn status_line(lr: &LocalRun) -> (String, Color32) {
     }
 }
 
-/// Run on these devices, warning first when iOS can't build (see the iOS platform check).
-/// Refresh the device list from `flutter devices`. One probe at a time: a click while it runs is ignored.
 pub fn refresh_devices(local: &mut LocalRun, ctx: &egui::Context) {
     if local.devices_task.lock().unwrap().running {
         return;
@@ -2737,15 +2582,9 @@ pub fn refresh_devices(local: &mut LocalRun, ctx: &egui::Context) {
     apply_fix(local, ctx, &Fix::RefreshDevices, cfg!(target_os = "macos"));
 }
 
-/// The last automatic `flutter devices` of this process. The editor and the panel tests build many `FlowApp`s, and
-/// each one used to start its own probe: hundreds of Flutter processes, all waiting for the startup lock, then the
-/// machine ran out of memory (the panel tests died with SIGKILL). A probe every `AUTO_PROBE_EVERY` is enough to fill
-/// an empty list when the Run menu opens.
 static LAST_AUTO_PROBE: Mutex<Option<std::time::Instant>> = Mutex::new(None);
 const AUTO_PROBE_EVERY: std::time::Duration = std::time::Duration::from_secs(30);
 
-/// Probe the devices on a Run menu opening when the list is still empty, at most once every `AUTO_PROBE_EVERY` for
-/// the whole process. The explicit refresh button (`refresh_devices`) is not limited.
 pub fn auto_probe_devices(local: &mut LocalRun, ctx: &egui::Context) {
     if !local.devices.is_empty() || local.devices_task.lock().unwrap().running {
         return;
@@ -2759,7 +2598,6 @@ pub fn auto_probe_devices(local: &mut LocalRun, ctx: &egui::Context) {
     refresh_devices(local, ctx);
 }
 
-/// The Run menu's play button: run the selected devices (all when none is checked).
 pub fn run_selected(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
     let targets: Vec<String> = local.devices.iter()
         .filter(|d| d.supported && local.selected.contains(&d.id))
@@ -2772,7 +2610,6 @@ pub fn run_selected(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Conte
     request_run(local, editor, ctx, targets);
 }
 
-/// The Run menu's restart button: Flutter's "R" hot restart on every running session.
 pub fn restart_all(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
     push_and_send(local, editor, ctx, "R", None);
 }
@@ -2789,9 +2626,6 @@ fn request_run(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context, t
     }
 }
 
-/// Hot reload / hot restart from a button: write the latest generated code first (without it a manual reload
-/// has nothing new to load), run pub get when packages changed, then send the key to every running app.
-/// Hot reload every running app ("r" to the Flutter tool), the run menu's lightning button.
 pub fn hot_reload_all(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
     push_and_send(local, editor, ctx, "r", None);
 }
@@ -2863,7 +2697,6 @@ fn icon_button(ui: &mut Ui, enabled: bool, icon: &str, tip: &str, fill: Option<C
     ui.add_enabled(enabled, b).on_hover_text(tip).clicked()
 }
 
-/// The controls the original puts in the top bar: status, devices, Run App / Stop, Hot Reload, Hot restart.
 pub fn top_bar_controls(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     let lr = &mut *local;
@@ -2874,8 +2707,6 @@ pub fn top_bar_controls(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) 
     let selected: Vec<String> = lr.devices.iter().filter(|d| lr.selected.contains(&d.id)).map(|d| d.id.clone()).collect();
     let mut action: Option<&str> = None;
     egui::Frame::new().fill(PANEL2).stroke(Stroke::new(1.0, if lr.panel { ACCENT_HI } else { BORDER })).corner_radius(8).inner_margin(egui::Margin::symmetric(6, 1)).show(ui, |ui| {
-        // the top bar lays out right to left: add the controls last to first so they read
-        // status, devices, Run App / Stop, Hot Reload, Hot restart
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             let ready = lr.detected && lr.current_sdk().is_some();
@@ -2958,7 +2789,6 @@ fn section(ui: &mut Ui, title: &str) {
     ui.add_space(2.0);
 }
 
-/// The docked Local Run panel.
 pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     if !local.detected {
@@ -2978,7 +2808,6 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
     let mut action: Option<(&str, Option<usize>)> = None;
     let mut run_on: Option<Vec<String>> = None;
 
-    // header
     {
         let lr = &mut *local;
         ui.add_space(6.0);
@@ -3044,7 +2873,6 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
     let logs_h = if local.show_logs && !local.sessions.is_empty() { (avail * 0.38).clamp(160.0, 420.0) } else { 0.0 };
     egui::ScrollArea::vertical().id_salt("lr_panel").max_height((avail - logs_h - 30.0).max(120.0)).auto_shrink([false, true]).show(ui, |ui| {
         let lr = &mut *local;
-        // devices
         ui.horizontal(|ui| {
             ui.label(RichText::new("Selected Devices").strong().size(13.0));
             if dev_running {
@@ -3112,7 +2940,6 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
                 });
             ui.add_space(3.0);
         }
-        // simulators and emulators
         let sim_busy = lr.sim_task.lock().unwrap().running;
         let (emu_running, emu_code, emu_lines) = {
             let t = lr.emulators_task.lock().unwrap();
@@ -3172,7 +2999,6 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
             }
         }
 
-        // run settings
         section(ui, "Run settings");
         egui::Grid::new("lr_opts").num_columns(2).spacing([10.0, 6.0]).show(ui, |ui| {
             ui.label(RichText::new("Run Mode").color(MUTED).size(12.0));
@@ -3202,7 +3028,6 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
         });
         ui.add_space(10.0);
 
-        // main actions
         let selected: Vec<String> = lr.devices.iter().filter(|d| lr.selected.contains(&d.id)).map(|d| d.id.clone()).collect();
         let cleaning = lr.clean_task.lock().unwrap().running;
         let busy = lr.export_task.lock().unwrap().running || lr.run_after_export || cleaning || lr.pending_run.is_some();
@@ -3241,7 +3066,6 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
                 run_on = Some(unrun);
             }
         }
-        // changes made since the app was built
         if any_running && !lr.auto_reload && project_hash(&editor.project) != lr.exported_hash {
             egui::Frame::new().fill(Color32::from_rgb(0x1E, 0x22, 0x3A)).stroke(Stroke::new(1.0, ACCENT_HI)).corner_radius(8).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -3264,7 +3088,6 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
         }
         export_problems(lr, ui, &ctx, &xc);
 
-        // runs
         if !lr.sessions.is_empty() {
             section(ui, "Runs");
         }
@@ -3323,7 +3146,6 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
                             }
                         });
                     });
-                    // steps, as dots with the current step's text
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 4.0;
                         for (k, (name, _)) in PHASES.iter().enumerate() {
@@ -3357,7 +3179,6 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
         }
     });
 
-    // logs of the selected run
     let lr = &mut *local;
     if lr.logs_popped {
         ui.separator();
@@ -3414,8 +3235,6 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
     }
 }
 
-/// The debug logs: one tab per device (the original's DebugLogsDeviceV2, 0x3e98830), a level menu, a filter,
-/// copy and clear. `popped` when drawn in the separate Debug Logs window.
 fn logs_view(lr: &mut LocalRun, ui: &mut Ui, popped: bool) {
     if lr.sessions.is_empty() {
         ui.label(RichText::new("No runs yet. The logs of each device show here when the app runs.").color(MUTED));
@@ -3481,8 +3300,6 @@ fn logs_view(lr: &mut LocalRun, ui: &mut Ui, popped: bool) {
     }
 }
 
-/// The separate Debug Logs window (the original's DebugLogsWindowV2 on the "flutterflow/debug_logs_window"
-/// channel, 0x421d840), opened with "Open in separate window".
 fn logs_window(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
     if !local.logs_popped {
         return;
@@ -3509,7 +3326,6 @@ fn logs_window(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
     });
 }
 
-/// The export (or the device list) failed: explain it instead of silently not running.
 fn export_problems(lr: &mut LocalRun, ui: &mut Ui, ctx: &egui::Context, xc: &XcodeInfo) {
     let (ex_running, ex_code, ex_lines) = {
         let t = lr.export_task.lock().unwrap();
@@ -3545,9 +3361,6 @@ fn export_problems(lr: &mut LocalRun, ui: &mut Ui, ctx: &egui::Context, xc: &Xco
 mod tests {
     use super::*;
 
-    /// Local Run for real, as its Export step runs (`start_export`: flutter create, the generated code, pub get) with
-    /// the machine's Flutter SDK, then the app built for the web and Android (`flutter build web`, `flutter build apk
-    /// --debug`). `FULLAPP_LOCAL_RUN_DIR` keeps the folder (to serve build/web and see the app start).
     #[test]
     #[ignore = "needs a Flutter SDK with the Android toolchain, and runs it (minutes)"]
     fn local_run_exports_and_builds_the_app() {
@@ -3625,7 +3438,6 @@ mod tests {
         let xc = XcodeInfo::default();
         let gone = diagnose(&["No supported devices found with name or id matching 'A1'.".to_string()], &xc);
         assert_eq!(gone[0].fixes[0].1, Fix::RefreshDevices);
-        // The Android build of VocoStar on 2312DRA50G: a package without namespace, named, and re-exporting fixes it.
         let namespace = diagnose(&["   > Namespace not specified. Specify a namespace in the module's build file: /Users/a/.pub-cache/hosted/pub.dev/record-4.4.4/android/build.gradle. See https://d.android.com/r/tools/upgrade-assistant/set-namespace for information about setting the namespace.".to_string(), "Error: Gradle task assembleDebug failed with exit code 1".to_string()], &xc);
         assert_eq!(namespace.len(), 1, "{namespace:?}");
         assert_eq!(namespace[0].title, "record 4.4.4 is too old for this Android build");

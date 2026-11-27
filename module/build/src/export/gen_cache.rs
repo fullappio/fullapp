@@ -1,37 +1,9 @@
-//! Per-file generation cache (PLAN_MIGRATION.md phase 7): the code of a page or a component is generated again only
-//! when what it depends on changed; otherwise the text generated last time is reused. Pages and components are the
-//! expensive files (everything else in `codegen::all_files` is regenerated every time). The result is byte-identical
-//! to a full generation (test `cached_generation_is_byte_identical_after_random_edits`).
-//!
-//! What a page's or component's file depends on is summed up in a fingerprint:
-//! - the **context**: the whole project except the widget trees (`Page.root`, `Component.root`): theme, app state,
-//!   data types, settings, custom code, every page's name, route, params, state, app bar…;
-//! - the **outline** of every widget tree of the project: each widget whole (kind, id, name, children, actions,
-//!   animations, inspector, bindings, `spec`…) except a few appearance props (`cosmetic`) that only the widget's own
-//!   file reads. Generators look into other trees (an action targets a widget of another page, query cache ids,
-//!   Font Awesome, blur hash, child slots…), so every file depends on every outline;
-//! - the file's **own tree** whole: its outline plus its appearance props.
-//! So changing a colour, a size, a padding or (without translations) a text regenerates one file; anything else in a
-//! tree regenerates every page and component, as before.
-//!
-//! The appearance props left out of the outlines are only read for the widget being written: no code that walks the
-//! project's trees (`.pages` / `.components` / `app::find_node` / `inspector_export::nodes`: icons, `spec`,
-//! bindings, cached images, auto size and gradients, kinds, ids, names, actions, queries, children) reads them.
-//! Texts (`text`, `hint`, `label`) are only left out when the project isn't translated: `localization::expression`
-//! looks a text up among every text of the project.
-//!
-//! The fingerprints cost a pass over the project (a serde serializer that hashes instead of writing text), much less
-//! than generating it again (`cargo test gen_cache_timing -- --ignored --nocapture`). Files to make are made in
-//! parallel.
 use crate::export::codegen::CodeFile;
 use crate::core::model::{Component, Page, Project};
 use serde::ser::{self, Serialize};
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-/// The generated files of the last generations, by page or component (component?, id): when each was last used, and
-/// its last few versions (the fingerprint each was made from, and the file), newest first. Several versions so that
-/// undo/redo, or two copies of a project generated in turn (the editor and an agent's copy), keep their files.
 #[derive(Default)]
 struct Cache {
     clock: u64,
@@ -39,23 +11,18 @@ struct Cache {
 }
 static CACHE: Mutex<Option<Cache>> = Mutex::new(None);
 const VERSIONS: usize = 8;
-/// More pages and components than this (many projects in one process: the tests) and the least recently used half
-/// is forgotten.
 const MAX_FILES: usize = 4096;
 
 thread_local! {
     static DISABLED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-    /// How many files the last `tree_files` of this thread made (not taken from the cache).
     static LAST_MADE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-/// How many page and component files the last generation on this thread made instead of reusing them.
 #[cfg(test)]
 pub fn last_made() -> usize {
     LAST_MADE.with(|m| m.get())
 }
 
-/// Run `f` without the cache on this thread: every page and component generated from scratch (tests, measures).
 #[cfg(test)]
 pub fn without<R>(f: impl FnOnce() -> R) -> R {
     let before = DISABLED.with(|d| d.replace(true));
@@ -64,14 +31,11 @@ pub fn without<R>(f: impl FnOnce() -> R) -> R {
     r
 }
 
-/// Forget every cached file.
 #[allow(dead_code)]
 pub fn clear() {
     *CACHE.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
-/// The code of every page then every component, in project order, reusing the files whose fingerprint didn't change.
-/// The files to make are made in parallel.
 pub fn tree_files(project: &Project) -> (Vec<CodeFile>, Vec<CodeFile>) {
     let jobs: Vec<Job> = project.pages.iter().map(Job::Page).chain(project.components.iter().map(Job::Component)).collect();
     let cached = !DISABLED.with(|d| d.get());
@@ -85,7 +49,6 @@ pub fn tree_files(project: &Project) -> (Vec<CodeFile>, Vec<CodeFile>) {
             for (i, job) in jobs.iter().enumerate() {
                 if let Some((used, versions)) = cache.entries.get_mut(&job.id()) {
                     if let Some(at) = versions.iter().position(|(key, _)| *key == keys[i]) {
-                        // The version used goes first: the last ones used are the ones kept.
                         let version = versions.remove(at);
                         files[i] = Some(version.1.clone());
                         versions.insert(0, version);
@@ -111,7 +74,6 @@ pub fn tree_files(project: &Project) -> (Vec<CodeFile>, Vec<CodeFile>) {
             versions.insert(0, (keys[i], files[i].clone().unwrap()));
             versions.truncate(VERSIONS);
         }
-        // The least recently used files go first.
         if cache.entries.len() > MAX_FILES {
             let mut used: Vec<u64> = cache.entries.values().map(|(used, _)| *used).collect();
             used.sort_unstable();
@@ -145,7 +107,6 @@ impl Job<'_> {
     }
 }
 
-/// The files of `which`, made on several threads when there are several (each file is independent of the others).
 fn generate(project: &Project, jobs: &[Job], which: &[usize]) -> Vec<(usize, CodeFile)> {
     let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(which.len()).min(8);
     if threads <= 1 {
@@ -168,7 +129,6 @@ fn generate(project: &Project, jobs: &[Job], which: &[usize]) -> Vec<(usize, Cod
     out
 }
 
-/// One fingerprint per page then per component (see the module doc).
 fn fingerprints(project: &Project) -> Vec<u128> {
     let texts = crate::localization::codes(project).len() == 1 && crate::core::project_setting::lang::TRANSLATIONS.rows(project).is_empty();
     let mut shell = Fp::new(Mode::Shell, texts);
@@ -190,7 +150,6 @@ fn fingerprints(project: &Project) -> Vec<u128> {
     }).collect()
 }
 
-/// A fingerprint of the whole project (everything it serializes): what a view computed from it can be kept by.
 pub fn project_fingerprint(project: &Project) -> u128 {
     let mut fp = Fp::new(Mode::Tree, false);
     let _ = project.serialize(&mut fp);
@@ -200,15 +159,12 @@ pub fn project_fingerprint(project: &Project) -> u128 {
     h.finish()
 }
 
-/// A widget tree's (outline, appearance props) hashes.
 fn tree(root: &crate::core::model::Node, texts: bool) -> (u128, u128) {
     let mut fp = Fp::new(Mode::Tree, texts);
     let _ = root.serialize(&mut fp);
     (fp.main.finish(), fp.cosmetic.finish())
 }
 
-/// The props of a widget only its own file reads (its appearance; see the module doc), and its texts when `texts`
-/// (the project isn't translated).
 fn cosmetic(key: &str, texts: bool) -> bool {
     match key {
         "style" | "color" | "fill" | "border_color" | "border_width" | "radius" | "elevation" | "gradient" | "gradient_to"
@@ -219,8 +175,6 @@ fn cosmetic(key: &str, texts: bool) -> bool {
     }
 }
 
-/// A fast 128-bit hash of a stream of 64-bit words (two lanes of folded multiplications, wyhash style). Not meant
-/// against an attacker: only to tell a project's versions apart (a collision would reuse a stale file, ≈ 2⁻¹²⁸).
 #[derive(Clone, Copy)]
 struct H {
     a: u64,
@@ -250,7 +204,6 @@ impl H {
         self.word(w as u64);
         self.word((w >> 64) as u64);
     }
-    /// Bytes, with their length first.
     fn bytes(&mut self, bytes: &[u8]) {
         self.word(bytes.len() as u64);
         let mut chunks = bytes.chunks_exact(8);
@@ -271,24 +224,18 @@ impl H {
 
 #[derive(Clone, Copy, PartialEq)]
 enum Mode {
-    /// The project without its widget trees.
     Shell,
-    /// A widget tree, appearance props apart.
     Tree,
 }
 
 #[derive(Clone, Copy, PartialEq)]
 enum Frame {
     Other,
-    /// A Page or a Component, in `Mode::Shell`: its `root` is left out.
     Holder,
     Node,
-    /// A widget's own props, in `Mode::Tree`: appearance props go to the second hash.
     Props,
 }
 
-/// A serde serializer that hashes what it is given (no text is written): every value with a type tag, strings and
-/// lists with their length, struct fields with their name, so two different values never give the same stream.
 struct Fp {
     main: H,
     cosmetic: H,
@@ -297,7 +244,6 @@ struct Fp {
     to_cosmetic: bool,
     next_props: bool,
     frames: Vec<Frame>,
-    /// Props also treated as appearance props (tests: proof that the random edits notice a wrong list).
     #[cfg(test)]
     extra: Vec<String>,
 }
@@ -446,7 +392,6 @@ impl ser::SerializeStruct for &mut Fp {
     fn serialize_field<T: ?Sized + Serialize>(&mut self, key: &'static str, v: &T) -> R {
         self.bytes(19, key.as_bytes());
         match self.frames.last().copied().unwrap_or(Frame::Other) {
-            // The widget trees are hashed apart (`tree`).
             Frame::Holder if key == "root" => Ok(()),
             Frame::Node if key == "props" => {
                 self.next_props = true;
@@ -492,11 +437,9 @@ mod tests {
     use crate::core::model::{Action, ActionCall, ActionFlow, ColorRef, Kind, Node, Project, Trigger};
 
     thread_local! {
-        /// Widget fields wrongly treated as appearance on this thread (`cached_generation_is_byte_identical_after_random_edits`).
         pub(super) static EXTRA_COSMETIC: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
     }
 
-    /// The 10 projects of gate T5 (golden/export.sh).
     fn projects() -> Vec<(String, Project)> {
         let mut files: Vec<_> = std::fs::read_dir(crate::repo::root().join("golden/project")).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")).map(|e| e.path()).collect();
         files.sort();
@@ -524,7 +467,6 @@ mod tests {
         p.pages.iter_mut().map(|p| &mut p.root).chain(p.components.iter_mut().map(|c| &mut c.root)).collect()
     }
 
-    /// Paths (child indexes from the root) of every widget of a tree.
     fn paths(n: &Node, at: &mut Vec<usize>, out: &mut Vec<Vec<usize>>) {
         out.push(at.clone());
         for (i, c) in n.children.iter().enumerate() {
@@ -538,15 +480,12 @@ mod tests {
         path.iter().fold(n, |n, &i| &mut n.children[i])
     }
 
-    /// One random edit of the kinds a person or an agent makes: appearance, texts, structure, actions, widgets copied
-    /// between pages, page and project settings. Returns what it did.
     fn edit(p: &mut Project, rng: &mut Rng) -> String {
         let trees = p.pages.len() + p.components.len();
         if trees == 0 || p.pages.is_empty() { return "none".into(); }
         let t = rng.below(trees);
         let page_ids: Vec<u64> = p.pages.iter().map(|p| p.id).collect();
         let kind = rng.below(16);
-        // A widget of another tree, for the copies and the actions that target a widget.
         let (other, target) = {
             let mut all = roots(p);
             let o = rng.below(all.len());
@@ -567,8 +506,6 @@ mod tests {
             return "project settings".into();
         }
         if kind == 15 {
-            // A Lottie on one page and, later, the action of another tree that controls it: the Lottie's own file
-            // changes (FullLottieAnimation, actions::lottie_is_controlled).
             let lottie = Node::new(Kind::LottieAnimation);
             let id = lottie.id;
             let page = rng.below(p.pages.len());
@@ -679,8 +616,6 @@ mod tests {
         }
     }
 
-    /// Random edits on the 10 projects of T5, each followed by a cached generation compared with one from scratch.
-    /// Returns how many edits reused files, or the first difference.
     fn random_edits(rounds: usize) -> Result<usize, String> {
         let mut reused = 0;
         for (seed, (name, mut p)) in projects().into_iter().enumerate() {
@@ -696,8 +631,6 @@ mod tests {
                     return Err(format!("{name} after {what}: {} differs from a full generation", a.path));
                 }
                 assert_eq!(cached.len(), full.len(), "{name} after {what}");
-                // Without a change, the same fingerprints: nothing would be made again. (Not checked through the cache:
-                // other tests generate the same projects at the same time.)
                 assert!(super::fingerprints(&p) == super::fingerprints(&p), "{name} after {what}: fingerprints change by themselves");
                 if made < p.pages.len() + p.components.len() { reused += 1; }
             }
@@ -705,11 +638,6 @@ mod tests {
         Ok(reused)
     }
 
-    /// Gate of the cache: after random edits of every kind on the 10 projects of T5, the cached generation gives the
-    /// same files, byte for byte, as a generation from scratch; and appearance edits don't regenerate everything.
-    ///
-    /// The same random edits are enough to catch a fingerprint that leaves out what other files read: with the
-    /// widgets' actions, kinds and children wrongly taken as appearance, a cached file differs from a full generation.
     #[test]
     fn cached_generation_is_byte_identical_after_random_edits() {
         let reused = random_edits(30).unwrap();
@@ -721,7 +649,6 @@ mod tests {
         assert!(caught.is_err(), "random edits didn't notice a wrong fingerprint");
     }
 
-    /// Changing a colour on one page of a big project regenerates that page only.
     #[test]
     fn an_appearance_edit_regenerates_one_file() {
         let mut p = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/project/vocostar.json")).unwrap()).unwrap();
@@ -732,8 +659,6 @@ mod tests {
         same("vocostar", "a colour", &cached, &super::without(|| crate::export::codegen::all_files(&p)));
     }
 
-    /// Time of a full generation and of a cached one after an appearance change, on the biggest projects:
-    /// `cargo test gen_cache_timing -- --ignored --nocapture`.
     #[test]
     #[ignore = "timing measurement (--nocapture)"]
     fn gen_cache_timing() {

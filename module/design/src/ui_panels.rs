@@ -1,6 +1,3 @@
-//! Left panel (frames, components, layers), right panel (properties, theme, component
-//! parameters and variants) and floating windows (settings, palette, history, comments).
-
 use egui::{pos2, vec2, Align2, Color32, Context, Id, Key, RichText, Sense, Stroke, Ui};
 
 use crate::app::{pal, Action, App, View};
@@ -24,8 +21,6 @@ fn small(ui: &mut Ui, t: &str, c: Color32) {
 }
 
 impl App {
-    // ============================================================ targets
-
     pub fn target(&self) -> Option<Target> {
         let n = self.sel_node?;
         if let Some(c) = self.studio {
@@ -89,7 +84,6 @@ impl App {
         }
     }
 
-    /// Sizing freeze rules (MECHANICS.md §4) applied to the base tree.
     pub fn apply_freeze(&mut self, node_id: u64, width: bool, new: Size) {
         let rects = self.last_rects.clone();
         let measured = |id: u64| rects.get(&id).map(|r| if width { r.width() } else { r.height() });
@@ -103,10 +97,9 @@ impl App {
         };
         match new {
             Size::Fill => {
-                // a hugging parent freezes to its measured size first
                 if let Some(pid) = root.parent_of(node_id) {
                     if pid == root.id {
-                        return; // screen body: Fill allowed directly
+                        return;
                     }
                     if let Some(parent) = root.find(pid) {
                         let ps = if width { parent.props.width } else { parent.props.height };
@@ -121,7 +114,6 @@ impl App {
                 }
             }
             Size::Hug => {
-                // Fill children freeze first
                 if let Some(n) = root.find(node_id) {
                     let kids: Vec<u64> = n
                         .children
@@ -141,8 +133,6 @@ impl App {
             Size::Fixed(_) => {}
         }
     }
-
-    // ============================================================ left panel
 
     pub fn insert_popup(&mut self, button: &egui::Response, snap: &Design) {
         egui::Popup::menu(button).show(|ui| {
@@ -254,12 +244,6 @@ impl App {
         }
     }
 
-    // ============================================================ right panel
-
-    /// Properties of a selected layer, laid out as the original's panel (captures
-    /// shots/original/panels/o_node_tdb*.png for a Text, o_row_*.png for a Row): Create
-    /// Component, Positioning, Content, Layout, Typography, Appearance, then the Fill, Border
-    /// and Shadow bands that open with their "+".
     pub fn node_props_ui(&mut self, ui: &mut Ui, t: Target, node: Node, snap: &Design) {
         let mut n = node.clone();
         let kind = n.kind;
@@ -273,7 +257,6 @@ impl App {
         let flex = matches!(kind, Kind::Row | Kind::Column | Kind::Wrap);
         let boxy = matches!(kind, Kind::Container | Kind::Stack);
 
-        // Create Component: Build's outlined button above the sections
         if ff_button(ui, "Create Component", w).clicked() && !is_root {
             self.want.push(Action::CreateComponent);
         }
@@ -547,7 +530,6 @@ impl App {
             ff_label(ui, "Corner Radius", Some(LabelExtra::Icon("scan")));
             ff_slider_num(ui, "radius", &mut n.props.radius, 0.0, 100.0, "", w);
         });
-        // Fill / Border / Shadow: bands with "+" that open their fields (and "−" to remove)
         let has_fill = !n.props.fill.is_empty();
         if band_toggle(ui, "Fill", has_fill, "Add fill") {
             n.props.fill = if has_fill { String::new() } else { "surface".into() };
@@ -608,15 +590,12 @@ impl App {
         }
     }
 
-    /// Properties of a selected frame, laid out like the original's panel (capture
-    /// shots/original/views/reopened3.png): Frame Size, Fill (Type, Background) and Export.
     pub fn frame_props_ui(&mut self, ui: &mut Ui, snap: &Design, fid: u64) {
         let p = pal(self.settings.dark_ui);
         let Some(f0) = snap.frame(fid) else { return };
         let mut f = f0.clone();
         let field_w = ui.available_width();
         section(ui, "Frame Size", |ui| {
-            // a preset shows its name only, a custom size its numbers (original)
             let label = match device(&f.device).filter(|d| d.w == f.w && d.h == f.h) {
                 Some(d) => d.label.to_string(),
                 None => format!("Custom ({:.0}×{:.0})", f.w, f.h),
@@ -651,7 +630,6 @@ impl App {
                 let _ = ui.selectable_label(true, "Color");
             });
             field_label(ui, "Background");
-            // swatch + token name + opacity + clear in Build's field
             let (r, resp) = ui.allocate_exact_size(vec2(field_w, 30.0), Sense::click());
             kit::field_frame(ui, r, resp.hovered());
             let sw = egui::Rect::from_min_size(pos2(r.min.x + 6.0, r.center().y - 9.0), vec2(18.0, 18.0));
@@ -705,8 +683,6 @@ impl App {
         }
     }
 
-    /// Several frames selected (selection rectangle): Frame Size, Alignment, Distribution and
-    /// Export, as the original shows for "2 frames" (capture m_after).
     pub fn frames_multi_ui(&mut self, ui: &mut Ui, snap: &Design) {
         let p = pal(self.settings.dark_ui);
         let ids = self.selected_frames();
@@ -942,16 +918,12 @@ impl App {
         }
     }
 
-    // ============================================================ floating windows
-
     pub fn overlays(&mut self, ctx: &Context) {
         let p = pal(self.settings.dark_ui);
-        // command palette
         if self.palette.is_some() {
             self.palette_ui(ctx);
         }
 
-        // prompt history
         if self.history_open && self.view == View::Editor {
             let prompts = self.design().map(|d| d.prompts.clone()).unwrap_or_default();
             let pos = pos2(self.canvas_rect.max.x - 330.0, self.canvas_rect.min.y + 6.0);
@@ -980,7 +952,6 @@ impl App {
             }
         }
 
-        // comment editor
         if let Some(cid) = self.open_comment {
             let c = self.design().and_then(|d| d.comments.iter().find(|c| c.id == cid).cloned());
             match c {
@@ -1018,7 +989,6 @@ impl App {
             }
         }
 
-        // inline text edit on the canvas
         if let Some((nid, mut text, r)) = self.inline_edit.clone() {
             let mut done = false;
             egui::Area::new(Id::new("design_inline_edit")).fixed_pos(r.min).order(egui::Order::Foreground).show(ctx, |ui| {
@@ -1044,7 +1014,6 @@ impl App {
             self.inline_edit = if done { None } else { Some((nid, clean, r)) };
         }
 
-        // toast
         let now = ctx.input(|i| i.time);
         if let Some((msg, until)) = self.toast.clone() {
             if now > until {
@@ -1153,12 +1122,10 @@ pub fn row_item(ui: &mut Ui, ic: Ic, label: &str, selected: bool, p: &crate::app
     resp
 }
 
-/// A yes / no property: Build's switch with its caption on the left.
 pub fn bool_switch(ui: &mut Ui, label: &str, v: &mut bool) {
     kit::switch_line(ui, label, false, v);
 }
 
-/// Text choices side by side: Build's segmented control.
 pub fn seg(ui: &mut Ui, sel: &mut usize, labels: &[&str]) -> bool {
     let options: Vec<(Option<(char, egui::FontFamily)>, &str)> = labels.iter().map(|l| (None, *l)).collect();
     let id = ("design-seg", labels.join("|"), ui.next_auto_id());
@@ -1168,19 +1135,14 @@ pub fn seg(ui: &mut Ui, sel: &mut usize, labels: &[&str]) -> bool {
     changed
 }
 
-/// Build's dropdown button, `w` wide; the caller opens its menu on the response.
 pub fn drop_box(ui: &mut Ui, _id: &str, label: &str, w: f32) -> egui::Response {
     ui.allocate_ui(vec2(w, kit::FIELD_HEIGHT), |ui| kit::dropdown_button(ui, label).1).inner
 }
 
-/// A folding section of the properties panel, as Build's (bold title, chevron, separator).
 pub fn section(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui)) {
     kit::section(ui, title, true, add);
 }
 
-
-
-/// The muted caption above a field (Build's).
 pub fn field_label(ui: &mut Ui, t: &str) {
     kit::field_label(ui, t);
 }
@@ -1256,7 +1218,6 @@ fn padding_editor(ui: &mut Ui, pad: &mut [f32; 4]) {
     }
 }
 
-/// Colour token picker with swatches, plus a custom colour button.
 #[allow(dead_code)]
 fn color_field(ui: &mut Ui, id: &str, value: &mut String, th: &Theme, dark: bool, allow_none: bool) {
     ui.horizontal(|ui| {
@@ -1284,9 +1245,6 @@ fn color_field(ui: &mut Ui, id: &str, value: &mut String, th: &Theme, dark: bool
     });
 }
 
-
-/// Align (0 left, 1 centre, 2 right, 3 top, 4 middle, 5 bottom) or distribute (6 across,
-/// 7 down, 8 tidy in a row with the usual gap) a set of frames.
 pub fn arrange_frames(fs: &mut [&mut Frame], op: u8) {
     if fs.len() < 2 {
         return;
@@ -1334,29 +1292,24 @@ pub fn arrange_frames(fs: &mut [&mut Frame], op: u8) {
     }
 }
 
-/// The "+" of Build's outlined buttons ("Add Parameter").
 fn plus_glyph() -> (char, egui::FontFamily) {
     (icons::lucide_char("plus"), egui::FontFamily::Name("design:lucide".into()))
 }
 
-/// A small × that removes a row: Build's icon button.
 fn remove_button(ui: &mut Ui, tip: &str) -> egui::Response {
     kit::icon_button(ui, icons::lucide_char("x"), egui::FontId::new(14.0, egui::FontFamily::Name("design:lucide".into())), tip)
 }
 
-/// The well of Build's segmented controls, for a row of buttons.
 fn well(ui: &Ui, r: egui::Rect) {
     ui.painter().rect(r, kit::FIELD_RADIUS, kit::tone(ui, kit::SEGMENT_WELL), Stroke::new(1.0, kit::tone(ui, kit::SEGMENT_EDGE)), egui::StrokeKind::Inside);
 }
 
-/// A button of a [`well`]: Build's chip while hovered.
 fn well_cell(ui: &Ui, cell: egui::Rect, hovered: bool) {
     if hovered {
         ui.painter().rect(cell, fullapp_ui::chrome::CONTROL_RADIUS, kit::tone(ui, kit::SEGMENT_CHIP), Stroke::new(1.0, kit::tone(ui, kit::SEGMENT_CHIP_EDGE)), egui::StrokeKind::Inside);
     }
 }
 
-/// Little drawings for the alignment / distribution buttons.
 fn align_glyph(p: &egui::Painter, c: egui::Pos2, k: u8, col: Color32) {
     let s = Stroke::new(1.5, col);
     let bar = |x0: f32, y0: f32, x1: f32, y1: f32| {
@@ -1375,8 +1328,6 @@ fn align_glyph(p: &egui::Painter, c: egui::Pos2, k: u8, col: Color32) {
     }
 }
 
-
-/// The Export section's buttons: Build's outlined button with the icon, its description under it.
 fn export_buttons(ui: &mut Ui, w: f32, want: &mut Vec<Action>, items: &[(&str, &str, &str, Action)]) {
     for (ic, label, desc, action) in items.iter() {
         let glyph = (icons::lucide_char(ic), egui::FontFamily::Name("design:lucide".into()));
@@ -1388,20 +1339,14 @@ fn export_buttons(ui: &mut Ui, w: f32, want: &mut Vec<Action>, items: &[(&str, &
     }
 }
 
-
-// ============================================================ the original's panel widgets
-// Sizes and colours measured on 1:1 captures of the original (shots/original/panels).
-
 fn ff_colors(ui: &Ui) -> (Color32, Color32, Color32) {
     (kit::tone(ui, kit::FIELD_EDGE), kit::tone(ui, TEXT), kit::tone(ui, MUTED))
 }
 
-/// A section of the layer's properties.
 pub fn node_section(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui)) {
     section(ui, title, add);
 }
 
-/// Content under a head opened with "+", closed by the section's separator.
 fn ff_pad(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.y = 6.0;
@@ -1411,8 +1356,6 @@ fn ff_pad(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     kit::separator(ui);
 }
 
-/// A section head without a chevron ("Fill", "Border", "Shadow") and its +/− at the right;
-/// returns true when the +/− is clicked. A closed one ends with the section's separator.
 fn band_toggle(ui: &mut Ui, title: &str, open: bool, tip: &str) -> bool {
     ui.add_space(6.0);
     let (head, _) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::hover());
@@ -1439,8 +1382,6 @@ pub enum LabelExtra {
     Icon(&'static str),
 }
 
-/// A field caption (Build's), with an optional dot or icon at the right ("Dimensions ●",
-/// "Padding ☰").
 fn ff_label(ui: &mut Ui, t: &str, extra: Option<LabelExtra>) {
     let r = kit::field_label(ui, t).rect;
     let right = ui.max_rect().right();
@@ -1463,13 +1404,10 @@ fn ff_label_w(ui: &mut Ui, t: &str, w: f32) {
     });
 }
 
-/// Build's outlined button, `w` wide ("Create Component").
 fn ff_button(ui: &mut Ui, label: &str, w: f32) -> egui::Response {
     ui.allocate_ui(vec2(w, 34.0), |ui| kit::outline_button(ui, None, label)).inner
 }
 
-/// Build's dropdown, `w` wide: the text (muted while it is a placeholder), an optional muted
-/// prefix ("W", "H") or a 3×3 dot grid before it, the chevron at the right.
 fn ff_dropdown(ui: &mut Ui, id: &str, text: &str, placeholder: bool, prefix: Option<&str>, grid: bool, w: f32) -> egui::Response {
     let (r, _) = ui.allocate_exact_size(vec2(w, kit::FIELD_HEIGHT), Sense::hover());
     let resp = ui.interact(r, ui.id().with(("ffdrop", id)), Sense::click());
@@ -1496,7 +1434,6 @@ fn ff_dropdown(ui: &mut Ui, id: &str, text: &str, placeholder: bool, prefix: Opt
     resp
 }
 
-/// A text box in Build's field (Content: 80 px; a single line: 30 px). Returns true when edited.
 fn ff_text_area(ui: &mut Ui, id: &str, value: &mut String, w: f32, h: f32) -> bool {
     let (_, tc, _) = ff_colors(ui);
     let (r, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
@@ -1514,15 +1451,12 @@ fn ff_text_area(ui: &mut Ui, id: &str, value: &mut String, w: f32, h: f32) -> bo
     child.add(edit).changed()
 }
 
-/// A 30 px number box: value or a grey "-" when 0, an optional unit, an optional icon at the
-/// right (#69696A). Returns true when changed.
 #[allow(clippy::too_many_arguments)]
 fn ff_num_field(ui: &mut Ui, id: &str, v: &mut f32, icon: Option<&str>, unit: &str, w: f32, min: f32, max: f32) -> bool {
     let (_, tc, hint) = ff_colors(ui);
     let (r, _) = ui.allocate_exact_size(vec2(w, 30.0), Sense::hover());
     kit::field_frame(ui, r, false);
     let key = ui.id().with(("ffnum", id));
-    // typography boxes show a grey "-" when unset; sliders' boxes show their value ("0")
     let dash = icon.is_none() && unit.is_empty();
     let mut text: String = ui.data_mut(|d| d.get_temp::<String>(key)).unwrap_or_else(|| if *v == 0.0 && dash { String::new() } else { trim_num(*v) });
     let right_pad = if icon.is_some() { 30.0 } else if !unit.is_empty() { 26.0 } else { 10.0 };
@@ -1568,7 +1502,6 @@ fn trim_num(v: f32) -> String {
     }
 }
 
-/// Build's slider, `w` wide; whole values from `min` to `max`.
 fn ff_slider(ui: &mut Ui, v: &mut f32, min: f32, max: f32, w: f32) -> bool {
     let (r, resp) = ui.allocate_exact_size(vec2(w, 30.0), Sense::click_and_drag());
     let x0 = r.min.x + 8.0;
@@ -1588,8 +1521,6 @@ fn ff_slider(ui: &mut Ui, v: &mut f32, min: f32, max: f32, w: f32) -> bool {
     changed
 }
 
-/// Slider (x 0..145) + 96 px number box with an icon (Padding, Margin), all four sides at
-/// once; a box with different sides shows the left one.
 fn ff_slider_field(ui: &mut Ui, id: &str, sides: &mut [f32; 4], min: f32, max: f32, w: f32) -> bool {
     let mut v = sides[0];
     let mut changed = false;
@@ -1605,7 +1536,6 @@ fn ff_slider_field(ui: &mut Ui, id: &str, sides: &mut [f32; 4], min: f32, max: f
     changed
 }
 
-/// Slider + number box with a unit (Opacity "%", Corner Radius).
 fn ff_slider_num(ui: &mut Ui, id: &str, v: &mut f32, min: f32, max: f32, unit: &str, w: f32) -> bool {
     let mut changed = false;
     ui.horizontal(|ui| {
@@ -1618,7 +1548,6 @@ fn ff_slider_num(ui: &mut Ui, id: &str, v: &mut f32, min: f32, max: f32, unit: &
     changed
 }
 
-/// A yes / no option, `w` wide: Build's caption and switch ("Clip", "Scroll"...).
 fn ff_check(ui: &mut Ui, label: &str, v: &mut bool, w: f32) -> bool {
     ui.allocate_ui(vec2(w, 34.0), |ui| {
         ui.set_width(w);
@@ -1627,7 +1556,6 @@ fn ff_check(ui: &mut Ui, label: &str, v: &mut bool, w: f32) -> bool {
     .inner
 }
 
-/// Icon choices in Build's segmented well (Font Style, Text Align, Gap mode).
 fn ff_seg_icons(ui: &mut Ui, id: &str, sel: &mut usize, names: &[&str], w: f32) -> bool {
     let tip = |name: &str| match name {
         "shrink" => "Packed",
@@ -1657,8 +1585,6 @@ fn ff_seg_icons(ui: &mut Ui, id: &str, sel: &mut usize, names: &[&str], w: f32) 
     }
 }
 
-/// The colour field: swatch, token name, opacity %, × to clear; a click lists the theme's
-/// colour tokens.
 fn ff_color(ui: &mut Ui, id: &str, value: &mut String, th: &Theme, dark: bool, w: f32) {
     let (_, tc, hint) = ff_colors(ui);
     let (r, resp) = ui.allocate_exact_size(vec2(w, 30.0), Sense::click());
@@ -1708,8 +1634,6 @@ fn align_name(x: f32, y: f32) -> &'static str {
     ["Top Left", "Top Center", "Top Right", "Center Left", "Center", "Center Right", "Bottom Left", "Bottom Center", "Bottom Right"][i]
 }
 
-/// The original's alignment box (66 px): 3×3 cells, dots where nothing sits and indigo bars
-/// for where the children go. Rows/columns set main/cross alignment; boxes set the child's.
 fn align_box(ui: &mut Ui, n: &mut Node, w: f32) {
     let (_, _, hint) = ff_colors(ui);
     let (r, _) = ui.allocate_exact_size(vec2(w, 66.0), Sense::hover());

@@ -1,13 +1,3 @@
-//! Free photos for the designs' Image layers. The original's proposals show real photos from
-//! Pixabay, a free stock-photo library; the rebuild does the same with the person's own free
-//! Pixabay key (Settings). An Image layer's name says what it shows ("yoga class at sunrise");
-//! that is searched (only those words leave the computer), the best photo for the frame's
-//! shape is downloaded once and kept in the data folder's images/, then drawn cropped to the
-//! layer ("cover"). Pixabay's rules are kept: searches are cached for 24 h, photos are kept
-//! locally rather than loaded from their site each time, and "Photos: Pixabay" is shown
-//! wherever one is drawn. Without a key, offline, or when nothing matches, the grey picture
-//! placeholder stays.
-
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -16,9 +6,7 @@ use fullapp_store::atomic_write;
 
 use egui::{pos2, ColorImage, Rect, TextureHandle, TextureId, Vec2};
 
-/// Searches running at once (Pixabay allows about 100 a minute).
 const MAX_PARALLEL: usize = 4;
-/// How long a search result is reused (Pixabay asks for 24 h caching).
 const SEARCH_TTL_SECS: u64 = 24 * 3600;
 
 #[derive(Default)]
@@ -32,10 +20,8 @@ struct Registry {
     failed: HashSet<String>,
     queue: Vec<(String, String, &'static str)>,
     running: usize,
-    /// a message to show once (the key was refused)
     notice: Option<String>,
     refused: bool,
-    /// what Pixabay said of the key when it was set: Some(true) accepted, Some(false) refused
     key_ok: Option<bool>,
 }
 
@@ -59,13 +45,10 @@ impl Photos {
         photos
     }
 
-    /// A fresh texture registry for the offscreen egui context. It reads the same
-    /// project images but never launches a network request.
     pub fn for_export(dir: Option<&Path>) -> Self {
         Self::new(dir.map(Path::to_owned))
     }
 
-    /// A new key retries failed lookups and is checked once for Settings.
     pub fn set_key(&self, key: &str) {
         let Ok(mut r) = self.inner.lock() else { return };
         let key = key.trim();
@@ -85,7 +68,6 @@ impl Photos {
             let photos = self.clone();
             std::thread::spawn(move || {
                 if let Ok(mut r) = photos.inner.lock() {
-                    // Drop the lock before the request.
                     if r.key != key {
                         return;
                     }
@@ -185,7 +167,6 @@ impl Photos {
             std::thread::spawn(move || {
                 let result = fetch(&dir, &api_key, &q, orient, &key);
                 if let Ok(mut r) = photos.inner.lock() {
-                    // A response from an old key cannot invalidate the current key.
                     if r.key != api_key && result.is_err() {
                         r.pending.remove(&key);
                     } else {
@@ -218,7 +199,6 @@ impl Registry {
     }
 }
 
-/// One small search to see whether Pixabay accepts a key (None: no answer, e.g. offline).
 fn check_key(key: &str) -> Option<bool> {
     let url = format!("https://pixabay.com/api/?key={key}&q=flower&image_type=photo&per_page=3");
     let resp = request(&url).ok()?;
@@ -233,10 +213,7 @@ fn check_key(key: &str) -> Option<bool> {
     }
 }
 
-/// What an Image layer shows, as search words: its name without words such as "image" or
-/// "photo"; None when nothing is left (a plain "Image" stays a placeholder).
 pub fn query_of(name: &str) -> Option<String> {
-    // words that say "a picture" or where it sits, not what it shows
     const NOISE: [&str; 22] = [
         "image", "images", "photo", "photos", "picture", "pic", "img", "placeholder", "illustration", "hero", "cover", "thumbnail", "main", "banner", "background", "header", "card", "top",
         "large", "small", "featured", "feature",
@@ -251,7 +228,6 @@ pub fn query_of(name: &str) -> Option<String> {
     (q.chars().count() >= 3).then(|| q.chars().take(90).collect())
 }
 
-/// The language of the search words for Pixabay's `lang` (French or English).
 pub fn lang_of(q: &str) -> &'static str {
     let french_marks = q.chars().any(|c| "éèêëàâùûüôîïç".contains(c));
     let french_words = [" de ", " du ", " des ", " la ", " le ", " les ", " et ", " au ", " aux ", " pour ", " avec "];
@@ -263,7 +239,6 @@ pub fn lang_of(q: &str) -> &'static str {
     }
 }
 
-/// The photo shape that suits a layer.
 pub fn orientation_of(size: Vec2) -> &'static str {
     let a = size.x / size.y.max(1.0);
     if a > 1.2 {
@@ -275,8 +250,6 @@ pub fn orientation_of(size: Vec2) -> &'static str {
     }
 }
 
-/// The part of a photo (as texture coordinates) that fills a box of `target` shape without
-/// stretching ("cover": the photo is cropped around its centre).
 pub fn cover_uv(image: [usize; 2], target: Vec2) -> Rect {
     let ia = image[0] as f32 / image[1].max(1) as f32;
     let ta = target.x / target.y.max(0.01);
@@ -302,15 +275,12 @@ fn slug(s: &str) -> String {
     format!("{h:016x}")
 }
 
-
 fn request(url: &str) -> Result<fullapp_platform::http::Response, String> {
     fullapp_platform::http::client().map_err(|error| error.to_string())?
         .get(url).timeout(std::time::Duration::from_secs(25)).send()
         .map_err(|error| error.without_url().to_string())
 }
 
-
-/// Search (or reuse a search under 24 h old), keep the chosen photo in the data folder, decode it.
 fn fetch(project: &Path, api_key: &str, q: &str, orient: &str, key: &str) -> Result<ColorImage, String> {
     let dir = project.join("images").join("pixabay");
     let search_file = dir.join(format!("search-{}.json", slug(&format!("{orient}:{q}"))));
@@ -338,7 +308,6 @@ fn fetch(project: &Path, api_key: &str, q: &str, orient: &str, key: &str) -> Res
                 return Err(format!("Pixabay answered {status}"));
             }
             let v: serde_json::Value = serde_json::from_str(&body).map_err(|e| format!("Pixabay: {e}"))?;
-            // only what is needed is kept (Pixabay asks not to store more of its API data)
             let hits: Vec<serde_json::Value> = v["hits"]
                 .as_array()
                 .map(|a| a.iter().map(|h| serde_json::json!({"id": h["id"], "webformatURL": h["webformatURL"]})).collect())
@@ -369,7 +338,6 @@ fn decode(bytes: &[u8]) -> Result<ColorImage, String> {
     Ok(ColorImage::from_rgba_unmultiplied([w as usize, h as usize], img.as_raw()))
 }
 
-/// Percent-encoding for one search word.
 fn encode(w: &str) -> String {
     let mut out = String::new();
     for b in w.as_bytes() {

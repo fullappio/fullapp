@@ -1,10 +1,6 @@
-//! Tests of the « divers » widgets' parity (evidence/parite/widgets/flutterflow/51…63): their defaults as the palette
-//! adds them, what a switch reveals, what is saved and read back, and the code the export writes.
-
 use crate::core::model::{Kind, Node, Project};
 use crate::editor::property::widget_specs as ws;
 
-/// A widget as the palette adds it (its defaults and default children).
 fn added(kind: Kind) -> Node {
     let mut n = Node::new(kind);
     (crate::widget::spec(kind).unwrap().new)(&mut n.props);
@@ -12,7 +8,6 @@ fn added(kind: Kind) -> Node {
     n
 }
 
-/// A project with `n` in its page; the page's code.
 fn page_code(n: Node) -> (Project, String) {
     let mut p = Project::blank("Divers");
     p.pages[0].root.children.push(n);
@@ -20,7 +15,6 @@ fn page_code(n: Node) -> (Project, String) {
     (p, code)
 }
 
-/// The project written and read back, as a save and an open do.
 fn reloaded(p: &Project) -> Project { serde_json::from_str(&serde_json::to_string(p).unwrap()).unwrap() }
 
 fn rules(p: &Project, n: &Node) -> Vec<String> {
@@ -33,7 +27,6 @@ fn language_selector_defaults_and_chevron() {
     assert_eq!((ws::text(&n.props, n.kind, "icon"), ws::num(&n.props, n.kind, "gap"), ws::on(&n.props, n.kind, "hide_flags")), ("Secondary Text".into(), 8.0, true));
     let (p, code) = page_code(n.clone());
     assert!(code.contains("icon: Icon(Icons.keyboard_arrow_down_rounded, color: context.appColors.secondaryText)"), "{code}");
-    // One language: the original's error.
     assert_eq!(rules(&p, &n).len(), 1);
 }
 
@@ -83,7 +76,6 @@ fn chart_border_tooltip_legend_and_its_error() {
     let p0 = Project::blank("Divers");
     assert_eq!(rules(&p0, &n), ["Widget Configuration: Chart data source is not set."]);
     let row = |key: &str| ws::rows(Kind::Chart).iter().find(|r| r.key == key).copied().unwrap();
-    // Show Border reveals Border Color | Border Width, Enable Tooltip its colour.
     assert!(!ws::visible(&n.props, n.kind, &row("border_color")) && !ws::visible(&n.props, n.kind, &row("tooltip_color")));
     for (key, value) in [("border", "true"), ("tooltip", "true"), ("legend_on", "true"), ("values", "1, 2, 3"), ("border_color", "Primary"), ("legend_radius", "6")] {
         n.props.spec.insert(key.into(), value.into());

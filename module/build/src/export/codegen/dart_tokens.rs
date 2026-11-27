@@ -1,15 +1,8 @@
-//! Dart read as tokens, with their brackets matched: what the passes of lot 4i (PLAN_CODE_PROPRE.md phase 4) need to
-//! find an expression's extent in the code the generator writes (crate::export::codegen::standard_const,
-//! crate::export::codegen::widget_rules). Not a parser: identifiers, numbers, strings (one token each, interpolations
-//! included), and one token per other character; comments and spaces are left out.
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Kind {
     Ident,
     Number,
-    /// A string literal; `interpolated` when it holds a `$name` or `${…}` (never in a raw string).
     Str { interpolated: bool },
-    /// Any other character: `(`, `,`, `.`, `=`…
     Punct(u8),
 }
 
@@ -23,15 +16,12 @@ pub(crate) struct Tok {
 pub(crate) struct Tokens<'a> {
     pub src: &'a str,
     pub toks: Vec<Tok>,
-    /// For each opening `(`, `[` or `{`, the index of its closing token (and the other way round); None elsewhere.
     pub pair: Vec<Option<usize>>,
 }
 
 fn ident_start(c: u8) -> bool { c.is_ascii_alphabetic() || c == b'_' || c == b'$' }
 fn ident_char(c: u8) -> bool { c.is_ascii_alphanumeric() || c == b'_' || c == b'$' }
 
-/// The end of the string literal that starts at `i` (its opening quote; `raw` after an `r`), and whether it
-/// interpolates.
 fn string_end(b: &[u8], i: usize, raw: bool) -> (usize, bool) {
     let q = b[i];
     let triple = b.len() >= i + 3 && b[i + 1] == q && b[i + 2] == q;
@@ -60,7 +50,6 @@ fn string_end(b: &[u8], i: usize, raw: bool) -> (usize, bool) {
     (j, interpolated)
 }
 
-/// The end (after the closing `}`) of the code of an interpolation `${…}` whose code starts at `i`.
 fn code_end(b: &[u8], mut i: usize) -> usize {
     let mut depth = 1usize;
     while i < b.len() {
@@ -136,7 +125,6 @@ pub(crate) fn tokens(src: &str) -> Tokens<'_> {
             i = j;
             continue;
         }
-        // One token per other character (a multi-byte character is one token too).
         let len = src[i..].chars().next().map_or(1, char::len_utf8);
         toks.push(Tok { kind: Kind::Punct(if len == 1 { c } else { 0 }), start: i, end: i + len });
         i += len;
@@ -171,16 +159,12 @@ impl<'a> Tokens<'a> {
         self.toks.get(k).filter(|t| t.kind == Kind::Ident).map(|t| &self.src[t.start..t.end])
     }
 
-    /// Whether the tokens `k` and `k + 1` touch (`=>`, `?.`, `..`).
     pub(crate) fn joined(&self, k: usize) -> bool {
         k + 1 < self.toks.len() && self.toks[k].end == self.toks[k + 1].start
     }
 
-    /// Whether `k` starts `=>`.
     pub(crate) fn arrow(&self, k: usize) -> bool { self.is(k, b'=') && self.is(k + 1, b'>') && self.joined(k) }
 
-    /// The index after the type arguments `<…>` that start at `k` (a `<`), when they are type arguments (names, dots,
-    /// commas, `?` and nested `<…>` only).
     pub(crate) fn type_args_end(&self, k: usize) -> Option<usize> {
         if !self.is(k, b'<') { return None; }
         let mut depth = 0usize;
@@ -198,7 +182,6 @@ impl<'a> Tokens<'a> {
         None
     }
 
-    /// The end (exclusive) of the expression that starts at `k`: the first `,`, `;` or closing bracket at its level.
     pub(crate) fn expression_end(&self, k: usize) -> usize {
         let mut i = k;
         while i < self.toks.len() {
@@ -218,8 +201,6 @@ impl<'a> Tokens<'a> {
         i
     }
 
-    /// The items of the bracket that opens at `open`: each item's token range, split at the commas of its level (a
-    /// trailing comma gives no empty item).
     pub(crate) fn items(&self, open: usize) -> Vec<(usize, usize)> {
         let Some(close) = self.pair[open] else { return vec![] };
         let mut out = vec![];
@@ -228,7 +209,6 @@ impl<'a> Tokens<'a> {
         while i < close {
             match self.toks[i].kind {
                 Kind::Punct(b'(' | b'[' | b'{') => { i = self.pair[i].unwrap_or(close); }
-                // Type arguments before a literal or a call (`<String, dynamic>{…}`): their commas aren't the item's.
                 Kind::Punct(b'<') => {
                     if let Some(end) = self.type_args_end(i).filter(|&e| self.is(e, b'[') || self.is(e, b'{') || self.is(e, b'(')) {
                         i = end;

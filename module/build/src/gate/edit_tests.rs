@@ -1,8 +1,3 @@
-//! Copy / paste, duplicate, delete, undo and redo, through the editor's own shortcuts (⌘C, ⌘V, ⌘D, Delete, ⌘Z,
-//! ⇧⌘Z), on one widget of every kind (kitchen_sink) and on pages: each change does what it says, keeps every id
-//! unique, leaves a project that saves, opens again and generates its code, and undo / redo give back exactly the
-//! project before / after it.
-
 use crate::studio::{Editing, FlowApp};
 use crate::core::model::{Kind, Node, Project};
 use egui::{Context, Event, Key, Modifiers, Pos2, Rect};
@@ -17,8 +12,6 @@ fn frame_with(ctx: &Context, app: &mut FlowApp, events: Vec<Event>, modifiers: M
     let _ = ctx.run(egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(SIZE[0], SIZE[1]))), events, modifiers, ..Default::default() }, |ctx| app.draw_ui(ctx));
 }
 
-/// A shortcut pressed (egui reads the modifiers held from the input, not from the key's event), then frames until
-/// the change is recorded for undo.
 fn press(ctx: &Context, app: &mut FlowApp, key: Key, modifiers: Modifiers) {
     frame_with(ctx, app, vec![Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers }], modifiers);
     for _ in 0..3 { frame(ctx, app, vec![]); }
@@ -43,7 +36,6 @@ fn count(p: &Project, kind: Kind) -> usize {
     n
 }
 
-/// The project's invariants after a change: unique ids, it saves and opens again the same, its code is generated.
 fn sound(p: &Project) -> Result<(), String> {
     let all = ids(p);
     let unique: std::collections::HashSet<_> = all.iter().collect();
@@ -58,7 +50,6 @@ fn sound(p: &Project) -> Result<(), String> {
     Ok(())
 }
 
-/// Where two projects differ first, as JSON paths.
 fn difference(a: &Project, b: &Project) -> String {
     fn walk(a: &serde_json::Value, b: &serde_json::Value, at: String, out: &mut Vec<String>) {
         if out.len() > 3 || a == b { return }
@@ -82,12 +73,8 @@ fn app_with(p: &Project) -> (Context, FlowApp) {
     (ctx, app)
 }
 
-/// Widgets the original refuses to delete where kitchen_sink has them (app.rs `delete_selected`): a table's header
-/// (FFPaginatedDataTableClass.deleteChild 0xba0ce4), a slidable tile's only action (FFListTileClass.deleteChild
-/// 0xba0ac8), an instance's child slot content (childSlotDeleteMessage 0xba1710).
 const REFUSED_DELETES: [Kind; 3] = [Kind::DataTableHeader, Kind::SlidableActionWidget, Kind::PlaceholderWidget];
 
-/// Copy / paste, duplicate and delete of one widget of every kind, each undone and redone.
 #[test]
 fn copy_paste_duplicate_delete_undo_redo_on_every_widget() {
     let p = crate::export::codegen::kitchen_sink();
@@ -108,7 +95,6 @@ fn copy_paste_duplicate_delete_undo_redo_on_every_widget() {
             press(&ctx, &mut app, key, modifiers);
             let after = app.project.clone();
             let changed = count(&after, kind) as i64 - count(&before, kind) as i64;
-            // The widget and those of its kind inside it.
             let inside = before.pages.iter().find_map(|pg| pg.root.find(id)).map(|n| { let mut c = 0; n.walk(&mut |x| if x.kind == kind { c += 1 }); c as i64 }).unwrap_or(1);
             if after != before {
                 let expected = if key == Key::Delete { -inside } else { inside };
@@ -128,8 +114,6 @@ fn copy_paste_duplicate_delete_undo_redo_on_every_widget() {
     assert!(problems.is_empty(), "{} problems:\n{}", problems.len(), problems.join("\n"));
 }
 
-/// A pasted copy's references to widgets inside it follow the copy: a Form's Validate Form button, pasted with its
-/// Form, validates the pasted Form, not the original.
 #[test]
 fn a_pasted_copy_refers_to_its_own_widgets() {
     let mut p = Project::blank("Refs");
@@ -160,7 +144,6 @@ fn a_pasted_copy_refers_to_its_own_widgets() {
     });
     assert_eq!(targets.len(), 2, "{targets:?}");
     assert!(targets.contains(&form_id.to_string()) && targets.contains(&copy.to_string()), "the copy's button validates {targets:?}, its Form is #{copy}");
-    // The button copied alone keeps validating the original Form, as FlutterFlow's (ff2/D1-12, D1-13).
     let button = app.project.pages[0].root.find(form_id).unwrap().children.iter().find(|n| n.kind == Kind::Button && !n.flows.is_empty()).unwrap().id;
     app.selected = Some(button);
     press(&ctx, &mut app, Key::C, CMD);
@@ -173,21 +156,17 @@ fn a_pasted_copy_refers_to_its_own_widgets() {
     assert_eq!(targets.iter().filter(|t| **t == form_id.to_string()).count(), 2, "{targets:?}");
 }
 
-/// Pages: add, duplicate, delete, each undone and redone; the page being edited stays one that exists.
 #[test]
 fn page_add_duplicate_delete_undo_redo() {
     let p = crate::core::model::project_from_template("Travel App", "Pages");
     let (ctx, mut app) = app_with(&p);
     let mut problems = vec![];
-    // Through the editor's own controls: the Create Page dialog, the page's Duplicate and Delete buttons (right
-    // panel, the page selected).
     let steps: [(&str, fn(&Context, &mut FlowApp)); 3] = [
         ("add", |ctx, app| {
             app.new_page = Some(crate::studio::NewPageDialog { name: "Extra".into(), template: 0, component: false, description: String::new(), templates: false, item: None });
             crate::gate::audit::ui_test::click(ctx, app, SIZE, "Create Page");
         }),
         ("duplicate", |ctx, app| crate::gate::audit::ui_test::click(ctx, app, SIZE, &crate::editor::property::page_panel::COPY_PLUS.to_string())),
-        // The bin asks first (« Delete SecondPage? » No / Yes, proprietes 01-page/120).
         ("delete", |ctx, app| {
             crate::gate::audit::ui_test::click(ctx, app, SIZE, &crate::studio::LUCIDE_TRASH.to_string());
             crate::gate::audit::ui_test::click(ctx, app, SIZE, "Yes");
@@ -219,12 +198,6 @@ fn page_add_duplicate_delete_undo_redo() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
-
-
-/// The Developer Menu, opened by its button and each item clicked as a person does: View Code shows the code,
-/// Project YAMLs and Refactor Project open their windows; none changes the project, nor panics while drawn. Download
-/// Code and Download Project YAMLs (a folder dialog, the Downloads folder) write what `codegen::export` and
-/// `project_yaml::zip` give, read back by `ff_import` (`an_exported_archive_reads_back`).
 #[test]
 fn developer_menu_items_open_what_they_say() {
     let p = crate::core::model::project_from_template("Travel App", "Dev Menu");
@@ -243,7 +216,6 @@ fn developer_menu_items_open_what_they_say() {
         assert_eq!(app.project, before, "{item} changed the project");
         frame(&ctx, &mut app, vec![Event::Key { key: Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }]);
     }
-    // Download Project YAMLs: the archive it writes imports back with the same pages.
     let zip = crate::export::project_yaml::zip(&crate::export::project_yaml::files(&app.project));
     let files = crate::import::flutterflow::unzip(&zip).unwrap();
     let (imported, _) = crate::import::flutterflow::project_from_at(&files, None).unwrap();

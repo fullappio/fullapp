@@ -1,16 +1,3 @@
-//! Layout components as rive 0.13.20 places them (rive_core/layout_component.dart, the layout part of
-//! `Artboard.advanceInternal`): each LayoutComponent (the artboard is one) a Yoga node whose style `_syncStyle` sets
-//! from its LayoutComponentStyle, its LayoutComponent children its node's children, the artboard's node laid out in its
-//! width and height (`calculateLayout`, left to right); then each layout's bounds (`updateLayoutBounds`), the size it
-//! gives the texts, images and nested artboards inside it (`propagateSize` → `controlSize`), and its world transform
-//! (its parent's × its position). Yoga is rive_common's own (third_party/rive_yoga, compiled by build.rs), called through
-//! the bindings `layout_engine_ffi.dart` calls.
-//!
-//! The layout of a frame runs before its controllers apply: it reads the values of the frame before (the file's at the
-//! first frame). A layout that animates (`animationStyle` custom or inherited, an interpolation other than hold, a
-//! time) moves from its bounds before towards the laid out ones over that time (`_applyInterpolation`), frame by frame
-//! from its start at 0 × 0 in the corner.
-
 use super::*;
 use std::os::raw::c_void;
 
@@ -52,10 +39,8 @@ extern "C" {
 }
 
 const LAYOUT_STYLE: u64 = 420;
-// LayoutUnit.
 const POINT: i64 = 1;
 const AUTO: i64 = 3;
-// LayoutAlign, LayoutJustify.
 const ALIGN_AUTO: i32 = 0;
 const FLEX_START: i32 = 1;
 const CENTER: i32 = 2;
@@ -66,9 +51,6 @@ const JUSTIFY_CENTER: i32 = 1;
 const JUSTIFY_END: i32 = 2;
 const SPACE_BETWEEN: i32 = 3;
 
-/// What a layout pass leaves: each layout's bounds in its parent (left, top, width, height), the size it gives each
-/// text, and the values it sets (`controlSize`: the scale of images and nested artboards, the width and height of
-/// parametric paths).
 #[derive(Default)]
 pub(super) struct Placed {
     pub(super) bounds: HashMap<usize, (f64, f64, f64, f64)>,
@@ -76,7 +58,6 @@ pub(super) struct Placed {
     pub(super) writes: Vec<(usize, u64, f64)>,
 }
 
-/// The Yoga nodes and styles of a pass, freed after it.
 struct Nodes(Vec<(*mut c_void, *mut c_void)>);
 
 impl Drop for Nodes {
@@ -90,15 +71,10 @@ impl Drop for Nodes {
     }
 }
 
-/// Whether the artboard lays anything out (a layout component, or a style on the artboard).
 pub(super) fn has_layout(pose: &Pose) -> bool {
     (0..pose.board.objects.len()).any(|i| pose.kind(i) == Some(LAYOUT_COMPONENT))
 }
 
-/// The layout pass of an artboard's scene (its values those the layout reads), with its mounted nested artboards'
-/// sizes (`originalArtboardWidth` / `Height`).
-/// `fonts_ready` false: `Text._defaultFont` (static) isn't set yet — the first layout pass of an app, before any text
-/// updated — and a text measures 0 × 0; the shaping that sets it marks the layout dirty again for the next frame.
 pub(super) fn place(scene: &Scene, nested_sizes: &HashMap<usize, (f64, f64)>, fonts_ready: bool) -> Placed {
     let p = &scene.pose;
     let n = p.board.objects.len();
@@ -109,14 +85,11 @@ pub(super) fn place(scene: &Scene, nested_sizes: &HashMap<usize, (f64, f64)>, fo
         let (node, style) = unsafe { (makeYogaNode(), makeYogaStyle()) };
         nodes.0.push((node, style));
         node_of.insert(l, node);
-        // The artboard's own style is never resolved (`ArtboardImporter.resolve` calls `onAddedDirty` on every object
-        // but the artboard): its node keeps Yoga's default style.
         if let Some(st) = layout_style(p, l) {
             scene.sync_style(l, st, style, nested_sizes, fonts_ready);
             unsafe { yogaNodeSetStyle(node, style) };
         }
     }
-    // syncLayoutChildren: a layout's LayoutComponent children, in child order.
     for &l in &layouts {
         let mut i = 0;
         for &c in &scene.children[l] {
@@ -133,8 +106,6 @@ pub(super) fn place(scene: &Scene, nested_sizes: &HashMap<usize, (f64, f64)>, fo
         let y = unsafe { yogaNodeGetLayout(node_of[&l]) };
         let b = (y.left as f64, y.top as f64, y.width as f64, y.height as f64);
         placed.bounds.insert(l, b);
-        // updateLayoutBounds: nothing changes when the bounds are those it starts with (all 0: a node Yoga skips,
-        // `display: none`), the size isn't given to its children then.
         if l != 0 && b != (0.0, 0.0, 0.0, 0.0) {
             scene.propagate_size(l, (b.2, b.3), nested_sizes, &mut placed);
         }
@@ -142,7 +113,6 @@ pub(super) fn place(scene: &Scene, nested_sizes: &HashMap<usize, (f64, f64)>, fo
     placed
 }
 
-/// A layout's LayoutComponentStyle (`styleId`).
 fn layout_style(p: &Pose, l: usize) -> Option<usize> {
     if l == 0 {
         return None;
@@ -150,8 +120,6 @@ fn layout_style(p: &Pose, l: usize) -> Option<usize> {
     usize::try_from(p.uint(l, 494, -1)).ok().filter(|s| p.kind(*s) == Some(LAYOUT_STYLE))
 }
 
-/// A layout's animation (`animates`, `interpolation`, `interpolator`, `interpolationTime`, with `inherit` taking its
-/// layout parent's).
 #[derive(Clone, Copy)]
 struct Animates {
     interpolation: i64,
@@ -172,7 +140,6 @@ fn animation_of(p: &Pose, scene: &Scene, l: usize) -> Animates {
     }
 }
 
-/// A layout's state across frames: where it is and how big (`_layoutLocation`, `_layoutSize`), its animation's.
 #[derive(Clone, Copy, Default)]
 struct LayoutState {
     bounds: (f64, f64, f64, f64),
@@ -181,8 +148,6 @@ struct LayoutState {
     elapsed: f64,
 }
 
-/// The layout passes of the frames played so far with the layouts' animations (`LayoutComponent` state across
-/// frames): what `place` leaves after the last.
 #[derive(Clone, Default)]
 pub(super) struct LayoutSim {
     animated: bool,
@@ -192,21 +157,16 @@ pub(super) struct LayoutSim {
 }
 
 impl LayoutSim {
-    /// `animated`: some layout of the artboard (whose file values `pose` has) animates; else only the last frame's
-    /// pass counts.
     pub(super) fn new(pose: Pose) -> Self {
         let scene = Scene::build(pose);
         let animated = (0..scene.parent.len()).any(|l| scene.pose.kind(l) == Some(LAYOUT_COMPONENT) && animation_of(&scene.pose, &scene, l).interpolation != 0);
         LayoutSim { animated, ..Default::default() }
     }
 
-    /// The values the layout set so far (`controlSize`).
     pub(super) fn writes(&self) -> &[(usize, u64, f64)] {
         &self.writes
     }
 
-    /// The pass of frame `k` (of `frames`; `last` the index of the frame drawn), reading `pose`, then the animations
-    /// advance by the frame's time.
     pub(super) fn step(&mut self, k: usize, frames: &[f64], last: usize, pose: Pose, nested_sizes: &HashMap<usize, (f64, f64)>) {
         if !self.animated && k != last {
             return;
@@ -220,7 +180,6 @@ impl LayoutSim {
             let positioned_relative = layout_style(p, l).is_some_and(|st| p.uint(st, 597, 1) == 1);
             let animates = positioned_relative && a.interpolation != 0 && a.time > 0.0;
             let s = self.states.entry(l).or_default();
-            // updateLayoutBounds.
             let mut propagate = None;
             if animates {
                 if s.to != new {
@@ -241,7 +200,6 @@ impl LayoutSim {
                 }
                 self.text_sizes.extend(one.text_sizes);
             }
-            // advance: `_applyInterpolation`.
             if animates && s.to != s.bounds {
                 if s.elapsed >= a.time {
                     s.bounds = s.to;
@@ -279,7 +237,6 @@ impl LayoutSim {
 }
 
 impl Scene<'_> {
-    /// The LayoutComponent ancestor of a component, else the artboard (`layoutParent`).
     fn layout_parent(&self, id: usize) -> usize {
         let mut at = self.parent[id];
         while let Some(a) = at {
@@ -291,7 +248,6 @@ impl Scene<'_> {
         0
     }
 
-    /// Calls `f` on the components under `id` (`forEachChild`: depth first, not below a child `f` answers false for).
     fn for_each_child(&self, id: usize, f: &mut dyn FnMut(usize) -> bool) {
         for &c in &self.children[id] {
             if f(c) {
@@ -300,7 +256,6 @@ impl Scene<'_> {
         }
     }
 
-    /// `computeIntrinsicSize` of a Sizable: a text measured (`_measure`), an image or nested artboard by its scale.
     fn intrinsic_size(&self, c: usize, min: (f64, f64), max: (f64, f64), nested_sizes: &HashMap<usize, (f64, f64)>, fonts_ready: bool) -> Option<(f64, f64)> {
         let p = &self.pose;
         match p.kind(c)? {
@@ -309,7 +264,6 @@ impl Scene<'_> {
                 let (w, h) = self.image_size(c)?;
                 Some((w * p.num(c, 16, 1.0), h * p.num(c, 17, 1.0)))
             }
-            // ParametricPath: its width and height.
             k if PATHS.contains(&k) && k != POINTS_PATH => Some((p.num(c, 20, 0.0), p.num(c, 21, 0.0))),
             NESTED_ARTBOARD => match nested_sizes.get(&c) {
                 Some(&(w, h)) => Some((w * p.num(c, 16, 1.0), h * p.num(c, 17, 1.0))),
@@ -319,7 +273,6 @@ impl Scene<'_> {
         }
     }
 
-    /// `_syncStyle`.
     fn sync_style(&self, l: usize, st: usize, style: *mut c_void, nested_sizes: &HashMap<usize, (f64, f64)>, fonts_ready: bool) {
         let p = &self.pose;
         let units = |key: u64| p.uint(st, key, 0);
@@ -446,10 +399,8 @@ impl Scene<'_> {
             yogaStyleSetMinDimension(style, 1, v(503), units(628) as i32);
             yogaStyleSetMaxDimension(style, 0, v(500), units(629) as i32);
             yogaStyleSetMaxDimension(style, 1, v(501), units(630) as i32);
-            // Gutter column: the horizontal gap; row: the vertical.
             yogaStyleSetGap(style, 0, v(498), units(625) as i32);
             yogaStyleSetGap(style, 1, v(499), units(626) as i32);
-            // Edges left, top, right, bottom.
             for (edge, (value, unit)) in [(504, 609), (506, 611), (505, 610), (507, 612)].into_iter().enumerate() {
                 yogaStyleSetBorder(style, edge as i32, v(value), units(unit) as i32);
             }
@@ -470,7 +421,6 @@ impl Scene<'_> {
         }
     }
 
-    /// `propagateSize`: the size of a layout given to the Sizables under it (not under a layout or a plain Node).
     fn propagate_size(&self, l: usize, size: (f64, f64), nested_sizes: &HashMap<usize, (f64, f64)>, placed: &mut Placed) {
         let p = &self.pose;
         self.for_each_child(l, &mut |c| {

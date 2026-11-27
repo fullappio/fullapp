@@ -7,7 +7,6 @@ use std::path::Path;
 use std::sync::OnceLock;
 use std::time::Duration;
 
-/// The studios share one connection pool. Short requests can set their own timeout.
 pub fn client() -> Result<Client, reqwest::Error> {
     static CLIENT: OnceLock<Client> = OnceLock::new();
     pooled(&CLIENT, || {
@@ -15,7 +14,6 @@ pub fn client() -> Result<Client, reqwest::Error> {
     })
 }
 
-/// Project service requests carry credentials and return redirects to the caller.
 pub fn client_without_redirects() -> Result<Client, reqwest::Error> {
     static CLIENT: OnceLock<Client> = OnceLock::new();
     pooled(&CLIENT, || {
@@ -31,7 +29,6 @@ fn builder() -> ClientBuilder {
         .user_agent(concat!("FullApp/", env!("CARGO_PKG_VERSION")))
 }
 
-// reqwest applies redirect rules per client, so each rule has a reusable pool.
 fn pooled(
     pool: &OnceLock<Client>,
     configure: impl FnOnce() -> ClientBuilder,
@@ -43,19 +40,16 @@ fn pooled(
     Ok(pool.get_or_init(|| client).clone())
 }
 
-/// Fetch a media URL with at most five HTTP(S) redirects. HTTP error statuses are returned as responses.
 pub fn get(url: &str, timeout: Duration) -> Result<Response, String> {
     static CLIENT: OnceLock<Client> = OnceLock::new();
     get_with_pool(&CLIENT, url, timeout, 5, false)
 }
 
-/// Fetch an asset from the CDN or a font mirror, following at most 50 HTTP(S) redirects.
 pub fn get_asset(url: &str, timeout: Duration) -> Result<Response, String> {
     static CLIENT: OnceLock<Client> = OnceLock::new();
     get_with_pool(&CLIENT, url, timeout, 50, false)
 }
 
-/// Fetch a bucket asset over HTTPS, including every redirect.
 pub fn get_https_asset(url: &str, timeout: Duration) -> Result<Response, String> {
     static CLIENT: OnceLock<Client> = OnceLock::new();
     get_with_pool(&CLIENT, url, timeout, 50, true)

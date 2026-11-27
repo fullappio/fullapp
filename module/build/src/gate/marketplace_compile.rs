@@ -1,15 +1,3 @@
-//! The marketplace compile check: every archive of the local marketplace imported as « Clone for Free » does, its
-//! Flutter code exported as Test Live exports it (`codegen::export`), then its packages resolved from the pub cache
-//! and the code analysed (`dart analyze`), several templates at a time; `--build-web` also compiles the web app of
-//! some of them (`flutter build web`, as Test Live does). The templates are those of a marketplace folder (their
-//! sources, `marketplace_bench::Source::all`), else the archives of a folder of zips. Each template's Flutter project is removed once measured
-//! (the code of one that doesn't compile is kept, without its packages and build, to read its errors).
-//!
-//! `fullapp --marketplace-compile <marketplace-local | folder of zips> [--only <id>,…] [--jobs <n>] [--build-web all|<every n>|<id>,…]
-//!  [--work <folder>] [--json <report.json>] [--flutter-sdk <folder>] [--keep]`
-//!
-//! It ends with a non-zero status when any template has a Dart error (or didn't import, export, resolve or build).
-
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -17,7 +5,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::Instant;
 
-/// One error of `dart analyze` (its `--format=machine` line).
 #[derive(Clone, serde::Serialize)]
 pub struct Problem {
     pub code: String,
@@ -26,22 +13,18 @@ pub struct Problem {
     pub message: String,
 }
 
-/// What one template gave.
 #[derive(Default, serde::Serialize)]
 pub struct Outcome {
     pub id: String,
     pub name: String,
-    /// The step that failed before the analysis (import, export, packages), with why.
     pub failed: Option<String>,
     pub errors: Vec<Problem>,
     pub warnings: usize,
     pub infos: usize,
-    /// `flutter build web`: None when not asked, else whether it produced the web app (and why not).
     pub web: Option<Result<(), String>>,
     pub seconds: f32,
 }
 
-/// The `dart analyze --format=machine` lines of a project: its errors, and the number of warnings and infos.
 pub fn analysis(output: &str) -> (Vec<Problem>, usize, usize) {
     let (mut errors, mut warnings, mut infos) = (vec![], 0, 0);
     for line in output.lines() {
@@ -74,7 +57,6 @@ fn command(sdk: &Path, program: &str, args: &[&str], dir: &Path) -> Command {
     c
 }
 
-/// A command's exit and its output (stdout then stderr).
 fn output(mut c: Command) -> Result<(bool, String), String> {
     let o = c.output().map_err(|e| e.to_string())?;
     Ok((o.status.success(), format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))))
@@ -104,8 +86,6 @@ struct Setup {
     keep: bool,
 }
 
-/// One template: imported, exported in a copy of the empty Flutter project, its packages resolved, analysed (and its
-/// web app built when `web`).
 fn check(setup: &Setup, source: &crate::gate::marketplace_bench::Source, web: bool) -> Outcome {
     let began = Instant::now();
     let id = source.id();
@@ -124,13 +104,10 @@ fn check(setup: &Setup, source: &crate::gate::marketplace_bench::Source, web: bo
         let exported = std::panic::catch_unwind(|| crate::run::dart_preview::validate(&project).and_then(|_| crate::export::codegen::export(&project, &app).map(|_| ()).map_err(|e| e.to_string())));
         match exported { Ok(r) => r.map_err(|e| format!("export: {e}"))?, Err(_) => return Err("export: the export panicked".into()) }
         let _ = std::fs::remove_file(app.join("test/widget_test.dart"));
-        // `flutter pub get`, not Dart's: it also writes the localizations (`flutter gen-l10n`) as Test Live's does.
         let (ok, log) = output(command(&setup.sdk, &setup.flutter, &["--suppress-analytics", "pub", "get", "--offline"], &app))?;
         if !ok {
-            // Packages the cache doesn't have: from pub.dev, as Test Live does.
             let (ok, log2) = output(command(&setup.sdk, &setup.flutter, &["--suppress-analytics", "pub", "get"], &app))?;
             if !ok {
-                // The template's own dependencies at any version (`codegen::relaxed_pubspec`), as Test Live tries next.
                 let relaxed = std::fs::read_to_string(app.join("pubspec.yaml")).ok().and_then(|t| crate::export::codegen::relaxed_pubspec(&t, &project));
                 let retried = match relaxed {
                     Some(text) => {
@@ -165,7 +142,6 @@ fn check(setup: &Setup, source: &crate::gate::marketplace_bench::Source, web: bo
     }
     let broken = out.failed.is_some() || !out.errors.is_empty() || matches!(out.web, Some(Err(_)));
     if setup.keep || broken {
-        // The code stays to read the errors; not its packages nor its build.
         for heavy in [".dart_tool", "build", "web", ".idea", "android", "ios"] { let _ = std::fs::remove_dir_all(app.join(heavy)); }
     } else {
         let _ = std::fs::remove_dir_all(&app);
@@ -174,7 +150,6 @@ fn check(setup: &Setup, source: &crate::gate::marketplace_bench::Source, web: bo
     out
 }
 
-/// The kind of an error: its code and its message without what names its place (quoted names).
 fn kind(p: &Problem) -> String {
     let message: String = p.message.replace("n't", "n’t").split('\'').enumerate().map(|(i, s)| if i % 2 == 1 { "…" } else { s }).collect::<Vec<_>>().join("'");
     format!("{}: {message}", p.code)
@@ -194,7 +169,6 @@ pub fn run(args: &crate::cli::Args) -> Result<bool, String> {
         .unwrap_or_else(|| std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).saturating_sub(2).max(1));
     let work = args.value("--work").map(PathBuf::from).unwrap_or_else(|| std::env::temp_dir().join("fullapp-marketplace-compile"));
     std::fs::create_dir_all(&work).map_err(|e| format!("{}: {e}", work.display()))?;
-    // Which templates also build their web app: all, one in n, or those named.
     let web_arg = args.value("--build-web");
     let builds = |i: usize, id: &str| match web_arg.as_deref() {
         None => false,
@@ -202,7 +176,6 @@ pub fn run(args: &crate::cli::Args) -> Result<bool, String> {
         Some(n) if n.parse::<usize>().is_ok() => i % n.parse::<usize>().unwrap().max(1) == 0,
         Some(list) => list.split(',').any(|x| x == id),
     };
-    // The empty Flutter project each template's code goes into (`flutter create`, made once).
     let skeleton = work.join(".skeleton");
     if !skeleton.join("web/index.html").is_file() {
         let _ = std::fs::remove_dir_all(&skeleton);

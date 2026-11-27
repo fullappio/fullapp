@@ -54,7 +54,6 @@ struct Listing {
     instructions: String,
     #[serde(default)]
     images: Vec<PathBuf>,
-    /// How many of `images` are the cover and gallery photos; the rest are screenshots.
     #[serde(default)]
     gallery: usize,
 }
@@ -98,8 +97,6 @@ struct Catalog {
 }
 
 impl Catalog {
-    /// The catalogue of the marketplace folder `root`: its snapshot of the published listings (`catalog.json`), the
-    /// free ones with their source in `templates/` importable (crate::marketplace::import::catalog).
     fn read(root: &Path) -> Result<Self, String> {
         let listings = crate::marketplace::import::catalog::listings(root)?
             .into_iter()
@@ -118,7 +115,6 @@ impl Catalog {
         })
     }
 
-    /// The marketplace folder: the one chosen, else the one in FullApp's data, beside the app, or in the sources.
     fn root() -> Option<PathBuf> {
         let support = crate::brand::data_dir();
         let saved = std::fs::read_to_string(support.join("marketplace-path"))
@@ -144,12 +140,10 @@ impl Catalog {
     }
 }
 
-/// The marketplace folder found as the Templates page finds it (Test Live's instance, when not given one).
 pub(crate) fn catalog_root() -> Option<PathBuf> {
     Catalog::root()
 }
 
-/// The name of template `id` in the catalogue of `root`.
 pub(crate) fn listing_name(root: &Path, id: &str) -> Option<String> {
     let catalog = Catalog::read(root).ok()?;
     catalog.listings.into_iter().find(|l| l.id == id).map(|l| l.name)
@@ -157,13 +151,10 @@ pub(crate) fn listing_name(root: &Path, id: &str) -> Option<String> {
 
 type Imported = Result<(Project, ff_import::Report), String>;
 
-/// Template `id` of the marketplace folder `root` read as a FullApp project (Clone for Free, Test Live): its source
-/// decoded and migrated by FullApp (crate::marketplace::import), the media it misses from the cache fetched first.
 pub(crate) fn import(root: &Path, id: &str) -> Imported {
     crate::marketplace::import::import(root, id, crate::marketplace::import::Media::Fetch)
 }
 
-/// An archive of « Download Project YAMLs » files read as a marketplace template (`--local-backend export`).
 pub(crate) fn import_archive(path: &Path) -> Imported {
     let files = ff_import::read_archive(path)?;
     let cache = std::env::var_os("FULLAPP_TEMPLATE_ASSETS").map(PathBuf::from);
@@ -183,11 +174,8 @@ pub(crate) struct State {
     selected: Option<usize>,
     importing: Option<JoinHandle<Imported>>,
     error: String,
-    /// The Test Live windows started from here, by template: true while each runs.
     test_live: std::collections::HashMap<String, Arc<crate::marketplace::test_live::Instance>>,
-    /// The custom Flutter SDK of Local Run, handed to Test Live.
     flutter_sdk: String,
-    /// « Update marketplace » running, and its last report (or why it failed).
     update: Option<update::Job>,
     update_result: Option<Result<String, String>>,
 }
@@ -197,7 +185,6 @@ impl State {
         self.selected
     }
 
-    /// Clears the catalogue's search and filters and shows `section`.
     fn reset(&mut self, section: &str) {
         self.query.clear();
         self.kind.clear();
@@ -258,7 +245,6 @@ pub(crate) fn show(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
         Err(message) => {
             ui.add_space(88.0);
             ui.label(message);
-            // No marketplace folder yet: FullApp can make one in its data from the marketplace itself.
             let fresh = crate::brand::data_dir().join("marketplace-local");
             update::bar(state, ui, p, Some(&fresh), "Download the marketplace");
             if ui.button("Choose marketplace folder…").clicked() {
@@ -291,7 +277,6 @@ pub(crate) fn show(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
         match result {
             Err(e) => state.error = e,
             Ok((mut project, report)) => {
-                // A clone keeps its own local data, apart from the template's Test Live and from other clones.
                 crate::run::local_backend::fresh_namespace(&mut project);
                 let stamp = std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
@@ -339,12 +324,9 @@ fn paint_cover(ui: &Ui, catalog: &Catalog, item: &Listing, rect: egui::Rect) {
     );
 }
 
-/// A listing's cover thumbnail, made in the background the first time (crate::marketplace::import::catalog::thumbnail):
-/// None until it is there; the cover itself when it can't be made.
 fn thumbnail(id: &str, cover: &Path) -> Option<PathBuf> {
     use std::collections::HashMap;
     use std::sync::{Mutex, OnceLock};
-    // By cover: a listing whose cover changed (« Update marketplace ») gets a new thumbnail.
     static MADE: OnceLock<Mutex<HashMap<PathBuf, Option<PathBuf>>>> = OnceLock::new();
     let made = MADE.get_or_init(Default::default);
     if let Some(done) = made.lock().unwrap().get(cover) {

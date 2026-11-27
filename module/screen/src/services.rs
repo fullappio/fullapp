@@ -364,7 +364,6 @@ pub fn install_google_font(family: &str) -> Result<String> {
         "Invalid font family"
     );
     let c = client()?;
-    // The classic CSS endpoint returns TTF to this non-browser client.
     let css = c
         .get("https://fonts.googleapis.com/css")
         .query(&[(

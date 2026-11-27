@@ -10,8 +10,6 @@ use crate::ai::builder::AiBuilder;
 use crate::editor::Editor;
 use crate::run::localrun::LocalRun;
 
-// ---------------------------------------------------------------- the page
-
 pub fn agents_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor, ui: &mut Ui) {
     agents_panel_for(local, ai, editor, ui, true);
 }
@@ -101,7 +99,6 @@ pub(crate) fn agents_panel_for(local: &mut LocalRun, ai: &mut AiBuilder, editor:
     if let Some(i) = do_test {
         test(local, ai, editor, i, &ctx);
     }
-    // settings of the selected agent
     let a = AGENTS[ai.sel];
     ui.separator();
     ui.label(RichText::new(format!("{} settings", a.name())).strong());
@@ -336,7 +333,6 @@ pub fn chat_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor,
             });
         }
     });
-    // generated files changed by hand or by the agent: each can be locked back to the builder's version
     if !running && !ai.kept.is_empty() {
         let mut lock: Option<String> = None;
         egui::CollapsingHeader::new(RichText::new(format!("{} edited file{} no longer follow the builder", ai.kept.len(), if ai.kept.len() == 1 { "" } else { "s" })).color(MUTED).size(12.0)).id_salt("ai_kept").show(ui, |ui| {
@@ -360,7 +356,6 @@ pub fn chat_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor,
             ai.chat.lock().unwrap().push(msg);
         }
     }
-    // the agent stopped to ask: allow it in one click and carry on
     if !running {
         let last_turn: Vec<Line> = chat.iter().rev().take_while(|l| l.role != Role::User).cloned().collect();
         let blocked: Vec<String> = last_turn.iter().filter(|l| l.role == Role::Blocked).map(|l| l.text.clone()).collect();
@@ -370,7 +365,6 @@ pub fn chat_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor,
             egui::Frame::new().fill(Color32::from_rgb(0x2E, 0x28, 0x12)).stroke(Stroke::new(1.0, YELLOW)).corner_radius(8).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
                 ui.label(RichText::new(if blocked.is_empty() { format!("{} is asking for permission to continue.", a.name()) } else { format!("{} needs permission for: {}", a.name(), blocked.join(", ")) }).color(YELLOW));
                 ui.horizontal_wrapped(|ui| {
-                    // "Always allow" (0x41cac00), "Allow once" (0x3e227a0), "Reject" (0x3d6a460)
                     if !blocked.is_empty() && ui.add(egui::Button::new(RichText::new("Always allow").color(Color32::WHITE)).fill(ACCENT)).on_hover_text("Adds it to this project's Allow rules, then the agent carries on.").clicked() {
                         go = Some("allow");
                     }
@@ -400,7 +394,6 @@ pub fn chat_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor,
                         }
                     }
                     crate::core::project_setting::ai::RULES_ALLOW.set(editor.project.scope(), list.join("\n"));
-                    // allowing it always takes it off the ask and deny lists, which would otherwise win
                     crate::core::project_setting::ai::RULES_ASK.set(editor.project.scope(), ask.into_iter().filter(|r| !blocked.contains(r)).collect::<Vec<_>>().join("\n"));
                     crate::core::project_setting::ai::RULES_DENY.set(editor.project.scope(), deny.into_iter().filter(|r| !blocked.contains(r)).collect::<Vec<_>>().join("\n"));
                 }
@@ -428,7 +421,6 @@ pub fn chat_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor,
         let paste = ui.memory(|memory| memory.has_focus(composer_id))
             && ui.input(|input| ai.composer_paste_requested(input, Instant::now()));
         if paste && paste_image(local, ai, editor) {
-            // Image paste replaces a simultaneous textual clipboard representation.
             ui.input_mut(|input| input.events.retain(|event| !matches!(event, egui::Event::Paste(_))));
         }
     }
@@ -469,21 +461,15 @@ pub(crate) fn paste_image(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut
 impl AiBuilder {
     #[cfg(target_os = "macos")]
     pub(crate) fn composer_paste_requested(&mut self, input: &egui::InputState, now: Instant) -> bool {
-        // Original 0x100007214 calls the debounced 0x100003fd0 only for
-        // Command-V with a nonzero CGEvent source PID. Delivered egui pastes
-        // are the normal platform path and must not advance that timer.
         if input.events.iter().any(|event| matches!(event, egui::Event::Paste(_))) {
             return true;
         }
-        // Egui does not expose that native PID. A key-only Command-V is our
-        // fallback for image-only clipboards, not an exact provenance test.
         input.modifiers.command && input.key_pressed(egui::Key::V)
             && self.accept_synthetic_paste(now)
     }
 
     #[cfg(target_os = "macos")]
     pub(crate) fn accept_synthetic_paste(&mut self, now: Instant) -> bool {
-        // Original 0x100003fd0 updates its timestamp only when elapsed > 0.3 s.
         if self.last_synthetic_paste.is_some_and(|last| now.duration_since(last) <= Duration::from_secs_f64(crate::verified::SYNTHETIC_PASTE_INTERVAL)) {
             return false;
         }
@@ -491,8 +477,6 @@ impl AiBuilder {
         true
     }
 
-    /// "Attach this widget to the current AI Agent chat" (0x429a050) / "Start a new AI Agent chat about this
-    /// widget" (0x3e0ada0): the widget goes into the message as context and the panel opens.
     pub fn attach(&mut self, context: String, new_chat: bool) {
         if new_chat && !*self.running.lock().unwrap() {
             self.chat.lock().unwrap().clear();
@@ -511,13 +495,11 @@ impl AiBuilder {
     }
 }
 
-/// The ready state of the selected agent: installed and not known to be signed out.
 pub(crate) fn ready(ai: &AiBuilder) -> bool {
     let s = &ai.status.lock().unwrap()[ai.sel];
     s.path.is_some() && s.signed_in != Some(false)
 }
 
-/// The panel's header: agent picker, New chat, set-up, dock side, undock, close.
 pub(crate) fn dock_header(app: &mut FlowApp, ui: &mut Ui, in_window: bool) {
     let running = *app.ai.running.lock().unwrap();
     ui.horizontal(|ui| {
@@ -601,7 +583,6 @@ pub(crate) fn dock_body(app: &mut FlowApp, ui: &mut Ui, in_window: bool) {
     }
 }
 
-
 pub fn dock(app: &mut FlowApp, ctx: &egui::Context) {
     if !app.ai.window || !app.ai.open { app.ai.window_geometry.closed(); }
     let key = app.path.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
@@ -618,8 +599,6 @@ pub fn dock(app: &mut FlowApp, ctx: &egui::Context) {
     if !app.ai.open {
         return;
     }
-    // Four side-by-side panes leave no canvas on smaller displays. Keep the
-    // assistant movable there instead of letting the side panels consume it.
     if !app.ai.window && ctx.content_rect().width() < 1450.0 {
         let mut open = true;
         egui::Window::new("AI Agent")
@@ -643,7 +622,6 @@ pub fn dock(app: &mut FlowApp, ctx: &egui::Context) {
                 crate::ai::window::header(vctx);
                 egui::CentralPanel::default().frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin::same(12))).show(vctx, |ui| dock_body(app, ui, true));
                 if vctx.input(|i| i.viewport().close_requested()) {
-                    // closing the window docks it back into the editor
                     app.ai.window = false;
                 }
             }

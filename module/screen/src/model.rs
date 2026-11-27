@@ -528,7 +528,6 @@ impl Screenshot {
         self.text.headlines = headlines;
         self.text.subheadlines = subheadlines;
         self.elements = s.elements.clone();
-        // Source crops belong to the target image; upstream never transfers popouts.
 
         for e in &mut self.elements {
             e.id = id()

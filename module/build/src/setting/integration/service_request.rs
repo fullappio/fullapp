@@ -58,7 +58,6 @@ pub(crate) fn remote(
     None
 }
 
-
 pub fn request(
     url: &str,
     headers: &[(String, String)],
@@ -133,7 +132,6 @@ fn mentions_credentials(
             .and_then(Value::as_str)
             .is_some_and(contains)
 }
-
 
 #[cfg(test)]
 mod tests {

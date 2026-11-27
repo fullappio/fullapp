@@ -1,11 +1,6 @@
-//! Every setting of every widget of the registry (the rows of the properties panel, `PropSpec`): set to a value other
-//! than the widget's, it reads back the same, survives saving and opening the project, and changes the generated code
-//! of a widget of the kind (a new one, or one of the test projects, where the settings it depends on are set).
-
 use super::*;
 use crate::core::model::{Node, Project};
 
-/// A value of the prop's type other than `now`; None for an object (its shape is the prop's own).
 fn another(ty: PropType, now: &Value) -> Option<Value> {
     Some(match ty {
         PropType::Text => json!(if now.as_str() == Some("Zq7 text") { "Other text" } else { "Zq7 text" }),
@@ -18,12 +13,9 @@ fn another(ty: PropType, now: &Value) -> Option<Value> {
     })
 }
 
-/// Every value of the prop's type other than `now` worth trying: both booleans and every choice (an unset one, null,
-/// stands for one of them), else `another`.
 fn others(ty: PropType, now: &Value) -> Vec<Value> {
     match ty {
         PropType::Bool => [true, false].into_iter().map(|b| json!(b)).filter(|v| v != now).collect(),
-        // A long list (icons, fonts: thousands) by a few of its values: the first ones and the last.
         PropType::Choice(c) => {
             let some: Vec<&&str> = if c.len() > 8 { c.iter().take(4).chain(c.iter().rev().take(2)).collect() } else { c.iter().collect() };
             some.into_iter().map(|x| json!(x)).filter(|v| v != now).collect()
@@ -32,13 +24,10 @@ fn others(ty: PropType, now: &Value) -> Vec<Value> {
     }
 }
 
-/// The same value, however written: 13 and 13.0.
 fn same(a: &Value, b: &Value) -> bool {
     a == b || a.as_f64().is_some_and(|x| b.as_f64() == Some(x))
 }
 
-/// The projects a kind's widgets are taken from: a new one in a blank project, then those of kitchen_sink and of
-/// golden/project/ (their own settings set), at most `per_kind` of each kind.
 fn instances(kind: Kind, seeds: &[Project], per_kind: usize) -> Vec<(Project, u64)> {
     let mut out = vec![];
     let mut blank = Project::blank("Props");
@@ -62,14 +51,12 @@ fn node_mut(p: &mut Project, id: u64) -> Option<&mut Node> {
     p.pages.iter_mut().map(|pg| &mut pg.root).chain(p.components.iter_mut().map(|c| &mut c.root)).find_map(|r| r.find_mut(id))
 }
 
-/// The code of the page or component holding widget `id` (a Tab, a span or a table header is written by its parent).
 fn owner_code(p: &Project, id: u64) -> String {
     p.pages.iter().find(|pg| pg.root.find(id).is_some()).map(|pg| crate::export::codegen::widgets_page_file(p, pg).text)
         .or_else(|| p.components.iter().find(|c| c.root.find(id).is_some()).map(|c| crate::export::codegen::widgets_component_file(p, c).text))
         .unwrap_or_default()
 }
 
-/// What goes wrong, one line each: refused, read back otherwise, lost when saved, or never in the code.
 pub(super) fn report() -> Vec<String> {
     let seeds: Vec<Project> = {
         let dir = crate::repo::root().join("golden/project");
@@ -124,8 +111,6 @@ pub(super) fn report() -> Vec<String> {
                     break;
                 }
             }
-            // A setting that only counts with another one (a hover colour with Hover Style, a separator's size with
-            // its type): with each other setting of the kind set (each choice of a choice), does it change the code?
             if tried.as_deref() == Some("") && !in_code {
                 'pairs: for (p, id) in &all {
                     for other in spec.props.iter().filter(|o| o.name != prop.name) {
@@ -170,12 +155,8 @@ fn print_prop_roundtrip() {
     for line in report() { println!("{line}"); }
 }
 
-/// Every setting of every widget, set to each other value worth trying on a new widget and on those of kitchen_sink,
-/// reads back as set, and the widget saved with it (as a project file saves it) opens with it (a hex colour where the new widget has a theme
-/// colour made ~30 of them unreadable: crate::core::storage::taken_whole).
 #[test]
 fn every_setting_reads_back_and_survives_saving() {
-    // Each widget alone in a small project (re-saving kitchen_sink for each value took minutes).
     let seeds: Vec<Project> = {
         let sink = crate::export::codegen::kitchen_sink();
         let mut out: Vec<(Kind, Node)> = vec![];
@@ -190,7 +171,6 @@ fn every_setting_reads_back_and_survives_saving() {
     };
     let mut problems = vec![];
     for spec in ALL {
-        // A new one and the first set up one.
         for (p, id) in instances(spec.kind, &seeds, 1).into_iter().take(2) {
             for prop in spec.props {
                 let Some(now) = p.pages.iter().map(|pg| &pg.root).chain(p.components.iter().map(|c| &c.root)).find_map(|r| r.find(id)).map(|n| (prop.get)(&n.props)) else { continue };
@@ -203,7 +183,6 @@ fn every_setting_reads_back_and_survives_saving() {
                         problems.push(format!("{:?}.{}: set {value}, reads {read}", spec.kind, prop.name));
                         continue;
                     }
-                    // The widget as a file saves it (compact, against a new widget of its kind) and opens it.
                     let mut saved = crate::core::storage::compact_node(n);
                     let opened = crate::core::storage::expand_tree(&mut saved).and_then(|_| serde_json::from_value::<Node>(saved).map_err(|e| e.to_string()));
                     match opened {

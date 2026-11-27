@@ -1,11 +1,3 @@
-//! Test Live: a marketplace template run on this computer, in a FullApp instance of its own.
-//!
-//! The template page starts `fullapp --test-live <id> --marketplace-root <folder>` ([`launch`]). That instance imports
-//! the template into a temporary project (never in the person's project list, removed when its window closes), shows
-//! it at once in the built-in preview, compiles it as a Flutter web app as Run Mode does, serves it on the loopback and
-//! opens it in the browser. The compiled app is cached per template (`<cache>/test-live/<id>`), so a second Test Live
-//! of an unchanged template starts without compiling.
-
 use crate::studio::*;
 use crate::core::model::Project;
 use egui::{vec2, Color32, RichText};
@@ -23,15 +15,11 @@ use std::{
 pub const FLAG: &str = "--test-live";
 const ROOT_FLAG: &str = "--marketplace-root";
 const SDK_FLAG: &str = "--flutter-sdk";
-/// Compiled templates kept in the cache; the least recently tested go first.
 const KEEP_BUILDS: usize = 5;
-/// Bumped when the cached build's layout or the way it is built changes.
 const CACHE_FORMAT: &str = "test-live 1";
 
-/// The log's first line of each build.
 const SDK_LINE: &str = "Test Live: Flutter SDK ";
 
-/// What the instance was started for (its command line).
 pub struct Request {
     pub id: String,
     pub root: PathBuf,
@@ -40,8 +28,6 @@ pub struct Request {
 
 static REQUEST: OnceLock<Request> = OnceLock::new();
 
-/// Reads `--test-live <id> --marketplace-root <folder> [--flutter-sdk <folder>]`. A template id is letters and digits
-/// only, as the catalogue's.
 pub fn configure(args: &crate::cli::Args) -> Result<Option<&'static Request>, String> {
     if !args.has(FLAG) {
         return Ok(None);
@@ -62,23 +48,17 @@ pub fn request() -> Option<&'static Request> {
     REQUEST.get()
 }
 
-/// Where each template's compiled app is kept.
 pub fn cache_root() -> PathBuf {
     crate::brand::cache_dir().join("test-live")
 }
 
-/// Where the Test Live instance keeps its window's state (not the main window's file, which it would overwrite).
 pub fn window_state_path() -> PathBuf {
     crate::brand::data_dir().join("test-live-window.ron")
 }
 
-// ---------------------------------------------------------------- the template page's side
-
-/// A Test Live window started from the template page.
 #[derive(Default)]
 pub struct Instance {
     running: AtomicBool,
-    /// Why the window stopped, when it didn't close normally (its log's last lines).
     failure: Mutex<Option<String>>,
 }
 
@@ -87,13 +67,11 @@ impl Instance {
         self.running.load(Ordering::Relaxed)
     }
 
-    /// The window's failure, said once.
     pub fn take_failure(&self) -> Option<String> {
         self.failure.lock().unwrap().take()
     }
 }
 
-/// Starts a Test Live instance for template `id`.
 pub fn launch(id: &str, root: &Path, custom_sdk: &str) -> Result<Arc<Instance>, String> {
     let exe = std::env::current_exe().map_err(|e| format!("FullApp's program wasn't found: {e}"))?;
     let mut command = std::process::Command::new(exe);
@@ -101,7 +79,6 @@ pub fn launch(id: &str, root: &Path, custom_sdk: &str) -> Result<Arc<Instance>, 
     if !custom_sdk.trim().is_empty() {
         command.arg(SDK_FLAG).arg(custom_sdk.trim());
     }
-    // The instance's own messages (its steps and Flutter's output) go to a log beside its build, for a report.
     let _ = std::fs::create_dir_all(cache_root());
     let log_path = cache_root().join(format!("{id}.log"));
     match std::fs::File::create(&log_path).and_then(|f| Ok((f.try_clone()?, f))) {
@@ -126,8 +103,6 @@ pub fn launch(id: &str, root: &Path, custom_sdk: &str) -> Result<Arc<Instance>, 
     Ok(instance)
 }
 
-/// The template page's message for a Test Live window that stopped on its own: how, and its log's last lines (a
-/// window that couldn't open says why there, e.g. a graphics library missing).
 pub fn stopped_message(status: &str, log: &str) -> String {
     let tail: Vec<&str> = log.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with("note: run with")).collect();
     let tail = tail[tail.len().saturating_sub(4)..].join("\n");
@@ -137,8 +112,6 @@ pub fn stopped_message(status: &str, log: &str) -> String {
         format!("The Test Live window stopped ({status}):\n{tail}")
     }
 }
-
-// ---------------------------------------------------------------- the instance
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Step {
@@ -181,7 +154,6 @@ pub struct Failure {
 struct Job {
     step: Option<Step>,
     lines: Vec<String>,
-    /// The web build, and whether it came from the cache.
     result: Option<Result<(PathBuf, bool), String>>,
 }
 
@@ -190,7 +162,6 @@ type Imported = Result<(Project, crate::import::flutterflow::Report), String>;
 pub struct TestLive {
     pub id: String,
     pub name: String,
-    /// The temporary project's folder, removed with the instance.
     temp: PathBuf,
     import: Option<JoinHandle<Imported>>,
     pub imported: Option<String>,
@@ -207,18 +178,13 @@ pub struct TestLive {
     began: Instant,
     elapsed: Option<Duration>,
     show_log: bool,
-    /// The local backend (crate::run::local_backend) of a template without its own Firebase or Supabase: starting, then
-    /// running while the window is open.
     backend_starting: Option<crate::run::local_backend::Starting>,
     pub backend: Option<crate::run::local_backend::Session>,
-    /// The web app compiled, served once the backend has started.
     pending_web: Option<(PathBuf, bool)>,
-    /// The web app served (its folder).
     web_dir: Option<PathBuf>,
 }
 
 impl TestLive {
-    /// Starts importing the template (the build follows once the project is read).
     pub fn start(request: &Request) -> Self {
         sweep_stale_instances();
         let temp = std::env::temp_dir().join(format!("fullapp-test-live-{}", std::process::id()));
@@ -279,14 +245,11 @@ impl TestLive {
     }
 
     fn fail(&mut self, kind: FailureKind, title: &str, detail: String) {
-        // The step stays: the window marks it as the one that failed.
         say(&self.job, format!("Test Live: {title}: {detail}"));
         self.elapsed = Some(self.began.elapsed());
         self.failure = Some(Failure { kind, title: title.into(), detail });
     }
 
-    /// The Flutter SDK to build with: the one given (command line or this window), else the one saved for Test Live,
-    /// else the first found on this computer (as Local Run finds them).
     fn sdk(&self) -> Result<PathBuf, String> {
         if let Some(sdk) = &self.sdk_override {
             return if sdk.join("bin/flutter").exists() {
@@ -303,7 +266,6 @@ impl TestLive {
             .ok_or_else(|| "Test Live compiles the template with Flutter, and no Flutter SDK was found on this computer.".into())
     }
 
-    /// Compiles (or takes from the cache) the open temporary project.
     fn start_build(&mut self, project: &Project, ctx: &egui::Context) {
         if self.building() {
             return;
@@ -322,7 +284,6 @@ impl TestLive {
         self.cancel = Arc::new(AtomicBool::new(false));
         self.job.lock().unwrap().result = None;
         self.pending_web = None;
-        // The local backend starts while Flutter compiles (crate::run::local_backend).
         if self.backend.is_none() && self.backend_starting.is_none() && (crate::run::local_backend::firebase(project) || crate::run::local_backend::supabase(project)) {
             self.start_backend(project, false);
         }
@@ -338,14 +299,12 @@ impl TestLive {
             .ok();
     }
 
-    /// Starts the local backend in the background (`install_first`: its tools installed before).
     fn start_backend(&mut self, project: &Project, install_first: bool) {
         let job = self.job.clone();
         self.backend = None;
         self.backend_starting = Some(crate::run::local_backend::Starting::spawn(project.clone(), Arc::new(move |line| say(&job, line)), install_first));
     }
 
-    /// Whether the backend is still starting (taken in when it has).
     fn backend_pending(&mut self) -> bool {
         if let Some(starting) = &self.backend_starting {
             match starting.take() {
@@ -353,7 +312,6 @@ impl TestLive {
                     self.backend = Some(session);
                     self.backend_starting = None;
                     if let (Some(session), Some(web)) = (&self.backend, &self.web_dir) {
-                        // Started again (the tools installed): the app served reads the new ports at its next load.
                         let _ = session.write_config(web);
                     }
                 }
@@ -363,7 +321,6 @@ impl TestLive {
         false
     }
 
-    /// Takes in the import and the build when they finish (every frame).
     pub fn tick(app: &mut FlowApp, ctx: &egui::Context) {
         let Some(live) = app.test_live.as_mut() else { return };
         if live.import.as_ref().is_some_and(|job| job.is_finished()) {
@@ -377,8 +334,6 @@ impl TestLive {
                     );
                     say(&live.job, format!("Test Live: imported {summary}"));
                     live.imported = Some(summary);
-                    // The temporary project's file: its media are found from it. It isn't in the projects folder, so
-                    // the person's project list never shows it, and the instance never saves it again.
                     let file = live.temp.join("project.json");
                     if let Err(error) = save_project(&file, &project) {
                         say(&live.job, format!("Test Live: the temporary project wasn't written ({error}); media may be missing."));
@@ -386,7 +341,6 @@ impl TestLive {
                     crate::render::media::set_project_file(Some(&file));
                     app.no_save = true;
                     app.open_project(project, Some(file));
-                    // Shown by this window only: no builder, nothing to save or to ask about when it closes.
                     app.no_save = true;
                     app.view = View::Dashboard;
                     app.dirty_at = None;
@@ -401,7 +355,6 @@ impl TestLive {
             return;
         }
         let mut result = live.job.lock().unwrap().result.take();
-        // The compiled app waits for the local backend: its ports go beside it before it is served.
         if let Some(Ok(web)) = &result {
             if live.backend_pending() {
                 live.pending_web = Some(web.clone());
@@ -419,9 +372,7 @@ impl TestLive {
             None => {}
             Some(Err(error)) => {
                 let title = if error.contains("cancelled") { "Build stopped" } else { "Build failed" };
-                // Flutter's own errors, first: "See build output" alone doesn't say what to fix.
                 let lines = live.lines();
-                // This build's output only: it starts where its SDK line was written.
                 let from = lines.iter().rposition(|l| l.starts_with(SDK_LINE)).unwrap_or(0);
                 let (errors, total) = compiler_errors(&lines[from..]);
                 let detail = if errors.is_empty() {
@@ -435,7 +386,6 @@ impl TestLive {
             Some(Ok((web, cached))) => {
                 live.job.lock().unwrap().step = Some(Step::Serve);
                 live.web_dir = Some(web.clone());
-                // A configuration left by an earlier run: not this one's ports.
                 if live.backend.is_none() {
                     let _ = std::fs::remove_file(web.join(crate::run::local_backend::CONFIG_FILE));
                 }
@@ -474,15 +424,12 @@ impl TestLive {
         }
     }
 
-    /// Stops the build and the server, and removes the temporary project.
     fn shut_down(&mut self) {
         self.cancel.store(true, Ordering::Relaxed);
         self.server = None;
-        // The emulators stop with the last window using them; the local Supabase with this one.
         self.backend = None;
         self.backend_starting = None;
         if let Some(worker) = self.worker.take() {
-            // Flutter is stopped by the worker when it sees the cancel flag (at most a few tenths of a second).
             let began = Instant::now();
             while !worker.is_finished() && began.elapsed() < Duration::from_secs(5) {
                 std::thread::sleep(Duration::from_millis(25));
@@ -508,9 +455,6 @@ fn say(job: &Mutex<Job>, line: String) {
     }
 }
 
-/// The compiler's and pub's errors in Flutter's output, one line each and each message once (its first place), with
-/// how many errors there are in all. Dart prints `lib/x.dart:12:5: Error: …` on one line, or the place on the line
-/// before the message (dart2js).
 pub fn compiler_errors(lines: &[String]) -> (Vec<String>, usize) {
     const SHOWN: usize = 6;
     let place = |l: &str| {
@@ -532,7 +476,6 @@ pub fn compiler_errors(lines: &[String]) -> (Vec<String>, usize) {
         } else {
             continue;
         };
-        // Flutter's closing words, not an error of the code.
         if location.is_none() && (message.starts_with("Compilation failed") || message.starts_with("Failed to compile")) {
             continue;
         }
@@ -552,7 +495,6 @@ fn saved_sdk_file() -> PathBuf {
     crate::brand::data_dir().join("test-live-flutter-sdk")
 }
 
-/// Temporary projects of Test Live instances that ended without cleaning up (killed, crashed).
 fn sweep_stale_instances() {
     let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) else { return };
     for entry in entries.flatten() {
@@ -579,9 +521,6 @@ fn pid_alive(pid: u32) -> bool {
     }
 }
 
-// ---------------------------------------------------------------- the build and its cache
-
-/// One template's build folder at a time: a second instance of the same template waits for the first.
 struct Lock(PathBuf);
 
 impl Lock {
@@ -591,7 +530,6 @@ impl Lock {
         std::fs::write(&mine, std::process::id().to_string()).map_err(|e| e.to_string())?;
         let mut said = false;
         let result = loop {
-            // A hard link is made whole or not at all: the lock always holds its owner's process id.
             match std::fs::hard_link(&mine, &path) {
                 Ok(()) => break Ok(Self(path)),
                 Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
@@ -625,11 +563,8 @@ impl Drop for Lock {
     }
 }
 
-/// What the build depends on: the Flutter project FullApp exported (its code, assets and web files) and the Flutter
-/// SDK. Taken from the files rather than from the project, whose widget ids depend on what the instance loaded before.
 pub fn cache_key(app: &Path, sdk: &Path) -> String {
     use sha2::{Digest, Sha256};
-    // Written by Flutter, pub or the build: not the template's.
     const SKIPPED: [&str; 8] = ["build", ".dart_tool", ".fullapp", ".idea", "pubspec.lock", ".flutter-plugins", ".flutter-plugins-dependencies", ".metadata"];
     let mut hash = Sha256::new();
     let sdk_version = std::fs::read_to_string(sdk.join("version")).unwrap_or_default();
@@ -664,9 +599,6 @@ pub fn cache_key(app: &Path, sdk: &Path) -> String {
     hash.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// The template's web app in `dir/app/build/web`. The code is exported into the template's Flutter project; when it
-/// is what the last build compiled, with the same SDK, that build is taken as it is, else Flutter builds again in
-/// the same project (its packages and Dart caches make that faster than the first time).
 fn compile(project: &Project, sdk: &Path, dir: &Path, cancel: &AtomicBool, job: &Mutex<Job>, ctx: &egui::Context) -> Result<(PathBuf, bool), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let _lock = Lock::acquire(dir, cancel, job, ctx)?;
@@ -690,7 +622,6 @@ fn compile(project: &Project, sdk: &Path, dir: &Path, cancel: &AtomicBool, job: 
         std::fs::create_dir_all(&app).map_err(|e| e.to_string())?;
         crate::run::dart_preview::run(sdk, &app, &["create", "--platforms=web", "--no-pub", "--empty", "--project-name", &project.package_name, "."], cancel, &mut log)?;
     } else {
-        // The pages of an earlier conversion go: only this project's code is compiled.
         let _ = std::fs::remove_dir_all(app.join("lib"));
     }
     step(Step::Export);
@@ -700,21 +631,18 @@ fn compile(project: &Project, sdk: &Path, dir: &Path, cancel: &AtomicBool, job: 
     log(format!("Exported {written} files."));
     let key = cache_key(&app, sdk);
     if std::fs::read_to_string(&stamp).is_ok_and(|s| s.trim() == key) && built(&web) {
-        // Touched: the cache keeps the templates tested last.
         let _ = std::fs::write(&stamp, &key);
         log("Test Live: this code was already compiled; using the cached build.".into());
         return Ok((web, true));
     }
     let _ = std::fs::remove_file(&stamp);
     step(Step::Packages);
-    // Cached packages make a Test Live work offline; pub.dev is asked only when the cache can't satisfy the template.
     if crate::run::dart_preview::run(sdk, &app, &["pub", "get", "--offline"], cancel, &mut log).is_err() {
         if cancel.load(Ordering::Relaxed) {
             return Err("Build cancelled.".into());
         }
         log("Some packages aren't cached on this computer. Trying pub.dev…".into());
         if let Err(why) = crate::run::dart_preview::run(sdk, &app, &["pub", "get"], cancel, &mut log) {
-            // The template's own dependencies may not resolve with the packages the export pins: at any version.
             let relaxed = std::fs::read_to_string(app.join("pubspec.yaml")).ok().and_then(|t| crate::export::codegen::relaxed_pubspec(&t, project));
             let Some(text) = relaxed.filter(|_| !cancel.load(Ordering::Relaxed)) else { return Err(why) };
             log("The template's own packages don't resolve at their versions: trying them at any version…".into());
@@ -733,7 +661,6 @@ fn compile(project: &Project, sdk: &Path, dir: &Path, cancel: &AtomicBool, job: 
     Ok((web, false))
 }
 
-/// Keeps the [`KEEP_BUILDS`] templates tested last (each holds a Flutter project, its Dart caches and its build).
 fn prune(current: &Path) {
     let Some(root) = current.parent() else { return };
     let Ok(entries) = std::fs::read_dir(root) else { return };
@@ -753,8 +680,6 @@ fn prune(current: &Path) {
     }
 }
 
-// ---------------------------------------------------------------- the window
-
 fn step_label(step: Step) -> &'static str {
     if step == Step::Backend {
         return "Starting the local backend";
@@ -770,7 +695,6 @@ fn duration(d: Duration) -> String {
     if s < 60 { format!("{s} s") } else { format!("{} min {:02} s", s / 60, s % 60) }
 }
 
-/// The Test Live window: its bar, the built-in preview of the template and the compiled app's progress and log.
 pub fn draw(app: &mut FlowApp, ctx: &egui::Context) {
     TestLive::tick(app, ctx);
     let Some(live) = app.test_live.as_ref() else { return };
@@ -795,7 +719,6 @@ pub fn draw(app: &mut FlowApp, ctx: &egui::Context) {
                 ui.label(RichText::new("·").size(16.0).color(MUTED));
                 ui.label(RichText::new(&live.name).size(16.0).color(TEXT));
                 ui.add_space(10.0);
-                // The status pill, sized to its text.
                 let font = egui::FontId::proportional(12.0);
                 let width = ui.painter().layout_no_wrap(status.0.clone(), font.clone(), status.1).size().x + 22.0;
                 let (pill, _) = ui.allocate_exact_size(vec2(width, 22.0), egui::Sense::hover());
@@ -867,7 +790,6 @@ pub fn draw(app: &mut FlowApp, ctx: &egui::Context) {
             if let Some(summary) = &live.imported {
                 ui.label(RichText::new(format!("Imported: {summary}")).size(12.0).color(MUTED));
             }
-            // The local backend (crate::run::local_backend): what runs, or what is missing and how to get it.
             if live.backend.is_some() || live.backend_starting.is_some() {
                 ui.add_space(10.0);
                 let (fill, stroke) = match &live.backend { Some(b) if b.problem.is_some() => (Color32::from_rgb(38, 32, 20), YELLOW.gamma_multiply(0.4)), _ => (Color32::from_rgb(22, 30, 38), BORDER) };
@@ -980,7 +902,6 @@ pub fn draw(app: &mut FlowApp, ctx: &egui::Context) {
         live.sdk_field = sdk_field;
         if let Some(sdk) = sdk_choice {
             if sdk.join("bin/flutter").exists() {
-                // Remembered for the next Test Live windows.
                 let saved = saved_sdk_file();
                 if let Err(error) = saved.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|_| std::fs::write(&saved, sdk.display().to_string())) {
                     say(&live.job, format!("Test Live: the Flutter SDK folder wasn't remembered ({error})."));
@@ -1071,7 +992,6 @@ mod tests {
         std::fs::write(app.join("pubspec.yaml"), "name: x").unwrap();
         let key = cache_key(&app, &sdk);
         assert_eq!(key, cache_key(&app, &sdk));
-        // What Flutter and pub write doesn't count.
         std::fs::create_dir_all(app.join("build/web")).unwrap();
         std::fs::write(app.join("build/web/main.dart.js"), "x").unwrap();
         std::fs::write(app.join("pubspec.lock"), "lock").unwrap();
@@ -1092,7 +1012,6 @@ mod tests {
         let project = crate::core::model::project_from_template("Travel App", "My App");
         let template = dir.join("template");
         let app = template.join("app");
-        // A Flutter project as `flutter create` leaves it (no Flutter here: only the cache can answer).
         std::fs::create_dir_all(app.join("web")).unwrap();
         std::fs::write(app.join("pubspec.yaml"), "name: my_app").unwrap();
         let job = Mutex::new(Job::default());
@@ -1100,7 +1019,6 @@ mod tests {
         let first = compile(&project, &sdk, &template, &AtomicBool::new(false), &job, &ctx);
         assert!(first.is_err(), "no Flutter to build with: {first:?}");
         assert!(app.join("lib/main.dart").is_file(), "the code is exported before the build");
-        // As a build would leave it.
         let web = app.join("build/web");
         std::fs::create_dir_all(&web).unwrap();
         std::fs::write(web.join("index.html"), "<html>").unwrap();
@@ -1109,7 +1027,6 @@ mod tests {
         let cached = compile(&project, &sdk, &template, &AtomicBool::new(false), &job, &ctx);
         assert_eq!(cached, Ok((web.clone(), true)));
         assert!(!template.join("lock").exists(), "the lock goes with the build");
-        // Another project: other code, and Flutter is needed again.
         let mut other = project.clone();
         other.pages[0].name.push_str("Other");
         let result = compile(&other, &sdk, &template, &AtomicBool::new(false), &job, &ctx);
@@ -1121,14 +1038,12 @@ mod tests {
     #[test]
     fn a_lock_left_by_a_finished_process_is_taken_over() {
         let dir = scratch("lock");
-        // No process has this id (above the Linux maximum).
         std::fs::write(dir.join("lock"), "4294967").unwrap();
         let job = Mutex::new(Job::default());
         let lock = Lock::acquire(&dir, &AtomicBool::new(false), &job, &egui::Context::default()).unwrap();
         assert_eq!(std::fs::read_to_string(dir.join("lock")).unwrap(), std::process::id().to_string());
         drop(lock);
         assert!(!dir.join("lock").exists());
-        // Held by a running process (pid 1): a cancelled wait gives up.
         std::fs::write(dir.join("lock"), "1").unwrap();
         let cancelled = Lock::acquire(&dir, &AtomicBool::new(true), &job, &egui::Context::default());
         assert!(cancelled.is_err());
@@ -1150,7 +1065,6 @@ mod tests {
         prune(&root.join("a"));
         let mut left: Vec<String> = std::fs::read_dir(&root).unwrap().flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect();
         left.sort();
-        // The current template, then the four tested last, with their logs.
         assert_eq!(left, ["a", "a.log", "d", "d.log", "e", "e.log", "f", "f.log", "g", "g.log"]);
         let _ = std::fs::remove_dir_all(root);
     }

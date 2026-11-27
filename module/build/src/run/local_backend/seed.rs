@@ -1,20 +1,11 @@
-//! Sample data for the local backend, made from the template's schemas so that its lists, its detail pages and its
-//! profile have something to show: each collection (Firestore) or table (Supabase) gets a few records whose values
-//! fit their fields' names and types (a `meal_name` is a dish, a `price` an amount, a `photo_url` a picture, a
-//! `created_time` a recent date, a reference to `users` the demonstration account), and the demonstration account
-//! (`demo@fullapp.dev`) exists with its users document. Each account created later in the app gets its own records too
-//! ([`Adopter`]): the lists filtered on the signed-in user aren't empty for it either.
-
 use super::emulators::{Suite, SUITE_PROJECT};
 use crate::core::model::{Project, VarType, Variable};
 use std::collections::BTreeMap;
 
-/// Bumped when the sample data changes: a project seeded with an older version is seeded again (its own records kept).
 pub const VERSION: u32 = 4;
 const PER_COLLECTION: usize = 8;
 const MARKERS: &str = "_fullapp_local";
 
-/// A value, before it is written for Firestore or for Supabase.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Sample {
     Null,
@@ -22,9 +13,7 @@ pub enum Sample {
     Int(i64),
     Num(f64),
     Bool(bool),
-    /// RFC 3339.
     Time(String),
-    /// A document: its collection and id.
     Ref(String, String),
     Geo(f64, f64),
     List(Vec<Sample>),
@@ -32,7 +21,6 @@ pub enum Sample {
 }
 
 impl Sample {
-    /// Firestore's REST form (`{"stringValue": …}`), references in project `project`.
     pub fn firestore(&self, project: &str) -> serde_json::Value {
         use serde_json::json;
         match self {
@@ -49,7 +37,6 @@ impl Sample {
         }
     }
 
-    /// Plain JSON (a Supabase row).
     pub fn json(&self) -> serde_json::Value {
         use serde_json::json;
         match self {
@@ -65,8 +52,6 @@ impl Sample {
         }
     }
 }
-
-// ---------------------------------------------------------------- the words
 
 fn names(json: &str) -> Vec<String> {
     serde_json::from_str(json).unwrap_or_default()
@@ -87,7 +72,6 @@ fn person(i: usize) -> String {
     format!("{first} {last}")
 }
 
-/// The template's domain, from a collection's or a field's name.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Domain {
     Food,
@@ -208,12 +192,10 @@ fn has(field: &str, words: &[&str]) -> bool {
     words.iter().any(|w| f.contains(w))
 }
 
-/// Days from now as RFC 3339 (`days` < 0: in the past).
 pub fn date(days: f64) -> String {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(1_795_000_000);
     let t = now + (days * 86_400.0) as i64;
     let (days_since, secs) = (t.div_euclid(86_400), t.rem_euclid(86_400));
-    // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
     let z = days_since + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z - era * 146_097;
@@ -227,16 +209,12 @@ pub fn date(days: f64) -> String {
     format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:00Z", secs / 3600, (secs % 3600) / 60)
 }
 
-/// What a sample is made from: the project's structures and enums, the template's pictures, the users.
 pub struct Context<'a> {
     pub project: &'a Project,
     pub images: Vec<String>,
-    /// The users collection, and its documents' ids (the demonstration account's first).
     pub users: Option<(String, Vec<String>)>,
     pub refs: BTreeMap<String, String>,
-    /// The template's example values by field.
     pub examples: BTreeMap<String, Vec<String>>,
-    /// The ids of each collection's records.
     pub ids: BTreeMap<String, Vec<String>>,
 }
 
@@ -248,14 +226,12 @@ impl<'a> Context<'a> {
     }
 
     fn image(&self, salt: &str, i: usize) -> String {
-        // The template's pictures first, then others (one picture repeated on every card looks broken).
         if i < self.images.len() {
             return self.images[(i + salt.len()) % self.images.len()].clone();
         }
         format!("https://picsum.photos/seed/{}{}/600/400", salt.to_lowercase().replace(|c: char| !c.is_ascii_alphanumeric(), ""), i + 1)
     }
 
-    /// The collection a reference field points to: the template's schema, else its name (`user`, `owner`… → users).
     fn target(&self, collection: &str, field: &Variable) -> Option<String> {
         if let Some(t) = self.refs.get(&format!("{collection}.{}", field.name)) {
             return Some(t.clone());
@@ -271,12 +247,10 @@ impl<'a> Context<'a> {
         })
     }
 
-    /// A value for `field` of record `i` of `collection`.
     pub fn value(&self, collection: &str, field: &Variable, i: usize, depth: usize) -> Sample {
         if field.is_list {
             let one = Variable { is_list: false, ..field.clone() };
             if field.ty == VarType::DocumentReference {
-                // Lists of users (favourites, likes, members): the demonstration account in half of them.
                 return Sample::List((0..2).map(|k| self.value(collection, &one, i + k * 3, depth)).filter(|s| *s != Sample::Null).collect());
             }
             if field.ty == VarType::String {
@@ -288,7 +262,6 @@ impl<'a> Context<'a> {
             return Sample::List((0..3).map(|k| self.value(collection, &one, i * 3 + k, depth)).collect());
         }
         let name = field.name.as_str();
-        // The template's own example for this field (its first records), when it is text.
         if let Some(example) = self.examples.get(name).and_then(|v| v.get(i)).filter(|_| matches!(field.ty, VarType::String | VarType::ImagePath)) {
             if field.ty == VarType::String || example.starts_with("http") {
                 return Sample::Str(example.clone());
@@ -316,7 +289,6 @@ impl<'a> Context<'a> {
                 Some(target) => {
                     let ids = if Some(&target) == self.users.as_ref().map(|(u, _)| u) { self.users.as_ref().map(|(_, ids)| ids.clone()) } else { self.ids.get(&target).cloned() };
                     match ids.filter(|v| !v.is_empty()) {
-                        // Users: the demonstration account owns the even records.
                         Some(ids) => Sample::Ref(target, ids[if i % 2 == 0 { 0 } else { i % ids.len() }].clone()),
                         None => Sample::Null,
                     }
@@ -355,7 +327,6 @@ impl<'a> Context<'a> {
         let n = name.to_lowercase();
         let person_name = || person(i + collection.len());
         if n == "uid" || n.ends_with("_uid") || n == "id" { return format!("{}-{}", collection.to_lowercase(), i + 1); }
-        // Another record's identifier (`business_id`, `firestoreId`): an id of its own kind.
         if n.ends_with("_id") || (name.ends_with("Id") && name.len() > 2) {
             let kind = n.trim_end_matches("_id").trim_end_matches("id").replace('_', "-");
             return format!("{}-{}", if kind.is_empty() { "item" } else { kind.as_str() }, (i % 3) + 1);
@@ -405,14 +376,12 @@ fn collection_is_users(ctx: &Context, collection: &str) -> bool {
     ctx.users.as_ref().is_some_and(|(u, _)| u == collection)
 }
 
-/// A builder's placeholder rather than an example (« Product Name », « Hello World », « Lorem ipsum… », « [title] »).
 fn placeholder(s: &str) -> bool {
     let l = s.trim().to_lowercase();
     let generic = ["name", "title", "text", "description", "subtitle", "label", "value", "hello world", "lorem", "placeholder", "username", "user name", "full name", "email", "price", "date", "time", "category", "details"];
     l.starts_with('[') || l.starts_with("lorem") || l.starts_with("hello world") || generic.iter().any(|g| l == *g || l.ends_with(&format!(" {g}")) && l.split_whitespace().count() <= 3)
 }
 
-/// The template's own network pictures (the photos of its lists and cards), to make its records look like it.
 pub fn template_images(p: &Project) -> Vec<String> {
     let mut found = vec![];
     fn walk(v: &serde_json::Value, found: &mut Vec<String>) {
@@ -439,8 +408,6 @@ pub fn template_images(p: &Project) -> Vec<String> {
     found
 }
 
-/// The template's references (`collections/*.yaml`: a field's `subType.collectionIdentifier`), kept in the project's
-/// settings for the sample data.
 pub fn keep_references(p: &mut Project, files: &BTreeMap<String, String>) {
     let mut refs = BTreeMap::new();
     for (path, text) in files {
@@ -460,7 +427,6 @@ pub fn keep_references(p: &mut Project, files: &BTreeMap<String, String>) {
     if !refs.is_empty() {
         crate::core::project_setting::local::FIREBASE_REFS.store(p, &refs);
     }
-    // The values the author saw in the builder for a document's field: the first records show them.
     fn walk(v: &serde_json::Value, out: &mut BTreeMap<String, Vec<String>>) {
         match v {
             serde_json::Value::Object(o) => {
@@ -493,10 +459,6 @@ pub fn keep_references(p: &mut Project, files: &BTreeMap<String, String>) {
     }
 }
 
-// ---------------------------------------------------------------- the records
-
-/// The records of every collection: (collection, id, fields), the users' first (the demonstration account's document
-/// at `demo_uid`), then the collections in an order where a reference finds the records it points to.
 pub fn records(p: &Project, demo_uid: &str, demo_email: &str) -> Vec<(String, String, Vec<(String, Sample)>)> {
     let mut ctx = Context::new(p);
     let users_name = crate::core::project_setting::auth::USERS_COLLECTION.get(p);
@@ -520,7 +482,6 @@ pub fn records(p: &Project, demo_uid: &str, demo_email: &str) -> Vec<(String, St
             out.push((users.name.clone(), id.clone(), fields));
         }
     }
-    // The collections others point to first.
     let mut order: Vec<&crate::core::model::DataType> = p.collections.iter().filter(|c| Some(c.name.as_str()) != users.map(|u| u.name.as_str())).collect();
     order.sort_by_key(|c| c.fields.iter().filter(|f| f.ty == VarType::DocumentReference).count());
     for c in &order {
@@ -536,7 +497,6 @@ pub fn records(p: &Project, demo_uid: &str, demo_email: &str) -> Vec<(String, St
     out
 }
 
-/// The rows of every Supabase table (its `id` 1, 2, …), its `created_at` recent.
 pub fn rows(p: &Project) -> BTreeMap<String, Vec<serde_json::Map<String, serde_json::Value>>> {
     let ctx = Context::new(p);
     let mut out = BTreeMap::new();
@@ -560,8 +520,6 @@ pub fn rows(p: &Project) -> BTreeMap<String, Vec<serde_json::Map<String, serde_j
     out
 }
 
-/// The accounts the template signs in with by itself (a « demo login » whose email and password are typed in its
-/// Login action, or kept in an app state variable or a constant): they exist on the local backend too.
 pub fn template_accounts(p: &Project) -> Vec<(String, String)> {
     use crate::core::bindings::Source;
     let value = |text: &str| -> Option<String> {
@@ -584,18 +542,14 @@ pub fn template_accounts(p: &Project) -> Vec<(String, String)> {
     out
 }
 
-// ---------------------------------------------------------------- writing to the emulators
-
 fn auth_url(suite: &Suite, path: &str) -> String {
     format!("http://127.0.0.1:{}/identitytoolkit.googleapis.com/v1/{path}", suite.auth)
 }
 
-/// The demonstration account (created once for every local project): its uid.
 pub fn demo_account(suite: &Suite) -> Result<String, String> {
     account(suite, super::DEMO_EMAIL, super::DEMO_PASSWORD, super::DEMO_NAME)
 }
 
-/// An account of the emulators (created if it isn't there): its uid.
 pub fn account(suite: &Suite, email: &str, password: &str, name: &str) -> Result<String, String> {
     let body = serde_json::json!({ "email": email, "password": password, "returnSecureToken": true });
     let (code, text) = super::http("POST", &auth_url(suite, "accounts:signUp?key=fullapp-local"), Some(&body))?;
@@ -639,13 +593,11 @@ fn update(project: &str, collection: &str, id: &str, fields: &[(String, Sample)]
     serde_json::json!({ "update": { "name": doc_name(project, collection, id), "fields": fields } })
 }
 
-/// A document of the emulators (its fields in Firestore's form), when it exists.
 fn read_doc(suite: &Suite, project: &str, path: &str) -> Option<serde_json::Value> {
     let (code, text) = super::http("GET", &format!("{}/{path}", documents_url(suite, project).ok()?), None).ok()?;
     (code == 200).then(|| serde_json::from_str(&text).ok()).flatten()
 }
 
-/// What seeding did.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Seeded {
     pub records: usize,
@@ -653,7 +605,6 @@ pub struct Seeded {
     pub already: bool,
 }
 
-/// Fills the project's collections (once: a project already seeded keeps its data, `force` seeds again over it).
 pub fn firebase(p: &Project, suite: &Suite, force: bool) -> Result<Seeded, String> {
     let project = super::project_id(p);
     let demo = demo_account(suite)?;
@@ -672,7 +623,6 @@ pub fn firebase(p: &Project, suite: &Suite, force: bool) -> Result<Seeded, Strin
     let n = records.len();
     let marker = vec![("version".to_string(), Sample::Int(VERSION as i64)), ("demo_uid".into(), Sample::Str(demo.clone())), ("seeded_at".into(), Sample::Time(date(0.0)))];
     writes.push(update(&project, MARKERS, "seed", &marker));
-    // The template's own sign-in accounts, with a users document like the demonstration account's.
     if let Some((users, _, demo_fields)) = records.iter().find(|r| r.1 == demo) {
         for (email, password) in template_accounts(p) {
             let name = title_case(email.split('@').next().unwrap_or("User"));
@@ -690,7 +640,6 @@ pub fn firebase(p: &Project, suite: &Suite, force: bool) -> Result<Seeded, Strin
     Ok(Seeded { records: n, collections: p.collections.len(), already: false })
 }
 
-/// Empties the project's Firestore data (Settings › Firebase › Reset sample data), before seeding again.
 pub fn reset_firebase(p: &Project, suite: &Suite) -> Result<(), String> {
     let port = suite.firestore.ok_or("Firestore isn't running.")?;
     let url = format!("http://127.0.0.1:{port}/emulator/v1/projects/{}/databases/(default)/documents", super::project_id(p));
@@ -701,16 +650,12 @@ pub fn reset_firebase(p: &Project, suite: &Suite) -> Result<(), String> {
     Ok(())
 }
 
-/// The accounts of the suite: (uid, email).
 fn accounts(suite: &Suite) -> Vec<(String, String)> {
     let Ok((200, text)) = super::http("POST", &auth_url(suite, &format!("projects/{SUITE_PROJECT}/accounts:query")), Some(&serde_json::json!({ "returnUserInfo": true }))) else { return vec![] };
     let v: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
     v["userInfo"].as_array().cloned().unwrap_or_default().iter().filter_map(|u| Some((u["localId"].as_str()?.to_string(), u["email"].as_str().unwrap_or("").to_string()))).collect()
 }
 
-/// Gives the accounts created in the app their own records: their users document completed (the fields the sign-up
-/// didn't write), a copy of the records the demonstration account owns, and their place in the lists of users.
-/// Each account once per project.
 pub fn adopt_new_accounts(p: &Project, suite: &Suite) -> Result<usize, String> {
     let project = super::project_id(p);
     let Some(seed) = read_doc(suite, &project, &format!("{MARKERS}/seed")) else { return Ok(0) };
@@ -722,10 +667,8 @@ pub fn adopt_new_accounts(p: &Project, suite: &Suite) -> Result<usize, String> {
         if uid == demo || read_doc(suite, &project, &format!("{MARKERS}/adopted-{uid}")).is_some() {
             continue;
         }
-        // The app writes the users document at sign-up: wait for it (its email, its name).
         let Some(own) = read_doc(suite, &project, &format!("{users}/{uid}")) else { continue };
         let mut writes = vec![];
-        // The fields the sign-up didn't write (or wrote empty): sample values, the name made from the email.
         let present: Vec<String> = own["fields"].as_object().map(|o| o.iter().filter(|(_, v)| v.get("nullValue").is_none() && v.get("stringValue").is_none_or(|s| s.as_str() != Some(""))).map(|(k, _)| k.clone()).collect()).unwrap_or_default();
         if let Some((_, _, fields)) = records.iter().find(|r| r.0 == users && r.1 == demo) {
             let name = title_case(email.split('@').next().unwrap_or("").replace('.', " ").as_str());
@@ -738,7 +681,6 @@ pub fn adopt_new_accounts(p: &Project, suite: &Suite) -> Result<usize, String> {
                 writes.push(w);
             }
         }
-        // The demonstration account's records, copied for this account.
         let demo_ref = Sample::Ref(users.clone(), demo.clone());
         for (collection, id, fields) in records.iter().filter(|r| r.0 != users) {
             let owned: Vec<&String> = fields.iter().filter(|(_, v)| *v == demo_ref).map(|(k, _)| k).collect();
@@ -762,8 +704,6 @@ pub fn adopt_new_accounts(p: &Project, suite: &Suite) -> Result<usize, String> {
     Ok(adopted)
 }
 
-/// Watches the accounts created in the app while the local backend is in use (every few seconds), for
-/// [`adopt_new_accounts`]. Stops when dropped.
 pub struct Adopter {
     stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
@@ -823,13 +763,11 @@ mod tests {
         assert_eq!(users[0].1, "demo-uid");
         assert_eq!(get(users[0], "email"), Sample::Str("demo@fullapp.dev".into()));
         assert_eq!(get(users[0], "uid"), Sample::Str("demo-uid".into()));
-        // A dish, a picture, calories, allergens from their list, the demonstration account among the favourites.
         assert_eq!(get(meals[0], "meal_name"), Sample::Str("Grilled Chicken Salad".into()));
         assert!(matches!(get(meals[0], "meal_image"), Sample::Str(s) if s.starts_with("https://")));
         assert!(matches!(get(meals[1], "meal_calories"), Sample::Int(n) if (150..=800).contains(&n)));
         assert!(matches!(get(meals[0], "meal_allergens"), Sample::List(v) if v.iter().all(|x| matches!(x, Sample::Str(s) if ALLERGENS.contains(&s.as_str())))));
         assert!(matches!(get(meals[0], "meal_favorites"), Sample::List(v) if v.contains(&Sample::Ref("users".into(), "demo-uid".into()))));
-        // Firestore's form.
         assert_eq!(get(meals[1], "meal_calories").firestore("demo-x")["integerValue"].as_str().map(|s| s.parse::<i64>().is_ok()), Some(true));
         assert_eq!(Sample::Ref("users".into(), "u1".into()).firestore("demo-x")["referenceValue"], "projects/demo-x/databases/(default)/documents/users/u1");
     }

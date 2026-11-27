@@ -1,5 +1,3 @@
-//! Device frames and a whole app screen: status bar, app bar, body, nav bar and floating button.
-
 use crate::core::model::*;
 use crate::core::project_setting as setting;
 use crate::render::{bold_family, icon_glyph, Placed, Renderer, Runtime};
@@ -21,11 +19,6 @@ pub struct Device {
     pub island: bool,
 }
 
-/// Device names as the original's device menu lists them (theme/20-devices.png and
-/// theme/devices/d-*.png). The first nine keep their places so saved selections stay put.
-/// Logical sizes as the original shows them in "Custom size (px)" once the device is picked
-/// (round14/device_logical_sizes.json, 14/11/2026), read for all 60; Macbook Pro 16" (2019) and
-/// iMac 27" are half their menu pixels like the other Macs (the reading was unclear).
 pub const DEVICES: &[Device] = &[
     Device { name: "iPhone 18 Pro", w: 402.0, h: 874.0, kind: DeviceKind::Phone, island: true },
     Device { name: "iPhone 17 Pro Max", w: 440.0, h: 956.0, kind: DeviceKind::Phone, island: true },
@@ -89,8 +82,6 @@ pub const DEVICES: &[Device] = &[
     Device { name: "UHD (4k) Monitor", w: 3840.0, h: 2160.0, kind: DeviceKind::Desktop, island: false },
 ];
 
-/// The menu's groups in the original's order, each device with the year and physical pixels the
-/// menu prints under its name.
 pub const DEVICE_MENU: &[(&str, &[(&str, u16, u16, u16)])] = &[
     ("Phones", &[
         ("iPhone 17e", 2026, 1170, 2532), ("iPhone 18 Pro", 2026, 1206, 2622), ("iPhone 18 Pro Max", 2026, 1320, 2868),
@@ -125,10 +116,6 @@ pub const DEVICE_MENU: &[(&str, &[(&str, u16, u16, u16)])] = &[
 
 pub fn device_index(name: &str) -> Option<usize> { DEVICES.iter().position(|d| d.name == name) }
 
-/// Portrait safe-area insets (top, bottom) of the original's device presets (DevicePreset,
-/// package:device_preview/presets.dart, object pool around pp+0x23ef8 in
-/// evidence/scaffold-deep/snapshot/text/pp.txt). The canvas applies them while its safe area
-/// is on, with or without the device frame.
 pub fn safe_insets(d: &Device) -> Option<(f32, f32)> {
     Some(match d.name {
         "Pixel 9" | "Pixel 9 Pro XL" => (54.0, 24.0),
@@ -142,9 +129,6 @@ pub fn safe_insets(d: &Device) -> Option<(f32, f32)> {
     })
 }
 
-/// The system's top and bottom insets on a device as the canvas shows them (dp): the preset's safe area in portrait
-/// ([`safe_insets`]), else the older estimates (54 under a Dynamic Island, 32 on another phone, 24 on a tablet; 20 at
-/// the bottom of a phone). The page bench gives Flutter the same (`MediaQuery.padding`, golden/page/).
 pub fn system_insets(d: &Device, portrait: bool) -> (f32, f32) {
     let phone = d.kind == DeviceKind::Phone;
     let preset = safe_insets(d).filter(|_| portrait);
@@ -161,7 +145,6 @@ pub fn device_size(d: &Device, landscape: bool) -> Vec2 {
     }
 }
 
-/// Paint the device body around a screen of `screen` size; returns the screen rect.
 pub fn draw_frame(painter: &Painter, center: egui::Pos2, screen: Vec2, d: &Device, s: f32) -> Rect {
     let bezel = match d.kind {
         DeviceKind::Phone => 12.0,
@@ -177,7 +160,6 @@ pub fn draw_frame(painter: &Painter, center: egui::Pos2, screen: Vec2, d: &Devic
     let rad = if d.kind == DeviceKind::Phone { 56.0 * s } else { 36.0 * s };
     painter.rect_filled(outer.expand(2.0 * s), CornerRadius::same((rad + 2.0 * s).min(255.0) as u8), Color32::from_gray(70));
     painter.rect_filled(outer, CornerRadius::same(rad.min(255.0) as u8), Color32::from_gray(8));
-    // side buttons
     if d.kind == DeviceKind::Phone {
         let side = Color32::from_gray(50);
         for (y, h) in [(0.17, 0.035), (0.24, 0.07), (0.33, 0.07)] {
@@ -214,19 +196,13 @@ pub struct ScreenOut {
     pub app_bar: Option<Rect>,
     pub drawer_button: Option<Rect>,
     pub end_drawer_button: Option<Rect>,
-    /// The T6 rows of the body's boxes (crate::render::layout::dump) and Flutter's constraint errors met laying it out.
     pub rows: Vec<crate::render::layout::dump::Row>,
     pub errors: Vec<crate::render::layout::LayoutError>,
-    /// Flutter's overflow reports for the body (`layout::dump::overflows`).
     pub overflows: Vec<String>,
-    /// The parts a tap of the preview acts on (`RootOut::hits`: a calendar's days, a paginated table's page buttons).
     pub hits: Vec<(u64, i64, Rect)>,
-    /// The boxes of the widgets of the page's slots drawn on the screen (`Page::slots`: the AppBar's Leading, Actions,
-    /// title, Bottom), outside the body: the canvas selects them, the preview runs their actions.
     pub slots: Vec<Placed>,
 }
 
-/// What laying out a slot's widget needs (`draw_slot`).
 pub struct SlotCx<'a> {
     pub project: &'a Project,
     pub rt: &'a Runtime,
@@ -239,8 +215,6 @@ pub struct SlotCx<'a> {
     pub device: &'a Device,
 }
 
-/// A widget of one of the page's slots (`Page::slots`) laid out by the exact engine in `constraints` (dp) with its top
-/// left at `origin`, painted or only measured: its size (dp) and its boxes.
 pub fn draw_slot(cx: &SlotCx, node: &Node, constraints: crate::render::layout::Constraints, origin: egui::Pos2, paint: bool) -> (crate::render::layout::Size, Vec<Placed>) {
     let mut r = Renderer::new(cx.project, cx.rt, cx.painter.clone(), cx.dark, cx.s, cx.preview, cx.time);
     r.viewport = cx.viewport;
@@ -257,11 +231,9 @@ pub fn draw_slot(cx: &SlotCx, node: &Node, constraints: crate::render::layout::C
     (out.size, out.placed)
 }
 
-/// A drawer's content (`DrawerOptions::child`) in the drawer's `panel`, as tall as the screen: its boxes.
 pub fn draw_drawer_child(cx: &SlotCx, child: &Node, panel: Rect) -> Vec<Placed> {
     use crate::render::layout::Constraints;
     let dp = |v: f32| v as f64 / cx.s as f64;
-    // Drawer: its child gets the drawer's width and the screen's height (Drawer › ConstrainedBox › child).
     let constraints = Constraints::new(dp(panel.width()), dp(panel.width()), 0.0, dp(panel.height()));
     let clip = cx.painter.with_clip_rect(panel.intersect(cx.painter.clip_rect()));
     let cx = SlotCx { painter: clip, ..*cx };
@@ -272,12 +244,10 @@ pub fn draw_drawer_child(cx: &SlotCx, child: &Node, panel: Rect) -> Vec<Placed> 
 pub struct ScreenChrome {
     pub frame: bool,
     pub status_bar: bool,
-    /// PreviewQuickToggles "safe_area" (0x2808cc0): off draws the page without its safe area.
     pub safe_area: bool,
 }
 
 pub struct ScreenArgs<'a> {
-    /// Editor-only visual controls; None retains the running app's settings.
     pub chrome: Option<ScreenChrome>,
     pub project: &'a Project,
     pub root: &'a Node,
@@ -294,7 +264,6 @@ pub struct ScreenArgs<'a> {
     pub device: &'a Device,
 }
 
-/// Paint one app screen (a page, or a component on its own) into `screen`.
 pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut {
     let s = a.s;
     let mut out = ScreenOut { placed: vec![], body: Rect::NOTHING, content_h: 0.0, back_button: None, nav: vec![], fab: None, app_bar: None, drawer_button: None, end_drawer_button: None, rows: vec![], errors: vec![], overflows: vec![], hits: vec![], slots: vec![] };
@@ -305,11 +274,7 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
         ColorRef::None => Color32::TRANSPARENT,
     };
     let framed = a.chrome.is_none_or(|chrome| chrome.frame);
-    // Without the frame the original's canvas still rounds the screen: about 8 dp measured on
-    // its Pixel 9 captures (rubriques20261114/orig/09-finish/19-open-homepage-b-after.png,
-    // original-screens20261113/right/calendar/calendar-0.png).
     let rad = if framed { screen_radius(a.device, s) } else if a.device.kind == DeviceKind::Phone { 8.0 * s } else { 0.0 };
-    // A component on the editor's canvas keeps the canvas behind it, as in the original.
     let bg = a.page.map(|p| resolve(&p.background)).unwrap_or(if a.chrome.is_some() { Color32::TRANSPARENT } else { theme_color("Primary Background") });
     let mut content_painter = painter.clone();
     if let Some(page) = a.page {
@@ -322,13 +287,8 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
     let clip = painter.with_clip_rect(screen.intersect(painter.clip_rect()));
 
     let phone = a.device.kind == DeviceKind::Phone;
-    // PreviewQuickToggles.build (0x28090cc) only offers "system UI" while the device frame is on,
-    // and the original's frameless captures show no status bar (its inset follows the safe area).
     let show_status = a.chrome.map(|chrome| chrome.status_bar && chrome.frame)
         .unwrap_or_else(|| setting::display::STATUS_BAR.on(a.project));
-    // The top system region: the preset's safe area in portrait (safe_insets), else the older
-    // estimates. Its safe-area toggle keeps it without the frame: rubriques capture
-    // calendar-0.png (frame off, safe area on) shows a 110 dp app bar = 54 + 56.
     let portrait = a.viewport.y >= a.viewport.x;
     let (system_top, system_bottom) = system_insets(a.device, portrait);
     let keeps_inset = show_status || a.chrome.is_some_and(|chrome| chrome.safe_area);
@@ -338,12 +298,8 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
     let mut top = screen.top() + if safe_edges.top || a.page.is_some_and(|page| page.app_bar.is_some()) { status_h } else { 0.0 };
     let mut status_on_dark = false;
 
-    // App bar
     if let Some(page) = a.page {
         if let Some(ab) = &page.app_bar {
-            // The bar's own Toolbar Height (or AppBar Height) when set — 0 leaves only the status
-            // bar in its colour — else the App Bar settings' height.
-            // Its bottom section and a collapsible bar's expanded height too (crate::editor::property::app_bar::canvas_heights).
             let (h, bottom_h) = crate::editor::property::app_bar::canvas_heights(ab, crate::setting::visual::number(a.project, &setting::appbar::HEIGHT, 56.0, 40.0, 120.0), a.viewport.y);
             let (h, bottom_h) = (h * s, bottom_h * s);
             let bar = Rect::from_min_max(screen.min, pos2(screen.right(), screen.top() + status_h + h + bottom_h));
@@ -356,28 +312,22 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
                 clip.add(sh.as_shape(bar, r));
             }
             clip.rect_filled(bar, r, fill);
-            // Add Background Widget: its Image behind the toolbar (30-background-widget-on).
             crate::editor::property::app_bar::paint_background(&clip, ab, bar, r);
             status_on_dark = fill.r() as u32 + fill.g() as u32 + fill.b() as u32 <= 3 * 160;
             let tc = resolve(&ab.text_color);
             let row = Rect::from_min_max(pos2(screen.left(), bar.top() + status_h), pos2(screen.right(), bar.top() + status_h + h));
-            // Edit in UI Builder: the background alone.
             let toolbar = !ab.options.edit_background || ab.options.background.is_none();
             let mut x = row.left() + 16.0 * s;
             let back_style = setting::appbar::BACK.get(a.project);
-            // A Leading widget takes the default button's place (Flutter's AppBar: `leading` before
-            // `automaticallyImplyLeading`).
             let own_leading = ab.leading.is_some() && toolbar;
             let show_back = toolbar && !own_leading && back_style != "Hidden" && (ab.back_button || (a.preview && a.can_go_back));
             let slot_cx = SlotCx { project: a.project, rt: a.rt, painter: clip.clone(), dark: a.dark, s, preview: a.preview, time: a.time, viewport: a.viewport, device: a.device };
             let row_dp = row.height() as f64 / s as f64;
             if let Some(leading) = ab.leading.as_deref().filter(|_| toolbar) {
-                // NavigationToolbar: the leading 56 wide (leadingWidth), as tall as the toolbar.
                 let c = crate::render::layout::Constraints::new(56.0, 56.0, row_dp, row_dp);
                 out.slots.extend(draw_slot(&slot_cx, leading, c, row.left_top(), true).1);
                 x += 56.0 * s;
             }
-            // The Actions at the toolbar's end, side by side, each as tall as the toolbar (a Row, stretched).
             let mut actions_left = row.right();
             if toolbar && !ab.actions.is_empty() {
                 let c = crate::render::layout::Constraints::new(0.0, f64::INFINITY, row_dp, row_dp);
@@ -389,8 +339,6 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
                     at += w;
                 }
             }
-            // The Drawer's menu button only with Show Default Button (the original writes automaticallyImplyLeading:
-            // false without it: 67-drawer/03-hide-drawer); the EndDrawer's always (68-enddrawer/02-hide-drawer).
             if page.drawer && !show_back && !own_leading && toolbar && ab.back_button {
                 let b = Rect::from_center_size(pos2(x + 12.0 * s, row.center().y), Vec2::splat(40.0 * s));
                 clip.text(b.center(), Align2::CENTER_CENTER, icon_glyph("menu"), crate::editor::property::icon_picker::font("menu", 24.0 * s), tc);
@@ -404,28 +352,19 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
             }
             if show_back {
                 let b = Rect::from_center_size(pos2(x + 12.0 * s, row.center().y), Vec2::splat(40.0 * s));
-                // Default Button Color first (AppointmentDetailPage: Primary Text).
                 let icon_color = if ab.button_color != ColorRef::None { resolve(&ab.button_color) }
                     else if setting::appbar::ICON_COLOR.is_set(a.project) { crate::setting::visual::color(a.project, &setting::appbar::ICON_COLOR, "#FFFFFF") } else { tc };
-                // The default back button as the original's builder draws it on this Mac: the
-                // 24 dp "arrow_back_ios_new" chevron, centred 28 dp in (AppointmentDetailPage and
-                // BookingPage captures, 2026-11-15).
                 if back_style == "Chevron" {
                     clip.text(b.center(), Align2::CENTER_CENTER, "‹", FontId::proportional(24.0 * s), icon_color);
                 } else {
                     clip.text(b.center(), Align2::CENTER_CENTER, icon_glyph("arrow_back_ios_new"), crate::editor::property::icon_picker::font("arrow_back_ios_new", 24.0 * s), icon_color);
                 }
                 out.back_button = Some(b);
-                // Flutter's toolbar: a 56 dp leading slot, then 16 dp before the title — the
-                // original's title starts 72 dp in (AppointmentDetailPage capture, 2026-11-15).
                 x += 56.0 * s;
             }
-            // Centred, after the leading button, or in its flexible space (crate::editor::property::app_bar::title_anchor).
             let (at, align) = crate::editor::property::app_bar::title_anchor(ab, row, bar, x, s);
             let other_title = ab.title_widget.as_deref().filter(|t| t.kind != Kind::Text);
             if let (true, Some(title)) = (toolbar, other_title) {
-                // A title that isn't a Text (a Row with a logo and a name, a Column): laid out as the toolbar's middle,
-                // between the leading and the actions, in its own size.
                 let room = if ab.center_title { (row.width() - 2.0 * (x - row.left()).max(row.right() - actions_left)).max(0.0) } else { (actions_left - x - 16.0 * s).max(0.0) };
                 let c = crate::render::layout::Constraints::new(0.0, room as f64 / s as f64, 0.0, row_dp);
                 let size = draw_slot(&slot_cx, title, c, row.left_top(), false).0;
@@ -434,12 +373,9 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
                 out.slots.extend(draw_slot(&slot_cx, title, c, origin, true).1);
                 clip.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("app_bar_title_rect", page.id)), Rect::NOTHING));
             } else if toolbar {
-                // The title is a Text widget (crate::editor::property::app_bar_title): its own style, colour, shadows…; « [Text Widget] »
-                // while empty. Its box is kept for the canvas to select it.
                 let drawn = crate::editor::property::app_bar_title::paint(&clip, a.project, ab, at, align, s, a.dark, tc);
                 clip.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("app_bar_title_rect", page.id)), drawn.unwrap_or(Rect::NOTHING)));
             }
-            // The Bottom slot's widget under the toolbar, in its Bottom Height.
             if let Some(bottom) = ab.bottom.as_deref().filter(|_| bottom_h > 0.0) {
                 let area = Rect::from_min_max(pos2(screen.left(), row.bottom()), pos2(screen.right(), row.bottom() + bottom_h));
                 let c = crate::render::layout::Constraints::new(area.width() as f64 / s as f64, area.width() as f64 / s as f64, 0.0, area.height() as f64 / s as f64);
@@ -450,16 +386,12 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
         }
     }
 
-    // Status bar
     if a.page.is_some() && show_status && status_h > 0.0 {
         let clip = &system_clip;
         let sc = if status_on_dark || (a.dark && a.page.map(|p| p.app_bar.is_none()).unwrap_or(false)) { Color32::WHITE } else { Color32::from_gray(20) };
         let sy = screen.top() + status_h * 0.55;
         let sf = FontId::new(15.0 * s, bold_family());
-        // The original's mock status bar always reads 5:13 with a 76 % battery
-        // (builder tour videos and capture 250, two different projects).
         clip.text(pos2(screen.left() + 34.0 * s, sy), Align2::LEFT_CENTER, "5:13", sf, sc);
-        // signal, wifi, battery
         let bx = screen.right() - 32.0 * s;
         let bat = Rect::from_center_size(pos2(bx, sy), vec2(25.0 * s, 13.0 * s));
         let level = 0.76;
@@ -479,7 +411,6 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
         clip.text(pos2(bx - 22.0 * s, sy), Align2::CENTER_CENTER, crate::render::nav_icons::glyph("wifi").to_string(), crate::render::nav_icons::font(15.0 * s), sc);
     }
 
-    // Bottom nav bar
     let mut bottom = screen.bottom();
     let nav_pages: Vec<&Page> = if a.project.show_nav_bar
         && crate::setting::general::nav_bar_settings::nav_visibility(a.project).allows(a.project.theme.breakpoints, a.viewport.x)
@@ -490,14 +421,12 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
     };
     let nav_component = if nav_pages.len() >= 2 { crate::setting::general::nav_bar_component::nav_bar_component(a.project) } else { None };
     if let Some(component) = nav_component {
-        // Custom Nav Bar Component: the component in the nav bar colour, selectedIndex = this page.
         let inset = if phone { 20.0 } else { 4.0 };
         let index = nav_pages.iter().position(|p| Some(p.id) == a.page.map(|pg| pg.id)).unwrap_or(0);
         let mut runtime = a.rt.clone();
         runtime.constants.insert(format!("component.{}.parameter.selectedIndex", component.id), index.to_string());
         let mut r = Renderer::new(a.project, &runtime, clip.clone(), a.dark, s, a.preview, a.time);
         r.viewport = a.viewport;
-        // Laid out by the exact engine at the screen's width, at most 240 high, then drawn at that size.
         use crate::render::layout::{Constraints, Size};
         let dp = |v: f32| v as f64 / s as f64;
         let root_args = |constraints: Constraints, origin: egui::Pos2, paint: bool| crate::render::layout::canvas::RootArgs {
@@ -528,8 +457,6 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
             .collect();
         bottom = bar.top();
     } else if nav_pages.len() >= 2 {
-        // The bottom inset only with the safe area (the original's canvas with it off, VocoStar
-        // UserVocals capture: the bar reaches the bottom edge).
         let inset = if !safe_edges.bottom { 0.0 } else if phone { system_bottom } else { 4.0 };
         let h = (crate::setting::visual::nav_bar_height(a.project) + inset) * s;
         let bar = Rect::from_min_max(pos2(screen.left(), screen.bottom() - h), screen.max);
@@ -543,12 +470,9 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
         bottom = bar.top();
     }
     if phone && safe_edges.bottom && nav_pages.len() < 2 {
-        // The preset's bottom inset: 24 dp on the Pixel 9, where calendar-0.png (safe area on)
-        // stops the page 24 dp above the bottom edge.
         bottom -= system_bottom * s;
     }
 
-    // Body
     let body = Rect::from_min_max(pos2(screen.left(), top), pos2(screen.right(), bottom.max(top)));
     out.body = body;
     let body_painter = clip.with_clip_rect(body.intersect(clip.clip_rect()));
@@ -562,9 +486,6 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
     r.backdrop = Some(bg);
     r.anim_t0 = a.anim_t0;
     {
-        // The exact engine (doc/phase5/conception_mise_en_page.md § 3.8): a page's body gets the Scaffold's loose
-        // constraints and never scrolls (what doesn't fit overflows, as in the app); a component on its own gets the
-        // device's width and an unbounded height, its frame scrolling when taller than the window.
         use crate::render::layout::{Constraints, Edges, Size};
         let dp = |v: f32| v as f64 / s as f64;
         let (constraints, origin) = if a.page.is_some() {
@@ -572,7 +493,6 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
         } else {
             (Constraints::new(0.0, dp(body.width()), 0.0, f64::INFINITY), body.min - vec2(0.0, a.scroll))
         };
-        // MediaQuery.padding: what the page's SafeArea doesn't take.
         let unsafe_top = if a.page.is_some_and(|p| p.app_bar.is_none()) && !safe_edges.top { dp(status_h) } else { 0.0 };
         let media = crate::render::layout::Media {
             size: Size::new(a.viewport.x as f64, a.viewport.y as f64),
@@ -597,7 +517,6 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
         out.hits = root_out.hits;
     }
 
-    // Home indicator and dynamic island
     if framed && phone && a.page.is_some() {
         let ind = Rect::from_center_size(pos2(screen.center().x, screen.bottom() - 9.0 * s), vec2(130.0 * s, 5.0 * s));
         system_clip.rect_filled(ind, CornerRadius::same(3), if a.dark { Color32::from_gray(220) } else { Color32::from_gray(25) });
@@ -607,9 +526,7 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
         system_clip.rect_filled(isl, CornerRadius::same((17.0 * s) as u8), Color32::BLACK);
     }
 
-    // Floating action button
     if let Some(page) = a.page {
-        // Round, in its colour, its Icon centred (crate::editor::left::page_elements, 66-fab/01-ajout).
         if let Some(f) = crate::editor::left::page_elements::paint_fab(&clip, body, s, page, a.project, a.dark) { out.fab = Some(f); }
     }
     out

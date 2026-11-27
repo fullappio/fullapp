@@ -1,7 +1,3 @@
-//! File Explorer's persistent file settings and the inline source workspace.
-//! Original file-variable rules: 0x192fb00 -> 0x1644ec / 0xbb8cf0.
-//! Placeholder recognition: 0x1931010. XML hook validation: 0x1930738.
-//! Full-file structure checks remain local export safeguards; see MECHANICS.md.
 use crate::{studio::*, export::codegen::CodeFile, core::model::Project};
 use egui::{RichText, Ui};
 use serde::{Deserialize, Serialize};
@@ -13,7 +9,6 @@ use crate::run::localrun::LocalRun;
 use crate::editor::data::schema::SchemaUi;
 use crate::core::project_setting::{self as setting, file_explorer::CONFIGURATION};
 
-// Sampled from the supplied File Explorer capture (picture-4.png).
 pub(crate) const FILE_SURFACE: egui::Color32 = egui::Color32::from_rgb(22, 24, 27);
 pub(crate) const FILE_BORDER: egui::Color32 = egui::Color32::from_rgb(47, 52, 58);
 pub(crate) const FILE_TEXT: egui::Color32 = egui::Color32::from_rgb(243, 245, 247);
@@ -46,19 +41,13 @@ pub struct Folder {
     pub pages: Vec<u64>,
     pub components: Vec<u64>,
     pub sources: Vec<String>,
-    /// The folder it sits in (a FlutterFlow project's « pages › OnBoard »); empty at the root.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub parent: String,
-    /// The custom code this folder holds of itself (FlutterFlow's « CustomCode › Actions, Functions, Widgets »): every
-    /// file of that category no folder lists; "*" for the folder holding those three. Empty for the person's folders.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub code: String,
 }
 
 impl Configuration {
-    /// The folders in the explorer's order, each with its depth: a folder, then the folders inside it, by name whatever
-    /// the case as FlutterFlow 7.2.44 lists them (« components, CustomCode, pages », « main, OnBoard, Settings »). A
-    /// folder whose parent is gone sits at the root.
     pub fn folder_tree(&self) -> Vec<(usize, usize)> {
         let mut out = vec![];
         fn visit(c: &Configuration, parent: &str, depth: usize, out: &mut Vec<(usize, usize)>) {
@@ -80,16 +69,13 @@ impl Configuration {
         out
     }
 
-    /// The folder a custom code file sits in: the one listing it, else the folder holding its category's code.
     pub fn source_folder(&self, file: &crate::editor::data::sources::SourceFile) -> Option<usize> {
         let path = crate::editor::data::sources::source_path(file);
         self.folders.iter().position(|f| f.sources.contains(&path))
             .or_else(|| self.folders.iter().position(|f| !f.code.is_empty() && f.code == file.category))
-            // A code file no folder lists sits in FlutterFlow's CustomCode folder itself.
             .or_else(|| self.folders.iter().position(|f| f.code == "*" && file.category == crate::editor::data::sources::CODE_FILES))
     }
 
-    /// The folders inside `name`, at any depth.
     pub fn descendants(&self, name: &str) -> Vec<usize> {
         let mut out: Vec<usize> = vec![];
         let mut parents = vec![name.to_string()];
@@ -103,14 +89,12 @@ impl Configuration {
         out
     }
 
-    /// Removes a folder: what it held goes back to the root, the folders inside it to its own parent.
     pub fn remove_folder(&mut self, name: &str) {
         let parent = self.folders.iter().find(|f| f.name == name).map(|f| f.parent.clone()).unwrap_or_default();
         for f in self.folders.iter_mut().filter(|f| f.parent == name) { f.parent = parent.clone(); }
         self.folders.retain(|f| f.name != name);
     }
 
-    /// Renames a folder, and the parent of the folders inside it.
     pub fn rename_folder(&mut self, old: &str, name: &str) {
         for f in self.folders.iter_mut() {
             if f.parent == old { f.parent = name.to_string(); }
@@ -121,7 +105,6 @@ impl Configuration {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct FileSettings {
-    /// Original FFCustomFile Boolean field 3 (0x25b72d8).
     pub unlocked: bool,
     pub initial_actions: Vec<String>,
     pub final_actions: Vec<String>,
@@ -141,32 +124,18 @@ pub struct EditorState {
     pub drafts: BTreeMap<String, Draft>,
     pub new_folder: Option<(String, bool)>,
     pub lock_confirmation: Option<String>,
-    /// View preference only; hiding settings never drops unsaved file drafts.
     pub settings_hidden: bool,
-    /// Each original action chooser starts with an empty search (0x2340258).
     pub action_search: [String; 2],
-    /// Actual editor rename events, used to distinguish a rename combined with
-    /// other edits in one Undo transaction from an unrelated source replacement.
     pub source_renames: Vec<(String, String, String)>,
-    /// The open "Add activity tag" / "Add property"... dialog: (path, section kind, name, snippet).
     pub dialog: Option<(String, String, String, String)>,
-    /// "Discard current changes to custom code?" (the header's Cancel).
     pub discard_prompt: bool,
-    /// The main.dart chooser to open on the next frame (true: Initial actions).
     pub open_picker: Option<bool>,
-    /// The variable whose "Set Variable" popup to open on the next frame.
     pub open_variable_picker: Option<usize>,
-    /// "Turn on references to custom code in your project" (the settings header's first icon).
     pub references: bool,
-    /// The file whose Save was refused: its problems are listed until it saves.
     pub save_attempted: Option<String>,
-    /// The line the custom code editor of this file shows, its cursor on it, at its next frame (`open_at`: a
-    /// diagnostic of Dart's analyzer clicked).
     pub goto_line: Option<(String, usize)>,
 }
 
-/// One section of a file's settings in the original (rubriques20261114/orig/03-custom-code):
-/// kind stored on its entries, title, empty text, help, add dialog's title and its example.
 pub struct Section { pub kind: &'static str, pub title: &'static str, pub empty: &'static str, pub help: &'static str, pub dialog: &'static str, pub example: &'static str }
 
 pub fn sections(path: &str) -> &'static [Section] {
@@ -202,21 +171,16 @@ pub fn sections(path: &str) -> &'static [Section] {
     }
 }
 
-/// The comment markers of a file: XML, Gradle / Kotlin / Swift, or ProGuard.
 fn comment(path: &str, text: &str) -> String {
     if path.ends_with(".xml") || path.ends_with(".plist") || path.ends_with(".entitlements") { format!("<!-- {text} -->") }
     else if path.ends_with(".pro") || path.ends_with("Podfile") { format!("# {text}") } else { format!("// {text}") }
 }
 
-/// Inserts every entry of the file's sections where the original puts it (inside <activity>,
-/// on <application>, inside <application>, in the top <dict>, the Gradle blocks, the Swift
-/// imports and didFinishLaunching), each section between replaceable markers.
 fn apply_sections(path: &str, mut source: String, settings: &FileSettings) -> String {
     for section in sections(path) {
         let entries: Vec<&FileEntry> = settings.entries.iter().filter(|e| e.kind == section.kind).collect();
         if entries.is_empty() { continue; }
         if section.kind == "application" {
-            // Attributes go on the <application> tag itself (no comments allowed there).
             if let Some(start) = source.find("<application") {
                 if let Some(end) = source[start..].find('>').map(|e| start + e) {
                     let at = if source[..end].ends_with('/') { end - 1 } else { end };
@@ -252,7 +216,6 @@ fn apply_sections(path: &str, mut source: String, settings: &FileSettings) -> St
         match at {
             Some(i) => source.insert_str(i, &block),
             None => {
-                // No such block yet: add one (Gradle), else append.
                 let wrapper = match section.kind { "dependency" => Some("dependencies"), "plugin" => Some("plugins"), "repository" => Some("repositories"), _ => None };
                 if !source.ends_with('\n') { source.push('\n'); }
                 match wrapper { Some(w) => source.push_str(&format!("{w} {{\n{block}}}\n")), None => source.push_str(&block) }
@@ -262,7 +225,6 @@ fn apply_sections(path: &str, mut source: String, settings: &FileSettings) -> St
     source
 }
 
-/// Removes the blocks apply_sections wrote, so a re-export of an existing file stays idempotent.
 fn strip_sections(path: &str, mut source: String) -> String {
     for section in sections(path) {
         let start = comment(path, &format!("FULLAPP FILE SETTINGS {}", section.kind));
@@ -277,11 +239,6 @@ fn strip_sections(path: &str, mut source: String) -> String {
     source
 }
 
-/// A project with a Google Map gives its Maps SDK the keys of Settings › Google Maps, as FlutterFlow's
-/// (androidManifestContentForGoogleMaps, iosAppDelegateContentForGoogleMaps): the manifest's
-/// `com.google.android.geo.API_KEY` meta-data, `import GoogleMaps` and `GMSServices.provideAPIKey("…")` in the
-/// AppDelegate. Without them the map stopped the app on Android ("API key not found") and on iOS (the SDK must be
-/// given a key before a map is made).
 fn with_google_maps(project: &Project, path: &str, mut settings: FileSettings) -> FileSettings {
     if !crate::export::codegen::used_package_names(project).iter().any(|n| n == "google_maps_flutter") { return settings; }
     let key = |k: &setting::Key| k.str(project).trim().to_string();
@@ -298,8 +255,6 @@ fn with_google_maps(project: &Project, path: &str, mut settings: FileSettings) -
     settings
 }
 
-/// A file variable set from a Constant or an Environment Value (its ⚙), resolved to the value it
-/// stands for; others are kept as written.
 fn resolve_variables(project: &Project, settings: &FileSettings) -> FileSettings {
     let mut out = settings.clone();
     for v in &mut out.variables {
@@ -322,8 +277,6 @@ fn resolve_variables(project: &Project, settings: &FileSettings) -> FileSettings
 pub fn configuration(project: &Project) -> Configuration {
     CONFIGURATION.raw(project).and_then(|s| {
         let mut value: serde_json::Value = serde_json::from_str(s).ok()?;
-        // Older local projects saved edited templates before storing the lock.
-        // Keep those edits active when loading that earlier format.
         if let Some(files) = value.get_mut("files").and_then(|v| v.as_object_mut()) {
             for file in files.values_mut().filter_map(|v| v.as_object_mut()) {
                 if !file.contains_key("unlocked") {
@@ -352,9 +305,6 @@ pub fn open(schema: &mut SchemaUi, editor: &mut Editor, path: &str) {
     editor.file_editor.path = Some(path.into());
     editor.left = LeftTab::Pages;
 }
-/// Open the custom code file at `path` (lib/custom_code/…, as `sources::source_path` names it) at `line` of its
-/// source, as its editor numbers it: where a diagnostic of Dart's analyzer (`code_check`) is clicked. False when no
-/// custom code has that path (an error the custom code makes in another file).
 pub fn open_at(schema: &mut SchemaUi, editor: &mut Editor, path: &str, line: usize) -> bool {
     if !editor.project.custom_code.iter().any(|f| crate::editor::data::sources::source_path(f) == path) {
         return false;
@@ -365,7 +315,6 @@ pub fn open_at(schema: &mut SchemaUi, editor: &mut Editor, path: &str, line: usi
 }
 pub fn close(editor: &mut Editor) { editor.file_editor.path = None; editor.file_editor.lock_confirmation = None; }
 
-/// Audit states (panel_parity::FILE_STATES): what the original's capture showed open.
 pub fn audit_state(app: &mut FlowApp, name: &str) {
     let Some(path) = app.file_editor.path.clone() else { return };
     let dialog = |app: &mut FlowApp, kind: &str| app.file_editor.dialog = Some((path.clone(), kind.into(), String::new(), String::new()));
@@ -400,8 +349,6 @@ pub fn uses_action(project: &Project, name: &str) -> bool {
         f.initial_actions.iter().chain(&f.final_actions).any(|n| n == name))
 }
 
-/// Saved references remain live until Save; a draft can also add a reference
-/// that must not be broken while the person edits the action in another file.
 pub fn uses_action_in_editor(editor: &Editor, name: &str) -> bool {
     uses_action(&editor.project, name) || editor.file_editor.drafts.get(MAIN).is_some_and(|draft|
         draft.settings.initial_actions.iter().chain(&draft.settings.final_actions).any(|n| n == name))
@@ -432,9 +379,6 @@ fn rename_startup_action(settings: &mut FileSettings, old: &str, new: &str) {
     }
 }
 
-/// History contains projects, while unsaved file buffers live in the editor.
-/// Rebase only an unambiguous source rename, never arbitrary source-text edits
-/// or a deletion followed by creation of an unrelated source.
 pub fn reconcile_source_history(state: &mut EditorState, before: &Project, after: &Project) {
     let source_renames=state.source_renames.clone();
     let recorded_rename = |category: &str, old: &str, new: &str| {
@@ -486,8 +430,6 @@ pub fn rename_source(project: &mut Project, category: &str, old: &str, new: &str
 
 fn xml(s: &str) -> String { s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&apos;") }
 
-/// ReCase's original word splitting (0xecfb0) and camel joining (0x1645a4).
-/// File names still pass the shared ASCII identifier validator afterwards.
 fn variable_camel_case(name: &str) -> String {
     let chars: Vec<_> = name.chars().collect();
     let all_caps = name == name.to_uppercase();
@@ -510,14 +452,11 @@ fn variable_camel_case(name: &str) -> String {
     }).collect()
 }
 
-/// 0x192fb00 checks equality to ReCase.camelCase before 0xbb8cf0.
 fn variable_name_error(name: &str) -> Option<&'static str> {
     if name != variable_camel_case(name) { return Some("Variable name must be camelCase"); }
     crate::editor::property::inspector::dynamic_name_error(name)
 }
 
-/// Exact matching language of the original regex: \{\{([^}]+)\}\}.
-/// Return byte ranges as well as names so inserted values are never rescanned.
 fn snippet_variables(source: &str) -> Vec<(std::ops::Range<usize>, &str)> {
     let mut found = Vec::new();
     let mut cursor = 0;
@@ -532,8 +471,6 @@ fn snippet_variables(source: &str) -> Vec<(std::ops::Range<usize>, &str)> {
     found
 }
 
-/// 0x1930738 parses a nonempty fragment inside <xml>...</xml>.
-/// roxmltree requires the Android namespace to be bound in this wrapper.
 fn xml_body_error(body: &str) -> Option<String> {
     if body.is_empty() { return Some("XML body cannot be empty".into()); }
     let wrapped = format!("<xml xmlns:android=\"http://schemas.android.com/apk/res/android\">{body}</xml>");
@@ -598,10 +535,7 @@ fn substitute(source: String, path: &str, settings: &FileSettings) -> String {
     output
 }
 pub fn decorate_main(project: &Project, source: String) -> String {
-    // The person's `main()` says the standard names (codegen::custom_rewrite).
     let mut settings = configuration(project).files.remove(MAIN).unwrap_or_default();
-    // Only the project's custom actions that are compiled: one left out of compilation (it uses a FlutterFlow library)
-    // or gone isn't called (VocoStar's initApp).
     let compiled = |n: &String| project.custom_code.iter().any(|f| f.category == "Actions" && !f.exclude && &f.name == n);
     settings.initial_actions.retain(compiled);
     settings.final_actions.retain(compiled);
@@ -614,8 +548,6 @@ fn main_with_settings(source: &str, settings: &FileSettings) -> String {
     }
     let main_offset = main_section(&source).map(|r| r.start).unwrap_or(source.len());
     let calls = |names:&[String]| names.iter().map(|n|format!("  await startup_actions.{n}();\n")).collect::<String>();
-    // 0x2d34d8..0x2d35a4: use the saved nonblank custom main section
-    // only when unlocked. Imports and the generated app classes remain.
     let custom = settings.source.as_deref().filter(|s| settings.unlocked && !s.trim().is_empty());
     if let Some(custom) = custom {
         if let Some(range) = main_section(&source) { source.replace_range(range, custom); }
@@ -625,14 +557,11 @@ fn main_with_settings(source: &str, settings: &FileSettings) -> String {
     }
     let variables = settings.variables.iter().map(variable_dart).collect::<String>();
     if !variables.is_empty() {
-        // This insertion point belongs to our generator, not a parser for
-        // user Dart. Custom main may return Future<void> or add declarations.
         source.insert_str(main_offset, &format!("{variables}\n"));
     }
     source
 }
 
-/// Locate our generated entry section. This never parses arbitrary user Dart.
 fn main_section(source: &str) -> Option<std::ops::Range<usize>> {
     let start = source.find("void main() async {\n")?;
     let end = start + source[start..].find("\n}\n")? + 3;
@@ -642,14 +571,12 @@ fn main_section(source: &str) -> Option<std::ops::Range<usize>> {
 fn editable_source(project: &Project, path: &str, settings: &FileSettings) -> String {
     if let Some(source) = &settings.source { return source.clone(); }
     if path == MAIN {
-        // Kept with the standard names, as the custom code (codegen::custom_rewrite).
         let source = render(project, path, settings);
         let section = main_section(&source).map(|range|source[range].to_string()).unwrap_or(source);
         crate::export::codegen::custom_rewrite::to_standard(project, &section).0
     } else { template(project, path) }
 }
 
-/// 0x25b8608 snapshots generated code on unlock; 0x25b7e40 clears it on lock.
 fn toggle_lock(project: &Project, path: &str, settings: &mut FileSettings) {
     if settings.unlocked { settings.source = None; settings.unlocked = false; }
     else {
@@ -659,9 +586,6 @@ fn toggle_lock(project: &Project, path: &str, settings: &mut FileSettings) {
 }
 
 pub fn template(project: &Project, path: &str) -> String {
-    // Platform templates are complete source files; local-run's existing
-    // permission and SDK patchers apply the project's settings afterwards.
-    // Android's own package name when App Details gives one (« Use different names per platform »).
     let package=crate::setting::general::app_details::android_package(project);
     match path {
         MAIN => crate::export::codegen::main_file(project).text,
@@ -767,8 +691,6 @@ end
 
 pub fn render(project: &Project, path: &str, settings: &FileSettings) -> String {
     if path == MAIN {
-        // main_file already includes saved settings; generate against a clean
-        // copy so draft changes replace them instead of injecting twice.
         let mut clean=project.clone(); let mut c=configuration(&clean); c.files.remove(MAIN);
         store(&mut clean,&c);
         return main_with_settings(&crate::export::codegen::main_file(&clean).text, &resolve_variables(project, settings));
@@ -777,7 +699,6 @@ pub fn render(project: &Project, path: &str, settings: &FileSettings) -> String 
     let mut source=settings.source.clone().unwrap_or_else(||template(project,path));
     for entry in settings.entries.iter().filter(|e|!sections(path).iter().any(|s|s.kind==e.kind)) {
         let end=if entry.kind=="Metadata" { "</application>" } else if path.ends_with(".xml") { "</manifest>" } else { "</dict>" };
-        // At the start of the closing tag's line, so the tag keeps its indentation.
         if let Some(index)=source.rfind(end) {
             let line=source[..index].rfind('\n').map(|n|n+1).unwrap_or(0);
             let at=if source[line..index].trim().is_empty() {line} else {index};
@@ -834,7 +755,6 @@ pub fn errors_for(project: &Project, path: &str, settings: &FileSettings) -> Vec
         }
     }
     for e in settings.entries.iter().filter(|e|sections(path).iter().any(|s|s.kind==e.kind)) {
-        // The name is only a comment (orig: "Property name (added as a comment in the file)").
         if e.value.trim().is_empty() {errors.push("Every entry needs its definition.".into());}
         if matches!(e.kind.as_str(),"activity"|"component"|"property"|"entitlement") {if let Some(error)=xml_body_error(e.value.trim()){errors.push(error);}}
     }
@@ -869,20 +789,14 @@ pub fn project_errors(project: &Project) -> Vec<String> {
 pub fn export_files(project: &Project) -> Vec<CodeFile> {
     let c=configuration(project);
     let mut files: Vec<CodeFile>=FILES.iter().filter(|f|f.2!=MAIN).map(|(_,_,path)|CodeFile {path:(*path).into(),text:render(project,path,c.files.get(*path).unwrap_or(&FileSettings::default()))}).collect();
-    // The manifest's label names this resource, as FlutterFlow's (res/values/strings.xml, escapeForAndroidStringResource):
-    // the name written in the manifest's attribute broke the build with `${…}` (the merger's placeholders).
     files.push(CodeFile { path: ANDROID_STRINGS.into(), text: format!("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <string name=\"app_name\">{}</string>\n{}</resources>\n",
         crate::export::platform_scaffold::android_string(&crate::setting::general::app_details::android_label(project)), crate::setting::app_setting::auth::android_strings(project)) });
     crate::setting::app_setting::mobile_deployment::export_files(project, &mut files);
     files
 }
 
-/// The Android app's name, as a string resource the manifest names (`@string/app_name`).
 pub const ANDROID_STRINGS: &str = "android/app/src/main/res/values/strings.xml";
 
-/// Preserve a platform scaffold already created by Flutter. Explicit source
-/// overrides remain authoritative; structured additions are applied to the
-/// existing file with a replaceable block so repeated exports are idempotent.
 pub fn for_export(project: &Project, dir: &std::path::Path, files: &[CodeFile]) -> Vec<CodeFile> {
     let c=configuration(project);
     files.iter().filter_map(|file| {
@@ -914,7 +828,6 @@ pub fn for_export(project: &Project, dir: &std::path::Path, files: &[CodeFile]) 
         let Ok(mut source)=std::fs::read_to_string(dir.join(path)) else {
             return Some(CodeFile{path:file.path.clone(),text:file.text.clone()});
         };
-        // Remove only this editor's own prior blocks, never user content.
         let settings=with_google_maps(project,path,resolve_variables(project,&settings));
         source=strip_sections(path,source);
         for block in ["root","application"] {
@@ -922,13 +835,10 @@ pub fn for_export(project: &Project, dir: &std::path::Path, files: &[CodeFile]) 
             let end=format!("<!-- END FULLAPP FILE SETTINGS {block} -->");
             if let Some(a)=source.find(&start) { if let Some(b)=source[a..].find(&end) {source.replace_range(a..a+b+end.len(),"");} }
         }
-        // General permission settings may have regenerated the same key.
-        // Explicit per-file entries take precedence, without duplicate XML.
         if !settings.entries.is_empty() {
             if let Ok(doc)=roxmltree::Document::parse_with_options(&source,roxmltree::ParsingOptions{allow_dtd:true,..Default::default()}) {
                 let mut ranges=vec![];
                 for entry in settings.entries.iter().filter(|e|!sections(path).iter().any(|s|s.kind==e.kind)) {
-                    // A snippet's display name is not a plist key to replace.
                     if entry.kind=="XML" {continue;}
                     if path.ends_with(".xml") {
                         let tag=match entry.kind.as_str(){"Permission"=>"uses-permission","Feature"=>"uses-feature","Metadata"=>"meta-data",_=>continue};
@@ -1000,8 +910,6 @@ fn heading(ui: &mut Ui, title: &str, tip: &str) -> egui::Response {
         response
     }).inner
 }
-/// Original 0x25de1b0 inserts before removing the old slot. `new` is a
-/// pre-removal insertion boundary, including the boundary after the last item.
 fn reorder_action(names: &mut Vec<String>, old: usize, new: usize) {
     if old >= names.len() || new > names.len() { return; }
     names.insert(new, names[old].clone());
@@ -1010,12 +918,10 @@ fn reorder_action(names: &mut Vec<String>, old: usize, new: usize) {
 
 fn action_settings(ui: &mut Ui, project: &Project, names: &mut Vec<String>, initial: bool, query: &mut String, open: bool) {
     let title=if initial {"Initial actions"} else {"Final actions"};
-    // orig/03-custom-code/05-initial-plus: the + reads "Add custom action".
     let add=heading(ui,title,"Add custom action");
     if add.clicked() || open { query.clear(); }
     let popup_id=egui::Popup::default_response_id(&add);
     if open { egui::Popup::open_id(ui.ctx(), popup_id); }
-    // To the left of its +, tall (orig/03-custom-code/05-initial-plus).
     egui::Popup::menu(&add).align(egui::RectAlign::LEFT_START).gap(12.0).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
         ui.set_min_width(290.0);
         ui.set_max_width(290.0);
@@ -1060,7 +966,6 @@ fn action_settings(ui: &mut Ui, project: &Project, names: &mut Vec<String>, init
     if let Some(i)=remove {names.remove(i);} if let Some((a,b))=reorder {reorder_action(names,a,b);}
     ui.add(egui::Label::new(RichText::new(if initial {"Custom actions added here run at the start of main()."}else{"Custom actions added here run at the end of main()."}).color(FILE_MUTED).size(12.0)).wrap());
 }
-/// The original's ⓘ notice: a framed box, the icon in the accent, the text beside it.
 fn info_box(ui: &mut Ui, text: &str) {
     egui::Frame::new().fill(egui::Color32::from_rgb(28,30,40)).stroke(egui::Stroke::new(1.0,egui::Color32::from_rgb(60,55,98))).corner_radius(8).inner_margin(12).show(ui,|ui|{
         ui.horizontal_top(|ui|{
@@ -1070,7 +975,6 @@ fn info_box(ui: &mut Ui, text: &str) {
     });
 }
 
-/// A trash glyph button (Lucide trash-2).
 fn trash(ui: &mut Ui, tip: &str) -> egui::Response {
     ui.add(egui::Button::new(RichText::new("\u{e18e}").family(egui::FontFamily::Name("lucide-light".into())).size(14.0).color(FILE_MUTED)).frame(false)).on_hover_text(tip)
 }
@@ -1088,7 +992,6 @@ fn settings_ui(ui: &mut Ui, project: &Project, path: &str, settings: &mut FileSe
         action_settings(ui,project,&mut settings.final_actions,false,&mut state.action_search[1],open_picker==Some(false));
         ui.add_space(14.0);ui.separator();
     } else if path!=MAIN {
-        // Recovered per-file explanations from 0x25d7184, PP+0x14aca8..0x14ad08.
         let description=match path.rsplit('/').next().unwrap_or(path) {
             "AndroidManifest.xml"=>"Add and organize custom tags and variables that you want to use in your AndroidManifest.xml file.",
             "Info.plist"=>"Add and organize custom properties and variables that you want to use in your Info.plist file.",
@@ -1101,8 +1004,6 @@ fn settings_ui(ui: &mut Ui, project: &Project, path: &str, settings: &mut FileSe
             _=>"",
         };
         ui.add(egui::Label::new(RichText::new(description).color(FILE_MUTED).size(12.0)).wrap());
-        // Each section: its title with +, its entries (or the empty text) and its help
-        // (orig/03-custom-code: Activity tags, Properties, Proguard rules, Dependencies...).
         for section in sections(path) {
             if heading(ui, section.title, section.dialog).clicked() {
                 state.dialog = Some((path.into(), section.kind.into(), String::new(), String::new()));
@@ -1125,10 +1026,8 @@ fn settings_ui(ui: &mut Ui, project: &Project, path: &str, settings: &mut FileSe
             if let Some(i) = remove { settings.entries.remove(i); }
             if !any { ui.label(RichText::new(section.empty).color(FILE_MUTED).size(12.0)); }
             ui.add(egui::Label::new(RichText::new(section.help).color(FILE_MUTED).size(12.0)).wrap());
-            // The original's rhythm: 59 px from a section's help to the next title.
             ui.add_space(13.0);
         }
-        // Entries saved by the earlier typed panel (Permission, Feature...) stay listed.
         let mut remove = None;
         for (i, entry) in settings.entries.iter_mut().enumerate().filter(|(_, e)| !sections(path).iter().any(|s| s.kind == e.kind)) {
             ui.push_id(("legacy", i), |ui| ui.horizontal(|ui| {
@@ -1139,8 +1038,6 @@ fn settings_ui(ui: &mut Ui, project: &Project, path: &str, settings: &mut FileSe
         if let Some(i) = remove { settings.entries.remove(i); }
         if !sections(path).is_empty() { ui.add_space(6.0); ui.separator(); }
     }
-    // Variables: "+" adds a "New variable" card (trash, fold) with Name and Value ⚙ ("Unset"),
-    // the value from a Constant or an Environment Value (orig/03-custom-code/09, 10).
     if heading(ui,"Variables","Add variable").clicked(){
         settings.variables.push(FileVariable{name:String::new(),ty:"String".into(),value:String::new()});
     }
@@ -1191,10 +1088,8 @@ fn settings_ui(ui: &mut Ui, project: &Project, path: &str, settings: &mut FileSe
                 } else {
                     ui.add_sized([ui.available_width(),30.0],egui::TextEdit::singleline(&mut v.value).id(egui::Id::new(("file_variable_value",path,i))).hint_text("Unset").vertical_align(egui::Align::Center));
                 }
-                // "Set Variable · Type: String" with its search and the sources (orig/03-custom-code/10).
                 let popup_id = egui::Popup::default_response_id(&gear);
                 if open_variable == Some(i) { egui::Popup::open_id(ui.ctx(), popup_id); }
-                // To the left of the panel, beside the ⚙ (orig/03-custom-code/10-value-gear).
                 egui::Popup::menu(&gear).align(egui::RectAlign::LEFT_START).gap(75.0).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui|{
                     ui.set_min_width(290.0);
                     ui.set_max_width(290.0);
@@ -1250,8 +1145,6 @@ pub(crate) fn source_highlight(source: &str) -> egui::text::LayoutJob {
     job
 }
 
-/// Apply a file draft only after the project has actually been saved. A failed
-/// write must keep both the previous project configuration and the edit buffer.
 fn save_draft(editor: &mut Editor, path: &str, draft: &mut Draft) -> bool {
     let previous = CONFIGURATION.raw(&editor.project).cloned();
     let previous_updated = editor.project.updated;
@@ -1277,9 +1170,6 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, dart_preview: &mut
     let Some(path)=editor.file_editor.path.clone() else{return};
     if let Some(index)=editor.project.custom_code.iter().position(|f|crate::editor::data::sources::source_path(f)==path){
         schema.code_sel=index;
-        // Cloud functions keep the source editor; functions, actions and widgets the original's
-        // workspace (orig/08-custom-items).
-        // A code file (classes, helpers) has no definition: the source editor.
         let plain=crate::editor::data::sources::is_server(&editor.project.custom_code[index]) || editor.project.custom_code[index].category==crate::editor::data::sources::CODE_FILES;
         if plain {crate::editor::data::sources::editor(local, schema, dart_preview, editor,ui);} else {crate::editor::code::custom_editor::workspace(local, schema, code_check, editor,ui,index);}
         return;
@@ -1304,11 +1194,9 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, dart_preview: &mut
             ui.set_min_height((right.height()-2.0).max(0.0));ui.set_width((right.width()-2.0).max(0.0));
             egui::Frame::new().inner_margin(egui::Margin::symmetric(12,8)).show(ui,|ui|{
                 ui.horizontal(|ui|{
-                // orig/03-custom-code/13..15: references, Manage Project Dependencies, Open in VS Code.
                 let icon=|ui:&mut Ui,glyph:&str,on:bool,tip:&str|ui.add_sized([26.0,32.0],egui::Button::new(RichText::new(glyph).family(egui::FontFamily::Name("lucide-light".into())).size(15.0).color(if on {FILE_TEXT} else {FILE_MUTED})).frame(on).fill(egui::Color32::from_rgb(40,44,50))).on_hover_text(tip);
                 if icon(ui,"\u{e0cb}",editor.file_editor.references,"Turn on references to custom code in your project.\n\nThis will highlight any functions, widgets or actions that are not used in your project, and show you where they are used if they are.\n\nTurning this on may increase loading time of the custom code editor.").clicked(){editor.file_editor.references=!editor.file_editor.references;}
                 if icon(ui,"\u{e129}",false,"Manage Project Dependencies").clicked(){open_dependencies=true;}
-                // The VS Code mark (not in Lucide), drawn as the capture shows it.
                 let (rect,vs)=ui.allocate_exact_size(egui::vec2(26.0,32.0),egui::Sense::click());
                 let c=rect.center();let stroke=egui::Stroke::new(1.6,if vs.hovered(){FILE_TEXT}else{FILE_MUTED});
                 for (a,b) in [((5.0,-7.0),(5.0,7.0)),((5.0,-7.0),(-4.0,1.5)),((5.0,7.0),(-4.0,-1.5)),((-6.5,-3.5),(-4.0,-1.5)),((-6.5,3.5),(-4.0,1.5))] {
@@ -1316,16 +1204,11 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, dart_preview: &mut
                 }
                 if vs.on_hover_text("Open in VS Code").clicked(){vs_code=true;}
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
-                    // The supplied main.dart capture shows Save inactive for
-                    // an unchanged file. Keep it available after a failed write.
-                    // Active as soon as something changed (the original's capture); a Save with
-                    // problems lists them instead of saving.
                     let enabled=saved!=draft.settings;
                     let button=ui.add_enabled(enabled,egui::Button::new("Save").fill(ACCENT).min_size(egui::vec2(62.0,32.0)));
                     ui.ctx().data_mut(|d|d.insert_temp(egui::Id::new("file_save_enabled"),enabled));
                     if button.clicked(){save=true;if !errors.is_empty(){editor.file_editor.save_attempted=Some(path.clone());}}
                     button.on_hover_text(if saved==draft.settings {"Saved"}else{"Unsaved changes"});
-                    // Cancel while there are changes: asks to discard them (orig/03-custom-code/28).
                     if saved!=draft.settings && ui.add(egui::Button::new("Cancel").min_size(egui::vec2(62.0,32.0)).stroke(egui::Stroke::new(1.0,FILE_BORDER))).clicked(){editor.file_editor.discard_prompt=true;}
                 });
                 });
@@ -1366,7 +1249,6 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, dart_preview: &mut
                 });
             });
             ui.ctx().data_mut(|d|d.insert_temp(egui::Id::new("file_source_toolbar"),toolbar.response.rect));
-            // Keep the context-menu hit area clear of the lock button.
             let menu_rect=egui::Rect::from_min_max(toolbar.response.rect.min,
                 egui::pos2((toolbar.response.rect.right()-88.0).max(toolbar.response.rect.left()),toolbar.response.rect.bottom()));
             ui.interact(menu_rect,ui.id().with("source_commands"),egui::Sense::click()).context_menu(|ui|{
@@ -1402,7 +1284,6 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, dart_preview: &mut
         egui::Modal::new(egui::Id::new("file_lock_confirmation")).show(ui.ctx(),|ui|{
             ui.set_max_width(420.0);
             ui.heading(format!("{verb} {filename}?"));
-            // Original confirmation messages, 0x25b7ec4 / PP+0x179fb8..0x179ff8.
             ui.add(egui::Label::new(if locking {
                 format!("This will overwrite {filename} to the version generated by FullApp.")
             }else{
@@ -1418,8 +1299,6 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, dart_preview: &mut
             });
         });
     }
-    // "Add activity tag" / "Add property"...: Property name, the snippet with its example, Cancel / Save
-    // (orig/03-custom-code/21..50).
     if let Some((dialog_path,kind,mut name,mut body))=editor.file_editor.dialog.clone().filter(|d|d.0==path) {
         let (base,index)=match kind.split_once('#') {Some((k,i))=>(k.to_string(),i.parse::<usize>().ok()),None=>(kind.clone(),None)};
         if let Some(section)=sections(&path).iter().find(|s|s.kind==base) {
@@ -1462,7 +1341,6 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, dart_preview: &mut
             } else if keep { editor.file_editor.dialog=Some((dialog_path,kind,name,body)); } else { editor.file_editor.dialog=None; }
         } else { editor.file_editor.dialog=None; }
     }
-    // "Discard current changes to custom code?" Cancel / Yes (orig/03-custom-code/19, 28).
     if editor.file_editor.discard_prompt {
         egui::Modal::new(egui::Id::new("file_discard_prompt")).frame(egui::Frame::popup(&ui.ctx().style()).fill(FILE_SURFACE).corner_radius(12).inner_margin(20)).show(ui.ctx(),|ui|{
             ui.set_width(330.0);
@@ -1660,8 +1538,6 @@ mod tests {
         reconcile_source_history(&mut state,&before,&after);
         assert_eq!(state.drafts[MAIN].settings.initial_actions,vec![new.to_string()]);
         assert!(errors_for(&after,MAIN,&state.drafts[MAIN].settings).is_empty());
-        // Without an observed rename event, unrelated replacements are never
-        // treated as a rename just because a source occupies the same slot.
         state.source_renames.clear();
         reconcile_source_history(&mut state,&after,&before);
         assert_eq!(state.drafts[MAIN].settings.initial_actions,vec![new.to_string()]);
@@ -1741,7 +1617,7 @@ mod tests {
     }
     #[test]
     fn all_reference_files_exist_and_bad_xml_or_duplicate_keys_cannot_save() {
-        let p=fixture();assert_eq!(export_files(&p).len(),9); // the 8 reference files and res/values/strings.xml
+        let p=fixture();assert_eq!(export_files(&p).len(),9);
         for (_,_,path) in FILES {assert!(errors_for(&p,path,&FileSettings::default()).is_empty(),"{path}");}
         let path="ios/Runner/Info.plist";
         let mut cfg=FileSettings{entries:vec![FileEntry{kind:"String".into(),name:"NSCameraUsageDescription".into(),value:"Scan & attach <photos>".into()}],..Default::default()};

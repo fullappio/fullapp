@@ -1,5 +1,3 @@
-//! Paints laid-out design nodes onto the canvas at any zoom.
-
 use egui::{
     epaint::{Mesh, PathShape, PathStroke},
     pos2, vec2, Color32, CornerRadius, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind,
@@ -38,7 +36,6 @@ pub fn corner(radius: f32, r: Rect, zoom: f32) -> CornerRadius {
     CornerRadius::same(v.round() as u8)
 }
 
-/// Icon names usable in designs and the glyph each one draws with.
 pub const ICONS: &[(&str, &str)] = &[
     ("home", "🏠"),
     ("search", "🔍"),
@@ -97,7 +94,6 @@ pub const ICONS: &[(&str, &str)] = &[
     ("key", "🔑"),
 ];
 
-/// Material icon names used by the original's designs and the glyph drawn for each.
 pub const MATERIAL_ICONS: &[(&str, &str)] = &[
     ("add", "+"),
     ("arrow_back", "⬅"),
@@ -148,8 +144,6 @@ pub const MATERIAL_ICONS: &[(&str, &str)] = &[
     ("water_drop", "💧"),
 ];
 
-/// Material icon names drawn with the bundled Lucide icon font (name without _rounded /
-/// _outlined / _sharp → Lucide codepoint), the closest match for each.
 pub const MATERIAL_LUCIDE: &[(&str, u32)] = &[
     ("access_time", 0xe250),
     ("accessibility", 0xe297),
@@ -407,7 +401,6 @@ pub const MATERIAL_LUCIDE: &[(&str, u32)] = &[
     ("zoom_out", 0xe1b7),
 ];
 
-/// The Lucide glyph for a Material icon name, when there is one.
 pub fn material_lucide(name: &str) -> Option<char> {
     let base = name.trim_end_matches("_rounded").trim_end_matches("_outlined").trim_end_matches("_sharp");
     MATERIAL_LUCIDE.iter().find(|(k, _)| *k == base).and_then(|(_, c)| char::from_u32(*c))
@@ -428,7 +421,6 @@ pub fn icon_glyph(name: &str) -> &'static str {
         .unwrap_or("★")
 }
 
-/// Border on all sides, or only on the sides `sides` names (1 left, 2 top, 4 right, 8 bottom).
 fn paint_border(p: &Paint, rect: Rect, cr: CornerRadius, width: f32, color: Color32, sides: u8) {
     let w = width * p.zoom;
     if sides == 0 {
@@ -450,7 +442,6 @@ fn paint_border(p: &Paint, rect: Rect, cr: CornerRadius, width: f32, color: Colo
     }
 }
 
-/// Shared frame layout and paint, after the caller clips its painter to the frame.
 pub fn paint_frame<'a>(paint: &Paint<'_>, root: &'a Node, size: egui::Vec2) -> Vec<Laid<'a>> {
     let rect = Rect::from_min_size(paint.origin, size * paint.zoom);
     paint.painter.rect_filled(rect, 0, frame_background(paint.theme, paint.dark));
@@ -466,7 +457,6 @@ pub fn paint_nodes(p: &Paint, laid: &[Laid]) {
     }
 }
 
-/// A shadow token of the design's theme: its colour, x/y offset, blur and spread.
 fn draw_shadow(p: &Paint, rect: Rect, cr: CornerRadius, name: &str) {
     let s = p.theme.shadow(name);
     if s.color.a() == 0 {
@@ -476,14 +466,12 @@ fn draw_shadow(p: &Paint, rect: Rect, cr: CornerRadius, name: &str) {
     let base = s.color;
     if s.blur <= 0.5 {
         if s.spread <= 0.0 {
-            // a hard offset copy of the box (the Brutalist preset's 4 px black shadow)
             let off = egui::vec2(s.dx, s.dy) * z;
             if off.length() > 0.1 {
                 p.painter.rect_filled(rect.translate(off), cr, base);
             }
             return;
         }
-        // hairline ring
         p.painter.rect_stroke(
             rect.expand(s.spread * z * 0.5),
             cr,
@@ -505,7 +493,6 @@ fn paint_text(p: &Paint, n: &Node, rect: Rect, text: &str, color: Color32, align
     let (size, lh, weight) = text_size(n, p.theme);
     let z = p.zoom;
     if size * z < 1.5 {
-        // too small to read: draw a grey line placeholder
         p.painter.line_segment(
             [pos2(rect.min.x, rect.center().y), pos2(rect.max.x, rect.center().y)],
             Stroke::new((size * z * 0.6).max(0.5), color.gamma_multiply(0.5)),
@@ -542,7 +529,6 @@ fn paint_text(p: &Paint, n: &Node, rect: Rect, text: &str, color: Color32, align
     };
     let pos = pos2(x, y);
     if weight >= 800.0 {
-        // heavier than the bundled Bold cut: thicken it slightly
         p.painter.galley(pos + vec2(0.3 * z.max(0.6), 0.0), galley.clone(), color);
     }
     p.painter.galley(pos, galley, color);
@@ -604,8 +590,6 @@ pub fn paint_node(p: &Paint, n: &Node, design_rect: Rect) {
             let c = p.text_color(n, "primary_text").gamma_multiply(op);
             let s = rect.height().min(rect.width()) * 0.82;
             if s > 2.0 {
-                // Material names are drawn with the matching Lucide icon (the bundled icon
-                // font); others with the nearest symbol
                 if let Some(ch) = material_lucide(&pr.icon) {
                     p.painter.text(rect.center(), egui::Align2::CENTER_CENTER, ch, FontId::new(rect.height().min(rect.width()) * 0.84, egui::FontFamily::Name("design:lucide".into())), c);
                 } else {
@@ -653,8 +637,6 @@ pub fn paint_node(p: &Paint, n: &Node, design_rect: Rect) {
             paint_text(p, n, inner, &label, c, TextAlign::Left, true);
         }
         Kind::Switch => {
-            // Material 3 switch as the original draws it: on = filled track, big light thumb;
-            // off = surface track with a 2 px #79747E ring and a small grey thumb
             let on = pr.checked;
             let track = Rect::from_center_size(rect.center(), vec2(rect.width(), rect.height().min(rect.width() * 0.62)));
             let full = CornerRadius::same((track.height() / 2.0).min(255.0) as u8);
@@ -720,7 +702,6 @@ pub fn paint_node(p: &Paint, n: &Node, design_rect: Rect) {
 }
 
 fn paint_image_placeholder(p: &Paint, n: &Node, rect: Rect, design_size: egui::Vec2, cr: CornerRadius, op: f32) {
-    // a free photo for what the layer shows, once it is on this computer (images.rs)
     if rect.width() >= 8.0 && rect.height() >= 8.0 {
         if let Some((tex, px)) = p.photos.texture_for(p.painter.ctx(), &n.name, design_size) {
             let uv = crate::images::cover_uv(px, rect.size());
@@ -732,7 +713,6 @@ fn paint_image_placeholder(p: &Paint, n: &Node, rect: Rect, design_size: egui::V
         .theme
         .color(if n.props.fill.is_empty() { "primary_container" } else { &n.props.fill }, p.dark)
         .unwrap_or(Color32::from_gray(220));
-    // opaque soft tint so the placeholder reads as a picture
     let bg = p.col("surface_variant", Color32::from_gray(230));
     let mix = |a: Color32, b: Color32, t: f32| {
         Color32::from_rgb(
@@ -745,7 +725,6 @@ fn paint_image_placeholder(p: &Paint, n: &Node, rect: Rect, design_size: egui::V
     let tint = mix(bg, prim, 0.22);
     p.painter.rect_filled(rect, cr, tint.gamma_multiply(op));
     let _ = base;
-    // simple landscape mark: sun + two hills, kept inside the rounded box
     let s = rect.width().min(rect.height());
     if s < 6.0 {
         return;
@@ -767,7 +746,6 @@ fn paint_image_placeholder(p: &Paint, n: &Node, rect: Rect, design_size: egui::V
     ));
 }
 
-/// `range`: fixed (min, max) for the y axis; None = the data's own min and max.
 fn chart_points_range(vals: &[f32], area: Rect, curved: bool, range: Option<(f32, f32)>) -> Vec<Pos2> {
     if vals.is_empty() {
         return vec![];
@@ -789,7 +767,6 @@ fn chart_points_range(vals: &[f32], area: Rect, curved: bool, range: Option<(f32
     if !curved || pts.len() < 3 {
         return pts;
     }
-    // Catmull-Rom sampling
     let mut out = Vec::new();
     for i in 0..pts.len() - 1 {
         let p0 = if i == 0 { pts[i] } else { pts[i - 1] };
@@ -817,9 +794,6 @@ fn paint_line_chart(p: &Paint, n: &Node, rect: Rect) {
     let labels: Vec<&str> = pr.text.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()).collect();
     let label_h = if labels.is_empty() { 0.0 } else { 22.0 * z };
     let plot = Rect::from_min_max(rect.min, pos2(rect.max.x, rect.max.y - label_h));
-    // a chart with axis labels (the original's line_chart) starts its y axis at 0 and leaves
-    // a quarter of headroom above the highest value, points 12 px in from each side
-    // (measured on the original's capture of "Dossier Patient")
     let (area, range) = if labels.is_empty() {
         (plot.shrink2(vec2(rect.width() * 0.02, plot.height() * 0.12)), None)
     } else {
@@ -888,7 +862,6 @@ fn paint_bar_chart(p: &Paint, n: &Node, rect: Rect) {
     }
 }
 
-/// Small mini-render helper for thumbnails: same painting with a scale.
 pub fn frame_background(theme: &Theme, dark: bool) -> Color32 {
     theme.color("background", dark).unwrap_or(Color32::WHITE)
 }
@@ -903,4 +876,3 @@ pub fn shadow_card(painter: &Painter, rect: Rect, z: f32) {
     };
     painter.add(sh.as_shape(rect, CornerRadius::same(2)));
 }
-

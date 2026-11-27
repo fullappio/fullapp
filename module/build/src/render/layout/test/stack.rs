@@ -1,5 +1,3 @@
-//! rendering/stack_test.dart and size_test.dart.
-
 use super::*;
 use crate::render::layout::prim::{StackFit, StackSpec};
 use crate::render::layout::tree::Positioned;
@@ -50,7 +48,6 @@ fn stack_can_layout_with_no_children() {
     assert_eq!(t.size(stack), Size::new(100.0, 100.0));
 }
 
-/// size_test.dart (named like the stack test it was copied from).
 #[test]
 fn size_test_constrained_box_in_unconstrained() {
     let mut t = BoxTree::new();
@@ -59,7 +56,6 @@ fn size_test_constrained_box_in_unconstrained() {
     assert_eq!(t.size(b), Size::new(100.0, 100.0));
 }
 
-/// `RenderStack.layoutPositionedChild`: left/right/top/bottom, else the alignment; visual overflow.
 #[test]
 fn stack_positioned_children_and_alignment() {
     let mut t = BoxTree::new();
@@ -86,7 +82,6 @@ fn stack_fit_loose_expand_passthrough() {
     let child = square(&mut t, 50.0, 50.0);
     let stack = add(&mut t, Prim::Stack(StackSpec::default()), &[child]);
     let root = layout_box(&mut t, stack, Some(Constraints::new(100.0, 300.0, 100.0, 300.0)));
-    // loose: the child keeps its size, the stack takes the parent's minimum.
     assert_eq!(t.size(child), Size::new(50.0, 50.0));
     assert_eq!(t.size(stack), Size::new(100.0, 100.0));
     t.set_prim(stack, Prim::Stack(StackSpec { fit: StackFit::Expand, ..StackSpec::default() }));

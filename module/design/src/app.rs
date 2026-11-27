@@ -1,5 +1,3 @@
-//! Application state, update loop, undo/redo, shortcuts and actions.
-
 use std::path::{Path, PathBuf};
 use fullapp_module::{Module, ModuleId, ModuleMessage, ModuleResult, ProjectDirs, Request, Shell};
 
@@ -14,31 +12,19 @@ use crate::model::*;
 use crate::storage::{self, Settings};
 use crate::theme;
 
-/// Zoom range of the original canvas (sub_b9800 / sub_ffffd0 clamp with 0.05 and 4.5).
 pub const ZOOM_MIN: f32 = 0.05;
 pub const ZOOM_MAX: f32 = 4.5;
-pub const ZOOM_STEP: f32 = 1.25; // estimated: the original's Zoom In/Out factor wasn't found
-/// Fit-to-rect constants (sub_1000570).
+pub const ZOOM_STEP: f32 = 1.25;
 pub const FIT_PADDING_FRACTION: f32 = 0.32;
 pub const FIT_PADDING_MAX: f32 = 96.0;
 pub const FIT_MAX_ZOOM: f32 = 1.05;
 pub const FIT_MIN_ZOOM_DELTA: f32 = 0.02;
 pub const FIT_MIN_ZOOM_RATIO: f32 = 0.07;
 pub const FIT_MIN_MOVE_PX: f32 = 8.0;
-pub const UNDO_DEPTH: usize = 100; // estimated
-/// Camera glide when another frame is picked: filmed on the original (60 fps screen
-/// recording of a pick in the Frames list, MECHANICS.md §12): an ease-out cubic,
-/// 1 − (1 − t)³, lasting 0.34 s (best fit, 4.7 px rms over 16 frames). The original's
-/// spring camera (sub_fff034: stiffness 121, damping 22) belongs to the AI-agent follow mode
-/// and is not what a frame pick uses.
+pub const UNDO_DEPTH: usize = 100;
 pub const CAM_GLIDE_SECS: f64 = 0.34;
-/// Room the fit leaves for the floating chrome: the top bar (52 px) and the prompt box with
-/// its margin (116 px). Measured: a 440×956 frame fits at 56 % in a 900 px high window and at
-/// 48 % in an 816 px one, a 440×1281 frame at 38 % in an 844 px one — all three give
-/// (height − 168 − 2·96) / frame height. The frame is centred in the whole canvas.
 pub const FIT_CHROME_Y: f32 = 168.0;
 
-/// A camera move in progress: from where, to where, since when.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CameraGlide {
     pub zoom: f32,
@@ -48,13 +34,11 @@ pub struct CameraGlide {
     pub start: Option<f64>,
 }
 
-/// Ease-out cubic: fast at first, settling softly.
 pub fn ease_out_cubic(t: f32) -> f32 {
     let t = t.clamp(0.0, 1.0);
     1.0 - (1.0 - t).powi(3)
 }
 
-/// Camera at `elapsed` seconds into a glide; the flag says it has arrived.
 pub fn glide_at(g: &CameraGlide, elapsed: f64) -> (f32, Vec2, bool) {
     let t = (elapsed / CAM_GLIDE_SECS) as f32;
     if t >= 1.0 {
@@ -67,7 +51,6 @@ pub fn glide_at(g: &CameraGlide, elapsed: f64) -> (f32, Vec2, bool) {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum View {
     Editor,
-    /// the Style Explorer: proposals made from the generation dialog
     Explorer,
 }
 
@@ -99,7 +82,6 @@ pub enum Action {
     OpenStudio(u64),
     BackToCanvas,
     SelectFrame(u64),
-    /// bring a frame into view without changing the selection (a skeleton being generated)
     Reveal(u64),
     WrapIn(Kind),
     MoveSibling(i32),
@@ -111,21 +93,16 @@ pub enum Action {
     ToggleComments,
 }
 
-/// What a press-and-drag on the canvas is doing (behaviour observed on the original,
-/// shots/original/behaviour: empty canvas = selection rectangle, frame title = move the
-/// frame, a handle of the selected frame = resize it, a layer inside a frame = move it).
 #[derive(Clone, Debug, PartialEq)]
 pub enum CanvasDrag {
     None,
     Pan,
     Marquee(Pos2),
     Frames(Vec<u64>),
-    /// frame, which handle (0, 0.5 or 1 on each axis), the frame's x, y, w, h at the start
     Resize { frame: u64, hx: f32, hy: f32, start: [f32; 4] },
     Node { frame: u64, node: u64 },
 }
 
-/// Where a dragged layer would land: inside `parent`, before its child number `index`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DropSpot {
     pub parent: u64,
@@ -139,21 +116,14 @@ pub enum Clip {
 }
 
 pub enum AiTarget {
-    /// new screen(s): the skeleton frames shown while they are made
     NewFrames(Vec<u64>),
     Frame(u64),
-    /// one layer of a frame (frame id, node id)
     Node(u64, u64),
-    /// one layer of a component (component id, node id)
     ComponentNode(u64, u64),
-    /// the plan of a new app: its skeletons (renamed, added or removed when the plan
-    /// arrives), the frame that already exists first (a chosen style), the idea
     Plan { skeletons: Vec<u64>, first: Option<u64>, idea: String, desktop: bool, refs: Vec<std::path::PathBuf> },
-    /// one proposal of the Style Explorer
     Variant(usize),
 }
 
-/// A request waiting for the one before it (several frames selected).
 pub struct PendingAi {
     pub req: ai::Request,
     pub target: AiTarget,
@@ -182,7 +152,6 @@ pub struct App {
     pub pan: Vec2,
     pub zoom: f32,
     pub fit_pending: bool,
-    /// camera glide in progress (frame changes, fit, zoom presets)
     pub glide: Option<CameraGlide>,
     pub prompt: String,
     pub generation_prompt: String,
@@ -203,46 +172,31 @@ pub struct App {
     pub history: fullapp_store::History<Design>,
     pub last_change: f64,
     pub toast: Option<(String, f64)>,
-    /// Requests running side by side (pages, style proposals, edits).
     pub ai_jobs: Vec<(ai::Job, AiTarget)>,
     pub ai_queue: Vec<PendingAi>,
-    /// the Style Explorer (proposals made from the generation dialog)
     pub explorer: Option<crate::ui_explorer::Explorer>,
-    /// the generation dialog's mode: 0 Explore Styles, 1 Instant Generation
     pub generation_mode: usize,
-    /// pictures attached to the generation dialog with "+" (references for the AI)
     pub generation_attachments: Vec<std::path::PathBuf>,
-    /// the file chooser opened by "Attach image"
     pub attach_rx: Option<std::sync::mpsc::Receiver<Vec<std::path::PathBuf>>>,
-    /// thumbnails of the attached pictures
     pub thumbs: std::collections::HashMap<std::path::PathBuf, egui::TextureHandle>,
-    /// frame title buttons drawn this frame: (frame, regenerate rect, picture rect)
     pub title_buttons: Vec<(u64, Rect, Rect)>,
-    /// when each skeleton frame was first drawn (its entry and pulse animations)
     pub skel_born: std::collections::HashMap<u64, f64>,
-    /// the last generation's outcome, shown by the agent pill
     pub ai_last: String,
-    /// the person's coding agents, checked automatically
     pub claude: crate::agents::AgentStatus,
     pub codex: crate::agents::AgentStatus,
     pub agent_rx: Option<std::sync::mpsc::Receiver<(crate::agents::AgentStatus, crate::agents::AgentStatus)>>,
     pub agent_next_check: f64,
-    /// after a "Connect": check again every few seconds until this time
     pub agent_watch_until: f64,
     pub last_rects: HashMap<u64, Rect>,
     pub canvas_rect: Rect,
     pub drag_frame: Option<u64>,
     pub canvas_drag: CanvasDrag,
-    /// frames selected besides sel_frame (selection rectangle over several frames)
     pub extra_frames: Vec<u64>,
-    /// frame under the pointer (canvas or frames list), drawn highlighted
     pub hover_frame: Option<u64>,
     pub list_hover_frame: Option<u64>,
-    /// layer being dragged in the layers list, and where it would land
     pub layer_drag: Option<u64>,
     pub drop_spot: Option<DropSpot>,
     pub layer_rows_info: Vec<(u64, Rect, usize, bool)>,
-    /// a layer selected on the canvas, to scroll into view in the layers list
     pub scroll_layer: Option<u64>,
     pub want: Vec<Action>,
     pub renaming: Option<(u64, String)>,
@@ -392,8 +346,6 @@ impl App {
         self.engine().is_some()
     }
 
-    /// What generates now: the chosen agent if it is connected; in Automatic mode Claude
-    /// Code, then Codex, then the API key; None = offline templates.
     pub fn engine(&self) -> Option<ai::Engine> {
         use crate::agents::Provider::*;
         let claude = || {
@@ -412,10 +364,6 @@ impl App {
         }
     }
 
-    /// The engine for quick work made side by side (style proposals, an app's plan and
-    /// pages). Measured on this computer for one proposal: Claude Code thinks before writing
-    /// (about 55 s, 14 000 thinking tokens even at low effort), Codex at low effort answers in
-    /// about 21 s, so Automatic prefers Codex here; a chosen agent is kept.
     pub fn quick_engine(&self) -> Option<ai::Engine> {
         use crate::agents::Provider::*;
         if self.settings.provider == Auto && self.codex.logged_in {
@@ -426,7 +374,6 @@ impl App {
         self.engine()
     }
 
-    /// Check both agents' logins on a background thread.
     pub fn check_agents(&mut self, now: f64) {
         if self.agent_rx.is_some() {
             return;
@@ -463,15 +410,10 @@ impl App {
         }
     }
 
-/// How many requests run at once: the original makes the pages of a new app and its style
-/// proposals side by side (frame.create_from_prompt_many with a concurrency, 8 proposals in
-/// about 20 s). Agents run as separate programs, so fewer of them at a time.
     pub fn ai_parallel(&self) -> usize {
-        // eight at once: the eight style proposals all come in together, as the original's
         8
     }
 
-    /// Start (or queue) an AI request for the open design (or the Style Explorer).
     pub fn start_ai(&mut self, req: ai::Request, target: AiTarget, label: String) {
         let quick = matches!(req, ai::Request::Variant { .. } | ai::Request::Plan { .. } | ai::Request::Page { .. });
         let Some(engine) = (if quick { self.quick_engine() } else { self.engine() }) else { return };
@@ -489,7 +431,6 @@ impl App {
         self.ai_jobs.push((job, target));
     }
 
-    /// Stop every running generation and drop the queued ones.
     pub fn stop_ai(&mut self) {
         for (job, _) in &self.ai_jobs {
             job.stop();
@@ -506,8 +447,6 @@ impl App {
         }
     }
 
-    /// The name the original gives a screen made from the prompt box: "New Screen <n>", one
-    /// past the highest number already used.
     pub fn next_new_screen_name(&self) -> String {
         let n = self
             .design()
@@ -516,8 +455,6 @@ impl App {
         format!("New Screen {}", n + 1)
     }
 
-    /// Skeleton frames shown at once where the generated screens will go (the original's
-    /// _createSkeletonFrames / _FrameSkeleton). They are filled in place by the reply.
     pub fn add_placeholders(&mut self, names: &[String], desktop: bool) -> Vec<u64> {
         let dev = if desktop { "desktop" } else { DEFAULT_PHONE };
         let mut ids = Vec::new();
@@ -534,7 +471,6 @@ impl App {
         ids
     }
 
-    /// Take away the skeletons of a request that ended without a reply.
     fn drop_placeholders(&mut self, target: &AiTarget) {
         let ids = match target {
             AiTarget::NewFrames(ids) => ids.clone(),
@@ -550,8 +486,6 @@ impl App {
         self.fix_selection();
     }
 
-    /// The frame (and layer) the running request is changing, for the "Regenerating..."
-    /// overlay, and the frames waiting in the queue.
     pub fn busy_frames(&self) -> Vec<(u64, Option<u64>, bool)> {
         let mut out = Vec::new();
         for (_, t) in &self.ai_jobs {
@@ -578,7 +512,6 @@ impl App {
             .unwrap_or_else(|| self.design().and_then(|d| d.frames.first()).map(|f| f.is_desktop()).unwrap_or(false))
     }
 
-    /// The node tree currently shown in layers (selected frame or studio component).
     pub fn current_root(&self) -> Option<&Node> {
         let d = self.design()?;
         if let Some(c) = self.studio {
@@ -597,7 +530,6 @@ impl App {
         d.frame_mut(sf?).map(|f| &mut f.root)
     }
 
-    /// Every selected frame (sel_frame first).
     pub fn selected_frames(&self) -> Vec<u64> {
         let mut v: Vec<u64> = self.sel_frame.into_iter().collect();
         for f in &self.extra_frames {
@@ -611,8 +543,6 @@ impl App {
         v
     }
 
-    /// Move a layer of the current tree into `parent` before child `index` (the original's
-    /// layer drag: "Cannot drop a node into its own descendant" is refused the same way).
     pub fn move_node(&mut self, node: u64, parent: u64, index: usize) -> bool {
         let Some(root) = self.current_root() else { return false };
         if node == root.id || node == parent {
@@ -631,7 +561,7 @@ impl App {
         let mut index = index;
         if old_parent == parent {
             if index == old_index || index == old_index + 1 {
-                return false; // same place
+                return false;
             }
             if old_index < index {
                 index -= 1;
@@ -646,8 +576,6 @@ impl App {
         self.sel_node = Some(node);
         true
     }
-
-    // ------------------------------------------------------------ undo
 
     fn commit_pending(&mut self) {
         self.history.commit();
@@ -694,8 +622,6 @@ impl App {
         }
     }
 
-    // ------------------------------------------------------------ camera
-
     pub fn zoom_about(&mut self, factor: f32, about: Pos2) {
         let old = self.zoom;
         let new = (old * factor).clamp(ZOOM_MIN, ZOOM_MAX);
@@ -717,18 +643,12 @@ impl App {
         r
     }
 
-    /// Fit a design-space rect in the canvas, following the original's fit routine
-    /// (sub_1000570): padding = min(max(0, shortest side × 0.32), 96); available size =
-    /// max(1, view − 2·padding); zoom = min(availW/w, availH/h) clamped to
-    /// [0.05, min(4.5, 1.05)]; a change under 0.02 / 7 % of zoom keeps the current zoom, and
-    /// nothing moves when the centre would shift less than 8 px as well.
     pub fn fit_rect(&mut self, r: Rect) {
         if let Some((zoom, pan)) = fit_camera_chrome(self.canvas_rect.size(), r, self.zoom, self.pan, FIT_CHROME_Y) {
             self.glide_to(zoom, pan);
         }
     }
 
-    /// Fit without gliding (first view of a design, picture export).
     pub fn fit_rect_now(&mut self, r: Rect) {
         if let Some((zoom, pan)) = fit_camera_chrome(self.canvas_rect.size(), r, self.zoom, self.pan, FIT_CHROME_Y) {
             self.glide = None;
@@ -737,18 +657,13 @@ impl App {
         }
     }
 
-    /// Glide the camera to a zoom and pan, keeping the current speed if it is already moving
-    /// (the original retargets its spring the same way). Screenshots jump straight there.
     pub fn glide_to(&mut self, zoom: f32, pan: Vec2) {
-        // a new target while moving starts a fresh glide from where the camera is now
         self.glide = Some(CameraGlide { zoom, pan, from_zoom: self.zoom, from_pan: self.pan, start: None });
     }
 
-    /// Place the camera on the glide for the current time.
     fn step_glide(&mut self, ctx: &Context) {
         let Some(mut g) = self.glide else { return };
         let now = ctx.input(|i| i.time);
-        // the first frame of the move already shows one frame of progress, as the original's
         let start = *g.start.get_or_insert(now - 1.0 / 60.0);
         let (z, p, done) = glide_at(&g, now - start);
         self.zoom = z;
@@ -759,9 +674,6 @@ impl App {
         }
     }
 
-    /// Bring a frame into view: nothing moves when it is already on screen (the original
-    /// leaves the camera alone when the new skeleton is visible); otherwise the camera slides
-    /// at the same zoom when the frame fits, or fits the frame.
     pub fn reveal_frame(&mut self, id: u64) {
         let Some(r) = self.design().and_then(|d| d.frame(id)).map(|f| Rect::from_min_size(egui::pos2(f.x, f.y - 30.0), vec2(f.w, f.h + 30.0))) else { return };
         let view = self.canvas_rect.size();
@@ -791,7 +703,6 @@ impl App {
         }
     }
 
-    /// Zoom about a screen point, gliding (zoom menu presets and buttons).
     pub fn glide_zoom_about(&mut self, new_zoom: f32, about: Pos2) {
         let (cur_z, cur_p) = self.glide.map(|g| (g.zoom, g.pan)).unwrap_or((self.zoom, self.pan));
         let new = new_zoom.clamp(ZOOM_MIN, ZOOM_MAX);
@@ -799,8 +710,6 @@ impl App {
         let pan = p - (p - cur_p) * (new / cur_z);
         self.glide_to(new, pan);
     }
-
-    // ------------------------------------------------------------ actions
 
     pub fn run(&mut self, ctx: &Context, a: Action) {
         match a {
@@ -951,7 +860,6 @@ impl App {
                 self.extra_frames.clear();
                 self.sel_frame = Some(id);
                 self.sel_node = None;
-                // picking a frame fits it to the screen with a short glide (original, filmed)
                 self.run(ctx, Action::FitSelection);
             }
             Action::Reveal(id) => self.reveal_frame(id),
@@ -982,7 +890,7 @@ impl App {
         if let Some(n) = self.sel_node {
             let root_id = self.current_root().map(|r| r.id);
             if Some(n) == root_id {
-                return; // the screen body itself stays
+                return;
             }
             let parent = self.current_root().and_then(|r| r.parent_of(n));
             if let Some(r) = self.current_root_mut() {
@@ -1050,7 +958,6 @@ impl App {
         }
     }
 
-    /// Insert into the selected layout node, after a selected leaf, or into the screen body.
     pub fn insert_node(&mut self, n: Node) {
         let new_id = n.id;
         let sel = self.sel_node;
@@ -1160,8 +1067,6 @@ impl App {
         self.notify(ctx, format!("Created shared component “{}”", name));
     }
 
-    // ------------------------------------------------------------ prompts
-
     pub fn submit_prompt(&mut self, ctx: &Context) {
         let text = self.prompt.trim().to_string();
         if text.is_empty() {
@@ -1175,7 +1080,6 @@ impl App {
         self.prompt.clear();
         let desktop = self.selected_desktop();
         let ai_on = self.ai_enabled();
-        // studio: changes to the component (its selected layer, or the whole component)
         if let Some(cid) = self.studio {
             if ai_on {
                 if let Some(c) = self.design().and_then(|d| d.component(cid)).cloned() {
@@ -1209,7 +1113,6 @@ impl App {
                 if ai_on {
                     let root_id = self.design().and_then(|d| d.frame(fid)).map(|f| f.root.id);
                     match self.sel_node.filter(|n| Some(*n) != root_id) {
-                        // one layer selected: only that layer changes
                         Some(nid) => {
                             let found = self.design().and_then(|d| d.frame(fid)).and_then(|f| f.root.find(nid).cloned().map(|n| (f.name.clone(), n)));
                             if let Some((fname, node)) = found {
@@ -1217,7 +1120,6 @@ impl App {
                                 self.start_ai(ai::Request::EditNode { prompt: text.clone(), where_, node }, AiTarget::Node(fid, nid), text);
                             }
                         }
-                        // one or several frames: each screen is changed in turn
                         None => {
                             for f in frames {
                                 let found = self.design().and_then(|d| d.frame(f)).map(|fr| (fr.name.clone(), fr.root.clone(), fr.is_desktop()));
@@ -1247,7 +1149,6 @@ impl App {
             }
             None => {
                 if ai_on {
-                    // the original shows the new frame's skeleton at once, named "New Screen n"
                     let name = self.next_new_screen_name();
                     let ids = self.add_placeholders(&[name], desktop);
                     self.start_ai(ai::Request::NewScreens { prompt: text.clone(), desktop }, AiTarget::NewFrames(ids), text);
@@ -1260,7 +1161,6 @@ impl App {
         }
     }
 
-    /// Generate a frame again from the prompt it was made from (the frame title's ↻).
     pub fn regenerate_frame(&mut self, ctx: &Context, fid: u64) {
         let Some((prompt, name, screen, desk)) = self.design().and_then(|d| d.frame(fid)).map(|f| (f.prompt.clone(), f.name.clone(), f.root.clone(), f.is_desktop())) else { return };
         let ask = if prompt.trim().is_empty() { format!("Redesign the screen \"{}\" with a fresh, polished layout, keeping its content and purpose.", name) } else { format!("Generate this screen again from scratch, differently: {}", prompt) };
@@ -1297,7 +1197,6 @@ impl App {
             }
             let snap = d.clone();
             for (name, mut body) in made {
-                // same design system as the rest of the design
                 if !snap.frames.is_empty() {
                     crate::style::conform(&mut body, &snap);
                 }
@@ -1339,10 +1238,6 @@ impl App {
         }
     }
 
-    /// A new app made by the AI: the design shows skeletons for its screens at once (4 until
-    /// the plan says how many), a short plan names the app and its screens and picks the
-    /// theme (unless a style is fixed), then the screens are made side by side, each filling
-    /// its skeleton when it is ready. `first` is a screen that already exists (a chosen style).
     pub fn start_app_generation(&mut self, idea: &str, desktop: bool, style: Option<String>, first: Option<u64>, refs: Vec<std::path::PathBuf>) {
         let n = if first.is_some() { 3 } else { 4 };
         let names: Vec<String> = (1..=n).map(|i| format!("Screen {}", i + usize::from(first.is_some()))).collect();
@@ -1357,7 +1252,6 @@ impl App {
     }
 
     fn poll_ai(&mut self, ctx: &Context) {
-        // start what waits while there is room
         while !self.ai_queue.is_empty() && self.ai_jobs.len() < self.ai_parallel() {
             let next = self.ai_queue.remove(0);
             self.start_ai(next.req, next.target, next.label);
@@ -1380,7 +1274,6 @@ impl App {
             return;
         }
         self.commit_pending();
-        // take them out from the end so the indexes stay right
         let mut done: Vec<_> = Vec::new();
         for (i, r) in finished.into_iter().rev() {
             let (job, target) = self.ai_jobs.remove(i);
@@ -1426,9 +1319,6 @@ impl App {
         }
     }
 
-    /// Put generated screens into their skeleton frames (in place, at once, as the original's
-    /// _replaceSkeletonWithFrame); screens beyond the skeletons become new frames beside them,
-    /// and skeletons left over are taken away. Returns the frames that got a screen.
     fn fill_placeholders(&mut self, skeletons: &[u64], screens: Vec<(String, Node)>, keep_names: bool, dev: &str, prompt: &str) -> Vec<u64> {
         let mut out = Vec::new();
         let Some(d) = self.design_mut() else { return out };
@@ -1464,11 +1354,9 @@ impl App {
         out
     }
 
-    /// Put an AI reply into the design; returns what happened in a few words.
     fn apply_ai(&mut self, reply: ai::Reply, target: AiTarget, prompt: &str) -> String {
         let desktop = self.selected_desktop() || self.generation_desktop;
         let dev = if desktop { "desktop" } else { DEFAULT_PHONE };
-        // every generated tree is brought onto the design's one design system first
         let reply = match (reply, self.design().cloned()) {
             (ai::Reply::Screens(mut list), Some(d)) => {
                 for (_, root) in list.iter_mut() {
@@ -1508,7 +1396,6 @@ impl App {
                         list.push((sname, root));
                     }
                 }
-                // a new design names its screens itself
                 let ids = self.fill_placeholders(&skeletons, list, false, dev, prompt);
                 self.sel_frame = None;
                 self.sel_node = None;
@@ -1531,8 +1418,6 @@ impl App {
                 "Frame updated".into()
             }
             (ai::Reply::Screens(screens), t) => {
-                // the skeleton is filled where it stands and keeps its "New Screen n" name;
-                // the selection and the camera stay as they are (original, filmed)
                 let keep = matches!(t, AiTarget::NewFrames(_));
                 let ids = self.fill_placeholders(&skeletons, screens, keep, dev, prompt);
                 if skeletons.is_empty() {
@@ -1582,14 +1467,12 @@ impl App {
                     if d.frames.iter().all(|f| f.pending) {
                         d.name = name.clone();
                     }
-                    // the plan picks the theme unless a style was chosen in the Style Explorer
                     if first.is_none() && d.frames.iter().all(|f| f.pending) {
                         if let Some(p) = style.as_ref().and_then(|s| theme::presets().into_iter().find(|p| p.name.eq_ignore_ascii_case(s.trim()))) {
                             d.theme = p.clone();
                             d.generated_theme = Some(p);
                         }
                     }
-                    // the chosen style's screen is the first planned one
                     if let Some(fid) = first {
                         if !plan.is_empty() {
                             let (fname, _) = plan.remove(0);
@@ -1598,7 +1481,6 @@ impl App {
                             }
                         }
                     }
-                    // skeletons: renamed to the planned screens, added or taken away to match
                     let mut free: Vec<u64> = skeletons.iter().copied().filter(|id| d.frame(*id).map(|f| f.pending).unwrap_or(false)).collect();
                     for (sname, _) in &plan {
                         let id = if !free.is_empty() {
@@ -1660,8 +1542,6 @@ impl App {
         }
     }
 
-    // ------------------------------------------------------------ shortcuts
-
     fn shortcuts(&mut self, ctx: &Context) -> Vec<Action> {
         let mut out = Vec::new();
         if self.view != View::Editor {
@@ -1719,7 +1599,6 @@ impl App {
         });
         if !typing && ctx.input(|i| i.key_pressed(Key::Escape)) {
             if self.sel_node.is_some() {
-                // walk up to the parent like the original
                 let p = self.sel_node.and_then(|n| self.current_root().and_then(|r| r.parent_of(n)));
                 self.sel_node = p;
             } else {
@@ -1730,18 +1609,13 @@ impl App {
         out
     }
 
-
 }
 
-/// The original's fit routine (sub_1000570) as a pure function: returns the new zoom and pan,
-/// or None when the camera would barely change.
 #[cfg(test)]
 pub fn fit_camera(view: Vec2, r: Rect, current: f32, pan: Vec2) -> Option<(f32, Vec2)> {
     fit_camera_chrome(view, r, current, pan, 0.0)
 }
 
-/// fit_camera leaving `chrome_y` pixels of the height for the top bar and the prompt box
-/// (the zoom is chosen in what remains; the rect is still centred in the whole view).
 pub fn fit_camera_chrome(view: Vec2, r: Rect, current: f32, pan: Vec2, chrome_y: f32) -> Option<(f32, Vec2)> {
     if r.width() <= 0.0 || r.height() <= 0.0 || view.x <= 0.0 || view.y <= 0.0 || current <= 0.0 {
         return None;
@@ -1756,7 +1630,6 @@ pub fn fit_camera_chrome(view: Vec2, r: Rect, current: f32, pan: Vec2, chrome_y:
         (target - current).abs() >= FIT_MIN_ZOOM_DELTA && (target / current - 1.0).abs() >= FIT_MIN_ZOOM_RATIO;
     let zoom = if zoom_changed { target } else { current };
     let new_pan = view / 2.0 - r.center().to_vec2() * zoom;
-    // how far the rect's centre would travel on screen
     let old_center = pan + r.center().to_vec2() * current;
     let moved = (old_center - view / 2.0).length() >= FIT_MIN_MOVE_PX;
     if !moved && !zoom_changed {
@@ -1775,9 +1648,7 @@ impl Module for App {
         Ok(())
     }
 
-
     fn toolbar(&mut self, ui: &mut egui::Ui, shell: &mut Shell) {
-        // frameless like Build's title bar buttons (its project name), a chip while hovered
         let text = |label: &str| egui::Button::new(label).frame_when_inactive(false);
         if ui.add(text("Import Design…")).clicked() {
             self.choose_legacy();
@@ -2063,8 +1934,6 @@ impl App {
     }
 }
 
-// ------------------------------------------------------------ look & feel
-
 pub struct Palette {
     pub panel: Color32,
     pub canvas: Color32,
@@ -2109,18 +1978,13 @@ pub fn pal(dark: bool) -> Palette {
     }
 }
 
-/// Build's style (`fullapp_ui::style`): its visuals, spacing and Inter at its sizes.
 fn design_style(dark: bool) -> egui::Style {
     fullapp_ui::style(!dark)
 }
 
-/// Add Design's named font families to the host's existing definitions.
 pub fn register_fonts(fonts: &mut egui::FontDefinitions) {
-    // the interface: Build's Inter, Lucide and Material families (already there inside FullApp;
-    // Design's own tests need them)
     fullapp_ui::register_fonts(fonts);
     let behind = fonts.families.get(&fullapp_ui::body_family()).cloned().unwrap_or_default();
-    // Geist (SIL OFL 1.1, asset/font) stays for designs that pick it as their font
     for (name, bytes) in [
         ("design:geist-400", &include_bytes!("../asset/font/Geist-400.ttf")[..]),
         ("design:geist-500", &include_bytes!("../asset/font/Geist-500.ttf")[..]),
@@ -2131,11 +1995,8 @@ pub fn register_fonts(fonts: &mut egui::FontDefinitions) {
         fam.extend(behind.iter().cloned());
         fonts.families.insert(egui::FontFamily::Name(name.into()), fam);
     }
-    // the original's icon font: Lucide (ISC licence, asset/font)
     fonts.font_data.insert("design:lucide".into(), Arc::new(egui::FontData::from_static(include_bytes!("../asset/font/lucide.ttf"))));
     fonts.families.insert(egui::FontFamily::Name("design:lucide".into()), vec!["design:lucide".into()]);
-    // the designs' own font: Inter (SIL OFL 1.1, asset/font), one family per weight, each
-    // falling back to the interface's fonts for symbols Inter lacks
     for (name, bytes) in [
         ("design:design-400", &include_bytes!("../asset/font/Inter-Regular.ttf")[..]),
         ("design:design-500", &include_bytes!("../asset/font/Inter-Medium.ttf")[..]),
@@ -2149,8 +2010,6 @@ pub fn register_fonts(fonts: &mut egui::FontDefinitions) {
     }
 }
 
-/// Markdown handed to a coding agent: what each frame is, the theme and the layout tree
-/// (the original's "Export Agent Prompt" carries the same three parts).
 pub fn agent_prompt(d: &Design, frames: &[&Frame]) -> String {
     let mut s = String::new();
     s.push_str(&format!("# {}\n\n", d.name));

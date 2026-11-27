@@ -1,15 +1,3 @@
-//! What Dart can build as a constant in the code the standard style writes (lot 4i, PLAN_CODE_PROPRE.md phase 4), for
-//! the `const` step (crate::export::codegen::standard_const): Flutter 3.38.9's constant constructors, static constant members
-//! and enums (the framework, `dart:ui`, `dart:core`), and those of the packages the export uses (fl_chart 1.0.0,
-//! expandable 5.0.1, google_maps_flutter 2.12.2 and its platform interface 2.17.0, flutter_markdown 0.7.3+1, badges,
-//! percent_indicator, smooth_page_indicator, carousel_slider, flutter_rating_bar, barcode_widget, pin_code_fields,
-//! lottie, signature, flutter_animate, aligned_tooltip, material_palette 1.6.0). Made from their sources by
-//! `script/const_names.py`: in each public class's body, the constructors declared `const` (`Class` or
-//! `Class.name`), the `static const` fields, the enums; a class declared both by Flutter and by `dart:ui`
-//! (`TextStyle`) is Flutter's. The project's own classes (components, custom widgets, the files of lib/core/) are read
-//! from the export itself.
-
-/// The constant constructors: `Color`, `EdgeInsets.all`…
 pub(super) const CONST_CONSTRUCTORS: &str = concat!(
     "AboutDialog AboutDialog.adaptive AboutListTile AbsorbPointer AbstractLayoutBuilder ActionChip ",
     "ActionChip.elevated ActionDispatcher ActionIconTheme ActionIconThemeData ActionListener Actions ActivateIntent ",
@@ -294,7 +282,6 @@ pub(super) const CONST_CONSTRUCTORS: &str = concat!(
     "bool.hasEnvironment int.fromEnvironment pragma ",
 );
 
-/// The static constant members of classes not in `ALL_CONSTANT`: `FontWeight.w600`, `Alignment.center`…
 pub(super) const STATIC_CONSTANTS: &str = concat!(
     "AlignEffect.defaultValue AlignEffect.neutralValue Alignment.bottomCenter Alignment.bottomLeft ",
     "Alignment.bottomRight Alignment.center Alignment.centerLeft Alignment.centerRight Alignment.topCenter ",
@@ -543,7 +530,6 @@ pub(super) const STATIC_CONSTANTS: &str = concat!(
     "double.negativeInfinity ",
 );
 
-/// The enums: each of their values is a constant (`MainAxisSize.max`).
 pub(super) const ENUMS: &str = concat!(
     "AndroidOverscrollIndicator AnimationBehavior AnimationStatus AnimationType AppExitResponse AppExitType ",
     "AppLifecycleState ArcType Assertiveness AutofillContextAction AutovalidateMode Axis AxisDirection AxisSide ",
@@ -593,7 +579,6 @@ pub(super) const ENUMS: &str = concat!(
     "WrapAlignment WrapCrossAlignment WrapPresetNames ",
 );
 
-/// The classes whose static members are all constants (`Icons.home`, `Colors.red`).
 pub(super) const ALL_CONSTANT: &str = concat!(
     "AutofillHints Colors CupertinoColors CupertinoIcons Curves Icons LogicalKeyboardKey PhysicalKeyboardKey ",
 );

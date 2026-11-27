@@ -1,7 +1,3 @@
-//! What the widgets add to the exported files besides their own code: the imports of a page or component holding
-//! them, the files of lib/core/ they need, the body of widgets.dart and the helpers of the widgets
-//! a project uses (crate::widget::dart_helpers), with the imports those helpers need.
-
 use crate::export::codegen::{dart_str, CodeFile, Names, FF_CORS_PROXIES};
 use crate::core::model::{Kind, Node, Project};
 use std::collections::{BTreeSet, HashSet};
@@ -14,9 +10,6 @@ fn roots(project: &Project) -> impl Iterator<Item = &Node> {
     project.roots().into_iter()
 }
 
-/// Imports of the tree under `root` (`declared`: those its code declared, crate::core::dart::Call::imports), one per line:
-/// RichText's gestures, the button-style TabBar, the focus border's files, Text's and the styled divider's packages,
-/// the shaders, the data table, the page indicator and the badges package.
 struct TreeImports {
     rich_text: String,
     tab_bar: String,
@@ -30,36 +23,25 @@ struct TreeImports {
 
 fn tree_imports(n: &Names, root: &Node, declared: &BTreeSet<&'static str>) -> TreeImports {
     let when = |on: bool, line: String| if on { line } else { String::new() };
-    // The imports are said with tokens («field», crate::export::codegen::Names::apply).
     let import = |path: &str| format!("import '{}';\n", n.apply(path));
     TreeImports {
         rich_text: when(uses_kind(root, Kind::RichText), format!("import '{}';\n", super::rich_text::GESTURES_IMPORT)),
-        // TabBarCodeGen.requiredImportsInternal (0x40a5cc), for the button styles (crate::widget::tab_bar).
         tab_bar: when(super::tab_bar::uses_button_tab_bar(root), import(super::tab_bar::BUTTON_TAB_BAR_IMPORT)),
         focus: when(crate::export::codegen::uses_focus_border(root), import("/«support_dir»/«focusable_action_detector_file»") + &import(super::container::STYLED_BORDER_IMPORT)),
-        // TextCodeGen.requiredImportsInternal (0x40a73c) and DividerCodeGen.requiredImportsInternal (0x406c60): declared by
-        // the code of a Text (crate::widget::text) or of a divider whose line isn't solid (crate::widget::divider).
         declared: [super::text::AUTO_SIZE_IMPORT, super::text::GRADIENT_IMPORT, super::divider::STYLED_IMPORT, super::container::STYLED_BORDER_IMPORT].into_iter()
-            // The focus border's imports already hold the styled border's.
             .filter(|import| declared.contains(import) && !(*import == super::container::STYLED_BORDER_IMPORT && crate::export::codegen::uses_focus_border(root)))
             .map(|path| import(path)).collect(),
-        // ShaderWrapperCodeGen.requiredImportsInternal (0x40a0dc): crate::widget::shader.
         shader: when(super::shader::uses_shaders(root), format!("import '{}';\n", super::shader::IMPORT)),
-        // PaginatedDataTableCodeGen.requiredImportsInternal (0x409aa8).
         data_table: when(uses_kind(root, Kind::PaginatedDataTable), import("/«support_dir»/«data_table_file»")),
         page_indicator: when(super::page_view::uses_page_indicator(root), format!("{}\n", super::page_view::PAGE_INDICATOR_IMPORT)),
-        // BadgeCodeGen: the badges package with its prefix (crate::widget::badge).
         badge: when(uses_kind(root, Kind::Badge), format!("{}\n", super::badge::IMPORT)),
     }
 }
 
-/// ScrollDirection (On Scroll Direction Changed) comes from the rendering library.
 fn scroll_direction_imports(n: &Names, root: &Node) -> String {
     if super::list_view::imports_scroll_direction(root) { n.apply("import 'package:flutter/rendering.dart';\nimport '/«support_dir»/«builtin_enums_file»';\n") } else { String::new() }
 }
 
-/// The imports a page's widgets need: those before `package:flutter/material.dart`, then those after it (a TextField's
-/// input mask).
 pub fn page_imports(n: &Names, root: &Node, declared: &BTreeSet<&'static str>) -> (String, String) {
     let i = tree_imports(n, root, declared);
     let before = [i.rich_text, i.tab_bar, i.focus, i.declared, i.shader, i.data_table, i.page_indicator, i.badge].concat();
@@ -70,11 +52,8 @@ pub fn page_imports(n: &Names, root: &Node, declared: &BTreeSet<&'static str>) -
 
 const MASK_IMPORT: &str = "import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';\n";
 
-/// Whether a TextField under `n` has an input mask (`MaskTextInputFormatter`).
 fn masked(n: &Node) -> bool { crate::widget::field::of(&n).get("mask").is_some_and(|i| !i.value.is_empty() && i.value != "custom") || n.children.iter().any(masked) }
 
-/// The imports a component's widgets need, before and after `package:flutter/material.dart` (in the component's order):
-/// a TextField's input mask too (Aumadi Shadcn UI's OTP components didn't compile).
 pub fn component_imports(n: &Names, root: &Node, declared: &BTreeSet<&'static str>) -> (String, String) {
     let i = tree_imports(n, root, declared);
     let before = [i.rich_text, i.page_indicator, i.badge, i.focus, i.declared, i.shader, i.data_table, i.tab_bar].concat();
@@ -83,17 +62,14 @@ pub fn component_imports(n: &Names, root: &Node, declared: &BTreeSet<&'static st
     (before, after)
 }
 
-/// The components the tree under `root` places: its instances' and its lists' Empty List widgets.
 pub fn referenced_components(root: &Node) -> HashSet<u64> {
     let mut referenced = HashSet::new();
     root.walk(&mut |node| {
         if node.kind == Kind::ComponentRef { referenced.insert(node.props.component()); }
         if matches!(node.kind, Kind::ListView | Kind::StaggeredView) && node.props.list_view().show_empty { referenced.insert(node.props.list_view().empty_component); }
-        // A backend query's loading and empty components (Treads' post comments: `EmptyList2()` wasn't imported).
         if let Some(q) = &node.inspector.backend {
             for w in [&q.loading, &q.empty] { if w.kind == "Component" && w.component != 0 { referenced.insert(w.component); } }
         }
-        // The component a custom widget's Widget Builder builds (`{{builder:{"component": …}}}`, crate::editor::code::custom::value_dart).
         if node.kind == Kind::CustomWidget {
             for v in node.props.custom_args().values() {
                 if let Some(id) = v.strip_prefix("{{builder:").and_then(|r| r.strip_suffix("}}")).and_then(|j| serde_json::from_str::<serde_json::Value>(j).ok()).and_then(|j| j.get("component")?.as_u64()) {
@@ -105,8 +81,6 @@ pub fn referenced_components(root: &Node) -> HashSet<u64> {
     referenced
 }
 
-/// The files of lib/core/ the project's widgets need: the button-style TabBar, the focus border's, the built-in
-/// enums of On Scroll Direction Changed, the data table.
 pub fn files(project: &Project) -> Vec<CodeFile> {
     let n = &Names::STANDARD;
     let file = |name: &str, text: &str| CodeFile { path: format!("lib/{}", n.support(name)), text: n.apply(text) };
@@ -129,8 +103,6 @@ pub fn files(project: &Project) -> Vec<CodeFile> {
     v
 }
 
-/// The packages a Dart file's image and icon code uses, imported after `package:flutter/material.dart`: OctoImage
-/// (Blur Hash), CachedNetworkImage, Font Awesome icons.
 pub fn package_imports(file: &mut CodeFile) {
     if !file.path.ends_with(".dart") { return; }
     for (used, package, imports) in [
@@ -146,15 +118,11 @@ pub fn package_imports(file: &mut CodeFile) {
     }
 }
 
-/// The helpers of the widgets the project uses (`kinds`), added to widgets.dart's body with the imports
-/// they need added to its head.
 pub fn helpers(project: &Project, kinds: &HashSet<Kind>, head: &mut String, body: &mut String) {
     let n = &Names::STANDARD;
-    // The dropdown is FlutterFlow's, on dropdown_button2.
     if kinds.contains(&Kind::DropDown) {
         head.push_str("import 'package:dropdown_button2/dropdown_button2.dart';\n");
     }
-    // A DropDown with its DropDown Label Text: the dropdown widget takes the label and its style into its decoration.
     if roots(project).any(|root| root.any(&|w| w.kind == Kind::DropDown && super::drop_down::writes_label(&w.props))) {
         for (from, to) in [
             ("this.menuOffset = Offset.zero, this.textOverflow});", "this.menuOffset = Offset.zero, this.textOverflow, this.labelText, this.labelTextStyle});"),
@@ -177,10 +145,8 @@ pub fn helpers(project: &Project, kinds: &HashSet<Kind>, head: &mut String, body
         body.push_str(&n.apply(super::dart_helpers::YOUTUBE_HELPER));
     }
     if kinds.contains(&Kind::WebView) || kinds.contains(&Kind::GoogleMap) {
-        // kIsWeb: the WebView's proxy only (the map's helper doesn't read it).
         head.push_str(if kinds.contains(&Kind::WebView) { "import 'package:flutter/foundation.dart' show Factory, kIsWeb;\nimport 'package:flutter/gestures.dart';\n" } else { "import 'package:flutter/foundation.dart' show Factory;\nimport 'package:flutter/gestures.dart';\n" });
     }
-    // The Language Selector's flags (crate::widget::language_selector).
     if kinds.contains(&Kind::LanguageSelector) {
         body.push_str(&n.apply(include_str!("language_flags.dart")));
     }
@@ -200,7 +166,6 @@ pub fn helpers(project: &Project, kinds: &HashSet<Kind>, head: &mut String, body
         head.push_str(&n.apply("import 'package:google_maps_flutter/google_maps_flutter.dart' as gm;\nexport 'package:google_maps_flutter/google_maps_flutter.dart' show MapType, BitmapDescriptor;\nimport '/«support_dir»/lat_lng.dart';\n"));
         let helper = n.apply(super::dart_helpers::GOOGLE_MAP_HELPER);
         if crate::run::local_backend::demo_maps(project) {
-            // The local backend: a demonstration map on the platforms without a Google Maps API key.
             let key = |k: &crate::core::project_setting::Key| !k.is_blank(project);
             head.push_str("import 'dart:math' as demo_math;\nimport 'package:flutter/foundation.dart' as map_platform;\n");
             body.push_str(&helper.replacen(super::dart_helpers::GOOGLE_MAP_BUILD, super::dart_helpers::GOOGLE_MAP_DEMO_BUILD, 1));
@@ -221,13 +186,10 @@ pub fn helpers(project: &Project, kinds: &HashSet<Kind>, head: &mut String, body
         let proxies: Vec<String> = FF_CORS_PROXIES.iter().map(|(_, url)| dart_str(url)).collect();
         body.push_str(&n.apply(super::dart_helpers::PDF_HELPER).replace("/*FF_CORS_PROXIES*/", &proxies.join(", ")));
     }
-    // ChatPage and GenUI Chat (FullChat), a ChatPreview's time from a DateTime variable (chatTime), AdBanner
-    // (FlutterFlowAdBanner and ffAdMobInitialize): crate::widget::chat, crate::widget::embed.
     if kinds.contains(&Kind::ChatPage) {
         head.push_str(&n.apply("import '«theme_file»';\n"));
         body.push_str(&n.apply(super::dart_helpers::CHAT_HELPER));
     }
-    // GenUI Chat and MuxBroadcast: their looks and local behaviour (crate::widget::genui_chat, mux_panel).
     if kinds.contains(&Kind::GenUIChat) {
         body.push_str(&n.apply(super::genui_chat::HELPER));
     }
@@ -244,26 +206,19 @@ pub fn helpers(project: &Project, kinds: &HashSet<Kind>, head: &mut String, body
     }
 }
 
-/// The start of widgets.dart's body: the helpers every project gets (the Calendar's too). The button is
-/// `«button»` (the ElevatedButton with a spinner, PLAN_CODE_PROPRE.md lot 4e), the RadioButton keeps its radios in a
-/// `RadioGroup` (lot 4i); the Place Picker has its own button (`place_picker_button`).
 pub fn body(n: &Names) -> String {
     let mut body = n.apply(WIDGETS_BODY);
     body.push_str(&n.apply(super::dart_helpers::CALENDAR_HELPER));
     body
 }
 
-/// The Place Picker's button (`PLACE_PICKER_BUTTON`) as a private widget of the Place Picker's file.
 pub(crate) fn place_picker_button(n: &Names) -> String {
-    // A private widget: no key, and the spinner is always on (the Place Picker gives neither).
     let text = PLACE_PICKER_BUTTON.replace("_«button»State", "_PlacePickerButtonState").replace("«button»", "_PlacePickerButton")
         .replace("{super.key, required this.text", "{required this.text").replace(", this.showLoadingIndicator = true});", "});")
         .replace("  final bool showLoadingIndicator;\n", "  final bool showLoadingIndicator = true;\n");
     n.apply(&text)
 }
 
-/// The Place Picker's button: a button with its options (`«button_options»`, which the Place Picker's code passes),
-/// written as a private widget of the Place Picker's file (`place_picker_button`).
 const PLACE_PICKER_BUTTON: &str = r#"class «button_options» {
   const «button_options»({this.width, this.height, this.padding, this.color, this.textStyle, this.elevation, this.borderSide, this.borderRadius, this.iconColor, this.iconPadding, this.iconAlignment, this.disabledColor, this.disabledTextColor, this.hoverColor, this.hoverTextColor, this.hoverBorderSide, this.hoverElevation, this.maxLines, this.textAlign, this.textOverflow});
   final BorderSide? hoverBorderSide;
@@ -350,8 +305,6 @@ class _«button»State extends State<«button»> {
 }
 
 "#;
-
-
 
 pub(crate) const WIDGETS_BODY: &str = r#"
 
