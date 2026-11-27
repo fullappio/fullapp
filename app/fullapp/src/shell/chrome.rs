@@ -16,7 +16,7 @@ const MENU_ICON_SIZE: f32 = 15.0;
 
 pub(crate) fn chrome_color(color: Color32, light: bool) -> Color32 {
     if light {
-        fullapp_build::light_editor::recolour(color)
+        fullapp_build::studio::light_editor::recolour(color)
     } else {
         color
     }
@@ -137,7 +137,7 @@ impl Modules {
             .filter(|slot| !with_pills || !slot.visible)
             .map_or(chrome_color(TEXT, light), |_| ACCENT);
         let overflow_icon = RichText::new(OVERFLOW_ICON)
-            .font(fullapp_build::nav_icons::font(19.0))
+            .font(fullapp_build::render::nav_icons::font(19.0))
             .color(overflow_color);
         let overflow_button = Button::new(overflow_icon)
             .frame(false)
@@ -178,8 +178,8 @@ impl Modules {
                     ui.painter().text(
                         pos2(rect.left() + 21.0, rect.center().y),
                         Align2::CENTER_CENTER,
-                        fullapp_build::nav_icons::glyph(info.icon),
-                        fullapp_build::nav_icons::font(MENU_ICON_SIZE),
+                        fullapp_build::render::nav_icons::glyph(info.icon),
+                        fullapp_build::render::nav_icons::font(MENU_ICON_SIZE),
                         foreground,
                     );
                     ui.painter().text(
@@ -206,7 +206,7 @@ impl Modules {
                         ACCENT
                     };
                     let switch =
-                        fullapp_build::right::toggle_with_color(&mut controls, &mut slot.visible, on_color);
+                        fullapp_build::editor::property::toggle_with_color(&mut controls, &mut slot.visible, on_color);
                     let label = format!("Show {} in title bar", info.label);
                     switch.widget_info(|| {
                         egui::WidgetInfo::selected(
@@ -284,8 +284,8 @@ fn home(ui: &mut Ui, shell: &mut Shell) {
 }
 
 fn studio_icon(info: &ModuleInfo, size: f32, foreground: Color32) -> RichText {
-    RichText::new(fullapp_build::nav_icons::glyph(info.icon).to_string())
-        .font(fullapp_build::nav_icons::font(size))
+    RichText::new(fullapp_build::render::nav_icons::glyph(info.icon).to_string())
+        .font(fullapp_build::render::nav_icons::font(size))
         .color(foreground)
 }
 

@@ -1,8 +1,8 @@
 mod chrome;
 
 use egui::{Key, Ui};
-use fullapp_build::app::{Build, FlowApp, View, RED};
-use fullapp_build::window::Window;
+use fullapp_build::studio::{Build, FlowApp, View, RED};
+use fullapp_build::studio::window::Window;
 use fullapp_module::Request;
 use fullapp_ui::chrome::BG;
 use fullapp_module::{Module, ModuleId, ModuleInfo, ModuleMessage, ModuleResult, ProjectDirs, Shell};
@@ -13,7 +13,7 @@ static BUILD: ModuleInfo = ModuleInfo {
     label: "Build",
     icon: "construction_outlined",
     shortcut: Key::Num1,
-    mcp_tools: Some(fullapp_build::mcp::TOOLS),
+    mcp_tools: Some(fullapp_build::ai::mcp_tools::TOOLS),
     cli_commands: fullapp_build::cli::COMMANDS,
 };
 static DESIGN: ModuleInfo = ModuleInfo {
@@ -251,7 +251,7 @@ pub fn studio_fonts(fonts: &mut egui::FontDefinitions) {
 }
 
 pub fn install() {
-    fullapp_build::window::install(fullapp_build::window::Host {
+    fullapp_build::studio::window::install(fullapp_build::studio::window::Host {
         window: |build| Box::new(App::new(build)),
         fonts: studio_fonts,
     });

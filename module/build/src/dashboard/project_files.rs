@@ -1,5 +1,5 @@
-use crate::app::{save_project, ProjectEntry};
-use crate::model::{new_id, Project};
+use crate::studio::{save_project, ProjectEntry};
+use crate::core::model::{new_id, Project};
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, ErrorKind};
@@ -168,11 +168,11 @@ fn rebase_history(directory: &Path, source: &Path, destination: &Path) -> io::Re
         let Some(value) = snapshot.get_mut("project") else {
             continue;
         };
-        let Ok(mut project) = crate::model::project_from_value(value.clone()) else {
+        let Ok(mut project) = crate::core::model::project_from_value(value.clone()) else {
             continue;
         };
         rebase_media(&mut project, source, destination);
-        *value = crate::model::project_to_value(&project);
+        *value = crate::core::model::project_to_value(&project);
         fs::write(path, serde_json::to_vec_pretty(&snapshot)?)?;
     }
     Ok(())
@@ -188,10 +188,10 @@ fn rebase_media(project: &mut Project, source: &Path, destination: &Path) {
         return;
     };
     let replace = |value: &mut String| {
-        if value.is_empty() || crate::media::is_remote(value) {
+        if value.is_empty() || crate::render::media::is_remote(value) {
             return;
         }
-        let resolved = crate::media::local_path_in(value, Some(source.to_owned()));
+        let resolved = crate::render::media::local_path_in(value, Some(source.to_owned()));
         if let Ok(resolved) = resolved.canonicalize() {
             if let Ok(relative) = resolved.strip_prefix(&original) {
                 *value = Path::new(copied)
@@ -203,14 +203,14 @@ fn rebase_media(project: &mut Project, source: &Path, destination: &Path) {
     };
     project.assets.iter_mut().for_each(replace);
     for (key, value) in &mut project.settings {
-        if key.starts_with(crate::project_setting::assets::PREFIX) {
+        if key.starts_with(crate::core::project_setting::assets::PREFIX) {
             replace(value);
         }
     }
-    if let Some(mut files) = crate::project_setting::theme::ICON_FONTS.parse::<BTreeMap<String, String>>(project) {
+    if let Some(mut files) = crate::core::project_setting::theme::ICON_FONTS.parse::<BTreeMap<String, String>>(project) {
         files.values_mut().for_each(replace);
         if let Ok(updated) = serde_json::to_string(&files) {
-            crate::project_setting::theme::ICON_FONTS.set(project, updated);
+            crate::core::project_setting::theme::ICON_FONTS.set(project, updated);
         }
     }
     let roots = project.pages.iter_mut().map(|page| &mut page.root).chain(
@@ -221,7 +221,7 @@ fn rebase_media(project: &mut Project, source: &Path, destination: &Path) {
     );
     for root in roots {
         root.walk_mut(&mut |node| {
-            use crate::model::Kind;
+            use crate::core::model::Kind;
             let props = &mut node.props;
             match node.kind {
                 Kind::Image | Kind::CircleImage if !props.image_path().is_empty() => {
@@ -233,7 +233,7 @@ fn rebase_media(project: &mut Project, source: &Path, destination: &Path) {
                     }
                 }
                 Kind::LottieAnimation | Kind::RiveAnimation => {
-                    if crate::widgets::animation::asset_path(props, node.kind).is_some() {
+                    if crate::widget::animation::asset_path(props, node.kind).is_some() {
                         if let Some(path) = props.spec.get_mut("path") {
                             replace(path);
                         } else {
@@ -272,10 +272,10 @@ mod tests {
         fs::write(design.join("design.json"), b"design").unwrap();
         fs::write(screens.join("screens.json"), b"screens").unwrap();
 
-        let mut project = crate::model::project_from_template("Travel App", "Original");
+        let mut project = crate::core::model::project_from_template("Travel App", "Original");
         project.assets.push(image.to_string_lossy().into_owned());
         save_project(&original, &project).unwrap();
-        crate::versions::capture(&original, &project, "Original version", false).unwrap();
+        crate::editor::versions::capture(&original, &project, "Original version", false).unwrap();
         let entry = ProjectEntry {
             path: original.clone(),
             project,
@@ -283,14 +283,14 @@ mod tests {
 
         let copied = duplicate(&entry).unwrap();
         let [copy_media, _, copy_design, copy_screens] = companions(&copied);
-        let saved = crate::model::project_from_json(&fs::read_to_string(&copied).unwrap()).unwrap();
+        let saved = crate::core::model::project_from_json(&fs::read_to_string(&copied).unwrap()).unwrap();
         assert_eq!(saved.name, "Original copy");
         let paths = |project: &Project| {
-            crate::media::local_path_in(project.assets.last().unwrap(), Some(copied.clone()))
+            crate::render::media::local_path_in(project.assets.last().unwrap(), Some(copied.clone()))
         };
         assert_eq!(paths(&saved), copy_media.join("photo.png"));
         assert_eq!(
-            paths(&crate::versions::list(&copied).unwrap()[0].project),
+            paths(&crate::editor::versions::list(&copied).unwrap()[0].project),
             copy_media.join("photo.png")
         );
         assert_eq!(

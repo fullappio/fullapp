@@ -1,7 +1,7 @@
 use super::*;
 use egui::{Context, Event, Modifiers, ViewportCommand, ViewportEvent, ViewportId, WidgetType};
-use fullapp_build::app::{LeftTab, ProjectEntry};
-use fullapp_build::model::Project;
+use fullapp_build::studio::{LeftTab, ProjectEntry};
+use fullapp_build::core::model::Project;
 use fullapp_module::Request;
 use std::{fs, path::PathBuf};
 
@@ -325,7 +325,7 @@ fn lazy_open_and_failed_writes_keep_the_project_and_module_available_for_retry()
     let root = std::env::temp_dir().join(format!(
         "fullapp-shell-{}-{}",
         std::process::id(),
-        fullapp_build::model::new_id()
+        fullapp_build::core::model::new_id()
     ));
     fs::create_dir(&root).unwrap();
     let dirs = ProjectDirs::new(root.join("project.json"));

@@ -223,11 +223,11 @@ mod tests {
     fn what_is_written_for_the_person_and_the_agent_has_no_earlier_name() {
         let mut wrong = vec![];
         {
-            let project = crate::model::project_from_template("Travel App", "Trips");
+            let project = crate::core::model::project_from_template("Travel App", "Trips");
             let dir = std::env::temp_dir().join(format!("fullapp-brand-turn-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&dir);
             std::fs::create_dir_all(&dir).unwrap();
-            crate::ai_builder::prepare_turn(&dir, &project, None).unwrap();
+            crate::ai::builder::prepare_turn(&dir, &project, None).unwrap();
             let mut files = vec![];
             files_under(&dir, &mut files);
             assert!(files.iter().any(|f| f.ends_with("fullapp/dsl/README.md")) && files.iter().any(|f| f.ends_with("AGENTS.md")), "{files:?}");

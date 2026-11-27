@@ -17,7 +17,7 @@ pub(crate) struct Studios {
 impl Studios {
     pub(crate) fn new(dir: &Path) -> Studios {
         Studios {
-            context: fullapp_build::mcp::context(dir),
+            context: fullapp_build::ai::mcp_tools::context(dir),
             studios: crate::shell::registered().filter_map(|info| info.mcp_tools).collect(),
         }
     }
@@ -45,7 +45,7 @@ impl fullapp_agent::mcp::Tools for Studios {
 }
 
 pub fn serve(dir: &Path) {
-    let info = fullapp_agent::mcp::ServerInfo { name: fullapp_build::mcp::SERVER.into(), version: env!("CARGO_PKG_VERSION").into() };
+    let info = fullapp_agent::mcp::ServerInfo { name: fullapp_build::ai::mcp_tools::SERVER.into(), version: env!("CARGO_PKG_VERSION").into() };
     fullapp_agent::mcp::serve_stdio(&info, &Studios::new(dir));
 }
 
@@ -59,10 +59,10 @@ mod tests {
     fn one_server_lists_every_studios_tools_and_keeps_the_old_names() {
         let dir = fullapp_build::repo::root().join("target/test-scratch/mcp-studios");
         let _ = std::fs::remove_dir_all(&dir);
-        fullapp_build::ai_builder::write_project_file(&dir, &fullapp_build::model::Project::blank("Studios")).unwrap();
+        fullapp_build::ai::builder::write_project_file(&dir, &fullapp_build::core::model::Project::blank("Studios")).unwrap();
         let studios = Studios::new(&dir);
         let names: Vec<String> = studios.list().into_iter().map(|t| t.name).collect();
-        assert_eq!(names.iter().filter(|n| n.starts_with("build_")).count(), (fullapp_build::mcp::TOOLS.list)().len());
+        assert_eq!(names.iter().filter(|n| n.starts_with("build_")).count(), (fullapp_build::ai::mcp_tools::TOOLS.list)().len());
         assert!(names.contains(&"build_get_page_dart".to_string()) && names.contains(&"design_list_frames".to_string()), "{names:?}");
         assert!(!names.contains(&"get_page_dart".to_string()));
         let project = studios.call("build_get_project", &json!({})).unwrap();

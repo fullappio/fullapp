@@ -1,8 +1,4 @@
-use crate::{
-    ai_builder, audit, audit_browser, code_check, codegen, conformity, custom, dart_preview, dashboard, dsl, ff_import, ff_import_data, layout, local_backend,
-    marketplace, marketplace_bench, marketplace_compile, marketplace_import, marketplace_pages_bench, model, project_yaml, screen,
-    settings_parity,
-};
+use crate::{ai::{builder as ai_builder, dsl}, gate::{audit, audit_browser, conformity, marketplace_bench, marketplace_compile, marketplace_pages_bench, settings_parity}, editor::{code::{check as code_check, custom}, canvas::screen}, export::{codegen, project_yaml}, run::{dart_preview, local_backend}, dashboard, import::flutterflow::{self as ff_import, data as ff_import_data}, render::layout, marketplace::{self, import as marketplace_import}, core::model};
 pub use fullapp_module::cli::Args;
 use fullapp_module::cli::{Command, Trigger};
 use std::path::{Path, PathBuf};
@@ -14,10 +10,10 @@ pub fn prepare(args: &Args) -> Result<(), i32> {
     }
     for flag in ["--project", "--base", "--layout-dump"] {
         if let Some(f) = args.value(flag) {
-            crate::media::set_project_file(Some(Path::new(f)));
+            crate::render::media::set_project_file(Some(Path::new(f)));
         }
     }
-    crate::test_live::configure(args).map(|_| ()).map_err(|error| {
+    crate::marketplace::test_live::configure(args).map(|_| ()).map_err(|error| {
         eprintln!("{error}");
         2
     })
@@ -156,7 +152,7 @@ fn audit_browser(args: &Args) -> i32 {
 
 fn build_dart_preview(args: &Args) -> i32 {
     let dir = args.value("--build-dart-preview").unwrap_or_default();
-    let Some(sdk) = args.path("--flutter-sdk").or_else(|| crate::localrun::detect_sdks("").first().map(|s| s.path.clone())) else {
+    let Some(sdk) = args.path("--flutter-sdk").or_else(|| crate::run::localrun::detect_sdks("").first().map(|s| s.path.clone())) else {
         return fail(1, "Flutter SDK not found: install Flutter or give it with --flutter-sdk <folder>");
     };
     let project = match args.value("--project") {
@@ -224,7 +220,7 @@ fn dump_flutterflow(args: &Args) -> i32 {
     }
     for page in project.pages.iter().filter(|p| p.name == *name) { println!("page {} bar={:?}", page.name, page.app_bar.as_ref().map(|b| (&b.title, b.toolbar_height))); dump(&page.root, 1); }
     for c in project.components.iter().filter(|c| c.name == *name) { println!("component {}", c.name); dump(&c.root, 1); }
-    for (k, v) in project.settings.iter().filter(|(k, _)| k.starts_with(crate::project_setting::theme::PREFIX) || k.starts_with(crate::project_setting::navbar::PREFIX)) { println!("setting {k} = {v}"); }
+    for (k, v) in project.settings.iter().filter(|(k, _)| k.starts_with(crate::core::project_setting::theme::PREFIX) || k.starts_with(crate::core::project_setting::navbar::PREFIX)) { println!("setting {k} = {v}"); }
     0
 }
 
