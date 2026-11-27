@@ -2,7 +2,7 @@
 date: 2026-11-27
 type: fonctionnalite
 cible: téléchargement des médias des modèles (port Rust de scripts/marketplace/assets.py)
-statut: ouvert
+statut: integre
 ---
 
 ## Observation
@@ -33,3 +33,11 @@ l’index existant en ajout seulement.
 ## Critère de vérification
 
 `fullapp --marketplace-pages-bench <zips> --assets <cache>` : « not on this computer: 0 ».
+
+## Intégration (27/11, branche marketplace-import-final)
+
+Le téléchargeur Rust accepte toute adresse d'un champ d'image (y compris un paramètre de composant de type ImagePath,
+reconnu par sa clé), quel que soit l'hôte et la fin (`image.axd`), et ne la garde que si elle sert une image, une
+animation ou une police ; les anciennes images aléatoires (« 500x500?mot ») sont celles d'Unsplash Source, service
+fermé, classées mortes. `fullapp --marketplace-assets marketplace-local` a ajouté 7 médias (dont les trois hôtes) ;
+`--marketplace-pages-bench marketplace-local` : « not on this computer: 0 », 76 adresses mortes.

@@ -2,7 +2,7 @@
 date: 2026-11-27
 type: fonctionnalite
 cible: scripts/marketplace/native.py (et son portage Rust), src/library_page.rs
-statut: ouvert
+statut: integre
 ---
 
 ## Observation
@@ -25,3 +25,9 @@ projet (nom, type, valeur par défaut), comme Publish as Library les garde.
 
 FloggerLib cloné : Réglages › Library Values liste `appName`, `printClassName`… avec leur type ; `lib/library_values.dart`
 les déclare typés.
+
+## Intégration (27/11, branche marketplace-import-final)
+
+`library-values.yaml` (écrit par le portage Rust) est lu par `ff_import_data::library_values` : nom, type, valeur par
+défaut (un enum par le nom de sa valeur), nullabilité, dans Réglages › Library Values ; `lib/library_values.dart` les
+déclare typés. FloggerLib : `appName` (String), `printClassName`… (Boolean), `bufferSize` (Integer) ; compile sans erreur.

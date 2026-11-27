@@ -242,6 +242,12 @@ et les sources `templates/<id>.pbtxt`. Tout le chemin est en Rust, dans `src/mar
 5. `catalog` donne à la page Templates ses fiches ; les vignettes sont faites une fois dans le cache de FullApp
    (`marketplace-thumbnails/`).
 
+Les fichiers de code personnalisé (« Add Code File », `custom-code-files/`) sont des sources de la catégorie
+`sources::CODE_FILES`, exportées en `lib/custom_code/<nom>` avec leurs imports relatifs dits depuis `lib`
+(`sources::rooted_imports`) ; les Library Values d'une bibliothèque (`library-values.yaml`) sont celles de
+Réglages › Library Values ; les dossiers de l'explorateur viennent de `folders.yaml` ; les nombres d'un widget pris à
+une constante ou à un design token ont leur valeur (`ff_import_values`).
+
 Aucune archive intermédiaire : `fullapp/` n’est plus lu. Python ne sert plus qu’aux scripts de collecte
 (`download.py`, `catalog.mjs`, `build.py`, `metadata.py`, galerie HTML), hors du chemin d’import.
 
@@ -265,19 +271,22 @@ d’archives `<id>.zip`. Le cache des médias (`index.json`, `errors.json` des a
 Le schéma proto n’est pas publié : `schema.json` a été appris des 629 modèles, présents à la fois en binaire et en
 JSON (`decoded/`, écrit autrefois par les classes Dart). `learn` ne sert qu’avec un tel dossier `decoded/`.
 
-Contrôles des 629 modèles (Rust, reproductibles ; les zips d'un dossier `<zips>`, le cache des médias en
-`<zips>/../template-assets`) :
+Contrôles des 629 modèles (Rust, reproductibles ; les sources de `marketplace-local` comme les bancs, ou encore un
+dossier d'archives `<id>.zip` avec le cache des médias en `<zips>/../template-assets`) :
 
 ```sh
 # compilation : chaque modèle importé (« Clone for Free »), exporté, ses paquets résolus (`flutter pub get`, puis
 # pub.dev, puis ses dépendances propres à toute version), `dart analyze` ; --build-web all|<1 sur n>|<id>,… compile
 # aussi l'app web. Statut non nul s'il reste une erreur Dart. Le projet d'un modèle est supprimé après mesure (le code
 # d'un modèle en erreur reste, sans paquets ni build). Plusieurs modèles à la fois (--jobs, défaut : cœurs - 2).
-./target/debug/fullapp --marketplace-compile <zips> --work <dossier> [--jobs 12] [--only <id>,…] [--build-web 10] [--json rapport.json]
+./target/debug/fullapp --marketplace-compile marketplace-local --work <dossier> [--jobs 12] [--only <id>,…] [--build-web 10] [--json rapport.json]
 # inventaire de conformité : chaque type de widget, propriété, déclencheur, action et source de valeur des modèles,
 # avec (a) lu à l'import, (b) dessiné sur le canevas et dans l'aperçu, (c) montré dans le panneau, (d) exporté —
-# mesurés en changeant une occurrence dans son archive et en comparant import, dessin, panneau et code.
-./target/debug/fullapp --conformity <zips> [--jobs 4] [--markdown conformite.md] [--json conformite.json] [--no-ui]
+# mesurés en changeant une occurrence dans son archive et en comparant import, dessin, panneau et code. Une propriété
+# est mesurée là où sa valeur n'est pas la plus courante (souvent le défaut), changée en une autre valeur des modèles,
+# puis dans deux autres modèles si elle n'y est pas lue ; le canevas et l'aperçu sont comparés à leurs images (textes et
+# calques rastérisés), pas seulement à leurs formes.
+./target/debug/fullapp --conformity marketplace-local [--jobs 4] [--markdown conformite.md] [--json conformite.json] [--no-ui]
 ```
 
 ## Commandes de développement
