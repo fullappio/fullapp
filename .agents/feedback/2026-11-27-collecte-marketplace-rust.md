@@ -2,7 +2,7 @@
 date: 2026-11-27
 type: fonctionnalite
 cible: scripts/marketplace (download.py, catalog.mjs, build.py, metadata.py), src/marketplace_import
-statut: ouvert
+statut: integre
 ---
 
 ## Observation
@@ -39,3 +39,9 @@ alors un dossier `decoded/` refait avec les classes Dart du SDK de FlutterFlow, 
 
 `fullapp --marketplace-update marketplace-local` refait un dossier identique à celui des scripts (mêmes fiches,
 mêmes sources, mêmes médias), puis `--marketplace-bench marketplace-local` donne les mêmes chiffres.
+
+## Intégration (27/11)
+
+`src/marketplace_import/update.rs` : `fullapp --marketplace-update` et Templates › « Update marketplace ». Dossier neuf
+refait identique à la collecte des scripts (sources, images, `checksums.json`, `decode-report.json` octet pour octet ;
+seuls changent les fiches publiées depuis et les compteurs), bancs inchangés. Scripts et galerie HTML supprimés.

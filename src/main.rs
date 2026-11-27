@@ -373,6 +373,16 @@ fn main() -> eframe::Result<()> {
         if let Err(e) = marketplace_import::assets::cli(&args[i + 1..]) { eprintln!("{e}"); std::process::exit(1); }
         return Ok(());
     }
+    // --marketplace-update [<marketplace-local>] [--workers N] [--rate R] [--refresh] [--no-media] [--json <report>]: the
+    // marketplace folder brought up to date from the marketplace (crate::marketplace_import::update); a non-zero status
+    // when a check fails.
+    if let Some(i) = args.iter().position(|a| a == "--marketplace-update") {
+        match marketplace_import::update::cli(&args[i + 1..], dashboard::local_marketplace::catalog_root()) {
+            Ok(true) => return Ok(()),
+            Ok(false) => std::process::exit(1),
+            Err(e) => { eprintln!("{e}"); std::process::exit(2); }
+        }
+    }
     // --marketplace-parity <marketplace-local> <folder of archives>: the Rust import against archives made otherwise
     // (crate::marketplace_import::parity).
     if let Some(i) = args.iter().position(|a| a == "--marketplace-parity") {

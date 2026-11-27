@@ -157,12 +157,14 @@ fn thumbnails_dir() -> PathBuf {
 }
 
 /// The cover thumbnail of a listing (360 × 230 at most, JPEG), made from `cover` (a file of the marketplace's media)
-/// when it is missing or older than the cover; None when the picture can't be read.
+/// when it is missing or older than the cover; None when the picture can't be read. It is named by the cover too
+/// (`<id>-<start of the cover's name>.jpg`): a new cover (« Update marketplace ») gets its own.
 pub fn thumbnail(id: &str, cover: &Path) -> Option<PathBuf> {
     if !valid_id(id) {
         return None;
     }
-    let out = thumbnails_dir().join(format!("{id}.jpg"));
+    let stem: String = cover.file_stem().map(|s| s.to_string_lossy().chars().filter(char::is_ascii_alphanumeric).take(12).collect()).unwrap_or_default();
+    let out = thumbnails_dir().join(format!("{id}-{stem}.jpg"));
     let modified = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
     if let (Some(t), Some(c)) = (modified(&out), modified(cover)) {
         if t >= c {

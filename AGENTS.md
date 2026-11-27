@@ -240,7 +240,14 @@ et les sources `templates/<id>.pbtxt`. Tout le chemin est en Rust, dans `src/mar
 4. `ff_import::marketplace_project_at` les importe (« Clone for Free », Test Live, les deux bancs) ; `assets` télécharge
    d’abord les médias qui manquent au cache (en parallèle, reprenable, sans réseau si tout est en cache) ;
 5. `catalog` donne à la page Templates ses fiches ; les vignettes sont faites une fois dans le cache de FullApp
-   (`marketplace-thumbnails/`).
+   (`marketplace-thumbnails/`, une par couverture) ;
+6. `update` met le dossier à jour depuis la marketplace elle-même, sans compte (Dashboard › Templates › « Update
+   marketplace », ou « Download the marketplace » s’il n’y a pas encore de dossier ; `fullapp --marketplace-update`) :
+   catalogue public (Firestore `marketplace_items` publiés, total vérifié, `readTime` figé), sources `.pbtxt` des
+   modèles gratuits nouvelles ou dont la fiche a changé (version, `last_updated` ; `sources-state.json`), images des
+   fiches manquantes, puis contrôles (sources lues par `proto::decode` sans champ inconnu du schéma, images présentes,
+   `checksums.json`, `decode-report.json`) et rapport `update-report.json`. Parallèle, débit limité, reprenable ;
+   `catalog.json` et `free-sources.json` sont écrits en dernier.
 
 Les fichiers de code personnalisé (« Add Code File », `custom-code-files/`) sont des sources de la catégorie
 `sources::CODE_FILES`, exportées en `lib/custom_code/<nom>` avec leurs imports relatifs dits depuis `lib`
@@ -248,14 +255,19 @@ Les fichiers de code personnalisé (« Add Code File », `custom-code-files/`) s
 Réglages › Library Values ; les dossiers de l'explorateur viennent de `folders.yaml` ; les nombres d'un widget pris à
 une constante ou à un design token ont leur valeur (`ff_import_values`).
 
-Aucune archive intermédiaire : `fullapp/` n’est plus lu. Python ne sert plus qu’aux scripts de collecte
-(`download.py`, `catalog.mjs`, `build.py`, `metadata.py`, galerie HTML), hors du chemin d’import.
+Aucune archive intermédiaire : `fullapp/` n’est plus lu. Plus aucun script : la collecte (`download.py`,
+`catalog.mjs`, `build.py`, `metadata.py`) est en Rust, et la galerie HTML (`index.html`, `data.js`…) est retirée — la
+page Templates de FullApp la remplace. `visible-prices.json` (relevé fait au navigateur le 26/11) n’est plus produit
+ni lu.
 
 ```sh
 ./target/debug/fullapp --marketplace-bench marketplace-local [--only <id>,…] [--json rapport.json] [--export <dossier>]
 # erreurs du panneau des problèmes, comme « Clone for Free » ; --export écrit le code Flutter de chaque modèle
 # (dans un projet fait avant par `flutter create --platforms=web --empty`) pour flutter analyze / build web
 ./target/debug/fullapp --marketplace-pages-bench marketplace-local [--assets <cache>] [--json rapport.json]
+./target/debug/fullapp --marketplace-update [marketplace-local] [--workers 8] [--rate 25] [--refresh] [--no-media] [--json rapport.json]
+# met le dossier à jour (créé s’il manque) ; statut 1 si un contrôle échoue. Complet dans un dossier neuf : ≈ 17 min
+# (9,3 Go) ; ensuite ≈ 17 s quand rien n’a changé. Ne pas le lancer sur un dossier de liens vers une copie partagée.
 ./target/debug/fullapp --marketplace-assets marketplace-local [--workers 16] [--refresh] [--retry-dead]   # médias de tous les modèles
 ./target/debug/fullapp --marketplace-schema check marketplace-local   # décodeur contre decoded/*.json : 629 / 629
 ./target/debug/fullapp --marketplace-schema learn marketplace-local   # réapprend schema.json et legacy_tags.json

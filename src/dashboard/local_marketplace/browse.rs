@@ -131,7 +131,9 @@ pub(super) fn draw(state: &mut State, ui: &mut Ui, p: Palette, catalog: &Catalog
         ui.add_space(90.0);
         ui.label(RichText::new("Templates").font(super::super::bold(26.0)).color(p.text));
         ui.label(RichText::new("Start from a working app. Every template opens as a full project that is yours to change.").color(p.muted));
-        ui.add_space(12.0);
+        ui.add_space(8.0);
+        super::update::bar(state,ui,p,Some(&catalog.root),"Update marketplace");
+        ui.add_space(8.0);
         ui.horizontal_wrapped(|ui| {
             let width=(ui.available_width()-176.0).clamp(110.0,380.0);
             let response=ui.add_sized([width,32.0], egui::TextEdit::singleline(&mut state.query)

@@ -2,7 +2,7 @@
 
 ## Point de départ du 26 novembre 2026
 
-La [galerie locale](marketplace-local/index.html) s’ouvre directement dans un navigateur. La recherche, les filtres, les fiches, les photos et les deux téléchargements de source fonctionnent sur disque. Pour les 171 fiches sans prix dans l’index, le navigateur a chargé individuellement la fiche publique et vérifié son nom et la mention « Free ». Le [relevé des prix affichés](marketplace-local/visible-prices.json) rattache les 171 résultats à cet instantané. Les deux filtres « prix nul explicite » et « source locale » permettent de retrouver les deux périmètres.
+La galerie HTML du 26/11 (`marketplace-local/index.html`) est retirée le 27/11 : la page Templates de FullApp (recherche, filtres, fiches, photos, « Clone for Free », Test Live) la remplace. Pour les 171 fiches sans prix dans l’index, le navigateur avait chargé la fiche publique et vérifié la mention « Free » (`visible-prices.json`, relevé de cet instantané, plus produit ni lu) ; FullApp tient pour gratuite une fiche sans prix ou à prix nul, comme la marketplace.
 
 | Élément livré | Inventaire |
 |---|---:|
@@ -45,16 +45,13 @@ Les lots 3 et 5 peuvent avancer après identification de leurs entrées respecti
 - **Services exploités par FlutterFlow** — Pour la compilation distante, l’IA hébergée, la collaboration et la distribution, établir les contrats observables et développer les équivalents locaux. Les sources serveur, poids des modèles hébergés, états internes et historiques absents des exports restent de disponibilité inconnue. Le plan mesure la parité par les comportements visibles.
 - **Émulateurs existants** — Réutiliser la [campagne E2E du dépôt](docs/mesures/emulate-e2e-20261125.md). Les essais actuels couvrent notamment Auth/Firestore et les contrats de plusieurs intégrations. Pour RLS, prévoir une instance PostgreSQL/Supabase appliquant réellement les politiques. Pour Apple et Google, distinguer test de contrat, signature, upload et publication.
 
-## Rejouer la collecte
+## Mettre la marketplace à jour
 
-Depuis la racine du dépôt `app`, conserver d’abord l’instantané actuel si son historique compte. Les commandes régénèrent la vue courante. `FF_SDK` désigne le dossier d’un SDK FlutterFlow préparé avec son `.dart_tool/package_config.json`. Le décodage initial a utilisé le SDK local `3f3a18e5` et le Dart 3.13.7 de FlutterFlow Desktop.
+FullApp fait elle-même la collecte, en Rust (`src/marketplace_import/update.rs`), sans compte : Dashboard › Templates › « Update marketplace » (progression, arrêt, rapport ; la page se recharge ensuite), ou :
 
 ```sh
-rtk proxy node scripts/marketplace/catalog.mjs
-rtk proxy python3 scripts/marketplace/download.py sources --refresh
-rtk proxy python3 scripts/marketplace/download.py media
-rtk proxy python3 scripts/marketplace/build.py
+./target/debug/fullapp --marketplace-update marketplace-local   # [--workers 8] [--rate 25] [--refresh] [--no-media] [--json rapport.json]
 ./target/debug/fullapp --marketplace-assets marketplace-local
 ```
 
-Vérifier les rapports `sources-errors.json`, `media-errors.json` et `decode-report.json` après chaque capture. Le collecteur reprend les médias manquants et `--refresh` recharge les objets déjà présents. Les téléchargements passent par des fichiers temporaires. Pour transférer la galerie sur une autre machine, copier **tout le dossier** `marketplace-local/`, puis ouvrir `index.html`. Les fichiers .pbtxt et JSON sont les sources du modèle. FullApp ouvre désormais le catalogue dans Templates → Marketplace. « Create project from template » crée une copie éditable par l’importeur natif. Le filtre « Free templates » sélectionne les modèles installables. FullApp décode les sources `.pbtxt` elle-même (`src/marketplace_import`, schéma appris `schema.json`) et fait ses vignettes ; `decode.dart` et `native.py` ont été retirés (`decoded/` reste la référence du schéma). `build.py` lit encore `decode-report.json` de la collecte d’origine. La fidélité des widgets, des actions et les builds restent à qualifier par projet.
+La mise à jour lit le catalogue public à un instant Firestore commun (agrégat puis pagination, même total), télécharge les sources des modèles gratuits nouvelles ou dont la fiche a changé et les images manquantes (8 à la fois, 25 requêtes par seconde au plus, attente sur 429/503, fichiers temporaires), puis contrôle chaque source (décodée par `proto::decode`, aucun champ inconnu du schéma appris) et chaque image. Rapports : `update-report.json` (fiches nouvelles, retirées, modifiées, prix, avis, sources, images, durées), `sources-errors.json`, `media-errors.json`, `checksums.json`, `decode-report.json`. `--refresh` retélécharge toutes les sources. Mesure du 27/11 sur mabzawork, dossier neuf : 16 min 33 s (9,3 Go, 1 944 fiches, 629 sources, 14 781 images) ; mêmes sources et mêmes images octet pour octet que la collecte du 26/11 (4 fiches payantes publiées depuis, 43 compteurs de téléchargements changés), `checksums.json` et `decode-report.json` identiques ; seconde passe : 17 s. Un champ que FlutterFlow ajouterait au proto est signalé comme problème : il faudrait alors un dossier `decoded/` refait avec les classes Dart du SDK, puis `--marketplace-schema learn`.

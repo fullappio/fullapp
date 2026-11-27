@@ -10,7 +10,8 @@
 //! 4. `ff_import::marketplace_project_at` reads them as « Clone for Free » and Test Live do; `assets` keeps the
 //!    templates' pictures, animations and fonts in the cache it reads them from.
 //!
-//! `catalog` gives the Templates page its listings.
+//! `catalog` gives the Templates page its listings; `update` brings the folder up to date from the marketplace itself
+//! (its catalogue, the free templates' sources, the listings' pictures, and their checks).
 
 pub mod assets;
 pub mod catalog;
@@ -21,6 +22,7 @@ pub mod logic;
 pub mod migrate;
 pub mod parity;
 pub mod proto;
+pub mod update;
 
 use files::Item;
 use json::J;

@@ -297,12 +297,52 @@ pub fn dumps(v: &J) -> String {
 }
 
 fn write_json(v: &J, out: &mut String) {
+    write_any(v, out, false);
+}
+
+/// The value as JavaScript's `JSON.stringify(v)` writes it (the catalogue's files, as the former Node collector wrote
+/// them): numbers as JavaScript writes them, NaN and infinities as null.
+pub fn dumps_js(v: &J) -> String {
+    let mut out = String::new();
+    write_any(v, &mut out, true);
+    out
+}
+
+/// JavaScript's `Number.prototype.toString()` of a finite number: the shortest digits that read back the same,
+/// without exponent from 1e-6 up to 1e21.
+pub fn js_number(f: f64) -> String {
+    if f == 0.0 {
+        return "0".into();
+    }
+    if !f.is_finite() {
+        return "null".into();
+    }
+    let sci = format!("{:e}", f.abs());
+    let (mantissa, exp) = sci.split_once('e').unwrap_or((&sci, "0"));
+    let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
+    let k = digits.len() as i32;
+    let n = exp.parse::<i32>().unwrap_or(0) + 1;
+    let body = if k <= n && n <= 21 {
+        format!("{digits}{}", "0".repeat((n - k) as usize))
+    } else if 0 < n && n <= 21 {
+        format!("{}.{}", &digits[..n as usize], &digits[n as usize..])
+    } else if -6 < n && n <= 0 {
+        format!("0.{}{digits}", "0".repeat((-n) as usize))
+    } else {
+        let mantissa = if k == 1 { digits.clone() } else { format!("{}.{}", &digits[..1], &digits[1..]) };
+        format!("{mantissa}e{}{}", if n - 1 >= 0 { "+" } else { "-" }, (n - 1).abs())
+    };
+    if f < 0.0 { format!("-{body}") } else { body }
+}
+
+fn write_any(v: &J, out: &mut String, js: bool) {
     match v {
         J::Null => out.push_str("null"),
         J::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
         J::Int(i) => {
             let _ = write!(out, "{i}");
         }
+        J::Float(f) if js => out.push_str(&js_number(*f)),
         J::Float(f) if f.is_nan() => out.push_str("NaN"),
         J::Float(f) if f.is_infinite() => out.push_str(if *f > 0.0 { "Infinity" } else { "-Infinity" }),
         J::Float(f) => out.push_str(&float_repr(*f)),
@@ -313,7 +353,7 @@ fn write_json(v: &J, out: &mut String) {
                 if i > 0 {
                     out.push(',');
                 }
-                write_json(x, out);
+                write_any(x, out, js);
             }
             out.push(']');
         }
@@ -325,7 +365,7 @@ fn write_json(v: &J, out: &mut String) {
                 }
                 write_str(k, out);
                 out.push(':');
-                write_json(x, out);
+                write_any(x, out, js);
             }
             out.push('}');
         }
@@ -629,6 +669,15 @@ mod tests {
             (-2.5, "-2.5"), (123.456, "123.456"), (1.5e-7, "1.5e-07"), (0.4000000059604645, "0.4000000059604645"), (514.81817626953125, "514.8181762695312"), (1107.6363525390625, "1107.6363525390625"), (1e22, "1e+22"), (12345678901234567.0, "1.2345678901234568e+16")] {
             assert_eq!(float_repr(f), s, "{f}");
         }
+    }
+
+    #[test]
+    fn numbers_are_written_as_javascript_writes_them() {
+        for (f, s) in [(1.0, "1"), (4.5, "4.5"), (-2.25, "-2.25"), (4.666666666666667, "4.666666666666667"), (1e21, "1e+21"), (1e20, "100000000000000000000"),
+            (0.000001, "0.000001"), (1.5e-7, "1.5e-7"), (123.456, "123.456"), (0.1, "0.1")] {
+            assert_eq!(js_number(f), s, "{f}");
+        }
+        assert_eq!(dumps_js(&loads(r#"{"b":[1,2.0,4.5],"a":"é"}"#).unwrap()), r#"{"b":[1,2,4.5],"a":"é"}"#);
     }
 
     #[test]

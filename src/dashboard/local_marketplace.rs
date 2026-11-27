@@ -15,6 +15,7 @@ use std::{
 
 mod browse;
 mod detail;
+mod update;
 const PAGE_SIZE: usize = 18;
 
 #[derive(Deserialize)]
@@ -189,6 +190,9 @@ pub(crate) struct State {
     test_live: std::collections::HashMap<String, Arc<crate::test_live::Instance>>,
     /// The custom Flutter SDK of Local Run, handed to Test Live.
     flutter_sdk: String,
+    /// « Update marketplace » running, and its last report (or why it failed).
+    update: Option<update::Job>,
+    update_result: Option<Result<String, String>>,
 }
 
 impl State {
@@ -210,6 +214,7 @@ impl State {
 pub(super) fn show(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
     app.dashboard.marketplace.flutter_sdk.clone_from(&app.local.custom_sdk);
     let state = &mut app.dashboard.marketplace;
+    update::poll(state);
     let catalog = state
         .catalog
         .get_or_insert_with(|| Catalog::locate().map(Arc::new))
@@ -256,6 +261,9 @@ pub(super) fn show(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
         Err(message) => {
             ui.add_space(88.0);
             ui.label(message);
+            // No marketplace folder yet: FullApp can make one in its data from the marketplace itself.
+            let fresh = crate::brand::data_dir().join("marketplace-local");
+            update::bar(state, ui, p, Some(&fresh), "Download the marketplace");
             if ui.button("Choose marketplace folder…").clicked() {
                 if let Some(path) = crate::file_dialog::FileDialog::new().pick_folder() {
                     let result = Catalog::read(&path);
@@ -339,16 +347,17 @@ fn paint_cover(ui: &Ui, catalog: &Catalog, item: &Listing, rect: egui::Rect) {
 fn thumbnail(id: &str, cover: &Path) -> Option<PathBuf> {
     use std::collections::HashMap;
     use std::sync::{Mutex, OnceLock};
-    static MADE: OnceLock<Mutex<HashMap<String, Option<PathBuf>>>> = OnceLock::new();
+    // By cover: a listing whose cover changed (« Update marketplace ») gets a new thumbnail.
+    static MADE: OnceLock<Mutex<HashMap<PathBuf, Option<PathBuf>>>> = OnceLock::new();
     let made = MADE.get_or_init(Default::default);
-    if let Some(done) = made.lock().unwrap().get(id) {
+    if let Some(done) = made.lock().unwrap().get(cover) {
         return done.clone();
     }
-    made.lock().unwrap().insert(id.to_string(), None);
+    made.lock().unwrap().insert(cover.to_path_buf(), None);
     let (id, cover) = (id.to_string(), cover.to_path_buf());
     let _ = std::thread::Builder::new().name("marketplace-thumbnail".into()).spawn(move || {
-        let path = crate::marketplace_import::catalog::thumbnail(&id, &cover).unwrap_or(cover);
-        made.lock().unwrap().insert(id, Some(path));
+        let path = crate::marketplace_import::catalog::thumbnail(&id, &cover).unwrap_or_else(|| cover.clone());
+        made.lock().unwrap().insert(cover, Some(path));
     });
     None
 }

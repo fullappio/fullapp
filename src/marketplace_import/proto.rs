@@ -412,6 +412,38 @@ pub fn root_text(bytes: &[u8], schema: &str, name: &str) -> Option<String> {
     found
 }
 
+/// The fields of a serialized `schema` message the learned schema doesn't know at all (`<message context> #<number>`):
+/// a field FlutterFlow added since the schema was learned, which `decode` leaves out. (The fields FlutterFlow's
+/// classes didn't know either are known, without a name.)
+pub fn unknown_fields(bytes: &[u8], schema: &str) -> std::collections::BTreeSet<String> {
+    let mut out = std::collections::BTreeSet::new();
+    unknown_in(Schema::builtin(), bytes, &Path::root(schema), &mut out);
+    out
+}
+
+fn unknown_in(s: &Schema, bytes: &[u8], path: &Path, out: &mut std::collections::BTreeSet<String>) {
+    let Some(fields) = parse(bytes) else { return };
+    let contexts = path.contexts(s.depth);
+    for (tag, w) in fields {
+        let Some(field) = s.field(&contexts, tag) else {
+            out.insert(format!("{} #{tag}", contexts.last().map(String::as_str).unwrap_or("")));
+            continue;
+        };
+        let (Some(name), Wire::Len(b)) = (&field.name, w) else { continue };
+        match field.kind(2) {
+            Some(Kind::Message) => unknown_in(s, b, &path.child(name), out),
+            Some(Kind::Map { value: None, .. }) => {
+                for (t, entry) in parse(b).unwrap_or_default() {
+                    if let (2, Wire::Len(v)) = (t, entry) {
+                        unknown_in(s, v, &path.child(&format!("{name}{{}}")), out);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 /// A template's source read as FlutterFlow's JSON of it, `schema` its message (FFProject, FFWidgetClass,
 /// FFCustomCode).
 pub fn decode(bytes: &[u8], schema: &str) -> Result<J, String> {
