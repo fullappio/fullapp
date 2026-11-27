@@ -191,7 +191,7 @@ pub(crate) fn send_turn(app: &mut FlowApp, ctx: &egui::Context, once: &[String],
         }
     }
     let path = match &flutter {
-        Some((root, _)) => format!("{}:{}", root.join("bin").display(), path_env()),
+        Some((root, _)) => fullapp_platform::tools::path_with(&[root.join("bin")], &[]).to_string_lossy().into_owned(),
         None => path_env(),
     };
     let flutter_root = flutter.as_ref().map(|(r, _)| r.display().to_string()).unwrap_or_default();
@@ -227,18 +227,29 @@ pub(crate) fn send_turn(app: &mut FlowApp, ctx: &egui::Context, once: &[String],
         note_custom_code_errors(&dir, &base_project);
         let before = snapshot(&dir);
         let mut cmd = Command::new(&bin);
-        cmd.args(&argv).current_dir(&dir).env("PATH", &path).env("NO_COLOR", "1").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-        #[cfg(unix)]
-        {
-            use std::os::unix::process::CommandExt;
-            cmd.process_group(0);
-        }
+        cmd.args(&argv).current_dir(&dir).env("PATH", &path).env("NO_COLOR", "1");
         if !flutter_root.is_empty() {
             cmd.env("FLUTTER_ROOT", &flutter_root);
         }
-        let spawned = cmd.spawn();
-        let mut child = match spawned {
-            Ok(c) => c,
+        let errs: Shared<Vec<String>> = Default::default();
+        let (e2, c2, a2) = (errs.clone(), ctx.clone(), activity.clone());
+        let on_err = move |l: String| {
+            *a2.lock().unwrap() = Some(Instant::now());
+            let mut errors = e2.lock().unwrap();
+            if errors.len() == 64 { errors.remove(0); }
+            errors.push(l);
+            c2.request_repaint();
+        };
+        let (output_chat, output_ctx, output_activity) = (chat.clone(), ctx.clone(), activity.clone());
+        let on_out = move |l: String| {
+            *output_activity.lock().unwrap() = Some(Instant::now());
+            let lines = parse(a, &l);
+            let mut c = output_chat.lock().unwrap();
+            append_lines(&mut c, lines, !l.trim_start().starts_with('{'));
+            output_ctx.request_repaint();
+        };
+        let streaming = match fullapp_agent::run::stream(cmd, &child_slot, on_out, on_err) {
+            Ok(s) => s,
             Err(e) => {
                 chat.lock().unwrap().push(line(Role::Error, format!("Failed to start {}: {e}", a.name())));
                 *running.lock().unwrap() = false;
@@ -246,40 +257,12 @@ pub(crate) fn send_turn(app: &mut FlowApp, ctx: &egui::Context, once: &[String],
                 return;
             }
         };
-        let out = child.stdout.take();
-        let err = child.stderr.take();
-        *child_slot.lock().unwrap() = Some(child);
-        let errs: Shared<Vec<String>> = Default::default();
-        let (e2, c2, a2) = (errs.clone(), ctx.clone(), activity.clone());
-        let eh = std::thread::spawn(move || {
-            if let Some(e) = err {
-                for l in BufReader::new(e).lines().map_while(Result::ok) {
-                    *a2.lock().unwrap() = Some(Instant::now());
-                    let mut errors = e2.lock().unwrap();
-                    if errors.len() == 64 { errors.remove(0); }
-                    errors.push(l);
-                    c2.request_repaint();
-                }
-            }
-        });
-        let (output_chat, output_ctx, output_activity) = (chat.clone(), ctx.clone(), activity.clone());
-        let oh = std::thread::spawn(move || {
-        if let Some(o) = out {
-            for l in BufReader::new(o).lines().map_while(Result::ok) {
-                *output_activity.lock().unwrap() = Some(Instant::now());
-                let lines = parse(a, &l);
-                let mut c = output_chat.lock().unwrap();
-                append_lines(&mut c, lines, !l.trim_start().starts_with('{'));
-                output_ctx.request_repaint();
-            }
-        }
-        });
         let start = Instant::now();
         let mut observed_hash = written_hash.clone();
         let mut last_scan = Instant::now() - Duration::from_secs(1);
         let mut cancelled = false;
         let mut timeout = false;
-        let code = loop {
+        let code = streaming.wait(|| {
             // Poll independently of stdout: MCP can save a page without producing an agent event.
             if last_scan.elapsed() >= Duration::from_millis(300) {
                 if publish_project(&dir, &base_project, &mut observed_hash, &pending, false) {
@@ -291,34 +274,8 @@ pub(crate) fn send_turn(app: &mut FlowApp, ctx: &egui::Context, once: &[String],
             cancelled |= *stop_requested.lock().unwrap();
             let idle = activity.lock().unwrap().map(|t| t.elapsed()).unwrap_or_default();
             timeout |= idle >= Duration::from_secs(180) || start.elapsed() >= Duration::from_secs(900);
-            let mut slot = child_slot.lock().unwrap();
-            let Some(child) = slot.as_mut() else { break None };
-            if cancelled || timeout { terminate_agent(child); }
-            match child.try_wait() {
-                Ok(Some(status)) => {
-                    // Also release pipes inherited by background commands after a normal CLI exit.
-                    terminate_agent(child);
-                    slot.take();
-                    break status.code();
-                }
-                Err(_) => {
-                    terminate_agent(child);
-                    let _ = child.wait();
-                    slot.take();
-                    break None;
-                }
-                Ok(None) => {}
-            }
-            drop(slot);
-            std::thread::sleep(Duration::from_millis(50));
-        };
-        // Never wait forever for a detached descendant that deliberately changed its process group.
-        let drain = Instant::now();
-        while (!eh.is_finished() || !oh.is_finished()) && drain.elapsed() < Duration::from_millis(500) {
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        if eh.is_finished() { let _ = eh.join(); }
-        if oh.is_finished() { let _ = oh.join(); }
+            !(cancelled || timeout)
+        });
         publish_project(&dir, &base_project, &mut observed_hash, &pending, true);
         let errs = errs.lock().unwrap().clone();
         let mut c = chat.lock().unwrap();
@@ -380,10 +337,13 @@ pub(crate) fn test(app: &mut FlowApp, i: usize, ctx: &egui::Context) {
     app.ai.status.lock().unwrap()[i].testing = true;
     let (status, ctx) = (app.ai.status.clone(), ctx.clone());
     std::thread::spawn(move || {
-        let res = run_for(Command::new(&bin).args(&argv).current_dir(&dir).env("NO_COLOR", "1"), 180);
+        let mut cmd = Command::new(&bin);
+        cmd.args(&argv).current_dir(&dir).env("NO_COLOR", "1");
+        let res = fullapp_agent::run::run(cmd, fullapp_agent::run::Options::timeout(Duration::from_secs(180)));
         let r = match res {
-            None => (false, "No answer within 3 minutes.".to_string()),
-            Some((code, out)) => {
+            Err(_) => (false, "No answer within 3 minutes.".to_string()),
+            Ok(output) => {
+                let (code, out) = (output.code.unwrap_or(-1), output.text());
                 let text: String = out.lines().flat_map(|l| parse(a, l)).filter(|l| matches!(l.role, Role::Agent | Role::Delta)).map(|l| l.text).collect::<Vec<_>>().join(" ");
                 if code == 0 && text.to_uppercase().contains("OK") {
                     (true, "Connected: the agent answered.".to_string())
@@ -406,14 +366,6 @@ pub(crate) fn test(app: &mut FlowApp, i: usize, ctx: &egui::Context) {
     });
 }
 
-/// Open Terminal in the project folder running a command (installing or signing in needs the person).
 pub(crate) fn in_terminal(dir: &Path, command: &str) {
-    let _ = std::fs::create_dir_all(dir);
-    let script = format!("cd {} && {}", shell_quote(&dir.display().to_string()), command);
-    let osa = format!("tell application \"Terminal\"\nactivate\ndo script \"{}\"\nend tell", script.replace('\\', "\\\\").replace('"', "\\\""));
-    let _ = Command::new("/usr/bin/osascript").arg("-e").arg(osa).spawn();
-}
-
-pub(crate) fn shell_quote(s: &str) -> String {
-    format!("'{}'", s.replace('\'', "'\\''"))
+    let _ = fullapp_agent::status::open_in_terminal(Some(dir), command);
 }

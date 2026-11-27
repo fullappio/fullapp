@@ -1,4 +1,5 @@
 use super::*;
+use std::path::PathBuf;
 
 fn agent_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("fullapp-check-{name}-{}", std::process::id()));

@@ -69,9 +69,7 @@ pub struct Job {
 
 impl Job {
     pub fn stop(&self) {
-        if let Some(mut c) = self.child.lock().unwrap().take() {
-            let _ = c.kill();
-        }
+        fullapp_agent::run::stop(&self.child);
     }
 }
 

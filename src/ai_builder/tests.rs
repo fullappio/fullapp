@@ -153,6 +153,8 @@ fn synthetic_paste_requires_more_than_point_three_seconds() {
     assert!(builder.accept_synthetic_paste(start + std::time::Duration::from_millis(301)));
 }
 use super::*;
+use egui::vec2;
+use std::path::Path;
 
 #[test]
 fn commands_and_events() {

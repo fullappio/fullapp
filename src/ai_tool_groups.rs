@@ -40,7 +40,7 @@ fn name(line: &Line) -> &str {
 fn mcp_name(name: &str) -> Option<String> {
     if let Some(tool) = name.strip_prefix("project_") { return Some(tool.into()); }
     let (_, tool) = name.strip_prefix("mcp__")?.split_once("__")?;
-    Some(tool.into())
+    Some(crate::mcp::unprefixed(tool).into())
 }
 
 fn inspection(name: &str) -> bool {

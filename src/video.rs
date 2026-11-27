@@ -26,13 +26,8 @@ pub enum State {
     Error(String),
 }
 
-/// ffmpeg or ffprobe: Homebrew's, /usr/local's, or on PATH.
 fn tool(name: &str) -> Option<std::path::PathBuf> {
-    for dir in ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"] {
-        let p = std::path::Path::new(dir).join(name);
-        if p.exists() { return Some(p); }
-    }
-    std::env::var_os("PATH").and_then(|paths| std::env::split_paths(&paths).map(|d| d.join(name)).find(|p| p.exists()))
+    fullapp_platform::tools::find_tool(name)
 }
 
 fn ok_source(source: &str) -> bool {

@@ -40,12 +40,9 @@ fn home() -> PathBuf {
     std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default()
 }
 
-/// The folders of the PATH, then the usual places of `name`.
 fn candidates(name: &str, extra: Vec<PathBuf>) -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = extra;
-    if let Some(path) = std::env::var_os("PATH") {
-        v.extend(std::env::split_paths(&path).map(|d| d.join(name)));
-    }
+    v.extend(fullapp_platform::tools::search_dirs().into_iter().map(|d| d.join(name)));
     let mut seen = std::collections::HashSet::new();
     v.retain(|p| p.is_file() && seen.insert(p.canonicalize().unwrap_or_else(|_| p.clone())));
     v
@@ -246,16 +243,9 @@ pub fn install(firestore: bool, log: &mut dyn FnMut(String)) -> Result<Status, S
     Ok(status)
 }
 
-/// The PATH for the emulators: the tools' folders first.
 pub fn path_with(tools: &[Option<&Tool>]) -> std::ffi::OsString {
-    let mut dirs: Vec<PathBuf> = tools.iter().flatten().map(|t| t.bin()).collect();
-    if let Some(path) = std::env::var_os("PATH") {
-        dirs.extend(std::env::split_paths(&path));
-    }
-    for d in ["/usr/bin", "/bin", "/usr/sbin", "/sbin"] {
-        dirs.push(PathBuf::from(d));
-    }
-    std::env::join_paths(dirs).unwrap_or_default()
+    let dirs: Vec<PathBuf> = tools.iter().flatten().map(|t| t.bin()).collect();
+    fullapp_platform::tools::path_with(&dirs, &[])
 }
 
 /// JAVA_HOME for a java program (…/bin/java → …).
