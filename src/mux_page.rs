@@ -36,7 +36,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     kit::page(ui, "mux-scroll", |ui, card, x| {
         let o = ui.cursor().top() - 48.5;
         kit::header_chips(ui, x, "Mux Livestream", &[(glyph::PLAY, "Tutorial", TUTORIAL), (glyph::BOOK_OPEN, "Docs", DOCS)], &[("Stream live video with the MuxBroadcast widget.", None)]);
-        let p = &mut app.project;
+        let p = app.project.scope();
         let enabled = on(p);
         if let (_, Some(nv)) = kit::switch_label(ui, x, o + 150.0, Id::new("mux-enable"), "Enable Mux Broadcast", enabled, 42.0) {
             kit::set(p, "mux.enabled", nv.to_string());

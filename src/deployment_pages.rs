@@ -122,15 +122,15 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui, name: &str) -> bool {
             ui.add_space(6.0);
             note(ui, description); ui.add_space(18.0); }
             match name {
-                "Dev Environments" => environments(&mut app.project, ui),
-                "Mobile Deployment" => mobile(&mut app.project, ui),
+                "Dev Environments" => environments(app.project.scope(), ui),
+                "Mobile Deployment" => mobile(app.project.scope(), ui),
                 "Web Deployment" => web(app, ui),
-                _ => library(&mut app.project, ui),
+                _ => library(app.project.scope(), ui),
             }
         }
     });
-    value_dialog(&mut app.project, ui.ctx());
-    environment_dialog(&mut app.project, ui.ctx());
+    value_dialog(app.project.scope(), ui.ctx());
+    environment_dialog(app.project.scope(), ui.ctx());
     true
 }
 
@@ -376,7 +376,7 @@ fn site_hint(name: &str) -> String {
 }
 
 fn web(app: &mut FlowApp, ui: &mut Ui) {
-    current_environment(&mut app.project, ui);
+    current_environment(app.project.scope(), ui);
     if get(&app.project, "platform.web", "false") != "true" {
         crate::settings_ui::banner(ui, LUCIDE_TRIANGLE_ALERT, egui::Color32::from_rgb(0xE8, 0x9B, 0x3A), "Enable web support before publishing.", |_| {});
         ui.add_space(4.0);
@@ -391,7 +391,7 @@ fn web(app: &mut FlowApp, ui: &mut Ui) {
         });
         ui.add_space(8.0);
     }
-    let p = &mut app.project;
+    let p = app.project.scope();
     crate::settings_ui::card(ui, "web-site", "Site", Some(true), "Host your web app with FullApp and test it easily.", |_| {}, |ui| {
         ui.add_space(6.0);
         pair(ui, p, |p, ui| {
@@ -604,7 +604,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.screenshot = None;
-        app.project = Project::blank("Settings");
+        app.project.open(Project::blank("Settings"));
         app.editing = Editing::Page(app.project.pages[0].id);
         app.left = LeftTab::Settings;
         app.schema.settings_sel = crate::settings::SECTIONS.iter().position(|s| s.name == section).unwrap();

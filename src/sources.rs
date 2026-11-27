@@ -135,7 +135,7 @@ pub fn list(app: &mut FlowApp, ui: &mut Ui) {
         for category in categories {
             if ui.button(if cloud { "Firebase Cloud Function" } else { crate::custom::label(category) }).clicked() {
                 let file = crate::custom::new_file(&app.project, category);
-                app.project.custom_code.push(file);
+                app.project.scope().custom_code.push(file);
                 app.schema.code_sel = app.project.custom_code.len() - 1;
                 app.schema.cloud_package_open = false;
                 ui.close();
@@ -146,7 +146,7 @@ pub fn list(app: &mut FlowApp, ui: &mut Ui) {
             let supabase = crate::online_actions::supabase(&app.project);
             if ui.add_enabled(supabase, egui::Button::new("Supabase Edge Function")).on_disabled_hover_text("Supabase Edge Functions run on a Supabase project: enable Supabase in Settings -> Supabase.").clicked() {
                 let file = crate::custom::new_file(&app.project, crate::online_actions::EDGE);
-                app.project.custom_code.push(file);
+                app.project.scope().custom_code.push(file);
                 app.schema.code_sel = app.project.custom_code.len() - 1;
                 app.schema.cloud_package_open = false;
                 ui.close();
@@ -294,7 +294,7 @@ fn cloud_package_editor(app: &mut FlowApp, ui: &mut Ui) {
     let mut package = cloud_package(&app.project);
     let code = Rect::from_min_max(pos2(area.left() + 44.0, rule + 8.0), pos2(area.right() - 10.0, area.bottom() - 6.0));
     let response = ui.put(code, egui::TextEdit::multiline(&mut package).code_editor().frame(false).desired_width(code.width()));
-    if response.changed() { app.project.settings.insert(CLOUD_PACKAGE_KEY.into(), package.clone()); }
+    if response.changed() { app.project.scope().settings.insert(CLOUD_PACKAGE_KEY.into(), package.clone()); }
     let lines = package.lines().count().max(1) as f32;
     for i in 0..lines as usize {
         p.text(pos2(area.left() + 14.0, rule + 20.0 + i as f32 * 15.0), Align2::LEFT_CENTER, (i + 1).to_string(),
@@ -356,7 +356,7 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
     let inspector_width = 340.0_f32.min(area.width() * 0.44);
     let inspector_rect = if cloud { area } else { egui::Rect::from_min_max(egui::pos2(area.right() - inspector_width, area.top()), area.max) };
     let source_rect = egui::Rect::from_min_max(area.min, egui::pos2(inspector_rect.left() - 24.0, area.bottom()));
-    let file = &mut app.project.custom_code[i];
+    let file = &mut app.project.scope().custom_code[i];
     let old_name = file.name.clone();
     ui.scope_builder(egui::UiBuilder::new().id_salt("source_inspector").max_rect(inspector_rect), |ui| {
     ui.set_max_width(inspector_rect.width());
@@ -527,7 +527,7 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
         });
     }
     if let Some((category, old, new)) = renamed {
-        crate::custom::rename_references(&mut app.project, &category, &old, &new);
+        crate::custom::rename_references(app.project.scope(), &category, &old, &new);
         crate::file_editor::rename_editor_references(&mut app.file_editor, &category, &old, &new);
     }
     if dart_preview { app.dart_preview.show(&app.local.custom_sdk); }
@@ -580,7 +580,7 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
                 Editing::Page(id) => id,
                 _ => app.project.initial_page,
             };
-            if let Some(page) = app.project.pages.iter_mut().find(|p| p.id == id) {
+            if let Some(page) = app.project.scope().pages.iter_mut().find(|p| p.id == id) {
                 page.on_load.push(Action::Do(call));
             }
             (crate::actions::FlowTarget::PageLoad(id), Trigger::OnTap)
@@ -629,11 +629,11 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
                 &crate::codegen::pascal(&copy.name),
             );
         }
-        app.project.custom_code.push(copy);
+        app.project.scope().custom_code.push(copy);
         app.schema.code_sel = app.project.custom_code.len() - 1;
     }
     if remove {
-        app.project.custom_code.remove(i);
+        app.project.scope().custom_code.remove(i);
         app.schema.code_sel = 0;
     }
 }
@@ -1272,9 +1272,9 @@ fn create_collection_dialog(app: &mut FlowApp, ctx: &egui::Context) {
     match done {
         Some(true) => {
             let name = name.trim().to_string();
-            if sub { app.project.settings.insert(format!("collection.{name}.subcollection"), "true".into()); }
-            if !description.trim().is_empty() { app.project.settings.insert(format!("collection.{name}.description"), description.trim().to_string()); }
-            app.project.collections.push(DataType { name, fields: vec![], folder: String::new() });
+            if sub { app.project.setup().settings.insert(format!("collection.{name}.subcollection"), "true".into()); }
+            if !description.trim().is_empty() { app.project.setup().settings.insert(format!("collection.{name}.description"), description.trim().to_string()); }
+            app.project.setup().collections.push(DataType { name, fields: vec![], folder: String::new() });
             app.schema.collection_sel = app.project.collections.len() - 1;
             ctx.data_mut(|d| { d.remove::<(String, bool, String)>(key); d.remove::<bool>(egui::Id::new(FIRESTORE_SETTINGS)); d.remove::<String>(error_id); });
         }
@@ -1431,7 +1431,7 @@ pub fn collection_editor(app: &mut FlowApp, ui: &mut Ui) {
         .schema
         .collection_sel
         .min(app.project.collections.len() - 1);
-    let collection = &mut app.project.collections[i];
+    let collection = &mut app.project.setup().collections[i];
     let mut remove = false;
     ui.horizontal(|ui| {
         ui.add(egui::TextEdit::singleline(&mut collection.name).desired_width(240.0));
@@ -1469,7 +1469,7 @@ pub fn collection_editor(app: &mut FlowApp, ui: &mut Ui) {
         collection.fields.remove(j);
     }
     if remove {
-        app.project.collections.remove(i);
+        app.project.setup().collections.remove(i);
         app.schema.collection_sel = 0;
     }
 }

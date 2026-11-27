@@ -356,7 +356,7 @@ mod tests {
         app.page_overview.query.clear();
         frame(&ctx, &mut app, size, vec![]);
         assert!(ctx.read_response(egui::Id::new(("page_overview_card", app.project.pages[0].id))).is_some());
-        app.project.pages.clear();
+        app.project.setup().pages.clear();
         let output = frame(&ctx, &mut app, size, vec![]);
         assert!(output.shapes.iter().any(|shape| matches!(&shape.shape, egui::Shape::Text(text)
             if text.galley.job.text == "No pages yet")));

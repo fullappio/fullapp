@@ -880,11 +880,10 @@ pub fn paint(
 }
 
 pub fn use_image(app: &mut FlowApp, source: String) {
-    if let Some(node) = app
-        .selected_node_mut()
-        .filter(|n| matches!(n.kind, Kind::Image | Kind::CircleImage))
-    {
-        *node.props.image_path_mut() = source;
+    if app.selected_node().is_some_and(|n| matches!(n.kind, Kind::Image | Kind::CircleImage)) {
+        if let Some(mut node) = app.selected_node_mut() {
+            *node.props.image_path_mut() = source;
+        }
     } else {
         app.insert_node(Node::new(Kind::Image).with(|p| *p.image_path_mut() = source), None);
     }
@@ -948,7 +947,7 @@ pub fn library(app: &mut FlowApp, ui: &mut egui::Ui) {
                         match import_file(&file, &directory) {
                             Ok(source) => {
                                 if !app.project.assets.contains(&source) {
-                                    app.project.assets.push(source);
+                                    app.project.scope().assets.push(source);
                                     added += 1;
                                 }
                             }
@@ -1142,7 +1141,7 @@ pub fn library(app: &mut FlowApp, ui: &mut egui::Ui) {
                 });
             });
         if accepted {
-            app.project.assets.retain(|source| !sources.contains(source));
+            app.project.scope().assets.retain(|source| !sources.contains(source));
             selected.retain(|source| !sources.contains(source));
         }
         if accepted || cancelled || !open { pending_delete = None; }
@@ -1444,11 +1443,11 @@ mod tests {
         app.screenshot = None;
         app.left = LeftTab::Media;
         app.selected = None;
-        app.project.assets.clear();
+        app.project.setup().assets.clear();
         for i in 0..6 {
             let path = dir.join(format!("picture-{i}.png"));
             png(&path, [i * 30, 100, 200, 255]);
-            app.project.assets.push(path.to_string_lossy().into_owned());
+            app.project.setup().assets.push(path.to_string_lossy().into_owned());
         }
         let screen = Rect::from_min_size(egui::Pos2::ZERO, vec2(1100.0, 700.0));
         let mut output = None;

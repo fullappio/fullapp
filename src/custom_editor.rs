@@ -456,7 +456,7 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui, index: usize) {
         app.toast("Dart code analyzer restarted");
     }
     if remove {
-        app.project.custom_code.remove(index);
+        app.project.scope().custom_code.remove(index);
         ui.data_mut(|d| d.remove::<Draft>(id));
         crate::file_editor::close(app);
         return;
@@ -467,7 +467,7 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui, index: usize) {
         copy.name = (1..).map(|i| if i == 1 { format!("{}Copy", saved.name) } else { format!("{}Copy{i}", saved.name) }).find(|n| !taken(n)).unwrap();
         if copy.category == "Functions" { crate::custom::managed_function(&crate::codegen::Names::STANDARD, &mut copy); }
         // The copy joins the list; the editor stays on the original (orig/09-finish/15).
-        app.project.custom_code.push(copy);
+        app.project.scope().custom_code.push(copy);
         ui.data_mut(|d| d.insert_temp(id, draft));
         return;
     }
@@ -492,10 +492,10 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui, index: usize) {
             Some(error) => draft.error = Some(error.to_string()),
             None => {
                 if file.name != saved.name {
-                    crate::custom::rename_references(&mut app.project, &file.category, &saved.name, &file.name);
+                    crate::custom::rename_references(app.project.scope(), &file.category, &saved.name, &file.name);
                     crate::file_editor::rename_editor_references(&mut app.file_editor, &file.category, &saved.name, &file.name);
                 }
-                app.project.custom_code[index] = file.clone();
+                app.project.scope().custom_code[index] = file.clone();
                 draft.file = file.clone();
                 draft.base = file.clone();
                 draft.error = None;

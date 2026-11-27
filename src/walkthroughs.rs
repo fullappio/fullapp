@@ -198,7 +198,7 @@ fn list(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
     }
     if let Some(index) = remove {
         all.remove(index);
-        app.project.settings.insert("walk.tours".into(), serde_json::to_string(&all).unwrap());
+        app.project.scope().settings.insert("walk.tours".into(), serde_json::to_string(&all).unwrap());
     }
 }
 
@@ -316,7 +316,7 @@ fn editor(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
     if save {
         let mut all = tours(&app.project);
         match all.iter_mut().find(|t| t.id == d.tour.id) { Some(t) => *t = d.tour.clone(), None => all.push(d.tour.clone()) }
-        app.project.settings.insert("walk.tours".into(), serde_json::to_string(&all).unwrap());
+        app.project.scope().settings.insert("walk.tours".into(), serde_json::to_string(&all).unwrap());
         close(ui.ctx());
         return;
     }
@@ -512,11 +512,11 @@ fn steps(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, x: f32, lx_end: f32) {
             }
             text(ui, pos2(cx, y0 + 141.0), Align2::LEFT_CENTER, "Overlay Color", regular(BODY), MUTED);
             let key = format!("walk.draft.overlay.{id}");
-            app.project.settings.insert(key.clone(), step.overlay.clone());
+            app.project.scope().settings.insert(key.clone(), step.overlay.clone());
             // The pop-up opens right of the steps (the original's place for it here).
             color_field_at(app, ui, &key, Rect::from_min_size(pos2(cx, y0 + 154.0), vec2(131.0, 30.0)), "", "Unset", true, lx_end + 23.0 + 288.0);
             let step = &mut d.tour.steps[i];
-            step.overlay = app.project.settings.remove(&key).unwrap_or_default();
+            step.overlay = app.project.scope().settings.remove(&key).unwrap_or_default();
             text(ui, pos2(cx + 144.0, y0 + 141.0), Align2::LEFT_CENTER, "Skip Alignment", regular(BODY), MUTED);
             let skip: Vec<String> = SKIP_ALIGNMENTS.iter().map(|s| s.to_string()).collect();
             if let Some(v) = dropdown(ui, Id::new(("walk-skip", id)), Rect::from_min_size(pos2(cx + 144.0, y0 + 154.0), vec2(259.0, 30.0)), &step.skip_alignment, "", &skip, None) {

@@ -1593,7 +1593,7 @@ mod tests {
         assert!(page_code(&app).contains("boxShadow: [BoxShadow(blurRadius: 4.0, color: Color(0x33000000), offset: Offset(0.0, 2.0))]"), "{}", page_code(&app));
         // The gradient: Primary at 0, Secondary at 1, an angle of 90.
         let id = n.id;
-        let node = app.project.pages.iter_mut().find(|p| p.name == "SecondPage").unwrap().root.find_mut(id).unwrap();
+        let node = app.project.setup().pages.iter_mut().find(|p| p.name == "SecondPage").unwrap().root.find_mut(id).unwrap();
         *node.props.gradient_mut() = true;
         super::set_gradient_colors(&mut node.props, &super::GRADIENT_DEFAULT.map(crate::model::ColorRef::theme));
         node.props.spec.insert("gradient_stops".into(), "0,1".into());
@@ -1614,7 +1614,7 @@ mod tests {
         let (mut app, shown) = play(r#""Container""#, r#"[{"scroll": -3000, "at": [1440, 600]}, {"click_at": [1562, 544]}]"#);
         assert!(shown.iter().any(|s| s == "Animation Curve") && shown.iter().any(|s| s == "Duration (ms)"), "{shown:?}");
         let id = added(&app, Kind::Container).id;
-        let node = app.project.pages.iter_mut().find(|p| p.name == "SecondPage").unwrap().root.find_mut(id).unwrap();
+        let node = app.project.setup().pages.iter_mut().find(|p| p.name == "SecondPage").unwrap().root.find_mut(id).unwrap();
         node.props.spec.insert("anim_curve".into(), "Linear".into());
         super::set_spec_f32(&mut node.props, "anim_duration", Some(250.0));
         node.props.container_mut().background_image = "https://example.com/a.png".into();

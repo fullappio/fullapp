@@ -204,9 +204,11 @@ pub fn setup_window(app: &mut FlowApp, ctx: &egui::Context) {
         .default_size(vec2(620.0, 540.0)).max_height((ctx.content_rect().height() - 100.0).max(350.0))
         .vscroll(true).show(ctx, |ui| {
         // Configure the home draft without changing or autosaving the last open project.
-        let editor_settings = std::mem::replace(&mut app.project.settings, app.home_ai.settings.clone());
+        let mut settings = std::mem::take(&mut app.home_ai.settings);
+        app.project.swap_settings(&mut settings);
         ai_builder::home_agents_panel(app, ui);
-        app.home_ai.settings = std::mem::replace(&mut app.project.settings, editor_settings);
+        app.project.swap_settings(&mut settings);
+        app.home_ai.settings = settings;
         ui.add_space(12.0);
         ui.label("Your description is kept on the home page. Close this window when you are ready to generate.");
     });
@@ -340,7 +342,7 @@ mod tests {
     #[test]
     fn home_setup_keeps_settings_separate_from_the_last_open_project() {
         let (ctx, mut app) = dashboard();
-        app.project.settings.insert("ai.mode".into(), "plan".into());
+        app.project.setup().settings.insert("ai.mode".into(), "plan".into());
         let before = app.project.clone();
         app.home_ai.setup = true;
         app.home_ai.settings.insert("ai.mode".into(), "edit".into());

@@ -162,10 +162,11 @@ pub fn window(app: &mut FlowApp, ctx: &egui::Context) {
     if let Some(snapshot) = restore {
         match capture(&path, &app.project, "Before restore", false) {
             Ok(()) => {
-                app.project = snapshot.project;
                 // A version saved before the custom code said the standard names was rewritten when read: said once
                 // (Edit › Undo undoes the restore).
-                app.code_rewrite_notice = std::mem::take(&mut app.project.code_rewrites);
+                let mut restored = snapshot.project;
+                app.code_rewrite_notice = std::mem::take(&mut restored.code_rewrites);
+                app.project.replace(restored);
                 app.code_rewrite_undo = false;
                 bump_ids(&app.project);
                 app.fix_editing();
@@ -259,7 +260,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.screenshot = None;
-        app.project.name = "Current project".into();
+        app.project.setup().name = "Current project".into();
         let mut older = app.project.clone(); older.name = "Previous project".into();
         capture(&path, &older, "Before editing", false).unwrap();
         app.path = Some(path.clone()); app.versions.open = true;

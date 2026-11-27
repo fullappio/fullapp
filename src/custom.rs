@@ -1411,7 +1411,7 @@ mod tests {
             &ctx, Some(std::env::temp_dir().join("unused-dimensions.png")), false,
         );
         app.screenshot = None;
-        app.project = project;
+        app.project.open(project);
         app.editing = Editing::Page(app.project.pages[0].id);
         app.selected = Some(app.project.pages[0].root.children[1].id);
         app.left = LeftTab::Pages;
@@ -1590,7 +1590,7 @@ mod tests {
             false,
         );
         app.screenshot = None;
-        app.project = sample_project();
+        app.project.open(sample_project());
         app.editing = Editing::Page(app.project.pages[0].id);
         let id = app.project.pages[0].root.children[2].id;
         app.selected = Some(id);

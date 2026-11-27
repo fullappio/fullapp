@@ -170,9 +170,9 @@ pub fn publish(app: &mut FlowApp) -> Result<String, String> {
         let label = if description.is_empty() { format!("Library version {v}") } else { format!("Library version {v}: {description}") };
         crate::versions::capture(&path, &app.project, &label, false).map_err(|e| format!("Couldn't commit: {e}"))?;
     }
-    crate::dependencies_model::publish(&mut app.project, &v, &description)?;
-    app.project.settings.remove(VERSION);
-    app.project.settings.remove(DESCRIPTION);
+    crate::dependencies_model::publish(app.project.scope(), &v, &description)?;
+    app.project.scope().settings.remove(VERSION);
+    app.project.scope().settings.remove(DESCRIPTION);
     Ok(v)
 }
 
@@ -416,7 +416,7 @@ fn new_version(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     let invalid = ui.memory(|m| m.has_focus(id)) && !version_valid(&shown);
     let e = kit::edit(ui, field, id, &saved, VERSION_HINT, kit::any, if invalid { kit::Border::Error } else { kit::Border::Normal });
     // Kept while valid; an invalid one is dropped when left (the field shows the version before it).
-    if e.changed && version_valid(&e.text) { kit::set(&mut app.project, VERSION, e.text.clone()); }
+    if e.changed && version_valid(&e.text) { kit::set(app.project.scope(), VERSION, e.text.clone()); }
     let refresh = pos2(ix + 504.0, field.center().y);
     {
         let hit = Rect::from_center_size(refresh, vec2(28.0, 28.0));
@@ -427,7 +427,7 @@ fn new_version(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
         if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
         // Refresh: the version proposed after the latest published, at once.
         if resp.clicked() {
-            app.project.settings.remove(VERSION);
+            app.project.scope().settings.remove(VERSION);
             ui.memory_mut(|m| m.surrender_focus(id));
             ui.ctx().data_mut(|d| d.remove::<String>(id.with("draft")));
         }
@@ -440,7 +440,7 @@ fn new_version(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     let area = Rect::from_min_size(pos2(ix, r.top()), vec2(480.0, 76.0));
     let saved = crate::settings::get(&app.project, DESCRIPTION, "");
     if let Some(text) = multiline(ui, area, Id::new("library-description"), &saved, DESCRIPTION_HINT) {
-        if text.is_empty() { app.project.settings.remove(DESCRIPTION); } else { kit::set(&mut app.project, DESCRIPTION, text); }
+        if text.is_empty() { app.project.scope().settings.remove(DESCRIPTION); } else { kit::set(app.project.scope(), DESCRIPTION, text); }
     }
     kit::space(ui, 24.0);
     let r = kit::row(ui, FIELD);
@@ -552,7 +552,7 @@ fn library_values(app: &mut FlowApp, ui: &mut Ui, ix: f32, w: f32) {
         tip_at(ui, Id::new(("library-tip-delete", i)), trash, TIP_DELETE, 279.0, true, 12.0);
         if tr.clicked() { dialog::confirm_delete(ui.ctx(), i); }
     }
-    if list != before { store(&mut app.project, &list); }
+    if list != before { store(app.project.scope(), &list); }
     kit::space(ui, 17.5);
     let r = kit::row(ui, FIELD);
     if add_button(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(116.0, FIELD)), Id::new("library-add")).clicked() { dialog::open(ui.ctx()); }
@@ -726,8 +726,8 @@ mod tests {
         use crate::dependencies_model as deps;
         let ctx = egui::Context::default();
         let mut app = FlowApp::new_with_context(&ctx, None, false);
-        app.project = project();
-        kit::set(&mut app.project, DESCRIPTION, "desc test");
+        app.project.open(project());
+        kit::set(app.project.setup(), DESCRIPTION, "desc test");
         assert_eq!(publish(&mut app).unwrap(), "0.0.1");
         assert_eq!(deps::published_versions(&app.project), vec!["0.0.1".to_string()]);
         assert!(deps::project_id(&app.project).is_some(), "the first publication names the library");
@@ -739,9 +739,9 @@ mod tests {
         let mut user = project();
         assert_eq!(deps::add_library(&mut user, &app.project), Ok(0));
         assert_eq!(deps::library_deps(&user)[0].version, "0.0.1");
-        kit::set(&mut app.project, VERSION, "0.0.1");
+        kit::set(app.project.setup(), VERSION, "0.0.1");
         assert!(publish(&mut app).is_err(), "a version not above the latest is refused");
-        kit::set(&mut app.project, VERSION, "1.0.0");
+        kit::set(app.project.setup(), VERSION, "1.0.0");
         assert_eq!(publish(&mut app).unwrap(), "1.0.0");
         assert_eq!(proposal(&app.project), "1.0.1");
         // The new version is there for it to choose.

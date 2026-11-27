@@ -72,12 +72,12 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui, s: &Section) -> bool {
             ui.add_space(18.0);
         }
         match s.name {
-            "Firebase" => firebase(&mut app.project, ui),
+            "Firebase" => firebase(app.project.scope(), ui),
             _ => crate::provider_pages::content(app, ui, s.name),
         }
     });
     if s.name == "Firebase" {
-        firebase_dialog(&mut app.project, ui.ctx());
+        firebase_dialog(app.project.scope(), ui.ctx());
     }
     true
 }

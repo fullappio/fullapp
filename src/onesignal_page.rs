@@ -51,7 +51,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     kit::page(ui, "onesignal-scroll", |ui, card, x| {
         let o = ui.cursor().top() - 48.5;
         kit::header_chips(ui, x, "OneSignal", &[(glyph::BOOK_OPEN, "Docs", DOCS)], &[("Send email and SMS notifications with OneSignal.", None)]);
-        let p = &mut app.project;
+        let p = app.project.scope();
         let enabled = on(p);
         if let (_, Some(nv)) = kit::switch_label(ui, x, o + 150.0, Id::new("onesignal-enable"), "Enable OneSignal", enabled, 42.0) {
             kit::set(p, "onesignal.enabled", nv.to_string());

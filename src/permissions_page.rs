@@ -358,7 +358,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     let bottom = ui.cursor().min.y;
     card_frame(ui, Rect::from_min_max(pos2(x, top), pos2(right, bottom)));
     if let Some(index) = remove {
-        delete(&mut app.project, index);
+        delete(app.project.scope(), index);
         form = None;
     }
     let before = ui.ctx().data(|d| d.get_temp::<Option<Form>>(form_id())).flatten();
@@ -376,7 +376,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
 /// A permission: its switch, its name (bold when on), its message (red, with « Permissions message cannot be
 /// empty », once a message it had is emptied).
 fn permission_row(app: &mut FlowApp, ui: &mut Ui, x: f32, key: &str, label: &str, required: &[&str]) {
-    let p = &mut app.project;
+    let p = app.project.scope();
     let forced = required.contains(&key);
     let value = is_on(p, key, required);
     let id = Id::new(("perm-message", key));
@@ -485,7 +485,7 @@ fn custom_form(app: &mut FlowApp, ui: &mut Ui, x: f32, right: f32, form: &mut Op
     if cancelled { *form = None; return; }
     if added {
         let adding = f.editing.is_none();
-        if commit(&mut app.project, f) {
+        if commit(app.project.scope(), f) {
             if adding { toast(ui.ctx(), ADDED); }
             *form = None;
         }

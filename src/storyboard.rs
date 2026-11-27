@@ -504,7 +504,7 @@ pub fn board(app: &mut FlowApp, ui: &mut Ui) {
                         app.story.fitted = false;
                         fit_now = true;
                     }
-                    if toolbar_icon(ui, '\u{e68c}', "Undo the last page move", !app.undo.is_empty()).clicked() {
+                    if toolbar_icon(ui, '\u{e68c}', "Undo the last page move", app.project.can_undo()).clicked() {
                         app.do_undo();
                         app.story.fitted = false;
                     }
@@ -539,9 +539,9 @@ pub fn board(app: &mut FlowApp, ui: &mut Ui) {
                         if ui.add_enabled(!unused.is_empty(), egui::Checkbox::new(&mut unused_on, format!("Unused components ({unused_components})"))).changed() {
                             if unused_on {
                                 app.story.show_components = true;
-                                for id in &unused { if !app.project.storyboard_components.contains(id) { app.project.storyboard_components.push(*id); } }
+                                for id in &unused { if !app.project.storyboard_components.contains(id) { app.project.scope().storyboard_components.push(*id); } }
                             } else {
-                                app.project.storyboard_components.retain(|id| !unused.contains(id));
+                                app.project.scope().storyboard_components.retain(|id| !unused.contains(id));
                             }
                             fit_now = true;
                         }
@@ -573,7 +573,7 @@ pub fn board(app: &mut FlowApp, ui: &mut Ui) {
         });
     });
     if rearrange {
-        app.project.storyboard.clear();
+        app.project.scope().storyboard.clear();
         fit_now = true;
     }
     let area = Rect::from_min_max(pos2(full.left(), bar.bottom() + 6.0), full.max);
@@ -841,7 +841,7 @@ pub fn board(app: &mut FlowApp, ui: &mut Ui) {
             // move every selected card (the original's marquee selection moves together)
             for id in app.story.selected.clone() {
                 let cur = pos.get(&id).copied().unwrap_or([0.0, 0.0]);
-                app.project.storyboard.insert(id, [cur[0] + d.x / z, cur[1] + d.y / z]);
+                app.project.scope().storyboard.insert(id, [cur[0] + d.x / z, cur[1] + d.y / z]);
             }
         } else {
             app.story.pan += d;
@@ -910,13 +910,13 @@ pub fn board(app: &mut FlowApp, ui: &mut Ui) {
             open_card(app, id, None);
             return;
         }
-        Some(("entry", id)) => app.project.initial_page = id,
+        Some(("entry", id)) => app.project.scope().initial_page = id,
         Some(("reset", id)) => {
-            app.project.storyboard.remove(&id);
+            app.project.scope().storyboard.remove(&id);
         }
         Some(("remove", id)) => {
-            app.project.storyboard_components.retain(|c| *c != id);
-            app.project.storyboard.remove(&id);
+            app.project.scope().storyboard_components.retain(|c| *c != id);
+            app.project.scope().storyboard.remove(&id);
             app.story.selected.remove(&id);
         }
         _ => {}
@@ -1244,7 +1244,8 @@ mod tests {
         let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.screenshot = None;
         app.left = LeftTab::Storyboard;
-        let page = app.project.pages.iter_mut().find(|page| page.id != app.project.initial_page).unwrap();
+        let initial = app.project.initial_page;
+        let page = app.project.setup().pages.iter_mut().find(|page| page.id != initial).unwrap();
         let mut text = Node::new(Kind::Text);
         *text.props.text_mut() = "Real destination content".into();
         page.root.children = vec![text];
@@ -1359,9 +1360,9 @@ mod tests {
         assert!(contains_text(&output, "SignedInPage"));
         assert!(!contains_text(&output, "UnconnectedPage"));
         let logged_in_id = app.project.pages[1].id;
-        app.project.pages[0].on_load.push(Action::NavigateTo { page: logged_in_id });
+        app.project.setup().pages[0].on_load.push(Action::NavigateTo { page: logged_in_id });
         app.story.edge = edges(&app.project, false, false).into_iter().next();
-        app.project.pages[0].on_load.clear();
+        app.project.setup().pages[0].on_load.clear();
         crate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
         assert!(app.story.edge.is_none());
     }
@@ -1467,8 +1468,8 @@ mod tests {
         app.screenshot = None;
         app.open_project(Project::blank("Legacy"), None);
         let id = app.project.pages[0].id;
-        app.project.initial_page = 0;
-        app.project.storyboard.insert(id, [f32::NAN, f32::INFINITY]);
+        app.project.setup().initial_page = 0;
+        app.project.setup().storyboard.insert(id, [f32::NAN, f32::INFINITY]);
         app.story.show_unconnected = false;
         app.left = LeftTab::Storyboard;
         for _ in 0..4 { crate::audit::ui_test::frame(&ctx, &mut app, [1100.0, 700.0], vec![]); }
@@ -1483,7 +1484,7 @@ mod tests {
         let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.screenshot = None;
         let page = Page::new("NewUnconnectedPage");
-        app.project.pages.push(page);
+        app.project.setup().pages.push(page);
         app.left = LeftTab::Storyboard;
         let size = [1100.0, 700.0];
         let mut output = None;

@@ -821,7 +821,7 @@ pub(crate) fn field(app: &mut FlowApp, ui: &mut Ui, fd: &Field) {
         crate::settings_visual::asset_picker(app, ui, fd.key, fd.label, fd.help);
         return;
     }
-    let p = &mut app.project;
+    let p = app.project.scope();
     match fd.kind {
         F::Note => {
             ui.add_space(6.0);
@@ -997,7 +997,7 @@ pub(crate) fn languages_ui(p: &mut Project, ui: &mut Ui) {
 }
 
 fn special(app: &mut FlowApp, ui: &mut Ui, fd: &Field, which: &str) {
-    let p = &mut app.project;
+    let p = app.project.scope();
     match which {
         "languages" => languages_ui(p, ui),
         "name" => {

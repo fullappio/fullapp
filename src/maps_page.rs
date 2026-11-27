@@ -19,7 +19,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         kit::header_chips(ui, x, "Google Maps", &[(glyph::PLAY, "Tutorial", TUTORIAL), (glyph::BOOK_OPEN, "Docs", DOCS)], &[("Configure your Google Maps keys to use Google Map widgets.", None)]);
         kit::goto(ui, o + 140.5);
         let right = x + crate::setup_kit::flow::WIDE;
-        let p = &mut app.project;
+        let p = app.project.scope();
         kit::fold_card(ui, Id::new("maps-keys"), x, right, "API Keys", Some("Google Cloud keys that load maps on each platform."), |ui, top| {
             let left = x + 24.0;
             let w = (right - 24.0 - left - 32.0) / 3.0;

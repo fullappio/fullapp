@@ -130,7 +130,7 @@ fn splash(app: &mut FlowApp, ui: &mut Ui) {
     let field = asset_row(app, ui, "assets.splash_image", "Initial Splash Image", 321.0);
     let source = get(&app.project, "assets.splash_image", "");
     if source.is_empty() { return; }
-    let p = &mut app.project;
+    let p = app.project.scope();
     // Image Fit.
     let x = field.right() + 68.0;
     text(ui, pos2(x, top + 6.0), Align2::LEFT_CENTER, "Image Fit", regular(BODY), MUTED);
@@ -227,7 +227,7 @@ fn adaptive(app: &mut FlowApp, ui: &mut Ui) {
     if get(&app.project, "assets.adaptive_icon", "").is_empty() {
         // The foreground removed: its background type goes back to Unset (the original kept it hidden, and showed it
         // again with the next image).
-        if had { app.project.settings.remove("assets.adaptive_background_type"); }
+        if had { app.project.scope().settings.remove("assets.adaptive_background_type"); }
         return;
     }
     // The warning under the picker.
@@ -244,7 +244,7 @@ fn adaptive(app: &mut FlowApp, ui: &mut Ui) {
     // offers Unset as well once a type is set.
     let choices: Vec<String> = BACKGROUND_TYPES.iter().filter(|t| kind != "Unset" || **t != "Unset").map(|s| s.to_string()).collect();
     if let Some(c) = dropdown(ui, Id::new("adaptive-background-type"), Rect::from_min_size(pos2(x, top + 19.0), vec2(357.0, 32.0)), if kind == "Unset" { "Unset" } else { kind }, "Unset", &choices, None) {
-        app.project.settings.insert("assets.adaptive_background_type".into(), if c == "Unset" { String::new() } else { c });
+        app.project.scope().settings.insert("assets.adaptive_background_type".into(), if c == "Unset" { String::new() } else { c });
     }
     let kind = background_type(&app.project);
     let mut bottom = warn.bottom();

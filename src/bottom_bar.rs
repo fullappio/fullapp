@@ -119,7 +119,7 @@ pub fn environment(app: &mut FlowApp, ui: &mut Ui) {
             if ui.interact(manage_row, menu_id().with(names.len()), Sense::click()).clicked() { manage = true; }
         });
         if let Some(name) = choose {
-            app.project.current_env = name;
+            app.project.scope().current_env = name;
             showing = false;
         }
         if manage {

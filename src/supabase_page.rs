@@ -247,9 +247,9 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     v.pass = pass;
     poll(app, &ctx, &mut v);
     kit::page(ui, "supabase-scroll", |ui, card, x| content(app, ui, &mut v, card, x));
-    if v.panel.is_some() { panel(&mut app.project, &ctx, &mut v); }
+    if v.panel.is_some() { panel(app.project.scope(), &ctx, &mut v); }
     if v.dialog.is_some() { dialog(app, &ctx, &mut v); }
-    crate::integration_pages::clear_schema_dialog(&mut app.project, &ctx);
+    crate::integration_pages::clear_schema_dialog(app.project.scope(), &ctx);
     crate::setup_kit::toasts(&ctx);
     crate::setup_kit::set(&ctx, VIEW, v);
 }
@@ -261,7 +261,7 @@ fn poll(app: &mut FlowApp, ctx: &egui::Context, v: &mut View) {
     let Some(result) = done else { ctx.request_repaint(); return };
     v.fetching = None;
     match result {
-        Ok(schema) => match crate::project_settings::apply_schema(&mut app.project, &schema) {
+        Ok(schema) => match crate::project_settings::apply_schema(app.project.scope(), &schema) {
             Ok(n) => crate::setup_kit::show_toast(ctx, &format!("Schema fetched: {n} table{}.", if n == 1 { "" } else { "s" })),
             Err(e) => crate::setup_kit::show_toast_kind(ctx, &e, true),
         },
@@ -277,7 +277,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
     if crate::local_backend::supabase(&app.project) {
         let top = ui.cursor().top();
         let area = Rect::from_min_size(egui::pos2(x, top), vec2(crate::setup_kit::flow::WIDE, 600.0));
-        let used = ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| crate::local_backend::settings_block(ui, &mut app.project, true)).response.rect.height();
+        let used = ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| crate::local_backend::settings_block(ui, app.project.scope(), true)).response.rect.height();
         kit::goto(ui, top + used + 16.0);
     }
     let right = x + crate::setup_kit::flow::WIDE;
@@ -285,7 +285,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
         if let Some(t) = kit::tabs(ui, top + 79.0, Id::new("supabase-tabs"), &[(x + 36.0, "Supabase OAuth"), (x + 163.0, "Self-hosted")], v.tab) { v.tab = t; }
         if v.tab == 0 { oauth(ui, x + 24.0, top); } else { self_hosted(app, ui, v, x + 24.0, right - 24.0, top); }
     });
-    tables(&mut app.project, ui, card, x);
+    tables(app.project.scope(), ui, card, x);
     space(ui, 30.0);
 }
 
@@ -300,7 +300,7 @@ fn oauth(ui: &mut Ui, x: f32, top: f32) {
 }
 
 fn self_hosted(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32, top: f32) {
-    let p = &mut app.project;
+    let p = app.project.scope();
     let on = crate::settings::get(p, "supabase.enabled", "false") == "true";
     if !on {
         text(ui, pos2(x, top + 133.0), Align2::LEFT_CENTER, SELF_HOSTED, body(BODY), Color32::from_rgb(0xD6, 0xDA, 0xDF));

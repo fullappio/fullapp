@@ -255,7 +255,7 @@ mod rail_tests {
         let root = Node::new(Kind::Text).with(|props| *props.text_mut() = "needle".into());
         let node_id = root.id;
         let component_id = new_id();
-        app.project.components.push(Component { id: component_id, name: "SearchFixture".into(), root });
+        app.project.setup().components.push(Component { id: component_id, name: "SearchFixture".into(), root });
         // The original finds pages, components, state and fonts by name, not widget contents.
         let _ = node_id;
         app.search_query = "SearchFix".into();
@@ -263,7 +263,7 @@ mod rail_tests {
         assert!(app.editing == Editing::Component(component_id));
         app.search_query = "needle".into();
         let code_index = app.project.custom_code.len();
-        app.project.custom_code.push(crate::sources::SourceFile { name: "needleAction".into(), ..Default::default() });
+        app.project.setup().custom_code.push(crate::sources::SourceFile { name: "needleAction".into(), ..Default::default() });
         click(&ctx, &mut app, [1600.0, 1000.0], "needleAction");
         assert!(app.left == LeftTab::CustomCode);
         assert_eq!(app.schema.code_sel, code_index);
@@ -762,7 +762,7 @@ pub fn add_menu(app: &mut FlowApp, button: &egui::Response, anchor: egui::Rect) 
                         let category = ["Functions", "Actions", "Widgets", crate::sources::CODE_FILES][j.min(3)];
                         let file = crate::custom::new_original(&app.project, category);
                         let path = crate::sources::source_path(&file);
-                        app.project.custom_code.push(file);
+                        app.project.scope().custom_code.push(file);
                         app.tree_query.clear();
                         crate::file_editor::open(app, &path);
                     }
@@ -821,7 +821,7 @@ pub fn add_menu_body(app: &mut FlowApp, ui: &mut Ui) {
                 // Named and started as the original's (orig/08-custom-items/03, 27, 46).
                 let file=crate::custom::new_original(&app.project,category);
                 let path=crate::sources::source_path(&file);
-                app.project.custom_code.push(file);
+                app.project.scope().custom_code.push(file);
                 app.tree_query.clear();
                 crate::file_editor::open(app,&path);
                 ui.close();
@@ -830,7 +830,7 @@ pub fn add_menu_body(app: &mut FlowApp, ui: &mut Ui) {
         if submenu_row(ui, '\u{e0c3}', "Add Code File", true, false).clicked() {
             let file = crate::custom::new_code_file(&app.project);
             let path = crate::sources::source_path(&file);
-            app.project.custom_code.push(file);
+            app.project.scope().custom_code.push(file);
             app.tree_query.clear();
             crate::file_editor::open(app, &path);
             ui.close();
@@ -1315,7 +1315,7 @@ fn folder_menu(app: &mut FlowApp, ui: &mut Ui, folder: Option<&str>) {
         if let Some(name) = folder {
             let mut c = crate::file_editor::configuration(&app.project);
             c.remove_folder(name);
-            crate::file_editor::store(&mut app.project, &c);
+            crate::file_editor::store(app.project.scope(), &c);
         }
         ui.close();
     }
@@ -1345,7 +1345,7 @@ fn duplicate_component(app: &mut FlowApp, id: u64) {
     component.id = new_id();
     component.root = component.root.cloned_fresh();
     component.name = crate::document_names::unique(&app.project, &format!("{}Copy", component.name), "Component", false);
-    app.project.components.push(component);
+    app.project.scope().components.push(component);
 }
 
 /// Where a page is navigated to, or a component is placed: (page to open, label).
@@ -1389,14 +1389,14 @@ fn rename_row(app: &mut FlowApp, ui: &mut Ui, kind: &str, id: u64, glyph: char) 
                 let mut c = crate::file_editor::configuration(&app.project);
                 if !c.folders.iter().any(|f| f.name.eq_ignore_ascii_case(&name)) {
                     c.rename_folder(old, &name);
-                    crate::file_editor::store(&mut app.project, &c);
+                    crate::file_editor::store(app.project.scope(), &c);
                 }
             } else if kind == "page" {
-                if let Some(page) = app.project.pages.iter_mut().find(|p| p.id == id) {
+                if let Some(page) = app.project.scope().pages.iter_mut().find(|p| p.id == id) {
                     if page.route == route_for(&page.name) { page.route = route_for(&name); }
                     page.name = name;
                 }
-            } else if let Some(component) = app.project.components.iter_mut().find(|c| c.id == id) { component.name = name; }
+            } else if let Some(component) = app.project.scope().components.iter_mut().find(|c| c.id == id) { component.name = name; }
             ui.ctx().data_mut(|d| d.remove::<(String, u64, String, bool)>(key));
         }
         Some(_) => ui.ctx().data_mut(|d| d.remove::<(String, u64, String, bool)>(key)),
@@ -1426,7 +1426,7 @@ pub fn explorer_dialogs(app: &mut FlowApp, ctx: &egui::Context) {
     if let Some(yes) = answer {
         if yes {
             if kind == "page" { app.delete_page(id); } else {
-                app.project.components.retain(|component| component.id != id);
+                app.project.scope().components.retain(|component| component.id != id);
                 if app.editing == Editing::Component(id) { app.editing = Editing::Page(app.project.initial_page); app.selected = None; }
             }
         }
@@ -1451,7 +1451,7 @@ fn move_to_folder(app:&mut FlowApp,ui:&mut Ui,kind:&str,id:u64,path:&str) {
         if let Some(destination)=destination {
             for folder in &mut c.folders {match kind {"page"=>folder.pages.retain(|n|*n!=id),"component"=>folder.components.retain(|n|*n!=id),_=>folder.sources.retain(|n|n!=path)}}
             if let Some(index)=destination {match kind {"page"=>c.folders[index].pages.push(id),"component"=>c.folders[index].components.push(id),_=>c.folders[index].sources.push(path.into())}}
-            crate::file_editor::store(&mut app.project,&c);ui.close();
+            crate::file_editor::store(app.project.scope(),&c);ui.close();
         }
     });
 }
@@ -1843,7 +1843,7 @@ fn tree_element_row(app: &mut FlowApp, ui: &mut Ui, page: &Page, label: &'static
         if titled && ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| (p.x - chevron.x).abs() < 12.0) {
             ui.ctx().data_mut(|d| d.insert_temp(folded_id, !folded));
         } else if label == "Text" {
-            app.selected = crate::app_bar_title::ensure(&mut app.project, page.id);
+            app.selected = crate::app_bar_title::ensure(app.project.scope(), page.id);
             crate::right::select_page_element(ui.ctx(), page.id, None);
             ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("tree_app_bar_title", page.id)), true));
         } else {
@@ -2602,7 +2602,7 @@ pub(crate) fn data_types(app: &mut FlowApp, ui: &mut Ui) {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui.button("+ Create").clicked() {
                 let n = app.project.data_types.len() + 1;
-                app.project.data_types.push(DataType { name: format!("NewType{n}"), fields: vec![Variable::new("name", VarType::String, "")], folder: String::new() });
+                app.project.scope().data_types.push(DataType { name: format!("NewType{n}"), fields: vec![Variable::new("name", VarType::String, "")], folder: String::new() });
                 app.selected_type = app.project.data_types.len() - 1;
             }
         });
@@ -2625,7 +2625,7 @@ pub(crate) fn data_types(app: &mut FlowApp, ui: &mut Ui) {
     let idx = app.selected_type.min(app.project.data_types.len() - 1);
     let mut remove_type = false;
     {
-        let dt = &mut app.project.data_types[idx];
+        let dt = &mut app.project.scope().data_types[idx];
         ui.horizontal(|ui| {
             ui.label("Name");
             ui.text_edit_singleline(&mut dt.name);
@@ -2653,7 +2653,7 @@ pub(crate) fn data_types(app: &mut FlowApp, ui: &mut Ui) {
         }
     }
     if remove_type {
-        app.project.data_types.remove(idx);
+        app.project.scope().data_types.remove(idx);
         app.selected_type = 0;
     }
 }
@@ -2664,7 +2664,7 @@ pub(crate) fn app_state(app: &mut FlowApp, ui: &mut Ui) {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui.button("+ Add Field").clicked() {
                 let n = app.project.app_state.len() + 1;
-                app.project.app_state.push(Variable::new(&format!("variable{n}"), VarType::String, ""));
+                app.project.scope().app_state.push(Variable::new(&format!("variable{n}"), VarType::String, ""));
             }
         });
     });
@@ -2673,7 +2673,7 @@ pub(crate) fn app_state(app: &mut FlowApp, ui: &mut Ui) {
     let names: Vec<String> = app.project.data_types.iter().map(|d| d.name.clone()).chain(app.project.enums.iter().map(|e| format!("enum:{}", e.name))).collect();
     let mut del = None;
     egui::ScrollArea::vertical().show(ui, |ui| {
-        for (i, v) in app.project.app_state.iter_mut().enumerate() {
+        for (i, v) in app.project.scope().app_state.iter_mut().enumerate() {
             card(ui, |ui| {
                 if var_row(ui, v, true, true, &names) {
                     del = Some(i);
@@ -2686,7 +2686,7 @@ pub(crate) fn app_state(app: &mut FlowApp, ui: &mut Ui) {
         }
     });
     if let Some(i) = del {
-        app.project.app_state.remove(i);
+        app.project.scope().app_state.remove(i);
     }
 }
 
@@ -2713,16 +2713,18 @@ pub(crate) fn settings(app: &mut FlowApp, ui: &mut Ui) {
         card(ui, |ui| {
             egui::Grid::new("gen").num_columns(2).spacing([10.0, 8.0]).show(ui, |ui| {
                 ui.label("Project name");
-                ui.text_edit_singleline(&mut app.project.name);
+                ui.text_edit_singleline(&mut *app.project.part(|p| &mut p.name));
                 ui.end_row();
                 ui.label("Package name");
-                ui.text_edit_singleline(&mut app.project.package_name);
+                ui.text_edit_singleline(&mut *app.project.part(|p| &mut p.package_name));
                 ui.end_row();
                 ui.label("Initial page");
                 let cur = app.project.page(app.project.initial_page).map(|p| p.name.clone()).unwrap_or_default();
+                let pages: Vec<(u64, String)> = app.project.pages.iter().map(|p| (p.id, p.name.clone())).collect();
                 egui::ComboBox::from_id_salt("initial").selected_text(cur).show_ui(ui, |ui| {
-                    for p in &app.project.pages {
-                        ui.selectable_value(&mut app.project.initial_page, p.id, &p.name);
+                    let mut initial = app.project.part(|p| &mut p.initial_page);
+                    for (id, name) in pages {
+                        ui.selectable_value(&mut *initial, id, name);
                     }
                 });
                 ui.end_row();
@@ -2730,9 +2732,9 @@ pub(crate) fn settings(app: &mut FlowApp, ui: &mut Ui) {
         });
         section_title(ui, "Navigation");
         card(ui, |ui| {
-            ui.checkbox(&mut app.project.show_nav_bar, "Show the bottom navigation bar");
+            ui.checkbox(&mut *app.project.part(|p| &mut p.show_nav_bar), "Show the bottom navigation bar");
             ui.label(RichText::new("Pages with \"Show on Nav Bar\" turned on appear in it.").color(MUTED).size(12.0));
-            for p in app.project.pages.iter_mut() {
+            for p in app.project.scope().pages.iter_mut() {
                 ui.horizontal(|ui| {
                     let mut on = p.nav_item.is_some();
                     if ui.checkbox(&mut on, &p.name).changed() {
@@ -2802,7 +2804,7 @@ pub fn folder_dialog(app: &mut FlowApp, ctx: &egui::Context) {
             if ui.add_enabled(valid, egui::Button::new(RichText::new("Create Folder").color(Color32::WHITE)).fill(ACCENT).corner_radius(8).min_size(vec2(0.0, 32.0))).clicked()
                 || (valid && r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
                 config.folders.push(crate::file_editor::Folder { name: name.clone(), flow, ..Default::default() });
-                crate::file_editor::store(&mut app.project, &config);
+                crate::file_editor::store(app.project.scope(), &config);
                 finish = true;
             }
             if ui.add(egui::Button::new("Cancel").fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, BORDER)).corner_radius(8).min_size(vec2(0.0, 32.0))).clicked() { finish = true; }

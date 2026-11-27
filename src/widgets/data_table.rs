@@ -460,7 +460,8 @@ fn header_sortable(ui: &mut Ui, ctx: &mut PanelCtx) {
 pub fn header_panel(app: &mut FlowApp, ui: &mut Ui) {
     let theme = app.project.theme.clone();
     let q = app.prop_query.clone();
-    let Some(n) = app.selected_node_mut() else { return };
+    let Some(mut n_part) = app.selected_node_mut() else { return };
+    let n = &mut *n_part;
     let mut bindings = n.props.bindings.clone();
     let mut ctx = PanelCtx { kind: Kind::DataTableHeader, id: n.id, props: &mut n.props, theme: &theme, bindings: &mut bindings, choices: &[], assets: &[], custom_icons: &[],
         spacing_tokens: &[], fields: &mut n.inspector.widget_fields, children: &n.children, media_directory: std::path::Path::new(""), imported: None, undone: false,

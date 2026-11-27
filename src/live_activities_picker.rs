@@ -242,7 +242,7 @@ pub fn show(app: &mut FlowApp, ui: &mut Ui) {
     if let Some(v) = picked {
         if let Some(c) = parse_hex(&v) { remember(&ctx, c); }
         list[i].accent = v;
-        super::store(&mut app.project, &list);
+        super::store(app.project.scope(), &list);
     }
     if close { s.open = None; s.format_open = false; }
     save(ui, s);

@@ -161,6 +161,7 @@ mod clipboard;
 mod values;
 mod diagnostics;
 mod commands;
+mod edit;
 mod dart;
 mod widgets;
 // Phase 5 layout engine (docs/phase5/conception_mise_en_page.md): the canvas (step 8). Some of Flutter's API it ports is

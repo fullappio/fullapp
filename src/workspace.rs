@@ -85,7 +85,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
                 let create = ui.put(button, egui::Button::new(RichText::new("+ New app event").color(Color32::WHITE)).fill(ACCENT)).clicked();
                 if create {
                     let n = app.project.app_events.len() + 1;
-                    app.project.app_events.push(crate::schema::AppEvent { name: format!("New app event {n}"), ..Default::default() });
+                    app.project.scope().app_events.push(crate::schema::AppEvent { name: format!("New app event {n}"), ..Default::default() });
                 }
             } else {
                 egui::ScrollArea::vertical().id_salt("ev_edit").auto_shrink([false, false]).show(ui, |ui| {
@@ -103,7 +103,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
                     ui.label(RichText::new("Create an agent to add AI responses to your app.").color(MUTED));
                     ui.add_space(10.0);
                     if ui.add(egui::Button::new(RichText::new("Create agent").color(Color32::WHITE)).fill(ACCENT)).clicked() {
-                        app.project.ai_agents.push(crate::schema::AiAgent { name: "Agent1".into(), ..Default::default() });
+                        app.project.scope().ai_agents.push(crate::schema::AiAgent { name: "Agent1".into(), ..Default::default() });
                         app.schema.agent_open = Some(0);
                     }
                 });
@@ -361,7 +361,7 @@ fn schema_list(app: &mut FlowApp, ui: &mut Ui) {
             if menu_item(ui, '\u{e190}', "Create Data Type from JSON", TEXT).clicked() { ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(FROM_JSON), String::new())); ui.close(); }
         } else if menu_item(ui, '\u{e176}', "Add Enum", TEXT).clicked() {
             let name = (1..).map(|n| format!("Status{n}")).find(|name| !app.project.enums.iter().any(|e| &e.name == name)).unwrap();
-            app.project.enums.push(crate::schema::EnumDef { name, ..Default::default() });
+            app.project.scope().enums.push(crate::schema::EnumDef { name, ..Default::default() });
             app.schema.enum_sel = app.project.enums.len() - 1;
             app.schema.schema_tab = 1;
             ui.close();
@@ -393,7 +393,7 @@ fn schema_list(app: &mut FlowApp, ui: &mut Ui) {
     }
     if let Some(n) = create {
         if !n.is_empty() && !app.project.schema_folders.contains(&n) {
-            app.project.schema_folders.push(n);
+            app.project.scope().schema_folders.push(n);
         }
         app.schema.new_folder = None;
     }
@@ -483,19 +483,19 @@ fn schema_list(app: &mut FlowApp, ui: &mut Ui) {
                 folder_icon(ui);
                 ui.label(RichText::new(format!("{f}  (empty)")).color(MUTED).size(12.5));
                 if ui.small_button("🗑").on_hover_text("Delete folder").clicked() {
-                    app.project.schema_folders.retain(|x| *x != f);
+                    app.project.scope().schema_folders.retain(|x| *x != f);
                 }
             });
         }
     }
     for (is_enum, i, f) in moves {
         if !f.is_empty() && !app.project.schema_folders.contains(&f) {
-            app.project.schema_folders.push(f.clone());
+            app.project.scope().schema_folders.push(f.clone());
         }
         if is_enum {
-            app.project.enums[i].folder = f;
+            app.project.scope().enums[i].folder = f;
         } else {
-            app.project.data_types[i].folder = f;
+            app.project.scope().data_types[i].folder = f;
         }
     }
 }
@@ -547,12 +547,12 @@ fn data_type_dialogs(app: &mut FlowApp, ctx: &egui::Context) {
         if let Some(mut copy) = app.project.data_types.get(i).cloned() {
             let base = format!("{}Copy", copy.name);
             copy.name = (1..).map(|n| if n == 1 { base.clone() } else { format!("{base}{n}") }).find(|name| !app.project.data_types.iter().any(|d| &d.name == name)).unwrap();
-            app.project.data_types.push(copy);
+            app.project.scope().data_types.push(copy);
             app.selected_type = app.project.data_types.len() - 1;
         }
     }
     if let Some(i) = ctx.data_mut(|d| d.remove_temp::<usize>(egui::Id::new(DELETE_TYPE))) {
-        if i < app.project.data_types.len() { app.project.data_types.remove(i); app.selected_type = 0; }
+        if i < app.project.data_types.len() { app.project.scope().data_types.remove(i); app.selected_type = 0; }
     }
     let key = egui::Id::new(DATA_TYPE_DIALOG);
     if let Some((index, mut name, mut description)) = ctx.data(|d| d.get_temp::<(Option<usize>, String, String)>(key)) {
@@ -589,13 +589,13 @@ fn data_type_dialogs(app: &mut FlowApp, ctx: &egui::Context) {
             Some(true) => {
                 let name = name.trim().to_string();
                 match index {
-                    Some(i) => if let Some(dt) = app.project.data_types.get_mut(i) { dt.name = name.clone(); },
+                    Some(i) => if let Some(dt) = app.project.scope().data_types.get_mut(i) { dt.name = name.clone(); },
                     None => {
-                        app.project.data_types.push(DataType { name: name.clone(), fields: vec![], folder: String::new() });
+                        app.project.scope().data_types.push(DataType { name: name.clone(), fields: vec![], folder: String::new() });
                         app.selected_type = app.project.data_types.len() - 1;
                     }
                 }
-                if !description.trim().is_empty() { app.project.settings.insert(format!("datatype.{name}.description"), description.trim().to_string()); }
+                if !description.trim().is_empty() { app.project.scope().settings.insert(format!("datatype.{name}.description"), description.trim().to_string()); }
                 ctx.data_mut(|d| d.remove::<(Option<usize>, String, String)>(key));
             }
             Some(false) => ctx.data_mut(|d| d.remove::<(Option<usize>, String, String)>(key)),
@@ -623,7 +623,7 @@ fn data_type_dialogs(app: &mut FlowApp, ctx: &egui::Context) {
                         Variable::new(k, ty, "")
                     }).collect();
                     let name = (1..).map(|n| format!("NewType{n}")).find(|name| !app.project.data_types.iter().any(|d| &d.name == name)).unwrap();
-                    app.project.data_types.push(DataType { name, fields, folder: String::new() });
+                    app.project.scope().data_types.push(DataType { name, fields, folder: String::new() });
                     app.selected_type = app.project.data_types.len() - 1;
                 }
                 ctx.data_mut(|d| d.remove::<String>(json_key));
@@ -645,7 +645,7 @@ fn data_type_editor(app: &mut FlowApp, ui: &mut Ui) {
     let mut remove = false;
     let description = app.project.settings.get(&format!("datatype.{}.description", app.project.data_types[idx].name))
         .cloned().unwrap_or_default();
-    let dt = &mut app.project.data_types[idx];
+    let dt = &mut app.project.scope().data_types[idx];
     ui.add_space(4.0);
     ui.horizontal(|ui| {
         ui.label(RichText::new(&dt.name).size(24.0).family(egui::FontFamily::Name("storyboard-bold".into())));
@@ -669,5 +669,5 @@ fn data_type_editor(app: &mut FlowApp, ui: &mut Ui) {
         let name = (1..).map(|n| format!("field{n}")).find(|name| !dt.fields.iter().any(|f| &f.name == name)).unwrap();
         dt.fields.push(Variable::new(&name, VarType::String, ""));
     }
-    if remove { app.project.data_types.remove(idx); app.selected_type = 0; }
+    if remove { app.project.scope().data_types.remove(idx); app.selected_type = 0; }
 }

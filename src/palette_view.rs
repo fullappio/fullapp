@@ -111,7 +111,7 @@ mod tests {
         app.sync_palette_view(&mut storage);
         assert!(app.palette_list);
         assert_eq!(app.project, project);
-        assert!(app.undo.is_empty());
+        assert!(!app.project.can_undo());
         let mut reopened = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         reopened.screenshot = None;
         reopened.open_project(project.clone(), Some(a.into()));

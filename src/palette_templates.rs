@@ -72,7 +72,7 @@ fn card(app: &mut FlowApp, ui: &mut Ui, item: &crate::marketplace::Item, width: 
     let response = response.on_hover_text(format!("{}\n{}", item.group, item.description));
     if response.clicked() {
         if let Some(node) = item.node() {
-            item.bring_components(&mut app.project);
+            item.bring_components(app.project.scope());
             app.insert_node(node, None);
         }
     }

@@ -40,14 +40,14 @@ fn field(
                 if matches!(kind, F::Number) {
                     value.retain(|c| c.is_ascii_digit());
                 }
-                app.project.settings.insert(key.into(), value);
+                app.project.scope().settings.insert(key.into(), value);
             }
         }
         F::Special("name") => {
             ui.label(RichText::new(label).color(MUTED).size(12.0));
             ui.add_sized(
                 [ui.available_width(), 34.0],
-                egui::TextEdit::singleline(&mut app.project.name),
+                egui::TextEdit::singleline(&mut *app.project.part(|p| &mut p.name)),
             );
         }
         _ => settings::field(
@@ -166,8 +166,8 @@ fn details(app: &mut FlowApp, ui: &mut Ui, s: &Section) {
             if labelled(ui, COLUMN, "Project Name", true, &mut name, "") {
                 error = crate::model::project_name_error(&name);
                 if error.is_none() {
-                    app.project.name = name.clone();
-                    app.project.package_name = crate::model::package_for(&name);
+                    app.project.scope().name = name.clone();
+                    app.project.scope().package_name = crate::model::package_for(&name);
                 }
             }
             if let Some(error) = error { ui.label(RichText::new(error).size(12.0).color(RED)); }
@@ -176,23 +176,23 @@ fn details(app: &mut FlowApp, ui: &mut Ui, s: &Section) {
         if name != app.project.name && ui.memory(|m| m.focused().is_some()) { ui.data_mut(|d| d.insert_temp(draft_id, name)); } else { ui.data_mut(|d| d.remove::<String>(draft_id)); }
         let mut description = get(&app.project, "app.description", "");
         let rest = (ui.available_width()).max(120.0);
-        if labelled(ui, rest, "Project Description", false, &mut description, "") { app.project.settings.insert("app.description".into(), description); }
+        if labelled(ui, rest, "Project Description", false, &mut description, "") { app.project.scope().settings.insert("app.description".into(), description); }
     });
     details_section(ui, "App Names", false, true, &[], |ui| {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 16.0;
             let mut package = crate::model::bundle_id(&app.project);
-            if labelled(ui, COLUMN, "Package Name", true, &mut package, "") { app.project.settings.insert("app.package_id".into(), package); }
+            if labelled(ui, COLUMN, "Package Name", true, &mut package, "") { app.project.scope().settings.insert("app.package_id".into(), package); }
             let mut display = get(&app.project, "app.display_name", "");
-            if labelled(ui, COLUMN, "Display Name", false, &mut display, "") { app.project.settings.insert("app.display_name".into(), display); }
+            if labelled(ui, COLUMN, "Display Name", false, &mut display, "") { app.project.scope().settings.insert("app.display_name".into(), display); }
         });
         ui.add_space(12.0);
-        if switch_row(&mut app.project, ui, "app.platform_names", "Use different names per platform", false) {
+        if switch_row(app.project.scope(), ui, "app.platform_names", "Use different names per platform", false) {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 16.0;
                 for (key, label) in [("app.android_name", "Android Display Name"), ("app.ios_name", "iOS Display Name"), ("app.web_name", "Web Display Name")] {
                     let mut value = get(&app.project, key, "");
-                    if labelled(ui, COLUMN, label, false, &mut value, "") { app.project.settings.insert(key.into(), value); }
+                    if labelled(ui, COLUMN, label, false, &mut value, "") { app.project.scope().settings.insert(key.into(), value); }
                 }
             });
         }
@@ -219,15 +219,15 @@ fn details(app: &mut FlowApp, ui: &mut Ui, s: &Section) {
         });
     });
     details_section(ui, "Download Settings", true, true, &[], |ui| {
-        switch_row(&mut app.project, ui, "download.dart_fix", "Run \"dart fix\"", false);
-        switch_row(&mut app.project, ui, "download.unused_assets", "Download Unused Project Assets", false);
+        switch_row(app.project.scope(), ui, "download.dart_fix", "Run \"dart fix\"", false);
+        switch_row(app.project.scope(), ui, "download.unused_assets", "Download Unused Project Assets", false);
     });
     details_section(ui, "Routing & Deep Linking", true, true, &[('\u{e13c}', "Tutorial", "")], |ui| {
-        if switch_row(&mut app.project, ui, "routing.override_transition", "Override Default Transition", false) {
+        if switch_row(app.project.scope(), ui, "routing.override_transition", "Override Default Transition", false) {
             saved_field(app, ui, s, "routing.transition");
             saved_field(app, ui, s, "routing.transition_ms");
         }
-        switch_row(&mut app.project, ui, "routing.observers", "Enable Route Observers", false);
+        switch_row(app.project.scope(), ui, "routing.observers", "Enable Route Observers", false);
         ui.add_space(6.0);
         ui.label(RichText::new("Links that open your app on the right page, and fall back to the store or your web app when it is not installed.").size(13.0).color(MUTED));
         ui.add_space(4.0);
@@ -244,17 +244,17 @@ fn details(app: &mut FlowApp, ui: &mut Ui, s: &Section) {
         ui.label(RichText::new("URL Scheme").size(13.0).color(MUTED));
         ui.horizontal(|ui| {
             let mut scheme = get(&app.project, "routing.scheme", "");
-            if ui.add_sized([229.0, 32.0], egui::TextEdit::singleline(&mut scheme).hint_text("myapp")).changed() { app.project.settings.insert("routing.scheme".into(), scheme); }
+            if ui.add_sized([229.0, 32.0], egui::TextEdit::singleline(&mut scheme).hint_text("myapp")).changed() { app.project.scope().settings.insert("routing.scheme".into(), scheme); }
             ui.label(RichText::new("://").color(MUTED));
             let mut host = get(&app.project, "routing.host", "");
-            if ui.add_sized([229.0, 32.0], egui::TextEdit::singleline(&mut host).hint_text("myapp.com")).changed() { app.project.settings.insert("routing.host".into(), host); }
+            if ui.add_sized([229.0, 32.0], egui::TextEdit::singleline(&mut host).hint_text("myapp.com")).changed() { app.project.scope().settings.insert("routing.host".into(), host); }
         });
         ui.add_space(12.0);
         egui::Frame::new().stroke(egui::Stroke::new(1.0, BORDER)).corner_radius(10).inner_margin(egui::Margin::symmetric(22, 14)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             egui::CollapsingHeader::new(RichText::new("Advanced Route Settings").font(egui::FontId::new(14.0, crate::render::bold_family())))
                 .id_salt("advanced-route-settings").default_open(false).show(ui, |ui| {
-                    switch_row(&mut app.project, ui, "routing.auth_default", "Pages Require Authentication by Default", false);
+                    switch_row(app.project.scope(), ui, "routing.auth_default", "Pages Require Authentication by Default", false);
                 });
         });
     });
@@ -262,16 +262,16 @@ fn details(app: &mut FlowApp, ui: &mut Ui, s: &Section) {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 16.0;
             let mut min = get(&app.project, "display.min_text_scale", "");
-            if labelled(ui, COLUMN, "Min Text Scaling Factor", false, &mut min, "") { app.project.settings.insert("display.min_text_scale".into(), min); }
+            if labelled(ui, COLUMN, "Min Text Scaling Factor", false, &mut min, "") { app.project.scope().settings.insert("display.min_text_scale".into(), min); }
             let mut max = get(&app.project, "display.max_text_scale_factor", "");
-            if labelled(ui, COLUMN, "Max Text Scaling Factor", false, &mut max, "") { app.project.settings.insert("display.max_text_scale_factor".into(), max); }
+            if labelled(ui, COLUMN, "Max Text Scaling Factor", false, &mut max, "") { app.project.scope().settings.insert("display.max_text_scale_factor".into(), max); }
         });
         ui.add_space(14.0);
-        switch_row(&mut app.project, ui, "display.persist_text_scale", "Persist Text Scaling Factor", false);
-        switch_row(&mut app.project, ui, "app.text_selection", "Enable Text Selection", false);
+        switch_row(app.project.scope(), ui, "display.persist_text_scale", "Persist Text Scaling Factor", false);
+        switch_row(app.project.scope(), ui, "app.text_selection", "Enable Text Selection", false);
     });
     details_section(ui, "UI Settings", true, false, &[], |ui| {
-        switch_row(&mut app.project, ui, "app.component_preview", "Show Component Preview in Palette", true);
+        switch_row(app.project.scope(), ui, "app.component_preview", "Show Component Preview in Palette", true);
     });
     ui.add_space(12.0);
 }

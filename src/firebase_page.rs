@@ -74,8 +74,8 @@ pub fn page(app: &mut crate::app::FlowApp, ui: &mut Ui) {
     k::page(ui, "firebase", "Firebase", "Manage your Firebase project configurations.", &[(icon::PLAY, "Tutorial", TUTORIAL), (icon::BOOK_OPEN, "Docs", DOCS)], |ui, card, x| {
         content(app, ui, &mut v, card, x);
     });
-    if v.add.is_some() { add_parameter_dialog(&mut app.project, &ctx, &mut v); }
-    if v.delete.is_some() { delete_dialog(&mut app.project, &ctx, &mut v); }
+    if v.add.is_some() { add_parameter_dialog(app.project.scope(), &ctx, &mut v); }
+    if v.delete.is_some() { delete_dialog(app.project.scope(), &ctx, &mut v); }
     if v.wizard.is_some() { wizard(app, &ctx, &mut v); }
     k::toasts(&ctx);
     k::set(&ctx, "firebase-view", v);
@@ -180,7 +180,7 @@ fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, v: &mut View, card: Rect,
     // The local backend (crate::local_backend): its block in place of « Connected to ».
     if crate::local_backend::firebase(&app.project) {
         let area = Rect::from_min_size(pos2(x, y - 6.0), vec2(width - 8.0, 600.0));
-        let used = ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| crate::local_backend::settings_block(ui, &mut app.project, false)).response.rect.height();
+        let used = ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| crate::local_backend::settings_block(ui, app.project.scope(), false)).response.rect.height();
         y += used + 6.0;
     } else if connected {
         let id = get(&app.project, "firebase.project_id", "");
@@ -192,7 +192,7 @@ fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, v: &mut View, card: Rect,
         y += 28.0;
     }
 
-    let p = &mut app.project;
+    let p = app.project.scope();
     // Advanced Settings.
     let mut open = v.open[0];
     let hc = section_header(ui, card, x, y, icon::SETTINGS, "Advanced Settings", &mut open, None);
@@ -697,7 +697,7 @@ fn wizard(app: &mut crate::app::FlowApp, ctx: &egui::Context, v: &mut View) {
 
 /// Step 1's choices, kept in the project: its name, its package, the theme picked, the web platform.
 fn apply_step_one(app: &mut crate::app::FlowApp, w: &Wizard) {
-    let p = &mut app.project;
+    let p = app.project.scope();
     p.name = w.name.trim().to_string();
     p.settings.insert("app.package_id".into(), w.package.trim().to_string());
     if w.theme > 0 {
@@ -709,7 +709,7 @@ fn apply_step_one(app: &mut crate::app::FlowApp, w: &Wizard) {
 /// Step 2: the Firebase project's id and its configuration files (`google-services.json`, `GoogleService-Info.plist`,
 /// the web config pasted), read into the project's Firebase options.
 fn firebase_step(app: &mut crate::app::FlowApp, ui: &mut Ui, w: &mut Wizard, rect: Rect, x: f32, right: f32, close: &mut bool) {
-    let p = &mut app.project;
+    let p = app.project.scope();
     k::text(ui, x, rect.top() + 60.0, "Set up Firebase", k::semibold(18.0), Color32::WHITE);
     k::paragraph(ui, x, rect.top() + 75.0, right - x, "Connect the Firebase project your app uses. In the Firebase console, add an Android, an iOS and a Web app to it, then give FullApp their configuration files: they are read here and exported with your app.", k::CONTROL, k::TEXT, 19.0);
     let l = k::text(ui, x, rect.top() + 150.0, "Firebase Project ID", k::regular(k::CONTROL), k::TEXT);

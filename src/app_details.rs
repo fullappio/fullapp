@@ -479,7 +479,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     section(ui, card, x, "Pinned FullApp Version", true, true, &[(LUCIDE_BOOK_OPEN, "Docs", PINNED_DOCS)], |ui| pinned(app, ui, x));
     section(ui, card, x, "Initial Page", true, true, &[], |ui| initial_page(app, ui, x));
     section(ui, card, x, "Download Settings", true, true, &[], |ui| {
-        let p = &mut app.project;
+        let p = app.project.scope();
         for (i, (key, name, t)) in [("download.dart_fix", "Run \"dart fix\"", TIP_DART_FIX), ("download.unused_assets", "Download Unused Project Assets", TIP_UNUSED_ASSETS)].into_iter().enumerate() {
             if i > 0 { space(ui, 6.0); }
             if let Some(v) = switch_row(ui, x, Id::new(key), name, on(p, key, false), Some(t)) { set(p, key, v.to_string()); }
@@ -490,7 +490,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     section(ui, card, x, "Display Settings", true, true, &[], |ui| display(app, ui, x));
     section(ui, card, x, "UI Settings", true, false, &[], |ui| {
         space(ui, 0.5);
-        let p = &mut app.project;
+        let p = app.project.scope();
         if let Some(v) = switch_row(ui, x, Id::new("app.component_preview"), "Show Component Preview in Palette", on(p, "app.component_preview", true), Some(TIP_COMPONENT_PREVIEW)) {
             set(p, "app.component_preview", v.to_string());
         }
@@ -520,8 +520,8 @@ fn names_row(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     if e.changed {
         ui.ctx().data_mut(|d| d.remove::<bool>(enter_id));
         if crate::model::project_name_error(&e.text).is_none() {
-            app.project.name = e.text.trim().to_string();
-            app.project.package_name = crate::model::package_for(&app.project.name);
+            app.project.scope().name = e.text.trim().to_string();
+            app.project.scope().package_name = crate::model::package_for(&app.project.name);
         }
     }
     if e.enter { ui.ctx().data_mut(|d| d.insert_temp(enter_id, true)); }
@@ -531,7 +531,7 @@ fn names_row(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let d = edit(ui, desc_rect, Id::new("app.description"), &saved, "", any, Border::Normal);
     if d.changed {
         let text: String = d.text.chars().take(1000).collect();
-        set(&mut app.project, "app.description", text);
+        set(app.project.scope(), "app.description", text);
     }
     if let Some(error) = error.filter(|_| e.focused || shown != app.project.name) {
         let r = row(ui, 23.0);
@@ -555,14 +555,14 @@ fn app_names(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let e = edit(ui, Rect::from_min_size(pos2(x, r.top()), vec2(COLUMN, FIELD)), pid, &package, "", package_char,
         if package_valid(&shown) { Border::Normal } else { Border::Error });
     // Kept when left (or Enter) valid; an invalid one is dropped when left, the previous one back.
-    if (e.left || e.enter) && package_valid(&e.text) && e.text != package { set(&mut app.project, "app.package_id", e.text.clone()); }
+    if (e.left || e.enter) && package_valid(&e.text) && e.text != package { set(app.project.scope(), "app.package_id", e.text.clone()); }
     let display = get(&app.project, "app.display_name", "");
     let d = edit(ui, Rect::from_min_size(pos2(x + COLUMN + GAP, r.top()), vec2(COLUMN, FIELD)), Id::new("app.display_name"), &display, "", any, Border::Normal);
-    if d.changed { set(&mut app.project, "app.display_name", d.text); }
+    if d.changed { set(app.project.scope(), "app.display_name", d.text); }
     space(ui, 17.5);
     let platform = on(&app.project, "app.platform_names", false);
     if let Some(v) = switch_row(ui, x, Id::new("app.platform_names"), "Use different names per platform", platform, Some(TIP_PLATFORM_NAMES)) {
-        set(&mut app.project, "app.platform_names", v.to_string());
+        set(app.project.scope(), "app.platform_names", v.to_string());
     }
     if !platform { space(ui, 1.0); return; }
     let fallback_name = { let d = get(&app.project, "app.display_name", ""); if d.trim().is_empty() { app.project.name.clone() } else { d } };
@@ -585,10 +585,10 @@ fn app_names(app: &mut FlowApp, ui: &mut Ui, x: f32) {
         let shown = ui.ctx().data(|d| d.get_temp::<String>(id.with("draft"))).unwrap_or_else(|| saved.clone());
         let e = edit(ui, Rect::from_min_size(pos2(x, r.top()), vec2(COLUMN, FIELD)), id, &saved, &fallback_package, package_char,
             if shown.is_empty() || package_valid(&shown) { Border::Normal } else { Border::Error });
-        if (e.left || e.enter) && (e.text.is_empty() || package_valid(&e.text)) { set(&mut app.project, first_key, e.text); }
+        if (e.left || e.enter) && (e.text.is_empty() || package_valid(&e.text)) { set(app.project.scope(), first_key, e.text); }
         let saved = get(&app.project, second_key, "");
         let e = edit(ui, Rect::from_min_size(pos2(x + COLUMN + GAP, r.top()), vec2(COLUMN, FIELD)), Id::new(second_key), &saved, &fallback_name, any, Border::Normal);
-        if e.changed { set(&mut app.project, second_key, e.text); }
+        if e.changed { set(app.project.scope(), second_key, e.text); }
     }
     space(ui, 12.5);
     let r = row(ui, 15.0);
@@ -604,7 +604,7 @@ fn pinned(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let r = row(ui, FIELD);
     let current = VERSIONS.iter().position(|v| *v == get(&app.project, "app.pinned_version", VERSIONS[0])).unwrap_or(0);
     if let Some(i) = select(ui, Rect::from_min_size(pos2(x, r.top()), vec2(300.0, FIELD)), Id::new("app.pinned_version"), current, VERSIONS) {
-        set(&mut app.project, "app.pinned_version", VERSIONS[i]);
+        set(app.project.scope(), "app.pinned_version", VERSIONS[i]);
     }
     space(ui, 9.5);
     let r = row(ui, 15.0);
@@ -624,20 +624,20 @@ fn initial_page(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let options: Vec<&str> = names.iter().map(String::as_str).collect();
     let current = app.project.pages.iter().position(|p| p.id == app.project.initial_page).unwrap_or(0);
     if let Some(i) = select(ui, Rect::from_min_size(pos2(x, r.top()), vec2(COLUMN, FIELD)), Id::new("app.entry_page"), current, &options) {
-        app.project.initial_page = app.project.pages[i].id;
+        app.project.scope().initial_page = app.project.pages[i].id;
     }
     if auth {
         let logged = get(&app.project, "app.logged_in_page", "");
         let current = app.project.pages.iter().position(|p| p.id.to_string() == logged || p.name == logged).unwrap_or(current);
         if let Some(i) = select(ui, Rect::from_min_size(pos2(x + COLUMN + GAP, r.top()), vec2(COLUMN, FIELD)), Id::new("app.logged_in_page"), current, &options) {
             let id = app.project.pages[i].id.to_string();
-            set(&mut app.project, "app.logged_in_page", id);
+            set(app.project.scope(), "app.logged_in_page", id);
         }
     }
 }
 
 fn routing(app: &mut FlowApp, ui: &mut Ui, x: f32) {
-    let p = &mut app.project;
+    let p = app.project.scope();
     let overridden = on(p, "routing.override_transition", false);
     if let Some(v) = switch_row(ui, x, Id::new("routing.override_transition"), "Override Default Transition", overridden, None) {
         set(p, "routing.override_transition", v.to_string());
@@ -665,7 +665,7 @@ fn routing(app: &mut FlowApp, ui: &mut Ui, x: f32) {
         set(p, "routing.observers", v.to_string());
     }
     if observers { route_observers(app, ui, x); }
-    let p = &mut app.project;
+    let p = app.project.scope();
     space(ui, 18.0);
     let r = row(ui, 16.0);
     text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Links that open your app on the right page, and fall back to the store or your web app when it is not installed.", body(BODY), MUTED);
@@ -692,7 +692,7 @@ fn route_observers(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let rescan = button(ui, Rect::from_min_size(pos2(x + 300.0, r.top()), vec2(100.0, 32.0)), LUCIDE_REFRESH_CW, "Rescan", Id::new("rescan-observers"));
     if rescan || !app.project.settings.contains_key("routing.custom_observers") {
         let found = navigator_observers(&app.project).into_iter().map(|(n, _)| n).collect::<Vec<_>>().join(",");
-        set(&mut app.project, "routing.custom_observers", found);
+        set(app.project.scope(), "routing.custom_observers", found);
     }
     let found: Vec<String> = get(&app.project, "routing.custom_observers", "").split(',').filter(|s| !s.is_empty()).map(String::from).collect();
     for name in &found {
@@ -773,7 +773,7 @@ fn advanced(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     if resp.clicked() { open = !open; ui.ctx().data_mut(|d| d.insert_temp(id, open)); }
     if !open { return; }
-    let p = &mut app.project;
+    let p = app.project.scope();
     // Two switches inside the card, 46 and 82 under its title.
     for (i, (key, name, t)) in [("routing.subroutes_root", "Pages Are Subroutes of Root Page", TIP_SUBROUTES),
         ("routing.disable_deeplinking", "Disable Flutter's Built-In Deep Link Handling", TIP_DEEPLINK)].into_iter().enumerate() {
@@ -790,7 +790,7 @@ fn advanced(app: &mut FlowApp, ui: &mut Ui, x: f32) {
 }
 
 fn display(app: &mut FlowApp, ui: &mut Ui, x: f32) {
-    let p = &mut app.project;
+    let p = app.project.scope();
     let r = row(ui, LABEL_ROW);
     label(ui, x, r.center().y, "Min Text Scaling Factor", false);
     label(ui, x + COLUMN + GAP, r.center().y, "Max Text Scaling Factor", false);

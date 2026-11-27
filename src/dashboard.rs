@@ -1353,9 +1353,9 @@ fn personal_templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
         ItemKind::Page => {
             let name = crate::document_names::unique(&app.project, &item.name.replace(' ', ""), "Page", true);
             if let Some(page) = item.page(&name) {
-                item.bring_components(&mut app.project);
+                item.bring_components(app.project.scope());
                 let id = page.id;
-                app.project.pages.push(page);
+                app.project.scope().pages.push(page);
                 app.editing = Editing::Page(id);
                 app.selected = None;
                 app.view = View::Editor;
@@ -1364,7 +1364,7 @@ fn personal_templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
         }
         ItemKind::Component => {
             let name = crate::document_names::unique(&app.project, &item.name.replace(' ', ""), "Component", false);
-            if let Some(id) = market::new_component(&item, &mut app.project, &name) {
+            if let Some(id) = market::new_component(&item, app.project.scope(), &name) {
                 app.editing = Editing::Component(id);
                 app.selected = None;
                 app.view = View::Editor;
@@ -1373,7 +1373,7 @@ fn personal_templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
         }
         ItemKind::Element => {
             if let Some(node) = item.node() {
-                item.bring_components(&mut app.project);
+                item.bring_components(app.project.scope());
                 app.view = View::Editor;
                 app.insert_node(node, None);
                 app.toast(format!("Added {} to {}", item.name, app.project.name));

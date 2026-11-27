@@ -221,7 +221,7 @@ fn add_dialog(app: &mut FlowApp, ui: &mut Ui) {
             if v.ty == "Action" { v.params = d.params.iter().map(|p| p.param.clone()).collect(); } else { v.params.clear(); }
             if !matches!(v.ty.as_str(), "Data Type" | "Enum") { v.data_type.clear(); }
             list.push(v);
-            store(&mut app.project, &list);
+            store(app.project.scope(), &list);
             close = true;
         }
     }
@@ -470,7 +470,7 @@ fn delete_dialog(app: &mut FlowApp, ui: &mut Ui) {
     });
     if delete {
         list.remove(i);
-        store(&mut app.project, &list);
+        store(app.project.scope(), &list);
         // The drafts of the rows after it follow them.
         for k in i..=list.len() {
             ctx.data_mut(|d| { d.remove::<String>(Id::new(("library-value-name", k)).with("draft")); d.remove::<String>(Id::new(("library-value-default", k)).with("draft")); });

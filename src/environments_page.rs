@@ -360,7 +360,7 @@ fn type_select(ui: &mut Ui, rect: Rect, id: Id, ty: VarType) -> Option<VarType> 
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     kit::page(ui, "dev-environments", |ui, card, x| content(app, ui, card, x));
-    dialogs(&mut app.project, ui);
+    dialogs(app.project.scope(), ui);
     draw_toast(ui.ctx());
 }
 
@@ -375,9 +375,9 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     space_to(ui, top + 93.0);
     banner(&app.project, ui, x);
     space_to(ui, top + 150.0);
-    environments_card(&mut app.project, ui, x, right);
+    environments_card(app.project.scope(), ui, x, right);
     space_to(ui, top + 303.0);
-    values_card(&mut app.project, ui, x, right);
+    values_card(app.project.scope(), ui, x, right);
     kit::space(ui, 24.0);
 }
 

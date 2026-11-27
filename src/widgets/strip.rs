@@ -657,9 +657,9 @@ mod tests {
         switch(&ctx, &mut app, "Automatically Validate");
         assert!(code(&app).contains("autovalidateMode: AutovalidateMode.always"), "{}", code(&app));
         // One child: the Form's own (no Column).
-        app.project.pages[0].root.find_mut(id).unwrap().children.push(Node::new(Kind::TextField));
-        app.project.pages[0].root.find_mut(id).unwrap().props.width_mode = crate::model::SizeMode::Fixed;
-        app.project.pages[0].root.find_mut(id).unwrap().props.width = 300.0;
+        app.project.setup().pages[0].root.find_mut(id).unwrap().children.push(Node::new(Kind::TextField));
+        app.project.setup().pages[0].root.find_mut(id).unwrap().props.width_mode = crate::model::SizeMode::Fixed;
+        app.project.setup().pages[0].root.find_mut(id).unwrap().props.width = 300.0;
         let code = code(&app);
         assert!(code.contains("width: 300.0,") && code.contains("child: Form(") && !code.contains("crossAxisAlignment: CrossAxisAlignment.stretch"), "{code}");
         assert_eq!(reload(&app, id).props.spec.get("auto_validate").map(String::as_str), Some("true"));

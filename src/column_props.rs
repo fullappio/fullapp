@@ -554,7 +554,7 @@ mod tests {
         };
         let shown = texts(&ctx, &mut app);
         assert!(shown.iter().any(|t| t.contains("Drag Widgets Into")), "{shown:?}");
-        app.project.pages[0].root.props.scroll_mut().scrollable = true;
+        app.project.setup().pages[0].root.props.scroll_mut().scrollable = true;
         let shown = texts(&ctx, &mut app);
         assert!(!shown.iter().any(|t| t.contains("Drag Widgets Into")), "{shown:?}");
     }

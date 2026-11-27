@@ -233,7 +233,7 @@ pub fn active_tab(app: &mut FlowApp, ui: &mut Ui) {
     if let Some(i) = crate::layout_props::active_tab(ui, &labels, active) {
         if i == labels.len() { add = true; } else { active = i; }
     }
-    if let Some(n) = app.selected_node_mut() {
+    if let Some(n) = app.selected_node_mut().as_deref_mut() {
         if add {
             let count = crate::model::tab_bar_parts(n).0.len();
             n.children.push(crate::extra::default_tab(count));
@@ -520,7 +520,8 @@ pub fn tab_panel(app: &mut FlowApp, ui: &mut Ui) {
     if app.page().is_none() {
         crate::variable_sources::extend_widget_choices(app.root(), &mut choices);
     }
-    let Some(n) = app.selected_node_mut() else { return };
+    let Some(mut n_part) = app.selected_node_mut() else { return };
+    let n = &mut *n_part;
     let mut bindings = n.props.bindings.clone();
     let mut ctx = PanelCtx { kind: Kind::Tab, id: n.id, props: &mut n.props, theme: &theme, bindings: &mut bindings, choices: &choices, assets: &[], custom_icons: &[],
         spacing_tokens: &[], fields: &mut n.inspector.widget_fields, children: &n.children, media_directory: std::path::Path::new(""), imported: None, undone: false,
@@ -532,6 +533,7 @@ pub fn tab_panel(app: &mut FlowApp, ui: &mut Ui) {
     if n.props.bindings != bindings {
         n.props.bindings = bindings;
     }
+    drop(n_part);
     if select_parent {
         app.selected = parent;
     }

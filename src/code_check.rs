@@ -87,9 +87,15 @@ fn code_key(p: &Project) -> u64 {
 
 /// The errors of the last check of each custom code (by `code_key`), for the diagnostics. A few projects at most.
 static KNOWN: Mutex<Vec<(u64, Vec<CodeError>)>> = Mutex::new(Vec::new());
+static GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+pub fn generation() -> u64 {
+    GENERATION.load(std::sync::atomic::Ordering::Relaxed)
+}
 
 fn remember(p: &Project, errors: &[CodeError]) {
     let key = code_key(p);
+    GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let mut known = KNOWN.lock().unwrap();
     known.retain(|(k, _)| *k != key);
     known.push((key, errors.to_vec()));
@@ -814,7 +820,7 @@ mod tests {
         // Code not checked yet: Local Run checks it first, and stops before any Flutter command of the build.
         let export_dir = std::env::temp_dir().join(format!("fullapp-check-run-{}", std::process::id()));
         app.local.export_dir = export_dir.display().to_string();
-        app.project.custom_code[1].source.push_str("\n// changed\n");
+        app.project.setup().custom_code[1].source.push_str("\n// changed\n");
         assert!(known_errors(&app.project).is_empty());
         crate::localrun::start_export_for_test(&mut app, &ctx);
         let began = Instant::now();

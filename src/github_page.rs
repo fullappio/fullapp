@@ -46,7 +46,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         ]);
         kit::goto(ui, o + 140.5);
         let right = x + crate::setup_kit::flow::WIDE;
-        let p = &mut app.project;
+        let p = app.project.scope();
         kit::fold_card(ui, Id::new("github-repository"), x, right, "Repository", None, |ui, top| {
             text(ui, pos2(x + 24.0, top + 67.0), Align2::LEFT_CENTER, "Repository URL", body(NOTE), MUTED);
             let field = Rect::from_min_max(pos2(x + 24.0, top + 77.0), pos2(right - 139.0, top + 108.5));
