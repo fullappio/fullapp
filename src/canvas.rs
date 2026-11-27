@@ -1290,7 +1290,7 @@ pub(crate) fn device_menu(app: &mut FlowApp, ui: &mut egui::Ui) {
         ui.add_sized([62.0, 28.0], egui::DragValue::new(&mut size[0]).range(200.0..=4000.0).max_decimals(0));
         ui.label(RichText::new("×").color(MUTED));
         ui.add_sized([62.0, 28.0], egui::DragValue::new(&mut size[1]).range(200.0..=4000.0).max_decimals(0));
-        if crate::settings_ui::primary(ui, None, "Apply").clicked() {
+        if crate::control::filled_button(ui, None, "Apply").clicked() {
             app.custom_device = Some(size);
             app.zoom = None;
             ui.close();

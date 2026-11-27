@@ -428,7 +428,7 @@ fn label_style(ui: &mut Ui, salt: (&str, u64), theme: &Theme, style: &mut String
         });
     }
     if let Some(i) = remove { shadows.remove(i); }
-    if crate::settings_ui::add_animated(ui, "Add Shadow", true).clicked() { shadows.push([2.0, 2.0, 4.0]); }
+    if crate::control::add_animated(ui, "Add Shadow", true).clicked() { shadows.push([2.0, 2.0, 4.0]); }
     ui.label(RichText::new("Text Overflow Replacement").color(MUTED).size(12.5));
     let shown = overflow.map(|m| m.label()).unwrap_or("Unspecified");
     dropdown(ui, shown, |ui| {

@@ -14,10 +14,8 @@ use crate::app::FlowApp;
 use crate::model::Project;
 use crate::dev_environment::{connection, connection_value};
 use crate::project_setting::{self as setting, supabase};
-use crate::setup_kit::flow::{
-    self as kit, body, glyph, lucide, semibold, space, text, Border, FieldOptions, BODY, ERROR_TEXT,
-    MENU_HIGHLIGHT, MUTED, NOTE, PANEL, RULE, TEXT, TIP_BORDER, VARIABLE_ORANGE,
-};
+use crate::control::{self as kit, regular, icon, lucide, semibold, space, text, Border, FieldOptions, BODY, ERROR_TEXT, MENU_HIGHLIGHT, MUTED, NOTE, PANEL, RULE,
+    TEXT, TIP_BORDER, VARIABLE_ORANGE};
 use egui::{pos2, vec2, Align2, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
 use serde::{Deserialize, Serialize};
 
@@ -42,9 +40,9 @@ pub const UNREACHABLE: &str = "This instance could not be reached from your brow
 
 /// The constants a String may be set from (the original lists the non-text ones too).
 pub const CONSTANTS: &[(&str, char)] = &[
-    ("Empty String", glyph::TYPE), ("True", glyph::TOGGLE_LEFT), ("False", glyph::TOGGLE_LEFT), ("Null", glyph::CIRCLE_HELP),
-    ("Breakpoint Small", glyph::PERCENT), ("Breakpoint Medium", glyph::PERCENT), ("Breakpoint Large", glyph::PERCENT),
-    ("Infinity", glyph::PERCENT), ("Empty List", glyph::CIRCLE_HELP),
+    ("Empty String", icon::TYPE), ("True", icon::TOGGLE_LEFT), ("False", icon::TOGGLE_LEFT), ("Null", icon::CIRCLE_HELP),
+    ("Breakpoint Small", icon::PERCENT), ("Breakpoint Medium", icon::PERCENT), ("Breakpoint Large", icon::PERCENT),
+    ("Infinity", icon::PERCENT), ("Empty List", icon::CIRCLE_HELP),
 ];
 
 // ------------------------------------------------------------------------------------------------ the key
@@ -254,7 +252,7 @@ const VIEW: &str = "supabase-view";
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
-    let mut v: View = crate::setup_kit::get(&ctx, VIEW);
+    let mut v: View = crate::control::get(&ctx, VIEW);
     let pass = ctx.cumulative_pass_nr();
     if v.pass + 1 < pass { v.tab = 0; v.panel = None; v.dialog = None; }
     v.pass = pass;
@@ -263,8 +261,8 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     if v.panel.is_some() { panel(app.project.scope(), &ctx, &mut v); }
     if v.dialog.is_some() { dialog(app, &ctx, &mut v); }
     clear_schema_dialog(app.project.scope(), &ctx);
-    crate::setup_kit::toasts(&ctx);
-    crate::setup_kit::set(&ctx, VIEW, v);
+    crate::control::toasts(&ctx);
+    crate::control::set(&ctx, VIEW, v);
 }
 
 /// The schema request's answer: the tables imported, or the instance that couldn't be reached.
@@ -275,25 +273,25 @@ fn poll(app: &mut FlowApp, ctx: &egui::Context, v: &mut View) {
     v.fetching = None;
     match result {
         Ok(schema) => match crate::supabase_backend::apply_schema(app.project.scope(), &schema) {
-            Ok(n) => crate::setup_kit::show_toast(ctx, &format!("Schema fetched: {n} table{}.", if n == 1 { "" } else { "s" })),
-            Err(e) => crate::setup_kit::show_toast_kind(ctx, &e, true),
+            Ok(n) => crate::control::show_toast(ctx, &format!("Schema fetched: {n} table{}.", if n == 1 { "" } else { "s" })),
+            Err(e) => crate::control::show_toast_kind(ctx, &e, true),
         },
-        Err(e) => crate::setup_kit::show_toast_kind(ctx, &e, true),
+        Err(e) => crate::control::show_toast_kind(ctx, &e, true),
     }
 }
 
 fn content(app: &mut FlowApp, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
     let origin = ui.cursor().top();
-    kit::header_chips(ui, x, "Supabase", &[(glyph::BOOK_OPEN, "Docs", DOCS)], &[(SUBTITLE, None)]);
+    kit::header_chips(ui, x, "Supabase", &[(icon::BOOK_OPEN, "Docs", DOCS)], &[(SUBTITLE, None)]);
     kit::goto(ui, origin + 92.0);
     // The local backend (crate::local_backend): its block above the connection.
     if crate::local_backend::supabase(&app.project) {
         let top = ui.cursor().top();
-        let area = Rect::from_min_size(egui::pos2(x, top), vec2(crate::setup_kit::flow::WIDE, 600.0));
+        let area = Rect::from_min_size(egui::pos2(x, top), vec2(crate::control::WIDE, 600.0));
         let used = ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| crate::local_backend::settings_block(ui, app.project.scope(), true)).response.rect.height();
         kit::goto(ui, top + used + 16.0);
     }
-    let right = x + crate::setup_kit::flow::WIDE;
+    let right = x + crate::control::WIDE;
     kit::fold_card(ui, Id::new("supabase-connection"), x, right, "Connection", None, |ui, top| {
         if let Some(t) = kit::tabs(ui, top + 79.0, Id::new("supabase-tabs"), &[(x + 36.0, "Supabase OAuth"), (x + 163.0, "Self-hosted")], v.tab) { v.tab = t; }
         if v.tab == 0 { oauth(ui, x + 24.0, top); } else { self_hosted(app, ui, v, x + 24.0, right - 24.0, top); }
@@ -303,9 +301,9 @@ fn content(app: &mut FlowApp, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
 }
 
 fn oauth(ui: &mut Ui, x: f32, top: f32) {
-    text(ui, pos2(x, top + 133.0), Align2::LEFT_CENTER, SIGN_IN, body(BODY), Color32::from_rgb(0xD6, 0xDA, 0xDF));
+    text(ui, pos2(x, top + 133.0), Align2::LEFT_CENTER, SIGN_IN, regular(BODY), Color32::from_rgb(0xD6, 0xDA, 0xDF));
     let b = Rect::from_min_size(pos2(x, top + 154.5), vec2(185.0, 32.0));
-    let w = kit::accent_button(ui, b, glyph::ZAP, "Connect to Supabase", Id::new("supabase-connect"), true, body(BODY));
+    let w = kit::accent_button(ui, b, icon::ZAP, "Connect to Supabase", Id::new("supabase-connect"), true, regular(BODY));
     // The OAuth sign-in is FlutterFlow's own (its client and its servers): FullApp opens Supabase's dashboard, where
     // the project's URL and publishable key are, to be set in Self-hosted.
     if w.clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab(OAUTH_URL)); }
@@ -316,7 +314,7 @@ fn self_hosted(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32,
     let p = app.project.scope();
     let on = supabase::ENABLED.on(p);
     if !on {
-        text(ui, pos2(x, top + 133.0), Align2::LEFT_CENTER, SELF_HOSTED, body(BODY), Color32::from_rgb(0xD6, 0xDA, 0xDF));
+        text(ui, pos2(x, top + 133.0), Align2::LEFT_CENTER, SELF_HOSTED, regular(BODY), Color32::from_rgb(0xD6, 0xDA, 0xDF));
     }
     let cy = if on { top + 133.0 } else { top + 165.0 };
     if let (_, Some(nv)) = kit::switch_label(ui, x, cy, Id::new("supabase-self-hosted"), SWITCH, on, 42.0) {
@@ -365,11 +363,11 @@ fn self_hosted(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32,
     let b = Rect::from_min_size(pos2(x, top + 250.5), vec2(126.0, 32.0));
     let fetching = v.fetching.is_some() || v.dialog.is_some();
     let resp = if fetching {
-        let r = kit::accent_button(ui, Rect::from_min_size(b.min, vec2(150.0, 32.0)), glyph::LOADER, "Getting schema…", Id::new("supabase-get-schema"), false, body(BODY));
+        let r = kit::accent_button(ui, Rect::from_min_size(b.min, vec2(150.0, 32.0)), icon::LOADER, "Getting schema…", Id::new("supabase-get-schema"), false, regular(BODY));
         ui.ctx().request_repaint();
         r
     } else {
-        kit::accent_button(ui, b, glyph::DOWNLOAD, "Get schema", Id::new("supabase-get-schema"), ready, body(BODY))
+        kit::accent_button(ui, b, icon::DOWNLOAD, "Get schema", Id::new("supabase-get-schema"), ready, regular(BODY))
     };
     if !ready { kit::tip_below(ui, Id::new("supabase-schema-tip"), resp.rect, TIP_SCHEMA); }
     if ready && !fetching && resp.clicked() { v.dialog = Some(Dialog::new()); }
@@ -378,23 +376,23 @@ fn self_hosted(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32,
     if key.is_empty() { kit::goto(ui, top + 305.5); return; }
     let kind = key_kind(&key);
     let cy = top + 310.5;
-    text(ui, pos2(x, cy), Align2::LEFT_CENTER, "Stored key", body(BODY), MUTED);
+    text(ui, pos2(x, cy), Align2::LEFT_CENTER, "Stored key", regular(BODY), MUTED);
     let pill = pill(ui, x + 74.0, cy, kind.label(), kind.color());
-    text(ui, pos2(pill.right() + 10.0, cy + 1.0), Align2::LEFT_CENTER, &masked(&key), body(NOTE), MUTED);
+    text(ui, pos2(pill.right() + 10.0, cy + 1.0), Align2::LEFT_CENTER, &masked(&key), regular(NOTE), MUTED);
     let pill_id = Id::new("supabase-pill");
     let _ = ui.interact(pill, pill_id, Sense::hover());
     let warning = if kind.secret() { Some((SECRET_WARNING, false)) } else if kind == KeyKind::LegacyAnon { Some((LEGACY_WARNING, true)) } else { None };
     let Some((message, legacy)) = warning else { kit::goto(ui, top + 344.5); return; };
     let box_top = top + 334.0;
     let wrap = if legacy { right - (x + 39.0) - 82.0 } else { right - (x + 39.0) - 20.0 };
-    let mut job = egui::text::LayoutJob::single_section(message.to_string(), egui::TextFormat { font_id: body(BODY), color: TEXT, line_height: Some(19.5), ..Default::default() });
+    let mut job = egui::text::LayoutJob::single_section(message.to_string(), egui::TextFormat { font_id: regular(BODY), color: TEXT, line_height: Some(19.5), ..Default::default() });
     job.wrap.max_width = wrap;
     let galley = ui.fonts_mut(|f| f.layout_job(job));
     let rect = Rect::from_min_max(pos2(x, box_top), pos2(right, box_top + galley.size().y + 20.0));
     let (fill, edge, g, color) = if legacy {
-        (kit::AMBER_FILL, kit::AMBER_EDGE, glyph::TRIANGLE_ALERT, kit::AMBER)
+        (kit::AMBER_FILL, kit::AMBER_EDGE, icon::TRIANGLE_ALERT, kit::AMBER)
     } else {
-        (kit::RED_FILL, kit::RED_EDGE, glyph::CIRCLE_ALERT, Color32::from_rgb(0xE0, 0x5A, 0x48))
+        (kit::RED_FILL, kit::RED_EDGE, icon::CIRCLE_ALERT, Color32::from_rgb(0xE0, 0x5A, 0x48))
     };
     ui.painter().rect(rect, 6, fill, Stroke::new(1.0, edge), StrokeKind::Inside);
     text(ui, pos2(x + 19.5, rect.top() + 19.5), Align2::CENTER_CENTER, &g.to_string(), lucide(13.0), color);
@@ -411,13 +409,13 @@ fn self_hosted(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32,
 /// A field set from a variable: its type, its name in orange, the pencil that opens it.
 fn bound_field(p: &Project, ui: &mut Ui, v: &mut View, rect: Rect, var: &UrlVariable, target: Field) {
     kit::field_frame(ui, rect, false, Border::Normal);
-    text(ui, pos2(rect.left() + 17.0, rect.center().y), Align2::CENTER_CENTER, &glyph::TYPE.to_string(), lucide(12.5), MUTED);
+    text(ui, pos2(rect.left() + 17.0, rect.center().y), Align2::CENTER_CENTER, &icon::TYPE.to_string(), lucide(12.5), MUTED);
     text(ui, pos2(rect.left() + 33.5, rect.center().y), Align2::LEFT_CENTER, &var.describe(), semibold(BODY), VARIABLE_ORANGE);
     let pencil = pos2(rect.right() - 27.0, rect.center().y);
     let r = Rect::from_center_size(pencil, vec2(20.0, 20.0));
     let resp = ui.interact(r, Id::new(("supabase-pencil", target.key().name())), Sense::click());
     if resp.hovered() { ui.painter().rect_filled(r, 4, MENU_HIGHLIGHT); ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    text(ui, pencil, Align2::CENTER_CENTER, &glyph::PENCIL.to_string(), lucide(12.5), if resp.hovered() { TEXT } else { MUTED });
+    text(ui, pencil, Align2::CENTER_CENTER, &icon::PENCIL.to_string(), lucide(12.5), if resp.hovered() { TEXT } else { MUTED });
     if resp.clicked() {
         open_panel(p, v, target, pencil.y - 65.0);
         if let Some(pn) = &mut v.panel { pn.editing = Some(var.clone()); }
@@ -426,7 +424,7 @@ fn bound_field(p: &Project, ui: &mut Ui, v: &mut View, rect: Rect, var: &UrlVari
 
 /// The key's pill: its kind in its colour, a thin edge of it, left at `x`.
 fn pill(ui: &Ui, x: f32, cy: f32, label: &str, color: Color32) -> Rect {
-    let galley = ui.painter().layout_no_wrap(label.to_string(), body(NOTE), color);
+    let galley = ui.painter().layout_no_wrap(label.to_string(), regular(NOTE), color);
     let rect = Rect::from_min_size(pos2(x, cy - 10.0), vec2(galley.size().x + 16.0, 20.0));
     ui.painter().rect(rect, 10, color.gamma_multiply(0.08), Stroke::new(1.0, color.gamma_multiply(0.45)), StrokeKind::Inside);
     ui.painter().galley(pos2(rect.left() + 8.0, cy - galley.size().y / 2.0), galley, color);
@@ -454,18 +452,18 @@ fn tables(p: &mut Project, ui: &mut Ui, _card: Rect, x: f32) {
     let list: Vec<_> = p.data_types.iter().filter(|t| t.folder == "Supabase").cloned().collect();
     if list.is_empty() { return; }
     space(ui, 16.0);
-    let right = x + crate::setup_kit::flow::WIDE;
+    let right = x + crate::control::WIDE;
     kit::fold_card(ui, Id::new("supabase-tables"), x, right, "Supabase Tables", Some("Below are your tables from Supabase."), |ui, top| {
         let mut y = top + 82.0;
         for t in &list {
             text(ui, pos2(x + 24.0, y), Align2::LEFT_CENTER, &t.name, semibold(BODY), TEXT);
             let fields: Vec<String> = t.fields.iter().map(|f| format!("{} ({}{})", f.name, f.ty.label(), if f.is_list { "[]" } else { "" })).collect();
             let s = fields.join(", ");
-            let h = kit::paragraph(ui, pos2(x + 200.0, y - 9.0), &s, body(BODY), MUTED, right - x - 224.0, 18.0).height();
+            let h = kit::paragraph(ui, pos2(x + 200.0, y - 9.0), &s, regular(BODY), MUTED, right - x - 224.0, 18.0).height();
             y += h.max(18.0) + 14.0;
         }
         let clear = Rect::from_min_size(pos2(x + 24.0, y), vec2(120.0, 32.0));
-        if kit::button(ui, clear, glyph::TRASH, "Clear schema", Id::new("supabase-clear-schema")) {
+        if kit::button(ui, clear, icon::TRASH, "Clear schema", Id::new("supabase-clear-schema")) {
             ui.ctx().data_mut(|d| d.insert_temp(Id::new(CLEAR_SCHEMA_DIALOG), true));
         }
         kit::goto(ui, y + 56.0);
@@ -492,21 +490,21 @@ fn panel(p: &mut Project, ctx: &egui::Context, v: &mut View) {
         let right = rect.right() - 11.5;
         if let Some(var) = pn.editing.as_mut() {
             // The Combine Text: its header, its texts, its default value, its footer.
-            text(ui, pos2(x, rect.top() + 20.0), Align2::LEFT_CENTER, "Set Variable", body(NOTE), MUTED);
+            text(ui, pos2(x, rect.top() + 20.0), Align2::LEFT_CENTER, "Set Variable", regular(NOTE), MUTED);
             text(ui, pos2(x, rect.top() + 41.0), Align2::LEFT_CENTER, "Type: String", semibold(BODY), TEXT);
             rule(ui, rect, rect.top() + 62.0);
-            text(ui, pos2(x, rect.top() + 86.0), Align2::LEFT_CENTER, "Variable", body(NOTE), MUTED);
+            text(ui, pos2(x, rect.top() + 86.0), Align2::LEFT_CENTER, "Variable", regular(NOTE), MUTED);
             text(ui, pos2(x, rect.top() + 111.0), Align2::LEFT_CENTER, "Combine Text", semibold(BODY), TEXT);
             let preview = format!("\"{}\"", var.value());
-            text(ui, pos2(x, rect.top() + 133.0), Align2::LEFT_CENTER, &preview, body(NOTE), VARIABLE_ORANGE);
+            text(ui, pos2(x, rect.top() + 133.0), Align2::LEFT_CENTER, &preview, regular(NOTE), VARIABLE_ORANGE);
             let pencil = pos2(rect.left() + 260.0, rect.top() + 86.0);
-            if icon(ui, pencil, glyph::PENCIL, Id::new("supabase-var-pencil"), Some("Change variable"), false) {
+            if icon(ui, pencil, icon::PENCIL, Id::new("supabase-var-pencil"), Some("Change variable"), false) {
                 // Back to the sources: another variable may replace this one.
                 pn.editing = None;
                 return;
             }
             let dots = pos2(rect.left() + 286.0, rect.top() + 86.0);
-            if icon(ui, dots, glyph::ELLIPSIS_VERTICAL, Id::new("supabase-var-menu"), None, false) { pn.menu = !pn.menu; }
+            if icon(ui, dots, icon::ELLIPSIS_VERTICAL, Id::new("supabase-var-menu"), None, false) { pn.menu = !pn.menu; }
             rule(ui, rect, rect.top() + 154.0);
             // The scrolling middle.
             let body_rect = Rect::from_min_max(pos2(rect.left() + 1.0, rect.top() + 155.0), pos2(rect.right() - 1.0, rect.bottom() - 57.0));
@@ -519,21 +517,21 @@ fn panel(p: &mut Project, ctx: &egui::Context, v: &mut View) {
                 text(ui, pos2(x, top + 20.0), Align2::LEFT_CENTER, "Combine Text", semibold(BODY), TEXT);
                 let mut y = top + 47.0;
                 for i in 0..var.texts.len() {
-                    let l = text(ui, pos2(x + 26.0, y), Align2::LEFT_CENTER, &format!("Text {}", i + 1), body(BODY), MUTED);
+                    let l = text(ui, pos2(x + 26.0, y), Align2::LEFT_CENTER, &format!("Text {}", i + 1), regular(BODY), MUTED);
                     let vb = pos2(l.right() + 13.0, y + 0.5);
                     let _ = variable_button(ui, vb, Id::new(("supabase-text-var", i)));
-                    if icon(ui, pos2(rect.left() + 286.0, y), glyph::TRASH, Id::new(("supabase-text-trash", i)), Some("Remove text"), true) { remove_text = Some(i); }
-                    text(ui, pos2(x + 13.0, y + 29.0), Align2::CENTER_CENTER, &glyph::GRIP_VERTICAL.to_string(), lucide(12.0), MUTED);
+                    if icon(ui, pos2(rect.left() + 286.0, y), icon::TRASH, Id::new(("supabase-text-trash", i)), Some("Remove text"), true) { remove_text = Some(i); }
+                    text(ui, pos2(x + 13.0, y + 29.0), Align2::CENTER_CENTER, &icon::GRIP_VERTICAL.to_string(), lucide(12.0), MUTED);
                     let f = Rect::from_min_size(pos2(x + 36.0, y + 17.0), vec2(right - x - 38.0, 31.0));
                     let e = kit::field_with(ui, f, Id::new(("supabase-text", i)), &var.texts[i], "", kit::any, Border::Normal, FieldOptions::default());
                     if e.changed { var.texts[i] = e.text; }
                     y += 76.0;
                 }
                 let add = Rect::from_min_size(pos2(x + 2.0, y + 1.0), vec2(106.0, 30.0));
-                if kit::button(ui, add, glyph::PLUS, "Add Text", Id::new("supabase-add-text")) { var.texts.push(String::new()); }
+                if kit::button(ui, add, icon::PLUS, "Add Text", Id::new("supabase-add-text")) { var.texts.push(String::new()); }
                 y += 52.0;
                 ui.painter().hline(rect.x_range(), y, Stroke::new(1.0, RULE));
-                text(ui, pos2(x, y + 29.0), Align2::LEFT_CENTER, "Default Variable Value", body(BODY), Color32::from_rgb(0xD6, 0xDA, 0xDF));
+                text(ui, pos2(x, y + 29.0), Align2::LEFT_CENTER, "Default Variable Value", regular(BODY), Color32::from_rgb(0xD6, 0xDA, 0xDF));
                 let f = Rect::from_min_size(pos2(x + 2.0, y + 45.0), vec2(right - x - 2.0, 30.0));
                 let e = kit::field_with(ui, f, Id::new("supabase-var-default"), &var.default, "", kit::any, Border::Normal, FieldOptions { clear: true, clear_always: true, ..Default::default() });
                 if e.changed { var.default = e.text; }
@@ -542,23 +540,23 @@ fn panel(p: &mut Project, ctx: &egui::Context, v: &mut View) {
             if let Some(i) = remove_text { var.texts.remove(i); }
             // The footer.
             rule(ui, rect, rect.bottom() - 56.0);
-            if icon(ui, pos2(rect.left() + 29.5, rect.bottom() - 27.0), glyph::TRASH, Id::new("supabase-var-remove"), Some("Remove variable"), true) { apply = Some(None); }
+            if icon(ui, pos2(rect.left() + 29.5, rect.bottom() - 27.0), icon::TRASH, Id::new("supabase-var-remove"), Some("Remove variable"), true) { apply = Some(None); }
             let cancel = Rect::from_min_max(pos2(rect.left() + 125.5, rect.bottom() - 42.0), pos2(rect.left() + 199.5, rect.bottom() - 12.0));
-            if crate::setup_kit::secondary(ui, cancel, "Cancel", "supabase-var-cancel").clicked() { apply = Some(pn.before.clone()); }
+            if crate::control::secondary(ui, cancel, "Cancel", "supabase-var-cancel").clicked() { apply = Some(pn.before.clone()); }
             let confirm = Rect::from_min_max(pos2(rect.left() + 209.5, rect.bottom() - 42.0), pos2(rect.left() + 288.5, rect.bottom() - 12.0));
-            if kit::accent_button(ui, confirm, '\0', "Confirm", Id::new("supabase-var-confirm"), true, body(BODY)).clicked() { apply = Some(Some(var.clone())); }
+            if kit::accent_button(ui, confirm, '\0', "Confirm", Id::new("supabase-var-confirm"), true, regular(BODY)).clicked() { apply = Some(Some(var.clone())); }
         } else {
             // The sources: the search, Combine Text, the constants.
             text(ui, pos2(x, rect.top() + 21.0), Align2::LEFT_CENTER, "Set Variable", semibold(BODY), TEXT);
-            text(ui, pos2(x, rect.top() + 42.0), Align2::LEFT_CENTER, "Type: String", body(NOTE), MUTED);
-            if icon(ui, pos2(rect.left() + 290.5, rect.top() + 23.0), glyph::X, Id::new("supabase-var-close"), None, false) { apply = Some(pn.before.clone()); }
+            text(ui, pos2(x, rect.top() + 42.0), Align2::LEFT_CENTER, "Type: String", regular(NOTE), MUTED);
+            if icon(ui, pos2(rect.left() + 290.5, rect.top() + 23.0), icon::X, Id::new("supabase-var-close"), None, false) { apply = Some(pn.before.clone()); }
             let f = Rect::from_min_max(pos2(x, rect.top() + 62.0), pos2(right, rect.top() + 92.0));
             kit::field_frame(ui, f, true, Border::Normal);
-            text(ui, pos2(f.left() + 13.0, f.center().y), Align2::CENTER_CENTER, &glyph::SEARCH.to_string(), lucide(12.5), TEXT);
+            text(ui, pos2(f.left() + 13.0, f.center().y), Align2::CENTER_CENTER, &icon::SEARCH.to_string(), lucide(12.5), TEXT);
             let sid = Id::new("supabase-var-search");
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(f.left() + 28.0, f.top()), f.max)).layout(egui::Layout::left_to_right(egui::Align::Center)));
             child.add_sized(vec2(f.width() - 30.0, f.height()), egui::TextEdit::singleline(&mut pn.query).id(sid).frame(false).vertical_align(egui::Align::Center)
-                .font(body(BODY)).text_color(TEXT).hint_text(egui::RichText::new("Search variables").color(MUTED).font(body(BODY))));
+                .font(regular(BODY)).text_color(TEXT).hint_text(egui::RichText::new("Search variables").color(MUTED).font(regular(BODY))));
             if !ui.memory(|m| m.focused().is_some()) { ui.memory_mut(|m| m.request_focus(sid)); }
             rule(ui, rect, rect.top() + 105.0);
             let list_rect = Rect::from_min_max(pos2(rect.left() + 1.0, rect.top() + 106.0), pos2(rect.right() - 1.0, rect.bottom() - 4.0));
@@ -569,16 +567,16 @@ fn panel(p: &mut Project, ctx: &egui::Context, v: &mut View) {
                 ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
                 ui.set_width(list_rect.width());
                 let top = ui.cursor().top();
-                caps(ui, x, top + 21.5, "SOURCE");
+                kit::caps(ui, x, top + 21.5, "SOURCE", kit::CapsStyle::SUPABASE);
                 let mut y = top + 49.0;
                 if matches("Combine Text") {
-                    if source_row(ui, rect, y, x + 8.0, glyph::TYPE, "Combine Text", None, Id::new("supabase-src-combine")) { pn.editing = Some(UrlVariable::combine()); }
+                    if source_row(ui, rect, y, x + 8.0, icon::TYPE, "Combine Text", None, Id::new("supabase-src-combine")) { pn.editing = Some(UrlVariable::combine()); }
                     y += 32.0;
                 }
                 let any_constant = CONSTANTS.iter().any(|(n, _)| matches(n));
                 if matches("Constants") || any_constant {
-                    let chevron = if pn.constants_open || !q.is_empty() { glyph::CHEVRON_DOWN } else { glyph::CHEVRON_RIGHT };
-                    if source_row(ui, rect, y, x + 8.0, glyph::LOCK, "Constants", Some(chevron), Id::new("supabase-src-constants")) { pn.constants_open = !pn.constants_open; }
+                    let chevron = if pn.constants_open || !q.is_empty() { icon::CHEVRON_DOWN } else { icon::CHEVRON_RIGHT };
+                    if source_row(ui, rect, y, x + 8.0, icon::LOCK, "Constants", Some(chevron), Id::new("supabase-src-constants")) { pn.constants_open = !pn.constants_open; }
                     y += 32.0;
                     if pn.constants_open || !q.is_empty() {
                         for (name, g) in CONSTANTS {
@@ -588,7 +586,7 @@ fn panel(p: &mut Project, ctx: &egui::Context, v: &mut View) {
                         }
                     }
                 }
-                if y == top + 49.0 { text(ui, pos2(x, y), Align2::LEFT_CENTER, "No results found", body(BODY), MUTED); y += 32.0; }
+                if y == top + 49.0 { text(ui, pos2(x, y), Align2::LEFT_CENTER, "No results found", regular(BODY), MUTED); y += 32.0; }
                 kit::goto(ui, y);
             });
         }
@@ -598,12 +596,12 @@ fn panel(p: &mut Project, ctx: &egui::Context, v: &mut View) {
         egui::Area::new(Id::new("supabase-var-menu-popup")).order(egui::Order::Tooltip).fixed_pos(menu.min).show(ctx, |ui| {
             ui.allocate_rect(menu, Sense::click());
             ui.painter().rect(menu, 8, PANEL, Stroke::new(1.0, TIP_BORDER), StrokeKind::Inside);
-            if menu_row(ui, menu, menu.top() + 21.5, glyph::COPY, "Copy Variable", TEXT, Id::new("supabase-copy-var")) {
+            if menu_row(ui, menu, menu.top() + 21.5, icon::COPY, "Copy Variable", TEXT, Id::new("supabase-copy-var")) {
                 if let Some(var) = &pn.editing { ctx.copy_text(serde_json::to_string(var).unwrap_or_default()); }
                 pn.menu = false;
             }
             ui.painter().hline(menu.x_range(), menu.top() + 42.5, Stroke::new(1.0, RULE));
-            if menu_row(ui, menu, menu.top() + 63.0, glyph::TRASH, "Remove Variable", ERROR_TEXT, Id::new("supabase-remove-var")) { apply = Some(None); }
+            if menu_row(ui, menu, menu.top() + 63.0, icon::TRASH, "Remove Variable", ERROR_TEXT, Id::new("supabase-remove-var")) { apply = Some(None); }
         });
         if ctx.input(|i| i.pointer.any_pressed()) && !ctx.input(|i| i.pointer.interact_pos()).is_some_and(|p| menu.contains(p) || Rect::from_center_size(pos2(rect.left() + 286.0, rect.top() + 86.0), vec2(20.0, 20.0)).contains(p)) {
             pn.menu = false;
@@ -635,26 +633,10 @@ fn rule(ui: &Ui, rect: Rect, y: f32) {
     ui.painter().hline(rect.x_range(), y, Stroke::new(1.0, RULE));
 }
 
-/// An icon button (its tooltip under it); clicked. `danger`: red while hovered (the trash).
 fn icon(ui: &mut Ui, at: egui::Pos2, g: char, id: Id, tooltip: Option<&str>, danger: bool) -> bool {
-    let r = Rect::from_center_size(at, vec2(22.0, 22.0));
-    let resp = ui.interact(r, id, Sense::click());
-    let hovered = resp.hovered();
-    if hovered {
-        ui.painter().rect_filled(r, 4, if danger { Color32::from_rgb(0x3A, 0x22, 0x24) } else { MENU_HIGHLIGHT });
-        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-    }
-    let color = if hovered && danger { ERROR_TEXT } else if hovered { TEXT } else { MUTED };
-    text(ui, at, Align2::CENTER_CENTER, &g.to_string(), lucide(13.0), color);
-    if let Some(t) = tooltip { kit::tip_below(ui, id.with("tip"), r, t); }
+    let resp = kit::icon_box(ui, at, g, id, kit::IconLook::SETTINGS, danger);
+    if let Some(t) = tooltip { kit::tip_below(ui, id.with("tip"), Rect::from_center_size(at, vec2(22.0, 22.0)), t); }
     resp.clicked()
-}
-
-fn caps(ui: &Ui, x: f32, cy: f32, s: &str) {
-    let mut job = egui::text::LayoutJob::default();
-    job.append(s, 0.0, egui::TextFormat { font_id: semibold(11.0), color: MUTED, extra_letter_spacing: 0.8, ..Default::default() });
-    let galley = ui.fonts_mut(|f| f.layout_job(job));
-    ui.painter().galley(pos2(x, cy - galley.size().y / 2.0), galley, MUTED);
 }
 
 /// A row of the sources (32 high, lit under the pointer): its glyph at `gx`, its name after it, a chevron.
@@ -664,7 +646,7 @@ fn source_row(ui: &mut Ui, panel: Rect, cy: f32, gx: f32, g: char, name: &str, c
     let resp = ui.interact(r, id, Sense::click());
     if resp.hovered() { ui.painter().rect_filled(r, 6, MENU_HIGHLIGHT); ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     text(ui, pos2(gx, cy), Align2::CENTER_CENTER, &g.to_string(), lucide(13.0), MUTED);
-    text(ui, pos2(gx + 18.0, cy), Align2::LEFT_CENTER, name, body(BODY), TEXT);
+    text(ui, pos2(gx + 18.0, cy), Align2::LEFT_CENTER, name, regular(BODY), TEXT);
     if let Some(c) = chevron { text(ui, pos2(panel.right() - 18.0, cy), Align2::CENTER_CENTER, &c.to_string(), lucide(13.0), MUTED); }
     resp.clicked()
 }
@@ -674,7 +656,7 @@ fn menu_row(ui: &mut Ui, menu: Rect, cy: f32, g: char, name: &str, color: Color3
     let resp = ui.interact(r, id, Sense::click());
     if resp.hovered() { ui.painter().rect_filled(r, 6, MENU_HIGHLIGHT); ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     text(ui, pos2(menu.left() + 20.0, cy), Align2::CENTER_CENTER, &g.to_string(), lucide(13.0), color);
-    text(ui, pos2(menu.left() + 36.0, cy), Align2::LEFT_CENTER, name, body(BODY), color);
+    text(ui, pos2(menu.left() + 36.0, cy), Align2::LEFT_CENTER, name, regular(BODY), color);
     resp.clicked()
 }
 
@@ -695,8 +677,8 @@ fn dialog(app: &mut FlowApp, ctx: &egui::Context, v: &mut View) {
         pt.rect(rect, 12, PANEL, Stroke::new(1.0, TIP_BORDER), StrokeKind::Inside);
         let x = rect.left() + 29.0;
         text(ui, pos2(x, rect.top() + 43.5), Align2::LEFT_CENTER, "Enter secret key", semibold(18.0), TEXT);
-        if icon(ui, pos2(rect.right() - 41.5, rect.top() + 43.0), glyph::X, Id::new("supabase-dialog-close"), Some("Close"), false) { close = true; }
-        kit::paragraph(ui, pos2(x, rect.top() + 68.5), DIALOG_TEXT, body(BODY), MUTED, 374.0, 18.5);
+        if icon(ui, pos2(rect.right() - 41.5, rect.top() + 43.0), icon::X, Id::new("supabase-dialog-close"), Some("Close"), false) { close = true; }
+        kit::paragraph(ui, pos2(x, rect.top() + 68.5), DIALOG_TEXT, regular(BODY), MUTED, 374.0, 18.5);
         let f = Rect::from_min_size(pos2(x, rect.top() + 163.5), vec2(377.0, 33.0));
         let id = Id::new("supabase-dialog-key");
         if !ui.memory(|m| m.focused().is_some()) { ui.memory_mut(|m| m.request_focus(id)); }
@@ -709,13 +691,13 @@ fn dialog(app: &mut FlowApp, ctx: &egui::Context, v: &mut View) {
         if e.focused { ui.ctx().data_mut(|dd| dd.insert_temp(id.with("draft"), d.key.clone())); }
         let mut by = rect.top() + 225.5;
         if let Some(err) = d.error {
-            let r = kit::paragraph(ui, pos2(x, f.bottom() + 9.0), err, body(NOTE), ERROR_TEXT, 377.0, 17.0);
+            let r = kit::paragraph(ui, pos2(x, f.bottom() + 9.0), err, regular(NOTE), ERROR_TEXT, 377.0, 17.0);
             by += r.height() + 2.0;
         }
         let fetch_rect = Rect::from_min_size(pos2(rect.right() - 147.0, by), vec2(118.0, 31.0));
         let cancel = Rect::from_min_size(pos2(fetch_rect.left() - 84.0, by), vec2(75.0, 31.0));
-        if crate::setup_kit::secondary(ui, cancel, "Cancel", "supabase-dialog-cancel").clicked() { close = true; }
-        if kit::accent_button(ui, fetch_rect, '\0', "Fetch schema", Id::new("supabase-dialog-fetch"), true, body(BODY)).clicked() || e.enter_pressed(ui) { fetch = true; }
+        if crate::control::secondary(ui, cancel, "Cancel", "supabase-dialog-cancel").clicked() { close = true; }
+        if kit::accent_button(ui, fetch_rect, '\0', "Fetch schema", Id::new("supabase-dialog-fetch"), true, regular(BODY)).clicked() || e.enter_pressed(ui) { fetch = true; }
     });
     if fetch {
         let key = d.key.trim().to_string();
@@ -875,15 +857,15 @@ pub(crate) fn clear_schema_dialog(p: &mut Project, ctx: &egui::Context) {
     let mut close = false;
     let response = egui::Modal::new(id.with("modal")).show(ctx, |ui| {
         ui.set_width(420.0_f32.min(ctx.content_rect().width() - 60.0));
-        ui.label(egui::RichText::new("Clear the schema?").font(crate::settings_ui::bold(15.0)).color(crate::app::TEXT));
+        ui.label(egui::RichText::new("Clear the schema?").font(crate::control::bold(15.0)).color(crate::app::TEXT));
         ui.add_space(12.0);
-        crate::settings_ui::note(ui, "Removes the imported tables from this project. Your Supabase project is unchanged.");
+        crate::control::note(ui, "Removes the imported tables from this project. Your Supabase project is unchanged.");
         ui.add_space(18.0);
         ui.horizontal(|ui| {
             if ui.button("Cancel").clicked() {
                 close = true;
             }
-            if crate::settings_ui::primary(ui, None, "Clear schema").clicked() {
+            if crate::control::filled_button(ui, None, "Clear schema").clicked() {
                 p.data_types.retain(|t| t.folder != "Supabase");
                 supabase::SCHEMA_JSON.clear(p);
                 close = true;

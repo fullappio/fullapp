@@ -5,7 +5,7 @@
 use super::{get, key, normalize_hex, hex_valid, hex_char, tip, Place, STATUS_BAR_DEFAULT};
 use crate::app::FlowApp;
 use crate::project_setting as setting;
-use crate::setup_kit::app::{self as kit, body, bold, lucide, semibold, text, Border, BODY, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, NOTE, PANEL, TEXT};
+use crate::control::{self as kit, regular, bold, lucide, semibold, text, Border, BODY, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, NOTE, PANEL, TEXT};
 use egui::{pos2, vec2, Align2, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
 
 const IMAGE: char = '\u{e0f6}';
@@ -30,7 +30,7 @@ pub fn asset_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect, field: &setting::
     let p = ui.painter();
     p.text(pos2(rect.left() + 17.5, rect.center().y), Align2::CENTER_CENTER, IMAGE.to_string(), lucide(13.0), MUTED);
     let shown = if current.is_empty() { "Select asset".to_string() } else { crate::media::name(&current) };
-    p.with_clip_rect(rect.shrink(1.0)).text(pos2(rect.left() + 33.0, rect.center().y), Align2::LEFT_CENTER, shown, body(BODY), TEXT);
+    p.with_clip_rect(rect.shrink(1.0)).text(pos2(rect.left() + 33.0, rect.center().y), Align2::LEFT_CENTER, shown, regular(BODY), TEXT);
     p.text(pos2(rect.right() - 16.5, rect.center().y + 0.5), Align2::CENTER_CENTER, kit::icon::CHEVRON_DOWN.to_string(), lucide(13.0), MUTED);
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     if resp.clicked() { open = !open; }
@@ -56,9 +56,9 @@ pub fn asset_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect, field: &setting::
                 let cx = m.center().x;
                 p.text(pos2(cx, m.top() + 38.5), Align2::CENTER_CENTER, IMAGE.to_string(), lucide(15.0), MUTED);
                 p.text(pos2(cx, m.top() + 63.5), Align2::CENTER_CENTER, "No assets yet", bold(BODY), TEXT);
-                p.text(pos2(cx, m.top() + 85.5), Align2::CENTER_CENTER, "Upload a file to use it here.", body(NOTE), MUTED);
+                p.text(pos2(cx, m.top() + 85.5), Align2::CENTER_CENTER, "Upload a file to use it here.", regular(NOTE), MUTED);
                 let b = Rect::from_center_size(pos2(cx, m.top() + 119.5), vec2(128.0, 28.0));
-                if kit::button(ui, b, kit::icon::UPLOAD, "Upload asset", id.with("menu-upload")).clicked() { upload = true; }
+                if kit::button_response(ui, b, kit::icon::UPLOAD, "Upload asset", id.with("menu-upload")).clicked() { upload = true; }
             } else {
                 let mut rows: Vec<(String, String)> = vec![];
                 if !current.is_empty() { rows.push((String::new(), "None".into())); }
@@ -67,7 +67,7 @@ pub fn asset_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect, field: &setting::
                     let item = Rect::from_min_size(pos2(m.left() + 5.0, m.top() + 5.0 + i as f32 * 32.0), vec2(m.width() - 10.0, 32.0));
                     let r = ui.interact(item, id.with(("item", i)), Sense::click());
                     if r.hovered() || *source == current { ui.painter().rect_filled(item.shrink2(vec2(0.0, 1.0)), 4, MENU_HIGHLIGHT); }
-                    ui.painter().text(pos2(item.left() + 8.0, item.center().y), Align2::LEFT_CENTER, name, body(BODY), TEXT);
+                    ui.painter().text(pos2(item.left() + 8.0, item.center().y), Align2::LEFT_CENTER, name, regular(BODY), TEXT);
                     if *source == current && !current.is_empty() {
                         ui.painter().text(pos2(item.right() - 14.5, item.center().y), Align2::CENTER_CENTER, kit::icon::CHECK.to_string(), lucide(13.0), TEXT);
                     }
@@ -224,7 +224,7 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
         for (i, name) in ["Custom", "Theme"].into_iter().enumerate() {
             let t = Rect::from_min_size(pos2(group.left() + 2.0 + i as f32 * 73.0, group.top() + 2.0), vec2(72.0, 27.5));
             if tab == i as u8 { p.rect_filled(t, 6, PANEL); }
-            p.text(t.center() + vec2(if i == 0 { 2.0 } else { 0.0 }, 0.0), Align2::CENTER_CENTER, name, if tab == i as u8 { semibold(BODY) } else { body(BODY) }, if tab == i as u8 { TEXT } else { MUTED });
+            p.text(t.center() + vec2(if i == 0 { 2.0 } else { 0.0 }, 0.0), Align2::CENTER_CENTER, name, if tab == i as u8 { semibold(BODY) } else { regular(BODY) }, if tab == i as u8 { TEXT } else { MUTED });
             if ui.interact(t, id.with(("tab", i)), Sense::click()).clicked() { tab = i as u8; }
         }
         for (i, glyph) in [PIPETTE, ERASER, kit::icon::X].into_iter().enumerate() {
@@ -283,9 +283,9 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
             let hexr = Rect::from_min_size(pos2(x + 90.5, y + 275.5), vec2(125.0, 30.0));
             let pct = Rect::from_min_size(pos2(x + 222.5, y + 275.5), vec2(53.0, 30.0));
             for r in [fmt, hexr, pct] { p.rect(r, 6, DARK, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside); }
-            p.text(pos2(fmt.left() + 11.0, fmt.center().y), Align2::LEFT_CENTER, "HEX", body(BODY), TEXT);
+            p.text(pos2(fmt.left() + 11.0, fmt.center().y), Align2::LEFT_CENTER, "HEX", regular(BODY), TEXT);
             p.text(pos2(fmt.right() - 16.0, fmt.center().y), Align2::CENTER_CENTER, kit::icon::CHEVRON_DOWN.to_string(), lucide(12.0), MUTED);
-            let hash = text(ui, pos2(hexr.left() + 9.0, hexr.center().y), Align2::LEFT_CENTER, "#", body(BODY), MUTED);
+            let hash = text(ui, pos2(hexr.left() + 9.0, hexr.center().y), Align2::LEFT_CENTER, "#", regular(BODY), MUTED);
             let c: Color32 = rgb(hsva);
             let [r8, g8, b8, _] = c.to_srgba_unmultiplied();
             let hid = id.with("picker-hex");
@@ -294,8 +294,8 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
             if (e.left || e.enter) && hex_valid(&e.text) {
                 if let Some(c) = color_of(&e.text) { hsva = hsv_of(c); set = Some(hex_of(c)); }
             }
-            p.text(pos2(pct.right() - 26.0, pct.center().y), Align2::RIGHT_CENTER, &format!("{}", (hsva.a * 100.0).round() as i32), body(BODY), TEXT);
-            p.text(pos2(pct.right() - 10.0, pct.center().y), Align2::RIGHT_CENTER, "%", body(NOTE), MUTED);
+            p.text(pos2(pct.right() - 26.0, pct.center().y), Align2::RIGHT_CENTER, &format!("{}", (hsva.a * 100.0).round() as i32), regular(BODY), TEXT);
+            p.text(pos2(pct.right() - 10.0, pct.center().y), Align2::RIGHT_CENTER, "%", regular(NOTE), MUTED);
             // Recent, then the project's colours.
             let grid = |ui: &mut Ui, top: f32, colors: &[(String, Color32)], tag: &str| -> Option<Color32> {
                 let mut picked = None;
@@ -323,7 +323,7 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
                 let r = ui.interact(item, id.with(("theme", i)), Sense::click());
                 if r.hovered() { ui.painter().rect_filled(item, 4, MENU_HIGHLIGHT); }
                 swatch(ui.painter(), Rect::from_center_size(pos2(item.left() + 16.0, item.center().y), vec2(16.0, 16.0)), Some(*c));
-                text(ui, pos2(item.left() + 32.0, item.center().y), Align2::LEFT_CENTER, name, body(BODY), TEXT);
+                text(ui, pos2(item.left() + 32.0, item.center().y), Align2::LEFT_CENTER, name, regular(BODY), TEXT);
                 if r.clicked() { hsva = hsv_of(*c); set = Some(hex_of(*c)); }
             }
         }

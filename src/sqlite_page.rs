@@ -13,10 +13,8 @@
 use crate::app::FlowApp;
 use crate::model::Project;
 use crate::project_setting as setting;
-use crate::setup_kit::flow::{
-    self as kit, body, glyph, lucide, semibold, space, text, Border, FieldOptions, BODY, ERROR_TEXT, MENU_HIGHLIGHT,
-    MUTED, NOTE, PANEL, RULE, TEXT, TIP_BORDER,
-};
+use crate::control::{self as kit, regular, icon, lucide, semibold, space, text, Border, FieldOptions, BODY, ERROR_TEXT, MENU_HIGHLIGHT, MUTED, NOTE, PANEL, RULE,
+    TEXT, TIP_BORDER};
 use egui::{pos2, vec2, Align2, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
 
 pub const DOCS: &str = "https://docs.flutterflow.io/integrations/database/sqlite/";
@@ -145,11 +143,11 @@ const VIEW: &str = "sqlite-view";
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
-    let mut v: View = crate::setup_kit::get(&ctx, VIEW);
+    let mut v: View = crate::control::get(&ctx, VIEW);
     kit::page(ui, "sqlite-scroll", |ui, card, x| content(app, ui, &mut v, card, x));
     if v.dialog.is_some() { dialog(app.project.scope(), &ctx, &mut v); }
-    crate::setup_kit::toasts(&ctx);
-    crate::setup_kit::set(&ctx, VIEW, v);
+    crate::control::toasts(&ctx);
+    crate::control::set(&ctx, VIEW, v);
 }
 
 /// The SQLite logo before the title: a page of blue with its dark fold.
@@ -170,10 +168,10 @@ fn logo(ui: &Ui, at: egui::Pos2) {
 fn content(app: &mut FlowApp, ui: &mut Ui, v: &mut View, _card: Rect, x: f32) {
     let origin = ui.cursor().top();
     let top = ui.cursor().top();
-    kit::header_chips(ui, x + 28.0, "SQLite", &[(glyph::BOOK_OPEN, "Docs", DOCS)], &[]);
+    kit::header_chips(ui, x + 28.0, "SQLite", &[(icon::BOOK_OPEN, "Docs", DOCS)], &[]);
     logo(ui, pos2(x + 1.0, top + 30.5));
     // The subtitle under the logo, at the page's edge.
-    text(ui, pos2(x, top + 66.0), Align2::LEFT_CENTER, SUBTITLE, body(crate::setup_kit::flow::SUBTITLE), MUTED);
+    text(ui, pos2(x, top + 66.0), Align2::LEFT_CENTER, SUBTITLE, regular(crate::control::SUBTITLE), MUTED);
     let p = app.project.scope();
     let on = setting::sqlite::ENABLED.on(p);
     if let (_, Some(nv)) = kit::switch_label(ui, x, origin + 101.5, Id::new("sqlite-enable"), "Enable SQLite", on, 42.0) {
@@ -184,7 +182,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, v: &mut View, _card: Rect, x: f32) {
         v.tab = t;
         v.asset_list = false;
     }
-    let right = x + crate::setup_kit::flow::WIDE;
+    let right = x + crate::control::WIDE;
     match v.tab {
         0 => {
             kit::goto(ui, origin + 207.0);
@@ -200,29 +198,29 @@ fn content(app: &mut FlowApp, ui: &mut Ui, v: &mut View, _card: Rect, x: f32) {
 fn database(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32, top: f32) {
     let half = (right - x - 16.0) / 2.0;
     let p = app.project.scope();
-    let l = text(ui, pos2(x, top + 87.0), Align2::LEFT_CENTER, "Database Name", body(BODY), MUTED);
-    crate::setup_kit::flow::tip(ui, Id::new("sqlite-name-tip"), l, TIP_NAME);
+    let l = text(ui, pos2(x, top + 87.0), Align2::LEFT_CENTER, "Database Name", regular(BODY), MUTED);
+    crate::control::tip(ui, Id::new("sqlite-name-tip"), l, TIP_NAME);
     let f = Rect::from_min_size(pos2(x, top + 102.0), vec2(half, 31.0));
-    kit::setting_field(p, ui, f, &setting::sqlite::NAME, "", name_char, FieldOptions::default());
+    crate::setting_control::setting_field(p, ui, f, &setting::sqlite::NAME, "", name_char, FieldOptions::default());
     let fx = x + half + 16.0;
-    let l = text(ui, pos2(fx, top + 87.0), Align2::LEFT_CENTER, "Database File (.db)", body(BODY), MUTED);
-    crate::setup_kit::flow::tip(ui, Id::new("sqlite-file-tip"), l, TIP_FILE);
+    let l = text(ui, pos2(fx, top + 87.0), Align2::LEFT_CENTER, "Database File (.db)", regular(BODY), MUTED);
+    crate::control::tip(ui, Id::new("sqlite-file-tip"), l, TIP_FILE);
     let select = Rect::from_min_max(pos2(fx, top + 102.0), pos2(right - 37.0, top + 133.0));
     let source = setting::sqlite::DATABASE.get(p);
     let resp = ui.interact(select, Id::new("sqlite-select-asset"), Sense::click());
     kit::field_frame(ui, select, false, Border::Normal);
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    text(ui, pos2(select.left() + 17.0, select.center().y), Align2::CENTER_CENTER, &glyph::DATABASE.to_string(), lucide(12.5), TEXT);
+    text(ui, pos2(select.left() + 17.0, select.center().y), Align2::CENTER_CENTER, &icon::DATABASE.to_string(), lucide(12.5), TEXT);
     let shown = if source.is_empty() { "Select asset".to_string() } else { crate::media::name(&source) };
-    ui.painter().with_clip_rect(select.shrink(1.0)).text(pos2(select.left() + 30.0, select.center().y), Align2::LEFT_CENTER, &shown, body(BODY), TEXT);
-    text(ui, pos2(select.right() - 16.5, select.center().y + 0.5), Align2::CENTER_CENTER, &glyph::CHEVRON_DOWN.to_string(), lucide(13.0), MUTED);
+    ui.painter().with_clip_rect(select.shrink(1.0)).text(pos2(select.left() + 30.0, select.center().y), Align2::LEFT_CENTER, &shown, regular(BODY), TEXT);
+    text(ui, pos2(select.right() - 16.5, select.center().y + 0.5), Align2::CENTER_CENTER, &icon::CHEVRON_DOWN.to_string(), lucide(13.0), MUTED);
     if resp.clicked() { v.asset_list = !v.asset_list; }
     // Upload asset: a .db file of the computer becomes an asset of the project, and the database.
     let up = pos2(right - 17.0, select.center().y);
     let ur = Rect::from_center_size(up, vec2(26.0, 26.0));
     let uresp = ui.interact(ur, Id::new("sqlite-upload"), Sense::click());
     if uresp.hovered() { ui.painter().rect_filled(ur, 6, MENU_HIGHLIGHT); ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    text(ui, up, Align2::CENTER_CENTER, &glyph::UPLOAD.to_string(), lucide(13.0), TEXT);
+    text(ui, up, Align2::CENTER_CENTER, &icon::UPLOAD.to_string(), lucide(13.0), TEXT);
     kit::tip_below(ui, Id::new("sqlite-upload-tip"), ur, "Upload asset");
     if uresp.clicked() { upload(app); }
     if v.asset_list { asset_list(app, ui.ctx(), v, select); }
@@ -258,19 +256,19 @@ fn asset_list(app: &mut FlowApp, ctx: &egui::Context, v: &mut View, anchor: Rect
         ui.painter().rect(rect, 8, PANEL, Stroke::new(1.0, TIP_BORDER), StrokeKind::Inside);
         if files.is_empty() {
             let cx = rect.center().x;
-            text(ui, pos2(cx, rect.top() + 43.5), Align2::CENTER_CENTER, &glyph::DATABASE.to_string(), lucide(14.0), MUTED);
+            text(ui, pos2(cx, rect.top() + 43.5), Align2::CENTER_CENTER, &icon::DATABASE.to_string(), lucide(14.0), MUTED);
             text(ui, pos2(cx, rect.top() + 65.5), Align2::CENTER_CENTER, "No assets yet", semibold(BODY), TEXT);
-            text(ui, pos2(cx, rect.top() + 88.0), Align2::CENTER_CENTER, "Upload a file to use it here.", body(NOTE), MUTED);
+            text(ui, pos2(cx, rect.top() + 88.0), Align2::CENTER_CENTER, "Upload a file to use it here.", regular(NOTE), MUTED);
             let b = Rect::from_center_size(pos2(cx, rect.top() + 121.5), vec2(118.0, 26.0));
-            if kit::button(ui, b, glyph::UPLOAD, "Upload asset", Id::new("sqlite-list-upload")) { up = true; }
+            if kit::button(ui, b, icon::UPLOAD, "Upload asset", Id::new("sqlite-list-upload")) { up = true; }
         } else {
             for (i, f) in files.iter().enumerate() {
                 let r = Rect::from_min_size(pos2(rect.left() + 5.0, rect.top() + 5.0 + i as f32 * 32.0), vec2(rect.width() - 10.0, 32.0));
                 let resp = ui.interact(r, Id::new(("sqlite-asset", i)), Sense::click());
                 if resp.hovered() || *f == current { ui.painter().rect_filled(r.shrink2(vec2(0.0, 1.0)), 4, MENU_HIGHLIGHT); }
-                text(ui, pos2(r.left() + 12.0, r.center().y), Align2::CENTER_CENTER, &glyph::DATABASE.to_string(), lucide(12.5), MUTED);
-                text(ui, pos2(r.left() + 26.0, r.center().y), Align2::LEFT_CENTER, &crate::media::name(f), body(BODY), TEXT);
-                if *f == current { text(ui, pos2(r.right() - 14.5, r.center().y), Align2::CENTER_CENTER, &glyph::CHECK.to_string(), lucide(13.0), TEXT); }
+                text(ui, pos2(r.left() + 12.0, r.center().y), Align2::CENTER_CENTER, &icon::DATABASE.to_string(), lucide(12.5), MUTED);
+                text(ui, pos2(r.left() + 26.0, r.center().y), Align2::LEFT_CENTER, &crate::media::name(f), regular(BODY), TEXT);
+                if *f == current { text(ui, pos2(r.right() - 14.5, r.center().y), Align2::CENTER_CENTER, &icon::CHECK.to_string(), lucide(13.0), TEXT); }
                 if resp.clicked() { pick = Some(f.clone()); }
             }
         }
@@ -285,9 +283,9 @@ fn asset_list(app: &mut FlowApp, ctx: &egui::Context, v: &mut View, anchor: Rect
 fn queries_tab(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, right: f32, origin: f32, read: bool) {
     let key = queries_key(read);
     let line = if read { "Queries that read rows from your database." } else { "Queries that insert, update or delete rows." };
-    text(ui, pos2(x, origin + 223.0), Align2::LEFT_CENTER, line, body(BODY), MUTED);
+    text(ui, pos2(x, origin + 223.0), Align2::LEFT_CENTER, line, regular(BODY), MUTED);
     let add = Rect::from_min_max(pos2(right - 113.0, origin + 211.5), pos2(right, origin + 238.5));
-    if kit::button(ui, add, glyph::PLUS, "Add Query", Id::new(("sqlite-add-query", read))) {
+    if kit::button(ui, add, icon::PLUS, "Add Query", Id::new(("sqlite-add-query", read))) {
         v.dialog = Some(Dialog { read, side: if read { 0 } else { 0 }, ..Default::default() });
     }
     kit::goto(ui, origin + 251.0);
@@ -296,7 +294,7 @@ fn queries_tab(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, right: f32, o
         let r = kit::row(ui, 84.0);
         let rect = Rect::from_min_max(pos2(x, r.top()), pos2(right, r.bottom()));
         kit::card_frame(ui, rect);
-        text(ui, rect.center(), Align2::CENTER_CENTER, if read { "No read queries yet." } else { "No update queries yet." }, body(BODY), MUTED);
+        text(ui, rect.center(), Align2::CENTER_CENTER, if read { "No read queries yet." } else { "No update queries yet." }, regular(BODY), MUTED);
         return;
     }
     let h = list.len() as f32 * 52.0;
@@ -315,7 +313,7 @@ fn queries_tab(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, right: f32, o
         let trash = pos2(row.right() - 30.0, row.center().y);
         let tr = Rect::from_center_size(trash, vec2(22.0, 22.0));
         let tresp = ui.interact(tr, Id::new(("sqlite-query-delete", read, i)), Sense::click());
-        text(ui, trash, Align2::CENTER_CENTER, &glyph::TRASH.to_string(), lucide(13.0), if tresp.hovered() { ERROR_TEXT } else { MUTED });
+        text(ui, trash, Align2::CENTER_CENTER, &icon::TRASH.to_string(), lucide(13.0), if tresp.hovered() { ERROR_TEXT } else { MUTED });
         kit::tip_below(ui, Id::new(("sqlite-query-delete-tip", read, i)), tr, "Delete query");
         if tresp.clicked() { remove = Some(i); }
         else if resp.clicked() { v.dialog = Some(Dialog { read, index: Some(i), query: q.clone(), before: q.clone(), ..Default::default() }); }
@@ -369,24 +367,24 @@ fn dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
         let xr = Rect::from_center_size(pos2(l + 1048.0, t + 43.5), vec2(22.0, 22.0));
         let xresp = ui.interact(xr, Id::new("sqlite-dialog-close"), Sense::click());
         if xresp.hovered() { ui.painter().rect_filled(xr, 4, MENU_HIGHLIGHT); }
-        text(ui, xr.center(), Align2::CENTER_CENTER, &glyph::X.to_string(), lucide(13.0), if xresp.hovered() { TEXT } else { MUTED });
+        text(ui, xr.center(), Align2::CENTER_CENTER, &icon::X.to_string(), lucide(13.0), if xresp.hovered() { TEXT } else { MUTED });
         kit::tip_below(ui, Id::new("sqlite-dialog-close-tip"), xr, "Close");
         if xresp.clicked() { close_asked = true; }
         // Query name and the SQL.
-        text(ui, pos2(l + 29.0, t + 84.0), Align2::LEFT_CENTER, "Query name", body(BODY), MUTED);
+        text(ui, pos2(l + 29.0, t + 84.0), Align2::LEFT_CENTER, "Query name", regular(BODY), MUTED);
         let nf = Rect::from_min_max(pos2(l + 29.0, t + 98.5), pos2(l + 586.0, t + 129.5));
         let e = kit::field_with(ui, nf, Id::new("sqlite-query-name"), &d.query.name, "", name_char, Border::Normal, FieldOptions::default());
         if e.changed { d.query.name = e.text; }
-        text(ui, pos2(l + 29.0, t + 151.0), Align2::LEFT_CENTER, "SQLite query", body(BODY), MUTED);
+        text(ui, pos2(l + 29.0, t + 151.0), Align2::LEFT_CENTER, "SQLite query", regular(BODY), MUTED);
         let ed = Rect::from_min_max(pos2(l + 29.0, t + 165.0), pos2(l + 586.0, t + 823.0));
         sql_editor(ui, ed, &mut d.query.sql);
         // Variables / Output columns.
         side(ui, &mut d, l, t);
         let cancel = Rect::from_min_max(pos2(l + 887.0, t + 849.0), pos2(l + 961.0, t + 880.0));
-        if crate::setup_kit::secondary(ui, cancel, "Cancel", "sqlite-dialog-cancel").clicked() { close_asked = true; }
+        if crate::control::secondary(ui, cancel, "Cancel", "sqlite-dialog-cancel").clicked() { close_asked = true; }
         let addr = Rect::from_min_max(pos2(l + 971.0, t + 849.0), pos2(l + 1066.0, t + 880.0));
         let label = if d.index.is_some() { "Save query" } else { "Add query" };
-        if kit::accent_button(ui, addr, '\0', label, Id::new("sqlite-dialog-add"), true, body(BODY)).clicked() { save = true; }
+        if kit::accent_button(ui, addr, '\0', label, Id::new("sqlite-dialog-add"), true, regular(BODY)).clicked() { save = true; }
     });
     if d.type_list.is_some() { type_list(ctx, &mut d, rect); }
     if ctx.input(|i| i.key_pressed(Key::Escape)) && !d.confirm && d.type_list.is_none() { close_asked = true; }
@@ -397,7 +395,7 @@ fn dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
         q.name = q.name.trim().to_string();
         if !d.read { q.columns.clear(); }
         match query_error(&q, d.read, &others) {
-            Some(e) => crate::setup_kit::show_toast_kind(ctx, &e, true),
+            Some(e) => crate::control::show_toast_kind(ctx, &e, true),
             None => {
                 match d.index { Some(i) if i < all.len() => all[i] = q, _ => all.push(q) }
                 key.store(p, &all);
@@ -427,11 +425,11 @@ fn discard(ctx: &egui::Context) -> Option<bool> {
         ui.painter().rect(rect, 12, PANEL, Stroke::new(1.0, TIP_BORDER), StrokeKind::Inside);
         text(ui, pos2(rect.left() + 24.0, rect.top() + 38.5), Align2::LEFT_CENTER, "Discard new query?", semibold(14.0), TEXT);
         let no = Rect::from_min_size(pos2(rect.right() - 137.0, rect.top() + 64.0), vec2(52.0, 31.0));
-        if crate::setup_kit::secondary(ui, no, "No", "sqlite-discard-no").clicked() { out = Some(false); }
+        if crate::control::secondary(ui, no, "No", "sqlite-discard-no").clicked() { out = Some(false); }
         let yes = Rect::from_min_size(pos2(rect.right() - 77.0, rect.top() + 64.0), vec2(54.0, 31.0));
         let resp = ui.interact(yes, Id::new("sqlite-discard-yes"), Sense::click());
         ui.painter().rect_filled(yes, 6, if resp.hovered() { Color32::from_rgb(0xD6, 0x55, 0x45) } else { Color32::from_rgb(0xC9, 0x4B, 0x3B) });
-        text(ui, yes.center(), Align2::CENTER_CENTER, "Yes", body(BODY), Color32::WHITE);
+        text(ui, yes.center(), Align2::CENTER_CENTER, "Yes", regular(BODY), Color32::WHITE);
         if resp.clicked() { out = Some(true); }
     });
     if ctx.input(|i| i.key_pressed(Key::Escape)) { out = Some(false); }
@@ -474,7 +472,7 @@ fn side(ui: &mut Ui, d: &mut Dialog, l: f32, t: f32) {
                 _ => fields_len(d, i).to_string(),
             };
             let nw = ui.fonts_mut(|f| f.layout_no_wrap(name.to_string(), semibold(BODY), TEXT)).size().x;
-            let cw = ui.fonts_mut(|f| f.layout_no_wrap(count.clone(), body(NOTE), TEXT)).size().x;
+            let cw = ui.fonts_mut(|f| f.layout_no_wrap(count.clone(), regular(NOTE), TEXT)).size().x;
             let w = if i == 0 { 135.0 } else { 137.0 };
             let r = Rect::from_min_size(pos2(x, seg.top() + 3.0), vec2(w, seg.height() - 6.0));
             let inner = nw + 7.0 + cw + if error { 18.0 } else { 0.0 };
@@ -482,25 +480,25 @@ fn side(ui: &mut Ui, d: &mut Dialog, l: f32, t: f32) {
             if d.side == i { ui.painter().rect(r, 6, Color32::from_rgb(0x13, 0x15, 0x17), Stroke::new(1.0, TIP_BORDER), StrokeKind::Inside); }
             let mut tx = r.center().x - inner / 2.0;
             if error {
-                let g = text(ui, pos2(tx + 6.0, r.center().y), Align2::CENTER_CENTER, &glyph::CIRCLE_ALERT.to_string(), lucide(12.0), ERROR_TEXT);
+                let g = text(ui, pos2(tx + 6.0, r.center().y), Align2::CENTER_CENTER, &icon::CIRCLE_ALERT.to_string(), lucide(12.0), ERROR_TEXT);
                 kit::tip_below(ui, Id::new(("sqlite-side-error", i)), g.expand(3.0), if i == 0 { "Some variables have no name" } else { "Some columns have no name" });
                 tx += 18.0;
             }
             let color = if d.side == i || resp.hovered() { TEXT } else { MUTED };
             let n = text(ui, pos2(tx, r.center().y), Align2::LEFT_CENTER, name, semibold(BODY), color);
-            text(ui, pos2(n.right() + 7.0, r.center().y), Align2::LEFT_CENTER, &count, body(NOTE), MUTED);
+            text(ui, pos2(n.right() + 7.0, r.center().y), Align2::LEFT_CENTER, &count, regular(NOTE), MUTED);
             if resp.clicked() && d.side != i { d.side = i; d.open_row = None; d.filter.clear(); d.type_list = None; }
             x = r.right();
         }
         let info = pos2(seg.right() + 14.0, seg.center().y);
-        text(ui, info, Align2::CENTER_CENTER, &glyph::INFO.to_string(), lucide(12.5), MUTED);
+        text(ui, info, Align2::CENTER_CENTER, &icon::INFO.to_string(), lucide(12.5), MUTED);
         kit::tip_below_wrap(ui, Id::new("sqlite-side-info"), Rect::from_center_size(info, vec2(16.0, 16.0)), if d.side == 0 { TIP_VARIABLES } else { TIP_COLUMNS }, 340.0);
     } else {
         d.side = 0;
         let n = text(ui, pos2(left, t + 90.5), Align2::LEFT_CENTER, "Variables", semibold(BODY), TEXT);
-        let c = text(ui, pos2(n.right() + 7.0, t + 90.5), Align2::LEFT_CENTER, &d.query.variables.len().to_string(), body(NOTE), MUTED);
+        let c = text(ui, pos2(n.right() + 7.0, t + 90.5), Align2::LEFT_CENTER, &d.query.variables.len().to_string(), regular(NOTE), MUTED);
         let info = pos2(c.right() + 14.0, t + 91.0);
-        text(ui, info, Align2::CENTER_CENTER, &glyph::INFO.to_string(), lucide(12.5), MUTED);
+        text(ui, info, Align2::CENTER_CENTER, &icon::INFO.to_string(), lucide(12.5), MUTED);
         kit::tip_below_wrap(ui, Id::new("sqlite-side-info"), Rect::from_center_size(info, vec2(16.0, 16.0)), TIP_VARIABLES, 340.0);
     }
     let body_top = t + 120.0;
@@ -515,12 +513,12 @@ fn side(ui: &mut Ui, d: &mut Dialog, l: f32, t: f32) {
         kit::card_frame(ui, body_rect);
         let cx = body_rect.center().x;
         let cy = t + 423.0;
-        let g = if d.side == 0 { glyph::VARIABLE } else { '\u{e099}' };
+        let g = if d.side == 0 { icon::VARIABLE } else { '\u{e099}' };
         text(ui, pos2(cx, cy), Align2::CENTER_CENTER, &g.to_string(), lucide(15.0), TEXT);
         text(ui, pos2(cx, cy + 31.0), Align2::CENTER_CENTER, empty_title, semibold(BODY), TEXT);
-        text(ui, pos2(cx, cy + 53.0), Align2::CENTER_CENTER, empty_text, body(NOTE), MUTED);
+        text(ui, pos2(cx, cy + 53.0), Align2::CENTER_CENTER, empty_text, regular(NOTE), MUTED);
         let b = Rect::from_center_size(pos2(cx, cy + 92.5), vec2(if d.side == 0 { 128.0 } else { 122.0 }, 31.0));
-        if kit::button(ui, b, glyph::PLUS, add_label, Id::new(("sqlite-empty-add", d.side))) { add_row(d); }
+        if kit::button(ui, b, icon::PLUS, add_label, Id::new(("sqlite-empty-add", d.side))) { add_row(d); }
         return;
     }
     // The filter and Add.
@@ -528,26 +526,26 @@ fn side(ui: &mut Ui, d: &mut Dialog, l: f32, t: f32) {
     let hint = if d.side == 0 { "Filter variables" } else { "Filter columns" };
     let focused = ui.memory(|m| m.has_focus(Id::new("sqlite-filter")));
     kit::field_frame(ui, ff, focused, Border::Normal);
-    text(ui, pos2(ff.left() + 15.0, ff.center().y), Align2::CENTER_CENTER, &glyph::SEARCH.to_string(), lucide(12.5), MUTED);
+    text(ui, pos2(ff.left() + 15.0, ff.center().y), Align2::CENTER_CENTER, &icon::SEARCH.to_string(), lucide(12.5), MUTED);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(ff.left() + 28.0, ff.top()), ff.max)).layout(egui::Layout::left_to_right(egui::Align::Center)));
     child.add_sized(vec2(ff.width() - 30.0, ff.height()), egui::TextEdit::singleline(&mut d.filter).id(Id::new("sqlite-filter")).frame(false).vertical_align(egui::Align::Center)
-        .font(body(BODY)).text_color(TEXT).hint_text(egui::RichText::new(hint).color(MUTED).font(body(BODY))));
+        .font(regular(BODY)).text_color(TEXT).hint_text(egui::RichText::new(hint).color(MUTED).font(regular(BODY))));
     let ab = Rect::from_min_max(pos2(right - 131.0, body_top), pos2(right, body_top + 31.0));
-    if kit::button(ui, ab, glyph::PLUS, add_label, Id::new(("sqlite-add-row", d.side))) { add_row(d); }
+    if kit::button(ui, ab, icon::PLUS, add_label, Id::new(("sqlite-add-row", d.side))) { add_row(d); }
     // The table.
     let table = Rect::from_min_max(pos2(left, t + 165.0), pos2(right, t + 823.0));
     ui.painter().rect(table, 8, Color32::TRANSPARENT, Stroke::new(1.0, TIP_BORDER), StrokeKind::Inside);
     let head = Rect::from_min_max(table.min, pos2(table.right(), table.top() + 30.0));
     ui.painter().rect_filled(head.shrink(1.0), egui::CornerRadius { nw: 7, ne: 7, sw: 0, se: 0 }, Color32::from_rgb(0x1A, 0x1D, 0x20));
-    text(ui, pos2(left + 11.0, head.center().y), Align2::LEFT_CENTER, "Name", body(NOTE), TEXT);
-    text(ui, pos2(left + 243.0, head.center().y), Align2::LEFT_CENTER, "Type", body(NOTE), TEXT);
+    text(ui, pos2(left + 11.0, head.center().y), Align2::LEFT_CENTER, "Name", regular(NOTE), TEXT);
+    text(ui, pos2(left + 243.0, head.center().y), Align2::LEFT_CENTER, "Type", regular(NOTE), TEXT);
     ui.painter().hline(table.x_range(), head.bottom(), Stroke::new(1.0, TIP_BORDER));
     let shown = filtered(d, d.side);
     let mut y = head.bottom();
     let mut delete = None;
     let mut toggle = None;
     if shown.is_empty() {
-        text(ui, pos2(table.center().x, y + 32.0), Align2::CENTER_CENTER, &format!("No {singular}s match."), body(BODY), MUTED);
+        text(ui, pos2(table.center().x, y + 32.0), Align2::CENTER_CENTER, &format!("No {singular}s match."), regular(BODY), MUTED);
     }
     for i in shown {
         let rows = if d.side == 0 { &mut d.query.variables } else { &mut d.query.columns };
@@ -561,45 +559,45 @@ fn side(ui: &mut Ui, d: &mut Dialog, l: f32, t: f32) {
         let hresp = ui.interact(head_r, Id::new(("sqlite-row", d.side, i)), Sense::click());
         if hresp.hovered() && !open { ui.painter().rect_filled(head_r, 0, MENU_HIGHLIGHT); }
         let (shown_name, color) = if name.trim().is_empty() { ("Name unset".to_string(), ERROR_TEXT) } else { (name.clone(), TEXT) };
-        text(ui, pos2(left + 11.0, head_r.center().y), Align2::LEFT_CENTER, &shown_name, body(BODY), color);
+        text(ui, pos2(left + 11.0, head_r.center().y), Align2::LEFT_CENTER, &shown_name, regular(BODY), color);
         let ty_shown = if list { format!("List<{ty}>") } else { ty.clone() };
-        text(ui, pos2(left + 243.0, head_r.center().y), Align2::LEFT_CENTER, &ty_shown, body(BODY), MUTED);
+        text(ui, pos2(left + 243.0, head_r.center().y), Align2::LEFT_CENTER, &ty_shown, regular(BODY), MUTED);
         let trash = pos2(right - 37.0, head_r.center().y);
         let tr = Rect::from_center_size(trash, vec2(20.0, 20.0));
         let tresp = ui.interact(tr, Id::new(("sqlite-row-delete", d.side, i)), Sense::click());
-        text(ui, trash, Align2::CENTER_CENTER, &glyph::TRASH.to_string(), lucide(12.5), if tresp.hovered() { ERROR_TEXT } else { MUTED });
+        text(ui, trash, Align2::CENTER_CENTER, &icon::TRASH.to_string(), lucide(12.5), if tresp.hovered() { ERROR_TEXT } else { MUTED });
         kit::tip_below(ui, Id::new(("sqlite-row-delete-tip", d.side, i)), tr, &format!("Delete {singular}"));
-        let chevron = if open { glyph::CHEVRON_DOWN } else { glyph::CHEVRON_RIGHT };
+        let chevron = if open { icon::CHEVRON_DOWN } else { icon::CHEVRON_RIGHT };
         text(ui, pos2(right - 13.0, head_r.center().y), Align2::CENTER_CENTER, &chevron.to_string(), lucide(13.0), TEXT);
         if tresp.clicked() { delete = Some(i); } else if hresp.clicked() { toggle = Some(i); }
         if open {
             let fx = left + 11.0;
             let fr = right - 13.0;
-            text(ui, pos2(fx, y + 51.5), Align2::LEFT_CENTER, "Name", body(BODY), MUTED);
+            text(ui, pos2(fx, y + 51.5), Align2::LEFT_CENTER, "Name", regular(BODY), MUTED);
             let nf = Rect::from_min_max(pos2(fx, y + 66.0), pos2(fr, y + 96.0));
             let nid = Id::new(("sqlite-row-name", d.side, i));
             if d.focus_new { ui.memory_mut(|m| m.request_focus(nid)); d.focus_new = false; }
             let e = kit::field_with(ui, nf, nid, &name, "", ident_char, Border::Normal, FieldOptions::default());
             if e.changed { rows[i].resize(4, String::new()); rows[i][0] = e.text; }
-            text(ui, pos2(fx, y + 119.5), Align2::LEFT_CENTER, "Type", body(BODY), MUTED);
+            text(ui, pos2(fx, y + 119.5), Align2::LEFT_CENTER, "Type", regular(BODY), MUTED);
             let sr = Rect::from_min_max(pos2(fx, y + 133.0), pos2(fr, y + 163.0));
             let sresp = ui.interact(sr, Id::new(("sqlite-row-type", d.side, i)), Sense::click());
             kit::field_frame(ui, sr, false, Border::Normal);
-            let g = TYPES.iter().find(|(n, _)| *n == ty).map_or(glyph::TYPE, |(_, g)| *g);
+            let g = TYPES.iter().find(|(n, _)| *n == ty).map_or(icon::TYPE, |(_, g)| *g);
             text(ui, pos2(sr.left() + 15.0, sr.center().y), Align2::CENTER_CENTER, &g.to_string(), lucide(12.5), TEXT);
-            text(ui, pos2(sr.left() + 30.0, sr.center().y), Align2::LEFT_CENTER, &ty, body(BODY), TEXT);
-            text(ui, pos2(sr.right() - 14.5, sr.center().y + 0.5), Align2::CENTER_CENTER, &glyph::CHEVRON_DOWN.to_string(), lucide(13.0), MUTED);
+            text(ui, pos2(sr.left() + 30.0, sr.center().y), Align2::LEFT_CENTER, &ty, regular(BODY), TEXT);
+            text(ui, pos2(sr.right() - 14.5, sr.center().y + 0.5), Align2::CENTER_CENTER, &icon::CHEVRON_DOWN.to_string(), lucide(13.0), MUTED);
             if sresp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
             if sresp.clicked() { d_type_toggle(&mut d.type_list, i, sr, ui.ctx()); }
             // List, and Nullable unless it is a list.
             let cy = y + 183.5;
-            if let (_, Some(nv)) = kit::checkbox(ui, fx, cy, Id::new(("sqlite-row-list", d.side, i)), "List", body(BODY), TEXT, list) {
+            if let (_, Some(nv)) = kit::checkbox(ui, fx, cy, Id::new(("sqlite-row-list", d.side, i)), "List", regular(BODY), TEXT, list) {
                 rows[i].resize(4, String::new()); rows[i][2] = nv.to_string();
                 if rows[i][1].is_empty() { rows[i][1] = "String".into(); }
                 if rows[i][3].is_empty() { rows[i][3] = "true".into(); }
             }
             if !list {
-                if let (_, Some(nv)) = kit::checkbox(ui, fx + 59.0, cy, Id::new(("sqlite-row-nullable", d.side, i)), "Nullable", body(BODY), TEXT, nullable) {
+                if let (_, Some(nv)) = kit::checkbox(ui, fx + 59.0, cy, Id::new(("sqlite-row-nullable", d.side, i)), "Nullable", regular(BODY), TEXT, nullable) {
                     rows[i].resize(4, String::new()); rows[i][3] = nv.to_string();
                     if rows[i][1].is_empty() { rows[i][1] = "String".into(); }
                 }
@@ -658,8 +656,8 @@ fn type_list(ctx: &egui::Context, d: &mut Dialog, _dialog: Rect) {
             let lit = if hovered_any { resp.hovered() } else { *name == current };
             if lit { ui.painter().rect_filled(r.shrink2(vec2(0.0, 1.0)), 4, MENU_HIGHLIGHT); }
             text(ui, pos2(r.left() + 13.0, r.center().y), Align2::CENTER_CENTER, &g.to_string(), lucide(13.0), TEXT);
-            text(ui, pos2(r.left() + 30.0, r.center().y), Align2::LEFT_CENTER, name, body(BODY), TEXT);
-            if *name == current { text(ui, pos2(r.right() - 14.5, r.center().y), Align2::CENTER_CENTER, &glyph::CHECK.to_string(), lucide(13.0), TEXT); }
+            text(ui, pos2(r.left() + 30.0, r.center().y), Align2::LEFT_CENTER, name, regular(BODY), TEXT);
+            if *name == current { text(ui, pos2(r.right() - 14.5, r.center().y), Align2::CENTER_CENTER, &icon::CHECK.to_string(), lucide(13.0), TEXT); }
             if resp.clicked() { picked = Some(*name); }
         }
     });

@@ -187,7 +187,7 @@ fn walkthroughs_file(p: &Project) -> String {
             // Skip Alignment and Overlay Color (Unset: the package's black).
             let skip = match s.skip_alignment.as_str() { "Top Left" => "Alignment.topLeft", "Top Center" => "Alignment.topCenter", "Top Right" => "Alignment.topRight",
                 "Bottom Left" => "Alignment.bottomLeft", "Bottom Center" => "Alignment.bottomCenter", _ => "Alignment.bottomRight" };
-            let color = crate::general_controls::color_of(p, &s.overlay).map(|c| { let [r, g, b, a] = c.to_srgba_unmultiplied(); format!("        color: const Color(0x{a:02X}{r:02X}{g:02X}{b:02X}),\n") }).unwrap_or_default();
+            let color = crate::setting_control::color_of(p, &s.overlay).map(|c| { let [r, g, b, a] = c.to_srgba_unmultiplied(); format!("        color: const Color(0x{a:02X}{r:02X}{g:02X}{b:02X}),\n") }).unwrap_or_default();
             // The step's content: its component (the original's), else its name and description.
             let content = match p.components.iter().find(|c| c.id == s.content) {
                 Some(c) => {

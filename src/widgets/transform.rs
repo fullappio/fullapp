@@ -125,7 +125,7 @@ fn rows(ui: &mut Ui, ctx: &mut PanelCtx) {
     let response = ui.interact(row, fold.with("click"), egui::Sense::click());
     if response.clicked() { open = !open; ui.data_mut(|d| d.insert_temp(fold, open)); }
     ui.painter().text(egui::pos2(f.x, cap - 3.0), egui::Align2::LEFT_TOP, "Transform Origin and Alignment", egui::FontId::new(crate::right::SECTION_TITLE, crate::render::bold_family()), ff::TEXT);
-    let chevron = if open { crate::setup_kit::icon::CHEVRON_DOWN } else { crate::setup_kit::icon::CHEVRON_RIGHT };
+    let chevron = if open { crate::control::icon::CHEVRON_DOWN } else { crate::control::icon::CHEVRON_RIGHT };
     ui.painter().text(egui::pos2(f.x + f.w - 8.0, cap + 5.0), egui::Align2::CENTER_CENTER, chevron.to_string(), egui::FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), if response.hovered() { ff::TEXT } else { ff::MUTED });
     if open {
         let cap = f.custom(8.0, 15.0, 10.0);

@@ -294,7 +294,7 @@ fn image_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
             if fr::text_field(ui, cell, Id::new(("img-hero-tag", id)), &mut tag, "Unset", 0.0).changed() {
                 if tag.trim().is_empty() { ctx.props.spec.remove("hero_tag"); } else { ctx.props.spec.insert("hero_tag".into(), tag); }
             }
-            ui.painter().text(pos2(cell.right() - 15.0, cell.center().y), egui::Align2::CENTER_CENTER, crate::setup_kit::icon::CHEVRON_DOWN.to_string(), fr::lucide(14.0), fr::MUTED);
+            ui.painter().text(pos2(cell.right() - 15.0, cell.center().y), egui::Align2::CENTER_CENTER, crate::control::icon::CHEVRON_DOWN.to_string(), fr::lucide(14.0), fr::MUTED);
         }
     }
     load_error_at(ui, ctx, &mut f);
@@ -552,7 +552,7 @@ fn uploaded_rows(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut super::ff_rows::Form) 
     let response = ui.interact(cell, Id::new(("img-uploaded", id)), egui::Sense::click());
     fr::frame(ui, cell, egui::Color32::TRANSPARENT, false);
     ui.painter().text(pos2(cell.left() + 16.0, cell.center().y), egui::Align2::CENTER_CENTER, '\u{e0c9}'.to_string(), fr::lucide(13.0), fr::MUTED);
-    ui.painter().text(pos2(cell.left() + 32.0, cell.center().y), egui::Align2::LEFT_CENTER, "UNSET", crate::setup_kit::semibold(13.0), super::fine::ORANGE);
+    ui.painter().text(pos2(cell.left() + 32.0, cell.center().y), egui::Align2::LEFT_CENTER, "UNSET", crate::control::semibold(13.0), super::fine::ORANGE);
     ui.painter().text(pos2(cell.right() - 16.0, cell.center().y), egui::Align2::CENTER_CENTER, '\u{e1f9}'.to_string(), fr::lucide(14.0), if response.hovered() { fr::TEXT } else { fr::MUTED });
     if ui.data_mut(|d| d.remove_temp::<bool>(Id::new(("img-uploaded-open", id)))).unwrap_or(false) {
         egui::Popup::open_id(ui.ctx(), egui::Popup::default_response_id(&response));

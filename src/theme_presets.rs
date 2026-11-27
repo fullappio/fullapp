@@ -187,7 +187,7 @@ fn coolors_dialog(app: &mut FlowApp, ctx: &egui::Context) {
     egui::Modal::new(id.with("modal")).show(ctx, |ui| {
         ui.set_width(1000.0);
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Import Palette from Coolors").font(crate::settings_ui::bold(15.0)).color(TEXT));
+            ui.label(RichText::new("Import Palette from Coolors").font(crate::control::bold(15.0)).color(TEXT));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.add(egui::Button::new(RichText::new("✕").color(TEXT)).frame(false)).clicked() { close = true; }
             });
@@ -234,9 +234,9 @@ fn coolors_dialog(app: &mut FlowApp, ctx: &egui::Context) {
 fn color_card(ui: &mut Ui, width: f32, name: &str, color: &mut [u8; 4]) {
     let (rect, response) = ui.allocate_exact_size(vec2(width, 82.0), egui::Sense::click());
     let painter = ui.painter();
-    painter.rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, crate::settings_ui::CARD_BORDER), egui::StrokeKind::Inside);
+    painter.rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, crate::control::EDITOR_CARD_BORDER), egui::StrokeKind::Inside);
     let swatch = egui::Rect::from_min_size(rect.min + vec2(6.0, 6.0), vec2(rect.width() - 12.0, 38.0));
-    painter.rect(swatch, 6, crate::render::c32(*color), Stroke::new(1.0, crate::settings_ui::FIELD_BORDER), egui::StrokeKind::Inside);
+    painter.rect(swatch, 6, crate::render::c32(*color), Stroke::new(1.0, crate::control::EDITOR_FIELD_BORDER), egui::StrokeKind::Inside);
     painter.text(rect.left_top() + vec2(8.0, 56.0), egui::Align2::LEFT_CENTER, name, egui::FontId::proportional(13.0), TEXT);
     painter.text(rect.left_top() + vec2(8.0, 72.0), egui::Align2::LEFT_CENTER, hex(*color), egui::FontId::proportional(11.5), MUTED);
     egui::Popup::menu(&response).show(|ui| {
@@ -258,8 +258,8 @@ fn preview_dialog(app: &mut FlowApp, ctx: &egui::Context) {
         ui.set_height(height);
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
-                ui.label(RichText::new("Preview Theme Colors").font(crate::settings_ui::bold(16.0)).color(TEXT));
-                crate::settings_ui::note(ui, "Preview your existing theme colors and add new ones.");
+                ui.label(RichText::new("Preview Theme Colors").font(crate::control::bold(16.0)).color(TEXT));
+                crate::control::note(ui, "Preview your existing theme colors and add new ones.");
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
                 ui.allocate_ui(vec2(150.0, 34.0), |ui| crate::workspace::segmented_full(ui, &mut draft.tab, &["Edit", "Explore"]));
@@ -295,11 +295,11 @@ fn preview_dialog(app: &mut FlowApp, ctx: &egui::Context) {
                 ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
-                        ui.label(RichText::new(if draft.dark { "Dark Mode Theme" } else { "Light Mode Theme" }).font(crate::settings_ui::bold(14.0)).color(TEXT));
-                        crate::settings_ui::note(ui, if draft.dark { "App theme when the user has dark mode enabled." } else { "App theme when the user has light mode enabled." });
+                        ui.label(RichText::new(if draft.dark { "Dark Mode Theme" } else { "Light Mode Theme" }).font(crate::control::bold(14.0)).color(TEXT));
+                        crate::control::note(ui, if draft.dark { "App theme when the user has dark mode enabled." } else { "App theme when the user has light mode enabled." });
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if crate::settings_ui::icon_button(ui, LUCIDE_ROTATE_CW, "Reset").clicked() {
+                        if crate::control::square_icon_button(ui, LUCIDE_ROTATE_CW, "Reset").clicked() {
                             draft.theme = app.project.theme.clone();
                             draft.preset = None;
                         }
@@ -318,8 +318,8 @@ fn preview_dialog(app: &mut FlowApp, ctx: &egui::Context) {
             });
         });
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Max), |ui| {
-            if crate::settings_ui::primary(ui, None, "Save Changes").clicked() { save = true; close = true; }
-            if crate::settings_ui::outlined(ui, None, "Cancel", 30.0).clicked() { close = true; }
+            if crate::control::filled_button(ui, None, "Save Changes").clicked() { save = true; close = true; }
+            if crate::control::outlined_button(ui, None, "Cancel", 30.0).clicked() { close = true; }
         });
     });
     if save { app.project.scope().theme = draft.theme.clone(); }
@@ -348,13 +348,13 @@ fn edit_tab(ui: &mut Ui, draft: &mut Draft, project: &Project) {
         });
         ui.add_space(12.0);
     }
-    ui.label(RichText::new("Common Colors").font(crate::settings_ui::bold(13.0)).color(TEXT));
+    ui.label(RichText::new("Common Colors").font(crate::control::bold(13.0)).color(TEXT));
     ui.add_space(8.0);
     // Colours used on the project's widgets that aren't theme colours yet.
     let id = ui.make_persistent_id("theme-common-colors");
     let mut found: Option<Vec<[u8; 4]>> = ui.data(|d| d.get_temp(id));
     ui.vertical_centered(|ui| {
-        if crate::settings_ui::outlined(ui, Some('\u{e13d}'), "Find Common Colors", 32.0).clicked() {
+        if crate::control::outlined_button(ui, Some('\u{e13d}'), "Find Common Colors", 32.0).clicked() {
             let json = serde_json::to_string(&project.pages).unwrap_or_default();
             let mut counts: std::collections::BTreeMap<String, usize> = Default::default();
             for part in json.split('"') {
@@ -368,7 +368,7 @@ fn edit_tab(ui: &mut Ui, draft: &mut Draft, project: &Project) {
         }
     });
     if let Some(colors) = &found {
-        if colors.is_empty() { crate::settings_ui::note(ui, "No colours outside the theme are used on your pages."); }
+        if colors.is_empty() { crate::control::note(ui, "No colours outside the theme are used on your pages."); }
         ui.horizontal_wrapped(|ui| {
             for c in colors {
                 let (rect, r) = ui.allocate_exact_size(vec2(28.0, 28.0), egui::Sense::click());
@@ -388,7 +388,7 @@ fn preset_card(ui: &mut Ui, title: &str, heading: &str, body: &str, colors: [[u8
     egui::Frame::new().inner_margin(egui::Margin::symmetric(16, 14)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
-            ui.label(RichText::new(title).font(crate::settings_ui::bold(13.0)).color(TEXT));
+            ui.label(RichText::new(title).font(crate::control::bold(13.0)).color(TEXT));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let mut on = selected;
                 if ui.checkbox(&mut on, "").clicked() { clicked = true; }
@@ -400,9 +400,9 @@ fn preset_card(ui: &mut Ui, title: &str, heading: &str, body: &str, colors: [[u8
             ui.spacing_mut().item_spacing.x = 8.0;
             for (font, role, bold) in [(heading, "Headers", true), (body, "Body Font", false)] {
                 let (rect, _) = ui.allocate_exact_size(vec2(half, 64.0), egui::Sense::hover());
-                ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, crate::settings_ui::CARD_BORDER), egui::StrokeKind::Inside);
+                ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, crate::control::EDITOR_CARD_BORDER), egui::StrokeKind::Inside);
                 ui.painter().text(rect.left_top() + vec2(10.0, 22.0), egui::Align2::LEFT_CENTER, font,
-                    if bold { crate::settings_ui::bold(18.0) } else { egui::FontId::proportional(16.0) }, TEXT);
+                    if bold { crate::control::bold(18.0) } else { egui::FontId::proportional(16.0) }, TEXT);
                 ui.painter().text(rect.left_top() + vec2(10.0, 47.0), egui::Align2::LEFT_CENTER, role, egui::FontId::proportional(12.0), MUTED);
             }
         });
@@ -415,10 +415,10 @@ fn preset_card(ui: &mut Ui, title: &str, heading: &str, body: &str, colors: [[u8
                     for col in 0..2 {
                         let i = start + if start == 0 { row * 2 + col } else { [[0, 1], [2, 3]][row][col] };
                         let (rect, _) = ui.allocate_exact_size(vec2(half, 44.0), egui::Sense::hover());
-                        ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, crate::settings_ui::CARD_BORDER), egui::StrokeKind::Inside);
+                        ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, crate::control::EDITOR_CARD_BORDER), egui::StrokeKind::Inside);
                         ui.painter().text(rect.left_center() + vec2(14.0, 0.0), egui::Align2::LEFT_CENTER, BRAND[i], egui::FontId::proportional(13.0), TEXT);
                         let sw = egui::Rect::from_center_size(rect.right_center() - vec2(22.0, 0.0), vec2(24.0, 24.0));
-                        ui.painter().rect(sw, 6, crate::render::c32(colors[i]), Stroke::new(1.0, crate::settings_ui::FIELD_BORDER), egui::StrokeKind::Inside);
+                        ui.painter().rect(sw, 6, crate::render::c32(colors[i]), Stroke::new(1.0, crate::control::EDITOR_FIELD_BORDER), egui::StrokeKind::Inside);
                     }
                 });
             }
@@ -432,7 +432,7 @@ fn preset_card(ui: &mut Ui, title: &str, heading: &str, body: &str, colors: [[u8
         });
     });
     let r = ui.available_rect_before_wrap();
-    ui.painter().line_segment([r.left_top(), r.right_top()], Stroke::new(1.0, crate::settings_ui::CARD_BORDER));
+    ui.painter().line_segment([r.left_top(), r.right_top()], Stroke::new(1.0, crate::control::EDITOR_CARD_BORDER));
     clicked
 }
 
@@ -440,7 +440,7 @@ fn explore_tab(ui: &mut Ui, draft: &mut Draft, current: &Theme) {
     // The utility colours in the order the cards show them.
     let order = ["Primary", "Secondary", "Tertiary", "Alternate", "Primary Text", "Primary Background", "Secondary Text", "Secondary Background"];
     let pick = |theme: &Theme| order.map(|n| theme.colors.iter().find(|c| c.name == n).map(|c| c.light).unwrap_or([0, 0, 0, 255]));
-    egui::Frame::new().stroke(Stroke::new(1.0, crate::settings_ui::CARD_BORDER)).corner_radius(10).show(ui, |ui| {
+    egui::Frame::new().stroke(Stroke::new(1.0, crate::control::EDITOR_CARD_BORDER)).corner_radius(10).show(ui, |ui| {
         ui.set_width(ui.available_width());
         if preset_card(ui, "Current Theme", &current.heading_font, &current.body_font, pick(current), draft.preset.is_none()) {
             draft.preset = None;

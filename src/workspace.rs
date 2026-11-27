@@ -167,7 +167,7 @@ pub(crate) fn nav_header_tip(ui: &mut Ui, title: &str, tip: &str) -> egui::Respo
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.spacing_mut().button_padding = vec2(0.0, 0.0);
             let add = ui.add_sized([32.0, 32.0], egui::Button::new(RichText::new("+").size(20.0)));
-            if !tip.is_empty() { crate::setup_kit::hover_tip(ui, &add, tip); }
+            if !tip.is_empty() { crate::control::hover_tip(ui, &add, tip); }
             response = Some(add);
         });
     });
@@ -202,11 +202,11 @@ pub(crate) fn nav_header_docs_tip(ui: &mut Ui, title: &str, url: &str, docs_tip:
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.spacing_mut().button_padding = vec2(0.0, 0.0);
             let add = ui.add_sized([32.0, 32.0], egui::Button::new(RichText::new("+").size(20.0)));
-            if !plus_tip.is_empty() { crate::setup_kit::hover_tip(ui, &add, plus_tip); }
+            if !plus_tip.is_empty() { crate::control::hover_tip(ui, &add, plus_tip); }
             response = Some(add);
             let docs = ui.add_sized([32.0, 32.0], egui::Button::new(RichText::new('\u{e05f}'.to_string())
                 .font(egui::FontId::new(16.0, egui::FontFamily::Name("lucide-light".into())))).frame(false));
-            crate::setup_kit::hover_tip(ui, &docs, docs_tip);
+            crate::control::hover_tip(ui, &docs, docs_tip);
             if docs.clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab(url)); }
         });
     });
@@ -284,7 +284,7 @@ fn two_columns(app: &mut FlowApp, ui: &mut Ui, body: Rect, list_w: f32, list: im
     let frame = |column: bool| if resource { card_frame() } else {
         // The original's cards: 0x15181b with a 0x2e333a edge (the column), 0x16181b with 0x23272d (the page).
         if column { card_frame().fill(egui::Color32::from_rgb(0x15, 0x18, 0x1B)).stroke(Stroke::new(1.0, egui::Color32::from_rgb(0x2E, 0x33, 0x3A))).corner_radius(10) }
-        else { card_frame().fill(crate::app_details::PANEL).stroke(Stroke::new(1.0, egui::Color32::from_rgb(0x23, 0x27, 0x2D))).corner_radius(10) }
+        else { card_frame().fill(crate::control::PANEL).stroke(Stroke::new(1.0, egui::Color32::from_rgb(0x23, 0x27, 0x2D))).corner_radius(10) }
     };
     ui.scope_builder(egui::UiBuilder::new().max_rect(left), |ui| {
         frame(true).show(ui, |ui| {

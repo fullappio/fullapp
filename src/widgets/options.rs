@@ -62,7 +62,7 @@ pub(super) fn option_field(ui: &mut Ui, ctx: &mut PanelCtx, i: usize) -> bool {
     let width = ui.available_width();
     let mut remove = false;
     crate::bindings::row_keyed(ui, &format!("Option {}", i + 1), id, key, VarType::String, bindings, choices, |ui| {
-        egui::Frame::new().stroke(Stroke::new(1.0, crate::settings_ui::FIELD_BORDER)).corner_radius(8).inner_margin(egui::Margin { left: 8, right: 4, top: 0, bottom: 0 }).show(ui, |ui| {
+        egui::Frame::new().stroke(Stroke::new(1.0, crate::control::EDITOR_FIELD_BORDER)).corner_radius(8).inner_margin(egui::Margin { left: 8, right: 4, top: 0, bottom: 0 }).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
                 ui.add_sized([ui.available_width() - 26.0, 30.0], egui::TextEdit::singleline(option).frame(false).vertical_align(egui::Align::Center).id_salt(("dd-option", id, i)));

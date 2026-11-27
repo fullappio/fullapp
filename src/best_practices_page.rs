@@ -5,7 +5,7 @@
 //! What the levels do is in crate::best_practices_rules.
 use crate::app::FlowApp;
 use crate::best_practices_rules::{self as rules, Custom, Level, Personal};
-use crate::setup_kit::flow::{self as kit, body, bold, ACCENT, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, NOTE, PANEL, TEXT, WIDE};
+use crate::control::{self as kit, regular, bold, ACCENT, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, NOTE, PANEL, TEXT, WIDE};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
 pub const SUBTITLE: &str = "Pick how closely agents follow each practice in this project. Practices apply to edits made by agents: the FullApp agent panel, the home screen agent, and coding agents using FullApp's tools. Edits you make by hand in the editor are never checked. A team requirement holds for agents that use those tools; an agent that edits the project file directly can skip it, so treat it as strong guidance rather than a lock.";
@@ -28,9 +28,8 @@ fn save_personal(ctx: &egui::Context, p: &Personal) {
     rules::save_personal(p);
 }
 
-/// A tooltip under the hovered button, centred on it (the original's, 345 wide at most).
 fn tip_below(ui: &Ui, id: Id, target: Rect, text: &str, gap: f32) {
-    crate::environments_page::tip_below(ui, id, target, text, 345.0, gap);
+    crate::control::tip_with(ui, id, target, text, crate::control::TipStyle::ENVIRONMENTS.wrap(345.0).below(gap));
 }
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
@@ -78,7 +77,7 @@ fn section(ui: &mut Ui, x: f32, title: &str, none: &str, empty: bool) {
     if empty {
         kit::space(ui, 9.0);
         let r = kit::row(ui, 17.0);
-        kit::text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, none, body(NOTE), MUTED);
+        kit::text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, none, regular(NOTE), MUTED);
     } else {
         kit::space(ui, 8.0);
     }
@@ -98,15 +97,15 @@ fn practice_card(ui: &mut Ui, x: f32, name: &str, badge: Option<&str>, descripti
     let left = x + 16.0;
     let width = WIDE - 33.0;
     // Its lines 20 apart, the last one 20 high too.
-    let desc_h = (kit::paragraph_height(ui, description, body(14.0), width, 20.0) / 20.0).ceil() * 20.0;
+    let desc_h = (kit::paragraph_height(ui, description, regular(14.0), width, 20.0) / 20.0).ceil() * 20.0;
     let h = 45.0 + desc_h + 12.0 + 30.0 + if just.is_some() { 40.0 } else { 15.0 };
     let card = kit::card(ui, x, x + WIDE - 1.0, h);
     let top = card.top();
     let t = kit::text(ui, pos2(left, top + 27.5), Align2::LEFT_CENTER, name, bold(14.0), TEXT);
     if let Some(b) = badge {
-        kit::badge(ui, t.right() + 8.0, top + 27.5, b, body(12.0), BADGE_FILL, MUTED, 18.0, 9.0);
+        kit::badge(ui, t.right() + 8.0, top + 27.5, b, regular(12.0), BADGE_FILL, MUTED, 18.0, 9.0);
     }
-    kit::paragraph(ui, pos2(left, top + 45.0), description, body(14.0), TEXT, width, 20.0);
+    kit::paragraph(ui, pos2(left, top + 45.0), description, regular(14.0), TEXT, width, 20.0);
     let by = top + 45.0 + desc_h + 12.0;
     let mut picked = None;
     let mut bx = left;
@@ -132,7 +131,7 @@ fn practice_card(ui: &mut Ui, x: f32, name: &str, badge: Option<&str>, descripti
     let mut toggled = None;
     if let Some(on) = just {
         let cy = by + 30.0 + 15.5;
-        let (l, clicked) = kit::checkbox(ui, left + 1.5, cy, id.with("just-for-me"), "Just for me: Guide", body(12.2), TEXT, on);
+        let (l, clicked) = kit::checkbox(ui, left + 1.5, cy, id.with("just-for-me"), "Just for me: Guide", regular(12.2), TEXT, on);
         tip_below(ui, id.with("just-for-me-tip"), l.union(Rect::from_center_size(pos2(left + 8.0, cy), vec2(14.0, 14.0))), TIP_JUST_FOR_ME, 19.0);
         toggled = clicked;
     }

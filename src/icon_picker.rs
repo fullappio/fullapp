@@ -411,7 +411,7 @@ pub fn button(ui: &mut Ui, id: impl std::hash::Hash, value: &mut String, custom:
     let (rect, response) = ui.allocate_exact_size(vec2(if wide { ui.available_width() } else { 132.0_f32.min(ui.available_width()) }, 30.0), Sense::click());
     let painter = ui.painter();
     // No hover fill while its picker is open (01-page/52-selecteur-icone).
-    painter.rect(rect, 8, if response.hovered() && !state.open { PANEL2 } else { Color32::TRANSPARENT }, Stroke::new(1.0, crate::settings_ui::FIELD_BORDER), StrokeKind::Inside);
+    painter.rect(rect, 8, if response.hovered() && !state.open { PANEL2 } else { Color32::TRANSPARENT }, Stroke::new(1.0, crate::control::EDITOR_FIELD_BORDER), StrokeKind::Inside);
     if value.is_empty() {
         let none = ui.data(|d| d.get_temp::<bool>(egui::Id::new("icon_picker_none"))).unwrap_or(false);
         painter.text(rect.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, if none { "None" } else { "Select icon" }, FontId::proportional(13.0), MUTED);
@@ -539,7 +539,7 @@ fn empty_custom(ui: &mut Ui) -> bool {
         ui.label(egui::RichText::new("No custom icons yet").font(FontId::new(13.0, crate::render::bold_family())).color(TEXT));
         ui.label(egui::RichText::new("Upload an icon font and its Dart file to use your own icons.").size(12.0).color(MUTED));
         ui.add_space(14.0);
-        clicked = crate::settings_ui::add_animated(ui, "Add icons", true).clicked();
+        clicked = crate::control::add_animated(ui, "Add icons", true).clicked();
     });
     clicked
 }

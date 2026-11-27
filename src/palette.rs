@@ -129,7 +129,7 @@ pub fn body(app: &mut FlowApp, ui: &mut Ui, frame: Rect, top: f32, place: Place)
     let add = ui.interact(plus, ui.id().with(("palette_add", place)), Sense::click());
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("explorer_control", "Add Page, Component, Custom Code, or Flow")), plus));
     ui.painter().rect(plus, 8, if add.hovered() { BUTTON_HOVER } else { CARD_FILL }, Stroke::new(1.0, CARD_EDGE), StrokeKind::Inside);
-    ui.painter().text(plus.center(), Align2::CENTER_CENTER, crate::setup_kit::icon::PLUS.to_string(), lucide(17.0), if add.hovered() { WHITE } else { PLUS_GLYPH });
+    ui.painter().text(plus.center(), Align2::CENTER_CENTER, crate::control::icon::PLUS.to_string(), lucide(17.0), if add.hovered() { WHITE } else { PLUS_GLYPH });
     add.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Add Page, Component, Custom Code, or Flow"));
     crate::left::tip_at(ui, &add, "Add Page, Component, Custom Code, or Flow", pos2(plus.center().x, plus.bottom() + 10.0), Align2::CENTER_TOP, 365.0);
     crate::left::add_menu(app, &add, plus);
@@ -208,7 +208,7 @@ fn search(ui: &mut Ui, rect: Rect, text: &mut String, hint: &str, id: egui::Id) 
     // Violet while it has the focus only (65-appbar/00: a query typed, the focus gone, grey).
     let lit = focused;
     ui.painter().rect(rect, 8, CARD_FILL, Stroke::new(1.0, if lit { SEARCH_FOCUS } else { SEARCH_EDGE }), StrokeKind::Inside);
-    ui.painter().text(pos2(rect.left() + 16.0, rect.center().y), Align2::CENTER_CENTER, crate::setup_kit::icon::SEARCH.to_string(), lucide(14.0), INK);
+    ui.painter().text(pos2(rect.left() + 16.0, rect.center().y), Align2::CENTER_CENTER, crate::control::icon::SEARCH.to_string(), lucide(14.0), INK);
     let clear = !text.is_empty();
     let text_rect = Rect::from_min_max(pos2(rect.left() + 31.0, rect.top() + 1.0), pos2(rect.right() - if clear { 34.0 } else { 8.0 }, rect.bottom() - 1.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(text_rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
@@ -228,7 +228,7 @@ fn search(ui: &mut Ui, rect: Rect, text: &mut String, hint: &str, id: egui::Id) 
     if clear {
         let x = Rect::from_center_size(pos2(rect.right() - 20.0, rect.center().y), vec2(20.0, 20.0));
         let hit = ui.interact(x, id.with("clear"), Sense::click());
-        ui.painter().text(x.center(), Align2::CENTER_CENTER, crate::setup_kit::icon::X.to_string(), lucide(13.0), if hit.hovered() { WHITE } else { INK });
+        ui.painter().text(x.center(), Align2::CENTER_CENTER, crate::control::icon::X.to_string(), lucide(13.0), if hit.hovered() { WHITE } else { INK });
         if hit.clicked() {
             text.clear();
             ui.memory_mut(|m| m.request_focus(id));
@@ -247,7 +247,7 @@ fn section_title(ui: &mut Ui, salt: impl std::hash::Hash, name: &str, default_op
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), SECTION_ROW), Sense::click());
     let cap = rect.top() + SECTION_CAP;
     ui.painter().add(egui::Shape::galley(pos2(rect.left() + 4.0, cap - 7.5), section_galley(ui, name), SECTION_INK));
-    let chevron = if open { crate::setup_kit::icon::CHEVRON_DOWN } else { crate::setup_kit::icon::CHEVRON_RIGHT };
+    let chevron = if open { crate::control::icon::CHEVRON_DOWN } else { crate::control::icon::CHEVRON_RIGHT };
     ui.painter().text(pos2(rect.right() - 11.0, cap), Align2::CENTER_CENTER, chevron.to_string(), lucide(14.0), INK);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, name));
     if response.clicked() { open = !open; ui.ctx().data_mut(|d| d.insert_temp(id, open)); }
@@ -463,7 +463,7 @@ fn activate(app: &mut FlowApp, ui: &Ui, response: &egui::Response, hit: Hit) {
         }
         Hit::Page(key, _, _) => {
             if let Some(refused) = crate::page_elements::add(app, key) {
-                crate::setup_kit::show_toast_kind(ui.ctx(), refused, true);
+                crate::control::show_toast_kind(ui.ctx(), refused, true);
             } else {
                 crate::page_elements::select(app, ui.ctx(), key);
                 ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("palette_added"), true));
@@ -520,10 +520,10 @@ fn request_footer(ui: &mut Ui, width: f32, gap: f32) {
     let (row, _) = ui.allocate_exact_size(vec2(width, 36.0), Sense::hover());
     let button = Rect::from_center_size(row.center(), vec2(163.0, 36.0));
     let response = ui.interact(button, ui.id().with("palette_request_widget"), Sense::click());
-    ui.painter().rect_filled(button, 8, if response.hovered() { crate::setup_kit::ACCENT_HOVER } else { REQUEST_FILL });
+    ui.painter().rect_filled(button, 8, if response.hovered() { crate::control::ACCENT_HOVER } else { REQUEST_FILL });
     let label = ui.painter().layout_no_wrap("Request Widget".into(), semibold(14.0), Color32::WHITE);
     let x = button.center().x - (label.size().x + 22.0) / 2.0;
-    ui.painter().text(pos2(x + 6.0, button.center().y), Align2::CENTER_CENTER, crate::setup_kit::icon::PLUS.to_string(), lucide(16.0), Color32::WHITE);
+    ui.painter().text(pos2(x + 6.0, button.center().y), Align2::CENTER_CENTER, crate::control::icon::PLUS.to_string(), lucide(16.0), Color32::WHITE);
     ui.painter().galley(pos2(x + 22.0, button.center().y - label.size().y / 2.0), label, Color32::WHITE);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Request Widget"));
     if response.clicked() { crate::left::open_request_widget(ui.ctx()); }
@@ -618,7 +618,7 @@ fn components(app: &mut FlowApp, ui: &mut Ui, place: Place) {
             ui.painter().rect(rect, 8, if response.hovered() { TILE_HOVER } else { CARD_FILL }, Stroke::new(1.0, TILE_EDGE), StrokeKind::Inside);
             let name = ui.painter().text(rect.left_top() + vec2(12.0, 14.0), Align2::LEFT_TOP, &component.name, semibold(12.5), INK);
             let info = Rect::from_center_size(pos2(name.right() + 11.0, name.center().y), vec2(14.0, 14.0));
-            ui.painter().text(info.center(), Align2::CENTER_CENTER, crate::setup_kit::icon::INFO.to_string(), lucide(12.0), INK);
+            ui.painter().text(info.center(), Align2::CENTER_CENTER, crate::control::icon::INFO.to_string(), lucide(12.0), INK);
             if !component.root.inspector.description.is_empty() {
                 ui.interact(info, egui::Id::new(("component_info", component.id)), Sense::hover()).on_hover_text(&component.root.inspector.description);
             }
@@ -689,7 +689,7 @@ fn use_my_theme(ui: &mut Ui, frame: Rect, place: Place) {
     let y = frame.bottom() - 22.0;
     let label = ui.painter().text(pos2(frame.left() + 10.0, y), Align2::LEFT_CENTER, "Use My Theme", inter(14.0), INK);
     let info = Rect::from_center_size(pos2(label.right() + 11.0, y), vec2(16.0, 16.0));
-    ui.painter().text(info.center(), Align2::CENTER_CENTER, crate::setup_kit::icon::INFO.to_string(), lucide(14.0), INK);
+    ui.painter().text(info.center(), Align2::CENTER_CENTER, crate::control::icon::INFO.to_string(), lucide(14.0), INK);
     let response = ui.interact(info, ui.id().with(("use_my_theme_info", place)), Sense::hover());
     crate::left::tip_at(ui, &response, "If switched on, the template will inherit your theme colors when added to the page.\n\nOtherwise, it will use its own theme and appear exactly as in the preview.",
         pos2(info.center().x + 1.0, info.top() - 5.0), Align2::CENTER_BOTTOM, 272.0);
@@ -699,7 +699,7 @@ fn use_my_theme(ui: &mut Ui, frame: Rect, place: Place) {
     let toggle = ui.interact(switch, ui.id().with(("use_my_theme", place)), Sense::click());
     toggle.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, on, "Use My Theme"));
     if toggle.clicked() { on = !on; ui.ctx().data_mut(|d| d.insert_temp(id, on)); }
-    ui.painter().rect_filled(switch, 10.0, if on { crate::setup_kit::ACCENT } else { Color32::from_rgb(0x2B, 0x2F, 0x35) });
+    ui.painter().rect_filled(switch, 10.0, if on { crate::control::ACCENT } else { Color32::from_rgb(0x2B, 0x2F, 0x35) });
     let knob = if on { switch.right() - 10.0 } else { switch.left() + 10.0 };
     ui.painter().circle_filled(pos2(knob, y), 8.0, Color32::WHITE);
 }
@@ -734,12 +734,12 @@ pub fn floating(app: &mut FlowApp, ctx: &egui::Context) {
         let grip = Rect::from_center_size(pos2(frame.left() + 15.0, title_y), vec2(16.0, 20.0));
         let drag = ui.interact(Rect::from_min_max(frame.min, pos2(frame.right() - 34.0, frame.top() + 38.0)), egui::Id::new("palette_detached_grip"), Sense::drag());
         if drag.dragged() { ctx.data_mut(|d| d.insert_temp(pos_id, at + drag.drag_delta())); }
-        ui.painter().text(grip.center(), Align2::CENTER_CENTER, crate::setup_kit::icon::GRIP_VERTICAL.to_string(), lucide(15.0), INK);
+        ui.painter().text(grip.center(), Align2::CENTER_CENTER, crate::control::icon::GRIP_VERTICAL.to_string(), lucide(15.0), INK);
         ui.painter().text(pos2(frame.left() + 32.0, title_y), Align2::LEFT_CENTER, "Add Elements", semibold(14.0), WHITE);
         let x = Rect::from_center_size(pos2(frame.right() - 20.0, title_y), vec2(24.0, 24.0));
         let response = ui.interact(x, egui::Id::new("palette_detached_close"), Sense::click());
         if response.hovered() { ui.painter().rect_filled(x, 6, BUTTON_HOVER); }
-        ui.painter().text(x.center(), Align2::CENTER_CENTER, crate::setup_kit::icon::X.to_string(), lucide(16.0), if response.hovered() { WHITE } else { INK });
+        ui.painter().text(x.center(), Align2::CENTER_CENTER, crate::control::icon::X.to_string(), lucide(16.0), if response.hovered() { WHITE } else { INK });
         response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Close"));
         if response.clicked() { close = true; }
         let left = app.left;

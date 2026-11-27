@@ -8,7 +8,7 @@
 //! valid hex value, on leaving the field or on Enter (which then opens the picker on it).
 use super::{color, hex_text, parse_hex, LiveActivity};
 use crate::app::FlowApp;
-use crate::setup_kit::app::{self as kit, body, icon, lucide, semibold, FIELD_BORDER, FOCUS, MENU_HIGHLIGHT, MUTED, PANEL, TEXT};
+use crate::control::{self as kit, regular, icon, lucide, semibold, FIELD_BORDER, ACCENT, MENU_HIGHLIGHT, MUTED, PANEL, TEXT};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
 const PIPETTE: char = '\u{e13b}';
@@ -107,7 +107,7 @@ pub fn field(ui: &mut Ui, rect: Rect, i: usize, a: &mut LiveActivity, rgba: Opti
     let editing = ui.ctx().data(|d| d.get_temp::<bool>(editing_id).unwrap_or(false));
     let swatch = Rect::from_min_size(pos2(rect.left() + 10.0, rect.center().y - 8.0), vec2(16.0, 16.0));
     if editing {
-        let e = kit::edit_with(ui, rect, id, "", "Hex value...", kit::any, kit::Border::Normal, 33.0);
+        let e = kit::edit_inset(ui, rect, id, "", "Hex value...", kit::any, kit::Border::Normal, 33.0);
         draw_swatch(ui, swatch, rgba);
         if e.enter || e.left {
             if let Some(c) = parse_hex(&e.text) { a.accent = hex_text(c); }
@@ -124,7 +124,7 @@ pub fn field(ui: &mut Ui, rect: Rect, i: usize, a: &mut LiveActivity, rgba: Opti
     draw_swatch(ui, swatch, rgba);
     let set = !a.accent.is_empty();
     let shown = if set { a.accent.clone() } else { "Unset".to_string() };
-    kit::text(ui, pos2(rect.left() + 33.0, rect.center().y), Align2::LEFT_CENTER, &shown, body(kit::BODY), if set { TEXT } else { MUTED });
+    kit::text(ui, pos2(rect.left() + 33.0, rect.center().y), Align2::LEFT_CENTER, &shown, regular(kit::BODY), if set { TEXT } else { MUTED });
     let swatch_resp = ui.interact(swatch.expand(3.0), id.with("swatch"), Sense::click());
     let mut cleared = false;
     if set {
@@ -248,13 +248,9 @@ pub fn show(app: &mut FlowApp, ui: &mut Ui) {
     save(ui, s);
 }
 
-/// A glyph button of the picker's top row, lit when hovered, its tooltip under it.
 fn icon_button(ui: &mut Ui, c: egui::Pos2, glyph: char, id: Id, tooltip: &str) -> egui::Response {
-    let rect = Rect::from_center_size(c, vec2(26.0, 26.0));
-    let r = ui.interact(rect, id, Sense::click());
-    if r.hovered() { ui.painter().rect_filled(rect, 6, super::HOVER); ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    ui.painter().text(c, Align2::CENTER_CENTER, glyph.to_string(), lucide(13.0), if r.hovered() { TEXT } else { MUTED });
-    if !tooltip.is_empty() { super::tip_below_at(ui, id, rect, tooltip, 13.0); }
+    let r = kit::icon_box(ui, c, glyph, id, kit::IconLook::COLOR_PICKER, false);
+    if !tooltip.is_empty() { super::tip_below_at(ui, id, Rect::from_center_size(c, vec2(26.0, 26.0)), tooltip, 13.0); }
     r
 }
 
@@ -292,7 +288,7 @@ fn swatches(ui: &mut Ui, x: f32, cy: f32, colors: &[[u8; 4]], ring: Option<usize
         let resp = ui.interact(r.expand(4.0), id.with(k), Sense::click());
         if c[3] < 255 { checker(ui, r, 4.0); }
         ui.painter().rect(r, 4, color(*c), Stroke::new(1.0, Color32::from_white_alpha(18)), StrokeKind::Inside);
-        if ring == Some(k) { ui.painter().rect_stroke(r.expand(4.0), 6, Stroke::new(1.5, FOCUS), StrokeKind::Inside); }
+        if ring == Some(k) { ui.painter().rect_stroke(r.expand(4.0), 6, Stroke::new(1.5, ACCENT), StrokeKind::Inside); }
         if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
         if resp.clicked() { clicked = Some(k); }
     }
@@ -395,7 +391,7 @@ fn custom_tab(ui: &mut Ui, p: &crate::model::Project, s: &mut State, x: f32, y: 
     let fmt = Rect::from_min_size(pos2(x + 12.0, fy), vec2(71.0, 30.0));
     let fr = ui.interact(fmt, Id::new("live-activities-format"), Sense::click());
     kit::field_frame(ui, fmt, false, kit::Border::Normal);
-    ui.painter().text(pos2(fmt.left() + 11.0, fmt.center().y), Align2::LEFT_CENTER, FORMATS[s.format], body(kit::BODY), TEXT);
+    ui.painter().text(pos2(fmt.left() + 11.0, fmt.center().y), Align2::LEFT_CENTER, FORMATS[s.format], regular(kit::BODY), TEXT);
     ui.painter().text(pos2(fmt.right() - 15.0, fmt.center().y + 0.5), Align2::CENTER_CENTER, icon::CHEVRON_DOWN.to_string(), lucide(12.0), MUTED);
     if fr.clicked() { s.format_open = !s.format_open; }
     let opacity = Rect::from_min_size(pos2(x + 222.0, fy), vec2(54.0, 30.0));
@@ -404,8 +400,8 @@ fn custom_tab(ui: &mut Ui, p: &crate::model::Project, s: &mut State, x: f32, y: 
         0 => {
             let f = Rect::from_min_size(pos2(x + 90.0, fy), vec2(126.0, 30.0));
             let hex = format!("{:02X}{:02X}{:02X}", cur[0], cur[1], cur[2]);
-            let e = kit::edit_with(ui, f, Id::new("live-activities-hex"), &hex, "", |c| c.is_ascii_hexdigit(), kit::Border::Normal, 18.0);
-            ui.painter().text(pos2(f.left() + 8.0, f.center().y), Align2::LEFT_CENTER, "#", body(kit::BODY), MUTED);
+            let e = kit::edit_inset(ui, f, Id::new("live-activities-hex"), &hex, "", |c| c.is_ascii_hexdigit(), kit::Border::Normal, 18.0);
+            ui.painter().text(pos2(f.left() + 8.0, f.center().y), Align2::LEFT_CENTER, "#", regular(kit::BODY), MUTED);
             if e.changed && e.text.len() == 6 {
                 if let Some(mut c) = parse_hex(&e.text) { c[3] = cur[3]; out = Some(hex_text(c)); }
             }
@@ -416,7 +412,7 @@ fn custom_tab(ui: &mut Ui, p: &crate::model::Project, s: &mut State, x: f32, y: 
             let mut v = values;
             for j in 0..3 {
                 let f = Rect::from_min_size(pos2(x + 90.0 + 43.5 * j as f32, fy), vec2(38.0, 30.0));
-                let e = kit::edit_with(ui, f, Id::new(("live-activities-channel-value", k, j)), &values[j].to_string(), "", kit::digits, kit::Border::Normal, 7.0);
+                let e = kit::edit_inset(ui, f, Id::new(("live-activities-channel-value", k, j)), &values[j].to_string(), "", kit::digits, kit::Border::Normal, 7.0);
                 if e.changed { if let Ok(n) = e.text.parse::<u32>() { v[j] = n.min(max[j]); } }
             }
             if v != values {
@@ -426,8 +422,8 @@ fn custom_tab(ui: &mut Ui, p: &crate::model::Project, s: &mut State, x: f32, y: 
         }
     }
     let percent = ((cur[3] as f32 / 255.0) * 100.0).round() as u32;
-    let e = kit::edit_with(ui, opacity, Id::new("live-activities-opacity"), &percent.to_string(), "", kit::digits, kit::Border::Normal, 9.0);
-    ui.painter().text(pos2(opacity.right() - 8.0, opacity.center().y), Align2::RIGHT_CENTER, "%", body(kit::BODY), MUTED);
+    let e = kit::edit_inset(ui, opacity, Id::new("live-activities-opacity"), &percent.to_string(), "", kit::digits, kit::Border::Normal, 9.0);
+    ui.painter().text(pos2(opacity.right() - 8.0, opacity.center().y), Align2::RIGHT_CENTER, "%", regular(kit::BODY), MUTED);
     if e.changed {
         if let Ok(n) = e.text.parse::<u32>() {
             let mut c = cur;
@@ -436,13 +432,13 @@ fn custom_tab(ui: &mut Ui, p: &crate::model::Project, s: &mut State, x: f32, y: 
         }
     }
     // Recent and the project's colours (a theme colour is kept by its name).
-    kit::text(ui, pos2(x + 12.0, y + 326.0), Align2::LEFT_CENTER, "Recent", body(12.0), MUTED);
+    kit::text(ui, pos2(x + 12.0, y + 326.0), Align2::LEFT_CENTER, "Recent", regular(12.0), MUTED);
     let recent = ui.ctx().data(|d| d.get_temp::<Vec<[u8; 4]>>(Id::new("live-activities-recent"))).unwrap_or_else(default_recent);
     for (row, cy) in [y + 354.0, y + 387.0].into_iter().enumerate() {
         let part: Vec<[u8; 4]> = recent.iter().skip(row * 8).take(8).copied().collect();
         if let Some(k) = swatches(ui, x, cy, &part, None, Id::new(("live-activities-recent", row))) { out = Some(hex_text(part[k])); }
     }
-    kit::text(ui, pos2(x + 12.0, y + 421.0), Align2::LEFT_CENTER, "Project colors", body(12.0), MUTED);
+    kit::text(ui, pos2(x + 12.0, y + 421.0), Align2::LEFT_CENTER, "Project colors", regular(12.0), MUTED);
     let theme = super::theme_colors(p);
     for (row, cy) in [y + 449.0, y + 482.0].into_iter().enumerate() {
         let part: Vec<(String, [u8; 4])> = theme.iter().skip(row * 8).take(8).cloned().collect();
@@ -462,7 +458,7 @@ fn custom_tab(ui: &mut Ui, p: &crate::model::Project, s: &mut State, x: f32, y: 
             let r = ui.interact(item, Id::new(("live-activities-format-item", k)), Sense::click());
             let lit = if hovered_any { r.hovered() } else { k == s.format };
             if lit { painter.rect_filled(item.shrink2(vec2(0.0, 1.0)), 6, MENU_HIGHLIGHT); }
-            painter.text(pos2(item.left() + 9.0, item.center().y), Align2::LEFT_CENTER, *name, body(kit::BODY), TEXT);
+            painter.text(pos2(item.left() + 9.0, item.center().y), Align2::LEFT_CENTER, *name, regular(kit::BODY), TEXT);
             if k == s.format { painter.text(pos2(item.right() - 15.0, item.center().y), Align2::CENTER_CENTER, icon::CHECK.to_string(), lucide(13.0), TEXT); }
             if r.clicked() { chosen = Some(k); }
         }
@@ -481,7 +477,7 @@ fn theme_tab(ui: &mut Ui, p: &crate::model::Project, x: f32, y: f32, accent: &st
         if ui.memory(|m| m.has_focus(id)) { ui.ctx().data_mut(|d| d.remove::<bool>(id.with("want-focus"))); } else { ui.memory_mut(|m| m.request_focus(id)); }
     }
     let saved = ui.ctx().data(|d| d.get_temp::<String>(id.with("query"))).unwrap_or_default();
-    let e = kit::edit_with(ui, search, id, &saved, "Search theme colors", kit::any, kit::Border::Normal, 33.0);
+    let e = kit::edit_inset(ui, search, id, &saved, "Search theme colors", kit::any, kit::Border::Normal, 33.0);
     if e.changed { ui.ctx().data_mut(|d| d.insert_temp(id.with("query"), e.text.clone())); }
     ui.painter().text(pos2(search.left() + 19.0, search.center().y), Align2::CENTER_CENTER, SEARCH.to_string(), lucide(13.0), MUTED);
     let query = e.text.to_lowercase();
@@ -508,10 +504,10 @@ fn theme_tab(ui: &mut Ui, p: &crate::model::Project, x: f32, y: f32, accent: &st
             let sw = Rect::from_center_size(pos2(row.left() + 27.0, row.center().y), vec2(13.0, 13.0));
             if c[3] < 255 { checker(ui, sw, 3.0); }
             ui.painter().rect(sw, 3, color(*c), Stroke::new(1.0, Color32::from_white_alpha(14)), StrokeKind::Inside);
-            ui.painter().text(pos2(row.left() + 45.0, row.center().y), Align2::LEFT_CENTER, name, body(kit::BODY), TEXT);
+            ui.painter().text(pos2(row.left() + 45.0, row.center().y), Align2::LEFT_CENTER, name, regular(kit::BODY), TEXT);
             let chosen = name == accent;
             if chosen { ui.painter().text(pos2(row.right() - 22.0, row.center().y), Align2::CENTER_CENTER, icon::CHECK.to_string(), lucide(13.0), super::LAVENDER); }
-            ui.painter().text(pos2(row.right() - if chosen { 41.0 } else { 21.0 }, row.center().y), Align2::RIGHT_CENTER, format!("#{:02X}{:02X}{:02X}", c[0], c[1], c[2]), body(12.0), MUTED);
+            ui.painter().text(pos2(row.right() - if chosen { 41.0 } else { 21.0 }, row.center().y), Align2::RIGHT_CENTER, format!("#{:02X}{:02X}{:02X}", c[0], c[1], c[2]), regular(12.0), MUTED);
             if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
             if resp.clicked() { out = Some(name.clone()); }
         }

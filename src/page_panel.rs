@@ -4,7 +4,7 @@
 //! Delete and its dialog, the description); and the properties: Visibility (Opacity), Page (Scaffold) Properties,
 //! Nav Bar Item Properties and Additional Flutter Properties, with the search that keeps the rows it finds.
 use crate::app::{Editing, FlowApp};
-use crate::general_controls::{glyph, regular, text, BRIGHT, FIELD_BORDER, HOVER, MUTED};
+use crate::control::{glyph, regular, text, FIELD_BORDER, MENU_HIGHLIGHT as HOVER, MUTED, TEXT as BRIGHT};
 use crate::model::*;
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Rect, Response, Sense, Stroke, StrokeKind, Ui};
 
@@ -114,7 +114,7 @@ fn field(ui: &mut Ui, rect: Rect, id: Id, value: &mut String, hint: &str, error:
 fn switch(ui: &mut Ui, right: f32, cy: f32, on: bool, id: Id) -> Response {
     let rect = Rect::from_min_size(pos2(right - 30.0, cy - 9.0), vec2(30.0, 18.0));
     let response = ui.interact(rect, id, Sense::click());
-    crate::setup_kit::paint_switch(ui, rect, on);
+    crate::control::switch_fit(ui, rect, on);
     response
 }
 
@@ -149,7 +149,7 @@ fn add_button(ui: &mut Ui, rect: Rect, label: &str, id: Id, strong: bool) -> Res
     let response = ui.interact(rect, id, Sense::click());
     ui.painter().rect_filled(rect, 8, if response.hovered() { Color32::from_rgb(0x1C, 0x1F, 0x24) } else { DARK });
     let font = if strong { bold(13.0) } else { regular(13.0) };
-    let w = crate::setup_kit::width(ui, label, font.clone()) + 22.0;
+    let w = crate::control::width(ui, label, font.clone()) + 22.0;
     let x = rect.center().x - w / 2.0;
     glyph(ui, pos2(x + 6.0, rect.center().y), PLUS, 14.0, BRIGHT);
     text(ui, pos2(x + 22.0, rect.center().y), Align2::LEFT_CENTER, label, font, BRIGHT);
@@ -322,7 +322,7 @@ fn parameter_card(ui: &mut Ui, v: &mut Variable, n: usize, folded: &mut bool, fo
     // Painted first so the fields draw over it.
     let bg = ui.painter().add(egui::Shape::Noop);
     let title = if v.name.trim().is_empty() { format!("Parameter {n}") } else { v.name.clone() };
-    text(ui, pos2(head.left() + 13.0, head.center().y), Align2::LEFT_CENTER, &title, crate::setup_kit::semibold(13.0), BRIGHT);
+    text(ui, pos2(head.left() + 13.0, head.center().y), Align2::LEFT_CENTER, &title, crate::control::semibold(13.0), BRIGHT);
     let trash = Rect::from_center_size(pos2(head.right() - 46.0, head.center().y), vec2(24.0, 24.0));
     let tr = ui.interact(trash, id.with("trash"), Sense::click());
     if tr.hovered() { ui.painter().rect_filled(trash, 5, Color32::from_rgb(0x3A, 0x1F, 0x22)); }
@@ -470,7 +470,7 @@ fn parameters_body(app: &mut FlowApp, ui: &mut Ui, page: &Page, cards: &mut Card
                 if let Some(pg) = app.page_mut() { pg.params = saved.clone(); }
                 params = saved;
             } else {
-                crate::setup_kit::show_toast_kind(ui.ctx(), "Current parameters are not properly set.", true);
+                crate::control::show_toast_kind(ui.ctx(), "Current parameters are not properly set.", true);
             }
         }
     }
@@ -574,7 +574,7 @@ fn imports_body(app: &mut FlowApp, ui: &mut Ui, page: &Page, cards: &mut Cards) 
         if save {
             if any_error {
                 for i in 0..imports.len() { ui.data_mut(|d| d.insert_temp(id.with(("field", i)).with("touched"), true)); }
-                crate::setup_kit::show_toast_kind(ui.ctx(), "Please fix the invalid imports before saving.", true);
+                crate::control::show_toast_kind(ui.ctx(), "Please fix the invalid imports before saving.", true);
             } else {
                 if let Some(pg) = app.page_mut() { pg.imports.extend(imports.iter().map(|s| s.trim().to_string())); }
                 imports.clear();
@@ -638,7 +638,7 @@ pub fn head(app: &mut FlowApp, ui: &mut Ui) {
     let mut response = None;
     let pages = app.project.pages.len();
     let (mut duplicate, mut delete) = (false, false);
-    crate::settings_ui::row(ui, 32.0, |ui| {
+    crate::control::horizontal(ui, 32.0, |ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
         let w = (ui.available_width() - 2.0 * 38.0).max(80.0);
         let r = crate::right::name_field(ui, w, |ui, w| ui.add(egui::TextEdit::singleline(&mut draft).id(fid).frame(false).desired_width(w)
@@ -674,8 +674,8 @@ pub fn head(app: &mut FlowApp, ui: &mut Ui) {
         let mut shown = e.clone();
         let room = name_rect.width() - 20.0;
         let font = regular(12.5);
-        if crate::setup_kit::width(ui, &shown, font.clone()) > room {
-            while shown.chars().count() > 1 && crate::setup_kit::width(ui, &format!("{shown}..."), font.clone()) > room { shown.pop(); }
+        if crate::control::width(ui, &shown, font.clone()) > room {
+            while shown.chars().count() > 1 && crate::control::width(ui, &format!("{shown}..."), font.clone()) > room { shown.pop(); }
             shown = format!("{shown}...");
         }
         text(ui, pos2(er.left() + 10.0, name_rect.bottom() + 16.0), Align2::LEFT_CENTER, &shown, font, RED);
@@ -711,7 +711,7 @@ fn delete_dialog(ctx: &egui::Context, name: &str, allowed: bool) -> Option<bool>
     let rect = Rect::from_center_size(screen.center(), size);
     egui::Area::new(Id::new("page_delete_dialog")).order(egui::Order::Tooltip).fixed_pos(rect.min).show(ctx, |ui| {
         let (r, _) = ui.allocate_exact_size(size, Sense::hover());
-        ui.painter().rect(r, 12, crate::app_details::PANEL, Stroke::new(1.0, Color32::from_rgb(0x23, 0x27, 0x2D)), StrokeKind::Inside);
+        ui.painter().rect(r, 12, crate::control::PANEL, Stroke::new(1.0, Color32::from_rgb(0x23, 0x27, 0x2D)), StrokeKind::Inside);
         text(ui, pos2(r.left() + 23.0, r.top() + 35.0), Align2::LEFT_CENTER, &format!("Delete {name}?"), bold(14.0), BRIGHT);
         let no = Rect::from_min_size(pos2(r.left() + 262.0, r.top() + 65.0), vec2(55.0, 31.0));
         let yes = Rect::from_min_size(pos2(r.left() + 321.0, r.top() + 65.0), vec2(55.0, 31.0));
@@ -770,7 +770,7 @@ pub fn props(app: &mut FlowApp, ui: &mut Ui) {
     }
     // The panel scrolls on past its last section (50-icone-actif-different-bas: 260 under it).
     ui.add_space(300.0);
-    crate::setup_kit::toasts(ui.ctx());
+    crate::control::toasts(ui.ctx());
 }
 
 /// Folded, Visibility shows the opacity at the right of its title (98-visibility-repliee: an orange square, « 100% »).
@@ -826,7 +826,7 @@ pub(crate) fn variable_popup(ui: &mut Ui, opener: &Response, anchor: egui::Pos2,
     let at = pos2(panel_left + 3.0 - size.x, top);
     let before = bindings.get(key).cloned();
     let area = egui::Area::new(popup.with("area")).order(egui::Order::Foreground).fixed_pos(at).show(ui.ctx(), |ui| {
-        egui::Frame::new().fill(crate::app_details::PANEL).stroke(Stroke::new(1.0, CARD_EDGE)).corner_radius(10).inner_margin(egui::Margin { left: 11, right: 11, top: 7, bottom: 8 }).show(ui, |ui| {
+        egui::Frame::new().fill(crate::control::PANEL).stroke(Stroke::new(1.0, CARD_EDGE)).corner_radius(10).inner_margin(egui::Margin { left: 11, right: 11, top: 7, bottom: 8 }).show(ui, |ui| {
             ui.set_width(size.x - 22.0);
             ui.set_height(size.y - 18.0);
             crate::variable_sources::picker(ui, expected, key, bindings, choices, "Set from Variable");
@@ -856,11 +856,11 @@ pub(crate) fn opacity_variable(ui: &mut Ui, opener: &Response, anchor: egui::Pos
     if bound != opacity.value.variable { opacity.value.variable = bound; }
 }
 
-/// A colour row's adapter: the page's colour as a settings value of the colour field (general_controls).
+/// A colour row's adapter: the page's colour as a settings value of the colour field (setting_control).
 fn color_value(c: &ColorRef) -> String {
     match c {
         ColorRef::Theme(n) => n.clone(),
-        ColorRef::Custom(v) => crate::general_controls::hex8(Color32::from_rgba_unmultiplied(v[0], v[1], v[2], v[3])),
+        ColorRef::Custom(v) => crate::control::hex8(Color32::from_rgba_unmultiplied(v[0], v[1], v[2], v[3])),
         ColorRef::None => String::new(),
     }
 }
@@ -869,7 +869,7 @@ fn color_ref(project: &Project, value: &str) -> ColorRef {
     let v = value.trim();
     if v.is_empty() { return ColorRef::None; }
     if project.theme.colors.iter().any(|c| c.name == v) { return ColorRef::Theme(v.to_string()); }
-    crate::general_controls::parse_hex(v).map(|c| ColorRef::Custom(c.to_srgba_unmultiplied())).unwrap_or(ColorRef::None)
+    crate::control::parse_hex(v).map(|c| ColorRef::Custom(c.to_srgba_unmultiplied())).unwrap_or(ColorRef::None)
 }
 
 /// The colour field of a page (Background Color): the theme colour's name, a click on the swatch opens Theme /
@@ -880,7 +880,7 @@ pub fn color_row(app: &mut FlowApp, ui: &mut Ui, rect: Rect, color: &mut ColorRe
     settings.insert(draft.name().to_string(), color_value(color));
     app.project.swap_settings(&mut settings);
     ui.data_mut(|d| d.insert_temp(Id::new("color_field_panel"), true));
-    crate::general_controls::color_field_at(app, ui, &draft, rect, "", "Unset", true, ui.clip_rect().left() - 3.0);
+    crate::setting_control::color_field_at(app, ui, &draft, rect, "", "Unset", true, ui.clip_rect().left() - 3.0);
     ui.data_mut(|d| d.remove::<bool>(Id::new("color_field_panel")));
     app.project.swap_settings(&mut settings);
     let value = settings.remove(draft.name()).unwrap_or_default();
@@ -1002,10 +1002,10 @@ fn sub_head(ui: &mut Ui, title: &str, info: &str, id: Id) -> bool {
     let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::click());
     let mut open = ui.data(|d| d.get_temp::<bool>(id).unwrap_or(true));
     let t = text(ui, pos2(row.left(), row.center().y), Align2::LEFT_CENTER, title, bold(13.0), Color32::from_rgb(0xC9, 0xCE, 0xD4));
-    glyph(ui, pos2(row.right() - 8.0, row.center().y), if open { CHEVRON_DOWN } else { crate::general_controls::CHEVRON_RIGHT }, 13.0, if response.hovered() { BRIGHT } else { MUTED });
+    glyph(ui, pos2(row.right() - 8.0, row.center().y), if open { CHEVRON_DOWN } else { crate::control::icon::CHEVRON_RIGHT }, 13.0, if response.hovered() { BRIGHT } else { MUTED });
     if response.hovered() && !info.is_empty() {
         let c = pos2(t.right() + 10.0, row.center().y);
-        let r = crate::setup_kit::info(ui, c, id.with("info"), info);
+        let r = crate::control::info(ui, c, id.with("info"), info);
         let _ = r;
     }
     if response.clicked() { open = !open; ui.data_mut(|d| d.insert_temp(id, open)); }
@@ -1052,7 +1052,7 @@ fn nav_bar(app: &mut FlowApp, ui: &mut Ui, q: &str) {
             let hovered = response.hovered();
             ui.painter().rect(note, 8, if hovered { Color32::from_rgb(0x23, 0x27, 0x2D) } else { ORANGE },
                 Stroke::new(1.0, if hovered { CARD_EDGE } else { Color32::from_rgb(0xC7, 0x74, 0x1F) }), StrokeKind::Inside);
-            text(ui, note.center(), Align2::CENTER_CENTER, "Nav Bar is currently off in app settings.", crate::setup_kit::semibold(12.3), Color32::WHITE);
+            text(ui, note.center(), Align2::CENTER_CENTER, "Nav Bar is currently off in app settings.", crate::control::semibold(12.3), Color32::WHITE);
         }
         if shows(q, "Label") {
             ui.add_space(8.0);

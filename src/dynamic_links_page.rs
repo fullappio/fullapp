@@ -11,7 +11,7 @@
 //! says so.
 use crate::model::Project;
 use crate::project_setting::{dl, Key};
-use crate::setup_kit::{self as k, icon};
+use crate::control::{self as k, icon};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
 const DOCS: &str = "https://docs.flutterflow.io/concepts/navigation/flutterflow-dynamic-links/";
@@ -171,9 +171,9 @@ fn page(app: &mut crate::app::FlowApp, ui: &mut Ui, name: &str) {
     let mut v: View = k::get(&ctx, "dynamic-links-view");
     let mut go_setup = false;
     match name {
-        "Setup" => k::page(ui, "dl-setup", "Setup", "Share links that open a specific page in your app, and fall back to your web app or the app store when it is not installed.", &[(icon::BOOK_OPEN, "Docs", DOCS)], |ui, card, x| setup(app.project.scope(), ui, card, x)),
+        "Setup" => k::titled_page(ui, "dl-setup", "Setup", "Share links that open a specific page in your app, and fall back to your web app or the app store when it is not installed.", &[(icon::BOOK_OPEN, "Docs", DOCS)], |ui, card, x| setup(app.project.scope(), ui, card, x)),
         "Links" => title_only(ui, "dl-links", "Links", |ui, x| go_setup = links_page(app.project.scope(), ui, &mut v, x)),
-        _ => k::page(ui, "dl-analytics", "Analytics", "Clicks on your links, how many opened your app, and how many went to an app store instead.", &[(icon::BOOK_OPEN, "Docs", DOCS)], |ui, _, x| go_setup = analytics_page(&app.project, ui, x)),
+        _ => k::titled_page(ui, "dl-analytics", "Analytics", "Clicks on your links, how many opened your app, and how many went to an app store instead.", &[(icon::BOOK_OPEN, "Docs", DOCS)], |ui, _, x| go_setup = analytics_page(&app.project, ui, x)),
     }
     if v.dialog.is_some() { dialog(app.project.scope(), &ctx, &mut v); }
     if go_setup {
@@ -193,11 +193,11 @@ fn title_only(ui: &mut Ui, id: &str, title: &str, content: impl FnOnce(&mut Ui, 
         egui::ScrollArea::vertical().id_salt((id, "scroll")).auto_shrink([false, false]).show(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
             ui.set_width(inner.width());
-            let x = inner.left() + crate::app_details::INSET;
+            let x = inner.left() + crate::control::INSET;
             ui.add_space(28.5);
             let (r, _) = ui.allocate_exact_size(vec2(inner.width(), 25.0), Sense::hover());
-            let t = k::text(ui, x, r.center().y, title, k::bold(crate::app_details::TITLE), k::TEXT);
-            let (_, clicked) = k::chip(ui, t.right() + 10.5, r.center().y, icon::BOOK_OPEN, "Docs", (id, "docs"));
+            let t = k::text_at(ui, x, r.center().y, title, k::bold(crate::control::TITLE), k::TEXT);
+            let (_, clicked) = k::chip(ui, t.right() + 10.5, r.center().y, icon::BOOK_OPEN, "Docs", ui.id().with(("chip", (id, "docs"))));
             if clicked { ui.ctx().open_url(egui::OpenUrl::new_tab(DOCS)); }
             ui.set_width(inner.right() - 20.0 - x);
             content(ui, x);
@@ -208,25 +208,23 @@ fn title_only(ui: &mut Ui, id: &str, title: &str, content: impl FnOnce(&mut Ui, 
 /// The « Add-on » badge after the switch's label, its tooltip under it. FullApp sells nothing: the badge stays as the
 /// original shows it, without its offer.
 fn badge(ui: &mut Ui, x: f32, cy: f32) {
-    let font = k::regular(k::CONTROL);
+    let font = k::regular(k::BODY);
     let w = k::width(ui, "Add-on", font.clone()) + 34.0;
     let rect = Rect::from_min_size(pos2(x, cy - 12.0), vec2(w, 24.0));
     let response = ui.interact(rect, ui.id().with("dl-addon"), Sense::hover());
     let lit = response.hovered();
     ui.painter().rect(rect, 12, if lit { BADGE_FILL_HOVER } else { BADGE_FILL }, Stroke::new(1.0, if lit { BADGE_EDGE_HOVER } else { BADGE_EDGE }), StrokeKind::Inside);
     k::glyph(ui, pos2(rect.left() + 15.5, cy), CROWN, 12.0, k::ACCENT);
-    k::text(ui, rect.left() + 25.0, cy, "Add-on", font, k::ACCENT);
+    k::text_at(ui, rect.left() + 25.0, cy, "Add-on", font, k::ACCENT);
     if response.hovered() { k::hover_tip_rich(ui, &response, &[(PAID, k::TEXT)], 250.0); }
 }
 
 fn setup(p: &mut Project, ui: &mut Ui, _card: Rect, x: f32) {
     let top = ui.cursor().min.y;
     let cy = top + 27.5;
-    let mut on = enabled(p);
-    if k::switch_row_gap(ui, x, cy, &mut on, "Enable FullApp Dynamic Links", k::CONTROL, k::MUTED, 42.0) { dl::ENABLED.set(p, on); }
-    let label_w = k::width(ui, "Enable FullApp Dynamic Links", k::regular(k::CONTROL));
-    badge(ui, x + 42.0 + label_w + 12.0, cy);
-    k::text(ui, x + 42.0, cy + 25.0, PAID, k::regular(crate::app_details::NOTE), k::MUTED);
+    let (on, label) = crate::setting_control::flag_switch(p, ui, x, cy, &dl::ENABLED, "Enable FullApp Dynamic Links");
+    badge(ui, label.right() + 12.0, cy);
+    k::text_at(ui, x + 42.0, cy + 25.0, PAID, k::regular(crate::control::NOTE), k::MUTED);
     let mut bottom = cy + 34.0;
     if on {
         let mut y = cy + 59.0;
@@ -236,15 +234,15 @@ fn setup(p: &mut Project, ui: &mut Ui, _card: Rect, x: f32) {
             setting(p, ui, x + 24.0, first, &dl::DOMAIN, "Domain", "links.example.com", error)
         }) + 17.0;
         y = card(ui, x, y, "Android", "App Links open the app instead of the browser.", |ui, first| {
-            k::text(ui, x + 24.0, first, "Package name", k::regular(k::CONTROL), k::MUTED);
-            k::text(ui, x + 24.0, first + 22.0, &crate::app_details::android_package(p), k::regular(k::CONTROL), k::TEXT);
+            k::text_at(ui, x + 24.0, first, "Package name", k::regular(k::BODY), k::MUTED);
+            k::text_at(ui, x + 24.0, first + 22.0, &crate::app_details::android_package(p), k::regular(k::BODY), k::TEXT);
             let value = dl::ANDROID_SHA256.get(p);
             let bad = value.split([',', '\n']).map(str::trim).find(|s| !s.is_empty() && fingerprint_error(s).is_some()).and_then(fingerprint_error);
             setting(p, ui, x + 24.0, first + 57.0, &dl::ANDROID_SHA256, "SHA-256 certificate fingerprint", "AB:CD:…", bad.as_deref())
         }) + 17.0;
         y = card(ui, x, y, "iOS", "Universal Links open the app instead of Safari.", |ui, first| {
-            k::text(ui, x + 24.0, first, "Bundle ID", k::regular(k::CONTROL), k::MUTED);
-            k::text(ui, x + 24.0, first + 22.0, &crate::app_details::ios_bundle(p), k::regular(k::CONTROL), k::TEXT);
+            k::text_at(ui, x + 24.0, first, "Bundle ID", k::regular(k::BODY), k::MUTED);
+            k::text_at(ui, x + 24.0, first + 22.0, &crate::app_details::ios_bundle(p), k::regular(k::BODY), k::TEXT);
             let team = dl::TEAM_ID.get(p);
             let error = (!team.trim().is_empty() && !team_valid(team.trim())).then_some("Enter your 10-character Apple Team ID.");
             setting(p, ui, x + 24.0, first + 57.0, &dl::TEAM_ID, "Apple Team ID", "ABCDE12345", error)
@@ -257,28 +255,24 @@ fn setup(p: &mut Project, ui: &mut Ui, _card: Rect, x: f32) {
 
 /// A card from `top`: its title and help, then `body` from the first label's centre (returning where it ends).
 fn card(ui: &mut Ui, x: f32, top: f32, title: &str, help: &str, body: impl FnOnce(&mut Ui, f32) -> f32) -> f32 {
-    k::text(ui, x + 24.0, top + 26.0, title, k::semibold(14.5), k::TEXT);
-    k::text(ui, x + 24.0, top + 49.0, help, k::regular(k::CONTROL), k::MUTED);
+    k::text_at(ui, x + 24.0, top + 26.0, title, k::semibold(14.5), k::TEXT);
+    k::text_at(ui, x + 24.0, top + 49.0, help, k::regular(k::BODY), k::MUTED);
     let bottom = body(ui, top + 88.0) + 24.0;
     ui.painter().rect_stroke(Rect::from_min_max(pos2(x, top), pos2(x + 1040.0, bottom)), 10, Stroke::new(1.0, CARD_EDGE), StrokeKind::Inside);
     bottom
 }
 
-/// A labelled field bound to a setting, the label centred on `cy`; returns its bottom (with its message's room).
+#[allow(clippy::too_many_arguments)]
 fn setting(p: &mut Project, ui: &mut Ui, x: f32, cy: f32, key: &Key, label: &str, hint: &str, error: Option<&str>) -> f32 {
-    k::text(ui, x, cy, label, k::regular(k::CONTROL), k::MUTED);
+    k::label(ui, x, cy, label, false);
     let rect = Rect::from_min_size(pos2(x, cy + 14.0), vec2(480.0, 32.0));
     let id = Id::new(("dl-field", key.name()));
     let focused = ui.memory(|m| m.has_focus(id));
     k::field_frame(ui, rect, focused, error.is_some());
     let mut value = key.get(p);
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
-    let edit = egui::TextEdit::singleline(&mut value).id(id).frame(false).margin(egui::Margin { left: 8, right: 8, top: 0, bottom: 0 })
-        .vertical_align(egui::Align::Center).font(k::regular(k::CONTROL)).text_color(k::TEXT)
-        .hint_text(egui::RichText::new(hint).color(k::MUTED).font(k::regular(k::CONTROL)));
-    if child.add_sized(rect.size(), edit).changed() { key.set(p, value); }
+    if k::line_edit(ui, rect, id, &mut value, Some(hint), (8, 8), false).changed() { key.set(p, value); }
     match error {
-        Some(e) => { k::text(ui, rect.left() + 2.0, rect.bottom() + 11.0, e, k::regular(crate::app_details::NOTE), crate::app_details::ERROR_TEXT); rect.bottom() + 16.0 }
+        Some(e) => { k::field_message(ui, rect, 11.0, e); rect.bottom() + 16.0 }
         None => rect.bottom(),
     }
 }
@@ -293,7 +287,7 @@ fn empty_card(ui: &mut Ui, x: f32, top: f32, glyph: char, title: &str, line: &st
     k::glyph(ui, pos2(cx, top + 64.5), glyph, 28.0, k::MUTED);
     ui.painter().text(pos2(cx, top + 103.0), Align2::CENTER_CENTER, title, k::semibold(16.0), k::TEXT);
     ui.painter().text(pos2(cx, top + 129.5), Align2::CENTER_CENTER, line, k::regular(14.0), k::MUTED);
-    let font = k::regular(k::CONTROL);
+    let font = k::regular(k::BODY);
     let w = k::width(ui, button, font.clone()) + 30.0;
     let b = Rect::from_center_size(pos2(cx, top + 170.0), vec2(w, 32.0));
     let clicked = k::primary_font(ui, b, None, button, true, id, font).clicked();
@@ -316,33 +310,33 @@ fn links_page(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32) -> bool {
     }
     let all = links(p);
     let right = ui.max_rect().right();
-    let create = Rect::from_min_size(pos2(x, top), vec2(k::width(ui, "Create a link", k::semibold(k::CONTROL)) + 42.0, 32.0));
+    let create = Rect::from_min_size(pos2(x, top), vec2(k::width(ui, "Create a link", k::semibold(k::BODY)) + 42.0, 32.0));
     if k::primary(ui, create, Some(icon::PLUS), "Create a link", true, "dl-create").clicked() { v.dialog = Some(Draft::default()); }
     let mut y = create.bottom() + 20.0;
     if all.is_empty() {
-        k::text(ui, x, y + 8.0, "No links yet. A link opens a page of the app, or the store or your web app where it is not installed.", k::regular(k::CONTROL), k::MUTED);
+        k::text_at(ui, x, y + 8.0, "No links yet. A link opens a page of the app, or the store or your web app where it is not installed.", k::regular(k::BODY), k::MUTED);
         y += 24.0;
     } else {
         let cols = [x + 16.0, x + 236.0, x + 436.0];
         let head = Rect::from_min_max(pos2(x, y), pos2(right, y + 36.0));
-        for (c, t) in cols.iter().zip(["Name", "Page", "Link"]) { k::text(ui, *c, head.center().y, t, k::semibold(12.5), k::MUTED); }
+        for (c, t) in cols.iter().zip(["Name", "Page", "Link"]) { k::text_at(ui, *c, head.center().y, t, k::semibold(12.5), k::MUTED); }
         y = head.bottom();
         for link in &all {
             let row = Rect::from_min_max(pos2(x, y), pos2(right, y + 44.0));
-            ui.painter().hline(row.x_range(), row.top(), Stroke::new(1.0, crate::app_details::RULE));
-            k::text(ui, cols[0], row.center().y, &link.name, k::regular(k::CONTROL), k::TEXT);
-            k::text(ui, cols[1], row.center().y, &link.page, k::regular(k::CONTROL), k::MUTED);
+            ui.painter().hline(row.x_range(), row.top(), Stroke::new(1.0, crate::control::RULE));
+            k::text_at(ui, cols[0], row.center().y, &link.name, k::regular(k::BODY), k::TEXT);
+            k::text_at(ui, cols[1], row.center().y, &link.page, k::regular(k::BODY), k::MUTED);
             let url = link_url(p, link).unwrap_or_else(|| "The page no longer exists.".into());
-            ui.painter().with_clip_rect(Rect::from_min_max(pos2(cols[2], row.top()), pos2(right - 80.0, row.bottom()))).text(pos2(cols[2], row.center().y), Align2::LEFT_CENTER, &url, k::regular(k::CONTROL), k::LINK);
+            ui.painter().with_clip_rect(Rect::from_min_max(pos2(cols[2], row.top()), pos2(right - 80.0, row.bottom()))).text(pos2(cols[2], row.center().y), Align2::LEFT_CENTER, &url, k::regular(k::BODY), k::LINK);
             let copy = Rect::from_center_size(pos2(right - 52.0, row.center().y), vec2(24.0, 24.0));
             let r = ui.interact(copy, ui.id().with(("dl-copy", &link.name)), Sense::click());
-            if r.hovered() { ui.painter().rect_filled(copy, 4, k::HOVER); }
+            if r.hovered() { ui.painter().rect_filled(copy, 4, k::MENU_HIGHLIGHT); }
             k::glyph(ui, copy.center(), icon::COPY, 13.0, k::TEXT);
             k::hover_tip(ui, &r, "Copy");
             if r.clicked() { ui.ctx().copy_text(url.clone()); k::show_toast(ui.ctx(), "Link copied"); }
             let del = Rect::from_center_size(pos2(right - 22.0, row.center().y), vec2(24.0, 24.0));
             let r = ui.interact(del, ui.id().with(("dl-delete", &link.name)), Sense::click());
-            if r.hovered() { ui.painter().rect_filled(del, 4, k::HOVER); }
+            if r.hovered() { ui.painter().rect_filled(del, 4, k::MENU_HIGHLIGHT); }
             k::glyph(ui, del.center(), icon::TRASH, 13.0, k::TEXT);
             k::hover_tip(ui, &r, "Delete");
             if r.clicked() { remove_link(p, &link.name); }
@@ -380,36 +374,33 @@ fn dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
     let mut close = ctx.input(|i| i.key_pressed(egui::Key::Escape)) && !d.list;
     let name_error = d.tried && d.name.trim().is_empty();
     let taken = links(p).iter().any(|l| l.name.trim().eq_ignore_ascii_case(d.name.trim()));
-    egui::Area::new(Id::new("dl-dialog-shade")).order(egui::Order::Foreground).fixed_pos(screen.min).show(ctx, |ui| {
-        ui.painter().rect_filled(screen, 0, Color32::from_black_alpha(110));
-        ui.allocate_rect(screen, Sense::click());
-    });
+    k::dim_alpha(ctx, "dl-dialog-shade", 110);
     let mut create = false;
     egui::Area::new(Id::new("dl-dialog")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ctx, |ui| {
-        ui.painter().rect(rect, 10, k::POPUP, Stroke::new(1.0, k::POPUP_EDGE), StrokeKind::Inside);
+        ui.painter().rect(rect, 10, k::PANEL, Stroke::new(1.0, k::SWITCH_OFF), StrokeKind::Inside);
         ui.allocate_rect(rect, Sense::click());
         let x = rect.left() + 24.0;
-        k::text(ui, x, rect.top() + 30.0, "Create a link", k::semibold(16.0), k::TEXT);
-        k::text(ui, x, rect.top() + 66.0, "Name", k::regular(k::CONTROL), k::MUTED);
+        k::text_at(ui, x, rect.top() + 30.0, "Create a link", k::semibold(16.0), k::TEXT);
+        k::text_at(ui, x, rect.top() + 66.0, "Name", k::regular(k::BODY), k::MUTED);
         let f = Rect::from_min_size(pos2(x, rect.top() + 80.0), vec2(rect.width() - 48.0, 32.0));
         let id = Id::new("dl-dialog-name");
         k::field_frame(ui, f, ui.memory(|m| m.has_focus(id)), name_error || taken);
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(f).layout(egui::Layout::left_to_right(egui::Align::Center)));
-        child.add_sized(f.size(), egui::TextEdit::singleline(&mut d.name).id(id).frame(false).margin(egui::Margin { left: 8, right: 8, top: 0, bottom: 0 }).vertical_align(egui::Align::Center).font(k::regular(k::CONTROL)).text_color(k::TEXT));
-        if name_error { k::text(ui, x + 2.0, f.bottom() + 11.0, "Name cannot be empty", k::regular(12.0), crate::app_details::ERROR_TEXT); }
-        else if taken { k::text(ui, x + 2.0, f.bottom() + 11.0, "A link has this name already", k::regular(12.0), crate::app_details::ERROR_TEXT); }
-        k::text(ui, x, rect.top() + 140.0, "Page", k::regular(k::CONTROL), k::MUTED);
+        child.add_sized(f.size(), egui::TextEdit::singleline(&mut d.name).id(id).frame(false).margin(egui::Margin { left: 8, right: 8, top: 0, bottom: 0 }).vertical_align(egui::Align::Center).font(k::regular(k::BODY)).text_color(k::TEXT));
+        if name_error { k::text_at(ui, x + 2.0, f.bottom() + 11.0, "Name cannot be empty", k::regular(12.0), crate::control::ERROR_TEXT); }
+        else if taken { k::text_at(ui, x + 2.0, f.bottom() + 11.0, "A link has this name already", k::regular(12.0), crate::control::ERROR_TEXT); }
+        k::text_at(ui, x, rect.top() + 140.0, "Page", k::regular(k::BODY), k::MUTED);
         let s = Rect::from_min_size(pos2(x, rect.top() + 154.0), vec2(rect.width() - 48.0, 32.0));
         if k::select_box(ui, s, "dl-dialog-page", &pages[d.page]).clicked() { d.list = !d.list; }
         // The page's parameters: their values in the link's query.
         let mut y = s.bottom() + 26.0;
         for (i, name) in params.iter().enumerate() {
-            k::text(ui, x, y, name, k::regular(k::CONTROL), k::MUTED);
+            k::text_at(ui, x, y, name, k::regular(k::BODY), k::MUTED);
             let f = Rect::from_min_size(pos2(x, y + 14.0), vec2(rect.width() - 48.0, 32.0));
             let id = Id::new(("dl-dialog-param", i));
             k::field_frame(ui, f, ui.memory(|m| m.has_focus(id)), false);
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(f).layout(egui::Layout::left_to_right(egui::Align::Center)));
-            child.add_sized(f.size(), egui::TextEdit::singleline(&mut d.params[i]).id(id).frame(false).margin(egui::Margin { left: 8, right: 8, top: 0, bottom: 0 }).vertical_align(egui::Align::Center).font(k::regular(k::CONTROL)).text_color(k::TEXT));
+            child.add_sized(f.size(), egui::TextEdit::singleline(&mut d.params[i]).id(id).frame(false).margin(egui::Margin { left: 8, right: 8, top: 0, bottom: 0 }).vertical_align(egui::Align::Center).font(k::regular(k::BODY)).text_color(k::TEXT));
             y += 66.0;
         }
         let cancel = Rect::from_min_size(pos2(rect.right() - 24.0 - 80.0 - 8.0 - 76.0, rect.bottom() - 56.0), vec2(76.0, 32.0));

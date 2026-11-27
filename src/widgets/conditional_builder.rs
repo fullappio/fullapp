@@ -103,7 +103,7 @@ fn panel_rows(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx) {
     let chip = |ui: &mut Ui, top: f32, text: &str, color: Color32, fill: Color32| {
         let r = Rect::from_min_size(pos2(x, top), vec2(48.0, FIELD));
         ui.painter().rect(r, 6, fill, Stroke::new(1.0, Color32::from_rgb(0x2E, 0x33, 0x3A)), StrokeKind::Inside);
-        ui.painter().text(r.center(), Align2::CENTER_CENTER, text, crate::setup_kit::semibold(11.0), color);
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, text, crate::control::semibold(11.0), color);
         r
     };
     // A branch's box: its widget's name, « Empty » in red while none, ✎ at its end.
@@ -111,7 +111,7 @@ fn panel_rows(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx) {
         let r = Rect::from_min_max(pos2(field_x, top), pos2(right, top + FIELD));
         crate::text_panel::frame(ui, r, Color32::TRANSPARENT, false);
         let name = child_names.get(index).cloned().unwrap_or_default();
-        ui.painter().text(pos2(r.left() + 12.0, r.center().y), Align2::LEFT_CENTER, if name.is_empty() { "Empty" } else { name.as_str() }, crate::setup_kit::regular(13.0), if name.is_empty() { red } else { TEXT });
+        ui.painter().text(pos2(r.left() + 12.0, r.center().y), Align2::LEFT_CENTER, if name.is_empty() { "Empty" } else { name.as_str() }, crate::control::regular(13.0), if name.is_empty() { red } else { TEXT });
         let pencil = Rect::from_center_size(pos2(r.right() - 22.0, r.center().y), vec2(20.0, 20.0));
         ui.painter().text(pencil.center(), Align2::CENTER_CENTER, '\u{e1f9}'.to_string(), lucide(16.0), MUTED);
         ui.interact(pencil, Id::new(("cb-edit", id, index)), Sense::hover()).on_hover_text("Edit in the widget tree");
@@ -119,11 +119,11 @@ fn panel_rows(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx) {
     // « Show in UI Builder » centred `cy`, its box at the branch's left.
     let check = |ui: &mut Ui, cy: f32, index: usize, show: &mut usize| {
         let boxr = Rect::from_center_size(pos2(field_x + 8.0, cy), vec2(16.0, 16.0));
-        let t = ui.painter().text(pos2(field_x + 24.0, cy), Align2::LEFT_CENTER, "Show in UI Builder", crate::setup_kit::regular(13.0), Color32::from_rgb(0xC4, 0xC8, 0xCD));
+        let t = ui.painter().text(pos2(field_x + 24.0, cy), Align2::LEFT_CENTER, "Show in UI Builder", crate::control::regular(13.0), Color32::from_rgb(0xC4, 0xC8, 0xCD));
         let on = *show == index;
         if on {
             ui.painter().rect_filled(boxr, 3, Color32::from_rgb(0x4B, 0x39, 0xEF));
-            ui.painter().text(boxr.center(), Align2::CENTER_CENTER, crate::setup_kit::icon::CHECK.to_string(), crate::setup_kit::lucide(12.0), Color32::WHITE);
+            ui.painter().text(boxr.center(), Align2::CENTER_CENTER, crate::control::icon::CHECK.to_string(), crate::control::lucide(12.0), Color32::WHITE);
         } else {
             ui.painter().rect(boxr, 3, Color32::TRANSPARENT, Stroke::new(1.0, Color32::from_rgb(0x5A, 0x60, 0x68)), StrokeKind::Inside);
         }
@@ -133,7 +133,7 @@ fn panel_rows(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx) {
     let mut last_check = y;
     for (i, condition) in conditions.iter_mut().enumerate() {
         // « First Condition », or « Otherwise » with its 🗑 for an Else If.
-        let label = ui.painter().text(pos2(x, y - 1.0), Align2::LEFT_TOP, if i == 0 { "First Condition" } else { "Otherwise" }, crate::setup_kit::regular(12.0), MUTED);
+        let label = ui.painter().text(pos2(x, y - 1.0), Align2::LEFT_TOP, if i == 0 { "First Condition" } else { "Otherwise" }, crate::control::regular(12.0), MUTED);
         if i > 0 {
             let trash = Rect::from_center_size(pos2(x + w - 41.0, label.center().y), vec2(20.0, 20.0));
             ui.painter().text(trash.center(), Align2::CENTER_CENTER, '\u{e18d}'.to_string(), lucide(14.0), red);
@@ -148,7 +148,7 @@ fn panel_rows(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx) {
         let cid = Id::new(("cb-cond", id, i));
         let resp = ui.interact(field, cid, Sense::click());
         crate::text_panel::frame(ui, field, Color32::TRANSPARENT, false);
-        ui.painter().text(pos2(field.left() + 12.0, field.center().y), Align2::LEFT_CENTER, &shown, crate::setup_kit::regular(13.0), if condition.is_empty() { red } else { TEXT });
+        ui.painter().text(pos2(field.left() + 12.0, field.center().y), Align2::LEFT_CENTER, &shown, crate::control::regular(13.0), if condition.is_empty() { red } else { TEXT });
         egui::Popup::menu(&resp).show(|ui| {
             let booleans: Vec<&String> = vars.iter().filter(|(_, t)| *t == VarType::Boolean).map(|(v, _)| v).collect();
             if booleans.is_empty() { ui.label(RichText::new("No Boolean variables").color(MUTED).size(12.0)); }
@@ -177,7 +177,7 @@ fn panel_rows(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx) {
     // ⊕: a ring 27 across over the line and the rule, its « + » 12 wide (59-conditionalbuilder/03).
     let plus = Rect::from_center_size(pos2(x + 23.5, plus_y), vec2(27.0, 27.0));
     ui.painter().vline(plus.center().x, plus_y..=plus_y + 26.0, Stroke::new(1.0, line));
-    ui.painter().circle(plus.center(), 13.5, crate::app_details::PANEL, Stroke::new(1.0, Color32::from_rgb(0x23, 0x26, 0x2C)));
+    ui.painter().circle(plus.center(), 13.5, crate::control::PANEL, Stroke::new(1.0, Color32::from_rgb(0x23, 0x26, 0x2C)));
     let pc = plus.center();
     ui.painter().line_segment([pc - vec2(6.0, 0.0), pc + vec2(6.0, 0.0)], Stroke::new(2.0, TEXT));
     ui.painter().line_segment([pc - vec2(0.0, 6.0), pc + vec2(0.0, 6.0)], Stroke::new(2.0, TEXT));

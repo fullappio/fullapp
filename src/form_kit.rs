@@ -33,8 +33,8 @@ pub const FIRST: f32 = 7.0;
 pub const END_FIELD: f32 = 9.0;
 /// From the last switch's ink to the end of the body.
 pub const END_SWITCH: f32 = 30.0;
-const TEXT: Color32 = crate::app_details::TEXT;
-const MUTED: Color32 = crate::app_details::MUTED;
+const TEXT: Color32 = crate::control::TEXT;
+const MUTED: Color32 = crate::control::MUTED;
 const ORANGE: Color32 = Color32::from_rgb(0xDD, 0x97, 0x6D);
 
 /// A body of `h` from the cursor, drawn in a child: the spacing is set to 0 (the section adds nothing under it).
@@ -109,7 +109,7 @@ pub fn integer(ui: &mut Ui, r: Rect, id: Id, value: Option<f32>) -> Option<Optio
 pub fn clear_button(ui: &mut Ui, r: Rect, id: Id) -> bool {
     let x = Rect::from_center_size(pos2(r.right() - 18.0, r.center().y), vec2(20.0, 20.0));
     let resp = ui.interact(x, id, Sense::click());
-    ui.painter().text(x.center(), Align2::CENTER_CENTER, crate::setup_kit::icon::X.to_string(), crate::setup_kit::lucide(13.0), if resp.hovered() { TEXT } else { MUTED });
+    ui.painter().text(x.center(), Align2::CENTER_CENTER, crate::control::icon::X.to_string(), crate::control::lucide(13.0), if resp.hovered() { TEXT } else { MUTED });
     resp.clicked()
 }
 
@@ -149,7 +149,7 @@ pub fn check(ui: &mut Ui, x: f32, ink: f32, salt: (u64, &str), name: &str, on: &
     let b = Rect::from_min_size(pos2(x, ink + 5.0 - 8.0), vec2(16.0, 16.0));
     let l = label(ui, x + 24.0, ink, name);
     let resp = ui.interact(b.union(l), Id::new(("form-check", salt)), Sense::click());
-    if *on { crate::setup_kit::checkbox(ui, b, true); } else { ui.painter().rect(b, 3, Color32::TRANSPARENT, Stroke::new(1.0, Color32::from_rgb(0x5A, 0x60, 0x68)), StrokeKind::Inside); }
+    if *on { crate::control::paint_checkbox(ui, b, true); } else { ui.painter().rect(b, 3, Color32::TRANSPARENT, Stroke::new(1.0, Color32::from_rgb(0x5A, 0x60, 0x68)), StrokeKind::Inside); }
     if resp.clicked() { *on = !*on; return true; }
     false
 }
@@ -180,7 +180,7 @@ pub fn sub_head(ui: &mut Ui, x: f32, w: f32, ink: f32, id: Id, name: &str) -> (b
     let row = Rect::from_min_size(pos2(x, ink - 7.0), vec2(w, 24.0));
     let resp = ui.interact(row, id.with("head"), Sense::click());
     let t = title(ui, x, ink, name);
-    let chevron = if open { crate::setup_kit::icon::CHEVRON_DOWN } else { crate::setup_kit::icon::CHEVRON_RIGHT };
+    let chevron = if open { crate::control::icon::CHEVRON_DOWN } else { crate::control::icon::CHEVRON_RIGHT };
     ui.painter().text(pos2(x + w - 8.0, ink + 5.0), Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), if resp.hovered() { TEXT } else { MUTED });
     if resp.clicked() { ui.data_mut(|d| d.insert_temp(id, !open)); return (!open, t); }
     (open, t)
@@ -221,7 +221,7 @@ pub fn size(ui: &mut Ui, x: f32, ink: f32, id: u64, name: &str, key: &'static st
     let inf = Rect::from_center_size(pos2(r.right() - 14.0, r.center().y), vec2(22.0, 22.0));
     let resp = ui.interact(inf, Id::new(("form-size-inf", id, key)), Sense::click());
     ui.painter().text(inf.center(), Align2::CENTER_CENTER, "∞", FontId::proportional(15.0), if infinite || resp.hovered() { TEXT } else { MUTED });
-    crate::setup_kit::hover_tip(ui, &resp, if name == "Width" { "Set to infinity (fill the available width)" } else { "Set to infinity (fill the available height)" });
+    crate::control::hover_tip(ui, &resp, if name == "Width" { "Set to infinity (fill the available width)" } else { "Set to infinity (fill the available height)" });
     if resp.clicked() { *value = if infinite { None } else { Some(f32::INFINITY) }; changed = true; }
     changed
 }
@@ -240,9 +240,9 @@ pub fn radius(ui: &mut Ui, x: f32, w: f32, ink: f32, id: u64, key: &'static str,
     let lit = Rect::from_min_size(track.min + vec2(42.0, 2.0), vec2(36.0, 20.0));
     ui.painter().rect_filled(lit, 5, crate::left::CARD_FILL);
     let lucide = |s: f32| FontId::new(s, egui::FontFamily::Name("lucide-light".into()));
-    ui.painter().text(pos2(track.left() + 20.0, cy), Align2::CENTER_CENTER, crate::setup_kit::icon::LOCK_OPEN.to_string(), lucide(14.0), MUTED);
-    ui.painter().text(lit.center(), Align2::CENTER_CENTER, crate::setup_kit::icon::LOCK.to_string(), lucide(14.0), TEXT);
-    crate::common_props::icon_button(ui, pos2(x + w - 75.0, cy), crate::setup_kit::icon::COPY, lucide(14.0), rid.with("copy"), "Copy");
+    ui.painter().text(pos2(track.left() + 20.0, cy), Align2::CENTER_CENTER, crate::control::icon::LOCK_OPEN.to_string(), lucide(14.0), MUTED);
+    ui.painter().text(lit.center(), Align2::CENTER_CENTER, crate::control::icon::LOCK.to_string(), lucide(14.0), TEXT);
+    crate::common_props::icon_button(ui, pos2(x + w - 75.0, cy), crate::control::icon::COPY, lucide(14.0), rid.with("copy"), "Copy");
     crate::common_props::icon_button(ui, pos2(x + w - 45.0, cy), '\u{e0f3}', lucide(14.0), rid.with("token"), "Set from radius design token");
     if crate::common_props::icon_button(ui, pos2(x + w - 15.0, cy), '\u{e148}', lucide(14.0), rid.with("reset"), "Reset").clicked() { *value = 0.0; changed = true; }
     let row = Rect::from_min_size(pos2(x, ink + UNDER + 2.0), vec2(w, FIELD));
@@ -276,10 +276,10 @@ pub fn radius_unset(ui: &mut Ui, x: f32, w: f32, ink: f32, id: u64, bindings: &m
     ui.painter().rect_filled(track, 6, Color32::from_rgb(0x1B, 0x1E, 0x22));
     let lit = Rect::from_min_size(track.min + vec2(2.0, 2.0), vec2(36.0, 20.0));
     ui.painter().rect_filled(lit, 5, crate::left::CARD_FILL);
-    ui.painter().text(lit.center(), Align2::CENTER_CENTER, crate::setup_kit::icon::LOCK_OPEN.to_string(), lucide(14.0), TEXT);
+    ui.painter().text(lit.center(), Align2::CENTER_CENTER, crate::control::icon::LOCK_OPEN.to_string(), lucide(14.0), TEXT);
     let all = Rect::from_min_size(track.min + vec2(42.0, 2.0), vec2(36.0, 20.0));
     let all_resp = ui.interact(all, rid.with("all"), Sense::click()).on_hover_text("All corners");
-    ui.painter().text(all.center(), Align2::CENTER_CENTER, crate::setup_kit::icon::LOCK.to_string(), lucide(14.0), if all_resp.hovered() { TEXT } else { MUTED });
+    ui.painter().text(all.center(), Align2::CENTER_CENTER, crate::control::icon::LOCK.to_string(), lucide(14.0), if all_resp.hovered() { TEXT } else { MUTED });
     if all_resp.clicked() { set = Some(serde_json::json!(0.0)); }
     crate::common_props::icon_button(ui, pos2(x + w - 45.0, cy), '\u{e0f3}', lucide(14.0), rid.with("token"), "Set from radius design token");
     crate::common_props::icon_button(ui, pos2(x + w - 15.0, cy), '\u{e148}', lucide(14.0), rid.with("reset"), "Reset");
@@ -417,7 +417,7 @@ pub fn style_group_with(ui: &mut Ui, x: f32, w: f32, t: f32, id: u64, salt: u64,
     }
     // Shadows: its title, a card each, Add Shadow.
     let shadows_ink = last + if align { 18.0 } else { 26.0 };
-    ui.painter().text(pos2(x, shadows_ink - 3.0), Align2::LEFT_TOP, "Shadows", crate::setup_kit::semibold(13.0), TEXT);
+    ui.painter().text(pos2(x, shadows_ink - 3.0), Align2::LEFT_TOP, "Shadows", crate::control::semibold(13.0), TEXT);
     let top = shadows_ink + 26.0;
     let mut remove = None;
     for i in 0..p.button().text_shadows.len() {
@@ -550,7 +550,7 @@ pub fn head_icons(ui: &mut Ui, id: Id, glyphs: &[(char, &str, &str)]) -> Option<
 /// end; true when clicked.
 pub fn title_switch(ui: &mut Ui, x: f32, w: f32, ink: f32, salt: (u64, &str), name: &str, on: &mut bool) -> bool {
     // Lighter than a section's title: Inter SemiBold (70-dropdown/04 « Disable Dropdown », 71-checkbox/06).
-    ui.painter().text(pos2(x, ink - 2.0), Align2::LEFT_TOP, name, crate::setup_kit::semibold(13.0), TEXT);
+    ui.painter().text(pos2(x, ink - 2.0), Align2::LEFT_TOP, name, crate::control::semibold(13.0), TEXT);
     let s = Rect::from_min_size(pos2(x + w - 30.0, ink + 5.0 - 9.0), vec2(30.0, 18.0));
     let resp = ui.interact(s.expand(3.0), Id::new(("form-title-switch", salt)), Sense::click());
     tp::paint_switch(ui, s, *on, true);

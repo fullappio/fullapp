@@ -10,10 +10,7 @@
 //! Where the original keeps an invalid value without a word (a version that isn't one, a Compile SDK under the
 //! Minimum SDK, a proxy URL that isn't a URL), FullApp says why under the field and doesn't keep it.
 use crate::app::FlowApp;
-use crate::setup_kit::flow::{
-    self as kit, body, bold, lucide, semibold, space, text, Border, BODY, CARD_BORDER, ERROR, FIELD, FOCUS,
-    MUTED, NOTE, ORANGE, PANEL, SWITCH_OFF, SWITCH_ON, TEXT, TIP, TIP_BORDER, WIDE,
-};
+use crate::control::{self as kit, regular, bold, lucide, space, text, Border, BODY, FIELD, MUTED, NOTE, ORANGE, TEXT, WIDE};
 use crate::platform_settings as ps;
 use crate::project_setting as setting;
 use egui::{pos2, vec2, Align2, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
@@ -25,16 +22,12 @@ const HINT: Color32 = Color32::from_rgb(0x50, 0x52, 0x55);
 /// The « Not deployed » pill's red (its text and dot), and the warning of a value the export replaces.
 const PILL_RED: Color32 = Color32::from_rgb(0xD6, 0x61, 0x53);
 const WARNING: Color32 = Color32::from_rgb(crate::status_rules::WARNING_COLOR[0], crate::status_rules::WARNING_COLOR[1], crate::status_rules::WARNING_COLOR[2]);
-const ERROR_NOTE: Color32 = crate::setup_kit::flow::ERROR_TEXT;
+const ERROR_NOTE: Color32 = crate::control::ERROR_TEXT;
 
 const LUCIDE_X: char = '\u{e1b2}';
 const LUCIDE_TRIANGLE_ALERT: char = '\u{e193}';
 const LUCIDE_ROCKET: char = '\u{e286}';
 
-/// A card's title row: the bold title 24 inside the card, its centre 25.5 under the card's top; a folded card is 52
-/// high; the cards are 16 apart.
-const TITLE_CY: f32 = 27.0;
-const FOLDED: f32 = 52.0;
 const CARD_GAP: f32 = 16.0;
 /// A column of the Target Platforms card (433, 769, 1105) and of the Android fields (236 wide, 16 apart).
 const PLATFORM_COLUMN: f32 = 336.0;
@@ -139,113 +132,44 @@ pub fn issues(p: &crate::model::Project) -> Vec<(u8, String)> {
 
 // ------------------------------------------------------------------------------------------------ the pieces
 
-/// Brings the cursor down to `y` (the page's rows are placed from their card's top).
-fn goto(ui: &mut Ui, y: f32) {
-    let c = ui.cursor().top();
-    if y > c { ui.add_space(y - c); }
-}
-
-/// The original's tooltip (setup_kit::flow::tip) with its lines as given (no wrapping): above the target, centred on it,
-/// or under it (`below`, a Flutter Tooltip's default: the desktop platforms' warnings).
 fn tip(ui: &Ui, id: Id, target: Rect, tip_text: &str, below: bool) {
-    let hovered = ui.rect_contains_pointer(target) && ui.ctx().dragged_id().is_none();
-    let since_id = id.with("tip-since");
-    let now = ui.input(|i| i.time);
-    if !hovered { ui.ctx().data_mut(|d| d.remove::<f64>(since_id)); return; }
-    let since = ui.ctx().data_mut(|d| *d.get_temp_mut_or_insert_with(since_id, || now));
-    if now - since < 0.5 { ui.ctx().request_repaint(); return; }
-    let mut job = egui::text::LayoutJob::simple(tip_text.to_string(), body(TIP), TEXT, f32::INFINITY);
-    for s in &mut job.sections { s.format.line_height = Some(16.0); }
-    let galley = ui.fonts_mut(|f| f.layout_job(job));
-    let size = vec2(galley.size().x + 14.0, galley.size().y + 10.0);
-    let screen = ui.ctx().content_rect();
-    let x = (target.center().x - size.x / 2.0).clamp(screen.left() + 4.0, screen.right() - size.x - 4.0);
-    let mut y = if below { target.bottom() + 5.5 } else { target.top() - 7.0 - size.y };
-    if !below && y < screen.top() + 4.0 { y = target.bottom() + 7.0; }
-    let rect = Rect::from_min_size(pos2(x.round(), y.round()), size);
-    let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, id.with("tip")));
-    painter.add(egui::epaint::Shadow { offset: [0, 2], blur: 8, spread: 0, color: Color32::from_black_alpha(90) }.as_shape(rect, 4));
-    painter.rect(rect, 4, PANEL, Stroke::new(1.0, TIP_BORDER), StrokeKind::Inside);
-    painter.galley(rect.min + vec2(7.0, 5.0), galley, TEXT);
+    kit::tip_with(ui, id, target, tip_text, if below { kit::TipStyle::PLATFORMS_BELOW } else { kit::TipStyle::PLATFORMS_ABOVE });
 }
 
-/// A muted label centred on `cy`, with its tooltip; its rect.
 fn label(ui: &Ui, x: f32, cy: f32, s: &str, tooltip: Option<&str>) -> Rect {
-    let r = text(ui, pos2(x, cy), Align2::LEFT_CENTER, s, body(BODY), MUTED);
+    let r = kit::label(ui, x, cy, s, false);
     if let Some(t) = tooltip { tip(ui, Id::new(("platforms-tip", s)), r, t, false); }
     r
 }
 
-/// The small capitals over a group of platforms (« MOBILE »): semibold 11, spaced, muted.
-fn caps(ui: &Ui, x: f32, cy: f32, s: &str) {
-    let mut job = egui::text::LayoutJob::default();
-    job.append(s, 0.0, egui::TextFormat { font_id: semibold(11.5), color: MUTED, extra_letter_spacing: 0.85, ..Default::default() });
-    let galley = ui.fonts_mut(|f| f.layout_job(job));
-    ui.painter().galley(pos2(x, cy + 0.75 - galley.size().y / 2.0), galley, MUTED);
-}
-
-/// A switch and its label (38 right of the switch's left edge), centred on `cy`; the new value when clicked
-/// (`locked`: always on, a click changes nothing, as the original's Android and iOS). The label's rect.
+#[allow(clippy::too_many_arguments)]
 fn switch(ui: &mut Ui, x: f32, cy: f32, key: &str, name: &str, value: bool, locked: bool, tooltip: Option<&str>) -> (Rect, Option<bool>) {
-    let track = Rect::from_min_size(pos2(x, cy - 8.5), vec2(30.0, 17.0));
-    let p = ui.painter();
-    p.rect_filled(track, 8.5, if value { SWITCH_ON } else { SWITCH_OFF });
-    p.circle_filled(pos2(if value { track.right() - 8.5 } else { track.left() + 8.5 }, cy), 7.0, Color32::WHITE);
-    let l = text(ui, pos2(x + 38.0, cy), Align2::LEFT_CENTER, name, body(BODY), MUTED);
     let id = Id::new(("platforms-switch", key));
-    let resp = ui.interact(track.union(l).expand2(vec2(2.0, 4.0)), id, if locked { Sense::hover() } else { Sense::click() });
+    let state = if locked { kit::SwitchState::Locked } else { kit::SwitchState::Enabled };
+    let (l, clicked) = kit::switch_label_with(ui, x, cy, id, name, value, 38.0, state);
     if let Some(t) = tooltip { tip(ui, id, l, t, false); }
-    if locked { return (l, None); }
-    if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    (l, resp.clicked().then_some(!value))
+    (l, clicked)
 }
 
-/// A switch saved under `key`, centred on `cy`.
 fn setting_switch(p: &mut crate::model::Project, ui: &mut Ui, x: f32, cy: f32, key: &setting::Flag, name: &str, tooltip: Option<&str>) {
     let value = key.on(p);
     if let Some(v) = switch(ui, x, cy, key.name(), name, value, false, tooltip).1 { key.set(p, v); }
 }
 
-/// A card that folds: its frame, the bold title and its chevron (white while the title is hovered; a click folds
-/// it), and, open, `content` (given the card's top) which leaves the cursor at the card's bottom.
 fn card(ui: &mut Ui, x: f32, title: &str, open_default: bool, content: impl FnOnce(&mut Ui, f32)) {
-    let id = Id::new(("platforms-card", title));
-    let mut open = ui.ctx().data(|d| d.get_temp::<bool>(id).unwrap_or(open_default));
-    let top = ui.cursor().top();
-    let cy = top + TITLE_CY;
-    let t = text(ui, pos2(x + 24.0, cy), Align2::LEFT_CENTER, title, bold(13.6), TEXT);
-    let chevron_at = pos2(t.right() + 13.5, cy + 0.5);
-    let hit = Rect::from_min_max(t.min, pos2(chevron_at.x + 7.0, t.max.y)).expand(3.0);
-    let resp = ui.interact(hit, id.with("fold"), Sense::click());
-    let glyph = if open { crate::app::LUCIDE_CHEVRON_DOWN } else { crate::app::LUCIDE_CHEVRON_RIGHT };
-    text(ui, chevron_at, Align2::CENTER_CENTER, &glyph.to_string(), lucide(13.0), if resp.hovered() { TEXT } else { MUTED });
-    if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    if resp.clicked() { open = !open; ui.ctx().data_mut(|d| d.insert_temp(id, open)); }
-    if open { content(ui, top); } else { goto(ui, top + FOLDED); }
-    let bottom = ui.cursor().top();
-    ui.painter().rect_stroke(Rect::from_min_max(pos2(x, top), pos2(x + WIDE, bottom)), 10, Stroke::new(1.0, CARD_BORDER), StrokeKind::Inside);
+    kit::fold_card_with(ui, Id::new(("platforms-card", title)), x, x + WIDE, title, None, open_default, kit::FoldCardStyle::PLATFORMS, content);
 }
 
 /// What a field did this frame.
 struct Field { text: String, changed: bool, focused: bool }
 
-/// A one-line field (setup_kit::flow::edit's, with its hint's own colour and the original's « × » that empties it while it
+/// A one-line field (control::edit_draft's, with its hint's own colour and the original's « × » that empties it while it
 /// holds text): the draft typed while it has the focus, else `saved`; `allow` filters the characters typed.
 fn field(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str, hint_color: Color32, allow: fn(char) -> bool, border: Border) -> Field {
     let draft_id = id.with("draft");
     let mut value = ui.ctx().data(|d| d.get_temp::<String>(draft_id)).unwrap_or_else(|| saved.to_string());
     let focused_before = ui.memory(|m| m.has_focus(id));
-    let p = ui.painter();
-    p.rect_filled(rect, 6, PANEL);
-    match (border, focused_before) {
-        (Border::Error, _) => { p.rect_stroke(rect, 6, Stroke::new(1.0, ERROR), StrokeKind::Inside); }
-        (_, true) => {
-            p.rect_stroke(rect, 6, Stroke::new(1.0, FOCUS), StrokeKind::Inside);
-            p.rect_stroke(rect.shrink(1.0), 5, Stroke::new(1.0, FOCUS.gamma_multiply(0.45)), StrokeKind::Inside);
-        }
-        _ => { p.rect_stroke(rect, 6, Stroke::new(1.0, crate::setup_kit::flow::FIELD_BORDER), StrokeKind::Inside); }
-    }
-    // The « × » first, so that its click isn't the text edit's.
+    kit::field_frame(ui, rect, focused_before, border);
     let mut cleared = false;
     if !value.is_empty() {
         let at = pos2(rect.right() - 18.5, rect.center().y);
@@ -257,8 +181,8 @@ fn field(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str, hint_color: C
     let edit_rect = if value.is_empty() { rect } else { Rect::from_min_max(rect.min, pos2(rect.right() - 28.0, rect.bottom())) };
     let te = egui::TextEdit::singleline(&mut value).id(id).frame(false)
         .margin(egui::Margin { left: 10, right: 0, top: 0, bottom: 3 })
-        .vertical_align(egui::Align::Center).font(body(BODY)).text_color(TEXT)
-        .hint_text(egui::RichText::new(hint).color(hint_color).font(body(BODY)))
+        .vertical_align(egui::Align::Center).font(regular(BODY)).text_color(TEXT)
+        .hint_text(egui::RichText::new(hint).color(hint_color).font(regular(BODY)))
         .return_key(None);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(edit_rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
     let resp = child.add_sized(edit_rect.size(), te);
@@ -282,9 +206,6 @@ fn field(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str, hint_color: C
     Field { text: value, changed, focused }
 }
 
-fn any(_: char) -> bool { true }
-fn digits(c: char) -> bool { c.is_ascii_digit() }
-
 /// A setting's field: kept as typed while valid (empty: back to the default), red with the reason under it while
 /// not, the saved value back when left; a value the export can't use as is said under it in the warning colour.
 fn setting_field(p: &mut crate::model::Project, ui: &mut Ui, rect: Rect, key: &setting::Key, hint: &str, hint_color: Color32, allow: fn(char) -> bool) {
@@ -304,7 +225,7 @@ fn setting_field(p: &mut crate::model::Project, ui: &mut Ui, rect: Rect, key: &s
     };
     // Under the field, in the gap before the next row; cut to the field's width.
     let galley = ui.painter().layout_job({
-        let mut job = egui::text::LayoutJob::simple_singleline(message, body(NOTE), color);
+        let mut job = egui::text::LayoutJob::simple_singleline(message, regular(NOTE), color);
         job.wrap = egui::text::TextWrapping { max_width: rect.width() - 4.0, max_rows: 1, break_anywhere: false, overflow_character: Some('…') };
         job
     });
@@ -315,7 +236,7 @@ fn setting_field(p: &mut crate::model::Project, ui: &mut Ui, rect: Rect, key: &s
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     kit::page(ui, "platforms-scroll", |ui, card_rect, x| content(app, ui, card_rect, x));
-    kit::draw_toast(ui.ctx());
+    kit::draw_page_toast(ui.ctx());
 }
 
 fn content(app: &mut FlowApp, ui: &mut Ui, _card_rect: Rect, x: f32) {
@@ -324,15 +245,15 @@ fn content(app: &mut FlowApp, ui: &mut Ui, _card_rect: Rect, x: f32) {
     // The header as App Details': the title and its Docs chip, the one-line subtitle centred in its row.
     space(ui, 28.5);
     let r = kit::row(ui, 25.0);
-    let t = text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Platforms", bold(crate::setup_kit::flow::TITLE), TEXT);
-    if kit::chip(ui, t.right() + 10.5, r.center().y, crate::setup_kit::flow::LUCIDE_BOOK_OPEN, "Docs", Id::new("platforms-docs")).1 {
+    let t = text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Platforms", bold(crate::control::TITLE), TEXT);
+    if kit::chip(ui, t.right() + 10.5, r.center().y, crate::control::icon::BOOK_OPEN, "Docs", Id::new("platforms-docs")).1 {
         ui.ctx().open_url(egui::OpenUrl::new_tab(DOCS));
     }
     space(ui, 4.0);
     let r = kit::row(ui, 17.0);
-    text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Select which platforms to include in your generated project.", body(crate::setup_kit::flow::SUBTITLE), MUTED);
+    text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Select which platforms to include in your generated project.", regular(crate::control::SUBTITLE), MUTED);
     // The first card's top 92 under the page card's inside (140.5 on the captures).
-    goto(ui, origin + 92.0);
+    kit::goto(ui, origin + 92.0);
     card(ui, x, "Target Platforms", true, |ui, top| target(app, ui, x, top));
     space(ui, CARD_GAP);
     card(ui, x, "Advanced Android Settings", false, |ui, top| android(app, ui, x, top));
@@ -349,16 +270,16 @@ fn content(app: &mut FlowApp, ui: &mut Ui, _card_rect: Rect, x: f32) {
 /// Mobile (Android and iOS, always on), Web, then the desktop platforms with their alpha warning.
 fn target(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
     let x = x + 24.0;
-    text(ui, pos2(x, top + 49.5), Align2::LEFT_CENTER, "Android and iOS are always included.", body(BODY), MUTED);
-    caps(ui, x, top + 87.5, "MOBILE");
+    text(ui, pos2(x, top + 49.5), Align2::LEFT_CENTER, "Android and iOS are always included.", regular(BODY), MUTED);
+    kit::caps(ui, x, top + 87.5, "MOBILE", kit::CapsStyle::PLATFORMS);
     for (i, (key, name)) in [("android", "Android"), ("ios", "iOS")].into_iter().enumerate() {
         switch(ui, x + i as f32 * PLATFORM_COLUMN, top + 124.0, key, name, true, true, None);
     }
-    caps(ui, x, top + 180.5, "WEB");
+    kit::caps(ui, x, top + 180.5, "WEB", kit::CapsStyle::PLATFORMS);
     let p = app.project.scope();
     let web = ps::enabled(p).contains(&"web");
     if let Some(v) = switch(ui, x, top + 217.0, "web", "Web (enables deep linking)", web, false, None).1 { setting::platform::WEB.set(p, v); }
-    caps(ui, x, top + 273.5, "DESKTOP");
+    kit::caps(ui, x, top + 273.5, "DESKTOP", kit::CapsStyle::PLATFORMS);
     for (i, (flag, key, name, warning)) in [(setting::platform::MACOS, "macos", "macOS (alpha)", TIP_MACOS), (setting::platform::WINDOWS, "windows", "Windows (alpha)", TIP_WINDOWS), (setting::platform::LINUX, "linux", "Linux", TIP_LINUX)].into_iter().enumerate() {
         let value = flag.on(p);
         let (l, clicked) = switch(ui, x + i as f32 * PLATFORM_COLUMN, top + 310.0, key, name, value, false, None);
@@ -369,7 +290,7 @@ fn target(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
         let t = text(ui, at, Align2::CENTER_CENTER, &LUCIDE_TRIANGLE_ALERT.to_string(), lucide(13.0), if hovered { ORANGE.gamma_multiply(0.5) } else { ORANGE });
         tip(ui, Id::new(("platforms-warning", key)), t, warning, true);
     }
-    goto(ui, top + 350.0);
+    kit::goto(ui, top + 350.0);
 }
 
 /// Kotlin Version, Minimum / Compile / Target SDK Version, then the two switches.
@@ -377,10 +298,10 @@ fn android(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
     let x = x + 24.0;
     let p = app.project.scope();
     for (i, (key, name, hint, tooltip, allow)) in [
-        (setting::android::KOTLIN, "Kotlin Version", ps::KOTLIN_DEFAULT, TIP_KOTLIN, any as fn(char) -> bool),
-        (setting::android::MIN_SDK.key().clone(), "Minimum SDK Version", "24", TIP_MIN_SDK, digits),
-        (setting::android::COMPILE_SDK.key().clone(), "Compile SDK Version", "36", TIP_COMPILE_SDK, digits),
-        (setting::android::TARGET_SDK.key().clone(), "Target SDK Version", "36", TIP_TARGET_SDK, digits),
+        (setting::android::KOTLIN, "Kotlin Version", ps::KOTLIN_DEFAULT, TIP_KOTLIN, kit::any as fn(char) -> bool),
+        (setting::android::MIN_SDK.key().clone(), "Minimum SDK Version", "24", TIP_MIN_SDK, kit::digits),
+        (setting::android::COMPILE_SDK.key().clone(), "Compile SDK Version", "36", TIP_COMPILE_SDK, kit::digits),
+        (setting::android::TARGET_SDK.key().clone(), "Target SDK Version", "36", TIP_TARGET_SDK, kit::digits),
     ].into_iter().enumerate() {
         let left = x + i as f32 * (SDK_FIELD + SDK_GAP);
         label(ui, left, top + 65.0, name, Some(tooltip));
@@ -388,7 +309,7 @@ fn android(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
     }
     setting_switch(p, ui, x, top + 151.5, &setting::android::BROAD_MEDIA, "Request Broad Access to Media", Some(TIP_BROAD_MEDIA));
     setting_switch(p, ui, x, top + 191.5, &setting::android::EDGE_TO_EDGE, "Use Edge to Edge", Some(TIP_EDGE));
-    goto(ui, top + 231.0);
+    kit::goto(ui, top + 231.0);
 }
 
 /// Minimum iOS Version, Disable iPad Support (saved as the earlier « Support iPad », `ios.ipad`), Disable Swift
@@ -397,13 +318,13 @@ fn ios(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
     let x = x + 24.0;
     let p = app.project.scope();
     label(ui, x, top + 65.0, "Minimum iOS Version", Some(TIP_IOS_MIN));
-    setting_field(p, ui, Rect::from_min_size(pos2(x, top + 79.0), vec2(SDK_FIELD, FIELD)), &setting::ios::DEPLOYMENT_TARGET, "15.0.0", HINT, any);
+    setting_field(p, ui, Rect::from_min_size(pos2(x, top + 79.0), vec2(SDK_FIELD, FIELD)), &setting::ios::DEPLOYMENT_TARGET, "15.0.0", HINT, kit::any);
     let disabled = !setting::ios::IPAD.on(p);
     if let Some(v) = switch(ui, x, top + 151.5, setting::ios::IPAD.name(), "Disable iPad Support", disabled, false, Some(TIP_IPAD)).1 {
         setting::ios::IPAD.set(p, !v);
     }
     setting_switch(p, ui, x, top + 191.5, &setting::ios::DISABLE_SPM, "Disable Swift Package Manager", Some(TIP_SPM));
-    goto(ui, top + 231.0);
+    kit::goto(ui, top + 231.0);
 }
 
 /// URL Strategy, CORS Proxy for Images (its URL, or Firebase's deployment), then the switches (CanvasKit's base URL
@@ -419,12 +340,12 @@ fn web(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
     match proxy.as_str() {
         "Custom Proxy URL" => {
             label(ui, x, y + 24.5, "Custom Proxy URL", None);
-            setting_field(p, ui, Rect::from_min_size(pos2(x, y + 39.0), vec2(WEB_FIELD, FIELD)), &setting::web::CORS_PROXY_URL, "", MUTED, any);
+            setting_field(p, ui, Rect::from_min_size(pos2(x, y + 39.0), vec2(WEB_FIELD, FIELD)), &setting::web::CORS_PROXY_URL, "", MUTED, kit::any);
             y += 71.0;
         }
         "Deploy with Firebase" => {
             let cy = y + 28.0;
-            let galley = ui.painter().layout_no_wrap("Not deployed".into(), body(NOTE), PILL_RED);
+            let galley = ui.painter().layout_no_wrap("Not deployed".into(), regular(NOTE), PILL_RED);
             let pill = Rect::from_min_size(pos2(x, cy - 9.0), vec2(21.0 + galley.size().x + 10.5, 18.0));
             let painter = ui.painter();
             painter.rect(pill, 9, PILL_RED.gamma_multiply(0.08), Stroke::new(1.0, PILL_RED.gamma_multiply(0.32)), StrokeKind::Inside);
@@ -433,7 +354,7 @@ fn web(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
             let deploy = Rect::from_min_size(pos2(pill.right() + 12.0, cy - 16.0), vec2(96.0, 32.0));
             if kit::button_styled(ui, deploy, LUCIDE_ROCKET, "Deploy", Id::new("platforms-deploy-cors-proxy"), true, true) {
                 // Deploying FlutterFlow's proxy function needs its Firebase account: out of FullApp's reach.
-                kit::show_toast(ui.ctx(), "Deploy the CORS proxy from your Firebase project, or use a Custom Proxy URL.");
+                kit::show_page_toast(ui.ctx(), "Deploy the CORS proxy from your Firebase project, or use a Custom Proxy URL.");
             }
             y += 44.0;
         }
@@ -445,13 +366,13 @@ fn web(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
     setting_switch(p, ui, x, cy, &setting::web::BUNDLE_CANVASKIT, "Bundle CanvasKit for Offline Use", Some(TIP_CANVASKIT));
     if setting::web::BUNDLE_CANVASKIT.on(p) {
         label(ui, x, cy + 33.0, "CanvasKit Base URL", None);
-        setting_field(p, ui, Rect::from_min_size(pos2(x, cy + 47.0), vec2(WEB_FIELD, FIELD)), &setting::web::CANVASKIT_BASE_URL, ps::CANVASKIT_BASE_URL, MUTED, any);
+        setting_field(p, ui, Rect::from_min_size(pos2(x, cy + 47.0), vec2(WEB_FIELD, FIELD)), &setting::web::CANVASKIT_BASE_URL, ps::CANVASKIT_BASE_URL, MUTED, kit::any);
         cy += 107.0;
     } else {
         cy += 40.0;
     }
     setting_switch(p, ui, x, cy, &setting::web::WASM, "Use WASM (beta)", Some(TIP_WASM));
-    goto(ui, cy + 39.5);
+    kit::goto(ui, cy + 39.5);
     // The two drop-downs over the rest.
     let strategy = URL_STRATEGIES.iter().position(|s| ps::url_strategy_label(p) == *s).unwrap_or(0);
     if let Some(i) = kit::select(ui, Rect::from_min_size(pos2(x, top + 79.0), vec2(WEB_FIELD, FIELD)), Id::new(setting::web::URL_STRATEGY.name()), strategy, URL_STRATEGIES) {

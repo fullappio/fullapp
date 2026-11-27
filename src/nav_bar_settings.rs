@@ -14,7 +14,8 @@
 //! appbar.title_color, appbar.text_style. Their effect on the exported code: codegen::main_file (the nav bar) and
 //! codegen::page (each page's app bar, settings_visual::apply_app_bar_default for new pages).
 use crate::app::{Editing, FlowApp, LeftTab};
-use crate::general_controls::*;
+use crate::control::*;
+use crate::setting_control::{color_field_at, color_of, number_field};
 use crate::model::{NavItem, Project};
 use crate::project_setting as setting;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
@@ -111,8 +112,8 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         egui::ScrollArea::vertical().id_salt("nav-bar-scroll").auto_shrink([false, false]).show(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
             ui.set_width(inner.width());
-            let x = inner.left() + crate::app_details::INSET;
-            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(x, ui.cursor().top()), pos2(inner.right() - crate::app_details::INSET, f32::INFINITY)))
+            let x = inner.left() + crate::control::INSET;
+            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(x, ui.cursor().top()), pos2(inner.right() - crate::control::INSET, f32::INFINITY)))
                 .layout(egui::Layout::top_down(egui::Align::Min)));
             child.spacing_mut().item_spacing = vec2(0.0, 0.0);
             content(app, &mut child, inner);
@@ -146,17 +147,17 @@ fn custom_icons_dialog(app: &mut FlowApp, ui: &mut Ui) -> bool {
     let mut add = false;
     let keep = modal(ui, id, vec2(540.0, 230.0), "Add Custom Icons", |ui, r| {
         text(ui, pos2(r.left() + 24.0, r.top() + 58.0), Align2::LEFT_CENTER, "Upload an icon font (.ttf), then the Dart file generated with it.", regular(BODY), MUTED);
-        text(ui, pos2(r.left() + 24.0, r.top() + 92.0), Align2::LEFT_CENTER, "Icon font file", semibold(BODY), BRIGHT);
+        text(ui, pos2(r.left() + 24.0, r.top() + 92.0), Align2::LEFT_CENTER, "Icon font file", semibold(BODY), TEXT);
         let b = Rect::from_min_size(pos2(r.left() + 24.0, r.top() + 106.0), vec2(r.width() - 48.0, 32.0));
         let br = ui.interact(b, id.with("upload"), Sense::click());
-        ui.painter().rect(b, 6.0, if br.hovered() { HOVER } else { POPUP }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
+        ui.painter().rect(b, 6.0, if br.hovered() { MENU_HIGHLIGHT } else { PANEL }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
         let label = match (&font, &dart) {
             (None, _) => "Upload icon file".to_string(),
             (Some(_), None) => "Upload Dart file".to_string(),
             (Some(f), Some(d)) => format!("{}, {}", crate::media::name(f), crate::media::name(d)),
         };
-        let t = text(ui, pos2(b.center().x + 9.0, b.center().y), Align2::CENTER_CENTER, &label, regular(BODY), BRIGHT);
-        glyph(ui, pos2(t.left() - 12.0, b.center().y), UPLOAD, 13.0, BRIGHT);
+        let t = text(ui, pos2(b.center().x + 9.0, b.center().y), Align2::CENTER_CENTER, &label, regular(BODY), TEXT);
+        glyph(ui, pos2(t.left() - 12.0, b.center().y), icon::UPLOAD, 13.0, TEXT);
         if br.clicked() {
             let (name, ext): (&str, &[&str]) = if font.is_none() { ("Icon font", &["ttf", "otf"]) } else { ("Dart", &["dart"]) };
             if let Some(path) = crate::file_dialog::FileDialog::new().add_filter(name, ext).pick_file() {
@@ -167,12 +168,12 @@ fn custom_icons_dialog(app: &mut FlowApp, ui: &mut Ui) -> bool {
         }
         let cancel = Rect::from_min_size(pos2(r.right() - 182.0, r.bottom() - 56.0), vec2(70.0, 32.0));
         let cr = ui.interact(cancel, id.with("cancel"), Sense::click());
-        ui.painter().rect(cancel, 6.0, if cr.hovered() { HOVER } else { POPUP }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
-        text(ui, cancel.center(), Align2::CENTER_CENTER, "Cancel", regular(BODY), BRIGHT);
+        ui.painter().rect(cancel, 6.0, if cr.hovered() { MENU_HIGHLIGHT } else { PANEL }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
+        text(ui, cancel.center(), Align2::CENTER_CENTER, "Cancel", regular(BODY), TEXT);
         let ok = font.is_some() && dart.as_deref().is_some_and(|d| !dart_icons(d).is_empty());
         let a = Rect::from_min_size(pos2(r.right() - 104.0, r.bottom() - 56.0), vec2(80.0, 32.0));
         let ar = ui.interact(a, id.with("add"), Sense::click());
-        ui.painter().rect_filled(a, 6.0, if ok { ACCENT } else { Color32::from_rgb(0x2E, 0x28, 0x6E) });
+        ui.painter().rect_filled(a, 6.0, if ok { crate::app::ACCENT } else { Color32::from_rgb(0x2E, 0x28, 0x6E) });
         text(ui, a.center(), Align2::CENTER_CENTER, "Add icons", regular(BODY), if ok { Color32::WHITE } else { Color32::from_rgb(0x8E, 0x8A, 0xB8) });
         if ok && ar.clicked() { add = true; return false; }
         !cr.clicked()
@@ -203,39 +204,31 @@ fn content(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
     if ui.ctx().data_mut(|d| d.remove_temp::<bool>(Id::new(crate::icon_picker::OPEN_CUSTOM_ICONS))).unwrap_or(false) { ui.data_mut(|d| d.insert_temp(dialog, true)); }
     if ui.data(|d| d.get_temp::<bool>(dialog).unwrap_or(false)) && !custom_icons_dialog(app, ui) { ui.data_mut(|d| d.remove::<bool>(dialog)); }
     crate::app_assets::header(ui, "Nav Bar & App Bar", "Customize your app's Nav Bar and App Bar styling.",
-        &[(crate::app_details::LUCIDE_PLAY, "Tutorial", TUTORIAL), (crate::app_details::LUCIDE_BOOK_OPEN, "Docs", DOCS)]);
-    space(ui, ui.available_width(), 17.5);
-    if section_title(ui, "nav-bar", "Nav Bar") { nav_bar(app, ui); } else { space(ui, ui.available_width(), 9.5); }
+        &[(crate::control::icon::PLAY, "Tutorial", TUTORIAL), (crate::control::icon::BOOK_OPEN, "Docs", DOCS)]);
+    block(ui, ui.available_width(), 17.5);
+    if section_title(ui, "nav-bar", "Nav Bar") { nav_bar(app, ui); } else { block(ui, ui.available_width(), 9.5); }
     // The rule between the two sections, across the page's card.
-    let r = space(ui, ui.available_width(), 1.0);
+    let r = block(ui, ui.available_width(), 1.0);
     ui.painter().hline(inner.x_range(), r.top() + 0.5, Stroke::new(1.0, Color32::from_rgb(0x1B, 0x1D, 0x20)));
-    space(ui, ui.available_width(), 13.0);
+    block(ui, ui.available_width(), 13.0);
     if section_title(ui, "app-bar", "App Bar") { app_bar(app, ui); }
-    space(ui, ui.available_width(), 38.0);
+    block(ui, ui.available_width(), 38.0);
 }
 
 /// « Nav Bar ⌄ »: bold, foldable, 18 high.
 fn section_title(ui: &mut Ui, id: &str, title: &str) -> bool {
     let key = Id::new(("nav-bar-section", id));
     let open = !ui.ctx().data_mut(|d| d.get_persisted::<bool>(key).unwrap_or(false));
-    let r = space(ui, ui.available_width(), 18.0);
-    let t = text(ui, pos2(r.left(), r.center().y), Align2::LEFT_CENTER, title, bold(SECTION), BRIGHT);
-    glyph(ui, pos2(t.right() + 14.0, r.center().y + 0.5), if open { CHEVRON_DOWN } else { CHEVRON_RIGHT }, 13.0, MUTED);
+    let r = block(ui, ui.available_width(), 18.0);
+    let t = text(ui, pos2(r.left(), r.center().y), Align2::LEFT_CENTER, title, bold(SECTION), TEXT);
+    glyph(ui, pos2(t.right() + 14.0, r.center().y + 0.5), if open { icon::CHEVRON_DOWN } else { icon::CHEVRON_RIGHT }, 13.0, MUTED);
     let resp = ui.interact(Rect::from_min_max(t.min - vec2(2.0, 3.0), pos2(t.right() + 22.0, t.bottom() + 3.0)), key.with("h"), Sense::click());
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     if resp.clicked() { ui.ctx().data_mut(|d| d.insert_persisted(key, open)); }
     open
 }
 
-/// The original's switch: a 30 × 17 pill, its knob 14 across. Returns whether it was clicked.
-pub fn switch(ui: &mut Ui, id: Id, center: egui::Pos2, on: bool) -> bool {
-    let rect = Rect::from_center_size(center, vec2(30.0, 17.0));
-    let resp = ui.interact(rect.expand(3.0), id, Sense::click());
-    ui.painter().rect_filled(rect, 8.5, if on { crate::app_details::SWITCH_ON } else { crate::app_details::SWITCH_OFF });
-    ui.painter().circle_filled(pos2(if on { rect.right() - 8.5 } else { rect.left() + 8.5 }, rect.center().y), 7.0, Color32::WHITE);
-    if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    resp.clicked()
-}
+pub fn switch(ui: &mut Ui, id: Id, center: egui::Pos2, on: bool) -> bool { switch_at(ui, center.x - 15.0, center.y, id, on).is_some() }
 
 /// « Responsive Visibility » and its four device buttons from `x` (pitch 40, 30 × 32, the active ones filled).
 fn visibility_row(ui: &mut Ui, id: &str, x: f32, cy: f32, value: &mut crate::responsive::Visibility) -> bool {
@@ -245,9 +238,9 @@ fn visibility_row(ui: &mut Ui, id: &str, x: f32, cy: f32, value: &mut crate::res
     for (i, flag) in flags.into_iter().enumerate() {
         let r = Rect::from_min_size(pos2(l.right() + 12.0 + 40.0 * i as f32, cy - 16.0), vec2(30.0, 32.0));
         let resp = ui.interact(r, Id::new(("visibility", id, i)), Sense::click());
-        ui.painter().rect(r, 6.0, if *flag { HOVER } else { PAGE }, Stroke::new(1.0, if *flag { Color32::from_rgb(0x2A, 0x30, 0x37) } else { FIELD_BORDER }), StrokeKind::Inside);
-        glyph(ui, r.center(), DEVICES[i], 13.0, if *flag { BRIGHT } else { MUTED });
-        tip(ui, &resp, VISIBILITY_TIPS[i]);
+        ui.painter().rect(r, 6.0, if *flag { MENU_HIGHLIGHT } else { PANEL }, Stroke::new(1.0, if *flag { Color32::from_rgb(0x2A, 0x30, 0x37) } else { FIELD_BORDER }), StrokeKind::Inside);
+        glyph(ui, r.center(), DEVICES[i], 13.0, if *flag { TEXT } else { MUTED });
+        pointer_tip(ui, &resp, VISIBILITY_TIPS[i]);
         if resp.clicked() { *flag = !*flag; changed = true; }
     }
     changed
@@ -259,34 +252,34 @@ fn nav_bar(app: &mut FlowApp, ui: &mut Ui) {
     let left = ui.cursor().left();
     let show = app.project.show_nav_bar;
     if show {
-        space(ui, ui.available_width(), 11.0);
-        let r = space(ui, ui.available_width(), 32.0);
+        block(ui, ui.available_width(), 11.0);
+        let r = block(ui, ui.available_width(), 32.0);
         let l = text(ui, pos2(left, r.center().y), Align2::LEFT_CENTER, "Show Nav Bar", regular(BODY), MUTED);
         if switch(ui, Id::new("show-nav-bar"), pos2(l.right() + 32.0, r.center().y), true) { app.project.scope().show_nav_bar = false; }
         let mut v = nav_visibility(&app.project);
         if visibility_row(ui, "nav", left + 179.0, r.center().y, &mut v) { setting::navbar::VISIBILITY.store(app.project.scope(), &v); }
-        space(ui, ui.available_width(), 16.0);
+        block(ui, ui.available_width(), 16.0);
         let enough = crate::settings_visual::nav_pages(&app.project).len() >= 2;
         let custom = style(&app.project) == STYLES[3];
         if enough {
-            space(ui, ui.available_width(), 8.0);
-            card(ui, "nav-layout", "Layout", "", |ui| layout(app, ui));
-            space(ui, ui.available_width(), 16.5);
+            block(ui, ui.available_width(), 8.0);
+            general_card(ui, "nav-layout", "Layout", "", |ui| layout(app, ui));
+            block(ui, ui.available_width(), 16.5);
         }
         let about = if custom { "Add and reorder the pages the Nav Bar switches between. Tab icons and labels are defined in the Nav Bar component." }
             else { "Add, reorder, and customize the pages shown in the Nav Bar." };
-        card(ui, "nav-pages", "Pages", about, |ui| pages(app, ui, custom));
+        general_card(ui, "nav-pages", "Pages", about, |ui| pages(app, ui, custom));
         if enough && !custom {
-            space(ui, ui.available_width(), 16.5);
-            card(ui, "nav-styling", "Styling", "", |ui| styling(app, ui));
+            block(ui, ui.available_width(), 16.5);
+            general_card(ui, "nav-styling", "Styling", "", |ui| styling(app, ui));
         }
-        space(ui, ui.available_width(), 21.0);
+        block(ui, ui.available_width(), 21.0);
     } else {
-        space(ui, ui.available_width(), 11.0);
-        let r = space(ui, ui.available_width(), 20.0);
+        block(ui, ui.available_width(), 11.0);
+        let r = block(ui, ui.available_width(), 20.0);
         let l = text(ui, pos2(left, r.center().y), Align2::LEFT_CENTER, "Show Nav Bar", regular(BODY), MUTED);
         if switch(ui, Id::new("show-nav-bar"), pos2(l.right() + 32.0, r.center().y), false) { app.project.scope().show_nav_bar = true; }
-        space(ui, ui.available_width(), 18.5);
+        block(ui, ui.available_width(), 18.5);
     }
 }
 
@@ -308,7 +301,7 @@ fn layout(app: &mut FlowApp, ui: &mut Ui) {
         let r = Rect::from_min_size(pos2(px - 1.0, top + 20.0), vec2(360.0, 58.0));
         ui.painter().rect_filled(r, 6.0, Color32::from_rgb(0x23, 0x28, 0x2E));
         if let Some(c) = crate::nav_bar_component::nav_bar_component(&app.project) {
-            text(ui, r.center(), Align2::CENTER_CENTER, &c.name, regular(BODY), BRIGHT);
+            text(ui, r.center(), Align2::CENTER_CENTER, &c.name, regular(BODY), TEXT);
         } else {
             let mut job = egui::text::LayoutJob::simple("No nav bar component selected. Pick one in App Settings \u{2192} Nav Bar.".into(), regular(BODY), MUTED, 310.0);
             job.halign = egui::Align::Center;
@@ -330,7 +323,7 @@ fn preview(ui: &Ui, p: &Project, r: Rect) {
     let pages = crate::settings_visual::nav_pages(p);
     let s = style(p);
     let bg = color_of(p, &setting::navbar::BACKGROUND.or(p, "Primary Background")).unwrap_or(Color32::WHITE);
-    let selected = color_of(p, &setting::navbar::SELECTED.or(p, "Primary")).unwrap_or(ACCENT);
+    let selected = color_of(p, &setting::navbar::SELECTED.or(p, "Primary")).unwrap_or(crate::app::ACCENT);
     let unselected = color_of(p, &setting::navbar::UNSELECTED.or(p, "Secondary Text")).unwrap_or(Color32::GRAY);
     let painter = ui.painter().with_clip_rect(r.expand(1.0));
     let edge = Stroke::new(1.0, Color32::from_rgb(0x3A, 0x3F, 0x46));
@@ -382,9 +375,9 @@ fn preview(ui: &Ui, p: &Project, r: Rect) {
 fn component_section(app: &mut FlowApp, ui: &mut Ui, left: f32, top: f32) -> f32 {
     let l = text(ui, pos2(left, top + 7.0), Align2::LEFT_CENTER, "Nav Bar Component", regular(BODY), MUTED);
     let info = Rect::from_center_size(pos2(l.right() + 10.0, top + 7.0), vec2(14.0, 14.0));
-    glyph(ui, info.center(), INFO, 12.0, MUTED);
+    glyph(ui, info.center(), icon::INFO, 12.0, MUTED);
     let ir = ui.interact(info, Id::new("nav-component-info"), Sense::hover());
-    if ir.hovered() { let lr = ui.interact(l.union(info), Id::new("nav-component-label"), Sense::hover()); tip_at(ui, &lr, TIP_COMPONENT, true); }
+    if ir.hovered() { let lr = ui.interact(l.union(info), Id::new("nav-component-label"), Sense::hover()); pointer_tip_at(ui, &lr, TIP_COMPONENT, true); }
     let chosen: Option<u64> = setting::navbar::COMPONENT.str(&app.project).parse().ok();
     let current = chosen.and_then(|id| app.project.components.iter().find(|c| c.id == id)).map(|c| (c.id, c.name.clone(), crate::nav_bar_component::nav_bar_contract(c)));
     let compatible: Vec<String> = app.project.components.iter().filter(|c| crate::nav_bar_component::nav_bar_contract(c).is_empty()).map(|c| c.name.clone()).collect();
@@ -394,9 +387,9 @@ fn component_section(app: &mut FlowApp, ui: &mut Ui, left: f32, top: f32) -> f32
         // The original's empty list.
         let resp = ui.interact(field, Id::new("nav-component-field"), Sense::click());
         frame(ui, field, false, resp.hovered());
-        glyph(ui, pos2(field.left() + 17.0, field.center().y), SEARCH, 13.0, MUTED);
+        glyph(ui, pos2(field.left() + 17.0, field.center().y), icon::SEARCH, 13.0, MUTED);
         text(ui, pos2(field.left() + 33.0, field.center().y), Align2::LEFT_CENTER, "Choose a component", regular(BODY), MUTED);
-        glyph(ui, pos2(field.right() - 16.0, field.center().y), CHEVRON_DOWN, 13.0, MUTED);
+        glyph(ui, pos2(field.right() - 16.0, field.center().y), icon::CHEVRON_DOWN, 13.0, MUTED);
         let open_id = Id::new("nav-component-open");
         let mut open = ui.data(|d| d.get_temp::<bool>(open_id).unwrap_or(false));
         if resp.clicked() { open = !open; }
@@ -404,28 +397,28 @@ fn component_section(app: &mut FlowApp, ui: &mut Ui, left: f32, top: f32) -> f32
             let list = Rect::from_min_size(pos2(field.left(), field.bottom() + 4.0), vec2(field.width(), 40.0));
             egui::Area::new(Id::new("nav-component-list")).order(egui::Order::Foreground).fixed_pos(list.min).show(ui.ctx(), |ui| {
                 let (r, _) = ui.allocate_exact_size(list.size(), Sense::hover());
-                ui.painter().rect(r, 6.0, POPUP, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
+                ui.painter().rect(r, 6.0, PANEL, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
                 text(ui, pos2(r.left() + 12.0, r.center().y), Align2::LEFT_CENTER, "No components available", regular(BODY), MUTED);
             });
             if ui.input(|i| i.key_pressed(egui::Key::Escape)) || (ui.input(|i| i.pointer.any_pressed()) && !resp.hovered()) { open = false; }
         }
         ui.data_mut(|d| d.insert_temp(open_id, open));
-    } else if let Some(name) = dropdown(ui, Id::new("nav-component-field"), field, &shown, "Choose a component", &compatible, Some((SEARCH, MUTED))) {
+    } else if let Some(name) = dropdown(ui, Id::new("nav-component-field"), field, &shown, "Choose a component", &compatible, Some((icon::SEARCH, MUTED))) {
         if let Some(id) = app.project.components.iter().find(|c| c.name == name).map(|c| c.id) { setting::navbar::COMPONENT.set(app.project.scope(), id.to_string()); }
     }
     let mut y = field.bottom() + 12.0;
     match &current {
         Some((id, _, problems)) => {
             if !problems.is_empty() {
-                let g = wrapped(ui, &format!("The selected component does not satisfy the nav bar contract: {}", problems.join(", ")), regular(BODY), RED, 320.0);
+                let g = wrapped(ui, &format!("The selected component does not satisfy the nav bar contract: {}", problems.join(", ")), regular(BODY), crate::app::RED, 320.0);
                 let h = g.size().y;
-                ui.painter().galley(pos2(left, y), g, RED);
+                ui.painter().galley(pos2(left, y), g, crate::app::RED);
                 y += h + 10.0;
             }
             let b = Rect::from_min_size(pos2(left, y), vec2(150.0, 32.0));
             let resp = ui.interact(b, Id::new("nav-component-edit"), Sense::click());
-            ui.painter().rect(b, 6.0, if resp.hovered() { HOVER } else { PAGE }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
-            text(ui, b.center(), Align2::CENTER_CENTER, "Edit Component", regular(BODY), BRIGHT);
+            ui.painter().rect(b, 6.0, if resp.hovered() { MENU_HIGHLIGHT } else { PANEL }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
+            text(ui, b.center(), Align2::CENTER_CENTER, "Edit Component", regular(BODY), TEXT);
             if resp.clicked() { app.editing = Editing::Component(*id); app.left = LeftTab::Pages; }
             y = b.bottom();
         }
@@ -436,10 +429,10 @@ fn component_section(app: &mut FlowApp, ui: &mut Ui, left: f32, top: f32) -> f32
             y += h + 10.0;
             let b = Rect::from_min_size(pos2(left, y + 4.0), vec2(222.0, 32.0));
             let resp = ui.interact(b, Id::new("nav-component-create"), Sense::click());
-            ui.painter().rect_filled(b, 6.0, if resp.hovered() { Color32::from_rgb(0x55, 0x45, 0xF0) } else { crate::app_details::SWITCH_ON });
-            glyph(ui, pos2(b.left() + 23.0, b.center().y), PLUS, 13.0, Color32::WHITE);
+            ui.painter().rect_filled(b, 6.0, if resp.hovered() { Color32::from_rgb(0x55, 0x45, 0xF0) } else { crate::control::ACCENT });
+            glyph(ui, pos2(b.left() + 23.0, b.center().y), icon::PLUS, 13.0, Color32::WHITE);
             text(ui, pos2(b.left() + 37.0, b.center().y), Align2::LEFT_CENTER, "Create Nav Bar Component", regular(BODY), Color32::WHITE);
-            tip(ui, &resp, "Creates a component with one tab per Nav Bar page, using each page's icon and label, with selectedIndex and onItemTapped already wired.");
+            pointer_tip(ui, &resp, "Creates a component with one tab per Nav Bar page, using each page's icon and label, with selectedIndex and onItemTapped already wired.");
             if resp.clicked() {
                 match crate::nav_bar_component::create_nav_bar_component(app.project.scope()) {
                     Ok(id) => { setting::navbar::COMPONENT.set(app.project.scope(), id.to_string()); }
@@ -459,9 +452,9 @@ fn pages(app: &mut FlowApp, ui: &mut Ui, custom: bool) {
     let rows: Vec<u64> = nav.iter().map(|p| p.id).collect();
     if rows.len() < 2 {
         let warn = Rect::from_min_size(pos2(left, y), vec2(text_width(ui, "Add at least two pages to display the Nav Bar.") + 54.0, 42.0));
-        ui.painter().rect(warn, 6.0, WARN_FILL, Stroke::new(1.0, WARN_BORDER), StrokeKind::Inside);
-        glyph(ui, pos2(warn.left() + 20.0, warn.center().y), WARNING, 14.0, WARN);
-        text(ui, pos2(warn.left() + 39.0, warn.center().y), Align2::LEFT_CENTER, "Add at least two pages to display the Nav Bar.", regular(BODY), BRIGHT);
+        ui.painter().rect(warn, 6.0, CAUTION_FILL, Stroke::new(1.0, CAUTION_EDGE), StrokeKind::Inside);
+        glyph(ui, pos2(warn.left() + 20.0, warn.center().y), icon::TRIANGLE_ALERT, 14.0, CAUTION);
+        text(ui, pos2(warn.left() + 39.0, warn.center().y), Align2::LEFT_CENTER, "Add at least two pages to display the Nav Bar.", regular(BODY), TEXT);
         y = warn.bottom() + 15.0;
     }
     // « Choose a page to add » (the pages not in the bar yet, with a search) and « + Add Page ».
@@ -474,9 +467,9 @@ fn pages(app: &mut FlowApp, ui: &mut Ui, custom: bool) {
     let add = Rect::from_min_size(pos2(field.right() + 8.0, y), vec2(114.0, 32.0));
     let resp = ui.interact(add, Id::new("nav-add-page"), Sense::click());
     let enabled = chosen.is_some();
-    ui.painter().rect(add, 6.0, if enabled && resp.hovered() { HOVER } else { PAGE }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
-    let c = if enabled { BRIGHT } else { Color32::from_rgb(0x5C, 0x63, 0x6B) };
-    glyph(ui, pos2(add.left() + 27.0, add.center().y), PLUS, 13.0, c);
+    ui.painter().rect(add, 6.0, if enabled && resp.hovered() { MENU_HIGHLIGHT } else { PANEL }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
+    let c = if enabled { TEXT } else { Color32::from_rgb(0x5C, 0x63, 0x6B) };
+    glyph(ui, pos2(add.left() + 27.0, add.center().y), icon::PLUS, 13.0, c);
     text(ui, pos2(add.left() + 42.0, add.center().y), Align2::LEFT_CENTER, "Add Page", regular(BODY), c);
     if enabled && resp.clicked() {
         if let Some(page) = chosen.and_then(|id| app.project.scope().pages.iter_mut().find(|p| p.id == id)) { page.nav_item = Some(new_item()); }
@@ -500,7 +493,7 @@ fn pages(app: &mut FlowApp, ui: &mut Ui, custom: bool) {
         // The grip (drag to reorder), the page glyph, the name.
         let grip = Rect::from_center_size(pos2(left + 23.0, header.center().y), vec2(14.0, 20.0));
         let gr = ui.interact(grip, Id::new(("nav-grip", *id)), Sense::drag());
-        glyph(ui, grip.center(), GRIP, 12.0, MUTED);
+        glyph(ui, grip.center(), icon::GRIP_VERTICAL, 12.0, MUTED);
         if gr.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::Grab); }
         if gr.dragged() {
             if let Some(p) = ui.input(|i| i.pointer.interact_pos()) {
@@ -509,12 +502,12 @@ fn pages(app: &mut FlowApp, ui: &mut Ui, custom: bool) {
             }
         }
         page_glyph(ui, pos2(left + 45.0, header.center().y), MUTED);
-        text(ui, pos2(left + 58.0, header.center().y), Align2::LEFT_CENTER, &name, semibold(BODY), BRIGHT);
-        let bin = icon_button(ui, pos2(header.right() - 43.0, header.center().y), TRASH, Id::new(("nav-remove", *id)), "Remove page from Nav Bar");
+        text(ui, pos2(left + 58.0, header.center().y), Align2::LEFT_CENTER, &name, semibold(BODY), TEXT);
+        let bin = tool_button(ui, pos2(header.right() - 43.0, header.center().y), icon::BIN, Id::new(("nav-remove", *id)), "Remove page from Nav Bar");
         if bin.clicked() { remove = Some(*id); }
         if !custom {
             let chev = Rect::from_center_size(pos2(header.right() - 19.0, header.center().y), vec2(20.0, 20.0));
-            glyph(ui, chev.center(), if open { CHEVRON_DOWN } else { CHEVRON_RIGHT }, 13.0, MUTED);
+            glyph(ui, chev.center(), if open { icon::CHEVRON_DOWN } else { icon::CHEVRON_RIGHT }, 13.0, MUTED);
             let hr = ui.interact(Rect::from_min_max(pos2(left + 60.0, header.top()), pos2(header.right() - 64.0, header.bottom())), Id::new(("nav-page-header", *id)), Sense::click());
             let cr = ui.interact(chev, Id::new(("nav-page-chevron", *id)), Sense::click());
             if hr.clicked() || cr.clicked() { ui.data_mut(|d| d.insert_temp(open_id, !open)); }
@@ -543,7 +536,7 @@ fn pages(app: &mut FlowApp, ui: &mut Ui, custom: bool) {
     ui.allocate_rect(Rect::from_min_max(pos2(left, ui.cursor().top()), pos2(left + 10.0, end)), Sense::hover());
 }
 
-fn text_width(ui: &Ui, s: &str) -> f32 { ui.fonts_mut(|f| f.layout_no_wrap(s.to_string(), regular(BODY), BRIGHT)).size().x }
+fn text_width(ui: &Ui, s: &str) -> f32 { ui.fonts_mut(|f| f.layout_no_wrap(s.to_string(), regular(BODY), TEXT)).size().x }
 
 /// The page mark of the original's lists: a sheet with lines, a second sheet behind it.
 pub fn page_glyph(ui: &Ui, c: egui::Pos2, color: Color32) {
@@ -566,17 +559,17 @@ fn page_choice(ui: &mut Ui, field: Rect, candidates: &[(u64, String)], chosen: &
     let edit_id = id.with("edit");
     let focused = ui.memory(|m| m.has_focus(edit_id));
     frame(ui, field, focused, false);
-    if focused { ui.painter().rect_stroke(field.shrink(1.0), 5.0, Stroke::new(1.0, FOCUS.gamma_multiply(0.45)), StrokeKind::Inside); }
+    if focused { ui.painter().rect_stroke(field.shrink(1.0), 5.0, Stroke::new(1.0, ACCENT.gamma_multiply(0.45)), StrokeKind::Inside); }
     let shown = chosen.and_then(|c| candidates.iter().find(|(id, _)| *id == c)).map(|(_, n)| n.clone());
-    if shown.is_some() && !focused { page_glyph(ui, pos2(field.left() + 17.0, field.center().y), MUTED); } else { glyph(ui, pos2(field.left() + 17.0, field.center().y), SEARCH, 13.0, MUTED); }
-    glyph(ui, pos2(field.right() - 16.0, field.center().y), CHEVRON_DOWN, 13.0, MUTED);
+    if shown.is_some() && !focused { page_glyph(ui, pos2(field.left() + 17.0, field.center().y), MUTED); } else { glyph(ui, pos2(field.left() + 17.0, field.center().y), icon::SEARCH, 13.0, MUTED); }
+    glyph(ui, pos2(field.right() - 16.0, field.center().y), icon::CHEVRON_DOWN, 13.0, MUTED);
     let inner = Rect::from_min_max(field.min + vec2(33.0, 1.0), field.max - vec2(30.0, 1.0));
     if !focused && !open {
-        if let Some(name) = &shown { text(ui, pos2(inner.left(), field.center().y), Align2::LEFT_CENTER, name, regular(BODY), BRIGHT); }
+        if let Some(name) = &shown { text(ui, pos2(inner.left(), field.center().y), Align2::LEFT_CENTER, name, regular(BODY), TEXT); }
     }
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center)));
     let hint = if shown.is_some() && !focused { "" } else { "Choose a page to add" };
-    let resp = child.add_sized(inner.size(), egui::TextEdit::singleline(&mut query).id(edit_id).frame(false).font(regular(BODY)).text_color(BRIGHT)
+    let resp = child.add_sized(inner.size(), egui::TextEdit::singleline(&mut query).id(edit_id).frame(false).font(regular(BODY)).text_color(TEXT)
         .hint_text(egui::RichText::new(hint).font(regular(BODY)).color(MUTED)).margin(egui::Margin::ZERO).vertical_align(egui::Align::Center));
     if resp.gained_focus() || resp.clicked() { open = true; }
     if open {
@@ -585,7 +578,7 @@ fn page_choice(ui: &mut Ui, field: Rect, candidates: &[(u64, String)], chosen: &
         let list = Rect::from_min_size(pos2(field.left(), field.bottom() + 4.0), vec2(field.width(), 8.0 + 32.0 * rows as f32));
         let area = egui::Area::new(id.with("list")).order(egui::Order::Foreground).fixed_pos(list.min).show(ui.ctx(), |ui| {
             let (r, _) = ui.allocate_exact_size(list.size(), Sense::hover());
-            ui.painter().rect(r, 6.0, POPUP, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
+            ui.painter().rect(r, 6.0, PANEL, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
             if shown.is_empty() {
                 let msg = if candidates.is_empty() { "No pages available" } else { "No matching pages" };
                 text(ui, pos2(r.left() + 12.0, r.center().y), Align2::LEFT_CENTER, msg, regular(BODY), MUTED);
@@ -593,9 +586,9 @@ fn page_choice(ui: &mut Ui, field: Rect, candidates: &[(u64, String)], chosen: &
             for (i, (pid, name)) in shown.iter().enumerate() {
                 let row = Rect::from_min_size(pos2(r.left() + 4.0, r.top() + 4.0 + 32.0 * i as f32), vec2(r.width() - 8.0, 32.0));
                 let rr = ui.interact(row, id.with(("page", i)), Sense::click());
-                if rr.hovered() || *chosen == Some(*pid) { ui.painter().rect_filled(row, 4.0, HOVER); }
+                if rr.hovered() || *chosen == Some(*pid) { ui.painter().rect_filled(row, 4.0, MENU_HIGHLIGHT); }
                 page_glyph(ui, pos2(row.left() + 14.0, row.center().y), MUTED);
-                text(ui, pos2(row.left() + 29.0, row.center().y), Align2::LEFT_CENTER, name, regular(BODY), BRIGHT);
+                text(ui, pos2(row.left() + 29.0, row.center().y), Align2::LEFT_CENTER, name, regular(BODY), TEXT);
                 if rr.clicked() { *chosen = Some(*pid); open = false; ui.memory_mut(|m| m.surrender_focus(edit_id)); query.clear(); }
             }
         });
@@ -622,14 +615,14 @@ fn item_editor(app: &mut FlowApp, ui: &mut Ui, id: u64, area: Rect) -> f32 {
     // Label: a text that grows with its lines.
     text(ui, pos2(left, top + 28.0), Align2::LEFT_CENTER, "Label", regular(BODY), MUTED);
     let label_id = Id::new(("nav-label", id));
-    let g = wrapped(ui, if item.label.is_empty() { " " } else { &item.label }, regular(BODY), BRIGHT, w - 20.0);
+    let g = wrapped(ui, if item.label.is_empty() { " " } else { &item.label }, regular(BODY), TEXT, w - 20.0);
     let lh = (g.size().y + 16.0).max(32.0);
     let lr = Rect::from_min_size(pos2(left, top + 40.0), vec2(w, lh));
     let focused = ui.memory(|m| m.has_focus(label_id));
     frame(ui, lr, focused, false);
-    if focused { ui.painter().rect_stroke(lr.shrink(1.0), 5.0, Stroke::new(1.0, FOCUS.gamma_multiply(0.45)), StrokeKind::Inside); }
+    if focused { ui.painter().rect_stroke(lr.shrink(1.0), 5.0, Stroke::new(1.0, ACCENT.gamma_multiply(0.45)), StrokeKind::Inside); }
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(lr.shrink2(vec2(10.0, 8.0))).layout(egui::Layout::top_down(egui::Align::Min)));
-    child.add_sized(lr.shrink2(vec2(10.0, 8.0)).size(), egui::TextEdit::multiline(&mut item.label).id(label_id).frame(false).font(regular(BODY)).text_color(BRIGHT)
+    child.add_sized(lr.shrink2(vec2(10.0, 8.0)).size(), egui::TextEdit::multiline(&mut item.label).id(label_id).frame(false).font(regular(BODY)).text_color(TEXT)
         .margin(egui::Margin::ZERO).desired_rows(1));
     // Nav Bar Icon: a folding title (ⓘ on hover), the picker.
     let fold_id = Id::new(("nav-icon-open", id));
@@ -641,11 +634,11 @@ fn item_editor(app: &mut FlowApp, ui: &mut Ui, id: u64, area: Rect) -> f32 {
     if tr.hovered() || !icon_open {
         // The ⓘ beside the title and, the pointer on the title, its tooltip under it.
         let i = Rect::from_center_size(pos2(t.right() + 10.0, ty), vec2(14.0, 14.0));
-        glyph(ui, i.center(), INFO, 12.0, MUTED);
+        glyph(ui, i.center(), icon::INFO, 12.0, MUTED);
         let lr = ui.interact(t.union(i), Id::new(("nav-icon-info", id)), Sense::hover());
-        if tr.hovered() { tip_at(ui, &lr, TIP_NAV_ICON, true); }
+        if tr.hovered() { pointer_tip_at(ui, &lr, TIP_NAV_ICON, true); }
     }
-    glyph(ui, pos2(left + w - 6.0, ty), if icon_open { CHEVRON_DOWN } else { CHEVRON_RIGHT }, 13.0, MUTED);
+    glyph(ui, pos2(left + w - 6.0, ty), if icon_open { icon::CHEVRON_DOWN } else { icon::CHEVRON_RIGHT }, 13.0, MUTED);
     if tr.clicked() { ui.data_mut(|d| d.insert_temp(fold_id, !icon_open)); }
     let mut y = ty + 12.0;
     if icon_open {
@@ -667,7 +660,7 @@ fn item_editor(app: &mut FlowApp, ui: &mut Ui, id: u64, area: Rect) -> f32 {
     let mut ry = top + 32.0;
     if style.different_active_icon {
         text(ui, pos2(rx, top + 75.0), Align2::LEFT_CENTER, "Active Icon", semibold(BODY), MUTED);
-        glyph(ui, pos2(area.right() - 6.0, top + 75.0), CHEVRON_DOWN, 13.0, MUTED);
+        glyph(ui, pos2(area.right() - 6.0, top + 75.0), icon::CHEVRON_DOWN, 13.0, MUTED);
         let r = Rect::from_min_size(pos2(rx, top + 95.0), vec2(area.right() - rx, 32.0));
         icon_field(ui, Id::new(("nav-active-icon", id)), r, &mut style.active_icon, &custom_icons);
         text(ui, pos2(rx, r.bottom() + 18.0), Align2::LEFT_CENTER, "Icon Size", regular(BODY), MUTED);
@@ -699,7 +692,7 @@ fn size_field(ui: &mut Ui, id: Id, r: Rect, value: &mut Option<f32>) {
     frame(ui, r, focused, false);
     let inner = r.shrink2(vec2(10.0, 1.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center)));
-    let resp = child.add_sized(inner.size(), egui::TextEdit::singleline(&mut buf).id(edit_id).frame(false).font(regular(BODY)).text_color(BRIGHT)
+    let resp = child.add_sized(inner.size(), egui::TextEdit::singleline(&mut buf).id(edit_id).frame(false).font(regular(BODY)).text_color(TEXT)
         .margin(egui::Margin::ZERO).vertical_align(egui::Align::Center));
     if resp.changed() { buf = filter_number(&buf, Digits { decimal: true, max_digits: 18 }); }
     if resp.has_focus() {
@@ -771,7 +764,7 @@ fn styling(app: &mut FlowApp, ui: &mut Ui) {
             let unit = setting::navbar::WIDTH_UNIT.get(&app.project);
             let key = if unit == "%" { setting::navbar::WIDTH_PCT } else { setting::navbar::WIDTH };
             let out = number_field(ui, app.project.scope(), &key, Rect::from_min_size(pos2(col(0), y2 + 13.0), vec2(FIELD_W, 32.0)), Digits { decimal: true, max_digits: 18 }, "",
-                if unit == "%" { None } else { Some((INFINITY, "Set to infinity")) });
+                if unit == "%" { None } else { Some((icon::INFINITY, "Set to infinity")) });
             if out.suffix_clicked { setting::navbar::WIDTH.set(app.project.scope(), "inf"); }
             num(app, ui, 1, y2, &setting::navbar::RADIUS, "Border Radius");
             num(app, ui, 2, y2, &setting::navbar::ELEVATION, "Elevation");
@@ -792,7 +785,7 @@ fn edges(app: &mut FlowApp, ui: &mut Ui, x: f32, y: f32, key: &setting::Key, nam
     let l1 = text(ui, pos2(x, y - 6.0), Align2::LEFT_CENTER, "Nav", regular(BODY), MUTED);
     let l2 = text(ui, pos2(x, y + 11.0), Align2::LEFT_CENTER, "Button ...", regular(BODY), MUTED);
     let lr = ui.interact(l1.union(l2), Id::new(("edges-label", key.name())), Sense::hover());
-    if with_tip { tip(ui, &lr, TIP_PADDING); } else { let _ = name; }
+    if with_tip { pointer_tip(ui, &lr, TIP_PADDING); } else { let _ = name; }
     let independent_id = Id::new(("edges-independent", key.name()));
     let independent = ui.data(|d| d.get_temp::<bool>(independent_id).unwrap_or(true));
     // Independent / uniform sides: a two-cell toggle of glyphs.
@@ -802,16 +795,16 @@ fn edges(app: &mut FlowApp, ui: &mut Ui, x: f32, y: f32, key: &setting::Key, nam
         let cell = Rect::from_min_size(pos2(track.left() + 2.0 + 37.5 * i as f32, track.top() + 2.0), vec2(37.5, 20.0));
         let r = ui.interact(cell, Id::new(("edges-mode", key.name(), i)), Sense::click());
         let on = (i == 0) == independent;
-        if on { ui.painter().rect(cell, 4.0, PAGE, Stroke::new(1.0, Color32::from_rgb(0x1C, 0x1F, 0x24)), StrokeKind::Inside); }
-        glyph(ui, cell.center(), ch, 12.0, if on { BRIGHT } else { MUTED });
-        tip(ui, &r, name);
+        if on { ui.painter().rect(cell, 4.0, PANEL, Stroke::new(1.0, Color32::from_rgb(0x1C, 0x1F, 0x24)), StrokeKind::Inside); }
+        glyph(ui, cell.center(), ch, 12.0, if on { TEXT } else { MUTED });
+        pointer_tip(ui, &r, name);
         if r.clicked() { ui.data_mut(|d| d.insert_temp(independent_id, i == 0)); }
     }
-    icon_button(ui, pos2(x + 220.0, y + 2.0), '\u{e0f3}', Id::new(("edges-token", key.name())), "Set from spacing design token");
-    let reset = icon_button(ui, pos2(x + 248.0, y + 2.0), '\u{e148}', Id::new(("edges-reset", key.name())), "Reset Padding");
+    tool_button(ui, pos2(x + 220.0, y + 2.0), '\u{e0f3}', Id::new(("edges-token", key.name())), "Set from spacing design token");
+    let reset = tool_button(ui, pos2(x + 248.0, y + 2.0), '\u{e148}', Id::new(("edges-reset", key.name())), "Reset Padding");
     if reset.clicked() { key.clear(app.project.scope()); }
     let bx = Rect::from_min_size(pos2(x, y + 26.0), vec2(FIELD_W, 129.0));
-    ui.painter().rect(bx, 6.0, PAGE, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
+    ui.painter().rect(bx, 6.0, PANEL, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
     let mut v: [String; 4] = match sides(&app.project, key) { Some(s) => s.map(|x| if x == 0.0 { String::new() } else { crate::codegen::dart_f32(x) }), None => Default::default() };
     let before = v.clone();
     // Left, top, right, bottom: where the original puts its letters.
@@ -821,7 +814,7 @@ fn edges(app: &mut FlowApp, ui: &mut Ui, x: f32, y: f32, key: &setting::Key, nam
         let eid = Id::new(("edges-edit", key.name(), i));
         let focused = ui.memory(|m| m.has_focus(eid));
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(r).layout(egui::Layout::left_to_right(egui::Align::Center)));
-        let resp = child.add_sized(r.size(), egui::TextEdit::singleline(&mut v[i]).id(eid).frame(false).font(regular(12.0)).text_color(BRIGHT)
+        let resp = child.add_sized(r.size(), egui::TextEdit::singleline(&mut v[i]).id(eid).frame(false).font(regular(12.0)).text_color(TEXT)
             .horizontal_align(egui::Align::Center).margin(egui::Margin::ZERO).vertical_align(egui::Align::Center)
             .hint_text(egui::RichText::new(letter).font(semibold(12.0)).color(Color32::from_rgb(0xC8, 0xCC, 0xD1))));
         if resp.changed() {
@@ -852,9 +845,9 @@ fn alignment(app: &mut FlowApp, ui: &mut Ui, x: f32, y: f32) {
         let cell = Rect::from_min_size(pos2(track.left() + 2.0 + 59.33 * i as f32, track.top() + 2.0), vec2(58.0, 26.0));
         let r = ui.interact(cell, Id::new(("nav-alignment", i)), Sense::click());
         let on = *name == current;
-        if on { ui.painter().rect(cell, 5.0, PAGE, Stroke::new(1.0, Color32::from_rgb(0x1C, 0x1F, 0x24)), StrokeKind::Inside); }
-        glyph(ui, cell.center(), GLYPHS[i], 13.0, if on { BRIGHT } else { MUTED });
-        tip(ui, &r, tooltip);
+        if on { ui.painter().rect(cell, 5.0, PANEL, Stroke::new(1.0, Color32::from_rgb(0x1C, 0x1F, 0x24)), StrokeKind::Inside); }
+        glyph(ui, cell.center(), GLYPHS[i], 13.0, if on { TEXT } else { MUTED });
+        pointer_tip(ui, &r, tooltip);
         if r.clicked() { setting::navbar::ALIGNMENT.set(app.project.scope(), name.to_string()); }
     }
 }
@@ -863,33 +856,26 @@ fn alignment(app: &mut FlowApp, ui: &mut Ui, x: f32, y: f32) {
 
 fn app_bar(app: &mut FlowApp, ui: &mut Ui) {
     let left = ui.cursor().left();
-    space(ui, ui.available_width(), 10.5);
-    let r = space(ui, ui.available_width(), 32.0);
+    block(ui, ui.available_width(), 10.5);
+    let r = block(ui, ui.available_width(), 32.0);
     let l = text(ui, pos2(left, r.center().y), Align2::LEFT_CENTER, "Add App Bar on new pages", regular(BODY), MUTED);
     let i = Rect::from_center_size(pos2(l.right() + 15.0, r.center().y), vec2(14.0, 14.0));
-    glyph(ui, i.center(), INFO, 12.0, MUTED);
+    glyph(ui, i.center(), icon::INFO, 12.0, MUTED);
     let ir = ui.interact(i, Id::new("add-app-bar-info"), Sense::hover());
-    tip(ui, &ir, TIP_ADD_APP_BAR);
+    pointer_tip(ui, &ir, TIP_ADD_APP_BAR);
     let on = setting::appbar::SHOW.on(&app.project);
     if switch(ui, Id::new("add-app-bar"), pos2(l.right() + 55.0, r.center().y), on) { setting::appbar::SHOW.set(app.project.scope(), !on); }
     let mut v = app_bar_visibility(&app.project);
     if visibility_row(ui, "app", left + 284.0, r.center().y, &mut v) { setting::appbar::VISIBILITY.store(app.project.scope(), &v); }
-    space(ui, ui.available_width(), 24.0);
-    card(ui, "appbar-styling", "Styling", "The default type and styling for your App Bar. You can override it on any page in the UI builder.", |ui| app_bar_styling(app, ui));
-}
-
-fn caps(ui: &Ui, x: f32, cy: f32, s: &str) {
-    let mut job = egui::text::LayoutJob::default();
-    job.append(s, 0.0, egui::TextFormat { font_id: semibold(10.5), color: MUTED, extra_letter_spacing: 0.9, ..Default::default() });
-    let g = ui.fonts_mut(|f| f.layout_job(job));
-    ui.painter().galley(pos2(x, cy - g.size().y / 2.0), g, MUTED);
+    block(ui, ui.available_width(), 24.0);
+    general_card(ui, "appbar-styling", "Styling", "The default type and styling for your App Bar. You can override it on any page in the UI builder.", |ui| app_bar_styling(app, ui));
 }
 
 fn app_bar_styling(app: &mut FlowApp, ui: &mut Ui) {
     let left = ui.cursor().left();
     let top = ui.cursor().top() + 4.0;
     let col = |i: usize| left + COL * i as f32;
-    caps(ui, left, top + 2.0, "TYPE");
+    caps(ui, left, top + 2.0, "TYPE", CapsStyle::NAV_BAR);
     let current = app_bar_type(&app.project);
     for (i, name) in APP_BAR_TYPES.iter().enumerate() {
         let tall = i == 1;
@@ -900,7 +886,7 @@ fn app_bar_styling(app: &mut FlowApp, ui: &mut Ui) {
         }
     }
     let y = top + 170.0;
-    caps(ui, left, y, "STYLE");
+    caps(ui, left, y, "STYLE", CapsStyle::NAV_BAR);
     // Height (PX / %), Elevation, Background Color.
     text(ui, pos2(col(0), y + 32.0), Align2::LEFT_CENTER, "Height", regular(BODY), MUTED);
     let unit = setting::appbar::HEIGHT_UNIT.get(&app.project);
@@ -917,7 +903,7 @@ fn app_bar_styling(app: &mut FlowApp, ui: &mut Ui) {
     text(ui, pos2(col(2), y + 32.0), Align2::LEFT_CENTER, "Background Color", regular(BODY), MUTED);
     color_field_at(app, ui, &setting::appbar::BACKGROUND, Rect::from_min_size(pos2(col(2), y + 42.0), vec2(FIELD_W, 32.0)), "Primary", "Unset", false, col(2) - 7.0);
     let y = y + 117.0;
-    caps(ui, left, y, "ICON");
+    caps(ui, left, y, "ICON", CapsStyle::NAV_BAR);
     text(ui, pos2(col(0), y + 30.0), Align2::LEFT_CENTER, "Default Icon", regular(BODY), MUTED);
     let mut icon = back_icon(&app.project);
     let before = icon.clone();
@@ -929,7 +915,7 @@ fn app_bar_styling(app: &mut FlowApp, ui: &mut Ui) {
     text(ui, pos2(col(2), y + 30.0), Align2::LEFT_CENTER, "Icon Color", regular(BODY), MUTED);
     color_field_at(app, ui, &setting::appbar::ICON_COLOR, Rect::from_min_size(pos2(col(2), y + 43.0), vec2(FIELD_W, 32.0)), "#FFFFFFFF", "Unset", false, col(2) - 7.0);
     let y = y + 117.0;
-    caps(ui, left, y, "TEXT");
+    caps(ui, left, y, "TEXT", CapsStyle::NAV_BAR);
     let custom_style = text_style(&app.project) == "Custom";
     text(ui, pos2(col(0), y + 30.0), Align2::LEFT_CENTER, "Font Family", regular(BODY), MUTED);
     font_field(app, ui, Rect::from_min_size(pos2(col(0), y + 43.0), vec2(FIELD_W, 32.0)), if custom_style { "" } else { "Primary Family" });
@@ -962,8 +948,8 @@ fn font_field(app: &mut FlowApp, ui: &mut Ui, r: Rect, default: &str) {
     let resp = ui.interact(r, id, Sense::click());
     let open = ui.data(|d| d.get_temp::<bool>(id.with("open")).unwrap_or(false));
     frame(ui, r, false, resp.hovered() || open);
-    text(ui, pos2(r.left() + 12.0, r.center().y), Align2::LEFT_CENTER, if value.is_empty() { "Unset" } else { &value }, regular(BODY), if value.is_empty() { MUTED } else { BRIGHT });
-    glyph(ui, pos2(r.right() - 16.0, r.center().y), CHEVRON_DOWN, 13.0, MUTED);
+    text(ui, pos2(r.left() + 12.0, r.center().y), Align2::LEFT_CENTER, if value.is_empty() { "Unset" } else { &value }, regular(BODY), if value.is_empty() { MUTED } else { TEXT });
+    glyph(ui, pos2(r.right() - 16.0, r.center().y), icon::CHEVRON_DOWN, 13.0, MUTED);
     let custom = custom_fonts(&app.project);
     if let Some(f) = font_popup_with(ui, id, r, resp.clicked(), &value, &app.project.theme, &custom, false) { setting::appbar::FONT_FAMILY.set(app.project.scope(), f); }
     let dialog_id = Id::new("add-custom-font");
@@ -1012,19 +998,19 @@ fn font_popup_with(ui: &mut Ui, id: Id, r: Rect, clicked: bool, value: &str, the
         let mut close = false;
         let area = egui::Area::new(id.with("pop")).order(egui::Order::Foreground).fixed_pos(pos).show(ui.ctx(), |ui| {
             let (pr, _) = ui.allocate_exact_size(vec2(300.0, h), Sense::hover());
-            ui.painter().rect(pr, 8.0, POPUP, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
+            ui.painter().rect(pr, 8.0, PANEL, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
             if let Some(t) = segmented(ui, id.with("tabs"), Rect::from_min_size(pr.min + vec2(12.0, 7.0), vec2(150.0, 30.0)), &["Google", "Custom"], tab, semibold(13.0)) {
                 tab = t;
                 query.clear();
             }
-            if icon_button(ui, pos2(pr.right() - 22.0, pr.top() + 22.0), CLOSE, id.with("close"), "").clicked() { close = true; }
+            if tool_button(ui, pos2(pr.right() - 22.0, pr.top() + 22.0), icon::X, id.with("close"), "").clicked() { close = true; }
             let sr = Rect::from_min_size(pr.min + vec2(12.0, 45.0), vec2(276.0, 32.0));
             frame(ui, sr, tab == 0, false);
-            glyph(ui, pos2(sr.left() + 17.0, sr.center().y), SEARCH, 13.0, MUTED);
+            glyph(ui, pos2(sr.left() + 17.0, sr.center().y), icon::SEARCH, 13.0, MUTED);
             let inner = Rect::from_min_max(sr.min + vec2(35.0, 1.0), sr.max - vec2(8.0, 1.0));
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center)));
             let hint = if tab == 0 { "Search Google Fonts" } else { "Search custom fonts" };
-            let edit = child.add_sized(inner.size(), egui::TextEdit::singleline(&mut query).id(id.with("search")).frame(false).font(regular(BODY)).text_color(BRIGHT)
+            let edit = child.add_sized(inner.size(), egui::TextEdit::singleline(&mut query).id(id.with("search")).frame(false).font(regular(BODY)).text_color(TEXT)
                 .hint_text(egui::RichText::new(hint).font(regular(14.0)).color(MUTED)).margin(egui::Margin::ZERO).vertical_align(egui::Align::Center));
             if tab == 0 && !ui.data(|d| d.get_temp::<bool>(id.with("focused")).unwrap_or(false)) { edit.request_focus(); ui.data_mut(|d| d.insert_temp(id.with("focused"), true)); }
             let list = Rect::from_min_max(pr.min + vec2(6.0, 85.0), pr.max - vec2(6.0, if tab == 0 { 4.0 } else { 52.0 }));
@@ -1035,10 +1021,10 @@ fn font_popup_with(ui: &mut Ui, id: Id, r: Rect, clicked: bool, value: &str, the
                 let row = |ui: &mut Ui, name: &str, note: &str, value_of: &str, picked: &mut Option<String>| {
                     let (rr, resp) = ui.allocate_exact_size(vec2(list.width(), 36.0), Sense::click());
                     let on = value == value_of;
-                    if on || resp.hovered() { ui.painter().rect_filled(rr, 5.0, HOVER); }
-                    text(ui, pos2(rr.left() + 8.0, rr.center().y), Align2::LEFT_CENTER, name, regular(14.0), BRIGHT);
+                    if on || resp.hovered() { ui.painter().rect_filled(rr, 5.0, MENU_HIGHLIGHT); }
+                    text(ui, pos2(rr.left() + 8.0, rr.center().y), Align2::LEFT_CENTER, name, regular(14.0), TEXT);
                     if !note.is_empty() { text(ui, pos2(rr.right() - if on { 28.0 } else { 8.0 }, rr.center().y), Align2::RIGHT_CENTER, note, regular(12.0), MUTED); }
-                    if on { glyph(ui, pos2(rr.right() - 14.0, rr.center().y), CHECK, 13.0, ACCENT); }
+                    if on { glyph(ui, pos2(rr.right() - 14.0, rr.center().y), icon::CHECK, 13.0, crate::app::ACCENT); }
                     if resp.clicked() { *picked = Some(value_of.to_string()); }
                 };
                 for (font, note, v) in &theme_rows { row(ui, font, note, v, &mut picked); }
@@ -1051,9 +1037,9 @@ fn font_popup_with(ui: &mut Ui, id: Id, r: Rect, clicked: bool, value: &str, the
             if tab == 1 {
                 let b = Rect::from_min_size(pos2(pr.left() + 12.0, pr.bottom() - 44.0), vec2(276.0, 32.0));
                 let br = ui.interact(b, id.with("add-custom"), Sense::click());
-                ui.painter().rect(b, 6.0, if br.hovered() { HOVER } else { POPUP }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
-                let t = text(ui, pos2(b.center().x + 8.0, b.center().y), Align2::CENTER_CENTER, "Add custom font", regular(BODY), BRIGHT);
-                glyph(ui, pos2(t.left() - 12.0, b.center().y), PLUS, 13.0, BRIGHT);
+                ui.painter().rect(b, 6.0, if br.hovered() { MENU_HIGHLIGHT } else { PANEL }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
+                let t = text(ui, pos2(b.center().x + 8.0, b.center().y), Align2::CENTER_CENTER, "Add custom font", regular(BODY), TEXT);
+                glyph(ui, pos2(t.left() - 12.0, b.center().y), icon::PLUS, 13.0, TEXT);
                 if br.clicked() { ui.data_mut(|d| d.insert_temp(dialog_id, true)); }
             }
         });
@@ -1080,9 +1066,9 @@ pub fn modal(ui: &mut Ui, id: Id, size: egui::Vec2, title: &str, body: impl FnOn
     egui::Area::new(id.with("modal")).order(egui::Order::Debug).fixed_pos(pos2(screen.center().x - size.x / 2.0 + 10.0, screen.center().y - size.y / 2.0)).show(ui.ctx(), |ui| {
         let (r, _) = ui.allocate_exact_size(size, Sense::click());
         ui.painter().add(egui::epaint::Shadow { offset: [0, 8], blur: 24, spread: 0, color: Color32::from_black_alpha(120) }.as_shape(r, 12));
-        ui.painter().rect(r, 12.0, POPUP, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
-        text(ui, pos2(r.left() + 24.0, r.top() + 34.0), Align2::LEFT_CENTER, title, semibold(14.0), BRIGHT);
-        if icon_button(ui, pos2(r.right() - 27.0, r.top() + 27.0), CLOSE, id.with("x"), "").clicked() { keep = false; }
+        ui.painter().rect(r, 12.0, PANEL, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
+        text(ui, pos2(r.left() + 24.0, r.top() + 34.0), Align2::LEFT_CENTER, title, semibold(14.0), TEXT);
+        if tool_button(ui, pos2(r.right() - 27.0, r.top() + 27.0), icon::X, id.with("x"), "").clicked() { keep = false; }
         if !body(ui, r) { keep = false; }
     });
     if ui.input(|i| i.key_pressed(egui::Key::Escape)) { keep = false; }
@@ -1102,14 +1088,14 @@ fn custom_font_dialog(app: &mut FlowApp, ui: &mut Ui) -> bool {
         let f = Rect::from_min_size(pos2(r.left() + 24.0, r.top() + 141.0), vec2(r.width() - 48.0, 32.0));
         frame(ui, f, false, false);
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(f.shrink2(vec2(10.0, 1.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
-        child.add_sized(f.shrink2(vec2(10.0, 1.0)).size(), egui::TextEdit::singleline(&mut name).frame(false).font(regular(BODY)).text_color(BRIGHT).margin(egui::Margin::ZERO).vertical_align(egui::Align::Center));
-        text(ui, pos2(r.left() + 24.0, r.top() + 213.0), Align2::LEFT_CENTER, "Font Files", semibold(BODY), BRIGHT);
+        child.add_sized(f.shrink2(vec2(10.0, 1.0)).size(), egui::TextEdit::singleline(&mut name).frame(false).font(regular(BODY)).text_color(TEXT).margin(egui::Margin::ZERO).vertical_align(egui::Align::Center));
+        text(ui, pos2(r.left() + 24.0, r.top() + 213.0), Align2::LEFT_CENTER, "Font Files", semibold(BODY), TEXT);
         for (i, file) in files.iter().enumerate() { text(ui, pos2(r.left() + 120.0, r.top() + 213.0 + 18.0 * i as f32), Align2::LEFT_CENTER, &crate::media::name(file), regular(12.0), MUTED); }
         let up = Rect::from_min_size(pos2(r.right() - 155.0, r.top() + 197.0), vec2(131.0, 32.0));
         let ur = ui.interact(up, id.with("upload"), Sense::click());
-        ui.painter().rect(up, 6.0, if ur.hovered() { HOVER } else { POPUP }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
-        glyph(ui, pos2(up.left() + 22.0, up.center().y), UPLOAD, 13.0, BRIGHT);
-        text(ui, pos2(up.left() + 38.0, up.center().y), Align2::LEFT_CENTER, "Upload Files", regular(BODY), BRIGHT);
+        ui.painter().rect(up, 6.0, if ur.hovered() { MENU_HIGHLIGHT } else { PANEL }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
+        glyph(ui, pos2(up.left() + 22.0, up.center().y), icon::UPLOAD, 13.0, TEXT);
+        text(ui, pos2(up.left() + 38.0, up.center().y), Align2::LEFT_CENTER, "Upload Files", regular(BODY), TEXT);
         if ur.clicked() {
             if let Some(paths) = crate::file_dialog::FileDialog::new().add_filter("Fonts", &["ttf", "otf"]).pick_files() {
                 for path in paths {
@@ -1120,7 +1106,7 @@ fn custom_font_dialog(app: &mut FlowApp, ui: &mut Ui) -> bool {
         let ok = !name.trim().is_empty() && !files.is_empty();
         let b = Rect::from_min_size(pos2(r.right() - 112.0, r.bottom() - 56.0), vec2(88.0, 32.0));
         let br = ui.interact(b, id.with("add"), Sense::click());
-        ui.painter().rect_filled(b, 6.0, if ok { ACCENT } else { Color32::from_rgb(0x2E, 0x28, 0x6E) });
+        ui.painter().rect_filled(b, 6.0, if ok { crate::app::ACCENT } else { Color32::from_rgb(0x2E, 0x28, 0x6E) });
         text(ui, b.center(), Align2::CENTER_CENTER, "Add Font", regular(BODY), if ok { Color32::WHITE } else { Color32::from_rgb(0x8E, 0x8A, 0xB8) });
         if ok && br.clicked() { add = true; return false; }
         true
@@ -1163,11 +1149,11 @@ fn style_field(app: &mut FlowApp, ui: &mut Ui, r: Rect) {
     let detail = summary(&current).unwrap_or_default();
     let d = text(ui, pos2(r.right() - 32.0, r.center().y), Align2::RIGHT_CENTER, &detail, regular(11.5), MUTED);
     let name_clip = ui.painter().with_clip_rect(Rect::from_min_max(r.min, pos2(d.left() - 6.0, r.bottom())));
-    let full = ui.fonts_mut(|f| f.layout_no_wrap(current.clone(), semibold(12.0), BRIGHT)).size().x;
+    let full = ui.fonts_mut(|f| f.layout_no_wrap(current.clone(), semibold(12.0), TEXT)).size().x;
     let room = d.left() - 6.0 - (r.left() + 31.0);
-    let shown = if full > room { let mut s = current.clone(); while !s.is_empty() && ui.fonts_mut(|f| f.layout_no_wrap(format!("{s}..."), semibold(12.0), BRIGHT)).size().x > room { s.pop(); } format!("{s}...") } else { current.clone() };
-    name_clip.text(pos2(r.left() + 31.0, r.center().y), Align2::LEFT_CENTER, &shown, semibold(12.0), BRIGHT);
-    glyph(ui, pos2(r.right() - 16.0, r.center().y), CHEVRON_DOWN, 13.0, MUTED);
+    let shown = if full > room { let mut s = current.clone(); while !s.is_empty() && ui.fonts_mut(|f| f.layout_no_wrap(format!("{s}..."), semibold(12.0), TEXT)).size().x > room { s.pop(); } format!("{s}...") } else { current.clone() };
+    name_clip.text(pos2(r.left() + 31.0, r.center().y), Align2::LEFT_CENTER, &shown, semibold(12.0), TEXT);
+    glyph(ui, pos2(r.right() - 16.0, r.center().y), icon::CHEVRON_DOWN, 13.0, MUTED);
     if resp.clicked() { open = !open; }
     let mut picked = None;
     if open {
@@ -1176,18 +1162,18 @@ fn style_field(app: &mut FlowApp, ui: &mut Ui, r: Rect) {
         let list = Rect::from_min_size(pos2(r.right() - 300.0, r.top() - 375.0), vec2(300.0, 368.0));
         let area = egui::Area::new(id.with("list")).order(egui::Order::Foreground).fixed_pos(list.min).show(ui.ctx(), |ui| {
             let (lr, _) = ui.allocate_exact_size(list.size(), Sense::hover());
-            ui.painter().rect(lr, 6.0, POPUP, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
+            ui.painter().rect(lr, 6.0, PANEL, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(lr.shrink(4.0)).layout(egui::Layout::top_down(egui::Align::Min)));
             child.set_clip_rect(lr.shrink(4.0));
             egui::ScrollArea::vertical().id_salt(id.with("scroll")).max_height(lr.height() - 8.0).auto_shrink([false, false]).show(&mut child, |ui| {
                 ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
                 for name in &names {
                     let (row, rr) = ui.allocate_exact_size(vec2(lr.width() - 8.0, 32.0), Sense::click());
-                    if rr.hovered() || *name == current { ui.painter().rect_filled(row, 4.0, HOVER); }
+                    if rr.hovered() || *name == current { ui.painter().rect_filled(row, 4.0, MENU_HIGHLIGHT); }
                     swatch(ui, Rect::from_center_size(pos2(row.left() + 20.0, row.center().y), vec2(10.0, 10.0)), Some(if name == "Custom" { Color32::TRANSPARENT } else if name.starts_with("Label") { Color32::from_rgb(0x57, 0x63, 0x6C) } else { Color32::from_rgb(0x14, 0x18, 0x1B) }), 2.0);
-                    text(ui, pos2(row.left() + 38.0, row.center().y), Align2::LEFT_CENTER, name, regular(BODY), BRIGHT);
+                    text(ui, pos2(row.left() + 38.0, row.center().y), Align2::LEFT_CENTER, name, regular(BODY), TEXT);
                     if let Some(s) = summary(name) { text(ui, pos2(row.right() - if *name == current { 30.0 } else { 8.0 }, row.center().y), Align2::RIGHT_CENTER, &s, regular(12.0), MUTED); }
-                    if *name == current { glyph(ui, pos2(row.right() - 12.0, row.center().y), CHECK, 12.0, BRIGHT); }
+                    if *name == current { glyph(ui, pos2(row.right() - 12.0, row.center().y), icon::CHECK, 12.0, TEXT); }
                     if rr.clicked() { picked = Some(name.clone()); }
                 }
             });
@@ -1218,10 +1204,10 @@ fn style_field(app: &mut FlowApp, ui: &mut Ui, r: Rect) {
 fn type_card(ui: &mut Ui, p: &Project, r: Rect, name: &str, selected: bool) -> bool {
     let resp = ui.interact(r, Id::new(("appbar-type", name)), Sense::click());
     let painter = ui.painter();
-    painter.rect(r, 8.0, PAGE, Stroke::new(1.0, if selected { Color32::from_rgb(0xAD, 0xA5, 0xFB) } else if resp.hovered() { FIELD_BORDER } else { CARD_BORDER }), StrokeKind::Inside);
-    text(ui, pos2(r.left() + 11.0, r.top() + 20.0), Align2::LEFT_CENTER, name, regular(12.5), if selected { BRIGHT } else { MUTED });
-    if selected { glyph(ui, pos2(r.right() - 17.0, r.top() + 19.0), CHECK, 14.0, MUTED); }
-    let fill = color_of(p, &setting::appbar::BACKGROUND.or(p, "Primary")).unwrap_or(ACCENT);
+    painter.rect(r, 8.0, PANEL, Stroke::new(1.0, if selected { Color32::from_rgb(0xAD, 0xA5, 0xFB) } else if resp.hovered() { FIELD_BORDER } else { CARD_BORDER }), StrokeKind::Inside);
+    text(ui, pos2(r.left() + 11.0, r.top() + 20.0), Align2::LEFT_CENTER, name, regular(12.5), if selected { TEXT } else { MUTED });
+    if selected { glyph(ui, pos2(r.right() - 17.0, r.top() + 19.0), icon::CHECK, 14.0, MUTED); }
+    let fill = color_of(p, &setting::appbar::BACKGROUND.or(p, "Primary")).unwrap_or(crate::app::ACCENT);
     let fg = color_of(p, &setting::appbar::TITLE_COLOR.or(p, "#FFFFFFFF")).unwrap_or(Color32::WHITE);
     let icon_c = color_of(p, &setting::appbar::ICON_COLOR.or(p, "#FFFFFFFF")).unwrap_or(Color32::WHITE);
     let tall = name == APP_BAR_TYPES[1];

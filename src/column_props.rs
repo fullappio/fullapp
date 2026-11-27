@@ -11,11 +11,11 @@ use crate::model::{CrossAxis, Kind, MainAxis, ScrollPhysics, VarType};
 use crate::widgets::panel::PanelCtx;
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
-pub const TEXT: Color32 = crate::app_details::TEXT;
-pub const MUTED: Color32 = crate::app_details::MUTED;
+pub const TEXT: Color32 = crate::control::TEXT;
+pub const MUTED: Color32 = crate::control::MUTED;
 /// The bars' well (#23272E) and the chosen segment (the panel's own #16181B), 2 inside it.
 const WELL: Color32 = Color32::from_rgb(0x23, 0x27, 0x2E);
-const CHOSEN: Color32 = crate::app_details::PANEL;
+const CHOSEN: Color32 = crate::control::PANEL;
 /// The tooltips' edge (#2E333A on the captures).
 const TIP_EDGE: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
 /// A field's edge and a closed dropdown's fill.
@@ -107,7 +107,7 @@ pub fn tip(ui: &Ui, id: Id, hover: Rect, anchor: Rect, text: &str, wrap: f32, be
     if !hovered || text.is_empty() { ui.ctx().data_mut(|d| d.remove::<f64>(since_id)); return; }
     let since = ui.ctx().data_mut(|d| *d.get_temp_mut_or_insert_with(since_id, || now));
     if now - since < 0.5 { ui.ctx().request_repaint(); return; }
-    let mut job = egui::text::LayoutJob::simple(text.to_string(), font(crate::app_details::TIP), TEXT, wrap);
+    let mut job = egui::text::LayoutJob::simple(text.to_string(), font(crate::control::TIP), TEXT, wrap);
     for s in &mut job.sections { s.format.line_height = Some(16.0); }
     let galley = ui.fonts_mut(|f| f.layout_job(job));
     let pad_y = if below { 6.0 } else { 5.0 };
@@ -118,7 +118,7 @@ pub fn tip(ui: &Ui, id: Id, hover: Rect, anchor: Rect, text: &str, wrap: f32, be
     let rect = Rect::from_min_size(pos2(x.round(), y.round()), size);
     let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, id.with("tip")));
     painter.add(egui::epaint::Shadow { offset: [0, 2], blur: 8, spread: 0, color: Color32::from_black_alpha(90) }.as_shape(rect, 4));
-    painter.rect(rect, 4, crate::app_details::PANEL, Stroke::new(1.0, TIP_EDGE), StrokeKind::Inside);
+    painter.rect(rect, 4, crate::control::PANEL, Stroke::new(1.0, TIP_EDGE), StrokeKind::Inside);
     painter.galley(rect.min + vec2(7.0, pad_y), galley, TEXT);
 }
 
@@ -342,7 +342,7 @@ pub fn search_dropdown(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], select
         let response = ui.interact(rect, id, Sense::click());
         painter.rect(rect, CornerRadius::same(8), BOX_FILL, Stroke::new(1.0, FIELD_EDGE), StrokeKind::Inside);
         painter.text(pos2(rect.left() + 11.0, rect.center().y), Align2::LEFT_CENTER, current, font(LABEL), TEXT);
-        painter.text(pos2(rect.right() - 14.5, rect.center().y), Align2::CENTER_CENTER, crate::setup_kit::icon::CHEVRON_DOWN.to_string(), fullapp_kit::ui::lucide(14.0), MUTED);
+        painter.text(pos2(rect.right() - 14.5, rect.center().y), Align2::CENTER_CENTER, crate::control::icon::CHEVRON_DOWN.to_string(), fullapp_kit::ui::lucide(14.0), MUTED);
         response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, current));
         if response.clicked() {
             open = true;
@@ -364,7 +364,7 @@ pub fn search_dropdown(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], select
     }
     let clear = Rect::from_center_size(pos2(rect.right() - 15.0, rect.center().y), vec2(20.0, 20.0));
     let clear_response = ui.interact(clear, id.with("clear"), Sense::click());
-    painter.text(clear.center(), Align2::CENTER_CENTER, crate::setup_kit::icon::X.to_string(), fullapp_kit::ui::lucide(14.0), if clear_response.hovered() { TEXT } else { MUTED });
+    painter.text(clear.center(), Align2::CENTER_CENTER, crate::control::icon::X.to_string(), fullapp_kit::ui::lucide(14.0), if clear_response.hovered() { TEXT } else { MUTED });
     if clear_response.clicked() { text.clear(); ui.memory_mut(|m| m.request_focus(id.with("edit"))); }
     // The list: every choice while the text is the chosen one, else those holding the text.
     let query = text.trim().to_lowercase();
@@ -374,17 +374,17 @@ pub fn search_dropdown(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], select
     let area = egui::Area::new(id.with("list")).order(egui::Order::Foreground).fixed_pos(list.min).show(ui.ctx(), |ui| {
         let p = ui.painter();
         p.add(egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: Color32::from_black_alpha(80) }.as_shape(list, 8));
-        p.rect(list, CornerRadius::same(8), crate::app_details::PANEL, Stroke::new(1.0, Color32::from_rgb(0x23, 0x28, 0x2D)), StrokeKind::Inside);
+        p.rect(list, CornerRadius::same(8), crate::control::PANEL, Stroke::new(1.0, Color32::from_rgb(0x23, 0x28, 0x2D)), StrokeKind::Inside);
         let (inner, _) = ui.allocate_exact_size(list.size(), Sense::hover());
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner.shrink2(vec2(4.0, 6.0))));
         egui::ScrollArea::vertical().id_salt(id.with("scroll")).max_height(visible * 30.0).show(&mut child, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             for &i in &shown {
                 let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
-                if response.hovered() { ui.painter().rect_filled(row, CornerRadius::same(6), crate::app_details::MENU_HIGHLIGHT); }
+                if response.hovered() { ui.painter().rect_filled(row, CornerRadius::same(6), crate::control::MENU_HIGHLIGHT); }
                 ui.painter().text(pos2(row.left() + 11.0, row.center().y), Align2::LEFT_CENTER, options[i], font(LABEL), TEXT);
                 if i == selected {
-                    ui.painter().text(pos2(row.right() - 18.0, row.center().y), Align2::CENTER_CENTER, crate::setup_kit::icon::CHECK.to_string(), fullapp_kit::ui::lucide(14.0), TEXT);
+                    ui.painter().text(pos2(row.right() - 18.0, row.center().y), Align2::CENTER_CENTER, crate::control::icon::CHECK.to_string(), fullapp_kit::ui::lucide(14.0), TEXT);
                 }
                 response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, i == selected, options[i]));
                 if response.clicked() { picked = Some(i); }

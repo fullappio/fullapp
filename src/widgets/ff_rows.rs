@@ -21,13 +21,13 @@ use crate::widget_specs::{self as ws, F, R};
 use crate::widgets::panel::PanelCtx;
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
-pub const TEXT: Color32 = crate::app_details::TEXT;
-pub const MUTED: Color32 = crate::app_details::MUTED;
+pub const TEXT: Color32 = crate::control::TEXT;
+pub const MUTED: Color32 = crate::control::MUTED;
 /// A field's edge (#2E333A), a closed list's fill (#111315), the wells of the bars (#23272E).
 pub const EDGE: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
 pub const LIST_FILL: Color32 = Color32::from_rgb(0x11, 0x13, 0x15);
 pub const WELL: Color32 = Color32::from_rgb(0x23, 0x27, 0x2E);
-pub const PANEL: Color32 = crate::app_details::PANEL;
+pub const PANEL: Color32 = crate::control::PANEL;
 pub const FOCUS: Color32 = Color32::from_rgb(0x60, 0x54, 0xEF);
 pub const OPEN_FILL: Color32 = Color32::from_rgb(0x19, 0x1A, 0x1C);
 pub const SWITCH_ON: Color32 = Color32::from_rgb(0x41, 0x36, 0xE6);
@@ -193,7 +193,7 @@ pub fn checkbox(ui: &mut Ui, id: Id, x: f32, top: f32, on: bool, text: &str) -> 
     let p = ui.painter();
     if on {
         p.rect_filled(square, 3, SWITCH_ON);
-        p.text(square.center(), Align2::CENTER_CENTER, crate::setup_kit::icon::CHECK, lucide(12.0), Color32::WHITE);
+        p.text(square.center(), Align2::CENTER_CENTER, crate::control::icon::CHECK, lucide(12.0), Color32::WHITE);
     } else {
         p.rect_stroke(square, 3, Stroke::new(1.0, if response.hovered() { MUTED } else { Color32::from_rgb(0x4A, 0x4F, 0x57) }), StrokeKind::Inside);
     }
@@ -218,7 +218,7 @@ pub fn dropdown_shown(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], selecte
         let response = ui.interact(rect, id, Sense::click());
         painter.rect(rect, CornerRadius::same(8), LIST_FILL, Stroke::new(1.0, EDGE), StrokeKind::Inside);
         painter.with_clip_rect(rect.shrink2(vec2(10.0, 0.0))).text(pos2(rect.left() + 10.0, rect.center().y - 1.0), Align2::LEFT_CENTER, current, font(13.0), TEXT);
-        painter.text(pos2(rect.right() - 15.0, rect.center().y), Align2::CENTER_CENTER, crate::setup_kit::icon::CHEVRON_DOWN.to_string(), lucide(14.0), MUTED);
+        painter.text(pos2(rect.right() - 15.0, rect.center().y), Align2::CENTER_CENTER, crate::control::icon::CHEVRON_DOWN.to_string(), lucide(14.0), MUTED);
         response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, current));
         if response.clicked() {
             ui.data_mut(|d| { d.insert_temp(open_id, true); d.insert_temp(text_id, current.to_string()); d.insert_temp(id.with("focus"), true); });
@@ -237,7 +237,7 @@ pub fn dropdown_shown(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], selecte
     }
     let clear = Rect::from_center_size(pos2(rect.right() - 15.0, rect.center().y), vec2(20.0, 20.0));
     let clear_response = ui.interact(clear, id.with("clear"), Sense::click());
-    painter.text(clear.center(), Align2::CENTER_CENTER, crate::setup_kit::icon::X.to_string(), lucide(14.0), if clear_response.hovered() { TEXT } else { MUTED });
+    painter.text(clear.center(), Align2::CENTER_CENTER, crate::control::icon::X.to_string(), lucide(14.0), if clear_response.hovered() { TEXT } else { MUTED });
     if clear_response.clicked() { text.clear(); ui.memory_mut(|m| m.request_focus(id.with("edit"))); }
     let query = text.trim().to_lowercase();
     let shown: Vec<usize> = (0..options.len()).filter(|i| text == current || query.is_empty() || options[*i].to_lowercase().contains(&query)).collect();
@@ -261,10 +261,10 @@ pub fn dropdown_shown(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], selecte
             ui.spacing_mut().item_spacing.y = 0.0;
             for &i in &shown {
                 let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
-                if response.hovered() { ui.painter().rect_filled(row, CornerRadius::same(6), crate::app_details::MENU_HIGHLIGHT); }
+                if response.hovered() { ui.painter().rect_filled(row, CornerRadius::same(6), crate::control::MENU_HIGHLIGHT); }
                 ui.painter().text(pos2(row.left() + 12.0, row.center().y), Align2::LEFT_CENTER, options[i], font(13.0), TEXT);
                 if i == selected && shown_is_value(options, selected, current) {
-                    ui.painter().text(pos2(row.right() - 15.0, row.center().y), Align2::CENTER_CENTER, crate::setup_kit::icon::CHECK.to_string(), lucide(14.0), TEXT);
+                    ui.painter().text(pos2(row.right() - 15.0, row.center().y), Align2::CENTER_CENTER, crate::control::icon::CHECK.to_string(), lucide(14.0), TEXT);
                 }
                 response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, i == selected, options[i]));
                 if response.clicked() { picked = Some(i); }
@@ -315,7 +315,7 @@ pub fn size_field(ui: &mut Ui, r: Rect, id: Id, value: Option<f32>, infinity: bo
         let hit = Rect::from_center_size(c, vec2(20.0, 20.0));
         let response = ui.interact(hit, id.with("inf"), Sense::click()).on_hover_text(tip);
         let lit = value.is_some_and(|v| v.is_infinite()) || response.hovered();
-        ui.painter().text(c, Align2::CENTER_CENTER, '\u{e1e7}'.to_string(), crate::setup_kit::lucide(13.0), if lit { TEXT } else { MUTED });
+        ui.painter().text(c, Align2::CENTER_CENTER, '\u{e1e7}'.to_string(), crate::control::lucide(13.0), if lit { TEXT } else { MUTED });
         if response.clicked() { out = Some(if value.is_some_and(|v| v.is_infinite()) { None } else { Some(f32::INFINITY) }); }
     }
     out
@@ -376,7 +376,7 @@ pub fn head(ui: &mut Ui, f: &mut Form, node: u64, title: &str) -> bool {
     let response = ui.interact(head, id.with("click"), Sense::click());
     if response.clicked() { open = !open; ui.data_mut(|d| d.insert_temp(id, open)); }
     ui.painter().text(head.left_center(), Align2::LEFT_CENTER, title, FontId::new(crate::right::SECTION_TITLE, crate::render::bold_family()), TEXT);
-    let chevron = if open { crate::setup_kit::icon::CHEVRON_DOWN } else { crate::setup_kit::icon::CHEVRON_RIGHT };
+    let chevron = if open { crate::control::icon::CHEVRON_DOWN } else { crate::control::icon::CHEVRON_RIGHT };
     ui.painter().text(head.right_center() - vec2(8.0, 0.0), Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), if response.hovered() { TEXT } else { MUTED });
     f.end = head.bottom() + 6.0 - 5.0;
     f.tail = 10.0;
@@ -630,7 +630,7 @@ fn one_row(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, row: &R) {
             // The path wraps on lines of 16 in a field as wide as the panel, where Flutter wraps it (UAX #14: after
             // « / », after « - » unless a digit follows: 41-lottieanimation/03, 48-riveanimation/03).
             let text = ws::text(ctx.props, k, row.key);
-            let galley = crate::setup_kit::flow::flutter_wrapped(ui, &text, font(13.0), TEXT, f.w - 20.0);
+            let galley = crate::control::flutter_wrapped(ui, &text, font(13.0), TEXT, f.w - 20.0);
             let lines = galley.rows.len().max(1) as f32;
             let h = (8.0 + 16.0 * lines).max(FIELD);
             let cap = f.line_of(19.0, h);
@@ -643,7 +643,7 @@ fn one_row(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, row: &R) {
             let pad = (h - 16.0 * lines) / 2.0;
             let inner = Rect::from_min_max(pos2(field.left() + 10.0, field.top() + pad), pos2(field.right() - 10.0, field.bottom() - pad));
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner));
-            let mut layouter = |ui: &Ui, buf: &dyn egui::TextBuffer, wrap: f32| crate::setup_kit::flow::flutter_wrapped(ui, buf.as_str(), font(13.0), TEXT, wrap);
+            let mut layouter = |ui: &Ui, buf: &dyn egui::TextBuffer, wrap: f32| crate::control::flutter_wrapped(ui, buf.as_str(), font(13.0), TEXT, wrap);
             let response = child.add_sized(inner.size(), egui::TextEdit::multiline(&mut s).id(id).frame(false).margin(egui::Margin::ZERO).desired_rows(1).layouter(&mut layouter));
             if response.changed() { ctx.props.spec.insert(row.key.into(), s.replace(['\n', '\r'], "")); }
         }
@@ -695,7 +695,7 @@ pub fn sub_title(ui: &mut Ui, f: &mut Form, node: u64, title: &str, gap: f32, fo
     if fold && response.clicked() { open = !open; ui.data_mut(|d| d.insert_temp(id, open)); }
     ui.painter().text(pos2(f.x, cap - INK), Align2::LEFT_TOP, title, FontId::new(crate::right::SECTION_TITLE, crate::render::bold_family()), TEXT);
     if fold {
-        let chevron = if open { crate::setup_kit::icon::CHEVRON_DOWN } else { crate::setup_kit::icon::CHEVRON_RIGHT };
+        let chevron = if open { crate::control::icon::CHEVRON_DOWN } else { crate::control::icon::CHEVRON_RIGHT };
         ui.painter().text(pos2(f.x + f.w - 8.0, cap + 5.0), Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), if response.hovered() { TEXT } else { MUTED });
     }
     f.end = cap + 10.0;
@@ -762,7 +762,7 @@ pub fn corners(p: &WidgetProps, kind: Kind, key: &str) -> [Option<f32>; 4] {
 /// its ⚙. The values written to `key` (all) and « radii » (each, once they differ).
 #[allow(clippy::too_many_arguments)]
 pub fn border_radius(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, key: &'static str, locked_default: bool, copy: bool) {
-    use crate::setup_kit::icon;
+    use crate::control::icon;
     let node = ctx.id;
     let lock_id = Id::new(("ff-radius-locked", node, key));
     let mut locked = ui.data(|d| d.get_temp::<bool>(lock_id)).unwrap_or(locked_default);
@@ -779,7 +779,7 @@ pub fn border_radius(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, key: &'stati
     for (i, (glyph, tip)) in icons.iter().enumerate() {
         let c = pos2(right - 15.0 - 30.0 * (n - 1 - i) as f32, cap + 5.5);
         let response = ui.interact(Rect::from_center_size(c, vec2(22.0, 22.0)), Id::new(("ff-radius-icon", node, key, i)), Sense::click()).on_hover_text(*tip);
-        ui.painter().text(c, Align2::CENTER_CENTER, glyph.to_string(), crate::setup_kit::lucide(14.0), if response.hovered() { TEXT } else { MUTED });
+        ui.painter().text(c, Align2::CENTER_CENTER, glyph.to_string(), crate::control::lucide(14.0), if response.hovered() { TEXT } else { MUTED });
         if *tip == "Reset Border Radius" && response.clicked() { reset = true; }
     }
     let well = if copy { Rect::from_min_size(pos2(f.x + 111.0 - narrow, cap - 6.0), vec2(78.0, 23.0)) } else { Rect::from_min_size(pos2(f.x + 132.0, cap - 6.0), vec2(80.0, 23.0)) };
@@ -789,7 +789,7 @@ pub fn border_radius(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, key: &'stati
         let on = locked == value;
         let response = ui.interact(cell, Id::new(("ff-radius-lock", node, key, i)), Sense::click()).on_hover_text(tip);
         if on { ui.painter().rect_filled(cell, 6, PANEL); }
-        ui.painter().text(cell.center(), Align2::CENTER_CENTER, glyph.to_string(), crate::setup_kit::lucide(14.0), if on || response.hovered() { TEXT } else { MUTED });
+        ui.painter().text(cell.center(), Align2::CENTER_CENTER, glyph.to_string(), crate::control::lucide(14.0), if on || response.hovered() { TEXT } else { MUTED });
         if response.clicked() { locked = value; }
     }
     ui.data_mut(|d| d.insert_temp(lock_id, locked));
@@ -905,7 +905,7 @@ pub fn bold_switch(ui: &mut Ui, f: &mut Form, id: Id, title: &str, on: bool, che
     let changed = switch(ui, id, right, cap + 4.5, &mut v).changed();
     if chevron {
         // ⌄ while on (its rows open under it), › off (44-shaderwrapper/05, 06).
-        let chevron = if v { crate::setup_kit::icon::CHEVRON_DOWN } else { crate::setup_kit::icon::CHEVRON_RIGHT };
+        let chevron = if v { crate::control::icon::CHEVRON_DOWN } else { crate::control::icon::CHEVRON_RIGHT };
         ui.painter().text(pos2(f.x + f.w - 8.0, cap + 5.0), Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
     }
     changed.then_some(v)

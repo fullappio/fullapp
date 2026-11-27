@@ -575,8 +575,8 @@ pub fn panel_width(window: f32) -> f32 {
 
 /// The File Explorer and Widget Tree cards as FlutterFlow Studio 7.2.44 draws them (evidence/parite/explorer, project
 /// mytesta, 1600 × 1000): two cards 8 apart sharing the column (45-501 and 509-966), 16181b with a 2e333a edge, 12 round.
-pub const CARD_FILL: Color32 = crate::app_details::PANEL;
-pub const CARD_EDGE: Color32 = crate::setup_kit::POPUP_EDGE;
+pub const CARD_FILL: Color32 = crate::control::PANEL;
+pub const CARD_EDGE: Color32 = crate::control::SWITCH_OFF;
 const EXPLORER_CARD_GAP: f32 = 8.0;
 /// The explorer card's width in a 1600-point window (card 52-372): the left column's width for this tab.
 pub const EXPLORER_PANEL_WIDTH: f32 = 330.0;
@@ -614,10 +614,10 @@ pub fn tip_at(ui: &Ui, response: &egui::Response, tip: &str, at: egui::Pos2, ali
     let now = ui.input(|i| i.time);
     let since = ui.ctx().data_mut(|d| *d.get_temp_mut_or_insert_with(since_id, || now));
     if now - since < 0.5 { ui.ctx().request_repaint(); return; }
-    crate::setup_kit::tooltip_rich(ui.ctx(), at, align, response.id, &[(tip, crate::setup_kit::TEXT)], wrap);
+    crate::control::tooltip_rich(ui.ctx(), at, align, response.id, &[(tip, crate::control::TEXT)], wrap);
 }
 
-fn lucide(size: f32) -> FontId { crate::setup_kit::lucide(size) }
+fn lucide(size: f32) -> FontId { crate::control::lucide(size) }
 
 /// A card of the column: its fill, edge and corners, and a child Ui on its inside (10 in).
 fn panel_card(ui: &mut Ui, rect: egui::Rect, id: &str, add: impl FnOnce(&mut Ui, egui::Rect)) {
@@ -716,7 +716,7 @@ pub fn add_menu(app: &mut FlowApp, button: &egui::Response, anchor: egui::Rect) 
             if i == 4 { ui.painter().text(egui::pos2(menu.left() + 19.0, row.center().y), Align2::CENTER_CENTER, '\u{e0d9}'.to_string(), lucide(15.0), MUTED); }
             else { paint_icon(ui, egui::pos2(menu.left() + 19.0, row.center().y), *glyph, 16.0, MUTED); }
             ui.painter().text(egui::pos2(menu.left() + 38.0, row.center().y), Align2::LEFT_CENTER, *label, font.clone(), text);
-            if *more { ui.painter().text(egui::pos2(menu.right() - 14.0, row.center().y), Align2::CENTER_CENTER, crate::setup_kit::icon::CHEVRON_RIGHT.to_string(), lucide(14.0), MUTED); }
+            if *more { ui.painter().text(egui::pos2(menu.right() - 14.0, row.center().y), Align2::CENTER_CENTER, crate::control::icon::CHEVRON_RIGHT.to_string(), lucide(14.0), MUTED); }
             response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, *label));
             if response.clicked() && !more {
                 if i == 3 {

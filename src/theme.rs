@@ -12,7 +12,7 @@ use crate::project_setting as setting;
 use egui::{vec2, Color32, RichText, Stroke, Ui};
 
 fn lucide(size: f32) -> egui::FontId { egui::FontId::new(size, egui::FontFamily::Name("lucide-light".into())) }
-fn bold(size: f32) -> egui::FontId { crate::settings_ui::bold(size) }
+fn bold(size: f32) -> egui::FontId { crate::control::bold(size) }
 
 /// Defaults the original shows for a new project (Spacing xs–xl, Corner radius sm–full,
 /// Shadows sm–xl as y offset and blur).
@@ -64,8 +64,8 @@ fn section(ui: &mut Ui, id: &str, title: &str, count: Option<usize>, icons: &[(c
     let mut open = ui.data(|d| d.get_temp::<bool>(key).unwrap_or(default_open));
     let mut clicked = None;
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), egui::Sense::click());
-    if rule { ui.painter().line_segment([rect.left_top() + vec2(-12.0, 0.5), rect.right_top() + vec2(12.0, 0.5)], Stroke::new(1.0, crate::setup_kit::RULE)); }
-    let galley = ui.painter().layout_no_wrap(title.to_string(), crate::setup_kit::semibold(13.0), TEXT);
+    if rule { ui.painter().line_segment([rect.left_top() + vec2(-12.0, 0.5), rect.right_top() + vec2(12.0, 0.5)], Stroke::new(1.0, crate::control::RULE)); }
+    let galley = ui.painter().layout_no_wrap(title.to_string(), crate::control::semibold(13.0), TEXT);
     let width = galley.size().x;
     ui.painter().galley(egui::pos2(rect.left() + 4.0, rect.center().y + 0.5 - galley.size().y / 2.0), galley, TEXT);
     if let Some(count) = count {
@@ -96,7 +96,7 @@ fn section(ui: &mut Ui, id: &str, title: &str, count: Option<usize>, icons: &[(c
         let active = ui.data(|d| d.get_temp::<bool>(active_key).unwrap_or(false));
         let long = hover_start.is_some_and(|t| now - t > 0.45);
         let well = active || long;
-        if well { ui.painter().rect_filled(r, 8, crate::app_details::MENU_HIGHLIGHT); }
+        if well { ui.painter().rect_filled(r, 8, crate::control::MENU_HIGHLIGHT); }
         let color = if *accent { ACCENT_HI } else if well { TEXT } else { MUTED };
         ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, glyph.to_string(), lucide(13.0), color);
         if long { tooltip(ui, r.center(), tip); }
@@ -114,7 +114,7 @@ fn tooltip(ui: &Ui, center: egui::Pos2, text: &str) {
     let pos = egui::pos2(center.x - size.x / 2.0, center.y + 24.0);
     egui::Area::new(egui::Id::new(("theme-tip", text))).order(egui::Order::Tooltip).fixed_pos(pos).interactable(false).show(ui.ctx(), |ui| {
         let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
-        ui.painter().rect(rect, 8, PANEL, Stroke::new(1.0, crate::app_details::TIP_BORDER), egui::StrokeKind::Inside);
+        ui.painter().rect(rect, 8, PANEL, Stroke::new(1.0, crate::control::TIP_BORDER), egui::StrokeKind::Inside);
         ui.painter().galley(egui::pos2(rect.center().x - galley.size().x / 2.0, rect.center().y - galley.size().y / 2.0), galley, TEXT);
     });
 }
@@ -125,12 +125,12 @@ fn group(ui: &mut Ui, id: &str, title: &str, colors: &[[u8; 4]], default_open: b
     let mut open = ui.data(|d| d.get_temp::<bool>(key).unwrap_or(default_open));
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), egui::Sense::click());
     ui.painter().text(rect.left_center() - vec2(4.5, 0.0), egui::Align2::CENTER_CENTER, if open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT }.to_string(), lucide(12.0), MUTED);
-    ui.painter().text(rect.left_center() + vec2(4.0, 0.5), egui::Align2::LEFT_CENTER, title, crate::setup_kit::semibold(12.0), TEXT);
+    ui.painter().text(rect.left_center() + vec2(4.0, 0.5), egui::Align2::LEFT_CENTER, title, crate::control::semibold(12.0), TEXT);
     ui.painter().text(rect.right_center() - vec2(4.0, 0.0), egui::Align2::RIGHT_CENTER, colors.len().to_string(), egui::FontId::proportional(12.5), MUTED);
     if !open {
         for (i, c) in colors.iter().rev().enumerate() {
             let center = rect.right_center() - vec2(24.0 + i as f32 * 9.0, 0.0);
-            ui.painter().circle(center, 4.5, crate::render::c32(*c), Stroke::new(1.0, crate::settings_ui::CARD_FILL));
+            ui.painter().circle(center, 4.5, crate::render::c32(*c), Stroke::new(1.0, crate::control::EDITOR_CARD_FILL));
         }
     }
     if response.clicked() { open = !open; ui.data_mut(|d| d.insert_temp(key, open)); }
@@ -155,7 +155,7 @@ fn color_row(ui: &mut Ui, name: &mut String, editable: bool, rgba: &mut [u8; 4],
     // The original's row: the field's edges at 199-356 in the 1500-wide capture (row 3 narrower than the scroll's).
     let full = ui.available_width();
     let field_w = 158.0_f32.min(full * 0.55);
-    crate::settings_ui::row(ui, 36.0, |ui| {
+    crate::control::horizontal(ui, 36.0, |ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
         let label_w = full - field_w - 7.0;
         if editable {
@@ -170,9 +170,9 @@ fn color_row(ui: &mut Ui, name: &mut String, editable: bool, rgba: &mut [u8; 4],
             resp.on_hover_text(name.as_str());
         }
         let (rect, response) = ui.allocate_exact_size(vec2(field_w, 29.0), egui::Sense::click());
-        ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, crate::setup_kit::FIELD_EDGE), egui::StrokeKind::Inside);
+        ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, crate::control::FIELD_BORDER), egui::StrokeKind::Inside);
         let swatch = egui::Rect::from_center_size(rect.left_center() + vec2(15.0, 0.0), vec2(16.0, 16.0));
-        ui.painter().rect(swatch, 3, crate::render::c32(*rgba), Stroke::new(1.0, crate::setup_kit::FIELD_EDGE), egui::StrokeKind::Inside);
+        ui.painter().rect(swatch, 3, crate::render::c32(*rgba), Stroke::new(1.0, crate::control::FIELD_BORDER), egui::StrokeKind::Inside);
         ui.painter().text(rect.left_center() + vec2(31.0, 0.0), egui::Align2::LEFT_CENTER, format!("#{:02X}{:02X}{:02X}", rgba[0], rgba[1], rgba[2]), egui::FontId::proportional(13.0), TEXT);
         ui.painter().text(rect.right_center() - vec2(9.0, 0.0), egui::Align2::RIGHT_CENTER, format!("{}%", (rgba[3] as f32 / 255.0 * 100.0).round()), egui::FontId::proportional(12.0), MUTED);
         egui::Popup::menu(&response).show(|ui| {
@@ -212,7 +212,7 @@ fn flyout(ctx: &egui::Context, id: &str, anchor: egui::Rect, title: &str, width:
     let screen = ctx.content_rect();
     let pos = egui::pos2(anchor.right() + 10.0, anchor.top().min(screen.bottom() - 330.0).max(screen.top() + 40.0));
     egui::Area::new(egui::Id::new(("theme-flyout", id))).order(egui::Order::Foreground).fixed_pos(pos).show(ctx, |ui| {
-        egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, crate::settings_ui::CARD_BORDER)).corner_radius(10)
+        egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, crate::control::EDITOR_CARD_BORDER)).corner_radius(10)
             .inner_margin(egui::Margin::same(14)).show(ui, |ui| {
                 ui.set_width(width);
                 ui.horizontal(|ui| {
@@ -225,7 +225,7 @@ fn flyout(ctx: &egui::Context, id: &str, anchor: egui::Rect, title: &str, width:
                 });
                 ui.add_space(4.0);
                 let r = ui.available_rect_before_wrap();
-                ui.painter().line_segment([r.left_top() - vec2(14.0, 0.0), r.right_top() + vec2(14.0, 0.0)], Stroke::new(1.0, crate::settings_ui::CARD_BORDER));
+                ui.painter().line_segment([r.left_top() - vec2(14.0, 0.0), r.right_top() + vec2(14.0, 0.0)], Stroke::new(1.0, crate::control::EDITOR_CARD_BORDER));
                 ui.add_space(10.0);
                 content(ui);
             });
@@ -250,9 +250,9 @@ fn theme_color_choice(p: &mut Project, ui: &mut Ui, key: &setting::Key, label: &
         let names: Vec<String> = p.theme.colors.iter().map(|c| c.name.clone()).collect();
         let swatch = p.theme.colors.iter().find(|c| c.name == value).map(|c| crate::render::c32(c.light));
         let shown = if value.is_empty() { "Unset".to_string() } else { value.clone() };
-        let response = crate::settings_ui::select_box(ui, width, None, &format!("     {shown}"), value.is_empty());
+        let response = crate::control::glyph_select_box(ui, width, None, &format!("     {shown}"), value.is_empty());
         let sw = egui::Rect::from_center_size(response.rect.left_center() + vec2(14.0, 0.0), vec2(13.0, 13.0));
-        ui.painter().rect(sw, 3, swatch.unwrap_or(Color32::TRANSPARENT), Stroke::new(1.0, crate::settings_ui::FIELD_BORDER), egui::StrokeKind::Inside);
+        ui.painter().rect(sw, 3, swatch.unwrap_or(Color32::TRANSPARENT), Stroke::new(1.0, crate::control::EDITOR_FIELD_BORDER), egui::StrokeKind::Inside);
         egui::Popup::menu(&response).show(|ui| {
             ui.selectable_value(&mut value, String::new(), "Unset");
             for n in &names { ui.selectable_value(&mut value, n.clone(), n); }
@@ -265,7 +265,7 @@ fn design_flyout(app: &mut FlowApp, ctx: &egui::Context, which: &str, anchor: eg
     let p = app.project.scope();
     match which {
         "Design library" => flyout(ctx, which, anchor, "Design library", 230.0, |ui| {
-            crate::settings_ui::note(ui, "Use a design system library to share one theme across projects. While connected, the theme here is read-only.");
+            crate::control::note(ui, "Use a design system library to share one theme across projects. While connected, the theme here is read-only.");
             ui.add_space(8.0);
             egui::Frame::new().fill(PANEL2).corner_radius(8).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -273,12 +273,12 @@ fn design_flyout(app: &mut FlowApp, ctx: &egui::Context, which: &str, anchor: eg
             });
         }),
         "Breakpoints" => flyout(ctx, which, anchor, "Breakpoints", 310.0, |ui| {
-            crate::settings_ui::note(ui, "The widest screen, in pixels, each layout applies to. Used by responsive visibility and typography.");
+            crate::control::note(ui, "The widest screen, in pixels, each layout applies to. Used by responsive visibility and typography.");
             ui.add_space(8.0);
             let b = &mut p.theme.breakpoints;
             let mut values = [b.small, b.medium, b.large];
             for (i, (glyph, label)) in [('\u{e163}', "Mobile"), ('\u{e17e}', "Tablet"), ('\u{e1cd}', "Tablet (landscape)")].iter().enumerate() {
-                crate::settings_ui::row(ui, 32.0, |ui| {
+                crate::control::horizontal(ui, 32.0, |ui| {
                     ui.label(RichText::new(glyph.to_string()).font(lucide(13.0)).color(MUTED));
                     ui.label(RichText::new(*label).size(13.5).color(TEXT));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -287,7 +287,7 @@ fn design_flyout(app: &mut FlowApp, ctx: &egui::Context, which: &str, anchor: eg
                     });
                 });
             }
-            crate::settings_ui::row(ui, 28.0, |ui| {
+            crate::control::horizontal(ui, 28.0, |ui| {
                 ui.label(RichText::new('\u{e11d}'.to_string()).font(lucide(13.0)).color(MUTED));
                 ui.label(RichText::new("Desktop").size(13.5).color(TEXT));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { ui.label(RichText::new("everything wider").size(12.5).color(MUTED)); });
@@ -325,11 +325,11 @@ fn design_flyout(app: &mut FlowApp, ctx: &egui::Context, which: &str, anchor: eg
                 ui.add_space(4.0);
             }
             for (key, label) in [(setting::theme::SCROLLBAR_ALWAYS, "Thumb always visible"), (setting::theme::SCROLLBAR_HORIZONTAL, "Horizontal scrollbar always visible"), (setting::theme::SCROLLBAR_INTERACTIVE, "Interactive")] {
-                crate::settings_ui::row(ui, 24.0, |ui| {
+                crate::control::horizontal(ui, 24.0, |ui| {
                     ui.label(RichText::new(label).size(12.5).color(TEXT));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let mut on = key.on(p);
-                        if crate::settings_ui::switch(ui, &mut on, label).changed() { key.set(p, on); }
+                        if crate::control::toggle(ui, &mut on, label).changed() { key.set(p, on); }
                     });
                 });
             }
@@ -343,20 +343,20 @@ fn design_flyout(app: &mut FlowApp, ctx: &egui::Context, which: &str, anchor: eg
             setting_field(p, ui, &setting::theme::REFRESH_STROKE, "Stroke width", "", 107.0);
         }),
         "Date & time picker" => flyout(ctx, which, anchor, "Date & time picker", 230.0, |ui| {
-            crate::settings_ui::row(ui, 24.0, |ui| {
+            crate::control::horizontal(ui, 24.0, |ui| {
                 ui.label(RichText::new("Use legacy date/time picker").size(12.5).color(TEXT));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let mut on = setting::theme::LEGACY_DATE_PICKER.on(p);
-                    if crate::settings_ui::switch(ui, &mut on, "Use legacy date/time picker").changed() { setting::theme::LEGACY_DATE_PICKER.set(p, on); }
+                    if crate::control::toggle(ui, &mut on, "Use legacy date/time picker").changed() { setting::theme::LEGACY_DATE_PICKER.set(p, on); }
                 });
             });
         }),
         _ => flyout(ctx, which, anchor, "Material theme", 180.0, |ui| {
-            crate::settings_ui::row(ui, 24.0, |ui| {
+            crate::control::horizontal(ui, 24.0, |ui| {
                 ui.label(RichText::new("Use Material 3 theme").size(12.5).color(TEXT));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let mut on = setting::theme::MATERIAL3.on(p);
-                    if crate::settings_ui::switch(ui, &mut on, "Use Material 3 theme").changed() { setting::theme::MATERIAL3.set(p, on); }
+                    if crate::control::toggle(ui, &mut on, "Use Material 3 theme").changed() { setting::theme::MATERIAL3.set(p, on); }
                 });
             });
         }),
@@ -365,15 +365,15 @@ fn design_flyout(app: &mut FlowApp, ctx: &egui::Context, which: &str, anchor: eg
 
 pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
     let project_id = app.project.initial_page;
-    ui.label(RichText::new("Theme").font(crate::setup_kit::semibold(14.0)).color(TEXT));
+    ui.label(RichText::new("Theme").font(crate::control::semibold(14.0)).color(TEXT));
     ui.add_space(13.0);
     let search = ui.add_sized([ui.available_width(), 33.0], egui::TextEdit::singleline(&mut app.schema.theme_search).hint_text("Search theme")
         .background_color(Color32::TRANSPARENT).vertical_align(egui::Align::Center).margin(egui::Margin { left: 40, right: 8, top: 0, bottom: 0 }));
     ui.painter().text(search.rect.left_center() + vec2(22.0, 0.0), egui::Align2::CENTER_CENTER, '\u{e151}'.to_string(), lucide(24.0), MUTED);
-    ui.painter().rect_stroke(search.rect, 8, Stroke::new(1.0, crate::setup_kit::FIELD_EDGE), egui::StrokeKind::Inside);
+    ui.painter().rect_stroke(search.rect, 8, Stroke::new(1.0, crate::control::FIELD_BORDER), egui::StrokeKind::Inside);
     ui.add_space(2.0);
     let (start_rect, start) = ui.allocate_exact_size(vec2(ui.available_width(), 31.0), egui::Sense::click());
-    ui.painter().rect(start_rect, 6, if start.hovered() { crate::app_details::MENU_HIGHLIGHT } else { Color32::TRANSPARENT }, Stroke::new(1.0, crate::setup_kit::FIELD_EDGE), egui::StrokeKind::Inside);
+    ui.painter().rect(start_rect, 6, if start.hovered() { crate::control::MENU_HIGHLIGHT } else { Color32::TRANSPARENT }, Stroke::new(1.0, crate::control::FIELD_BORDER), egui::StrokeKind::Inside);
     ui.painter().text(start_rect.left_center() + vec2(17.0, 0.0), egui::Align2::CENTER_CENTER, '\u{e412}'.to_string(), lucide(15.0), ACCENT_HI);
     ui.painter().text(start_rect.left_center() + vec2(33.0, 0.0), egui::Align2::LEFT_CENTER, "Start from...", egui::FontId::proportional(13.2), TEXT);
     ui.painter().text(start_rect.right_center() - vec2(17.5, 0.0), egui::Align2::CENTER_CENTER, LUCIDE_CHEVRON_DOWN.to_string(), lucide(14.0), MUTED);
@@ -410,12 +410,12 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                 None => {}
             }
             if open {
-                crate::settings_ui::row(ui, 32.0, |ui| {
+                crate::control::horizontal(ui, 32.0, |ui| {
                     ui.add_space(4.0);
                     ui.label(RichText::new("Dark mode").size(13.0).color(MUTED));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.add_space(4.0);
-                        crate::settings_ui::switch(ui, &mut *app.project.part(|p| &mut p.theme.dark_mode_supported), "Dark mode");
+                        crate::control::toggle(ui, &mut *app.project.part(|p| &mut p.theme.dark_mode_supported), "Dark mode");
                     });
                 });
                 let dark = app.schema.theme_dark;
@@ -453,7 +453,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), egui::Sense::click());
                     ui.painter().text(rect.left_center() - vec2(4.5, 0.0), egui::Align2::CENTER_CENTER, if style_open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT }.to_string(), lucide(12.0), MUTED);
                     ui.painter().text(rect.left_center() + vec2(3.0, 0.0), egui::Align2::LEFT_CENTER, &style.name,
-                        if style.bold { crate::setup_kit::semibold(12.0) } else { egui::FontId::proportional(13.0) }, TEXT);
+                        if style.bold { crate::control::semibold(12.0) } else { egui::FontId::proportional(13.0) }, TEXT);
                     let family = if style.heading_font { &heading } else { &body };
                     ui.painter().text(rect.right_center() - vec2(4.0, 0.0), egui::Align2::RIGHT_CENTER, format!("{family} · {}", style.size.round()), egui::FontId::proportional(12.0), MUTED);
                     if response.clicked() { style_open = !style_open; ui.data_mut(|d| d.insert_temp(key, style_open)); }
@@ -500,7 +500,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                 let mut next = rows.clone();
                 for (i, row) in next.iter_mut().enumerate() {
                     row.resize(2, String::new());
-                    crate::settings_ui::row(ui, 34.0, |ui| {
+                    crate::control::horizontal(ui, 34.0, |ui| {
                         ui.add_space(4.0);
                         ui.add_sized([ui.available_width() - 132.0, 26.0], egui::TextEdit::singleline(&mut row[0]).frame(false).text_color(MUTED).id_salt((key.name(), i, 0)));
                         ui.add_sized([126.0, 28.0], egui::TextEdit::singleline(&mut row[1]).vertical_align(egui::Align::Center).id_salt((key.name(), i, 1)));
@@ -582,13 +582,13 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
     if start_open {
         let menu_rect = egui::Rect::from_min_size(egui::pos2(start_rect.left(), start_rect.bottom() + 4.0), egui::vec2(start_rect.width(), 107.0));
         egui::Area::new(egui::Id::new("theme-start-menu")).order(egui::Order::Foreground).fixed_pos(menu_rect.min).show(ui.ctx(), |ui| {
-            egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, crate::settings_ui::CARD_BORDER)).corner_radius(8)
+            egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, crate::control::EDITOR_CARD_BORDER)).corner_radius(8)
                 .inner_margin(egui::Margin { left: 0, right: 0, top: 4, bottom: 2 }).show(ui, |ui| {
                     ui.set_width(menu_rect.width());
                     ui.spacing_mut().item_spacing.y = 0.0;
                     for (glyph, label) in [('\u{e59f}', "Explore theme presets"), ('\u{e1dd}', "Import from Coolors"), ('\u{e0f6}', "Extract from image")] {
                         let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 33.0), egui::Sense::click());
-                        if response.hovered() { ui.painter().rect_filled(rect, 6, crate::app_details::MENU_HIGHLIGHT); }
+                        if response.hovered() { ui.painter().rect_filled(rect, 6, crate::control::MENU_HIGHLIGHT); }
                         ui.painter().text(egui::pos2(rect.left() + 19.5, rect.center().y), egui::Align2::CENTER_CENTER, glyph.to_string(), lucide(16.0), MUTED);
                         ui.painter().text(egui::pos2(rect.left() + 38.0, rect.center().y), egui::Align2::LEFT_CENTER, label, egui::FontId::proportional(13.0), TEXT);
                         if response.clicked() { action = Some(label); }
@@ -641,11 +641,11 @@ fn matches(query: &str, text: &str) -> bool {
 /// "Primary ………… [Inter Tight ⌄]"
 fn font(ui: &mut Ui, label: &str, value: &mut String) {
     let full = ui.available_width();
-    crate::settings_ui::row(ui, 36.0, |ui| {
+    crate::control::horizontal(ui, 36.0, |ui| {
         ui.add_space(4.0);
         let (r, _) = ui.allocate_exact_size(vec2(full - 173.0, 28.0), egui::Sense::hover());
         ui.painter().text(r.left_center(), egui::Align2::LEFT_CENTER, label, egui::FontId::proportional(13.0), MUTED);
-        let response = crate::settings_ui::font_box(ui, 158.0, value.as_str());
+        let response = crate::control::font_box(ui, 158.0, value.as_str());
         egui::Popup::menu(&response).show(|ui| {
             for name in crate::left::FONTS { ui.selectable_value(value, name.to_string(), *name); }
         });

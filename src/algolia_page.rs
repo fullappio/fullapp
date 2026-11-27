@@ -9,8 +9,8 @@
 use crate::app::{FlowApp, LeftTab};
 use crate::model::Project;
 use crate::project_setting::algolia;
-use crate::setup_kit::flow::{self as kit, body, glyph, semibold, space, text, FieldOptions, BODY, MUTED, NOTE, TEXT};
-use crate::setup_kit::integration::labeled_field;
+use crate::control::{self as kit, regular, icon, semibold, space, text, FieldOptions, BODY, MUTED, NOTE, TEXT};
+use crate::setting_control::labeled_field;
 use egui::{pos2, vec2, Align2, Id, Rect, Ui};
 
 pub const DOCS: &str = "https://docs.flutterflow.io/integrations/search/algolia-search/";
@@ -33,8 +33,8 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     let mut configure = false;
     kit::page(ui, "algolia-scroll", |ui, _card, x| {
         let o = ui.cursor().top() - 48.5;
-        kit::header_chips(ui, x, "Algolia", &[(glyph::PLAY, "Tutorial", TUTORIAL), (glyph::BOOK_OPEN, "Docs", DOCS)], &[("Add search to your app with Algolia.", None)]);
-        let right = x + crate::setup_kit::flow::WIDE;
+        kit::header_chips(ui, x, "Algolia", &[(icon::PLAY, "Tutorial", TUTORIAL), (icon::BOOK_OPEN, "Docs", DOCS)], &[("Add search to your app with Algolia.", None)]);
+        let right = x + crate::control::WIDE;
         let p = app.project.scope();
         if p.collections.is_empty() {
             kit::goto(ui, o + 140.5);
@@ -42,9 +42,9 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             let card = Rect::from_min_max(pos2(x, r.top()), pos2(right, r.bottom()));
             kit::card_frame(ui, card);
             let cx = card.center().x;
-            text(ui, pos2(cx, card.top() + 66.5), Align2::CENTER_CENTER, &glyph::DATABASE.to_string(), kit::lucide(24.0), MUTED);
+            text(ui, pos2(cx, card.top() + 66.5), Align2::CENTER_CENTER, &icon::DATABASE.to_string(), kit::lucide(24.0), MUTED);
             text(ui, pos2(cx, card.top() + 102.5), Align2::CENTER_CENTER, "No Collections Created", semibold(14.5), TEXT);
-            text(ui, pos2(cx, card.top() + 129.5), Align2::CENTER_CENTER, "Create a Firestore collection to index it with Algolia.", body(BODY), MUTED);
+            text(ui, pos2(cx, card.top() + 129.5), Align2::CENTER_CENTER, "Create a Firestore collection to index it with Algolia.", regular(BODY), MUTED);
             let b = Rect::from_center_size(pos2(cx, card.top() + 171.5), vec2(160.0, 31.0));
             if kit::button(ui, b, '\0', "Configure Firestore", Id::new("algolia-configure-firestore")) { configure = true; }
             space(ui, 30.0);
@@ -70,10 +70,10 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
                 let cy = top + 98.5 + i as f32 * 30.0;
                 let checked = rows.iter().any(|r| r.first() == Some(name));
                 // The row lights under the pointer, as the original's.
-                let w = ui.fonts_mut(|f| f.layout_no_wrap(name.clone(), body(BODY), TEXT)).size().x;
+                let w = ui.fonts_mut(|f| f.layout_no_wrap(name.clone(), regular(BODY), TEXT)).size().x;
                 let hit = Rect::from_min_max(pos2(x + 31.0, cy - 16.0), pos2(x + 31.0 + 31.0 + w + 9.0, cy + 16.0));
                 if ui.rect_contains_pointer(hit) { ui.painter().rect_filled(hit, 6, kit::MENU_HIGHLIGHT); }
-                if let (_, Some(nv)) = kit::checkbox(ui, x + 35.0, cy, Id::new(("algolia-index", name.as_str())), name, body(BODY), TEXT, checked) {
+                if let (_, Some(nv)) = kit::checkbox(ui, x + 35.0, cy, Id::new(("algolia-index", name.as_str())), name, regular(BODY), TEXT, checked) {
                     if nv { rows.push(vec![name.clone(), name.clone()]); } else { rows.retain(|r| r.first() != Some(name)); }
                 }
             }

@@ -12,7 +12,8 @@
 //! (and leaves it on: an error stays after Push is turned off). FullApp leaves the Permissions page alone: the banner
 //! says what to do and opens it.
 use crate::app::FlowApp;
-use crate::setup_kit::app::*;
+use crate::control::*;
+use crate::setting_control::open_section;
 use crate::model::Project;
 use crate::project_setting as setting;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
@@ -128,11 +129,11 @@ exports.sendScheduledPushNotifications = functions.pubsub
 // ------------------------------------------------------------------------------------------------ the page
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
-    crate::setup_kit::app::page(ui, "push-notifications-scroll", |ui, card, x| content(app, ui, card, x));
+    crate::control::page(ui, "push-notifications-scroll", |ui, card, x| content(app, ui, card, x));
 }
 
 fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
-    header(ui, x, "Push Notifications", &[(icon::PLAY, "Tutorial", TUTORIAL), (icon::BOOK_OPEN, "Docs", DOCS)],
+    app_header(ui, x, "Push Notifications", &[(icon::PLAY, "Tutorial", TUTORIAL), (icon::BOOK_OPEN, "Docs", DOCS)],
         "Allow users to receive push notifications inside of your app. Setup only takes a few steps.");
     space(ui, 12.5);
     let p = app.project.scope();
@@ -149,7 +150,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
         space(ui, 5.5);
         let r = row(ui, 32.0);
         let current = GRANULARITIES.iter().position(|g| *g == granularity(p));
-        if let Some(i) = select(ui, Rect::from_min_size(pos2(x, r.top()), vec2(360.0, 32.0)), Id::new(setting::push::GRANULARITY.name()), current, &GRANULARITIES, "1 Hour") {
+        if let Some(i) = select_hint(ui, Rect::from_min_size(pos2(x, r.top()), vec2(360.0, 32.0)), Id::new(setting::push::GRANULARITY.name()), current, &GRANULARITIES, "1 Hour") {
             setting::push::GRANULARITY.set(p, GRANULARITIES[i]);
         }
         space(ui, 6.5);
@@ -162,7 +163,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     }
     if !prompt {
         space(ui, 7.0);
-        let (_, clicked) = banner(ui, x, Banner::Info, PERMISSION_BANNER, "Open Permissions", Id::new("push-open-permissions"));
+        let (_, clicked) = notice(ui, x, NoticeStyle { semibold_link: true, ..NoticeStyle::INFO }, PERMISSION_BANNER, "Open Permissions", Id::new("push-open-permissions"));
         if clicked { open_section(app, "Permissions"); }
         space(ui, 12.0);
     } else {
@@ -170,36 +171,6 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     }
     rule(ui, card);
     deployment(app, ui, x);
-}
-
-/// The kit's banner (crate::setup_kit::app::banner) with the link semibold, as « Open Permissions » is drawn.
-/// A banner at `x` (its height 40, its width its text's): ⚠ (or ⓘ) then `message`, then a bold `link` in the
-/// banner's colour (none: ""). Its rect and whether the link was clicked.
-fn banner(ui: &mut Ui, x: f32, kind: Banner, message: &str, link: &str, id: Id) -> (Rect, bool) {
-    let r = row(ui, 40.0);
-    let (fill, edge, color, glyph) = match kind {
-        Banner::Warning => (WARN_FILL, WARN_EDGE, WARN, icon::TRIANGLE_ALERT),
-        Banner::Info => (Color32::from_rgb(0x1B, 0x1B, 0x2A), Color32::from_rgb(0x2F, 0x2C, 0x5C), Color32::from_rgb(0xAE, 0xA5, 0xFB), icon::INFO),
-    };
-    let msg = ui.painter().layout_no_wrap(message.to_string(), body(BODY), TEXT);
-    let lk = (!link.is_empty()).then(|| ui.painter().layout_no_wrap(link.to_string(), semibold(BODY), color));
-    let w = 38.0 + msg.size().x + lk.as_ref().map(|g| g.size().x + 12.0).unwrap_or(0.0) + 12.0;
-    let rect = Rect::from_min_size(pos2(x, r.top()), vec2(w, 40.0));
-    let p = ui.painter();
-    p.rect(rect, 6, fill, Stroke::new(1.0, edge), StrokeKind::Inside);
-    p.text(pos2(x + 20.0, rect.center().y), Align2::CENTER_CENTER, glyph.to_string(), lucide(15.0), color);
-    let my = rect.center().y - msg.size().y / 2.0;
-    let mx = x + 38.0 + msg.size().x;
-    p.galley(pos2(x + 38.0, my), msg, TEXT);
-    let mut clicked = false;
-    if let Some(g) = lk {
-        let lr = Rect::from_min_size(pos2(mx + 12.0, rect.center().y - g.size().y / 2.0), g.size());
-        p.galley(lr.min, g, color);
-        let resp = ui.interact(lr.expand(3.0), id, Sense::click());
-        if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-        clicked = resp.clicked();
-    }
-    (rect, clicked)
 }
 
 /// « Deployment Status ⌄ » (it folds) and, open, the red « • Not deployed » pill and Deploy at the right.
@@ -219,14 +190,14 @@ fn deployment(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let r = row(ui, 32.0);
     let cy = r.center().y;
     // The pill: 22 high, its text 12 in the danger colour after a dot.
-    let galley = ui.painter().layout_no_wrap("Not deployed".into(), body(NOTE), DANGER);
+    let galley = ui.painter().layout_no_wrap("Not deployed".into(), regular(NOTE), DANGER);
     let pill = Rect::from_min_size(pos2(x, cy - 11.0), vec2(galley.size().x + 32.0, 22.0));
     let p = ui.painter();
     p.rect(pill, 11, DANGER_FILL, Stroke::new(1.0, Color32::from_rgb(0x4A, 0x2A, 0x29)), StrokeKind::Inside);
     p.circle_filled(pos2(pill.left() + 12.0, cy), 2.5, DANGER);
     p.galley(pos2(pill.left() + 21.0, cy - galley.size().y / 2.0), galley, DANGER);
     let button = Rect::from_min_size(pos2(x + WIDE - 96.0, r.top()), vec2(96.0, 32.0));
-    if primary(ui, button, icon::ROCKET, "Deploy", Id::new("push-deploy"), true).clicked() {
+    if primary_button(ui, button, icon::ROCKET, "Deploy", Id::new("push-deploy"), true).clicked() {
         app.toast(DEPLOY_MESSAGE);
     }
     space(ui, 20.0);

@@ -13,7 +13,7 @@
 //! message, a message can be emptied (the field stays red with its warning, Issues lists the permission), a custom
 //! permission opens in the same form when clicked, and the bin's deletion is undone by Undo like any change.
 use crate::app::FlowApp;
-use crate::setup_kit::flow::*;
+use crate::control::*;
 use crate::project_setting as setting;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
@@ -185,25 +185,8 @@ pub fn issues(p: &crate::model::Project) -> Vec<String> {
 
 // ------------------------------------------------------------------------------------------------ the pieces
 
-/// The original's tooltip under its target, centred on it (16 between lines, `pad` inside the edge left and right).
 fn tip_below(ui: &Ui, id: Id, target: Rect, tip_text: &str, pad: f32, gap: f32) {
-    let hovered = ui.rect_contains_pointer(target) && ui.ctx().dragged_id().is_none();
-    let since_id = id.with("tip-since");
-    let now = ui.input(|i| i.time);
-    if !hovered { ui.ctx().data_mut(|d| d.remove::<f64>(since_id)); return; }
-    let since = ui.ctx().data_mut(|d| *d.get_temp_mut_or_insert_with(since_id, || now));
-    if now - since < 0.5 { ui.ctx().request_repaint(); return; }
-    let mut job = egui::text::LayoutJob::simple(tip_text.to_string(), body(TIP), TEXT, 279.0);
-    for s in &mut job.sections { s.format.line_height = Some(LINE); }
-    let galley = ui.fonts_mut(|f| f.layout_job(job));
-    let size = vec2(galley.size().x + 2.0 * pad, galley.size().y + 10.5);
-    let screen = ui.ctx().content_rect();
-    let x = (target.center().x - size.x / 2.0).clamp(screen.left() + 4.0, screen.right() - size.x - 4.0);
-    let rect = Rect::from_min_size(pos2(x.round(), (target.bottom() + gap).round()), size);
-    let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, id.with("tip")));
-    painter.add(egui::epaint::Shadow { offset: [0, 2], blur: 8, spread: 0, color: Color32::from_black_alpha(90) }.as_shape(rect, 4));
-    painter.rect(rect, 4, PANEL, Stroke::new(1.0, TIP_BORDER), StrokeKind::Inside);
-    painter.galley(rect.min + vec2(pad, 5.0), galley, TEXT);
+    tip_with(ui, id, target, tip_text, TipStyle { pad_x: pad, pad_y: 10.5, place: TipPlace::Below { gap, flip: false }, ..TipStyle::ABOVE });
 }
 
 /// An « ⓘ » centred at `center` (lit when hovered), its tooltip under it; its rect.
@@ -214,41 +197,28 @@ fn info_below(ui: &Ui, center: egui::Pos2, id: Id, tooltip: &str) -> Rect {
     r
 }
 
-/// A guideline link: setup_kit::flow's chip, the original's fainter hover; clicked.
-fn guideline(ui: &mut Ui, x: f32, cy: f32, label_text: &str, id: Id) -> (Rect, bool) {
-    let galley = ui.painter().layout_no_wrap(label_text.to_string(), bold(11.6), TEXT);
-    let rect = Rect::from_min_size(pos2(x, cy - 12.0), vec2(galley.size().x + 34.0, 24.0));
-    let resp = ui.interact(rect, id, Sense::click());
-    let p = ui.painter();
-    p.rect(rect, 12, if resp.hovered() { CHIP_HOVER } else { Color32::TRANSPARENT }, Stroke::new(1.0, CHIP_BORDER), StrokeKind::Inside);
-    p.text(pos2(rect.left() + 14.0, cy), Align2::CENTER_CENTER, LUCIDE_BOOK_OPEN.to_string(), lucide(11.5), TEXT);
-    p.galley(pos2(rect.left() + 24.0, cy - galley.size().y / 2.0), galley, TEXT);
-    if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    (rect, resp.clicked())
-}
-
-/// The header: « Permissions », its two guideline links, the subtitle (setup_kit::flow::header's measures).
+/// The header: « Permissions », its two guideline links, the subtitle (control::header's measures).
 fn header(ui: &mut Ui, x: f32) {
     space(ui, 28.5);
     let r = row(ui, 25.0);
     let t = text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Permissions", bold(TITLE), TEXT);
-    let (ios, clicked) = guideline(ui, t.right() + 10.5, r.center().y, "iOS Guidelines", Id::new("perm-ios-guidelines"));
+    let (ios, clicked) = chip_with(ui, t.right() + 10.5, r.center().y, icon::BOOK_OPEN, "iOS Guidelines", Id::new("perm-ios-guidelines"), CHIP_HOVER);
     if clicked { ui.ctx().open_url(egui::OpenUrl::new_tab(IOS_GUIDELINES)); }
-    let (_, clicked) = guideline(ui, ios.right() + 8.5, r.center().y, "Play Store Guidelines", Id::new("perm-play-guidelines"));
+    let (_, clicked) = chip_with(ui, ios.right() + 8.5, r.center().y, icon::BOOK_OPEN, "Play Store Guidelines", Id::new("perm-play-guidelines"), CHIP_HOVER);
     if clicked { ui.ctx().open_url(egui::OpenUrl::new_tab(PLAY_GUIDELINES)); }
     space(ui, 4.0);
     let r = row(ui, 17.0);
-    text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, SUBTITLE_TEXT, body(SUBTITLE), MUTED);
+    text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, SUBTITLE_TEXT, regular(SUBTITLE), MUTED);
 }
 
 /// The height of a message's text wrapped in a field `width` wide.
 fn lines_height(ui: &Ui, s: &str, width: f32) -> f32 {
-    paragraph_height(ui, if s.is_empty() { " " } else { s }, body(BODY), width - 20.0, LINE).max(LINE)
+    paragraph_height(ui, if s.is_empty() { " " } else { s }, regular(BODY), width - 20.0, LINE).max(LINE)
 }
 /// A message field's height: 32, or its lines and 4 above and under.
 fn message_height(ui: &Ui, s: &str, width: f32) -> f32 { (lines_height(ui, s, width) + 8.0).max(FIELD) }
 
-/// The message field: setup_kit::flow::edit_with's, its lines 16 apart, a single line centred (the original's
+/// The message field: control::edit_draft_with's, its lines 16 apart, a single line centred (the original's
 /// TextFormField growing with its text).
 fn message_field(ui: &mut Ui, rect: Rect, id: Id, saved: &str, border: Border) -> Edit {
     let draft_id = id.with("draft");
@@ -259,13 +229,13 @@ fn message_field(ui: &mut Ui, rect: Rect, id: Id, saved: &str, border: Border) -
     let lines = lines_height(ui, &text, rect.width());
     let top = (rect.height() - lines) / 2.0 + if lines > LINE { 2.0 } else { 0.0 };
     let mut layouter = |ui: &Ui, buf: &dyn egui::TextBuffer, wrap: f32| {
-        let mut job = egui::text::LayoutJob::simple(buf.as_str().to_string(), body(BODY), TEXT, wrap);
+        let mut job = egui::text::LayoutJob::simple(buf.as_str().to_string(), regular(BODY), TEXT, wrap);
         for s in &mut job.sections { s.format.line_height = Some(LINE); }
         ui.fonts_mut(|f| f.layout_job(job))
     };
     let te = egui::TextEdit::multiline(&mut text).id(id).frame(false).desired_rows(1)
         .margin(egui::Margin { left: 10, right: 10, top: top.round() as i8, bottom: 0 })
-        .font(body(BODY)).text_color(TEXT).hint_text(egui::RichText::new(HINT).color(MUTED).font(body(BODY)))
+        .font(regular(BODY)).text_color(TEXT).hint_text(egui::RichText::new(HINT).color(MUTED).font(regular(BODY)))
         .layouter(&mut layouter);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Min)));
     let resp = child.add_sized(rect.size(), te);
@@ -289,7 +259,7 @@ fn draw_toast(ctx: &egui::Context) {
     if now - since > 3.0 { ctx.data_mut(|d| d.remove::<(String, f64)>(id)); return; }
     ctx.request_repaint();
     let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, id.with("layer")));
-    let galley = painter.layout_no_wrap(message, body(BODY), TEXT);
+    let galley = painter.layout_no_wrap(message, regular(BODY), TEXT);
     let screen = ctx.content_rect();
     let size = vec2((galley.size().x + 52.0).max(360.0), 44.0);
     let rect = Rect::from_min_size(pos2(screen.right() - size.x - 16.0, screen.bottom() - size.y - 44.0), size);
@@ -313,7 +283,7 @@ fn clear_drafts(ctx: &egui::Context) {
 }
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
-    crate::setup_kit::flow::page(ui, "permissions-scroll", |ui, card, x| content(app, ui, card, x));
+    crate::control::page(ui, "permissions-scroll", |ui, card, x| content(app, ui, card, x));
     draw_toast(ui.ctx());
 }
 
@@ -327,8 +297,8 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     row(ui, HEAD);
     ui.painter().rect_filled(band, egui::CornerRadius { nw: 10, ne: 10, sw: 0, se: 0 }, MENU_HIGHLIGHT);
     let cy = band.center().y + 1.5;
-    text(ui, pos2(x + NAME_X, cy), Align2::LEFT_CENTER, "Permission", body(NOTE), MUTED);
-    let m = text(ui, pos2(x + MESSAGE_X, cy), Align2::LEFT_CENTER, "Permission Message", body(NOTE), MUTED);
+    text(ui, pos2(x + NAME_X, cy), Align2::LEFT_CENTER, "Permission", regular(NOTE), MUTED);
+    let m = text(ui, pos2(x + MESSAGE_X, cy), Align2::LEFT_CENTER, "Permission Message", regular(NOTE), MUTED);
     info_below(ui, pos2(m.right() + 15.0, cy), Id::new("perm-tip-message"), TIP_MESSAGE);
     space(ui, PAD);
     let required = crate::permission::required_permissions(&app.project);
@@ -388,7 +358,7 @@ fn permission_row(app: &mut FlowApp, ui: &mut Ui, x: f32, key: &str, label: &str
     let cy = r.center().y;
     let track = Rect::from_min_size(pos2(x + SWITCH_X, cy - 8.5), vec2(30.0, 17.0));
     switch(ui, track, value);
-    let font = if value { semibold(BODY) } else { body(BODY) };
+    let font = if value { semibold(BODY) } else { regular(BODY) };
     let l = text(ui, pos2(x + NAME_X, cy), Align2::LEFT_CENTER, label, font, if value { TEXT } else { MUTED });
     let resp = ui.interact(track.union(l).expand2(vec2(2.0, 4.0)), Id::new(("perm-switch", key)), Sense::click());
     if forced { tip_below(ui, Id::new(("perm-required", key)), l, TIP_REQUIRED, 8.0, 6.0); }
@@ -398,7 +368,7 @@ fn permission_row(app: &mut FlowApp, ui: &mut Ui, x: f32, key: &str, label: &str
     let e = message_field(ui, field, id, &saved, if empty_error { Border::Error } else { Border::Normal });
     if e.changed { setting::perm::message(key).set(p, e.text.clone()); }
     if empty_error {
-        text(ui, pos2(field.left() + 10.0, field.bottom() + 16.0), Align2::LEFT_CENTER, EMPTY_MESSAGE, body(NOTE), ERROR_TEXT);
+        text(ui, pos2(field.left() + 10.0, field.bottom() + 16.0), Align2::LEFT_CENTER, EMPTY_MESSAGE, regular(NOTE), ERROR_TEXT);
     }
 }
 
@@ -418,9 +388,9 @@ fn custom_row(ui: &mut Ui, x: f32, right: f32, index: usize, r: &[String]) -> Op
     text(ui, pos2(x + NAME_X, area.top() + 16.0), Align2::LEFT_CENTER, "Custom", semibold(BODY), TEXT);
     for (k, (name, value)) in fields.iter().enumerate() {
         let y = area.top() + 15.0 + 50.0 * k as f32;
-        text(ui, pos2(x + MESSAGE_X, y), Align2::LEFT_CENTER, name, body(NOTE), MUTED);
+        text(ui, pos2(x + MESSAGE_X, y), Align2::LEFT_CENTER, name, regular(NOTE), MUTED);
         let w = right - 60.0 - (x + MESSAGE_X);
-        let mut job = egui::text::LayoutJob::simple_singleline(value.to_string(), body(BODY), TEXT);
+        let mut job = egui::text::LayoutJob::simple_singleline(value.to_string(), regular(BODY), TEXT);
         job.wrap = egui::text::TextWrapping { max_width: w, max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
         let galley = ui.painter().layout_job(job);
         ui.painter().galley(pos2(x + MESSAGE_X, y + 20.0 - galley.size().y / 2.0), galley, TEXT);
@@ -439,15 +409,15 @@ fn form_field(ui: &mut Ui, x: f32, right: f32, label_text: &str, tooltip: Option
     allow: fn(char) -> bool, error: Option<&str>) -> Edit {
     let r = row(ui, 0.0);
     let cy = r.top();
-    let l = text(ui, pos2(x + MESSAGE_X, cy), Align2::LEFT_CENTER, label_text, body(BODY), MUTED);
+    let l = text(ui, pos2(x + MESSAGE_X, cy), Align2::LEFT_CENTER, label_text, regular(BODY), MUTED);
     if let Some(t) = tooltip { info_below(ui, pos2(l.right() + 10.5, cy), id.with("tip"), t); }
     space(ui, 13.0);
     let r = row(ui, FIELD);
     let field = Rect::from_min_max(pos2(x + MESSAGE_X, r.top()), pos2(right - 16.0, r.bottom()));
-    let e = edit(ui, field, id, value, hint, allow, Border::Normal);
+    let e = edit_draft(ui, field, id, value, hint, allow, Border::Normal);
     if let Some(error) = error {
         let r = row(ui, 21.0);
-        text(ui, pos2(field.left(), r.top() + 13.0), Align2::LEFT_CENTER, error, body(NOTE), ERROR_TEXT);
+        text(ui, pos2(field.left(), r.top() + 13.0), Align2::LEFT_CENTER, error, regular(NOTE), ERROR_TEXT);
     }
     e
 }

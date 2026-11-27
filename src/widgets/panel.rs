@@ -446,7 +446,7 @@ fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest)
                 });
             }
             if let Some(i) = remove { b.text_shadows.remove(i); }
-            if crate::settings_ui::outlined(ui, Some('\u{e13d}'), "Add Shadow", 30.0).clicked() { b.text_shadows.push([2.0, 2.0, 4.0]); }
+            if crate::control::outlined_button(ui, Some('\u{e13d}'), "Add Shadow", 30.0).clicked() { b.text_shadows.push([2.0, 2.0, 4.0]); }
         }
         Editor::OptionalNumber(prop, salt) => {
             // DoubleValueProperty with no starting value (0x24bbdb0): empty until typed.

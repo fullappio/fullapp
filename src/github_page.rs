@@ -6,7 +6,7 @@
 //! was given (`github.repo`) and says how to push the downloaded code to it. The URL typed isn't saved until Connect,
 //! as the original's. Run "dart fix" is `github.dart_fix` (the project's « applyFixesToGithub »).
 use crate::app::FlowApp;
-use crate::setup_kit::flow::{self as kit, body, glyph, space, text, Border, FieldOptions, BODY, ERROR_TEXT, MUTED, NOTE};
+use crate::control::{self as kit, regular, icon, space, text, Border, FieldOptions, BODY, ERROR_TEXT, MUTED, NOTE};
 use egui::{pos2, vec2, Align2, Id, Rect, Ui};
 
 pub const DOCS: &str = "https://docs.flutterflow.io/exporting/push-to-github/";
@@ -41,14 +41,14 @@ fn emulated_repository(url: &str) -> Result<(), String> {
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     kit::page(ui, "github-scroll", |ui, _card, x| {
         let o = ui.cursor().top() - 48.5;
-        kit::header_chips(ui, x, "GitHub", &[(glyph::BOOK_OPEN, "Docs", DOCS)], &[
+        kit::header_chips(ui, x, "GitHub", &[(icon::BOOK_OPEN, "Docs", DOCS)], &[
             ("Push this project's code to a GitHub repository. Requires the ", None), ("FullApp GitHub App", Some(APP_URL)), (".", None),
         ]);
         kit::goto(ui, o + 140.5);
-        let right = x + crate::setup_kit::flow::WIDE;
+        let right = x + crate::control::WIDE;
         let p = app.project.scope();
         kit::fold_card(ui, Id::new("github-repository"), x, right, "Repository", None, |ui, top| {
-            text(ui, pos2(x + 24.0, top + 67.0), Align2::LEFT_CENTER, "Repository URL", body(NOTE), MUTED);
+            text(ui, pos2(x + 24.0, top + 67.0), Align2::LEFT_CENTER, "Repository URL", regular(NOTE), MUTED);
             let field = Rect::from_min_max(pos2(x + 24.0, top + 77.0), pos2(right - 139.0, top + 108.5));
             let id = Id::new("github-url");
             // The URL typed is kept while the page is open, not in the project, until Connect.
@@ -59,17 +59,17 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             if e.changed || e.left { ui.ctx().data_mut(|d| d.insert_temp(id.with("typed"), value.clone())); }
             let valid = valid_repository(&value);
             let b = Rect::from_min_max(pos2(right - 129.0, top + 77.0), pos2(right - 24.0, top + 108.5));
-            if kit::accent_button(ui, b, '\u{e103}', "Connect", Id::new("github-connect"), valid, body(BODY)).clicked() {
+            if kit::accent_button(ui, b, '\u{e103}', "Connect", Id::new("github-connect"), valid, regular(BODY)).clicked() {
                 match emulated_repository(&value) {
                     Ok(()) => {
                         crate::project_setting::github::REPO.set(p, value.trim().to_string());
-                        crate::setup_kit::show_toast(ui.ctx(), "Repository connected (emulate). Push the downloaded code to it with git.");
+                        crate::control::show_toast(ui.ctx(), "Repository connected (emulate). Push the downloaded code to it with git.");
                     }
-                    Err(error) => crate::setup_kit::show_toast(ui.ctx(), &format!("GitHub emulator: {error}")),
+                    Err(error) => crate::control::show_toast(ui.ctx(), &format!("GitHub emulator: {error}")),
                 }
             }
             if !value.trim().is_empty() && !valid {
-                text(ui, pos2(x + 24.0, top + 126.5), Align2::LEFT_CENTER, INVALID, body(NOTE), ERROR_TEXT);
+                text(ui, pos2(x + 24.0, top + 126.5), Align2::LEFT_CENTER, INVALID, regular(NOTE), ERROR_TEXT);
                 kit::goto(ui, top + 157.5);
             } else {
                 kit::goto(ui, top + 132.5);
@@ -81,13 +81,13 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             let (l, nv) = kit::switch_label(ui, x + 24.0, top + 71.5, Id::new("github-dart-fix"), "Run \"dart fix\"", on, 38.0);
             if let Some(nv) = nv { crate::project_setting::github::DART_FIX.set(p, nv); }
             let info = pos2(l.right() + 9.5, top + 73.0);
-            text(ui, info, Align2::CENTER_CENTER, &glyph::INFO.to_string(), kit::lucide(12.5), MUTED);
+            text(ui, info, Align2::CENTER_CENTER, &icon::INFO.to_string(), kit::lucide(12.5), MUTED);
             kit::tip_below(ui, Id::new("github-dart-fix-tip"), Rect::from_center_size(info, vec2(14.0, 14.0)), TIP_DART_FIX);
             kit::goto(ui, top + 111.5);
         });
         space(ui, 30.0);
     });
-    crate::setup_kit::toasts(ui.ctx());
+    crate::control::toasts(ui.ctx());
 }
 
 #[cfg(test)]

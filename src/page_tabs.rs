@@ -5,8 +5,8 @@
 
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Rect, Response, Sense, Stroke, StrokeKind, Ui};
 
-const TEXT: Color32 = crate::app_details::TEXT;
-const MUTED: Color32 = crate::app_details::MUTED;
+const TEXT: Color32 = crate::control::TEXT;
+const MUTED: Color32 = crate::control::MUTED;
 /// The bar's fill and its chosen half (#23272E, the panel's #15181C).
 const BAR: Color32 = Color32::from_rgb(0x23, 0x27, 0x2E);
 const CHOSEN: Color32 = Color32::from_rgb(0x15, 0x18, 0x1C);
@@ -60,7 +60,7 @@ pub fn flow_card(ui: &mut Ui, id: impl std::hash::Hash, title: &str, sub: &str) 
 pub fn accent(ui: &mut Ui, id: impl std::hash::Hash, glyph: Option<(char, &str)>, label: &str) -> Response {
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
     let resp = ui.interact(r, Id::new(("page-tabs-accent", id)), Sense::click());
-    let fill = if resp.hovered() { crate::setup_kit::ACCENT_HOVER } else { crate::app::ACCENT };
+    let fill = if resp.hovered() { crate::control::ACCENT_HOVER } else { crate::app::ACCENT };
     ui.painter().rect_filled(r, 8, fill);
     let font = FontId::proportional(13.5);
     let w = ui.painter().layout_no_wrap(label.to_string(), font.clone(), Color32::WHITE).size().x;
@@ -87,7 +87,7 @@ pub fn button(ui: &mut Ui, id: impl std::hash::Hash, label: &str, primary: bool,
     let (r, _) = ui.allocate_exact_size(vec2(width, 32.0), Sense::hover());
     let resp = ui.interact(r, Id::new(("page-tabs-button", id)), Sense::click());
     if primary {
-        ui.painter().rect_filled(r, 8, if resp.hovered() { crate::setup_kit::ACCENT_HOVER } else { crate::app::ACCENT });
+        ui.painter().rect_filled(r, 8, if resp.hovered() { crate::control::ACCENT_HOVER } else { crate::app::ACCENT });
     } else {
         ui.painter().rect(r, 8, if resp.hovered() { CARD_HOVER } else { Color32::TRANSPARENT }, Stroke::new(1.0, CARD_EDGE), StrokeKind::Inside);
     }

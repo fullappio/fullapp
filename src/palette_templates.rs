@@ -49,7 +49,7 @@ pub fn list(app: &mut FlowApp, ui: &mut Ui, width: f32) {
             font_id: FontId::new(12.5, egui::FontFamily::Name("storyboard".into())), color: INK, extra_letter_spacing: 0.5, ..Default::default() });
         let galley = ui.painter().layout_job(job);
         ui.painter().galley(pos2(row.left() + 4.0, row.top() + 18.75 - 7.5), galley, INK);
-        let chevron = if open { crate::setup_kit::icon::CHEVRON_DOWN } else { crate::setup_kit::icon::CHEVRON_RIGHT };
+        let chevron = if open { crate::control::icon::CHEVRON_DOWN } else { crate::control::icon::CHEVRON_RIGHT };
         ui.painter().text(pos2(row.right() - 11.0, row.top() + 18.75), Align2::CENTER_CENTER, chevron.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), INK);
         response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, name.to_uppercase()));
         if response.clicked() { open = !open; ui.ctx().data_mut(|d| d.insert_temp(id, open)); }
@@ -64,7 +64,7 @@ pub fn list(app: &mut FlowApp, ui: &mut Ui, width: f32) {
 
 fn card(app: &mut FlowApp, ui: &mut Ui, item: &crate::marketplace::Item, width: f32) {
     let (rect, response) = ui.allocate_exact_size(vec2(width, 150.0), Sense::click());
-    ui.painter().rect(rect, 10, CARD_FILL, Stroke::new(1.0, if response.hovered() { crate::setup_kit::ACCENT } else { CARD_EDGE }), StrokeKind::Inside);
+    ui.painter().rect(rect, 10, CARD_FILL, Stroke::new(1.0, if response.hovered() { crate::control::ACCENT } else { CARD_EDGE }), StrokeKind::Inside);
     ui.painter().text(pos2(rect.left() + 13.0, rect.top() + 18.0), Align2::LEFT_CENTER, &item.name, FontId::new(12.5, egui::FontFamily::Name("storyboard-bold".into())), if response.hovered() { WHITE } else { INK });
     let preview = Rect::from_min_max(pos2(rect.left() + 13.0, rect.top() + 36.0), pos2(rect.right() - 13.0, rect.bottom() - 13.0));
     ui.painter().rect_filled(preview, 6, Color32::from_rgb(0x16, 0x18, 0x1B));

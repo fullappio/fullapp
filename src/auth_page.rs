@@ -12,10 +12,11 @@
 //! `auth.facebook_app_name`, `auth.facebook_app_id`, `auth.facebook_client_token`; `auth.persist`,
 //! `auth.secure_storage`, `auth.associate_data`, `auth.user_data_type`.
 use crate::app::FlowApp;
-use crate::setup_kit::app::*;
+use crate::control::*;
+use crate::setting_control::{open_section, text_setting};
 use crate::model::Project;
 use crate::project_setting as setting;
-use egui::{pos2, vec2, Align2, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
+use egui::{pos2, vec2, Align2, Id, Rect, Ui};
 
 /// The types as they are kept (`auth.type`) and as the list names them.
 pub const TYPES: [(&str, &str); 3] = [("Firebase Auth", "Firebase"), ("Supabase", "Supabase"), ("Custom", "Custom")];
@@ -189,43 +190,8 @@ const FIELD: f32 = 32.0;
 const CARD_COLUMN: f32 = 320.0;
 const CARD_GAP: f32 = 16.0;
 
-/// The original's bordered card (radius 10): « Title ⌄ » (bold 14.9, its centre 26 under the card's top; a click folds
-/// it), `help` under it and, open, `content`, `pad` under it. Its rect.
-#[allow(clippy::too_many_arguments)]
-fn card(ui: &mut Ui, x: f32, id: Id, title: &str, help: &str, pad: f32, content: impl FnOnce(&mut Ui, f32)) -> Rect {
-    let top = ui.cursor().top();
-    let fold_id = id.with("open");
-    let mut open = ui.ctx().data(|d| d.get_temp::<bool>(fold_id).unwrap_or(true));
-    let edge = ui.painter().add(egui::Shape::Noop);
-    space(ui, 17.0);
-    let r = row(ui, 20.0);
-    let ix = x + 24.0;
-    // Semibold 14.9 drawn 0.55 tighter per letter (measured on « Initial Page », « Sign In Providers »).
-    let mut job = egui::text::LayoutJob::default();
-    job.append(title, 0.0, egui::TextFormat { font_id: semibold(SECTION), color: TEXT, extra_letter_spacing: -0.55, ..Default::default() });
-    let galley = ui.fonts_mut(|f| f.layout_job(job));
-    let t = Rect::from_min_size(pos2(ix, r.center().y - galley.size().y / 2.0), galley.size());
-    ui.painter().galley(t.min, galley, TEXT);
-    let c = text(ui, pos2(t.right() + 13.0, r.center().y + 0.5), Align2::CENTER_CENTER,
-        &(if open { icon::CHEVRON_DOWN } else { icon::CHEVRON_RIGHT }).to_string(), lucide(13.0), MUTED);
-    let resp = ui.interact(t.union(c).expand(3.0), id.with("fold"), Sense::click());
-    if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    if resp.clicked() { open = !open; ui.ctx().data_mut(|d| d.insert_temp(fold_id, open)); }
-    // Folded, the card is its title alone (the help goes with the content).
-    if open && !help.is_empty() {
-        space(ui, 3.5);
-        let r = row(ui, 17.0);
-        text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, help, body(BODY), MUTED);
-    }
-    if open { content(ui, ix); }
-    space(ui, if open { pad } else { 14.0 });
-    let rect = Rect::from_min_max(pos2(x, top), pos2(x + WIDE, ui.cursor().top()));
-    ui.painter().set(edge, egui::Shape::rect_stroke(rect, 10, Stroke::new(1.0, CARD_EDGE), StrokeKind::Inside));
-    rect
-}
-
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
-    crate::setup_kit::app::page(ui, "authentication-scroll", |ui, _card, x| content(app, ui, x));
+    crate::control::page(ui, "authentication-scroll", |ui, _card, x| content(app, ui, x));
 }
 
 fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
@@ -240,7 +206,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let mut chips: Vec<(char, &str, &str)> = vec![];
     if on && !tutorial.is_empty() { chips.push((icon::PLAY, "Tutorial", tutorial)); }
     chips.push((icon::BOOK_OPEN, "Docs", docs));
-    header(ui, x, "Authentication", &chips, "Set up authentication in your app to allow users to create an account and sign in.");
+    app_header(ui, x, "Authentication", &chips, "Set up authentication in your app to allow users to create an account and sign in.");
     space(ui, 12.5);
     if let Some(v) = top_switch(ui, x, Id::new(setting::auth::ENABLED.name()), "Enable Authentication", on, None) {
         set_enabled(app.project.scope(), v);
@@ -255,7 +221,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let r = row(ui, FIELD);
     let current = TYPES.iter().position(|(k, _)| *k == kind);
     let labels: Vec<&str> = TYPES.iter().map(|(_, l)| *l).collect();
-    if let Some(i) = select(ui, Rect::from_min_size(pos2(x, r.top()), vec2(240.0, FIELD)), Id::new(setting::auth::TYPE.name()), current, &labels, UNSET) {
+    if let Some(i) = select_with(ui, Rect::from_min_size(pos2(x, r.top()), vec2(240.0, FIELD)), Id::new(setting::auth::TYPE.name()), current, &labels, UNSET, SelectStyle::AUTHENTICATION) {
         setting::auth::TYPE.set(app.project.scope(), TYPES[i].0);
     }
     let banner_text = match kind.as_str() {
@@ -266,27 +232,27 @@ fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     };
     if let Some((message, link, section)) = banner_text {
         space(ui, 13.5);
-        let (_, clicked) = banner(ui, x, Banner::Warning, message, link, Id::new("auth-set-up"));
+        let (_, clicked) = notice(ui, x, NoticeStyle::WARNING, message, link, Id::new("auth-set-up"));
         if clicked { open_section(app, section); }
         space(ui, 25.0);
     } else {
         space(ui, 25.5);
     }
 
-    card(ui, x, Id::new("auth-initial-page"), "Initial Page", "The pages users land on when signed out and when signed in.", 24.0, |ui, ix| {
+    folding_card(ui, x, WIDE, Id::new("auth-initial-page"), "Initial Page", "The pages users land on when signed out and when signed in.", true, 24.0, FoldingCard::AUTHENTICATION, |ui, ix| {
         initial_page(app, ui, ix);
     });
     match kind.as_str() {
         "Firebase Auth" | "Supabase" => {
             space(ui, 16.0);
             let firebase = kind == "Firebase Auth";
-            card(ui, x, Id::new("auth-providers"), "Sign In Providers", "Setup guides for each sign in method.", 24.0, |ui, ix| {
+            folding_card(ui, x, WIDE, Id::new("auth-providers"), "Sign In Providers", "Setup guides for each sign in method.", true, 24.0, FoldingCard::AUTHENTICATION, |ui, ix| {
                 providers(app.project.scope(), ui, ix, firebase);
             });
         }
         "Custom" => {
             space(ui, 17.0);
-            card(ui, x, Id::new("auth-custom"), "Custom Authentication Settings", "", 0.0, |ui, ix| custom(app.project.scope(), ui, ix));
+            folding_card(ui, x, WIDE, Id::new("auth-custom"), "Custom Authentication Settings", "", true, 0.0, FoldingCard::AUTHENTICATION, |ui, ix| custom(app.project.scope(), ui, ix));
         }
         _ => {}
     }
@@ -302,102 +268,23 @@ fn card_switch(ui: &mut Ui, x: f32, id: Id, label_text: &str, value: bool, enabl
     switch_line(ui, x, id, label_text, value, enabled, info_tip, 38.0, 285.0)
 }
 
-/// The original's switch in a 30-high row, the label `label_dx` after its left edge, an ⓘ after the label. Disabled
-/// (Store Auth Session Securely while sessions are not persisted) the track is dimmed and the knob grey, the label
-/// unchanged, and a click does nothing. The ⓘ's tooltip wraps at `tip_width` (285 on this page, 340 on Push
-/// Notifications). The new value when clicked.
 #[allow(clippy::too_many_arguments)]
 pub fn switch_line(ui: &mut Ui, x: f32, id: Id, label_text: &str, value: bool, enabled: bool, info_tip: Option<&str>, label_dx: f32, tip_width: f32) -> Option<bool> {
     let r = row(ui, 30.0);
     let cy = r.center().y;
-    let track = Rect::from_min_size(pos2(x, cy - 8.5), vec2(30.0, 17.0));
-    if enabled {
-        switch(ui, track, value, true);
-    } else {
-        let p = ui.painter();
-        p.rect_filled(track, 8.5, if value { Color32::from_rgb(0x2A, 0x26, 0x77) } else { SWITCH_OFF });
-        let kx = if value { track.right() - 8.5 } else { track.left() + 8.5 };
-        p.circle_filled(pos2(kx, cy), 7.0, Color32::from_rgb(0x80, 0x81, 0x83));
-    }
-    let l = text(ui, pos2(x + label_dx, cy), Align2::LEFT_CENTER, label_text, body(BODY), MUTED);
+    let state = if enabled { SwitchState::Enabled } else { SwitchState::Disabled };
+    let (l, clicked) = switch_label_with(ui, x, cy, id, label_text, value, label_dx, state);
     if let Some(t) = info_tip { info_below(ui, l.right() + 4.0, cy, id.with("info"), t, tip_width); }
-    let resp = ui.interact(track.union(l).expand2(vec2(2.0, 4.0)), id, if enabled { Sense::click() } else { Sense::hover() });
-    if enabled && resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    (enabled && resp.clicked()).then_some(!value)
+    clicked
 }
 
-/// The ⓘ after a switch's label (Lucide info 13, muted, white while hovered) and its tooltip under it, centred on it,
-/// its top 13 under the icon's centre (the original's, captures 28-30 and push 04-05).
 pub fn info_below(ui: &Ui, x: f32, cy: f32, id: Id, tooltip: &str, width: f32) -> Rect {
     let galley = ui.painter().layout_no_wrap(icon::INFO.to_string(), lucide(13.0), MUTED);
     let r = Rect::from_min_size(pos2(x, cy - galley.size().y / 2.0), galley.size());
     let hovered = ui.rect_contains_pointer(r.expand(2.0)) && ui.ctx().dragged_id().is_none();
     ui.painter().text(pos2(x, cy), Align2::LEFT_CENTER, icon::INFO.to_string(), lucide(13.0), if hovered { TEXT } else { MUTED });
-    let since_id = id.with("tip-since");
-    let now = ui.input(|i| i.time);
-    if !hovered { ui.ctx().data_mut(|d| d.remove::<f64>(since_id)); return r; }
-    let since = ui.ctx().data_mut(|d| *d.get_temp_mut_or_insert_with(since_id, || now));
-    if now - since < 0.5 { ui.ctx().request_repaint(); return r; }
-    let mut job = egui::text::LayoutJob::simple(tooltip.to_string(), body(TIP), TEXT, width);
-    for s in &mut job.sections { s.format.line_height = Some(16.0); }
-    let text_galley = ui.fonts_mut(|f| f.layout_job(job));
-    let size = vec2(text_galley.size().x + 14.0, text_galley.size().y + 10.0);
-    let screen = ui.ctx().content_rect();
-    let x = (r.center().x - size.x / 2.0).clamp(screen.left() + 4.0, screen.right() - size.x - 4.0);
-    let mut y = cy + 13.0;
-    if y + size.y > screen.bottom() - 4.0 { y = cy - 13.0 - size.y; }
-    let rect = Rect::from_min_size(pos2(x.round(), y.round()), size);
-    let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, id.with("tip")));
-    painter.add(egui::epaint::Shadow { offset: [0, 2], blur: 8, spread: 0, color: Color32::from_black_alpha(90) }.as_shape(rect, 4));
-    painter.rect(rect, 4, PANEL, Stroke::new(1.0, TIP_BORDER), StrokeKind::Inside);
-    painter.galley(rect.min + vec2(7.0, 5.0), text_galley, TEXT);
+    tip_with(ui, id, r.expand(2.0), tooltip, TipStyle::ABOVE.wrap(width).at(TipPlace::Level { below: cy + 13.0, above: cy - 13.0 }));
     r
-}
-
-/// The kit's drop-down (crate::setup_kit::app::select) with the placeholder muted as the original draws « Unset » and
-/// « No page selected »: the box (the choice, else `placeholder` muted, and a chevron) and, open, the list under it (the choice
-/// ticked, the hovered or chosen row lit). The index clicked.
-pub fn select(ui: &mut Ui, rect: Rect, id: Id, current: Option<usize>, options: &[&str], placeholder: &str) -> Option<usize> {
-    let open_id = id.with("open");
-    let mut open = ui.ctx().data(|d| d.get_temp::<bool>(open_id).unwrap_or(false));
-    let resp = ui.interact(rect, id, Sense::click());
-    field_frame(ui, rect, false, Border::Normal);
-    let (shown, color) = match current.and_then(|i| options.get(i)) { Some(o) => (*o, TEXT), None => (placeholder, MUTED) };
-    let p = ui.painter();
-    p.with_clip_rect(rect.shrink(1.0)).text(pos2(rect.left() + 11.0, rect.center().y), Align2::LEFT_CENTER, shown, body(BODY), color);
-    p.text(pos2(rect.right() - 16.5, rect.center().y + 0.5), Align2::CENTER_CENTER, icon::CHEVRON_DOWN.to_string(), lucide(13.0), MUTED);
-    if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    if resp.clicked() { open = !open; }
-    let mut picked = None;
-    if open {
-        let menu = Rect::from_min_size(pos2(rect.left(), rect.bottom() + 4.0), vec2(rect.width(), options.len().max(1) as f32 * 32.0 + 10.0));
-        let area = egui::Area::new(id.with("menu")).order(egui::Order::Foreground).fixed_pos(menu.min).show(ui.ctx(), |ui| {
-            let (m, _) = ui.allocate_exact_size(menu.size(), Sense::click());
-            let p = ui.painter();
-            p.add(egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: Color32::from_black_alpha(80) }.as_shape(m, 6));
-            p.rect(m, 6, PANEL, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
-            if options.is_empty() {
-                p.text(pos2(m.left() + 13.0, m.top() + 21.0), Align2::LEFT_CENTER, "No matches", body(BODY), MUTED);
-            }
-            let item_rect = |i: usize| Rect::from_min_size(pos2(m.left() + 5.0, m.top() + 5.0 + i as f32 * 32.0), vec2(m.width() - 10.0, 32.0));
-            let hovered_any = (0..options.len()).any(|i| ui.rect_contains_pointer(item_rect(i)));
-            for (i, o) in options.iter().enumerate() {
-                let item = item_rect(i);
-                let r = ui.interact(item, id.with(("item", i)), Sense::click());
-                let lit = if hovered_any { r.hovered() } else { Some(i) == current };
-                if lit { ui.painter().rect_filled(item.shrink2(vec2(0.0, 1.0)), 4, MENU_HIGHLIGHT); }
-                ui.painter().text(pos2(item.left() + 8.0, item.center().y), Align2::LEFT_CENTER, *o, body(BODY), TEXT);
-                if Some(i) == current {
-                    ui.painter().text(pos2(item.right() - 14.5, item.center().y), Align2::CENTER_CENTER, icon::CHECK.to_string(), lucide(13.0), TEXT);
-                }
-                if r.clicked() { picked = Some(i); }
-            }
-        });
-        let outside = ui.input(|i| i.pointer.any_click()) && !resp.clicked() && !area.response.rect.contains(ui.input(|i| i.pointer.interact_pos().unwrap_or_default()));
-        if picked.is_some() || outside || ui.input(|i| i.key_pressed(Key::Escape)) { open = false; }
-    }
-    ui.ctx().data_mut(|d| d.insert_temp(open_id, open));
-    picked
 }
 
 fn initial_page(app: &mut FlowApp, ui: &mut Ui, x: f32) {
@@ -420,16 +307,16 @@ fn initial_page(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let (entry, logged) = (entry_page(p), logged_in_page(p));
     let position = |r: &Option<PageRef>| r.as_ref().and_then(|r| refs.iter().position(|o| o == r));
     let (ei, li) = (position(&entry), position(&logged));
-    if let Some(i) = select(ui, Rect::from_min_size(pos2(x, r.top()), vec2(CARD_COLUMN, FIELD)), Id::new(setting::auth::ENTRY_PAGE.name()), ei, &options, "No page selected") {
+    if let Some(i) = select_with(ui, Rect::from_min_size(pos2(x, r.top()), vec2(CARD_COLUMN, FIELD)), Id::new(setting::auth::ENTRY_PAGE.name()), ei, &options, "No page selected", SelectStyle::AUTHENTICATION) {
         set_entry_page(p, refs[i].clone());
     }
-    if let Some(i) = select(ui, Rect::from_min_size(pos2(x + CARD_COLUMN + CARD_GAP, r.top()), vec2(CARD_COLUMN, FIELD)), Id::new("auth.logged_in_page"), li, &options, "No page selected") {
+    if let Some(i) = select_with(ui, Rect::from_min_size(pos2(x + CARD_COLUMN + CARD_GAP, r.top()), vec2(CARD_COLUMN, FIELD)), Id::new("auth.logged_in_page"), li, &options, "No page selected", SelectStyle::AUTHENTICATION) {
         set_logged_in_page(p, refs[i].clone());
     }
     // The banner while both are the same, both unchosen included.
     if entry_page(p) == logged_in_page(p) {
         space(ui, 13.0);
-        banner(ui, x, Banner::Warning, SAME_PAGES, "", Id::new("auth-same-pages"));
+        notice(ui, x, NoticeStyle::WARNING, SAME_PAGES, "", Id::new("auth-same-pages"));
     }
 }
 
@@ -463,10 +350,7 @@ fn providers(p: &mut Project, ui: &mut Ui, x: f32, firebase: bool) {
     // Facebook's keys (no check: « abc » and « -1 » are kept as typed).
     space(ui, 25.5);
     let r = row(ui, 15.0);
-    let mut job = egui::text::LayoutJob::default();
-    job.append("FACEBOOK", 0.0, egui::TextFormat { font_id: semibold(11.5), color: MUTED, extra_letter_spacing: 0.7, ..Default::default() });
-    let galley = ui.fonts_mut(|f| f.layout_job(job));
-    ui.painter().galley(pos2(x, r.center().y - galley.size().y / 2.0), galley, MUTED);
+    caps(ui, x, r.center().y, "FACEBOOK", CapsStyle::AUTHENTICATION);
     space(ui, 14.5);
     let r = row(ui, LABEL_ROW);
     for (i, name) in ["Facebook App Name", "Facebook App ID", "Facebook Client Token"].into_iter().enumerate() {
@@ -500,7 +384,7 @@ fn custom(p: &mut Project, ui: &mut Ui, x: f32) {
         let options: Vec<&str> = names.iter().map(String::as_str).collect();
         let chosen = setting::auth::USER_DATA_TYPE.get(p);
         let current = names.iter().position(|n| *n == chosen);
-        if let Some(i) = select(ui, Rect::from_min_size(pos2(x, r.top()), vec2(300.0, FIELD)), Id::new(setting::auth::USER_DATA_TYPE.name()), current, &options, UNSET) {
+        if let Some(i) = select_with(ui, Rect::from_min_size(pos2(x, r.top()), vec2(300.0, FIELD)), Id::new(setting::auth::USER_DATA_TYPE.name()), current, &options, UNSET, SelectStyle::AUTHENTICATION) {
             setting::auth::USER_DATA_TYPE.set(p, names[i].clone());
         }
         space(ui, 23.0);

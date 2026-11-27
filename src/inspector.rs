@@ -661,7 +661,7 @@ fn query_dropdown(ui: &mut Ui, shown: &str, placeholder: bool, focused: bool, op
     ui.painter().text(row.right_center() - egui::vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, "\u{e06d}", egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
     let menu_id = egui::Popup::default_response_id(&hit);
     if open { egui::Popup::open_id(ui.ctx(), menu_id); }
-    let frame = egui::Frame::new().fill(egui::Color32::from_rgb(0x1F, 0x23, 0x29)).stroke(egui::Stroke::new(1.0, crate::settings_ui::FIELD_BORDER)).corner_radius(6);
+    let frame = egui::Frame::new().fill(egui::Color32::from_rgb(0x1F, 0x23, 0x29)).stroke(egui::Stroke::new(1.0, crate::control::EDITOR_FIELD_BORDER)).corner_radius(6);
     egui::Popup::menu(&hit).width(row.width()).gap(8.0).frame(frame).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| { let picked = query_menu(ui, items, selected); if picked.is_some() { ui.close(); } picked }).and_then(|r| r.inner)
 }
@@ -678,7 +678,7 @@ fn query_window(app: &mut FlowApp, ui: &mut Ui, anchor: egui::Rect) -> Option<Ba
     let pos = egui::pos2((anchor.left() - 315.0).max(8.0), (anchor.top() - 49.0).max(8.0));
     let menu_open = std::mem::take(&mut w.menu);
     egui::Area::new(egui::Id::new("backend_query_area")).order(egui::Order::Foreground).fixed_pos(pos).show(ui.ctx(), |ui| {
-        let frame = egui::Frame::new().fill(egui::Color32::from_rgb(0x1A, 0x1D, 0x22)).stroke(egui::Stroke::new(1.0, crate::settings_ui::FIELD_BORDER))
+        let frame = egui::Frame::new().fill(egui::Color32::from_rgb(0x1A, 0x1D, 0x22)).stroke(egui::Stroke::new(1.0, crate::control::EDITOR_FIELD_BORDER))
             .corner_radius(10).shadow(ui.style().visuals.popup_shadow).inner_margin(egui::Margin { left: 17, right: 11, top: 14, bottom: 13 });
         frame.show(ui, |ui| {
             ui.set_width(281.0);
@@ -687,7 +687,7 @@ fn query_window(app: &mut FlowApp, ui: &mut Ui, anchor: egui::Rect) -> Option<Ba
             let (left, right) = (ui.max_rect().left() - 17.0, ui.max_rect().right() + 11.0);
             ui.horizontal(|ui| {
                 ui.set_height(20.0);
-                ui.label(RichText::new("Backend Query").font(crate::settings_ui::bold(14.0)).color(TEXT));
+                ui.label(RichText::new("Backend Query").font(crate::control::bold(14.0)).color(TEXT));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.add_space(4.0);
                     if ui.add(egui::Button::new(RichText::new("\u{e1b2}").family(egui::FontFamily::Name("lucide-light".into())).size(14.0).color(MUTED)).frame(false)).clicked() { w.open = false; }
@@ -702,7 +702,7 @@ fn query_window(app: &mut FlowApp, ui: &mut Ui, anchor: egui::Rect) -> Option<Ba
             // A line across the window under the type, chosen or not (02-onglets-page/08-add-query).
             ui.add_space(12.0);
             let y = ui.cursor().min.y;
-            ui.painter().hline(left..=right, y, egui::Stroke::new(1.0, crate::settings_ui::FIELD_BORDER));
+            ui.painter().hline(left..=right, y, egui::Stroke::new(1.0, crate::control::EDITOR_FIELD_BORDER));
             if let Some((_, kind)) = w.kind.and_then(|i| kinds.get(i)).copied() {
                 let sources = kind.map(|k| query_sources(&app.project, k)).unwrap_or_default();
                 if sources.is_empty() {
@@ -718,7 +718,7 @@ fn query_window(app: &mut FlowApp, ui: &mut Ui, anchor: egui::Rect) -> Option<Ba
                     };
                     ui.vertical_centered(|ui| {
                         ui.add_space(32.0);
-                        ui.label(RichText::new(title).font(crate::settings_ui::bold(14.0)).color(TEXT));
+                        ui.label(RichText::new(title).font(crate::control::bold(14.0)).color(TEXT));
                         ui.add_space(10.0);
                         ui.spacing_mut().item_spacing.y = 2.0;
                         ui.add(egui::Label::new(RichText::new(text).size(13.0).color(MUTED).line_height(Some(19.0))).wrap());
@@ -741,7 +741,7 @@ fn query_window(app: &mut FlowApp, ui: &mut Ui, anchor: egui::Rect) -> Option<Ba
             let rest = (599.0 - 14.0 - 59.0 - (ui.cursor().min.y - top)).max(0.0);
             ui.add_space(rest);
             let y = ui.cursor().min.y;
-            ui.painter().hline(left..=right, y, egui::Stroke::new(1.0, crate::settings_ui::FIELD_BORDER));
+            ui.painter().hline(left..=right, y, egui::Stroke::new(1.0, crate::control::EDITOR_FIELD_BORDER));
             ui.add_space(12.0);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 9.0;
@@ -755,7 +755,7 @@ fn query_window(app: &mut FlowApp, ui: &mut Ui, anchor: egui::Rect) -> Option<Ba
                         }
                         w.open = false;
                     }
-                    if ui.add(egui::Button::new(RichText::new("Cancel").size(13.5).color(TEXT)).fill(egui::Color32::TRANSPARENT).corner_radius(6).min_size(egui::vec2(75.0, 32.0)).stroke(egui::Stroke::new(1.0, crate::settings_ui::FIELD_BORDER))).clicked() { w.open = false; }
+                    if ui.add(egui::Button::new(RichText::new("Cancel").size(13.5).color(TEXT)).fill(egui::Color32::TRANSPARENT).corner_radius(6).min_size(egui::vec2(75.0, 32.0)).stroke(egui::Stroke::new(1.0, crate::control::EDITOR_FIELD_BORDER))).clicked() { w.open = false; }
                 });
             });
         });
@@ -1173,9 +1173,9 @@ pub fn local_state_panel(app: &mut FlowApp, ui: &mut Ui) {
     let component = matches!(app.editing, Editing::Component(_));
     // 02-onglets-page/04: the title 4 under the tabs' foot, the note 33 under it on 18-high lines, Add Field 8 under it.
     ui.add_space(5.0);
-    ui.label(RichText::new(if component { "Local Component State Variables" } else { "Local Page State Variables" }).font(crate::settings_ui::bold(13.5)).color(TEXT));
+    ui.label(RichText::new(if component { "Local Component State Variables" } else { "Local Page State Variables" }).font(crate::control::bold(13.5)).color(TEXT));
     ui.add_space(4.0);
-    crate::setup_kit::toasts(ui.ctx());
+    crate::control::toasts(ui.ctx());
     let mut types = crate::values::type_names(&app.project);
     types.extend(crate::custom_classes::classes(&app.project).into_iter().filter(|c| !c.is_enum).map(|c| format!("class:{}", c.name)));
     let owner = if component { app.root_mut().map(|r| r.id).unwrap_or(0) } else { app.page_mut().map(|p| p.id).unwrap_or(0) };
@@ -1194,16 +1194,16 @@ pub fn local_state_panel(app: &mut FlowApp, ui: &mut Ui) {
     let focus = draft.focus.take();
     for (i, field) in draft.fields.iter_mut().enumerate() {
         ui.push_id(("state_field", i), |ui| {
-            egui::Frame::new().stroke(egui::Stroke::new(1.0, crate::settings_ui::FIELD_BORDER)).corner_radius(10).show(ui, |ui| {
+            egui::Frame::new().stroke(egui::Stroke::new(1.0, crate::control::EDITOR_FIELD_BORDER)).corner_radius(10).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 egui::Frame::new().inner_margin(egui::Margin::symmetric(12, 10)).show(ui, |ui| {
                     ui.horizontal(|ui| {
                         if field.open {
-                            ui.label(RichText::new("State Field").font(crate::settings_ui::bold(13.0)).color(TEXT));
+                            ui.label(RichText::new("State Field").font(crate::control::bold(13.0)).color(TEXT));
                         } else {
                             ui.vertical(|ui| {
                                 ui.spacing_mut().item_spacing.y = 2.0;
-                                ui.label(RichText::new(&field.var.name).font(crate::settings_ui::bold(13.0)).color(TEXT));
+                                ui.label(RichText::new(&field.var.name).font(crate::control::bold(13.0)).color(TEXT));
                                 ui.horizontal(|ui| {
                                     ui.spacing_mut().item_spacing.x = 4.0;
                                     ui.label(lucide(field.var.ty.state_icon(), 12.0, MUTED));
@@ -1221,7 +1221,7 @@ pub fn local_state_panel(app: &mut FlowApp, ui: &mut Ui) {
                 // Measured on orig/02-page-tabs/10-add-field: a rule under the header, fields 32
                 // tall, 22 px from a field to the next label.
                 let rule = ui.min_rect().bottom();
-                ui.painter().hline(ui.min_rect().x_range(), rule, egui::Stroke::new(1.0, crate::settings_ui::FIELD_BORDER));
+                ui.painter().hline(ui.min_rect().x_range(), rule, egui::Stroke::new(1.0, crate::control::EDITOR_FIELD_BORDER));
                 egui::Frame::new().inner_margin(egui::Margin { left: 12, right: 12, top: 10, bottom: 14 }).show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 6.0;
                     ui.label(RichText::new("Field Name").size(12.5).color(MUTED));
@@ -1235,7 +1235,7 @@ pub fn local_state_panel(app: &mut FlowApp, ui: &mut Ui) {
                     ui.label(RichText::new("Type").size(12.5).color(MUTED));
                     // The type dropdown: "Select type" until chosen, each kind with its icon.
                     let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 32.0), egui::Sense::click());
-                    ui.painter().rect_stroke(rect, 8, egui::Stroke::new(1.0, crate::settings_ui::FIELD_BORDER), egui::StrokeKind::Inside);
+                    ui.painter().rect_stroke(rect, 8, egui::Stroke::new(1.0, crate::control::EDITOR_FIELD_BORDER), egui::StrokeKind::Inside);
                     if field.typed {
                         ui.painter().text(rect.left_center() + egui::vec2(16.0, 0.0), egui::Align2::CENTER_CENTER, field.var.ty.state_icon().to_string(), egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), TEXT);
                         ui.painter().text(rect.left_center() + egui::vec2(32.0, 0.0), egui::Align2::LEFT_CENTER, field.var.ty.label(), egui::FontId::proportional(13.0), TEXT);
@@ -1290,7 +1290,7 @@ pub fn local_state_panel(app: &mut FlowApp, ui: &mut Ui) {
                     if field.var.is_list {
                         // "☰ List < T > ›": opens the items, each numbered with a trash, and "+ Add Item".
                         let (row, hit) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 32.0), egui::Sense::click());
-                        ui.painter().rect_stroke(row, 8, egui::Stroke::new(1.0, crate::settings_ui::FIELD_BORDER), egui::StrokeKind::Inside);
+                        ui.painter().rect_stroke(row, 8, egui::Stroke::new(1.0, crate::control::EDITOR_FIELD_BORDER), egui::StrokeKind::Inside);
                         ui.painter().text(row.left_center() + egui::vec2(16.0, 0.0), egui::Align2::CENTER_CENTER, "\u{e106}", egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
                         ui.painter().text(row.left_center() + egui::vec2(32.0, 0.0), egui::Align2::LEFT_CENTER, state_type_label(&field.var), egui::FontId::proportional(13.0), TEXT);
                         ui.painter().text(row.right_center() - egui::vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, if field.list_open { "\u{e06d}" } else { "\u{e06f}" }, egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
@@ -1306,7 +1306,7 @@ pub fn local_state_panel(app: &mut FlowApp, ui: &mut Ui) {
                                     ui.add_space(12.0);
                                     ui.label(RichText::new((n + 1).to_string()).size(12.5).color(MUTED));
                                     ui.add_space(8.0);
-                                    egui::Frame::new().stroke(egui::Stroke::new(1.0, crate::settings_ui::FIELD_BORDER)).corner_radius(8).inner_margin(egui::Margin::symmetric(8, 0)).show(ui, |ui| {
+                                    egui::Frame::new().stroke(egui::Stroke::new(1.0, crate::control::EDITOR_FIELD_BORDER)).corner_radius(8).inner_margin(egui::Margin::symmetric(8, 0)).show(ui, |ui| {
                                         ui.horizontal(|ui| {
                                             ui.label(lucide(icon, 13.0, MUTED));
                                             ui.add_sized([ui.available_width() - 34.0, 30.0], egui::TextEdit::singleline(item).frame(false).vertical_align(egui::Align::Center));
@@ -1327,7 +1327,7 @@ pub fn local_state_panel(app: &mut FlowApp, ui: &mut Ui) {
                             ui.add_space(8.0);
                         }
                     } else {
-                        egui::Frame::new().stroke(egui::Stroke::new(1.0, crate::settings_ui::FIELD_BORDER)).corner_radius(8).inner_margin(egui::Margin::symmetric(10, 0)).show(ui, |ui| {
+                        egui::Frame::new().stroke(egui::Stroke::new(1.0, crate::control::EDITOR_FIELD_BORDER)).corner_radius(8).inner_margin(egui::Margin::symmetric(10, 0)).show(ui, |ui| {
                             ui.horizontal(|ui| {
                                 ui.label(lucide(icon, 13.0, MUTED));
                                 ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut field.var.default).frame(false).hint_text(field.var.ty.label()).vertical_align(egui::Align::Center));
@@ -1360,7 +1360,7 @@ pub fn local_state_panel(app: &mut FlowApp, ui: &mut Ui) {
         let valid = draft.fields.iter().all(|f| f.typed && valid_identifier(&f.var.name))
             && draft.fields.iter().all(|f| draft.fields.iter().filter(|g| g.var.name == f.var.name).count() == 1);
         // The original's toast (02-onglets-page/12-confirm-vide).
-        if confirm && !valid { crate::setup_kit::show_toast_kind(ui.ctx(), "Current state variable fields not properly set.", true); }
+        if confirm && !valid { crate::control::show_toast_kind(ui.ctx(), "Current state variable fields not properly set.", true); }
         if confirm && valid {
             *state = draft.fields.iter().map(|f| f.var.clone()).collect();
             for f in &mut draft.fields { f.open = false; }

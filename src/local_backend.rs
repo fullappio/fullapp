@@ -512,7 +512,7 @@ pub fn settings_block(ui: &mut egui::Ui, p: &mut Project, for_supabase: bool) {
             }
             if !for_supabase && running && ui.button("Reset sample data").on_hover_text("Deletes this project's local data and writes the sample data again.").clicked() {
                 let message = shared::reset(p).unwrap_or_else(|e| e);
-                crate::setup_kit::show_toast(ui.ctx(), &message);
+                crate::control::show_toast(ui.ctx(), &message);
             }
             if !for_supabase && (needs_tools || !tools::Status::read().ready(uses_firestore(p))) && ui.add_enabled(!starting, egui::Button::new("Install the local backend tools")).on_hover_text("Downloads Node.js, Java 21 and the Firebase CLI into FullApp's folder (about 800 MB, no administrator rights).").clicked() {
                 shared::start(p, true);

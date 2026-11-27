@@ -1211,7 +1211,7 @@ pub fn collections_list(app: &mut FlowApp, ui: &mut Ui) {
     }
     let settings_rect = egui::Rect::from_min_size(add.rect.min - egui::vec2(36.0, 0.0), egui::vec2(28.0, 32.0));
     let gear = ui.put(settings_rect, egui::Button::new(RichText::new("\u{f36e}").family(egui::FontFamily::Name("material".into())).size(18.0)).frame(false));
-    crate::setup_kit::hover_tip(ui, &gear, "Firestore Settings");
+    crate::control::hover_tip(ui, &gear, "Firestore Settings");
     if gear.clicked() { ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(FIRESTORE_SETTINGS), true)); }
     create_collection_dialog(app, ui.ctx());
     crate::left::search_box(ui, &mut app.schema.collection_query, "Search collections...");

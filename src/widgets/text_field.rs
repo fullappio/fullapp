@@ -225,7 +225,7 @@ fn field_switch(ui: &mut Ui, x: f32, w: f32, ink: f32, id: u64, key: &'static st
     let mut none = crate::bindings::Bindings::new();
     let clicked = kit::switch(ui, x, w, ink, (id, key), name, None, &mut none, choices, &mut on);
     if gear {
-        let l = egui::Rect::from_min_size(egui::pos2(x, ink - 3.0), egui::vec2(crate::setup_kit::width(ui, name, crate::setup_kit::regular(13.0)), 16.0));
+        let l = egui::Rect::from_min_size(egui::pos2(x, ink - 3.0), egui::vec2(crate::control::width(ui, name, crate::control::regular(13.0)), 16.0));
         field_gear(ui, l, name, id, key, VarType::Boolean, fields, choices);
     }
     if clicked { set_field(fields, key, VarType::Boolean, if on { "true" } else { "false" }); }
@@ -462,7 +462,7 @@ fn decoration_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// "Remove Icon" under the picker while an icon is chosen ("star", a new field's, is none).
 fn remove_icon(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
-    if !p.icon().is_empty() && p.icon() != "star" && crate::settings_ui::add_animated(ui, "Remove Icon", true).clicked() { p.icon_mut().clear(); }
+    if !p.icon().is_empty() && p.icon() != "star" && crate::control::add_animated(ui, "Remove Icon", true).clicked() { p.icon_mut().clear(); }
 }
 
 /// Icon Size | Icon Color of an icon of the field (spec "<prefix>_size", "<prefix>_color").
@@ -495,7 +495,7 @@ fn prefix_look(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// The suffix icon's « Remove Icon », size and colour while it has one.
 fn suffix_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
     if !ctx.props.spec.get("trailing_icon").is_some_and(|i| !i.is_empty()) { return; }
-    if crate::settings_ui::add_animated(ui, "Remove Icon", true).clicked() { ctx.props.spec.remove("trailing_icon"); return; }
+    if crate::control::add_animated(ui, "Remove Icon", true).clicked() { ctx.props.spec.remove("trailing_icon"); return; }
     icon_look_rows(ui, ctx, "trailing");
 }
 

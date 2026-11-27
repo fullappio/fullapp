@@ -10,8 +10,9 @@
 use crate::app::FlowApp;
 use crate::model::Project;
 use crate::project_setting::{self as setting, onesignal, Key};
-use crate::setup_kit::flow::{self as kit, glyph, space, FieldOptions};
-use crate::setup_kit::integration::{deployment, labeled_field};
+use crate::control::{self as kit, icon, space, FieldOptions};
+use crate::control::deployment;
+use crate::setting_control::labeled_field;
 use egui::{Id, Ui};
 
 pub const DOCS: &str = "https://docs.flutterflow.io/concepts/notifications/one-signal/";
@@ -51,7 +52,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     let mut open_auth = false;
     kit::page(ui, "onesignal-scroll", |ui, card, x| {
         let o = ui.cursor().top() - 48.5;
-        kit::header_chips(ui, x, "OneSignal", &[(glyph::BOOK_OPEN, "Docs", DOCS)], &[("Send email and SMS notifications with OneSignal.", None)]);
+        kit::header_chips(ui, x, "OneSignal", &[(icon::BOOK_OPEN, "Docs", DOCS)], &[("Send email and SMS notifications with OneSignal.", None)]);
         let p = app.project.scope();
         let enabled = on(p);
         if let (_, Some(nv)) = kit::switch_label(ui, x, o + 150.0, Id::new("onesignal-enable"), "Enable OneSignal", enabled, 42.0) {
@@ -66,7 +67,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             top = o + 236.5;
         }
         kit::goto(ui, top);
-        let right = x + crate::setup_kit::flow::WIDE;
+        let right = x + crate::control::WIDE;
         let left = x + 24.0;
         let w = (right - 24.0 - left - 32.0) / 3.0;
         kit::fold_card(ui, Id::new("onesignal-credentials"), x, right, "OneSignal Credentials", Some("Copy these from your OneSignal dashboard."), |ui, top| {
@@ -84,5 +85,5 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     if open_auth {
         if let Some(i) = crate::settings::SECTIONS.iter().position(|s| s.name == "Authentication") { app.schema.settings_sel = i; }
     }
-    crate::setup_kit::toasts(ui.ctx());
+    crate::control::toasts(ui.ctx());
 }

@@ -203,7 +203,7 @@ fn icon_head(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx, key: &
     let top = lay.y + 6.0;
     let l = super::fine::label(ui, ctx, lay.x, top, "Icon", Some((key, VarType::String)));
     let chevron = pos2(lay.x + lay.w - 7.0, l.center().y);
-    ui.painter().text(chevron, Align2::CENTER_CENTER, if open { crate::setup_kit::icon::CHEVRON_DOWN } else { crate::setup_kit::icon::CHEVRON_RIGHT }.to_string(), crate::setup_kit::lucide(13.0), super::fine::MUTED);
+    ui.painter().text(chevron, Align2::CENTER_CENTER, if open { crate::control::icon::CHEVRON_DOWN } else { crate::control::icon::CHEVRON_RIGHT }.to_string(), crate::control::lucide(13.0), super::fine::MUTED);
     if ui.interact(Rect::from_center_size(chevron, vec2(24.0, 24.0)), id, Sense::click()).clicked() { open = !open; ui.data_mut(|d| d.insert_temp(open_id, open)); }
     // The chip 28 under the label's top (54-muxbroadcast/07).
     lay.y = top + 30.0;

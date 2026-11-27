@@ -4,45 +4,14 @@
 //! The settings are the project's (`project.settings`); their effect on the exported code is in codegen and
 //! file_editor (routes, deep linking, transitions, text scaling, names per platform).
 use crate::app::FlowApp;
+use crate::control::{any, bold, chip, decimal, digits, edit, button, icon, label, lucide, regular, row, section, select, semibold, space, switch, switch_row, text,
+    tip, Border, BODY, CARD_BORDER, ERROR_TEXT, FIELD, MUTED, NOTE, SUBTITLE, TEXT, TITLE, WIDE};
 use crate::project_setting as setting;
-use egui::{pos2, vec2, Align2, Color32, FontFamily, FontId, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
+use egui::{pos2, vec2, Align2, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
-// Colours sampled on the captures.
-pub const TEXT: Color32 = Color32::from_rgb(0xF3, 0xF5, 0xF7);
-pub const MUTED: Color32 = Color32::from_rgb(0x91, 0x9A, 0xA4);
-pub const PANEL: Color32 = Color32::from_rgb(0x16, 0x18, 0x1B);
-pub const FIELD_BORDER: Color32 = Color32::from_rgb(0x2E, 0x34, 0x3B);
-pub const RULE: Color32 = Color32::from_rgb(0x1C, 0x1F, 0x23);
-pub const CHIP_BORDER: Color32 = Color32::from_rgb(0x23, 0x27, 0x2C);
-pub const CARD_BORDER: Color32 = Color32::from_rgb(0x23, 0x26, 0x2D);
-pub const FOCUS: Color32 = Color32::from_rgb(0x41, 0x36, 0xE6);
-pub const ERROR: Color32 = Color32::from_rgb(0xCA, 0x4C, 0x3A);
-pub const ERROR_TEXT: Color32 = Color32::from_rgb(0xD8, 0x4E, 0x3A);
-pub const MENU_HIGHLIGHT: Color32 = Color32::from_rgb(0x23, 0x28, 0x2E);
-pub const SWITCH_OFF: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
-pub const SWITCH_ON: Color32 = Color32::from_rgb(0x41, 0x36, 0xE6);
-pub const TIP_BORDER: Color32 = Color32::from_rgb(0x24, 0x28, 0x2E);
-
-// Text sizes (Inter): the original's 13 body, 12 notes, 14 subtitle, 14.9 bold section titles, 19.6 page title.
-pub const BODY: f32 = 13.0;
-pub const NOTE: f32 = 12.0;
-pub const SUBTITLE: f32 = 14.0;
-pub const SECTION: f32 = 14.9;
-pub const TITLE: f32 = 19.6;
-pub const TIP: f32 = 12.2;
-
-/// Content left edge from the card's inside edge (409 in a card from 380).
-pub const INSET: f32 = 28.0;
-/// A field column (409…745), the gap between two, the widest row (409…1449).
+/// A field column (409…745), the gap between two.
 pub const COLUMN: f32 = 336.0;
 pub const GAP: f32 = 16.0;
-pub const WIDE: f32 = 1040.0;
-
-pub const LUCIDE_CHECK: char = '\u{e06c}';
-pub const LUCIDE_BOOK_OPEN: char = '\u{e05f}';
-pub const LUCIDE_PLAY: char = '\u{e13c}';
-pub const LUCIDE_LINK: char = '\u{e102}';
-pub const LUCIDE_REFRESH_CW: char = '\u{e145}';
 
 pub const DOCS: &str = "https://docs.flutterflow.io/settings-and-integrations/general-settings/app-details";
 pub const PINNED_DOCS: &str = "https://docs.flutterflow.io/resources/projects/settings/flutterflow-version-management";
@@ -70,10 +39,6 @@ pub const TIP_TEXT_SELECTION: &str = "Whether to make all text in the app select
 pub const SCHEME_ERROR: &str = "Can only contain letters, numbers, +, ., or -";
 pub const HOST_ERROR: &str = "Invalid host name.";
 
-/// The original's own Lucide (its widget icons' font, the regular stroke).
-fn lucide(size: f32) -> FontId { FontId::new(size, FontFamily::Name("widget-lucide".into())) }
-fn body(size: f32) -> FontId { FontId::proportional(size) }
-fn bold(size: f32) -> FontId { FontId::new(size, crate::render::bold_family()) }
 
 // ------------------------------------------------------------------------------------------------ the settings
 
@@ -208,255 +173,16 @@ pub fn ios_deep_link(p: &crate::model::Project) -> String {
         xml(&url_host(p)), xml(&url_scheme(p)), flutter_deep_linking(p))
 }
 
-// ------------------------------------------------------------------------------------------------ the pieces
-
-/// A row the full width of the page, `h` high; its rect.
-fn row(ui: &mut Ui, h: f32) -> Rect {
-    let w = ui.available_width();
-    ui.allocate_exact_size(vec2(w, h), Sense::hover()).0
-}
-fn space(ui: &mut Ui, h: f32) { ui.add_space(h); }
-
-fn text(ui: &Ui, at: egui::Pos2, align: Align2, s: &str, font: FontId, color: Color32) -> Rect {
-    ui.painter().text(at, align, s, font, color)
-}
-
-/// The tooltip above a hovered label, centred on it (the original's: 288 wide at most, a 1-point edge).
-pub fn tip(ui: &Ui, id: Id, target: Rect, tip_text: &str) {
-    let hovered = ui.rect_contains_pointer(target) && ui.ctx().dragged_id().is_none();
-    let since_id = id.with("tip-since");
-    let now = ui.input(|i| i.time);
-    if !hovered { ui.ctx().data_mut(|d| d.remove::<f64>(since_id)); return; }
-    let since = ui.ctx().data_mut(|d| *d.get_temp_mut_or_insert_with(since_id, || now));
-    if now - since < 0.5 { ui.ctx().request_repaint(); return; }
-    // 16 between lines, 276 wide at most, 7 and 5 inside the edge.
-    let mut job = egui::text::LayoutJob::simple(tip_text.to_string(), body(TIP), TEXT, 279.0);
-    for s in &mut job.sections { s.format.line_height = Some(16.0); }
-    let galley = ui.fonts_mut(|f| f.layout_job(job));
-    let size = vec2(galley.size().x.max(0.0) + 14.0, galley.size().y + 10.0);
-    let screen = ui.ctx().content_rect();
-    let mut x = target.center().x - size.x / 2.0;
-    x = x.clamp(screen.left() + 4.0, screen.right() - size.x - 4.0);
-    let mut y = target.top() - 7.0 - size.y;
-    if y < screen.top() + 4.0 { y = target.bottom() + 8.0; }
-    let rect = Rect::from_min_size(pos2(x.round(), y.round()), size);
-    let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, id.with("tip")));
-    painter.add(egui::epaint::Shadow { offset: [0, 2], blur: 8, spread: 0, color: Color32::from_black_alpha(90) }.as_shape(rect, 4));
-    painter.rect(rect, 4, PANEL, Stroke::new(1.0, TIP_BORDER), StrokeKind::Inside);
-    painter.galley(rect.min + vec2(7.0, 5.0), galley, TEXT);
-}
-
-/// A muted label (with the red asterisk of a required field), its centre `cy`; its rect.
-fn label(ui: &Ui, x: f32, cy: f32, s: &str, required: bool) -> Rect {
-    let r = text(ui, pos2(x, cy), Align2::LEFT_CENTER, s, body(BODY), MUTED);
-    if required {
-        let a = text(ui, pos2(r.right() + 5.0, cy), Align2::LEFT_CENTER, "*", body(BODY), ERROR_TEXT);
-        return r.union(a);
-    }
-    r
-}
-
-#[derive(Default, Clone, Copy, PartialEq)]
-enum Border { #[default] Normal, Error }
-
-/// A field's frame: a 1-point edge, the accent edge (doubled inside) with the focus, red with an error.
-fn field_frame(ui: &Ui, rect: Rect, focused: bool, border: Border) {
-    let p = ui.painter();
-    p.rect_filled(rect, 6, PANEL);
-    match (border, focused) {
-        (Border::Error, _) => { p.rect_stroke(rect, 6, Stroke::new(1.0, ERROR), StrokeKind::Inside); }
-        (_, true) => {
-            p.rect_stroke(rect, 6, Stroke::new(1.0, FOCUS), StrokeKind::Inside);
-            p.rect_stroke(rect.shrink(1.0), 5, Stroke::new(1.0, FOCUS.gamma_multiply(0.45)), StrokeKind::Inside);
-        }
-        _ => { p.rect_stroke(rect, 6, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside); }
-    }
-}
-
-/// What a field's text edit did this frame.
-struct Edit { text: String, changed: bool, left: bool, enter: bool, focused: bool }
-
-/// A one-line field in `rect`: its text is the draft typed while it has the focus (kept in the context's memory),
-/// else `saved`; `allow` filters the characters typed. Leaving it drops the draft (the field shows the saved value).
-fn edit(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str, allow: fn(char) -> bool, border: Border) -> Edit {
-    let draft_id = id.with("draft");
-    let mut text = ui.ctx().data(|d| d.get_temp::<String>(draft_id)).unwrap_or_else(|| saved.to_string());
-    let focused_before = ui.memory(|m| m.has_focus(id));
-    field_frame(ui, rect, focused_before, border);
-    let te = egui::TextEdit::singleline(&mut text).id(id).frame(false)
-        .margin(egui::Margin { left: 10, right: 10, top: 0, bottom: 0 })
-        .vertical_align(egui::Align::Center).font(body(BODY)).text_color(TEXT)
-        .hint_text(egui::RichText::new(hint).color(MUTED).font(body(BODY)))
-        .return_key(None);
-    // A child that the page's layout doesn't count: the field sits in a row already allocated.
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
-    let resp = child.add_sized(rect.size(), te);
-    let mut changed = false;
-    if resp.changed() {
-        let filtered: String = text.chars().filter(|c| allow(*c)).collect();
-        text = filtered;
-        changed = true;
-    }
-    let focused = resp.has_focus();
-    let enter = focused && ui.input(|i| i.key_pressed(Key::Enter));
-    // Left: the focus went elsewhere (or was dropped) while a draft was being typed.
-    let had_draft = ui.ctx().data(|d| d.get_temp::<String>(draft_id).is_some());
-    let left = resp.lost_focus() || (!focused && had_draft);
-    if focused {
-        ui.ctx().data_mut(|d| d.insert_temp(draft_id, text.clone()));
-    } else {
-        ui.ctx().data_mut(|d| d.remove::<String>(draft_id));
-    }
-    Edit { text, changed, left, enter, focused }
-}
-
-fn any(_: char) -> bool { true }
-fn digits(c: char) -> bool { c.is_ascii_digit() }
-fn decimal(c: char) -> bool { c.is_ascii_digit() || c == '.' }
 fn package_char(c: char) -> bool { c.is_ascii_alphanumeric() || c == '.' || c == '_' }
-
-/// The original's switch: a 30×17 pill, its knob 14 across.
-fn switch(ui: &Ui, rect: Rect, on: bool) {
-    let p = ui.painter();
-    p.rect_filled(rect, 8.5, if on { SWITCH_ON } else { SWITCH_OFF });
-    let x = if on { rect.right() - 8.5 } else { rect.left() + 8.5 };
-    p.circle_filled(pos2(x, rect.center().y), 7.0, Color32::WHITE);
-}
-
-/// A switch left of its label, in a 30-high row; the new value when clicked.
-fn switch_row(ui: &mut Ui, x: f32, id: Id, label_text: &str, value: bool, tooltip: Option<&str>) -> Option<bool> {
-    let r = row(ui, 30.0);
-    let track = Rect::from_min_size(pos2(x, r.center().y - 8.5), vec2(30.0, 17.0));
-    switch(ui, track, value);
-    let l = text(ui, pos2(x + 38.0, r.center().y), Align2::LEFT_CENTER, label_text, body(BODY), MUTED);
-    let hit = track.union(l).expand2(vec2(2.0, 4.0));
-    let resp = ui.interact(hit, id, Sense::click());
-    if let Some(t) = tooltip { tip(ui, id, l, t); }
-    if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    resp.clicked().then_some(!value)
-}
-
-/// An outlined chip ("Docs", "Tutorial") left at `x`, centred on `cy`; its rect and whether it was clicked.
-fn chip(ui: &mut Ui, x: f32, cy: f32, glyph: char, label_text: &str, id: Id) -> (Rect, bool) {
-    let galley = ui.painter().layout_no_wrap(label_text.to_string(), bold(11.6), TEXT);
-    let rect = Rect::from_min_size(pos2(x, cy - 12.0), vec2(galley.size().x + 34.0, 24.0));
-    let resp = ui.interact(rect, id, Sense::click());
-    let p = ui.painter();
-    p.rect(rect, 12, if resp.hovered() { MENU_HIGHLIGHT } else { Color32::TRANSPARENT }, Stroke::new(1.0, CHIP_BORDER), StrokeKind::Inside);
-    p.text(pos2(rect.left() + 14.0, cy), Align2::CENTER_CENTER, glyph.to_string(), lucide(11.5), TEXT);
-    p.galley(pos2(rect.left() + 24.0, cy - galley.size().y / 2.0), galley, TEXT);
-    if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    (rect, resp.clicked())
-}
-
-/// An outlined button with a Lucide glyph, `h` high.
-fn button(ui: &mut Ui, rect: Rect, glyph: char, label_text: &str, id: Id) -> bool {
-    let resp = ui.interact(rect, id, Sense::click());
-    let p = ui.painter();
-    p.rect(rect, 6, if resp.hovered() { MENU_HIGHLIGHT } else { Color32::TRANSPARENT }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
-    let galley = p.layout_no_wrap(label_text.to_string(), body(BODY), TEXT);
-    let w = 14.0 + 8.0 + galley.size().x;
-    let x = rect.center().x - w / 2.0;
-    p.text(pos2(x + 7.0, rect.center().y), Align2::CENTER_CENTER, glyph.to_string(), lucide(13.0), TEXT);
-    p.galley(pos2(x + 22.0, rect.center().y - galley.size().y / 2.0), galley, TEXT);
-    if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    resp.clicked()
-}
-
-/// A drop-down: the box (the choice and a chevron) and, open, the list under it (the choice ticked, the hovered or
-/// chosen row lit). The index clicked.
-fn select(ui: &mut Ui, rect: Rect, id: Id, current: usize, options: &[&str]) -> Option<usize> {
-    let open_id = id.with("open");
-    let mut open = ui.ctx().data(|d| d.get_temp::<bool>(open_id).unwrap_or(false));
-    let resp = ui.interact(rect, id, Sense::click());
-    field_frame(ui, rect, false, Border::Normal);
-    let shown = options.get(current).copied().unwrap_or("");
-    let p = ui.painter();
-    p.with_clip_rect(rect.shrink(1.0)).text(pos2(rect.left() + 11.0, rect.center().y), Align2::LEFT_CENTER, shown, body(BODY), TEXT);
-    p.text(pos2(rect.right() - 16.5, rect.center().y + 0.5), Align2::CENTER_CENTER, crate::app::LUCIDE_CHEVRON_DOWN.to_string(), lucide(13.0), MUTED);
-    if resp.clicked() { open = !open; }
-    let mut picked = None;
-    if open {
-        let menu = Rect::from_min_size(pos2(rect.left(), rect.bottom() + 4.0), vec2(rect.width(), options.len() as f32 * 32.0 + 10.0));
-        let area = egui::Area::new(id.with("menu")).order(egui::Order::Foreground).fixed_pos(menu.min).show(ui.ctx(), |ui| {
-            let (m, _) = ui.allocate_exact_size(menu.size(), Sense::click());
-            let p = ui.painter();
-            p.add(egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: Color32::from_black_alpha(80) }.as_shape(m, 6));
-            p.rect(m, 6, PANEL, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
-            let hovered_any = (0..options.len()).any(|i| ui.rect_contains_pointer(Rect::from_min_size(pos2(m.left() + 5.0, m.top() + 5.0 + i as f32 * 32.0), vec2(m.width() - 10.0, 32.0))));
-            for (i, o) in options.iter().enumerate() {
-                let item = Rect::from_min_size(pos2(m.left() + 5.0, m.top() + 5.0 + i as f32 * 32.0), vec2(m.width() - 10.0, 32.0));
-                let r = ui.interact(item, id.with(("item", i)), Sense::click());
-                let lit = if hovered_any { r.hovered() } else { i == current };
-                if lit { ui.painter().rect_filled(item.shrink2(vec2(0.0, 1.0)), 4, MENU_HIGHLIGHT); }
-                ui.painter().text(pos2(item.left() + 8.0, item.center().y), Align2::LEFT_CENTER, *o, body(BODY), TEXT);
-                if i == current {
-                    ui.painter().text(pos2(item.right() - 14.5, item.center().y), Align2::CENTER_CENTER, LUCIDE_CHECK.to_string(), lucide(13.0), TEXT);
-                }
-                if r.clicked() { picked = Some(i); }
-            }
-        });
-        let outside = ui.input(|i| i.pointer.any_click()) && !resp.clicked() && !area.response.rect.contains(ui.input(|i| i.pointer.interact_pos().unwrap_or_default()));
-        if picked.is_some() || outside || ui.input(|i| i.key_pressed(Key::Escape)) { open = false; }
-    }
-    ui.ctx().data_mut(|d| d.insert_temp(open_id, open));
-    picked
-}
-
-/// A section: the rule across the card, then « Title ⌄ » (a click folds it) with its chips; open, `content`.
-/// The original: the title 12 under the rule (its row 18 high, 24 with chips), the content 13 under it, the next
-/// rule 20 under the content (12 under a folded title).
-fn section(ui: &mut Ui, card: Rect, x: f32, title: &str, foldable: bool, open_default: bool, chips: &[(char, &str, &str)], content: impl FnOnce(&mut Ui)) {
-    let r = row(ui, 1.0);
-    ui.painter().with_clip_rect(card).hline(card.x_range(), r.center().y, Stroke::new(1.0, RULE));
-    space(ui, 11.5);
-    let id = Id::new(("app-details-section", title));
-    let mut open = !foldable || ui.ctx().data(|d| d.get_temp::<bool>(id).unwrap_or(open_default));
-    let r = row(ui, if chips.is_empty() { 18.0 } else { 24.0 });
-    let t = text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, title, bold(SECTION), TEXT);
-    let mut end = t.right();
-    if foldable {
-        let c = text(ui, pos2(t.right() + 14.0, r.center().y + 0.5), Align2::CENTER_CENTER,
-            &(if open { crate::app::LUCIDE_CHEVRON_DOWN } else { crate::app::LUCIDE_CHEVRON_RIGHT }).to_string(), lucide(13.0), MUTED);
-        end = c.right();
-        let resp = ui.interact(t.union(c).expand(3.0), id.with("fold"), Sense::click());
-        if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-        if resp.clicked() { open = !open; ui.ctx().data_mut(|d| d.insert_temp(id, open)); }
-    }
-    let mut cx = end + if foldable { 14.0 } else { 10.0 };
-    for (glyph, name, url) in chips {
-        let (cr, clicked) = chip(ui, cx, r.center().y, *glyph, name, id.with(*name));
-        if clicked && !url.is_empty() { ui.ctx().open_url(egui::OpenUrl::new_tab(*url)); }
-        cx = cr.right() + 8.0;
-    }
-    if open {
-        space(ui, 13.0);
-        content(ui);
-        space(ui, 20.0);
-    } else {
-        space(ui, 12.0);
-    }
-}
 
 /// A label row (16 high, its centre 8 down) then a 32-high field 5.5 under it, for one column of a row.
 const LABEL_ROW: f32 = 16.0;
 const LABEL_GAP: f32 = 5.5;
-const FIELD: f32 = 32.0;
 
 // ------------------------------------------------------------------------------------------------ the page
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
-    let card = ui.ctx().data(|d| d.get_temp::<Rect>(Id::new("settings_card_rect"))).unwrap_or_else(|| ui.max_rect());
-    let inner = card.shrink(1.0);
-    ui.scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
-        ui.set_clip_rect(inner);
-        egui::ScrollArea::vertical().id_salt("app-details-scroll").auto_shrink([false, false]).show(ui, |ui| {
-            ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-            ui.set_width(inner.width());
-            let x = inner.left() + INSET;
-            content(app, ui, inner, x);
-        });
-    });
+    crate::control::page(ui, "app-details-scroll", |ui, inner, x| content(app, ui, inner, x));
 }
 
 fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
@@ -464,16 +190,16 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     space(ui, 28.5);
     let r = row(ui, 25.0);
     let t = text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "App Details", bold(TITLE), TEXT);
-    let (_, docs) = chip(ui, t.right() + 10.5, r.center().y, LUCIDE_BOOK_OPEN, "Docs", Id::new("app-details-docs"));
+    let (_, docs) = chip(ui, t.right() + 10.5, r.center().y, icon::BOOK_OPEN, "Docs", Id::new("app-details-docs"));
     if docs { ui.ctx().open_url(egui::OpenUrl::new_tab(DOCS)); }
     space(ui, 4.0);
     let r = row(ui, 17.0);
-    text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Edit the metadata and settings for your project.", body(SUBTITLE), MUTED);
+    text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Edit the metadata and settings for your project.", regular(SUBTITLE), MUTED);
     space(ui, 19.5);
     names_row(app, ui, x);
     space(ui, 20.0);
     section(ui, card, x, "App Names", false, true, &[], |ui| app_names(app, ui, x));
-    section(ui, card, x, "Pinned FullApp Version", true, true, &[(LUCIDE_BOOK_OPEN, "Docs", PINNED_DOCS)], |ui| pinned(app, ui, x));
+    section(ui, card, x, "Pinned FullApp Version", true, true, &[(icon::BOOK_OPEN, "Docs", PINNED_DOCS)], |ui| pinned(app, ui, x));
     section(ui, card, x, "Initial Page", true, true, &[], |ui| initial_page(app, ui, x));
     section(ui, card, x, "Download Settings", true, true, &[], |ui| {
         let p = app.project.scope();
@@ -483,7 +209,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
         }
         space(ui, 1.0);
     });
-    section(ui, card, x, "Routing & Deep Linking", true, true, &[(LUCIDE_PLAY, "Tutorial", ROUTING_TUTORIAL)], |ui| routing(app, ui, x));
+    section(ui, card, x, "Routing & Deep Linking", true, true, &[(icon::PLAY, "Tutorial", ROUTING_TUTORIAL)], |ui| routing(app, ui, x));
     section(ui, card, x, "Display Settings", true, true, &[], |ui| display(app, ui, x));
     section(ui, card, x, "UI Settings", true, false, &[], |ui| {
         space(ui, 0.5);
@@ -532,7 +258,7 @@ fn names_row(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     }
     if let Some(error) = error.filter(|_| e.focused || shown != app.project.name) {
         let r = row(ui, 23.0);
-        text(ui, pos2(x + 10.0, r.top() + 14.5), Align2::LEFT_CENTER, &error, body(NOTE), ERROR_TEXT);
+        text(ui, pos2(x + 10.0, r.top() + 14.5), Align2::LEFT_CENTER, &error, regular(NOTE), ERROR_TEXT);
     }
 }
 
@@ -570,7 +296,7 @@ fn app_names(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     ].into_iter().enumerate() {
         space(ui, 17.0);
         let r = row(ui, 16.0);
-        text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, platform, FontId::new(12.0, fullapp_kit::ui::semibold_family()), MUTED);
+        text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, platform, semibold(12.0), MUTED);
         space(ui, if i == 0 { 14.0 } else { 13.0 });
         let r = row(ui, LABEL_ROW);
         label(ui, x, r.center().y, first, false);
@@ -589,7 +315,7 @@ fn app_names(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     }
     space(ui, 12.5);
     let r = row(ui, 15.0);
-    text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Empty fields fall back to the package name and display name above, which macOS, Windows, Linux, and web always use.", body(NOTE), MUTED);
+    text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Empty fields fall back to the package name and display name above, which macOS, Windows, Linux, and web always use.", regular(NOTE), MUTED);
     space(ui, 3.0);
 }
 
@@ -605,7 +331,7 @@ fn pinned(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     }
     space(ui, 9.5);
     let r = row(ui, 15.0);
-    text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Upgrading a pinned project can break things. Reverting discards edits made after the upgrade.", body(NOTE), MUTED);
+    text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Upgrading a pinned project can break things. Reverting discards edits made after the upgrade.", regular(NOTE), MUTED);
     space(ui, 1.0);
 }
 
@@ -665,10 +391,10 @@ fn routing(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let p = app.project.scope();
     space(ui, 18.0);
     let r = row(ui, 16.0);
-    text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Links that open your app on the right page, and fall back to the store or your web app when it is not installed.", body(BODY), MUTED);
+    text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Links that open your app on the right page, and fall back to the store or your web app when it is not installed.", regular(BODY), MUTED);
     space(ui, 9.0);
     let r = row(ui, 32.0);
-    if button(ui, Rect::from_min_size(pos2(x, r.top()), vec2(187.0, 32.0)), LUCIDE_LINK, "Set up Dynamic Links", Id::new("setup-dynamic-links")) {
+    if button(ui, Rect::from_min_size(pos2(x, r.top()), vec2(187.0, 32.0)), icon::LINK, "Set up Dynamic Links", Id::new("setup-dynamic-links")) {
         app.schema.settings_sel = crate::settings::SECTIONS.iter().position(|s| s.name == "Setup" && s.group == "DYNAMIC LINKS").unwrap_or(app.schema.settings_sel);
     }
     space(ui, 22.0);
@@ -686,7 +412,7 @@ fn route_observers(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     space(ui, 13.0);
     let r = row(ui, 32.0);
     label(ui, x, r.center().y, "Custom Navigator Observers", false);
-    let rescan = button(ui, Rect::from_min_size(pos2(x + 300.0, r.top()), vec2(100.0, 32.0)), LUCIDE_REFRESH_CW, "Rescan", Id::new("rescan-observers"));
+    let rescan = button(ui, Rect::from_min_size(pos2(x + 300.0, r.top()), vec2(100.0, 32.0)), icon::REFRESH_CW, "Rescan", Id::new("rescan-observers"));
     if rescan || !setting::routing::CUSTOM_OBSERVERS.is_set(&app.project) {
         let found = navigator_observers(&app.project).into_iter().map(|(n, _)| n).collect::<Vec<_>>().join(",");
         setting::routing::CUSTOM_OBSERVERS.set(app.project.scope(), found);
@@ -695,10 +421,10 @@ fn route_observers(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     for name in &found {
         space(ui, 8.0);
         let r = row(ui, 19.0);
-        text(ui, pos2(x + 15.0, r.center().y), Align2::LEFT_CENTER, &format!("{name}()"), body(BODY), TEXT);
+        text(ui, pos2(x + 15.0, r.center().y), Align2::LEFT_CENTER, &format!("{name}()"), regular(BODY), TEXT);
     }
     let para = |ui: &mut Ui, s: &str| {
-        let galley = ui.painter().layout(s.to_string(), body(BODY), MUTED, 560.0);
+        let galley = ui.painter().layout(s.to_string(), regular(BODY), MUTED, 560.0);
         let mut job = (*galley.job).clone();
         for section in &mut job.sections { section.format.line_height = Some(19.0); }
         let galley = ui.fonts_mut(|f| f.layout_job(job));
@@ -710,7 +436,7 @@ fn route_observers(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     space(ui, 18.0);
     let r = row(ui, 19.0);
     // « => » as the original's Inter draws it (its ligature): an arrow.
-    text(ui, pos2(x + 15.0, r.center().y), Align2::LEFT_CENTER, "NavigatorObserver myObserver() \u{21D2} MyNavigatorObserver();", body(BODY), MUTED);
+    text(ui, pos2(x + 15.0, r.center().y), Align2::LEFT_CENTER, "NavigatorObserver myObserver() \u{21D2} MyNavigatorObserver();", regular(BODY), MUTED);
     space(ui, 21.0);
     para(ui, "Return your own observer, or one from a package you have added as a dependency. Save the file, then use Rescan above to pick it up.");
     space(ui, -4.5);
@@ -736,7 +462,7 @@ fn url_row(p: &mut crate::model::Project, ui: &mut Ui, x: f32) {
     };
     let sr = place(x, s_error);
     let hr = place(x + 259.0, h_error);
-    text(ui, pos2(x + 244.5, r.center().y), Align2::CENTER_CENTER, "://", body(BODY), MUTED);
+    text(ui, pos2(x + 244.5, r.center().y), Align2::CENTER_CENTER, "://", regular(BODY), MUTED);
     let e = edit(ui, sr, sid, &scheme, "", any, s_border);
     if (e.left || e.enter) && scheme_valid(&e.text) && e.text != scheme { setting::routing::SCHEME.set(p, e.text); }
     let e = edit(ui, hr, hid, &host, "", any, h_border);
@@ -745,7 +471,7 @@ fn url_row(p: &mut crate::model::Project, ui: &mut Ui, x: f32) {
         if !error { continue; }
         // The message is cut to the field's width, as the original's « Can only contain letters, numbers, ... ».
         let galley = ui.painter().layout_job({
-            let mut job = egui::text::LayoutJob::simple_singleline(message.to_string(), body(NOTE), ERROR_TEXT);
+            let mut job = egui::text::LayoutJob::simple_singleline(message.to_string(), regular(NOTE), ERROR_TEXT);
             job.wrap = egui::text::TextWrapping { max_width: rect.width() - 20.0, max_rows: 1, break_anywhere: false, overflow_character: Some('…') };
             job
         });
@@ -765,7 +491,7 @@ fn advanced(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let cy = top + 25.5;
     let t = text(ui, pos2(x + 24.0, cy), Align2::LEFT_CENTER, "Advanced Route Settings", bold(13.6), TEXT);
     let c = text(ui, pos2(t.right() + 13.0, cy + 0.5), Align2::CENTER_CENTER,
-        &(if open { crate::app::LUCIDE_CHEVRON_DOWN } else { crate::app::LUCIDE_CHEVRON_RIGHT }).to_string(), lucide(13.0), MUTED);
+        &(if open { icon::CHEVRON_DOWN } else { icon::CHEVRON_RIGHT }).to_string(), lucide(13.0), MUTED);
     let resp = ui.interact(t.union(c).expand(3.0), id.with("fold"), Sense::click());
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     if resp.clicked() { open = !open; ui.ctx().data_mut(|d| d.insert_temp(id, open)); }
@@ -778,7 +504,7 @@ fn advanced(app: &mut FlowApp, ui: &mut Ui, x: f32) {
         let track = Rect::from_min_size(pos2(x + 24.0, cy - 8.5), vec2(30.0, 17.0));
         let value = key.on(p);
         switch(ui, track, value);
-        let l = text(ui, pos2(x + 62.0, cy), Align2::LEFT_CENTER, name, body(BODY), MUTED);
+        let l = text(ui, pos2(x + 62.0, cy), Align2::LEFT_CENTER, name, regular(BODY), MUTED);
         let resp = ui.interact(track.union(l).expand2(vec2(2.0, 4.0)), Id::new(key.name()), Sense::click());
         tip(ui, Id::new(key.name()), l, t);
         if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }

@@ -215,7 +215,7 @@ fn switch_row(ui: &mut Ui, text: &str, tip: Option<&str>, var: Option<(u64, &'st
 /// switch_row with its switch greyed and fixed when `locked` (the label keeps its colour: 30-background-widget-on).
 fn switch_row_locked(ui: &mut Ui, text: &str, tip: Option<&str>, var: Option<(u64, &'static str, &mut Bindings, &[Choice])>, on: &mut bool, locked: bool) -> bool {
     let mut changed = false;
-    crate::settings_ui::row(ui, 34.0, |ui| {
+    crate::control::horizontal(ui, 34.0, |ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         let l = label(ui, text, tip);
         let bound = match var {
@@ -264,7 +264,7 @@ fn height_cell(ui: &mut Ui, bar: &mut AppBar, page: u64, key: &str, text: &str, 
     ui.add_space(1.0);
     let top = ui.cursor().min;
     let width = ui.available_width();
-    crate::settings_ui::row(ui, 21.0, |ui| { label(ui, text, tip); });
+    crate::control::horizontal(ui, 21.0, |ui| { label(ui, text, tip); });
     let mut percent = in_percent(bar, key);
     let seg = Rect::from_min_size(pos2(top.x + width - 49.0, top.y + 2.0), vec2(49.0, 21.0));
     ui.painter().rect_filled(seg, 6, PANEL2);
@@ -284,7 +284,7 @@ fn height_cell(ui: &mut Ui, bar: &mut AppBar, page: u64, key: &str, text: &str, 
     let shown = value.map(|v| crate::shaders::dart_double(v as f64)).unwrap_or_default();
     let mut text_value: String = ui.data(|d| d.get_temp(edit_key)).unwrap_or(shown);
     let (rect, _) = ui.allocate_exact_size(vec2(width, 30.0), Sense::hover());
-    ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, crate::settings_ui::FIELD_BORDER), StrokeKind::Inside);
+    ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, crate::control::EDITOR_FIELD_BORDER), StrokeKind::Inside);
     let field = Rect::from_min_max(rect.min + vec2(6.0, 0.0), rect.max - vec2(if infinity { 30.0 } else { 6.0 }, 0.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(field).layout(egui::Layout::left_to_right(egui::Align::Center)));
     let response = child.add_sized(field.size(), egui::TextEdit::singleline(&mut text_value).frame(false).vertical_align(egui::Align::Center).id(edit_key.with("edit")));
@@ -312,7 +312,7 @@ fn number_field(ui: &mut Ui, salt: impl std::hash::Hash, width: f32, value: &mut
     let key = ui.make_persistent_id(("app-bar-number", salt));
     let mut text: String = ui.data(|d| d.get_temp(key)).unwrap_or_else(|| crate::shaders::dart_double(*value as f64));
     let (rect, _) = ui.allocate_exact_size(vec2(width, 30.0), Sense::hover());
-    ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, crate::settings_ui::FIELD_BORDER), StrokeKind::Inside);
+    ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, crate::control::EDITOR_FIELD_BORDER), StrokeKind::Inside);
     let field = Rect::from_min_max(rect.min + vec2(6.0, 0.0), rect.max - vec2(6.0, 0.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(field).layout(egui::Layout::left_to_right(egui::Align::Center)));
     let response = child.add_sized(field.size(), egui::TextEdit::singleline(&mut text).frame(false).vertical_align(egui::Align::Center).id(key.with("edit")));

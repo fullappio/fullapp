@@ -129,7 +129,7 @@ pub(crate) fn head_title(ui: &mut Ui, glyph: crate::widget_icons::WidgetIcon, ki
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 17.0), Sense::hover());
     let painter = ui.painter();
     glyph.paint(painter, egui::pos2(row.left() + 7.0, row.center().y), 14.0, TEXT);
-    let text = painter.text(egui::pos2(row.left() + 21.0, row.center().y), Align2::LEFT_CENTER, kind, crate::setup_kit::semibold(13.0), TEXT);
+    let text = painter.text(egui::pos2(row.left() + 21.0, row.center().y), Align2::LEFT_CENTER, kind, crate::control::semibold(13.0), TEXT);
     let title = egui::Rect::from_min_max(row.min, egui::pos2(text.right(), row.bottom()));
     let Some(id) = id else { return };
     let tip_id = egui::Id::new("panel_head_id_tip");
@@ -159,7 +159,7 @@ pub(crate) fn head_title(ui: &mut Ui, glyph: crate::widget_icons::WidgetIcon, ki
 pub(crate) fn prop_search(ui: &mut Ui, query: &mut String) -> egui::Response {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
     ui.painter().rect(rect, 8, HEAD_FIELD_FILL, Stroke::new(1.0, HEAD_FIELD_EDGE), StrokeKind::Inside);
-    ui.painter().text(egui::pos2(rect.left() + 21.0, rect.center().y), Align2::CENTER_CENTER, crate::setup_kit::icon::SEARCH.to_string(),
+    ui.painter().text(egui::pos2(rect.left() + 21.0, rect.center().y), Align2::CENTER_CENTER, crate::control::icon::SEARCH.to_string(),
         FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
     let inner = egui::Rect::from_min_max(egui::pos2(rect.left() + 35.0, rect.top()), egui::pos2(rect.right() - 10.0, rect.bottom()));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center)));
@@ -280,7 +280,7 @@ fn title_block(app: &mut FlowApp, ui: &mut Ui) {
     let widget_head = app_bar || app.selected.is_some();
     if widget_head { ui.add_space(7.0 - ui.spacing().item_spacing.y); } else { ui.add_space(1.0); }
     let mut name_error = None;
-    crate::settings_ui::row(ui, 32.0, |ui| {
+    crate::control::horizontal(ui, 32.0, |ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
         if app_bar {
             // The AppBar's head as a widget's: its name, ◇ and the layout button (04…06-hover-*).
@@ -382,7 +382,7 @@ fn element_head(app: &mut FlowApp, ui: &mut Ui, element: &str) {
     let id_text = app.page().map(|p| format!("{}_{}", crate::page_elements::label(element), crate::project_yaml::key(p.id)));
     head_title(ui, glyph, crate::page_elements::label(element), id_text.as_deref());
     ui.add_space(7.0 - ui.spacing().item_spacing.y);
-    crate::settings_ui::row(ui, 32.0, |ui| {
+    crate::control::horizontal(ui, 32.0, |ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
         let mut name = app.page().map(|p| crate::page_elements::name(p, element)).unwrap_or_default();
         let w = ui.available_width();
@@ -515,7 +515,7 @@ pub(crate) fn section_head(ui: &mut Ui, title: &str, open: bool) -> (egui::Respo
     let kind: String = ui.data(|d| d.get_temp(egui::Id::new("right_panel_kind"))).unwrap_or_default();
     let grey = (title.ends_with("Icon Properties") && !matches!(kind.as_str(), "Expandable" | "TextField")) || title == "Start Button Icon";
     let galley = if grey {
-        ui.painter().text(rect.left_center(), Align2::LEFT_CENTER, title, crate::setup_kit::semibold(SECTION_TITLE), MUTED)
+        ui.painter().text(rect.left_center(), Align2::LEFT_CENTER, title, crate::control::semibold(SECTION_TITLE), MUTED)
     } else {
         ui.painter().text(rect.left_center(), Align2::LEFT_CENTER, title, FontId::new(SECTION_TITLE, crate::render::bold_family()), TEXT)
     };
@@ -718,7 +718,7 @@ pub(crate) fn style_combo(ui: &mut Ui, id: impl std::hash::Hash, v: &mut String,
     let swatch = |name: &str| c32(theme.color(if name.starts_with("Label") { "Secondary Text" } else { "Primary Text" }, false));
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::click());
     let painter = ui.painter();
-    painter.rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, crate::settings_ui::FIELD_BORDER), StrokeKind::Inside);
+    painter.rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, crate::control::EDITOR_FIELD_BORDER), StrokeKind::Inside);
     let sw = egui::Rect::from_center_size(rect.left_center() + vec2(16.0, 0.0), vec2(12.0, 12.0));
     painter.rect(sw, 3, swatch(v), Stroke::new(1.0, Color32::from_gray(90)), StrokeKind::Inside);
     painter.text(rect.left_center() + vec2(30.0, 0.0), Align2::LEFT_CENTER, v.as_str(), FontId::new(13.0, crate::render::bold_family()), TEXT);
@@ -884,7 +884,7 @@ pub(crate) fn padding_editor_labeled(ui: &mut Ui, label: Option<&str>, p: &mut [
     });
     ui.data_mut(|d| d.insert_temp(mode_id, each));
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 127.0), Sense::hover());
-    ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, crate::settings_ui::FIELD_BORDER), StrokeKind::Inside);
+    ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, crate::control::EDITOR_FIELD_BORDER), StrokeKind::Inside);
     for (a, b) in [(rect.center_top() + vec2(-6.0, 6.0), rect.center_top() + vec2(6.0, 6.0)), (rect.center_bottom() + vec2(-6.0, -6.0), rect.center_bottom() + vec2(6.0, -6.0))] {
         ui.painter().line_segment([a, b], Stroke::new(2.0, MUTED));
     }
@@ -928,7 +928,7 @@ pub(crate) fn text_with_translate(ui: &mut Ui, id: u64, key: &'static str, bindi
 
 /// "+ Add Animated …" for values this editor doesn't animate (outlined, disabled).
 fn animated_placeholder(ui: &mut Ui, label: &str) {
-    crate::settings_ui::add_animated(ui, label, false).on_hover_text("Only values set from variables can be animated");
+    crate::control::add_animated(ui, label, false).on_hover_text("Only values set from variables can be animated");
 }
 
 /// The right panel's dropdown: full width, 32 high, the field edge, the value and a chevron;
@@ -940,7 +940,7 @@ pub(crate) fn dropdown<R>(ui: &mut Ui, text: &str, add: impl FnOnce(&mut Ui) -> 
 /// A label on the left and a switch on the right, on one row 40 apart (the captures' Auto Size,
 /// Selectable, Shrink Wrap…).
 pub(crate) fn switch_line(ui: &mut Ui, label: &str, bold: bool, value: &mut bool) -> egui::Response {
-    crate::settings_ui::row(ui, 34.0, |ui| {
+    crate::control::horizontal(ui, 34.0, |ui| {
         let text = if bold { RichText::new(label).font(FontId::new(13.5, crate::render::bold_family())).color(TEXT) } else { RichText::new(label).color(MUTED).size(12.5) };
         ui.label(text);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| toggle(ui, value)).inner
@@ -1076,7 +1076,7 @@ pub(crate) fn text_block(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, the
         });
     }
     if let Some(i) = remove { b.text_shadows.remove(i); }
-    if crate::settings_ui::add_animated(ui, "Add Shadow", true).clicked() { b.text_shadows.push([2.0, 2.0, 4.0]); }
+    if crate::control::add_animated(ui, "Add Shadow", true).clicked() { b.text_shadows.push([2.0, 2.0, 4.0]); }
     ui.add_space(8.0);
     ui.label(RichText::new("Text Overflow Replacement").color(MUTED).size(12.5));
     let shown = p.text_overflow().map(|m| m.label()).unwrap_or("Unspecified");
@@ -1347,7 +1347,7 @@ pub(crate) fn spec_cell(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, them
                 });
             }
             if let Some(i) = remove { shadows.remove(i); }
-            if crate::settings_ui::outlined(ui, Some('\u{e13d}'), "Add Shadow", 30.0).clicked() { shadows.push([2.0, 2.0, 4.0]); }
+            if crate::control::outlined_button(ui, Some('\u{e13d}'), "Add Shadow", 30.0).clicked() { shadows.push([2.0, 2.0, 4.0]); }
             if shadows != before {
                 p.spec.insert(key.into(), shadows.iter().map(|s| format!("{},{},{}", s[0], s[1], s[2])).collect::<Vec<_>>().join(";"));
             }
@@ -1573,7 +1573,7 @@ fn align_grid_values(ui: &mut Ui, key: &'static str, x: &mut f32, y: &mut f32) -
         ui.vertical(|ui| {
             ui.set_width(ui.available_width() - grid - 12.0);
             for (axis, value) in [("X", &mut *x), ("Y", &mut *y)] {
-                crate::settings_ui::row(ui, 16.0, |ui| {
+                crate::control::horizontal(ui, 16.0, |ui| {
                     ui.label(RichText::new(axis).color(MUTED).size(12.5));
                     ui.label(lucide_text('\u{e986}', 12.0).family(egui::FontFamily::Name("flutterflow-icons".into())).color(Color32::from_rgb(0xF0, 0x9A, 0x6A)));
                 });
@@ -1716,7 +1716,7 @@ fn text_look_block_bound(ui: &mut Ui, salt: (&str, u64, &str), look: &mut crate:
         });
     }
     if let Some(i) = remove { look.shadows.remove(i); }
-    if crate::settings_ui::add_animated(ui, "Add Shadow", true).clicked() { look.shadows.push([2.0, 2.0, 4.0]); }
+    if crate::control::add_animated(ui, "Add Shadow", true).clicked() { look.shadows.push([2.0, 2.0, 4.0]); }
     ui.add_space(8.0);
     ui.label(RichText::new("Text Overflow Replacement").color(MUTED).size(12.5));
     let shown = look.overflow.map(|m| m.label()).unwrap_or("Unspecified");
@@ -2284,7 +2284,7 @@ pub(crate) fn color_chip(ui: &mut Ui, id: impl std::hash::Hash, c: &mut ColorRef
     let wide = ui.data(|d| d.get_temp::<bool>(egui::Id::new("color_chip_wide"))).unwrap_or(false);
     let (r, resp) = ui.allocate_exact_size(vec2(if wide { ui.available_width() } else { ui.available_width().min(160.0) }, 30.0), Sense::click());
     // Hovered: the accent edge and the colour's hex under it (04-appbar/11-hover-couleur: « #4B39EF »).
-    ui.painter().rect(r, CornerRadius::same(8), Color32::TRANSPARENT, Stroke::new(1.0, if resp.hovered() { ACCENT } else { crate::settings_ui::FIELD_BORDER }), StrokeKind::Inside);
+    ui.painter().rect(r, CornerRadius::same(8), Color32::TRANSPARENT, Stroke::new(1.0, if resp.hovered() { ACCENT } else { crate::control::EDITOR_FIELD_BORDER }), StrokeKind::Inside);
     if !unset { panel_tip(ui, &resp, &format!("#{:02X}{:02X}{:02X}", swatch.r(), swatch.g(), swatch.b())); }
     let sw = egui::Rect::from_center_size(r.left_center() + vec2(17.0, 0.0), vec2(15.0, 15.0));
     ui.painter().rect(sw, CornerRadius::same(4), swatch, Stroke::new(1.0, BORDER), StrokeKind::Inside);
@@ -2292,7 +2292,7 @@ pub(crate) fn color_chip(ui: &mut Ui, id: impl std::hash::Hash, c: &mut ColorRef
     let room = r.width() - 33.0 - if unset || inherited { 8.0 } else { 26.0 };
     let mut label = shown.clone();
     // The name in SemiBold (04-appbar/11-hover-couleur: « Primary »).
-    let font = crate::setup_kit::semibold(13.0);
+    let font = crate::control::semibold(13.0);
     while label.chars().count() > 1 && ui.painter().layout_no_wrap(format!("{label}…"), font.clone(), TEXT).size().x > room { label.pop(); }
     if label != shown { label = format!("{}…", label.trim_end()); }
     ui.painter().text(r.left_center() + vec2(33.0, 0.0), Align2::LEFT_CENTER, &label, font, if unset { MUTED } else { TEXT });
@@ -2554,7 +2554,7 @@ fn component_parameters_editor(ui: &mut Ui, component: u64, saved: &mut Vec<crat
                         });
                     }
                     if let Some(j) = remove_arg { v.action_args.remove(j); }
-                    if crate::settings_ui::add_animated(ui, "Add Parameter", true).clicked() {
+                    if crate::control::add_animated(ui, "Add Parameter", true).clicked() {
                         let mut a = Variable::new("", VarType::Integer, "");
                         a.required = false;
                         v.action_args.push(a);
@@ -2572,7 +2572,7 @@ fn component_parameters_editor(ui: &mut Ui, component: u64, saved: &mut Vec<crat
         ui.add_space(6.0);
     }
     if let Some(i) = remove { draft.remove(i); }
-    if crate::settings_ui::add_animated(ui, "Add Parameter", true).clicked() {
+    if crate::control::add_animated(ui, "Add Parameter", true).clicked() {
         let mut v = Variable::new("", VarType::String, "");
         v.name = (1..).map(|i| format!("parameter{i}")).find(|n| !names.contains(n)).unwrap_or_default();
         draft.push(v);

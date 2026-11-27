@@ -10,7 +10,7 @@
 //! (`ios/Runner/PrivacyInfo.xcprivacy`, in the Runner target's resources). Uploads to the stores are FlutterFlow's
 //! build servers': Deploy says how to build and upload locally instead.
 use crate::app::FlowApp;
-use crate::setup_kit::app::{self as kit, bold, body, icon, lucide, row, space, text, Border, BODY, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, PANEL, RULE, SECTION, TEXT, TIP, TIP_BORDER};
+use crate::control::{self as kit, bold, regular, icon, lucide, row, space, text, Border, BODY, MUTED, SECTION, TEXT};
 use crate::model::Project;
 use crate::project_setting as setting;
 use egui::{pos2, vec2, Align2, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
@@ -65,17 +65,12 @@ impl Api {
 }
 
 // Colours sampled on the captures.
-/// The information banner: its fill, its edge, its icon and link (the accent's light tone).
-const INFO_FILL: Color32 = Color32::from_rgb(0x1B, 0x1D, 0x27);
-const INFO_EDGE: Color32 = Color32::from_rgb(0x28, 0x28, 0x40);
 const LINK: Color32 = Color32::from_rgb(0x7F, 0x74, 0xF9);
 /// A field's hint (« 1.0.0 »), dimmer than a label.
 const HINT: Color32 = Color32::from_rgb(0x4F, 0x52, 0x55);
 /// « Incomplete »'s icon.
 const ORANGE: Color32 = Color32::from_rgb(0xEC, 0x8B, 0x23);
 const GREEN: Color32 = Color32::from_rgb(0x3F, 0xB9, 0x50);
-/// A drop-down under the pointer.
-const SELECT_HOVER: Color32 = Color32::from_rgb(0x20, 0x23, 0x28);
 /// The cards' edge and the page's rules.
 const CARD_EDGE: Color32 = Color32::from_rgb(0x1F, 0x22, 0x28);
 
@@ -256,35 +251,12 @@ pub fn patch_xcode(p: &Project, dir: &std::path::Path) -> std::io::Result<()> {
 
 // ------------------------------------------------------------------------------------------------ the pieces
 
-/// The tooltip of an ⓘ: under it, centred on it (the original's, 288 wide at most, a 1-point edge).
-fn tip_below(ui: &Ui, id: Id, target: Rect, tip_text: &str) {
-    let hovered = ui.rect_contains_pointer(target) && ui.ctx().dragged_id().is_none();
-    let since_id = id.with("tip-since");
-    let now = ui.input(|i| i.time);
-    if !hovered { ui.ctx().data_mut(|d| d.remove::<f64>(since_id)); return; }
-    let since = ui.ctx().data_mut(|d| *d.get_temp_mut_or_insert_with(since_id, || now));
-    if now - since < 0.5 { ui.ctx().request_repaint(); return; }
-    let mut job = egui::text::LayoutJob::simple(tip_text.to_string(), body(TIP), TEXT, 279.0);
-    for s in &mut job.sections { s.format.line_height = Some(16.0); }
-    let galley = ui.fonts_mut(|f| f.layout_job(job));
-    let size = vec2(galley.size().x + 14.0, galley.size().y + 10.0);
-    let screen = ui.ctx().content_rect();
-    let x = (target.center().x - size.x / 2.0).clamp(screen.left() + 4.0, screen.right() - size.x - 4.0);
-    let mut y = target.bottom() + 6.0;
-    if y + size.y > screen.bottom() - 4.0 { y = target.top() - 6.0 - size.y; }
-    let rect = Rect::from_min_size(pos2(x.round(), y.round()), size);
-    let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, id.with("tip")));
-    painter.add(egui::epaint::Shadow { offset: [0, 2], blur: 8, spread: 0, color: Color32::from_black_alpha(90) }.as_shape(rect, 4));
-    painter.rect(rect, 4, PANEL, Stroke::new(1.0, TIP_BORDER), StrokeKind::Inside);
-    painter.galley(rect.min + vec2(7.0, 5.0), galley, TEXT);
-}
-
 /// An ⓘ (Lucide info, 13; white under the pointer) with its tooltip under it; its rect.
 fn info(ui: &Ui, x: f32, cy: f32, id: Id, tooltip: &str) -> Rect {
     let r = Rect::from_center_size(pos2(x + 6.5, cy), vec2(13.0, 13.0));
     let hovered = ui.rect_contains_pointer(r.expand(2.0));
     text(ui, r.center(), Align2::CENTER_CENTER, &icon::INFO.to_string(), lucide(13.0), if hovered { TEXT } else { MUTED });
-    tip_below(ui, id, r.expand(2.0), tooltip);
+    kit::tip_with(ui, id, r.expand(2.0), tooltip, kit::TipStyle::MOBILE_DEPLOYMENT);
     r
 }
 
@@ -297,7 +269,7 @@ fn label_tip(ui: &Ui, x: f32, cy: f32, s: &str, id: Id, tooltip: &str) -> Rect {
 
 /// A link in the accent's light tone, underlined under the pointer; whether it was clicked.
 fn link(ui: &mut Ui, x: f32, cy: f32, s: &str, id: Id) -> (Rect, bool) {
-    let galley = ui.painter().layout_no_wrap(s.to_string(), body(BODY), LINK);
+    let galley = ui.painter().layout_no_wrap(s.to_string(), regular(BODY), LINK);
     let r = Rect::from_min_size(pos2(x, cy - galley.size().y / 2.0), galley.size());
     let resp = ui.interact(r.expand(2.0), id, Sense::click());
     ui.painter().galley(r.min, galley, LINK);
@@ -320,39 +292,6 @@ fn fold_title(ui: &mut Ui, x: f32, cy: f32, title: &str, size: f32, gap: f32, id
     (open, t.union(c))
 }
 
-/// A rule across the whole card at the cursor.
-fn rule(ui: &mut Ui, card: Rect) {
-    let r = row(ui, 1.0);
-    ui.painter().with_clip_rect(card).hline(card.x_range(), r.center().y, Stroke::new(1.0, RULE));
-}
-
-/// The information banner (its width its text's): ⓘ, the message, then a bold link; whether the link was clicked.
-fn banner(ui: &mut Ui, x: f32, message: &str, link_text: &str, id: Id) -> bool {
-    let r = row(ui, 40.0);
-    let msg = ui.painter().layout_no_wrap(message.to_string(), body(BODY), TEXT);
-    let lk = (!link_text.is_empty()).then(|| ui.painter().layout_no_wrap(link_text.to_string(), kit::semibold(BODY), LINK));
-    let w = 39.0 + msg.size().x + lk.as_ref().map(|g| g.size().x + 12.0).unwrap_or(0.0) + 11.0;
-    let rect = Rect::from_min_size(pos2(x, r.top()), vec2(w.round(), 40.0));
-    let p = ui.painter();
-    p.rect(rect, 6, INFO_FILL, Stroke::new(1.0, INFO_EDGE), StrokeKind::Inside);
-    p.text(pos2(x + 21.0, rect.center().y), Align2::CENTER_CENTER, icon::INFO.to_string(), lucide(16.5), LINK);
-    let mx = x + 39.0;
-    let mw = msg.size().x;
-    p.galley(pos2(mx, rect.center().y - msg.size().y / 2.0), msg, TEXT);
-    let mut clicked = false;
-    if let Some(g) = lk {
-        let lr = Rect::from_min_size(pos2(mx + mw + 12.0, rect.center().y - g.size().y / 2.0), g.size());
-        let resp = ui.interact(lr.expand(3.0), id, Sense::click());
-        ui.painter().galley(lr.min, g, LINK);
-        if resp.hovered() {
-            ui.painter().hline(lr.x_range(), lr.bottom() - 1.5, Stroke::new(1.0, LINK));
-            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-        }
-        clicked = resp.clicked();
-    }
-    clicked
-}
-
 /// A one-line field: kit::edit_with, plus the original's « × » that clears it while it has the focus (`clear`), its
 /// hint in `hint_color`. The edit as kit's.
 #[allow(clippy::too_many_arguments)]
@@ -366,8 +305,8 @@ fn field(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str, hint_color: C
     let right = if clear { 30 } else { 10 };
     let te = egui::TextEdit::singleline(&mut text_now).id(id).frame(false)
         .margin(egui::Margin { left: 10, right, top: 0, bottom: 0 })
-        .vertical_align(egui::Align::Center).font(body(BODY)).text_color(TEXT)
-        .hint_text(egui::RichText::new(hint).color(hint_color).font(body(BODY)))
+        .vertical_align(egui::Align::Center).font(regular(BODY)).text_color(TEXT)
+        .hint_text(egui::RichText::new(hint).color(hint_color).font(regular(BODY)))
         .return_key(None);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
     let resp = child.add_sized(rect.size(), te);
@@ -394,57 +333,10 @@ fn field(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str, hint_color: C
     kit::Edit { text: text_now, changed, left, enter, focused }
 }
 
-/// A drop-down (kit::select's, with the original's lighter fill under the pointer and its muted placeholder); the
-/// index clicked.
-fn select(ui: &mut Ui, rect: Rect, id: Id, current: Option<usize>, options: &[&str], placeholder: &str) -> Option<usize> {
-    let open_id = id.with("open");
-    let mut open = ui.ctx().data(|d| d.get_temp::<bool>(open_id).unwrap_or(false));
-    let resp = ui.interact(rect, id, Sense::click());
-    let p = ui.painter();
-    p.rect(rect, 6, if resp.hovered() { SELECT_HOVER } else { PANEL }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
-    let (shown, color) = match current.and_then(|i| options.get(i)) { Some(o) => (*o, TEXT), None => (placeholder, MUTED) };
-    p.with_clip_rect(rect.shrink(1.0)).text(pos2(rect.left() + 11.0, rect.center().y), Align2::LEFT_CENTER, shown, body(BODY), color);
-    p.text(pos2(rect.right() - 16.5, rect.center().y + 0.5), Align2::CENTER_CENTER, icon::CHEVRON_DOWN.to_string(), lucide(13.0), MUTED);
-    if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    if resp.clicked() { open = !open; }
-    let mut picked = None;
-    if open {
-        let menu = Rect::from_min_size(pos2(rect.left(), rect.bottom() + 4.0), vec2(rect.width(), options.len() as f32 * 32.0 + 10.0));
-        let area = egui::Area::new(id.with("menu")).order(egui::Order::Foreground).fixed_pos(menu.min).show(ui.ctx(), |ui| {
-            let (m, _) = ui.allocate_exact_size(menu.size(), Sense::click());
-            let p = ui.painter();
-            p.add(egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: Color32::from_black_alpha(80) }.as_shape(m, 6));
-            p.rect(m, 8, PANEL, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
-            let item_rect = |i: usize| Rect::from_min_size(pos2(m.left() + 5.0, m.top() + 5.0 + i as f32 * 32.0), vec2(m.width() - 10.0, 32.0));
-            let hovered_any = (0..options.len()).any(|i| ui.rect_contains_pointer(item_rect(i)));
-            for (i, o) in options.iter().enumerate() {
-                let item = item_rect(i);
-                let r = ui.interact(item, id.with(("item", i)), Sense::click());
-                let lit = if hovered_any { r.hovered() } else { Some(i) == current };
-                if lit { ui.painter().rect_filled(item.shrink2(vec2(0.0, 1.0)), 4, MENU_HIGHLIGHT); }
-                ui.painter().text(pos2(item.left() + 8.0, item.center().y), Align2::LEFT_CENTER, *o, body(BODY), TEXT);
-                if Some(i) == current {
-                    ui.painter().text(pos2(item.right() - 14.5, item.center().y), Align2::CENTER_CENTER, icon::CHECK.to_string(), lucide(13.0), TEXT);
-                }
-                if r.clicked() { picked = Some(i); }
-            }
-        });
-        let outside = ui.input(|i| i.pointer.any_click()) && !resp.clicked() && !area.response.rect.contains(ui.input(|i| i.pointer.interact_pos().unwrap_or_default()));
-        if picked.is_some() || outside || ui.input(|i| i.key_pressed(Key::Escape)) { open = false; }
-    }
-    ui.ctx().data_mut(|d| d.insert_temp(open_id, open));
-    picked
-}
-
-/// A switch left of its label (42 to its text) and an ⓘ with its tooltip; the new value when clicked.
 fn switch_at(ui: &mut Ui, x: f32, cy: f32, id: Id, label_text: &str, value: bool, tooltip: &str) -> Option<bool> {
-    let track = Rect::from_min_size(pos2(x, cy - 8.5), vec2(30.0, 17.0));
-    kit::switch(ui, track, value, true);
-    let l = text(ui, pos2(x + 42.0, cy), Align2::LEFT_CENTER, label_text, body(BODY), MUTED);
+    let (l, clicked) = kit::switch_label(ui, x, cy, id, label_text, value, 42.0);
     info(ui, l.right() + 8.0, cy, id.with("info"), tooltip);
-    let resp = ui.interact(track.union(l).expand2(vec2(2.0, 4.0)), id, Sense::click());
-    if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    resp.clicked().then_some(!value)
+    clicked
 }
 
 /// A file chooser button (the outlined « ⇪ Upload … »): once a file is chosen, its name and a « × » that forgets it.
@@ -453,7 +345,7 @@ fn upload(ui: &mut Ui, p: &mut Project, rect: Rect, field: &setting::Key, label:
     let id = Id::new(("mobile-deployment-upload", field.name()));
     let path = value(p, field);
     if path.is_empty() {
-        if kit::button(ui, rect, icon::UPLOAD, label, id).clicked() {
+        if kit::button_response(ui, rect, icon::UPLOAD, label, id).clicked() {
             if let Some(file) = crate::file_dialog::FileDialog::new().add_filter(filter, extensions).pick_file() {
                 put(p, field, file.display().to_string());
             }
@@ -461,12 +353,12 @@ fn upload(ui: &mut Ui, p: &mut Project, rect: Rect, field: &setting::Key, label:
         return;
     }
     let name = std::path::Path::new(&path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or(path.clone());
-    if kit::button(ui, rect, icon::CHECK, &name, id).clicked() {
+    if kit::button_response(ui, rect, icon::CHECK, &name, id).clicked() {
         if let Some(file) = crate::file_dialog::FileDialog::new().add_filter(filter, extensions).pick_file() {
             put(p, field, file.display().to_string());
         }
     }
-    let forget = kit::icon_button(ui, pos2(rect.right() - 17.0, rect.center().y), icon::X, 13.0, id.with("forget"), Some("Remove file"));
+    let forget = kit::glyph_button(ui, pos2(rect.right() - 17.0, rect.center().y), icon::X, 13.0, id.with("forget"), Some("Remove file"));
     if forget.clicked() { put(p, field, ""); }
 }
 
@@ -477,7 +369,7 @@ fn status(ui: &Ui, right: f32, cy: f32, s: Setup) {
         Setup::Incomplete => (CIRCLE_ALERT, ORANGE, "Incomplete", TEXT),
         Setup::Ready => (CIRCLE_CHECK, GREEN, "Ready", TEXT),
     };
-    let t = text(ui, pos2(right, cy), Align2::RIGHT_CENTER, label, body(BODY), tc);
+    let t = text(ui, pos2(right, cy), Align2::RIGHT_CENTER, label, regular(BODY), tc);
     text(ui, pos2(t.left() - 13.0, cy), Align2::CENTER_CENTER, &glyph.to_string(), lucide(12.0), gc);
 }
 
@@ -498,7 +390,7 @@ fn card(ui: &mut Ui, x: f32, id: &str, glyph: char, title: &str, help: &str, ope
         if !help.is_empty() {
             space(ui, 5.5);
             let r = row(ui, 17.0);
-            text(ui, pos2(x + 48.0, r.center().y), Align2::LEFT_CENTER, help, body(BODY), MUTED);
+            text(ui, pos2(x + 48.0, r.center().y), Align2::LEFT_CENTER, help, regular(BODY), MUTED);
         }
         content(ui, x + 24.0, top);
         space(ui, pad);
@@ -520,15 +412,15 @@ fn store(app: &mut FlowApp, ui: &mut Ui, x: f32, logo: char, title: &str, tutori
     if clicked { ui.ctx().open_url(egui::OpenUrl::new_tab(tutorial)); }
     let (_, clicked) = kit::chip(ui, tr.right() + 11.0, cy, icon::BOOK_OPEN, "Docs", Id::new(("mobile-deployment-docs", title)));
     if clicked { ui.ctx().open_url(egui::OpenUrl::new_tab(docs)); }
-    let galley_w = ui.painter().layout_no_wrap(deploy.to_string(), body(BODY), TEXT).size().x;
+    let galley_w = ui.painter().layout_no_wrap(deploy.to_string(), regular(BODY), TEXT).size().x;
     let w = (galley_w + 22.0 + 30.0).round();
     let b = Rect::from_min_max(pos2(x + kit::WIDE - w, r.top()), pos2(x + kit::WIDE, r.bottom()));
-    if kit::primary(ui, b, icon::ROCKET, deploy, Id::new(("mobile-deployment-deploy", title)), true).clicked() {
+    if kit::primary_button(ui, b, icon::ROCKET, deploy, Id::new(("mobile-deployment-deploy", title)), true).clicked() {
         app.toast(how.to_string());
     }
     space(ui, 8.5);
     let r = row(ui, 17.0);
-    text(ui, pos2(x + 30.0, r.center().y), Align2::LEFT_CENTER, "Not deployed yet", body(BODY), MUTED);
+    text(ui, pos2(x + 30.0, r.center().y), Align2::LEFT_CENTER, "Not deployed yet", regular(BODY), MUTED);
     open
 }
 
@@ -553,7 +445,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
 }
 
 fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
-    kit::header(ui, x, "Mobile Deployment", &[], SUBTITLE_TEXT);
+    kit::app_header(ui, x, "Mobile Deployment", &[], SUBTITLE_TEXT);
     // Deployment Source.
     space(ui, 17.5);
     let r = row(ui, 18.0);
@@ -561,16 +453,16 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     if open {
         space(ui, 7.0);
         let r = row(ui, 17.0);
-        text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, SOURCE_HELP, body(BODY), MUTED);
+        text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, SOURCE_HELP, regular(BODY), MUTED);
         space(ui, 14.0);
-        if banner(ui, x, SOURCE_BANNER, "Open GitHub", Id::new("mobile-deployment-open-github")) { kit::open_section(app, "GitHub"); }
+        if kit::notice(ui, x, kit::NoticeStyle::MOBILE_DEPLOYMENT, SOURCE_BANNER, "Open GitHub", Id::new("mobile-deployment-open-github")).1 { crate::setting_control::open_section(app, "GitHub"); }
         space(ui, 21.0);
     } else {
         space(ui, 11.0);
     }
-    rule(ui, card);
+    kit::rule(ui, card);
     version(app, ui, x);
-    rule(ui, card);
+    kit::rule(ui, card);
     // App Store.
     space(ui, 12.5);
     let how = "FullApp doesn't upload builds to App Store Connect: build the app with `flutter build ipa` (or Local Run), then upload it with Xcode or Transporter.";
@@ -585,13 +477,13 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     } else {
         space(ui, 13.0);
     }
-    rule(ui, card);
+    kit::rule(ui, card);
     // Google Play Store.
     space(ui, 12.0);
     let how = "FullApp doesn't upload builds to Google Play: build the app with `flutter build appbundle`, then upload the .aab in the Google Play Console.";
     if store(app, ui, x, GOOGLE_PLAY, "Google Play Store", PLAY_STORE_TUTORIAL, PLAY_STORE_DOCS, "Deploy to Play Store", how) {
         space(ui, 17.5);
-        banner(ui, x, PACKAGE_BANNER, "", Id::new("mobile-deployment-package"));
+        kit::notice(ui, x, kit::NoticeStyle::MOBILE_DEPLOYMENT, PACKAGE_BANNER, "", Id::new("mobile-deployment-package"));
         space(ui, 16.0);
         play_console(app, ui, x);
         space(ui, 16.0);
@@ -611,7 +503,7 @@ fn version(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     info(ui, t.right() + 8.0, r.center().y, Id::new("mobile-deployment-version-info"), TIP_VERSION);
     space(ui, 3.5);
     let r = row(ui, 17.0);
-    text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, VERSION_HELP, body(BODY), MUTED);
+    text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, VERSION_HELP, regular(BODY), MUTED);
     space(ui, 14.5);
     let r = row(ui, LABEL_ROW);
     kit::label(ui, x, r.center().y, "App Version (Version Name)", false);
@@ -674,7 +566,7 @@ fn privacy(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let n = declared(&app.project);
     let count = match n { 0 => "No APIs declared".to_string(), 1 => "1 API declared".to_string(), n => format!("{n} APIs declared") };
     card(ui, x, "privacy-manifest", SHIELD_CHECK, "Privacy Manifest", PRIVACY_HELP, false,
-        |ui, right, cy| { text(ui, pos2(right, cy), Align2::RIGHT_CENTER, &count, body(BODY), MUTED); }, 25.0, |ui, cx, _| {
+        |ui, right, cy| { text(ui, pos2(right, cy), Align2::RIGHT_CENTER, &count, regular(BODY), MUTED); }, 25.0, |ui, cx, _| {
         let p = app.project.scope();
         space(ui, 20.5);
         for (i, api) in APIS.iter().enumerate() {
@@ -688,7 +580,7 @@ fn privacy(app: &mut FlowApp, ui: &mut Ui, x: f32) {
             if on {
                 let current = api.reasons.iter().position(|r| *r == api_reason(p, api));
                 let rect = Rect::from_min_size(pos2(cx + 292.0, r.top()), vec2(140.0, FIELD));
-                if let Some(i) = select(ui, rect, Id::new(("mobile-deployment-reason", api.id)), current, api.reasons, "Reason") {
+                if let Some(i) = kit::select_with(ui, rect, Id::new(("mobile-deployment-reason", api.id)), current, api.reasons, "Reason", kit::SelectStyle::MOBILE_DEPLOYMENT) {
                     api.reason_key().set(p, api.reasons[i]);
                 }
             }
@@ -705,7 +597,7 @@ fn history(ui: &mut Ui, x: f32, id: &str) {
     card(ui, x, &format!("{id}-history"), HISTORY, "Deployment History", "", false, |_, _, _| {}, 24.0, |ui, cx, _| {
         space(ui, 22.0);
         let r = row(ui, 17.0);
-        text(ui, pos2(cx, r.center().y), Align2::LEFT_CENTER, NO_DEPLOYMENTS, body(BODY), MUTED);
+        text(ui, pos2(cx, r.center().y), Align2::LEFT_CENTER, NO_DEPLOYMENTS, regular(BODY), MUTED);
     });
 }
 
@@ -724,7 +616,7 @@ fn play_console(app: &mut FlowApp, ui: &mut Ui, x: f32) {
         let r = row(ui, FIELD);
         let track = value(p, &setting::deploy::TRACK);
         let current = TRACKS.iter().position(|t| t.eq_ignore_ascii_case(&track));
-        if let Some(i) = select(ui, Rect::from_min_size(pos2(cx, r.top()), vec2(HALF, FIELD)), Id::new("mobile-deployment-track"), current, TRACKS, "Unset") {
+        if let Some(i) = kit::select_with(ui, Rect::from_min_size(pos2(cx, r.top()), vec2(HALF, FIELD)), Id::new("mobile-deployment-track"), current, TRACKS, "Unset", kit::SelectStyle::MOBILE_DEPLOYMENT) {
             put(p, &setting::deploy::TRACK, TRACKS[i].to_lowercase());
         }
         upload(ui, p, Rect::from_min_size(pos2(cx + HALF + 16.0, r.top()), vec2(HALF, FIELD)), &setting::deploy::PLAY_SERVICE_ACCOUNT, "Upload Credentials", "Service Account Credentials", &["json"]);

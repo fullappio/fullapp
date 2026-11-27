@@ -680,7 +680,7 @@ fn source_row(ui: &mut Ui, source: Source, open: bool, selected: bool) -> egui::
     };
     let info_rect = egui::Rect::from_center_size(rect.right_center() - egui::vec2(9.0, 0.0), egui::vec2(18.0, 18.0));
     if !info.is_empty() && ui.rect_contains_pointer(info_rect) && ui.input(|i| i.pointer.time_since_last_movement()) >= 0.35 {
-        crate::setup_kit::tooltip_rich(ui.ctx(), egui::pos2(info_rect.center().x, info_rect.bottom() + 3.0), egui::Align2::CENTER_TOP, ("variable_info", source.label()), &[(info, crate::app::TEXT)], 430.0);
+        crate::control::tooltip_rich(ui.ctx(), egui::pos2(info_rect.center().x, info_rect.bottom() + 3.0), egui::Align2::CENTER_TOP, ("variable_info", source.label()), &[(info, crate::app::TEXT)], 430.0);
     }
     // Supplied picture 2 has no trailing information icon on Inline Function.
     if source != Source::InlineFunction {

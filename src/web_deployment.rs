@@ -8,8 +8,7 @@
 //! (web/index.html, web/manifest.json, web/flutter_bootstrap.js, the URL strategy in main.dart, the pages' titles and
 //! the images' CORS proxy). The colour picker and the asset list are in `web_deployment_picker.rs`.
 use crate::app::FlowApp;
-use crate::setup_kit::app::{self as kit, body, bold, icon, lucide, row, space, text, Border, Edit, ACCENT, BODY, ERROR_TEXT,
-    FIELD_BORDER, MUTED, NOTE, PANEL, TEXT, TIP, TIP_BORDER, WIDE};
+use crate::control::{self as kit, regular, bold, icon, lucide, row, space, text, Border, Edit, BODY, ERROR_TEXT, FIELD_BORDER, MUTED, NOTE, TEXT, TIP, WIDE};
 use crate::project_setting as setting;
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
 
@@ -65,7 +64,6 @@ pub const EMPTY_DOMAIN: &str = "Domain name cannot be empty.";
 const INFO_FILL: Color32 = Color32::from_rgb(0x1C, 0x1E, 0x28);
 const INFO_EDGE: Color32 = Color32::from_rgb(0x34, 0x33, 0x5B);
 pub(crate) const LINK: Color32 = Color32::from_rgb(0x7F, 0x75, 0xF9);
-const CONNECT_HOVER: Color32 = Color32::from_rgb(0x3B, 0x2C, 0xAA);
 const PILL_FILL: Color32 = Color32::from_rgb(0x25, 0x1E, 0x20);
 const PILL_EDGE: Color32 = Color32::from_rgb(0x53, 0x2F, 0x2E);
 const PILL_TEXT: Color32 = Color32::from_rgb(0xD6, 0x61, 0x53);
@@ -196,45 +194,27 @@ fn wrap(ui: &Ui, s: &str, font: &FontId, width: f32) -> Vec<String> {
     lines
 }
 
-/// The tooltip of a hovered label (or icon): the original's dark box, 12.2 text 16 between lines, 279 wide at most,
-/// centred on the target, above it (or under it for the icons' short tips); « ⟦here⟧ » is a link.
 pub(crate) fn tip(ui: &Ui, id: Id, target: Rect, tip_text: &str, place: Place) -> bool {
-    let hovered = ui.rect_contains_pointer(target) && ui.ctx().dragged_id().is_none();
-    let since_id = id.with("tip-since");
-    let now = ui.input(|i| i.time);
-    if !hovered { ui.ctx().data_mut(|d| d.remove::<f64>(since_id)); return false; }
-    let since = ui.ctx().data_mut(|d| *d.get_temp_mut_or_insert_with(since_id, || now));
-    if now - since < 0.5 { ui.ctx().request_repaint(); return false; }
-    let font = body(TIP);
-    let lines = wrap(ui, tip_text, &font, 283.0);
-    let mut job = egui::text::LayoutJob::default();
-    let format = |color: Color32| egui::TextFormat { font_id: font.clone(), color, line_height: Some(16.0), ..Default::default() };
-    for (i, line) in lines.iter().enumerate() {
-        if i > 0 { job.append("\n", 0.0, format(TEXT)); }
-        let mut rest = line.as_str();
-        while let Some(start) = rest.find('⟦') {
-            job.append(&rest[..start], 0.0, format(TEXT));
-            let after = &rest[start + '⟦'.len_utf8()..];
-            let end = after.find('⟧').unwrap_or(after.len());
-            job.append(&after[..end], 0.0, format(LINK));
-            rest = after.get(end + '⟧'.len_utf8()..).unwrap_or("");
+    let style = match place { Place::Above => kit::TipStyle::ABOVE, Place::Below(dy) => kit::TipStyle::ABOVE.at(kit::TipPlace::Top(target.center().y + dy)) };
+    kit::tip_job(ui, id, target, style, || {
+        let font = regular(TIP);
+        let lines = wrap(ui, tip_text, &font, 283.0);
+        let mut job = egui::text::LayoutJob::default();
+        let format = |color: Color32| egui::TextFormat { font_id: font.clone(), color, line_height: Some(16.0), ..Default::default() };
+        for (i, line) in lines.iter().enumerate() {
+            if i > 0 { job.append("\n", 0.0, format(TEXT)); }
+            let mut rest = line.as_str();
+            while let Some(start) = rest.find('⟦') {
+                job.append(&rest[..start], 0.0, format(TEXT));
+                let after = &rest[start + '⟦'.len_utf8()..];
+                let end = after.find('⟧').unwrap_or(after.len());
+                job.append(&after[..end], 0.0, format(LINK));
+                rest = after.get(end + '⟧'.len_utf8()..).unwrap_or("");
+            }
+            job.append(rest, 0.0, format(TEXT));
         }
-        job.append(rest, 0.0, format(TEXT));
-    }
-    let galley = ui.fonts_mut(|f| f.layout_job(job));
-    let size = vec2(galley.size().x + 14.0, galley.size().y + 10.0);
-    let screen = ui.ctx().content_rect();
-    let x = (target.center().x - size.x / 2.0).clamp(screen.left() + 4.0, screen.right() - size.x - 4.0);
-    let y = match place {
-        Place::Above => { let y = target.top() - 7.0 - size.y; if y < screen.top() + 4.0 { target.bottom() + 8.0 } else { y } }
-        Place::Below(dy) => target.center().y + dy,
-    };
-    let rect = Rect::from_min_size(pos2(x.round(), y.round()), size);
-    let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, id.with("tip")));
-    painter.add(egui::epaint::Shadow { offset: [0, 2], blur: 8, spread: 0, color: Color32::from_black_alpha(90) }.as_shape(rect, 4));
-    painter.rect(rect, 4, PANEL, Stroke::new(1.0, TIP_BORDER), StrokeKind::Inside);
-    painter.galley(rect.min + vec2(7.0, 5.0), galley, TEXT);
-    true
+        job
+    })
 }
 
 /// A muted label with its tooltip; its rect.
@@ -271,7 +251,7 @@ impl Look {
     pub(crate) fn frameless(self) -> Self { Look { frame: false, left: 8.0, ..self } }
 }
 
-fn font(mono: bool) -> FontId { if mono { FontId::monospace(BODY) } else { body(BODY) } }
+fn font(mono: bool) -> FontId { if mono { FontId::monospace(BODY) } else { regular(BODY) } }
 
 /// The rows a multi-line field's text takes at `width` (one at least).
 fn rows_of(ui: &Ui, s: &str, mono: bool, width: f32) -> usize {
@@ -298,7 +278,7 @@ pub(crate) fn field(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str, al
         for section in &mut job.sections { section.format.line_height = Some(LINE); }
         ui.fonts_mut(|f| f.layout_job(job))
     };
-    let hint = egui::RichText::new(hint).color(MUTED).font(body(BODY));
+    let hint = egui::RichText::new(hint).color(MUTED).font(regular(BODY));
     let margin = egui::Margin { left: look.left as i8, right: look.right as i8, top: if look.multiline { top } else { 0 }, bottom: 0 };
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Min)));
     if let Some(c) = look.cursor { child.visuals_mut().text_cursor.stroke.color = c; }
@@ -353,16 +333,11 @@ fn multiline_setting(ui: &mut Ui, p: &mut crate::model::Project, x0: f32, x1: f3
 
 // ------------------------------------------------------------------------------------------------ small pieces
 
-/// A switch left of its label (the tooltip on the label, no ⓘ), centred on `cy`; the new value when clicked.
 fn switch_cell(ui: &mut Ui, x: f32, cy: f32, name: &str, label_text: &str, value: bool, tooltip: Option<&str>) -> Option<bool> {
     let id = Id::new(("web-switch", name));
-    let track = Rect::from_min_size(pos2(x, cy - 8.5), vec2(30.0, 17.0));
-    kit::switch(ui, track, value, true);
-    let l = text(ui, pos2(x + 38.0, cy), Align2::LEFT_CENTER, label_text, body(BODY), MUTED);
+    let (l, clicked) = kit::switch_label(ui, x, cy, id, label_text, value, 38.0);
     if let Some(t) = tooltip { tip(ui, id.with("tip"), l, t, Place::Above); }
-    let resp = ui.interact(track.union(l).expand2(vec2(2.0, 4.0)), id, Sense::click());
-    if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    resp.clicked().then_some(!value)
+    clicked
 }
 fn switch_setting(ui: &mut Ui, p: &mut crate::model::Project, x: f32, cy: f32, name: &setting::Key, label_text: &str, default: bool, tooltip: Option<&str>) {
     if let Some(v) = switch_cell(ui, x, cy, name.name(), label_text, flag(p, name, default), tooltip) { put(p, name, v.to_string()); }
@@ -378,17 +353,8 @@ fn icon_button(ui: &mut Ui, center: egui::Pos2, glyph: char, size: f32, id: Id, 
     resp.clicked()
 }
 
-/// A filled accent button (Connect, Deploy), darker under the pointer.
 fn filled(ui: &mut Ui, rect: Rect, glyph: char, label_text: &str, id: Id) -> bool {
-    let resp = ui.interact(rect, id, Sense::click());
-    ui.painter().rect_filled(rect, 6, if resp.hovered() { CONNECT_HOVER } else { ACCENT });
-    let galley = ui.painter().layout_no_wrap(label_text.to_string(), body(BODY), Color32::WHITE);
-    let gw = if glyph == '\0' { 0.0 } else { 22.0 };
-    let x0 = rect.center().x - (gw + galley.size().x) / 2.0;
-    if glyph != '\0' { ui.painter().text(pos2(x0 + 7.0, rect.center().y), Align2::CENTER_CENTER, glyph.to_string(), lucide(13.0), Color32::WHITE); }
-    ui.painter().galley(pos2(x0 + gw, rect.center().y - galley.size().y / 2.0), galley, Color32::WHITE);
-    if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    resp.clicked()
+    kit::button_look(ui, rect, glyph, label_text, id, true, regular(BODY), kit::ButtonLook::web_deployment_filled()).clicked()
 }
 
 /// A label row, then the field row under it (16, 5.5 apart, 32 high); the field row's rect.
@@ -401,72 +367,42 @@ fn labelled(ui: &mut Ui, labels: &[(f32, &str, Option<&str>)]) -> Rect {
 
 // ------------------------------------------------------------------------------------------------ the page
 
-/// A bordered card that folds (kit::card's, as the original draws this page's): « Title ⌄ » 27.5 under its top, its
-/// help under it only while open, `content` while open, `pad` under it (16 folded).
-fn card(ui: &mut Ui, x: f32, id: Id, title: &str, help: &str, open_default: bool, pad: f32, content: impl FnOnce(&mut Ui, f32)) {
-    let top = ui.cursor().top();
-    let fold_id = id.with("open");
-    let mut open = ui.ctx().data(|d| d.get_temp::<bool>(fold_id).unwrap_or(open_default));
-    let edge = ui.painter().add(egui::Shape::Noop);
-    space(ui, 16.5);
-    let r = row(ui, 20.0);
-    let ix = x + 24.0;
-    let t = text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, title, bold(kit::SECTION), TEXT);
-    let c = text(ui, pos2(t.right() + 13.0, r.center().y + 0.5), Align2::CENTER_CENTER,
-        &(if open { icon::CHEVRON_DOWN } else { icon::CHEVRON_RIGHT }).to_string(), lucide(13.0), MUTED);
-    let resp = ui.interact(t.union(c).expand(3.0), id.with("fold"), Sense::click());
-    if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    if resp.clicked() { open = !open; ui.ctx().data_mut(|d| d.insert_temp(fold_id, open)); }
-    space(ui, -0.5);
-    if open {
-        if !help.is_empty() {
-            space(ui, 5.0);
-            let r = row(ui, 17.0);
-            text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, help, body(BODY), MUTED);
-        }
-        content(ui, ix);
-    }
-    space(ui, if open { pad } else { 16.0 });
-    let rect = Rect::from_min_max(pos2(x, top), pos2(x + WIDE, ui.cursor().top()));
-    ui.painter().set(edge, egui::Shape::rect_stroke(rect, 10, Stroke::new(1.0, kit::CARD_EDGE), StrokeKind::Inside));
-}
-
 /// Draws the page.
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     kit::page(ui, "web-deployment-scroll", |ui, _card, x| content(app, ui, x));
 }
 
 fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
-    kit::header(ui, x, "Web Deployment", &[(icon::PLAY, "Tutorial", TUTORIAL), (icon::BOOK_OPEN, "Docs", DOCS)], "Deploy your app to the web.");
+    kit::app_header(ui, x, "Web Deployment", &[(icon::PLAY, "Tutorial", TUTORIAL), (icon::BOOK_OPEN, "Docs", DOCS)], "Deploy your app to the web.");
     if web_enabled(&app.project) {
         publish_card(app, ui, x);
         space(ui, 17.0);
     } else {
         space(ui, 17.5);
-        kit::banner(ui, x, kit::Banner::Warning, "Enable web support before publishing.", "", Id::new("web-enable-banner"));
+        kit::notice(ui, x, kit::NoticeStyle::WARNING, "Enable web support before publishing.", "", Id::new("web-enable-banner"));
         space(ui, 13.0);
         let r = row(ui, FIELD);
-        if kit::button(ui, Rect::from_min_size(pos2(x, r.top()), vec2(175.0, FIELD)), '\0', "Open platform settings", Id::new("web-open-platforms")).clicked() {
-            kit::open_section(app, "Platforms");
+        if kit::button_response(ui, Rect::from_min_size(pos2(x, r.top()), vec2(175.0, FIELD)), '\0', "Open platform settings", Id::new("web-open-platforms")).clicked() {
+            crate::setting_control::open_section(app, "Platforms");
         }
         space(ui, 24.5);
     }
-    card(ui, x, Id::new("web-card-site"), "Site", "Host your web app with FullApp and test it easily.", true, 24.5, |ui, ix| site(app, ui, ix));
+    kit::folding_card(ui, x, WIDE, Id::new("web-card-site"), "Site", "Host your web app with FullApp and test it easily.", true, 24.5, kit::FoldingCard::WEB_DEPLOYMENT, |ui, ix| site(app, ui, ix));
     space(ui, 15.5);
-    card(ui, x, Id::new("web-card-branding"), "Branding", "How your site looks in browser tabs, on mobile devices, and in social share links.", true, 24.0, |ui, ix| branding(app, ui, ix));
+    kit::folding_card(ui, x, WIDE, Id::new("web-card-branding"), "Branding", "How your site looks in browser tabs, on mobile devices, and in social share links.", true, 24.0, kit::FoldingCard::WEB_DEPLOYMENT, |ui, ix| branding(app, ui, ix));
     space(ui, 16.5);
-    card(ui, x, Id::new("web-card-options"), "Options", "", true, 22.5, |ui, ix| options(app, ui, ix));
+    kit::folding_card(ui, x, WIDE, Id::new("web-card-options"), "Options", "", true, 22.5, kit::FoldingCard::WEB_DEPLOYMENT, |ui, ix| options(app, ui, ix));
     space(ui, 16.5);
-    card(ui, x, Id::new("web-card-build"), "Build", "", true, 24.0, |ui, ix| build(app, ui, ix));
+    kit::folding_card(ui, x, WIDE, Id::new("web-card-build"), "Build", "", true, 24.0, kit::FoldingCard::WEB_DEPLOYMENT, |ui, ix| build(app, ui, ix));
     space(ui, 16.5);
-    card(ui, x, Id::new("web-card-headers"), "Custom Headers", "Code that will appear inside the <head> tag of your published website.", false, 22.5, |ui, ix| headers(app, ui, ix));
+    kit::folding_card(ui, x, WIDE, Id::new("web-card-headers"), "Custom Headers", "Code that will appear inside the <head> tag of your published website.", false, 22.5, kit::FoldingCard::WEB_DEPLOYMENT, |ui, ix| headers(app, ui, ix));
     space(ui, 16.5);
-    card(ui, x, Id::new("web-card-domain"), "Custom Domain", "Use your own domain for your web app to build your brand and create a seamless experience.", true, 25.0, |ui, ix| domain(app, ui, ix));
+    kit::folding_card(ui, x, WIDE, Id::new("web-card-domain"), "Custom Domain", "Use your own domain for your web app to build your brand and create a seamless experience.", true, 25.0, kit::FoldingCard::WEB_DEPLOYMENT, |ui, ix| domain(app, ui, ix));
     space(ui, 16.5);
-    card(ui, x, Id::new("web-card-history"), "Deployment History", "", false, 23.5, |ui, ix| {
+    kit::folding_card(ui, x, WIDE, Id::new("web-card-history"), "Deployment History", "", false, 23.5, kit::FoldingCard::WEB_DEPLOYMENT, |ui, ix| {
         space(ui, 19.5);
         let r = row(ui, 17.0);
-        text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, "No deployments yet.", body(BODY), MUTED);
+        text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, "No deployments yet.", regular(BODY), MUTED);
     });
     // The original leaves room under the last card (its scroll stops 129 under it).
     space(ui, 129.5);
@@ -489,10 +425,10 @@ fn publish_card(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     space(ui, 4.0);
     let r = row(ui, 17.0);
     let sub = subdomain(&app.project);
-    text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, &format!("Publish to make your web app live at {sub}{HOST_SUFFIX}."), body(BODY), MUTED);
+    text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, &format!("Publish to make your web app live at {sub}{HOST_SUFFIX}."), regular(BODY), MUTED);
     space(ui, 14.0);
     let r = row(ui, 17.0);
-    text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, "Not published yet.", body(BODY), MUTED);
+    text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, "Not published yet.", regular(BODY), MUTED);
     space(ui, 17.5);
     let rect = Rect::from_min_max(pos2(x, top), pos2(x + WIDE, ui.cursor().top()));
     ui.painter().rect_stroke(rect, 10, Stroke::new(1.0, kit::CARD_EDGE), StrokeKind::Inside);
@@ -508,7 +444,7 @@ fn site(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     let shown = kit::draft(ui, id, &saved);
     let valid = subdomain_valid(&shown);
     let rect = Rect::from_min_size(pos2(ix, r.top()), vec2(HALF, FIELD));
-    let suffix = ui.painter().layout_no_wrap(HOST_SUFFIX.to_string(), body(BODY), TEXT);
+    let suffix = ui.painter().layout_no_wrap(HOST_SUFFIX.to_string(), regular(BODY), TEXT);
     let look = Look { ring: valid, cursor: (!valid).then_some(ERROR_TEXT), right: 10.0 + 22.0 + suffix.size().x + 4.0, ..Look::default() };
     let e = field(ui, rect, id, &saved, "", subdomain_char, look);
     if (e.left || e.enter) && subdomain_valid(&e.text) && e.text != saved { put(p, &setting::web::SUBDOMAIN, e.text.clone()); }
@@ -553,14 +489,14 @@ fn options(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
         space(ui, LABEL_GAP);
         let r = row(ui, FIELD);
         let current = ORIENTATIONS.iter().position(|o| *o == orientation(p));
-        if let Some(i) = kit::select(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(240.0, FIELD)), Id::new(setting::web::ORIENTATION.name()), current, ORIENTATIONS, "") {
+        if let Some(i) = kit::select_hint(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(240.0, FIELD)), Id::new(setting::web::ORIENTATION.name()), current, ORIENTATIONS, "") {
             put(p, &setting::web::ORIENTATION, ORIENTATIONS[i]);
         }
         space(ui, 26.0);
     }
     let r = labelled(ui, &[(ix, "URL Strategy", Some(TIP_URL_STRATEGY))]);
     let current = URL_STRATEGIES.iter().position(|o| *o == url_strategy_choice(p));
-    if let Some(i) = kit::select(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(240.0, FIELD)), Id::new(setting::web::URL_STRATEGY.name()), current, URL_STRATEGIES, "") {
+    if let Some(i) = kit::select_hint(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(240.0, FIELD)), Id::new(setting::web::URL_STRATEGY.name()), current, URL_STRATEGIES, "") {
         put(p, &setting::web::URL_STRATEGY, url_strategy_value(URL_STRATEGIES[i]));
     }
 }
@@ -570,7 +506,7 @@ fn build(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     space(ui, 21.0);
     let r = labelled(ui, &[(ix, "CORS Proxy for Images (Optional)", Some(TIP_CORS))]);
     let current = CORS.iter().position(|o| *o == cors(p));
-    if let Some(i) = kit::select(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(330.0, FIELD)), Id::new(setting::web::CORS_PROXY.name()), current, CORS, "") {
+    if let Some(i) = kit::select_hint(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(330.0, FIELD)), Id::new(setting::web::CORS_PROXY.name()), current, CORS, "") {
         put(p, &setting::web::CORS_PROXY, CORS[i]);
     }
     match cors(p) {
@@ -582,7 +518,7 @@ fn build(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
             let pill = Rect::from_min_size(pos2(ix, r.center().y - 9.5), vec2(107.0, 19.0));
             ui.painter().rect(pill, 9.5, PILL_FILL, Stroke::new(1.0, PILL_EDGE), StrokeKind::Inside);
             ui.painter().circle_filled(pos2(pill.left() + 11.5, pill.center().y), 2.5, PILL_TEXT);
-            text(ui, pos2(pill.left() + 20.0, pill.center().y), Align2::LEFT_CENTER, "Not deployed", body(NOTE), PILL_TEXT);
+            text(ui, pos2(pill.left() + 20.0, pill.center().y), Align2::LEFT_CENTER, "Not deployed", regular(NOTE), PILL_TEXT);
             if filled(ui, Rect::from_min_size(pos2(ix + 118.5, r.top()), vec2(96.0, FIELD)), icon::ROCKET, "Deploy", Id::new("web-deploy-proxy")) {
                 app.toast("Deploying the CORS proxy needs your Firebase project's credentials: choose Custom Proxy URL to use your own proxy.".to_string());
             }
@@ -618,7 +554,7 @@ fn build(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
 
 fn headers(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     space(ui, 21.0);
-    kit::banner(ui, ix, kit::Banner::Warning, "Malformed header code may cause errors or break other headers when published.", "", Id::new("web-headers-banner"));
+    kit::notice(ui, ix, kit::NoticeStyle::WARNING, "Malformed header code may cause errors or break other headers when published.", "", Id::new("web-headers-banner"));
     space(ui, 14.0);
     multiline_setting(ui, app.project.scope(), ix, ix + WIDE - 48.0, &setting::web::CUSTOM_HEADERS, "e.g. <meta name=\"author\" content=\"...\">...", true, 100_000);
 }
@@ -630,8 +566,8 @@ fn domain(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     space(ui, 20.5);
     // « 🎁 Your plan comes with one free custom domain. Connect yours below.  Learn more »
     let r = row(ui, 40.0);
-    let msg = ui.painter().layout_no_wrap("Your plan comes with one free custom domain. Connect yours below.".into(), body(BODY), TEXT);
-    let more = ui.painter().layout_no_wrap("Learn more".into(), body(BODY), LINK);
+    let msg = ui.painter().layout_no_wrap("Your plan comes with one free custom domain. Connect yours below.".into(), regular(BODY), TEXT);
+    let more = ui.painter().layout_no_wrap("Learn more".into(), regular(BODY), LINK);
     let w = 39.0 + msg.size().x + 9.0 + more.size().x + 11.0;
     let banner = Rect::from_min_size(pos2(ix, r.top()), vec2(w, 40.0));
     ui.painter().rect(banner, 6, INFO_FILL, Stroke::new(1.0, INFO_EDGE), StrokeKind::Inside);
@@ -670,7 +606,7 @@ fn domain(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     let message = if domain.is_empty() { domain_touched(ui).then_some(EMPTY_DOMAIN) } else if !domain_valid(&domain) { Some(INVALID_DOMAIN) } else { None };
     if let Some(m) = message {
         let r = row(ui, 21.5);
-        text(ui, pos2(ix, r.top() + 13.5), Align2::LEFT_CENTER, m, body(NOTE), ERROR_TEXT);
+        text(ui, pos2(ix, r.top() + 13.5), Align2::LEFT_CENTER, m, regular(NOTE), ERROR_TEXT);
     }
     if !domain.is_empty() {
         space(ui, if message.is_some() { 13.5 } else { 14.5 });
@@ -687,12 +623,12 @@ fn domain(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     space(ui, 16.5);
     let r = row(ui, FIELD);
     let a = text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, "0/1", bold(BODY), TEXT);
-    let b = text(ui, pos2(a.right() + 4.0, r.center().y), Align2::LEFT_CENTER, "Team domains used", body(BODY), MUTED);
+    let b = text(ui, pos2(a.right() + 4.0, r.center().y), Align2::LEFT_CENTER, "Team domains used", regular(BODY), MUTED);
     // Buying a domain for the team is FullApp's account service (not in this build): the button does nothing more.
-    kit::button(ui, Rect::from_min_size(pos2(b.right() + 11.0, r.top()), vec2(152.0, FIELD)), '\0', "Add Team Domains", Id::new("web-team-domains"));
+    kit::button_response(ui, Rect::from_min_size(pos2(b.right() + 11.0, r.top()), vec2(152.0, FIELD)), '\0', "Add Team Domains", Id::new("web-team-domains"));
     space(ui, 9.0);
     let r = row(ui, 17.0);
-    text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, "Add custom domains to your plan to connect them.", body(BODY), MUTED);
+    text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, "Add custom domains to your plan to connect them.", regular(BODY), MUTED);
 }
 
 /// « Set up DNS »: what to do, then the records in a table (Name, Type, Value and a copy button per row).
@@ -702,10 +638,10 @@ fn dns(ui: &mut Ui, p: &crate::model::Project, ix: f32, domain: &str) {
     text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, "Set up DNS", bold(BODY), TEXT);
     space(ui, 4.0);
     let para = "In the admin console of your domain registrar (where you bought your domain), create the records below. Make sure there are no other A or AAAA records for these names.";
-    let lines = wrap(ui, para, &body(BODY), WIDE - 48.0);
+    let lines = wrap(ui, para, &regular(BODY), WIDE - 48.0);
     let r = row(ui, lines.len() as f32 * 19.0);
     for (i, l) in lines.iter().enumerate() {
-        text(ui, pos2(ix, r.top() + 9.5 + i as f32 * 19.0), Align2::LEFT_CENTER, l, body(BODY), MUTED);
+        text(ui, pos2(ix, r.top() + 9.5 + i as f32 * 19.0), Align2::LEFT_CENTER, l, regular(BODY), MUTED);
     }
     space(ui, 13.0);
     let records = dns_records(p, domain);
@@ -728,15 +664,15 @@ fn dns(ui: &mut Ui, p: &crate::model::Project, ix: f32, domain: &str) {
         let h = heights[i];
         let cy = y + h / 2.0;
         if name.is_empty() {
-            painter.text(pos2(cname, cy), Align2::LEFT_CENTER, full, body(NOTE), MUTED);
+            painter.text(pos2(cname, cy), Align2::LEFT_CENTER, full, regular(NOTE), MUTED);
         } else {
-            painter.text(pos2(cname, cy - 9.0), Align2::LEFT_CENTER, name, body(BODY), TEXT);
-            painter.text(pos2(cname, cy + 9.5), Align2::LEFT_CENTER, full, body(NOTE), MUTED);
+            painter.text(pos2(cname, cy - 9.0), Align2::LEFT_CENTER, name, regular(BODY), TEXT);
+            painter.text(pos2(cname, cy + 9.5), Align2::LEFT_CENTER, full, regular(NOTE), MUTED);
         }
-        painter.text(pos2(ctype, cy), Align2::LEFT_CENTER, *kind, body(BODY), TEXT);
+        painter.text(pos2(ctype, cy), Align2::LEFT_CENTER, *kind, regular(BODY), TEXT);
         let top = cy - (lines.len() as f32 - 1.0) * 9.5;
         for (k, l) in lines.iter().enumerate() {
-            painter.text(pos2(cvalue, top + k as f32 * 19.0), Align2::LEFT_CENTER, l, body(BODY), TEXT);
+            painter.text(pos2(cvalue, top + k as f32 * 19.0), Align2::LEFT_CENTER, l, regular(BODY), TEXT);
         }
         if icon_button(ui, pos2(ccopy, cy), icon::COPY, 14.0, Id::new(("web-dns-copy", i)), "Copy value", 29.0) {
             ui.ctx().copy_text(value.clone());
@@ -747,7 +683,7 @@ fn dns(ui: &mut Ui, p: &crate::model::Project, ix: f32, domain: &str) {
 
 /// A value broken after a dash (or anywhere) to fit `width`, as the DNS table's Value column shows it.
 fn wrap_at(ui: &Ui, s: &str, width: f32) -> Vec<String> {
-    let w = |t: &str| ui.painter().layout_no_wrap(t.to_string(), body(BODY), TEXT).size().x;
+    let w = |t: &str| ui.painter().layout_no_wrap(t.to_string(), regular(BODY), TEXT).size().x;
     let mut out = vec![];
     let mut rest = s.to_string();
     while w(&rest) > width {

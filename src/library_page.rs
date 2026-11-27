@@ -10,7 +10,7 @@
 //! library read (Project Dependencies). In the exported code the values are the class `LibraryValues`
 //! (lib/library_values.dart) and the version is the pubspec's.
 use crate::app::FlowApp;
-use crate::setup_kit::app::{self as kit, body, bold, lucide, icon, MUTED, TEXT, PANEL, FIELD_BORDER, ERROR, MENU_HIGHLIGHT, BODY, NOTE, ACCENT};
+use crate::control::{self as kit, regular, bold, lucide, icon, MUTED, TEXT, PANEL, FIELD_BORDER, ERROR, MENU_HIGHLIGHT, BODY, NOTE, ACCENT};
 use crate::project_setting as setting;
 use egui::{pos2, vec2, Align2, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
 
@@ -322,80 +322,30 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
 }
 
 fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
-    kit::header(ui, x, "Publish as Library", &[(icon::BOOK_OPEN, "Docs", DOCS)], SUBTITLE);
+    kit::app_header(ui, x, "Publish as Library", &[(icon::BOOK_OPEN, "Docs", DOCS)], SUBTITLE);
     let width = card.right() - kit::INSET - x;
     kit::space(ui, 17.5);
-    fold_card(ui, x, width, Id::new("library-new-version"), "New Version", "Publish the latest commit as a new version of this library.", true, 23.5,
+    kit::folding_card(ui, x, width, Id::new("library-new-version"), "New Version", "Publish the latest commit as a new version of this library.", true, 23.5, kit::FoldingCard::LIBRARY,
         |ui, ix| new_version(app, ui, ix));
     kit::space(ui, 16.0);
-    fold_card(ui, x, width, Id::new("library-values"), "Library Values", "Values that each project using this library sets for itself.", true, 23.5,
+    kit::folding_card(ui, x, width, Id::new("library-values"), "Library Values", "Values that each project using this library sets for itself.", true, 23.5, kit::FoldingCard::LIBRARY,
         |ui, ix| library_values(app, ui, ix, width - 48.0));
     if !history(&app.project).is_empty() {
         kit::space(ui, 16.0);
-        fold_card(ui, x, width, Id::new("library-history"), "Publish History", "The versions published from this project.", false, 23.5,
+        kit::folding_card(ui, x, width, Id::new("library-history"), "Publish History", "The versions published from this project.", false, 23.5, kit::FoldingCard::LIBRARY,
             |ui, ix| publish_history(app, ui, ix, width - 48.0));
     }
     kit::space(ui, 28.0);
 }
 
-/// A bordered card (radius 10) whose content starts 24 inside: « Title ⌄ » (bold 14.9; a click folds it) and, open,
-/// `help` under it and `content`; folded, the title alone.
 #[allow(clippy::too_many_arguments)]
-fn fold_card(ui: &mut Ui, x: f32, width: f32, id: Id, title: &str, help: &str, open_default: bool, pad: f32, content: impl FnOnce(&mut Ui, f32)) -> Rect {
-    let top = ui.cursor().top();
-    let fold_id = id.with("open");
-    let mut open = ui.ctx().data(|d| d.get_temp::<bool>(fold_id).unwrap_or(open_default));
-    let edge = ui.painter().add(egui::Shape::Noop);
-    kit::space(ui, 16.0);
-    let r = kit::row(ui, 20.0);
-    let ix = x + 24.0;
-    let t = kit::text(ui, pos2(ix, r.center().y + 1.5), Align2::LEFT_CENTER, title, kit::semibold(14.0), TEXT);
-    let c = kit::text(ui, pos2(t.right() + 13.0, r.center().y + 1.5), Align2::CENTER_CENTER,
-        &(if open { icon::CHEVRON_DOWN } else { icon::CHEVRON_RIGHT }).to_string(), lucide(13.0), MUTED);
-    let resp = ui.interact(t.union(c).expand(3.0), id.with("fold"), Sense::click());
-    if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    if resp.clicked() { open = !open; ui.ctx().data_mut(|d| d.insert_temp(fold_id, open)); }
-    if open {
-        kit::space(ui, 6.0);
-        let r = kit::row(ui, 17.0);
-        kit::text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, help, body(BODY), MUTED);
-        content(ui, ix);
-    }
-    kit::space(ui, if open { pad } else { 16.0 });
-    let rect = Rect::from_min_max(pos2(x, top), pos2(x + width, ui.cursor().top()));
-    ui.painter().set(edge, egui::Shape::rect_stroke(rect, 10, Stroke::new(1.0, kit::CARD_EDGE), StrokeKind::Inside));
-    rect
-}
-
-/// The tooltip of a hovered element, as kit::tip but `wrap` wide at most and above or under it.
 pub(crate) fn tip_at(ui: &Ui, id: Id, target: Rect, text: &str, wrap: f32, below: bool, gap: f32) {
-    let hovered = ui.rect_contains_pointer(target) && ui.ctx().dragged_id().is_none();
-    let since_id = id.with("tip-since");
-    let now = ui.input(|i| i.time);
-    if !hovered { ui.ctx().data_mut(|d| d.remove::<f64>(since_id)); return; }
-    let since = ui.ctx().data_mut(|d| *d.get_temp_mut_or_insert_with(since_id, || now));
-    if now - since < 0.5 { ui.ctx().request_repaint(); return; }
-    let mut job = egui::text::LayoutJob::simple(text.to_string(), body(kit::TIP), TEXT, wrap);
-    for s in &mut job.sections { s.format.line_height = Some(16.0); }
-    let galley = ui.fonts_mut(|f| f.layout_job(job));
-    let size = vec2(galley.size().x + 14.0, galley.size().y + 10.0);
-    let screen = ui.ctx().content_rect();
-    let x = (target.center().x - size.x / 2.0).clamp(screen.left() + 4.0, screen.right() - size.x - 4.0);
-    let y = if below { target.bottom() + gap } else { target.top() - gap - size.y };
-    let rect = Rect::from_min_size(pos2(x.round(), y.round()), size);
-    let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, id.with("tip")));
-    painter.add(egui::epaint::Shadow { offset: [0, 2], blur: 8, spread: 0, color: Color32::from_black_alpha(90) }.as_shape(rect, 4));
-    painter.rect(rect, 4, PANEL, Stroke::new(1.0, kit::TIP_BORDER), StrokeKind::Inside);
-    painter.galley(rect.min + vec2(7.0, 5.0), galley, TEXT);
+    let place = if below { kit::TipPlace::Below { gap, flip: false } } else { kit::TipPlace::Above { gap, fallback: None } };
+    kit::tip_with(ui, id, target, text, kit::TipStyle::ABOVE.wrap(wrap).at(place));
 }
 
-/// The filled accent button (#4135E6, #3B2CA9 hovered). Its response.
 fn commit_button(ui: &mut Ui, rect: Rect, label: &str, id: Id) -> egui::Response {
-    let resp = ui.interact(rect, id, Sense::click());
-    ui.painter().rect_filled(rect, 6, if resp.hovered() { ACCENT_PRESSED } else { ACCENT });
-    ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, body(BODY), Color32::WHITE);
-    if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    resp
+    kit::button_look(ui, rect, '\0', label, id, true, regular(BODY), kit::ButtonLook::filled_with(ACCENT, ACCENT_PRESSED))
 }
 
 fn new_version(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
@@ -458,8 +408,8 @@ fn multiline(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str) -> Option
     kit::field_frame(ui, rect, focused, kit::Border::Normal);
     let te = egui::TextEdit::multiline(&mut text).id(id).frame(false)
         .margin(egui::Margin { left: 10, right: 10, top: 7, bottom: 7 })
-        .font(body(BODY)).text_color(TEXT).desired_rows(3)
-        .hint_text(egui::RichText::new(hint).color(MUTED).font(body(BODY)));
+        .font(regular(BODY)).text_color(TEXT).desired_rows(3)
+        .hint_text(egui::RichText::new(hint).color(MUTED).font(regular(BODY)));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::top_down(egui::Align::Min)));
     child.set_clip_rect(rect);
     let resp = child.add_sized(rect.size(), te);
@@ -491,7 +441,7 @@ fn library_values(app: &mut FlowApp, ui: &mut Ui, ix: f32, w: f32) {
         kit::text(ui, pos2(cx, r.center().y), Align2::CENTER_CENTER, "No library values yet", bold(16.0), TEXT);
         kit::space(ui, 7.0);
         let r = kit::row(ui, 17.0);
-        kit::text(ui, pos2(cx, r.center().y), Align2::CENTER_CENTER, "Add a value that projects using this library can configure.", body(14.0), MUTED);
+        kit::text(ui, pos2(cx, r.center().y), Align2::CENTER_CENTER, "Add a value that projects using this library can configure.", regular(14.0), MUTED);
         kit::space(ui, 11.5);
         let r = kit::row(ui, 31.0);
         if add_button(ui, Rect::from_center_size(pos2(cx, r.center().y), vec2(116.0, 31.0)), Id::new("library-add-empty")).clicked() { dialog::open(ui.ctx()); }
@@ -522,7 +472,7 @@ fn library_values(app: &mut FlowApp, ui: &mut Ui, ix: f32, w: f32) {
             if name_error(&new, &others).is_none() { v.name = new; }
         }
         let shown_ty = if matches!(v.ty.as_str(), "Data Type" | "Enum") && !v.data_type.is_empty() { v.data_type.clone() } else { v.ty.clone() };
-        kit::text(ui, pos2(c.ty, cy), Align2::LEFT_CENTER, &shown_ty, body(BODY), MUTED);
+        kit::text(ui, pos2(c.ty, cy), Align2::LEFT_CENTER, &shown_ty, regular(BODY), MUTED);
         if v.ty != "Action" {
             let field = Rect::from_min_max(pos2(c.default, r.top()), pos2(c.default_end, r.bottom()));
             let id = Id::new(("library-value-default", i));
@@ -537,7 +487,7 @@ fn library_values(app: &mut FlowApp, ui: &mut Ui, ix: f32, w: f32) {
             if xr.clicked() { v.default.clear(); ui.ctx().data_mut(|d| d.remove::<String>(id.with("draft"))); }
         }
         let track = Rect::from_min_size(pos2(c.nullable, cy - 8.5), vec2(30.0, 17.0));
-        kit::switch(ui, track, v.nullable, true);
+        kit::switch_state(ui, track, v.nullable, true);
         let sr = ui.interact(track.expand(3.0), Id::new(("library-value-nullable", i)), Sense::click());
         if sr.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
         if sr.clicked() { v.nullable = !v.nullable; }
@@ -562,7 +512,7 @@ fn framed_edit(ui: &mut Ui, frame: Rect, text_rect: Rect, id: Id, saved: &str) -
     kit::field_frame(ui, frame, focused_before, kit::Border::Normal);
     let te = egui::TextEdit::singleline(&mut text).id(id).frame(false)
         .margin(egui::Margin { left: 10, right: 2, top: 0, bottom: 0 })
-        .vertical_align(egui::Align::Center).font(body(BODY)).text_color(TEXT).return_key(None);
+        .vertical_align(egui::Align::Center).font(regular(BODY)).text_color(TEXT).return_key(None);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(text_rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
     let resp = child.add_sized(text_rect.size(), te);
     let changed = resp.changed();
@@ -580,7 +530,7 @@ fn add_button(ui: &mut Ui, rect: Rect, id: Id) -> egui::Response {
     let p = ui.painter();
     p.rect(rect, 6, if resp.hovered() { MENU_HIGHLIGHT } else { Color32::TRANSPARENT }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
     p.text(pos2(rect.left() + 24.0, rect.center().y), Align2::CENTER_CENTER, icon::PLUS.to_string(), lucide(13.0), TEXT);
-    p.text(pos2(rect.left() + 38.0, rect.center().y), Align2::LEFT_CENTER, "Add Value", body(BODY), TEXT);
+    p.text(pos2(rect.left() + 38.0, rect.center().y), Align2::LEFT_CENTER, "Add Value", regular(BODY), TEXT);
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     resp
 }
@@ -627,9 +577,9 @@ fn publish_history(app: &mut FlowApp, ui: &mut Ui, ix: f32, w: f32) {
         let t = kit::text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, v, bold(BODY), TEXT);
         if !description.is_empty() {
             ui.painter().with_clip_rect(Rect::from_min_max(pos2(t.right() + 16.0, r.top()), pos2(ix + w - 180.0, r.bottom())))
-                .text(pos2(t.right() + 16.0, r.center().y), Align2::LEFT_CENTER, description, body(BODY), MUTED);
+                .text(pos2(t.right() + 16.0, r.center().y), Align2::LEFT_CENTER, description, regular(BODY), MUTED);
         }
-        kit::text(ui, pos2(ix + w, r.center().y), Align2::RIGHT_CENTER, &when(*time * 1000), body(NOTE), MUTED);
+        kit::text(ui, pos2(ix + w, r.center().y), Align2::RIGHT_CENTER, &when(*time * 1000), regular(NOTE), MUTED);
     }
 }
 fn when(ms: u64) -> String {

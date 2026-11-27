@@ -1,10 +1,7 @@
 //! Languages page reproduced from the official FlutterFlow localization demo.
 use crate::{app::*, localization::{self as l10n, SourceText}, model::*, project_setting as setting};
-use egui::{RichText, Ui};
+use egui::Ui;
 
-fn note(ui: &mut Ui, value: impl Into<String>) {
-    ui.add(egui::Label::new(RichText::new(value.into()).size(12.0).color(MUTED)).wrap());
-}
 pub fn fixed(p: &Project, key: &str, locale: &str) -> bool {
     setting::lang::FIXED.rows(p).iter().any(|r| r.len() >= 2 && r[0] == key && r[1].replace('-', "_") == locale.replace('-', "_"))
 }
@@ -145,7 +142,7 @@ mod tests {
 
 
 pub(crate) fn translate_dialog(p: &mut Project, ui: &mut Ui, scope: &str) {
-    note(ui, "Automatic translation uses Google Cloud Translation. This standalone app requires your Google API key.");
+    crate::control::note_size(ui, "Automatic translation uses Google Cloud Translation. This standalone app requires your Google API key.", 12.0);
     ui.label("Google Translation API key");
     let mut typed = crate::project_setting::lang::API_KEY.get(p);
     if ui.add(egui::TextEdit::singleline(&mut typed).password(true).desired_width(f32::INFINITY)).changed() {
@@ -162,7 +159,7 @@ pub(crate) fn translate_dialog(p: &mut Project, ui: &mut Ui, scope: &str) {
     }).collect::<Vec<_>>();
     let ready = !key.is_empty() && !pending.is_empty();
     ui.add_space(8.0);
-    note(ui, "Fixed texts are preserved. The selected texts are sent to Google when you click Translate.");
+    crate::control::note_size(ui, "Fixed texts are preserved. The selected texts are sent to Google when you click Translate.", 12.0);
     ui.add_enabled_ui(ready, |ui| {
         if let Some(value) = crate::service_request::remote(ui, &format!("translate-{}-{scope}",p.package_name), "Translate", move || {
             let mut results = vec![];
@@ -188,7 +185,7 @@ pub(crate) fn translate_dialog(p: &mut Project, ui: &mut Ui, scope: &str) {
             crate::service_request::message(ui, format!("{count} translations updated."));
         }
     });
-    if !ready { note(ui, "Add another language and enter a Google API key to translate."); }
+    if !ready { crate::control::note_size(ui, "Add another language and enter a Google API key to translate.", 12.0); }
 }
 
 #[cfg(test)]

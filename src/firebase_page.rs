@@ -10,8 +10,9 @@
 //! the settings are the project's, and `firebase_export` turns them into the exported app's code.
 use crate::firebase_export as fx;
 use crate::model::{Project, VarType, Variable};
-use crate::project_setting::{self as setting, firebase, Flag, Key};
-use crate::setup_kit::{self as k, icon};
+use crate::project_setting::{self as setting, firebase, Key};
+use crate::setting_control::flag_switch;
+use crate::control::{self as k, icon};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
 /// The tooltip of "Create a new project…", around its two links ("GCP Console", "Google's docs").
@@ -68,7 +69,7 @@ pub fn firestore_project_issues(p: &Project) -> Vec<(u8, String)> {
 pub fn page(app: &mut crate::app::FlowApp, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     let mut v: View = k::get(&ctx, "firebase-view");
-    k::page(ui, "firebase", "Firebase", "Manage your Firebase project configurations.", &[(icon::PLAY, "Tutorial", TUTORIAL), (icon::BOOK_OPEN, "Docs", DOCS)], |ui, card, x| {
+    k::titled_page(ui, "firebase", "Firebase", "Manage your Firebase project configurations.", &[(icon::PLAY, "Tutorial", TUTORIAL), (icon::BOOK_OPEN, "Docs", DOCS)], |ui, card, x| {
         content(app, ui, &mut v, card, x);
     });
     if v.add.is_some() { add_parameter_dialog(app.project.scope(), &ctx, &mut v); }
@@ -78,29 +79,17 @@ pub fn page(app: &mut crate::app::FlowApp, ui: &mut Ui) {
     k::set(&ctx, "firebase-view", v);
 }
 
-/// A rule across the whole card.
-fn rule(ui: &Ui, card: Rect, y: f32) {
-    ui.painter().with_clip_rect(card).hline(card.x_range(), y, Stroke::new(1.0, crate::app_details::RULE));
-}
-
-/// A muted label over a field, its centre `cy`.
-fn label(ui: &Ui, x: f32, cy: f32, s: &str) { k::text(ui, x, cy, s, k::regular(k::CONTROL), k::MUTED); }
-
 /// The orange ⓘ and its message: "Connect a Firebase project to use …".
 fn warning(ui: &Ui, x: f32, cy: f32, s: &str) {
     k::glyph(ui, pos2(x + 7.0, cy), icon::CIRCLE_ALERT, 13.0, Color32::from_rgb(0xF5, 0x9E, 0x0B));
-    k::text(ui, x + 20.0, cy, s, k::regular(k::CONTROL), k::TEXT);
+    k::text_at(ui, x + 20.0, cy, s, k::regular(k::BODY), k::TEXT);
 }
 
-/// A one-line field: the draft typed while it has the focus; `valid` false draws it red with `error` under it.
 fn field(ui: &mut Ui, rect: Rect, id: Id, value: &mut String, hint: &str, error: Option<&str>) -> egui::Response {
     let focused = ui.memory(|m| m.has_focus(id));
     k::field_frame(ui, rect, focused, error.is_some());
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
-    let response = child.add_sized(rect.size(), egui::TextEdit::singleline(value).id(id).frame(false)
-        .margin(egui::Margin { left: 10, right: 10, top: 0, bottom: 0 }).vertical_align(egui::Align::Center)
-        .font(k::regular(k::CONTROL)).text_color(k::TEXT).hint_text(egui::RichText::new(hint).color(k::MUTED).font(k::regular(k::CONTROL))));
-    if let Some(e) = error { k::text(ui, rect.left() + 2.0, rect.bottom() + 12.0, e, k::regular(crate::app_details::NOTE), crate::app_details::ERROR_TEXT); }
+    let response = k::line_edit(ui, rect, id, value, Some(hint), (10, 10), false);
+    if let Some(e) = error { k::field_message(ui, rect, 12.0, e); }
     response
 }
 
@@ -121,26 +110,19 @@ fn setting_field(p: &mut Project, ui: &mut Ui, rect: Rect, key: &Key, error: imp
 /// A section's header row: the rule above it, its glyph, its title, the chevron, its Docs chip when open; a click
 /// on the glyph, the title or the chevron folds it. Returns the row's centre.
 fn section_header(ui: &mut Ui, card: Rect, x: f32, rule_y: f32, g: char, title: &str, open: &mut bool, docs: Option<&str>) -> f32 {
-    rule(ui, card, rule_y);
+    k::rule_at(ui, card, rule_y);
     let chip = *open && docs.is_some();
     let cy = rule_y + if chip { 24.0 } else { 21.0 };
-    ui.painter().text(pos2(x + 8.0, cy), Align2::CENTER_CENTER, g.to_string(), egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), k::TEXT);
-    let t = k::text(ui, x + 24.0, cy, title, k::semibold(15.0), k::TEXT);
+    ui.painter().text(pos2(x + 8.0, cy), Align2::CENTER_CENTER, g.to_string(), k::lucide_light(14.0), k::TEXT);
+    let t = k::text_at(ui, x + 24.0, cy, title, k::semibold(15.0), k::TEXT);
     let chevron = k::glyph(ui, pos2(t.right() + 14.0, cy + 0.5), if *open { icon::CHEVRON_DOWN } else { icon::CHEVRON_RIGHT }, 13.0, k::MUTED);
     let hit = Rect::from_min_max(pos2(x, cy - 12.0), pos2(chevron.right() + 4.0, cy + 12.0));
     if ui.interact(hit, ui.id().with(("section", title)), Sense::click()).clicked() { *open = !*open; }
     if let (true, Some(url)) = (chip, docs) {
-        let (_, clicked) = k::chip(ui, chevron.right() + 11.0, cy, icon::BOOK_OPEN, "Docs", ("section-docs", title));
+        let (_, clicked) = k::chip(ui, chevron.right() + 11.0, cy, icon::BOOK_OPEN, "Docs", ui.id().with(("chip", ("section-docs", title))));
         if clicked { ui.ctx().open_url(egui::OpenUrl::new_tab(url)); }
     }
     cy
-}
-
-/// A switch row, centred on `cy`, bound to a setting.
-fn switch_setting(p: &mut Project, ui: &mut Ui, x: f32, cy: f32, key: &Flag, label_text: &str) -> bool {
-    let mut value = key.on(p);
-    if k::switch_row_gap(ui, x, cy, &mut value, label_text, k::CONTROL, k::MUTED, 42.0) { key.set(p, value); }
-    value
 }
 
 fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
@@ -150,7 +132,7 @@ fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, v: &mut View, card: Rect,
     let connected = fx::connected(&app.project);
     // "Create a new project or connect an existing one" ⓘ, its line, Sign in with Google, the wizard.
     let cy = top + 35.5;
-    let t = k::text(ui, x, cy, "Create a new project or connect an existing one", k::semibold(k::CONTROL), k::TEXT);
+    let t = k::text_at(ui, x, cy, "Create a new project or connect an existing one", k::semibold(k::BODY), k::TEXT);
     {
         let rect = Rect::from_center_size(pos2(t.right() + 13.0, cy), vec2(16.0, 16.0));
         let response = ui.interact(rect, ui.id().with("firebase-create-info"), Sense::hover());
@@ -158,18 +140,18 @@ fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, v: &mut View, card: Rect,
         let link = Color32::from_rgb(0x4B, 0x39, 0xEF);
         k::hover_tip_rich(ui, &response, &[(CREATE_TIP.0, k::TEXT), ("GCP Console", link), (" (see ", k::TEXT), ("Google's docs", link), (CREATE_TIP.1, k::TEXT)], 305.0);
     }
-    k::text(ui, x, cy + 24.0, "Sign in with Google to create a Firebase project or pick one you already have.", k::regular(k::CONTROL), k::MUTED);
+    k::text_at(ui, x, cy + 24.0, "Sign in with Google to create a Firebase project or pick one you already have.", k::regular(k::BODY), k::MUTED);
     let sign_in = Rect::from_min_size(pos2(x, cy + 45.0), vec2(176.0, 32.0));
     let response = ui.interact(sign_in, ui.id().with("sign-in"), Sense::click());
-    k::outlined(ui, sign_in, response.hovered(), crate::app_details::FIELD_BORDER);
+    k::outlined(ui, sign_in, response.hovered(), crate::control::FIELD_BORDER);
     google_logo(ui, pos2(sign_in.left() + 25.0, sign_in.center().y));
-    k::text(ui, sign_in.left() + 41.0, sign_in.center().y, "Sign in with Google", k::regular(k::CONTROL), k::TEXT);
+    k::text_at(ui, sign_in.left() + 41.0, sign_in.center().y, "Sign in with Google", k::regular(k::BODY), k::TEXT);
     if response.clicked() { v.wizard = Some(new_wizard(&app.project, 2)); }
     let wy = cy + 101.0;
-    let w = k::text(ui, x, wy, "Or use our setup wizard", k::regular(k::CONTROL), k::MUTED);
+    let w = k::text_at(ui, x, wy, "Or use our setup wizard", k::regular(k::BODY), k::MUTED);
     let wand = Rect::from_center_size(pos2(w.right() + 24.5, wy), vec2(32.0, 32.0));
     let response = ui.interact(wand, ui.id().with("wizard"), Sense::click());
-    k::outlined(ui, wand, response.hovered(), crate::app_details::FIELD_BORDER);
+    k::outlined(ui, wand, response.hovered(), crate::control::FIELD_BORDER);
     k::glyph(ui, wand.center(), icon::WAND_SPARKLES, 14.0, k::TEXT);
     k::hover_tip(ui, &response, "Project Setup Wizard");
     if response.clicked() { v.wizard = Some(new_wizard(&app.project, 1)); }
@@ -183,8 +165,8 @@ fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, v: &mut View, card: Rect,
         let id = firebase::PROJECT_ID.get(&app.project);
         let platforms: Vec<&str> = fx::options(&app.project).keys().map(|p| match p.as_str() { "android" => "Android", "ios" => "iOS", _ => "Web" }).collect();
         k::glyph(ui, pos2(x + 7.0, y + 4.0), icon::CIRCLE_CHECK, 13.0, k::GREEN);
-        let t = k::text(ui, x + 20.0, y + 4.0, &format!("Connected to {id} ({})", platforms.join(", ")), k::regular(k::CONTROL), k::TEXT);
-        let edit = k::text(ui, t.right() + 12.0, y + 4.0, "Configure", k::regular(k::CONTROL), k::LINK);
+        let t = k::text_at(ui, x + 20.0, y + 4.0, &format!("Connected to {id} ({})", platforms.join(", ")), k::regular(k::BODY), k::TEXT);
+        let edit = k::text_at(ui, t.right() + 12.0, y + 4.0, "Configure", k::regular(k::BODY), k::LINK);
         if ui.interact(edit, ui.id().with("configure"), Sense::click()).clicked() { v.wizard = Some(new_wizard(&app.project, 2)); }
         y += 28.0;
     }
@@ -196,7 +178,7 @@ fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, v: &mut View, card: Rect,
     v.open[0] = open;
     y = hc + 21.0;
     if open {
-        label(ui, x, hc + 28.0, "Cloud Functions Region (Experimental)");
+        k::label(ui, x, hc + 28.0, "Cloud Functions Region (Experimental)", false);
         let select = Rect::from_min_size(pos2(x, hc + 42.0), vec2(280.0, 32.0));
         let region = firebase::REGION.get(p);
         let shown = if region.is_empty() { "[Default]".to_string() } else { region.clone() };
@@ -210,7 +192,7 @@ fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, v: &mut View, card: Rect,
                 k::ListResult::Open => {}
             }
         }
-        label(ui, x, select.bottom() + 24.0, "Firestore Database ID");
+        k::label(ui, x, select.bottom() + 24.0, "Firestore Database ID", false);
         let rect = Rect::from_min_size(pos2(x, select.bottom() + 38.0), vec2(280.0, 32.0));
         setting_field(p, ui, rect, &firebase::DATABASE_ID, |s| (!fx::database_id_valid(s)).then_some("Use 4 to 63 lowercase letters, numbers or hyphens, starting with a letter."));
         y = rect.bottom() + if fx::database_id_valid(firebase::DATABASE_ID.str(p)) { 12.0 } else { 28.0 };
@@ -222,35 +204,35 @@ fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, v: &mut View, card: Rect,
     v.open[1] = open;
     y = hc + 21.0;
     if open {
-        k::text(ui, x, hc + 30.0, "Change the behavior and appearance of your app without publishing an app update.", k::regular(k::CONTROL), k::MUTED);
+        k::text_at(ui, x, hc + 30.0, "Change the behavior and appearance of your app without publishing an app update.", k::regular(k::BODY), k::MUTED);
         let sy = hc + 61.0;
-        let enabled = switch_setting(p, ui, x, sy, &firebase::REMOTE_CONFIG, "Enable Remote Config");
+        let enabled = flag_switch(p, ui, x, sy, &firebase::REMOTE_CONFIG, "Enable Remote Config").0;
         y = sy + 22.0;
         if enabled {
             let mut wy = sy;
             if !connected { wy += 27.0; warning(ui, x, wy, "Connect a Firebase project to use Remote Config."); }
             let ny = wy + 25.0;
-            k::text(ui, x, ny, "Note: Parameter names and types should exactly match your settings in Firebase.", k::regular(11.8), k::TEXT);
+            k::text_at(ui, x, ny, "Note: Parameter names and types should exactly match your settings in Firebase.", k::regular(11.8), k::TEXT);
             let search = Rect::from_min_size(pos2(x, ny + 22.0), vec2(width - 180.0, 46.0));
             let id = Id::new("firebase-rc-search");
             let focused = ui.memory(|m| m.has_focus(id));
-            ui.painter().rect(search, 6, Color32::TRANSPARENT, Stroke::new(1.0, if focused { crate::app_details::FOCUS } else { k::FIELD_EDGE }), StrokeKind::Inside);
+            ui.painter().rect(search, 6, Color32::TRANSPARENT, Stroke::new(1.0, if focused { crate::control::ACCENT } else { k::FIELD_BORDER }), StrokeKind::Inside);
             k::glyph(ui, pos2(search.left() + 19.0, search.center().y), icon::SEARCH, 18.0, k::TEXT);
             let mut q = v.rc_query.clone();
             ui.put(Rect::from_min_max(pos2(search.left() + 36.0, search.top() + 2.0), pos2(search.right() - 8.0, search.bottom() - 2.0)),
-                egui::TextEdit::singleline(&mut q).id(id).frame(false).vertical_align(egui::Align::Center).font(k::regular(k::CONTROL)).text_color(k::TEXT)
-                    .hint_text(egui::RichText::new("Search remote config parameters...").color(k::TEXT).font(k::regular(k::CONTROL))));
+                egui::TextEdit::singleline(&mut q).id(id).frame(false).vertical_align(egui::Align::Center).font(k::regular(k::BODY)).text_color(k::TEXT)
+                    .hint_text(egui::RichText::new("Search remote config parameters...").color(k::TEXT).font(k::regular(k::BODY))));
             v.rc_query = q;
             let add = Rect::from_min_size(pos2(search.right() + 25.0, search.center().y - 17.5), vec2(155.0, 35.0));
             if k::primary(ui, add, Some(icon::PLUS), "Add Parameter", true, "add-parameter").clicked() { v.add = Some(AddParameter::default()); }
             let inner_rule = search.bottom() + 14.0;
-            rule(ui, card, inner_rule);
+            k::rule_at(ui, card, inner_rule);
             let query = v.rc_query.trim().to_lowercase();
             if p.remote_config.is_empty() && query.is_empty() {
                 let bx = Rect::from_center_size(pos2(x + width / 2.0, inner_rule + 43.0 + 109.5), vec2(370.0, 219.0));
                 illustration(ui, bx);
                 ui.painter().text(pos2(bx.center().x, bx.bottom() + 45.0), Align2::CENTER_CENTER, "No Remote Configs", k::semibold(24.0), k::TEXT);
-                ui.painter().text(pos2(bx.center().x, bx.bottom() + 78.0), Align2::CENTER_CENTER, "Create a config above.", k::regular(k::CONTROL), k::TEXT);
+                ui.painter().text(pos2(bx.center().x, bx.bottom() + 78.0), Align2::CENTER_CENTER, "Create a config above.", k::regular(k::BODY), k::TEXT);
                 y = bx.bottom() + 100.0;
             } else {
                 y = parameters(p, ui, v, x, inner_rule, query.as_str());
@@ -266,9 +248,9 @@ fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, v: &mut View, card: Rect,
     v.open[2] = open;
     y = hc + 21.0;
     if open {
-        k::text(ui, x, hc + 30.0, "Track app crashes with Firebase Crashlytics. Enable it from the Crashlytics dashboard in the Firebase console.", k::regular(k::CONTROL), k::MUTED);
+        k::text_at(ui, x, hc + 30.0, "Track app crashes with Firebase Crashlytics. Enable it from the Crashlytics dashboard in the Firebase console.", k::regular(k::BODY), k::MUTED);
         let sy = hc + 61.0;
-        let enabled = switch_setting(p, ui, x, sy, &firebase::CRASHLYTICS, "Enable Crashlytics");
+        let enabled = flag_switch(p, ui, x, sy, &firebase::CRASHLYTICS, "Enable Crashlytics").0;
         y = sy + 22.0;
         if enabled && !connected { warning(ui, x, sy + 28.0, "Connect a Firebase project to use Crashlytics."); y = sy + 49.0; }
     }
@@ -279,27 +261,27 @@ fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, v: &mut View, card: Rect,
     v.open[3] = open;
     y = hc + 21.0;
     if open {
-        k::text(ui, x, hc + 30.0, "Protect your API resources from abuse by preventing unauthorized clients from accessing your backend resources.", k::regular(k::CONTROL), k::MUTED);
+        k::text_at(ui, x, hc + 30.0, "Protect your API resources from abuse by preventing unauthorized clients from accessing your backend resources.", k::regular(k::BODY), k::MUTED);
         let sy = hc + 60.0;
-        let enabled = switch_setting(p, ui, x, sy, &firebase::APP_CHECK, "Enable App Check");
+        let enabled = flag_switch(p, ui, x, sy, &firebase::APP_CHECK, "Enable App Check").0;
         y = sy + 22.0;
         if enabled {
             let mut fy = sy;
             if !connected { fy += 28.0; warning(ui, x, fy, "Connect a Firebase project to use App Check."); }
             fy += 28.0;
-            let a = k::text(ui, x, fy, "Follow ", k::regular(k::CONTROL), k::TEXT);
-            let g = k::text(ui, a.right(), fy, "this guide", k::regular(k::CONTROL), Color32::from_rgb(0x6F, 0x61, 0xEF));
-            k::text(ui, g.right(), fy, " to configure your Firebase project to use App Check. Fill out the fields below when you are done.", k::regular(k::CONTROL), k::TEXT);
+            let a = k::text_at(ui, x, fy, "Follow ", k::regular(k::BODY), k::TEXT);
+            let g = k::text_at(ui, a.right(), fy, "this guide", k::regular(k::BODY), Color32::from_rgb(0x6F, 0x61, 0xEF));
+            k::text_at(ui, g.right(), fy, " to configure your Firebase project to use App Check. Fill out the fields below when you are done.", k::regular(k::BODY), k::TEXT);
             if ui.interact(g, ui.id().with("app-check-guide"), Sense::click()).clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab("https://firebase.google.com/docs/app-check")); }
             let mut ly = fy + 34.0;
             for (key, name, error) in [(firebase::RECAPTCHA_V3, "reCAPTCHA v3 Site Key (Optional)", true), (firebase::RECAPTCHA_ENTERPRISE, "reCAPTCHA Enterprise Site Key (Optional)", true), (firebase::APP_CHECK_DEBUG_TOKEN, "Run/Test Mode Debug Token (Optional)", false)] {
-                label(ui, x, ly, name);
+                k::label(ui, x, ly, name, false);
                 let rect = Rect::from_min_size(pos2(x, ly + 14.0), vec2(500.0, 32.0));
                 setting_field(p, ui, rect, &key, |s| (error && !fx::site_key_valid(s)).then_some("A site key is 40 letters, numbers, - or _."));
                 ly = rect.bottom() + if error && !fx::site_key_valid(key.str(p)) { 35.0 } else { 19.0 };
             }
             for (key, name, options) in [(firebase::ANDROID_PROVIDER, "Android Provider", &fx::ANDROID_PROVIDERS[..]), (firebase::IOS_PROVIDER, "iOS Provider", &fx::IOS_PROVIDERS[..])] {
-                label(ui, x, ly, name);
+                k::label(ui, x, ly, name, false);
                 let select = Rect::from_min_size(pos2(x, ly + 14.0), vec2(500.0, 32.0));
                 let value = key.get(p);
                 let list = key_name(&key);
@@ -325,13 +307,13 @@ fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, v: &mut View, card: Rect,
     v.open[4] = open;
     y = hc + 21.0;
     if open {
-        k::text(ui, x, hc + 30.0, "Get actionable insights into your app's performance and the latencies your users experience.", k::regular(k::CONTROL), k::MUTED);
+        k::text_at(ui, x, hc + 30.0, "Get actionable insights into your app's performance and the latencies your users experience.", k::regular(k::BODY), k::MUTED);
         let sy = hc + 61.0;
-        let enabled = switch_setting(p, ui, x, sy, &firebase::PERF, "Enable Performance Monitoring");
+        let enabled = flag_switch(p, ui, x, sy, &firebase::PERF, "Enable Performance Monitoring").0;
         y = sy + 22.0;
         if enabled && !connected { warning(ui, x, sy + 27.0, "Connect a Firebase project to use Performance Monitoring."); y = sy + 48.0; }
     }
-    rule(ui, card, y);
+    k::rule_at(ui, card, y);
     let used = y + 20.0 - ui.cursor().min.y;
     ui.allocate_space(vec2(1.0, used.max(0.0)));
 }
@@ -404,26 +386,26 @@ fn parameters(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, inner_rule: f3
     let hy = inner_rule + 37.0;
     let right = x + 1007.0;
     for (s, dx) in [("Parameter Name", 43.0), ("Value Type", 309.0), ("Default Value", 483.0)] {
-        k::text(ui, x + dx, hy, s, k::semibold(12.5), HEAD);
+        k::text_at(ui, x + dx, hy, s, k::semibold(12.5), HEAD);
     }
     ui.painter().text(pos2(right - 16.0, hy), Align2::RIGHT_CENTER, "Actions", k::semibold(12.5), HEAD);
     let mut y = hy + 25.0;
-    ui.painter().hline(x + 2.0..=right, y, Stroke::new(1.0, crate::app_details::FIELD_BORDER));
+    ui.painter().hline(x + 2.0..=right, y, Stroke::new(1.0, crate::control::FIELD_BORDER));
     let mut delete = None;
     let mut changes = vec![];
     for (i, var) in p.remote_config.iter().enumerate() {
         if !query.is_empty() && !var.name.to_lowercase().contains(query) { continue; }
         let cy = y + 25.5;
         k::glyph(ui, pos2(x + 15.0, cy), icon::GRIP_VERTICAL, 19.0, Color32::from_rgb(0xB4, 0xBA, 0xC2));
-        k::text(ui, x + 43.0, cy, &var.name, k::regular(k::CONTROL), k::TEXT);
+        k::text_at(ui, x + 43.0, cy, &var.name, k::regular(k::BODY), k::TEXT);
         let ty = TYPES.iter().find(|t| t.1 == var.ty).map(|t| t.0).unwrap_or("String");
-        k::text(ui, x + 306.0, cy, ty, k::regular(k::CONTROL), k::TEXT);
+        k::text_at(ui, x + 306.0, cy, ty, k::regular(k::BODY), k::TEXT);
         let cell = Rect::from_min_size(pos2(x + 481.0, cy - 16.0), vec2(350.0, 32.0));
         if var.ty == VarType::Boolean {
             let mut value = var.default == "true";
             let b = Rect::from_center_size(pos2(cell.left() + 10.0, cy), vec2(16.0, 16.0));
             if ui.interact(b, ui.id().with(("rc-bool", i)), Sense::click()).clicked() { value = !value; changes.push((i, value.to_string())); }
-            k::checkbox(ui, b, value);
+            k::paint_checkbox(ui, b, value);
         } else {
             let mut value = var.default.clone();
             let response = field(ui, cell, Id::new(("rc-default", i, &var.name)), &mut value, "", None);
@@ -433,7 +415,7 @@ fn parameters(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, inner_rule: f3
         k::glyph(ui, bin.center(), icon::TRASH, 20.0, Color32::from_rgb(0xE5, 0x3E, 0x3E));
         if ui.interact(bin, ui.id().with(("rc-delete", i)), Sense::click()).clicked() { delete = Some(var.name.clone()); }
         y += 51.0;
-        ui.painter().hline(x + 2.0..=right, y, Stroke::new(1.0, crate::app_details::FIELD_BORDER));
+        ui.painter().hline(x + 2.0..=right, y, Stroke::new(1.0, crate::control::FIELD_BORDER));
     }
     for (i, value) in changes { if let Some(var) = p.remote_config.get_mut(i) { var.default = value; } }
     if delete.is_some() { v.delete = delete; }
@@ -451,14 +433,14 @@ fn add_parameter_dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
     let h = 368.0 + if name_error.is_some() { 22.0 } else { 0.0 };
     let screen = ctx.content_rect();
     let rect = Rect::from_center_size(pos2(screen.center().x, 500.0), vec2(538.0, h));
-    dim(ctx, "firebase-add-parameter-dim");
+    k::dim_alpha(ctx, "firebase-add-parameter-dim", 115);
     egui::Area::new(Id::new("firebase-add-parameter")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ctx, |ui| {
         ui.allocate_rect(rect, Sense::click());
-        ui.painter().rect(rect, 12, k::PAGE, Stroke::new(1.0, k::EDGE), StrokeKind::Inside);
+        ui.painter().rect(rect, 12, k::PANEL, Stroke::new(1.0, k::CHIP_BORDER), StrokeKind::Inside);
         let x = rect.left() + 24.0;
-        k::text(ui, x, rect.top() + 34.0, "Add Parameter", k::semibold(14.5), Color32::WHITE);
-        k::text(ui, x, rect.top() + 66.0, "Provide the name, type and default value for the parameter.", k::regular(13.5), k::TEXT);
-        k::text(ui, x, rect.top() + 87.0, "Note: This name should exactly match your parameter name in Firebase.", k::regular(13.5), k::TEXT);
+        k::text_at(ui, x, rect.top() + 34.0, "Add Parameter", k::semibold(14.5), Color32::WHITE);
+        k::text_at(ui, x, rect.top() + 66.0, "Provide the name, type and default value for the parameter.", k::regular(13.5), k::TEXT);
+        k::text_at(ui, x, rect.top() + 87.0, "Note: This name should exactly match your parameter name in Firebase.", k::regular(13.5), k::TEXT);
         let name = Rect::from_min_size(pos2(x, rect.top() + 111.0), vec2(490.0, 32.0));
         let mut n = d.name.clone();
         let response = field(ui, name, Id::new("firebase-parameter-name"), &mut n, "Parameter Name", name_error);
@@ -466,31 +448,31 @@ fn add_parameter_dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
         let ty_top = name.bottom() + if name_error.is_some() { 42.0 } else { 20.0 };
         let ty = Rect::from_min_size(pos2(x, ty_top), vec2(490.0, 45.0));
         let response = ui.interact(ty, ui.id().with("data-type"), Sense::click());
-        ui.painter().rect(ty, 6, Color32::TRANSPARENT, Stroke::new(1.0, crate::app_details::RULE), StrokeKind::Inside);
+        ui.painter().rect(ty, 6, Color32::TRANSPARENT, Stroke::new(1.0, crate::control::RULE), StrokeKind::Inside);
         let shown = d.ty.map(|i| TYPES[i].0);
-        k::text(ui, x + 16.0, ty.center().y - if type_error { 5.0 } else { 0.0 }, shown.unwrap_or("Data Type"), if shown.is_some() { k::semibold(13.5) } else { k::regular(13.5) }, k::TEXT);
-        if type_error { k::text(ui, x + 16.0, ty.center().y + 14.0, "Data Type is required.", k::regular(11.5), crate::app_details::ERROR_TEXT); }
+        k::text_at(ui, x + 16.0, ty.center().y - if type_error { 5.0 } else { 0.0 }, shown.unwrap_or("Data Type"), if shown.is_some() { k::semibold(13.5) } else { k::regular(13.5) }, k::TEXT);
+        if type_error { k::text_at(ui, x + 16.0, ty.center().y + 14.0, "Data Type is required.", k::regular(11.5), crate::control::ERROR_TEXT); }
         ui.painter().add(egui::Shape::convex_polygon(vec![pos2(ty.right() - 34.0, ty.center().y - 7.0), pos2(ty.right() - 24.0, ty.center().y - 7.0), pos2(ty.right() - 29.0, ty.center().y - 2.0)], k::TEXT, Stroke::NONE));
         if response.clicked() { d.type_menu = !d.type_menu; }
         let dv = Rect::from_min_size(pos2(x, ty.bottom() + 21.0), vec2(490.0, 28.0));
         match d.ty.map(|i| TYPES[i].1) {
             None => {
-                ui.painter().rect(dv, 4, Color32::TRANSPARENT, Stroke::new(1.0, crate::app_details::RULE), StrokeKind::Inside);
-                k::text(ui, dv.left() + 32.0, dv.top() + 0.5, "Default Value", k::regular(8.5), k::TEXT);
-                k::glyph(ui, pos2(dv.left() + 16.0, dv.center().y + 1.0), icon::INFO, 13.0, crate::app_details::ERROR_TEXT);
-                k::text(ui, dv.left() + 32.0, dv.center().y + 1.0, "This field has no type set", k::regular(13.0), crate::app_details::ERROR_TEXT);
+                ui.painter().rect(dv, 4, Color32::TRANSPARENT, Stroke::new(1.0, crate::control::RULE), StrokeKind::Inside);
+                k::text_at(ui, dv.left() + 32.0, dv.top() + 0.5, "Default Value", k::regular(8.5), k::TEXT);
+                k::glyph(ui, pos2(dv.left() + 16.0, dv.center().y + 1.0), icon::INFO, 13.0, crate::control::ERROR_TEXT);
+                k::text_at(ui, dv.left() + 32.0, dv.center().y + 1.0, "This field has no type set", k::regular(13.0), crate::control::ERROR_TEXT);
             }
             Some(VarType::Boolean) => {
                 let b = Rect::from_center_size(pos2(dv.left() + 8.0, dv.center().y + 12.0), vec2(16.0, 16.0));
                 let mut value = d.value == "true";
                 let hit = b.union(Rect::from_min_size(b.min, vec2(120.0, 16.0)));
                 if ui.interact(hit, ui.id().with("default-bool"), Sense::click()).clicked() { value = !value; d.value = value.to_string(); }
-                k::checkbox(ui, b, value);
-                k::text(ui, b.right() + 8.0, b.center().y, "Default Value", k::semibold(13.0), k::MUTED);
+                k::paint_checkbox(ui, b, value);
+                k::text_at(ui, b.right() + 8.0, b.center().y, "Default Value", k::semibold(13.0), k::MUTED);
             }
             Some(t) => {
                 let r = Rect::from_min_size(dv.min, vec2(490.0, 28.0));
-                ui.painter().rect(r, 4, Color32::from_rgb(0x1B, 0x1F, 0x22), Stroke::new(1.0, crate::app_details::RULE), StrokeKind::Inside);
+                ui.painter().rect(r, 4, Color32::from_rgb(0x1B, 0x1F, 0x22), Stroke::new(1.0, crate::control::RULE), StrokeKind::Inside);
                 if t != VarType::String { k::glyph(ui, pos2(r.left() + 16.0, r.center().y), icon::HASH, 13.0, k::TEXT); }
                 let mut value = d.value.clone();
                 let field_rect = Rect::from_min_max(pos2(r.left() + if t == VarType::String { 4.0 } else { 26.0 }, r.top()), r.max);
@@ -523,7 +505,7 @@ fn add_parameter_dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
                     let r = ui.interact(row, ui.id().with(("type", i)), Sense::click());
                     let lit = r.hovered() || (!ui.rect_contains_pointer(menu) && d.ty.unwrap_or(0) == i);
                     if lit { ui.painter().rect_filled(row, 0, Color32::from_rgb(0x45, 0x48, 0x4D)); }
-                    k::text(ui, row.left() + 16.0, row.center().y, name, k::semibold(13.5), Color32::WHITE);
+                    k::text_at(ui, row.left() + 16.0, row.center().y, name, k::semibold(13.5), Color32::WHITE);
                     if r.clicked() { chosen = Some(i); }
                 }
             });
@@ -537,12 +519,12 @@ fn add_parameter_dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
 
 fn delete_dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
     let Some(name) = v.delete.clone() else { return };
-    dim(ctx, "firebase-delete-dim");
+    k::dim_alpha(ctx, "firebase-delete-dim", 115);
     let screen = ctx.content_rect();
     let rect = Rect::from_center_size(pos2(screen.center().x, 482.0), vec2(400.0, 130.0));
     egui::Area::new(Id::new("firebase-delete-parameter")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ctx, |ui| {
         ui.allocate_rect(rect, Sense::click());
-        ui.painter().rect(rect, 12, k::PAGE, Stroke::new(1.0, k::EDGE), StrokeKind::Inside);
+        ui.painter().rect(rect, 12, k::PANEL, Stroke::new(1.0, k::CHIP_BORDER), StrokeKind::Inside);
         let mut job = egui::text::LayoutJob::single_section(format!("Are you sure you want to delete the parameter {name}?"), egui::TextFormat { font_id: k::semibold(14.0), color: Color32::WHITE, line_height: Some(21.0), ..Default::default() });
         job.wrap.max_width = 340.0;
         let galley = ui.painter().layout_job(job);
@@ -552,19 +534,10 @@ fn delete_dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
         if k::secondary(ui, cancel, "Cancel", "delete-cancel").clicked() { v.delete = None; }
         let response = ui.interact(delete, ui.id().with("delete-confirm"), Sense::click());
         ui.painter().rect_filled(delete, 6, if response.hovered() { Color32::from_rgb(0xD6, 0x55, 0x45) } else { Color32::from_rgb(0xC9, 0x4B, 0x3B) });
-        ui.painter().text(delete.center(), Align2::CENTER_CENTER, "Delete", k::regular(k::CONTROL), Color32::WHITE);
+        ui.painter().text(delete.center(), Align2::CENTER_CENTER, "Delete", k::regular(k::BODY), Color32::WHITE);
         if response.clicked() { p.remote_config.retain(|v| v.name != name); v.delete = None; }
     });
     if ctx.input(|i| i.key_pressed(egui::Key::Escape)) { v.delete = None; }
-}
-
-/// The page behind a dialog, darkened.
-fn dim(ctx: &egui::Context, id: &str) {
-    let screen = ctx.content_rect();
-    egui::Area::new(Id::new(id)).order(egui::Order::Foreground).fixed_pos(screen.min).interactable(true).show(ctx, |ui| {
-        ui.allocate_rect(screen, Sense::click());
-        ui.painter().rect_filled(screen, 0, Color32::from_black_alpha(115));
-    });
 }
 
 // ------------------------------------------------------------------------------------------------ the wizard
@@ -601,26 +574,26 @@ fn wizard(app: &mut crate::app::FlowApp, ctx: &egui::Context, v: &mut View) {
     egui::Area::new(Id::new("firebase-wizard")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ctx, |ui| {
         ui.allocate_rect(rect, Sense::click());
         ui.set_clip_rect(rect);
-        ui.painter().rect(rect, 12, k::PAGE, Stroke::new(1.0, Color32::from_rgb(0x2E, 0x33, 0x3A)), StrokeKind::Inside);
+        ui.painter().rect(rect, 12, k::PANEL, Stroke::new(1.0, Color32::from_rgb(0x2E, 0x33, 0x3A)), StrokeKind::Inside);
         let x = rect.left() + 24.0;
         let right = rect.right() - 24.0;
-        k::text(ui, x, rect.top() + 33.0, if w.step == 1 { "Step 1 of 2" } else { "Step 2 of 2" }, k::regular(12.5), k::TEXT);
+        k::text_at(ui, x, rect.top() + 33.0, if w.step == 1 { "Step 1 of 2" } else { "Step 2 of 2" }, k::regular(12.5), k::TEXT);
         if w.step == 1 {
-            k::text(ui, x, rect.top() + 60.0, "Create project", k::semibold(18.0), Color32::WHITE);
-            k::text(ui, x, rect.top() + 84.0, "Name your project and pick a starting point. You can change all of this later in Settings.", k::regular(k::CONTROL), k::TEXT);
+            k::text_at(ui, x, rect.top() + 60.0, "Create project", k::semibold(18.0), Color32::WHITE);
+            k::text_at(ui, x, rect.top() + 84.0, "Name your project and pick a starting point. You can change all of this later in Settings.", k::regular(k::BODY), k::TEXT);
             for (i, (name, value)) in [("Project Name", &mut w.name), ("Package Name", &mut w.package)].into_iter().enumerate() {
                 let ly = rect.top() + 123.0 + 75.0 * i as f32;
-                let l = k::text(ui, x, ly, name, k::regular(k::CONTROL), k::TEXT);
-                k::text(ui, l.right() + 4.0, ly, "*", k::regular(k::CONTROL), crate::app_details::ERROR_TEXT);
+                let l = k::text_at(ui, x, ly, name, k::regular(k::BODY), k::TEXT);
+                k::text_at(ui, l.right() + 4.0, ly, "*", k::regular(k::BODY), crate::control::ERROR_TEXT);
                 let f = Rect::from_min_size(pos2(x, ly + 14.0), vec2(right - x, 32.0));
                 let error = if value.trim().is_empty() { Some("This field is required") } else if i == 1 && !crate::app_details::package_valid(value) { Some("Invalid package name") } else { None };
                 field(ui, f, Id::new(("wizard-field", i)), value, "", error);
             }
-            ui.painter().hline(rect.x_range(), rect.top() + 264.0, Stroke::new(1.0, crate::app_details::RULE));
-            k::text(ui, x, rect.top() + 286.0, "Select Theme", k::semibold(k::CONTROL), Color32::WHITE);
-            k::text(ui, x, rect.top() + 313.0, "You can select a theme to use as a starting point for your app.", k::regular(k::CONTROL), k::TEXT);
+            ui.painter().hline(rect.x_range(), rect.top() + 264.0, Stroke::new(1.0, crate::control::RULE));
+            k::text_at(ui, x, rect.top() + 286.0, "Select Theme", k::semibold(k::BODY), Color32::WHITE);
+            k::text_at(ui, x, rect.top() + 313.0, "You can select a theme to use as a starting point for your app.", k::regular(k::BODY), k::TEXT);
             let modes = Rect::from_min_size(pos2(right - 70.0, rect.top() + 290.0), vec2(80.0, 33.0));
-            ui.painter().rect(modes, 6, Color32::TRANSPARENT, Stroke::new(1.0, crate::app_details::RULE), StrokeKind::Inside);
+            ui.painter().rect(modes, 6, Color32::TRANSPARENT, Stroke::new(1.0, crate::control::RULE), StrokeKind::Inside);
             for (i, g) in [icon::SUN, icon::MOON].into_iter().enumerate() {
                 let b = Rect::from_min_size(pos2(modes.left() + 40.0 * i as f32, modes.top()), vec2(40.0, 33.0));
                 if (i == 1) == w.dark { ui.painter().rect_filled(b.shrink(2.0), 5, Color32::from_rgb(0x21, 0x25, 0x2A)); }
@@ -646,14 +619,14 @@ fn wizard(app: &mut crate::app::FlowApp, ctx: &egui::Context, v: &mut View) {
                 let response = ui.interact(c.intersect(strip), ui.id().with(("theme", i)), Sense::click());
                 if response.clicked() { w.theme = i; }
                 clip.rect(c, 6, if response.hovered() && !selected { Color32::from_rgb(0x1B, 0x1E, 0x22) } else { Color32::TRANSPARENT },
-                    Stroke::new(1.0, if selected { Color32::from_rgb(0x4B, 0x39, 0xEF) } else { crate::app_details::FIELD_BORDER }), StrokeKind::Inside);
+                    Stroke::new(1.0, if selected { Color32::from_rgb(0x4B, 0x39, 0xEF) } else { crate::control::FIELD_BORDER }), StrokeKind::Inside);
                 clip.text(pos2(c.left() + 12.0, c.top() + 21.0), Align2::LEFT_CENTER, t.name, k::semibold(12.5), Color32::WHITE);
                 let check = Rect::from_center_size(pos2(c.right() - 17.0, c.top() + 20.0), vec2(15.0, 15.0));
                 if selected { clip.rect_filled(check, 3, Color32::from_rgb(0x4B, 0x39, 0xEF)); clip.text(check.center(), Align2::CENTER_CENTER, icon::CHECK.to_string(), k::lucide(11.0), Color32::WHITE); }
                 else { clip.rect(check, 3, Color32::TRANSPARENT, Stroke::new(1.0, k::MUTED), StrokeKind::Inside); }
                 // Each name in its own font (the cache's Google fonts), Inter until it is loaded.
-                let heading = k::google_font(ctx, t.heading, 600).map(|f| egui::FontId::new(16.0, f)).unwrap_or(k::semibold(16.0));
-                let body = k::google_font(ctx, t.body, 400).map(|f| egui::FontId::new(14.0, f)).unwrap_or(k::regular(14.0));
+                let heading = crate::setting_control::google_font(ctx, t.heading, 600).map(|f| egui::FontId::new(16.0, f)).unwrap_or(k::semibold(16.0));
+                let body = crate::setting_control::google_font(ctx, t.body, 400).map(|f| egui::FontId::new(14.0, f)).unwrap_or(k::regular(14.0));
                 clip.text(pos2(c.left() + 12.0, c.top() + 47.0), Align2::LEFT_CENTER, t.heading, heading, Color32::WHITE);
                 clip.text(pos2(c.left() + 124.0, c.top() + 45.0), Align2::LEFT_CENTER, t.body, body, Color32::WHITE);
                 clip.text(pos2(c.left() + 12.0, c.top() + 68.0), Align2::LEFT_CENTER, "Headers", k::regular(11.0), k::MUTED);
@@ -668,15 +641,15 @@ fn wizard(app: &mut crate::app::FlowApp, ctx: &egui::Context, v: &mut View) {
                     clip.rect_filled(sw2, 4, accent);
                 }
             }
-            ui.painter().hline(rect.x_range(), rect.top() + 496.0, Stroke::new(1.0, crate::app_details::RULE));
+            ui.painter().hline(rect.x_range(), rect.top() + 496.0, Stroke::new(1.0, crate::control::RULE));
             for (i, (title, text, value)) in [("Enable Web", "This will enable the web platform support for your project. Later you can make any modifications to the platforms you want to support in the Settings page.", &mut w.web),
                 ("Set up Firebase", "In order to use Firebase in your app, you will need to enable this and setup a Firebase project. You can also do this later in the Settings page.", &mut w.firebase)].into_iter().enumerate() {
                 let ty = rect.top() + 518.0 + 90.0 * i as f32;
-                k::text(ui, x, ty, title, k::semibold(k::CONTROL), Color32::WHITE);
-                k::paragraph(ui, x, ty + 17.0, 490.0, text, k::CONTROL, k::TEXT, 19.0);
+                k::text_at(ui, x, ty, title, k::semibold(k::BODY), Color32::WHITE);
+                k::text_block(ui, x, ty + 17.0, 490.0, text, k::BODY, k::TEXT, 19.0);
                 let sw = Rect::from_min_size(pos2(right - 30.0, ty + 14.0), vec2(30.0, 18.0));
-                if k::switch(ui, sw, *value, ("wizard-switch", i)).clicked() { *value = !*value; }
-                if i == 0 { ui.painter().hline(rect.x_range(), ty + 68.0, Stroke::new(1.0, crate::app_details::RULE)); }
+                if k::switch_button(ui, sw, *value, ("wizard-switch", i)).clicked() { *value = !*value; }
+                if i == 0 { ui.painter().hline(rect.x_range(), ty + 68.0, Stroke::new(1.0, crate::control::RULE)); }
             }
             let next = Rect::from_min_size(pos2(right - 91.0, rect.bottom() - 56.0), vec2(91.0, 32.0));
             let skip = Rect::from_min_size(pos2(next.left() - 69.0, next.top()), vec2(60.0, 32.0));
@@ -708,10 +681,10 @@ fn apply_step_one(app: &mut crate::app::FlowApp, w: &Wizard) {
 /// the web config pasted), read into the project's Firebase options.
 fn firebase_step(app: &mut crate::app::FlowApp, ui: &mut Ui, w: &mut Wizard, rect: Rect, x: f32, right: f32, close: &mut bool) {
     let p = app.project.scope();
-    k::text(ui, x, rect.top() + 60.0, "Set up Firebase", k::semibold(18.0), Color32::WHITE);
-    k::paragraph(ui, x, rect.top() + 75.0, right - x, "Connect the Firebase project your app uses. In the Firebase console, add an Android, an iOS and a Web app to it, then give FullApp their configuration files: they are read here and exported with your app.", k::CONTROL, k::TEXT, 19.0);
-    let l = k::text(ui, x, rect.top() + 150.0, "Firebase Project ID", k::regular(k::CONTROL), k::TEXT);
-    k::text(ui, l.right() + 4.0, rect.top() + 150.0, "*", k::regular(k::CONTROL), crate::app_details::ERROR_TEXT);
+    k::text_at(ui, x, rect.top() + 60.0, "Set up Firebase", k::semibold(18.0), Color32::WHITE);
+    k::text_block(ui, x, rect.top() + 75.0, right - x, "Connect the Firebase project your app uses. In the Firebase console, add an Android, an iOS and a Web app to it, then give FullApp their configuration files: they are read here and exported with your app.", k::BODY, k::TEXT, 19.0);
+    let l = k::text_at(ui, x, rect.top() + 150.0, "Firebase Project ID", k::regular(k::BODY), k::TEXT);
+    k::text_at(ui, l.right() + 4.0, rect.top() + 150.0, "*", k::regular(k::BODY), crate::control::ERROR_TEXT);
     let f = Rect::from_min_size(pos2(x, rect.top() + 164.0), vec2(right - x, 32.0));
     let error = (!w.project_id.is_empty() && !w.project_id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')).then_some("Use lowercase letters, numbers and hyphens.");
     field(ui, f, Id::new("wizard-project-id"), &mut w.project_id, "my-project-1234", error);
@@ -719,9 +692,9 @@ fn firebase_step(app: &mut crate::app::FlowApp, ui: &mut Ui, w: &mut Wizard, rec
     let mut y = rect.top() + 236.0;
     for (platform, title, file, ext) in [("android", "Android", "google-services.json", "json"), ("ios", "iOS", "GoogleService-Info.plist", "plist")] {
         let done = options.get(platform).is_some();
-        k::text(ui, x, y, title, k::semibold(k::CONTROL), Color32::WHITE);
+        k::text_at(ui, x, y, title, k::semibold(k::BODY), Color32::WHITE);
         let status = if done { format!("{file} read · {}", options[platform].get("appId").cloned().unwrap_or_default()) } else { format!("No {file} yet") };
-        k::text(ui, x + 80.0, y, &status, k::regular(k::CONTROL), if done { k::TEXT } else { k::MUTED });
+        k::text_at(ui, x + 80.0, y, &status, k::regular(k::BODY), if done { k::TEXT } else { k::MUTED });
         let b = Rect::from_min_size(pos2(right - 150.0, y - 16.0), vec2(150.0, 32.0));
         if k::secondary(ui, b, &format!("Select {ext} file"), ("wizard-file", platform)).clicked() {
             if let Some(path) = crate::file_dialog::FileDialog::new().add_filter(file, &[ext]).pick_file() {
@@ -744,9 +717,9 @@ fn firebase_step(app: &mut crate::app::FlowApp, ui: &mut Ui, w: &mut Wizard, rec
         }
         y += 48.0;
     }
-    k::text(ui, x, y, "Web", k::semibold(k::CONTROL), Color32::WHITE);
+    k::text_at(ui, x, y, "Web", k::semibold(k::BODY), Color32::WHITE);
     let done = options.get("web").is_some();
-    k::text(ui, x + 80.0, y, if done { "firebaseConfig read" } else { "Paste the firebaseConfig object of your web app" }, k::regular(k::CONTROL), if done { k::TEXT } else { k::MUTED });
+    k::text_at(ui, x + 80.0, y, if done { "firebaseConfig read" } else { "Paste the firebaseConfig object of your web app" }, k::regular(k::BODY), if done { k::TEXT } else { k::MUTED });
     let area = Rect::from_min_size(pos2(x, y + 18.0), vec2(right - x, 150.0));
     k::field_frame(ui, area, false, false);
     ui.put(area.shrink(8.0), egui::TextEdit::multiline(&mut w.web_config).frame(false).font(egui::FontId::monospace(12.0)).text_color(k::TEXT)
@@ -757,7 +730,7 @@ fn firebase_step(app: &mut crate::app::FlowApp, ui: &mut Ui, w: &mut Wizard, rec
             Err(e) => w.message = e,
         }
     }
-    if !w.message.is_empty() { k::text(ui, x, area.bottom() + 16.0, &w.message, k::regular(crate::app_details::NOTE), crate::app_details::ERROR_TEXT); }
+    if !w.message.is_empty() { k::text_at(ui, x, area.bottom() + 16.0, &w.message, k::regular(crate::control::NOTE), crate::control::ERROR_TEXT); }
     let finish = Rect::from_min_size(pos2(right - 91.0, rect.bottom() - 56.0), vec2(91.0, 32.0));
     let back = Rect::from_min_size(pos2(finish.left() - 69.0, finish.top()), vec2(60.0, 32.0));
     if k::secondary(ui, back, "Back", "wizard-back").clicked() { w.step = 1; }

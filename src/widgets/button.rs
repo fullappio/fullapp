@@ -294,7 +294,7 @@ pub(super) fn state_rule(ui: &Ui, x: f32, w: f32, y: f32) {
 /// A block's semibold title (its capitals at `cap`) and its switch at the content's end; true when switched.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn state_head(ui: &mut Ui, x: f32, w: f32, cap: f32, id: u64, title: &str, key: &str, on: &mut bool) -> bool {
-    ui.painter().text(egui::pos2(x, cap - 3.0), egui::Align2::LEFT_TOP, title, crate::setup_kit::semibold(13.0), TEXT_COLOR);
+    ui.painter().text(egui::pos2(x, cap - 3.0), egui::Align2::LEFT_TOP, title, crate::control::semibold(13.0), TEXT_COLOR);
     super::ff_rows::switch(ui, egui::Id::new(("button-state", id, key)), x + w, cap + 4.5, on).changed()
 }
 
@@ -351,12 +351,12 @@ pub fn icon_head(ui: &mut Ui, ctx: &mut PanelCtx, title: &str, bind: (&'static s
     ui.spacing_mut().item_spacing.y = 0.0;
     ui.add_space(14.0);
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), egui::Sense::click());
-    let galley = ui.painter().text(rect.left_center(), egui::Align2::LEFT_CENTER, title, crate::setup_kit::semibold(13.0), MUTED);
+    let galley = ui.painter().text(rect.left_center(), egui::Align2::LEFT_CENTER, title, crate::control::semibold(13.0), MUTED);
     let key = egui::Id::new(("icon-head", ctx.id, title));
     let mut open = ui.data(|d| d.get_temp::<bool>(key)).unwrap_or(true);
     let at = egui::Rect::from_center_size(egui::pos2(galley.right() + 13.0, rect.center().y), vec2(20.0, 20.0));
     crate::bindings::variable_button_at(ui, at, title, ctx.id, bind.0, bind.1, ctx.bindings, ctx.choices);
-    let chevron = if open { crate::setup_kit::icon::CHEVRON_DOWN } else { crate::setup_kit::icon::CHEVRON_RIGHT };
+    let chevron = if open { crate::control::icon::CHEVRON_DOWN } else { crate::control::icon::CHEVRON_RIGHT };
     ui.painter().text(rect.right_center() - vec2(8.0, 0.0), egui::Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), if response.hovered() { TEXT_COLOR } else { MUTED });
     if response.clicked() && !at.contains(ui.input(|i| i.pointer.interact_pos()).unwrap_or_default()) { open = !open; ui.data_mut(|d| d.insert_temp(key, open)); }
     if !open { ui.add_space(15.0); }

@@ -16,7 +16,7 @@
 use crate::app::FlowApp;
 use crate::model::{Project, VarType};
 use crate::project_setting as setting;
-use crate::setup_kit::flow::{self as kit, body, bold, Border, ACCENT, CARD_BORDER, ERROR_TEXT, FIELD, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, NOTE, PANEL, RULE, TEXT};
+use crate::control::{self as kit, regular, bold, Border, ACCENT, CARD_BORDER, ERROR_TEXT, FIELD, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, NOTE, PANEL, RULE, TEXT};
 use crate::schema::EnvValue;
 use egui::{pos2, vec2, Align2, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
 
@@ -46,9 +46,6 @@ const LUCIDE_PLUS: char = '\u{e13d}';
 const LUCIDE_INFO: char = '\u{e0f9}';
 
 // Colours sampled on the captures.
-/// The banner's fill and edge.
-const BANNER_FILL: Color32 = Color32::from_rgb(0x1B, 0x1D, 0x27);
-const BANNER_EDGE: Color32 = Color32::from_rgb(0x33, 0x33, 0x5A);
 /// The environment's badge beside « Environment Values ».
 const BADGE_FILL: Color32 = Color32::from_rgb(0x23, 0x27, 0x2D);
 /// An unchosen radio's ring.
@@ -256,30 +253,6 @@ fn set_dialog(ctx: &egui::Context, d: Option<Dialog>) {
 
 // ------------------------------------------------------------------------------------------------ the pieces
 
-/// A tooltip under (or, without room, above) `target`, centred on it, `width` wide at most: the original's below its
-/// icons and buttons (« Rename », « Delete », « Clear Default Value », the Private ⓘ).
-pub fn tip_below(ui: &Ui, id: Id, target: Rect, tip_text: &str, width: f32, gap: f32) {
-    let hovered = ui.rect_contains_pointer(target) && ui.ctx().dragged_id().is_none();
-    let since_id = id.with("tip-since");
-    let now = ui.input(|i| i.time);
-    if !hovered { ui.ctx().data_mut(|d| d.remove::<f64>(since_id)); return; }
-    let since = ui.ctx().data_mut(|d| *d.get_temp_mut_or_insert_with(since_id, || now));
-    if now - since < 0.5 { ui.ctx().request_repaint(); return; }
-    let mut job = egui::text::LayoutJob::simple(tip_text.to_string(), body(kit::TIP), TEXT, width);
-    for s in &mut job.sections { s.format.line_height = Some(16.0); }
-    let galley = ui.fonts_mut(|f| f.layout_job(job));
-    let size = vec2(galley.size().x + 16.0, galley.size().y + 10.0);
-    let screen = ui.ctx().content_rect();
-    let x = (target.center().x - size.x / 2.0).clamp(screen.left() + 4.0, screen.right() - size.x - 10.0);
-    let mut y = target.bottom() + gap;
-    if y + size.y > screen.bottom() - 4.0 { y = target.top() - gap - size.y; }
-    let rect = Rect::from_min_size(pos2(x.round(), y.round()), size);
-    let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, id.with("tip")));
-    painter.add(egui::epaint::Shadow { offset: [0, 2], blur: 8, spread: 0, color: Color32::from_black_alpha(90) }.as_shape(rect, 4));
-    painter.rect(rect, 4, PANEL, Stroke::new(1.0, kit::TIP_BORDER), StrokeKind::Inside);
-    painter.galley(rect.min + vec2(8.0, 5.0), galley, TEXT);
-}
-
 /// The original's toast: at the bottom right of the window, 358 wide at least, its check and message at the left.
 fn draw_toast(ctx: &egui::Context) {
     let id = Id::new("dev-environments-toast");
@@ -288,7 +261,7 @@ fn draw_toast(ctx: &egui::Context) {
     if now - since > 4.0 { ctx.data_mut(|d| d.remove::<(String, f64)>(id)); return; }
     ctx.request_repaint();
     let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, id.with("layer")));
-    let galley = painter.layout_no_wrap(message, body(kit::BODY), TEXT);
+    let galley = painter.layout_no_wrap(message, regular(kit::BODY), TEXT);
     let screen = ctx.content_rect();
     let size = vec2((galley.size().x + 56.0).max(359.0), 43.0);
     let rect = Rect::from_min_size(pos2(screen.right() - 16.0 - size.x, screen.bottom() - 87.0), size);
@@ -307,7 +280,7 @@ fn plus_button(ui: &mut Ui, rect: Rect, label_text: &str, id: Id) -> bool {
     let resp = ui.interact(rect, id, Sense::click());
     let p = ui.painter();
     p.rect(rect, 6, if resp.hovered() { MENU_HIGHLIGHT } else { Color32::TRANSPARENT }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
-    let galley = p.layout_no_wrap(label_text.to_string(), body(kit::BODY), TEXT);
+    let galley = p.layout_no_wrap(label_text.to_string(), regular(kit::BODY), TEXT);
     let x = rect.left() + 17.0;
     p.text(pos2(x + 6.5, rect.center().y), Align2::CENTER_CENTER, LUCIDE_PLUS.to_string(), kit::lucide(13.0), TEXT);
     p.galley(pos2(x + 20.5, rect.center().y - galley.size().y / 2.0), galley, TEXT);
@@ -315,17 +288,9 @@ fn plus_button(ui: &mut Ui, rect: Rect, label_text: &str, id: Id) -> bool {
     resp.clicked()
 }
 
-/// A dialog's button: filled (accent, or red for Delete) or outlined, 32 high, its label centred.
 fn dialog_button(ui: &mut Ui, rect: Rect, label_text: &str, id: Id, fill: Option<Color32>) -> bool {
-    let resp = ui.interact(rect, id, Sense::click());
-    let p = ui.painter();
-    match fill {
-        Some(c) => { p.rect_filled(rect, 6, if resp.hovered() { c.gamma_multiply(0.9) } else { c }); }
-        None => { p.rect(rect, 6, if resp.hovered() { MENU_HIGHLIGHT } else { Color32::TRANSPARENT }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside); }
-    }
-    p.text(rect.center(), Align2::CENTER_CENTER, label_text, body(kit::BODY), if fill.is_some() { Color32::WHITE } else { TEXT });
-    if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    resp.clicked()
+    let look = match fill { Some(c) => kit::ButtonLook::filled_with(c, c.gamma_multiply(0.9)), None => kit::ButtonLook::outlined() };
+    kit::button_look(ui, rect, '\0', label_text, id, true, regular(kit::BODY), look).clicked()
 }
 
 /// A radio's circle: chosen, a thick accent ring; else a thin dark one.
@@ -338,20 +303,13 @@ fn radio(ui: &Ui, center: egui::Pos2, on: bool) {
     }
 }
 
-/// A small icon button (pencil, trash, ×): its glyph muted, lit with its square when hovered; clicked.
 fn glyph_button(ui: &mut Ui, center: egui::Pos2, glyph: char, size: f32, id: Id, tooltip: Option<&str>) -> bool {
-    let rect = Rect::from_center_size(center, vec2(26.0, 26.0));
-    let resp = ui.interact(rect, id, Sense::click());
-    if resp.hovered() {
-        ui.painter().rect_filled(rect, 5, MENU_HIGHLIGHT);
-        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-    }
-    ui.painter().text(center, Align2::CENTER_CENTER, glyph.to_string(), kit::lucide(size), if resp.hovered() { TEXT } else { MUTED });
-    if let Some(t) = tooltip { tip_below(ui, id, rect, t, 283.0, 12.5); }
+    let resp = kit::icon_box(ui, center, glyph, id, kit::IconLook { glyph: size, ..kit::IconLook::ENVIRONMENTS }, false);
+    if let Some(t) = tooltip { kit::tip_with(ui, id, Rect::from_center_size(center, vec2(26.0, 26.0)), t, kit::TipStyle::ENVIRONMENTS); }
     resp.clicked()
 }
 
-/// A drop-down whose list opens under it (setup_kit::flow's select, its own size), for the Data Type of a value.
+/// A drop-down whose list opens under it (control's select, its own size), for the Data Type of a value.
 fn type_select(ui: &mut Ui, rect: Rect, id: Id, ty: VarType) -> Option<VarType> {
     let names: Vec<&str> = TYPES.iter().map(|(n, _)| *n).collect();
     let current = TYPES.iter().position(|(_, t)| *t == ty).unwrap_or(2);
@@ -373,39 +331,26 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     let right = card.right() - 28.0;
     let top = card.top();
     kit::header(ui, x, "Dev Environments", Some(DOCS), "");
-    kit::text(ui, pos2(x, top + 66.5), Align2::LEFT_CENTER, SUBTITLE, body(kit::SUBTITLE), MUTED);
-    space_to(ui, top + 93.0);
+    kit::text(ui, pos2(x, top + 66.5), Align2::LEFT_CENTER, SUBTITLE, regular(kit::SUBTITLE), MUTED);
+    kit::goto(ui, top + 93.0);
     banner(&app.project, ui, x);
-    space_to(ui, top + 150.0);
+    kit::goto(ui, top + 150.0);
     environments_card(app.project.scope(), ui, x, right);
-    space_to(ui, top + 303.0);
+    kit::goto(ui, top + 303.0);
     values_card(app.project.scope(), ui, x, right);
     kit::space(ui, 24.0);
 }
 
-/// Moves the page's cursor down to `y`.
-fn space_to(ui: &mut Ui, y: f32) {
-    let d = y - ui.cursor().min.y;
-    if d > 0.0 { kit::space(ui, d); }
-}
-
-/// The plan line of the original (« Your project has used 1 of 2 Development Environments. Upgrade »): FullApp has no
-/// plan and no limit, so the same banner says how many environments the project has.
 fn banner(p: &Project, ui: &mut Ui, x: f32) {
     let n = environments(p).len();
     let message = format!("Your project has {n} Development Environment{}.", if n == 1 { "" } else { "s" });
-    let galley = ui.painter().layout_no_wrap(message, body(kit::BODY), TEXT);
-    let r = kit::row(ui, 41.0);
-    let rect = Rect::from_min_size(pos2(x, r.top()), vec2(galley.size().x + 66.0, 41.0));
-    ui.painter().rect(rect, 6, BANNER_FILL, Stroke::new(1.0, BANNER_EDGE), StrokeKind::Inside);
-    kit::text(ui, pos2(x + 21.0, rect.center().y), Align2::CENTER_CENTER, &LUCIDE_INFO.to_string(), kit::lucide(14.0), Color32::from_rgb(0x80, 0x74, 0xF9));
-    ui.painter().galley(pos2(x + 39.0, rect.center().y - galley.size().y / 2.0), galley, TEXT);
+    kit::notice(ui, x, kit::NoticeStyle::ENVIRONMENTS, &message, "", Id::new("dev-env-banner"));
 }
 
 /// A card's title and its help under it, from the card's top.
 fn card_head(ui: &Ui, x: f32, top: f32, title: &str, help: &str) -> Rect {
     let t = kit::text(ui, pos2(x + 17.0, top + 32.5), Align2::LEFT_CENTER, title, bold(14.9), TEXT);
-    kit::text(ui, pos2(x + 17.0, top + 62.0), Align2::LEFT_CENTER, help, body(kit::BODY), MUTED);
+    kit::text(ui, pos2(x + 17.0, top + 62.0), Align2::LEFT_CENTER, help, regular(kit::BODY), MUTED);
     t
 }
 
@@ -429,7 +374,7 @@ fn environments_card(p: &mut Project, ui: &mut Ui, x: f32, right: f32) {
         painter.rect(r, 6, if resp.hovered() && !chosen { MENU_HIGHLIGHT } else { Color32::TRANSPARENT },
             Stroke::new(1.0, if chosen { ACCENT } else { FIELD_BORDER }), StrokeKind::Inside);
         radio(ui, pos2(r.left() + 20.0, r.center().y), chosen);
-        kit::text(ui, pos2(r.left() + 35.0, r.center().y), Align2::LEFT_CENTER, name, body(kit::BODY), TEXT);
+        kit::text(ui, pos2(r.left() + 35.0, r.center().y), Align2::LEFT_CENTER, name, regular(kit::BODY), TEXT);
         let mut on_icon = false;
         if name != "Production" {
             let pencil = pos2(r.right() - 53.5, r.center().y);
@@ -457,13 +402,13 @@ fn values_card(p: &mut Project, ui: &mut Ui, x: f32, right: f32) {
     let h = if rows == 0 { 136.0 } else { 118.0 + rows_h + 25.0 };
     let rect = kit::card(ui, x, right, h);
     let t = card_head(ui, x, top, "Environment Values", VALUES_HELP);
-    kit::badge(ui, t.right() + 9.0, top + 32.5, &env, body(12.2), BADGE_FILL, MUTED, 20.0, 8.0);
+    kit::badge(ui, t.right() + 9.0, top + 32.5, &env, regular(12.2), BADGE_FILL, MUTED, 20.0, 8.0);
     let button = Rect::from_min_max(pos2(right - 134.0, top + 16.5), pos2(right - 17.0, top + 48.5));
     if plus_button(ui, button, "Add Value", Id::new("dev-env-add-value")) {
         set_dialog(ui.ctx(), Some(Dialog::AddValue { name: String::new(), ty: VarType::String, private: false, tried: false }));
     }
     if rows == 0 {
-        kit::text(ui, pos2(x + 17.0, top + 101.0), Align2::LEFT_CENTER, NO_VALUES, body(kit::BODY), MUTED);
+        kit::text(ui, pos2(x + 17.0, top + 101.0), Align2::LEFT_CENTER, NO_VALUES, regular(kit::BODY), MUTED);
         return;
     }
     let cols = Columns::new(x + 17.0, right - 17.0);
@@ -472,7 +417,7 @@ fn values_card(p: &mut Project, ui: &mut Ui, x: f32, right: f32) {
         let l = kit::text(ui, pos2(cx, hy), Align2::LEFT_CENTER, label, kit::semibold(12.4), MUTED);
         if label == "Private" {
             let r = kit::text(ui, pos2(l.right() + 11.5, hy), Align2::CENTER_CENTER, &LUCIDE_INFO.to_string(), kit::lucide(12.5), MUTED);
-            tip_below(ui, Id::new("dev-env-private-column"), r.expand(3.0), TIP_PRIVATE, 283.0, 4.0);
+            kit::tip_with(ui, Id::new("dev-env-private-column"), r.expand(3.0), TIP_PRIVATE, kit::TipStyle::ENVIRONMENTS.below(4.0));
         }
     }
     ui.painter().hline(cols.name..=right - 17.0, top + 109.0, Stroke::new(1.0, RULE));
@@ -512,10 +457,10 @@ fn value_row(p: &mut Project, ui: &mut Ui, i: usize, env: &str, cols: &Columns, 
     let id = Id::new(("dev-env-value-name", i));
     let name = p.env_values[i].name.clone();
     let field = Rect::from_min_size(pos2(cols.name, top), vec2(260.0, FIELD));
-    let e = kit::edit(ui, field, id, &name, "Name", value_name_char, if error.is_some() { Border::Error } else { Border::Normal });
+    let e = kit::edit_draft(ui, field, id, &name, "Name", value_name_char, if error.is_some() { Border::Error } else { Border::Normal });
     if e.changed && value_name_error(p, &e.text, Some(i)).is_none() { p.env_values[i].name = e.text.clone(); }
     if let Some(error) = &error {
-        kit::text(ui, pos2(cols.name + 10.0, top + 47.5), Align2::LEFT_CENTER, error, body(NOTE), ERROR_TEXT);
+        kit::text(ui, pos2(cols.name + 10.0, top + 47.5), Align2::LEFT_CENTER, error, regular(NOTE), ERROR_TEXT);
     }
     // The type.
     let ty = p.env_values[i].ty;
@@ -534,7 +479,7 @@ fn value_row(p: &mut Project, ui: &mut Ui, i: usize, env: &str, cols: &Columns, 
         let vr = Rect::from_min_max(pos2(cols.value, cy - 16.0), pos2(cols.value_right, cy + 16.0));
         let vid = Id::new(("dev-env-value", i, env));
         // The field takes the whole cell, the × inside it at the right.
-        let e = kit::edit(ui, vr, vid, &value, "", value_char(ty), Border::Normal);
+        let e = kit::edit_draft(ui, vr, vid, &value, "", value_char(ty), Border::Normal);
         if e.changed { set_value(p, i, env, &e.text); }
         if glyph_button(ui, pos2(vr.right() - 17.0, cy), crate::app::LUCIDE_X, 13.5, Id::new(("dev-env-value-clear", i, env)), Some("Clear Default Value")) {
             set_value(p, i, env, "");
@@ -589,10 +534,10 @@ fn dialog_size(p: &Project, d: &Dialog, ctx: &egui::Context) -> (f32, f32) {
         Dialog::Delete { .. } => (400.0, 121.0),
         Dialog::AddValue { name, tried, .. } => {
             let draft = ctx.data(|data| data.get_temp::<String>(Id::new("dev-env-new-value-name").with("draft"))).unwrap_or_else(|| name.clone());
-            let lines = ctx.fonts_mut(|f| f.layout(draft.clone(), body(kit::BODY), TEXT, 370.0)).rows.len().max(1);
+            let lines = ctx.fonts_mut(|f| f.layout(draft.clone(), regular(kit::BODY), TEXT, 370.0)).rows.len().max(1);
             let extra = 16.0 * (lines as f32 - 1.0);
             let error = value_error_shown(p, &draft, *tried);
-            let error_h = match &error { Some(e) => 11.0 + 16.0 * ctx.fonts_mut(|f| f.layout(e.clone(), body(NOTE), TEXT, 370.0)).rows.len() as f32, None => 0.0 };
+            let error_h = match &error { Some(e) => 11.0 + 16.0 * ctx.fonts_mut(|f| f.layout(e.clone(), regular(NOTE), TEXT, 370.0)).rows.len() as f32, None => 0.0 };
             (440.0, 306.0 + extra + error_h)
         }
     }
@@ -628,15 +573,15 @@ fn dialog_body(p: &mut Project, ui: &mut Ui, rect: Rect, d: Dialog) -> Option<Di
             let error = env_name_error(p, &name, renaming.as_deref()).filter(|_| tried);
             let top = rect.top();
             kit::text(ui, pos2(x, top + 34.5), Align2::LEFT_CENTER, title, bold(14.0), TEXT);
-            kit::text(ui, pos2(x, top + 63.5), Align2::LEFT_CENTER, "Name", body(12.2), TEXT);
+            kit::text(ui, pos2(x, top + 63.5), Align2::LEFT_CENTER, "Name", regular(12.2), TEXT);
             let field = Rect::from_min_size(pos2(x, top + 76.0), vec2(w, FIELD));
             let id = Id::new(("dev-env-name-field", renaming.is_some()));
             focus_once(ui, id);
-            let e = kit::edit(ui, field, id, &name, "e.g. Staging", env_name_char, if error.is_some() { Border::Error } else { Border::Normal });
+            let e = kit::edit_draft(ui, field, id, &name, "e.g. Staging", env_name_char, if error.is_some() { Border::Error } else { Border::Normal });
             focused_once(ui, id, e.focused);
             if e.changed { name = e.text.clone(); }
             if let Some(error) = error {
-                kit::text(ui, pos2(x + 10.0, field.bottom() + 16.5), Align2::LEFT_CENTER, error, body(NOTE), ERROR_TEXT);
+                kit::text(ui, pos2(x + 10.0, field.bottom() + 16.5), Align2::LEFT_CENTER, error, regular(NOTE), ERROR_TEXT);
             }
             let by = rect.bottom() - 25.0 - 32.0;
             let (primary_w, label) = if renaming.is_some() { (62.0, "Save") } else { (73.0, "Create") };
@@ -672,28 +617,28 @@ fn dialog_body(p: &mut Project, ui: &mut Ui, rect: Rect, d: Dialog) -> Option<Di
             let top = rect.top();
             let id = Id::new("dev-env-new-value-name");
             kit::text(ui, pos2(x, top + 34.5), Align2::LEFT_CENTER, "Add Environment Value", bold(14.0), TEXT);
-            kit::text(ui, pos2(x, top + 64.0), Align2::LEFT_CENTER, "Name", body(12.2), TEXT);
+            kit::text(ui, pos2(x, top + 64.0), Align2::LEFT_CENTER, "Name", regular(12.2), TEXT);
             let draft = kit::draft(ui, id, &name);
             let error = value_error_shown(p, &draft, tried);
             let fh = kit::edit_height(ui, &draft, w).max(FIELD);
             let field = Rect::from_min_size(pos2(x, top + 76.0), vec2(w, fh));
             focus_once(ui, id);
-            let e = kit::edit_with(ui, field, id, &name, "e.g. apiBaseUrl", value_name_char, if error.is_some() { Border::Error } else { Border::Normal }, fh > FIELD);
+            let e = kit::edit_draft_with(ui, field, id, &name, "e.g. apiBaseUrl", value_name_char, if error.is_some() { Border::Error } else { Border::Normal }, fh > FIELD);
             focused_once(ui, id, e.focused);
             if e.changed { name = e.text.clone(); }
             let mut y = field.bottom();
             if let Some(error) = &error {
-                let r = kit::paragraph(ui, pos2(x + 10.0, y + 9.0), error, body(NOTE), ERROR_TEXT, w - 20.0, 16.0);
+                let r = kit::paragraph(ui, pos2(x + 10.0, y + 9.0), error, regular(NOTE), ERROR_TEXT, w - 20.0, 16.0);
                 y = r.bottom() + 2.0;
             }
-            kit::text(ui, pos2(x, y + 24.5), Align2::LEFT_CENTER, "Data Type", body(12.2), TEXT);
+            kit::text(ui, pos2(x, y + 24.5), Align2::LEFT_CENTER, "Data Type", regular(12.2), TEXT);
             if let Some(t) = type_select(ui, Rect::from_min_size(pos2(x, y + 37.0), vec2(w, FIELD)), Id::new("dev-env-new-value-type"), ty) { ty = t; }
             let sy = y + 101.0;
             if let Some(v) = kit::switch_at(ui, x, sy, Id::new("dev-env-new-value-private"), private) { private = v; }
-            let l = kit::text(ui, pos2(x + 38.0, sy), Align2::LEFT_CENTER, "Private", body(kit::BODY), TEXT);
+            let l = kit::text(ui, pos2(x + 38.0, sy), Align2::LEFT_CENTER, "Private", regular(kit::BODY), TEXT);
             if ui.interact(l.expand(3.0), Id::new("dev-env-new-value-private-label"), Sense::click()).clicked() { private = !private; }
             let info = kit::text(ui, pos2(l.right() + 11.5, sy), Align2::CENTER_CENTER, &LUCIDE_INFO.to_string(), kit::lucide(12.5), TEXT);
-            tip_below(ui, Id::new("dev-env-new-value-private-tip"), info.expand(3.0), TIP_PRIVATE, 283.0, 4.0);
+            kit::tip_with(ui, Id::new("dev-env-new-value-private-tip"), info.expand(3.0), TIP_PRIVATE, kit::TipStyle::ENVIRONMENTS.below(4.0));
             let by = rect.bottom() - 25.0 - 32.0;
             let create = Rect::from_min_size(pos2(rect.right() - 25.0 - 73.0, by), vec2(73.0, 32.0));
             let cancel = Rect::from_min_size(pos2(create.left() - 8.0 - 76.0, by), vec2(76.0, 32.0));

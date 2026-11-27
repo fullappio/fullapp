@@ -10,7 +10,8 @@
 //! assets.adaptive_background, assets.adaptive_background_image, assets.error_image. Their effect on the exported
 //! code is in codegen::app_assets (launcher icons, splash, error image).
 use crate::app::FlowApp;
-use crate::general_controls::*;
+use crate::control::*;
+use crate::setting_control::{asset_row, color_field, color_field_at, color_name, color_of, number_field};
 use crate::project_setting as setting;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
@@ -79,8 +80,8 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         egui::ScrollArea::vertical().id_salt("app-assets-scroll").auto_shrink([false, false]).show(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
             ui.set_width(inner.width());
-            let x = inner.left() + crate::app_details::INSET;
-            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(x, ui.cursor().top()), pos2(inner.right() - crate::app_details::INSET, f32::INFINITY)))
+            let x = inner.left() + crate::control::INSET;
+            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(x, ui.cursor().top()), pos2(inner.right() - crate::control::INSET, f32::INFINITY)))
                 .layout(egui::Layout::top_down(egui::Align::Min)));
             child.spacing_mut().item_spacing = vec2(0.0, 0.0);
             content(app, &mut child);
@@ -90,38 +91,32 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     });
 }
 
-/// The page's header: the title with its chips, the subtitle under it (as App Details draws it).
 pub fn header(ui: &mut Ui, title: &str, subtitle: &str, chips: &[(char, &str, &str)]) {
-    space(ui, ui.available_width(), 28.5);
-    let r = space(ui, ui.available_width(), 25.0);
-    let t = text(ui, pos2(r.left(), r.center().y), Align2::LEFT_CENTER, title, bold(TITLE), BRIGHT);
+    block(ui, ui.available_width(), 28.5);
+    let r = block(ui, ui.available_width(), 25.0);
+    let t = text(ui, pos2(r.left(), r.center().y), Align2::LEFT_CENTER, title, bold(TITLE), TEXT);
     let mut x = t.right() + 10.5;
     for (glyph_char, name, url) in chips {
-        let galley = ui.painter().layout_no_wrap(name.to_string(), bold(11.6), BRIGHT);
-        let rect = Rect::from_min_size(pos2(x, r.center().y - 12.0), vec2(galley.size().x + 34.0, 24.0));
-        let resp = ui.interact(rect, Id::new(("ff_chip", title, *name)), Sense::click());
-        ui.painter().rect(rect, 12, if resp.hovered() { HOVER } else { Color32::TRANSPARENT }, Stroke::new(1.0, crate::app_details::CHIP_BORDER), StrokeKind::Inside);
-        ui.painter().text(pos2(rect.left() + 14.0, r.center().y), Align2::CENTER_CENTER, glyph_char.to_string(), lucide(11.5), BRIGHT);
-        ui.painter().galley(pos2(rect.left() + 24.0, r.center().y - galley.size().y / 2.0), galley, BRIGHT);
-        if resp.clicked() && !url.is_empty() { ui.ctx().open_url(egui::OpenUrl::new_tab(*url)); }
+        let (rect, clicked) = chip(ui, x, r.center().y, *glyph_char, name, Id::new(("ff_chip", title, *name)));
+        if clicked && !url.is_empty() { ui.ctx().open_url(egui::OpenUrl::new_tab(*url)); }
         x = rect.right() + 8.0;
     }
-    space(ui, ui.available_width(), 4.0);
-    let r = space(ui, ui.available_width(), 17.0);
+    block(ui, ui.available_width(), 4.0);
+    let r = block(ui, ui.available_width(), 17.0);
     text(ui, pos2(r.left(), r.center().y), Align2::LEFT_CENTER, subtitle, regular(SUBTITLE), MUTED);
 }
 
 fn content(app: &mut FlowApp, ui: &mut Ui) {
-    header(ui, "App Assets", "Add your initial splash and launcher icon assets.", &[(crate::app_details::LUCIDE_BOOK_OPEN, "Docs", DOCS)]);
-    space(ui, ui.available_width(), 18.0);
-    card(ui, "assets-splash", "Splash", "", |ui| splash(app, ui));
-    space(ui, ui.available_width(), 16.5);
-    card(ui, "assets-launcher", "Launcher Icon", "", |ui| { asset_row(app, ui, &setting::assets::LAUNCHER_ICON, "App Launcher Icon", 321.0); });
-    space(ui, ui.available_width(), 16.5);
-    card(ui, "assets-adaptive", "Android Adaptive Icon", ADAPTIVE_HELP, |ui| adaptive(app, ui));
-    space(ui, ui.available_width(), 16.5);
-    card(ui, "assets-error", "Error Image", "", |ui| { asset_row(app, ui, &setting::assets::ERROR_IMAGE, "Error placeholder image", 321.0); });
-    space(ui, ui.available_width(), 38.0);
+    header(ui, "App Assets", "Add your initial splash and launcher icon assets.", &[(crate::control::icon::BOOK_OPEN, "Docs", DOCS)]);
+    block(ui, ui.available_width(), 18.0);
+    general_card(ui, "assets-splash", "Splash", "", |ui| splash(app, ui));
+    block(ui, ui.available_width(), 16.5);
+    general_card(ui, "assets-launcher", "Launcher Icon", "", |ui| { asset_row(app, ui, &setting::assets::LAUNCHER_ICON, "App Launcher Icon", 321.0); });
+    block(ui, ui.available_width(), 16.5);
+    general_card(ui, "assets-adaptive", "Android Adaptive Icon", ADAPTIVE_HELP, |ui| adaptive(app, ui));
+    block(ui, ui.available_width(), 16.5);
+    general_card(ui, "assets-error", "Error Image", "", |ui| { asset_row(app, ui, &setting::assets::ERROR_IMAGE, "Error placeholder image", 321.0); });
+    block(ui, ui.available_width(), 38.0);
 }
 
 fn splash(app: &mut FlowApp, ui: &mut Ui) {
@@ -141,10 +136,10 @@ fn splash(app: &mut FlowApp, ui: &mut Ui) {
         let cell = Rect::from_center_size(pos2(group.left() + 17.0 + 30.0 * i as f32, group.center().y), vec2(28.0, 28.0));
         let r = ui.interact(cell, Id::new(("splash-fit", i)), Sense::click());
         let on = *name == chosen;
-        if on { ui.painter().rect(cell, 5.0, PAGE, Stroke::new(1.0, Color32::from_rgb(0x1C, 0x1F, 0x24)), StrokeKind::Inside); }
+        if on { ui.painter().rect(cell, 5.0, PANEL, Stroke::new(1.0, Color32::from_rgb(0x1C, 0x1F, 0x24)), StrokeKind::Inside); }
         else if r.hovered() { ui.painter().rect_filled(cell, 5.0, Color32::from_rgb(0x2B, 0x30, 0x36)); }
-        glyph(ui, cell.center() + vec2(0.0, 1.0), *ch, 14.0, if on { BRIGHT } else { MUTED });
-        tip(ui, &r, tooltip);
+        glyph(ui, cell.center() + vec2(0.0, 1.0), *ch, 14.0, if on { TEXT } else { MUTED });
+        pointer_tip(ui, &r, tooltip);
         if r.clicked() { setting::assets::SPLASH_FIT.set(p, name.to_string()); }
     }
     // Width, Height (PX / %, ∞ in PX), Min Duration.
@@ -159,14 +154,14 @@ fn splash(app: &mut FlowApp, ui: &mut Ui) {
         }
         let unit = unit_key.or(p, "PX");
         let rect = Rect::from_min_size(pos2(fx, top + 95.0), vec2(165.0, 32.0));
-        let inf = if unit == "%" { None } else { Some((INFINITY, "")) };
+        let inf = if unit == "%" { None } else { Some((icon::INFINITY, "")) };
         let field_key = if unit == "%" { &pct_key } else { key.key() };
         let out = number_field(ui, p, field_key, rect, dec, "", inf);
         if out.suffix_clicked { key.set(p, "inf"); }
     }
     let mx = x + 360.0;
     let lr = text(ui, pos2(mx, top + 81.0), Align2::LEFT_CENTER, "Min Duration (ms)", regular(BODY), MUTED);
-    label_tip(ui, Id::new("splash-min-duration-label"), lr, TIP_MIN_DURATION);
+    tip(ui, Id::new("splash-min-duration-label"), lr, TIP_MIN_DURATION);
     number_field(ui, p, &setting::assets::SPLASH_DURATION, Rect::from_min_size(pos2(mx, top + 95.0), vec2(163.0, 32.0)), Digits { decimal: false, max_digits: 18 }, "", None);
     // Background Color, Pre-loading Color.
     text(ui, pos2(x, top + 153.0), Align2::LEFT_CENTER, "Background Color", regular(BODY), MUTED);
@@ -200,7 +195,7 @@ pub fn preview(ui: &Ui, p: &crate::model::Project, phone: Rect) {
     let clip = painter.with_clip_rect(r.intersect(phone));
     crate::media::paint(&clip, &source, r, image_fit, 0.0);
     // The phone's rounded corners over the image.
-    ui.painter().rect_stroke(phone.expand(5.0), 15.0, Stroke::new(10.0, PAGE), StrokeKind::Middle);
+    ui.painter().rect_stroke(phone.expand(5.0), 15.0, Stroke::new(10.0, PANEL), StrokeKind::Middle);
 }
 
 /// The splash image's box on a screen (as Flutter lays out `Center(child: Image(width, height))`): both unset fill
@@ -231,10 +226,10 @@ fn adaptive(app: &mut FlowApp, ui: &mut Ui) {
     }
     // The warning under the picker.
     let warn = Rect::from_min_size(pos2(left, field.bottom() + 12.0), vec2(357.0, 60.0));
-    ui.painter().rect(warn, 6.0, WARN_FILL, Stroke::new(1.0, WARN_BORDER), StrokeKind::Inside);
-    glyph(ui, pos2(warn.left() + 20.0, warn.top() + 20.0), WARNING, 14.0, WARN);
-    let galley = wrapped(ui, FOREGROUND_WARNING, regular(BODY), BRIGHT, warn.width() - 52.0);
-    ui.painter().galley(pos2(warn.left() + 38.0, warn.top() + 11.0), galley, BRIGHT);
+    ui.painter().rect(warn, 6.0, CAUTION_FILL, Stroke::new(1.0, CAUTION_EDGE), StrokeKind::Inside);
+    glyph(ui, pos2(warn.left() + 20.0, warn.top() + 20.0), icon::TRIANGLE_ALERT, 14.0, CAUTION);
+    let galley = wrapped(ui, FOREGROUND_WARNING, regular(BODY), TEXT, warn.width() - 52.0);
+    ui.painter().galley(pos2(warn.left() + 38.0, warn.top() + 11.0), galley, TEXT);
     // Background Type, then its colour or image.
     let x = left + 373.0;
     text(ui, pos2(x, top + 6.0), Align2::LEFT_CENTER, "Background Type", regular(BODY), MUTED);
@@ -250,7 +245,7 @@ fn adaptive(app: &mut FlowApp, ui: &mut Ui) {
     match kind {
         "Color" => {
             let l = text(ui, pos2(x, top + 77.0), Align2::LEFT_CENTER, "Background Color", regular(BODY), MUTED);
-            label_tip(ui, Id::new("adaptive-color-label"), l, TIP_ADAPTIVE_COLOR);
+            tip(ui, Id::new("adaptive-color-label"), l, TIP_ADAPTIVE_COLOR);
             color_field(app, ui, &setting::assets::ADAPTIVE_BACKGROUND, Rect::from_min_size(pos2(x, top + 90.0), vec2(357.0, 32.0)), "", "Unset", false);
         }
         "Image" => {
