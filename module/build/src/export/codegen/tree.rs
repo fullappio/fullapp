@@ -1,4 +1,4 @@
-//! The code of a widget tree (`Gen`): each widget's own code comes from its registry entry (crate::widgets::WidgetSpec::code);
+//! The code of a widget tree (`Gen`): each widget's own code comes from its registry entry (crate::widget::WidgetSpec::code);
 //! here are the wrappers common to every widget (query, animation, opacity, keys, semantics, visibility, Expanded,
 //! bound size, focus, gestures, alignment, padding), the children lists and the callbacks.
 
@@ -41,7 +41,7 @@ pub(crate) struct Gen<'a> {
     /// In cells: a callback's body is written on a generator of its own (`callback_body`, from code that only reads
     /// this one), whose imports and use of the app state come back here.
     pub(crate) uses_state: std::cell::Cell<bool>,
-    /// Imports the code written so far needs, declared where it is built (crate::dart::Call::imports).
+    /// Imports the code written so far needs, declared where it is built (crate::core::dart::Call::imports).
     pub(crate) imports: std::cell::RefCell<std::collections::BTreeSet<&'static str>>,
     /// The names of the exported code, in the project's code style.
     pub(crate) names: &'static Names,
@@ -51,11 +51,11 @@ pub(crate) struct Gen<'a> {
     pub(crate) component: Option<u64>,
     /// Set while the app's action blocks are written (lib/actions/action_blocks.dart): no widget state there.
     pub(crate) in_action_block: bool,
-    /// The numbered outputs of the flow being written (crate::actions::numbered_outputs), keyed by the call's address;
+    /// The numbered outputs of the flow being written (crate::action::numbered_outputs), keyed by the call's address;
     /// None outside a flow.
     pub(crate) output_names: Option<std::collections::HashMap<usize, String>>,
     /// Set while a page's or component's file is written in the standard style: each widget's code starts with a
-    /// mark, `/*@node <id>*/`, which crate::codegen::widget_rules reads (to cut a big build into named widgets) and
+    /// mark, `/*@node <id>*/`, which crate::export::codegen::widget_rules reads (to cut a big build into named widgets) and
     /// takes out.
     pub(crate) mark_nodes: bool,
 }
@@ -151,7 +151,7 @@ impl<'a> Gen<'a> {
         else { dim(mode, value) }
     }
 
-    /// Write a call built as a tree (crate::dart).
+    /// Write a call built as a tree (crate::core::dart).
     pub(crate) fn call(&mut self, c: &crate::core::dart::Call, ind: usize) {
         self.imports.borrow_mut().extend(c.all_imports());
         let mut lines = vec![];
@@ -230,7 +230,7 @@ impl<'a> Gen<'a> {
     }
 
     fn node_inner(&mut self, n: &Node, ind: usize, check_visibility: bool) {
-        // A Custom Widget's (a component instance's) flows connected to its callbacks (crate::widgets::custom_widget) aren't gestures.
+        // A Custom Widget's (a component instance's) flows connected to its callbacks (crate::widget::custom_widget) aren't gestures.
         let callbacks = crate::widget::custom_widget::callback_triggers(self.project, n);
         let own = crate::widget::own_wrappers(n.kind);
         let tap: Option<Vec<Action>> = n
@@ -262,7 +262,7 @@ impl<'a> Gen<'a> {
         if let Some(query) = &n.inspector.backend {
             let values = crate::editor::property::inspector_export::query_values(query, self.project);
             let cache_name=if query.cache.enabled&&!query.cache.name.is_empty(){format!("{:?}:{}:{}",query.kind,query.source,query.cache.name)}else{format!("{}:{:?}:{}",n.id,query.kind,query.source)};
-            // A request the Refresh Database Request action refreshes: its count is part of its key (crate::action_exports).
+            // A request the Refresh Database Request action refreshes: its count is part of its key (crate::action::export).
             if crate::action::export::targets(self.project, &["refresh_database_request"]).contains(&n.id) {
                 self.line(ind, &format!("{}(requestKey: '${{{}({}, {values}, this, {})}}:${{{}['{}'] ?? 0}}',",self.names.backend_query,self.names.query_request_key,state_literal(VarType::String,&cache_name),query.cache.scope == "App Level", self.names.backend_refreshes, n.id));
             } else {
@@ -291,7 +291,7 @@ impl<'a> Gen<'a> {
             self.line(ind, &open);
             ind += 1;
         }
-        // A step of a walkthrough: its key, which the walkthrough points at (crate::action_exports).
+        // A step of a walkthrough: its key, which the walkthrough points at (crate::action::export).
         if crate::action::export::is_walkthrough_target(self.project, n.id) {
             self.line(ind, &format!("KeyedSubtree(key: {}('{}'), child:", self.names.walkthrough_key, n.id));
             ind += 1;
@@ -370,7 +370,7 @@ impl<'a> Gen<'a> {
             ind += 1;
         }
         // On Shortcut Press: its keys bound to its actions around the widget, which takes the keyboard's focus to get
-        // them (crate::shortcuts).
+        // them (crate::action::shortcuts).
         let shortcuts: Vec<(Vec<u64>, &ActionFlow)> = n.flows.iter().filter_map(|f| match f.trigger {
             Trigger::OnShortcut(i) if !f.actions.is_empty() => Some((crate::action::shortcuts::keys(n, i), f)).filter(|(k, _)| !k.is_empty()),
             _ => None,
@@ -430,7 +430,7 @@ impl<'a> Gen<'a> {
             self.line(ind, &format!("Padding(padding: {}, child:", edge(&outer)));
             ind += 1;
         }
-        // A Custom Widget's Enforce Width and Height (crate::widgets::custom_widget).
+        // A Custom Widget's Enforce Width and Height (crate::widget::custom_widget).
         if let Some(line) = crate::widget::custom_widget::enforced_size(self, n) {
             self.line(ind, &line);
             ind += 1;
@@ -494,7 +494,7 @@ impl<'a> Gen<'a> {
         }
     }
 
-    /// The children of `n` for a call written at `ind` (crate::dart::Child::Lines): `children: <Widget>[…],` or the
+    /// The children of `n` for a call written at `ind` (crate::core::dart::Child::Lines): `children: <Widget>[…],` or the
     /// generated list, at the arguments' level, separated by `sep` when given.
     pub(crate) fn children_block(&mut self, n: &Node, ind: usize, sep: Option<String>) -> crate::core::dart::Block {
         self.block(ind + 1, |g, at| g.children_sep(n, at, sep))
@@ -510,7 +510,7 @@ impl<'a> Gen<'a> {
         })
     }
 
-    /// `child:` then the first child of `n`, for a call written at `ind` (crate::dart::Child::Lines); None without
+    /// `child:` then the first child of `n`, for a call written at `ind` (crate::core::dart::Child::Lines); None without
     /// children.
     pub(crate) fn child_block(&mut self, n: &Node, ind: usize) -> Option<crate::core::dart::Block> {
         self.padded_child_block(n, ind, &[0.0; 4])
@@ -582,10 +582,10 @@ impl<'a> Gen<'a> {
         }
     }
 
-    /// The widget itself, without the wrappers of `node_inner`: its registry entry's code (crate::widgets).
+    /// The widget itself, without the wrappers of `node_inner`: its registry entry's code (crate::widget).
     fn widget(&mut self, n: &Node, ind: usize) {
         let Some(spec) = crate::widget::spec(n.kind) else { return self.line(ind, "const SizedBox(),") };
-        // The widget whose flows are being written, for Settings › Google Analytics (crate::analytics_page).
+        // The widget whose flows are being written, for Settings › Google Analytics (crate::setting::integration::analytics).
         let _widget = crate::setting::integration::analytics::WidgetScope::enter(n);
         match (spec.code)(self, n, ind) {
             crate::widget::Code::Call(c) => self.call(&c, ind),
@@ -612,7 +612,7 @@ impl<'a> Gen<'a> {
     }
 
     /// `child:` then the first child of `n` as one expression (`[child][0],`, or `const SizedBox(),` without one), for
-    /// a call written at `ind` (crate::dart::Child::Lines): the single-child wrappers (AspectRatio, Blur, Transform,
+    /// a call written at `ind` (crate::core::dart::Child::Lines): the single-child wrappers (AspectRatio, Blur, Transform,
     /// MouseRegion).
     pub(crate) fn one_child_block(&mut self, n: &Node, ind: usize) -> crate::core::dart::Block {
         self.block(ind + 1, |g, at| g.child_of(n, at))

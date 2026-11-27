@@ -1,4 +1,4 @@
-//! The files, packages and exports crate::action_exports's actions need, and the integrations' Dart.
+//! The files, packages and exports crate::action::export's actions need, and the integrations' Dart.
 
 use super::*;
 
@@ -54,7 +54,7 @@ pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<S
         }
         // The RevenueCat generator (pool 0x6aa48…0x6ab28).
         "revenuecat" => {
-            // On the local backend without RevenueCat keys: the purchase confirmed in a dialog (crate::local_backend).
+            // On the local backend without RevenueCat keys: the purchase confirmed in a dialog (crate::run::local_backend).
             if crate::run::local_backend::simulates_purchases(p) {
                 return Some(match c.get("action") {
                     "Restore Purchases" => vec!["await LocalBackend.simulatedRestore(context);".into()],
@@ -215,7 +215,7 @@ pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> 
     v
 }
 
-/// Whether Firebase is initialised for these actions (crate::variable_sources).
+/// Whether Firebase is initialised for these actions (crate::editor::data::variable_sources).
 pub fn uses_firebase(p: &Project) -> bool {
     firebase(p) && (uses_cloud_calls(p) || uses_records(p) || uses(p, &["firebase_analytics", "trigger_push_notification"]) || (uses_auth(p) && auth_type(p) == Some("Firebase")) || (uses_media(p) && media_to_firebase(p)))
 }

@@ -391,7 +391,7 @@ pub fn expression(p: &Project, text: &str) -> String {
         to_string_dart(&value)
     }).collect();
     // The arguments are in the order of the placeholders (their names'); a build selects the values the text names in
-    // the order the text names them (crate::codegen::state_access::read_order).
+    // the order the text names them (crate::export::codegen::state_access::read_order).
     let order = crate::export::codegen::read_order(&crate::editor::code::custom::string_dart(text, p));
     let call = args.into_iter().fold(crate::core::dart::Call::new(&getter), crate::core::dart::Call::inline);
     order + &call.flat()
@@ -399,7 +399,7 @@ pub fn expression(p: &Project, text: &str) -> String {
 
 /// A value as a text argument: `value.toString()`, in parentheses unless it is a name (`user.name.toString()`).
 fn to_string_dart(value: &str) -> String {
-    // A value a build selects is a name (`count`, crate::codegen::state_access).
+    // A value a build selects is a name (`count`, crate::export::codegen::state_access).
     let name = crate::export::codegen::is_build_mark(value) || !value.is_empty() && value.split('.').all(|w| !w.is_empty() && w.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'$') && !w.starts_with(|c: char| c.is_ascii_digit()));
     if name { format!("{value}.toString()") } else { format!("({value}).toString()") }
 }

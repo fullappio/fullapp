@@ -187,7 +187,7 @@ const RENAMED_CHOICES: &[(&str, &str, &str, &str)] = &[("Calendar", "style", "Cl
     ("MediaDisplay", "view", "Video", "Video Player"), ("RiveAnimation", "type", "Loop", "Continuous"),
     ("AudioPlayer", "background", "Disabled", "Disabled, pause")];
 
-/// Format 7 → 8 (crate::model::upgrade), on a widget as saved: what it left out keeps format 7's value
+/// Format 7 → 8 (crate::core::model::upgrade), on a widget as saved: what it left out keeps format 7's value
 /// (`format_7_defaults`) — the template's fields only in a compact file (format 2 and later wrote them all), the rows'
 /// defaults in every file — a renamed choice takes its new label, and a Container's Box Shadow keeps its elevation's.
 pub fn upgrade_to_format_8(node: &mut Value, compact: bool) {
@@ -290,7 +290,7 @@ fn trees(v: &mut Value) -> Vec<(String, &mut Value)> {
                 if key == "root" {
                     out.push((name.clone(), value));
                 } else if key == "app_bar" {
-                    // … and its background (crate::app_bar::Options::background).
+                    // … and its background (crate::editor::property::app_bar::Options::background).
                     for (part, widget) in value.as_object_mut().into_iter().flatten() {
                         if part == "title_widget" && widget.is_object() {
                             out.push((format!("{name} > AppBar"), widget));

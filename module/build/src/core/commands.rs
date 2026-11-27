@@ -16,7 +16,7 @@ pub enum Command {
     SetProps { page: String, widget_id: u64, props: Value },
     SetAppState(Variable),
     SetDataType(DataType),
-    /// A whole page (read from Dart, crate::dsl): it replaces the page `replaces` (keeping its place in the list), or
+    /// A whole page (read from Dart, crate::ai::dsl): it replaces the page `replaces` (keeping its place in the list), or
     /// is added when that is None.
     PutPage { replaces: Option<u64>, page: Page },
     /// A whole component, as PutPage.

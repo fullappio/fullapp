@@ -1006,14 +1006,14 @@ mod tests {
     #[test]
     #[ignore]
     fn write_parity_projects() {
-        let dir = crate::gate::settings_parity::states_folder().join("projects");
+        let dir = crate::gate::settings_parity::states_folder().join("project");
         std::fs::create_dir_all(&dir).unwrap();
         for (file, p) in parity_projects() { std::fs::write(dir.join(file), crate::core::model::project_to_json(&p)).unwrap(); }
     }
 
     #[test]
     fn the_parity_projects_are_local_library_projects() {
-        let dir = crate::gate::settings_parity::states_folder().join("projects");
+        let dir = crate::gate::settings_parity::states_folder().join("project");
         for (file, id, versions) in [("superboard.json", "open-grow-private-4m5us1", 1), ("music_player.json", "music-player-library-jwsrtr", 1),
             ("audio_waveform_display.json", "waveform-display-qz4b4f", 5)] {
             let p = crate::core::model::project_from_json(&std::fs::read_to_string(dir.join(file)).unwrap()).unwrap();

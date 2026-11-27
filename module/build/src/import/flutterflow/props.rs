@@ -375,7 +375,7 @@ impl Reader<'_> {
             }
             Kind::TextField => self.text_field(n, v),
             Kind::Form => {
-                // Its fields' rules (crate::form_validation), the fields read before it; Automatically Validate.
+                // Its fields' rules (crate::editor::property::form_validation), the fields read before it; Automatically Validate.
                 let f = group("form");
                 let rules = crate::editor::property::form_validation::read(&f, &self.widget_keys);
                 crate::editor::property::form_validation::set_rules(&mut n.props, &rules);

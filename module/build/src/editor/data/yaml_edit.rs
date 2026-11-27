@@ -78,7 +78,7 @@ fn node_key(path: &str) -> Option<String> {
 }
 
 /// Applies an edited file to the project: the archive of the project with this file as edited is read back whole
-/// (crate::project_yaml_read), so whatever the file sets is applied — a widget's settings, its variables and actions,
+/// (crate::import::project_yaml_read), so whatever the file sets is applied — a widget's settings, its variables and actions,
 /// a page's, the theme, the app state, a setting, custom code. Before, only a few props of eight widget types, the
 /// app's name, page and component names and the theme colours were applied; the other files were "shown for
 /// reference". A file that doesn't make a project says why and changes nothing.

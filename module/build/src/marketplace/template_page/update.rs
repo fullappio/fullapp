@@ -1,5 +1,5 @@
 //! « Update marketplace » on the Templates page: the marketplace folder brought up to date in the background
-//! (crate::marketplace_import::update), its progress and a Stop button while it runs, then its report; the page's
+//! (crate::marketplace::import::update), its progress and a Stop button while it runs, then its report; the page's
 //! catalogue is read again once it is done.
 
 use super::*;

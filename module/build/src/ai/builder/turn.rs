@@ -154,7 +154,7 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
             }
             ai.kept = export.kept.clone();
             if !export.kept.is_empty() && ai.turns == 0 {
-                // Generated code changed by hand: an error each (crate::codegen::hand_edit_errors); the rest a notice.
+                // Generated code changed by hand: an error each (crate::export::codegen::hand_edit_errors); the rest a notice.
                 let others: Vec<&str> = export.kept.iter().filter(|k| !crate::export::codegen::is_generated_code(k)).map(String::as_str).collect();
                 if !others.is_empty() {
                     chat.push(line(Role::Info, format!("Kept your changes in {} (they no longer follow the builder)", others.join(", "))));

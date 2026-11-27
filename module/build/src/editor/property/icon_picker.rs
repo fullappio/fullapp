@@ -327,7 +327,7 @@ pub fn dart(value: &str) -> String {
     if value.trim().is_empty() { return "null".into(); }
     // font_awesome_flutter 11 (the original's, App string "font_awesome_flutter: 11.0.0") wraps
     // its icons in FaIconData: Icon() takes the IconData inside. An icon the package renamed is written by its new
-    // name (the old one is a deprecated alias of the same glyph: crate::fa_renamed).
+    // name (the old one is a deprecated alias of the same glyph: crate::render::fa_renamed).
     if let Some(name) = value.strip_prefix("fa:") { return format!("FontAwesomeIcons.{}.data", crate::render::fa_renamed::current(name)); }
     if let Some((name, _)) = brand_parts(value) { return format!("FontAwesomeIcons.{}.data", crate::render::fa_renamed::current(name)); }
     if let Some((family, code, _)) = custom_parts(value) { return format!("const IconData(0x{code:x}, fontFamily: '{}')", family.replace('\'', "\\'")); }

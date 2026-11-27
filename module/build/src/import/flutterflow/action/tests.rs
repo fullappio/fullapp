@@ -274,7 +274,7 @@ fn custom_authentication_logs_in_and_its_values_are_read() {
     assert!(services.contains("String authToken = '';") && services.contains("void signIn("), "{services}");
 }
 
-/// The marketplace templates' kinds (crate::marketplace_bench): a Dismiss Bottom Sheet with its result, a loop with a
+/// The marketplace templates' kinds (crate::gate::marketplace_bench): a Dismiss Bottom Sheet with its result, a loop with a
 /// parallel step, an action left empty, the flow's own Dart, a Terminate with a value, and an update of an app state
 /// field the archive doesn't declare (declared with the type its update says).
 #[test]

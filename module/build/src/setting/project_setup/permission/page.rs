@@ -5,9 +5,9 @@
 //!
 //! The settings are the project's, under the keys the earlier pages and the FlutterFlow import already use:
 //! `perm.<Name>` ("true"/"false"), `perm.<Name>.message`, and `perm.custom` (rows `[name, iOS key, Android name,
-//! message, max SDK]`). Their effect on the export is `crate::permission::permissions` (AndroidManifest.xml,
+//! message, max SDK]`). Their effect on the export is `crate::setting::project_setup::permission::model::permissions` (AndroidManifest.xml,
 //! Info.plist, the Podfile's permission_handler macros, InfoPlist.strings); the missing messages are listed in the
-//! Issues panel by `issues` (crate::diagnostics).
+//! Issues panel by `issues` (crate::core::diagnostics).
 //!
 //! Where FullApp does better than the original (same look): Add refuses a custom permission without a name or a
 //! message, a message can be emptied (the field stays red with its warning, Issues lists the permission), a custom
@@ -588,7 +588,7 @@ mod tests {
         assert_eq!(issues(&p).len(), 9);
         setting::perm::CUSTOM.set_rows(&mut p, &[vec!["Custom".into(), "NSFooUsageDescription".into(), String::new(), String::new(), String::new()]]);
         assert!(issues(&p).contains(&"Permission message is missing for NSFooUsageDescription. Tap to add a message.".to_string()));
-        // In the status bar's list (crate::diagnostics), as errors that don't stop the export.
+        // In the status bar's list (crate::core::diagnostics), as errors that don't stop the export.
         let d = crate::core::diagnostics::of_project(&p);
         let ours: Vec<_> = d.iter().filter(|d| d.message.starts_with("Permission message is missing")).collect();
         assert_eq!(ours.len(), 10);

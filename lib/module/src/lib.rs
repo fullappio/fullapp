@@ -134,6 +134,12 @@ impl Shell {
 
 pub type ModuleResult = Result<(), String>;
 
+pub trait Companions {
+    fn dirty(&self) -> bool;
+    fn save(&mut self, dirs: &ProjectDirs) -> ModuleResult;
+    fn close(&mut self);
+}
+
 pub trait Module {
     /// Load saved state on first access. A demo has no path and uses the factory's initial state.
     fn open(&mut self, _dirs: &ProjectDirs) -> ModuleResult {

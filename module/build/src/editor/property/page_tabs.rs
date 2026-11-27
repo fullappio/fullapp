@@ -99,7 +99,7 @@ pub fn button(ui: &mut Ui, id: impl std::hash::Hash, label: &str, primary: bool,
 mod tests {
     const PROJECT: &str = r#""panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage"}"#;
 
-    fn play(tab: &str, steps: &str) -> (crate::studio::FlowApp, Vec<String>) {
+    fn play(tab: &str, steps: &str) -> (Box<dyn crate::studio::window::Window>, Vec<String>) {
         let json = format!(r#"{{"capture": "x/page-tabs-test", "select": "page", "tab": "{tab}", {PROJECT}, "steps": {steps}}}"#);
         let (app, shown) = crate::gate::settings_parity::play_json(&json);
         (app, shown.into_iter().map(|(_, t)| t).collect())

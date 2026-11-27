@@ -130,7 +130,7 @@ pub fn triggers(node: &Node) -> Vec<Trigger> {
     let declared = crate::widget::spec(node.kind).map_or(crate::widget::TAPS, |s| s.triggers);
     let mut result: Vec<Trigger> = declared.iter().copied().filter(|t| *t != OnReorder || node.props.list_view().reorderable).collect();
     for flow in &node.flows { if !result.contains(&flow.trigger) { result.push(flow.trigger); } }
-    // « On Shortcut Press » on a widget with gestures: one more than it has (crate::shortcuts).
+    // « On Shortcut Press » on a widget with gestures: one more than it has (crate::action::shortcuts).
     if result.contains(&OnTap) { result.push(OnShortcut(crate::action::shortcuts::next(node))); }
     result
 }
@@ -783,7 +783,7 @@ pub fn query_errors(project: &Project, query: &BackendQuery) -> Vec<String> {
     if query.infinite_scroll && query.kind == QueryKind::Supabase && query.orders.is_empty() { issues.push("Order by the table's primary key for infinite scroll.".into()); }
     if query.kind == QueryKind::Supabase && !setting::supabase::ENABLED.on(project) { issues.push("Enable and connect Supabase in Settings before running this query.".into()); }
     if query.kind == QueryKind::Sqlite && setting::sqlite::DATABASE.str(project).is_empty() { issues.push("Upload the SQLite database in Settings before running this query.".into()); }
-    // A call processing a streaming response is only run by an API Call action (crate::online_actions).
+    // A call processing a streaming response is only run by an API Call action (crate::action::online).
     if query.kind == QueryKind::Api { if let Some(error) = crate::action::online::streaming_query_error(project, &query.source) { issues.push(error.into()); } }
     issues
 }
@@ -1415,7 +1415,7 @@ pub fn apply_advanced(code:&str,node:&Node,project:&Project)->String {
         let (key,options,prefix)=(f.key,f.options,f.written);
         let Some(input)=f.input(&node.props) else{continue};
         let input=&input;
-        // TextField's (crate::widgets::text_field).
+        // TextField's (crate::widget::text_field).
         if prefix=="special" {
             // A special field set from a variable writes the variable (a TextField's Cursor Color ⚙).
             if input.variable.is_some() && key=="cursorColor" { arguments.push(format!("{key}: {},", input_dart(input,project))); continue; }
@@ -1425,24 +1425,24 @@ pub fn apply_advanced(code:&str,node:&Node,project:&Project)->String {
         if prefix=="list" { if !input.value.is_empty() { arguments.push(format!("{key}: [{}],", input.value)); } continue; }
         if !options.is_empty() && input.value.is_empty() { continue; }
         if key=="maxLength"&&input.variable.is_none()&&input.value=="0"{continue;}
-        // ScrollablePositionedList has no `primary` argument (crate::widgets::list_view).
+        // ScrollablePositionedList has no `primary` argument (crate::widget::list_view).
         if crate::widget::list_view::advanced_left_out(key,&code){continue;}
-        // Row, Column and Flex write Main Axis Size themselves (crate::widgets::flex): adding it here wrote it twice.
+        // Row, Column and Flex write Main Axis Size themselves (crate::widget::flex): adding it here wrote it twice.
         if key=="mainAxisSize"&&matches!(node.kind,Kind::Row|Kind::Column|Kind::Flex){continue;}
-        // A GridView writes Axis, Shrink Wrap, Primary and Scroll Physics itself when set (crate::widgets::grid_view).
+        // A GridView writes Axis, Shrink Wrap, Primary and Scroll Physics itself when set (crate::widget::grid_view).
         if node.kind==Kind::GridView&&crate::widget::grid_view::writes_field(project,node,key){continue;}
         let value=if !options.is_empty(){
             if !options.iter().any(|o| o.split('|').next()==Some(input.value.as_str())){continue;}
             if prefix=="constructor"{if input.value=="Default"{continue;}format!("const {}()",input.value)}else{format!("{prefix}.{}",input.value)}
         }else{input_dart(input,project)};
-        // A ListView writes `primary: false,` and `scrollDirection: Axis.vertical,` itself (crate::widgets::list_view).
+        // A ListView writes `primary: false,` and `scrollDirection: Axis.vertical,` itself (crate::widget::list_view).
         let default=match key {"mainAxisSize"=>Some("MainAxisSize.max"),"shrinkWrap"=>Some("true"),_ if node.kind==Kind::ListView=>crate::widget::list_view::written_default(key),_=>None};
         if let Some(default)=default{let old=format!("{key}: {default},");if code.contains(&old){code=code.replacen(&old,&format!("{key}: {value},"),1);continue;}}
         arguments.push(format!("{key}: {value},"));
     }
     if node.kind==Kind::TextField{crate::widget::text_field::join_formatters(&mut arguments);}
     if arguments.is_empty(){code}
-    // TextField uses TextFormField (crate::widgets::text_field::insert_advanced).
+    // TextField uses TextFormField (crate::widget::text_field::insert_advanced).
     else if node.kind==Kind::TextField{crate::widget::text_field::insert_advanced(&code,node.id,&arguments.join("\n"))}
     else{insert_additional(&code,node.kind,&arguments.join("\n"))}
 }
@@ -1878,7 +1878,7 @@ mod tests {
         let mut second=Node::new(Kind::ListView);second.name="SecondList".into();
         let second_id=second.id;app.project.setup().pages[0].root.children.push(second);
         app.selected=Some(second_id);
-        // The tab opens the form on a draft (crate::column_tabs, proprietes 03-column/91): nothing is written before
+        // The tab opens the form on a draft (crate::editor::property::column_tabs, proprietes 03-column/91): nothing is written before
         // Save, and the other widget keeps its own generator.
         assert!(visible(&frame(&ctx,&mut app,vec![]),"Generating Children from Variable"));
         assert!(app.selected_node().unwrap().inspector.dynamic.is_none());
@@ -1957,7 +1957,7 @@ mod tests {
             egui::Event::PointerButton{pos:position,button:egui::PointerButton::Primary,pressed,modifiers:Default::default()}]);}
         // Separate events matter: a transient minus sign must survive its frame.
         for value in ["-","7"] {let _=frame(&ctx,&mut app,vec![egui::Event::Text(value.into())]);}
-        // The form edits a draft that Save writes (crate::column_tabs).
+        // The form edits a draft that Save writes (crate::editor::property::column_tabs).
         click(&ctx,&mut app,"Save");
         assert_eq!(app.selected_node().unwrap().inspector.dynamic.as_ref().unwrap().max_items,-7);
         let runtime=crate::render::Runtime::from_project(&app.project);

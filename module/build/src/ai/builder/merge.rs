@@ -34,7 +34,7 @@ pub fn apply_pending(local: &mut LocalRun, ai: &mut AiBuilder, code_check: &mut 
         Ok(incoming) => match merge_agent(ai.agent_base.as_ref(), &editor.project, &incoming) {
             Ok((mut p, merged)) => 'take: {
                 // The best practices: the person's levels stay; at Block, new work with problems isn't taken; at Warn,
-                // its problems are said (crate::best_practices_rules).
+                // its problems are said (crate::setting::project_setup::best_practice::rules).
                 crate::setting::project_setup::best_practice::rules::take_agent_settings(&editor.project, &mut p);
                 let (blocked, warned) = crate::setting::project_setup::best_practice::rules::report_new(&editor.project, &p);
                 if !blocked.is_empty() {
@@ -53,7 +53,7 @@ pub fn apply_pending(local: &mut LocalRun, ai: &mut AiBuilder, code_check: &mut 
                 editor.project.replace(p);
                 editor.fix_editing();
                 let _ = crate::export::codegen::export_report(&editor.project, &dir);
-                // Custom code the agent wrote is checked as if the person saved it (crate::code_check).
+                // Custom code the agent wrote is checked as if the person saved it (crate::editor::code::check).
                 if code_changed {
                     crate::editor::code::check::request_for_app(local, code_check, editor, false, None);
                 }

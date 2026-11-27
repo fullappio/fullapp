@@ -62,13 +62,13 @@ use crate::editor::Editor;
 use crate::run::localrun::LocalRun;
 
 /// A widget tree as the agent reads it: only what differs from a new widget of the same kind, as a project file saves
-/// it (crate::storage), with the props of the registry under their names. Reading it back (`fix_node`) gives the
+/// it (crate::core::storage), with the props of the registry under their names. Reading it back (`fix_node`) gives the
 /// same widgets: on travel_app, a widget goes from ≈ 10 KB to a few hundred bytes.
 pub fn compact_node(n: &crate::core::model::Node) -> serde_json::Value {
     compact_node_with(n, &crate::core::storage::template_value(n.kind), &crate::widget::template(n.kind), &compact_node)
 }
 
-/// `compact_node` for the Dart view (crate::dsl): each widget compared with a new one as Flutter has it
+/// `compact_node` for the Dart view (crate::ai::dsl): each widget compared with a new one as Flutter has it
 /// (`dsl::dart_template`: a Container without colour and the size of its child…). Read back by `fix_tree` (dart).
 pub fn compact_node_dart(n: &crate::core::model::Node) -> serde_json::Value {
     let fresh = crate::ai::dsl::dart_template(n.kind);
@@ -201,7 +201,7 @@ pub(crate) fn fix_node_with(v: &mut serde_json::Value, seen: &mut std::collectio
         }
     }
     let template = template(kind);
-    // Props under the registry's names (crate::widgets: fontSize, textAlign…) are set through it once the rest is
+    // Props under the registry's names (crate::widget: fontSize, textAlign…) are set through it once the rest is
     // complete; stored names are read as they are.
     let mut names = crate::widget::agent_names(kind);
     names.extend(crate::widget::field::declared(kind).iter().map(|f| f.key.to_string()));
@@ -324,7 +324,7 @@ pub(crate) fn known_issues_text(p: &crate::core::model::Project) -> String {
     errors.into_iter().chain(warnings.into_iter().map(|w| format!("{KNOWN_WARNING}{w}"))).collect::<Vec<_>>().join("\n")
 }
 
-/// Errors and warnings of a project (crate::diagnostics), each said with where it is.
+/// Errors and warnings of a project (crate::core::diagnostics), each said with where it is.
 pub(crate) fn check_problems(p: &crate::core::model::Project) -> (Vec<String>, Vec<String>) {
     let (mut errors, mut warnings) = (vec![], vec![]);
     for d in crate::core::diagnostics::of_project(p) {
@@ -357,7 +357,7 @@ pub fn check_report(file: &Path) -> (bool, String) {
         Ok(loaded) => loaded,
         Err(e) => return (false, format!("ERROR: {e}")),
     };
-    // The custom code checked by Dart's analyzer (crate::code_check): its errors join the diagnostics. Not run again
+    // The custom code checked by Dart's analyzer (crate::editor::code::check): its errors join the diagnostics. Not run again
     // when the custom code and what it uses didn't change since the last check.
     let note = crate::editor::code::check::check_for_agent(&p, file);
     let (ok, mut report) = project_report(&p, unknown, &file.with_file_name(KNOWN_ISSUES_FILE));
@@ -407,7 +407,7 @@ pub fn project_report(p: &crate::core::model::Project, unknown: Vec<String>, kno
 pub(crate) fn complete_page(item: &mut serde_json::Value, name: &str, page_ids: &mut std::collections::HashSet<u64>) {
     let mut template = serde_json::to_value(crate::core::model::Page::new(name)).unwrap_or_default();
     // The root is never completed from a new page's Column: a saved root (it has its id) leaves out what a new widget
-    // of its kind has (crate::storage), fix_node completes it from that template; a new root (id 0 or none) is a new
+    // of its kind has (crate::core::storage), fix_node completes it from that template; a new root (id 0 or none) is a new
     // page's root of its own kind (fix_page_root), as the Dart reader reads it. Only a page without a root gets the
     // new page's.
     if item.get("root").is_some_and(|r| r.is_object()) {
@@ -433,7 +433,7 @@ pub(crate) fn complete_page(item: &mut serde_json::Value, name: &str, page_ids: 
 pub fn load_agent_project_checked(text: &str, current: &crate::core::model::Project) -> Result<(crate::core::model::Project, Vec<String>), String> {
     let mut v: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("project.json isn't valid JSON: {e}"))?;
     crate::widget::normalize_hex_colors(&mut v);
-    // Widgets are saved compact (crate::storage): fix_node completes them from the same templates.
+    // Widgets are saved compact (crate::core::storage): fix_node completes them from the same templates.
     crate::core::model::upgrade_keeping_trees(&mut v)?;
     let cur = serde_json::to_value(current).map_err(|e| e.to_string())?;
     fill_missing(&mut v, &cur);

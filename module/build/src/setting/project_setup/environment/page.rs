@@ -5,9 +5,9 @@
 //! environment, private or not), each edited in place.
 //!
 //! The project keeps them where it always did: the environments after Production and Development in the rows of
-//! `env.manage` (crate::dev_environment::environments), the active one in `Project::current_env`, the values in
+//! `env.manage` (crate::setting::project_setup::environment::model::environments), the active one in `Project::current_env`, the values in
 //! `Project::env_values` (one per environment, in that order). The export writes the active environment's public
-//! values (crate::schema::env_file, crate::schema::env_asset); the Issues panel says a value left empty in an
+//! values (crate::editor::data::schema::env_file, crate::editor::data::schema::env_asset); the Issues panel says a value left empty in an
 //! environment (`missing_values`, FlowApp::project_issues).
 //!
 //! Where the original falls short, FullApp does what it says: a value's trash deletes it, a name differing only by its
@@ -57,7 +57,7 @@ const DELETE_FILL: Color32 = Color32::from_rgb(0xCA, 0x4C, 0x3A);
 // ------------------------------------------------------------------------------------------------ the environments
 
 /// The environments the page lists: Production, then those added (Development, the historical second column, only when
-/// it is used: crate::dev_environment::visible_environments).
+/// it is used: crate::setting::project_setup::environment::model::visible_environments).
 pub fn environments(p: &Project) -> Vec<String> {
     crate::setting::project_setup::environment::model::visible_environments(p)
 }
@@ -86,7 +86,7 @@ pub fn env_name_error(p: &Project, name: &str, except: Option<&str>) -> Option<&
     }
 }
 
-/// Every value has one slot per environment (crate::dev_environment::environments' order).
+/// Every value has one slot per environment (crate::setting::project_setup::environment::model::environments' order).
 fn fit_values(p: &mut Project) {
     let count = crate::setting::project_setup::environment::model::environments(p).len();
     for value in &mut p.env_values {

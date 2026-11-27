@@ -58,7 +58,7 @@ pub fn web_index(project: &crate::core::model::Project) -> String {
     if packages.iter().any(|p| p == "google_maps_flutter") {
         head.push_str(&format!("  <script src=\"https://maps.googleapis.com/maps/api/js?key={}\"></script>\n", html(&setting::maps::WEB.str(project).trim().replace(' ', "%20"))));
     }
-    // The local backend (crate::local_backend): the Auth emulator's banner would cover the app's bottom bar; FullApp's
+    // The local backend (crate::run::local_backend): the Auth emulator's banner would cover the app's bottom bar; FullApp's
     // window says the app runs on local services.
     if crate::run::local_backend::firebase(project) {
         head.push_str("  <style>.firebase-emulator-warning { display: none !important; }</style>\n");

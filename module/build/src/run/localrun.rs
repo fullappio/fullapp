@@ -1149,7 +1149,7 @@ pub const CUSTOM_CODE_ERRORS: &str = "[CLI ERROR] The custom code doesn't compil
 /// Code Export: create the Flutter project once (flutter create), write the generated code,
 /// format it (optional), fetch packages and point VS Code at the chosen SDK.
 fn start_export(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
-    // Custom code Dart's analyzer already found wrong (crate::code_check): stop now, before minutes of build.
+    // Custom code Dart's analyzer already found wrong (crate::editor::code::check): stop now, before minutes of build.
     let known = crate::editor::code::check::known_errors(&editor.project);
     let check_dir = crate::editor::code::check::work_dir(&editor.project, &crate::editor::code::check::owner_of(&editor.project, editor.path.as_deref()));
     let lr = &mut *local;
@@ -1397,7 +1397,7 @@ fn start_session(lr: &mut LocalRun, ctx: &egui::Context, dev: FDevice, extra: &[
     // A web device builds as Platforms › Advanced Web Settings asks (Use WASM: --wasm).
     args.extend(extra.iter().map(|a| a.to_string()));
     if lr.brightness > 0 {
-        // The define the exported app reads (crate::codegen::Names::brightness_define).
+        // The define the exported app reads (crate::export::codegen::Names::brightness_define).
         args.push(format!("--dart-define={}={}", crate::export::codegen::Names::STANDARD.brightness_define, BRIGHTNESS[lr.brightness].to_lowercase()));
     }
     let log: Shared<Vec<String>> = Arc::new(Mutex::new(vec![format!("[CLI INFO] Code exported to {}", dir.display()), format!("$ flutter {}", args.join(" "))]));

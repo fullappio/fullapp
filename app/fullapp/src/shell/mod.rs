@@ -6,7 +6,9 @@ use fullapp_build::studio::window::Window;
 use fullapp_module::Request;
 use fullapp_ui::chrome::BG;
 use fullapp_module::{Module, ModuleId, ModuleInfo, ModuleMessage, ModuleResult, ProjectDirs, Shell};
+use std::cell::RefCell;
 use std::path::Path;
+use std::rc::Rc;
 
 static BUILD: ModuleInfo = ModuleInfo {
     id: ModuleId::Build,
@@ -257,9 +259,23 @@ pub fn install() {
     });
 }
 
+impl fullapp_module::Companions for Modules {
+    fn dirty(&self) -> bool {
+        Modules::dirty(self)
+    }
+
+    fn save(&mut self, dirs: &ProjectDirs) -> ModuleResult {
+        Modules::save(self, dirs)
+    }
+
+    fn close(&mut self) {
+        Modules::close(self)
+    }
+}
+
 pub struct App {
     build: FlowApp,
-    studios: Modules,
+    studios: Rc<RefCell<Modules>>,
 }
 
 impl std::ops::Deref for App {
@@ -277,11 +293,10 @@ impl std::ops::DerefMut for App {
 }
 
 impl App {
-    pub fn new(build: FlowApp) -> Self {
-        Self {
-            build,
-            studios: Modules::default(),
-        }
+    pub fn new(mut build: FlowApp) -> Self {
+        let studios = Rc::new(RefCell::new(Modules::default()));
+        build.companions = Some(studios.clone());
+        Self { build, studios }
     }
 
     pub fn start(cc: &eframe::CreationContext, args: &fullapp_module::cli::Args) -> Self {
@@ -289,32 +304,14 @@ impl App {
         let mut app = Self::new(build);
         if app.build.screenshot.is_none() {
             if let Some(storage) = cc.storage {
-                app.studios.load_preferences(storage);
+                app.studios.borrow_mut().load_preferences(storage);
             }
         }
         app
     }
 
-    fn flush_project(&mut self, force_build_save: bool) -> ModuleResult {
-        if self.build.editor.no_save {
-            return Ok(());
-        }
-        self.build.flush_build(force_build_save, self.studios.dirty())?;
-        if let Some(dirs) = ProjectDirs::from_path(self.build.editor.path.as_deref()) {
-            self.studios.save(&dirs)?;
-        }
-        Ok(())
-    }
-
-    fn close_project(&mut self, force_build_save: bool) -> bool {
-        if let Err(error) = self.flush_project(force_build_save) {
-            self.build.editor.toast(error);
-            return false;
-        }
-        Build(&mut self.build).close();
-        self.studios.close();
-        self.build.view = View::Dashboard;
-        true
+    fn active(&self) -> ModuleId {
+        self.studios.borrow().active()
     }
 
     fn draw_agent_preferences(&mut self, ctx: &egui::Context, shell: &mut Shell) {
@@ -334,8 +331,8 @@ impl App {
                     if studio == ModuleId::Build {
                         self.build.agents_panel(ui);
                     } else {
-                        let path = self.build.project_path();
-                        if let Err(error) = self.studios.preferences(studio, path, ui, shell) {
+                        let path = self.build.project_path().map(Path::to_path_buf);
+                        if let Err(error) = self.studios.borrow_mut().preferences(studio, path.as_deref(), ui, shell) {
                             ui.colored_label(RED, error);
                         }
                     }
@@ -347,13 +344,14 @@ impl App {
     }
 
     fn title_bar(&mut self, ui: &mut Ui, shell: &mut Shell) {
-        let build = self.studios.active() == ModuleId::Build;
-        let studios = &mut self.studios;
-        self.build.title_bar(ui, build, |build, row| {
-            studios.selector(row, shell);
-            match studios.current() {
-                Some(module) => module.toolbar(row, shell),
-                None => Build(build).toolbar(row, shell),
+        let build = self.active() == ModuleId::Build;
+        let studios = self.studios.clone();
+        self.build.title_bar(ui, build, |app, row| {
+            studios.borrow_mut().selector(row, shell);
+            if build {
+                Build(app).toolbar(row, shell);
+            } else if let Some(module) = studios.borrow_mut().current() {
+                module.toolbar(row, shell);
             }
         });
     }
@@ -367,35 +365,37 @@ impl Window for App {
         let mut shell = Shell::new(self.build.dashboard.light);
         if !self.build.creating() {
             if self.build.view == View::Editor {
-                self.studios.tick(ctx, &mut shell);
-                self.studios.shortcuts(ctx, &mut shell);
+                self.studios.borrow_mut().tick(ctx, &mut shell);
+                self.studios.borrow().shortcuts(ctx, &mut shell);
                 self.dispatch_shell(ctx, &mut shell);
             }
-            if self.studios.active() == ModuleId::Build {
+            if self.active() == ModuleId::Build {
                 self.build.shortcuts(ctx);
             }
         }
-        if self.studios.active() == ModuleId::Build {
+        if self.active() == ModuleId::Build {
             self.build.run_preview_actions(ctx);
         }
         self.build.after_input(ctx);
-        let studio_light = self.build.view == View::Editor && self.build.dashboard.light && self.studios.active() != ModuleId::Build;
+        let studio_light = self.build.view == View::Editor && self.build.dashboard.light && self.active() != ModuleId::Build;
         fullapp_ui::chrome::sync_studio_visuals(ctx, studio_light);
         match self.build.view {
             View::Dashboard => self.build.dashboard_ui(ctx),
             View::Editor => {
                 fullapp_ui::chrome::title_bar(ctx, chrome::chrome_color(BG, studio_light), studio_light, |ui| self.title_bar(ui, &mut shell));
-                match self.studios.current() {
-                    Some(module) => module.ui(ctx, &mut shell),
-                    None => Build(&mut self.build).ui(ctx, &mut shell),
+                if self.active() == ModuleId::Build {
+                    Build(&mut self.build).ui(ctx, &mut shell);
+                } else if let Some(module) = self.studios.borrow_mut().current() {
+                    module.ui(ctx, &mut shell);
                 }
             }
         }
-        self.build.overlays(ctx, self.studios.active() == ModuleId::Build);
+        self.build.overlays(ctx, self.active() == ModuleId::Build);
         self.draw_agent_preferences(ctx, &mut shell);
         self.build.end_frame(ctx);
         self.dispatch_shell(ctx, &mut shell);
-        self.build.finish_frame(ctx, self.studios.active() == ModuleId::Build);
+        let build = self.active() == ModuleId::Build;
+        self.build.finish_frame(ctx, build);
     }
 
     fn dispatch_shell(&mut self, ctx: &egui::Context, shell: &mut Shell) {
@@ -408,10 +408,11 @@ impl Window for App {
             }
             let path = self.build.project_path().map(Path::to_path_buf);
             let path = path.as_deref();
+            let build = self.active() == ModuleId::Build;
             let result = match request {
                 Request::Activate(id) => {
-                    let previous = self.studios.active();
-                    let result = self.studios.activate(id, path);
+                    let previous = self.active();
+                    let result = self.studios.borrow_mut().activate(id, path);
                     if result.is_ok() && previous != id {
                         egui::Popup::close_all(ctx);
                         ctx.memory_mut(|memory| {
@@ -429,27 +430,29 @@ impl Window for App {
                     Ok(())
                 }
                 Request::Dashboard => {
-                    if self.close_project(true) && !self.build.editor.no_save {
+                    if self.build.close_project(true) && !self.build.editor.no_save {
                         self.build.reload_projects();
                     }
                     ctx.request_repaint();
                     Ok(())
                 }
                 Request::Undo => {
-                    match self.studios.current() {
-                        Some(module) => module.undo(),
-                        None => Build(&mut self.build).undo(),
+                    if build {
+                        Build(&mut self.build).undo();
+                    } else if let Some(module) = self.studios.borrow_mut().current() {
+                        module.undo();
                     }
                     Ok(())
                 }
                 Request::Redo => {
-                    match self.studios.current() {
-                        Some(module) => module.redo(),
-                        None => Build(&mut self.build).redo(),
+                    if build {
+                        Build(&mut self.build).redo();
+                    } else if let Some(module) = self.studios.borrow_mut().current() {
+                        module.redo();
                     }
                     Ok(())
                 }
-                Request::Save => self.flush_project(true),
+                Request::Save => self.build.flush_project(true),
                 Request::Send { to: ModuleId::Build, message } => Build(&mut self.build).receive(message, shell),
                 Request::Send { to, message } => {
                     let notice = match &message {
@@ -457,7 +460,7 @@ impl Window for App {
                         ModuleMessage::ApplyTheme(_) if to == ModuleId::Design => Some("Theme shared with Design."),
                         _ => None,
                     };
-                    let result = self.studios.receive(to, message, path, shell);
+                    let result = self.studios.borrow_mut().receive(to, message, path, shell);
                     if let (Ok(()), Some(notice)) = (&result, notice) {
                         self.build.editor.toast(notice);
                     }
@@ -472,27 +475,21 @@ impl Window for App {
     }
 
     fn handle_window_close(&mut self, ctx: &egui::Context) {
-        if ctx.input(|input| input.viewport().close_requested()) {
-            let editing = self.build.view == View::Editor;
-            if (editing || self.build.editor.dirty_at.is_some()) && !self.close_project(editing) {
-                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-                ctx.request_repaint();
-            }
-        }
+        self.build.handle_window_close(ctx);
     }
 
     fn studio(&self) -> ModuleId {
-        self.studios.active()
+        self.active()
     }
 
     fn load_preferences(&mut self, storage: &dyn eframe::Storage) {
-        self.studios.load_preferences(storage);
+        self.studios.borrow_mut().load_preferences(storage);
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         self.build.save_preferences(storage);
         if self.build.screenshot.is_none() {
-            self.studios.save_preferences(storage);
+            self.studios.borrow().save_preferences(storage);
         }
     }
 }
@@ -502,7 +499,7 @@ impl eframe::App for App {
         self.build.before_frame(ctx, frame);
         self.draw_ui(ctx);
         self.handle_window_close(ctx);
-        let build = self.studios.active() == ModuleId::Build;
+        let build = self.active() == ModuleId::Build;
         self.build.after_frame(ctx, frame, build);
     }
 
@@ -511,15 +508,7 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
-        let editing = self.build.view == View::Editor;
-        if editing || self.build.editor.dirty_at.is_some() {
-            if let Err(error) = self.flush_project(editing) {
-                eprintln!("{error}");
-            } else {
-                self.studios.close();
-            }
-        }
-        self.build.shut_down();
+        self.build.on_exit();
     }
 }
 

@@ -3,7 +3,7 @@
 //! Dynamic Children » variable; the child reads the document through `FIRESTORE_REQUEST` (`nodeKeyRef`: the list).
 //! Before, the export wrote that child once with nothing in it (Meal Planner's meals grid `MealCard(mealRef: null)`,
 //! Threads' feed « A document path must point to a valid document »), so no data of the local backend
-//! (crate::local_backend) showed in a list.
+//! (crate::run::local_backend) showed in a list.
 //!
 //! [`rewrite`] turns such a list into an explicit generator before the archive is read: the list gets a
 //! `generatorVariable` (named as FlutterFlow names it: `gridViewMealsRecord`) over its own query, and its child's reads

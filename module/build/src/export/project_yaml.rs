@@ -10,7 +10,7 @@
 //! types and a few settings): every setting of every widget, page and component, every action, the theme, state,
 //! constants, data, enums, custom code, API calls, settings… in the original's shapes where they are known (the fields
 //! `ff_import` reads, checked on a real archive) and its conventions elsewhere (see « the complete archive » below).
-//! `project_yaml_read` reads it back to the same project; "Project YAMLs" (crate::yaml_edit) applies any edited file.
+//! `project_yaml_read` reads it back to the same project; "Project YAMLs" (crate::editor::data::yaml_edit) applies any edited file.
 
 use crate::core::model::{Component, Node, Project, VarType, Variable};
 use crate::core::project_setting as setting;
@@ -468,7 +468,7 @@ pub(crate) fn ff_color(c: &crate::core::model::ColorRef) -> Value {
     }
 }
 
-/// A prop's value in the original's encoding (colours, font weights, alignments), from the agent's (crate::widgets).
+/// A prop's value in the original's encoding (colours, font weights, alignments), from the agent's (crate::widget).
 fn encode_prop(kind: crate::core::model::Kind, name: &str, v: &Value) -> Value {
     let color = crate::widget::spec(kind).and_then(|s| s.props.iter().find(|p| p.name == name)).is_some_and(|p| matches!(p.ty, crate::widget::PropType::Color));
     if color {

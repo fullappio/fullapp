@@ -49,7 +49,7 @@ pub enum F {
     Fit(&'static str),
     /// A checkbox under its label (Auto Animate: right/strips/lottieanimation, riveanimation).
     Check(bool),
-    /// The artboards of the Rive file at "path" (crate::rive_file), then the default.
+    /// The artboards of the Rive file at "path" (crate::render::rive::file), then the default.
     RiveArtboard(&'static str),
     /// The chosen artboard's animations as checkboxes (comma separated), then "Preview Animations".
     RiveAnimations(&'static str),

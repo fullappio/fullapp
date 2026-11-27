@@ -195,7 +195,7 @@ pub(crate) fn field<R>(ui: &mut Ui, rect: Rect, add: impl FnOnce(&mut Ui) -> R) 
     add(&mut child)
 }
 
-/// The Column Properties section's rows (crate::widgets::ui::flex::COLUMN_PANEL), and a Row's (ROW_PANEL,
+/// The Column Properties section's rows (crate::widget::ui::flex::COLUMN_PANEL), and a Row's (ROW_PANEL,
 /// widgets/flutterflow/03-row): the same rows, no Primary (Scroll Physics 75
 /// under Scrollable), the Row's glyphs unturned and Use Intrinsic Height.
 pub fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {

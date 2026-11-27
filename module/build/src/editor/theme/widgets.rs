@@ -417,5 +417,5 @@ fn styles_popup(ui: &mut Ui, button: &egui::Response, anchor: egui::Rect, styles
     picked
 }
 
-/// « + Create Widget Style »: the panel on the right asks for the Theme panel (crate::right::panel).
+/// « + Create Widget Style »: the panel on the right asks for the Theme panel (crate::editor::property::panel).
 pub const OPEN_THEME_WIDGETS: &str = "theme-widgets-create";

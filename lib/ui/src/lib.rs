@@ -11,7 +11,7 @@ pub mod chrome;
 pub mod control;
 pub mod render;
 
-use crate::chrome::{self, ACCENT, ACCENT_HI, BG, BORDER, HOVER, MUTED, PANEL, PANEL2, TEXT};
+use crate::chrome::{ACCENT, ACCENT_HI, BG, BORDER, HOVER, MUTED, PANEL, PANEL2, TEXT};
 use egui::{
     pos2, vec2, Align2, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Rect,
     Response, Sense, Stroke, StrokeKind, TextStyle, Ui, Visuals,

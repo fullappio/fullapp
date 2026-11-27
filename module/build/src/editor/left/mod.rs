@@ -536,7 +536,7 @@ fn header(ui: &mut Ui, title: &str) {
 
 // ---------------------------------------------------------------- palette
 
-/// The palette in this column (crate::palette).
+/// The palette in this column (crate::editor::left::palette).
 fn palette(schema: &mut SchemaUi, canvas: &mut CanvasView, left_panel: &mut LeftPanel, palette: &mut PaletteState, editor: &mut Editor, ui: &mut Ui) {
     crate::editor::left::palette::panel(schema, canvas, left_panel, palette, editor, ui);
 }
@@ -570,7 +570,7 @@ pub fn open_request_widget(ctx: &egui::Context) {
     ctx.data_mut(|d| d.insert_temp(egui::Id::new(REQUEST_WIDGET), String::new()));
 }
 
-/// Dropping a page element turns it on for the page being edited (crate::page_elements: a 2nd AppBar is refused).
+/// Dropping a page element turns it on for the page being edited (crate::editor::left::page_elements: a 2nd AppBar is refused).
 pub fn add_page_element(editor: &mut Editor, key: &str) {
     if let Some(refused) = crate::editor::left::page_elements::add(editor, key) { editor.toast(refused); }
 }
@@ -1709,7 +1709,7 @@ fn tree_rows<'a>(editor: &Editor, ctx: &egui::Context, root: &'a Node, page: Opt
         if let Some(t) = other_title.filter(|_| open) { widgets(editor, ctx, t, 2, query, None, rows); }
         if open { for a in &bar.actions { widgets(editor, ctx, a, 2, query, None, rows); } }
         if let Some(bottom) = bar.bottom.as_deref().filter(|_| open) { widgets(editor, ctx, bottom, 2, query, None, rows); }
-        // Background Properties › Add Background Widget: « AppBar Background » and its Image (crate::app_bar).
+        // Background Properties › Add Background Widget: « AppBar Background » and its Image (crate::editor::property::app_bar).
         if let Some(background) = bar.options.background.as_deref().filter(|_| !(folded && query.is_empty())) {
             widgets(editor, ctx, background, 2, query, None, rows);
         }
@@ -1833,14 +1833,14 @@ fn tree_root_row(editor: &mut Editor, ui: &mut Ui, root: &Node, page: Option<&Pa
 fn tree_element_row(editor: &mut Editor, ui: &mut Ui, page: &Page, label: &'static str, depth: usize, lines: &[bool], query: &str) {
     if label == "FabIcon" || label == "FloatingActionButton" || label == "Drawer" || label == "End Drawer" { return tree_page_element_row(editor, ui, page, label, depth, lines, query); }
     let owner = if label == "Text" { "AppBar" } else { label };
-    // The AppBar's title is a Text widget (crate::app_bar_title): its row selects it, its panel is a Text's.
+    // The AppBar's title is a Text widget (crate::editor::property::app_bar_title): its row selects it, its panel is a Text's.
     let selected = if label == "Text" { editor.title_selected() }
         else { editor.selected.is_none() && crate::editor::property::page_element(ui.ctx(), page.id).as_deref() == Some(owner) };
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), TREE_ROW), Sense::click());
     response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, selected, label));
     let icon = if label == "Text" { Kind::Text.icon() } else { crate::render::widget_icons::page_element(label).unwrap_or(crate::render::widget_icons::PAGE) };
     let found = !query.is_empty() && label.to_lowercase().contains(query);
-    // The AppBar goes by its own name (crate::app_bar::name).
+    // The AppBar goes by its own name (crate::editor::property::app_bar::name).
     let shown = match page.app_bar.as_ref().filter(|_| label == "AppBar") { Some(bar) => crate::editor::property::app_bar::name(bar), None => label };
     let painter = tree_row_paint(ui, rect, depth, lines, icon, shown, if found { ROW_SELECTED_TEXT } else { ROW_TEXT }, found, selected, response.hovered(), false);
     // The AppBar folds over its title.

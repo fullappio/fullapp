@@ -14,7 +14,7 @@
 //! A), ComponentRef, CustomWidget, ChildSlot and PlaceholderWidget (group B): every widget kind. Their canvas drawing
 //! still lives in render.rs (phase 5).
 //!
-//! A widget's values are kept in `model::WidgetProps` (crate::model::props): the fields every widget has, then its
+//! A widget's values are kept in `model::WidgetProps` (crate::core::model::props): the fields every widget has, then its
 //! kind's own values, read and written by typed accessors (`p.text()`, `p.text_mut()`). The registry says which of
 //! those a kind keeps (`own_fields`); each prop here says how to read and write them, under the name the agent uses
 //! (Flutter's argument name where there is one).
@@ -174,9 +174,9 @@ pub fn prop_at_dart(kind: Kind, argument: &str) -> Option<&'static PropSpec> {
     spec(kind)?.props.iter().find(|p| p.dart.is_some_and(|d| d.split('|').any(|a| a == argument)))
 }
 
-/// What a widget's `code()` gives the generator (crate::codegen::Gen::node writes it inside the common wrappers).
+/// What a widget's `code()` gives the generator (crate::export::codegen::Gen::node writes it inside the common wrappers).
 pub enum Code {
-    /// The widget as a call of the code tree (crate::dart).
+    /// The widget as a call of the code tree (crate::core::dart).
     Call(crate::core::dart::Call),
     /// One line written as it is (a missing definition, a component's Child Widget parameter).
     Line(String),
@@ -196,12 +196,12 @@ pub struct WidgetSpec {
     pub dropped: fn(&mut Node),
     /// Its code: the only way the export writes a widget (`Gen::node` adds the common wrappers around it).
     pub code: CodeFn,
-    /// Its spec rows (crate::widget_specs::R), drawn by `right::spec_ui`, values kept in `WidgetProps::spec`; empty for a
+    /// Its spec rows (crate::editor::property::widget_specs::R), drawn by `right::spec_ui`, values kept in `WidgetProps::spec`; empty for a
     /// widget drawn by its own panel rows.
     pub rows: &'static [crate::editor::property::widget_specs::R],
     /// The title of its spec rows' section, when it differs from "<Kind> Properties".
     pub title: Option<&'static str>,
-    /// The packages its code needs (names in crate::codegen::pubspec's list), added to the pubspec only when the
+    /// The packages its code needs (names in crate::export::codegen::pubspec's list), added to the pubspec only when the
     /// project uses the widget.
     pub packages: &'static [&'static str],
     /// Stored fields of `WidgetProps` its code reads besides those of its props and spec rows (`own_fields`): top-level
@@ -387,8 +387,8 @@ pub const COMMON_FIELDS: &[&str] = &["bindings", "widget_theme", "width_mode", "
 /// hands its size to its child ("fill_child"), an Expandable header's padding, a DropDown's builder label, a widget
 /// shown on a condition (« conditional_visibility », the Widget Tree's eye), a list generated from a backend query or a
 /// document's field (« generator_query »: its copies on the canvas); and the keys of the widget's « On Shortcut Press »
-/// triggers (« shortcut@<n> », crate::shortcuts); a component's root whose state is read from outside it
-/// (crate::variable_sources::STATE_READ_OUTSIDE). Format 5
+/// triggers (« shortcut@<n> », crate::action::shortcuts); a component's root whose state is read from outside it
+/// (crate::editor::data::variable_sources::STATE_READ_OUTSIDE). Format 5
 /// kept only a kind's own keys: saving an imported project dropped them all, and the reopened project lost its
 /// generated lists' copies and its builder values (VocoStar, compared with FlutterFlow).
 pub const COMMON_SPEC: &[&str] = &["align_self", "width_unit", "height_unit",
@@ -505,7 +505,7 @@ pub fn has_binding(kind: Kind, key: &str) -> bool {
         _ => key,
     };
     keys.contains(key) || key.strip_prefix("option_").is_some_and(|n| n.parse::<u32>().is_ok() && keys.contains("option_<n>"))
-        // A shader binds each parameter and colour of its presets (crate::widgets::shader::code).
+        // A shader binds each parameter and colour of its presets (crate::widget::shader::code).
         || (matches!(kind, Kind::ShaderWrapper | Kind::ShaderFill) && crate::render::shaders::PRESETS.iter().any(|preset| {
             let (values, colors) = crate::render::shaders::default_params(preset.id);
             values.iter().any(|(k, _)| k == key) || colors.iter().any(|(k, _)| k == key)
@@ -654,8 +654,8 @@ pub fn outer_padding(n: &Node) -> Option<[f32; 4]> {
     (v.len() == 4).then(|| [v[0], v[1], v[2], v[3]])
 }
 
-/// The widget's code with its Additional Properties (crate::inspector) put in: a TextField's go into its own
-/// TextFormField (crate::widgets::text_field::insert_advanced).
+/// The widget's code with its Additional Properties (crate::editor::property::inspector) put in: a TextField's go into its own
+/// TextFormField (crate::widget::text_field::insert_advanced).
 pub fn insert_additional(code: &str, n: &Node) -> String {
     if n.kind == Kind::TextField { text_field::insert_advanced(code, n.id, &n.inspector.additional_properties) }
     else { crate::editor::property::inspector::insert_additional(code, n.kind, &n.inspector.additional_properties) }
@@ -817,8 +817,8 @@ pub fn set_spec_value(p: &mut WidgetProps, key: &str, ty: SpecValue, name: &str,
 /// A prop kept in an entry of the spec rows (`spec_value`): null while unset, the row's default then holding.
 macro_rules! spec_prop {
     ($name:literal, $label:literal, $ty:expr, $value:expr, $key:literal, $binding:expr, $help:literal) => {
-        $crate::widgets::PropSpec { name: $name, label: $label, ty: $ty, optional: true, help: $help, binding: $binding, fields: &[concat!("spec.", $key)],
-            get: |p| $crate::widgets::spec_value(p, $key, $value), set: |p, v| $crate::widgets::set_spec_value(p, $key, $value, $name, v), ff: None, dart: None }
+        $crate::widget::PropSpec { name: $name, label: $label, ty: $ty, optional: true, help: $help, binding: $binding, fields: &[concat!("spec.", $key)],
+            get: |p| $crate::widget::spec_value(p, $key, $value), set: |p, v| $crate::widget::set_spec_value(p, $key, $value, $name, v), ff: None, dart: None }
     };
 }
 pub(crate) use spec_prop;
@@ -855,9 +855,9 @@ pub fn set_spec_size_value(p: &mut WidgetProps, key: &str, name: &str, v: Value)
 /// A size kept in a widget's spec rows (`spec_size_value`), its ⚙ the row's key.
 macro_rules! spec_size_prop {
     ($name:literal, $label:literal, $key:literal, $help:literal) => {
-        $crate::widgets::PropSpec { name: $name, label: $label, ty: $crate::widgets::PropType::Number, optional: true, help: $help, binding: Some($key),
-            fields: &[concat!("spec.", $key), concat!("spec.", $key, "_unit")], get: |p| $crate::widgets::spec_size_value(p, $key),
-            set: |p, v| $crate::widgets::set_spec_size_value(p, $key, $name, v), ff: None, dart: None }
+        $crate::widget::PropSpec { name: $name, label: $label, ty: $crate::widget::PropType::Number, optional: true, help: $help, binding: Some($key),
+            fields: &[concat!("spec.", $key), concat!("spec.", $key, "_unit")], get: |p| $crate::widget::spec_size_value(p, $key),
+            set: |p, v| $crate::widget::set_spec_size_value(p, $key, $name, v), ff: None, dart: None }
     };
 }
 pub(crate) use spec_size_prop;
@@ -985,7 +985,7 @@ pub fn agent_names(kind: Kind) -> Vec<String> {
 }
 
 /// What the agent is told about a kind: its props with type, default, choices and help. The description and the
-/// helps name the exported code with tokens (crate::codegen::Names::apply), said here in the project's names.
+/// helps name the exported code with tokens (crate::export::codegen::Names::apply), said here in the project's names.
 pub fn schema(names: &crate::export::codegen::Names, kind: Kind) -> Option<Value> {
     let spec = spec(kind)?;
     let fresh = template(kind);
@@ -1039,7 +1039,7 @@ mod tests {
             if std::env::var_os("UPDATE_WIDGET_GOLDEN").is_some() {
                 std::fs::write(crate::repo::root().join("golden/widget").join($file), got).unwrap();
             } else {
-                assert_eq!(got, include_str!(concat!("../../golden/widget/", $file)), "\n{got}");
+                assert_eq!(got, include_str!(concat!("../../../../golden/widget/", $file)), "\n{got}");
             }
         }};
     }
@@ -3094,7 +3094,7 @@ mod tests {
         let files = crate::export::codegen::all_files(&p);
         let support: Vec<_> = files.iter().filter(|f| f.path == "lib/core/widgets/full_data_table.dart").collect();
         assert_eq!(support.len(), 1);
-        // The support file, as the export's passes leave it (crate::codegen::standard: imports, `const`).
+        // The support file, as the export's passes leave it (crate::export::codegen::standard: imports, `const`).
         assert!(support[0].text.contains("class FullDataTable<T> extends") && support[0].text.contains("PaginatedDataTable2("), "{}", support[0].text);
         // Without a Paginated Data Table (a DataTable alone): no support file, no data_table_2.
         p.pages[0].root.children.retain(|n| n.kind == Kind::DataTable);
@@ -4881,7 +4881,7 @@ mod tests {
             format!("1 {} Some(9232)", super::binding_problem(Kind::GoogleMap, "interact").unwrap()),
         ];
         // Each map without the Google Maps API keys of Android and iOS (the project sets none): two errors (39-googlemap,
-        // crate::widgets::google_map's rule); Document markers unset (17/11: a variable only, "Unset" in red as the
+        // crate::widget::google_map's rule); Document markers unset (17/11: a variable only, "Unset" in red as the
         // original's): an error each.
         for id in 9201..=9232u64 {
             for platform in ["Android", "iOS"] {
@@ -4896,7 +4896,7 @@ mod tests {
         // A static map without a Mapbox API Key has no issue (38-staticmap: « No issues »), nor a place picker without a
         // Google Maps API key. The project has one language: an error each LanguageSelector (51-languageselector/02).
         expected.extend((9281..=9289).map(|id| format!("2 Widget Configuration: LanguageSelector needs at least two languages in the project's Languages settings. Some({id})")));
-        // A Calendar without any action: a suggestion each (crate::widgets::rules::missing_action).
+        // A Calendar without any action: a suggestion each (crate::widget::rules::missing_action).
         expected.extend((9301..=9306).map(|id| format!("0 Calendar on HomePage has no action Some({id})")));
         assert_eq!(got, expected, "\n{got:#?}");
         let mut p = specialised_e_project();
@@ -5100,7 +5100,7 @@ mod tests {
     }
 
     /// `FlowApp::issues()` for Charts, as they came before Chart moved to the registry, but for the original's error of
-    /// a series without a data source (53-chart/02, crate::widgets::chart's rule): the checks around it (an unknown
+    /// a series without a data source (53-chart/02, crate::widget::chart's rule): the checks around it (an unknown
     /// Visibility variable, an action without a page, the semantic label warning, a focus border without width or
     /// colour), and the project above.
     #[test]
@@ -5262,7 +5262,7 @@ mod tests {
         let ctx = egui::Context::default();
         let app = crate::studio::FlowApp::for_test(&ctx, specialised_g_project());
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
-        // The settings pages' own Issues (Mux's tokens and deployment) are the integrations' tests' (crate::integrations).
+        // The settings pages' own Issues (Mux's tokens and deployment) are the integrations' tests' (crate::setting::integration).
         let pages: Vec<String> = crate::setting::integration::issues(&app.project).into_iter().map(|(_, m)| m).collect();
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ") && !pages.contains(message)).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         // The GenUI Chats without Firebase set up: the original's error each (64-genui-chat/14).
@@ -5285,7 +5285,7 @@ mod tests {
         let ctx = egui::Context::default();
         let app = crate::studio::FlowApp::for_test(&ctx, p);
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs), the
-        // settings pages' own Issues (Mux's tokens and deployment) with the integrations (crate::integrations).
+        // settings pages' own Issues (Mux's tokens and deployment) with the integrations (crate::setting::integration).
         let pages: Vec<String> = crate::setting::integration::issues(&app.project).into_iter().map(|(_, m)| m).collect();
         // GenUI Chat's own configuration issue (Firebase AI Logic, 64-genui-chat/14) is the widget's check.
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ") && !pages.contains(message)).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
@@ -5783,7 +5783,7 @@ mod tests {
         let app = crate::studio::FlowApp::for_test(&ctx, components_project());
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
-        // A custom widget without a definition or a size (crate::custom's checks, sorted), the orphaned ChildSlot, the
+        // A custom widget without a definition or a size (crate::editor::code::custom's checks, sorted), the orphaned ChildSlot, the
         // instance's slot whose parameter is gone, the deleted component; the new ConditionalBuilder's two errors, its
         // condition unset and its branch empty (59-conditionalbuilder/02).
         let expected = [
@@ -5818,7 +5818,7 @@ mod tests {
         let app = crate::studio::FlowApp::for_test(&ctx, p);
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
-        // A new custom widget has no size (crate::custom's check, first), then the same checks on each kind.
+        // A new custom widget has no size (crate::editor::code::custom's check, first), then the same checks on each kind.
         let expected = [
         "2 HomePage › CustomWidgetOne #9901: Dimensions not specified for custom code widget. Set a width and height, or uncheck 'Enforce Width and Height'. None",
         "2 Navigate action for CustomWidgetOne set to page that doesn't exist. Some(9901)",

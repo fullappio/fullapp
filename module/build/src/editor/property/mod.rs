@@ -18,14 +18,14 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
         app.left = LeftTab::Theme;
         ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("theme-open-custom-icons"), true));
     }
-    // Widget Styling › + Create Widget Style: the Theme panel (crate::theme_widgets::styles_popup).
+    // Widget Styling › + Create Widget Style: the Theme panel (crate::editor::theme::widgets::styles_popup).
     if ui.ctx().data_mut(|d| d.remove_temp::<bool>(egui::Id::new(crate::editor::theme::widgets::OPEN_THEME_WIDGETS))).unwrap_or(false) { app.left = LeftTab::Theme; }
     let target_id = app.selected.or_else(|| app.root().map(|node| node.id));
     // The head (name, tabs, search) stays put and only the properties scroll under it, as the
     // original (right/live/*: the head is the same on every scrolled capture).
-    // The page's AppBar has the panel of a widget (crate::app_bar).
+    // The page's AppBar has the panel of a widget (crate::editor::property::app_bar).
     let app_bar = crate::editor::property::app_bar::selected(app, ui.ctx());
-    // The FAB, the Drawer and the EndDrawer have a widget's panel too (crate::page_elements).
+    // The FAB, the Drawer and the EndDrawer have a widget's panel too (crate::editor::left::page_elements).
     let element_panel = crate::editor::left::page_elements::selected(app, ui.ctx());
     let scroll_id = ("object_inspector_scroll", target_id, app.right as u8, (app_bar, element_panel));
     {
@@ -103,7 +103,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
             if widget_head && app.right == RightTab::Properties { ui.add_space(269.0); }
             });
             });
-            // The app bar's title Text edited: the bar's older title fields follow it (crate::app_bar_title).
+            // The app bar's title Text edited: the bar's older title fields follow it (crate::editor::property::app_bar_title).
             if app.title_selected() { if let Some(bar) = app.page_mut().and_then(|p| p.app_bar.as_mut()) { crate::editor::property::app_bar_title::sync(bar); } }
         });
     }
@@ -262,7 +262,7 @@ fn default_name(project: &Project, n: &Node) -> String {
 fn title_block(editor: &mut Editor, ui: &mut Ui) {
     let app_bar = crate::editor::property::app_bar::selected(editor, ui.ctx());
     if let Some(element) = crate::editor::left::page_elements::selected(editor, ui.ctx()) { element_head(editor, ui, element); return; }
-    // The page's head (its Scaffold): crate::page_panel.
+    // The page's head (its Scaffold): crate::editor::property::page_panel.
     if !app_bar && editor.selected.is_none() && matches!(editor.editing, Editing::Page(_)) { crate::editor::property::page_panel::head(editor, ui); return; }
     let (glyph, kind) = match editor.selected_node() {
         _ if app_bar => (crate::render::widget_icons::page_element("AppBar").unwrap_or(crate::render::widget_icons::PAGE), "AppBar".to_string()),
@@ -596,7 +596,7 @@ pub(crate) fn section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl
     // The section's frame (03-column/01-panneau-haut): its head 14 under the previous rule (24 high, the title's
     // cap 21 under the rule), the body, then a rule across the card; folded, the rule 15 under the head. Nothing after
     // the last section, Additional Flutter Properties (05-text/05-panneau-bas). A body that sets the item spacing to
-    // 0 places its rows itself, its own margin under it included (crate::common_props); another gets 6 between its
+    // 0 places its rows itself, its own margin under it included (crate::editor::property::common_props); another gets 6 between its
     // rows, 6 above them and 11 under them. The item spacing is the caller's again after the section.
     let saved = ui.spacing().item_spacing.y;
     ui.spacing_mut().item_spacing.y = 0.0;
@@ -766,7 +766,7 @@ pub(crate) fn size_cell(ui: &mut Ui, salt: impl std::hash::Hash + Copy, label: &
     size_cell_with(ui, salt, label, value, percent, binding, true)
 }
 
-/// size_cell without PX | % (a Slider's Width: right/strips/slider, crate::widgets::slider).
+/// size_cell without PX | % (a Slider's Width: right/strips/slider, crate::widget::slider).
 pub(crate) fn size_cell_plain(ui: &mut Ui, salt: impl std::hash::Hash + Copy, label: &str, value: &mut Option<f32>, binding: impl FnOnce(&mut Ui)) -> bool {
     let mut percent = false;
     ui.data_mut(|d| d.insert_temp(egui::Id::new("size_cell_no_units"), true));
@@ -1245,7 +1245,7 @@ pub(crate) fn spec_cell(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, them
             }
             if v != before { p.spec.insert(key.into(), v.map(|v| v.to_string()).unwrap_or_default()); }
         }
-        // A chart series' Data Source (crate::widgets::chart).
+        // A chart series' Data Source (crate::widget::chart).
         F::Text(_) if chart_source => crate::widget::ui::chart::data_source(ui, p, bindings, choices, row, salt),
         F::Text(_) => {
             label(ui, bindings);
@@ -1925,12 +1925,12 @@ fn widget_props(schema: &mut SchemaUi, canvas: &mut CanvasView, editor: &mut Edi
     let n = &mut *n_part;
     // Sections read the kind for their ⓘ descriptions (section_info).
     ui.data_mut(|d| d.insert_temp(egui::Id::new("right_panel_kind"), n.kind.label().to_string()));
-    // A ListView's panel undoes what would crash it in a Column (crate::layout_props::list_view).
+    // A ListView's panel undoes what would crash it in a Column (crate::editor::property::layout_props::list_view).
     ui.data_mut(|d| d.insert_temp(egui::Id::new("right_panel_parent"), parent_kind.map(|k| k.label().to_string()).unwrap_or_default()));
     crate::editor::theme::widgets::selector(ui, &theme.widgets, n);
     let id = n.id;
     let k = n.kind;
-    // A change the panel undid because it would crash the layout (crate::widgets::flex: Scrollable).
+    // A change the panel undid because it would crash the layout (crate::widget::flex: Scrollable).
     let mut layout_undone = false;
     // _startAtEndLockedTooltip (0xd64e7c) and "Cannot enable reordering when infinite scrolling is enabled."
     let paginated = n.inspector.backend.as_ref().is_some_and(|q| q.infinite_scroll);
@@ -1944,7 +1944,7 @@ fn widget_props(schema: &mut SchemaUi, canvas: &mut CanvasView, editor: &mut Edi
 
     // The Text's priority field, above Visibility (right/text/t-top.png).
     if k == Kind::Text && matches_query(&q, "Text Properties text") {
-        // « Text ⚙ » and its field, as FlutterFlow (crate::text_panel).
+        // « Text ⚙ » and its field, as FlutterFlow (crate::editor::property::text_panel).
         crate::editor::property::text_panel::text_row(ui, id, p, &mut bindings, &binding_choices);
         if crate::editor::code::custom::decode(p.text()).is_some() {
             let var_names: Vec<_> = vars.iter().map(|(n, _)| n.clone()).collect();
@@ -1952,7 +1952,7 @@ fn widget_props(schema: &mut SchemaUi, canvas: &mut CanvasView, editor: &mut Edi
         }
     }
 
-    // "Active Page [Page 1]" above Visibility (crate::widgets::page_view, shared with SwipeableStack).
+    // "Active Page [Page 1]" above Visibility (crate::widget::page_view, shared with SwipeableStack).
     if matches!(k, Kind::Carousel | Kind::PageView | Kind::SwipeableStack) && matches_query(&q, "Active Page") {
         crate::widget::ui::page_view::active_page(ui, n);
     }
@@ -2001,7 +2001,7 @@ fn widget_props(schema: &mut SchemaUi, canvas: &mut CanvasView, editor: &mut Edi
     // round13/platform: "Platform › Platform Type" (Adaptive or Android) of the adaptive widgets.
     if matches!(k, Kind::Switch | Kind::SwitchListTile | Kind::Slider) {
         section(ui, &q, "Platform", "platform type adaptive android", |ui| {
-            // Platform Type and its list (73-switch/06), at the original's pixel (crate::form_kit).
+            // Platform Type and its list (73-switch/06), at the original's pixel (crate::editor::property::form_kit).
             let f = p.form_mut();
             crate::editor::property::form_kit::body(ui, crate::editor::property::form_kit::FIRST + crate::editor::property::form_kit::UNDER + crate::editor::property::form_kit::FIELD + crate::editor::property::form_kit::END_FIELD, |ui, x, w, top| {
                 let ink = top + crate::editor::property::form_kit::FIRST;
@@ -2089,7 +2089,7 @@ fn widget_props(schema: &mut SchemaUi, canvas: &mut CanvasView, editor: &mut Edi
     let p = &mut n.props;
     let k = n.kind;
 
-    // ListView: its Empty List Widget section first (crate::widgets::ui::list_view::EMPTY), once its children are generated
+    // ListView: its Empty List Widget section first (crate::widget::ui::list_view::EMPTY), once its children are generated
     // (a new list has none: widgets/flutterflow/07-listview).
     if k == Kind::ListView && n.inspector.dynamic.is_some() {
         let mut ctx = crate::widget::ui::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
@@ -2100,7 +2100,7 @@ fn widget_props(schema: &mut SchemaUi, canvas: &mut CanvasView, editor: &mut Edi
         crate::widget::ui::panel::draw_sections(ui, &q, &crate::widget::ui::list_view::EMPTY, &mut ctx);
     }
 
-    // TextField: Width and Min / Max Lines in an untitled group first (tf-0.png; crate::widgets::ui::text_field::LEAD).
+    // TextField: Width and Min / Max Lines in an untitled group first (tf-0.png; crate::widget::ui::text_field::LEAD).
     if k == Kind::TextField {
         let mut ctx = crate::widget::ui::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
             custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, children: &n.children, undone: false,
@@ -2115,7 +2115,7 @@ fn widget_props(schema: &mut SchemaUi, canvas: &mut CanvasView, editor: &mut Edi
     // A custom widget's section holds its size and parameters (« Custom Widget Properties », 05-…-camerarecord).
     let words = if k == Kind::CustomWidget { "width height size enforce parameters callbacks text style color icon value options" } else { "text style color icon value options" };
     if !matches!(k, Kind::TabBar | Kind::PaginatedDataTable) { section(ui, &q, &title, words, |ui| match k {
-        // The registry's panels (crate::widgets::<kind>::SPEC.panel).
+        // The registry's panels (crate::widget::<kind>::SPEC.panel).
         Kind::Text | Kind::Divider | Kind::VerticalDivider | Kind::Spacer | Kind::Wrap | Kind::Stack | Kind::Container | Kind::Row | Kind::Column | Kind::Flex
         | Kind::Icon | Kind::IconButton | Kind::ToggleIcon | Kind::Badge | Kind::Image | Kind::CircleImage | Kind::Button | Kind::Card | Kind::RichText
         | Kind::Checkbox | Kind::CheckboxListTile | Kind::Switch | Kind::SwitchListTile | Kind::DropDown | Kind::RadioButton | Kind::ChoiceChips | Kind::CheckboxGroup | Kind::TextField
@@ -2141,7 +2141,7 @@ fn widget_props(schema: &mut SchemaUi, canvas: &mut CanvasView, editor: &mut Edi
                     Some(Err(e)) => image_error = Some(e),
                     None => {}
                 }
-                // A Custom Widget's code or callback flow (crate::widgets::custom_widget).
+                // A Custom Widget's code or callback flow (crate::widget::custom_widget).
                 if ctx.open_custom.is_some() { open_custom = ctx.open_custom; }
                 if let Some(trigger) = ctx.open_flow { open_custom_flow = Some((id, trigger)); }
             }
@@ -2149,7 +2149,7 @@ fn widget_props(schema: &mut SchemaUi, canvas: &mut CanvasView, editor: &mut Edi
         _ => {}
     }); }
 
-    // The sections the registry's widgets have after their own (crate::widgets::<kind>::SPEC.sections).
+    // The sections the registry's widgets have after their own (crate::widget::<kind>::SPEC.sections).
     let mut table_columns = None;
     if let Some(spec) = Some(crate::widget::ui::ui(k)).filter(|s| !s.sections.is_empty()) {
         let mut ctx = crate::widget::ui::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
@@ -2161,16 +2161,16 @@ fn widget_props(schema: &mut SchemaUi, canvas: &mut CanvasView, editor: &mut Edi
         layout_undone |= ctx.undone;
         table_columns = ctx.columns;
     }
-    // A PaginatedDataTable's new Number of Columns: a header and a cell per column (crate::widgets::data_table).
+    // A PaginatedDataTable's new Number of Columns: a header and a cell per column (crate::widget::data_table).
     if let Some(count) = table_columns {
         crate::widget::data_table::resize_table_columns(n, count);
     }
     let p = &mut n.props;
     // The original has no "Dimensions" section (right/strips): sizes sit in each widget's own section as the Width |
-    // Height pair. Custom widgets keep theirs under "Custom Widget" (crate::widgets::custom_widget::SPEC.sections).
+    // Height pair. Custom widgets keep theirs under "Custom Widget" (crate::widget::custom_widget::SPEC.sections).
     let _ = editing_component;
     p.bindings = bindings;
-    // The ConditionalBuilder's branches follow its conditions (crate::widgets::conditional_builder).
+    // The ConditionalBuilder's branches follow its conditions (crate::widget::conditional_builder).
     if k == Kind::ConditionalBuilder {
         crate::widget::conditional_builder::fit_branches(n);
     }
@@ -2249,7 +2249,7 @@ pub(crate) fn lucide_text(glyph: char, size: f32) -> RichText {
 pub fn page_element_props(editor: &mut Editor, ui: &mut Ui, element: &str) {
     let Some(pg) = editor.page_mut() else { return };
     match element {
-        // The AppBar has the panel of a widget (crate::app_bar).
+        // The AppBar has the panel of a widget (crate::editor::property::app_bar).
         "FloatingActionButton" => if let Some(icon) = pg.fab.as_mut() {
             row(ui, "Icon", |ui| icon_combo(ui, "fabico", icon));
         },
@@ -2425,7 +2425,7 @@ mod scaffold_tests {
             // The mode icons carry the tooltips; e257 = independent edges, e167 = all edges.
             click(&ctx, &mut app, size, "\u{e257}");
             assert_eq!(app.page().unwrap().safe_area_edges, Some(SafeAreaEdges::all(true)));
-            // The edges of the frame: crate::page_panel's tests.
+            // The edges of the frame: crate::editor::property::page_panel's tests.
             app.page_mut().unwrap().safe_area_edges = Some(SafeAreaEdges { left: true, top: false, right: false, bottom: true });
             let saved = serde_json::to_string(&app.project).unwrap();
             let restored: Project = serde_json::from_str(&saved).unwrap();
@@ -2625,7 +2625,7 @@ pub fn toggle(ui: &mut Ui, on: &mut bool) -> egui::Response {
     toggle_with_color(ui, on, ACCENT)
 }
 
-pub(crate) fn toggle_with_color(ui: &mut Ui, on: &mut bool, on_color: Color32) -> egui::Response {
+pub fn toggle_with_color(ui: &mut Ui, on: &mut bool, on_color: Color32) -> egui::Response {
     fullapp_ui::toggle_with_color(ui, on, on_color)
 }
 
@@ -2891,7 +2891,7 @@ fn actions(editor: &mut Editor, ui: &mut Ui) {
         };
         // The page's triggers (orig/04-actions/91): On Page Load and On Dispose are part of this version.
         let pid = pg.id;
-        // On Shortcut Press: kept on the body's root, around which its code goes (crate::shortcuts).
+        // On Shortcut Press: kept on the body's root, around which its code goes (crate::action::shortcuts).
         let mut triggers = vec![(Trigger::OnTap, "On Page Load", true), (crate::action::PAGE_DISPOSE, "On Dispose", true), (Trigger::OnLongPress, "On Phone Shake", false)];
         let root = &pg.root;
         for f in &root.flows { if let Trigger::OnShortcut(_) = f.trigger { triggers.push((f.trigger, f.trigger.label(), true)); } }

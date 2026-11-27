@@ -122,7 +122,7 @@ mod tests {
             let c = |c: egui::Color32| format!("{:02x}{:02x}{:02x}{:02x}", c.r(), c.g(), c.b(), c.a());
             match shape {
                 egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, clip, out)),
-                // Only the properties panel, on the right of the window, above the bottom bar (crate::bottom_bar, 28
+                // Only the properties panel, on the right of the window, above the bottom bar (crate::editor::bottom_bar, 28
                 // high: not the panel).
                 egui::Shape::Text(t) if t.pos.x < 1100.0 || t.pos.y >= BAR_TOP => {}
                 egui::Shape::Rect(s) if s.rect.min.x < 1100.0 || s.rect.min.y >= BAR_TOP => {}
@@ -2923,7 +2923,7 @@ mod tests {
         ]
     }
 
-    /// A shader widget with its settings changed by `f` (crate::shaders::ShaderSettings).
+    /// A shader widget with its settings changed by `f` (crate::render::shaders::ShaderSettings).
     fn shaded(kind: Kind, f: impl FnOnce(&mut crate::render::shaders::ShaderSettings)) -> Node {
         paged(kind, |n| f(n.props.shader_mut()))
     }
@@ -4099,7 +4099,7 @@ mod tests {
         assert!(differ.is_empty(), "the {widget} panel draws differently:\n{}", differ.join("\n"));
     }
     /// The app state variables a widget (and its children) is set from exist in the bench's project, of the bindings'
-    /// types: an unknown one is an error of the project (crate::diagnostics), which the status bar under the panel shows.
+    /// types: an unknown one is an error of the project (crate::core::diagnostics), which the status bar under the panel shows.
     fn declare_bound_variables(project: &mut crate::core::model::Project, node: &crate::core::model::Node) {
         node.walk(&mut |n| {
             for b in n.props.bindings.values().filter(|b| b.source == crate::core::bindings::Source::AppState) {

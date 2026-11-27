@@ -1,7 +1,7 @@
 //! The panels of the layout widgets as FlutterFlow Studio 7.2.44 draws them (evidence/parite/widgets, captures
 //! 02-container … 12-tabbar): Container (Container Properties, then its own sections Box Shadow, Gradient,
 //! Background Image, Child, Implicit Animated and Safe Area), Stack, Card, ListView, GridView, Spacer, Divider and
-//! VerticalDivider, TabBar. The Row's and the Column's are crate::column_props.
+//! VerticalDivider, TabBar. The Row's and the Column's are crate::editor::property::column_props.
 //!
 //! Measured on the captures (window 1600 × 1000, content from x = 1301 to 1577): every row places its label's
 //! capitals at the original's height from the top of the section's body (`top`, 24 under the title's capitals);
@@ -220,7 +220,7 @@ pub fn title_info(ui: &mut Ui, row: Rect, title: Rect, info: &str) {
 
 
 /// The X / Y fields and the 3 × 3 grid of an alignment, from `top` (X's line 13 under it, the fields and the grid 27
-/// under it): crate::common_props::alignment_area.
+/// under it): crate::editor::property::common_props::alignment_area.
 pub fn alignment(ui: &mut Ui, at: At, salt: &str, top: f32, value: &mut Option<(f32, f32)>) {
     let area = Rect::from_min_size(pos2(at.x, top), vec2(at.w, 122.0));
     crate::editor::property::common_props::alignment_area(ui, at.id(("alignment", salt)), area, value);
@@ -228,7 +228,7 @@ pub fn alignment(ui: &mut Ui, at: At, salt: &str, top: f32, value: &mut Option<(
 
 /// The body's drawing area: `h` high from the cursor, drawn in a child (a field put in it moves only its cursor).
 pub fn body(ui: &mut Ui, h: f32) -> (Ui, At, f32) {
-    // The body places its rows itself: no spacing after it (crate::right::section).
+    // The body places its rows itself: no spacing after it (crate::editor::property::section).
     ui.spacing_mut().item_spacing.y = 0.0;
     let x = ui.max_rect().left();
     let w = ui.available_width();
@@ -1208,7 +1208,7 @@ pub fn active_tab(ui: &mut Ui, labels: &[String], active: usize) -> Option<usize
 
 /// A label style's rows from `b` (its title's capitals): Theme Text Style, Font Family, Font Weight, Font Size ⚙, Line
 /// Height ⚙ | Letter Spacing ⚙, Text Align, Shadows (« + Add Shadow »), Text Overflow Replacement, as a Text's
-/// (crate::text_panel) on `p`; `keys` the variables of Font Size, Line Height and Letter Spacing. Its height from `b`
+/// (crate::editor::property::text_panel) on `p`; `keys` the variables of Font Size, Line Height and Letter Spacing. Its height from `b`
 /// to the end of Text Overflow Replacement.
 #[allow(clippy::too_many_arguments)]
 fn label_style_rows(ui: &mut Ui, at: At, b: f32, id: u64, p: &mut WidgetProps, theme: &Theme, keys: [&'static str; 3], bindings: &mut Bindings, choices: &[Choice]) -> f32 {
@@ -1498,7 +1498,7 @@ mod tests {
     const PROJECT: &str = r#"{"pages":["SecondPage"],"page_title":"Page Title","folders":[{"name":"pages","pages":["HomePage"],"open":false}],"open":"SecondPage""#;
 
     /// The SecondPage's widget `kind` added from the palette after the gestures, and the texts drawn.
-    fn play(add: &str, steps: &str) -> (crate::studio::FlowApp, Vec<String>) {
+    fn play(add: &str, steps: &str) -> (Box<dyn crate::studio::window::Window>, Vec<String>) {
         let json = format!(r#"{{"capture": "x/layout-props-test", "panel": "explorer", "project": {PROJECT}, "add": {add}}}, "steps": {steps}}}"#);
         let (app, shown) = crate::gate::settings_parity::play_json(&json);
         (app, shown.into_iter().map(|(_, t)| t).collect())

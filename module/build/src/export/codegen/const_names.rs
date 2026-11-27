@@ -1,5 +1,5 @@
 //! What Dart can build as a constant in the code the standard style writes (lot 4i, PLAN_CODE_PROPRE.md phase 4), for
-//! the `const` step (crate::codegen::standard_const): Flutter 3.38.9's constant constructors, static constant members
+//! the `const` step (crate::export::codegen::standard_const): Flutter 3.38.9's constant constructors, static constant members
 //! and enums (the framework, `dart:ui`, `dart:core`), and those of the packages the export uses (fl_chart 1.0.0,
 //! expandable 5.0.1, google_maps_flutter 2.12.2 and its platform interface 2.17.0, flutter_markdown 0.7.3+1, badges,
 //! percent_indicator, smooth_page_indicator, carousel_slider, flutter_rating_bar, barcode_widget, pin_code_fields,

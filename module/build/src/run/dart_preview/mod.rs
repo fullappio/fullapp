@@ -265,7 +265,7 @@ impl DartPreview {
         let cancel = self.cancel.clone();
         let project = project.clone();
         self.building_snapshot = serde_json::to_string(&project).unwrap_or_default();
-        // The local backend starts while the app compiles (crate::local_backend).
+        // The local backend starts while the app compiles (crate::run::local_backend).
         if crate::run::local_backend::firebase(&project) || crate::run::local_backend::supabase(&project) {
             crate::run::local_backend::shared::start(&project, false);
         }
@@ -330,7 +330,7 @@ impl DartPreview {
         match result {
             Err(error) => self.error = Some(error),
             Ok(web) => match {
-                // The local backend's ports beside the app (crate::local_backend).
+                // The local backend's ports beside the app (crate::run::local_backend).
                 if let Some(project) = &self.building_project { crate::run::local_backend::shared::give_config(project, &web); }
                 PreviewServer::start(&web)
             } {

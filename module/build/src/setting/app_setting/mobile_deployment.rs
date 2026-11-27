@@ -196,7 +196,7 @@ pub fn gradle_signing(gradle: &str) -> String {
     g.replacen("signingConfig signingConfigs.debug", "signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug", 1)
 }
 
-/// What this page adds to the exported platform files (crate::file_editor::export_files): the release signing and
+/// What this page adds to the exported platform files (crate::editor::code::file_editor::export_files): the release signing and
 /// key.properties (Android), the privacy manifest (iOS).
 pub fn export_files(p: &Project, files: &mut Vec<crate::export::codegen::CodeFile>) {
     let platforms = crate::setting::platform_settings::enabled(p);
@@ -239,7 +239,7 @@ pub fn xcode_with_privacy(pbx: &str) -> String {
 }
 
 /// After the export wrote the platform folders: the Xcode project of `dir` lists the privacy manifest when the export
-/// wrote one (crate::codegen::export_report).
+/// wrote one (crate::export::codegen::export_report).
 pub fn patch_xcode(p: &Project, dir: &std::path::Path) -> std::io::Result<()> {
     let path = dir.join(PBXPROJ);
     if !dir.join(PRIVACY_MANIFEST).exists() || privacy_manifest(p).is_none() { return Ok(()); }

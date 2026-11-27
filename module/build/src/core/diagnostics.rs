@@ -18,7 +18,7 @@ pub struct Diagnostic {
     pub at: Option<(u64, u64)>,
     /// The export refuses to run while this is there.
     pub blocks_export: bool,
-    /// The file of the app and the line, for an error Dart's analyzer found in the custom code (crate::code_check):
+    /// The file of the app and the line, for an error Dart's analyzer found in the custom code (crate::editor::code::check):
     /// the line is the one of the custom code's source, as its editor shows it.
     pub file: Option<(String, usize)>,
 }
@@ -77,7 +77,7 @@ pub fn of_project(p: &Project) -> Vec<Diagnostic> {
         .chain(crate::editor::property::inspector::widget_errors(p).into_iter().map(|(owner, node, message)| Diagnostic { severity: Severity::Error, message, at: Some((owner, node)), blocks_export: true, file: None }))
         .collect();
     v.extend(reference_errors_keyed(p, Some(key)));
-    // What Dart's analyzer found in the custom code at its last check (crate::code_check): the app won't compile. The
+    // What Dart's analyzer found in the custom code at its last check (crate::editor::code::check): the app won't compile. The
     // export doesn't refuse it (the code is the person's, as in FlutterFlow); Local Run stops on it.
     for e in crate::editor::code::check::known_errors(p) {
         v.push(Diagnostic { severity: Severity::Error, message: e.describe(), at: None, blocks_export: false, file: Some((e.path.clone(), e.line)) });
@@ -433,10 +433,10 @@ fn node_theme_names(p: &Project, n: &crate::core::model::Node) -> (Vec<String>, 
 }
 
 /// The theme names a stored value keeps (colours, styles), found by serializing it (a serde serializer that writes
-/// nothing, as fast as crate::gen_cache's fingerprint). A colour is a `ColorRef::Theme`; a text style the `style` and
+/// nothing, as fast as crate::export::gen_cache's fingerprint). A colour is a `ColorRef::Theme`; a text style the `style` and
 /// `subtitle_style` of a widget's props (`Props`), the `style` of a look (`TextLook`), a tab bar's `unselected_style`,
 /// an app bar's `title_style`. A widget's props serialize every prop of every kind: only its kind's are read
-/// (crate::widgets::own_fields), the others are a new widget's, never written. The spec rows and the bindings to a
+/// (crate::widget::own_fields), the others are a new widget's, never written. The spec rows and the bindings to a
 /// design token are read by `node_theme_names`.
 struct ThemeNames {
     found: (Vec<String>, Vec<String>),
@@ -601,7 +601,7 @@ fn missing_variable_errors(p: &Project) -> Vec<Diagnostic> {
     v
 }
 
-/// Code expressions (`{{= …}}`, crate::code_expr) of the actions that can't be read: the export would write invalid Dart.
+/// Code expressions (`{{= …}}`, crate::action::code_expr) of the actions that can't be read: the export would write invalid Dart.
 fn code_expression_errors(p: &Project) -> Vec<Diagnostic> {
     fn strings(v: &serde_json::Value, out: &mut Vec<String>) {
         match v {
@@ -691,7 +691,7 @@ pub const SOURCES: &[(&str, Option<&str>)] = &[
     ("SQLite Configuration", Some("SQLite")),
     ("Algolia Config", Some("Algolia")),
     ("Mux Broadcast Config", Some("Mux Livestream")),
-    // A GenUI Chat without Firebase (crate::widgets::genui_chat, 64-genui-chat/14).
+    // A GenUI Chat without Firebase (crate::widget::genui_chat, 64-genui-chat/14).
     ("GenUI Chat Configuration", Some("Firebase")),
     ("AdMob Config", Some("AdMob")),
     ("One Signal Config", Some("OneSignal")),

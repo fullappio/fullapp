@@ -10,13 +10,13 @@
 //!
 //! The export has one code style, the standard one: Flutter's name when there is one, `Full…` for what is FullApp's
 //! own. The setting « Style du code » of phase 4 is gone (an older project's value is read and dropped: the format
-//! step 6 → 7, crate::model). `Names::FLUTTERFLOW` is only read: by the rewrite of the custom code written with
-//! FlutterFlow's names (crate::codegen::custom_rewrite) and by the import of FlutterFlow's projects (crate::ff_import).
+//! step 6 → 7, crate::core::model). `Names::FLUTTERFLOW` is only read: by the rewrite of the custom code written with
+//! FlutterFlow's names (crate::export::codegen::custom_rewrite) and by the import of FlutterFlow's projects (crate::import::flutterflow).
 //!
 //! The generator writes the code as it is exported (phase 6c): the app state (`appState.x`, `AppState.instance.x`, a
-//! build's selected values: crate::codegen::state_access), the theme (`context.appColors.primary`), the texts
+//! build's selected values: crate::export::codegen::state_access), the theme (`context.appColors.primary`), the texts
 //! (`AppLocalizations.of(context)!.title`), the State classes' fields (`_values`). The canvas reads that code
-//! (crate::layout::style, crate::layout::forms). The passes of `codegen::standard::finish` arrange whole files
+//! (crate::render::layout::style, crate::render::layout::forms). The passes of `codegen::standard::finish` arrange whole files
 //! (imports, the support files by subject) and add what needs the finished code (`const`, the `context.mounted`
 //! guard); the person's custom code written with FlutterFlow's forms is said in Flutter's there. A comment of the
 //! exported code names the product `«product»`.
@@ -129,7 +129,7 @@ names! {
     place_picker,
     pdf_viewer,
     chat,
-    /// GenUI Chat's look (crate::widgets::genui_chat) and MuxBroadcast's (crate::widgets::mux_panel).
+    /// GenUI Chat's look (crate::widget::genui_chat) and MuxBroadcast's (crate::widget::mux_panel).
     genui_chat,
     mux_broadcast,
     embed,
@@ -230,7 +230,7 @@ names! {
     private_prefix,
     /// The start of the keys under which the app state's persisted values are stored (`ff_<name>`).
     persist_prefix,
-    /// The `--dart-define` Local Run passes for the light or dark mode (crate::localrun, util file).
+    /// The `--dart-define` Local Run passes for the light or dark mode (crate::run::localrun, util file).
     brightness_define,
     /// The product's name, in the comments of the exported code.
     product,
@@ -238,7 +238,7 @@ names! {
 
 impl Names {
     /// FlutterFlow's names, read only: what the custom code of an older project or of a FlutterFlow project says
-    /// (crate::codegen::custom_rewrite), the import of FlutterFlow's projects (crate::ff_import).
+    /// (crate::export::codegen::custom_rewrite), the import of FlutterFlow's projects (crate::import::flutterflow).
     pub const FLUTTERFLOW: Names = Names {
         app_state: "FFAppState",
         theme: "FlutterFlowTheme",

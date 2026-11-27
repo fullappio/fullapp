@@ -388,7 +388,7 @@ pub const CATALOG: &[ActionDef] = &[
     a("clear_query_cache", "Clear Query Cache", "Backend/Database", "⟲", &[p("query", "Query Name", P::Text, ""), p("key", "Unique Key", P::Text, "")], None),
     a("refresh_database_request", "Refresh Database Request", "Backend/Database", "⟳", &[p("widget", "Widget with the request", P::Widget(LISTS), "")], None),
     // CustomCloudFunctionCallActionClass 0x244c9a4, SupabaseEdgeFunctionCallActionClass 0x2454ddc,
-    // SupabaseRpcCallActionClass 0x24551c4 (crate::online_actions): the function, its arguments as `arg:<name>`. Their
+    // SupabaseRpcCallActionClass 0x24551c4 (crate::action::online): the function, its arguments as `arg:<name>`. Their
     // labels are the original's action summaries ("Cloud Function", "Edge Function", "Supabase RPC"). The outputs are
     // the bases the original's Add Action closure names a new action with (new_output_name); a call left without one
     // is exported under this name.
@@ -671,7 +671,7 @@ fn output_base(c: &ActionCall) -> String {
 
 /// getActionOutputVariableName (0x11dd390) over a flow: a Stripe, Braintree, Razorpay or AdMob action alone of its
 /// class keeps its output name; with others, each is `"$base${rank + 1}"` (trimmed), its rank among them in the flow.
-/// Keyed by the call's address while the flow is exported (crate::codegen::Gen::output_names).
+/// Keyed by the call's address while the flow is exported (crate::export::codegen::Gen::output_names).
 pub fn numbered_outputs(list: &[Action]) -> std::collections::HashMap<usize, String> {
     let mut by_kind: std::collections::BTreeMap<&str, Vec<&ActionCall>> = Default::default();
     walk(list, &mut |a| {
@@ -1196,7 +1196,7 @@ pub fn run_call(c: &ActionCall, pv: &mut Preview, project: &Project, ctx: &egui:
             let form = widget.and_then(|id| crate::studio::find_node(project, id));
             let mut ok = true;
             if let Some(f) = form {
-                // Each field by the Form's rule for it (crate::form_validation): the message of the first rule it
+                // Each field by the Form's rule for it (crate::editor::property::form_validation): the message of the first rule it
                 // breaks under it until typed in. A Form without rules (an older project's) requires its TextFields.
                 let rules = crate::editor::property::form_validation::rules(&f.props);
                 f.walk(&mut |n| {
@@ -1307,7 +1307,7 @@ pub fn run_call(c: &ActionCall, pv: &mut Preview, project: &Project, ctx: &egui:
         "scan_barcode" => out = Some(String::new()),
         "biometric_verification" => out = Some("true".into()),
         "upload_signature" => out = Some("https://example.com/signature.png".into()),
-        // The online services aren't reached from the editor: the exported app calls them (crate::online_actions).
+        // The online services aren't reached from the editor: the exported app calls them (crate::action::online).
         "cloud_function_call" => {
             let name = if c.output.is_empty() { "cloudFunction".to_string() } else { c.output.clone() };
             pv.rt.app_state.insert(format!("{name}.succeeded"), "true".into());
@@ -1356,7 +1356,7 @@ pub fn run_call(c: &ActionCall, pv: &mut Preview, project: &Project, ctx: &egui:
         "expand_image" => pv.dialog = Some(("Image".into(), c.get("image").into())),
         _ => note = "simulated".into(),
     }
-    // A date picked or a file uploaded for a Form's rule: kept under its widget (crate::form_validation::KEEP).
+    // A date picked or a file uploaded for a Form's rule: kept under its widget (crate::editor::property::form_validation::KEEP).
     if let (Some(v), Ok(id)) = (&out, c.get(crate::editor::property::form_validation::KEEP).trim().parse::<u64>()) {
         if matches!(c.kind.as_str(), "date_time_picker" | "upload_save_media") { pv.rt.vals.entry(id).or_default().text = v.clone(); }
     }
@@ -2023,7 +2023,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen) -> Vec<String
                 "Date and Time" => vec![format!("final {out}Date = {date};"), format!("final {out}Time = {out}Date == null ? null : {time};"), format!("final {out} = {out}Date == null ? null : DateTime({out}Date.year, {out}Date.month, {out}Date.day, {out}Time?.hour ?? 0, {out}Time?.minute ?? 0);")],
                 _ => vec![format!("final {out} = {date};")],
             };
-            // The date, kept for a Form's rule (crate::form_validation::KEEP: `_values['<widget>']`, read by Validate
+            // The date, kept for a Form's rule (crate::editor::property::form_validation::KEEP: `_values['<widget>']`, read by Validate
             // Form) when one was picked.
             if let Some(id) = c.get(crate::editor::property::form_validation::KEEP).trim().parse::<u64>().ok().filter(|_| !g.in_action_block) {
                 lines.push(format!("if ({out} != null) {{ safeSetState(() => _values['{id}'] = {out}); }}"));
@@ -2163,7 +2163,7 @@ fn sound_player(name: &str) -> String {
 }
 
 /// The widget kinds whose actions reach a controller kept in the state by widget id: (kind, its actions, the map, its
-/// declaration, said with tokens: crate::codegen::Names::apply).
+/// declaration, said with tokens: crate::export::codegen::Names::apply).
 const CONTROLLED: [(Kind, &[&str], &str); 6] = [
     (Kind::Timer, &["timer"], "  final Map<String, «timer_controller»> _timerControllers = {};\n"),
     (Kind::Form, &["validate_form"], "  final Map<String, GlobalKey<FormState>> _formKeys = {};\n"),
@@ -2223,7 +2223,7 @@ fn widget_controller_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out:
             vec![format!("_timerControllers['{id}']?.{method}();")]
         }
         "validate_form" => {
-            // The choices that must be made, after the fields' validators (crate::form_validation): a DropDown's, a
+            // The choices that must be made, after the fields' validators (crate::editor::property::form_validation): a DropDown's, a
             // date picked, a file uploaded. The first one missing runs its actions (On Validation Error), as
             // FlutterFlow's code does before it returns.
             let checks = id.parse::<u64>().map(|form| crate::editor::property::form_validation::choice_checks(project, form)).unwrap_or_default();
@@ -2309,7 +2309,7 @@ fn load(editor: &Editor, ed: &FlowEditor) -> Option<Vec<Action>> {
         }
         FlowTarget::PageLoad(pid) if ed.trigger == PAGE_DISPOSE => Some(editor.project.page(pid)?.on_dispose.clone()),
         FlowTarget::PageLoad(pid) if ed.trigger == PAGE_LOAD => Some(editor.project.page(pid)?.on_load.clone()),
-        // On Shortcut Press: on the body's root (crate::shortcuts).
+        // On Shortcut Press: on the body's root (crate::action::shortcuts).
         FlowTarget::PageLoad(pid) if matches!(ed.trigger, Trigger::OnShortcut(_)) => Some(editor.project.page(pid)?.root.flows.iter().find(|f| f.trigger == ed.trigger).map(|f| f.actions.clone()).unwrap_or_default()),
         // On Phone Shake (right.rs) keeps no actions yet: none of On Page Load's.
         FlowTarget::PageLoad(_) => Some(vec![]),
@@ -3249,7 +3249,7 @@ pub fn define_action_panel(editor: &mut Editor, ui: &mut Ui, target: FlowTarget,
     let count = list.len() + usize::from(st.pending && list.is_empty());
     let mut open_editor = None;
     // "Open Action Flow Editor" and what it holds.
-    // As FlutterFlow 7.2.44 draws it (crate::page_tabs, 02-onglets-page/01: the card 56 high, the button 13 under it).
+    // As FlutterFlow 7.2.44 draws it (crate::editor::property::page_tabs, 02-onglets-page/01: the card 56 high, the button 13 under it).
     let sub = if count == 0 { "Multiple actions, conditions, and loops".to_string() } else if count == 1 { "1 action configured".into() } else { format!("{count} actions configured") };
     if crate::editor::property::page_tabs::flow_card(ui, ("open-action-flow", format!("{target:?}")), "Open Action Flow Editor", &sub).clicked() { open_editor = Some(trigger); }
     ui.add_space(13.0);
@@ -3474,7 +3474,7 @@ fn picker(ui: &mut Ui, ed: &mut FlowEditor, sources: &[crate::editor::data::sour
                 });
             }
         }
-        // A project's cloud and edge functions, each the call of that function (crate::online_actions).
+        // A project's cloud and edge functions, each the call of that function (crate::action::online).
         for (category, kind, title) in [("Cloud Functions", "cloud_function_call", "Firebase Cloud Function"), (crate::action::online::EDGE, "supabase_edge_function_call", "Supabase Edge Function")] {
             let files: Vec<_> = sources.iter().filter(|f| f.category == category && (q.is_empty() || f.name.to_lowercase().contains(&q))).collect();
             if !files.is_empty() {
@@ -3753,7 +3753,7 @@ pub fn editor(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
                                             let vars: Vec<_> = info.app_vars.iter().chain(&info.page_vars).chain(&info.outputs).chain(info.inputs.iter().map(|i| &i.2)).cloned().collect();
                                             crate::editor::data::custom_classes::editor_ui(ui, c, &info.sources, &vars);
                                         } else if {
-                                            // The actions calling online services draw their own settings (crate::online_actions).
+                                            // The actions calling online services draw their own settings (crate::action::online).
                                             let vars: Vec<_> = info.app_vars.iter().chain(&info.page_vars).chain(&info.constants).chain(&info.outputs).chain(info.inputs.iter().map(|i| &i.2)).cloned().collect();
                                             crate::action::online::editor_ui(ui, c, &project, &vars).is_some()
                                         } {
@@ -4269,7 +4269,7 @@ mod tests {
         assert_eq!(lines("stop_sound", &[]), "soundPlayer?.stop();");
         assert_eq!(lines("clear_signatures", &[("widget", "7")]), "safeSetState(() { _signatures['7']?.clear(); });");
         // Upload Signature of a signature that doesn't exist writes nothing (the original reports it as an error); its
-        // code with one is crate::online_actions's tests'.
+        // code with one is crate::action::online's tests'.
         assert_eq!(lines("upload_signature", &[("widget", "7")]), "");
         let mut clear = new_call(def("clear_signatures").unwrap());
         assert_eq!(problems(&Action::Do(clear.clone()), &project), vec!["{owner} has a Clear Signatures action but no signature fields have been selected.".to_string()]);

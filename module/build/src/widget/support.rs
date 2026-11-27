@@ -1,6 +1,6 @@
 //! What the widgets add to the exported files besides their own code: the imports of a page or component holding
 //! them, the files of lib/core/ they need, the body of widgets.dart and the helpers of the widgets
-//! a project uses (crate::widgets::dart_helpers), with the imports those helpers need.
+//! a project uses (crate::widget::dart_helpers), with the imports those helpers need.
 
 use crate::export::codegen::{dart_str, CodeFile, Names, FF_CORS_PROXIES};
 use crate::core::model::{Kind, Node, Project};
@@ -14,7 +14,7 @@ fn roots(project: &Project) -> impl Iterator<Item = &Node> {
     project.roots().into_iter()
 }
 
-/// Imports of the tree under `root` (`declared`: those its code declared, crate::dart::Call::imports), one per line:
+/// Imports of the tree under `root` (`declared`: those its code declared, crate::core::dart::Call::imports), one per line:
 /// RichText's gestures, the button-style TabBar, the focus border's files, Text's and the styled divider's packages,
 /// the shaders, the data table, the page indicator and the badges package.
 struct TreeImports {
@@ -30,25 +30,25 @@ struct TreeImports {
 
 fn tree_imports(n: &Names, root: &Node, declared: &BTreeSet<&'static str>) -> TreeImports {
     let when = |on: bool, line: String| if on { line } else { String::new() };
-    // The imports are said with tokens («field», crate::codegen::Names::apply).
+    // The imports are said with tokens («field», crate::export::codegen::Names::apply).
     let import = |path: &str| format!("import '{}';\n", n.apply(path));
     TreeImports {
         rich_text: when(uses_kind(root, Kind::RichText), format!("import '{}';\n", super::rich_text::GESTURES_IMPORT)),
-        // TabBarCodeGen.requiredImportsInternal (0x40a5cc), for the button styles (crate::widgets::tab_bar).
+        // TabBarCodeGen.requiredImportsInternal (0x40a5cc), for the button styles (crate::widget::tab_bar).
         tab_bar: when(super::tab_bar::uses_button_tab_bar(root), import(super::tab_bar::BUTTON_TAB_BAR_IMPORT)),
         focus: when(crate::export::codegen::uses_focus_border(root), import("/«support_dir»/«focusable_action_detector_file»") + &import(super::container::STYLED_BORDER_IMPORT)),
         // TextCodeGen.requiredImportsInternal (0x40a73c) and DividerCodeGen.requiredImportsInternal (0x406c60): declared by
-        // the code of a Text (crate::widgets::text) or of a divider whose line isn't solid (crate::widgets::divider).
+        // the code of a Text (crate::widget::text) or of a divider whose line isn't solid (crate::widget::divider).
         declared: [super::text::AUTO_SIZE_IMPORT, super::text::GRADIENT_IMPORT, super::divider::STYLED_IMPORT, super::container::STYLED_BORDER_IMPORT].into_iter()
             // The focus border's imports already hold the styled border's.
             .filter(|import| declared.contains(import) && !(*import == super::container::STYLED_BORDER_IMPORT && crate::export::codegen::uses_focus_border(root)))
             .map(|path| import(path)).collect(),
-        // ShaderWrapperCodeGen.requiredImportsInternal (0x40a0dc): crate::widgets::shader.
+        // ShaderWrapperCodeGen.requiredImportsInternal (0x40a0dc): crate::widget::shader.
         shader: when(super::shader::uses_shaders(root), format!("import '{}';\n", super::shader::IMPORT)),
         // PaginatedDataTableCodeGen.requiredImportsInternal (0x409aa8).
         data_table: when(uses_kind(root, Kind::PaginatedDataTable), import("/«support_dir»/«data_table_file»")),
         page_indicator: when(super::page_view::uses_page_indicator(root), format!("{}\n", super::page_view::PAGE_INDICATOR_IMPORT)),
-        // BadgeCodeGen: the badges package with its prefix (crate::widgets::badge).
+        // BadgeCodeGen: the badges package with its prefix (crate::widget::badge).
         badge: when(uses_kind(root, Kind::Badge), format!("{}\n", super::badge::IMPORT)),
     }
 }
@@ -93,7 +93,7 @@ pub fn referenced_components(root: &Node) -> HashSet<u64> {
         if let Some(q) = &node.inspector.backend {
             for w in [&q.loading, &q.empty] { if w.kind == "Component" && w.component != 0 { referenced.insert(w.component); } }
         }
-        // The component a custom widget's Widget Builder builds (`{{builder:{"component": …}}}`, crate::custom::value_dart).
+        // The component a custom widget's Widget Builder builds (`{{builder:{"component": …}}}`, crate::editor::code::custom::value_dart).
         if node.kind == Kind::CustomWidget {
             for v in node.props.custom_args().values() {
                 if let Some(id) = v.strip_prefix("{{builder:").and_then(|r| r.strip_suffix("}}")).and_then(|j| serde_json::from_str::<serde_json::Value>(j).ok()).and_then(|j| j.get("component")?.as_u64()) {
@@ -180,7 +180,7 @@ pub fn helpers(project: &Project, kinds: &HashSet<Kind>, head: &mut String, body
         // kIsWeb: the WebView's proxy only (the map's helper doesn't read it).
         head.push_str(if kinds.contains(&Kind::WebView) { "import 'package:flutter/foundation.dart' show Factory, kIsWeb;\nimport 'package:flutter/gestures.dart';\n" } else { "import 'package:flutter/foundation.dart' show Factory;\nimport 'package:flutter/gestures.dart';\n" });
     }
-    // The Language Selector's flags (crate::widgets::language_selector).
+    // The Language Selector's flags (crate::widget::language_selector).
     if kinds.contains(&Kind::LanguageSelector) {
         body.push_str(&n.apply(include_str!("language_flags.dart")));
     }
@@ -222,12 +222,12 @@ pub fn helpers(project: &Project, kinds: &HashSet<Kind>, head: &mut String, body
         body.push_str(&n.apply(super::dart_helpers::PDF_HELPER).replace("/*FF_CORS_PROXIES*/", &proxies.join(", ")));
     }
     // ChatPage and GenUI Chat (FullChat), a ChatPreview's time from a DateTime variable (chatTime), AdBanner
-    // (FlutterFlowAdBanner and ffAdMobInitialize): crate::widgets::chat, crate::widgets::embed.
+    // (FlutterFlowAdBanner and ffAdMobInitialize): crate::widget::chat, crate::widget::embed.
     if kinds.contains(&Kind::ChatPage) {
         head.push_str(&n.apply("import '«theme_file»';\n"));
         body.push_str(&n.apply(super::dart_helpers::CHAT_HELPER));
     }
-    // GenUI Chat and MuxBroadcast: their looks and local behaviour (crate::widgets::genui_chat, mux_panel).
+    // GenUI Chat and MuxBroadcast: their looks and local behaviour (crate::widget::genui_chat, mux_panel).
     if kinds.contains(&Kind::GenUIChat) {
         body.push_str(&n.apply(super::genui_chat::HELPER));
     }

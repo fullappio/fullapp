@@ -307,7 +307,7 @@ dossier d'archives `<id>.zip` avec le cache des médias en `<zips>/../template-a
 source ~/.cargo/env
 export CARGO_INCREMENTAL=0
 cargo build --workspace                                # binaire target/debug/fullapp
-cargo test --workspace --no-fail-fast                  # suite complète de l’espace de travail
+cargo test --workspace --no-fail-fast                  # suite complète (1 931 tests au 27/11)
 cargo test -p fullapp-build settings_parity            # porte des états de parité
 
 # Mac : porte T5 (code Flutter exporté) et page de suivi

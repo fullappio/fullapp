@@ -1,7 +1,7 @@
 use super::{field_frame, frame, glyph, icon, lucide, lucide_light, regular, semibold, text, text_at, Border, BODY, EDITOR_FIELD_BORDER, FIELD_BORDER,
     MENU_HIGHLIGHT, MUTED, PANEL, POPUP_BORDER, TEXT};
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Key, Rect, Response, Sense, Stroke, StrokeKind, Ui};
-use fullapp_ui::chrome;
+use crate::chrome;
 
 fn paint_select_box(ui: &Ui, rect: Rect, shown: &str, color: Color32) {
     ui.painter().with_clip_rect(rect.shrink(1.0)).text(pos2(rect.left() + 11.0, rect.center().y), Align2::LEFT_CENTER, shown, regular(BODY), color);

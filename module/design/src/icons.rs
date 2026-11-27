@@ -512,7 +512,7 @@ pub fn lucide(p: &Painter, c: Pos2, size: f32, name: &str, color: Color32) {
 /// The interface font (Build's Inter) at a weight: 400 regular, 500 semibold, 600 bold. Sizes
 /// are the kit's (`fullapp_ui::BODY_SIZE`, `LABEL_SIZE`…).
 pub fn ui_font(size: f32, weight: u16) -> FontId {
-    use fullapp_ui;
+    use fullapp_ui as ui;
     let family = match weight {
         0..=449 => ui::body_family(),
         450..=549 => ui::semibold_family(),

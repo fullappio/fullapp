@@ -2,7 +2,7 @@
 //! (evidence/settings-parite-20261121/flutterflow/02-project-setup/08-best-practices, 1600×1000): the practices
 //! written for this project and for the person, then FullApp's three practices (Typed data, Error states,
 //! Environments), each at Off, Guide, Warn or Block, with « Just for me: Guide » while the project says Off.
-//! What the levels do is in crate::best_practices_rules.
+//! What the levels do is in crate::setting::project_setup::best_practice::rules.
 use crate::studio::FlowApp;
 use crate::setting::project_setup::best_practice::rules::{self as rules, Custom, Level, Personal};
 use fullapp_ui::control::{self as kit, regular, bold, ACCENT, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, NOTE, PANEL, TEXT, WIDE};

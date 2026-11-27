@@ -842,7 +842,7 @@ pub(crate) fn variable_popup(ui: &mut Ui, opener: &Response, anchor: egui::Pos2,
 
 fn visibility(editor: &mut Editor, ui: &mut Ui, choices: &[crate::core::bindings::Choice]) {
     let Some(mut opacity) = editor.page().map(|p| p.opacity.clone()) else { return };
-    // The row's look is the widgets' (crate::opacity); its menu is page_panel::opacity_variable.
+    // The row's look is the widgets' (crate::editor::property::opacity); its menu is page_panel::opacity_variable.
     crate::editor::property::opacity::ui(ui, &mut opacity, choices);
     if let Some(pg) = editor.page_mut() { if pg.opacity != opacity { pg.opacity = opacity; } }
 }
@@ -1172,7 +1172,7 @@ mod tests {
     }
 
     /// The page SecondPage of a blank project, selected, then `steps` played (as golden/settings_parity/proprietes-01-page).
-    fn play(steps: &str) -> (FlowApp, Vec<String>) {
+    fn play(steps: &str) -> (Box<dyn crate::studio::window::Window>, Vec<String>) {
         let json = format!(r#"{{"capture": "x/page-panel-test", "panel": "explorer", "select": "page", "project": {{"pages": ["SecondPage"], "page_title": "Page Title", "folders": [{{"name": "pages", "pages": ["HomePage"], "open": false}}], "open": "SecondPage"}}, "steps": {steps}}}"#);
         let (app, shown) = crate::gate::settings_parity::play_json(&json);
         (app, shown.into_iter().map(|(_, t)| t).collect())

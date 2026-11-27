@@ -185,7 +185,7 @@ pub fn alignment(ui: &mut Ui, salt: impl std::hash::Hash, value: &mut Option<(f3
 
 /// The X / Y fields, the reset and the grid of an alignment in `area` (122 high: X's line 13 under its top, the
 /// fields and the grid 27 under it), as the Alignment section draws them; a Container's Child Alignment and a Stack's
-/// Default Child Alignment too (crate::layout_props).
+/// Default Child Alignment too (crate::editor::property::layout_props).
 pub(crate) fn alignment_area(ui: &mut Ui, id: egui::Id, area: Rect, value: &mut Option<(f32, f32)>) {
     let top = area.top();
     let left = area.left();

@@ -491,7 +491,7 @@ class _«calendar»State extends State<«calendar»> {
 pub const GOOGLE_MAP_BUILD: &str = "  Widget build(BuildContext context) => SizedBox(\n        width: widget.width,\n        height: widget.height,\n        child: gm.GoogleMap(";
 pub const GOOGLE_MAP_DEMO_BUILD: &str = "  Widget build(BuildContext context) => SizedBox(\n        width: widget.width,\n        height: widget.height,\n        child: kDemoGoogleMap ? DemoGoogleMap(lat: widget.lat, lng: widget.lng, zoom: widget.zoom, markers: widget.markers, onMarkerTap: widget.onMarkerTap) : gm.GoogleMap(";
 
-/// The local backend's demonstration map (crate::local_backend): streets and blocks drawn around the centre, the
+/// The local backend's demonstration map (crate::run::local_backend): streets and blocks drawn around the centre, the
 /// markers where they are, and how to show Google's map. WEB_KEY, ANDROID_KEY, IOS_KEY: whether each has a key.
 pub const GOOGLE_MAP_DEMO: &str = r##"
 /// Whether this platform has no Google Maps API key: the map is FullApp's demonstration map (Settings › Google Maps).
@@ -1009,7 +1009,7 @@ class _«pdf_viewer»State extends State<«pdf_viewer»> {
 }
 "#;
 
-/// ChatPage and GenUI Chat (crate::widgets::chat), written when the project uses one. FlutterFlow's own chat runs on
+/// ChatPage and GenUI Chat (crate::widget::chat), written when the project uses one. FlutterFlow's own chat runs on
 /// online services the export doesn't write (the group chat on the project's Firebase: ChatManager, FFChatPage and
 /// the `chats` / `chat_messages` collections; GenUI Chat's agent on Firebase AI Logic). This is the chat's look as the
 /// canvas draws it: two sample bubbles, the user's in Bubble Color, and the message input with the Input hint. A
@@ -1152,7 +1152,7 @@ String «chat_time»(DateTime? dateTime) {
 }
 "#;
 
-/// AdBanner (crate::widgets::embed): the original's FlutterFlowAdBanner (flutter_flow_ad_banner_template.dart) on
+/// AdBanner (crate::widget::embed): the original's FlutterFlowAdBanner (flutter_flow_ad_banner_template.dart) on
 /// google_mobile_ads, written when the project uses one, with the SDK's start-up (`adMobInitialize`, called by
 /// main.dart: MobileAds.instance.initialize() and the original's adMobUpdateRequestConfiguration of admob_util).
 /// Differences, kept on purpose: the banner sits in a SizedBox of the widget's size (the original's loading box takes

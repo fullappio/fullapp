@@ -1,4 +1,4 @@
-//! The checks and the Dart of crate::action_exports's actions.
+//! The checks and the Dart of crate::action::export's actions.
 
 use super::*;
 
@@ -193,7 +193,7 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
                 v.push("Razorpay Payment action for {owner} cannot be used if Razorpay integration is not enabled.".into());
             }
         }
-        // On the local backend, purchases are simulated in the app (crate::local_backend).
+        // On the local backend, purchases are simulated in the app (crate::run::local_backend).
         "revenuecat" if !setting::revenuecat::ENABLED.on(p) && !crate::run::local_backend::services(p) => v.push("RevenueCat action for {owner} cannot be used if RevenueCat integration is not enabled.".into()),
         "admob" => {
             if !setting::admob::ENABLED.on(p) {
@@ -204,7 +204,7 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
             }
         }
         "gemini" => {
-            // The original 7.2.44 has no Gemini settings page: the keys are Dev Environments values (crate::integrations).
+            // The original 7.2.44 has no Gemini settings page: the keys are Dev Environments values (crate::setting::integration).
             v.extend(crate::setting::integration::gemini_errors(p).into_iter().map(String::from));
         }
         "ai_agent" | "image_gen" | "video_gen" | "text_to_speech" | "speech_to_text" => {
@@ -544,7 +544,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
             } else {
                 format!("await uploadSupabaseStorageFiles(bucketName: {}, selectedFiles: selectedMedia,)", dart_str(&setting::supabase::BUCKET.get(p)))
             };
-            // The file, kept for a Form's rule too (crate::form_validation::KEEP: `_values['<widget>']`, read by Validate Form).
+            // The file, kept for a Form's rule too (crate::editor::property::form_validation::KEEP: `_values['<widget>']`, read by Validate Form).
             let rule = c.get(crate::editor::property::form_validation::KEEP).trim().parse::<u64>().ok().filter(|_| !block);
             let keep = match rule {
                 _ if block => format!(" {uploaded_file_urls}['{out}'] = {out};", uploaded_file_urls = g.names.uploaded_file_urls),
@@ -575,7 +575,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
         ],
         // Trigger Push Notification (pool 0x6a3b0…0x6a3e0): triggerPushNotification, the users being every user.
         "trigger_push_notification" => {
-            // On the local backend nothing sends notifications: the app shows it (crate::local_backend).
+            // On the local backend nothing sends notifications: the app shows it (crate::run::local_backend).
             if crate::run::local_backend::simulates_push(p) {
                 return Some(vec![format!("await LocalBackend.simulatedPush(context, {}, {});", t("title"), t("message"))]);
             }

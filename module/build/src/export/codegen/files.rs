@@ -74,7 +74,7 @@ pub(super) fn unfinished_files(project: &Project) -> Vec<CodeFile> {
     let mut v = vec![main_file(project), app_state_file(project), theme_file(project), util_file(project), widgets_file(project)];
     // The files of lib/core/ the widgets need.
     v.extend(crate::widget::support::files(project));
-    // page_file and component_file, reusing the files whose inputs didn't change (crate::gen_cache).
+    // page_file and component_file, reusing the files whose inputs didn't change (crate::export::gen_cache).
     let (pages, components) = crate::export::gen_cache::tree_files(project);
     v.extend(pages);
     v.extend(components);
@@ -151,7 +151,7 @@ pub(super) fn unfinished_files(project: &Project) -> Vec<CodeFile> {
     v.push(app_events_file(project));
     v.push(crate::editor::data::variable_sources::export_file(project));
     v.extend(crate::editor::property::inspector_export::files(project));
-    // INTEGRATIONS: SQLite's manager and queries, … (crate::integrations).
+    // INTEGRATIONS: SQLite's manager and queries, … (crate::setting::integration).
     v.extend(crate::setting::integration::export_files(project));
     v.extend(crate::editor::data::sources::export_files(project));
     v.extend(crate::action::online::export_files(project));
@@ -179,9 +179,9 @@ pub(super) fn unfinished_files(project: &Project) -> Vec<CodeFile> {
     // Also what FlutterFlow's util file gives the custom code written against it (`Uint8List`, `jsonDecode`, `min`).
     for file in &mut v {if file.path == util {file.text.insert_str(0,"export '/app_events/app_events.dart';\nexport 'internationalization.dart';\nexport '/environment_values.dart';\nexport 'variable_sources.dart';\nexport 'inspector_runtime.dart';\nexport 'lat_lng.dart';\nexport 'dart:typed_data' show Uint8List;\nexport 'dart:convert' show jsonEncode, jsonDecode;\nexport 'dart:math' show min, max;\n");}}
     if web_image_proxy.is_some() { for file in &mut v { if file.path == util { file.text.insert_str(0, "export 'web_image_proxy.dart';\n"); } } }
-    // The custom code's own files, imported where the generated code names their classes (crate::sources).
+    // The custom code's own files, imported where the generated code names their classes (crate::editor::data::sources).
     crate::editor::data::sources::import_code_files(project, &mut v);
-    // The local backend's simulated services (purchases, notifications) for the pages' actions (crate::local_backend).
+    // The local backend's simulated services (purchases, notifications) for the pages' actions (crate::run::local_backend).
     if crate::run::local_backend::any(project) { for file in &mut v { if file.path == util { file.text.insert_str(0, "export '/backend/local_backend.dart' show LocalBackend;\n"); } } }
     // Settings › Google Analytics: logFirebaseEvent for the pages' and components' code.
     // Not when the actions' support library already exports it: a second export makes its imports unnecessary.

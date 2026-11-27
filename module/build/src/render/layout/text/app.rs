@@ -1,4 +1,4 @@
-//! The canvas's text engine: SkParagraph (`crate::text_engine::skia`, decision 3 of 17/11) with the app's fonts.
+//! The canvas's text engine: SkParagraph (`crate::render::text_engine::skia`, decision 3 of 17/11) with the app's fonts.
 //! A span names its family as the theme does (`Inter`); like `GoogleFonts.inter(fontWeight:)` in the app, the
 //! closest variant is loaded and the span becomes `Inter_600` with `Inter` as fallback. A font not on disk yet never
 //! blocks a frame: it is downloaded in the background and the span keeps its plain family meanwhile (the platform's

@@ -2,7 +2,7 @@ use super::{ColorRef, TextLook, PROJECT_FORMAT};
 use serde_json::{json, Value};
 
 /// Bring a saved project's JSON to this build's layout in memory, in place: a newer format is refused, each format
-/// step runs, then compact widget trees (format 2 and later) are filled back from their templates (crate::storage).
+/// step runs, then compact widget trees (format 2 and later) are filled back from their templates (crate::core::storage).
 pub fn upgrade(v: &mut serde_json::Value) -> Result<(), String> {
     if upgrade_keeping_trees(v)? {
         crate::core::storage::expand_project(v)?;
@@ -43,7 +43,7 @@ pub fn upgrade_keeping_trees(v: &mut serde_json::Value) -> Result<bool, String> 
         crate::core::storage::each_widget(v, &mut barcode_to_format_7);
     }
     // Format 7 → 8: the defaults and choice labels the « Widgets » parity took from the original; an older widget that
-    // left one out keeps format 7's (crate::storage::upgrade_to_format_8).
+    // left one out keeps format 7's (crate::core::storage::upgrade_to_format_8).
     if format < 8 {
         crate::core::storage::each_widget(v, &mut |w| crate::core::storage::upgrade_to_format_8(w, format >= 2));
     }
@@ -60,7 +60,7 @@ thread_local! {
 }
 
 /// The project setting that held the code style of phase 4 (« FlutterFlow » or « Standard »): an older project's
-/// value is read and dropped when it is opened (crate::model, format step 6 → 7).
+/// value is read and dropped when it is opened (crate::core::model, format step 6 → 7).
 pub const OLD_CODE_STYLE_SETTING: &str = "export.code_style";
 
 /// The bindings a SlidableListTile of format 1 or 2 kept without showing or exporting them, which the ListTile's
@@ -123,7 +123,7 @@ pub const BARCODE_NEW_TEXT: &str = "123456789012";
 /// A Barcode's value until format 7, the original's: written into the older Barcodes that had no value of their own.
 const BARCODE_OLD_VALUE: &str = "https://flutterflow.io/";
 
-/// Format 6 → 7 (crate::model::upgrade), on a widget as saved: a Barcode that showed the old default value (no
+/// Format 6 → 7 (crate::core::model::upgrade), on a widget as saved: a Barcode that showed the old default value (no
 /// Barcode Value of its own, none from a variable, no older Data read instead) keeps it, written into its own value;
 /// a new Barcode starts with `NEW_VALUE`.
 pub fn barcode_to_format_7(node: &mut serde_json::Value) {

@@ -1815,7 +1815,7 @@ pub fn export_file(p: &Project) -> crate::export::codegen::CodeFile {
     let firestore_query = crate::editor::property::inspector_export::uses_firestore(p);
     let location = uses_global(p, "Current Device Location");
     let supabase = auth && crate::core::project_setting::auth::TYPE.str(p) == "Supabase" && crate::core::project_setting::supabase::ENABLED.on(p);
-    // The actions calling Firebase (Cloud Functions, Storage, chat) need it initialised too (crate::online_actions).
+    // The actions calling Firebase (Cloud Functions, Storage, chat) need it initialised too (crate::action::online).
     let firebase_actions = crate::action::online::uses_firebase(p) || crate::action::export::uses_firebase(p);
     if remote || firebase_auth || firestore_query || firebase_actions { text.insert_str(0, "import 'package:firebase_core/firebase_core.dart';\n"); }
     if remote { text.insert_str(0, "import 'package:firebase_remote_config/firebase_remote_config.dart';\n"); }
@@ -1852,7 +1852,7 @@ pub fn export_file(p: &Project) -> crate::export::codegen::CodeFile {
         text.push_str("    } catch (error) { debugPrint('Remote Config uses in-app defaults: $error'); }\n");
     }
     if revenue {
-        // Settings › RevenueCat: the key of the platform, the debug logs, when the plans load (crate::payments).
+        // Settings › RevenueCat: the key of the platform, the debug logs, when the plans load (crate::setting::integration::payment::model).
         text.push_str(&crate::setting::integration::payment::model::revenuecat_init(p));
     }
     text.push_str("    notifyListeners();\n  }\n");

@@ -1,4 +1,4 @@
-//! Tests of the files' assembly; the widgets' exports are tested in crate::widgets::export_tests.
+//! Tests of the files' assembly; the widgets' exports are tested in crate::widget::export_tests.
 
 use super::*;
 use crate::core::project_setting as setting;
@@ -550,7 +550,7 @@ fn the_exported_code_has_no_earlier_name() {
     assert!(found.is_empty(), "earlier names in the exported code:\n{}", found.join("\n"));
 }
 
-/// The time of a whole generation of the 11 projects of T5, without the cache (crate::gen_cache), and the share of
+/// The time of a whole generation of the 11 projects of T5, without the cache (crate::export::gen_cache), and the share of
 /// `standard::finish` (PLAN_CODE_PROPRE.md, phase 6c): `cargo test generation_timing -- --ignored --nocapture`.
 #[test]
 #[ignore = "timing measurement (--nocapture)"]
@@ -595,7 +595,7 @@ fn t5_projects() -> Vec<(String, Project)> {
 /// export (`standard::finish`), no file it writes (the person's custom code aside) says FlutterFlow's forms that a
 /// pass used to turn into Flutter's: the theme by `AppTheme.of(context)`, the app state by `AppState()`, the texts by
 /// `getText(…)`, the language by `AppLocalizations`. And no mark of a value a build reads (`/*@state x*/`,
-/// crate::codegen::state_access) is left in the export.
+/// crate::export::codegen::state_access) is left in the export.
 #[test]
 fn the_generator_writes_the_exported_forms() {
     let mut found = vec![];

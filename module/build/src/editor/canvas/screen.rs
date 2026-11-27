@@ -214,7 +214,7 @@ pub struct ScreenOut {
     pub app_bar: Option<Rect>,
     pub drawer_button: Option<Rect>,
     pub end_drawer_button: Option<Rect>,
-    /// The T6 rows of the body's boxes (crate::layout::dump) and Flutter's constraint errors met laying it out.
+    /// The T6 rows of the body's boxes (crate::render::layout::dump) and Flutter's constraint errors met laying it out.
     pub rows: Vec<crate::render::layout::dump::Row>,
     pub errors: Vec<crate::render::layout::LayoutError>,
     /// Flutter's overflow reports for the body (`layout::dump::overflows`).
@@ -343,7 +343,7 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
         if let Some(ab) = &page.app_bar {
             // The bar's own Toolbar Height (or AppBar Height) when set — 0 leaves only the status
             // bar in its colour — else the App Bar settings' height.
-            // Its bottom section and a collapsible bar's expanded height too (crate::app_bar::canvas_heights).
+            // Its bottom section and a collapsible bar's expanded height too (crate::editor::property::app_bar::canvas_heights).
             let (h, bottom_h) = crate::editor::property::app_bar::canvas_heights(ab, crate::setting::visual::number(a.project, &setting::appbar::HEIGHT, 56.0, 40.0, 120.0), a.viewport.y);
             let (h, bottom_h) = (h * s, bottom_h * s);
             let bar = Rect::from_min_max(screen.min, pos2(screen.right(), screen.top() + status_h + h + bottom_h));
@@ -420,7 +420,7 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
                 // original's title starts 72 dp in (AppointmentDetailPage capture, 2026-11-15).
                 x += 56.0 * s;
             }
-            // Centred, after the leading button, or in its flexible space (crate::app_bar::title_anchor).
+            // Centred, after the leading button, or in its flexible space (crate::editor::property::app_bar::title_anchor).
             let (at, align) = crate::editor::property::app_bar::title_anchor(ab, row, bar, x, s);
             let other_title = ab.title_widget.as_deref().filter(|t| t.kind != Kind::Text);
             if let (true, Some(title)) = (toolbar, other_title) {
@@ -434,7 +434,7 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
                 out.slots.extend(draw_slot(&slot_cx, title, c, origin, true).1);
                 clip.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("app_bar_title_rect", page.id)), Rect::NOTHING));
             } else if toolbar {
-                // The title is a Text widget (crate::app_bar_title): its own style, colour, shadows…; « [Text Widget] »
+                // The title is a Text widget (crate::editor::property::app_bar_title): its own style, colour, shadows…; « [Text Widget] »
                 // while empty. Its box is kept for the canvas to select it.
                 let drawn = crate::editor::property::app_bar_title::paint(&clip, a.project, ab, at, align, s, a.dark, tc);
                 clip.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("app_bar_title_rect", page.id)), drawn.unwrap_or(Rect::NOTHING)));
@@ -609,7 +609,7 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
 
     // Floating action button
     if let Some(page) = a.page {
-        // Round, in its colour, its Icon centred (crate::page_elements, 66-fab/01-ajout).
+        // Round, in its colour, its Icon centred (crate::editor::left::page_elements, 66-fab/01-ajout).
         if let Some(f) = crate::editor::left::page_elements::paint_fab(&clip, body, s, page, a.project, a.dark) { out.fab = Some(f); }
     }
     out

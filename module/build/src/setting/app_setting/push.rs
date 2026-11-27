@@ -53,7 +53,7 @@ pub fn issues(p: &Project) -> Vec<(u8, String)> {
         v.push((2, ERROR_CONFIG.into()));
     }
     // Deploy (the Firebase functions) needs the person's Firebase account: the functions are never deployed from here.
-    // On the local backend, notifications are shown in the app instead (crate::local_backend).
+    // On the local backend, notifications are shown in the app instead (crate::run::local_backend).
     if !crate::run::local_backend::services(p) { v.push((2, ERROR_NOT_DEPLOYED.into())); }
     v
 }
@@ -76,7 +76,7 @@ pub fn util_dart(p: &Project, util: &str) -> String {
 }
 
 /// Whether the action editor shows a parameter: Trigger Push Notification's Scheduled Time only while Allow
-/// Scheduling is on (crate::actions' editors).
+/// Scheduling is on (crate::action' editors).
 pub fn param_shown(p: &Project, action: &str, key: &str) -> bool {
     !(action == "trigger_push_notification" && key == "scheduled_time") || scheduling(p)
 }

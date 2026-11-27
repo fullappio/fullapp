@@ -1,6 +1,6 @@
 //! Dart read as tokens, with their brackets matched: what the passes of lot 4i (PLAN_CODE_PROPRE.md phase 4) need to
-//! find an expression's extent in the code the generator writes (crate::codegen::standard_const,
-//! crate::codegen::widget_rules). Not a parser: identifiers, numbers, strings (one token each, interpolations
+//! find an expression's extent in the code the generator writes (crate::export::codegen::standard_const,
+//! crate::export::codegen::widget_rules). Not a parser: identifiers, numbers, strings (one token each, interpolations
 //! included), and one token per other character; comments and spaces are left out.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -1,4 +1,4 @@
-//! `pubspec.yaml`: the dependencies (the packages the widgets and actions used need, crate::widgets::WidgetSpec::packages),
+//! `pubspec.yaml`: the dependencies (the packages the widgets and actions used need, crate::widget::WidgetSpec::packages),
 //! the assets and the shaders.
 
 use super::*;
@@ -169,7 +169,7 @@ pub(super) const PACKAGES: &[Pkg] = &[
     Pkg { name: "internet_file", version: "1.2.0", export: "", actions: &[] },
     // The original's Tooltip package and version (Project Dependencies, round16/deps).
     // The original's Badge package and version (Project Dependencies, round16/deps), imported with its prefix
-    // (crate::widgets::badge::IMPORT).
+    // (crate::widget::badge::IMPORT).
     Pkg { name: "badges", version: "2.0.2", export: "", actions: &[] },
     // FlutterFlowDropDown's package (its menu under the field, height limit, offset, search, multi select), at the
     // version FlutterFlow pins.

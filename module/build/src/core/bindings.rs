@@ -470,7 +470,7 @@ pub fn resolve_in(props: &WidgetProps, project: Option<&Project>, rt: &Runtime, 
         match key.as_str() {
             "text" => *resolved.text_mut() = value.into(), "label" => *resolved.label_mut() = value.into(),
             "hint" => *resolved.hint_mut() = value.into(), "image_path" => *resolved.image_path_mut() = value.into(),
-            // A ChatPreview's Time (crate::widgets::chat::time).
+            // A ChatPreview's Time (crate::widget::chat::time).
             "chat_time" => { resolved.spec.insert("time".into(), value); }
             "icon" => if !value.trim().is_empty() { *resolved.icon_mut() = value.into() },
             "visible" | "checked" | "flex_horizontal" => if let Ok(value) = value.parse::<bool>() {

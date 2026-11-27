@@ -146,7 +146,7 @@ enum Slot {
     PageDispose,
     Flow(Trigger),
     Callback(String),
-    /// « On Shortcut Press » with its keys (`shortcutInfo.keyboardKeys`, crate::shortcuts).
+    /// « On Shortcut Press » with its keys (`shortcutInfo.keyboardKeys`, crate::action::shortcuts).
     Shortcut(Vec<u64>),
 }
 
@@ -285,7 +285,7 @@ pub fn import(project: &mut Project, files: &BTreeMap<String, String>, keys: &Ke
         let builders = reader.builder_values();
         (targets, blocks, conditions, generated, builders, form_errors, std::mem::take(&mut reader.outcome))
     };
-    // The actions a Form's rules run when they fail (On Validation Error), kept on the rules (crate::form_validation).
+    // The actions a Form's rules run when they fail (On Validation Error), kept on the rules (crate::editor::property::form_validation).
     for (form, field, actions) in form_errors {
         let Some(n) = node_mut(project, form) else { continue };
         let mut rules = crate::editor::property::form_validation::rules(&n.props);

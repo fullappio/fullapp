@@ -1,7 +1,7 @@
 //! Turns a project into a Flutter project's source files (what "View Code" and "Download Code" show).
 //!
 //! Only the assembly of the files lives here, one module per file or group of files; the code of each widget is its
-//! registry entry's (crate::widgets), written inside the common wrappers of `tree::Gen`.
+//! registry entry's (crate::widget), written inside the common wrappers of `tree::Gen`.
 
 use crate::core::model::*;
 

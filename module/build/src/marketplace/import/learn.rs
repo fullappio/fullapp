@@ -657,7 +657,7 @@ pub fn cli(args: &crate::cli::Args) -> Result<(), String> {
     match action {
         "learn" => {
             let out = args.path("--out")
-                .unwrap_or_else(|| Fscrate::repo::root().join("module/build/src/marketplace/import"));
+                .unwrap_or_else(|| crate::repo::root().join("module/build/src/marketplace/import"));
             let (schema, tags, stats) = learn(root)?;
             std::fs::write(out.join("schema.json"), &schema).map_err(|e| e.to_string())?;
             std::fs::write(out.join("legacy_tags.json"), &tags).map_err(|e| e.to_string())?;

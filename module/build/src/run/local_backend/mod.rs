@@ -528,7 +528,7 @@ pub fn settings_block(ui: &mut egui::Ui, p: &mut Project, for_supabase: bool) {
 /// `fullapp --local-backend status|install|start|stop`: what the local Firebase finds, installs what it lacks, starts
 /// the emulators (they keep running) or stops them.
 /// A template named on the command line: an archive of « Download Project YAMLs » files, else a template of the local
-/// marketplace by its identifier (crate::marketplace_import).
+/// marketplace by its identifier (crate::marketplace::import).
 fn template_project(template: &str) -> Result<(crate::core::model::Project, crate::import::flutterflow::Report), String> {
     if template.ends_with(".zip") {
         return crate::marketplace::template_page::import_archive(std::path::Path::new(template));

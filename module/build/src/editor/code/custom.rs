@@ -54,7 +54,7 @@ pub fn ty(name: &str, list: bool, nullable: bool) -> String {
 }
 
 pub fn string_dart(value: &str, project: &Project) -> String {
-    // A value set from a variable source (crate::bindings::bound_value), as text.
+    // A value set from a variable source (crate::core::bindings::bound_value), as text.
     if let Some(b) = crate::core::bindings::bound(value) {
         return format!("({}).toString()", crate::editor::data::variable_sources::dart(&b, project));
     }
@@ -231,7 +231,7 @@ pub fn new_file(project: &Project, category: &str) -> SourceFile {
     file
 }
 /// The original's import block over a new custom function (orig/08-custom-items/03), said with tokens
-/// (crate::codegen::Names::apply).
+/// (crate::export::codegen::Names::apply).
 pub const FUNCTION_IMPORTS: &str = "import 'dart:convert';\nimport 'dart:math' as math;\n\nimport 'package:flutter/material.dart';\nimport 'package:google_fonts/google_fonts.dart';\nimport 'package:intl/intl.dart';\nimport 'package:timeago/timeago.dart' as timeago;\nimport '/«support_dir»/custom_functions.dart';\nimport '/«support_dir»/lat_lng.dart';\nimport '/«support_dir»/place.dart';\nimport '/«support_dir»/uploaded_file.dart';\nimport '/backend/schema/structs/index.dart';\nimport '/«support_dir»/«builtin_enums_file»';\nimport '/backend/sqlite/sqlite_manager.dart';\n\n";
 const BELOW: &str = "  /// MODIFY CODE ONLY BELOW THIS LINE\n";
 const ABOVE: &str = "  /// MODIFY CODE ONLY ABOVE THIS LINE\n";
@@ -481,7 +481,7 @@ pub fn project_errors(project: &Project) -> Vec<String> {
         .chain(project.components.iter().map(|c| (&c.name, &c.root)))
     {
         root.walk(&mut |n| {
-            // A Custom Widget without a definition or a size (crate::widgets::custom_widget), said with where it is:
+            // A Custom Widget without a definition or a size (crate::widget::custom_widget), said with where it is:
             // its name alone was empty for a new one (": Dimensions not specified…").
             let at = format!("{owner} › {} #{}", n.display_name(), n.id);
             if let Some(error) = crate::widget::custom_widget::missing_definition(project, n) {
@@ -566,7 +566,7 @@ pub fn value_dart(value: &str, p: &Parameter, project: &Project) -> String {
 
 fn value_dart_raw(value: &str, p: &Parameter, project: &Project) -> String {
     let n = &crate::export::codegen::Names::STANDARD;
-    // A value set from a variable source (crate::bindings::bound_value).
+    // A value set from a variable source (crate::core::bindings::bound_value).
     if let Some(mut b) = crate::core::bindings::bound(value) {
         // A list item's field given to a typed parameter (an int, a double, a switch): read as that type, not as text
         // (Kumquat's SlidingTile took `unreadCount` as a String).
@@ -582,7 +582,7 @@ fn value_dart_raw(value: &str, p: &Parameter, project: &Project) -> String {
         let key = key.trim();
         // A callback written where it is given (`actions::inline_callback`): its Dart.
         if let Some(code) = key.strip_prefix("dart:") { return code.to_string(); }
-        // A Widget Builder (crate::ff_import::Reader::widget_builder): a closure building its component, its
+        // A Widget Builder (crate::import::flutterflow::Reader::widget_builder): a closure building its component, its
         // arguments the builder's parameters.
         if let Some(spec) = key.strip_prefix("builder:").and_then(|j| serde_json::from_str::<serde_json::Value>(j).ok()) {
             let Some(c) = spec.get("component").and_then(serde_json::Value::as_u64).and_then(|id| project.components.iter().find(|c| c.id == id)) else { return "() => const SizedBox()".into() };
@@ -626,8 +626,8 @@ fn value_dart_raw(value: &str, p: &Parameter, project: &Project) -> String {
             let passed: String = params.iter().map(|p| format!(", {p}: {p}")).collect();
             return format!("({}) async {{ await {}(context{passed}); }}", params.join(", "), crate::action::block_callee(project, &block.name, block.page));
         }
-        // A code expression (crate::code_expr): its names read as `{{name}}` is; one that can't be read is an error of
-        // the project (crate::diagnostics), written null.
+        // A code expression (crate::action::code_expr): its names read as `{{name}}` is; one that can't be read is an error of
+        // the project (crate::core::diagnostics), written null.
         if let Some(source) = crate::action::code_expr::of_key(key) {
             return match crate::action::code_expr::parse(source) {
                 Ok(e) => crate::action::code_expr::dart(&e, &|name: &str| value_dart(&format!("{{{{{name}}}}}"), &Parameter::default(), project)),

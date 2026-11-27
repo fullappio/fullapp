@@ -79,7 +79,7 @@ const LINE: f32 = 16.0;
 // ------------------------------------------------------------------------------------------------ the settings
 
 /// The settings Web Deployment shares with Platforms › Advanced Web Settings: one value for the project, whatever the
-/// environment (crate::platform_settings reads them).
+/// environment (crate::setting::platform_settings reads them).
 pub fn platform_shared(field: &setting::Key) -> bool {
     [setting::web::URL_STRATEGY.name(), setting::web::CORS_PROXY.name(), setting::web::CORS_PROXY_URL.name(), setting::web::EMOJI.name(),
         setting::web::BUNDLE_CANVASKIT.name(), setting::web::CANVASKIT_BASE_URL.name(), setting::web::WASM.name()].contains(&field.name())

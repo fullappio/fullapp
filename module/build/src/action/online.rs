@@ -17,7 +17,7 @@ use crate::editor::data::sources::SourceFile;
 use crate::core::project_setting as setting;
 use serde_json::Value;
 
-/// The action kinds of this module (crate::actions::CATALOG).
+/// The action kinds of this module (crate::action::CATALOG).
 pub const KINDS: &[&str] = &["cloud_function_call", "supabase_edge_function_call", "supabase_rpc_call", "delete_data", "cancel_streaming_response", "generate_current_page_link", "group_chat"];
 
 /// The source category of a project's Supabase Edge Functions (Cloud Functions tab, "Supabase Edge Functions").
@@ -30,7 +30,7 @@ pub const FIREBASE_SETUP: &str = "In order to use Firebase in your app, you will
 pub const CHAT_TYPES: &[&str] = &["Create Group Chat", "Add Group Members", "Remove Group Members"];
 /// Delete Data's destinations: the storage the file was uploaded to.
 pub const DESTINATIONS: &[&str] = &["Firebase Storage", "Supabase Storage"];
-/// The API Call's own params besides its catalogue ones (crate::dsl reads them as its own).
+/// The API Call's own params besides its catalogue ones (crate::ai::dsl reads them as its own).
 pub const API_CALL_EXTRA: &[&str] = &["call", "on_message", "on_error", "on_close", "key"];
 /// Generate Current Page Link's campaign (FFDynamicLinkCampaign): param and label.
 pub const CAMPAIGN: &[(&str, &str)] = &[("campaign_source", "Source"), ("campaign_medium", "Medium"), ("campaign_name", "Name"), ("campaign_term", "Term"), ("campaign_content", "Content")];
@@ -314,7 +314,7 @@ pub fn streaming_query_error(p: &Project, call: &str) -> Option<&'static str> {
 
 // ---------------------------------------------------------------- generated code
 
-/// A value written as custom code arguments are (crate::custom::value_dart).
+/// A value written as custom code arguments are (crate::editor::code::custom::value_dart).
 fn value(c: &ActionCall, key: &str, param: &Parameter, p: &Project) -> String {
     crate::editor::code::custom::value_dart(c.get(key), param, p)
 }
@@ -646,7 +646,7 @@ fn needs(p: &Project) -> Needs {
             _ => {}
         }
     }
-    // Upload/Save Media uploads to Firebase Storage with the signature's helpers (crate::action_exports).
+    // Upload/Save Media uploads to Firebase Storage with the signature's helpers (crate::action::export).
     if crate::action::export::uses_media(p) && crate::action::export::media_to_firebase(p) {
         n.firebase_storage = true;
     }
@@ -654,7 +654,7 @@ fn needs(p: &Project) -> Needs {
     n
 }
 
-/// Whether the app needs Firebase initialised for these actions (crate::variable_sources initialises it).
+/// Whether the app needs Firebase initialised for these actions (crate::editor::data::variable_sources initialises it).
 pub fn uses_firebase(p: &Project) -> bool {
     let n = needs(p);
     n.cloud_functions || n.firebase_storage || n.chat
@@ -754,7 +754,7 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
     if n.firebase_storage {
         v.push(CodeFile { path: "lib/backend/firebase_storage/storage.dart".into(), text: FIREBASE_STORAGE.into() });
     }
-    // upload_data.dart: the signature's upload and Upload/Save Media's (crate::action_exports::MEDIA_UPLOAD), on
+    // upload_data.dart: the signature's upload and Upload/Save Media's (crate::action::export::MEDIA_UPLOAD), on
     // Firebase Storage under the user's folder, or Supabase Storage.
     let media = crate::action::export::uses_media(p) && (crate::action::export::media_to_firebase(p) || supabase(p));
     if n.signature_upload || media {
@@ -1488,7 +1488,7 @@ pub fn sample_project() -> Project {
     p
 }
 
-/// The rest of the catalogue's actions (crate::action_exports), each with the service it needs, on a page of their own.
+/// The rest of the catalogue's actions (crate::action::export), each with the service it needs, on a page of their own.
 #[cfg(test)]
 fn add_all_actions(p: &mut Project) {
     for (key, value) in [
@@ -1500,7 +1500,7 @@ fn add_all_actions(p: &mut Project) {
         (setting::revenuecat::ENABLED.key(), "true"), (&setting::revenuecat::APPLE, "appl_key"), (&setting::revenuecat::GOOGLE, "goog_key"),
         (setting::admob::ENABLED.key(), "true"), (&setting::admob::ANDROID_APP, "ca-app-pub-1~1"), (&setting::admob::IOS_APP, "ca-app-pub-1~2"), (setting::admob::TEST_ADS.key(), "true"),
         (setting::gemini::ENABLED.key(), "true"), (&setting::gemini::API_KEY, "gemini-key"), (setting::gemini::WEB_KEY_RESTRICTED.key(), "true"),
-        (setting::sqlite::ENABLED.key(), "true"), (&setting::sqlite::DATABASE, crate::repo::root().join("golden/sqlite/online_actions.db").to_str().unwrap_or_default()),
+        (setting::sqlite::ENABLED.key(), "true"), (&setting::sqlite::DATABASE, "golden/sqlite/online_actions.db"),
     ] {
         key.set(p, value);
     }

@@ -159,6 +159,7 @@ pub struct FlowApp {
     pub view: View,
     pub agent_preferences: Option<ModuleId>,
     pub outbox: Vec<Request>,
+    pub companions: Option<std::rc::Rc<std::cell::RefCell<dyn fullapp_module::Companions>>>,
     pub projects: Vec<ProjectEntry>,
     pub unreadable_projects: Vec<(PathBuf, String)>,
     pub canvas: crate::editor::canvas::CanvasView,
@@ -276,7 +277,7 @@ pub fn find_node(p: &Project, id: u64) -> Option<&Node> {
 }
 
 /// What opening a project does to it before it is shown (`FlowApp::open_project`): older shapes brought up to date.
-/// The marketplace bench (crate::marketplace_bench) checks a cloned template after the same steps.
+/// The marketplace bench (crate::gate::marketplace_bench) checks a cloned template after the same steps.
 pub fn prepare_opened(p: &mut Project) {
     crate::widget::upgrade_project(p);
     // Settings › Gemini isn't a page of the original 7.2.44: its keys become Dev Environments values.
@@ -339,6 +340,7 @@ impl FlowApp {
             view: View::Dashboard,
             agent_preferences: None,
             outbox: Vec::new(),
+            companions: None,
             projects: vec![],
             unreadable_projects: vec![],
             canvas: Default::default(),
@@ -716,12 +718,12 @@ impl FlowApp {
     /// one, the page or component and widget it is about. `--check-project` gives them to the AI agent.
     pub fn project_issues(p: &Project) -> Vec<(u8, String, Option<(u64, u64)>)> {
         let mut v = vec![];
-        // IN APP PURCHASES: what a service turned on still lacks (crate::payments, the original's messages).
-        // « Stripe Config: … » : the Issues panel shows the source in bold and opens its page (crate::diagnostics::entry).
+        // IN APP PURCHASES: what a service turned on still lacks (crate::setting::integration::payment::model, the original's messages).
+        // « Stripe Config: … » : the Issues panel shows the source in bold and opens its page (crate::core::diagnostics::entry).
         for (group, message) in crate::setting::integration::payment::model::issues(p) { v.push((2, format!("{group}: {message}"), None)); }
         for message in crate::setting::project_setup::dynamic_links::issues(p) { v.push((1, message, None)); }
         for (owner, node, error) in crate::editor::property::inspector::widget_errors(p) { v.push((2, error, Some((owner, node)))); }
-        // _orphanedChildSlotErrors (0x13f546c): a ChildSlot whose parameter is gone (crate::widgets::child_slot).
+        // _orphanedChildSlotErrors (0x13f546c): a ChildSlot whose parameter is gone (crate::widget::child_slot).
         for component in &p.components {
             for (severity, message) in crate::widget::child_slot::orphaned(component) {
                 v.push((severity, message, None));
@@ -813,7 +815,7 @@ impl FlowApp {
                     if let Some(j) = rest[i..].find("}}") {
                         let key = rest[i + 2..i + j].trim();
                         if let Some(code) = key.strip_prefix('=') {
-                            // A code expression is an action's value only (crate::code_expr), not a text's.
+                            // A code expression is an action's value only (crate::action::code_expr), not a text's.
                             v.push((2, format!("\"{{{{={code}}}}}\": a code expression is only an action's value; a text shows a variable ({{{{name}}}}): compute the value into an app state variable in an action, or use a custom function"), Some((pg.id, n.id))));
                         } else if !vars.contains(key) {
                             v.push((2, format!("\"{key}\" isn't an app state variable"), Some((pg.id, n.id))));
@@ -823,11 +825,11 @@ impl FlowApp {
                         break;
                     }
                 }
-                // A Button or IconButton without actions (crate::widgets::rules), before the other checks.
+                // A Button or IconButton without actions (crate::widget::rules), before the other checks.
                 if let Some((severity, message)) = crate::widget::rules::missing_action(n, &pg.name) {
                     v.push((severity, message, Some((pg.id, n.id))));
                 }
-                // A component instance of a deleted component (crate::widgets::component_ref).
+                // A component instance of a deleted component (crate::widget::component_ref).
                 if let Some((severity, message)) = crate::widget::component_ref::missing_component(p, n) {
                     v.push((severity, message, Some((pg.id, n.id))));
                 }
@@ -846,11 +848,11 @@ impl FlowApp {
                 } else if !n.props.visible_if.is_empty() && !vars.contains(n.props.visible_if.as_str()) {
                     v.push((1, format!("Visibility uses an unknown variable \"{}\"", n.props.visible_if), Some((pg.id, n.id))));
                 }
-                // _orphanedChildSlotErrors (0x13f546c): an instance slot whose parameter is gone (crate::widgets::component_ref).
+                // _orphanedChildSlotErrors (0x13f546c): an instance slot whose parameter is gone (crate::widget::component_ref).
                 for (severity, message, slot) in crate::widget::component_ref::orphaned_slots(p, n, &pg.name) {
                     v.push((severity, message, Some((pg.id, slot))));
                 }
-                // A SlidableListTile without actions (crate::widgets::slidable_list_tile), before the checks below.
+                // A SlidableListTile without actions (crate::widget::slidable_list_tile), before the checks below.
                 if let Some((severity, message)) = crate::widget::slidable_list_tile::missing_actions(n) {
                     v.push((severity, message, Some((pg.id, n.id))));
                 }
@@ -858,11 +860,11 @@ impl FlowApp {
                 if let Some((severity, message)) = crate::widget::rules::nested_primary_scroll(n) {
                     v.push((severity, message, Some((pg.id, n.id))));
                 }
-                // ListViewCodeGen.projectErrorsInternal (0x4df278), in the original's order (crate::widgets::list_view).
+                // ListViewCodeGen.projectErrorsInternal (0x4df278), in the original's order (crate::widget::list_view).
                 for (severity, message) in crate::widget::list_view::issues(p, n) {
                     v.push((severity, message, Some((pg.id, n.id))));
                 }
-                // paginatedDataTableErrors (0x4e058c), at its place (crate::widgets::data_table).
+                // paginatedDataTableErrors (0x4e058c), at its place (crate::widget::data_table).
                 for (severity, message) in crate::widget::data_table::issues(n) {
                     v.push((severity, message, Some((pg.id, n.id))));
                 }
@@ -870,7 +872,7 @@ impl FlowApp {
                 for error in crate::action::action_input_errors(n) {
                     v.push((2, error.to_string(), Some((pg.id, n.id))));
                 }
-                // TabBarCodeGen.projectErrorsInternal (0x4e4544), at its place (crate::widgets::tab_bar).
+                // TabBarCodeGen.projectErrorsInternal (0x4e4544), at its place (crate::widget::tab_bar).
                 for (severity, message) in crate::widget::tab_bar::issues(n) {
                     v.push((severity, message, Some((pg.id, n.id))));
                 }
@@ -883,11 +885,11 @@ impl FlowApp {
                     v.push((1, warning, Some((pg.id, n.id))));
                 }
                 // Spans outside a RichText, before the registry's rules, whose nested dynamic children warning
-                // (crate::widgets::rules) came after it.
+                // (crate::widget::rules) came after it.
                 for (severity, message, span) in crate::widget::rules::misplaced_spans(n) {
                     v.push((severity, message, Some((pg.id, span))));
                 }
-                // The rules of the widget's kind in the registry (crate::widgets).
+                // The rules of the widget's kind in the registry (crate::widget).
                 if let Some(spec) = crate::widget::spec(n.kind) {
                     for (severity, message) in (spec.rules)(p, n) {
                         v.push((severity, message, Some((pg.id, n.id))));
@@ -1616,7 +1618,7 @@ impl FlowApp {
         ui.add_space(4.0);
         // DeveloperMenuButton (0x2702f84) opens _buildDeveloperOptionsMenu
         // (0x22f4208): "Developer Menu". Refactor Project commits, then opens the
-        // refactor view (crate::refactor).
+        // refactor view (crate::editor::refactor).
         let dev = ui.add(egui::Button::new(lucide(LUCIDE_CODE, 18.0).color(TEXT)).frame(false)).on_hover_text("Developer Menu");
         // round14/developer-menu.png: View Code, Connect GitHub Repo, Download Code, Open in
         // VS Code, Refactor Project (BETA), Download Project YAMLs, Download APK, then the
@@ -1684,7 +1686,7 @@ impl FlowApp {
 
     /// Refactor Project starts with "Create Commit" on the branch (round14/refactor.png): a commit
     /// message and Commit, which keeps a version of the project with that message; then the refactor
-    /// session starts ("Starting refactor session...", crate::refactor).
+    /// session starts ("Starting refactor session...", crate::editor::refactor).
     fn create_commit_dialog(&mut self, ctx: &egui::Context) {
         let id = egui::Id::new("create-commit");
         let Some(mut message) = ctx.data(|d| d.get_temp::<String>(id)) else { return };
@@ -1767,7 +1769,7 @@ impl FlowApp {
                 self.versions.open = true;
             }
             ui.add_space(6.0);
-            // The environments of Settings › Dev Environments, the active one checked (crate::bottom_bar).
+            // The environments of Settings › Dev Environments, the active one checked (crate::editor::bottom_bar).
             crate::editor::bottom_bar::environment(&mut self.schema, &mut self.editor, ui);
             ui.add_space(6.0);
             if item(ui, LUCIDE_TERMINAL, "Logs", MUTED).clicked() {
@@ -1785,7 +1787,7 @@ impl FlowApp {
             response.on_hover_text(sync.tooltip());
             ui.add_space(6.0);
             // _analyzerLabel 0x270b320 / toStatusWidget 0x1cd3d20: the state of the custom code's check by Dart's
-            // analyzer (crate::code_check), or the code export running.
+            // analyzer (crate::editor::code::check), or the code export running.
             let check = self.code_check.state();
             let analysis = match &check {
                 _ if self.local.export_task.lock().unwrap().running => AnalysisStatus::ProjectGenerating,
@@ -1825,7 +1827,7 @@ impl FlowApp {
                 ui.add_space(8.0);
                 item(ui, LUCIDE_HEADPHONES, "Help", MUTED);
                 ui.add_space(6.0);
-                // « No issues » or the warnings and errors, the suggestions, and their panels (crate::bottom_bar).
+                // « No issues » or the warnings and errors, the suggestions, and their panels (crate::editor::bottom_bar).
                 crate::editor::bottom_bar::issues(&mut self.schema, &mut self.editor, ui, &diagnostics);
                 ui.add_space(6.0);
                 item(ui, LUCIDE_MESSAGE_SQUARE, "Comments", MUTED);
@@ -1938,7 +1940,7 @@ pub fn resolve_vars(text: &str, vars: &std::collections::HashMap<String, String>
         if let Some(j) = rest[i..].find("}}") {
             let key = rest[i + 2..i + j].trim();
             match crate::action::code_expr::of_key(key) {
-                // A code expression (crate::code_expr), computed with the variables' values.
+                // A code expression (crate::action::code_expr), computed with the variables' values.
                 Some(source) => out.push_str(&crate::action::code_expr::parse(source).ok().and_then(|e| crate::action::code_expr::eval(&e, vars)).unwrap_or_default()),
                 None => out.push_str(vars.get(key).map(|s| s.as_str()).unwrap_or("")),
             }
@@ -2025,19 +2027,27 @@ impl FlowApp {
         Ok(())
     }
 
-    fn flush_project(&mut self, force_build_save: bool) -> ModuleResult {
+    pub fn flush_project(&mut self, force_build_save: bool) -> ModuleResult {
         if self.editor.no_save {
             return Ok(());
         }
-        self.flush_build(force_build_save, false)
+        let others = self.companions.as_ref().is_some_and(|c| c.borrow().dirty());
+        self.flush_build(force_build_save, others)?;
+        if let (Some(dirs), Some(companions)) = (ProjectDirs::from_path(self.editor.path.as_deref()), &self.companions) {
+            companions.borrow_mut().save(&dirs)?;
+        }
+        Ok(())
     }
 
-    fn close_project(&mut self, force_build_save: bool) -> bool {
+    pub fn close_project(&mut self, force_build_save: bool) -> bool {
         if let Err(error) = self.flush_project(force_build_save) {
             self.editor.toast(error);
             return false;
         }
         Build(self).close();
+        if let Some(companions) = &self.companions {
+            companions.borrow_mut().close();
+        }
         self.view = View::Dashboard;
         true
     }
@@ -2254,6 +2264,108 @@ impl FlowApp {
         }
     }
 
+    pub fn draw_build(&mut self, ctx: &egui::Context) {
+        self.test_mode_sync(ctx);
+        egui::TopBottomPanel::bottom("status").exact_height(28.0).frame(egui::Frame::new().fill(BG)).show(ctx, |ui| self.status_bar(ui));
+        if self.preview.running.is_some() && self.preview.kind == PreviewKind::Preview {
+            egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::editor::canvas::preview(&mut self.canvas, &mut self.preview, &mut self.dart_preview, &mut self.editor, ui));
+        } else {
+            egui::SidePanel::left("rail").exact_width(48.0).resizable(false).show_separator_line(false).frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::editor::left::rail(self, ui));
+            // the AI Agent panel docks beside the editor, whatever page is open
+            crate::ai::builder::dock(self, ctx);
+            if !crate::editor::canvas::workspace::is_builder_tab(self.editor.left) {
+                // a full page (API Calls, Data Schema, App Values, Storyboard...): no side panels, no canvas
+                egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::editor::canvas::workspace::page(self, ui));
+            } else {
+            // A custom function, action or widget narrows the explorer (orig/08-custom-items/03: its
+            // edge at 373 instead of 421).
+            let code_open = self.editor.file_editor.path.as_ref().is_some_and(|path| self.editor.project.custom_code.iter()
+                .any(|f| !crate::editor::data::sources::is_server(f) && crate::editor::data::sources::source_path(f) == *path));
+            // The File Explorer & Widget Tree column is narrower than the palette's (card 52-372 in a 1600 window).
+            let explorer = self.editor.left == LeftTab::Pages && !code_open;
+            // Separate views: 2 wider (card 52-374, 03-vue-separee).
+            let split = explorer && crate::editor::left::explorer_separated(ctx);
+            // The palette's card 2 wider than the explorer's (52-373 against 52-371, widgets/01-palette/01-palette-haut).
+            let palette = matches!(self.editor.left, LeftTab::Palette | LeftTab::Components) && !code_open;
+            // Theme's card is the palette's width (52-374 in the original's 1500 x 1346 captures).
+            let theme = self.editor.left == LeftTab::Theme && !code_open;
+            let width = if code_open { 332.0 } else if explorer { crate::editor::left::panel_width(ctx.content_rect().width()).min(crate::editor::left::EXPLORER_PANEL_WIDTH) + if split { 2.0 } else { 0.0 } }
+                else if palette || theme { crate::editor::left::panel_width(ctx.content_rect().width()).min(crate::editor::left::EXPLORER_PANEL_WIDTH) + 2.0 } else { crate::editor::left::panel_width(ctx.content_rect().width()) };
+            egui::SidePanel::left(if code_open { "left_code" } else if split { "left_explorer_split" } else if explorer { "left_explorer" } else if palette { "left_palette" } else if theme { "left_theme" } else { "left" }).default_width(width).width_range(260.0..=460.0).show_separator_line(false).frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 4, right: 6, top: 0, bottom: 6 })).show(ctx, |ui| {
+                let bounds = ui.available_rect_before_wrap();
+                let mut content = ui.new_child(egui::UiBuilder::new().id_salt("content").max_rect(bounds));
+                content.set_clip_rect(bounds);
+                crate::editor::left::panel(self, &mut content);
+                ui.allocate_rect(bounds, egui::Sense::hover());
+            });
+            if crate::editor::code::file_editor::active(self) {
+                egui::CentralPanel::default().frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 0, right: 8, top: 0, bottom: 6 })).show(ctx, |ui| crate::editor::code::file_editor::workspace(&mut self.local, &mut self.schema, &mut self.dart_preview, &mut self.code_check, &mut self.editor, ui));
+            } else {
+            egui::SidePanel::right("right").default_width(self.right_panel_width.unwrap_or(RIGHT_PANEL_WIDTH)).width_range(self.right_panel_width.map(|w| w..=w).unwrap_or(270.0..=460.0)).show_separator_line(false).frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 6, right: 10, top: 0, bottom: 6 })).show(ctx, |ui| {
+                let bounds = ui.available_rect_before_wrap();
+                let mut content = ui.new_child(egui::UiBuilder::new().id_salt("content").max_rect(bounds));
+                content.set_clip_rect(bounds);
+                crate::editor::property::panel(self, &mut content);
+                ui.allocate_rect(bounds, egui::Sense::hover());
+            });
+            // View All Pages takes the canvas's place, the panels on both sides staying (04-vue-toutes-pages).
+            if self.page_overview.open && self.editor.left == LeftTab::Pages {
+                egui::CentralPanel::default().frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 0, right: 0, top: 0, bottom: 6 })).show(ctx, |ui| crate::editor::canvas::page_overview::panel(&mut self.canvas, &mut self.page_overview, &mut self.editor, ui));
+            } else {
+                egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::editor::canvas::editor(&mut self.ai, &mut self.schema, &mut self.canvas, &mut self.preview, &mut self.editor, ui));
+            }
+            }
+            }
+        }
+        crate::studio::dialogs::code_view(self, ctx);
+        crate::studio::dialogs::download_warning(self, ctx);
+        crate::studio::dialogs::command_palette(self, ctx);
+        crate::studio::dialogs::new_page(&mut self.story, &mut self.editor, ctx);
+        crate::editor::left::folder_dialog(self, ctx);
+        crate::editor::left::explorer_dialogs(self, ctx);
+        crate::editor::left::widget_picker_dialog(self, ctx);
+        crate::editor::left::request_widget_dialog(ctx);
+        crate::editor::left::palette::floating(&mut self.schema, &mut self.canvas, &mut self.left_panel, &mut self.palette, &mut self.editor, ctx);
+        crate::editor::left::tree_add_popover(&mut self.schema, &mut self.canvas, &mut self.left_panel, &mut self.palette, &mut self.editor, ctx);
+        crate::studio::dialogs::rename_project(&mut self.dialogs, &mut self.editor, ctx);
+        crate::studio::dialogs::logs(&mut self.local, &mut self.dialogs, ctx);
+        crate::editor::theme::editor(&mut self.schema, &mut self.editor, ctx);
+        crate::editor::versions::window(&mut self.schema, &mut self.preview, &mut self.dialogs, &mut self.versions, &mut self.editor, ctx);
+        crate::action::editor(&mut self.schema, &mut self.editor, ctx);
+        crate::run::localrun::window(&mut self.local, &mut self.editor, ctx);
+        if !self.design_import_warnings.is_empty() {
+            let response = egui::Modal::new(egui::Id::new("design-import-warnings")).show(ctx, |ui| {
+                ui.set_width(480.0);
+                ui.heading("Design transfer details");
+                egui::ScrollArea::vertical().max_height(340.0).show(ui, |ui| {
+                    for warning in &self.design_import_warnings { ui.label(warning); }
+                });
+                ui.button("Done").clicked()
+            });
+            if response.inner || response.should_close() { self.design_import_warnings.clear(); }
+        }
+        let source = match self.editor.editing {
+            Editing::Page(id) => self.editor.project.page(id).map(|page| (self.editor.project.get(), page)),
+            Editing::Component(_) => None,
+        };
+        self.page_capture.ui(ctx, source, self.editor.path.clone());
+    }
+
+    pub fn on_exit(&mut self) {
+        let editing = self.view == View::Editor;
+        if editing || self.editor.dirty_at.is_some() {
+            match self.flush_project(editing) {
+                Err(error) => eprintln!("{error}"),
+                Ok(()) => {
+                    if let Some(companions) = &self.companions {
+                        companions.borrow_mut().close();
+                    }
+                }
+            }
+        }
+        self.shut_down();
+    }
+
     pub fn shut_down(&mut self) {
         self.local.stop_all();
         self.dart_preview.stop();
@@ -2275,13 +2387,7 @@ impl eframe::App for FlowApp {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
-        let editing = self.view == View::Editor;
-        if editing || self.editor.dirty_at.is_some() {
-            if let Err(error) = self.flush_project(editing) {
-                eprintln!("{error}");
-            }
-        }
-        self.shut_down();
+        FlowApp::on_exit(self);
     }
 }
 

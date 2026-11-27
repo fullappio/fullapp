@@ -2,7 +2,7 @@ use super::{bold, glyph, icon, lucide, lucide_light, pointer_tip, regular, semib
     ACCENT_HOVER, ADD_DISABLED, ADD_EDGE, BODY, CHIP_BORDER, EDITOR_CARD_BORDER, EDITOR_FIELD_BORDER, ERROR_TEXT, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, PANEL,
     TEXT, TRACK, TRASH_RED};
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui};
-use fullapp_ui::chrome;
+use crate::chrome;
 
 pub fn chip(ui: &mut Ui, x: f32, cy: f32, glyph_char: char, label_text: &str, id: Id) -> (Rect, bool) {
     chip_with(ui, x, cy, glyph_char, label_text, id, MENU_HIGHLIGHT)

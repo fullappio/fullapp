@@ -1,5 +1,5 @@
 //! The fixed files of `lib/core/`: util.dart and widgets.dart (the helpers the
-//! widgets need come from crate::widgets::support).
+//! widgets need come from crate::widget::support).
 
 use super::*;
 
@@ -39,7 +39,7 @@ pub fn widgets_file(project: &Project) -> CodeFile {
     if pkgs.iter().any(|p| p.name == "permission_handler") {
         head.push_str("export 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;\n");
     }
-    // What the actions calling online services use (crate::online_actions).
+    // What the actions calling online services use (crate::action::online).
     head.push_str(&crate::action::online::widget_exports(project));
     head.push_str(&crate::action::export::widget_exports(project));
     if http {

@@ -6,7 +6,7 @@
 //!
 //! The settings are the project's (`project.settings`): `lib.version`, `lib.description`, `lib.values` (rows: name,
 //! type, default, nullable, data type or enum, the Action's parameters as JSON). The versions published are
-//! crate::dependencies_model's (`lib.published` and each version's content), which the projects depending on the
+//! crate::setting::project_setup::dependency::model's (`lib.published` and each version's content), which the projects depending on the
 //! library read (Project Dependencies). In the exported code the values are the class `LibraryValues`
 //! (lib/library_values.dart) and the version is the pubspec's.
 use crate::studio::FlowApp;
@@ -114,7 +114,7 @@ fn numbers(s: &str) -> [u64; 3] {
     for (i, n) in core.split('.').take(3).enumerate() { out[i] = n.parse().unwrap_or(0); }
     out
 }
-/// The versions published from this project (crate::dependencies_model, `lib.published`): (version, description,
+/// The versions published from this project (crate::setting::project_setup::dependency::model, `lib.published`): (version, description,
 /// time in s), newest first.
 pub fn history(p: &crate::core::model::Project) -> Vec<(String, String, u64)> {
     let rows = setting::lib::PUBLISHED.rows(p);
@@ -154,7 +154,7 @@ pub fn name_error(name: &str, others: &[&str]) -> Option<String> {
 pub fn name_char(c: char) -> bool { c.is_ascii_alphanumeric() || c == '_' }
 
 /// Publishes the version shown locally: a commit of the project (its saved versions), then the version published by
-/// crate::dependencies_model (its content kept, so that a project depending on the library can choose it), the field
+/// crate::setting::project_setup::dependency::model (its content kept, so that a project depending on the library can choose it), the field
 /// back to the next proposal. Sending it to FlutterFlow's library service is outside FullApp.
 pub fn publish(app: &mut FlowApp) -> Result<String, String> {
     let v = version(&app.project);
@@ -284,7 +284,7 @@ pub fn export(p: &crate::core::model::Project, files: &mut Vec<crate::export::co
 }
 fn set_pubspec_version(p: &crate::core::model::Project, files: &mut [crate::export::codegen::CodeFile]) {
     let Some(pubspec) = files.iter_mut().find(|f| f.path == "pubspec.yaml") else { return };
-    // The library's x.y.z, the build number Mobile Deployment gives (crate::mobile_deployment::pubspec_version).
+    // The library's x.y.z, the build number Mobile Deployment gives (crate::setting::app_setting::mobile_deployment::pubspec_version).
     pubspec.text = pubspec.text.lines().map(|l| match l.strip_prefix("version: ") {
         Some(old) => format!("version: {}{}", version(p), old.split_once('+').map(|(_, b)| format!("+{b}")).unwrap_or_default()),
         None => l.to_string(),
@@ -621,7 +621,7 @@ mod tests {
         assert!(is_library(&p));
         setting::lib::VERSION.set(&mut p, "abc");
         assert_eq!(version(&p), "0.0.1", "an invalid version is never used");
-        // The versions published (crate::dependencies_model), whatever order they were published in.
+        // The versions published (crate::setting::project_setup::dependency::model), whatever order they were published in.
         crate::setting::project_setup::dependency::model::publish(&mut p, "1.2.3", "first").unwrap();
         crate::setting::project_setup::dependency::model::publish(&mut p, "0.9.0", "").unwrap();
         assert_eq!(latest(&p).as_deref(), Some("1.2.3"));

@@ -128,7 +128,7 @@ fn full_with_job(full: &Arc<egui::Galley>, job: egui::text::LayoutJob) -> Arc<eg
 pub fn note(ui: &mut Ui, text: &str) { note_size(ui, text, 13.0) }
 
 pub fn note_size(ui: &mut Ui, text: &str, size: f32) {
-    ui.add(egui::Label::new(RichText::new(text).size(size).color(fullapp_ui::chrome::MUTED)).wrap());
+    ui.add(egui::Label::new(RichText::new(text).size(size).color(crate::chrome::MUTED)).wrap());
 }
 
 pub fn rule_at(ui: &Ui, card: Rect, y: f32) {

@@ -601,10 +601,10 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                 app.left = LeftTab::Storyboard;
                 app.story.show_nav = !name.ends_with("-Hidden");
                 if name.ends_with("-Selected") || name.ends_with("-Focus") {
-                    app.story.selected.insert(app.project.initial_page);
+                    { let page = app.project.initial_page; app.story.selected.insert(page); }
                 }
                 if name.ends_with("-Active-Edge") {
-                    app.story.selected.insert(app.project.initial_page);
+                    { let page = app.project.initial_page; app.story.selected.insert(page); }
                     app.story.edge = crate::editor::canvas::storyboard::edges(&app.project, true, false).into_iter().next();
                 }
                 app.story.focus_flow = name.ends_with("-Focus");
@@ -1182,6 +1182,7 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                 let scripted = crate::gate::panel_parity::events(name, frame, &prev_shapes, &mut held);
                 if name == "Storyboard-Focus" && frame == 60 {
                     let id = app.project.initial_page;
+                    let app: &mut FlowApp = &mut app;
                     crate::editor::canvas::storyboard::focus_on(&mut app.story, &mut app.canvas, &mut app.editor, id,
                         egui::pos2((56.0 + w as f32 - 8.0) / 2.0, (106.0 + h as f32 - 36.0) / 2.0));
                 }
@@ -1216,7 +1217,7 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                 }, |ctx| {
                     if name.starts_with("AI-Chat-") && name != "AI-Chat-Docked" {
                         egui::CentralPanel::default().frame(egui::Frame::new().fill(crate::studio::BG).inner_margin(egui::Margin::same(8)))
-                            .show(ctx, |ui| crate::ai::builder::chat_panel(&mut app.local, &mut app.ai, &mut app.editor, ui));
+                            .show(ctx, |ui| { let app: &mut FlowApp = &mut app; crate::ai::builder::chat_panel(&mut app.local, &mut app.ai, &mut app.editor, ui) });
                     } else { app.draw_ui(ctx); }
                 });
                 prev_shapes = out.shapes.clone();
@@ -1335,7 +1336,7 @@ pub(crate) fn setup_object_inspector(app:&mut FlowApp,name:&str) {
         if !name.ends_with("Empty") {
             let kind=if name.contains("Document"){QueryKind::Document}else if name.contains("API"){QueryKind::Api}else if name.contains("Supabase"){QueryKind::Supabase}else if name.contains("SQLite"){QueryKind::Sqlite}else if name.contains("Algolia"){QueryKind::Algolia}else{QueryKind::Collection};
             let mut query=BackendQuery{kind,source:if matches!(kind,QueryKind::Api|QueryKind::Sqlite){"GetProducts".into()}else{"products".into()},..Default::default()};
-            if matches!(kind,QueryKind::Collection|QueryKind::Supabase){query.filters.push(QueryFilter{field:"active".into(),value:crate::bindings::Input::literal(VarType::Boolean,"true"),..Default::default()});query.orders.push(QueryOrder{field:"name".into(),descending:false});}
+            if matches!(kind,QueryKind::Collection|QueryKind::Supabase){query.filters.push(QueryFilter{field:"active".into(),value:crate::core::bindings::Input::literal(VarType::Boolean,"true"),..Default::default()});query.orders.push(QueryOrder{field:"name".into(),descending:false});}
             if name.contains("Cache"){query.cache.enabled=true;query.cache.name="productCache".into();query.loading.kind="Component".into();query.loading.component=app.project.components[0].id;query.loading.view_in_builder=true;}
             if name.contains("Pagination"){query.infinite_scroll=true;query.page_size=0;query.listen_for_changes=false;}
             app.selected_node_mut().unwrap().inspector.backend=Some(query);

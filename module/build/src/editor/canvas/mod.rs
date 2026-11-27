@@ -848,7 +848,7 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
             let name = editor.page().and_then(|p| p.app_bar.as_ref()).map(|b| crate::editor::property::app_bar::name(b).to_string()).unwrap_or_default();
             crate::editor::property::app_bar::paint_selection(&painter, app_bar, &name);
         }
-        // The title is a Text widget (crate::app_bar_title): a click selects it, its outline and tag when selected
+        // The title is a Text widget (crate::editor::property::app_bar_title): a click selects it, its outline and tag when selected
         // (05-text/01-panneau-haut).
         if let Some(page) = editor.page().map(|p| p.id) {
             let title = ui.ctx().data(|d| d.get_temp::<Rect>(egui::Id::new(("app_bar_title_rect", page)))).filter(|r| r.is_positive());
@@ -866,7 +866,7 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
         }
     }
 
-    // The FAB and the drawers (crate::page_elements).
+    // The FAB and the drawers (crate::editor::left::page_elements).
     let drawer = crate::editor::left::page_elements::canvas(canvas, editor, ui, &painter, screen_rect, out.fab, s);
     // The widgets of the page's slots (`Page::slots`): the AppBar's Leading, Actions, title and Bottom, an open drawer's
     // content. A click selects the one under the pointer (the deepest), its outline and tag while selected or hovered.
@@ -2595,7 +2595,7 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
         }
     }
     // On Shortcut Press: the shortcuts of the page (its body's root) and of its widgets run as their keys are pressed,
-    // while no field is being typed in (crate::shortcuts).
+    // while no field is being typed in (crate::action::shortcuts).
     if !ui.ctx().wants_keyboard_input() {
         let mut shortcuts: Vec<(Vec<u64>, Vec<Action>)> = vec![];
         page.walk_all(&mut |n| for f in &n.flows {

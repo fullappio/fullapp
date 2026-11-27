@@ -1,5 +1,5 @@
 //! The kinds of actions `Reader::action` doesn't read itself: each FlutterFlow action (`<kind>: {…}` in the archive)
-//! as the catalogue's action (crate::actions::CATALOG) with its settings, or several when FlutterFlow's does more
+//! as the catalogue's action (crate::action::CATALOG) with its settings, or several when FlutterFlow's does more
 //! (Validate Form stops the flow on an invalid form, Clear Text Fields clears several fields).
 
 use super::*;
@@ -11,7 +11,7 @@ fn path_key(v: Option<&Value>) -> Option<String> {
     text_of(v, "key").filter(|k| !k.is_empty())
 }
 
-/// FlutterFlow's permission types as the catalogue names them (`crate::permission::PERMISSION_NAMES`).
+/// FlutterFlow's permission types as the catalogue names them (`crate::setting::project_setup::permission::model::PERMISSION_NAMES`).
 fn permission(kind: &str) -> &'static str {
     match kind {
         "CAMERA" => "Camera", "MICROPHONE" => "Microphone", "PHOTO_LIBRARY" | "PHOTOS" => "Photo Library", "LOCATION" => "Location",
@@ -60,7 +60,7 @@ impl Reader<'_> {
     }
 
     /// A Date/Time Picker or an Upload Media of a widget a Form's rule checks (FlutterFlow's `datePicker`, `uploadData`
-    /// rules): it keeps its result for the rule (crate::form_validation::KEEP).
+    /// rules): it keeps its result for the rule (crate::editor::property::form_validation::KEEP).
     fn keep_for_rule(&self, c: &mut crate::core::model::ActionCall, check: &str) {
         let Some(w) = self.widget else { return };
         if crate::editor::property::form_validation::rule_of(self.project, w).is_some_and(|r| r.check == check) {

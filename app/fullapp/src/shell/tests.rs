@@ -88,10 +88,10 @@ fn studio_switches_keep_build_state_and_the_build_tab_shortcut() {
     app.left = LeftTab::Palette;
 
     click(&ctx, &mut app, WIDE, "Design");
-    assert_eq!(app.studios.active(), ModuleId::Design);
+    assert_eq!(app.studios.borrow_mut().active(), ModuleId::Design);
     assert_top_height(&ctx);
-    assert!(app.studios.slot(ModuleId::Design).instance.is_some());
-    assert!(app.studios.slot(ModuleId::Screen).instance.is_none());
+    assert!(app.studios.borrow_mut().slot(ModuleId::Design).instance.is_some());
+    assert!(app.studios.borrow_mut().slot(ModuleId::Screen).instance.is_none());
 
     frame(
         &ctx,
@@ -99,8 +99,8 @@ fn studio_switches_keep_build_state_and_the_build_tab_shortcut() {
         WIDE,
         vec![key(Key::Num3, Modifiers::COMMAND, true)],
     );
-    assert_eq!(app.studios.active(), ModuleId::Screen);
-    assert!(app.studios.slot(ModuleId::Screen).instance.is_some());
+    assert_eq!(app.studios.borrow_mut().active(), ModuleId::Screen);
+    assert!(app.studios.borrow_mut().slot(ModuleId::Screen).instance.is_some());
 
     frame(
         &ctx,
@@ -111,7 +111,7 @@ fn studio_switches_keep_build_state_and_the_build_tab_shortcut() {
             key(Key::Num1, Modifiers::COMMAND, true),
         ],
     );
-    assert_eq!(app.studios.active(), ModuleId::Build);
+    assert_eq!(app.studios.borrow_mut().active(), ModuleId::Build);
     assert_eq!(app.canvas.zoom, Some(0.73));
     assert_eq!(app.selected, Some(selected));
     assert_top_height(&ctx);
@@ -126,7 +126,7 @@ fn studio_switches_keep_build_state_and_the_build_tab_shortcut() {
             key(Key::Num2, Modifiers::NONE, true),
         ],
     );
-    assert_eq!(app.studios.active(), ModuleId::Build);
+    assert_eq!(app.studios.borrow_mut().active(), ModuleId::Build);
     assert_eq!(app.left, LeftTab::Pages);
 }
 
@@ -246,10 +246,10 @@ fn overflow_can_hide_and_open_modules_and_home_resets_the_project() {
         })
         .expect("Design visibility switch");
     click_at(&ctx, &mut app, NARROW, switch);
-    assert!(!app.studios.slot(ModuleId::Design).visible);
+    assert!(!app.studios.borrow_mut().slot(ModuleId::Design).visible);
     assert!(egui::Popup::is_any_open(&ctx));
     click(&ctx, &mut app, NARROW, "Design");
-    assert_eq!(app.studios.active(), ModuleId::Design);
+    assert_eq!(app.studios.borrow_mut().active(), ModuleId::Design);
     assert_top_height(&ctx);
 
     frame(&ctx, &mut app, NARROW, vec![]);
@@ -269,7 +269,7 @@ fn overflow_can_hide_and_open_modules_and_home_resets_the_project() {
         .expect("Back to Dashboard button");
     click_at(&ctx, &mut app, NARROW, home);
     assert!(app.view == View::Dashboard);
-    assert!(app.studios.slot(ModuleId::Design).instance.is_none());
+    assert!(app.studios.borrow_mut().slot(ModuleId::Design).instance.is_none());
 
     app.projects = vec![ProjectEntry {
         path: PathBuf::new(),
@@ -278,9 +278,9 @@ fn overflow_can_hide_and_open_modules_and_home_resets_the_project() {
     click(&ctx, &mut app, WIDE, "Next shell fixture");
     assert!(app.view == View::Editor);
     assert_eq!(app.project.name, "Next shell fixture");
-    assert_eq!(app.studios.active(), ModuleId::Build);
+    assert_eq!(app.studios.borrow_mut().active(), ModuleId::Build);
     assert!(app.path.is_none());
-    assert!(!app.studios.slot(ModuleId::Design).visible);
+    assert!(!app.studios.borrow_mut().slot(ModuleId::Design).visible);
 }
 
 #[derive(Default)]
@@ -330,17 +330,17 @@ fn lazy_open_and_failed_writes_keep_the_project_and_module_available_for_retry()
     fs::create_dir(&root).unwrap();
     let dirs = ProjectDirs::new(root.join("project.json"));
     app.open_project(Project::blank("Saved project"), Some(dirs.project.clone()));
-    app.studios.slot(ModuleId::Design).registration.factory = Some(|| Box::<Document>::default());
+    app.studios.borrow_mut().slot(ModuleId::Design).registration.factory = Some(|| Box::<Document>::default());
 
     send(&mut app, &ctx, Request::Activate(ModuleId::Design));
-    assert_eq!(app.studios.active(), ModuleId::Build);
-    assert!(app.studios.slot(ModuleId::Design).instance.is_none());
+    assert_eq!(app.studios.borrow_mut().active(), ModuleId::Build);
+    assert!(app.studios.borrow_mut().slot(ModuleId::Design).instance.is_none());
 
     fs::create_dir(&dirs.design).unwrap();
     let document = dirs.design.join("design.txt");
     fs::write(&document, "before").unwrap();
     send(&mut app, &ctx, Request::Activate(ModuleId::Design));
-    assert_eq!(app.studios.active(), ModuleId::Design);
+    assert_eq!(app.studios.borrow_mut().active(), ModuleId::Design);
     let edit = root.join("edit.txt");
     fs::write(&edit, "pending edit").unwrap();
     send(
@@ -357,11 +357,11 @@ fn lazy_open_and_failed_writes_keep_the_project_and_module_available_for_retry()
     fs::remove_dir(&dirs.design).unwrap();
     // Activating does not reopen a successfully loaded module, even if its sidecar vanished.
     send(&mut app, &ctx, Request::Activate(ModuleId::Design));
-    assert_eq!(app.studios.active(), ModuleId::Design);
+    assert_eq!(app.studios.borrow_mut().active(), ModuleId::Design);
     send(&mut app, &ctx, Request::Dashboard);
     assert!(app.view == View::Editor);
-    assert!(app.studios.dirty());
-    assert_eq!(app.studios.active(), ModuleId::Design);
+    assert!(app.studios.borrow_mut().dirty());
+    assert_eq!(app.studios.borrow_mut().active(), ModuleId::Design);
     assert!(dirs.project.exists());
     app.open_project(Project::blank("Cannot replace a dirty project"), None);
     assert_eq!(app.project.name, "Saved project");
@@ -383,11 +383,11 @@ fn lazy_open_and_failed_writes_keep_the_project_and_module_available_for_retry()
     };
 
     assert!(close_window(&mut app));
-    assert!(app.studios.dirty());
+    assert!(app.studios.borrow_mut().dirty());
     fs::create_dir(&dirs.design).unwrap();
     assert!(!close_window(&mut app));
     assert!(app.view == View::Dashboard);
-    assert!(app.studios.slot(ModuleId::Design).instance.is_none());
+    assert!(app.studios.borrow_mut().slot(ModuleId::Design).instance.is_none());
     assert_eq!(fs::read_to_string(document).unwrap(), "pending edit");
     fs::remove_dir_all(root).unwrap();
 }
@@ -396,9 +396,9 @@ fn lazy_open_and_failed_writes_keep_the_project_and_module_available_for_retry()
 fn demo_activation_does_not_open_sidecars() {
     let ctx = Context::default();
     let mut app = fixture(&ctx);
-    app.studios.slot(ModuleId::Design).registration.factory = Some(|| Box::<Document>::default());
+    app.studios.borrow_mut().slot(ModuleId::Design).registration.factory = Some(|| Box::<Document>::default());
     send(&mut app, &ctx, Request::Activate(ModuleId::Design));
-    assert_eq!(app.studios.active(), ModuleId::Design);
+    assert_eq!(app.studios.borrow_mut().active(), ModuleId::Design);
 }
 
 /// Font sizes of the words painted in `area`, icon glyphs left out.

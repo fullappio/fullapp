@@ -1,0 +1,9 @@
+{
+  "@@locale": "en",
+  "alwaysVisible": "Always visible",
+  "desktopContent": "Desktop content",
+  "mobileContent": "Mobile content",
+  "responsiveVisibility": "Responsive visibility",
+  "tabletContent": "Tablet content",
+  "tabletLandscapeContent": "Tablet (landscape) content"
+}

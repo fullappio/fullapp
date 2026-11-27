@@ -1501,7 +1501,7 @@ pub fn api_file(p: &Project) -> Option<crate::export::codegen::CodeFile> {
         return None;
     }
     let mut t = String::from(API_BASE);
-    // A call processing a streaming response (crate::online_actions): the response keeps the stream, which
+    // A call processing a streaming response (crate::action::online): the response keeps the stream, which
     // getStreamedResponse opens (fetch_client on the web), and ApiManager keeps the subscriptions by key.
     if crate::action::online::has_streaming_api(p) {
         t = t.replacen("import 'dart:convert';\n", "import 'dart:async';\nimport 'dart:convert';\n", 1)

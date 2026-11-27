@@ -29,7 +29,7 @@ pub fn main_file(project: &Project) -> CodeFile {
     let new_state = format!("  await {app_state}.instance.initializePersistedState();");
     t.push_str(&format!("\nvoid main() async {{\n  WidgetsFlutterBinding.ensureInitialized();\n{new_state}\n  runApp(\n    MultiProvider(\n      providers: [ChangeNotifierProvider.value(value: {app_state}.instance)],\n      child: MyApp(),\n    ),\n  );\n}}\n\n"));
     // Platforms › Advanced Web Settings › URL Strategy (Path: FlutterFlow's `usePathUrlStrategy()`), and Advanced
-    // Android Settings › Use Edge to Edge, after the binding (before what the other settings put right after it) (crate::platform_settings).
+    // Android Settings › Use Edge to Edge, after the binding (before what the other settings put right after it) (crate::setting::platform_settings).
     if let Some((import, call)) = crate::setting::platform_settings::url_strategy_code(project) {
         t = t.replacen("import 'package:flutter/material.dart';\n", &format!("import 'package:flutter/material.dart';\n{import}\n"), 1);
         t = t.replacen("  WidgetsFlutterBinding.ensureInitialized();\n", &format!("  WidgetsFlutterBinding.ensureInitialized();\n  {call}\n"), 1);
@@ -40,7 +40,7 @@ pub fn main_file(project: &Project) -> CodeFile {
     }
     let init_localizations = "  await AppLanguage.initialize();".to_string();
     t = t.replace(&new_state, &format!("{init_localizations}\n  await {variable_services}.initialize();\n{new_state}"));
-    // Trigger Push Notification: the device's token is kept for the signed-in user (crate::action_exports).
+    // Trigger Push Notification: the device's token is kept for the signed-in user (crate::action::export).
     if let Some(users) = crate::action::export::push_users_collection(project) {
         t = t.replace("import 'app_state.dart';\n", "import 'app_state.dart';\nimport 'backend/push_notifications/push_notifications_util.dart';\n")
             .replace(&new_state, &format!("  registerPushNotificationToken({});\n{new_state}", dart_str(&users)));
@@ -51,7 +51,7 @@ pub fn main_file(project: &Project) -> CodeFile {
         t = t.replacen("import 'app_state.dart';\n", &format!("import 'app_state.dart';\n{import}\n"), 1);
         t = t.replace(&init_localizations, &format!("  {call}\n{init_localizations}"));
     }
-    // An AdBanner starts the Mobile Ads SDK (crate::widgets::embed::admob_initialize).
+    // An AdBanner starts the Mobile Ads SDK (crate::widget::embed::admob_initialize).
     if let Some(init) = crate::widget::embed::admob_initialize(project) {
         t = t.replacen(&format!("import '{util}';\n"), &format!("import '{util}';\nimport '{}' show {};\n", n.support(n.widgets_file), n.ad_mob_initialize), 1);
         t = t.replacen("  WidgetsFlutterBinding.ensureInitialized();\n", &format!("  WidgetsFlutterBinding.ensureInitialized();\n  {init};\n"), 1);
@@ -59,7 +59,7 @@ pub fn main_file(project: &Project) -> CodeFile {
     // MyApp keeps no state: a StatelessWidget with a constant constructor and a key (lot 4i,
     // `use_key_in_widget_constructors`).
     t.push_str(&n.apply("class MyApp extends StatelessWidget {\n  const MyApp({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return ValueListenableBuilder<ThemeMode>(\n      valueListenable: themeModeNotifier,\n      builder: (context, mode, _) => ValueListenableBuilder<Locale?>(\n      valueListenable: AppLanguage.localeNotifier,\n      builder: (context, locale, _) => MaterialApp(\n      locale: locale,\n      navigatorObservers: [«route_observer»],\n      supportedLocales: AppLanguage.supportedLocales,\n      localeResolutionCallback: (device, supported) => AppLanguage.parseLocale(AppLanguage.resolveCode(device)),\n      localizationsDelegates: [«localizations».delegate, «material_delegate»(), «cupertino_delegate»(), «widgets_delegate»()],\n"));
-    // Update Text Scaling Factor: the factor the action set scales the app's text (crate::action_exports), within App
+    // Update Text Scaling Factor: the factor the action set scales the app's text (crate::action::export), within App
     // Details' Min and Max Text Scaling Factor (the original's MediaQuery textScaler clamp, pp+0x1b960).
     let clamp = crate::setting::general::app_details::text_scale_clamp(project);
     if crate::action::export::uses_text_scale(project) {
@@ -133,7 +133,7 @@ pub fn main_file(project: &Project) -> CodeFile {
     let at = t.rfind("    return ValueListenableBuilder<ThemeMode>(").expect("the app's build");
     t.insert_str(at, &routes);
     // App Assets › Splash: shown over whatever route the app opens on, for its minimum duration
-    // (crate::app_assets::splash_class), through the app's builder.
+    // (crate::setting::general::app_assets::splash_class), through the app's builder.
     let splash = crate::setting::general::app_assets::splash_class(project);
     if splash.is_some() {
         match t.find("      builder: (context, child) => ") {
@@ -189,7 +189,7 @@ pub fn main_file(project: &Project) -> CodeFile {
         if shown.trim() == "true" { t.push_str(&bar); } else { t.push_str(&format!("{shown} ? {bar} : null")); }
         t.push_str(",\n    );\n  }\n}\n");
     }
-    // IN APP PURCHASES > Stripe: its publishable key and merchant set before the app starts (crate::payments).
+    // IN APP PURCHASES > Stripe: its publishable key and merchant set before the app starts (crate::setting::integration::payment::model).
     if let Some((imports, body)) = crate::setting::integration::payment::model::main_init(project) {
         t = t.replacen("  WidgetsFlutterBinding.ensureInitialized();\n", &format!("  WidgetsFlutterBinding.ensureInitialized();\n{body}"), 1);
         t = t.replacen("import 'app_state.dart';\n", &format!("import 'app_state.dart';\n{imports}"), 1);
@@ -247,7 +247,7 @@ pub(super) fn navigation_bar_code(project: &Project, pages: &[&Page]) -> String 
         let names = pages.iter().map(|p| format!("'{}'", esc(&pascal(&p.name)))).collect::<Vec<_>>().join(", ");
         let items = pages.iter().map(|p| {
             let item = p.nav_item.as_ref().unwrap();
-            // The page's own Icon Size and Different Active Icon (Pages card, crate::nav_bar_settings).
+            // The page's own Icon Size and Different Active Icon (Pages card, crate::setting::general::nav_bar_settings).
             let size = p.nav_style.icon_size.filter(|v| v.is_finite() && *v > 0.0).map(|v| format!(", size: {v:.1}")).unwrap_or_default();
             let active = if p.nav_style.different_active_icon && !p.nav_style.active_icon.is_empty() {
                 let s = p.nav_style.active_icon_size.filter(|v| v.is_finite() && *v > 0.0).map(|v| format!(", size: {v:.1}")).unwrap_or_default();
@@ -260,7 +260,7 @@ pub(super) fn navigation_bar_code(project: &Project, pages: &[&Page]) -> String 
     let google = style == "Google Nav Bar";
     let radius = if floating { number(project, &setting::navbar::RADIUS, 22.0, 0.0, 100.0) } else { 0.0 };
     let button_radius = number(project, &setting::navbar::BUTTON_RADIUS, if google { 10.0 } else { 16.0 }, 0.0, 100.0);
-    // Nav Button Margin / Padding: one value or « left,top,right,bottom » (crate::nav_bar_settings::sides).
+    // Nav Button Margin / Padding: one value or « left,top,right,bottom » (crate::setting::general::nav_bar_settings::sides).
     let edge_insets = |key: &setting::Key, default: f32| match crate::setting::general::nav_bar_settings::sides(project, key) {
         Some([l, t, r, b]) if l == t && t == r && r == b => format!("EdgeInsets.all({:.1})", l.clamp(0.0, 200.0)),
         Some([l, t, r, b]) => format!("EdgeInsets.fromLTRB({:.1}, {:.1}, {:.1}, {:.1})", l.clamp(0.0, 200.0), t.clamp(0.0, 200.0), r.clamp(0.0, 200.0), b.clamp(0.0, 200.0)),

@@ -207,7 +207,7 @@ pub struct TestLive {
     began: Instant,
     elapsed: Option<Duration>,
     show_log: bool,
-    /// The local backend (crate::local_backend) of a template without its own Firebase or Supabase: starting, then
+    /// The local backend (crate::run::local_backend) of a template without its own Firebase or Supabase: starting, then
     /// running while the window is open.
     backend_starting: Option<crate::run::local_backend::Starting>,
     pub backend: Option<crate::run::local_backend::Session>,
@@ -322,7 +322,7 @@ impl TestLive {
         self.cancel = Arc::new(AtomicBool::new(false));
         self.job.lock().unwrap().result = None;
         self.pending_web = None;
-        // The local backend starts while Flutter compiles (crate::local_backend).
+        // The local backend starts while Flutter compiles (crate::run::local_backend).
         if self.backend.is_none() && self.backend_starting.is_none() && (crate::run::local_backend::firebase(project) || crate::run::local_backend::supabase(project)) {
             self.start_backend(project, false);
         }
@@ -867,7 +867,7 @@ pub fn draw(app: &mut FlowApp, ctx: &egui::Context) {
             if let Some(summary) = &live.imported {
                 ui.label(RichText::new(format!("Imported: {summary}")).size(12.0).color(MUTED));
             }
-            // The local backend (crate::local_backend): what runs, or what is missing and how to get it.
+            // The local backend (crate::run::local_backend): what runs, or what is missing and how to get it.
             if live.backend.is_some() || live.backend_starting.is_some() {
                 ui.add_space(10.0);
                 let (fill, stroke) = match &live.backend { Some(b) if b.problem.is_some() => (Color32::from_rgb(38, 32, 20), YELLOW.gamma_multiply(0.4)), _ => (Color32::from_rgb(22, 30, 38), BORDER) };

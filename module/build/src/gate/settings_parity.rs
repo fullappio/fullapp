@@ -302,7 +302,7 @@ struct Player<'a> {
 impl Player<'_> {
     fn run(&mut self, events: Vec<Event>) -> Result<(), String> {
         self.ctx.data_mut(|d| d.insert_temp(egui::Id::new("title_bar_inset"), TITLE_BAR_INSET));
-        // Rendered without a GPU: the canvas draws a shader's stand-in instead of its GL callback (crate::shader_canvas).
+        // Rendered without a GPU: the canvas draws a shader's stand-in instead of its GL callback (crate::render::shader_canvas).
         self.ctx.data_mut(|d| d.insert_temp(egui::Id::new(crate::render::shader_canvas::SOFTWARE_RASTER), true));
         let app = &mut self.app;
         let mut out = self.ctx.run(egui::RawInput {
@@ -1029,7 +1029,7 @@ mod explorer_tests {
         let (player, shown) = play(r#"[{"click": "Flutter"}, {"click": "x<380:main.dart"}]"#);
         assert_eq!(player.app.file_editor.path.as_deref(), Some(crate::editor::code::file_editor::MAIN));
         assert!(!shown.contains(":Widget Tree\n"), "the Widget Tree hides while a file is open");
-        let (player, shown) = play(r#"[{"click": "Flutter"}, {"click": "x<380:main.dart"}, {"click": "x<380:HomePage"}]"#);
+        let (player, shown) = play(r#"[{"click": "Flutter"}, {"click": "x<380:main.dart"}, {"click": "x<380,y>45:HomePage"}]"#);
         assert!(player.app.file_editor.path.is_none());
         assert!(shown.contains(":Widget Tree\n"));
     }

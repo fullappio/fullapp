@@ -222,7 +222,7 @@ fn catalogue_line(d: &ActionDef) -> String {
     }
     if let Some(out) = d.output.filter(|o| !o.is_empty()) {
         s.push_str(&format!(" → {{{{{out}}}}}"));
-        // crate::actions::new_output_name: the editor's name for a new one; one written here keeps 'output' or this.
+        // crate::action::new_output_name: the editor's name for a new one; one written here keeps 'output' or this.
         match d.id {
             "cloud_function_call" | "api_call" => s.push_str(&format!(" without 'output' (the editor names a new one {out} + 3 random letters or digits and adds a Conditional on its succeeded after it)")),
             "supabase_edge_function_call" => s.push_str(&format!(" without 'output' (the editor names a new one {out} + 3 random letters or digits)")),
@@ -279,7 +279,7 @@ pub fn actions() -> String {
     out
 }
 
-/// The On Reorder actions that move the item of the app state list `list` (crate::code_expr): Insert at Index at the new
+/// The On Reorder actions that move the item of the app state list `list` (crate::action::code_expr): Insert at Index at the new
 /// index the item at the old one, then Remove from Index its old place (one further when it was after the new index).
 pub fn reorder_example(list: &str) -> [Action; 2] {
     [

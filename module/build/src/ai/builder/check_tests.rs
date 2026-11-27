@@ -75,7 +75,8 @@ fn a_project_that_cannot_be_exported_still_gets_its_turn() {
     let dir = agent_dir("export");
     // (online_actions: tasks no longer exports, its customAction1 isn't Dart; nor tiny, whose Conditional has an
     // unset check and whose Navigate To goes nowhere, which FlutterFlow can't generate.)
-    let tasks = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/project/online_actions.json")).unwrap()).unwrap();
+    let mut tasks = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/project/online_actions.json")).unwrap()).unwrap();
+    crate::core::project_setting::sqlite::DATABASE.set(&mut tasks, crate::repo::root().join("golden/sqlite/online_actions.db").display().to_string());
     let export = prepare_turn(&dir, &tasks, None).unwrap().export;
     assert!(export_note(&export).is_none());
     let export = export.unwrap();

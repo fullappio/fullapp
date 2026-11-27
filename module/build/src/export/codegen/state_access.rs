@@ -9,7 +9,7 @@
 //!   method that shows it, `final count = context.select<AppState, int>((s) => s.count);`, and read as `count` below:
 //!   the widget is rebuilt when that value changes, not on the whole state. The generator marks each read
 //!   (`/*@state count*/`); the page's assembly declares and names them once the file is finished
-//!   (crate::codegen::standard_state::select_in_builds), since the build methods are only known after the cuts of
+//!   (crate::export::codegen::standard_state::select_in_builds), since the build methods are only known after the cuts of
 //!   lot 4i and a local mustn't take a name the file already says;
 //! - everywhere else (main.dart, field initialisers, the app's services, a widget's code on its own): `AppState.instance`,
 //!   the one way to the state without a `BuildContext` (`Access::Instance`).

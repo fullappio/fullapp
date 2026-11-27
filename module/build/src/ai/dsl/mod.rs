@@ -70,7 +70,7 @@ pub fn page_to_dart(project: &Project, page: &Page) -> String {
     for o in [v.as_object_mut(), template.as_object_mut()].into_iter().flatten() {
         o.remove("root");
     }
-    // What differs from a new page, as a project file keeps a widget (crate::storage): read back by
+    // What differs from a new page, as a project file keeps a widget (crate::core::storage): read back by
     // `ai_builder::complete_page`.
     crate::core::storage::strip_defaults(&mut v, &template);
     // Its parameters and state variables without what a new variable has (read back by complete_variables).
@@ -1785,7 +1785,7 @@ fn call_problem(v: &Value, project: &Project) -> Option<String> {
         }
     }
     // A cloud function's, edge function's, Postgres function's or API call's arguments are its `arg:<parameter>` params
-    // (crate::online_actions): one naming no parameter of what it calls would be dropped without a word.
+    // (crate::action::online): one naming no parameter of what it calls would be dropped without a word.
     if let Some(params) = call.get("params").and_then(|p| p.as_object()) {
         let strings: std::collections::BTreeMap<String, String> = params.iter().filter_map(|(k, v)| v.as_str().map(|v| (k.clone(), v.to_string()))).collect();
         if let Some((name, list)) = crate::action::online::arg_parameters(kind, &strings, project) {
@@ -1802,7 +1802,7 @@ fn call_problem(v: &Value, project: &Project) -> Option<String> {
         return Some(format!("Do: unknown action kind '{kind}'{hint} (every kind and its params: get_formats('actions'))"));
     };
     // The settings an action keeps besides its catalogue params: the index of the list operations, an event's parameters
-    // (`param:<key>`), the page of a FlutterFlow library an import's Navigate To named (crate::ff_import_actions).
+    // (`param:<key>`), the page of a FlutterFlow library an import's Navigate To named (crate::import::flutterflow::action).
     let own = |k: &str| d.params.iter().any(|p| p.key == k) || k.starts_with("arg:") || matches!((kind, k), ("update_app_state" | "update_page_state" | "update_component_state", "index") | ("scroll_to", "position") | ("navigate_to", "library_page")
         | ("update_app_state" | "update_page_state" | "update_component_state", "more"))
         || (kind == "firebase_analytics" && k.starts_with("param:"))

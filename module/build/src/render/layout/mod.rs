@@ -88,7 +88,7 @@ pub fn diagnose(project: &crate::core::model::Project) -> Vec<(u64, u64, String)
     diagnose_keyed(project, crate::export::gen_cache::project_fingerprint(project))
 }
 
-/// `diagnose` for a project whose fingerprint (`crate::gen_cache::project_fingerprint`) is `key`: the diagnostics
+/// `diagnose` for a project whose fingerprint (`crate::export::gen_cache::project_fingerprint`) is `key`: the diagnostics
 /// compute it once for their checks kept by it.
 pub fn diagnose_keyed(project: &crate::core::model::Project, key: u128) -> Vec<(u64, u64, String)> {
     thread_local! {

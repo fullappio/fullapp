@@ -1082,7 +1082,7 @@ mod tests {
         assert_eq!(keys.app_events.get("e2").map(String::as_str), Some("getUserMedia"));
         let mut project = Project::blank("A");
         let components = HashMap::from([("Container_c1".to_string(), 7)]);
-        // The chain is given to the converter (crate::ff_import_actions reads it), which says what it read.
+        // The chain is given to the converter (crate::import::flutterflow::action reads it), which says what it read.
         let (read, skipped) = action_blocks(&files, &mut project, &keys, &components, &HashMap::new(), &mut |chain| {
             (if chain.get("rootAction").is_some() { vec![Action::Wait { millis: 300 }] } else { vec![] }, 1)
         });

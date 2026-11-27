@@ -5,7 +5,7 @@ pub fn toggle(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
     let (rect, mut response) = ui.allocate_exact_size(vec2(30.0, 17.0), Sense::click());
     if response.clicked() { *on = !*on; response.mark_changed(); }
     response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, ui.is_enabled(), *on, label));
-    let fill = if !ui.is_enabled() { EDITOR_SWITCH_OFF.gamma_multiply(0.6) } else if *on { fullapp_ui::chrome::ACCENT } else { EDITOR_SWITCH_OFF };
+    let fill = if !ui.is_enabled() { EDITOR_SWITCH_OFF.gamma_multiply(0.6) } else if *on { crate::chrome::ACCENT } else { EDITOR_SWITCH_OFF };
     ui.painter().rect_filled(rect, 8.5, fill);
     let x = if *on { rect.right() - 8.5 } else { rect.left() + 8.5 };
     ui.painter().circle_filled(pos2(x, rect.center().y), 6.5, if ui.is_enabled() { Color32::WHITE } else { Color32::from_gray(170) });

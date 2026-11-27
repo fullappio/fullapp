@@ -1,4 +1,4 @@
-//! The best practices of Settings › Best practices (crate::best_practices_page): how closely the agents follow each
+//! The best practices of Settings › Best practices (crate::setting::project_setup::best_practice::page): how closely the agents follow each
 //! one in a project, and what FullApp does about it.
 //!
 //! - Off: the agents aren't told about it.

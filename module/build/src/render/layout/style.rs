@@ -184,7 +184,7 @@ pub fn look_span(cx: &BuildCx, look: &crate::core::model::TextLook, text: String
     theme_span(cx, &look.style, text, &o, inherit)
 }
 
-/// A colour of the exported Dart: `context.appColors.<name>` (crate::codegen::theme_color), `Color(0xAARRGGBB)`, `Colors.transparent`,
+/// A colour of the exported Dart: `context.appColors.<name>` (crate::export::codegen::theme_color), `Color(0xAARRGGBB)`, `Colors.transparent`,
 /// `Colors.white`, `Colors.black`; `None` for anything else (a variable).
 pub fn dart_color(cx: &BuildCx, v: &str) -> Option<u32> {
     let v = v.trim();

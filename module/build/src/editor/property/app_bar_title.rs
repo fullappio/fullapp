@@ -27,7 +27,7 @@ pub fn text(bar: &AppBar) -> &str {
 }
 
 /// The title as a Text made from an older bar's fields: its text, its colour, its theme style, else the App Bar
-/// settings' (crate::nav_bar_settings: the style chosen, Headline Medium for Custom, the size, 22.0 unless Custom, and
+/// settings' (crate::setting::general::nav_bar_settings: the style chosen, Headline Medium for Custom, the size, 22.0 unless Custom, and
 /// the family).
 pub fn from_fields(project: &Project, bar: &AppBar) -> Node {
     let mut n = Node::new(Kind::Text);

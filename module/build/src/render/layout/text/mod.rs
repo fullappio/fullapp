@@ -3,7 +3,7 @@
 //! `maxLines`, soft wrap) are ported once in `prim/paragraph.rs`, independent of the engine.
 //!
 //! Implementations: `fixed.rs` (a deterministic test double with the metrics of Flutter's test font, used by the
-//! ported Flutter tests and the diagnostics), SkParagraph (`crate::text_engine::skia`, decision 3 of 17/11), which
+//! ported Flutter tests and the diagnostics), SkParagraph (`crate::render::text_engine::skia`, decision 3 of 17/11), which
 //! the canvas uses with the app's fonts through `app.rs`.
 
 pub mod app;

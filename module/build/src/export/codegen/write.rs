@@ -107,7 +107,7 @@ pub fn lock_file(project: &Project, dir: &std::path::Path, path: &str) -> std::i
 
 /// Export, saying which files were kept because someone changed them.
 pub fn export_report(project: &Project, dir: &std::path::Path) -> std::io::Result<(usize, Vec<String>)> {
-    // The first group of problems that blocks the export (crate::diagnostics::export_groups).
+    // The first group of problems that blocks the export (crate::core::diagnostics::export_groups).
     if let Some(group) = crate::core::diagnostics::export_groups(project).into_iter().find(|group| !group.is_empty()) {
         return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, group.join("\n")));
     }
@@ -146,7 +146,7 @@ pub fn export_report(project: &Project, dir: &std::path::Path) -> std::io::Resul
 /// Generated code is not edited by hand (PLAN_MIGRATION.md phase 7): of the files an export kept because someone
 /// changed them, the generated Dart and pubspec.yaml are each reported as an error, which says where custom code goes.
 /// The changed file itself is never overwritten nor deleted (Lock gives the generated version back). Platform files and
-/// images keep the plain notice: native edits have their own editor (crate::file_editor), as in FlutterFlow.
+/// images keep the plain notice: native edits have their own editor (crate::editor::code::file_editor), as in FlutterFlow.
 pub fn hand_edit_errors(kept: &[String]) -> Vec<String> {
     kept.iter().filter(|path| is_generated_code(path)).map(|path| format!(
         "{path} was changed outside FullApp since it was generated: generated files aren't edited by hand. Put custom \

@@ -4,7 +4,7 @@
 //! writes them: `AppState.instance`, `context.appColors.primary`, `context.appTextStyles.bodyMedium`,
 //! `AppLocalizations.of(context)!.name`, `ElevatedButton`, `latLngOf`, `import '/core/util.dart'`. The code written
 //! with FlutterFlow's names (every project made before, a project imported from FlutterFlow) is rewritten once, when
-//! the project is opened (the format step 5 → 6, `model::project_from_value`) or imported (crate::ff_import):
+//! the project is opened (the format step 5 → 6, `model::project_from_value`) or imported (crate::import::flutterflow):
 //! `to_standard`, `upgrade_project`. What it changed is kept in the project (`Project::code_rewrites`, with the code as
 //! it was) until the editor has shown it once and offered Undo.
 //!
@@ -300,7 +300,7 @@ pub fn to_standard(project: &Project, source: &str) -> (String, Vec<String>) {
     Rewriter::new(project).to_standard(source)
 }
 
-/// The category of a `Rewritten` that is lib/main.dart's `main()` unlocked in the File Explorer (crate::file_editor),
+/// The category of a `Rewritten` that is lib/main.dart's `main()` unlocked in the File Explorer (crate::editor::code::file_editor),
 /// the other Dart the person edits.
 pub const MAIN_FILE: &str = "File";
 

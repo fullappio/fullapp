@@ -284,7 +284,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
     let origin = ui.cursor().top();
     kit::header_chips(ui, x, "Supabase", &[(icon::BOOK_OPEN, "Docs", DOCS)], &[(SUBTITLE, None)]);
     kit::goto(ui, origin + 92.0);
-    // The local backend (crate::local_backend): its block above the connection.
+    // The local backend (crate::run::local_backend): its block above the connection.
     if crate::run::local_backend::supabase(&app.project) {
         let top = ui.cursor().top();
         let area = Rect::from_min_size(egui::pos2(x, top), vec2(fullapp_ui::control::WIDE, 600.0));

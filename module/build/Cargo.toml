@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2021"
 description = "Build, the studio that makes Flutter apps: the editor, its export, its imports, the marketplace and the gates"
 
+[lib]
+doctest = false
+
 [dependencies]
 eframe = { workspace = true, features = ["default_fonts", "glow", "persistence"] }
 egui.workspace = true

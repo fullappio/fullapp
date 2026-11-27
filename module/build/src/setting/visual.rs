@@ -351,7 +351,7 @@ pub fn apply_app_bar_default(p: &Project, page: &mut Page) {
     bar.center_title = setting::appbar::CENTER_TITLE.on(p);
     bar.back_button = setting::appbar::BACK.str(p) != "Hidden";
     bar.elevation = number(p, &setting::appbar::ELEVATION, 2.0, 0.0, 24.0);
-    // App Bar › TYPE (crate::nav_bar_settings): a Large Header has no back button; « Large Header → Back Button »
+    // App Bar › TYPE (crate::setting::general::nav_bar_settings): a Large Header has no back button; « Large Header → Back Button »
     // is the tall bar; the back-button types centre the title or not.
     if let Some(kind) = setting::appbar::TYPE.raw(p) {
         let types = crate::setting::general::nav_bar_settings::APP_BAR_TYPES;

@@ -974,7 +974,7 @@ pub fn export_files(project: &Project) -> Vec<crate::export::codegen::CodeFile> 
             )
         })
         .collect::<String>();
-    // The Cloud Functions the actions call (crate::action_exports: payments, push notifications, OneSignal, AI agents),
+    // The Cloud Functions the actions call (crate::action::export: payments, push notifications, OneSignal, AI agents),
     // with their npm packages.
     let modules = crate::action::export::function_modules(project);
     let cloud = cloud + &modules.iter().map(|m| format!("Object.assign(exports, require('./{m}.js'));\n")).collect::<String>();

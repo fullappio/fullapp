@@ -1,4 +1,5 @@
-use crate::dashboard::{FlowApp, Palette};
+use crate::dashboard::Palette;
+use crate::studio::FlowApp;
 use crate::{studio::{projects_dir, Editing, LeftTab}, import::flutterflow as ff_import, core::model::{ImageFit, Project}};
 use egui::{vec2, Align2, FontId, Sense, Stroke, StrokeKind, Ui};
 use serde::Deserialize;
@@ -98,7 +99,7 @@ struct Catalog {
 
 impl Catalog {
     /// The catalogue of the marketplace folder `root`: its snapshot of the published listings (`catalog.json`), the
-    /// free ones with their source in `templates/` importable (crate::marketplace_import::catalog).
+    /// free ones with their source in `templates/` importable (crate::marketplace::import::catalog).
     fn read(root: &Path) -> Result<Self, String> {
         let listings = crate::marketplace::import::catalog::listings(root)?
             .into_iter()
@@ -157,7 +158,7 @@ pub(crate) fn listing_name(root: &Path, id: &str) -> Option<String> {
 type Imported = Result<(Project, ff_import::Report), String>;
 
 /// Template `id` of the marketplace folder `root` read as a FullApp project (Clone for Free, Test Live): its source
-/// decoded and migrated by FullApp (crate::marketplace_import), the media it misses from the cache fetched first.
+/// decoded and migrated by FullApp (crate::marketplace::import), the media it misses from the cache fetched first.
 pub(crate) fn import(root: &Path, id: &str) -> Imported {
     crate::marketplace::import::import(root, id, crate::marketplace::import::Media::Fetch)
 }
@@ -338,7 +339,7 @@ fn paint_cover(ui: &Ui, catalog: &Catalog, item: &Listing, rect: egui::Rect) {
     );
 }
 
-/// A listing's cover thumbnail, made in the background the first time (crate::marketplace_import::catalog::thumbnail):
+/// A listing's cover thumbnail, made in the background the first time (crate::marketplace::import::catalog::thumbnail):
 /// None until it is there; the cover itself when it can't be made.
 fn thumbnail(id: &str, cover: &Path) -> Option<PathBuf> {
     use std::collections::HashMap;

@@ -172,7 +172,7 @@ fn print_prop_roundtrip() {
 
 /// Every setting of every widget, set to each other value worth trying on a new widget and on those of kitchen_sink,
 /// reads back as set, and the widget saved with it (as a project file saves it) opens with it (a hex colour where the new widget has a theme
-/// colour made ~30 of them unreadable: crate::storage::taken_whole).
+/// colour made ~30 of them unreadable: crate::core::storage::taken_whole).
 #[test]
 fn every_setting_reads_back_and_survives_saving() {
     // Each widget alone in a small project (re-saving kitchen_sink for each value took minutes).

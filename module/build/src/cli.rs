@@ -117,7 +117,7 @@ fn marketplace_assets(args: &Args) -> i32 {
 }
 
 fn marketplace_update(args: &Args) -> i32 {
-    match marketplace_import::update::cli(&after(args, "--marketplace-update"), dashboard::local_marketplace::catalog_root()) {
+    match marketplace_import::update::cli(&after(args, "--marketplace-update"), crate::marketplace::template_page::catalog_root()) {
         Ok(true) => 0,
         Ok(false) => 1,
         Err(e) => fail(2, e),
@@ -414,7 +414,7 @@ fn prepare_agent(args: &Args) -> i32 {
     println!("{}", serde_json::to_string_pretty(&serde_json::json!({
         "dir": dir.display().to_string(),
         "prompt": prompt,
-        "mcp_config": mcp::claude_config(&exe, &dir),
+        "mcp_config": crate::ai::mcp_tools::claude_config(&exe, &dir),
         "exe": exe.display().to_string(),
         "flutter": flutter.as_ref().map(|(r, v)| format!("{} ({v})", r.display())),
         "export": match &prepared.export { Ok(e) => format!("ok: {} files", e.files), Err(e) => format!("failed: {e}") },
@@ -475,7 +475,7 @@ fn export(args: &Args) -> i32 {
         let imported = if template {
             let root = path.parent().and_then(|p| p.parent()).unwrap_or(path);
             let id = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-            dashboard::local_marketplace::import(root, &id)
+            crate::marketplace::template_page::import(root, &id)
         } else {
             ff_import::read_archive(path).and_then(|files| ff_import::project_from_at(&files, Some(path)))
         };

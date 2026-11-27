@@ -8,7 +8,7 @@ use crate::core::project_setting as setting;
 /// A slot's widget (`Page::slots`) written by the page's Gen, as an argument's value.
 fn slot_code(g: &mut Gen, node: &Node) -> String {
     let start = g.out.len();
-    // Outside the body: the page's own query (its root's builder) isn't in scope there (crate::variable_sources::dart).
+    // Outside the body: the page's own query (its root's builder) isn't in scope there (crate::editor::data::variable_sources::dart).
     let _outside = crate::editor::data::variable_sources::OutsideBody::enter();
     g.node(node, 5);
     g.out.split_off(start).trim().trim_end_matches(',').to_string()
@@ -38,7 +38,7 @@ pub fn page_file(project: &Project, page: &Page) -> CodeFile {
     file.text = drop_unused_values(file.text);
     let n = &Names::STANDARD;
     file.text = search_results(file.text, &n.page_class(&page.name));
-    // The widget code rules (lot 4i, crate::codegen::widget_rules).
+    // The widget code rules (lot 4i, crate::export::codegen::widget_rules).
     let mut state: Vec<String> = page.state.iter().map(|v| camel(&v.name)).collect();
     state.extend(promoted_fields(&file.text));
     file.text = super::widget_rules::apply(&n.page_class(&page.name), &page.root, &state, file.text);
@@ -47,7 +47,7 @@ pub fn page_file(project: &Project, page: &Page) -> CodeFile {
     file
 }
 
-/// A page's or component's file with the app state values its builds read selected (crate::codegen::standard_state).
+/// A page's or component's file with the app state values its builds read selected (crate::export::codegen::standard_state).
 fn selected(project: &Project, text: String) -> String {
     super::standard_state::select_in_builds(&Names::STANDARD, &super::state_access::state_types(project), &text)
 }
@@ -155,7 +155,7 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
     let body_start = g.out.len();
     g.node(&page.root, 4);
     let body = g.out.split_off(body_start);
-    // The app bar's title as the Text widget it is (crate::app_bar_title), written by the same Gen: its imports
+    // The app bar's title as the Text widget it is (crate::editor::property::app_bar_title), written by the same Gen: its imports
     // (GradientText, AutoSizeText) count with the body's.
     let title_code = page.app_bar.as_ref().and_then(|b| b.title_widget.as_deref()).map(|node| {
         // Outside the body, as a slot (`slot_code`): the page's own query is its last result there (DreamBrush's
@@ -165,7 +165,7 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
         g.node(node, 5);
         g.out.split_off(start).trim().trim_end_matches(',').to_string()
     });
-    // The FAB's Icon, written by the same Gen (crate::page_elements); its On Tap is the button's onPressed (the import
+    // The FAB's Icon, written by the same Gen (crate::editor::left::page_elements); its On Tap is the button's onPressed (the import
     // keeps the button's actions on its child).
     let fab_tap: Vec<Action> = page.fab_options.child.as_ref().map(|c| c.flows.iter().filter(|f| f.trigger == Trigger::OnTap).flat_map(|f| f.actions.clone()).collect()).unwrap_or_default();
     let fab_child = page.fab.as_ref().and(page.fab_options.child.as_ref()).map(|node| {
@@ -196,7 +196,7 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
     t.push_str(&n.support_imports());
     t.push_str("import '/app_state.dart';\n");
     t.push_str("import '/custom_code/actions/index.dart' as actions;\nimport '/custom_code/functions/index.dart' as functions;\n");
-    // Every page may hold a Custom Widget (crate::widgets::custom_widget).
+    // Every page may hold a Custom Widget (crate::widget::custom_widget).
     t.push_str(crate::widget::custom_widget::IMPORT);
     t.push_str("\nimport '/actions/action_blocks.dart' as action_blocks;\n");
     t.push_str(&crate::action::export::page_imports(project));
@@ -206,20 +206,20 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
     for import in crate::editor::data::custom_classes::imports(project, &[&used]) {
         t.push_str(&format!("{import}\n"));
     }
-    // Every component an instance may place (crate::widgets::component_ref).
+    // Every component an instance may place (crate::widget::component_ref).
     for c in &project.components {
         t.push_str(&crate::widget::component_ref::import(n, c));
     }
     for other in project.pages.iter().filter(|o| o.id != page.id) {
         t.push_str(&format!("import '/{}';\n", n.page_path(&other.name)));
     }
-    // The imports the widgets need, around Material's (crate::widgets::support).
+    // The imports the widgets need, around Material's (crate::widget::support).
     let (before, after) = crate::widget::support::page_imports(n, &all, &g.imports.borrow());
     t.push_str(&before);
     t.push_str("import 'package:flutter/material.dart';\n");
     t.push_str(&after);
     t.push_str("import 'package:flutter/scheduler.dart';\nimport 'package:flutter/semantics.dart';\nimport 'package:flutter/services.dart';\nimport 'package:provider/provider.dart';\n");
-    // Page Imports › Add Import: the page's own, after the others (crate::page_panel).
+    // Page Imports › Add Import: the page's own, after the others (crate::editor::property::page_panel).
     for import in &page.imports { if !t.contains(import.as_str()) { t.push_str(&format!("{import}\n")); } }
     t.push('\n');
     if !page.description.is_empty() {
@@ -279,7 +279,7 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
         t.push_str("      child: Scaffold(\n");
     }
     t.push_str("        key: scaffoldKey,\n");
-    // Additional Flutter Properties: the Scaffold's own arguments, as written (crate::page_panel::extra_arguments).
+    // Additional Flutter Properties: the Scaffold's own arguments, as written (crate::editor::property::page_panel::extra_arguments).
     for argument in crate::editor::property::page_panel::extra_arguments(&page.extra_properties) { t.push_str(&format!("        {argument}\n")); }
     if page.disable_resize_to_avoid_bottom_inset {
         t.push_str("        resizeToAvoidBottomInset: false,\n");
@@ -289,7 +289,7 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
     let mut sliver_bar = None;
     if let Some(ab) = &page.app_bar {
         let back = setting::appbar::BACK.get(project);
-        // App Bar › ICON: Default Icon and Icon Size (crate::nav_bar_settings).
+        // App Bar › ICON: Default Icon and Icon Size (crate::setting::general::nav_bar_settings).
         let back_icon = if setting::appbar::BACK_ICON.is_set(project) { crate::editor::property::icon_picker::dart(&crate::setting::general::nav_bar_settings::back_icon(project)) }
             else { format!("Icons.{}", if back == "Chevron" {"chevron_left"} else {"arrow_back"}) };
         let icon_size = setting::appbar::ICON_SIZE.str(project).trim().parse::<f32>().ok().filter(|v| v.is_finite() && *v > 0.0)
@@ -311,7 +311,7 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
         // The bar's own Leading widget takes the default button's place.
         let has_back = has_back && leading_code.is_none();
         let settings_toolbar = setting::appbar::HEIGHT.is_set(project).then(|| crate::setting::visual::number(project, &setting::appbar::HEIGHT, 56.0, 40.0, 120.0));
-        // A walkthrough step on the App Bar's title (crate::walkthroughs::app_bar_title_id): its key.
+        // A walkthrough step on the App Bar's title (crate::setting::general::walkthroughs::app_bar_title_id): its key.
         let title_id = crate::setting::general::walkthroughs::app_bar_title_id(page);
         let (title_key_open, title_key_close) = if crate::action::export::is_walkthrough_target(project, title_id) {
             (format!("KeyedSubtree(key: {}('{title_id}'), child: ", Names::STANDARD.walkthrough_key), ")".to_string())
@@ -337,7 +337,7 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
             Some(code) => format!("{title_key_open}{code}{title_key_close}"),
             None => format!("{title_key_open}Text({}, style: {title_style}){title_key_close}", crate::localization::expression(project, &ab.title)),
         };
-        // The bar's code, and a collapsible bar's sliver for the body (crate::app_bar).
+        // The bar's code, and a collapsible bar's sliver for the body (crate::editor::property::app_bar).
         let parts = crate::editor::property::app_bar::Parts { title: &title, leading_lines: &leading_lines, has_back, settings_toolbar, leading: leading_code.as_deref(), actions: &action_codes, bottom: bottom_code.as_deref() };
         let (code, sliver) = crate::editor::property::app_bar::scaffold_code(project, page, ab, &parts);
         t.push_str(&code);
@@ -354,7 +354,7 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
             continue;
         }
         if on {
-            // Its Elevation and Width (crate::page_elements::drawer_args); its content the app's pages.
+            // Its Elevation and Width (crate::editor::left::page_elements::drawer_args); its content the app's pages.
             let args: String = crate::editor::left::page_elements::drawer_args(options).into_iter().map(|a| format!("{a}, ")).collect();
             let opacity = options.opacity.value.value.parse::<f64>().unwrap_or(1.0);
             if (opacity - 1.0).abs() > f64::EPSILON { t.push_str(&format!("        {field}: Opacity(opacity: {}, child: Drawer({args}child: ListView(children: [\n", crate::render::shaders::dart_double(opacity))); }
@@ -457,7 +457,7 @@ fn component_file_written(project: &Project, c: &Component, rules: bool) -> Code
         // On Initialization runs after the first frame (SchedulerBinding).
         scheduler = if c.root.inspector.component_on_init.is_empty() { "" } else { "import 'package:flutter/scheduler.dart';\n" },
     );
-    // The imports the widgets need, around Material's (crate::widgets::support).
+    // The imports the widgets need, around Material's (crate::widget::support).
     let (before, after) = crate::widget::support::component_imports(n, &c.root, &g.imports.borrow());
     // The pages its actions open and the components they show (a bottom sheet, a dialog).
     let (mut pages, mut shown) = (std::collections::BTreeSet::new(), std::collections::BTreeSet::new());
@@ -480,7 +480,7 @@ fn component_file_written(project: &Project, c: &Component, rules: bool) -> Code
     others.extend(project.components.iter().filter(|o| o.id != c.id && shown.contains(&o.id)).map(|o| crate::widget::component_ref::import(n, o)));
     let text = text.replacen("import 'package:flutter/material.dart';\n", &format!("{before}{others}import 'package:flutter/material.dart';\n{after}"), 1);
     let marker = format!("class _{class}State extends State<{class}> {{\n");
-    // On Initialization and On Dispose (the component's ON_INIT_STATE / ON_DISPOSE, crate::inspector): as a page's On
+    // On Initialization and On Dispose (the component's ON_INIT_STATE / ON_DISPOSE, crate::editor::property::inspector): as a page's On
     // Page Load (after the first frame) and On Dispose (started as it goes).
     let on_init = if c.root.inspector.component_on_init.is_empty() { String::new() } else {
         let mut lg = Gen { component: Some(c.id), ..Gen::new(project) };
@@ -496,7 +496,7 @@ fn component_file_written(project: &Project, c: &Component, rules: bool) -> Code
         fields = fields.replacen("    super.dispose();\n", &format!("    () async {{\n{code}    }}();\n    super.dispose();\n"), 1);
     }
     // A component whose state a page or another component reads (FlutterFlow's child model): its State in the variable
-    // services' registry while it is on screen, its changes rebuilding the pages (crate::variable_sources).
+    // services' registry while it is on screen, its changes rebuilding the pages (crate::editor::data::variable_sources).
     let registered = c.root.props.spec.contains_key(crate::editor::data::variable_sources::STATE_READ_OUTSIDE);
     if registered {
         fields = fields.replacen("    super.dispose();\n", &format!("    if ({vs}.components['{id}'] == this) {vs}.components.remove('{id}');\n    super.dispose();\n", vs = n.variable_services, id = c.id), 1);

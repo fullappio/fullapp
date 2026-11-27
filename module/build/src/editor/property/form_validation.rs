@@ -88,7 +88,7 @@ pub fn read(form: &Value, keys: &HashMap<String, u64>) -> Vec<FieldValidation> {
 }
 
 /// The field a rule of the archive names (its key), and the actions it runs when it fails
-/// (`<kind>.onValidationError.actionOnError` with `performActionOnError`), for `crate::ff_import_actions`.
+/// (`<kind>.onValidationError.actionOnError` with `performActionOnError`), for `crate::import::flutterflow::action`.
 pub fn error_action(v: &Value) -> Option<(String, &Value)> {
     use crate::import::flutterflow::{flag, text_of};
     let key = text_of(v, "nodeKeyRef.key").or_else(|| text_of(v, "legacyNodeKey"))?;

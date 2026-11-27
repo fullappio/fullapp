@@ -1,5 +1,5 @@
 //! What the form widgets holding a number share in the widget registry (PLAN_MIGRATION.md, phase 4, family 3):
-//! Slider, RatingBar and CountController (crate::widgets::slider, rating_bar, count_controller). Their value is the
+//! Slider, RatingBar and CountController (crate::widget::slider, rating_bar, count_controller). Their value is the
 //! stored `value` (Initial Value, Initial Rating, Initial Count), or its variable (⚙ "value"), kept in the page's
 //! `_values`; the callback keeps the new value there, then runs the On Changed / On Selected actions.
 //! variable_sources reads the same `value` for the Widget State.

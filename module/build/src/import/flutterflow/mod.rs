@@ -52,7 +52,7 @@ pub struct Report {
     /// type: a widget the import read but couldn't place (`Page::slots`).
     pub unplaced: BTreeMap<String, usize>,
     /// The project's widgets and pages by their key in the archive (`Container_x1y2z3`, the Scaffold's): the
-    /// conformity inventory (crate::conformity) finds there the widget a property of the archive went to.
+    /// conformity inventory (crate::gate::conformity) finds there the widget a property of the archive went to.
     pub widget_keys: BTreeMap<String, u64>,
     pub page_keys: BTreeMap<String, u64>,
 }
@@ -874,7 +874,7 @@ impl Reader<'_> {
                 if let Some(cv) = call.get("conditionalValue") {
                     // Its values of the type it returns: a typed « false » is a Boolean, not a text (a visibility
                     // read 'false' and didn't compile: Huber Eats' PickHowToPay).
-                    // (A code expression of its own language, crate::code_expr: a typed literal unquoted.)
+                    // (A code expression of its own language, crate::action::code_expr: a typed literal unquoted.)
                     let typed = |code: String| {
                         let literal = code.strip_prefix('\'').and_then(|c| c.strip_suffix('\'')).map(str::to_string);
                         match (text_of(cv, "returnParameter.dataType.scalarType").as_deref(), literal) {
@@ -1099,7 +1099,7 @@ impl Reader<'_> {
 
     /// A field of the state of a component held by the page or component reading it (`componentNodePath`, or a
     /// component's own key): read from that component's State
-    /// (crate::variable_sources::component_state_dart), as FlutterFlow reads its child's model (SmartPickers'
+    /// (crate::editor::data::variable_sources::component_state_dart), as FlutterFlow reads its child's model (SmartPickers'
     /// phonePicker, Stylla's selectepayment given to ConfirmComponent).
     fn child_state(&self, var: &Value, owner: Option<u64>) -> Option<Binding> {
         if self.state_kind(var).as_deref() != Some("WIDGET_CLASS_STATE") { return None; }
@@ -1189,7 +1189,7 @@ impl Reader<'_> {
     /// app state), labelled as the original's builder shows it: its UI Builder value, else
     /// "[vocalName]" (VocoStar UserRecordAudio's header, 2026-11-15).
     /// A Widget Builder given to a custom widget's parameter `param` (`variable.source: WIDGET_BUILDER`): the component it
-    /// builds and the values passed to its parameters, as `{{builder:{…}}}` (crate::custom::value_dart writes the
+    /// builds and the values passed to its parameters, as `{{builder:{…}}}` (crate::editor::code::custom::value_dart writes the
     /// closure). The builder's own parameters (the custom widget's `nestedParams`) are its closure's arguments.
     fn widget_builder(&mut self, var: &Value, instance: &Value, param: &str, owner: Option<u64>) -> Option<String> {
         let b = var.pointer("/baseVariable/widgetBuilder")?;
@@ -1309,7 +1309,7 @@ impl Reader<'_> {
         let name = text_of(var, "baseVariable.widgetClass.paramIdentifier.name").or_else(|| self.local_name(var))
             .or_else(|| text_of(var, "operations.0.accessDataStructField.fieldIdentifier.name"))?;
         // A document's reference (« mealRef → reference », a Document from Reference's): the document itself, whose
-        // reference the query takes (crate::inspector_export's FirestoreDocumentData).
+        // reference the query takes (crate::editor::property::inspector_export's FirestoreDocumentData).
         let reference_only = var.get("operations").and_then(Value::as_array).is_some_and(|a| a.len() == 1 && text_of(&a[0], "accessDocumentField.documentProperty").as_deref() == Some("REFERENCE"));
         let plain = reference_only || var.get("operations").is_none_or(|o| o.as_array().is_some_and(|a| a.is_empty()));
         // A field of a custom class (and of its structs) read on a parameter or a state: the variable read as it is,
@@ -1738,7 +1738,7 @@ impl Reader<'_> {
                 b.ty = Some(VarType::String);
                 n.inspector.dynamic = Some(crate::editor::property::inspector::DynamicChildren { variable: name.clone(), value: Some(b), max_items: 0 });
             } else if let (Some("FIRESTORE_REQUEST" | "POSTGRES_QUERY"), Some(true)) = (text_of(&var, "source").as_deref(), text_of(&var, "nodeKeyRef.key").map(|k| k == key)) {
-                // Its own query's documents or rows (crate::ff_import_query_lists).
+                // Its own query's documents or rows (crate::import::flutterflow::query_lists).
                 let mut b = Binding::new(Source::BackendQuery, format!("query{}", n.id));
                 b.page = Some(n.id);
                 b.ty = Some(VarType::Json);
@@ -2375,7 +2375,7 @@ pub fn marketplace_project(files: &BTreeMap<String, String>) -> Result<(Project,
 pub fn marketplace_project_at(files: &BTreeMap<String, String>, assets: Option<&Path>) -> Result<(Project, Report), String> {
     let (mut project, report) = read_project_cached(files, None, true, cached_assets(assets))?;
     // The author's Firebase and Supabase projects aren't the clone's: what it needs runs on the local backend, its
-    // data kept under the template's identifier (crate::local_backend).
+    // data kept under the template's identifier (crate::run::local_backend).
     let item = files.iter().find(|(k, _)| k.ends_with("fullapp-marketplace.json"))
         .and_then(|(_, v)| serde_json::from_str::<Value>(v).ok()).and_then(|v| v.get("item").and_then(Value::as_str).map(str::to_lowercase));
     let namespace = item.map(|id| format!("tl-{id}")).unwrap_or_else(|| project.name.clone());
@@ -2393,9 +2393,9 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
     let prefix = files.keys().find(|k| k.ends_with("app-details.yaml")).map(|k| k.trim_end_matches("app-details.yaml").to_string())
         .ok_or("This archive has no app-details.yaml: it isn't a FlutterFlow \"Download Project YAMLs\" archive.")?;
     let mut files: BTreeMap<String, String> = files.iter().filter_map(|(k, v)| k.strip_prefix(&prefix).map(|k| (k.to_string(), v.clone()))).collect();
-    // The lists generated from their own backend query, made explicit generators (crate::ff_import_query_lists).
+    // The lists generated from their own backend query, made explicit generators (crate::import::flutterflow::query_lists).
     crate::import::flutterflow::query_lists::rewrite(&mut files);
-    // An archive this build wrote: read back whole, ids and every setting (crate::project_yaml_read).
+    // An archive this build wrote: read back whole, ids and every setting (crate::import::project_yaml_read).
     if crate::import::project_yaml_read::is_fullapp(&files) {
         let mut project = crate::import::project_yaml_read::read(&files)?;
         let mut widgets = 0;
@@ -2407,7 +2407,7 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
         project.code_rewrites.extend(rewritten);
         return Ok((project, report));
     }
-    // The widgets' numbers given by a constant or a design token, at their values (crate::ff_import_values).
+    // The widgets' numbers given by a constant or a design token, at their values (crate::import::flutterflow::values).
     crate::import::flutterflow::values::resolve(&mut files);
     PALETTE_SEEN.with(|m| m.borrow_mut().clear());
     let details = yaml(&files, "app-details.yaml").unwrap_or(Value::Null);
@@ -2707,7 +2707,7 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
                     match slot.as_str() {
                         "title" => {
                             // A Text: the title with its style and colour (AppointmentDetailPage in the original: Title
-                            // Large in Primary Text), the Text itself with all its settings (crate::app_bar_title). Any
+                            // Large in Primary Text), the Text itself with all its settings (crate::editor::property::app_bar_title). Any
                             // other widget (a Row with a logo, a Column) is the title as it is, its first text mirrored.
                             if let Some(title) = first_text_node(&node) {
                                 app_bar.title = title.props.text().clone();
@@ -2788,7 +2788,7 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
         let asset = |p: &str| reader.asset(p);
         let mut notes = vec![];
         crate::import::flutterflow::data::settings(&files, &mut project, &keys, &page_ids, &asset, &mut notes);
-        // The blocks with their parameters; their actions are read with the others (crate::ff_import_actions).
+        // The blocks with their parameters; their actions are read with the others (crate::import::flutterflow::action).
         crate::import::flutterflow::data::action_blocks(&files, &mut project, &keys, &component_ids, &page_ids, &mut |_| (vec![], 0));
         crate::import::flutterflow::data::app_events(&files, &mut project, &keys);
         crate::import::flutterflow::data::rename_structs(&files, &mut project);
@@ -2861,7 +2861,7 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
         }
     }
     // The actions: every trigger's chain, with its conditions and values, once everything they point at is read
-    // (crate::ff_import_actions).
+    // (crate::import::flutterflow::action).
     crate::import::flutterflow::data::walkthroughs(&files, &mut project, &reader.page_ids, &reader.components, &reader.widget_keys);
     let keys = crate::import::flutterflow::action::Keys { pages: &reader.page_ids, components: &reader.components, widgets: &reader.widget_keys, state: &reader.state_keys };
     let actions = crate::import::flutterflow::action::import(&mut project, &files, &keys);
@@ -2999,7 +2999,7 @@ fn custom_widgets(project: &mut Project, files: &BTreeMap<String, String>) {
                 if scalar == "WidgetProperty" && !icon { continue; }
                 // A custom action's callback stays a plain value here (the rebuild takes callbacks on
                 // widgets only); its code calls it all the same.
-                // A data struct by its class (`List<CartItemStruct>`): the value given is made one (crate::custom::value_dart).
+                // A data struct by its class (`List<CartItemStruct>`): the value given is made one (crate::editor::code::custom::value_dart).
                 let structure = (scalar == "DataStruct" || text_of(p, "dataType.listType.scalarType").as_deref() == Some("DataStruct"))
                     .then(|| text_of(p, "dataType.subType.dataStructIdentifier.name")).flatten().map(|n| format!("{}Struct", crate::export::codegen::pascal(&n)));
                 let ty = match scalar.as_str() { _ if icon => "Icon", _ if structure.is_some() => structure.as_deref().unwrap_or("dynamic"), "Integer" => "int", "Double" => "double", "Boolean" => "bool", "Color" => "Color", "DateTime" => "DateTime", "String" | "ImagePath" | "VideoPath" | "AudioPath" => "String", "Action" if category == "Widgets" => "Action", _ => "dynamic" };
@@ -3490,7 +3490,7 @@ mod tests {
         let home = project.pages.iter().find(|p| p.name == "Home").unwrap();
         let other = project.pages.iter().find(|p| p.name == "Other").unwrap();
         let button = &home.root.children[0];
-        // Wait, then Navigate To (crate::ff_import_actions).
+        // Wait, then Navigate To (crate::import::flutterflow::action).
         let calls: Vec<(String, String)> = button.flows[0].actions.iter().filter_map(|a| if let Action::Do(c) = a { Some((c.kind.clone(), c.get(if c.kind == "wait" { "millis" } else { "page" }).to_string())) } else { None }).collect();
         assert_eq!(calls, vec![("wait".to_string(), "500".to_string()), ("navigate_to".to_string(), other.id.to_string())]);
         assert_eq!(report.actions, 2);

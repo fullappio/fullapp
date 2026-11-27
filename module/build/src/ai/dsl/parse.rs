@@ -1,4 +1,4 @@
-//! The lexer and recursive-descent parser of the Dart page format (crate::dsl): exactly the subset it writes, plus
+//! The lexer and recursive-descent parser of the Dart page format (crate::ai::dsl): exactly the subset it writes, plus
 //! the variations an agent naturally writes (double quotes, `const`, `<Widget>[…]`, comments, no trailing comma,
 //! adjacent strings). Anything else is refused with its line and column.
 
@@ -401,7 +401,7 @@ pub enum StmtKind {
 /// `AppState.instance.name`, `AppState().name`, and the same with the other code style's class.
 pub(crate) fn app_state_read(text: &str) -> Option<String> {
     let t: String = text.chars().filter(|c| !c.is_whitespace()).collect();
-    // Either code style's app state class (crate::codegen::Names), as any of the usual reads writes it.
+    // Either code style's app state class (crate::export::codegen::Names), as any of the usual reads writes it.
     let mut classes = vec![crate::export::codegen::Names::STANDARD.app_state, crate::export::codegen::Names::FLUTTERFLOW.app_state];
     classes.dedup();
     let prefixes: Vec<String> = classes

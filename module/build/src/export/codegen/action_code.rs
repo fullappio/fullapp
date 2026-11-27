@@ -9,7 +9,7 @@ thread_local! {
 }
 
 impl Gen<'_> {
-    /// A flow's Dart; its numbered outputs (crate::actions::numbered_outputs) hold while it is written.
+    /// A flow's Dart; its numbered outputs (crate::action::numbered_outputs) hold while it is written.
     pub(crate) fn actions(&mut self, ind: usize, actions: &[Action]) {
         let top = self.output_names.is_none();
         if top {
@@ -17,11 +17,11 @@ impl Gen<'_> {
         }
         let start = self.out.len();
         // Settings › Google Analytics › On Actions Start: the flow of the widget being written logs its start, and its
-        // actions name the widget in their own events (crate::analytics_page).
+        // actions name the widget in their own events (crate::setting::integration::analytics).
         let _flow = if top { crate::setting::integration::analytics::FlowScope::begin(self.project, actions) } else { None };
         if let Some(log) = _flow.as_ref().and_then(|f| f.start_line.clone()) { self.line(ind, &log); }
         // The flow of a widget or an action block reads its BuildContext's app state once, at its start (lot 4b,
-        // crate::codegen::state_access): `final appState = context.read<AppState>();`, before any `await`.
+        // crate::export::codegen::state_access): `final appState = context.read<AppState>();`, before any `await`.
         let reads_context = top && (self.page.is_some() || self.component.is_some() || self.in_action_block);
         let read = if reads_context {
             super::state_access::with_access(super::state_access::Access::Flow, || self.flow_actions(ind, actions)).1
@@ -44,7 +44,7 @@ impl Gen<'_> {
 
     fn flow_actions(&mut self, ind: usize, actions: &[Action]) {
         for a in actions {
-            // Settings › Google Analytics › On Each Individual Action, On Authentication (crate::analytics_page).
+            // Settings › Google Analytics › On Each Individual Action, On Authentication (crate::setting::integration::analytics).
             for log in crate::setting::integration::analytics::action_lines(self.project, a) { self.line(ind, &log); }
             match a {
                 // A page that doesn't exist (deleted) was `HomePageWidget`, which didn't compile in a project without
@@ -120,7 +120,7 @@ impl Gen<'_> {
                     self.line(ind + 1, "),");
                     self.line(ind, ");");
                 }
-                // A state update setting several fields: one after the other (crate::actions::each_field).
+                // A state update setting several fields: one after the other (crate::action::each_field).
                 Action::Do(call) if !crate::action::more_fields(call).is_empty() => {
                     let each: Vec<Action> = crate::action::each_field(call).into_iter().map(Action::Do).collect();
                     self.flow_actions(ind, &each);

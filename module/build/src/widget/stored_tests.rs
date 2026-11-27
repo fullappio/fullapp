@@ -182,7 +182,7 @@ fn module_reads() {
         let path = entry.path();
         let text = std::fs::read_to_string(&path).unwrap();
         let code = text.split("#[cfg(test)]").next().unwrap_or(&text);
-        let kinds: Vec<Kind> = super::ALL.iter().filter(|s| code.contains(&format!("kind: Kind::{:?},", s.kind)) || code.contains(&format!("kind: crate::model::Kind::{:?},", s.kind))).map(|s| s.kind).collect();
+        let kinds: Vec<Kind> = super::ALL.iter().filter(|s| code.contains(&format!("kind: Kind::{:?},", s.kind)) || code.contains(&format!("kind: crate::core::model::Kind::{:?},", s.kind))).map(|s| s.kind).collect();
         if kinds.is_empty() { continue; }
         let mut out = vec![];
         for f in &fields {

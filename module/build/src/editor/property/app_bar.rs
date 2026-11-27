@@ -6,7 +6,7 @@
 //!
 //! The bar's look stays in `model::AppBar` (fill, elevation, back button, heights, centre title); what this panel adds
 //! is kept in `AppBar::options` (`Options`), absent from a project saved before and from a bar left as it was made.
-//! The title is the bar's Text (crate::app_bar_title): it has its own panel.
+//! The title is the bar's Text (crate::editor::property::app_bar_title): it has its own panel.
 
 use crate::core::bindings::BindingDart;
 use crate::editor::property::inspector::Fresh;
@@ -281,7 +281,7 @@ pub fn properties(editor: &mut Editor, ui: &mut Ui) {
     let choices = crate::editor::property::inspector::scoped_choices(editor);
     let spacing_tokens: Vec<(String, f32)> = crate::editor::theme::token_rows(&editor.project, &crate::core::project_setting::theme::SPACING).into_iter()
         .filter_map(|r| Some((r.first()?.clone(), r.get(1)?.parse::<f32>().ok()?))).collect();
-    // Sections read the kind for their ⓘ descriptions (crate::right::section_info).
+    // Sections read the kind for their ⓘ descriptions (crate::editor::property::section_info).
     ui.data_mut(|d| d.insert_temp(egui::Id::new("right_panel_kind"), "AppBar".to_string()));
     let Some(pg) = editor.page_mut() else { return };
     let page = pg.id;
@@ -545,7 +545,7 @@ pub fn paint_selection(painter: &egui::Painter, rect: Rect, name: &str) {
 
 // ---------------------------------------------------------------- export
 
-/// What the page's file says of its bar, made in crate::codegen::page: the title's code, the leading button's lines
+/// What the page's file says of its bar, made in crate::export::codegen::page: the title's code, the leading button's lines
 /// (`leading:` and `iconTheme:`, empty without), and the App Bar settings' toolbar height when they set one.
 pub struct Parts<'a> {
     pub title: &'a str,

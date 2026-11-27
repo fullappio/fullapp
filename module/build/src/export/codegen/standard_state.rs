@@ -1,11 +1,11 @@
 //! The app state's values a build reads (lot 4b, PLAN_CODE_PROPRE.md phases 4 and 6c).
 //!
-//! The generator writes the app state as the export says it (crate::codegen::state_access): `appState.count` in an
+//! The generator writes the app state as the export says it (crate::export::codegen::state_access): `appState.count` in an
 //! action flow, `AppState.instance.count` where there is no `BuildContext`. In a page's or component's build each value
 //! it shows is selected at the top of the build method that shows it: `final count = context.select<AppState,
 //! int>((s) => s.count);`, read as `count` below; the widget is rebuilt when one of them changes, not on the whole
 //! state. Two things are only known once the page's file is finished: the build methods (lot 4i cuts a big build in
-//! private widgets and `_buildX` methods, crate::codegen::widget_rules) and the names the file already says (a page
+//! private widgets and `_buildX` methods, crate::export::codegen::widget_rules) and the names the file already says (a page
 //! state, a parameter, a closure's `value`: the local is then `appValue`). So the generator marks each value a build
 //! reads (`/*@state count*/`, a comment, as it marks each widget for the cuts with `/*@node <id>*/`), and the page's
 //! assembly declares and names them (`select_in_builds`). A mark outside every build method (a field's initial value)
@@ -49,7 +49,7 @@ pub(crate) fn custom_code_instance(names: &Names, src: &str) -> String {
 }
 
 /// What a comment of the code marks: a value read by a build (`/*@state count*/` → `count`), or the order in which some
-/// code names the values it reads (`/*@order a b*/`, crate::codegen::state_access::read_order).
+/// code names the values it reads (`/*@order a b*/`, crate::export::codegen::state_access::read_order).
 enum Mark<'a> {
     Value(&'a str),
     Order(Vec<&'a str>),
@@ -154,7 +154,7 @@ fn build_body(src: &str, start: usize) -> Option<std::ops::Range<usize>> {
 }
 
 /// A page's or component's file with the values its builds read selected (see the top of this file): each build
-/// method selects the values it reads at its top, in the order it first reads them (`types`: crate::codegen::
+/// method selects the values it reads at its top, in the order it first reads them (`types`: crate::export::codegen::
 /// state_access::state_types), and reads its locals; a value read outside the build methods is
 /// `AppState.instance.x`.
 pub(crate) fn select_in_builds(names: &Names, types: &HashMap<String, String>, src: &str) -> String {

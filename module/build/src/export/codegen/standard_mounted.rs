@@ -6,7 +6,7 @@
 //! next action) used it even when its page had been closed meanwhile: Flutter threw (`Looking up a deactivated widget's
 //! ancestor is unsafe`) or acted on a page that was gone. With the guard the action stops there.
 //!
-//! The step reads the Dart as tokens (crate::codegen::dart_tokens), function body by function body (`async {`): it
+//! The step reads the Dart as tokens (crate::export::codegen::dart_tokens), function body by function body (`async {`): it
 //! follows the statements in order, knows when an `await` has run since the start or since the last guard, and puts
 //! the guard before the first statement that then reads `context` (in an `if`'s condition, a loop's header, a block
 //! of its own). An `if` / `else`'s branches each start from what ran before the `if`; a `try`'s `catch` and `finally`

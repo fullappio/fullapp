@@ -9,7 +9,7 @@
 //! counterpart for a project edited on one computer (RESTE_A_FAIRE.md § 1, « Impossible hors ligne »).
 //!
 //! The changed files are kept as drafts until the commit, which applies them all to the project (or none, saying which
-//! file can't be applied: crate::yaml_edit::apply) and keeps a version with the commit message.
+//! file can't be applied: crate::editor::data::yaml_edit::apply) and keeps a version with the commit message.
 
 use crate::studio::*;
 use crate::core::model::Project;

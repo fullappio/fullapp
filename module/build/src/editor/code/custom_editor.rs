@@ -306,7 +306,7 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, code_check: &mut C
             if widget && draft.tab == 1 {
                 icon_button(ui, Rect::from_center_size(egui::pos2(bar.right() - 24.0, iy), vec2(28.0, 28.0)), '\u{e145}', "Recompile preview", "recompile");
             } else {
-                // What Dart's analyzer said at the last save (crate::code_check), as the original's state icon.
+                // What Dart's analyzer said at the last save (crate::editor::code::check), as the original's state icon.
                 let analyzer = match &check_state {
                     crate::editor::code::check::State::Idle => "Dart's analyzer checks the code when you save it".to_string(),
                     crate::editor::code::check::State::Running => "Checking the code with Dart's analyzer…".to_string(),
@@ -504,7 +504,7 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, code_check: &mut C
                 draft.base = file.clone();
                 draft.error = None;
                 editor.save();
-                // Dart's analyzer checks it now, off this thread (crate::code_check).
+                // Dart's analyzer checks it now, off this thread (crate::editor::code::check).
                 crate::editor::code::check::request_for_app(local, code_check, editor, false, Some(ui.ctx().clone()));
                 let new_path = crate::editor::data::sources::source_path(&file);
                 if new_path != path { ui.data_mut(|d| d.remove::<Draft>(id)); ui.data_mut(|d| d.insert_temp(draft_id(&new_path), draft)); crate::editor::code::file_editor::open(schema, editor, &new_path); return; }

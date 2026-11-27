@@ -6,7 +6,7 @@
 //! Where the original goes wrong FullApp does not follow it, with the same look: turning a service off keeps the values
 //! typed, RevenueCat keeps « Load data after app launch », Razorpay's card says which keys production mode uses, and
 //! an empty required field (or a value that cannot work: a country code, a merchant ID, a paywall link) says so under
-//! it. The settings, the Issues messages and the export are in `crate::payments`.
+//! it. The settings, the Issues messages and the export are in `crate::setting::integration::payment::model`.
 use crate::core::model::Project;
 use crate::setting::integration::payment::model::{self as pay, Provider};
 use crate::core::project_setting::{braintree, razorpay, revenuecat, stripe, Flag, Key};

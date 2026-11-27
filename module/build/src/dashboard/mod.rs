@@ -69,7 +69,7 @@ pub struct Dashboard {
     pub new_tag: Option<String>,
     pub template_query: String,
     pub(crate) marketplace: crate::marketplace::template_page::State,
-    personal_templates: bool,
+    pub(crate) personal_templates: bool,
     /// The Templates page's kind tab (Apps, Pages, Components, UI Elements) and source filter.
     pub template_kind: usize,
     pub template_source: usize,
@@ -150,10 +150,10 @@ pub const CARD_GAP: f32 = 16.0;
 pub const LIST_ROW_HEIGHT: f32 = 62.0;
 
 #[derive(Clone, Copy)]
-struct Palette { background: Color32, surface: Color32, selected: Color32, border: Color32, text: Color32, muted: Color32 }
+pub(crate) struct Palette { pub(crate) background: Color32, pub(crate) surface: Color32, pub(crate) selected: Color32, pub(crate) border: Color32, pub(crate) text: Color32, pub(crate) muted: Color32 }
 
 impl Palette {
-    fn new(light: bool) -> Self {
+    pub(crate) fn new(light: bool) -> Self {
         if light {
             Self { background: Color32::from_rgb(244, 245, 250), surface: Color32::WHITE, selected: Color32::from_rgb(232, 234, 240),
                 border: Color32::from_rgb(228, 231, 237), text: Color32::from_rgb(25, 29, 36), muted: Color32::from_rgb(104, 112, 123) }
@@ -179,7 +179,7 @@ impl Palette {
 }
 
 /// The Lucide icons the original's dashboard uses (code points from its IconData).
-mod glyph {
+pub(crate) mod glyph {
     pub const PROJECTS: char = '\u{e0ff}';
     pub const MANAGE_TEAM: char = '\u{e245}';
     pub const TEMPLATES: char = '\u{e207}';
@@ -213,11 +213,11 @@ fn lucide_font(size: f32) -> FontId {
     FontId::new(size, egui::FontFamily::Name("lucide-light".into()))
 }
 
-fn paint_glyph(ui: &Ui, at: egui::Pos2, g: char, size: f32, color: Color32) {
+pub(crate) fn paint_glyph(ui: &Ui, at: egui::Pos2, g: char, size: f32, color: Color32) {
     ui.painter().text(at, Align2::CENTER_CENTER, g.to_string(), lucide_font(size), color);
 }
 
-fn bold(size: f32) -> FontId {
+pub(crate) fn bold(size: f32) -> FontId {
     FontId::new(size, crate::render::bold_family())
 }
 

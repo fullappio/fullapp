@@ -17,7 +17,7 @@
 //!
 //! The generator writes the private fields as they are exported (`_values`, `_focus`…), and marks each app state value
 //! a build reads (`/*@state count*/`, a comment): once the builds are cut, the page's assembly selects them in every
-//! build of the file (crate::codegen::standard_state::select_in_builds).
+//! build of the file (crate::export::codegen::standard_state::select_in_builds).
 
 use super::dart_tokens::tokens;
 use super::*;

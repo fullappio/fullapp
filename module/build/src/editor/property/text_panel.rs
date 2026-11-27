@@ -101,7 +101,7 @@ pub(crate) fn list(ui: &mut Ui, id: Id, anchor: Rect, width: f32, rows: &[String
     // Longer than `visible`: half a row more shows (56-mouseregion/05: 8 rows and a half).
     let h = shown * 30.0 + 8.0 + if rows.len() > visible { 10.0 } else { 0.0 };
     let screen = ui.ctx().content_rect();
-    // The room asked under the box (the form widgets' lists: 300, crate::form_kit::select), else the list's own.
+    // The room asked under the box (the form widgets' lists: 300, crate::editor::property::form_kit::select), else the list's own.
     let room = ui.data(|d| d.get_temp::<f32>(Id::new("list_room_under"))).unwrap_or(h);
     let below = anchor.bottom() + 4.0 + room < screen.bottom() - 30.0;
     // 4 under the box (55-timer/07, 58-tooltip/08), its rows where they were.

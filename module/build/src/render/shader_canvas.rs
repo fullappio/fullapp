@@ -25,7 +25,7 @@ fn layouts() -> &'static HashMap<String, Layout> {
 macro_rules! frags {
     ($($name:literal),* $(,)?) => {
         fn frag_source(name: &str) -> Option<&'static str> {
-            match name { $($name => Some(include_str!(concat!("../assets/shaders/", $name))),)* _ => None }
+            match name { $($name => Some(include_str!(concat!("../../../../asset/shader/", $name))),)* _ => None }
         }
     };
 }

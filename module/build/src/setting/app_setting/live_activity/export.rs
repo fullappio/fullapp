@@ -583,7 +583,7 @@ pub fn activity_with_channel(text: &str) -> String {
 
 // ------------------------------------------------------------------------------------------------ the export
 
-/// Adds the live activities to the exported files (crate::codegen::files): the service, the native code and the
+/// Adds the live activities to the exported files (crate::export::codegen::files): the service, the native code and the
 /// extension, the keys of Info.plist and the manifest. Nothing without an activity.
 pub fn patch(p: &Project, files: &mut Vec<CodeFile>) {
     let list = activities(p);
@@ -745,7 +745,7 @@ pub fn xcode_with_widget(pbx: &str, bundle: &str) -> String {
     out
 }
 
-/// At the end of the export (crate::codegen::export_report): the live activities in the native files that were
+/// At the end of the export (crate::export::codegen::export_report): the live activities in the native files that were
 /// already there and that the export kept (edited by hand), each once.
 pub fn patch_native(p: &Project, dir: &std::path::Path) -> std::io::Result<()> {
     if activities(p).is_empty() { return Ok(()); }
@@ -771,7 +771,7 @@ pub fn patch_native(p: &Project, dir: &std::path::Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Once the platform folders are written, before platform_settings sets the iOS minimum (crate::codegen::export_report):
+/// Once the platform folders are written, before platform_settings sets the iOS minimum (crate::export::codegen::export_report):
 /// the widget extension in the Xcode project, once (what platform_settings then writes is recorded with it, so a new
 /// export doesn't take the project for a hand edit).
 pub fn patch_xcode(p: &Project, dir: &std::path::Path) -> std::io::Result<()> {
@@ -784,7 +784,7 @@ pub fn patch_xcode(p: &Project, dir: &std::path::Path) -> std::io::Result<()> {
 }
 
 /// The icons' images (path in the app's folder, bytes): in the extension's asset catalog and among Android's
-/// drawables (crate::codegen::write writes them with the project's media).
+/// drawables (crate::export::codegen::write writes them with the project's media).
 pub fn binary_files(p: &Project) -> Vec<(String, Vec<u8>)> {
     let mut out = vec![];
     for (i, a) in activities(p).iter().enumerate() {

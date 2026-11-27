@@ -9,14 +9,14 @@ pub fn nodes(project: &Project) -> Vec<&Node> {
     for root in project.roots() { collect(root, &mut result); }
     result
 }
-/// Whether the SQLite helpers are written: a SQLite query, or a SQLite Query action (crate::action_exports).
+/// Whether the SQLite helpers are written: a SQLite query, or a SQLite Query action (crate::action::export).
 pub fn uses_sqlite(project: &Project) -> bool {
     uses_query(project, QueryKind::Sqlite) || crate::action::export::uses_sqlite(project)
 }
 
 pub fn uses_query(project: &Project, kind: QueryKind) -> bool { nodes(project).iter().any(|n| n.inspector.backend.as_ref().is_some_and(|q| q.kind == kind)) }
 /// Whether the app reads Firestore (its packages and `Firebase.initializeApp`): a Firestore Backend Query, or a Google
-/// Map's Document markers (crate::widgets::google_map::uses_firestore).
+/// Map's Document markers (crate::widget::google_map::uses_firestore).
 pub fn uses_firestore(project: &Project) -> bool {
     uses_query(project, QueryKind::Collection) || uses_query(project, QueryKind::Document) || crate::widget::google_map::uses_firestore(project)
 }

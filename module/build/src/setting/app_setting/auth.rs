@@ -132,7 +132,7 @@ pub fn logged_in_page(p: &Project) -> Option<PageRef> {
 }
 pub fn set_logged_in_page(p: &mut Project, r: PageRef) { setting::app::LOGGED_IN_PAGE.set(p, ref_value(&r)); }
 
-/// Once the export has added the libraries' pages (crate::dependencies_model::with_libraries, `merged`), the library
+/// Once the export has added the libraries' pages (crate::setting::project_setup::dependency::model::with_libraries, `merged`), the library
 /// pages chosen here become the app's: the Entry Page its entry page, the Logged In Page its page's id.
 pub fn resolve_library_pages(merged: &mut Project) {
     let find = |p: &Project, v: &str| -> Option<u64> {
@@ -397,7 +397,7 @@ fn custom(p: &mut Project, ui: &mut Ui, x: f32) {
 
 fn xml(s: &str) -> String { s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;") }
 
-/// lib/main.dart (crate::codegen::main_file) with these settings: with authentication on and a Logged In Page, a
+/// lib/main.dart (crate::export::codegen::main_file) with these settings: with authentication on and a Logged In Page, a
 /// signed-in user opens on it, a signed-out one on the Entry Page.
 pub fn main_dart(p: &Project, main: String) -> String {
     if !enabled(p) || auth_type(p) == UNSET { return main; }
@@ -410,7 +410,7 @@ pub fn main_dart(p: &Project, main: String) -> String {
         &format!("      initialRoute: {}.loggedIn ? {logged}.routeName : {entry}.routeName,\n", n.variable_services), 1)
 }
 
-/// Custom authentication's session as crate::variable_sources writes it (kept in memory).
+/// Custom authentication's session as crate::editor::data::variable_sources writes it (kept in memory).
 const MEMORY_SESSION: &str = "  void signIn({String? token, String? refreshToken, DateTime? expiry, String? userId, dynamic userData}) {\n    authToken = token ?? '';\n    authRefreshToken = refreshToken ?? '';\n    authTokenExpiry = expiry;\n    authUserId = userId ?? '';\n    authUserData = userData;\n    notifyListeners();\n  }\n";
 
 /// lib/core/variable_sources.dart with Custom authentication's settings: Persist Auth Sessions keeps the session on
@@ -469,7 +469,7 @@ pub fn session_dart(p: &Project, text: &mut String) {
     *text = text.replacen(MEMORY_SESSION, &session, 1);
 }
 
-/// The packages these settings add (crate::dependencies_model::detected_dependencies).
+/// The packages these settings add (crate::setting::project_setup::dependency::model::detected_dependencies).
 pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> {
     let mut v = vec![];
     if crate::editor::data::variable_sources::custom_auth(p) && setting::auth::PERSIST.on(p) {
@@ -499,7 +499,7 @@ pub fn android_strings(p: &Project) -> String {
     format!("    <string name=\"facebook_app_id\">{}</string>\n    <string name=\"fb_login_protocol_scheme\">fb{}</string>\n    <string name=\"facebook_client_token\">{}</string>\n", s(&id), s(&id), s(&token))
 }
 
-/// AndroidManifest.xml and Info.plist (crate::file_editor::render) with Facebook's keys: the SDK's meta-data in the
+/// AndroidManifest.xml and Info.plist (crate::editor::code::file_editor::render) with Facebook's keys: the SDK's meta-data in the
 /// manifest; FacebookAppID, FacebookClientToken, FacebookDisplayName, the `fb<id>` URL scheme and the schemes the SDK
 /// queries in Info.plist. Already there (a source written by hand), nothing is added.
 pub fn platform_file(p: &Project, path: &str, source: String) -> String {

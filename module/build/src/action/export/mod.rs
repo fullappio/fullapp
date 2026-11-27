@@ -215,7 +215,7 @@ pub fn uses_media(p: &Project) -> bool {
 }
 /// Whether the media go to Firebase Storage (rather than Supabase Storage).
 pub fn media_to_firebase(p: &Project) -> bool {
-    // The local Firebase's Storage takes uploads with or without a signed-in user (crate::local_backend).
+    // The local Firebase's Storage takes uploads with or without a signed-in user (crate::run::local_backend).
     (firebase_auth(p) || crate::run::local_backend::firebase(p)) && firebase(p)
 }
 /// Whether Upload/Save Media is exported: it needs a storage (Firebase's or Supabase's).

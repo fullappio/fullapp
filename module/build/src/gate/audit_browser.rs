@@ -305,7 +305,7 @@ impl Session {
             "files_fixture" => {
                 let mut project=crate::core::model::Project::blank("File Explorer");
                 project.pages.push(crate::core::model::page_from_template("Profile","ProfilePage"));
-                project.components.push(crate::core::model::Component{id:crate::model::new_id(),name:"Header".into(),root:crate::model::Node::new(crate::core::model::Kind::Column)});
+                project.components.push(crate::core::model::Component{id:crate::core::model::new_id(),name:"Header".into(),root:crate::core::model::Node::new(crate::core::model::Kind::Column)});
                 for (name,context,arguments) in [("initializeApp",false,false),("finalizeApp",false,false),("requiresContext",true,false),("requiresArgument",false,true)] {
                     let mut file=crate::editor::code::custom::new_file(&project,"Actions");file.name=name.into();file.include_context=context;file.return_type="void".into();
                     if arguments{file.parameters.push(crate::editor::code::custom::Parameter{name:"input".into(),..Default::default()});}
@@ -588,8 +588,8 @@ impl Session {
                 // Isolated verification data, never a user project.
                 let mut fixture = self.original.clone();
                 fixture.components = ["ProfileHeader", "Credit Card"].into_iter().map(|name|
-                    crate::core::model::Component { id:crate::model::new_id(), name:name.into(),
-                        root:crate::model::Node::new(crate::core::model::Kind::Container) }).collect();
+                    crate::core::model::Component { id:crate::core::model::new_id(), name:name.into(),
+                        root:crate::core::model::Node::new(crate::core::model::Kind::Container) }).collect();
                 fixture.custom_code = ["WeatherSummary", "ProfileSummary", "CreditCardWidget"].into_iter().map(|name|
                     crate::editor::data::sources::SourceFile { name:name.into(), category:"Widgets".into(),
                         ..Default::default() }).collect();
@@ -1040,7 +1040,7 @@ impl Session {
                 .and_then(|project|file_path.as_ref().map(|path|crate::editor::code::file_editor::configuration(&project).files.get(path).cloned().unwrap_or_default())),
             "project_toasts":self.app.toasts.iter().map(|(text,_)|text).collect::<Vec<_>>(),
             // The project open: its name, the page it shows, its actions and the problems panel's errors (marketplace
-            // clones, crate::marketplace_bench).
+            // clones, crate::gate::marketplace_bench).
             "project_name":&self.app.project.name,
             "project_page":match self.app.editing { crate::studio::Editing::Page(id) => self.app.project.page(id).map(|p| p.name.clone()), _ => None },
             "project_initial_page":self.app.project.page(self.app.project.initial_page).map(|p| p.name.clone()),
@@ -1056,7 +1056,7 @@ impl Session {
             "file_final_actions":draft.map(|d|&d.settings.final_actions),
             "file_action_picker":action_picker,
             "file_visible_left":visible_left,"file_tree_visible":visible_left.iter().any(|s|s=="Widget Tree"),
-            "file_folder_count":crate::file_editor::configuration(&self.app.project).folders.len(),
+            "file_folder_count":crate::editor::code::file_editor::configuration(&self.app.project).folders.len(),
             "file_source":draft.zip(file_path.as_ref()).map(|(d,p)|crate::editor::code::file_editor::render(&self.app.project,p,&d.settings)),
             "file_left_tab":format!("{:?}",self.app.left),
             "file_rail_order":(["Widget Palette (Tab+1)","File Explorer & Widget Tree (Tab+2)","Search (Tab+3)"].iter().map(|label|self.ctx.data_mut(|d|d.get_temp::<egui::Rect>(egui::Id::new(("rail_control",*label)))).map(|rect|rect.top())).collect::<Vec<_>>()),
@@ -1096,15 +1096,15 @@ impl Session {
                 egui::Shape::Text(text) if shape.clip_rect.contains(text.pos+text.galley.size()/2.0)
                     && text.pos.x>=0.0 && text.pos.x<self.size[0] as f32 && text.pos.y>=0.0 && text.pos.y<self.size[1] as f32=>Some(text.galley.job.text.clone()),_=>None,
             }).collect::<Vec<_>>(),
-            "settings_section":crate::settings::SECTIONS[self.app.schema.settings_sel.min(crate::setting::SECTIONS.len()-1)].name,
-            "skills":crate::skills::load(&self.app.project).ok(),
+            "settings_section":crate::setting::SECTIONS[self.app.schema.settings_sel.min(crate::setting::SECTIONS.len()-1)].name,
+            "skills":crate::ai::skills::load(&self.app.project).ok(),
             "skill_editor":self.app.schema.skills.editor.is_some(),
             "skill_draft":self.app.schema.skills.editor.as_ref().map(|draft|&draft.skill),
             "skill_can_save":self.app.schema.skills.editor.as_ref().is_some_and(|draft|draft.can_save()),
             "skill_error":self.app.schema.skills.editor.as_ref().map(|draft|draft.error.as_str()),
             "skill_discard":self.app.schema.skills.discard,
             "skill_delete":self.app.schema.skills.deleting.as_ref().map(|skill|skill.name.as_str()),
-            "settings_sections":crate::settings::SECTIONS.iter().map(|section|section.name).collect::<Vec<_>>(),
+            "settings_sections":crate::setting::SECTIONS.iter().map(|section|section.name).collect::<Vec<_>>(),
             "explorer_query":self.app.left_panel.tree_query,
             "selected_bindings":self.app.selected_node().map(|node|&node.props.bindings),
             "selected_component_arguments":self.app.selected_node().map(|node|&node.inspector.component_arguments),
@@ -1130,7 +1130,7 @@ impl Session {
             "palette_query":self.app.palette.query,"palette_count":palette_count,
             "palette_view":if self.app.palette.list { "list" } else { "grid" },
             "palette_project":self.app.path.as_ref().and_then(|path| path.file_stem()).map(|name|name.to_string_lossy()),
-            "palette_preference_key":crate::palette_view::local_key(self.app.path.as_deref()),
+            "palette_preference_key":crate::editor::left::palette_view::local_key(self.app.path.as_deref()),
             "palette_stored_view":self.storage.values.get(&crate::editor::left::palette_view::local_key(self.app.path.as_deref())),
             "page_element_count":page_element_count,"palette_summary_visible":palette_summary_visible,
             "selected_kind":self.app.selected_node().map(|node| node.kind.label()),
@@ -1324,7 +1324,7 @@ mod tests {
         let selected=session.app.selected;
         let original=session.app.project.clone();
         session.app.copy_selected();
-        crate::editor::code::file_editor::open(&mut session.app.schema, &mut session.app.editor,crate::editor::code::file_editor::MAIN);
+        { let app: &mut FlowApp = &mut session.app; crate::editor::code::file_editor::open(&mut app.schema, &mut app.editor,crate::editor::code::file_editor::MAIN); }
         for tab in [LeftTab::Pages,LeftTab::Settings,LeftTab::AppState,LeftTab::DataTypes,LeftTab::ApiCalls] {
             session.app.left=tab;
             session.draw(vec![]);

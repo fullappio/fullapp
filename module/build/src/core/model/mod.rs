@@ -34,12 +34,12 @@ pub fn new_id() -> u64 {
 }
 
 /// Restarts the ids at `next`: the marketplace's parity check imports a template twice, by two paths, and compares
-/// the projects (crate::marketplace_import::parity).
+/// the projects (crate::marketplace::import::parity).
 pub fn restart_ids(next: u64) {
     NEXT_ID.store(next, Ordering::Relaxed);
 }
 
-/// Ids made from now on are at least `min`: told apart from the numbers of a project's values (crate::conformity).
+/// Ids made from now on are at least `min`: told apart from the numbers of a project's values (crate::gate::conformity).
 pub fn ids_from(min: u64) {
     NEXT_ID.fetch_max(min, Ordering::Relaxed);
 }
@@ -488,7 +488,7 @@ impl ImageFit {
 pub use props::WidgetProps;
 
 /// One field's rules in a Form (FlutterFlow's `Form.validations[]`: Form Validation › each field of the form), kept
-/// on the Form (spec "validations", `crate::form_validation`): the field, Required and its message, the minimum and
+/// on the Form (spec "validations", `crate::editor::property::form_validation`): the field, Required and its message, the minimum and
 /// maximum number of characters and their messages, a rule (Email, Username, Website, Custom with its regular
 /// expression) and its message; a DropDown's or a PinCode's « nothing chosen » message; a date or a file that must be
 /// chosen, and the actions run when a choice is missing.
@@ -521,7 +521,7 @@ pub struct FieldValidation {
     pub option_message: String,
     /// What the rule checks when it isn't a field's value (FlutterFlow's `datePicker` and `uploadData` rules):
     /// "date" (a date its widget's Date/Time Picker chose), "upload" (a file its widget's Upload Media uploaded); ""
-    /// for a field's value (crate::form_validation::DATE, UPLOAD).
+    /// for a field's value (crate::editor::property::form_validation::DATE, UPLOAD).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub check: String,
     /// The actions run when the rule fails, before Validate Form gives false (FlutterFlow's
@@ -1642,7 +1642,7 @@ pub enum Trigger {
     Callback(u8),
     /// FlutterFlow's « On Shortcut Press » (ON_SHORTCUT_PRESS): keys pressed together run the flow while the widget (or
     /// the page, on its body's root) is shown. Numbered from 1, one per shortcut of the widget; its keys in
-    /// `spec["shortcut@<n>"]` (crate::shortcuts). Not a gesture, so not in `ALL`.
+    /// `spec["shortcut@<n>"]` (crate::action::shortcuts). Not a gesture, so not in `ALL`.
     OnShortcut(u8),
 }
 
@@ -2204,7 +2204,7 @@ pub struct AppBar {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub after_body: bool,
     /// The title as the widget it is in FlutterFlow (the AppBar's « Text » child, ID Text_…): its own settings, actions,
-    /// animations and documentation (crate::app_bar_title). None for a bar saved before (its title is `title`,
+    /// animations and documentation (crate::editor::property::app_bar_title). None for a bar saved before (its title is `title`,
     /// `title_style` and `text_color`, made into a Text when it is selected); `title` and the two others mirror it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title_widget: Option<Box<Node>>,
@@ -2219,7 +2219,7 @@ pub struct AppBar {
     /// Height.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bottom: Option<Box<Node>>,
-    /// What the AppBar's panel sets besides the above (crate::app_bar: name, visibility, collapsing, heights, bottom
+    /// What the AppBar's panel sets besides the above (crate::editor::property::app_bar: name, visibility, collapsing, heights, bottom
     /// section, flexible space, background, additional properties); left out of the project while unchanged.
     #[serde(default, skip_serializing_if = "page_options::AppBarOptions::is_default")]
     pub options: page_options::AppBarOptions,
@@ -2341,7 +2341,7 @@ pub struct Page {
     pub drawer: bool,
     #[serde(default)]
     pub end_drawer: bool,
-    /// The FloatingActionButton's, the Drawer's and the EndDrawer's settings (crate::page_elements).
+    /// The FloatingActionButton's, the Drawer's and the EndDrawer's settings (crate::editor::left::page_elements).
     #[serde(default, skip_serializing_if = "page_options::FabOptions::is_default")]
     pub fab_options: page_options::FabOptions,
     #[serde(default, skip_serializing_if = "page_options::DrawerOptions::is_default")]
@@ -2858,7 +2858,7 @@ impl Theme {
 // ---------------------------------------------------------------- project
 
 /// The format of a saved project (PLAN_MIGRATION.md). A file saved before the number existed is format 1.
-/// Format 2 saves each widget compact: only what differs from a new widget of its kind (crate::storage). Format 3: a
+/// Format 2 saves each widget compact: only what differs from a new widget of its kind (crate::core::storage). Format 3: a
 /// SlidableListTile has the ListTile's props (formats::slidable_list_tile_to_format_3). Format 4: a new
 /// PaginatedDataTable is Expanded (formats::data_table_to_format_4). Format 5: a widget keeps only the stored
 /// fields of its kind (widgets::own_fields, storage::strip_foreign_props; doc/phase4/props_par_type.md). Format 6: the
@@ -2928,7 +2928,7 @@ pub fn project_from_json(text: &str) -> Result<Project, String> {
     project_from_value(serde_json::from_str(text).map_err(|e| e.to_string())?)
 }
 
-/// A project as saved (format `PROJECT_FORMAT`): every widget tree compact (crate::storage).
+/// A project as saved (format `PROJECT_FORMAT`): every widget tree compact (crate::core::storage).
 pub fn project_to_value(p: &Project) -> serde_json::Value {
     let mut v = serde_json::to_value(p).expect("a project is always JSON");
     crate::core::storage::compact_project(&mut v);

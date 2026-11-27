@@ -20,7 +20,7 @@ pub fn ui(ui: &mut Ui, opacity: &mut Opacity, choices: &[Choice]) {
             let bind = egui::RichText::new('\u{e986}'.to_string()).font(egui::FontId::new(13.0, egui::FontFamily::Name("flutterflow-icons".into())))
                 .color(egui::Color32::from_rgb(0xF0, 0x9A, 0x6A));
             let glyph = ui.add(egui::Button::new(bind).frame(false));
-            // « Set from Variable » (Type: Double) beside the panel, from the label or the glyph (crate::page_panel).
+            // « Set from Variable » (Type: Double) beside the panel, from the label or the glyph (crate::editor::property::page_panel).
             crate::editor::property::page_panel::opacity_variable(ui, &label.union(glyph.clone()), glyph.rect.center(), opacity, choices);
         });
         let mut value = opacity.value.value.parse::<f64>().unwrap_or(1.0);
@@ -73,7 +73,7 @@ pub(crate) fn value_slider(ui: &mut egui::Ui, value: &mut f32, max: f32, name: &
     response
 }
 
-/// The Opacity's rail for another 0…1 value (the uniform padding: crate::common_props).
+/// The Opacity's rail for another 0…1 value (the uniform padding: crate::editor::property::common_props).
 pub(crate) fn rail(ui: &mut egui::Ui, value: &mut f64) -> egui::Response { slider(ui, value) }
 
 /// The capture's slider: a 4-high rail, accent up to the value, a white 7-radius knob.

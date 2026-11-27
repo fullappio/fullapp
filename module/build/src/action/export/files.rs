@@ -1,4 +1,4 @@
-//! The files crate::action_exports's actions need: the Firestore records, the authentication manager, makeCloudCall,
+//! The files crate::action::export's actions need: the Firestore records, the authentication manager, makeCloudCall,
 //! the action utilities, walkthroughs, analytics, push notifications, the payments, RevenueCat, AdMob, Gemini, the AI
 //! agents, and the Cloud Functions they call (the original's templates, pool 0xb1ab8…0xb1b30 for Stripe and Braintree).
 
@@ -84,7 +84,7 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
         add(true, "lib/backend/push_notifications/push_notifications_util.dart", crate::setting::app_setting::push::util_dart(p, PUSH_UTIL));
         add(true, "functions/push_notifications.js", crate::setting::app_setting::push::functions_js(p, PUSH_FUNCTIONS.replace("USERS_COLLECTION", &dart_str(setting::auth::USERS_COLLECTION.str(p).trim()))));
     }
-    // The payment services' files, with the keys of the mode chosen (crate::payments). Stripe's is there as soon as
+    // The payment services' files, with the keys of the mode chosen (crate::setting::integration::payment::model). Stripe's is there as soon as
     // Stripe is on: main() calls its initializeStripe().
     if crate::setting::integration::payment::model::enabled(p, crate::setting::integration::payment::model::Provider::Stripe) || uses(p, &["stripe_payment"]) {
         let with_payment = uses(p, &["stripe_payment"]) && firebase(p);
@@ -139,7 +139,7 @@ pub fn function_dependencies(p: &Project) -> Vec<(&'static str, &'static str)> {
 
 fn action_utils(p: &Project) -> String {
     let names = &crate::export::codegen::Names::STANDARD;
-    // The imports, said with tokens (crate::codegen::Names::apply).
+    // The imports, said with tokens (crate::export::codegen::Names::apply).
     // Uint8List comes with foundation.dart (`dart:typed_data` beside it was an unnecessary_import).
     let mut imports: BTreeSet<&str> = ["import 'dart:convert';", "import 'package:flutter/foundation.dart';", "import 'package:flutter/material.dart';"].into_iter().collect();
     let mut body = names.apply(ACTION_UTILS_HEAD);

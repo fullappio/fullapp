@@ -1,4 +1,4 @@
-//! Reading back an archive this build's « Download Project YAMLs » wrote (crate::project_yaml, marked with
+//! Reading back an archive this build's « Download Project YAMLs » wrote (crate::export::project_yaml, marked with
 //! `fullappFormat` in app-details.yaml): the same project, ids included (the 8-character keys are made from them,
 //! `project_yaml::id_of_key`). Each widget is gathered back as the agent's compact view (its settings under their
 //! names, `ai_builder::compact_node`) and completed as the agent's are (`ai_builder::fix_node`). An archive of the

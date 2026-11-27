@@ -374,7 +374,7 @@ pub fn input_decorator(cx: &mut BuildCx, f: Field) -> BoxId {
     }
     // The label floats (scaled to 0.75, over the border's top for an outline, `_RenderDecoration.paint`) once the field
     // has text, and while it shows a hint too: FlutterFlow writes such a field with `FloatingLabelBehavior.always`
-    // (crate::widgets::text_field), its captures show the label above the hint (FinWallet's loginPage, Blurred Shapes
+    // (crate::widget::text_field), its captures show the label above the hint (FinWallet's loginPage, Blurred Shapes
     // Login). Otherwise it is inline, in the input's place, and the hint hidden under it (`_hasInlineLabel`).
     let floats = !f.is_empty || (f.label.is_some() && f.hint.is_some());
     let label = f.label.map(|s| {
@@ -472,7 +472,7 @@ fn interpolated(v: &str) -> Option<Vec<(String, bool)>> {
 }
 
 /// The value the canvas shows for a variable's code (`AppState.instance.userName`): the value of the app state's,
-/// page's or constant variable the generator writes so (crate::custom::value_dart), as a Text shows it; other code
+/// page's or constant variable the generator writes so (crate::editor::code::custom::value_dart), as a Text shows it; other code
 /// as it is written.
 fn shown_value(cx: &BuildCx, code: &str) -> String {
     let rt = cx.rt;

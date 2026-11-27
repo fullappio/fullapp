@@ -5,7 +5,7 @@
 //! gets `AppThemeNames` when some code reads it. Three passes need the finished code: the `context.mounted` guard after
 //! an `await` (`standard_mounted`), the lints' small forms (`standard_lints`) and `const` (`standard_const`). The
 //! person's custom code written with FlutterFlow's names says the standard ones (`custom_code`, called by
-//! crate::sources when it exports the code), and its theme and texts Flutter's (`standard_theme`, `standard_l10n`).
+//! crate::editor::data::sources when it exports the code), and its theme and texts Flutter's (`standard_theme`, `standard_l10n`).
 //!
 //! The passes read the Dart word by word (`parts`): a string's text and a comment are never changed (an
 //! interpolation, `${…}` or `$name`, is code).
@@ -241,7 +241,7 @@ const WIDGET_FILES: &[&[&str]] = &[
     &["mux_broadcast"],
     &["ad_banner", "ad_mob_supported", "ad_mob_initialize"],
     &["google_map", "move_google_map", "google_map_controllers"],
-    // In the standard style the button's options are only the Place Picker's (crate::widgets::support).
+    // In the standard style the button's options are only the Place Picker's (crate::widget::support).
     &["place_picker", "place", "places_error", "place_of", "button_options"],
     &["animated_widget", "run_widget_animation", "flip_effect", "radians_per_degree"],
 ];

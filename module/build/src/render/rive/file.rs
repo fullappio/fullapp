@@ -5,7 +5,7 @@
 //! the keys an older runtime may not know, then objects (type key, then properties until key 0).
 //! Property types come from the registry of the rive 0.13.20 runtime FlutterFlow exports with
 //! (rive_core_context.dart coreType), the table of contents for anything newer. The objects themselves (`objects`) and
-//! the bytes read (`bytes`) are what `crate::rive_paint` draws an artboard from.
+//! the bytes read (`bytes`) are what `crate::render::rive::paint` draws an artboard from.
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -199,7 +199,7 @@ fn cache() -> &'static Mutex<HashMap<String, State>> {
     CACHE.get_or_init(Default::default)
 }
 
-/// The bytes of each file read, by source (what `crate::rive_paint` draws from).
+/// The bytes of each file read, by source (what `crate::render::rive::paint` draws from).
 fn raw() -> &'static Mutex<HashMap<String, Arc<Vec<u8>>>> {
     static RAW: OnceLock<Mutex<HashMap<String, Arc<Vec<u8>>>>> = OnceLock::new();
     RAW.get_or_init(Default::default)
@@ -244,7 +244,7 @@ pub fn contents(ctx: &egui::Context, source: &str) -> State {
     if source.is_empty() { return State::Error("Set the path of a Rive file.".into()); }
     let mut entries = cache().lock().unwrap();
     if let Some(state) = entries.get(source) { return state.clone(); }
-    // FULLAPP_SYNC_MEDIA: read before drawing, as a one-pass capture needs (crate::media::load).
+    // FULLAPP_SYNC_MEDIA: read before drawing, as a one-pass capture needs (crate::render::media::load).
     if std::env::var_os("FULLAPP_SYNC_MEDIA").is_some() {
         drop(entries);
         let state = load(source);

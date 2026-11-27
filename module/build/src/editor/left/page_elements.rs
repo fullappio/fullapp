@@ -1,4 +1,4 @@
-//! The page elements of the palette's PAGE ELEMENTS besides the AppBar (crate::app_bar): the FloatingActionButton, the
+//! The page elements of the palette's PAGE ELEMENTS besides the AppBar (crate::editor::property::app_bar): the FloatingActionButton, the
 //! Drawer and the EndDrawer, as FlutterFlow Studio 7.2.44 adds, shows and edits them (evidence/parite/widgets/flutterflow
 //! 66-fab, 67-drawer, 68-enddrawer): their settings kept with the page, their panel (a widget's head; Visibility, Padding,
 //! Alignment, Value Key and FAB Properties for the button; Hide Drawer, Visibility and Drawer Properties for a drawer),
@@ -60,7 +60,7 @@ pub fn select(editor: &mut Editor, ctx: &egui::Context, key: &str) {
     crate::editor::property::select_page_element(ctx, page, Some(key));
 }
 
-/// The FAB, the Drawer or the End Drawer when its row is the one picked (the AppBar has crate::app_bar).
+/// The FAB, the Drawer or the End Drawer when its row is the one picked (the AppBar has crate::editor::property::app_bar).
 pub fn selected(editor: &Editor, ctx: &egui::Context) -> Option<&'static str> {
     if editor.selected.is_some() { return None; }
     let page = editor.page()?;

@@ -548,7 +548,7 @@ fn market_block(editor: &mut Editor, ui: &mut Ui, items: &[crate::marketplace::I
 }
 
 /// « Not seeing the widget you want? » `gap` under the results, « + Request Widget » 57.5 under it (a request goes to
-/// FlutterFlow's team: its dialog, crate::left::request_widget_dialog).
+/// FlutterFlow's team: its dialog, crate::editor::left::request_widget_dialog).
 fn request_footer(ui: &mut Ui, width: f32, gap: f32) {
     ui.add_space(gap);
     let (line, _) = ui.allocate_exact_size(vec2(width, 18.0), Sense::hover());

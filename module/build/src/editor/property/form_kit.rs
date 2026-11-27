@@ -10,7 +10,7 @@
 //! - a dropdown with its list (`select`), a colour chip (`color`), a number or text field, a sub-section head.
 //!
 //! Section bodies drawn with this kit set the item spacing to 0 and allocate their whole height (`body`), the rule
-//! 9 under their last field (crate::right::section then puts the next title 22 under the rule).
+//! 9 under their last field (crate::editor::property::section then puts the next title 22 under the rule).
 
 use crate::core::bindings::{Bindings, Choice};
 use crate::core::model::{ColorRef, Kind, TextOverflowMode, Theme, VarType, WidgetProps};

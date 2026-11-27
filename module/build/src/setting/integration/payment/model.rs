@@ -482,7 +482,7 @@ mod tests {
     }
 
     /// The project the export check compiles (`flutter analyze` on `fullapp --export … --project` of it): every action of
-    /// the payments (crate::online_actions' sample) with each setting of the four pages and of Dynamic Links set,
+    /// the payments (crate::action::online' sample) with each setting of the four pages and of Dynamic Links set,
     /// production mode for Stripe and Braintree, test mode for Razorpay.
     pub fn sample() -> Project {
         let mut p = crate::action::online::sample_project();
