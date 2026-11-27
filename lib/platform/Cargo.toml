@@ -2,6 +2,21 @@
 name = "fullapp-platform"
 version = "0.1.0"
 edition = "2021"
-description = "FullApp's ties to the computer it runs on: finding command-line tools when the app starts from the Dock."
+description = "FullApp's ties to the computer it runs on: the native window, sounds, the clipboard, the colour sampler, opening folders, HTTP, and finding command-line tools when the app starts from the Dock."
 
 [dependencies]
+egui.workspace = true
+eframe.workspace = true
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls", "rustls-tls-native-roots"] }
+
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+tempfile = "3"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.5"
+block2 = "0.6.2"
+raw-window-handle = "0.6.2"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "objc2-core-graphics", "NSApplication", "NSAppearance", "NSImage", "NSColor", "NSColorSpace", "NSColorSampler", "NSSound", "NSScreen", "NSWindow", "NSView", "NSGraphics", "NSButton", "NSControl", "NSResponder", "NSPasteboard", "NSBitmapImageRep", "NSImageRep"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSGeometry", "NSUserDefaults", "NSBundle", "NSString", "NSArray", "NSDictionary", "NSData", "NSURL"] }
+image = { version = "0.25", default-features = false, features = ["png"] }

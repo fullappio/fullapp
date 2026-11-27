@@ -1,0 +1,39 @@
+[package]
+name = "fullapp-screen"
+version = "2.0.0"
+edition = "2024"
+rust-version = "1.95"
+description = "Native App Store screenshot studio built with Rust and egui"
+license = "MIT"
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+cosmic-text = "0.14"
+directories = "6"
+egui = { workspace = true, features = ["default_fonts"] }
+fullapp-module.workspace = true
+fullapp-ui.workspace = true
+fullapp-platform.workspace = true
+fullapp-store.workspace = true
+glam = "0.30"
+gltf = "1.4"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp", "tiff"] }
+resvg = "0.45"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tempfile = "3"
+uuid = { version = "1", features = ["v4", "serde"] }
+rfd.workspace = true
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+eframe = { workspace = true, features = ["glow"] }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+eframe = { workspace = true, features = ["x11", "wayland"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+unreachable_pub = "deny"

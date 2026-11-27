@@ -1,0 +1,10 @@
+[package]
+name = "fullapp-ui"
+version = "0.1.0"
+edition = "2021"
+description = "FullApp's interface components shared by its studios: colours of the chrome, fonts, controls, backdrops and the software rasteriser"
+
+[dependencies]
+egui.workspace = true
+image = { version = "0.25", default-features = false }
+fullapp-platform.workspace = true

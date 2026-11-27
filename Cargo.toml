@@ -1,79 +1,33 @@
 [workspace]
-members = ["lib/store", "lib/agent", "lib/platform", "modules/kit", "modules/design", "modules/screens"]
-default-members = ["."]
+members = [
+    "app/fullapp",
+    "module/build",
+    "module/design",
+    "module/screen",
+    "lib/module",
+    "lib/ui",
+    "lib/platform",
+    "lib/agent",
+    "lib/store",
+]
+default-members = ["app/fullapp"]
 resolver = "2"
 
 [workspace.dependencies]
 egui = "0.33"
 eframe = { version = "0.33", default-features = false }
 rfd = "0.16"
-
-[package]
-name = "fullapp"
-version = "0.1.0"
-edition = "2021"
-description = "FullApp: a visual builder for Flutter apps"
-homepage = "https://fullapp.dev"
-default-run = "fullapp"
-
-[[bin]]
-name = "fullapp"
-path = "src/main.rs"
-
-
-[dependencies]
-eframe = { workspace = true, features = ["default_fonts", "glow", "persistence"] }
-egui.workspace = true
-fullapp-kit = { path = "modules/kit" }
-fullapp-store = { path = "lib/store" }
-fullapp-design = { path = "modules/design" }
-fullapp-screens = { path = "modules/screens" }
-fullapp-agent = { path = "lib/agent" }
+fullapp-build = { path = "module/build" }
+fullapp-design = { path = "module/design" }
+fullapp-screen = { path = "module/screen" }
+fullapp-module = { path = "lib/module" }
+fullapp-ui = { path = "lib/ui" }
 fullapp-platform = { path = "lib/platform" }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-indexmap = "2"
-sha1 = "0.10.6"
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
-resvg = { version = "0.45.1", default-features = false }
-roxmltree = "0.20"
-rfd.workspace = true
-yaml-rust2 = "0.10"
-# Refactor Project's search across files (Use Regular Expression); the version Cargo.lock already had.
-regex = "1.13"
-miniz_oxide = "0.8"
-serde_ignored = "0.1.14"
-sha2 = "0.10"
-# Text engine (phase 5): SkParagraph from Skia m143, the Skia of Flutter 3.38.9. The default features + textlayout are
-# a prebuilt combination (no Skia build, which needs ninja); offline: docs/phase5/moteur_texte.md.
-skia-safe = { version = "=0.91.0", features = ["textlayout"] }
-# Markdown widget (phase 5, contenu réservé): the CommonMark + GFM parse of flutter_markdown's package:markdown.
-pulldown-cmark = { version = "0.13", default-features = false }
-# Line breaking of Unicode (UAX #14), as Flutter's ICU breaks a long key (Google Maps); the version Cargo.lock already had.
-unicode-linebreak = "0.1.5"
-# The PdfViewer's first page on the canvas (49-pdfviewer: the original shows the file's page): hayro rasterises it on
-# the CPU, in pure Rust.
-hayro = "0.9.0"
-qrcode = { version = "0.15", default-features = false, features = ["std"] }
-
-# Yoga for the layout of Rive files, compiled by build.rs (third_party/rive_yoga); the cc Cargo.lock already had.
-[build-dependencies]
-cc = "1.2"
-
-[target.'cfg(target_os = "macos")'.dependencies]
-objc2 = "0.6.5"
-block2 = "0.6.2"
-raw-window-handle = "0.6.2"
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "objc2-core-graphics", "NSApplication", "NSAppearance", "NSImage", "NSColor", "NSColorSpace", "NSColorSampler", "NSSound", "NSScreen", "NSWindow", "NSView", "NSGraphics", "NSButton", "NSControl", "NSResponder", "NSPasteboard", "NSBitmapImageRep", "NSImageRep"] }
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSGeometry", "NSUserDefaults", "NSBundle", "NSString", "NSArray", "NSDictionary", "NSData", "NSURL"] }
-
-# Linux (the build machine): winit needs a windowing backend, which the shared eframe line leaves out for macOS.
-[target.'cfg(target_os = "linux")'.dependencies]
-eframe = { workspace = true, features = ["x11", "wayland"] }
+fullapp-agent = { path = "lib/agent" }
+fullapp-store = { path = "lib/store" }
 
 [profile.dev]
 opt-level = 1
 
-# Les dépendances sans informations de débogage : target/ bien plus petit (AGENTS.md, « Taille des dossiers »).
 [profile.dev.package."*"]
 debug = false

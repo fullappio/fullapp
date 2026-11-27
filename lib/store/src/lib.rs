@@ -1,4 +1,5 @@
 mod history;
+pub mod preference;
 mod write;
 
 pub use history::History;
