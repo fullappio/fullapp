@@ -175,7 +175,7 @@ pub fn window(app: &mut FlowApp, ctx: &egui::Context) {
                     let dirty = st.draft.as_ref().is_some_and(|d| Some(d) != current.as_ref());
                     if ui.add_enabled(dirty && errors.is_empty(), egui::Button::new(RichText::new("Save").color(egui::Color32::WHITE)).fill(ACCENT))
                         .on_disabled_hover_text(if errors.is_empty() { "No changes" } else { "Fix YAML errors first." }).clicked() {
-                        match apply(&mut app.project, &path, &text) {
+                        match apply(app.project.scope(), &path, &text) {
                             Ok(message) => { st.message = Some((true, message)); st.draft = None; }
                             Err(message) => st.message = Some((false, message)),
                         }

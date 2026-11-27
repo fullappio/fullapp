@@ -203,7 +203,7 @@ fn editor(app: &mut FlowApp, ctx: &egui::Context) {
                     match load(&app.project) {
                         Ok(mut skills) => {
                             skills.retain(|s| s.name != skill.name);
-                            app.project.settings.insert(KEY.into(), serde_json::to_string(&skills).unwrap());
+                            app.project.scope().settings.insert(KEY.into(), serde_json::to_string(&skills).unwrap());
                             app.schema.skills.notice = format!("Deleted {}.",skill.name);
                         },
                         Err(error) => app.schema.skills.notice = error,
@@ -251,7 +251,7 @@ fn editor(app: &mut FlowApp, ctx: &egui::Context) {
             if control(ui,"Cancel",true).clicked() { cancel = true; }
             let label = if draft.original.is_some() {"Save"} else {"Publish"};
             if control(ui,label,draft.can_save()).clicked() {
-                match save(&mut app.project,&draft) {
+                match save(app.project.scope(),&draft) {
                     Ok(()) => { app.schema.skills.notice = if draft.original.is_some() {format!("Saved {}.",dart_trim(&draft.skill.name))} else {"Published.".into()}; close = true; },
                     Err(error) => draft.error = error,
                 }

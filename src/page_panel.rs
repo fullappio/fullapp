@@ -876,11 +876,14 @@ fn color_ref(project: &Project, value: &str) -> ColorRef {
 /// Custom, a click on the name types a hex, × unsets it.
 pub fn color_row(app: &mut FlowApp, ui: &mut Ui, rect: Rect, color: &mut ColorRef, key: &str) {
     let settings_key = format!("__page_color.{key}");
-    app.project.settings.insert(settings_key.clone(), color_value(color));
+    let mut settings = app.project.settings.clone();
+    settings.insert(settings_key.clone(), color_value(color));
+    app.project.swap_settings(&mut settings);
     ui.data_mut(|d| d.insert_temp(Id::new("color_field_panel"), true));
     crate::general_controls::color_field_at(app, ui, &settings_key, rect, "", "Unset", true, ui.clip_rect().left() - 3.0);
     ui.data_mut(|d| d.remove::<bool>(Id::new("color_field_panel")));
-    let value = app.project.settings.remove(&settings_key).unwrap_or_default();
+    app.project.swap_settings(&mut settings);
+    let value = settings.remove(&settings_key).unwrap_or_default();
     *color = color_ref(&app.project, &value);
 }
 
@@ -1262,7 +1265,7 @@ mod tests {
         let (mut app, _) = play(r#"[{"click_at": [1528, 448]}, {"key": "Cmd+A"}, {"type": "0.5"}, {"key": "Enter"}]"#);
         assert_eq!(page(&app).opacity.value.value.parse::<f64>().unwrap(), 0.5);
         let id = page(&app).id;
-        app.project.pages.iter_mut().find(|p| p.id == id).unwrap().extra_properties = "extendBody: true".into();
+        app.project.setup().pages.iter_mut().find(|p| p.id == id).unwrap().extra_properties = "extendBody: true".into();
         let code = crate::codegen::page_file(&app.project, page(&app)).text;
         assert!(code.contains("Opacity(opacity: 0.5"), "{code}");
         assert!(code.contains("        extendBody: true,\n"), "{code}");

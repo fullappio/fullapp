@@ -33,7 +33,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     kit::page(ui, "admob-scroll", |ui, _card, x| {
         let o = ui.cursor().top() - 48.5;
         kit::header_chips(ui, x, "AdMob", &[(glyph::PLAY, "Tutorial", TUTORIAL), (glyph::BOOK_OPEN, "Docs", DOCS)], &[("Configure your AdMob settings.", None)]);
-        let p = &mut app.project;
+        let p = app.project.scope();
         let enabled = on(p);
         if let (_, Some(nv)) = kit::switch_label(ui, x, o + 150.0, Id::new("admob-enable"), "Enable AdMob", enabled, 42.0) { kit::set(p, "admob.enabled", nv.to_string()); }
         if !enabled { kit::goto(ui, o + 175.0); return; }

@@ -364,7 +364,8 @@ fn preview_square(ui: &Ui, center: egui::Pos2, effect: Effect, playing: bool) {
 pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
     let choices = crate::inspector::scoped_choices(app);
     let node_id = app.selected.unwrap_or(0);
-    let Some(node) = app.selected_node_mut() else { return };
+    let Some(mut node_part) = app.selected_node_mut() else { return };
+    let node = &mut *node_part;
     let tab_id = egui::Id::new(("animation_trigger", node_id));
     let tab = ui.ctx().data(|d| d.get_temp::<usize>(tab_id)).unwrap_or(0).min(1);
     // The triggers 3 under the tabs, the rest 13 under them (03-column/92).
@@ -482,6 +483,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
         None => {}
     }
     ui.data_mut(|d| { d.insert_temp(clip_id, clipboard); d.insert_temp(menu_id, menu_open); });
+    drop(node_part);
     if let Some(text) = toast { app.toast(text); }
     if preview {
         app.start_preview();

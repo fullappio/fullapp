@@ -169,11 +169,11 @@ pub fn page(app: &mut crate::app::FlowApp, ui: &mut Ui, s: &crate::settings::Sec
     let mut v: View = k::get(&ctx, "dynamic-links-view");
     let mut go_setup = false;
     match s.name {
-        "Setup" => k::page(ui, "dl-setup", "Setup", "Share links that open a specific page in your app, and fall back to your web app or the app store when it is not installed.", &[(icon::BOOK_OPEN, "Docs", DOCS)], |ui, card, x| setup(&mut app.project, ui, card, x)),
-        "Links" => title_only(ui, "dl-links", "Links", |ui, x| go_setup = links_page(&mut app.project, ui, &mut v, x)),
+        "Setup" => k::page(ui, "dl-setup", "Setup", "Share links that open a specific page in your app, and fall back to your web app or the app store when it is not installed.", &[(icon::BOOK_OPEN, "Docs", DOCS)], |ui, card, x| setup(app.project.scope(), ui, card, x)),
+        "Links" => title_only(ui, "dl-links", "Links", |ui, x| go_setup = links_page(app.project.scope(), ui, &mut v, x)),
         _ => k::page(ui, "dl-analytics", "Analytics", "Clicks on your links, how many opened your app, and how many went to an app store instead.", &[(icon::BOOK_OPEN, "Docs", DOCS)], |ui, _, x| go_setup = analytics_page(&app.project, ui, x)),
     }
-    if v.dialog.is_some() { dialog(&mut app.project, &ctx, &mut v); }
+    if v.dialog.is_some() { dialog(app.project.scope(), &ctx, &mut v); }
     if go_setup {
         if let Some(i) = crate::settings::SECTIONS.iter().position(|s| s.group == "DYNAMIC LINKS" && s.name == "Setup") { app.schema.settings_sel = i; }
     }

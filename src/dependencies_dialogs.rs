@@ -331,7 +331,7 @@ fn library_pages(app: &mut FlowApp, ui: &mut Ui, id: &str, content: &model::Libr
         let frect = Rect::from_min_size(pos2(path_x, y + 3.0), vec2(243.0, 31.5));
         let e = edit(ui, frect, fid, &settings.path, "", any, if error.is_some() { Border::Error } else { Border::Normal });
         if e.changed && model::path_error(&app.project, id, &page.name, &e.text).is_none() {
-            model::set_page_settings(&mut app.project, id, &page.name, &model::PageSettings { path: e.text.trim().to_string(), ..settings.clone() });
+            model::set_page_settings(app.project.scope(), id, &page.name, &model::PageSettings { path: e.text.trim().to_string(), ..settings.clone() });
         }
         // Left (or the focus taken away) with a path that isn't valid: the saved one comes back, and a toast says why.
         let left = e.left || (!e.focused && e.text != settings.path);
@@ -491,7 +491,7 @@ fn nav_bar(app: &mut FlowApp, ctx: &egui::Context) {
     } else if picker_anchor.is_none() {
         n.picker = None;
     }
-    if s != before { model::set_page_settings(&mut app.project, &n.id, &n.page, &s); }
+    if s != before { model::set_page_settings(app.project.scope(), &n.id, &n.page, &s); }
     if close || ((dimmed || ctx.input(|i| i.key_pressed(egui::Key::Escape))) && n.picker.is_none()) {
         put::<NavBar>(ctx, "deps-navbar", None);
         forget_height(ctx, "deps-navbar");
@@ -853,7 +853,7 @@ fn submit_pub(app: &mut FlowApp, ctx: &egui::Context, d: &PubDialog) -> Result<(
     let mut deps = model::pub_deps(&app.project);
     if deps.iter().enumerate().any(|(i, o)| o.name == dep.name && Some(i) != d.edit) { return Err(Some(model::duplicate(&dep.name))); }
     match d.edit { Some(i) if i < deps.len() => deps[i] = dep, _ => deps.push(dep) }
-    model::set_pub_deps(&mut app.project, &deps);
+    model::set_pub_deps(app.project.scope(), &deps);
     Ok(())
 }
 
@@ -931,7 +931,7 @@ fn class_dialog(app: &mut FlowApp, ctx: &egui::Context) {
         if model::class_source_error(&app.project, &d.text, None).is_none() {
             let mut all = model::class_sources(&app.project);
             all.push(d.text.trim().to_string());
-            model::set_class_sources(&mut app.project, &all);
+            model::set_class_sources(app.project.scope(), &all);
             close = true;
             // The new row's field has the focus, as the original's.
             let i = all.len() - 1;

@@ -218,23 +218,23 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         crate::settings_ui::header(ui, "Languages", "");
         if fold_heading(ui, "app-languages", "App languages", |_| {}) {
             ui.add_space(2.0);
-            language_controls(&mut app.project,ui);
+            language_controls(app.project.scope(),ui);
         }
         if crate::settings::selected_languages(&app.project).len()>1 {
             ui.add_space(12.0);
             let r = ui.available_rect_before_wrap();
             ui.painter().line_segment([egui::pos2(r.left() - 20.0, r.top()), egui::pos2(r.right() + 20.0, r.top())], egui::Stroke::new(1.0, crate::settings_ui::CARD_BORDER));
             ui.add_space(4.0);
-            translations(&mut app.project,ui);
+            translations(app.project.scope(),ui);
         }
     });
-    picker(&mut app.project,&ctx);
+    picker(app.project.scope(),&ctx);
     let id=egui::Id::new("translate-scope");
     if let Some(scope)=ctx.data_mut(|d|d.get_temp::<String>(id)) {
         let mut close=false;
         egui::Modal::new(egui::Id::new("google-translate")).show(&ctx,|ui| {
             ui.set_width(480.0);ui.heading(if scope=="All pages" {"Translate All"} else {"Translate"});
-            crate::project_settings::translate_dialog(&mut app.project,ui,&scope);
+            crate::project_settings::translate_dialog(app.project.scope(),ui,&scope);
             if let Some(status)=ctx.data_mut(|d|d.get_temp::<String>(egui::Id::new("project-setup-message"))) {note(ui,status);}
             if ui.button("Close").clicked(){close=true;}
         });
@@ -393,7 +393,7 @@ mod tests {
     fn languages_page_uses_original_groups_and_preserves_saved_translations() {
         let ctx=egui::Context::default();
         let mut app=FlowApp::new_with_context(&ctx,Some("unused.png".into()),false);
-        app.screenshot=None;app.project=review_project();app.editing=Editing::Page(app.project.pages[0].id);
+        app.screenshot=None;app.project.open(review_project());app.editing=Editing::Page(app.project.pages[0].id);
         app.left=LeftTab::Settings;
         app.schema.settings_sel=crate::settings::SECTIONS.iter().position(|s|s.name=="Languages").unwrap();
         let saved=get(&app.project,"lang.translations","");
@@ -414,7 +414,7 @@ mod tests {
         for expected in ["Primary Language","Display Language","App languages","Translations","PAGES AND COMPONENTS","Translate Page","Afrikaans","English","French","German"] {assert!(text.iter().any(|s|s==expected),"Missing {expected}");}
         for invented in ["Manage translations","Automatic Translation","Translation language","Runtime language","Variable issues","Export translations JSON"] {assert!(!text.iter().any(|s|s==invented),"Invented UI remains: {invented}");}
         assert_eq!(get(&app.project,"lang.translations",""),saved);
-        select_language(&mut app.project,"display","fr");
+        select_language(app.project.setup(),"display","fr");
         assert_eq!(get(&app.project,"lang.preview",""),"fr");
         assert_eq!(get(&app.project,"lang.translations",""),saved);
         let roundtrip:Project=serde_json::from_str(&serde_json::to_string(&app.project).unwrap()).unwrap();

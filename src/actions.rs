@@ -2289,7 +2289,7 @@ fn store(app: &mut FlowApp, ed: &FlowEditor, list: Vec<Action>) {
     match ed.target {
         FlowTarget::Widget(id) => {
             let trig = ed.trigger;
-            if let Some(n) = app.find_widget_mut(id) {
+            if let Some(n) = app.find_widget_mut(id).as_deref_mut() {
                 match n.flows.iter().position(|f| f.trigger == trig) {
                     Some(i) if list.is_empty() => {
                         n.flows.remove(i);
@@ -2301,7 +2301,7 @@ fn store(app: &mut FlowApp, ed: &FlowEditor, list: Vec<Action>) {
             }
         }
         FlowTarget::PageLoad(pid) => {
-            if let Some(p) = app.project.pages.iter_mut().find(|p| p.id == pid) {
+            if let Some(p) = app.project.scope().pages.iter_mut().find(|p| p.id == pid) {
                 if ed.trigger == PAGE_DISPOSE { p.on_dispose = list; } else if ed.trigger == PAGE_LOAD { p.on_load = list; }
                 else if let Trigger::OnShortcut(_) = ed.trigger {
                     let flows = &mut p.root.flows;
@@ -2315,7 +2315,7 @@ fn store(app: &mut FlowApp, ed: &FlowEditor, list: Vec<Action>) {
             }
         }
         FlowTarget::Block(id) => {
-            if let Some(b) = app.project.action_blocks.iter_mut().find(|b| b.id == id) {
+            if let Some(b) = app.project.scope().action_blocks.iter_mut().find(|b| b.id == id) {
                 b.actions = list;
             }
         }
@@ -3964,11 +3964,11 @@ pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
     if let Some((category, sel)) = create_source {
         let file = crate::custom::new_file(&app.project, &category);
         if let Some(Action::Do(call)) = list_mut(&mut list, &sel.path).and_then(|l| l.get_mut(sel.idx)) { call.params.insert("name".into(), file.name.clone()); }
-        app.project.custom_code.push(file);
+        app.project.scope().custom_code.push(file);
         open_source = Some(app.project.custom_code.len() - 1);
     }
     if let Some(block) = block_meta {
-        if let Some(saved) = app.project.action_blocks.iter_mut().find(|b| b.id == block.id) {
+        if let Some(saved) = app.project.scope().action_blocks.iter_mut().find(|b| b.id == block.id) {
             saved.name = block.name;
             saved.description = block.description;
             saved.params = block.params;
@@ -3981,7 +3981,7 @@ pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
         while app.project.action_blocks.iter().any(|b| b.name == name) { n += 1; name = format!("{base}{n}"); }
         if let Some(Action::Do(call)) = list_mut(&mut list, &sel.path).and_then(|l| l.get_mut(sel.idx)) { call.params.insert("name".into(), name.clone()); }
         let id = crate::model::new_id();
-        app.project.action_blocks.push(crate::model::ActionBlock { id, name, ..Default::default() });
+        app.project.scope().action_blocks.push(crate::model::ActionBlock { id, name, ..Default::default() });
         open_block = Some(id);
     }
     if list != original {

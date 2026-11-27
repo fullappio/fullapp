@@ -86,7 +86,7 @@ pub fn asset_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect, setting: &str, sc
         if let Some(path) = crate::file_dialog::FileDialog::new().add_filter("Images", &exts).pick_file() {
             match crate::media::import_file(&path, &crate::media::storage_dir(app.path.as_deref())) {
                 Ok(source) => {
-                    if !app.project.assets.contains(&source) { app.project.assets.push(source.clone()); }
+                    if !app.project.assets.contains(&source) { app.project.scope().assets.push(source.clone()); }
                     picked = Some(source);
                 }
                 Err(error) => app.toast(error),
@@ -94,7 +94,7 @@ pub fn asset_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect, setting: &str, sc
         }
     }
     if let Some(source) = picked {
-        if source.is_empty() { app.project.settings.remove(&k); } else { app.project.settings.insert(k, source); }
+        if source.is_empty() { app.project.scope().settings.remove(&k); } else { app.project.scope().settings.insert(k, source); }
     }
 }
 
@@ -145,7 +145,7 @@ pub fn color_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect) {
     let id = Id::new("web.status_bar_color");
     let e = super::field(ui, rect, id, &saved, "Hex value...", hex_char, super::Look { right: 34.0, select_all: true, ..Default::default() }.with_left(33.0));
     if (e.left || e.enter) && hex_valid(&e.text) && normalize_hex(&e.text) != saved {
-        super::put(&mut app.project, "web.status_bar_color", normalize_hex(&e.text));
+        super::put(app.project.scope(), "web.status_bar_color", normalize_hex(&e.text));
     }
     let sw = Rect::from_center_size(pos2(rect.left() + 17.0, rect.center().y), vec2(16.0, 16.0));
     swatch(ui.painter(), sw, color_of(&saved));
@@ -161,13 +161,13 @@ pub fn color_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect) {
     let xr = ui.interact(x, id.with("clear"), Sense::click());
     ui.painter().text(x.center(), Align2::CENTER_CENTER, kit::icon::X.to_string(), lucide(13.0), if xr.hovered() { TEXT } else { MUTED });
     if xr.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    if xr.clicked() { super::put(&mut app.project, "web.status_bar_color", ""); }
+    if xr.clicked() { super::put(app.project.scope(), "web.status_bar_color", ""); }
     if open {
         let keep = picker(app, ui, Rect::from_min_size(pos2(rect.right() + 6.0, rect.top() - 12.0), vec2(288.0, 508.0)), id, sr.clicked());
         if !keep {
             open = false;
             let v = get(&app.project, "web.status_bar_color", "");
-            remember(&mut app.project, &v);
+            remember(app.project.scope(), &v);
         }
     }
     ui.ctx().data_mut(|d| d.insert_temp(open_id, open));
@@ -332,7 +332,7 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
     let outside = !opening && ui.input(|i| i.pointer.any_click())
         && !area.response.rect.contains(ui.input(|i| i.pointer.interact_pos().unwrap_or_default()));
     if outside || ui.input(|i| i.key_pressed(Key::Escape)) { keep = false; }
-    if let Some(v) = set { super::put(&mut app.project, "web.status_bar_color", v); }
+    if let Some(v) = set { super::put(app.project.scope(), "web.status_bar_color", v); }
     ui.ctx().data_mut(|d| { d.insert_temp(hsva_id, hsva); d.insert_temp(tab_id, tab); });
     keep
 }

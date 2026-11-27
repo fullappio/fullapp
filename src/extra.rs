@@ -549,6 +549,20 @@ pub fn child_slot_names(component: &crate::model::Component) -> Vec<String> {
 /// Every instance of a component holds one PlaceholderWidget per Child Widget parameter,
 /// named after it (addChildSlotPlaceholders 0x54fb74); missing ones are added, existing
 /// ones and their contents are kept.
+pub fn child_slots_missing(project: &crate::model::Project) -> bool {
+    let slots: std::collections::HashMap<u64, Vec<String>> = project.components.iter().map(|c| (c.id, child_slot_names(c))).collect();
+    let mut missing = false;
+    let mut visit = |n: &Node| {
+        if n.kind == Kind::ComponentRef {
+            missing |= slots.get(&n.props.component()).into_iter().flatten().any(|name| !n.children.iter().any(|c| c.kind == Kind::PlaceholderWidget && c.name == *name));
+        }
+    };
+    for root in project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)) {
+        root.walk(&mut visit);
+    }
+    missing
+}
+
 pub fn sync_child_slots(project: &mut crate::model::Project) {
     let slots: std::collections::HashMap<u64, Vec<String>> = project.components.iter().map(|c| (c.id, child_slot_names(c))).collect();
     let mut visit = |n: &mut Node| {

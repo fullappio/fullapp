@@ -34,7 +34,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         let o = ui.cursor().top() - 48.5;
         kit::header_chips(ui, x, "Algolia", &[(glyph::PLAY, "Tutorial", TUTORIAL), (glyph::BOOK_OPEN, "Docs", DOCS)], &[("Add search to your app with Algolia.", None)]);
         let right = x + crate::setup_kit::flow::WIDE;
-        let p = &mut app.project;
+        let p = app.project.scope();
         if p.collections.is_empty() {
             kit::goto(ui, o + 140.5);
             let r = kit::row(ui, 235.0);

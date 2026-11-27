@@ -116,9 +116,9 @@ fn status(app: &mut FlowApp, ui: &mut Ui, right: f32, cy: f32) {
 pub fn update_dependencies(app: &mut FlowApp) {
     if !model::offline() { app.reload_projects(); }
     let libraries: Vec<crate::model::Project> = model::catalog(&app.projects, &app.project).into_iter().map(|e| e.project.clone()).collect();
-    for lib in &libraries { model::refresh_library(&mut app.project, lib); }
+    for lib in &libraries { model::refresh_library(app.project.scope(), lib); }
     for dep in model::pub_deps(&app.project) { if dep.source.is_empty() { let _ = model::versions(None, &dep.name); } }
-    model::mark_resolved(&mut app.project);
+    model::mark_resolved(app.project.scope());
 }
 
 /// The tabs (13, the chosen one bold with a 2-point accent line under it, 24 apart); the one clicked.
@@ -259,7 +259,7 @@ fn libraries(app: &mut FlowApp, ui: &mut Ui, x: f32) {
             if library_row(app, ui, x, i, dep, r, &mut s) { remove = Some(i); }
         }
         if let Some(i) = remove {
-            model::remove_library(&mut app.project, i);
+            model::remove_library(app.project.scope(), i);
             s.versions = None;
         }
         space(ui, 13.0);
@@ -405,7 +405,7 @@ fn version_list(app: &mut FlowApp, ui: &mut Ui, i: usize, dep: &model::LibraryDe
         let version = items[k].clone();
         close = true;
         match library {
-            Some(lib) => if let Err(e) = model::set_library_version(&mut app.project, i, &lib, &version) { show_error(ui.ctx(), &e); },
+            Some(lib) => if let Err(e) = model::set_library_version(app.project.scope(), i, &lib, &version) { show_error(ui.ctx(), &e); },
             None => show_error(ui.ctx(), "The library project isn't on this computer: its versions can't be read."),
         }
     }
@@ -467,7 +467,7 @@ fn add_library_picker(app: &mut FlowApp, ui: &mut Ui, x: f32, s: &mut Ui_) {
     }
     if let Some(index) = chosen {
         let library = model::catalog(&app.projects, &app.project)[index].project.clone();
-        match model::add_library(&mut app.project, &library) {
+        match model::add_library(app.project.scope(), &library) {
             Ok(_) => {
                 s.adding = false;
                 s.query.clear();
@@ -502,7 +502,7 @@ fn pub_dependencies(app: &mut FlowApp, ui: &mut Ui, x: f32) {
         if let Some(i) = remove {
             let mut deps = deps;
             deps.remove(i);
-            model::set_pub_deps(&mut app.project, &deps);
+            model::set_pub_deps(app.project.scope(), &deps);
         }
         space(ui, 13.0);
     }
@@ -527,7 +527,7 @@ fn class_sources(app: &mut FlowApp, ui: &mut Ui, x: f32) {
             if model::class_source_error(&app.project, &e.text, Some(i)).is_none() && e.text.trim() != uri {
                 let mut all = sources.clone();
                 all[i] = e.text.trim().to_string();
-                model::set_class_sources(&mut app.project, &all);
+                model::set_class_sources(app.project.scope(), &all);
             } else if let Some(err) = model::class_source_error(&app.project, &e.text, Some(i)).filter(|_| e.text.trim() != uri) {
                 show_error(ui.ctx(), &format!("\"{}\" was not saved: {err}", e.text.trim()));
             }
@@ -545,7 +545,7 @@ fn class_sources(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     if let Some(i) = remove {
         let mut all = sources;
         all.remove(i);
-        model::set_class_sources(&mut app.project, &all);
+        model::set_class_sources(app.project.scope(), &all);
     }
     if add_button(ui, x, "Add Custom Class Source", Id::new("deps-add-class")) { dialogs::open_class(ui.ctx()); }
 }

@@ -309,7 +309,7 @@ pub fn window(app: &mut FlowApp, ctx: &egui::Context) {
         if commit {
             match apply_drafts(&app.project, &st.drafts) {
                 Ok(changed) => {
-                    app.project = changed;
+                    app.project.replace(changed);
                     if app.path.is_none() {
                         app.save();
                     }

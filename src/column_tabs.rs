@@ -214,18 +214,22 @@ pub fn documentation(app: &mut crate::app::FlowApp, ui: &mut Ui, choices: &[Choi
     {
         let focused = ui.memory(|m| m.has_focus(edit_id));
         ui.painter().rect(area, CornerRadius::same(8), Color32::TRANSPARENT, Stroke::new(if focused { 1.5 } else { 1.0 }, if focused { Color32::from_rgb(0x41, 0x36, 0xE6) } else { FIELD_EDGE }), StrokeKind::Inside);
-        let text: Option<&mut String> = if page_selected { app.page_mut().map(|p| &mut p.description) } else { crate::inspector::target_node(app).map(|n| &mut n.inspector.documentation) };
-        if let Some(text) = text {
+        let mut description = |text: &mut String| {
             let inner = Rect::from_min_max(pos2(area.left() + 10.0, area.top() + 10.0), pos2(area.right() - 10.0, area.bottom() - 6.0));
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner));
             child.add_sized(inner.size(), egui::TextEdit::multiline(text).id(edit_id).frame(false).font(FontId::proportional(13.0)).text_color(TEXT)
                 .hint_text(egui::RichText::new("Add a description here...").color(MUTED).size(13.0)).margin(vec2(0.0, 0.0)));
+        };
+        if page_selected {
+            if let Some(page) = app.page_mut() { description(&mut page.description); }
+        } else if let Some(mut node) = crate::inspector::target_node(app) {
+            description(&mut node.inspector.documentation);
         }
     }
     rule(ui, x, width, ink + 151.0);
     let theme = app.project.theme.clone();
     let mut end = ink + 151.0;
-    if let Some(node) = crate::inspector::target_node(app) {
+    if let Some(node) = crate::inspector::target_node(app).as_deref_mut() {
         let owner = node.id;
         ink += 174.0;
         title(ui, x, ink, Some('\u{e060}'), "Semantic Label");
@@ -327,7 +331,7 @@ pub fn documentation(app: &mut crate::app::FlowApp, ui: &mut Ui, choices: &[Choi
         let switch = crate::column_props::switch(ui, Id::new("semantic-warnings"), x + width, ink + 45.5, &mut on);
         crate::column_props::tip(ui, switch.id.with("tip"), switch.rect, switch.rect, WARNINGS_TIP, 279.0, true);
         let _ = r;
-        if switch.changed() { app.project.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), on.to_string()); }
+        if switch.changed() { app.project.scope().settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), on.to_string()); }
         end = ink + 70.0;
     }
     ui.allocate_exact_size(vec2(width, end + 20.0 - top), Sense::hover());

@@ -136,7 +136,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     header(ui, x, "Push Notifications", &[(icon::PLAY, "Tutorial", TUTORIAL), (icon::BOOK_OPEN, "Docs", DOCS)],
         "Allow users to receive push notifications inside of your app. Setup only takes a few steps.");
     space(ui, 12.5);
-    let p = &mut app.project;
+    let p = app.project.scope();
     let on = enabled(p);
     if let Some(v) = crate::auth_page::top_switch(ui, x, Id::new("push.enabled"), "Enable Push Notifications", on, None) { set(p, "push.enabled", v.to_string()); }
     if !on { space(ui, 20.0); return; }
@@ -327,12 +327,12 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.screenshot = None;
-        app.project = Project::blank("Settings");
+        app.project.open(Project::blank("Settings"));
         app.editing = crate::app::Editing::Page(app.project.pages[0].id);
         app.left = crate::app::LeftTab::Settings;
         let section = |name: &str| crate::settings::SECTIONS.iter().position(|s| s.name == name).unwrap();
         app.schema.settings_sel = section("Authentication");
-        app.project.settings.insert("auth.google".into(), "true".into());
+        app.project.setup().settings.insert("auth.google".into(), "true".into());
         let size = [1600.0, 1000.0];
         click(&ctx, &mut app, size, "Enable Authentication");
         assert_eq!((get(&app.project, "auth.enabled", ""), get(&app.project, "auth.type", "")), ("true".into(), "Unset".into()));

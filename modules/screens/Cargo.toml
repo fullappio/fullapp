@@ -13,6 +13,7 @@ cosmic-text = "0.14"
 directories = "6"
 egui = { workspace = true, features = ["default_fonts"] }
 fullapp-kit = { path = "../kit" }
+fullapp-store = { path = "../../lib/store" }
 glam = "0.30"
 gltf = "1.4"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp", "tiff"] }

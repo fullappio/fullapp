@@ -338,7 +338,7 @@ fn target(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
         switch(ui, x + i as f32 * PLATFORM_COLUMN, top + 124.0, key, name, true, true, None);
     }
     caps(ui, x, top + 180.5, "WEB");
-    let p = &mut app.project;
+    let p = app.project.scope();
     let web = ps::enabled(p).contains(&"web");
     if let Some(v) = switch(ui, x, top + 217.0, "web", "Web (enables deep linking)", web, false, None).1 { kit::set(p, "platform.web", v.to_string()); }
     caps(ui, x, top + 273.5, "DESKTOP");
@@ -359,7 +359,7 @@ fn target(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
 /// Kotlin Version, Minimum / Compile / Target SDK Version, then the two switches.
 fn android(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
     let x = x + 24.0;
-    let p = &mut app.project;
+    let p = app.project.scope();
     for (i, (key, name, hint, tooltip, allow)) in [
         ("android.kotlin", "Kotlin Version", ps::KOTLIN_DEFAULT, TIP_KOTLIN, any as fn(char) -> bool),
         ("android.min_sdk", "Minimum SDK Version", "24", TIP_MIN_SDK, digits),
@@ -379,7 +379,7 @@ fn android(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
 /// Package Manager.
 fn ios(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
     let x = x + 24.0;
-    let p = &mut app.project;
+    let p = app.project.scope();
     label(ui, x, top + 65.0, "Minimum iOS Version", Some(TIP_IOS_MIN));
     setting_field(p, ui, Rect::from_min_size(pos2(x, top + 79.0), vec2(SDK_FIELD, FIELD)), "ios.deployment_target", "15.0.0", HINT, any);
     let disabled = !kit::on(p, "ios.ipad", true);
@@ -394,7 +394,7 @@ fn ios(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
 /// under its own).
 fn web(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
     let x = x + 24.0;
-    let p = &mut app.project;
+    let p = app.project.scope();
     label(ui, x, top + 65.0, "URL Strategy", Some(TIP_URL_STRATEGY));
     label(ui, x, top + 135.5, "CORS Proxy for Images (Optional)", Some(TIP_CORS));
     // The drop-downs last, so that an open list's clicks aren't the rows' under it.

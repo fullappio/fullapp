@@ -6,7 +6,10 @@ edition = "2021"
 [dependencies]
 egui.workspace = true
 image = { version = "0.25", default-features = false }
-tempfile = "3"
+fullapp-store = { path = "../../lib/store" }
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls", "rustls-tls-native-roots"] }
 serde = "1"
 serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"

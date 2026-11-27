@@ -209,7 +209,7 @@ fn transform_origin_and_animation() {
 fn progress_bar_linear_rows() {
     let (ctx, mut app, id) = open(new(Kind::ProgressBar));
     assert!(at(&ctx, &mut app, "Diameter").is_some() && at(&ctx, &mut app, "Start Angle (degree)").is_some());
-    app.project.pages[0].root.find_mut(id).map(|n| *n.props.circular_mut() = false);
+    app.project.scope().pages[0].root.find_mut(id).map(|n| *n.props.circular_mut() = false);
     assert!(at(&ctx, &mut app, "Width").is_some() && at(&ctx, &mut app, "End Radius").is_some() && at(&ctx, &mut app, "Diameter").is_none());
     let mut p = saved_and_read(&app);
     p.pages[0].root.children[0].props.spec.insert("end_radius".into(), "3".into());

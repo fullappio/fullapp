@@ -248,12 +248,16 @@ mod tests {
             let ctx = Context::default();
             let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
             app.screenshot = None;
-            app.project = crate::audit::opacity_fixture();
+            app.project.open(crate::audit::opacity_fixture());
             app.editing = crate::app::Editing::Page(app.project.pages[usize::from(page_scope)].id);
             app.selected = (!page_scope).then_some(app.project.pages[0].root.children[1].id);
             app.prop_query = "opacity".into();
             fn current(app: &mut FlowApp, page: bool) -> &mut Opacity {
-                if page { &mut app.page_mut().unwrap().opacity } else { &mut app.selected_node_mut().unwrap().props.opacity }
+                let (editing, selected) = (app.editing, app.selected);
+                let p = app.project.setup();
+                let crate::app::Editing::Page(id) = editing else { unreachable!() };
+                let page_of = p.pages.iter_mut().find(|p| p.id == id).unwrap();
+                if page { &mut page_of.opacity } else { &mut page_of.root.find_mut(selected.unwrap()).unwrap().props.opacity }
             }
             *current(&mut app,page_scope) = Opacity::default();
             press(&ctx, &mut app, size, "Add Animated Opacity");

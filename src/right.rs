@@ -309,7 +309,7 @@ fn title_block(app: &mut FlowApp, ui: &mut Ui) {
             let mut name = app.selected_node().map(|n| if n.name.is_empty() { default.clone() } else { n.name.clone() }).unwrap_or_default();
             let r = name_field(ui, w, |ui, w| ui.add(egui::TextEdit::singleline(&mut name).frame(false).desired_width(w)));
             if r.changed() {
-                if let Some(n) = app.selected_node_mut() {
+                if let Some(n) = app.selected_node_mut().as_deref_mut() {
                     n.name = if name == n.kind.label() || name == default { String::new() } else { name };
                 }
             }
@@ -338,11 +338,11 @@ fn title_block(app: &mut FlowApp, ui: &mut Ui) {
             name_error = crate::document_names::rename_error(&app.project, &name, target);
             if commit && name != current && name_error.is_none() {
                 match target {
-                    Editing::Page(id) => if let Some(pg) = app.project.pages.iter_mut().find(|p| p.id == id) {
+                    Editing::Page(id) => if let Some(pg) = app.project.scope().pages.iter_mut().find(|p| p.id == id) {
                         if pg.route == route_for(&pg.name) { pg.route = route_for(&name); }
                         pg.name = name.clone();
                     },
-                    Editing::Component(id) => if let Some(c) = app.project.components.iter_mut().find(|c| c.id == id) { c.name = name.clone(); },
+                    Editing::Component(id) => if let Some(c) = app.project.scope().components.iter_mut().find(|c| c.id == id) { c.name = name.clone(); },
                 }
                 ui.data_mut(|d| d.insert_temp(field.with("draft"), (name.clone(), name)));
             }
@@ -367,7 +367,7 @@ fn title_block(app: &mut FlowApp, ui: &mut Ui) {
             ui.add(egui::TextEdit::singleline(&mut pg.description).hint_text("Describe your page here...").desired_width(f32::INFINITY).min_size(vec2(0.0, 32.0)).vertical_align(egui::Align::Center));
         } else if let Editing::Component(id) = app.editing {
             // The component's description (component/comp-0.png).
-            if let Some(c) = app.project.components.iter_mut().find(|c| c.id == id) {
+            if let Some(c) = app.project.scope().components.iter_mut().find(|c| c.id == id) {
                 ui.add_space(4.0);
                 ui.add_sized([ui.available_width(), 32.0], egui::TextEdit::singleline(&mut c.root.inspector.description).hint_text("Describe your component here...").vertical_align(egui::Align::Center));
             }
@@ -1917,7 +1917,8 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     let mut image_error = None;
     let index_host = app.selected.and_then(|list| crate::actions::index_scroll_host(&app.project, list));
     let list_name = app.selected_node().map(|n| n.display_name()).unwrap_or_default();
-    let Some(n) = app.selected_node_mut() else { return };
+    let Some(mut n_part) = app.selected_node_mut() else { return };
+    let n = &mut *n_part;
     // Sections read the kind for their ⓘ descriptions (section_info).
     ui.data_mut(|d| d.insert_temp(egui::Id::new("right_panel_kind"), n.kind.label().to_string()));
     // A ListView's panel undoes what would crash it in a Column (crate::layout_props::list_view).
@@ -2179,7 +2180,8 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     if !no_flutter_properties && matches_query(&q, "Additional Flutter Properties") { crate::inspector::additional_ui(ui, &q, n); }
     // The Button's panel ends 12 lower (28-button/06-panneau-bas: scrolled to its end, Icon Padding ends at 664).
     if n.kind == Kind::Button && q.is_empty() { ui.add_space(12.0); }
-    if let Some(source) = imported_image { if !app.project.assets.contains(&source) { app.project.assets.push(source); } }
+    drop(n_part);
+    if let Some(source) = imported_image { if !app.project.assets.contains(&source) { app.project.scope().assets.push(source); } }
     if let Some(error) = image_error { app.toast(error); }
     // The change undone: the warning with the widget that couldn't be rendered and « Layout docs », the page selected
     // (widgets/flutterflow/07-listview/05, 14).
@@ -2466,7 +2468,9 @@ fn component_props(app: &mut FlowApp, ui: &mut Ui) {
     if let Some(root) = app.root_mut() {
         component_parameters_editor(ui, root.id, &mut root.inspector.component_parameters, &types, &classes);
     }
-    crate::extra::sync_child_slots(&mut app.project);
+    if crate::extra::child_slots_missing(&app.project) {
+        crate::extra::sync_child_slots(app.project.scope());
+    }
     ui.add_space(8.0);
     if ui.button("Edit Component State").clicked() { app.right = RightTab::LocalState; }
     ui.add_space(6.0);
@@ -2824,7 +2828,7 @@ pub(crate) fn action_blocks_view(app: &mut FlowApp, ui: &mut Ui) {
                     let mut n = 1;
                     while app.project.action_blocks.iter().any(|b| b.name == unique) { n += 1; unique = format!("{base}{n}"); }
                     let id = crate::model::new_id();
-                    app.project.action_blocks.push(crate::model::ActionBlock { id, name: unique, description: description.trim().to_string(), page, ..Default::default() });
+                    app.project.scope().action_blocks.push(crate::model::ActionBlock { id, name: unique, description: description.trim().to_string(), page, ..Default::default() });
                     open = Some(id);
                     keep = false;
                 }
@@ -2892,7 +2896,7 @@ fn actions(app: &mut FlowApp, ui: &mut Ui) {
         let more = Trigger::OnShortcut(crate::shortcuts::next(root));
         triggers.push((more, more.label(), true));
         if let Some(t) = crate::actions::define_action_panel(app, ui, FlowTarget::PageLoad(pid), &triggers) { app.flow_editor = Some(FlowEditor::new(FlowTarget::PageLoad(pid), t)); }
-        if let Some(page) = app.project.pages.iter_mut().find(|p| p.id == pid) { crate::shortcuts::editor(ui, &mut page.root); }
+        if let Some(page) = app.project.scope().pages.iter_mut().find(|p| p.id == pid) { crate::shortcuts::editor(ui, &mut page.root); }
         let _ = (&open_card, &project);
     } else {
         let Some(n) = app.selected_node().cloned() else { return };
@@ -2900,7 +2904,7 @@ fn actions(app: &mut FlowApp, ui: &mut Ui) {
         if triggers.is_empty(){ui.label(RichText::new("This widget has no action triggers.").color(MUTED));return;}
         let triggers: Vec<(Trigger, &'static str, bool)> = triggers.into_iter().map(|t| (t, t.label(), true)).collect();
         if let Some(trigger) = crate::actions::define_action_panel(app, ui, FlowTarget::Widget(n.id), &triggers) { app.flow_editor = Some(FlowEditor::new(FlowTarget::Widget(n.id), trigger)); }
-        if let Some(node) = app.find_widget_mut(n.id) { crate::shortcuts::editor(ui, node); }
+        if let Some(node) = app.find_widget_mut(n.id).as_deref_mut() { crate::shortcuts::editor(ui, node); }
     }
 }
 

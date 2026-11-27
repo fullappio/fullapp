@@ -355,7 +355,7 @@ pub fn tabs(app: &FlowApp) -> Vec<(RightTab, &'static str, &'static str)> {
 }
 
 fn target(app: &FlowApp) -> Option<&Node> { if app.selected.is_some() { app.selected_node() } else { app.root() } }
-fn target_mut(app: &mut FlowApp) -> Option<&mut Node> { if app.selected.is_some() { app.selected_node_mut() } else { app.root_mut() } }
+fn target_mut(app: &mut FlowApp) -> Option<crate::edit::Part<'_, Node>> { if app.selected.is_some() { app.selected_node_mut() } else { app.root_part() } }
 pub fn heading(ui: &mut Ui, text: &str, help: &str) {
     ui.label(RichText::new(text).strong().size(14.0));
     if !help.is_empty() { ui.label(RichText::new(help).color(MUTED).size(12.0)); }
@@ -777,11 +777,11 @@ pub fn backend_panel(app: &mut FlowApp, ui: &mut Ui) {
         // The window opens with its type box closed (02-onglets-page/08-add-query, FlutterFlow 7.2.44).
         if add.clicked() { ui.data_mut(|d| d.insert_temp(egui::Id::new("backend_query_window"), QueryWindow { open: true, menu: false, ..Default::default() })); }
         if let Some(query) = query_window(app, ui, add.rect) {
-            if let Some(node) = target_mut(app) { node.inspector.backend = Some(query); }
+            if let Some(mut node) = target_mut(app) { node.inspector.backend = Some(query); }
         }
         if let Some(query) = ui.ctx().data(|data| data.get_temp::<BackendQuery>(clipboard)) {
             if ui.button("Paste Backend Query").clicked() {
-                if let Some(node) = target_mut(app) { node.inspector.backend = Some(query); }
+                if let Some(mut node) = target_mut(app) { node.inspector.backend = Some(query); }
             }
         }
         return;
@@ -791,7 +791,8 @@ pub fn backend_panel(app: &mut FlowApp, ui: &mut Ui) {
     let can_move = app.selected.and_then(|id| app.root().and_then(|root| root.parent_of(id)))
         .and_then(|(id, _)| app.root().and_then(|root| root.find(id)))
         .is_some_and(|parent| parent.inspector.backend.is_none());
-    let Some(node) = target_mut(app) else { return };
+    let Some(mut node_part) = target_mut(app) else { return };
+    let node = &mut *node_part;
     let query = node.inspector.backend.as_mut().unwrap();
     ui.horizontal_wrapped(|ui| {
         if ui.button("Copy Query").clicked() { ui.ctx().data_mut(|data| data.insert_temp(clipboard, query.clone())); }
@@ -935,6 +936,7 @@ pub fn backend_panel(app: &mut FlowApp, ui: &mut Ui) {
     if move_up {
         let old_id=node.id;
         let query = node.inspector.backend.take();
+        drop(node_part);
         let parent = app.selected.and_then(|id| app.root().and_then(|root| root.parent_of(id))).map(|(id, _)| id);
         if let Some(parent) = parent {
             if let Some(root)=app.root_mut(){
@@ -1100,7 +1102,8 @@ pub fn dynamic_panel(app: &mut FlowApp, ui: &mut Ui) {
 
 fn dynamic_settings(app: &mut FlowApp, ui: &mut Ui) {
     let choices = scoped_choices(app);
-    let Some(node) = app.selected_node_mut() else { return };
+    let Some(mut node_part) = app.selected_node_mut() else { return };
+    let node = &mut *node_part;
     if !dynamic_configurable(node) { return; }
     crate::column_tabs::dynamic_children(ui, node, &choices);
 }
@@ -1543,7 +1546,7 @@ pub(crate) fn focus_border_rows(ui: &mut Ui, node: &mut Node, theme: &Theme, cho
                 }
 }
 
-pub(crate) fn target_node(app: &mut FlowApp) -> Option<&mut Node> { target_mut(app) }
+pub(crate) fn target_node(app: &mut FlowApp) -> Option<crate::edit::Part<'_, Node>> { target_mut(app) }
 
 /// Project setting behind "Add Warnings for Semantic Widgets".
 pub const SEMANTIC_WARNINGS: &str = "a11y.semantic_warnings";
@@ -2094,7 +2097,7 @@ mod tests {
         assert_eq!(app.project,original,"Selection must not change the project");
 
         let mut second=Node::new(Kind::ListView);second.name="SecondList".into();
-        let second_id=second.id;app.project.pages[0].root.children.push(second);
+        let second_id=second.id;app.project.setup().pages[0].root.children.push(second);
         app.selected=Some(second_id);
         // The tab opens the form on a draft (crate::column_tabs, proprietes 03-column/91): nothing is written before
         // Save, and the other widget keeps its own generator.
@@ -2124,7 +2127,7 @@ mod tests {
                 // Its content (widgets/flutterflow/60-stickyheader/01).
                 Kind::StickyHeader);
             let node=Node::new(kind);let id=node.id;
-            app.project.pages[0].root.children=vec![node];app.selected=Some(id);
+            app.project.setup().pages[0].root.children=vec![node];app.selected=Some(id);
             app.right=RightTab::DynamicChildren;
             let output=frame(&ctx,&mut app,vec![]);
             let has_controls=output.shapes.iter().any(|shape|
@@ -2205,7 +2208,7 @@ mod tests {
         let ctx=egui::Context::default();let mut app=app(&ctx);
         click(&ctx,&mut app,"\u{e902}");assert!(app.right==RightTab::BackendQuery);
         // Add Query opens the "Backend Query" window (orig/05-backend): a type, a source, Confirm.
-        if !app.project.api_calls.iter().any(|c|c.name=="getItems") { app.project.api_calls.push(crate::schema::ApiCall { name: "getItems".into(), ..Default::default() }); }
+        if !app.project.api_calls.iter().any(|c|c.name=="getItems") { app.project.setup().api_calls.push(crate::schema::ApiCall { name: "getItems".into(), ..Default::default() }); }
         click(&ctx,&mut app,"Add Query");assert!(app.selected_node().unwrap().inspector.backend.is_none());
         // The type list opens from its empty field (02-onglets-page/09-query-type-liste).
         click(&ctx,&mut app,"\u{e06d}");click(&ctx,&mut app,"API Call");click(&ctx,&mut app,"Select…");click(&ctx,&mut app,"getItems");click(&ctx,&mut app,"Confirm");

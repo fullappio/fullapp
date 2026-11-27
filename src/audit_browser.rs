@@ -55,8 +55,8 @@ impl Session {
         app.screenshot = None;
         app.left = LeftTab::Pages;
         while app.project.pages.len() < 23 {
-            app.project.pages.push(crate::model::page_from_template("Sign In",
-                &format!("SamplePage{:02}", app.project.pages.len() + 1)));
+            let page = crate::model::page_from_template("Sign In", &format!("SamplePage{:02}", app.project.pages.len() + 1));
+            app.project.setup().pages.push(page);
         }
         let studio_fixture = dir.join("studio-project.json");
         let original = if studio_fixture.is_file() {
@@ -1270,7 +1270,7 @@ mod tests {
             assert!(crate::file_editor::errors_for(&app.project,crate::file_editor::MAIN,&draft.settings).is_empty());
         };
         check(&session.app,"renamedStartup");
-        session.app.undo=vec![before];session.app.redo.clear();
+        session.app.project.set_undo_steps(vec![before]);
         session.app.do_undo();check(&session.app,"initializeApp");
         for _ in 0..8 {session.draw(vec![]);}
         assert_eq!(session.state()["source_name_input"],"initializeApp");

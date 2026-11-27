@@ -174,12 +174,11 @@ pub fn thumbnail(id: &str, cover: &Path) -> Option<PathBuf> {
     let bytes = std::fs::read(cover).ok()?;
     let image = image::load_from_memory(&bytes).ok()?;
     let image = image.thumbnail(360, 230).to_rgb8();
-    std::fs::create_dir_all(out.parent()?).ok()?;
-    let tmp = out.with_extension(format!("{}.tmp", std::process::id()));
-    let mut file = std::io::BufWriter::new(std::fs::File::create(&tmp).ok()?);
-    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut file, 83).encode_image(&image).ok()?;
-    drop(file);
-    std::fs::rename(&tmp, &out).ok()?;
+    fullapp_store::atomic_write_with(&out, |file| {
+        let mut buffered = std::io::BufWriter::new(file);
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut buffered, 83).encode_image(&image).map_err(std::io::Error::other)?;
+        std::io::Write::flush(&mut buffered)
+    }).ok()?;
     Some(out)
 }
 

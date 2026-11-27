@@ -601,16 +601,16 @@ Some("theme") => app.left = LeftTab::Theme,
         Some("api") => app.left = LeftTab::ApiCalls,
         Some("firestore") => {
             // The original's test project has no collections.
-            app.project.collections.clear();
+            app.project.setup().collections.clear();
             app.left = LeftTab::Firestore;
         }
         Some("cloud-functions") => {
-            app.project.custom_code.retain(|f| f.category != "Cloud Functions");
+            app.project.setup().custom_code.retain(|f| f.category != "Cloud Functions");
             app.schema.cloud_package_open = false;
             app.left = LeftTab::CloudFunctions;
         }
         Some("app-events") => {
-            app.project.app_events.clear();
+            app.project.setup().app_events.clear();
             app.left = LeftTab::AppEvents;
         }
         Some(other) => return Err(format!("{}: unknown panel {other:?}", state.capture)),

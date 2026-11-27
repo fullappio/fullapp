@@ -195,7 +195,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, _card: Rect, x: f32) {
     kit::space(ui, 11.5);
     let on = enabled(&app.project);
     if let Some(v) = switch_row(ui, x, Id::new("live-activities-enable"), "Enable Live Activities", on) {
-        if v { kit::set(&mut app.project, ENABLED, "true"); } else { reset(&mut app.project); }
+        if v { kit::set(app.project.scope(), ENABLED, "true"); } else { reset(app.project.scope()); }
     }
     if !enabled(&app.project) { kit::space(ui, 24.0); return; }
     kit::space(ui, 6.0);
@@ -226,7 +226,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, _card: Rect, x: f32) {
         if let Some(i) = icon_pick { upload_icon(app, &mut list[i]); }
     }
     kit::space(ui, 24.0);
-    if list != before { store(&mut app.project, &list); }
+    if list != before { store(app.project.scope(), &list); }
 }
 
 /// The switch and its label 43 right of its left edge (the original's on this page; App Details' is at 38).
@@ -520,7 +520,7 @@ fn upload_icon(app: &mut FlowApp, a: &mut LiveActivity) {
     let Some(path) = crate::file_dialog::FileDialog::new().add_filter("Images", &["png", "jpg", "jpeg"]).pick_file() else { return };
     match crate::media::import_file(&path, &crate::media::storage_dir(app.path.as_deref())) {
         Ok(source) => {
-            if !app.project.assets.contains(&source) { app.project.assets.push(source.clone()); }
+            if !app.project.assets.contains(&source) { app.project.scope().assets.push(source.clone()); }
             a.icon = source;
         }
         Err(error) => app.toast(error),
@@ -570,7 +570,7 @@ fn delete_dialog(app: &mut FlowApp, ui: &mut Ui) {
     });
     if delete {
         list.remove(i);
-        store(&mut app.project, &list);
+        store(app.project.scope(), &list);
         // The folding of the cards after it follows them.
         for k in i..list.len() {
             let next = ctx.data(|d| d.get_temp::<bool>(Id::new(("live-activity", k + 1)).with("open")));

@@ -149,7 +149,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     let mut v: View = crate::setup_kit::get(&ctx, VIEW);
     kit::page(ui, "sqlite-scroll", |ui, card, x| content(app, ui, &mut v, card, x));
-    if v.dialog.is_some() { dialog(&mut app.project, &ctx, &mut v); }
+    if v.dialog.is_some() { dialog(app.project.scope(), &ctx, &mut v); }
     crate::setup_kit::toasts(&ctx);
     crate::setup_kit::set(&ctx, VIEW, v);
 }
@@ -176,7 +176,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, v: &mut View, _card: Rect, x: f32) {
     logo(ui, pos2(x + 1.0, top + 30.5));
     // The subtitle under the logo, at the page's edge.
     text(ui, pos2(x, top + 66.0), Align2::LEFT_CENTER, SUBTITLE, body(crate::setup_kit::flow::SUBTITLE), MUTED);
-    let p = &mut app.project;
+    let p = app.project.scope();
     let on = kit::on(p, "sqlite.enabled", false);
     if let (_, Some(nv)) = kit::switch_label(ui, x, origin + 101.5, Id::new("sqlite-enable"), "Enable SQLite", on, 42.0) {
         kit::set(p, "sqlite.enabled", nv.to_string());
@@ -194,14 +194,14 @@ fn content(app: &mut FlowApp, ui: &mut Ui, v: &mut View, _card: Rect, x: f32) {
                 database(app, ui, v, x + 24.0, right - 40.0, top);
             });
         }
-        t => queries_tab(&mut app.project, ui, v, x, right, origin, t == 1),
+        t => queries_tab(app.project.scope(), ui, v, x, right, origin, t == 1),
     }
     space(ui, 30.0);
 }
 
 fn database(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32, top: f32) {
     let half = (right - x - 16.0) / 2.0;
-    let p = &mut app.project;
+    let p = app.project.scope();
     let l = text(ui, pos2(x, top + 87.0), Align2::LEFT_CENTER, "Database Name", body(BODY), MUTED);
     crate::setup_kit::flow::tip(ui, Id::new("sqlite-name-tip"), l, TIP_NAME);
     let f = Rect::from_min_size(pos2(x, top + 102.0), vec2(half, 31.0));
@@ -240,8 +240,8 @@ fn upload(app: &mut FlowApp) {
     let Some(file) = crate::file_dialog::FileDialog::new().add_filter("SQLite database", &["db", "sqlite", "sqlite3"]).pick_file() else { return };
     match crate::media::import_file(&file, &crate::media::storage_dir(app.path.as_deref())) {
         Ok(source) => {
-            if !app.project.assets.contains(&source) { app.project.assets.push(source.clone()); }
-            app.project.settings.insert("sqlite.database".into(), source);
+            if !app.project.assets.contains(&source) { app.project.scope().assets.push(source.clone()); }
+            app.project.scope().settings.insert("sqlite.database".into(), source);
         }
         Err(e) => app.toast(e),
     }
@@ -277,7 +277,7 @@ fn asset_list(app: &mut FlowApp, ctx: &egui::Context, v: &mut View, anchor: Rect
             }
         }
     });
-    if let Some(f) = pick { app.project.settings.insert("sqlite.database".into(), f); v.asset_list = false; }
+    if let Some(f) = pick { app.project.scope().settings.insert("sqlite.database".into(), f); v.asset_list = false; }
     if up { v.asset_list = false; upload(app); return; }
     let outside = ctx.input(|i| i.pointer.any_pressed()) && !ctx.input(|i| i.pointer.interact_pos()).is_some_and(|p| rect.contains(p) || anchor.contains(p));
     if outside || ctx.input(|i| i.key_pressed(Key::Escape)) { v.asset_list = false; }

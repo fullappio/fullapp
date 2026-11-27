@@ -126,9 +126,9 @@ pub fn page(app: &mut crate::app::FlowApp, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     let mut v: View = k::get(&ctx, "languages-view");
     k::page(ui, "languages", "Languages", "Choose languages and manage translations.", &[(icon::BOOK_OPEN, "Docs", DOCS)], |ui, card, x| {
-        content(&mut app.project, ui, &mut v, card, x);
+        content(app.project.scope(), ui, &mut v, card, x);
     });
-    if let Some(code) = v.remove.clone() { remove_dialog(&mut app.project, &ctx, &mut v, &code); }
+    if let Some(code) = v.remove.clone() { remove_dialog(app.project.scope(), &ctx, &mut v, &code); }
     // The translation dialog FullApp already has (Google Cloud Translation with the project's key).
     let id = Id::new("translate-scope");
     if let Some(scope) = ctx.data_mut(|d| d.get_temp::<String>(id)) {
@@ -136,7 +136,7 @@ pub fn page(app: &mut crate::app::FlowApp, ui: &mut Ui) {
         egui::Modal::new(Id::new("google-translate")).show(&ctx, |ui| {
             ui.set_width(480.0);
             ui.heading(if scope == "All pages" { "Translate All" } else { "Translate" });
-            crate::project_settings::translate_dialog(&mut app.project, ui, &scope);
+            crate::project_settings::translate_dialog(app.project.scope(), ui, &scope);
             if let Some(status) = ctx.data_mut(|d| d.get_temp::<String>(Id::new("project-setup-message"))) { ui.label(status); }
             if ui.button("Close").clicked() { close = true; }
         });

@@ -370,7 +370,7 @@ pub fn asset_select(app: &mut FlowApp, ui: &mut Ui, key: &str, rect: Rect) -> Op
     }
     if !open { ui.data_mut(|d| d.remove::<bool>(id.with("focused_once"))); }
     ui.data_mut(|d| d.insert_temp(open_id, open));
-    if let Some(source) = &picked { app.project.settings.insert(key.into(), source.clone()); }
+    if let Some(source) = &picked { app.project.scope().settings.insert(key.into(), source.clone()); }
     picked
 }
 
@@ -379,7 +379,7 @@ pub fn upload(app: &mut FlowApp) -> Option<String> {
     let path = crate::file_dialog::FileDialog::new().add_filter("Images", &["png", "jpg", "jpeg", "webp", "gif", "svg", "bmp"]).pick_file()?;
     match crate::media::import_file(&path, &crate::media::storage_dir(app.path.as_deref())) {
         Ok(source) => {
-            if !app.project.assets.contains(&source) { app.project.assets.push(source.clone()); }
+            if !app.project.assets.contains(&source) { app.project.scope().assets.push(source.clone()); }
             Some(source)
         }
         Err(error) => { app.toast(error); None }
@@ -397,10 +397,10 @@ pub fn asset_row(app: &mut FlowApp, ui: &mut Ui, key: &str, label_text: &str, wi
     let field = Rect::from_min_size(pos2(left, top + if chosen { 25.0 } else { 19.0 }), vec2(width, 32.0));
     asset_select(app, ui, key, field);
     let up = icon_button(ui, pos2(field.right() + 20.0, field.center().y), UPLOAD, Id::new(("ff_upload", key)), "Upload asset");
-    if up.clicked() { if let Some(source) = upload(app) { app.project.settings.insert(key.into(), source); } }
+    if up.clicked() { if let Some(source) = upload(app) { app.project.scope().settings.insert(key.into(), source); } }
     if chosen {
         let bin = icon_button(ui, pos2(field.right() + 22.0, top + 10.0), TRASH, Id::new(("ff_remove", key)), "Remove");
-        if bin.clicked() { app.project.settings.remove(key); }
+        if bin.clicked() { app.project.scope().settings.remove(key); }
     }
     ui.allocate_rect(Rect::from_min_max(pos2(left, top), pos2(field.right() + 36.0, field.bottom())), Sense::hover());
     field
@@ -545,8 +545,8 @@ pub fn color_field_at(app: &mut FlowApp, ui: &mut Ui, key: &str, rect: Rect, def
         } else if (out.response.lost_focus() || ui.input(|i| i.key_pressed(egui::Key::Enter))) && ui.data(|d| d.get_temp::<bool>(id.with("focused")).unwrap_or(false)) {
             let hex = buffer.trim_start_matches('#');
             if let Some(c) = parse_hex(hex) {
-                app.project.settings.insert(key.into(), hex8(c));
-                remember(&mut app.project, c);
+                app.project.scope().settings.insert(key.into(), hex8(c));
+                remember(app.project.scope(), c);
             }
             ui.data_mut(|d| { d.remove::<bool>(editing_id); d.remove::<bool>(id.with("focused")); d.remove::<String>(buf_id); });
             ui.memory_mut(|m| m.surrender_focus(id.with("hex")));
@@ -573,7 +573,7 @@ pub fn color_field_at(app: &mut FlowApp, ui: &mut Ui, key: &str, rect: Rect, def
     }
     if clear && !value.trim().is_empty() {
         let x = icon_button(ui, pos2(rect.right() - 15.0, rect.center().y), CLOSE, id.with("clear"), "");
-        if x.clicked() { app.project.settings.insert(key.into(), String::new()); }
+        if x.clicked() { app.project.scope().settings.insert(key.into(), String::new()); }
     }
     let popup_id = id.with("popup");
     if swatch_response.clicked() { ui.data_mut(|d| { let open = d.get_temp::<bool>(popup_id).unwrap_or(false); d.insert_temp(popup_id, !open); }); }
@@ -801,10 +801,10 @@ fn color_popup(app: &mut FlowApp, ui: &mut Ui, key: &str, id: Id, field: Rect, v
     if chosen.is_some() && !dragged { ui.data_mut(|d| d.remove::<(f32, f32, f32)>(hsv_id)); }
     if let Some(c) = chosen {
         if let Some(col) = color_of(&app.project, &c) {
-            if c.starts_with('#') { remember(&mut app.project, col); }
+            if c.starts_with('#') { remember(app.project.scope(), col); }
             ui.data_mut(|d| d.insert_temp(last_id, col));
         }
-        app.project.settings.insert(key.into(), c);
+        app.project.scope().settings.insert(key.into(), c);
     }
     let pointer = ui.input(|i| i.pointer.interact_pos());
     let pressed_outside = ui.input(|i| i.pointer.any_pressed()) && pointer.is_some_and(|p| !area.response.rect.contains(p) && !field.contains(p));

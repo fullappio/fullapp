@@ -244,7 +244,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     header(ui, x, "Authentication", &chips, "Set up authentication in your app to allow users to create an account and sign in.");
     space(ui, 12.5);
     if let Some(v) = top_switch(ui, x, Id::new("auth.enabled"), "Enable Authentication", on, None) {
-        set_enabled(&mut app.project, v);
+        set_enabled(app.project.scope(), v);
     }
     if !on { space(ui, 20.0); return; }
 
@@ -257,7 +257,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let current = TYPES.iter().position(|(k, _)| *k == kind);
     let labels: Vec<&str> = TYPES.iter().map(|(_, l)| *l).collect();
     if let Some(i) = select(ui, Rect::from_min_size(pos2(x, r.top()), vec2(240.0, FIELD)), Id::new("auth.type"), current, &labels, UNSET) {
-        set(&mut app.project, "auth.type", TYPES[i].0);
+        set(app.project.scope(), "auth.type", TYPES[i].0);
     }
     let banner_text = match kind.as_str() {
         UNSET => Some((CHOOSE_TYPE, "", "")),
@@ -282,12 +282,12 @@ fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
             space(ui, 16.0);
             let firebase = kind == "Firebase Auth";
             card(ui, x, Id::new("auth-providers"), "Sign In Providers", "Setup guides for each sign in method.", 24.0, |ui, ix| {
-                providers(&mut app.project, ui, ix, firebase);
+                providers(app.project.scope(), ui, ix, firebase);
             });
         }
         "Custom" => {
             space(ui, 17.0);
-            card(ui, x, Id::new("auth-custom"), "Custom Authentication Settings", "", 0.0, |ui, ix| custom(&mut app.project, ui, ix));
+            card(ui, x, Id::new("auth-custom"), "Custom Authentication Settings", "", 0.0, |ui, ix| custom(app.project.scope(), ui, ix));
         }
         _ => {}
     }
@@ -409,7 +409,7 @@ fn initial_page(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     label(ui, x + CARD_COLUMN + CARD_GAP, r.center().y, "Logged In Page", false);
     space(ui, LABEL_GAP);
     let r = row(ui, FIELD);
-    let p = &mut app.project;
+    let p = app.project.scope();
     // The app's pages, then the pages of the libraries it depends on.
     let refs: Vec<PageRef> = p.pages.iter().map(|page| PageRef::Page(page.id))
         .chain(library_pages(p).into_iter().map(|(id, page)| PageRef::Library(id, page))).collect();

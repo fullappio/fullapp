@@ -674,7 +674,7 @@ fn child_widget_parameters_follow_the_original() {
     assert!(app.root().unwrap().find(slot_id).is_some());
     assert!(!app.issues().iter().any(|i| i.1.contains("no longer exists")));
     // _orphanedChildSlotErrors 0x13f546c.
-    app.project.components[0].root.inspector.component_parameters.clear();
+    app.project.setup().components[0].root.inspector.component_parameters.clear();
     let issues = app.issues();
     assert!(issues.iter().any(|i| i.0 == 2 && i.1 == "Child Widget \"content\" references a parameter that no longer exists. Delete this node or re-add the parameter."));
     assert!(issues.iter().any(|i| i.0 == 2 && i.1 == "Component \"Card Shell\" on HomePage references child widget slot \"content\" that no longer exists."));
@@ -1131,7 +1131,7 @@ fn data_table_rows_can_be_generated_from_a_list() {
     app.open_project(project.clone(), None);
     assert!(!app.issues().iter().any(|i| i.1 == "Data Table rows must be generated dynamically."));
     // Opening a project rebuilds missing headers (upgrade_data_tables), so remove them after.
-    let table_node = &mut app.project.pages[0].root.children[0];
+    let table_node = &mut app.project.setup().pages[0].root.children[0];
     table_node.inspector.dynamic = None;
     table_node.children.retain(|c| c.kind != Kind::DataTableHeader);
     let issues: Vec<String> = app.issues().into_iter().filter(|i| i.0 == 2).map(|i| i.1).collect();

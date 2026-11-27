@@ -1252,18 +1252,18 @@ fn save_draft(app: &mut FlowApp, path: &str, draft: &mut Draft) -> bool {
     let previous_updated = app.project.updated;
     let mut configuration = configuration(&app.project);
     configuration.files.insert(path.into(), draft.settings.clone());
-    store(&mut app.project, &configuration);
+    store(app.project.scope(), &configuration);
     if app.save() {
         draft.baseline = draft.settings.clone();
         app.toast("File settings updated");
         true
     } else {
         if let Some(previous) = previous {
-            app.project.settings.insert(SETTINGS.into(), previous);
+            app.project.scope().settings.insert(SETTINGS.into(), previous);
         } else {
-            app.project.settings.remove(SETTINGS);
+            app.project.scope().settings.remove(SETTINGS);
         }
-        app.project.updated = previous_updated;
+        app.project.scope().updated = previous_updated;
         false
     }
 }
@@ -1501,12 +1501,12 @@ mod tests {
         for existing in [false,true] {
             let ctx=egui::Context::default();
             let mut app=FlowApp::new_with_context(&ctx,Some("unused.png".into()),false);
-            app.project=fixture();
+            app.project.open(fixture());
             if existing {
                 let mut configuration=configuration(&app.project);
                 configuration.folders.push(Folder{name:"Saved folder".into(),..Default::default()});
                 configuration.files.insert(MAIN.into(),FileSettings {variables:vec![FileVariable{name:"savedLabel".into(),ty:"String".into(),value:"Before".into()}],..Default::default()});
-                store(&mut app.project,&configuration);
+                store(app.project.setup(),&configuration);
             }
             let before=app.project.clone();
             let baseline=configuration(&app.project).files.remove(MAIN).unwrap_or_default();

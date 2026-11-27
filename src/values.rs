@@ -43,6 +43,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
                 crate::settings::get(&app.project, "state.secure_persisted", "false") == "true";
             if crate::right::toggle(ui, &mut secure).changed() {
                 app.project
+                    .scope()
                     .settings
                     .insert("state.secure_persisted".into(), secure.to_string());
             }
@@ -85,9 +86,9 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             .clicked()
         {
             let values = if constant {
-                &mut app.project.constants
+                &mut *app.project.part(|p| &mut p.constants)
             } else {
-                &mut app.project.app_state
+                &mut *app.project.part(|p| &mut p.app_state)
             };
             let base = if constant { "constant" } else { "variable" };
             let n = (1..)
@@ -106,9 +107,9 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     .map(|v| v.name.clone())
     .collect();
     let values = if constant {
-        &mut app.project.constants
+        &mut *app.project.part(|p| &mut p.constants)
     } else {
-        &mut app.project.app_state
+        &mut *app.project.part(|p| &mut p.app_state)
     };
     if constant && values.is_empty() {
         // panels/08-appvalues/02-constants.

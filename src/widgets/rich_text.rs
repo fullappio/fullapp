@@ -142,7 +142,8 @@ pub fn spans_editor(app: &mut FlowApp, ui: &mut Ui) {
         let field_w = 191.0;
         let mut cap = top + 7.0;
         for (i, span_id) in spans.iter().enumerate() {
-            let Some(span) = app.selected_node_mut().and_then(|n| n.children.iter_mut().find(|c| c.id == *span_id)) else { continue };
+            let Some(mut span_part) = app.find_widget_mut(*span_id) else { continue };
+            let span = &mut *span_part;
             let name = format!("TextSpan {}", i + 1);
             let l = tp::label(ui, fx, cap - 3.0, &name);
             let mut bindings = span.props.bindings.clone();
@@ -198,7 +199,7 @@ pub fn spans_editor(app: &mut FlowApp, ui: &mut Ui) {
         add_cap + 28.0 - top };
         ui.allocate_exact_size(vec2(w, height), egui::Sense::hover());
     });
-    if let Some(rich) = app.selected_node_mut() {
+    if let Some(rich) = app.selected_node_mut().as_deref_mut() {
         if let Some((from, to)) = moved {
             if let (Some(a), Some(b)) = (rich.children.iter().position(|c| c.id == from), rich.children.iter().position(|c| c.id == to)) {
                 let span = rich.children.remove(a);
@@ -249,7 +250,8 @@ pub fn span_panel(app: &mut FlowApp, ui: &mut Ui) {
     }
     if back { app.selected = parent; return; }
     let focus = ui.data_mut(|d| d.remove_temp::<u64>(egui::Id::new("rich-span-focus")));
-    let Some(n) = app.selected_node_mut() else { return };
+    let Some(mut n_part) = app.selected_node_mut() else { return };
+    let n = &mut *n_part;
     let id = n.id;
     let mut bindings = n.props.bindings.clone();
     // TextSpan ⚙ and its field (17 under the rule), the rule 11 under the field.

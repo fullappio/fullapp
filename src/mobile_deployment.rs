@@ -618,7 +618,7 @@ fn version(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     kit::label(ui, x + 264.0, r.center().y, "Build Number (Version Code)", false);
     space(ui, 6.0);
     let r = row(ui, FIELD);
-    let p = &mut app.project;
+    let p = app.project.scope();
     let id = Id::new("mobile-deployment-version");
     let saved = value(p, "deploy.version");
     let shown = kit::draft(ui, id, &saved);
@@ -635,7 +635,7 @@ fn version(app: &mut FlowApp, ui: &mut Ui, x: f32) {
 fn app_store_connect(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let setup = app_store_setup(&app.project);
     card(ui, x, "app-store-connect", KEY_ROUND, "App Store Connect", ASC_HELP, true, |ui, right, cy| status(ui, right, cy, setup), 24.0, |ui, cx, _| {
-        let p = &mut app.project;
+        let p = app.project.scope();
         space(ui, 22.0);
         let r = row(ui, LABEL_ROW);
         label_tip(ui, cx, r.center().y, "Issuer ID", Id::new("mobile-deployment-tip-issuer"), TIP_ISSUER);
@@ -675,7 +675,7 @@ fn privacy(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let count = match n { 0 => "No APIs declared".to_string(), 1 => "1 API declared".to_string(), n => format!("{n} APIs declared") };
     card(ui, x, "privacy-manifest", SHIELD_CHECK, "Privacy Manifest", PRIVACY_HELP, false,
         |ui, right, cy| { text(ui, pos2(right, cy), Align2::RIGHT_CENTER, &count, body(BODY), MUTED); }, 25.0, |ui, cx, _| {
-        let p = &mut app.project;
+        let p = app.project.scope();
         space(ui, 20.5);
         for (i, api) in APIS.iter().enumerate() {
             if i > 0 { space(ui, 8.0); }
@@ -713,7 +713,7 @@ fn history(ui: &mut Ui, x: f32, id: &str) {
 fn play_console(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let setup = play_setup(&app.project);
     card(ui, x, "google-play-console", KEY_ROUND, "Google Play Console", GPC_HELP, true, |ui, right, cy| status(ui, right, cy, setup), 24.0, |ui, cx, _| {
-        let p = &mut app.project;
+        let p = app.project.scope();
         space(ui, 22.0);
         let r = row(ui, LABEL_ROW);
         label_tip(ui, cx, r.center().y, "Google Play Track", Id::new("mobile-deployment-tip-track"), TIP_TRACK);
@@ -734,7 +734,7 @@ fn play_console(app: &mut FlowApp, ui: &mut Ui, x: f32) {
 /// Advanced Settings: Upload Keystore (its file and alias), Changes not sent for review, Submit as draft.
 fn advanced(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     card(ui, x, "play-advanced", SLIDERS, "Advanced Settings", "", false, |_, _, _| {}, 18.0, |ui, cx, _| {
-        let p = &mut app.project;
+        let p = app.project.scope();
         space(ui, 15.0);
         let r = row(ui, 30.0);
         let on = flag(p, "deploy.upload_keystore");

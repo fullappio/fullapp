@@ -531,7 +531,7 @@ pub fn convert_to_component(app: &mut FlowApp) {
         root.children.push(row);
     }
     let name = crate::document_names::unique(&app.project, "AppBarComponent", "Component", false);
-    app.project.components.push(Component { id: new_id(), name: name.clone(), root });
+    app.project.scope().components.push(Component { id: new_id(), name: name.clone(), root });
     app.toast(format!("Converted the AppBar to {name}"));
 }
 

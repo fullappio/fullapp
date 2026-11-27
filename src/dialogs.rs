@@ -287,8 +287,8 @@ pub fn new_page(app: &mut FlowApp, ctx: &egui::Context) {
             // A marketplace template: its page, or a copy of its component, with the components it uses.
             if comp {
                 let name = crate::document_names::unique(&app.project, &name, &format!("Component{}", app.project.components.len() + 1), false);
-                if let Some(id) = crate::marketplace::new_component(&item, &mut app.project, &name) {
-                    if let Some(c) = app.project.components.iter_mut().find(|c| c.id == id) { c.root.inspector.description = description; }
+                if let Some(id) = crate::marketplace::new_component(&item, app.project.scope(), &name) {
+                    if let Some(c) = app.project.scope().components.iter_mut().find(|c| c.id == id) { c.root.inspector.description = description; }
                     app.editing = Editing::Component(id);
                     app.selected = None;
                 }
@@ -296,9 +296,9 @@ pub fn new_page(app: &mut FlowApp, ctx: &egui::Context) {
                 let name = crate::document_names::unique(&app.project, &name, &format!("Page{}", app.project.pages.len() + 1), true);
                 if let Some(mut page) = item.page(&name) {
                     if !description.trim().is_empty() { page.description = description; }
-                    item.bring_components(&mut app.project);
+                    item.bring_components(app.project.scope());
                     let id = page.id;
-                    app.project.pages.push(page);
+                    app.project.scope().pages.push(page);
                     app.editing = Editing::Page(id);
                     app.selected = None;
                     app.story.fitted = false;
@@ -315,7 +315,7 @@ pub fn new_page(app: &mut FlowApp, ctx: &egui::Context) {
             root.inspector.description = description;
             let c = Component { id: new_id(), name, root };
             let id = c.id;
-            app.project.components.push(c);
+            app.project.scope().components.push(c);
             app.editing = Editing::Component(id);
             app.selected = None;
         } else {
@@ -345,7 +345,7 @@ pub fn rename_project(app: &mut FlowApp, ctx: &egui::Context) {
     });
     match done {
         Some(true) => {
-            app.project.name = app.rename_project.take().unwrap_or_default();
+            app.project.scope().name = app.rename_project.take().unwrap_or_default();
         }
         Some(false) => app.rename_project = None,
         None => {}

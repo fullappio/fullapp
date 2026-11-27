@@ -934,7 +934,7 @@ fn environment(app: &mut FlowApp, ui: &mut Ui, tab: usize) {
         return;
     }
     if tab == 2 {
-        let p = &mut app.project;
+        let p = app.project.scope();
         heading(ui, "Flutter development setup");
         text(
             p,
@@ -1000,7 +1000,7 @@ fn environment(app: &mut FlowApp, ui: &mut Ui, tab: usize) {
         note(ui,"Local Run detects SDKs, checks prerequisites, runs Flutter Doctor, lists devices and manages export / run / hot reload. The Dart SDK constraint is written to pubspec.yaml.");
         return;
     }
-    let p = &mut app.project;
+    let p = app.project.scope();
     heading(ui, "Build environment");
     let names = environments(p);
     let mut active = crate::schema::env_name(&p.current_env).to_string();
@@ -1252,7 +1252,7 @@ pub fn share_project(p: &Project) -> Project {
 }
 
 fn collaboration(app: &mut FlowApp, ui: &mut Ui, tab: usize) {
-    let p = &mut app.project;
+    let p = app.project.scope();
     note(ui,"Local collaboration · no Firebase required. Collaborators and branches are saved with the project. Share a project file to exchange work; this mode does not send invitations or provide live multi-user editing.");
     match tab {
         0 => {
@@ -1422,7 +1422,7 @@ fn collaboration(app: &mut FlowApp, ui: &mut Ui, tab: usize) {
 /// "Project-level access" (the users table) and "Branch-level access" (local branches).
 /// Collaborators are kept with the project; nothing is sent.
 pub fn collaboration_page(app: &mut FlowApp, ui: &mut Ui) {
-    let p = &mut app.project;
+    let p = app.project.scope();
     crate::settings_ui::columns(ui, 2, |cols| {
         let [left, right] = cols else { return };
         crate::settings_ui::card(left, "plan-sharing", "Plan Sharing Settings", None, "", |_| {}, |ui| {
@@ -1726,7 +1726,7 @@ pub(crate) fn apply_schema(p: &mut Project, schema: &Value) -> Result<usize, Str
 }
 
 fn supabase(app: &mut FlowApp, ui: &mut Ui, tab: usize) {
-    let p = &mut app.project;
+    let p = app.project.scope();
     toggle(p, ui, "supabase.enabled", "Enable Supabase", false);
     note(
         ui,

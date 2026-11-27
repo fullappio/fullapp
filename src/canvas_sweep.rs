@@ -156,7 +156,7 @@ fn every_palette_widget_drops_selects_undoes_and_previews() {
         assert_eq!(column_now.children[0].kind, kind);
         assert_eq!(app.selected, Some(id), "{kind:?} n'est pas sélectionné");
         // Une seule étape d'annulation : dessiner le panneau du widget sélectionné ne modifie pas le projet.
-        assert_eq!(app.undo.len(), 1, "{kind:?} : le panneau modifie le projet : {}", diff(&app.undo[app.undo.len() - 1], &app.project));
+        assert_eq!(app.project.undo_steps().len(), 1, "{kind:?} : le panneau modifie le projet : {}", diff(app.project.undo_steps().last().unwrap(), &app.project));
         let after = app.project.clone();
         // Annuler, rétablir.
         app.do_undo();
@@ -242,7 +242,7 @@ fn every_spec_setting_of_every_widget_draws_without_panicking() {
         let node = Node::new(kind);
         let id = node.id;
         let mut app = app_with(&ctx, vec![node]);
-        crate::theme::apply_widget_defaults(&app.project.clone(), app.project.pages[0].root.find_mut(id).unwrap());
+        crate::theme::apply_widget_defaults(&app.project.clone(), app.project.setup().pages[0].root.find_mut(id).unwrap());
         app.selected = Some(id);
         settle(&ctx, &mut app, 2, &format!("{kind:?}"));
         for row in rows {
@@ -260,14 +260,14 @@ fn every_spec_setting_of_every_widget_draws_without_panicking() {
             };
             for value in values {
                 let saved = app.project.clone();
-                app.project.pages[0].root.find_mut(id).unwrap().props.spec.insert(row.key.into(), value.clone());
+                app.project.setup().pages[0].root.find_mut(id).unwrap().props.spec.insert(row.key.into(), value.clone());
                 let what = format!("{kind:?} « {} » = {value:?}", row.label);
                 settle(&ctx, &mut app, 1, &what);
                 app.start_preview();
                 settle(&ctx, &mut app, 2, &format!("aperçu de {what}"));
                 app.preview = None;
                 // Une valeur extrême ne reste pas pour la suivante.
-                if value.starts_with('-') || value.starts_with("100000") || value.len() > 100 || value.starts_with("500") { app.project = saved; }
+                if value.starts_with('-') || value.starts_with("100000") || value.len() > 100 || value.starts_with("500") { app.project.open(saved); }
             }
         }
     });
@@ -377,7 +377,7 @@ fn structured_children_do_not_leave_their_parent() {
         let kind = parent.kind;
         let child = parent.children[if kind == Kind::TabBar { 1 } else { 0 }].id;
         let mut app = app_with(&ctx, vec![column, parent]);
-        app.project.components.push(component.clone());
+        app.project.setup().components.push(component.clone());
         let before = app.project.clone();
         app.move_node(child, column_id, 0);
         assert!(app.project == before, "un enfant de {kind:?} est sorti : {}", diff(&before, &app.project));
@@ -535,7 +535,7 @@ fn a_component_never_contains_itself_through_another() {
     let (aid, bid) = (a.id, b.id);
     let other = Component { id: new_id(), name: "Other".into(), root: Node::new(Kind::Column) };
     let other_id = other.id;
-    app.project.components.extend([a, b, other]);
+    app.project.setup().components.extend([a, b, other]);
     app.editing = Editing::Component(bid);
     let root = app.root().unwrap().id;
     let before = app.project.clone();
@@ -737,7 +737,7 @@ fn the_exact_canvas_shows_what_the_app_shows() {
     // The editor keeps the UI Builder value and the template's copies.
     let ctx = egui::Context::default();
     let mut app = app_with(&ctx, vec![]);
-    app.project = project;
+    app.project.open(project);
     app.editing = Editing::Page(app.project.pages[0].id);
     settle(&ctx, &mut app, 2, "éditeur");
     assert!(placed(&ctx).iter().any(|p| p.id == template), "the editor shows the template");

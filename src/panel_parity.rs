@@ -172,8 +172,8 @@ fn anim_setup(name: &str, app: &mut FlowApp, ctx: &egui::Context) {
             None => return,
         },
     };
-    if name == "R-anim-apply-same" { if let Some(node) = app.selected_node_mut() { node.inspector.animation_options[1].apply_same = true; } }
-    if let Some(node) = app.selected_node_mut() { node.animations = animations; }
+    if name == "R-anim-apply-same" { if let Some(node) = app.selected_node_mut().as_deref_mut() { node.inspector.animation_options[1].apply_same = true; } }
+    if let Some(node) = app.selected_node_mut().as_deref_mut() { node.animations = animations; }
     audit(ctx, id, tab, menu, query, &folded, one, every, paste_open, open);
 }
 
@@ -225,7 +225,7 @@ fn file_setup(name: &str, app: &mut FlowApp, ctx: &egui::Context) {
     if let Some((_, category)) = CUSTOM_STATES.iter().find(|(n, _)| *n == name) {
         let file = crate::custom::new_original(&app.project, category);
         let path = crate::sources::source_path(&file);
-        app.project.custom_code.push(file);
+        app.project.setup().custom_code.push(file);
         let index = app.project.custom_code.len() - 1;
         crate::file_editor::open(app, &path);
         crate::custom_editor::audit(ctx, app, index, name);
@@ -307,7 +307,7 @@ pub fn setup(name: &str, app: &mut FlowApp, ctx: &egui::Context) {
         if name.starts_with("R-prop-") { prop_setup(name, app, ctx); return; }
         if let Some(kind) = name.strip_prefix("R-edit-") {
             right_setup(&format!("R-{kind}"), app);
-            if let Some(node) = app.selected_node_mut() {
+            if let Some(node) = app.selected_node_mut().as_deref_mut() {
                 let spec = &mut node.props.spec;
                 let mut set = |k: &str, v: &str| { spec.insert(k.into(), v.into()); };
                 match kind {
@@ -340,11 +340,11 @@ pub fn setup(name: &str, app: &mut FlowApp, ctx: &egui::Context) {
         if let Some((_, kind)) = BACKEND_STATES.iter().find(|(n, _)| *n == name) {
             // The original's project has no collections, API calls, SQLite queries, Algolia
             // indexes or Supabase tables: each type shows what's missing.
-            app.project.collections.clear();
-            app.project.api_calls.clear();
-            app.project.data_types.retain(|t| t.folder != "Supabase");
-            app.project.settings.remove("sqlite.read_queries");
-            app.project.settings.remove("algolia.indexes");
+            app.project.setup().collections.clear();
+            app.project.setup().api_calls.clear();
+            app.project.setup().data_types.retain(|t| t.folder != "Supabase");
+            app.project.setup().settings.remove("sqlite.read_queries");
+            app.project.setup().settings.remove("algolia.indexes");
             crate::inspector::query_window_audit(ctx, *kind);
         }
         if let Some((_, category)) = ACTION_STATES.iter().find(|(n, _)| *n == name) {
@@ -389,29 +389,29 @@ pub fn setup(name: &str, app: &mut FlowApp, ctx: &egui::Context) {
         if let Some((id, _)) = &home {
             let mut config = crate::file_editor::configuration(&app.project);
             config.folders.push(crate::file_editor::Folder { name: "pages".into(), pages: vec![*id], ..Default::default() });
-            crate::file_editor::store(&mut app.project, &config);
+            crate::file_editor::store(app.project.setup(), &config);
         }
     }
-    if name.starts_with("P06-") { app.project.collections.clear(); }
-    if name.starts_with("P10-") { app.project.assets.clear(); }
-    if name.starts_with("P11-") { app.project.custom_code.retain(|f| f.category != "Cloud Functions"); }
-    if name.starts_with("P12-") { app.project.test_groups.clear(); app.schema.pilot_page = 0; }
-    if name.starts_with("P13-") { app.project.ai_agents.clear(); }
-    if name.starts_with("P14-") { app.project.app_events.clear(); }
+    if name.starts_with("P06-") { app.project.setup().collections.clear(); }
+    if name.starts_with("P10-") { app.project.setup().assets.clear(); }
+    if name.starts_with("P11-") { app.project.setup().custom_code.retain(|f| f.category != "Cloud Functions"); }
+    if name.starts_with("P12-") { app.project.setup().test_groups.clear(); app.schema.pilot_page = 0; }
+    if name.starts_with("P13-") { app.project.setup().ai_agents.clear(); }
+    if name.starts_with("P14-") { app.project.setup().app_events.clear(); }
     if name.starts_with("P16-") { app.schema.settings_sel = 0; }
-    if name.starts_with("P09-") { app.project.api_calls.clear(); app.project.api_groups.clear(); app.schema.api_open = None; app.schema.group_open = None; }
+    if name.starts_with("P09-") { app.project.setup().api_calls.clear(); app.project.setup().api_groups.clear(); app.schema.api_open = None; app.schema.group_open = None; }
     if name.starts_with("P08-") {
         app.schema.values_tab = if name == "P08-Constants" { 2 } else { 0 };
-        if name == "P08-Constants" { app.project.constants.clear(); }
+        if name == "P08-Constants" { app.project.setup().constants.clear(); }
     }
     if name.starts_with("P07-") {
         // The test project's data types (panels/07-datatypes/00-page).
         use crate::model::{DataType, VarType, Variable};
         let fields = [("service", VarType::String), ("date", VarType::DateTime), ("time", VarType::String), ("clientName", VarType::String), ("phone", VarType::String), ("notes", VarType::String)]
             .into_iter().map(|(n, t)| Variable::new(n, t, "")).collect();
-        app.project.data_types = vec![DataType { name: "Appointment".into(), fields, folder: String::new() }, DataType { name: "Todo".into(), fields: vec![], folder: String::new() }];
+        app.project.setup().data_types = vec![DataType { name: "Appointment".into(), fields, folder: String::new() }, DataType { name: "Todo".into(), fields: vec![], folder: String::new() }];
         app.selected_type = 0;
-        app.project.enums.clear();
+        app.project.setup().enums.clear();
         if name == "P07-Enums" { app.schema.schema_tab = 1; } else { app.schema.schema_tab = 0; }
         if name == "P07-Create" { ctx.data_mut(|d| d.insert_temp(egui::Id::new("data_type_dialog"), (None::<usize>, String::new(), String::new()))); }
         if name == "P07-Edit" { ctx.data_mut(|d| d.insert_temp(egui::Id::new("data_type_dialog"), (Some(0usize), "Appointment".to_string(), String::new()))); }

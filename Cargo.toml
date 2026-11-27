@@ -1,5 +1,5 @@
 [workspace]
-members = ["modules/kit", "modules/design", "modules/screens"]
+members = ["lib/store", "modules/kit", "modules/design", "modules/screens"]
 default-members = ["."]
 resolver = "2"
 
@@ -25,6 +25,7 @@ path = "src/main.rs"
 eframe = { workspace = true, features = ["default_fonts", "glow", "persistence"] }
 egui.workspace = true
 fullapp-kit = { path = "modules/kit" }
+fullapp-store = { path = "lib/store" }
 fullapp-design = { path = "modules/design" }
 fullapp-screens = { path = "modules/screens" }
 serde = { version = "1", features = ["derive"] }

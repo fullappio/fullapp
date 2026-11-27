@@ -78,9 +78,9 @@ pub fn page(app: &mut crate::app::FlowApp, ui: &mut Ui, name: &str) -> bool {
     let mut chips: Vec<(char, &str, &str)> = vec![];
     if !tutorial.is_empty() { chips.push((icon::PLAY, "Tutorial", tutorial)); }
     chips.push((icon::BOOK_OPEN, "Docs", docs_url));
-    if provider == Provider::Stripe { crate::integration_pages::migrate_stripe_keys(&mut app.project); }
+    if provider == Provider::Stripe { crate::integration_pages::migrate_stripe_keys(app.project.scope()); }
     k::page(ui, &format!("payments-{}", provider.prefix()), name, subtitle, &chips, |ui, card, x| {
-        content(&mut app.project, ui, &mut v, provider, card, x);
+        content(app.project.scope(), ui, &mut v, provider, card, x);
     });
     k::toasts(&ctx);
     k::set(&ctx, &view_key, v);
@@ -353,7 +353,7 @@ mod tests {
         assert_eq!(get(&a.project, "stripe.enabled", ""), "true");
         click(&ctx, &mut a, SIZE, "Production mode");
         assert_eq!(get(&a.project, "stripe.test_mode", ""), "false");
-        a.project.settings.insert("stripe.test.publishable".into(), "pk_test_fake".into());
+        a.project.setup().settings.insert("stripe.test.publishable".into(), "pk_test_fake".into());
         click(&ctx, &mut a, SIZE, "Enable Stripe payments");
         assert_eq!(get(&a.project, "stripe.enabled", ""), "false");
         assert_eq!(get(&a.project, "stripe.test.publishable", ""), "pk_test_fake");
@@ -383,7 +383,7 @@ mod tests {
     fn fields_save_what_is_typed_and_the_clear_button_empties_them() {
         let ctx = egui::Context::default();
         let mut a = app(&ctx, "Stripe");
-        a.project.settings.insert("stripe.enabled".into(), "true".into());
+        a.project.setup().settings.insert("stripe.enabled".into(), "true".into());
         frame(&ctx, &mut a, SIZE, vec![]);
         // Publishable key (test): the field at 433…913, 317…349.
         click_at(&ctx, &mut a, SIZE, pos2(672.0, 333.0));
@@ -394,7 +394,7 @@ mod tests {
         click_at(&ctx, &mut a, SIZE, pos2(913.0 - 18.0, 333.0));
         assert_eq!(get(&a.project, "stripe.test.publishable", "x"), "");
         // The project file keeps the settings.
-        a.project.settings.insert("stripe.merchant".into(), "Test Shop".into());
+        a.project.setup().settings.insert("stripe.merchant".into(), "Test Shop".into());
         let json = serde_json::to_string(&a.project).unwrap();
         let back: Project = serde_json::from_str(&json).unwrap();
         assert_eq!(get(&back, "stripe.merchant", ""), "Test Shop");

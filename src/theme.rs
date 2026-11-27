@@ -236,7 +236,7 @@ fn theme_color_choice(p: &mut Project, ui: &mut Ui, key: &str, label: &str, defa
 }
 
 fn design_flyout(app: &mut FlowApp, ctx: &egui::Context, which: &str, anchor: egui::Rect) -> bool {
-    let p = &mut app.project;
+    let p = app.project.scope();
     match which {
         "Design library" => flyout(ctx, which, anchor, "Design library", 230.0, |ui| {
             crate::settings_ui::note(ui, "Use a design system library to share one theme across projects. While connected, the theme here is read-only.");
@@ -367,8 +367,8 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
         if matches(&query, "Fonts Primary Secondary") {
             let (open, _) = section(ui, "fonts", "Fonts", None, &[], true, true);
             if open {
-                font(ui, "Primary", &mut app.project.theme.heading_font);
-                font(ui, "Secondary", &mut app.project.theme.body_font);
+                font(ui, "Primary", &mut *app.project.part(|p| &mut p.theme.heading_font));
+                font(ui, "Secondary", &mut *app.project.part(|p| &mut p.theme.body_font));
                 ui.add_space(9.0);
             }
         }
@@ -379,7 +379,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                 Some(0) => { app.schema.theme_dark = !app.schema.theme_dark; app.canvas_dark = app.schema.theme_dark; }
                 Some(_) => {
                     let n = app.project.theme.colors.len().saturating_sub(15);
-                    app.project.theme.colors.push(ThemeColor { name: format!("Custom Color {n}"), light: [0x85, 0x2C, 0xB0, 255], dark: [0x85, 0x2C, 0xB0, 255] });
+                    app.project.scope().theme.colors.push(ThemeColor { name: format!("Custom Color {n}"), light: [0x85, 0x2C, 0xB0, 255], dark: [0x85, 0x2C, 0xB0, 255] });
                 }
                 None => {}
             }
@@ -389,7 +389,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                     ui.label(RichText::new("Dark mode").size(13.0).color(MUTED));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.add_space(4.0);
-                        crate::settings_ui::switch(ui, &mut app.project.theme.dark_mode_supported, "Dark mode");
+                        crate::settings_ui::switch(ui, &mut *app.project.part(|p| &mut p.theme.dark_mode_supported), "Dark mode");
                     });
                 });
                 let dark = app.schema.theme_dark;
@@ -402,13 +402,13 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                     if !group(ui, name, name, &colors, default_open || !query.is_empty()) { continue; }
                     let mut remove = None;
                     for i in start..end {
-                        let c = &mut app.project.theme.colors[i];
+                        let c = &mut app.project.scope().theme.colors[i];
                         if !query.is_empty() && !c.name.to_lowercase().contains(&query) && !name.to_lowercase().contains(&query) { continue; }
                         let rgba = if dark { &mut c.dark } else { &mut c.light };
                         let removed = ui.push_id(i, |ui| color_row(ui, &mut c.name, i >= 16, rgba, i >= 16, (project_id, i, dark))).inner;
                         if removed { remove = Some(i); }
                     }
-                    if let Some(i) = remove { app.project.theme.colors.remove(i); }
+                    if let Some(i) = remove { app.project.scope().theme.colors.remove(i); }
                 }
                 ui.add_space(9.0);
             }
@@ -419,7 +419,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
             if open {
                 let heading = app.project.theme.heading_font.clone();
                 let body = app.project.theme.body_font.clone();
-                for (i, style) in app.project.theme.styles.iter_mut().enumerate() {
+                for (i, style) in app.project.scope().theme.styles.iter_mut().enumerate() {
                     if !query.is_empty() && !matches(&query, "Typography") && !style.name.to_lowercase().contains(&query) { continue; }
                     let key = ui.make_persistent_id(("typography-style", i));
                     let mut style_open = ui.data(|d| d.get_temp::<bool>(key).unwrap_or(false));
@@ -452,7 +452,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                 if link_row(ui, '\u{e198}', "Custom fonts", &fonts.to_string(), false).clicked() { ui.data_mut(|d| { let v = d.get_temp::<bool>(fonts_open).unwrap_or(false); d.insert_temp(fonts_open, !v); }); }
                 if ui.data(|d| d.get_temp::<bool>(fonts_open).unwrap_or(false)) {
                     ui.spacing_mut().item_spacing.y = 4.0;
-                    crate::settings::edit_table(&mut app.project, ui, "theme.custom_fonts", &["Family", "File"]);
+                    crate::settings::edit_table(app.project.scope(), ui, "theme.custom_fonts", &["Family", "File"]);
                     ui.spacing_mut().item_spacing.y = 0.0;
                 }
                 let icons_open = ui.make_persistent_id("theme-custom-icons");
@@ -460,7 +460,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                 if link_row(ui, '\u{e2ad}', "Custom icons", &icons.to_string(), false).clicked() { ui.data_mut(|d| { let v = d.get_temp::<bool>(icons_open).unwrap_or(false); d.insert_temp(icons_open, !v); }); }
                 if ui.data(|d| d.get_temp::<bool>(icons_open).unwrap_or(false)) {
                     ui.spacing_mut().item_spacing.y = 4.0;
-                    crate::settings::edit_table(&mut app.project, ui, "theme.icons", &["Name", "Font Family", "Code Point"]);
+                    crate::settings::edit_table(app.project.scope(), ui, "theme.icons", &["Name", "Font Family", "Code Point"]);
                     ui.spacing_mut().item_spacing.y = 0.0;
                 }
                 ui.add_space(6.0);
@@ -480,7 +480,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                         ui.add_sized([126.0, 28.0], egui::TextEdit::singleline(&mut row[1]).vertical_align(egui::Align::Center).id_salt((key, i, 1)));
                     });
                 }
-                if next != rows { crate::settings::set_rows(&mut app.project, key, &next); }
+                if next != rows { crate::settings::set_rows(app.project.scope(), key, &next); }
                 ui.add_space(8.0);
             }
         }
@@ -498,8 +498,8 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                 }
                 ui.spacing_mut().item_spacing.y = 4.0;
                 egui::CollapsingHeader::new(RichText::new("Edit shadows").size(12.0).color(MUTED)).id_salt("edit-shadows").show(ui, |ui| {
-                    if crate::settings::rows(&app.project, "theme.shadows").is_empty() { crate::settings::set_rows(&mut app.project, "theme.shadows", &rows); }
-                    crate::settings::edit_table(&mut app.project, ui, "theme.shadows", &["Name", "Y", "Blur"]);
+                    if crate::settings::rows(&app.project, "theme.shadows").is_empty() { crate::settings::set_rows(app.project.scope(), "theme.shadows", &rows); }
+                    crate::settings::edit_table(app.project.scope(), ui, "theme.shadows", &["Name", "Y", "Blur"]);
                 });
                 ui.spacing_mut().item_spacing.y = 0.0;
                 ui.add_space(6.0);
@@ -537,10 +537,10 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                 }
                 ui.spacing_mut().item_spacing.y = 4.0;
                 egui::CollapsingHeader::new(RichText::new("Design Tokens").size(12.5)).id_salt("design-tokens").show(ui, |ui| {
-                    crate::variable_sources::variables_editor(ui, "Design Tokens", &mut app.project.design_tokens, false);
+                    crate::variable_sources::variables_editor(ui, "Design Tokens", &mut *app.project.part(|p| &mut p.design_tokens), false);
                 });
                 egui::CollapsingHeader::new(RichText::new("Dimensions").size(12.5)).id_salt("theme-dimensions").show(ui, |ui| {
-                    crate::settings::edit_table(&mut app.project, ui, "theme.dimensions", &["Name", "Value"]);
+                    crate::settings::edit_table(app.project.scope(), ui, "theme.dimensions", &["Name", "Value"]);
                 });
                 egui::CollapsingHeader::new(RichText::new("Widget defaults").size(12.5)).id_salt("widget-defaults").show(ui, |ui| widget_defaults(app, ui));
                 ui.spacing_mut().item_spacing.y = 0.0;
@@ -592,14 +592,14 @@ fn widget_defaults(app: &mut FlowApp, ui: &mut Ui) {
             let mut radius = saved.parse::<f32>().unwrap_or(8.0);
             ui.horizontal(|ui| {
                 ui.label("Border Radius");
-                if ui.add(egui::DragValue::new(&mut radius).range(0.0..=100.0)).changed() { app.project.settings.insert(key, radius.to_string()); }
+                if ui.add(egui::DragValue::new(&mut radius).range(0.0..=100.0)).changed() { app.project.scope().settings.insert(key, radius.to_string()); }
             });
             let key = format!("theme.widget.{}.background", kind.label());
             let mut color = crate::settings::get(&app.project, &key, "Primary");
             egui::ComboBox::from_id_salt(&key).selected_text(&color).width(160.0).show_ui(ui, |ui| {
                 for c in &app.project.theme.colors { ui.selectable_value(&mut color, c.name.clone(), &c.name); }
             });
-            if color != crate::settings::get(&app.project, &key, "Primary") { app.project.settings.insert(key, color); }
+            if color != crate::settings::get(&app.project, &key, "Primary") { app.project.scope().settings.insert(key, color); }
         });
     }
 }

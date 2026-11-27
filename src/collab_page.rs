@@ -119,7 +119,7 @@ fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, card: Rect, x0: f32) {
     let top = ui.cursor().min.y + 18.5;
     // The cards end 29 short of the card's right edge (1561 in a card to 1590).
     let w = card.right() - 28.0 - x0;
-    let p = &mut app.project;
+    let p = app.project.scope();
 
     // ---- the two cards
     let card_w = (w - 16.0) / 2.0;

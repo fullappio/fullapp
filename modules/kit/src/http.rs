@@ -88,16 +88,8 @@ pub fn read_limited(response: Response, limit: usize) -> io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-/// Stream a download to a private temporary file before publishing it in the cache.
 pub fn write_limited(response: Response, path: &Path, limit: u64) -> io::Result<()> {
-    let directory = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let mut file = tempfile::NamedTempFile::new_in(directory)?;
-    copy_limited(response, limit, &mut file)?;
-    file.persist(path).map_err(|error| error.error)?;
-    Ok(())
+    fullapp_store::atomic_write_with(path, |file| copy_limited(response, limit, file))
 }
 
 fn copy_limited(mut response: Response, limit: u64, output: &mut impl Write) -> io::Result<()> {

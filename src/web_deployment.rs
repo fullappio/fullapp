@@ -496,7 +496,7 @@ fn publish_card(app: &mut FlowApp, ui: &mut Ui, x: f32) {
 }
 
 fn site(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
-    let p = &mut app.project;
+    let p = app.project.scope();
     space(ui, 22.0);
     let r = labelled(ui, &[(ix, "Site URL", Some(TIP_SITE_URL)), (ix + HALF + 16.0, "SEO Title", Some(TIP_SEO_TITLE))]);
     // Site URL: checked as it is typed (the cursor turns red, no message), kept when left valid.
@@ -533,7 +533,7 @@ fn branding(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
 }
 
 fn options(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
-    let p = &mut app.project;
+    let p = app.project.scope();
     space(ui, 21.0);
     let r = row(ui, 30.0);
     switch_setting(ui, p, ix, r.center().y, "web.individual_titles", "Individual Page Titles", false, Some(TIP_PAGE_TITLES));
@@ -563,7 +563,7 @@ fn options(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
 }
 
 fn build(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
-    let p = &mut app.project;
+    let p = app.project.scope();
     space(ui, 21.0);
     let r = labelled(ui, &[(ix, "CORS Proxy for Images (Optional)", Some(TIP_CORS))]);
     let current = CORS.iter().position(|o| *o == cors(p));
@@ -593,7 +593,7 @@ fn build(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
         }
         _ => space(ui, 26.5),
     }
-    let p = &mut app.project;
+    let p = app.project.scope();
     let r = row(ui, 30.0);
     switch_setting(ui, p, ix, r.center().y, "web.emoji", "Import Emoji Library", true, Some(TIP_EMOJI));
     space(ui, 10.0);
@@ -617,7 +617,7 @@ fn headers(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     space(ui, 21.0);
     kit::banner(ui, ix, kit::Banner::Warning, "Malformed header code may cause errors or break other headers when published.", "", Id::new("web-headers-banner"));
     space(ui, 14.0);
-    multiline_setting(ui, &mut app.project, ix, ix + WIDE - 48.0, "web.custom_headers", "e.g. <meta name=\"author\" content=\"...\">...", true, 100_000);
+    multiline_setting(ui, app.project.scope(), ix, ix + WIDE - 48.0, "web.custom_headers", "e.g. <meta name=\"author\" content=\"...\">...", true, 100_000);
 }
 
 /// The domain field's state this session: edited, and emptied (« Domain name cannot be empty. » stays then).
@@ -644,7 +644,7 @@ fn domain(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     }
     if resp.clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab(DOMAIN_DOCS)); }
     space(ui, 18.5);
-    let p = &mut app.project;
+    let p = app.project.scope();
     let r = labelled(ui, &[(ix, "Custom Domain URL", None)]);
     let id = Id::new("web.domain");
     let saved = get(p, "web.domain", "");
@@ -663,7 +663,7 @@ fn domain(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
             app.toast(format!("Connecting {domain} to FullApp hosting needs a FullApp account: point its DNS records at your own host."));
         }
     }
-    let p = &mut app.project;
+    let p = app.project.scope();
     let message = if domain.is_empty() { domain_touched(ui).then_some(EMPTY_DOMAIN) } else if !domain_valid(&domain) { Some(INVALID_DOMAIN) } else { None };
     if let Some(m) = message {
         let r = row(ui, 21.5);

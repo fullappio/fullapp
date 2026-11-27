@@ -56,11 +56,9 @@ pub fn capture(path: &Path, project: &Project, label: &str, automatic: bool) -> 
     std::fs::create_dir_all(&dir)?;
     let name = format!("{}-{}.json", snapshot.created_ms, new_id());
     let target = dir.join(name);
-    let tmp = target.with_extension("tmp");
     // Its project as a project file saves it (compact widgets), read back by read_snapshot.
     let saved = serde_json::json!({ "created_ms": snapshot.created_ms, "label": snapshot.label, "automatic": snapshot.automatic, "project": project_to_value(&snapshot.project) });
-    std::fs::write(&tmp, serde_json::to_vec_pretty(&saved)?)?;
-    std::fs::rename(tmp, target)
+    fullapp_store::atomic_write(&target, &serde_json::to_vec_pretty(&saved)?)
 }
 
 /// Keep the previous saved state before replacing it. Ignore the save timestamp
@@ -164,10 +162,11 @@ pub fn window(app: &mut FlowApp, ctx: &egui::Context) {
     if let Some(snapshot) = restore {
         match capture(&path, &app.project, "Before restore", false) {
             Ok(()) => {
-                app.project = snapshot.project;
                 // A version saved before the custom code said the standard names was rewritten when read: said once
                 // (Edit › Undo undoes the restore).
-                app.code_rewrite_notice = std::mem::take(&mut app.project.code_rewrites);
+                let mut restored = snapshot.project;
+                app.code_rewrite_notice = std::mem::take(&mut restored.code_rewrites);
+                app.project.replace(restored);
                 app.code_rewrite_undo = false;
                 bump_ids(&app.project);
                 app.fix_editing();
@@ -261,7 +260,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.screenshot = None;
-        app.project.name = "Current project".into();
+        app.project.setup().name = "Current project".into();
         let mut older = app.project.clone(); older.name = "Previous project".into();
         capture(&path, &older, "Before editing", false).unwrap();
         app.path = Some(path.clone()); app.versions.open = true;
@@ -281,10 +280,12 @@ mod tests {
         let path = dir.join("project.json");
         let p = Project::blank("Keep this");
         crate::app::save_project(&path, &p).unwrap();
-        // A directory at the atomic-write path forces a real filesystem failure.
-        std::fs::create_dir(path.with_extension("json.tmp")).unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).unwrap();
         let mut changed = p.clone(); changed.name = "New".into();
-        assert!(crate::app::save_project(&path, &changed).is_err());
+        let saved = crate::app::save_project(&path, &changed);
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(saved.is_err());
         let original = project_from_json(&std::fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(original, p);
         std::fs::remove_dir_all(dir).unwrap();

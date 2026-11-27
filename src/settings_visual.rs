@@ -114,7 +114,7 @@ pub fn asset_picker(app: &mut FlowApp, ui: &mut Ui, key: &str, label: &str, help
                         ) {
                             Ok(source) => {
                                 if !app.project.assets.contains(&source) {
-                                    app.project.assets.push(source.clone());
+                                    app.project.scope().assets.push(source.clone());
                                 }
                                 selected = source;
                             }
@@ -129,7 +129,7 @@ pub fn asset_picker(app: &mut FlowApp, ui: &mut Ui, key: &str, label: &str, help
         });
     });
     if selected != current {
-        app.project.settings.insert(key.into(), selected);
+        app.project.scope().settings.insert(key.into(), selected);
     }
 }
 
@@ -962,11 +962,11 @@ mod tests {
         // A component for the step's content and a text to point at.
         let component = Component { id: new_id(), name: "TourContent".into(), root: Node::new(Kind::Text) };
         let component_id = component.id;
-        app.project.components.push(component);
+        app.project.setup().components.push(component);
         let mut target = Node::new(Kind::Text);
         *target.props.text_mut() = "Tour target".into();
         let target_id = target.id;
-        app.project.pages[0].root.children.push(target);
+        app.project.setup().pages[0].root.children.push(target);
         click(&ctx, &mut app, size, "Create New");
         assert!(crate::walkthroughs::editing(&ctx));
         click(&ctx, &mut app, size, "Add step");
@@ -1035,11 +1035,12 @@ mod tests {
         app.screenshot = None;
         app.left = LeftTab::Settings;
         app.schema.settings_sel = 2;
-        app.project.show_nav_bar = true;
+        app.project.setup().show_nav_bar = true;
         click(&ctx, &mut app, [1600.0, 1400.0], "Flutter Default Nav Bar");
         click(&ctx, &mut app, [1600.0, 1400.0], "Floating Nav Bar");
         assert_eq!(get(&app.project, "navbar.style", ""), "Floating Nav Bar");
         app.project
+            .setup()
             .settings
             .insert("appbar.background".into(), "#12AB34".into());
         let original = app.project.pages[0].app_bar.clone();

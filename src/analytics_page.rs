@@ -33,7 +33,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     kit::page(ui, "analytics-scroll", |ui, _card, x| {
         let o = ui.cursor().top() - 48.5;
         kit::header_chips(ui, x, "Google Analytics", &[(glyph::BOOK_OPEN, "Docs", DOCS)], &[("Track user events. Turn on Analytics in Firebase first.", None)]);
-        let p = &mut app.project;
+        let p = app.project.scope();
         let enabled = on(p);
         if let (_, Some(nv)) = kit::switch_label(ui, x, o + 150.0, Id::new("ga-enable"), "Enable Google Analytics", enabled, 42.0) { kit::set(p, "ga.enabled", nv.to_string()); }
         if !enabled { kit::goto(ui, o + 175.0); return; }

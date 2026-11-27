@@ -200,9 +200,7 @@ pub struct App {
     pub history_open: bool,
     pub inline_edit: Option<(u64, String, Rect)>,
     pub clipboard: Option<Clip>,
-    pub undo: Vec<Design>,
-    pub redo: Vec<Design>,
-    pub pending: Option<Design>,
+    pub history: fullapp_store::History<Design>,
     pub last_change: f64,
     pub toast: Option<(String, f64)>,
     /// Requests running side by side (pages, style proposals, edits).
@@ -298,9 +296,7 @@ impl App {
             history_open: false,
             inline_edit: None,
             clipboard: None,
-            undo: Vec::new(),
-            redo: Vec::new(),
-            pending: None,
+            history: fullapp_store::History::new(UNDO_DEPTH),
             last_change: 0.0,
             toast: None,
             ai_jobs: Vec::new(),
@@ -654,20 +650,11 @@ impl App {
     // ------------------------------------------------------------ undo
 
     fn commit_pending(&mut self) {
-        if let Some(p) = self.pending.take() {
-            self.undo.push(p);
-            if self.undo.len() > UNDO_DEPTH {
-                self.undo.remove(0);
-            }
-            self.redo.clear();
-        }
+        self.history.commit();
     }
 
     fn do_undo(&mut self, ctx: &Context) {
-        self.commit_pending();
-        if let Some(prev) = self.undo.pop() {
-            let now = std::mem::replace(&mut self.design, prev);
-            self.redo.push(now);
+        if self.history.undo(&mut self.design) {
             self.dirty = true;
             self.queue_save(ctx);
             self.fix_selection();
@@ -678,9 +665,7 @@ impl App {
 
     fn do_redo(&mut self, ctx: &Context) {
         self.commit_pending();
-        if let Some(next) = self.redo.pop() {
-            let now = std::mem::replace(&mut self.design, next);
-            self.undo.push(now);
+        if self.history.redo(&mut self.design) {
             self.dirty = true;
             self.queue_save(ctx);
             self.fix_selection();
@@ -1848,7 +1833,7 @@ impl Module for App {
         self.import_ui(ctx);
 
         let now = ctx.input(|i| i.time);
-        if self.pending.is_some() && !ctx.input(|i| i.pointer.any_down())
+        if self.history.is_pending() && !ctx.input(|i| i.pointer.any_down())
             && (!ctx.wants_keyboard_input() || now - self.last_change > 0.8)
         {
             self.commit_pending();
@@ -1931,12 +1916,11 @@ impl Module for App {
                 let updated = crate::theme::apply_build_theme(&self.design.theme, theme);
                 if updated != self.design.theme {
                     self.commit_pending();
-                    self.pending = Some(self.design.clone());
+                    self.history.record(self.design.clone());
                     if self.design.generated_theme.is_none() {
                         self.design.generated_theme = Some(self.design.theme.clone());
                     }
                     self.design.theme = updated;
-                    self.commit_pending();
                     self.dirty = true;
                     if let Some(directory) = self.project_dir.clone() {
                         self.save_to(&directory)?;
@@ -1981,9 +1965,7 @@ impl App {
             self.design.generated_theme = Some(before.theme.clone());
         }
         let now = ctx.input(|i| i.time);
-        if self.pending.is_none() {
-            self.pending = Some(before);
-        }
+        self.history.begin(|| before);
         self.last_change = now;
         self.dirty = true;
         self.queue_save(ctx);
@@ -1993,11 +1975,8 @@ impl App {
         if let Some(dir) = &self.project_dir {
             storage::save_design(dir, &design)?;
         }
-        self.commit_pending();
-        let previous = self.design.clone();
+        self.history.record(self.design.clone());
         self.replace_design(design);
-        self.pending = Some(previous);
-        self.commit_pending();
         self.dirty = self.project_dir.is_none();
         self.save_at = None;
         Ok(())

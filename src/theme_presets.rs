@@ -223,7 +223,7 @@ fn coolors_dialog(app: &mut FlowApp, ctx: &egui::Context) {
         ui.add_space(14.0);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui.add_enabled(!entries.is_empty(), egui::Button::new(RichText::new("Import").color(Color32::WHITE)).fill(ACCENT).min_size(vec2(80.0, 34.0))).clicked() {
-                import_coolors(&mut app.project.theme, &entries);
+                import_coolors(&mut *app.project.part(|p| &mut p.theme), &entries);
                 close = true;
             }
         });
@@ -322,7 +322,7 @@ fn preview_dialog(app: &mut FlowApp, ctx: &egui::Context) {
             if crate::settings_ui::outlined(ui, None, "Cancel", 30.0).clicked() { close = true; }
         });
     });
-    if save { app.project.theme = draft.theme.clone(); }
+    if save { app.project.scope().theme = draft.theme.clone(); }
     ctx.data_mut(|d| if close { d.remove::<Draft>(id); } else { d.insert_temp(id, draft); });
 }
 

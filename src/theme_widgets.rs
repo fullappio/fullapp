@@ -116,7 +116,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                     });
                 });
             }
-            if let Some(id) = delete { remove(&mut app.project, id); }
+            if let Some(id) = delete { remove(app.project.scope(), id); }
         });
 }
 
@@ -256,7 +256,7 @@ pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
     });
     if ctx.input(|i| i.key_pressed(egui::Key::Escape)) { cancel = true; }
     if save_clicked {
-        match save(&mut app.project, draft.clone()) {
+        match save(app.project.scope(), draft.clone()) {
             Ok(count) => app.toast(format!("Theme saved · {count} linked widgets updated")),
             Err(error) => { app.toast(error); app.schema.theme_editor = Some(draft); }
         }

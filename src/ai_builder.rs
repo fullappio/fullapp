@@ -2133,7 +2133,7 @@ fn agents_panel_for(app: &mut FlowApp, ui: &mut Ui, project_context: bool) {
         ui.add(egui::TextEdit::singleline(&mut model).hint_text("or type a model").desired_width(ui.available_width()));
     });
     if model.trim() != setting(&app.project, &key, "") {
-        app.project.settings.insert(key, model.trim().to_string());
+        app.project.scope().settings.insert(key, model.trim().to_string());
     }
     if a == Agent::Gemini && project_context {
         let dir = project_dir(app);
@@ -2164,7 +2164,7 @@ fn agents_panel_for(app: &mut FlowApp, ui: &mut Ui, project_context: bool) {
                 _ => "command(rm)",
             };
             if ui.add(egui::TextEdit::multiline(&mut text).hint_text(hint).desired_rows(if list == "allow" { 4 } else { 2 }).desired_width(f32::INFINITY).font(egui::TextStyle::Monospace)).changed() {
-                app.project.settings.insert(format!("ai.rules.{list}"), text);
+                app.project.scope().settings.insert(format!("ai.rules.{list}"), text);
             }
             let bad: Vec<String> = rules(&app.project, list).into_iter().filter(|r| split_rule(r).is_none() && r.contains(' ')).collect();
             if !bad.is_empty() {
@@ -2173,17 +2173,17 @@ fn agents_panel_for(app: &mut FlowApp, ui: &mut Ui, project_context: bool) {
         }
         if ui.small_button("Reset to the defaults").clicked() {
             for l in ["allow", "ask", "deny"] {
-                app.project.settings.remove(&format!("ai.rules.{l}"));
+                app.project.scope().settings.remove(&format!("ai.rules.{l}"));
             }
-            app.project.settings.remove("ai.allowed");
+            app.project.scope().settings.remove("ai.allowed");
         }
     });
     if mode != setting(&app.project, "ai.mode", "edit") {
-        app.project.settings.insert("ai.mode".into(), mode);
+        app.project.scope().settings.insert("ai.mode".into(), mode);
     }
     let mut chime = setting(&app.project, "ai.chime", "false") == "true";
     if ui.checkbox(&mut chime, "Play a chime when the agent finishes").changed() {
-        app.project.settings.insert("ai.chime".into(), chime.to_string());
+        app.project.scope().settings.insert("ai.chime".into(), chime.to_string());
     }
     #[cfg(target_os = "macos")]
     if chime {
@@ -2199,7 +2199,7 @@ fn agents_panel_for(app: &mut FlowApp, ui: &mut Ui, project_context: bool) {
     let mut cont = setting(&app.project, "ai.continue", "true") == "true";
     ui.add_enabled_ui(a.can_continue(), |ui| {
         if ui.checkbox(&mut cont, "Continue the conversation").on_disabled_hover_text("This agent starts each message fresh; it reads AGENTS.md every time.").changed() {
-            app.project.settings.insert("ai.continue".into(), cont.to_string());
+            app.project.scope().settings.insert("ai.continue".into(), cont.to_string());
         }
     });
 }
@@ -2413,16 +2413,16 @@ pub fn chat_panel(app: &mut FlowApp, ui: &mut Ui) {
                             list.push(b.clone());
                         }
                     }
-                    app.project.settings.insert("ai.rules.allow".into(), list.join("\n"));
+                    app.project.scope().settings.insert("ai.rules.allow".into(), list.join("\n"));
                     // allowing it always takes it off the ask and deny lists, which would otherwise win
-                    app.project.settings.insert("ai.rules.ask".into(), ask.into_iter().filter(|r| !blocked.contains(r)).collect::<Vec<_>>().join("\n"));
-                    app.project.settings.insert("ai.rules.deny".into(), deny.into_iter().filter(|r| !blocked.contains(r)).collect::<Vec<_>>().join("\n"));
+                    app.project.scope().settings.insert("ai.rules.ask".into(), ask.into_iter().filter(|r| !blocked.contains(r)).collect::<Vec<_>>().join("\n"));
+                    app.project.scope().settings.insert("ai.rules.deny".into(), deny.into_iter().filter(|r| !blocked.contains(r)).collect::<Vec<_>>().join("\n"));
                 }
                 if g == "once" {
                     once = blocked.clone();
                 }
                 if g == "full" {
-                    app.project.settings.insert("ai.mode".into(), "full".into());
+                    app.project.scope().settings.insert("ai.mode".into(), "full".into());
                 }
                 app.ai.prompt = if g == "reject" {
                     format!("Permission rejected for: {}. Don't use it; find another way and continue.", blocked.join(", "))
@@ -2654,7 +2654,7 @@ pub fn apply_pending(app: &mut FlowApp) -> bool {
                 // Ids the agent's run gave new widgets are taken: the builder's next ones go above them.
                 crate::model::bump_ids(&p);
                 let code_changed = app.project.custom_code != p.custom_code;
-                app.project = p;
+                app.project.replace(p);
                 app.fix_editing();
                 let _ = crate::codegen::export_report(&app.project, &dir);
                 // Custom code the agent wrote is checked as if the person saved it (crate::code_check).

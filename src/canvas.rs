@@ -858,7 +858,7 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
             let title = ui.ctx().data(|d| d.get_temp::<Rect>(egui::Id::new(("app_bar_title_rect", page)))).filter(|r| r.is_positive());
             if let Some(title) = title {
                 if ui.interact(title, ui.id().with("app_bar_title"), Sense::click()).clicked() {
-                    app.selected = crate::app_bar_title::ensure(&mut app.project, page);
+                    app.selected = crate::app_bar_title::ensure(app.project.scope(), page);
                     app.right = RightTab::Properties;
                     crate::right::select_page_element(ui.ctx(), page, None);
                 }
@@ -1073,7 +1073,7 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
     let cresp = ui.interact(cs, egui::Id::new("canvas_settings_button"), Sense::click());
     ui.painter().text(cs.center(), Align2::CENTER_CENTER, LUCIDE_SLIDERS_HORIZONTAL.to_string(), FontId::new(17.0, egui::FontFamily::Name("lucide-light".into())), if cresp.hovered() { Color32::WHITE } else { TEXT });
     let cresp = cresp.on_hover_text("Canvas Settings");
-    egui::Popup::menu(&cresp).show(|ui| canvas_settings_menu(ui, &mut app.canvas_settings, &mut app.project));
+    egui::Popup::menu(&cresp).show(|ui| canvas_settings_menu(ui, &mut app.canvas_settings, app.project.scope()));
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("keep_common_properties_collapsed"), app.canvas_settings.keep_collapsed));
     let rot = Rect::from_center_size(pos2(db.right() - 20.0, db.center().y), vec2(28.0, 28.0));
     let rresp = ui.interact(rot, ui.id().with("rotate"), Sense::click());
@@ -1422,7 +1422,8 @@ fn widget_resize_handles(app: &mut FlowApp, ui: &mut Ui, placed: &[crate::render
         let response = response.on_hover_cursor(if axis == 0 { egui::CursorIcon::ResizeHorizontal } else { egui::CursorIcon::ResizeVertical });
         ui.painter().with_clip_rect(body.expand(2.0)).rect(handle, CornerRadius::same(4), Color32::from_rgb(0xC8, 0xE5, 0xE2), Stroke::new(1.0, Color32::from_rgb(0x32, 0x4E, 0x4B)), StrokeKind::Inside);
         let start_id = egui::Id::new(("widget-resize-start", id, axis));
-        let Some(node) = app.selected_node_mut() else { return };
+        let Some(mut node_part) = app.selected_node_mut() else { return };
+        let node = &mut *node_part;
         let value = if axis == 0 { &mut node.props.width } else { &mut node.props.height };
         if response.drag_started() { ui.data_mut(|d| d.insert_temp(start_id, (*value, 0.0f32))); }
         if response.dragged() {

@@ -501,7 +501,7 @@ fn market_block(app: &mut FlowApp, ui: &mut Ui, items: &[crate::marketplace::Ite
             let response = response.on_hover_text(format!("{}\n{}", item.group, item.description));
             if response.clicked() {
                 if let Some(node) = item.node() {
-                    item.bring_components(&mut app.project);
+                    item.bring_components(app.project.scope());
                     app.insert_node(node, None);
                 }
             }
@@ -678,7 +678,7 @@ fn theme_widgets(app: &mut FlowApp, ui: &mut Ui) {
         ui.painter().text(pos2(rect.left() + 32.0, rect.center().y), Align2::LEFT_CENTER, &style.name, inter(13.0), if response.hovered() { WHITE } else { INK });
         if response.clicked() {
             app.add_kind(style.kind, None);
-            if let Some(node) = app.selected_node_mut() { crate::theme_widgets::apply(&style, node); }
+            if let Some(node) = app.selected_node_mut().as_deref_mut() { crate::theme_widgets::apply(&style, node); }
         }
     }
 }

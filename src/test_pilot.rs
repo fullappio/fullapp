@@ -81,10 +81,10 @@ pub fn show(app: &mut FlowApp, ui: &mut Ui, editor: bool) {
                     ui.label(RichText::new("No test parameters yet").strong().size(15.0));
                     ui.label(RichText::new("Add a parameter to reuse its value in test instructions.").color(MUTED));
                     ui.add_space(8.0);
-                    if ui.add(egui::Button::new("+ Add parameter").fill(ACCENT)).clicked() { app.project.test_parameters.push(KeyValue::default()); }
+                    if ui.add(egui::Button::new("+ Add parameter").fill(ACCENT)).clicked() { app.project.scope().test_parameters.push(KeyValue::default()); }
                 });
             } else {
-                parameter_rows(ui, &mut app.project.test_parameters, "project_test_parameters");
+                parameter_rows(ui, &mut *app.project.part(|p| &mut p.test_parameters), "project_test_parameters");
             }
             ui.add_space(12.0);
             ui.label(RichText::new("Use {{parameter_name}} in an instruction. Values set on a test take precedence.").size(12.0).color(MUTED));
@@ -112,7 +112,7 @@ pub fn show(app: &mut FlowApp, ui: &mut Ui, editor: bool) {
 
 fn new_group(app: &mut FlowApp) {
     let name = (1..).map(|n| format!("Test Group {n}")).find(|name| !app.project.test_groups.iter().any(|g| &g.name == name)).unwrap();
-    app.project.test_groups.push(TestGroup { name, ..Default::default() });
+    app.project.scope().test_groups.push(TestGroup { name, ..Default::default() });
     app.schema.pilot_group = app.project.test_groups.len() - 1;
     app.schema.test_sel = None;
     app.schema.pilot_page = 0;
@@ -157,7 +157,7 @@ fn group_editor(app: &mut FlowApp, ui: &mut Ui) {
         if create { new_group(app); }
         return;
     }
-    let Some(group) = app.project.test_groups.get_mut(group_index) else { return };
+    let Some(group) = app.project.scope().test_groups.get_mut(group_index) else { return };
     let mut delete_group = false;
     ui.horizontal(|ui| {
         ui.label(RichText::new(format!("▱   {}", group.name)).family(egui::FontFamily::Name("storyboard-bold".into())).size(20.0));
@@ -233,7 +233,7 @@ fn group_editor(app: &mut FlowApp, ui: &mut Ui) {
     }
     if let Some(t) = delete_test { group.tests.remove(t); app.schema.test_sel = None; }
     if delete_group {
-        app.project.test_groups.remove(group_index);
+        app.project.scope().test_groups.remove(group_index);
         app.schema.pilot_group = 0;
         app.schema.test_sel = None;
         return;

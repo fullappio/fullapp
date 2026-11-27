@@ -47,7 +47,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     for (i, c) in custom.iter_mut().enumerate() {
         changed |= custom_card(ui, x, c, Id::new(("best-practices-project", i)));
     }
-    if changed { rules::set_project_custom(&mut app.project, &custom); }
+    if changed { rules::set_project_custom(app.project.scope(), &custom); }
     section(ui, x, "Just for you", PERSONAL_NONE, mine.custom.is_empty());
     let mut changed = false;
     for (i, c) in mine.custom.iter_mut().enumerate() {
@@ -61,7 +61,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
         let level = rules::level(&app.project, practice.id);
         let just = mine.guides(practice.id);
         let (picked, toggled) = practice_card(ui, x, practice.name, Some("FullApp"), practice.description, level, (level == Level::Off).then_some(just), Id::new(("best-practices", practice.id)));
-        if let Some(l) = picked { rules::set_level(&mut app.project, practice.id, l); }
+        if let Some(l) = picked { rules::set_level(app.project.scope(), practice.id, l); }
         if let Some(on) = toggled {
             mine.set_guide(practice.id, on);
             save_personal(ui.ctx(), &mine);
